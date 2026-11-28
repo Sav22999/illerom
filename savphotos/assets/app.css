@@ -164,6 +164,8 @@ sav-infinite-scroll:has(.gskel)::part(footer) { display: none; } /* the skeleton
 /* the viewer: the preview of SavDrive (a dialog), for photos */
 .pv { --sav-dialog-padding: .8rem; }
 .pvwrap { position: relative; display: grid; place-items: center; min-height: 50vh; background: var(--sav-color-surface-2); border-radius: 14px; overflow: hidden; touch-action: none; }
+/* a video keeps its custom controls at the very bottom: inset it so they are not clipped by the rounded preview (SavComponents is fine, this is only the preview frame) */
+.pvwrap:has(.pvvid) { padding: .5rem .5rem .7rem; }
 /* the whole photo always: the stage takes the height left by the title and the buttons of the dialog, never more */
 .pvstage { width: 100%; height: clamp(14rem, calc(100dvh - 15rem), 52rem); display: grid; grid-template: minmax(0, 1fr) / minmax(0, 1fr); place-items: center; overflow: hidden; transition: transform .2s ease; }
 /* the photo fills the stage only as a box: object-fit contain keeps all of it inside (the track above has a fixed height) */
