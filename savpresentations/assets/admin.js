@@ -1,5 +1,5 @@
 /** Panel of the master admins: numbers, people (block, unblock, delete), presentations, reports, log. */
-import {ago, api, btn, confirmBox, dialog, fmtBytes, get, h, icon, item, ok, oops} from './core.js';
+import {ago, api, btn, confirmBox, dialog, fmtBytes, get, go, h, icon, item, ok, oops} from './core.js';
 import {t} from './i18n.js';
 import {brand, credit} from './auth.js';
 import {userMenu} from './home.js';
@@ -13,23 +13,24 @@ export async function adminScreen(app, q) {
     document.body.classList.add('admin');
     document.title = t('admin') + ' – SavPresentations';
     let tab = q.get('t') || 'overview';
-    const body = h('div.abody'),
-        tabs = h('sav-menu.atabs', {orientation: 'horizontal', selectable: true, label: t('admin')});
+    const body = h('main.hmain.abody'),
+        menu = h('sav-menu', {selectable: true, label: t('admin')}),
+        side = h('nav.hside', {'aria-label': t('admin')}, menu);
     const TABS = [['overview', 'layout-grid'], ['users', 'users'], ['decks', 'presentation'], ['reports', 'flag'], ['log', 'list']];
     let open = 0;
     app.append(h('header.htop', brand(), h('sav-badge', {
         variant: 'warning',
         appearance: 'soft'
-    }, t('admin')), h('div.spacer'), userMenu()), h('main.smain.wide', tabs, body), credit());
-    const drawTabs = () => tabs.replaceChildren(...TABS.map(([k, ic]) => h('sav-menu-item', {
+    }, t('admin')), h('div.spacer'), userMenu()), h('div.hbody', side, body), credit());
+    const drawTabs = () => menu.replaceChildren(...TABS.map(([k, ic]) => h('sav-menu-item', {
         value: k,
-        current: tab === k
+        current: tab === k || null
     }, icon(ic, {slot: 'prefix'}), t('ad_' + k), k === 'reports' && open ? h('sav-badge', {
         slot: 'suffix',
         variant: 'danger',
         pill: true
-    }, String(open)) : null)));
-    tabs.addEventListener('sav-select', (e) => set(e.detail.value));
+    }, String(open)) : null)), h('sav-divider'), h('sav-menu-item', {value: '__back'}, icon('arrow-left', {slot: 'prefix'}), t('ad_back')));
+    menu.addEventListener('sav-select', (e) => e.detail.value === '__back' ? go('?') : set(e.detail.value));
     const set = (k, opt) => {
         tab = k;
         history.replaceState(null, '', '?p=admin&t=' + k);
