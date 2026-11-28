@@ -48,7 +48,7 @@ export function kindOf(it) {
 const appIcon = (app, size = 40) => h('img', { src: `../${app}/icons/favicon.svg`, alt: '', width: size, height: size, class: 'appic' });
 const FOLDER_COLORS = ['', '#0a6fb0', '#13a079', '#c45a0c', '#c93a2f', '#86329e', '#c2307a', '#b7791f', '#55646f'];
 
-// ------------------------------------------------------------------ uploads: one at a time, in a panel at the bottom
+// ------------------------------------------------------------------ uploads: two at a time, in a panel at the bottom
 
 const queue = [];
 /** How many uploaded files the folder waits for before showing them: one by one up to 30, then 5, 10 or 25 at a time; LIVE_WAIT at most. */
@@ -114,33 +114,38 @@ function enqueue(items) {
   drawPanel();
   run();
 }
+const UP_PARALLEL = 2; // how many files travel at the same time (like SavPhotos)
 async function run() {
   if (running) return;
   running = true;
-  for (let q; (q = queue.find((x) => x.state === 'wait'));) {
-    q.state = 'run';
-    drawPanel();
-    let last = 0;
-    try {
-      const opts = { name: q.name, signal: q.abort.signal, onProgress: (n) => { q.sent = n; if (Date.now() - last > 150) { last = Date.now(); drawPanel(); } } };
-      let r;
-      // q.send: another way to send it (the Vault encrypts it first, vault.js)
-      try { r = await (q.send || upload)(q.file, q.folder, opts); } catch (e) {
-        if (e.code !== 'name_taken') throw e;
-        const what = await askConflict(q.name);
-        if (what === 'skip') { q.state = 'error'; q.error = t('conflict_skipped'); drawPanel(); continue; }
-        r = await upload(q.file, q.folder, what === 'replace' ? { ...opts, replace: e.data.existing } : { ...opts, conflict: 'rename' });
+  // each worker takes the next file still waiting; the state is set to 'run' before any await, so two workers never take the same one
+  const worker = async () => {
+    for (let q; (q = queue.find((x) => x.state === 'wait'));) {
+      q.state = 'run';
+      drawPanel();
+      let last = 0;
+      try {
+        const opts = { name: q.name, signal: q.abort.signal, onProgress: (n) => { q.sent = n; if (Date.now() - last > 150) { last = Date.now(); drawPanel(); } } };
+        let r;
+        // q.send: another way to send it (the Vault encrypts it first, vault.js)
+        try { r = await (q.send || upload)(q.file, q.folder, opts); } catch (e) {
+          if (e.code !== 'name_taken') throw e;
+          const what = await askConflict(q.name);
+          if (what === 'skip') { q.state = 'error'; q.error = t('conflict_skipped'); drawPanel(); continue; }
+          r = await upload(q.file, q.folder, what === 'replace' ? { ...opts, replace: e.data.existing } : { ...opts, conflict: 'rename' });
+        }
+        q.state = 'done';
+        q.item = r.item;
+        if (r.used !== undefined) setSpace(r.used, r.quota, r.parts);
+      } catch (e) {
+        if (q.state !== 'error') { q.state = 'error'; q.error = e.code === 'quota' ? t('err_quota_file', { free: bytes(Math.max(0, (e.data?.quota || 0) - (e.data?.used || 0))) }) : errText(e); }
       }
-      q.state = 'done';
-      q.item = r.item;
-      if (r.used !== undefined) setSpace(r.used, r.quota, r.parts);
-    } catch (e) {
-      if (q.state !== 'error') { q.state = 'error'; q.error = e.code === 'quota' ? t('err_quota_file', { free: bytes(Math.max(0, (e.data?.quota || 0) - (e.data?.used || 0))) }) : errText(e); }
+      drawPanel();
+      // the file appears in the folder at once (from the answer of the upload, no other request); the whole list once at the end
+      if (q.state === 'done') (q.after || afterUpload)?.(q);
     }
-    drawPanel();
-    // the file appears in the folder at once (from the answer of the upload, no other request); the whole list once at the end
-    if (q.state === 'done') (q.after || afterUpload)?.(q);
-  }
+  };
+  await Promise.all(Array.from({ length: UP_PARALLEL }, worker));
   running = false;
   afterUpload?.(null);
   sameForAll = null;
