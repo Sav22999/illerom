@@ -164,6 +164,8 @@ sav-infinite-scroll:has(.gskel)::part(footer) { display: none; } /* the skeleton
 /* the viewer: the preview of SavDrive (a dialog), for photos */
 .pv { --sav-dialog-padding: .8rem; }
 .pvwrap { position: relative; display: grid; place-items: center; min-height: 50vh; background: var(--sav-color-surface-2); border-radius: 14px; overflow: hidden; touch-action: none; }
+/* a video keeps its custom controls at the very bottom: inset it so they are not clipped by the rounded preview (SavComponents is fine, this is only the preview frame) */
+.pvwrap:has(.pvvid) { padding: .5rem .5rem .7rem; }
 /* the whole photo always: the stage takes the height left by the title and the buttons of the dialog, never more */
 .pvstage { width: 100%; height: clamp(14rem, calc(100dvh - 15rem), 52rem); display: grid; grid-template: minmax(0, 1fr) / minmax(0, 1fr); place-items: center; overflow: hidden; transition: transform .2s ease; }
 /* the photo fills the stage only as a box: object-fit contain keeps all of it inside (the track above has a fixed height) */
@@ -186,6 +188,7 @@ sav-infinite-scroll:has(.gskel)::part(footer) { display: none; } /* the skeleton
 /* the panel of the backup: the one of the uploads of SavDrive */
 .upanel { position: fixed; right: max(1rem, env(safe-area-inset-right)); bottom: max(1rem, env(safe-area-inset-bottom)); z-index: 60; width: min(24rem, calc(100vw - 2rem)); --sav-card-padding: .8rem .9rem; }
 .uhead { display: flex; align-items: center; gap: .5rem; margin-bottom: .4rem; }
+.upanel.collapsed > :not(.uhead) { display: none; } .upanel.collapsed .uhead { margin-bottom: 0; }
 .usum { display: block; margin: .35rem 0 .2rem; font-size: .8rem; color: var(--sav-color-text-muted); } .ukeep { display: block; margin-top: .45rem; font-size: .76rem; }
 .ulist { display: grid; gap: .5rem; max-height: 40vh; overflow: auto; margin-top: .5rem; }
 .urow { display: flex; align-items: center; gap: .6rem; } .uic { display: grid; color: var(--sav-color-text-muted); font-size: 1.1rem; } .urow[data-state=error] .uic, .uerr { color: var(--sav-color-danger); }

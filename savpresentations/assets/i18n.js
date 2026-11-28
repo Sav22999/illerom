@@ -41,6 +41,7 @@ ad_decks|Presentations|Presentazioni
 ad_delete_t|The account, its presentations and its pictures are deleted for good.|L’account, le sue presentazioni e le sue immagini vengono eliminati per sempre.
 ad_log|Log|Registro
 ad_overview|Overview|Panoramica
+ad_back|Back to SavPresentations|Torna a SavPresentations
 ad_private_t|Private presentations stay private: only public or reported ones can be looked at, and every look is logged.|Le presentazioni private restano private: si possono guardare solo quelle pubbliche o segnalate, e ogni visione finisce nel registro.
 ad_reports|Reports|Segnalazioni
 ad_users|People|Utenti
