@@ -304,7 +304,7 @@ function showRecovery(code) {
   return new Promise((res) => {
     const kept = h('sav-checkbox', {}, t('vault_rec_kept'));
     const file = () => save(new Blob([`${t('vault_rec_file', { email: S.user?.email || '' })}\n\n${code}\n`], { type: 'text/plain' }), 'savdrive-vault-recovery-password.txt');
-    dialog({ title: t('vault_rec_title'), width: '32rem', body: h('div.form', h('p', t('vault_rec_text')), h('code.vcode', code), h('div.prow.wrap', btn(t('copy'), { icon: 'copy', size: 'sm', onclick: () => copyText(code, t('vault_rec_copied')) }), btn(t('vault_rec_save'), { icon: 'download', size: 'sm', onclick: file })),
+    dialog({ title: t('vault_rec_title'), width: '32rem', mandatory: true, body: h('div.form', h('p', t('vault_rec_text')), h('code.vcode', code), h('div.prow.wrap', btn(t('copy'), { icon: 'copy', size: 'sm', onclick: () => copyText(code, t('vault_rec_copied')) }), btn(t('vault_rec_save'), { icon: 'download', size: 'sm', onclick: file })),
       h('sav-alert', { variant: 'warning' }, t('vault_rec_warn')), kept),
     actions: [{ label: t('done'), primary: true, run: () => { if (!kept.checked) throw no('vault_rec_confirm'); } }], onclose: res });
   });
@@ -503,9 +503,15 @@ export async function vaultHome({ page, hbody, head, body, main, newSlot, folder
   });
   /** At once, from an open Vault only (the server asks the proof) and with the password of the account. */
   function resetVault() {
+    // deleting the Vault asks for its PIN again (checked here against the stored key), then the account password and a tick
+    const pin = pinField(t('vault_pin'), digitsOf());
     const pw = S.user.hasPassword ? pwInput(t('vault_account_pw')) : null, sure = h('sav-checkbox', {}, t('vault_delete_sure'));
-    dialog({ title: t('vault_delete'), width: '30rem', body: h('div.form', h('p', t('vault_delete_t')), pw, sure), actions: [{ label: t('cancel') }, { label: t('vault_delete'), danger: true, run: async () => {
+    dialog({ title: t('vault_delete'), width: '30rem', body: h('div.form', h('p', t('vault_delete_t')), pin, pw, sure), actions: [{ label: t('cancel') }, { label: t('vault_delete'), danger: true, run: async () => {
       if (!sure.checked) throw no('vault_delete_confirm');
+      if (!pinOk(pin.value, digitsOf())) throw no('vault_wrong');
+      const mk = await masterFrom(st, pin.value);
+      if (!mk) throw no('vault_wrong');
+      mk.fill(0);
       const r = await vapi('vault.reset', { password: pw?.value || '' });
       showSpace(r.used, r.quota, r.parts);
       lock();

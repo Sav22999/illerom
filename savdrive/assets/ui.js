@@ -153,8 +153,9 @@ export const colorField = (label, value, onpick, opt = {}) => h('div.cf', h('spa
 // ------------------------------------------------------------------ dialogs
 
 /** dialog({title, body, actions: [{label, primary, danger, run}], width}); run returning false keeps it open. */
-export function dialog({ title, body, actions = [], width = '30rem', onclose, cls }) {
-  const d = h('sav-dialog' + (cls ? '.' + cls : ''), { label: title, style: `--width:min(${width}, calc(100vw - 2rem))`, 'sheet-on-mobile': true });
+export function dialog({ title, body, actions = [], width = '30rem', onclose, cls, mandatory }) {
+  // mandatory: no overlay/Escape dismiss and no close button — the only way out is an action (e.g. after a required checkbox)
+  const d = h('sav-dialog' + (cls ? '.' + cls : ''), { label: title, style: `--width:min(${width}, calc(100vw - 2rem))`, 'sheet-on-mobile': true, ...(mandatory ? { persistent: true, 'no-close': true } : {}) });
   d.append(...[body].flat().filter(Boolean));
   const err = h('sav-alert', { variant: 'danger', hidden: true, class: 'dlg-err' });
   d.append(err);
