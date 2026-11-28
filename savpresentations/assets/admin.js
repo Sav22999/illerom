@@ -22,14 +22,23 @@ export async function adminScreen(app, q) {
         variant: 'warning',
         appearance: 'soft'
     }, t('admin')), h('div.spacer'), userMenu()), h('div.hbody', side, body), credit());
-    const drawTabs = () => menu.replaceChildren(...TABS.map(([k, ic]) => h('sav-menu-item', {
-        value: k,
-        current: tab === k || null
-    }, icon(ic, {slot: 'prefix'}), t('ad_' + k), k === 'reports' && open ? h('sav-badge', {
-        slot: 'suffix',
-        variant: 'danger',
-        pill: true
-    }, String(open)) : null)), h('sav-divider'), h('sav-menu-item', {value: '__back'}, icon('arrow-left', {slot: 'prefix'}), t('ad_back')));
+    let bnav = null; // phones and tablets: the bar at the bottom of SavOffice (the side menu is hidden by CSS), as in the home
+    const drawTabs = () => {
+        menu.replaceChildren(...TABS.map(([k, ic]) => h('sav-menu-item', {
+            value: k,
+            current: tab === k || null
+        }, icon(ic, {slot: 'prefix'}), t('ad_' + k), k === 'reports' && open ? h('sav-badge', {
+            slot: 'suffix',
+            variant: 'danger',
+            pill: true
+        }, String(open)) : null)), h('sav-divider'), h('sav-menu-item', {value: '__back'}, icon('arrow-left', {slot: 'prefix'}), t('ad_back')));
+        const nb = window.SavOffice?.bottomNav?.({
+            label: t('admin'), current: tab,
+            items: [...TABS.map(([k, ic]) => ({value: k, icon: ic, label: t('ad_' + k), run: () => set(k)})),
+                {value: '__back', icon: 'arrow-left', label: t('ad_back'), run: () => go('?')}],
+        });
+        if (nb) { if (bnav?.isConnected) bnav.replaceWith(nb); else app.append(nb); bnav = nb; }
+    };
     menu.addEventListener('sav-select', (e) => e.detail.value === '__back' ? go('?') : set(e.detail.value));
     const set = (k, opt) => {
         tab = k;
