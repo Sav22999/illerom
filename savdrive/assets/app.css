@@ -155,6 +155,7 @@ sav-menu-item.over, sav-breadcrumb-item.over { outline: 2px dashed var(--sav-col
 /* uploads */
 .upanel { position: fixed; right: max(1rem, env(safe-area-inset-right)); bottom: max(1rem, env(safe-area-inset-bottom)); z-index: 60; width: min(24rem, calc(100vw - 2rem)); --sav-card-padding: .8rem .9rem; }
 .uhead { display: flex; align-items: center; gap: .5rem; margin-bottom: .4rem; } .ulist { display: grid; gap: .5rem; max-height: 40vh; overflow: auto; }
+.upanel.collapsed > :not(.uhead) { display: none; } .upanel.collapsed .uhead { margin-bottom: 0; }
 .urow { display: flex; align-items: center; gap: .6rem; } .uic { display: grid; color: var(--sav-color-text-muted); font-size: 1.1rem; } .urow[data-state=done] .uic { color: var(--sav-color-success); } .urow[data-state=error] .uic, .uerr { color: var(--sav-color-danger); }
 .uinfo { flex: 1; min-width: 0; display: grid; gap: .2rem; } .uname { font-size: .86rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .uinfo small { font-size: .76rem; color: var(--sav-color-text-muted); }
 /* moving, colours, sharing */

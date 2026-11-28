@@ -330,7 +330,7 @@ const count = (j) => {
   }
   return n;
 };
-let panel = null, frame = 0;
+let panel = null, frame = 0, upMin = false;
 // while the hosting makes us wait, the panel counts the seconds
 addEventListener('savphotos-wait', () => { if (!job?.running) return; draw(); const tick = setInterval(() => { draw(); if (!job?.running || !waitLeft()) clearInterval(tick); }, 1000); });
 function draw() {
@@ -346,7 +346,7 @@ function paint() {
   const title = j.running ? (j.list.some((e) => !e.checked && e.state === 'wait') && !j.list.some((e) => e.state === 'send') ? t('up_checking') : t('up_running')) : j.quota ? t('up_quota') : j.ctrl.signal.aborted ? t('up_stopped') : t('up_done');
   const rows = [...j.list.filter((e) => e.state === 'send'), ...j.list.filter((e) => e.state === 'fail')].slice(0, 60); // what is being sent first, then what failed
   put(panel,
-    h('div.uhead', h('b', title), h('span.grow'), j.running ? btn(t('stop'), { size: 'sm', appearance: 'ghost', onclick: () => j.ctrl.abort() }) : iconBtn('x', t('close'), () => { job = null; paint(); })),
+    h('div.uhead', h('b', title), h('span.grow'), iconBtn(upMin ? 'chevron-up' : 'chevron-down', t(upMin ? 'expand' : 'collapse'), () => { upMin = !upMin; paint(); }), j.running ? btn(t('stop'), { size: 'sm', appearance: 'ghost', onclick: () => j.ctrl.abort() }) : iconBtn('x', t('close'), () => { job = null; paint(); })),
     h('sav-progress-bar', { value: Math.round(pc), max: 100, variant: n.fail || j.quota ? 'warning' : j.running ? 'primary' : 'success', 'aria-label': title }),
     // the hosting asked for a pause (too many requests): when it goes on
     j.running && waitLeft() > 0 ? h('small.uwait', icon('clock'), ' ', t('up_wait', { s: Math.ceil(waitLeft() / 1000) })) : null,
@@ -364,6 +364,7 @@ function paint() {
     j.open && j.others.length ? h('ul.uskiplist', j.others.slice(0, 200).map((x) => h('li', x)), j.others.length > 200 ? h('li.muted', '…') : null) : null,
     !j.running && (fails(j).length && !j.quota || j.quota) ? h('div.prow.upact', fails(j).length && !j.quota ? btn(t('retry_failed'), { size: 'sm', icon: 'refresh', onclick: () => { const items = fails(j).map((e) => ({ file: e.file, folder: e.folder })); job = null; startUpload(items, j.album); } }) : null,
       j.quota ? btn(t('space_drive'), { size: 'sm', icon: 'hard-drive', href: '../savdrive/#/settings' }) : null) : null);
+  panel.classList.toggle('collapsed', upMin);
 }
 const fails = (j) => j.list.filter((e) => e.state === 'fail');
 /** A length of time, short: "45 s", "3 min 20 s", "1 h 05 min". */

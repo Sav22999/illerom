@@ -186,6 +186,7 @@ sav-infinite-scroll:has(.gskel)::part(footer) { display: none; } /* the skeleton
 /* the panel of the backup: the one of the uploads of SavDrive */
 .upanel { position: fixed; right: max(1rem, env(safe-area-inset-right)); bottom: max(1rem, env(safe-area-inset-bottom)); z-index: 60; width: min(24rem, calc(100vw - 2rem)); --sav-card-padding: .8rem .9rem; }
 .uhead { display: flex; align-items: center; gap: .5rem; margin-bottom: .4rem; }
+.upanel.collapsed > :not(.uhead) { display: none; } .upanel.collapsed .uhead { margin-bottom: 0; }
 .usum { display: block; margin: .35rem 0 .2rem; font-size: .8rem; color: var(--sav-color-text-muted); } .ukeep { display: block; margin-top: .45rem; font-size: .76rem; }
 .ulist { display: grid; gap: .5rem; max-height: 40vh; overflow: auto; margin-top: .5rem; }
 .urow { display: flex; align-items: center; gap: .6rem; } .uic { display: grid; color: var(--sav-color-text-muted); font-size: 1.1rem; } .urow[data-state=error] .uic, .uerr { color: var(--sav-color-danger); }

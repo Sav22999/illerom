@@ -53,7 +53,7 @@ const FOLDER_COLORS = ['', '#0a6fb0', '#13a079', '#c45a0c', '#c93a2f', '#86329e'
 const queue = [];
 /** How many uploaded files the folder waits for before showing them: one by one up to 30, then 5, 10 or 25 at a time; LIVE_WAIT at most. */
 const liveBatch = (total) => (total <= 30 ? 1 : total <= 100 ? 5 : total <= 500 ? 10 : 25), LIVE_WAIT = 8000;
-let panel = null, running = false, afterUpload = null, sameForAll = null;
+let panel = null, running = false, afterUpload = null, sameForAll = null, upMin = false;
 /** A file with this name is already in the folder: replace it, keep both ("Name (2)"), or leave this one out. */
 function askConflict(name) {
   if (sameForAll) return Promise.resolve(sameForAll);
@@ -91,12 +91,14 @@ function drawPanel() {
   if (active && !batchStart) batchStart = Date.now();
   if (!active) batchStart = 0;
   put(panel, h('div.uhead', h('div.utitle', h('b', active ? t('uploading', { n: queue.length - done }) : t('uploaded', { n: done })), active ? h('small.utime.muted', timing()) : null), h('span.grow'),
+    iconBtn(upMin ? 'chevron-up' : 'chevron-down', t(upMin ? 'expand' : 'collapse'), () => { upMin = !upMin; drawPanel(); }),
     active ? btn(t('cancel_all'), { size: 'sm', appearance: 'ghost', onclick: stopAll }) : iconBtn('x', t('close'), () => { queue.length = 0; drawPanel(); })),
     // what is still going on at the top (the one being sent, then those waiting), what is over under them
     h('div.ulist', [...queue].sort((a, b) => ORDER[a.state] - ORDER[b.state]).map((q) => h('div.urow', { 'data-state': q.state },
       h('span.uic', icon(q.state === 'done' ? 'check-circle' : q.state === 'error' ? 'alert-circle' : kindOf({ name: q.name, mime: q.file?.type || '' }).ic)),
       h('div.uinfo', h('span.uname', { title: q.name }, q.name), q.state === 'error' ? h('small.uerr', q.error) : q.state === 'done' ? h('small', bytes(q.size)) : h('sav-progress-bar', { value: q.sent, max: q.size || 1, 'aria-label': q.name })),
       q.state === 'run' || q.state === 'wait' ? iconBtn('x', t('cancel'), () => { q.abort.abort(); q.state = 'error'; q.error = t('cancelled'); drawPanel(); }) : null))));
+  panel.classList.toggle('collapsed', upMin);
 }
 // a reload or a closed tab while files are uploading: the browser asks first (what is not sent yet would be lost)
 addEventListener('beforeunload', (e) => { if (queue.some((q) => q.state === 'run' || q.state === 'wait')) { e.preventDefault(); e.returnValue = ''; } });
