@@ -442,6 +442,20 @@
     display: none;
 }
 
+/* the empty caption of a selected picture (to write one) floats under it: selecting a picture no longer pushes the text down */
+.doc figure.sel figcaption:empty, .doc figure.sel figcaption:has(> br:only-child) {
+    position: absolute;
+    left: 0;
+    right: 0;
+    top: 100%;
+    z-index: 2;
+    margin-top: .2em;
+    padding: .1em .4em;
+    background: var(--page, #fff);
+    border-radius: 4px;
+    box-shadow: 0 1px 6px rgb(0 0 0 / .14);
+}
+
 .doc .beside {
     display: flow-root;
 }
