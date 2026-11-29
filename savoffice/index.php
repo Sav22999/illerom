@@ -218,10 +218,14 @@ $graph = $app
         .app .acts { display: flex; flex-wrap: wrap; gap: .6rem; }
         .app .acts .btn { padding: .65rem 1.05rem; border-radius: 12px; font-size: .95rem; }
         .app .acts .btn.main { background: var(--c); color: #fff; }
-        .shots { position: relative; padding: 0 0 8% 0; }
-        .shots .desk { border-radius: 14px; overflow: hidden; box-shadow: 0 24px 50px -22px rgb(20 10 30 / .4), 0 0 0 1px rgb(0 0 0 / .07); background: var(--bg2); }
-        .shots .desk img, .shots .phone img { display: block; width: 100%; height: auto; }
-        .shots .phone { position: absolute; right: -2%; bottom: 0; width: 25%; border-radius: 18px; overflow: hidden; border: 5px solid #1d1d22; box-shadow: 0 20px 40px -12px rgb(20 10 30 / .45); background: #1d1d22; }
+        /* the hero screenshots in the same frames as the homepage app cards: a tinted stage, a floating desktop window, a dark-bezel phone */
+        .shots { position: relative; padding: 0 0 7% 0; }
+        .shots .desk { position: relative; border-radius: 20px; padding: clamp(.9rem, 2.6vw, 1.6rem); background: radial-gradient(130% 120% at 0% 0%, color-mix(in oklab, var(--c) 26%, var(--card)), color-mix(in oklab, var(--c) 9%, var(--card)) 72%); box-shadow: 0 24px 50px -24px rgb(20 10 30 / .4), inset 0 0 0 1px color-mix(in oklab, var(--c) 16%, transparent); }
+        .shots .desk sav-image { --sav-radius-lg: 10px; --sav-shadow-sm: 0 18px 40px -16px rgb(20 10 30 / .45), 0 0 0 1px rgb(0 0 0 / .08); display: block; }
+        .shots .desk img { display: block; width: 100%; height: auto; border-radius: 10px; box-shadow: 0 18px 40px -16px rgb(20 10 30 / .45), 0 0 0 1px rgb(0 0 0 / .08); }
+        .shots .phone { position: absolute; right: -1%; bottom: 0; width: 23%; border-radius: 16px; overflow: hidden; border: 4px solid #1d1d22; background: #1d1d22; box-shadow: 0 18px 36px -12px rgb(20 10 30 / .5); }
+        .shots .phone sav-image { --sav-radius-lg: 11px; --sav-shadow-sm: none; display: block; }
+        .shots .phone img { display: block; width: 100%; height: auto; }
         .app:nth-of-type(even) .shots .phone { right: auto; left: -2%; }
         @media (max-width: 900px) { .app { grid-template-columns: 1fr; } .app:nth-of-type(even) .text { order: 0; } }
         @media (max-width: 560px) { .app .edge { flex-direction: column; gap: .2rem; } }
@@ -235,8 +239,8 @@ $graph = $app
         /* an app for now only for some accounts; a place waiting for its screenshots */
         .invite { display: flex; gap: .5rem; align-items: flex-start; margin: .2rem 0 1rem; padding: .65rem .85rem; border-radius: 12px; font-size: .92rem; line-height: 1.45; background: color-mix(in oklab, var(--c, #0a6fb0) 9%, var(--card)); border: 1px solid color-mix(in oklab, var(--c, #0a6fb0) 26%, transparent); }
         .invite svg { flex: none; width: 18px; height: 18px; margin-top: .1rem; color: var(--c, #0a6fb0); } .invite a { color: inherit; font-weight: 650; }
-        .shots .desk.noshot { display: grid; place-items: center; aspect-ratio: 1440 / 900; background: radial-gradient(120% 120% at 30% 20%, color-mix(in oklab, var(--c) 22%, var(--bg2)), color-mix(in oklab, var(--c) 8%, var(--bg2))); }
-        .shots .desk.noshot img { width: 22%; height: auto; border-radius: 24%; filter: drop-shadow(0 14px 24px rgb(0 0 0 / .18)); }
+        .shots .desk.noshot { display: grid; place-items: center; aspect-ratio: 1440 / 900; padding: 0; }
+        .shots .desk.noshot img { width: 22%; height: auto; border-radius: 24%; filter: drop-shadow(0 14px 24px rgb(0 0 0 / .18)); box-shadow: none; }
         .hub .n b { color: var(--text); font-size: .8rem; letter-spacing: -.01em; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
         .hub .n small { font-size: .74rem; color: var(--muted); line-height: 1.25; }
         .hub .short { display: none; }

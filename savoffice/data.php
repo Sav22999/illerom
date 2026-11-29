@@ -88,6 +88,136 @@ $signature = [
         ['I file di SavOffice nascono qui', 'Crei documenti, fogli, presentazioni e altro nel drive e li apri nella loro app con un tocco; il tasto a forma di nuvola li risalva qui.', 'SavOffice files are born here', 'Create documents, sheets, presentations and more in the drive and open them in their app with one press; the cloud button saves them back here.'],
         ['Guarda dentro gli archivi', 'Vedi cosa c’è in uno ZIP, TAR o RAR senza estrarlo: si legge solo l’indice.', 'Look inside archives', 'See what is in a ZIP, TAR or RAR without extracting it: only the index is read.'],
     ],
+    'savdocuments' => [
+        ['Prima la pagina', 'Gli strumenti compaiono solo quando servono: scrivi senza ingombri.', 'The page first', 'The tools appear only when you need them: write without the clutter.'],
+        ['Anche offline', 'Scrivi senza connessione; le modifiche partono appena torna la rete.', 'Offline too', 'Write with no connection; the changes go out as soon as the network is back.'],
+        ['Apre e salva i file Word', '.docx che entrano ed escono, insieme a PDF, EPUB, Markdown e pagina web.', 'Opens and saves Word files', '.docx in and out, together with PDF, EPUB, Markdown and web page.'],
+        ['In più persone', 'Modifiche in contemporanea, commenti e versioni a cui tornare.', 'Together', 'Live editing, comments and versions to go back to.'],
+        ['Tutto dentro il testo', 'Tabelle, immagini, grafici, schemi, forme, formule e codici QR.', 'Everything in the text', 'Tables, images, charts, diagrams, shapes, formulas and QR codes.'],
+        ['43 modelli pronti', 'Pagine da A6 ad A3, margini trascinabili, intestazioni, note e sommario.', '43 ready templates', 'Pages from A6 to A3, draggable margins, headers, notes and a table of contents.'],
+    ],
+    'savspreadsheets' => [
+        ['Calcola mentre scrivi', 'Si apre subito; più di 250 funzioni con suggerimenti mentre digiti.', 'Computes as you type', 'Opens at once; more than 250 functions with hints as you type.'],
+        ['Apre Excel e LibreOffice', 'I file .xlsx, .xls e .ods con le loro formule e il loro aspetto.', 'Opens Excel and LibreOffice', '.xlsx, .xls and .ods files with their formulas and their look.'],
+        ['Vedi dov’è chi lavora con te', 'Le modifiche in contemporanea, con la cella su cui è ciascuno.', 'See where your co-workers are', 'Live editing, with the cell each person is on.'],
+        ['Dati in ordine', 'Righe e colonne bloccate, celle unite, filtri, ordinamento e riempimento a serie.', 'Data in order', 'Frozen rows and columns, merged cells, filters, sorting and series fill.'],
+        ['Numeri che si capiscono', 'Formati, formattazione condizionale, convalida con elenchi e caselle, grafici.', 'Numbers that read well', 'Formats, conditional formatting, validation with lists and checkboxes, charts.'],
+        ['Condivisione per foglio', '17 modelli, permessi per ogni foglio e celle protette.', 'Sharing per sheet', '17 templates, rules for each sheet and protected cells.'],
+    ],
+    'savbooks' => [
+        ['Da un documento a un libro', 'Parti da SavDocuments, da un .savdoc o da un Word: diventa un libro da solo.', 'From a document to a book', 'Start from SavDocuments, a .savdoc or a Word file: it becomes a book by itself.'],
+        ['La copertina si disegna', 'Sei grafiche pronte o una tua immagine a 1600 × 2560 pixel.', 'The cover draws itself', 'Six ready designs or a picture of your own at 1600 × 2560 pixels.'],
+        ['Pronto per i negozi', 'EPUB 3 pronto da pubblicare, più PDF, .savboo e Word.', 'Ready for the shops', 'EPUB 3 ready to publish, plus PDF, .savboo and Word.'],
+        ['Capitoli da trascinare', 'Un elenco con le parole di ognuno e l’etichetta «Capitolo uno».', 'Chapters you drag', 'A list with each one’s word count and a “Chapter One” label.'],
+        ['Fatto dai dati del libro', 'Frontespizio, colophon, dedica, indice e note; anteprima su telefono, e-reader e tablet.', 'Made from the book’s data', 'Title page, colophon, dedication, contents and notes; preview on phone, e-reader and tablet.'],
+    ],
+    'savpresentations' => [
+        ['Senza il peso', 'Si apre subito, con temi già belli: niente attesa.', 'Without the weight', 'Opens at once, with themes that already look good: no waiting.'],
+        ['Più persone sulla stessa slide', 'Modifiche in contemporanea, commenti e note personali.', 'Several people on one slide', 'Live editing, comments and personal notes.'],
+        ['Link usa e getta', 'Per chi deve solo guardare, senza dargli nient’altro.', 'Single-use links', 'For those who only need to look, and nothing more.'],
+        ['Anche offline', 'Lavori anche senza connessione.', 'Offline too', 'Work even without a connection.'],
+        ['Dentro la slide', 'Grafici, tabelle, icone e ricerca di immagini e video liberi.', 'Inside the slide', 'Charts, tables, icons and a search for free pictures and videos.'],
+        ['Esce ovunque', 'PDF, PowerPoint e OpenDocument.', 'Exports anywhere', 'PDF, PowerPoint and OpenDocument.'],
+    ],
+    'savschedules' => [
+        ['Trova la data', 'Sondaggi con sì, se serve e no, e la scelta della data finale.', 'Find the date', 'Polls with yes, if need be and no, and the choice of the final date.'],
+        ['Distribuisci i posti', 'Posti unici o per più persone, con un limite a testa; un posto preso è tolto agli altri.', 'Hand out the slots', 'Unique slots or for several people, with a limit each; a taken slot is gone for the others.'],
+        ['Rispondere senza account', 'Chi risponde non deve registrarsi; oppure solo chi ha fatto l’accesso.', 'Answer with no account', 'Whoever answers needs no account; or only signed-in people.'],
+        ['Nel tuo calendario', 'La data scelta e i posti prenotati finiscono in SavCalendar.', 'In your calendar', 'The chosen date and booked slots land in SavCalendar.'],
+        ['Chiaro e ordinato', 'Scadenza, risposte nascoste, codice QR, file .ics, CSV e .savsch.', 'Clear and tidy', 'Deadline, hidden answers, QR code, .ics, CSV and .savsch files.'],
+    ],
+    'savcalendar' => [
+        ['Giorno, settimana, mese, agenda', 'Più calendari, ripetizioni con eccezioni e fusi orari.', 'Day, week, month, agenda', 'Several calendars, repetitions with exceptions and time zones.'],
+        ['Eventi da disegnare', 'Trascini e allunghi gli eventi; la settimana come la vuoi tu.', 'Events you draw', 'Drag and stretch events; the week the way you want it.'],
+        ['In Google, Outlook e Apple', 'Un link privato lo mostra lì; e ti iscrivi ai calendari .ics.', 'In Google, Outlook and Apple', 'A private link shows it there; and you subscribe to .ics calendars.'],
+        ['Tutto SavOffice si ritrova qui', 'Sondaggi, posti prenotati, scadenze dei moduli e newsletter programmate.', 'All of SavOffice shows up here', 'Polls, booked slots, form deadlines and planned newsletters.'],
+        ['Anche offline', 'File .savcal, .ics e CSV; funziona senza connessione.', 'Offline too', '.savcal, .ics and CSV files; works with no connection.'],
+    ],
+    'savtasks' => [
+        ['Scrivi e capisce', '«domani 15:00 !alta #lavoro» diventa scadenza, priorità ed etichetta.', 'Type and it understands', '“tomorrow 3pm !high #work” becomes due time, priority and label.'],
+        ['Ogni lista è una bacheca', 'Colonne tue e schede da trascinare, anche col dito.', 'Every list is a board', 'Columns of your own and cards to drag, with a finger too.'],
+        ['Tempo e ore da fatturare', 'Un timer su ogni attività, ore e importi per progetto o cliente.', 'Time and billable hours', 'A timer on every task, hours and amounts by project or client.'],
+        ['Promemoria dove sei tu', 'Scadenze con orario, ripetizioni e avvisi via email e nel browser.', 'Reminders where you are', 'Due times, repetitions and alerts by email and in the browser.'],
+        ['Dentro SavOffice', 'Le attività nel calendario; un’attività diventa evento o sondaggio.', 'Inside SavOffice', 'Tasks in the calendar; a task becomes an event or a poll.'],
+    ],
+    'savforms' => [
+        ['Quattordici tipi di domande', 'Testi, scelte, scale, stelle, griglie, classifiche, numeri e date, su più pagine.', 'Fourteen kinds of question', 'Texts, choices, scales, stars, grids, rankings, numbers and dates, on several pages.'],
+        ['Un grafico per ogni domanda', 'Le risposte una per una, oppure scaricate in CSV.', 'A chart for every question', 'The answers one by one, or downloaded as CSV.'],
+        ['Rispondere senza account', 'Si condivide con un link; una risposta a persona, modificabile.', 'Answer with no account', 'Shared with a link; one answer per person, and it can be changed.'],
+        ['Si chiude da solo', 'Apertura e scadenza; la scadenza è in SavCalendar.', 'Closes by itself', 'Opening and deadline; the deadline is in SavCalendar.'],
+        ['Anche quiz', 'Quiz con punteggio, colori e caratteri a scelta; file .savfor.', 'Quizzes too', 'Quizzes with points, colours and fonts of your own; .savfor files.'],
+    ],
+    'savwhiteboard' => [
+        ['Senza bordi', 'Una lavagna che cresce in ogni direzione mentre lavori.', 'Without edges', 'A board that grows in every direction as you work.'],
+        ['La penna sente la pressione', 'Penna, matita, evidenziatore, gomma e puntatore laser.', 'The pen feels the pressure', 'Pen, pencil, highlighter, eraser and laser pointer.'],
+        ['Il palmo non disegna', 'Con il pennino scrivi appoggiando la mano; due dita per spostare e ingrandire.', 'The palm doesn’t draw', 'With a stylus you rest your hand as you write; two fingers to move and zoom.'],
+        ['Tutto da spostare', 'Testo digitato, foglietti, forme, frecce e immagini da ridimensionare.', 'Everything movable', 'Typed text, sticky notes, shapes, arrows and pictures to resize.'],
+        ['Lo sfondo che vuoi', 'Puntini, quadretti o righe su qualsiasi colore, anche nero come a scuola.', 'The background you like', 'Dots, squares or lines on any colour, even black as at school.'],
+    ],
+    'savdiagrams' => [
+        ['I connettori restano attaccati', 'Sposti una forma e le frecce la seguono.', 'Connectors stay attached', 'Move a shape and the arrows follow it.'],
+        ['Si dispone da solo', 'Organigrammi e mappe mentali si ordinano da soli.', 'Lays itself out', 'Org charts and mind maps order themselves.'],
+        ['Dallo schizzo al diagramma', 'Uno schizzo di SavWhiteboard diventa un diagramma pulito.', 'From sketch to diagram', 'A SavWhiteboard sketch becomes a clean diagram.'],
+        ['Undici forme', 'Rettangoli, rombi, ellissi, cilindri, documenti, note, persone e nuvole, con testo e stili.', 'Eleven shapes', 'Rectangles, diamonds, ellipses, cylinders, documents, notes, people and clouds, with text and styles.'],
+        ['Tutto allineato', 'Griglia, guide, allinea e distribuisci, gruppi e livelli.', 'All aligned', 'Grid, guides, align and distribute, groups and layers.'],
+        ['Apre i .drawio', 'File .savdia, PNG, SVG e PDF; e i diagrammi di diagrams.net.', 'Opens .drawio', '.savdia, PNG, SVG and PDF files; and diagrams.net diagrams.'],
+    ],
+    'savnotes' => [
+        ['Fogli veri', 'Quaderni divisi in fogli di formato fisso: a quadretti, a righe, Cornell o puntini.', 'Real sheets', 'Notebooks made of fixed-size sheets: squares, lines, Cornell or dots.'],
+        ['A mano e a tastiera', 'Sullo stesso foglio scrivi a mano e digiti.', 'By hand and by keyboard', 'On the same sheet you write by hand and type.'],
+        ['Il testo continua', 'Titoli, elenchi e liste di controllo sulle righe; il testo passa al foglio dopo.', 'The text carries on', 'Titles, lists and checklists on the lines; the text moves to the next sheet.'],
+        ['Un quaderno per materia', 'Con copertina; dentro, fogli da aggiungere, spostare e riordinare.', 'A notebook per subject', 'With a cover; inside, sheets to add, move and reorder.'],
+        ['Scrittura libera', 'Penna sensibile alla pressione, matita, evidenziatore, gomma, forme e immagini.', 'Free writing', 'Pressure-sensitive pen, pencil, highlighter, eraser, shapes and pictures.'],
+    ],
+    'savmail' => [
+        ['Tutta la posta insieme', 'Gmail, Outlook, Yahoo, iCloud, Aruba o qualsiasi IMAP in un’unica posta in arrivo.', 'All your mail together', 'Gmail, Outlook, Yahoo, iCloud, Aruba or any IMAP in one inbox.'],
+        ['Fino a 10 indirizzi', 'Di qualsiasi provider, anche con l’accesso di Microsoft.', 'Up to 10 addresses', 'From any provider, Microsoft sign-in too.'],
+        ['Password cifrate sui tuoi dispositivi', 'Le password delle caselle non lasciano i tuoi dispositivi; c’è un codice di recupero.', 'Passwords encrypted on your devices', 'The mailbox passwords never leave your devices; there’s a recovery code.'],
+        ['Rispondi e inoltra', 'Rispondi, rispondi a tutti e inoltra con gli allegati; le bozze restano nella casella.', 'Reply and forward', 'Reply, reply all and forward with attachments; drafts stay in the mailbox.'],
+        ['Un nome e una firma per indirizzo', 'Le cartelle di ogni casella e le cartelle di tutte insieme.', 'A name and signature per address', 'Each mailbox’s folders and all of them together.'],
+    ],
+    'savphotos' => [
+        ['Giorno per giorno', 'Le foto e i video in una galleria ordinata per data di scatto.', 'Day by day', 'Photos and videos in a gallery sorted by the date they were taken.'],
+        ['Il backup salta i doppioni', 'Carichi da telefono o computer senza ricaricare ciò che c’è già, e tiene la data.', 'The backup skips duplicates', 'Upload from phone or computer without re-adding what’s there, keeping the date.'],
+        ['Una cartella diventa un album', 'Anche intere cartelle, con copertina e link da condividere.', 'A folder becomes an album', 'Whole folders too, with a cover and a link to share.'],
+        ['Visore a tutto schermo', 'Li mostra uno dopo l’altro; preferiti, video e ricerca.', 'Full-screen viewer', 'Shows them one after another; favourites, videos and search.'],
+        ['Nello spazio di SavDrive', 'Stesso account e stesso spazio, senza registrarti di nuovo.', 'In SavDrive’s space', 'Same account and same space, with no new sign-up.'],
+    ],
+    'savpodcasts' => [
+        ['Dai loro feed', 'I podcast arrivano dai feed RSS pubblici, mai dalle grandi piattaforme.', 'From their own feeds', 'Podcasts come from public RSS feeds, never from the big platforms.'],
+        ['Trova o aggiungi', 'Cerca nei cataloghi aperti, o aggiungi un podcast con l’indirizzo del feed.', 'Find or add', 'Search open catalogues, or add a podcast by its feed address.'],
+        ['Il punto d’ascolto ti segue', 'Riprendi su ogni dispositivo da dove eri rimasto.', 'Where you stopped follows you', 'Pick up on every device from where you left off.'],
+        ['Nuovi, coda, preferiti, cronologia', 'I nuovi episodi insieme, una coda nel tuo ordine, i preferiti e la storia.', 'New, queue, favourites, history', 'The new episodes together, a queue in your order, favourites and the history.'],
+        ['Come ascolti tu', 'Velocità, salti avanti e indietro, timer; abbonamenti in OPML.', 'The way you listen', 'Speed, skips back and forward, a timer; subscriptions in OPML.'],
+    ],
+    'savsplits' => [
+        ['Senza far conti', 'Scrivi chi ha pagato e per chi; i saldi si pareggiano con il minor numero di pagamenti.', 'Settled without fuss', 'Write who paid and for whom; balances settle with the fewest payments.'],
+        ['Entrano con un link', 'Gli altri aggiungono spese o guardano senza account.', 'Join with a link', 'The others add expenses or look, with no account.'],
+        ['In ogni modo', 'In parti uguali, per quote, percentuali, importi o millesimi di un condominio.', 'Every which way', 'Equally, by shares, percentages, amounts or a condominium’s thousandths.'],
+        ['«Le mie spese»', 'La tua quota di ogni gruppo, con le spese personali e l’estratto conto della banca.', '“My spending”', 'Your share of every group, with personal expenses and your bank statement.'],
+        ['Ogni valuta', 'Cambi BCE, spese che si ripetono, file .savspl e CSV.', 'Any currency', 'ECB rates, repeated expenses, .savspl and CSV files.'],
+    ],
+    'savcontacts' => [
+        ['Senza doppioni', 'Lo stesso contatto scritto due volte viene trovato e unito con un tocco.', 'Without copies', 'The same contact written twice is found and merged with one press.'],
+        ['Entrano ed escono interi', 'vCard 3.0 e 4.0, CSV di Google e Outlook, senza perdere niente.', 'In and out, whole', 'vCard 3.0 and 4.0, Google and Outlook CSV, losing nothing.'],
+        ['Tutto quello che serve', 'Email, telefoni, indirizzi e compleanni, con le loro etichette.', 'All you need', 'Emails, phones, addresses and birthdays, with their labels.'],
+        ['In ordine', 'Gruppi, preferiti, ricerca veloce, ordine per nome o cognome.', 'In order', 'Groups, favourites, quick search, sorting by first or last name.'],
+        ['Le altre app li trovano', 'SavMail suggerisce i destinatari, SavCalendar ricorda i compleanni.', 'The other apps find them', 'SavMail suggests recipients, SavCalendar remembers birthdays.'],
+    ],
+    'savreads' => [
+        ['Leggi pulito', 'Salvi un articolo e lo leggi senza pubblicità né tracker.', 'Read it clean', 'Save an article and read it without ads or trackers.'],
+        ['Come piace a te', 'Carattere, dimensione, interlinea, larghezza e pagina chiara, seppia o scura.', 'The way you like', 'Font, size, line spacing, width and a light, sepia or dark page.'],
+        ['Salvi da ovunque', 'Da un link, da un bookmarklet o dal menu Condividi del telefono.', 'Save from anywhere', 'From a link, a bookmarklet or your phone’s share menu.'],
+        ['Evidenzia e ritrova', 'Evidenziazioni con note, tag, archivio, ricerca nel testo e lettura offline.', 'Highlight and find', 'Highlights with notes, tags, archive, text search and offline reading.'],
+        ['I feed accanto', 'RSS, Atom e JSON in cartelle, OPML, import da Pocket e Instapaper.', 'Your feeds alongside', 'RSS, Atom and JSON feeds in folders, OPML, import from Pocket and Instapaper.'],
+    ],
+    'savnewsletters' => [
+        ['Ruoli per ogni gruppo', 'Chi scrive, chi approva e chi spedisce: compiti chiari, niente pasticci.', 'Roles for each group', 'Who writes, who approves and who sends: clear jobs, no mix-ups.'],
+        ['Approvazione prima dell’invio', 'Un passaggio di controllo, così niente parte per sbaglio a centinaia di persone.', 'Approval before sending', 'A checking step, so nothing goes out to hundreds of people by mistake.'],
+        ['Editor a trascinamento', 'Blocchi da trascinare, con modelli pronti o salvati dal gruppo.', 'Drag-and-drop editor', 'Blocks you drag, with ready templates or ones the group saved.'],
+        ['Invio programmato', 'All’ora che scegli, e l’invio compare in SavCalendar.', 'Scheduled sending', 'At the time you choose, and the sending shows in SavCalendar.'],
+        ['Iscritti in più lingue', 'Pagina di iscrizione e widget per qualsiasi sito; ogni gruppo dal suo indirizzo.', 'Subscribers in several languages', 'A subscription page and a widget for any site; each group from its own address.'],
+    ],
 ];
 
 // every feature, grouped, for the accordion at the foot of the page: [gruppo it, group en, [[voce it, item en], …]]
@@ -150,6 +280,375 @@ $everything = [
             ['Account unico della suite: un accesso per ogni app', 'One suite account: one sign-in for every app'],
         ]],
     ],
+    'savdocuments' => [
+        ['La pagina', 'The page', [
+            ['Pagine da A6 ad A3, con margini trascinabili', 'Pages from A6 to A3, with draggable margins'],
+            ['Bordi, filigrana, intestazioni e piè di pagina', 'Borders, watermark, headers and footers'],
+            ['Note a piè di pagina e sommario', 'Footnotes and a table of contents'],
+            ['Gli strumenti compaiono solo quando servono', 'The tools appear only when you need them'],
+        ]],
+        ['Dentro il documento', 'In the document', [
+            ['Tabelle, immagini e grafici', 'Tables, images and charts'],
+            ['Schemi, forme e formule', 'Diagrams, shapes and formulas'],
+            ['Codici QR', 'QR codes'],
+            ['Un diagramma di SavDiagrams, da Inserisci → Diagramma', 'A SavDiagrams diagram, from Insert → Diagram'],
+        ]],
+        ['Insieme', 'Together', [
+            ['Scrittura in contemporanea, anche in più persone', 'Writing together, with several people at once'],
+            ['Commenti e versioni a cui tornare', 'Comments and versions to go back to'],
+            ['43 modelli pronti', '43 ready templates'],
+        ]],
+        ['Offline e file', 'Offline and files', [
+            ['Scrivi senza connessione; le modifiche partono appena torna la rete', 'Write with no connection; changes go out as soon as the network is back'],
+            ['Apre e salva i file Word (.docx)', 'Opens and saves Word files (.docx)'],
+            ['.savdoc, PDF, EPUB, Markdown, pagina web e testo', '.savdoc, PDF, EPUB, Markdown, web page and plain text'],
+        ]],
+    ],
+    'savspreadsheets' => [
+        ['Fogli e celle', 'Sheets and cells', [
+            ['Più fogli per cartella', 'Several sheets per workbook'],
+            ['Righe e colonne bloccate, celle unite', 'Frozen rows and columns, merged cells'],
+            ['Filtri, ordinamento e riempimento a serie', 'Filters, sorting and series fill'],
+        ]],
+        ['Formule', 'Formulas', [
+            ['Più di 250 funzioni, nell’inglese standard dei fogli di calcolo', 'More than 250 functions, in the standard English of spreadsheets'],
+            ['Suggerimenti mentre scrivi', 'Hints as you type'],
+        ]],
+        ['Numeri e grafici', 'Numbers and charts', [
+            ['Formati di numeri, valute e date', 'Number, currency and date formats'],
+            ['Formattazione condizionale', 'Conditional formatting'],
+            ['Convalida con elenchi e caselle', 'Validation with lists and checkboxes'],
+            ['Grafici dei tuoi dati', 'Charts of your data'],
+        ]],
+        ['Insieme e file', 'Together and files', [
+            ['Modifiche in contemporanea, con la cella su cui è ciascuno', 'Live editing, with the cell each person is on'],
+            ['17 modelli, permessi per ogni foglio e celle protette', '17 templates, rules for each sheet and protected cells'],
+            ['.xlsx, .xls, .ods, CSV, .savspr e PDF', '.xlsx, .xls, .ods, CSV, .savspr and PDF'],
+        ]],
+    ],
+    'savbooks' => [
+        ['Da dove parti', 'Where you start', [
+            ['Da zero, da un documento di SavDocuments o da un .savdoc', 'From scratch, from a SavDocuments document or a .savdoc'],
+            ['Da un file Word, OpenDocument, EPUB, FB2, Markdown o testo', 'From a Word, OpenDocument, EPUB, FB2, Markdown or text file'],
+            ['Diventa un libro da solo', 'It becomes a book by itself'],
+        ]],
+        ['Capitoli', 'Chapters', [
+            ['Un elenco da trascinare', 'A list you drag'],
+            ['Le parole di ogni capitolo', 'The word count of each chapter'],
+            ['L’etichetta «Capitolo uno»', 'A “Chapter One” label'],
+        ]],
+        ['Copertina e pagine', 'Cover and pages', [
+            ['Copertina in sei grafiche o con una tua immagine, a 1600 × 2560 pixel', 'A cover in six designs or with a picture of your own, at 1600 × 2560 pixels'],
+            ['Frontespizio, colophon, dedica, indice e note, fatti dai dati del libro', 'Title page, colophon, dedication, contents and notes, made from the book’s data'],
+        ]],
+        ['Anteprima ed esporta', 'Preview and export', [
+            ['Anteprima su telefono, e-reader e tablet', 'Preview on phone, e-reader and tablet'],
+            ['EPUB 3 pronto per i negozi', 'EPUB 3 ready for the shops'],
+            ['PDF, .savboo e Word', 'PDF, .savboo and Word'],
+        ]],
+    ],
+    'savpresentations' => [
+        ['Le slide', 'The slides', [
+            ['Temi e modelli, dai più puliti ai più colorati', 'Themes and templates, from plain to bold'],
+            ['16:9, A4, A3 e altri formati', '16:9, A4, A3 and other formats'],
+            ['Grafici, tabelle e icone', 'Charts, tables and icons'],
+            ['Ricerca di immagini e video liberi', 'A search for free pictures and videos'],
+        ]],
+        ['Insieme', 'Together', [
+            ['Più persone sulla stessa slide nello stesso momento', 'Several people on the same slide at once'],
+            ['Commenti e note personali', 'Comments and personal notes'],
+        ]],
+        ['Condivisione', 'Sharing', [
+            ['Permessi per ogni persona', 'Permissions for each person'],
+            ['Link usa e getta per chi deve solo guardare', 'Single-use links for those who only need to look'],
+            ['Le presentazioni restano private', 'Presentations stay private'],
+        ]],
+        ['Offline ed esporta', 'Offline and export', [
+            ['Funziona anche senza connessione', 'Works even without a connection'],
+            ['PDF, PowerPoint e OpenDocument', 'PDF, PowerPoint and OpenDocument'],
+        ]],
+    ],
+    'savschedules' => [
+        ['Sondaggi sulle date', 'Date polls', [
+            ['Risposte con sì, se serve e no', 'Answers with yes, if need be and no'],
+            ['La scelta della data finale', 'The choice of the final date'],
+        ]],
+        ['Posti', 'Slots', [
+            ['Posti unici o per più persone', 'Unique slots or for several people'],
+            ['Un limite di posti a testa', 'A limit of places per person'],
+            ['Un posto preso è tolto agli altri', 'A taken slot is gone for the others'],
+        ]],
+        ['Chi risponde', 'Who answers', [
+            ['Senza account, oppure solo chi ha fatto l’accesso', 'With no account, or only signed-in people'],
+            ['Risposte nascoste', 'Hidden answers'],
+        ]],
+        ['Scadenza ed esporta', 'Deadline and export', [
+            ['Scadenza e codice QR', 'Deadline and QR code'],
+            ['La data scelta e i posti prenotati in SavCalendar', 'The chosen date and booked slots in SavCalendar'],
+            ['File .ics, CSV e .savsch', '.ics, CSV and .savsch files'],
+        ]],
+    ],
+    'savcalendar' => [
+        ['Viste', 'Views', [
+            ['Giorno, settimana, mese e agenda', 'Day, week, month and agenda'],
+            ['Più calendari', 'Several calendars'],
+            ['Settimana personalizzabile: primo giorno e giorni mostrati', 'A week of your own: first day and days shown'],
+        ]],
+        ['Eventi', 'Events', [
+            ['Disegna, trascina e allunga gli eventi', 'Draw, drag and stretch events'],
+            ['Ripetizioni con eccezioni', 'Repetitions with exceptions'],
+            ['Fusi orari', 'Time zones'],
+        ]],
+        ['Fuori da qui', 'Beyond here', [
+            ['Un link privato per Google Calendar, Outlook e Apple', 'A private link for Google Calendar, Outlook and Apple'],
+            ['Iscrizioni a calendari .ics', 'Subscriptions to .ics calendars'],
+        ]],
+        ['Da SavOffice', 'From SavOffice', [
+            ['Sondaggi e posti prenotati di SavSchedules', 'Polls and booked slots from SavSchedules'],
+            ['Attività con scadenza di SavTasks', 'Tasks with a due day from SavTasks'],
+            ['Scadenze dei moduli e newsletter programmate', 'Form deadlines and planned newsletters'],
+            ['File .savcal, .ics e CSV; anche offline', '.savcal, .ics and CSV files; offline too'],
+        ]],
+    ],
+    'savtasks' => [
+        ['Attività', 'Tasks', [
+            ['Oggi, prossimi e speciali', 'Today, upcoming and starred'],
+            ['Scadenze con orario, ripetizioni e priorità', 'Due days with a time, repetitions and priorities'],
+            ['Etichette e sottoattività', 'Labels and subtasks'],
+        ]],
+        ['Bacheche', 'Boards', [
+            ['Ogni lista diventa una bacheca', 'Any list becomes a board'],
+            ['Colonne tue e schede da trascinare, anche col dito', 'Columns of your own and cards to drag, with a finger too'],
+        ]],
+        ['Aggiunta rapida e promemoria', 'Quick add and reminders', [
+            ['Scrivi «domani 15:00 !alta #lavoro» e capisce da solo', 'Type “tomorrow 3pm !high #work” and it understands'],
+            ['Promemoria via email e nel browser', 'Reminders by email and in the browser'],
+        ]],
+        ['Tempo', 'Time', [
+            ['Timer su ogni attività', 'A timer on every task'],
+            ['Ore e importi per progetto o cliente', 'Hours and amounts by project or client'],
+            ['Report in CSV o in SavSpreadsheets', 'Reports as CSV or in SavSpreadsheets'],
+        ]],
+    ],
+    'savforms' => [
+        ['Domande', 'Questions', [
+            ['Quattordici tipi: testi, scelte, scale, stelle, griglie, classifiche, numeri e date', 'Fourteen kinds: texts, choices, scales, stars, grids, rankings, numbers and dates'],
+            ['Su più pagine', 'On several pages'],
+        ]],
+        ['Risposte', 'Answers', [
+            ['Una risposta a persona, modificabile', 'One answer per person, and it can be changed'],
+            ['Un limite di risposte, apertura e scadenza', 'A limit of answers, opening and deadline'],
+        ]],
+        ['Risultati', 'Results', [
+            ['Un grafico per ogni domanda', 'A chart for every question'],
+            ['Le risposte una per una', 'The answers one by one'],
+            ['CSV; quiz con punteggio', 'CSV; quizzes with points'],
+        ]],
+        ['Aspetto e file', 'Look and files', [
+            ['Colori e caratteri a scelta', 'Colours and fonts of your own'],
+            ['File .savfor; la scadenza in SavCalendar', '.savfor files; the deadline in SavCalendar'],
+        ]],
+    ],
+    'savwhiteboard' => [
+        ['Scrivere e disegnare', 'Write and draw', [
+            ['Penna sensibile alla pressione', 'Pressure-sensitive pen'],
+            ['Matita, evidenziatore e gomma', 'Pencil, highlighter and eraser'],
+            ['Puntatore laser', 'Laser pointer'],
+        ]],
+        ['Sulla lavagna', 'On the board', [
+            ['Testo digitato e foglietti', 'Typed text and sticky notes'],
+            ['Forme, frecce e immagini da spostare e ridimensionare', 'Shapes, arrows and pictures to move and resize'],
+            ['Cresce in ogni direzione mentre lavori', 'Grows in every direction as you work'],
+        ]],
+        ['Gesti', 'Gestures', [
+            ['Due dita per spostare e ingrandire', 'Two fingers to move and zoom'],
+            ['Con il pennino il palmo non disegna', 'With a stylus the palm does not draw'],
+        ]],
+        ['Sfondo e file', 'Background and files', [
+            ['Puntini, quadretti o righe su qualsiasi colore, anche nero', 'Dots, squares or lines on any colour, even black'],
+            ['File .savwhi, PNG, SVG e PDF', '.savwhi, PNG, SVG and PDF files'],
+        ]],
+    ],
+    'savdiagrams' => [
+        ['Forme', 'Shapes', [
+            ['Undici forme: rettangoli, rombi, ellissi, cilindri, documenti, note, persone e nuvole', 'Eleven shapes: rectangles, diamonds, ellipses, cylinders, documents, notes, people and clouds'],
+            ['Testo e stili su ogni forma', 'Text and styles on each shape'],
+        ]],
+        ['Connettori', 'Connectors', [
+            ['Diritti, a gomito e curvi', 'Straight, elbow and curved'],
+            ['Seguono le forme e restano attaccati', 'They follow the shapes and stay attached'],
+            ['Punte ed etichette', 'Heads and labels'],
+        ]],
+        ['Ordine', 'Order', [
+            ['Griglia e guide di allineamento', 'Grid and alignment guides'],
+            ['Allinea e distribuisci, gruppi e livelli', 'Align and distribute, groups and layers'],
+            ['Disposizione automatica degli alberi', 'Automatic layout of trees'],
+        ]],
+        ['Da e verso', 'From and to', [
+            ['Uno schizzo di SavWhiteboard diventa un diagramma', 'A SavWhiteboard sketch becomes a diagram'],
+            ['Un diagramma entra in SavDocuments e SavPresentations', 'A diagram goes into SavDocuments and SavPresentations'],
+            ['File .savdia, PNG, SVG e PDF; apre i .drawio di diagrams.net', '.savdia, PNG, SVG and PDF files; opens diagrams.net .drawio'],
+        ]],
+    ],
+    'savnotes' => [
+        ['Quaderni e fogli', 'Notebooks and sheets', [
+            ['Un quaderno per ogni materia, con copertina', 'One notebook for each subject, with a cover'],
+            ['Fogli da aggiungere, spostare e riordinare', 'Sheets to add, move and reorder'],
+            ['Formato fisso: a quadretti, a righe, con il margine, Cornell o puntini, su ogni colore', 'A fixed size: squares, lines, ruled with a margin, Cornell or dots, on any colour'],
+        ]],
+        ['A mano', 'By hand', [
+            ['Penna sensibile alla pressione, matita, evidenziatore e gomma', 'Pressure-sensitive pen, pencil, highlighter and eraser'],
+            ['Forme e immagini', 'Shapes and pictures'],
+        ]],
+        ['A tastiera', 'Typed', [
+            ['Titoli, grassetto, colori, elenchi e liste di controllo', 'Titles, bold, colours, lists and checklists'],
+            ['Si appoggiano sulle righe', 'They sit on the lines'],
+            ['Il testo continua sul foglio successivo', 'The text goes on to the next sheet'],
+        ]],
+        ['File', 'Files', [
+            ['File .savnot', '.savnot files'],
+            ['Stampa e PDF, PNG di un foglio', 'Print and PDF, PNG of a sheet'],
+        ]],
+    ],
+    'savmail' => [
+        ['Le caselle', 'The mailboxes', [
+            ['Fino a 10 indirizzi di qualsiasi provider', 'Up to 10 addresses from any provider'],
+            ['Gmail, Outlook, Yahoo, iCloud, Aruba, Libero o qualsiasi casella IMAP', 'Gmail, Outlook, Yahoo, iCloud, Aruba, Libero or any IMAP mailbox'],
+            ['Anche con l’accesso di Microsoft', 'Microsoft sign-in too'],
+        ]],
+        ['Posta in arrivo', 'Inbox', [
+            ['La posta di tutti gli indirizzi insieme', 'The mail of every address together'],
+            ['Ogni indirizzo con le sue cartelle', 'Each address with its own folders'],
+            ['Bozze, inviata, archivio, spam e cestino', 'Drafts, sent, archive, spam and trash'],
+        ]],
+        ['Scrivere', 'Writing', [
+            ['Rispondi, rispondi a tutti e inoltra, con gli allegati', 'Reply, reply all and forward, with attachments'],
+            ['Un nome e una firma per ogni indirizzo', 'A name and a signature for each address'],
+            ['Le bozze restano nella casella', 'Drafts stay in the mailbox'],
+        ]],
+        ['Sicurezza', 'Security', [
+            ['Le password delle caselle sono cifrate sui tuoi dispositivi', 'The mailbox passwords are encrypted on your devices'],
+            ['Un codice di recupero', 'A recovery code'],
+        ]],
+    ],
+    'savphotos' => [
+        ['Backup', 'Backup', [
+            ['Backup di foto e video dal telefono o dal computer', 'Backup of photos and videos from the phone or the computer'],
+            ['Salta i doppioni e tiene la data di scatto', 'Skips the duplicates and keeps the date they were taken'],
+            ['Intere cartelle che diventano album', 'Whole folders that become albums'],
+        ]],
+        ['Galleria', 'Gallery', [
+            ['Galleria per giorno', 'Gallery by day'],
+            ['Preferiti, video e ricerca', 'Favourites, videos and search'],
+            ['Visore a tutto schermo, uno dopo l’altro', 'A full-screen viewer, one after another'],
+        ]],
+        ['Album', 'Albums', [
+            ['Album con copertina', 'Albums with a cover'],
+            ['Link da condividere e download in ZIP', 'A link to share and a ZIP download'],
+        ]],
+        ['Account e spazio', 'Account and space', [
+            ['Nello spazio di SavDrive, senza un altro account', 'In the space of SavDrive, no other account'],
+            ['Le foto sono file del drive, nella cartella SavPhotos', 'The photos are files of the drive, in the SavPhotos folder'],
+        ]],
+    ],
+    'savpodcasts' => [
+        ['Trovare', 'Finding', [
+            ['Ricerca nei cataloghi aperti', 'Search in open catalogues'],
+            ['Un podcast aggiunto con il suo feed RSS', 'A podcast added by its RSS feed'],
+            ['Mai dalle grandi piattaforme', 'Never from the big platforms'],
+        ]],
+        ['Ascoltare', 'Listening', [
+            ['Nuovi episodi, coda, preferiti e cronologia', 'New episodes, queue, favourites and history'],
+            ['Il punto di ascolto si ritrova su ogni dispositivo', 'Where you stopped follows you on every device'],
+        ]],
+        ['Controlli', 'Controls', [
+            ['Velocità, salti avanti e indietro', 'Speed, skips back and forward'],
+            ['Timer per addormentarsi', 'A sleep timer'],
+        ]],
+        ['Abbonamenti', 'Subscriptions', [
+            ['Esporta e importa gli abbonamenti in OPML', 'Export and import subscriptions in OPML'],
+        ]],
+    ],
+    'savsplits' => [
+        ['Dividere', 'Splitting', [
+            ['In parti uguali, per quote, per percentuali', 'Equally, by shares, by percentages'],
+            ['Per importi o per millesimi di un condominio', 'By amounts or by a condominium’s thousandths'],
+        ]],
+        ['Saldi', 'Balances', [
+            ['Saldi e il minor numero di pagamenti per pareggiare', 'Balances and the fewest payments to settle up'],
+            ['Segnati come fatti con un tocco', 'Marked as done with one press'],
+        ]],
+        ['Entrare', 'Joining', [
+            ['Un link per guardare o per aggiungere spese, senza account', 'A link to look or to add expenses, no account'],
+            ['Account facoltativo', 'An account is optional'],
+        ]],
+        ['Le mie spese e file', 'My spending and files', [
+            ['La tua quota di ogni gruppo, con le spese personali e l’estratto conto della banca', 'Your share of every group, with personal expenses and your bank statement'],
+            ['Ogni valuta con i cambi BCE, spese che si ripetono', 'Any currency with ECB rates, repeated expenses'],
+            ['File .savspl e CSV', '.savspl and CSV files'],
+        ]],
+    ],
+    'savcontacts' => [
+        ['I contatti', 'The contacts', [
+            ['Tutte le email, i telefoni e gli indirizzi che servono', 'As many emails, phones and addresses as needed'],
+            ['Con le loro etichette', 'With their labels'],
+            ['Compleanni', 'Birthdays'],
+        ]],
+        ['In ordine', 'In order', [
+            ['Gruppi e preferiti', 'Groups and favourites'],
+            ['Ricerca veloce, ordine per nome o cognome', 'Quick search, sorting by first or last name'],
+        ]],
+        ['Doppioni', 'Duplicates', [
+            ['Trovati per nome, email o numero', 'Found by name, email or number'],
+            ['Uniti con un tocco', 'Merged with one press'],
+        ]],
+        ['Importa ed esporta', 'Import and export', [
+            ['vCard 3.0 e 4.0, CSV di Google e Outlook', 'vCard 3.0 and 4.0, Google and Outlook CSV'],
+            ['File .savcon', '.savcon files'],
+            ['SavMail suggerisce i destinatari, SavCalendar ricorda i compleanni', 'SavMail suggests recipients, SavCalendar remembers birthdays'],
+        ]],
+    ],
+    'savreads' => [
+        ['Salvare', 'Saving', [
+            ['Da un link, da un bookmarklet o dal menu Condividi del telefono', 'From a link, a bookmarklet or your phone’s share menu'],
+            ['Letti puliti, senza pubblicità né tracker', 'Read clean, without ads or trackers'],
+        ]],
+        ['Leggere', 'Reading', [
+            ['Carattere, dimensione, interlinea e larghezza', 'Font, size, line spacing and width'],
+            ['Pagina chiara, seppia o scura', 'A light, sepia or dark page'],
+            ['Il punto di lettura su ogni dispositivo, anche offline', 'Where you stopped on every device, offline too'],
+        ]],
+        ['Organizzare', 'Organising', [
+            ['Evidenziazioni con note', 'Highlights with notes'],
+            ['Tag, preferiti, archivio e ricerca nel testo', 'Tags, favourites, archive and search in the text'],
+        ]],
+        ['Feed e import', 'Feeds and import', [
+            ['Feed RSS, Atom e JSON in cartelle, OPML', 'RSS, Atom and JSON feeds in folders, OPML'],
+            ['Import da Pocket e Instapaper, con i tag', 'Import from Pocket and Instapaper, with their tags'],
+            ['File .savrea', '.savrea files'],
+        ]],
+    ],
+    'savnewsletters' => [
+        ['Scrittura', 'Writing', [
+            ['Editor a trascinamento, a blocchi', 'A drag-and-drop editor, with blocks'],
+            ['Modelli pronti o salvati dal gruppo', 'Ready templates or ones saved by the group'],
+            ['Anteprima prima dell’invio', 'A preview before sending'],
+        ]],
+        ['Gruppi e ruoli', 'Groups and roles', [
+            ['Ogni gruppo con i suoi ruoli: chi scrive, chi approva, chi spedisce', 'Each group with its roles: who writes, who approves, who sends'],
+            ['Un passaggio di approvazione prima dell’invio', 'An approval step before sending'],
+            ['Ogni gruppo spedisce dal proprio indirizzo email', 'Each group sends from its own email address'],
+        ]],
+        ['Invio', 'Sending', [
+            ['Proposta, approvazione e invio all’ora scelta', 'Proposal, approval and sending at the chosen time'],
+            ['Gli invii programmati compaiono in SavCalendar', 'Planned sendings show in SavCalendar'],
+        ]],
+        ['Iscritti e file', 'Subscribers and files', [
+            ['Iscritti in più lingue', 'Subscribers in several languages'],
+            ['Pagina di iscrizione e widget per qualsiasi sito', 'A subscription page and a widget for any website'],
+            ['Un gruppo di SavContacts diventa una lista; file .savnew', 'A SavContacts group becomes a list; .savnew files'],
+        ]],
+    ],
 ];
 
 // what you can do with each connected app, shown when its row opens in "Works with": [voce it, item en] per feature
@@ -169,6 +668,201 @@ $workfeat = [
             ['Presentazioni create nel drive, nella cartella delle immagini che usano', 'Presentations created in the drive, in the folder of the pictures they use'],
             ['.savpre e .pptx con l’anteprima della slide', '.savpre and .pptx with a preview of the slide'],
             ['Aperte in SavPresentations e risalvate qui', 'Opened in SavPresentations and saved back here'],
+        ],
+    ],
+    'savdocuments' => [
+        'savbooks' => [
+            ['Dal menu ⋮ il documento diventa un e-book, con le sue immagini', 'From the ⋮ menu the document becomes an e-book, with its pictures'],
+            ['Titoli, immagini e note diventano capitoli', 'Headings, pictures and notes become chapters'],
+        ],
+        'savdiagrams' => [
+            ['Inserisci → Diagramma mette un diagramma di SavDiagrams nel testo', 'Insert → Diagram puts a SavDiagrams diagram into the text'],
+            ['Entra come immagine nitida, e si ridisegna se lo cambi', 'It comes in as a sharp picture, and redraws if you change it'],
+        ],
+        'savpresentations' => [
+            ['Lo stesso modo di lavorare in più persone, con commenti e versioni', 'The same way of working together, with comments and versions'],
+            ['Il documento da cui nasce la presentazione', 'The document the presentation comes from'],
+        ],
+        'savnotes' => [
+            ['Gli appunti a mano in SavNotes, il testo da consegnare qui', 'Handwritten notes in SavNotes, the text to hand in here'],
+            ['Il testo di un quaderno diventa un documento vero', 'A notebook’s text becomes a real document'],
+        ],
+    ],
+    'savspreadsheets' => [
+        'savdocuments' => [
+            ['I numeri qui, la relazione che li racconta in SavDocuments', 'The figures here, the report that tells them in SavDocuments'],
+            ['Lo stesso modo di condividere, commentare e tornare alle versioni', 'The same way of sharing, commenting and going back to versions'],
+        ],
+        'savpresentations' => [
+            ['I grafici dei tuoi dati, poi le slide che li presentano', 'The charts of your data, then the slides that present them'],
+            ['Le tabelle passano nella presentazione', 'The tables move into the presentation'],
+        ],
+    ],
+    'savbooks' => [
+        'savdocuments' => [
+            ['Scrivi in SavDocuments, poi apri il documento qui', 'Write in SavDocuments, then open the document here'],
+            ['Titoli, immagini e note diventano capitoli', 'Headings, pictures and notes become chapters'],
+        ],
+        'savnotes' => [
+            ['Gli appunti e la scaletta a mano, prima di scrivere il libro', 'Handwritten notes and the outline, before writing the book'],
+            ['Poi il testo passa nel libro, capitolo per capitolo', 'Then the text moves into the book, chapter by chapter'],
+        ],
+    ],
+    'savpresentations' => [
+        'savdocuments' => [
+            ['Il documento da cui nasce la presentazione, con gli stessi grafici e tabelle', 'The document the presentation comes from, with the same charts and tables'],
+            ['Lo stesso modo di condividere e commentare', 'The same way of sharing and commenting'],
+        ],
+        'savwhiteboard' => [
+            ['L’idea abbozzata alla lavagna, poi messa in ordine nelle slide', 'The idea sketched on the board, then put in order on the slides'],
+        ],
+        'savdiagrams' => [
+            ['Un diagramma di SavDiagrams sulla slide, dal pannello delle immagini', 'A SavDiagrams diagram on the slide, from the pictures panel'],
+        ],
+    ],
+    'savschedules' => [
+        'savcalendar' => [
+            ['La data scelta e i posti prenotati entrano nel calendario', 'The chosen date and booked slots go into the calendar'],
+            ['Dal calendario nasce un sondaggio', 'A poll can start from the calendar'],
+        ],
+        'savtasks' => [
+            ['I sondaggi ancora da decidere compaiono tra le cose da fare', 'Polls still to decide show among the things to do'],
+            ['Stesso account, un accesso solo', 'Same account, one sign-in'],
+        ],
+    ],
+    'savcalendar' => [
+        'savschedules' => [
+            ['Date scelte e posti prenotati compaiono da soli', 'Chosen dates and booked slots show up by themselves'],
+            ['Dal calendario parte un sondaggio', 'A poll can start from the calendar'],
+        ],
+        'savtasks' => [
+            ['Le attività con scadenza sono nel giorno giusto', 'Tasks with a due day sit on the right day'],
+        ],
+        'savforms' => [
+            ['Le scadenze dei moduli, che si chiudono da soli', 'The deadlines of forms, which close by themselves'],
+        ],
+        'savnewsletters' => [
+            ['Le newsletter programmate, nel giorno in cui partiranno', 'Planned newsletters, on the day they will go out'],
+        ],
+    ],
+    'savtasks' => [
+        'savcalendar' => [
+            ['Le attività con scadenza compaiono nel calendario', 'Tasks with a due day show in the calendar'],
+        ],
+        'savschedules' => [
+            ['Un’attività può diventare un sondaggio; i sondaggi da decidere arrivano qui', 'A task can become a poll; polls to decide arrive here'],
+        ],
+        'savspreadsheets' => [
+            ['Il tempo tracciato, con ore e importi, si apre come foglio di calcolo', 'The time tracked, with hours and amounts, opens as a spreadsheet'],
+        ],
+    ],
+    'savforms' => [
+        'savcalendar' => [
+            ['La scadenza del modulo è nel calendario, e a quell’ora il modulo si chiude', 'The deadline of the form is in the calendar, and at that time the form closes'],
+        ],
+        'savschedules' => [
+            ['Per scegliere una data meglio un sondaggio di SavSchedules: stesso account', 'To pick a date, a SavSchedules poll is better: same account'],
+        ],
+    ],
+    'savwhiteboard' => [
+        'savnotes' => [
+            ['Stessi strumenti di scrittura a mano, ma su fogli di quaderno', 'The same handwriting tools, but on notebook sheets'],
+        ],
+        'savpresentations' => [
+            ['Dallo schizzo alla slide', 'From the sketch to the slide'],
+        ],
+        'savdiagrams' => [
+            ['Dal menu ⋮ la lavagna diventa un diagramma pulito', 'From the ⋮ menu the board becomes a clean diagram'],
+        ],
+    ],
+    'savdiagrams' => [
+        'savwhiteboard' => [
+            ['Lo schizzo fatto alla lavagna diventa un diagramma, con forme, testi e frecce', 'The sketch made on the board becomes a diagram, with shapes, texts and arrows'],
+        ],
+        'savdocuments' => [
+            ['Inserisci un diagramma in un documento, come immagine nitida', 'Insert a diagram into a document, as a sharp picture'],
+        ],
+        'savpresentations' => [
+            ['Lo schema giusto sulla slide giusta', 'The right scheme on the right slide'],
+        ],
+    ],
+    'savnotes' => [
+        'savwhiteboard' => [
+            ['Quando un foglio non basta, una lavagna senza bordi', 'When a sheet is not enough, a board without edges'],
+        ],
+        'savdocuments' => [
+            ['Il testo che diventa un documento vero', 'The text that becomes a real document'],
+        ],
+    ],
+    'savnewsletters' => [
+        'savcalendar' => [
+            ['Gli invii programmati compaiono nel calendario', 'Planned sendings show in the calendar'],
+        ],
+        'savforms' => [
+            ['Un modulo per raccogliere iscrizioni o opinioni dai lettori', 'A form to gather sign-ups or opinions from readers'],
+        ],
+    ],
+    'savmail' => [
+        'savcalendar' => [
+            ['Lo stesso account di calendario, attività e sondaggi: un accesso per tutti', 'The same account as the calendar, tasks and polls: one sign-in for all'],
+        ],
+        'savdrive' => [
+            ['Gli allegati da conservare trovano posto nel drive', 'The attachments worth keeping find a place in the drive'],
+        ],
+    ],
+    'savphotos' => [
+        'savdrive' => [
+            ['Le foto sono file del drive, nella cartella SavPhotos: stesso account, stesso spazio', 'The photos are files of the drive, in the SavPhotos folder: same account, same space'],
+        ],
+        'savpresentations' => [
+            ['Le foto migliori finiscono nelle slide', 'The best photos end up in the slides'],
+        ],
+    ],
+    'savpodcasts' => [
+        'savnotes' => [
+            ['Gli appunti di un episodio, scritti a mano su un quaderno', 'Notes on an episode, handwritten in a notebook'],
+        ],
+        'savtasks' => [
+            ['Un episodio da ascoltare dopo diventa un’attività', 'An episode to listen to later becomes a task'],
+        ],
+        'savreads' => [
+            ['La stessa idea per gli articoli: i feed dei siti e quello che salvi da leggere dopo', 'The same idea for articles: the feeds of sites and what you save to read later'],
+        ],
+    ],
+    'savcontacts' => [
+        'savmail' => [
+            ['Mentre scrivi a qualcuno, SavMail ti suggerisce i destinatari dalla rubrica', 'As you write to someone, SavMail suggests the recipients from the address book'],
+        ],
+        'savcalendar' => [
+            ['I compleanni dei contatti compaiono nel calendario, con gli anni che compiono', 'The birthdays of the contacts show in the calendar, with the age they turn'],
+        ],
+        'savschedules' => [
+            ['Gli invitati di un sondaggio si scelgono dalla rubrica', 'The invitees of a poll are chosen from the address book'],
+        ],
+        'savsplits' => [
+            ['Le persone di un gruppo di spese arrivano dai contatti', 'The people of a group of expenses come from the contacts'],
+        ],
+        'savnewsletters' => [
+            ['Un gruppo di contatti diventa una lista di iscritti', 'A group of contacts becomes a list of subscribers'],
+        ],
+    ],
+    'savreads' => [
+        'savpodcasts' => [
+            ['La stessa idea, testo invece di audio: i feed, il punto in cui eri rimasto, lo stesso account', 'The same idea, text instead of audio: the feeds, where you stopped, the same account'],
+        ],
+        'savnotes' => [
+            ['Gli appunti su un articolo, con le sue evidenziazioni, in un quaderno', 'Notes on an article, with its highlights, in a notebook'],
+        ],
+        'savtasks' => [
+            ['Un articolo da leggere diventa un’attività', 'An article to read becomes a task'],
+        ],
+    ],
+    'savsplits' => [
+        'savcalendar' => [
+            ['Lo stesso account del calendario: il viaggio è lì, le sue spese qui', 'The same account as the calendar: the trip is there, its expenses here'],
+        ],
+        'savforms' => [
+            ['Un modulo per raccogliere le quote di un evento', 'A form to collect the shares of an event'],
         ],
     ],
 ];
