@@ -106,13 +106,19 @@ async function embargoPage(tok, em) {
   const { bytes } = await import('./drive.js');
   const { NAMES } = await import('./office.js');
   const target = em.at ? new Date(em.at).getTime() : 0;
-  const count = h('b.embcount');
+  const pad = (n) => String(n).padStart(2, '0');
+  // a soft, dynamic countdown: a card per unit (days appear only when at least a day is left), the seconds give a small pop
+  const units = ['d', 'h', 'm', 's'], uv = {}, ucard = {};
+  const buildCount = () => { const row = h('div.countdown'); for (const k of units) { uv[k] = h('b.cu-v', '00'); ucard[k] = h('div.cu', uv[k], h('span.cu-l', t('cu_' + k))); row.append(ucard[k]); } return row; };
+  const count = em.at ? buildCount() : null;
+  const opening = h('p.embopen', { hidden: true }, h('sav-spinner', { style: 'font-size: 1.1rem' }), h('span', t('emb_opening')));
+  const setUnit = (k, val) => { const s = pad(val); if (uv[k].textContent === s) return; uv[k].textContent = s; uv[k].classList.remove('tick'); void uv[k].offsetWidth; uv[k].classList.add('tick'); };
   const meta = [em.size != null ? bytes(em.size) : null, em.type ? (em.app ? NAMES[em.app] : em.type) : null].filter(Boolean).join(' · ');
   const card = h('div.embcard',
     h('span.embicon', { style: '--fc:#0a6fb0' }, icon(em.at ? 'clock' : 'lock')),
     h('h1', em.name || t('emb_title')),
     em.desc ? h('p.embdesc', em.desc) : null,
-    em.at ? h('div.embtime', h('p.muted.small', t('emb_from')), h('p.embat', when(em.at)), count) : h('p.muted', t('emb_manual')),
+    em.at ? h('div.embtime', h('p.muted.small', t('emb_from')), h('p.embat', when(em.at)), count, opening) : h('p.muted', t('emb_manual')),
     meta ? h('p.muted.small', meta) : null,
     h('p.muted.small.embauto', t('emb_auto')),
     h('p', btn(t('rep_link'), { icon: 'flag', appearance: 'ghost', size: 'sm', onclick: () => reportDialog(tok) })));
@@ -120,24 +126,37 @@ async function embargoPage(tok, em) {
   document.title = (em.name || t('emb_title')) + ' – SavDrive';
 
   let secs = 1, busy = false, dead = false;
-  const pad = (n) => String(n).padStart(2, '0');
-  const fmt = (ms) => { let s = Math.max(0, Math.floor(ms / 1000)); const d = Math.floor(s / 86400); s -= d * 86400; const hr = Math.floor(s / 3600); s -= hr * 3600; const mi = Math.floor(s / 60); s -= mi * 60; return (d ? d + t('emb_d') + ' ' : '') + `${pad(hr)}:${pad(mi)}:${pad(s)}`; };
-  const stop = () => { dead = true; clearInterval(iv); removeEventListener('hashchange', onhash); };
+  const stop = () => { dead = true; clearInterval(iv); removeEventListener('hashchange', onhash); removeEventListener('visibilitychange', wake); removeEventListener('focus', wake); };
   const onhash = () => { if (location.hash !== '#/s/' + tok) stop(); };
   const recheck = async () => {
     if (dead || busy) return;
     busy = true;
-    try { const r = await api('pub.info', undefined, { t: tok }); if (!dead && !r.embargo) { stop(); shared(tok); return; } } catch { /* keep waiting */ }
+    try {
+      const r = await api('pub.info', undefined, { t: tok });
+      if (dead) return;
+      if (!r.embargo) { stop(); shared(tok); return; } // released: open the file
+      if (JSON.stringify(r.embargo) !== JSON.stringify(em)) { stop(); embargoPage(tok, r.embargo); return; } // the owner changed the time, the text or what is shown
+    } catch { /* keep waiting */ }
     busy = false;
   };
+  const wake = () => { if (!document.hidden) recheck(); }; // back on this tab: open at once if it was released meanwhile
   const tick = () => {
     if (dead) return;
-    if (target) { const ms = target - Date.now(); count.textContent = ms > 0 ? t('emb_in', { time: fmt(ms) }) : t('emb_opening'); if (ms <= 0) recheck(); }
-    if (secs % 20 === 0) recheck(); // the owner may release it early
+    if (target) {
+      const ms = target - Date.now();
+      if (ms > 0) {
+        let s = Math.floor(ms / 1000); const d = Math.floor(s / 86400); s -= d * 86400; const hr = Math.floor(s / 3600); s -= hr * 3600; const mi = Math.floor(s / 60); s -= mi * 60;
+        ucard.d.hidden = d === 0;
+        setUnit('d', d); setUnit('h', hr); setUnit('m', mi); setUnit('s', s);
+      } else { if (count) count.hidden = true; opening.hidden = false; recheck(); }
+    }
+    if (secs % 5 === 0) recheck(); // a manual release, or an early one, shows up within a few seconds
     secs++;
   };
   const iv = setInterval(tick, 1000);
   addEventListener('hashchange', onhash);
+  addEventListener('visibilitychange', wake);
+  addEventListener('focus', wake);
   tick();
 }
 

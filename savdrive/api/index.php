@@ -858,6 +858,7 @@ switch ($r) {
         $b = body();
         $n = own_node($u, $b['id'] ?? '', 'file');
         if (!$n['share_token']) fail('not_shared', 409);
+        if (!empty($n['released'])) fail('released_locked', 409); // withdraw the release first (node.share.release {on:false})
         $mode = in_array($b['mode'] ?? '', ['none', 'time', 'manual'], true) ? $b['mode'] : 'none';
         $at = null; $manual = 0;
         if ($mode === 'time') {
@@ -875,12 +876,13 @@ switch ($r) {
         send_json(['ok' => true, 'release' => share_state_out($n)]);
 
     case 'node.share.release':
-        // Release now: open the link at once (anticipates a set time, or releases a manual one)
+        // Release now (on omitted or true): open the link at once. {on:false} withdraws it, so the settings can be changed again.
         $u = writer();
         $n = own_node($u, body()['id'] ?? '', 'file');
         if (!$n['share_token']) fail('not_shared', 409);
-        db()->prepare('UPDATE ' . t('nodes') . ' SET released = 1 WHERE id = ?')->execute([$n['id']]);
-        $n['released'] = 1;
+        $on = !array_key_exists('on', body()) || !empty(body()['on']);
+        db()->prepare('UPDATE ' . t('nodes') . ' SET released = ? WHERE id = ?')->execute([$on ? 1 : 0, $n['id']]);
+        $n['released'] = $on ? 1 : 0;
         send_json(['ok' => true, 'release' => share_state_out($n)]);
 
     case 'pub.info':

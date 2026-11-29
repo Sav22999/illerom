@@ -1007,6 +1007,7 @@ export async function home(root, a, b, c) {
 
     /** The scheduled release ("embargo") of the link: when it opens, by time or by hand, and what the link shows before then. */
     const embargo = (tok, rel) => {
+      const locked = !!rel.released; // released by hand: the settings are frozen until the owner withdraws it ("Ritira")
       let mode = rel.mode;
       const seg = segmented(t('share_avail'), mode, [['none', '=' + t('share_now'), t('share_now')], ['time', '=' + t('share_time'), t('share_time')], ['manual', '=' + t('share_manual'), t('share_manual')]],
         (v) => { mode = v; sync(); }, { show: true, class: 'shavail' });
@@ -1026,12 +1027,15 @@ export async function home(root, a, b, c) {
           drawShare(tok, r.release);
         } catch (e) { fail(e); }
       } });
-      const releaseNow = rel.mode !== 'none' && !rel.open
-        ? btn(t('share_release_now'), { size: 'sm', icon: 'zap', appearance: 'outline', variant: 'primary', onclick: async () => { try { const r = await api('node.share.release', { id: x.id }); toast(t('share_applied'), 'success'); drawShare(tok, r.release); } catch (e) { fail(e); } } })
-        : null;
-      const status = rel.mode === 'none' ? '' : rel.open ? t('share_is_open') : rel.mode === 'time' && rel.at ? t('share_opens_at', { date: when(rel.at) }) : t('share_waiting');
+      if (locked) for (const el of [seg, at, desc, show.name, show.desc, show.size, show.type, show.time, apply]) el.setAttribute('disabled', '');
+      const act = locked
+        ? btn(t('share_withdraw'), { size: 'sm', icon: 'rotate-ccw', appearance: 'outline', variant: 'neutral', onclick: async () => { try { const r = await api('node.share.release', { id: x.id, on: false }); toast(t('share_withdrawn'), 'success'); drawShare(tok, r.release); } catch (e) { fail(e); } } })
+        : rel.mode !== 'none' && !rel.open
+          ? btn(t('share_release_now'), { size: 'sm', icon: 'zap', appearance: 'outline', variant: 'primary', onclick: async () => { try { const r = await api('node.share.release', { id: x.id }); toast(t('share_applied'), 'success'); drawShare(tok, r.release); } catch (e) { fail(e); } } })
+          : null;
+      const status = locked ? t('share_locked_note') : rel.mode === 'none' ? '' : rel.open ? t('share_is_open') : rel.mode === 'time' && rel.at ? t('share_opens_at', { date: when(rel.at) }) : t('share_waiting');
       sync();
-      return h('div.embargo', h('hr.shsep'), h('p.muted.small', t('share_emb_note')), seg, details, h('div.shactions', apply, releaseNow), status ? h('small.muted.shstatus', status) : null);
+      return h('div.embargo', h('hr.shsep'), h('p.muted.small', t('share_emb_note')), seg, details, h('div.shactions', apply, act), status ? h('small.muted' + (locked ? '.shlock' : '.shstatus'), status) : null);
     };
 
     dialog({ title: t('share_link') + ': ' + x.name, width: '32rem', body: box, actions: [{ label: t('done'), primary: true }] });

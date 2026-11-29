@@ -38,7 +38,7 @@ export const credit = () => h('footer.credit', h('a', { href: 'privacy.html' }, 
  */
 export function reportDialog(tok) {
   const cats = ['illegal', 'copyright', 'malware', 'csam', 'privacy', 'other'];
-  const cat = h('sav-select', { label: t('rep_cat'), value: 'illegal', 'sheet-on-mobile': true }, cats.map((c) => h('sav-option', { value: c }, t('rep_cat_' + c))));
+  const cat = h('sav-select', { label: t('rep_cat'), value: 'illegal', 'sheet-on-mobile': true }, cats.map((c) => h('option', { value: c }, t('rep_cat_' + c))));
   const detail = h('sav-textarea', { label: t('rep_detail'), rows: 3, maxlength: 2000, placeholder: t('rep_detail_ph') });
   const email = h('sav-input', { label: t('rep_email'), type: 'email', maxlength: 190, autocomplete: 'email' });
   const gf = h('sav-checkbox', {}, t('rep_goodfaith'));

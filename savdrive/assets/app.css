@@ -196,7 +196,17 @@ sav-menu-item.over, sav-breadcrumb-item.over { outline: 2px dashed var(--sav-col
 @keyframes emb-float { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-4px); } }
 @media (prefers-reduced-motion: reduce) { .embicon, .embicon::before, .embicon::after { animation: none; } }
 .embdesc { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; }
-.embtime { display: grid; gap: .15rem; justify-items: center; } .embtime p { margin: 0; } .embat { font-size: 1.15rem; font-weight: 600; } .embcount { font-variant-numeric: tabular-nums; color: var(--sav-color-primary, #0a6fb0); }
+.embtime { display: grid; gap: .5rem; justify-items: center; } .embtime p { margin: 0; } .embat { font-size: 1.1rem; font-weight: 600; }
+/* dynamic countdown, SavComponents "soft": one rounded card per unit */
+.countdown { display: flex; gap: .5rem; justify-content: center; flex-wrap: wrap; margin-top: .2rem; }
+.cu { display: grid; justify-items: center; gap: .2rem; min-width: 3.6rem; padding: .6rem .55rem .5rem; border-radius: 16px; background: var(--sav-color-surface); box-shadow: 0 1px 2px rgb(0 0 0 / .06), 0 6px 16px rgb(0 0 0 / .05), inset 0 0 0 1px color-mix(in oklab, var(--sav-color-primary) 12%, transparent); }
+.cu-v { font-size: 1.85rem; font-weight: 650; line-height: 1; letter-spacing: -.02em; font-variant-numeric: tabular-nums; color: var(--sav-color-text); display: inline-block; }
+.cu-v.tick { animation: cu-pop .45s cubic-bezier(.2, .9, .3, 1); }
+.cu-l { font-size: .62rem; font-weight: 600; text-transform: uppercase; letter-spacing: .06em; color: var(--sav-color-text-muted); }
+.embopen { display: inline-flex; align-items: center; gap: .5rem; margin: .2rem 0 0; color: var(--sav-color-primary, #0a6fb0); font-weight: 600; }
+.shlock { display: block; color: var(--coral, #c45a0c); }
+@keyframes cu-pop { 0% { transform: scale(1); } 32% { transform: scale(1.16); } 100% { transform: scale(1); } }
+@media (prefers-reduced-motion: reduce) { .cu-v.tick { animation: none; } }
 .embauto { margin: .2rem 0 0; }
 .shsep { border: none; border-top: 1px solid var(--sav-color-border); margin: .4rem 0 0; width: 100%; }
 .embargo { display: grid; gap: .7rem; } .embargo .segm.shavail { width: 100%; }
