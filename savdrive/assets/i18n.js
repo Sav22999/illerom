@@ -439,6 +439,7 @@ const T = {
   cu_m: ['min', 'min'],
   cu_s: ['sec', 'sec'],
   link_copied: ['Link copied', 'Link copiato'],
+  qr_show: ['Show QR code', 'Mostra QR code'], qr_hide: ['Hide QR code', 'Nascondi QR code'], qr_text: ['Scan it with a phone camera to open the link.', 'Inquadralo con la fotocamera di un telefono per aprire il link.'], qr_download: ['Download QR code', 'Scarica QR code'],
   pub_by: ['Shared by {name} · {size}', 'Condiviso da {name} · {size}'],
   pub_gone: ['This link does not work', 'Questo link non funziona'],
   pub_gone_t: ['The file may have been deleted, or its owner turned the link off.', 'Il file potrebbe essere stato eliminato, oppure chi lo possiede ha spento il link.'],

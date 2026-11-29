@@ -3,6 +3,7 @@
  * and folders as cards or rows, selection, menus, moving, uploads with their progress, previews.
  *   #/  My drive · #/f/<id> a folder · #/recent · #/starred · #/shared · #/temp (temporary links: assets/temp.js) · #/trash · #/search/<words> · #/vault[/<id>] (vault.js)
  */
+import { qr } from './qr.js';
 import { ask, btn, bytes, confirm, copyText, ctxAt, dialog, drop, empty, errText, face, fail, h, icon, iconBtn, item, menuAt, mobile, primary, put, segmented, select, toast } from './ui.js';
 import { getLang, t, when } from './i18n.js';
 import { S, api, fileUrl, lazyImg, thumbFor, thumbUrl, upload } from './store.js';
@@ -255,6 +256,14 @@ function officePlace(c, folder) {
   const path = [];
   for (let f = here, i = 0; f && i < 30; i++) { const x = c.folders.find((y) => y[0] === f); if (!x) break; path.unshift({ id: x[0], name: x[1] }); f = parentOf(x); }
   return { items: [...folders, ...c.items.filter((d) => where(d) === here).map((d) => officeFile(c.app, d))], path, role: 'office', office: c.app };
+}
+
+/** A QR code as SVG (dark on white, with its quiet zone). */
+function qrSvg(text, px = 6) {
+  const m = qr(text), n = m.length, q = 4, size = (n + q * 2) * px;
+  let d = '';
+  m.forEach((row, y) => row.forEach((on, x) => { if (on) d += `M${(x + q) * px} ${(y + q) * px}h${px}v${px}h-${px}z`; }));
+  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${size} ${size}" width="${size}" height="${size}"><rect width="100%" height="100%" fill="#fff"/><path d="${d}" fill="#141b2b"/></svg>`;
 }
 
 export async function home(root, a, b, c) {
@@ -1005,7 +1014,26 @@ export async function home(root, a, b, c) {
       sw.addEventListener('change', async () => { try { const r = await api('node.share', { id: x.id, on: sw.checked }); x.shared = !!r.token; drawShare(r.token, r.release); load(search.value.trim(), true); } catch (e) { fail(e); sw.checked = !sw.checked; } });
       put(box, h('p.muted', t('share_text')), sw,
         tok ? h('div.linkrow', h('code', link(tok)), btn(t('copy'), { icon: 'copy', size: 'sm', onclick: () => copyText(link(tok), t('link_copied')) })) : null,
+        tok ? qrToggle(link(tok)) : null,
         tok ? embargo(tok, rel || DEFAULT_REL) : null);
+    };
+
+    /** The link as a QR code, to open it from a phone: shown on request, with its picture to download (SVG). */
+    const qrToggle = (url) => {
+      const area = h('div.qrbox', { hidden: true });
+      const tg = btn(t('qr_show'), { icon: 'qr-code', size: 'sm', appearance: 'outline', variant: 'neutral', 'aria-expanded': 'false' });
+      tg.addEventListener('click', () => {
+        const open = area.hidden;
+        if (open && !area.firstChild) {
+          const svg = qrSvg(url), file = URL.createObjectURL(new Blob([svg], { type: 'image/svg+xml' }));
+          put(area, h('div.qr', { html: svg, role: 'img', 'aria-label': t('qr_show') + ': ' + url }), h('div.stack', h('span.muted.small', t('qr_text')),
+            h('sav-button', { icon: 'download', size: 'sm', appearance: 'outline', variant: 'neutral', href: file, download: `${x.name.replace(/\.[^.]+$/, '') || 'link'} - QR.svg` }, t('qr_download'))));
+        }
+        area.hidden = !open;
+        tg.setAttribute('aria-expanded', String(open));
+        tg.lastChild.textContent = t(open ? 'qr_hide' : 'qr_show');
+      });
+      return h('div.qrwrap', tg, area);
     };
 
     /** The scheduled release ("embargo") of the link: when it opens, by time or by hand, and what the link shows before then. */
