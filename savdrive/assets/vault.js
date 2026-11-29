@@ -414,8 +414,11 @@ export async function vaultHome({ page, hbody, head, body, main, newSlot, folder
         await openWith(mk, remember.checked);
       } finally { trying = false; }
     } });
+    const said = h('p.muted', t('vault_unlock_text', { n: st.count, d: digitsOf() }));
+    // the count read when the page opened may be old (files added before it was locked): asked again
+    vapi('vault.state').then((s) => { if (alive && s && s.count !== st.count) { st.count = s.count; said.textContent = t('vault_unlock_text', { n: s.count, d: digitsOf() }); } }).catch(() => {});
     put(body, h('div.vwrap', h('sav-card.vlcard.vsmall', { appearance: 'outlined' },
-      h('div.vhero', h('span.vbig', icon('lock')), h('div', h('h2', t('vault_unlock_title')), h('p.muted', t('vault_unlock_text', { n: st.count, d: digitsOf() })))),
+      h('div.vhero', h('span.vbig', icon('lock')), h('div', h('h2', t('vault_unlock_title')), said)),
       h('div.form.vform', resetAlert(), pin, remember, box, h('div.prow.wrap', btn(t('vault_forgot'), { appearance: 'ghost', size: 'sm', onclick: forgot }), h('span.grow'), go2)),
       h('sav-details.vabout', { summary: t('vault_about'), appearance: 'plain' }, facts()))));
     setTimeout(() => pin.focus?.(), 80);
