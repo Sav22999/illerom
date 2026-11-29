@@ -27,16 +27,25 @@ export function previewOn(kind) {
   if (p && typeof p === 'object' && typeof p[kind] === 'boolean') return p[kind];
   return kind === 'folders';
 }
+/*
+ * Media detected like SavPhotos: the MIME decides first; when it is missing or generic (octet-stream) the extension does.
+ * Every image/* and video/* and audio/* is shown (the browser decides what it can actually play), so what SavPhotos opens
+ * SavDrive opens too (SVG stays a file: it is blocked inline by the sandbox). Images the browser cannot draw (HEIC…) fall
+ * back to the server thumbnail in the viewer.
+ */
+const EXT_IMG = /^(png|jpe?g|gif|webp|avif|bmp|heic|heif|tiff?)$/;
+const EXT_VIDEO = /^(mp4|mov|m4v|3gp|3gpp|webm|mkv|avi|ogv)$/;
+const EXT_AUDIO = /^(mp3|wav|ogg|oga|flac|m4a|aac|opus)$/;
+const genericMime = (m) => !m || m === 'application/octet-stream' || m === 'binary/octet-stream';
 export function kindOf(it) {
   if (it.kind === 'folder') return { ic: 'folder', c: it.color || '#5f7d95', k: 'folder' };
-  const m = it.mime || '', e = ext(it.name);
+  const m = (it.mime || '').toLowerCase(), e = ext(it.name), g = genericMime(m);
   if (it.app || appOf(it.name)) return { ic: 'file', c: '#0a6fb0', k: 'office' };
-  if (/^image\/(png|jpeg|gif|webp|avif|bmp)$/.test(m)) return { ic: 'file-image', c: '#c45a0c', k: 'image' };
-  if (m.startsWith('image/')) return { ic: 'file-image', c: '#c45a0c', k: 'file' };
-  if (/^video\/(mp4|webm|ogg)$/.test(m)) return { ic: 'file-video', c: '#c93a2f', k: 'video' };
-  if (m.startsWith('video/')) return { ic: 'file-video', c: '#c93a2f', k: 'file' };
-  if (m.startsWith('audio/')) return { ic: 'file-audio', c: '#86329e', k: 'audio' };
-  if (m === 'application/pdf') return { ic: 'file-text', c: '#c62f3b', k: 'pdf' };
+  if (m === 'image/svg+xml' || (g && e === 'svg')) return { ic: 'file-image', c: '#c45a0c', k: 'file' };
+  if (m.startsWith('image/') || (g && EXT_IMG.test(e))) return { ic: 'file-image', c: '#c45a0c', k: 'image' };
+  if (m.startsWith('video/') || (g && EXT_VIDEO.test(e))) return { ic: 'file-video', c: '#c93a2f', k: 'video' };
+  if (m.startsWith('audio/') || (g && EXT_AUDIO.test(e))) return { ic: 'file-audio', c: '#86329e', k: 'audio' };
+  if (m === 'application/pdf' || (g && e === 'pdf')) return { ic: 'file-text', c: '#c62f3b', k: 'pdf' };
   if (/^(xlsx|xls|ods|csv|tsv)$/.test(e)) return { ic: 'table-2', c: '#4d7c0f', k: e === 'csv' || e === 'tsv' ? 'text' : 'file' };
   if (/^(pptx|ppt|odp|key)$/.test(e)) return { ic: 'presentation', c: '#6d3bef', k: 'file' };
   if (/^(docx|doc|odt|rtf|pages|epub)$/.test(e)) return { ic: 'file-text', c: '#1f56d1', k: 'file' };
@@ -679,7 +688,7 @@ export async function home(root, a, b, c) {
     // what an app keeps: its small picture comes from the app (its session in this browser)
     if (big && x.office && x.kind === 'file' && APP_PREVIEW.includes(x.office.app) && previewOn('office')) return h('span.tic.cwrap', lazyApp(h('span.tic.cprev', plainIcon()), x), h('span.appbadge', appIcon(x.office.app, 22)));
     if (big && can(x, 'read') && !x.trashed) {
-      if ((x.mime || '').startsWith('image/') && x.size < 40e6 && previewOn('images')) return h('span.tic.img', lazyImg(h('img', { alt: '', decoding: 'async' }), () => thumbFor(x.id, x.updated), (im) => im.parentElement?.replaceWith(plainIcon())));
+      if (k.k === 'image' && x.size < 40e6 && previewOn('images')) return h('span.tic.img', lazyImg(h('img', { alt: '', decoding: 'async' }), () => thumbFor(x.id, x.updated), (im) => im.parentElement?.replaceWith(plainIcon())));
       if ((k.k === 'text' && x.size < 20e6 && previewOn('texts')) || (OFFICE_PREVIEW.includes(e) && previewOn('office')) || (isArchive(x.name) && e !== '7z' && previewOn('archives'))) return h('span.tic.cwrap', lazyFill(h('span.tic.cprev', plainIcon()), x), app ? h('span.appbadge', appIcon(app, 22)) : null);
     }
     return plainIcon();
@@ -981,9 +990,13 @@ export async function home(root, a, b, c) {
       if (k.k === 'image') {
         // a skeleton until the picture has arrived (as in SavPhotos)
         const spin = h('sav-skeleton.pvload', { shape: 'rect', 'aria-hidden': 'true' });
-        const im = h('img.pvimg', { src, alt: f.name, onload: () => spin.remove(), onerror: () => spin.remove() });
+        // a picture the browser cannot draw (HEIC, TIFF…): the small picture the server made, then the "no preview" note
+        const fallback = () => put(stage, h('img.pvimg', { src: thumbUrl(f.id, f.updated), alt: f.name, onload: () => spin.remove(),
+          onerror: () => { spin.remove(); put(stage, h('div.pvnone', h('span.tic.big', { style: `--fc:${k.c}` }, icon(k.ic)), h('b', f.name), h('p.muted', t('pv_none')))); } }), spin);
+        const im = h('img.pvimg', { src, alt: f.name, onload: () => spin.remove(), onerror: fallback });
         put(stage, im, spin);
-        if (im.complete) spin.remove();
+        if (im.complete && !im.naturalWidth) fallback();
+        else if (im.complete) spin.remove();
       }
       else if (k.k === 'pdf') put(stage, h('iframe.pvpdf', { src, title: f.name }));
       else if (k.k === 'video') put(stage, h('sav-video.pvvid', { src, label: f.name }));

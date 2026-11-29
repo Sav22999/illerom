@@ -460,7 +460,10 @@ function photo_out(array $r): array
     $x = ['id' => $r['uid'], 'name' => $r['name'], 'mime' => $r['mime'], 'size' => (int)$r['size'], 't' => $r['taken_at'], 'v' => substr((string)$r['bkey'], 0, 8)];
     if ($r['width']) [$x['w'], $x['h']] = [(int)$r['width'], (int)$r['height']];
     if ($r['duration'] !== null) $x['d'] = (int)$r['duration'];
-    if (str_starts_with((string)$r['mime'], 'video/')) $x['video'] = true;
+    // the MIME says first; a generic one (octet-stream) falls back to the extension, so the rule matches SavDrive's kindOf
+    $mime = (string)$r['mime'];
+    $vext = (bool)preg_match('/\.(mp4|mov|m4v|3gp|3gpp|webm|mkv|avi|ogv)$/i', (string)$r['name']);
+    if (str_starts_with($mime, 'video/') || ($vext && ($mime === '' || $mime === 'application/octet-stream'))) $x['video'] = true;
     if (!empty($r['starred'])) $x['star'] = true;
     return $x;
 }
