@@ -1355,6 +1355,11 @@ body.ed #app {
     box-shadow: 0 0 0 2.5px var(--sav-color-primary);
 }
 
+/* a picture or a video dragged from the computer over a slide of the list: it lands there */
+.st.dropin .stt {
+    box-shadow: 0 0 0 2.5px var(--sav-color-primary), 0 0 0 6px color-mix(in oklab, var(--sav-color-primary) 30%, transparent);
+}
+
 .st.on .stn {
     color: var(--sav-color-text);
     font-weight: 700;

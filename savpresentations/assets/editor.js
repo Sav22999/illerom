@@ -614,6 +614,28 @@ export async function deckScreen(app, deckId, q) {
     const w = Math.min(ed.ctx.W * .6, 760 * ed.ctx.s);
     put({ t: 'text', role: 'body', ...centered(w, Math.min(ed.ctx.H * .7, 40 * ed.ctx.s * Math.max(1, Math.ceil(txt.length / 48)))), html: serialize(box) });
   };
+  // pictures and videos dropped anywhere in the editor, not only on the slide (the slide handles its own drops first): on a
+  // slide of the list they go to that slide, elsewhere to the slide on screen. The tab never opens the dropped file instead.
+  const hasFiles = (e) => [...(e.dataTransfer?.types || [])].includes('Files');
+  const dropMark = (st) => { for (const x of strip.querySelectorAll('.st.dropin')) if (x !== st) x.classList.remove('dropin'); st?.classList.add('dropin'); };
+  const onDragOver = (e) => {
+    if (!hasFiles(e) || e.defaultPrevented) return;
+    e.preventDefault();
+    const st = ed.edit ? e.target.closest?.('.st') : null;
+    e.dataTransfer.dropEffect = ed.edit && (!st || deck.canEditPage(st.dataset.sid)) ? 'copy' : 'none';
+    dropMark(st && deck.canEditPage(st.dataset.sid) ? st : null);
+  };
+  const onDragLeave = (e) => { if (!e.relatedTarget) dropMark(null); };
+  const onDrop = (e) => {
+    dropMark(null);
+    if (!hasFiles(e) || e.defaultPrevented) return;
+    e.preventDefault();
+    if (!ed.edit || !e.dataTransfer.files.length) return;
+    const st = e.target.closest?.('.st');
+    if (st) { if (!deck.canEditPage(st.dataset.sid)) return; ed.goto(st.dataset.sid); }
+    uploadFiles(e.dataTransfer.files, (m) => ed.insertImage(m), (v) => ed.insertVideo(v));
+  };
+  addEventListener('dragover', onDragOver); addEventListener('dragleave', onDragLeave); addEventListener('drop', onDrop);
   addEventListener('keydown', onKey); addEventListener('copy', onCopy); addEventListener('cut', onCopy); addEventListener('paste', onPaste);
   // buttons of the panel do not take the focus away from the text being written
   panel.addEventListener('mousedown', (e) => { if (ed.editing && !e.composedPath().some((x) => /^(INPUT|TEXTAREA)$/.test(x.tagName))) e.preventDefault(); });
@@ -653,5 +675,5 @@ export async function deckScreen(app, deckId, q) {
   if (q.get('present')) show(ed.sid);
   // for automatic checks and the console
   window.__sp = ed;
-  return { leave: () => { ownShortcuts(null); window.SavOffice?.exporter?.(null); ed.closeText(); saveNotes(); running?.close(); dropFeatures(); stage.leave(); deck.stop(); removeEventListener('keydown', onKey); removeEventListener('copy', onCopy); removeEventListener('cut', onCopy); removeEventListener('paste', onPaste); removeEventListener('resize', onResize); app.className = ''; $$('.ctxm,.ftb').forEach((x) => x.remove()); delete window.__sp; } };
+  return { leave: () => { ownShortcuts(null); window.SavOffice?.exporter?.(null); ed.closeText(); saveNotes(); running?.close(); dropFeatures(); stage.leave(); deck.stop(); removeEventListener('keydown', onKey); removeEventListener('copy', onCopy); removeEventListener('cut', onCopy); removeEventListener('paste', onPaste); removeEventListener('dragover', onDragOver); removeEventListener('dragleave', onDragLeave); removeEventListener('drop', onDrop); removeEventListener('resize', onResize); app.className = ''; $$('.ctxm,.ftb').forEach((x) => x.remove()); delete window.__sp; } };
 }
