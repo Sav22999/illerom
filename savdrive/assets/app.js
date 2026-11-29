@@ -88,6 +88,9 @@ function watchShare(tok, decide) {
   addEventListener('hashchange', onhash); addEventListener('visibilitychange', wake); addEventListener('focus', wake);
 }
 
+/** A compact "time left" string, e.g. "2g 03:04:12" (days only when there is at least one). */
+const fmtLeft = (ms) => { const p = (x) => String(x).padStart(2, '0'); let s = Math.max(0, Math.floor(ms / 1000)); const d = Math.floor(s / 86400); s -= d * 86400; const hr = Math.floor(s / 3600); s -= hr * 3600; const mi = Math.floor(s / 60); s -= mi * 60; return (d ? d + t('emb_d') + ' ' : '') + `${p(hr)}:${p(mi)}:${p(s)}`; };
+
 async function shared(tok) {
   put(root, h('div.wait', h('sav-spinner', { style: 'font-size:2rem' })));
   let info;
@@ -102,12 +105,29 @@ async function shared(tok) {
   const k = kindOf(f), src = pubUrl(tok, true);
   const view = k.k === 'image' ? h('img.pvimg', { src, alt: f.name }) : k.k === 'pdf' ? h('iframe.pvpdf', { src, title: f.name }) : k.k === 'video' ? h('sav-video.pvvid', { src, label: f.name }) : k.k === 'audio' ? h('div.pvaud', icon('music'), h('sav-audio', { src, label: f.name }))
     : h('div.pvnone', f.app ? h('img', { src: `../${f.app}/icons/favicon.svg`, width: 72, height: 72, alt: '' }) : h('span.tic.big', { style: `--fc:${k.c}` }, icon(k.ic)), h('b', f.name), f.app ? h('p.muted', t('pub_app', { app: NAMES[f.app] })) : null);
+  // an end of availability: a live "available until … · N left" line; the file locks again when it passes
+  const untilLeft = f.until ? h('b.pubuntil-left') : null;
+  const untilBar = f.until ? h('div.pubuntil', icon('clock'), h('span', t('emb_until', { date: when(f.until) })), untilLeft) : null;
   put(root, h('div.home.pubp', pubHeader(),
     h('main.pubm', h('div.pubhead', h('div', h('h1', f.name), h('p.muted', t('pub_by', { name: f.owner, size: bytes(f.size) }))), h('span.grow'), btn(t('rep_link'), { icon: 'flag', appearance: 'ghost', size: 'sm', title: t('rep_link'), onclick: () => reportDialog(tok) }), primary(t('download'), { icon: 'download', href: pubUrl(tok), download: f.name })),
-      f.desc ? h('p.pubdesc.muted', f.desc) : null, h('div.pubview', view)), credit()));
+      untilBar, f.desc ? h('p.pubdesc.muted', f.desc) : null, h('div.pubview', view)), credit()));
   document.title = f.name + ' – SavDrive';
-  // open only thanks to a manual release: if the owner withdraws it, the file locks again and this page goes back to waiting
-  if (f.revocable) watchShare(tok, (r) => (r.embargo ? (embargoPage(tok, r.embargo), true) : false));
+  if (f.until) {
+    // count down to the end, and (like a withdraw) go back to the waiting/expired page the moment it is no longer available
+    const until = new Date(f.until).getTime();
+    let n = 0, busy = false, dead = false;
+    const stop = () => { dead = true; clearInterval(iv); removeEventListener('hashchange', onhash); removeEventListener('visibilitychange', wake); removeEventListener('focus', wake); };
+    const onhash = () => { if (location.hash !== '#/s/' + tok) stop(); };
+    const check = async () => { if (dead || busy) return; busy = true; try { const r = await api('pub.info', undefined, { t: tok }); if (!dead && r.embargo) { stop(); embargoPage(tok, r.embargo); return; } } catch { /* keep watching */ } busy = false; };
+    const wake = () => { if (!document.hidden) check(); };
+    const paint = () => { const ms = until - Date.now(); if (ms > 0) untilLeft.textContent = ' · ' + t('emb_until_left', { time: fmtLeft(ms) }); else check(); };
+    const iv = setInterval(() => { if (dead) return; paint(); if (++n % 5 === 0) check(); }, 1000);
+    addEventListener('hashchange', onhash); addEventListener('visibilitychange', wake); addEventListener('focus', wake);
+    paint();
+  } else if (f.revocable) {
+    // open only thanks to a manual release: if the owner withdraws it, the file locks again and this page goes back to waiting
+    watchShare(tok, (r) => (r.embargo ? (embargoPage(tok, r.embargo), true) : false));
+  }
 }
 
 /**
@@ -118,25 +138,27 @@ async function shared(tok) {
 async function embargoPage(tok, em) {
   const { bytes } = await import('./drive.js');
   const { NAMES } = await import('./office.js');
-  const target = em.at ? new Date(em.at).getTime() : 0;
+  const expired = !!em.expired; // the availability ended (vs not yet started)
+  const target = em.at && !expired ? new Date(em.at).getTime() : 0;
   const pad = (n) => String(n).padStart(2, '0');
   // a soft, dynamic countdown: a card per unit (days appear only when at least a day is left), the seconds give a small pop
   const units = ['d', 'h', 'm', 's'], uv = {}, ucard = {};
   const buildCount = () => { const row = h('div.countdown'); for (const k of units) { uv[k] = h('b.cu-v', '00'); ucard[k] = h('div.cu', uv[k], h('span.cu-l', t('cu_' + k))); row.append(ucard[k]); } return row; };
-  const count = em.at ? buildCount() : null;
+  const count = target ? buildCount() : null;
   const opening = h('p.embopen', { hidden: true }, h('sav-spinner', { style: 'font-size: 1.1rem' }), h('span', t('emb_opening')));
   const setUnit = (k, val) => { const s = pad(val); if (uv[k].textContent === s) return; uv[k].textContent = s; uv[k].classList.remove('tick'); void uv[k].offsetWidth; uv[k].classList.add('tick'); };
   const meta = [em.size != null ? bytes(em.size) : null, em.type ? (em.app ? NAMES[em.app] : em.type) : null].filter(Boolean).join(' · ');
+  const heading = em.name || (expired ? t('emb_expired') : t('emb_title'));
   const card = h('div.embcard',
-    h('span.embicon', { style: '--fc:#0a6fb0' }, icon(em.at ? 'clock' : 'lock')),
-    h('h1', em.name || t('emb_title')),
+    h('span.embicon' + (expired ? '.embgone' : ''), { style: '--fc:#0a6fb0' }, icon(expired ? 'lock' : em.at ? 'clock' : 'lock')),
+    h('h1', heading),
     em.desc ? h('p.embdesc', em.desc) : null,
-    em.at ? h('div.embtime', h('p.muted.small', t('emb_from')), h('p.embat', when(em.at)), count, opening) : h('p.muted', t('emb_manual')),
+    expired ? h('p.muted', t('emb_expired_t')) : target ? h('div.embtime', h('p.muted.small', t('emb_from')), h('p.embat', when(em.at)), count, opening) : h('p.muted', t('emb_manual')),
     meta ? h('p.muted.small', meta) : null,
-    h('p.muted.small.embauto', t('emb_auto')),
+    expired ? null : h('p.muted.small.embauto', t('emb_auto')),
     h('p', btn(t('rep_link'), { icon: 'flag', appearance: 'ghost', size: 'sm', onclick: () => reportDialog(tok) })));
   put(root, h('div.home.pubp', pubHeader(), h('main.pubm.embm', card), credit()));
-  document.title = (em.name || t('emb_title')) + ' – SavDrive';
+  document.title = heading + ' – SavDrive';
 
   let secs = 1, busy = false, dead = false;
   const stop = () => { dead = true; clearInterval(iv); removeEventListener('hashchange', onhash); removeEventListener('visibilitychange', wake); removeEventListener('focus', wake); };

@@ -607,6 +607,8 @@ export async function home(root, a, b, c) {
     setPrefs({ info: on }).catch(() => {});
     draw();
   }
+  /** Show the details panel for one item (the context-menu "Information"): select it, then open the panel (a dialog on phones). */
+  function showInfo(x) { sel.clear(); sel.add(x.id); draw(); if (!infoOpen()) toggleInfo(); }
   const infoMemo = new Map();
   const getInfo = (id, v) => { const k = id + '|' + (v || ''); if (!infoMemo.has(k)) infoMemo.set(k, api('node.info', undefined, { id }).then((r) => r.info).catch((e) => { infoMemo.delete(k); throw e; })); return infoMemo.get(k); };
   let infoTurn = 0;
@@ -799,6 +801,7 @@ export async function home(root, a, b, c) {
       x.kind === 'folder' ? ['folder-open', t('open'), () => go('#/f/' + x.id)] : app ? ['external', t('open_in', { app: NAMES[app] }), () => openInApp(x)] : ['eye', t('preview'), () => preview(x)],
       x.special === 'savphotos' ? ['external', t('open_in', { app: 'SavPhotos' }), () => window.open('../savphotos/', '_blank', 'noopener')] : null,
       x.kind === 'file' && app ? ['eye', t('details'), () => preview(x)] : null,
+      ['info', t('info_panel'), () => showInfo(x)],
       x.kind === 'file' ? ['download', t('download'), () => download(x)] : ['download', t('download_zip'), () => download(x)],
       ['message-circle', t('comments'), () => commentsDialog(x)],
       owner ? ['users', t('people'), () => peopleDialog(x)] : null,
@@ -1018,16 +1021,22 @@ export async function home(root, a, b, c) {
       const details = h('div.shbody', at, desc, h('fieldset.shshow', h('legend', t('share_show')), show.name, show.desc, show.size, show.type, show.time));
       // "Orario e conto alla rovescia" riguarda solo il rilascio a data/ora: in manuale non c'è nulla da mostrare
       const sync = () => { at.hidden = mode !== 'time'; show.time.hidden = mode !== 'time'; details.hidden = mode === 'none'; };
+      // optional end of availability (any mode): after it the link closes again
+      const untilOn = h('sav-switch', { size: 'sm', checked: rel.until ? true : null }, t('share_until'));
+      const untilAt = h('sav-date-picker', { mode: 'datetime', label: t('share_until_when'), value: localInput(rel.until ? new Date(rel.until) : new Date(Date.now() + 7 * 86400000)), 'sheet-on-mobile': true, size: 'sm', hidden: !rel.until });
+      untilOn.addEventListener('change', () => { untilAt.hidden = !untilOn.checked; });
+      const untilRow = h('div.shuntil', untilOn, untilAt);
       const apply = primary(t('share_apply'), { size: 'sm', icon: 'check', onclick: async () => {
         try {
           const body = { id: x.id, mode, desc: String(desc.value || '').trim(), show: { name: show.name.checked, desc: show.desc.checked, size: show.size.checked, type: show.type.checked, time: show.time.checked } };
           if (mode === 'time') { const d = new Date(String(at.value || '')); if (!at.value || Number.isNaN(+d)) throw Object.assign(new Error('bad_time'), { code: 'bad_time' }); body.at = d.toISOString(); }
+          if (untilOn.checked) { const du = new Date(String(untilAt.value || '')); if (!untilAt.value || Number.isNaN(+du)) throw Object.assign(new Error('bad_time'), { code: 'bad_time' }); body.until = du.toISOString(); }
           const r = await api('node.share.config', body);
           toast(t('share_applied'), 'success');
           drawShare(tok, r.release);
         } catch (e) { fail(e); }
       } });
-      if (locked) for (const el of [seg, at, desc, show.name, show.desc, show.size, show.type, show.time, apply]) el.setAttribute('disabled', '');
+      if (locked) for (const el of [seg, at, desc, show.name, show.desc, show.size, show.type, show.time, untilOn, untilAt, apply]) el.setAttribute('disabled', '');
       const act = locked
         ? btn(t('share_withdraw'), { size: 'sm', icon: 'rotate-ccw', appearance: 'outline', variant: 'neutral', onclick: async () => { try { const r = await api('node.share.release', { id: x.id, on: false }); toast(t('share_withdrawn'), 'success'); drawShare(tok, r.release); } catch (e) { fail(e); } } })
         : rel.mode !== 'none' && !rel.open
@@ -1035,7 +1044,7 @@ export async function home(root, a, b, c) {
           : null;
       const status = locked ? t('share_locked_note') : rel.mode === 'none' ? '' : rel.open ? t('share_is_open') : rel.mode === 'time' && rel.at ? t('share_opens_at', { date: when(rel.at) }) : t('share_waiting');
       sync();
-      return h('div.embargo', h('hr.shsep'), h('p.muted.small', t('share_emb_note')), seg, details, h('div.shactions', apply, act), status ? h('small.muted' + (locked ? '.shlock' : '.shstatus'), status) : null);
+      return h('div.embargo', h('hr.shsep'), h('p.muted.small', t('share_emb_note')), seg, details, untilRow, h('div.shactions', apply, act), status ? h('small.muted' + (locked ? '.shlock' : '.shstatus'), status) : null);
     };
 
     dialog({ title: t('share_link') + ': ' + x.name, width: '32rem', body: box, actions: [{ label: t('done'), primary: true }] });

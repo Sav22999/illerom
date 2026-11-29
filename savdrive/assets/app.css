@@ -184,6 +184,7 @@ sav-menu-item.over, sav-breadcrumb-item.over { outline: 2px dashed var(--sav-col
 .pubhead { display: flex; align-items: center; gap: 1rem; flex-wrap: wrap; } .pubhead h1 { font-size: 1.5rem; letter-spacing: -.02em; overflow-wrap: anywhere; }
 .pubview { display: grid; place-items: center; min-height: 50vh; background: var(--sav-color-surface-2); border-radius: 16px; overflow: hidden; }
 .pubdesc { margin: -.3rem 0 0; white-space: pre-wrap; overflow-wrap: anywhere; }
+.pubuntil { display: inline-flex; align-items: center; gap: .45rem; align-self: start; padding: .4rem .75rem; border-radius: 999px; font-size: .86rem; color: var(--sav-color-text-muted); background: var(--sav-color-surface-2); } .pubuntil svg { width: 1rem; height: 1rem; } .pubuntil-left { font-variant-numeric: tabular-nums; color: var(--sav-color-text); font-weight: 600; }
 /* scheduled release ("embargo") */
 .embm { min-height: 60vh; place-items: center; }
 .embcard { display: grid; justify-items: center; gap: .7rem; text-align: center; max-width: 34rem; padding: 2rem 1.4rem; background: var(--sav-color-surface-2); border-radius: 18px; }
@@ -205,6 +206,8 @@ sav-menu-item.over, sav-breadcrumb-item.over { outline: 2px dashed var(--sav-col
 .cu-l { font-size: .62rem; font-weight: 600; text-transform: uppercase; letter-spacing: .06em; color: var(--sav-color-text-muted); }
 .embopen { display: inline-flex; align-items: center; gap: .5rem; margin: .2rem 0 0; color: var(--sav-color-primary, #0a6fb0); font-weight: 600; }
 .shlock { display: block; color: var(--coral, #c45a0c); }
+/* availability ended: a static (non-pulsing) icon in the coral tone */
+.embgone, .embgone::before, .embgone::after { animation: none; } .embgone { background: color-mix(in srgb, var(--coral, #c45a0c) 15%, transparent); color: var(--coral, #c45a0c); }
 @keyframes cu-pop { 0% { transform: scale(1); } 32% { transform: scale(1.16); } 100% { transform: scale(1); } }
 @media (prefers-reduced-motion: reduce) { .cu-v.tick { animation: none; } }
 .embauto { margin: .2rem 0 0; }

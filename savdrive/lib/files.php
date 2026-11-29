@@ -79,13 +79,17 @@ function clean_name($v): string
 function share_release(array $n): array
 {
     $at = ($n['release_at'] ?? '') !== '' ? (string)$n['release_at'] : null;
+    $until = ($n['release_until'] ?? '') !== '' ? (string)$n['release_until'] : null;
     $manual = !empty($n['release_manual']);
-    $configured = $at !== null || $manual;
-    $open = !$configured || !empty($n['released']) || ($at !== null && strtotime($at . ' UTC') <= time());
+    $configured = $at !== null || $manual || $until !== null;
+    // would be available ignoring the end time: no release gate (mode none), or released by hand, or the time has come
+    $relOpen = !($at !== null || $manual) || !empty($n['released']) || ($at !== null && strtotime($at . ' UTC') <= time());
+    $expired = $until !== null && strtotime($until . ' UTC') <= time();
     $cfg = [];
     if (!empty($n['release_cfg'])) { $d = json_decode((string)$n['release_cfg'], true); if (is_array($d)) $cfg = $d; }
     $show = is_array($cfg['show'] ?? null) ? $cfg['show'] : [];
-    return ['configured' => $configured, 'open' => $open, 'at' => $at, 'manual' => $manual, 'desc' => (string)($cfg['desc'] ?? ''),
+    return ['configured' => $configured, 'open' => $relOpen && !$expired, 'state' => $expired ? 'expired' : ($relOpen ? 'open' : 'waiting'),
+        'at' => $at, 'until' => $until, 'manual' => $manual, 'desc' => (string)($cfg['desc'] ?? ''),
         'show' => ['name' => !empty($show['name']), 'desc' => !empty($show['desc']), 'size' => !empty($show['size']), 'type' => !empty($show['type']), 'time' => !empty($show['time'])]];
 }
 
@@ -93,7 +97,8 @@ function share_release(array $n): array
 function share_state_out(array $n): array
 {
     $r = share_release($n);
-    return ['mode' => $r['configured'] ? (($n['release_at'] ?? '') !== '' ? 'time' : 'manual') : 'none', 'at' => iso($r['at']),
+    return ['mode' => ($n['release_at'] ?? '') !== '' ? 'time' : (!empty($n['release_manual']) ? 'manual' : 'none'),
+        'at' => iso($r['at']), 'until' => iso($r['until']), 'state' => $r['state'],
         'released' => !empty($n['released']), 'open' => $r['open'], 'desc' => $r['desc'], 'show' => $r['show']];
 }
 

@@ -846,8 +846,8 @@ switch ($r) {
             db()->prepare('UPDATE ' . t('nodes') . ' SET share_token = ? WHERE id = ?')->execute([$tok, $n['id']]);
         } else {
             $tok = null;
-            db()->prepare('UPDATE ' . t('nodes') . ' SET share_token = NULL, release_at = NULL, release_manual = 0, released = 0, release_cfg = NULL WHERE id = ?')->execute([$n['id']]);
-            $n['release_at'] = null; $n['release_manual'] = 0; $n['released'] = 0; $n['release_cfg'] = null;
+            db()->prepare('UPDATE ' . t('nodes') . ' SET share_token = NULL, release_at = NULL, release_until = NULL, release_manual = 0, released = 0, release_cfg = NULL WHERE id = ?')->execute([$n['id']]);
+            $n['release_at'] = null; $n['release_until'] = null; $n['release_manual'] = 0; $n['released'] = 0; $n['release_cfg'] = null;
         }
         send_json(['ok' => true, 'token' => $tok, 'release' => $tok ? share_state_out($n) : null]);
 
@@ -868,11 +868,18 @@ switch ($r) {
         } elseif ($mode === 'manual') {
             $manual = 1;
         }
+        // optional end of availability: after it the link is closed again (works with any mode, "available now until X" included)
+        $until = null;
+        if (!empty($b['until'])) {
+            $tu = strtotime((string)$b['until']);
+            if (!$tu) fail('bad_time', 422);
+            $until = gmdate('Y-m-d H:i:s', $tu);
+        }
         $show = is_array($b['show'] ?? null) ? $b['show'] : [];
         $cfg = $mode === 'none' ? null : json_encode(['desc' => mb_substr((string)($b['desc'] ?? ''), 0, 2000),
             'show' => ['name' => !empty($show['name']), 'desc' => !empty($show['desc']), 'size' => !empty($show['size']), 'type' => !empty($show['type']), 'time' => !empty($show['time'])]]);
-        db()->prepare('UPDATE ' . t('nodes') . ' SET release_at = ?, release_manual = ?, released = 0, release_cfg = ? WHERE id = ?')->execute([$at, $manual, $cfg, $n['id']]);
-        $n['release_at'] = $at; $n['release_manual'] = $manual; $n['released'] = 0; $n['release_cfg'] = $cfg;
+        db()->prepare('UPDATE ' . t('nodes') . ' SET release_at = ?, release_until = ?, release_manual = ?, released = 0, release_cfg = ? WHERE id = ?')->execute([$at, $until, $manual, $cfg, $n['id']]);
+        $n['release_at'] = $at; $n['release_until'] = $until; $n['release_manual'] = $manual; $n['released'] = 0; $n['release_cfg'] = $cfg;
         send_json(['ok' => true, 'release' => share_state_out($n)]);
 
     case 'node.share.release':
@@ -897,10 +904,11 @@ switch ($r) {
         if (!$n || $n['ustatus'] !== 'active' || !$n['activated']) fail('not_found', 404);
         $rel = share_release($n);
         if ($rel['configured'] && !$rel['open']) {
-            // a scheduled release not open yet: only what the owner chose to show before then
+            // not available: either not open yet (a countdown to the release) or the availability has ended ("expired")
             $s = $rel['show'];
-            send_json(['ok' => true, 'embargo' => ['open' => false, 'manual' => $rel['manual'], 'owner' => $n['owner'],
-                'at' => ($rel['at'] && $s['time']) ? iso($rel['at']) : null,
+            $exp = $rel['state'] === 'expired';
+            send_json(['ok' => true, 'embargo' => ['open' => false, 'expired' => $exp, 'manual' => $rel['manual'], 'owner' => $n['owner'],
+                'at' => (!$exp && $rel['at'] && $s['time']) ? iso($rel['at']) : null,
                 'name' => $s['name'] ? $n['name'] : null, 'desc' => $s['desc'] ? $rel['desc'] : null,
                 'size' => $s['size'] ? (int)$n['size'] : null, 'type' => $s['type'] ? ($n['mime'] ?: null) : null,
                 'app' => $s['type'] ? out_node($n)['app'] : null]]);
@@ -908,7 +916,8 @@ switch ($r) {
         // "revocable": open only because of a manual release — withdrawing it would lock the file again, so the page watches for that
         $revocable = !empty($n['released']) && ($rel['at'] === null || strtotime($rel['at'] . ' UTC') > time());
         send_json(['ok' => true, 'file' => ['name' => $n['name'], 'mime' => $n['mime'], 'size' => (int)$n['size'], 'updated' => iso($n['updated_at']), 'owner' => $n['owner'],
-            'app' => out_node($n)['app'], 'desc' => ($rel['configured'] && $rel['show']['desc'] && $rel['desc'] !== '') ? $rel['desc'] : null, 'revocable' => $revocable]]);
+            'app' => out_node($n)['app'], 'desc' => ($rel['configured'] && $rel['show']['desc'] && $rel['desc'] !== '') ? $rel['desc'] : null,
+            'until' => $rel['until'] ? iso($rel['until']) : null, 'revocable' => $revocable]]);
 
     // ================================================================ temporary links (lib/temp.php)
 
