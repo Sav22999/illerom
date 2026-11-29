@@ -146,6 +146,8 @@ sav-menu-item.over, sav-tree-item.over { outline: 2px dashed var(--sav-color-pri
 .slash { position: fixed; inset: auto; margin: 0; padding: .35rem; width: 17rem; max-height: 26rem; overflow: auto; background: var(--sav-color-surface); color: inherit; border: 1px solid var(--sav-color-border); border-radius: 12px; box-shadow: var(--sav-shadow-lg); z-index: 60; }
 .presence { position: absolute; inset: 0 0 auto 0; pointer-events: none; } .pmark { position: absolute; left: 14px; width: 3px; border-radius: 2px; background: hsl(var(--h) 60% 45%); } .pmark span { position: absolute; left: 7px; top: -3px; font: 600 11px/1.3 Inter, sans-serif; color: #fff; background: hsl(var(--h) 60% 40%); border-radius: 4px; padding: 1px 6px; white-space: nowrap; }
 [data-ui=grip] { position: absolute; width: 18px; height: 18px; margin: -11px 0 0 -11px; border-radius: 50%; background: #d85a30; border: 3px solid #fff; box-shadow: 0 1px 4px rgb(0 0 0 / .35); cursor: nwse-resize; touch-action: none; }
+/* while a picture is resized: its width, live, next to the handle */
+[data-ui=grip].live::after { content: attr(data-w) "%"; position: absolute; left: 18px; top: 18px; padding: .15rem .45rem; border-radius: 6px; background: #1c1c1c; color: #fff; font: 600 12px/1.3 var(--sav-font, system-ui); white-space: nowrap; pointer-events: none; }
 ::highlight(sb-find) { background: #ffe58a; color: #222; } ::highlight(sb-find-now) { background: #f7a35c; color: #111; } ::highlight(sb-comment) { background: #ffefb8; } ::highlight(sb-note) { background: #d8ecff; }
 .focusing .etop, .focusing .fmt, .focusing .eleft, .focusing .epanel, .focusing .rail, .focusing .ebottom, .focusing .ruler { display: none !important; }
 
@@ -277,3 +279,17 @@ sav-tab > * { padding-top: 1rem; }
 .etop > i.sep, .ebottom > i.sep { width: 1px; align-self: stretch; margin: .45rem .25rem; background: var(--sav-color-border); flex: none; }
 /* a fixed space chosen in a bar; an adaptive one is a .spacer */
 .etop > i.bgap, .ebottom > i.bgap, .fmt > i.bgap, .ins > i.bgap { width: .9rem; flex: none; } .fmt > .spacer, .ins > .spacer { flex: 1; } .ins > i.sep { width: 1px; align-self: stretch; margin: .45rem .25rem; background: var(--sav-color-border); flex: none; }
+
+/* cropping a picture (crop.js) */
+.crop-stage { position: relative; overflow: hidden; display: block; width: fit-content; max-width: 100%; margin: 0 auto; user-select: none; -webkit-user-select: none; touch-action: none; background: repeating-conic-gradient(#ddd 0 25%, #fff 0 50%) 0 0 / 16px 16px; }
+.crop-img { display: block; max-width: 100%; max-height: min(58vh, 34rem); width: auto; height: auto; }
+.crop-box { position: absolute; box-sizing: border-box; border: 2px solid #fff; outline: 1px solid rgb(0 0 0 / .5); box-shadow: 0 0 0 100vmax rgb(0 0 0 / .5); cursor: move; touch-action: none; }
+.crop-box:focus-visible { outline: 3px solid var(--sav-color-primary); }
+.crop-box::before, .crop-box::after { content: ""; position: absolute; inset: 33.33% 0; border-block: 1px solid rgb(255 255 255 / .55); pointer-events: none; }
+.crop-box::after { inset: 0 33.33%; border-block: 0; border-inline: 1px solid rgb(255 255 255 / .55); }
+.crop-h { position: absolute; width: 16px; height: 16px; margin: -8px 0 0 -8px; border-radius: 50%; background: #fff; border: 2px solid #d85a30; box-shadow: 0 1px 3px rgb(0 0 0 / .4); z-index: 1; }
+.crop-h[data-k=nw] { left: 0; top: 0; cursor: nwse-resize; } .crop-h[data-k=n] { left: 50%; top: 0; cursor: ns-resize; } .crop-h[data-k=ne] { left: 100%; top: 0; cursor: nesw-resize; }
+.crop-h[data-k=e] { left: 100%; top: 50%; cursor: ew-resize; } .crop-h[data-k=se] { left: 100%; top: 100%; cursor: nwse-resize; } .crop-h[data-k=s] { left: 50%; top: 100%; cursor: ns-resize; }
+.crop-h[data-k=sw] { left: 0; top: 100%; cursor: nesw-resize; } .crop-h[data-k=w] { left: 0; top: 50%; cursor: ew-resize; }
+@media (pointer: coarse) { .crop-h { width: 24px; height: 24px; margin: -12px 0 0 -12px; } }
+.crop-bar { justify-content: space-between; align-items: end; gap: .6rem; } .crop-size { font-variant-numeric: tabular-nums; font-size: .85rem; }

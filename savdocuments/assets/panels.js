@@ -75,7 +75,7 @@ function placeFields(W, f) {
   const { ed } = W, box = f.closest('.beside');
   const set = (fn) => { fn(); ed.quiet(() => ed.decorate()); ed.dirty.add(ed.topOf(f)); ed.later(); ed.soon(250); };
   return sec(t('position'),
-    range(t('width'), +f.dataset.w || 100, 5, box ? 70 : 100, 1, (v) => set(() => { f.dataset.w = v; }), '%'),
+    Object.assign(range(t('width'), +f.dataset.w || 100, 5, box ? 70 : 100, 1, (v) => set(() => { f.dataset.w = v; }), '%'), { className: 'figw', _fig: f }), // follows the handle on the page, live
     box ? null : segmented(t('align'), f.dataset.a || 'c', [['l', 'text-align-start', t('left')], ['c', 'text-align-center', t('center')], ['r', 'text-align-end', t('right')]], (v) => set(() => { f.dataset.a = v; })),
     select(t('text_around'), [['', t('img_alone')], ['l', t('img_beside_l')], ['r', t('img_beside_r')]], box ? box.dataset.k : '', (v) => { ed.besideFigure(f, v || null); ed.select(f.isConnected ? f : null); }),
     btn(t('delete'), { size: 'sm', icon: 'trash', variant: 'danger', onclick: () => ed.removeSelected() }));
@@ -118,7 +118,7 @@ export function formatPanel(W) {
   if (f?.matches('figure')) {
     if (f.dataset.o) return h('div', objectFields(W, f), placeFields(W, f));
     const img = f.querySelector('img');
-    return h('div', sec(t('i_image'), field(t('img_alt'), img.alt, (v) => { img.alt = v; ed.dirty.add(ed.topOf(f)); ed.scan(); }, { maxlength: 500 }), btn(t('img_replace'), { size: 'sm', icon: 'replace', block: true, onclick: () => W.replaceImage(f) })), placeFields(W, f));
+    return h('div', sec(t('i_image'), field(t('img_alt'), img.alt, (v) => { img.alt = v; ed.dirty.add(ed.topOf(f)); ed.scan(); }, { maxlength: 500 }), h('div.prow', btn(t('crop'), { size: 'sm', icon: 'crop', class: 'grow', onclick: () => W.cropImage(f) }), btn(t('img_replace'), { size: 'sm', icon: 'replace', class: 'grow', onclick: () => W.replaceImage(f) }))), placeFields(W, f));
   }
   if (f?.matches('hr')) return h('div', sec(t('p_rules'), h('div.prules', RULES.map((r) => tile(t('hr_' + (r || 'thin')), () => { f.className = (r ? r + ' ' : '') + 'sel'; ed.dirty.add(f); ed.scan(); }, { class: 'ins-t rule' }, h('div.doc.rulep', h('hr' + (r ? '.' + r : '')))))), btn(t('delete'), { size: 'sm', icon: 'trash', variant: 'danger', onclick: () => ed.removeSelected() })));
   if (f?.matches('.toc')) return h('div', sec(t('i_toc'), select(t('kind'), [['', t('toc_heads')], ['f', t('i_tocf')]], f.dataset.k || '', (v) => { if (v) f.dataset.k = v; else f.removeAttribute('data-k'); ed.dirty.add(f); ed.scan(); ed.quiet(() => ed.decorate()); }), f.dataset.k ? null : segmented(t('levels'), f.dataset.l || '3', [['1', '=1', '1'], ['2', '=2', '2'], ['3', '=3', '3']], (v) => { f.dataset.l = v; ed.dirty.add(f); ed.scan(); ed.quiet(() => ed.decorate()); ed.later(); }, { show: true }), btn(t('delete'), { size: 'sm', icon: 'trash', variant: 'danger', onclick: () => ed.removeSelected() })));

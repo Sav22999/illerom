@@ -123,7 +123,7 @@ async function embeddedFonts(items) {
  */
 const warm = new Set();
 async function loadSvg(url, key) {
-  const load = async () => { const i = new Image(); i.decoding = 'async'; i.src = url; await i.decode(); return i; };
+  const load = async () => { const i = new Image(); i.decoding = 'async'; i.src = url; await i.decode().catch(() => new Promise((ok, no) => { if (i.complete && i.naturalWidth) ok(); else { i.onload = ok; i.onerror = no; } })); return i; };
   if (!warm.has(key)) { await load(); await new Promise((r) => setTimeout(r, 180)); warm.add(key); }
   return load();
 }

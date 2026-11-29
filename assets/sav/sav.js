@@ -1,12 +1,12 @@
 /*!
- * SavComponents v1.3.2 — web components, no dependencies
+ * SavComponents v1.3.3 — web components, no dependencies
  * Load dist/sav.css first: every component reads its --sav-* custom properties.
  */
 (() => {
   'use strict';
   if (window.Sav && window.Sav.version) return;
 
-  const Sav = (window.Sav = { version: '1.3.2' });
+  const Sav = (window.Sav = { version: '1.3.3' });
 
   /* ------------------------------------------------------------------ helpers */
 
@@ -3615,7 +3615,7 @@
 
   const MODAL = `
     :host { display: contents; --width: 32rem; --size: 24rem; }
-    dialog { max-width: calc(100vw - 2rem); max-height: calc(100dvh - 2rem); padding: 0; border: 0; color: var(--sav-color-text); background: var(--sav-color-surface);
+    dialog { max-width: calc(100vw - 2rem); max-height: calc(100vh - 2rem); max-height: calc(100dvh - 2rem); padding: 0; border: 0; color: var(--sav-color-text); background: var(--sav-color-surface);
              font-family: var(--sav-font); box-shadow: var(--sav-shadow-lg); overflow: hidden; border: var(--sav-border-width) solid var(--sav-color-border);
              -webkit-backdrop-filter: var(--sav-backdrop, none); backdrop-filter: var(--sav-backdrop, none); }
     dialog[open] { display: flex; flex-direction: column; }
@@ -3626,7 +3626,9 @@
     .x { display: inline-flex; padding: .35rem; margin: -.35rem -.5rem -.35rem 0; border: 0; border-radius: var(--sav-radius-sm); background: none; color: var(--sav-color-text-muted); cursor: pointer; }
     .x:hover { color: var(--sav-color-text); background: var(--sav-color-surface-2); }
     .x svg { width: 1.2rem; height: 1.2rem; }
-    .body { flex: 1; overflow: auto; padding: .6rem 1.25rem 1.25rem; line-height: 1.55; }
+    /* min-height: 0 — older Safari did not shrink a flex item inside a box with only a max-height: the body ran out of the dialog, cut */
+    .head, .foot { flex: none; }
+    .body { flex: 1 1 auto; min-height: 0; overflow: auto; -webkit-overflow-scrolling: touch; padding: .6rem 1.25rem 1.25rem; line-height: 1.55; }
     .foot { display: none; gap: .5rem; justify-content: flex-end; flex-wrap: wrap; padding: .9rem 1.25rem; border-top: var(--sav-border-width) solid var(--sav-color-border); background: color-mix(in oklab, var(--sav-color-surface-2) 50%, transparent); }
     .has-foot .foot { display: flex; }
   `;

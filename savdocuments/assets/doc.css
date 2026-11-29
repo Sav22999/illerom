@@ -657,12 +657,15 @@
     width: var(--pw);
     height: calc(var(--ph) - .5px);
     overflow: hidden;
+    page-break-after: always; /* older Safari knows only these: without them, the pages of the print ran into each other */
+    page-break-inside: avoid;
     break-after: page;
     break-inside: avoid;
     background: #fff;
 }
 
 .psheet:last-child {
+    page-break-after: auto;
     break-after: auto;
 }
 

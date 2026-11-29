@@ -77,7 +77,7 @@ export async function rasterize(items, settings, { max = 4096, scale = 2, pad = 
   const svg = diagramSVG(items, settings, { pad, fonts: await embeddedFonts(items, base) });
   const m = /width="(\d+)" height="(\d+)"/.exec(svg), w = +m[1], h = +m[2], k = Math.min(scale, max / Math.max(w, h));
   const url = URL.createObjectURL(new Blob([transparent ? svg.replace(/<rect [^>]*fill="#[0-9a-f]{6}"\/>/, '') : svg], { type: 'image/svg+xml' }));
-  const load = async () => { const i = new Image(); i.decoding = 'async'; i.src = url; await i.decode(); return i; };
+  const load = async () => { const i = new Image(); i.decoding = 'async'; i.src = url; await i.decode().catch(() => new Promise((ok, no) => { if (i.complete && i.naturalWidth) ok(); else { i.onload = ok; i.onerror = no; } })); return i; };
   try {
     // the first time a typeface is used inside a picture, the browser draws its text invisible while it "loads" the
     // font (even from a data: address): a first picture warms it up, then the one drawn has its text

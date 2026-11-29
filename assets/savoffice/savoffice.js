@@ -16,6 +16,44 @@
  * only when it changed), and that file opened again from SavDrive opens the same document (href), not a new copy,
  * as long as the file has not changed in SavDrive meanwhile (h: its hash, the times inside the ZIP left out).
  */
+
+/*
+ * Older browsers and Safari, for every app of the suite:
+ * - focus({preventScroll: true}) is not known everywhere, and Safari ignores it for editable areas: focusing an editor scrolled it
+ *   back to its top (in SavDocuments, pasting a picture jumped to the first page). There the places that scroll are put back.
+ * - Safari moves with Tab only between fields, unless "Press Tab to highlight each item" is on: buttons and links of the page
+ *   get tabindex="0" (what they already have elsewhere), so Tab and Shift+Tab walk the menus and the bars in their order.
+ */
+(() => {
+  if (window.__savofficeCompat) return;
+  window.__savofficeCompat = true;
+  let knows = false;
+  try { document.createElement('div').focus({ get preventScroll() { knows = true; return true; } }); } catch { /* old */ }
+  const safari = /Apple/.test(navigator.vendor || '') && !/CriOS|FxiOS|EdgiOS/.test(navigator.userAgent);
+  // Safari also ignores it for an editable area (contenteditable) that gets the focus: it puts the caret at its start and
+  // scrolls there, to the first page of a document. The places that scroll are put back; the app then sets its own caret.
+  if (!knows || safari) {
+    const focus = HTMLElement.prototype.focus;
+    HTMLElement.prototype.focus = function (opt) {
+      if (!opt?.preventScroll || (knows && !this.isContentEditable)) return focus.call(this, opt);
+      const kept = [];
+      for (let n = this.parentElement; n; n = n.parentElement) if (n.scrollHeight > n.clientHeight || n.scrollWidth > n.clientWidth) kept.push([n, n.scrollTop, n.scrollLeft]);
+      const x = scrollX, y = scrollY;
+      focus.call(this, opt);
+      for (const [n, t, l] of kept) { n.scrollTop = t; n.scrollLeft = l; }
+      if (scrollX !== x || scrollY !== y) scrollTo(x, y);
+    };
+  }
+  if (!safari) return;
+  const TAB = 'button:not([tabindex]), a[href]:not([tabindex]), summary:not([tabindex])';
+  const fix = (root) => root.querySelectorAll(TAB).forEach((b) => b.setAttribute('tabindex', '0'));
+  const watch = (root) => { fix(root); new MutationObserver(() => fix(root)).observe(root, { childList: true, subtree: true }); };
+  // the components of SavComponents draw their buttons in their own shadow root: each one is watched as it is made
+  const attach = Element.prototype.attachShadow;
+  Element.prototype.attachShadow = function (o) { const r = attach.call(this, o); if (o?.mode === 'open') queueMicrotask(() => watch(r)); return r; };
+  if (document.body) watch(document.body); else addEventListener('DOMContentLoaded', () => watch(document.body));
+})();
+
 (() => {
   if (customElements.get('savoffice-apps')) return;
   const APPS = [

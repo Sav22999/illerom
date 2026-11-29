@@ -205,7 +205,7 @@ export async function objectPng(o, c, scale = 2.5) {
   const svg = drawObject(o, { ...c, font: 'Arial, sans-serif' }), m = svg.match(/width="([\d.]+)" height="([\d.]+)"/), w = Math.round(+m[1] * scale), h = Math.round(+m[2] * scale);
   const img = new Image();
   img.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg);
-  await img.decode();
+  await img.decode().catch(() => new Promise((ok, no) => { if (img.complete && img.naturalWidth) ok(); else { img.onload = ok; img.onerror = no; } })); // Safari: decode() of an SVG can fail though it loads
   const cv = document.createElement('canvas');
   cv.width = w; cv.height = h;
   cv.getContext('2d').drawImage(img, 0, 0, w, h);

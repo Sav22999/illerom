@@ -110,7 +110,7 @@ export async function openWriter(root, pid, opt = {}) {
     labels: { hint: t('hint'), pageBreak: t('page_break'), caption: t('caption'), emptyToc: t('empty_toc'), emptyFigs: t('empty_figs'), text: t('doc_text'), formula: t('i_math') },
     imageUrl: (id) => store.imageUrl(id), zoom: () => W.zoom, autoformat: () => prefs().autoformat !== false,
     onChange: (ops) => changed(ops), onSelect: (st) => selection(st), onLayout: () => afterLayout(), onDress: () => dressFluid(), onSlash: (s) => slash(s), onBlock: (id) => { if (W.sync) W.sync.block = id; },
-    onImageFiles: (f) => W.addFiles(f), onPasteImage: (src) => pasteImage(src), onNote: (fn) => noteDialog(W, fn), onMath: (m) => mathDialog(W, m), onKey: (e) => keys(e),
+    onImageFiles: (f) => W.addFiles(f), onResize: (f) => document.querySelectorAll('sav-range.figw').forEach((r) => { if (r._fig === f) r.value = +f.dataset.w || 100; }), onPasteImage: (src) => pasteImage(src), onNote: (fn) => noteDialog(W, fn), onMath: (m) => mathDialog(W, m), onKey: (e) => keys(e),
   });
   ed.pager.flow.append(marks);
   /** Runs a command from the controls around the text, with the caret where it was. */
@@ -255,6 +255,16 @@ export async function openWriter(root, pid, opt = {}) {
     ed.insertObject(o, objectWidth(o));
     if (!mobile()) setTab('format');
   };
+  // pictures dropped beside the text (the margins, between the pages) go to the nearest paragraph; other files are not opened by the tab
+  desk.addEventListener('dragover', (e) => { if (!W.editable || ![...(e.dataTransfer?.types || [])].includes('Files')) return; e.preventDefault(); e.dataTransfer.dropEffect = 'copy'; });
+  desk.addEventListener('drop', (e) => {
+    if (e.defaultPrevented || ![...(e.dataTransfer?.types || [])].includes('Files')) return;
+    e.preventDefault();
+    const f = [...e.dataTransfer.files].filter((x) => x.type.startsWith('image/'));
+    if (!f.length || !W.editable) return;
+    ed.caretAtPoint(e.clientX, e.clientY);
+    W.addFiles(f);
+  });
   ed.ed.addEventListener('dragover', (e) => { if (e.dataTransfer.types.includes('text/sd-insert')) { e.preventDefault(); e.dataTransfer.dropEffect = 'copy'; const c = document.caretPositionFromPoint?.(e.clientX, e.clientY); if (c && ed.ed.contains(c.offsetNode)) getSelection().collapse(c.offsetNode, c.offset); } });
   ed.ed.addEventListener('drop', (e) => { const w = e.dataTransfer.getData('text/sd-insert'); if (!w) return; e.preventDefault(); e.stopPropagation(); ed.ed.focus({ preventScroll: true }); W.lastCaret = ed.caret() || W.lastCaret; W.insert(w); }, true);
   W.addFiles = async (files) => {
@@ -264,6 +274,17 @@ export async function openWriter(root, pid, opt = {}) {
       let first = c;
       for (const f of files) { const id = await store.addImage(await shrink(f)); ed.ed.focus({ preventScroll: true }); if (first) ed.setCaret(first); first = null; ed.insertImage(id, ''); }
     } catch (e) { fail(e); } finally { n.remove(); }
+  };
+  W.cropImage = async (f) => {
+    const img = f.querySelector('img');
+    if (!img?.src) return;
+    try {
+      const out = await (await import('./crop.js')).cropDialog(img.currentSrc || img.src);
+      if (!out) return;
+      const id = await store.addImage(await shrink(out));
+      ed.do(() => { img.dataset.i = id; ed.quiet(() => ed.decorate()); ed.dirty.add(ed.topOf(f)); });
+      ed.select(f);
+    } catch (e) { fail(e); }
   };
   W.replaceImage = async (f) => { const [file] = await pickFile('image/*'); if (!file) return; const id = await store.addImage(await shrink(file)); ed.do(() => { f.querySelector('img').dataset.i = id; ed.quiet(() => ed.decorate()); ed.dirty.add(ed.topOf(f)); }); };
   async function pasteImage(src) {
@@ -419,7 +440,7 @@ export async function openWriter(root, pid, opt = {}) {
     if (v) ed.select(v);
     W.lastCaret = ed.caret() || W.lastCaret;
     const T = (k, ic, danger) => [ic, t('t_' + k), () => act(() => ed.table(k)), { danger }];
-    ctxAt(e.clientX, e.clientY, v ? [fig ? ['sliders-horizontal', t('format_tab'), () => setTab('format', true)] : null, fig ? ['copy-plus', t('duplicate_l'), () => ed.do(() => { const c = ed.topOf(v).cloneNode(true); c.removeAttribute('id'); c.classList.remove('sel'); ed.topOf(v).after(c); ed.quiet(() => ed.decorate()); })] : null, ['trash', t('delete'), () => ed.removeSelected(), { danger: true }]] : [mark ? ['scissors', t('cut'), () => act(() => document.execCommand('cut')), { kbd: 'Mod+X' }] : null, mark ? ['copy', t('copy'), () => act(() => document.execCommand('copy')), { kbd: 'Mod+C' }] : null, mark ? ['link', t('link'), () => linkDialog(W)] : null, mark && W.canComment ? ['message-square', t('c_add'), () => startComment()] : null, mark ? ['volume-2', t('read_aloud'), () => speak(mark)] : null, mark && cell ? '-' : null, ...(cell ? [T('rowAbove', 'arrow-up'), T('rowBelow', 'arrow-down'), T('colLeft', 'arrow-left'), T('colRight', 'arrow-right'), '-', ed.cells().length > 1 ? T('merge', 'merge') : null, T('split', 'split'), ['arrow-down-a-z', t('sort_az'), () => act(() => ed.sort(1))], ['sigma', t('t_sum'), () => act(() => ed.sumColumn())], '-', T('delRow', 'trash', true), T('delCol', 'trash', true), T('drop', 'trash', true)] : [])]);
+    ctxAt(e.clientX, e.clientY, v ? [fig ? ['sliders-horizontal', t('format_tab'), () => setTab('format', true)] : null, fig && !fig.dataset.o && fig.querySelector('img') ? ['crop', t('crop'), () => W.cropImage(fig)] : null, fig ? ['copy-plus', t('duplicate_l'), () => ed.do(() => { const c = ed.topOf(v).cloneNode(true); c.removeAttribute('id'); c.classList.remove('sel'); ed.topOf(v).after(c); ed.quiet(() => ed.decorate()); })] : null, ['trash', t('delete'), () => ed.removeSelected(), { danger: true }]] : [mark ? ['scissors', t('cut'), () => act(() => document.execCommand('cut')), { kbd: 'Mod+X' }] : null, mark ? ['copy', t('copy'), () => act(() => document.execCommand('copy')), { kbd: 'Mod+C' }] : null, mark ? ['link', t('link'), () => linkDialog(W)] : null, mark && W.canComment ? ['message-square', t('c_add'), () => startComment()] : null, mark ? ['volume-2', t('read_aloud'), () => speak(mark)] : null, mark && cell ? '-' : null, ...(cell ? [T('rowAbove', 'arrow-up'), T('rowBelow', 'arrow-down'), T('colLeft', 'arrow-left'), T('colRight', 'arrow-right'), '-', ed.cells().length > 1 ? T('merge', 'merge') : null, T('split', 'split'), ['arrow-down-a-z', t('sort_az'), () => act(() => ed.sort(1))], ['sigma', t('t_sum'), () => act(() => ed.sumColumn())], '-', T('delRow', 'trash', true), T('delCol', 'trash', true), T('drop', 'trash', true)] : [])]);
   });
   // a click on the margins or under the text puts the caret where a person expects it
   if (editable) desk.addEventListener('mousedown', (e) => {
@@ -526,7 +547,7 @@ export async function openWriter(root, pid, opt = {}) {
     const f = st.sel;
     if (!f.matches('figure')) return put(objbar, f.matches('hr,.toc') ? I('sliders-horizontal', t('format_tab'), () => setTab('format', true)) : null, I('trash', t('delete'), () => ed.removeSelected()));
     const box = f.closest('.beside'), set = (fn) => ed.do(() => { fn(); ed.quiet(() => ed.decorate()); ed.dirty.add(ed.topOf(f)); W.objKey = null; });
-    return put(objbar, box ? null : [['l', 'left', 'text-align-start'], ['c', 'center', 'text-align-center'], ['r', 'right', 'text-align-end']].map(([k, l, ic]) => { const b = I(ic, t(l), () => set(() => { f.dataset.a = k; })); b.on((f.dataset.a || 'c') === k); return b; }), dropBtn('wrap-text', t('text_around'), () => [['panel-left', t('img_beside_l'), () => ed.besideFigure(f, 'l'), { check: box?.dataset.k === 'l' }], ['panel-right', t('img_beside_r'), () => ed.besideFigure(f, 'r'), { check: box?.dataset.k === 'r' }], ['rows-2', t('img_alone'), () => ed.besideFigure(f, null), { check: !box }]]), I('sliders-horizontal', t('format_tab'), () => setTab('format', true)), I('trash', t('delete'), () => ed.removeSelected()));
+    return put(objbar, box ? null : [['l', 'left', 'text-align-start'], ['c', 'center', 'text-align-center'], ['r', 'right', 'text-align-end']].map(([k, l, ic]) => { const b = I(ic, t(l), () => set(() => { f.dataset.a = k; })); b.on((f.dataset.a || 'c') === k); return b; }), f.dataset.o ? null : I('crop', t('crop'), () => W.cropImage(f)), dropBtn('wrap-text', t('text_around'), () => [['panel-left', t('img_beside_l'), () => ed.besideFigure(f, 'l'), { check: box?.dataset.k === 'l' }], ['panel-right', t('img_beside_r'), () => ed.besideFigure(f, 'r'), { check: box?.dataset.k === 'r' }], ['rows-2', t('img_alone'), () => ed.besideFigure(f, null), { check: !box }]]), I('sliders-horizontal', t('format_tab'), () => setTab('format', true)), I('trash', t('delete'), () => ed.removeSelected()));
   }
 
   // ------------------------------------------------------------------ outline
@@ -739,7 +760,7 @@ export async function openWriter(root, pid, opt = {}) {
     dialog({ title: t('counts'), width: '34rem', body: h('div.form', h('div.stats', stat(c.words, t('words_l')), stat(c.chars, t('characters_l')), stat(W.fluid ? '–' : ed.pager.pages, t('pages_l')), stat(ed.ed.querySelectorAll('p,li').length, t('paragraphs_l')), stat(sent, t('sentences_l')), stat(`${Math.max(1, Math.round(c.words / 220))}'`, t('reading_l'))), sel ? h('p.muted', t('sel_counts', { n: (sel.match(/[\p{L}\p{N}][\p{L}\p{N}’'-]*/gu) || []).length, m: sel.length })) : null, clamp === null ? null : h('div', h('span.flabel', `${t('readability')}: ${clamp}/100 · ${t(clamp > 79 ? 'rd_easy' : clamp > 59 ? 'rd_mid' : clamp > 39 ? 'rd_hard' : 'rd_very')}`), h('sav-progress-bar', { value: clamp, max: 100 })), goal), actions: [{ label: t('done'), primary: true }] });
   }
   function shortcuts() {
-    const L = [[t('bold'), 'Mod+B'], [t('italic'), 'Mod+I'], [t('underline'), 'Mod+U'], [t('strike'), 'Mod+Shift+X'], [t('code'), 'Mod+E'], [t('link'), 'Mod+K'], [t('clear'), 'Mod+\\'], [t('s_h1') + '…4', 'Mod+Alt+1…4'], [t('s_p'), 'Mod+Alt+0'], [t('s_ol'), 'Mod+Shift+7'], [t('s_ul'), 'Mod+Shift+8'], [t('s_check'), 'Mod+Shift+9'], [t('left') + ' / ' + t('center') + ' / ' + t('right') + ' / ' + t('justify'), 'Mod+Shift+L E R J'], [t('indent'), 'Mod+]'], [t('copy_format'), 'Mod+Alt+C'], [t('paste_format'), 'Mod+Alt+V'], [t('paste_plain'), 'Mod+Shift+V'], [t('page_break'), 'Mod+Enter'], [t('c_add'), 'Mod+Alt+M'], [t('find'), 'Mod+F'], [t('palette_l'), 'Mod+J'], [t('insert'), '/'], [t('undo'), 'Mod+Z'], [t('redo'), 'Mod+Shift+Z'], [t('print'), 'Mod+P']];
+    const L = [[t('bold'), 'Mod+B'], [t('italic'), 'Mod+I'], [t('underline'), 'Mod+U'], [t('strike'), 'Mod+Shift+X'], [t('code'), 'Mod+E'], [t('link'), 'Mod+K'], [t('clear'), 'Mod+\\'], [t('s_h1') + '…4', 'Mod+Alt+1…4'], [t('s_p'), 'Mod+Alt+0'], [t('s_ol'), 'Mod+Shift+7'], [t('s_ul'), 'Mod+Shift+8'], [t('s_check'), 'Mod+Shift+9'], [t('left') + ' / ' + t('center') + ' / ' + t('right') + ' / ' + t('justify'), 'Mod+Shift+L E R J'], [t('indent'), 'Mod+]'], [t('copy_format'), 'Mod+Alt+C'], [t('paste_format'), 'Mod+Alt+V'], [t('paste_plain'), 'Mod+Shift+V'], [t('page_break'), 'Mod+Enter'], [t('c_add'), 'Mod+Alt+M'], [t('find'), 'Mod+F'], [t('palette_l'), 'Mod+J'], [t('insert'), '/'], [t('undo'), 'Mod+Z'], [t('redo'), 'Mod+Shift+Z'], [t('print'), 'Mod+P'], [t('tab_out'), 'Esc, Tab']];
     dialog({ title: t('shortcuts'), width: '34rem', body: h('div.keys', L.map(([l, k]) => [h('span', l), h('kbd', K(k))])) });
   }
   /** SavBooks, next door, makes a new book from this document (it reads it with the same sign-in): the document does not change. */

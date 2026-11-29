@@ -19,7 +19,7 @@ const te = new TextEncoder();
 export async function loadImage(src) {
   const im = new Image();
   im.src = src;
-  await im.decode();
+  await im.decode().catch(() => new Promise((ok, no) => { if (im.complete && im.naturalWidth) ok(); else { im.onload = ok; im.onerror = no; } })); // Safari: decode() of an SVG can fail though it loads
   return im;
 }
 

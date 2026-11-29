@@ -15,7 +15,7 @@ async function loadMedia(deck, convert = true) {
     let blob = await (await fetch(mediaUrl(src))).blob();
     const img = new Image();
     img.src = URL.createObjectURL(blob);
-    await img.decode();
+    await img.decode().catch(() => new Promise((ok, no) => { if (img.complete && img.naturalWidth) ok(); else { img.onload = ok; img.onerror = no; } })); // Safari: decode() of an SVG can fail though it loads
     if (convert && !/image\/(png|jpeg|gif)/.test(blob.type)) { const c = document.createElement('canvas'); c.width = img.naturalWidth; c.height = img.naturalHeight; c.getContext('2d').drawImage(img, 0, 0); blob = await new Promise((r) => c.toBlob(r, 'image/png')); }
     out.set(src, { name: src.slice(2) + '.' + (blob.type.split('/')[1] || 'png'), blob, w: img.naturalWidth, h: img.naturalHeight, img });
   } catch { /* a missing picture leaves its place empty */ }

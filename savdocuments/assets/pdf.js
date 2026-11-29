@@ -11,9 +11,19 @@ const te = new TextEncoder();
 const n = (v) => (Math.abs(v) < 1e-4 ? '0' : String(Math.round(v * 100) / 100));
 
 async function deflate(bytes) {
+  if (typeof CompressionStream === 'undefined') return null; // older browsers: the stream stays as it is (a bigger file, the same pages)
   const s = new Blob([bytes]).stream().pipeThrough(new CompressionStream('deflate'));
   return new Uint8Array(await new Response(s).arrayBuffer());
 }
+// Safari draws a picture made of HTML (SVG foreignObject) only once its typefaces and images are ready inside it: until then the
+// first drawings come out blank. It is loaded with onload (decode() of an SVG fails there) and drawn until it stops changing.
+const WEBKIT = /Apple/.test(navigator.vendor || '') && !/CriOS|FxiOS|EdgiOS/.test(navigator.userAgent);
+const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+const loaded = (im) => new Promise((ok, no) => {
+  if (im.complete && im.naturalWidth) return ok();
+  im.onload = () => ok();
+  im.onerror = () => no(new Error('picture'));
+});
 const dataUrl = (blob) => new Promise((ok, no) => { const r = new FileReader(); r.onload = () => ok(r.result); r.onerror = no; r.readAsDataURL(blob); });
 const fetchData = async (url) => { const r = await fetch(url, { credentials: 'same-origin' }); if (!r.ok) throw new Error('fetch'); return dataUrl(await r.blob()); };
 
@@ -77,17 +87,34 @@ async function picture(wrap, page, css, w, h) {
   const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${h}" viewBox="0 0 ${w} ${h}"><foreignObject x="0" y="0" width="${w}" height="${h}"><div xmlns="http://www.w3.org/1999/xhtml" style="width:${w}px;height:${h}px;overflow:hidden;margin:0"><style>${css.replace(/<\/style/gi, '<\\/style')}</style>${html}</div></foreignObject></svg>`;
   const im = new Image();
   im.decoding = 'sync';
+  const ready = loaded(im);
   im.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg);
-  await im.decode();
+  await ready;
+  if (!WEBKIT) await im.decode?.().catch(() => {});
   const c = document.createElement('canvas');
   c.width = Math.round(w * SCALE);
   c.height = Math.round(h * SCALE);
   const g = c.getContext('2d');
-  g.fillStyle = '#fff';
-  g.fillRect(0, 0, c.width, c.height);
-  g.scale(SCALE, SCALE);
-  g.drawImage(im, 0, 0, w, h);
-  const blob = await new Promise((ok) => c.toBlob(ok, 'image/jpeg', 0.9));
+  const draw = () => {
+    g.setTransform(1, 0, 0, 1, 0, 0);
+    g.fillStyle = '#fff';
+    g.fillRect(0, 0, c.width, c.height);
+    g.scale(SCALE, SCALE);
+    g.drawImage(im, 0, 0, w, h);
+  };
+  draw();
+  if (WEBKIT) {
+    const probe = () => { const s = document.createElement('canvas'); s.width = 64; s.height = Math.max(1, Math.round(64 * h / w)); const q = s.getContext('2d'); q.drawImage(c, 0, 0, s.width, s.height); return q.getImageData(0, 0, s.width, s.height).data.join(); };
+    let before = probe();
+    for (let i = 0; i < 6; i++) {
+      await wait(i ? 120 : 60);
+      draw();
+      const now = probe();
+      if (now === before && i) break;
+      before = now;
+    }
+  }
+  const blob = await new Promise((ok, no) => c.toBlob((b) => (b ? ok(b) : no(new Error('canvas'))), 'image/jpeg', 0.9));
   return { bytes: new Uint8Array(await blob.arrayBuffer()), pw: c.width, ph: c.height };
 }
 
@@ -149,7 +176,7 @@ export async function toPdf(pages, title, settings, onProgress) {
       c += `/F1 ${n(size * k)} Tf\n${n(natural > 0 ? Math.max(1, Math.min(500, x.w / natural * 100)) : 100)} Tz\n1 0 0 1 ${n(x.x * k)} ${n((h - x.y - x.h * 0.8) * k)} Tm\n(${ansi(x.text)}) Tj\n`;
     }
     c += 'ET\n';
-    const cid = add('<< /Filter /FlateDecode', await deflate(te.encode(c)));
+    const raw = te.encode(c), packed = await deflate(raw), cid = packed ? add('<< /Filter /FlateDecode', packed) : add('<<', raw);
     list.push({ cid, imId, w, h, links, pid: add(''), sheet: sh });
     for (const hd of sh.querySelectorAll('h1, h2')) { const q = hd.getBoundingClientRect(), text = hd.textContent.trim(); if (text && !hd.closest('.toc')) marks.push({ page: list.length - 1, y: q.top - r.top, text: text.slice(0, 120), level: hd.localName === 'h1' ? 1 : 2 }); }
   }

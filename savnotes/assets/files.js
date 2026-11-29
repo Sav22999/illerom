@@ -99,7 +99,7 @@ async function rasterize(settings, sheet, scale = 2) {
   const url = URL.createObjectURL(new Blob([svg], { type: 'image/svg+xml' }));
   try {
     img.src = url;
-    await img.decode();
+    await img.decode().catch(() => new Promise((ok, no) => { if (img.complete && img.naturalWidth) ok(); else { img.onload = ok; img.onerror = no; } })); // Safari: decode() of an SVG can fail though it loads
     const c = document.createElement('canvas');
     c.width = Math.round(W * scale);
     c.height = Math.round(H * scale);
@@ -107,6 +107,8 @@ async function rasterize(settings, sheet, scale = 2) {
     g.fillStyle = sheet.bg;
     g.fillRect(0, 0, c.width, c.height);
     g.drawImage(img, 0, 0, c.width, c.height);
+    // Safari draws the text inside the picture (foreignObject) only once it is ready: the first drawing can miss it
+    if (/Apple/.test(navigator.vendor || '') && !/CriOS|FxiOS|EdgiOS/.test(navigator.userAgent)) for (const ms of [80, 160]) { await new Promise((r) => setTimeout(r, ms)); g.fillRect(0, 0, c.width, c.height); g.drawImage(img, 0, 0, c.width, c.height); }
     c.toDataURL('image/png', 0); // some browsers do not let a picture with text inside leave: better to know now
     return c;
   } finally { URL.revokeObjectURL(url); }

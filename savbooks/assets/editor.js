@@ -546,6 +546,35 @@ export class Editor {
         if (a && b) getSelection().setBaseAndExtent(...a, ...b);
     }
 
+    /** The caret where a point of the screen is (a drop): inside a picture, after it; outside the text, at the nearest paragraph. */
+    caretAtPoint(x, y) {
+        let r = null;
+        if (document.caretRangeFromPoint) r = document.caretRangeFromPoint(x, y);
+        else if (document.caretPositionFromPoint) {
+            const p = document.caretPositionFromPoint(x, y);
+            if (p) {
+                r = document.createRange();
+                r.setStart(p.offsetNode, p.offset);
+                r.collapse(true);
+            }
+        }
+        const n = r && (r.startContainer.nodeType === 1 ? r.startContainer : r.startContainer.parentNode);
+        if (!n || !this.ed.contains(n) || n.closest('figure,[contenteditable=false]')) {
+            const blocks = [...this.ed.children].filter((b) => !b.matches('[data-ui]'));
+            const near = blocks.find((b) => b.getBoundingClientRect().bottom > y) || blocks.at(-1);
+            if (!near) return;
+            if (this.sel) this.select(null);
+            this.ed.focus({preventScroll: true});
+            if (near.matches(VOID + ',figure,table,.beside')) this.select(near.matches('.beside') ? near.querySelector('figure') || near : near);
+            else this.collapse(near, true);
+            return;
+        }
+        if (this.sel) this.select(null);
+        this.ed.focus({preventScroll: true});
+        getSelection().removeAllRanges();
+        getSelection().addRange(r);
+    }
+
     collapse(node, end = false) {
         const r = document.createRange();
         r.selectNodeContents(node);
@@ -634,12 +663,19 @@ export class Editor {
             if (right && ev.clientX > r.left) w = Math.max(20, r.right - ev.clientX + 0);
             f.dataset.w = Math.round(Math.max(8, Math.min(f.parentNode.matches('.beside') ? 70 : 100, (w / box.width) * 100)));
             (f.parentNode.matches('.beside') ? f : img).style.width = f.dataset.w + '%';
+            g.dataset.w = f.dataset.w;
+            this.placeGrip();
+            this.opt.onResize?.(f);
             this.later();
         };
+        g.classList.add('live');
+        g.dataset.w = f.dataset.w || 100;
         g.onpointermove = move;
-        g.onpointerup = () => {
-            g.onpointermove = g.onpointerup = null;
+        g.onpointerup = g.onpointercancel = () => {
+            g.onpointermove = g.onpointerup = g.onpointercancel = null;
+            g.classList.remove('live');
             this.scan();
+            this.opt.onResize?.(f);
         };
     }
 
@@ -1582,17 +1618,18 @@ export class Editor {
         ed.addEventListener('keydown', (e) => this.key(e));
         ed.addEventListener('paste', (e) => this.paste(e));
         for (const t of ['copy', 'cut']) ed.addEventListener(t, (e) => this.copy(e, t === 'cut'));
+        // pictures dragged from the computer: the browser must be told they can land here (else it opens the file instead)
+        ed.addEventListener('dragover', (e) => {
+            if (!this.opt.editable || ![...(e.dataTransfer?.types || [])].includes('Files')) return;
+            e.preventDefault();
+            e.dataTransfer.dropEffect = 'copy';
+        });
         ed.addEventListener('drop', (e) => {
             const f = [...(e.dataTransfer?.files || [])].filter((x) => x.type.startsWith('image/'));
-            if (f.length) {
-                e.preventDefault();
-                const r = document.caretRangeFromPoint?.(e.clientX, e.clientY);
-                if (r) {
-                    getSelection().removeAllRanges();
-                    getSelection().addRange(r);
-                }
-                this.opt.onImageFiles(f);
-            }
+            if (!f.length || !this.opt.editable) return;
+            e.preventDefault();
+            this.caretAtPoint(e.clientX, e.clientY);
+            this.opt.onImageFiles(f);
         });
         ed.addEventListener('blur', () => this.scan());
         this.tableMouse();
@@ -1965,6 +2002,14 @@ export class Editor {
         const mod = e.metaKey || e.ctrlKey, k = e.key.toLowerCase();
         if (this.opt.onKey?.(e)) {
             e.preventDefault();
+            return;
+        }
+        // Tab writes in the text (a tab, an indent, the next cell): Esc and then Tab (or Shift+Tab) leave it, to the bars around
+        const out = this._tabOut;
+        this._tabOut = e.key === 'Escape' || (out && /^(Shift|Meta|Control|Alt)$/.test(e.key));
+        if (out && e.key === 'Tab') {
+            this._tabOut = false;
+            if (this.sel) this.select(null);
             return;
         }
         if (this.sel && !mod) {

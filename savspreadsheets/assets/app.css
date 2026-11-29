@@ -375,7 +375,7 @@ table.mini.big { font-size: 12px; } table.mini.big td { height: 22px; padding: 0
   body.printing > *:not(.printing-area) { display: none !important; }
   body.printing { background: #fff; }
   .printing-area { display: block; color: #000; font: 10pt/1.3 Inter, Arial, sans-serif; }
-  .printing-area h2 { font-size: 13pt; margin: 0 0 6pt; } .psheet + .psheet { break-before: page; }
+  .printing-area h2 { font-size: 13pt; margin: 0 0 6pt; } .psheet + .psheet { page-break-before: always; break-before: page; } /* older Safari knows only page-break-* */
   .ptable { border-collapse: collapse; table-layout: fixed; } .ptable td { border: .5pt solid #c9d0bf; padding: 1pt 4pt; overflow: hidden; } .ptable.nogrid td { border-color: transparent; }
   .pchart { break-inside: avoid; margin-top: 10pt; } .pchart svg { max-width: 100%; height: auto; }
 }
