@@ -37,7 +37,7 @@ $next = $order[($i + 1) % count($order)];
         <div class="shots">
             <?php if ($has($app, $desk)): ?><div class="desk"><sav-image zoom eager src="<?= $shot($app, $desk) ?>" alt="<?= $h($P['name'] . ($it ? ' su un computer' : ' on a computer')) ?>" ratio="1440:900"></sav-image></div>
             <?php else: ?><div class="desk noshot" aria-hidden="true"><?= $ico($app, 128) ?></div><?php endif; ?>
-            <?php if ($has($app, $phone)): ?><div class="phone"><sav-image zoom eager src="<?= $shot($app, $phone) ?>" alt="<?= $h($P['name'] . ($it ? ' su un telefono' : ' on a phone')) ?>" ratio="562:1000"></sav-image></div><?php endif; ?>
+            <?php if ($has($app, $phone)): ?><div class="phone"><div class="scr"><?= $statusBar ?><sav-image zoom eager src="<?= $shot($app, $phone) ?>" alt="<?= $h($P['name'] . ($it ? ' su un telefono' : ' on a phone')) ?>" ratio="562:1000"></sav-image><span class="hb" aria-hidden="true"></span></div></div><?php endif; ?>
         </div>
     </section>
 

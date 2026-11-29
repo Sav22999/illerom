@@ -46,6 +46,8 @@ if (!isset($apps[$app])) $app = '';
 $pageUrl = 'https://www.illerom.eu/savoffice/' . ($app ? "$app/" : '');
 $name = fn(string $slug): string => '<span class="sav">Sav</span>' . $h(substr($projects[$slug]['name'], 3));
 $ico = fn(string $slug, int $size = 48): string => '<img src="/' . $slug . '/icons/favicon.svg" alt="" width="' . $size . '" height="' . $size . '">';
+/** The status bar of the phone frame (the time, signal, wi-fi, battery), as on a real phone: the collage, the cards and the page of an app. */
+$statusBar = '<span class="sb" aria-hidden="true"><span>9:41</span><svg viewBox="0 0 46 12" fill="currentColor"><rect x="0" y="8" width="3" height="4" rx="1"/><rect x="4.5" y="5.5" width="3" height="6.5" rx="1"/><rect x="9" y="3" width="3" height="9" rx="1"/><rect x="13.5" y="0" width="3" height="12" rx="1"/><path d="M27 3.2a9 9 0 0 1 6 2.3l-1.3 1.4a7 7 0 0 0-9.4 0L21 5.5a9 9 0 0 1 6-2.3zm0 3.6a5 5 0 0 1 3.4 1.3L27 11.6l-3.4-3.5A5 5 0 0 1 27 6.8z"/><rect x="36" y="2" width="8.5" height="8" rx="2" fill="none" stroke="currentColor" stroke-width="1.2"/><rect x="37.6" y="3.6" width="5.3" height="4.8" rx=".8"/><rect x="45" y="4.5" width="1" height="3" rx=".5"/></svg></span>';
 ?><!doctype html>
 <html lang="<?= $lang ?>" class="sav-theme-auto">
 <head>
@@ -218,14 +220,25 @@ $graph = $app
         .app .acts { display: flex; flex-wrap: wrap; gap: .6rem; }
         .app .acts .btn { padding: .65rem 1.05rem; border-radius: 12px; font-size: .95rem; }
         .app .acts .btn.main { background: var(--c); color: #fff; }
-        /* the hero screenshots in the same frames as the homepage app cards: a tinted stage, a floating desktop window, a dark-bezel phone */
-        .shots { position: relative; padding: 0 0 7% 0; }
-        .shots .desk { position: relative; border-radius: 20px; padding: clamp(.9rem, 2.6vw, 1.6rem); background: radial-gradient(130% 120% at 0% 0%, color-mix(in oklab, var(--c) 26%, var(--card)), color-mix(in oklab, var(--c) 9%, var(--card)) 72%); box-shadow: 0 24px 50px -24px rgb(20 10 30 / .4), inset 0 0 0 1px color-mix(in oklab, var(--c) 16%, transparent); }
-        .shots .desk sav-image { --sav-radius-lg: 10px; --sav-shadow-sm: 0 18px 40px -16px rgb(20 10 30 / .45), 0 0 0 1px rgb(0 0 0 / .08); display: block; }
-        .shots .desk img { display: block; width: 100%; height: auto; border-radius: 10px; box-shadow: 0 18px 40px -16px rgb(20 10 30 / .45), 0 0 0 1px rgb(0 0 0 / .08); }
-        .shots .phone { position: absolute; right: -1%; bottom: 0; width: 23%; border-radius: 16px; overflow: hidden; border: 4px solid #1d1d22; background: #1d1d22; box-shadow: 0 18px 36px -12px rgb(20 10 30 / .5); }
-        .shots .phone sav-image { --sav-radius-lg: 11px; --sav-shadow-sm: none; display: block; }
-        .shots .phone img { display: block; width: 100%; height: auto; }
+        /* the hero screenshots in the exact frames and proportions of the homepage collage (.collage .pc / .ph): the computer 16:10,
+           the phone 18:9 (its screenshot between a status bar and the home bar), plain dark frames over soft colour blobs. The
+           collage's computer is 74% of its width, here 100%: its cqi are multiplied by 1.35, so frames and phone keep its proportions */
+        .shots { position: relative; padding: 0 0 12cqi; container-type: inline-size; }
+        .shots::before, .shots::after { content: ""; position: absolute; border-radius: 50%; filter: blur(2px); z-index: -1; pointer-events: none; }
+        .shots::before { width: 51cqi; aspect-ratio: 1; background: color-mix(in oklab, var(--violet) 22%, transparent); right: -8cqi; top: -8cqi; }
+        .shots::after { width: 40cqi; aspect-ratio: 1; background: color-mix(in oklab, var(--sun) 55%, transparent); left: -6cqi; bottom: 0; }
+        .shots .desk, .shots .phone { background: #1d1d22; box-shadow: 0 30px 60px -22px rgb(20 10 30 / .42), 0 0 0 1px light-dark(rgb(0 0 0 / .08), rgb(255 255 255 / .14)); }
+        .shots .desk { padding: .81cqi; border-radius: 1.76cqi; }
+        .shots .desk sav-image { --sav-radius-lg: .95cqi; --sav-shadow-sm: none; display: block; }
+        .shots .desk img { display: block; width: 100%; height: auto; border-radius: .95cqi; }
+        .shots .phone { position: absolute; right: -3cqi; bottom: 0; width: 30cqi; aspect-ratio: 9 / 18; padding: .81cqi; border-radius: 4.6cqi; }
+        .shots .scr { display: flex; flex-direction: column; height: 100%; overflow: hidden; border-radius: 3.8cqi; background: #fff; color: #1d1d22; }
+        .shots .scr sav-image { flex: none; width: 100%; --sav-radius-lg: 0; --sav-shadow-sm: none; display: block; }
+        .shots .scr img { display: block; flex: none; width: 100%; height: auto; }
+        .shots .sb { flex: 1.25; display: flex; align-items: center; justify-content: space-between; padding: 0 2.8cqi 0 3.4cqi; font: 650 1.7cqi/1 Inter, system-ui, sans-serif; }
+        .shots .sb svg { height: 1.6cqi; width: auto; }
+        .shots .hb { flex: 1; display: grid; place-items: center; } .shots .hb::after { content: ""; width: 36%; height: .6cqi; border-radius: 1.35cqi; background: #1d1d22; }
+        .shots sav-image::part(base) { gap: 0; } .shots sav-image::part(caption) { display: none; } /* no empty caption row under the screenshot: an even bezel */
         .app:nth-of-type(even) .shots .phone { right: auto; left: -2%; }
         @media (max-width: 900px) { .app { grid-template-columns: 1fr; } .app:nth-of-type(even) .text { order: 0; } }
         @media (max-width: 560px) { .app .edge { flex-direction: column; gap: .2rem; } }
@@ -239,7 +252,7 @@ $graph = $app
         /* an app for now only for some accounts; a place waiting for its screenshots */
         .invite { display: flex; gap: .5rem; align-items: flex-start; margin: .2rem 0 1rem; padding: .65rem .85rem; border-radius: 12px; font-size: .92rem; line-height: 1.45; background: color-mix(in oklab, var(--c, #0a6fb0) 9%, var(--card)); border: 1px solid color-mix(in oklab, var(--c, #0a6fb0) 26%, transparent); }
         .invite svg { flex: none; width: 18px; height: 18px; margin-top: .1rem; color: var(--c, #0a6fb0); } .invite a { color: inherit; font-weight: 650; }
-        .shots .desk.noshot { display: grid; place-items: center; aspect-ratio: 1440 / 900; padding: 0; }
+        .shots .desk.noshot { display: grid; place-items: center; aspect-ratio: 1440 / 900; padding: 0; border-radius: 16px; background: radial-gradient(130% 120% at 30% 20%, color-mix(in oklab, var(--c) 20%, var(--card)), color-mix(in oklab, var(--c) 7%, var(--card))); box-shadow: 0 24px 50px -24px rgb(20 10 30 / .35), inset 0 0 0 1px color-mix(in oklab, var(--c) 16%, transparent); }
         .shots .desk.noshot img { width: 22%; height: auto; border-radius: 24%; filter: drop-shadow(0 14px 24px rgb(0 0 0 / .18)); box-shadow: none; }
         .hub .n b { color: var(--text); font-size: .8rem; letter-spacing: -.01em; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
         .hub .n small { font-size: .74rem; color: var(--muted); line-height: 1.25; }
@@ -296,7 +309,7 @@ $graph = $app
         .name.big small { display: block; color: var(--c); font-weight: 700; font-size: 1.05rem; margin-top: .3rem; filter: brightness(1.1); }
         .detail .lead { max-width: none; font-size: 1.08rem; }
         .btn.app-c { background: var(--c); color: #fff; } .btn.app-c:hover { transform: translateY(-2px); box-shadow: 0 12px 28px color-mix(in oklab, var(--c) 35%, transparent); }
-        .detail .shots .phone { right: -2%; left: auto; }
+
         @media (max-width: 900px) { .dhero { grid-template-columns: minmax(0, 1fr); } }
         .dbody { display: grid; grid-template-columns: minmax(0, 1fr) 20rem; gap: clamp(1.5rem, 4vw, 3rem); align-items: start; }
         .dbody h2 { font-size: clamp(1.4rem, 2.6vw, 1.8rem); margin: 0 0 1rem; }
@@ -363,9 +376,15 @@ $graph = $app
         .trio { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 1.2rem; }
         .big { display: block; height: 100%; scroll-margin-top: 6rem; --sav-card-padding: 1.3rem; }
         .big::part(base) { border-top: 4px solid var(--c); }
-        .big-shot { position: relative; display: block; padding: 1.4rem 1.4rem 0; overflow: hidden; aspect-ratio: 16 / 11; background: radial-gradient(130% 110% at 0% 0%, color-mix(in oklab, var(--c) 30%, var(--card)), color-mix(in oklab, var(--c) 10%, var(--card)) 70%); }
-        .big-desk { display: block; width: 100%; height: auto; border-radius: 10px 10px 0 0; box-shadow: 0 18px 40px -16px rgb(20 10 30 / .45), 0 0 0 1px rgb(0 0 0 / .08); transition: transform .35s var(--sav-easing); }
-        .big-phone { position: absolute; right: 1rem; bottom: -12%; width: 23%; height: auto; border-radius: 14px; border: 4px solid #1d1d22; background: #1d1d22; box-shadow: 0 16px 30px -10px rgb(20 10 30 / .5); transition: transform .35s var(--sav-easing); }
+        .big-shot { position: relative; display: block; padding: 1.4rem 1.4rem 0; overflow: hidden; aspect-ratio: 16 / 11; container-type: inline-size; background: radial-gradient(130% 110% at 0% 0%, color-mix(in oklab, var(--c) 30%, var(--card)), color-mix(in oklab, var(--c) 10%, var(--card)) 70%); }
+        .big-desk { display: block; width: 100%; height: auto; border: .75cqi solid #1d1d22; border-radius: 1.6cqi; background: #1d1d22; box-shadow: 0 18px 40px -16px rgb(20 10 30 / .45), 0 0 0 1px light-dark(rgb(0 0 0 / .08), rgb(255 255 255 / .14)); transition: transform .35s var(--sav-easing); }
+        .big-phone { position: absolute; right: 1rem; bottom: -12%; width: 27cqi; aspect-ratio: 9 / 18; padding: .75cqi; border-radius: 4.2cqi; background: #1d1d22; box-shadow: 0 16px 30px -10px rgb(20 10 30 / .5), 0 0 0 1px light-dark(rgb(0 0 0 / .08), rgb(255 255 255 / .14)); transition: transform .35s var(--sav-easing); }
+        /* the phone of a card: the same 18:9 frame as the collage, its screenshot between a status bar and the home bar */
+        .big-phone .scr { display: flex; flex-direction: column; height: 100%; overflow: hidden; border-radius: 3.5cqi; background: #fff; color: #1d1d22; }
+        .big-phone .scr img { display: block; flex: none; width: 100%; height: auto; }
+        .big-phone .sb { flex: 1.25; display: flex; align-items: center; justify-content: space-between; padding: 0 2.6cqi 0 3.1cqi; font: 650 1.55cqi/1 Inter, system-ui, sans-serif; }
+        .big-phone .sb svg { height: 1.5cqi; width: auto; }
+        .big-phone .hb { flex: 1; display: grid; place-items: center; } .big-phone .hb::after { content: ""; width: 36%; height: .55cqi; border-radius: 1.2cqi; background: #1d1d22; }
         .big:hover .big-desk { transform: translateY(-5px); } .big:hover .big-phone { transform: translateY(-9px) rotate(-2deg); }
         .big-name { display: flex; align-items: center; gap: .85rem; padding-top: .3rem; text-decoration: none; color: inherit; font-weight: inherit; }
         .big-name img { flex: none; width: 56px; height: 56px; }
@@ -396,7 +415,7 @@ $graph = $app
             .trio { grid-template-columns: minmax(0, 1fr); }
             .big::part(base) { display: grid; grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr); grid-template-rows: auto 1fr auto; }
             .big::part(media) { grid-row: 1 / -1; } .big-shot { height: 100%; aspect-ratio: auto; min-height: 16rem; display: flex; align-items: center; padding: 1.4rem; }
-            .big-shot .big-desk { border-radius: 10px; } .big-phone { bottom: 8%; }
+            .big-shot .big-desk { border-radius: 1.6cqi; } .big-phone { bottom: 8%; }
         }
         @media (max-width: 820px) { .groups { grid-template-columns: minmax(0, 1fr); } }
         @media (max-width: 640px) { .big-phone { bottom: -12%; } }
@@ -419,18 +438,18 @@ $graph = $app
         footer .ai { flex-basis: 100%; order: 9; font-size: .82rem; }
 
         /* SavOffice for the computer (desktop/): Mac, Windows or Linux, the one of the visitor (page.js removes hidden) */
-        .desk { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: clamp(1.2rem, 3vw, 2.4rem); align-items: center; margin: 0 0 clamp(2rem, 4vw, 3rem); padding: clamp(1.3rem, 3vw, 2.2rem);
+        section.desk { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: clamp(1.2rem, 3vw, 2.4rem); align-items: center; margin: 0 0 clamp(2rem, 4vw, 3rem); padding: clamp(1.3rem, 3vw, 2.2rem);
             border-radius: var(--r); background: linear-gradient(135deg, color-mix(in oklab, var(--violet) 9%, var(--card)), var(--card) 55%, color-mix(in oklab, var(--pink) 7%, var(--card))); border: 1px solid var(--line); }
-        .desk[hidden], .desk-os[hidden] { display: none; }
+        section.desk[hidden], .desk-os[hidden] { display: none; }
         .desk-icon { width: clamp(84px, 11vw, 128px); height: auto; filter: drop-shadow(0 14px 24px rgb(40 20 80 / .22)); }
-        .desk h2 { margin: .1rem 0 .4rem; font-size: clamp(1.4rem, 2.6vw, 1.9rem); letter-spacing: -.03em; }
+        section.desk h2 { margin: .1rem 0 .4rem; font-size: clamp(1.4rem, 2.6vw, 1.9rem); letter-spacing: -.03em; }
         .desk-os > p { margin: 0; color: var(--muted); max-width: 46rem; }
-        .desk .ctas { display: flex; flex-wrap: wrap; align-items: center; gap: .6rem 1.2rem; margin: 1.1rem 0 .7rem; }
+        section.desk .ctas { display: flex; flex-wrap: wrap; align-items: center; gap: .6rem 1.2rem; margin: 1.1rem 0 .7rem; }
         .desk-other { color: var(--muted); font-size: .92rem; } .desk-other:hover { color: var(--text); }
         .desk-os > .desk-note { font-size: .82rem; }
         .desk-os > .desk-more { margin-top: .5rem; font-size: .82rem; }
         .desk-more a { color: var(--muted); } .desk-more a:hover { color: var(--text); }
-        @media (max-width: 640px) { .desk { grid-template-columns: minmax(0, 1fr); } .desk-icon { width: 76px; } }
+        @media (max-width: 640px) { section.desk { grid-template-columns: minmax(0, 1fr); } .desk-icon { width: 76px; } }
     </style>
 </head>
 <body>
@@ -466,8 +485,8 @@ $graph = $app
             <div class="collage" aria-hidden="true">
                 <span class="dot d1"></span><span class="dot d2"></span>
                 <figure class="pc c1"><img src="<?= $shot('savpresentations', 'd1.jpg') ?>" alt="" width="1440" height="900"></figure>
-                <figure class="pc c2"><img src="<?= $shot('savspreadsheets', 'd2.jpg') ?>" alt="" width="1440" height="900"></figure>
-                <figure class="ph c3"><div class="scr"><span class="sb"><span>9:41</span><svg viewBox="0 0 46 12" fill="currentColor"><rect x="0" y="8" width="3" height="4" rx="1"/><rect x="4.5" y="5.5" width="3" height="6.5" rx="1"/><rect x="9" y="3" width="3" height="9" rx="1"/><rect x="13.5" y="0" width="3" height="12" rx="1"/><path d="M27 3.2a9 9 0 0 1 6 2.3l-1.3 1.4a7 7 0 0 0-9.4 0L21 5.5a9 9 0 0 1 6-2.3zm0 3.6a5 5 0 0 1 3.4 1.3L27 11.6l-3.4-3.5A5 5 0 0 1 27 6.8z"/><rect x="36" y="2" width="8.5" height="8" rx="2" fill="none" stroke="currentColor" stroke-width="1.2"/><rect x="37.6" y="3.6" width="5.3" height="4.8" rx=".8"/><rect x="45" y="4.5" width="1" height="3" rx=".5"/></svg></span><img src="<?= $shot('savdocuments', '2.jpg') ?>" alt="" width="563" height="1001"><span class="hb"></span></div></figure>
+                <figure class="pc c2"><img src="<?= $shot('savspreadsheets', 'd1.jpg') ?>" alt="" width="1440" height="900"></figure>
+                <figure class="ph c3"><div class="scr"><span class="sb"><span>9:41</span><svg viewBox="0 0 46 12" fill="currentColor"><rect x="0" y="8" width="3" height="4" rx="1"/><rect x="4.5" y="5.5" width="3" height="6.5" rx="1"/><rect x="9" y="3" width="3" height="9" rx="1"/><rect x="13.5" y="0" width="3" height="12" rx="1"/><path d="M27 3.2a9 9 0 0 1 6 2.3l-1.3 1.4a7 7 0 0 0-9.4 0L21 5.5a9 9 0 0 1 6-2.3zm0 3.6a5 5 0 0 1 3.4 1.3L27 11.6l-3.4-3.5A5 5 0 0 1 27 6.8z"/><rect x="36" y="2" width="8.5" height="8" rx="2" fill="none" stroke="currentColor" stroke-width="1.2"/><rect x="37.6" y="3.6" width="5.3" height="4.8" rx=".8"/><rect x="45" y="4.5" width="1" height="3" rx=".5"/></svg></span><img src="<?= $shot('savdocuments', '1.jpg') ?>" alt="" width="563" height="1001"><span class="hb"></span></div></figure>
             </div>
         </section>
 
@@ -548,7 +567,7 @@ $graph = $app
                 <sav-card class="big" id="<?= $slug ?>" style="--c:<?= $color ?>; --sav-color-primary:<?= $color ?>; --sav-color-on-primary:#fff">
                     <a slot="media" class="big-shot" href="/savoffice/<?= $slug ?>/<?= $keep ?>" tabindex="-1" aria-hidden="true">
                         <img class="big-desk" src="<?= $shot($slug, $desk) ?>" alt="" width="1440" height="900" loading="lazy">
-                        <?php if ($has($slug, $phone)): ?><img class="big-phone" src="<?= $shot($slug, $phone) ?>" alt="" width="563" height="1000" loading="lazy"><?php endif; ?>
+                        <?php if ($has($slug, $phone)): ?><span class="big-phone"><span class="scr"><?= $statusBar ?><img src="<?= $shot($slug, $phone) ?>" alt="" width="563" height="1000" loading="lazy"><span class="hb"></span></span></span><?php endif; ?>
                     </a>
                     <a slot="header" class="big-name" href="/savoffice/<?= $slug ?>/<?= $keep ?>">
                         <?= $ico($slug, 56) ?>
