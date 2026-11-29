@@ -1,7 +1,7 @@
 /** SavDrive — the app: start and addresses. No other module imports this one. */
 import { btn, ctxAt, empty, errText, h, icon, menuAt, primary, put } from './ui.js';
 import { registerIcons } from './icons.js';
-import { getLang, setLang, t } from './i18n.js';
+import { getLang, setLang, t, when } from './i18n.js';
 import { S, api, pubUrl } from './store.js';
 import { applyTheme, brand, commands, credit, go, land, langButton, reportDialog, reset, setUser, signOut, unverified, userMenu, verify, waiting } from './account.js';
 import { CHANGES, VERSION } from './version.js';
@@ -75,21 +75,70 @@ async function route() {
 }
 
 /** A file shared with a link: anyone can see it and download it, with or without an account. */
+const pubHeader = () => h('header.htop', brand(S.user ? '#/' : '#/welcome'), h('div.spacer'), S.user ? userMenu() : [langButton(), btn(t('sign_in'), { appearance: 'outline', href: '#/signin' })]);
+
 async function shared(tok) {
   put(root, h('div.wait', h('sav-spinner', { style: 'font-size:2rem' })));
-  let f;
-  try { f = (await api('pub.info', undefined, { t: tok })).file; } catch (e) {
-    put(root, h('div.home', h('header.htop', brand(S.user ? '#/' : '#/welcome'), h('div.spacer'), S.user ? userMenu() : langButton()), h('div.wait', empty('link-2-off', t('pub_gone'), t('pub_gone_t'))), credit()));
+  let info;
+  try { info = await api('pub.info', undefined, { t: tok }); } catch (e) {
+    put(root, h('div.home', pubHeader(), h('div.wait', empty('link-2-off', t('pub_gone'), t('pub_gone_t'))), credit()));
     return;
   }
+  if (info.embargo) return embargoPage(tok, info.embargo);
+  const f = info.file;
   const { kindOf, bytes } = await import('./drive.js');
   const { NAMES } = await import('./office.js');
   const k = kindOf(f), src = pubUrl(tok, true);
   const view = k.k === 'image' ? h('img.pvimg', { src, alt: f.name }) : k.k === 'pdf' ? h('iframe.pvpdf', { src, title: f.name }) : k.k === 'video' ? h('sav-video.pvvid', { src, label: f.name }) : k.k === 'audio' ? h('div.pvaud', icon('music'), h('sav-audio', { src, label: f.name }))
     : h('div.pvnone', f.app ? h('img', { src: `../${f.app}/icons/favicon.svg`, width: 72, height: 72, alt: '' }) : h('span.tic.big', { style: `--fc:${k.c}` }, icon(k.ic)), h('b', f.name), f.app ? h('p.muted', t('pub_app', { app: NAMES[f.app] })) : null);
-  put(root, h('div.home.pubp', h('header.htop', brand(S.user ? '#/' : '#/welcome'), h('div.spacer'), S.user ? userMenu() : [langButton(), btn(t('sign_in'), { appearance: 'outline', href: '#/signin' })]),
-    h('main.pubm', h('div.pubhead', h('div', h('h1', f.name), h('p.muted', t('pub_by', { name: f.owner, size: bytes(f.size) }))), h('span.grow'), btn(t('rep_link'), { icon: 'flag', appearance: 'ghost', size: 'sm', title: t('rep_link'), onclick: () => reportDialog(tok) }), primary(t('download'), { icon: 'download', href: pubUrl(tok), download: f.name })), h('div.pubview', view)), credit()));
+  put(root, h('div.home.pubp', pubHeader(),
+    h('main.pubm', h('div.pubhead', h('div', h('h1', f.name), h('p.muted', t('pub_by', { name: f.owner, size: bytes(f.size) }))), h('span.grow'), btn(t('rep_link'), { icon: 'flag', appearance: 'ghost', size: 'sm', title: t('rep_link'), onclick: () => reportDialog(tok) }), primary(t('download'), { icon: 'download', href: pubUrl(tok), download: f.name })),
+      f.desc ? h('p.pubdesc.muted', f.desc) : null, h('div.pubview', view)), credit()));
   document.title = f.name + ' – SavDrive';
+}
+
+/**
+ * A share link with a scheduled release ("embargo") not open yet: it shows only what the owner chose (name, description,
+ * size, type, the release time and a live countdown). The server clock decides availability — this page just keeps asking:
+ * it opens the file by itself at the set time, and also catches an early release by the owner (a poll every ~20s).
+ */
+async function embargoPage(tok, em) {
+  const { bytes } = await import('./drive.js');
+  const { NAMES } = await import('./office.js');
+  const target = em.at ? new Date(em.at).getTime() : 0;
+  const count = h('b.embcount');
+  const meta = [em.size != null ? bytes(em.size) : null, em.type ? (em.app ? NAMES[em.app] : em.type) : null].filter(Boolean).join(' · ');
+  const card = h('div.embcard',
+    h('span.embicon', { style: '--fc:#0a6fb0' }, icon(em.at ? 'clock' : 'lock')),
+    h('h1', em.name || t('emb_title')),
+    em.desc ? h('p.embdesc', em.desc) : null,
+    em.at ? h('div.embtime', h('p.muted.small', t('emb_from')), h('p.embat', when(em.at)), count) : h('p.muted', t('emb_manual')),
+    meta ? h('p.muted.small', meta) : null,
+    h('p.muted.small.embauto', t('emb_auto')),
+    h('p', btn(t('rep_link'), { icon: 'flag', appearance: 'ghost', size: 'sm', onclick: () => reportDialog(tok) })));
+  put(root, h('div.home.pubp', pubHeader(), h('main.pubm.embm', card), credit()));
+  document.title = (em.name || t('emb_title')) + ' – SavDrive';
+
+  let secs = 1, busy = false, dead = false;
+  const pad = (n) => String(n).padStart(2, '0');
+  const fmt = (ms) => { let s = Math.max(0, Math.floor(ms / 1000)); const d = Math.floor(s / 86400); s -= d * 86400; const hr = Math.floor(s / 3600); s -= hr * 3600; const mi = Math.floor(s / 60); s -= mi * 60; return (d ? d + t('emb_d') + ' ' : '') + `${pad(hr)}:${pad(mi)}:${pad(s)}`; };
+  const stop = () => { dead = true; clearInterval(iv); removeEventListener('hashchange', onhash); };
+  const onhash = () => { if (location.hash !== '#/s/' + tok) stop(); };
+  const recheck = async () => {
+    if (dead || busy) return;
+    busy = true;
+    try { const r = await api('pub.info', undefined, { t: tok }); if (!dead && !r.embargo) { stop(); shared(tok); return; } } catch { /* keep waiting */ }
+    busy = false;
+  };
+  const tick = () => {
+    if (dead) return;
+    if (target) { const ms = target - Date.now(); count.textContent = ms > 0 ? t('emb_in', { time: fmt(ms) }) : t('emb_opening'); if (ms <= 0) recheck(); }
+    if (secs % 20 === 0) recheck(); // the owner may release it early
+    secs++;
+  };
+  const iv = setInterval(tick, 1000);
+  addEventListener('hashchange', onhash);
+  tick();
 }
 
 function changelog() {

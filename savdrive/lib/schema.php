@@ -70,6 +70,10 @@ function schema_statements(string $p): array
             `color` VARCHAR(7) NOT NULL DEFAULT '',
             `starred` TINYINT(1) NOT NULL DEFAULT 0,
             `share_token` CHAR(32) NULL,
+            `release_at` DATETIME NULL,
+            `release_manual` TINYINT(1) NOT NULL DEFAULT 0,
+            `released` TINYINT(1) NOT NULL DEFAULT 0,
+            `release_cfg` TEXT NULL,
             `trashed_at` DATETIME NULL,
             `trash_root` TINYINT(1) NOT NULL DEFAULT 0,
             `created_at` DATETIME NOT NULL,
@@ -224,5 +228,7 @@ function install_schema(PDO $pdo, string $prefix): void
     if (!$pdo->query("SHOW COLUMNS FROM `{$prefix}uploads` LIKE 'vault_id'")->fetch()) $pdo->exec("ALTER TABLE `{$prefix}uploads` ADD COLUMN `vault_id` INT UNSIGNED NULL AFTER `replace_id`");
     if (!$pdo->query("SHOW COLUMNS FROM `{$prefix}uploads` LIKE 'temp_id'")->fetch()) $pdo->exec("ALTER TABLE `{$prefix}uploads` ADD COLUMN `temp_id` INT UNSIGNED NULL AFTER `replace_id`");
     if (!$pdo->query("SHOW COLUMNS FROM `{$prefix}nodes` LIKE 'created_by'")->fetch()) $pdo->exec("ALTER TABLE `{$prefix}nodes` ADD COLUMN `created_by` INT UNSIGNED NULL AFTER `opened_at`");
+    // scheduled release ("embargo") of a share link: when it opens, by time or by hand, and what the link shows before then
+    if (!$pdo->query("SHOW COLUMNS FROM `{$prefix}nodes` LIKE 'release_at'")->fetch()) $pdo->exec("ALTER TABLE `{$prefix}nodes` ADD COLUMN `release_at` DATETIME NULL AFTER `share_token`, ADD COLUMN `release_manual` TINYINT(1) NOT NULL DEFAULT 0 AFTER `release_at`, ADD COLUMN `released` TINYINT(1) NOT NULL DEFAULT 0 AFTER `release_manual`, ADD COLUMN `release_cfg` TEXT NULL AFTER `released`");
     $pdo->prepare("INSERT INTO `{$prefix}meta` (k, v) VALUES ('schema_version', ?) ON DUPLICATE KEY UPDATE v = VALUES(v)")->execute([(string)SCHEMA_VERSION]);
 }

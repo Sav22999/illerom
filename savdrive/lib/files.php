@@ -71,6 +71,32 @@ function clean_name($v): string
     return mb_substr($n, 0, 255);
 }
 
+/**
+ * Scheduled release ("embargo") of a share link, from a nodes row. The server clock decides (UTC), never the visitor's:
+ * open when there is no schedule, or the owner released it by hand, or the set time has passed. 'show' tells the link page
+ * what to reveal before then (the name, the description, the size, the type, the time and countdown).
+ */
+function share_release(array $n): array
+{
+    $at = ($n['release_at'] ?? '') !== '' ? (string)$n['release_at'] : null;
+    $manual = !empty($n['release_manual']);
+    $configured = $at !== null || $manual;
+    $open = !$configured || !empty($n['released']) || ($at !== null && strtotime($at . ' UTC') <= time());
+    $cfg = [];
+    if (!empty($n['release_cfg'])) { $d = json_decode((string)$n['release_cfg'], true); if (is_array($d)) $cfg = $d; }
+    $show = is_array($cfg['show'] ?? null) ? $cfg['show'] : [];
+    return ['configured' => $configured, 'open' => $open, 'at' => $at, 'manual' => $manual, 'desc' => (string)($cfg['desc'] ?? ''),
+        'show' => ['name' => !empty($show['name']), 'desc' => !empty($show['desc']), 'size' => !empty($show['size']), 'type' => !empty($show['type']), 'time' => !empty($show['time'])]];
+}
+
+/** The release state of a share link as the owner sees it (for the share dialog). */
+function share_state_out(array $n): array
+{
+    $r = share_release($n);
+    return ['mode' => $r['configured'] ? (($n['release_at'] ?? '') !== '' ? 'time' : 'manual') : 'none', 'at' => iso($r['at']),
+        'released' => !empty($n['released']), 'open' => $r['open'], 'desc' => $r['desc'], 'show' => $r['show']];
+}
+
 /** The type of a file from its name, when the browser did not give a good one. */
 function guess_mime(string $name, string $given): string
 {

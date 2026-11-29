@@ -176,6 +176,12 @@ if ($r === 'pub.get') {
         http_response_code(404);
         exit;
     }
+    // a scheduled release ("embargo"): the content stays locked until the server clock says it is time (never the visitor's)
+    $rel = share_release($n);
+    if ($rel['configured'] && !$rel['open']) {
+        http_response_code(403);
+        exit;
+    }
     stream_file(blob_path((int)$n['user_id'], (string)$n['bkey']), (string)$n['name'], (string)$n['mime'], !empty($_GET['inline']));
 }
 
@@ -831,13 +837,51 @@ switch ($r) {
         send_json(['ok' => true] + drive_space($u));
 
     case 'node.share':
-        // A link anyone can open to see or download a file; off = the link stops working
+        // A link anyone can open to see or download a file; off = the link stops working (and forgets any scheduled release)
         $u = writer();
         $n = own_node($u, body()['id'] ?? '', 'file');
         if ($n['trashed_at']) fail('in_trash', 409);
-        $tok = !empty(body()['on']) ? ($n['share_token'] ?: bin2hex(random_bytes(16))) : null;
-        db()->prepare('UPDATE ' . t('nodes') . ' SET share_token = ? WHERE id = ?')->execute([$tok, $n['id']]);
-        send_json(['ok' => true, 'token' => $tok]);
+        if (!empty(body()['on'])) {
+            $tok = $n['share_token'] ?: bin2hex(random_bytes(16));
+            db()->prepare('UPDATE ' . t('nodes') . ' SET share_token = ? WHERE id = ?')->execute([$tok, $n['id']]);
+        } else {
+            $tok = null;
+            db()->prepare('UPDATE ' . t('nodes') . ' SET share_token = NULL, release_at = NULL, release_manual = 0, released = 0, release_cfg = NULL WHERE id = ?')->execute([$n['id']]);
+            $n['release_at'] = null; $n['release_manual'] = 0; $n['released'] = 0; $n['release_cfg'] = null;
+        }
+        send_json(['ok' => true, 'token' => $tok, 'release' => $tok ? share_state_out($n) : null]);
+
+    case 'node.share.config':
+        // The scheduled release of the link. {id, mode: none | time | manual, at (ISO, for time), desc, show:{name,desc,size,type,time}}.
+        // Changing the schedule re-arms it (a previous "release now" is cleared).
+        $u = writer();
+        $b = body();
+        $n = own_node($u, $b['id'] ?? '', 'file');
+        if (!$n['share_token']) fail('not_shared', 409);
+        $mode = in_array($b['mode'] ?? '', ['none', 'time', 'manual'], true) ? $b['mode'] : 'none';
+        $at = null; $manual = 0;
+        if ($mode === 'time') {
+            $ts = strtotime((string)($b['at'] ?? ''));
+            if (!$ts) fail('bad_time', 422);
+            $at = gmdate('Y-m-d H:i:s', $ts);
+        } elseif ($mode === 'manual') {
+            $manual = 1;
+        }
+        $show = is_array($b['show'] ?? null) ? $b['show'] : [];
+        $cfg = $mode === 'none' ? null : json_encode(['desc' => mb_substr((string)($b['desc'] ?? ''), 0, 2000),
+            'show' => ['name' => !empty($show['name']), 'desc' => !empty($show['desc']), 'size' => !empty($show['size']), 'type' => !empty($show['type']), 'time' => !empty($show['time'])]]);
+        db()->prepare('UPDATE ' . t('nodes') . ' SET release_at = ?, release_manual = ?, released = 0, release_cfg = ? WHERE id = ?')->execute([$at, $manual, $cfg, $n['id']]);
+        $n['release_at'] = $at; $n['release_manual'] = $manual; $n['released'] = 0; $n['release_cfg'] = $cfg;
+        send_json(['ok' => true, 'release' => share_state_out($n)]);
+
+    case 'node.share.release':
+        // Release now: open the link at once (anticipates a set time, or releases a manual one)
+        $u = writer();
+        $n = own_node($u, body()['id'] ?? '', 'file');
+        if (!$n['share_token']) fail('not_shared', 409);
+        db()->prepare('UPDATE ' . t('nodes') . ' SET released = 1 WHERE id = ?')->execute([$n['id']]);
+        $n['released'] = 1;
+        send_json(['ok' => true, 'release' => share_state_out($n)]);
 
     case 'pub.info':
         only('GET');
@@ -849,8 +893,18 @@ switch ($r) {
             $n = $st->fetch() ?: null;
         }
         if (!$n || $n['ustatus'] !== 'active' || !$n['activated']) fail('not_found', 404);
+        $rel = share_release($n);
+        if ($rel['configured'] && !$rel['open']) {
+            // a scheduled release not open yet: only what the owner chose to show before then
+            $s = $rel['show'];
+            send_json(['ok' => true, 'embargo' => ['open' => false, 'manual' => $rel['manual'], 'owner' => $n['owner'],
+                'at' => ($rel['at'] && $s['time']) ? iso($rel['at']) : null,
+                'name' => $s['name'] ? $n['name'] : null, 'desc' => $s['desc'] ? $rel['desc'] : null,
+                'size' => $s['size'] ? (int)$n['size'] : null, 'type' => $s['type'] ? ($n['mime'] ?: null) : null,
+                'app' => $s['type'] ? out_node($n)['app'] : null]]);
+        }
         send_json(['ok' => true, 'file' => ['name' => $n['name'], 'mime' => $n['mime'], 'size' => (int)$n['size'], 'updated' => iso($n['updated_at']), 'owner' => $n['owner'],
-            'app' => out_node($n)['app']]]);
+            'app' => out_node($n)['app'], 'desc' => ($rel['configured'] && $rel['show']['desc'] && $rel['desc'] !== '') ? $rel['desc'] : null]]);
 
     // ================================================================ temporary links (lib/temp.php)
 

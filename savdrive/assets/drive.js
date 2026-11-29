@@ -964,14 +964,49 @@ export async function home(root, a, b, c) {
 
   function shareDialog(x) {
     const link = (tok) => new URL(`#/s/${tok}`, location.href.split('#')[0]).href;
+    const pad = (n) => String(n).padStart(2, '0');
+    const localInput = (d) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
     const box = h('div.form');
-    const drawShare = (tok) => {
+    const DEFAULT_REL = { mode: 'none', at: null, released: false, open: true, desc: '', show: { name: true, desc: true, size: false, type: false, time: true } };
+
+    const drawShare = (tok, rel) => {
       const sw = h('sav-switch', { checked: !!tok || null }, t('share_on'));
-      sw.addEventListener('change', async () => { try { const r = await api('node.share', { id: x.id, on: sw.checked }); x.shared = !!r.token; drawShare(r.token); load(search.value.trim(), true); } catch (e) { fail(e); sw.checked = !sw.checked; } });
-      put(box, h('p.muted', t('share_text')), sw, tok ? h('div.linkrow', h('code', link(tok)), btn(t('copy'), { icon: 'copy', size: 'sm', onclick: () => copyText(link(tok), t('link_copied')) })) : null);
+      sw.addEventListener('change', async () => { try { const r = await api('node.share', { id: x.id, on: sw.checked }); x.shared = !!r.token; drawShare(r.token, r.release); load(search.value.trim(), true); } catch (e) { fail(e); sw.checked = !sw.checked; } });
+      put(box, h('p.muted', t('share_text')), sw,
+        tok ? h('div.linkrow', h('code', link(tok)), btn(t('copy'), { icon: 'copy', size: 'sm', onclick: () => copyText(link(tok), t('link_copied')) })) : null,
+        tok ? embargo(tok, rel || DEFAULT_REL) : null);
     };
-    dialog({ title: t('share_link') + ': ' + x.name, width: '30rem', body: box, actions: [{ label: t('done'), primary: true }] });
-    if (x.shared) api('node.share', { id: x.id, on: true }).then((r) => drawShare(r.token)).catch(fail); else drawShare(null);
+
+    /** The scheduled release ("embargo") of the link: when it opens, by time or by hand, and what the link shows before then. */
+    const embargo = (tok, rel) => {
+      let mode = rel.mode;
+      const seg = segmented(t('share_avail'), mode, [['none', '=' + t('share_now'), t('share_now')], ['time', '=' + t('share_time'), t('share_time')], ['manual', '=' + t('share_manual'), t('share_manual')]],
+        (v) => { mode = v; sync(); }, { show: true, class: 'shavail' });
+      const at = h('sav-date-picker', { mode: 'datetime', label: t('share_when'), value: localInput(rel.at ? new Date(rel.at) : new Date(Date.now() + 86400000)), 'sheet-on-mobile': true, size: 'sm' });
+      const desc = h('sav-textarea', { label: t('share_desc'), placeholder: t('share_desc_ph'), rows: 2, maxlength: 2000, size: 'sm', value: rel.desc || '' });
+      const cb = (k) => h('sav-checkbox', { checked: rel.show[k] || null }, t('share_show_' + k));
+      const show = { name: cb('name'), desc: cb('desc'), size: cb('size'), type: cb('type'), time: cb('time') };
+      const details = h('div.shbody', at, desc, h('fieldset.shshow', h('legend', t('share_show')), show.name, show.desc, show.size, show.type, show.time));
+      const sync = () => { at.hidden = mode !== 'time'; details.hidden = mode === 'none'; };
+      const apply = primary(t('share_apply'), { size: 'sm', icon: 'check', onclick: async () => {
+        try {
+          const body = { id: x.id, mode, desc: String(desc.value || '').trim(), show: { name: show.name.checked, desc: show.desc.checked, size: show.size.checked, type: show.type.checked, time: show.time.checked } };
+          if (mode === 'time') { const d = new Date(String(at.value || '')); if (!at.value || Number.isNaN(+d)) throw Object.assign(new Error('bad_time'), { code: 'bad_time' }); body.at = d.toISOString(); }
+          const r = await api('node.share.config', body);
+          toast(t('share_applied'), 'success');
+          drawShare(tok, r.release);
+        } catch (e) { fail(e); }
+      } });
+      const releaseNow = rel.mode !== 'none' && !rel.open
+        ? btn(t('share_release_now'), { size: 'sm', icon: 'zap', appearance: 'outline', variant: 'primary', onclick: async () => { try { const r = await api('node.share.release', { id: x.id }); toast(t('share_applied'), 'success'); drawShare(tok, r.release); } catch (e) { fail(e); } } })
+        : null;
+      const status = rel.mode === 'none' ? '' : rel.open ? t('share_is_open') : rel.mode === 'time' && rel.at ? t('share_opens_at', { date: when(rel.at) }) : t('share_waiting');
+      sync();
+      return h('div.embargo', h('hr.shsep'), h('p.muted.small', t('share_emb_note')), seg, details, h('div.shactions', apply, releaseNow), status ? h('small.muted.shstatus', status) : null);
+    };
+
+    dialog({ title: t('share_link') + ': ' + x.name, width: '32rem', body: box, actions: [{ label: t('done'), primary: true }] });
+    if (x.shared) api('node.share', { id: x.id, on: true }).then((r) => drawShare(r.token, r.release)).catch(fail); else drawShare(null);
   }
 
   /** A file in a large window: pictures, PDF, video, audio and text are shown; the arrows go to the files next to it. */
