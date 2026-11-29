@@ -1015,7 +1015,8 @@ export async function home(root, a, b, c) {
       const cb = (k) => h('sav-checkbox', { checked: rel.show[k] || null }, t('share_show_' + k));
       const show = { name: cb('name'), desc: cb('desc'), size: cb('size'), type: cb('type'), time: cb('time') };
       const details = h('div.shbody', at, desc, h('fieldset.shshow', h('legend', t('share_show')), show.name, show.desc, show.size, show.type, show.time));
-      const sync = () => { at.hidden = mode !== 'time'; details.hidden = mode === 'none'; };
+      // "Orario e conto alla rovescia" riguarda solo il rilascio a data/ora: in manuale non c'è nulla da mostrare
+      const sync = () => { at.hidden = mode !== 'time'; show.time.hidden = mode !== 'time'; details.hidden = mode === 'none'; };
       const apply = primary(t('share_apply'), { size: 'sm', icon: 'check', onclick: async () => {
         try {
           const body = { id: x.id, mode, desc: String(desc.value || '').trim(), show: { name: show.name.checked, desc: show.desc.checked, size: show.size.checked, type: show.type.checked, time: show.time.checked } };

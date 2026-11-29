@@ -188,7 +188,13 @@ sav-menu-item.over, sav-breadcrumb-item.over { outline: 2px dashed var(--sav-col
 .embm { min-height: 60vh; place-items: center; }
 .embcard { display: grid; justify-items: center; gap: .7rem; text-align: center; max-width: 34rem; padding: 2rem 1.4rem; background: var(--sav-color-surface-2); border-radius: 18px; }
 .embcard h1 { font-size: 1.5rem; letter-spacing: -.02em; margin: 0; overflow-wrap: anywhere; }
-.embicon { display: grid; place-items: center; width: 4rem; height: 4rem; border-radius: 50%; background: color-mix(in srgb, var(--fc, #0a6fb0) 15%, transparent); color: var(--fc, #0a6fb0); } .embicon svg { width: 2rem; height: 2rem; }
+.embicon { position: relative; display: grid; place-items: center; width: 4rem; height: 4rem; border-radius: 50%; background: color-mix(in srgb, var(--fc, #0a6fb0) 15%, transparent); color: var(--fc, #0a6fb0); animation: emb-float 3s ease-in-out infinite; } .embicon svg { width: 2rem; height: 2rem; }
+/* "in attesa": anelli che si espandono (sonar) dietro l'icona, e un leggero galleggiamento */
+.embicon::before, .embicon::after { content: ''; position: absolute; inset: 0; border-radius: 50%; border: 2px solid var(--fc, #0a6fb0); opacity: 0; animation: emb-pulse 2.6s ease-out infinite; pointer-events: none; }
+.embicon::after { animation-delay: 1.3s; }
+@keyframes emb-pulse { 0% { transform: scale(1); opacity: .5; } 70% { opacity: 0; } 100% { transform: scale(2.1); opacity: 0; } }
+@keyframes emb-float { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-4px); } }
+@media (prefers-reduced-motion: reduce) { .embicon, .embicon::before, .embicon::after { animation: none; } }
 .embdesc { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; }
 .embtime { display: grid; gap: .15rem; justify-items: center; } .embtime p { margin: 0; } .embat { font-size: 1.15rem; font-weight: 600; } .embcount { font-variant-numeric: tabular-nums; color: var(--sav-color-primary, #0a6fb0); }
 .embauto { margin: .2rem 0 0; }
