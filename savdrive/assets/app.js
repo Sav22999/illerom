@@ -77,6 +77,17 @@ async function route() {
 /** A file shared with a link: anyone can see it and download it, with or without an account. */
 const pubHeader = () => h('header.htop', brand(S.user ? '#/' : '#/welcome'), h('div.spacer'), S.user ? userMenu() : [langButton(), btn(t('sign_in'), { appearance: 'outline', href: '#/signin' })]);
 
+/** Keeps asking the server about a share link (every ~5s, and when the tab comes back); decide(info) returns true to stop. */
+function watchShare(tok, decide) {
+  let n = 0, busy = false, dead = false;
+  const stop = () => { dead = true; clearInterval(iv); removeEventListener('hashchange', onhash); removeEventListener('visibilitychange', wake); removeEventListener('focus', wake); };
+  const onhash = () => { if (location.hash !== '#/s/' + tok) stop(); };
+  const poll = async () => { if (dead || busy) return; busy = true; try { const r = await api('pub.info', undefined, { t: tok }); if (!dead && decide(r)) { stop(); return; } } catch { /* keep watching */ } busy = false; };
+  const wake = () => { if (!document.hidden) poll(); };
+  const iv = setInterval(() => { if (!dead && ++n % 5 === 0) poll(); }, 1000);
+  addEventListener('hashchange', onhash); addEventListener('visibilitychange', wake); addEventListener('focus', wake);
+}
+
 async function shared(tok) {
   put(root, h('div.wait', h('sav-spinner', { style: 'font-size:2rem' })));
   let info;
@@ -95,6 +106,8 @@ async function shared(tok) {
     h('main.pubm', h('div.pubhead', h('div', h('h1', f.name), h('p.muted', t('pub_by', { name: f.owner, size: bytes(f.size) }))), h('span.grow'), btn(t('rep_link'), { icon: 'flag', appearance: 'ghost', size: 'sm', title: t('rep_link'), onclick: () => reportDialog(tok) }), primary(t('download'), { icon: 'download', href: pubUrl(tok), download: f.name })),
       f.desc ? h('p.pubdesc.muted', f.desc) : null, h('div.pubview', view)), credit()));
   document.title = f.name + ' – SavDrive';
+  // open only thanks to a manual release: if the owner withdraws it, the file locks again and this page goes back to waiting
+  if (f.revocable) watchShare(tok, (r) => (r.embargo ? (embargoPage(tok, r.embargo), true) : false));
 }
 
 /**

@@ -905,8 +905,10 @@ switch ($r) {
                 'size' => $s['size'] ? (int)$n['size'] : null, 'type' => $s['type'] ? ($n['mime'] ?: null) : null,
                 'app' => $s['type'] ? out_node($n)['app'] : null]]);
         }
+        // "revocable": open only because of a manual release — withdrawing it would lock the file again, so the page watches for that
+        $revocable = !empty($n['released']) && ($rel['at'] === null || strtotime($rel['at'] . ' UTC') > time());
         send_json(['ok' => true, 'file' => ['name' => $n['name'], 'mime' => $n['mime'], 'size' => (int)$n['size'], 'updated' => iso($n['updated_at']), 'owner' => $n['owner'],
-            'app' => out_node($n)['app'], 'desc' => ($rel['configured'] && $rel['show']['desc'] && $rel['desc'] !== '') ? $rel['desc'] : null]]);
+            'app' => out_node($n)['app'], 'desc' => ($rel['configured'] && $rel['show']['desc'] && $rel['desc'] !== '') ? $rel['desc'] : null, 'revocable' => $revocable]]);
 
     // ================================================================ temporary links (lib/temp.php)
 
