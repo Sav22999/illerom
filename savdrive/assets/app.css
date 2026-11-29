@@ -70,6 +70,8 @@ sav-menu-item.over, sav-breadcrumb-item.over { outline: 2px dashed var(--sav-col
 .band { position: fixed; z-index: 40; pointer-events: none; border: 1px solid var(--sav-color-primary); background: color-mix(in oklab, var(--sav-color-primary) 14%, transparent); border-radius: 4px; }
 .dmain.dropping { outline: 2px dashed var(--sav-color-primary); outline-offset: 6px; background: color-mix(in oklab, var(--sav-color-primary) 5%, transparent); }
 .dhead { display: flex; align-items: center; gap: .5rem; min-height: 3rem; margin-bottom: .8rem; flex-wrap: wrap; } .dhead h1 { font-size: 1.45rem; letter-spacing: -.025em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
+/* the selection bar sticks below the top bar, so it stays in view when files are chosen far down the page (as in SavPhotos) */
+.dhead:has(.selbar) { position: sticky; top: 4.4rem; z-index: 15; }
 .crumbwrap { min-width: 0; flex: 1 1 auto; } .crumbs { font-size: 1.05rem; }
 .selbar { display: flex; align-items: center; gap: .4rem; width: 100%; padding: .25rem .5rem; border-radius: 14px; background: color-mix(in oklab, var(--sav-color-primary) 11%, var(--sav-color-surface)); }
 .dwait { display: grid; place-items: center; min-height: 40vh; }
@@ -225,6 +227,7 @@ sav-menu-item.over, sav-breadcrumb-item.over { outline: 2px dashed var(--sav-col
   .hside .newd { margin: 0; flex: none; width: auto; } .hside .newb { width: auto; }
   .hside > sav-menu { flex: 1 1 100%; min-width: 0; order: 3; overflow-x: auto; scrollbar-width: none; } .hside > sav-menu::-webkit-scrollbar { display: none; } .hside > sav-menu::part(base) { display: flex; flex-direction: row; width: max-content; } .hside sav-menu-item { white-space: nowrap; } .hside sav-divider { display: none; }
   .quota { flex: 1 1 10rem; order: 2; border: 0; margin: 0; padding: 0 .2rem; gap: .25rem; } .quota .qhead { display: none; } .quota small { font-size: .76rem; }
+  .dhead:has(.selbar) { top: 0; }
   .lhead, .drow { grid-template-columns: 2.2rem minmax(0, 1fr) 2.6rem; gap: .5rem; } .lc-m, .lc-s { display: none; } .rmeta { display: block !important; } .starb { display: none; }
   .dcard .pick { opacity: 1; } .dcard.isf .pick { display: none; }
 }

@@ -36,7 +36,7 @@ return [
             ['Drag-and-drop editor with ready templates or the group’s own', 'Proposal, approval and sending at the chosen time, also in SavCalendar', 'Subscribers in several languages, a subscription page and a widget for any website', 'Each group sends from its own email address; newsletters saved as .savnew files']],
     ],
     'savdrive' => [
-        'name' => 'SavDrive', 'suite' => 'savoffice', 'cat' => 'work', 'level' => 2, 'account' => 'required', 'offline' => false, 'play' => '', 'invite' => true,
+        'name' => 'SavDrive', 'suite' => 'savoffice', 'cat' => 'work', 'level' => 2, 'account' => 'required', 'offline' => false, 'play' => '',
         'url' => '/savdrive/', 'source' => 'savdrive', 'privacy' => 'privacy.html', 'langs' => $two, 'shots' => 2, 'tablet' => 2, 'desk' => 2,
         'it' => ['I tuoi file, in un drive tutto tuo.',
             'Un posto per foto, documenti e cartelle, da ritrovare su qualsiasi dispositivo: carichi file di ogni dimensione, anche intere cartelle trascinandole, li guardi senza scaricarli e li condividi con un link. Ogni account ha ' . $space['it'] . ' gratis. Fa parte di SavOffice: documenti, fogli di calcolo e presentazioni si creano nel drive e si aprono nella loro app.',

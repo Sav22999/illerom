@@ -546,10 +546,13 @@ export async function home(root, a, b, c) {
     const folders = items.filter((x) => x.kind === 'folder' && !x.special), files = [...items.filter((x) => x.kind === 'file'), ...hits];
     // header: the path or the name of the view, or what can be done with the chosen items
     if (sel.size) {
-      const chosen = data.items.filter((x) => sel.has(x.id)), allStar = chosen.every((x) => x.starred);
+      const chosen = data.items.filter((x) => sel.has(x.id)), allStar = chosen.every((x) => x.starred), one = chosen.length === 1 ? chosen[0] : null;
       put(head, h('div.selbar', iconBtn('x', t('clear_sel'), () => { sel.clear(); draw(); }), h('b', t('n_selected', { n: sel.size })), h('span.grow'), infoBtn(),
         where === 'trash' ? [btn(t('restore'), { icon: 'undo-2', size: 'sm', onclick: () => restore([...sel]) }), btn(t('delete_forever'), { icon: 'trash-2', size: 'sm', variant: 'danger', onclick: () => destroy([...sel]) })]
-          : [chosen.every((x) => can(x, 'read')) ? iconBtn('download', chosen.length > 1 ? t('download_n', { n: chosen.length }) : t('download'), () => downloadAll(chosen)) : null, chosen.every((x) => can(x, 'move')) ? iconBtn('folder-input', t('move'), () => moveDialog([...sel])) : null,
+          : [chosen.every((x) => can(x, 'read')) ? iconBtn('download', chosen.length > 1 ? t('download_n', { n: chosen.length }) : t('download'), () => downloadAll(chosen)) : null,
+            one && can(one, 'owner') ? iconBtn('users', t('people'), () => peopleDialog(one)) : null,
+            one && one.kind === 'file' && can(one, 'owner') ? iconBtn('link', t('share_link'), () => shareDialog(one)) : null,
+            chosen.every((x) => can(x, 'move')) ? iconBtn('folder-input', t('move'), () => moveDialog([...sel])) : null,
             chosen.every((x) => can(x, 'owner')) ? iconBtn(allStar ? 'star-off' : 'star', t(allStar ? 'unstar' : 'star'), () => star([...sel], !allStar)) : null,
             chosen.every((x) => can(x, 'owner') && !x.special) ? iconBtn('send', t('temp_link'), () => tempLinkOf(chosen)) : null, chosen.every((x) => can(x, 'delete')) ? iconBtn('trash-2', t('to_trash'), () => trash([...sel])) : null]));
     } else {

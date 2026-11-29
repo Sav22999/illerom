@@ -77,3 +77,98 @@ $works = [
     'savreads' => [['savpodcasts', 'La stessa idea, testo invece di audio: i feed, il punto in cui eri rimasto, lo stesso account.', 'The same idea, text instead of audio: the feeds, where you stopped, the same account.'], ['savnotes', 'Gli appunti su un articolo, con le sue evidenziazioni, in un quaderno.', 'Notes on an article, with its highlights, in a notebook.'], ['savtasks', 'Un articolo da leggere diventa un’attività.', 'An article to read becomes a task.']],
     'savsplits' => [['savcalendar', 'Lo stesso account del calendario: il viaggio è lì, le sue spese qui.', 'The same account as the calendar: the trip is there, its expenses here.'], ['savforms', 'Un modulo per raccogliere le quote di un evento.', 'A form to collect the shares of an event.']],
 ];
+
+// what makes each app its own, shown by name in "What you can do": [nome it, testo it, name en, text en]
+$signature = [
+    'savdrive' => [
+        ['File temporanei', 'Un link che scade da solo — un’ora, una settimana, fino a un anno — con password, limite di download e un’email a ogni scaricamento.', 'Temporary files', 'A link that expires by itself — an hour, a week, up to a year — with a password, a download limit and an email at every download.'],
+        ['Rilascio programmato', 'Un link condiviso che si apre solo all’ora che scegli: fino ad allora mostra soltanto il nome e il messaggio che decidi tu.', 'Scheduled release', 'A share link that opens only at the time you choose: until then it shows just the name and the message you set.'],
+        ['Vault', 'Una cassaforte dove file e nomi sono cifrati nel tuo browser: si apre con un PIN, e nemmeno il server può leggerla.', 'Vault', 'A vault where files and names are encrypted in your browser: it opens with a PIN, and not even the server can read it.'],
+        ['Foto e video, come SavPhotos', 'Le tue foto per giorno, in album, con un backup che salta quelle che hai già: SavPhotos vive dentro il drive.', 'Photos and videos, like SavPhotos', 'Your photos by day, in albums, with a backup that skips the ones you already have: SavPhotos lives inside the drive.'],
+        ['I file di SavOffice nascono qui', 'Crei documenti, fogli, presentazioni e altro nel drive e li apri nella loro app con un tocco; il tasto a forma di nuvola li risalva qui.', 'SavOffice files are born here', 'Create documents, sheets, presentations and more in the drive and open them in their app with one press; the cloud button saves them back here.'],
+        ['Guarda dentro gli archivi', 'Vedi cosa c’è in uno ZIP, TAR o RAR senza estrarlo: si legge solo l’indice.', 'Look inside archives', 'See what is in a ZIP, TAR or RAR without extracting it: only the index is read.'],
+    ],
+];
+
+// every feature, grouped, for the accordion at the foot of the page: [gruppo it, group en, [[voce it, item en], …]]
+$everything = [
+    'savdrive' => [
+        ['File e cartelle', 'Files and folders', [
+            ['Carichi file di qualsiasi dimensione, a pezzi, e intere cartelle trascinandole dentro', 'Upload files of any size, in pieces, and whole folders by dragging them in'],
+            ['Due upload in parallelo, ripresi da soli se la rete cade', 'Two uploads at once, resumed by themselves if the network drops'],
+            ['Sposti, rinomini, copi il link, metti negli Speciali', 'Move, rename, copy the link, add to Starred'],
+            ['Cartelle, Speciali, Recenti e ricerca', 'Folders, Starred, Recent and search'],
+            ['Cestino di 30 giorni, con ripristino', 'A 30-day trash, with restore'],
+            ['Se un file con quel nome c’è già: sostituisci, tieni entrambi o salta', 'If a file with that name is already there: replace, keep both or skip'],
+        ]],
+        ['Anteprime e dettagli', 'Previews and details', [
+            ['Anteprime di immagini, PDF, video, musica e testo, senza scaricare', 'Previews of pictures, PDF, video, music and text, without downloading'],
+            ['Tutti i media come SavPhotos: .mov, .m4v, HEIC e altro', 'Every medium like SavPhotos: .mov, .m4v, HEIC and more'],
+            ['Miniature fatte sul server e tenute nella cache del browser', 'Thumbnails made on the server and kept in the browser cache'],
+            ['Dettagli del file: data EXIF, fotocamera e GPS delle foto, peso delle cartelle', 'File details: EXIF date, camera and GPS of photos, the size of folders'],
+            ['Scegli in Impostazioni quali tipi di file mostrano l’anteprima', 'Choose in Settings which kinds of file show a preview'],
+        ]],
+        ['Condivisione', 'Sharing', [
+            ['Un link pubblico: chi apre non ha bisogno di un account', 'A public link: whoever opens it needs no account'],
+            ['Livelli per persona: vedere, leggere, commentare, scrivere, spostare, eliminare', 'Levels per person: view, read, comment, write, move, delete'],
+            ['Un livello su una cartella vale per tutto ciò che contiene, con eccezioni', 'A level on a folder holds for everything inside it, with exceptions'],
+            ['Commenti dal livello «commenta» in su', 'Comments from the “comment” level up'],
+            ['«Condivisi con me» raccoglie ciò che gli altri ti danno', '“Shared with me” gathers what others give you'],
+        ]],
+        ['File temporanei', 'Temporary files', [
+            ['Un link che scade: un’ora, un giorno, 7 o 30 giorni, o una data (un anno al massimo)', 'A link that expires: an hour, a day, 7 or 30 days, or a date (a year at most)'],
+            ['Password facoltativa, limite di download e un messaggio', 'An optional password, a download limit and a message'],
+            ['Un’email al proprietario a ogni download', 'An email to the owner at every download'],
+            ['Carichi file solo per il link, o condividi file già nel drive', 'Upload files just for the link, or share files already in the drive'],
+            ['La pagina Temporanei: tempo che resta, estendi o revoca', 'The Temporary place: time left, extend or revoke'],
+        ]],
+        ['Rilascio programmato («embargo»)', 'Scheduled release (“embargo”)', [
+            ['Il link si apre solo all’ora impostata, decisa dall’orologio del server', 'The link opens only at the set time, decided by the server clock'],
+            ['Oppure lo rilasci tu a mano, quando vuoi', 'Or you release it by hand, whenever you want'],
+            ['Prima del rilascio mostra solo il nome e il messaggio che scegli', 'Before release it shows only the name and the message you choose'],
+        ]],
+        ['Vault', 'Vault', [
+            ['File e nomi cifrati nel browser con Web Crypto, mai in chiaro sul server', 'Files and names encrypted in the browser with Web Crypto, never in clear on the server'],
+            ['Si apre con un PIN numerico di 6 o 8 cifre', 'Opens with a numeric PIN of 6 or 8 digits'],
+            ['Una password di recupero creata una volta, da copiare o salvare', 'A recovery password made once, to copy or save'],
+            ['«Ricorda per 30 minuti», solo nella memoria della pagina', '“Remember for 30 minutes”, only in the page’s memory'],
+            ['Niente cestino, miniature, ricerca o link: una stanza a sé', 'No trash, thumbnails, search or links: a room of its own'],
+        ]],
+        ['Foto e video (SavPhotos)', 'Photos and videos (SavPhotos)', [
+            ['Le foto del drive per giorno, con un backup che salta i doppioni', 'The drive’s photos by day, with a backup that skips duplicates'],
+            ['Album, anche da un’intera cartella', 'Albums, even from a whole folder'],
+            ['Tiene la data di scatto di ogni foto', 'Keeps the date each photo was taken'],
+        ]],
+        ['I file di SavOffice', 'The SavOffice files', [
+            ['Nuovi .savdoc, .savspr, .savpre, .savboo, .savwhi, .savnot e .savdia, aperti nella loro app', 'New .savdoc, .savspr, .savpre, .savboo, .savwhi, .savnot and .savdia, opened in their app'],
+            ['Il tasto a forma di nuvola risalva nel drive, sullo stesso file o come nuovo', 'The cloud button saves back to the drive, over the same file or as a new one'],
+        ]],
+        ['Spazio e account', 'Space and accounts', [
+            ['500 MB per account, scelti dagli amministratori', '500 MB per account, chosen by the administrators'],
+            ['Un solo spazio per tutte le app di SavOffice', 'One space for all the apps of SavOffice'],
+            ['Gli amministratori attivano i nuovi account e assegnano spazi su misura', 'Administrators activate new accounts and grant custom space'],
+            ['Account unico della suite: un accesso per ogni app', 'One suite account: one sign-in for every app'],
+        ]],
+    ],
+];
+
+// what you can do with each connected app, shown when its row opens in "Works with": [voce it, item en] per feature
+$workfeat = [
+    'savdrive' => [
+        'savdocuments' => [
+            ['Crei un nuovo documento dal drive e si apre in SavDocuments', 'Create a new document from the drive and it opens in SavDocuments'],
+            ['Il tasto a forma di nuvola lo risalva qui, sullo stesso file', 'The cloud button saves it back here, over the same file'],
+            ['I file .savdoc hanno l’anteprima, disegnata dal codice di SavDocuments', '.savdoc files show a preview, drawn by SavDocuments’ own code'],
+        ],
+        'savspreadsheets' => [
+            ['Nuovi fogli di calcolo accanto ai file che contano', 'New spreadsheets next to the files that matter'],
+            ['.savspr e .xlsx con l’anteprima del foglio', '.savspr and .xlsx with a preview of the sheet'],
+            ['Si risalvano nel drive con un tocco', 'Saved back to the drive with one press'],
+        ],
+        'savpresentations' => [
+            ['Presentazioni create nel drive, nella cartella delle immagini che usano', 'Presentations created in the drive, in the folder of the pictures they use'],
+            ['.savpre e .pptx con l’anteprima della slide', '.savpre and .pptx with a preview of the slide'],
+            ['Aperte in SavPresentations e risalvate qui', 'Opened in SavPresentations and saved back here'],
+        ],
+    ],
+];

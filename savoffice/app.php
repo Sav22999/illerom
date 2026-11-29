@@ -45,8 +45,13 @@ $next = $order[($i + 1) % count($order)];
         <div>
             <section aria-labelledby="feat-h">
                 <h2 id="feat-h"><?= $L('Cosa puoi fare', 'What you can do') ?></h2>
-                <ul class="feat big"><?php foreach ($p[2] as $f): ?><li><?= $h($f) ?></li><?php endforeach; ?></ul>
+                <?php if (!empty($signature[$app])): ?>
+                    <ul class="feat sig"><?php foreach ($signature[$app] as [$sit, $tit, $sen, $ten]): ?><li><b><?= $L($sit, $sen) ?></b><span><?= $L($tit, $ten) ?></span></li><?php endforeach; ?></ul>
+                <?php else: ?>
+                    <ul class="feat big"><?php foreach ($p[2] as $f): ?><li><?= $h($f) ?></li><?php endforeach; ?></ul>
+                <?php endif; ?>
                 <p class="edge"><b><?= $L('In più', 'The extra') ?></b><span><?= $L($eit, $een) ?></span></p>
+                <?php if (!empty($everything[$app])): ?><p class="seeall"><sav-button appearance="outline" variant="neutral" href="#all" icon-end="arrow-down"><?= $L('Tutte le funzionalità', 'All the features') ?></sav-button></p><?php endif; ?>
             </section>
 
             <?php if ($devices): ?>
@@ -67,11 +72,24 @@ $next = $order[($i + 1) % count($order)];
             <?php if (!empty($works[$app])): ?>
                 <section aria-labelledby="works-h">
                     <h2 id="works-h"><?= $L('Funziona con', 'Works with') ?></h2>
-                    <ul class="flows">
-                        <?php foreach ($works[$app] as [$o, $wit, $wen]): ?>
-                            <li><a class="ic" href="/savoffice/<?= $o ?>/<?= $keep ?>"><?= $ico($o, 30) ?></a><span><b><?= $name($o) ?></b> — <?= $L($wit, $wen) ?></span></li>
-                        <?php endforeach; ?>
-                    </ul>
+                    <?php if (!empty($workfeat[$app])): ?>
+                        <sav-accordion class="flows-acc">
+                            <?php foreach ($works[$app] as [$o, $wit, $wen]): ?>
+                                <sav-details appearance="plain">
+                                    <span slot="prefix" class="wf-ic"><?= $ico($o, 30) ?></span>
+                                    <span slot="summary"><b><?= $name($o) ?></b> <span class="wf-tag">— <?= $L($wit, $wen) ?></span></span>
+                                    <?php if (!empty($workfeat[$app][$o])): ?><ul class="feat"><?php foreach ($workfeat[$app][$o] as [$fit, $fen]): ?><li><?= $L($fit, $fen) ?></li><?php endforeach; ?></ul><?php endif; ?>
+                                    <a class="wf-open" href="/savoffice/<?= $o ?>/<?= $keep ?>"><?= $L('Apri', 'Open') ?> <?= $name($o) ?> →</a>
+                                </sav-details>
+                            <?php endforeach; ?>
+                        </sav-accordion>
+                    <?php else: ?>
+                        <ul class="flows">
+                            <?php foreach ($works[$app] as [$o, $wit, $wen]): ?>
+                                <li><a class="ic" href="/savoffice/<?= $o ?>/<?= $keep ?>"><?= $ico($o, 30) ?></a><span><b><?= $name($o) ?></b> — <?= $L($wit, $wen) ?></span></li>
+                            <?php endforeach; ?>
+                        </ul>
+                    <?php endif; ?>
                 </section>
             <?php endif; ?>
         </div>
@@ -91,6 +109,21 @@ $next = $order[($i + 1) % count($order)];
             </dl>
         </aside>
     </div>
+
+    <?php if (!empty($everything[$app])): ?>
+        <section class="allfeat" id="all" aria-labelledby="all-h">
+            <h2 id="all-h"><?= $L('Tutte le funzionalità', 'Everything it does') ?></h2>
+            <p class="allfeat-sub"><?= $L('Tutto ciò che offre ' . $P['name'] . ', per gruppi.', 'All that ' . $P['name'] . ' offers, by group.') ?></p>
+            <sav-accordion class="allfeat-acc">
+                <?php foreach ($everything[$app] as [$git, $gen, $items]): ?>
+                    <sav-details>
+                        <span slot="summary"><?= $L($git, $gen) ?><span class="count"><?= count($items) ?></span></span>
+                        <ul class="feat"><?php foreach ($items as [$fit, $fen]): ?><li><?= $L($fit, $fen) ?></li><?php endforeach; ?></ul>
+                    </sav-details>
+                <?php endforeach; ?>
+            </sav-accordion>
+        </section>
+    <?php endif; ?>
 
     <nav class="pager" aria-label="<?= $L('Le altre app', 'The other apps') ?>">
         <a href="/savoffice/<?= $prev ?>/<?= $keep ?>"><span>← <?= $L('Precedente', 'Previous') ?></span><?= $ico($prev, 32) ?><b><?= $h($projects[$prev]['name']) ?></b></a>

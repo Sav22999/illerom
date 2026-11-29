@@ -311,6 +311,28 @@ $graph = $app
         .strip-m { grid-auto-columns: minmax(10rem, 13rem); } .strip-t { grid-auto-columns: minmax(18rem, 30rem); } .strip-d { grid-auto-columns: minmax(18rem, 32rem); }
         .detail .flows { margin: 0; }
         .detail .flows a.ic { display: flex; } .detail .flows img { width: 30px; height: 30px; }
+        /* "What you can do": the features that set the app apart, by name */
+        .detail .feat.sig { gap: 1rem; margin-bottom: 1.3rem; }
+        .detail .feat.sig li { display: grid; gap: .15rem; }
+        .detail .feat.sig li b { color: var(--c); filter: brightness(1.06); font-size: 1.04rem; letter-spacing: -.01em; }
+        .detail .feat.sig li span { color: var(--muted); font-size: .97rem; line-height: 1.5; }
+        .detail .seeall { margin: 1.2rem 0 0; } .detail .seeall sav-button { --sav-color-primary: var(--c); }
+        /* "Works with": one row per app, opening to the features the two share */
+        .flows-acc { border: 1px solid var(--line); border-radius: 16px; background: var(--card); overflow: hidden; --sav-color-primary: var(--c); --sav-details-plain-inline: 1.1rem; }
+        .flows-acc .wf-ic { display: flex; } .flows-acc .wf-ic img { width: 30px; height: 30px; }
+        .flows-acc [slot="summary"] b { font-weight: 700; } .flows-acc .wf-tag { color: var(--muted); font-weight: 400; }
+        .flows-acc ul.feat { margin: .35rem 0 0; } /* the shared features, tucked under the row */
+        .flows-acc .wf-open { display: inline-block; margin-top: .8rem; color: var(--c); filter: brightness(1.05); font-weight: 650; font-size: .92rem; text-decoration: none; }
+        .flows-acc .wf-open:hover { text-decoration: underline; }
+        @media (max-width: 560px) { .flows-acc .wf-tag { display: none; } } /* on a phone the tagline waits inside the row */
+        /* the foot of the page: every feature, grouped */
+        .allfeat { margin-top: clamp(2.4rem, 5vw, 3.4rem); scroll-margin-top: 5.5rem; }
+        .allfeat h2 { font-size: clamp(1.4rem, 2.6vw, 1.8rem); margin: 0 0 .3rem; }
+        .allfeat-sub { color: var(--muted); margin: 0 0 1.3rem; }
+        .allfeat-acc { max-width: 62rem; --sav-color-primary: var(--c); }
+        .allfeat-acc [slot="summary"] { font-weight: 700; }
+        .allfeat-acc .count { margin-left: .55rem; padding: .05rem .5rem; border-radius: 99px; background: color-mix(in oklab, var(--c) 14%, transparent); color: var(--c); filter: brightness(1.05); font-size: .78rem; font-weight: 700; vertical-align: 1px; }
+        .allfeat-acc ul.feat { margin: 0; }
         .facts { position: sticky; top: 5rem; padding: 1.4rem; border-radius: var(--r); background: var(--card); border: 1px solid var(--line); }
         .facts h2 { font-size: 1.15rem !important; margin: 0 0 .8rem !important; }
         .facts dl { margin: 0; display: grid; gap: .85rem; }
