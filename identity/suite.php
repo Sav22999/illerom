@@ -34,7 +34,7 @@ function suite_accounts(): ?array
 {
     static $c = false;
     if ($c !== false) return $c;
-    $file = getenv('SAVSCHEDULES_CREDENTIALS') ?: dirname(__DIR__) . '/savschedules/credentials.php';
+    $file = (getenv('SAVOFFICE_CREDENTIALS') ?: getenv('SAVSCHEDULES_CREDENTIALS')) ?: dirname(__DIR__) . '/savschedules/credentials.php';
     if (!is_file($file)) return $c = null;
     $read = static function (string $file): array {
         $localhost_db = $username_db = $password_db = $database_name = null;

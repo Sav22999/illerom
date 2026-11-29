@@ -156,7 +156,7 @@ const T = {
   to: ['To', 'A'], cc: ['Cc', 'Cc'], bcc: ['Bcc', 'Ccn'], from: ['From', 'Da'], date: ['Date', 'Data'], subject: ['Subject', 'Oggetto'],
   held_n: ['{n} pictures from the internet are held back', '{n} immagini da internet sono bloccate'], held_t: ['They could tell the sender when and where you read this message.', 'Potrebbero dire al mittente quando e dove leggi questo messaggio.'],
   show_images: ['Show the pictures', 'Mostra le immagini'], always_from: ['Always from {x}', 'Sempre da {x}'],
-  attachments_n: ['{n} attachments', '{n} allegati'], unsubscribe: ['Unsubscribe from this list', 'Annulla l’iscrizione a questa lista'],
+  attachments_n: ['{n} attachments', '{n} allegati'], attachments_1: ['1 attachment', '1 allegato'], unsubscribe: ['Unsubscribe from this list', 'Annulla l’iscrizione a questa lista'],
 
   // writing
   new_message: ['New message', 'Nuovo messaggio'], cc_bcc: ['Cc Bcc', 'Cc Ccn'], addr_hint: ['Address, then Enter', 'Indirizzo, poi Invio'],

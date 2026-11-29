@@ -477,7 +477,7 @@ function reader(m) {
     moveMenu(() => [m]));
   tool.querySelector('sav-tooltip:has([icon="star"])')?.on?.(m.flagged);
   // each attachment: a press shows it (previewAtt), the arrow on its side downloads it at once
-  const atts = m.atts?.length ? h('div.ratts', h('div.small.muted', icon('paperclip'), ' ', t('attachments_n', { n: m.atts.length })), h('div.attl', m.atts.map((x, i) =>
+  const atts = m.atts?.length ? h('div.ratts', h('div.small.muted', icon('paperclip'), ' ', t(m.atts.length === 1 ? 'attachments_1' : 'attachments_n', { n: m.atts.length })), h('div.attl', m.atts.map((x, i) =>
     h('div.att', { title: x.name },
       h('button.attp', { type: 'button', onclick: () => previewAtt(m, i) }, icon(attKind(x).ic), h('span.attn', x.name), h('small', size(x.size))),
       h('a.attd', { href: attUrl(m, x), download: x.name, title: t('download'), 'aria-label': `${t('download')} ${x.name}` }, icon('download')))))) : null;

@@ -35,7 +35,7 @@ const MAX_PHOTOS = 6;                 // photos of one expense
 /** The credentials of SavSchedules: same database, same accounts. */
 function credentials_file(): string
 {
-    $env = getenv('SAVSCHEDULES_CREDENTIALS');
+    $env = getenv('SAVOFFICE_CREDENTIALS') ?: getenv('SAVSCHEDULES_CREDENTIALS'); // the old name still works
     return $env ?: dirname(__DIR__, 2) . '/savschedules/credentials.php';
 }
 

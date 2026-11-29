@@ -383,7 +383,7 @@ export async function homeScreen(app, q) {
             class: 'card' + (kept && !kept.has(d.uid) ? ' away' : ''),
             title: kept && !kept.has(d.uid) ? t('offline_missing') : null,
             draggable: d.role === 'owner'
-        }, th, h('div.cinfo', h('div', h('b', d.title), h('small', d.role === 'owner' ? '' : d.owner + ' · ', t('n_slides', {n: d.slides}), ' · ', ago(d.updated))), d.status === 'active' ? h('sav-favourite-button.starb', {
+        }, th, h('div.cinfo', h('div', h('b', d.title), h('small', d.role === 'owner' ? '' : d.owner + ' · ', t(d.slides === 1 ? 'one_slide' : 'n_slides', {n: d.slides}), ' · ', ago(d.updated))), d.status === 'active' ? h('sav-favourite-button.starb', {
             // the favourite button of SavComponents, as in SavDocuments and SavSchedules: the star fills when it is on
             icon: 'star',
             appearance: 'ghost',
@@ -659,7 +659,7 @@ export async function localHome(app) {
             });
             const first = [...(d.slides || [])].sort((a, b) => a.pos - b.pos)[0];
             return tile(d.title, (e) => { if (!e.target.closest?.('sav-dropdown')) go('?l=' + d.id); }, {class: 'card'}, h('div.cthumb', first ? fluidThumb(fixSlide(structuredClone(first.d)), context(d.meta), {index: 0, count: d.slides.length}) : null),
-                h('div.cinfo', h('div', h('b', d.title), h('small', t('n_slides', {n: d.slides.length}), ' · ', ago(d.updated))), m));
+                h('div.cinfo', h('div', h('b', d.title), h('small', t(d.slides.length === 1 ? 'one_slide' : 'n_slides', {n: d.slides.length}), ' · ', ago(d.updated))), m));
         };
         main.replaceChildren(
             h('div.hhead', state.user && h('sav-button', {icon: 'arrow-left', appearance: 'ghost', variant: 'neutral', onclick: () => go('./')}, t('home')), h('h1', t('local_title')), h('div.spacer'),

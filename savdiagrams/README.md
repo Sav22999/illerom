@@ -110,7 +110,7 @@ A diagram is `{title, settings: {bg, grid, gs, snap, view}, items}`; items are `
 `lk` (locked). Saving sends only what changed (`put`, `del`, `order`); two tabs can save the same diagram.
 
 No database of its own: it uses the one of SavSchedules (`../savschedules/credentials.php`, or the path in
-`SAVSCHEDULES_CREDENTIALS`). An optional `credentials.php` (see `credentials-sample.php`) can give it its own
+`SAVOFFICE_CREDENTIALS`; the old name `SAVSCHEDULES_CREDENTIALS` still works). An optional `credentials.php` (see `credentials-sample.php`) can give it its own
 SavAccount service. The trash is emptied after 30 days by `../cron/cleanup.php`. The icons come from
 `icons/favicon.svg` (`tools/make_icons.sh`).
 

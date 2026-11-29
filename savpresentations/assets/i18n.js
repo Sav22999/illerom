@@ -369,6 +369,7 @@ n_people|{n} people|{n} persone
 n_public|{n} public|{n} pubbliche
 n_selected|{n} elements|{n} elementi
 n_slides|{n} slides|{n} slide
+one_slide|1 slide|1 slide
 n_suspended|{n} suspended presentations|{n} presentazioni sospese
 n_unverified|{n} not confirmed|{n} non confermati
 name|Name|Nome

@@ -27,7 +27,7 @@ const MAX_CAPACITY = 500;             // people in one slot
 
 function credentials_file(): string
 {
-    $env = getenv('SAVSCHEDULES_CREDENTIALS');
+    $env = getenv('SAVOFFICE_CREDENTIALS') ?: getenv('SAVSCHEDULES_CREDENTIALS'); // the old name still works
     return $env ?: dirname(__DIR__) . '/credentials.php';
 }
 
