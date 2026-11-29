@@ -340,6 +340,31 @@ export async function home(root, a, b, c) {
     const card = e.target.closest?.('[data-folder]');
     uploadAll(await walkDrop(e.dataTransfer), card ? card.dataset.folder : here());
   });
+  // Ctrl/⌘+V on the folder: a copied file (or a screenshot) is uploaded; copied text becomes a .txt. Into the open folder,
+  // or a new temporary link when on "Temporary". A paste into a field, a dialog or an editable area is left alone.
+  const onPaste = (e) => {
+    if (e.target.closest?.('sav-input, input, textarea, sav-dialog, [contenteditable]')) return;
+    if (document.querySelector('sav-dialog')) return;
+    if (where === 'trash' || (!writable() && !VIEWS[where])) return;
+    const dt = e.clipboardData;
+    if (!dt) return;
+    const stamp = () => new Date().toISOString().slice(0, 19).replace(/[:T]/g, '-');
+    const files = [...(dt.items || [])].filter((it) => it.kind === 'file').map((it) => it.getAsFile()).filter(Boolean);
+    if (files.length) {
+      e.preventDefault();
+      const ext = (m) => ({ 'image/png': 'png', 'image/jpeg': 'jpg', 'image/gif': 'gif', 'image/webp': 'webp', 'image/avif': 'avif', 'image/svg+xml': 'svg' }[m] || (String(m).split('/')[1] || 'bin'));
+      const list = files.map((f, i) => (f.name && f.name.toLowerCase() !== 'image.png' ? f : new File([f], `${t('paste_image')} ${stamp()}${i ? '-' + (i + 1) : ''}.${ext(f.type || '')}`, { type: f.type })));
+      return where === 'temp' ? newTemp(list) : uploadAll(list.map((f) => ({ file: f })), here());
+    }
+    const text = dt.getData('text/plain');
+    if (text && text.trim()) {
+      e.preventDefault();
+      const first = text.trim().split('\n')[0].replace(/[\\/:*?"<>|\x00-\x1F]+/g, ' ').trim().slice(0, 40);
+      const f = new File([text], `${first || t('paste_text')}.txt`, { type: 'text/plain' });
+      return where === 'temp' ? newTemp([f]) : uploadAll([{ file: f }], here());
+    }
+  };
+  addEventListener('paste', onPaste);
   const onKey = (e) => {
     if (e.target.closest?.('sav-input, input, textarea, sav-dialog')) return;
     if ((e.key === 'Delete' || e.key === 'Backspace') && sel.size && where !== 'trash') { e.preventDefault(); trash([...sel]); }
@@ -1062,5 +1087,5 @@ export async function home(root, a, b, c) {
   }
 
   await load(q);
-  return () => { alive = false; afterUpload = null; spaceBox = null; removeEventListener('keydown', onKey); page.removeEventListener('contextmenu', onMenu); document.querySelector('.ctxm')?.remove(); };
+  return () => { alive = false; afterUpload = null; spaceBox = null; removeEventListener('keydown', onKey); removeEventListener('paste', onPaste); page.removeEventListener('contextmenu', onMenu); document.querySelector('.ctxm')?.remove(); };
 }

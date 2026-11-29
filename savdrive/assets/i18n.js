@@ -10,6 +10,8 @@ const T = {
   done: ['Done', 'Fatto'],
   copy: ['Copy', 'Copia'],
   copied: ['Copied', 'Copiato'],
+  paste_image: ['Pasted image', 'Immagine incollata'],
+  paste_text: ['Pasted text', 'Testo incollato'],
   more: ['More', 'Altro'],
   retry: ['Try again', 'Riprova'],
   name: ['Name', 'Nome'],
