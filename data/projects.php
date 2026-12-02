@@ -325,6 +325,16 @@ return [
             'You get a start word and a target word: change one letter at a time, and every step must be a real word. The fewer words you use, the more points you get.',
             ['300 levels, a daily ladder and Survival', 'Five languages with their own dictionaries, offline too', 'Friends, badges and rankings; an account only if you want one']],
     ],
+    'jigsaw' => [
+        'name' => 'Jigsaw', 'cat' => 'games', 'level' => 2, 'account' => 'optional', 'offline' => true, 'play' => '',
+        'url' => '/jigsaw/', 'source' => 'jigsaw', 'privacy' => 'privacy.html', 'langs' => $five, 'shots' => 0,
+        'it' => ['Puzzle a incastro in mondi a tema.',
+            'I pezzi sono mischiati sul tavolo e si possono ruotare come vuoi; si accostano giusti o sbagliati, come su un tavolo vero. Con un account, dieci mondi da 30 livelli sempre più difficili.',
+            ['Da 12 a 154 pezzi, ruotabili liberamente', 'Dieci mondi a tema con un account', 'Immagini disegnate sul dispositivo']],
+        'en' => ['Jigsaw puzzles in themed worlds.',
+            'The pieces are mixed on the table and can be turned any way you like; they join right or wrong, as on a real table. With an account, ten worlds of 30 levels that get harder and harder.',
+            ['From 12 to 154 pieces you can turn freely', 'Ten themed worlds with an account', 'Pictures drawn on your device']],
+    ],
     'giftwise' => [
         'name' => 'Giftwise', 'cat' => 'home', 'level' => 3, 'account' => 'required', 'offline' => false, 'play' => 'com.saverio.giftwise',
         'url' => '/giftwise/', 'source' => 'giftwise', 'privacy' => 'privacy.html', 'langs' => $two, 'shots' => 4, 'tablet' => 3, 'desk' => 3,

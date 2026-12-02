@@ -1,0 +1,11 @@
+{
+  "slug": "jigsaw",
+  "name": "Jigsaw",
+  "prefix": "jg_",
+  "env": "JIGSAW_CREDENTIALS",
+  "accent": "#059669",
+  "daily": true,
+  "lessons": 0,
+  "par": [360, 660, 1020, 1380, 1900, 2300, 2700],
+  "tips": {"piece": 5}
+}
