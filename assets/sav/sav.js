@@ -1,12 +1,12 @@
 /*!
- * SavComponents v1.3.3 — web components, no dependencies
+ * SavComponents v1.3.4 — web components, no dependencies
  * Load dist/sav.css first: every component reads its --sav-* custom properties.
  */
 (() => {
   'use strict';
   if (window.Sav && window.Sav.version) return;
 
-  const Sav = (window.Sav = { version: '1.3.3' });
+  const Sav = (window.Sav = { version: '1.3.4' });
 
   /* ------------------------------------------------------------------ helpers */
 
@@ -25,6 +25,9 @@
   const nextId = (p = 'sav') => `${p}-${++uid}`;
 
   const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  /** An address the components go to by themselves (search suggestions, commands): relative, http(s), mailto or tel; '' for
+      anything else, so a javascript: or data: link that came with the data never runs. */
+  const safeHref = (u) => { try { const x = new URL(String(u), location.href); return /^(https?|mailto|tel):$/.test(x.protocol) ? x.href : ''; } catch { return ''; } };
 
   /* ------------------------------------------------------------------ words written by the components */
 
@@ -1418,7 +1421,8 @@
     }
     onValue(fire = true) {
       const v = this.native.value;
-      this.internals.setFormValue(v);
+      // a password is sent with the form but never kept as state to restore (back button, reopened tab), like a native one
+      this.internals.setFormValue(v, this.getAttribute('type') === 'password' ? '' : v);
       this.$('.clear').classList.toggle('show', !!v && !this.isDisabled && !this.native.readOnly);
       this.syncValidity();
       if (this.hasAttribute('data-user-invalid')) this.markTouched();
@@ -4192,7 +4196,7 @@
         const extra = `${A(t, 'level') === 'sub' ? '<span class="sd" aria-hidden="true"></span>' : ''}<span class="tip" aria-hidden="true">${esc(label)}</span>`; // collapsed: a dot for sub tabs, the name as tooltip
         return (place(t) === 'start' ? ini + ic + tx : ini + tx + ic) + extra;
       };
-      nav.innerHTML = tabs.map((t, i) => `<button class="tab${A(t, 'level') === 'sub' ? ' sub' : ''}${A(t, 'icon') ? ` icon-${place(t)}` : ''}" part="tab${A(t, 'level') === 'sub' ? ' sub-tab' : ''}" role="tab" type="button" id="${t.id}-t" aria-controls="${t.id}" data-i="${i}" ${t.hasAttribute('disabled') ? 'disabled' : ''}>${inner(t, i)}</button>`).join('') + '<span class="ink" part="indicator"></span>';
+      nav.innerHTML = tabs.map((t, i) => `<button class="tab${A(t, 'level') === 'sub' ? ' sub' : ''}${A(t, 'icon') ? ` icon-${place(t)}` : ''}" part="tab${A(t, 'level') === 'sub' ? ' sub-tab' : ''}" role="tab" type="button" id="${esc(t.id)}-t" aria-controls="${esc(t.id)}" data-i="${i}" ${t.hasAttribute('disabled') ? 'disabled' : ''}>${inner(t, i)}</button>`).join('') + '<span class="ink" part="indicator"></span>';
       nav.querySelectorAll('.tab').forEach((b) => b.addEventListener('click', () => this.select(tabs[b.dataset.i])));
       nav.querySelectorAll('.tab').forEach((b) => tiltWatch(b));
       tabs.forEach((t) => t.setAttribute('aria-labelledby', `${t.id}-t`));
@@ -5455,7 +5459,7 @@
       this.$$('.seg').forEach((s, i) => s.classList.toggle('on', pw && i < Math.max(1, score)));
       this.$('.word').textContent = pw ? T(this, 'Strength: {word}', { word: words[score] }) : '';
       this.$('.rules').innerHTML = this.rules.map(([, min, text], i) => `<li class="${passed[i] ? 'ok' : ''}">${svgIcon('check', 'ck')}${svgIcon('x', 'no')}<span>${esc(text(min))}<span class="sr">${passed[i] ? ' — ' + esc(T(this, 'done')) : ''}</span></span></li>`).join('');
-      this.internals.setFormValue(pw);
+      this.internals.setFormValue(pw, '');
       const need = Number(this.getAttribute('min-strength')) || 0;
       if (this.required && !pw) this.internals.setValidity({ valueMissing: true }, T(this, 'Enter a password.'), this.$('sav-input'));
       else if (pw && need && score < need) this.internals.setValidity({ customError: true }, this.getAttribute('error-label') || T(this, 'Choose a stronger password.'), this.$('sav-input'));
@@ -5826,7 +5830,7 @@
       if (this.multiple && !it.href) { if (this.addTerm(it.label)) { this.native.value = ''; this.onValue(true); } this.close(); this.native.focus(); return; }
       this.native.value = it.label; this.onValue(true); this.close();
       this.emit('change', { value: this.value });
-      if (it.href) location.href = it.href; else this.liveSearch();
+      if (it.href) { const u = safeHref(it.href); if (u) location.href = u; } else this.liveSearch();
     }
     focus() { this.native?.focus(); }
   }
@@ -7210,6 +7214,8 @@
   const nfmt = (v) => (Math.abs(v) >= 1000 ? Intl.NumberFormat(undefined, { notation: 'compact', maximumFractionDigits: 1 }).format(v) : Intl.NumberFormat(undefined, { maximumFractionDigits: 2 }).format(v));
   const niceMax = (m) => { if (m <= 0) return 1; const p = 10 ** Math.floor(Math.log10(m)); const f = m / p; return ([1, 1.2, 1.5, 2, 2.5, 3, 4, 5, 6, 8, 10].find((x) => f <= x) || 10) * p; };
   const col = (i) => `var(--sav-chart-${(i % 8) + 1})`;
+  /** The colour of a series as given in the data: used only if it is a real CSS colour, and escaped (it goes into style="…") */
+  const seriesColor = (c) => (typeof c === 'string' && c.length <= 120 && window.CSS?.supports?.('color', c) ? esc(c) : undefined);
 
   class SavChart extends SavElement {
     static styles = CHART_CSS;
@@ -7232,7 +7238,7 @@
     get W() { return Math.max(240, this._w || this.getBoundingClientRect().width || 480); }
     get H() { return Number(this.getAttribute('height')) || Math.round(Math.min(360, Math.max(200, this.W * 0.55))); }
     /** Series as [{ name, values }]: also accepts { values } (one series) or plain numbers. */
-    series() { const d = this.data; if (Array.isArray(d.series)) return d.series.map((s, i) => ({ name: s.name ?? T(this, 'Series {i}', { i: i + 1 }), values: s.values || [], color: s.color })); if (Array.isArray(d.values)) return [{ name: d.name || this.getAttribute('label') || T(this, 'Values'), values: d.values }]; return []; }
+    series() { const d = this.data; if (Array.isArray(d.series)) return d.series.map((s, i) => ({ name: s.name ?? T(this, 'Series {i}', { i: i + 1 }), values: s.values || [], color: seriesColor(s.color) })); if (Array.isArray(d.values)) return [{ name: d.name || this.getAttribute('label') || T(this, 'Values'), values: d.values }]; return []; }
     draw() {
       if (!this.$('.svg')) return;
       const svg = this.render(), box = this.$('.svg');
@@ -7253,7 +7259,7 @@
     summary() { const ss = this.series(); return ss.map((s) => T(this, '{name}: {n} values, highest {max}', { name: s.name, n: s.values.length, max: nfmt(Math.max(...s.values)) })).join('; '); }
     tableHtml() {
       const labels = this.data.labels || [], ss = this.series();
-      return `<caption>${esc(this.getAttribute('label') || T(this, 'Chart data'))}</caption><tr><th></th>${ss.map((s) => `<th>${esc(s.name)}</th>`).join('')}</tr>` + labels.map((l, i) => `<tr><th>${esc(l)}</th>${ss.map((s) => `<td>${s.values[i] ?? ''}</td>`).join('')}</tr>`).join('');
+      return `<caption>${esc(this.getAttribute('label') || T(this, 'Chart data'))}</caption><tr><th></th>${ss.map((s) => `<th>${esc(s.name)}</th>`).join('')}</tr>` + labels.map((l, i) => `<tr><th>${esc(l)}</th>${ss.map((s) => `<td>${esc(s.values[i] ?? '')}</td>`).join('')}</tr>`).join('');
     }
   }
 
@@ -7304,7 +7310,7 @@
     defaultData() { return { labels: [], values: [] }; }
     legendItems() { const d = this.data; return (d.labels || []).map((l, i) => [`${l} (${nfmt(d.values[i] || 0)})`, col(i)]); }
     summary() { const d = this.data, tot = (d.values || []).reduce((a, b) => a + b, 0); return (d.labels || []).map((l, i) => `${l} ${Math.round(((d.values[i] || 0) / tot) * 100)}%`).join(', '); }
-    tableHtml() { const d = this.data; return `<caption>${esc(this.getAttribute('label') || T(this, 'Chart data'))}</caption>` + (d.labels || []).map((l, i) => `<tr><th>${esc(l)}</th><td>${d.values[i]}</td></tr>`).join(''); }
+    tableHtml() { const d = this.data; return `<caption>${esc(this.getAttribute('label') || T(this, 'Chart data'))}</caption>` + (d.labels || []).map((l, i) => `<tr><th>${esc(l)}</th><td>${esc(d.values[i] ?? '')}</td></tr>`).join(''); }
     render() {
       const d = this.data, vals = (d.values || []).map((v) => Math.max(0, v)), tot = vals.reduce((a, b) => a + b, 0); if (!tot) return '<svg></svg>';
       const S = Math.min(this.W, Number(this.getAttribute('height')) || 260), R = S / 2 - 4, cx = S / 2, cy = S / 2;
@@ -7791,13 +7797,13 @@
   };
   const STR = `'(?:\\\\.|[^'\\\\\\n])*'|"(?:\\\\.|[^"\\\\\\n])*"`;
   const RULES = {
-    js: [['comment', '\\/\\/[^\\n]*|\\/\\*[\\s\\S]*?\\*\\/'], ['string', STR + '|`(?:\\\\.|[^`\\\\])*`'], ['keyword', `\\b(?:${KW.js})\\b`], ['number', '\\b\\d+(?:\\.\\d+)?\\b'], ['function', '[A-Za-z_$][\\w$]*(?=\\()']],
+    js: [['comment', '\\/\\/[^\\n]*|\\/\\*[\\s\\S]*?\\*\\/'], ['string', STR + '|`(?:\\\\.|[^`\\\\])*`'], ['keyword', `\\b(?:${KW.js})\\b`], ['number', '\\b\\d+(?:\\.\\d+)?\\b'], ['function', '[A-Za-z_$][\\w$]*(?=\\()'], ['', '[A-Za-z_$][\\w$]*']],
     css: [['comment', '\\/\\*[\\s\\S]*?\\*\\/'], ['string', STR], ['keyword', '@[\\w-]+'], ['tag', '[^{}\\n;@][^{}\\n;]*(?=\\{)'], ['attr', '--[\\w-]+|[\\w-]+(?=\\s*:[^:])'], ['number', '#[0-9a-fA-F]{3,8}\\b|-?\\d*\\.?\\d+(?:px|rem|em|%|deg|ms|s|vh|vw|dvh|fr|ch)?\\b'], ['function', '[\\w-]+(?=\\()']],
     json: [['attr', '"(?:\\\\.|[^"\\\\])*"(?=\\s*:)'], ['string', '"(?:\\\\.|[^"\\\\])*"'], ['keyword', '\\b(?:true|false|null)\\b'], ['number', '-?\\b\\d+(?:\\.\\d+)?(?:[eE][+-]?\\d+)?\\b']],
-    php: [['comment', '\\/\\/[^\\n]*|#[^\\n]*|\\/\\*[\\s\\S]*?\\*\\/'], ['tag', '<\\?php|\\?>'], ['string', STR], ['attr', '\\$[A-Za-z_]\\w*'], ['keyword', `\\b(?:${KW.php})\\b`], ['number', '\\b\\d+(?:\\.\\d+)?\\b'], ['function', '[A-Za-z_]\\w*(?=\\()']],
-    py: [['comment', '#[^\\n]*'], ['string', '"""[\\s\\S]*?"""|\'\'\'[\\s\\S]*?\'\'\'|' + STR], ['attr', '@[\\w.]+'], ['keyword', `\\b(?:${KW.py})\\b`], ['number', '\\b\\d+(?:\\.\\d+)?\\b'], ['function', '[A-Za-z_]\\w*(?=\\()']],
+    php: [['comment', '\\/\\/[^\\n]*|#[^\\n]*|\\/\\*[\\s\\S]*?\\*\\/'], ['tag', '<\\?php|\\?>'], ['string', STR], ['attr', '\\$[A-Za-z_]\\w*'], ['keyword', `\\b(?:${KW.php})\\b`], ['number', '\\b\\d+(?:\\.\\d+)?\\b'], ['function', '[A-Za-z_]\\w*(?=\\()'], ['', '[A-Za-z_]\\w*']],
+    py: [['comment', '#[^\\n]*'], ['string', '"""[\\s\\S]*?"""|\'\'\'[\\s\\S]*?\'\'\'|' + STR], ['attr', '@[\\w.]+'], ['keyword', `\\b(?:${KW.py})\\b`], ['number', '\\b\\d+(?:\\.\\d+)?\\b'], ['function', '[A-Za-z_]\\w*(?=\\()'], ['', '[A-Za-z_]\\w*']],
     sh: [['comment', '(?:^|(?<=\\s))#[^\\n]*'], ['string', STR], ['attr', '\\$\\{?[\\w@#?*]+\\}?|(?<=\\s)--?[\\w-]+'], ['keyword', `\\b(?:${KW.sh})\\b`], ['number', '\\b\\d+\\b']],
-    sql: [['comment', '--[^\\n]*|\\/\\*[\\s\\S]*?\\*\\/'], ['string', STR], ['keyword', `\\b(?:${KW.sql})\\b`], ['number', '\\b\\d+(?:\\.\\d+)?\\b'], ['function', '[A-Za-z_]\\w*(?=\\()']],
+    sql: [['comment', '--[^\\n]*|\\/\\*[\\s\\S]*?\\*\\/'], ['string', STR], ['keyword', `\\b(?:${KW.sql})\\b`], ['number', '\\b\\d+(?:\\.\\d+)?\\b'], ['function', '[A-Za-z_]\\w*(?=\\()'], ['', '[A-Za-z_]\\w*']],
   };
   const LANG_ALIAS = { javascript: 'js', mjs: 'js', ts: 'js', typescript: 'js', jsx: 'js', tsx: 'js', bash: 'sh', shell: 'sh', zsh: 'sh', console: 'sh', python: 'py', htm: 'html', xml: 'html', svg: 'html', vue: 'html', scss: 'css', less: 'css', mysql: 'sql' };
   const LANG_NAME = { html: 'HTML', css: 'CSS', js: 'JavaScript', ts: 'TypeScript', typescript: 'TypeScript', jsx: 'JSX', tsx: 'TSX', json: 'JSON', php: 'PHP', py: 'Python', sh: 'Shell', sql: 'SQL', text: 'Text' };
@@ -7866,7 +7872,9 @@
 
   /** Removes the indentation shared by every line, and blank lines at the start and end. */
   function dedent(text) {
-    const lines = text.replace(/\r\n?/g, '\n').replace(/^\s*\n/, '').replace(/\n\s*$/, '').split('\n');
+    const t = text.replace(/\r\n?/g, '\n').replace(/^\s*\n/, '');
+    const end = t.indexOf('\n', t.trimEnd().length); // what /\n\s*$/ removed, in linear time
+    const lines = (end < 0 ? t : t.slice(0, end)).split('\n');
     const min = Math.min(...lines.filter((l) => l.trim()).map((l) => /^[ \t]*/.exec(l)[0].length));
     return lines.map((l) => l.slice(Number.isFinite(min) ? min : 0)).join('\n');
   }
@@ -7879,7 +7887,7 @@
 
   class SavCode extends SavElement {
     static styles = [CODE_COLORS, `
-      :host { display: inline; font-family: var(--sav-font-mono); font-size: .88em; }
+      :host { display: inline; font-family: var(--sav-font-mono); font-size: .88em; -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
       code { padding: .12em .4em; border-radius: var(--sav-radius-sm); background: var(--sav-code-bg); color: var(--sav-code-text); box-decoration-break: clone; -webkit-box-decoration-break: clone; overflow-wrap: anywhere; }
     `];
     connectedCallback() {
@@ -7894,7 +7902,7 @@
 
   class SavCodeBlock extends SavElement {
     static styles = [CODE_COLORS, `
-      :host { display: block; min-width: 0; max-width: 100%; --max-height: none; font-family: var(--sav-font); }
+      :host { display: block; min-width: 0; max-width: 100%; --max-height: none; font-family: var(--sav-font); -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
       .cb { max-width: 100%; }
       .cb { position: relative; overflow: hidden; border: var(--sav-border-width) solid var(--sav-color-border); border-radius: var(--sav-radius); background: var(--sav-code-bg); color: var(--sav-code-text); }
       .head { display: flex; align-items: center; gap: .6rem; min-height: 2.4rem; padding: .3rem .4rem .3rem .9rem; border-bottom: var(--sav-border-width) solid color-mix(in oklab, var(--sav-color-border), transparent 30%); font-size: .75rem; }
@@ -7912,11 +7920,11 @@
       .scroll { overflow: auto; max-height: var(--max-height); }
       pre { margin: 0; padding: .85rem 0; font-family: var(--sav-font-mono); font-size: var(--sav-code-font-size, .82rem); line-height: 1.65; tab-size: 2; counter-reset: line; width: max-content; min-width: 100%; box-sizing: border-box; }
       :host([wrap]) pre { white-space: pre-wrap; width: auto; overflow-wrap: anywhere; }
-      :host([wrap]) .line { display: inline-block; width: 100%; padding-left: calc(var(--_gw) + 1.7rem); text-indent: calc((var(--_gw) + 1.7rem) * -1); }
+      :host([wrap]) .line { display: inline-block; width: 100%; padding-left: calc(var(--_gw) + 2.1rem); text-indent: calc((var(--_gw) + 2.1rem) * -1); }
       /* each line is a full-width band of exactly one line-height, so a highlighted line and its number form one continuous strip */
       .line { display: inline-block; min-width: 100%; vertical-align: top; box-sizing: border-box; padding-right: 1.1rem; }
-      /* line numbers are generated content: they are never selected or copied */
-      .line::before { counter-increment: line; content: counter(line); display: inline-block; position: sticky; left: 0; width: var(--_gw); padding: 0 .9rem 0 1rem; margin-right: .7rem;
+      /* line numbers are generated content, never selected or copied; content-box and the gap as padding: code scrolled sideways slides under them */
+      .line::before { counter-increment: line; content: counter(line); display: inline-block; position: sticky; left: 0; box-sizing: content-box; width: var(--_gw); padding: 0 1.1rem 0 1rem;
         text-align: right; color: var(--sav-code-gutter); background: var(--sav-code-bg); user-select: none; -webkit-user-select: none; text-indent: 0; }
       :host([no-line-numbers]) .line::before { content: none; }
       :host([no-line-numbers]) .line { padding-left: 1.1rem; text-indent: 0; }
@@ -8816,7 +8824,8 @@
       if (!c) return;
       if (!this.emit('sav-select', { value: c.value, item: c }, true)) return;
       this.hide();
-      if (c.href) location.href = c.href;
+      const u = c.href ? safeHref(c.href) : '';
+      if (u) location.href = u;
     }
   }
   /** how a key is written: ⌘ ⇧ ⌥ on a Mac, Ctrl Shift Alt elsewhere; "mod" is ⌘ on a Mac and Ctrl elsewhere */
