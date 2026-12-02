@@ -1,9 +1,9 @@
 /**
- * The PDFs kept on this device (IndexedDB "savpdfs", store "files"): a file opened from the device is kept here, so that
- * a recent file opens again with a press, also without a connection. The PDFs never go to the server of SavPdfs.
- * Each file is kept up to MAX_ONE; all together up to the room chosen in Settings (default 500 MB): the files opened
- * least recently make room. At sign-out every copy is deleted.
+ * A cache of the PDFs in this browser (IndexedDB "savpdfs", store "files"), never shown nor managed by the person: the PDFs
+ * live in SavDrive, and the copy here only makes them open at once and without a connection. Each file is kept up to
+ * MAX_ONE; all together up to ROOM: the files opened least recently make room. At sign-out every copy is deleted.
  */
+export const ROOM = 500;
 
 const DB = 'savpdfs', STORE = 'files';
 export const MAX_ONE = 200 * 1024 * 1024;

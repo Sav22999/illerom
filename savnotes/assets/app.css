@@ -304,3 +304,18 @@ body.onboard { overflow: hidden; overscroll-behavior: none; position: fixed; ins
 @media (max-width: 1180px), (pointer: coarse) {
   .zoom { top: calc(max(.6rem, env(safe-area-inset-top)) + 3.4rem); bottom: auto; right: max(.5rem, env(safe-area-inset-right)); }
 }
+
+/* «Scan a photo or a document» (scan.js): the photo with its four corners, then the page */
+.scan-dlg::part(body) { display: grid; gap: .7rem; }
+.scan-stage { position: relative; display: grid; place-items: center; width: 100%; min-height: 14rem; background: var(--sav-color-surface-2); border-radius: var(--sav-radius-md, 10px); padding: 10px 0; touch-action: none; }
+.scan-view { display: block; max-width: 100%; }
+.scan-over { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); overflow: visible; }
+.scan-poly { fill: rgb(255 209 102 / .18); stroke: #ffd166; stroke-width: 2.5; }
+.scan-corner { cursor: grab; touch-action: none; }
+.scan-hit { fill: transparent; }
+.scan-dot { fill: #fff; stroke: var(--sav-color-primary); stroke-width: 3; pointer-events: none; }
+.scan-dlg, .scan-stage, .scan-over, .scan-view { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
+.scan-hint { margin: 0; font-size: .9rem; }
+.scan-tools { flex-wrap: wrap; justify-content: center; }
+.scan-tune { display: grid; grid-template-columns: repeat(auto-fit, minmax(10rem, 1fr)); gap: .4rem 1rem; }
+.scan-intro { display: grid; gap: .8rem; justify-items: start; padding: .4rem 0; }

@@ -59,11 +59,14 @@ export function iconBtn(name, label, onclick, o = {}) {
 /**
  * The star of a favourite: the favourite button of SavComponents, as in SavDrive, SavTasks and the other apps of
  * SavOffice. It fills at once when pressed; save(on) keeps the change and, if it fails, the star goes back.
+ *   o.icon: star (default) | bookmark · o.tips: [the tip when off, when on] · o.kbd: its shortcut, in the tip
+ *   tip.on(v): pressed or not, from outside (no change event: nothing to save)
  */
 export function favBtn(on, save, o = {}) {
-  const b = h('sav-favourite-button', { icon: 'star', pressed: on || null, appearance: 'ghost', size: 'sm', label: t('star') });
-  const tip = h('sav-tooltip.starb', { placement: o.place || 'bottom', delay: 350 }, b);
-  const look = (v) => { tip.classList.toggle('on', v); tip.setAttribute('content', t(v ? 'unstar' : 'star')); };
+  const [off, onTip] = o.tips || [t('star_add'), t('unstar')];
+  const b = h('sav-favourite-button', { icon: o.icon || 'star', pressed: on || null, appearance: 'ghost', size: 'sm', label: o.label || t('star') });
+  const tip = h('sav-tooltip.favt', { placement: o.place || 'bottom', delay: 350 }, b);
+  const look = (v) => { tip.classList.toggle('on', v); const c = v ? onTip : off; tip.setAttribute('content', o.kbd ? `${c} (${K(o.kbd)})` : c); };
   look(!!on);
   b.addEventListener('click', (e) => e.stopPropagation());
   b.addEventListener('change', async (e) => {
@@ -72,6 +75,7 @@ export function favBtn(on, save, o = {}) {
     try { await save(v); } catch (err) { b.toggleAttribute('pressed', !v); look(!v); fail(err); } // back, without a new change
   });
   tip.button = b;
+  tip.on = (v) => { b.toggleAttribute('pressed', !!v); look(!!v); };
   return tip;
 }
 export const item = (value, ic, label, o = {}) => h('sav-menu-item', { value, variant: o.danger ? 'danger' : null, disabled: o.disabled, type: o.check !== undefined ? 'checkbox' : null, checked: !!o.check, style: o.style }, ic ? icon(ic, { slot: 'prefix' }) : o.img ? h('img.mimg', { slot: 'prefix', src: o.img, alt: '', width: 18, height: 18 }) : null, label, o.kbd ? h('kbd', { slot: 'suffix' }, K(o.kbd)) : null);

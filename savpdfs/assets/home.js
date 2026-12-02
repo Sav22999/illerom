@@ -1,134 +1,180 @@
 /**
- * The places of the home: the recent files (#/), the favourites (#/starred), every bookmark (#/bookmarks) and a search of
- * the names (#/search/<words>). A file is a card with the picture of its first page, its name, when it was opened and the
- * page the reading got to; the star makes it a favourite, ⋮ (or the right click) has the rest. The recent files are sorted
- * as the person chooses (Settings › Recent files keeps it), and leave the list by themselves after the time chosen there.
- * Opening: the button and the drop zone at the top, a PDF dragged anywhere on the page (app.js), SavDrive.
+ * The home, as in every app of SavOffice (SavDocuments, SavSpreadsheets, SavPresentations): the places on the side under
+ * the big «New» (My PDFs, Recent, Favourites, Bookmarks, Trash; on phones in the bar at the bottom), the list of the place
+ * as cards with the first page, the name, when it was opened, the star and ⋮ (or as rows), its order, the search of the
+ * bar that filters it.
+ * A PDF of SavPdfs is one of "your PDFs": it lives in SavDrive (the folder "SavPdfs", or where it was when opened from
+ * SavDrive) and the account keeps its name, where the reading got to, the star and the bookmarks. Renaming it, trashing
+ * it or restoring it does the same to its file of SavDrive (drive.js). The copy this browser keeps (offline.js) is only a
+ * cache, never shown.
  */
-import { btn, confirm, drop, dropBtn, empty, fail, favBtn, h, icon, iconBtn, put, toast } from './ui.js';
-import { day, t, when } from './i18n.js';
-import { api, setCounts, thumbUrl } from './store.js';
+import { ask, btn, confirm, drop, empty, fail, h, icon, iconBtn, primary, put, tile, toast } from './ui.js';
+import { day, getLang, t, when } from './i18n.js';
+import { S, api, setCounts, thumbUrl } from './store.js';
 import { commands, go, prefs, setPrefs } from './account.js';
-import { frame, head } from './shell.js';
-import { download, fromImages, isPdf, newBlank, openDevice, openDrive, openFile } from './files.js';
-import { forget, getKept, hasKept } from './offline.js';
+import { frame } from './shell.js';
+import { bytesOf, download, fromImages, newBlank, openDevice, openDrive, pdfName } from './files.js';
+import { driveRename, driveRestore, driveTrash, linkedDriveId, showInDrive } from './drive.js';
 
-const SORTS = [['opened', 'sort_opened'], ['old', 'sort_old'], ['added', 'sort_added'], ['az', 'sort_az'], ['za', 'sort_za']];
-const coll = new Intl.Collator(undefined, { numeric: true, sensitivity: 'base' });
-export function sortFiles(list, how = prefs().sort || 'opened') {
-  const by = {
-    opened: (a, b) => (b.opened || '').localeCompare(a.opened || ''),
-    old: (a, b) => (a.opened || '').localeCompare(b.opened || ''),
-    added: (a, b) => (b.added || '').localeCompare(a.added || ''),
-    az: (a, b) => coll.compare(a.name, b.name),
-    za: (a, b) => coll.compare(b.name, a.name),
-  }[how] || ((a, b) => (b.opened || '').localeCompare(a.opened || ''));
-  return [...list].sort(by);
-}
+const VIEWS = { mine: ['nav_mine', 'layout-grid'], recent: ['nav_recent', 'clock'], starred: ['nav_starred', 'star'], trash: ['nav_trash', 'trash'] };
+const coll = () => new Intl.Collator(getLang(), { numeric: true, sensitivity: 'base' });
+const SORT = {
+  opened: (a, b) => (b.opened || '').localeCompare(a.opened || ''),
+  added: (a, b) => (b.added || '').localeCompare(a.added || ''),
+  name: (a, b) => coll().compare(a.name, b.name),
+};
 
-/** The drop zone and the buttons that open a PDF, at the top of the recent files. */
-function opener(compact) {
-  const dz = h('sav-dropzone.odz', { accept: '.pdf,.savpdf,application/pdf', label: t('drop_label'), help: t('drop_help') });
-  dz.addEventListener('change', (e) => { const f = (e.detail?.files || dz.files || []).find(isPdf); if (f) openFile(f).catch(() => {}); else if ((e.detail?.files || []).length) toast(t('err_not_pdf'), 'danger'); });
-  return h('div.opener' + (compact ? '.compact' : ''), dz, h('div.prow.wrap.obtns', btn(t('open_device'), { icon: 'file-up', size: 'sm', onclick: () => openDevice() }), window.SavOffice?.pickDrive ? btn(t('open_drive'), { icon: 'hard-drive', size: 'sm', onclick: () => openDrive() }) : null,
-    btn(t('new_blank'), { icon: 'file-plus', size: 'sm', appearance: 'ghost', onclick: () => newBlank() }), btn(t('new_images'), { icon: 'images', size: 'sm', appearance: 'ghost', onclick: () => fromImages() })));
-}
+/** The words of a file under its name: when it was opened, its pages. */
+const info = (f, view) => [view === 'trash' && f.trashed ? t('trashed_on', { d: when(f.trashed) }) : when(f.opened), f.pages ? t(f.pages === 1 ? 'one_page' : 'n_pages', { n: f.pages }) : null].filter(Boolean).join(' · ');
 
-/** What can be done to one file (the ⋮ of a card, its right click). */
-function fileMenu(f, { onChange, onGone } = {}) {
-  return () => [
-    ['book-open', t('open'), () => go('#/v/' + f.id)],
-    ['star', t(f.starred ? 'unstar' : 'star'), async () => { const r = await api('pdf.update', { id: f.id, starred: !f.starred }); setCounts(r); f.starred = !f.starred; onChange?.(f); }],
-    f.kept ? ['download', t('download'), async () => { const k = await getKept(f.key); if (k?.blob) download(k.blob, f.name); }] : null,
-    '-',
-    f.kept ? ['smartphone', t('forget_device'), async () => { await forget(f.key); f.kept = false; toast(t('forgot_device'), 'success'); onChange?.(f); }] : null,
-    f.recent ? ['x', t('remove_recent'), async () => { const r = await api('pdf.remove', { ids: [f.id] }); setCounts(r); f.recent = false; onGone?.(f); }, { danger: true }] : null,
-  ];
-}
-
-/** A card of a file. */
-function fileCard(f, ctx) {
-  const card = h('article.fcard', { 'data-id': f.id, tabindex: 0, role: 'link', 'aria-label': f.name });
-  const paint = () => {
-    const src = thumbUrl(f);
-    const pic = h('div.fc-pic', src ? h('img', { src, alt: '', loading: 'lazy', onerror: (e) => e.target.replaceWith(icon('file-text')) }) : icon('file-text'));
-    const pg = f.pages ? t('page_of', { n: f.page || 1, total: f.pages }) : '';
-    const meta = h('div.fc-meta', h('span', { title: day(f.opened) }, when(f.opened)), pg ? [h('span.dot', '·'), h('span', pg)] : null);
-    const where = f.kept ? null : f.driveId ? h('span.fc-where', { title: t('in_drive') }, icon('hard-drive')) : h('span.fc-where.off', { title: t('not_here_t') }, icon('smartphone'), t('not_here'));
-    const prog = f.pages > 1 ? h('div.fc-prog', h('i', { style: `width:${Math.round(((f.page || 1) / f.pages) * 100)}%` })) : null;
-    const more = drop(h('sav-button', { icon: 'ellipsis-vertical', label: t('more'), appearance: 'ghost', variant: 'neutral', square: true, size: 'sm' }), fileMenu(f, { onChange: paint, onGone: () => ctx.gone(f) }), { placement: 'bottom-end', label: f.name });
-    put(card, pic, prog, h('div.fc-body', h('h3.fc-name', { title: f.name }, f.name), meta, where), h('div.fc-act', favBtn(f.starred, async (v) => { const r = await api('pdf.update', { id: f.id, starred: v }); setCounts(r); f.starred = v; if (!v && ctx.view === 'starred') ctx.gone(f); }), more));
-    card.soMenu = fileMenu(f, { onChange: paint, onGone: () => ctx.gone(f) });
-  };
-  paint();
-  const open = (e) => { if (e.composedPath().some((x) => x.localName === 'sav-dropdown' || x.localName === 'sav-favourite-button' || x.classList?.contains('fc-act'))) return; go('#/v/' + f.id); };
-  card.addEventListener('click', open);
-  card.addEventListener('keydown', (e) => { if (e.key === 'Enter' && e.target === card) open(e); });
-  card.repaint = paint;
-  return card;
-}
-
-/** The list of files of a place: recent | starred | search. */
-export async function filesScreen(root, view, words = '') {
-  const p = prefs();
-  const title = view === 'starred' ? t('nav_starred') : view === 'search' ? t('search_for', { q: words }) : t('nav_recent');
+/** The list of a place: mine | recent | starred | trash. */
+export async function filesScreen(root, view = 'mine') {
+  if (!VIEWS[view]) view = 'mine';
+  const title = t(VIEWS[view][0]);
   document.title = title + ' – SavPdfs';
-  const main = frame(root, view === 'search' ? 'search' : view, h('div.wait', h('sav-spinner')));
-  let files = [];
-  if (view === 'search') {
-    const [a, b] = await Promise.all([api('pdf.files', null, { view: 'recent' }), api('pdf.files', null, { view: 'starred' })]);
-    const seen = new Set(), w = words.toLocaleLowerCase();
-    files = [...a.files, ...b.files].filter((f) => !seen.has(f.id) && seen.add(f.id) && f.name.toLocaleLowerCase().includes(w));
-    setCounts(b);
-  } else {
-    const r = await api('pdf.files', null, { view });
-    files = r.files;
-    setCounts(r);
-  }
-  // which are kept on this device (they open with a press, also offline)
-  const here = new Set(await hasKept(files.map((f) => f.key)));
-  for (const f of files) f.kept = here.has(f.key);
+  let term = S.homeQ || '', mode = prefs().view || 'grid', sort = prefs().sort && SORT[prefs().sort] ? prefs().sort : 'opened', files = [];
+  const main = frame(root, view, h('div.wait', h('sav-spinner', { style: 'font-size:2rem' })));
+  const r = await api('pdf.files', null, { view });
+  files = r.files;
+  setCounts(r);
+  // the file of SavDrive of each one, as far as this browser knows (the viewer tells the account when it keeps one)
+  for (const f of files) if (!f.driveId) f.driveId = linkedDriveId(f.key);
 
-  const grid = h('div.fgrid');
-  const ctx = { view, gone: (f) => { files = files.filter((x) => x !== f); draw(); } };
-  const sortBtn = dropBtn('arrow-down-wide-narrow', t('sort'), () => SORTS.map(([k, l]) => [k === (prefs().sort || 'opened') ? 'check' : null, t(l), () => { setPrefs({ sort: k }).catch(fail); draw(); }]), { text: true, placement: 'bottom-end' });
-  const clearAll = async () => {
-    if (!(await confirm(t('clear_q'), t('clear_t'), t('clear_all')))) return;
-    const r = await api('pdf.clear', {});
-    setCounts(r);
-    toast(t('cleared'), 'success');
-    go('#/');
-  };
-  const menu = view === 'recent' && files.length ? dropBtn('ellipsis-vertical', t('more'), [['x', t('clear_all'), clearAll, { danger: true }], ['settings', t('recents_settings'), () => go('#/settings/recents')]], { placement: 'bottom-end' }) : null;
-  function draw() {
-    const list = sortFiles(files);
-    if (!list.length) {
-      const e = view === 'starred' ? empty('star', t('no_starred'), t('no_starred_t')) : view === 'search' ? empty('search', t('no_results'), t('no_results_t')) : p.recents === false ? empty('clock', t('recents_off'), t('recents_off_t'), h('div.prow', btn(t('recents_on'), { onclick: async () => { await setPrefs({ recents: true }); go('#/'); } }))) : empty('file-text', t('no_recent'), t('no_recent_t'));
-      put(main, head(title), view === 'recent' ? opener(false) : null, e);
-      return;
-    }
-    put(grid, list.map((f) => fileCard(f, ctx)));
-    put(main, head(title, files.length > 1 ? sortBtn : null, menu), view === 'recent' ? opener(true) : null, grid, view === 'recent' && p.recentsExpire ? h('p.muted.small.fnote', icon('clock'), ' ', t('expire_note', { d: t('exp_' + p.recentsExpire) })) : null);
+  const reload = async () => { const x = await api('pdf.files', null, { view }); files = x.files; for (const f of files) if (!f.driveId) f.driveId = linkedDriveId(f.key); setCounts(x); draw(); };
+  const stop = (n) => { n.addEventListener('click', (e) => e.stopPropagation()); n.addEventListener('keydown', (e) => e.stopPropagation()); return n; };
+
+  // ------------------------------------------------------------- what can be done to one PDF
+  async function rename(f) {
+    const base = f.name.replace(/\.pdf$/i, '');
+    const n = await ask(t('rename'), t('file_name'), base, t('rename'));
+    if (!n || n === base) return;
+    const name = pdfName(n);
+    const x = await api('pdf.update', { id: f.id, name });
+    setCounts(x);
+    f.name = name;
+    if (f.driveId) driveRename(f.driveId, name).catch(() => toast(t('drive_not_synced'), 'neutral'));
+    draw();
   }
+  async function star(f, on) {
+    const x = await api('pdf.update', { id: f.id, starred: on });
+    setCounts(x);
+    f.starred = on;
+    if (view === 'starred' && !on) files = files.filter((y) => y !== f);
+    draw();
+  }
+  async function trash(f) {
+    const x = await api('pdf.trash', { ids: [f.id], on: true });
+    setCounts(x);
+    if (f.driveId) driveTrash(f.driveId).catch(() => {});
+    files = files.filter((y) => y !== f);
+    draw();
+    toast(t('moved_trash'), 'neutral', { action: btn(t('undo'), { size: 'sm', appearance: 'ghost', onclick: async () => { const y = await api('pdf.trash', { ids: [f.id], on: false }); setCounts(y); if (f.driveId) driveRestore(f.driveId).catch(() => {}); reload(); } }) });
+  }
+  async function restore(f) {
+    const x = await api('pdf.trash', { ids: [f.id], on: false });
+    setCounts(x);
+    if (f.driveId) driveRestore(f.driveId).catch(() => {});
+    files = files.filter((y) => y !== f);
+    draw();
+    toast(t('restored'), 'success');
+  }
+  async function forever(f) {
+    if (!(await confirm(t('delete_forever'), t('delete_forever_t', { name: f.name }), t('delete_forever')))) return;
+    const x = await api('pdf.delete', { ids: [f.id] });
+    setCounts(x);
+    files = files.filter((y) => y !== f);
+    draw();
+  }
+  async function emptyTrash() {
+    if (!(await confirm(t('empty_trash'), t('empty_trash_t', { n: files.length }), t('delete_forever')))) return;
+    const x = await api('pdf.empty_trash', {});
+    setCounts(x);
+    files = [];
+    draw();
+  }
+  async function save(f) {
+    const b = await bytesOf(f);
+    if (!b) { toast(t('err_cannot_open'), 'danger'); return; }
+    download(new Blob([b], { type: 'application/pdf' }), pdfName(f.name));
+  }
+  const open = async (f) => {
+    if (f.trashed) { if (await confirm(t('in_trash'), t('in_trash_t'), t('restore'), false)) await restore(f); return; }
+    go('#/v/' + f.id);
+  };
+  function cardMenu(f) {
+    if (f.trashed) return [['rotate-ccw', t('restore'), () => restore(f)], '-', ['trash', t('delete_forever'), () => forever(f), { danger: true }]];
+    return [['book-open', t('open'), () => open(f)], ['pencil', t('rename'), () => rename(f)], ['star', t(f.starred ? 'unstar' : 'star_add'), () => star(f, !f.starred)], ['download', t('download'), () => save(f)],
+      f.driveId ? ['hard-drive', t('show_drive'), () => showInDrive(f.driveId)] : null, '-', ['trash', t('to_trash'), () => trash(f), { danger: true }]];
+  }
+
+  // ------------------------------------------------------------- the cards
+  const thumb = (f) => {
+    const src = thumbUrl(f);
+    return h('div.cthumb', src ? h('img.pthumb', { src, alt: '', loading: 'lazy', onerror: (e) => e.target.replaceWith(h('div.nopv', icon('file-text'))) }) : h('div.nopv', icon('file-text')),
+      f.pages > 1 && f.page > 1 && !f.trashed ? h('div.cprog', { title: t('page_of', { n: f.page, total: f.pages }) }, h('i', { style: `width:${Math.round((f.page / f.pages) * 100)}%` })) : null);
+  };
+  // the favourite button of SavComponents, as in SavDocuments and SavPresentations: the star fills when it is on
+  const starBtn = (f) => {
+    if (f.trashed) return null;
+    const b = stop(h('sav-favourite-button.starb', { icon: 'star', appearance: 'ghost', size: 'sm', label: t('nav_starred'), pressed: !!f.starred, class: f.starred ? 'on' : '' }));
+    b.addEventListener('change', (e) => { const on = !!e.detail?.pressed; b.classList.toggle('on', on); star(f, on).catch((x) => { fail(x); draw(); }); });
+    return b;
+  };
+  const more = (f) => stop(drop(h('sav-button', { icon: 'ellipsis-vertical', label: t('more'), appearance: 'ghost', variant: 'neutral', size: 'sm', square: true }), () => cardMenu(f), { placement: 'bottom-end', label: f.name }));
+  function card(f) {
+    const c = tile(f.name, (e) => { if (!e.target.closest?.('sav-dropdown, .starb')) open(f); }, { class: 'card', 'data-id': f.id }, thumb(f), h('div.cinfo', h('div', h('b', { title: f.name }, f.name), h('small', { title: day(f.opened) }, info(f, view))), starBtn(f), more(f)));
+    c.soMenu = () => cardMenu(f); // the right click: the same menu
+    return c;
+  }
+
+  // ------------------------------------------------------------- the page
+  function draw() {
+    let list = term ? files.filter((f) => f.name.toLocaleLowerCase().includes(term)) : files;
+    list = view === 'recent' ? [...list].sort(SORT.opened) : [...list].sort(SORT[sort] || SORT.opened);
+    const sortMenu = view === 'recent' || view === 'trash' ? null : drop(h('sav-button', { appearance: 'ghost', variant: 'neutral', size: 'sm', caret: true }, t('sort_' + sort)), () => Object.keys(SORT).map((k) => [null, t('sort_' + k), () => { sort = k; setPrefs({ sort: k }).catch(() => {}); draw(); }, { check: sort === k }]), { placement: 'bottom-end' });
+    const viewBtn = iconBtn(mode === 'grid' ? 'list' : 'layout-grid', t(mode === 'grid' ? 'view_list' : 'view_grid'), () => { mode = mode === 'grid' ? 'list' : 'grid'; setPrefs({ view: mode }).catch(() => {}); draw(); });
+    const head = h('div.hhead', h('h1', term ? t('search') : title), h('div.spacer'), sortMenu, viewBtn,
+      view === 'trash' ? (files.length ? btn(t('empty_trash'), { size: 'sm', variant: 'danger', appearance: 'outline', onclick: () => emptyTrash() }) : null)
+        : btn(t('open_file'), { size: 'sm', icon: 'file-up', appearance: 'outline', variant: 'neutral', onclick: () => openDevice() }));
+    const body = [];
+    if (view === 'trash' && !term) body.push(h('p.muted.small.tnote', t('trash_note')));
+    if (list.length) body.push(h(mode === 'grid' ? 'div.grid' : 'div.rows', list.map(card)));
+    else if (term) body.push(empty('search', t('empty_search'), ''));
+    else if (view === 'trash') body.push(empty('trash', t('trash_is_empty'), ''));
+    else if (view === 'starred') body.push(empty('star', t('no_starred'), t('no_starred_t')));
+    else body.push(empty('file-text', t('empty_pdfs'), t('empty_pdfs_t'), h('div.prow.wrap.center', primary(t('open_file'), { icon: 'file-up', onclick: () => openDevice() }), window.SavOffice?.pickDrive ? btn(t('open_drive'), { icon: 'hard-drive', onclick: () => openDrive() }) : null, btn(t('new_blank'), { icon: 'file-plus', appearance: 'ghost', onclick: () => newBlank() }))));
+    put(main, head, body);
+    commands([t('new'), [['file-up', t('open_device'), () => openDevice()], window.SavOffice?.pickDrive ? ['hard-drive', t('open_drive'), () => openDrive()] : null, ['file-plus', t('new_blank'), () => newBlank()], ['images', t('new_images'), () => fromImages()]]],
+      [t('home'), [...Object.keys(VIEWS).map((v) => [VIEWS[v][1], t(VIEWS[v][0]), v === 'mine' ? '#/' : '#/' + v]), ['bookmark', t('nav_bookmarks'), '#/bookmarks']]],
+      [t('nav_mine'), files.filter((f) => !f.trashed).slice(0, 80).map((f) => ['file-text', f.name, () => go('#/v/' + f.id)])]);
+  }
+  // the search of the bar filters the list
+  const onSearch = () => { if (!main.isConnected) { removeEventListener('pdf-search', onSearch); return; } term = (S.homeQ || '').trim().toLocaleLowerCase(); draw(); };
+  addEventListener('pdf-search', onSearch);
+  term = term.trim().toLocaleLowerCase();
   draw();
-  commands([t('nav_recent'), [['file-up', t('open_device'), () => openDevice()], window.SavOffice?.pickDrive ? ['hard-drive', t('open_drive'), () => openDrive()] : null, ['file-plus', t('new_blank'), () => newBlank()], ['images', t('new_images'), () => fromImages()], view === 'recent' && files.length ? ['x', t('clear_all'), clearAll] : null]]);
+  return () => removeEventListener('pdf-search', onSearch);
 }
 
 /** Every bookmark, grouped by file: a press opens the file at that page. */
 export async function bookmarksScreen(root) {
   document.title = t('nav_bookmarks') + ' – SavPdfs';
-  const main = frame(root, 'bookmarks', h('div.wait', h('sav-spinner')));
+  const main = frame(root, 'bookmarks', h('div.wait', h('sav-spinner', { style: 'font-size:2rem' })));
   const r = await api('pdf.bookmarks');
-  let list = r.bookmarks;
+  let list = r.bookmarks, term = (S.homeQ || '').trim().toLocaleLowerCase();
   const draw = () => {
-    if (!list.length) { put(main, head(t('nav_bookmarks')), empty('bookmark', t('no_bookmarks'), t('no_bookmarks_t'))); return; }
+    const shown = term ? list.filter((b) => (b.name + ' ' + (b.label || '')).toLocaleLowerCase().includes(term)) : list;
+    const head = h('div.hhead', h('h1', t('nav_bookmarks')));
+    if (!shown.length) { put(main, head, term ? empty('search', t('empty_search'), '') : empty('bookmark', t('no_bookmarks'), t('no_bookmarks_t'))); return; }
     const groups = new Map();
-    for (const b of list) { if (!groups.has(b.file)) groups.set(b.file, { name: b.name, pages: b.pages, items: [] }); groups.get(b.file).items.push(b); }
-    put(main, head(t('nav_bookmarks')), h('div.bmlist', [...groups].map(([fid, g]) => h('section.bmgroup', h('h2.bmfile', icon('file-text'), h('a', { href: '#/v/' + fid }, g.name)),
+    for (const b of shown) { if (!groups.has(b.file)) groups.set(b.file, { name: b.name, pages: b.pages, items: [] }); groups.get(b.file).items.push(b); }
+    put(main, head, h('div.bmlist', [...groups].map(([fid, g]) => h('section.bmgroup', h('h2.bmfile', icon('file-text'), h('a', { href: '#/v/' + fid }, g.name)),
       h('div.bmrows', g.items.sort((a, b) => a.page - b.page).map((b) => h('div.bmrow', h('a.bmgo', { href: `#/v/${fid}?p=${b.page}` }, icon('bookmark'), h('b', t('page_n', { n: b.page })), b.label ? h('span.muted', b.label) : null, h('small.muted', when(b.created))),
         iconBtn('trash', t('delete'), async () => { const x = await api('pdf.bm.delete', { id: b.id }); setCounts(x); list = list.filter((y) => y.id !== b.id); draw(); }))))))));
   };
+  const onSearch = () => { if (!main.isConnected) { removeEventListener('pdf-search', onSearch); return; } term = (S.homeQ || '').trim().toLocaleLowerCase(); draw(); };
+  addEventListener('pdf-search', onSearch);
   draw();
   commands();
+  return () => removeEventListener('pdf-search', onSearch);
 }
-

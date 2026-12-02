@@ -805,6 +805,7 @@ export async function openWriter(root, pid, opt = {}) {
       const make = { pdf: () => pdfFile().catch((e) => { console.warn(e); n.remove(); toast(t('pdf_hint'), 'neutral'); printDoc(); return null; }), savdoc: () => toSavdoc(b), docx: async () => (await import('./docx.js')).toDocx(b), odt: async () => (await import('./odf.js')).toOdt(b), doc: async () => (await import('./odf.js')).toDoc(b), html: () => toHtml(b), epub: () => toEpub(b), md: () => toMarkdown(b), txt: () => toText(b) };
       const out = await make[kind]();
       if (out) download(out, fileName(b.title, kind));
+      if (out && kind === 'pdf') window.SavOffice?.pdfMade?.(out, fileName(b.title, kind)); // «Open in SavPdfs»
     } finally { n.remove(); }
   }
   /** The pages exactly as on screen, ready to be printed or written as PDF; end() takes them away. */

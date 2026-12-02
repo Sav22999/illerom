@@ -1,13 +1,13 @@
 /** Settings: a page of its own, one section at a time chosen on the side (vertical tabs), as in the other apps of SavOffice. */
 import { btn, confirm, dialog, fail, h, mobile, put, select, toast } from './ui.js';
 import { getLang, setLang, t } from './i18n.js';
-import { S, api, bytes, setCounts } from './store.js';
+import { S, api } from './store.js';
 import { brand, credit, go, prefs, setPrefs, setUser, signOut, userMenu } from './account.js';
 import { download } from './files.js';
-import { forgetAll, keptList } from './offline.js';
+import { forgetAll } from './offline.js';
 
-/** What a reset puts back (the settings of the viewer, of the night and of the recent files). */
-const DEFAULTS = { defDir: 'ttb', defZoom: 'auto', defSingle: false, defFull: false, barPos: 'top', autoHide: true, dark: 'off', darkFrom: '21:00', darkTo: '07:00', warm: 'off', warmFrom: '21:00', warmTo: '07:00', warmLevel: 30, recents: true, sort: 'opened', recentsExpire: 0, keepLocal: true, localMB: 500 };
+/** What a reset puts back (the settings of the viewer, of the night and of the PDFs). */
+const DEFAULTS = { defDir: 'ttb', defZoom: 'auto', defSingle: false, defFull: false, barPos: 'top', autoHide: true, dark: 'off', darkFrom: '21:00', darkTo: '07:00', warm: 'off', warmFrom: '21:00', warmTo: '07:00', warmLevel: 30, autoDrive: true };
 const tz = () => { try { return Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC'; } catch { return 'UTC'; } };
 
 export function settingsScreen(root, want = '') {
@@ -69,17 +69,10 @@ export function settingsScreen(root, want = '') {
     row(t('night_light'), t('night_light_t'), h('div.ostack', warmMode, warmHours)),
     row(t('warm_level'), t('warm_level_t'), level));
 
-  // ---------------------------------------------------------------- recent files and the copies on this device
-  const used = h('small', '…');
-  keptList().then((l) => { used.textContent = t('kept_info', { n: l.length, size: bytes(l.reduce((a, x) => a + (x.size || 0), 0)) }); });
-  const recents = () => section(t('g_recents'), t('g_recents_t'),
-    sw('recents', t('recents_keep'), t('recents_keep_t')),
-    pick('sort', t('sort'), t('sort_t'), [['opened', t('sort_opened')], ['old', t('sort_old')], ['added', t('sort_added')], ['az', t('sort_az')], ['za', t('sort_za')]]),
-    pick('recentsExpire', t('expire'), t('expire_t'), [['0', t('exp_0')], ['7', t('exp_7')], ['30', t('exp_30')], ['90', t('exp_90')], ['180', t('exp_180')], ['365', t('exp_365')]]),
-    row(t('clear_all'), t('clear_all_t'), btn(t('clear_all'), { icon: 'x', size: 'sm', variant: 'danger', appearance: 'soft', onclick: async () => { if (!(await confirm(t('clear_q'), t('clear_t'), t('clear_all')))) return; const r = await api('pdf.clear', {}); setCounts(r); toast(t('cleared'), 'success'); } })),
-    sw('keepLocal', t('keep_local'), t('keep_local_t')),
-    pick('localMB', t('local_room'), t('local_room_t'), [100, 250, 500, 1000, 2000].map((v) => [String(v), v >= 1000 ? v / 1000 + ' GB' : v + ' MB'])),
-    row(t('local_forget'), used, small(t('local_forget_btn'), { icon: 'smartphone', onclick: async () => { if (!(await confirm(t('local_forget_q'), t('local_forget_t'), t('delete')))) return; await forgetAll(); used.textContent = t('kept_info', { n: 0, size: bytes(0) }); toast(t('forgot_device'), 'success'); } })));
+  // ---------------------------------------------------------------- your PDFs: they live in SavDrive
+  const files = () => section(t('g_files'), t('g_files_t'),
+    sw('autoDrive', t('auto_drive'), t('auto_drive_t')),
+    row(t('drive_folder'), t('drive_folder_t'), small(t('open_in_drive'), { icon: 'hard-drive', onclick: () => window.open('../savdrive/', '_blank', 'noopener') })));
 
   // ---------------------------------------------------------------- look and language
   const lookApp = () => {
@@ -97,8 +90,8 @@ export function settingsScreen(root, want = '') {
     row(t('export_data'), t('export_data_t'), small(t('export_data'), { icon: 'download', onclick: async () => { try { const r = await fetch('api/?r=auth.export', { cache: 'no-store' }); if (!r.ok) throw Object.assign(new Error(), { code: 'server' }); download(await r.blob(), 'savpdfs-data.json'); } catch (e) { fail(Object.assign(e, { code: e.code || 'network' })); } } })),
     row(t('delete_account'), t('delete_account_short'), btn(t('delete_account'), { icon: 'trash', variant: 'danger', appearance: 'soft', size: 'sm', onclick: del })));
 
-  const SECTIONS = [['account', 'user', t('g_account'), account], ['viewer', 'book-open', t('g_viewer'), viewer], ['night', 'moon', t('g_night'), night], ['recents', 'clock', t('g_recents'), recents], ['look', 'palette', t('look_app'), lookApp], ['data', 'shield', t('your_data'), data]];
-  const tabs = h('sav-tabs.otabs', { placement: mobile() ? null : 'start', active: SECTIONS.some((s) => s[0] === want) ? want : 'account' }, SECTIONS.map(([k, ic, label, body]) => h('sav-tab', { name: k, label, icon: ic }, body())));
+  const SECTIONS = [['account', 'user', t('g_account'), account], ['viewer', 'book-open', t('g_viewer'), viewer], ['night', 'moon', t('g_night'), night], ['files', 'hard-drive', t('g_files'), files], ['look', 'palette', t('look_app'), lookApp], ['data', 'shield', t('your_data'), data]];
+  const tabs = h('sav-tabs.otabs', { placement: mobile() ? null : 'start', active: SECTIONS.some((s) => s[0] === want) ? want : want === 'recents' ? 'files' : 'account' }, SECTIONS.map(([k, ic, label, body]) => h('sav-tab', { name: k, label, icon: ic }, body())));
   tabs.addEventListener('sav-tab-show', (e) => history.replaceState(null, '', '#/settings/' + e.detail.name));
 
   put(root, h('div.home.setp', h('header.htop', brand(), h('div.spacer'), userMenu()),

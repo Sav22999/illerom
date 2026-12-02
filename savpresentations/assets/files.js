@@ -43,7 +43,7 @@ export function downloadMenu(ed) {
   const card = (kind, ic, label) => { const b = tile(label, async () => {
     if (b.classList.contains('busy')) return;
     b.classList.add('busy');
-    try { await saveBlob(await build(ed.deck, ed.ctx, kind, () => {}), fileName(ed.deck.title, kind)); ok(t('downloaded')); dlg.close(true); } catch (x) { oops(x); }
+    try { const out = await build(ed.deck, ed.ctx, kind, () => {}); await saveBlob(out, fileName(ed.deck.title, kind)); dlg.close(true); if (kind === 'pdf' && window.SavOffice?.pdfMade) window.SavOffice.pdfMade(out, fileName(ed.deck.title, kind)); else ok(t('downloaded')); } catch (x) { oops(x); } // a PDF: «Open in SavPdfs»
     b.classList.remove('busy');
   }, { class: 'dl' }, icon(ic), h('b', label), h('small', t('dl_' + kind))); return b; };
   return dialog(t('download'), h('div.dls', card('pdf', 'file-text', 'PDF'), card('pptx', 'presentation', 'PowerPoint (.pptx)'), card('odp', 'file-chart-column', 'OpenDocument (.odp)'), card('savpre', 'file-box', 'SavPresentations (.savpre)')), [], { width: '34rem', ref: (d) => (dlg = d) });

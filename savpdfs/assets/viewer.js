@@ -10,15 +10,20 @@
  * night light, each on, off or by itself at the hours of the settings. The bar hides while reading and comes back with a
  * tap, the pointer near it or a key.
  * Where the reading got to and how the document is shown (scroll, zoom, one page) are kept in the account: it opens again
- * there, on every device. The edit mode (edit.js) works on the same screen.
+ * there, on every device. The edit mode (edit.js) works on the same screen. The fields of a form are filled on the page
+ * (forms.js) and written into the PDF when it is saved. The bar is customised (⋮ → Customise the bars: bars.js).
  */
-import { btn, confirm, copyText, dialog, drop, dropBtn, empty, errText, fail, h, icon, iconBtn, mobile, primary, put, toast, unToast } from './ui.js';
+import { btn, confirm, copyText, dialog, drop, dropBtn, empty, errText, fail, favBtn, h, icon, iconBtn, mobile, primary, put, toast, unToast } from './ui.js';
 import { t } from './i18n.js';
 import { S, api, setCounts } from './store.js';
-import { appsButton, commands, go, prefs, setPrefs, userMenu } from './account.js';
+import { appsButton, commands, go, prefs, setPrefs, showShortcuts, userMenu } from './account.js';
 import { bytesOf, download, openFile, pdfName, pickFiles, savpdfName, toSavpdf } from './files.js';
 import { CSS_UNITS, openDoc, pageCanvas, pdfjs, thumbOf } from './engine.js';
-import { keep } from './offline.js';
+import { ROOM, keep } from './offline.js';
+import { driveRename, linkedDriveId } from './drive.js';
+import { VIEW_DEF, VIEW_ITEMS, barEl, barList, canCustomise, customiseLabel, toolsDialog } from './bars.js';
+import { filledBytes, flatBytes, formInfo, formLayer } from './forms.js';
+import { setupNotes } from './notes.js';
 
 const ZOOMS = [10, 25, 33, 50, 67, 75, 80, 90, 100, 110, 125, 150, 175, 200, 250, 300, 400, 500];
 const GAP = 12;                // between the pages (CSS pixels)
@@ -48,14 +53,10 @@ function askPassword(name, wrong) {
   });
 }
 
-/** The page of a PDF that is not kept on this device and not in SavDrive: it is asked for again. */
+/** A PDF of the account that cannot be read now (its file of SavDrive is gone, or there is no connection): said plainly. */
 function missingScreen(root, f) {
-  const pick = async () => {
-    const [x] = await pickFiles();
-    if (x) await openFile(x);
-  };
   put(root, h('div.home.setp', h('header.htop', h('a.brand', { href: '#/' }, h('img', { src: 'icons/favicon.svg', width: 38, height: 38, alt: '' }), h('span', 'Sav', h('b', 'Pdfs'))), h('div.spacer'), userMenu()),
-    h('main.wait', empty('smartphone', t('not_here_title', { name: f.name }), t('not_here_long'), h('div.prow.wrap.center', primary(t('choose_again'), { icon: 'file-up', onclick: pick }), window.SavOffice?.pickDrive ? btn(t('open_drive'), { icon: 'hard-drive', onclick: async () => { const [x] = await window.SavOffice.pickDrive({ ext: ['pdf'], title: t('open_drive') }); if (x) await openFile(x, { from: 'drive' }); } }) : null, btn(t('home'), { href: '#/', appearance: 'ghost' }))))));
+    h('main.wait', empty('file-x', t('cannot_open_title', { name: f.name }), t('cannot_open_t'), h('div.prow.wrap.center', primary(t('retry'), { icon: 'refresh-cw', onclick: () => dispatchEvent(new HashChangeEvent('hashchange')) }), btn(t('home'), { href: '#/', appearance: 'ghost' }))))));
   document.title = f.name + ' – SavPdfs';
 }
 
@@ -106,23 +107,65 @@ export async function viewerScreen(root, id) {
   const zoomBtn = drop(h('sav-button', { appearance: 'ghost', variant: 'neutral', size: 'sm', caret: true, label: t('zoom'), class: 'vzb' }, zoomLbl), () => [
     [V.zoom === 'auto' ? 'check' : null, t('z_auto'), () => zoomTo('auto')], [V.zoom === 'width' ? 'check' : null, t('z_width'), () => zoomTo('width'), { kbd: 'Mod+0' }], [V.zoom === 'page' ? 'check' : null, t('z_page'), () => zoomTo('page')], '-',
     ...[50, 75, 100, 125, 150, 200, 300, 400].map((z) => [V.zoom === z ? 'check' : null, z + '%', () => zoomTo(z)]), ['sliders-horizontal', t('z_other'), () => zoomDialog()]], { placement: 'bottom', label: t('zoom') });
-  const bmBtn = iconBtn('bookmark', t('bookmark_page'), () => toggleBookmark(), { kbd: 'Mod+D' });
+  // the bookmark of the page and the star of the PDF: the favourite button of SavComponents, as in the other apps
+  const bmBtn = favBtn(false, async () => { try { await toggleBookmark(); } finally { paintBookmark(); } }, { icon: 'bookmark', label: t('bookmark_page'), tips: [t('bookmark_add'), t('bookmark_remove')], kbd: 'Mod+D' });
+  const starBtn = favBtn(!!file?.starred, (on) => setStar(on), { label: t('star') });
   const findBtn = iconBtn('search', t('find'), () => openFind(), { kbd: 'Mod+F' });
   const sideBtn = iconBtn('panel-left', t('side'), () => toggleSide(), {});
   const editBtn = btn(h('span.lbl', t('edit')), { icon: 'square-pen', size: 'sm', appearance: 'outline', label: t('edit'), class: 'vedb', onclick: () => startEdit() });
   const moreBtn = dropBtn('ellipsis-vertical', t('more'), () => moreItems(), { caret: false, placement: 'bottom-end' });
-  const title = h('div.vtitle', { title: name }, h('b', name), V.dirty ? h('small', t('unsaved')) : null);
-  const bar = h('header.vbar',
-    h('div.vgrp', iconBtn('arrow-left', t('back'), () => go('#/')), h('a.vbrand', { href: '#/', title: 'SavPdfs' }, h('img', { src: 'icons/favicon.svg', width: 26, height: 26, alt: 'SavPdfs' })), title),
-    h('div.vgrp.vmid', sideBtn, iconBtn('chevron-up', t('prev_page'), () => step(-1), { class: 'vprev' }), h('div.vpage', pageIn, pageOf), pageBtn, iconBtn('chevron-down', t('next_page'), () => step(1), { class: 'vnext' }), h('span.vsep'),
-      iconBtn('zoom-out', t('zoom_out'), () => zoomStep(-1), { kbd: '-', class: 'vzo' }), zoomBtn, iconBtn('zoom-in', t('zoom_in'), () => zoomStep(1), { kbd: '+', class: 'vzi' })),
-    h('div.vgrp.vend', findBtn, bmBtn, editBtn, moreBtn, h('div.vacct', S.user ? userMenu() : appsButton())));
+  // the name of the PDF: renamed by writing in it, as the title of the other editors of SavOffice (its file of SavDrive too)
+  const nameIn = h('sav-input.dtitle', { value: name.replace(/\.pdf$/i, ''), maxlength: 200, readonly: !file || null, size: 'sm', 'aria-label': t('rename'), spellcheck: 'false', title: name });
+  nameIn.addEventListener('keydown', (e) => { e.stopPropagation(); if (e.key === 'Enter') { e.preventDefault(); nameIn.blur(); scroller.focus({ preventScroll: true }); } if (e.key === 'Escape') { nameIn.value = V.name.replace(/\.pdf$/i, ''); nameIn.blur(); } });
+  nameIn.addEventListener('change', () => renameTo(nameIn.value));
+  /**
+   * Under the name, as in SavDocuments and the other editors: saved (cloud-check) · saving… (refresh-cw) · not saved
+   * (cloud-off: the save failed, or the edit mode not ended yet) · only on this device (hard-drive: without the account).
+   */
+  const status = h('span.status', { role: 'status' });
+  const note = (k) => {
+    V.note = k;
+    const s = k || (V.file ? 'saved' : 'local');
+    status.dataset.s = s;
+    put(status, icon({ saved: 'cloud-check', saving: 'refresh-cw', unsaved: 'cloud-off', local: 'hard-drive' }[s]), h('span', t({ saved: 'saved', saving: 'saving', unsaved: 'unsaved', local: 'local_note' }[s])));
+  };
+  note(null);
+  const title = h('div.vtitle', nameIn, status);
+  // the fields of a form filled: saved from here (in the edit mode its bar has its own Save)
+  const formSave = drop(h('sav-button', { icon: 'save', size: 'sm', variant: 'primary', appearance: 'solid', caret: true, class: 'vfsave', hidden: true }, h('span.lbl', t('save'))), () => formSaveItems(), { placement: 'bottom-end', label: t('save') });
+  const bar = h('header.vbar');
+  const barLeft = h('div.vgrp', iconBtn('arrow-left', t('back'), () => go('#/')), h('a.vbrand', { href: '#/', title: 'SavPdfs' }, h('img', { src: 'icons/favicon.svg', width: 26, height: 26, alt: 'SavPdfs' })), title);
+  const barAcct = h('div.vacct', S.user ? userMenu() : appsButton());
+  // what the bar can hold (⋮ → Customise the bars): the back arrow, the logo, the name, ⋮ and the account always stay
+  const VB = { side: sideBtn, prev: iconBtn('chevron-up', t('prev_page'), () => step(-1), { class: 'vprev' }), page: [h('div.vpage', pageIn, pageOf), pageBtn], next: iconBtn('chevron-down', t('next_page'), () => step(1), { class: 'vnext' }),
+    zoomout: iconBtn('zoom-out', t('zoom_out'), () => zoomStep(-1), { kbd: '-', class: 'vzo' }), zoom: zoomBtn, zoomin: iconBtn('zoom-in', t('zoom_in'), () => zoomStep(1), { kbd: '+', class: 'vzi' }), find: findBtn, star: file ? starBtn : null /* without the account there are no favourites */, bookmark: bmBtn, edit: editBtn };
+  /** The bar: what comes before the first adaptive space in the middle, the rest at the end (before ⋮ and the account). */
+  function layoutBar() {
+    const list = barList('title', VIEW_DEF, VIEW_ITEMS()), cut = list.indexOf('~');
+    const mid = cut < 0 ? [] : list.slice(0, cut), end = cut < 0 ? list : list.slice(cut + 1);
+    put(bar, barLeft, h('div.vgrp.vmid', mid.map((k) => barEl(k, VB))), h('div.vgrp.vend', end.map((k) => barEl(k, VB)), formSave, moreBtn, barAcct));
+  }
+  layoutBar();
+  const customise = () => toolsDialog(() => { layoutBar(); paintDir(); V.ed?.layoutBar?.(); });
+  window.SavOffice?.bars?.attach?.({ title: bar }, () => customise());
   // the bar of the search: words, n / total, previous and next, case and whole words
   const fq = h('sav-input.vfq', { type: 'search', size: 'sm', placeholder: t('find_ph'), clearable: true, 'aria-label': t('find') }, icon('search', { slot: 'prefix' }));
   const fcount = h('span.vfc');
   const fcase = h('sav-button', { size: 'sm', appearance: 'ghost', variant: 'neutral', title: t('match_case'), 'aria-pressed': 'false', class: 'vft' }, 'Aa');
   const fword = h('sav-button', { size: 'sm', appearance: 'ghost', variant: 'neutral', title: t('whole_words'), 'aria-pressed': 'false', class: 'vft' }, h('span.ww', 'ab'));
   const find = h('div.vfind', { hidden: true }, fq, fcount, iconBtn('chevron-up', t('find_prev'), () => findStep(-1), { kbd: 'Shift+Enter' }), iconBtn('chevron-down', t('find_next'), () => findStep(1), { kbd: 'Enter' }), fcase, fword, iconBtn('x', t('close'), () => closeFind(), { kbd: 'Esc' }));
+
+  // ------------------------------------------------------------- the menus (⋮ → «Show the menus»)
+  // The grouped view of the bars, as in every app of SavOffice (SavOffice.bars.ribbon, the same choice for all of them in
+  // this browser): File · Edit · Tools · View · More under the bar of the file; the bar of the edit mode is the Tools tab.
+  // While not editing, Tools holds the button that starts it (this line is hidden in the classic view).
+  const idleEdit = () => { put(edbar, h('div.vedidle', btn(t('edit'), { size: 'sm', icon: 'square-pen', appearance: 'outline', variant: 'neutral', onclick: () => startEdit() }), h('small.muted', t('edit_hint_menus')))); edbar.classList.add('idle'); edbar.hidden = false; };
+  const RB = window.SavOffice?.bars;
+  const rbFile = () => { const drive = window.SavOffice?.driveItem?.(true); return [['download', t('download'), () => saveOut()], ['package', t('save_savpdf'), () => saveSavpdf()], ['share-2', t('share'), () => share()], ['printer', t('print'), () => printDoc()], drive ? ['cloud-upload', drive.label, drive.run] : null, V.formInfo?.has ? ['stamp', t('save_flat'), () => downloadFlat()] : null, '-', ['info', t('properties'), () => info()], ['folder-open', t('back'), () => go('#/')]]; };
+  const rbEdit = () => [V.editing ? null : ['square-pen', t('edit'), () => startEdit()], ['search', t('find'), () => openFind()], V.file ? ['star', t(V.file.starred ? 'unstar' : 'star_add'), () => starBtn.button.toggle()] : null, ['bookmark', t(isMarked() ? 'bookmark_remove' : 'bookmark_add'), () => bmBtn.button.toggle()], ['file-text', t('page_text'), () => pageTextDialog()]];
+  const rbView = () => { const n = nightNow(), dark = nightOver.dark ?? n.dark, wm = nightOver.warm ?? n.warm; return [['panel-left', t('side'), () => toggleSide()], '-', ...[['ttb', 'arrow-down', 'dir_ttb'], ['btt', 'arrow-up', 'dir_btt'], ['ltr', 'arrow-right', 'dir_ltr'], ['rtl', 'arrow-left', 'dir_rtl']].map(([d, ic, l]) => [V.dir === d ? 'check' : ic, t(l), () => { setDir(d); rb?.refresh(); }]), [V.single ? 'check' : 'file', t('single_page'), () => { setSingle(!V.single); rb?.refresh(); }], '-', ['move-horizontal', t('z_width'), () => zoomTo('width')], ['scan', t('z_page'), () => zoomTo('page')], '-', [dark ? 'check' : 'moon', t('dark_pages'), () => { nightOver.dark = !dark; applyNight(); rb?.refresh(); }], [wm ? 'check' : 'sun-moon', t('night_light'), () => { nightOver.warm = !wm; applyNight(); rb?.refresh(); }], canFull ? ['maximize', t('full_screen'), () => toggleFull()] : null]; };
+  const rbMore = () => [['chevron-first', t('first_page'), () => goTo(1)], ['chevron-last', t('last_page'), () => goTo(V.n)], ['list-ordered', t('go_page'), () => goDialog()], '-', canCustomise() ? ['settings-2', customiseLabel(), () => customise()] : null, ['settings', t('settings'), () => go('#/settings/viewer')]];
+  let rb = null;
   const edbar = h('div.vedit', { hidden: true });
   const top = h('div.vtop', bar, find, edbar);
   const body = h('div.vbody', side, scroller);
@@ -209,7 +252,7 @@ export async function viewerScreen(root, id) {
     const c = h('canvas.pg-c');
     c.width = Math.max(1, Math.floor(vp.width));
     c.height = Math.max(1, Math.floor(vp.height));
-    const task = page.render({ canvasContext: c.getContext('2d', { alpha: false }), viewport: vp, annotationMode: L.AnnotationMode.ENABLE });
+    const task = page.render({ canvasContext: c.getContext('2d', { alpha: false }), viewport: vp, annotationMode: V.editing ? L.AnnotationMode.ENABLE : L.AnnotationMode.ENABLE_FORMS });
     const scale = V.scale;
     V.drawn.set(n, { scale, task });
     try { await task.promise; } catch (e) { if (e?.name === 'RenderingCancelledException') return; V.drawn.delete(n); throw e; }
@@ -257,13 +300,17 @@ export async function viewerScreen(root, id) {
     V.layers.set(n, layer);
     await layer.render();
     div.append(h('div.endOfContent'));
-    div.addEventListener('mousedown', () => div.classList.add('selecting'));
-    addEventListener('mouseup', () => div.classList.remove('selecting'), { once: true });
+    // while words are being selected the end of the layer covers the page (the selection does not jump to its end); every
+    // time, not only the first one (the pointer let go anywhere ends it)
+    div.addEventListener('mousedown', () => { div.classList.add('selecting'); addEventListener('pointerup', () => div.classList.remove('selecting'), { once: true }); });
     paintHits(n);
   }
   async function linkLayer(n, page) {
     V.links.add(n);
     const annots = await page.getAnnotations({ intent: 'display' });
+    V.pages[n].querySelector('.linkLayer')?.remove();
+    formLayer(V, L, n, page, annots).catch((e) => console.warn(e));
+    NT?.pageAnnots(n, annots);
     const vp = page.getViewport({ scale: 1 });
     const links = annots.filter((a) => a.subtype === 'Link' && (a.url || a.unsafeUrl || a.dest || a.action));
     if (!links.length) return;
@@ -441,6 +488,8 @@ export async function viewerScreen(root, id) {
   const thumbsPane = h('div.thumbs');
   const outlinePane = h('div.outline');
   const bmPane = h('div.bms');
+  const notesPane = h('div.notes-pane');
+  let NT = null; // highlights, comments and notes on the text (notes.js)
   function buildThumbs() {
     thumbsIO?.disconnect();
     thumbsIO = new IntersectionObserver((list) => {
@@ -499,7 +548,10 @@ export async function viewerScreen(root, id) {
   const tabs = h('sav-tabs.vtabs', { appearance: 'segmented', active: 'thumbs' },
     h('sav-tab', { name: 'thumbs', label: t('thumbs') }, thumbsPane),
     h('sav-tab', { name: 'outline', label: t('outline') }, outlinePane),
-    h('sav-tab', { name: 'bookmarks', label: t('bookmarks') }, bmPane));
+    h('sav-tab', { name: 'bookmarks', label: t('bookmarks') }, bmPane),
+    h('sav-tab', { name: 'notes', label: t('notes_tab') }, notesPane));
+  let notesShown = false;
+  tabs.addEventListener('sav-tab-show', (e) => { notesShown = e.detail?.name === 'notes'; if (notesShown) NT?.refresh(); });
   const sideHead = h('div.vside-h', h('b', t('side')), iconBtn('x', t('close'), () => toggleSide(false)));
   put(side, sideHead, tabs);
   let sideBuilt = false;
@@ -515,7 +567,16 @@ export async function viewerScreen(root, id) {
 
   // ------------------------------------------------------------- bookmarks
   const isMarked = (n = V.page) => V.bookmarks.some((b) => b.page === n);
-  function paintBookmark() { bmBtn.on(isMarked()); bmBtn.button.setAttribute('icon', isMarked() ? 'bookmark-check' : 'bookmark'); }
+  function paintBookmark() { bmBtn.on(isMarked()); }
+  /** The PDF among the favourites (Preferiti) or not, as the star of its card at home. */
+  async function setStar(on) {
+    if (!V.file) return;
+    const r = await api('pdf.update', { id: V.file.id, starred: on });
+    V.file.starred = on;
+    if (r?.file) Object.assign(V.file, r.file);
+    setCounts(r);
+    starBtn.on(on);
+  }
   async function toggleBookmark() {
     if (!V.file) { toast(t('bm_need_account'), 'neutral'); return; }
     const r = isMarked() ? await api('pdf.bm.delete', { file: V.file.id, page: V.page }) : await api('pdf.bm.add', { file: V.file.id, page: V.page });
@@ -635,7 +696,9 @@ export async function viewerScreen(root, id) {
 
   // ------------------------------------------------------------- the bar hides while reading
   let hideTimer = 0;
-  const autoHide = () => prefs().autoHide !== false;
+  // on phones only: on a wide screen the bar always stays (it holds the tools, and there is room for the page)
+  // only phones and tablets (a finger: pointer coarse): with a mouse the bar always stays, also in a narrow window
+  const autoHide = () => mobile() && matchMedia('(pointer: coarse)').matches && prefs().autoHide !== false;
   function showBar(stay) {
     viewer.classList.remove('barhidden');
     clearTimeout(hideTimer);
@@ -659,7 +722,7 @@ export async function viewerScreen(root, id) {
   let tapAt = null;
   scroller.addEventListener('pointerdown', (e) => { tapAt = { x: e.clientX, y: e.clientY, t: Date.now() }; });
   scroller.addEventListener('click', (e) => {
-    if (!tapAt || V.tool || Math.hypot(e.clientX - tapAt.x, e.clientY - tapAt.y) > 8 || Date.now() - tapAt.t > 400 || String(getSelection() || '') || e.target.closest('a')) return;
+    if (!tapAt || V.tool || Math.hypot(e.clientX - tapAt.x, e.clientY - tapAt.y) > 8 || Date.now() - tapAt.t > 400 || String(getSelection() || '') || e.target.closest('a, .annotationLayer section')) return;
     if (!autoHide()) return;
     if (viewer.classList.contains('barhidden')) showBar(); else if (e.pointerType !== 'mouse') { clearTimeout(hideTimer); viewer.classList.add('barhidden'); }
   });
@@ -673,14 +736,66 @@ export async function viewerScreen(root, id) {
   // ------------------------------------------------------------- the file: share, print, download, its text
   const blob = () => new Blob([V.bytes], { type: 'application/pdf' });
   const fileName = () => pdfName(V.name);
+  /** The PDF as it is to be saved: with the objects of the edit mode written in, and with what the fields of its form hold. */
+  async function outBytes() {
+    if (V.ed?.exportBytes) return V.ed.exportBytes();
+    return filledBytes(V);
+  }
+  /** A new name: for the account, the file of SavDrive and the bar (the download takes it too). */
+  async function renameTo(v) {
+    const base = String(v || '').trim().replace(/\.pdf$/i, '');
+    if (!base || !V.file) { nameIn.value = V.name.replace(/\.pdf$/i, ''); return; }
+    const n = pdfName(base);
+    if (n === V.name) return;
+    try {
+      const r = await api('pdf.update', { id: V.file.id, name: n });
+      V.name = n; V.file.name = n; nameIn.title = n; if (S.open && String(S.open.id) === String(V.id)) S.open.name = n;
+      document.title = n + ' – SavPdfs';
+      if (r.file) Object.assign(V.file, r.file);
+      if (V.file.driveId) driveRename(V.file.driveId, n).catch(() => toast(t('drive_not_synced'), 'neutral'));
+    } catch (e) { nameIn.value = V.name.replace(/\.pdf$/i, ''); fail(e); }
+  }
+  /** Downloaded (the fields filled stay fillable): the version kept from now on. */
+  async function saveOut() {
+    try {
+      const b = await outBytes();
+      download(new Blob([b], { type: 'application/pdf' }), fileName());
+      if (b !== V.bytes || V.dirty) { await ctx.saved(b); formSaved(); }
+    } catch (e) { fail(e); }
+  }
+  /** Downloaded with the fields turned into part of the pages (no longer fillable). */
+  async function downloadFlat() {
+    try { download(new Blob([await flatBytes(await outBytes())], { type: 'application/pdf' }), fileName()); } catch (e) { fail(e); }
+  }
+  function formSaveItems() {
+    const drive = window.SavOffice?.driveItem?.(true);
+    return [['download', t('save_download'), () => saveOut()], ['stamp', t('save_flat'), () => downloadFlat()], drive ? ['cloud-upload', drive.label, async () => { await drive.run(); await ctx.saved(await outBytes()); formSaved(); }] : null];
+  }
+  /** What the fields hold is saved: the button goes away until they change again. */
+  function formSaved() {
+    formSave.querySelector('sav-button').hidden = true;
+    ctx.setDirty(false);
+    try { V.doc.annotationStorage.resetModified(); } catch { /* old pdf.js */ }
+  }
+  /** The fields of the document: typing in them marks it changed and shows Save; an XFA form is said not to be fillable. */
+  async function watchForm() {
+    V.fieldObjs = undefined;
+    const st = V.doc.annotationStorage;
+    st.onSetModified = () => { if (V.editing) return; ctx.setDirty(true); formSave.querySelector('sav-button').hidden = false; };
+    st.onResetModified = () => {};
+    V.formInfo = await formInfo(V.doc);
+    if (V.formInfo.xfaOnly && !V.xfaSaid) { V.xfaSaid = true; toast(t('xfa_only'), 'neutral', { duration: 10000 }); }
+  }
   /** .savpdf: the PDF with its bookmarks and the page of now, to open again in SavPdfs anywhere */
   async function saveSavpdf() {
-    try { download(await toSavpdf(V.bytes, { name: V.name, page: V.page, bookmarks: V.bookmarks }), savpdfName(V.name)); } catch (e) { fail(e); }
+    try { download(await toSavpdf(await outBytes(), { name: V.name, page: V.page, bookmarks: V.bookmarks }), savpdfName(V.name)); } catch (e) { fail(e); }
   }
   async function share() {
-    const f = new File([V.bytes], fileName(), { type: 'application/pdf' });
+    let bytes;
+    try { bytes = await outBytes(); } catch (e) { fail(e); return; }
+    const f = new File([bytes], fileName(), { type: 'application/pdf' });
     if (navigator.canShare?.({ files: [f] })) { try { await navigator.share({ files: [f], title: V.name }); } catch (e) { if (e?.name !== 'AbortError') fail(e); } return; }
-    download(blob(), fileName());
+    download(new Blob([bytes], { type: 'application/pdf' }), fileName());
     toast(t('share_dl'), 'neutral');
   }
   async function printDoc() {
@@ -732,6 +847,8 @@ export async function viewerScreen(root, id) {
     const dirs = [['ttb', 'arrow-down', 'dir_ttb'], ['btt', 'arrow-up', 'dir_btt'], ['ltr', 'arrow-right', 'dir_ltr'], ['rtl', 'arrow-left', 'dir_rtl']];
     const drive = window.SavOffice?.driveItem?.(true);
     return [
+      // the copy in SavDrive first, as in the other editors of SavOffice (a PDF linked to its file has the cloud button)
+      drive ? ['cloud-upload', drive.label, drive.run] : null, drive ? '-' : null,
       { head: t('view') },
       ...dirs.map(([d, ic, l]) => [V.dir === d ? 'check' : ic, t(l), () => setDir(d)]),
       [V.single ? 'check' : 'file', t('single_page'), () => setSingle(!V.single)],
@@ -748,25 +865,28 @@ export async function viewerScreen(root, id) {
       mobile() ? ['square-pen', t('edit'), () => startEdit()] : null,
       ['file-text', t('page_text'), () => pageTextDialog()],
       '-',
-      ['download', t('download'), () => download(blob(), fileName())],
+      ['download', t('download'), () => saveOut()],
       ['package', t('save_savpdf'), () => saveSavpdf()],
       ['share-2', t('share'), () => share()],
       ['printer', t('print'), () => printDoc(), { kbd: 'Mod+P' }],
-      drive ? ['cloud-upload', drive.label, drive.run] : null,
+      V.formInfo?.has ? ['stamp', t('save_flat'), () => downloadFlat()] : null,
       ['info', t('properties'), () => info()],
       '-',
+      !mobile() && canCustomise() ? ['settings-2', customiseLabel(), () => customise()] : null,
+      !mobile() && RB?.modeItem ? (() => { const m = RB.modeItem(); return [m.icon, m.label, m.run]; })() : null,
+      ['keyboard', t('shortcuts'), () => showShortcuts()],
       ['settings', t('settings'), () => go('#/settings/viewer')],
     ];
   }
 
   // ------------------------------------------------------------- keys
-  const typing = (e) => e.composedPath().some((x) => /^(input|textarea|sav-input|sav-textarea|sav-number-input|sav-select)$/.test(x.localName || '') || x.isContentEditable);
+  const typing = (e) => e.composedPath().some((x) => /^(input|textarea|select|sav-input|sav-textarea|sav-number-input|sav-select)$/.test(x.localName || '') || x.isContentEditable);
   function onKey(e) {
     if (!V.alive || document.querySelector('sav-dialog[open]')) return;
     const mod = e.metaKey || e.ctrlKey;
     if (mod && e.key.toLowerCase() === 'f') { e.preventDefault(); openFind(); return; }
     if (mod && e.key.toLowerCase() === 'p') { e.preventDefault(); printDoc(); return; }
-    if (mod && e.key.toLowerCase() === 'd' && !V.editing) { e.preventDefault(); toggleBookmark().catch(fail); return; }
+    if (mod && e.key.toLowerCase() === 'd' && !V.editing) { e.preventDefault(); bmBtn.button.toggle(); return; } // as a click: the bookmark fills with its little jump
     if (mod && (e.key === '0')) { e.preventDefault(); zoomTo('width'); return; }
     if (mod && (e.key === '=' || e.key === '+')) { e.preventDefault(); zoomStep(1); return; }
     if (mod && e.key === '-') { e.preventDefault(); zoomStep(-1); return; }
@@ -791,22 +911,25 @@ export async function viewerScreen(root, id) {
   pageBtn.addEventListener('click', () => goDialog());
 
   // ------------------------------------------------------------- the window changes size: the fit zooms follow
-  const ro = new ResizeObserver(() => { if (typeof V.zoom === 'string') { const s = scaleFor(V.zoom); if (Math.abs(s - V.scale) > 0.002) { const pg = V.page; V.scale = s; layout(); goTo(pg); } } else layout(); pump(); });
+  const ro = new ResizeObserver(() => { if (!autoHide()) viewer.classList.remove('barhidden'); if (typeof V.zoom === 'string') { const s = scaleFor(V.zoom); if (Math.abs(s - V.scale) > 0.002) { const pg = V.page; V.scale = s; layout(); goTo(pg); } } else layout(); pump(); });
 
   // ------------------------------------------------------------- a new copy of the document (after a change of the edit mode)
   /** Shows other bytes in place of these (the edit mode, undo, redo): at the same page, as near as there is. */
-  async function reload(newBytes, o = {}) {
-    const keepPage = o.page ?? V.page;
+  async function reload(newBytes, o = {}) { // o.page: the page to show; o.keepScroll: exactly where it was (a note added: the same pages, the same place)
+    const keepPage = o.page ?? V.page, at = o.keepScroll ? [scroller.scrollTop, scroller.scrollLeft] : null;
     const { doc } = await openDoc(newBytes, { password: V.password });
     try { await V.doc.destroy(); } catch { /* gone */ }
     V.doc = doc; V.bytes = newBytes; V.n = doc.numPages; V.sizes = []; V.text.clear(); V.layers.clear(); V.links.clear(); V.drawn.clear();
+    formSave.querySelector('sav-button').hidden = true;
+    V.annots?.clear();
+    await watchForm();
     const p1 = await doc.getPage(1); const v1 = p1.getViewport({ scale: 1 }); V.sizes[1] = { w: v1.width, h: v1.height };
     await allSizes();
     buildPages();
     V.scale = scaleFor(V.zoom);
     layout();
-    goTo(Math.min(V.n, keepPage));
-    if (sideBuilt) { buildThumbs(); buildOutline(); buildBookmarks(); }
+    if (at) { scroller.scrollTop = at[0]; scroller.scrollLeft = at[1]; pump(); } else goTo(Math.min(V.n, keepPage));
+    if (sideBuilt) { buildThumbs(); buildOutline(); buildBookmarks(); if (notesShown) NT?.refresh(); }
     if (F.q) runFind();
     if (S.open && String(S.open.id) === String(V.id)) S.open.bytes = newBytes;
   }
@@ -820,36 +943,68 @@ export async function viewerScreen(root, id) {
     }
   }
 
+  // the menus, now that everything they show is there
+  if (RB?.ribbon) { idleEdit(); rb = RB.ribbon({ before: find, start: 'view', tabs: [{ id: 'file', items: rbFile }, { id: 'edit', items: rbEdit }, { id: 'insert', label: t('edit_tools'), node: edbar }, { id: 'view', items: rbView }, { id: 'more', items: rbMore }] }); }
+
   // ------------------------------------------------------------- the edit mode
   const ctx = {
     V, viewer, scroller, box, side, tabs, edbar, bar, title, reload, goTo, pageAt, layout, pump, toggleSide, showBar,
-    scaleFor, size, fileName, blob, download,
+    /** The edit mode ended: its bar is empty again (in the menus, Tools offers to start it). */
+    afterEdit() { if (RB?.ribbon) { idleEdit(); rb?.show('view'); } },
+    scaleFor, size, fileName, blob, download, customise, outBytes, topSpace,
+    /** The pages drawn again (the edit mode draws the fields on them, the viewer as fields to fill). */
+    redraw() { V.drawn.clear(); V.links.clear(); V.pages.forEach((d) => d?.querySelector('.annotationLayer')?.remove()); pump(); },
     viewport: async (n, scale = V.scale) => (await V.doc.getPage(n)).getViewport({ scale }),
-    setDirty(v) { V.dirty = v; put(title, h('b', V.name), v ? h('small', t('unsaved')) : null); viewer.classList.toggle('dirty', v); },
-    /** After a save: this version is the one the recent file opens from now on (kept on this device, its picture new). */
-    async saved() {
+    setDirty(v) {
+      V.dirty = v; viewer.classList.toggle('dirty', v);
+      // linked to a file of SavDrive: the change goes there a few seconds later (not while the edit mode is open: Done
+      // writes it). Meanwhile the title says «saving…», as in the other apps; «changes not saved» only when it cannot go.
+      clearTimeout(V.driveT);
+      const auto = v && V.file && prefs().autoDrive !== false && !V.editing && !!window.SavOffice?.saveToDrive;
+      note(v ? (auto ? 'saving' : 'unsaved') : null);
+      if (!auto) {
+        // without the account nothing can keep the changes: said once, with what to do
+        if (v && !V.file && !V.toldLocal) { V.toldLocal = true; toast(t('changes_local'), 'neutral', { duration: 9000 }); }
+        return;
+      }
+      const run = async () => {
+        if (V.editing) return note('unsaved');
+        const r = await window.SavOffice.saveToDrive(true).catch(() => false);
+        if (r === 'busy') V.driveT = setTimeout(run, 1500); // another save was running: once more in a moment
+        else if (V.dirty) note(r ? 'saving' : 'unsaved'); // saved, but changed again meanwhile: the next save follows
+      };
+      V.driveT = setTimeout(run, 4000);
+    },
+    /** After a save: this version is the one the PDF opens from now on (the cache of this browser, its picture new). */
+    async saved(bytes = V.bytes) {
       if (!V.file) return;
-      const p = prefs();
-      if (p.keepLocal !== false) await keep(V.file.key, V.name, blob(), p.localMB || 500);
+      await keep(V.file.key, V.name, new Blob([bytes], { type: 'application/pdf' }), ROOM);
       const thumb = await thumbOf(V.doc);
-      api('pdf.update', { id: V.file.id, pages: V.n, size: V.bytes.length, thumb }).then((r) => { if (r.file) V.file = Object.assign(V.file, r.file); }).catch(() => {});
+      api('pdf.update', { id: V.file.id, pages: V.n, size: bytes.length, thumb }).then((r) => { if (r.file) V.file = Object.assign(V.file, r.file); }).catch(() => {});
     },
     openPdf: (f) => openFile(f),
   };
   async function startEdit() {
     if (locked) { toast(t('edit_locked'), 'neutral'); return; }
     try {
+      // what the fields hold is written into the document first: the edit mode works on the PDF with those values
+      NT?.hide();
+      if (V.doc.annotationStorage.size) { const b = await filledBytes(V); if (b !== V.bytes) { await reload(b); ctx.setDirty(true); } }
       const m = await import('./edit.js');
+      edbar.classList.remove('idle');
       V.ed = await m.startEdit(ctx);
+      rb?.show('insert');
     } catch (e) { if (e.code === 'no_editing') { dialog({ title: t('edit'), width: '26rem', body: [h('sav-alert', { variant: 'neutral', appearance: 'soft' }, h('sav-icon', { name: 'sparkles', slot: 'icon' }), t('err_no_editing')), h('p.muted', { style: 'margin-top:.8rem' }, t('no_editing_t'))], actions: [{ label: t('ok'), primary: true }] }); return; } fail(e); }
   }
   viewer.takeFiles = (list) => V.ed?.takeFiles?.(list);
+  if (!locked) { NT = setupNotes(ctx); notesPane.append(NT.list); } else put(notesPane, empty('lock', t('notes_locked'), ''));
 
   // ------------------------------------------------------------- start
   const p1 = await V.doc.getPage(1);
   const v1 = p1.getViewport({ scale: 1 });
   V.sizes[1] = { w: v1.width, h: v1.height };
   buildPages();
+  await watchForm();
   applyNight();
   if (prefs().side && !mobile()) toggleSide(true);
   await new Promise((r) => requestAnimationFrame(r));
@@ -858,6 +1013,9 @@ export async function viewerScreen(root, id) {
   const startPage = Math.min(V.n, want || file?.page || 1);
   goTo(startPage);
   ro.observe(scroller);
+  // the bars change height (the strip of the edit mode wraps on narrow screens): the pages start below them
+  const roTop = new ResizeObserver(() => { if (V.alive) layout(); });
+  roTop.observe(top);
   scroller.focus({ preventScroll: true });
   hideBarSoon();
   allSizes().then(() => { if (!V.alive) return; const pg = V.page; layout(); if (pg > 1) goTo(pg); });
@@ -868,9 +1026,16 @@ export async function viewerScreen(root, id) {
   // the document can be saved into SavDrive (over the file it came from, or as a copy) from the ⋮ menu and ⌘J
   if (V.file && window.SavOffice?.exporter) {
     if (V.file.driveId) await linkDrive(V.file, V.bytes);
-    window.SavOffice.exporter({ key: V.file.key, make: async () => ({ blob: blob(), name: fileName() }) });
+    window.SavOffice.exporter({ key: V.file.key, make: async () => ({ blob: new Blob([await outBytes()], { type: 'application/pdf' }), name: fileName() }), saved: () => { if (V.dirty && !V.editing) { ctx.setDirty(false); outBytes().then((b) => ctx.saved(b)).catch(() => {}); } } }); // saved in SavDrive: the copy on this device (the recent file) is this version too
+    // a PDF opened from the device (or made here) goes into SavDrive at once, in the folder SavPdfs, and stays linked to
+    // it: from then on what changes (pages, text, highlights, notes, fields) goes back there on its own (settings: off)
+    // the account learns which file of SavDrive it is, so the home can rename it, trash it, show it in SavDrive and open it
+    // on another device
+    const tell = (id) => { if (!id || id === V.file.driveId) return; V.file.driveId = id; api('pdf.update', { id: V.file.id, driveId: id }).catch(() => {}); };
+    tell(linkedDriveId(V.file.key));
+    if (!V.file.driveId && prefs().autoDrive !== false) window.SavOffice.keepInDrive?.({ folder: 'SavPdfs' }).then((it) => tell(it?.id)).catch(() => {});
   }
-  commands([V.name, [['search', t('find'), () => openFind(), 'Mod+F'], ['bookmark', t('bookmark_page'), () => toggleBookmark(), 'Mod+D'], ['square-pen', t('edit'), () => startEdit()], ['download', t('download'), () => download(blob(), fileName())], ['share-2', t('share'), () => share()], ['printer', t('print'), () => printDoc(), 'Mod+P'], ['file-text', t('page_text'), () => pageTextDialog()], ['list-ordered', t('go_page'), () => goDialog()], ['moon', t('dark_pages'), () => { nightOver.dark = !(nightOver.dark ?? nightNow().dark); applyNight(); }], ['sun-moon', t('night_light'), () => { nightOver.warm = !(nightOver.warm ?? nightNow().warm); applyNight(); }], canFull ? ['maximize', t('full_screen'), toggleFull, 'F'] : null, ['info', t('properties'), () => info()]]]);
+  commands([V.name, [['search', t('find'), () => openFind(), 'Mod+F'], ['bookmark', t('bookmark_page'), () => toggleBookmark(), 'Mod+D'], ['square-pen', t('edit'), () => startEdit()], ['download', t('download'), () => saveOut()], ['share-2', t('share'), () => share()], ['printer', t('print'), () => printDoc(), 'Mod+P'], ['file-text', t('page_text'), () => pageTextDialog()], ['list-ordered', t('go_page'), () => goDialog()], ['moon', t('dark_pages'), () => { nightOver.dark = !(nightOver.dark ?? nightNow().dark); applyNight(); }], ['sun-moon', t('night_light'), () => { nightOver.warm = !(nightOver.warm ?? nightNow().warm); applyNight(); }], canFull ? ['maximize', t('full_screen'), toggleFull, 'F'] : null, ['info', t('properties'), () => info()]]]);
   const beforeUnload = (e) => { if (V.dirty) { e.preventDefault(); e.returnValue = ''; } };
   addEventListener('beforeunload', beforeUnload);
 
@@ -885,8 +1050,10 @@ export async function viewerScreen(root, id) {
     document.removeEventListener('fullscreenchange', onFull);
     if (document.fullscreenElement) document.exitFullscreen().catch(() => {});
     ro.disconnect();
+    roTop.disconnect();
     thumbsIO?.disconnect();
-    V.ed?.stop?.();
+    V.ed?.stop?.({ quit: true });
+    NT?.destroy();
     window.SavOffice?.exporter?.(null);
     for (const [, st] of V.drawn) st.task?.cancel?.();
     try { await V.doc.destroy(); } catch { /* gone */ }

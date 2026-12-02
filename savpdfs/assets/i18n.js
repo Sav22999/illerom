@@ -93,14 +93,15 @@ const T = {
   err_bad_password: ["Wrong password.","Password errata."],
   err_forbidden: ["You cannot do this.","Non puoi farlo."],
   err_bad_request: ["Something in the request is not right.","Qualcosa nella richiesta non va."],
+  edit_tools: ['Tools', 'Strumenti'], edit_hint_menus: ['Pages, text, pictures, forms: the tools of the edit mode show here.', 'Pagine, testo, immagini, moduli: qui compaiono gli strumenti della modifica.'],
   save_savpdf: ['Save as .savpdf (with bookmarks)', 'Salva come .savpdf (con i segnalibri)'],
   download: ["Download","Scarica"],
   err_offline_page: ['This page is not kept on this device: it opens with a connection.', 'Questa pagina non è conservata su questo dispositivo: si apre con la connessione.'],
 
   // accounts and settings of SavPdfs
   name_t: ['Shown on your account, in every app of SavOffice that uses it.', 'Compare sul tuo account, in ogni app di SavOffice che lo usa.'],
-  settings_t: ['Your account (the same of SavSchedules, SavDrive, SavReads and the other apps of SavOffice), how a PDF opens, the night and the recent files.', 'Il tuo account (lo stesso di SavSchedules, SavDrive, SavReads e delle altre app di SavOffice), come si apre un PDF, la notte e i file recenti.'],
-  your_data_t: ['Download or delete what SavPdfs keeps (never the PDFs: they stay on your devices and in SavDrive).', 'Scarica o elimina quello che SavPdfs conserva (mai i PDF: restano sui tuoi dispositivi e in SavDrive).'],
+  settings_t: ['Your account (the same of SavSchedules, SavDrive, SavReads and the other apps of SavOffice), how a PDF opens, the night and your PDFs in SavDrive.', 'Il tuo account (lo stesso di SavSchedules, SavDrive, SavReads e delle altre app di SavOffice), come si apre un PDF, la notte e i tuoi PDF in SavDrive.'],
+  your_data_t: ['Download or delete what SavPdfs keeps (never the PDFs: they live in SavDrive).', 'Scarica o elimina quello che SavPdfs conserva (mai i PDF: vivono in SavDrive).'],
   export_data_t: ['The list of your PDFs with where you got to, favourites, bookmarks and settings, in one file.', 'L’elenco dei tuoi PDF con il punto in cui eri, preferiti, segnalibri e impostazioni, in un file.'],
   delete_account_short: ['It goes in every app of SavOffice, with everything in it.', 'Sparisce in tutte le app di SavOffice, con tutto quello che contiene.'],
   delete_account_text: ['The account is the same in every app of SavOffice: deleting it deletes it in all of them, for good, with everything it has there (documents, files, calendars, polls…), also for the people you shared them with.', 'L’account è lo stesso in tutte le app di SavOffice: eliminarlo lo elimina in tutte, per sempre, con tutto quello che contiene (documenti, file, calendari, sondaggi…), anche per le persone con cui li hai condivisi.'],
@@ -113,7 +114,7 @@ const T = {
   // first page
   land_kicker: ['Your PDFs, private and free', 'I tuoi PDF, privati e gratuiti'],
   land_title: ['Read and edit any PDF.', 'Leggi e modifica qualsiasi PDF.'],
-  land_text: ['Open a PDF from your device or SavDrive and read it your way: search, outline, bookmarks, night mode. Then put its pages in order, write on it and sign it — the file stays with you.', 'Apri un PDF dal dispositivo o da SavDrive e leggilo a modo tuo: ricerca, indice, segnalibri, modalità notte. Poi metti in ordine le sue pagine, scrivici sopra e firmalo: il file resta con te.'],
+  land_text: ['Open a PDF from your device or SavDrive and read it your way: search, outline, bookmarks, night mode. Then put its pages in order, write on it and sign it — it is kept in your SavDrive.', 'Apri un PDF dal dispositivo o da SavDrive e leggilo a modo tuo: ricerca, indice, segnalibri, modalità notte. Poi metti in ordine le sue pagine, scrivici sopra e firmalo: resta nel tuo SavDrive.'],
   l_cta: ['Open your first PDF, free', 'Apri il tuo primo PDF, gratis'],
   l_small: ['Free and open source, no ads. The same account as SavDrive, SavDocuments and the other apps of SavOffice.', 'Libero e open source, senza pubblicità. Lo stesso account di SavDrive, SavDocuments e delle altre app di SavOffice.'],
   ft_read: ['Read your way', 'Leggi a modo tuo'], ft_read_t: ['Down or up, left to right or right to left, one page or all of them; zoom with a pinch. It opens again where you left it.', 'In giù o in su, da sinistra a destra o da destra a sinistra, una pagina o tutte; ingrandisci con due dita. Si riapre dove eri rimasto.'],
@@ -121,37 +122,33 @@ const T = {
   ft_night: ['Easy on the eyes', 'Riposante per gli occhi'], ft_night_t: ['A dark filter and a warm night light, by themselves at the hours you choose. Full screen and a bar that hides.', 'Un filtro scuro e una luce notturna calda, da soli alle ore che scegli. Schermo intero e una barra che si nasconde.'],
   ft_pages: ['Pages in order', 'Pagine in ordine'], ft_pages_t: ['Add, delete, duplicate, rotate and move pages; extract some of them or merge several PDFs into one.', 'Aggiungi, elimina, duplica, ruota e sposta le pagine; estraine alcune o unisci più PDF in uno.'],
   ft_write: ['Write and sign', 'Scrivi e firma'], ft_write_t: ['Text, pictures, drawings, highlights and your signature on any page; undo and redo.', 'Testo, immagini, disegni, evidenziazioni e la tua firma su qualsiasi pagina; annulla e ripeti.'],
-  ft_private: ['Your files stay yours', 'I tuoi file restano tuoi'], ft_private_t: ['The PDFs never reach our server: they stay on your device or in SavDrive. Only the list of recent files follows your account. Data in the EU.', 'I PDF non arrivano mai al nostro server: restano sul tuo dispositivo o in SavDrive. Solo l’elenco dei file recenti segue il tuo account. Dati nell’UE.'],
+  ft_private: ['Your files stay yours', 'I tuoi file restano tuoi'], ft_private_t: ['The PDFs never reach the server of SavPdfs: they live in your SavDrive. Only their list, where you got to and the bookmarks follow your account. Data in the EU.', 'I PDF non arrivano mai al server di SavPdfs: vivono nel tuo SavDrive. Solo il loro elenco, il punto in cui eri e i segnalibri seguono il tuo account. Dati nell’UE.'],
   how_1: ['Open', 'Apri'], how_1_t: ['Drag a PDF onto the page, choose it on your device or in SavDrive.', 'Trascina un PDF sulla pagina, sceglilo sul dispositivo o in SavDrive.'],
   how_2: ['Read', 'Leggi'], how_2_t: ['Search it, mark pages, turn on the night; on every device it opens where you left it.', 'Cercaci dentro, segna le pagine, accendi la notte; su ogni dispositivo si apre dove eri rimasto.'],
   how_3: ['Edit and save', 'Modifica e salva'], how_3_t: ['Change its pages, write and sign, then download it or save it in SavDrive.', 'Cambia le sue pagine, scrivi e firma, poi scaricalo o salvalo in SavDrive.'],
   k_pages: ['Previous and next page', 'Pagina precedente e successiva'], k_ends: ['First and last page', 'Prima e ultima pagina'], k_zoom: ['Zoom in and out', 'Ingrandisci e rimpicciolisci'], k_fit: ['Fit the width', 'Adatta alla larghezza'], k_find: ['Find in the document', 'Trova nel documento'], k_print: ['Print', 'Stampa'], k_full: ['Full screen', 'Schermo intero'], k_undo: ['Undo and redo (edit mode)', 'Annulla e ripeti (modifica)'], k_back: ['Back to the files, while you read', 'Torna ai file, mentre leggi'],
 
   // home
-  nav_recent: ['Recent files', 'File recenti'], nav_starred: ['Favourites', 'Preferiti'], nav_bookmarks: ['Bookmarks', 'Segnalibri'],
-  search_ph: ['Search your PDFs', 'Cerca nei tuoi PDF'], search_for: ['Results for “{q}”', 'Risultati per «{q}»'],
-  side_private: ['The PDFs stay on your device or in SavDrive: only their names and where you got to follow your account.', 'I PDF restano sul tuo dispositivo o in SavDrive: solo i loro nomi e il punto in cui eri seguono il tuo account.'],
+  nav_mine: ['My PDFs', 'I miei PDF'], nav_recent: ['Recent', 'Recenti'], nav_trash: ['Trash', 'Cestino'], nav_starred: ['Favourites', 'Preferiti'], nav_bookmarks: ['Bookmarks', 'Segnalibri'],
+  space: ['Space of SavOffice (shared with SavDrive)', 'Spazio di SavOffice (condiviso con SavDrive)'], space_used: ['{a} of {b}', '{a} di {b}'],
+  search_ph: ['Search your PDFs', 'Cerca nei tuoi PDF'],
   open_device: ['Open from the device', 'Apri dal dispositivo'], open_drive: ['Open from SavDrive', 'Apri da SavDrive'],
   new_blank: ['New blank PDF', 'Nuovo PDF vuoto'], new_images: ['PDF from pictures', 'PDF da immagini'], new_images_t: ['Each picture becomes a page. Where are they?', 'Ogni immagine diventa una pagina. Dove sono?'],
   from_device: ['From the device', 'Dal dispositivo'], from_drive: ['From SavDrive', 'Da SavDrive'], where_from: ['Choose where the files come from.', 'Scegli da dove vengono i file.'],
   images_n: ['{n} pictures, one per page.', '{n} immagini, una per pagina.'], images_pdf: ['Pictures', 'Immagini'],
   page_size: ['Page size', 'Formato della pagina'], orientation: ['Orientation', 'Orientamento'], portrait: ['Portrait', 'Verticale'], landscape: ['Landscape', 'Orizzontale'], pages_n: ['Pages', 'Pagine'],
   fit_a4: ['A4, the picture inside', 'A4, con l’immagine dentro'], fit_letter: ['Letter, the picture inside', 'Letter, con l’immagine dentro'], fit_image: ['As large as the picture', 'Grande come l’immagine'],
-  drop_label: ['Open a PDF', 'Apri un PDF'], drop_help: ['Drag it here, or anywhere on the page, or press to choose it', 'Trascinalo qui, o in un punto qualsiasi della pagina, o premi per sceglierlo'],
   drop_anywhere: ['Drop the PDF to open it', 'Rilascia il PDF per aprirlo'], drop_insert: ['Drop to insert its pages', 'Rilascia per inserire le sue pagine'],
   opening: ['Opening {name}…', 'Apro {name}…'],
   page_of: ['Page {n} of {total}', 'Pagina {n} di {total}'], page_n: ['Page {n}', 'Pagina {n}'], pages_n_short: ['{n} pages', '{n} pagine'],
-  in_drive: ['In SavDrive: it opens from there', 'In SavDrive: si apre da lì'], not_here: ['Not on this device', 'Non su questo dispositivo'], not_here_t: ['Opened on another device: choose it again to read it here.', 'Aperto su un altro dispositivo: sceglilo di nuovo per leggerlo qui.'],
-  not_here_title: ['“{name}” is not on this device', '«{name}» non è su questo dispositivo'], not_here_long: ['SavPdfs never keeps your PDFs on its server: this one was opened on another device (or its copy here was deleted). Choose it again: it opens at the page where you were.', 'SavPdfs non conserva mai i tuoi PDF sul suo server: questo è stato aperto su un altro dispositivo (o la sua copia qui è stata eliminata). Sceglilo di nuovo: si apre alla pagina in cui eri.'], choose_again: ['Choose the file', 'Scegli il file'],
-  remove_recent: ['Remove from recent files', 'Togli dai file recenti'], forget_device: ['Delete the copy on this device', 'Elimina la copia su questo dispositivo'], forgot_device: ['Deleted from this device', 'Eliminato da questo dispositivo'],
-  sort: ['Order', 'Ordine'], sort_t: ['How the recent files are listed.', 'Come sono elencati i file recenti.'], sort_opened: ['Last opened', 'Aperti di recente'], sort_old: ['Least recent', 'Meno recenti'], sort_added: ['Date added', 'Data di aggiunta'], sort_az: ['Name A–Z', 'Nome A–Z'], sort_za: ['Name Z–A', 'Nome Z–A'],
-  clear_all: ['Clear all', 'Cancella tutti'], clear_all_t: ['Empties the list: favourites and bookmarks stay.', 'Svuota l’elenco: preferiti e segnalibri restano.'], clear_q: ['Clear the recent files?', 'Cancellare i file recenti?'], clear_t: ['The list empties on every device. The files themselves are not touched; favourites and bookmarks stay.', 'L’elenco si svuota su ogni dispositivo. I file non vengono toccati; preferiti e segnalibri restano.'], cleared: ['Recent files cleared', 'File recenti cancellati'],
-  recents_settings: ['Settings of the recent files', 'Impostazioni dei file recenti'],
-  no_recent: ['No PDF opened yet', 'Ancora nessun PDF aperto'], no_recent_t: ['Open one from your device or from SavDrive: it will be here, with the page where you got to.', 'Aprine uno dal dispositivo o da SavDrive: sarà qui, con la pagina a cui eri arrivato.'],
+
+
+  sort: ['Order', 'Ordine'], sort_opened: ['Last opened', 'Ultima apertura'], sort_added: ['Date added', 'Data di aggiunta'],
+
+
   no_starred: ['No favourites', 'Nessun preferito'], no_starred_t: ['Press the star of a file to keep it here.', 'Premi la stella di un file per tenerlo qui.'],
   no_results: ['Nothing found', 'Non ho trovato nulla'], no_results_t: ['No recent file or favourite has these words in its name.', 'Nessun file recente o preferito ha queste parole nel nome.'],
-  recents_off: ['Recent files are off', 'I file recenti sono spenti'], recents_off_t: ['The PDFs you open are not listed. Where you got to and the bookmarks are still kept.', 'I PDF che apri non vengono elencati. Il punto in cui eri e i segnalibri restano.'], recents_on: ['Turn them on', 'Accendili'],
-  expire_note: ['Recent files leave the list after {d}.', 'I file recenti lasciano l’elenco dopo {d}.'],
+
   no_bookmarks: ['No bookmarks', 'Nessun segnalibro'], no_bookmarks_t: ['While you read, press the bookmark in the bar to mark a page.', 'Mentre leggi, premi il segnalibro nella barra per segnare una pagina.'],
 
   // viewer
@@ -173,7 +170,7 @@ const T = {
   print_prep: ['Preparing the print: page {n} of {total}…', 'Preparo la stampa: pagina {n} di {total}…'], print_big_q: ['Print a long document?', 'Stampare un documento lungo?'], print_big_t: ['It has {n} pages: preparing them takes a while.', 'Ha {n} pagine: prepararle richiede un po’ di tempo.'],
   properties: ['Properties', 'Proprietà'], file_name: ['File', 'File'], size: ['Size', 'Dimensione'], doc_title: ['Title', 'Titolo'], author: ['Author', 'Autore'], subject: ['Subject', 'Argomento'], creator: ['Made with', 'Creato con'], producer: ['PDF made by', 'PDF prodotto da'], created: ['Created', 'Creato'], modified: ['Changed', 'Modificato'], pdf_version: ['PDF version', 'Versione PDF'], protected: ['Protected by a password', 'Protetto da password'],
   pdf_locked: ['A protected PDF', 'Un PDF protetto'], pdf_locked_t: ['“{name}” needs its password to open.', '«{name}» ha bisogno della sua password per aprirsi.'], pdf_wrong_pw: ['That password is not right: try again.', 'Questa password non è giusta: riprova.'],
-  unsaved: ['changes not saved', 'modifiche non salvate'], leave_q: ['Leave without saving?', 'Uscire senza salvare?'], leave_t: ['The changes made in the edit mode have not been downloaded nor saved in SavDrive: they will be lost.', 'Le modifiche fatte non sono state scaricate né salvate in SavDrive: andranno perse.'], leave_anyway: ['Leave', 'Esci'],
+  unsaved: ['Changes not saved', 'Modifiche non salvate'], saving: ['Saving…', 'Salvataggio…'], saved: ['Saved', 'Salvato'], local_note: ['Only on this device', 'Solo su questo dispositivo'], leave_q: ['Leave without saving?', 'Uscire senza salvare?'], leave_t: ['The changes made in the edit mode have not been downloaded nor saved in SavDrive: they will be lost.', 'Le modifiche fatte non sono state scaricate né salvate in SavDrive: andranno perse.'], leave_anyway: ['Leave', 'Esci'],
 
   // edit mode
   edit_loading: ['Getting the edit mode ready…', 'Preparo la modifica…'], edit_kept: ['The changes stay until you leave the PDF: save them to keep them.', 'Le modifiche restano finché non lasci il PDF: salvale per conservarle.'],
@@ -187,41 +184,77 @@ const T = {
   pages_count: ['{n} pages', '{n} pagine'], choose_all: ['Choose all', 'Scegli tutte'], choose_none: ['Choose none', 'Nessuna'], choose_page: ['Choose page {n}', 'Scegli la pagina {n}'], n_chosen: ['{n} chosen', '{n} scelte'],
   drag_pages: ['Drag a page to move it; tick them to rotate, duplicate, delete or extract several at once.', 'Trascina una pagina per spostarla; spuntale per ruotarne, duplicarne, eliminarne o estrarne più di una insieme.'],
   tool_none: ['Read and select', 'Leggi e seleziona'], tool_text: ['Text', 'Testo'], tool_image: ['Picture', 'Immagine'], tool_draw: ['Draw', 'Disegna'], tool_highlight: ['Highlight', 'Evidenzia'], tool_rect: ['Rectangle', 'Rettangolo'], tool_sign: ['Signature', 'Firma'], tool_retext: ['Edit text', 'Modifica testo'],
-  tip_none: ['Choose a tool, or work on the pages on the side.', 'Scegli uno strumento, o lavora sulle pagine a lato.'], tip_none_m: ['Choose a tool; the pages are in the side (☰).', 'Scegli uno strumento; le pagine sono nel pannello laterale.'],
-  tip_text: ['Press where the text should start.', 'Premi dove deve iniziare il testo.'], tip_draw: ['Draw on the pages, then press Apply.', 'Disegna sulle pagine, poi premi Applica.'], tip_drag: ['Drag across the page.', 'Trascina sulla pagina.'], tip_choose: ['Choose it first.', 'Prima sceglila.'], tip_retext: ['Press a line of text to change it.', 'Premi una riga di testo per cambiarla.'],
+  tip_none: ['Choose a tool, or work on the pages on the side. Double-click a line of the PDF to change it.', 'Scegli uno strumento, o lavora sulle pagine a lato. Fai doppio clic su una riga del PDF per cambiarla.'], tip_none_m: ['Choose a tool; the pages are in the side (☰).', 'Scegli uno strumento; le pagine sono nel pannello laterale.'],
+  tip_text: ['Press where the text should start, then type on the page.', 'Premi dove deve iniziare il testo, poi scrivi sulla pagina.'], tip_draw: ['Draw on the pages: each line can then be moved, resized or deleted.', 'Disegna sulle pagine: ogni tratto si può poi spostare, ridimensionare o eliminare.'], tip_drag: ['Drag across the page.', 'Trascina sulla pagina.'], tip_choose: ['Choose it first.', 'Prima sceglila.'], tip_retext: ['Press a line of text to change it, then type.', 'Premi una riga di testo per cambiarla, poi scrivi.'],
   place_t: ['Press or drag on a page to place it.', 'Premi o trascina su una pagina per metterla.'], apply_drawing: ['Apply', 'Applica'],
   text_note: ['It becomes part of the page, as written on paper.', 'Diventa parte della pagina, come scritto su carta.'],
   sign_t: ['Sign with the mouse, a finger or a pen.', 'Firma con il mouse, un dito o una penna.'], sign_use: ['Use it', 'Usala'], sign_last: ['The last one', 'L’ultima'], sign_again: ['Another signature', 'Un’altra firma'],
   retext_honest: ['The words of a PDF cannot always be rewritten (its fonts often hold only the letters it uses): the line is covered with a box of the colour of the page and the new words are written over it, at the same place and size.', 'Le parole di un PDF non si possono sempre riscrivere (i suoi caratteri spesso contengono solo le lettere che usa): la riga viene coperta con un riquadro del colore della pagina e le nuove parole vengono scritte sopra, nello stesso punto e con la stessa dimensione.'],
   retext_old: ['Now', 'Ora'], retext_new: ['New text', 'Nuovo testo'], retext_bg: ['Cover', 'Copertura'], retext_apply: ['Cover and write', 'Copri e scrivi'], retext_turned: ['Only straight lines of text can be changed.', 'Si possono cambiare solo righe di testo dritte.'],
+  tip_typing: ['Enter: a new line · Esc or a press outside: done.', 'Invio: a capo · Esc o un clic fuori: fatto.'], tip_text_sel: ['Drag it to move it, its corners to resize it; double-click to type.', 'Trascinalo per spostarlo, dagli angoli per ridimensionarlo; doppio clic per scrivere.'],
+  tip_obj: ['Drag it to move it, its corners to resize it. It is written into the PDF when you save.', 'Trascinalo per spostarlo, dagli angoli per ridimensionarlo. Viene scritto nel PDF quando salvi.'],
+  replace_image: ['Another picture', 'Un’altra immagine'], save_flat: ['Download with the fields flattened', 'Scarica con i campi appiattiti'],
+  tool_form: ['Form', 'Modulo'], form_select: ['Choose fields', 'Scegli i campi'],
+  field_text: ['Text field', 'Campo di testo'], field_textarea: ['Multi-line text', 'Testo su più righe'], field_check: ['Check box', 'Casella di spunta'], field_radio: ['Radio buttons', 'Pulsanti di opzione'], field_dropdown: ['Drop-down menu', 'Menu a tendina'], field_list: ['List', 'Elenco'], field_sig: ['Signature field', 'Campo firma'], field_button: ['Button', 'Pulsante'],
+  field_opt_n: ['Option {n}', 'Opzione {n}'], field_name: ['Name', 'Nome'], field_name_t: ['Unique in the document; it is what the data of the form is called.', 'Unico nel documento; è il nome con cui vengono raccolti i dati del modulo.'],
+  field_options: ['Options', 'Opzioni'], field_options_t: ['One per line.', 'Una per riga.'], field_radio_fixed: ['The options of radio buttons already on the page cannot be changed.', 'Le opzioni dei pulsanti già sulla pagina non si possono cambiare.'],
+  field_checked: ['Ticked', 'Spuntata'], field_default: ['Value', 'Valore'], field_default_choice: ['Chosen option', 'Opzione scelta'], field_required: ['Required', 'Obbligatorio'], field_readonly: ['Read-only', 'Sola lettura'],
+  field_font_size: ['Font size', 'Dimensione del testo'], field_font_auto: ['0: it fits the field.', '0: si adatta al campo.'], field_new: ['New field: {kind}', 'Nuovo campo: {kind}'],
+  field_added: ['Field added', 'Campo aggiunto'], field_saved: ['Field changed', 'Campo modificato'], field_deleted: ['Field deleted', 'Campo eliminato'], field_props: ['Properties', 'Proprietà'],
+  field_delete_q: ['Delete the field?', 'Eliminare il campo?'], field_delete_t: ['“{name}” is in {n} places of the document: all of them are deleted.', '«{name}» è in {n} punti del documento: vengono eliminati tutti.'],
+  field_button_t: ['Buttons of a form can be moved, not changed.', 'I pulsanti di un modulo si possono spostare, non modificare.'],
+  tip_form_sel: ['Press a field to choose it: drag it to move it, its corners to resize it, double-click for its properties.', 'Premi un campo per sceglierlo: trascinalo per spostarlo, dagli angoli per ridimensionarlo, doppio clic per le proprietà.'],
+  tip_form_add: ['Draw the field on the page (or press where it goes).', 'Disegna il campo sulla pagina (o premi dove va).'], tip_form_move: ['Drag to move · corners to resize · Enter: properties', 'Trascina per spostare · angoli per ridimensionare · Invio: proprietà'],
+  xfa_only: ['This PDF has an XFA form (Adobe LiveCycle): its fields cannot be filled or edited here. Open it in Adobe Acrobat or Reader.', 'Questo PDF ha un modulo XFA (Adobe LiveCycle): i suoi campi non si possono compilare né modificare qui. Aprilo con Adobe Acrobat o Reader.'],
+  xfa_edit: ['This PDF has an XFA form only: its fields cannot be edited here, and new ones would break it.', 'Questo PDF ha solo un modulo XFA: i suoi campi non si possono modificare qui, e aggiungerne di nuovi lo romperebbe.'],
+  toolbar_edit: ['Customise the toolbar', 'Personalizza la barra'], toolbar_edit_t: ['Choose the buttons and drag them in the order you like.', 'Scegli i pulsanti e trascinali nell’ordine che vuoi.'],
+  handoff_gone: ['That PDF is no longer here: open it again from the app it came from.', 'Quel PDF non c’è più: aprilo di nuovo dall’app da cui arrivava.'],
+  sel_actions: ['The selected text', 'Il testo selezionato'], highlight: ['Highlight', 'Evidenzia'], comment: ['Comment', 'Commento'], note: ['Note', 'Nota'],
+  comment_text: ['Text', 'Testo'], comment_add: ['Add a comment', 'Aggiungi un commento'], note_add: ['Add a note', 'Aggiungi una nota'],
+  err_note_failed: ['It could not be added to this PDF.', 'Non si è potuto aggiungere a questo PDF.'], notes_tab: ['Notes', 'Note'],
+  no_notes: ['No notes yet', 'Ancora nessuna nota'], no_notes_t: ['Select some text to highlight it, comment it or add a note: they are saved in the PDF.', 'Seleziona del testo per evidenziarlo, commentarlo o aggiungere una nota: vengono salvati nel PDF.'],
+  notes_locked: ['A PDF protected by a password cannot get notes here.', 'A un PDF protetto da password non si possono aggiungere note qui.'],
+  open_file: ['Open a file', 'Apri un file'], to_trash: ['Move to trash', 'Sposta nel cestino'], moved_trash: ['Moved to trash', 'Spostato nel cestino'], restored: ['Restored', 'Ripristinato'],
+  empty_trash: ['Empty now', 'Svuota ora'], empty_trash_t: ['The {n} PDFs in the trash leave SavPdfs for good, with their bookmarks. Their files stay in the trash of SavDrive until it deletes them.', 'I {n} PDF nel cestino escono da SavPdfs per sempre, con i loro segnalibri. I loro file restano nel cestino di SavDrive finché non li elimina.'],
+  delete_forever_t: ['“{name}” leaves SavPdfs for good, with its bookmarks. Its file stays in the trash of SavDrive until it deletes it.', '«{name}» esce da SavPdfs per sempre, con i suoi segnalibri. Il suo file resta nel cestino di SavDrive finché non lo elimina.'],
+  in_trash: ['In the trash', 'Nel cestino'], in_trash_t: ['This PDF is in the trash. Restore it to open it.', 'Questo PDF è nel cestino. Ripristinalo per aprirlo.'],
+  trash_note: ['A PDF moved to the trash goes to the trash of SavDrive too, which deletes it after 30 days.', 'Un PDF spostato nel cestino va anche nel cestino di SavDrive, che lo elimina dopo 30 giorni.'], trash_is_empty: ['The trash is empty', 'Il cestino è vuoto'],
+  empty_pdfs: ['Nothing here yet', 'Ancora niente'], empty_pdfs_t: ['Open a PDF from your device or from SavDrive, or make a new one: it is kept in SavDrive and comes back here, with the page where you got to.', 'Apri un PDF dal dispositivo o da SavDrive, o creane uno nuovo: viene salvato in SavDrive e torna qui, con la pagina a cui eri arrivato.'],
+  empty_search: ['No PDFs found', 'Nessun PDF trovato'], view_grid: ['Previews', 'Anteprime'], view_list: ['List', 'Elenco'], sort_name: ['Name', 'Nome'],
+  star_add: ['Add to favourites', 'Aggiungi ai preferiti'], show_drive: ['Show in SavDrive', 'Mostra in SavDrive'], drive_not_synced: ['Renamed here; SavDrive could not be reached to rename its file.', 'Rinominato qui; non è stato possibile raggiungere SavDrive per rinominare il file.'],
+  trashed_on: ['Trashed {d}', 'Cestinato {d}'], one_page: ['1 page', '1 pagina'], n_pages: ['{n} pages', '{n} pagine'],
+  err_cannot_open: ['This PDF cannot be opened now.', 'Questo PDF ora non si può aprire.'], cannot_open_title: ['“{name}” cannot be opened', '«{name}» non si può aprire'],
+  cannot_open_t: ['Its file is not in SavDrive any more, or there is no connection. Try again in a moment.', 'Il suo file non è più in SavDrive, oppure manca la connessione. Riprova tra poco.'],
+  g_files: ['Your PDFs', 'I tuoi PDF'], g_files_t: ['They live in SavDrive: the list, the page where you got to and the bookmarks follow your account on every device.', 'Vivono in SavDrive: l’elenco, la pagina a cui eri e i segnalibri seguono il tuo account su ogni dispositivo.'],
+  drive_folder: ['The folder SavPdfs', 'La cartella SavPdfs'], drive_folder_t: ['The PDFs opened from the device are kept there.', 'Lì vengono salvati i PDF aperti dal dispositivo.'], open_in_drive: ['Open SavDrive', 'Apri SavDrive'],
 
   // settings
   g_viewer: ['Reading', 'Lettura'], g_viewer_t: ['How a PDF opens the first time; each one then keeps its own way.', 'Come si apre un PDF la prima volta; ognuno poi ricorda il suo modo.'],
   scroll_dir: ['Scroll', 'Scorrimento'], scroll_dir_t: ['The direction of the pages.', 'La direzione delle pagine.'], zoom_t: ['Automatic: the width of the page, up to 125%.', 'Automatico: la larghezza della pagina, fino al 125%.'],
   single_page_t: ['Turn the pages instead of scrolling them.', 'Gira le pagine invece di scorrerle.'], full_screen_t: ['When you open a PDF yourself.', 'Quando apri tu un PDF.'],
   bar_pos: ['Bar', 'Barra'], bar_pos_t: ['Where the bar of the viewer stays.', 'Dove sta la barra del visualizzatore.'], bar_top: ['At the top', 'In alto'], bar_bottom: ['At the bottom', 'In basso'],
-  auto_hide: ['Hide the bar while reading', 'Nascondi la barra mentre leggi'], auto_hide_t: ['It comes back with a tap, the pointer near it or a key.', 'Torna con un tocco, il puntatore vicino o un tasto.'],
+  auto_hide: ['Hide the bar while reading (on phones)', 'Nascondi la barra mentre leggi (sui telefoni)'], auto_hide_t: ['On a phone it comes back with a tap; on a computer the bar always stays.', 'Sul telefono torna con un tocco; sul computer la barra resta sempre.'],
   reset_defaults: ['Back to the defaults', 'Torna alle impostazioni iniziali'], reset_defaults_t: ['Reading, night and recent files as they were at the start.', 'Lettura, notte e file recenti come all’inizio.'], reset_q: ['Back to the defaults?', 'Tornare alle impostazioni iniziali?'], reset_t: ['The settings of reading, of the night and of the recent files go back to how they were at the start.', 'Le impostazioni di lettura, della notte e dei file recenti tornano come all’inizio.'],
   g_night: ['Night', 'Notte'], g_night_t: ['On, off, or by themselves between two times (your time zone: {tz}).', 'Accesi, spenti, o da soli tra due orari (il tuo fuso orario: {tz}).'],
   dark_pages_t: ['The colours of the pages turned round: white text on black.', 'I colori delle pagine invertiti: testo bianco su nero.'], night_light_t: ['A warm veil over the screen, with less blue light.', 'Un velo caldo sullo schermo, con meno luce blu.'], auto_hours: ['At these hours', 'A quest’ora'],
   warm_level: ['Warmth', 'Calore'], warm_level_t: ['How strong the night light is.', 'Quanto è intensa la luce notturna.'],
-  g_recents: ['Recent files', 'File recenti'], g_recents_t: ['The list follows your account on every device; the files stay where they are.', 'L’elenco segue il tuo account su ogni dispositivo; i file restano dove sono.'],
-  recents_keep: ['Keep the recent files', 'Ricorda i file recenti'], recents_keep_t: ['Off: the PDFs you open are not listed (the page you got to and the bookmarks stay).', 'Spento: i PDF che apri non sono elencati (la pagina a cui eri e i segnalibri restano).'],
-  expire: ['Remove by themselves after', 'Togli da soli dopo'], expire_t: ['A file not opened for this long leaves the list (favourites and bookmarks stay).', 'Un file non aperto per questo tempo lascia l’elenco (preferiti e segnalibri restano).'],
-  exp_0: ['Never', 'Mai'], exp_7: ['1 week', '1 settimana'], exp_30: ['1 month', '1 mese'], exp_90: ['3 months', '3 mesi'], exp_180: ['6 months', '6 mesi'], exp_365: ['1 year', '1 anno'],
-  keep_local: ['Keep a copy on this device', 'Conserva una copia su questo dispositivo'], keep_local_t: ['A recent file opens again with a press, also without a connection. Only in this browser.', 'Un file recente si riapre con un tocco, anche senza connessione. Solo in questo browser.'],
-  local_room: ['Room on this device', 'Spazio su questo dispositivo'], local_room_t: ['When it is full, the files opened least recently make room.', 'Quando è pieno, i file aperti meno di recente fanno posto.'],
-  local_forget: ['Copies on this device', 'Copie su questo dispositivo'], local_forget_btn: ['Delete them', 'Eliminale'], local_forget_q: ['Delete the copies on this device?', 'Eliminare le copie su questo dispositivo?'], local_forget_t: ['The recent files stay in the list: to read them here you will choose them again.', 'I file recenti restano nell’elenco: per leggerli qui li sceglierai di nuovo.'],
-  kept_info: ['{n} PDFs, {size}', '{n} PDF, {size}'],
+
+
+
+  changes_local: ['Without signing in the changes stay only on this page: download the PDF, or sign in and it is saved in SavDrive on its own.', 'Senza accesso le modifiche restano solo in questa pagina: scarica il PDF, oppure accedi e verrà salvato da solo in SavDrive.'],
+  auto_drive: ['Save in SavDrive on their own', 'Salva in SavDrive da soli'], auto_drive_t: ['A PDF opened from the device goes into the folder SavPdfs of SavDrive; what you change, highlight or write in it goes back there by itself.', 'Un PDF aperto dal dispositivo va nella cartella SavPdfs di SavDrive; ciò che modifichi, evidenzi o scrivi ci torna da solo.'],
+
+
+
+
 
   // errors
   err_not_found: ['This PDF is not among your files.', 'Questo PDF non è tra i tuoi file.'],
   err_not_pdf: ['This file is not a PDF.', 'Questo file non è un PDF.'], err_bad_pdf: ['This PDF is damaged or cannot be read.', 'Questo PDF è danneggiato o non si può leggere.'], err_pdf_password: ['This PDF needs its password.', 'Questo PDF ha bisogno della sua password.'], err_cancelled: ['Stopped.', 'Interrotto.'],
   err_no_editing: ['Editing will be available soon.', 'La modifica sarà disponibile a breve.'], err_edit_locked: ['A PDF protected by a password cannot be changed here.', 'Un PDF protetto da password non si può modificare qui.'], err_other_locked: ['That PDF is protected by a password: its pages cannot be taken.', 'Quel PDF è protetto da password: le sue pagine non si possono prendere.'], err_edit_failed: ['The change could not be made to this PDF.', 'La modifica non si è potuta fare su questo PDF.'],
   err_font_chars: ['Some of these letters cannot be written with the fonts of a PDF (only Latin letters for now).', 'Alcune di queste lettere non si possono scrivere con i caratteri di un PDF (per ora solo lettere latine).'], err_last_page: ['A PDF needs at least one page.', 'Un PDF ha bisogno di almeno una pagina.'],
-  err_too_many_files: ['You keep the most files there can be (5000): clear some recent files.', 'Hai già il massimo di file (5000): cancella qualche file recente.'], err_too_many_bookmarks: ['This PDF has too many bookmarks.', 'Questo PDF ha troppi segnalibri.'], err_bad_image: ['This picture cannot be read.', 'Questa immagine non si può leggere.'], err_no_idb: ['This browser cannot keep files.', 'Questo browser non può conservare file.'],
+  err_too_many_files: ['You keep the most files there can be (5000): clear some recent files.', 'Hai già il massimo di file (5000): cancella qualche file recente.'], err_too_many_bookmarks: ['This PDF has too many bookmarks.', 'Questo PDF ha troppi segnalibri.'], err_bad_image: ['This picture cannot be read.', 'Questa immagine non si può leggere.'], err_field_exists: ['A field with this name is already in the document.', 'Nel documento c’è già un campo con questo nome.'], err_field_name_empty: ['Give the field a name.', 'Dai un nome al campo.'], err_field_no_options: ['Write at least one option.', 'Scrivi almeno un’opzione.'], err_no_idb: ['This browser cannot keep files.', 'Questo browser non può conservare file.'],
 };
-
 let lang = (() => { try { return localStorage.getItem('savpdfs-lang'); } catch { return null; } })() || (navigator.language.startsWith('it') ? 'it' : 'en');
 export const getLang = () => lang;
 export function setLang(l) {

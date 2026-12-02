@@ -822,7 +822,7 @@ export async function home(root, a, b, c) {
     return [
       x.kind === 'folder' ? ['folder-open', t('open'), () => go('#/f/' + x.id)] : app ? ['external', t('open_in', { app: NAMES[app] }), () => openInApp(x)] : ['eye', t('preview'), () => preview(x)],
       x.special === 'savphotos' ? ['external', t('open_in', { app: 'SavPhotos' }), () => window.open('../savphotos/', '_blank', 'noopener')] : null,
-      x.kind === 'file' && !app && ext(x.name) === 'pdf' ? ['external', t('open_in', { app: 'SavPdfs' }), () => window.open(`../savpdfs/?savdrive=${encodeURIComponent(x.id)}`, '_blank', 'noopener')] : null, // read and edited there
+      x.kind === 'file' && !app && ext(x.name) === 'pdf' ? ['external', t('open_in', { app: 'SavPdfs' }), () => openPdf(x)] : null, // read and edited there
       x.kind === 'file' && app ? ['eye', t('details'), () => preview(x)] : null,
       ['info', t('info_panel'), () => showInfo(x)],
       x.kind === 'file' ? ['download', t('download'), () => download(x)] : ['download', t('download_zip'), () => download(x)],
@@ -849,6 +849,7 @@ export async function home(root, a, b, c) {
 
   // ---------------------------------------------------------------- actions
 
+  const openPdf = (x) => window.open(`../savpdfs/?savdrive=${encodeURIComponent(x.id)}`, '_blank', 'noopener');
   function open(x) {
     // what an app keeps: its folders open here, its items in the app (a new tab, as the files of SavOffice)
     if (x.office) {
@@ -858,6 +859,8 @@ export async function home(root, a, b, c) {
     if (where === 'trash') return preview(x);
     if (!can(x, 'read')) return toast(t('lv_view_t'), 'neutral');
     if (x.kind === 'folder') return go('#/f/' + x.id);
+    // a PDF opens in SavPdfs: read there, and edited with its «Edit» (saved back into this file)
+    if (!x.app && ext(x.name) === 'pdf') { openPdf(x); x.opened = new Date().toISOString(); return; }
     preview(x); // every file opens its preview first; "Open in …", download and the rest are there
     x.opened = new Date().toISOString();
   }
@@ -1125,6 +1128,7 @@ export async function home(root, a, b, c) {
       const moreB = where === 'trash' ? null : drop(h('sav-button', { icon: 'more-vertical', label: t('more'), appearance: 'outline', variant: 'neutral', square: true, size: 'sm' }), () => menuOf(f), { placement: 'top-end', label: f.name });
       put(info, h('small.muted', `${bytes(f.size)} · ${t('modified')} ${when(f.updated)}`), h('span.grow'),
         app && where !== 'trash' ? primary(t('open_in', { app: NAMES[app] }), { size: 'sm', icon: 'external', onclick: () => openInApp(f) }) : null,
+        !app && where !== 'trash' && ext(f.name) === 'pdf' ? primary(t('open_in', { app: 'SavPdfs' }), { size: 'sm', icon: 'external', onclick: () => openPdf(f) }) : null,
         btn(t('download'), { size: 'sm', icon: 'download', onclick: () => download(f) }),
         can(f, 'delete') && where !== 'trash' ? btn(t('to_trash'), { size: 'sm', icon: 'trash-2', variant: 'danger', appearance: 'outline', onclick: () => { d.hide(); trash([f.id]); } }) : null, moreB);
       if (k.k === 'image') {
@@ -1160,7 +1164,7 @@ export async function home(root, a, b, c) {
       if (!stage.contains(e.target) && !info.contains(e.target)) return;
       e.preventDefault();
       const f = files[i] || x, app = f.app || appOf(f.name);
-      ctxAt(e.clientX, e.clientY, [app && where !== 'trash' ? ['external', t('open_in', { app: NAMES[app] }), () => openInApp(f)] : null, !app && where !== 'trash' && ext(f.name) === 'pdf' ? ['external', t('open_in', { app: 'SavPdfs' }), () => window.open(`../savpdfs/?savdrive=${encodeURIComponent(f.id)}`, '_blank', 'noopener')] : null, ['download', t('download'), () => download(f)],
+      ctxAt(e.clientX, e.clientY, [app && where !== 'trash' ? ['external', t('open_in', { app: NAMES[app] }), () => openInApp(f)] : null, !app && where !== 'trash' && ext(f.name) === 'pdf' ? ['external', t('open_in', { app: 'SavPdfs' }), () => openPdf(f)] : null, ['download', t('download'), () => download(f)],
         files.length > 1 ? '-' : null, files.length > 1 ? ['chevron-left', t('previous'), () => nav(-1)] : null, files.length > 1 ? ['chevron-right', t('next'), () => nav(1)] : null, '-', ['x', t('close'), () => d.hide()]], { label: f.name });
     });
     show();

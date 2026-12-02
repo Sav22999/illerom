@@ -22,9 +22,9 @@ const AUTH_COOKIE = SUITE_COOKIE; // the session of the whole suite (../identity
 // cookie at sign-in even while the list of the suite does not name it yet
 const SHARED_APPS = SUITE_APPS + [99 => 'savpdfs'];
 const SCHEMA_VERSION = 1;              // of the tables of SavSchedules (created here only if SavSchedules never ran)
-const PDF_SCHEMA_VERSION = 1;           // of the tables of SavPdfs
+const PDF_SCHEMA_VERSION = 2;           // of the tables of SavPdfs (2: the trash, pdf_files.trashed_at)
 const LANGS = ['en', 'it'];
-const MAX_FILES = 5000;                // PDFs one account remembers (recent files and favourites)
+const MAX_FILES = 5000;                // PDFs of one account (the list of the home: they live in SavDrive)
 const MAX_BOOKMARKS = 1000;            // bookmarks of one PDF
 const MAX_THUMB = 90000;               // the little picture of the first page of a file (a data: address, bytes)
 

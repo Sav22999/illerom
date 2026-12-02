@@ -2,15 +2,16 @@
  * Opening PDFs: from the device (the button, the drop zone, a PDF dragged anywhere on the page, the files of the system for
  * the installed app), from SavDrive (SavOffice.pickDrive, or SavDrive opening ../savpdfs/?savdrive=<id>), a new blank PDF,
  * a PDF made of pictures; and opening again a recent file.
- * A PDF opened is remembered by the account (pdf.open: name, size, pages, where the reading got to) and kept on this device
- * (offline.js), so it opens again with a press. The file itself never goes to the server of SavPdfs.
+ * A PDF opened is one of the PDFs of the account (pdf.open: name, size, pages, where the reading got to); the viewer keeps
+ * it in SavDrive (SavOffice.keepInDrive), where it lives. This browser keeps a silent cache of it (offline.js).
  */
 import { dialog, errText, h, select, toast, unToast } from './ui.js';
 import { t } from './i18n.js';
 import { S, api, setCounts } from './store.js';
-import { go, prefs } from './account.js';
+import { go } from './account.js';
+import { linkedDriveId } from './drive.js';
 import { fileKey, looksPdf } from './engine.js';
-import { getKept, keep } from './offline.js';
+import { ROOM, getKept, keep } from './offline.js';
 
 /** A file for the device: the browser saves it. */
 export function download(blob, name) {
@@ -82,10 +83,9 @@ export async function openFile(file, { from = 'device', driveId = null } = {}) {
     if (!looksPdf(bytes)) throw err('not_pdf');
     name = pdfName(extra?.name || file.name.replace(/\.savpdf$/i, '.pdf'));
     const key = driveId ? 'drive:' + driveId : await fileKey(bytes);
-    const p = prefs();
     // kept on this device (up to the room of the settings), so it opens again from the recent files
-    if (p.keepLocal !== false) keep(key, name, new Blob([bytes], { type: 'application/pdf' }), p.localMB || 500).then((ok) => { if (!ok && bytes.length > 0) S.notKept = key; });
-    const r = await api('pdf.open', { key, name, size: bytes.length, source: from, driveId, recent: p.recents !== false });
+    keep(key, name, new Blob([bytes], { type: 'application/pdf' }), ROOM); // the cache of this browser (it opens again at once, also offline)
+    const r = await api('pdf.open', { key, name, size: bytes.length, source: from, driveId });
     setCounts(r);
     // a .savpdf brings its bookmarks (the ones not there yet) and the page where it was
     let bookmarks = r.bookmarks || [];
@@ -156,18 +156,19 @@ export async function fromImages(files) {
 }
 
 /**
- * The bytes of a file remembered by the account: the copy kept on this device, or the file of SavDrive it is linked to.
- * Null when neither is there (the app then asks for the file again).
+ * The bytes of a PDF of the account: the cache of this browser, or else its file of SavDrive (then cached). Null when
+ * neither can be read (the viewer says so).
  */
 export async function bytesOf(f) {
   const kept = await getKept(f.key);
   if (kept?.blob) return new Uint8Array(await kept.blob.arrayBuffer());
-  if (f.driveId) {
+  const did = f.driveId || linkedDriveId(f.key);
+  if (did) {
     try {
-      const r = await fetch('../savdrive/api/?r=file.get&inline=1&id=' + encodeURIComponent(f.driveId), { credentials: 'same-origin', cache: 'no-store' });
+      const r = await fetch('../savdrive/api/?r=file.get&inline=1&id=' + encodeURIComponent(did), { credentials: 'same-origin', cache: 'no-store' });
       if (r.ok) {
         const b = new Uint8Array(await r.arrayBuffer());
-        if (looksPdf(b)) { const p = prefs(); if (p.keepLocal !== false) keep(f.key, f.name, new Blob([b], { type: 'application/pdf' }), p.localMB || 500); return b; }
+        if (looksPdf(b)) { keep(f.key, f.name, new Blob([b], { type: 'application/pdf' }), ROOM); return b; }
       }
     } catch { /* not reachable: asked again */ }
   }

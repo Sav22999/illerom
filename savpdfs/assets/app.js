@@ -1,10 +1,11 @@
 /**
  * SavPdfs — the app: start and addresses.
- *   #/ recent files · #/starred · #/bookmarks · #/search/<words> · #/v/<id>[?p=<page>] a PDF (#/v/local: one not remembered,
+ *   #/ my PDFs · #/recent · #/starred · #/bookmarks · #/trash · #/v/<id>[?p=<page>] a PDF (#/v/local: one not remembered,
  *   opened without a connection) · #/settings[/<section>] · #/changelog
  *   #/welcome, #/signin, #/signup, #/verify/<token>, #/reset/<token>
  *   ?savdrive=<id>: a PDF opened from SavDrive (../assets/savoffice/savoffice.js hands it over; index.php gives its id in
  *   data-drive). A PDF opened from the files of the device (installed app: launchQueue) or dragged onto the page opens too.
+ *   ?handoff=<key>: a PDF handed over by another app of SavOffice (SavOffice.openInPdfs), opened as a file of the device.
  */
 import { btn, empty, errText, h, primary, put, toast } from './ui.js';
 import { registerIcons } from './icons.js';
@@ -49,12 +50,31 @@ async function boot() {
   const take = async (q) => { const f = q.files?.[0]; if (!f) return; pending = { file: await f.getFile(), driveId: null }; if (S.user?.verified && S.prefs) openPending(); };
   window.launchQueue?.setConsumer(take);
   window.SavOffice?.fromDrive?.(async (q) => { const f = q.files?.[0]; if (!f) return; pending = { file: await f.getFile(), driveId }; if (S.user?.verified && S.prefs) openPending(); });
+  await takeHandoff();
   addEventListener('hashchange', route);
   dragAnywhere();
   await route();
+  // without the account the PDF handed over still opens, only not remembered (as openFile does)
+  if (pending && !S.user?.verified) openPending();
   if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost')) navigator.serviceWorker.register('sw.js').catch(() => {});
   addEventListener('beforeinstallprompt', (e) => { e.preventDefault(); window.__savpdfsInstall = e; });
   navigator.serviceWorker?.addEventListener('message', (e) => { if (e.data?.savoffice === 'offline') S.offline = true; });
+}
+
+/**
+ * A PDF handed over by another app of SavOffice (?handoff=<key>: SavOffice.openInPdfs keeps it a few minutes in IndexedDB):
+ * taken once, then opened as a file of the device. The key leaves the address, so a reload does not ask again.
+ */
+async function takeHandoff() {
+  const key = new URLSearchParams(location.search).get('handoff');
+  if (!key) return;
+  const u = new URL(location.href);
+  u.searchParams.delete('handoff');
+  history.replaceState(history.state, '', u.pathname + u.search + u.hash);
+  let x = null;
+  try { x = await window.SavOffice?.takeHandoff?.(key); } catch (e) { console.warn(e); }
+  if (!x?.blob) { toast(t('handoff_gone'), 'neutral'); return; }
+  pending = { file: new File([x.blob], x.name || 'document.pdf', { type: 'application/pdf' }), driveId: null };
 }
 
 function openPending() {
@@ -97,6 +117,7 @@ async function route() {
   if (n !== turn) return;
   here = location.hash;
   commands(); // the search of actions (⌘J / Ctrl+J): the screen adds its own
+  S.homeQ = ''; // the search of the bar starts empty on every page
   document.querySelectorAll('sav-dialog').forEach((d) => d.hide?.());
   document.title = 'SavPdfs';
   scrollTo(0, 0);
@@ -117,10 +138,8 @@ async function route() {
     if (a === 'v' && b) { const { viewerScreen } = await import('./viewer.js'); const x = await viewerScreen(root, b); if (n === turn) leave = x; else await x?.(); return; }
     if (a === 'settings') { const { settingsScreen } = await import('./options.js'); return settingsScreen(root, b); }
     const { filesScreen, bookmarksScreen } = await import('./home.js');
-    if (a === 'bookmarks') return await bookmarksScreen(root);
-    if (a === 'starred') return await filesScreen(root, 'starred');
-    if (a === 'search' && b) return await filesScreen(root, 'search', decodeURIComponent(b));
-    await filesScreen(root, 'recent');
+    const x = a === 'bookmarks' ? await bookmarksScreen(root) : await filesScreen(root, ['recent', 'starred', 'trash'].includes(a) ? a : 'mine');
+    if (n === turn) leave = x; else x?.();
   } catch (e) {
     if (n !== turn) return;
     if (!e.code) console.error(e);

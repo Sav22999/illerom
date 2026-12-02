@@ -7,11 +7,11 @@
  *
  * pdf_profiles   one per account that opened SavPdfs: its settings (how a new document opens, the dark filter and the
  *                night light with their hours, the recent files…)
- * pdf_files      a PDF the account opened: fkey says which file it is (the SHA-256 of its bytes, cut to 40 characters,
+ * pdf_files      a PDF of the account (the list of the home; the file itself lives in SavDrive): fkey says which file it is (the SHA-256 of its bytes, cut to 40 characters,
  *                or "drive:<id>" for a file of SavDrive), its name, size and pages, where the reading got to (page),
  *                how it is shown (view: scroll, zoom, one page at a time), where it came from (source: device | drive |
  *                new, drive_id), a small picture of its first page (thumb, a data: address), the star of a favourite,
- *                whether it is among the recent files (in_recents: a favourite taken out of them stays a favourite)
+ *                in_recents (no longer used: every PDF of the account is listed), trashed_at (in the trash of the home)
  * pdf_bookmarks  the pages an account marked in a PDF, each with a few words of its own (label)
  */
 
@@ -41,6 +41,7 @@ function pdf_schema_statements(string $p): array
             `thumb` MEDIUMTEXT NULL,
             `starred` TINYINT(1) NOT NULL DEFAULT 0,
             `in_recents` TINYINT(1) NOT NULL DEFAULT 1,
+            `trashed_at` DATETIME NULL DEFAULT NULL,
             `added_at` DATETIME NOT NULL,
             `opened_at` DATETIME NOT NULL,
             `updated_at` DATETIME NOT NULL,
@@ -67,5 +68,8 @@ function pdf_schema_statements(string $p): array
 function install_pdf_schema(PDO $pdo, string $prefix): void
 {
     foreach (pdf_schema_statements($prefix) as $sql) $pdo->exec($sql);
+    // 2: the trash of the home (a PDF moved there, with its file of SavDrive; restored, or deleted for good)
+    $has = (int)$pdo->query("SELECT COUNT(*) FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = '{$prefix}pdf_files' AND COLUMN_NAME = 'trashed_at'")->fetchColumn();
+    if (!$has) $pdo->exec("ALTER TABLE `{$prefix}pdf_files` ADD COLUMN `trashed_at` DATETIME NULL DEFAULT NULL AFTER `in_recents`");
     $pdo->prepare("INSERT INTO `{$prefix}meta` (k, v) VALUES ('pdf_schema_version', ?) ON DUPLICATE KEY UPDATE v = VALUES(v)")->execute([(string)PDF_SCHEMA_VERSION]);
 }

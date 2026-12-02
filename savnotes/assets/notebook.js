@@ -22,6 +22,7 @@ import { DEFS, NS, docCSS, itemSVG, paperSVG, sheetSVG } from './render.js';
 import { bounds, cut, hits, moved, overlaps, scaled, union } from './ink.js';
 import { BACKS, COVERS, FONTS, HIGHLIGHT, PAPERS, PATTERNS, SIZES, TEXT_INKS, TEXT_MARKS, cleanDoc, cleanItems, defaultPaper, docEmpty, freshIds, freshSheet, inkOn, inksFor, isDark, newSheet, pageSize, r2, uid } from './model.js';
 import { printNotebook, readImage, saveSavnot, savePng } from './files.js';
+import { canScan, scanDialog } from './scan.js';
 import { keep as keepOff, take as takeOff, drop as dropOff } from '../../assets/savoffice/offline-keep.js';
 
 const DEF = {
@@ -30,7 +31,9 @@ const DEF = {
 };
 const SIZES_T = { pen: [1.5, 3, 5, 8, 13], pencil: [1.2, 2.5, 4, 6], marker: [10, 18, 28, 42], shape: [1.5, 3, 5, 8], eraser: [12, 24, 48, 90] };
 // the key of each tool: its letter with ⌥⇧ (Alt+Shift), never the letter alone
-const TOOLS = [['select', 'mouse-pointer-2', 'Alt+Shift+V'], ['hand', 'hand', 'Alt+Shift+H'], ['pen', 'pen', 'Alt+Shift+P'], ['pencil', 'pencil', 'Alt+Shift+C'], ['marker', 'highlighter', 'Alt+Shift+M'], ['eraser', 'eraser', 'Alt+Shift+E'], ['shape', 'square', 'Alt+Shift+R'], ['image', 'image', 'Alt+Shift+I']];
+const TOOLS = [['select', 'mouse-pointer-2', 'Alt+Shift+V'], ['hand', 'hand', 'Alt+Shift+H'], ['pen', 'pen', 'Alt+Shift+P'], ['pencil', 'pencil', 'Alt+Shift+C'], ['marker', 'highlighter', 'Alt+Shift+M'], ['eraser', 'eraser', 'Alt+Shift+E'], ['shape', 'square', 'Alt+Shift+R'], ['image', 'image', 'Alt+Shift+I'],
+  // «Scan a photo or a document»: on phones and tablets, where the camera is at hand (scan.js)
+  ...(canScan() ? [['scan', 'scan-line', 'Alt+Shift+S']] : [])];
 const SHAPE_ICONS = { rect: 'square', ellipse: 'circle', diamond: 'diamond', triangle: 'triangle', line: 'line', arrow: 'move-up-right' };
 const BLOCKS = [['p', 'b_p'], ['h1', 'b_h1'], ['h2', 'b_h2'], ['h3', 'b_h3'], ['blockquote', 'b_quote']];
 const svgEl = (tag, attrs = {}) => { const n = document.createElementNS(NS, tag); for (const [k, v] of Object.entries(attrs)) n.setAttribute(k, v); return n; };
@@ -1069,7 +1072,7 @@ export async function notebookScreen(root, id) {
     const has = selSheet === sh && sel.size > 0, one = has && sel.size === 1 ? sh.items.get([...sel][0]) : null;
     return has ? [
       ['scissors', t('cut_sel'), () => copySel(true)], ['copy', t('copy_sel'), () => copySel()], ['clipboard-paste', t('paste'), () => pasteFromMenu(sh, [x, y])], ['copy-plus', t('duplicate_sel'), () => duplicate()], canRefresh(one) ? ['refresh-cw', t('obj_refresh'), () => refreshObject(sh, one.id)] : null, one?.lk ? ['external-link', t('obj_open', { app: appOf(one.lk) }), () => openSource(one.lk)] : null, one?.lk ? ['unlink', t('obj_detach'), () => detach(sh, one.id)] : null, '-', ['bring-to-front', t('front'), () => arrange(true)], ['send-to-back', t('back'), () => arrange(false)], '-', ['trash', t('delete_sel'), () => removeSel(), { danger: true }],
-    ] : [['clipboard-paste', t('paste'), () => pasteFromMenu(sh, [x, y])], ['image', t('insert_image'), () => pickImage(sh, [x, y])], ['file-plus', t('add_sheet_after'), () => addSheet(idx(sh) + 1)]];
+    ] : [['clipboard-paste', t('paste'), () => pasteFromMenu(sh, [x, y])], ['image', t('insert_image'), () => pickImage(sh, [x, y])], canScan() ? ['scan-line', t('tool_scan'), () => startScan(sh, [x, y])] : null, ['file-plus', t('add_sheet_after'), () => addSheet(idx(sh) + 1)]];
   };
   function markDraw() { stack.toggleAttribute('data-so-draw', mode === 'ink' && tool !== 'select' && tool !== 'hand' && !P.penOnly); }
   /** Fingers draw (touch-action none) or, with a stylus, scroll the column as usual. */
@@ -1124,10 +1127,10 @@ export async function notebookScreen(root, id) {
     try { const s = await navigator.clipboard.readText(); const j = JSON.parse(s); if (j?.[CLIP]) return pasteItems(sh, cleanItems(j[CLIP]), at); } catch { /* no permission or no items */ }
     if (S.clip) pasteItems(sh, S.clip, at);
   }
-  async function addImage(file, sh = sheets[cur], at, lk = null) { // lk: the link to the object of another app it was drawn from
+  async function addImage(file, sh = sheets[cur], at, lk = null, page = false) { // lk: the link to the object of another app it was drawn from; page: a scanned page, as large as the sheet allows
     try {
-      const im = await readImage(file), [cx, cy] = at || visibleMiddle(sh);
-      const k = Math.min(1, (W * .6) / im.w, (H * .5) / im.h), w = r2(im.w * k), hh = r2(im.h * k);
+      const im = await readImage(file), [cx, cy] = at || (page ? [W / 2, H / 2] : visibleMiddle(sh));
+      const k = page ? Math.min((W * .92) / im.w, (H * .92) / im.h) : Math.min(1, (W * .6) / im.w, (H * .5) / im.h), w = r2(im.w * k), hh = r2(im.h * k);
       const i = { id: uid(), t: 'image', x: r2(clamp(cx - w / 2, 0, W - w)), y: r2(clamp(cy - hh / 2, 0, H - hh)), w, h: hh, src: im.src, ...(lk ? { lk } : {}) };
       change(sh, [[i.id, null, i]]);
       if (mode !== 'ink') setMode('ink');
@@ -1178,7 +1181,19 @@ export async function notebookScreen(root, id) {
   const stopLinks = (() => { let stop = null; import('../../assets/savoffice/links.js').then((L) => { if (!gone) stop = L.watchLinks(refreshLinks); }).catch(() => {}); return () => stop?.(); })();
   /** «Insert media», the window shared by the apps of SavOffice (../../assets/savoffice/media.js): pictures from the device, from SavDrive, a diagram, a chart. */
   function pickImage(sh = sheets[cur], at) {
-    mediaDialog({ open: 'image', multiple: true, image: { onFiles: (files, from) => { const lk = linkOf(from); let n = 0; for (const x of files) addImage(x, sh, at && [at[0] + n * 24, at[1] + (n++) * 24], lk); } } });
+    // on phones and tablets a tab of its own: scan a photo or a document with the camera
+    const scanTab = canScan() ? [{ label: t('scan_tab'), icon: 'scan-line', node: () => h('div.scan-intro', h('p.muted', t('scan_intro')), h('sav-button', { variant: 'primary', appearance: 'solid', icon: 'scan-line', onclick: () => { w.close(); startScan(sh, at); } }, t('scan_start'))) }] : [];
+    const w = mediaDialog({ open: 'image', multiple: true, image: { tabs: scanTab, onFiles: (files, from) => { const lk = linkOf(from); let n = 0; for (const x of files) addImage(x, sh, at && [at[0] + n * 24, at[1] + (n++) * 24], lk); } } });
+  }
+  /** «Scan a photo or a document»: each page on the sheet (the first) or on a new sheet after it (the next ones). */
+  function startScan(sh = sheets[cur], at) {
+    let last = sh;
+    scanDialog({
+      onPage: async (file, n) => {
+        if (n > 0) last = addSheet(idx(last) + 1);
+        await addImage(file, last, n > 0 ? null : at, null, true);
+      },
+    }).catch(fail);
   }
 
   // ---------------------------------------------------------------- the bars
@@ -1186,6 +1201,7 @@ export async function notebookScreen(root, id) {
   function setToolQuiet(k) { tool = k; for (const [n, b] of Object.entries(tb)) b.on(n === k); wrap.dataset.tool = k; markDraw(); }
   function setTool(k) {
     if (k === 'image') { pickImage(); return; }
+    if (k === 'scan') { startScan(); return; }
     setToolQuiet(k);
     if (k !== 'select') { sel.clear(); selSheet = null; }
     eraserAt = null;

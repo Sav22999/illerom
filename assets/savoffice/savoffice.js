@@ -523,8 +523,8 @@ savoffice-apps { display: inline-flex; }
     return d;
   }
   /** One file into SavDrive, in pieces; replace: the id of the file it becomes the new content of. */
-  async function send(blob, name, replace, csrf) {
-    const st = await post('upload.start', { name, size: blob.size, mime: blob.type, folder: null, replace: replace || null, conflict: 'rename' }, csrf); // a copy never stops on a name already there
+  async function send(blob, name, replace, csrf, folder = null) {
+    const st = await post('upload.start', { name, size: blob.size, mime: blob.type, folder: folder || null, replace: replace || null, conflict: 'rename' }, csrf); // a copy never stops on a name already there
     if (st.done) return st;
     let off = 0;
     for (;;) {
@@ -541,29 +541,61 @@ savoffice-apps { display: inline-flex; }
   async function saveToDrive(auto) {
     auto = auto === true;
     const cur = exp;
-    if (!cur || busy) return;
+    if (!cur) return false;
+    if (busy) return 'busy'; // another save is running: the app may try again a moment later
     const key = appId + ':' + cur.key, link = links()[key];
-    if (auto && !link) return;
+    if (auto && !link) return false;
     const l = it(), d = await driveMe(!auto);
-    if (!d) { if (!auto) { say(l ? 'Accedi a SavDrive (in un’altra scheda) per salvare qui i tuoi file.' : 'Sign in to SavDrive (in another tab) to save your files there.', 'neutral'); window.open(new URL('savdrive/', root()).href, '_blank', 'noopener'); } return; }
+    if (!d) { if (!auto) { say(l ? 'Accedi a SavDrive (in un’altra scheda) per salvare qui i tuoi file.' : 'Sign in to SavDrive (in another tab) to save your files there.', 'neutral'); window.open(new URL('savdrive/', root()).href, '_blank', 'noopener'); } return false; }
     busy = true; if (!auto) paintAll();
     try {
       const { blob, name } = await cur.make();
       const h = await fileHash(blob);
-      if (auto && h && link.h === h) return; // nothing changed since the last time
+      if (auto && h && link.h === h) { try { cur.saved?.(); } catch { /* the editor's */ } return true; } // nothing changed since the last time: SavDrive has this version already
       let r;
       try { r = await send(blob, name, link?.id, d.csrf); } catch (e) {
         if (!link || !['not_found', 'in_trash'].includes(e.code)) throw e;
-        if (auto) { setLink(key, null); return; } // the file of the drive is gone: no new one without asking
+        if (auto) { setLink(key, null); return false; } // the file of the drive is gone: no new one without asking
         r = await send(blob, name, null, d.csrf); // the file of the drive is gone (or in the trash): a new one
       }
       setLink(key, { id: r.item.id, name: r.item.name, href: link?.href || here(), h });
+      try { cur.saved?.(); } catch { /* the editor's */ }
       if (!auto) say((l ? (r.replaced ? 'Salvato in SavDrive: ' : 'Salvato in SavDrive come ') : (r.replaced ? 'Saved in SavDrive: ' : 'Saved in SavDrive as ')) + r.item.name);
+      return true;
     } catch (e) {
       if (!auto || e.code === 'quota') say(e.code === 'quota' ? (l ? 'Non c’è abbastanza spazio in SavDrive.' : 'There is not enough space in SavDrive.') : (l ? 'Non è stato possibile salvare in SavDrive.' : 'It could not be saved in SavDrive.'), 'danger');
+      return false;
     } finally { busy = false; paintAll(); }
   }
   const here = () => location.pathname + location.search + location.hash;
+  /**
+   * A document opened from the device kept in SavDrive at once, in a folder of the app (made the first time, then the same
+   * one), and linked to it: from then on it saves there on its own. Silent when SavDrive is not reachable or this account
+   * cannot use it (nothing is asked); nothing when the document is already linked. Returns the file of SavDrive, or null.
+   */
+  async function keepInDrive({ folder } = {}) {
+    const cur = exp;
+    if (!cur || busy) return null;
+    const key = appId + ':' + cur.key;
+    if (links()[key]) return null;
+    const d = await driveMe(false);
+    if (!d || exp !== cur) return null;
+    busy = true;
+    try {
+      let fid = null;
+      if (folder) { const f = await post('folder.create', { name: folder, parent: null, reuse: true }, d.csrf); fid = f.item?.id || null; }
+      const { blob, name } = await cur.make();
+      const h = await fileHash(blob), r = await send(blob, name, null, d.csrf, fid);
+      setLink(key, { id: r.item.id, name: r.item.name, href: here(), h });
+      try { cur.saved?.(); } catch { /* the editor's */ }
+      const l = it();
+      say((l ? 'Salvato in SavDrive' : 'Saved in SavDrive') + (folder ? (l ? ', nella cartella ' : ', in the folder ') + folder : '') + (l ? ': le modifiche ci tornano da sole.' : ': your changes go back there on their own.'), 'neutral');
+      return r.item;
+    } catch (e) {
+      if (e.code === 'quota') say(it() ? 'Non c’è abbastanza spazio in SavDrive.' : 'There is not enough space in SavDrive.', 'warning');
+      return null;
+    } finally { busy = false; paintAll(); }
+  }
   // a document linked to a file of SavDrive goes back there on its own: every 30 seconds while it is open, when the tab
   // or the window is left and when the editor closes (only what changed is sent)
   setInterval(() => { if (exp && document.visibilityState === 'visible') saveToDrive(true); }, 30000);
@@ -596,7 +628,7 @@ savoffice-apps { display: inline-flex; }
     exporter(x) {
       // the editor that closes saves its last changes into its file of SavDrive (it can still make its file now)
       if (exp && (!x || String(x.key) !== exp.key)) saveToDrive(true);
-      exp = x && x.key != null && typeof x.make === 'function' ? { key: String(x.key), make: x.make } : null;
+      exp = x && x.key != null && typeof x.make === 'function' ? { key: String(x.key), make: x.make, saved: typeof x.saved === 'function' ? x.saved : null } : null;
       // the first document opened after a file of SavDrive was handed over is that file
       if (exp && pending && Date.now() - pending.at < 120000) {
         setLink(linkKey(), { id: pending.id, name: pending.name, href: here(), h: pending.h });
@@ -606,6 +638,7 @@ savoffice-apps { display: inline-flex; }
       paintAll();
     },
     saveToDrive,
+    keepInDrive,
     /**
      * For the ⋮ menu of an editor: {label, run} to save the open document into SavDrive, or null. On a small screen always
      * (small: the bar has no room for the cloud button); elsewhere only for a document that is not linked to a file of the
@@ -631,6 +664,7 @@ savoffice-apps { display: inline-flex; }
         savwhiteboard: (k) => ['wb.' + (gone ? 'trash' : 'restore'), { ids: [k] }],
         savnotes: (k) => ['nb.' + (gone ? 'trash' : 'restore'), { ids: [k] }],
         savdiagrams: (k) => ['dg.' + (gone ? 'trash' : 'restore'), { ids: [k] }],
+        savpdfs: (k) => ['pdf.trash', { key: k, on: !!gone }], // a PDF: out of «I miei PDF» into the trash of SavPdfs (back with it)
       };
       for (const [key, v] of Object.entries(links())) {
         if (!want.has(v.id)) continue;
@@ -1773,4 +1807,44 @@ savoffice-apps { display: inline-flex; }
     return { html: plain ? '' : html, text, files: plain ? [] : files, own: false };
   }
   window.SavOffice = Object.assign(window.SavOffice || {}, { clipboard: { keep, kept, read } });
+})();
+
+/*
+ * SavOffice.openInPdfs(blob, name) / SavOffice.pdfMade(blob, name) / SavOffice.takeHandoff(key) — a PDF made by an app (its
+ * «Export as PDF», «Save as PDF») opens in SavPdfs, to read it, sign it, merge it, edit its pages. The apps are on the same
+ * site: the file waits a few minutes in IndexedDB (savoffice-handoff) and SavPdfs, opened with ?handoff=<key>, takes it and
+ * forgets it. pdfMade() is called by an app after its PDF was downloaded: a message with «Open in SavPdfs».
+ */
+(() => {
+  const DB = 'savoffice-handoff', KEEP = 10 * 60e3;
+  const it = () => (document.documentElement.lang || navigator.language || 'en').startsWith('it');
+  const open = () => new Promise((res, rej) => { const r = indexedDB.open(DB, 1); r.onupgradeneeded = () => r.result.createObjectStore('files'); r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error); });
+  const tx = async (mode, fn) => { const db = await open(); return new Promise((res, rej) => { const t = db.transaction('files', mode), s = t.objectStore('files'); const out = fn(s); t.oncomplete = () => { db.close(); res(out?.result); }; t.onerror = () => { db.close(); rej(t.error); }; }); };
+  async function openInPdfs(blob, name = 'document.pdf') {
+    const key = Array.from(crypto.getRandomValues(new Uint8Array(12)), (b) => b.toString(16).padStart(2, '0')).join('');
+    // the window first (a browser lets a page open one only during the click), then the file it will take
+    const w = window.open(new URL('../savpdfs/?handoff=' + key, location.href.split('#')[0]).href, '_blank');
+    await tx('readwrite', (s) => { s.put({ blob, name: String(name || 'document.pdf').slice(0, 200), at: Date.now() }, key); });
+    // files left by a window that never came: away after a while
+    tx('readwrite', (s) => { const r = s.openCursor(); r.onsuccess = () => { const c = r.result; if (!c) return; if (Date.now() - (c.value?.at || 0) > KEEP) c.delete(); c.continue(); }; }).catch(() => {});
+    if (!w) location.href = new URL('../savpdfs/?handoff=' + key, location.href.split('#')[0]).href; // no new window allowed: here
+    return true;
+  }
+  async function takeHandoff(key) {
+    if (!/^[a-f0-9]{24}$/.test(key || '')) return null;
+    let x = null;
+    await tx('readwrite', (s) => { const r = s.get(key); r.onsuccess = () => { x = r.result || null; s.delete(key); }; });
+    return x && Date.now() - x.at < KEEP && x.blob ? x : null;
+  }
+  function pdfMade(blob, name) {
+    if (!blob || /\/savpdfs\//.test(location.pathname) || !window.Sav?.toast) return;
+    const tst = window.Sav.toast(it() ? 'PDF pronto. Aprilo in SavPdfs per leggerlo, firmarlo o modificarne le pagine.' : 'PDF ready. Open it in SavPdfs to read it, sign it or edit its pages.', { variant: 'neutral', duration: 9000 });
+    const b = document.createElement('sav-button');
+    b.setAttribute('size', 'sm'); b.setAttribute('appearance', 'outline'); b.setAttribute('variant', 'neutral');
+    b.style.cssText = 'display:flex;width:fit-content;margin-top:.45rem';
+    b.textContent = it() ? 'Apri in SavPdfs' : 'Open in SavPdfs';
+    b.addEventListener('click', () => { openInPdfs(blob, name).catch(() => {}); tst.hide?.(); tst.remove?.(); });
+    tst.append(b);
+  }
+  window.SavOffice = Object.assign(window.SavOffice || {}, { openInPdfs, takeHandoff, pdfMade });
 })();

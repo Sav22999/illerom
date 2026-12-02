@@ -25,6 +25,7 @@ export async function api(r, body, query = {}) {
 export function setCounts(r) {
   if (!r?.counts) return;
   S.counts = r.counts;
+  if ('space' in r) S.space = r.space; // the space of SavOffice (shared with SavDrive), when the answer has it
   dispatchEvent(new CustomEvent('pdf-counts'));
 }
 

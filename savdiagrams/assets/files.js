@@ -119,7 +119,9 @@ export async function savePdf(d) {
   obj(6, `<< /Producer (SavDiagrams) /Title <FEFF${[...String(d.title || '')].map((ch) => ch.charCodeAt(0).toString(16).padStart(4, '0')).join('')}> >>`);
   const xref = len;
   push(`xref\n0 7\n0000000000 65535 f \n${offs.slice(1).map((o) => String(o).padStart(10, '0') + ' 00000 n \n').join('')}trailer\n<< /Size 7 /Root 1 0 R /Info 6 0 R >>\nstartxref\n${xref}\n%%EOF`);
-  download(new Blob(parts, { type: 'application/pdf' }), fileName(d.title, 'pdf'));
+  const pdf = new Blob(parts, { type: 'application/pdf' });
+  download(pdf, fileName(d.title, 'pdf'));
+  window.SavOffice?.pdfMade?.(pdf, fileName(d.title, 'pdf')); // «Open in SavPdfs»
 }
 
 /** The small picture of the home (WebP, or JPEG where WebP cannot be written), small enough for the server. */

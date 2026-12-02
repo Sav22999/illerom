@@ -5,12 +5,12 @@
  * Accounts:   the ones of SavSchedules (same users, same session): auth.config, auth.me, auth.register, auth.login (and the
  *             routes of ../identity/identity.php), auth.resend, auth.verify, auth.logout, auth.password, auth.forgot,
  *             auth.reset, auth.profile, auth.export, auth.delete
- * Files:      pdf.init, pdf.prefs, pdf.files, pdf.open, pdf.get, pdf.update, pdf.remove, pdf.clear, pdf.thumb (GET: the
- *             little picture of a file, as an image)
+ * Files:      pdf.init, pdf.prefs, pdf.files, pdf.open, pdf.get, pdf.update, pdf.trash, pdf.delete, pdf.empty_trash,
+ *             pdf.remove, pdf.clear (old), pdf.thumb (GET: the little picture of a file, as an image)
  * Bookmarks:  pdf.bookmarks, pdf.bm.add, pdf.bm.rename, pdf.bm.delete
  *
- * The PDFs never come here: only what is needed to find them again (name, size, pages, where the reading got to, the
- * star, the bookmarks, a small picture of the first page). The file itself stays on the device or in SavDrive.
+ * The PDFs never come here: only what is needed to list them (name, size, pages, where the reading got to, the star, the
+ * bookmarks, a small picture of the first page, the trash). The file itself lives in SavDrive (drive_id).
  * Every POST of a signed-in user needs the X-CSRF-Token header (given at sign-in).
  */
 
@@ -192,6 +192,7 @@ function out_file(array $f): array
         'id' => (int)$f['id'], 'key' => $f['fkey'], 'name' => $f['name'], 'size' => (int)$f['size'], 'pages' => (int)$f['pages'], 'page' => max(1, (int)$f['page']),
         'view' => is_array($view) ? $view : new stdClass(), 'source' => $f['source'], 'driveId' => $f['drive_id'] ?: null,
         'thumb' => ($f['has_thumb'] ?? ($f['thumb'] ?? '') !== '') ? true : false, 'starred' => (bool)$f['starred'], 'recent' => (bool)$f['in_recents'],
+        'trashed' => !empty($f['trashed_at']) ? iso($f['trashed_at']) : null,
         'bookmarks' => isset($f['n_bm']) ? (int)$f['n_bm'] : null,
         'added' => iso($f['added_at']), 'opened' => iso($f['opened_at']), 'updated' => iso($f['updated_at']),
     ];
@@ -200,7 +201,7 @@ function out_file(array $f): array
 /** The columns of a list (the picture itself is asked apart: pdf.thumb). */
 function file_select(): string
 {
-    return 'SELECT f.id, f.fkey, f.name, f.size, f.pages, f.page, f.view, f.source, f.drive_id, f.starred, f.in_recents, f.added_at, f.opened_at, f.updated_at, (f.thumb IS NOT NULL AND f.thumb <> \'\') AS has_thumb,
+    return 'SELECT f.id, f.fkey, f.name, f.size, f.pages, f.page, f.view, f.source, f.drive_id, f.starred, f.in_recents, f.trashed_at, f.added_at, f.opened_at, f.updated_at, (f.thumb IS NOT NULL AND f.thumb <> \'\') AS has_thumb,
         (SELECT COUNT(*) FROM ' . t('pdf_bookmarks') . ' b WHERE b.file_id = f.id) AS n_bm FROM ' . t('pdf_files') . ' f';
 }
 
@@ -217,11 +218,20 @@ function bookmarks_of(int $fid): array
         q('SELECT * FROM ' . t('pdf_bookmarks') . ' WHERE file_id = ? ORDER BY page', [$fid])->fetchAll());
 }
 
-/** The counts of the places on the side. */
+/** The counts of the places on the side: every PDF (mine; recent is the same list by date), the favourites, the trash, the bookmarks. */
+/** The space of SavOffice (one for every app, the space of SavDrive: ../savdrive/lib/space.php), shown at the side as in SavDocuments. */
+function space_of(array $u): ?array
+{
+    require_once dirname(__DIR__, 2) . '/savdrive/lib/space.php';
+    $i = savspace_info((string)($u['email'] ?? ''));
+    return $i ? ['used' => $i['used'], 'quota' => $i['quota'], 'unlimited' => $i['unlimited']] : null;
+}
+
 function counts_of(int $uid): array
 {
-    $c = q('SELECT SUM(in_recents = 1) AS recent, SUM(starred = 1) AS starred FROM ' . t('pdf_files') . ' WHERE user_id = ?', [$uid])->fetch();
-    return ['recent' => (int)$c['recent'], 'starred' => (int)$c['starred'], 'bookmarks' => (int)q('SELECT COUNT(*) FROM ' . t('pdf_bookmarks') . ' WHERE user_id = ?', [$uid])->fetchColumn()];
+    $c = q('SELECT SUM(trashed_at IS NULL) AS mine, SUM(starred = 1 AND trashed_at IS NULL) AS starred, SUM(trashed_at IS NOT NULL) AS trash FROM ' . t('pdf_files') . ' WHERE user_id = ?', [$uid])->fetch();
+    return ['mine' => (int)$c['mine'], 'recent' => (int)$c['mine'], 'starred' => (int)$c['starred'], 'trash' => (int)$c['trash'],
+        'bookmarks' => (int)q('SELECT COUNT(*) FROM ' . t('pdf_bookmarks') . ' b JOIN ' . t('pdf_files') . ' f ON f.id = b.file_id WHERE b.user_id = ? AND f.trashed_at IS NULL', [$uid])->fetchColumn()];
 }
 
 /**
@@ -234,12 +244,9 @@ function out_of_recents(string $where, array $args): void
     q('DELETE f FROM ' . t('pdf_files') . ' f WHERE ' . $where . ' AND f.starred = 0 AND NOT EXISTS (SELECT 1 FROM ' . t('pdf_bookmarks') . ' b WHERE b.file_id = f.id)', $args);
 }
 
-/** The recent files older than the settings allow (Settings › Recent files) leave the list. */
+/** (Old: the recent files used to leave the list after a time chosen in the settings. Every PDF now stays until it is trashed.) */
 function expire_recents(array $u, array $prefs): void
 {
-    $days = (int)($prefs['recentsExpire'] ?? 0);
-    if ($days <= 0) return;
-    out_of_recents('f.user_id = ? AND f.in_recents = 1 AND f.opened_at < ?', [$u['id'], gmdate('Y-m-d H:i:s', time() - $days * 86400)]);
 }
 
 /** Everything SavPdfs keeps of an account (the export of its data). */
@@ -421,7 +428,7 @@ switch ($r) {
         $u = reader();
         $prefs = profile_prefs(profile($u));
         expire_recents($u, $prefs);
-        send_json(['ok' => true, 'prefs' => (object)$prefs, 'counts' => counts_of($u['id'])]);
+        send_json(['ok' => true, 'prefs' => (object)$prefs, 'counts' => counts_of($u['id']), 'space' => space_of($u)]);
 
     case 'pdf.prefs':
         // Settings of SavPdfs (how a document opens, the dark filter, the night light, the recent files…): read only by the app
@@ -433,17 +440,18 @@ switch ($r) {
         send_json(['ok' => true]);
 
     case 'pdf.files':
-        // view: recent (the newest opened first) | starred · at most 1000; the app sorts them as the person chooses
+        // view: mine (every PDF of the account) | recent (the same, the newest opened first, at most 60) | starred | trash
+        // · at most 1000; the app sorts them as the person chooses
         $u = reader();
-        expire_recents($u, profile_prefs(profile($u)));
-        $view = (string)($_GET['view'] ?? 'recent');
-        $where = $view === 'starred' ? 'f.starred = 1' : 'f.in_recents = 1';
-        $rows = q(file_select() . ' WHERE f.user_id = ? AND ' . $where . ' ORDER BY f.opened_at DESC LIMIT 1000', [$u['id']])->fetchAll();
-        send_json(['ok' => true, 'files' => array_map('out_file', $rows), 'counts' => counts_of($u['id'])]);
+        $view = (string)($_GET['view'] ?? 'mine');
+        $where = $view === 'starred' ? 'f.starred = 1 AND f.trashed_at IS NULL' : ($view === 'trash' ? 'f.trashed_at IS NOT NULL' : 'f.trashed_at IS NULL');
+        $limit = $view === 'recent' ? 60 : 1000;
+        $rows = q(file_select() . ' WHERE f.user_id = ? AND ' . $where . ' ORDER BY ' . ($view === 'trash' ? 'f.trashed_at' : 'f.opened_at') . ' DESC LIMIT ' . $limit, [$u['id']])->fetchAll();
+        send_json(['ok' => true, 'files' => array_map('out_file', $rows), 'counts' => counts_of($u['id']), 'space' => space_of($u)]);
 
     case 'pdf.open':
-        // A PDF opened (from the device, from SavDrive, made new): remembered, or found again with where the reading got to.
-        // recent: false when the recent files are turned off (the file is remembered for its page and bookmarks, not listed)
+        // A PDF opened (from the device, from SavDrive, made new): one of the PDFs of the account, or found again with where
+        // the reading got to (opened again, it leaves the trash)
         $u = writer();
         $b = body();
         $key = file_key($b['key'] ?? '');
@@ -452,10 +460,10 @@ switch ($r) {
         $drive = preg_match('/^[A-Za-z0-9]{1,32}$/', (string)($b['driveId'] ?? '')) ? (string)$b['driveId'] : '';
         $size = max(0, min(PHP_INT_MAX, (int)($b['size'] ?? 0)));
         $pages = max(0, min(1000000, (int)($b['pages'] ?? 0)));
-        $recent = ($b['recent'] ?? true) !== false;
+        $recent = true; // every PDF opened is listed (the old setting that turned the recent files off is gone)
         $old = q('SELECT id FROM ' . t('pdf_files') . ' WHERE user_id = ? AND fkey = ?', [$u['id'], $key])->fetchColumn();
         if ($old) {
-            q('UPDATE ' . t('pdf_files') . ' SET name = ?, size = ?, pages = IF(? > 0, ?, pages), source = ?, drive_id = IF(? <> \'\', ?, drive_id), in_recents = IF(?, 1, in_recents), opened_at = ?, updated_at = ? WHERE id = ?',
+            q('UPDATE ' . t('pdf_files') . ' SET name = ?, size = ?, pages = IF(? > 0, ?, pages), source = ?, drive_id = IF(? <> \'\', ?, drive_id), in_recents = IF(?, 1, in_recents), trashed_at = NULL, opened_at = ?, updated_at = ? WHERE id = ?',
                 [$name, $size, $pages, $pages, $source, $drive, $drive, $recent ? 1 : 0, now_utc(), now_utc(), $old]);
             $id = (int)$old;
         } else {
@@ -492,11 +500,34 @@ switch ($r) {
         if (isset($b['size'])) { $set[] = 'size = ?'; $args[] = max(0, (int)$b['size']); }
         if (array_key_exists('thumb', $b)) { $set[] = 'thumb = ?'; $args[] = clean_thumb($b['thumb']); }
         if (isset($b['recent'])) { $set[] = 'in_recents = ?'; $args[] = $b['recent'] ? 1 : 0; }
+        // the file of SavDrive it lives in (kept there by the viewer when it was opened from the device)
+        if (array_key_exists('driveId', $b) && preg_match('/^[A-Za-z0-9]{0,32}$/', (string)$b['driveId'])) { $set[] = 'drive_id = ?'; $args[] = (string)$b['driveId']; }
+        if (isset($b['trash'])) { $set[] = 'trashed_at = ' . ($b['trash'] ? 'COALESCE(trashed_at, ?)' : 'NULL'); if ($b['trash']) $args[] = now_utc(); }
         if ($set) q('UPDATE ' . t('pdf_files') . ' SET ' . implode(', ', $set) . ', updated_at = ? WHERE id = ?', [...$args, now_utc(), $f['id']]);
-        // a file that is no longer a favourite nor recent, with no bookmarks, is forgotten
-        if (isset($b['starred']) && !$b['starred']) q('DELETE f FROM ' . t('pdf_files') . ' f WHERE f.id = ? AND f.in_recents = 0 AND NOT EXISTS (SELECT 1 FROM ' . t('pdf_bookmarks') . ' x WHERE x.file_id = f.id)', [$f['id']]);
         $row = q(file_select() . ' WHERE f.id = ?', [$f['id']])->fetch();
         send_json(['ok' => true, 'file' => $row ? out_file($row) : null, 'counts' => counts_of($u['id'])]);
+
+    case 'pdf.trash':
+        // Into the trash (on: true) or back (false), by ids or by key (the file of SavDrive went to its trash: savoffice.js)
+        $u = writer();
+        $b = body();
+        $on = ($b['on'] ?? true) !== false;
+        $ids = ids_of($b['ids'] ?? []);
+        if (!$ids && isset($b['key'])) { $id = (int)q('SELECT id FROM ' . t('pdf_files') . ' WHERE user_id = ? AND fkey = ?', [$u['id'], file_key($b['key'])])->fetchColumn(); if ($id) $ids = [$id]; }
+        if ($ids) q('UPDATE ' . t('pdf_files') . ' SET trashed_at = ' . ($on ? 'COALESCE(trashed_at, ?)' : 'NULL') . ', updated_at = ? WHERE user_id = ? AND id IN (' . in_list($ids) . ')', $on ? [now_utc(), now_utc(), $u['id'], ...$ids] : [now_utc(), $u['id'], ...$ids]);
+        send_json(['ok' => true, 'counts' => counts_of($u['id'])]);
+
+    case 'pdf.delete':
+        // Deleted for good (out of the trash): what SavPdfs knows of them goes, the bookmarks too (the file of SavDrive stays in its trash)
+        $u = writer();
+        $ids = ids_of(body()['ids'] ?? []);
+        if ($ids) q('DELETE FROM ' . t('pdf_files') . ' WHERE user_id = ? AND trashed_at IS NOT NULL AND id IN (' . in_list($ids) . ')', [$u['id'], ...$ids]);
+        send_json(['ok' => true, 'counts' => counts_of($u['id'])]);
+
+    case 'pdf.empty_trash':
+        $u = writer();
+        q('DELETE FROM ' . t('pdf_files') . ' WHERE user_id = ? AND trashed_at IS NOT NULL', [$u['id']]);
+        send_json(['ok' => true, 'counts' => counts_of($u['id'])]);
 
     case 'pdf.remove':
         // Out of the recent files (a favourite or a bookmarked file stays where it is)
