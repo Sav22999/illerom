@@ -5,8 +5,8 @@
  */
 'use strict';
 
-const CACHE = 'letterhop-1';
-const FILES = ['./', 'engine.js', 'game.js', 'i18n.js', 'releases.js', 'style.css', 'manifest.webmanifest', 'icons/favicon.svg', 'icons/icon-192.png', 'fonts/fredoka-latin.woff2', 'fonts/fredoka-latin-ext.woff2', 'fonts/nunito-latin.woff2', 'fonts/nunito-latin-ext.woff2', 'words/en.json', 'words/it.json', 'words/es.json', 'words/fr.json', 'words/de.json'];
+const CACHE = 'letterhop-2';
+const FILES = ['./', 'engine.js', 'game.js', 'i18n.js', 'releases.js', 'style.css', '../gamekit/kit.js', '../gamekit/kit-i18n.js', '../gamekit/badges.js', '../gamekit/kit.css', '../identity/identity.js', '../identity/identity.css', 'manifest.webmanifest', 'icons/favicon.svg', 'icons/icon-192.png', 'fonts/fredoka-latin.woff2', 'fonts/fredoka-latin-ext.woff2', 'fonts/nunito-latin.woff2', 'fonts/nunito-latin-ext.woff2', 'words/en.json', 'words/it.json', 'words/es.json', 'words/fr.json', 'words/de.json'];
 
 self.addEventListener('install', event => {
     event.waitUntil(caches.open(CACHE).then(cache => cache.addAll(FILES)).then(() => self.skipWaiting()));
@@ -23,7 +23,8 @@ const cacheKey = (url) => url.origin + url.pathname;
 
 self.addEventListener('fetch', event => {
     const url = new URL(event.request.url);
-    if (event.request.method !== 'GET' || url.origin !== self.location.origin) return;
+    // The accounts API is never saved: its answers change and belong to one person
+    if (event.request.method !== 'GET' || url.origin !== self.location.origin || url.pathname.includes('/api/')) return;
 
     event.respondWith(fetch(event.request).then(response => {
         if (response.ok) {

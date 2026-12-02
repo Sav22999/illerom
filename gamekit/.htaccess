@@ -1,0 +1,17 @@
+# GameKit: the code shared by the games. Only the scripts and styles of the app are for the browser
+Options -Indexes
+
+<FilesMatch "(^\.|\.(php|md)$)">
+  <IfModule mod_authz_core.c>
+    Require all denied
+  </IfModule>
+  <IfModule !mod_authz_core.c>
+    Order allow,deny
+    Deny from all
+  </IfModule>
+</FilesMatch>
+
+<IfModule mod_headers.c>
+  Header set X-Content-Type-Options "nosniff"
+  Header set X-Robots-Tag "noindex"
+</IfModule>

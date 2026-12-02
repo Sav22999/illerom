@@ -1,6 +1,7 @@
 <?php
 $description = 'Free online chess: play a friend with a room code, a random opponent, on the same device or against the computer. Tips for every piece, clock and chat. No sign-up.';
-$v = 27;
+$v = 29;
+require dirname(__DIR__) . '/gamekit/boot.php';
 $icon = fn($d, $size = 18, $sw = 2.2) => '<svg viewBox="0 0 24 24" width="' . $size . '" height="' . $size . '" fill="none" stroke="currentColor" stroke-width="' . $sw . '" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' . $d . '</svg>';
 $ICON_CLOSE = $icon('<path d="M6 6l12 12M18 6L6 18"/>', 20, 2.4);
 $ICON_BULB = '<path d="M9 18h6M10 22h4M12 2a7 7 0 00-4 12.7c.6.5 1 1.3 1 2.1V17h6v-.2c0-.8.4-1.6 1-2.1A7 7 0 0012 2z"/>';
@@ -98,6 +99,7 @@ $timeChips = function ($name, $default) {
     <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
     <link rel="manifest" href="manifest.webmanifest">
     <link rel="preload" href="fonts/nunito-latin.woff2" as="font" type="font/woff2" crossorigin>
+    <?php gamekit_head(); ?>
     <link rel="stylesheet" href="style.css?v=<?= $v ?>">
 </head>
 <body>
@@ -187,6 +189,9 @@ $timeChips = function ($name, $default) {
             </section>
 
             <section class="lobby-panel">
+                <!-- GameKit: account, Levels, Daily challenge, Survival, Learn; no name needed to play against the computer -->
+                <div class="kit-slot kit-slot-top" id="kit-panel"></div>
+
                 <ol class="steps-indicator">
                     <li class="step active" id="dot-1">
                         <button type="button" class="step-btn" id="btn-step-1" disabled>
@@ -420,6 +425,7 @@ $timeChips = function ($name, $default) {
                 <div class="turn-indicator" id="turn-indicator"></div>
             </div>
             <div class="game-header-right">
+                <span class="kit-hud" id="kit-hud"></span>
                 <span class="mode-badge" id="mode-badge"></span>
                 <button type="button" class="btn-icon" data-open-style
                         data-i18n-title="appearance"><?= $icon($ICON_PALETTE, 20, 2) ?></button>
@@ -471,7 +477,7 @@ $timeChips = function ($name, $default) {
                             <?= $icon($ICON_BULB, 20, 2) ?><span data-i18n="tips">Tips</span>
                         </button>
                         <button type="button" class="action-btn" id="btn-hint"><?= $icon($ICON_WAND, 20, 2) ?><span
-                                    data-i18n="hint">Hint</span></button>
+                                    data-i18n="hint">Hint</span><span class="hint-cost hidden" id="hint-cost"></span></button>
                         <button type="button" class="action-btn" id="btn-undo"><?= $icon($ICON_UNDO, 20, 2) ?><span
                                     data-i18n="undo">Undo</span></button>
                         <button type="button" class="action-btn hidden" id="btn-chat"><?= $icon($ICON_CHAT, 20, 2) ?>
@@ -660,12 +666,14 @@ $timeChips = function ($name, $default) {
 </div>
 
 <script src="i18n.js?v=<?= $v ?>"></script>
+<?php gamekit_scripts(__DIR__); ?>
 <script src="engine.js?v=<?= $v ?>"></script>
 <script src="ai.js?v=<?= $v ?>"></script>
 <script src="pieces.js?v=<?= $v ?>"></script>
 <script src="tips.js?v=<?= $v ?>"></script>
 <script src="releases.js?v=<?= $v ?>"></script>
 <script src="rules.js?v=<?= $v ?>"></script>
+<script src="learn.js?v=<?= $v ?>"></script>
 <script src="game.js?v=<?= $v ?>"></script>
 </body>
 </html>

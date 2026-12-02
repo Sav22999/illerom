@@ -1,0 +1,11 @@
+{
+  "slug": "sudoku",
+  "name": "Sudoku",
+  "prefix": "sudoku_",
+  "env": "SUDOKU_CREDENTIALS",
+  "accent": "#2563EB",
+  "daily": true,
+  "lessons": 8,
+  "par": [480, 600, 780, 960, 1200, 1500, 1800],
+  "tips": {"tip": 15, "check": 4, "board": 10}
+}

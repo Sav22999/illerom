@@ -321,10 +321,19 @@
             current = pool.shift() || shuffle(ctx.questions)[0];
             const q = current;
             const buttons = q.options.map((o, i) => h('button.option', {
-                type: 'button', onclick: () => {
+                type: 'button', onclick: async () => {
                     buttons.forEach(b => b.disabled = true);
-                    buttons[q.a].classList.add('right');
-                    const ok = i === q.a;
+                    // The answers stay on the server (they are also exam questions): it says which option was right
+                    let d;
+                    try {
+                        d = await ctx.check(q.id, i);
+                    } catch (e) {
+                        toast(e.message, 'error');
+                        buttons.forEach(b => b.disabled = b.classList.contains('gone'));
+                        return;
+                    }
+                    buttons[d.answer].classList.add('right');
+                    const ok = !!d.correct;
                     if (!ok) {
                         buttons[i].classList.add('wrong');
                         wrongAnswers++;
@@ -350,14 +359,15 @@
             panel.scrollIntoView({behavior: 'smooth', block: 'nearest'});
         }
 
-        ctx.onHint(() => {
+        // The help removes half of the wrong options: the server knows which ones (hint.buy, with the question)
+        ctx.onHint(hint => {
             if (!current) return toast(t('Choose a column first.'));
-            const wrong = shuffle(current.options.map((_, i) => i).filter(i => i !== current.a && !current.buttons[i].disabled));
-            wrong.slice(0, Math.ceil(wrong.length / 2)).forEach(i => {
+            ((hint && hint.remove) || []).forEach(i => {
+                if (!current.buttons[i]) return;
                 current.buttons[i].disabled = true;
                 current.buttons[i].classList.add('gone');
             });
-        });
+        }, () => current ? {question: current.id} : {});
         ctx.root.append(status, view, panel);
         draw();
     }

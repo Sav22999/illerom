@@ -3262,3 +3262,86 @@ h1, h2, h3, .step-title, .btn, .action-btn, .mode-tab, .chip, .turn-indicator,
 :root[data-theme="light"] .modal-content h3, :root[data-theme="light"] .zoom-close:hover, :root[data-theme="light"] .gameover-content h2 {
     color: var(--text);
 }
+
+/* ---------- GameKit (accounts, levels, daily challenge, Survival): its parts take the colours of the game */
+.gk-panel, .gk-modal, .gk-toast, .gk-hud {
+    --gk-on-accent: #FFFFFF;
+    --gk-surface: var(--bg-card);
+    --gk-soft: var(--bg-card-hover);
+    --gk-text: var(--text);
+    --gk-muted: var(--text-muted);
+    --gk-line: var(--border-hover);
+    --gk-ok: var(--green);
+    --gk-bad: var(--red);
+}
+
+.lobby-panel > .gk-panel {
+    margin-bottom: 22px;
+}
+
+.game-header-right .gk-hud {
+    font-size: 14px;
+    margin-right: 2px;
+}
+
+/* The price of a hint or an undo against the computer, with an account */
+.action-btn {
+    position: relative;
+}
+
+.tip-pill {
+    position: absolute;
+    top: -6px;
+    right: -4px;
+    min-width: 20px;
+    padding: 1px 6px;
+    border-radius: 99px;
+    background: #E6A100;
+    color: #1C0F27;
+    font-size: 11px;
+    line-height: 16px;
+    font-weight: 800;
+    font-variant-numeric: tabular-nums;
+}
+
+/* The final board, small, in the summary of the kit */
+.c4-mini {
+    display: grid;
+    grid-template-columns: repeat(7, 1fr);
+    gap: 4px;
+    width: min(100%, 230px);
+    margin: 0 auto;
+    padding: 7px;
+    border-radius: 12px;
+    background: var(--board-front);
+    border: 2px solid var(--board-border);
+}
+
+.c4-mini-cell {
+    aspect-ratio: 1;
+    border-radius: 50%;
+    background: rgba(0, 0, 0, 0.45);
+}
+
+.c4-mini-cell.p1 {
+    background: var(--disc-p1-color);
+}
+
+.c4-mini-cell.p2 {
+    background: var(--disc-p2-color);
+}
+
+.c4-mini-cell.win {
+    box-shadow: 0 0 0 2px #FFFFFF;
+}
+
+/* Signed in: the name is the account's username, so there is no name step and no "change name" (GameKit) */
+.named-by-account .steps-indicator, .named-by-account #btn-change-name { display: none; }
+
+/* Phones: the header has the coins of GameKit too; the level is already written under the computer's name, so the
+   badge goes and the turn indicator keeps room for its text */
+@media (max-width: 480px) {
+    .game-header .mode-badge {
+        display: none;
+    }
+}

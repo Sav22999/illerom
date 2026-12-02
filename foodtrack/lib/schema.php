@@ -42,6 +42,8 @@ function schema_statements(string $p = 'ft_'): array
         "CREATE TABLE IF NOT EXISTS `{$p}email_tokens` (
   `token_hash` CHAR(64) NOT NULL,
   `user_id` INT UNSIGNED NOT NULL,
+  `name` VARCHAR(80) NULL,
+  `password_hash` VARCHAR(255) NULL,
   `created_at` DATETIME NOT NULL,
   `expires_at` DATETIME NOT NULL,
   PRIMARY KEY (`token_hash`),
@@ -342,6 +344,7 @@ function schema_statements(string $p = 'ft_'): array
  *  v18: apple pie added; mashed potatoes and carrot cake moved to England (also from the values of the first v17)
  *  v19: carrot cake from both England and Switzerland
  *  v22: confirmed email addresses (users.email_verified_at, email_tokens)
+ *  v23: name and password of the registration in each sign-up link (email_tokens.name, email_tokens.password_hash)
  */
 function migrate_schema(PDO $pdo, string $p, int $from): void
 {
@@ -489,6 +492,12 @@ function migrate_schema(PDO $pdo, string $p, int $from): void
         $now = gmdate('Y-m-d H:i:s');
         $st = $pdo->prepare("UPDATE `{$p}recipes` SET image = ?, updated_at = ? WHERE name = ? AND image = ''");
         foreach (seed_recipes() as $r) if ($r['image'] !== '') $st->execute([$r['image'], $now, $r['name']]);
+    }
+    if ($from < 23) {
+        // Each sign-up link carries the name and password of its own registration: auth.verify applies them
+        $cols = array_column($pdo->query("SHOW COLUMNS FROM `{$p}email_tokens`")->fetchAll(), 'Field');
+        if (!in_array('name', $cols, true)) $pdo->exec("ALTER TABLE `{$p}email_tokens` ADD COLUMN `name` VARCHAR(80) NULL AFTER `user_id`");
+        if (!in_array('password_hash', $cols, true)) $pdo->exec("ALTER TABLE `{$p}email_tokens` ADD COLUMN `password_hash` VARCHAR(255) NULL AFTER `name`");
     }
     $pdo->prepare("INSERT INTO `{$p}meta` (k, v) VALUES ('schema_version', ?) ON DUPLICATE KEY UPDATE v = VALUES(v)")->execute([(string)SCHEMA_VERSION]);
 }

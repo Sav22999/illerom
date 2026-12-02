@@ -2,6 +2,10 @@
 const translations = {
     en: {
         app_title: 'Connect Four',
+        // GameKit: Survival and the price of a help
+        round: 'Round',
+        survival_text: 'Each round a stronger computer. Win to go on: a loss or a draw ends the run.',
+        coins_cost: '{n} coins',
         lobby_subtitle: 'The classic four-in-a-row game, online or on your device.',
         howto_title: 'How to play',
         rules_title: 'Game rules',
@@ -209,6 +213,10 @@ const translations = {
 
     it: {
         app_title: 'Forza Quattro',
+        // GameKit: Sopravvivenza e il prezzo di un aiuto
+        round: 'Round',
+        survival_text: 'A ogni round un computer più forte. Vinci per andare avanti: una sconfitta o una patta chiude la corsa.',
+        coins_cost: '{n} monete',
         lobby_subtitle: 'Il classico gioco delle quattro fiches in fila, online o sul tuo dispositivo.',
         howto_title: 'Come si gioca',
         rules_title: 'Regole di gioco',
@@ -416,6 +424,10 @@ const translations = {
 
     es: {
         app_title: 'Conecta 4',
+        // GameKit: Supervivencia y el precio de una ayuda
+        round: 'Ronda',
+        survival_text: 'En cada ronda, un ordenador más fuerte. Gana para seguir: una derrota o unas tablas terminan la carrera.',
+        coins_cost: '{n} monedas',
         lobby_subtitle: 'El clásico juego de 4 en raya, online o en tu dispositivo.',
         howto_title: 'Cómo se juega',
         rules_title: 'Reglas del juego',
@@ -597,6 +609,10 @@ const translations = {
 
     fr: {
         app_title: 'Puissance 4',
+        // GameKit : Survie et le prix d’une aide
+        round: 'Manche',
+        survival_text: 'À chaque manche, un ordinateur plus fort. Gagne pour continuer : une défaite ou un match nul arrête la course.',
+        coins_cost: '{n} pièces',
         lobby_subtitle: 'Le classique puissance 4, en ligne ou sur ton appareil.',
         howto_title: 'Comment jouer',
         rules_title: 'Règles du jeu',
@@ -778,6 +794,10 @@ const translations = {
 
     de: {
         app_title: 'Vier gewinnt',
+        // GameKit: Überleben und der Preis einer Hilfe
+        round: 'Runde',
+        survival_text: 'Jede Runde ein stärkerer Computer. Gewinne, um weiterzukommen: Eine Niederlage oder ein Unentschieden beendet den Lauf.',
+        coins_cost: '{n} Münzen',
         lobby_subtitle: 'Der Spieleklassiker Vier in einer Reihe, online oder auf deinem Gerät.',
         howto_title: 'Spielanleitung',
         rules_title: 'Spielregeln',

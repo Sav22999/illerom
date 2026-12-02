@@ -1,7 +1,18 @@
-const APP_VERSION = '1.7.0';
+const APP_VERSION = '1.8.0';
 
 // Newest first. Each entry lists its notes per language; English is the fallback.
 const RELEASES = [
+    {
+        version: '1.8.0',
+        date: '2026-12-02',
+        notes: {
+            en: ['Play against the computer: pick questions from a list, the computer answers truthfully and asks about your face too', '300 Levels, Survival (harder and harder until you lose) and Training with seven difficulties: bigger boards, faces more alike and a sharper computer', 'Optional account: experience, coins, badges, friends and invites; what you earn without an account is kept on the device', 'Tips that cost a few coins: the best question to ask, and hiding the faces the answers rule out', 'Online games against someone count for experience and coins too'],
+            it: ['Gioca contro il computer: scegli le domande da un elenco, il computer risponde sempre con la verità e fa domande anche sul tuo volto', '300 Livelli, Sopravvivenza (sempre più difficile finché non perdi) e Allenamento con sette difficoltà: tabelloni più grandi, volti più simili e un computer più furbo', 'Account facoltativo: esperienza, monete, badge, amici e inviti; quello che guadagni senza account resta sul dispositivo', 'Aiuti che costano qualche moneta: la domanda migliore da fare e nascondere i volti esclusi dalle risposte', 'Anche le partite online contro qualcuno danno esperienza e monete'],
+            es: ['Juega contra el ordenador: elige preguntas de una lista, el ordenador responde siempre con la verdad y también pregunta por tu cara', '300 Niveles, Supervivencia (cada vez más difícil hasta que pierdas) y Entrenamiento con siete dificultades: tableros más grandes, caras más parecidas y un ordenador más listo', 'Cuenta opcional: experiencia, monedas, insignias, amigos e invitaciones; lo que ganas sin cuenta se guarda en el dispositivo', 'Ayudas que cuestan unas monedas: la mejor pregunta y ocultar las caras que las respuestas descartan', 'Las partidas en línea contra alguien también dan experiencia y monedas'],
+            fr: ['Joue contre l’ordinateur : choisis tes questions dans une liste, l’ordinateur répond toujours honnêtement et pose aussi des questions sur ton visage', '300 Niveaux, Survie (de plus en plus difficile jusqu’à la défaite) et Entraînement en sept difficultés : plateaux plus grands, visages plus ressemblants et ordinateur plus malin', 'Compte facultatif : expérience, pièces, badges, amis et invitations ; ce que tu gagnes sans compte reste sur l’appareil', 'Des aides pour quelques pièces : la meilleure question à poser, et masquer les visages exclus par les réponses', 'Les parties en ligne contre quelqu’un donnent aussi de l’expérience et des pièces'],
+            de: ['Spiel gegen den Computer: wähle Fragen aus einer Liste, der Computer antwortet immer ehrlich und fragt auch nach deinem Gesicht', '300 Level, Überleben (immer schwerer, bis du verlierst) und Training in sieben Schwierigkeitsstufen: größere Bretter, ähnlichere Gesichter und ein schlauerer Computer', 'Optionales Konto: Erfahrung, Münzen, Abzeichen, Freunde und Einladungen; was du ohne Konto verdienst, bleibt auf dem Gerät', 'Tipps für ein paar Münzen: die beste Frage und das Verdecken der Gesichter, die die Antworten ausschließen', 'Auch Online-Spiele gegen andere bringen Erfahrung und Münzen'],
+        },
+    },
     {
         version: '1.7.0',
         notes: {

@@ -3636,3 +3636,351 @@ input[type="text"]:focus {
 .privacy-link {
     text-decoration: none;
 }
+
+/* ---------- GameKit (accounts, Levels, Survival, Training) and the game against the computer ---------- */
+/* The kit takes the colours of the game from these names (../gamekit/kit.css) */
+:root {
+    --surface: var(--bg-card);
+    --surface-2: var(--bg-card-hover);
+    --muted: var(--text-muted);
+    --line: rgba(255, 255, 255, 0.14);
+    --primary: var(--accent);
+    --on-primary: #fff;
+    --ok: var(--green);
+    --wrong: var(--red);
+}
+
+:root[data-theme="light"] {
+    --line: rgba(40, 30, 110, 0.18);
+}
+
+.kit-panel {
+    margin-bottom: 18px;
+}
+
+.kit-panel .gk-panel {
+    text-align: left;
+}
+
+.kit-hud:empty {
+    display: none;
+}
+
+.kit-hud .gk-hud {
+    font-size: 14px;
+}
+
+.solo-badge {
+    background: rgba(108, 92, 231, 0.18);
+    color: var(--accent-light);
+}
+
+#screen-game.mode-solo .players-status {
+    display: none;
+}
+
+.solo-cpu-left {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    font-size: 12.5px;
+    font-weight: 700;
+    color: var(--text-muted);
+    margin: 0 0 8px;
+}
+
+.solo-cpu-left svg {
+    flex-shrink: 0;
+}
+
+.solo-cpu-left.danger {
+    color: var(--red);
+}
+
+.solo-section {
+    animation: slideUp 0.3s var(--ease);
+}
+
+.solo-actions {
+    display: flex;
+    gap: 10px;
+}
+
+.solo-actions .btn {
+    flex: 1;
+    min-width: 0;
+}
+
+.solo-actions #btn-solo-guess {
+    flex: 0 0 auto;
+}
+
+.solo-tips {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    margin-top: 8px;
+}
+
+.tip-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    min-height: 34px;
+    padding: 0 12px;
+    border-radius: 20px;
+    border: 1px solid var(--border);
+    background: var(--bg-card);
+    color: var(--text-muted);
+    font: inherit;
+    font-size: 13px;
+    font-weight: 800;
+    cursor: pointer;
+    transition: background 0.2s, color 0.2s;
+}
+
+.tip-btn:hover:not(:disabled) {
+    background: var(--bg-card-hover);
+    color: var(--text);
+}
+
+.tip-btn:disabled {
+    opacity: 0.45;
+    cursor: default;
+}
+
+.tip-btn svg {
+    flex-shrink: 0;
+    color: var(--yellow);
+}
+
+.tip-pill {
+    padding: 1px 7px;
+    border-radius: 10px;
+    background: rgba(230, 161, 0, 0.18);
+    color: #E6A100;
+    font-size: 11.5px;
+    font-variant-numeric: tabular-nums;
+}
+
+.tip-btn.autoflip input {
+    accent-color: var(--accent);
+    width: 16px;
+    height: 16px;
+    margin: 0;
+}
+
+/* The questions for the computer */
+.modal-content.question-content {
+    position: relative;
+    max-width: 560px;
+    text-align: left;
+}
+
+.question-content h3 {
+    text-align: center;
+    padding: 0 36px;
+}
+
+.q-group + .q-group {
+    margin-top: 12px;
+}
+
+.q-group h4 {
+    font-size: 12px;
+    font-weight: 800;
+    color: var(--text-muted);
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+    margin-bottom: 6px;
+}
+
+.q-chips {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+}
+
+.q-chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    min-height: 38px;
+    padding: 0 12px;
+    border-radius: 12px;
+    border: 1.5px solid rgba(162, 155, 254, 0.35);
+    background: var(--bg-surface);
+    color: var(--text);
+    font: inherit;
+    font-size: 14px;
+    font-weight: 700;
+    cursor: pointer;
+    text-align: left;
+    transition: background 0.2s, border-color 0.2s;
+}
+
+.q-chip:hover:not(:disabled) {
+    background: rgba(108, 92, 231, 0.16);
+    border-color: var(--accent-light);
+}
+
+.q-chip:disabled {
+    cursor: default;
+    opacity: 0.7;
+}
+
+.q-chip.yes {
+    border-color: var(--green);
+}
+
+.q-chip.no {
+    border-color: transparent;
+    background: var(--bg-card-hover);
+    color: var(--text-muted);
+}
+
+.q-chip.suggested {
+    border-color: var(--yellow);
+    box-shadow: 0 0 0 3px rgba(255, 234, 167, 0.25);
+    animation: glow-pulse 2s ease-in-out infinite;
+}
+
+.q-dot {
+    width: 12px;
+    height: 12px;
+    border-radius: 50%;
+    flex-shrink: 0;
+    box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.25), 0 0 0 1px rgba(255, 255, 255, 0.2);
+}
+
+.q-mark {
+    font-size: 11.5px;
+    font-weight: 800;
+}
+
+.q-chip.yes .q-mark {
+    color: var(--green);
+}
+
+.q-chip.no .q-mark {
+    color: var(--red);
+}
+
+.q-note {
+    margin-top: 14px;
+    font-size: 12.5px;
+    line-height: 1.45;
+    color: var(--text-muted);
+}
+
+/* The computer's face, shown at the end */
+.char-card.solo-reveal {
+    border-color: var(--yellow);
+    box-shadow: 0 0 0 3px rgba(255, 234, 167, 0.35);
+    animation: popIn 0.5s var(--ease);
+}
+
+.solo-extra {
+    text-align: center;
+}
+
+.solo-extra-text {
+    font-weight: 700;
+    font-size: 14px;
+    margin-bottom: 10px;
+}
+
+.solo-extra .modal-avatar.small {
+    width: 92px;
+    height: 92px;
+    border-radius: 14px;
+}
+
+.solo-extra figcaption {
+    margin-top: 6px;
+    font-size: 12.5px;
+    color: var(--text-muted);
+    font-weight: 700;
+}
+
+.solo-extra figcaption strong {
+    display: block;
+    color: var(--text);
+    font-size: 14px;
+}
+
+.opp-user {
+    font-size: 11px;
+    color: var(--text-dim);
+}
+
+@media (min-width: 1000px) and (orientation: landscape) {
+    .solo-actions {
+        flex-wrap: wrap;
+    }
+
+    .solo-actions .btn {
+        flex: 1 1 100%;
+    }
+
+    .solo-actions #btn-solo-guess {
+        flex: 1 1 100%;
+    }
+
+    .solo-cpu-left {
+        justify-content: flex-start;
+    }
+}
+
+@media (max-width: 640px) {
+    /* the action bar already says whose turn it is: the top bar keeps the level */
+    #screen-game.mode-solo .turn-indicator {
+        display: none;
+    }
+
+    .kit-panel {
+        margin-bottom: 14px;
+    }
+
+    .solo-actions {
+        gap: 8px;
+    }
+
+    .tip-btn {
+        min-height: 32px;
+        padding: 0 10px;
+        font-size: 12.5px;
+    }
+
+    .q-chip {
+        min-height: 36px;
+        padding: 0 10px;
+        font-size: 13.5px;
+    }
+}
+
+@media (max-width: 380px) {
+    .mode-badge.solo-badge {
+        display: block;
+        max-width: 34vw;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        padding: 5px 9px;
+    }
+
+    #screen-game.mode-solo .game-title img {
+        display: none;
+    }
+}
+
+:root[data-theme="light"] .q-chip.suggested {
+    box-shadow: 0 0 0 3px rgba(148, 98, 0, 0.18);
+}
+
+:root[data-theme="light"] .char-card.solo-reveal {
+    box-shadow: 0 0 0 3px rgba(148, 98, 0, 0.25);
+}
+
+/* Signed in: the name is the account's username, so there is no name step and no "change name" (GameKit) */
+.named-by-account .steps-indicator, .named-by-account #btn-change-name { display: none; }

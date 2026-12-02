@@ -1,0 +1,11 @@
+{
+  "slug": "chess",
+  "name": "Chess",
+  "prefix": "chess_",
+  "env": "CHESS_CREDENTIALS",
+  "accent": "#1E9E5E",
+  "daily": true,
+  "lessons": 12,
+  "par": [600, 780, 960, 1140, 1320, 1500, 1800],
+  "tips": {"hint": 12}
+}

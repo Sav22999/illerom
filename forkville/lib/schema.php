@@ -47,6 +47,8 @@ function schema_statements(string $p): array
         "CREATE TABLE IF NOT EXISTS `{$p}email_tokens` (
             `token_hash` CHAR(64) NOT NULL PRIMARY KEY,
             `user_id` INT UNSIGNED NOT NULL,
+            `name` VARCHAR(80) NULL,
+            `password_hash` VARCHAR(255) NULL,
             `created_at` DATETIME NOT NULL,
             `expires_at` DATETIME NOT NULL,
             KEY `ix_user` (`user_id`),
@@ -268,6 +270,9 @@ function install_schema(PDO $pdo, string $prefix): void
     if (!(int)$st->fetchColumn()) $pdo->exec("ALTER TABLE `{$prefix}restaurants` ADD COLUMN `hours` VARCHAR(120) NULL AFTER `storage`"); // version 16: opening hours
     $st->execute([$prefix . 'visits', 'tip']);
     if (!(int)$st->fetchColumn()) $pdo->exec("ALTER TABLE `{$prefix}visits` ADD COLUMN `tip` INT UNSIGNED NOT NULL DEFAULT 0 AFTER `rating`");
+    // Version 17: a link that confirms the email carries the name and password of the sign-up that asked for it
+    $st->execute([$prefix . 'email_tokens', 'password_hash']);
+    if (!(int)$st->fetchColumn()) $pdo->exec("ALTER TABLE `{$prefix}email_tokens` ADD COLUMN `name` VARCHAR(80) NULL AFTER `user_id`, ADD COLUMN `password_hash` VARCHAR(255) NULL AFTER `name`");
     $st = $pdo->prepare("INSERT INTO `{$prefix}meta` (k, v) VALUES ('schema_version', ?) ON DUPLICATE KEY UPDATE v = VALUES(v)");
     $st->execute([(string)SCHEMA_VERSION]);
 }

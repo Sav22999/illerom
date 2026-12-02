@@ -7,6 +7,9 @@
     const t = I.t;
     const app = document.getElementById('app');
     const LEVELS = ['easy', 'medium', 'hard', 'expert'];
+    const K = window.GameKit;
+    const TIER_OF = {easy: 1, medium: 2, hard: 3, expert: 4}; // the four classic difficulties, as difficulties of the kit
+    const SURVIVAL_MISTAKES = 3;
     const VERSION = (window.SudokuReleases && window.SudokuReleases[0].version) || '2.0.0';
 
     // ---------- storage ----------
@@ -182,10 +185,15 @@
     let badCells = null;    // cells highlighted by "check the whole board"
     let timer = null;
 
-    function newGame(level) {
-        const {puzzle, solution} = E.generate(level);
+    /** kit: the session of a level, of the daily challenge, of a Survival round… (the same seed gives the same grid to everyone). */
+    function newGame(level, kit) {
+        // From 42 clues solvable with singles only down to 23 that need more: the difficulty of the kit goes from 0 to 1
+        const {puzzle, solution} = kit && kit.seed !== undefined && !kit.classic
+            ? K.seeded(kit.seed, () => E.generate({clues: Math.round(42 - kit.diff * 19), singles: kit.diff < 0.5}))
+            : E.generate(level);
         G = {
             level,
+            kit: kit || null,
             puzzle,
             solution,
             values: puzzle.slice(),
@@ -204,8 +212,17 @@
         choosing = false;
         tip = null;
         badCells = null;
-        store.set('level', level);
+        if (!kit || kit.classic) store.set('level', level);
         save();
+    }
+
+    /** What the top bar says about the game: the classic difficulty, or the level and difficulty of the kit. */
+    function gameLabel() {
+        const k = G.kit;
+        if (!k || k.classic) return t(G.level);
+        if (k.mode === 'level') return `${k.level} · ${K.tierName(k.tier)}`;
+        if (k.mode === 'survival') return `${t('round')} ${k.round + 1} · ${K.tierName(k.tier)}`;
+        return K.tierName(k.tier);
     }
 
     function save() {
@@ -277,6 +294,7 @@
             if (settings.autoclear) for (const p of touched.slice(1)) G.notes[p] &= ~(1 << d);
             if (G.solution[i] !== d) G.mistakes++;
         }
+        if (!clearing && G.kit && G.kit.mode === 'survival' && G.mistakes >= SURVIVAL_MISTAKES) return lose();
         tip = null;
         badCells = null;
         save();
@@ -331,6 +349,7 @@
             toast(t('empty_cell'));
             return;
         }
+        if (!K.tip('check')) return;
         G.checks++;
         const ok = G.values[sel] === G.solution[sel];
         flash[sel] = ok ? 'ok' : 'bad';
@@ -345,6 +364,7 @@
     }
 
     function checkBoard() {
+        if (!K.tip('board')) return;
         const bad = [];
         for (let i = 0; i < 81; i++) if (G.values[i] && G.values[i] !== G.solution[i]) bad.push(i);
         G.checks++;
@@ -366,6 +386,7 @@
             paint();
             return;
         }
+        if (!K.tip('tip')) return;
         const wrong = G.values.findIndex((v, i) => v && v !== G.solution[i]);
         if (wrong >= 0) tip = {type: 'error', index: wrong};
         else {
@@ -426,35 +447,35 @@
     function win() {
         G.done = true;
         stopTimer();
-        const stats = store.get('stats', {});
-        const st = stats[G.level] || {solved: 0, best: null};
-        st.solved++;
-        const record = st.best == null || G.elapsed < st.best;
-        if (record) st.best = Math.floor(G.elapsed);
-        stats[G.level] = st;
-        store.set('stats', stats);
+        const k = G.kit;
+        if (!k || k.classic) { // best times are kept for the four classic difficulties only
+            const stats = store.get('stats', {});
+            const st = stats[G.level] || {solved: 0, best: null};
+            st.solved++;
+            if (st.best == null || G.elapsed < st.best) {
+                st.best = Math.floor(G.elapsed);
+                toast(t('new_record'), 'ok');
+            }
+            stats[G.level] = st;
+            store.set('stats', stats);
+        }
         store.del('game');
         sel = -1;
         paint();
-        setTimeout(() => {
-            const m = modal(h('div.win-box', h('div.trophy', icon('trophy')), h('h3', t('win_t')),
-                h('p.muted', t('win', {level: t(G.level).toLowerCase(), time: fmtTime(G.elapsed)})),
-                h('p.muted', t('stats_line', {m: G.mistakes, h: G.hints})),
-                record ? h('div.record', t('new_record')) : null,
-                h('div.stack', {style: 'margin-top:18px'},
-                    h('button.btn.btn-primary.btn-block', {
-                        onclick: () => {
-                            m.close();
-                            startGame(G.level);
-                        }
-                    }, icon('plus'), t('play_again')),
-                    h('button.btn.btn-ghost.btn-block', {
-                        onclick: () => {
-                            m.close();
-                            showHome();
-                        }
-                    }, t('back_home')))), {persistent: true});
-        }, 350);
+        K.restore(k || {mode: 'training', tier: TIER_OF[G.level] || 2});
+        setTimeout(() => K.finish({outcome: 'win', seconds: G.elapsed, hints: G.hints + G.checks, mistakes: G.mistakes}), 450);
+    }
+
+    /** Survival: the third mistake ends the run. */
+    function lose() {
+        G.done = true;
+        stopTimer();
+        store.del('game');
+        sel = -1;
+        paint();
+        K.restore(G.kit);
+        toast(t('survival_out'), 'bad');
+        setTimeout(() => K.finish({outcome: 'loss', seconds: G.elapsed, hints: G.hints + G.checks, mistakes: G.mistakes}), 700);
     }
 
     // ---------- timer ----------
@@ -496,10 +517,10 @@
     // =================================================================== screens
     let screen = 'home';
 
-    function startGame(level) {
+    function startGame(level, kit) {
         app.replaceChildren(h('div.loading', t('generating')));
         setTimeout(() => {
-            newGame(level);
+            newGame(level, kit || {mode: 'training', tier: TIER_OF[level] || 2, classic: true});
             screen = 'game';
             renderGame();
             startTimer();
@@ -509,6 +530,7 @@
     function showHome() {
         screen = 'home';
         stopTimer();
+        K.restore(null); // a game left half-way is kept with its session, and comes back with it
         const saved = loadSaved();
         const stats = store.get('stats', {});
         let level = store.get('level', 'medium');
@@ -539,23 +561,25 @@
                 src: 'icons/favicon.svg',
                 alt: ''
             }), h('h1', 'Sudoku'), h('p', t('subtitle'))),
+            K.panel(),
             h('div.home-grid',
                 h('section.panel',
                     saved ? h('div.resume-wrap', h('button.resume-card', {
                                 type: 'button',
                                 onclick: () => resume(saved)
                             }, h('img.mini', {src: 'icons/favicon.svg', alt: ''}),
-                            h('div', h('strong', t('continue_game')), h('span', `${t(saved.level)} · ${fmtTime(saved.elapsed)}`))),
+                            h('div', h('strong', t('continue_game')), h('span', `${savedLabel(saved)} · ${fmtTime(saved.elapsed)}`))),
                         h('button.resume-discard', {
                             type: 'button',
                             title: t('discard_title'),
                             'aria-label': t('discard_title'),
                             onclick: discardGame
                         }, icon('close'))) : null,
-                    h('h2', t('level')), levels,
+                    h('h2', t('training_title')), h('p.panel-sub', t('training_sub')), levels,
                     h('button.btn.btn-primary.btn-block', {
                         type: 'button', onclick: async () => {
                             if (saved && !await confirmBox(t('confirm_new'), t('confirm_new_text'), t('start'))) return;
+                            dropSaved(saved);
                             startGame(level);
                         }
                     }, icon('play'), saved ? t('new_game') : t('play'))),
@@ -585,8 +609,20 @@
         document.title = 'Sudoku – Saverio Morelli';
     }
 
+    const savedLabel = g => (!g.kit || g.kit.classic ? t(g.level) : g.kit.mode === 'level' ? `${t('level_word')} ${g.kit.level}` : K.tierName(g.kit.tier));
+
+    /** A saved game is being thrown away: a Survival run ends there, with the rounds it had passed. */
+    function dropSaved(saved) {
+        if (saved && saved.kit && !saved.kit.classic) {
+            K.restore(saved.kit);
+            K.abandon();
+        }
+        store.del('game');
+    }
+
     function resume(saved) {
         G = saved;
+        K.restore(G.kit && !G.kit.classic ? G.kit : null);
         G.paused = false;
         sel = -1;
         tip = null;
@@ -599,7 +635,7 @@
 
     async function discardGame() {
         if (!await confirmBox(t('confirm_discard'), t('confirm_discard_text'), t('discard_btn'))) return;
-        store.del('game');
+        dropSaved(loadSaved());
         showHome();
     }
 
@@ -710,7 +746,8 @@
                 h('div.title', h('img', {
                     src: 'icons/favicon.svg',
                     alt: ''
-                }), h('strong', 'Sudoku'), h('span.badge', t(G.level))),
+                }), h('strong', 'Sudoku'), h('span.badge', gameLabel())),
+                K.hud(),
                 h('button.icon-btn', {
                     type: 'button',
                     id: 'pause-btn',
@@ -797,8 +834,8 @@
                 paint();
             }, {on: pencil, pill: pencil ? 'ON' : 'OFF'}),
             tool('pen', t('ink'), ink, {on: choosing, disabled: G.done || !selNotes}),
-            tool('check', t('check'), checkCell, {disabled: G.done}),
-            tool('bulb', t('tip'), showTip, {on: !!tip, disabled: G.done}));
+            tool('check', t('check'), checkCell, {disabled: G.done, pill: K.tipCost('check') || null}),
+            tool('bulb', t('tip'), showTip, {on: !!tip, disabled: G.done, pill: K.tipCost('tip') || null}));
         const pad = h('div.pad', [1, 2, 3, 4, 5, 6, 7, 8, 9].map(d => {
             const left = 9 - counts[d];
             const isChoice = choosing && ((selNotes >> d) & 1);
@@ -855,7 +892,10 @@
         }, icon(ic), label);
         const m = modal([h('h3', 'Sudoku'), h('div.menu-list',
             item('plus', t('new_game'), async () => {
-                if (await confirmBox(t('confirm_new'), t('confirm_new_text'), t('start'))) startGame(G.level);
+                if (!await confirmBox(t('confirm_new'), t('confirm_new_text'), t('start'))) return;
+                const k = G.kit;
+                dropSaved(G);
+                if (!k || k.classic) startGame(G.level); else showHome();
             }),
             item('restart', t('restart'), restart),
             h('hr'),
@@ -953,6 +993,17 @@
     window.addEventListener('beforeunload', save);
     applyTheme();
     showHome();
+    K.start({
+        lang: I.getLang,
+        training: false, // the home already has the four classic difficulties
+        play: kit => {
+            dropSaved(loadSaved());
+            startGame('kit', kit);
+        },
+        home: showHome,
+        survivalText: () => t('survival_text'),
+        learn: window.SudokuLearn ? () => window.SudokuLearn.open({h, icon}) : null,
+    });
 })();
 
 // Lets the game open without a connection (see sw.js)

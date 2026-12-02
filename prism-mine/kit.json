@@ -1,0 +1,11 @@
+{
+  "slug": "prism-mine",
+  "name": "Prism Mine",
+  "prefix": "pm_",
+  "env": "PRISMMINE_CREDENTIALS",
+  "accent": "#F2A93B",
+  "daily": true,
+  "lessons": 9,
+  "par": [150, 240, 360, 540, 720, 900, 1200],
+  "tips": {"reveal": 10}
+}

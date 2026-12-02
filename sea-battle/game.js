@@ -9,6 +9,12 @@ const $ = (id) => document.getElementById(id);
 const N = SeaBattle.SIZE;
 const other = (slot) => slot === 1 ? 2 : 1;
 
+// Accounts, experience, coins, Levels, Daily challenge, Survival: ../gamekit/kit.js (loaded before this file, all deferred)
+const K = window.GameKit;
+// The three classic levels of the computer, as difficulties of the kit: by name (Easy, Medium, Hard), as in the other
+// games, so the summary says what the player chose. By strength they sit near diff 0.2, 0.5 and 1 (ai.js shotFor).
+const TIER_OF = {easy: 1, medium: 2, hard: 3};
+
 let playerName = '';
 let session = null;
 let sessionSeq = 0;
@@ -363,7 +369,9 @@ function renderScoreboard() {
     const opp = other(me);
     [['me', me], ['opp', opp]].forEach(([side, slot]) => {
         $('name-' + side).textContent = nameOf(slot);
-        $('wins-' + side).textContent = t('wins_count', {n: s.wins[slot] || 0});
+        // Online, with an account: the username of the other captain (GameKit looks it up)
+        const user = side === 'opp' && s.mode === 'online' && s.oppUser ? '@' + s.oppUser + ' · ' : '';
+        $('wins-' + side).textContent = user + t('wins_count', {n: s.wins[slot] || 0});
         const player = s.mode === 'online' ? (s.players || []).find(p => p.slot === slot) : null;
         $('dot-' + side).classList.toggle('hidden', !player);
         $('dot-' + side).classList.toggle('offline', !!player && !player.online);
@@ -432,6 +440,9 @@ function renderActions() {
     $('game-actions').classList.toggle('hidden', !battle && !over);
     $('btn-hint').classList.toggle('hidden', online || over || !battle);
     $('btn-hint').disabled = !isMyTurn();
+    const cost = K.tipCost('hint');
+    $('hint-cost').textContent = cost || '';
+    $('hint-cost').classList.toggle('hidden', !cost);
     $('btn-resign').classList.toggle('hidden', over);
     $('btn-result').classList.toggle('hidden', !over);
     $('btn-chat-toggle').classList.toggle('hidden', !online);
@@ -675,7 +686,7 @@ async function confirmFleet() {
     }
     s.fleets[s.viewer] = fleet;
     if (s.mode === 'ai') {
-        s.fleets[2] = SeaBattleAI.placeFleet(s.aiLevel);
+        s.fleets[2] = s.aiFleet || SeaBattleAI.placeFleet(s.aiLevel);
         startBattle();
         return;
     }
@@ -710,14 +721,63 @@ function baseSession(mode, extra) {
         draft: newDraft(),
         winner: 0,
         round: 1,
+        hints: 0,
+        kit: null, // the GameKit session of a game against the computer (level, daily, Survival, training)
     }, extra);
+}
+
+// A hit gives another shot: the same rule for both, or (levels of the kit) for the computer only
+const bonusOf = (s, slot) => (s.bonusFor ? s.bonusFor[slot] : s.bonus);
+
+// The name shown to the other captain: the one typed here, else the username of the account
+function myName(fallbackKey) {
+    const u = K.user();
+    return playerName || (u && u.username) || t(fallbackKey);
+}
+
+// What the top bar says is being played: "12 · Hard", "Round 3 · Medium", "Daily · Easy"…
+function gameLabel() {
+    const s = session;
+    const k = s.kit;
+    if (s.mode !== 'ai' || !k) return t('tab_' + s.mode);
+    if (k.classic) return `${t('tab_ai')} · ${t('level_' + s.aiLevel)}`;
+    if (k.mode === 'level') return `${k.level} · ${K.tierName(k.tier)}`;
+    if (k.mode === 'survival') return `${t('round')} ${k.round + 1} · ${K.tierName(k.tier)}`;
+    if (k.mode === 'daily') return `${t('daily')} · ${K.tierName(k.tier)}`;
+    return K.tierName(k.tier);
+}
+
+// GameKit: a game against the computer for a level, the daily challenge, a round of Survival or a training game.
+// diff (0…1) sets how well the computer shoots (ai.js shotFor) and, from 0.6, gives it another shot after a hit.
+// The seed decides its fleet and who fires first; its shots draw from their own stream of the same seed: the same
+// level (or day) is the same battle for everyone, and two levels never share a fleet.
+function startKitGame(kit) {
+    if (session && session.mode === 'online') leaveGame();
+    const diff = Math.max(0, Math.min(1, Number(kit.diff) || 0));
+    const seed = kit.seed >>> 0;
+    const fleetRand = K.rng(seed);
+    // The player always fires first on the easy levels; on the hardest ones it is a coin toss
+    const firstSlot = fleetRand() < 1 - diff / 2 ? 1 : 2;
+    const aiFleet = SeaBattleAI.placeFleet(diff >= 0.6 ? 'hard' : 'medium', fleetRand);
+    session = baseSession('ai', {
+        names: {1: myName('player_one'), 2: t('computer')},
+        aiLevel: null,
+        aiDiff: diff,
+        aiRand: K.rng((seed ^ 0x5BD1E995) >>> 0),
+        aiFleet,
+        firstSlot,
+        turn: firstSlot,
+        bonusFor: {1: false, 2: SeaBattleAI.profile(diff).bonus},
+        kit: Object.assign({}, kit),
+    });
+    enterGameScreen();
 }
 
 function startLocalGame() {
     initAudio();
     const opponent = $('local-opponent').value.trim();
     session = baseSession('local', {
-        names: {1: playerName || t('player_one'), 2: opponent || t('player_two')},
+        names: {1: myName('player_one'), 2: opponent || t('player_two')},
         bonus: $('bonus-local').checked,
     });
     enterGameScreen();
@@ -730,12 +790,15 @@ function startAIGame() {
     const first = document.querySelector('input[name="ai-first"]:checked').value;
     const firstSlot = first === 'me' ? 1 : first === 'ai' ? 2 : (Math.random() < 0.5 ? 1 : 2);
     session = baseSession('ai', {
-        names: {1: playerName || t('player_one'), 2: t('computer')},
+        names: {1: myName('player_one'), 2: t('computer')},
         aiLevel: level,
         firstSlot,
         turn: firstSlot,
         bonus: $('bonus-ai').checked,
+        // Recorded as training of the matching difficulty (half the rewards of a level)
+        kit: {mode: 'training', tier: TIER_OF[level] ?? 3, classic: true},
     });
+    K.restore(session.kit);
     enterGameScreen();
 }
 
@@ -744,7 +807,8 @@ function enterGameScreen() {
     $('chat-list').innerHTML = '';
     $('chat').classList.toggle('hidden', session.mode !== 'online');
     $('btn-chat-toggle').classList.remove('has-unread');
-    $('mode-badge').textContent = t('tab_' + session.mode);
+    $('mode-badge').textContent = gameLabel();
+    $('mode-badge').classList.toggle('kit', !!(session.kit && !session.kit.classic));
     closePanel();
     showModal('gameover-overlay', false);
     showScreen('game');
@@ -757,7 +821,12 @@ function startBattle() {
     s.status = 'playing';
     s.turn = s.firstSlot;
     s.viewer = s.mode === 'local' ? s.turn : s.viewer;
+    s.startedAt = Date.now();
     addLog(t('log_start', {name: nameOf(s.turn)}), 'info');
+    if (s.bonusFor && s.bonusFor[2]) {
+        addLog(t('ai_bonus'), 'info');
+        showToast(t('ai_bonus'));
+    }
     renderAll();
     if (s.mode === 'ai' && s.turn === 2) scheduleAI();
 }
@@ -777,7 +846,7 @@ function fireLocal(slot, cell) {
         endGame(slot, 'fleet_sunk');
         return shot;
     }
-    if (r === 'miss' || !s.bonus) s.turn = target;
+    if (r === 'miss' || !bonusOf(s, slot)) s.turn = target;
     return shot;
 }
 
@@ -817,7 +886,7 @@ function scheduleAI() {
     setTimeout(() => {
         if (!session || session.seq !== seq || session.round !== round || session.status !== 'playing' || session.turn !== 2) return;
         const {k, remaining} = knowledgeOf(2);
-        const cell = SeaBattleAI.bestShot(k, remaining, s.aiLevel);
+        const cell = s.aiDiff != null ? SeaBattleAI.shotFor(k, remaining, s.aiDiff, s.aiRand) : SeaBattleAI.bestShot(k, remaining, s.aiLevel);
         fireLocal(2, cell);
         renderAll();
         if (session.status === 'playing' && session.turn === 2) scheduleAI();
@@ -827,10 +896,20 @@ function scheduleAI() {
 function triggerHint() {
     const s = session;
     if (!s || !isMyTurn() || s.mode === 'online') return;
-    const {k, remaining} = knowledgeOf(s.viewer);
-    const cell = SeaBattleAI.bestShot(k, remaining, 'hard');
+    // With an account a hint costs coins (kit.json); asking again before shooting shows the same one for free
+    const again = s.hint && s.hint.at === s.shots.length;
+    let cell = again ? s.hint.cell : null;
+    if (!again) {
+        const {k, remaining} = knowledgeOf(s.viewer);
+        cell = SeaBattleAI.bestShot(k, remaining, 'hard');
+    }
     const btn = $('grid-enemy').querySelector(`.cell[data-i="${cell}"]`);
     if (!btn) return;
+    if (!again) {
+        if (!K.tip('hint')) return;
+        s.hint = {at: s.shots.length, cell};
+        s.hints++;
+    }
     btn.classList.add('c-hint');
     btn.focus({preventScroll: true});
     showToast(t('hint_cell', {cell: SeaBattle.label(cell)}));
@@ -904,25 +983,27 @@ async function createOnlineGame() {
     setBusy(btn, true);
     const tc = parseInt(document.querySelector('input[name="time-online"]:checked').value, 10); // seconds per shot
     const res = await api('create_room', {
-        name: playerName || t('player_one'),
+        name: myName('player_one'),
         time: tc,
         bonus: $('bonus-online').checked ? 1 : 0
     });
     setBusy(btn, false);
     if (res.error) {
         showError(res.error);
-        return;
+        return null;
     }
     setupOnlineSession(res.code, res.token, 1, false);
+    return res.code;
 }
 
-async function joinOnlineGame() {
+// code: given by an invitation of a friend (GameKit), else the one typed in the lobby
+async function joinOnlineGame(code) {
     initAudio();
-    const code = $('room-code').value.trim().toUpperCase();
+    code = (typeof code === 'string' ? code : $('room-code').value).trim().toUpperCase();
     if (!code) return;
     const btn = $('btn-join');
     setBusy(btn, true);
-    const res = await api('join_room', {code, name: playerName || t('player_two')});
+    const res = await api('join_room', {code, name: myName('player_two')});
     setBusy(btn, false);
     if (res.error) {
         showError(res.error);
@@ -935,7 +1016,7 @@ async function findRandomGame() {
     initAudio();
     const btn = $('btn-random');
     setBusy(btn, true);
-    const res = await api('find_match', {name: playerName || t('player_one'), lang: currentLang});
+    const res = await api('find_match', {name: myName('player_one'), lang: currentLang});
     setBusy(btn, false);
     if (res.error) {
         showError(res.error);
@@ -952,7 +1033,7 @@ function setupOnlineSession(code, token, slot, isPublic) {
         mySlot: slot,
         viewer: slot,
         isPublic,
-        names: {1: slot === 1 ? playerName : '', 2: slot === 2 ? playerName : ''},
+        names: {1: slot === 1 ? myName('player_one') : '', 2: slot === 2 ? myName('player_two') : ''},
         lastMessageId: 0,
         players: [],
         myFleet: null,
@@ -1042,6 +1123,13 @@ function handlePollUpdate(data) {
     }
     s.round = data.round;
 
+    // GameKit: a battle against someone starts (a rematch too): no tips from now on, and the username is looked up
+    if (data.status !== 'waiting' && s.kitRound !== data.round) {
+        s.kitRound = data.round;
+        s.startedAt = Date.now();
+        K.online.enter(data.code);
+    }
+
     s.myFleet = data.myFleet;
     s.fleets[s.mySlot] = data.myFleet || null;
     // Once the game is over the whole enemy fleet arrives
@@ -1058,6 +1146,7 @@ function handlePollUpdate(data) {
     }
     if (s.status === 'placing' && data.status !== 'placing' && data.status !== 'waiting') {
         s.status = 'playing';
+        s.startedAt = Date.now();
         addLog(t('log_start', {name: nameOf(data.firstSlot)}), 'info');
     }
 
@@ -1224,15 +1313,43 @@ function endGame(winner, reason) {
         s2: s.wins[2] || 0
     });
     $('btn-rematch').disabled = false;
+    // A level, the daily challenge or Survival is played again from the summary of the kit, not here
+    $('btn-rematch').classList.toggle('hidden', !!(s.kit && !s.kit.classic));
     $('rematch-status').textContent = '';
     addLog($('gameover-title').textContent, 'info');
 
     renderAll();
     renderBanner();
     const seq = s.seq;
+    const seconds = s.startedAt ? (Date.now() - s.startedAt) / 1000 : 0;
     setTimeout(() => {
-        if (session && session.seq === seq && session.status === 'finished') showModal('gameover-overlay', true);
+        if (!session || session.seq !== seq || session.status !== 'finished') return;
+        if (kitFinish(s, won, winner, seconds)) return;
+        showModal('gameover-overlay', true);
     }, 900);
+}
+
+// GameKit: the result of a game against the computer (any of them) or against someone online, with its rewards.
+// The summary of the kit takes the place of the game's own dialog; true when it is shown.
+function kitFinish(s, won, winner, seconds) {
+    const outcome = winner === 0 ? 'draw' : won ? 'win' : 'loss';
+    if (s.mode === 'ai' && s.kit) {
+        K.restore(s.kit);
+        const extra = document.createElement('dl');
+        extra.className = 'stats';
+        extra.innerHTML = $('gameover-stats').innerHTML;
+        // A mistake is a ship of yours the computer sank: more than two cost a star
+        return K.finish({outcome, seconds, hints: s.hints, mistakes: sunkShips(1).length, extra});
+    }
+    if (s.mode !== 'online') return false;
+    // A reload brings the end of the same battle back: it is counted once
+    const key = `${s.code}:${s.round}`;
+    if (sessionGet('sb_kit_done') === key) return false;
+    sessionSet('sb_kit_done', key);
+    K.online.finish({outcome, seconds}).then(shown => {
+        if (!shown && session === s && s.status === 'finished') showModal('gameover-overlay', true);
+    });
+    return true;
 }
 
 async function triggerRematch() {
@@ -1249,6 +1366,10 @@ async function triggerRematch() {
         pollServer();
         return;
     }
+    if (s.kit && !s.kit.classic) return;
+    if (s.kit) K.restore(s.kit); // another training game of the same difficulty
+    s.hints = 0;
+    s.hint = null;
     // The other captain fires first this time
     s.round++;
     s.firstSlot = other(s.firstSlot);
@@ -1272,6 +1393,10 @@ async function leaveGame() {
 function resetToLobby() {
     clearInterval(pollTimer);
     clearInterval(clockInterval);
+    const s = session;
+    // GameKit: a game against the computer left half-way (a run of Survival ends there); a room left without a result
+    if (s && s.mode === 'ai' && s.kit && s.status !== 'finished') K.abandon();
+    else if (s && s.mode === 'online') K.online.leave();
     session = null;
     sessionSet('sb_session', null);
     document.querySelectorAll('.modal').forEach(m => m.classList.add('hidden'));
@@ -1320,6 +1445,8 @@ function closePanel() {
 
 // Android back key: true means the page used it
 window.onAndroidBack = function () {
+    if (K.back()) return true; // a dialog of GameKit (summary, sign-in, profile…)
+    if (SeaLearn.isOpen()) return SeaLearn.close(), true;
     if (closeTopModal()) return true;
     if ($('side-panel').classList.contains('open')) {
         closePanel();
@@ -1392,18 +1519,65 @@ function renderSettingsModal() {
     $('opt-coords').checked = prefs.coords;
 }
 
+/**
+ * Signed in, the player's name is the account's public username: the name step is skipped and the name can be changed
+ * only in the profile (Account). Signed out, the name saved on this device comes back. Called at start and whenever the
+ * account changes (GameKit onChange).
+ */
+let namedByAccount = false;
+const accountName = () => (K && K.signedIn && K.signedIn() && K.user && K.user() && K.user().username) || '';
+
+function syncAccountName() {
+    const name = accountName();
+    $('screen-lobby').classList.toggle('named-by-account', !!name);
+    if (name) {
+        if (namedByAccount && playerName === name.slice(0, 30)) return;
+        namedByAccount = true;
+        playerName = name.slice(0, 30);
+        $('player-name').value = playerName;
+        $('btn-continue').disabled = false;
+        setLobbyStep(2);
+    } else if (namedByAccount) {
+        namedByAccount = false;
+        playerName = (storageGet('sb_name') || '').trim();
+        $('player-name').value = playerName;
+        $('btn-continue').disabled = !playerName;
+        setLobbyStep(playerName ? 2 : 1);
+    }
+}
+
 function setLobbyStep(step) {
+    if (step === 1 && accountName()) step = 2; // signed in: never the name step
     $('step-name').classList.toggle('active', step === 1);
     $('step-mode').classList.toggle('active', step === 2);
     if (step === 2) $('greeting-text').textContent = t('greeting', {name: playerName});
 }
 
+// GameKit: its panel in the lobby (who is playing, Levels, Daily challenge, Survival…) and the coins in the game bar.
+// Drawn again when the language changes (the old ones, out of the page, are dropped by the kit).
+function mountKit() {
+    $('kit-panel').replaceChildren(K.panel());
+    $('kit-hud').replaceChildren(K.hud());
+}
+
+// After the summary of the kit: an online battle goes back to the game's own dialog (rematch, boards, the room);
+// a game against the computer goes back to the lobby
+function kitHome() {
+    const s = session;
+    if (s && s.mode === 'online') {
+        if (s.status === 'finished') showModal('gameover-overlay', true);
+        return;
+    }
+    resetToLobby();
+}
+
 window.onLanguageChanged = function () {
+    if (window.GameKit && document.getElementById('kit-panel')) mountKit();
     $('random-desc').textContent = t('random_desc', {language: languageName()});
     if (playerName) $('greeting-text').textContent = t('greeting', {name: playerName});
     $('app-version').textContent = 'v' + APP_VERSION;
     if (session) {
-        $('mode-badge').textContent = t('tab_' + session.mode);
+        $('mode-badge').textContent = gameLabel();
         if (session.mode === 'ai') session.names[2] = t('computer');
         renderAll();
         renderBanner();
@@ -1597,7 +1771,7 @@ document.addEventListener('DOMContentLoaded', () => {
         if (typeof confirmAction === 'function') confirmAction();
     });
     document.addEventListener('keydown', (e) => {
-        if (e.key === 'Escape') closeTopModal();
+        if (e.key === 'Escape' && !document.querySelector('.gk-modal')) closeTopModal(); // the kit closes its own
     });
     document.querySelectorAll('.modal').forEach(modal => {
         if (modal.id === 'gameover-overlay' || modal.id === 'offline-overlay') return;
@@ -1653,6 +1827,30 @@ document.addEventListener('DOMContentLoaded', () => {
         document.querySelector('.mode-tab[data-tab="ai"]').click();
         if (playerName) startAIGame();
     }
+
+    K.start({
+        lang: () => currentLang,
+        training: false, // the Computer tab already has its three levels (recorded as training)
+        play: startKitGame,
+        home: kitHome,
+        onChange: () => {
+            syncAccountName();
+            if (session) renderActions();
+        },
+        survivalText: () => t('survival_text'),
+        learn: () => SeaLearn.open(), // ten lessons: placing, hits and sunk ships, checkerboard, odds (learn.js)
+        createRoom: () => (session ? null : createOnlineGame()), // a friend invited from the profile of the kit
+        joinRoom: (code) => {
+            if (!session) joinOnlineGame(code);
+        },
+        rematch: triggerRematch,
+        onOpponent: (player) => {
+            if (session && session.mode === 'online') {
+                session.oppUser = player.username;
+                renderScoreboard();
+            }
+        },
+    });
 
     // A reload does not lose an online game
     const saved = sessionGet('sb_session');

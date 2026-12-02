@@ -509,7 +509,8 @@ function identity_route(string $r): void
                 $g = verify_google_token((string)($b['credential'] ?? ''));
                 if (empty($u['google_sub']) || !hash_equals((string)$u['google_sub'], (string)$g['sub'])) ident_fail('identity_mismatch', 422);
             } else ident_fail('bad_request', 422);
-            clear_attempts('login');
+            // The failed attempts are not cleared: proving one's own account would reset the counter between guesses at
+            // someone else's password. They expire by themselves
             ident_join($row, $u);
             ident_done((int)$u['id'], $b);
 

@@ -4146,3 +4146,128 @@ body.chat-open .chat-backdrop {
 .privacy-link {
     text-decoration: none;
 }
+
+/* GameKit: the panel of the start page, the coins in the game header, the price of a hint, the end of a game */
+.pb-name > span:not(.thinking):not(.pb-score):not(.online-dot) {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.kit-slot {
+    margin: 2px 0 18px;
+}
+
+.kit-slot:empty {
+    display: none;
+}
+
+.game-header-right .gk-hud {
+    font-size: 14px;
+}
+
+.hint-cost {
+    position: absolute;
+    top: 3px;
+    right: calc(50% - 26px);
+    min-width: 18px;
+    height: 18px;
+    padding: 0 5px;
+    border-radius: 9px;
+    background: #E6A100;
+    color: #241800;
+    font-size: 10.5px;
+    font-weight: 900;
+    line-height: 18px;
+    text-align: center;
+    box-shadow: 0 0 0 2px var(--bg-surface);
+}
+
+.kit-end {
+    display: grid;
+    gap: 10px;
+    justify-items: center;
+    text-align: center;
+}
+
+.kit-end p {
+    margin: 0;
+    color: var(--text-muted);
+    font-size: 14px;
+}
+
+.kit-final {
+    width: min(216px, 62vw);
+    aspect-ratio: 1;
+    display: grid;
+    grid-template-columns: repeat(8, 1fr);
+    grid-template-rows: repeat(8, 1fr);
+    border-radius: 8px;
+    overflow: hidden;
+}
+
+.kit-final .sq .pc {
+    width: 92%;
+    height: 92%;
+}
+
+@media (max-width: 380px) {
+    .game-header-right {
+        gap: 5px;
+    }
+
+    .game-header-right .btn-icon {
+        width: 36px;
+        height: 36px;
+    }
+}
+
+/* Learn: the lessons, over the lobby (learn.js) */
+.lrn { position: fixed; inset: 0; z-index: 1500; overflow-y: auto; background: var(--bg); color: var(--text); animation: lrn-in .2s ease-out; }
+@keyframes lrn-in { from { opacity: 0; transform: translateY(12px); } }
+.lrn-bar { position: sticky; top: 0; z-index: 2; display: flex; align-items: center; gap: 10px; max-width: 620px; margin: 0 auto; padding: calc(12px + env(safe-area-inset-top)) 16px 10px; background: var(--bg); }
+.lrn-back { font-size: 1.6rem; line-height: 1; padding: 0 12px; }
+.lrn-title { margin: 0; font-size: 1.25rem; }
+.lrn-body { max-width: 620px; margin: 0 auto; padding: 4px 16px calc(28px + env(safe-area-inset-bottom)); }
+.lrn-intro { color: var(--text-muted); margin: 0 0 14px; line-height: 1.5; }
+.lrn-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+.lrn-item { display: flex; align-items: center; gap: 12px; width: 100%; padding: 12px 14px; border: 1px solid var(--border); border-radius: 14px; background: var(--bg-card); color: var(--text); font: inherit; text-align: left; cursor: pointer; }
+.lrn-item:hover { border-color: var(--accent); }
+.lrn-item strong { display: block; }
+.lrn-item small { color: var(--text-muted); }
+.lrn-n { display: grid; place-items: center; width: 36px; height: 36px; border-radius: 50%; background: color-mix(in srgb, var(--accent) 16%, var(--bg-card)); color: var(--text); font-weight: 900; flex: none; }
+.lrn-item.done .lrn-n { background: var(--accent); color: #fff; }
+.lrn-dots { display: flex; gap: 6px; justify-content: center; margin: 4px 0 12px; }
+.lrn-dots i { width: 8px; height: 8px; border-radius: 50%; background: var(--border); }
+.lrn-dots i.past { background: color-mix(in srgb, var(--accent) 40%, transparent); }
+.lrn-dots i.on { width: 22px; border-radius: 99px; background: var(--accent); }
+.lrn-text { font-size: 1.05rem; line-height: 1.5; margin: 0 0 14px; min-height: 3em; }
+.lrn-task { font-weight: 800; min-height: 0; }
+.lrn-board { display: grid; grid-template-columns: repeat(8, 1fr); aspect-ratio: 1; width: 100%; max-width: 440px; margin: 0 auto 12px; border-radius: 10px; overflow: hidden; box-shadow: 0 4px 18px rgba(0,0,0,.16); }
+.lrn-board .sq { position: relative; display: grid; place-items: center; border: 0; padding: 0; margin: 0; cursor: default; aspect-ratio: 1; }
+.lrn-board .sq:not([disabled]) { cursor: pointer; }
+.lrn-board .sq svg, .lrn-board .sq img { width: 86%; height: 86%; pointer-events: none; }
+.lrn-board .lrn-hl { box-shadow: inset 0 0 0 4px rgba(255, 196, 0, .85); }
+.lrn-board .lrn-sel { box-shadow: inset 0 0 0 4px var(--accent); }
+.lrn-board .lrn-target::after { content: ''; position: absolute; width: 28%; height: 28%; border-radius: 50%; background: rgba(0, 0, 0, .22); }
+.lrn-board .lrn-capture::after { content: ''; position: absolute; inset: 6%; border-radius: 50%; border: 4px solid rgba(0, 0, 0, .25); }
+.lrn-coord { position: absolute; font-size: .62rem; font-weight: 800; opacity: .7; pointer-events: none; }
+.lrn-rank { top: 2px; left: 3px; }
+.lrn-file { bottom: 1px; right: 3px; }
+.lrn-feedback { min-height: 1.4em; margin: 0 0 10px; text-align: center; font-weight: 700; line-height: 1.4; }
+.lrn-feedback.ok { color: var(--accent); }
+.lrn-feedback.bad { color: var(--red); }
+.lrn-tools { display: flex; justify-content: center; margin-bottom: 8px; }
+.lrn-nav { display: flex; justify-content: space-between; gap: 10px; max-width: 440px; margin: 0 auto; }
+@media (prefers-reduced-motion: reduce) { .lrn { animation: none; } }
+
+/* Signed in: the name is the account's username, so there is no name step and no "change name" (GameKit) */
+.named-by-account .steps-indicator, .named-by-account #btn-change-name { display: none; }
+
+/* Phones: the header has the coins of GameKit too; the level is already written under the computer's name, so the
+   badge goes and the turn indicator keeps room for its text */
+@media (max-width: 480px) {
+    .game-header .mode-badge {
+        display: none;
+    }
+}

@@ -12,6 +12,14 @@ let sessionSeq = 0;     // bumps on every new session so late callbacks can tell
 let pollTimer = null;
 let tipsOn = true;
 
+// GameKit (accounts, XP and coins, levels, daily challenge, Survival): its scripts are deferred, so it is taken in init().
+let K = null;
+// The three classic levels of the computer, as difficulties of the kit (their games count as training): by name, as in
+// the other games, so the summary says what the player chose. By strength (automated games against
+// ChessAI.configFor()) Easy plays like Very easy, Medium like Medium and Hard like Extreme.
+const TIER_OF = {easy: 1, medium: 2, hard: 3};
+let lastClassic = null; // the settings of the last classic game against the computer, for the kit's "Play again"
+
 function storageGet(key) {
     try {
         return localStorage.getItem(key);
@@ -129,10 +137,10 @@ let worker = null;
 let workerSeq = 0;
 const workerWaiters = new Map();
 
-function askEngine(state, level) {
+function askEngine(state, level, seed) {
     if (worker === null) {
         try {
-            worker = new Worker('ai-worker.js?v=1');
+            worker = new Worker('ai-worker.js?v=' + encodeURIComponent(APP_VERSION));
             worker.onmessage = (e) => {
                 const done = workerWaiters.get(e.data.id);
                 workerWaiters.delete(e.data.id);
@@ -145,11 +153,11 @@ function askEngine(state, level) {
             worker = false;
         }
     }
-    if (!worker) return new Promise(resolve => setTimeout(() => resolve(ChessAI.bestMove(state, level)), 30));
+    if (!worker) return new Promise(resolve => setTimeout(() => resolve(ChessAI.bestMove(state, level, seed)), 30));
     const id = ++workerSeq;
     return new Promise(resolve => {
         workerWaiters.set(id, resolve);
-        worker.postMessage({id, state, level});
+        worker.postMessage({id, state, level, seed});
     });
 }
 
@@ -173,6 +181,15 @@ function newSession(mode, opts) {
         hint: null,
         aiThinking: false,
         over: null,
+        // Against the computer: the GameKit session, and what it counts (hints asked, moves taken back)
+        kit: opts.kit || null,
+        aiCfg: null,
+        aiSeed: 0,
+        bookPly: 0,
+        hints: 0,
+        undos: 0,
+        startedAt: performance.now(),
+        kitRound: null,
         // Online only
         token: opts.token || null,
         code: null,
@@ -209,8 +226,36 @@ function actionable(sq) {
     return !!p && Chess.colorOf(p) === session.chess.turn && canMoveNow();
 }
 
+/**
+ * Signed in, the player's name is the account's public username: the name step is skipped and the name can be changed
+ * only in the profile (Account). Signed out, the name saved on this device comes back. Called at start and whenever the
+ * account changes (GameKit onChange).
+ */
+let namedByAccount = false;
+const accountName = () => (K && K.signedIn && K.signedIn() && K.user && K.user() && K.user().username) || '';
+
+function syncAccountName() {
+    const name = accountName();
+    $('screen-lobby').classList.toggle('named-by-account', !!name);
+    if (name) {
+        if (namedByAccount && playerName === name.slice(0, 30)) return;
+        namedByAccount = true;
+        playerName = name.slice(0, 30);
+        $('player-name').value = playerName;
+        $('btn-continue').disabled = false;
+        goToStep(2);
+    } else if (namedByAccount) {
+        namedByAccount = false;
+        playerName = (storageGet('chess_name') || '').trim();
+        $('player-name').value = playerName;
+        $('btn-continue').disabled = !playerName;
+        goToStep(playerName ? 2 : 1);
+    }
+}
+
 // --- Lobby ---
 function goToStep(step) {
+    if (step === 1 && accountName()) step = 2; // signed in: never the name step
     $('step-name').classList.toggle('active', step === 1);
     $('step-mode').classList.toggle('active', step === 2);
     $('screen-lobby').classList.toggle('compact', step === 2);
@@ -265,14 +310,19 @@ function startOnline(token, extra = {}) {
     startPolling();
 }
 
+// Resolves with the code of the room (GameKit uses it to invite a friend), or null.
 async function createRoom() {
     const btn = $('btn-create');
     setBusy(btn, true);
     const result = await api('create_room', {name: playerName, time: radioValue('time-online') * 60});
     setBusy(btn, false);
-    if (result.error) return showError(result.error);
+    if (result.error) {
+        showError(result.error);
+        return null;
+    }
     startOnline(result.token, {code: result.code});
     showWaiting();
+    return result.code;
 }
 
 async function joinRoom() {
@@ -312,6 +362,7 @@ function showWaiting() {
 }
 
 function startLocal() {
+    K.restore(null); // two people on one device: no rewards, nothing to record
     const opponent = $('local-opponent').value.trim().slice(0, 30) || t('player_two');
     storageSet('chess_opponent', opponent);
     session = newSession('local', {
@@ -336,8 +387,91 @@ function startAi() {
         timeMs: radioValue('time-ai') * 60000,
     });
     session.colorChoice = color;
+    // A classic level counts as training on the matching difficulty of the kit (half the rewards)
+    session.kit = {mode: 'training', tier: TIER_OF[level] || 2, classic: true};
+    K.restore(session.kit);
+    lastClassic = null;
     assignAiColors();
     enterGame();
+}
+
+/**
+ * GameKit asks for a game against the computer: {mode: 'level'|'daily'|'survival'|'training', tier, diff, seed, level, round}.
+ * The seed gives the colour of the player, the opening already played and the computer's randomness, so the same level
+ * or daily challenge is the same game for everyone (given the same moves); diff gives the strength (ChessAI.configFor).
+ */
+function playKit(ks) {
+    // The kit's "Play again" after a classic level: the same settings again, with the colours swapped as before
+    if (ks.mode === 'training' && lastClassic && TIER_OF[lastClassic.level] === ks.tier) return replayClassic();
+    lastClassic = null;
+    ensureName();
+    resetGameView();
+    const setup = ChessAI.setup(ks, K.rng);
+    const me = setup.color;
+    session = newSession('ai', {
+        players: [{name: playerName, color: me, points2: 0, me: true}, {name: t('computer'), color: other(me), points2: 0, computer: true}],
+        myColor: me,
+        level: 'kit',
+        timeMs: 0,
+        kit: Object.assign({}, ks),
+    });
+    session.chess = Chess.Game.fromMoves(setup.moves);
+    session.bookPly = session.chess.history.length;
+    session.aiCfg = setup.cfg;
+    session.aiSeed = setup.seed;
+    enterGame();
+    showToast(t('kit_start', {color: t(me === 'w' ? 'white' : 'black')}));
+}
+
+function replayClassic() {
+    const c = lastClassic;
+    lastClassic = null;
+    resetGameView();
+    session = newSession('ai', {players: c.players, myColor: c.myColor, level: c.level, timeMs: c.timeMs});
+    session.colorChoice = c.colorChoice;
+    session.kit = {mode: 'training', tier: TIER_OF[c.level] || 2, classic: true};
+    K.restore(session.kit);
+    if (c.colorChoice === 'r') assignAiColors();
+    else {
+        session.myColor = other(c.myColor);
+        session.players[0].color = session.myColor;
+        session.players[1].color = other(session.myColor);
+    }
+    session.viewColor = session.myColor;
+    enterGame();
+    showToast(t('new_round', {color: t(session.myColor === 'w' ? 'white' : 'black')}));
+}
+
+/** What the game screen says about a game of the kit: "12 · Easy", "Round 3 · Hard", "Daily · Medium"… */
+function kitLabel(k) {
+    if (!k || k.classic) return '';
+    if (k.mode === 'level') return `${k.level} · ${K.tierName(k.tier)}`;
+    if (k.mode === 'survival') return `${t('round')} ${k.round + 1} · ${K.tierName(k.tier)}`;
+    if (k.mode === 'daily') return `${t('daily_short')} · ${K.tierName(k.tier)}`;
+    return K.tierName(k.tier);
+}
+
+const aiLabel = (s) => (s.kit && !s.kit.classic ? kitLabel(s.kit) : t('level_' + s.level));
+
+/** Games of the kit and invites can start without the name step: the account's name (or a plain one) is used. */
+function ensureName() {
+    if (playerName) return;
+    const u = K.user();
+    playerName = String((u && (u.username || u.name)) || t('player_default')).trim().slice(0, 30);
+    storageSet('chess_name', playerName);
+    $('player-name').value = playerName;
+    $('btn-continue').disabled = false;
+    goToStep(2);
+}
+
+/** Leaves whatever is on the game screen (without recording anything) before another game starts. */
+function resetGameView() {
+    stopPolling();
+    endDrag();
+    document.body.classList.remove('chat-open');
+    ['gameover-overlay', 'confirm-overlay'].forEach(id => showModal(id, false));
+    $('banner').classList.add('hidden');
+    $('promo-picker').classList.add('hidden');
 }
 
 function assignAiColors() {
@@ -419,6 +553,12 @@ function syncOnline(data) {
     }
     s.round = data.round;
     s.viewColor = data.myColor;
+    // GameKit: a round against someone has started (no hints from now on; with an account the usernames are looked up)
+    if (data.status === 'playing' && s.kitRound !== data.round) {
+        s.kitRound = data.round;
+        s.startedAt = performance.now();
+        K.online.enter(data.code || s.code);
+    }
 
     let animate = null;
     if (!s.pending) {
@@ -443,7 +583,17 @@ function syncOnline(data) {
     if (data.status === 'finished' && !s.over && data.result) {
         s.over = {result: data.result, reason: data.reason};
         renderAll(animate);
-        showGameOver();
+        // The kit's summary (with Rematch) when this player saw the round start; otherwise the game's own dialog
+        const seen = s.kitRound === data.round && K.session() && K.session().mode === 'online';
+        if (!seen) return showGameOver();
+        const draw = data.result === '1/2-1/2';
+        const outcome = draw ? 'draw' : (data.result === '1-0') === (s.myColor === 'w') ? 'win' : 'loss';
+        if (outcome === 'win') spawnConfetti();
+        showModal('confirm-overlay', false);
+        $('promo-picker').classList.add('hidden');
+        K.online.finish({outcome, seconds: Math.round((performance.now() - s.startedAt) / 1000)}).then(shown => {
+            if (!shown && session === s && s.over) showGameOver();
+        });
         return;
     }
     if (data.status === 'playing' && s.over) s.over = null;
@@ -546,7 +696,9 @@ function maybeComputerMove() {
     renderAll();
     const started = performance.now();
     const ply = s.chess.history.length;
-    askEngine(s.chess.state, s.level).then(uci => {
+    // A game of the kit: the computer of its difficulty, with randomness that depends only on the seed and the ply
+    const thinking = s.aiCfg ? askEngine(s.chess.state, s.aiCfg, ChessAI.moveSeed(s.aiSeed, ply)) : askEngine(s.chess.state, s.level);
+    thinking.then(uci => {
         const wait = Math.max(0, 450 - (performance.now() - started));
         setTimeout(() => {
             // Undo or a new game may have happened meanwhile.
@@ -804,7 +956,8 @@ function renderBars() {
         const thinking = s.mode === 'ai' && s.aiThinking && color !== s.myColor ? '<span class="thinking"><i></i><i></i><i></i></span>' : '';
         const dot = isOnline() && !p.me ? `<span class="online-dot${p.online ? ' on' : ''}" title="${escapeHtml(t(p.online ? 'online' : 'offline'))}"></span>` : '';
         const score = anyScore ? `<span class="pb-score">${fmtPoints(p.points2 || 0)}</span>` : '';
-        const label = s.mode === 'ai' && p.computer ? `${t('computer')} · ${t('level_' + s.level)}` : p.name;
+        const opp = isOnline() && !p.me && s.kitOpp && s.kitOpp.username && s.kitOpp.username !== p.name ? ` (${s.kitOpp.username})` : '';
+        const label = s.mode === 'ai' && p.computer ? `${t('computer')} · ${aiLabel(s)}` : p.name + opp;
         return `<div class="pb-avatar">${PIECE_SVG.html(color === 'w' ? 'K' : 'k')}</div>
             <div class="pb-info">
                 <span class="pb-name">${dot}<span>${escapeHtml(label)}</span>${score}${thinking}</span>
@@ -843,7 +996,7 @@ function renderHeader() {
 
     let badge = '';
     if (s.mode === 'local') badge = t('tab_local');
-    else if (s.mode === 'ai') badge = t('level_' + s.level);
+    else if (s.mode === 'ai') badge = aiLabel(s);
     else if (s.server && s.server.timeControl) badge = t('time_note', {min: s.server.timeControl / 60});
     $('mode-badge').textContent = badge;
 }
@@ -873,8 +1026,13 @@ function renderActions() {
     tips.setAttribute('aria-pressed', String(tipsOn));
     $('btn-hint').classList.toggle('hidden', !local);
     $('btn-hint').disabled = over || !canMoveNow();
+    // Against the computer a hint costs coins with an account (two people on one device play for nothing: it is free)
+    const cost = s.mode === 'ai' ? K.tipCost('hint') : 0;
+    $('hint-cost').textContent = cost ? String(cost) : '';
+    $('hint-cost').classList.toggle('hidden', !cost);
     $('btn-undo').classList.toggle('hidden', !local);
-    const humanMoves = s.mode === 'ai' ? s.chess.history.filter((h, i) => (i % 2 === 0 ? 'w' : 'b') === s.myColor).length : s.chess.history.length;
+    // The opening a game of the kit starts with can't be taken back
+    const humanMoves = s.mode === 'ai' ? s.chess.history.filter((h, i) => i >= s.bookPly && (i % 2 === 0 ? 'w' : 'b') === s.myColor).length : s.chess.history.length;
     // Taking moves back would make the clocks meaningless.
     $('btn-undo').disabled = over || humanMoves === 0 || s.timeMs > 0;
     $('btn-flip').classList.toggle('hidden', false);
@@ -1093,6 +1251,8 @@ function toggleTips() {
 async function showHint() {
     const s = session;
     if (!canMoveNow()) return;
+    if (s.mode === 'ai' && !K.tip('hint')) return;
+    if (s.mode === 'ai') s.hints++;
     const btn = $('btn-hint');
     setBusy(btn, true);
     const ply = s.chess.history.length;
@@ -1217,7 +1377,9 @@ function undoMove() {
             n = 1;
         } else n = s.chess.turn === s.myColor ? 2 : 1;
     }
-    const moves = s.chess.history.map(h => h.uci).slice(0, Math.max(0, s.chess.history.length - n));
+    const moves = s.chess.history.map(h => h.uci).slice(0, Math.max(s.bookPly, s.chess.history.length - n));
+    // Every move taken back against the computer counts as a mistake for the stars of the kit
+    if (s.mode === 'ai' && moves.length < s.chess.history.length) s.undos++;
     s.chess = Chess.Game.fromMoves(moves);
     s.selected = null;
     s.hint = null;
@@ -1293,8 +1455,51 @@ function finishLocal(result, reason) {
     else playerOf(result === '1-0' ? 'w' : 'b').points2 += 2;
     renderAll();
     setTimeout(() => {
-        if (session === s && s.over) showGameOver();
+        if (session !== s || !s.over) return;
+        if (s.mode === 'ai' && s.kit) kitFinish(s);
+        else showGameOver();
     }, 450);
+}
+
+/** A game against the computer is over: GameKit shows the summary (stars, XP, coins, next level…) with the final position. */
+function kitFinish(s) {
+    const {result, reason} = s.over;
+    const outcome = result === '1/2-1/2' ? 'draw' : (result === '1-0') === (s.myColor === 'w') ? 'win' : 'loss';
+    if (s.kit.classic) lastClassic = {level: s.level, colorChoice: s.colorChoice, myColor: s.myColor, timeMs: s.timeMs, players: s.players};
+    if (s.kit.mode === 'survival' && outcome !== 'win') showToast(t(outcome === 'draw' ? 'survival_out_draw' : 'survival_out'));
+    if (outcome === 'win') spawnConfetti();
+    showModal('confirm-overlay', false);
+    $('promo-picker').classList.add('hidden');
+    K.restore(s.kit);
+    K.finish({
+        outcome,
+        seconds: Math.round((performance.now() - s.startedAt) / 1000),
+        hints: s.hints,
+        mistakes: s.undos,
+        extra: finalPosition(s, reason),
+    });
+}
+
+/** The last position, small, with why the game ended: shown in the kit's summary. */
+function finalPosition(s, reason) {
+    const state = s.chess.state;
+    const last = s.chess.history[s.chess.history.length - 1];
+    const flipped = s.myColor === 'b';
+    const me = playerOf(s.myColor), cpu = playerOf(other(s.myColor));
+    const draw = s.over.result === '1/2-1/2';
+    const iWon = !draw && (s.over.result === '1-0') === (s.myColor === 'w');
+    const names = {winner: iWon ? me.name : cpu.name, loser: iWon ? cpu.name : me.name, flagged: (iWon ? cpu : me).name};
+    let html = '';
+    for (let i = 0; i < 64; i++) {
+        const sq = flipped ? 63 - i : i;
+        const p = state.board[sq];
+        const last2 = last && (sq === last.from || sq === last.to) ? ' last' : '';
+        html += `<div class="sq ${(Chess.row(sq) + Chess.col(sq)) % 2 === 0 ? 'light' : 'dark'}${last2}">${p ? PIECE_SVG.html(p) : ''}</div>`;
+    }
+    const box = document.createElement('div');
+    box.className = 'kit-end';
+    box.innerHTML = `<p>${escapeHtml(t('reason_' + reason, names))}</p><div class="kit-final" aria-hidden="true">${html}</div>`;
+    return box;
 }
 
 // --- Game over ---
@@ -1450,6 +1655,10 @@ function fitBoard() {
 
 // --- Navigation ---
 function backToLobby() {
+    // GameKit: a game against the computer left half-way (a Survival run ends there), a room left without a result
+    if (session && session.mode === 'ai' && session.kit && !session.over) K.abandon();
+    if (isOnline()) K.online.leave();
+    lastClassic = null;
     stopPolling();
     document.body.classList.remove('chat-open');
     $('chat-list').innerHTML = '';
@@ -1479,7 +1688,8 @@ function confirmLeave() {
     if (isOnline() && s.server && s.server.status === 'playing') {
         openConfirm(t('leave_title'), t('leave_online_text'), t('leave'), leaveGame);
     } else if (!isOnline() && inProgress) {
-        openConfirm(t('leave_title'), t('leave_local_text'), t('leave'), leaveGame);
+        const survival = s.kit && s.kit.mode === 'survival';
+        openConfirm(t('leave_title'), t(survival ? 'leave_survival_text' : 'leave_local_text'), t('leave'), leaveGame);
     } else {
         leaveGame();
     }
@@ -1618,6 +1828,8 @@ function renderReleaseNotes() {
 
 // --- Setup ---
 function onLanguageChange() {
+    // The kit's panel draws its texts once: a new one in the new language
+    if (K) $('kit-panel').replaceChildren(K.panel());
     if (isOnline()) renderChat();
     if (playerName) $('greeting-text').textContent = t('greeting', {name: playerName});
     $('random-desc').textContent = t('random_desc', {language: t('lang_' + currentLang)});
@@ -1654,6 +1866,9 @@ function init() {
     $('logo-faces').innerHTML = ['n', 'K', 'q'].map((p, i) => `<span class="logo-face f${i + 1}">${PIECE_SVG.html(p)}</span>`).join('');
 
     initI18n();
+    K = window.GameKit;
+    startKit();
+    $('kit-hud').replaceWith(K.hud());
     tipsOn = storageGet('chess_tips') !== '0';
     $('app-version').textContent = 'v' + APP_VERSION;
 
@@ -1791,6 +2006,7 @@ function init() {
     }));
     document.addEventListener('keydown', (e) => {
         if (e.key === 'Escape') {
+            if (K.back()) return; // a dialog of the kit was open (it closes its own on Escape; a summary stays)
             if (document.body.classList.contains('chat-open')) closeChat();
             document.querySelectorAll('.modal:not(.hidden)').forEach(m => showModal(m.id, false));
             if (session) clearSelection();
@@ -1809,6 +2025,58 @@ function init() {
     const savedToken = sessionGet('chess_token');
     if (savedToken && playerName) startOnline(savedToken);
 }
+
+/** GameKit: levels, daily challenge and Survival against the computer, rewards, friends' challenges to a room. */
+function startKit() {
+    K.start({
+        lang: () => currentLang,
+        training: false, // the Computer tab already has its own levels (they count as training)
+        play: playKit,
+        home: () => (isOnline() ? leaveGame() : backToLobby()),
+        survivalText: () => t('survival_text'),
+        learn: () => ChessLearn.open(), // twelve lessons: values, tactics, first mates (learn.js)
+        onChange: () => {
+            syncAccountName();
+            if (session && $('screen-game').classList.contains('active')) renderActions();
+        },
+        // A friend's challenge: a private room is opened and its code goes in the invite
+        createRoom: async () => {
+            if (session) return null;
+            ensureName();
+            selectTab('online');
+            return createRoom();
+        },
+        joinRoom: (code) => {
+            if (session) return;
+            ensureName();
+            selectTab('online');
+            $('room-code').value = normalizeCode(String(code || ''));
+            joinRoom();
+        },
+        // From the kit's summary of a room game: ask for the rematch and show the game's own dialog, which follows it
+        rematch: () => {
+            if (!isOnline() || !session.over) return;
+            showGameOver();
+            playAgain();
+        },
+        onOpponent: (player) => {
+            if (!isOnline()) return;
+            session.kitOpp = player;
+            renderBars();
+        },
+    });
+}
+
+/** The Android app's back button (when it asks the page first): the kit's dialogs, then the game's. True when used. */
+window.onAndroidBack = () => {
+    if (K && K.back()) return true;
+    if (ChessLearn.isOpen()) return ChessLearn.close(), true;
+    const open = document.querySelectorAll('.modal:not(.hidden)');
+    if (document.body.classList.contains('chat-open')) closeChat();
+    else if (open.length) open.forEach(m => showModal(m.id, false));
+    else return false;
+    return true;
+};
 
 document.addEventListener('DOMContentLoaded', init);
 

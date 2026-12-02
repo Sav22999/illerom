@@ -24,6 +24,32 @@ function h($s): string
     return htmlspecialchars((string)$s, ENT_QUOTES, 'UTF-8');
 }
 
+/**
+ * Wrong database passwords typed from this IP address in the last hour. Kept in a file of the temp folder, not in the
+ * database: the installer has to work before the tables exist. The file name is a hash, so the IP is not written anywhere.
+ */
+function install_failures_file(): string
+{
+    return rtrim(sys_get_temp_dir(), '/\\') . '/forkville-install-' . hash('sha256', client_ip() . '|' . __DIR__) . '.json';
+}
+
+function install_failures(): array
+{
+    $file = install_failures_file();
+    $list = is_file($file) ? json_decode((string)@file_get_contents($file), true) : [];
+    return array_values(array_filter(is_array($list) ? $list : [], fn($t) => is_int($t) && $t > time() - 3600));
+}
+
+function install_failed(): void
+{
+    $file = install_failures_file();
+    $list = install_failures();
+    $list[] = time();
+    $old = umask(0077); // readable only by the web server's user
+    @file_put_contents($file, json_encode($list), LOCK_EX);
+    umask($old);
+}
+
 function credentials_php(string $host, string $user, string $pass, string $name, string $prefix, string $google): string
 {
     $q = fn(string $v): string => '"' . addcslashes($v, "\\\"\$") . '"';
@@ -66,7 +92,12 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
     $adminEmail = mb_strtolower(trim((string)($_POST['admin_email'] ?? '')));
     $adminPw = (string)($_POST['admin_password'] ?? '');
 
-    if ($existing && !hash_equals($existing['pass'], $pass)) $errors[] = 'La password del database non corrisponde a quella salvata in credentials.php.';
+    // At most 5 wrong passwords an hour from the same address: the page is public, the password must not be guessable
+    if ($existing && count(install_failures()) >= 5) $errors[] = 'Troppe password sbagliate: riprova tra un’ora.';
+    elseif ($existing && !hash_equals($existing['pass'], $pass)) {
+        install_failed();
+        $errors[] = 'La password del database non corrisponde a quella salvata in credentials.php.';
+    }
     if ($google !== '' && !preg_match('/^[A-Za-z0-9\-_.]{3,200}\.apps\.googleusercontent\.com$/', $google)) $errors[] = 'Client ID di Google non valido.';
     if (!$locked) {
         if ($host === '' || $user === '' || $name === '') $errors[] = 'Compila host, utente e nome del database.';

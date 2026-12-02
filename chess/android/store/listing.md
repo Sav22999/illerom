@@ -1,106 +1,143 @@
 # Chess — Google Play Store listing
 
-Default language: **English (United Kingdom) – en-GB**. Italian translation below.
+Default language: **English (United Kingdom) – en-GB**. Italian translation below. Written by
+`tools/store/games/listings.py` (the limits of Play are checked there); the pictures by `tools/store/games/compose.mjs`.
+
 Store assets:
 
 - App icon: `../play-store-icon-512.png` (512×512, 24-bit PNG without transparency)
 - Feature graphic: `en-GB/feature-graphic-1024x500.png` (1024×500, 24-bit PNG)
-- Phone screenshots: `en-GB/phone-*.png` (1080×1920, 24-bit PNG)
+- Phone screenshots: `en-GB/phone-1.png` … `phone-6.png` (1080×1920, 24-bit PNG; the last one says who made the game)
 
 ---
 
 ## en-GB
 
-**App name** (max 30): `Chess: Online & Offline`
+**App name** (max 30): `Chess: Play & Learn Offline`
 
 **Short description** (max 80):
-`Play chess online with friends, random opponents, or offline against the AI.`
+`Chess vs computer or friends: 300 levels, daily game, lessons, badges. No ads.`
 
-**Full description** (max 4000):
+**Full description** (max 4000, 2324 used):
 
 ```
-Enjoy classic chess anytime, anywhere: challenge friends online with a room code, play against random opponents, practice on the same device with a friend, or test your skills against the computer AI.
+Play real chess the way you like: online with friends, face to face on one device, or against a computer that grows with you. Then learn the ideas that win games, one move at a time.
 
-GAME MODES
-• Play with friends: create a private room and share the 6-character code or link
-• Quick match: find a random online player from around the world
-• Same device: pass and play with a friend on one phone or tablet
-• Against computer: sharpen your tactical skills against the AI engine
+PLAY YOUR WAY
+• Online rooms: share a 6-character code or a link, or find a random opponent
+• Two players on one device, with the board turned for each of you
+• Against the computer: every level starts from a real opening and the computer gets a little stronger each time
+• Clocks, draw offers, rematch and chat
 
-HELPFUL & EDUCATIONAL
-• Visual move hints: see all legal moves and capture squares for every piece
-• Move explanation & rules: learn piece mechanics, castling, en passant and promotion
-• Interactive tips: get helpful insights when planning your next move
+LEARN AS YOU PLAY
+• Learn: twelve short lessons, from the value of the pieces to forks, pins, skewers, discovered attacks and the first mates, each ending with a move to find
+• Piece tips: see where a piece can go, which squares are safe and which pieces are left hanging
+• Hints that show the best move (free without an account, a few coins with one)
 
-CUSTOMISE YOUR BOARD
-• Choose your preferred piece style and board colour theme
-• Custom clock controls: play casual untimed games or set 5, 10, or 15-minute blitz clocks
-• In-game real-time chat with opponent
-• Board flip toggle for black or white perspectives
+LEVELS, DAILY CHALLENGE AND SURVIVAL
+• 300 levels that never repeat, from Very easy to Nightmare, each a little harder than the last
+• Up to three stars per level: play clean and fast to earn them all
+• Daily challenge: the same game against the computer for everyone, with today’s ranking and your streak
+• Survival: one game after another, harder and harder, until you fall
+• Training: pick the difficulty you want and practise at your own pace
 
-CLEAN & PRIVACY-FIRST
-• No account or registration needed: start playing immediately
-• 100% free with no intrusive ads
-• Available in English, Italian, Spanish, French, and German
-• Dark theme design that is easy on the eyes
+EXPERIENCE, COINS AND BADGES
+• Earn experience and coins with every game, and climb ten ranks from Beginner to Legendary
+• Collect 26 badges drawn for Chess, for wins, levels, streaks and more
+• Spend your coins on tips and on emblems, colours and frames for your profile picture
+
+FRIENDS
+• Add friends by username, compare your progress and see who wins between you
+• Challenge a friend to a game in one tap, online or with a code
+
+YOUR ACCOUNT, IF YOU WANT ONE
+• Play without signing up: experience and coins stay on your device
+• With a free account (email, Google or SavAccount) the Levels unlock and your progress follows you on every device
+• Everything you earned without an account comes with you when you create one
+• Other players only see your username: never your name or your email
+
+FREE AND RESPECTFUL
+• 100% free, no ads, no trackers, no in-app purchases
+• Available in English, Italian, Spanish, French and German
+• Light and dark theme
+• Made by Saverio Morelli, part of Illerom, a collection of open projects
 ```
 
-**Category**: Game → Board (alternative: Strategy)  · **Tags** (up to 5): Chess, Board game, Multiplayer, Puzzle, Brain
-games  
-**Website**: https://www.illerom.eu/chess/  
+**Category**: Game → Board (alternative: Strategy) · **Tags** (up to 5): Chess, Board game, Multiplayer, Brain games, Strategy
+**Website**: https://www.illerom.eu/chess/
 **Privacy policy**: https://www.illerom.eu/chess/privacy.html
+**Account deletion** (Play Console → App content → Data safety → Data deletion): https://www.illerom.eu/chess/?account=delete
 
 ### Screenshot order (phone)
 
-1. `phone-1-lobby.png` — Chess, your way
-2. `phone-2-game.png` — Play face to face
-3. `phone-3-tips.png` — Learn as you play
-4. `phone-4-customise.png` — Make it yours
+1. `phone-1.png` — Play your way
+2. `phone-2.png` — Real chess
+3. `phone-3.png` — Earn your stars
+4. `phone-4.png` — Learn the tricks
+5. `phone-5.png` — 300 levels
+6. `phone-6.png` — Who made it
 
 ### Data safety (Play Console → App content → Data safety)
 
-- Data collected: the nickname the player types and the in-game chat messages, for online games only. In Play Console
-  declare **Personal info → Name** and **Messages → Other in-app messages**, purpose **App functionality**, not shared
-  with third parties. Nothing else is collected: no email, phone, location or device identifiers.
-- Games on one device or against the computer send nothing to the server.
-- Temporary data: rooms, nicknames and chat are deleted automatically within 48 hours of the last activity.
-- Data encrypted in transit (HTTPS).
-- No third-party ad networks, tracking SDKs or user profiling.
+- Without an account nothing personal is collected, apart from the nickname and chat of online games, deleted within 48 hours.
+- With the optional account: **Personal info → Email address, Name, User IDs** (the public username, and the identifier of
+  Google or SavAccount when used to sign in); **App activity → In-app actions / Other user-generated content** (finished
+  games, progress, badges, friends, coins spent). Purpose: **App functionality** and **Account management**. Not shared
+  with third parties, not used for ads.
+- Data encrypted in transit (HTTPS). Users can delete the account and all its data in the app (Profile → Account → Delete
+  account) or from the web address above.
+- No third-party ad networks, analytics or tracking SDKs.
 
 ---
 
 ## it-IT (traduzione)
 
-**Nome dell'app**: `Scacchi: Online e Offline`
+**Nome dell'app**: `Scacchi: gioca e impara`
 
 **Descrizione breve**:
-`Gioca a scacchi online con amici, avversari casuali o offline col computer.`
+`Scacchi con computer o amici: 300 livelli, sfida del giorno, lezioni, gratis.`
 
-**Descrizione completa**:
+**Descrizione completa** (2531 caratteri):
 
 ```
-Vivi il classico gioco degli scacchi ovunque ti trovi: sfida i tuoi amici online con un codice stanza, trova avversari casuali da tutto il mondo, gioca sullo stesso dispositivo o allenati contro il computer.
+Gioca a scacchi come preferisci: online con gli amici, faccia a faccia sullo stesso dispositivo, o contro un computer che cresce con te. E impara le idee che fanno vincere le partite, una mossa alla volta.
 
-MODALITÀ DI GIOCO
-• Con amici online: crea una stanza privata e condividi il codice a 6 caratteri o il link d'invito
-• Partita rapida: trova subito un avversario online casuale
-• Sullo stesso dispositivo: gioca a turno con un amico su un unico smartphone o tablet
-• Contro il computer: allena la tua strategia contro l'intelligenza artificiale
+GIOCA COME VUOI
+• Stanze online: condividi un codice di 6 caratteri o un link, oppure trova un avversario a caso
+• Due giocatori sullo stesso dispositivo, con la scacchiera girata per ciascuno
+• Contro il computer: ogni livello parte da un’apertura vera e il computer diventa un po’ più forte ogni volta
+• Orologi, proposte di patta, rivincita e chat
 
-AIUTI E SUGGERIMENTI
-• Mosse legali evidenziate: visualizza all'istante le caselle disponibili e le catture
-• Regole complete integrate: scopri il movimento dei pezzi, arrocco, presa en passant e promozione
-• Suggerimenti interattivi quando desideri una mano durante la partita
+IMPARA GIOCANDO
+• Apprendimento: dodici lezioni brevi, dal valore dei pezzi a forchette, inchiodature, infilate, attacchi di scoperta e primi matti, ognuna con una mossa da trovare
+• Tip sui pezzi: vedi dove può andare un pezzo, quali case sono sicure e quali pezzi sono indifesi
+• Aiuti che mostrano la mossa migliore (gratis senza account, qualche moneta con l’account)
 
-PERSONALIZZA LA TUA SCACCHIERA
-• Scegli lo stile dei pezzi e i colori della scacchiera che preferisci
-• Orologio di gioco configurabile: senza limiti di tempo oppure 5, 10 o 15 minuti
-• Chat integrata in tempo reale con l'avversario
-• Tasto per invertire la visuale della scacchiera
+LIVELLI, SFIDA DEL GIORNO E SOPRAVVIVENZA
+• 300 livelli che non si ripetono mai, da Facilissimo a Incubo, ognuno un po’ più difficile del precedente
+• Fino a tre stelle per livello: gioca pulito e veloce per prenderle tutte
+• Sfida del giorno: la partita del giorno contro il computer uguale per tutti, con la classifica di oggi e la tua serie di giorni
+• Sopravvivenza: una partita dopo l’altra, sempre più difficili, finché non cadi
+• Allenamento: scegli la difficoltà che vuoi ed esercitati con calma
 
-LEGGERA E RISPETTOSA DELLA PRIVACY
-• Nessuna registrazione o account richiesto: apri e giochi subito
-• Completamente gratuita e senza pubblicità
+ESPERIENZA, MONETE E BADGE
+• Guadagna esperienza e monete a ogni partita e sali dieci gradi, da Principiante a Leggendario
+• Colleziona 26 badge disegnati per Chess, per vittorie, livelli, serie e altro
+• Spendi le monete in aiuti e in emblemi, colori e cornici per la tua immagine
+
+AMICI
+• Aggiungi amici con lo username, confronta i progressi e guarda chi vince tra voi
+• Sfida un amico a una partita con un tocco, online o con un codice
+
+IL TUO ACCOUNT, SE LO VUOI
+• Gioca senza registrarti: esperienza e monete restano sul tuo dispositivo
+• Con un account gratuito (email, Google o SavAccount) si sbloccano i Livelli e i progressi ti seguono su ogni dispositivo
+• Tutto quello che hai guadagnato senza account viene con te quando ne crei uno
+• Gli altri giocatori vedono solo il tuo username: mai il tuo nome né la tua email
+
+GRATIS E RISPETTOSO
+• 100% gratis, senza pubblicità, senza tracciamenti, senza acquisti in-app
 • Disponibile in italiano, inglese, spagnolo, francese e tedesco
-• Tema scuro elegante e riposante per gli occhi
+• Tema chiaro e scuro
+• Realizzato da Saverio Morelli, parte di Illerom, una raccolta di progetti aperti
 ```

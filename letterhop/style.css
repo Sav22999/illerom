@@ -1590,3 +1590,8 @@ svg.i {
 .privacy-link {
     text-decoration: none;
 }
+
+/* GameKit: the line under the title of a panel, the panel of the home, the chains in the summary */
+.panel-sub { margin: -6px 0 12px; color: var(--muted); font-size: .9rem; }
+.home .gk-panel { margin: 0 0 16px; }
+.chains h4 { margin: 10px 0 6px; font-size: .9rem; }

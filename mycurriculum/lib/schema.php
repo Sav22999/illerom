@@ -49,6 +49,8 @@ function schema_statements(string $p): array
         "CREATE TABLE IF NOT EXISTS `{$p}email_tokens` (
             `token_hash` CHAR(64) NOT NULL PRIMARY KEY,
             `user_id` INT UNSIGNED NOT NULL,
+            `name` VARCHAR(80) NULL,
+            `password_hash` VARCHAR(255) NULL,
             `created_at` DATETIME NOT NULL,
             `expires_at` DATETIME NOT NULL,
             KEY `ix_user` (`user_id`),
@@ -90,6 +92,9 @@ function install_schema(PDO $pdo, string $prefix): void
     // v2: the revision of each CV (tables created by v1 do not have it)
     $has = $pdo->query("SELECT COUNT(*) FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = '{$prefix}cvs' AND COLUMN_NAME = 'rev'")->fetchColumn();
     if (!(int)$has) $pdo->exec("ALTER TABLE `{$prefix}cvs` ADD `rev` INT UNSIGNED NOT NULL DEFAULT 0 AFTER `views`");
+    // v3: a link that confirms the email carries the name and password of the sign-up that asked for it
+    $has = $pdo->query("SELECT COUNT(*) FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = '{$prefix}email_tokens' AND COLUMN_NAME = 'password_hash'")->fetchColumn();
+    if (!(int)$has) $pdo->exec("ALTER TABLE `{$prefix}email_tokens` ADD `name` VARCHAR(80) NULL AFTER `user_id`, ADD `password_hash` VARCHAR(255) NULL AFTER `name`");
     $pdo->prepare("INSERT INTO `{$prefix}meta` (k, v) VALUES ('schema_version', ?) ON DUPLICATE KEY UPDATE v = VALUES(v)")
         ->execute([(string)SCHEMA_VERSION]);
 }

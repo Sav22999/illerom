@@ -1,6 +1,6 @@
 <?php
 $description = 'ThinkHop – the free logic game: liars, treasure chests, mini sudoku, absurd reasoning, traps and riddles. 100 worlds, 1,000 levels, play by difficulty, a daily ranking, five languages, works offline.';
-$v = '1.8.52';
+$v = '1.8.53';
 ?>
 <!DOCTYPE html>
 <html lang="en">
@@ -92,5 +92,7 @@ $v = '1.8.52';
 <script src="reports.js?v=<?= $v ?>" defer></script>
 <script src="views.js?v=<?= $v ?>" defer></script>
 <script src="game.js?v=<?= $v ?>" defer></script>
+<!-- Android browsers: an invitation to install the app from Google Play (../assets/getapp.js) -->
+<script src="../assets/getapp.js?v=1" data-app="ThinkHop" data-play="com.saverio.thinkhop" data-accent="#5B3FD6" defer></script>
 </body>
 </html>

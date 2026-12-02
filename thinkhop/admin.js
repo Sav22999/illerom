@@ -908,6 +908,27 @@
     };
     let reportFilter = 'open';
 
+    /**
+     * A reported question is whatever the player's device sent, so it is never drawn as it came: this makes a plain copy
+     * (only texts, numbers, true/false, lists and objects, never "__proto__") in which no text can open an HTML tag.
+     * Real questions never have "<" right before a letter (the scales write "🍎  >  🧀" with spaces) and look the same.
+     * The views escape what they draw anyway (views.js): this is a second wall, on the page where an admin is signed in.
+     * Rebuilding the question from its pid is not possible: the copy has no seed, so it would be another question.
+     */
+    function plainQuestion(v, depth = 0) {
+        if (depth > 12) return null;
+        if (typeof v === 'string') return v.replace(/<(?=[A-Za-z\/!?])/g, '‹');
+        if (typeof v === 'number') return Number.isFinite(v) ? v : 0;
+        if (typeof v === 'boolean' || v === null) return v;
+        if (Array.isArray(v)) return v.slice(0, 1000).map(x => plainQuestion(x, depth + 1));
+        if (typeof v !== 'object') return null;
+        const out = {};
+        Object.keys(v).slice(0, 200).forEach(k => {
+            if (k !== '__proto__' && k !== 'constructor' && k !== 'prototype') out[k] = plainQuestion(v[k], depth + 1);
+        });
+        return out;
+    }
+
     async function reportsTab(view) {
         const d = await call('admin.reports', {status: reportFilter});
         if (!d) return;
@@ -920,7 +941,7 @@
         }, t(label))));
 
         const reportCard = r => {
-            const q = r.question || {};
+            const q = plainQuestion(r.question || {}) || {};
             const open = r.status === 'open';
             const who = r.user.username ? '@' + r.user.username : r.user.name;
             // The question exactly as the player saw it, already answered: right option in green, theirs in red

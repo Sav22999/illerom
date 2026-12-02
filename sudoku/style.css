@@ -1424,3 +1424,49 @@ svg.i {
 .privacy-link {
     text-decoration: none;
 }
+
+/* The line under the title of a panel of the home */
+.panel-sub { margin: -6px 0 12px; color: var(--muted); font-size: .9rem; }
+.home .gk-panel { margin: 0 0 16px; }
+
+/* Learn: the lessons, over the home */
+.learn { position: fixed; inset: 0; z-index: 1500; overflow-y: auto; background: var(--bg); color: var(--text); animation: learn-in .2s ease-out; }
+@keyframes learn-in { from { opacity: 0; transform: translateY(12px); } }
+.learn-bar { position: sticky; top: 0; z-index: 2; display: flex; align-items: center; gap: 10px; max-width: 640px; margin: 0 auto; padding: calc(12px + env(safe-area-inset-top)) 16px 10px; background: var(--bg); }
+.learn-title { margin: 0; font-size: 1.25rem; }
+.learn-body { max-width: 640px; margin: 0 auto; padding: 4px 16px calc(28px + env(safe-area-inset-bottom)); }
+.learn-intro { color: var(--muted); margin: 0 0 14px; }
+.learn-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+.learn-item { display: flex; align-items: center; gap: 12px; width: 100%; padding: 12px 14px; border: 1px solid var(--line); border-radius: var(--r); background: var(--surface); color: var(--text); font: inherit; text-align: left; cursor: pointer; }
+.learn-item:hover { border-color: var(--primary); }
+.learn-item strong { display: block; }
+.learn-item small { color: var(--muted); }
+.learn-n { display: grid; place-items: center; width: 36px; height: 36px; border-radius: 50%; background: var(--primary-soft); color: var(--on-primary-soft); font-weight: 900; flex: none; }
+.learn-item.done .learn-n { background: var(--ok); color: #fff; }
+.learn-n .i { width: 18px; height: 18px; }
+.learn-dots { display: flex; gap: 6px; justify-content: center; margin: 4px 0 12px; }
+.learn-dots i { width: 8px; height: 8px; border-radius: 50%; background: var(--line); }
+.learn-dots i.past { background: var(--primary-soft); }
+.learn-dots i.on { background: var(--primary); width: 22px; border-radius: 99px; }
+.learn-text { font-size: 1.05rem; line-height: 1.5; margin: 0 0 14px; min-height: 3em; }
+.learn-ask { font-weight: 800; text-align: center; min-height: 0; }
+.learn-board { max-width: 420px; margin: 0 auto 14px; cursor: default; }
+.learn-board .cell { cursor: default; font-size: clamp(1rem, 4.4vw, 1.6rem); }
+.learn-band { aspect-ratio: auto; }
+.learn-band .cell { aspect-ratio: 1; }
+.learn-band .cell:nth-child(n+19), .learn-band .cell { border-bottom: 1px solid var(--line); }
+.learn-focus { animation: learn-glow 1.4s ease-in-out infinite; }
+@keyframes learn-glow { 50% { box-shadow: inset 0 0 0 3px var(--tip), 0 0 0 4px var(--tip-bg); } }
+.learn-feedback { min-height: 1.4em; margin: 0 0 10px; text-align: center; font-weight: 800; }
+.learn-feedback.ok { color: var(--ok); }
+.learn-feedback.bad { color: var(--wrong); }
+.learn-pad { max-width: 420px; margin: 0 auto 14px; grid-template-columns: repeat(9, 1fr) !important; }
+.learn-pad .key { aspect-ratio: 1 / 1.15; }
+.learn-no { opacity: .35; }
+.learn-nav { display: flex; justify-content: space-between; gap: 10px; max-width: 420px; margin: 0 auto; }
+@media (prefers-reduced-motion: reduce) { .learn, .learn-focus { animation: none; } }
+
+.learn-band .notes { font-size: clamp(.62rem, 2.4vw, .9rem); }
+
+/* The level of GameKit ("48 · Easy") stays on one line in the game bar */
+.game-bar .badge { white-space: nowrap; }

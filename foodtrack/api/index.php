@@ -594,9 +594,10 @@ switch ($route) {
         $hash = password_hash($pw, PASSWORD_DEFAULT);
         if ($row) {
             if (empty($row['email_verified_at']) && $row['status'] === 'active' && !too_many_attempts('verify_mail', 3, 60)) {
-                // Whoever never confirmed the address gets the link again; whoever did just signs in
+                // Nobody confirmed the address yet: the owner gets a link that carries this registration's name and
+                // password, so whoever signed up first with someone else's address does not keep the account
                 record_attempt('verify_mail');
-                send_verification($row);
+                send_verification($row, $name, $hash);
             }
             send_json(['ok' => true, 'checkEmail' => verification_required()], 201);
         }
@@ -616,7 +617,7 @@ switch ($route) {
                 log_event(['id' => $uid, 'name' => $name], (int)$hid, 'member_join', $name);
             }
         }
-        send_verification(user_row($uid)); // the welcome follows once the address is confirmed
+        send_verification(user_row($uid), $name, $hash); // the welcome follows once the address is confirmed
         // Without the mailbox nobody confirms addresses: the app asks to sign in, as for an address already registered
         send_json(['ok' => true, 'checkEmail' => verification_required()], 201);
 
@@ -636,7 +637,8 @@ switch ($route) {
             fail('Wrong email or password. If you signed up with Google, use “Continue with Google”.', 401, 'bad_credentials');
         }
         if ($row['status'] !== 'active') fail('Your account has been disabled. Contact the administrator.', 403, 'disabled');
-        clear_attempts('login');
+        // The failed attempts are not cleared here: otherwise anyone could reset the counter by signing into
+        // their own account between guesses at someone else's password
         if (password_needs_rehash($row['password_hash'], PASSWORD_DEFAULT)) {
             db()->prepare('UPDATE ' . t('users') . ' SET password_hash = ? WHERE id = ?')->execute([password_hash($pw, PASSWORD_DEFAULT), $row['id']]);
         }
@@ -649,21 +651,31 @@ switch ($route) {
         if (!must_verify($u)) send_json(['ok' => true, 'user' => public_user(user_row((int)$u['id']))]);
         if (too_many_attempts('verify_mail', 3, 60)) fail('Too many emails: try again in an hour.', 429, 'rate_limited');
         record_attempt('verify_mail');
-        send_verification(user_row((int)$u['id']));
+        send_verification(user_row((int)$u['id']), null, null);
         send_json(['ok' => true]);
 
     case 'auth.verify':
         // The link of the email opens the app, which asks for this with a button: mail scanners that open links do nothing
         only('POST');
         if (too_many_attempts('verify', 20, 15)) fail('Too many attempts: try again in a few minutes.', 429, 'rate_limited');
-        $st = db()->prepare('SELECT user_id FROM ' . t('email_tokens') . ' WHERE token_hash = ? AND expires_at > ?');
+        $st = db()->prepare('SELECT user_id, name, password_hash FROM ' . t('email_tokens') . ' WHERE token_hash = ? AND expires_at > ?');
         $st->execute([hash('sha256', (string)(body()['token'] ?? '')), now_utc()]);
-        $uid = (int)$st->fetchColumn();
+        $tok = $st->fetch();
+        $uid = $tok ? (int)$tok['user_id'] : 0;
         if (!$uid) {
             record_attempt('verify');
             fail('This link has expired or was already used: sign in and ask for a new one.', 410, 'token_invalid');
         }
         $first = empty(user_row($uid)['email_verified_at']);
+        if ($first) {
+            // The owner of the mailbox takes the account: the password (and name) of the registration this link
+            // belongs to, and the sessions opened before the address was confirmed are signed out
+            if (!empty($tok['password_hash'])) {
+                db()->prepare('UPDATE ' . t('users') . ' SET password_hash = ?, name = COALESCE(?, name), must_change_password = 0 WHERE id = ?')
+                    ->execute([$tok['password_hash'], $tok['name'], $uid]);
+            }
+            db()->prepare('DELETE FROM ' . t('auth_tokens') . ' WHERE user_id = ?')->execute([$uid]);
+        }
         db()->prepare('UPDATE ' . t('users') . ' SET email_verified_at = COALESCE(email_verified_at, ?) WHERE id = ?')->execute([now_utc(), $uid]);
         db()->prepare('DELETE FROM ' . t('email_tokens') . ' WHERE user_id = ?')->execute([$uid]);
         $row = user_row($uid);
@@ -690,7 +702,12 @@ switch ($route) {
         $u = writer(ROLE_USER, true);
         $b = body();
         $row = user_row($u['id']);
-        if ($row['password_hash'] !== '' && !password_verify((string)($b['current'] ?? ''), $row['password_hash'])) fail('The current password is wrong.', 422, 'bad_password');
+        // Guesses at the current password from a stolen session are limited too
+        if ($row['password_hash'] !== '' && too_many_attempts('password', 10, 15)) fail('Too many attempts: try again in a few minutes.', 429, 'rate_limited');
+        if ($row['password_hash'] !== '' && !password_verify((string)($b['current'] ?? ''), $row['password_hash'])) {
+            record_attempt('password');
+            fail('The current password is wrong.', 422, 'bad_password');
+        }
         $new = (string)($b['password'] ?? '');
         validate_password($new);
         db()->prepare('UPDATE ' . t('users') . ' SET password_hash = ?, must_change_password = 0 WHERE id = ?')->execute([password_hash($new, PASSWORD_DEFAULT), $u['id']]);
@@ -1286,7 +1303,7 @@ switch ($route) {
 
     case 'barcode.lookup':
         only('GET');
-        require_user();
+        $u = require_user();
         $code = preg_replace('/\D/', '', (string)($_GET['code'] ?? ''));
         if (strlen($code) < 6 || strlen($code) > 14) fail('Invalid barcode.', 422, 'validation');
 
@@ -1381,10 +1398,11 @@ switch ($route) {
             }
         }
 
-        // Fallback to any previously saved item with the same barcode in the local database
+        // Fallback to an item with the same barcode saved earlier in my active household (only there:
+        // the pantries of the other households are private)
         $inPlaceholders = implode(',', array_fill(0, count($candidates), '?'));
-        $stLocal = db()->prepare('SELECT name, brand, nutriscore, quantity, unit, icon, category_id, product_id FROM ' . t('items') . " WHERE barcode IN ($inPlaceholders) AND name != '' ORDER BY id DESC LIMIT 1");
-        $stLocal->execute($candidates);
+        $stLocal = db()->prepare('SELECT name, brand, nutriscore, quantity, unit, icon, category_id, product_id FROM ' . t('items') . " WHERE household_id = ? AND barcode IN ($inPlaceholders) AND name != '' ORDER BY id DESC LIMIT 1");
+        $stLocal->execute(array_merge([active_household($u)], $candidates));
         $loc = $stLocal->fetch();
         if ($loc) {
             send_json(['ok' => true, 'found' => true, 'product' => [

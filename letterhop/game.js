@@ -9,6 +9,13 @@
     const LEVELS = Object.keys(E.LEVELS);
     const VERSION = (window.LetterHopReleases && window.LetterHopReleases[0].version) || '1.0.0';
     const NAME = 'LetterHop';
+    const K = window.GameKit;
+    /** The groups of puzzles of the seven difficulties of the kit: [letters, minimum words]. */
+    const TIER_GROUP = [[5, 4], [6, 4], [5, 6], [6, 6], [5, 8], [6, 8], [6, 8]];
+    const LEVEL_OF_STEPS = {4: 'easy', 6: 'medium', 8: 'hard'};
+    /** The classic choices of the home, as difficulties of the kit (Training). */
+    const tierOf = (level, len) => Math.min(5, (E.LEVELS[level] / 2 - 2) * 2 + (len === 6 ? 1 : 0));
+    const SURVIVAL_EXTRA = 4; // Survival: at most this many words over the minimum
 
     // ---------- storage ----------
     const store = {
@@ -194,13 +201,44 @@
         return g && g.chain && g.chain.length && !g.done ? g : null;
     }
 
-    function newGame(level, len) {
-        const key = `recent.${dict.lang}.${len}.${level}`;
-        const recent = store.get(key, []);
-        const p = E.pickPuzzle(dict, len, level, recent);
-        recent.push(p.key);
-        store.set(key, recent.slice(-150));
+    /**
+     * The puzzle of a session of the kit: a level takes its own puzzle of its group (never the same as another level),
+     * the daily challenge and a Survival round one chosen by their seed. The same in every language's dictionary order.
+     */
+    function kitPuzzle(kit) {
+        const [len, steps] = TIER_GROUP[kit.tier];
+        const shuffle = list => K.seeded(K.hash('letterhop:' + dict.lang + ':' + len + ':' + steps), () => {
+            for (let i = list.length - 1; i > 0; i--) {
+                const j = Math.floor(Math.random() * (i + 1));
+                [list[i], list[j]] = [list[j], list[i]];
+            }
+            return list;
+        });
+        let index;
+        if (kit.mode === 'level') {
+            const tiers = window.GAMEKIT.rules.levelTiers, first = kit.tier ? tiers[kit.tier - 1] + 1 : 1;
+            // Nightmare shares its group with Extreme: it starts after the puzzles Extreme uses
+            index = kit.level - first + (kit.tier === 6 ? tiers[5] - tiers[4] : 0);
+        } else index = 300 + (kit.seed % 100000); // daily and Survival: away from the puzzles of the levels
+        return {len, steps, p: E.puzzleAt(dict, len, steps, index, shuffle, kit.seed % 2)};
+    }
+
+    function newGame(level, len, kit) {
+        let p;
+        if (kit && !kit.classic) {
+            const k = kitPuzzle(kit);
+            len = k.len;
+            level = LEVEL_OF_STEPS[k.steps];
+            p = k.p;
+        } else {
+            const key = `recent.${dict.lang}.${len}.${level}`;
+            const recent = store.get(key, []);
+            p = E.pickPuzzle(dict, len, level, recent);
+            recent.push(p.key);
+            store.set(key, recent.slice(-150));
+        }
         G = {
+            kit: kit || {mode: 'training', tier: tierOf(level, len), classic: true},
             lang: dict.lang,
             len,
             level,
@@ -216,9 +254,20 @@
         sel = -1;
         tip = null;
         refused = null;
-        store.set('level', level);
-        store.set('len', len);
+        if (G.kit.classic) {
+            store.set('level', level);
+            store.set('len', len);
+        }
         save();
+    }
+
+    /** What the top bar says about the game: the classic difficulty, or the level and difficulty of the kit. */
+    function gameLabel() {
+        const k = G.kit;
+        if (!k || k.classic) return t(G.level);
+        if (k.mode === 'level') return `${k.level} · ${K.tierName(k.tier)}`;
+        if (k.mode === 'survival') return `${t('round')} ${k.round + 1} · ${K.tierName(k.tier)}`;
+        return K.tierName(k.tier);
     }
 
     // ---------- moves ----------
@@ -264,6 +313,7 @@
         refused = null;
         save();
         if (next === G.target) return win();
+        if (G.kit && G.kit.mode === 'survival' && wordsUsed() > G.min + SURVIVAL_EXTRA) return lose(t('survival_out'));
         paint();
     }
 
@@ -298,6 +348,7 @@
             toast(t('no_points'), 'bad');
             return;
         }
+        if (!K.tip('letter')) return;
         const word = E.nextStep(dict, current(), G.target, G.chain);
         tip = {word, pos: E.changedAt(current(), word), shown: false};
         sel = tip.pos;
@@ -311,6 +362,7 @@
             toast(t('no_points'), 'bad');
             return;
         }
+        if (!K.tip('word')) return;
         tip.shown = true;
         G.tips++;
         save();
@@ -328,72 +380,52 @@
 
     const chainView = words => h('div.chain', words.map((w, i) => [i ? h('span.chain-arrow', '→') : null, h('span' + (i === 0 || i === words.length - 1 ? '.end' : ''), up(w))]));
 
+    /** The chain played and, when it was not the shortest, one of the shortest: shown in the summary of the kit. */
+    function chainsView(shortest) {
+        return h('div.chains', h('h4', t('your_chain')), chainView(G.chain), shortest ? [h('h4', t('best_chain')), chainView(shortest)] : null);
+    }
+
     function win() {
         G.done = true;
         stopTimer();
         const used = wordsUsed();
         const s = E.score(G.level, used, G.tips);
-        const stats = store.get('stats', {});
-        const key = G.len + '.' + G.level;
-        const st = stats[key] || {solved: 0, perfect: 0};
-        st.solved++;
-        if (s.stars === 3) st.perfect++;
-        stats[key] = st;
-        stats.total = (stats.total || 0) + s.points;
-        store.set('stats', stats);
+        if (G.kit.classic) { // the points of the classic games, as before
+            const stats = store.get('stats', {});
+            const key = G.len + '.' + G.level;
+            const st = stats[key] || {solved: 0, perfect: 0};
+            st.solved++;
+            if (s.stars === 3) st.perfect++;
+            stats[key] = st;
+            stats.total = (stats.total || 0) + s.points;
+            store.set('stats', stats);
+        }
         store.del('game');
         const shortest = s.extra ? E.route(dict, G.start, G.target) : null;
         sel = -1;
         paint();
-        setTimeout(() => {
-            const m = modal(h('div.win-box',
-                h('div.stars', {
-                    role: 'img',
-                    'aria-label': `${s.stars}/3`
-                }, [1, 2, 3].map(n => h('span' + (n <= s.stars ? '.on' : ''), icon('star')))),
-                h('h3', t(s.stars === 3 ? 'win_perfect' : 'win_t')),
-                h('div.score', h('b', String(s.points)), h('span', t('earned'))),
-                h('p.muted', t('win_words', {w: used, m: G.min})),
-                s.wordPenalty ? h('p.penalty', t('pen_words', {p: s.wordPenalty})) : null,
-                s.tipPenalty ? h('p.penalty', t('pen_tips', {p: s.tipPenalty})) : null,
-                h('h4', t('your_chain')), chainView(G.chain),
-                shortest ? [h('h4', t('best_chain')), chainView(shortest)] : null,
-                h('div.stack', {style: 'margin-top:18px'},
-                    h('button.btn.btn-primary.btn-block', {
-                        type: 'button', onclick: () => {
-                            m.close();
-                            startGame(G.level, G.len);
-                        }
-                    }, icon('plus'), t('play_again')),
-                    h('button.btn.btn-ghost.btn-block', {
-                        type: 'button', onclick: () => {
-                            m.close();
-                            showHome();
-                        }
-                    }, t('back_home')))), {persistent: true});
-        }, 450);
+        K.restore(G.kit);
+        // Mistakes: the words over the minimum; help: the tips
+        setTimeout(() => K.finish({outcome: 'win', seconds: G.elapsed, hints: G.tips, mistakes: s.extra, extra: chainsView(shortest)}), 450);
+    }
+
+    /** Lost: the solution was asked for, or (Survival) too many words over the minimum. */
+    function lose(message) {
+        G.done = true;
+        stopTimer();
+        store.del('game');
+        sel = -1;
+        paint();
+        if (message) toast(message, 'bad');
+        K.restore(G.kit);
+        const path = E.route(dict, G.start, G.target);
+        setTimeout(() => K.finish({outcome: 'loss', seconds: G.elapsed, hints: G.tips, mistakes: Math.max(0, wordsUsed() - G.min),
+            extra: h('div.chains', h('h4', t('solution_t')), chainView(path))}), message ? 700 : 0);
     }
 
     async function giveUp() {
         if (!await confirmBox(t('giveup_t'), t('giveup_text'), t('giveup_btn'))) return;
-        G.done = true;
-        stopTimer();
-        store.del('game');
-        const path = E.route(dict, G.start, G.target);
-        const m = modal(h('div.win-box', h('h3', t('solution_t')), chainView(path),
-            h('div.stack', {style: 'margin-top:18px'},
-                h('button.btn.btn-primary.btn-block', {
-                    type: 'button', onclick: () => {
-                        m.close();
-                        startGame(G.level, G.len);
-                    }
-                }, icon('plus'), t('play_again')),
-                h('button.btn.btn-ghost.btn-block', {
-                    type: 'button', onclick: () => {
-                        m.close();
-                        showHome();
-                    }
-                }, t('back_home')))), {persistent: true});
+        lose();
     }
 
     // ---------- timer ----------
@@ -448,13 +480,15 @@
         startTimer();
     }
 
-    function startGame(level, len) {
-        withWords(I.getLang(), () => newGame(level, len));
+    function startGame(level, len, kit) {
+        withWords(I.getLang(), () => newGame(level, len, kit));
     }
 
     function resume(saved) {
         withWords(saved.lang, () => {
             G = saved;
+            if (!G.kit) G.kit = {mode: 'training', tier: tierOf(G.level, G.len), classic: true};
+            K.restore(G.kit.classic ? null : G.kit);
             G.paused = false;
             sel = -1;
             tip = null;
@@ -473,6 +507,7 @@
     function showHome() {
         screen = 'home';
         stopTimer();
+        K.restore(null); // a game left half-way is kept with its session, and comes back with it
         const saved = loadSaved();
         const stats = store.get('stats', {});
         let level = store.get('level', 'easy');
@@ -521,24 +556,27 @@
             }, icon('moon'))),
             h('section.hero', h('img.logo', {src: 'icons/favicon.svg', alt: ''}), h('h1', NAME), h('p', t('subtitle')),
                 stats.total ? h('div.total', icon('star'), t('total_points', {n: stats.total})) : null),
+            K.panel(),
             h('div.home-grid',
                 h('section.panel',
                     saved ? h('div.resume-wrap', h('button.resume-card', {
                                 type: 'button',
                                 onclick: () => resume(saved)
                             }, h('img.mini', {src: 'icons/favicon.svg', alt: ''}),
-                            h('div', h('strong', t('continue_game')), h('span', `${up(saved.start)} → ${up(saved.target)} · ${t(saved.level)}`))),
+                            h('div', h('strong', t('continue_game')), h('span', `${up(saved.start)} → ${up(saved.target)} · ${savedLabel(saved)}`))),
                         h('button.resume-discard', {
                             type: 'button',
                             title: t('discard_title'),
                             'aria-label': t('discard_title'),
                             onclick: discardGame
                         }, icon('close'))) : null,
+                    h('h2', t('training_title')), h('p.panel-sub', t('training_sub')),
                     h('h2', t('level')), levels,
                     h('h2', t('length')), lengths,
                     h('button.btn.btn-primary.btn-block.play', {
                         type: 'button', onclick: async () => {
                             if (saved && !await confirmBox(t('confirm_new'), t('confirm_new_text'), t('start'))) return;
+                            dropSaved(saved);
                             startGame(level, len);
                         }
                     }, icon('play'), saved ? t('new_game') : t('play'))),
@@ -568,9 +606,20 @@
         document.title = 'LetterHop – Saverio Morelli';
     }
 
+    const savedLabel = g => (!g.kit || g.kit.classic ? t(g.level) : g.kit.mode === 'level' ? `${t('level_word')} ${g.kit.level}` : K.tierName(g.kit.tier));
+
+    /** A saved game is being thrown away: a Survival run ends there, with the rounds it had passed. */
+    function dropSaved(saved) {
+        if (saved && saved.kit && !saved.kit.classic) {
+            K.restore(saved.kit);
+            K.abandon();
+        }
+        store.del('game');
+    }
+
     async function discardGame() {
         if (!await confirmBox(t('confirm_discard'), t('confirm_discard_text'), t('discard_btn'))) return;
-        store.del('game');
+        dropSaved(loadSaved());
         showHome();
     }
 
@@ -673,7 +722,8 @@
                 h('div.title', h('img', {
                     src: 'icons/favicon.svg',
                     alt: ''
-                }), h('strong', NAME), h('span.badge', t(G.level))),
+                }), h('strong', NAME), h('span.badge', gameLabel())),
+                K.hud(),
                 h('button.icon-btn', {
                     type: 'button',
                     id: 'pause-btn',
@@ -792,7 +842,7 @@
                 type: 'button',
                 onclick: showTip,
                 disabled: G.done
-            }, icon('bulb'), t('tip'), h('span.pill', `−${E.TIP_COST}`))));
+            }, icon('bulb'), t('tip'), h('span.pill', K.tipCost('letter') ? `−${E.TIP_COST} · ${K.tipCost('letter')}●` : `−${E.TIP_COST}`))));
         sideEl.replaceChildren(...parts);
     }
 
@@ -822,7 +872,10 @@
         }, icon(ic), label);
         const m = modal([h('h3', NAME), h('div.menu-list',
             item('plus', t('new_game'), async () => {
-                if (await confirmBox(t('confirm_new'), t('confirm_new_text'), t('start'))) startGame(G.level, G.len);
+                if (!await confirmBox(t('confirm_new'), t('confirm_new_text'), t('start'))) return;
+                const k = G.kit;
+                dropSaved(G);
+                if (!k || k.classic) startGame(G.level, G.len); else showHome();
             }),
             item('restart', t('restart'), restart),
             item('flag', t('solution'), giveUp),
@@ -910,6 +963,7 @@
 
     // Android back key (see MainActivity): true means the page used it
     window.onAndroidBack = function () {
+        if (K.back()) return true;
         const open = document.querySelectorAll('.modal');
         if (open.length) {
             const top = open[open.length - 1];
@@ -931,6 +985,16 @@
     window.addEventListener('beforeunload', save);
     applyTheme();
     showHome();
+    K.start({
+        lang: I.getLang,
+        training: false, // the home already has its levels and lengths
+        play: kit => {
+            dropSaved(loadSaved());
+            startGame('kit', 5, kit);
+        },
+        home: showHome,
+        survivalText: () => t('survival_text', {n: SURVIVAL_EXTRA}),
+    });
     E.load(I.getLang(), VERSION).catch(() => { /* retried when a game starts */
     });
 })();

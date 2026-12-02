@@ -131,6 +131,22 @@
         return Math.random() < 0.5 ? {key, start, target} : {key, start: target, target: start};
     }
 
+    /**
+     * The puzzle number `index` of a group (length, minimum words) in an order that is the same on every device: the
+     * group is shuffled once with `shuffle` (a seeded function), so the levels take one puzzle each and never repeat.
+     * `flip` (0 or 1) chooses the direction.
+     */
+    const orders = {};
+
+    function puzzleAt(dict, len, steps, index, shuffle, flip) {
+        const key = dict.lang + ':' + len + ':' + steps;
+        if (!orders[key]) orders[key] = shuffle(dict.puzzles[len][steps].slice().sort());
+        const list = orders[key];
+        const p = list[index % list.length];
+        const [start, target] = p.split(' ');
+        return flip ? {key: p, start: target, target: start} : {key: p, start, target};
+    }
+
     /** Every word over the minimum and every tip costs points: the shortest chain is worth the most. */
     function score(level, words, tips) {
         const extra = Math.max(0, words - LEVELS[level]);
@@ -148,6 +164,7 @@
 
     window.LetterHopEngine = {
         LEVELS,
+        puzzleAt,
         LENGTHS,
         BASE,
         WORD_COST,

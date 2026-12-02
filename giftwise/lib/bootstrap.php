@@ -10,7 +10,7 @@ require_once __DIR__ . '/i18n.php';
 
 const APP_NAME = 'Giftwise';
 const AUTH_COOKIE = 'giftwise_auth';
-const SCHEMA_VERSION = 4;
+const SCHEMA_VERSION = 5;
 
 const OCCASIONS = ['birthday', 'christmas', 'wedding', 'baby', 'graduation', 'anniversary', 'housewarming', 'other'];
 const CURRENCIES = ['EUR', 'GBP', 'USD', 'CHF'];

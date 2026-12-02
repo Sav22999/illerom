@@ -175,10 +175,11 @@ switch ($r) {
         $username = $row ? '' : clean_username($b);
         record_attempt('register');
         $hash = password_hash($pw, PASSWORD_DEFAULT);
-        if (!$row) send_verification(user_row(new_user($name, $username, $email, $hash, null, cv_lang($b))), mail_lang($b));
+        // The link carries the name and password of this sign-up: they become the account's only if this link confirms it
+        if (!$row) send_verification(user_row(new_user($name, $username, $email, $hash, null, cv_lang($b))), mail_lang($b), $name, $hash);
         elseif (empty($row['email_verified_at']) && $row['status'] === 'active' && !too_many_attempts('verify_mail', 3, 60)) {
             record_attempt('verify_mail');
-            send_verification($row, mail_lang($b));
+            send_verification($row, mail_lang($b), $name, $hash);
         }
         send_json(['ok' => true, 'checkEmail' => true]);
 
@@ -198,7 +199,8 @@ switch ($r) {
             fail('bad_credentials', 401);
         }
         if ($row['status'] !== 'active') fail('disabled', 403);
-        clear_attempts('login');
+        // The failed attempts are not cleared here: otherwise signing into one's own account between guesses
+        // would reset the counter, and the limit above would never stop anyone
         if (password_needs_rehash($row['password_hash'], PASSWORD_DEFAULT)) db()->prepare('UPDATE ' . t('users') . ' SET password_hash = ? WHERE id = ?')->execute([password_hash($pw, PASSWORD_DEFAULT), $row['id']]);
         signed_in((int)$row['id']);
 
@@ -212,8 +214,11 @@ switch ($r) {
         ident_sign_in('google', verify_google_token((string)($b['credential'] ?? '')), $b);
 
     case 'auth.suggest':
-        // A free address for the public CV, made from a name
+        // A free address for the public CV, made from a name. Limited: every call reads the accounts up to 50 times,
+        // and it tells whether an address is taken
         only('GET');
+        if (too_many_attempts('suggest', 30, 15)) fail('rate_limited', 429);
+        record_attempt('suggest');
         send_json(['ok' => true, 'username' => suggest_username(s($_GET, 'name', 80))]);
 
     case 'auth.resend':
@@ -221,7 +226,7 @@ switch ($r) {
         if (!empty($u['email_verified_at'])) send_json(['ok' => true, 'user' => public_user(user_row((int)$u['id']))]);
         if (too_many_attempts('verify_mail', 3, 60)) fail('rate_limited', 429);
         record_attempt('verify_mail');
-        send_verification(user_row((int)$u['id']), mail_lang(body()));
+        send_verification(user_row((int)$u['id']), mail_lang(body()), null, null); // no new password: the account keeps its own
         send_json(['ok' => true]);
 
     case 'auth.verify':
@@ -229,15 +234,23 @@ switch ($r) {
         only('POST');
         if (too_many_attempts('verify', 20, 15)) fail('rate_limited', 429);
         $token = (string)(body()['token'] ?? '');
-        $st = db()->prepare('SELECT user_id FROM ' . t('email_tokens') . ' WHERE token_hash = ? AND expires_at > ?');
+        $st = db()->prepare('SELECT user_id, name, password_hash FROM ' . t('email_tokens') . ' WHERE token_hash = ? AND expires_at > ?');
         $st->execute([hash('sha256', $token), now_utc()]);
-        $uid = (int)$st->fetchColumn();
+        $tok = $st->fetch();
+        $uid = $tok ? (int)$tok['user_id'] : 0;
         if (!$uid) {
             record_attempt('verify');
             fail('token_invalid', 410);
         }
+        if (empty(user_row($uid)['email_verified_at']) && !empty($tok['password_hash'])) {
+            // The first confirmation: the account takes the name and password of the sign-up this link was sent for.
+            // Whoever registered this address earlier without being able to read its email loses the account.
+            db()->prepare('UPDATE ' . t('users') . ' SET password_hash = ?, name = COALESCE(?, name) WHERE id = ?')->execute([$tok['password_hash'], $tok['name'], $uid]);
+        }
         db()->prepare('UPDATE ' . t('users') . ' SET email_verified_at = COALESCE(email_verified_at, ?) WHERE id = ?')->execute([now_utc(), $uid]);
         db()->prepare('DELETE FROM ' . t('email_tokens') . ' WHERE user_id = ?')->execute([$uid]);
+        // Every older session is signed out: only the device that opened the link stays signed in
+        db()->prepare('DELETE FROM ' . t('auth_tokens') . ' WHERE user_id = ?')->execute([$uid]);
         if (user_row($uid)['status'] !== 'active') fail('disabled', 403);
         signed_in($uid); // a magic link: it also signs in on the device that opened it
 
@@ -252,10 +265,19 @@ switch ($r) {
         $u = writer();
         $b = body();
         $row = user_row($u['id']);
-        if ($row['password_hash'] !== '' && !password_verify((string)($b['current'] ?? ''), $row['password_hash'])) fail('bad_password', 422);
+        if ($row['password_hash'] !== '') {
+            // A stolen session must not be able to guess the current password at will
+            if (too_many_attempts('password', 10, 15)) fail('rate_limited', 429);
+            if (!password_verify((string)($b['current'] ?? ''), $row['password_hash'])) {
+                record_attempt('password');
+                fail('bad_password', 422);
+            }
+        }
         $pw = (string)($b['password'] ?? '');
         validate_password($pw);
         db()->prepare('UPDATE ' . t('users') . ' SET password_hash = ? WHERE id = ?')->execute([password_hash($pw, PASSWORD_DEFAULT), $u['id']]);
+        // A new password signs out every other device: only this session stays
+        db()->prepare('DELETE FROM ' . t('auth_tokens') . ' WHERE user_id = ? AND token_hash <> ?')->execute([$u['id'], hash('sha256', (string)($_COOKIE[AUTH_COOKIE] ?? ''))]);
         send_json(['ok' => true, 'user' => public_user(user_row($u['id']))]);
 
     case 'auth.username':

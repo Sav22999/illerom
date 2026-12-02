@@ -1,0 +1,11 @@
+{
+  "slug": "sea-battle",
+  "name": "Sea Battle",
+  "prefix": "sb_",
+  "env": "SEABATTLE_CREDENTIALS",
+  "accent": "#0E8C83",
+  "daily": true,
+  "lessons": 10,
+  "par": [270, 255, 240, 225, 210, 195, 180],
+  "tips": {"hint": 10}
+}

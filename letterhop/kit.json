@@ -1,0 +1,11 @@
+{
+  "slug": "letterhop",
+  "name": "LetterHop",
+  "prefix": "lh_",
+  "env": "LETTERHOP_CREDENTIALS",
+  "accent": "#E8590C",
+  "daily": true,
+  "lessons": 0,
+  "par": [120, 150, 210, 270, 330, 420, 480],
+  "tips": {"letter": 5, "word": 10}
+}

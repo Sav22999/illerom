@@ -5,6 +5,12 @@ const CLAIM_AFTER_S = 60;
 
 const $ = (id) => document.getElementById(id);
 
+// Accounts, experience and coins, Levels, Daily challenge, Survival: GameKit (../gamekit/kit.js)
+const K = window.GameKit;
+// The three levels of the lobby, as difficulties of the kit: by name (Easy, Medium, Hard), as in the other games, so
+// the summary says what the player chose. By strength they play like about diff 0, 0.62 and 0.85 (automated games)
+const TIER_OF_LEVEL = {easy: 1, medium: 2, hard: 3};
+
 // --- State Variables ---
 let playerName = '';
 let session = null;      // Active game session
@@ -524,7 +530,7 @@ function renderActions() {
     const over = session.status === 'finished';
     const online = session.mode === 'online';
     const myTurn = isMyTurn();
-    const undoable = session.moves.length >= (session.mode === 'ai' ? 2 : 1);
+    const undoable = session.moves.length - (session.fixed || 0) >= (session.mode === 'ai' ? 2 : 1);
 
     $('btn-hint').classList.toggle('hidden', online || over);
     $('btn-undo').classList.toggle('hidden', online || over);
@@ -536,7 +542,25 @@ function renderActions() {
 
     $('btn-hint').disabled = !myTurn;
     $('btn-undo').disabled = !myTurn || !undoable;
+    // The price of a help, with an account (as the other games of the kit show it)
+    setPill($('btn-hint'), session.mode === 'ai' ? K.tipCost('hint') : 0);
+    setPill($('btn-undo'), session.mode === 'ai' ? K.tipCost('undo') : 0);
     $('btn-draw').disabled = online && session.drawOffer === session.mySlot;
+}
+
+function setPill(btn, cost) {
+    let pill = btn.querySelector('.tip-pill');
+    if (!cost) {
+        if (pill) pill.remove();
+        return;
+    }
+    if (!pill) {
+        pill = document.createElement('b');
+        pill.className = 'tip-pill';
+        btn.appendChild(pill);
+    }
+    pill.textContent = cost;
+    pill.title = t('coins_cost', {n: cost});
 }
 
 // ==================== SHARED MOVE LOGIC ====================
@@ -602,11 +626,13 @@ function startLocalGame() {
 }
 
 // ==================== COMPUTER AI MODE ====================
+// The lobby's own game against the computer: Easy, Medium or Hard, recorded by the kit as training
 function startAIGame() {
-    initAudio();
-    const p1 = playerName || t('player_one');
     const lvlRadio = document.querySelector('input[name="ai-level"]:checked');
-    const level = lvlRadio ? lvlRadio.value : 'medium';
+    startClassicAI(lvlRadio ? lvlRadio.value : 'medium');
+}
+
+function startClassicAI(level) {
     const colorRadio = document.querySelector('input[name="ai-color"]:checked');
     const colorPref = colorRadio ? colorRadio.value : '1';
 
@@ -616,7 +642,45 @@ function startAIGame() {
 
     const tcRadio = document.querySelector('input[name="time-ai"]:checked');
     const tc = tcRadio ? parseInt(tcRadio.value, 10) * 60 : 0;
+    beginAIGame({level, playerSlot, tc, kit: {mode: 'training', tier: TIER_OF_LEVEL[level] || 2, classic: true}, opening: []});
+}
 
+/**
+ * A game of the kit (level, daily challenge, Survival round, training): {mode, tier, diff 0…1, seed, level, round}.
+ * The seed decides everything that is not the player's: who starts, the opening discs and the chances of the
+ * computer (see ConnectFourAI.skill), so the same level or day is the same game for everyone and two levels differ.
+ * The strength grows with diff: from a computer that often plays anywhere to one that looks 7 to 11 moves ahead.
+ */
+function playKit(kit) {
+    if (kit.mode === 'training') { // "Play again" after a game of the lobby's levels
+        const level = Object.keys(TIER_OF_LEVEL).find(l => TIER_OF_LEVEL[l] === kit.tier);
+        if (level) {
+            resetToLobby();
+            return startClassicAI(level);
+        }
+    }
+    const {playerSlot, opening} = kitSetup(kit);
+    resetToLobby();
+    beginAIGame({level: null, playerSlot, tc: 0, kit, opening});
+}
+
+/**
+ * What the seed of a game of the kit decides before the first move: the player's disc and two or three opening discs
+ * (one of 392 openings: 49 of two discs, 343 of three). Each of the 300 levels has its own opening, so no two levels
+ * are the same game; the daily challenge and Survival take theirs from the seed.
+ */
+function kitSetup(kit) {
+    const r = K.rng(kit.seed);
+    const playerSlot = r() < 0.75 - 0.35 * kit.diff ? 1 : 2; // on the easy levels you start more often
+    const code = kit.mode === 'level' && kit.level > 0 ? (kit.level * 211) % 392 : Math.floor(r() * 392); // 211 and 392 share no factor
+    const opening = code < 49 ? [code % 7, Math.floor(code / 7)]
+        : [(code - 49) % 7, Math.floor((code - 49) / 7) % 7, Math.floor((code - 49) / 49)];
+    return {playerSlot, opening};
+}
+
+function beginAIGame({level, playerSlot, tc, kit, opening}) {
+    initAudio();
+    const p1 = playerName || t('player_one');
     sessionSeq++;
     session = {
         mode: 'ai',
@@ -626,7 +690,12 @@ function startAIGame() {
         p2Name: playerSlot === 2 ? p1 : t('computer'),
         mySlot: playerSlot,
         playerSlot,
-        aiLevel: level,
+        aiLevel: kit.classic ? level : {diff: kit.diff, seed: kit.seed},
+        kit,
+        fixed: opening.length, // the opening discs of the level: undo never takes them back
+        hints: 0,
+        mistakes: 0,
+        startedMs: Date.now(),
         firstSlot: 1,
         turnSlot: 1,
         moves: [],
@@ -638,18 +707,81 @@ function startAIGame() {
         p2Ms: tc * 1000,
         turnStartedMs: Date.now(),
     };
+    K.restore(kit);
+    // A game cut short by closing the page is closed at the next start (a Survival run keeps the rounds it passed)
+    storageSet('c4_kit', JSON.stringify(kit));
 
     setupGameScreenUI();
+    opening.forEach((col, ply) => {
+        const p = ply % 2 === 0 ? 1 : 2;
+        const row = ConnectFour.dropPiece(session.board, col, p);
+        session.moves.push(col);
+        renderDisc(row, col, p, false);
+        addMoveToHistory(ply, col, p);
+    });
+    session.turnSlot = opening.length % 2 === 0 ? 1 : 2;
+    updateFullColumnsUI();
+    updateTurnIndicator();
     showScreen('game');
     startClock();
 
-    if (playerSlot === 2) {
-        triggerAIMove();
-    }
+    if (session.turnSlot !== playerSlot) triggerAIMove();
+}
+
+// A mistake: leaving a win you had, or leaving the computer a win it can take at once
+function isMistake(board, col, me) {
+    const opp = me === 1 ? 2 : 1;
+    const b = ConnectFour.cloneBoard(board);
+    const row = ConnectFour.dropPiece(b, col, me);
+    if (ConnectFour.checkWinAt(b, row, col)) return false;
+    if (ConnectFourAI.findImmediateWin(board, me) !== -1) return true;
+    return ConnectFourAI.findImmediateWin(board, opp) !== -1 && ConnectFourAI.findImmediateWin(b, opp) !== -1;
 }
 
 function executePlayerMoveVsAI(col, row) {
+    if (isMistake(session.board, col, session.playerSlot)) session.mistakes++;
     if (!placeDisc(col, row, session.playerSlot)) triggerAIMove();
+}
+
+/** What the top bar says about a game against the computer: the lobby's level, or the level / round of the kit. */
+function gameLabel(s) {
+    const k = s.kit;
+    if (!k || k.classic) return t('tab_ai');
+    if (k.mode === 'level') return `${k.level} · ${K.tierName(k.tier)}`;
+    if (k.mode === 'survival') return `${t('round')} ${k.round + 1} · ${K.tierName(k.tier)}`;
+    return K.tierName(k.tier);
+}
+
+/** The final board, small, for the summary of the kit. */
+function miniBoard(s) {
+    const win = new Set((s.winLine || []).map(({r, c}) => r + ',' + c));
+    const el = document.createElement('div');
+    el.className = 'c4-mini';
+    el.setAttribute('aria-hidden', 'true');
+    for (let r = 0; r < ConnectFour.ROWS; r++) {
+        for (let c = 0; c < ConnectFour.COLS; c++) {
+            const cell = document.createElement('span');
+            const v = s.board[r][c];
+            cell.className = 'c4-mini-cell' + (v ? ' p' + v : '') + (win.has(r + ',' + c) ? ' win' : '');
+            el.appendChild(cell);
+        }
+    }
+    return el;
+}
+
+/** A game of the kit is over: the kit shows its summary (stars, experience, coins, next level…). */
+function finishKitGame(s, winner) {
+    if (s.reported) return;
+    s.reported = true;
+    storageSet('c4_kit', '');
+    K.restore(s.kit);
+    K.finish({
+        outcome: winner === 0 ? 'draw' : winner === s.playerSlot ? 'win' : 'loss',
+        seconds: ((s.endedMs || Date.now()) - s.startedMs) / 1000,
+        hints: s.hints,
+        mistakes: s.mistakes,
+        extra: miniBoard(s),
+    });
 }
 
 function getAIWorker() {
@@ -888,6 +1020,10 @@ function handlePollUpdate(data) {
 
     if (s.status === 'waiting' && data.status !== 'waiting') {
         s.status = 'playing';
+        if (data.status === 'playing') { // not a game that was already over before a reload
+            s.startedMs = Date.now();
+            K.online.enter(data.code);
+        }
         setupGameScreenUI();
         showScreen('game');
         startClock();
@@ -1056,7 +1192,7 @@ function setupGameScreenUI() {
     buildBoardDOM();
     applyCustomPrefs();
 
-    $('mode-badge').textContent = t('tab_' + session.mode);
+    $('mode-badge').textContent = session.mode === 'ai' ? gameLabel(session) : t('tab_' + session.mode);
 
     updatePlayerBars();
 
@@ -1077,9 +1213,16 @@ function updatePlayerBars() {
     const isFlat = customPrefs.discStyle === 'flat';
 
     [['top', topSlot], ['bottom', bottomSlot]].forEach(([side, slot]) => {
-        $('name-' + side).textContent = slot === 1 ? session.p1Name : session.p2Name;
+        let name = slot === 1 ? session.p1Name : session.p2Name;
+        // Online with an account the kit finds the opponent's username
+        const opp = session.mode === 'online' && slot !== session.mySlot ? session.oppUser : '';
+        if (opp && opp.toLowerCase() !== String(name).toLowerCase()) name += ` (${opp})`;
+        $('name-' + side).textContent = name;
         $('avatar-' + side).style.background = `var(--disc-p${slot}-${isFlat ? 'color' : 'grad'})`;
-        $('score-' + side).textContent = formatPoints(slot === 1 ? session.p1Points : session.p2Points) + ' pt';
+        // A game of the kit is a single game: under the computer's name goes what is being played (always visible on phones)
+        const kitGame = session.mode === 'ai' && session.kit && !session.kit.classic;
+        $('score-' + side).textContent = kitGame ? (slot === session.playerSlot ? '' : gameLabel(session))
+            : formatPoints(slot === 1 ? session.p1Points : session.p2Points) + ' pt';
 
         // Connection dot only where there is a connection to show
         const dot = $('dot-online-' + side);
@@ -1101,6 +1244,8 @@ function endGame(winner, reason, winLine = null) {
     const s = session;
     if (!s || s.status === 'finished') return;
     s.status = 'finished';
+    s.winLine = winLine;
+    s.endedMs = Date.now();
     clearInterval(clockInterval);
 
     if (winLine) {
@@ -1167,9 +1312,27 @@ function endGame(winner, reason, winLine = null) {
     renderBanner();
     clearGuides();
 
+    const delay = winLine ? 1000 : 300;
+    // Against the computer the kit's summary takes the place of this dialog
+    if (s.mode === 'ai' && s.kit) {
+        setTimeout(() => {
+            if (session === s) finishKitGame(s, winner);
+        }, delay);
+        return;
+    }
+    // Online the kit's summary (experience, coins, the opponent's username) comes first, over this dialog
+    const kitOnline = s.mode === 'online' && s.startedMs && K.session() && K.session().mode === 'online';
     setTimeout(() => {
-        if (session === s && s.status === 'finished') showModal('gameover-overlay', true);
-    }, winLine ? 1000 : 300);
+        if (session !== s || s.status !== 'finished') return;
+        showModal('gameover-overlay', true);
+        if (kitOnline) {
+            K.online.finish({
+                outcome: winner === 0 ? 'draw' : winner === s.mySlot ? 'win' : 'loss',
+                seconds: (s.endedMs - s.startedMs) / 1000,
+                extra: miniBoard(s),
+            });
+        }
+    }, delay);
 }
 
 function renderRematchStatus() {
@@ -1229,6 +1392,11 @@ async function triggerRematch() {
 // Leaves the current game (the server is told, so the opponent is not left waiting)
 async function leaveGame() {
     const s = session;
+    if (s && s.mode === 'online') K.online.leave();
+    else if (s && s.mode === 'ai' && !s.reported) { // a game of the kit left half-way (a Survival run ends here)
+        storageSet('c4_kit', '');
+        K.abandon();
+    }
     resetToLobby();
     if (s && s.mode === 'online' && s.token) await api('leave', {token: s.token});
 }
@@ -1266,6 +1434,7 @@ function closePanel() {
 
 // Android back key (see MainActivity): true means the page used it
 window.onAndroidBack = function () {
+    if (K.back()) return true;
     if (closeTopModal()) return true;
     if ($('side-panel').classList.contains('open')) {
         closePanel();
@@ -1288,9 +1457,13 @@ function triggerHint() {
     const s = session;
     const ply = s.moves.length;
     const currentSlot = s.mode === 'ai' ? s.playerSlot : s.turnSlot;
+    if (s.mode === 'ai') { // against the computer a hint costs coins with an account (two players on one device: free)
+        if (!K.tip('hint')) return;
+        s.hints++;
+    }
     $('btn-hint').disabled = true;
 
-    computeMove(s.board, currentSlot, 'hard', (bestCol) => {
+    computeMove(s.board, currentSlot, {diff: 1, seed: 1}, (bestCol) => { // the strongest computer of the game
         if (session !== s || s.moves.length !== ply || s.status !== 'playing') return;
         renderActions();
         const guide = document.querySelector(`.guide-indicator[data-col="${bestCol}"]`);
@@ -1307,7 +1480,11 @@ function triggerUndo() {
 
     // Against the computer its reply goes too, so it is your turn again
     const countToPop = s.mode === 'ai' ? 2 : 1;
-    if (s.moves.length < countToPop) return;
+    if (s.moves.length - (s.fixed || 0) < countToPop) return;
+    if (s.mode === 'ai') { // taking back a move is a help too: it costs coins with an account and counts as one
+        if (!K.tip('undo')) return;
+        s.hints++;
+    }
     s.moves.length -= countToPop;
 
     s.aiRequest = 0;
@@ -1631,7 +1808,69 @@ document.addEventListener('DOMContentLoaded', () => {
 
     // App version in footer
     $('app-version').textContent = 'v' + APP_VERSION;
+
+    startKit();
 });
+
+// ==================== GAMEKIT ====================
+let kitPanel = null;
+
+function mountKitPanel() {
+    const fresh = K.panel(); // drawn again in the new language
+    if (kitPanel) kitPanel.replaceWith(fresh);
+    else document.querySelector('.lobby-panel').prepend(fresh);
+    kitPanel = fresh;
+}
+
+function startKit() {
+    mountKitPanel();
+    document.querySelector('.game-header-right').prepend(K.hud());
+
+    // A game of the kit cut short by closing the page: closed now (a Survival run keeps the rounds it had passed)
+    const left = storageGet('c4_kit');
+    if (left) {
+        storageSet('c4_kit', '');
+        try {
+            K.restore(JSON.parse(left));
+            K.abandon();
+        } catch (e) {
+        }
+    }
+
+    K.start({
+        lang: () => currentLang,
+        training: false, // the lobby already has its Easy, Medium and Hard
+        play: playKit,
+        home: () => (session ? leaveGame() : resetToLobby()),
+        onChange: () => {
+            syncAccountName();
+            if (session) renderActions();
+        },
+        survivalText: () => t('survival_text'),
+        // A room for a friend invited from the kit; the code goes in the invitation
+        createRoom: async () => {
+            if (session) return null;
+            await createOnlineGame();
+            return session && session.mode === 'online' ? session.code : null;
+        },
+        joinRoom: (code) => {
+            if (session) return;
+            $('room-code').value = String(code || '').toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 6);
+            joinOnlineGame();
+        },
+        rematch: () => {
+            const s = session;
+            if (!s || s.mode !== 'online' || s.status !== 'finished') return;
+            triggerRematch();
+            showModal('gameover-overlay', true); // it shows when the opponent answers
+        },
+        onOpponent: (player) => {
+            if (!session || session.mode !== 'online') return;
+            session.oppUser = player.username;
+            updatePlayerBars();
+        },
+    });
+}
 
 // --- Modal Renderers ---
 function renderRulesModal() {
@@ -1667,7 +1906,35 @@ function renderRulesModal() {
     `;
 }
 
+/**
+ * Signed in, the player's name is the account's public username: the name step is skipped and the name can be changed
+ * only in the profile (Account). Signed out, the name saved on this device comes back. Called at start and whenever the
+ * account changes (GameKit onChange).
+ */
+let namedByAccount = false;
+const accountName = () => (K && K.signedIn && K.signedIn() && K.user && K.user() && K.user().username) || '';
+
+function syncAccountName() {
+    const name = accountName();
+    $('screen-lobby').classList.toggle('named-by-account', !!name);
+    if (name) {
+        if (namedByAccount && playerName === name.slice(0, 30)) return;
+        namedByAccount = true;
+        playerName = name.slice(0, 30);
+        $('player-name').value = playerName;
+        $('btn-continue').disabled = false;
+        setLobbyStep(2);
+    } else if (namedByAccount) {
+        namedByAccount = false;
+        playerName = (storageGet('c4_name') || '').trim();
+        $('player-name').value = playerName;
+        $('btn-continue').disabled = !playerName;
+        setLobbyStep(playerName ? 2 : 1);
+    }
+}
+
 function setLobbyStep(step) {
+    if (step === 1 && accountName()) step = 2; // signed in: never the name step
     if (step === 1) {
         $('dot-1').className = 'step active';
         $('dot-2').className = 'step';
@@ -1696,13 +1963,14 @@ function renderLogoFaces() {
 
 window.onLanguageChanged = function (lang) {
     $('random-desc').textContent = t('random_desc', {language: languageName()});
+    if (kitPanel) mountKitPanel();
     if (playerName) {
         const greeting = $('greeting-text');
         if (greeting) greeting.textContent = t('greeting', {name: playerName});
     }
     if (session) {
         const modeBadge = $('mode-badge');
-        if (modeBadge) modeBadge.textContent = t('tab_' + session.mode);
+        if (modeBadge) modeBadge.textContent = session.mode === 'ai' ? gameLabel(session) : t('tab_' + session.mode);
         if (session.status === 'playing') updateTurnIndicator();
         renderBanner();
     }
@@ -1736,6 +2004,7 @@ function renderReleasesModal() {
             <div style="margin-bottom:20px; border-bottom:1px solid var(--border); padding-bottom:14px;">
                 <div style="display:flex; justify-content:space-between; margin-bottom:8px;">
                     <strong style="color:var(--accent-light); font-size:16px;">v${rel.version}</strong>
+                    ${rel.date ? `<span style="color:var(--text-dim); font-size:13px;">${new Date(rel.date + 'T12:00:00Z').toLocaleDateString(currentLang, {year: 'numeric', month: 'long', day: 'numeric'})}</span>` : ''}
                 </div>
                 <ul style="padding-left:20px; font-size:13px; line-height:1.5; color:var(--text-muted);">${notes}</ul>
             </div>

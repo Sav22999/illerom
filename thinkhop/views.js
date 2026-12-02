@@ -12,6 +12,13 @@
     const t = I.t;
     const RIDDLES = Object.fromEntries((window.ThinkHopRiddles || []).map(r => [r.id, r]));
 
+    // A question is not always made on this device: the admin panel draws the copies that players send with a report.
+    // So whatever goes into a string of markup (the SVG pictures) is escaped when it is a text and forced to a number
+    // when it should be one: a forged question can never add tags or attributes to the page.
+    const ESC = {'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'};
+    const esc = s => String(s).replace(/[&<>"']/g, c => ESC[c]);
+    const num = (x, fallback = 0) => +x || fallback;
+
     // ---------- texts of a question ----------
     /** The invented words are nouns: German writes them with a capital letter. */
     const word = w => I.getLang() === 'de' && E.WORDS.includes(w) ? w[0].toUpperCase() + w.slice(1) : w;
@@ -361,8 +368,8 @@
         const height = d.beams.length > 1 ? 165 : 125;
         const svgParts = [];
 
-        const topX = d.beams[0] ? d.beams[0].x : 155;
-        const topY = d.beams[0] ? d.beams[0].y : 32;
+        const topX = d.beams[0] ? num(d.beams[0].x, 155) : 155;
+        const topY = d.beams[0] ? num(d.beams[0].y, 32) : 32;
         svgParts.push(`<circle cx="${topX}" cy="5" r="4" fill="var(--text)"/>`);
         svgParts.push(`<line x1="${topX}" y1="5" x2="${topX}" y2="${topY}" stroke="var(--text)" stroke-width="2.5" stroke-linecap="round"/>`);
 
@@ -378,36 +385,37 @@
             return `<g class="mobile-weight-group${isTarget ? ' target-node' : ''}${isOk ? ' ok' : ''}">
                 <line x1="${x}" y1="${y}" x2="${x}" y2="${wy}" stroke="var(--text)" stroke-width="1.8"/>
                 <rect class="mobile-weight-node" x="${x - 16}" y="${wy}" width="32" height="26" rx="7" fill="${bgFill}" stroke="${strokeCol}" stroke-width="2"/>
-                <text x="${x}" y="${wy + 18}" font-size="13" font-weight="900" text-anchor="middle" fill="${textCol}">${valStr}</text>
+                <text x="${x}" y="${wy + 18}" font-size="13" font-weight="900" text-anchor="middle" fill="${textCol}">${esc(valStr)}</text>
             </g>`;
         };
 
         d.beams.forEach(b => {
             const armScale = 32;
-            const xL = b.x - b.dL * armScale;
-            const xR = b.x + b.dR * armScale;
-            const y = b.y;
+            const bx = num(b.x), y = num(b.y);
+            const dL = Math.min(50, num(b.dL)), dR = Math.min(50, num(b.dR)); // arm lengths: a few notches, never thousands
+            const xL = bx - dL * armScale;
+            const xR = bx + dR * armScale;
 
-            svgParts.push(`<circle cx="${b.x}" cy="${y}" r="4" fill="var(--text)"/>`);
+            svgParts.push(`<circle cx="${bx}" cy="${y}" r="4" fill="var(--text)"/>`);
             svgParts.push(`<line x1="${xL}" y1="${y}" x2="${xR}" y2="${y}" stroke="var(--text)" stroke-width="4" stroke-linecap="round"/>`);
 
-            for (let i = 1; i <= b.dL; i++) {
-                const tx = b.x - i * armScale;
+            for (let i = 1; i <= dL; i++) {
+                const tx = bx - i * armScale;
                 svgParts.push(`<line x1="${tx}" y1="${y - 4}" x2="${tx}" y2="${y + 4}" stroke="var(--muted)" stroke-width="1.5"/>`);
             }
-            for (let i = 1; i <= b.dR; i++) {
-                const tx = b.x + i * armScale;
+            for (let i = 1; i <= dR; i++) {
+                const tx = bx + i * armScale;
                 svgParts.push(`<line x1="${tx}" y1="${y - 4}" x2="${tx}" y2="${y + 4}" stroke="var(--muted)" stroke-width="1.5"/>`);
             }
-            svgParts.push(`<text x="${(b.x + xL) / 2}" y="${y - 6}" font-size="10" font-weight="900" text-anchor="middle" fill="var(--muted)">×${b.dL}</text>`);
-            svgParts.push(`<text x="${(b.x + xR) / 2}" y="${y - 6}" font-size="10" font-weight="900" text-anchor="middle" fill="var(--muted)">×${b.dR}</text>`);
+            svgParts.push(`<text x="${(bx + xL) / 2}" y="${y - 6}" font-size="10" font-weight="900" text-anchor="middle" fill="var(--muted)">×${dL}</text>`);
+            svgParts.push(`<text x="${(bx + xR) / 2}" y="${y - 6}" font-size="10" font-weight="900" text-anchor="middle" fill="var(--muted)">×${dR}</text>`);
 
             if (b.left.type === 'weight') {
                 svgParts.push(renderWeight(xL, y, b.left));
             } else if (b.left.type === 'beam') {
                 const subB = d.beams[b.left.subBeamIdx];
                 if (subB) {
-                    svgParts.push(`<line x1="${xL}" y1="${y}" x2="${subB.x}" y2="${subB.y}" stroke="var(--text)" stroke-width="2" stroke-dasharray="3 2"/>`);
+                    svgParts.push(`<line x1="${xL}" y1="${y}" x2="${num(subB.x)}" y2="${num(subB.y)}" stroke="var(--text)" stroke-width="2" stroke-dasharray="3 2"/>`);
                 }
             }
 
@@ -416,7 +424,7 @@
             } else if (b.right.type === 'beam') {
                 const subB = d.beams[b.right.subBeamIdx];
                 if (subB) {
-                    svgParts.push(`<line x1="${xR}" y1="${y}" x2="${subB.x}" y2="${subB.y}" stroke="var(--text)" stroke-width="2" stroke-dasharray="3 2"/>`);
+                    svgParts.push(`<line x1="${xR}" y1="${y}" x2="${num(subB.x)}" y2="${num(subB.y)}" stroke="var(--text)" stroke-width="2" stroke-dasharray="3 2"/>`);
                 }
             }
         });
@@ -502,7 +510,7 @@
         const rawRight = q.options && q.answer !== undefined ? q.options[q.answer] : '';
         const rightLetter = typeof rawRight === 'string' ? rawRight : (rawRight && rawRight.letter ? rawRight.letter : '');
 
-        const size = d.size || 4;
+        const size = num(d.size, 4);
         const {steps, finalBounds} = (d.stepBounds && d.finalBounds)
             ? {steps: d.stepBounds, finalBounds: d.finalBounds}
             : computeOrigamiBounds(d.folds || [], size);
@@ -568,7 +576,7 @@
      */
     function origamiAnim(q, steps, finalBounds) {
         const d = q.origamiData;
-        const N = d.size || 4;
+        const N = num(d.size, 4);
         const n = steps.length;
         const C = Math.round(200 / N), PAD = 16;
         const px = v => PAD + v * C;
@@ -773,10 +781,10 @@
 
     /** Where the gears go and how they are turned so that the teeth of two touching gears really mesh. */
     function gearLayout(d) {
-        const n = d.count;
-        const MOD = d.speed ? Math.min(4, 92 / Math.max(...d.teeth)) : 4;
+        const n = num(d.count);
+        const MOD = d.speed ? Math.min(4, 92 / Math.max(...d.teeth.map(x => num(x, 10)))) : 4;
         const gears = Array.from({length: n}, (_, i) => {
-            const teeth = d.speed ? d.teeth[i] : 10;
+            const teeth = d.speed ? num(d.teeth[i], 10) : 10;
             return {t: teeth, rp: teeth * MOD / 2, x: 0, y: 0, rot: 0};
         });
         const mesh = (a, b) => {
@@ -881,7 +889,7 @@
         const d = q.gearsData;
         if (!d) return q.lines ? h('div.lines', q.lines.map(l => h('div', l)), h('div.ask', q.ask)) : null;
         const lay = gearLayout(d);
-        const n = d.count;
+        const n = num(d.count);
         const chips = reveal => h('div.h-row', lay.gears.map((g, i) => {
             const isStart = i === d.startIdx, isTarget = i === d.targetIdx;
             const cls = (isTarget && reveal[i]) ? '.ok' : (isTarget || isStart ? '.focus' : '');
@@ -968,7 +976,7 @@
 
     function laserBoard(q, frac, answered) {
         const d = q.lasersData;
-        const n = d.size;
+        const n = num(d.size);
         const right = optionText(q, q.options[q.answer]);
         const gap = 4;
         const cellSize = Math.max(38, Math.min(46, Math.floor((270 - (n - 1) * gap) / n)));
@@ -1098,7 +1106,7 @@
             const wy = y + H - fill * (H - 4);
             if (fill > 0) parts.push(`<rect x="${x - W / 2 + 2}" y="${wy.toFixed(1)}" width="${W - 4}" height="${(y + H - wy).toFixed(1)}" fill="url(#pipeWater)" rx="2"/>`);
             parts.push(`<path d="M${x - W / 2} ${y} L${x - W / 2} ${y + H - 6} Q${x - W / 2} ${y + H} ${x - W / 2 + 6} ${y + H} L${x + W / 2 - 6} ${y + H} Q${x + W / 2} ${y + H} ${x + W / 2} ${y + H - 6} L${x + W / 2} ${y}" fill="none" stroke="${isWin ? 'var(--ok)' : 'var(--text)'}" stroke-width="${isWin ? 3.5 : 2.5}" stroke-linecap="round"/>`);
-            parts.push(`<text x="${x}" y="${y + 22}" font-size="17" font-weight="900" text-anchor="middle" style="fill:var(--text)" paint-order="stroke" stroke="var(--surface)" stroke-width="4">${tk}</text>`);
+            parts.push(`<text x="${x}" y="${y + 22}" font-size="17" font-weight="900" text-anchor="middle" style="fill:var(--text)" paint-order="stroke" stroke="var(--surface)" stroke-width="4">${esc(tk)}</text>`);
             if (tk === source) {
                 // The tap is drawn with the theme colours: an emoji was grey and almost invisible on the dark blackboard
                 const sp = `M${x - 18} ${y - 15} H${x} V${y - 4}`;

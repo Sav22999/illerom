@@ -1,5 +1,7 @@
 const API_URL = 'api/index.php';
 const POLL_MS = 2000;
+// Accounts, experience, coins, Levels, Survival and Training (../gamekit/kit.js); the game against the computer is solo.js
+const K = window.GameKit;
 
 const $ = (id) => document.getElementById(id);
 
@@ -21,6 +23,9 @@ function freshState() {
         mode: 'online',
         isPublic: false,
         lastTurnMine: null,
+        roundStart: 0,
+        oppUser: null,
+        finishOnline: null,
     };
 }
 
@@ -93,8 +98,36 @@ async function api(action, data = {}) {
     }
 }
 
+/**
+ * Signed in, the player's name is the account's public username: the name step is skipped and the name can be changed
+ * only in the profile (Account). Signed out, the name saved on this device comes back. Called at start and whenever the
+ * account changes (GameKit onChange).
+ */
+let namedByAccount = false;
+const accountName = () => (K && K.signedIn && K.signedIn() && K.user && K.user() && K.user().username) || '';
+
+function syncAccountName() {
+    const name = accountName();
+    $('screen-lobby').classList.toggle('named-by-account', !!name);
+    if (name) {
+        if (namedByAccount && playerName === name.slice(0, 30)) return;
+        namedByAccount = true;
+        playerName = name.slice(0, 30);
+        $('player-name').value = playerName;
+        $('btn-continue').disabled = false;
+        goToStep(2);
+    } else if (namedByAccount) {
+        namedByAccount = false;
+        playerName = (storageGet('fg_name') || '').trim();
+        $('player-name').value = playerName;
+        $('btn-continue').disabled = !playerName;
+        goToStep(playerName ? 2 : 1);
+    }
+}
+
 // --- Lobby ---
 function goToStep(step) {
+    if (step === 1 && accountName()) step = 2; // signed in: never the name step
     $('step-name').classList.toggle('active', step === 1);
     $('step-mode').classList.toggle('active', step === 2);
     $('screen-lobby').classList.toggle('compact', step === 2);
@@ -181,9 +214,13 @@ function showWaiting() {
 }
 
 function applyModeUI() {
-    const inPerson = gameState.mode === 'inperson';
+    const inPerson = gameState.mode === 'inperson', solo = gameState.mode === 'solo';
     $('mode-badge').classList.toggle('hidden', !inPerson);
+    $('solo-badge').classList.toggle('hidden', !solo);
+    $('solo-cpu-left').classList.toggle('hidden', !solo);
+    if (!solo) $('solo-section').classList.add('hidden');
     $('screen-game').classList.toggle('mode-inperson', inPerson);
+    $('screen-game').classList.toggle('mode-solo', solo);
 }
 
 async function endTurn() {
@@ -272,6 +309,9 @@ async function poll() {
 
     if (gameState.status !== 'playing' && gameState.status !== 'finished') {
         gameState.status = 'playing';
+        gameState.roundStart = Date.now();
+        // Against someone online the kit gives the result (no tips there); in person it is like a game on one device
+        if (data.mode === 'online') K.online.enter(data.code);
         showScreen('game');
         applyModeUI();
         renderMyCardThumb();
@@ -288,6 +328,17 @@ async function poll() {
         if (gameState.status !== 'finished') {
             gameState.status = 'finished';
             showGameOver(data);
+            if (data.mode === 'online') {
+                const outcome = data.winnerSlot === 0 ? 'draw' : data.winnerSlot === data.mySlot ? 'win' : 'loss';
+                const seconds = (Date.now() - (gameState.roundStart || Date.now())) / 1000;
+                // The summary of the kit (experience, coins, rematch) comes over the reveal after a moment
+                const st = gameState;
+                st.finishOnline = () => {
+                    st.finishOnline = null;
+                    K.online.finish({outcome, seconds});
+                };
+                setTimeout(() => st.finishOnline && st.finishOnline(), 1600);
+            }
         }
         updateRematchUI(data);
         return;
@@ -324,6 +375,7 @@ function checkOpponentPresence(data) {
     const {opp} = playersOf(data);
     if (opp && opp.left) {
         stopPolling();
+        K.online.leave();
         exitGuessMode();
         closeZoom();
         ['mycard-overlay', 'confirm-overlay'].forEach(id => showModal(id, false));
@@ -517,6 +569,7 @@ function askGuessConfirmation(card) {
 function toggleCardHidden(card) {
     card.is_hidden = !card.is_hidden;
     updateBoard();
+    if (gameState.mode === 'solo') return;
     api('toggle_card', {token: gameState.token, card_id: card.id}).then(result => {
         if (result.error) {
             card.is_hidden = !card.is_hidden;
@@ -797,6 +850,7 @@ async function confirmFinalGuess() {
     const position = gameState.pendingGuessPosition;
     exitGuessMode();
     if (position === null) return;
+    if (gameState.mode === 'solo') return Solo.guess(position);
 
     const result = await api('final_guess', {token: gameState.token, position});
     if (result.error) return showError(result.error);
@@ -806,6 +860,10 @@ async function confirmFinalGuess() {
 }
 
 async function concedeLastChance() {
+    if (gameState.mode === 'solo') {
+        if (confirm(t('concede_confirm', {name: t('cpu_name')}))) Solo.concede();
+        return;
+    }
     if (!confirm(t('concede_confirm', {name: opponentName()}))) return;
     const result = await api('concede', {token: gameState.token});
     if (result.error) return showError(result.error);
@@ -824,7 +882,9 @@ function renderMyCardThumb() {
 function renderSideScore(data) {
     const {me, opp} = playersOf(data);
     if (!me || !opp) return;
-    $('side-score').innerHTML = `${escapeHtml(me.name)} – ${escapeHtml(opp.name)}<strong>${me.wins || 0} – ${opp.wins || 0}</strong>`;
+    // With accounts, the username of the other player (looked up by the kit) follows the name typed in the room
+    const oppName = escapeHtml(opp.name) + (gameState.oppUser && gameState.oppUser !== opp.name ? ` <small class="opp-user">@${escapeHtml(gameState.oppUser)}</small>` : '');
+    $('side-score').innerHTML = `${escapeHtml(me.name)} – ${oppName}<strong>${me.wins || 0} – ${opp.wins || 0}</strong>`;
 }
 
 // --- Question placeholder: rotating examples ---
@@ -980,7 +1040,7 @@ function renderRules() {
         <section><h4>${escapeHtml(r.setup_t)}</h4><p>${escapeHtml(r.setup)}</p></section>
         <section>
             <h4>${escapeHtml(r.turn_t)}</h4>
-            <ul class="rule-list"><li>${escapeHtml(r.turn_online)}</li><li>${escapeHtml(r.turn_inperson)}</li></ul>
+            <ul class="rule-list"><li>${escapeHtml(r.turn_online)}</li><li>${escapeHtml(r.turn_inperson)}</li>${r.turn_solo ? `<li>${escapeHtml(r.turn_solo)}</li>` : ''}</ul>
             <p>${escapeHtml(r.turn_hide)}</p>
             <figure class="rule-shot">
                 <div class="shot-chat">
@@ -1047,6 +1107,7 @@ function openMyCard() {
     if (!mine) return;
     $('mycard-display').innerHTML = renderCharacterSVG(mine);
     $('mycard-name').textContent = mine.name;
+    $('mycard-hint').textContent = t(gameState.mode === 'solo' ? 'solo_mycard_hint' : 'your_character_hint');
     showModal('mycard-overlay', true);
 }
 
@@ -1114,10 +1175,9 @@ function spawnConfetti() {
 }
 
 // --- Navigation ---
-function backToLobby() {
-    stopPolling();
-    gameState = freshState();
-    ['gameover-overlay', 'mycard-overlay', 'confirm-overlay', 'left-overlay'].forEach(id => showModal(id, false));
+/** Empties the game screen (board, log, banners, dialogs of the game). */
+function resetGameUI() {
+    ['gameover-overlay', 'mycard-overlay', 'confirm-overlay', 'left-overlay', 'question-overlay'].forEach(id => showModal(id, false));
     $('disconnect-banner').classList.add('hidden');
     closeZoom();
     $('guess-banner').classList.add('hidden');
@@ -1132,6 +1192,19 @@ function backToLobby() {
     $('side-log-empty').classList.remove('hidden');
     $('answer-thumb').innerHTML = '';
     delete $('answer-thumb').dataset.ready;
+    ['solo-section', 'lastchance-section', 'wait-section', 'ask-section', 'answer-section', 'inperson-section'].forEach(id => $(id).classList.add('hidden'));
+    $('turn-indicator').classList.remove('hidden');
+    gameState.guessMode = false;
+}
+
+function backToLobby() {
+    stopPolling();
+    if (gameState.mode === 'solo') Solo.stop();
+    else if (gameState.finishOnline) gameState.finishOnline(); // a room game that has just ended still counts
+    else K.online.leave();
+    resetGameUI();
+    gameState = freshState();
+    applyModeUI();
     $('room-code').value = '';
     $('btn-join').disabled = true;
     showScreen('lobby');
@@ -1142,6 +1215,76 @@ async function leaveGame() {
     if (gameState.token) await api('leave', {token: gameState.token});
     backToLobby();
 }
+
+/** GameKit: the panel (account, Levels, Survival, Training) on the home, the coins in the top bar of the game; drawn again in a new language. */
+function mountKit() {
+    $('kit-panel').replaceChildren(K.panel());
+    $('kit-hud').replaceChildren(K.hud());
+}
+
+/** Back home, from wherever (the kit calls it after its summary). */
+function goHome() {
+    if (gameState.token) leaveGame();
+    else backToLobby();
+}
+
+/** The name the room needs, for a game started by the kit (an invite to a friend) before one was typed. */
+function ensurePlayerName() {
+    if (playerName) return;
+    const u = K.user();
+    playerName = String((u && (u.username || u.name)) || t('default_player')).trim().slice(0, 30);
+    storageSet('fg_name', playerName);
+    $('player-name').value = playerName;
+    $('btn-continue').disabled = false;
+}
+
+/** The kit invites a friend: a private online room is opened, and its code goes in the invite. */
+async function kitCreateRoom() {
+    if (gameState.token) return gameState.code;
+    if (Solo.playing()) Solo.abandon();
+    ensurePlayerName();
+    goToStep(2);
+    document.querySelector('input[name="play-mode"][value="online"]').checked = true;
+    await createRoom();
+    return gameState.token ? gameState.code : null;
+}
+
+/** The kit accepts an invite: the room of the code is joined. */
+function kitJoinRoom(code) {
+    if (gameState.token) return showError('room_full');
+    if (Solo.playing()) Solo.abandon();
+    ensurePlayerName();
+    goToStep(2);
+    $('room-code').value = normalizeCode(String(code || ''));
+    joinRoom();
+}
+
+/** Android back button (MainActivity): closes what is open first; true when it used the press. */
+window.onAndroidBack = function () {
+    if (K.back()) return true;
+    if (zoomIndex !== null) {
+        closeZoom();
+        return true;
+    }
+    const open = [...document.querySelectorAll('.modal:not(.hidden)')].filter(m => m.id !== 'gameover-overlay' && m.id !== 'left-overlay');
+    if (open.length) {
+        showModal(open[open.length - 1].id, false);
+        return true;
+    }
+    if (gameState.guessMode) {
+        exitGuessMode();
+        return true;
+    }
+    if ($('screen-game').classList.contains('active')) {
+        $('btn-leave-game').click();
+        return true;
+    }
+    if ($('screen-waiting').classList.contains('active')) {
+        leaveGame();
+        return true;
+    }
+    return false;
+};
 
 // --- Setup ---
 function onLanguageChange() {
@@ -1154,6 +1297,8 @@ function onLanguageChange() {
     });
     $('lang-current').textContent = currentLang.toUpperCase();
     resetExamples();
+    mountKit();
+    if (typeof Solo !== 'undefined') Solo.refresh();
     document.querySelectorAll('.lang-option').forEach(o => {
         const active = o.dataset.lang === currentLang;
         o.classList.toggle('active', active);
@@ -1313,6 +1458,10 @@ function init() {
     $('btn-share-link').addEventListener('click', () => copyText(inviteLink(), t('link_copied')));
     $('btn-leave-waiting').addEventListener('click', leaveGame);
     $('btn-leave-game').addEventListener('click', () => {
+        if (gameState.mode === 'solo') {
+            if (!Solo.active() || confirm(t('solo_leave_confirm'))) Solo.abandon();
+            return;
+        }
         if (gameState.status !== 'playing' || confirm(t('leave_confirm'))) leaveGame();
     });
 
@@ -1364,6 +1513,23 @@ function init() {
     }));
 
     goToStep(playerName ? 2 : 1);
+
+    Solo.init();
+    K.start({
+        lang: () => currentLang,
+        training: true, // the home has no choice of difficulty: the Training tile of the kit opens the game against the computer
+        play: session => Solo.start(session),
+        home: goHome,
+        onChange: syncAccountName, // signed in: the name is the account's username
+        survivalText: () => t('solo_survival_text'),
+        createRoom: kitCreateRoom,
+        joinRoom: kitJoinRoom,
+        rematch: requestRematch,
+        onOpponent: player => {
+            gameState.oppUser = player && player.username;
+            if (gameState.lastData) renderSideScore(gameState.lastData);
+        },
+    });
 }
 
 window.addEventListener('beforeunload', () => {

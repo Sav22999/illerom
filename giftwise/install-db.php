@@ -24,6 +24,29 @@ function h($s): string
     return htmlspecialchars((string)$s, ENT_QUOTES, 'UTF-8');
 }
 
+/**
+ * Wrong guesses of the database password saved in credentials.php, per IP: 5 an hour, then the form refuses until the
+ * hour has passed. Counted in a small file in the system temp folder, because here the database may not be usable.
+ */
+function install_guess_file(): string
+{
+    return sys_get_temp_dir() . '/giftwise-install-' . hash('sha256', __DIR__ . '|' . client_ip()) . '.json';
+}
+
+function install_guesses(): array
+{
+    $raw = @file_get_contents(install_guess_file());
+    $list = is_string($raw) ? json_decode($raw, true) : null;
+    return array_values(array_filter(is_array($list) ? $list : [], fn($t) => is_int($t) && $t > time() - 3600));
+}
+
+function install_guess_wrong(): void
+{
+    $list = install_guesses();
+    $list[] = time();
+    @file_put_contents(install_guess_file(), json_encode($list), LOCK_EX);
+}
+
 function credentials_php(string $host, string $user, string $pass, string $name, string $prefix, string $google = ''): string
 {
     $q = function (string $v): string {
@@ -75,9 +98,17 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
         $user = $existing['user'];
         $name = $existing['name'];
         $prefix = $existing['prefix'];
-        if (!hash_equals($existing['pass'], $pass)) $errors[] = 'La password del database non corrisponde a quella salvata in credentials.php.';
+        if (count(install_guesses()) >= 5) $errors[] = 'Troppi tentativi con una password del database sbagliata: riprova tra un’ora.';
+        elseif (!hash_equals($existing['pass'], $pass)) {
+            install_guess_wrong();
+            $errors[] = 'La password del database non corrisponde a quella salvata in credentials.php.';
+        }
     } else {
-        if ($existing && !hash_equals($existing['pass'], $pass)) $errors[] = 'Esiste già un file credentials.php: per sovrascriverlo inserisci la stessa password del database salvata al suo interno (oppure elimina il file via FTP).';
+        if ($existing && count(install_guesses()) >= 5) $errors[] = 'Troppi tentativi con una password del database sbagliata: riprova tra un’ora.';
+        elseif ($existing && !hash_equals($existing['pass'], $pass)) {
+            install_guess_wrong();
+            $errors[] = 'Esiste già un file credentials.php: per sovrascriverlo inserisci la stessa password del database salvata al suo interno (oppure elimina il file via FTP).';
+        }
         if ($host === '' || $user === '' || $name === '') $errors[] = 'Compila host, utente e nome del database.';
         if (!preg_match('/^[A-Za-z0-9_]{1,20}$/', $prefix)) $errors[] = 'Prefisso tabelle non valido (solo lettere, numeri e _).';
     }

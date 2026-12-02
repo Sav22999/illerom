@@ -28,6 +28,9 @@ games or their publishers. Keep other games' names out of the app title, store l
   unfinished try survives a reload.
 - **Example game**: a fixed mine explained in 9 steps (Back/Next, arrow keys), showing the real path of each beam; it
   ends by starting a real easy mine.
+- **Learn** (GameKit tile, `learn.js`): nine short lessons on how to reason (how a beam travels, flat and slanted
+  sides, colours, clear and black gems, beams that work both ways, crossing out empty lines, checking a sketch), each
+  on a small 6 × 6 mine and ending with an exercise on the board that has exactly one answer.
 - **Online duel**: like Sea Battle, both players get the same gems and hide them in their own mine (2 minutes, then at
   random); then they take turns on the other mine: one beam or one answer. Each player can switch between the other mine
   (own beams and sketch) and the own mine (the opponent's beams). The first right answer wins, with the same number of
@@ -35,6 +38,11 @@ games or their publishers. Keep other games' names out of the app title, store l
   otherwise the first one wins); three wrong answers lose. Room codes, invite links (`?join=CODE`), random opponents, a
   time limit per turn (when it runs out the turn passes), chat, rematch. An opponent who stays disconnected for 2
   minutes loses automatically, with a countdown on screen.
+
+- **GameKit** (`../gamekit/`, settings in `kit.json`): optional account, XP and coins, badges, friends; 300 Levels
+  (6 × 6 with 2 gems up to 10 × 10 with 6 gems, clear and black; `kitConfig` in `engine.js`), Survival (giving up or a
+  third wrong answer ends the run), the Mine of the day as the daily challenge. Solo levels count as training; a
+  revealed gem costs 10 coins with an account. Accounts live in the `pm_` tables (`api/index.php?r=…`).
 
 ## Helpers
 
@@ -46,6 +54,7 @@ games or their publishers. Keep other games' names out of the app title, store l
 
 - `engine.js` – rules (beam tracing, colours, mine generation, answer check), mirrored by `api/engine.php`
 - `game.js` – controller for all modes; `i18n.js`, `rules.js`, `releases.js` – texts in en, it, es, fr, de
+- `learn.js` – the lessons (texts in the five languages inside)
 - `api/index.php` – online duels; `api/setup.php` – creates the tables (prefix `pm_`)
 - Bundled fonts (Fredoka, Nunito, SIL OFL) in `fonts/`; works offline for solo games (`sw.js`)
 

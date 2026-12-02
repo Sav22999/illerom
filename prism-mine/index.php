@@ -1,6 +1,7 @@
 <?php
 $description = 'Prism Mine: a free deduction game. Send beams of light into a dark mine, watch where they come out and in which colour, and work out where the gems are hidden. Solo, daily mine and online duels. No sign-up.';
-$v = 10;
+$v = '1.6.0.1';
+require dirname(__DIR__) . '/gamekit/boot.php';
 $icon = fn($d, $size = 18, $sw = 2.2) => '<svg viewBox="0 0 24 24" width="' . $size . '" height="' . $size . '" fill="none" stroke="currentColor" stroke-width="' . $sw . '" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' . $d . '</svg>';
 $ICON_CLOSE = $icon('<path d="M6 6l12 12M18 6L6 18"/>', 20, 2.4);
 $ICON_FLAG = '<path d="M4 22V4M4 4h13l-2 4 2 4H4"/>';
@@ -85,6 +86,7 @@ $levelChips = function ($name, $default) {
     <link rel="manifest" href="manifest.webmanifest">
     <link rel="preload" href="fonts/fredoka-latin.woff2" as="font" type="font/woff2" crossorigin>
     <link rel="preload" href="fonts/nunito-latin.woff2" as="font" type="font/woff2" crossorigin>
+    <?php gamekit_head(); ?>
     <link rel="stylesheet" href="style.css?v=<?= $v ?>">
 </head>
 <body data-v="<?= $v ?>">
@@ -167,6 +169,7 @@ $levelChips = function ($name, $default) {
             </section>
 
             <section class="lobby-panel">
+                <div class="kit-slot" id="kit-panel"></div>
                 <form id="step-name" class="lobby-step active" autocomplete="off">
                     <label class="step-title" for="player-name" data-i18n="step1_title">What's your name,
                         prospector?</label>
@@ -226,6 +229,9 @@ $levelChips = function ($name, $default) {
                             <p class="daily-status" id="daily-status"></p>
                             <button type="button" class="btn btn-primary btn-block" id="btn-start-daily"
                                     data-i18n="daily_btn">Play today's mine
+                            </button>
+                            <button type="button" class="btn btn-secondary btn-block hidden" id="btn-share-daily"
+                                    data-i18n="share_result">Share result
                             </button>
                         </div>
                     </div>
@@ -330,6 +336,7 @@ $levelChips = function ($name, $default) {
             <a class="game-title" href="./"><img src="icons/favicon.svg" alt="" width="28"
                                                  height="28"><span>Prism Mine</span></a>
             <div class="game-header-right">
+                <span class="kit-hud" id="kit-hud"></span>
                 <span class="mode-badge" id="mode-badge"></span>
                 <button type="button" class="btn-icon" id="btn-audio-toggle"
                         data-i18n-title="sound"><?= $icon($ICON_SOUND, 20, 2) ?></button>
@@ -435,7 +442,7 @@ $levelChips = function ($name, $default) {
 
         <div class="game-actions" id="game-actions">
             <button type="button" class="action-btn" id="btn-hint"><?= $icon($ICON_BULB, 18, 2) ?><span
-                        data-i18n="hint">Reveal a gem</span></button>
+                        data-i18n="hint">Reveal a gem</span><span class="tip-pill hidden" id="hint-cost"></span></button>
             <button type="button" class="action-btn panel-toggle" id="btn-panel-toggle"><?= $icon($ICON_LIST, 18, 2) ?>
                 <span data-i18n="log_title">Beams</span></button>
             <button type="button" class="action-btn panel-toggle hidden"
@@ -575,9 +582,11 @@ $levelChips = function ($name, $default) {
 </div>
 
 <script src="i18n.js?v=<?= $v ?>"></script>
+<?php gamekit_scripts(__DIR__); ?>
 <script src="engine.js?v=<?= $v ?>"></script>
 <script src="rules.js?v=<?= $v ?>"></script>
 <script src="releases.js?v=<?= $v ?>"></script>
+<script src="learn.js?v=<?= $v ?>"></script>
 <script src="game.js?v=<?= $v ?>"></script>
 </body>
 </html>

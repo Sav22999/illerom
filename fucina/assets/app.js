@@ -1886,15 +1886,20 @@
         const hintBtn = btn(t('Help · {n}', {n: S.state.costs.game}), {kind: 'tonal', icon: 'bulb'});
         Games[id]({
             root: stage, level, levels: d.game.levels, items: d.items, questions: d.questions, t, rich,
-            /** Registers what the help button does; it is paid first. */
-            onHint(fn) {
+            /** Registers what the help button does; it is paid first. extra(): more fields for hint.buy (the question on screen). */
+            onHint(fn, extra) {
                 hintBtn.onclick = async () => {
                     const paid = await askHint(S.state.costs.game, {
                         kind: 'game',
-                        game: id
+                        game: id,
+                        ...(extra ? extra() : {})
                     }).catch(e => toast(e.message, 'error'));
-                    if (paid) fn();
+                    if (paid) fn(paid);
                 };
+            },
+            /** Checks one answer of a game played with questions: {correct, answer, why} (the answers stay on the server). */
+            check(question, answer) {
+                return Api.post('game.check', {game: id, question, answer});
             },
             async finish(result) {
                 if (finished) return;

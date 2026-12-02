@@ -4,6 +4,7 @@
 
     const T = {
         en: {
+            round: 'Round', level_word: 'Level', training_title: 'Training', training_sub: 'Pick a level and a length, and practise at your own pace.', survival_text: 'One ladder after another, each harder than the last. Reach the end with at most {n} words over the minimum, without asking for the solution, or the run is over.', survival_out: 'Too many words over the minimum: the run ends here.',
             subtitle: 'From one word to another, changing one letter at a time.',
             play: 'Play',
             continue_game: 'Continue game',
@@ -117,6 +118,7 @@
             donate_cta: 'Make a donation',
         },
         it: {
+            round: 'Round', level_word: 'Livello', training_title: 'Allenamento', training_sub: 'Scegli livello e lunghezza ed esercitati con calma.', survival_text: 'Una scala dopo l’altra, ognuna più difficile. Arriva in fondo con al massimo {n} parole oltre il minimo, senza chiedere la soluzione, o la corsa finisce.', survival_out: 'Troppe parole oltre il minimo: la corsa finisce qui.',
             subtitle: 'Da una parola all’altra, cambiando una lettera alla volta.',
             play: 'Gioca',
             continue_game: 'Continua la partita',
@@ -230,6 +232,7 @@
             donate_cta: 'Fai una donazione',
         },
         es: {
+            round: 'Ronda', level_word: 'Nivel', training_title: 'Entrenamiento', training_sub: 'Elige nivel y longitud, y practica a tu ritmo.', survival_text: 'Una escalera tras otra, cada una más difícil. Llega al final con como mucho {n} palabras por encima del mínimo, sin pedir la solución, o la carrera termina.', survival_out: 'Demasiadas palabras por encima del mínimo: la carrera termina aquí.',
             subtitle: 'De una palabra a otra, cambiando una letra cada vez.',
             play: 'Jugar',
             continue_game: 'Continuar la partida',
@@ -343,6 +346,7 @@
             donate_cta: 'Hacer una donación',
         },
         fr: {
+            round: 'Manche', level_word: 'Niveau', training_title: 'Entraînement', training_sub: 'Choisis un niveau et une longueur, et entraîne-toi à ton rythme.', survival_text: 'Une échelle après l’autre, chacune plus difficile. Arrive au bout avec au plus {n} mots de plus que le minimum, sans demander la solution, sinon la course s’arrête.', survival_out: 'Trop de mots en plus du minimum : la course s’arrête ici.',
             subtitle: 'D’un mot à l’autre, en changeant une lettre à la fois.',
             play: 'Jouer',
             continue_game: 'Reprendre la partie',
@@ -456,6 +460,7 @@
             donate_cta: 'Faire un don',
         },
         de: {
+            round: 'Runde', level_word: 'Level', training_title: 'Training', training_sub: 'Wähle Level und Länge und übe in deinem Tempo.', survival_text: 'Eine Leiter nach der anderen, jede schwerer. Erreiche das Ziel mit höchstens {n} Wörtern über dem Minimum, ohne nach der Lösung zu fragen, sonst ist der Lauf vorbei.', survival_out: 'Zu viele Wörter über dem Minimum: Der Lauf endet hier.',
             subtitle: 'Von einem Wort zum anderen, immer nur ein Buchstabe.',
             play: 'Spielen',
             continue_game: 'Spiel fortsetzen',

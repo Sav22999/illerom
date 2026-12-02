@@ -4,6 +4,9 @@ const POLL_MS = 1500;
 const AUTO_WIN_S = 120; // the same as ABANDON_SECONDS in api/index.php
 const PENALTY = 3; // a wrong answer or a revealed gem costs as much as three beams
 const MAX_STRIKES = 3;
+const SURVIVAL_STRIKES = 3; // GameKit Survival: the third wrong answer loses the mine, and with it the run
+const KIT_TIER = {easy: 1, medium: 2, hard: 3}; // the classic levels as difficulties of GameKit, by name (Easy, Medium, Hard), as in Sudoku
+const KIT_FINISH_MS = 1100; // the real mine shows for a moment before the summary of GameKit
 
 const $ = (id) => document.getElementById(id);
 const P = PrismMine;
@@ -19,6 +22,23 @@ let pollTimer = null;
 let clockInterval = null;
 let offlineTimer = null;
 let audioCtx = null;
+
+// GameKit (../gamekit/kit.js, loaded with defer, so it is taken when the page is ready): accounts, XP and coins,
+// Levels, the daily challenge (the Mine of the day), Survival, Training. Without it the game works as before.
+let K = null;
+const KIT_STUB = {
+    start() {
+    }, panel: () => document.createElement('span'), hud: () => document.createElement('span'), finish: () => false,
+    abandon() {
+    }, restore() {
+    }, tip: () => true, tipCost: () => 0, back: () => false, tierName: (i) => String(i + 1),
+    showDaily: () => showError('network_error'), rng: (seed) => P.seededRandom(String(seed)),
+    online: {
+        enter() {
+        }, leave() {
+        }, finish: async () => false
+    },
+};
 
 const prefs = {sound: true, check: true, paths: true};
 
@@ -79,10 +99,9 @@ function languageName() {
     }
 }
 
-const todayKey = () => {
-    const d = new Date();
-    return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
-};
+// The day of the Mine of the day is the day of GameKit's daily challenge: the same everywhere (UTC)
+const todayKey = () => new Date().toISOString().slice(0, 10);
+const elapsedOf = (s) => Math.max(0, Math.round((Date.now() - s.t0) / 1000));
 
 const colorWords = (mix) => mix === '' ? t('color_none') : mix.split('').map(c => t('color_' + c)).join(' + ');
 const gemName = (gem) => t('gem_' + gem.shape) + ' · ' + t('color_' + gem.color);
@@ -493,7 +512,8 @@ function renderStatus() {
         const strikes = (slot) => '✕'.repeat(s.guesses.filter(g => g.s === slot && !g.ok).length);
         [['me', s.mySlot], ['opp', other(s.mySlot)]].forEach(([side, slot]) => {
             $('name-' + side).textContent = nameOf(slot);
-            $('sub-' + side).textContent = t('wins_count', {n: s.wins[slot] || 0}) + (strikes(slot) ? ' · ' + strikes(slot) : '');
+            const account = side === 'opp' && s.oppAccount ? '@' + s.oppAccount + ' · ' : ''; // the username of GameKit
+            $('sub-' + side).textContent = account + t('wins_count', {n: s.wins[slot] || 0}) + (strikes(slot) ? ' · ' + strikes(slot) : '');
             $('miner-' + side).classList.toggle('active-turn', s.status === 'playing' && s.turn === slot);
             const player = (s.players || []).find(p => p.slot === slot);
             $('miner-' + side).classList.toggle('offline', !!player && !player.online);
@@ -503,7 +523,9 @@ function renderStatus() {
         $('sub-me').textContent = t('score_now', {beams: s.probes.length, score: scoreOf(s)});
         $('miner-me').classList.remove('active-turn');
     } else {
-        $('sub-me').textContent = t('score_now', {beams: s.probes.length, score: scoreOf(s)});
+        // Survival: the wrong answers so far (the third one ends the run)
+        const strikes = s.kit && s.kit.mode === 'survival' && s.wrong ? ' · ' + '✕'.repeat(s.wrong) : '';
+        $('sub-me').textContent = t('score_now', {beams: s.probes.length, score: scoreOf(s)}) + strikes;
         $('miner-me').classList.remove('active-turn');
     }
     renderClocks();
@@ -514,7 +536,7 @@ function renderStatus() {
         cls = s.myMine ? '' : 'mine';
     } else if (s.status === 'playing') {
         if (s.mode === 'example') text = t('example_step', {n: s.exampleStep + 1, total: EXAMPLE.steps.length});
-        else if (!online) text = s.mode === 'daily' ? t('daily_label', {date: s.date}) : t('level_' + s.level);
+        else if (!online) text = s.mode === 'daily' ? t('daily_label', {date: s.date}) : gameLabel(s);
         else if (s.lastChance) {
             // The player who started solved: the other one has one last answer to draw
             text = s.turn === s.mySlot ? t('last_answer_turn', {name: nameOf(other(s.mySlot))}) : t('last_answer_wait', {name: nameOf(s.turn)});
@@ -602,6 +624,9 @@ function renderActions() {
     const placed = placing && !!s.myMine;
     $('btn-hint').classList.toggle('hidden', online || over);
     $('btn-hint').disabled = s.draft.locked.size >= s.gems.length - 1;
+    const cost = online ? 0 : K.tipCost('reveal'); // coins, with an account of GameKit
+    $('hint-cost').textContent = cost ? String(cost) : '';
+    $('hint-cost').classList.toggle('hidden', !cost);
     $('btn-resign').classList.toggle('hidden', over);
     $('btn-result').classList.toggle('hidden', !over);
     $('btn-chat-toggle').classList.toggle('hidden', !online);
@@ -1004,6 +1029,10 @@ async function submitAnswer() {
         s.wrong++;
         s.guesses.push({s: s.mySlot, ok: false});
         s.history.push({t: 'g'});
+        if (s.kit && s.kit.mode === 'survival' && s.wrong >= SURVIVAL_STRIKES) {
+            showToast(t('survival_out'));
+            return endGame(false, 'strikes');
+        }
         playSound('wrong');
         showToast(t('answer_wrong', {n: PENALTY}));
         saveLocalGame();
@@ -1016,6 +1045,7 @@ function revealGem() {
     const s = session;
     if (!s || s.mode === 'online' || s.status !== 'playing') return;
     openConfirm(t('hint_title'), t('hint_text', {n: PENALTY}), t('hint'), () => {
+        if (session !== s || s.status !== 'playing' || !K.tip('reveal')) return; // with an account it costs coins
         const d = s.draft;
         // A gem not yet locked, preferably one the sketch has in the wrong place
         const candidates = s.gems.map((g, i) => i).filter(i => !d.locked.has(i));
@@ -1065,6 +1095,7 @@ function baseSession(mode, extra) {
         turnLeftMs: 0,
         timeControl: 0,
         lastProbe: null,
+        t0: Date.now(), // seconds of play, for GameKit (stars and par)
     }, extra);
 }
 
@@ -1072,21 +1103,58 @@ function sortedGems(list) {
     return list.map(g => ({shape: g.shape, color: g.color})).sort((a, b) => a.shape.localeCompare(b.shape));
 }
 
-function startSolo(level, daily = false) {
+// The classic levels of the home: they count for GameKit as Training at the matching difficulty (half rewards)
+function startSolo(level) {
     initAudio();
-    const date = todayKey();
-    N = daily ? P.SIZE : P.sizeOf(level); // the daily mine is always 8 x 8
-    const hidden = daily ? P.generate('medium', P.seededRandom('prism-mine-' + date)) : P.generate(level);
+    N = P.sizeOf(level);
+    const hidden = P.generate(level);
     const gems = sortedGems(hidden);
-    session = baseSession(daily ? 'daily' : 'solo', {
-        level: daily ? 'medium' : level,
-        date,
+    K.restore(null);
+    session = baseSession('solo', {
+        level,
+        kit: {mode: 'training', tier: KIT_TIER[level], classic: true},
+        date: todayKey(),
         hidden,
         gems,
         draft: newDraft(gems.length)
     });
-    if (daily) session.counted = !dailyRecord();
     enterGameScreen();
+}
+
+// A mine for a session of GameKit: a level, the daily challenge (the Mine of the day), a Survival round, Training.
+// The seed gives the same mine to everyone (and a different one to every level); the difficulty, from 0 to 1,
+// chooses the size, the number of gems, the colours and the shapes (kitConfig in engine.js).
+function startKitGame(kit) {
+    initAudio();
+    const cfg = P.kitConfig(kit.diff);
+    let hidden = null;
+    for (let k = 0; !hidden && k < 6; k++) hidden = P.generate(cfg, K.rng((kit.seed + k * 7919) >>> 0), cfg.size);
+    N = cfg.size;
+    const gems = sortedGems(hidden);
+    const daily = kit.mode === 'daily';
+    session = baseSession(daily ? 'daily' : 'solo', {
+        level: null,
+        kit,
+        date: daily ? kit.day : todayKey(),
+        hidden,
+        gems,
+        draft: newDraft(gems.length)
+    });
+    if (daily) session.counted = !dailyRecord(); // one counted try a day, as always
+    enterGameScreen();
+}
+
+// What the top bar says is being played: "12 · Easy", "Round 3 · Medium"…
+function gameLabel(s) {
+    const k = s.kit;
+    if (s.mode === 'online') return t('tab_online');
+    if (s.mode === 'example') return t('example_badge');
+    if (!k || k.classic) return t('level_' + s.level);
+    const tier = K.tierName(k.tier);
+    if (k.mode === 'level') return `${k.level} · ${tier}`;
+    if (k.mode === 'survival') return `${t('round')} ${k.round + 1} · ${tier}`;
+    if (k.mode === 'daily') return `${t('tab_daily')} · ${tier}`;
+    return `${t('training')} · ${tier}`;
 }
 
 // An unfinished daily mine survives a reload
@@ -1101,6 +1169,7 @@ function saveLocalGame() {
         history: s.history,
         wrong: s.wrong,
         hints: s.hints,
+        elapsed: elapsedOf(s),
         placed: s.draft.placed,
         locked: [...s.draft.locked]
     }));
@@ -1117,6 +1186,7 @@ function resumeDaily() {
             wrong: saved.wrong,
             hints: saved.hints
         });
+        if (saved.elapsed) session.t0 = Date.now() - saved.elapsed * 1000;
         session.draft.placed = saved.placed;
         session.draft.locked = new Set(saved.locked);
     } catch (e) {
@@ -1139,6 +1209,7 @@ function renderDailyStatus() {
         beams: rec.beams
     }) : t('daily_failed')) : t('daily_new');
     $('btn-start-daily').textContent = rec ? t('daily_again') : t('daily_btn');
+    $('btn-share-daily').classList.toggle('hidden', !(rec && rec.solved && typeof rec.squares === 'string'));
 }
 
 function renderLevelNote() {
@@ -1156,7 +1227,7 @@ function enterGameScreen() {
     if (s.mode === 'daily') resumeDaily();
     $('chat').classList.toggle('hidden', s.mode !== 'online');
     $('btn-chat-toggle').classList.remove('has-unread');
-    $('mode-badge').textContent = s.mode === 'online' ? t('tab_online') : s.mode === 'daily' ? t('tab_daily') : s.mode === 'example' ? t('example_badge') : t('level_' + s.level);
+    $('mode-badge').textContent = gameLabel(s);
     closePanel();
     showModal('gameover-overlay', false);
     showScreen('game');
@@ -1258,6 +1329,7 @@ async function createOnlineGame() {
     setBusy(btn, false);
     if (res.error) return showError(res.error);
     setupOnlineSession(res.code, res.token, 1, false);
+    return res.code; // GameKit invites a friend to it
 }
 
 async function joinOnlineGame() {
@@ -1420,6 +1492,13 @@ function handlePollUpdate(data) {
     s.turn = data.turn;
     s.lastChance = !!data.lastChance;
 
+    // GameKit: a round starts in the room (no tips from now on; with an account the username of the opponent)
+    if (s.status !== 'waiting' && s.status !== 'finished' && data.status !== 'finished' && s.kitRound !== s.round) {
+        s.kitRound = s.round;
+        s.kitStart = Date.now();
+        K.online.enter(s.code);
+    }
+
     if (data.status === 'finished' && s.status !== 'finished') {
         s.hidden = P.decode(data.oppMine, N);
         if (data.result === 'draw') endGame(false, 'draw', null);
@@ -1518,6 +1597,7 @@ function renderRematchStatus() {
     else if (s.rematchSent) status = t('rematch_requested');
     else if (opp.wantsRematch) status = t('rematch_offer', {name: opp.name});
     $('rematch-status').textContent = status;
+    if (s.kitStatus) s.kitStatus.textContent = status;
     $('btn-rematch').disabled = s.rematchSent || !opp || opp.left;
 }
 
@@ -1555,6 +1635,7 @@ function endGame(won, reason, winnerSlot = 1) {
     $('btn-share-result').classList.add('hidden');
     $('rematch-status').textContent = '';
     $('btn-rematch').disabled = false;
+    let kitEnd = null; // GameKit's summary replaces this dialog: () => what to call
 
     if (online) {
         $('gameover-title').textContent = draw ? t('draw_title') : won ? t('you_won') : t('you_lost');
@@ -1570,8 +1651,17 @@ function endGame(won, reason, winnerSlot = 1) {
             s2: s.wins[2] || 0
         });
         $('btn-rematch').textContent = t('rematch');
+        // A duel seen from its start (not a finished one found again after a reload) counts once for GameKit
+        const key = s.code + ':' + s.round;
+        if (s.kitRound === s.round && sessionGet('pm_kit_done') !== key) {
+            sessionSet('pm_kit_done', key);
+            const outcome = draw ? 'draw' : won ? 'win' : 'loss';
+            const seconds = Math.round((Date.now() - (s.kitStart || Date.now())) / 1000);
+            kitEnd = () => K.online.finish({outcome, seconds, extra: kitExtra(s)});
+        }
     } else {
         const score = scoreOf(s);
+        const classic = !s.kit || s.kit.classic;
         $('gameover-title').textContent = won ? t('solved_title') : t('gave_up_title');
         $('gameover-text').textContent = won ? t('solved_text', {
             beams: s.probes.length,
@@ -1580,13 +1670,14 @@ function endGame(won, reason, winnerSlot = 1) {
         }) : t('gave_up_text');
         $('gameover-score').textContent = won ? t('score_final', {score}) : '';
         $('score-line').textContent = '';
-        $('btn-rematch').textContent = s.mode === 'daily' ? t('back_home') : t('play_again');
-        if (s.mode === 'solo' && won) {
+        $('btn-rematch').textContent = s.mode === 'solo' && classic ? t('play_again') : t('back_home');
+        if (s.mode === 'solo' && classic && won) {
             const key = 'pm_best_' + s.level;
             const best = Number(storageGet(key)) || 0;
             if (!best || score < best) {
                 storageSet(key, String(score));
                 $('score-line').textContent = t('new_best');
+                showToast(t('new_best'));
             } else $('score-line').textContent = t('best_score', {score: best});
         }
         if (s.mode === 'daily') {
@@ -1594,19 +1685,74 @@ function endGame(won, reason, winnerSlot = 1) {
                 date: s.date,
                 solved: won,
                 score,
-                beams: s.probes.length
+                beams: s.probes.length,
+                squares: squaresOf(s.probes),
             }));
             if (won) $('btn-share-result').classList.remove('hidden');
             if (!s.counted) $('score-line').textContent = t('daily_not_counted');
         }
+        if (s.kit && !(s.mode === 'daily' && !s.counted)) {
+            const kit = s.kit;
+            kitEnd = () => {
+                K.restore(kit); // the session of GameKit this mine belongs to
+                K.finish({outcome: won ? 'win' : 'loss', seconds: elapsedOf(s), hints: s.hints, mistakes: s.wrong, extra: kitExtra(s)});
+            };
+        } else if (s.kit) K.abandon(); // a try of the Mine of the day that does not count: no rewards either
     }
     renderAll();
     renderOffline();
     const seq = s.seq;
+    if (kitEnd) {
+        s.kitPending = kitEnd;
+        setTimeout(() => {
+            if (session && session.seq === seq && session.kitPending) {
+                session.kitPending = null;
+                kitEnd();
+            }
+        }, KIT_FINISH_MS);
+        return;
+    }
     setTimeout(() => {
         if (session && session.seq === seq && session.status === 'finished') showModal('gameover-overlay', true);
     }, 700);
 }
+
+// What the summary of GameKit shows of the game: the mine as it really was, the beams and the score
+function kitExtra(s) {
+    const box = document.createElement('div');
+    box.className = 'kit-extra';
+    const snap = $('mine-board').cloneNode(true);
+    snap.removeAttribute('id');
+    snap.querySelectorAll('[id]').forEach(el => el.removeAttribute('id'));
+    snap.querySelectorAll('[tabindex]').forEach(el => el.removeAttribute('tabindex'));
+    snap.setAttribute('aria-hidden', 'true');
+    snap.classList.remove('editing');
+    snap.classList.add('kit-snap');
+    const line = document.createElement('p');
+    line.className = 'kit-extra-line';
+    if (s.mode === 'online') line.textContent = `${$('gameover-text').textContent} ${$('score-line').textContent}`;
+    else line.textContent = s.status === 'finished' && s.guesses.some(g => g.ok)
+        ? `${t('solved_text', {beams: s.probes.length, wrong: s.wrong, hints: s.hints})} ${t('score_final', {score: scoreOf(s)})}`
+        : t('gave_up_text');
+    box.append(snap, line);
+    if (s.mode === 'online') { // the answer of the opponent to a rematch, kept up to date by renderRematchStatus
+        s.kitStatus = document.createElement('p');
+        s.kitStatus.className = 'kit-extra-line muted';
+        box.append(s.kitStatus);
+    }
+    if (s.mode === 'daily' && s.counted && s.guesses.some(g => g.ok)) {
+        const share = document.createElement('button');
+        share.type = 'button';
+        share.className = 'btn btn-secondary btn-block';
+        share.textContent = t('share_result');
+        share.addEventListener('click', () => shareResult(s));
+        box.append(share);
+    }
+    return box;
+}
+
+const SHARE_SQUARES = {'': '⬜', R: '🟥', Y: '🟨', B: '🟦', W: '⬜', RY: '🟧', BR: '🟪', BY: '🟩'};
+const squaresOf = (probes) => probes.map(pr => pr.exit === null ? '⬛' : (SHARE_SQUARES[pr.colors] || '🟫')).join('');
 
 async function triggerRematch() {
     const s = session;
@@ -1622,30 +1768,28 @@ async function triggerRematch() {
         pollServer();
         return;
     }
-    if (s.mode === 'daily') return leaveGame();
+    if (s.mode === 'daily' || (s.kit && !s.kit.classic)) return leaveGame();
     startSolo(s.level);
 }
 
-function shareResult() {
-    const s = session;
-    const squares = s.probes.map(pr => pr.exit === null ? '⬛' : ({
-        '': '⬜',
-        R: '🟥',
-        Y: '🟨',
-        B: '🟦',
-        W: '⬜',
-        RY: '🟧',
-        BR: '🟪',
-        BY: '🟩'
-    }[pr.colors] || '🟫')).join('');
-    copyText(`Prism Mine ${s.date}: ${t('share_line', {
-        score: scoreOf(s),
-        beams: s.probes.length
-    })}\n${squares}\nhttps://www.illerom.eu/prism-mine/`, t('result_copied'));
+// The result of the Mine of the day: from the game just finished, or from today's record (the home)
+function shareResult(s = session) {
+    const rec = s && s.mode === 'daily' ? {date: s.date, score: scoreOf(s), beams: s.probes.length, squares: squaresOf(s.probes)} : dailyRecord();
+    if (!rec || typeof rec.squares !== 'string') return;
+    copyText(`Prism Mine ${rec.date}: ${t('share_line', {
+        score: rec.score,
+        beams: rec.beams
+    })}\n${rec.squares}\nhttps://www.illerom.eu/prism-mine/`, t('result_copied'));
 }
 
 async function leaveGame() {
     const s = session;
+    if (s && s.kitPending) { // solved a moment ago: GameKit's summary comes now
+        const end = s.kitPending;
+        s.kitPending = null;
+        end();
+    } else if (s && s.mode === 'online') K.online.leave();
+    else if (s && s.kit && s.status === 'playing') K.abandon(); // a Survival run ends here
     resetToLobby();
     if (s && s.mode === 'online' && s.token) await api('leave', {token: s.token});
 }
@@ -1668,6 +1812,7 @@ function requestLeave() {
     const s = session;
     if (!s) return;
     if (s.mode === 'online' && (s.status === 'playing' || s.status === 'placing')) openConfirm(t('confirm_leave_title'), t('confirm_leave_text'), t('leave'), leaveGame);
+    else if (s.kit && s.kit.mode === 'survival' && s.status === 'playing') openConfirm(t('survival_leave_title'), t('survival_leave_text'), t('leave'), leaveGame);
     else leaveGame();
 }
 
@@ -1698,6 +1843,8 @@ function closePanel() {
 }
 
 window.onAndroidBack = function () {
+    if (K && K.back()) return true; // a dialog of GameKit first
+    if (PrismLearn.isOpen()) return PrismLearn.close(), true;
     if (closeTopModal()) return true;
     if ($('side-panel').classList.contains('open')) {
         closePanel();
@@ -1834,7 +1981,35 @@ function gemDiagram(shape) {
     return beamDiagram([gem], [turn || back, second].filter(Boolean).map(h => h.p), [2, 2, 5, 5], 'rule-diagram');
 }
 
+/**
+ * Signed in, the player's name is the account's public username: the name step is skipped and the name can be changed
+ * only in the profile (Account). Signed out, the name saved on this device comes back. Called at start and whenever the
+ * account changes (GameKit onChange).
+ */
+let namedByAccount = false;
+const accountName = () => (K && K.signedIn && K.signedIn() && K.user && K.user() && K.user().username) || '';
+
+function syncAccountName() {
+    const name = accountName();
+    $('screen-lobby').classList.toggle('named-by-account', !!name);
+    if (name) {
+        if (namedByAccount && playerName === name.slice(0, 30)) return;
+        namedByAccount = true;
+        playerName = name.slice(0, 30);
+        $('player-name').value = playerName;
+        $('btn-continue').disabled = false;
+        setLobbyStep(2);
+    } else if (namedByAccount) {
+        namedByAccount = false;
+        playerName = (storageGet('pm_name') || '').trim();
+        $('player-name').value = playerName;
+        $('btn-continue').disabled = !playerName;
+        setLobbyStep(playerName ? 2 : 1);
+    }
+}
+
 function setLobbyStep(step) {
+    if (step === 1 && accountName()) step = 2; // signed in: never the name step
     $('step-name').classList.toggle('active', step === 1);
     $('step-mode').classList.toggle('active', step === 2);
     if (step === 2) $('greeting-text').textContent = t('greeting', {name: playerName});
@@ -1846,8 +2021,9 @@ window.onLanguageChanged = function () {
     $('app-version').textContent = 'v' + APP_VERSION;
     renderDailyStatus();
     renderLevelNote();
+    if (K) $('kit-panel').replaceChildren(K.panel()); // the panel of GameKit in the new language
     if (session) {
-        $('mode-badge').textContent = session.mode === 'online' ? t('tab_online') : session.mode === 'daily' ? t('tab_daily') : session.mode === 'example' ? t('example_badge') : t('level_' + session.level);
+        $('mode-badge').textContent = gameLabel(session);
         if (session.mode === 'example') showExampleStep(session.exampleStep);
         else renderAll();
     }
@@ -1856,7 +2032,10 @@ window.onLanguageChanged = function () {
 
 // ==================== BOOT ====================
 document.addEventListener('DOMContentLoaded', () => {
+    K = window.GameKit || KIT_STUB;
     setLanguage(getInitialLang());
+    $('kit-panel').replaceChildren(K.panel()); // who is playing, Levels, Mine of the day, Survival
+    $('kit-hud').appendChild(K.hud()); // the coins, on the game screen
     try {
         Object.assign(prefs, JSON.parse(storageGet('pm_prefs') || '{}'));
     } catch (e) {
@@ -1893,7 +2072,8 @@ document.addEventListener('DOMContentLoaded', () => {
     document.querySelectorAll('input[name="solo-level"]').forEach(r => r.addEventListener('change', renderLevelNote));
 
     $('btn-start-solo').addEventListener('click', () => startSolo(document.querySelector('input[name="solo-level"]:checked').value));
-    $('btn-start-daily').addEventListener('click', () => startSolo('medium', true));
+    $('btn-start-daily').addEventListener('click', () => K.showDaily()); // the daily challenge of GameKit is the Mine of the day
+    $('btn-share-daily').addEventListener('click', () => shareResult(null));
     $('btn-create').addEventListener('click', createOnlineGame);
     $('btn-random').addEventListener('click', findRandomGame);
     $('room-code').addEventListener('input', (e) => {
@@ -2122,10 +2302,7 @@ document.addEventListener('DOMContentLoaded', () => {
     // Shortcuts of the installed app (manifest.webmanifest): ?play=daily or ?play=example
     const play = new URLSearchParams(location.search).get('play');
     if (play === 'example') startExample();
-    else if (play === 'daily') {
-        document.querySelector('.mode-tab[data-tab="daily"]').click();
-        if (playerName) startSolo('medium', true);
-    }
+    else if (play === 'daily') document.querySelector('.mode-tab[data-tab="daily"]').click(); // opened once GameKit has started
 
     const saved = sessionGet('pm_session');
     if (saved) {
@@ -2137,6 +2314,37 @@ document.addEventListener('DOMContentLoaded', () => {
         }
     }
     $('app-version').textContent = 'v' + APP_VERSION;
+
+    K.start({
+        lang: () => currentLang,
+        training: false, // the home already has the three classic levels (they count as Training)
+        play: (kit) => {
+            if (session && session.mode === 'online') leaveGame();
+            startKitGame(kit);
+        },
+        home: leaveGame,
+        onChange: () => {
+            syncAccountName();
+            if (session && session.status === 'playing') renderActions(); // the price of a revealed gem
+        },
+        survivalText: () => t('survival_text'),
+        learn: () => PrismLearn.open(), // nine lessons: how beams travel, colours, tricks (learn.js)
+        createRoom: createOnlineGame,
+        joinRoom: (code) => {
+            $('room-code').value = String(code || '').toUpperCase();
+            joinOnlineGame();
+        },
+        rematch: () => {
+            triggerRematch();
+            showModal('gameover-overlay', true);
+        },
+        onOpponent: (player) => {
+            if (!session || session.mode !== 'online' || !player) return;
+            session.oppAccount = player.username;
+            renderStatus();
+        },
+    });
+    if (play === 'daily') K.showDaily();
 });
 
 if ('serviceWorker' in navigator) window.addEventListener('load', () => navigator.serviceWorker.register('sw.js').catch(() => {

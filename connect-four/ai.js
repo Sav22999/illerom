@@ -1,4 +1,4 @@
-// Connect Four AI engine with Easy, Medium, and Hard difficulty levels.
+// Connect Four AI engine: the Easy, Medium and Hard levels of the lobby, and a strength from 0 to 1 (GameKit).
 // Uses Minimax with Alpha-Beta pruning, heuristic positional evaluation, and move ordering.
 
 const ConnectFourAI = (() => {
@@ -155,7 +155,90 @@ const ConnectFourAI = (() => {
         }
     }
 
+    // The same generator as GameKit.rng (mulberry32): the worker has no kit, and the moves must be the same everywhere
+    function rng(seed) {
+        let a = seed >>> 0;
+        return function () {
+            a = (a + 0x6D2B79F5) >>> 0;
+            let x = Math.imul(a ^ (a >>> 15), 1 | a);
+            x = (x + Math.imul(x ^ (x >>> 7), 61 | x)) ^ x;
+            return ((x ^ (x >>> 14)) >>> 0) / 4294967296;
+        };
+    }
+
+    const clamp01 = (x) => Math.max(0, Math.min(1, Number(x) || 0));
+
+    // How far it looks ahead, at these difficulties: the steps that really add strength with this evaluation (measured
+    // in automated games: 3 is hardly better than 2, 5 or 6 than 4, 8 than 7, and odd depths do better at the top).
+    // Between two steps it takes the deeper one more and more often; at 1 it looks 7, 9 and 11 moves ahead (deeper at
+    // the end of the game), which beats the lobby's Hard level (8, 10, 12)
+    const DEPTHS = [[0, 1], [0.25, 2], [0.5, 4], [1, 7]];
+
+    /**
+     * How strong the computer is for a difficulty from 0 (very easy) to 1 (nightmare). Every number moves smoothly:
+     *   win    chance of taking a win it has right now
+     *   block  chance of stopping a win the opponent has right now
+     *   weak   chance of a weaker move (any column)
+     *   depth  how many moves it looks ahead (DEPTHS; pick: a number 0…1 of the seeded series)
+     */
+    function skill(diff, emptyCells = 42, pick = 0.5) {
+        const d = clamp01(diff);
+        let i = 0;
+        while (i < DEPTHS.length - 2 && d >= DEPTHS[i + 1][0]) i++;
+        const [d0, lo] = DEPTHS[i], [d1, hi] = DEPTHS[i + 1];
+        let depth = pick < (d - d0) / (d1 - d0) ? hi : lo;
+        if (d > 0.8 && depth === hi) depth += 2 * Math.round((emptyCells <= 16 ? 2 : emptyCells <= 26 ? 1 : 0) * (d - 0.8) / 0.2); // steps of 2: odd stays odd
+        return {
+            win: Math.min(1, 0.55 + 1.5 * d),
+            block: Math.min(1, 0.3 + 1.75 * d),
+            weak: 0.5 * (1 - d) * (1 - d),
+            depth,
+        };
+    }
+
+    /**
+     * A move for a difficulty: opts {diff 0…1, seed}. The seed and the number of discs give the series of chances of
+     * this move, so the same position of the same level always gets the same answer, and different levels differ.
+     */
+    function skillMove(board, player, opts) {
+        const legal = C4.getLegalColumns(board);
+        if (legal.length === 0) return -1;
+        if (legal.length === 1) return legal[0];
+        const opponent = player === 1 ? 2 : 1;
+        const emptyCells = legal.reduce((acc, c) => acc + (C4.getLowestEmptyRow(board, c) + 1), 0);
+        const ply = 42 - emptyCells;
+        const rand = rng(((opts.seed >>> 0) ^ Math.imul(ply + 1, 0x9E3779B1)) >>> 0);
+        const sk = Object.assign(skill(opts.diff, emptyCells, rand()), opts.force || {}); // force: for tests
+
+        if (rand() < sk.win) {
+            const winCol = findImmediateWin(board, player);
+            if (winCol !== -1) return winCol;
+        }
+        if (rand() < sk.block) {
+            const blockCol = findImmediateWin(board, opponent);
+            if (blockCol !== -1) return blockCol;
+        }
+        if (rand() < sk.weak) return legal[Math.floor(rand() * legal.length)];
+
+        // Equal moves: the first one in this order wins. The centre still comes first, with a seeded shake
+        const order = legal.map(c => ({c, k: COL_WEIGHTS[c] + rand() * 4})).sort((a, b) => b.k - a.k).map(x => x.c);
+        let best = order[0], alpha = -Infinity;
+        for (const col of order) {
+            const r = C4.getLowestEmptyRow(board, col);
+            board[r][col] = player;
+            const score = C4.checkWinAt(board, r, col) ? 100000 + sk.depth * 1000
+                : minimax(board, sk.depth - 1, alpha, Infinity, false, player, opponent).score;
+            board[r][col] = 0;
+            if (score > alpha) {
+                alpha = score;
+                best = col;
+            }
+        }
+        return best;
+    }
+
     function bestMove(board, player, level = 'medium') {
+        if (level && typeof level === 'object') return skillMove(board, player, level);
         const legal = C4.getLegalColumns(board);
         if (legal.length === 0) return -1;
         if (legal.length === 1) return legal[0];
@@ -202,6 +285,8 @@ const ConnectFourAI = (() => {
     return {
         bestMove,
         findImmediateWin,
+        skill,
+        rng,
     };
 })();
 

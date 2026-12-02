@@ -1,6 +1,7 @@
 <?php
 $description = 'Free online Sea Battle (Battaglia Navale): place your fleet and sink your opponent\'s. Play a friend with a room code, a random opponent, on the same device or against the computer. No sign-up.';
-$v = 4;
+$v = '1.4.0.1';
+require dirname(__DIR__) . '/gamekit/boot.php';
 $icon = fn($d, $size = 18, $sw = 2.2) => '<svg viewBox="0 0 24 24" width="' . $size . '" height="' . $size . '" fill="none" stroke="currentColor" stroke-width="' . $sw . '" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' . $d . '</svg>';
 $ICON_CLOSE = $icon('<path d="M6 6l12 12M18 6L6 18"/>', 20, 2.4);
 $ICON_FLAG = '<path d="M4 22V4M4 4h13l-2 4 2 4H4"/>';
@@ -87,6 +88,7 @@ $bonusSwitch = fn($id) => '<label class="option-row compact"><span><span data-i1
     <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
     <link rel="manifest" href="manifest.webmanifest">
     <link rel="preload" href="fonts/inter-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin>
+    <?php gamekit_head(); ?>
     <link rel="stylesheet" href="style.css?v=<?= $v ?>">
 </head>
 <body data-v="<?= $v ?>">
@@ -177,6 +179,8 @@ $bonusSwitch = fn($id) => '<label class="option-row compact"><span><span data-i1
             </section>
 
             <section class="lobby-panel">
+                <!-- GameKit: account, experience, Levels, Daily challenge, Survival (game.js mountKit) -->
+                <div class="kit-slot" id="kit-panel"></div>
                 <form id="step-name" class="lobby-step active" autocomplete="off">
                     <label class="step-title" for="player-name" data-i18n="step1_title">What's your name,
                         captain?</label>
@@ -376,6 +380,7 @@ $bonusSwitch = fn($id) => '<label class="option-row compact"><span><span data-i1
             </a>
             <div class="game-header-right">
                 <span class="mode-badge" id="mode-badge"></span>
+                <span class="kit-hud" id="kit-hud"></span>
                 <button type="button" class="btn-icon" id="btn-audio-toggle"
                         data-i18n-title="sound"><?= $icon($ICON_SOUND, 20, 2) ?></button>
                 <button type="button" class="btn-icon" data-open-settings
@@ -489,7 +494,7 @@ $bonusSwitch = fn($id) => '<label class="option-row compact"><span><span data-i1
 
         <div class="game-actions" id="game-actions">
             <button type="button" class="action-btn" id="btn-hint"><?= $icon($ICON_WAND, 18, 2) ?><span
-                        data-i18n="hint">Hint</span></button>
+                        data-i18n="hint">Hint</span><span class="hint-cost hidden" id="hint-cost"></span></button>
             <button type="button" class="action-btn panel-toggle" id="btn-panel-toggle"><?= $icon($ICON_LIST, 18, 2) ?>
                 <span data-i18n="log_short">Log</span></button>
             <button type="button" class="action-btn panel-toggle hidden"
@@ -646,11 +651,13 @@ $bonusSwitch = fn($id) => '<label class="option-row compact"><span><span data-i1
     <div id="toast" class="toast" role="status" aria-live="polite"></div>
 </div>
 
-<script src="i18n.js?v=<?= $v ?>"></script>
-<script src="engine.js?v=<?= $v ?>"></script>
-<script src="ai.js?v=<?= $v ?>"></script>
-<script src="rules.js?v=<?= $v ?>"></script>
-<script src="releases.js?v=<?= $v ?>"></script>
-<script src="game.js?v=<?= $v ?>"></script>
+<script src="i18n.js?v=<?= $v ?>" defer></script>
+<?php gamekit_scripts(__DIR__); ?>
+<script src="engine.js?v=<?= $v ?>" defer></script>
+<script src="ai.js?v=<?= $v ?>" defer></script>
+<script src="rules.js?v=<?= $v ?>" defer></script>
+<script src="releases.js?v=<?= $v ?>" defer></script>
+<script src="learn.js?v=<?= $v ?>" defer></script>
+<script src="game.js?v=<?= $v ?>" defer></script>
 </body>
 </html>

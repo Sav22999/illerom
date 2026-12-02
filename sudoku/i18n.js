@@ -4,6 +4,7 @@
 
     const T = {
         en: {
+            round: 'Round', level_word: 'Level', training_title: 'Training', training_sub: 'Pick a difficulty and practise at your own pace.', survival_text: 'One grid after another, each harder than the last. Three mistakes in a grid and the run is over.', survival_out: 'Third mistake: the run ends here.',
             subtitle: 'The classic number puzzle. Clean, private, no sign-up.',
             play: 'Play',
             continue_game: 'Continue game',
@@ -120,6 +121,7 @@
             saved: 'Game saved automatically',
         },
         it: {
+            round: 'Round', level_word: 'Livello', training_title: 'Allenamento', training_sub: 'Scegli una difficoltà ed esercitati con calma.', survival_text: 'Una griglia dopo l’altra, ognuna più difficile. Tre errori in una griglia e la corsa finisce.', survival_out: 'Terzo errore: la corsa finisce qui.',
             subtitle: 'Il classico rompicapo di numeri. Pulito, privato, senza registrazione.',
             play: 'Gioca',
             continue_game: 'Continua la partita',
@@ -236,6 +238,7 @@
             saved: 'Partita salvata automaticamente',
         },
         es: {
+            round: 'Ronda', level_word: 'Nivel', training_title: 'Entrenamiento', training_sub: 'Elige una dificultad y practica a tu ritmo.', survival_text: 'Una cuadrícula tras otra, cada una más difícil. Tres errores en una cuadrícula y la carrera termina.', survival_out: 'Tercer error: la carrera termina aquí.',
             subtitle: 'El clásico rompecabezas de números. Limpio, privado y sin registro.',
             play: 'Jugar',
             continue_game: 'Continuar partida',
@@ -352,6 +355,7 @@
             saved: 'Partida guardada automáticamente',
         },
         fr: {
+            round: 'Manche', level_word: 'Niveau', training_title: 'Entraînement', training_sub: 'Choisis une difficulté et entraîne-toi à ton rythme.', survival_text: 'Une grille après l’autre, chacune plus difficile. Trois erreurs dans une grille et la course s’arrête.', survival_out: 'Troisième erreur : la course s’arrête ici.',
             subtitle: 'Le grand classique des casse-têtes chiffrés. Épuré, privé, sans inscription.',
             play: 'Jouer',
             continue_game: 'Reprendre la partie',
@@ -468,6 +472,7 @@
             saved: 'Partie enregistrée automatiquement',
         },
         de: {
+            round: 'Runde', level_word: 'Level', training_title: 'Training', training_sub: 'Wähle eine Schwierigkeit und übe in deinem Tempo.', survival_text: 'Ein Gitter nach dem anderen, jedes schwerer. Drei Fehler in einem Gitter und der Lauf ist vorbei.', survival_out: 'Dritter Fehler: Der Lauf endet hier.',
             subtitle: 'Das klassische Zahlenrätsel. Übersichtlich, privat, ohne Anmeldung.',
             play: 'Spielen',
             continue_game: 'Spiel fortsetzen',

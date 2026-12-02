@@ -1,7 +1,18 @@
-const APP_VERSION = '1.6.0';
+const APP_VERSION = '1.7.0';
 
 // Newest first. Each entry lists its notes per language; English is the fallback.
 const RELEASES = [
+    {
+        version: '1.7.0',
+        date: '2026-12-02',
+        notes: {
+            en: ['Learn: twelve lessons on how to think, from the value of the pieces to forks, pins and the first mates, each with a move to find', 'Optional account: experience, coins, badges and friends, kept even without signing up', '300 levels against the computer, each one a little stronger, starting from a real opening', 'Daily challenge: the computer’s game of the day, the same for everyone', 'Survival: one game after another against a stronger computer, until you lose or draw', 'Challenge a friend to a room straight from your friends list', 'With an account a Hint costs a few coins; the piece Tips stay free'],
+            it: ['Apprendimento: dodici lezioni per ragionare, dal valore dei pezzi a forchette, inchiodature e primi matti, ognuna con una mossa da trovare', 'Account facoltativo: esperienza, monete, medaglie e amici, conservati anche senza registrarti', '300 livelli contro il computer, ognuno un po’ più forte, che partono da un’apertura vera', 'Sfida del giorno: la partita del giorno del computer, uguale per tutti', 'Sopravvivenza: una partita dopo l’altra contro un computer più forte, finché non perdi o pareggi', 'Sfida un amico in una stanza direttamente dalla lista degli amici', 'Con un account un Aiuto costa qualche moneta; i Tip sui pezzi restano gratis'],
+            es: ['Aprender: doce lecciones para pensar, del valor de las piezas a horquillas, clavadas y primeros mates, cada una con una jugada que encontrar', 'Cuenta opcional: experiencia, monedas, medallas y amigos, guardados incluso sin registrarte', '300 niveles contra el ordenador, cada uno un poco más fuerte, que empiezan desde una apertura real', 'Reto del día: la partida del día del ordenador, igual para todos', 'Supervivencia: una partida tras otra contra un ordenador más fuerte, hasta que pierdas o hagas tablas', 'Reta a un amigo a una sala directamente desde tu lista de amigos', 'Con una cuenta una pista cuesta unas monedas; los consejos de las piezas siguen gratis'],
+            fr: ['Apprendre : douze leçons pour réfléchir, de la valeur des pièces aux fourchettes, clouages et premiers mats, chacune avec un coup à trouver', 'Compte facultatif : expérience, pièces, badges et amis, conservés même sans inscription', '300 niveaux contre l’ordinateur, chacun un peu plus fort, qui partent d’une vraie ouverture', 'Défi du jour : la partie du jour de l’ordinateur, la même pour tout le monde', 'Survie : une partie après l’autre contre un ordinateur plus fort, jusqu’à la défaite ou la nulle', 'Défie un ami dans une salle directement depuis ta liste d’amis', 'Avec un compte un indice coûte quelques pièces ; les conseils sur les pièces restent gratuits'],
+            de: ['Lernen: zwölf Lektionen zum Denken, vom Wert der Figuren über Gabeln und Fesselungen bis zu den ersten Matts, jede mit einem Zug zum Finden', 'Optionales Konto: Erfahrung, Münzen, Abzeichen und Freunde, auch ohne Anmeldung gespeichert', '300 Level gegen den Computer, jedes etwas stärker, ab einer echten Eröffnung', 'Tagesaufgabe: die Partie des Tages gegen den Computer, für alle gleich', 'Überleben: eine Partie nach der anderen gegen einen stärkeren Computer, bis du verlierst oder remis spielst', 'Fordere einen Freund direkt aus deiner Freundesliste zu einem Raum heraus', 'Mit Konto kostet ein Hinweis ein paar Münzen; die Tipps zu den Figuren bleiben kostenlos'],
+        },
+    },
     {
         version: '1.6.0',
         notes: {

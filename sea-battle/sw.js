@@ -5,8 +5,8 @@
  */
 'use strict';
 
-const CACHE = 'sb-4';
-const FILES = ['./', 'theme.js', 'style.css', 'i18n.js', 'engine.js', 'ai.js', 'rules.js', 'releases.js', 'game.js', 'manifest.webmanifest', 'icons/favicon.svg', 'icons/icon-192.png', 'fonts/inter-latin-wght-normal.woff2', 'fonts/inter-latin-ext-wght-normal.woff2'];
+const CACHE = 'sb-6';
+const FILES = ['./', 'theme.js', 'style.css', 'i18n.js', 'engine.js', 'ai.js', 'rules.js', 'releases.js', 'learn.js', 'game.js', '../gamekit/kit.js', '../gamekit/kit-i18n.js', '../gamekit/badges.js', '../gamekit/kit.css', '../identity/identity.js', '../identity/identity.css', 'manifest.webmanifest', 'icons/favicon.svg', 'icons/icon-192.png', 'fonts/inter-latin-wght-normal.woff2', 'fonts/inter-latin-ext-wght-normal.woff2'];
 
 self.addEventListener('install', event => {
     event.waitUntil(caches.open(CACHE).then(cache => cache.addAll(FILES)).then(() => self.skipWaiting()));

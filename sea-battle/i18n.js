@@ -943,6 +943,38 @@ Object.assign(translations.de, {
     "random_desc": "Spiel gegen jemanden, der {language} spricht. 1 Minute pro Schuss."
 });
 
+// Texts of the levels, the daily challenge and Survival (GameKit: the rest is in ../gamekit/kit-i18n.js)
+Object.assign(translations.en, {
+    "round": "Round",
+    "daily": "Daily",
+    "ai_bonus": "On this level the computer shoots again after every hit.",
+    "survival_text": "One battle after another against a sharper and sharper computer. Lose a battle, or surrender, and the run is over."
+});
+Object.assign(translations.it, {
+    "round": "Round",
+    "daily": "Sfida del giorno",
+    "ai_bonus": "In questo livello il computer spara ancora dopo ogni colpo a segno.",
+    "survival_text": "Una battaglia dopo l'altra contro un computer sempre più abile. Perdi una battaglia, o arrenditi, e la corsa finisce."
+});
+Object.assign(translations.es, {
+    "round": "Ronda",
+    "daily": "Reto del día",
+    "ai_bonus": "En este nivel el ordenador vuelve a disparar después de cada acierto.",
+    "survival_text": "Una batalla tras otra contra un ordenador cada vez más hábil. Pierde una batalla, o ríndete, y la carrera termina."
+});
+Object.assign(translations.fr, {
+    "round": "Manche",
+    "daily": "Défi du jour",
+    "ai_bonus": "À ce niveau, l’ordinateur rejoue après chaque tir réussi.",
+    "survival_text": "Une bataille après l’autre contre un ordinateur de plus en plus habile. Perds une bataille, ou abandonne, et la course s’arrête."
+});
+Object.assign(translations.de, {
+    "round": "Runde",
+    "daily": "Tagesaufgabe",
+    "ai_bonus": "Auf dieser Stufe schießt der Computer nach jedem Treffer noch einmal.",
+    "survival_text": "Eine Schlacht nach der anderen gegen einen immer geschickteren Computer. Verlierst du eine Schlacht oder gibst auf, ist der Lauf vorbei."
+});
+
 const LANGS = ['en', 'it', 'es', 'fr', 'de'];
 let currentLang = 'en';
 

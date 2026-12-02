@@ -1214,7 +1214,8 @@
     }
 
     function viewInvite(code) {
-        // Opened an invite link while signed in: become friends
+        // Opened an invite link while signed in: become friends, but only after saying yes
+        // (a link opened by mistake, or sent by a stranger, must not share the lists by itself)
         if (code === S.user.inviteCode) {
             setTimeout(() => {
                 toast(t('This is your own invite link: share it with your friends.'));
@@ -1222,7 +1223,13 @@
             }, 0);
             return null;
         }
-        Api.post('invite.accept', {code}).then(d => {
+        Api.get('invite.info&code=' + encodeURIComponent(code)).then(async info => {
+            const ok = await confirm(t('Follow {name} and let {name} see your lists?', {name: info.name}), t('You will follow each other: each of you will see the other’s wish lists.'), t('Accept'));
+            if (!ok) {
+                location.replace('#/friends');
+                return;
+            }
+            const d = await Api.post('invite.accept', {code, confirm: true});
             applyState(d);
             location.replace('#/friends');
             toast(d.already ? t('You and {name} already follow each other', {name: d.friendName.split(' ')[0]}) : t('You and {name} now follow each other!', {name: d.friendName.split(' ')[0]}));

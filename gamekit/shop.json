@@ -1,0 +1,5 @@
+{
+  "e1": ["emblem", 0], "e2": ["emblem", 0], "e3": ["emblem", 150], "e4": ["emblem", 300], "e5": ["emblem", 600], "e6": ["emblem", 1000], "e7": ["emblem", 1800], "e8": ["emblem", 3000],
+  "t_ink": ["tint", 0], "t_sky": ["tint", 0], "t_mint": ["tint", 100], "t_coral": ["tint", 100], "t_amber": ["tint", 200], "t_violet": ["tint", 200], "t_rose": ["tint", 400], "t_night": ["tint", 600], "t_gold": ["tint", 1500], "t_prism": ["tint", 3000],
+  "f_plain": ["frame", 0], "f_ring": ["frame", 0], "f_dash": ["frame", 250], "f_double": ["frame", 500], "f_laurel": ["frame", 1200], "f_star": ["frame", 2000], "f_crown": ["frame", 4000]
+}

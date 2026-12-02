@@ -327,6 +327,8 @@ CREATE TABLE IF NOT EXISTS `th_email_tokens`
     64
 ) NOT NULL PRIMARY KEY,
     `user_id` INT UNSIGNED NOT NULL,
+    `name` VARCHAR(80) NULL,
+    `password_hash` VARCHAR(255) NULL,
     `created_at` DATETIME NOT NULL,
     `expires_at` DATETIME NOT NULL,
     KEY `ix_user`
@@ -701,6 +703,6 @@ IGNORE INTO `th_avatar_items` (id, kind, price, sort) VALUES
 ('prism', 'background', 65000, 120);
 
 INSERT INTO `th_meta` (k, v)
-VALUES ('schema_version', '12') ON DUPLICATE KEY
+VALUES ('schema_version', '13') ON DUPLICATE KEY
 UPDATE v =
 VALUES (v);

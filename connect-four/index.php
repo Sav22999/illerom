@@ -1,6 +1,7 @@
 <?php
 $description = 'Free online Connect Four (Forza Quattro): play a friend with a room code, a random opponent, on the same device or against the computer. Customise disc colors, clock and chat. No sign-up.';
-$v = 13;
+$v = '1.3.0';
+require dirname(__DIR__) . '/gamekit/boot.php';
 $icon = fn($d, $size = 18, $sw = 2.2) => '<svg viewBox="0 0 24 24" width="' . $size . '" height="' . $size . '" fill="none" stroke="currentColor" stroke-width="' . $sw . '" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' . $d . '</svg>';
 $ICON_CLOSE = $icon('<path d="M6 6l12 12M18 6L6 18"/>', 20, 2.4);
 $ICON_FLAG = '<path d="M4 22V4M4 4h13l-2 4 2 4H4"/>';
@@ -103,6 +104,7 @@ $timeChips = function ($name, $default) {
     <link rel="manifest" href="manifest.webmanifest">
     <link rel="preload" href="fonts/fredoka-latin.woff2" as="font" type="font/woff2" crossorigin>
     <link rel="preload" href="fonts/nunito-latin.woff2" as="font" type="font/woff2" crossorigin>
+    <?php gamekit_head(); ?>
     <link rel="stylesheet" href="style.css?v=<?= $v ?>">
 </head>
 <body data-board="plum" data-v="<?= $v ?>">
@@ -736,11 +738,12 @@ $timeChips = function ($name, $default) {
     <div id="toast" class="toast" role="status" aria-live="polite"></div>
 </div>
 
-<script src="i18n.js?v=<?= $v ?>"></script>
-<script src="engine.js?v=<?= $v ?>"></script>
-<script src="ai.js?v=<?= $v ?>"></script>
-<script src="rules.js?v=<?= $v ?>"></script>
-<script src="releases.js?v=<?= $v ?>"></script>
-<script src="game.js?v=<?= $v ?>"></script>
+<script src="i18n.js?v=<?= $v ?>" defer></script>
+<?php gamekit_scripts(__DIR__); ?>
+<script src="engine.js?v=<?= $v ?>" defer></script>
+<script src="ai.js?v=<?= $v ?>" defer></script>
+<script src="rules.js?v=<?= $v ?>" defer></script>
+<script src="releases.js?v=<?= $v ?>" defer></script>
+<script src="game.js?v=<?= $v ?>" defer></script>
 </body>
 </html>

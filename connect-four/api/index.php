@@ -1,4 +1,7 @@
 <?php
+// Accounts and progress (?r=…) are GameKit's: ../../gamekit/server.php. The rooms keep ?action=…
+if (isset($_GET['r'])) { require dirname(__DIR__, 2) . '/gamekit/server.php'; gamekit_run(dirname(__DIR__)); exit; }
+
 header('Content-Type: application/json');
 // An unexpected error answers with a generic message: the details (SQL, paths) only go to the server log
 set_exception_handler(function (Throwable $e) {

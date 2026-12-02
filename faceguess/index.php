@@ -1,6 +1,7 @@
 <?php
-$description = 'FaceGuess – a two-player face-guessing game with brand-new characters every match. Play with a friend online, no sign-up needed.';
-$v = 21;
+$description = 'FaceGuess – a face-guessing game with brand-new characters every match. Play with a friend online or against the computer: 300 levels, Survival and Training. No sign-up needed.';
+$v = '1.8.0';
+require dirname(__DIR__) . '/gamekit/boot.php';
 ?>
 <!DOCTYPE html>
 <html lang="en">
@@ -39,7 +40,7 @@ $v = 21;
         "applicationCategory": "GameApplication",
         "genre": "Guessing game",
         "operatingSystem": "Any (web browser)",
-        "playMode": "MultiPlayer",
+        "playMode": ["MultiPlayer", "SinglePlayer"],
         "inLanguage": [
             "en",
             "it",
@@ -73,6 +74,7 @@ $v = 21;
     <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
     <link rel="manifest" href="manifest.webmanifest">
     <link rel="preload" href="fonts/nunito-latin.woff2" as="font" type="font/woff2" crossorigin>
+    <?php gamekit_head(); ?>
     <link rel="stylesheet" href="style.css?v=<?= $v ?>">
 </head>
 <body>
@@ -181,6 +183,7 @@ $v = 21;
             </section>
 
             <section class="lobby-panel">
+                <div class="kit-panel" id="kit-panel"></div>
                 <ol class="steps-indicator">
                     <li class="step active" id="dot-1">
                         <button type="button" class="step-btn" id="btn-step-1" disabled>
@@ -394,9 +397,11 @@ $v = 21;
                 </h2>
                 <div class="turn-indicator" id="turn-indicator"></div>
                 <div class="mode-badge hidden" id="mode-badge" data-i18n="mode_inperson">In person</div>
+                <div class="mode-badge solo-badge hidden" id="solo-badge"></div>
             </div>
             <div class="game-header-right">
                 <div class="players-status" id="players-status"></div>
+                <span class="kit-hud" id="kit-hud"></span>
                 <button type="button" class="my-card-btn" id="btn-my-card" data-i18n-title="your_character">
                     <span class="my-card-thumb" id="my-card-thumb"></span>
                     <span class="my-card-label" data-i18n="you_are">You are</span>
@@ -485,6 +490,61 @@ $v = 21;
                         <div class="answer-buttons">
                             <button type="button" class="btn btn-yes" data-answer="yes" data-i18n="yes">Yes</button>
                             <button type="button" class="btn btn-no" data-answer="no" data-i18n="no">No</button>
+                        </div>
+                    </div>
+                    <p class="solo-cpu-left hidden" id="solo-cpu-left">
+                        <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2"
+                             stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                            <rect x="4" y="4" width="16" height="12" rx="2"/>
+                            <path d="M8 20h8M12 16v4"/>
+                        </svg>
+                        <span></span>
+                    </p>
+                    <div class="solo-section hidden" id="solo-section">
+                        <p class="ask-label"><span class="ask-dot"></span><span id="solo-label"></span></p>
+                        <div class="solo-actions">
+                            <button type="button" class="btn btn-primary btn-ask" id="btn-solo-ask">
+                                <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor"
+                                     stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                                    <path d="M21 12a8 8 0 01-11.6 7.1L4 20l1-4.6A8 8 0 1121 12z"/>
+                                    <path d="M9.5 9.5a2.5 2.5 0 114 2c-.9.6-1.5 1-1.5 2M12 16.5h.01"/>
+                                </svg>
+                                <span data-i18n="solo_ask">Ask a question</span>
+                            </button>
+                            <button type="button" class="btn btn-primary btn-ask hidden" id="btn-solo-end">
+                                <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor"
+                                     stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                                    <path d="M5 12h14M13 6l6 6-6 6"/>
+                                </svg>
+                                <span data-i18n="end_turn">End turn</span>
+                            </button>
+                            <button type="button" class="btn btn-accent btn-ask" id="btn-solo-guess" data-i18n="guess">
+                                Guess!
+                            </button>
+                        </div>
+                        <div class="solo-tips">
+                            <button type="button" class="tip-btn" id="btn-tip-best">
+                                <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor"
+                                     stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                                    <path d="M9 18h6M10 21h4M12 3a6 6 0 00-3.5 10.9c.6.5 1 1.2 1 2.1h5c0-.9.4-1.6 1-2.1A6 6 0 0012 3z"/>
+                                </svg>
+                                <span data-i18n="tip_best">Best question</span>
+                                <span class="tip-pill hidden" id="pill-best"></span>
+                            </button>
+                            <button type="button" class="tip-btn" id="btn-tip-flip">
+                                <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor"
+                                     stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                                    <rect x="3" y="5" width="8" height="14" rx="1.5"/>
+                                    <rect x="13" y="5" width="8" height="14" rx="1.5"/>
+                                    <path d="M15 10l4 4M19 10l-4 4"/>
+                                </svg>
+                                <span data-i18n="tip_flip">Hide ruled-out</span>
+                                <span class="tip-pill hidden" id="pill-flip"></span>
+                            </button>
+                            <label class="tip-btn autoflip hidden" id="solo-autoflip">
+                                <input type="checkbox" id="autoflip-box">
+                                <span data-i18n="auto_flip">Auto-hide</span>
+                            </label>
                         </div>
                     </div>
                     <p class="wait-section hidden" id="wait-section"></p>
@@ -706,7 +766,7 @@ $v = 21;
             <h3 data-i18n="your_character">Your character</h3>
             <div class="modal-avatar" id="mycard-display"></div>
             <p class="modal-name" id="mycard-name"></p>
-            <p class="muted" data-i18n="your_character_hint">Your opponent has to guess who this is. Answer their
+            <p class="muted" id="mycard-hint" data-i18n="your_character_hint">Your opponent has to guess who this is. Answer their
                 questions about this character.</p>
             <button type="button" class="btn btn-primary" id="btn-close-mycard" data-i18n="got_it">Got it!</button>
         </div>
@@ -739,6 +799,21 @@ $v = 21;
             <p class="modal-name" id="zoom-name"></p>
             <p class="zoom-counter" id="zoom-counter"></p>
             <button type="button" class="btn btn-secondary" id="btn-zoom-toggle"></button>
+        </div>
+    </div>
+
+    <!-- A question for the computer (game against the computer) -->
+    <div id="question-overlay" class="modal hidden">
+        <div class="modal-content question-content">
+            <button type="button" class="zoom-close" id="btn-close-questions" data-i18n-title="close">
+                <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.4"
+                     stroke-linecap="round">
+                    <path d="M6 6l12 12M18 6L6 18"/>
+                </svg>
+            </button>
+            <h3 data-i18n="q_title">Ask a question</h3>
+            <div class="q-groups" id="q-groups"></div>
+            <p class="q-note" data-i18n="q_note"></p>
         </div>
     </div>
 
@@ -805,10 +880,13 @@ $v = 21;
     <div id="toast" class="toast" role="status" aria-live="polite"></div>
 </div>
 
-<script src="i18n.js?v=<?= $v ?>"></script>
-<script src="characters.js?v=<?= $v ?>"></script>
-<script src="releases.js?v=<?= $v ?>"></script>
-<script src="rules.js?v=<?= $v ?>"></script>
-<script src="game.js?v=<?= $v ?>"></script>
+<script src="i18n.js?v=<?= $v ?>" defer></script>
+<script src="solo-i18n.js?v=<?= $v ?>" defer></script>
+<?php gamekit_scripts(__DIR__); ?>
+<script src="characters.js?v=<?= $v ?>" defer></script>
+<script src="releases.js?v=<?= $v ?>" defer></script>
+<script src="rules.js?v=<?= $v ?>" defer></script>
+<script src="solo.js?v=<?= $v ?>" defer></script>
+<script src="game.js?v=<?= $v ?>" defer></script>
 </body>
 </html>

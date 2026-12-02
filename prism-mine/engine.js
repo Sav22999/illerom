@@ -182,7 +182,28 @@ const PrismMine = (() => {
         medium: {gems: 4, size: 8, colors: ['R', 'Y', 'B', 'W']},
         hard: {gems: 5, size: 10, colors: ['R', 'Y', 'B', 'W'], extra: ['C', 'K']},
     };
-    const sizeOf = (level) => (LEVELS[level] || LEVELS.medium).size;
+    // A level is a name (easy, medium, hard) or its own settings: {gems, size, colors, extra, extras, shapes}
+    const levelCfg = (level) => (level && typeof level === 'object' ? level : LEVELS[level]) || LEVELS.medium;
+    const sizeOf = (level) => levelCfg(level).size;
+
+    // GameKit: a mine for a difficulty from 0 (very easy) to 1 (nightmare). The bands follow the seven difficulties
+    // of the 300 levels (the last level of each band: 40, 85, 130, 180, 230, 270, 300):
+    // 6 x 6 with 2-3 gems -> 8 x 8 with 3-4 gems and white -> 10 x 10 with 4-6 gems, clear and black.
+    // Inside a band the shapes come in from the simplest (straight sides) to the hardest (diamond, bridge).
+    // The classic levels sit inside: easy = band 1, medium = band 3, hard = band 5.
+    const KIT_SHAPES = ['cube', 'rod', 'shard', 'corner', 'wedge', 'peak', 'slab', 'pyramid', 'bridge', 'diamond'];
+    const KIT_BANDS = [40, 85, 130, 180, 230, 270].map(n => n / 299);
+
+    function kitConfig(diff) {
+        const d = Math.max(0, Math.min(1, Number(diff) || 0));
+        const band = KIT_BANDS.filter(b => d >= b).length; // 0 ... 6
+        const size = band < 2 ? 6 : band < 4 ? 8 : 10;
+        const gems = [d < 0.07 ? 2 : 3, 3, 3, 4, 4, 5, d < 0.95 ? 5 : 6][band];
+        const extras = band < 4 ? 0 : band < 6 ? 1 : 2;
+        const colors = band < 2 ? ['R', 'Y', 'B'] : ['R', 'Y', 'B', 'W'];
+        const shapes = KIT_SHAPES.slice(0, Math.min(10, Math.max(gems + 1, 3 + Math.round(d * 8))));
+        return {gems, size, colors, extra: extras ? ['C', 'K'] : null, extras, shapes, band};
+    }
 
     function shuffle(list, rand) {
         const a = list.slice();
@@ -193,13 +214,16 @@ const PrismMine = (() => {
         return a;
     }
 
-    // A new mine: distinct shapes, distinct colours, no overlaps, and every gem changes at least one answer
+    // A new mine: distinct shapes, distinct colours, no overlaps, and every gem changes at least one answer.
+    // cfg.shapes limits the shapes that can be hidden; cfg.extras is how many clear/black gems (1 by default when extra is set)
     function generate(level = 'medium', rand = Math.random, size = sizeOf(level)) {
-        const cfg = LEVELS[level] || LEVELS.medium;
+        const cfg = levelCfg(level);
+        const extras = cfg.extra ? Math.min(cfg.extra.length, cfg.extras === undefined ? 1 : cfg.extras) : 0;
         for (let attempt = 0; attempt < 500; attempt++) {
-            const shapes = shuffle(SHAPE_KEYS, rand).slice(0, cfg.gems);
+            const shapes = shuffle(cfg.shapes || SHAPE_KEYS, rand).slice(0, cfg.gems);
             let colors = shuffle(cfg.colors, rand);
-            if (cfg.extra) colors = colors.slice(0, cfg.gems - 1).concat(cfg.extra[Math.floor(rand() * cfg.extra.length)]);
+            if (extras === 1) colors = colors.slice(0, cfg.gems - 1).concat(cfg.extra[Math.floor(rand() * cfg.extra.length)]);
+            else if (extras > 1) colors = colors.slice(0, cfg.gems - extras).concat(shuffle(cfg.extra, rand).slice(0, extras));
             colors = colors.slice(0, cfg.gems);
             const gems = [];
             let ok = true;
@@ -269,7 +293,7 @@ const PrismMine = (() => {
     return {
         SIZE, PORTS, SHAPES, SHAPE_KEYS, COLORS, ORIENTATIONS, LEVELS, sizeOf,
         orientation, gemCells, buildMap, portStart, exitPort, trace, signature, sameGemSet, isCorrect,
-        seededRandom, generate, randomLayout, encode, decode, portLabel,
+        seededRandom, generate, randomLayout, encode, decode, portLabel, kitConfig,
     };
 })();
 

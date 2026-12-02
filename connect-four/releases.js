@@ -1,7 +1,43 @@
-const APP_VERSION = '1.2.0';
+const APP_VERSION = '1.3.0';
 
 // Newest first. Each entry lists notes per language; English is the fallback.
 const RELEASES = [
+    {
+        version: '1.3.0',
+        date: '2026-12-02',
+        notes: {
+            en: [
+                'Optional account: experience, ranks and coins (kept on this device until you sign up), badges and friends',
+                '300 Levels against an ever stronger computer, a Daily challenge that is the same for everyone, and Survival: one game after another until you lose or draw',
+                'The Easy, Medium and Hard games against the computer now earn experience and coins too',
+                'With an account a hint costs 9 coins and an undo 4; online, your friends see your username and you can invite them to a room',
+            ],
+            it: [
+                'Account facoltativo: esperienza, gradi e monete (tenuti su questo dispositivo finché non ti registri), medaglie e amici',
+                '300 Livelli contro un computer sempre più forte, una Sfida del giorno uguale per tutti e la Sopravvivenza: una partita dopo l’altra finché non perdi o pareggi',
+                'Anche le partite Facile, Medio e Difficile contro il computer ora danno esperienza e monete',
+                'Con un account un suggerimento costa 9 monete e annullare una mossa 4; online i tuoi amici vedono il tuo nome utente e puoi invitarli in una stanza',
+            ],
+            es: [
+                'Cuenta opcional: experiencia, rangos y monedas (guardados en este dispositivo hasta que te registres), insignias y amigos',
+                '300 Niveles contra un ordenador cada vez más fuerte, un Reto del día igual para todos y Supervivencia: una partida tras otra hasta que pierdas o empates',
+                'Las partidas Fácil, Medio y Difícil contra el ordenador ahora también dan experiencia y monedas',
+                'Con una cuenta una pista cuesta 9 monedas y deshacer 4; en línea tus amigos ven tu nombre de usuario y puedes invitarlos a una sala',
+            ],
+            fr: [
+                'Compte facultatif : expérience, grades et pièces (gardés sur cet appareil jusqu’à ton inscription), badges et amis',
+                '300 Niveaux contre un ordinateur de plus en plus fort, un Défi du jour identique pour tous et la Survie : une partie après l’autre jusqu’à la défaite ou au match nul',
+                'Les parties Facile, Moyen et Difficile contre l’ordinateur rapportent aussi de l’expérience et des pièces',
+                'Avec un compte, un indice coûte 9 pièces et annuler un coup 4 ; en ligne, tes amis voient ton nom d’utilisateur et tu peux les inviter dans une salle',
+            ],
+            de: [
+                'Optionales Konto: Erfahrung, Ränge und Münzen (bis zur Anmeldung auf diesem Gerät gespeichert), Abzeichen und Freunde',
+                '300 Level gegen einen immer stärkeren Computer, eine Tagesaufgabe, die für alle gleich ist, und Überleben: ein Spiel nach dem anderen, bis du verlierst oder unentschieden spielst',
+                'Die Spiele Leicht, Mittel und Schwer gegen den Computer bringen jetzt auch Erfahrung und Münzen',
+                'Mit Konto kostet ein Tipp 9 Münzen und ein Zug zurück 4; online sehen deine Freunde deinen Benutzernamen und du kannst sie in einen Raum einladen',
+            ],
+        },
+    },
     {
         version: '1.2.0',
         notes: {

@@ -103,6 +103,8 @@ CREATE TABLE IF NOT EXISTS `fv_email_tokens`
     64
 ) NOT NULL PRIMARY KEY,
     `user_id` INT UNSIGNED NOT NULL,
+    `name` VARCHAR(80) NULL,
+    `password_hash` VARCHAR(255) NULL,
     `created_at` DATETIME NOT NULL,
     `expires_at` DATETIME NOT NULL,
     KEY `ix_user`
@@ -695,6 +697,6 @@ CREATE TABLE IF NOT EXISTS `fv_weekly`
     ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE =utf8mb4_unicode_ci;
 
 INSERT INTO `fv_meta` (k, v)
-VALUES ('schema_version', '16') ON DUPLICATE KEY
+VALUES ('schema_version', '17') ON DUPLICATE KEY
 UPDATE v =
 VALUES (v);

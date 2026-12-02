@@ -2,6 +2,10 @@
 <html lang="it">
 <head>
     <meta charset="utf-8">
+    <!-- Only the scripts of this folder, the theme script below (its hash: recompute it whenever that script changes) and
+         Google's sign-in button run here. A reported question can never bring a script of its own into the admin panel. -->
+    <meta http-equiv="Content-Security-Policy"
+          content="script-src 'self' 'sha256-tXEuBESdKucKdjbTeqDWJBQKK5O7Sg0JHFKUJeuW34I=' https://accounts.google.com/gsi/client; object-src 'none'; base-uri 'none'">
     <meta content="width=device-width, initial-scale=1, viewport-fit=cover" name="viewport">
     <meta content="noindex,nofollow" name="robots">
     <title>ThinkHop Admin</title>
@@ -35,7 +39,7 @@
 <script defer src="mascots.js?v=1.8.52"></script>
 <script defer src="solution.js?v=1.8.52"></script>
 <script defer src="help.js?v=1.8.52"></script>
-<script defer src="views.js?v=1.8.52"></script>
-<script defer src="admin.js?v=1.8.53"></script>
+<script defer src="views.js?v=1.8.53"></script>
+<script defer src="admin.js?v=1.8.54"></script>
 </body>
 </html>

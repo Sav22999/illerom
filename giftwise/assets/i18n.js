@@ -48,6 +48,8 @@
             'Removed from your followers': 'Rimosso dai tuoi follower',
             'You and {name} already follow each other': 'Tu e {name} vi seguite già',
             'You and {name} now follow each other!': 'Tu e {name} ora vi seguite a vicenda!',
+            'Follow {name} and let {name} see your lists?': 'Seguire {name} e lasciare che {name} veda le tue liste?',
+            'You will follow each other: each of you will see the other’s wish lists.': 'Vi seguirete a vicenda: ciascuno vedrà le liste dei desideri dell’altro.',
             '{n} following': '{n} seguiti',
             'Who can follow you': 'Chi può seguirti',
             'Everyone, without asking': 'Chiunque, senza chiedere',

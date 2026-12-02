@@ -60,21 +60,30 @@ const MAIL_TEXT = [
 /** Absolute URL of the app (e.g. https://www.illerom.eu/mycurriculum/). */
 function app_url(): string
 {
-    $host = preg_replace('/[^a-z0-9.:-]/i', '', (string)($_SERVER['HTTP_HOST'] ?? 'localhost'));
-    return (is_https() ? 'https://' : 'http://') . $host . app_base_path();
+    // The Host header is sent by the client: a forged one would put someone else's site in the links of the emails.
+    // Only our own domain, or a local test server, is taken from it; anything else gets the real address.
+    $host = strtolower((string)($_SERVER['HTTP_HOST'] ?? ''));
+    if ($host === 'illerom.eu' || $host === 'www.illerom.eu') return 'https://' . $host . app_base_path();
+    if (preg_match('/^(localhost|127\.0\.0\.1|\[::1\])(:\d{1,5})?$/D', $host)) return (is_https() ? 'https://' : 'http://') . $host . app_base_path();
+    return 'https://www.illerom.eu' . app_base_path();
 }
 
 
-/** A new single-use link for this account; the older ones stop working. */
-function send_verification(array $user, string $lang): void
+/**
+ * A new single-use link for this account. $name and $hash are the name and password of the sign-up that asked for it:
+ * they are kept with the link and become the account's only when this link confirms it (auth.verify), so whoever
+ * signed up first with someone else's address never keeps a password on it. The other links still pending keep
+ * working: a later sign-up by someone else can't cancel the link the owner already received.
+ */
+function send_verification(array $user, string $lang, ?string $name = null, ?string $hash = null): void
 {
     $token = bin2hex(random_bytes(32));
-    db()->prepare('DELETE FROM ' . t('email_tokens') . ' WHERE user_id = ?')->execute([$user['id']]);
-    db()->prepare('INSERT INTO ' . t('email_tokens') . ' (token_hash, user_id, created_at, expires_at) VALUES (?,?,?,?)')
-        ->execute([hash('sha256', $token), $user['id'], now_utc(), gmdate('Y-m-d H:i:s', time() + VERIFY_HOURS * 3600)]);
+    db()->prepare('DELETE FROM ' . t('email_tokens') . ' WHERE expires_at < ?')->execute([now_utc()]);
+    db()->prepare('INSERT INTO ' . t('email_tokens') . ' (token_hash, user_id, name, password_hash, created_at, expires_at) VALUES (?,?,?,?,?,?)')
+        ->execute([hash('sha256', $token), $user['id'], $name, $hash, now_utc(), gmdate('Y-m-d H:i:s', time() + VERIFY_HOURS * 3600)]);
     $T = MAIL_TEXT[$lang] ?? MAIL_TEXT['en'];
     $url = app_url() . '?verify=' . $token;
-    $hello = str_replace('{name}', (string)$user['name'], $T['hello']);
+    $hello = str_replace('{name}', (string)($name ?? $user['name']), $T['hello']);
     $html = mail_layout($lang, $T['title'], [
         '<p style="margin:0 0 12px">' . e($hello) . '</p>',
         '<p style="margin:0 0 20px">' . e($T['body']) . '</p>',
@@ -87,7 +96,7 @@ function send_verification(array $user, string $lang): void
         error_log(config_value('debug', false) ? 'MyCurriculum verification link for user #' . $user['id'] . ': ' . $url : 'MyCurriculum: email is not configured, accounts cannot be confirmed');
         return;
     }
-    queue_mail((string)$user['email'], (string)$user['name'], $T['subject'], $html, $text);
+    queue_mail((string)$user['email'], (string)($name ?? $user['name']), $T['subject'], $html, $text);
 }
 
 function e(string $s): string

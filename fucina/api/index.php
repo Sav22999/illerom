@@ -143,6 +143,27 @@ function daily_questions(string $day): array
     return array_map(fn($k) => ['key' => $k] + $pool[$k], array_slice($keys, 0, 5));
 }
 
+/**
+ * Is this question part of a test the learner is still taking: an exam not submitted yet (while it can still be graded,
+ * see exam.submit) or today's daily challenge before it is sent? Then its answer is not revealed by any other route.
+ */
+function question_guarded(int $uid, string $course, string $qid): bool
+{
+    $st = db()->prepare('SELECT questions, started_at FROM ' . t('exams') . ' WHERE user_id = ? AND course = ? AND submitted_at IS NULL');
+    $st->execute([$uid, $course]);
+    foreach ($st->fetchAll() as $e) {
+        $limit = exam_minutes(course_raw($course) ?? []) * 60;
+        if ($limit > 0 && time() - strtotime($e['started_at'] . ' UTC') > $limit + 30) continue; // too late: its answers no longer count
+        if (in_array($qid, (array)json_decode((string)$e['questions'], true), true)) return true;
+    }
+    $st = db()->prepare('SELECT 1 FROM ' . t('daily_results') . ' WHERE user_id = ? AND day = ?');
+    $st->execute([$uid, today()]);
+    if (!$st->fetchColumn()) {
+        foreach (daily_questions(today()) as $q) if ($q['key'] === $course . '/' . $qid) return true;
+    }
+    return false;
+}
+
 function unique_certificate_code(): string
 {
     for ($i = 0; $i < 20; $i++) {
@@ -209,11 +230,12 @@ switch ($r) {
         $st->execute([$email]);
         $row = $st->fetch();
         $hash = password_hash($pw, PASSWORD_DEFAULT);
-        if (!$row) send_verification(user_row(new_user($name, $email, $hash, null))); // the welcome follows once the address is confirmed
+        if (!$row) send_verification(user_row(new_user($name, $email, $hash, null)), $name, $hash); // the welcome follows once the address is confirmed
         elseif (empty($row['email_verified_at']) && $row['status'] === 'active' && !too_many_attempts('verify_mail', 3, 60)) {
-            // Whoever never confirmed the address gets the link again; whoever did just signs in
+            // Nobody confirmed the address yet: the owner gets a link that carries this registration's name and
+            // password, so whoever signed up first with someone else's address does not keep the account
             record_attempt('verify_mail');
-            send_verification($row);
+            send_verification($row, $name, $hash);
         }
         send_json(['ok' => true, 'checkEmail' => true]);
 
@@ -233,7 +255,8 @@ switch ($r) {
             fail('Wrong email or password. If you signed up with Google, use “Continue with Google”.', 401, 'bad_credentials');
         }
         if ($row['status'] !== 'active') fail('Your account has been disabled.', 403, 'disabled');
-        clear_attempts('login');
+        // The failed attempts are not cleared here: otherwise anyone could reset the counter by signing into
+        // their own account between guesses at someone else's password
         if (password_needs_rehash($row['password_hash'], PASSWORD_DEFAULT)) db()->prepare('UPDATE ' . t('users') . ' SET password_hash = ? WHERE id = ?')->execute([password_hash($pw, PASSWORD_DEFAULT), $row['id']]);
         db()->prepare('UPDATE ' . t('users') . ' SET last_login_at = ? WHERE id = ?')->execute([now_utc(), $row['id']]);
         $csrf = create_auth_session((int)$row['id']);
@@ -253,21 +276,31 @@ switch ($r) {
         if (!must_verify($u)) send_json(['ok' => true, 'user' => public_user(user_row((int)$u['id']))]);
         if (too_many_attempts('verify_mail', 3, 60)) fail('Too many emails: try again in an hour.', 429, 'rate_limited');
         record_attempt('verify_mail');
-        send_verification(user_row((int)$u['id']));
+        send_verification(user_row((int)$u['id']), null, null);
         send_json(['ok' => true]);
 
     case 'auth.verify':
         // The link of the email opens the app, which asks for this with a button: mail scanners that open links do nothing
         only('POST');
         if (too_many_attempts('verify', 20, 15)) fail('Too many attempts: try again in a few minutes.', 429, 'rate_limited');
-        $st = db()->prepare('SELECT user_id FROM ' . t('email_tokens') . ' WHERE token_hash = ? AND expires_at > ?');
+        $st = db()->prepare('SELECT user_id, name, password_hash FROM ' . t('email_tokens') . ' WHERE token_hash = ? AND expires_at > ?');
         $st->execute([hash('sha256', (string)(body()['token'] ?? '')), now_utc()]);
-        $uid = (int)$st->fetchColumn();
+        $tok = $st->fetch();
+        $uid = $tok ? (int)$tok['user_id'] : 0;
         if (!$uid) {
             record_attempt('verify');
             fail('This link has expired or was already used: sign in and ask for a new one.', 410, 'token_invalid');
         }
         $first = empty(user_row($uid)['email_verified_at']);
+        if ($first) {
+            // The owner of the mailbox takes the account: the password (and name) of the registration this link
+            // belongs to, and the sessions opened before the address was confirmed are signed out
+            if (!empty($tok['password_hash'])) {
+                db()->prepare('UPDATE ' . t('users') . ' SET password_hash = ?, name = COALESCE(?, name) WHERE id = ?')
+                    ->execute([$tok['password_hash'], $tok['name'], $uid]);
+            }
+            db()->prepare('DELETE FROM ' . t('auth_tokens') . ' WHERE user_id = ?')->execute([$uid]);
+        }
         db()->prepare('UPDATE ' . t('users') . ' SET email_verified_at = COALESCE(email_verified_at, ?) WHERE id = ?')->execute([now_utc(), $uid]);
         db()->prepare('DELETE FROM ' . t('email_tokens') . ' WHERE user_id = ?')->execute([$uid]);
         $row = user_row($uid);
@@ -295,10 +328,18 @@ switch ($r) {
         $u = writer();
         $b = body();
         $row = user_row($u['id']);
-        if ($row['password_hash'] !== '' && !password_verify((string)($b['current'] ?? ''), $row['password_hash'])) fail('The current password is not correct.', 422, 'bad_password');
+        // Guesses at the current password from a stolen session are limited too
+        if ($row['password_hash'] !== '' && too_many_attempts('password', 10, 15)) fail('Too many attempts: try again in a few minutes.', 429, 'rate_limited');
+        if ($row['password_hash'] !== '' && !password_verify((string)($b['current'] ?? ''), $row['password_hash'])) {
+            record_attempt('password');
+            fail('The current password is not correct.', 422, 'bad_password');
+        }
         $pw = (string)($b['password'] ?? '');
         validate_password($pw);
         db()->prepare('UPDATE ' . t('users') . ' SET password_hash = ? WHERE id = ?')->execute([password_hash($pw, PASSWORD_DEFAULT), $u['id']]);
+        // Sign out the other devices
+        $st = db()->prepare('DELETE FROM ' . t('auth_tokens') . ' WHERE user_id = ? AND token_hash <> ?');
+        $st->execute([$u['id'], hash('sha256', (string)($_COOKIE[AUTH_COOKIE] ?? ''))]);
         send_json(['ok' => true]);
 
     case 'auth.delete':
@@ -336,12 +377,20 @@ switch ($r) {
         send_json(['ok' => true, 'course' => $summary + ['items' => $lessons, 'examQuestions' => min(setting('exam_questions'), count(course_questions($c))), 'examPass' => setting('exam_pass_percent'), 'examMinutes' => exam_minutes($c)]]);
 
     case 'quiz.check':
-        // The answer to a single question, revealed once the learner has answered
+        // The answer to a single question, revealed once the learner has answered. Only for a lesson the learner can
+        // open, and never for a question of an exam or daily challenge still running: that would give its answers away
         $u = writer();
+        $uid = (int)$u['id'];
+        if (too_many_attempts('quiz:' . $uid, 120, 10)) fail('Too many attempts: try again in a few minutes.', 429, 'rate_limited');
+        record_attempt('quiz:' . $uid);
         $b = body();
         $c = course_or_404(s($b, 'course', 30));
-        $q = course_questions($c)[(string)($b['question'] ?? '')] ?? null;
+        $qid = (string)($b['question'] ?? '');
+        [$q, $slug] = [null, ''];
+        foreach ($c['lessons'] as $l) foreach ($l['quiz'] as $x) if ($x['id'] === $qid) [$q, $slug] = [$x, $l['id']];
         if (!$q) fail('Lesson not found.', 404, 'not_found');
+        if (!lesson_open($uid, $c, $slug)) fail('Complete the previous lessons first.', 403, 'locked');
+        if (question_guarded($uid, $c['id'], $qid)) fail('This question is in an exam or daily challenge you have not finished: finish it first.', 403, 'question_locked');
         send_json(['ok' => true, 'correct' => (int)($b['answer'] ?? -1) === $q['a'], 'answer' => $q['a'], 'why' => pick($q['why'])]);
 
     case 'hint.buy':
@@ -373,6 +422,12 @@ switch ($r) {
             if (!in_array($game, array_column(games_raw(), 'id'), true)) fail('Game not found.', 404, 'not_found');
             $ref = 'g:' . $game . ':' . bin2hex(random_bytes(6)); // every help in a game is a new purchase
             $cost = setting('hint_game');
+            // Four in a line no longer knows the answers: its help (half of the wrong options gone) comes from here
+            $q = isset($b['question']) ? (all_questions()[(string)$b['question']] ?? null) : null;
+            if ($q) {
+                $wrong = array_values(array_diff(array_keys($q['options']), [$q['a']]));
+                $out = ['remove' => array_slice($wrong, 0, (int)ceil(count($wrong) / 2))];
+            }
         } elseif ($kind === 'drill') {
             $st = db()->prepare('SELECT id FROM ' . t('drills') . ' WHERE id = ?');
             $st->execute([(int)($b['drill'] ?? 0)]);
@@ -609,7 +664,8 @@ switch ($r) {
 
     case 'game.get':
         // What a level needs: its items and, for the games played with questions, questions up to its difficulty.
-        // Questions come with their answers: a game is played for a small, capped reward.
+        // Questions come without their answers (the same ones are in the exams and the daily challenge): each answer
+        // is checked by game.check, one at a time.
         $u = reader();
         $id = (string)($_GET['id'] ?? '');
         $level = (int)($_GET['level'] ?? 1);
@@ -625,11 +681,26 @@ switch ($r) {
         $questions = [];
         if ($id === 'fourline') {
             $maxDifficulty = min(3, (int)ceil($level * 3 / max(1, $g['levels'])));
-            $pool = array_values(array_filter(all_questions(), fn($q) => $q['difficulty'] <= $maxDifficulty));
-            shuffle($pool);
-            $questions = array_map(fn($q) => question_out($q, true), array_slice($pool, 0, 30));
+            $pool = array_filter(all_questions(), fn($q) => $q['difficulty'] <= $maxDifficulty);
+            $keys = array_keys($pool);
+            shuffle($keys);
+            // The id is the key of all_questions ("course/question"), what game.check expects
+            $questions = array_map(fn($k) => ['id' => (string)$k] + question_out($pool[$k]), array_slice($keys, 0, 30));
         }
         send_json(['ok' => true, 'game' => $g, 'level' => $level, 'items' => $items, 'questions' => $questions]);
+
+    case 'game.check':
+        // One answer in a game played with questions (four in a line): right or wrong, and which option was right.
+        // One question at a time, limited, and never one of an exam or daily challenge the learner has not finished.
+        $u = writer();
+        $uid = (int)$u['id'];
+        if (too_many_attempts('game:' . $uid, 120, 10)) fail('Too many attempts: try again in a few minutes.', 429, 'rate_limited');
+        record_attempt('game:' . $uid);
+        $b = body();
+        $q = all_questions()[(string)($b['question'] ?? '')] ?? null;
+        if (!$q) fail('Lesson not found.', 404, 'not_found');
+        if (question_guarded($uid, $q['course'], (string)$q['id'])) fail('This question is in an exam or daily challenge you have not finished: finish it first.', 403, 'question_locked');
+        send_json(['ok' => true, 'correct' => (int)($b['answer'] ?? -1) === $q['a'], 'answer' => $q['a'], 'why' => pick($q['why'])]);
 
     case 'game.finish':
         $u = writer();

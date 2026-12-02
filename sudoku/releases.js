@@ -1,6 +1,17 @@
 /* Sudoku — release notes (newest first). Each note is translated in the five languages. */
 window.SudokuReleases = [
     {
+        version: '2.2.0',
+        date: '2026-12-02',
+        notes: {
+            en: ['Optional account: 300 levels, harder and harder, with three stars each', 'Daily challenge, the same grid for everyone, with a ranking', 'Survival: one grid after another, three mistakes and you are out', 'Experience, ranks from Beginner to Legendary, coins, badges, friends and a shop', 'What you earned without an account comes with you when you create one'],
+            it: ['Account facoltativo: 300 livelli, sempre più difficili, con tre stelle ciascuno', 'Sfida del giorno, la stessa griglia per tutti, con classifica', 'Sopravvivenza: una griglia dopo l’altra, tre errori e sei fuori', 'Esperienza, gradi da Principiante a Leggendario, monete, badge, amici e negozio', 'Quello che hai guadagnato senza account viene con te quando ne crei uno'],
+            es: ['Cuenta opcional: 300 niveles, cada vez más difíciles, con tres estrellas cada uno', 'Reto del día, la misma cuadrícula para todos, con clasificación', 'Supervivencia: una cuadrícula tras otra, tres errores y quedas fuera', 'Experiencia, rangos de Principiante a Legendario, monedas, insignias, amigos y tienda', 'Lo que has ganado sin cuenta viene contigo cuando creas una'],
+            fr: ['Compte facultatif : 300 niveaux, de plus en plus difficiles, avec trois étoiles chacun', 'Défi du jour, la même grille pour tous, avec un classement', 'Survie : une grille après l’autre, trois erreurs et c’est fini', 'Expérience, rangs de Débutant à Légendaire, pièces, badges, amis et boutique', 'Ce que tu as gagné sans compte te suit quand tu en crées un'],
+            de: ['Optionales Konto: 300 Level, immer schwerer, mit je drei Sternen', 'Tagesaufgabe, dasselbe Gitter für alle, mit Rangliste', 'Überleben: ein Gitter nach dem anderen, drei Fehler und du bist raus', 'Erfahrung, Ränge von Anfänger bis Legendär, Münzen, Abzeichen, Freunde und Shop', 'Was du ohne Konto verdient hast, kommt mit, wenn du eins erstellst'],
+        },
+    },
+    {
         version: '2.1.1',
         date: '2026-11-06',
         notes: {

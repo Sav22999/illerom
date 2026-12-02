@@ -1,11 +1,13 @@
 # FaceGuess — Google Play Store listing
 
-Default language: **English (United Kingdom) – en-GB**. Italian translation below.
+Default language: **English (United Kingdom) – en-GB**. Italian translation below. Written by
+`tools/store/games/listings.py` (the limits of Play are checked there); the pictures by `tools/store/games/compose.mjs`.
+
 Store assets:
 
 - App icon: `../play-store-icon-512.png` (512×512, 24-bit PNG without transparency)
 - Feature graphic: `en-GB/feature-graphic-1024x500.png` (1024×500, 24-bit PNG)
-- Phone screenshots: `en-GB/phone-*.png` (1080×1920, 24-bit PNG)
+- Phone screenshots: `en-GB/phone-1.png` … `phone-6.png` (1080×1920, 24-bit PNG; the last one says who made the game)
 
 ---
 
@@ -14,90 +16,118 @@ Store assets:
 **App name** (max 30): `FaceGuess: Mystery Character`
 
 **Short description** (max 80):
-`Two-player face guessing game with brand-new generated characters every match.`
+`Ask questions, flip faces, guess the hidden character first. 300 levels.`
 
-**Full description** (max 4000):
+**Full description** (max 4000, 1930 used):
 
 ```
-The mystery face deduction game, re-imagined: each match generates a completely unique cast of illustrated characters with different hairstyles, eyes, accessories, hats and facial hair. Ask the right questions, eliminate suspects and guess your opponent's secret face first!
+Ask yes-or-no questions, flip down the faces that do not match and guess your opponent’s hidden character before they guess yours. Every game has a brand-new cast of faces.
 
-PROCEDURAL & NEVER REPETITIVE
-• Brand-new faces each match: no memorised characters or repetitive boards
-• Millions of possible combinations of hair, glasses, hats, beards, skin tones and clothing
-• Every match requires fresh observation and clever deductive reasoning
+PLAY YOUR WAY
+• Against the computer: a careless guesser on the first levels, a sharp detective on the last
+• Online rooms with a code or a random opponent, questions in the chat
+• Face to face: ask out loud and use the board on your phone
+• Faces made on the spot: hair, eyes, glasses, hats, beards and more, never the same game twice
+• Tips that suggest the question that rules out the most faces
 
-GAME MODES
-• Play with friends online: create a private room and share the 6-character room code or link
-• Quick random match: jump into a match against players worldwide
-• In person: sit together, each on your own phone, and ask your questions out loud
+LEVELS AND SURVIVAL
+• 300 levels that never repeat, from Very easy to Nightmare, each a little harder than the last
+• Up to three stars per level: play clean and fast to earn them all
+• Survival: one game after another, harder and harder, until you fall
+• Training: pick the difficulty you want and practise at your own pace
 
-CLEVER INTERACTIVE BOARD
-• Tap any character card to flip it down once eliminated
-• Integrated in-game chat to ask and answer questions
-• Visual question tips and category guides (hair color, headwear, facial hair, glasses, etc.)
+EXPERIENCE, COINS AND BADGES
+• Earn experience and coins with every game, and climb ten ranks from Beginner to Legendary
+• Collect 22 badges drawn for FaceGuess, for wins, levels, streaks and more
+• Spend your coins on tips and on emblems, colours and frames for your profile picture
 
-PRIVACY-FIRST & CLEAN
-• No account or registration required: play immediately
-• 100% free with no intrusive ads
-• Temporary online rooms: game data is deleted automatically within 48 hours of the last activity
-• Available in English, Italian, Spanish, French, and German
-• Modern dark theme designed for smooth mobile gameplay
+FRIENDS
+• Add friends by username, compare your progress and see who wins between you
+• Challenge a friend to a game in one tap, online or with a code
+
+YOUR ACCOUNT, IF YOU WANT ONE
+• Play without signing up: experience and coins stay on your device
+• With a free account (email, Google or SavAccount) the Levels unlock and your progress follows you on every device
+• Everything you earned without an account comes with you when you create one
+• Other players only see your username: never your name or your email
+
+FREE AND RESPECTFUL
+• 100% free, no ads, no trackers, no in-app purchases
+• Available in English, Italian, Spanish, French and German
+• Light and dark theme
+• Made by Saverio Morelli, part of Illerom, a collection of open projects
 ```
 
-**Category**: Game → Board (alternative: Word & Trivia)  · **Tags** (up to 5): Guess who, Face guess, Deduction, 2
-player, Multiplayer  
-**Website**: https://www.illerom.eu/faceguess/  
+**Category**: Game → Board (alternative: Trivia) · **Tags** (up to 5): Deduction, Board game, 2 player, Family game, Party game
+**Website**: https://www.illerom.eu/faceguess/
 **Privacy policy**: https://www.illerom.eu/faceguess/privacy.html
+**Account deletion** (Play Console → App content → Data safety → Data deletion): https://www.illerom.eu/faceguess/?account=delete
 
 ### Screenshot order (phone)
 
-1. `phone-1-lobby.png` — Guess the hidden face
-2. `phone-2-board.png` — New faces every game
-3. `phone-3-deduce.png` — Ask, flip, deduce
+1. `phone-1.png` — Who is it?
+2. `phone-2.png` — Beat the computer
+3. `phone-3.png` — 300 levels
+4. `phone-4.png` — Collect badges
+5. `phone-5.png` — Play your way
+6. `phone-6.png` — Who made it
 
 ### Data safety (Play Console → App content → Data safety)
 
-- Data collected: the nickname the player types and the in-game chat messages, for online games only. In Play Console
-  declare **Personal info → Name** and **Messages → Other in-app messages**, purpose **App functionality**, not shared
-  with third parties. Nothing else is collected: no email, phone, location or device identifiers.
-- Every game runs through the online server, in person games too.
-- Temporary data: rooms, nicknames and chat are deleted automatically within 48 hours of the last activity.
-- Data encrypted in transit (HTTPS).
-- No third-party ad networks, tracking SDKs or user profiling.
+- Without an account nothing personal is collected, apart from the nickname and chat of online games, deleted within 48 hours.
+- With the optional account: **Personal info → Email address, Name, User IDs** (the public username, and the identifier of
+  Google or SavAccount when used to sign in); **App activity → In-app actions / Other user-generated content** (finished
+  games, progress, badges, friends, coins spent). Purpose: **App functionality** and **Account management**. Not shared
+  with third parties, not used for ads.
+- Data encrypted in transit (HTTPS). Users can delete the account and all its data in the app (Profile → Account → Delete
+  account) or from the web address above.
+- No third-party ad networks, analytics or tracking SDKs.
 
 ---
 
 ## it-IT (traduzione)
 
-**Nome dell'app**: `FaceGuess: Indovina Chi`
+**Nome dell'app**: `FaceGuess: indovina il volto`
 
 **Descrizione breve**:
-`Gioco di deduzione a 2 con personaggi sempre nuovi generati a ogni partita.`
+`Fai domande, abbassa i volti e indovina per primo il personaggio. 300 livelli.`
 
-**Descrizione completa**:
+**Descrizione completa** (2056 caratteri):
 
 ```
-Il classico gioco di deduzione e fisionomia, completamente rinnovato: a ogni partita il sistema genera un tabellone di personaggi illustrati del tutto unici per acconciatura, occhi, occhiali, cappelli e barba. Fai le domande giuste, elimina gli indiziati e indovina per primo il personaggio segreto del tuo avversario!
+Fai domande a cui si risponde sì o no, abbassa i volti che non corrispondono e indovina il personaggio nascosto dell’avversario prima che lui indovini il tuo. Ogni partita ha volti tutti nuovi.
 
-PERSONAGGI SEMPRE NUOVI
-• Volti unici a ogni partita: nessun personaggio memorizzato o partite ripetitive
-• Milioni di combinazioni possibili tra capelli, carnagione, barbe, occhiali e accessori
-• Ogni partita premia l'osservazione e l'intuito logico
+GIOCA COME VUOI
+• Contro il computer: un indovino distratto nei primi livelli, un detective acuto negli ultimi
+• Stanze online con un codice o un avversario a caso, domande in chat
+• Faccia a faccia: chiedi a voce e usa il tabellone sul telefono
+• Volti creati al momento: capelli, occhi, occhiali, cappelli, barbe e altro, mai due partite uguali
+• Aiuti che suggeriscono la domanda che esclude più volti
 
-MODALITÀ DI GIOCO
-• Con gli amici online: apri una stanza privata e condividi il codice a 6 caratteri o il link d'invito
-• Partita rapida online: trova subito un avversario online
-• Di persona: sedetevi insieme, ognuno con il proprio telefono, e fate le domande a voce
+LIVELLI E SOPRAVVIVENZA
+• 300 livelli che non si ripetono mai, da Facilissimo a Incubo, ognuno un po’ più difficile del precedente
+• Fino a tre stelle per livello: gioca pulito e veloce per prenderle tutte
+• Sopravvivenza: una partita dopo l’altra, sempre più difficili, finché non cadi
+• Allenamento: scegli la difficoltà che vuoi ed esercitati con calma
 
-TABELLONE INTERATTIVO E DINAMICO
-• Tocca una carta per abbatterla quando viene scartata
-• Chat in tempo reale per fare le domande e rispondere rapidamente
-• Suggerimenti visivi sulle caratteristiche (colore dei capelli, copricapi, barba, occhiali...)
+ESPERIENZA, MONETE E BADGE
+• Guadagna esperienza e monete a ogni partita e sali dieci gradi, da Principiante a Leggendario
+• Colleziona 22 badge disegnati per FaceGuess, per vittorie, livelli, serie e altro
+• Spendi le monete in aiuti e in emblemi, colori e cornici per la tua immagine
 
-RISPETTOSO DELLA PRIVACY E SENZA PUBBLICITÀ
-• Nessuna registrazione o account richiesto: apri e giochi subito
-• Completamente gratuito e senza pubblicità
-• Stanze online temporanee: i dati vengono cancellati automaticamente entro 48 ore dall'ultima attività
+AMICI
+• Aggiungi amici con lo username, confronta i progressi e guarda chi vince tra voi
+• Sfida un amico a una partita con un tocco, online o con un codice
+
+IL TUO ACCOUNT, SE LO VUOI
+• Gioca senza registrarti: esperienza e monete restano sul tuo dispositivo
+• Con un account gratuito (email, Google o SavAccount) si sbloccano i Livelli e i progressi ti seguono su ogni dispositivo
+• Tutto quello che hai guadagnato senza account viene con te quando ne crei uno
+• Gli altri giocatori vedono solo il tuo username: mai il tuo nome né la tua email
+
+GRATIS E RISPETTOSO
+• 100% gratis, senza pubblicità, senza tracciamenti, senza acquisti in-app
 • Disponibile in italiano, inglese, spagnolo, francese e tedesco
-• Tema scuro moderno e curato nei dettagli
+• Tema chiaro e scuro
+• Realizzato da Saverio Morelli, parte di Illerom, una raccolta di progetti aperti
 ```

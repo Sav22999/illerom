@@ -405,11 +405,12 @@ switch ($r) {
         if (!$row) {
             $uid = new_user($name, $email, $hash, null, $username);
             apply_invite($uid, (string)($b['inviteCode'] ?? ''));
-            send_verification(user_row($uid)); // the welcome follows once the address is confirmed
+            send_verification(user_row($uid), $name, $hash); // the welcome follows once the address is confirmed
         } elseif (empty($row['email_verified_at']) && $row['status'] === 'active' && !too_many_attempts('verify_mail', 3, 60)) {
-            // Whoever never confirmed the address gets the link again; whoever did just signs in
+            // Nobody confirmed the address yet: the owner gets a link that carries this registration's name and
+            // password, so whoever signed up first with someone else's address does not keep the account
             record_attempt('verify_mail');
-            send_verification($row);
+            send_verification($row, $name, $hash);
         }
         send_json(['ok' => true, 'checkEmail' => true]);
 
@@ -429,7 +430,8 @@ switch ($r) {
             fail('Wrong email or password. If you signed up with Google, use “Continue with Google”.', 401, 'bad_credentials');
         }
         if ($row['status'] !== 'active') fail('Your account has been disabled.', 403, 'disabled');
-        clear_attempts('login');
+        // The failed attempts are not cleared here: otherwise anyone could reset the counter by signing into
+        // their own account between guesses at someone else's password
         if (password_needs_rehash($row['password_hash'], PASSWORD_DEFAULT)) db()->prepare('UPDATE ' . t('users') . ' SET password_hash = ? WHERE id = ?')->execute([password_hash($pw, PASSWORD_DEFAULT), $row['id']]);
         apply_invite((int)$row['id'], (string)($b['inviteCode'] ?? ''));
         db()->prepare('UPDATE ' . t('users') . ' SET last_login_at = ? WHERE id = ?')->execute([now_utc(), $row['id']]);
@@ -450,21 +452,31 @@ switch ($r) {
         if (!must_verify($u)) send_json(['ok' => true, 'user' => public_user(user_row((int)$u['id']))]);
         if (too_many_attempts('verify_mail', 3, 60)) fail('Too many emails: try again in an hour.', 429, 'rate_limited');
         record_attempt('verify_mail');
-        send_verification(user_row((int)$u['id']));
+        send_verification(user_row((int)$u['id']), null, null);
         send_json(['ok' => true]);
 
     case 'auth.verify':
         // The link of the email opens the app, which asks for this with a button: mail scanners that open links do nothing
         only('POST');
         if (too_many_attempts('verify', 20, 15)) fail('Too many attempts: try again in a few minutes.', 429, 'rate_limited');
-        $st = db()->prepare('SELECT user_id FROM ' . t('email_tokens') . ' WHERE token_hash = ? AND expires_at > ?');
+        $st = db()->prepare('SELECT user_id, name, password_hash FROM ' . t('email_tokens') . ' WHERE token_hash = ? AND expires_at > ?');
         $st->execute([hash('sha256', (string)(body()['token'] ?? '')), now_utc()]);
-        $uid = (int)$st->fetchColumn();
+        $tok = $st->fetch();
+        $uid = $tok ? (int)$tok['user_id'] : 0;
         if (!$uid) {
             record_attempt('verify');
             fail('This link has expired or was already used: sign in and ask for a new one.', 410, 'token_invalid');
         }
         $first = empty(user_row($uid)['email_verified_at']);
+        if ($first) {
+            // The owner of the mailbox takes the account: the password (and name) of the registration this link
+            // belongs to, and the sessions opened before the address was confirmed are signed out
+            if (!empty($tok['password_hash'])) {
+                db()->prepare('UPDATE ' . t('users') . ' SET password_hash = ?, name = COALESCE(?, name) WHERE id = ?')
+                    ->execute([$tok['password_hash'], $tok['name'], $uid]);
+            }
+            db()->prepare('DELETE FROM ' . t('auth_tokens') . ' WHERE user_id = ?')->execute([$uid]);
+        }
         db()->prepare('UPDATE ' . t('users') . ' SET email_verified_at = COALESCE(email_verified_at, ?) WHERE id = ?')->execute([now_utc(), $uid]);
         db()->prepare('DELETE FROM ' . t('email_tokens') . ' WHERE user_id = ?')->execute([$uid]);
         $row = user_row($uid);
@@ -492,10 +504,18 @@ switch ($r) {
         $u = writer();
         $b = body();
         $row = user_row($u['id']);
-        if ($row['password_hash'] !== '' && !password_verify((string)($b['current'] ?? ''), $row['password_hash'])) fail('The current password is not correct.', 422, 'bad_password');
+        // Guesses at the current password from a stolen session are limited too
+        if ($row['password_hash'] !== '' && too_many_attempts('password', 10, 15)) fail('Too many attempts: try again in a few minutes.', 429, 'rate_limited');
+        if ($row['password_hash'] !== '' && !password_verify((string)($b['current'] ?? ''), $row['password_hash'])) {
+            record_attempt('password');
+            fail('The current password is not correct.', 422, 'bad_password');
+        }
         $pw = (string)($b['password'] ?? '');
         validate_password($pw);
         db()->prepare('UPDATE ' . t('users') . ' SET password_hash = ? WHERE id = ?')->execute([password_hash($pw, PASSWORD_DEFAULT), $u['id']]);
+        // Sign out the other devices
+        $st = db()->prepare('DELETE FROM ' . t('auth_tokens') . ' WHERE user_id = ? AND token_hash <> ?');
+        $st->execute([$u['id'], hash('sha256', (string)($_COOKIE[AUTH_COOKIE] ?? ''))]);
         send_json(['ok' => true]);
 
     case 'auth.delete':
@@ -531,7 +551,8 @@ switch ($r) {
 
     case 'invite.accept':
         $u = writer();
-        $code = strtoupper(preg_replace('/[^A-Za-z0-9]/', '', (string)(body()['code'] ?? '')));
+        $b = body();
+        $code = strtoupper(preg_replace('/[^A-Za-z0-9]/', '', (string)($b['code'] ?? '')));
         $st = db()->prepare('SELECT * FROM ' . t('users') . " WHERE invite_code = ? AND status = 'active'");
         $st->execute([$code]);
         $inviter = $st->fetch();
@@ -540,7 +561,11 @@ switch ($r) {
         $iid = (int)$inviter['id'];
         $was = follows($u['id'], $iid) && follows($iid, $u['id']);
         set_follow($u['id'], $iid, 'accepted');
-        set_follow($iid, $u['id'], 'accepted');
+        // The app asks first ("Follow X and let X see your lists?") and sends confirm: that yes is the approval.
+        // Without it (an older copy of the app that accepted on opening the link) the inviter's follow respects
+        // my follow policy, like any other request: pending until I accept it, unless I accept everyone
+        $back = !empty($b['confirm']) || ($u['follow_policy'] ?? 'approve') === 'open';
+        set_follow($iid, $u['id'], $back ? 'accepted' : 'pending'); // an accepted follow stays accepted (set_follow)
         if (!$was) mail_friend_joined($inviter, user_row($u['id']));
         send_json(['ok' => true, 'friendName' => $inviter['name'], 'already' => $was] + state_payload($u));
 
@@ -942,8 +967,15 @@ switch ($r) {
             $itemId = (int)$h['item_id'];
             if ($itemId) {
                 if (in_array($prevStatus, CLAIM_STATES, true)) {
-                    db()->prepare('INSERT INTO ' . t('claims') . ' (item_id, user_id, status, created_at, updated_at) VALUES (?,?,?,?,?) ON DUPLICATE KEY UPDATE status = VALUES(status), updated_at = VALUES(updated_at)')
-                        ->execute([$itemId, $u['id'], $prevStatus, now_utc(), now_utc()]);
+                    // The claim comes back only on a list I can still see, like claim.set (the checks of friend_list,
+                    // which would stop the whole undo): the wish may be gone, or I may no longer follow its owner
+                    $st = db()->prepare('SELECT l.* FROM ' . t('items') . ' i JOIN ' . t('lists') . ' l ON l.id = i.list_id WHERE i.id = ?');
+                    $st->execute([$itemId]);
+                    $cl = $st->fetch();
+                    if ($cl && (int)$cl['owner_id'] !== $u['id'] && can_view($cl, $u['id'])) {
+                        db()->prepare('INSERT INTO ' . t('claims') . ' (item_id, user_id, status, created_at, updated_at) VALUES (?,?,?,?,?) ON DUPLICATE KEY UPDATE status = VALUES(status), updated_at = VALUES(updated_at)')
+                            ->execute([$itemId, $u['id'], $prevStatus, now_utc(), now_utc()]);
+                    }
                 } else {
                     db()->prepare('DELETE FROM ' . t('claims') . ' WHERE item_id = ? AND user_id = ?')->execute([$itemId, $u['id']]);
                 }

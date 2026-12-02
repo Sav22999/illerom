@@ -306,6 +306,8 @@ function schema_statements(string $p): array
         "CREATE TABLE IF NOT EXISTS `{$p}email_tokens` (
             `token_hash` CHAR(64) NOT NULL PRIMARY KEY,
             `user_id` INT UNSIGNED NOT NULL,
+            `name` VARCHAR(80) NULL,
+            `password_hash` VARCHAR(255) NULL,
             `created_at` DATETIME NOT NULL,
             `expires_at` DATETIME NOT NULL,
             KEY `ix_user` (`user_id`),
@@ -371,6 +373,10 @@ function install_schema(PDO $pdo, string $prefix): void
     $columns = $pdo->query("SHOW COLUMNS FROM `{$prefix}daily_results`")->fetchAll(PDO::FETCH_COLUMN);
     if (!in_array('done_at', $columns, true)) $pdo->exec("ALTER TABLE `{$prefix}daily_results` ADD COLUMN `done_at` DATETIME NULL");
     if (!in_array('seconds', $columns, true)) $pdo->exec("ALTER TABLE `{$prefix}daily_results` ADD COLUMN `seconds` INT UNSIGNED NULL");
+    // Version 30: each sign-up link carries the name and password of its own registration (auth.verify applies them)
+    $columns = $pdo->query("SHOW COLUMNS FROM `{$prefix}email_tokens`")->fetchAll(PDO::FETCH_COLUMN);
+    if (!in_array('name', $columns, true)) $pdo->exec("ALTER TABLE `{$prefix}email_tokens` ADD COLUMN `name` VARCHAR(80) NULL AFTER `user_id`");
+    if (!in_array('password_hash', $columns, true)) $pdo->exec("ALTER TABLE `{$prefix}email_tokens` ADD COLUMN `password_hash` VARCHAR(255) NULL AFTER `name`");
     // Version 22: exams and certificates remember their language. What came before takes the language of its learner.
     $columns = $pdo->query("SHOW COLUMNS FROM `{$prefix}exams`")->fetchAll(PDO::FETCH_COLUMN);
     if (!in_array('lang', $columns, true)) {

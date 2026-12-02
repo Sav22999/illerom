@@ -1,0 +1,11 @@
+{
+  "slug": "connect-four",
+  "name": "Connect Four",
+  "prefix": "c4_",
+  "env": "CONNECTFOUR_CREDENTIALS",
+  "accent": "#D946EF",
+  "daily": true,
+  "lessons": 0,
+  "par": [180, 210, 240, 300, 360, 420, 480],
+  "tips": {"hint": 9, "undo": 4}
+}

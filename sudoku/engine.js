@@ -146,7 +146,7 @@
 
     /** New puzzle: { puzzle, solution } with a unique solution. */
     function generate(level) {
-        const cfg = LEVELS[level] || LEVELS.medium;
+        const cfg = (level && typeof level === 'object' ? level : LEVELS[level]) || LEVELS.medium; // a name, or {clues, singles}
         for (let attempt = 0; attempt < 6; attempt++) {
             const solution = solvedGrid();
             const puzzle = solution.slice();

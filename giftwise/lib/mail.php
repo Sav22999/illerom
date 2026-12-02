@@ -54,8 +54,13 @@ function queue_mail(string $to, string $name, string $subject, string $html, str
 /** Absolute URL of the app (e.g. https://www.illerom.eu/giftwise/). */
 function app_url(): string
 {
-    $host = preg_replace('/[^a-z0-9.:-]/i', '', (string)($_SERVER['HTTP_HOST'] ?? 'localhost'));
-    return (is_https() ? 'https://' : 'http://') . $host . app_base_path();
+    // The Host header is chosen by whoever sends the request: only the site's own names and a local
+    // development host are trusted, so a link in an email can never point to another site
+    $host = strtolower((string)($_SERVER['HTTP_HOST'] ?? ''));
+    if (preg_match('/^(?:(?:www\.)?illerom\.eu|(?:localhost|127\.0\.0\.1|\[::1\])(?::\d{1,5})?)$/D', $host)) {
+        return (is_https() ? 'https://' : 'http://') . $host . app_base_path();
+    }
+    return 'https://www.illerom.eu' . app_base_path();
 }
 
 function mail_t(string $lang): array
@@ -73,25 +78,30 @@ function verification_required(): bool
     return mail_settings() !== null;
 }
 
-/** A new single-use link for this account; the older ones stop working. The app confirms it with a button. */
-function send_verification(array $user): void
+/**
+ * A new single-use link for this account. The app confirms it with a button.
+ * $name/$hash: the name and password of the registration that asked for it, applied when the link confirms
+ * the address (auth.verify). The other pending links stay valid: each one carries its own registration's password,
+ * so a stranger who signed up first with this address cannot cancel the link of the real owner.
+ */
+function send_verification(array $user, ?string $name = null, ?string $hash = null): void
 {
     if (!mail_settings()) return;
     $token = bin2hex(random_bytes(32));
-    db()->prepare('DELETE FROM ' . t('email_tokens') . ' WHERE user_id = ?')->execute([$user['id']]);
-    db()->prepare('INSERT INTO ' . t('email_tokens') . ' (token_hash, user_id, created_at, expires_at) VALUES (?,?,?,?)')
-        ->execute([hash('sha256', $token), $user['id'], now_utc(), gmdate('Y-m-d H:i:s', time() + VERIFY_HOURS * 3600)]);
+    db()->prepare('DELETE FROM ' . t('email_tokens') . ' WHERE user_id = ? AND expires_at <= ?')->execute([$user['id'], now_utc()]); // by user_id: a server in safe update mode needs a key
+    db()->prepare('INSERT INTO ' . t('email_tokens') . ' (token_hash, user_id, name, password_hash, created_at, expires_at) VALUES (?,?,?,?,?,?)')
+        ->execute([hash('sha256', $token), $user['id'], $name, $hash, now_utc(), gmdate('Y-m-d H:i:s', time() + VERIFY_HOURS * 3600)]);
     $lang = lang();
     $T = mail_t($lang);
     $url = app_url() . '?verify=' . $token;
-    $hello = str_replace('{name}', first_name((string)$user['name']), $T['hello']);
+    $hello = str_replace('{name}', first_name($name ?? (string)$user['name']), $T['hello']);
     $html = mail_layout($lang, $T['subject_verify'], [
         '<p style="margin:0 0 14px">' . e($hello) . '</p>',
         '<p style="margin:0 0 18px">' . e($T['verify_body']) . '</p>',
         mail_button($url, $T['verify_button']),
         '<p style="margin:18px 0 0;font-size:13px;color:#6B5E63">' . e($T['verify_expires']) . '</p>',
     ]);
-    queue_mail((string)$user['email'], (string)$user['name'], $T['subject_verify'], $html, "$hello\n\n{$T['verify_body']}\n\n$url\n\n{$T['verify_expires']}\n");
+    queue_mail((string)$user['email'], $name ?? (string)$user['name'], $T['subject_verify'], $html, "$hello\n\n{$T['verify_body']}\n\n$url\n\n{$T['verify_expires']}\n");
 }
 
 /** Welcome email. $how: 'email' (sign-up form) or 'google'. */

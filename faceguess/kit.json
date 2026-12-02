@@ -1,0 +1,11 @@
+{
+  "slug": "faceguess",
+  "name": "FaceGuess",
+  "prefix": "fg_",
+  "env": "FACEGUESS_CREDENTIALS",
+  "accent": "#6C5CE7",
+  "daily": false,
+  "lessons": 0,
+  "par": [150, 180, 210, 240, 270, 300, 330],
+  "tips": {"best": 6, "flip": 10}
+}

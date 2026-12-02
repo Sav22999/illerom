@@ -106,6 +106,53 @@ const SeaBattleAI = (() => {
         return shot === null ? pick(free, rand) : shot;
     }
 
+    // Levels, daily challenge, Survival (GameKit): the strength is a number, from 0 (very easy) to 1 (nightmare).
+    // Everything grows smoothly with it: how often it shoots at random whatever it knows ("forgets"), how often it
+    // goes after a ship it has hit, whether it uses the cells it can rule out, and how it hunts
+    // (at random → checkerboard → map of where the ships can still be).
+    const clamp01 = (x) => Math.max(0, Math.min(1, x));
+
+    function profile(diff) {
+        const d = clamp01(Number(diff) || 0);
+        return {
+            forget: 0.3 * (1 - d) * (1 - d),
+            follow: clamp01(0.3 + 1.4 * d),
+            deduce: clamp01(d * 2.5),
+            density: clamp01((d - 0.4) / 0.5),
+            parity: clamp01(0.1 + 1.6 * d),
+            bonus: d >= 0.6, // from Expert on, a hit gives the computer another shot (not to the player)
+        };
+    }
+
+    function shotFor(knowledge, remaining, diff, rand = Math.random) {
+        const p = profile(diff);
+        const any = unknownCells(knowledge);
+        if (rand() < p.forget) return pick(any, rand);
+        const k = rand() < p.deduce ? deduce(knowledge) : knowledge;
+        const free = unknownCells(k);
+        if (!free.length) return pick(any, rand);
+        const byDensity = () => bestFromScores(density(k, remaining), k, rand);
+        const targets = targetCells(k);
+        if (targets.length) {
+            if (rand() >= p.follow) return pick(free, rand);
+            const shot = rand() < p.density ? byDensity() : null;
+            return shot === null ? pick(targets, rand) : shot;
+        }
+        if (rand() < p.density) {
+            const shot = byDensity();
+            if (shot !== null) return shot;
+        }
+        if (rand() < p.parity) {
+            const min = Math.min(...remaining);
+            const parity = free.filter(i => {
+                const [r, c] = rc(i);
+                return (r + c) % min === 0;
+            });
+            if (parity.length) return pick(parity, rand);
+        }
+        return pick(free, rand);
+    }
+
     // A fleet for the computer: random, but the hard level keeps away from the edges a little less predictably
     function placeFleet(level = 'medium', rand = Math.random) {
         if (level !== 'hard') return SeaBattle.randomFleet(rand);
@@ -124,7 +171,7 @@ const SeaBattleAI = (() => {
         return best;
     }
 
-    return {bestShot, placeFleet, deduce};
+    return {bestShot, placeFleet, deduce, shotFor, profile};
 })();
 
 if (typeof module !== 'undefined') module.exports = SeaBattleAI;

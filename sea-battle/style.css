@@ -2316,3 +2316,129 @@ button.cell:disabled {
     font-weight: 850;
     font-variant-numeric: tabular-nums;
 }
+
+/* ---------- GameKit (accounts, progress, Levels…: ../gamekit/kit.css) in the colours of Sea Battle */
+.gk-panel, .gk-modal, .gk-toast, .gk-hud {
+    --gk-accent: var(--accent) !important; /* both themes: the panel's own colour comes from kit.json */
+    --gk-on-accent: var(--accent-ink);
+    --gk-line: var(--border-strong);
+    --gk-ok: var(--good);
+    --gk-bad: var(--hit);
+    --gk-gold: var(--gold);
+}
+
+.kit-slot .gk-panel {
+    margin: 0 0 18px;
+}
+
+.kit-hud {
+    display: contents;
+}
+
+.kit-hud .gk-hud {
+    margin-right: 8px;
+    font-size: 14px;
+}
+
+/* The price of a hint, with an account */
+.hint-cost {
+    position: absolute;
+    top: -7px;
+    right: -6px;
+    min-width: 20px;
+    padding: 0 6px;
+    border-radius: 999px;
+    background: var(--gold);
+    color: #1F1600;
+    font-size: 11px;
+    font-weight: 800;
+    line-height: 17px;
+    text-align: center;
+}
+
+/* Phones: the level being played stays in sight (the plain mode badge does not) */
+@media (max-width: 820px) {
+    .game-header-right {
+        flex: 1 1 auto;
+        min-width: 0;
+        justify-content: flex-end;
+    }
+
+    .game-header-right > .btn-icon {
+        flex: none;
+    }
+
+    .mode-badge.kit {
+        display: inline-block;
+        flex: 0 1 auto;
+        min-width: 0;
+        max-width: 40vw;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+        margin-right: 4px;
+        padding: 3px 8px;
+        font-size: 11px;
+    }
+
+    .kit-hud .gk-hud {
+        margin-right: 4px;
+        font-size: 13px;
+    }
+}
+
+@media (max-width: 420px) {
+    .game-header-right > .btn-icon {
+        width: 36px;
+    }
+}
+
+/* Signed in: the name is the account's username, so there is no name step and no "change name" (GameKit) */
+.named-by-account #btn-change-name { display: none; }
+
+/* Learn: the lessons, over the lobby (learn.js). The seas reuse the game's grid (.sea-grid, .cell, marks, ships). */
+.lrn { position: fixed; inset: 0; z-index: 1500; overflow-y: auto; background: radial-gradient(1200px 700px at 15% -10%, var(--bg-glow), transparent 60%), var(--bg); color: var(--text); animation: lrn-in .2s ease-out; }
+@keyframes lrn-in { from { opacity: 0; transform: translateY(12px); } }
+.lrn-bar { position: sticky; top: 0; z-index: 5; display: flex; align-items: center; gap: 10px; max-width: 620px; margin: 0 auto; padding: calc(12px + env(safe-area-inset-top)) 16px 10px; background: var(--bg); }
+.lrn-back { font-size: 1.6rem; line-height: 1; padding: 0 12px; }
+.lrn-title { margin: 0; font-size: 1.25rem; }
+.lrn-body { max-width: 620px; margin: 0 auto; padding: 4px 16px calc(28px + env(safe-area-inset-bottom)); }
+.lrn-intro { color: var(--muted); margin: 0 0 14px; line-height: 1.5; }
+.lrn-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+.lrn-item { display: flex; align-items: center; gap: 12px; width: 100%; padding: 12px 14px; border: 1px solid var(--border); border-radius: 14px; background: var(--surface); color: var(--text); font: inherit; text-align: left; cursor: pointer; }
+.lrn-item:hover { border-color: var(--accent); }
+.lrn-item strong { display: block; }
+.lrn-item small { color: var(--muted); }
+.lrn-n { display: grid; place-items: center; width: 36px; height: 36px; border-radius: 50%; background: var(--accent-soft); color: var(--text); font-weight: 900; flex: none; }
+.lrn-item.done .lrn-n { background: var(--accent); color: var(--accent-ink); }
+.lrn-dots { display: flex; gap: 6px; justify-content: center; margin: 4px 0 12px; }
+.lrn-dots i { width: 8px; height: 8px; border-radius: 50%; background: var(--border-strong); }
+.lrn-dots i.past { background: color-mix(in srgb, var(--accent) 40%, transparent); }
+.lrn-dots i.on { width: 22px; border-radius: 99px; background: var(--accent); }
+.lrn-text { font-size: 1.05rem; line-height: 1.5; margin: 0 0 14px; min-height: 3em; }
+.lrn-task { font-weight: 800; min-height: 0; }
+.lrn-sea { margin: 0 auto 12px; max-width: 440px; }
+.lrn-grid { margin: 0 auto; }
+.lrn-grid.lrn-small { max-width: calc(var(--lab) + var(--lrn-cols) * 54px); }
+.lrn-grid .cell.lrn-l { border-left: 1px solid var(--grid-line); }
+.lrn-grid .cell.lrn-t { border-top: 1px solid var(--grid-line); }
+.lrn-grid .cell.lrn-tl { border-top-left-radius: 8px; }
+.lrn-grid .cell.lrn-tr { border-top-right-radius: 8px; }
+.lrn-grid .cell.lrn-bl { border-bottom-left-radius: 8px; }
+.lrn-grid .cell.lrn-br { border-bottom-right-radius: 8px; }
+.lrn-grid button.cell { padding: 0; }
+.lrn-grid .cell.lrn-tone { background: color-mix(in srgb, var(--accent) 24%, var(--sea)); }
+/* The frames sit above the ships (z-index 3), so a cell under one of your ships shows them too */
+.lrn-grid .cell.lrn-hl::before, .lrn-grid .cell.lrn-ok::before, .lrn-grid .cell.lrn-no::before { content: ''; position: absolute; inset: 0; z-index: 3; border: 3px solid var(--gold); border-radius: inherit; pointer-events: none; }
+.lrn-grid .cell.lrn-ok { background: color-mix(in srgb, var(--good) 30%, var(--sea)); }
+.lrn-grid .cell.lrn-ok::before { border-color: var(--good); background: color-mix(in srgb, var(--good) 22%, transparent); }
+.lrn-grid .cell.lrn-no { background: color-mix(in srgb, var(--hit) 30%, var(--sea)); }
+.lrn-grid .cell.lrn-no::before { border-color: var(--hit); background: color-mix(in srgb, var(--hit) 22%, transparent); }
+.lrn-num { position: absolute; inset: 0; z-index: 3; display: grid; place-items: center; font-weight: 800; font-size: clamp(12px, 4vw, 17px); color: var(--text); font-variant-numeric: tabular-nums; pointer-events: none; }
+.lrn-fleet { display: flex; align-items: center; justify-content: center; flex-wrap: wrap; gap: 6px 10px; margin: -4px 0 10px; font-size: 13px; color: var(--muted); }
+.lrn-feedback { min-height: 1.4em; margin: 0 0 10px; text-align: center; font-weight: 700; line-height: 1.4; }
+.lrn-feedback.ok { color: var(--good); }
+.lrn-feedback.bad { color: var(--danger); }
+.lrn-tools { display: flex; justify-content: center; margin-bottom: 8px; }
+.lrn-nav { display: flex; justify-content: space-between; gap: 10px; max-width: 440px; margin: 0 auto; }
+@media (prefers-reduced-motion: reduce) { .lrn { animation: none; } }

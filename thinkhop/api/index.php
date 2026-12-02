@@ -51,6 +51,43 @@ const REPORT_REASONS = ['wrong_answer', 'unclear', 'graphics', 'translation', 'o
 const REPORT_CLOSINGS = ['resolved', 'not_error', 'duplicate', 'cannot_reproduce', 'wont_fix'];
 const REPORT_REWARD = 50;
 const REPORTS_PER_DAY = 20;
+// The most a right answer can give (points() in engine.js): base 100 + d × 30 with d at most 9.99 (MAX_D), plus up to
+// half of it for speed and half for the streak, rounded to 5 → 2 × 399.7 = 799.4 → 800
+const MAX_ANSWER_POINTS = 800;
+// The points one account can add in a UTC day: 1000 right answers, all at the maximum. No person plays that much in a
+// day (a level has 5 questions); it only stops forged games from filling the wallet without end
+const POINTS_PER_DAY = 1000 * MAX_ANSWER_POINTS;
+
+/** Fields of a question that are always numbers (engine.js, puzzles.js): the admin panel draws them into its pictures. */
+const REPORT_NUMBERS = ['d', 'answer', 'limit', 'result',
+    'gearsData.count', 'gearsData.teeth.*', 'gearsData.startIdx', 'gearsData.targetIdx', 'gearsData.turns',
+    'lasersData.size', 'lasersData.startX', 'lasersData.startY', 'lasersData.path.*.*',
+    'mobilesData.beams.*.x', 'mobilesData.beams.*.y', 'mobilesData.beams.*.dL', 'mobilesData.beams.*.dR',
+    'origamiData.size', 'origamiData.punch.*.*', 'origamiData.finalBounds.*', 'origamiData.stepBounds.*.sx', 'origamiData.stepBounds.*.sy',
+    'origamiData.stepBounds.*.bBefore.*', 'origamiData.stepBounds.*.bAfter.*', 'pipesData.connections.*.h'];
+
+/** True when some text (or key) of a reported question could open an HTML tag: "<" before a letter, "/", "!" or "?". */
+function has_markup($v): bool
+{
+    if (is_string($v)) return (bool)preg_match('/<[A-Za-z\/!?]/', $v);
+    if (!is_array($v)) return false;
+    foreach ($v as $k => $x) {
+        if (has_markup((string)$k) || has_markup($x)) return true;
+    }
+    return false;
+}
+
+/** True when every field at $path (keys, "*" for every item) is a number, or is not there at all. */
+function numbers_at($v, array $path): bool
+{
+    if (!$path) return is_int($v) || is_float($v);
+    if (!is_array($v)) return true;
+    $k = array_shift($path);
+    foreach ($k === '*' ? array_keys($v) : (array_key_exists($k, $v) ? [$k] : []) as $key) {
+        if (!numbers_at($v[$key], $path)) return false;
+    }
+    return true;
+}
 
 function validate_password(string $pw): void
 {
@@ -106,6 +143,16 @@ function signed_in(int $uid): void
     send_json(['ok' => true, 'user' => public_user(user_row($uid)), 'csrf' => $csrf]);
 }
 
+/**
+ * The daily challenge can be sent (and its ranking read) only for the challenge of these days. The device names the day
+ * in its own time zone (dayText in engine.js), which is yesterday, today or tomorrow in UTC: from UTC−12 to UTC+14.
+ * Without tomorrow, players in Italy could not send the challenge they play between midnight and 1 (2 in summer).
+ */
+function daily_day_ok(string $day): bool
+{
+    return in_array($day, [gmdate('Y-m-d', time() - 86400), gmdate('Y-m-d'), gmdate('Y-m-d', time() + 86400)], true);
+}
+
 /** Checks one game sent by the device; null when it makes no sense. */
 function clean_game(array $g): ?array
 {
@@ -119,8 +166,11 @@ function clean_game(array $g): ?array
     $total = (int)($g['total'] ?? 0);
     $correct = (int)($g['correct'] ?? 0);
     if ($total < 1 || $total > 1000 || $correct < 0 || $correct > $total) return null;
-    // The daily challenge feeds the public ranking: 10 questions can't earn more than this
-    if ($mode === 'daily' && ($total !== 10 || (int)($g['score'] ?? 0) > 10000)) return null;
+    // No question gives more than MAX_ANSWER_POINTS, and only a right answer gives points
+    if ((int)($g['score'] ?? 0) > $correct * MAX_ANSWER_POINTS) return null;
+    // The daily challenge feeds the public ranking: only the challenge of these days, 10 questions, and at least
+    // 2 seconds for each (nobody reads and answers faster)
+    if ($mode === 'daily' && (!daily_day_ok($day) || $total !== 10 || (int)($g['seconds'] ?? 0) < $total * 2)) return null;
     $cats = [];
     foreach ((array)($g['cats'] ?? []) as $k => $v) {
         if (!is_string($k) || !preg_match('/^[a-z]{1,12}$/', $k) || !is_array($v) || count($cats) >= 50) continue;
@@ -282,11 +332,13 @@ switch ($r) {
         $st->execute([$email]);
         $row = $st->fetch();
         $hash = password_hash($pw, PASSWORD_DEFAULT);
-        if (!$row) send_verification(user_row(new_user($name, $username, $email, $hash, null)), mail_lang($b));
+        // The link carries the name and password of this sign-up: they become the account's only if this link confirms it
+        if (!$row) send_verification(user_row(new_user($name, $username, $email, $hash, null)), mail_lang($b), $name, $hash);
         elseif (empty($row['email_verified_at']) && $row['status'] === 'active' && !too_many_attempts('verify_mail', 3, 60)) {
-            // Whoever never confirmed the address gets the link again; whoever did just signs in
+            // Whoever never confirmed the address gets a link again, with the password typed now (not the first sign-up's);
+            // whoever did just signs in
             record_attempt('verify_mail');
-            send_verification($row, mail_lang($b));
+            send_verification($row, mail_lang($b), $name, $hash);
         }
         send_json(['ok' => true, 'checkEmail' => true]);
 
@@ -306,7 +358,8 @@ switch ($r) {
             fail('bad_credentials', 401);
         }
         if ($row['status'] !== 'active') fail('disabled', 403);
-        clear_attempts('login');
+        // The failed attempts are not cleared here: otherwise signing into one's own account between guesses
+        // would reset the counter, and the limit above would never stop anyone
         if (password_needs_rehash($row['password_hash'], PASSWORD_DEFAULT)) db()->prepare('UPDATE ' . t('users') . ' SET password_hash = ? WHERE id = ?')->execute([password_hash($pw, PASSWORD_DEFAULT), $row['id']]);
         signed_in((int)$row['id']);
 
@@ -324,7 +377,7 @@ switch ($r) {
         if (!empty($u['email_verified_at'])) send_json(['ok' => true, 'user' => public_user(user_row((int)$u['id']))]);
         if (too_many_attempts('verify_mail', 3, 60)) fail('rate_limited', 429);
         record_attempt('verify_mail');
-        send_verification(user_row((int)$u['id']), mail_lang(body()));
+        send_verification(user_row((int)$u['id']), mail_lang(body()), null, null); // no new password: the account keeps its own
         send_json(['ok' => true]);
 
     case 'auth.verify':
@@ -332,15 +385,23 @@ switch ($r) {
         only('POST');
         if (too_many_attempts('verify', 20, 15)) fail('rate_limited', 429);
         $token = (string)(body()['token'] ?? '');
-        $st = db()->prepare('SELECT user_id FROM ' . t('email_tokens') . ' WHERE token_hash = ? AND expires_at > ?');
+        $st = db()->prepare('SELECT user_id, name, password_hash FROM ' . t('email_tokens') . ' WHERE token_hash = ? AND expires_at > ?');
         $st->execute([hash('sha256', $token), now_utc()]);
-        $uid = (int)$st->fetchColumn();
+        $tok = $st->fetch();
+        $uid = $tok ? (int)$tok['user_id'] : 0;
         if (!$uid) {
             record_attempt('verify');
             fail('token_invalid', 410);
         }
+        if (empty(user_row($uid)['email_verified_at']) && !empty($tok['password_hash'])) {
+            // The first confirmation: the account takes the name and password of the sign-up this link was sent for.
+            // Whoever registered this address earlier without being able to read its email loses the account.
+            db()->prepare('UPDATE ' . t('users') . ' SET password_hash = ?, name = COALESCE(?, name) WHERE id = ?')->execute([$tok['password_hash'], $tok['name'], $uid]);
+        }
         db()->prepare('UPDATE ' . t('users') . ' SET email_verified_at = COALESCE(email_verified_at, ?) WHERE id = ?')->execute([now_utc(), $uid]);
         db()->prepare('DELETE FROM ' . t('email_tokens') . ' WHERE user_id = ?')->execute([$uid]);
+        // Every older session is signed out: only the device that opened the link stays signed in
+        db()->prepare('DELETE FROM ' . t('auth_tokens') . ' WHERE user_id = ?')->execute([$uid]);
         if (user_row($uid)['status'] !== 'active') fail('disabled', 403);
         signed_in($uid); // a magic link: it also signs in on the device that opened it
 
@@ -424,6 +485,8 @@ switch ($r) {
         $b = body();
         $day = (string)($b['day'] ?? '');
         if (!preg_match('/^\d{4}-\d{2}-\d{2}$/', $day)) fail('bad_request', 422);
+        // Only the challenge of these days: the old rankings are not for browsing (see daily_day_ok)
+        if (!daily_day_ok($day)) fail('bad_request', 422);
         $u = current_user();
         $me = $u ? (int)$u['id'] : 0;
         $friendsOnly = ($b['scope'] ?? '') === 'friends';
@@ -557,10 +620,19 @@ switch ($r) {
         $u = writer();
         $b = body();
         $row = user_row($u['id']);
-        if ($row['password_hash'] !== '' && !password_verify((string)($b['current'] ?? ''), $row['password_hash'])) fail('bad_password', 422);
+        if ($row['password_hash'] !== '') {
+            // A stolen session must not be able to guess the current password at will
+            if (too_many_attempts('password', 10, 15)) fail('rate_limited', 429);
+            if (!password_verify((string)($b['current'] ?? ''), $row['password_hash'])) {
+                record_attempt('password');
+                fail('bad_password', 422);
+            }
+        }
         $pw = (string)($b['password'] ?? '');
         validate_password($pw);
         db()->prepare('UPDATE ' . t('users') . ' SET password_hash = ? WHERE id = ?')->execute([password_hash($pw, PASSWORD_DEFAULT), $u['id']]);
+        // A new password signs out every other device: only this session stays
+        db()->prepare('DELETE FROM ' . t('auth_tokens') . ' WHERE user_id = ? AND token_hash <> ?')->execute([$u['id'], hash('sha256', (string)($_COOKIE[AUTH_COOKIE] ?? ''))]);
         send_json(['ok' => true, 'user' => public_user(user_row($u['id']))]);
 
     case 'auth.delete':
@@ -583,6 +655,13 @@ switch ($r) {
         $q = $b['question'] ?? null;
         $json = is_array($q) ? json_encode($q, JSON_UNESCAPED_UNICODE) : '';
         if (!$json || strlen($json) > 60000 || !isset($q['pid'], $q['cat'], $q['options'], $q['answer'])) fail('bad_request', 422);
+        // A question is made by the engine: its texts never hold markup and the fields drawn into the pictures are numbers.
+        // Anything else was forged to attack the admin panel, which draws the copy. Not every "<" or ">": the scales
+        // write "🍒  >  🧀", and with a space after it a "<" can't open a tag anyway.
+        if (has_markup($q)) fail('bad_request', 422);
+        foreach (REPORT_NUMBERS as $path) {
+            if (!numbers_at($q, explode('.', $path))) fail('bad_request', 422);
+        }
         $pid = mb_substr((string)$q['pid'], 0, 60);
         $sig = mb_substr((string)($q['sig'] ?? ''), 0, 80) ?: hash('sha256', $json);
         $st = db()->prepare('SELECT COUNT(*) FROM ' . t('reports') . ' WHERE user_id = ? AND created_at > ?');
@@ -614,12 +693,33 @@ switch ($r) {
         $u = writer();
         $b = body();
         $ins = db()->prepare('INSERT IGNORE INTO ' . t('games') . ' (user_id, uid, mode, stage, stars, score, spent, correct, total, seconds, cats, day, played_at) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)');
-        foreach (array_slice((array)($b['games'] ?? []), 0, 500) as $g) {
-            $c = is_array($g) ? clean_game($g) : null;
-            if (!$c) continue;
-            $ins->execute([$u['id'], $c['uid'], $c['mode'], $c['stage'], $c['stars'], $c['score'], $c['spent'], $c['correct'], $c['total'], $c['seconds'], $c['cats'], $c['day'], now_utc()]);
-            if ($ins->rowCount()) notify_overtaken(user_row((int)$u['id']), $c);
+        $added = [];
+        // At most POINTS_PER_DAY a UTC day: past it, the games are still kept, with only the points left for the day.
+        // The user row is locked, so two syncs at once can't both use the same room.
+        db()->beginTransaction();
+        try {
+            $lock = db()->prepare('SELECT id FROM ' . t('users') . ' WHERE id = ? FOR UPDATE');
+            $lock->execute([$u['id']]);
+            $lock->fetchColumn();
+            $st = db()->prepare('SELECT COALESCE(SUM(score), 0) FROM ' . t('games') . ' WHERE user_id = ? AND played_at >= ?');
+            $st->execute([$u['id'], gmdate('Y-m-d 00:00:00')]);
+            $room = max(0, POINTS_PER_DAY - (int)$st->fetchColumn());
+            foreach (array_slice((array)($b['games'] ?? []), 0, 500) as $g) {
+                $c = is_array($g) ? clean_game($g) : null;
+                if (!$c) continue;
+                $c['score'] = min($c['score'], $room);
+                $ins->execute([$u['id'], $c['uid'], $c['mode'], $c['stage'], $c['stars'], $c['score'], $c['spent'], $c['correct'], $c['total'], $c['seconds'], $c['cats'], $c['day'], now_utc()]);
+                if ($ins->rowCount()) {
+                    $room -= $c['score'];
+                    $added[] = $c;
+                }
+            }
+            db()->commit();
+        } catch (Throwable $e) {
+            if (db()->inTransaction()) db()->rollBack();
+            throw $e;
         }
+        foreach ($added as $c) notify_overtaken(user_row((int)$u['id']), $c);
         send_json(['ok' => true, 'games' => user_games($u['id']), 'user' => public_user(user_row((int)$u['id']))]);
 
     // ======================================================== admin panel

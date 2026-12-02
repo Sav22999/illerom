@@ -126,7 +126,7 @@ public class MainActivity extends Activity {
         }
     }
 
-    /** Back key handling. */
+    /** Back closes what is open in the game first (window.onAndroidBack); at the lobby it leaves the app. */
     private void setupBack() {
         if (Build.VERSION.SDK_INT >= 33) {
             getOnBackInvokedDispatcher().registerOnBackInvokedCallback(android.window.OnBackInvokedDispatcher.PRIORITY_DEFAULT, this::goBack);
@@ -134,8 +134,11 @@ public class MainActivity extends Activity {
     }
 
     private void goBack() {
-        if (web.canGoBack()) web.goBack();
-        else moveTaskToBack(true);
+        web.evaluateJavascript("window.onAndroidBack ? window.onAndroidBack() === true : false", handled -> {
+            if ("true".equals(handled)) return;
+            if (web.canGoBack()) web.goBack();
+            else moveTaskToBack(true);
+        });
     }
 
     /** Android 12 and older only: from 13 the callback in setupBack() handles keys and gestures. */

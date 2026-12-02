@@ -73,6 +73,7 @@ function translations_it(): array
         'This email is already used by another account.' => 'Questa email è già usata da un altro account.',
         'To create the account you must accept the privacy policy.' => 'Per creare l’account devi accettare l’informativa sulla privacy.',
         'Today’s challenge is already done: come back tomorrow.' => 'La sfida di oggi è già fatta: torna domani.',
+        'This question is in an exam or daily challenge you have not finished: finish it first.' => 'Questa domanda fa parte di un esame o della sfida del giorno ancora in corso: riprova quando avrai finito.',
         'Too many attempts: try again in a few minutes.' => 'Troppi tentativi: riprova tra qualche minuto.',
         'Too many sign-ups from this network: try again later.' => 'Troppe registrazioni da questa rete: riprova più tardi.',
         'Unsupported Content-Type.' => 'Content-Type non supportato.',

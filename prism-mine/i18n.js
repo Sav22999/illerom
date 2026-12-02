@@ -1357,6 +1357,48 @@ Object.assign(translations.de, {
     "random_desc": "Duelliere jemanden, der {language} spricht. Mittlere Stufe, 1 Minute pro Zug."
 });
 
+// Texts of GameKit's modes in Prism Mine (the rest is in ../gamekit/kit-i18n.js)
+Object.assign(translations.en, {
+    "round": "Round",
+    "training": "Training",
+    "survival_text": "One mine after another, each one harder: bigger, with more gems. Giving up, or a third wrong answer in a mine, ends the run.",
+    "survival_out": "Third wrong answer: the run ends here.",
+    "survival_leave_title": "Leave the run?",
+    "survival_leave_text": "Survival ends here, with the mines you have solved."
+});
+Object.assign(translations.it, {
+    "round": "Round",
+    "training": "Allenamento",
+    "survival_text": "Una miniera dopo l'altra, ognuna più difficile: più grande, con più gemme. Arrendersi, o una terza risposta sbagliata in una miniera, chiude la corsa.",
+    "survival_out": "Terza risposta sbagliata: la corsa finisce qui.",
+    "survival_leave_title": "Lasciare la corsa?",
+    "survival_leave_text": "La Sopravvivenza finisce qui, con le miniere che hai risolto."
+});
+Object.assign(translations.es, {
+    "round": "Ronda",
+    "training": "Entrenamiento",
+    "survival_text": "Una mina tras otra, cada una más difícil: más grande, con más gemas. Rendirte, o una tercera respuesta incorrecta en una mina, termina la carrera.",
+    "survival_out": "Tercera respuesta incorrecta: la carrera termina aquí.",
+    "survival_leave_title": "¿Dejar la carrera?",
+    "survival_leave_text": "La Supervivencia termina aquí, con las minas que has resuelto."
+});
+Object.assign(translations.fr, {
+    "round": "Manche",
+    "training": "Entraînement",
+    "survival_text": "Une mine après l’autre, chacune plus difficile : plus grande, avec plus de gemmes. Abandonner, ou une troisième mauvaise réponse dans une mine, arrête la course.",
+    "survival_out": "Troisième mauvaise réponse : la course s’arrête ici.",
+    "survival_leave_title": "Quitter la course ?",
+    "survival_leave_text": "La Survie s’arrête ici, avec les mines que tu as résolues."
+});
+Object.assign(translations.de, {
+    "round": "Runde",
+    "training": "Training",
+    "survival_text": "Eine Mine nach der anderen, jede schwerer: größer, mit mehr Edelsteinen. Aufgeben oder eine dritte falsche Antwort in einer Mine beendet den Lauf.",
+    "survival_out": "Dritte falsche Antwort: Der Lauf endet hier.",
+    "survival_leave_title": "Lauf verlassen?",
+    "survival_leave_text": "Das Überleben endet hier, mit den Minen, die du gelöst hast."
+});
+
 const LANGS = ['en', 'it', 'es', 'fr', 'de'];
 let currentLang = 'en';
 

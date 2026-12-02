@@ -93,6 +93,8 @@ function schema_statements(string $p): array
         "CREATE TABLE IF NOT EXISTS `{$p}email_tokens` (
             `token_hash` CHAR(64) NOT NULL PRIMARY KEY,
             `user_id` INT UNSIGNED NOT NULL,
+            `name` VARCHAR(80) NULL,
+            `password_hash` VARCHAR(255) NULL,
             `created_at` DATETIME NOT NULL,
             `expires_at` DATETIME NOT NULL,
             KEY `ix_user` (`user_id`),
@@ -163,6 +165,8 @@ function schema_statements(string $p): array
  * Upgrades a database created by an older version (every step is idempotent).
  *  v2: public usernames and "follow" instead of mutual friendships (each friendship becomes two follows)
  *  v3: user activity history table with undo support
+ *  v4: confirmed email addresses (users.email_verified_at, email_tokens)
+ *  v5: name and password of the registration in each sign-up link (email_tokens.name, email_tokens.password_hash)
  */
 function migrate_schema(PDO $pdo, string $p, int $from): void
 {
@@ -214,6 +218,12 @@ function migrate_schema(PDO $pdo, string $p, int $from): void
                 CONSTRAINT `fk_{$p}hist_user` FOREIGN KEY (`user_id`) REFERENCES `{$p}users` (`id`) ON DELETE CASCADE
             ) $e");
         }
+    }
+    if ($from < 5) {
+        // Each sign-up link carries the name and password of its own registration: auth.verify applies them
+        $cols = array_column($pdo->query("SHOW COLUMNS FROM `{$p}email_tokens`")->fetchAll(), 'Field');
+        if (!in_array('name', $cols, true)) $pdo->exec("ALTER TABLE `{$p}email_tokens` ADD COLUMN `name` VARCHAR(80) NULL AFTER `user_id`");
+        if (!in_array('password_hash', $cols, true)) $pdo->exec("ALTER TABLE `{$p}email_tokens` ADD COLUMN `password_hash` VARCHAR(255) NULL AFTER `name`");
     }
 }
 

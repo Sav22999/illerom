@@ -1,6 +1,7 @@
 <?php
 $description = 'LetterHop – the free word ladder game: go from one word to another changing one letter at a time. Three levels, five languages, works offline. No sign-up.';
-$v = '1.0.7';
+$v = '1.1.0';
+require dirname(__DIR__) . '/gamekit/boot.php';
 ?>
 <!DOCTYPE html>
 <html lang="en">
@@ -54,6 +55,7 @@ $v = '1.0.7';
     <link rel="icon" href="icons/favicon-32.png" sizes="32x32" type="image/png">
     <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
     <link rel="manifest" href="manifest.webmanifest">
+    <?php gamekit_head(); ?>
     <link rel="stylesheet" href="style.css?v=<?= $v ?>">
     <script>try {
             var t = JSON.parse(localStorage.getItem('letterhop.theme'));
@@ -67,6 +69,7 @@ $v = '1.0.7';
 </div>
 <div id="toast" class="toast" role="status" aria-live="polite"></div>
 <script src="i18n.js?v=<?= $v ?>" defer></script>
+<?php gamekit_scripts(__DIR__); ?>
 <script src="releases.js?v=<?= $v ?>" defer></script>
 <script src="engine.js?v=<?= $v ?>" defer></script>
 <script src="game.js?v=<?= $v ?>" defer></script>

@@ -61,7 +61,13 @@ function fcm_access_token(array $account): ?string
         error_log('[fcm] no access token: ' . json_encode($res['error'] ?? $res));
         return null;
     }
-    if (@file_put_contents($cache, json_encode(['token' => $res['access_token'], 'exp' => $now + (int)($res['expires_in'] ?? 3600)]), LOCK_EX)) @chmod($cache, 0600);
+    // The token is written to a new file that tempnam() creates readable only by us (0600), then moved over the old one:
+    // it is never readable by other users of the server, not even for an instant, and a planted symlink is replaced, not followed
+    $tmp = @tempnam(dirname($cache), 'fcm');
+    if ($tmp !== false) {
+        @chmod($tmp, 0600);
+        if (@file_put_contents($tmp, json_encode(['token' => $res['access_token'], 'exp' => $now + (int)($res['expires_in'] ?? 3600)])) === false || !@rename($tmp, $cache)) @unlink($tmp);
+    }
     return $res['access_token'];
 }
 

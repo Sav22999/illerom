@@ -1,0 +1,86 @@
+{
+  "chess": {
+    "name": "Chess", "url": "illerom.eu/chess", "tagline": "Real chess, a computer that grows with you, and lessons that make you better.",
+    "colors": { "bg1": "#F1FAF4", "bg2": "#CDEBD8", "dot": "rgb(30 158 94 / .16)", "glow": "#BFE6CF", "title": "#0F5A35", "subc": "#3F5A4B", "deep": "#14774A" },
+    "shots": [
+      { "raw": "1-home", "title": "Play your way", "sub": "Online with friends, on one device, or against the computer." },
+      { "raw": "3-play", "title": "Real chess", "sub": "300 levels: the computer gets a little stronger each time." },
+      { "raw": "4-summary", "title": "Earn your stars", "sub": "Experience, coins and ranks, from Beginner to Legendary." },
+      { "raw": "5-more", "title": "Learn the tricks", "sub": "Forks, pins, skewers and first mates, one move at a time." },
+      { "raw": "2-levels", "title": "300 levels", "sub": "Plus a daily game, the same for everyone, and Survival." }
+    ],
+    "facts": ["Free", "No ads", "Optional account", "5 languages"]
+  },
+  "sudoku": {
+    "name": "Sudoku", "url": "illerom.eu/sudoku", "tagline": "The classic number puzzle, with levels, daily grids and lessons.",
+    "colors": { "bg1": "#F2F6FF", "bg2": "#CFDDFB", "dot": "rgb(37 99 235 / .14)", "glow": "#C3D6FB", "title": "#163A8F", "subc": "#3E4C6B", "deep": "#1D4ED8" },
+    "shots": [
+      { "raw": "3-play", "title": "Classic Sudoku", "sub": "Pencil notes, checks and tips that explain why." },
+      { "raw": "2-levels", "title": "300 levels", "sub": "From very easy to nightmare, never the same grid twice." },
+      { "raw": "4-summary", "title": "Earn your stars", "sub": "Experience, coins and ranks, from Beginner to Legendary." },
+      { "raw": "5-more", "title": "Learn to solve", "sub": "Eight short lessons, from the rules to locked candidates." },
+      { "raw": "1-home", "title": "Every day a new grid", "sub": "The daily challenge, Survival, badges and friends." }
+    ],
+    "facts": ["Free", "No ads", "Works offline", "5 languages"]
+  },
+  "prism-mine": {
+    "name": "Prism Mine", "url": "illerom.eu/prism-mine", "tagline": "Send light into the dark mine and find where the gems are hiding.",
+    "colors": { "bg1": "#FFF7EA", "bg2": "#FBE1B6", "dot": "rgb(194 120 20 / .15)", "glow": "#F8D9A4", "title": "#7A3F06", "subc": "#6B5236", "deep": "#B4660C" },
+    "shots": [
+      { "raw": "3-play", "title": "Follow the light", "sub": "Fire beams, read where and in which colour they come out." },
+      { "raw": "5-more", "title": "Learn to reason", "sub": "Nine lessons on bounces, colours and clever probes." },
+      { "raw": "2-levels", "title": "300 mines", "sub": "Bigger boards and trickier gems as you climb." },
+      { "raw": "4-summary", "title": "Earn your stars", "sub": "Fewer beams, more stars, coins and experience." },
+      { "raw": "1-home", "title": "A mine every day", "sub": "The daily mine, Survival, online duels and friends." }
+    ],
+    "facts": ["Free", "No ads", "Optional account", "5 languages"]
+  },
+  "letterhop": {
+    "name": "LetterHop", "url": "illerom.eu/letterhop", "tagline": "From one word to another, changing one letter at a time.",
+    "colors": { "bg1": "#FFF4EC", "bg2": "#FCD9C2", "dot": "rgb(232 89 12 / .14)", "glow": "#FBCFB1", "title": "#8A2E00", "subc": "#6B4A39", "deep": "#C2410C" },
+    "shots": [
+      { "raw": "3-play", "title": "Hop to the word", "sub": "Change one letter at a time: the shortest chain wins." },
+      { "raw": "2-levels", "title": "300 levels", "sub": "Longer words and longer chains, step by step." },
+      { "raw": "4-summary", "title": "Earn your stars", "sub": "Experience, coins and ranks, from Beginner to Legendary." },
+      { "raw": "5-more", "title": "Today’s ladder", "sub": "The same challenge for everyone, with a ranking." },
+      { "raw": "1-home", "title": "Play your way", "sub": "Levels, daily challenge, Survival, badges and friends." }
+    ],
+    "facts": ["Free", "No ads", "Works offline", "5 languages"]
+  },
+  "sea-battle": {
+    "name": "Sea Battle", "url": "illerom.eu/sea-battle", "tagline": "Hide your fleet, hunt down theirs: online, on one device, or against the computer.",
+    "colors": { "bg1": "#EEF9F8", "bg2": "#C6E9E5", "dot": "rgb(14 140 131 / .15)", "glow": "#B6E2DD", "title": "#0B4F4A", "subc": "#3C5856", "deep": "#0E7A72" },
+    "shots": [
+      { "raw": "3-play", "title": "Command your fleet", "sub": "Place your ships, then hunt the enemy fleet down." },
+      { "raw": "5-more", "title": "Learn the tactics", "sub": "Ten lessons: parity, probability and smart hunting." },
+      { "raw": "2-levels", "title": "300 battles", "sub": "A sharper admiral at every level." },
+      { "raw": "4-summary", "title": "Earn your stars", "sub": "Experience, coins and ranks, from Beginner to Legendary." },
+      { "raw": "1-home", "title": "Play your way", "sub": "Online duels, daily battle, Survival and friends." }
+    ],
+    "facts": ["Free", "No ads", "Optional account", "5 languages"]
+  },
+  "connect-four": {
+    "name": "Connect Four", "url": "illerom.eu/connect-four", "tagline": "Line up four discs before your opponent does.",
+    "colors": { "bg1": "#FDF2FE", "bg2": "#F3D3F8", "dot": "rgb(217 70 239 / .14)", "glow": "#EFC4F6", "title": "#6B1A7A", "subc": "#5B4361", "deep": "#A21CAF" },
+    "shots": [
+      { "raw": "3-play", "title": "Four in a row", "sub": "Against a computer that thinks further every level." },
+      { "raw": "2-levels", "title": "300 levels", "sub": "From a friendly computer to a real master." },
+      { "raw": "4-summary", "title": "Earn your stars", "sub": "Experience, coins and ranks, from Beginner to Legendary." },
+      { "raw": "5-more", "title": "Daily challenge", "sub": "The same game for everyone, with a ranking." },
+      { "raw": "1-home", "title": "Play your way", "sub": "Online with friends, on one device, or Survival." }
+    ],
+    "facts": ["Free", "No ads", "Optional account", "5 languages"]
+  },
+  "faceguess": {
+    "name": "FaceGuess", "url": "illerom.eu/faceguess", "tagline": "Ask the right questions and guess the hidden face first.",
+    "colors": { "bg1": "#F4F2FF", "bg2": "#DCD6FC", "dot": "rgb(108 92 231 / .15)", "glow": "#D2CAFB", "title": "#33278C", "subc": "#4B4670", "deep": "#5B4BD6" },
+    "shots": [
+      { "raw": "3-play", "title": "Who is it?", "sub": "New faces every game: ask, flip, and guess first." },
+      { "raw": "4-summary", "title": "Beat the computer", "sub": "300 levels, from a careless guesser to a sharp detective." },
+      { "raw": "2-levels", "title": "300 levels", "sub": "More faces, more alike, a smarter opponent." },
+      { "raw": "5-more", "title": "Collect badges", "sub": "Ranks from Beginner to Legendary, badges and friends." },
+      { "raw": "1-home", "title": "Play your way", "sub": "Online with friends, face to face, or against the computer." }
+    ],
+    "facts": ["Free", "No ads", "Optional account", "5 languages"]
+  }
+}

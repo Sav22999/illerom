@@ -1,6 +1,7 @@
 <?php
 $description = 'Sudoku – the classic number puzzle, free in the browser. Four difficulty levels, pencil notes, tips that explain the next move, cell check. No sign-up.';
-$v = '2.1.3';
+$v = '2.2.0';
+require dirname(__DIR__) . '/gamekit/boot.php';
 ?>
 <!DOCTYPE html>
 <html lang="en">
@@ -54,6 +55,7 @@ $v = '2.1.3';
     <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
     <link rel="manifest" href="manifest.webmanifest">
     <link rel="preload" href="fonts/nunito-latin.woff2" as="font" type="font/woff2" crossorigin>
+    <?php gamekit_head(); ?>
     <link rel="stylesheet" href="style.css?v=<?= $v ?>">
     <script>try {
             var t = JSON.parse(localStorage.getItem('sudoku.theme'));
@@ -67,8 +69,10 @@ $v = '2.1.3';
 </div>
 <div id="toast" class="toast" role="status" aria-live="polite"></div>
 <script src="i18n.js?v=<?= $v ?>" defer></script>
+<?php gamekit_scripts(__DIR__); ?>
 <script src="releases.js?v=<?= $v ?>" defer></script>
 <script src="engine.js?v=<?= $v ?>" defer></script>
+<script src="learn.js?v=<?= $v ?>" defer></script>
 <script src="game.js?v=<?= $v ?>" defer></script>
 </body>
 </html>
