@@ -1,0 +1,146 @@
+# The Android apps (<app>/android): signed APK and AAB, ready for Google Play.
+#
+#   by hand only (Actions › Android release › Run workflow), with the apps to build: "chess,sudoku" or "all"
+#
+# The keys never enter the repository. Each app reads four secrets of the repository (Settings › Secrets and variables ›
+# Actions), named after its folder in capitals with "_" for "-" (connect-four → CONNECT_FOUR):
+#   <APP>_KEYSTORE_BASE64    the .jks file in base64 (base64 -i chess-upload.jks | pbcopy)
+#   <APP>_KEYSTORE_PASSWORD  the password of the .jks
+#   <APP>_KEY_ALIAS          the alias of the upload key
+#   <APP>_KEY_PASSWORD       the password of the key
+# and, only for the apps with notifications, <APP>_GOOGLE_SERVICES_JSON (app/google-services.json in base64).
+# tools/android/secrets.sh asks for all of them on your Mac and stores them with gh, without showing them.
+#
+# The signed files are not public artifacts (this repository is public): they go into a DRAFT release
+# "android-<app>-v<version>", which only who can write to the repository sees. Publish nothing: download the .aab from
+# there and upload it to Play Console; delete the draft when done.
+name: Android release
+
+on:
+  workflow_dispatch:
+    inputs:
+      apps:
+        description: 'Apps to build (folder names, comma separated) or "all"'
+        required: true
+        default: chess,sudoku,prism-mine,letterhop,sea-battle,connect-four,faceguess
+
+permissions:
+  contents: read
+
+concurrency:
+  group: android-release
+  cancel-in-progress: false
+
+jobs:
+  # ------------------------------------------------------------------ which apps
+  plan:
+    runs-on: ubuntu-latest
+    outputs:
+      apps: ${{ steps.list.outputs.apps }}
+    steps:
+      - uses: actions/checkout@v5
+      - id: list
+        env:
+          WANTED: ${{ inputs.apps }}
+        run: |
+          # Only folders that really hold an Android project, whatever was typed
+          all=$(ls -d */android/app/build.gradle.kts | cut -d/ -f1)
+          if [ "$(echo "$WANTED" | tr -d ' ')" = "all" ]; then pick="$all"; else pick=$(echo "$WANTED" | tr ',' '\n' | tr -d ' ' | grep -Fx -f <(echo "$all") || true); fi
+          [ -n "$pick" ] || { echo "::error::No Android app among: $WANTED"; exit 1; }
+          echo "apps=$(echo "$pick" | jq -R . | jq -cs .)" >> "$GITHUB_OUTPUT"
+          echo "$pick"
+
+  # ------------------------------------------------------------------ build and sign
+  build:
+    needs: plan
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write   # the draft release
+    strategy:
+      fail-fast: false
+      matrix:
+        app: ${{ fromJSON(needs.plan.outputs.apps) }}
+    defaults:
+      run:
+        working-directory: ${{ matrix.app }}/android
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: '21'
+
+      - id: gradle
+        run: |
+          v=$(grep -o 'gradle-[0-9.]*-bin' gradle/wrapper/gradle-wrapper.properties | sed 's/gradle-//; s/-bin//')
+          echo "version=$v" >> "$GITHUB_OUTPUT"
+          echo "secret=$(echo '${{ matrix.app }}' | tr 'a-z-' 'A-Z_')" >> "$GITHUB_OUTPUT"
+
+      - uses: gradle/actions/setup-gradle@v5
+        with:
+          gradle-version: ${{ steps.gradle.outputs.version }}
+
+      # The key, only in the runner's temporary folder, deleted at the end of the job (see the last step)
+      - name: Signing key
+        env:
+          KEYSTORE_BASE64: ${{ secrets[format('{0}_KEYSTORE_BASE64', steps.gradle.outputs.secret)] }}
+          KEYSTORE_PASSWORD: ${{ secrets[format('{0}_KEYSTORE_PASSWORD', steps.gradle.outputs.secret)] }}
+          KEY_ALIAS: ${{ secrets[format('{0}_KEY_ALIAS', steps.gradle.outputs.secret)] }}
+          KEY_PASSWORD: ${{ secrets[format('{0}_KEY_PASSWORD', steps.gradle.outputs.secret)] }}
+          GOOGLE_SERVICES: ${{ secrets[format('{0}_GOOGLE_SERVICES_JSON', steps.gradle.outputs.secret)] }}
+          PREFIX: ${{ steps.gradle.outputs.secret }}
+        run: |
+          for v in KEYSTORE_BASE64 KEYSTORE_PASSWORD KEY_ALIAS KEY_PASSWORD; do
+            [ -n "${!v}" ] || { echo "::error::Missing secret ${PREFIX}_$v"; exit 1; }
+          done
+          umask 077
+          echo "$KEYSTORE_BASE64" | base64 -d > "$RUNNER_TEMP/upload.jks"
+          # Written with printf, never echoed to the log; keystore.properties is read by app/build.gradle.kts
+          printf 'storeFile=%s\nstorePassword=%s\nkeyAlias=%s\nkeyPassword=%s\n' "$RUNNER_TEMP/upload.jks" "$KEYSTORE_PASSWORD" "$KEY_ALIAS" "$KEY_PASSWORD" > keystore.properties
+          if [ -n "$GOOGLE_SERVICES" ]; then echo "$GOOGLE_SERVICES" | base64 -d > app/google-services.json; fi
+          keytool -list -keystore "$RUNNER_TEMP/upload.jks" -storepass:env KEYSTORE_PASSWORD -alias "$KEY_ALIAS" > /dev/null \
+            || { echo "::error::The keystore, its password or the alias of ${{ matrix.app }} is wrong"; exit 1; }
+
+      - name: Build
+        run: gradle --no-daemon assembleRelease bundleRelease
+
+      - name: Check the signatures and name the files
+        id: files
+        run: |
+          apk=$(ls app/build/outputs/apk/release/*.apk | head -1)
+          aab=$(ls app/build/outputs/bundle/release/*.aab | head -1)
+          case "$apk" in *unsigned*) echo "::error::The APK came out unsigned"; exit 1;; esac
+          bt=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)
+          "$bt/apksigner" verify --print-certs "$apk" | grep -m1 'certificate SHA-256'
+          jarsigner -verify "$aab" | grep -q 'jar verified' || { echo "::error::The AAB is not signed"; exit 1; }
+          name=$(grep -o 'versionName = "[^"]*"' app/build.gradle.kts | cut -d'"' -f2)
+          code=$(grep -o 'versionCode = [0-9]*' app/build.gradle.kts | grep -o '[0-9]*$')
+          out="$RUNNER_TEMP/out"; mkdir -p "$out"
+          cp "$apk" "$out/${{ matrix.app }}-$name-$code.apk"
+          cp "$aab" "$out/${{ matrix.app }}-$name-$code.aab"
+          echo "tag=android-${{ matrix.app }}-v$name" >> "$GITHUB_OUTPUT"
+          echo "title=${{ matrix.app }} $name ($code)" >> "$GITHUB_OUTPUT"
+          echo "out=$out" >> "$GITHUB_OUTPUT"
+
+      # A draft: not public, not a tag until published. The same version built again replaces its files.
+      - name: Draft release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ steps.files.outputs.tag }}
+          TITLE: ${{ steps.files.outputs.title }}
+          OUT: ${{ steps.files.outputs.out }}
+        run: |
+          if gh release view "$TAG" --repo "$GITHUB_REPOSITORY" > /dev/null 2>&1; then
+            [ "$(gh release view "$TAG" --repo "$GITHUB_REPOSITORY" --json isDraft -q .isDraft)" = "true" ] \
+              || { echo "::error::$TAG is already published: raise versionName/versionCode"; exit 1; }
+            gh release upload "$TAG" "$OUT"/* --clobber --repo "$GITHUB_REPOSITORY"
+          else
+            gh release create "$TAG" "$OUT"/* --draft --title "$TITLE" --target "$GITHUB_SHA" --repo "$GITHUB_REPOSITORY" \
+              --notes "Signed build of ${{ matrix.app }} for Google Play (commit $GITHUB_SHA). Draft: upload the .aab to Play Console, then delete this draft."
+          fi
+          echo "### ${{ matrix.app }}: draft release $TAG" >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Forget the key
+        if: always()
+        run: rm -f "$RUNNER_TEMP/upload.jks" keystore.properties app/google-services.json

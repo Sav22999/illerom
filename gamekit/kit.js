@@ -955,7 +955,7 @@ window.GameKit = (function () {
     async function googleButton(slot, onCredential, text) {
         if (!googleOn()) return;
         if (native && native.googleSignIn) {
-            const b = h('button.gk-btn.gk-google.gk-block', {
+            const b = h('button.gk-btn.gk-google.gk-block' + (isDark() ? '.gk-dark' : ''), { // Google's own colours, light or dark as its web button
                 type: 'button', onclick: async () => {
                     try {
                         const token = await busy(b, () => new Promise((resolve, reject) => {

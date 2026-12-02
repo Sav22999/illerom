@@ -989,6 +989,25 @@
         }
     });
 
+    /**
+     * The Android app's back button (it asks the page first): the kit's dialogs, the lessons, the game's own dialogs, then
+     * from a game back to the home (the game is kept). True when the press was used; false lets the app leave.
+     */
+    window.onAndroidBack = () => {
+        if (K.back()) return true;
+        if (window.SudokuLearn && window.SudokuLearn.isOpen()) return window.SudokuLearn.close(), true;
+        if (document.querySelector('.modal')) {
+            document.dispatchEvent(new KeyboardEvent('keydown', {key: 'Escape', bubbles: true}));
+            return true;
+        }
+        if (screen === 'game') {
+            save();
+            showHome();
+            return true;
+        }
+        return false;
+    };
+
     matchMedia('(prefers-color-scheme: dark)').addEventListener('change', applyTheme);
     window.addEventListener('beforeunload', save);
     applyTheme();

@@ -4271,3 +4271,19 @@ body.chat-open .chat-backdrop {
         display: none;
     }
 }
+
+/* GameKit (account, modes, levels, badges): its colours from the game's, in both themes (see gamekit/kit.css) */
+:root {
+    --surface: var(--bg-card);
+    --surface-2: var(--bg-card-hover);
+    --muted: var(--text-muted);
+    --line: rgba(255, 255, 255, 0.14);
+    --primary: var(--accent);
+    --on-primary: #fff;
+    --ok: var(--green);
+    --wrong: var(--red);
+}
+
+:root[data-theme="light"] {
+    --line: rgba(20, 50, 35, 0.18);
+}

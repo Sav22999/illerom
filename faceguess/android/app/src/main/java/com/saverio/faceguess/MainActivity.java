@@ -9,6 +9,7 @@ import android.graphics.Insets;
 import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
+import android.os.CancellationSignal;
 import android.view.View;
 import android.view.ViewGroup;
 import android.view.WindowInsets;
@@ -24,6 +25,18 @@ import android.webkit.WebSettings;
 import android.webkit.WebView;
 import android.webkit.WebViewClient;
 import android.widget.FrameLayout;
+
+import androidx.credentials.Credential;
+import androidx.credentials.CredentialManager;
+import androidx.credentials.CredentialManagerCallback;
+import androidx.credentials.CustomCredential;
+import androidx.credentials.GetCredentialRequest;
+import androidx.credentials.GetCredentialResponse;
+import androidx.credentials.exceptions.GetCredentialCancellationException;
+import androidx.credentials.exceptions.GetCredentialException;
+
+import com.google.android.libraries.identity.googleid.GetSignInWithGoogleOption;
+import com.google.android.libraries.identity.googleid.GoogleIdTokenCredential;
 
 import org.json.JSONObject;
 
@@ -65,11 +78,12 @@ public class MainActivity extends Activity {
         s.setMediaPlaybackRequiresUserGesture(false);
         s.setAllowFileAccess(false);
         s.setAllowContentAccess(false);
-        s.setUserAgentString(s.getUserAgentString() + " FaceGuessApp/Android");
+        s.setUserAgentString(s.getUserAgentString() + " FaceGuessApp/Android SavAccount");
         CookieManager.getInstance().setAcceptCookie(true);
         CookieManager.getInstance().setAcceptThirdPartyCookies(web, false);
 
         web.addJavascriptInterface(new ThemeBridge(), "AndroidTheme");
+        web.addJavascriptInterface(new GameKitBridge(), "GameKitAndroid");
         web.setWebViewClient(new AppClient());
         web.setWebChromeClient(new AppChrome());
 
@@ -207,6 +221,7 @@ public class MainActivity extends Activity {
         public boolean shouldOverrideUrlLoading(WebView view, WebResourceRequest request) {
             Uri u = moved(request.getUrl());
             if (isMovePage(u)) return false;
+            if (isSavAccount(u)) return false; // sign-in with SavAccount goes there and comes back
             if (isAppUrl(u)) {
                 String from = view.getUrl();
                 if (from != null && isMovePage(Uri.parse(from))) getSharedPreferences("illerom", MODE_PRIVATE).edit().putBoolean("moved", true).apply();
@@ -262,5 +277,64 @@ public class MainActivity extends Activity {
     protected void onDestroy() {
         web.destroy();
         super.onDestroy();
+    }
+
+    // ------------------------------------------------------------------ accounts (GameKit)
+
+    /** SavAccount: its sign-in page opens here and comes back to the game. */
+    private boolean isSavAccount(Uri u) {
+        return u != null && "https".equals(u.getScheme()) && "www.savaccount.eu".equalsIgnoreCase(u.getHost());
+    }
+
+    /** Calls window.GameKitNative.result(kind, value, error) in the page. */
+    private void sendResult(String kind, String value, String error) {
+        String js = "window.GameKitNative&&GameKitNative.result(" + JSONObject.quote(kind) + ","
+                + (value == null ? "null" : JSONObject.quote(value)) + ","
+                + (error == null ? "null" : JSONObject.quote(error)) + ")";
+        runOnUiThread(() -> web.evaluateJavascript(js, null));
+    }
+
+    /** "Continue with Google" with the system account picker: Google sign-in does not run inside a WebView. */
+    private void googleSignIn(String webClientId) {
+        String page = web.getUrl();
+        if (page == null || !isAppUrl(Uri.parse(page))) return; // only the game's own pages may ask
+        if (webClientId == null || webClientId.isEmpty()) { sendResult("google", null, "not configured"); return; }
+        // The ID token is issued for the web client: the server verifies it exactly as on the website
+        GetSignInWithGoogleOption option = new GetSignInWithGoogleOption.Builder(webClientId).build();
+        GetCredentialRequest request = new GetCredentialRequest.Builder().addCredentialOption(option).build();
+        CredentialManager.create(this).getCredentialAsync(this, request, new CancellationSignal(), this::runOnUiThread,
+                new CredentialManagerCallback<GetCredentialResponse, GetCredentialException>() {
+                    @Override
+                    public void onResult(GetCredentialResponse response) {
+                        Credential c = response.getCredential();
+                        if (c instanceof CustomCredential && GoogleIdTokenCredential.TYPE_GOOGLE_ID_TOKEN_CREDENTIAL.equals(c.getType())) {
+                            try {
+                                sendResult("google", GoogleIdTokenCredential.createFrom(c.getData()).getIdToken(), null);
+                            } catch (Exception e) {
+                                sendResult("google", null, "invalid credential");
+                            }
+                        } else {
+                            sendResult("google", null, "unexpected credential");
+                        }
+                    }
+
+                    @Override
+                    public void onError(GetCredentialException e) {
+                        // "[16] Account reauth failed" arrives right after an account is picked when this app (package + signing
+                        // SHA-1) is not an Android OAuth client in Google Cloud: not the user's doing
+                        String m = e.getMessage() == null ? "" : e.getMessage();
+                        if (m.contains("[16]") || m.toLowerCase(java.util.Locale.ROOT).contains("reauth")) sendResult("google", null, "error 16");
+                        else if (e instanceof GetCredentialCancellationException) sendResult("google", null, "cancelled");
+                        else sendResult("google", null, e.getClass().getSimpleName());
+                    }
+                });
+    }
+
+    /** window.GameKitAndroid, used by gamekit/kit.js (its methods run on a background thread). */
+    private class GameKitBridge {
+        @JavascriptInterface
+        public void googleSignIn(String webClientId) {
+            runOnUiThread(() -> MainActivity.this.googleSignIn(webClientId));
+        }
     }
 }

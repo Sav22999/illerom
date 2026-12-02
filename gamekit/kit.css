@@ -41,6 +41,7 @@
 .gk-stack { display: grid; gap: 8px; margin-top: 14px; }
 .gk-actions { display: flex; gap: 8px; justify-content: flex-end; margin-top: 18px; flex-wrap: wrap; }
 .gk-google { background: #fff; color: #1f1f1f; border: 1px solid #dadce0; }
+.gk-google.gk-dark { background: #131314; color: #e3e3e3; border-color: #8e918f; }
 .gk-g { display: inline-flex; }
 
 /* ---------- the panel of the home */

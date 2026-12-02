@@ -26,6 +26,7 @@ node_modules/
 
 # Android builds and keys
 android/keystore.properties
+/*/android/keystore.properties
 /*/android/**/*.jks
 /*/android/**/*.keystore
 /*/android/local.properties

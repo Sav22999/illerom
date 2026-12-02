@@ -19,8 +19,8 @@ android {
         applicationId = "com.saverio.seabattle"
         minSdk = 24
         targetSdk = 36
-        versionCode = 2
-        versionName = "1.0.1"
+        versionCode = 3
+        versionName = "1.1.0"
     }
 
     signingConfigs {
@@ -48,5 +48,9 @@ android {
 }
 
 dependencies {
-    // Standalone WebView game shell
+    // "Continue with Google" of the optional account through the system account picker (Credential Manager):
+    // Google sign-in does not run inside a WebView, so the app gets the ID token natively
+    implementation("androidx.credentials:credentials:1.5.0")
+    implementation("androidx.credentials:credentials-play-services-auth:1.5.0")
+    implementation("com.google.android.libraries.identity.googleid:googleid:1.1.1")
 }
