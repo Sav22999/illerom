@@ -44,7 +44,28 @@ const mimeDir = () => path.join(process.env.XDG_DATA_HOME || path.join(os.homedi
 
 const supported = () => true;
 const exists = (slug) => fs.existsSync(entryOf(slug));
-const tidy = async () => {};
+/**
+ * The icon an entry points to: a copy in HOME/icons named with the version of SavOffice (savdocuments-1.3.2.ico). Windows
+ * keeps the icons of its shortcuts by the path of the file: with the same name, a shortcut made again kept showing the old
+ * picture (the cut and stretched one of 1.3.1 and before). Each version has a name of its own, the older ones go away.
+ */
+const VER = app.getVersion();
+async function iconFor(slug, ext) {
+  const d = path.join(env.HOME, 'icons'), file = path.join(d, `${slug}-${VER}${ext}`);
+  await fsp.mkdir(d, { recursive: true });
+  if (!fs.existsSync(file)) await fsp.copyFile(iconOf(slug, ext), file).catch(() => {});
+  for (const n of await fsp.readdir(d).catch(() => [])) if ((n === slug + ext || (n.startsWith(slug + '-') && n.endsWith(ext) && /^\d/.test(n.slice(slug.length + 1)))) && n !== path.basename(file)) await fsp.rm(path.join(d, n), { force: true }).catch(() => {});
+  return fs.existsSync(file) ? file : iconOf(slug, ext);
+}
+/** Once after an update, on Windows: the icon cache of the system is told to read the icons again (SavOffice's own too). */
+const tidy = async () => {
+  if (!IS_WIN) return;
+  const mark = path.join(env.HOME, 'icons', 'version');
+  if ((await fsp.readFile(mark, 'utf8').catch(() => '')) === VER) return;
+  await fsp.mkdir(path.dirname(mark), { recursive: true });
+  await fsp.writeFile(mark, VER).catch(() => {});
+  setTimeout(() => run('ie4uinit.exe', ['-show']), 20000); // after the entries are made again (syncIcons)
+};
 
 /** Windows: an argument of a shortcut, quoted when it has spaces. Linux: a word of an Exec line of a .desktop file. */
 const winArg = (a) => (/[\s"]/.test(a) ? `"${a.replace(/"/g, '\\"')}"` : a);
@@ -58,13 +79,11 @@ async function ensure(slug) {
   if (IS_WIN) {
     return shell.writeShortcutLink(entryOf(slug), exists(slug) ? 'replace' : 'create', {
       target: exe(), args: args.map(winArg).join(' '), cwd: path.dirname(exe()), appUserModelId: BID + slug,
-      icon: iconOf(slug, '.ico'), iconIndex: 0, description: `${nameOf(slug)} · SavOffice`,
+      icon: await iconFor(slug, '.ico'), iconIndex: 0, description: `${nameOf(slug)} · SavOffice`,
     });
   }
   // Linux: the icon where it stays (the place of SavOffice may change, an AppImage above all)
-  const icon = path.join(env.HOME, 'icons', `${slug}.png`);
-  await fsp.mkdir(path.dirname(icon), { recursive: true });
-  await fsp.copyFile(iconOf(slug, '.png'), icon).catch(() => {});
+  const icon = await iconFor(slug, '.png');
   const own = types.filter((t) => t.ext === ownExt(slug) && t.mime);
   const mimes = [...new Set(types.map((t) => t.mime).filter(Boolean))];
   const w = wordsOf(slug);
@@ -88,8 +107,9 @@ async function ensure(slug) {
 
 async function remove(slug) {
   await fsp.rm(entryOf(slug), { force: true }).catch(() => {});
+  if (IS_WIN) for (const n of await fsp.readdir(path.join(env.HOME, 'icons')).catch(() => [])) if (n.startsWith(slug + '-') && n.endsWith('.ico')) await fsp.rm(path.join(env.HOME, 'icons', n), { force: true }).catch(() => {});
   if (!IS_WIN) {
-    await fsp.rm(path.join(env.HOME, 'icons', `${slug}.png`), { force: true }).catch(() => {});
+    for (const n of await fsp.readdir(path.join(env.HOME, 'icons')).catch(() => [])) if (n === `${slug}.png` || (n.startsWith(slug + '-') && n.endsWith('.png'))) await fsp.rm(path.join(env.HOME, 'icons', n), { force: true }).catch(() => {});
     const pkg = path.join(mimeDir(), 'packages', `${PREFIX}${slug}.xml`);
     if (fs.existsSync(pkg)) { await fsp.rm(pkg, { force: true }).catch(() => {}); await run('update-mime-database', [mimeDir()]); }
     await run('update-desktop-database', [dir()]);

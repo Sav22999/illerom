@@ -8,7 +8,7 @@
 const fs = require('fs');
 const path = require('path');
 const { execFileSync } = require('child_process');
-const { app, BrowserWindow } = require('electron');
+const { app, BrowserWindow, nativeImage } = require('electron');
 
 const here = path.join(__dirname, '..');
 const repo = path.join(here, '..');
@@ -17,15 +17,35 @@ const catalog = require(path.join(here, 'src', 'catalog.json'));
 const svgOf = (file) => fs.readFileSync(file, 'utf8').replace(/<!--[\s\S]*?-->/g, '');
 const dataUrl = (svg) => 'data:image/svg+xml;base64,' + Buffer.from(svg).toString('base64');
 
-/** An HTML page drawn at w × h, as a PNG. */
+/**
+ * An HTML page drawn at w × h, as a picture. In pieces of TILE px at most: on Windows and Linux a window cannot be larger
+ * than the screen (768 px high on the machines that build), so a 1024 px page came back cut at the bottom and, made
+ * 1024 px again, stretched: the icons of SavOffice and of every app looked cut and pulled down.
+ */
+const TILE = 512;
 async function render(html, w, h) {
-  const win = new BrowserWindow({ width: w, height: h, show: false, transparent: true, frame: false, useContentSize: true, webPreferences: { offscreen: true } });
+  if (w <= TILE && h <= TILE) return piece(html, w, h, 0, 0, w, h);
+  const all = Buffer.alloc(w * h * 4);
+  for (let y = 0; y < h; y += TILE) for (let x = 0; x < w; x += TILE) {
+    const tw = Math.min(TILE, w - x), th = Math.min(TILE, h - y), bmp = (await piece(html, w, h, x, y, tw, th)).toBitmap();
+    for (let r = 0; r < th; r++) bmp.copy(all, ((y + r) * w + x) * 4, r * tw * 4, (r + 1) * tw * 4);
+  }
+  return nativeImage.createFromBitmap(all, { width: w, height: h });
+}
+/** The part tw × th at (x, y) of the page w × h. */
+async function piece(html, w, h, x, y, tw, th) {
+  const win = new BrowserWindow({ width: tw, height: th, show: false, transparent: true, frame: false, useContentSize: true, webPreferences: { offscreen: true } });
   win.webContents.setFrameRate(1);
-  await win.loadURL('data:text/html;base64,' + Buffer.from(`<!doctype html><html><head><meta charset="utf-8"><style>html,body{margin:0;width:${w}px;height:${h}px;overflow:hidden;background:transparent}</style></head><body>${html}</body></html>`).toString('base64'));
+  await win.loadURL('data:text/html;base64,' + Buffer.from(`<!doctype html><html><head><meta charset="utf-8"><style>html,body{margin:0;width:${tw}px;height:${th}px;overflow:hidden;background:transparent}#page{position:absolute;left:${-x}px;top:${-y}px;width:${w}px;height:${h}px;overflow:hidden}</style></head><body><div id="page">${html}</div></body></html>`).toString('base64'));
   await new Promise((r) => setTimeout(r, 400));
-  const img = await win.webContents.capturePage({ x: 0, y: 0, width: w, height: h });
+  const [cw, ch] = win.getContentSize();
+  const img = await win.webContents.capturePage({ x: 0, y: 0, width: tw, height: th });
   win.destroy();
-  return img.resize({ width: w, height: h, quality: 'best' });
+  // never a picture made to fit: a window smaller than asked would give a cut and stretched icon again
+  if (cw < tw || ch < th) throw new Error(`brand: the window is ${cw}×${ch}, smaller than the ${tw}×${th} asked`);
+  const out = img.resize({ width: tw, height: th, quality: 'best' });
+  if (out.toBitmap().length !== tw * th * 4) throw new Error('brand: the picture of a piece has the wrong size');
+  return out;
 }
 
 /**
@@ -39,6 +59,44 @@ const tile = (mark, tint, size) => `
   <img src="${dataUrl(mark)}" style="position:absolute;left:${512 - size / 2}px;top:${512 - size / 2}px;width:${size}px;height:${size}px">`;
 
 const MAC = process.platform === 'darwin';
+
+/**
+ * Checks that an icon is whole and in proportion, or stops the build: a picture cut at the bottom and stretched (what a
+ * window smaller than the page gave on Windows and Linux) would otherwise go out in every installer.
+ * The tile is drawn at 100..924 on the 1024 grid, with a shadow below that ends before 1000: so the opaque part of the
+ * drawing must begin at 100 on the left, on the right and at the top, and the last rows must be empty.
+ */
+function bounds(img) {
+  const { width: w, height: h } = img.getSize(), px = img.toBitmap(); // BGRA or RGBA: the alpha is the 4th byte either way
+  let x0 = w, y0 = h, x1 = -1, y1 = -1;
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) if (px[(y * w + x) * 4 + 3] > 200) { if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; }
+  return { w, h, x0, y0, x1, y1 };
+}
+function checkTile(img, name, k = 1, off = 0) {
+  const b = bounds(img), near = (v, want) => Math.abs(v - want) <= 3 * k + 1;
+  const fail = (why) => { throw new Error(`brand: the icon of ${name} is not right (${why}): ${JSON.stringify(b)}`); };
+  if (b.w !== b.h) fail('not square');
+  if (!near(b.x0, (100 - off) * k) || !near(b.x1, (923 - off) * k) || !near(b.y0, (100 - off) * k)) fail('the tile is not where it is drawn');
+  // the shadow is soft: below the tile there is a little of it, never as far as the edge (a stretched picture fills it)
+  if (b.y1 < (920 - off) * k || b.y1 > (960 - off) * k) fail('cut or stretched at the bottom');
+  if (Math.abs((b.x1 - b.x0) - (Math.min(b.y1, (923 - off) * k) - b.y0)) > 4 * k + 1) fail('not in proportion');
+}
+/** Every picture in a .ico is a square PNG of the size its entry says. */
+function checkIco(file) {
+  const d = fs.readFileSync(file), n = d.readUInt16LE(4);
+  if (d.readUInt16LE(2) !== 1 || !n) throw new Error(`brand: ${file} is not an icon`);
+  for (let i = 0; i < n; i++) {
+    const e = 6 + i * 16, size = d.readUInt8(e) || 256, at = d.readUInt32LE(e + 12);
+    if (d.readUInt32BE(at) !== 0x89504e47) throw new Error(`brand: ${file}, picture ${i}: not a PNG`);
+    const w = d.readUInt32BE(at + 16), h = d.readUInt32BE(at + 20);
+    if (w !== size || h !== size || (d.readUInt8(e + 1) || 256) !== size) throw new Error(`brand: ${file}, picture ${i}: ${w}×${h}, not ${size}×${size}`);
+  }
+}
+/** A PNG written here: square, of the size asked. */
+function checkPng(file, size) {
+  const d = fs.readFileSync(file), w = d.readUInt32BE(16), h = d.readUInt32BE(20);
+  if (w !== size || h !== size) throw new Error(`brand: ${file} is ${w}×${h}, not ${size}×${size}`);
+}
 
 /** A Windows .ico made of PNGs (16 to 256 px), as Windows Vista and later read them. */
 function ico(big, file) {
@@ -58,9 +116,16 @@ function ico(big, file) {
 
 /** The icon of an app (or of SavOffice) for every system: .icns (macOS, only there: iconutil), .ico (Windows), .png. */
 async function icon(html, base) {
-  const big = MAC ? await icns(html, base + '.icns') : await render(html, 1024, 1024);
-  fs.writeFileSync(base + '.png', big.resize({ width: 512, height: 512, quality: 'best' }).toPNG());
-  ico(big, base + '.ico');
+  const big = MAC ? await icns(html, base + '.icns') : await render(html, 1024, 1024), name = path.basename(base);
+  checkTile(big, name);
+  // Windows and Linux show an icon as it is, with no room around it: the tile of macOS, drawn with a wide margin for its
+  // shadow, looked small there. Their pictures keep a thin margin only (the .png of macOS stays as the tile is drawn).
+  const tight = big.crop({ x: 64, y: 64, width: 896, height: 896 });
+  checkTile(tight, name + ' (Windows, Linux)', 1, 64);
+  fs.writeFileSync(base + '.png', (MAC ? big : tight).resize({ width: 512, height: 512, quality: 'best' }).toPNG());
+  checkPng(base + '.png', 512);
+  ico(tight, base + '.ico');
+  checkIco(base + '.ico');
   return big;
 }
 
@@ -107,8 +172,10 @@ app.whenReady().then(async () => {
   const big = await icon(tile(mark, '#7845f4', 600), path.join(out, 'apps', 'savoffice'));
   if (MAC) fs.copyFileSync(path.join(out, 'apps', 'savoffice.icns'), path.join(out, 'icon.icns'));
   fs.copyFileSync(path.join(out, 'apps', 'savoffice.ico'), path.join(out, 'icon.ico'));
-  fs.writeFileSync(path.join(out, 'icon.png'), big.toPNG());
-  for (const n of [16, 32, 48, 64, 128, 256, 512]) fs.writeFileSync(path.join(out, 'icons', `${n}x${n}.png`), big.resize({ width: n, height: n, quality: 'best' }).toPNG());
+  const flat = MAC ? big : big.crop({ x: 64, y: 64, width: 896, height: 896 }); // Windows and Linux: the thin margin (icon())
+  fs.writeFileSync(path.join(out, 'icon.png'), flat.toPNG());
+  for (const n of [16, 32, 48, 64, 128, 256, 512]) { fs.writeFileSync(path.join(out, 'icons', `${n}x${n}.png`), flat.resize({ width: n, height: n, quality: 'best' }).toPNG()); checkPng(path.join(out, 'icons', `${n}x${n}.png`), n); }
+  checkIco(path.join(out, 'icon.ico'));
   // each app: its .icns (macOS), .ico (Windows), .png (Linux and the windows)
   for (const a of catalog) await icon(tile(svgOf(path.join(repo, a.slug, 'icons/favicon.svg')), a.color, 600), path.join(out, 'apps', a.slug));
   if (MAC) {
@@ -118,6 +185,6 @@ app.whenReady().then(async () => {
     fs.writeFileSync(path.join(out, 'background@2x.png'), two.toPNG());
     execFileSync('tiffutil', ['-cathidpicheck', path.join(out, 'background.png'), path.join(out, 'background@2x.png'), '-out', path.join(out, 'background.tiff')]);
   }
-  console.log(`drawn: SavOffice and ${catalog.length} app icons${MAC ? ' (.icns too), the background of the DMG' : ''}`);
+  console.log(`drawn and checked: SavOffice and ${catalog.length} app icons${MAC ? ' (.icns too), the background of the DMG' : ''}`);
   app.quit();
-});
+}).catch((e) => { console.error(e?.stack || e); app.exit(1); }); // a wrong icon stops the build

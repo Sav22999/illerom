@@ -61,6 +61,8 @@ jobs:
       - run: npx electron-builder --config electron-builder.config.js --win nsis --x64 --publish never
       - uses: actions/upload-artifact@v4
         with: { name: windows, path: desktop/dist/SavOffice-Setup-x64.exe, if-no-files-found: error }
+      - uses: actions/upload-artifact@v4  # the icons drawn (checked by brand.js), to look at them
+        with: { name: icons-windows, path: "desktop/build/icon.ico\ndesktop/build/apps/*.ico\ndesktop/build/apps/*.png" }
 
   build-linux:
     runs-on: ubuntu-latest
@@ -71,8 +73,10 @@ jobs:
       - run: sudo apt-get update && sudo apt-get install -y rpm xvfb
       - run: npm ci
       - run: node tools/prepare.js
-      - run: xvfb-run -a npx electron --no-sandbox --disable-gpu tools/brand.js
+      - run: xvfb-run -a -s "-screen 0 1600x1200x24" npx electron --no-sandbox --disable-gpu tools/brand.js
       - run: npx electron-builder --config electron-builder.config.js --linux deb rpm --x64 --publish never
+      - uses: actions/upload-artifact@v4  # the icons drawn (checked by brand.js), to look at them
+        with: { name: icons-linux, path: "desktop/build/icon.png\ndesktop/build/icons/*.png\ndesktop/build/apps/*.png" }
       - uses: actions/upload-artifact@v4
         with:
           name: linux
