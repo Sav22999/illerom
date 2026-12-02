@@ -8,7 +8,7 @@
 const fs = require('fs');
 const path = require('path');
 const { session } = require('electron');
-const { ORIGIN, HOME } = require('./env');
+const { ORIGIN, HOME, ci } = require('./env');
 const { catalog } = require('./store');
 
 const AUTH = 'savoffice_auth';
@@ -74,6 +74,7 @@ function start({ onSignedOut, onChange } = {}) {
 }
 
 /** Whether a session of the suite is kept on this computer (signed in, in the Toolbox or in any app). */
-const signedIn = () => !!read()?.token;
+// the automatic test (tools/smoke.js: a profile of its own and SAVOFFICE_CI) has no account: it installs and opens all the same
+const signedIn = () => ci || !!read()?.token;
 
 module.exports = { start, signedIn, AUTH };

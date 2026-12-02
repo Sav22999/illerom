@@ -121,7 +121,7 @@ let signinWin = null;
  * known from the last time counts too, so with no connection the apps kept on this computer still open. The apps of
  * their own check the session themselves when they start (appmode.js).
  */
-const signedIn = () => !!account?.email;
+const signedIn = () => !!account?.email || require('./env').ci; // (the automatic test, tools/smoke.js, has no account)
 
 async function refreshAccount() {
   try {
