@@ -2,7 +2,7 @@
  * What the commands of the grid do to cells, without the screen: filling a series, sorting, the clipboard (to and from
  * other programs: tab-separated text and HTML tables), and the number formats offered in the menus.
  */
-import { colName, DEF_H, DEF_W, extent, key, moveFormula, pos } from './model.js';
+import { colName, DEF_H, DEF_W, extent, key, moveFormula, pos, shownExtent } from './model.js';
 import { currencyFormat, dateFormat, formatValue, fromSerial, loc, parseInput, plainNumber } from './format.js';
 
 // ------------------------------------------------------------------ number formats of the menus
@@ -216,7 +216,7 @@ const PAGE_KEY = 'savspreadsheets-page';
 export function pagePrefs() {
   let p = {};
   try { p = JSON.parse(localStorage.getItem(PAGE_KEY) || '{}') || {}; } catch { /* nothing kept */ }
-  return { paper: PAPERS[p.paper] ? p.paper : 'A4', orient: p.orient === 'landscape' ? 'landscape' : 'portrait', fit: p.fit === 'none' ? 'none' : 'width', guides: !!p.guides };
+  return { paper: PAPERS[p.paper] ? p.paper : 'A4', orient: p.orient === 'landscape' ? 'landscape' : 'portrait', fit: p.fit === 'width' ? 'width' : 'none', guides: !!p.guides }; // real size unless chosen otherwise: the pages are sheets of that paper, as many as needed, across too
 }
 export const setPagePrefs = (o) => localStorage.setItem(PAGE_KEY, JSON.stringify({ ...pagePrefs(), ...o }));
 /** The printable part of a page, in CSS pixels. */
@@ -224,17 +224,25 @@ export function pageArea(p) {
   const [w, h] = PAPERS[p.paper], k = 96 / 25.4, m = PAGE_MARGIN * 2;
   return p.orient === 'landscape' ? { w: (h - m) * k, h: (w - m) * k } : { w: (w - m) * k, h: (h - m) * k };
 }
-/** Where the pages of a printed sheet end, as the print makes them: {rows, cols} that start a new page.
- *  "As wide as the page" shrinks a wide table, so its pages hold more rows and never break between columns. */
-export function pageBreaks(sh, p) {
-  const ext = extent(sh), a = pageArea(p), rows = [], cols = [];
-  if (!ext.r || !ext.c) return { rows, cols };
+/**
+ * Where the pages of a printed sheet end, as the print makes them: {rows, cols} that start a new page.
+ * "As wide as the page" shrinks a table wider than the page, so its pages hold more rows and the page ends with the last
+ * column in use; a narrower table, or the real size, ends each page where its width is used up.
+ * The guides go on past the cells in use, as far as the sheet is laid out (o.rows, o.cols): they used to stop at the last
+ * cell, so a sheet shorter than a page (about 43 rows of an A4) showed no guide at all, and an empty one never did.
+ * o: {rowHidden(r), rowH(r)}: what the screen knows more than the sheet (rows hidden by the filter, rows made taller by a
+ * large text); {rows, cols}: how far to go.
+ */
+export function pageBreaks(sh, p, o = {}) {
+  const ext = shownExtent(sh), a = pageArea(p), rows = [], cols = []; // (what shows something: see shownExtent)
+  const lastC = Math.max(ext.c, 1), endC = Math.max(lastC, Math.min(o.cols || 0, 702)), endR = Math.max(ext.r, 1, Math.min(o.rows || 0, 20000));
+  const wOf = (c) => { const x = sh.cols[colName(c)]; return x?.x ? 0 : x?.w || DEF_W; };
   let total = 0;
-  const cw = [];
-  for (let c = 1; c <= ext.c; c++) { const x = sh.cols[colName(c)]; cw[c] = x?.x ? 0 : x?.w || DEF_W; total += cw[c]; }
-  const scale = p.fit === 'width' && total > a.w ? a.w / total : 1;
-  if (p.fit !== 'width') for (let c = 1, acc = 0; c <= ext.c; c++) { if (acc > 0 && acc + cw[c] > a.w) { cols.push(c); acc = 0; } acc += cw[c]; }
-  for (let r = 1, acc = 0; r <= ext.r; r++) { const h = sh.rows[r]?.x ? 0 : (sh.rows[r]?.h || DEF_H) * scale; if (acc > 0 && acc + h > a.h) { rows.push(r); acc = 0; } acc += h; }
+  for (let c = 1; c <= lastC; c++) total += wOf(c);
+  const shrunk = p.fit === 'width' && total > a.w, scale = shrunk ? a.w / total : 1;
+  if (shrunk) cols.push(lastC + 1); // the whole table is one page wide: the page ends after its last column
+  else for (let c = 1, acc = 0; c <= endC; c++) { const w = wOf(c); if (acc > 0 && acc + w > a.w) { cols.push(c); if (p.fit === 'width') break; acc = 0; } acc += w; } // (as wide as the page: one page across, so one guide)
+  for (let r = 1, acc = 0; r <= endR; r++) { const h = sh.rows[r]?.x || o.rowHidden?.(r) ? 0 : (o.rowH?.(r) ?? (sh.rows[r]?.h || DEF_H)) * scale; if (acc > 0 && acc + h > a.h) { rows.push(r); acc = 0; } acc += h; }
   return { rows, cols };
 }
 

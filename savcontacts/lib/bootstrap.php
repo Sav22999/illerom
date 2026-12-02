@@ -157,6 +157,12 @@ function app_url(): string
         return $url = $saved ?: 'https://www.illerom.eu/savcontacts/';
     }
     $host = preg_replace('/[^a-z0-9.:-]/i', '', (string)$_SERVER['HTTP_HOST']);
+    // Only a host of this site. This address goes into the links of the emails (password reset, confirmations) and is
+    // saved for the cron scripts: with a made-up Host header those links would lead to somebody else's server.
+    // Another domain of yours: the environment variable SAVOFFICE_HOSTS (names separated by commas).
+    $name = strtolower((string)preg_replace('/:\d+$/', '', $host));
+    $own = array_merge(['www.illerom.eu', 'illerom.eu'], array_filter(array_map('trim', explode(',', strtolower((string)getenv('SAVOFFICE_HOSTS'))))));
+    if (!in_array($name, $own, true) && !preg_match('/^(localhost|127\.0\.0\.1|[a-z0-9-]+(\.[a-z0-9-]+)*\.(localhost|test))$/', $name)) $host = 'www.illerom.eu';
     $url = (is_https() ? 'https://' : 'http://') . $host . app_base_path();
     return $url;
 }

@@ -155,6 +155,16 @@ function schema_statements(string $p): array
             " . $fk('pre_doc', 'doc_id', 'documents') . ",
             " . $fk('pre_user', 'user_id', 'users') . "
         ) $e",
+        "CREATE TABLE IF NOT EXISTS `{$p}images` (
+            `id` CHAR(24) NOT NULL PRIMARY KEY,
+            `doc_id` INT UNSIGNED NOT NULL,
+            `mime` VARCHAR(20) NOT NULL,
+            `bytes` INT UNSIGNED NOT NULL,
+            `data` MEDIUMBLOB NOT NULL,
+            `created_at` DATETIME NOT NULL,
+            KEY `ix_doc` (`doc_id`),
+            " . $fk('img_doc', 'doc_id', 'documents') . "
+        ) $e",
         "CREATE TABLE IF NOT EXISTS `{$p}reports` (
             `id` INT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY,
             `doc_id` INT UNSIGNED NOT NULL,

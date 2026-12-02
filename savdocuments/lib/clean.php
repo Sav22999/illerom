@@ -9,6 +9,18 @@ declare(strict_types=1);
 const TAGS = ['p' => 1, 'h1' => 1, 'h2' => 1, 'h3' => 1, 'h4' => 1, 'ul' => 1, 'ol' => 1, 'li' => 1, 'blockquote' => 1, 'pre' => 1, 'code' => 1, 'div' => 1, 'hr' => 1,
     'table' => 1, 'colgroup' => 1, 'col' => 1, 'tbody' => 1, 'tr' => 1, 'td' => 1, 'th' => 1, 'figure' => 1, 'img' => 1, 'figcaption' => 1,
     'span' => 1, 'strong' => 1, 'em' => 1, 'u' => 1, 's' => 1, 'sub' => 1, 'sup' => 1, 'a' => 1, 'br' => 1];
+/** Where a table or a chart comes from in SavSpreadsheets: the same check as SS_SRC in assets/objects.js. */
+const SS_SRC = '/^[A-Za-z0-9_-]{4,40}![a-z0-9]{1,12}!(#[a-z0-9]{4,12}|[A-Z]{1,2}[1-9]\d{0,5}(:[A-Z]{1,2}[1-9]\d{0,5})?)$/D';
+/** The link of a picture to the object of another app it was drawn from: {a, id, v} (assets/savoffice/links.js). */
+function clean_link($x): ?array
+{
+    if (!is_array($x) || !in_array($x['a'] ?? '', ['savdiagrams', 'savwhiteboard', 'savspreadsheets'], true)) return null;
+    $id = $x['id'] ?? '';
+    if (!is_string($id) || !preg_match('/^[A-Za-z0-9_-]{4,40}(![a-z0-9]{1,12}!(#[a-z0-9]{4,12}|[A-Z]{1,2}[1-9]\d{0,5}(:[A-Z]{1,2}[1-9]\d{0,5})?))?$/D', $id)) return null;
+    $v = $x['v'] ?? 0;
+    return ['a' => $x['a'], 'id' => $id, 'v' => is_int($v) && $v >= 0 && $v < 1000000000 ? $v : 0];
+}
+
 const TOP_TAGS = ['p', 'h1', 'h2', 'h3', 'h4', 'ul', 'ol', 'blockquote', 'pre', 'div', 'hr', 'table', 'figure'];
 const RENAME = ['b' => 'strong', 'i' => 'em', 'strike' => 's', 'del' => 's', 'ins' => 'u', 'h5' => 'h4', 'h6' => 'h4', 'thead' => 'tbody', 'tfoot' => 'tbody'];
 const DROP = ['script', 'style', 'iframe', 'object', 'embed', 'svg', 'math', 'template', 'noscript', 'link', 'meta', 'form', 'input', 'button', 'textarea', 'select', 'video', 'audio', 'head', 'title'];
@@ -24,6 +36,7 @@ const STYLE_RE = [
     'margin-top' => '/^\d{1,3}(\.\d{1,2})?(pt|px)$/', 'margin-bottom' => '/^\d{1,3}(\.\d{1,2})?(pt|px)$/',
     'vertical-align' => '/^(top|middle|bottom)$/', 'width' => '/^\d{1,3}(\.\d{1,3})?%$/',
     'letter-spacing' => '/^-?\d(\.\d{1,2})?(pt|px|em)$/', 'font-variant' => '/^small-caps$/',
+    'text-decoration' => '/^overline$/', 'text-decoration-line' => '/^overline$/',
 ];
 
 function clean_style(string $css): string
@@ -58,9 +71,10 @@ function clean_object($o): ?array
     $r = $num($o['r'] ?? null, 0.02, 3, 0.56);
     switch ($o['k'] ?? '') {
         case 'chart':
-            return ['k' => 'chart', 't' => $one($o['t'] ?? '', ['bar', 'stack', 'hbar', 'line', 'area', 'pie', 'donut', 'radar', 'scatter'], 'bar'), 'l' => array_map(fn($x) => $str($x, 60), $list($o['l'] ?? null, 40)),
+            return ['k' => 'chart', 't' => $one($o['t'] ?? '', ['bar', 'stack', 'hbar', 'line', 'area', 'pie', 'donut', 'radar', 'scatter', 'funnel', 'map'], 'bar'), 'l' => array_map(fn($x) => $str($x, 60), $list($o['l'] ?? null, 40)),
                 's' => array_map(fn($x) => ['n' => $str($x['n'] ?? '', 60), 'v' => array_map(fn($y) => $num($y, -1e12, 1e12, 0), $list($x['v'] ?? null, 40))], array_filter($list($o['s'] ?? null, 8), 'is_array')),
-                'g' => ($o['g'] ?? 1) === 0 ? 0 : 1, 'v' => ($o['v'] ?? 0) === 1 ? 1 : 0, 'x' => $str($o['x'] ?? '', 120), 'c' => $col($o['c'] ?? ''), 'r' => $r];
+                'g' => ($o['g'] ?? 1) === 0 ? 0 : 1, 'v' => ($o['v'] ?? 0) === 1 ? 1 : 0, 'x' => $str($o['x'] ?? '', 120), 'c' => $col($o['c'] ?? ''), 'r' => $r]
+                + (is_string($o['src'] ?? null) && preg_match(SS_SRC, $o['src']) ? ['src' => $o['src']] : []);
         case 'flow':
             return ['k' => 'flow', 't' => $one($o['t'] ?? '', ['process', 'cycle', 'pyramid', 'timeline', 'steps', 'list'], 'process'), 'i' => array_map(fn($x) => $str($x, 120), $list($o['i'] ?? null, 10)), 'c' => $col($o['c'] ?? ''), 'r' => $r];
         case 'shape':
@@ -119,6 +133,8 @@ function clean_node(DOMNode $n, int $depth = 0): string
                 if (!$o) return '';
                 $add('data-o', json_out($o));
             }
+            // a picture of another app of SavOffice that stays linked to it (assets/savoffice/links.js: the same check)
+            if ($n->hasAttribute('data-l') && ($l = clean_link(json_decode((string)$n->getAttribute('data-l'), true, 4))) !== null) $add('data-l', json_out($l));
             break;
         case 'div':
             if (!$cls) return $depth === 0 ? "<p>$inner</p>" : $inner;
@@ -138,6 +154,9 @@ function clean_node(DOMNode $n, int $depth = 0): string
                 $add('data-n', mb_substr((string)$n->getAttribute('data-n'), 0, 2000));
                 return "<sup$at></sup>";
             }
+            break;
+        case 'table': // a table that came from SavSpreadsheets remembers where from, to be refreshed
+            if (preg_match(SS_SRC, (string)$n->getAttribute('data-ss'))) $add('data-ss', (string)$n->getAttribute('data-ss'));
             break;
         case 'td':
         case 'th':

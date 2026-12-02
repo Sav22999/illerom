@@ -93,6 +93,51 @@ function create_doc(int $uid, string $title, array $doc, ?int $folder): array
     return doc_by_pid($pid);
 }
 
+// ---------- pictures laid over the sheets (as in SavDocuments: kept with the workbook, served only to who can open it)
+
+function check_image_quota(int $owner, int $bytes): void
+{
+    // one space for the whole of SavOffice, the space of SavDrive (../savdrive/lib/space.php), of the owner of the workbook
+    if (function_exists('space_allows_id')) {
+        if (!space_allows_id($owner, $bytes)) fail('quota', 413);
+        return;
+    }
+    $st = db()->prepare('SELECT COALESCE(SUM(i.bytes),0) FROM ' . t('images') . ' i JOIN ' . t('documents') . ' d ON d.id = i.doc_id WHERE d.owner_id = ?');
+    $st->execute([$owner]);
+    if ((int)$st->fetchColumn() + $bytes > MAX_USER_IMAGE_BYTES) fail('image_quota', 413);
+}
+
+/** Saves a real image (checked by its bytes, never by its name) and returns its id. */
+function store_image(array $d, string $bin): string
+{
+    if ($bin === '' || strlen($bin) > MAX_IMAGE_BYTES) fail('image_too_big', 413);
+    $info = @getimagesizefromstring($bin);
+    $mimes = [IMAGETYPE_JPEG => 'image/jpeg', IMAGETYPE_PNG => 'image/png', IMAGETYPE_GIF => 'image/gif', IMAGETYPE_WEBP => 'image/webp'];
+    if (!$info || !isset($mimes[$info[2]]) || $info[0] > 12000 || $info[1] > 12000) fail('image_invalid', 422);
+    check_image_quota((int)$d['owner_id'], strlen($bin));
+    $id = bin2hex(random_bytes(12));
+    db()->prepare('INSERT INTO ' . t('images') . ' (id, doc_id, mime, bytes, data, created_at) VALUES (?,?,?,?,?,?)')->execute([$id, $d['id'], $mimes[$info[2]], strlen($bin), $bin, now_utc()]);
+    return $id;
+}
+
+/** The pictures of a workbook copied to another one (a copy of it): the new workbook gets pictures of its own. */
+function copy_images(int $fromDoc, array $to, int $owner): void
+{
+    $json = (string)$to['doc'];
+    if (!preg_match_all('/"i":"([a-f0-9]{24})"/', $json, $m)) return;
+    foreach (array_unique($m[1]) as $old) {
+        $st = db()->prepare('SELECT bytes FROM ' . t('images') . ' WHERE id = ? AND doc_id = ?');
+        $st->execute([$old, $fromDoc]);
+        $bytes = $st->fetchColumn();
+        if ($bytes === false) continue;
+        check_image_quota($owner, (int)$bytes);
+        $new = bin2hex(random_bytes(12));
+        db()->prepare('INSERT INTO ' . t('images') . ' (id, doc_id, mime, bytes, data, created_at) SELECT ?, ?, mime, bytes, data, ? FROM ' . t('images') . ' WHERE id = ?')->execute([$new, $to['id'], now_utc(), $old]);
+        $json = str_replace('"i":"' . $old . '"', '"i":"' . $new . '"', $json);
+    }
+    db()->prepare('UPDATE ' . t('documents') . ' SET doc = ? WHERE id = ?')->execute([$json, $to['id']]);
+}
+
 function own_folder(int $uid, int $id): array
 {
     $st = db()->prepare('SELECT * FROM ' . t('folders') . ' WHERE id = ? AND user_id = ?');

@@ -23,8 +23,11 @@ export function itemSVG(i, dark = false) {
   switch (i.t) {
     case 'stroke':
       if (i.tool === 'marker') return `<path d="${centerline(i)}" fill="none" stroke="${i.c}" stroke-width="${i.s}" stroke-linecap="round" stroke-linejoin="round" opacity="${dark ? .55 : .42}" style="mix-blend-mode:${dark ? 'screen' : 'multiply'}"/>`;
-      if (i.tool === 'pencil') return `<path d="${outline(i)}" fill="${i.c}" opacity=".9" filter="url(#nb-grain)"/>`;
-      return `<path d="${outline(i)}" fill="${i.c}"/>`;
+      // the pencil without its grain (the filter nb-grain stays for the files saved with it): a filter for every stroke is
+      // drawn by the processor again at every change, and its holes made a thin line look like a row of dots. A hairline
+      // of the same colour around the outline keeps the line whole where it gets very thin
+      if (i.tool === 'pencil') return `<path d="${outline(i)}" fill="${i.c}" stroke="${i.c}" stroke-width="${f(Math.min(.5, i.s * .12))}" stroke-linejoin="round" opacity=".8"/>`;
+      return `<path d="${outline(i)}" fill="${i.c}" stroke="${i.c}" stroke-width="${f(Math.min(.6, i.s * .14))}" stroke-linejoin="round"/>`;
     case 'shape': {
       const st = `stroke="${i.c}" stroke-width="${i.s}" stroke-linejoin="round" stroke-linecap="round"${i.d ? ` stroke-dasharray="${f(i.s * 2.6)} ${f(i.s * 2.2)}"` : ''}`, fill = i.f || 'none';
       if (i.k === 'line' || i.k === 'arrow') return `<g><path d="M${f(i.x)} ${f(i.y)}L${f(i.x + i.w)} ${f(i.y + i.h)}" fill="none" ${st}/>${i.k === 'arrow' ? arrowHead(i) : ''}</g>`;

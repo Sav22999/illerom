@@ -28,7 +28,7 @@ const WORDS = {
     off_online_t: 'La posta non viene mai salvata sui dispositivi: serve la connessione.',
     invite: 'Su invito',
     offline: 'Offline', offline_note: 'Sei senza connessione: le app installate funzionano lo stesso. Gli aggiornamenti e le installazioni aspettano la rete.',
-    need_net: 'Serve la connessione per installare',
+    need_net: 'Serve la connessione per installare', need_acc: 'Accedi per scaricare e aprire le app', acc_need: 'Per scaricare e aprire le app serve l’accesso.',
     check: 'Controlla aggiornamenti', checking: 'Controllo…', last: 'Ultimo controllo: {t}', never: 'mai',
     space: 'Sul Mac', space_t: '{s} per {n} app', space_none: 'Ancora nessuna app installata', space_more: 'Le app installate funzionano anche senza connessione.',
     remove_q: 'Rimuovere {app}?', remove_t: 'Si toglie la copia di {app} installata su questo Mac ({s}). Quello che hai nel tuo account resta dov’è, come le copie per l’uso offline e le modifiche non ancora inviate: partono alla prossima apertura, anche dal browser.',
@@ -78,7 +78,7 @@ const WORDS = {
     off_online_t: 'Mail is never written on devices: it needs the connection.',
     invite: 'By invitation',
     offline: 'Offline', offline_note: 'You are offline: the installed apps work all the same. Updates and installs wait for the network.',
-    need_net: 'Installing needs the connection',
+    need_net: 'Installing needs the connection', need_acc: 'Sign in to download and open the apps', acc_need: 'Downloading and opening the apps needs an account.',
     check: 'Check for updates', checking: 'Checking…', last: 'Last check: {t}', never: 'never',
     space: 'On the Mac', space_t: '{s} for {n} apps', space_none: 'No app installed yet', space_more: 'Installed apps work without a connection too.',
     remove_q: 'Remove {app}?', remove_t: 'The copy of {app} installed on this Mac goes ({s}). What is in your account stays where it is, and so do the offline copies and the changes not sent yet: they go out the next time it opens, from the browser too.',
@@ -326,10 +326,10 @@ function card(a) {
   }
   const actions = [];
   if (!a.installed) {
-    actions.push(btn(t('install'), { variant: 'primary', appearance: 'solid', icon: 'download', disabled: !S.online || !!a.busy, title: S.online ? null : t('need_net'), onclick: () => act.install(a.slug) }));
+    actions.push(btn(t('install'), { variant: 'primary', appearance: 'solid', icon: 'download', disabled: !S.online || !!a.busy || !S.account, title: !S.account ? t('need_acc') : S.online ? null : t('need_net'), onclick: () => act.install(a.slug) }));
   } else {
-    actions.push(btn(t('open'), { variant: 'primary', appearance: 'solid', disabled: !!a.busy, onclick: () => act.open(a.slug) }));
-    if (a.update && !(a.staged && a.open && (S.settings.autoUpdate || a.applyOnClose))) actions.push(btn(t('update'), { icon: 'refresh', disabled: !!a.busy || (!S.online && !a.staged), onclick: () => act.update(a.slug) }));
+    actions.push(btn(t('open'), { variant: 'primary', appearance: 'solid', disabled: !!a.busy || !S.account, title: S.account ? null : t('need_acc'), onclick: () => act.open(a.slug) }));
+    if (a.update && !(a.staged && a.open && (S.settings.autoUpdate || a.applyOnClose))) actions.push(btn(t('update'), { icon: 'refresh', disabled: !!a.busy || (!S.online && !a.staged) || !S.account, onclick: () => act.update(a.slug) }));
   }
   actions.push(h('div.grow'));
   actions.push(drop(h('sav-button', { icon: 'more-vertical', label: t('more'), appearance: 'ghost', variant: 'neutral', square: true, size: 'sm' }), [
@@ -386,7 +386,7 @@ function drawMain() {
   else put(ui.main, h('div.dhead', h('h1', head[0]), h('p', head[1])), S.online ? null : h('sav-alert.offnote', { variant: 'warning', icon: 'cloud' }, t('offline_note')),
     selfNote(),
     !S.account && handoffNote(),
-    !S.account && !S.handoff && S.accountKnown && S.online && view !== 'updates' ? h('sav-alert.offnote.accnote', { variant: 'primary', icon: 'user' }, h('b', t('acc_h')), h('p', t('acc_p')),
+    !S.account && !S.handoff && (S.accountKnown || !S.online) ? h('sav-alert.offnote.accnote', { variant: 'primary', icon: 'user' }, h('b', t('acc_h')), h('p', t('acc_need') + ' ' + t('acc_p')),
       h('div.accbtns', signinButtons())) : null,
     body);
   ui.main.dataset.view = key;

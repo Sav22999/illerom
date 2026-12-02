@@ -270,7 +270,11 @@ function ml_css(string $css, array $cid, bool $remote, int &$held): string
 {
     $css = preg_replace('/\/\*.*?\*\//s', '', $css) ?? '';
     $css = preg_replace('/\\\\[0-9a-f]{1,6}\s?/i', '', $css) ?? ''; // escapes could spell "expression" or "url"
-    $css = preg_replace('/@import[^;]*;?|expression\s*\(|behaviou?r\s*:|-moz-binding|javascript\s*:|vbscript\s*:/i', '', $css) ?? '';
+    // image-set() loads pictures as url() does, but is not held back like it: taken away. And no "<" at all: the CSS of a
+    // <style> is written inside a <style> of the page that shows the message, where "</style>" would end it and let any
+    // markup after it into that page
+    $css = preg_replace('/@import[^;]*;?|expression\s*\(|behaviou?r\s*:|-moz-binding|javascript\s*:|vbscript\s*:|(?:-webkit-)?image-set\s*\(/i', '', $css) ?? '';
+    $css = str_replace('<', '', $css);
     return preg_replace_callback('/url\s*\(\s*([\'"]?)(.*?)\1\s*\)/i', function ($m) use ($cid, $remote, &$held) {
         $u = trim($m[2]);
         if (stripos($u, 'cid:') === 0) return isset($cid[substr($u, 4)]) ? 'url("' . $cid[substr($u, 4)] . '")' : 'none';

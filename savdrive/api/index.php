@@ -203,7 +203,7 @@ if ($r === 'tmp.get' || $r === 'tmp.zip') {
         stream_file($path, (string)$items[0]['name'], (string)$items[0]['mime'], false);
     }
     $entries = temp_entries($l, $items);
-    if (zip_check($entries) || !temp_count($l)) {
+    if (zip_check($entries) || !temp_count($l, false)) {
         http_response_code(422);
         exit;
     }
@@ -383,7 +383,7 @@ switch ($r) {
         $row = $st->fetch();
         record_attempt('register');
         if (!$row) send_account_link(user_row(new_user($name, $email, password_hash($pw, PASSWORD_DEFAULT), ui_lang($b))), ui_lang($b), 'verify');
-        elseif (empty($row['email_verified_at']) && $row['status'] === 'active' && !too_many_attempts('verify_mail', 3, 60)) {
+        elseif (empty($row['email_verified_at']) && $row['status'] === 'active' && !too_many_attempts('verify_mail', 3, 60) && suite_register_again($row, $name, $pw)) {
             record_attempt('verify_mail');
             send_account_link($row, ui_lang($b), 'verify');
         }
@@ -405,7 +405,8 @@ switch ($r) {
             fail('bad_credentials', 401);
         }
         if ($row['status'] !== 'active') fail('disabled', 403);
-        clear_attempts('login');
+        // (the failed attempts of this address stay counted until they expire: clearing them at every sign-in let
+        // anybody start again after one sign-in to an account of their own, and try passwords without end)
         if (password_needs_rehash($row['password_hash'], PASSWORD_DEFAULT)) db()->prepare('UPDATE ' . t('users') . ' SET password_hash = ? WHERE id = ?')->execute([password_hash($pw, PASSWORD_DEFAULT), $row['id']]);
         signed_in((int)$row['id']);
 
@@ -428,6 +429,7 @@ switch ($r) {
             record_attempt('verify');
             fail('token_invalid', 410);
         }
+        suite_first_verify($uid); // sessions opened before the address was confirmed end here
         db()->prepare('UPDATE ' . t('users') . ' SET email_verified_at = COALESCE(email_verified_at, ?) WHERE id = ?')->execute([now_utc(), $uid]);
         db()->prepare('DELETE FROM ' . t('email_tokens') . ' WHERE user_id = ? AND purpose = \'verify\'')->execute([$uid]);
         if (user_row($uid)['status'] !== 'active') fail('disabled', 403);
@@ -750,17 +752,28 @@ switch ($r) {
         send_json(['ok' => true]);
 
     case 'node.copy':
-        // A copy of a file next to it, "Name (2).ext": it counts in the space like any other file
+        // A copy of a file: next to it, "Name (2).ext" (no "to"), or into another folder ("to": its id, null for My drive):
+        // what «Duplicate» and «Copy» + «Paste» do. It counts in the space like any other file.
         $u = writer();
-        // next to it, so in the tree (and the space) of its owner
-        $n = reach_node($u, body()['id'] ?? '', 'write', 'file');
+        $b = body();
+        $into = array_key_exists('to', $b);
+        // next to it: the file must be one this person can change; elsewhere: one they can read, into a folder they can write in
+        $n = reach_node($u, $b['id'] ?? '', $into ? 'read' : 'write', 'file');
         if ($n['trashed_at']) fail('in_trash', 409);
-        $owner = (int)$n['user_id'];
+        $from = (int)$n['user_id'];
+        if ($into) {
+            $to = reach_folder($u, $b['to'], 'write');
+            if ($to && $to['trashed_at']) fail('in_trash', 409);
+            $owner = $to ? (int)$to['user_id'] : (int)$u['id']; // in the tree (and the space) of who owns the folder
+            $pid = $to ? (int)$to['id'] : null;
+        } else {
+            $owner = $from;
+            $pid = $n['parent_id'] === null ? null : (int)$n['parent_id'];
+        }
         if (user_used($owner, true) + (int)$n['size'] > user_quota(user_row($owner))) fail('quota', 413);
         if (count_nodes($owner) >= MAX_NODES) fail('too_many', 422);
         $key = new_key();
-        if (!@copy(blob_path($owner, (string)$n['bkey']), blob_path($owner, $key))) throw new RuntimeException('copy failed');
-        $pid = $n['parent_id'] === null ? null : (int)$n['parent_id'];
+        if (!@copy(blob_path($from, (string)$n['bkey']), blob_path($owner, $key))) throw new RuntimeException('copy failed');
         $uid = new_uid();
         db()->prepare('INSERT INTO ' . t('nodes') . " (uid, user_id, parent_id, kind, name, mime, size, bkey, created_by, created_at, updated_at) VALUES (?,?,?,'file',?,?,?,?,?,?,?)")
             ->execute([$uid, $owner, $pid, free_name($owner, $pid, (string)$n['name']), $n['mime'], $n['size'], $key, $u['id'], now_utc(), now_utc()]);

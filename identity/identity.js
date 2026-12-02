@@ -150,6 +150,8 @@ window.Identity = (() => {
         username: null,
         invite: null,
         page: '',
+        api: '', // the API that answers, when the page is not the app itself (the last step of SavOffice: ../savoffice/signin.php)
+        next: '', // where to go once an account has been joined or created, instead of loading the page again
         signup: true,
         body: () => ({})
     };
@@ -181,7 +183,7 @@ window.Identity = (() => {
         }
         let r, d;
         try {
-            r = await fetch('api/index.php?r=' + route, init);
+            r = await fetch((cfg.api || 'api/index.php') + '?r=' + route, init);
             d = await r.json();
         } catch (e) {
             throw Object.assign(new Error(), {code: r ? 'server' : 'network'});
@@ -273,7 +275,7 @@ window.Identity = (() => {
             try {
                 await busy(b, () => call('auth.link', {...cfg.body(), ...(cfg.invite ? {inviteCode: cfg.invite()} : {}), ...body}));
                 done = true;
-                location.reload();
+                if (cfg.next) location.replace(cfg.next); else location.reload();
             } catch (e) {
                 if (e.code === 'link_expired') {
                     w.body.replaceChildren(el('p', {}, errText(e)), el('div', {class: 'idl-row'}, button(t('close'), () => w.close(), 'main')));
@@ -402,7 +404,7 @@ window.Identity = (() => {
                                 [cfg.accept]: true, ...(user ? {username: user.value.trim()} : {}),
                                 inviteCode: inv ? inv.value : cfg.invite ? cfg.invite() : ''
                             }));
-                            location.reload();
+                            if (cfg.next) location.replace(cfg.next); else location.reload();
                         } catch (x) {
                             if (x.code === 'link_needed') {
                                 w.close();

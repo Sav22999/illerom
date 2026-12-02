@@ -73,4 +73,7 @@ function start({ onSignedOut, onChange } = {}) {
   return first; // resolved once this process has the session of the others
 }
 
-module.exports = { start, AUTH };
+/** Whether a session of the suite is kept on this computer (signed in, in the Toolbox or in any app). */
+const signedIn = () => !!read()?.token;
+
+module.exports = { start, signedIn, AUTH };

@@ -31,7 +31,7 @@ const FONTS = ['sans', 'serif', 'mono', 'round', 'hand', 'narrow'];
 const BORDER_KINDS = ['thin', 'medium', 'thick', 'dashed', 'dotted', 'double'];
 const CF_KINDS = ['gt', 'lt', 'ge', 'le', 'eq', 'ne', 'between', 'text', 'empty', 'filled', 'dup', 'top', 'scale', 'bars', 'formula'];
 const DV_KINDS = ['list', 'number', 'int', 'date', 'text', 'check'];
-const CHART_KINDS = ['column', 'bar', 'line', 'area', 'pie', 'donut', 'scatter', 'stacked'];
+const CHART_KINDS = ['column', 'bar', 'line', 'area', 'pie', 'donut', 'scatter', 'stacked', 'percent', 'combo', 'radar', 'funnel', 'map'];
 
 /** Column letters → number (A = 1, ZZ = 702); 0 when it is not a column. */
 function col_num(string $c): int
@@ -114,7 +114,7 @@ function clean_border($v): string
 /**
  * The look of a cell (or of a whole row or column): b bold, i italic, u underline, k strike, c colour, bg background,
  * ff typeface, fz size (pt), ha horizontal alignment (l c r), va vertical (t m b), w wrap, nf number format,
- * bt br bb bl borders, ind indent (0–10), rot rotation (-90…90).
+ * bt br bb bl borders, ind indent (0–10), rot rotation (-90…90, or 180: upside down).
  */
 function clean_cell_style($s): array
 {
@@ -131,7 +131,8 @@ function clean_cell_style($s): array
     if ($nf !== '' && $nf !== 'General') $o['nf'] = $nf;
     foreach (['bt', 'br', 'bb', 'bl'] as $k) if (($b = clean_border($s[$k] ?? '')) !== '') $o[$k] = $b;
     if (($n = clean_num($s['ind'] ?? null, 0, 10)) !== null && $n > 0) $o['ind'] = (int)$n;
-    if (($n = clean_num($s['rot'] ?? null, -90, 90)) !== null && $n != 0) $o['rot'] = (int)$n;
+    if ((is_int($s['rot'] ?? null) || is_float($s['rot'] ?? null) || is_numeric($s['rot'] ?? null)) && (float)$s['rot'] === 180.0) $o['rot'] = 180; // upside down
+    elseif (($n = clean_num($s['rot'] ?? null, -90, 90)) !== null && $n != 0) $o['rot'] = (int)$n;
     return $o;
 }
 
@@ -205,6 +206,33 @@ function clean_dv($v): array
         $list = [];
         foreach (array_slice(is_array($x['list'] ?? null) ? $x['list'] : [], 0, 200) as $i) if (is_scalar($i) && ($t = clean_text((string)$i, 200)) !== '') $list[] = $t;
         $out[] = ['r' => $r, 'k' => $x['k'], 'list' => $list, 'a' => clean_text(is_scalar($x['a'] ?? null) ? (string)$x['a'] : '', 60), 'b' => clean_text(is_scalar($x['b'] ?? null) ? (string)$x['b'] : '', 60), 'strict' => !empty($x['strict']), 'arrow' => ($x['arrow'] ?? true) !== false, 'hover' => ($x['hover'] ?? true) !== false, 'sel' => !empty($x['sel']), 'suggest' => ($x['suggest'] ?? true) !== false, 'tri' => !empty($x['tri'])];
+    }
+    return $out;
+}
+
+/** The link of a picture to the object of another app it was drawn from: {a, id, v} (assets/savoffice/links.js: the same check). */
+function so_link($x): ?array
+{
+    if (!is_array($x) || !in_array($x['a'] ?? '', ['savdiagrams', 'savwhiteboard', 'savspreadsheets'], true)) return null;
+    $id = $x['id'] ?? '';
+    if (!is_string($id) || !preg_match('/^[A-Za-z0-9_-]{4,40}(![a-z0-9]{1,12}!(#[a-z0-9]{4,12}|[A-Z]{1,2}[1-9]\d{0,5}(:[A-Z]{1,2}[1-9]\d{0,5})?))?$/D', $id)) return null;
+    $v = $x['v'] ?? 0;
+    return ['a' => $x['a'], 'id' => $id, 'v' => is_int($v) && $v >= 0 && $v < 1000000000 ? $v : 0];
+}
+
+/** The pictures laid over a sheet: {id, i: its id here (api/?r=img) | d: a small picture kept inside a workbook of one device, x, y, w, h}. */
+function clean_images($v): array
+{
+    $out = [];
+    $seen = [];
+    foreach (array_slice(is_array($v) ? $v : [], 0, 40) as $x) {
+        if (!is_array($x) || !valid_block_id($x['id'] ?? null) || isset($seen[$x['id']])) continue;
+        $i = is_string($x['i'] ?? null) && preg_match('/^[a-f0-9]{24}$/D', $x['i']) ? $x['i'] : '';
+        $d = $i === '' && is_string($x['d'] ?? null) && strlen($x['d']) <= 400000 && preg_match('#^data:image/(png|jpeg|webp|gif);base64,[A-Za-z0-9+/=]+$#D', $x['d']) ? $x['d'] : '';
+        if ($i === '' && $d === '') continue;
+        $seen[$x['id']] = true;
+        $out[] = ['id' => $x['id']] + ($i !== '' ? ['i' => $i] : ['d' => $d]) + ['x' => (int)clean_num($x['x'] ?? 0, 0, 200000, 0), 'y' => (int)clean_num($x['y'] ?? 0, 0, 2000000, 0),
+            'w' => (int)clean_num($x['w'] ?? 240, 16, 4000, 240), 'h' => (int)clean_num($x['h'] ?? 160, 16, 4000, 160)] + (($l = so_link($x['lk'] ?? null)) ? ['lk' => $l] : []);
     }
     return $out;
 }
@@ -299,13 +327,14 @@ function clean_sheet_props(array $p, ?array $only = null): array
     if ($want('cf') && array_key_exists('cf', $p)) $o['cf'] = clean_cf($p['cf']);
     if ($want('dv') && array_key_exists('dv', $p)) $o['dv'] = clean_dv($p['dv']);
     if ($want('charts') && array_key_exists('charts', $p)) $o['charts'] = clean_charts($p['charts']);
+    if ($want('images') && array_key_exists('images', $p)) $o['images'] = clean_images($p['images']);
     if ($want('filter') && array_key_exists('filter', $p)) $o['filter'] = clean_filter($p['filter']);
     if ($want('perm') && array_key_exists('perm', $p)) $o['perm'] = (object)clean_perm($p['perm']);
     if ($want('protect') && array_key_exists('protect', $p)) $o['protect'] = clean_protect($p['protect']);
     return $o;
 }
 
-const SHEET_PROPS = ['name', 'color', 'hidden', 'grid', 'cols', 'rows', 'freeze', 'merges', 'cf', 'dv', 'charts', 'filter', 'perm', 'protect'];
+const SHEET_PROPS = ['name', 'color', 'hidden', 'grid', 'cols', 'rows', 'freeze', 'merges', 'cf', 'dv', 'charts', 'images', 'filter', 'perm', 'protect'];
 const RULE_PROPS = ['perm', 'protect']; // only the owner changes them
 
 function clean_cells($m): array
@@ -327,7 +356,7 @@ function clean_sheet($s, int $n): ?array
 {
     if (!is_array($s)) return null;
     $id = valid_block_id($s['id'] ?? null) ? $s['id'] : substr(bin2hex(random_bytes(5)), 0, 8);
-    $p = clean_sheet_props($s + ['name' => '', 'color' => '', 'hidden' => false, 'grid' => true, 'cols' => [], 'rows' => [], 'freeze' => [], 'merges' => [], 'cf' => [], 'dv' => [], 'charts' => [], 'filter' => null, 'perm' => [], 'protect' => []]);
+    $p = clean_sheet_props($s + ['name' => '', 'color' => '', 'hidden' => false, 'grid' => true, 'cols' => [], 'rows' => [], 'freeze' => [], 'merges' => [], 'cf' => [], 'dv' => [], 'charts' => [], 'images' => [], 'filter' => null, 'perm' => [], 'protect' => []]);
     if ($p['name'] === 'Sheet') $p['name'] = 'Sheet' . $n;
     return ['id' => $id] + $p + ['cells' => (object)clean_cells($s['cells'] ?? [])];
 }

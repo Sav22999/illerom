@@ -1,3 +1,4 @@
+import { cleanLink } from '../../assets/savoffice/links.js';
 /**
  * What a board is and may contain (the same list as lib/boards.php: keep them in step), its ready-made papers and the
  * colours of the tools. Coordinates are units of the board: unlimited in every direction, 1 unit = 1 pixel at 100%.
@@ -104,7 +105,7 @@ export function cleanItem(i) {
       return { id, t: 'note', x: num(i.x), y: num(i.y), w: Math.max(20, Math.abs(num(i.w, -1e7, 1e7, 200))), h: Math.max(20, Math.abs(num(i.h, -1e7, 1e7, 200))), text: txt(i.text, 5000), f: col(i.f, '#fff3a3'), c: col(i.c, '#1c1c1c'), fs: num(i.fs, 4, 400, 22) };
     case 'image':
       if (typeof i.src !== 'string' || !(/^m:[a-f0-9]{32}$/.test(i.src) || (i.src.length <= 4e6 && /^data:image\/(png|jpeg|webp|gif);base64,[A-Za-z0-9+/]+=*$/.test(i.src)))) return null;
-      return { id, t: 'image', x: num(i.x), y: num(i.y), w: Math.max(1, Math.abs(num(i.w, -1e7, 1e7, 1))), h: Math.max(1, Math.abs(num(i.h, -1e7, 1e7, 1))), src: i.src };
+      return { id, t: 'image', x: num(i.x), y: num(i.y), w: Math.max(1, Math.abs(num(i.w, -1e7, 1e7, 1))), h: Math.max(1, Math.abs(num(i.h, -1e7, 1e7, 1))), src: i.src, ...(cleanLink(i.lk) ? { lk: cleanLink(i.lk) } : {}) };
   }
   return null;
 }

@@ -17,21 +17,27 @@ export const widthAt = (tool, s, pr) => (tool === 'pencil' ? s * (.55 + pr * .9)
 export function outline(item) {
   const P = pts(item.p);
   if (!P.length) return '';
-  const w = P.map((q) => widthAt(item.tool, item.s, q[2]) / 2);
+  // half the width at each point, evened out with the points next to it: one point much thicker or thinner than its
+  // neighbours (a stylus sends such points) drew a bead, and a line of them looked made of dots
+  const w0 = P.map((q) => widthAt(item.tool, item.s, q[2]) / 2), w = w0.map((v, i) => (w0[Math.max(0, i - 1)] + 2 * v + w0[Math.min(w0.length - 1, i + 1)]) / 4);
   if (P.length === 1 || P.every((q) => Math.abs(q[0] - P[0][0]) < .01 && Math.abs(q[1] - P[0][1]) < .01)) {
     const r = Math.max(.3, w[0]), [x, y] = P[0];
     return `M${f(x - r)} ${f(y)}a${f(r)} ${f(r)} 0 1 0 ${f(2 * r)} 0a${f(r)} ${f(r)} 0 1 0 ${f(-2 * r)} 0Z`;
   }
   // the ends get thinner a little, as a real pen that lands and leaves
-  const n = P.length, L = [], R = [];
+  // never thinner than this: an outline narrower than a point of the screen is drawn in broken dashes
+  const n = P.length, L = [], R = [], thin = item.s * .2;
   for (let i = 0; i < n; i++) {
-    const a = P[Math.max(0, i - 1)], b = P[Math.min(n - 1, i + 1)];
+    // the direction from two points back to two ahead: with close, trembling points the one-step direction swings, the two
+    // sides of the outline cross and leave notches
+    let a = P[Math.max(0, i - 2)], b = P[Math.min(n - 1, i + 2)];
+    if (Math.hypot(b[0] - a[0], b[1] - a[1]) < .05) { a = P[Math.max(0, i - 1)]; b = P[Math.min(n - 1, i + 1)]; }
     let dx = b[0] - a[0], dy = b[1] - a[1];
     const len = Math.hypot(dx, dy) || 1;
     dx /= len; dy /= len;
     // (a piece of a stroke still being drawn, _ts / _te: that end goes on in the next piece, so it is not thinner)
     const taper = item.tool === 'pencil' ? 1 : Math.min(1, .55 + .45 * Math.min(item._ts ? 3 : i, item._te ? 3 : n - 1 - i) / 3);
-    const r = w[i] * taper;
+    const r = Math.max(thin, w[i] * taper);
     L.push([P[i][0] - dy * r, P[i][1] + dx * r]);
     R.push([P[i][0] + dy * r, P[i][1] - dx * r]);
   }

@@ -1,7 +1,8 @@
 /** Dialogs of what is inserted: link, note, formula, special characters, drawing, diagram, table. */
-import { btn, colorField, dialog, h, iconBtn, num, range, row, select, tile, toast } from './ui.js';
+import { btn, colorField, dialog, h, iconBtn, num, range, row, select, tile, toast, toggle } from './ui.js';
 import { t } from './i18n.js';
-import { cleanHref } from './clean.js';
+import { cleanHref, cleanNode, esc } from './clean.js';
+import { cleanObject, objectWidth } from './objects.js';
 import { mathml } from './math.js';
 
 export function linkDialog(W) {
@@ -60,10 +61,19 @@ export function charsDialog(W) {
 
 export function tableDialog(W) {
   const { ed } = W, c = ed.caret() || W.lastCaret;
-  let r = 3, k = 3, style = '';
-  const view = h('div.doc.tprev'), paint = () => { view.innerHTML = `<table class="${style}" style="--cols:repeat(${k},minmax(0,1fr))"><tbody>${Array.from({ length: Math.min(r, 8) }, (_, y) => `<tr>${(y ? '<td>&nbsp;</td>' : '<th>&nbsp;</th>').repeat(k)}</tr>`).join('')}</tbody></table>`; };
+  let r = 3, k = 3, style = '', head = 1, foot = 0, headN = 1, footN = 1;
+  // heading rows at the top and at the bottom (the tinted ones): never more than the rows there are
+  const tops = () => Math.min(head ? headN : 0, r), lows = () => Math.min(foot ? footN : 0, r - tops());
+  const view = h('div.doc.tprev'), paint = () => {
+    const n = Math.min(r, 8), cut = r - n, th = (y) => y < tops() || y + cut >= r - lows(); // a long table: the preview keeps its first rows and its last ones
+    view.innerHTML = `<table class="${style}" style="--cols:repeat(${k},minmax(0,1fr))"><tbody>${Array.from({ length: n }, (_, y) => `<tr>${(th(y) ? '<th>&nbsp;</th>' : '<td>&nbsp;</td>').repeat(k)}</tr>`).join('')}</tbody></table>`;
+    headR.hidden = !head; footR.hidden = !foot;
+  };
+  const headR = range(t('t_head_rows'), headN, 1, 3, 1, (v) => { headN = v; paint(); }), footR = range(t('t_foot_rows'), footN, 1, 3, 1, (v) => { footN = v; paint(); });
   paint();
-  dialog({ title: t('i_table'), width: '28rem', body: h('div.form', range(t('t_rows'), r, 1, 30, 1, (v) => { r = v; paint(); }), range(t('t_cols'), k, 1, 12, 1, (v) => { k = v; paint(); }), select(t('t_style'), [['', t('t_grid')], ['plain', t('t_plain')], ['striped', t('t_striped')], ['bare', t('t_bare')]], '', (v) => { style = v; paint(); }, { size: 'md' }), view), actions: [{ label: t('cancel') }, { label: t('insert'), primary: true, run: () => { ed.ed.focus({ preventScroll: true }); if (c) ed.setCaret(c); ed.insertTable(r, k); if (style) ed.table('style', style); } }] });
+  dialog({ title: t('i_table'), width: '28rem', body: h('div.form', range(t('t_rows'), r, 1, 30, 1, (v) => { r = v; paint(); }), range(t('t_cols'), k, 1, 12, 1, (v) => { k = v; paint(); }),
+    toggle(t('t_header_in'), true, (v) => { head = v ? 1 : 0; paint(); }), headR, toggle(t('t_footer_in'), false, (v) => { foot = v ? 1 : 0; paint(); }), footR,
+    select(t('t_style'), [['', t('t_grid')], ['plain', t('t_plain')], ['striped', t('t_striped')], ['bare', t('t_bare')]], '', (v) => { style = v; paint(); }, { size: 'md' }), view), actions: [{ label: t('cancel') }, { label: t('insert'), primary: true, run: () => { ed.ed.focus({ preventScroll: true }); if (c) ed.setCaret(c); ed.insertTable(r, k, { head: tops(), foot: lows() }); if (style) ed.table('style', style); } }] });
 }
 
 /** A drawing or a signature made by hand: it becomes a picture. */
@@ -103,4 +113,79 @@ export function drawDialog(W) {
     W.ed.insertImage(id, t('i_drawing'), '', Math.max(12, Math.min(100, Math.round((o.width / 1200) * 100))));
     return undefined;
   } }] });
+}
+
+// ------------------------------------------------------------------ SavSpreadsheets
+
+/** The rows of a table read from a workbook (../../savspreadsheets/assets/embed.js): texts, with the alignment and the colours of the cells. */
+function sheetRows(x) {
+  const cell = (v, k, th) => {
+    const st = [k.a === 'r' ? 'text-align:right' : k.a === 'c' ? 'text-align:center' : '', !th && k.bg ? 'background-color:' + k.bg : '', !th && k.c ? 'color:' + k.c : ''].filter(Boolean).join(';');
+    let inner = v === '' ? '<br>' : esc(v).replace(/\n/g, '<br>');
+    if (v !== '' && k.b && !th) inner = `<b>${inner}</b>`;
+    if (v !== '' && k.i) inner = `<i>${inner}</i>`;
+    return `<${th ? 'th' : 'td'}${st ? ` style="${st}"` : ''}>${inner}</${th ? 'th' : 'td'}>`;
+  };
+  return x.rows.map((r, y) => `<tr>${r.map((v, i) => cell(v, x.cells[y][i], x.head && y === 0)).join('')}</tr>`).join('');
+}
+const sheetChart = (x, old = {}) => ({ k: 'chart', t: x.type, g: old.g, v: old.v, c: old.c, r: old.r || (['pie', 'donut', 'radar'].includes(x.type) ? 0.5 : 0.52), l: x.labels, s: x.series.map((s) => ({ n: s.name, v: s.values })), x: x.title, src: x.src });
+/** A chart too large for the charts of the document (more than 40 points or 8 series): the drawing of SavSpreadsheets, as a picture. */
+const svgPng = (x) => new Promise((ok, no) => {
+  const im = new Image(), k = Math.min(3, 2400 / x.w);
+  im.onload = () => { const c = h('canvas', { width: Math.round(x.w * k), height: Math.round(x.h * k) }); c.getContext('2d').drawImage(im, 0, 0, c.width, c.height); c.toBlob((b) => (b ? ok(b) : no(new Error('png'))), 'image/png'); };
+  im.onerror = () => no(new Error('svg'));
+  im.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(x.svg);
+});
+
+/** A range of cells or a chart of a workbook of SavSpreadsheets: a table of the document, or one of its charts. */
+export async function sheetDialog(W) {
+  const c = W.ed.caret() || W.lastCaret;
+  const { pickSheet } = await import('../../savspreadsheets/assets/embed.js');
+  const x = await pickSheet(document.documentElement.lang);
+  if (x) await putSheet(W, x, c);
+}
+/** What was chosen in SavSpreadsheets (a table of cells or a chart) put in the document, where the caret was (c). */
+export async function putSheet(W, x, c = W.ed.caret() || W.lastCaret) {
+  const back = () => { W.ed.ed.focus({ preventScroll: true }); if (c) W.ed.setCaret(c); };
+  if (x.kind === 'table') { back(); const tb = h('table', { 'data-ss': x.src }); tb.innerHTML = `<tbody>${sheetRows(x)}</tbody>`; W.ed.insertBlocks([tb]); return; }
+  if (x.labels.length > 40 || x.series.length > 8) { const id = await W.store.addImage(await svgPng(x)); back(); W.ed.insertImage(id, x.title, x.title, Math.max(30, Math.min(100, Math.round(x.w / 7)))); return; }
+  back();
+  const o = sheetChart(x);
+  W.ed.insertObject(o, objectWidth(o)); // its title is drawn in the chart
+}
+
+/** Reads again the cells or the chart a table or a figure came from, and puts the values of now in it. */
+export async function refreshSheet(W, node, { quiet = false } = {}) {
+  const table = node.matches('table');
+  let old = {};
+  try { old = table ? {} : JSON.parse(node.dataset.o || '{}'); } catch { /* not an object */ }
+  // quiet: done on its own (the document opened, the window came back): no message, nothing changed when the values are
+  // the same, and not a step of «Undo»
+  const note = quiet ? null : toast(t('ss_reading'), 'neutral', { duration: 0 }), apply = (fn) => (quiet ? W.ed.silent(fn) : W.ed.do(fn));
+  try {
+    const { readSource } = await import('../../savspreadsheets/assets/embed.js');
+    const x = await readSource(table ? node.dataset.ss : old.src);
+    if (table) {
+      if (x.kind !== 'table') throw Object.assign(new Error('gone'), { code: 'gone' });
+      x.head = node.rows[0]?.cells[0]?.localName === 'th';
+      if (quiet) { // the same cells as now: nothing to do
+        const now = node.cloneNode(true), fresh = node.cloneNode(false);
+        now.querySelector('colgroup')?.remove();
+        fresh.innerHTML = `<tbody>${sheetRows(x)}</tbody>`;
+        if (cleanNode(now) === cleanNode(fresh)) return;
+      }
+      apply(() => {
+        if (node.rows[0] && [...node.rows[0].cells].reduce((n, c) => n + c.colSpan, 0) !== (x.rows[0]?.length || 0)) node.querySelector('colgroup')?.remove(); // other columns: their widths start again
+        (node.tBodies[0] || node).innerHTML = sheetRows(x);
+        W.ed.quiet(() => W.ed.decorate());
+        W.ed.dirty.add(W.ed.topOf(node));
+      });
+    } else {
+      if (x.kind !== 'chart') throw Object.assign(new Error('gone'), { code: 'gone' });
+      const next = cleanObject({ ...sheetChart(x, old), t: old.t || x.type, x: old.x || x.title }), was = cleanObject(old);
+      if (quiet && JSON.stringify([next?.l, next?.s]) === JSON.stringify([was?.l, was?.s])) return;
+      apply(() => W.ed.setObject(node, next));
+    }
+    if (!quiet) toast(t('ss_done'));
+  } catch (e) { if (!quiet) toast(t(e?.code === 'gone' ? 'ss_gone' : 'ss_off'), 'danger'); } finally { note?.remove(); }
 }

@@ -128,6 +128,13 @@ else {
     buildMenu();
     // the session of the others first, then the window (it opens already signed in)
     await Promise.race([sync.start({ onSignedOut: () => { for (const w of BrowserWindow.getAllWindows()) w.webContents.reload(); } }), new Promise((r) => setTimeout(r, 1500))]);
+    // only for who is signed in to SavOffice (in the Toolbox or in any app): else the Toolbox, which asks to
+    if (!sync.signedIn()) {
+      await dialog.showMessageBox({ type: 'info', message: t('need_account', { app: NAME }), detail: t('need_account_t'), buttons: [t('open_so')] });
+      await bundles.openToolbox();
+      app.quit();
+      return;
+    }
     // a file opened at the start: the window opens anyway, then gets it
     show(urlOf(process.argv));
     if (process.platform !== 'darwin') toOpen.push(...filesOf(process.argv));

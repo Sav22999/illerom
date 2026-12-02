@@ -727,6 +727,20 @@
 .doc .beside figure > [data-ui=obj] { width: 100%; }
 .editing .doc figure > [data-ui=obj] { cursor: pointer; }
 .editing .doc figure.sel > [data-ui=obj] { outline: 2px solid #d85a30; outline-offset: 3px; border-radius: 2px; }
+/* an object linked to another app: the chip with its app (editing only) */
+.editing .doc figure:has(> [data-ui=lnk]) { position: relative; }
+.doc [data-ui=lnk] { display: none; }
+.editing .doc figure > [data-ui=lnk] { display: inline-flex; align-items: center; gap: .3em; position: absolute; top: 6px; z-index: 2; padding: .15em .55em .15em .45em; border-radius: 999px; background: rgb(255 255 255 / .92); color: #30443a; box-shadow: 0 0 0 1px rgb(0 0 0 / .12), 0 1px 3px rgb(0 0 0 / .12); font: 600 11px/1.4 Inter, system-ui, sans-serif; text-indent: 0; letter-spacing: 0; pointer-events: auto; cursor: pointer; top: 6px; left: 50%; transform: translateX(-50%); }
+/* on the picture, where it is: in the middle above a centred one, at the corner of one on the left or on the right */
+.editing .doc figure[data-a=l] > [data-ui=lnk], .editing .doc .beside figure > [data-ui=lnk] { left: 6px; transform: none; }
+.editing .doc figure[data-a=r] > [data-ui=lnk] { left: auto; right: 6px; transform: none; }
+.editing .doc figure > [data-ui=lnk]::before { content: ''; width: 11px; height: 11px; background: currentColor; -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71'/%3E%3Cpath d='M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71'/%3E%3C/svg%3E") center / contain no-repeat; mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71'/%3E%3Cpath d='M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71'/%3E%3C/svg%3E") center / contain no-repeat; }
+.linkbtns { display: grid; gap: .45rem; grid-template-columns: minmax(0, 1fr); }
+.linkbtns sav-button { width: 100%; }
+/* an object linked to another app (cells of a spreadsheet): chosen whole, not written in */
+.editing .doc table[data-ss] { cursor: pointer; }
+.editing .doc table[data-ss]:hover { outline: 1px dashed #9aa59f; outline-offset: 3px; }
+.editing .doc table[data-ss].sel { outline: 2px solid #d85a30; outline-offset: 3px; }
 .doc span.math { white-space: nowrap; }
 .doc span.math em { color: #9aa59f; }
 .doc .eq { text-align: center; }
@@ -798,3 +812,5 @@
 .pnotes { position: absolute; left: var(--ml); right: var(--mr); font-size: .85em; text-align: start; }
 .pnotes ol { margin: 0; padding: .6em 0 0 1.6em; border-top: 1px solid #b9bfba; }
 .pnotes li { margin: 0 0 .15em; }
+/* overwrite mode (the Insert key): a block caret where the browser can draw one */
+.ovr { caret-shape: block; }

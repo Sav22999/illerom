@@ -54,7 +54,8 @@ function space_bytes(array $u): int
 {
     $q = function (string $sql) use ($u): int { $st = db()->prepare($sql); $st->execute([$u['id']]); return (int)$st->fetchColumn(); };
     return $q('SELECT COALESCE(SUM(LENGTH(doc) + COALESCE(LENGTH(preview),0)),0) FROM ' . t('documents') . ' WHERE owner_id = ?')
-        + $q('SELECT COALESCE(SUM(LENGTH(v.doc)),0) FROM ' . t('versions') . ' v JOIN ' . t('documents') . ' d ON d.id = v.doc_id WHERE d.owner_id = ?');
+        + $q('SELECT COALESCE(SUM(LENGTH(v.doc)),0) FROM ' . t('versions') . ' v JOIN ' . t('documents') . ' d ON d.id = v.doc_id WHERE d.owner_id = ?')
+        + $q('SELECT COALESCE(SUM(i.bytes),0) FROM ' . t('images') . ' i JOIN ' . t('documents') . ' d ON d.id = i.doc_id WHERE d.owner_id = ?');
 }
 
 /**
@@ -235,6 +236,32 @@ function identity_lang(): string
     return strpos($h, 'it') === 0 ? 'it' : 'en';
 }
 
+// A picture laid over a sheet: only for who can open its workbook (as the workbook itself)
+if ($r === 'img') {
+    $id = (string)($_GET['id'] ?? '');
+    $img = null;
+    if (preg_match('/^[a-f0-9]{24}$/', $id)) {
+        $st = db()->prepare('SELECT i.mime, i.data, d.pid FROM ' . t('images') . ' i JOIN ' . t('documents') . ' d ON d.id = i.doc_id WHERE i.id = ?');
+        $st->execute([$id]);
+        $img = $st->fetch() ?: null;
+    }
+    if ($img) {
+        $u = current_user();
+        $d = doc_by_pid($img['pid']);
+        if (!$d || (doc_role($d, $u) === null && !($u && is_master($u) && has_report((int)$d['id'])))) $img = null;
+    }
+    if (!$img) {
+        http_response_code(404);
+        exit;
+    }
+    header('Content-Type: ' . $img['mime']);
+    header('X-Content-Type-Options: nosniff');
+    header('Cache-Control: private, max-age=86400');
+    header("Content-Security-Policy: default-src 'none'");
+    echo $img['data'];
+    exit;
+}
+
 identity_setup([
     'name' => 'SavSpreadsheets', 'cookie' => 'savspreadsheets', 'lang' => fn() => identity_lang(),
     'fail' => function (string $code, int $http): void {
@@ -279,7 +306,7 @@ switch ($r) {
         $row = $st->fetch();
         record_attempt('register');
         if (!$row) send_account_link(user_row(new_user($name, $email, password_hash($pw, PASSWORD_DEFAULT), null, ui_lang($b))), ui_lang($b), 'verify');
-        elseif (empty($row['email_verified_at']) && $row['status'] === 'active' && !too_many_attempts('verify_mail', 3, 60)) {
+        elseif (empty($row['email_verified_at']) && $row['status'] === 'active' && !too_many_attempts('verify_mail', 3, 60) && suite_register_again($row, $name, $pw)) {
             record_attempt('verify_mail');
             send_account_link($row, ui_lang($b), 'verify');
         }
@@ -301,7 +328,8 @@ switch ($r) {
             fail('bad_credentials', 401);
         }
         if ($row['status'] !== 'active') fail('disabled', 403);
-        clear_attempts('login');
+        // (the failed attempts of this address stay counted until they expire: clearing them at every sign-in let
+        // anybody start again after one sign-in to an account of their own, and try passwords without end)
         if (password_needs_rehash($row['password_hash'], PASSWORD_DEFAULT)) db()->prepare('UPDATE ' . t('users') . ' SET password_hash = ? WHERE id = ?')->execute([password_hash($pw, PASSWORD_DEFAULT), $row['id']]);
         signed_in((int)$row['id']);
 
@@ -325,6 +353,7 @@ switch ($r) {
             record_attempt('verify');
             fail('token_invalid', 410);
         }
+        suite_first_verify($uid); // sessions opened before the address was confirmed end here
         db()->prepare('UPDATE ' . t('users') . ' SET email_verified_at = COALESCE(email_verified_at, ?) WHERE id = ?')->execute([now_utc(), $uid]);
         db()->prepare('DELETE FROM ' . t('email_tokens') . ' WHERE user_id = ? AND purpose = \'verify\'')->execute([$uid]);
         if (user_row($uid)['status'] !== 'active') fail('disabled', 403);
@@ -554,6 +583,17 @@ switch ($r) {
         $people = array_map(fn($p) => isset($hidden[explode('!', $p['block'])[0]]) ? ['block' => ''] + $p : $p, presence($d, $u, $client, $block));
         send_json(['ok' => true, 'rev' => $rev, 'mine' => $mine, 'news' => $others, 'applied' => count($applied), 'refused' => $refused, 'role' => $role, 'people' => $people, 'stamp' => comments_stamp($d, $u)]);
 
+    case 'img.upload':
+        // A picture for a sheet of this workbook (data: a data URL): its id, for the list of pictures of the sheet
+        $u = writer();
+        [$d] = require_doc($u, pid(), 'editor');
+        if (too_many_attempts('img', 300, 60)) fail('rate_limited', 429);
+        record_attempt('img');
+        $data = (string)(body()['data'] ?? '');
+        if (!preg_match('#^data:image/[a-z]+;base64,#', $data, $m)) fail('image_invalid', 422);
+        $bin = base64_decode(substr($data, strlen($m[0])), true);
+        send_json(['ok' => true, 'id' => store_image($d, $bin === false ? '' : $bin)]);
+
     case 'doc.duplicate':
         $u = writer();
         [$d, $role] = require_doc($u, pid(), 'viewer');
@@ -562,6 +602,7 @@ switch ($r) {
         // a copy holds only the sheets this person sees, without the rules of the owner
         if ($role !== 'owner') { $doc = doc_for($doc, $role, $u); foreach ($doc['sheets'] as &$cs) { unset($cs['my']); $cs['protect'] = []; } unset($cs); if (!$doc['sheets']) fail('forbidden', 403); $doc = clean_doc($doc); }
         $n = create_doc($u['id'], clean_title(body()['title'] ?? '') ?: $d['title'], $doc, (int)$d['owner_id'] === (int)$u['id'] && $d['folder_id'] !== null ? (int)$d['folder_id'] : null);
+        copy_images((int)$d['id'], $n, (int)$u['id']); // the pictures laid over its sheets
         send_json(['ok' => true, 'doc' => out_meta($n, 'owner')]);
 
     case 'doc.move':

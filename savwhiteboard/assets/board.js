@@ -40,8 +40,17 @@ export async function boardScreen(root, id) {
   // changes made here without a network and kept in this browser (offline-keep.js): the board opens as it was left, and
   // they leave as soon as they can (below, after the saving is ready)
   if (window.SavOffice) window.SavOffice.offlineEdit = true;
-  const kept = await takeOff('savwhiteboard', B.id), server = kept ? { list: B.list } : null;
-  if (kept) Object.assign(B, { list: kept.list, title: kept.title, settings: kept.settings });
+  // The copy was made over one version of what the server has. If that version is still there, the copy is the whole
+  // thing as it was left. If somebody saved meanwhile (another device, another person), only what was changed here goes
+  // over theirs: the copy used to replace everything, and what they had drawn in the meantime was deleted.
+  const kept = await takeOff('savwhiteboard', B.id), newer = !!kept && Array.isArray(kept.dirty) && kept.version !== B.version, server = kept && !newer ? { list: B.list } : null;
+  if (kept && !newer) Object.assign(B, { list: kept.list, title: kept.title, settings: kept.settings });
+  if (newer) {
+    const mine = new Map(kept.list.map((i) => [i.id, i])), ids = new Set(kept.dirty), there = new Set(B.list.map((i) => i.id));
+    B.list = [...B.list.filter((i) => !ids.has(i.id) || mine.has(i.id)).map((i) => (ids.has(i.id) ? mine.get(i.id) : i)), ...kept.dirty.filter((id) => mine.has(id) && !there.has(id)).map((id) => mine.get(id))];
+    if (kept.titleDirty) B.title = kept.title;
+    if (kept.lookDirty) B.settings = kept.settings;
+  }
   let P = prefs();
   const opt = (k) => ({ ...DEF[k], ...(P.tools?.[k] || {}) });
   const setOpt = (k, patch) => { P = prefs(); setPrefs({ tools: { ...(P.tools || {}), [k]: { ...opt(k), ...patch } } }).catch(() => {}); P = prefs(); };
@@ -84,7 +93,15 @@ export async function boardScreen(root, id) {
   zoomLabel.addEventListener('click', () => zoomTo(1));
 
   // ---------------------------------------------------------------- view
-  const size = () => { const b = svg.getBoundingClientRect(); return { w: b.width || innerWidth, h: b.height || innerHeight, l: b.left, t: b.top }; };
+  // where the board is in the window: read once and kept (until it changes size, the window does, or the next press). It was
+  // asked again for every point of a stroke and of the eraser, right after the drawing had changed: each time the browser
+  // had to lay the whole board out again, slower and slower as the board filled up
+  let box = null;
+  const size = () => { if (!box) { const b = svg.getBoundingClientRect(); box = { w: b.width || innerWidth, h: b.height || innerHeight, l: b.left, t: b.top }; } return box; };
+  const unbox = () => { box = null; };
+  const boxWatch = typeof ResizeObserver === 'function' ? new ResizeObserver(unbox) : null;
+  boxWatch?.observe(svg);
+  addEventListener('scroll', unbox, true);
   const toWorld = (cx, cy) => { const s = size(); return [(cx - s.l - V.x) / V.z, (cy - s.t - V.y) / V.z]; };
   const toScreen = (x, y) => [x * V.z + V.x, y * V.z + V.y];
   let viewTimer = 0, viewDirty = false;
@@ -138,11 +155,12 @@ export async function boardScreen(root, id) {
 
   // ---------------------------------------------------------------- items on screen
   function el(i) { const g = svgEl('g', { 'data-id': i.id }); g.innerHTML = itemSVG(i, dark); if (editing?.id === i.id) g.style.visibility = 'hidden'; return g; }
-  function draw(id) {
+  /** after: the node a new item goes right after (its place in the order is known: no need to put every node in order again). */
+  function draw(id, after = null) {
     const i = items.get(id), old = els.get(id);
     if (!i) { old?.remove(); els.delete(id); return; }
     const n = el(i);
-    if (old) old.replaceWith(n); else itemsG.append(n);
+    if (old) old.replaceWith(n); else if (after?.parentNode === itemsG) after.after(n); else itemsG.append(n);
     els.set(id, n);
   }
   function redrawAll() { els.clear(); itemsG.replaceChildren(...order.map((id) => { const n = el(items.get(id)); els.set(id, n); return n; })); }
@@ -152,7 +170,7 @@ export async function boardScreen(root, id) {
   const dirty = new Set();
   let orderDirty = false, titleDirty = false, lookDirty = false;
   /** list: [[id, before | null, after | null]]; newOrder: the ids in a new order (front, back, pieces of the eraser). */
-  function change(list, newOrder = null, record = true) {
+  function change(list, newOrder = null, record = true, shown = false) { // shown: the screen already has it (the eraser draws as it goes)
     if (!canEdit()) return; // only to look at
     list = list.filter(([, b, a]) => b || a);
     if (!list.length && !newOrder) return;
@@ -160,8 +178,7 @@ export async function boardScreen(root, id) {
     for (const [id, , a] of list) { if (a) { if (!items.has(id)) order.push(id); items.set(id, a); } else items.delete(id); dirty.add(id); }
     if (list.some(([, , a]) => !a)) order = order.filter((x) => items.has(x));
     if (newOrder) { order = newOrder.filter((x) => items.has(x)); orderDirty = true; }
-    for (const [id] of list) draw(id);
-    if (newOrder) restack();
+    if (!shown) { for (const [id] of list) draw(id); if (newOrder) restack(); }
     if (record) { hist.push({ list, ob, oa: order.slice() }); if (hist.length > 300) hist.shift(); fut = []; }
     for (const x of [...sel]) if (!items.has(x)) sel.delete(x);
     queueSave();
@@ -235,7 +252,7 @@ export async function boardScreen(root, id) {
     }
   }
   /** The board as it is here, kept in this browser until it can be saved. */
-  const keepHere = () => keepOff('savwhiteboard', B.id, { title, settings: { ...settings }, list: order.map((x) => items.get(x)).filter(Boolean) });
+  const keepHere = () => keepOff('savwhiteboard', B.id, { title, settings: { ...settings }, list: order.map((x) => items.get(x)).filter(Boolean), version, dirty: [...dirty], titleDirty, lookDirty });
   /** Someone else (or another window) saved this board: their items come here, and the ones changed here and not saved yet
    *  stay as they are (they leave with the next save; the server merges by item). quiet: from the news of the board. */
   async function refresh(quiet = false) {
@@ -350,14 +367,19 @@ export async function boardScreen(root, id) {
     const o = opt(kind), item = { id: uid(), t: 'stroke', tool: kind, c: kind === 'marker' ? o.c : inkOn(o.c, settings.bg), s: r2(o.s / V.z), p: [] };
     const live = svgEl('g');
     liveG.append(live);
-    let last = null, lastT = e.timeStamp, sim = .55, raf = 0, raw = null;
+    let last = null, lastT = e.timeStamp, sim = .55, raf = 0, raw = null, penPr = null;
     const add = (ev) => {
       const [wx, wy] = toWorld(ev.clientX, ev.clientY);
       raw = [wx, wy];
       let pr = .5;
       if (kind !== 'marker') {
-        if (ev.pointerType === 'pen' && P.pressure !== false && ev.pressure > 0) pr = clamp(ev.pressure, .05, 1);
-        else if (last) { const d = Math.hypot(wx - last[0], wy - last[1]) * V.z, dt = Math.max(1, ev.timeStamp - lastT), v = d / dt; sim = sim * .75 + clamp(.78 - v * .16, .2, .8) * .25; pr = sim; }
+        // the pressure of a stylus: some of its points come without one (0), and were given the «speed» pressure of a
+        // finger instead — thick and thin points one after the other, a line made of dots. Such a point keeps the pressure
+        // of the one before; and the pressure moves towards each new value instead of jumping to it
+        if (ev.pointerType === 'pen' && P.pressure !== false && (ev.pressure > 0 || penPr !== null)) {
+          const now = ev.pressure > 0 ? clamp(ev.pressure, .08, 1) : penPr;
+          pr = penPr = penPr === null ? now : penPr + (now - penPr) * .35;
+        } else if (last) { const d = Math.hypot(wx - last[0], wy - last[1]) * V.z, dt = Math.max(1, ev.timeStamp - lastT), v = d / dt; sim = sim * .75 + clamp(.78 - v * .16, .2, .8) * .25; pr = sim; }
         else pr = sim;
       }
       let x = wx, y = wy;
@@ -403,10 +425,22 @@ export async function boardScreen(root, id) {
     const o = opt('eraser'), r = o.s / 2 / V.z, before = new Map(), created = new Set();
     let last = null;
     // what the eraser changed is drawn once per frame (it may cut the same stroke many times between two frames)
-    const redraw = new Set();
+    const redraw = new Set(), anchor = new Map(); // anchor: a new piece → the item it comes right after
     let drawRaf = 0, reorder = false;
     const later = (x2) => { redraw.add(x2); if (!drawRaf) drawRaf = requestAnimationFrame(flush); };
-    function flush() { cancelAnimationFrame(drawRaf); drawRaf = 0; for (const x2 of redraw) draw(x2); redraw.clear(); if (reorder) { reorder = false; restack(); } }
+    // a stroke cut in two: its new piece is put right after it. Every node of the board used to be put in order again at
+    // each frame (thousands of them on a full board): that was what made erasing slow
+    function flush() {
+      cancelAnimationFrame(drawRaf); drawRaf = 0;
+      for (const x2 of redraw) {
+        if (els.has(x2) || !items.has(x2)) { draw(x2); continue; }
+        let a = anchor.get(x2);
+        while (a && !els.get(a)) a = anchor.get(a);
+        if (a) draw(x2, els.get(a)); else { draw(x2); reorder = true; }
+      }
+      redraw.clear();
+      if (reorder) { reorder = false; restack(); }
+    }
     const at = (x, y) => {
       for (let k = order.length - 1; k >= 0; k--) {
         const idk = order[k], i = items.get(idk);
@@ -424,8 +458,7 @@ export async function boardScreen(root, id) {
           for (const x2 of extra) { items.set(x2.id, x2); created.add(x2.id); }
           if (!pieces.length) order.splice(k, 1);
           later(idk);
-          for (const x2 of extra) later(x2.id);
-          if (extra.length) reorder = true;
+          extra.forEach((x2, n) => { anchor.set(x2.id, n ? extra[n - 1].id : idk); later(x2.id); });
         } else if (hits(i, x, y, r)) {
           if (!before.has(idk) && !created.has(idk)) before.set(idk, i);
           items.delete(idk); order.splice(k, 1); later(idk);
@@ -450,8 +483,8 @@ export async function boardScreen(root, id) {
         for (const [k, b] of before) { items.set(k, b); }
         for (const k of created) items.delete(k);
         order = order.filter((x) => items.has(x));
-        for (const [k] of before) if (!order.includes(k)) order.push(k);
-        change(list, ord);
+        { const have = new Set(order); for (const [k] of before) if (!have.has(k)) order.push(k); }
+        change(list, ord, true, true);
         // lifted: the circle stays a moment where the finger was, then goes (a mouse or a stylus keep it while hovering)
         if (eraserAt?.touch) { const was = eraserAt; setTimeout(() => { if (eraserAt === was && !action) { eraserAt = null; drawOverlay(); } }, 550); }
       },
@@ -637,9 +670,10 @@ export async function boardScreen(root, id) {
   }
   // a long press of a stylus or a finger is not a right click: browsers turn it into "contextmenu" (and select text),
   // which picked the item under the pen and opened a menu while writing
-  let lastType = 'mouse';
+  let lastType = 'mouse', overRaf = 0; // overRaf: the circle of the eraser is drawn once per frame, not at every move
   const drawing = () => !['select', 'hand'].includes(tool);
   function onDown(e) {
+    unbox(); // a press measures the board anew (size())
     lastType = e.pointerType || 'mouse';
     if (e.button === 2) return;
     if (e.pointerType !== 'mouse' && drawing()) e.preventDefault();
@@ -668,7 +702,7 @@ export async function boardScreen(root, id) {
   function onMove(e) {
     const p = pointers.get(e.pointerId);
     // the circle of the eraser follows the mouse and the stylus (hovering or erasing) and a finger while it erases
-    if (tool === 'eraser' && (e.pointerType !== 'touch' || (action && action.id === e.pointerId))) { const s = size(); eraserAt = Object.assign([e.clientX - s.l, e.clientY - s.t], { touch: e.pointerType === 'touch' }); drawOverlay(); }
+    if (tool === 'eraser' && (e.pointerType !== 'touch' || (action && action.id === e.pointerId))) { const s = size(); eraserAt = Object.assign([e.clientX - s.l, e.clientY - s.t], { touch: e.pointerType === 'touch' }); if (!overRaf) overRaf = requestAnimationFrame(() => { overRaf = 0; drawOverlay(); }); }
     if (!p) return;
     p.x = e.clientX; p.y = e.clientY;
     if (gesture?.kind === 'pinch') {
@@ -720,9 +754,9 @@ export async function boardScreen(root, id) {
     if (action) { if (tool !== 'select') return null; cancelAction(); marquee = null; }
     const [x, y] = toWorld(e.clientX, e.clientY), hit = topAt(x, y, tol());
     if (hit && !sel.has(hit.id)) select([hit.id]);
-    const has = sel.size > 0;
+    const has = sel.size > 0, one = sel.size === 1 ? items.get([...sel][0]) : null;
     return has ? [
-      ['copy', t('copy_sel'), () => copySel()], ['copy-plus', t('duplicate_sel'), () => duplicate()], '-', ['bring-to-front', t('front'), () => arrange(true)], ['send-to-back', t('back'), () => arrange(false)], '-', ['trash', t('delete_sel'), () => removeSel(), { danger: true }],
+      ['scissors', t('cut_sel'), () => copySel(true)], ['copy', t('copy_sel'), () => copySel()], ['clipboard-paste', t('paste'), () => pasteFromMenu(x, y)], ['copy-plus', t('duplicate_sel'), () => duplicate()], canEdit() && canRefresh(one) ? ['refresh-cw', t('obj_refresh'), () => refreshObject(one.id)] : null, one?.lk ? ['external-link', t('obj_open', { app: appOf(one.lk) }), () => openSource(one.lk)] : null, canEdit() && one?.lk ? ['unlink', t('obj_detach'), () => detach(one.id)] : null, '-', ['bring-to-front', t('front'), () => arrange(true)], ['send-to-back', t('back'), () => arrange(false)], '-', ['trash', t('delete_sel'), () => removeSel(), { danger: true }],
     ] : [['clipboard-paste', t('paste'), () => pasteFromMenu(x, y)], ['scan', t('zoom_fit'), () => fit()], ['palette', t('board_look'), () => lookB.button.click()]];
   };
   function markDraw() { svg.toggleAttribute('data-so-draw', drawing() && !P.penOnly); }
@@ -786,7 +820,7 @@ export async function boardScreen(root, id) {
   function placePicture(m, at) {
     const s = size(), [cx, cy] = at || toWorld(s.l + s.w / 2, s.t + s.h / 2);
     const k = Math.min(1, (s.w * .6) / m.w, (s.h * .6) / m.h) / V.z, w = r2(m.w * k), hh = r2(m.h * k);
-    const i = { id: uid(), t: 'image', x: r2(cx - w / 2), y: r2(cy - hh / 2), w, h: hh, src: m.src }, list = [[i.id, null, i]];
+    const i = { id: uid(), t: 'image', x: r2(cx - w / 2), y: r2(cy - hh / 2), w, h: hh, src: m.src, ...(m.lk ? { lk: m.lk } : {}) }, list = [[i.id, null, i]];
     if (m.cite && m.credit) {
       const fs = r2(12 / V.z), c = { id: uid(), t: 'text', x: i.x, y: r2(i.y + hh + fs * .5), w: w, text: m.credit, c: isDark(settings.bg) ? '#b8bec6' : '#5f6660', fs, ff: 'sans', al: 'left', b: false };
       list.push([c.id, null, c]);
@@ -800,6 +834,47 @@ export async function boardScreen(root, id) {
     const note = toast(t('uploading'), 'neutral', { duration: 120000 });
     try { placePicture(await uploadPicture(file), at); } catch (e) { fail(e); } finally { note?.hide?.(); note?.remove?.(); }
   }
+  // ---- pictures linked to the object of another app they were drawn from (../../assets/savoffice/links.js): when the page
+  // opens and when its window comes back, what changed there is drawn again here and saved (not a step of «Undo»); what
+  // cannot be reached keeps its picture.
+  // «Refresh object» (the right click, the bar of the selection) does the same now for one picture, as a step of «Undo»; it
+  // is offered only while the source can be reached
+  const unreachable = new Set(), linkKey = (l) => l.a + ':' + l.id;
+  const canRefresh = (i) => i?.t === 'image' && !!i.lk && !unreachable.has(linkKey(i.lk));
+  async function refreshOne(id, L, force) {
+    const i = items.get(id), l = i?.t === 'image' && L.cleanLink(i.lk);
+    if (!l) return;
+    const now = await L.check(l);
+    if (now === 'gone') { unreachable.add(linkKey(l)); throw Object.assign(new Error('gone'), { code: 'gone' }); }
+    unreachable.delete(linkKey(l));
+    if (now !== 'changed' && !force) return;
+    const p = await L.picture(l), m = await uploadPicture(new File([p.blob], 'linked.png', { type: 'image/png' })), cur = items.get(id);
+    if (cur) change([[id, cur, { ...cur, src: m.src, h: r2(cur.w * (p.height / p.width)), lk: { ...l, v: p.v } }]], null, !force ? false : undefined);
+  }
+  async function refreshObject(id) {
+    try { await refreshOne(id, await import('../../assets/savoffice/links.js'), true); toast(t('obj_done')); }
+    catch (e) { toast(t(e?.code === 'gone' ? 'obj_gone' : 'obj_off'), 'danger'); }
+    buildProps();
+  }
+  const openSource = async (lk) => { const L = await import('../../assets/savoffice/links.js'); if (!L.openSource(lk)) toast(t('obj_gone'), 'danger'); };
+  const appOf = (lk) => ({ savdiagrams: 'SavDiagrams', savwhiteboard: 'SavWhiteboard', savspreadsheets: 'SavSpreadsheets' })[lk?.a] || 'SavOffice';
+  /** «Detach»: the picture is not linked any more to the object it was drawn from (a step of «Undo»). */
+  function detach(id) {
+    const i = items.get(id);
+    if (!i?.lk) return;
+    const { lk, ...rest } = i;
+    change([[id, i, rest]]);
+    toast(t('obj_detached'));
+    buildProps();
+  }
+  async function refreshLinks() {
+    if (gone || !canEdit()) return;
+    const L = await import('../../assets/savoffice/links.js');
+    for (const id of [...order]) {
+      try { await refreshOne(id, L, false); } catch { /* drawn there and not here, or gone: the picture stays */ }
+    }
+  }
+  const stopLinks = (() => { let stop = null; import('../../assets/savoffice/links.js').then((L) => { if (!gone) stop = L.watchLinks(refreshLinks); }).catch(() => {}); return () => stop?.(); })();
   /** The picture dialog, as in SavPresentations: search of free portals, own pictures, from the device. */
   async function pickImage(at) {
     finishEdit();
@@ -880,6 +955,7 @@ export async function boardScreen(root, id) {
       if (has((i) => i.t === 'note')) kids.push(colorPop(t('paper'), first.f, (f) => restyle({ f }), { list: PAPERS, placement: 'top', trigger: h('sav-button', { size: 'sm', appearance: 'ghost', variant: 'neutral', square: true, icon: 'sticky-note', label: t('paper') }) }));
       if (has((i) => i.t === 'shape' && i.k !== 'line' && i.k !== 'arrow')) kids.push(colorPop(t('fill'), first.f || '', (f) => restyle({ f }), { list: [...PAPERS, ...inks.slice(0, 6)], none: t('no_fill'), placement: 'top', trigger: h('sav-button', { size: 'sm', appearance: 'ghost', variant: 'neutral', square: true, icon: 'fill', label: t('fill') }) }));
       if (list.every((i) => i.t === 'text')) kids.push(textControls({ ...first, fs: Math.round(first.fs * V.z) }, (p) => restyle(p)));
+      if (list.length === 1 && canEdit() && first.lk) kids.push(canRefresh(first) ? act('refresh-cw', t('obj_refresh'), () => refreshObject(first.id)) : null, act('external-link', t('obj_open', { app: appOf(first.lk) }), () => openSource(first.lk)), act('unlink', t('obj_detach'), () => detach(first.id)), sep());
       kids.push(sep(), act('copy-plus', t('duplicate_sel'), () => duplicate(), { kbd: 'Mod+D' }), act('bring-to-front', t('front'), () => arrange(true), { kbd: ']' }), act('send-to-back', t('back'), () => arrange(false), { kbd: '[' }), act('trash', t('delete_sel'), () => removeSel(), { kbd: 'Del' }));
     }
     put(props, kids);
@@ -946,6 +1022,8 @@ export async function boardScreen(root, id) {
     '-', ['scan', t('zoom_fit'), () => fit(), { kbd: 'Shift+1' }], document.documentElement.requestFullscreen ? ['maximize', t(document.fullscreenElement ? 'exit_full' : 'full_screen'), fullscreen] : null,
     role === 'owner' ? ['user-plus', t('share_board'), () => shareDialog()] : null,
     '-', !mobile() && BARS ? ['settings-2', BARS.menuLabel(), () => barsDialog()] : null, ['info', t('shortcuts'), () => shortcuts()],
+    // the copy in SavDrive (a document linked to a file of the drive has the cloud button instead)
+    ...((() => { const d = window.SavOffice?.driveItem?.(mobile()); return d ? ['-', ['cloud-upload', d.label, d.run]] : []; })()),
   ];
   const moreB = drop(h('sav-button', { icon: 'ellipsis-vertical', label: t('more_tools'), title: t('more_tools'), appearance: 'ghost', variant: 'neutral', size: 'sm', square: true }), moreList, { placement: 'bottom-end', label: t('more_tools') });
 
@@ -1087,6 +1165,12 @@ export async function boardScreen(root, id) {
   const onHide = () => { if (document.visibilityState === 'hidden') { if (busy()) keepHere(); flush(true); } };
   const onUnload = (e) => { if (busy()) { keepHere(); flush(true); e.preventDefault(); e.returnValue = ''; } };
   // what was kept offline goes now: every item as it is here, and what the server has more is taken away
+  if (newer) { // only what was changed here (see where the copy is taken)
+    for (const x of kept.dirty) dirty.add(x);
+    titleDirty = !!kept.titleDirty; lookDirty = !!kept.lookDirty;
+    toast(getLang() === 'it' ? 'Le modifiche fatte senza rete vengono salvate ora.' : 'The changes made without a network are being saved now.', 'neutral');
+    queueSave(400);
+  }
   if (server) {
     for (const x of items.keys()) dirty.add(x);
     for (const i of server.list) if (!items.has(i.id)) dirty.add(i.id);
@@ -1102,6 +1186,7 @@ export async function boardScreen(root, id) {
   document.addEventListener('cut', onCopy);
   document.addEventListener('paste', onPaste);
   addEventListener('resize', onResize);
+  addEventListener('resize', unbox);
   document.addEventListener('visibilitychange', onHide);
   const onShow = () => { if (!document.hidden) poll(); };
   document.addEventListener('visibilitychange', onShow);
@@ -1126,6 +1211,7 @@ export async function boardScreen(root, id) {
     window.SavOffice?.exporter?.(null);
     finishEdit();
     gone = true;
+    stopLinks();
     flush(true);
     removeEventListener('keydown', onKey);
     ownShortcuts(null);
@@ -1135,6 +1221,7 @@ export async function boardScreen(root, id) {
     document.removeEventListener('cut', onCopy);
     document.removeEventListener('paste', onPaste);
     removeEventListener('resize', onResize);
+    removeEventListener('resize', unbox); removeEventListener('scroll', unbox, true); boxWatch?.disconnect();
     document.removeEventListener('visibilitychange', onHide);
     document.removeEventListener('visibilitychange', onShow); clearTimeout(pollT);
     removeEventListener('beforeunload', onUnload);

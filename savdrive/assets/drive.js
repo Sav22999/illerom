@@ -230,6 +230,10 @@ const VIEWS = { withme: ['users', 'withme'], recent: ['clock', 'recent'], starre
 export const ROLES = ['view', 'read', 'comment', 'write', 'move', 'delete'];
 const LV = { view: 1, read: 2, comment: 3, write: 4, move: 5, delete: 6, owner: 9 };
 const can = (x, need) => (LV[x?.role || 'owner'] || 0) >= LV[need];
+/** What was copied or cut in the drive, to be pasted in another folder: {ids, names, cut}. Kept while the tab lives. */
+const CLIP = 'savdrive-clip';
+const clipGet = () => { try { const c = JSON.parse(sessionStorage.getItem(CLIP) || 'null'); return c && Array.isArray(c.ids) && c.ids.length ? c : null; } catch { return null; } };
+const clipSet = (c) => { try { if (c) sessionStorage.setItem(CLIP, JSON.stringify(c)); else sessionStorage.removeItem(CLIP); } catch { /* no storage: nothing to paste later */ } };
 
 // ------------------------------------------------------------------ what the apps of SavOffice keep (office.get)
 
@@ -356,6 +360,8 @@ export async function home(root, a, b, c) {
     if (document.querySelector('sav-dialog')) return;
     if (where === 'trash' || (!writable() && !VIEWS[where])) return;
     const dt = e.clipboardData;
+    // nothing of the system to paste (no file, no text), and something of the drive put aside: that is pasted here
+    if (clipGet() && writable() && !dt.files.length && !dt.getData('text/plain')) { e.preventDefault(); clipPaste(here()); return; }
     if (!dt) return;
     const stamp = () => new Date().toISOString().slice(0, 19).replace(/[:T]/g, '-');
     const files = [...(dt.items || [])].filter((it) => it.kind === 'file').map((it) => it.getAsFile()).filter(Boolean);
@@ -379,6 +385,10 @@ export async function home(root, a, b, c) {
     if ((e.key === 'Delete' || e.key === 'Backspace') && sel.size && where !== 'trash') { e.preventDefault(); trash([...sel]); }
     else if (e.key === 'Escape' && sel.size) { sel.clear(); draw(); }
     else if ((e.ctrlKey || e.metaKey) && e.key === 'a') { e.preventDefault(); data.items.forEach((x) => sel.add(x.id)); draw(); }
+    else if ((e.ctrlKey || e.metaKey) && (e.key === 'c' || e.key === 'x') && sel.size && where !== 'trash' && !String(getSelection())) { // the selected things are put aside, as the menu does
+      const chosen = data.items.filter((x) => sel.has(x.id)), cut = e.key === 'x';
+      if (chosen.length && (cut ? chosen.every((x) => can(x, 'move') && !x.special) : chosen.every((x) => x.kind === 'file' && can(x, 'read') && !x.special))) { e.preventDefault(); clipTake(chosen, cut); }
+    }
   };
   addEventListener('keydown', onKey);
 
@@ -424,7 +434,10 @@ export async function home(root, a, b, c) {
     const chosen = data.items.filter((x) => sel.has(x.id)), ids = [...sel], allStar = chosen.every((x) => x.starred), all = (need) => chosen.every((x) => can(x, need));
     return [{ head: t('n_selected', { n: ids.length }) }, ...(where === 'trash'
       ? [['undo-2', t('restore'), () => restore(ids)], ['trash-2', t('delete_forever'), () => destroy(ids), { danger: true }]]
-      : [all('move') ? ['folder-input', t('move'), () => moveDialog(ids)] : null, all('owner') ? [allStar ? 'star-off' : 'star', t(allStar ? 'unstar' : 'star'), () => star(ids, !allStar)] : null,
+      : [chosen.every((x) => x.kind === 'file' && can(x, 'read') && !x.special) ? ['copy', t('copy'), () => clipTake(chosen, false), { kbd: 'Mod+C' }] : null,
+        chosen.every((x) => can(x, 'move') && !x.special) ? ['scissors', t('cut'), () => clipTake(chosen, true), { kbd: 'Mod+X' }] : null,
+        chosen.every((x) => x.kind === 'file' && can(x, 'write')) ? ['copy-plus', t('duplicate'), () => chosen.reduce((p, x) => p.then(() => copy(x)), Promise.resolve())] : null,
+        all('move') ? ['folder-input', t('move'), () => moveDialog(ids)] : null, all('owner') ? [allStar ? 'star-off' : 'star', t(allStar ? 'unstar' : 'star'), () => star(ids, !allStar)] : null,
         all('owner') && !chosen.some((x) => x.special) ? ['send', t('temp_link'), () => tempLinkOf(chosen)] : null, all('delete') ? '-' : null, all('delete') ? ['trash-2', t('to_trash'), () => trash(ids), { danger: true }] : null]),
     '-', ['x', t('clear_sel'), () => { sel.clear(); draw(); }]];
   };
@@ -439,7 +452,7 @@ export async function home(root, a, b, c) {
     if (where === 'temp' && !data.q) return [['send', t('temp_new'), () => newTemp()], '-', refresh];
     if (VIEWS[where] || data.q) return [all, '-', ...viewSort, '-', refresh];
     if (!writable()) return [all, '-', ...viewSort, '-', refresh];
-    return [...upHere(here()), '-', { head: 'SavOffice' }, ...Object.entries(KINDS).map(([k, x]) => ['file-plus', t(x.k), () => newOffice(k)]), '-', all, '-', ...viewSort, '-', refresh];
+    return [...(clipGet() ? [['clipboard-paste', t('paste_n', { n: clipGet().ids.length }), () => clipPaste(here()), { kbd: 'Mod+V' }], '-'] : []), ...upHere(here()), '-', { head: 'SavOffice' }, ...Object.entries(KINDS).map(([k, x]) => ['file-plus', t(x.k), () => newOffice(k)]), '-', all, '-', ...viewSort, '-', refresh];
   };
   const placesMenu = () => [['hard-drive', t('my_drive'), () => go('#/')], ['users', t('withme'), () => go('#/withme')], ['clock', t('recent'), () => go('#/recent')], ['star', t('starred'), () => go('#/starred')], ['link', t('shared'), () => go('#/shared')], ['timer', t('temp'), () => go('#/temp')], ['trash-2', t('trash'), () => go('#/trash')], ['lock', t('vault'), () => go('#/vault')],
     '-', ['settings', t('settings'), () => go('#/settings')], S.user.master ? ['shield', t('admin'), () => go('#/admin')] : null, ['refresh', t('refresh'), () => load(search.value.trim(), true)]];
@@ -817,7 +830,12 @@ export async function home(root, a, b, c) {
       '-',
       can(x, 'write') && !x.special ? ['edit', t('rename'), () => rename(x)] : null, // the folder of SavPhotos keeps its name and place: SavPhotos finds it so
       can(x, 'move') && !x.special ? ['folder-input', t('move'), () => moveDialog([x.id])] : null,
-      x.kind === 'file' && can(x, 'write') ? ['copy', t('make_copy'), () => copy(x)] : null,
+      // copy and cut put it aside (to be pasted in another folder: the menu of a folder, or of the empty part of the page);
+      // only what can be copied (a file that can be read) or moved; «Duplicate» makes the copy right here
+      x.kind === 'file' && can(x, 'read') && !x.special ? ['copy', t('copy'), () => clipTake([x], false), { kbd: 'Mod+C' }] : null,
+      can(x, 'move') && !x.special ? ['scissors', t('cut'), () => clipTake([x], true), { kbd: 'Mod+X' }] : null,
+      x.kind === 'folder' && can(x, 'write') && clipGet() ? ['clipboard-paste', t('paste_here'), () => clipPaste(x.id), { kbd: 'Mod+V' }] : null,
+      x.kind === 'file' && can(x, 'write') ? ['copy-plus', t('duplicate'), () => copy(x)] : null,
       owner ? [x.starred ? 'star-off' : 'star', t(x.starred ? 'unstar' : 'star'), () => star([x.id], !x.starred)] : null,
       x.kind === 'file' && owner ? ['link', t('share_link'), () => shareDialog(x)] : null,
       owner && !x.special ? ['send', t('temp_link'), () => tempLinkOf([x])] : null,
@@ -900,6 +918,22 @@ export async function home(root, a, b, c) {
   }
   async function copy(x) {
     try { const r = await api('node.copy', { id: x.id }); setSpace(r.used, r.quota, r.parts); toast(t('copied_as', { name: r.item.name }), 'success'); load(search.value.trim(), true); } catch (e) { fail(e); }
+  }
+  /** Copy or cut: the things are put aside, with a word on what to do next. */
+  function clipTake(list, cut) {
+    clipSet({ ids: list.map((x) => x.id), cut });
+    toast(t(cut ? 'cut_done' : 'copy_done', { n: list.length }), 'neutral');
+  }
+  /** Paste into a folder (null: My drive): what was cut is moved, what was copied is copied. */
+  async function clipPaste(to) {
+    const c = clipGet();
+    if (!c) return;
+    try {
+      if (c.cut) { await api('node.move', { ids: c.ids, to }); clipSet(null); toast(t('moved', { n: c.ids.length }), 'success'); }
+      else { let r = null; for (const id of c.ids) r = await api('node.copy', { id, to }); if (r) setSpace(r.used, r.quota, r.parts); toast(t('pasted_n', { n: c.ids.length }), 'success'); }
+      sel.clear();
+      load(search.value.trim(), true);
+    } catch (e) { fail(e); }
   }
   async function star(ids, on) {
     try { await api('node.star', { ids, on }); sel.clear(); load(search.value.trim(), true); } catch (e) { fail(e); }

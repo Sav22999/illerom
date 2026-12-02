@@ -332,6 +332,8 @@ const T = {
   move_here: ['Move here', 'Sposta qui'],
   moved: ['Moved', 'Spostato'],
   make_copy: ['Make a copy', 'Crea una copia'],
+  duplicate: ['Duplicate', 'Duplica'], cut: ['Cut', 'Taglia'], paste_here: ['Paste here', 'Incolla qui'], paste_n: ['Paste ({n})', 'Incolla ({n})'],
+  copy_done: ['Copied: open the folder where it goes and choose «Paste»', 'Copiato: apri la cartella di destinazione e scegli «Incolla»'], cut_done: ['Cut: open the folder where it goes and choose «Paste»', 'Tagliato: apri la cartella di destinazione e scegli «Incolla»'], pasted_n: ['Pasted', 'Incollato'],
   copied_as: ['Copy made: {name}', 'Copia creata: {name}'],
   star: ['Add to starred', 'Aggiungi agli speciali'],
   unstar: ['Remove from starred', 'Togli dagli speciali'],

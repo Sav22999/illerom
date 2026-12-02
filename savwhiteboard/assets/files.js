@@ -13,7 +13,6 @@ import { zip, unzip, text } from './zip.js';
 import { boardSVG } from './render.js';
 import { cleanItems, cleanSettings } from './model.js';
 import { union } from './ink.js';
-import { uploadPicture } from './pictures.js';
 
 export const SAVWHI = 'application/vnd.savwhiteboard.board+zip';
 export const fileName = (title, ext) => (String(title || '').replace(/[\\/:*?"<>|\u0000-\u001f]+/g, ' ').trim().slice(0, 100) || 'board') + '.' + ext;
@@ -39,10 +38,10 @@ const asDataUrl = (blob) => new Promise((r) => { const fr = new FileReader(); fr
 
 const pics = new Map();
 /** The items with every picture of the account inside them (a picture drawn from SVG cannot load files; files that leave must carry them). */
-export async function inlineMedia(items) {
+export async function inlineMedia(items, base = '') { // base: the folder of SavWhiteboard, when drawn from another app
   return Promise.all(items.map(async (i) => {
     if (i.t !== 'image' || !i.src.startsWith('m:')) return i;
-    if (!pics.has(i.src)) pics.set(i.src, fetch('api/?r=media&id=' + i.src.slice(2)).then((r) => (r.ok ? r.blob() : null)).then((b) => b && asDataUrl(b)).catch(() => null));
+    if (!pics.has(i.src)) pics.set(i.src, fetch(base + 'api/?r=media&id=' + i.src.slice(2)).then((r) => (r.ok ? r.blob() : null)).then((b) => b && asDataUrl(b)).catch(() => null));
     const src = await pics.get(i.src);
     if (!src) pics.delete(i.src);
     return src ? { ...i, src } : null;
@@ -57,7 +56,7 @@ export async function toServer(items) {
     // decoded here: the page may not fetch data: addresses (Content-Security-Policy)
     const m = /^data:(image\/[a-z]+);base64,(.*)$/.exec(i.src);
     if (!m) return null;
-    if (!done.has(i.src)) done.set(i.src, uploadPicture(new File([b64bytes(m[2])], 'picture.' + m[1].split('/')[1], { type: m[1] })).then((x) => x.src));
+    if (!done.has(i.src)) done.set(i.src, import('./pictures.js').then(({ uploadPicture }) => uploadPicture(new File([b64bytes(m[2])], 'picture.' + m[1].split('/')[1], { type: m[1] }))).then((x) => x.src)); // (loaded when needed: this file is also used by other apps, ../../savwhiteboard/assets/embed.js)
     return { ...i, src: await done.get(i.src) };
   })).then((l) => l.filter(Boolean));
 }
@@ -106,11 +105,11 @@ export async function readSavwhi(file) {
 const FACES = { sans: [['Inter', 'inter-latin-wght-normal', '100 900'], ['Inter', 'inter-latin-ext-wght-normal', '100 900']], hand: [['Caveat', 'caveat-latin-400-normal', 400], ['Caveat', 'caveat-latin-700-normal', 700], ['Caveat', 'caveat-latin-ext-400-normal', 400]],
   serif: [['IBM Plex Serif', 'ibm-plex-serif-latin-400-normal', 400], ['IBM Plex Serif', 'ibm-plex-serif-latin-700-normal', 700]], mono: [['IBM Plex Mono', 'ibm-plex-mono-latin-400-normal', 400], ['IBM Plex Mono', 'ibm-plex-mono-latin-700-normal', 700]] };
 const faceCache = new Map();
-async function embeddedFonts(items) {
+async function embeddedFonts(items, base = '') {
   const used = new Set(items.flatMap((i) => (i.t === 'text' ? [i.ff] : i.t === 'note' ? ['sans'] : [])));
   let css = '';
   for (const k of used) for (const [fam, file, weight] of FACES[k] || []) {
-    if (!faceCache.has(file)) faceCache.set(file, fetch(`fonts/${file}.woff2`).then((r) => (r.ok ? r.blob() : null)).then((b) => b && new Promise((res) => { const fr = new FileReader(); fr.onload = () => res(fr.result); fr.readAsDataURL(b); })).catch(() => null));
+    if (!faceCache.has(file)) faceCache.set(file, fetch(`${base}fonts/${file}.woff2`).then((r) => (r.ok ? r.blob() : null)).then((b) => b && new Promise((res) => { const fr = new FileReader(); fr.onload = () => res(fr.result); fr.readAsDataURL(b); })).catch(() => null));
     const url = await faceCache.get(file);
     if (url) css += `@font-face{font-family:"${fam}";src:url(${url}) format("woff2");font-weight:${weight};font-display:swap;}`;
   }
@@ -128,9 +127,9 @@ async function loadSvg(url, key) {
   return load();
 }
 /** The board drawn on a canvas: scale chosen so that the longest side is at most max pixels. */
-export async function rasterize(items, settings, { max = 4096, scale = 2, pad = 48, box } = {}) {
-  items = await inlineMedia(items);
-  const svg = boardSVG(items, settings, { pad, box, fonts: await embeddedFonts(items) });
+export async function rasterize(items, settings, { max = 4096, scale = 2, pad = 48, box, base = '' } = {}) {
+  items = await inlineMedia(items, base);
+  const svg = boardSVG(items, settings, { pad, box, fonts: await embeddedFonts(items, base) });
   const m = /width="(\d+)" height="(\d+)"/.exec(svg), w = +m[1], h = +m[2], k = Math.min(scale, max / Math.max(w, h));
   const url = URL.createObjectURL(new Blob([svg], { type: 'image/svg+xml' }));
   try {

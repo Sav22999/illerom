@@ -194,7 +194,10 @@ function parse_feed(string $xml, string $base): ?array
     if (strlen($xml) < 20) return null;
     $xml = preg_replace('/^\xEF\xBB\xBF/', '', ltrim($xml)) ?? $xml;
     $prev = libxml_use_internal_errors(true);
-    $opts = LIBXML_NOCDATA | LIBXML_NONET | LIBXML_COMPACT | (strlen($xml) > 9000000 ? LIBXML_PARSEHUGE : 0);
+    // a very long feed needs PARSEHUGE, which also switches off the guard of libxml against entities that expand without
+    // end (a 9 MB feed made of nested entities filled the memory and stopped the refresh of everyone, at every run): so
+    // never for a feed that declares entities of its own
+    $opts = LIBXML_NOCDATA | LIBXML_NONET | LIBXML_COMPACT | (strlen($xml) > 9000000 && stripos($xml, '<!ENTITY') === false ? LIBXML_PARSEHUGE : 0);
     $sx = simplexml_load_string($xml, 'SimpleXMLElement', $opts);
     if ($sx === false) {
         // characters that XML does not allow (often in feeds made by hand): taken away, then a second try

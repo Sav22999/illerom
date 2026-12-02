@@ -311,7 +311,7 @@ switch ($r) {
         $row = $st->fetch();
         record_attempt('register');
         if (!$row) send_account_link(user_row(new_user($name, $email, password_hash($pw, PASSWORD_DEFAULT), null, ui_lang($b))), ui_lang($b), 'verify');
-        elseif (empty($row['email_verified_at']) && $row['status'] === 'active' && !too_many_attempts('verify_mail', 3, 60)) {
+        elseif (empty($row['email_verified_at']) && $row['status'] === 'active' && !too_many_attempts('verify_mail', 3, 60) && suite_register_again($row, $name, $pw)) {
             record_attempt('verify_mail');
             send_account_link($row, ui_lang($b), 'verify');
         }
@@ -333,7 +333,8 @@ switch ($r) {
             fail('bad_credentials', 401);
         }
         if ($row['status'] !== 'active') fail('disabled', 403);
-        clear_attempts('login');
+        // (the failed attempts of this address stay counted until they expire: clearing them at every sign-in let
+        // anybody start again after one sign-in to an account of their own, and try passwords without end)
         if (password_needs_rehash($row['password_hash'], PASSWORD_DEFAULT)) db()->prepare('UPDATE ' . t('users') . ' SET password_hash = ? WHERE id = ?')->execute([password_hash($pw, PASSWORD_DEFAULT), $row['id']]);
         signed_in((int)$row['id']);
 
@@ -357,6 +358,7 @@ switch ($r) {
             record_attempt('verify');
             fail('token_invalid', 410);
         }
+        suite_first_verify($uid); // sessions opened before the address was confirmed end here
         db()->prepare('UPDATE ' . t('users') . ' SET email_verified_at = COALESCE(email_verified_at, ?) WHERE id = ?')->execute([now_utc(), $uid]);
         db()->prepare('DELETE FROM ' . t('email_tokens') . ' WHERE user_id = ? AND purpose = \'verify\'')->execute([$uid]);
         if (user_row($uid)['status'] !== 'active') fail('disabled', 403);
@@ -546,7 +548,7 @@ switch ($r) {
             send_json(['ok' => true, 'special' => (object)$special]);
         }
         $a = save_new_account($u, $a, $pw, !array_key_exists('remember', $b) || !empty($b['remember']));
-        clear_attempts('ml_add');
+        // (the attempts stay counted: cleared at every mailbox added, they let this server try passwords without end)
         send_json(['account' => ml_account_out($a)] + state_out($u));
 
     case 'ml.account.update':
@@ -563,6 +565,10 @@ switch ($r) {
         $pw = (string)($b['password'] ?? '');
         $servers = is_array($b['imap'] ?? null) || is_array($b['smtp'] ?? null);
         if ($pw !== '' || $servers) {
+            // signing in to somebody's mail server from here: counted like the mailboxes added (it had no limit, and this
+            // server could be used to try passwords, until the providers blocked its address for everybody)
+            if (too_many_attempts('ml_add', 24, 15)) fail('rate_limited', 429);
+            record_attempt('ml_add');
             if ($pw !== '') { if (strlen($pw) > 500) fail('mailbox_password', 422); $a['secret'] = $pw; }
             if (is_array($b['imap'] ?? null)) $a['imap'] = server_in($b['imap'], $a['email']);
             if (is_array($b['smtp'] ?? null)) $a['smtp'] = server_in($b['smtp'], $a['email']);

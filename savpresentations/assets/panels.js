@@ -13,6 +13,16 @@ import { formatPicker } from './home.js';
 const TOKENS = ['@fg', '@muted', '@accent', '@accent2', '@surface', '@bg', '@onaccent'];
 const PALETTE = ['#000000', '#374151', '#9ca3af', '#e5e7eb', '#ffffff', '#dc2626', '#ea580c', '#f59e0b', '#84cc16', '#16a34a', '#0d9488', '#0891b2', '#2563eb', '#4f46e5', '#9333ea', '#db2777'];
 
+const APPN = { savdiagrams: 'SavDiagrams', savwhiteboard: 'SavWhiteboard', savspreadsheets: 'SavSpreadsheets' };
+/** An element linked to the object of another app of SavOffice: where it comes from, «Refresh object», «Detach». */
+const linkSec = (ed, f, id) => {
+  const a = f.lk ? f.lk.a : 'savspreadsheets', app = APPN[a] || 'SavOffice';
+  const kind = f.t === 'table' ? 'obj_k_cells' : a === 'savdiagrams' ? 'obj_k_diagram' : a === 'savwhiteboard' ? 'obj_k_board' : 'obj_k_chart';
+  return sec(t(kind, { app }), h('p.muted.hint', t('obj_linked', { app })), h('div', { style: 'display:grid;gap:.45rem;grid-template-columns:minmax(0,1fr)' },
+    btn(t('obj_open', { app }), () => ed.openSource(id), { icon: 'external-link', size: 'sm', appearance: 'outline', block: true }),
+    ed.canRefresh?.(f) ? btn(t('obj_refresh'), () => ed.refreshObject(id), { icon: 'refresh-cw', size: 'sm', appearance: 'outline', block: true }) : null,
+    btn(t('obj_detach'), () => ed.detach(id), { icon: 'unlink', size: 'sm', appearance: 'outline', block: true })));
+};
 const sec = (title, ...kids) => h('section.psec', title && h('sav-label', { appearance: 'plain', case: 'normal', variant: 'neutral' }, title), ...kids);
 /** A section that opens and closes. */
 const fold = (title, open, ...kids) => h('sav-details.psec2', { summary: title, open, appearance: 'plain' }, h('div.stack', ...kids));
@@ -188,10 +198,10 @@ function elementProps(ed, els) {
   if (one && f.t === 'chart') {
     const d = f.chart || { labels: [], series: [] }, rows = [['', ...d.series.map((s) => s.name)], ...d.labels.map((l, i) => [l, ...d.series.map((s) => String(s.values[i] ?? ''))])];
     out.push(sec(t('chart'), pick(t('kind'), f.ct || 'bar', CHARTS.map((c) => [c, t('ct_' + c)]), (v) => again({ ct: v })), f.ct === 'scatter' ? h('p.muted.hint', t('scatter_t')) : null,
-      dataGrid(rows, (r) => set({ chart: { labels: r.slice(1).map((x) => x[0] ?? ''), series: r[0].slice(1).map((name, i) => ({ name: name || '', values: r.slice(1).map((x) => n2(x[i + 1])) })) } })),
+      f.ss ? linkSec(ed, f, id0) : dataGrid(rows, (r) => set({ chart: { labels: r.slice(1).map((x) => x[0] ?? ''), series: r[0].slice(1).map((name, i) => ({ name: name || '', values: r.slice(1).map((x) => n2(x[i + 1])) })) } })),
       onOff(t('legend'), f.legend !== 0, (v) => set({ legend: v ? 1 : 0 })), onOff(t('show_values'), f.vals === undefined ? f.ct === 'pie' || f.ct === 'donut' : f.vals, (v) => set({ vals: v ? 1 : 0 })), row(num(t('size'), f.size || 15 * sc.s, (v) => set({ size: clamp(v, 4, 200) })), colorField(t('text'), f.color || '@muted', sc, (c) => set({ color: c || null })))));
   }
-  if (one && f.t === 'table') out.push(sec(t('table'), dataGrid((f.cells || [['']]).map((r) => [...r]), (r) => set({ cells: r }), { head: f.hd !== 0, max: [30, 12] }), onOff(t('header_row'), f.hd !== 0, (v) => set({ hd: v ? 1 : 0 })), onOff(t('zebra'), f.zebra !== 0, (v) => set({ zebra: v ? 1 : 0 })), row(num(t('size'), f.size || 17 * sc.s, (v) => set({ size: clamp(v, 4, 200) })), colorField(t('text'), f.color || '@fg', sc, (c) => set({ color: c || null })), colorField(t('fill'), f.fill || '@surface', sc, (c) => set({ fill: c || null })))));
+  if (one && f.t === 'table') out.push(sec(t('table'), f.ss ? linkSec(ed, f, id0) : dataGrid((f.cells || [['']]).map((r) => [...r]), (r) => set({ cells: r }), { head: f.hd !== 0, max: [30, 12] }), onOff(t('header_row'), f.hd !== 0, (v) => set({ hd: v ? 1 : 0 })), onOff(t('footer_row'), f.ft === 1, (v) => set({ ft: v ? 1 : 0 })), onOff(t('zebra'), f.zebra !== 0, (v) => set({ zebra: v ? 1 : 0 })), row(num(t('size'), f.size || 17 * sc.s, (v) => set({ size: clamp(v, 4, 200) })), colorField(t('text'), f.color || '@fg', sc, (c) => set({ color: c || null })), colorField(t('fill'), f.fill || '@surface', sc, (c) => set({ fill: c || null })))));
   if (all((e) => e.t === 'icon')) out.push(sec(t('icon'), row(colorField(t('color'), f.color || '@accent', sc, (c) => set({ color: c || null })), num(t('thickness'), f.sw || 2, (v) => set({ sw: clamp(v, .5, 8) }), { min: .5, max: 8, step: .25 }))));
 
   if (hasText) out.push(sec(f.t === 'text' ? t('style') : t('text'),
@@ -203,7 +213,7 @@ function elementProps(ed, els) {
     segmented(t('valign'), st.va, [['top', 'align-vertical-justify-start', t('al_top')], ['middle', 'align-vertical-justify-center', t('al_middle')], ['bottom', 'align-vertical-justify-end', t('al_bottom')]], (v) => set({ va: v })),
     ed.simple ? null : h('div.grid3', num(t('line_height'), st.lh, (v) => set({ lh: clamp(v, .6, 4) }), { step: .05 }), num(t('letter_space'), st.ls, (v) => set({ ls: clamp(v, -20, 100) }), { step: .5 }), num(t('padding'), st.pad, (v) => set({ pad: clamp(v, 0, 400) })))));
 
-  if (one && f.t === 'image') out.push(sec(t('image'), btn(f.src ? t('replace') : t('choose_picture'), async () => { const m = await pickPicture(); if (m) ed.setImage(id0, m); }, { size: 'sm', icon: 'image', block: true }),
+  if (one && f.t === 'image') out.push(sec(t('image'), f.lk ? linkSec(ed, f, id0) : btn(f.src ? t('replace') : t('choose_picture'), async () => { const m = await pickPicture(); if (m) ed.setImage(id0, m); }, { size: 'sm', icon: 'image', block: true }),
     segmented(t('fit_l'), f.fit || 'cover', [['cover', '=' + t('fit_cover'), t('fit_cover')], ['contain', '=' + t('fit_contain'), t('fit_contain')]], (v) => set({ fit: v })),
     range('Zoom', Math.round((f.zoom || 1) * 100), 100, 400, 5, (v) => set({ zoom: v / 100 }), '%'), range(t('focus_x'), Math.round((f.fx ?? .5) * 100), 0, 100, 1, (v) => set({ fx: v / 100 }), '%'), range(t('focus_y'), Math.round((f.fy ?? .5) * 100), 0, 100, 1, (v) => set({ fy: v / 100 }), '%'),
     pick(t('mask'), f.mask || 'rect', ['rect', 'ellipse', 'triangle', 'diamond', 'hexagon', 'star', 'heart', 'blob', 'blob2', 'arch', 'drop', 'cloud', 'octagon', 'parallelogram', 'quarter', 'half'].map((s) => [s, t('sh_' + s)]), (v) => set({ mask: v })),

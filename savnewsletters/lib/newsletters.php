@@ -205,15 +205,24 @@ function start_due(): int
  *
  * A temporary refusal (4xx, connection problems) stops that newsletter for this run and leaves the rest queued; only
  * permanent refusals (5xx) count as failed. A newsletter still not finished after STALE_DAYS gives up on what is left.
+ *
+ * The messages of a run are shared out: every newsletter being sent gets an equal part, the ones served longest ago
+ * first, and what some do not use goes to the others in a second round. One large newsletter used to take every run,
+ * and the newsletters of the other groups waited behind it until they gave up without a single attempt.
  */
 function send_queued(): array
 {
     $deadline = time() + BATCH_SECONDS;
     $budget = BATCH_LIMIT;
     $report = ['sent' => 0, 'failed' => 0, 'deferred' => 0, 'finished' => 0];
-    $list = db()->query('SELECT * FROM ' . t('newsletters') . " WHERE status = 'sending' ORDER BY started_at")->fetchAll();
-    foreach ($list as $n) {
-        if ($budget <= 0 || time() >= $deadline) break;
+    // the newsletters being sent, the one that sent longest ago (or never) first
+    $list = db()->query('SELECT n.*, (SELECT MAX(d.sent_at) FROM ' . t('deliveries') . " d WHERE d.newsletter_id = n.id AND d.status = 'sent') AS last_sent
+        FROM " . t('newsletters') . " n WHERE n.status = 'sending' ORDER BY last_sent IS NOT NULL, last_sent, n.started_at")->fetchAll();
+    $more = []; // newsletter id => it used its whole part and has more to send
+    foreach ([true, false] as $fair) foreach (array_values($list) as $i => $n) {
+        if ($budget <= 0 || time() >= $deadline) break 2;
+        if (!$fair && empty($more[$n['id']])) continue; // second round: only those that still have something queued
+        $part = $fair ? (int)ceil($budget / max(1, count($list) - $i)) : $budget;
         $g = group_row((int)$n['group_id']);
         if (!$g || $g['status'] !== 'active') continue; // a suspended group waits
         $mailer = group_mailer($g);
@@ -230,7 +239,7 @@ function send_queued(): array
         $st = db()->prepare('SELECT COUNT(*) FROM ' . t('deliveries') . ' d JOIN ' . t('newsletters') . " x ON x.id = d.newsletter_id
             WHERE x.group_id = ? AND d.status = 'sent' AND d.sent_at > ?");
         $st->execute([$g['id'], gmdate('Y-m-d H:i:s', time() - 3600)]);
-        $allowed = min($budget, max(0, (int)$g['rate_per_hour'] - (int)$st->fetchColumn()));
+        $allowed = min($part, max(0, (int)$g['rate_per_hour'] - (int)$st->fetchColumn()));
         if ($allowed <= 0) continue;
 
         $doc = clean_doc(json_decode((string)$n['doc'], true));
@@ -238,6 +247,7 @@ function send_queued(): array
             WHERE d.newsletter_id = ? AND d.status = 'queued' AND s.status = 'active' ORDER BY (d.error <> '') , d.subscriber_id LIMIT " . (int)$allowed);
         $q->execute([$n['id']]);
         $rows = $q->fetchAll();
+        if (!$fair && !$rows) continue; // it had finished in its first part: already closed
         $rendered = [];
         $messages = [];
         $placeholder = str_repeat('0', 32);
@@ -263,6 +273,7 @@ function send_queued(): array
             }
         }, SEND_PAUSE_MS);
         $budget -= count($rows);
+        $more[$n['id']] = count($rows) >= $allowed;
         finish_if_done($n, $g, $report);
     }
     return $report;

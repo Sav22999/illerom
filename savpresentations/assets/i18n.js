@@ -105,6 +105,9 @@ comments|Comments|Commenti
 comments_are_off|Comments are off for this presentation.|I commenti sono disattivati per questa presentazione.
 copied|Copied|Copiato
 copy|Copy|Copia
+cut|Cut|Taglia
+paste|Paste|Incolla
+paste_keys|The browser did not let the clipboard be read from here, and nothing copied in SavOffice is kept: press {k}.|Il browser non ha lasciato leggere gli appunti da qui, e non c’è nulla di copiato in SavOffice: premi {k}.
 copy_link|Copy link|Copia link
 copy_manual|Copy this:|Copia questo:
 copy_of|Copy of {title}|Copia di {title}
@@ -692,6 +695,7 @@ from_text|From a text|Da un testo
 general|General|Generale
 group|Group|Raggruppa
 header_row|Header row|Riga di intestazione
+footer_row|Footer row (totals)|Riga di fondo (totali)
 icon|Icon|Icona
 icons|Icons|Icone
 icons_hint|Names are in English: heart, rocket, map…|I nomi sono in inglese: heart, rocket, map…
@@ -734,6 +738,24 @@ ph_sign|Signature|Firma
 present_here|From this slide|Da questa slide
 present_start|From the start|Dall’inizio
 quarter|Q|T
+sheet_in|Spreadsheet|Foglio di calcolo
+sheet_refresh|Refresh from the spreadsheet|Aggiorna dal foglio di calcolo
+sheet_done|Updated with the values of the spreadsheet|Aggiornato con i valori del foglio di calcolo
+sheet_gone|The spreadsheet, its sheet or its chart is not there any more, or you cannot open it.|Il foglio di calcolo, la sua scheda o il suo grafico non ci sono più, oppure non puoi aprirlo.
+sheet_off|SavSpreadsheets does not answer: sign in there and try again.|SavSpreadsheets non risponde: accedi lì e riprova.
+obj_refresh|Refresh object|Aggiorna oggetto
+obj_detach|Detach from the original|Scollega dall’originale
+obj_detached|Detached: now it is changed here, and the original does not change it any more|Scollegato: ora si modifica qui, e l’originale non lo cambia più
+obj_object|Linked object|Oggetto collegato
+obj_open|Open in {app}|Apri in {app}
+obj_k_diagram|Diagram of {app}|Diagramma di {app}
+obj_k_board|Board of {app}|Lavagna di {app}
+obj_k_chart|Chart of {app}|Grafico di {app}
+obj_k_cells|Cells of {app}|Celle di {app}
+obj_linked|Linked to {app}: change it there, or detach it to change it here|Collegato a {app}: modificalo lì, oppure scollegalo per modificarlo qui
+obj_done|Object refreshed|Oggetto aggiornato
+obj_gone|The original cannot be reached any more (deleted or not shared with you): the picture stays as it is|L’originale non è più raggiungibile (eliminato o non più condiviso con te): l’immagine resta com’è
+obj_off|The app of the object does not answer: sign in there and try again.|L’app dell’oggetto non risponde: accedi lì e riprova.
 replace_all|Replace all|Sostituisci tutto
 replace_with|Replace with|Sostituisci con
 restore_t|The presentation goes back to this version for everybody. How it is now is kept as a version too.|La presentazione torna a questa versione per tutti. Anche com’è adesso resta tra le versioni.
@@ -767,6 +789,8 @@ as_deck|As the presentation|Come la presentazione
 as_role|Their own permission|Il loro permesso
 columns|Columns|Colonne
 ct_radar|Radar|Radar
+ct_funnel|Funnel|Imbuto
+ct_map|World map|Mappa del mondo
 ct_scatter|Scatter|Dispersione
 ct_stack|Stacked|In pila
 everyone|Everyone else|Tutti gli altri

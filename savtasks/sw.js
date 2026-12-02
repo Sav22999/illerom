@@ -4,7 +4,7 @@
  *   pages, scripts and styles: network first, the kept copy when offline · icons: kept copy first
  */
 importScripts('../assets/savoffice/offline-sw.js'); // the last answers of the API, for when there is no connection (SavOfficeData)
-const CACHE = 'savtasks-10';
+const CACHE = 'savtasks-19';
 const SHELL = ['./', 'manifest.webmanifest', 'icons/favicon.svg', 'icons/icon-192.png', '../assets/sav/sav.css', '../assets/sav/sav.js', '../assets/savoffice/savoffice.js', '../assets/savoffice/offline-keep.js', '../assets/savoffice/offline-queue.js', '../identity/identity.css?v=2', '../identity/identity.js?v=3',
   ...['account.js', 'add.js', 'app.css', 'app.js', 'board.js', 'changelog.js', 'create.js', 'files.js', 'gantt.js', 'habits.js', 'hero.js', 'i18n.js', 'icons.js', 'office.js', 'options.js', 'parse.js', 'store.js', 'table.js', 'task.js', 'tasks.js', 'time.js', 'track.js', 'ui.js', 'version.js', 'zip.js'].map((f) => 'assets/' + f)];
 
@@ -16,7 +16,9 @@ self.addEventListener('fetch', (e) => {
   if (e.request.method !== 'GET' || u.origin !== location.origin || u.pathname.includes('/api/')) return;
   const keep = (r) => { if (r.ok) { const c = r.clone(); caches.open(CACHE).then((x) => x.put(e.request, c)); } return r; };
   if (/\/icons\//.test(u.pathname)) { e.respondWith(caches.match(e.request).then((m) => m || fetch(e.request).then(keep))); return; }
-  e.respondWith(fetch(e.request).then(keep).catch(() => caches.match(e.request, { ignoreSearch: true }).then((m) => m || (e.request.mode === 'navigate' ? caches.match('./') : Response.error()))));
+  // no-cache: the scripts asked again to the server (a 304 when nothing changed), never a copy the browser keeps by its
+    // own (the shared ones of /assets/ were kept a year, so a change there did not arrive: Firefox kept the old ones)
+    e.respondWith((e.request.mode === 'navigate' ? fetch(e.request) : fetch(e.request, { cache: 'no-cache' })).then(keep).catch(() => caches.match(e.request, { ignoreSearch: true }).then((m) => m || (e.request.mode === 'navigate' ? caches.match('./') : Response.error()))));
 });
 // a reminder shown by the app (assets/tasks.js): a press opens the task
 self.addEventListener('notificationclick', (e) => {

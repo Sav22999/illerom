@@ -178,7 +178,7 @@ export async function writeXlsx(b) {
     const border = s.bl || s.br || s.bt || s.bb ? ix(borderIx, borders, bk, () => `<border>${side('left', s.bl)}${side('right', s.br)}${side('top', s.bt)}${side('bottom', s.bb)}<diagonal/></border>`) : 0;
     let fmt = 0;
     if (s.nf) fmt = builtinIx[s.nf] ?? (fmtIx.has(s.nf) ? fmtIx.get(s.nf) : (fmtIx.set(s.nf, 164 + numFmts.length), numFmts.push(`<numFmt numFmtId="${164 + numFmts.length}" formatCode="${esc(s.nf)}"/>`), fmtIx.get(s.nf)));
-    const al = s.ha || s.va || s.w || s.ind || s.rot ? `<alignment${s.ha ? ` horizontal="${{ l: 'left', c: 'center', r: 'right' }[s.ha]}"` : ''} vertical="${{ t: 'top', m: 'center' }[s.va] || 'bottom'}"${s.w ? ' wrapText="1"' : ''}${s.ind ? ` indent="${s.ind}"` : ''}${s.rot ? ` textRotation="${s.rot > 0 ? s.rot : 90 - s.rot}"` : ''}/>` : '';
+    const al = s.ha || s.va || s.w || s.ind || s.rot ? `<alignment${s.ha ? ` horizontal="${{ l: 'left', c: 'center', r: 'right' }[s.ha]}"` : ''} vertical="${{ t: 'top', m: 'center' }[s.va] || 'bottom'}"${s.w ? ' wrapText="1"' : ''}${s.ind ? ` indent="${s.ind}"` : ''}${s.rot && s.rot !== 180 ? ` textRotation="${s.rot > 0 ? s.rot : 90 - s.rot}"` : ''}/>` : '';
     xfIx.set(k, xfs.length);
     xfs.push(`<xf numFmtId="${fmt}" fontId="${font}" fillId="${fill}" borderId="${border}" xfId="0"${fmt ? ' applyNumberFormat="1"' : ''}${font ? ' applyFont="1"' : ''}${fill ? ' applyFill="1"' : ''}${border ? ' applyBorder="1"' : ''}${al ? ' applyAlignment="1">' + al + '</xf>' : '/>'}`);
     return xfIx.get(k);

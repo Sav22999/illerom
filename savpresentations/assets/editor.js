@@ -12,7 +12,7 @@ import { elementsPanel, propsPanel, pagePanel, pickIcon, layoutsPanel, themePane
 import { createMarks } from './marks.js';
 import { startShow, videoNode } from './present.js';
 import { shareDialog, reportDialog, deckUrl } from './share.js';
-import { pickPicture, pickVideo, uploadFiles } from './media.js';
+import { pickMedia, pickPicture, pickVideo, uploadFiles } from './media.js';
 import { downloadMenu } from './files.js';
 import { addFeatures } from './features.js';
 import { SHAPES } from './shapes.js';
@@ -60,7 +60,7 @@ export async function deckScreen(app, deckId, q) {
   zoomEl.addEventListener('change', (e) => { if (!zoomSet) stage.setZoom((e.detail?.value ?? zoomEl.value) / 100); });
   ed.onZoom = (v) => { zoomSet = true; zoomEl.value = v; zoomSet = false; };
   const menu = h('sav-dropdown', { placement: 'bottom-end', 'sheet-on-mobile': true, label: deck.title }, h('sav-button', { slot: 'trigger', icon: 'ellipsis-vertical', appearance: 'ghost', variant: 'neutral', square: true, label: t('more') }));
-  const fillMenu = () => { const e = deck.canEdit; menu.querySelectorAll(':not([slot="trigger"])').forEach((x) => { if (x.parentElement === menu) x.remove(); }); menu.append(...[mobile() && ed.editor && item('undo', 'undo-2', t('undo')), mobile() && ed.editor && item('redo', 'redo-2', t('redo')), mobile() && item('present', 'play', t('present')), mobile() && (deck.canEdit || deck.meta.opts?.download !== false) && window.SavOffice?.saveToDrive && item('drive', 'cloud-upload', t('save_drive')), mobile() && h('sav-divider'), e && item('options', 'settings', t('deck_options')), e && !deck.limited && !deck.local && item('vers', 'history', t('versions')), e && h('sav-divider'), item('over', 'layout-grid', t('overview')), item('find', 'search', t('find_replace')), e && item('text', 'file-text', t('add_from_text')), e && item('credits', 'copyright', t('credits_slide')), h('sav-divider'), (e || deck.meta.opts.download !== false) && item('dl', 'download', t('download')), !deck.local && state.user && (e || deck.meta.opts.copy !== false) && item('copy', 'copy', t('make_copy')), !deck.local && item('link', 'link', t('copy_link')), deck.local && state.user && item('upload', 'cloud-upload', t('move_to_account')), h('sav-divider'), ed.editor && item('mode', 'arrow-left-right', t('mode_change')), !mobile() && item('tools', 'settings-2', window.SavOffice?.bars ? window.SavOffice.bars.menuLabel() : t('toolbar_edit')), item('keys', 'keyboard', t('shortcuts')), deck.role !== 'owner' && item('report', 'flag', t('report'), { variant: 'danger' })].filter(Boolean)); };
+  const fillMenu = () => { const e = deck.canEdit; menu.querySelectorAll(':not([slot="trigger"])').forEach((x) => { if (x.parentElement === menu) x.remove(); }); menu.append(...[mobile() && ed.editor && item('undo', 'undo-2', t('undo')), mobile() && ed.editor && item('redo', 'redo-2', t('redo')), mobile() && item('present', 'play', t('present')), (deck.canEdit || deck.meta.opts?.download !== false) && window.SavOffice?.driveItem?.(mobile()) && item('drive', 'cloud-upload', window.SavOffice.driveItem(mobile()).label), mobile() && h('sav-divider'), e && item('options', 'settings', t('deck_options')), e && !deck.limited && !deck.local && item('vers', 'history', t('versions')), e && h('sav-divider'), item('over', 'layout-grid', t('overview')), item('find', 'search', t('find_replace')), e && item('text', 'file-text', t('add_from_text')), e && item('credits', 'copyright', t('credits_slide')), h('sav-divider'), (e || deck.meta.opts.download !== false) && item('dl', 'download', t('download')), !deck.local && state.user && (e || deck.meta.opts.copy !== false) && item('copy', 'copy', t('make_copy')), !deck.local && item('link', 'link', t('copy_link')), deck.local && state.user && item('upload', 'cloud-upload', t('move_to_account')), h('sav-divider'), ed.editor && item('mode', 'arrow-left-right', t('mode_change')), !mobile() && item('tools', 'settings-2', window.SavOffice?.bars ? window.SavOffice.bars.menuLabel() : t('toolbar_edit')), !mobile() && ed.editor && window.SavOffice?.bars?.modeItem && item('bars', 'so-rb', window.SavOffice.bars.modeItem().label), item('keys', 'keyboard', t('shortcuts')), deck.role !== 'owner' && item('report', 'flag', t('report'), { variant: 'danger' })].filter(Boolean)); };
   fillMenu();
   ed.options = () => dialog(t('deck_options'), optionsBody(ed), [[t('done'), true]], { width: '40rem' });
   ed.download = () => downloadMenu(ed);
@@ -88,6 +88,7 @@ export async function deckScreen(app, deckId, q) {
         case 'credits': return ed.creditsSlide();
         case 'link': return copyText(deckUrl(deck.uid));
         case 'keys': return void shortcuts();
+        case 'bars': return void window.SavOffice?.bars?.modeItem?.().run();
         case 'report': return void reportDialog(deck.uid);
       }
     } catch (x) { oops(x); }
@@ -131,11 +132,11 @@ export async function deckScreen(app, deckId, q) {
   const TOOLS = {
     text: ['type', 'text', () => addTool('type', t('text'), 'text:body')], title: ['heading-1', 'r_title', () => addTool('heading-1', t('r_title'), 'text:title')], list: ['list', 'r_list', () => addTool('list', t('r_list'), 'text:list')], quote: ['quote', 'r_quote', () => addTool('quote', t('r_quote'), 'text:quote')],
     image: ['image', 'image', () => addTool('image', t('image'), 'image')], video: ['film', 'video', () => addTool('film', t('video'), 'video')],
-    chart: ['chart-column', 'chart', () => dropTool('chart-column', t('chart'), CHARTS.map((c) => item('chart:' + c, CHART_ICONS[c], t('ct_' + c))))], table: ['table', 'table', () => addTool('table', t('table'), 'table')],
+    chart: ['chart-column', 'chart', () => dropTool('chart-column', t('chart'), CHARTS.map((c) => item('chart:' + c, CHART_ICONS[c], t('ct_' + c))))], table: ['table', 'table', () => addTool('table', t('table'), 'table')], sheet: ['grid-3x3', 'sheet_in', () => addTool('grid-3x3', t('sheet_in'), 'sheet')],
     shape: ['shapes', 'shape', () => dropTool('shapes', t('shape'), [...Object.entries(drawn).filter(([k]) => SHAPES.includes(k)).map(([k, ic]) => item('shape:' + k, ic, t('sh_' + k))), h('sav-divider'), item('shape:line', 'minus', t('sh_line')), item('shape:line:arrow', 'move-right', t('sh_line_arrow'))])],
     icon: ['smile', 'icon', () => addTool('smile', t('icon'), async () => { const n = await pickIcon(); if (n) ed.insert('icon:' + n); })], number: ['hash', 'r_big', () => addTool('hash', t('r_big'), 'text:big')],
   };
-  const TOOLS_DEF = ['text', 'image', 'video', 'chart', 'table', 'shape', 'icon'];
+  const TOOLS_DEF = ['text', 'image', 'video', 'chart', 'table', 'sheet', 'shape', 'icon'];
   const ins = h('div.ins', { role: 'toolbar', 'aria-label': t('insert') });
   function drawTools() {
     const list = barList('insert', TOOLS_DEF, Object.keys(TOOLS).map((k) => [k]), userSetting('tools', TOOLS_DEF));
@@ -199,7 +200,8 @@ export async function deckScreen(app, deckId, q) {
   // a right click (a long press) on a bar or on one of its buttons: «Customise…», the window of the bars on that bar
   BARS?.attach?.({ title: top, insert: ins, status: bottom }, toolsDialog);
   const center = h('section.ecenter', h('div.banner'), stage.scroller, ed.editor && notesBar, bottom);
-  app.append(top, h('div.emain', left, center, panel, rail));
+  const emain = h('div.emain', left, center, panel, rail);
+  app.append(top, emain);
 
   // ------------------------------------------------------------------ strip of slides
   const thumbs = new Map();
@@ -320,17 +322,41 @@ export async function deckScreen(app, deckId, q) {
     const id = put({ t: 'text', role: role === 'list' ? 'body' : role, ...b, html });
     requestAnimationFrame(() => stage.startEdit(id, 'all'));
   };
-  ed.insertImage = (m, p) => { needSlide(); const k = Math.min(1, ed.ctx.W * .5 / m.w, ed.ctx.H * .6 / m.h), K = Math.max(k, Math.min(ed.ctx.W * .25 / m.w, 1)); return put({ t: 'image', src: m.src, ...centered(m.w * (m.w * k < ed.ctx.W * .2 ? K : k), m.h * (m.w * k < ed.ctx.W * .2 ? K : k), p), alt: m.name || '', credit: m.credit || '', creditUrl: okLink(m.creditUrl) ? m.creditUrl : '', ...(m.cite ? { cite: m.cite } : {}) }); };
+  ed.insertImage = (m, p) => { needSlide(); const k = Math.min(1, ed.ctx.W * .5 / m.w, ed.ctx.H * .6 / m.h), K = Math.max(k, Math.min(ed.ctx.W * .25 / m.w, 1)); return put({ t: 'image', src: m.src, ...centered(m.w * (m.w * k < ed.ctx.W * .2 ? K : k), m.h * (m.w * k < ed.ctx.W * .2 ? K : k), p), alt: m.name || '', credit: m.credit || '', creditUrl: okLink(m.creditUrl) ? m.creditUrl : '', ...(m.cite ? { cite: m.cite } : {}), ...(m.lk ? { lk: m.lk, fit: 'contain' } : {}) }); }; // (a linked picture fits its frame: when the source changes shape it is not cut)
   ed.insertVideo = (v, p) => { needSlide(); const w = ed.ctx.W * .55, hh = w * Math.min(1.6, (v.h || 720) / (v.w || 1280)); return put({ t: 'video', kind: v.kind, vid: v.vid, poster: v.poster || '', ...(v.start ? { start: v.start } : {}), ...centered(w, hh, p), credit: v.credit || '', creditUrl: okLink(v.creditUrl) ? v.creditUrl : '', ...(v.cite ? { cite: v.cite } : {}), rad: 10 }); };
-  ed.setImage = (id, m) => deck.do({ k: 'el.set', s: ed.sid, e: id, p: { src: m.src, credit: m.credit || '', creditUrl: okLink(m.creditUrl) ? m.creditUrl : '', cite: m.cite || null, alt: m.name || '', fx: null, fy: null, zoom: null } });
+  ed.setImage = (id, m) => deck.do({ k: 'el.set', s: ed.sid, e: id, p: { src: m.src, credit: m.credit || '', creditUrl: okLink(m.creditUrl) ? m.creditUrl : '', cite: m.cite || null, alt: m.name || '', fx: null, fy: null, zoom: null, lk: m.lk || null } });
+  /** What was read from SavSpreadsheets as the fields of an element: a table (30 rows of 12 cells at most) or a chart; ss: where it comes from. */
+  const sheetPart = (x) => (x.kind === 'table' ? { t: 'table', cells: x.rows.slice(0, 30).map((r) => r.slice(0, 12).map((v) => String(v).slice(0, 300))), hd: x.head ? 1 : 0, ss: x.src }
+    : { t: 'chart', ct: x.type, chart: { labels: x.labels.slice(0, 40), series: x.series.slice(0, 8).map((q) => ({ name: q.name, values: q.values.slice(0, 40) })) }, ss: x.src });
+  const unreachable = new Set(), unreachableSheet = (ss) => unreachable.add('ss:' + ss);
+  /** The values of now for a table or a chart that came from SavSpreadsheets. */
+  ed.refreshSheet = async (id) => {
+    const el = deck.el(ed.sid, id);
+    if (!el?.ss) return;
+    try {
+      const x = await (await import('../../savspreadsheets/assets/embed.js')).readSource(el.ss), part = sheetPart(x);
+      if (part.t !== el.t) throw Object.assign(new Error('gone'), { code: 'gone' });
+      deck.do({ k: 'el.set', s: ed.sid, e: id, p: part.t === 'table' ? { cells: part.cells } : { chart: part.chart } });
+      ed.refreshPanel?.();
+      ok(t('sheet_done'));
+    } catch (e) { if (e?.code === 'gone') unreachableSheet(el.ss); toast(t(e?.code === 'gone' ? 'sheet_gone' : 'sheet_off'), 'danger'); ed.refreshPanel?.(); }
+  };
+  document.addEventListener('savoffice-world', () => { if (ed.root?.isConnected === false) return; stage.draw(); drawStrip(); }); // the map of the world arrived (charts of kind «map»)
   ed.insert = async (what, p, cell) => {
     if (!ed.edit) return deck.canWrite && toast(t('page_locked'));
     ed.closeText(); needSlide();
     ed.toCell = cell;
     const [kind, a, b] = what.split(':'), s = ed.ctx.s;
     if (kind === 'text') return ed.insertText(a, p?.x, p?.y);
-    if (kind === 'image') { const m = await pickPicture(); if (m) ed.insertImage(m, p); return; }
-    if (kind === 'video') { const v = await pickVideo(); if (v) ed.insertVideo(v, p); return; }
+    if (kind === 'image' || kind === 'video' || kind === 'sheet') { // «Insert media», with the tab of the command in front: what is chosen there is put, whatever its kind
+      const r = await pickMedia(kind === 'sheet' ? 'sheets' : kind, { sheets: true });
+      if (r?.t === 'image') ed.insertImage(r.m, p);
+      else if (r?.t === 'video') ed.insertVideo(r.v, p);
+      else if (r?.t === 'sheet') { const part = sheetPart(r.x); put({ ...part, ...(part.t === 'table' ? centered(Math.min(ed.ctx.W * .86, Math.max(360, 170 * part.cells[0].length) * s), Math.min(ed.ctx.H * .8, 46 * part.cells.length * s), p) : centered(620 * s, 360 * s, p)) }); }
+      return;
+    }
+    if (kind === 'chart' && a === 'map') return put({ t: 'chart', ct: 'map', chart: { labels: ['IT', 'FR', 'DE', 'ES', 'US', 'BR', 'IN', 'JP', 'AU'], series: [{ name: t('series') + ' A', values: [52, 31, 44, 24, 60, 18, 38, 26, 12] }] }, ...centered(760 * s, 400 * s, p) });
+    if (kind === 'chart' && a === 'funnel') return put({ t: 'chart', ct: 'funnel', chart: { labels: [1, 2, 3, 4].map((n) => t('quarter') + n), series: [{ name: t('series') + ' A', values: [100, 62, 38, 21] }] }, ...centered(560 * s, 360 * s, p) });
     if (kind === 'chart') return put({ t: 'chart', ct: a || 'bar', chart: sampleChart({ labels: [1, 2, 3, 4].map((n) => t('quarter') + n), a: t('series') + ' A', b: t('series') + ' B' }), ...centered(620 * s, 360 * s, p) });
     if (kind === 'table') return put({ t: 'table', cells: sampleTable(t('column')), ...centered(640 * s, 240 * s, p) });
     if (kind === 'icon') return put({ t: 'icon', ic: a, ...centered(110 * s, 110 * s, p) });
@@ -341,6 +367,7 @@ export async function deckScreen(app, deckId, q) {
     const el = deck.el(ed.sid, id);
     if (!el || el.lock) return;
     ed.select([id]);
+    if (ed.linked(el)) { setTab('props'); ed.openSource(id); return; } // an object of another app: changed there
     if (el.t === 'chart' || el.t === 'table') { setTab('props'); requestAnimationFrame(() => panel.querySelector('.dgrid sav-input')?.focus()); } else if (el.t === 'text' || (el.t === 'shape' && el.shape !== 'line')) stage.startEdit(id);
     else if (el.t === 'image') pickPicture().then((m) => m && ed.setImage(id, m));
     else if (el.t === 'video') { if (el.vid) ed.playVideo(id); else pickVideo().then((v) => v && deck.do({ k: 'el.set', s: ed.sid, e: id, p: { kind: v.kind, vid: v.vid, poster: v.poster || '', credit: v.credit || '', creditUrl: okLink(v.creditUrl) ? v.creditUrl : '', cite: v.cite || null } })); }
@@ -457,7 +484,7 @@ export async function deckScreen(app, deckId, q) {
     requestAnimationFrame(() => d.show());
   }
   const C = isMac ? '⌘' : 'Ctrl+';
-  ed.contextMenu = (x, y) => { const s = ed.sel.size, one = s === 1 && deck.el(ed.sid, [...ed.sel][0]); menuAt(x, y, s ? [['copy', t('copy'), () => document.execCommand('copy'), '', C + 'C'], ['copy-plus', t('duplicate'), ed.duplicateSel, '', C + 'D'], one && ['link', one.link ? t('link_edit') : t('link_add'), () => ed.linkDialog(), '', C + 'K'], ['paintbrush', t('copy_style'), ed.copyStyle], ed.styleClip && ['paint-roller', t('paste_style'), ed.pasteStyle], s > 1 && ['group', t('group'), ed.group, '', C + 'G'], selEls().some((z) => z.el.g) && ['ungroup', t('ungroup'), ed.ungroup], '-', ['bring-to-front', t('to_front'), () => ed.zorder('front')], ['send-to-back', t('to_back'), () => ed.zorder('back')], one?.t === 'image' && one.src && ['image', t('as_background'), () => ed.asBackground([...ed.sel][0])], ['message-square', t('comment'), () => setTab('comments')], ['sticky-note', t('my_note'), () => setTab('notes')], '-', ['trash', t('delete'), ed.deleteSel, 'danger']] : [['type', t('text'), () => ed.insert('text:body')], ['image', t('image'), () => ed.insert('image')], ['shapes', t('shapes'), () => setTab('elements')], '-', ['palette', t('theme'), () => setTab('theme')], ['panel-top', t('page'), () => setTab('page')]]); };
+  ed.contextMenu = (x, y) => { const s = ed.sel.size, one = s === 1 && deck.el(ed.sid, [...ed.sel][0]); menuAt(x, y, s ? [['scissors', t('cut'), () => menuCopy(true), '', C + 'X'], ['copy', t('copy'), () => menuCopy(false), '', C + 'C'], ['clipboard-paste', t('paste'), () => menuPaste(), '', C + 'V'], ['copy-plus', t('duplicate'), ed.duplicateSel, '', C + 'D'], one && ['link', one.link ? t('link_edit') : t('link_add'), () => ed.linkDialog(), '', C + 'K'], ['paintbrush', t('copy_style'), ed.copyStyle], ed.styleClip && ['paint-roller', t('paste_style'), ed.pasteStyle], s > 1 && ['group', t('group'), ed.group, '', C + 'G'], selEls().some((z) => z.el.g) && ['ungroup', t('ungroup'), ed.ungroup], '-', ['bring-to-front', t('to_front'), () => ed.zorder('front')], ['send-to-back', t('to_back'), () => ed.zorder('back')], one?.t === 'image' && one.src && ['image', t('as_background'), () => ed.asBackground([...ed.sel][0])], ed.canRefresh(one) && ['refresh-cw', t('obj_refresh'), () => ed.refreshObject([...ed.sel][0])], ed.linked(one) && ['external-link', t('obj_open', { app: { savdiagrams: 'SavDiagrams', savwhiteboard: 'SavWhiteboard' }[one.lk?.a] || 'SavSpreadsheets' }), () => ed.openSource([...ed.sel][0])], ed.linked(one) && ['unlink', t('obj_detach'), () => ed.detach([...ed.sel][0])], ['message-square', t('comment'), () => setTab('comments')], ['sticky-note', t('my_note'), () => setTab('notes')], '-', ['trash', t('delete'), ed.deleteSel, 'danger']] : [['clipboard-paste', t('paste'), () => menuPaste(), '', C + 'V'], '-', ['type', t('text'), () => ed.insert('text:body')], ['image', t('image'), () => ed.insert('image')], ['shapes', t('shapes'), () => setTab('elements')], '-', ['palette', t('theme'), () => setTab('theme')], ['panel-top', t('page'), () => setTab('page')]]); };
   const slideMenu = (x, y) => menuAt(x, y, [deck.canEdit && ['plus', t('new_slide'), () => ed.addSlide(), '', 'Ctrl+M'], deck.canEdit && ['copy-plus', t('duplicate'), ed.duplicateSlide], ed.edit && ['pencil', t('rename_page'), () => ed.renamePage()], ed.edit && [deck.slide(ed.sid)?.d.hide ? 'eye' : 'eye-off', deck.slide(ed.sid)?.d.hide ? t('show_slide') : t('hide_slide'), () => ed.toggleHide()], deck.role === 'owner' && ['key-round', t('page_rules'), () => pageRulesDialog(ed, [ed.sid])], deck.canEdit && ed.edit && ['arrow-up', t('move_up'), () => moveTo(ed.sid, deck.index(ed.sid) - 1)], deck.canEdit && ed.edit && ['arrow-down', t('move_down'), () => moveTo(ed.sid, deck.index(ed.sid) + 1)], deck.canEdit && ed.edit && '-', deck.canEdit && ed.edit && ['trash', t('delete'), ed.deleteSlide, 'danger']]);
   if (mobile() && ed.editor) { const b = iconBtn('ellipsis', t('slide'), (e) => { const r = e.currentTarget.getBoundingClientRect(); slideMenu(r.left, r.top - 260); }, { size: 'sm', place: 'top' }); $('.ebottom', center).prepend(b, iconBtn('plus', t('new_slide'), () => ed.addSlide(), { size: 'sm', place: 'top' })); }
 
@@ -596,24 +623,57 @@ export async function deckScreen(app, deckId, q) {
     e.clipboardData.setData('text/plain', l.map((x) => plain(x.html)).filter(Boolean).join('\n') || t('slide'));
     if (e.type === 'cut') { if (l.length) ed.deleteSel(); else ed.deleteSlide(); }
   };
-  const onPaste = async (e) => {
-    if (busyField() || !ed.edit) return;
-    const c = e.clipboardData, files = [...c.files].filter((f) => f.type.startsWith('image/')), raw = c.getData('application/x-savpre');
+  /** What is pasted, wherever it comes from (the keys, a menu): elements or a slide of this app (raw), pictures, the address of a video, text. */
+  const pasteWhat = async ({ raw = '', files = [], html = '', txt = '' }) => {
     if (raw) {
-      e.preventDefault();
       try { const p = JSON.parse(raw); if (p.els) cloneInto(p.els, 24, 24); else if (p.slide) { const d = fixSlide(p.slide), els = {}; for (const el of Object.values(d.els)) els[uid()] = el; const sid = uid(); deck.do({ k: 'slide.add', s: sid, pos: deck.posAt(deck.index(ed.sid) + 1), d: { ...d, els } }); ed.goto(sid); } } catch { /* not ours */ }
       return;
     }
-    if (files.length) { e.preventDefault(); return uploadFiles(files, (m) => ed.insertImage(m), (v) => ed.insertVideo(v)); }
-    const html = c.getData('text/html'), txt = c.getData('text/plain');
+    if (files.length) return uploadFiles(files, (m) => ed.insertImage(m), (v) => ed.insertVideo(v));
     if (!txt) return;
-    e.preventDefault();
     const v = (await import('./media.js')).parseVideo(txt);
     if (v) { let poster = ''; try { if (v.kind !== 'file') poster = (await api('media.poster', v)).media.src; } catch { /* without */ } return ed.insertVideo({ ...v, poster }); }
     const box = h('div'); box.append(fragment(html || textToHtml(txt)));
     const w = Math.min(ed.ctx.W * .6, 760 * ed.ctx.s);
     put({ t: 'text', role: 'body', ...centered(w, Math.min(ed.ctx.H * .7, 40 * ed.ctx.s * Math.max(1, Math.ceil(txt.length / 48)))), html: serialize(box) });
   };
+  const onPaste = (e) => {
+    if (busyField() || !ed.edit) return;
+    const c = e.clipboardData, what = { raw: c.getData('application/x-savpre'), files: [...c.files].filter((f) => f.type.startsWith('image/')), html: c.getData('text/html'), txt: c.getData('text/plain') };
+    if (!what.raw && !what.files.length && !what.txt) return;
+    e.preventDefault();
+    pasteWhat(what).catch(oops);
+  };
+  // ---- cut, copy and paste asked by a menu (a right click), not by the keys
+  const packText = (l) => l.map((x) => plain(x.html)).filter(Boolean).join('\n') || t('slide');
+  /** The selected elements are kept by the page (clip) and sent to the clipboard: by the browser's own command, which some
+   *  browsers refuse when no text is selected, else through the Clipboard API (only the words fit there). */
+  async function menuCopy(cut) {
+    const l = selEls().map((x) => x.el);
+    if (!l.length || !ed.edit) return;
+    const text = packText(l);
+    clip = JSON.stringify({ els: l });
+    let done = false;
+    try { done = document.execCommand('copy') && clip !== null; } catch { /* refused */ }
+    if (!done) { try { await navigator.clipboard.writeText(text); } catch { /* the page keeps it all the same */ } }
+    window.SavOffice?.clipboard?.keep({ text });
+    if (cut) ed.deleteSel();
+  }
+  /** Paste from a menu: what the clipboard holds when the browser lets the page read it; when it does not, or when it holds
+   *  the words of what was copied here, the elements kept by the page (with their look, not only their words). */
+  async function menuPaste() {
+    if (!ed.edit) return;
+    const c = await window.SavOffice?.clipboard?.read(), sys = c && !c.own ? c : null; // sys: what the system clipboard holds, when it can be read
+    const html = sys?.html || '', txt = sys ? sys.text : null, files = sys?.files || [];
+    let own = null;
+    try { own = clip ? JSON.parse(clip) : null; } catch { /* nothing kept */ }
+    const mine = own && (txt === null || (!files.length && txt === (own.els ? packText(own.els) : t('slide'))));
+    if (mine) return pasteWhat({ raw: clip });
+    if (files.length || txt) return pasteWhat({ files, html, txt: txt || '' });
+    const kept = window.SavOffice?.clipboard?.kept(); // copied in another app of SavOffice, in this tab
+    if (kept?.text) return pasteWhat({ html: kept.html, txt: kept.text });
+    toast(t('paste_keys', { k: C + 'V' }));
+  }
   // pictures and videos dropped anywhere in the editor, not only on the slide (the slide handles its own drops first): on a
   // slide of the list they go to that slide, elsewhere to the slide on screen. The tab never opens the dropped file instead.
   const hasFiles = (e) => [...(e.dataTransfer?.types || [])].includes('Files');
@@ -670,10 +730,94 @@ export async function deckScreen(app, deckId, q) {
   if (q.get('comments')) setTab('comments'); else if (q.get('notes')) setTab('notes'); else if (ed.editor && !mobile()) setTab(ed.simple ? 'grid' : deck.slides.size ? 'elements' : 'layouts');
   deck.state = { s: ed.sid };
   deck.start();
+  // ---- objects of other apps linked to them (../../assets/savoffice/links.js): pictures of a diagram, a board or a chart,
+  // tables and charts of a spreadsheet. When the deck opens and when its window comes back, what changed there is drawn
+  // again here and saved (not a step of «Undo»); what cannot be reached keeps its picture. PDF and print are static.
+  const seenRev = new Map();
+  /** Whether an element can be refreshed from the object of another app it came from (a picture linked to it, or cells or a
+   *  chart of a spreadsheet), as far as the last look there said. */
+  ed.canRefresh = (el) => !!el && (el.lk ? !unreachable.has(el.lk.a + ':' + el.lk.id) : el.ss ? !unreachable.has('ss:' + el.ss) : false);
+  /** «Refresh object»: drawn again from its source now (a step of «Undo»); a source that cannot be reached leaves the
+   *  picture as it is, and the button goes away. */
+  ed.refreshObject = async (id) => {
+    const el = deck.el(ed.sid, id), sid = ed.sid;
+    if (!el) return;
+    if (!el.lk) { await ed.refreshSheet(id); return; }
+    const L = await import('../../assets/savoffice/links.js'), l = L.cleanLink(el.lk);
+    if (!l) return;
+    try {
+      if ((await L.check(l)) === 'gone') throw Object.assign(new Error('gone'), { code: 'gone' });
+      const p = await L.picture(l), m = await uploadPicture(new File([p.blob], (p.title || 'picture').slice(0, 80) + '.png', { type: 'image/png' }));
+      deck.do({ k: 'el.set', s: sid, e: id, p: { src: m.src, lk: { ...l, v: p.v } } });
+      ok(t('obj_done'));
+    } catch (e) {
+      if (e?.code === 'gone') unreachable.add(l.a + ':' + l.id);
+      toast(t(e?.code === 'gone' ? 'obj_gone' : 'obj_off'), 'danger');
+    }
+    ed.refreshPanel?.();
+  };
+  /** «Detach»: not linked any more to the object of another app it came from; it becomes what it shows (a picture, a table,
+   *  a chart of the deck), to change here as any other. A step of «Undo». */
+  ed.linked = (el) => !!el && (!!el.lk || !!el.ss);
+  /** «Open in …»: the object of a linked element, in its app (a new tab). */
+  ed.openSource = async (id) => {
+    const el = deck.el(ed.sid, id), L = await import('../../assets/savoffice/links.js');
+    if (!el || !L.openSource(el.lk || (el.ss ? { a: 'savspreadsheets', id: el.ss } : null))) toast(t('obj_gone'), 'danger');
+  };
+  ed.detach = (id) => {
+    const el = deck.el(ed.sid, id);
+    if (!ed.linked(el)) return;
+    deck.do({ k: 'el.set', s: ed.sid, e: id, p: el.lk ? { lk: null } : { ss: null } });
+    ok(t('obj_detached'));
+    ed.refreshPanel?.();
+  };
+  async function refreshLinks() {
+    if (!ed.edit || !deck.canEdit || !app.isConnected) return;
+    const L = await import('../../assets/savoffice/links.js'), all = deck.order().flatMap((s) => Object.entries(s.d.els).map(([e, el]) => ({ s: s.sid, e, el })));
+    for (const { s, e, el } of all.filter((x) => x.el.t === 'image' && x.el.lk)) {
+      const l = L.cleanLink(el.lk);
+      if (!l) continue;
+      const now = await L.check(l);
+      if (now === 'gone') unreachable.add(l.a + ':' + l.id); else unreachable.delete(l.a + ':' + l.id); // «Refresh object» only while it can be reached
+      if (now !== 'changed') continue;
+      try {
+        const p = await L.picture(l), m = await uploadPicture(new File([p.blob], (p.title || 'picture').slice(0, 80) + '.png', { type: 'image/png' }));
+        deck.do({ k: 'el.set', s, e, p: { src: m.src, lk: { ...l, v: p.v } } }, '', true);
+      } catch { /* drawn there and not here: the picture stays */ }
+    }
+    const sheets = all.filter((x) => (x.el.t === 'table' || x.el.t === 'chart') && x.el.ss);
+    if (!sheets.length) return;
+    let revs, E;
+    try { E = await import('../../savspreadsheets/assets/embed.js'); revs = await E.sheetVersions(); } catch { return; }
+    for (const { s, e, el } of sheets) {
+      const r = revs.get(el.ss.split('!')[0]);
+      if (!r || r.gone) unreachable.add('ss:' + el.ss); else unreachable.delete('ss:' + el.ss);
+      if (!r || r.gone || seenRev.get(el.ss) === r.v) continue;
+      try {
+        const part = sheetPart(await E.readSource(el.ss));
+        const p = part.t === 'table' ? { cells: part.cells } : { chart: part.chart };
+        if (part.t === el.t && JSON.stringify(p) !== JSON.stringify(el.t === 'table' ? { cells: el.cells } : { chart: el.chart })) deck.do({ k: 'el.set', s, e, p }, '', true);
+        seenRev.set(el.ss, r.v);
+      } catch { /* not there any more: as it was */ }
+    }
+  }
+  let stopLinks = null;
+  import('../../assets/savoffice/links.js').then((L) => { if (app.isConnected) stopLinks = L.watchLinks(refreshLinks); }).catch(() => {});
   if (!deck.local) marks.load();
   if (data.deck.status === 'trashed') toast(t('deck_is_trashed'), 'warning');
   if (q.get('present')) show(ed.sid);
+  // the grouped view of the bars (SavOffice.bars.ribbon): File · Edit · Insert · View · More under the title bar; «Insert» is
+  // the insert bar itself, as each person arranged it. The choice of the view is in the ⋮ menu.
+  const pickMenu = (v) => menu.dispatchEvent(new CustomEvent('sav-select', { detail: { value: v } }));
+  const rb = ed.editor && ins.isConnected && window.SavOffice?.bars?.ribbon ? window.SavOffice.bars.ribbon({ before: emain, start: 'insert', tabs: [
+    { id: 'file', items: () => [['play', t('present'), () => pickMenu('present')], (deck.canEdit || deck.meta.opts?.download !== false) ? ['download', t('download'), () => pickMenu('dl')] : null, !deck.local && state.user ? ['copy', t('make_copy'), () => pickMenu('copy')] : null, window.SavOffice?.driveItem?.(true) ? ['cloud-upload', window.SavOffice.driveItem(true).label, () => pickMenu('drive')] : null, '-',
+      deck.canEdit ? ['settings', t('deck_options'), () => pickMenu('options')] : null, deck.canEdit && !deck.limited && !deck.local ? ['history', t('versions'), () => pickMenu('vers')] : null, !deck.local ? ['link', t('copy_link'), () => pickMenu('link')] : null] },
+    { id: 'edit', items: () => [['undo-2', t('undo'), () => ed.undo()], ['redo-2', t('redo'), () => ed.undo(true)], '-', ['copy', t('duplicate'), () => ed.duplicateSel()], ['trash', t('delete'), () => ed.deleteSel()], '-', ['search', t('find_replace'), () => pickMenu('find')]] },
+    { id: 'insert', node: ins },
+    { id: 'view', items: () => [['layout-grid', t('overview'), () => pickMenu('over')], ['arrow-left-right', t('mode_change'), () => pickMenu('mode')]] },
+    { id: 'more', items: () => [['file-text', t('add_from_text'), () => pickMenu('text')], ['copyright', t('credits_slide'), () => pickMenu('credits')], ['keyboard', t('shortcuts'), () => pickMenu('keys')], '-', ['settings-2', window.SavOffice.bars.menuLabel(), () => pickMenu('tools')], ((m) => [m.icon, m.label, m.run])(window.SavOffice.bars.modeItem())] },
+  ] }) : null;
   // for automatic checks and the console
   window.__sp = ed;
-  return { leave: () => { ownShortcuts(null); window.SavOffice?.exporter?.(null); ed.closeText(); saveNotes(); running?.close(); dropFeatures(); stage.leave(); deck.stop(); removeEventListener('keydown', onKey); removeEventListener('copy', onCopy); removeEventListener('cut', onCopy); removeEventListener('paste', onPaste); removeEventListener('dragover', onDragOver); removeEventListener('dragleave', onDragLeave); removeEventListener('drop', onDrop); removeEventListener('resize', onResize); app.className = ''; $$('.ctxm,.ftb').forEach((x) => x.remove()); delete window.__sp; } };
+  return { leave: () => { stopLinks?.(); rb?.remove(); ownShortcuts(null); window.SavOffice?.exporter?.(null); ed.closeText(); saveNotes(); running?.close(); dropFeatures(); stage.leave(); deck.stop(); removeEventListener('keydown', onKey); removeEventListener('copy', onCopy); removeEventListener('cut', onCopy); removeEventListener('paste', onPaste); removeEventListener('dragover', onDragOver); removeEventListener('dragleave', onDragLeave); removeEventListener('drop', onDrop); removeEventListener('resize', onResize); app.className = ''; $$('.ctxm,.ftb').forEach((x) => x.remove()); delete window.__sp; } };
 }

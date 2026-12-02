@@ -332,7 +332,7 @@ export async function writeXls(b) {
     const fmt = s.nf ? builtinIx[s.nf] ?? (fmtIx.has(s.nf) ? fmtIx.get(s.nf) : (fmtIx.set(s.nf, 164 + fmts.length), fmts.push(s.nf), fmtIx.get(s.nf))) : 0;
     const side = (v) => (v ? [BST[v.split(' ')[0]] || 1, icv(v.split(' ')[1]) & 0x7f] : [0, 0]);
     const [lS, lC] = side(s.bl), [rS, rC] = side(s.br), [tS, tC] = side(s.bt), [bS, bC] = side(s.bb);
-    const w = W().u16(font(s)).u16(fmt).u16(0x0001).u8(({ l: 1, c: 2, r: 3 }[s.ha] || 0) | (s.w ? 8 : 0) | (({ t: 0, m: 1 }[s.va] ?? 2) << 4)).u8(s.rot > 0 ? s.rot : s.rot < 0 ? 90 - s.rot : 0).u8(s.ind || 0).u8(0xfc)
+    const w = W().u16(font(s)).u16(fmt).u16(0x0001).u8(({ l: 1, c: 2, r: 3 }[s.ha] || 0) | (s.w ? 8 : 0) | (({ t: 0, m: 1 }[s.va] ?? 2) << 4)).u8(s.rot === 180 ? 0 : s.rot > 0 ? s.rot : s.rot < 0 ? 90 - s.rot : 0).u8(s.ind || 0).u8(0xfc)
       .u32(lS | (rS << 4) | (tS << 8) | (bS << 12) | (lC << 16) | (rC << 23)).u32(tC | (bC << 7) | ((s.bg ? 1 : 0) << 26)).u16(s.bg ? (icv(s.bg) & 0x7f) | (65 << 7) : 64 | (65 << 7));
     xfIx.set(k, 16 + xfs.length);
     xfs.push(w.bytes());

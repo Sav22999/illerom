@@ -155,7 +155,7 @@ export class Deck extends EventTarget {
     }
 
     /** A change made here. merge: a name; consecutive changes with the same name undo together (dragging, typing). */
-    do(ops, merge = '') {
+    do(ops, merge = '', silent = false) { // silent: not the person's change (an object linked to another app drawn again): saved, not a step of undo
         ops = (Array.isArray(ops) ? ops : [ops]).filter((op) => op && this.allowed(op));
         const inv = [];
         for (const op of ops) {
@@ -164,6 +164,7 @@ export class Deck extends EventTarget {
         }
         if (!inv.length) return;
         const last = this.undoStack[this.undoStack.length - 1];
+        if (silent) { this.queue(ops); this.emit('change', {ops, local: true}); return; }
         if (merge && last && last.merge === merge && Date.now() - last.at < 1500) {
             last.inv = [...inv, ...last.inv];
             last.at = Date.now();

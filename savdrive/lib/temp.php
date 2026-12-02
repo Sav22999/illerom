@@ -177,14 +177,21 @@ function temp_unlocked(array $l, string $key): bool
  * the link has no downloads left. The owner gets an email when they asked for it (at most one a minute); the last
  * download allowed ends the link once it is sent.
  */
-function temp_count(array $l): bool
+function temp_count(array $l, bool $pieces = true): bool
 {
-    $range = (string)($_SERVER['HTTP_RANGE'] ?? '');
-    if ($range !== '' && !preg_match('/^bytes=0-/', $range)) return true;
+    // The next pieces are free only for the browser that started a download that was counted: it holds a mark of that
+    // start, signed with what only the server knows. A request for «the rest of the file» from anybody else is a download
+    // like any other (asking from the second byte on used to give the whole file without ever being counted). $pieces:
+    // false for what is always sent whole (the ZIP), where a Range header means nothing.
+    $range = $pieces ? (string)($_SERVER['HTTP_RANGE'] ?? '') : '';
+    $mark = 'tdl' . (int)$l['id'];
+    $sig = substr(hash_hmac('sha256', 'tdl|' . $l['id'] . '|' . $l['token'], hash('sha256', config_value('pass', '') . '|' . config_value('name', '') . '|' . config_value('prefix', ''))), 0, 32);
+    if ($range !== '' && !preg_match('/^bytes=0-/', $range) && hash_equals($sig, (string)($_COOKIE[$mark] ?? ''))) return true;
     if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'HEAD') return true;
     $st = db()->prepare('UPDATE ' . t('temp_links') . ' SET downloads = downloads + 1, last_download_at = ? WHERE id = ? AND (max_downloads IS NULL OR downloads < max_downloads)');
     $st->execute([now_utc(), $l['id']]);
     if (!$st->rowCount()) return false;
+    if (!headers_sent()) setcookie($mark, $sig, ['expires' => time() + 12 * 3600, 'path' => '/', 'secure' => is_https(), 'httponly' => true, 'samesite' => 'Lax']);
     $done = (int)$l['downloads'] + 1;
     if ((int)$l['notify'] && (!$l['notified_at'] || strtotime($l['notified_at'] . ' UTC') < time() - 60)) {
         db()->prepare('UPDATE ' . t('temp_links') . ' SET notified_at = ? WHERE id = ?')->execute([now_utc(), $l['id']]);

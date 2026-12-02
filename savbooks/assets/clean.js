@@ -2,7 +2,8 @@
  * What a document may contain (same list as lib/clean.php): every HTML that enters the editor passes from here, and so
  * does everything the editor saves.
  */
-import {cleanObject} from './objects.js';
+import {cleanObject, SS_SRC} from './objects.js';
+import {cleanLink} from '../../assets/savoffice/links.js';
 
 const set = (s) => new Set(s.split(' '));
 const TAGS = set('p h1 h2 h3 h4 ul ol li blockquote pre code div hr table colgroup col tbody tr td th figure img figcaption span strong em u s sub sup a br');
@@ -36,6 +37,8 @@ const STYLE = {
     width: /^\d{1,3}(\.\d{1,3})?%$/,
     'letter-spacing': /^-?\d(\.\d{1,2})?(pt|px|em)$/,
     'font-variant': /^small-caps$/,
+    'text-decoration': /^overline$/,
+    'text-decoration-line': /^overline$/,
 };
 export const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({
     '&': '&amp;',
@@ -115,6 +118,8 @@ export function cleanNode(n, depth = 0) {
                 if (!o) return '';
                 add('data-o', JSON.stringify(o));
             }
+            // a picture of another app of SavOffice that stays linked to it (../../assets/savoffice/links.js)
+            if (n.hasAttribute('data-l')) { const l = cleanLink(n.dataset.l); if (l) add('data-l', JSON.stringify(l)); }
             break;
         }
         case 'div':
@@ -135,6 +140,9 @@ export function cleanNode(n, depth = 0) {
                 add('data-n', (n.dataset.n || '').slice(0, 2000));
                 return `<sup${at}></sup>`;
             }
+            break;
+        case 'table': // a table that came from SavSpreadsheets remembers where from, to be refreshed
+            if (SS_SRC.test(n.dataset.ss || '')) add('data-ss', n.dataset.ss);
             break;
         case 'td':
         case 'th':

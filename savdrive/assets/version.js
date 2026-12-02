@@ -1,7 +1,15 @@
 /** The version of SavDrive (in the footer) and what changed in each one (the page #/changelog). Newest first. */
-export const VERSION = '1.1.4';
+export const VERSION = '1.1.5';
 
 export const CHANGES = [
+  {
+    v: '1.1.5', date: '2026-12-02', items: [
+      ['Right-click menu of files and folders: «Copy», «Cut» and «Paste» (into a folder, or the folder that is open), next to «Move»; «Duplicate» makes the copy right there. Each one only on what allows it; ⌘/Ctrl+C, X and V do the same on the selection', 'Menu del clic destro di file e cartelle: «Copia», «Taglia» e «Incolla» (in una cartella, o nella cartella aperta), accanto a «Sposta»; «Duplica» crea la copia lì accanto. Ognuna solo su ciò che la permette; ⌘/Ctrl+C, X e V fanno lo stesso sulla selezione'],
+      ['Your pictures, videos and spreadsheets can be chosen from the other apps of SavOffice («From SavDrive»)', 'Le tue immagini, i video e i fogli di calcolo si possono scegliere dalle altre app di SavOffice («Da SavDrive»)'],
+      ['Temporary links: a download asked «from the second byte on» is counted like any other', 'Link temporanei: un download chiesto «dal secondo byte in poi» è contato come gli altri'],
+      ['Sign-in: the failed attempts are no longer cleared by a successful one, and the links in the emails always lead to this site', 'Accesso: i tentativi falliti non vengono più azzerati da uno riuscito, e i link nelle email portano sempre a questo sito'],
+    ],
+  },
   {
     v: '1.1.4', date: '2026-11-28', items: [
       ['“More” and the other action sheets are now the action sheet of SavComponents: drag its handle down to close it, the place shown marked with a tick', '«Altro» e gli altri fogli di azioni sono ora il foglio di azioni di SavComponents: trascina la maniglia in giù per chiuderlo, la sezione mostrata segnata con una spunta'],

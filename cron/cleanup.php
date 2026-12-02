@@ -163,10 +163,20 @@ function cleanApp($project, $defaultPrefix)
         // the folders of accounts deleted from another app of the suite (<storage>/<user id>/): ids are never given again
         $gone = 0;
         $alive = $db->prepare("SELECT 1 FROM $users WHERE id = ?");
-        foreach (glob($store . '/*', GLOB_ONLYDIR) ?: [] as $dir) {
-            if (!preg_match('/^\d+$/', basename($dir))) continue;
+        $dirs = array_values(array_filter(glob($store . '/*', GLOB_ONLYDIR) ?: [], fn($d) => preg_match('/^\d+$/', basename($d))));
+        $orphans = [];
+        foreach ($dirs as $dir) {
             $alive->execute([(int)basename($dir)]);
-            if ($alive->fetchColumn()) continue;
+            if (!$alive->fetchColumn()) $orphans[] = $dir;
+        }
+        // A safety net: accounts are deleted a few at a time. Many folders without an account at once (an empty table of
+        // users, a wrong prefix, a restored backup) is a mistake of the setup, and files deleted here never come back:
+        // nothing is removed then, and the report says how many folders were left alone.
+        if ((int)$db->query("SELECT COUNT(*) FROM $users")->fetchColumn() === 0 || count($orphans) > max(5, (int)(count($dirs) * 0.2))) {
+            $result['orphan_folders_kept'] = count($orphans);
+            $orphans = [];
+        }
+        foreach ($orphans as $dir) {
             foreach (glob($dir . '/{,.}*', GLOB_BRACE) ?: [] as $f) if (is_file($f)) @unlink($f);
             if (@rmdir($dir)) $gone++;
         }

@@ -7,6 +7,8 @@ import { btn, dialog, empty, errText, fail, h, icon, iconBtn, tile, confirm } fr
 import { t } from './i18n.js';
 import { S, api } from './store.js';
 import { mediaUrl } from './model.js';
+import { mediaDialog } from '../../assets/savoffice/media.js';
+import { linkOf } from '../../assets/savoffice/links.js';
 
 export const MAX_PICTURE = 15 * 1048576;
 const bad = (code) => Object.assign(new Error(code), { code });
@@ -91,7 +93,7 @@ export function searchPanel(onpick) {
 }
 
 /** The pictures of the account, with room for more (dropped or chosen) and the space used. */
-export function libraryPanel(onpick) {
+export function libraryPanel(onpick, bare = false) { // bare: without its own area for dropped files («Insert media» has one)
   const grid = h('div.mgrid'), info = h('small.muted');
   const draw = async () => {
     try {
@@ -111,21 +113,21 @@ export function libraryPanel(onpick) {
     for (const f of files) { try { lastPic = await uploadPicture(f); } catch (x) { fail(x); } }
     if (files.length === 1 && lastPic) onpick(lastPic); else draw();
   });
-  return h('div.mpanel', dz, info, grid);
+  return h('div.mpanel', bare ? null : dz, info, grid);
 }
 
-/** Asks for a picture: search, own pictures, or one from the device. Resolves with it, or null. */
-export function pickPicture() {
+/**
+ * «Insert media», the window shared by the apps of SavOffice (../../assets/savoffice/media.js), with what this app has of
+ * its own: the search of free pictures and the pictures already kept. What comes from SavDrive, SavDiagrams and
+ * SavSpreadsheets is kept here as a picture. open: the tab in front. Resolves with the picture, or null.
+ */
+export function pickPicture(open = 'image') {
   return new Promise((resolve) => {
-    let res = null, dlg = null;
-    const pick = (m) => { res = m; dlg?.hide(); };
-    const body = h('sav-tabs', { appearance: 'segmented' }, h('sav-tab', { label: t('search_web'), icon: 'search' }, searchPanel(pick)), h('sav-tab', { label: t('my_pictures'), icon: 'image' }, libraryPanel(pick)));
-    dlg = dialog({ title: t('choose_picture'), width: '46rem', cls: 'picdlg', body, onclose: () => resolve(res),
-      actions: [{ label: t('from_computer'), icon: 'upload', run: () => new Promise((ok) => {
-        const f = h('input', { type: 'file', accept: 'image/png,image/jpeg,image/webp,image/gif,image/svg+xml,image/avif,image/bmp' });
-        f.addEventListener('change', async () => { if (!f.files[0]) return ok(false); try { res = await uploadPicture(f.files[0]); ok(); } catch (e) { fail(e); ok(false); } });
-        f.addEventListener('cancel', () => ok(false));
-        f.click();
-      }) }] });
+    let res = null, w = null;
+    const pick = (m) => { res = m; w.close(); };
+    w = mediaDialog({ open, errText, image: { help: t('max_picture'),
+      tabs: [{ label: t('search_web'), icon: 'search', node: () => searchPanel(pick) }, { label: t('my_pictures'), icon: 'mine', node: () => libraryPanel(pick, true) }],
+      onFiles: async ([f], from) => { const lk = linkOf(from); res = { ...(await uploadPicture(f)), ...(lk ? { lk } : {}) }; } } }); // (a diagram, a board or a chart of another app stays linked to it: links.js)
+    w.closed.then(() => resolve(res));
   });
 }

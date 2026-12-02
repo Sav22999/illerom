@@ -1,5 +1,5 @@
 /** The side panel of the editor: elements to insert, format of what is selected, page, style, images. */
-import { btn, colorField, dialog, fail, field, h, icon, iconBtn, mobile, num, PASTEL, put, range, row, sec, segmented, select, tile, toggle } from './ui.js';
+import { btn, colorField, dialog, errText, fail, field, h, icon, iconBtn, mobile, num, PASTEL, put, range, row, sec, segmented, select, tile, toggle } from './ui.js';
 import { t } from './i18n.js';
 import { api } from './store.js';
 import { FONTS, fontStack, LOOKS, SIZES } from './settings.js';
@@ -8,6 +8,9 @@ import { cleanObject, CHARTS, CHART_ICONS, FLOWS, FLOW_ICONS, ICON_NAMES, RULES,
 import { ICON_PATHS } from './icons-lib.js';
 import { shapePath, toSvgPath } from './shapes.js';
 import { pickFile } from './actions.js';
+import { putSheet } from './inserts.js';
+import { mediaDialog } from '../../assets/savoffice/media.js';
+import { linkOf } from '../../assets/savoffice/links.js';
 
 const NS = 'http://www.w3.org/2000/svg';
 function svgOf(inner, box, stroke) { const v = document.createElementNS(NS, 'svg'); v.setAttribute('viewBox', box); v.setAttribute('class', stroke ? 'drawn line' : 'drawn'); v.innerHTML = inner; return v; }
@@ -90,7 +93,7 @@ function objectFields(W, f) {
   if (o.k === 'chart') {
     const rows = [['', ...o.s.map((s) => s.n)], ...Array.from({ length: Math.max(o.l.length, ...o.s.map((s) => s.v.length), 1) }, (_, i) => [o.l[i] ?? '', ...o.s.map((s) => String(s.v[i] ?? ''))])];
     const commit = (r) => set({ l: r.slice(1).map((x) => x[0]), s: r[0].slice(1).map((n, k) => ({ n, v: r.slice(1).map((x) => numOf(x[k + 1])) })) });
-    return [sec(t('chart'), select(t('kind'), CHARTS.map((c) => [c, t('ct_' + c)]), o.t, (v) => set({ t: v })), field(t('chart_title'), o.x, (v) => set({ x: v }), { live: true, maxlength: 120 })), sec(t('data'), dataGrid(rows, commit)), sec(t('look'), toggle(t('legend'), o.g, (v) => set({ g: v ? 1 : 0 })), toggle(t('values'), o.v, (v) => set({ v: v ? 1 : 0 })), color(), height(15, 120))];
+    return [sec(t('chart'), select(t('kind'), CHARTS.map((c) => [c, t('ct_' + c)]), o.t, (v) => set({ t: v })), field(t('chart_title'), o.x, (v) => set({ x: v }), { live: true, maxlength: 120 })), W.linked?.(f) ? linkFields(W, f) : sec(t('data'), dataGrid(rows, commit)), sec(t('look'), toggle(t('legend'), o.g, (v) => set({ g: v ? 1 : 0 })), toggle(t('values'), o.v, (v) => set({ v: v ? 1 : 0 })), color(), height(15, 120))];
   }
   if (o.k === 'flow') {
     const list = h('div.stack'), items = [...o.i];
@@ -117,9 +120,12 @@ export function formatPanel(W) {
   const { ed } = W, st = ed.state(), f = st.sel;
   if (f?.matches('figure')) {
     if (f.dataset.o) return h('div', objectFields(W, f), placeFields(W, f));
-    const img = f.querySelector('img');
-    return h('div', sec(t('i_image'), field(t('img_alt'), img.alt, (v) => { img.alt = v; ed.dirty.add(ed.topOf(f)); ed.scan(); }, { maxlength: 500 }), h('div.prow', btn(t('crop'), { size: 'sm', icon: 'crop', class: 'grow', onclick: () => W.cropImage(f) }), btn(t('img_replace'), { size: 'sm', icon: 'replace', class: 'grow', onclick: () => W.replaceImage(f) }))), placeFields(W, f));
+    const img = f.querySelector('img'), lk = W.linked?.(f);
+    const alt = field(t('img_alt'), img.alt, (v) => { img.alt = v; ed.dirty.add(ed.topOf(f)); ed.scan(); }, { maxlength: 500 });
+    if (lk) return h('div', linkFields(W, f), sec('', alt), placeFields(W, f));
+    return h('div', sec(t('i_image'), alt, h('div.prow', btn(t('crop'), { size: 'sm', icon: 'crop', class: 'grow', onclick: () => W.cropImage(f) }), btn(t('img_replace'), { size: 'sm', icon: 'replace', class: 'grow', onclick: () => W.replaceImage(f) }))), placeFields(W, f));
   }
+  if (f?.matches('table')) return h('div', linkFields(W, f), sec('', btn(t('delete'), { size: 'sm', icon: 'trash', variant: 'danger', onclick: () => ed.removeSelected() })));
   if (f?.matches('hr')) return h('div', sec(t('p_rules'), h('div.prules', RULES.map((r) => tile(t('hr_' + (r || 'thin')), () => { f.className = (r ? r + ' ' : '') + 'sel'; ed.dirty.add(f); ed.scan(); }, { class: 'ins-t rule' }, h('div.doc.rulep', h('hr' + (r ? '.' + r : '')))))), btn(t('delete'), { size: 'sm', icon: 'trash', variant: 'danger', onclick: () => ed.removeSelected() })));
   if (f?.matches('.toc')) return h('div', sec(t('i_toc'), select(t('kind'), [['', t('toc_heads')], ['f', t('i_tocf')]], f.dataset.k || '', (v) => { if (v) f.dataset.k = v; else f.removeAttribute('data-k'); ed.dirty.add(f); ed.scan(); ed.quiet(() => ed.decorate()); }), f.dataset.k ? null : segmented(t('levels'), f.dataset.l || '3', [['1', '=1', '1'], ['2', '=2', '2'], ['3', '=3', '3']], (v) => { f.dataset.l = v; ed.dirty.add(f); ed.scan(); ed.quiet(() => ed.decorate()); ed.later(); }, { show: true }), btn(t('delete'), { size: 'sm', icon: 'trash', variant: 'danger', onclick: () => ed.removeSelected() })));
   if (f) return h('div', sec('', btn(t('delete'), { size: 'sm', icon: 'trash', variant: 'danger', onclick: () => ed.removeSelected() })));
@@ -127,10 +133,11 @@ export function formatPanel(W) {
   if (st.cell) {
     const tb = st.cell.closest('table'), c = (k, ic) => iconBtn(ic, t('t_' + k), () => W.act(() => ed.table(k)), { appearance: 'outline' });
     kids.push(sec(t('i_table'), select(t('t_style'), [['', t('t_grid')], ['plain', t('t_plain')], ['striped', t('t_striped')], ['bare', t('t_bare')]], (tb.className.match(/plain|striped|bare/) || [''])[0], (v) => W.act(() => ed.table('style', v))),
-      row(toggle(t('t_header'), [...tb.querySelector('tr').children].every((x) => x.localName === 'th'), () => W.act(() => ed.table('header')))), row(toggle(t('t_headcol'), tb.matches('.headcol'), () => W.act(() => ed.table('headcol')))),
+      row(toggle(t('t_header'), [...tb.querySelector('tr').children].every((x) => x.localName === 'th'), () => W.act(() => ed.table('header')))), row(toggle(t('t_footer'), tb.querySelectorAll('tr').length > 1 && [...[...tb.querySelectorAll('tr')].at(-1).children].every((x) => x.localName === 'th'), () => W.act(() => ed.table('footer')))), row(toggle(t('t_headcol'), tb.matches('.headcol'), () => W.act(() => ed.table('headcol')))),
       h('span.flabel', t('t_rows')), h('div.prow', c('rowAbove', 'arrow-up'), c('rowBelow', 'arrow-down'), c('delRow', 'trash')), h('span.flabel', t('t_cols')), h('div.prow', c('colLeft', 'arrow-left'), c('colRight', 'arrow-right'), c('even', 'ruler'), c('delCol', 'trash')),
       h('span.flabel', t('t_cells')), h('div.prow', c('merge', 'merge'), c('split', 'split'), iconBtn('arrow-down-a-z', t('sort_az'), () => W.act(() => ed.sort(1)), { appearance: 'outline' }), iconBtn('arrow-up-a-z', t('sort_za'), () => W.act(() => ed.sort(-1)), { appearance: 'outline' }), iconBtn('sigma', t('t_sum'), () => W.act(() => ed.sumColumn()), { appearance: 'outline' })),
       row(colorField(t('t_fill'), st.cell.style.backgroundColor, (v) => W.act(() => ed.table('fill', v)), { list: PASTEL, none: t('none') }), select(t('t_valign'), [['', t('automatic')], ['top', t('top')], ['middle', t('center')], ['bottom', t('bottom')]], st.cell.style.verticalAlign, (v) => W.act(() => ed.table('valign', v)))),
+      st.cell.closest('table')?.dataset.ss ? btn(t('ss_refresh'), { size: 'sm', icon: 'refresh-cw', appearance: 'outline', onclick: () => W.refreshSheet(st.cell.closest('table')) }) : null, // a table that came from SavSpreadsheets
       btn(t('t_drop'), { size: 'sm', icon: 'trash', variant: 'danger', onclick: () => W.act(() => ed.table('drop')) })));
   }
   const s = b?.style || {}, para = (k) => (v) => W.act(() => ed.paragraph({ [k]: v }));
@@ -217,19 +224,52 @@ function myPictures(W, onpick) {
   return grid;
 }
 
-/** The picture shortcut, as in SavPresentations: search, my pictures, from this device. */
-export function imageDialog(W) {
-  let d = null;
-  const put1 = (id, alt = '', credit = '') => { d?.hide(); W.act(() => W.ed.insertImage(id, alt, credit)); };
-  const body = W.store.remote ? h('sav-tabs.imgtabs', { appearance: 'segmented' }, h('sav-tab', { label: t('img_web'), icon: 'search' }, searchPictures(W, put1)), h('sav-tab', { label: t('img_mine'), icon: 'images' }, myPictures(W, (id) => put1(id)))) : h('p.muted', t('img_account'));
-  d = dialog({ title: t('img_choose'), width: '46rem', body: [body, h('p.muted.hint', t('img_note'))], actions: [{ label: t('img_upload'), icon: 'upload', run: async () => { const f = await pickFile('image/*', true); if (!f?.length) return false; W.addFiles(f); return undefined; } }] });
-  return d;
+/**
+ * «Insert media», the window shared by the apps of SavOffice (../../assets/savoffice/media.js), with what this app has of
+ * its own: the search of free pictures and the pictures of one's documents. open: the tab in front ('image' | 'drive' |
+ * 'diagrams' | 'sheets'): the commands «Picture», «Diagram (SavDiagrams)» and «Spreadsheet (SavSpreadsheets)» open the
+ * same window, each on its tab.
+ */
+/** The part of the Format panel of an object linked to another app of SavOffice: where it comes from, «Refresh object», «Detach». */
+const APPN = { savdiagrams: 'SavDiagrams', savwhiteboard: 'SavWhiteboard', savspreadsheets: 'SavSpreadsheets' };
+export function linkFields(W, n) {
+  if (!W.linked?.(n)) return null;
+  let a = n.dataset.ss || /"src":/.test(n.dataset.o || '') ? 'savspreadsheets' : '';
+  if (!a) try { a = JSON.parse(n.dataset.l).a; } catch { /* a link it cannot read */ }
+  const kind = n.matches('table') ? 'obj_k_cells' : a === 'savdiagrams' ? 'obj_k_diagram' : a === 'savwhiteboard' ? 'obj_k_board' : 'obj_k_chart';
+  return sec(t(kind, { app: APPN[a] || 'SavOffice' }), h('p.muted.hint', t('obj_linked', { app: APPN[a] || 'SavOffice' })), h('div.linkbtns',
+    btn(t('obj_open', { app: APPN[a] || 'SavOffice' }), { size: 'sm', icon: 'external-link', appearance: 'outline', onclick: () => W.openSource(n) }),
+    W.canRefresh?.(n) ? btn(t('obj_refresh'), { size: 'sm', icon: 'refresh-cw', appearance: 'outline', onclick: () => W.refreshObject(n) }) : null,
+    btn(t('obj_detach'), { size: 'sm', icon: 'unlink', appearance: 'outline', onclick: () => W.detach(n) })));
+}
+
+export function imageDialog(W, open = 'image') {
+  const c = W.ed.caret() || W.lastCaret; // where it goes: the window takes the focus away from the text
+  let w = null;
+  const put1 = (id, alt = '', credit = '') => { w?.close(); W.act(() => W.ed.insertImage(id, alt, credit)); };
+  w = mediaDialog({
+    open, multiple: true, note: t('img_note'), errText,
+    image: {
+      tabs: W.store.remote ? [{ label: t('img_web'), icon: 'search', node: () => searchPictures(W, put1) }, { label: t('img_mine'), icon: 'mine', node: () => myPictures(W, (id) => put1(id)) }] : [{ label: t('img_mine'), icon: 'mine', node: () => h('p.muted', t('img_account')) }],
+      onFiles: async (files, from) => {
+        // a diagram, a board or a chart of another app stays linked to it: drawn again when it changes there (links.js). It
+        // keeps its title and is drawn at twice its size (the page is about 700 px wide); any other picture goes in as the ones of the device
+        const link = linkOf(from);
+        if (link) { const id = await W.store.addImage(files[0]); W.act(() => W.ed.insertImage(id, from.title || '', '', Math.max(20, Math.min(100, Math.round((from.width || 1400) / 2 / 7))), link)); return; }
+        W.addFiles(files);
+      },
+    },
+    onSheet: (x) => putSheet(W, x, c), // cells as a table of the document, a chart as one of its charts
+  });
+  return w.el;
 }
 
 export function imagesPanel(W) {
   const drop = h('sav-dropzone', { label: t('img_drop'), accept: 'image/*', multiple: true });
   drop.addEventListener('change', () => { const list = [...(drop.files || [])].filter((f) => f.type.startsWith('image/')); if (list.length) { W.addFiles(list); drop.clear?.(); } });
-  if (!W.store.remote) return h('div', sec(t('img_upload'), drop), h('p.muted.hint', t('img_account')), h('p.muted.hint', t('img_note')));
+  // the pictures kept in SavDrive, next to the ones of the device
+  const fromDrive = window.SavOffice?.pickDrive ? h('sav-button', { icon: 'hard-drive', size: 'sm', appearance: 'outline', variant: 'neutral', class: 'imgdrive', onclick: async () => { const f = await window.SavOffice.pickDrive({ kind: 'image', multiple: true }); if (f.length) W.addFiles(f); } }, window.SavOffice.driveLabel()) : null;
+  if (!W.store.remote) return h('div', sec(t('img_upload'), drop, fromDrive), h('p.muted.hint', t('img_account')), h('p.muted.hint', t('img_note')));
   const at = (id, alt, credit) => W.act(() => W.ed.insertImage(id, alt, credit));
-  return h('div', sec(t('img_upload'), drop), sec(t('img_search'), searchPictures(W, at)), sec(t('img_mine'), myPictures(W, (id) => at(id, '', ''))), h('p.muted.hint', t('img_note')));
+  return h('div', sec(t('img_upload'), drop, fromDrive), sec(t('img_search'), searchPictures(W, at)), sec(t('img_mine'), myPictures(W, (id) => at(id, '', ''))), h('p.muted.hint', t('img_note')));
 }

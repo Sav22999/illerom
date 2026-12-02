@@ -1,3 +1,4 @@
+import { cleanLink } from '../../assets/savoffice/links.js';
 /**
  * What a notebook is and may contain (the same list as lib/notebooks.php: keep them in step), its sizes of sheet, its
  * papers and the colours of the tools. Coordinates of a sheet are units of the page: 1 unit = 1 CSS pixel at 100%
@@ -140,7 +141,7 @@ export function cleanItem(i) {
     }
     case 'image':
       if (typeof i.src !== 'string' || i.src.length > 4e6 || !/^data:image\/(png|jpeg|webp|gif);base64,[A-Za-z0-9+/]+=*$/.test(i.src)) return null;
-      return { id, t: 'image', x: num(i.x, -2e4, 2e4), y: num(i.y, -2e4, 2e4), w: Math.max(1, Math.abs(num(i.w, -2e4, 2e4, 1))), h: Math.max(1, Math.abs(num(i.h, -2e4, 2e4, 1))), src: i.src };
+      return { id, t: 'image', x: num(i.x, -2e4, 2e4), y: num(i.y, -2e4, 2e4), w: Math.max(1, Math.abs(num(i.w, -2e4, 2e4, 1))), h: Math.max(1, Math.abs(num(i.h, -2e4, 2e4, 1))), src: i.src, ...(cleanLink(i.lk) ? { lk: cleanLink(i.lk) } : {}) };
   }
   return null;
 }

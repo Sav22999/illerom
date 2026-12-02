@@ -1,7 +1,13 @@
 /** The version of SavPodcasts (in the footer) and what changed in each one (the page #/changelog). Newest first. */
-export const VERSION = '1.1.3';
+export const VERSION = '1.1.4';
 
 export const CHANGES = [
+  {
+    v: '1.1.4', date: '2026-12-02', items: [
+      ['A private feed (its address carries a key or a password) is shown only to who follows it or wrote its address', 'Un feed privato (il suo indirizzo contiene una chiave o una password) è mostrato solo a chi lo segue o ne ha scritto l’indirizzo'],
+      ['Sign-in: the failed attempts are no longer cleared by a successful one, and the links in the emails always lead to this site', 'Accesso: i tentativi falliti non vengono più azzerati da uno riuscito, e i link nelle email portano sempre a questo sito'],
+    ],
+  },
   {
     v: '1.1.3', date: '2026-11-28', items: [
       ['“More” and the other action sheets are now the action sheet of SavComponents: drag its handle down to close it, the place shown marked with a tick', '«Altro» e gli altri fogli di azioni sono ora il foglio di azioni di SavComponents: trascina la maniglia in giù per chiuderlo, la sezione mostrata segnata con una spunta'],

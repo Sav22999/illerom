@@ -12,6 +12,7 @@
  */
 
 import {saveSavnew} from './files.js?v=25';
+import {mediaDialog} from '../../assets/savoffice/media.js';
 import {t} from './i18n.js?v=25';
 import {
     api,
@@ -976,13 +977,12 @@ export function editorView(root, {group, nl, tpl, role, onBack, onChange}) {
     function uploadButton(b, label = t('upload')) {
         const file = h('input', {type: 'file', accept: 'image/png,image/jpeg,image/gif,image/webp', hidden: true});
         const up = btn(label, {
-            icon: 'upload', size: 'sm', onclick: (ev) => {
+            icon: 'upload', size: 'sm', onclick: (ev) => { // «Insert media», the window shared by the apps of SavOffice
                 ev.stopPropagation();
-                file.click();
+                mediaDialog({image: {onFiles: ([f]) => take(f)}});
             }
         });
-        file.addEventListener('change', async () => {
-            const f = file.files[0];
+        const take = async (f) => {
             if (!f) return;
             up.loading = true;
             try {
@@ -999,7 +999,8 @@ export function editorView(root, {group, nl, tpl, role, onBack, onChange}) {
                 up.loading = false;
                 file.value = '';
             }
-        });
+        };
+        file.addEventListener('change', () => take(file.files[0]));
         return h('span', up, file);
     }
 

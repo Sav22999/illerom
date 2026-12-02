@@ -1,7 +1,15 @@
 /** The version of SavMail (in the footer) and what changed in each one (the page #/changelog). Newest first. */
-export const VERSION = '0.10.5';
+export const VERSION = '0.10.6';
 
 export const CHANGES = [
+  {
+    v: '0.10.6', date: '2026-12-02', items: [
+      ['Fixed: «Paste» from the right-click menu did nothing when the browser did not let the page read the clipboard (a permission refused once, or a browser that asks every time): it only said to use the keys. Now it pastes what was last copied or cut in SavOffice in that tab', 'Corretto: «Incolla» dal menu del clic destro non faceva nulla quando il browser non lasciava leggere gli appunti alla pagina (un permesso negato una volta, o un browser che lo chiede ogni volta): diceva solo di usare i tasti. Ora incolla ciò che è stato copiato o tagliato per ultimo in SavOffice in quella scheda'],
+      ['Changing the password or the servers of a mailbox is counted like adding one: too many attempts in a short time are refused', 'Cambiare la password o i server di una casella è contato come aggiungerne una: troppi tentativi in poco tempo vengono rifiutati'],
+      ['Right click in the message you are writing: «Copy without formatting» and «Paste without formatting»', 'Clic destro nel messaggio che stai scrivendo: «Copia senza formattazione» e «Incolla senza formattazione»'],
+      ['Safer messages: the styles of a message can no longer leave their place in the page that shows it, and pictures hidden in image-set() are held back like the others', 'Messaggi più sicuri: gli stili di un messaggio non possono più uscire dal loro posto nella pagina che lo mostra, e le immagini nascoste in image-set() sono trattenute come le altre'],
+    ],
+  },
   {
     v: '0.10.5', date: '2026-11-28', items: [
       ['“More” and the other action sheets are now the action sheet of SavComponents: drag its handle down to close it, the place shown marked with a tick', '«Altro» e gli altri fogli di azioni sono ora il foglio di azioni di SavComponents: trascina la maniglia in giù per chiuderlo, la sezione mostrata segnata con una spunta'],

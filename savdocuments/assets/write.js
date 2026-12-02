@@ -10,7 +10,7 @@ import { fontDialog, fontOptions, useFonts, withFont } from './fonts.js';
 import { download, fileName, imageIds, toEpub, toHtml, toMarkdown, toSavdoc, toText } from './files.js';
 import { CHARTS, CHART_ICONS, FLOWS, FLOW_ICONS, newObject, objectWidth, RULES } from './objects.js';
 import { elementsPanel, formatPanel, imageDialog, imagesPanel, pageForm, styleForm } from './panels.js';
-import { charsDialog, diagramDialog, drawDialog, linkDialog, mathDialog, noteDialog, tableDialog } from './inserts.js';
+import { charsDialog, diagramDialog, drawDialog, linkDialog, mathDialog, noteDialog, tableDialog, refreshSheet, sheetDialog } from './inserts.js';
 import { reportDialog, shareDialog } from './share.js';
 import { can, importFile, pickFile } from './actions.js';
 import { prefs, ownShortcuts, setPrefs, userMenu } from './account.js';
@@ -60,6 +60,9 @@ export async function openWriter(root, pid, opt = {}) {
   const bubble = h('div.bubble', { hidden: true, role: 'toolbar', 'aria-label': t('format_tab') }), objbar = h('div.bubble', { hidden: true, role: 'toolbar' });
   const zoomEl = h('sav-zoom', { value: 100, min: 30, max: 300, step: 10, size: 'sm', appearance: 'plain' });
   const pageB = btn('', { size: 'sm', appearance: 'ghost' }), wordB = btn('', { size: 'sm', appearance: 'ghost' });
+  // insert or overwrite: the Insert key (not on every keyboard, so a click here does the same)
+  const ovrB = btn(t('ovr_ins'), { size: 'sm', appearance: 'ghost', class: 'ovrb', title: t('ovr_ins_t'), onclick: () => { ed.setOverwrite(!ed.overwrite); ed.ed.focus({ preventScroll: true }); if (W.lastCaret) ed.setCaret(W.lastCaret); } });
+  const paintOvr = (on) => { ovrB.textContent = t(on ? 'ovr_ovr' : 'ovr_ins'); ovrB.title = t(on ? 'ovr_ovr_t' : 'ovr_ins_t'); ovrB.setAttribute('variant', on ? 'primary' : 'neutral'); ovrB.setAttribute('appearance', on ? 'soft' : 'ghost'); };
   const undoB = iconBtn('undo-2', t('undo'), () => ed.undo(), { kbd: 'Mod+Z', size: 'md' }), redoB = iconBtn('redo-2', t('redo'), () => ed.undo(true), { kbd: 'Mod+Shift+Z', size: 'md' });
   const shareB = !isLocal && data.doc.role === 'owner' ? btn(h('span.lbl', t('share')), { icon: 'user-plus', label: t('share'), variant: 'primary', appearance: 'soft', onclick: () => shareDialog(W) }) : isLocal && S.user?.verified ? btn(h('span.lbl', t('save_account')), { icon: 'cloud-upload', label: t('save_account'), variant: 'primary', appearance: 'soft', onclick: () => toAccount() }) : null;
   // downloading: a window of cards, one per format, the same as SavPresentations
@@ -78,7 +81,7 @@ export async function openWriter(root, pid, opt = {}) {
   const T2 = { undo: editable ? undoB : null, redo: editable ? redoB : null, people, share: shareB, download: mobile() || lim.noDownload ? null : downB, palette: mobile() ? null : iconBtn('command', t('palette_l'), () => W.palette.show(), { kbd: 'Mod+J', size: 'md' }) };
   const top = h('header.etop');
   const note = editable ? null : h('sav-alert.robar', { variant: data.doc.review ? 'warning' : 'neutral', noicon: true }, data.doc.review ? t('a_review_bar') : data.doc.role === 'commenter' ? t('can_comment') : t('read_only'));
-  const SB = { side: iconBtn('list-tree', t('outline'), () => toggleLeft(), { place: 'top' }), pages: pageB, words: wordB, focus: editable ? iconBtn('maximize', t('focus'), () => focusMode(), { place: 'top' }) : null, fit: iconBtn('fullscreen', t('fit'), () => setZoom('fit'), { place: 'top' }), zoom: zoomEl };
+  const SB = { side: iconBtn('list-tree', t('outline'), () => toggleLeft(), { place: 'top' }), pages: pageB, words: wordB, ovr: editable ? ovrB : null, focus: editable ? iconBtn('maximize', t('focus'), () => focusMode(), { place: 'top' }) : null, fit: iconBtn('fullscreen', t('fit'), () => setZoom('fit'), { place: 'top' }), zoom: zoomEl };
   const bottom = h('div.ebottom');
   /** A bar as each person chose it (⋮ → Customise the bars, kept with the account): its list, in order, with '|' a separator,
    *  '_' a fixed space and '~' an adaptive one (SavOffice.bars); what it has at first when nothing was chosen. */
@@ -91,8 +94,8 @@ export async function openWriter(root, pid, opt = {}) {
   const TITLE_DEF = ['undo', 'redo', 'insbar', '~', 'people', 'share', 'download', 'palette'];
   /** The title bar: the logo and the title first, ⋮ and the account last (always); between them the list, in its order. */
   function layoutTitle() { put(top, homeA, etitle, barList('title', TITLE_DEF, TITLE_ITEMS()).map((k) => barEl(k, T2)), menuB, accountEl); }
-  const STATUS_ITEMS = () => [['side', 'list-tree', t('outline')], ['pages', 'file', t('bar_pages')], ['words', 'whole-word', t('bar_words')], ['focus', 'maximize', t('focus')], ['fit', 'fullscreen', t('fit')], ['zoom', 'zoom-in', t('bar_zoom')]].filter(([k]) => SB[k]);
-  const STATUS_DEF = ['side', 'pages', 'words', '~', 'focus', 'fit', 'zoom'];
+  const STATUS_ITEMS = () => [['side', 'list-tree', t('outline')], ['pages', 'file', t('bar_pages')], ['words', 'whole-word', t('bar_words')], ['ovr', 'text-cursor-input', t('bar_ovr')], ['focus', 'maximize', t('focus')], ['fit', 'fullscreen', t('fit')], ['zoom', 'zoom-in', t('bar_zoom')]].filter(([k]) => SB[k]);
+  const STATUS_DEF = ['side', 'pages', 'words', 'ovr', '~', 'focus', 'fit', 'zoom'];
   function layoutStatus() { put(bottom, barList('status', STATUS_DEF, STATUS_ITEMS()).map((k) => barEl(k, SB))); }
   layoutTitle();
   layoutStatus();
@@ -110,7 +113,7 @@ export async function openWriter(root, pid, opt = {}) {
     labels: { hint: t('hint'), pageBreak: t('page_break'), caption: t('caption'), emptyToc: t('empty_toc'), emptyFigs: t('empty_figs'), text: t('doc_text'), formula: t('i_math') },
     imageUrl: (id) => store.imageUrl(id), zoom: () => W.zoom, autoformat: () => prefs().autoformat !== false,
     onChange: (ops) => changed(ops), onSelect: (st) => selection(st), onLayout: () => afterLayout(), onDress: () => dressFluid(), onSlash: (s) => slash(s), onBlock: (id) => { if (W.sync) W.sync.block = id; },
-    onImageFiles: (f) => W.addFiles(f), onResize: (f) => document.querySelectorAll('sav-range.figw').forEach((r) => { if (r._fig === f) r.value = +f.dataset.w || 100; }), onPasteImage: (src) => pasteImage(src), onNote: (fn) => noteDialog(W, fn), onMath: (m) => mathDialog(W, m), onKey: (e) => keys(e),
+    onImageFiles: (f) => W.addFiles(f), onResize: (f) => document.querySelectorAll('sav-range.figw').forEach((r) => { if (r._fig === f) r.value = +f.dataset.w || 100; }), onPasteImage: (src) => pasteImage(src), onNote: (fn) => noteDialog(W, fn), onMath: (m) => mathDialog(W, m), onKey: (e) => keys(e), onOverwrite: (on) => paintOvr(on),
   });
   ed.pager.flow.append(marks);
   /** Runs a command from the controls around the text, with the caret where it was. */
@@ -244,7 +247,8 @@ export async function openWriter(root, pid, opt = {}) {
     if (k === 'math') return void mathDialog(W);
     if (k === 'chars') return void charsDialog(W);
     if (k === 'drawing') return void drawDialog(W);
-    if (k === 'diagram') return void diagramDialog(W).catch(fail);
+    if (k === 'sheet') return void imageDialog(W, 'sheets'); // «Insert media», on the tab of SavSpreadsheets
+    if (k === 'diagram') return void imageDialog(W, 'diagrams'); // «Insert media», on the tab of SavDiagrams
     if (k === 'callout') return void ed.block('callout', a);
     if (k === 'quote') return void ed.block('blockquote');
     if (k === 'code') return void ed.block('pre');
@@ -275,6 +279,88 @@ export async function openWriter(root, pid, opt = {}) {
       for (const f of files) { const id = await store.addImage(await shrink(f)); ed.ed.focus({ preventScroll: true }); if (first) ed.setCaret(first); first = null; ed.insertImage(id, ''); }
     } catch (e) { fail(e); } finally { n.remove(); }
   };
+  document.addEventListener('savoffice-world', () => { if (!ed.ed.isConnected) return; for (const b of ed.ed.querySelectorAll('figure > [data-ui=obj]')) b._k = ''; ed.quiet(() => ed.decorate()); }); // charts of kind «map»
+  W.refreshSheet = (node) => refreshSheet(W, node); // a table or a chart that came from SavSpreadsheets: the values of now
+  // ---- objects of other apps linked to them (../../assets/savoffice/links.js): a diagram, a board, a chart, cells of a
+  // spreadsheet. When the document opens and when its window comes back, what changed there is drawn again here and saved
+  // (not a step of «Undo»); what cannot be reached keeps its picture. Printing and PDF take what is drawn: static.
+  const seenRev = new Map(); // the cells of a workbook are read again only when its revision changes
+  async function refreshLinks() {
+    if (!ed?.ed?.isConnected || data.doc.review) return;
+    const L = await import('../../assets/savoffice/links.js');
+    for (const f of [...ed.ed.querySelectorAll('figure[data-l]')]) {
+      const l = L.cleanLink(f.dataset.l), img = f.querySelector('img');
+      if (!l || !img) continue;
+      const now = await L.check(l);
+      f._gone = now === 'gone'; // «Refresh object» is offered only while the source can be reached
+      if (now !== 'changed') continue;
+      let p;
+      try { p = await L.picture(l); } catch { continue; } // drawn there and not here: the picture stays
+      if (!f.isConnected) continue;
+      if (editable) { const id = await store.addImage(p.blob); ed.silent(() => { img.dataset.i = id; f.dataset.l = JSON.stringify({ ...l, v: p.v }); ed.quiet(() => ed.decorate()); ed.dirty.add(ed.topOf(f)); }); }
+      else img.src = URL.createObjectURL(p.blob); // who can only read sees it as it is now; the document is not changed
+    }
+    if (!editable) return;
+    const nodes = [...ed.ed.querySelectorAll('table[data-ss]'), ...[...ed.ed.querySelectorAll('figure[data-o]')].filter((f) => /"src":"/.test(f.dataset.o))];
+    if (!nodes.length) return;
+    let revs;
+    try { revs = await (await import('../../savspreadsheets/assets/embed.js')).sheetVersions(); } catch { return; }
+    for (const n of nodes) {
+      let src = n.dataset.ss;
+      if (!src) try { src = JSON.parse(n.dataset.o).src; } catch { continue; }
+      const r = revs.get(String(src).split('!')[0]);
+      n._gone = !r || r.gone;
+      if (!r || r.gone || seenRev.get(src) === r.v) continue;
+      await refreshSheet(W, n, { quiet: true });
+      seenRev.set(src, r.v);
+    }
+  }
+  /** «Refresh object»: the linked object drawn again from its source now (a step of «Undo»); a source that cannot be reached
+   *  any more leaves the picture as it is and the button goes away. */
+  W.refreshObject = async (f) => {
+    if (!f.dataset.l) { await refreshSheet(W, f); return; }
+    const L = await import('../../assets/savoffice/links.js'), l = L.cleanLink(f.dataset.l), img = f.querySelector('img');
+    if (!l || !img) return;
+    const note = toast(t('obj_reading'), 'neutral', { duration: 0 });
+    try {
+      if ((await L.check(l)) === 'gone') throw Object.assign(new Error('gone'), { code: 'gone' });
+      const p = await L.picture(l), id = await store.addImage(p.blob);
+      if (!f.isConnected) return;
+      ed.do(() => { img.dataset.i = id; f.dataset.l = JSON.stringify({ ...l, v: p.v }); ed.quiet(() => ed.decorate()); ed.dirty.add(ed.topOf(f)); });
+      toast(t('obj_done'));
+    } catch (e) {
+      if (e?.code === 'gone') f._gone = true;
+      toast(t(e?.code === 'gone' ? 'obj_gone' : 'obj_off'), 'danger');
+    } finally { note.remove(); W.objKey = null; ed.emitSelect?.(); }
+  };
+  /** Whether a figure or a table can be refreshed from what it came from (another app of SavOffice, still reachable). */
+  const canRefresh = (n) => !!n && !n._gone && (!!n.dataset.l || !!n.dataset.ss || /"src":/.test(n.dataset.o || ''));
+  W.canRefresh = canRefresh;
+  /** Whether a figure or a table is linked to the object of another app it came from: then it is not changed here. */
+  const linked = (n) => !!n && (!!n.dataset.l || !!n.dataset.ss || /"src":/.test(n.dataset.o || ''));
+  W.linked = linked;
+  const appOf = (n) => { const l = linkOfNode(n); let a = l?.a; if (!a) try { a = JSON.parse(l).a; } catch { /* none */ } return { savdiagrams: 'SavDiagrams', savwhiteboard: 'SavWhiteboard', savspreadsheets: 'SavSpreadsheets' }[a] || 'SavOffice'; };
+  /** The link of a linked object, as links.js reads it ({a, id}). */
+  const linkOfNode = (n) => { if (n.dataset.ss) return { a: 'savspreadsheets', id: n.dataset.ss }; if (n.dataset.l) return n.dataset.l; try { const o = JSON.parse(n.dataset.o || '{}'); return o.src ? { a: 'savspreadsheets', id: o.src } : null; } catch { return null; } };
+  W.openSource = async (n) => { const L = await import('../../assets/savoffice/links.js'); if (!L.openSource(linkOfNode(n))) toast(t('obj_gone'), 'danger'); };
+  if (editable) ed.ed.addEventListener('dblclick', (e) => { const n = e.target.closest('figure,table[data-ss]'); if (n && linked(n) && !e.target.closest('figcaption')) { e.preventDefault(); W.openSource(n); } });
+  /** «Detach»: the object is not linked any more; it becomes what it shows (a picture, a table, a chart of the document),
+   *  to change here as any other. A step of «Undo». */
+  W.detach = (n) => {
+    if (!linked(n)) return;
+    ed.do(() => {
+      if (n.dataset.ss) n.removeAttribute('data-ss');
+      if (n.dataset.l) n.removeAttribute('data-l');
+      if (/"src":/.test(n.dataset.o || '')) { let o = {}; try { o = JSON.parse(n.dataset.o); } catch { /* not an object */ } delete o.src; ed.setObject(n, o); }
+      ed.quiet(() => ed.decorate());
+      ed.dirty.add(ed.topOf(n));
+    });
+    W.objKey = null;
+    if (n.matches('table')) { ed.select(null); ed.collapse(n.querySelector('td,th')); } else ed.emitSelect?.();
+    toast(t('obj_detached'));
+  };
+  let stopLinks = null;
+  import('../../assets/savoffice/links.js').then((L) => { if (ed?.ed?.isConnected) stopLinks = L.watchLinks(refreshLinks); }).catch(() => {});
   W.cropImage = async (f) => {
     const img = f.querySelector('img');
     if (!img?.src) return;
@@ -286,7 +372,7 @@ export async function openWriter(root, pid, opt = {}) {
       ed.select(f);
     } catch (e) { fail(e); }
   };
-  W.replaceImage = async (f) => { const [file] = await pickFile('image/*'); if (!file) return; const id = await store.addImage(await shrink(file)); ed.do(() => { f.querySelector('img').dataset.i = id; ed.quiet(() => ed.decorate()); ed.dirty.add(ed.topOf(f)); }); };
+  W.replaceImage = async (f) => { const [file] = await pickFile('image/*'); if (!file) return; const id = await store.addImage(await shrink(file)); ed.do(() => { f.querySelector('img').dataset.i = id; f.removeAttribute('data-l'); ed.quiet(() => ed.decorate()); ed.dirty.add(ed.topOf(f)); }); W.objKey = null; };
   async function pasteImage(src) {
     try {
       let blob;
@@ -296,7 +382,7 @@ export async function openWriter(root, pid, opt = {}) {
   }
   const chartItems = () => CHARTS.map((c) => [CHART_ICONS[c], t('ct_' + c), () => W.insert('chart:' + c)]), flowItems = () => FLOWS.map((c) => [FLOW_ICONS[c], t('fl_' + c), () => W.insert('flow:' + c)]);
   const shapeItems = () => [['square', t('sh_rect'), 'rect'], ['rectangle-horizontal', t('sh_round'), 'round'], ['circle', t('sh_ellipse'), 'ellipse'], ['triangle', t('sh_triangle'), 'triangle'], ['star', t('sh_star'), 'star'], ['arrow-right', t('sh_arrow'), 'arrow'], ['message-square', t('sh_speech'), 'speech'], ['minus', t('sh_line'), 'line'], ['move-right', t('sh_line-end'), 'line-end']].map(([i, l, s]) => [i, l, () => W.insert('shape:' + s)]);
-  const listOf = () => [['image', t('i_image'), 'image'], ['images', t('img_free'), 'search'], ['table', t('i_table'), 'table'], ['columns-2', t('i_cols2'), 'cols:2'], ['sigma', t('i_math'), 'math'], ['list-tree', t('i_toc'), 'toc'], ['captions', t('i_tocf'), 'tocf'], ['footprints', t('i_note'), 'note'], ['link', t('i_link'), 'link'], ['minus', t('hr_thin'), 'hr:'], ['separator-horizontal', t('i_pb'), 'pb'], ['panel-top', t('o_bands'), 'bands'], ['info', t('s_callout'), 'callout:info'], ['quote', t('s_blockquote'), 'quote'], ['square-code', t('s_pre'), 'code'], ['calendar', t('i_date'), 'date'], ['qr-code', t('i_qr'), 'qr'], ['signature', t('i_sign'), 'sign'], ['pen-line', t('i_drawing'), 'drawing'], ['workflow', t('i_diagram'), 'diagram'], ['omega', t('i_chars'), 'chars']];
+  const listOf = () => [['image', t('i_image'), 'image'], ['images', t('img_free'), 'search'], ['table', t('i_table'), 'table'], ['columns-2', t('i_cols2'), 'cols:2'], ['sigma', t('i_math'), 'math'], ['list-tree', t('i_toc'), 'toc'], ['captions', t('i_tocf'), 'tocf'], ['footprints', t('i_note'), 'note'], ['link', t('i_link'), 'link'], ['minus', t('hr_thin'), 'hr:'], ['separator-horizontal', t('i_pb'), 'pb'], ['panel-top', t('o_bands'), 'bands'], ['info', t('s_callout'), 'callout:info'], ['quote', t('s_blockquote'), 'quote'], ['square-code', t('s_pre'), 'code'], ['calendar', t('i_date'), 'date'], ['qr-code', t('i_qr'), 'qr'], ['signature', t('i_sign'), 'sign'], ['pen-line', t('i_drawing'), 'drawing'], ['table-2', t('i_sheet'), 'sheet'], ['workflow', t('i_diagram'), 'diagram'], ['omega', t('i_chars'), 'chars']];
 
   // ------------------------------------------------------------------ toolbars
 
@@ -308,7 +394,7 @@ export async function openWriter(root, pid, opt = {}) {
     table: ['table', 'i_table', () => addTool('table', t('i_table'), 'table')],
     chart: ['chart-column', 'chart', () => dropTool('chart-column', t('chart'), chartItems)],
     shape: ['shapes', 'shape', () => dropTool('shapes', t('shape'), shapeItems)],
-    diagram: ['workflow', 'diagram', () => dropTool('workflow', t('diagram'), flowItems)],
+    diagram: ['git-commit-horizontal', 'diagram', () => dropTool('git-commit-horizontal', t('diagram'), () => [...flowItems(), '-', ['workflow', t('i_diagram'), () => W.insert('diagram')]])],
     math: ['sigma', 'i_math', () => addTool('sigma', t('i_math'), 'math')],
     toc: ['list-tree', 'i_toc', () => addTool('list-tree', t('i_toc'), 'toc')],
     rule: ['minus', 'p_rules', () => dropTool('minus', t('p_rules'), () => RULES.map((r) => ['minus', t(r ? 'hr_' + r : 'hr_thin'), () => W.insert('hr:' + r)]))],
@@ -322,12 +408,13 @@ export async function openWriter(root, pid, opt = {}) {
     qr: ['qr-code', 'i_qr', () => addTool('qr-code', t('i_qr'), 'qr')],
     sign: ['signature', 'i_sign', () => addTool('signature', t('i_sign'), 'sign')],
     drawing: ['pen-line', 'i_drawing', () => addTool('pen-line', t('i_drawing'), 'drawing')],
+    sheet: ['table-2', 'i_sheet', () => addTool('table-2', t('i_sheet'), 'sheet')],
     chars: ['omega', 'i_chars', () => addTool('omega', t('i_chars'), 'chars')],
   };
   const TOOLS_DEF = ['image', 'table', 'chart', 'shape', 'diagram', 'math', 'toc'];
   function drawTools() {
     const list = barList('insert', TOOLS_DEF, Object.keys(TOOLS).map((k) => [k]), prefs().tools), on = list.filter((k) => TOOLS[k]), shown = new Set(on);
-    const rest = listOf().filter(([, , w]) => !Object.keys(TOOLS).some((k) => shown.has(k) && TOOLS[k][2] && w === { image: 'image', table: 'table', math: 'math', toc: 'toc', cols: 'cols:2', note: 'note', link: 'link', pb: 'pb', bands: 'bands', callout: 'callout:info', qr: 'qr', sign: 'sign', drawing: 'drawing', chars: 'chars' }[k]));
+    const rest = listOf().filter(([, , w]) => !Object.keys(TOOLS).some((k) => shown.has(k) && TOOLS[k][2] && w === { image: 'image', table: 'table', math: 'math', toc: 'toc', cols: 'cols:2', note: 'note', link: 'link', pb: 'pb', bands: 'bands', callout: 'callout:info', qr: 'qr', sign: 'sign', drawing: 'drawing', sheet: 'sheet', chars: 'chars' }[k]));
     put(ins, h('span.inst', t('insert')), list.map((k) => (TOOLS[k] ? TOOLS[k][2]() : barEl(k, {}))), dropTool('plus', t('more'), () => rest.map(([i, l, w]) => [i, l, () => W.insert(w)]))); // customising the bar: in the ⋮ menu
   }
   /** Customising the bars (⋮ → Customise the bars): the window shared by the apps of SavOffice, a tab for each bar. */
@@ -364,7 +451,7 @@ export async function openWriter(root, pid, opt = {}) {
     B.lh = dropBtn('between-horizontal-start', t('line_height'), () => [1, 1.15, 1.25, 1.5, 1.75, 2, 2.5].map((x) => [null, String(x).replace('.', getLang() === 'it' ? ',' : '.'), () => act(() => ed.paragraph({ 'line-height': String(x) }))]).concat(['-', ['rotate-ccw', t('automatic'), () => act(() => ed.paragraph({ 'line-height': '' }))]]));
     B.paint = iconBtn('paint-roller', t('painter'), () => { if (W.clip) { W.clip = null; B.paint.on(false); desk.classList.remove('painting'); return; } act(() => { W.clip = ed.copyFormat(); }); if (W.clip) { B.paint.on(true); desk.classList.add('painting'); toast(t('painter_t'), 'neutral'); } });
     B.clear = iconBtn('remove-formatting', t('clear'), () => act(() => ed.inline('clear')), { kbd: 'Mod+\\' });
-    B.more = dropBtn('type', t('more_format'), () => [['superscript', t('sup'), () => act(() => ed.inline('superscript')), { check: W.st?.sup }], ['subscript', t('sub'), () => act(() => ed.inline('subscript')), { check: W.st?.sub }], ['code', t('code'), () => act(() => ed.inline('code')), { check: W.st?.code, kbd: 'Mod+E' }], ['a-large-small', t('small_caps'), () => act(() => ed.textStyle('font-variant', 'small-caps'))], '-', ['case-upper', t('case_upper'), () => act(() => ed.changeCase('upper'))], ['case-lower', t('case_lower'), () => act(() => ed.changeCase('lower'))], ['case-sensitive', t('case_title'), () => act(() => ed.changeCase('title'))], ['letter-text', t('case_sentence'), () => act(() => ed.changeCase('sentence'))], '-', ['info', t('call_info'), () => act(() => ed.block('callout', 'info'))], ['lightbulb', t('call_tip'), () => act(() => ed.block('callout', 'tip'))], ['triangle-alert', t('call_warn'), () => act(() => ed.block('callout', 'warn'))], '-', ['sliders-horizontal', t('paragraph'), () => setTab('format')]]);
+    B.more = dropBtn('type', t('more_format'), () => [['superscript', t('sup'), () => act(() => ed.inline('superscript')), { check: W.st?.sup }], ['subscript', t('sub'), () => act(() => ed.inline('subscript')), { check: W.st?.sub }], ['code', t('code'), () => act(() => ed.inline('code')), { check: W.st?.code, kbd: 'Mod+E' }], ['a-large-small', t('small_caps'), () => act(() => ed.textStyle('font-variant', 'small-caps'))], ['overline', t('overline'), () => act(() => ed.textStyle('text-decoration', W.st?.over ? '' : 'overline')), { check: W.st?.over }], '-', ['case-upper', t('case_upper'), () => act(() => ed.changeCase('upper'))], ['case-lower', t('case_lower'), () => act(() => ed.changeCase('lower'))], ['case-sensitive', t('case_title'), () => act(() => ed.changeCase('title'))], ['letter-text', t('case_sentence'), () => act(() => ed.changeCase('sentence'))], '-', ['info', t('call_info'), () => act(() => ed.block('callout', 'info'))], ['lightbulb', t('call_tip'), () => act(() => ed.block('callout', 'tip'))], ['triangle-alert', t('call_warn'), () => act(() => ed.block('callout', 'warn'))], '-', ['sliders-horizontal', t('paragraph'), () => setTab('format')]]);
     B.outdent = iconBtn('indent-decrease', t('outdent'), () => act(() => ed.indent(-1))); B.indent = iconBtn('indent-increase', t('indent'), () => act(() => ed.indent(1)));
     layoutFmt();
     for (const x of [fmt, ins, bubble, objbar]) keepCaret(x);
@@ -431,16 +518,37 @@ export async function openWriter(root, pid, opt = {}) {
   addEventListener('keydown', globalKeys);
   ownShortcuts(shortcuts); // the menu of the account and ? show the keys of the editor
   desk.addEventListener('mouseup', () => { if (!W.clip || !desk.classList.contains('painting')) return; const r = ed.range(); if (!r || r.collapsed) return; const x = W.clip; W.clip = null; B.paint.on(false); desk.classList.remove('painting'); ed.pasteFormat(x); });
+  /**
+   * Paste from a menu, with or without the format: the clipboard is read with the permission of the browser (it may ask);
+   * where it cannot be read the keys still paste, and the message says which.
+   */
+  async function pasteFromMenu(plain, back) {
+    back(); // the clipboard is read only for the page that has the focus
+    // with its formats, or its words, or what was last copied in SavOffice: SavOffice.clipboard.read (../../assets/savoffice/savoffice.js)
+    const c = await window.SavOffice?.clipboard?.read({ plain });
+    back();
+    if (c) {
+      try { await ed.pasteData({ html: c.html, txt: c.text, files: c.files, plain }); W.lastCaret = ed.caret() || W.lastCaret; return; } catch (e) { fail(e); return; }
+    }
+    let done = false;
+    if (!plain) try { done = document.execCommand('paste'); } catch { /* refused */ }
+    if (!done) toast(t('paste_keys', { k: K(plain ? 'Mod+Shift+V' : 'Mod+V') }), 'neutral');
+  }
   if (editable) ed.ed.addEventListener('contextmenu', (e) => {
-    const cell = e.target.closest('td,th'), fig = e.target.closest('figure'), mark = document.getSelection().toString();
-    if (!cell && !fig && !mark && !e.target.closest('hr,.toc,.pb')) return; // the menu of the browser has the spelling
+    const lt = e.target.closest('table[data-ss]'), cell = lt ? null : e.target.closest('td,th'), fig = e.target.closest('figure'), mark = lt ? '' : document.getSelection().toString();
+    if (!cell && !fig && !mark && !lt && !e.target.closest('hr,.toc,.pb')) return; // the menu of the browser has the spelling
     if (mark && !cell && !fig && e.shiftKey) return;
     e.preventDefault();
-    const v = e.target.closest('figure,hr,.toc,.pb');
+    const v = e.target.closest('figure,hr,.toc,.pb,table[data-ss]');
     if (v) ed.select(v);
     W.lastCaret = ed.caret() || W.lastCaret;
+    // what is selected now, for when an item is chosen: by then the text may have lost it (on phones and tablets the menu is a
+    // sheet, which takes the focus; some browsers drop the selection at the click) and cut, copy and paste did nothing
+    const kept = ed.range()?.cloneRange() || null;
+    const back = () => { if (ed.sel) return; ed.ed.focus({ preventScroll: true }); if (kept && ed.ed.contains(kept.startContainer) && ed.ed.contains(kept.endContainer)) { const s = getSelection(); s.removeAllRanges(); s.addRange(kept); } else if (W.lastCaret) ed.setCaret(W.lastCaret); };
+    const clip = async (cut) => { back(); const done = await ed.menuCopy(cut); W.lastCaret = ed.caret() || W.lastCaret; if (!done) toast(t('paste_keys', { k: K(cut ? 'Mod+X' : 'Mod+C') }), 'neutral'); };
     const T = (k, ic, danger) => [ic, t('t_' + k), () => act(() => ed.table(k)), { danger }];
-    ctxAt(e.clientX, e.clientY, v ? [fig ? ['sliders-horizontal', t('format_tab'), () => setTab('format', true)] : null, fig && !fig.dataset.o && fig.querySelector('img') ? ['crop', t('crop'), () => W.cropImage(fig)] : null, fig ? ['copy-plus', t('duplicate_l'), () => ed.do(() => { const c = ed.topOf(v).cloneNode(true); c.removeAttribute('id'); c.classList.remove('sel'); ed.topOf(v).after(c); ed.quiet(() => ed.decorate()); })] : null, ['trash', t('delete'), () => ed.removeSelected(), { danger: true }]] : [mark ? ['scissors', t('cut'), () => act(() => document.execCommand('cut')), { kbd: 'Mod+X' }] : null, mark ? ['copy', t('copy'), () => act(() => document.execCommand('copy')), { kbd: 'Mod+C' }] : null, mark ? ['link', t('link'), () => linkDialog(W)] : null, mark && W.canComment ? ['message-square', t('c_add'), () => startComment()] : null, mark ? ['volume-2', t('read_aloud'), () => speak(mark)] : null, mark && cell ? '-' : null, ...(cell ? [T('rowAbove', 'arrow-up'), T('rowBelow', 'arrow-down'), T('colLeft', 'arrow-left'), T('colRight', 'arrow-right'), '-', ed.cells().length > 1 ? T('merge', 'merge') : null, T('split', 'split'), ['arrow-down-a-z', t('sort_az'), () => act(() => ed.sort(1))], ['sigma', t('t_sum'), () => act(() => ed.sumColumn())], '-', T('delRow', 'trash', true), T('delCol', 'trash', true), T('drop', 'trash', true)] : [])]);
+    ctxAt(e.clientX, e.clientY, v ? [fig ? ['sliders-horizontal', t('format_tab'), () => setTab('format', true)] : null, lt ? ['sliders-horizontal', t('format_tab'), () => setTab('format', true)] : null, fig && !fig.dataset.o && !fig.dataset.l && fig.querySelector('img') ? ['crop', t('crop'), () => W.cropImage(fig)] : null, canRefresh(fig || lt) ? ['refresh-cw', t('obj_refresh'), () => W.refreshObject(fig || lt)] : null, linked(fig || lt) ? ['external-link', t('obj_open', { app: appOf(fig || lt) }), () => W.openSource(fig || lt)] : null, linked(fig || lt) ? ['unlink', t('obj_detach'), () => W.detach(fig || lt)] : null, fig ? ['copy-plus', t('duplicate_l'), () => ed.do(() => { const c = ed.topOf(v).cloneNode(true); c.removeAttribute('id'); c.classList.remove('sel'); ed.topOf(v).after(c); ed.quiet(() => ed.decorate()); })] : null, ['trash', t('delete'), () => ed.removeSelected(), { danger: true }]] : [mark ? ['scissors', t('cut'), () => clip(true), { kbd: 'Mod+X' }] : null, mark ? ['copy', t('copy'), () => clip(false), { kbd: 'Mod+C' }] : null, mark ? ['letter-text', t('copy_plain'), () => copyText(mark)] : null, ['clipboard-paste', t('paste'), () => pasteFromMenu(false, back), { kbd: 'Mod+V' }], ['text-cursor-input', t('paste_plain'), () => pasteFromMenu(true, back), { kbd: 'Mod+Shift+V' }], '-', mark ? ['link', t('link'), () => linkDialog(W)] : null, mark && W.canComment ? ['message-square', t('c_add'), () => startComment()] : null, mark ? ['volume-2', t('read_aloud'), () => speak(mark)] : null, mark && cell ? '-' : null, ...(cell ? [T('rowAbove', 'arrow-up'), T('rowBelow', 'arrow-down'), T('colLeft', 'arrow-left'), T('colRight', 'arrow-right'), '-', ed.cells().length > 1 ? T('merge', 'merge') : null, T('split', 'split'), ['arrow-down-a-z', t('sort_az'), () => act(() => ed.sort(1))], ['sigma', t('t_sum'), () => act(() => ed.sumColumn())], '-', T('delRow', 'trash', true), T('delCol', 'trash', true), T('drop', 'trash', true)] : [])]);
   });
   // a click on the margins or under the text puts the caret where a person expects it
   if (editable) desk.addEventListener('mousedown', (e) => {
@@ -508,7 +616,7 @@ export async function openWriter(root, pid, opt = {}) {
       W.bub.forEach((b) => b.on(st[b.k]));
       objectBar(st);
       rulers?.draw();
-      const key = st.sel ? 's' + [...ed.ed.querySelectorAll('figure,hr,.toc,.pb')].indexOf(st.sel) : st.cell ? 't' : 'p' + (st.block?.id || '') + st.type;
+      const key = st.sel ? 's' + [...ed.ed.querySelectorAll('figure,hr,.toc,.pb,table[data-ss]')].indexOf(st.sel) + (linked(st.sel) ? 'L' : '') : st.cell ? 't' : 'p' + (st.block?.id || '') + st.type;
       // as in SavPresentations: choosing an object (picture, chart, table, line…) opens its Format panel; leaving it goes back to the panel that was open
       if (key !== lastKey) {
         const obj = (key[0] === 's' && !st.sel.matches('.pb')) || key[0] === 't', was = lastKey[0] === 's' || lastKey[0] === 't';
@@ -538,16 +646,17 @@ export async function openWriter(root, pid, opt = {}) {
     bar.style.left = Math.max(box.left + 4, Math.min(box.right - w - 4, r.left + r.width / 2 - w / 2)) + 'px';
   }
   function objectBar(st) {
-    const key = st.sel ? 's' + [...ed.ed.querySelectorAll('figure,hr,.toc,.pb')].indexOf(st.sel) + (st.sel.dataset.a || '') + (st.sel.parentNode.dataset?.k || '') : st.cell ? 't' + Math.min(2, ed.cells().length) + st.cell.colSpan + st.cell.rowSpan : '';
+    const key = st.sel ? 's' + [...ed.ed.querySelectorAll('figure,hr,.toc,.pb,table[data-ss]')].indexOf(st.sel) + (linked(st.sel) ? 'L' : '') + (st.sel.dataset.a || '') + (st.sel.parentNode.dataset?.k || '') : st.cell ? 't' + (st.cell.closest('table')?.dataset.ss || '') + Math.min(2, ed.cells().length) + st.cell.colSpan + st.cell.rowSpan : '';
     if (key === W.objKey) return;
     W.objKey = key;
     const I = (ic, l, fn, o) => iconBtn(ic, l, fn, { place: 'top', ...o }), T = (k, ic) => I(ic, t('t_' + k), () => act(() => ed.table(k)));
     if (!key) return put(objbar);
-    if (!st.sel) return put(objbar, dropBtn('rows-3', t('t_rows'), [['arrow-up', t('t_rowAbove'), () => act(() => ed.table('rowAbove'))], ['arrow-down', t('t_rowBelow'), () => act(() => ed.table('rowBelow'))], ['panel-top', t('t_header'), () => act(() => ed.table('header'))], '-', ['trash', t('t_delRow'), () => act(() => ed.table('delRow')), { danger: true }]]), dropBtn('columns-3', t('t_cols'), [['arrow-left', t('t_colLeft'), () => act(() => ed.table('colLeft'))], ['arrow-right', t('t_colRight'), () => act(() => ed.table('colRight'))], ['ruler', t('t_even'), () => act(() => ed.table('even'))], '-', ['trash', t('t_delCol'), () => act(() => ed.table('delCol')), { danger: true }]]), ed.cells().length > 1 ? T('merge', 'merge') : null, st.cell.colSpan > 1 || st.cell.rowSpan > 1 ? T('split', 'split') : null, colorPop(t('t_fill'), '', (v) => act(() => ed.table('fill', v)), { trigger: h('sav-button', { icon: 'paintbrush', label: t('t_fill'), title: t('t_fill'), size: 'sm', appearance: 'ghost', variant: 'neutral', square: true }), list: PASTEL, none: t('none') }), I('sliders-horizontal', t('format_tab'), () => setTab('format', true)), T('drop', 'trash'));
+    if (!st.sel) return put(objbar, dropBtn('rows-3', t('t_rows'), [['arrow-up', t('t_rowAbove'), () => act(() => ed.table('rowAbove'))], ['arrow-down', t('t_rowBelow'), () => act(() => ed.table('rowBelow'))], ['panel-top', t('t_header'), () => act(() => ed.table('header'))], '-', ['trash', t('t_delRow'), () => act(() => ed.table('delRow')), { danger: true }]]), dropBtn('columns-3', t('t_cols'), [['arrow-left', t('t_colLeft'), () => act(() => ed.table('colLeft'))], ['arrow-right', t('t_colRight'), () => act(() => ed.table('colRight'))], ['ruler', t('t_even'), () => act(() => ed.table('even'))], '-', ['trash', t('t_delCol'), () => act(() => ed.table('delCol')), { danger: true }]]), ed.cells().length > 1 ? T('merge', 'merge') : null, st.cell.colSpan > 1 || st.cell.rowSpan > 1 ? T('split', 'split') : null, colorPop(t('t_fill'), '', (v) => act(() => ed.table('fill', v)), { trigger: h('sav-button', { icon: 'paintbrush', label: t('t_fill'), title: t('t_fill'), size: 'sm', appearance: 'ghost', variant: 'neutral', square: true }), list: PASTEL, none: t('none') }), I('sliders-horizontal', t('format_tab'), () => setTab('format', true)), st.cell.closest('table')?.dataset.ss ? I('refresh-cw', t('ss_refresh'), () => refreshSheet(W, st.cell.closest('table'))) : null, T('drop', 'trash'));
     const f = st.sel;
+    if (f.matches('table')) return put(objbar, I('sliders-horizontal', t('format_tab'), () => setTab('format', true)), I('external-link', t('obj_open', { app: appOf(f) }), () => W.openSource(f)), canRefresh(f) ? I('refresh-cw', t('obj_refresh'), () => W.refreshObject(f)) : null, I('unlink', t('obj_detach'), () => W.detach(f)), I('trash', t('delete'), () => ed.removeSelected()));
     if (!f.matches('figure')) return put(objbar, f.matches('hr,.toc') ? I('sliders-horizontal', t('format_tab'), () => setTab('format', true)) : null, I('trash', t('delete'), () => ed.removeSelected()));
     const box = f.closest('.beside'), set = (fn) => ed.do(() => { fn(); ed.quiet(() => ed.decorate()); ed.dirty.add(ed.topOf(f)); W.objKey = null; });
-    return put(objbar, box ? null : [['l', 'left', 'text-align-start'], ['c', 'center', 'text-align-center'], ['r', 'right', 'text-align-end']].map(([k, l, ic]) => { const b = I(ic, t(l), () => set(() => { f.dataset.a = k; })); b.on((f.dataset.a || 'c') === k); return b; }), f.dataset.o ? null : I('crop', t('crop'), () => W.cropImage(f)), dropBtn('wrap-text', t('text_around'), () => [['panel-left', t('img_beside_l'), () => ed.besideFigure(f, 'l'), { check: box?.dataset.k === 'l' }], ['panel-right', t('img_beside_r'), () => ed.besideFigure(f, 'r'), { check: box?.dataset.k === 'r' }], ['rows-2', t('img_alone'), () => ed.besideFigure(f, null), { check: !box }]]), I('sliders-horizontal', t('format_tab'), () => setTab('format', true)), I('trash', t('delete'), () => ed.removeSelected()));
+    return put(objbar, box ? null : [['l', 'left', 'text-align-start'], ['c', 'center', 'text-align-center'], ['r', 'right', 'text-align-end']].map(([k, l, ic]) => { const b = I(ic, t(l), () => set(() => { f.dataset.a = k; })); b.on((f.dataset.a || 'c') === k); return b; }), f.dataset.o || f.dataset.l ? null : I('crop', t('crop'), () => W.cropImage(f)), canRefresh(f) ? I('refresh-cw', t('obj_refresh'), () => W.refreshObject(f)) : null, linked(f) ? I('external-link', t('obj_open', { app: appOf(f) }), () => W.openSource(f)) : null, linked(f) ? I('unlink', t('obj_detach'), () => W.detach(f)) : null, dropBtn('wrap-text', t('text_around'), () => [['panel-left', t('img_beside_l'), () => ed.besideFigure(f, 'l'), { check: box?.dataset.k === 'l' }], ['panel-right', t('img_beside_r'), () => ed.besideFigure(f, 'r'), { check: box?.dataset.k === 'r' }], ['rows-2', t('img_alone'), () => ed.besideFigure(f, null), { check: !box }]]), I('sliders-horizontal', t('format_tab'), () => setTab('format', true)), I('trash', t('delete'), () => ed.removeSelected()));
   }
 
   // ------------------------------------------------------------------ outline
@@ -769,9 +878,9 @@ export async function openWriter(root, pid, opt = {}) {
   const owner = data.doc.role === 'owner';
   function moreItems() {
     return [...(mobile() && !S.user ? [['log-in', t('sign_in'), () => { location.hash = '#/signin'; }], '-'] : []),
-      // phones: undo, redo and the copy in SavDrive are here (the title bar has no room for them)
-      ...(mobile() && window.SavOffice?.saveToDrive ? [['cloud-upload', t('save_drive'), () => window.SavOffice.saveToDrive()]] : []),
-      ...(mobile() && editable ? [['undo-2', t('undo'), () => ed.undo()], ['redo-2', t('redo'), () => ed.undo(true)], '-'] : []), ['search', t('find'), () => setTab('find', true), { kbd: 'Mod+F' }], editable && !isLocal ? ['history', t('history'), () => setTab('history', true)] : null, ['volume-2', speaking() ? t('stop_reading') : t('read_aloud'), () => speak()], editable ? ['maximize', t('focus'), () => focusMode()] : null, ['tally-5', t('counts'), () => countsDialog()], '-', ...dlItems(), !isLocal && S.user && !data.doc.review && !lim.noCopy ? ['book-open', t('to_book'), () => toBook()] : null, lim.noDownload ? null : ['printer', t('print'), () => printDoc(), { kbd: 'Mod+P' }], ['file-up', t('open_'), () => importFile()], !isLocal && S.user && !data.doc.review && !lim.noCopy ? ['copy', t('duplicate'), () => duplicate()] : null, owner && !isLocal ? ['layout-template', t('as_template'), async () => { await setPrefs({ templates: [...new Set([...(prefs().templates || []), pid])].slice(-30) }); toast(t('as_template_done'), 'success'); }] : null, !mobile() && window.SavOffice?.bars ? ['settings-2', window.SavOffice.bars.menuLabel(), () => toolsDialog()] : null, ['keyboard', t('shortcuts'), () => shortcuts()], !isLocal ? ['link', t('copy_link'), () => copyText(location.href)] : null, !isLocal && !owner && !data.doc.review ? ['flag', t('report'), () => reportDialog(pid)] : null, owner && !isLocal && !data.doc.deleted ? '-' : null, owner && !isLocal && !data.doc.deleted ? ['trash', t('to_trash'), async () => { await W.sync?.flush(); await api('doc.trash', { doc: pid }); toast(t('moved_trash')); location.hash = '#/'; }, { danger: true }] : null];
+      // the copy in SavDrive (a document linked to a file of the drive has the cloud button instead); phones: undo and redo too (the title bar has no room for them)
+      ...((() => { const d = window.SavOffice?.driveItem?.(mobile()); return d ? [['cloud-upload', d.label, d.run], '-'] : []; })()),
+      ...(mobile() && editable ? [['undo-2', t('undo'), () => ed.undo()], ['redo-2', t('redo'), () => ed.undo(true)], '-'] : []), ['search', t('find'), () => setTab('find', true), { kbd: 'Mod+F' }], editable && !isLocal ? ['history', t('history'), () => setTab('history', true)] : null, ['volume-2', speaking() ? t('stop_reading') : t('read_aloud'), () => speak()], editable ? ['maximize', t('focus'), () => focusMode()] : null, ['tally-5', t('counts'), () => countsDialog()], '-', ...dlItems(), !isLocal && S.user && !data.doc.review && !lim.noCopy ? ['book-open', t('to_book'), () => toBook()] : null, lim.noDownload ? null : ['printer', t('print'), () => printDoc(), { kbd: 'Mod+P' }], ['file-up', t('open_'), () => importFile()], !isLocal && S.user && !data.doc.review && !lim.noCopy ? ['copy', t('duplicate'), () => duplicate()] : null, owner && !isLocal ? ['layout-template', t('as_template'), async () => { await setPrefs({ templates: [...new Set([...(prefs().templates || []), pid])].slice(-30) }); toast(t('as_template_done'), 'success'); }] : null, !mobile() && window.SavOffice?.bars ? ['settings-2', window.SavOffice.bars.menuLabel(), () => toolsDialog()] : null, !mobile() && editable && window.SavOffice?.bars?.modeItem ? ((m) => [m.icon, m.label, m.run])(window.SavOffice.bars.modeItem()) : null, ['keyboard', t('shortcuts'), () => shortcuts()], !isLocal ? ['link', t('copy_link'), () => copyText(location.href)] : null, !isLocal && !owner && !data.doc.review ? ['flag', t('report'), () => reportDialog(pid)] : null, owner && !isLocal && !data.doc.deleted ? '-' : null, owner && !isLocal && !data.doc.deleted ? ['trash', t('to_trash'), async () => { await W.sync?.flush(); await api('doc.trash', { doc: pid }); toast(t('moved_trash')); location.hash = '#/'; }, { danger: true }] : null];
   }
 
   // command palette
@@ -806,15 +915,31 @@ export async function openWriter(root, pid, opt = {}) {
   drawLeft();
   if (editable) { selection(ed.state()); if (!matchMedia('(pointer: coarse)').matches) { ed.ed.focus({ preventScroll: true }); const f = ed.ed.firstElementChild; ed.collapse(f.matches('table') ? ed.ed.querySelector('td,th') : f); } }
   if (data.doc.deleted) toast(t('err_doc_in_trash'), 'warning');
+  // the grouped view of the bars (SavOffice.bars.ribbon): File · Edit · Insert · Format · View · More under the title bar, in
+  // place of the insert bar and of the text bar; the choice between this and the classic view is in the ⋮ menu
+  let rbRange = null; // the selection, kept while a button of the strip is pressed (the press takes the focus away from the text)
+  const rbBack = () => { if (ed.sel) return; ed.ed.focus({ preventScroll: true }); if (rbRange && ed.ed.contains(rbRange.startContainer) && ed.ed.contains(rbRange.endContainer)) { const s = getSelection(); s.removeAllRanges(); s.addRange(rbRange); } else if (W.lastCaret) ed.setCaret(W.lastCaret); };
+  const rbClip = async (cut) => { rbBack(); const done = await ed.menuCopy(cut); W.lastCaret = ed.caret() || W.lastCaret; if (!done) toast(t('paste_keys', { k: K(cut ? 'Mod+X' : 'Mod+C') }), 'neutral'); };
+  const rb = (W.ribbon = editable && fmt.isConnected && window.SavOffice?.bars?.ribbon ? window.SavOffice.bars.ribbon({ before: fmt, start: 'format', tabs: [
+    { id: 'file', items: () => [...dlItems(), lim.noDownload ? null : ['printer', t('print'), () => printDoc()], ['file-up', t('open_'), () => importFile()], !isLocal && S.user && !data.doc.review && !lim.noCopy ? ['copy', t('duplicate'), () => duplicate()] : null,
+      ...((() => { const d = window.SavOffice?.driveItem?.(true); return d ? [['cloud-upload', d.label, d.run]] : []; })()), '-', !isLocal ? ['history', t('history'), () => setTab('history', true)] : null, !isLocal ? ['link', t('copy_link'), () => copyText(location.href)] : null] },
+    { id: 'edit', items: () => [['undo-2', t('undo'), () => ed.undo()], ['redo-2', t('redo'), () => ed.undo(true)], '-', ['scissors', t('cut'), () => rbClip(true)], ['copy', t('copy'), () => rbClip(false)], ['clipboard-paste', t('paste'), () => pasteFromMenu(false, rbBack)], ['text-cursor-input', t('paste_plain'), () => pasteFromMenu(true, rbBack)], '-', ['search', t('find'), () => setTab('find', true)]] },
+    { id: 'insert', node: ins }, { id: 'format', node: fmt },
+    { id: 'view', items: () => [['list-tree', t('outline'), () => toggleLeft()], ['maximize', t('focus'), () => focusMode()], '-', ...TABS.map(([k, ic]) => [ic, t('tab_' + k), () => setTab(k, true)])] },
+    { id: 'more', items: () => [['volume-2', speaking() ? t('stop_reading') : t('read_aloud'), () => speak()], ['tally-5', t('counts'), () => countsDialog()], ['keyboard', t('shortcuts'), () => shortcuts()], '-', ['settings-2', window.SavOffice.bars.menuLabel(), () => toolsDialog()], ((m) => [m.icon, m.label, m.run])(window.SavOffice.bars.modeItem())] },
+  ] }) : null);
+  rb?.el.addEventListener('pointerdown', () => { rbRange = ed.range()?.cloneRange() || rbRange; }, true);
   const unload = (e) => { flushSettings(); ed.scan(); if (W.sync?.pending || saveT) { W.sync?.flush(); e.preventDefault(); } };
   addEventListener('beforeunload', unload);
   W.close = () => {
+    stopLinks?.();
     window.SavOffice?.exporter?.(null);
     flushSettings();
     ed.scan();
     if (saveT) saveLocal();
     if (!isLocal && !data.doc.review && !data.doc.deleted && S.user) offline.put('doc:' + pid, { ...data, doc: { ...W.doc, title: ed.title, rev: W.sync?.rev ?? data.doc.rev }, content: ed.snapshot(), comments: W.comments || [] });
     W.sync?.flush().finally(() => W.sync.stop());
+    rb?.remove();
     ed.destroy();
     rulers?.destroy();
     ro.disconnect();

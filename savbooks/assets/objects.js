@@ -5,13 +5,16 @@
 import { shapePath, toSvgPath, SHAPES, lineHeads } from './shapes.js';
 import { ICON_PATHS } from './icons-lib.js';
 import { qr, QR_MAX } from './qr.js';
+import { levelFill, mapChart, pathD } from '../../assets/savoffice/worldmap.js';
 
 export { SHAPES };
 export const ICON_NAMES = Object.keys(ICON_PATHS);
-export const CHARTS = ['bar', 'stack', 'hbar', 'line', 'area', 'pie', 'donut', 'radar', 'scatter'];
-export const CHART_ICONS = { bar: 'chart-column', stack: 'chart-column-stacked', hbar: 'chart-bar', line: 'chart-line', area: 'chart-area', pie: 'chart-pie', donut: 'circle-dot', radar: 'radar', scatter: 'chart-scatter' };
+export const CHARTS = ['bar', 'stack', 'hbar', 'line', 'area', 'pie', 'donut', 'radar', 'scatter', 'funnel', 'map'];
+export const CHART_ICONS = { bar: 'chart-column', stack: 'chart-column-stacked', hbar: 'chart-bar', line: 'chart-line', area: 'chart-area', pie: 'chart-pie', donut: 'circle-dot', radar: 'radar', scatter: 'chart-scatter', funnel: 'funnel', map: 'globe' };
 export const FLOWS = ['process', 'cycle', 'pyramid', 'timeline', 'steps', 'list'];
 export const FLOW_ICONS = { process: 'arrow-right', cycle: 'refresh-cw', pyramid: 'triangle', timeline: 'milestone', steps: 'chart-no-axes-column-increasing', list: 'rows-3' };
+/** Where a table or a chart comes from in SavSpreadsheets (../../savspreadsheets/assets/embed.js): "<workbook>!<sheet>!A1:C9" or "…!#<chart>". */
+export const SS_SRC = /^[A-Za-z0-9_-]{4,40}![a-z0-9]{1,12}!(#[a-z0-9]{4,12}|[A-Z]{1,2}[1-9]\d{0,5}(:[A-Z]{1,2}[1-9]\d{0,5})?)$/;
 export const RULES = ['', 'thick', 'dash', 'dots', 'dbl', 'short', 'orn'];
 const SHAPE_SET = new Set([...SHAPES, 'line']);
 
@@ -27,7 +30,7 @@ export function cleanObject(o) {
   if (!o || typeof o !== 'object') return null;
   const r = num(o.r, 0.02, 3, 0.56);
   switch (o.k) {
-    case 'chart': return { k: 'chart', t: one(o.t, CHARTS, 'bar'), l: (Array.isArray(o.l) ? o.l : []).slice(0, 40).map((x) => str(x, 60)), s: (Array.isArray(o.s) ? o.s : []).slice(0, 8).map((x) => ({ n: str(x?.n, 60), v: (Array.isArray(x?.v) ? x.v : []).slice(0, 40).map((y) => num(y, -1e12, 1e12, 0)) })), g: o.g === 0 ? 0 : 1, v: o.v === 1 ? 1 : 0, x: str(o.x, 120), c: col(o.c), r };
+    case 'chart': return { k: 'chart', t: one(o.t, CHARTS, 'bar'), l: (Array.isArray(o.l) ? o.l : []).slice(0, 40).map((x) => str(x, 60)), s: (Array.isArray(o.s) ? o.s : []).slice(0, 8).map((x) => ({ n: str(x?.n, 60), v: (Array.isArray(x?.v) ? x.v : []).slice(0, 40).map((y) => num(y, -1e12, 1e12, 0)) })), g: o.g === 0 ? 0 : 1, v: o.v === 1 ? 1 : 0, x: str(o.x, 120), c: col(o.c), r, ...(SS_SRC.test(o.src || '') ? { src: o.src } : {}) };
     case 'flow': return { k: 'flow', t: one(o.t, FLOWS, 'process'), i: (Array.isArray(o.i) ? o.i : []).slice(0, 10).map((x) => str(x, 120)), c: col(o.c), r };
     case 'shape': return { k: 'shape', s: SHAPE_SET.has(o.s) ? o.s : 'rect', f: o.f === 'none' ? 'none' : col(o.f), b: col(o.b), w: num(o.w, 0, 20, 0), d: o.d === 1 ? 1 : 0, x: str(o.x, 300), tc: col(o.tc), ts: num(o.ts, 6, 90, 14), h: one(o.h, ['', 'end', 'both'], ''), r };
     case 'icon': return { k: 'icon', n: ICON_PATHS[o.n] ? o.n : 'star', c: col(o.c), w: num(o.w, 0.5, 4, 2) };
@@ -39,6 +42,8 @@ export function cleanObject(o) {
 
 /** An object as new. */
 export function newObject(kind, sub, L) {
+  if (kind === 'chart' && sub === 'map') return cleanObject({ k: 'chart', t: 'map', l: ['IT', 'FR', 'DE', 'ES', 'US', 'BR', 'IN', 'JP', 'AU'], s: [{ n: L.series + ' A', v: [52, 31, 44, 24, 60, 18, 38, 26, 12] }], r: 0.56 });
+  if (kind === 'chart' && sub === 'funnel') return cleanObject({ k: 'chart', t: 'funnel', l: [1, 2, 3, 4].map((i) => `${L.step} ${i}`), s: [{ n: L.series + ' A', v: [100, 62, 38, 21] }], r: 0.5 });
   if (kind === 'chart') return cleanObject({ k: 'chart', t: sub, l: ['A', 'B', 'C', 'D'].map((x, i) => `${L.quarter}${i + 1}`), s: [{ n: L.series + ' A', v: [24, 38, 31, 52] }, ...(['pie', 'donut'].includes(sub) ? [] : [{ n: L.series + ' B', v: [18, 26, 40, 44] }])], r: ['pie', 'donut', 'radar'].includes(sub) ? 0.5 : 0.52 });
   if (kind === 'flow') return cleanObject({ k: 'flow', t: sub, i: [1, 2, 3, 4].map((n) => `${L.step} ${n}`), r: { process: 0.2, cycle: 0.62, pyramid: 0.55, timeline: 0.26, steps: 0.4, list: 0.42 }[sub] });
   if (kind === 'shape') return cleanObject({ k: 'shape', s: sub.replace(/-.*/, ''), h: sub === 'line-end' ? 'end' : sub === 'line-both' ? 'both' : '', w: sub.startsWith('line') ? 2 : 0, r: sub.startsWith('line') ? 0.06 : /^(rect|round|arrow|arrow2|chevron|homeplate|speech|parallelogram|cloud|wave|trapezoid|half)$/.test(sub) ? 0.5 : 1 });
@@ -83,7 +88,7 @@ const fmt = (v) => (Math.abs(v) >= 1e6 ? +(v / 1e6).toFixed(1) + 'M' : Math.abs(
 const W = 640;
 /** The SVG of an object. c = {accent, ink, font}. */
 export function drawObject(o, c) {
-  const A = o.c || c.accent, H = o.k === 'icon' || o.k === 'qr' ? W : o.k === 'sign' ? W * 0.22 : W * (o.r || 0.5);
+  const A = o.c || c.accent, H = o.k === 'icon' || o.k === 'qr' ? W : o.k === 'sign' ? W * (o.d ? 0.27 : 0.22) : W * (o.r || 0.5); // a signature with a line under the name is taller: that line was cut
   const body = ({ chart, flow, shape, icon, qr: code, sign })[o.k](o, H, A, c);
   return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${W} ${f(H)}" width="${W}" height="${f(H)}" font-family="${esc(c.font)}" role="img" aria-label="${esc(label(o))}">${body}</svg>`;
 }
@@ -95,6 +100,24 @@ function chart(o, H, A, c) {
   let out = '', top = 0;
   if (o.x) { out += text(W / 2, 17, o.x, 16, ink, { a: 'middle', b: 1 }); top = 30; }
   if (!series.length) return out;
+  if (o.t === 'funnel') { // a band for each label, as wide as its value: the steps of a path, each with what is left of the first
+    const vals = series[0].v.map((v) => Math.max(0, v)), mx = Math.max(1e-9, ...vals), n = vals.length, gap = 4, bh = Math.max(8, (H - top - gap * (n - 1)) / n), fc = palette(A, n), full = W - 40, cx = W / 2;
+    vals.forEach((v, i) => {
+      const a = (v / mx) * full, b = ((vals[i + 1] ?? v * 0.72) / mx) * full, y = top + i * (bh + gap);
+      out += `<path d="M${f(cx - a / 2)} ${f(y)}L${f(cx + a / 2)} ${f(y)}L${f(cx + b / 2)} ${f(y + bh)}L${f(cx - b / 2)} ${f(y + bh)}Z" fill="${fc[i]}"/>`;
+      if (bh >= 16) out += `<text x="${f(cx)}" y="${f(y + bh / 2 + 5)}" font-size="${s}" text-anchor="middle" font-weight="700" fill="${on(fc[i])}" stroke="${fc[i]}" stroke-width="3" paint-order="stroke">${esc(`${o.l[i] || ''} · ${fmt(v)}${i && vals[0] ? ` (${Math.round((v / vals[0]) * 100)}%)` : ''}`)}</text>`;
+    });
+    return out;
+  }
+  if (o.t === 'map') { // the labels name countries (Italia, Italy, IT, ITA): the first series colours them (../../assets/savoffice/worldmap.js)
+    const none = mix(ink, '#ffffff', 0.9), mh = H - top - 24, m = mapChart(o.l, series[0].v, W, mh, 4);
+    if (!m) return out + text(W / 2, top + mh / 2, '…', 16, muted, { a: 'middle' }); // the map is being read: drawn again when it arrives
+    out += `<g transform="translate(0 ${f(top)})">${m.areas.map((a) => `<path d="${pathD(a.cmds)}" fill="${levelFill(a.level, A, none)}" stroke="#ffffff" stroke-width=".5"/>`).join('')}</g>`;
+    const sx = W / 2 - 60, sy = H - 14;
+    out += text(sx - 6, sy + 10, '0', s - 1, muted, { a: 'end' }) + text(sx + m.levels * 24 + 6, sy + 10, fmt(m.max), s - 1, muted);
+    for (let k = 1; k <= m.levels; k++) out += `<rect x="${f(sx + (k - 1) * 24)}" y="${f(sy)}" width="24" height="10" fill="${levelFill(k, A, none)}"/>`;
+    return out;
+  }
   const cols = palette(A, round ? Math.max(o.l.length, series[0].v.length) : series.length), names = round ? o.l.map((l, i) => [l, cols[i]]) : series.map((x, i) => [x.n, cols[i]]);
   const legend = o.g && names.some((n) => n[0]) && (round || series.length > 1 || series[0].n);
   if (legend && !round) {
@@ -198,7 +221,11 @@ function code(o, H, A, c) {
   m.forEach((r, y) => r.forEach((v, x) => { if (v) d += `M${f((x + 1) * u)} ${f((y + 1) * u)}h${f(u + 0.3)}v${f(u + 0.3)}h${f(-u - 0.3)}z`; }));
   return `<rect width="${W}" height="${W}" fill="#fff"/><path d="${d}" fill="${o.c || c.ink}"/>`;
 }
-const sign = (o, H, A, c) => `<line x1="10" y1="${f(H * 0.62)}" x2="${W - 10}" y2="${f(H * 0.62)}" stroke="${c.ink}" stroke-width="2"/>` + text(W / 2, H * 0.62 + 32, o.x, 26, c.ink, { a: 'middle' }) + (o.d ? text(W / 2, H * 0.62 + 62, o.d, 21, mix(c.ink, '#ffffff', 0.4), { a: 'middle' }) : '');
+/** The line to sign on, the name under it and, when given, one more line (role, date): each cut with an ellipsis when it is too long. */
+const sign = (o, H, A, c) => {
+  const y = W * 0.136, one = (t, size) => wrap(t, W - 20, size, c.font, 1)[0];
+  return `<line x1="10" y1="${f(y)}" x2="${W - 10}" y2="${f(y)}" stroke="${c.ink}" stroke-width="2"/>` + text(W / 2, y + 32, one(o.x, 26), 26, c.ink, { a: 'middle' }) + (o.d ? text(W / 2, y + 62, one(o.d, 21), 21, mix(c.ink, '#ffffff', 0.4), { a: 'middle' }) : '');
+};
 
 /** An object as a PNG, for the files that cannot hold SVG. */
 export async function objectPng(o, c, scale = 2.5) {

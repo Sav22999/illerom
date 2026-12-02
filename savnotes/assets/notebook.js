@@ -13,6 +13,8 @@
  * Every change of the ink goes into the history (undo/redo) and into the next save, which sends only what changed.
  */
 import { btn, colorPop, confirm, dialog, drop, fail, h, icon, iconBtn, K, keepCaret, mobile, put, tile, toast } from './ui.js';
+import { mediaDialog } from '../../assets/savoffice/media.js';
+import { linkOf } from '../../assets/savoffice/links.js';
 import { getLang, t } from './i18n.js';
 import { S, api } from './store.js';
 import { commands, go, prefs, ownShortcuts, setPrefs, userMenu } from './account.js';
@@ -735,14 +737,22 @@ export async function notebookScreen(root, id) {
     const o = opt(kind), item = { id: uid(), t: 'stroke', tool: kind, c: kind === 'marker' ? o.c : inkOn(o.c, sh.bg), s: r2(o.s / z), p: [] };
     const live = svgEl('g');
     sh.dom.liveG.append(live);
-    let last = null, lastT = e.timeStamp, sim = .55, raf = 0, raw = null;
+    let last = null, lastT = e.timeStamp, sim = .55, raf = 0, raw = null, penPr = null;
+    // where the sheet is in the window, read once for the whole stroke: asked again at every point, right after the drawing
+    // had changed, it made the browser lay the page out again each time
+    const page0 = sh.dom.el.getBoundingClientRect(), z0 = z;
     const add = (ev) => {
-      const [wx, wy] = toPage(sh, ev.clientX, ev.clientY);
+      const wx = (ev.clientX - page0.left) / z0, wy = (ev.clientY - page0.top) / z0;
       raw = [wx, wy];
       let pr = .5;
       if (kind !== 'marker') {
-        if (ev.pointerType === 'pen' && P.pressure !== false && ev.pressure > 0) pr = clamp(ev.pressure, .05, 1);
-        else if (last) { const d = Math.hypot(wx - last[0], wy - last[1]) * z, dt = Math.max(1, ev.timeStamp - lastT), v = d / dt; sim = sim * .75 + clamp(.78 - v * .16, .2, .8) * .25; pr = sim; }
+        // the pressure of a stylus: some of its points come without one (0), and were given the «speed» pressure of a
+        // finger instead — thick and thin points one after the other, a line made of dots. Such a point keeps the pressure
+        // of the one before; and the pressure moves towards each new value instead of jumping to it
+        if (ev.pointerType === 'pen' && P.pressure !== false && (ev.pressure > 0 || penPr !== null)) {
+          const now = ev.pressure > 0 ? clamp(ev.pressure, .08, 1) : penPr;
+          pr = penPr = penPr === null ? now : penPr + (now - penPr) * .35;
+        } else if (last) { const d = Math.hypot(wx - last[0], wy - last[1]) * z, dt = Math.max(1, ev.timeStamp - lastT), v = d / dt; sim = sim * .75 + clamp(.78 - v * .16, .2, .8) * .25; pr = sim; }
         else pr = sim;
       }
       let x = wx, y = wy;
@@ -1056,9 +1066,9 @@ export async function notebookScreen(root, id) {
     if (!sh) return null;
     const [x, y] = toPage(sh, e.clientX, e.clientY), hit = topAt(sh, x, y, tol());
     if (hit && !(selSheet === sh && sel.has(hit.id))) select(sh, [hit.id]);
-    const has = selSheet === sh && sel.size > 0;
+    const has = selSheet === sh && sel.size > 0, one = has && sel.size === 1 ? sh.items.get([...sel][0]) : null;
     return has ? [
-      ['copy', t('copy_sel'), () => copySel()], ['copy-plus', t('duplicate_sel'), () => duplicate()], '-', ['bring-to-front', t('front'), () => arrange(true)], ['send-to-back', t('back'), () => arrange(false)], '-', ['trash', t('delete_sel'), () => removeSel(), { danger: true }],
+      ['scissors', t('cut_sel'), () => copySel(true)], ['copy', t('copy_sel'), () => copySel()], ['clipboard-paste', t('paste'), () => pasteFromMenu(sh, [x, y])], ['copy-plus', t('duplicate_sel'), () => duplicate()], canRefresh(one) ? ['refresh-cw', t('obj_refresh'), () => refreshObject(sh, one.id)] : null, one?.lk ? ['external-link', t('obj_open', { app: appOf(one.lk) }), () => openSource(one.lk)] : null, one?.lk ? ['unlink', t('obj_detach'), () => detach(sh, one.id)] : null, '-', ['bring-to-front', t('front'), () => arrange(true)], ['send-to-back', t('back'), () => arrange(false)], '-', ['trash', t('delete_sel'), () => removeSel(), { danger: true }],
     ] : [['clipboard-paste', t('paste'), () => pasteFromMenu(sh, [x, y])], ['image', t('insert_image'), () => pickImage(sh, [x, y])], ['file-plus', t('add_sheet_after'), () => addSheet(idx(sh) + 1)]];
   };
   function markDraw() { stack.toggleAttribute('data-so-draw', mode === 'ink' && tool !== 'select' && tool !== 'hand' && !P.penOnly); }
@@ -1114,21 +1124,61 @@ export async function notebookScreen(root, id) {
     try { const s = await navigator.clipboard.readText(); const j = JSON.parse(s); if (j?.[CLIP]) return pasteItems(sh, cleanItems(j[CLIP]), at); } catch { /* no permission or no items */ }
     if (S.clip) pasteItems(sh, S.clip, at);
   }
-  async function addImage(file, sh = sheets[cur], at) {
+  async function addImage(file, sh = sheets[cur], at, lk = null) { // lk: the link to the object of another app it was drawn from
     try {
       const im = await readImage(file), [cx, cy] = at || visibleMiddle(sh);
       const k = Math.min(1, (W * .6) / im.w, (H * .5) / im.h), w = r2(im.w * k), hh = r2(im.h * k);
-      const i = { id: uid(), t: 'image', x: r2(clamp(cx - w / 2, 0, W - w)), y: r2(clamp(cy - hh / 2, 0, H - hh)), w, h: hh, src: im.src };
+      const i = { id: uid(), t: 'image', x: r2(clamp(cx - w / 2, 0, W - w)), y: r2(clamp(cy - hh / 2, 0, H - hh)), w, h: hh, src: im.src, ...(lk ? { lk } : {}) };
       change(sh, [[i.id, null, i]]);
       if (mode !== 'ink') setMode('ink');
       setTool('select');
       select(sh, [i.id]);
     } catch (e) { fail(e); }
   }
+  // ---- pictures linked to the object of another app they were drawn from (../../assets/savoffice/links.js): when the page
+  // opens and when its window comes back, what changed there is drawn again here and saved (not a step of «Undo»); what
+  // cannot be reached keeps its picture.
+  async function refreshLinks() {
+    if (gone) return; // (a notebook is only its owner's: always editable)
+    const L = await import('../../assets/savoffice/links.js');
+    for (const sh of [...sheets]) for (const id of [...sh.order]) {
+      try { await refreshOne(sh, id, L, false); } catch { /* drawn there and not here, or gone: the picture stays */ }
+    }
+  }
+  // «Refresh object» (the right click, the bar of the selection) does the same now for one picture, as a step of «Undo»; it
+  // is offered only while the source can be reached
+  const unreachable = new Set(), linkKey = (l) => l.a + ':' + l.id;
+  const canRefresh = (i) => i?.t === 'image' && !!i.lk && !unreachable.has(linkKey(i.lk));
+  async function refreshOne(sh, id, L, force) {
+    const i = sh.items.get(id), l = i?.t === 'image' && L.cleanLink(i.lk);
+    if (!l) return;
+    const now = await L.check(l);
+    if (now === 'gone') { unreachable.add(linkKey(l)); throw Object.assign(new Error('gone'), { code: 'gone' }); }
+    unreachable.delete(linkKey(l));
+    if (now !== 'changed' && !force) return;
+    const p = await L.picture(l), im = await readImage(new File([p.blob], 'linked.png', { type: 'image/png' })), cur = sh.items.get(id);
+    if (cur) change(sh, [[id, cur, { ...cur, src: im.src, h: r2(cur.w * (im.h / im.w)), lk: { ...l, v: p.v } }]], null, !force ? false : undefined);
+  }
+  const openSource = async (lk) => { const L = await import('../../assets/savoffice/links.js'); if (!L.openSource(lk)) toast(t('obj_gone'), 'danger'); };
+  const appOf = (lk) => ({ savdiagrams: 'SavDiagrams', savwhiteboard: 'SavWhiteboard', savspreadsheets: 'SavSpreadsheets' })[lk?.a] || 'SavOffice';
+  /** «Detach»: the picture is not linked any more to the object it was drawn from (a step of «Undo»). */
+  function detach(sh, id) {
+    const i = sh.items.get(id);
+    if (!i?.lk) return;
+    const { lk, ...rest } = i;
+    change(sh, [[id, i, rest]]);
+    toast(t('obj_detached'));
+    buildProps();
+  }
+  async function refreshObject(sh, id) {
+    try { await refreshOne(sh, id, await import('../../assets/savoffice/links.js'), true); toast(t('obj_done')); }
+    catch (e) { toast(t(e?.code === 'gone' ? 'obj_gone' : 'obj_off'), 'danger'); }
+    buildProps();
+  }
+  const stopLinks = (() => { let stop = null; import('../../assets/savoffice/links.js').then((L) => { if (!gone) stop = L.watchLinks(refreshLinks); }).catch(() => {}); return () => stop?.(); })();
+  /** «Insert media», the window shared by the apps of SavOffice (../../assets/savoffice/media.js): pictures from the device, from SavDrive, a diagram, a chart. */
   function pickImage(sh = sheets[cur], at) {
-    const f = h('input', { type: 'file', accept: 'image/png,image/jpeg,image/webp,image/gif,image/svg+xml,image/avif', multiple: true });
-    f.addEventListener('change', () => { let n = 0; for (const x of f.files) addImage(x, sh, at && [at[0] + n * 24, at[1] + (n++) * 24]); });
-    f.click();
+    mediaDialog({ open: 'image', multiple: true, image: { onFiles: (files, from) => { const lk = linkOf(from); let n = 0; for (const x of files) addImage(x, sh, at && [at[0] + n * 24, at[1] + (n++) * 24], lk); } } });
   }
 
   // ---------------------------------------------------------------- the bars
@@ -1253,6 +1303,7 @@ export async function notebookScreen(root, id) {
         if (has((i) => i.t !== 'image')) kids.push(swatches(list.every((i) => i.t === 'stroke' && i.tool === 'marker') ? HIGHLIGHT : inks, first.c, (c) => restyle({ c })), sep());
         if (has((i) => i.t === 'stroke' || i.t === 'shape')) kids.push(sizes(SIZES_T.shape, Math.round((first.s || 3) * z * 2) / 2, (s) => restyle({ s }), 8), sep());
         if (has((i) => i.t === 'shape' && i.k !== 'line' && i.k !== 'arrow')) kids.push(colorPop(t('fill'), first.f || '', (f) => restyle({ f }), { list: [...PAPERS, ...inks.slice(0, 6)], none: t('no_fill'), placement: 'top', trigger: h('sav-button', { size: 'sm', appearance: 'ghost', variant: 'neutral', square: true, icon: 'fill', label: t('fill') }) }));
+        if (list.length === 1 && selSheet && first.lk) kids.push(canRefresh(first) ? act('refresh-cw', t('obj_refresh'), () => refreshObject(selSheet, first.id)) : null, act('external-link', t('obj_open', { app: appOf(first.lk) }), () => openSource(first.lk)), act('unlink', t('obj_detach'), () => detach(selSheet, first.id)), sep());
         kids.push(act('copy-plus', t('duplicate_sel'), () => duplicate(), { kbd: 'Mod+D' }), act('bring-to-front', t('front'), () => arrange(true), { kbd: ']' }), act('send-to-back', t('back'), () => arrange(false), { kbd: '[' }), act('trash', t('delete_sel'), () => removeSel(), { kbd: 'Del' }));
       }
     }
@@ -1344,6 +1395,8 @@ export async function notebookScreen(root, id) {
     '-', mobile() ? ['file-down', t('save_savnot'), () => exp(saveSavnot)] : null, mobile() ? ['printer', t('save_pdf'), () => exp(printNotebook)] : null,
     ['scan', t('zoom_fit'), () => fit(), { kbd: 'Shift+1' }], document.documentElement.requestFullscreen ? ['maximize', t(document.fullscreenElement ? 'exit_full' : 'full_screen'), fullscreen] : null,
     '-', !mobile() && BARS ? ['settings-2', BARS.menuLabel(), () => barsDialog()] : null, ['info', t('shortcuts'), () => shortcuts()],
+    // the copy in SavDrive (a document linked to a file of the drive has the cloud button instead)
+    ...((() => { const d = window.SavOffice?.driveItem?.(mobile()); return d ? ['-', ['cloud-upload', d.label, d.run]] : []; })()),
   ];
   const moreB = drop(h('sav-button', { icon: 'ellipsis-vertical', label: t('more_tools'), title: t('more_tools'), appearance: 'ghost', variant: 'neutral', size: 'sm', square: true }), moreList, { placement: 'bottom-end', label: t('more_tools') });
 
@@ -1497,6 +1550,7 @@ export async function notebookScreen(root, id) {
   return () => {
     window.SavOffice?.exporter?.(null);
     gone = true;
+    stopLinks();
     flush(true);
     removeEventListener('keydown', onKey);
     ownShortcuts(null);

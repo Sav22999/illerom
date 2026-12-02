@@ -1204,6 +1204,11 @@ body.ed #app {
     padding: env(safe-area-inset-top) env(safe-area-inset-right) 0 env(safe-area-inset-left);
 }
 
+/* the grouped view of the bars (SavOffice.bars.ribbon): one more row between the title bar and the slide */
+html.so-bars-grouped body.ed #app {
+    grid-template-rows: auto auto minmax(0, 1fr);
+}
+
 .etop {
     display: flex;
     align-items: center;

@@ -277,7 +277,7 @@ switch ($r) {
         $row = $st->fetch();
         record_attempt('register');
         if (!$row) send_verification(user_row(new_user($name, $email, password_hash($pw, PASSWORD_DEFAULT), null, ui_lang($b))), ui_lang($b));
-        elseif (empty($row['email_verified_at']) && $row['status'] === 'active' && !too_many_attempts('verify_mail', 3, 60)) {
+        elseif (empty($row['email_verified_at']) && $row['status'] === 'active' && !too_many_attempts('verify_mail', 3, 60) && suite_register_again($row, $name, $pw)) {
             record_attempt('verify_mail');
             send_verification($row, ui_lang($b));
         }
@@ -299,7 +299,8 @@ switch ($r) {
             fail('bad_credentials', 401);
         }
         if ($row['status'] !== 'active') fail('disabled', 403);
-        clear_attempts('login');
+        // (the failed attempts of this address stay counted until they expire: clearing them at every sign-in let
+        // anybody start again after one sign-in to an account of their own, and try passwords without end)
         if (password_needs_rehash($row['password_hash'], PASSWORD_DEFAULT)) db()->prepare('UPDATE ' . t('users') . ' SET password_hash = ? WHERE id = ?')->execute([password_hash($pw, PASSWORD_DEFAULT), $row['id']]);
         signed_in((int)$row['id']);
 
@@ -323,6 +324,7 @@ switch ($r) {
             record_attempt('verify');
             fail('token_invalid', 410);
         }
+        suite_first_verify($uid); // sessions opened before the address was confirmed end here
         db()->prepare('UPDATE ' . t('users') . ' SET email_verified_at = COALESCE(email_verified_at, ?) WHERE id = ?')->execute([now_utc(), $uid]);
         db()->prepare('DELETE FROM ' . t('email_tokens') . ' WHERE user_id = ?')->execute([$uid]);
         if (user_row($uid)['status'] !== 'active') fail('disabled', 403);

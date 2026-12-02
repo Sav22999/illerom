@@ -80,9 +80,10 @@ bundles.setTypesProvider(typesOf);
 // a new version may open other files: its app of its own is made again (only when it is not running)
 store.on('updated', (slug) => { if (separate() && !bundles.running(slug)) bundles.ensure(slug).catch(() => {}); });
 
-/** Opens an installed app: its own app, or a window here. */
+/** Opens an installed app: its own app, or a window here. Only for who is signed in (signedIn(), below): else the Toolbox, which asks to. */
 async function open(slug, url) {
   if (!store.installed(slug)) return false;
+  if (!signedIn()) { showLauncher(); return false; }
   if (separate() && (await bundles.launch(slug, url).catch(() => false))) return true;
   windows.openApp(slug, url);
   return true;
@@ -115,6 +116,12 @@ const ACCOUNT_API = `${ORIGIN}/savschedules/api/`;
 let account = settings.get('account') || null; // {name, email, picture} | {} ; kept for offline
 let accountKnown = false; // asked the server at least once since the start
 let signinWin = null;
+/**
+ * Nothing is downloaded, updated by hand or opened without an account: SavOffice is for who is signed in. The account
+ * known from the last time counts too, so with no connection the apps kept on this computer still open. The apps of
+ * their own check the session themselves when they start (appmode.js).
+ */
+const signedIn = () => !!account?.email;
 
 async function refreshAccount() {
   try {
@@ -275,7 +282,7 @@ ipcMain.handle('desk-open', (e, slug) => { if (SLUGS.has(slug)) open(slug); });
 ipcMain.handle('desk-toolbox', () => { showLauncher('all'); });
 // the window of the Toolbox (preload.js)
 ipcMain.handle('state', () => snapshot());
-ipcMain.handle('install', (e, slug) => store.install(slug).then(() => true));
+ipcMain.handle('install', (e, slug) => (signedIn() ? store.install(slug).then(() => true) : false));
 ipcMain.handle('open', (e, slug) => open(slug));
 ipcMain.handle('browser', (e, slug) => shell.openExternal(`${ORIGIN}/${slug}/`));
 ipcMain.handle('remove', async (e, slug) => {
@@ -287,7 +294,7 @@ ipcMain.handle('remove', async (e, slug) => {
   await store.remove(slug);
   return true;
 });
-ipcMain.handle('reinstall', (e, slug) => store.reinstall(slug).then(() => true));
+ipcMain.handle('reinstall', (e, slug) => (signedIn() ? store.reinstall(slug).then(() => true) : false));
 /**
  * Update: with the app closed it downloads and switches at once. With the app open, how says what to do:
  *   undefined → { open: true } (the Toolbox asks) · 'close' → it switches when the app is closed · 'now' → it switches and
@@ -295,7 +302,7 @@ ipcMain.handle('reinstall', (e, slug) => store.reinstall(slug).then(() => true))
  */
 ipcMain.handle('update', async (e, slug, how) => {
   const st = store.apps.get(slug);
-  if (!st) return false;
+  if (!st || !signedIn()) return false;
   if (store.isOpen(slug) && !how) return { open: true };
   if (!st.staged || store.available(slug)) await store.stage(slug);
   if (store.isOpen(slug) && how === 'close') { st.applyOnClose = true; await store.writeState(slug); store.changed(); return true; }
@@ -304,6 +311,7 @@ ipcMain.handle('update', async (e, slug, how) => {
   return true;
 });
 ipcMain.handle('update-all', async () => {
+  if (!signedIn()) return false;
   for (const a of store.snapshot().filter((x) => x.update && !x.open && !x.busy)) {
     try { if (!store.apps.get(a.slug).staged || store.available(a.slug)) await store.stage(a.slug); await store.activate(a.slug); } catch { /* shown on its card */ }
   }

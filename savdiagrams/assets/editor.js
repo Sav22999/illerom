@@ -36,8 +36,17 @@ export async function editorScreen(root, id) {
   if (D.trashed) { const e = new Error('not_found'); e.code = 'not_found'; throw e; }
   // changes made here without a network and kept in this browser (offline-keep.js): the diagram opens as it was left
   if (window.SavOffice) window.SavOffice.offlineEdit = true;
-  const kept = await takeOff('savdiagrams', D.id), server = kept ? { list: D.list } : null;
-  if (kept) Object.assign(D, { list: kept.list, title: kept.title, settings: kept.settings });
+  // The copy was made over one version of what the server has. If that version is still there, the copy is the whole
+  // thing as it was left. If somebody saved meanwhile (another device, another person), only what was changed here goes
+  // over theirs: the copy used to replace everything, and what they had drawn in the meantime was deleted.
+  const kept = await takeOff('savdiagrams', D.id), newer = !!kept && Array.isArray(kept.dirty) && kept.version !== D.version, server = kept && !newer ? { list: D.list } : null;
+  if (kept && !newer) Object.assign(D, { list: kept.list, title: kept.title, settings: kept.settings });
+  if (newer) {
+    const mine = new Map(kept.list.map((i) => [i.id, i])), ids = new Set(kept.dirty), there = new Set(D.list.map((i) => i.id));
+    D.list = [...D.list.filter((i) => !ids.has(i.id) || mine.has(i.id)).map((i) => (ids.has(i.id) ? mine.get(i.id) : i)), ...kept.dirty.filter((id) => mine.has(id) && !there.has(id)).map((id) => mine.get(id))];
+    if (kept.titleDirty) D.title = kept.title;
+    if (kept.lookDirty) D.settings = kept.settings;
+  }
   let P = prefs();
   const nodeStyle = () => ({ ...NODE_DEF, ...(P.node || {}) }), edgeStyle = () => ({ ...EDGE_DEF, ...(P.edge || {}) });
   /** A new node of an entry of the library: the basic shapes take the last style used, the others their own look. */
@@ -247,7 +256,7 @@ export async function editorScreen(root, id) {
       if (again) { again = false; flush(leaving); }
     }
   }
-  const keepHere = () => keepOff('savdiagrams', D.id, { title, settings: { ...settings }, list: all() });
+  const keepHere = () => keepOff('savdiagrams', D.id, { title, settings: { ...settings }, list: all(), version, dirty: [...dirty], titleDirty, lookDirty });
   /** Another window saved this diagram: its items come here (nothing is waiting to leave from this window). */
   async function refresh() {
     const x = (await api('dg.get', undefined, { id: D.id, quiet: 1 })).diagram;
@@ -634,7 +643,7 @@ export async function editorScreen(root, id) {
     ctxAt(cx, cy, list.length ? [
       one ? ['type', t('edit_text'), () => startEdit(one), { kbd: 'Enter' }] : null,
       one?.t === 'node' ? ['git-branch-plus', t('add_child'), () => addChild(one), { kbd: 'Tab' }] : null,
-      '-', ['scissors', t('cut_sel'), () => copySel(true), { kbd: 'Mod+X' }], ['copy', t('copy_sel'), () => copySel(), { kbd: 'Mod+C' }], ['copy-plus', t('duplicate_sel'), () => duplicate(), { kbd: 'Mod+D' }],
+      '-', ['scissors', t('cut_sel'), () => copySel(true), { kbd: 'Mod+X' }], ['copy', t('copy_sel'), () => copySel(), { kbd: 'Mod+C' }], ['clipboard-paste', t('paste'), () => pasteFromMenu(x, y), { kbd: 'Mod+V' }], ['copy-plus', t('duplicate_sel'), () => duplicate(), { kbd: 'Mod+D' }],
       '-', ['bring-to-front', t('front'), () => arrange('front'), { kbd: ']' }], ['send-to-back', t('back'), () => arrange('back'), { kbd: '[' }],
       list.length > 1 ? ['group', t('group'), () => group(true), { kbd: 'Mod+G' }] : null, list.some((i) => i.g) ? ['ungroup', t('ungroup'), () => group(false), { kbd: 'Mod+Shift+G' }] : null,
       [list.every((i) => i.lk) ? 'lock-open' : 'lock', t(list.every((i) => i.lk) ? 'unlock' : 'lock'), () => lock(!list.every((i) => i.lk))],
@@ -1062,6 +1071,8 @@ export async function editorScreen(root, id) {
     ['file-up', t('insert_file'), () => insertFile()],
     '-', ['map', t(showMap ? 'hide_map' : 'show_map'), () => toggleMap()], ['scan', t('zoom_fit'), () => fit(), { kbd: 'Shift+1' }], document.documentElement.requestFullscreen ? ['maximize', t(document.fullscreenElement ? 'exit_full' : 'full_screen'), fullscreen] : null,
     '-', !mobile() && BARS ? ['settings-2', BARS.menuLabel(), () => barsDialog()] : null, ['info', t('shortcuts'), () => shortcuts()],
+    // the copy in SavDrive (a document linked to a file of the drive has the cloud button instead)
+    ...((() => { const d = window.SavOffice?.driveItem?.(mobile()); return d ? ['-', ['cloud-upload', d.label, d.run]] : []; })()),
   ];
   const moreB = drop(h('sav-button', { icon: 'ellipsis-vertical', label: t('more_tools'), title: t('more_tools'), appearance: 'ghost', variant: 'neutral', size: 'sm', square: true }), moreList, { placement: 'bottom-end', label: t('more_tools') });
 
@@ -1169,6 +1180,12 @@ export async function editorScreen(root, id) {
   const onResize = () => { drawGrid(); drawOverlay(); drawMap(); };
   const onHide = () => { if (document.visibilityState === 'hidden') { if (busy()) keepHere(); flush(true); } };
   const onUnload = (e) => { if (busy()) { keepHere(); flush(true); e.preventDefault(); e.returnValue = ''; } };
+  if (newer) { // only what was changed here (see where the copy is taken)
+    for (const x of kept.dirty) dirty.add(x);
+    titleDirty = !!kept.titleDirty; lookDirty = !!kept.lookDirty;
+    toast(getLang() === 'it' ? 'Le modifiche fatte senza rete vengono salvate ora.' : 'The changes made without a network are being saved now.', 'neutral');
+    queueSave(400);
+  }
   if (server) {
     for (const x of items.keys()) dirty.add(x);
     for (const i of server.list) if (!items.has(i.id)) dirty.add(i.id);

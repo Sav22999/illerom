@@ -2,8 +2,11 @@
  * Charts drawn from a range of cells, as SVG (the same drawing on screen, in print and in the exported files that keep
  * pictures). The first row holds the names of the series and the first column the categories, unless the chart says
  * otherwise (head: false; rows: true for series in rows).
+ * The kinds: columns, bars, lines, areas, pie, donut, scatter, stacked columns, columns to 100%, columns with a line (the
+ * last series), radar, funnel and the world map (the categories name countries: ../../assets/savoffice/worldmap.js).
  */
 import { parseRange } from './model.js';
+import { countryName, levelFill, mapChart, pathD } from '../../assets/savoffice/worldmap.js';
 
 export const PALETTE = ['#4d7c0f', '#2563eb', '#ea580c', '#9333ea', '#0891b2', '#dc2626', '#ca8a04', '#db2777', '#475569', '#16a34a'];
 const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
@@ -44,8 +47,9 @@ const short = (n, fmt) => (fmt ? fmt(n) : Math.abs(n) >= 1e6 ? +(n / 1e6).toFixe
 export function chartSVG(ch, data, w, h, o = {}) {
   const ink = o.dark ? '#e6ebe0' : '#1f2a17', muted = o.dark ? '#9aa792' : '#66725c', line = o.dark ? '#33402c' : '#e3e8dc';
   const colors = ch.color ? [ch.color, ...PALETTE.filter((c) => c !== ch.color)] : PALETTE;
-  const { cats, series } = data, out = [];
-  const title = ch.title ? 28 : 8, legend = ch.legend !== false && (series.length > 1 || ['pie', 'donut'].includes(ch.k)) ? 26 : 0;
+  const { cats } = data, out = [];
+  let { series } = data;
+  const title = ch.title ? 28 : 8, legend = ch.legend !== false && !['funnel', 'map'].includes(ch.k) && (series.length > 1 || ['pie', 'donut'].includes(ch.k)) ? 26 : 0;
   out.push(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${w} ${h}" width="${w}" height="${h}" font-family="Inter, system-ui, sans-serif" font-size="11">`);
   out.push(`<rect width="${w}" height="${h}" fill="${o.dark ? '#1a2016' : '#fff'}"/>`);
   if (ch.title) out.push(`<text x="${w / 2}" y="19" text-anchor="middle" font-size="14" font-weight="600" fill="${ink}">${esc(ch.title)}</text>`);
@@ -74,7 +78,52 @@ export function chartSVG(ch, data, w, h, o = {}) {
     out.push('</svg>');
     return out.join('');
   }
-  const stacked = ch.k === 'stacked', horiz = ch.k === 'bar';
+  if (ch.k === 'radar') {
+    const m = Math.max(3, cats.length), cx = w / 2, cy = (top + bottom) / 2, R = Math.max(10, Math.min(w / 2 - 70, (bottom - top) / 2 - 18));
+    const hiR = nice(0, Math.max(1, ...series.flatMap((s) => s.values.map((v) => v || 0)))).hi;
+    const P = (i, k) => { const a = -Math.PI / 2 + (i * 2 * Math.PI) / m; return [cx + R * k * Math.cos(a), cy + R * k * Math.sin(a)]; }, pt = (p) => p[0].toFixed(1) + ',' + p[1].toFixed(1);
+    for (const k of [0.25, 0.5, 0.75, 1]) out.push(`<polygon points="${Array.from({ length: m }, (_, i) => pt(P(i, k))).join(' ')}" fill="none" stroke="${line}"/>`);
+    for (let i = 0; i < m; i++) { const e = P(i, 1), l = P(i, 1.1); out.push(`<line x1="${cx}" y1="${cy}" x2="${e[0].toFixed(1)}" y2="${e[1].toFixed(1)}" stroke="${line}"/><text x="${l[0].toFixed(1)}" y="${(l[1] + 4).toFixed(1)}" text-anchor="${Math.abs(l[0] - cx) < 8 ? 'middle' : l[0] < cx ? 'end' : 'start'}" fill="${muted}">${esc(String(cats[i] ?? '').slice(0, 16))}</text>`); }
+    out.push(`<text x="${cx + 4}" y="${(cy - R + 11).toFixed(1)}" fill="${muted}" font-size="10">${esc(short(hiR, o.fmt))}</text>`);
+    series.forEach((s, j) => { const col = colors[j % colors.length]; out.push(`<polygon points="${Array.from({ length: m }, (_, i) => pt(P(i, Math.max(0, s.values[i] || 0) / hiR))).join(' ')}" fill="${col}" fill-opacity=".18" stroke="${col}" stroke-width="2.2" stroke-linejoin="round"><title>${esc(s.name)}</title></polygon>`); });
+    out.push('</svg>');
+    return out.join('');
+  }
+  if (ch.k === 'funnel') {
+    // each category is a band as wide as its value, narrowing to the next one: the steps of a path (visits, carts, orders…)
+    const vals = series[0].values.map((v) => Math.max(0, v || 0)), mx = Math.max(1e-9, ...vals), n = vals.length, gap = 3, bh = Math.max(6, (bottom - top - gap * (n - 1)) / n), full = Math.max(40, w - 48), cx = w / 2;
+    vals.forEach((v, i) => {
+      const a = (v / mx) * full, b = ((vals[i + 1] ?? v * 0.72) / mx) * full, y = top + i * (bh + gap), col = colors[i % colors.length], pct = vals[0] ? Math.round((v / vals[0]) * 100) : 0;
+      out.push(`<path d="M${(cx - a / 2).toFixed(1)} ${y.toFixed(1)}L${(cx + a / 2).toFixed(1)} ${y.toFixed(1)}L${(cx + b / 2).toFixed(1)} ${(y + bh).toFixed(1)}L${(cx - b / 2).toFixed(1)} ${(y + bh).toFixed(1)}Z" fill="${col}"><title>${esc(cats[i])}: ${esc(short(v, o.fmt))}</title></path>`);
+      if (bh >= 13) out.push(`<text x="${cx}" y="${(y + bh / 2 + 4).toFixed(1)}" text-anchor="middle" fill="#fff" font-weight="600" stroke="${col}" stroke-width="3" paint-order="stroke">${esc(String(cats[i] ?? '').slice(0, 26))} · ${esc(short(v, o.fmt))}${i ? ' (' + pct + '%)' : ''}</text>`);
+    });
+    out.push('</svg>');
+    return out.join('');
+  }
+  if (ch.k === 'map') {
+    // the categories name countries (Italia, Italy, IT, ITA); the first series colours them
+    const none = o.dark ? '#2b3326' : '#e8ece3', mh = bottom - top - 22, m = mapChart(cats, series[0].values, w, mh, 6);
+    if (!m) { out.push(`<text x="${w / 2}" y="${h / 2}" text-anchor="middle" fill="${muted}">…</text></svg>`); return out.join(''); }
+    out.push(`<g transform="translate(0 ${top})">`);
+    for (const a of m.areas) out.push(`<path d="${pathD(a.cmds)}" fill="${levelFill(a.level, colors[0], none)}" stroke="${o.dark ? '#1a2016' : '#fff'}" stroke-width=".5"><title>${esc(a.id ? countryName(a.id, o.lang) : a.name)}${a.value === null ? '' : ': ' + esc(short(a.value, o.fmt))}</title></path>`);
+    out.push('</g>');
+    const sx = w / 2 - 60, sy = bottom - 12;
+    out.push(`<text x="${sx - 6}" y="${sy + 9}" text-anchor="end" fill="${muted}">0</text>`);
+    for (let k = 1; k <= m.levels; k++) out.push(`<rect x="${sx + (k - 1) * 24}" y="${sy}" width="24" height="10" fill="${levelFill(k, colors[0], none)}"/>`);
+    out.push(`<text x="${sx + m.levels * 24 + 6}" y="${sy + 9}" fill="${muted}">${esc(short(m.max, o.fmt))}</text>`);
+    if (!m.found) out.push(`<text x="${w / 2}" y="${top + mh / 2}" text-anchor="middle" fill="${muted}">${esc(o.noCountry || '—')}</text>`);
+    out.push('</svg>');
+    return out.join('');
+  }
+  // columns to 100%: each category shows the share of every series
+  if (ch.k === 'percent') {
+    const all = series;
+    series = all.map((s) => ({ ...s, values: s.values.map((v, i) => { const tot = all.reduce((a, x) => a + Math.max(0, x.values[i] || 0), 0); return tot ? (Math.max(0, v || 0) / tot) * 100 : 0; }) }));
+    o = { ...o, fmt: (n) => +n.toFixed(1) + '%' };
+  }
+  const stacked = ch.k === 'stacked' || ch.k === 'percent', horiz = ch.k === 'bar';
+  // columns with a line: the last series is drawn as a line over the columns of the others
+  const combo = ch.k === 'combo' && series.length > 1, bars = combo ? series.slice(0, -1) : series;
   let lo = Infinity, hi = -Infinity;
   if (stacked) cats.forEach((_, i) => { let p = 0, n = 0; for (const s of series) { const v = s.values[i] || 0; if (v > 0) p += v; else n += v; } hi = Math.max(hi, p); lo = Math.min(lo, n); });
   else for (const s of series) for (const v of s.values) if (v !== null) { lo = Math.min(lo, v); hi = Math.max(hi, v); }
@@ -97,11 +146,20 @@ export function chartSVG(ch, data, w, h, o = {}) {
   const every = Math.max(1, Math.ceil((n * (horiz ? 14 : 8 + Math.min(12, Math.max(...cats.map((c) => String(c).length))) * 6)) / (horiz ? B - T : R - L)));
   if (ch.k !== 'scatter') cats.forEach((c, i) => { if (i % every) return; out.push(horiz ? `<text x="${L - 6}" y="${pos(i) + 4}" text-anchor="end" fill="${muted}">${esc(String(c).slice(0, 22))}</text>` : `<text x="${pos(i)}" y="${B + 15}" text-anchor="middle" fill="${muted}">${esc(String(c).slice(0, 14))}</text>`); });
   const zero = V(Math.max(sc.lo, Math.min(sc.hi, 0)));
-  if (ch.k === 'column' || ch.k === 'bar' || stacked) {
-    const k = stacked ? 1 : series.length, bw = Math.max(1, (band * 0.72) / k);
+  const lineOf = (s, j) => {
+    const pts = s.values.map((v, i) => (v === null ? null : [pos(i), V(v)]));
+    let d = '', started = false;
+    for (const p of pts) { if (!p) { started = false; continue; } d += (started ? 'L' : 'M') + p[0].toFixed(1) + ' ' + p[1].toFixed(1); started = true; }
+    const col = colors[j % colors.length];
+    if (ch.k === 'area') { const ok = pts.filter(Boolean); if (ok.length) out.push(`<path d="${d}L${ok.at(-1)[0]} ${zero}L${ok[0][0]} ${zero}Z" fill="${col}" fill-opacity=".22"/>`); }
+    out.push(`<path d="${d}" fill="none" stroke="${col}" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round"/>`);
+    if (n <= 40) pts.forEach((p, i) => { if (p) out.push(`<circle cx="${p[0]}" cy="${p[1]}" r="2.8" fill="${col}"><title>${esc(s.name)} · ${esc(cats[i])}: ${esc(short(s.values[i], o.fmt))}</title></circle>`); });
+  };
+  if (ch.k === 'column' || ch.k === 'bar' || ch.k === 'combo' || stacked) {
+    const k = stacked ? 1 : bars.length, bw = Math.max(1, (band * 0.72) / k);
     cats.forEach((cat, i) => {
       let pAcc = 0, nAcc = 0;
-      series.forEach((s, j) => {
+      bars.forEach((s, j) => {
         const v = s.values[i];
         if (v === null) return;
         let a, b;
@@ -116,17 +174,8 @@ export function chartSVG(ch, data, w, h, o = {}) {
     const s2 = nice(xsMin, xsMax);
     for (let v = s2.lo; v <= s2.hi + s2.step / 2; v += s2.step) out.push(`<text x="${X(v)}" y="${B + 15}" text-anchor="middle" fill="${muted}">${esc(short(v, o.fmt))}</text>`);
     series.forEach((s, j) => s.values.forEach((v, i) => { if (v !== null) out.push(`<circle cx="${X(xs[i])}" cy="${V(v)}" r="3.6" fill="${colors[j % colors.length]}" fill-opacity=".85"><title>${esc(s.name)}: ${esc(short(xs[i], o.fmt))}, ${esc(short(v, o.fmt))}</title></circle>`); }));
-  } else {
-    series.forEach((s, j) => {
-      const pts = s.values.map((v, i) => (v === null ? null : [pos(i), V(v)]));
-      let d = '', started = false;
-      for (const p of pts) { if (!p) { started = false; continue; } d += (started ? 'L' : 'M') + p[0].toFixed(1) + ' ' + p[1].toFixed(1); started = true; }
-      const col = colors[j % colors.length];
-      if (ch.k === 'area') { const ok = pts.filter(Boolean); if (ok.length) out.push(`<path d="${d}L${ok.at(-1)[0]} ${zero}L${ok[0][0]} ${zero}Z" fill="${col}" fill-opacity=".22"/>`); }
-      out.push(`<path d="${d}" fill="none" stroke="${col}" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round"/>`);
-      if (n <= 40) pts.forEach((p, i) => { if (p) out.push(`<circle cx="${p[0]}" cy="${p[1]}" r="2.8" fill="${col}"><title>${esc(s.name)} · ${esc(cats[i])}: ${esc(short(s.values[i], o.fmt))}</title></circle>`); });
-    });
-  }
+  } else series.forEach(lineOf);
+  if (combo) lineOf(series.at(-1), series.length - 1);
   out.push(horiz ? `<line x1="${zero}" x2="${zero}" y1="${T}" y2="${B}" stroke="${muted}"/>` : `<line x1="${L}" x2="${R}" y1="${zero}" y2="${zero}" stroke="${muted}"/>`);
   out.push('</svg>');
   return out.join('');

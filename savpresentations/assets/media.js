@@ -2,6 +2,8 @@
 import { state, api, get, h, icon, btn, iconBtn, tile, oops, ok, errText, dialog, uploadPicture, uploadVideo, MAX_PICTURE, MAX_VIDEO, pickFile, confirmBox, fmtBytes } from './core.js';
 import { t } from './i18n.js';
 import { mediaUrl } from './render.js';
+import { mediaDialog } from '../../assets/savoffice/media.js';
+import { linkOf } from '../../assets/savoffice/links.js';
 
 /** Sends a video, with how much is left and a way to give up. Resolves with it, or null. */
 export async function sendVideo(file) {
@@ -77,7 +79,7 @@ export function searchPanel(kind, onpick) {
 }
 
 /** What was uploaded: pictures, videos or both. only: image | video. onpick(picture | fields of a video) */
-export function libraryPanel(onpick, only = '') {
+export function libraryPanel(onpick, only = '', bare = false) { // bare: without its own area for dropped files («Insert media» has one)
   const grid = h('div.mgrid'), info = h('small.muted');
   const draw = async () => {
     try {
@@ -90,27 +92,47 @@ export function libraryPanel(onpick, only = '') {
   draw();
   const dz = h('sav-dropzone', { accept: only === 'video' ? VIDEO_TYPES : only ? 'image/*' : 'image/*,' + VIDEO_TYPES, multiple: true, 'max-size': only === 'image' ? MAX_PICTURE : MAX_VIDEO, label: t(only === 'video' ? 'drop_videos' : only ? 'drop_pictures' : 'drop_media'), help: t(only === 'video' ? 'max_video' : only ? 'max_picture' : 'max_media') });
   dz.addEventListener('change', async (e) => { const files = e.detail?.files || dz.files; if (files?.length) await uploadFiles(files, (m) => onpick(m), only === 'image' ? null : (v) => onpick({ ...v, isVideo: true })); draw(); });
-  return h('div.mpanel', dz, info, grid);
+  return h('div.mpanel', bare ? null : dz, info, grid);
 }
 
-/** Asks for a picture: own library, upload, search, or a diagram of SavDiagrams (../../savdiagrams/assets/embed.js). Resolves with it, or null. */
-export function pickPicture() {
+/**
+ * «Insert media», the window shared by the apps of SavOffice (../../assets/savoffice/media.js), with what this app has of
+ * its own: the search of free pictures and videos, the ones already kept, a video by its address. open: the tab in
+ * front ('image' | 'video' | 'drive' | 'diagrams' | 'sheets'); only: 'image' | 'video' when just that kind can be taken
+ * (replacing the picture of an element); sheets: cells and charts of SavSpreadsheets are wanted as data (a table or a
+ * chart of the slide). Resolves {t: 'image', m} | {t: 'video', v} | {t: 'sheet', x}, or null.
+ */
+export function pickMedia(open = 'image', { only = '', sheets = false } = {}) {
   return new Promise((resolve) => {
-    let dlg, res = null;
-    const pick = (m) => { res = m; dlg.close(m); };
-    const src = sourceFields(), tabs = h('div.stack', state.local ? h('p.muted', t('local_media_t')) : h('sav-tabs', { appearance: 'segmented' }, h('sav-tab', { label: t('search_web'), icon: 'search' }, searchPanel('image', pick)), h('sav-tab', { label: t('my_pictures'), icon: 'images' }, libraryPanel(pick, 'image')), h('sav-tab', { label: t('sav_diagrams'), icon: 'workflow' }, diagramsTab(pick))), src.node);
-    dialog(t('choose_picture'), tabs, [[t('from_computer'), async () => { const f = await pickFile('image/*'); if (!f.length) return false; res = await uploadPicture(f[0]); return res; }, { icon: 'upload' }]], { width: '46rem', ref: (d) => (dlg = d) }).then((v) => resolve(src.add(v && v !== true ? v : res)));
+    let res = null, w = null;
+    const src = sourceFields(), done = (r) => { res = r; w.close(); };
+    const url = h('sav-input', { label: t('video_url'), placeholder: 'https://…', help: t('video_url_t') });
+    const byUrl = async () => {
+      const v = parseVideo(url.value);
+      if (!v) { url.setAttribute('help', t('err_video_url')); url.focus(); return; }
+      let poster = '';
+      if (v.kind !== 'file' && !state.local) try { poster = (await api('media.poster', v)).media.src; } catch { /* without a still */ }
+      done({ t: 'video', v: { ...v, poster, w: 1280, h: 720 } });
+    };
+    const local = () => h('p.muted', t('local_media_t'));
+    const image = only === 'video' ? null : {
+      tabs: state.local ? [{ label: t('my_pictures'), icon: 'mine', node: local }] : [{ label: t('search_web'), icon: 'search', node: () => searchPanel('image', (m) => done({ t: 'image', m })) }, { label: t('my_pictures'), icon: 'mine', node: () => libraryPanel((m) => done({ t: 'image', m }), 'image', true) }],
+      // a diagram, a board or a chart of another app keeps its link: drawn again when it changes there (links.js)
+      onFiles: async ([f], from) => { const lk = linkOf(from); res = { t: 'image', m: { ...(await uploadPicture(f)), ...(from?.title ? { name: from.title } : {}), ...(lk ? { lk } : {}) } }; },
+    };
+    const video = only === 'image' ? null : {
+      accept: VIDEO_TYPES,
+      tabs: [...(state.local ? [] : [{ label: t('search_web'), icon: 'search', node: () => searchPanel('video', (m) => done({ t: 'video', v: { kind: 'file', vid: m.video, poster: m.src, w: m.w, h: m.h, credit: m.credit, creditUrl: m.creditUrl, cite: m.cite } })) }, { label: t('my_videos'), icon: 'mine', node: () => libraryPanel((v) => done({ t: 'video', v }), 'video', true) }]),
+        { label: t('by_url'), icon: 'link', node: () => h('div.stack.pad', url, btn(t('insert'), byUrl)) }],
+      onFiles: async ([f]) => { const m = await sendVideo(f); if (!m) return false; res = { t: 'video', v: ofVideo(m) }; return undefined; },
+    };
+    w = mediaDialog({ open, image, video, extra: src.node, errText, onSheet: sheets && !only ? (x) => { res = { t: 'sheet', x }; } : null });
+    w.closed.then(() => { if (res?.m) res.m = src.add(res.m); if (res?.v) res.v = src.add(res.v); resolve(res); });
   });
 }
-
-/** The diagrams of SavDiagrams (same account as SavSchedules: the session goes with the request); the one picked is uploaded as a picture. */
-function diagramsTab(pick) {
-  const box = h('div', h('sav-spinner'));
-  import('../../savdiagrams/assets/embed.js').then(({ diagramsPanel }) => box.replaceChildren(diagramsPanel(async (d) => {
-    try { pick({ ...(await uploadPicture(new File([d.blob], (d.title || 'diagram').slice(0, 80) + '.png', { type: 'image/png' }))), name: d.title }); } catch (e) { oops(e); }
-  }, document.documentElement.lang))).catch(() => box.replaceChildren(h('p.muted', t('sav_diagrams_off'))));
-  return box;
-}
+/** A picture (a video) for something that takes only that. */
+export const pickPicture = async () => (await pickMedia('image', { only: 'image' }))?.m || null;
+export const pickVideo = async () => (await pickMedia('video', { only: 'video' }))?.v || null;
 
 /** Who made it and where it comes from, asked while choosing. */
 function sourceFields() {
@@ -130,20 +152,3 @@ export function parseVideo(url) {
   return null;
 }
 
-/** Asks for a video: search or address. Resolves with the fields of the element, or null. */
-export function pickVideo() {
-  return new Promise((resolve) => {
-    let dlg, res = null;
-    const url = h('sav-input', { label: t('video_url'), placeholder: 'https://…', help: t('video_url_t') });
-    const byUrl = async () => {
-      const v = parseVideo(url.value);
-      if (!v) { url.setAttribute('help', t('err_video_url')); url.focus(); return false; }
-      let poster = '', w = 1280, hh = 720;
-      if (v.kind !== 'file' && !state.local) try { const r = await api('media.poster', v); poster = r.media.src; } catch { /* without a still */ }
-      res = { ...v, poster, w, h: hh }; dlg.close(res);
-    };
-    const src = sourceFields(), done = (v) => { res = v; dlg.close(v); };
-    const tabs = state.local ? h('div.stack', h('p.muted', t('local_media_t')), h('div.stack.pad', url, btn(t('insert'), byUrl)), src.node) : h('div.stack', h('sav-tabs', { appearance: 'segmented' }, h('sav-tab', { label: t('search_web'), icon: 'search' }, searchPanel('video', (m) => done({ kind: 'file', vid: m.video, poster: m.src, w: m.w, h: m.h, credit: m.credit, creditUrl: m.creditUrl, cite: m.cite }))), h('sav-tab', { label: t('my_videos'), icon: 'film' }, libraryPanel(done, 'video')), h('sav-tab', { label: t('by_url'), icon: 'link' }, h('div.stack.pad', url, btn(t('insert'), byUrl)))), src.node);
-    dialog(t('choose_video'), tabs, [[t('from_computer'), async () => { const [f] = await pickFile(VIDEO_TYPES); if (!f) return false; const m = await sendVideo(f); if (!m) return false; res = ofVideo(m); return res; }, { icon: 'upload' }]], { width: '46rem', ref: (d) => (dlg = d) }).then((v) => resolve(src.add(v && v !== true ? v : res)));
-  });
-}

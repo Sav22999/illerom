@@ -2,6 +2,7 @@
 import { ask, btn, colorPop, confirm, copyText, ctxAt, dialog, drop, dropBtn, empty, errText, face, fail, h, icon, iconBtn, INKS, item, K, keepCaret, menuAt, mobile, PASTEL, primary, put, select, tile, toast } from './ui.js';
 import { getLang, t, when } from './i18n.js';
 import { S, api, keep, local, offline } from './store.js';
+import { mediaDialog } from '../../assets/savoffice/media.js';
 import { Grid } from './grid.js';
 import { Engine, FUNCTIONS, canonical, isErr, tokenize } from './formula.js';
 import { editText, formatValue, isDateFormat, LOCALES, loc, nowSerial, parseInput, todaySerial } from './format.js';
@@ -219,7 +220,8 @@ export async function openSheet(root, pid, opt = {}) {
     const tc = [];
     if (isErr(v) || f.error) tc.push('er');
     if (typeof v === 'string' && /^https?:\/\/\S+$/.test(v)) tc.push('lk');
-    if (s.rot) tc.push('rot');
+    // ±90: written down the cell, so it keeps its alignments and fits the height of the row; else turned around its middle
+    if (s.rot) tc.push(s.rot === 90 ? 'rv ru' : s.rot === -90 ? 'rv' : s.rot === 180 ? 'rot' : 'rot rc');
     if (dv && dv.bad) tc.push('bad');
     if (eng.spilledAt(sh, k)) tc.push('sp');
     out.tcls = tc.join(' ');
@@ -296,7 +298,7 @@ export async function openSheet(root, pid, opt = {}) {
 
   const grid = (W.grid = new Grid(gridHost, {
     editable,
-    colW: (c) => W8(c) * z(), rowH: (r) => H8(r) * z(), pages: () => { const p = pagePrefs(); return p.guides ? pageBreaks(sh, p) : null; },
+    colW: (c) => W8(c) * z(), rowH: (r) => H8(r) * z(), pages: () => { const p = pagePrefs(); return p.guides ? pageBreaks(sh, p, { rowHidden: (r) => filtered.has(r), rowH: (r) => H8(r), rows: W.grid?.nr, cols: W.grid?.nc }) : null; },
     colHidden: (c) => !!sh.cols[colName(c)]?.x, rowHidden: (r) => !!sh.rows[r]?.x || filtered.has(r),
     freeze: () => sh.freeze || { r: 0, c: 0 },
     size: () => ({ r: Math.max(1000, ext.r + 100) + more.r, c: Math.max(26, ext.c + 6) + more.c }),
@@ -525,9 +527,29 @@ export async function openSheet(root, pid, opt = {}) {
     const pick = prefs().stat || 0, main = items[Math.min(pick, items.length - 1)];
     put(statsEl, drop(btn(h('span', main[0] + ': ', h('b', main[1])), { size: 'sm', appearance: 'ghost', caret: true }), items.map(([l, v], i) => [null, `${l}: ${v}`, () => { setPrefs({ stat: i }).catch(() => {}); showStats(); }, { check: i === pick }]), { placement: 'top-end' }));
   }
-  function setSel(r, c, ext2) {
+  // Hidden rows and columns (hidden by hand, or by the filter): the keys never stop on one. The cell in use went into them
+  // and could not be seen any more: the arrows seemed to do nothing, and what was typed ended in a hidden cell.
+  const hidR = (r) => !!sh.rows[r]?.x || filtered.has(r), hidC = (c) => !!sh.cols[colName(c)]?.x;
+  /** The first row ('r') or column ('c') that can be seen from i on, going by d (1 or -1); the other way when there is none. */
+  function seen(axis, i, d = 1) {
+    const hid = axis === 'r' ? hidR : hidC, max = axis === 'r' ? MAX_ROWS : MAX_COLS, at = Math.max(1, Math.min(max, i));
+    d = d < 0 ? -1 : 1;
+    let j = at;
+    while (j >= 1 && j <= max && hid(j)) j += d;
+    if (j < 1 || j > max) { j = at; while (j >= 1 && j <= max && hid(j)) j -= d; }
+    return j < 1 || j > max ? at : j;
+  }
+  /** dir: [dr, dc], the way the selection is moving: a hidden row or column is passed over that way (without it, the cell asked for). */
+  function setSel(r, c, ext2, dir) {
     r = Math.max(1, Math.min(MAX_ROWS, r)); c = Math.max(1, Math.min(MAX_COLS, c));
-    if (ext2) { const a = act(); grid.sel = { ranges: [grid.grow({ r1: Math.min(a.r, r), c1: Math.min(a.c, c), r2: Math.max(a.r, r), c2: Math.max(a.c, c) })], r: a.r, c: a.c }; grid.sel.focus = { r, c }; }
+    if (dir) { r = seen('r', r, dir[0] || 1); c = seen('c', c, dir[1] || 1); }
+    if (ext2) {
+      // whole columns (rows) stay whole while Shift+arrow adds more: they became a few cells of the first row, and what
+      // was then done on «the selected columns» (hide, delete…) reached one column only
+      const a = act(), g0 = cur(), wc = FULLC(g0) && !FULLR(g0), wr = FULLR(g0) && !FULLC(g0);
+      grid.sel = { ranges: [wc ? { r1: 1, r2: MAX_ROWS, c1: Math.min(a.c, c), c2: Math.max(a.c, c) } : wr ? { r1: Math.min(a.r, r), r2: Math.max(a.r, r), c1: 1, c2: MAX_COLS } : grid.grow({ r1: Math.min(a.r, r), c1: Math.min(a.c, c), r2: Math.max(a.r, r), c2: Math.max(a.c, c) })], r: a.r, c: a.c };
+      grid.sel.focus = { r: wc ? a.r : r, c: wr ? a.c : c };
+    }
     else { const m = mergeAt(sh, r, c); if (m) { r = m.r1; c = m.c1; } grid.sel = { ranges: [m || { r1: r, c1: c, r2: r, c2: c }], r, c }; }
     grid.overlay();
     grid.show(ext2 ? r : grid.sel.r, ext2 ? c : grid.sel.c);
@@ -833,7 +855,7 @@ export async function openSheet(root, pid, opt = {}) {
     }
     if (!stay) {
       const g = cur(), inside = grid.sel.ranges.length === 1 && (g.r1 !== g.r2 || g.c1 !== g.c2) && !all;
-      if (inside && (dr || dc)) moveInside(dr, dc); else if (dr || dc) setSel((mm.get(r * 1000 + c)?.r2 && dr > 0 ? mm.get(r * 1000 + c).r2 : r) + dr, (mm.get(r * 1000 + c)?.c2 && dc > 0 ? mm.get(r * 1000 + c).c2 : c) + dc);
+      if (inside && (dr || dc)) moveInside(dr, dc); else if (dr || dc) setSel((mm.get(r * 1000 + c)?.r2 && dr > 0 ? mm.get(r * 1000 + c).r2 : r) + dr, (mm.get(r * 1000 + c)?.c2 && dc > 0 ? mm.get(r * 1000 + c).c2 : c) + dc, false, [dr, dc]);
       else selected();
       focusGrid();
     } else selected();
@@ -842,8 +864,11 @@ export async function openSheet(root, pid, opt = {}) {
   function moveInside(dr, dc) {
     const g = cur();
     let { r, c } = grid.sel;
-    if (dr) { r += dr; if (r > g.r2) { r = g.r1; c = c + 1 > g.c2 ? g.c1 : c + 1; } else if (r < g.r1) { r = g.r2; c = c - 1 < g.c1 ? g.c2 : c - 1; } }
-    if (dc) { c += dc; if (c > g.c2) { c = g.c1; r = r + 1 > g.r2 ? g.r1 : r + 1; } else if (c < g.c1) { c = g.c2; r = r - 1 < g.r1 ? g.r2 : r - 1; } }
+    for (let n = 0; n < 20000; n++) { // (the hidden cells of the selection are passed over)
+      if (dr) { r += dr; if (r > g.r2) { r = g.r1; c = c + 1 > g.c2 ? g.c1 : c + 1; } else if (r < g.r1) { r = g.r2; c = c - 1 < g.c1 ? g.c2 : c - 1; } }
+      if (dc) { c += dc; if (c > g.c2) { c = g.c1; r = r + 1 > g.r2 ? g.r1 : r + 1; } else if (c < g.c1) { c = g.c2; r = r - 1 < g.r1 ? g.r2 : r - 1; } }
+      if ((!hidR(r) && !hidC(c)) || (r === grid.sel.r && c === grid.sel.c)) break;
+    }
     grid.sel.r = r; grid.sel.c = c;
     grid.overlay();
     grid.show(r, c);
@@ -875,16 +900,16 @@ export async function openSheet(root, pid, opt = {}) {
     if (arrows[k]) {
       e.preventDefault();
       const [dr, dc] = arrows[k];
-      if (mod) { const [rr, cc] = jump(r, c, dr, dc); setSel(rr, cc, e.shiftKey); return; }
+      if (mod) { const [rr, cc] = jump(r, c, dr, dc); setSel(rr, cc, e.shiftKey, [-dr, -dc]); return; } // (an edge that is hidden: the last cell seen before it)
       const m = mm.get(r * 1000 + c);
-      setSel(r + (dr > 0 && m?.r2 ? m.r2 - r + 1 : dr), c + (dc > 0 && m?.c2 ? m.c2 - c + 1 : dc), e.shiftKey);
+      setSel(r + (dr > 0 && m?.r2 ? m.r2 - r + 1 : dr), c + (dc > 0 && m?.c2 ? m.c2 - c + 1 : dc), e.shiftKey, [dr, dc]);
       return;
     }
-    if (k === 'Enter') { e.preventDefault(); const g = cur(); if (grid.sel.ranges.length === 1 && (g.r1 !== g.r2 || g.c1 !== g.c2)) moveInside(e.shiftKey ? -1 : 1, 0); else setSel(r + (e.shiftKey ? -1 : 1), c); return; }
-    if (k === 'Tab') { e.preventDefault(); const g = cur(); if (grid.sel.ranges.length === 1 && (g.r1 !== g.r2 || g.c1 !== g.c2)) moveInside(0, e.shiftKey ? -1 : 1); else setSel(r, c + (e.shiftKey ? -1 : 1)); return; }
-    if (k === 'Home') { e.preventDefault(); setSel(mod ? 1 : r, 1, e.shiftKey); return; }
-    if (k === 'End' && mod) { e.preventDefault(); setSel(Math.max(1, ext.r), Math.max(1, ext.c), e.shiftKey); return; }
-    if (k === 'PageDown' || k === 'PageUp') { e.preventDefault(); if (mod) { const vis = book.sheets.filter((s) => !s.hidden), i = vis.indexOf(sh); const n2 = vis[(i + (k === 'PageDown' ? 1 : -1) + vis.length) % vis.length]; switchTo(n2.id); return; } setSel(r + (k === 'PageDown' ? 1 : -1) * grid.page(), c, e.shiftKey); return; }
+    if (k === 'Enter') { e.preventDefault(); const g = cur(); if (grid.sel.ranges.length === 1 && (g.r1 !== g.r2 || g.c1 !== g.c2)) moveInside(e.shiftKey ? -1 : 1, 0); else setSel(r + (e.shiftKey ? -1 : 1), c, false, [e.shiftKey ? -1 : 1, 0]); return; }
+    if (k === 'Tab') { e.preventDefault(); const g = cur(); if (grid.sel.ranges.length === 1 && (g.r1 !== g.r2 || g.c1 !== g.c2)) moveInside(0, e.shiftKey ? -1 : 1); else setSel(r, c + (e.shiftKey ? -1 : 1), false, [0, e.shiftKey ? -1 : 1]); return; }
+    if (k === 'Home') { e.preventDefault(); setSel(mod ? 1 : r, 1, e.shiftKey, [1, 1]); return; }
+    if (k === 'End' && mod) { e.preventDefault(); setSel(Math.max(1, ext.r), Math.max(1, ext.c), e.shiftKey, [-1, -1]); return; }
+    if (k === 'PageDown' || k === 'PageUp') { e.preventDefault(); if (mod) { const vis = book.sheets.filter((s) => !s.hidden), i = vis.indexOf(sh); const n2 = vis[(i + (k === 'PageDown' ? 1 : -1) + vis.length) % vis.length]; switchTo(n2.id); return; } setSel(r + (k === 'PageDown' ? 1 : -1) * grid.page(), c, e.shiftKey, [k === 'PageDown' ? 1 : -1, 0]); return; }
     if (k === 'F2') { e.preventDefault(); startEdit('edit'); return; }
     if (k === 'Escape') { if (grid.copyBox) { grid.copyBox = null; clip = null; grid.overlay(); } return; }
     if ((k === 'Delete' || k === 'Backspace') && !mod) { e.preventDefault(); clearSel('values'); return; }
@@ -976,6 +1001,25 @@ export async function openSheet(root, pid, opt = {}) {
   }
   document.addEventListener('copy', onCopy);
   const onCut = (e) => onCopy(e, true);
+  /**
+   * Cut or copy asked by a menu, not by the keys: the grid takes the focus back (a menu shown as a sheet on phones and tablets
+   * had taken it, and nothing was copied), then the browser's own command, which calls onCopy; where the browser refuses
+   * it, the same cells go to the clipboard through the Clipboard API.
+   */
+  async function menuCopy(cut) {
+    focusGrid();
+    let done = false;
+    try { done = document.execCommand(cut ? 'cut' : 'copy'); } catch { /* refused */ }
+    if (done) return;
+    const data = {};
+    onCopy({ preventDefault() {}, clipboardData: { setData: (k, v) => { data[k] = v; } } }, cut);
+    if (!data['text/plain'] && !data['text/html']) return;
+    window.SavOffice?.clipboard?.keep({ html: data['text/html'], text: data['text/plain'] });
+    try {
+      if (window.ClipboardItem && navigator.clipboard?.write) await navigator.clipboard.write([new ClipboardItem(Object.fromEntries(Object.entries(data).map(([k, v]) => [k, new Blob([v], { type: k })])))]);
+      else await navigator.clipboard.writeText(data['text/plain'] || '');
+    } catch { toast(t('clip_keys', { k: K(cut ? 'Mod+X' : 'Mod+C') }), 'neutral'); }
+  }
   document.addEventListener('cut', onCut);
   document.addEventListener('paste', onPaste);
   /** Pastes what was copied here (formulas move, looks stay) or text of another program. how: '' | values | formats */
@@ -1020,13 +1064,11 @@ export async function openSheet(root, pid, opt = {}) {
     change(ops);
   }
   W.pasteFrom = async (how) => {
-    try {
-      const items = await navigator.clipboard.read?.();
-      let tsv = '', html = '';
-      if (items) for (const it of items) { if (it.types.includes('text/html')) html = await (await it.getType('text/html')).text(); if (it.types.includes('text/plain')) tsv = await (await it.getType('text/plain')).text(); }
-      else tsv = await navigator.clipboard.readText();
-      paste({ tsv, html }, how);
-    } catch { toast(t('paste_keys', { k: K('Mod+V') }), 'neutral'); }
+    focusGrid(); // the clipboard is read only for the page that has the focus
+    // with its formats, or its words, or what was last copied in SavOffice: SavOffice.clipboard.read (../../assets/savoffice/savoffice.js)
+    const c = await window.SavOffice?.clipboard?.read();
+    focusGrid();
+    if (c && (c.text || c.html)) paste({ tsv: c.text, html: c.html }, how); else toast(t('paste_keys', { k: K('Mod+V') }), 'neutral');
   };
 
   // ------------------------------------------------------------------ commands on cells
@@ -1142,8 +1184,13 @@ export async function openSheet(root, pid, opt = {}) {
   }
   function hideSel(axis, on = true) {
     const k = axis === 'c' ? 'cols' : 'rows', map = { ...sh[k] }, g = cur();
-    for (let i = axis === 'c' ? g.c1 : g.r1; i <= Math.min(axis === 'c' ? g.c2 : g.r2, axis === 'c' ? MAX_COLS : ext.r + 1000); i++) { const id = axis === 'c' ? colName(i) : String(i), x = { ...(map[id] || {}) }; if (on) x.x = 1; else delete x.x; map[id] = x; }
+    // every column (row) that is selected, not only the ones of the last range: columns chosen one by one with Ctrl/⌘ are
+    // several ranges, and only the last was hidden
+    const whole = grid.sel.ranges.filter(axis === 'c' ? FULLC : FULLR), list = whole.length ? whole : [g];
+    for (const q of list) for (let i = axis === 'c' ? q.c1 : q.r1; i <= Math.min(axis === 'c' ? q.c2 : q.r2, axis === 'c' ? MAX_COLS : ext.r + 1000); i++) { const id = axis === 'c' ? colName(i) : String(i), x = { ...(map[id] || {}) }; if (on) x.x = 1; else delete x.x; map[id] = x; }
     change([{ t: 'sheet', id: sh.id, p: { [k]: map } }]);
+    // what was selected cannot be seen any more: the cell next to it is the one in use now
+    if (on) setSel(axis === 'r' ? g.r1 : grid.sel.r, axis === 'c' ? g.c1 : grid.sel.c, false, [1, 1]);
   }
   function unhide(axis, i) {
     const k = axis === 'c' ? 'cols' : 'rows', map = { ...sh[k] };
@@ -1218,7 +1265,7 @@ export async function openSheet(root, pid, opt = {}) {
     q.addEventListener('input', paint);
     q.addEventListener('keydown', (e) => e.stopPropagation());
     paint();
-    const apply = (extra = {}) => { const hide = checks.filter((x) => !x.checked).map((x) => x.dataset.v); change([{ t: 'sheet', id: sh.id, p: { filter: { ...f, h: { ...f.h, [col]: hide }, ...extra } } }]); d.hide(); };
+    const apply = (extra = {}) => { const hide = checks.filter((x) => !x.checked).map((x) => x.dataset.v); change([{ t: 'sheet', id: sh.id, p: { filter: { ...f, h: { ...f.h, [col]: hide }, ...extra } } }]); if (hidR(grid.sel.r)) setSel(grid.sel.r, grid.sel.c, false, [1, 1]); /* the row in use was filtered out */ d.hide(); };
     const sortBy = (desc) => { apply({ sort: col, desc }); const g2 = parseRange(f.r); grid.sel = { ranges: [g2], r: g2.r1, c: c }; sortSel(desc, { head: true, keys: [{ c, desc }] }); };
     const d = dialog({ title: t('filter_col', { c: col }), width: '22rem', body: h('div.form', h('div.prow', btn(t('sort_az'), { size: 'sm', icon: 'arrow-down-a-z', onclick: () => sortBy(false) }), btn(t('sort_za'), { size: 'sm', icon: 'arrow-down-z-a', onclick: () => sortBy(true) })), q, h('div.prow', btn(t('select_all'), { size: 'sm', appearance: 'ghost', onclick: () => checks.forEach((x) => { x.checked = true; }) }), btn(t('select_none'), { size: 'sm', appearance: 'ghost', onclick: () => checks.forEach((x) => { x.checked = false; }) })), box),
       actions: [{ label: t('cancel') }, { label: t('apply'), primary: true, run: () => { apply(); return false; } }] });
@@ -1263,7 +1310,7 @@ export async function openSheet(root, pid, opt = {}) {
     const E = sheetOk(sh);
     if (hh.insertOnly) return ([['arrow-down-to-line', tn('ins_rows_above', nR), () => insert('r', false)], ['arrow-right-to-line', tn('ins_cols_left', nC), () => insert('c', false)]]);
     if (hh.deleteOnly) return ([['trash', tn('del_rows', nR), () => remove('r'), { danger: true }], ['trash', tn('del_cols', nC), () => remove('c'), { danger: true }]]);
-    const clipItems = [['scissors', t('cut'), () => document.execCommand('cut'), { kbd: 'Mod+X', disabled: !E }], ['copy', t('copy'), () => { focusGrid(); document.execCommand('copy'); }, { kbd: 'Mod+C' }], E ? ['clipboard-paste', t('paste'), () => W.pasteFrom(''), { kbd: 'Mod+V' }] : null, E ? ['clipboard-type', t('paste_values'), () => W.pasteFrom('values'), { kbd: 'Mod+Shift+V' }] : null, E ? ['paintbrush', t('paste_formats'), () => W.pasteFrom('formats')] : null];
+    const clipItems = [['scissors', t('cut'), () => menuCopy(true), { kbd: 'Mod+X', disabled: !E }], ['copy', t('copy'), () => menuCopy(false), { kbd: 'Mod+C' }], E ? ['clipboard-paste', t('paste'), () => W.pasteFrom(''), { kbd: 'Mod+V' }] : null, E ? ['clipboard-type', t('paste_values'), () => W.pasteFrom('values'), { kbd: 'Mod+Shift+V' }] : null, E ? ['paintbrush', t('paste_formats'), () => W.pasteFrom('formats')] : null];
     let items;
     if (hh.head === 'row' || wholeR) items = [...clipItems, '-', E ? ['arrow-up-to-line', tn('ins_rows_above', nR), () => insert('r', false)] : null, E ? ['arrow-down-to-line', tn('ins_rows_below', nR), () => insert('r', true)] : null, E ? ['trash', tn('del_rows', nR), () => remove('r'), { danger: true }] : null, E ? ['eraser', t('clear_rows'), () => clearSel('all')] : null, '-', E ? ['eye-off', t('hide_rows'), () => hideSel('r')] : null, E ? ['eye', t('unhide_rows'), () => hideSel('r', false)] : null, E ? ['move-vertical', t('row_height'), () => sizeDialog('r')] : null, E ? ['wand-sparkles', t('fit_rows'), () => autofit('r', range(g.r1, g.r2))] : null, E ? ['snowflake', t('freeze_to_row', { n: g.r2 }), () => change([{ t: 'sheet', id: sh.id, p: { freeze: { ...sh.freeze, r: g.r2 } } }])] : null];
     else if (hh.head === 'col' || wholeC) items = [...clipItems, '-', E ? ['arrow-left-to-line', tn('ins_cols_left', nC), () => insert('c', false)] : null, E ? ['arrow-right-to-line', tn('ins_cols_right', nC), () => insert('c', true)] : null, E ? ['trash', tn('del_cols', nC), () => remove('c'), { danger: true }] : null, E ? ['eraser', t('clear_cols'), () => clearSel('all')] : null, '-', E ? ['arrow-down-a-z', t('sort_sheet_az'), () => { grid.sel = { ranges: [{ r1: 1, c1: 1, r2: Math.max(1, ext.r), c2: Math.max(1, ext.c) }], r: 1, c: g.c1 }; sortSel(false); }] : null, E ? ['arrow-down-z-a', t('sort_sheet_za'), () => { grid.sel = { ranges: [{ r1: 1, c1: 1, r2: Math.max(1, ext.r), c2: Math.max(1, ext.c) }], r: 1, c: g.c1 }; sortSel(true); }] : null, '-', E ? ['eye-off', t('hide_cols'), () => hideSel('c')] : null, E ? ['eye', t('unhide_cols'), () => hideSel('c', false)] : null, E ? ['move-horizontal', t('col_width'), () => sizeDialog('c')] : null, E ? ['wand-sparkles', t('fit_cols'), () => autofit('c', range(g.c1, g.c2))] : null, E ? ['snowflake', t('freeze_to_col', { c: colName(g.c2) }), () => change([{ t: 'sheet', id: sh.id, p: { freeze: { ...sh.freeze, c: g.c2 } } }])] : null];
@@ -1302,6 +1349,9 @@ export async function openSheet(root, pid, opt = {}) {
     B.merge = dropBtn('merge', t('merge'), () => [['merge', t('merge_all'), () => mergeSel('all')], ['rows-3', t('merge_rows'), () => mergeSel('rows')], ['columns-3', t('merge_cols'), () => mergeSel('cols')], ['split', t('unmerge'), () => unmergeSel()]]);
     B.ha = dropBtn('text-align-start', t('align'), () => [['l', 'text-align-start', 'left'], ['c', 'text-align-center', 'center'], ['r', 'text-align-end', 'right']].map(([k, ic, l]) => [ic, t(l), () => styleSel({ ha: curStyle().ha === k ? null : k }), { check: curStyle().ha === k }]).concat(['-', ...[['t', 'arrow-up-to-line', 'v_top'], ['m', 'fold-vertical', 'v_middle'], ['b', 'arrow-down-to-line', 'v_bottom']].map(([k, ic, l]) => [ic, t(l), () => styleSel({ va: k === 'b' ? null : k }), { check: (curStyle().va || 'b') === k }])]));
     B.wrap = ib('wrap-text', 'wrap', () => toggleStyle('w'));
+    // the text of a cell turned: up or down the cell (90°, 270°), upside down (180°), slanted; any other angle in «Format cells»
+    B.rot = dropBtn('text-rotate', t('text_rotation'), () => [[null, 0, 'rot_none', 'type'], [45, 45, 'rot_tilt_up', 'trending-up'], [-45, -45, 'rot_tilt_down', 'trending-down'], [90, 90, 'rot_up', 'arrow-up'], [-90, -90, 'rot_down', 'arrow-down'], [180, 180, 'rot_flip', 'rotate-cw']]
+      .map(([v, cur, l, ic]) => [ic, t(l), () => styleSel({ rot: v }), { check: (curStyle().rot || 0) === cur }]).concat(['-', ['settings-2', t('rot_custom'), () => formatDialog('align')]]));
     const P = presets(lang, book.settings.currency);
     B.nf = dropBtn('hash', t('num_format'), () => [...P.map(([k, f]) => [null, h('span.nfi', h('span', t('nf_' + k)), h('small', k === 'general' ? '' : formatValue(k === 'text' ? 'abc' : /date|time|weekday|month/.test(k) ? 45351.6 : k === 'duration' ? 1.25 : -1234.567, f, L).text)), () => styleSel({ nf: k === 'general' ? null : f }), { check: (curStyle().nf || 'General') === f }]), '-', ['settings-2', t('nf_custom'), () => formatDialog('number')]]);
     B.cur = iconBtn(book.settings.currency === 'USD' ? 'dollar-sign' : book.settings.currency === 'GBP' ? 'pound-sterling' : 'euro', t('nf_currency'), () => styleSel({ nf: P.find((x) => x[0] === 'currency')[1] }));
@@ -1310,6 +1360,7 @@ export async function openSheet(root, pid, opt = {}) {
     B.dec1 = iconBtn('decimals-arrow-right', t('dec_more'), () => styleSel((s) => ({ nf: decimals(s.nf || (typeof eng.value(sh, key(grid.sel.r, grid.sel.c)) === 'number' ? '0.' + '0'.repeat(shownDecimals(eng.value(sh, key(grid.sel.r, grid.sel.c)))) : '0'), 1) })));
     B.sum = dropBtn('sigma', t('functions'), () => [['sigma', t('f_sum'), () => autosum('SUM'), { kbd: 'Alt+=' }], ['chart-no-axes-column', t('f_avg'), () => autosum('AVERAGE')], ['hash', t('f_count'), () => autosum('COUNT')], ['arrow-up-to-line', t('f_max'), () => autosum('MAX')], ['arrow-down-to-line', t('f_min'), () => autosum('MIN')], '-', ['square-function', t('g_title') + '…', () => guide()]]);
     B.chart = iconBtn('chart-column', t('insert_chart'), () => chartDialog());
+    B.image = iconBtn('image', t('insert_image'), () => pickPictures());
     B.filter = iconBtn('funnel', t('filter'), () => toggleFilter(), { kbd: 'Mod+Shift+L' });
     B.sort = dropBtn('arrow-down-a-z', t('sort'), () => [['arrow-down-a-z', t('sort_az'), () => sortSel(false)], ['arrow-down-z-a', t('sort_za'), () => sortSel(true)], '-', ['list-ordered', t('sort_more'), () => sortDialog()]]);
     B.freeze = dropBtn('snowflake', t('freeze'), freezeItems);
@@ -1338,13 +1389,13 @@ export async function openSheet(root, pid, opt = {}) {
   }
   /** What the bar can hold: its id, icon and name (for the window that customises it), in the order of the catalogue. */
   const TB_ITEMS = () => [['paint', 'paint-roller', t('painter')], ['font', 'type', t('font')], ['size', 'a-large-small', t('size')], ['bold', 'bold', t('bold')], ['italic', 'italic', t('italic')], ['underline', 'underline', t('underline')], ['strike', 'strikethrough', t('strike')],
-    ['color', 'baseline', t('color')], ['fill', 'paint-bucket', t('fill')], ['borders', 'grid-3x3', t('borders')], ['merge', 'merge', t('merge')], ['ha', 'text-align-start', t('align')], ['wrap', 'wrap-text', t('wrap')],
+    ['color', 'baseline', t('color')], ['fill', 'paint-bucket', t('fill')], ['borders', 'grid-3x3', t('borders')], ['merge', 'merge', t('merge')], ['ha', 'text-align-start', t('align')], ['wrap', 'wrap-text', t('wrap')], ['rot', 'text-rotate', t('text_rotation')],
     ['cur', 'euro', t('nf_currency')], ['pct', 'percent', t('nf_percent0')], ['dec0', 'decimals-arrow-left', t('dec_less')], ['dec1', 'decimals-arrow-right', t('dec_more')], ['nf', 'hash', t('num_format')],
-    ['sum', 'sigma', t('functions')], ['chart', 'chart-column', t('insert_chart')], ['filter', 'funnel', t('filter')], ['sort', 'arrow-down-a-z', t('sort')], ['freeze', 'snowflake', t('freeze')], ['cf', 'blend', t('cond_format')], ['dv', 'list-checks', t('dv_menu')], ['clear', 'remove-formatting', t('clear_formats')],
+    ['sum', 'sigma', t('functions')], ['chart', 'chart-column', t('insert_chart')], ['image', 'image', t('insert_image')], ['filter', 'funnel', t('filter')], ['sort', 'arrow-down-a-z', t('sort')], ['freeze', 'snowflake', t('freeze')], ['cf', 'blend', t('cond_format')], ['dv', 'list-checks', t('dv_menu')], ['clear', 'remove-formatting', t('clear_formats')],
     ['insRow', 'between-horizontal-start', tn('ins_rows_above', 1)], ['insCol', 'between-vertical-start', tn('ins_cols_left', 1)], ['delRow', 'table-rows-split', tn('del_rows', 1)], ['delCol', 'table-columns-split', tn('del_cols', 1)], ['fmtCells', 'sliders-horizontal', t('format_cells')],
     ['dropdown', 'list-collapse', t('dv_dropdown')], ['checkbox', 'square-check', t('dv_check')], ['guide', 'square-function', t('g_title')], ['comment', 'message-square', t('c_add')], ['find', 'search', t('find')], ['print', 'printer', t('print')], ['pages', 'file-scan', t('page_guides')],
     ['sortAZ', 'arrow-down-a-z', t('sort_az')], ['sortZA', 'arrow-down-z-a', t('sort_za')], ['fitCols', 'wand-sparkles', t('fit_cols')]].filter(([k]) => B[k]);
-  const TB_DEFAULT = ['paint', '|', 'font', 'size', '|', 'bold', 'italic', 'underline', 'strike', 'color', 'fill', '|', 'borders', 'merge', 'ha', 'wrap', '|', 'cur', 'pct', 'dec0', 'dec1', 'nf', '|', 'sum', 'chart', 'filter', 'sort', 'freeze', 'cf', 'dv', '|', 'clear'];
+  const TB_DEFAULT = ['paint', '|', 'font', 'size', '|', 'bold', 'italic', 'underline', 'strike', 'color', 'fill', '|', 'borders', 'merge', 'ha', 'wrap', 'rot', '|', 'cur', 'pct', 'dec0', 'dec1', 'nf', '|', 'sum', 'chart', 'image', 'filter', 'sort', 'freeze', 'cf', 'dv', '|', 'clear'];
   /** The toolbar chosen ('|' a separator): kept with the account (prefs().bars.tools), or the usual one. */
   const tbChosen = () => barPick('tools', TB_DEFAULT, TB_ITEMS(), prefs().tools);
   /** The toolbar laid out in the order of the list (separators and spaces too). */
@@ -1469,39 +1520,111 @@ export async function openSheet(root, pid, opt = {}) {
   // ------------------------------------------------------------------ charts
 
   let chartLayer = null, chartSel = null;
+  // ---- pictures: kept with the workbook on the server (api/?r=img), or inside it when the workbook lives on this device
+  const imgSrc = (im) => (im.i ? `api/?r=img&id=${im.i}` : im.d);
+  /** A picture as a data URL the workbook can keep: as it is when it is small enough, else smaller (2000 px at most, WebP, which keeps what is transparent). */
+  async function shrinkPicture(file, max) {
+    const url = (b) => new Promise((ok, no) => { const r = new FileReader(); r.onload = () => ok(String(r.result)); r.onerror = () => no(r.error); r.readAsDataURL(b); });
+    const bmp = await createImageBitmap(file);
+    if (file.size <= max && /^image\/(png|jpeg|webp|gif)$/.test(file.type) && Math.max(bmp.width, bmp.height) <= 4000) return { url: await url(file), w: bmp.width, h: bmp.height };
+    for (let side = 2000, q = 0.9; ; side = Math.round(side * 0.75), q = Math.max(0.5, q - 0.1)) {
+      const k = Math.min(1, side / Math.max(bmp.width, bmp.height)), c = h('canvas', { width: Math.max(1, Math.round(bmp.width * k)), height: Math.max(1, Math.round(bmp.height * k)) });
+      c.getContext('2d').drawImage(bmp, 0, 0, c.width, c.height);
+      const blob = await new Promise((ok) => c.toBlob(ok, 'image/webp', q)) || await new Promise((ok) => c.toBlob(ok, 'image/jpeg', q));
+      if (blob && (blob.size <= max || side < 200)) return { url: await url(blob), w: bmp.width, h: bmp.height };
+    }
+  }
+  /** Pictures put on the sheet, from the cell in use on (each a little lower and to the right of the one before). */
+  async function addPictures(files, lk = null) { // lk: the link to the object of another app it was drawn from (links.js)
+    if (!editable) return;
+    const g = cur(), list = [...(sh.images || [])];
+    let x = Math.round(grid.x(g.c1) / z()), y = Math.round(grid.y(g.r1) / z());
+    for (const f of files) {
+      if (list.length >= 40) { toast(t('img_many'), 'warning'); break; }
+      const pic = await shrinkPicture(f, isLocal ? 280000 : 2800000), k = Math.min(1, 480 / pic.w);
+      list.push({ id: newId(), ...(isLocal ? { d: pic.url } : { i: (await api('img.upload', { doc: pid, data: pic.url })).id }), x, y, w: Math.max(16, Math.round(pic.w * k)), h: Math.max(16, Math.round(pic.h * k)), ...(lk ? { lk } : {}) });
+      x += 24; y += 24;
+    }
+    chartSel = list.at(-1)?.id || null;
+    change([{ t: 'sheet', id: sh.id, p: { images: list } }]);
+  }
+  /** «Insert media», the window shared by the apps of SavOffice (../../assets/savoffice/media.js): pictures from the device, from SavDrive, a diagram of SavDiagrams. */
+  const pickPictures = () => mediaDialog({ open: 'image', multiple: true, errText, image: { onFiles: async (files, from) => addPictures(files, (await import('../../assets/savoffice/links.js')).linkOf(from)) } });
+  // pictures linked to the object of another app they were drawn from (../../assets/savoffice/links.js): when the workbook
+  // opens and when its window comes back, what changed there is drawn again here and saved (not a step of «Undo»)
+  async function refreshLinks() {
+    if (!editable || !wrap.isConnected) return;
+    const L = await import('../../assets/savoffice/links.js');
+    for (const s of book.sheets) for (const im of [...(s.images || [])]) {
+      try { await refreshOne(s, im, L, false); } catch { /* drawn there and not here, or gone: the picture stays */ }
+    }
+  }
+  // «Refresh object» (the bar of the picture chosen) does the same now for one picture, as a step of «Undo»; it is offered
+  // only while the source can be reached
+  const unreachable = new Set(), linkKey = (l) => l.a + ':' + l.id;
+  const canRefresh = (im) => !!im?.lk && !unreachable.has(linkKey(im.lk));
+  async function refreshOne(s, im, L, force) {
+    const l = L.cleanLink(im.lk);
+    if (!l) return;
+    const now = await L.check(l);
+    if (now === 'gone') { unreachable.add(linkKey(l)); throw Object.assign(new Error('gone'), { code: 'gone' }); }
+    unreachable.delete(linkKey(l));
+    if (now !== 'changed' && !force) return;
+    const p = await L.picture(l), pic = await shrinkPicture(new File([p.blob], 'linked.png', { type: 'image/png' }), isLocal ? 280000 : 2800000);
+    const at = { ...(isLocal ? { d: pic.url } : { i: (await api('img.upload', { doc: pid, data: pic.url })).id }) };
+    change([{ t: 'sheet', id: s.id, p: { images: s.images.map((x) => (x.id === im.id ? { ...x, i: undefined, d: undefined, ...at, h: Math.max(16, Math.round(x.w * (pic.h / pic.w))), lk: { ...l, v: p.v } } : x)) } }], { record: !!force });
+  }
+  async function refreshObject(s, im) {
+    try { await refreshOne(s, im, await import('../../assets/savoffice/links.js'), true); toast(t('obj_done')); }
+    catch (e) { toast(t(e?.code === 'gone' ? 'obj_gone' : 'obj_off'), 'danger'); drawCharts(); }
+  }
+  let stopLinks = null;
+  import('../../assets/savoffice/links.js').then((L) => { if (wrap.isConnected) stopLinks = L.watchLinks(refreshLinks); }).catch(() => {});
+  document.addEventListener('savoffice-world', () => { if (chartLayer?.isConnected) drawCharts(); }); // the map of the world arrived (charts of kind «map»)
   function drawCharts() {
     const p = grid.P.b22;
     if (!chartLayer || chartLayer.parentNode !== p) { chartLayer?.remove(); chartLayer = h('div.charts'); p.append(chartLayer); }
     const dark = document.documentElement.classList.contains('sav-theme-dark') || (matchMedia('(prefers-color-scheme: dark)').matches && !document.documentElement.classList.contains('sav-theme-light'));
     const x0 = grid.x(grid.fc + 1), y0 = grid.y(grid.fr + 1);
-    put(chartLayer, sh.charts.map((ch) => {
+    // the pictures laid over the sheet: moved and resized as the charts are (the same layer, the same handles)
+    const images = (sh.images || []).map((im) => {
+      const el = h('div.chart.simg' + (chartSel === im.id ? '.on' : ''), { style: `left:${im.x * z() - x0}px;top:${im.y * z() - y0}px;width:${im.w * z()}px;height:${im.h * z()}px`, 'data-id': im.id }, h('img', { src: imgSrc(im), alt: '', draggable: 'false' }));
+      if (editable) {
+        el.append(h('i.cgrip'));
+        if (chartSel === im.id) el.append(h('div.cbar', iconBtn('copy', t('duplicate'), () => change([{ t: 'sheet', id: sh.id, p: { images: [...sh.images, { ...im, id: newId(), x: im.x + 24, y: im.y + 24 }] } }]), { size: 'sm' }), canRefresh(im) ? iconBtn('refresh-cw', t('obj_refresh'), () => refreshObject(sh, im), { size: 'sm' }) : null, im.lk ? iconBtn('external-link', t('obj_open', { app: ({ savdiagrams: 'SavDiagrams', savwhiteboard: 'SavWhiteboard', savspreadsheets: 'SavSpreadsheets' })[im.lk.a] || 'SavOffice' }), async () => { const L = await import('../../assets/savoffice/links.js'); if (!L.openSource(im.lk)) toast(t('obj_gone'), 'danger'); }, { size: 'sm' }) : null, im.lk ? iconBtn('unlink', t('obj_detach'), () => { change([{ t: 'sheet', id: sh.id, p: { images: sh.images.map((x) => (x.id === im.id ? { ...x, lk: undefined } : x)) } }]); toast(t('obj_detached')); }, { size: 'sm' }) : null, iconBtn('trash', t('delete'), () => { chartSel = null; change([{ t: 'sheet', id: sh.id, p: { images: sh.images.filter((x) => x.id !== im.id) } }]); }, { size: 'sm' })));
+        chartDrag(el, im, 'images');
+      }
+      return el;
+    });
+    put(chartLayer, [...sh.charts.map((ch) => {
       const data = chartData(ch, (r, c) => eng.value(sh, key(r, c)), (r, c) => shown(r, c)), w = ch.w * z(), hh = ch.h * z();
       const nf = (() => { const g = parseRange(ch.r); return g ? styleAt(sh, g.r1 + 1, g.c2, sh.cells[key(g.r1 + 1, g.c2)]).nf : ''; })();
-      const el = h('div.chart' + (chartSel === ch.id ? '.on' : ''), { style: `left:${ch.x * z() - x0}px;top:${ch.y * z() - y0}px;width:${w}px;height:${hh}px`, 'data-id': ch.id, html: chartSVG(ch, data, ch.w, ch.h, { dark, fmt: nf && !/@/.test(nf) ? (n) => formatValue(n, nf, L).text : null }) });
+      const el = h('div.chart' + (chartSel === ch.id ? '.on' : ''), { style: `left:${ch.x * z() - x0}px;top:${ch.y * z() - y0}px;width:${w}px;height:${hh}px`, 'data-id': ch.id, html: chartSVG(ch, data, ch.w, ch.h, { dark, lang, noCountry: t('map_none'), fmt: nf && !/@/.test(nf) ? (n) => formatValue(n, nf, L).text : null }) });
       if (editable) {
         el.append(h('i.cgrip'));
         if (chartSel === ch.id) el.append(h('div.cbar', iconBtn('pencil', t('edit_chart'), () => chartDialog(ch), { size: 'sm' }), iconBtn('copy', t('duplicate'), () => change([{ t: 'sheet', id: sh.id, p: { charts: [...sh.charts, { ...ch, id: newId(), x: ch.x + 24, y: ch.y + 24 }] } }]), { size: 'sm' }), iconBtn('trash', t('delete'), () => { chartSel = null; change([{ t: 'sheet', id: sh.id, p: { charts: sh.charts.filter((x) => x.id !== ch.id) } }]); }, { size: 'sm' })));
         chartDrag(el, ch);
       }
       return el;
-    }));
+    }), ...images]);
   }
-  function chartDrag(el, ch) {
+  /** k: the list the thing is in ('charts', or 'images': a picture keeps its proportions while it is resized). */
+  function chartDrag(el, ch, k = 'charts') {
     el.addEventListener('pointerdown', (e) => {
       if (e.target.closest('.cbar')) return;
       e.stopPropagation();
       e.preventDefault();
       const resize = e.target.classList.contains('cgrip'), sx = e.clientX, sy = e.clientY, start = { ...ch };
       if (chartSel !== ch.id) { chartSel = ch.id; drawCharts(); }
-      const moveTo = (ev) => { const dx = (ev.clientX - sx) / z(), dy = (ev.clientY - sy) / z(); const n = resize ? { w: Math.max(160, start.w + dx), h: Math.max(120, start.h + dy) } : { x: Math.max(0, start.x + dx), y: Math.max(0, start.y + dy) }; Object.assign(ch, n); const node = chartLayer.querySelector(`[data-id="${ch.id}"]`); if (node) { const x0 = grid.x(grid.fc + 1), y0 = grid.y(grid.fr + 1); Object.assign(node.style, { left: ch.x * z() - x0 + 'px', top: ch.y * z() - y0 + 'px', width: ch.w * z() + 'px', height: ch.h * z() + 'px' }); } };
-      const up = () => { removeEventListener('pointermove', moveTo); removeEventListener('pointerup', up); const moved = start.x !== ch.x || start.y !== ch.y || start.w !== ch.w || start.h !== ch.h; if (moved) { const now = { ...ch }; Object.assign(ch, start); change([{ t: 'sheet', id: sh.id, p: { charts: sh.charts.map((x) => (x.id === ch.id ? { ...now, x: Math.round(now.x), y: Math.round(now.y), w: Math.round(now.w), h: Math.round(now.h) } : x)) } }]); } };
+      const moveTo = (ev) => { const dx = (ev.clientX - sx) / z(), dy = (ev.clientY - sy) / z(); const n = resize ? (k === 'images' ? { w: Math.max(24, start.w + dx), h: (Math.max(24, start.w + dx) * start.h) / start.w } : { w: Math.max(160, start.w + dx), h: Math.max(120, start.h + dy) }) : { x: Math.max(0, start.x + dx), y: Math.max(0, start.y + dy) }; Object.assign(ch, n); const node = chartLayer.querySelector(`[data-id="${ch.id}"]`); if (node) { const x0 = grid.x(grid.fc + 1), y0 = grid.y(grid.fr + 1); Object.assign(node.style, { left: ch.x * z() - x0 + 'px', top: ch.y * z() - y0 + 'px', width: ch.w * z() + 'px', height: ch.h * z() + 'px' }); } };
+      const up = () => { removeEventListener('pointermove', moveTo); removeEventListener('pointerup', up); const moved = start.x !== ch.x || start.y !== ch.y || start.w !== ch.w || start.h !== ch.h; if (moved) { const now = { ...ch }; Object.assign(ch, start); change([{ t: 'sheet', id: sh.id, p: { [k]: sh[k].map((x) => (x.id === ch.id ? { ...now, x: Math.round(now.x), y: Math.round(now.y), w: Math.round(now.w), h: Math.round(now.h) } : x)) } }]); } };
       addEventListener('pointermove', moveTo);
       addEventListener('pointerup', up);
     });
-    el.addEventListener('dblclick', (e) => { e.stopPropagation(); chartDialog(ch); });
+    el.addEventListener('dblclick', (e) => { e.stopPropagation(); if (k === 'charts') chartDialog(ch); });
   }
   wrap.addEventListener('pointerdown', (e) => { if (chartSel && !e.target.closest('.chart')) { chartSel = null; drawCharts(); } });
-  addEventListener('keydown', (e) => { if (chartSel && (e.key === 'Delete' || e.key === 'Backspace') && gridFocused() && editable) { e.preventDefault(); e.stopImmediatePropagation(); const id = chartSel; chartSel = null; change([{ t: 'sheet', id: sh.id, p: { charts: sh.charts.filter((x) => x.id !== id) } }]); } }, true);
+  addEventListener('keydown', (e) => { if (chartSel && (e.key === 'Delete' || e.key === 'Backspace') && gridFocused() && editable) { e.preventDefault(); e.stopImmediatePropagation(); const id = chartSel, k = (sh.images || []).some((x) => x.id === id) ? 'images' : 'charts'; chartSel = null; change([{ t: 'sheet', id: sh.id, p: { [k]: sh[k].filter((x) => x.id !== id) } }]); } }, true);
 
   // ------------------------------------------------------------------ dialogs (dialogs.js)
 
@@ -1672,7 +1795,7 @@ export async function openSheet(root, pid, opt = {}) {
   // ------------------------------------------------------------------ files, print, menu
 
   /** Everything an export needs: the workbook and the values computed. */
-  W.bundle = () => ({ title: W.title, settings: book.settings, sheets: book.sheets, value: (s, k) => eng.value(s, k), text: (s, r, c) => shown(r, c, s), active: sh.id });
+  W.bundle = () => ({ title: W.title, settings: book.settings, sheets: book.sheets, value: (s, k) => eng.value(s, k), text: (s, r, c) => shown(r, c, s), active: sh.id, rowHidden: (s, r) => s === sh && filtered.has(r) /* the rows the filter of the open sheet hides */ });
   const DL = [['xlsx', 'file-spreadsheet', 'Excel (.xlsx)'], ['ods', 'file-spreadsheet', 'OpenDocument (.ods)'], ['xls', 'file-spreadsheet', 'Excel 97–2003 (.xls)'], ['savspr', 'file-box', t('dl_savspr')], ['csv', 'file-text', 'CSV'], ['tsv', 'file-text', 'TSV'], ['html', 'globe', 'HTML'], ['pdf', 'printer', 'PDF']];
   function downloadDialog() {
     if (lim.noDownload) return;
@@ -1693,7 +1816,12 @@ export async function openSheet(root, pid, opt = {}) {
     } finally { n.remove(); }
   }
   async function printSheet() { const { printBook } = await import('./print.js'); printBook(W.bundle(), sh, cur(), () => grid.refresh()); }
-  const toggleGuides = () => { setPagePrefs({ guides: !pagePrefs().guides }); grid.refresh(); refreshTools(); };
+  const toggleGuides = () => {
+    setPagePrefs({ guides: !pagePrefs().guides }); grid.refresh(); refreshTools();
+    // where the first page ends: the guides are often out of sight (a wide table is one page wide, an A4 holds 43 rows and more)
+    const g = grid.pages;
+    if (g) toast(t('page_guides_on', { p: t('paper_' + pagePrefs().paper.toLowerCase()), c: g.cols[0] ? colName(g.cols[0] - 1) : '—', r: g.rows[0] ? g.rows[0] - 1 : '—' }), 'neutral');
+  };
   W.print = printSheet;
   async function toAccount() { const id = await keep({ title: W.title, settings: book.settings, sheets: book.sheets }); await local.remove(pid); toast(t('saved_account'), 'success'); W.close(); location.hash = '#/d/' + id; }
   const reload = () => { W.close(); openSheet(root, pid, opt).then((w) => opt.onReload?.(w)).catch(fail); };
@@ -1716,26 +1844,39 @@ export async function openSheet(root, pid, opt = {}) {
   }
   function moreItems() {
     return [...(mobile() && !S.user ? [['log-in', t('sign_in'), () => { location.hash = '#/signin'; }], '-'] : []),
-      // phones: undo, redo and the copy in SavDrive are here (the title bar has no room for them)
-      ...(mobile() && window.SavOffice?.saveToDrive ? [['cloud-upload', t('save_drive'), () => window.SavOffice.saveToDrive()]] : []),
+      // the copy in SavDrive (a document linked to a file of the drive has the cloud button instead); phones: undo and redo too (the title bar has no room for them)
+      ...((() => { const d = window.SavOffice?.driveItem?.(mobile()); return d ? [['cloud-upload', d.label, d.run], '-'] : []; })()),
       ...(mobile() && editable ? [['undo-2', t('undo'), () => undo()], ['redo-2', t('redo'), () => undo(true)], '-'] : []),
       ['search', t('find'), () => setTab('find', true), { kbd: 'Mod+F' }], editable && !isLocal && data.doc.versions !== false ? ['history', t('history'), () => setTab('history', true)] : null, isOwner && !isLocal ? ['users', t('sheet_perm'), () => permDialog(sh)] : null, editable ? ['settings-2', t('book_settings'), () => W.settingsDialog()] : null, '-',
       mobile() && !lim.noDownload ? ['download', t('download'), () => downloadDialog()] : null, lim.noDownload ? null : ['printer', t('print'), () => printSheet(), { kbd: 'Mod+P' }], ['file-scan', t('page_guides_m', { p: t('paper_' + pagePrefs().paper.toLowerCase()) }), () => toggleGuides(), { check: pagePrefs().guides }], editable ? ['file-up', t('import_into'), () => import('./actions.js').then((a) => a.importInto(W))] : null,
       !isLocal && S.user && !lim.noCopy ? ['copy-plus', t('duplicate'), () => duplicate()] : null, ['link', t('copy_link'), () => copyText(`${location.origin}${location.pathname}#/d/${pid}`, t('link_copied'))], '-',
-      !mobile() && window.SavOffice?.bars ? ['settings-2', window.SavOffice.bars.menuLabel(), () => toolbarDialog()] : null, ['keyboard', t('shortcuts'), () => shortcuts()], !owner && !isLocal ? ['flag', t('report'), () => reportDialog(pid)] : null];
+      !mobile() && window.SavOffice?.bars ? ['settings-2', window.SavOffice.bars.menuLabel(), () => toolbarDialog()] : null, !mobile() && editable && window.SavOffice?.bars?.modeItem ? ((m) => [m.icon, m.label, m.run])(window.SavOffice.bars.modeItem()) : null, ['keyboard', t('shortcuts'), () => shortcuts()], !owner && !isLocal ? ['flag', t('report'), () => reportDialog(pid)] : null];
   }
   zoomEl.addEventListener('change', (e) => { W.zoom = Math.max(0.5, Math.min(2, (+(e.detail?.value ?? zoomEl.value) || 100) / 100)); localStorage.setItem('savspreadsheets-zoom', W.zoom); disp = new Map(); grid.refresh(); drawCharts(); place(); });
 
   // ------------------------------------------------------------------ beginning and end
 
   buildToolbar();
+  // the grouped view of the bars (SavOffice.bars.ribbon): File · Edit · Insert · Format · Data · View · More under the title
+  // bar; «Format» is the toolbar itself, as each person arranged it. The choice of the view is in the ⋮ menu.
+  const rb = (W.ribbon = editable && fmt.isConnected && window.SavOffice?.bars?.ribbon ? window.SavOffice.bars.ribbon({ before: fmt, start: 'format', tabs: [
+    { id: 'file', items: () => [lim.noDownload ? null : ['download', t('download'), () => downloadDialog()], lim.noDownload ? null : ['printer', t('print'), () => printSheet()], ['file-up', t('import_into'), () => import('./actions.js').then((a) => a.importInto(W))], !isLocal && S.user && !lim.noCopy ? ['copy-plus', t('duplicate'), () => duplicate()] : null,
+      ...((() => { const d = window.SavOffice?.driveItem?.(true); return d ? [['cloud-upload', d.label, d.run]] : []; })()), '-', ['settings-2', t('book_settings'), () => W.settingsDialog()], !isLocal && data.doc.versions !== false ? ['history', t('history'), () => setTab('history', true)] : null, ['link', t('copy_link'), () => copyText(`${location.origin}${location.pathname}#/d/${pid}`, t('link_copied'))]] },
+    { id: 'edit', items: () => [['undo-2', t('undo'), () => undo()], ['redo-2', t('redo'), () => undo(true)], '-', ['scissors', t('cut'), () => menuCopy(true)], ['copy', t('copy'), () => menuCopy(false)], ['clipboard-paste', t('paste'), () => W.pasteFrom('')], ['clipboard-type', t('paste_values'), () => W.pasteFrom('values')], ['paintbrush', t('paste_formats'), () => W.pasteFrom('formats')], '-', ['search', t('find'), () => setTab('find', true)]] },
+    { id: 'insert', items: () => [['chart-column', t('insert_chart'), () => chartDialog()], ['image', t('insert_image'), () => pickPictures()], ['sigma', t('f_sum'), () => autosum('SUM')], ['square-function', t('g_title'), () => guide()], W.canComment ? ['message-square', t('c_add'), () => startComment()] : null, '-',
+      ['between-horizontal-start', tn('ins_rows_above', 1), () => insert('r', false)], ['between-vertical-start', tn('ins_cols_left', 1), () => insert('c', false)], ['table-rows-split', tn('del_rows', 1), () => remove('r')], ['table-columns-split', tn('del_cols', 1), () => remove('c')], '-', ['list-collapse', t('dv_dropdown'), () => dvDialog('list')], ['square-check', t('dv_check'), () => dvDialog('check')]] },
+    { id: 'format', node: fmt },
+    { id: 'data', items: () => [['arrow-down-a-z', t('sort_az'), () => sortSel(false)], ['arrow-down-z-a', t('sort_za'), () => sortSel(true)], ['funnel', t('filter'), () => toggleFilter()], '-', ['sliders-horizontal', t('format_cells'), () => formatDialog()], ['remove-formatting', t('clear_formats'), () => clearSel('formats')], ['wand-sparkles', t('fit_cols'), () => B.fitCols?.querySelector?.('sav-button')?.click() ?? B.fitCols?.click?.()]] },
+    { id: 'view', items: () => [['file-scan', t('page_guides'), () => toggleGuides()], '-', ...TABS.map(([k, ic]) => [ic, t('tab_' + k), () => setTab(k, true)])] },
+    { id: 'more', items: () => [['keyboard', t('shortcuts'), () => shortcuts()], '-', ['settings-2', window.SavOffice.bars.menuLabel(), () => toolbarDialog()], ((m) => [m.icon, m.label, m.run])(window.SavOffice.bars.modeItem())] },
+  ] }) : null);
   drawTabs();
   drawRail();
   drawCharts();
   // an address with a cell (#/d/<id>/<sheet>!B7) opens there
   const want = (location.hash.split('/')[3] || '').split('!');
   if (want[1] && book.sheets.some((s) => s.id === want[0])) { switchTo(want[0], true); const p = pos(want[1]); if (p) setSel(p[0], p[1]); }
-  else if (W.sels?.[sh.id]) { const p = W.sels[sh.id]; setSel(p.r, p.c); } // where it was left last time
+  else if (W.sels?.[sh.id]) { const p = W.sels[sh.id]; setSel(p.r, p.c, false, [1, 1]); } // where it was left last time
   W.ready = true;
   selected();
   if (!isLocal && !data.doc.review && !data.doc.deleted) {
@@ -1761,6 +1902,8 @@ export async function openSheet(root, pid, opt = {}) {
     if (saveT) saveLocal();
     if (!isLocal && !data.doc.review && !data.doc.deleted && S.user) offline.put('doc:' + pid, { ...data, doc: { ...W.doc, title: W.title, rev: W.sync?.rev ?? data.doc.rev }, content: { settings: book.settings, sheets: book.sheets }, comments: W.comments || [] });
     W.sync?.flush().finally(() => W.sync.stop());
+    rb?.remove();
+    stopLinks?.();
     grid.destroy();
     ac.remove();
     hint.remove();

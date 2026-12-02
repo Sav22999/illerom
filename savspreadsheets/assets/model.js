@@ -4,6 +4,7 @@
  * formulas when rows, columns or sheets move.
  */
 import { tokenize } from './formula.js';
+import { cleanLink } from '../../assets/savoffice/links.js';
 
 export const MAX_ROWS = 100000, MAX_COLS = 702, MAX_SHEETS = 200, MAX_TEXT = 32000, MAX_FORMULA = 8000;
 export const FONTS = ['sans', 'serif', 'mono', 'round', 'hand', 'narrow'];
@@ -11,8 +12,8 @@ export const FONT_STACK = { sans: 'Inter, system-ui, -apple-system, "Segoe UI", 
 export const BORDER_KINDS = ['thin', 'medium', 'thick', 'dashed', 'dotted', 'double'];
 export const CF_KINDS = ['gt', 'lt', 'ge', 'le', 'eq', 'ne', 'between', 'text', 'empty', 'filled', 'dup', 'top', 'scale', 'bars', 'formula'];
 export const DV_KINDS = ['list', 'number', 'int', 'date', 'text', 'check'];
-export const CHART_KINDS = ['column', 'bar', 'line', 'area', 'pie', 'donut', 'scatter', 'stacked'];
-export const SHEET_PROPS = ['name', 'color', 'hidden', 'grid', 'cols', 'rows', 'freeze', 'merges', 'cf', 'dv', 'charts', 'filter', 'perm', 'protect'];
+export const CHART_KINDS = ['column', 'bar', 'line', 'area', 'pie', 'donut', 'scatter', 'stacked', 'percent', 'combo', 'radar', 'funnel', 'map'];
+export const SHEET_PROPS = ['name', 'color', 'hidden', 'grid', 'cols', 'rows', 'freeze', 'merges', 'cf', 'dv', 'charts', 'images', 'filter', 'perm', 'protect'];
 export const SHEET_ROLES = ['none', 'viewer', 'commenter', 'editor'];
 export const DEF_W = 100, DEF_H = 24;
 
@@ -60,7 +61,7 @@ export function cleanStyle(s) {
   const nf = text(s.nf, 60); if (nf && nf !== 'General') o.nf = nf;
   for (const k of ['bt', 'br', 'bb', 'bl']) { const b = border(s[k]); if (b) o[k] = b; }
   const ind = numIn(s.ind, 0, 10); if (ind) o.ind = Math.trunc(ind);
-  const rot = numIn(s.rot, -90, 90); if (rot) o.rot = Math.trunc(rot);
+  const rot = +s.rot === 180 ? 180 : numIn(s.rot, -90, 90); if (rot) o.rot = Math.trunc(rot); // 180: upside down
   return o;
 }
 export function cleanCell(c) {
@@ -100,6 +101,17 @@ function cleanCf(v) {
   });
 }
 const cleanDv = (v) => (Array.isArray(v) ? v : []).slice(0, 100).filter((x) => x && validRange(x.r) && DV_KINDS.includes(x.k)).map((x) => ({ r: x.r, k: x.k, list: (Array.isArray(x.list) ? x.list : []).slice(0, 200).map((i) => scalar(i, 200)).filter(Boolean), a: scalar(x.a, 60), b: scalar(x.b, 60), strict: !!x.strict, arrow: x.arrow !== false, hover: x.hover !== false, sel: !!x.sel, suggest: x.suggest !== false, tri: !!x.tri }));
+/** The pictures laid over a sheet: {id, i: its id on the server (api/?r=img) | d: a small picture kept inside a workbook of this device, x, y, w, h}. */
+function cleanImages(v) {
+  const seen = new Set();
+  return (Array.isArray(v) ? v : []).slice(0, 40).map((x) => {
+    if (!x || !/^[a-z0-9]{4,12}$/.test(x.id) || seen.has(x.id)) return null;
+    const i = typeof x.i === 'string' && /^[a-f0-9]{24}$/.test(x.i) ? x.i : '', d = !i && typeof x.d === 'string' && x.d.length <= 400000 && /^data:image\/(png|jpeg|webp|gif);base64,[A-Za-z0-9+/=]+$/.test(x.d) ? x.d : '';
+    if (!i && !d) return null;
+    seen.add(x.id);
+    return { id: x.id, ...(i ? { i } : { d }), x: Math.trunc(numIn(x.x, 0, 200000) ?? 0), y: Math.trunc(numIn(x.y, 0, 2000000) ?? 0), w: Math.trunc(numIn(x.w, 16, 4000) ?? 240), h: Math.trunc(numIn(x.h, 16, 4000) ?? 160), ...(cleanLink(x.lk) ? { lk: cleanLink(x.lk) } : {}) };
+  }).filter(Boolean);
+}
 function cleanCharts(v) {
   const seen = new Set();
   return (Array.isArray(v) ? v : []).slice(0, 50).filter((x) => x && /^[a-z0-9]{4,12}$/.test(x.id) && !seen.has(x.id) && seen.add(x.id) && validRange(x.r) && CHART_KINDS.includes(x.k)).map((x) => {
@@ -155,6 +167,7 @@ export function cleanProps(p, only = SHEET_PROPS) {
     else if (k === 'cf') o.cf = cleanCf(v);
     else if (k === 'dv') o.dv = cleanDv(v);
     else if (k === 'charts') o.charts = cleanCharts(v);
+    else if (k === 'images') o.images = cleanImages(v);
     else if (k === 'filter') o.filter = cleanFilter(v);
     else if (k === 'perm') o.perm = cleanPerm(v);
     else if (k === 'protect') o.protect = cleanProtect(v);
@@ -168,7 +181,7 @@ export function cleanCells(m) {
 }
 export function cleanSheet(s, n) {
   s = s && typeof s === 'object' ? s : {};
-  const p = cleanProps({ name: '', color: '', hidden: false, grid: true, cols: {}, rows: {}, freeze: {}, merges: [], cf: [], dv: [], charts: [], filter: null, perm: {}, protect: [], ...s });
+  const p = cleanProps({ name: '', color: '', hidden: false, grid: true, cols: {}, rows: {}, freeze: {}, merges: [], cf: [], dv: [], charts: [], images: [], filter: null, perm: {}, protect: [], ...s });
   if (p.name === 'Sheet') p.name = 'Sheet' + n;
   return { id: /^[a-z0-9]{4,12}$/.test(s.id) ? s.id : newId(), ...p, cells: cleanCells(s.cells) };
 }
@@ -193,7 +206,7 @@ export function normalize(book) {
   const obj = (x) => (x && typeof x === 'object' && !Array.isArray(x) ? x : {});
   for (const s of book.sheets) {
     s.cells = obj(s.cells); s.cols = obj(s.cols); s.rows = obj(s.rows);
-    s.merges ||= []; s.cf ||= []; s.dv ||= []; s.charts ||= []; s.freeze ||= { r: 0, c: 0 }; s.perm = obj(s.perm); s.protect ||= [];
+    s.merges ||= []; s.cf ||= []; s.dv ||= []; s.charts ||= []; s.images ||= []; s.freeze ||= { r: 0, c: 0 }; s.perm = obj(s.perm); s.protect ||= [];
     if (s.filter) s.filter.h = obj(s.filter.h);
     if (s.grid === undefined) s.grid = true;
   }
@@ -391,6 +404,23 @@ export function extent(sh) {
   let r = 0, c = 0;
   for (const k in sh.cells) { const p = pos(k); if (p) { if (p[0] > r) r = p[0]; if (p[1] > c) c = p[1]; } }
   for (const m of sh.merges) { const g = parseRange(m); if (g) { r = Math.max(r, g.r2); c = Math.max(c, g.c2); } }
+  return { r, c };
+}
+/**
+ * The part of a sheet that shows something, for the print and its page guides: the cells with a value or a formula, a
+ * fill or a border, and the merged ones. A cell that only carries a look an empty cell does not show (an alignment, a
+ * font, a number format) does not count: a sheet where everything was aligned once holds a thousand such rows, and
+ * it was printed a quarter of its size with the guides far out of sight.
+ */
+export function shownExtent(sh) {
+  let r = 0, c = 0;
+  for (const k in sh.cells) {
+    const x = sh.cells[k], s = x.s;
+    if (!(x.f || (x.v !== undefined && x.v !== null && x.v !== '') || (s && (s.bg || s.bt || s.br || s.bb || s.bl)))) continue;
+    const p = pos(k);
+    if (p) { if (p[0] > r) r = p[0]; if (p[1] > c) c = p[1]; }
+  }
+  for (const m of sh.merges || []) { const g = parseRange(m); if (g) { r = Math.max(r, g.r2); c = Math.max(c, g.c2); } }
   return { r, c };
 }
 /** The look of a cell: the column's, then the row's, then its own. */

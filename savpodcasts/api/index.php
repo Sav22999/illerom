@@ -229,7 +229,28 @@ function feed_or_404($id): array
 {
     $f = feed_row(id_of($id));
     if (!$f) fail('not_found', 404);
+    // A feed is one row for everybody who follows it, and its number can be guessed. A private feed (the address carries
+    // a name, a password or a key: paid podcasts, feeds of one's own) is given only to who follows it: anybody else
+    // could read that address, and the key in it, by trying the numbers one after the other. A feed nobody follows yet
+    // is the one being added now, by who wrote its address.
+    $u = current_user();
+    if ((int)$f['subs'] > 0 && feed_looks_private((string)$f['url'])
+        && !($u && q('SELECT 1 FROM ' . t('pod_subs') . ' WHERE user_id = ? AND feed_id = ?', [$u['id'], $f['id']])->fetchColumn())
+        && !($u && hash_equals(feed_pass((int)$u['id'], (int)$f['id']), (string)($_COOKIE['podk' . (int)$f['id']] ?? '')))) fail('not_found', 404);
     return $f;
+}
+
+/** The mark given to who opened a feed by writing its address (pod.open): they know it, so they may look at it and follow it. */
+function feed_pass(int $userId, int $feedId): string
+{
+    return substr(hash_hmac('sha256', "feed|$userId|$feedId", hash('sha256', config_value('pass', '') . '|' . config_value('name', '') . '|' . config_value('prefix', ''))), 0, 32);
+}
+
+/** An address with a name or a password, a query, or a long key in its path: a feed that belongs to somebody. */
+function feed_looks_private(string $url): bool
+{
+    $p = parse_url($url) ?: [];
+    return isset($p['user']) || isset($p['pass']) || ($p['query'] ?? '') !== '' || preg_match('~/[A-Za-z0-9_-]{24,}(/|\.|$)~', (string)($p['path'] ?? '')) === 1;
 }
 
 function episode_or_404(int $id): array
@@ -356,7 +377,7 @@ switch ($r) {
         $row = $st->fetch();
         record_attempt('register');
         if (!$row) send_account_link(user_row(new_user($name, $email, password_hash($pw, PASSWORD_DEFAULT), null, ui_lang($b))), ui_lang($b), 'verify');
-        elseif (empty($row['email_verified_at']) && $row['status'] === 'active' && !too_many_attempts('verify_mail', 3, 60)) {
+        elseif (empty($row['email_verified_at']) && $row['status'] === 'active' && !too_many_attempts('verify_mail', 3, 60) && suite_register_again($row, $name, $pw)) {
             record_attempt('verify_mail');
             send_account_link($row, ui_lang($b), 'verify');
         }
@@ -378,7 +399,8 @@ switch ($r) {
             fail('bad_credentials', 401);
         }
         if ($row['status'] !== 'active') fail('disabled', 403);
-        clear_attempts('login');
+        // (the failed attempts of this address stay counted until they expire: clearing them at every sign-in let
+        // anybody start again after one sign-in to an account of their own, and try passwords without end)
         if (password_needs_rehash($row['password_hash'], PASSWORD_DEFAULT)) db()->prepare('UPDATE ' . t('users') . ' SET password_hash = ? WHERE id = ?')->execute([password_hash($pw, PASSWORD_DEFAULT), $row['id']]);
         signed_in((int)$row['id']);
 
@@ -402,6 +424,7 @@ switch ($r) {
             record_attempt('verify');
             fail('token_invalid', 410);
         }
+        suite_first_verify($uid); // sessions opened before the address was confirmed end here
         db()->prepare('UPDATE ' . t('users') . ' SET email_verified_at = COALESCE(email_verified_at, ?) WHERE id = ?')->execute([now_utc(), $uid]);
         db()->prepare('DELETE FROM ' . t('email_tokens') . ' WHERE user_id = ? AND purpose = \'verify\'')->execute([$uid]);
         if (user_row($uid)['status'] !== 'active') fail('disabled', 403);
@@ -594,6 +617,7 @@ switch ($r) {
             if (!(int)$f['subs']) q('DELETE FROM ' . t('pod_feeds') . ' WHERE id = ? AND fetched_at IS NULL AND subs = 0', [$f['id']]);
             fail($err === 'not_feed' ? 'feed_not_podcast' : ($err === 'blocked' || $err === 'bad_url' ? 'feed_bad_url' : 'feed_unreadable'), 422);
         }
+        if (!headers_sent()) setcookie('podk' . (int)$f['id'], feed_pass((int)$u['id'], (int)$f['id']), ['expires' => time() + 86400, 'path' => '/', 'secure' => is_https(), 'httponly' => true, 'samesite' => 'Lax']);
         send_json(['ok' => true, 'id' => (int)$f['id']]);
 
     case 'pod.podcast':

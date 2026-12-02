@@ -9,9 +9,12 @@
  * system gives a file opened from the device (launchQueue: {files: [{getFile}]}), so each app opens it its own way.
  *
  * SavOffice.exporter({key, make}) | exporter(null): an editor says which document is open (key: its id in the app) and
- * how to make its file (make: async () => ({blob, name}), the same file as its own "Download"). A cloud button appears next
- * to the grid of the apps (and in ⌘J): it saves the file into SavDrive, over the file it was opened from (remembered in
- * this browser: localStorage savoffice-drive-links, "<app>:<key>" -> {id, name, href, h}), or as a new file in My drive.
+ * how to make its file (make: async () => ({blob, name}), the same file as its own "Download"). The file can be saved into
+ * SavDrive: over the file it was opened from (remembered in this browser: localStorage savoffice-drive-links,
+ * "<app>:<key>" -> {id, name, href, h}), or as a new file in My drive. A document that comes from SavDrive shows a cloud
+ * button next to the grid of the apps (it says the document is linked, and saves now); any other document has «Save a copy
+ * in SavDrive» in the ⋮ menu of its editor (SavOffice.driveItem()) and in ⌘J: a button always there said nothing about
+ * what it was for.
  * A document linked to a file of SavDrive saves into it on its own (every 30 s, when the tab or window is left, when it closes:
  * only when it changed), and that file opened again from SavDrive opens the same document (href), not a new copy,
  * as long as the file has not changed in SavDrive meanwhile (h: its hash, the times inside the ZIP left out).
@@ -485,7 +488,7 @@ savoffice-apps { display: inline-flex; }
   const links = () => { try { return JSON.parse(localStorage.getItem(LINKS) || '{}') || {}; } catch { return {}; } };
   const setLink = (key, v) => { const l = links(); if (v) l[key] = v; else delete l[key]; try { localStorage.setItem(LINKS, JSON.stringify(l)); } catch { /* private mode */ } };
   const linkKey = () => (exp ? appId + ':' + exp.key : '');
-  let exp = null, pending = null, me = null, busy = false;
+  let exp = null, pending = null, me = null, busy = false, driveOk = null; // driveOk: this account can use SavDrive (null: not asked yet)
   /**
    * What a file holds, as a hash: the files of SavOffice are ZIPs whose entries carry the time they were made, so those
    * times are left out (the same document makes the same hash). '' when the browser cannot hash.
@@ -567,11 +570,12 @@ savoffice-apps { display: inline-flex; }
   addEventListener('blur', () => { if (exp) saveToDrive(true); }); // another tab or window (SavDrive, to look at the file)
   addEventListener('pagehide', () => { if (exp) saveToDrive(true); });
 
-  /** The cloud button next to the grid: only in an editor, and when its document comes from SavDrive or SavDrive is signed in. */
+  /** The cloud button next to the grid: only in an editor whose document comes from a file of SavDrive (it is linked to it). */
   async function paintDrive(el) {
     let b = el.querySelector(':scope > .so-save');
     const link = exp && links()[linkKey()];
-    const show = !!exp && (!!link || !!(await driveMe()));
+    const show = !!exp && !!link;
+    if (exp && driveOk === null) driveMe().then((d) => { driveOk = !!d; });
     if (!show) { b?.remove(); return; }
     if (!b) {
       window.Sav?.registerIcon?.('so-cloud-up', CLOUD);
@@ -601,6 +605,17 @@ savoffice-apps { display: inline-flex; }
       paintAll();
     },
     saveToDrive,
+    /**
+     * For the ⋮ menu of an editor: {label, run} to save the open document into SavDrive, or null. On a small screen always
+     * (small: the bar has no room for the cloud button); elsewhere only for a document that is not linked to a file of the
+     * drive (a linked one has the button). Never when this account cannot use SavDrive.
+     */
+    driveItem(small) {
+      if (!exp) return null;
+      const link = links()[linkKey()], l = it();
+      if (link ? !small : driveOk === false) return null;
+      return { label: link ? (l ? 'Salva in SavDrive' : 'Save in SavDrive') : (l ? 'Salva una copia in SavDrive' : 'Save a copy in SavDrive'), run: () => saveToDrive() };
+    },
     /**
      * SavDrive moved files to its trash (gone) or back: the documents of the apps linked to them in this browser go to
      * the trash of their app too, or come back from it. uids: the files of SavDrive (node.trash / node.restore say which).
@@ -636,6 +651,122 @@ savoffice-apps { display: inline-flex; }
     },
   });
   paintAll();
+
+  // ---------------------------------------------------------------- choosing files of SavDrive from an app
+  /*
+   * SavOffice.pickDrive({kind, ext, multiple, title}) -> Promise<File[]>: a window that walks the drive of this account
+   * (folders, search, recent files) and gives back the chosen files as the device's own picker would ([] when closed).
+   * kind: 'image' | 'video' | 'media' (pictures and videos); ext: ['savspr', …] the file endings wanted. The files are
+   * read from ../savdrive/api/ (same site, the cookie of SavDrive): an app needs nothing but this call.
+   * SavOffice.drivePanel({kind, ext, multiple}, give) -> the same thing as an element, for a tab of a window of the app
+   * («Choose a picture» has a tab for each place pictures come from): give(files) each time some are chosen.
+   */
+  const P_FOLDER = '<path d="M20 20a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.9a2 2 0 0 1-1.69-.9L9.6 3.9A2 2 0 0 0 7.93 3H4a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2Z"/>';
+  const P_FILE = '<path d="M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z"/><path d="M14 2v4a2 2 0 0 0 2 2h4"/>';
+  const P_FILM = '<rect width="18" height="18" x="3" y="3" rx="2"/><path d="M7 3v18"/><path d="M3 7.5h4"/><path d="M3 12h18"/><path d="M3 16.5h4"/><path d="M17 3v18"/><path d="M17 7.5h4"/><path d="M17 16.5h4"/>';
+  const P_CSS = `.so-pick-bar{display:flex;gap:.5rem;align-items:center;flex-wrap:wrap;margin-bottom:.6rem}.so-pick-q{flex:1 1 12rem;min-width:0}
+.so-pick-path{display:flex;gap:.15rem;align-items:center;flex-wrap:wrap;font-size:.85rem;margin-bottom:.5rem;min-height:1.6rem}
+.so-pick-path button{all:unset;cursor:pointer;padding:.15rem .4rem;border-radius:.4rem;color:var(--sav-color-text-muted,#667)}.so-pick-path button:hover,.so-pick-path button:focus-visible{background:var(--sav-color-surface-2,rgba(128,128,128,.14));color:inherit}.so-pick-path button:last-child{color:inherit;font-weight:600}
+.so-pick-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(7rem,1fr));gap:.5rem;min-height:14rem;max-height:min(52vh,26rem);overflow:auto;align-content:start;padding:2px}
+.so-pick-t{all:unset;box-sizing:border-box;cursor:pointer;display:flex;flex-direction:column;gap:.3rem;padding:.4rem;border-radius:.7rem;border:1px solid var(--sav-color-border,rgba(128,128,128,.25));min-width:0;position:relative}
+.so-pick-t:hover,.so-pick-t:focus-visible{border-color:var(--sav-color-primary,#36c)}.so-pick-t[aria-pressed=true]{border-color:var(--sav-color-primary,#36c);box-shadow:0 0 0 2px var(--sav-color-primary,#36c) inset}
+.so-pick-t.busy{opacity:.5;pointer-events:none}.so-pick-i{aspect-ratio:4/3;border-radius:.45rem;background:var(--sav-color-surface-2,rgba(128,128,128,.12));display:grid;place-items:center;overflow:hidden;font-size:1.6rem;color:var(--sav-color-text-muted,#667)}
+.so-pick-i img{width:100%;height:100%;object-fit:cover;display:block}.so-pick-n{font-size:.78rem;line-height:1.25;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.so-pick-msg{grid-column:1/-1;align-self:center;text-align:center;color:var(--sav-color-text-muted,#667);padding:2rem 1rem;line-height:1.5}.so-pick-msg a{color:var(--sav-color-primary,#36c)}`;
+  function drivePanel(opt = {}, give) {
+    const l = it(), T = (a, b) => (l ? a : b);
+    const exts = (opt.ext || []).map((x) => String(x).toLowerCase());
+    const ending = (name) => ((/\.([^.]+)$/.exec(name || '') || [])[1] || '').toLowerCase();
+    const wanted = (n) => (opt.kind === 'image' ? /^image\//.test(n.mime || '') : opt.kind === 'video' ? /^video\//.test(n.mime || '') : opt.kind === 'media' ? /^(image|video)\//.test(n.mime || '') : true) && (!exts.length || exts.includes(ending(n.name)));
+    {
+      if (!document.getElementById('so-pick-css')) document.head.append(Object.assign(document.createElement('style'), { id: 'so-pick-css', textContent: P_CSS }));
+      for (const [k, v] of [['so-folder', P_FOLDER], ['so-file', P_FILE], ['so-film', P_FILM]]) window.Sav?.registerIcon?.(k, v);
+      const chosen = new Map();
+      let where = 'root', seq = 0, timer = 0, csrfOk = false;
+      const q = el('sav-input', { type: 'search', size: 'sm', clearable: '', placeholder: T('Cerca in SavDrive…', 'Search SavDrive…'), autocomplete: 'off', class: 'so-pick-q', 'aria-label': T('Cerca in SavDrive', 'Search SavDrive') });
+      const recent = el('sav-button', { size: 'sm', appearance: 'outline', variant: 'neutral' }, T('Recenti', 'Recent'));
+      const crumbs = el('div', { class: 'so-pick-path' }), grid = el('div', { class: 'so-pick-grid' });
+      const ok = el('sav-button', { size: 'sm', variant: 'primary', appearance: 'solid' }, T('Inserisci', 'Insert'));
+      const box = el('div', { class: 'so-pick-panel' }, el('div', { class: 'so-pick-bar' }, q, recent, opt.multiple ? ok : null), crumbs, grid);
+      const msg = (...kids) => { grid.replaceChildren(el('p', { class: 'so-pick-msg' }, ...kids)); };
+      const paintOk = () => { ok.disabled = !chosen.size; ok.textContent = T('Inserisci', 'Insert') + (chosen.size ? ' (' + chosen.size + ')' : ''); };
+      const read = async (n) => {
+        const r = await fetch(api('file.get') + '&inline=1&id=' + encodeURIComponent(n.id), { credentials: 'same-origin', cache: 'no-store' });
+        if (!r.ok) throw new Error('not found');
+        return new File([await r.blob()], n.name, { type: n.mime || r.headers.get('Content-Type') || '' });
+      };
+      const done = async (list, tile) => {
+        tile?.classList.add('busy'); ok.loading = true;
+        try { const files = await Promise.all(list.map(read)); chosen.clear(); paintOk(); for (const x of grid.querySelectorAll('[aria-pressed=true]')) x.setAttribute('aria-pressed', 'false'); give(files); }
+        catch { say(T('Il file di SavDrive non si è aperto.', 'The SavDrive file did not open.'), 'danger'); }
+        finally { tile?.classList.remove('busy'); ok.loading = false; }
+      };
+      const thumbs = async (ids, mine) => {
+        for (let round = 0; ids.length && round < 6 && mine === seq; round++) {
+          const d2 = await fetch(api('file.thumbs') + '&ids=' + ids.slice(0, 40).join(','), { credentials: 'same-origin' }).then((r) => r.json()).catch(() => null);
+          if (!d2 || mine !== seq) return;
+          for (const [id, b64] of Object.entries(d2.thumbs || {})) { const box = b64 && grid.querySelector('[data-id="' + id + '"] .so-pick-i'); if (box) box.replaceChildren(el('img', { src: 'data:image/jpeg;base64,' + b64, alt: '', loading: 'lazy' })); }
+          ids = [...ids.slice(40), ...(d2.later || [])];
+          if (d2.later?.length) await new Promise((r) => setTimeout(r, 700));
+        }
+      };
+      const tileOf = (n) => {
+        const folder = n.kind === 'folder', pic = /^image\//.test(n.mime || '');
+        const b = el('button', { type: 'button', class: 'so-pick-t', 'data-id': n.id, title: n.name }, el('span', { class: 'so-pick-i' }, el('sav-icon', { name: folder ? 'so-folder' : /^video\//.test(n.mime || '') ? 'so-film' : 'so-file' })), el('span', { class: 'so-pick-n' }, n.name));
+        if (!folder && opt.multiple) b.setAttribute('aria-pressed', chosen.has(n.id) ? 'true' : 'false');
+        b.addEventListener('click', () => {
+          if (folder) { q.value = ''; load(n.id); return; }
+          if (!opt.multiple) { done([n], b); return; }
+          if (chosen.has(n.id)) chosen.delete(n.id); else chosen.set(n.id, n);
+          b.setAttribute('aria-pressed', chosen.has(n.id) ? 'true' : 'false'); paintOk();
+        });
+        return [b, pic];
+      };
+      async function load(place, find = '') {
+        const mine = ++seq; where = place;
+        recent.setAttribute('appearance', place === 'recent' && !find ? 'solid' : 'outline');
+        msg(el('sav-spinner', {}));
+        const me2 = csrfOk || await driveMe(true);
+        if (mine !== seq) return;
+        if (!me2) { crumbs.replaceChildren(); msg(T('Per scegliere i tuoi file accedi a ', 'To choose your files sign in to '), el('a', { href: new URL('savdrive/', root()).href, target: '_blank', rel: 'noopener' }, 'SavDrive'), T(' (si apre in un’altra scheda), poi riprova.', ' (it opens in another tab), then try again.')); return; }
+        csrfOk = true;
+        const d2 = await fetch(api('drive.list') + (find ? '&q=' + encodeURIComponent(find) : '&in=' + encodeURIComponent(place)), { credentials: 'same-origin', cache: 'no-store' }).then((r) => r.json()).catch(() => null);
+        if (mine !== seq) return;
+        if (!d2?.ok) { msg(T('SavDrive non risponde: riprova tra poco.', 'SavDrive does not answer: try again in a moment.')); return; }
+        const home = el('button', { type: 'button' }, T('Il mio drive', 'My drive'));
+        home.addEventListener('click', () => { q.value = ''; load('root'); });
+        crumbs.replaceChildren(home, ...(find ? [el('span', {}, '›'), el('button', { type: 'button' }, T('Risultati per «', 'Results for “') + find + T('»', '”'))] : place === 'recent' ? [el('span', {}, '›'), el('button', { type: 'button' }, T('Recenti', 'Recent'))] : (d2.path || []).flatMap((p) => { const b = el('button', { type: 'button' }, p.name); b.addEventListener('click', () => { q.value = ''; load(p.id); }); return [el('span', {}, '›'), b]; })));
+        const items = (d2.items || []).filter((n) => !n.trashed && (n.kind === 'folder' ? !find && place !== 'recent' : wanted(n)));
+        if (!items.length) { msg(find ? T('Nessun file adatto con questo nome.', 'No suitable file with this name.') : T('Qui non ci sono file adatti.', 'There are no suitable files here.')); return; }
+        const pics = [];
+        grid.replaceChildren(...items.map((n) => { const [b, pic] = tileOf(n); if (pic) pics.push(n.id); return b; }));
+        thumbs(pics, mine);
+      }
+      const search = () => { clearTimeout(timer); timer = setTimeout(() => { const v = String(q.value || '').trim(); load(v ? where : (where === 'recent' ? 'recent' : where), v); }, 250); };
+      q.addEventListener('input', search);
+      q.addEventListener('sav-clear', () => setTimeout(search));
+      recent.addEventListener('click', () => { q.value = ''; load(where === 'recent' ? 'root' : 'recent'); });
+      ok.addEventListener('click', () => { if (chosen.size && !ok.loading) done([...chosen.values()]); });
+      paintOk();
+      load('root');
+      box.stop = () => { seq++; clearTimeout(timer); }; // the window it was in is closed
+      return box;
+    }
+  }
+  function pickDrive(opt = {}) {
+    return new Promise((res) => {
+      let out = [];
+      const d = el('sav-dialog', { class: 'so-pick', label: opt.title || (it() ? 'Scegli da SavDrive' : 'Choose from SavDrive'), style: '--width:min(46rem, calc(100vw - 2rem))', 'sheet-on-mobile': '' });
+      const panel = drivePanel(opt, (files) => { out = files; d.hide(); });
+      d.append(panel);
+      d.addEventListener('sav-after-hide', (e) => { if (e.target !== d) return; panel.stop(); d.remove(); res(out); });
+      document.body.append(d);
+      customElements.whenDefined('sav-dialog').then(() => d.show());
+    });
+  }
+  /** The words of the button that opens it: driveLabel() «From SavDrive», driveLabel('image' | 'video' | 'sheet'). */
+  const driveLabel = (what) => { const l = it(); return what === 'image' ? (l ? 'Immagine da SavDrive' : 'Picture from SavDrive') : what === 'video' ? (l ? 'Video da SavDrive' : 'Video from SavDrive') : what === 'sheet' ? (l ? 'Foglio da SavDrive' : 'Sheet from SavDrive') : (l ? 'Da SavDrive' : 'From SavDrive'); };
+  window.SavOffice = Object.assign(window.SavOffice || {}, { pickDrive, drivePanel, driveLabel });
 
   // ---------------------------------------------------------------- without a connection
   // The service worker gives back the last answers of the API (../assets/savoffice/offline-sw.js) and says so: a note at the
@@ -999,6 +1130,8 @@ savoffice-apps { display: inline-flex; }
     add_sep: ['Separator', 'Separatore'], add_gap: ['Fixed space', 'Spazio fisso'], add_flex: ['Adaptive space', 'Spazio adattivo'], add: ['Add', 'Aggiungi'],
     flex_t: ['It takes the room left: what follows goes to the end of the bar.', 'Prende lo spazio libero: quello che segue va in fondo alla barra.'],
     reset: ['Reset', 'Ripristina'], cancel: ['Cancel', 'Annulla'], save: ['Save', 'Salva'],
+    tab_file: ['File', 'File'], tab_edit: ['Edit', 'Modifica'], tab_insert: ['Insert', 'Inserisci'], tab_format: ['Format', 'Formato'], tab_view: ['View', 'Visualizza'], tab_data: ['Data', 'Dati'], tab_more: ['More', 'Altro'],
+    to_grouped: ['Bars: grouped view (File, Edit, Insert…)', 'Barre: vista raggruppata (File, Modifica, Inserisci…)'], to_classic: ['Bars: classic view', 'Barre: vista classica'], tabs_l: ['Groups of tools', 'Gruppi di strumenti'],
   };
   const w = (k) => W[k][it() ? 1 : 0];
   const SPECIAL = { '|': 'sep', _: 'gap', '~': 'flex' };
@@ -1095,7 +1228,72 @@ savoffice-apps { display: inline-flex; }
     customElements.whenDefined('sav-dialog').then(() => d.show());
     return d;
   }
-  window.SavOffice = Object.assign(window.SavOffice || {}, { bars: { dialog, pick, layout, attach, at, name: (id) => w('bar_' + id), menuLabel: () => w('title') } });
+
+  // ---------------------------------------------------------------- the grouped view of the bars
+  /*
+   * Two ways of seeing the bars of an editor, the same choice for every app of the suite in this browser (localStorage
+   * savoffice-bars-mode): «classic» (the bars where each app has them) and «grouped»: one strip under the title bar with
+   * the tabs File · Edit · Insert · Format · View · More, each showing its tools. A tab holds a bar the app already has
+   * (node: it moves into the strip while its tab is open and goes back to its place in the classic view) or a list of
+   * actions (items: () => [[icon, label, run, {disabled}] | '-']), drawn as buttons with their names.
+   *   SavOffice.bars.ribbon({ before: el, tabs: [{id, label?, node} | {id, label?, items}], start: id }) -> { apply(), show(id), refresh(), remove() }
+   *     before: the strip is put right before this element; ids with a name of their own: file, edit, insert, format, view, data, more
+   *   SavOffice.bars.mode() -> 'classic' | 'grouped'; setMode(m); modeItem() -> {icon, label, run} for the ⋮ menu of the app
+   * Small screens keep the classic view (their bars are already short, and the tools live in the bottom bar).
+   */
+  const MODE = 'savoffice-bars-mode', ribbons = new Set();
+  const RB_CSS = `.so-rb{display:flex;flex-direction:column;background:var(--sav-color-surface,#fff);border-bottom:1px solid var(--sav-color-border,rgba(128,128,128,.25));min-width:0}.so-rb[hidden]{display:none}
+.so-rb-tabs{display:flex;gap:.1rem;padding:.2rem .6rem 0;overflow-x:auto;scrollbar-width:none}.so-rb-tabs button{all:unset;cursor:pointer;padding:.28rem .8rem;font-size:.84rem;white-space:nowrap;border-radius:.5rem .5rem 0 0;color:var(--sav-color-text-muted,#667);border-bottom:2px solid transparent}
+.so-rb-tabs button:hover,.so-rb-tabs button:focus-visible{color:inherit;background:var(--sav-color-surface-2,rgba(128,128,128,.12))}.so-rb-tabs button[aria-selected=true]{color:inherit;font-weight:600;border-bottom-color:var(--sav-color-primary,#36c)}
+.so-rb-body{display:flex;align-items:center;gap:.15rem;padding:.25rem .6rem;min-height:2.6rem;overflow-x:auto;scrollbar-width:thin;min-width:0}.so-rb-body>*{flex:none}.so-rb-body>.so-rb-node{flex:1 1 auto;min-width:0;border:0!important;padding-left:0!important;padding-right:0!important;background:none!important;box-shadow:none!important;position:static!important}`;
+  const mode = () => { try { return localStorage.getItem(MODE) === 'grouped' ? 'grouped' : 'classic'; } catch { return 'classic'; } };
+  function setMode(m) { try { localStorage.setItem(MODE, m === 'grouped' ? 'grouped' : 'classic'); } catch { /* private mode: for this page only */ } for (const r of ribbons) r.apply(m === 'grouped' ? 'grouped' : 'classic'); }
+  const modeItem = () => ({ icon: 'so-rb', label: w(mode() === 'grouped' ? 'to_classic' : 'to_grouped'), run: () => setMode(mode() === 'grouped' ? 'classic' : 'grouped') });
+  function ribbon({ before, tabs, start }) {
+    if (!document.getElementById('so-rb-css')) document.head.append(el('style', { id: 'so-rb-css' }, RB_CSS));
+    window.Sav?.registerIcon?.('so-rb', '<rect width="18" height="18" x="3" y="3" rx="2"/><path d="M3 9h18"/><path d="M9 3v6"/><path d="M15 3v6"/>');
+    tabs = tabs.filter(Boolean);
+    const head = el('div', { class: 'so-rb-tabs', role: 'tablist', 'aria-label': w('tabs_l') }), body = el('div', { class: 'so-rb-body', role: 'toolbar' }), keep = el('div', { hidden: true });
+    const root = el('div', { class: 'so-rb', hidden: true }, head, body, keep);
+    before.parentNode.insertBefore(root, before);
+    const homes = new Map(); // a bar of the app -> where it lives in the classic view
+    for (const t of tabs) if (t.node) homes.set(t.node, { parent: t.node.parentNode, next: t.node.nextSibling });
+    let cur = tabs.some((t) => t.id === start) ? start : tabs[0].id, forced = null, busy = false;
+    const small = matchMedia('(max-width: 760px)');
+    const on = () => (forced || mode()) === 'grouped' && !small.matches;
+    const home = (n) => { const h = homes.get(n); n.classList.remove('so-rb-node'); if (h.parent && n.parentNode !== h.parent) h.parent.insertBefore(n, h.next && h.next.parentNode === h.parent ? h.next : null); };
+    const buttons = (list) => (list || []).filter(Boolean).map((x) => {
+      if (x === '-') return el('i', { class: 'so-sep', style: 'width:1px;background:var(--sav-color-border,rgba(128,128,128,.3));margin:0 .3rem' });
+      if (x instanceof Node) return x;
+      const [icon, label, run, o] = x, b = el('sav-button', { size: 'sm', appearance: 'ghost', variant: o?.danger ? 'danger' : 'neutral', icon: icon || null, disabled: o?.disabled || null, title: label }, label);
+      b.addEventListener('click', () => { const r = run?.(); if (r?.catch) r.catch(() => {}); });
+      return b;
+    });
+    function apply(m) {
+      if (m) forced = null;
+      busy = true;
+      const grouped = on();
+      root.hidden = !grouped;
+      document.documentElement.classList.toggle('so-bars-grouped', grouped);
+      if (!grouped) { for (const n of homes.keys()) home(n); body.replaceChildren(); busy = false; return; }
+      const t = tabs.find((x) => x.id === cur) || tabs[0];
+      head.replaceChildren(...tabs.map((x) => { const b = el('button', { type: 'button', role: 'tab', 'aria-selected': x === t ? 'true' : 'false' }, x.label || w('tab_' + x.id)); b.addEventListener('click', () => show(x.id)); return b; }));
+      for (const n of homes.keys()) if (n !== t.node) { n.classList.remove('so-rb-node'); keep.append(n); }
+      if (t.node) { t.node.classList.add('so-rb-node'); body.replaceChildren(t.node); } else body.replaceChildren(...buttons(t.items?.()));
+      busy = false;
+    }
+    function show(id) { cur = id; apply(); }
+    // the app laid its bars out again and put one back in its place: into the strip again
+    const mo = new MutationObserver(() => { if (!busy && on() && [...homes].some(([n, h]) => n.parentNode === h.parent)) apply(); });
+    for (const p of new Set([...homes.values()].map((h) => h.parent).filter(Boolean))) mo.observe(p, { childList: true });
+    const again = () => apply();
+    small.addEventListener?.('change', again);
+    const api = { apply, show, refresh: () => { if (on() && !(tabs.find((x) => x.id === cur) || tabs[0]).node) apply(); }, el: root, remove() { mo.disconnect(); small.removeEventListener?.('change', again); for (const n of homes.keys()) if (n.isConnected || homes.get(n).parent?.isConnected) home(n); root.remove(); ribbons.delete(api); document.documentElement.classList.remove('so-bars-grouped'); } };
+    ribbons.add(api);
+    apply();
+    return api;
+  }
+  window.SavOffice = Object.assign(window.SavOffice || {}, { bars: { dialog, pick, layout, attach, at, name: (id) => w('bar_' + id), menuLabel: () => w('title'), ribbon, mode, setMode, modeItem } });
 })();
 
 /*
@@ -1116,7 +1314,7 @@ savoffice-apps { display: inline-flex; }
   const it = () => (document.documentElement.lang || navigator.language || 'en').startsWith('it');
   const W = {
     open_link: ['Open the link', 'Apri il collegamento'], new_tab: ['Open in a new tab', 'Apri in una nuova scheda'], copy_link: ['Copy the address', 'Copia l’indirizzo'],
-    open_image: ['Open the picture in a new tab', 'Apri l’immagine in una nuova scheda'], copy: ['Copy', 'Copia'], cut: ['Cut', 'Taglia'], paste: ['Paste', 'Incolla'], select_all: ['Select all', 'Seleziona tutto'],
+    open_image: ['Open the picture in a new tab', 'Apri l’immagine in una nuova scheda'], copy: ['Copy', 'Copia'], cut: ['Cut', 'Taglia'], paste: ['Paste', 'Incolla'], copy_plain: ['Copy without formatting', 'Copia senza formattazione'], paste_plain: ['Paste without formatting', 'Incolla senza formattazione'], select_all: ['Select all', 'Seleziona tutto'],
     customize: ['Customise bar', 'Personalizza barra'], undo: ['Undo', 'Annulla'], redo: ['Redo', 'Ripeti'], palette: ['Search a command', 'Cerca un comando'], back: ['Back', 'Indietro'], reload: ['Reload the page', 'Ricarica la pagina'],
   };
   const w = (k) => W[k][it() ? 1 : 0];
@@ -1140,6 +1338,64 @@ savoffice-apps { display: inline-flex; }
 
   const editable = (t) => t.closest?.('input:not([type=checkbox]):not([type=radio]):not([type=button]), textarea, [contenteditable=""], [contenteditable="true"], sav-input, sav-textarea');
   const fieldOf = (t) => { const e = editable(t); if (!e) return null; return e.localName === 'sav-input' || e.localName === 'sav-textarea' ? e.shadowRoot?.querySelector('input, textarea') || e : e; };
+  /**
+   * What is selected in a text field when the menu opens, kept until an item is chosen: by then the field may have lost it
+   * (on phones and tablets the menu is a sheet, which takes the focus; some browsers drop the selection at the click), and
+   * cut, copy and paste did nothing. put() gives the focus and the selection back.
+   */
+  function grab(field) {
+    let a = null, b = null;
+    try { a = field.selectionStart; b = field.selectionEnd; } catch { /* a field without a selection to read (email, number) */ }
+    if (typeof a === 'number' && typeof b === 'number') return { text: String(field.value ?? '').slice(a, b), put() { field.focus({ preventScroll: true }); try { field.setSelectionRange(a, b); } catch { /* as above */ } } };
+    const s = getSelection(), r = s && s.rangeCount && field.contains(s.anchorNode) ? s.getRangeAt(0).cloneRange() : null;
+    return { text: r ? String(s) : '', put() { field.focus({ preventScroll: true }); if (r && r.startContainer.isConnected && r.endContainer.isConnected) { const x = getSelection(); x.removeAllRanges(); x.addRange(r); } } };
+  }
+  const keysNote = (k) => window.Sav?.toast?.((it() ? 'Il browser non ha lasciato usare gli appunti da qui: premi ' : 'The browser did not allow the clipboard from here: press ') + (IS_MAC ? '⌘' : 'Ctrl+') + k + '.', { variant: 'neutral', placement: 'bottom-start' });
+  /** Cut or copy from the menu: the browser's own command on the selection put back (the app's handlers run, the format is kept); if it is refused, the text through the Clipboard API. */
+  async function copyOut(g, cut) {
+    g.put();
+    let done = false;
+    try { done = document.execCommand(cut ? 'cut' : 'copy'); } catch { /* refused */ }
+    if (done || !g.text) return;
+    window.SavOffice?.clipboard?.keep({ text: g.text }); // no copy event on this way: kept by the page all the same, for «Paste» of the menus
+    try { await navigator.clipboard.writeText(g.text); g.put(); if (cut) document.execCommand('delete'); } catch { keysNote(cut ? 'X' : 'C'); }
+  }
+  /** Paste from the menu: the clipboard is read (the browser may ask), then written where the selection was. */
+  async function pasteIn(g) {
+    g.put();
+    const c = await window.SavOffice.clipboard.read({ plain: true });
+    g.put();
+    if (c) { document.execCommand('insertText', false, c.text); return; }
+    let done = false;
+    try { done = document.execCommand('paste'); } catch { /* refused */ }
+    if (!done) keysNote('V');
+  }
+  /**
+   * Paste with its format, in a text that has one (contenteditable): what the clipboard holds is handed to the field as a
+   * paste of the keys would be, so the app's own handler cleans it as usual; the plain text when nobody handles it.
+   */
+  async function pasteRich(g, field) {
+    g.put();
+    const c = await window.SavOffice.clipboard.read();
+    g.put();
+    if (!c) { let done = false; try { done = document.execCommand('paste'); } catch { /* refused */ } if (!done) keysNote('V'); return; }
+    let handled = false;
+    try {
+      const dt = new DataTransfer();
+      if (c.html) dt.setData('text/html', c.html);
+      dt.setData('text/plain', c.text);
+      const ev = new ClipboardEvent('paste', { clipboardData: dt, bubbles: true, cancelable: true, composed: true });
+      // Firefox makes the event with an empty clipboard of its own (what was given is dropped): the app pasted the words
+      // alone, without their format. There the data is put on the event itself
+      if (ev.clipboardData?.getData('text/plain') !== c.text) try { Object.defineProperty(ev, 'clipboardData', { value: dt }); } catch { /* read-only: the words below */ }
+      // a browser that makes the event without what it carries: the app would «paste» nothing, so the words go in below
+      if (ev.clipboardData && ev.clipboardData.getData('text/plain') === c.text) {
+        const a = getSelection()?.anchorNode, at = (a && (a.nodeType === 1 ? a : a.parentElement)) || field;
+        handled = !(field.contains(at) ? at : field).dispatchEvent(ev);
+      }
+    } catch { /* a browser that cannot make the event */ }
+    if (!handled && c.text) document.execCommand('insertText', false, c.text);
+  }
   function items(target, e, o = {}) {
     const out = [];
     for (const fn of extra) { try { const x = fn(target, e); if (x?.length) out.push(...x, '-'); } catch { /* an app's items, not this menu */ } }
@@ -1169,10 +1425,11 @@ savoffice-apps { display: inline-flex; }
     else if (link) out.push(['so-link', w('copy_link'), () => navigator.clipboard?.writeText(link.href)], '-');
     if (img && img.src && !img.src.startsWith('data:')) out.push(['so-image', w('open_image'), () => window.open(img.src, '_blank', 'noopener')], '-');
     if (field) {
-      const has = (field.selectionEnd ?? 0) > (field.selectionStart ?? 0) || !!sel;
+      const g = grab(field), has = !!g.text || !!sel;
       out.push(['so-undo-2', w('undo'), () => { field.focus(); document.execCommand('undo'); }], ['so-redo-2', w('redo'), () => { field.focus(); document.execCommand('redo'); }], '-',
-        ['so-scissors', w('cut'), () => { field.focus(); document.execCommand('cut'); }, { disabled: !has }], ['so-copy', w('copy'), () => { field.focus(); document.execCommand('copy'); }, { disabled: !has }],
-        ['so-clipboard-paste', w('paste'), async () => { field.focus(); try { const tx = await navigator.clipboard.readText(); document.execCommand('insertText', false, tx); } catch { document.execCommand('paste'); } }],
+        ['so-scissors', w('cut'), () => copyOut(g, true), { disabled: !has }], ['so-copy', w('copy'), () => copyOut(g, false), { disabled: !has }],
+        // a text with a format (contenteditable): with it, or the words alone
+        ...(field.isContentEditable ? [['so-copy', w('copy_plain'), async () => { try { await navigator.clipboard.writeText(g.text); } catch { keysNote('C'); } }, { disabled: !g.text }], ['so-clipboard-paste', w('paste'), () => pasteRich(g, field)], ['so-clipboard-paste', w('paste_plain'), () => pasteIn(g)]] : [['so-clipboard-paste', w('paste'), () => pasteIn(g)]]),
         ['so-text-select', w('select_all'), () => { field.focus(); field.select ? field.select() : document.execCommand('selectAll'); }], '-');
     } else if (sel.trim()) out.push(['so-copy', w('copy'), () => navigator.clipboard?.writeText(sel)], '-');
     if (o.general !== false) {
@@ -1244,6 +1501,32 @@ savoffice-apps { display: inline-flex; }
     if (!e.__savContext || e.isTrusted) { viaClick = e; setTimeout(() => { if (viaClick === e) viaClick = null; }, 0); }
   }, true);
   addEventListener('pointerdown', (e) => { lastTouch = e.pointerType === 'touch'; lastDown = e.composedPath()[0] instanceof Element ? e.composedPath()[0] : null; mount(); }, true);
+  // Firefox leaves the caret and the selection where they were at a right click in a text with a format: the menu's paste
+  // went over the words selected before (often the ones just copied), not where the person clicked. As Chrome and Safari do,
+  // a right click outside the selection puts the caret there first (on a Mac, on a word: the word, as there). Before the
+  // menus of the apps, which read the selection.
+  addEventListener('contextmenu', (e) => {
+    if (!e.isTrusted || e.shiftKey || e.button !== 2) return;
+    const t = e.composedPath()[0] instanceof Element ? e.composedPath()[0] : e.target;
+    const host = t.closest?.('[contenteditable=""], [contenteditable="true"]');
+    if (!host || t.closest('[contenteditable="false"], figure, hr, img, video, svg, canvas, .sel, .csel, .toc, .pb')) return;
+    const s = getSelection();
+    if (s.rangeCount) for (const q of s.getRangeAt(0).getClientRects()) if (e.clientX >= q.left - 1 && e.clientX <= q.right + 1 && e.clientY >= q.top - 1 && e.clientY <= q.bottom + 1) return;
+    const c = document.caretPositionFromPoint?.(e.clientX, e.clientY), r = c ? null : document.caretRangeFromPoint?.(e.clientX, e.clientY);
+    const [node, off] = c ? [c.offsetNode, c.offset] : r ? [r.startContainer, r.startOffset] : [];
+    if (!node || !host.contains(node)) return;
+    if (s.rangeCount && s.isCollapsed && s.anchorNode === node && s.anchorOffset === off) return;
+    s.collapse(node, off);
+    if (IS_MAC && node.nodeType === 3) {
+      const w = /[\p{L}\p{N}_]/u, v = node.data;
+      if (w.test(v[off - 1] || '') || w.test(v[off] || '')) {
+        let a = off, b = off;
+        while (a > 0 && w.test(v[a - 1])) a--;
+        while (b < v.length && w.test(v[b])) b++;
+        if (b > a) s.setBaseAndExtent(node, a, node, b);
+      }
+    }
+  }, true);
   // a text field: the menu leaves it to the browser, but here it is the app's too (cut, copy, paste, select all, and what the
   // app adds); the focus and the selection stay in the field
   addEventListener('contextmenu', (e) => {
@@ -1368,4 +1651,125 @@ savoffice-apps { display: inline-flex; }
   }
 
   window.SavOffice = Object.assign(window.SavOffice || {}, { bottomNav, actionSheet, railMore });
+})();
+
+/*
+ * SavOffice.clipboard — what was last copied or cut in this tab, kept by the page itself. A browser lets a page WRITE the
+ * clipboard at a click, but reading it is another matter: a permission refused once (Chrome), a small «Paste» bubble to
+ * press each time (Safari, Firefox), never in some embedded pages. «Paste» of a menu then did nothing but say «use the
+ * keys». With this copy the menus paste what was copied in SavOffice even when the system clipboard cannot be read (the
+ * keys and the system clipboard, when it can be read, stay the first choice: what was copied in another program is there).
+ *   SavOffice.clipboard.kept() -> {html, text, at} | null   (two hours at most; the tab only: sessionStorage)
+ *   SavOffice.clipboard.keep({html, text})                  for a copy made without a copy event
+ *   SavOffice.clipboard.read({plain}) -> Promise<{html, text, files, own} | null>   what «Paste» of a menu pastes
+ */
+(() => {
+  if (window.SavOffice?.clipboard) return;
+  const KEY = 'savoffice-clip', LIFE = 2 * 3600e3;
+  let mem = null;
+  // fresh: what was kept is still what the system clipboard holds. Nothing else can have written it while this page kept
+  // the focus, so «Paste» of a menu uses it without asking the browser to read the clipboard: that read means a
+  // permission (Chrome), a «Paste» bubble to press (Safari, Firefox) or HTML given back rebuilt, and the paste waited or
+  // lost its format. When the window or the tab is left, the person may copy elsewhere: then the clipboard is read.
+  let fresh = false;
+  addEventListener('blur', () => { fresh = false; });
+  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') fresh = false; });
+  function keep(d) {
+    const html = String(d?.html || '').slice(0, 2e6), text = String(d?.text || '').slice(0, 1e6);
+    if (!html && !text) return;
+    mem = { html, text, at: Date.now() };
+    fresh = true;
+    try { sessionStorage.setItem(KEY, JSON.stringify(mem)); } catch { /* too large, or no storage: kept for this page */ }
+  }
+  function kept() {
+    let s = null;
+    try { s = JSON.parse(sessionStorage.getItem(KEY) || 'null'); } catch { /* nothing kept */ }
+    const k = s && (!mem || s.at > mem.at) ? s : mem;
+    return k && Date.now() - k.at < LIFE && (k.html || k.text) ? k : null;
+  }
+  // What the app puts in the clipboard during a copy is noted while it writes it (setData): reading it back afterwards
+  // (getData) gives nothing in Safari and in the web views of the Mac, and the page kept only the bare words of the
+  // selection: «Paste» of the menu then pasted them without their format, while ⌘V (the system's clipboard) was right.
+  let writing = null;
+  if (window.DataTransfer?.prototype?.setData) {
+    const sd = DataTransfer.prototype.setData;
+    DataTransfer.prototype.setData = function (type, value) {
+      if (writing && writing.dt === this) writing[String(type).toLowerCase()] = String(value ?? '');
+      return sd.call(this, type, value);
+    };
+  }
+  const done = (e, w) => {
+    if (w.kept) return;
+    w.kept = true;
+    let html = w['text/html'] || '', text = w['text/plain'] || '';
+    if (!html && !text) try { html = e.clipboardData?.getData('text/html') || ''; text = e.clipboardData?.getData('text/plain') || ''; } catch { /* a clipboard that cannot be looked at */ }
+    // a copy the browser makes by itself (nothing written by the app): the selection
+    if (!html && !text) {
+      const f = e.composedPath?.()[0];
+      if (f && /^(INPUT|TEXTAREA)$/.test(f.tagName) && typeof f.selectionStart === 'number') { if (f.type !== 'password') text = f.value.slice(f.selectionStart, f.selectionEnd); }
+      else { const sel = getSelection(); if (sel && sel.rangeCount && !sel.isCollapsed) { text = String(sel); const box = document.createElement('div'); box.append(sel.getRangeAt(0).cloneContents()); html = box.innerHTML; } }
+    }
+    keep({ html, text });
+  };
+  // first (capture): the writing is watched; last (bubbling, or a moment later when a handler stopped the event): it is kept
+  const start = (e) => { const w = (writing = { dt: e.clipboardData }); setTimeout(() => { if (writing === w) writing = null; done(e, w); }, 0); };
+  const on = (e) => { const w = writing; if (!w || w.dt !== e.clipboardData) return; writing = null; done(e, w); };
+  addEventListener('copy', start, true);
+  addEventListener('cut', start, true);
+  addEventListener('copy', on);
+  // what the apps write to the clipboard themselves (a link, «Copy without formatting», cells…) is kept too: otherwise
+  // «Paste» would paste the copy before it
+  const C = navigator.clipboard;
+  if (C?.writeText) { const wt = C.writeText.bind(C); C.writeText = (t) => { keep({ text: String(t ?? '') }); return wt(t); }; }
+  if (C?.write) {
+    const w = C.write.bind(C);
+    C.write = (items) => {
+      const p = w(items); // first: some browsers allow the write only right after the click
+      (async () => { let html = '', text = ''; for (const it of items || []) { try { if (it.types.includes('text/html')) html ||= await (await it.getType('text/html')).text(); if (it.types.includes('text/plain')) text ||= await (await it.getType('text/plain')).text(); } catch { /* a format that cannot be read */ } } keep({ html, text }); })();
+      return p;
+    };
+  }
+  addEventListener('cut', on);
+  /**
+   * What «Paste» of a menu pastes: {html, text, files, own} or null when there is nothing. One way after the other, so
+   * that «Paste» works wherever «Paste without formatting» does:
+   *   1. the clipboard with its formats (clipboard.read: text with its look, pictures); some browsers refuse this one and
+   *      still give the words;
+   *   2. the words of the clipboard (clipboard.readText);
+   *   3. what was last copied in SavOffice in this tab (own: true).
+   * When the clipboard gave only the words and they are the ones kept here, the look kept here goes with them.
+   * plain: only the words are wanted (the first way is skipped).
+   */
+  async function read({ plain = false } = {}) {
+    const k0 = kept();
+    if (fresh && k0) return { html: plain ? '' : k0.html, text: k0.text, files: [], own: true }; // the copy of this page is the clipboard: no need to read it
+    let html = '', text = '', got = false;
+    const files = [];
+    if (!plain && navigator.clipboard?.read) {
+      try {
+        // the HTML as it was written (Chrome 120+, Electron): the usual read gives it back «sanitized», rebuilt with the
+        // default look of a blank page (Times, black, every style inline), and the format of the copy was lost on the way
+        let list = null;
+        try { list = await navigator.clipboard.read({ unsanitized: ['text/html'] }); } catch { list = await navigator.clipboard.read(); }
+        for (const it of list) {
+          for (const type of it.types) {
+            try {
+              if (type === 'text/html' && !html) html = await (await it.getType(type)).text();
+              else if (type === 'text/plain' && !text) text = await (await it.getType(type)).text();
+              else if (type.startsWith('image/')) files.push(new File([await it.getType(type)], 'image.' + type.split('/')[1].replace(/\W.*/, ''), { type }));
+            } catch { /* one format that cannot be read: the others */ }
+          }
+        }
+        got = !!(html || text || files.length);
+      } catch { /* refused, or not there: the words */ }
+    }
+    if (!got && navigator.clipboard?.readText) { try { text = await navigator.clipboard.readText(); got = !!text; } catch { /* refused too */ } }
+    const k = kept();
+    if (!got) return k ? { html: plain ? '' : k.html, text: k.text, files: [], own: true } : null;
+    // copied in SavOffice (the same words): its own HTML, exactly what the keys would paste, whatever the browser gave back
+    const same = (a, b) => String(a || '').replace(/\s+/g, ' ').trim() === String(b || '').replace(/\s+/g, ' ').trim();
+    if (!plain && k?.html && same(k.text, text)) html = k.html;
+    return { html: plain ? '' : html, text, files: plain ? [] : files, own: false };
+  }
+  window.SavOffice = Object.assign(window.SavOffice || {}, { clipboard: { keep, kept, read } });
 })();

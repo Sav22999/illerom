@@ -30,6 +30,143 @@ function sheet(name, rows, o = {}) {
   return { id: newId(), name, cells, cols, rows: rws, merges: o.merges || [], freeze: o.freeze || { r: 0, c: 0 }, grid: o.grid !== false, cf: o.cf || [], dv: o.dv || [], charts: (o.charts || []).map((c) => ({ id: newId(), legend: true, head: true, rows: false, title: '', ...c })), filter: o.filter || null, hidden: false, color: o.color || '' };
 }
 
+/**
+ * Planning an event with guests, in separate sheets that read each other: the guests (one row per invitation: a family
+ * counts as its people), the summary (who comes, who has not answered, beds, parking, allergies, by group), the menus
+ * (how many chose each), the proposals of venues and caterers, the beds, the tables, the schedule, the things to do,
+ * the budget. kind: 'event' | 'wedding' | 'graduation' | 'dinner' — the same workbook with the sheets and the columns
+ * that kind needs.
+ */
+function planner(kind) {
+  return (L, lang, cur) => {
+    const M = { nf: currencyFormat(cur, lang) }, D = { nf: dateFormat(lang) }, N = { ha: 'r' }, HR = { ...H, ha: 'r' }, HC = { ...H, ha: 'c' }, BIG = { b: 1, fz: 14, c: G, ha: 'r' };
+    const wed = kind === 'wedding', din = kind === 'dinner', grad = kind === 'graduation', R1 = 5, R2 = 204; // rows of the lists
+    const nm = { sum: L('Summary', 'Riepilogo'), g: L('Guests', 'Invitati'), menu: L('Menu', 'Menu'), prop: L('Proposals', 'Proposte'), beds: L('Beds', 'Alloggi'), tables: L('Tables', 'Tavoli'), plan: L('Schedule', 'Programma'), todo: L('Tasks', 'Compiti'), bud: L('Budget', 'Budget'), shop: L('Shopping', 'Spesa') };
+    const yes = L('Confirmed', 'Confermato'), wait = L('Waiting', 'In attesa'), no = L('Not coming', 'Non viene');
+    const groups = wed ? [L('Bride', 'Sposa'), L('Groom', 'Sposo'), L('Friends', 'Amici'), L('Colleagues', 'Colleghi')] : grad ? [L('Family', 'Famiglia'), L('Relatives', 'Parenti'), L('University', 'Università'), L('Friends', 'Amici')] : din ? [L('Family', 'Famiglia'), L('Friends', 'Amici')] : [L('Family', 'Famiglia'), L('Friends', 'Amici'), L('Colleagues', 'Colleghi'), L('Other', 'Altri')];
+    const menus = din ? [L('For everyone', 'Per tutti'), L('Vegetarian', 'Vegetariano'), L('Gluten free', 'Senza glutine')] : [L('Meat', 'Carne'), L('Fish', 'Pesce'), L('Vegetarian', 'Vegetariano'), L('Gluten free', 'Senza glutine'), ...(wed ? [L('Children', 'Bambini')] : [])];
+    const rooms = din ? [] : [L('Aunt’s house', 'Casa della zia'), 'Hotel Centrale', 'B&B La Corte'];
+    const title = { event: L('Event planning', 'Organizzazione evento'), wedding: L('Wedding planning', 'Organizzazione matrimonio'), graduation: L('Graduation party', 'Festa di laurea'), dinner: L('Dinner planning', 'Organizzazione cena') }[kind];
+    const when = { event: toSerial(2027, 5, 22), wedding: toSerial(2027, 6, 19), graduation: toSerial(2027, 3, 20), dinner: toSerial(2027, 1, 30) }[kind];
+
+    // ---- the guests: the columns this kind of event needs, each with its letter
+    const cols = [['name', L('Invitation', 'Invito'), 200, H], ['group', L('Group', 'Gruppo'), 120, H], ['n', L('People', 'Persone'), 98, HR], ...(wed ? [['kids', L('Children', 'Bambini'), 98, HR]] : []),
+      ['ans', L('Answer', 'Risposta'), 124, H], ['come', L('Coming', 'Vengono'), 102, HR], ...(din ? [] : [['bed', L('Beds', 'Posti letto'), 116, HR], ['room', L('Sleeps at', 'Alloggio'), 130, H], ['car', L('Parking', 'Posti auto'), 112, HR]]),
+      ['diet', L('Allergies, intolerances', 'Allergie, intolleranze'), 190, H], ['menu', L('Menu', 'Menu'), 120, H], ...(wed ? [['table', L('Table', 'Tavolo'), 96, HR]] : []), ...(din ? [['brings', L('Brings', 'Porta'), 150, H]] : []),
+      ['contact', L('Contact', 'Contatto'), 150, H], ['notes', L('Notes', 'Note'), 220, H]];
+    const C = Object.fromEntries(cols.map((c, i) => [c[0], colName(i + 1)])), last = colName(cols.length);
+    const rng = (k, sheetName) => `${sheetName ? sheetName + '!' : ''}$${C[k]}$${R1}:$${C[k]}$${R2}`, GR = (k) => rng(k, nm.g);
+    const sample = [
+      { name: L('Aunt’s family', 'Famiglia zia'), group: groups[0], n: 5, kids: 2, ans: yes, bed: 5, room: rooms[0], car: 2, diet: L('1 coeliac', '1 celiaco'), menu: menus[0], table: 1, notes: L('They arrive the evening before', 'Arrivano la sera prima') },
+      { name: L('Cousin + girlfriend', 'Cugino + fidanzata'), group: groups[0], n: 2, ans: yes, bed: 2, room: rooms[1], car: 1, menu: menus[1], table: 1, brings: L('Dessert', 'Il dolce') },
+      { name: L('Grandparents', 'Nonni'), group: groups[0], n: 2, ans: yes, bed: 2, room: rooms[0], menu: menus[0], table: 2, diet: L('No salt', 'Senza sale') },
+      { name: 'Marta Bianchi', group: groups.at(-1), n: 1, ans: wait, car: 1, menu: menus[2], table: 3, contact: 'marta@example.com' },
+      { name: L('Luca and Sara', 'Luca e Sara'), group: groups.at(-1), n: 2, ans: yes, car: 1, diet: L('Lactose', 'Lattosio'), menu: menus[1], table: 3, brings: L('Wine', 'Il vino') },
+      { name: L('Rossi family', 'Famiglia Rossi'), group: groups[Math.min(2, groups.length - 1)], n: 4, kids: 2, ans: no, notes: L('Abroad that week', 'All’estero quella settimana') },
+      { name: L('Prof. Verdi', 'Prof. Verdi'), group: groups[Math.min(2, groups.length - 1)], n: 1, ans: wait, menu: menus[0], table: 4 },
+      { name: L('Giulia + 1', 'Giulia + 1'), group: groups.at(-1), n: 2, ans: yes, bed: 2, room: rooms[2], car: 1, menu: menus[2], table: 4 },
+    ];
+    const gRows = [[[nm.g, TITLE]], ['', [L('One row per invitation: a family counts as its people. «Coming» fills in by itself when the answer is «' + yes + '» (type over it if only some come).', 'Una riga per invito: una famiglia conta per le sue persone. «Vengono» si compila da solo quando la risposta è «' + yes + '» (scrivici sopra se viene solo qualcuno).'), SUB]], [], cols.map((c) => [c[1], c[3]])];
+    for (let i = 0; i < 100; i++) {
+      const r = R1 + i, x = sample[i] || {};
+      gRows.push(cols.map(([k]) => (k === 'come' ? [`=IF($${C.name}${r}="","",IF($${C.ans}${r}="${yes}",$${C.n}${r},0))`, N] : x[k] === undefined || x[k] === null ? '' : typeof x[k] === 'number' ? [x[k], N] : x[k])));
+    }
+    const whole = `A${R1}:${last}${R2}`;
+    const guests = sheet(nm.g, gRows, { w: cols.map((c) => c[2]), h: { 1: 36 }, freeze: { r: 4, c: 1 }, filter: { r: `A4:${last}${R1 + sample.length - 1}`, h: {} }, color: G,
+      dv: [{ r: `${C.group}${R1}:${C.group}${R2}`, k: 'list', list: groups, a: '', b: '', strict: false }, { r: `${C.ans}${R1}:${C.ans}${R2}`, k: 'list', list: [yes, wait, no], a: '', b: '', strict: true },
+        { r: `${C.menu}${R1}:${C.menu}${R2}`, k: 'list', list: menus, a: '', b: '', strict: false }, ...(din ? [] : [{ r: `${C.room}${R1}:${C.room}${R2}`, k: 'list', list: rooms, a: '', b: '', strict: false }])],
+      cf: [{ r: whole, k: 'formula', a: `$${C.ans}${R1}="${no}"`, b: '', s: { c: '#9aa29d' } }, { r: `${C.ans}${R1}:${C.ans}${R2}`, k: 'eq', a: yes, b: '', s: { bg: '#d3f3d8', b: 1 } }, { r: `${C.ans}${R1}:${C.ans}${R2}`, k: 'eq', a: wait, b: '', s: { bg: '#fff3a3' } },
+        { r: `${C.diet}${R1}:${C.diet}${R2}`, k: 'formula', a: `$${C.diet}${R1}<>""`, b: '', s: { c: '#b3261e', b: 1 } }] });
+
+    // ---- the menus: what is served, what it costs, how many of who comes chose each
+    const dishes = din
+      ? [[menus[0], L('Bruschette', 'Bruschette'), L('Lasagne', 'Lasagne'), L('Roast with potatoes', 'Arrosto con patate'), L('Tiramisù', 'Tiramisù'), 14], [menus[1], L('Bruschette', 'Bruschette'), L('Vegetable lasagne', 'Lasagne di verdure'), L('Aubergine parmigiana', 'Parmigiana di melanzane'), L('Tiramisù', 'Tiramisù'), 12], [menus[2], L('Grilled vegetables', 'Verdure grigliate'), L('Risotto', 'Risotto'), L('Roast with potatoes', 'Arrosto con patate'), L('Fruit salad', 'Macedonia'), 14]]
+      : [[menus[0], L('Cold cuts and cheese', 'Salumi e formaggi'), L('Tagliatelle with ragù', 'Tagliatelle al ragù'), L('Roast veal', 'Arrosto di vitello'), L('Cake', 'Torta'), 45], [menus[1], L('Seafood salad', 'Insalata di mare'), L('Seafood risotto', 'Risotto ai frutti di mare'), L('Sea bass', 'Branzino al forno'), L('Cake', 'Torta'), 55],
+        [menus[2], L('Vegetable flan', 'Sformato di verdure'), L('Ravioli with butter and sage', 'Ravioli burro e salvia'), L('Aubergine parmigiana', 'Parmigiana di melanzane'), L('Cake', 'Torta'), 40], [menus[3], L('Cold cuts', 'Salumi'), L('Gluten-free pasta', 'Pasta senza glutine'), L('Roast veal', 'Arrosto di vitello'), L('Gluten-free cake', 'Torta senza glutine'), 48], ...(wed ? [[menus[4], L('Ham', 'Prosciutto'), L('Pasta with tomato', 'Pasta al pomodoro'), L('Cutlet and chips', 'Cotoletta e patatine'), L('Ice cream', 'Gelato'), 20]] : [])];
+    const mEnd = R1 + dishes.length - 1;
+    const mRows = [[[nm.menu, TITLE]], [[L('«People» counts who is coming and chose that menu in the sheet «' + nm.g + '».', '«Persone» conta chi viene e ha scelto quel menu nella scheda «' + nm.g + '».'), SUB]], [],
+      [[L('Menu', 'Menu'), H], [L('Starter', 'Antipasto'), H], [L('First course', 'Primo'), H], [L('Main course', 'Secondo'), H], [L('Dessert', 'Dolce'), H], [L('Price per person', 'Prezzo a persona'), HR], [L('People', 'Persone'), HR], [L('Total', 'Totale'), HR]],
+      ...dishes.map((d, i) => [[d[0], { b: 1 }], d[1], d[2], d[3], d[4], [d[5], M], [`=SUMIF(${GR('menu')},A${R1 + i},${GR('come')})`, N], [`=F${R1 + i}*G${R1 + i}`, M]]),
+      [[L('Total', 'Totale'), TOT], ['', TOT], ['', TOT], ['', TOT], ['', TOT], ['', TOT], [`=SUM(G${R1}:G${mEnd})`, { ...TOT, ha: 'r' }], [`=SUM(H${R1}:H${mEnd})`, { ...TOT, ...M }]], [],
+      [[L('Coming without a menu yet', 'Vengono ma senza menu scelto'), SUB], '', '', '', '', '', [`=SUM(${GR('come')})-G${mEnd + 1}`, { b: 1, ha: 'r' }]]];
+    const menu = sheet(nm.menu, mRows, { w: [140, 180, 200, 200, 160, 130, 90, 120], h: { 1: 36 }, freeze: { r: 4, c: 1 }, color: '#b7791f', cf: [{ r: `G${mEnd + 3}`, k: 'gt', a: '0', b: '', s: { c: '#b3261e' } }] });
+
+    // ---- the proposals: venues, caterers, what each asks, which one is taken
+    const props = din ? [[L('At home', 'A casa'), L('We cook', 'Cuciniamo noi'), 14, L('Everything', 'Tutto'), 5], [L('Trattoria Da Gino', 'Trattoria Da Gino'), L('Fixed menu', 'Menu fisso'), 32, L('Drinks included', 'Bevande incluse'), 4], [L('Take-away pizza', 'Pizza da asporto'), L('Pizza and dessert', 'Pizza e dolce'), 15, L('Delivery', 'Consegna'), 3]]
+      : [[L('Villa dei Tigli', 'Villa dei Tigli'), L('Garden, buffet and served', 'Giardino, buffet e servito'), 68, L('Room, staff, cake', 'Sala, personale, torta'), 5], [L('Ristorante Il Castello', 'Ristorante Il Castello'), L('Served menu', 'Menu servito'), 55, L('Drinks included', 'Bevande incluse'), 4], [L('Agriturismo La Quercia', 'Agriturismo La Quercia'), L('Local menu', 'Menu tipico'), 42, L('Parking, garden', 'Parcheggio, giardino'), 4], [L('Catering Buongusto', 'Catering Buongusto'), L('Buffet at home', 'Buffet a domicilio'), 30, L('Set-up, no drinks', 'Allestimento, senza bevande'), 3]];
+    const pEnd = R1 + props.length - 1;
+    const pRows = [[[nm.prop, TITLE]], [[L('Compare who offers what: «For who comes» multiplies the price by the people confirmed so far. Tick the one you take.', 'Confronta chi offre cosa: «Per chi viene» moltiplica il prezzo per le persone confermate finora. Spunta quella che scegli.'), SUB]], [],
+      [[L('Taken', 'Scelta'), HC], [L('Who', 'Chi'), H], [L('Proposal', 'Proposta'), H], [L('Price per person', 'Prezzo a persona'), HR], [L('For who comes', 'Per chi viene'), HR], [L('Includes', 'Comprende'), H], [L('Rating (1–5)', 'Voto (1–5)'), HR], [L('Notes', 'Note'), H]],
+      ...props.map((x, i) => [i === 0, [x[0], { b: 1 }], x[1], [x[2], M], [`=D${R1 + i}*SUM(${GR('come')})`, M], x[3], [x[4], N], ''])];
+    const prop = sheet(nm.prop, pRows, { w: [76, 190, 210, 130, 130, 220, 100, 240], h: { 1: 36 }, freeze: { r: 4, c: 2 }, color: '#0f5f8f', dv: [{ r: `A${R1}:A60`, k: 'check', list: [], a: '', b: '', strict: false }, { r: `G${R1}:G60`, k: 'int', list: [], a: '1', b: '5', strict: false }],
+      cf: [{ r: `A${R1}:H60`, k: 'formula', a: `$A${R1}=TRUE`, b: '', s: { bg: GL, b: 1 } }] });
+
+    // ---- where people sleep, and the tables
+    const beds = din ? null : sheet(nm.beds, [[[nm.beds, TITLE]], [[L('«Given» adds up the beds of the guests whose «Sleeps at» is this place.', '«Assegnati» somma i posti letto degli invitati che hanno questo alloggio.'), SUB]], [],
+      [[L('Place', 'Alloggio'), H], [L('Address', 'Indirizzo'), H], [L('Beds', 'Posti letto'), HR], [L('Given', 'Assegnati'), HR], [L('Free', 'Liberi'), HR], [L('Per night', 'A notte'), HR], [L('Nights', 'Notti'), HR], [L('Total', 'Totale'), HR], [L('Notes', 'Note'), H]],
+      ...rooms.map((x, i) => [[x, { b: 1 }], '', [[8, 6, 4][i], N], [`=SUMIF(${GR('room')},A${R1 + i},${GR('bed')})`, N], [`=C${R1 + i}-D${R1 + i}`, N], [[0, 90, 70][i], M], [1, N], [`=F${R1 + i}*G${R1 + i}`, M], '']),
+      [[L('Total', 'Totale'), TOT], ['', TOT], [`=SUM(C${R1}:C${R1 + rooms.length - 1})`, { ...TOT, ha: 'r' }], [`=SUM(D${R1}:D${R1 + rooms.length - 1})`, { ...TOT, ha: 'r' }], [`=SUM(E${R1}:E${R1 + rooms.length - 1})`, { ...TOT, ha: 'r' }], ['', TOT], ['', TOT], [`=SUM(H${R1}:H${R1 + rooms.length - 1})`, { ...TOT, ...M }]], [],
+      [[L('Beds asked with no place yet', 'Posti letto chiesti e non ancora assegnati'), SUB], '', '', [`=SUM(${GR('bed')})-D${R1 + rooms.length}`, { b: 1, ha: 'r' }]]],
+      { w: [180, 220, 100, 100, 90, 100, 80, 110, 240], h: { 1: 36 }, freeze: { r: 4, c: 1 }, color: '#5b4cf0', cf: [{ r: `E${R1}:E60`, k: 'lt', a: '0', b: '', s: { c: '#b3261e', b: 1, bg: '#fdecea' } }, { r: `D${R1 + rooms.length + 2}`, k: 'gt', a: '0', b: '', s: { c: '#b3261e' } }] });
+    const tables = wed ? sheet(nm.tables, [[[nm.tables, TITLE]], [[L('«Seated» adds up who comes at that table (the column «Table» of the guests).', '«Seduti» somma chi viene a quel tavolo (colonna «Tavolo» degli invitati).'), SUB]], [],
+      [[L('Table', 'Tavolo'), HR], [L('Name', 'Nome'), H], [L('Seats', 'Posti'), HR], [L('Seated', 'Seduti'), HR], [L('Free', 'Liberi'), HR], [L('Notes', 'Note'), H]],
+      ...[L('Bride’s family', 'Famiglia sposa'), L('Groom’s family', 'Famiglia sposo'), L('Friends', 'Amici'), L('Colleagues', 'Colleghi'), '', ''].map((x, i) => [[i + 1, N], x, [8, N], [`=SUMIF(${GR('table')},A${R1 + i},${GR('come')})`, N], [`=C${R1 + i}-D${R1 + i}`, N], ''])],
+      { w: [80, 200, 80, 80, 80, 260], h: { 1: 36 }, freeze: { r: 4, c: 0 }, color: '#a1328c', cf: [{ r: `E${R1}:E60`, k: 'lt', a: '0', b: '', s: { c: '#b3261e', b: 1, bg: '#fdecea' } }] }) : null;
+
+    // ---- the day, hour by hour; the things to do; the money
+    const steps = wed ? [['10:30', L('Hair and make-up', 'Trucco e parrucco')], ['15:30', L('Guests arrive', 'Arrivo degli invitati')], ['16:00', L('Ceremony', 'Cerimonia')], ['17:30', L('Photos and aperitif', 'Foto e aperitivo')], ['19:30', L('Dinner', 'Cena')], ['22:30', L('Cake, then dancing', 'Torta, poi si balla')]]
+      : grad ? [['09:30', L('Thesis defence', 'Discussione della tesi')], ['11:30', L('Proclamation and photos', 'Proclamazione e foto')], ['13:00', L('Lunch', 'Pranzo')], ['16:00', L('Cake and toast', 'Torta e brindisi')], ['21:00', L('Party with friends', 'Festa con gli amici')]]
+        : din ? [['17:00', L('Start cooking', 'Si comincia a cucinare')], ['19:30', L('Set the table', 'Apparecchiare')], ['20:00', L('Guests arrive, aperitif', 'Arrivo degli invitati, aperitivo')], ['20:45', L('Dinner', 'Cena')], ['22:30', L('Dessert and coffee', 'Dolce e caffè')]]
+          : [['09:00', L('Set-up', 'Allestimento')], ['10:30', L('Guests arrive', 'Arrivo degli invitati')], ['11:00', L('Opening', 'Apertura')], ['13:00', L('Lunch', 'Pranzo')], ['15:00', L('Main moment', 'Momento principale')], ['18:00', L('Goodbyes', 'Saluti')]];
+    const plan = sheet(nm.plan, [[[nm.plan, TITLE]], [], [], [[L('Time', 'Ora'), H], [L('What', 'Cosa'), H], [L('Where', 'Dove'), H], [L('Who takes care', 'Chi se ne occupa'), H], [L('Notes', 'Note'), H]], ...steps.map((x) => [[x[0], { b: 1 }], x[1], '', '', ''])], { w: [80, 260, 180, 180, 260], h: { 1: 36 }, freeze: { r: 4, c: 0 }, color: '#d85a30' });
+    const jobs = wed ? [L('Book the venue', 'Prenotare la location'), L('Send the invitations', 'Mandare le partecipazioni'), L('Choose the menu', 'Scegliere il menu'), L('Flowers and photographer', 'Fiori e fotografo'), L('Wedding rings', 'Fedi'), L('Seating plan', 'Disposizione dei tavoli'), L('Favours', 'Bomboniere')]
+      : grad ? [L('Book the restaurant', 'Prenotare il ristorante'), L('Invite relatives and friends', 'Invitare parenti e amici'), L('Find beds for who comes from far', 'Trovare i posti letto per chi viene da lontano'), L('Order the cake', 'Ordinare la torta'), L('Laurel wreath and favours', 'Corona d’alloro e confetti'), L('Print the thesis', 'Stampare la tesi')]
+        : din ? [L('Invite everyone', 'Invitare tutti'), L('Ask about allergies', 'Chiedere allergie e intolleranze'), L('Decide the menu', 'Decidere il menu'), L('Do the shopping', 'Fare la spesa'), L('Wine and drinks', 'Vino e bevande')]
+          : [L('Book the place', 'Prenotare il posto'), L('Send the invitations', 'Mandare gli inviti'), L('Choose the menu', 'Scegliere il menu'), L('Beds and parking', 'Posti letto e parcheggi'), L('Music and photos', 'Musica e foto'), L('Confirm the numbers to the caterer', 'Confermare i numeri al catering')];
+    const todo = sheet(nm.todo, [[[nm.todo, TITLE]], [[L('Done', 'Fatte'), SUB], [`=COUNTIF(A${R1}:A104,TRUE)&" / "&COUNTA(B${R1}:B104)`, { b: 1, c: G }]], [],
+      [[L('Done', 'Fatto'), HC], [L('What', 'Cosa'), H], [L('By', 'Entro il'), H], [L('Days left', 'Giorni'), HR], [L('Who', 'Chi'), H], [L('Notes', 'Note'), H]],
+      ...jobs.map((x, i) => [i === 0, x, [when - 90 + i * 12, D], [`=IF(OR(A${R1 + i}=TRUE,C${R1 + i}=""),"",C${R1 + i}-TODAY())`, N], '', ''])],
+      { w: [70, 300, 110, 80, 150, 260], h: { 1: 36 }, freeze: { r: 4, c: 0 }, color: '#1d4e89', dv: [{ r: `A${R1}:A104`, k: 'check', list: [], a: '', b: '', strict: false }], cf: [{ r: `B${R1}:F104`, k: 'formula', a: `$A${R1}=TRUE`, b: '', s: { c: '#9aa29d', k: 1 } }, { r: `D${R1}:D104`, k: 'lt', a: '0', b: '', s: { bg: '#ffc9c9' } }] });
+    const costs = wed ? [[L('Venue and catering', 'Location e catering'), 6800], [L('Dress and suit', 'Abiti'), 2500], [L('Photographer', 'Fotografo'), 1500], [L('Flowers', 'Fiori'), 700], [L('Music', 'Musica'), 800], [L('Rings', 'Fedi'), 900], [L('Invitations and favours', 'Partecipazioni e bomboniere'), 600]]
+      : grad ? [[L('Restaurant', 'Ristorante'), 900], [L('Beds for the guests', 'Alloggi per gli invitati'), 300], [L('Cake', 'Torta'), 80], [L('Wreath, favours', 'Corona, confetti'), 90], [L('Party with friends', 'Festa con gli amici'), 250]]
+        : din ? [[L('Shopping', 'Spesa'), 120], [L('Wine and drinks', 'Vino e bevande'), 45], [L('Dessert', 'Dolce'), 25]]
+          : [[L('Venue', 'Location'), 1500], [L('Catering', 'Catering'), 2200], [L('Music', 'Musica'), 600], [L('Beds for the guests', 'Alloggi per gli invitati'), 400], [L('Invitations', 'Inviti'), 150]];
+    const bEnd = R1 + costs.length - 1, bTot = bEnd + 1;
+    const bud = sheet(nm.bud, [[[nm.bud, TITLE]], [], [], [[L('Item', 'Voce'), H], [L('Planned', 'Previsto'), HR], [L('Actual', 'Effettivo'), HR], [L('Difference', 'Differenza'), HR], [L('Paid', 'Pagato'), HC], [L('Notes', 'Note'), H]],
+      ...costs.map((x, i) => [x[0], [x[1], M], ['', M], [`=IF(C${R1 + i}="","",B${R1 + i}-C${R1 + i})`, M], false, '']),
+      [[L('Total', 'Totale'), TOT], [`=SUM(B${R1}:B${bEnd})`, { ...TOT, ...M }], [`=SUM(C${R1}:C${bEnd})`, { ...TOT, ...M }], [`=B${bTot}-C${bTot}`, { ...TOT, ...M }], ['', TOT], ['', TOT]], [],
+      [L('Per person coming (planned)', 'A persona che viene (previsto)'), [`=IFERROR(B${bTot}/SUM(${GR('come')}),"")`, M]]],
+      { w: [240, 120, 120, 120, 80, 260], h: { 1: 36 }, freeze: { r: 4, c: 0 }, color: '#0f6e56', dv: [{ r: `E${R1}:E${bEnd}`, k: 'check', list: [], a: '', b: '', strict: false }], cf: [{ r: `D${R1}:D${bTot}`, k: 'lt', a: '0', b: '', s: { c: '#b3261e', b: 1 } }] });
+    const shop = din ? sheet(nm.shop, [[[nm.shop, TITLE]], [], [], [[L('Got', 'Preso'), HC], [L('What', 'Cosa'), H], [L('How much', 'Quanto'), H], [L('For', 'Per'), H], [L('Who brings it', 'Chi lo porta'), H]],
+      ...[[L('Lasagne sheets', 'Sfoglia per lasagne'), '500 g', dishes[0][2]], [L('Minced meat', 'Macinato'), '600 g', dishes[0][2]], [L('Veal for roasting', 'Arrosto di vitello'), '1,2 kg', dishes[0][3]], [L('Potatoes', 'Patate'), '1,5 kg', dishes[0][3]], [L('Mascarpone', 'Mascarpone'), '500 g', dishes[0][4]], [L('Bread', 'Pane'), '1 kg', dishes[0][1]], [L('Wine', 'Vino'), L('3 bottles', '3 bottiglie'), '']].map((x) => [false, x[0], x[1], x[2], ''])],
+      { w: [70, 240, 120, 200, 180], h: { 1: 36 }, freeze: { r: 4, c: 0 }, color: '#4d7c0f', dv: [{ r: `A${R1}:A104`, k: 'check', list: [], a: '', b: '', strict: false }], cf: [{ r: `B${R1}:E104`, k: 'formula', a: `$A${R1}=TRUE`, b: '', s: { c: '#9aa29d', k: 1 } }] }) : null;
+
+    // ---- the summary: everything that is counted, read from the other sheets
+    const line = (label, f, st) => [label, [f, st || { b: 1, ha: 'r' }]];
+    const sRows = [[[title, TITLE]], [[L('The numbers come from the other sheets: write there, read here.', 'I numeri arrivano dalle altre schede: si scrive là, si legge qui.'), SUB]], [],
+      [[L('When', 'Quando'), HL], [when, { ...D, b: 1, ha: 'r' }], '', [L('Days to go', 'Mancano (giorni)'), HL], ['=B4-TODAY()', BIG]],
+      [[L('Where', 'Dove'), HL], [`=IFERROR(INDEX(${nm.prop}!B${R1}:B60,MATCH(TRUE,${nm.prop}!A${R1}:A60,0)),"")`, { b: 1, ha: 'r' }]], [],
+      [[L('Guests', 'Invitati'), H], [L('People', 'Persone'), HR]],
+      line(L('Invitations', 'Inviti'), `=COUNTA(${GR('name')})`), line(L('People invited', 'Persone invitate'), `=SUM(${GR('n')})`),
+      line(yes, `=SUM(${GR('come')})`, { b: 1, ha: 'r', bg: '#d3f3d8' }), line(wait, `=SUMIF(${GR('ans')},"${wait}",${GR('n')})`, { b: 1, ha: 'r', bg: '#fff3a3' }), line(no, `=SUMIF(${GR('ans')},"${no}",${GR('n')})`, { b: 1, ha: 'r', c: '#9aa29d' }),
+      line(L('No answer written yet', 'Senza risposta scritta'), `=B9-SUMIF(${GR('ans')},"${yes}",${GR('n')})-B11-B12`), [],
+      [[L('To prepare', 'Da preparare'), H], [L('How many', 'Quanti'), HR]],
+      ...(wed ? [line(L('Children invited', 'Bambini invitati'), `=SUM(${GR('kids')})`)] : []),
+      ...(din ? [] : [line(L('Beds asked', 'Posti letto chiesti'), `=SUM(${GR('bed')})`), line(L('Beds still to find', 'Posti letto ancora da trovare'), `=SUM(${GR('bed')})-SUMIF(${GR('room')},"<>",${GR('bed')})`), line(L('Parking places', 'Posti auto'), `=SUM(${GR('car')})`)]),
+      line(L('Invitations with allergies or intolerances', 'Inviti con allergie o intolleranze'), `=COUNTA(${GR('diet')})`), line(L('Coming without a menu yet', 'Vengono ma senza menu scelto'), `=SUM(${GR('come')})-SUM(${nm.menu}!G${R1}:G${mEnd})`),
+      line(L('Things to do, done', 'Cose da fare, fatte'), `=COUNTIF(${nm.todo}!A${R1}:A104,TRUE)&" / "&COUNTA(${nm.todo}!B${R1}:B104)`), [],
+      [[L('Money', 'Soldi'), H], ['', H]],
+      line(L('Budget planned', 'Budget previsto'), `=${nm.bud}!B${bTot}`, { b: 1, ...M }), line(L('Spent so far', 'Speso finora'), `=${nm.bud}!C${bTot}`, { b: 1, ...M }), line(L('Menus of who comes', 'Menu di chi viene'), `=${nm.menu}!H${mEnd + 1}`, { b: 1, ...M })];
+    // by group, next to the first table
+    const side = [[[L('By group', 'Per gruppo'), H], [L('Invited', 'Invitati'), HR], [L('Coming', 'Vengono'), HR]], ...groups.map((g, i) => [g, [`=SUMIF(${GR('group')},D${8 + i},${GR('n')})`, N], [`=SUMIF(${GR('group')},D${8 + i},${GR('come')})`, N]])];
+    const sum = sheet(nm.sum, sRows, { w: [270, 130, 30, 170, 100, 100], h: { 1: 36 }, color: INK,
+      charts: [{ k: 'donut', r: 'A10:B12', head: false, title: L('Answers (people)', 'Risposte (persone)'), x: 830, y: 60, w: 340, h: 270 }, { k: 'column', r: `D7:F${7 + groups.length}`, title: L('By group', 'Per gruppo'), x: 830, y: 350, w: 340, h: 260 }],
+      cf: [{ r: 'E4', k: 'lt', a: '0', b: '', s: { c: '#9aa29d' } }] });
+    side.forEach((row, i) => row.forEach((x, j) => { const [v, st] = Array.isArray(x) ? x : [x, null], c = {}; if (typeof v === 'string' && v[0] === '=') c.f = v; else c.v = v; if (st) c.s = st; sum.cells[colName(4 + j) + (7 + i)] = c; }));
+    return { sheets: [sum, guests, menu, prop, beds, tables, plan, todo, bud, shop].filter(Boolean) };
+  };
+}
+
 export const TEMPLATES = {
   blank: { cat: 'personal', build: (L, lang) => ({ sheets: [sheet(L('Sheet1', 'Foglio1'), [])] }) },
   budget: { cat: 'personal', build: (L, lang, cur) => {
@@ -139,6 +276,10 @@ export const TEMPLATES = {
     return { sheets: [sheet(L('To do', 'Da fare'), rows, { w: [70, 260, 100, 110, 90], freeze: { r: 4, c: 0 }, dv: [{ r: 'A5:A100', k: 'check', list: [], a: '', b: '', strict: false }, { r: 'C5:C100', k: 'list', list: pr, a: '', b: '', strict: false }],
       cf: [{ r: 'B5:E100', k: 'formula', a: '$A5=TRUE', b: '', s: { c: '#9aa29d', k: 1 } }, { r: 'C5:C100', k: 'eq', a: pr[0], b: '', s: { c: '#b3261e', b: 1 } }, { r: 'E5:E100', k: 'lt', a: '0', b: '', s: { bg: '#ffc9c9' } }] })] };
   } },
+  planning: { cat: 'plan', build: planner('event') },
+  wedding: { cat: 'plan', build: planner('wedding') },
+  graduation: { cat: 'plan', build: planner('graduation') },
+  dinner: { cat: 'plan', build: planner('dinner') },
   event: { cat: 'plan', build: (L, lang, cur) => {
     const M = { nf: currencyFormat(cur, lang) }, it = [[L('Venue', 'Location'), 1500, 1500], [L('Catering', 'Catering'), 2200, 2480], [L('Music', 'Musica'), 600, 550], [L('Flowers', 'Fiori'), 300, 340], [L('Photographer', 'Fotografo'), 800, 800], [L('Invitations', 'Inviti'), 150, 120]];
     const rows = [[[L('Event budget', 'Budget evento'), TITLE]], [[L('Guests', 'Invitati'), SUB], [80, { b: 1 }]], [], [[L('Item', 'Voce'), H], [L('Planned', 'Previsto'), { ...H, ha: 'r' }], [L('Actual', 'Effettivo'), { ...H, ha: 'r' }], [L('Difference', 'Differenza'), { ...H, ha: 'r' }]]];

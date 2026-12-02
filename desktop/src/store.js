@@ -20,7 +20,6 @@ const fs = require('fs');
 const fsp = fs.promises;
 const path = require('path');
 const crypto = require('crypto');
-const vm = require('vm');
 const { EventEmitter } = require('events');
 const { session } = require('electron');
 
@@ -36,15 +35,43 @@ const root = () => path.join(HOME, 'apps'); // shared by the Toolbox and the app
 /** The network, past serve.js (which would otherwise answer from the bundles). */
 const netFetch = (url, opts = {}) => session.defaultSession.fetch(url, { bypassCustomProtocolHandlers: true, cache: 'no-store', ...opts });
 
-/** CACHE and SHELL of a sw.js, run on its own without the service worker around it (only the top of the file runs). */
-function readSw(src, swUrl) {
-  const noop = () => {};
-  const self = { addEventListener: noop, registration: {}, skipWaiting: noop };
-  self.self = self;
-  const ctx = vm.createContext({ self, importScripts: noop, location: new URL(swUrl), caches: {}, clients: {}, indexedDB: {}, URL, setTimeout: noop, clearTimeout: noop, fetch: noop,
-    console: { log: noop, warn: noop, error: noop } });
-  const out = JSON.parse(vm.runInContext(src + '\n;JSON.stringify({ CACHE: typeof CACHE === "undefined" ? null : CACHE, SHELL: typeof SHELL === "undefined" ? [] : SHELL })', ctx, { timeout: 2000 }));
-  if (!Array.isArray(out.SHELL)) out.SHELL = [];
+/**
+ * CACHE and SHELL of a sw.js, read from its text. The file comes from the site and is never run here: this is the main
+ * process, and code run in it could reach the whole computer. Only the two shapes the apps use are understood,
+ *   const SHELL = ['a', 'b', …];            const SHELL = ['a', …, ...['x.js', …].map((f) => 'assets/' + f)];
+ * anything else is an error (the app is then left as it is, and the update waits for a file that can be read).
+ */
+function readSw(src) {
+  const str = (q, body) => { if (/\\[^'"\\]/.test(body)) throw new Error('sw.js: escape'); return body.replace(/\\(['"\\])/g, '$1'); };
+  const cache = /(?:^|\n)\s*(?:const|let|var)\s+CACHE\s*=\s*(['"])((?:(?!\1)[^\\\n])*)\1\s*;/.exec(src);
+  const at = /(?:^|\n)\s*(?:const|let|var)\s+SHELL\s*=\s*\[/.exec(src);
+  const out = { CACHE: cache ? cache[2] : null, SHELL: [] };
+  if (!at) return out;
+  // the matching bracket of the list, strings skipped
+  let i = at.index + at[0].length, depth = 1;
+  const start = i;
+  for (; i < src.length && depth; i++) {
+    const c = src[i];
+    if (c === "'" || c === '"') { for (i++; i < src.length && src[i] !== c; i++) if (src[i] === '\\') i++; } else if (c === '[') depth++; else if (c === ']') depth--;
+  }
+  if (depth) throw new Error('sw.js: list');
+  let body = src.slice(start, i - 1).replace(/\/\/[^\n]*/g, (m, k, all) => (/^[^'"]*$/.test(all.slice(all.lastIndexOf('\n', k) + 1, k)) ? '' : m)); // comments at the end of a line
+  const LIT = /\s*(?:'((?:[^'\\\n]|\\.)*)'|"((?:[^"\\\n]|\\.)*)")\s*(?:,|$)/y;
+  const SPREAD = /\s*\.\.\.\s*\[([^\[\]]*)\]\s*\.map\(\s*\(\s*([A-Za-z_$][\w$]*)\s*\)\s*=>\s*(?:'((?:[^'\\\n]|\\.)*)'|"((?:[^"\\\n]|\\.)*)")\s*\+\s*\2\s*\)\s*(?:,|$)/y;
+  let p = 0;
+  while (p < body.length) {
+    if (/^\s*$/.test(body.slice(p))) break;
+    LIT.lastIndex = p;
+    let m = LIT.exec(body);
+    if (m) { out.SHELL.push(m[1] !== undefined ? str("'", m[1]) : str('"', m[2])); p = LIT.lastIndex; continue; }
+    SPREAD.lastIndex = p;
+    m = SPREAD.exec(body);
+    if (!m) throw new Error('sw.js: shape');
+    const prefix = m[3] !== undefined ? str("'", m[3]) : str('"', m[4]);
+    for (const x of m[1].matchAll(/'((?:[^'\\\n]|\\.)*)'|"((?:[^"\\\n]|\\.)*)"/g)) out.SHELL.push(prefix + (x[1] !== undefined ? str("'", x[1]) : str('"', x[2])));
+    if (m[1].replace(/'(?:[^'\\\n]|\\.)*'|"(?:[^"\\\n]|\\.)*"/g, '').replace(/[\s,]/g, '')) throw new Error('sw.js: shape');
+    p = SPREAD.lastIndex;
+  }
   return out;
 }
 

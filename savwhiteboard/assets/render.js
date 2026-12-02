@@ -10,7 +10,10 @@ export const NS = 'http://www.w3.org/2000/svg';
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
 const f = (n) => Math.round(n * 100) / 100;
 
-export const DEFS = `<filter id="wb-grain" x="-5%" y="-5%" width="110%" height="110%"><feTurbulence type="fractalNoise" baseFrequency=".9" numOctaves="2" seed="3" result="n"/><feColorMatrix in="n" type="matrix" values="0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  0 0 0 -1.6 1.25" result="m"/><feComposite in="SourceGraphic" in2="m" operator="in"/></filter>`
+// wb-grain: the grain the pencil had, kept for the files saved with it. The pencil no longer uses it: a filter for every
+// stroke is drawn by the processor, again at every change (a board with many pencil strokes took several times longer to
+// erase on), and its holes made a thin line look like a row of dots. The pencil is now a softer, lighter line.
+export const DEFS = `<filter id="wb-grain" x="-5%" y="-5%" width="110%" height="110%"><feTurbulence type="fractalNoise" baseFrequency=".9" numOctaves="2" seed="3" result="n"/><feColorMatrix in="n" type="matrix" values="0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  0 0 0 -.8 1.22" result="m"/><feComposite in="SourceGraphic" in2="m" operator="in"/></filter>`
   + `<filter id="wb-shadow" x="-10%" y="-10%" width="125%" height="130%"><feDropShadow dx="0" dy="3" stdDeviation="4" flood-color="#000" flood-opacity=".18"/></filter>`;
 
 function arrowHead(i) {
@@ -24,8 +27,9 @@ export function itemSVG(i, dark = false) {
   switch (i.t) {
     case 'stroke':
       if (i.tool === 'marker') return `<path d="${centerline(i)}" fill="none" stroke="${i.c}" stroke-width="${i.s}" stroke-linecap="round" stroke-linejoin="round" opacity="${dark ? .55 : .45}" style="mix-blend-mode:${dark ? 'screen' : 'multiply'}"/>`;
-      if (i.tool === 'pencil') return `<path d="${outline(i)}" fill="${i.c}" opacity=".9" filter="url(#wb-grain)"/>`;
-      return `<path d="${outline(i)}" fill="${i.c}"/>`;
+      // a hairline of the same colour around the outline: where the outline gets very thin the line stays whole
+      if (i.tool === 'pencil') return `<path d="${outline(i)}" fill="${i.c}" stroke="${i.c}" stroke-width="${f(Math.min(.5, i.s * .12))}" stroke-linejoin="round" opacity=".8"/>`;
+      return `<path d="${outline(i)}" fill="${i.c}" stroke="${i.c}" stroke-width="${f(Math.min(.6, i.s * .14))}" stroke-linejoin="round"/>`;
     case 'shape': {
       const st = `stroke="${i.c}" stroke-width="${i.s}" stroke-linejoin="round" stroke-linecap="round"${i.d ? ` stroke-dasharray="${f(i.s * 2.6)} ${f(i.s * 2.2)}"` : ''}`, fill = i.f || 'none';
       if (i.k === 'line' || i.k === 'arrow') return `<g><path d="M${f(i.x)} ${f(i.y)}L${f(i.x + i.w)} ${f(i.y + i.h)}" fill="none" ${st}/>${i.k === 'arrow' ? arrowHead(i) : ''}</g>`;
@@ -81,11 +85,11 @@ export function patternSVG(id, s, gap, unit = 1, transform = '') {
  */
 export function boardSVG(items, s, { pad = 48, fonts = '', box } = {}) {
   const b = box || union(items) || { x: 0, y: 0, w: 800, h: 500 }, x = Math.floor(b.x - pad), y = Math.floor(b.y - pad), w = Math.ceil(b.w + 2 * pad), hh = Math.ceil(b.h + 2 * pad), dark = isDark(s.bg);
-  const pat = patternSVG('wb-pat', s, s.gap, 1);
+  const pat = patternSVG('wb-pat', s, s.gap, 1), body = items.map((i) => itemSVG(i, dark)).join('');
   return `<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${hh}" viewBox="${x} ${y} ${w} ${hh}">`
     + `<defs>${fonts ? `<style>${fonts}</style>` : ''}${DEFS}${pat}</defs>`
     + `<rect x="${x}" y="${y}" width="${w}" height="${hh}" fill="${s.bg}"/>${pat ? `<rect x="${x}" y="${y}" width="${w}" height="${hh}" fill="url(#wb-pat)"/>` : ''}`
-    + `<g style="isolation:isolate">${items.map((i) => itemSVG(i, dark)).join('')}</g></svg>`;
+    + `<g style="isolation:isolate">${body}</g></svg>`;
 }
 
 /** The box of an item on screen, for the overlay (selection). */

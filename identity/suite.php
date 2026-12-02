@@ -164,13 +164,73 @@ function suite_reset_app(PDO $pdo, string $prefix): bool
     return true;
 }
 
+/* ---------- an address that was never confirmed ----------
+ *
+ * Anyone can register an address they do not own: the account stays unconfirmed, with the password they chose. If the
+ * real owner then confirmed it (registering in turn, or pressing the link of an email), the stranger's password and
+ * sessions stayed valid on a confirmed account. So:
+ *   - registering again an unconfirmed address gives the account to who registers NOW: their name and password replace
+ *     the old ones and every session opened before ends (suite_register_again(), called by auth.register of each app);
+ *   - an address registered more than once is contended: the password counts only for the browser that chose it. That
+ *     browser gets a cookie (SUITE_REG_COOKIE) whose hash is kept on the account (users.reg_hash); if the link of the
+ *     email is opened anywhere else, the address is confirmed and whoever opened it is signed in, but the account is
+ *     left WITHOUT a password (one is set from the account settings or with "forgot password");
+ *   - the first confirmation of an address ends the sessions opened before it (suite_first_verify(), auth.verify).
+ * An address registered once keeps its password wherever the link is opened (the usual case: the link read on a phone).
+ * They use db(), t(), app_base_path() and is_https() of the app that calls them.
+ */
+const SUITE_REG_COOKIE = 'savoffice_reg';
+
+/** users.reg_hash, added the first time it is needed (the accounts may have been made before it existed). */
+function suite_reg_query(string $sql, array $args): PDOStatement
+{
+    try {
+        $st = db()->prepare($sql);
+        $st->execute($args);
+        return $st;
+    } catch (PDOException $e) {
+        if ($e->getCode() !== '42S22') throw $e;
+        db()->exec('ALTER TABLE ' . t('users') . ' ADD COLUMN `reg_hash` CHAR(64) NULL');
+        $st = db()->prepare($sql);
+        $st->execute($args);
+        return $st;
+    }
+}
+
+/** True when the account now has the name and password of this registration, and a new link has to be sent. */
+function suite_register_again(array $row, string $name, string $password): bool
+{
+    if (!empty($row['email_verified_at'])) return false;
+    $reg = bin2hex(random_bytes(32));
+    $st = suite_reg_query('UPDATE ' . t('users') . ' SET name = ?, password_hash = ?, reg_hash = ? WHERE id = ? AND email_verified_at IS NULL',
+        [$name, password_hash($password, PASSWORD_DEFAULT), hash('sha256', $reg), $row['id']]);
+    if ($st->rowCount() !== 1) return false;
+    db()->prepare('DELETE FROM ' . t('auth_tokens') . ' WHERE user_id = ?')->execute([$row['id']]);
+    setcookie(SUITE_REG_COOKIE, $reg, ['expires' => time() + 8 * 86400, 'path' => app_base_path(), 'secure' => is_https(), 'httponly' => true, 'samesite' => 'Lax']);
+    return true;
+}
+
+/** Called by auth.verify before the address is marked as confirmed: see above. Nothing for an address already confirmed. */
+function suite_first_verify(int $uid): void
+{
+    $u = suite_reg_query('SELECT email_verified_at, reg_hash FROM ' . t('users') . ' WHERE id = ?', [$uid])->fetch();
+    if (!$u || $u['email_verified_at'] !== null) return;
+    db()->prepare('DELETE FROM ' . t('auth_tokens') . ' WHERE user_id = ?')->execute([$uid]);
+    if ($u['reg_hash'] === null) return;
+    $reg = $_COOKIE[SUITE_REG_COOKIE] ?? '';
+    $mine = is_string($reg) && preg_match('/^[a-f0-9]{64}$/', $reg) && hash_equals((string)$u['reg_hash'], hash('sha256', $reg));
+    db()->prepare('UPDATE ' . t('users') . ' SET reg_hash = NULL' . ($mine ? '' : ", password_hash = ''") . ' WHERE id = ?')->execute([$uid]);
+    setcookie(SUITE_REG_COOKIE, '', ['expires' => time() - 3600, 'path' => app_base_path(), 'secure' => is_https(), 'httponly' => true, 'samesite' => 'Lax']);
+}
+
 /* ---------- SavOffice for Mac: signing in in the browser, the session back to the app ----------
  *
  * Passkeys (Touch ID, the iCloud Keychain) work only in the browsers Apple allows, not inside SavOffice for Mac. So the
  * app can sign in in the browser and get the session back:
  *   1. the app opens  <SavSchedules>/api/?r=auth.handoff&n=<nonce>  in the browser (the nonce: random, known only to it);
  *   2. signed in there already: a code for one use (SUITE_HANDOFF_MINUTES) is made and the page opens
- *      savoffice://signed-in?code=…&n=…  (the app); not signed in: off to SavAccount, and back here when it is done;
+ *      savoffice://signed-in?code=…&n=…  (the app); not signed in: off to SavAccount, and back here when it is done (a new
+ *      account, or one to join to SavAccount, is confirmed on the way on a page of SavOffice: ../savoffice/signin.php);
  *   3. the app sends the code and its nonce to  auth.handoff.redeem  and gets a session of its own (its own cookie).
  * The session itself never travels: only the code, which works once, for minutes, with the nonce of who asked for it.
  * Called by the API of SavSchedules (the owner of the accounts): it uses its db(), t(), current_user(), body()…
@@ -211,7 +271,13 @@ function suite_handoff(callable $savStart, bool $savEnabled): void
         suite_handoff_page('ready', 'savoffice://signed-in?code=' . $code . '&n=' . $n);
     }
     $sav = (string)($_GET['sav'] ?? '');
-    if ($sav === 'signup' || $sav === 'link') suite_handoff_page('finish', app_base_path() . '?sav=' . $sav); // a new account, or one to join: in the app
+    if ($sav === 'signup' || $sav === 'link') {
+        // a new account, or one to join: the question is asked on a page of SavOffice (../savoffice/signin.php), never inside
+        // one app (it used to open SavSchedules, as if the sign-in had led there); once answered it comes back here
+        header('Cache-Control: no-store');
+        header('Location: ' . rtrim(dirname(rtrim(app_base_path(), '/')), '/') . '/savoffice/signin.php?sav=' . $sav, true, 302);
+        exit;
+    }
     if ($sav !== '' && $sav !== 'in') suite_handoff_page($sav === 'cancelled' ? 'cancelled' : 'failed');
     if (!$savEnabled) suite_handoff_page('failed');
     header('Cache-Control: no-store');
@@ -248,7 +314,6 @@ function suite_handoff_page(string $state, string $link = ''): void
     $href = htmlspecialchars($link, ENT_QUOTES, 'UTF-8');
     $texts = [
         'ready' => [$L('Accesso fatto', 'Signed in'), $L('Torna a SavOffice: sei dentro in tutte le app. Puoi chiudere questa scheda.', 'Go back to SavOffice: you are in every app. You can close this tab.'), $L('Apri SavOffice', 'Open SavOffice')],
-        'finish' => [$L('Ancora un passo', 'One more step'), $L('Completa l’accesso qui, poi premi «Torna a SavOffice».', 'Finish signing in here, then press “Back to SavOffice”.'), $L('Completa l’accesso', 'Finish signing in')],
         'cancelled' => [$L('Accesso annullato', 'Sign-in cancelled'), $L('Puoi riprovare quando vuoi.', 'You can try again whenever you like.'), ''],
         'expired' => [$L('Richiesta scaduta', 'Request expired'), $L('Torna a SavOffice e premi di nuovo «Accedi con SavAccount».', 'Go back to SavOffice and press “Sign in with SavAccount” again.'), ''],
         'failed' => [$L('Non è riuscito', 'It did not work'), $L('Riprova tra poco.', 'Try again in a moment.'), ''],
@@ -260,7 +325,7 @@ function suite_handoff_page(string $state, string $link = ''): void
     header("Content-Security-Policy: default-src 'none'; style-src 'unsafe-inline'; img-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'");
     $go = $state === 'ready' ? '<meta http-equiv="refresh" content="0;url=' . $href . '">' : '';
     $main = $texts[2] !== '' ? '<a class="b" href="' . $href . '">' . $texts[2] . '</a>' : '';
-    $again = in_array($state, ['finish', 'cancelled', 'failed'], true) ? '<a class="b' . ($state === 'finish' ? ' o' : '') . '" href="' . $retry . '">' . ($state === 'finish' ? $L('Torna a SavOffice', 'Back to SavOffice') : $L('Riprova', 'Try again')) . '</a>' : '';
+    $again = in_array($state, ['cancelled', 'failed'], true) ? '<a class="b" href="' . $retry . '">' . $L('Riprova', 'Try again') . '</a>' : '';
     echo '<!doctype html><html lang="' . ($it ? 'it' : 'en') . '"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">' . $go
         . '<title>SavOffice</title><style>:root{color-scheme:light dark}body{margin:0;min-height:100vh;display:grid;place-items:center;font:16px/1.5 -apple-system,system-ui,sans-serif;background:light-dark(#f6f4f9,#121016);color:light-dark(#1b1724,#ece8f3)}'
         . 'main{width:min(26rem,calc(100% - 2rem));padding:2rem;border-radius:20px;background:light-dark(#fff,#1b1820);box-shadow:0 18px 40px rgb(30 20 50/.12);text-align:center}'

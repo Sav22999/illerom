@@ -358,6 +358,9 @@ function form_state(array $f, ?array $set = null): array
     if ($f['opens_at'] && $f['opens_at'] > $now) return ['state' => 'soon', 'why' => 'opens'];
     if ($f['closes_at'] && $f['closes_at'] <= $now) return ['state' => 'closed', 'why' => 'deadline'];
     if ($set['limit'] && (int)$f['responses'] >= $set['limit']) return ['state' => 'full', 'why' => 'limit'];
+    // a form without a limit of its own still stops at what is kept for one form: anybody with the link could otherwise
+    // fill the database with answers
+    if ((int)$f['responses'] >= MAX_RESPONSES) return ['state' => 'full', 'why' => 'limit'];
     return ['state' => 'open', 'why' => ''];
 }
 

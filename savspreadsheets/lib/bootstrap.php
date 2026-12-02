@@ -14,11 +14,13 @@ require_once dirname(__DIR__, 2) . '/identity/suite.php'; // one account for all
 
 const APP_NAME = 'SavSpreadsheets';
 const AUTH_COOKIE = SUITE_COOKIE; // the session of the whole suite (../identity/suite.php)
-const SCHEMA_VERSION = 2; // 2: the accounts of the suite (../identity/suite.php), settings in profiles
+const SCHEMA_VERSION = 3; // 2: the accounts of the suite (../identity/suite.php), settings in profiles; 3: images (the pictures laid over the sheets)
 const LANGS = ['en', 'it'];
 // What a person can do with a workbook, from the weakest: each role can do everything the ones before it can
 const ROLES = ['viewer', 'commenter', 'editor', 'owner'];
 const MAX_DOC_BYTES = 8000000;        // cells, sheets and settings of one workbook (MEDIUMTEXT holds 16 MB)
+const MAX_IMAGE_BYTES = 3000000;      // one picture laid over a sheet
+const MAX_USER_IMAGE_BYTES = 300000000; // all the pictures of one account (when SavDrive does not count the space)
 const MAX_SHEETS = 200;               // sheets of one workbook
 const MAX_ROWS = 100000;              // rows of a sheet (1…100000)
 const MAX_COLS = 702;                 // columns of a sheet (A…ZZ)
@@ -155,6 +157,12 @@ function app_url(): string
         return $url = $saved ?: 'https://www.illerom.eu/savspreadsheets/';
     }
     $host = preg_replace('/[^a-z0-9.:-]/i', '', (string)$_SERVER['HTTP_HOST']);
+    // Only a host of this site. This address goes into the links of the emails (password reset, confirmations) and is
+    // saved for the cron scripts: with a made-up Host header those links would lead to somebody else's server.
+    // Another domain of yours: the environment variable SAVOFFICE_HOSTS (names separated by commas).
+    $name = strtolower((string)preg_replace('/:\d+$/', '', $host));
+    $own = array_merge(['www.illerom.eu', 'illerom.eu'], array_filter(array_map('trim', explode(',', strtolower((string)getenv('SAVOFFICE_HOSTS'))))));
+    if (!in_array($name, $own, true) && !preg_match('/^(localhost|127\.0\.0\.1|[a-z0-9-]+(\.[a-z0-9-]+)*\.(localhost|test))$/', $name)) $host = 'www.illerom.eu';
     $url = (is_https() ? 'https://' : 'http://') . $host . app_base_path();
     return $url;
 }

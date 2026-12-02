@@ -154,7 +154,7 @@ export class Grid {
       // a long text runs over the empty cells on its right (only when it does not wrap and is aligned to the left,
       // and has no button of its own, as the arrow of a dropdown, which must stay at the edge of its cell)
       let wide = w;
-      if (!d.wrap && d.align === 'l' && !d.merge && !d.html?.includes('class="dvb')) { for (let k = c + 1, n = 0; k <= Math.min(this.nc, c + 30) && n < 30; k++, n++) { if (o.colHidden(k)) continue; const nx = o.cell(r, k); if (nx && (nx.text !== '' && nx.text !== undefined || nx.merge)) break; wide += this.w(k); if (wide > 1600) break; } }
+      if (!d.wrap && d.align === 'l' && !d.merge && !/\br[vo]/.test(d.tcls || '') && !d.html?.includes('class="dvb')) { /* a turned text stays in its cell */ for (let k = c + 1, n = 0; k <= Math.min(this.nc, c + 30) && n < 30; k++, n++) { if (o.colHidden(k)) continue; const nx = o.cell(r, k); if (nx && (nx.text !== '' && nx.text !== undefined || nx.merge)) break; wide += this.w(k); if (wide > 1600) break; } }
       tx.push(`<div class="t${d.wrap ? ' wr' : ''} a${d.align || 'l'} v${d.va || 'b'}${d.tcls ? ' ' + d.tcls : ''}" style="left:${left}px;top:${top}px;width:${wide}px;height:${hh}px;${d.css || ''}">${d.html ?? ''}<span>${esc(d.text)}</span></div>`);
     };
     for (const [r, c] of extra) one(r, c);

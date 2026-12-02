@@ -1,7 +1,16 @@
 /** The version of SavDiagrams (in the footer) and what changed in each one (the page #/changelog). Newest first. */
-export const VERSION = '1.1.3';
+export const VERSION = '1.1.4';
 
 export const CHANGES = [
+  {
+    v: '1.1.4', date: '2026-12-02', items: [
+      ['In «Insert media» of the other apps a diagram never opened in the editor gets its preview too', 'In «Inserisci media» delle altre app anche un diagramma mai aperto nell’editor ha la sua anteprima'],
+      ['A diagram can be put in SavDocuments, SavBooks, SavPresentations, SavWhiteboard, SavNotes and SavSpreadsheets and stays linked: what is changed here shows there too', 'Un diagramma può essere messo in SavDocuments, SavBooks, SavPresentations, SavWhiteboard, SavNotes e SavSpreadsheets e resta collegato: ciò che si cambia qui si vede anche lì'],
+      ['Right-click menu of the selected elements: «Cut» and «Paste», next to «Copy»', 'Menu del clic destro degli elementi selezionati: «Taglia» e «Incolla», accanto a «Copia»'],
+      ['Fixed: a copy left in the browser from a session without network no longer replaces what was drawn afterwards from another device; only what was changed here is sent', 'Corretto: una copia rimasta nel browser da una sessione senza rete non sostituisce più ciò che è stato disegnato dopo da un altro dispositivo; viene inviato solo ciò che era stato cambiato qui'],
+      ['Sign-in: the failed attempts are no longer cleared by a successful one, and the links in the emails always lead to this site', 'Accesso: i tentativi falliti non vengono più azzerati da uno riuscito, e i link nelle email portano sempre a questo sito'],
+    ],
+  },
   {
     v: '1.1.3', date: '2026-11-28', items: [
       ['“More” and the other action sheets are now the action sheet of SavComponents: drag its handle down to close it, the place shown marked with a tick', '«Altro» e gli altri fogli di azioni sono ora il foglio di azioni di SavComponents: trascina la maniglia in giù per chiuderlo, la sezione mostrata segnata con una spunta'],

@@ -4,6 +4,7 @@
  * (colour, font, background, picture on top) is in the side; on narrow screens it is a dialog.
  */
 import { btn, colorPop, confirm, copyText, dialog, drop, dropBtn, empty, fail, h, icon, iconBtn, mobile, put, segmented, select, toast } from './ui.js';
+import { mediaDialog } from '../../assets/savoffice/media.js';
 import { getLang, t } from './i18n.js';
 import { S, api, drop as dropForm, formLink, keep } from './store.js';
 import { appsButton } from './office.js';
@@ -305,7 +306,7 @@ export async function editorScreen(root, id, tab = 'questions') {
         return h('div.kbody', h('div.qprev', control(q, {}, { disabled: true })));
       case 'image': {
         const pic = h('div.imgbox', q.src ? h('img.qimg', { src: q.src, alt: q.alt || '' }) : h('div.noimg', icon('image'), t('no_image')));
-        return h('div.kbody', pic, h('div.prow.wrap', btn(t(q.src ? 'replace_image' : 'choose_image'), { icon: 'upload', size: 'sm', onclick: async () => { const f = await pickFile('image/png,image/jpeg,image/webp,image/gif'); if (!f) return; q.src = await shrinkImage(f); changed(); redraw(q); } }),
+        return h('div.kbody', pic, h('div.prow.wrap', btn(t(q.src ? 'replace_image' : 'choose_image'), { icon: 'upload', size: 'sm', onclick: () => mediaDialog({ image: { onFiles: async ([f]) => { q.src = await shrinkImage(f); changed(); redraw(q); } } }) }), // «Insert media», the window shared by the apps of SavOffice
           q.src ? btn(t('remove'), { icon: 'trash', size: 'sm', appearance: 'ghost', onclick: () => { q.src = ''; changed(); redraw(q); } }) : null), line(t('alt_text'), q.alt, (v) => { q.alt = v; }, { maxlength: 300, help: t('alt_text_t') }));
       }
     }
@@ -330,7 +331,7 @@ export async function editorScreen(root, id, tab = 'questions') {
       h('div', h('span.flabel', t('color')), cp),
       select(t('font'), [['sans', t('font_sans')], ['serif', t('font_serif')], ['rounded', t('font_rounded')], ['mono', t('font_mono')]], th.font, (v) => set({ font: v }), { size: 'sm' }),
       select(t('background'), [['tint', t('back_tint')], ['plain', t('back_plain')], ['dots', t('back_dots')], ['waves', t('back_waves')]], th.back, (v) => set({ back: v }), { size: 'sm' }),
-      h('div', h('span.flabel', t('header_image')), header, h('div.prow', btn(t(th.header ? 'replace_image' : 'choose_image'), { icon: 'upload', size: 'sm', onclick: async () => { const f = await pickFile('image/png,image/jpeg,image/webp'); if (!f) return; set({ header: await shrinkImage(f, 1600, 300000) }); put(header, h('img', { src: th.header, alt: '' })); drawCanvas(); } }),
+      h('div', h('span.flabel', t('header_image')), header, h('div.prow', btn(t(th.header ? 'replace_image' : 'choose_image'), { icon: 'upload', size: 'sm', onclick: () => mediaDialog({ image: { onFiles: async ([f]) => { set({ header: await shrinkImage(f, 1600, 300000) }); put(header, h('img', { src: th.header, alt: '' })); drawCanvas(); } } }) }),
         btn(t('remove'), { size: 'sm', appearance: 'ghost', onclick: () => { set({ header: '' }); put(header, h('small.muted', t('no_header'))); drawCanvas(); } }))),
       h('sav-divider'), h('h3', icon('plus'), ' ', t('add')), h('div.addgrid', KINDS.map(([k, ic]) => h('button.addk', { type: 'button', title: kindName(k), onclick: () => addItem(k) }, icon(ic), h('span', kindName(k))))));
   }

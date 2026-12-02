@@ -4,7 +4,7 @@
  *   pages, scripts and styles: network first, the kept copy when offline · icons: kept copy first
  */
 importScripts('../assets/savoffice/offline-sw.js'); // the last answers of the API, for when there is no connection (SavOfficeData)
-const CACHE = 'savphotos-14';
+const CACHE = 'savphotos-23';
 const SHELL = ['./', 'manifest.webmanifest', 'icons/favicon.svg', 'icons/icon-192.png', '../assets/sav/sav.css', '../assets/sav/sav.js', '../assets/savoffice/savoffice.js',
     ...['account.js', 'admin.js', 'albums.js', 'app.css', 'app.js', 'band.js', 'grid.js', 'i18n.js', 'icons.js', 'library.js', 'options.js', 'store.js', 'ui.js', 'upload.js', 'version.js', 'viewer.js'].map((f) => 'assets/' + f)];
 
@@ -26,5 +26,7 @@ self.addEventListener('fetch', (e) => {
         e.respondWith(caches.match(e.request).then((m) => m || fetch(e.request).then(keep)));
         return;
     }
-    e.respondWith(fetch(e.request).then(keep).catch(() => caches.match(e.request, {ignoreSearch: true}).then((m) => m || (e.request.mode === 'navigate' ? caches.match('./') : Response.error()))));
+    // no-cache: the scripts asked again to the server (a 304 when nothing changed), never a copy the browser keeps by its
+    // own (the shared ones of /assets/ were kept a year, so a change there did not arrive: Firefox kept the old ones)
+    e.respondWith((e.request.mode === 'navigate' ? fetch(e.request) : fetch(e.request, { cache: 'no-cache' })).then(keep).catch(() => caches.match(e.request, {ignoreSearch: true}).then((m) => m || (e.request.mode === 'navigate' ? caches.match('./') : Response.error()))));
 });

@@ -4,6 +4,7 @@
  */
 import {esc} from './richtext.js';
 import {ICON_PATHS} from './icons-lib.js';
+import {blend, levelFill, mapChart} from '../../assets/savoffice/worldmap.js';
 
 const sh = (shape, x, y, w, h, fill, more) => ({t: 'shape', shape, x, y, w, h, fill, ...more});
 const tx = (x, y, w, h, text, more) => ({
@@ -23,7 +24,7 @@ const num = (v) => {
     return Number.isFinite(n) ? n : 0;
 };
 
-export const CHARTS = ['bar', 'stack', 'hbar', 'line', 'area', 'pie', 'donut', 'radar', 'scatter'];
+export const CHARTS = ['bar', 'stack', 'hbar', 'line', 'area', 'pie', 'donut', 'radar', 'scatter', 'funnel', 'map'];
 export const CHART_ICONS = {
     bar: 'chart-column',
     stack: 'chart-column-stacked',
@@ -33,7 +34,9 @@ export const CHART_ICONS = {
     pie: 'chart-pie',
     donut: 'circle-dot',
     radar: 'radar',
-    scatter: 'chart-scatter'
+    scatter: 'chart-scatter',
+    funnel: 'funnel',
+    map: 'globe'
 };
 export const sampleChart = (names) => ({
     labels: names.labels,
@@ -81,6 +84,27 @@ export function chartParts(el, sc) {
     const cols = seriesColors(sc, round ? Math.max(labels.length, series[0].values.length) : series.length);
     const txt = (x, y, w, t, more) => tx(x, y, w, s * 1.5, t, {size: s, color: el.color || '@muted', ...more});
     let top = 0;
+    if (type === 'funnel') { // a band for each label, as wide as its value: the steps of a path, each with what is left of the first
+        const vals = series[0].values.map((v) => Math.max(0, num(v))), mx = Math.max(1e-9, ...vals), n = vals.length, gap = s * .3,
+            bh = Math.max(1, (H - gap * (n - 1)) / n), fc = seriesColors(sc, n), cx = W / 2;
+        vals.forEach((v, i) => {
+            const a = v / mx * W, b = (vals[i + 1] ?? v * .72) / mx * W, y = i * (bh + gap);
+            out.push(path(0, 0, W, H, [['M', cx - a / 2, y], ['L', cx + a / 2, y], ['L', cx + b / 2, y + bh], ['L', cx - b / 2, y + bh], ['Z']], {fill: fc[i]}));
+            if (bh >= s * 1.3) out.push(tx(0, y + bh / 2 - s * .75, W, s * 1.5, `${labels[i] || ''} · ${fmt(v)}${i && vals[0] ? ` (${Math.round(v / vals[0] * 100)}%)` : ''}`, {size: s, bold: 1, align: 'center', color: i < 2 ? '@onaccent' : '@fg'}));
+        });
+        return out;
+    }
+    if (type === 'map') { // the labels name countries (Italia, Italy, IT, ITA): the first series colours them (../../assets/savoffice/worldmap.js)
+        const mh = H - s * 2.2, m = mapChart(labels, series[0].values.map(num), W, mh, 0);
+        if (!m) return [sh('rect', 0, 0, W, H, '@surface', {rad: 12})]; // the map is being read: the slide is drawn again when it arrives
+        const none = blend(sc.colors.bg, sc.colors.fg, .12), byLevel = new Map();
+        for (const a of m.areas) { if (!byLevel.has(a.level)) byLevel.set(a.level, []); byLevel.get(a.level).push(...a.cmds); } // one shape for each shade: light for the files that are exported
+        for (const [lv, cmds] of [...byLevel].sort((p, q) => p[0] - q[0])) out.push(path(0, 0, W, H, cmds, {fill: levelFill(lv, sc.colors.accent, none), stroke: '@bg', sw: .6 * sc.s}));
+        const bw = s * 1.8, x0 = W / 2 - bw * m.levels / 2, y0 = H - s * 1.3;
+        for (let k = 1; k <= m.levels; k++) out.push(sh('rect', x0 + (k - 1) * bw, y0, bw, s * .7, levelFill(k, sc.colors.accent, none)));
+        out.push(txt(x0 - s * 4.4, y0 - s * .4, s * 4, '0', {align: 'right'}), txt(x0 + bw * m.levels + s * .4, y0 - s * .4, s * 6, fmt(m.max)));
+        return out;
+    }
     // legend
     const names = round ? labels.map((l, i) => [l, cols[i]]) : series.length > 1 || series[0].name ? series.map((x, i) => [x.name || '', cols[i]]) : [];
     const legend = el.legend !== 0 && names.length;
@@ -275,18 +299,20 @@ export function chartParts(el, sc) {
 
 export function tableParts(el, sc) {
     const rows = el.cells?.length ? el.cells : [['']], nc = Math.max(1, ...rows.map((r) => r.length)),
-        rh = el.h / rows.length, cw = el.w / nc, s = el.size || 17 * sc.s, out = [], hd = el.hd !== 0;
+        rh = el.h / rows.length, cw = el.w / nc, s = el.size || 17 * sc.s, out = [], hd = el.hd !== 0,
+        ft = el.ft === 1 && rows.length > (hd ? 2 : 1); // the last row as a footer (totals): tinted, in bold
     out.push(sh('rect', 0, 0, el.w, el.h, el.fill || '@surface', {rad: 8}));
     rows.forEach((r, i) => {
-        const head = hd && i === 0;
+        const head = hd && i === 0, foot = ft && i === rows.length - 1;
         if (head) out.push(sh('rect', 0, 0, el.w, rh, '@accent', {rad: 8}), sh('rect', 0, rh / 2, el.w, rh / 2, '@accent'));
+        else if (foot) out.push(sh('rect', 0, rh * i, el.w, rh, '@accent', {o: .16}));
         else if (el.zebra !== 0 && (i - (hd ? 1 : 0)) % 2) out.push(sh('rect', 0, rh * i, el.w, rh, '@muted', {o: .1}));
         for (let c = 0; c < nc; c++) {
             const t = String(r[c] ?? '');
             if (t) out.push(tx(cw * c, rh * i, cw, rh, t, {
                 size: s,
                 pad: s * .6,
-                bold: head ? 1 : 0,
+                bold: head || foot ? 1 : 0,
                 color: head ? '@onaccent' : el.color || '@fg',
                 align: c && /^[\s\d.,%€$+−-]+$/.test(t) && !head ? 'right' : el.align || 'left'
             }));
@@ -302,7 +328,7 @@ const cache = new Map();
 
 /** The commands of an icon on its 24 × 24 grid. */
 export function iconCmds(name) {
-    if (!cache.has(name)) cache.set(name, svgCmds(ICON_PATHS[name] || ICON_PATHS.circle || ''));
+    if (!cache.has(name)) cache.set(name, svgCmds((Object.hasOwn(ICON_PATHS, name) ? ICON_PATHS[name] : '') || ICON_PATHS.circle || '') /* only a name of the list: "constructor" is not an icon */);
     return cache.get(name);
 }
 

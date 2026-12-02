@@ -28,6 +28,7 @@ const passthrough = async (req) => {
 const reply = (f, extra = {}) => new Response(f.body, { status: 200, headers: { 'Content-Type': f.type, 'Cache-Control': 'no-cache', 'X-SavOffice-Installed': '1', ...extra } });
 
 function serve(store) {
+  const crossFrom = new Map(); // address of a file of another app -> the app that asked for it (see below)
   /** The bundle that answers for this address, and the key of the file in it. */
   function where(u, referer) {
     const p = u.pathname;
@@ -53,7 +54,39 @@ function serve(store) {
     let u;
     try { u = new URL(req.url); } catch { return passthrough(req); }
     if (u.origin !== ORIGIN || req.method !== 'GET' || u.pathname.includes('/api/') || req.headers.get('range')) return passthrough(req).catch(() => Response.error());
-    const w = where(u, req.headers.get('referer'));
+    const referer = req.headers.get('referer');
+    // a file of another app asked by an app (the panels of «Insert media»: savdiagrams/assets/embed.js and what it imports,
+    // in a window of SavDocuments): it must be the one of now, as on the site. From the bundle of that other app it was
+    // the version installed there, maybe older (a diagram came in without its link, as a picture). So: the network first,
+    // kept in the bundle of the app that asks; offline, that copy or the one of the other app.
+    let asker = null;
+    try { asker = referer ? slugOf(new URL(referer).pathname) : null; } catch { /* no referer */ }
+    const owner = slugOf(u.pathname);
+    // what such a file imports (files.js of SavDiagrams…) is asked with its address as Referer: the same way, for the same app
+    let chain = null;
+    try { chain = referer ? crossFrom.get(keyOf(referer)) : null; } catch { /* no referer */ }
+    const forApp = chain || (SLUGS.has(owner) && SLUGS.has(asker) && asker !== owner && store.installed(asker) ? asker : null);
+    if (forApp && store.installed(forApp)) {
+      const mine = store.installed(forApp), key = keyOf(u.href);
+      crossFrom.set(key, forApp);
+      try {
+        const res = await passthrough(req);
+        if (res.ok && res.status === 200 && !/no-store/.test(res.headers.get('cache-control') || '')) {
+          const type = res.headers.get('content-type') || 'application/octet-stream';
+          const body = Buffer.from(await res.arrayBuffer());
+          if (body.length <= 40 * 1048576) mine.put(key, body, type).catch(() => {});
+          const h = new Headers(res.headers);
+          h.delete('content-encoding');
+          h.delete('content-length');
+          return new Response(body, { status: 200, headers: h });
+        }
+        return res;
+      } catch {
+        const kept = (await mine.read(key)) || (await store.installed(owner)?.read(key));
+        return kept ? reply(kept) : Response.error();
+      }
+    }
+    const w = where(u, referer);
     if (!w) return passthrough(req).catch(() => Response.error());
     const kept = await w.b.read(w.key);
     if (kept) return reply(kept);

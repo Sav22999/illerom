@@ -10,7 +10,8 @@ import {cleanObject, drawObject} from './objects.js';
 import {mathml} from './math.js';
 import {fontStack} from './settings.js';
 
-const VOID = 'hr,.pb,.toc,figure';
+// table[data-ss]: cells of a spreadsheet linked to it, an object as a figure is (not written in: «Detach» makes it a table)
+const VOID = 'hr,.pb,.toc,figure,table[data-ss]';
 const CAP = {it: 'Figura', en: 'Figure', fr: 'Figure', de: 'Abbildung', es: 'Figura', pt: 'Figura', nl: 'Figuur', pl: 'Rysunek', ro: 'Figura'};
 const isText = (b) => b && b.matches('p,h1,h2,h3,h4,blockquote,pre');
 const isList = (b) => b && b.matches('ul,ol');
@@ -132,6 +133,15 @@ export class Editor {
     }
 
     /** Runs something that changes the DOM only for the screen: the observer does not see it. */
+    /** A change that is not the person's (an object linked to another app drawn again): saved like any other, but not a
+     *  step of «Undo». What the person changed before is recorded first, as usual. */
+    silent(fn) {
+        if (!this.opt.editable) return;
+        this.scan();
+        this._silent = true;
+        try { fn(); this.scan(); } finally { this._silent = false; }
+    }
+
     quiet(fn) {
         this.note(this.mo.takeRecords());
         fn();
@@ -306,6 +316,7 @@ export class Editor {
     }
 
     record(ops, inv, merge = true) {
+        if (this._silent) return; // a change that is not the person's: saved, not a step of undo (silent())
         const last = this.undoStack.at(-1), t = Date.now();
         const caret = this.caret();
         if (merge && !this._fresh && last && t - last.at < 900 && last.ops.length === 1 && ops.length === 1 && last.ops[0].t === 'set' && ops[0].t === 'set' && last.ops[0].id === ops[0].id) {
@@ -405,6 +416,21 @@ export class Editor {
                 cap.contentEditable = 'true';
                 cap.dataset.hint = L.caption;
             }
+            // an object linked to another app (a diagram, a board, a chart of a spreadsheet): a chip with its app on it, so it
+            // is not taken for a picture (only while editing; not in the file, the print or the PDF)
+            let chip = f.querySelector(':scope > [data-ui=lnk]'), app = '';
+            if (f.dataset.l) try { app = {savdiagrams: 'SavDiagrams', savwhiteboard: 'SavWhiteboard', savspreadsheets: 'SavSpreadsheets'}[JSON.parse(f.dataset.l).a] || ''; } catch { /* a link it cannot read */ }
+            else if (/"src":/.test(f.dataset.o || '')) app = 'SavSpreadsheets';
+            if (edit && app) {
+                if (!chip) { chip = el('<span data-ui="lnk" contenteditable="false"></span>'); f.prepend(chip); }
+                if (chip.textContent !== app) chip.textContent = app;
+            } else chip?.remove();
+        }
+        // a table linked to a spreadsheet is an object: not written in here (it comes from there), chosen whole
+        for (const tb of ed.querySelectorAll('table')) {
+            const on = edit && !!tb.dataset.ss;
+            if (on && tb.contentEditable !== 'false') tb.contentEditable = 'false';
+            else if (!on && tb.getAttribute('contenteditable') === 'false') tb.removeAttribute('contenteditable');
         }
         for (const m of ed.querySelectorAll('span.math')) {
             const block = m.parentNode.matches('.eq'), key = m.dataset.m + block;
@@ -724,6 +750,7 @@ export class Editor {
             sub: q('subscript'),
             sup: q('superscript'),
             code: !!node?.closest?.('code'),
+            over: !!node?.closest?.('span[style*="overline"]'),
             link: node?.closest?.('a') || null,
             type: !b ? '' : li ? (list.matches('.check') ? 'check' : list.localName) : b.matches('.title,.subtitle,.lead,.small,.drop') ? [...b.classList].find((x) => /^(title|subtitle|lead|small|drop)$/.test(x)) : b.matches('.callout') ? 'callout' : b.localName,
             align: b ? (cs ? {start: 'left', end: 'right'}[cs.textAlign] || cs.textAlign : 'left') : 'left',
@@ -1281,12 +1308,14 @@ export class Editor {
         });
     }
 
-    insertTable(rows, cols) {
-        this.insertBlocks([el(`<table><tbody>${Array.from({length: rows}, (_, i) => `<tr>${(i ? '<td><br></td>' : '<th><br></th>').repeat(cols)}</tr>`).join('')}</tbody></table>`)]);
+    /** head, foot: how many rows at the top and at the bottom are heading cells (the tinted ones). */
+    insertTable(rows, cols, {head = 1, foot = 0} = {}) {
+        const th = (y) => y < head || y >= rows - foot;
+        this.insertBlocks([el(`<table><tbody>${Array.from({length: rows}, (_, y) => `<tr>${(th(y) ? '<th><br></th>' : '<td><br></td>').repeat(cols)}</tr>`).join('')}</tbody></table>`)]);
     }
 
-    insertImage(id, alt = '', caption = '', w = 100) {
-        const f = el(`<figure data-a="c" data-w="${w}"><img data-i="${id}" alt="${esc(alt)}"><figcaption>${caption ? esc(caption) : '<br>'}</figcaption></figure>`);
+    insertImage(id, alt = '', caption = '', w = 100, link = null) {
+        const f = el(`<figure data-a="c" data-w="${w}"${link ? ` data-l="${esc(JSON.stringify(link))}"` : ''}><img data-i="${id}" alt="${esc(alt)}"><figcaption>${caption ? esc(caption) : '<br>'}</figcaption></figure>`);
         this.insertBlocks([f]);
         return f;
     }
@@ -1495,15 +1524,16 @@ export class Editor {
                 }
             } else if (cmd === 'headcol') {
                 t.classList.toggle('headcol');
-            } else if (cmd === 'header') {
-                const on = [...rows[0].children].every((c) => c.tagName === 'TH');
-                for (const c of [...rows[0].children]) {
+            } else if (cmd === 'header' || cmd === 'footer') {
+                const row = cmd === 'header' ? rows[0] : rows.at(-1);
+                const on = [...row.children].every((c) => c.tagName === 'TH');
+                for (const c of [...row.children]) {
                     const n = document.createElement(on ? 'td' : 'th');
                     for (const a of c.attributes) if (a.name !== 'class') n.setAttribute(a.name, a.value);
                     n.append(...c.childNodes);
                     c.replaceWith(n);
                 }
-                this.collapse(rows[0].firstElementChild);
+                this.collapse(row.firstElementChild);
             } else if (cmd === 'style') {
                 t.classList.remove('plain', 'striped', 'bare');
                 if (value) t.classList.add(value);
@@ -1591,7 +1621,7 @@ export class Editor {
                 this.opt.onMath?.(eq);
                 return;
             }
-            const v = e.target.closest('img,hr,.pb,.toc,[data-ui=obj]');
+            const v = e.target.closest('img,hr,.pb,.toc,[data-ui=obj],[data-ui=lnk],table[data-ss]');
             if (v && ed.contains(v)) this.select(v.closest('figure') || v);
             else if (this.sel && !this.sel.contains(e.target)) this.select(null);
         });
@@ -1656,6 +1686,7 @@ export class Editor {
             this.inline(fmt);
             return;
         }
+        if (this.overwrite && t === 'insertText' && r.collapsed && !this.ed.querySelector('.csel')) this.eatNext();
         const cells = [...this.ed.querySelectorAll('.csel')];
         if (cells.length && /^delete|^insertText/.test(t)) {
             cells.forEach((c) => c.replaceChildren(document.createElement('br')));
@@ -1686,6 +1717,29 @@ export class Editor {
             e.preventDefault();
             this.scan();
             this.emitSelect();
+        }
+    }
+
+    /** Overwrite mode (the Insert key): what is typed takes the place of the characters after the caret. */
+    setOverwrite(on) {
+        this.overwrite = !!on;
+        this.ed.classList.toggle('ovr', this.overwrite);
+        this.opt.onOverwrite?.(this.overwrite);
+    }
+
+    /**
+     * Overwrite mode: the character after the caret is selected, so the one being typed replaces it. Never past the end
+     * of the line or over something that is not text (a break, a picture, a note): there it writes as usual.
+     */
+    eatNext() {
+        const s = getSelection(), b = this.selected()[0];
+        if (!b || !s.rangeCount || typeof s.modify !== 'function') return;
+        const keep = s.getRangeAt(0).cloneRange();
+        s.modify('extend', 'forward', 'character');
+        const r = s.getRangeAt(0), txt = r.toString();
+        if (!txt || /[\n\r]/.test(txt) || !b.contains(r.endContainer) || r.cloneContents().querySelector('br,img,sup,figure,table,math')) {
+            s.removeAllRanges();
+            s.addRange(keep);
         }
     }
 
@@ -2005,6 +2059,11 @@ export class Editor {
             return;
         }
         // Tab writes in the text (a tab, an indent, the next cell): Esc and then Tab (or Shift+Tab) leave it, to the bars around
+        if (e.key === 'Insert' && !mod && !e.shiftKey && !e.altKey) { // Shift+Ins pastes and Ctrl+Ins copies, as ever
+            e.preventDefault();
+            this.setOverwrite(!this.overwrite);
+            return;
+        }
         const out = this._tabOut;
         this._tabOut = e.key === 'Escape' || (out && /^(Shift|Meta|Control|Alt)$/.test(e.key));
         if (out && e.key === 'Tab') {
@@ -2155,6 +2214,39 @@ export class Editor {
         return {q: m[1].toLowerCase(), range: x};
     }
 
+    /**
+     * Cut or copy asked by a menu, not by the keys. The browser's own command first (it runs copy() below, on the selection
+     * the caller has put back); where it is refused, the same content goes to the clipboard through the Clipboard API.
+     * False when nothing could be copied.
+     */
+    async menuCopy(cut) {
+        let done = false;
+        try {
+            done = document.execCommand(cut ? 'cut' : 'copy');
+        } catch { /* refused */
+        }
+        if (done) return true;
+        const data = {};
+        this.copy({preventDefault() {}, clipboardData: {setData: (k, v) => { data[k] = v; }}}, false);
+        if (!data['text/plain'] && !data['text/html']) return false;
+        window.SavOffice?.clipboard?.keep({html: data['text/html'], text: data['text/plain']}); // kept by the page too: «Paste» of the menus works where the clipboard cannot be read
+        try {
+            if (window.ClipboardItem && navigator.clipboard?.write) await navigator.clipboard.write([new ClipboardItem(Object.fromEntries(Object.entries(data).map(([k, v]) => [k, new Blob([v], {type: k})])))]);
+            else await navigator.clipboard.writeText(data['text/plain'] || '');
+        } catch {
+            return false;
+        }
+        if (cut) {
+            if (this.sel) this.removeSelected();
+            else {
+                this._before = this.caret();
+                if (!this.deleteAcross()) document.execCommand('delete');
+                this.scan();
+            }
+        }
+        return true;
+    }
+
     copy(e, cut) {
         if (this.sel) {
             e.preventDefault();
@@ -2170,6 +2262,18 @@ export class Editor {
         const box = document.createElement('div');
         box.append(r.cloneContents());
         const tops = this.selected();
+        // The look of a text comes from what is around it too: a word taken inside a bold run, a coloured span or a link is
+        // only a text node here, and it was copied without its look (the words arrived, the format did not). The marks
+        // between the selection and its block go with it.
+        if (tops.length <= 1) {
+            const c = r.commonAncestorContainer;
+            for (let m = c.nodeType === 1 ? c : c.parentNode; m && m !== this.ed && /^(b|strong|i|em|u|s|strike|del|span|a|sub|sup|code|mark|small|font)$/.test(m.localName); m = m.parentNode) {
+                const w = m.cloneNode(false);
+                w.removeAttribute('id');
+                w.append(...box.childNodes);
+                box.append(w);
+            }
+        }
         let html;
         if (tops.length > 1) html = [...box.children].map((n) => cleanNode(n)).join('');
         else { // inside one block: keep its kind only when all of it is taken
@@ -2177,7 +2281,9 @@ export class Editor {
             const inner = [...box.childNodes].map((n) => cleanNode(n, 1)).join('');
             html = whole ? cleanNode(b) : isList(b) && box.querySelector('li') ? `<${b.localName}${b.matches('.check') ? ' class="check"' : ''}>${inner}</${b.localName}>` : inner;
         }
-        e.clipboardData.setData('text/html', `<meta charset="utf-8">${html}`);
+        // marked as ours: pasted here or in SavBooks/SavDocuments it keeps all its look (fonts and sizes too), not only what a
+        // text from elsewhere keeps
+        e.clipboardData.setData('text/html', `<meta charset="utf-8"><meta name="generator" content="SavOffice">${html}`);
         e.clipboardData.setData('text/plain', getSelection().toString());
         if (cut) {
             this._before = this.caret();
@@ -2188,6 +2294,12 @@ export class Editor {
 
     async paste(e) {
         e.preventDefault();
+        const d = e.clipboardData; // read now: it is empty after the event
+        await this.pasteData({html: d.getData('text/html'), txt: d.getData('text/plain'), files: [...d.files]});
+    }
+
+    /** What a paste brings, from the keys or from a menu: pictures, text with its format, or (plain) only the text. */
+    async pasteData({html = '', txt = '', files = [], plain = false} = {}) {
         if (this.sel) {
             const n = this.topOf(this.sel);
             const p = el('<p><br></p>');
@@ -2195,15 +2307,14 @@ export class Editor {
             this.select(null);
             this.collapse(p);
         }
-        const d = e.clipboardData, files = [...d.files].filter((f) => f.type.startsWith('image/')),
-            html = d.getData('text/html'), txt = d.getData('text/plain');
+        files = files.filter((f) => f.type.startsWith('image/'));
         if (files.length && !txt.trim()) {
             this.opt.onImageFiles(files);
             return;
         }
         this._before = this.caret();
         const b = this.selected()[0];
-        if (!html || this._plain || b?.matches('pre')) {
+        if (!html || plain || this._plain || b?.matches('pre')) {
             this._plain = false;
             const lines = txt.replace(/\r/g, '').split('\n');
             if (b?.matches('pre') || lines.length === 1) {
@@ -2296,7 +2407,7 @@ export class Editor {
                 this.resizeColumn(e, x.c);
                 return;
             }
-            start = e.target.closest?.('td,th');
+            start = e.target.closest?.('table[data-ss]') ? null : e.target.closest?.('td,th'); // a linked table is chosen whole
             if (!e.target.closest?.('.csel') || e.button === 0) this.clearCells();
         });
         addEventListener('pointerup', () => {
@@ -2444,6 +2555,7 @@ export function tableGrid(t) {
 
 /** HTML of the clipboard (Word, Google Docs, web pages) as blocks; pictures are kept aside to be uploaded. */
 export function fromPaste(html) {
+    const ours = /<meta name="generator" content="SavOffice">/.test(html);
     const body = new DOMParser().parseFromString(html, 'text/html').body;
     body.querySelectorAll('b[id^="docs-internal"],b[style*="font-weight:normal"],b[style*="font-weight: normal"]').forEach((b) => b.replaceWith(...b.childNodes));
     const images = [];
@@ -2499,12 +2611,23 @@ export function fromPaste(html) {
         }
         const keep = n.matches('span') && !n.closest('[data-b]') ? {
             color: /^(rgb\(0, 0, 0\)|#000|black|inherit)/.test(s.color) ? '' : s.color,
-            bg: s.backgroundColor
+            bg: s.backgroundColor,
+            // the look that only a span gives (no tag has it): it was lost on the way in (an overlined word came out plain)
+            over: /overline/.test(s.textDecorationLine || s.textDecoration),
+            caps: s.fontVariant === 'small-caps' || s.fontVariantCaps === 'small-caps',
+            ls: s.letterSpacing,
+            // fonts and sizes only from a text of ours: a page or Word puts its own on every word
+            font: ours ? s.fontFamily : '', size: ours ? s.fontSize : ''
         } : null;
         const ta = s.textAlign, w = n.localName === 'col' ? s.width : '';
         n.removeAttribute('style');
         if (keep?.color && /^(rgb|#)/.test(keep.color)) n.style.color = keep.color;
         if (keep?.bg && /^(rgb|#)/.test(keep.bg) && !/rgba\(.*, 0\)|255, 255, 255/.test(keep.bg)) n.style.backgroundColor = keep.bg;
+        if (keep?.over) n.style.textDecoration = 'overline';
+        if (keep?.caps) n.style.fontVariant = 'small-caps';
+        if (keep?.ls && /^-?\d(\.\d{1,2})?(pt|px|em)$/.test(keep.ls)) n.style.letterSpacing = keep.ls;
+        if (keep?.font && /^[A-Za-z0-9 ,"'-]{1,80}$/.test(keep.font)) n.style.fontFamily = keep.font;
+        if (keep?.size && /^\d{1,3}(\.\d{1,2})?(pt|px)$/.test(keep.size)) n.style.fontSize = keep.size;
         if (/center|right|justify/.test(ta) && n.matches('p,h1,h2,h3,h4,td,th,div')) n.style.textAlign = ta;
         if (w) n.style.width = w;
     });

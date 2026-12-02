@@ -386,7 +386,7 @@ def('LOG10', ([a]) => { const x = toNum(a); if (x <= 0) throw E(NUM); return Mat
 def('PI', () => Math.PI, [0, 0]);
 def('RAND', () => Math.random(), [0, 0], { v: true });
 def('RANDBETWEEN', ([a, b]) => { const x = Math.ceil(toNum(a)), y = Math.floor(toNum(b)); if (y < x) throw E(NUM); return x + Math.floor(Math.random() * (y - x + 1)); }, [2, 2], { v: true });
-def('RANDARRAY', ([r, c, lo, hi, whole]) => { const R = int(r ?? 1), C = int(c ?? 1), a = toNum(lo ?? 0), b = toNum(hi ?? 1), w = whole ? toBool(whole) : false; return Array.from({ length: R }, () => Array.from({ length: C }, () => (w ? Math.floor(a + Math.random() * (b - a + 1)) : a + Math.random() * (b - a)))); }, [0, 5], { v: true });
+def('RANDARRAY', ([r, c, lo, hi, whole]) => { const R = int(r ?? 1), C = int(c ?? 1), a = toNum(lo ?? 0), b = toNum(hi ?? 1), w = whole ? toBool(whole) : false; if (R < 1 || C < 1 || R * C > 20000) throw E(NUM); /* a table of millions of numbers stopped the sheet for everybody who opened it */ return Array.from({ length: R }, () => Array.from({ length: C }, () => (w ? Math.floor(a + Math.random() * (b - a + 1)) : a + Math.random() * (b - a)))); }, [0, 5], { v: true });
 def('SIGN', ([a]) => Math.sign(toNum(a)), [1, 1]);
 def('EVEN', ([a]) => { const x = toNum(a), c = Math.ceil(Math.abs(x) / 2) * 2; return Math.sign(x) * c; }, [1, 1]);
 def('ODD', ([a]) => { const x = toNum(a); let c = Math.ceil(Math.abs(x)); if (c % 2 === 0) c++; return (x < 0 ? -1 : 1) * c; }, [1, 1]);

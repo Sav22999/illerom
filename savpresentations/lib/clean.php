@@ -37,8 +37,10 @@ const ELEMENT_FIELDS = [
     'shape' => ['enum', SHAPES], 'h1' => ['enum', ['', 'arrow', 'dot']], 'h2' => ['enum', ['', 'arrow', 'dot']],
     'src' => ['media'], 'fit' => ['enum', ['cover', 'contain']], 'fx' => ['num', 0, 1], 'fy' => ['num', 0, 1], 'zoom' => ['num', 1, 8],
     'flip' => ['bool'], 'mask' => ['enum', SHAPES], 'alt' => ['text', 300], 'credit' => ['text', 300], 'creditUrl' => ['url'], 'cite' => ['enum', ['', 'in', 'below']],
-    'ct' => ['enum', ['bar', 'stack', 'hbar', 'line', 'area', 'pie', 'donut', 'radar', 'scatter']], 'chart' => ['chart'], 'legend' => ['bool'], 'vals' => ['bool'],
-    'cells' => ['cells'], 'hd' => ['bool'], 'zebra' => ['bool'], 'ic' => ['text', 30],
+    'ct' => ['enum', ['bar', 'stack', 'hbar', 'line', 'area', 'pie', 'donut', 'radar', 'scatter', 'funnel', 'map']], 'chart' => ['chart'], 'legend' => ['bool'], 'vals' => ['bool'],
+    'cells' => ['cells'], 'hd' => ['bool'], 'ft' => ['bool'], 'zebra' => ['bool'], 'ic' => ['text', 30],
+    'ss' => ['ss'], // where a table or a chart comes from in SavSpreadsheets (savspreadsheets/assets/embed.js)
+    'lk' => ['lk'], // a picture linked to the object of another app it was drawn from (assets/savoffice/links.js)
     'kind' => ['enum', ['youtube', 'vimeo', 'file']], 'vid' => ['video'], 'poster' => ['media'], 'auto' => ['bool'], 'loop' => ['bool'], 'mute' => ['bool'], 'start' => ['num', 0, 86400],
 ];
 const SLIDE_FIELDS = [
@@ -227,6 +229,14 @@ function clean_fields($src, array $fields): array
                 break;
             case 'cells':
                 $v = clean_cells($v);
+                break;
+            case 'lk':
+                $v = is_array($v) && in_array($v['a'] ?? '', ['savdiagrams', 'savwhiteboard', 'savspreadsheets'], true) && is_string($v['id'] ?? null)
+                    && preg_match('/^[A-Za-z0-9_-]{4,40}(![a-z0-9]{1,12}!(#[a-z0-9]{4,12}|[A-Z]{1,2}[1-9]\d{0,5}(:[A-Z]{1,2}[1-9]\d{0,5})?))?$/D', $v['id'])
+                    ? ['a' => $v['a'], 'id' => $v['id'], 'v' => is_int($v['v'] ?? null) && $v['v'] >= 0 && $v['v'] < 1000000000 ? $v['v'] : 0] : null;
+                break;
+            case 'ss':
+                $v = is_string($v) && preg_match('/^[A-Za-z0-9_-]{4,40}![a-z0-9]{1,12}!(#[a-z0-9]{4,12}|[A-Z]{1,2}[1-9]\d{0,5}(:[A-Z]{1,2}[1-9]\d{0,5})?)$/D', $v) ? $v : null;
                 break;
             default:
                 $v = null;

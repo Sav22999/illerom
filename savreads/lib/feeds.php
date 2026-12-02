@@ -116,7 +116,10 @@ function rd_parse_feed(string $body, string $base): ?array
     if ($body[0] === '{') return rd_parse_json($body, $base);
     if (stripos(substr($body, 0, 600), '<html') !== false) return null;
     $prev = libxml_use_internal_errors(true);
-    $opts = LIBXML_NOCDATA | LIBXML_NONET | LIBXML_COMPACT | (strlen($body) > 9000000 ? LIBXML_PARSEHUGE : 0);
+    // a very long feed needs PARSEHUGE, which also switches off the guard of libxml against entities that expand without
+    // end (a 9 MB feed made of nested entities filled the memory and stopped the refresh of everyone, at every run): so
+    // never for a feed that declares entities of its own
+    $opts = LIBXML_NOCDATA | LIBXML_NONET | LIBXML_COMPACT | (strlen($body) > 9000000 && stripos($body, '<!ENTITY') === false ? LIBXML_PARSEHUGE : 0);
     $sx = simplexml_load_string($body, 'SimpleXMLElement', $opts);
     if ($sx === false) $sx = simplexml_load_string(preg_replace('/[^\x{9}\x{A}\x{D}\x{20}-\x{D7FF}\x{E000}-\x{FFFD}\x{10000}-\x{10FFFF}]/u', '', $body) ?? '', 'SimpleXMLElement', $opts);
     libxml_clear_errors();

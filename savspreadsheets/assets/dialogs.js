@@ -26,7 +26,7 @@ export function formatDialog(x, tab = 'number') {
   const ha = select(t('align_h'), [['', t('automatic')], ['l', t('left')], ['c', t('center')], ['r', t('right')]], s.ha || '', null, { size: 'sm' });
   const va = select(t('align_v'), [['b', t('v_bottom')], ['m', t('v_middle')], ['t', t('v_top')]], s.va || 'b', null, { size: 'sm' });
   const wrap = h('sav-switch', { size: 'sm', checked: s.w ? true : null }, t('wrap'));
-  const ind = h('sav-number-input', { label: t('indent'), value: s.ind || 0, min: 0, max: 10, step: 1, size: 'sm' }), rot = h('sav-number-input', { label: t('rotation') + ' (°)', value: s.rot || 0, min: -90, max: 90, step: 15, size: 'sm' });
+  const ind = h('sav-number-input', { label: t('indent'), value: s.ind || 0, min: 0, max: 10, step: 1, size: 'sm' }), rot = h('sav-number-input', { label: t('rotation') + ' (°)', value: s.rot || 0, min: -90, max: 180, step: 15, size: 'sm', title: t('rot_hint') });
   // font
   const ff = select(t('font'), [['', t('of_book')], ...Object.keys(FONT_STACK).map((k) => [k, t('ff_' + k), `font-family:${FONT_STACK[k]}`])], s.ff || '', null, { size: 'sm' });
   const fz = h('sav-number-input', { label: t('size'), value: s.fz || '', min: 6, max: 72, step: 1, size: 'sm', placeholder: String(x.book.settings.fontSize || 10) });
@@ -39,7 +39,7 @@ export function formatDialog(x, tab = 'number') {
     h('sav-tab', { name: 'align', label: t('ft_align') }, h('div.form', h('div.grid2', ha, va), wrap, h('div.grid2', ind, rot))),
     h('sav-tab', { name: 'font', label: t('ft_font') }, h('div.form', h('div.grid2', ff, fz), h('div.grid2', ...flags), h('div.grid2', h('div', h('span.flabel', t('color')), colP), h('div', h('span.flabel', t('fill')), bgP)))));
   dialog({ title: t('format_cells'), width: '34rem', body, actions: [{ label: t('cancel') }, { label: t('apply'), primary: true, run: () => {
-    const p = { nf: code.value.trim() && code.value.trim() !== 'General' ? code.value.trim() : null, ha: ha.value || null, va: va.value === 'b' ? null : va.value, w: wrap.checked ? 1 : null, ind: +ind.value || null, rot: +rot.value || null, ff: ff.value || null, fz: +fz.value || null, c: col || null, bg: bg || null };
+    const p = { nf: code.value.trim() && code.value.trim() !== 'General' ? code.value.trim() : null, ha: ha.value || null, va: va.value === 'b' ? null : va.value, w: wrap.checked ? 1 : null, ind: +ind.value || null, rot: (+rot.value > 90 ? 180 : +rot.value) || null, ff: ff.value || null, fz: +fz.value || null, c: col || null, bg: bg || null };
     for (const f of flags) p[f.dataset.k] = f.checked ? 1 : null;
     // only what changed: the cells keep the rest of their own look
     const diff = Object.fromEntries(Object.entries(p).filter(([k, v]) => (v ?? null) !== (s0[k] ?? null)));
@@ -144,11 +144,11 @@ export function dvDialog(x, k0) {
 
 // ------------------------------------------------------------------ charts
 
-const CHART_ICON = { column: 'chart-column', bar: 'chart-bar', line: 'chart-line', area: 'chart-area', pie: 'chart-pie', donut: 'circle-dot', scatter: 'chart-scatter', stacked: 'chart-column-stacked' };
+const CHART_ICON = { column: 'chart-column', bar: 'chart-bar', line: 'chart-line', area: 'chart-area', pie: 'chart-pie', donut: 'circle-dot', scatter: 'chart-scatter', stacked: 'chart-column-stacked', percent: 'percent', combo: 'chart-combo', radar: 'radar', funnel: 'funnel', map: 'globe' };
 export function chartDialog(x, ch, done) {
   const g = x.rangeOf(), isNew = !ch;
   const c = ch ? structuredClone(ch) : { id: newId(), k: 'column', r: rangeStr(g), x: Math.round(x.grid.x(Math.min(g.c2, x.ext.c || g.c2) + 1) / x.W.zoom + 24), y: Math.round(x.grid.y(g.r1) / x.W.zoom), w: 480, h: 300, title: '', legend: true, head: true, rows: false };
-  const preview = h('div.chprev');
+  const preview = h('div.chprev'), hint = h('p.muted.hint');
   const kinds = h('sav-radio-group', { appearance: 'buttons', size: 'sm', value: c.k, 'aria-label': t('chart_kind'), class: 'chk' }, CHART_KINDS.map((k) => h('sav-radio', { value: k, title: t('ct_' + k), 'aria-label': t('ct_' + k) }, icon(CHART_ICON[k]))));
   const rg = field(t('range'), c.r), ti = field(t('chart_title'), c.title, { maxlength: 120 });
   const legend = h('sav-switch', { size: 'sm', checked: c.legend ? true : null }, t('chart_legend')), head = h('sav-switch', { size: 'sm', checked: c.head ? true : null }, t('chart_head')), rows = h('sav-switch', { size: 'sm', checked: c.rows ? true : null }, t('chart_rows'));
@@ -157,12 +157,14 @@ export function chartDialog(x, ch, done) {
     c.k = kinds.value; c.r = rg.value.trim().toUpperCase().replace(/\$/g, ''); c.title = ti.value; c.legend = !!legend.checked; c.head = !!head.checked; c.rows = !!rows.checked;
     if (!validRange(c.r)) { put(preview, h('p.muted', t('bad_ref'))); return; }
     const data = chartData(c, (r, cc) => x.W.eng.value(x.sh, key(r, cc)), (r, cc) => x.shown(r, cc));
-    preview.innerHTML = chartSVG(c, data, 440, 260, {});
+    preview.innerHTML = chartSVG(c, data, 440, 260, { noCountry: t('map_none') });
+    hint.textContent = t({ map: 'ct_map_t', funnel: 'ct_funnel_t', combo: 'ct_combo_t', percent: 'ct_percent_t' }[c.k] || 'ct_none_t');
   };
+  document.addEventListener('savoffice-world', () => { if (preview.isConnected) paint(); }); // the map of the world arrived
   for (const el of [kinds, legend, head, rows]) el.addEventListener('change', paint);
   for (const el of [rg, ti]) el.addEventListener('input', paint);
   paint();
-  dialog({ title: t(isNew ? 'insert_chart' : 'edit_chart'), width: '40rem', body: h('div.form', kinds, preview, h('div.grid2', rg, ti), h('div.grid3', legend, head, rows), h('div', h('span.flabel', t('chart_color')), col)), actions: [{ label: t('cancel') }, { label: t(isNew ? 'insert' : 'save'), primary: true, run: () => {
+  dialog({ title: t(isNew ? 'insert_chart' : 'edit_chart'), width: '40rem', body: h('div.form', kinds, hint, preview, h('div.grid2', rg, ti), h('div.grid3', legend, head, rows), h('div', h('span.flabel', t('chart_color')), col)), actions: [{ label: t('cancel') }, { label: t(isNew ? 'insert' : 'save'), primary: true, run: () => {
     paint();
     if (!validRange(c.r)) return false;
     x.change([{ t: 'sheet', id: x.sh.id, p: { charts: isNew ? [...x.sh.charts, c] : x.sh.charts.map((q) => (q.id === c.id ? c : q)) } }]);
