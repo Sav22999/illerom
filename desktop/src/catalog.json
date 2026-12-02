@@ -170,6 +170,23 @@
         }
     },
     {
+        "slug": "savpdfs",
+        "name": "SavPdfs",
+        "color": "#c41e3a",
+        "offline": "edit",
+        "invite": false,
+        "it": {
+            "short": "PDF",
+            "tag": "Leggi e modifica ogni PDF.",
+            "more": "Cerchi nel testo, segui l’indice, metti segnalibri e leggi di notte; poi aggiungi, giri, sposti ed elimini pagine, scrivi testo, metti immagini e firme."
+        },
+        "en": {
+            "short": "PDFs",
+            "tag": "Read and edit any PDF.",
+            "more": "Search the text, follow the outline, bookmark pages and read at night; then add, turn, move and delete pages, write text, add pictures and signatures."
+        }
+    },
+    {
         "slug": "savphotos",
         "name": "SavPhotos",
         "color": "#b7791f",

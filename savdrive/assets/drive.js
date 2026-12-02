@@ -822,6 +822,7 @@ export async function home(root, a, b, c) {
     return [
       x.kind === 'folder' ? ['folder-open', t('open'), () => go('#/f/' + x.id)] : app ? ['external', t('open_in', { app: NAMES[app] }), () => openInApp(x)] : ['eye', t('preview'), () => preview(x)],
       x.special === 'savphotos' ? ['external', t('open_in', { app: 'SavPhotos' }), () => window.open('../savphotos/', '_blank', 'noopener')] : null,
+      x.kind === 'file' && !app && ext(x.name) === 'pdf' ? ['external', t('open_in', { app: 'SavPdfs' }), () => window.open(`../savpdfs/?savdrive=${encodeURIComponent(x.id)}`, '_blank', 'noopener')] : null, // read and edited there
       x.kind === 'file' && app ? ['eye', t('details'), () => preview(x)] : null,
       ['info', t('info_panel'), () => showInfo(x)],
       x.kind === 'file' ? ['download', t('download'), () => download(x)] : ['download', t('download_zip'), () => download(x)],
@@ -1159,7 +1160,7 @@ export async function home(root, a, b, c) {
       if (!stage.contains(e.target) && !info.contains(e.target)) return;
       e.preventDefault();
       const f = files[i] || x, app = f.app || appOf(f.name);
-      ctxAt(e.clientX, e.clientY, [app && where !== 'trash' ? ['external', t('open_in', { app: NAMES[app] }), () => openInApp(f)] : null, ['download', t('download'), () => download(f)],
+      ctxAt(e.clientX, e.clientY, [app && where !== 'trash' ? ['external', t('open_in', { app: NAMES[app] }), () => openInApp(f)] : null, !app && where !== 'trash' && ext(f.name) === 'pdf' ? ['external', t('open_in', { app: 'SavPdfs' }), () => window.open(`../savpdfs/?savdrive=${encodeURIComponent(f.id)}`, '_blank', 'noopener')] : null, ['download', t('download'), () => download(f)],
         files.length > 1 ? '-' : null, files.length > 1 ? ['chevron-left', t('previous'), () => nav(-1)] : null, files.length > 1 ? ['chevron-right', t('next'), () => nav(1)] : null, '-', ['x', t('close'), () => d.hide()]], { label: f.name });
     });
     show();

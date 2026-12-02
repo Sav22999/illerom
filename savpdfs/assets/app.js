@@ -1,0 +1,132 @@
+/**
+ * SavPdfs — the app: start and addresses.
+ *   #/ recent files · #/starred · #/bookmarks · #/search/<words> · #/v/<id>[?p=<page>] a PDF (#/v/local: one not remembered,
+ *   opened without a connection) · #/settings[/<section>] · #/changelog
+ *   #/welcome, #/signin, #/signup, #/verify/<token>, #/reset/<token>
+ *   ?savdrive=<id>: a PDF opened from SavDrive (../assets/savoffice/savoffice.js hands it over; index.php gives its id in
+ *   data-drive). A PDF opened from the files of the device (installed app: launchQueue) or dragged onto the page opens too.
+ */
+import { btn, empty, errText, h, primary, put, toast } from './ui.js';
+import { registerIcons } from './icons.js';
+import { getLang, setLang, t } from './i18n.js';
+import { S, api, setCounts } from './store.js';
+import { commands, applyTheme, go, land, reset, setUser, unverified, verify } from './account.js';
+import { isPdf, openFile } from './files.js';
+
+const root = document.getElementById('app');
+let leave = null, turn = 0, pending = null, here = location.hash;
+
+/** The settings and the counts of the account. */
+async function start() {
+  const r = await api('pdf.init');
+  S.prefs = r.prefs && !Array.isArray(r.prefs) ? r.prefs : {};
+  try { localStorage.setItem('savpdfs-prefs', JSON.stringify(S.prefs)); } catch { /* private mode */ }
+  setCounts(r);
+  applyTheme();
+}
+
+async function boot() {
+  registerIcons();
+  setLang(getLang());
+  applyTheme();
+  try {
+    S.config = await api('auth.config');
+    if (S.config.installed) {
+      let me = await api('auth.me');
+      // signed in to SavSchedules before this folder got the cookie of the suite: SavSchedules hands its session over
+      if (!me.user) { const r = await fetch('../savschedules/api/?r=auth.me', { cache: 'no-store' }).then((x) => x.json()).catch(() => null); if (r?.user) me = await api('auth.me'); }
+      if (me.user) setUser(me.user, me.csrf);
+    }
+  } catch (e) {
+    S.config = { installed: false, down: true };
+    if (e.code !== 'network') console.error(e);
+  }
+  window.Identity?.setup({ name: 'SavPdfs', lang: getLang, accent: '#C41E3A', accept: 'acceptTerms', acceptUrl: () => 'terms.html', body: () => ({ lang: getLang() }) });
+  const next = sessionStorage.getItem('savpdfs-next');
+  if (S.user?.verified && next) { sessionStorage.removeItem('savpdfs-next'); if (/^(#\/?(signin|signup|welcome)?)?$/.test(location.hash)) history.replaceState(null, '', next); }
+  // a PDF opened from the files of the device (installed app) or from SavDrive
+  const driveId = document.body.dataset.drive || null;
+  const take = async (q) => { const f = q.files?.[0]; if (!f) return; pending = { file: await f.getFile(), driveId: null }; if (S.user?.verified && S.prefs) openPending(); };
+  window.launchQueue?.setConsumer(take);
+  window.SavOffice?.fromDrive?.(async (q) => { const f = q.files?.[0]; if (!f) return; pending = { file: await f.getFile(), driveId }; if (S.user?.verified && S.prefs) openPending(); });
+  addEventListener('hashchange', route);
+  dragAnywhere();
+  await route();
+  if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost')) navigator.serviceWorker.register('sw.js').catch(() => {});
+  addEventListener('beforeinstallprompt', (e) => { e.preventDefault(); window.__savpdfsInstall = e; });
+  navigator.serviceWorker?.addEventListener('message', (e) => { if (e.data?.savoffice === 'offline') S.offline = true; });
+}
+
+function openPending() {
+  const p = pending;
+  pending = null;
+  if (p?.file) openFile(p.file, { from: p.driveId ? 'drive' : 'device', driveId: p.driveId }).catch(() => {});
+}
+
+/** A PDF dragged anywhere on the page opens (in the edit mode, the editor takes it: its pages are inserted). */
+function dragAnywhere() {
+  const veil = h('div.dropveil', { hidden: true }, h('div', h('sav-icon', { name: 'file-up' }), h('b', t('drop_anywhere'))));
+  document.body.append(veil);
+  let depth = 0;
+  const files = (e) => [...(e.dataTransfer?.types || [])].includes('Files');
+  const off = () => { depth = 0; veil.hidden = true; };
+  addEventListener('dragenter', (e) => { if (!files(e) || !S.user?.verified || e.defaultPrevented || document.querySelector('sav-dialog[open]')) return; depth++; veil.querySelector('b').textContent = t(document.querySelector('.viewer.editing') ? 'drop_insert' : 'drop_anywhere'); veil.hidden = false; });
+  addEventListener('dragleave', (e) => { if (!files(e)) return; if (--depth <= 0) off(); });
+  addEventListener('dragover', (e) => { if (files(e) && !veil.hidden) { e.preventDefault(); e.dataTransfer.dropEffect = 'copy'; } });
+  addEventListener('drop', (e) => {
+    if (veil.hidden) return;
+    e.preventDefault();
+    off();
+    if (e.composedPath().some((x) => x.localName === 'sav-dropzone')) return; // the drop zone of the page takes it
+    const list = [...(e.dataTransfer?.files || [])];
+    const ed = document.querySelector('.viewer.editing');
+    if (ed?.takeFiles) { ed.takeFiles(list); return; }
+    const f = list.find(isPdf);
+    if (f) openFile(f).catch(() => {}); else if (list.length) toast(t('err_not_pdf'), 'danger');
+  });
+}
+
+async function route() {
+  const parts = location.hash.split('?')[0].split('/'), [, a = '', b = ''] = parts, n = ++turn;
+  const was = leave;
+  leave = null;
+  let ok = true;
+  try { ok = (await was?.()) !== false; } catch { /* a page that left badly */ }
+  // the viewer with changes not saved asked, and the person stayed: the address goes back to it
+  if (!ok) { leave = was; if (location.hash !== here) history.replaceState(null, '', here); return; }
+  if (n !== turn) return;
+  here = location.hash;
+  commands(); // the search of actions (⌘J / Ctrl+J): the screen adds its own
+  document.querySelectorAll('sav-dialog').forEach((d) => d.hide?.());
+  document.title = 'SavPdfs';
+  scrollTo(0, 0);
+  try {
+    if (a === 'verify') return verify(root, b);
+    if (a === 'reset') return reset(root, b);
+    if (a === 'changelog') { const { changelogScreen } = await import('./changelog.js'); return changelogScreen(root, 'SavPdfs'); }
+    if (a === 'signin' || a === 'signup') { if (S.user) return go('#/'); leave = land(root, a); return; }
+    if (!S.user) {
+      // without the account, a PDF already in memory (opened offline) can still be read
+      if (a === 'v' && b === 'local' && S.open?.id === 'local') { const { viewerScreen } = await import('./viewer.js'); leave = await viewerScreen(root, 'local'); return; }
+      leave = land(root, a === 'welcome' || a === '' ? '' : 'signin'); return;
+    }
+    if (!S.user.verified) return unverified(root);
+    if (!S.prefs) { try { await start(); } catch (e) { if (e.code !== 'network') throw e; S.prefs = {}; } }
+    if (n !== turn) return;
+    if (pending) openPending();
+    if (a === 'v' && b) { const { viewerScreen } = await import('./viewer.js'); const x = await viewerScreen(root, b); if (n === turn) leave = x; else await x?.(); return; }
+    if (a === 'settings') { const { settingsScreen } = await import('./options.js'); return settingsScreen(root, b); }
+    const { filesScreen, bookmarksScreen } = await import('./home.js');
+    if (a === 'bookmarks') return await bookmarksScreen(root);
+    if (a === 'starred') return await filesScreen(root, 'starred');
+    if (a === 'search' && b) return await filesScreen(root, 'search', decodeURIComponent(b));
+    await filesScreen(root, 'recent');
+  } catch (e) {
+    if (n !== turn) return;
+    if (!e.code) console.error(e);
+    const off = e.code === 'network';
+    put(root, h('div.wait', empty(off ? 'wifi-off' : e.code === 'not_found' ? 'file-text' : 'cloud-off', off ? t('err_offline_page') : errText(e), '', h('div.prow', primary(t('home'), { href: '#/' }), btn(t('retry'), { onclick: () => route() })))));
+  }
+}
+
+boot();

@@ -26,6 +26,7 @@ const SAVOFFICE = [
     'savspl' => ['savsplits', 'application/vnd.savsplits.group+json'],
     'savcon' => ['savcontacts', 'application/vnd.savcontacts.contacts+json'],
     'savrea' => ['savreads', 'application/vnd.savreads.library+json'],
+    'savpdf' => ['savpdfs', 'application/vnd.savpdfs.document+zip'],
 ];
 
 /** Types a browser may show inside the page (everything else is always downloaded). */

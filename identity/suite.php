@@ -26,7 +26,7 @@ if (defined('SUITE_COOKIE')) return;
 
 const SUITE_COOKIE = 'savoffice_auth';
 const SUITE_APPS = ['savbooks', 'savcalendar', 'savcontacts', 'savdiagrams', 'savdocuments', 'savdrive', 'savforms', 'savmail', 'savnewsletters',
-    'savnotes', 'savphotos', 'savpodcasts', 'savpresentations', 'savreads', 'savschedules', 'savsplits', 'savspreadsheets', 'savtasks', 'savwhiteboard'];
+    'savnotes', 'savpdfs', 'savphotos', 'savpodcasts', 'savpresentations', 'savreads', 'savschedules', 'savsplits', 'savspreadsheets', 'savtasks', 'savwhiteboard'];
 const SUITE_TABLES = ['users', 'auth_tokens', 'email_tokens'];
 
 /** Where the accounts are: the database and the prefix of SavSchedules. Null when SavSchedules has no credentials.php. */
