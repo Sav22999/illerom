@@ -1,7 +1,12 @@
 /** The version of SavCalendar (in the footer) and what changed in each one (the page #/changelog). Newest first. */
-export const VERSION = '1.3.4';
+export const VERSION = '1.3.5';
 
 export const CHANGES = [
+  {
+    v: '1.3.5', date: '2026-12-02', items: [
+      ['The times of an event say their time zone (CET, GMT-5…), the one chosen under them; by default your own', 'Gli orari di un evento indicano il loro fuso orario (CET, GMT-5…), quello scelto sotto; di base il tuo'],
+    ],
+  },
   {
     v: '1.3.4', date: '2026-11-28', items: [
       ['“More” and the other action sheets are now the action sheet of SavComponents: drag its handle down to close it, the place shown marked with a tick', '«Altro» e gli altri fogli di azioni sono ora il foglio di azioni di SavComponents: trascina la maniglia in giù per chiuderlo, la sezione mostrata segnata con una spunta'],

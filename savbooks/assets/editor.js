@@ -1699,6 +1699,7 @@ export class Editor {
         }
         if (t === 'insertParagraph') {
             e.preventDefault();
+            if (this.opt.autoformat?.() !== false && this.autoRule()) return;
             this._enter();
             return;
         }
@@ -2200,6 +2201,26 @@ export class Editor {
         else if (k === '>') this.block('blockquote');
         else if (k === '```') this.block('pre');
         else this.list(k[0] === '[' ? 'check' : k[0] === '1' ? 'ol' : 'ul');
+    }
+
+    /**
+     * A paragraph of three or more equal signs, then Enter: a separator, as in Word. --- thin, ___ thick, === double,
+     * *** dotted, ~~~ dashed. True when it was made (a step of «Undo»).
+     */
+    autoRule() {
+        const r = this.range(), b = r && r.collapsed && this.topOf(r.startContainer);
+        if (!b || b.localName !== 'p' || this.cell() || this.item()) return false;
+        const m = b.textContent.match(/^\s*(-{3,}|_{3,}|={3,}|\*{3,}|~{3,})\s*$/);
+        if (!m) return false;
+        const kind = { '-': '', _: 'thick', '=': 'dbl', '*': 'dots', '~': 'dash' }[m[1][0]];
+        this.do(() => {
+            const hr = el(`<hr${kind ? ` class="${kind}"` : ''}>`), p = el('<p><br></p>');
+            b.replaceWith(hr);
+            hr.after(p);
+            this.collapse(p);
+        });
+        this.scan();
+        return true;
     }
 
     /** The text after "/" when the caret is right after it, or null. */

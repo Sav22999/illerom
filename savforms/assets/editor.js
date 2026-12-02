@@ -343,7 +343,7 @@ export async function editorScreen(root, id, tab = 'questions') {
     const section = (title, text, ...rows) => h('div.osec', h('h2', title), text ? h('p.muted', text) : null, h('sav-card.ocard', { appearance: 'outlined' }, h('div.orows', rows.filter(Boolean))));
     const sw = (k, label, help, o = {}) => { const s = h('sav-switch', { checked: !!st[k] || null, disabled: o.disabled || null, 'aria-label': label }); s.addEventListener('change', () => { st[k] = s.checked; o.then?.(s.checked); save({ settings: st }); if (o.redraw) settingsTab(); }); return row(label, help, s); };
     const when = (key, label, help) => {
-      const i = h('sav-date-picker', { 'sheet-on-mobile': true, mode: 'datetime', value: toLocalInput(F[key], F.tz), placeholder: t('not_set'), size: 'sm', 'aria-label': label });
+      const i = h('sav-date-picker', { 'sheet-on-mobile': true, mode: 'datetime', 'time-zone': F.tz || LOCAL_TZ, value: toLocalInput(F[key], F.tz), placeholder: t('not_set'), size: 'sm', 'aria-label': label });
       i.addEventListener('change', () => { F[key] = fromLocalInput(i.value, F.tz); save({ [key]: F[key] }, true); settingsTab(); });
       return row(label, help, h('div.prow', i, F[key] ? iconBtn('x', t('remove'), () => { F[key] = null; save({ [key]: null }, true); settingsTab(); }) : null));
     };

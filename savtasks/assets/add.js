@@ -56,7 +56,7 @@ export function addDialog(l, ctx, o = {}) {
   } else {
     if (kind === 'board') fields.push(select(t('column'), l.columns.filter((c) => !c.done).map((c) => [c.id, c.name]), col, (v) => { col = v; }, { size: 'md' }));
     due = date(t('due'));
-    time = h('sav-time-picker', { 'sheet-on-mobile': true, label: t('time'), step: 5, clearable: true });
+    time = h('sav-time-picker', { 'time-zone': tz(), 'sheet-on-mobile': true, label: t('time'), step: 5, clearable: true });
     fields.push(h('div.grid2', due, time), prio());
   }
 

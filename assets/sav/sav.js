@@ -1,12 +1,12 @@
 /*!
- * SavComponents v1.3.4 — web components, no dependencies
+ * SavComponents v1.3.5 — web components, no dependencies
  * Load dist/sav.css first: every component reads its --sav-* custom properties.
  */
 (() => {
   'use strict';
   if (window.Sav && window.Sav.version) return;
 
-  const Sav = (window.Sav = { version: '1.3.4' });
+  const Sav = (window.Sav = { version: '1.3.5' });
 
   /* ------------------------------------------------------------------ helpers */
 
@@ -47,7 +47,7 @@
     'Choose a colour.': 'Scegli un colore.', 'The browser did not allow picking a colour from the screen.': 'Il browser non ha permesso di prendere un colore dallo schermo.',
     'Done': 'Fine', 'Cancel': 'Annulla', 'Please choose a value.': 'Scegli un valore.', 'Remove {name}': 'Rimuovi {name}', 'Search': 'Cerca', 'Options': 'Opzioni', 'No results': 'Nessun risultato',
     'Clear all': 'Deseleziona tutto', 'Select all': 'Seleziona tutto', 'Today': 'Oggi', 'This month': 'Questo mese', 'This year': 'Quest’anno', 'Now': 'Adesso', 'Time': 'Ora',
-    'Hours': 'Ore', 'Minutes': 'Minuti', 'Hour': 'Ora', 'Min': 'Min', 'More': 'Altro', 'AM/PM': 'AM/PM', 'Morning or afternoon': 'Mattina o pomeriggio', 'Previous': 'Precedente', 'Next': 'Successivo', 'Please select an option.': 'Scegli un’opzione.', 'Start': 'Inizio', 'End': 'Fine',
+    'Hours': 'Ore', 'Minutes': 'Minuti', 'Hour': 'Ora', 'Min': 'Min', 'More': 'Altro', 'AM/PM': 'AM/PM', 'Morning or afternoon': 'Mattina o pomeriggio', 'Time zone': 'Fuso orario', 'Local time': 'Ora locale', 'Previous': 'Precedente', 'Next': 'Successivo', 'Please select an option.': 'Scegli un’opzione.', 'Start': 'Inizio', 'End': 'Fine',
     'Rating': 'Valutazione', 'Expand': 'Espandi', 'Collapse': 'Riduci', 'More information': 'Più informazioni', 'Enlarge {name}': 'Ingrandisci {name}', 'image': 'immagine',
     'Character {i} of {n}': 'Carattere {i} di {n}', 'Enter all {n} characters.': 'Inserisci tutti i {n} caratteri.', 'At least {x} characters': 'Almeno {x} caratteri',
     '{x} upper-case letter': '{x} lettera maiuscola', '{x} upper-case letters': '{x} lettere maiuscole', '{x} lower-case letter': '{x} lettera minuscola',
@@ -2658,7 +2658,7 @@
       .tm .colon { font-weight: var(--sav-font-weight-bold); color: var(--sav-color-text-muted); }
       .lnk.done { margin-inline-start: auto; color: var(--sav-color-primary); font-weight: var(--sav-font-weight-bold); }
     `];
-    static get observedAttributes() { return [...SavPicker.observedAttributes, 'mode', 'first-day']; }
+    static get observedAttributes() { return [...SavPicker.observedAttributes, 'mode', 'first-day', 'time-zone']; }
     get mode() { return ['month', 'year', 'datetime'].includes(this.getAttribute('mode')) ? this.getAttribute('mode') : 'date'; }
     /** the day of the value (in datetime mode the value also has the time: 2026-11-19T10:30) */
     get day() { return this.mode === 'datetime' ? this._v.slice(0, 10) : this._v; }
@@ -2692,7 +2692,15 @@
       const opts = { date: { dateStyle: this.getAttribute('format') || 'medium' }, month: { month: 'long', year: 'numeric' }, year: { year: 'numeric' } }[this.mode];
       try { return new Intl.DateTimeFormat(userLocale(this), { ...opts, timeZone: 'UTC' }).format(Date.UTC(y, m - 1, d)); } catch { return v; }
     }
-    displayHtml() { return this._v ? esc(this.fmt(this._v)) : ''; }
+    displayHtml() {
+      if (!this._v) return '';
+      // datetime with time-zone: the zone of the time after it (CET, GMT-5…), as sav-time-picker does
+      const z = this.mode === 'datetime' && this.getAttribute('time-zone') ? `<span class="tz" style="margin-inline-start:.4em;color:var(--sav-color-text-muted);font-size:.85em">${esc(SavTimePicker.prototype.zoneName.call(this, this.timeZone))}</span>` : '';
+      return esc(this.fmt(this._v)) + z;
+    }
+    /** mode="datetime": the zone of the time (IANA), the attribute time-zone or the zone of the device. The value stays local to it. */
+    get timeZone() { return this.getAttribute('time-zone') || SavTimePicker.localZone(); }
+    set timeZone(z) { if (z) this.setAttribute('time-zone', z); else this.removeAttribute('time-zone'); }
     key(y, m, d) { return this.mode === 'year' ? String(y) : this.mode === 'month' ? `${y}-${pad(m)}` : `${y}-${pad(m)}-${pad(d)}`; }
     inRange(k) {
       const cut = (x) => x ? x.slice(0, k.length) : null;
@@ -2778,11 +2786,15 @@
         else { this.cur.y = Number(b.dataset.year); this.view = 'months'; this.renderBody(); this.focusInitial(); }
         return;
       }
-      if (b.dataset.act === 'today') { const t = new Date(); if (this.mode === 'datetime') { this.setValue(`${this.key(t.getFullYear(), t.getMonth() + 1, t.getDate())}T${this.nowTime()}`, true); this.hide(); } else this.choose(this.key(t.getFullYear(), t.getMonth() + 1, t.getDate())); }
+      if (b.dataset.act === 'today') { const t = new Date(); if (this.mode === 'datetime') { let dk = this.key(t.getFullYear(), t.getMonth() + 1, t.getDate()); if (this.getAttribute('time-zone')) try { dk = new Intl.DateTimeFormat('en-CA', { timeZone: this.timeZone, year: 'numeric', month: '2-digit', day: '2-digit' }).format(t); } catch { /* the device's day */ } this.setValue(`${dk}T${this.nowTime()}`, true); this.hide(); } else this.choose(this.key(t.getFullYear(), t.getMonth() + 1, t.getDate())); }
       if (b.dataset.act === 'clear') { this.setValue('', true); this.hide(); }
       if (b.dataset.act === 'done') this.hide();
     }
-    nowTime() { const t = new Date(); return `${pad(t.getHours())}:${pad(t.getMinutes())}`; }
+    nowTime() {
+      const t = new Date();
+      if (this.getAttribute('time-zone')) try { const p = new Intl.DateTimeFormat('en-GB', { timeZone: this.timeZone, hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).formatToParts(t); return `${pad(+p.find((x) => x.type === 'hour').value % 24)}:${p.find((x) => x.type === 'minute').value}`; } catch { /* the device's */ }
+      return `${pad(t.getHours())}:${pad(t.getMinutes())}`;
+    }
     choose(k) {
       if (!this.inRange(k)) return;
       if (this.mode !== 'datetime') { this.setValue(k, true); this.hide(); return; }
@@ -2874,9 +2886,46 @@
       :host([auto-text]) .t.sel { --_eb: var(--sav-color-primary); color: ${AUTO_TEXT}; }
       /* animation: changes of colour and state ease in (paced by --sav-motion) */
       .t::before { transition: background calc(var(--sav-duration) * var(--sav-motion, 1)); }
+      /* the time zone: a short name after the time in the field, a list of zones under the columns */
+      .tz { margin-inline-start: .4em; color: var(--sav-color-text-muted); font-size: .85em; }
+      .tzrow { margin: .5rem .1rem 0; }
+      .tzs { display: block; width: 100%; min-width: 0; }
     `];
-    static get observedAttributes() { return [...SavPicker.observedAttributes, 'step', 'hour-cycle']; }
-    init() { this.parse(this.getAttribute('value') || ''); this.$('.body').addEventListener('click', (e) => this.bodyClick(e)); }
+    static get observedAttributes() { return [...SavPicker.observedAttributes, 'step', 'hour-cycle', 'time-zone', 'time-zone-select']; }
+    init() {
+      this.parse(this.getAttribute('value') || '');
+      this.$('.body').addEventListener('click', (e) => this.bodyClick(e));
+      this.$('.body').addEventListener('change', (e) => { if (e.target.classList?.contains('tzs')) this.setZone(e.target.value, true); });
+    }
+    /**
+     * The time zone of the time (IANA, e.g. Europe/Rome): the attribute time-zone, else the zone of the device. The value stays
+     * HH:MM; the zone is read with el.timeZone. With time-zone-select a list under the columns lets the person change it.
+     */
+    static localZone() { try { return Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC'; } catch { return 'UTC'; } }
+    get timeZone() { return this.getAttribute('time-zone') || SavTimePicker.localZone(); }
+    set timeZone(z) { if (z) this.setAttribute('time-zone', z); else this.removeAttribute('time-zone'); }
+    setZone(z, fire) {
+      if (!z || z === this.timeZone) return;
+      this.setAttribute('time-zone', z); // changed() refreshes the field
+      if (fire) { this.emit('input'); this.emit('change'); this.markTouched(); }
+    }
+    /** The zone is shown when it was set or can be chosen; a short name: CET, GMT+1… */
+    get showsZone() { return this.hasAttribute('time-zone') || this.hasAttribute('time-zone-select'); }
+    zoneName(z = this.timeZone, style = 'short') {
+      try { return new Intl.DateTimeFormat(userLocale(this), { timeZone: z, timeZoneName: style }).formatToParts(new Date()).find((p) => p.type === 'timeZoneName')?.value || z; } catch { return z; }
+    }
+    zoneOptions() {
+      const here = this.timeZone;
+      let all = [];
+      try { all = Intl.supportedValuesOf('timeZone'); } catch { /* an older browser: the zone of now and UTC */ }
+      if (!all.includes(here)) all = [here, ...all];
+      if (!all.includes('UTC')) all.push('UTC');
+      const now = new Date(), off = (z) => { try { const p = new Intl.DateTimeFormat('en', { timeZone: z, timeZoneName: 'longOffset' }).formatToParts(now).find((x) => x.type === 'timeZoneName')?.value || 'GMT'; return p === 'GMT' ? 'GMT+00:00' : p; } catch { return 'GMT+00:00'; } };
+      const mins = (o) => { const m = /GMT([+-])(\d{2}):(\d{2})/.exec(o); return m ? (m[1] === '-' ? -1 : 1) * (+m[2] * 60 + +m[3]) : 0; };
+      const local = SavTimePicker.localZone();
+      return all.map((z) => ({ z, o: off(z) })).sort((a, b) => mins(a.o) - mins(b.o) || a.z.localeCompare(b.z))
+        .map(({ z, o }) => `<option value="${esc(z)}">(${esc(o.replace('GMT', 'UTC'))}) ${esc(z.replace(/_/g, ' '))}${z === local ? ' · ' + esc(T(this, 'Local time')) : ''}</option>`).join('');
+    }
     parse(v) { const m = /^(\d{1,2}):(\d{2})/.exec(String(v || '')); this._v = m && +m[1] < 24 && +m[2] < 60 ? `${pad(+m[1])}:${m[2]}` : ''; }
     serialize() { return this._v; }
     get h12() {
@@ -2887,7 +2936,8 @@
     displayHtml() {
       if (!this._v) return '';
       const [h, m] = this._v.split(':').map(Number);
-      try { return esc(new Intl.DateTimeFormat(userLocale(this), { hour: 'numeric', minute: '2-digit', hourCycle: this.h12 ? 'h12' : 'h23', timeZone: 'UTC' }).format(Date.UTC(2000, 0, 1, h, m))); } catch { return this._v; }
+      const zone = this.showsZone ? `<span class="tz">${esc(this.zoneName())}</span>` : '';
+      try { return esc(new Intl.DateTimeFormat(userLocale(this), { hour: 'numeric', minute: '2-digit', hourCycle: this.h12 ? 'h12' : 'h23', timeZone: 'UTC' }).format(Date.UTC(2000, 0, 1, h, m))) + zone; } catch { return this._v + zone; }
     }
     inRange(t) { const min = this.getAttribute('min'), max = this.getAttribute('max'); return !(min && t < min) && !(max && t > max); }
     renderBody() {
@@ -2904,6 +2954,7 @@
       const ap = this.h12 ? col(T(this, 'Morning or afternoon'), ['AM', 'PM'].map((x, i) => `<button type="button" class="t${(i === 1) === pm ? ' sel' : ''}" data-ap="${i}">${x}</button>`).join('')) : '';
       this.$('.body').innerHTML = `<div class="cols-h" aria-hidden="true">${head(T(this, 'Hour'))}${head(T(this, 'Min'))}${this.h12 ? head(T(this, 'AM/PM')) : ''}</div>
         <div class="cols">${col(T(this, 'Hours'), hh)}${col(T(this, 'Minutes'), mm)}${ap}</div>
+        ${this.hasAttribute('time-zone-select') ? `<div class="tzrow"><sav-select class="tzs" size="sm" searchable label="${esc(T(this, 'Time zone'))}" value="${esc(this.timeZone)}">${this.zoneOptions()}</sav-select></div>` : ''}
         <div class="foot"><button type="button" class="lnk" data-act="now">${esc(T(this, 'Now'))}</button><button type="button" class="lnk" data-act="done">${esc(T(this, 'Done'))}</button></div>`;
       requestAnimationFrame(() => this.$$('.col .t.sel').forEach((b) => b.scrollIntoView({ block: 'center' })));
     }
@@ -2918,7 +2969,10 @@
       if (b.dataset.h !== undefined) h = Number(b.dataset.h);
       if (b.dataset.m !== undefined) m = Number(b.dataset.m);
       if (b.dataset.ap !== undefined) h = (h % 12) + (b.dataset.ap === '1' ? 12 : 0);
-      if (b.dataset.act === 'now') { const n = new Date(); h = n.getHours(); m = n.getMinutes(); }
+      if (b.dataset.act === 'now') { // the time of now in the zone of the field (not always the one of the device)
+        const n = new Date(); h = n.getHours(); m = n.getMinutes();
+        try { const p = new Intl.DateTimeFormat('en-GB', { timeZone: this.timeZone, hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).formatToParts(n); h = +p.find((x) => x.type === 'hour').value % 24; m = +p.find((x) => x.type === 'minute').value; } catch { /* the device's */ }
+      }
       if (b.dataset.act === 'done') { this.hide(); return; }
       const t = `${pad(h)}:${pad(m)}`;
       if (!this.inRange(t)) return;

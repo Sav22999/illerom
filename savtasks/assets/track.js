@@ -158,8 +158,8 @@ export function entryDialog(e, init = {}, after) {
   const day = stop(h('sav-date-picker', { 'sheet-on-mobile': true, label: t('day'), value: e?.day || init.day || today(), size: 'sm' }));
   const hasSpan = e ? running || !!(e.start && e.end) : true;
   let mode = hasSpan ? 'span' : 'len';
-  const from = stop(h('sav-time-picker', { 'sheet-on-mobile': true, label: t(running ? 'tt_started_at' : 'from'), value: e?.start ? clock(Date.parse(e.start), tz()) : clock(round(now) - 3600000, tz()), size: 'sm', step: 5 }));
-  const to = stop(h('sav-time-picker', { 'sheet-on-mobile': true, label: t('tt_to'), value: e?.end ? clock(Date.parse(e.end), tz()) : clock(round(now), tz()), size: 'sm', step: 5 }));
+  const from = stop(h('sav-time-picker', { 'time-zone': tz(), 'sheet-on-mobile': true, label: t(running ? 'tt_started_at' : 'from'), value: e?.start ? clock(Date.parse(e.start), tz()) : clock(round(now) - 3600000, tz()), size: 'sm', step: 5 }));
+  const to = stop(h('sav-time-picker', { 'time-zone': tz(), 'sheet-on-mobile': true, label: t('tt_to'), value: e?.end ? clock(Date.parse(e.end), tz()) : clock(round(now), tz()), size: 'sm', step: 5 }));
   const hh = num(t('tt_hours'), e && !hasSpan ? Math.floor(e.seconds / 3600) : 1, () => {}, { min: 0, max: 24 });
   const mm = num(t('tt_minutes'), e && !hasSpan ? Math.round(e.seconds / 60) % 60 : 0, () => {}, { min: 0, max: 59, step: 5 });
   const spanBox = h('div.grid2', from, running ? null : to), lenBox = h('div.grid2', hh, mm);

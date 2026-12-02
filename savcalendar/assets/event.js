@@ -206,10 +206,11 @@ export function editEvent(o, init, ctx) {
   const title = h('sav-input.etitle', { label: t('title_l'), value: o ? e.title : init?.title || '', maxlength: 255, autofocus: !o, placeholder: t('title_ph') });
   const allSw = h('sav-switch', { checked: allDay || null, size: 'sm' }, t('all_day'));
   const d1 = h('sav-date-picker', { 'sheet-on-mobile': true, label: t('start'), value: allDay ? sKey : `${ps.y}-${pad(ps.m)}-${pad(ps.d)}`, size: 'sm' });
-  const t1 = h('sav-time-picker', { 'sheet-on-mobile': true, label: t('time'), value: `${pad(ps.h)}:${pad(ps.mi)}`, step: 5, size: 'sm' });
+  // the times say in which zone they are (CET, GMT-5…): the zone of the event, chosen below (the person's own by default)
+  const t1 = h('sav-time-picker', { 'sheet-on-mobile': true, label: t('time'), value: `${pad(ps.h)}:${pad(ps.mi)}`, step: 5, size: 'sm', 'time-zone': tz });
   const d2 = h('sav-date-picker', { 'sheet-on-mobile': true, label: t('end'), value: allDay ? eKey : `${pe.y}-${pad(pe.m)}-${pad(pe.d)}`, size: 'sm' });
-  const t2 = h('sav-time-picker', { 'sheet-on-mobile': true, label: t('time'), value: `${pad(pe.h)}:${pad(pe.mi)}`, step: 5, size: 'sm' });
-  const zone = select(t('timezone'), ZONES.map((z) => [z, z.replace(/_/g, ' ')]), tz, (v) => { tz = v; }, { searchable: true });
+  const t2 = h('sav-time-picker', { 'sheet-on-mobile': true, label: t('time'), value: `${pad(pe.h)}:${pad(pe.mi)}`, step: 5, size: 'sm', 'time-zone': tz });
+  const zone = select(t('timezone'), ZONES.map((z) => [z, z.replace(/_/g, ' ')]), tz, (v) => { tz = v; t1.timeZone = t2.timeZone = v; }, { searchable: true });
   const times = () => { t1.hidden = t2.hidden = zoneBox.hidden = allSw.checked; };
   allSw.addEventListener('change', times);
   // the end follows the start, keeping the length

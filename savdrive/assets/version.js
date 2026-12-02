@@ -4,6 +4,7 @@ export const VERSION = '1.1.5';
 export const CHANGES = [
   {
     v: '1.1.5', date: '2026-12-02', items: [
+      ['The time of a scheduled share or of the end of a link says its time zone (the one of your device)', 'L’orario di una condivisione programmata o della fine di un link indica il suo fuso orario (quello del tuo dispositivo)'],
       ['Right-click menu of files and folders: «Copy», «Cut» and «Paste» (into a folder, or the folder that is open), next to «Move»; «Duplicate» makes the copy right there. Each one only on what allows it; ⌘/Ctrl+C, X and V do the same on the selection', 'Menu del clic destro di file e cartelle: «Copia», «Taglia» e «Incolla» (in una cartella, o nella cartella aperta), accanto a «Sposta»; «Duplica» crea la copia lì accanto. Ognuna solo su ciò che la permette; ⌘/Ctrl+C, X e V fanno lo stesso sulla selezione'],
       ['Your pictures, videos and spreadsheets can be chosen from the other apps of SavOffice («From SavDrive»)', 'Le tue immagini, i video e i fogli di calcolo si possono scegliere dalle altre app di SavOffice («Da SavDrive»)'],
       ['Temporary links: a download asked «from the second byte on» is counted like any other', 'Link temporanei: un download chiesto «dal secondo byte in poi» è contato come gli altri'],

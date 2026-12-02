@@ -4,6 +4,7 @@ export const VERSION = '1.1.6';
 export const CHANGES = [
   {
     v: '1.1.6', date: '2026-12-02', items: [
+      ['A question that asks for a time says the time zone of the form (CET, GMT-5…); the opening and closing times of the form too', 'Una domanda che chiede un orario indica il fuso orario del modulo (CET, GMT-5…); anche gli orari di apertura e chiusura del modulo'],
       ['«Insert media»: one window, the same in every app of SavOffice, for pictures and videos, with an area where files are dropped and the tabs SavDrive, SavDiagrams and SavSpreadsheets; it opens on the tab of the command that was used', '«Inserisci media»: una sola finestra, uguale in tutte le app di SavOffice, per immagini e video, con un’area dove trascinare i file e le schede SavDrive, SavDiagrams e SavSpreadsheets; si apre sulla scheda del comando usato'],
       ['A form without a limit of its own stops at 20,000 answers', 'Un modulo senza un limite proprio si ferma a 20.000 risposte'],
       ['Sign-in: the failed attempts are no longer cleared by a successful one, and the links in the emails always lead to this site', 'Accesso: i tentativi falliti non vengono più azzerati da uno riuscito, e i link nelle email portano sempre a questo sito'],

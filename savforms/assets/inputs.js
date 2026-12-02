@@ -51,7 +51,7 @@ export function control(q, A, o = {}) {
       return h('div.qctl.narrow', i);
     }
     case 'time': {
-      const i = h('sav-time-picker', { 'sheet-on-mobile': true, value: A[id] ?? '', placeholder: t('time_ph'), step: 5, 'hour-cycle': 24, disabled: off || null, 'aria-label': q.title || t('k_time') });
+      const i = h('sav-time-picker', { 'sheet-on-mobile': true, 'time-zone': o.tz || null, value: A[id] ?? '', placeholder: t('time_ph'), step: 5, 'hour-cycle': 24, disabled: off || null, 'aria-label': q.title || t('k_time') });
       i.addEventListener('change', () => set(i.value || undefined));
       return h('div.qctl.narrow', i);
     }

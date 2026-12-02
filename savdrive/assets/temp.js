@@ -31,7 +31,7 @@ const localInput = (d) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.g
 /** The expiry: 1 hour, 1 day, 7 days, 30 days or a date and time. read() → {expires} | {at} (throws when the date is not good). */
 function expiryField(value = '7d') {
   let pick = value;
-  const at = h('sav-date-picker', { mode: 'datetime', label: t('temp_at'), value: localInput(new Date(Date.now() + 3 * 86400000)), min: localInput(new Date()), 'sheet-on-mobile': true, size: 'sm', hidden: true });
+  const at = h('sav-date-picker', { mode: 'datetime', 'time-zone': Intl.DateTimeFormat().resolvedOptions().timeZone, label: t('temp_at'), value: localInput(new Date(Date.now() + 3 * 86400000)), min: localInput(new Date()), 'sheet-on-mobile': true, size: 'sm', hidden: true });
   const seg = segmented(t('temp_expires'), pick, [['1h', '=' + t('temp_1h'), t('temp_1h')], ['1d', '=' + t('temp_1d'), t('temp_1d')], ['7d', '=' + t('temp_7d'), t('temp_7d')], ['30d', '=' + t('temp_30d'), t('temp_30d')], ['date', '=' + t('temp_date'), t('temp_date')]],
     (v) => { pick = v; at.hidden = v !== 'date'; }, { show: true, class: 'texp' });
   return {

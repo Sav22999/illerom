@@ -1076,7 +1076,7 @@ export async function home(root, a, b, c) {
       let mode = rel.mode;
       const seg = segmented(t('share_avail'), mode, [['none', '=' + t('share_now'), t('share_now')], ['time', '=' + t('share_time'), t('share_time')], ['manual', '=' + t('share_manual'), t('share_manual')]],
         (v) => { mode = v; sync(); }, { show: true, class: 'shavail' });
-      const at = h('sav-date-picker', { mode: 'datetime', label: t('share_when'), value: localInput(rel.at ? new Date(rel.at) : new Date(Date.now() + 86400000)), 'sheet-on-mobile': true, size: 'sm' });
+      const at = h('sav-date-picker', { mode: 'datetime', 'time-zone': Intl.DateTimeFormat().resolvedOptions().timeZone, label: t('share_when'), value: localInput(rel.at ? new Date(rel.at) : new Date(Date.now() + 86400000)), 'sheet-on-mobile': true, size: 'sm' });
       const desc = h('sav-textarea', { label: t('share_desc'), placeholder: t('share_desc_ph'), rows: 2, maxlength: 2000, size: 'sm', value: rel.desc || '' });
       const cb = (k) => h('sav-checkbox', { checked: rel.show[k] || null }, t('share_show_' + k));
       const show = { name: cb('name'), desc: cb('desc'), size: cb('size'), type: cb('type'), time: cb('time') };
@@ -1085,7 +1085,7 @@ export async function home(root, a, b, c) {
       const sync = () => { at.hidden = mode !== 'time'; show.time.hidden = mode !== 'time'; details.hidden = mode === 'none'; };
       // optional end of availability (any mode): after it the link closes again
       const untilOn = h('sav-switch', { size: 'sm', checked: rel.until ? true : null }, t('share_until'));
-      const untilAt = h('sav-date-picker', { mode: 'datetime', label: t('share_until_when'), value: localInput(rel.until ? new Date(rel.until) : new Date(Date.now() + 7 * 86400000)), 'sheet-on-mobile': true, size: 'sm', hidden: !rel.until });
+      const untilAt = h('sav-date-picker', { mode: 'datetime', 'time-zone': Intl.DateTimeFormat().resolvedOptions().timeZone, label: t('share_until_when'), value: localInput(rel.until ? new Date(rel.until) : new Date(Date.now() + 7 * 86400000)), 'sheet-on-mobile': true, size: 'sm', hidden: !rel.until });
       untilOn.addEventListener('change', () => { untilAt.hidden = !untilOn.checked; });
       const untilRow = h('div.shuntil', untilOn, untilAt);
       const apply = primary(t('share_apply'), { size: 'sm', icon: 'check', onclick: async () => {

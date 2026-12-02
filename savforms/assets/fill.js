@@ -111,7 +111,7 @@ export async function fillScreen(root, id, editToken = '') {
     if (q.t === 'text') return h('section.fcard.ftext', q.title ? h('h2', q.title) : null, q.descr ? richText(q.descr) : null);
     if (q.t === 'image') return h('section.fcard.fimage', q.src ? h('img', { src: q.src, alt: q.alt || '', loading: 'lazy' }) : null, q.title ? h('p.cap', q.title) : null);
     const card = h('section.fcard.fq', { 'data-id': q.id }, h('h3.qtitle', h('span', q.title || t('untitled_q')), q.req ? reqMark() : null), q.descr ? richText(q.descr, 'div.qdescr') : null,
-      control(q, A, { shuffle: true, onChange: () => { showErr(q.id, ''); saveDraft(); progress(); if (q.branch) paintNav?.(); } }), h('p.qerr', { hidden: true, role: 'alert' }));
+      control(q, A, { shuffle: true, tz: f.tz, onChange: () => { showErr(q.id, ''); saveDraft(); progress(); if (q.branch) paintNav?.(); } }), h('p.qerr', { hidden: true, role: 'alert' }));
     cards.set(q.id, card);
     return card;
   };
