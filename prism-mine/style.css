@@ -2784,9 +2784,9 @@ input[type="text"]:focus {
 /* Signed in: the name is the account's username, so there is no name step and no "change name" (GameKit) */
 .named-by-account #btn-change-name { display: none; }
 
-/* The other games (assets/games.js) and the Android app (assets/getapp.js) dressed as this game: the flat tinted chips of the top bar, the mine-warm cards and the amber button */
+/* The other games (assets/games.js) and the Android app (assets/getapp.js) dressed as this game: the bordered chips of the top bar, the mine-warm cards and the amber button */
 :root {
-    --ilg-bg: var(--surface-2);
+    --ilg-bg: var(--surface);
     --ilg-pop: var(--surface);
     --ilg-fg: var(--text);
     --ilg-muted: var(--muted);
@@ -2796,12 +2796,12 @@ input[type="text"]:focus {
     --ilg-accent: var(--accent);
     --ilg-mark: var(--accent);
     --ilg-title-font: var(--font-display);
-    --ilg-btn-border: 0;
-    --ilg-btn-radius: 10px;
+    --ilg-btn-border: 1px solid var(--border);
+    --ilg-btn-radius: 11px;
     --ilg-btn-shadow: none;
     --ilg-btn-shadow-hover: 0 0 0 1px var(--border-strong);
     --ilg-btn-weight: 700;
-    --ilg-btn-h: 32px;
+    --ilg-btn-h: 36px;
     --ilg-btn-blur: none;
     --ilg-pop-radius: 18px;
     --ilg-pop-shadow: var(--shadow), 0 0 0 1px var(--border-strong);

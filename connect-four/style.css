@@ -3358,11 +3358,11 @@ h1, h2, h3, .step-title, .btn, .action-btn, .mode-tab, .chip, .turn-indicator,
     --ilg-accent: var(--accent);
     --ilg-mark: var(--accent);
     --ilg-title-font: var(--font-display);
-    --ilg-btn-border: 1px solid var(--border-hover);
-    --ilg-btn-shadow: 0 4px 14px var(--accent-soft);
+    --ilg-btn-border: 1px solid var(--border);
+    --ilg-btn-shadow: none;
     --ilg-btn-shadow-hover: 0 4px 18px var(--accent-glow);
     --ilg-btn-weight: 800;
-    --ilg-btn-h: 34px;
+    --ilg-btn-h: 38px;
     --ilg-btn-blur: none;
     --ilg-pop-radius: var(--radius);
     --ilg-pop-shadow: var(--shadow), 0 0 0 1px var(--border-hover);

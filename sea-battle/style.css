@@ -2445,7 +2445,7 @@ button.cell:disabled {
 
 /* The other games (assets/games.js) and the Android app (assets/getapp.js) dressed as this game: the flat sea-tinted chips of the top bar, the crisp cards and the teal button */
 :root {
-    --ilg-bg: var(--surface-2);
+    --ilg-bg: var(--surface);
     --ilg-pop: var(--surface);
     --ilg-fg: var(--text);
     --ilg-muted: var(--muted);
@@ -2454,12 +2454,12 @@ button.cell:disabled {
     --ilg-cur: var(--accent-soft);
     --ilg-accent: var(--accent);
     --ilg-mark: var(--accent);
-    --ilg-btn-border: 0;
-    --ilg-btn-radius: 10px;
+    --ilg-btn-border: 1px solid var(--border);
+    --ilg-btn-radius: 11px;
     --ilg-btn-shadow: none;
     --ilg-btn-shadow-hover: 0 0 0 1px var(--border-strong);
     --ilg-btn-weight: 700;
-    --ilg-btn-h: 32px;
+    --ilg-btn-h: 36px;
     --ilg-btn-blur: none;
     --ilg-pop-radius: 16px;
     --ilg-pop-shadow: var(--shadow), 0 0 0 1px var(--border-strong);

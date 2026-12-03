@@ -1471,7 +1471,7 @@ svg.i {
 /* The level of GameKit ("48 · Easy") stays on one line in the game bar */
 .game-bar .badge { white-space: nowrap; }
 
-/* The other games (assets/games.js) and the Android app (assets/getapp.js) dressed as this game: the white segmented buttons of the top bar, the big rounded panels and the blue button */
+/* The other games (assets/games.js) and the Android app (assets/getapp.js) dressed as this game: the round language pill of the top bar, the big rounded panels and the blue button */
 :root {
     --ilg-bg: var(--surface);
     --ilg-pop: var(--surface);
@@ -1482,11 +1482,11 @@ svg.i {
     --ilg-cur: var(--primary-soft);
     --ilg-accent: var(--primary);
     --ilg-mark: var(--primary);
-    --ilg-btn-border: 0;
-    --ilg-btn-radius: 10px;
-    --ilg-btn-shadow: 0 1px 3px rgba(0, 0, 0, .12);
+    --ilg-btn-border: 1px solid var(--line);
+    --ilg-btn-shadow: none;
+    --ilg-btn-shadow-hover: 0 1px 3px rgba(0, 0, 0, .12);
     --ilg-btn-weight: 800;
-    --ilg-btn-h: 34px;
+    --ilg-btn-h: 38px;
     --ilg-btn-blur: none;
     --ilg-pop-radius: 24px;
     --ilg-pop-shadow: var(--shadow), 0 0 0 1px var(--line);
