@@ -1,6 +1,17 @@
 /* Jigsaw — release notes (newest first). Each note is translated in the five languages. */
 window.JigsawReleases = [
     {
+        version: '1.1.0',
+        date: '2026-12-03',
+        notes: {
+            en: ['Five new worlds: Garden, Winter, Farm, Transport and Toys, each with its own drawings and landscapes', 'Fifteen worlds of 20 levels each: the 300 levels are the same, in shorter worlds', 'The “Games” button: the other games of Illerom one tap away'],
+            it: ['Cinque nuovi mondi: Giardino, Inverno, Fattoria, Trasporti e Giocattoli, ognuno con i suoi disegni e paesaggi', 'Quindici mondi da 20 livelli ciascuno: i 300 livelli sono gli stessi, in mondi più brevi', 'Il pulsante «Giochi»: gli altri giochi di Illerom a un tocco'],
+            es: ['Cinco mundos nuevos: Jardín, Invierno, Granja, Transportes y Juguetes, cada uno con sus dibujos y paisajes', 'Quince mundos de 20 niveles cada uno: los 300 niveles son los mismos, en mundos más cortos', 'El botón «Juegos»: los otros juegos de Illerom a un toque'],
+            fr: ['Cinq nouveaux mondes : Jardin, Hiver, Ferme, Transports et Jouets, chacun avec ses dessins et ses paysages', 'Quinze mondes de 20 niveaux chacun : les 300 niveaux sont les mêmes, dans des mondes plus courts', 'Le bouton « Jeux » : les autres jeux d’Illerom à portée de doigt'],
+            de: ['Fünf neue Welten: Garten, Winter, Bauernhof, Verkehr und Spielzeug, jede mit eigenen Bildern und Landschaften', 'Fünfzehn Welten mit je 20 Leveln: Die 300 Level bleiben, in kürzeren Welten', 'Der Knopf „Spiele“: die anderen Spiele von Illerom mit einem Tipp'],
+        },
+    },
+    {
         version: '1.0.0',
         date: '2026-12-02',
         notes: {

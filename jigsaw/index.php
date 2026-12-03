@@ -1,6 +1,6 @@
 <?php
 $description = 'Jigsaw – free jigsaw puzzles in themed worlds: mixed pieces you can turn any way you like, from 12 to 154 pieces. Pictures drawn on your device, works offline. No sign-up needed.';
-$v = '1.0.0';
+$v = '1.1.0';
 require dirname(__DIR__) . '/gamekit/boot.php';
 ?>
 <!DOCTYPE html>
@@ -74,5 +74,6 @@ require dirname(__DIR__) . '/gamekit/boot.php';
 <script src="art.js?v=<?= $v ?>" defer></script>
 <script src="engine.js?v=<?= $v ?>" defer></script>
 <script src="game.js?v=<?= $v ?>" defer></script>
+<script src="../assets/games.js?v=2" data-current="jigsaw" data-home=".home" defer></script>
 </body>
 </html>

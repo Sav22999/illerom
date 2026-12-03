@@ -1604,3 +1604,26 @@ canvas.thumb {
 .panel .seg + .btn.play {
     margin-top: 18px;
 }
+
+/* The other games (assets/games.js) dressed as this game: the round language pill of the top bar, the light panels and the green of the puzzles */
+:root {
+    --ilg-bg: var(--surface);
+    --ilg-pop: var(--surface);
+    --ilg-fg: var(--text);
+    --ilg-muted: var(--muted);
+    --ilg-line: var(--line);
+    --ilg-hover: var(--surface-2);
+    --ilg-cur: var(--primary-soft);
+    --ilg-accent: var(--primary);
+    --ilg-mark: var(--primary);
+    --ilg-btn-border: 1px solid var(--line);
+    --ilg-btn-shadow: none;
+    --ilg-btn-shadow-hover: 0 1px 3px rgba(0, 0, 0, .12);
+    --ilg-btn-weight: 700;
+    --ilg-btn-h: 38px;
+    --ilg-btn-blur: none;
+    --ilg-pop-radius: 22px;
+    --ilg-pop-shadow: var(--shadow), 0 0 0 1px var(--line);
+    --ilg-tile-radius: 14px;
+    --ilg-icon-radius: 12px;
+}
