@@ -1,0 +1,60 @@
+#!/usr/bin/env bash
+# Stores the signing keys of the Android apps as secrets of the repository (for .github/workflows/android-release.yml),
+# reading them from a folder with one subfolder per app, each with its .jks and a .txt like:
+#     password key: <password of the keystore>
+#     key-alias: <alias>
+#     password key-alias: <password of the key>
+#   tools/android/secrets-from-folder.sh "<keys folder>" [app…]      (no app: the 7 games)
+# Nothing is printed, written to disk or put in the repository: the values go to gh through stdin and are checked with
+# keytool first (the passwords reach keytool through the environment, not the command line).
+set -euo pipefail
+KEYS=${1:?Usage: $0 "<keys folder>" [app…]}
+shift
+cd "$(dirname "$0")/../.."
+command -v gh > /dev/null || { echo "gh is missing (brew install gh, then gh auth login)"; exit 1; }
+command -v keytool > /dev/null || { echo "keytool is missing (install a JDK)"; exit 1; }
+REPO=$(gh repo view --json nameWithOwner -q .nameWithOwner)
+
+# app folder in this repository → its subfolder in the keys folder
+folder() {
+  case "$1" in
+    chess) echo Chess ;; sudoku) echo Sudoku ;; prism-mine) echo "Prism Mine" ;; letterhop) echo LetterHop ;;
+    sea-battle) echo "Sea Battle" ;; connect-four) echo "Connect Four" ;; faceguess) echo FaceGuess ;;
+    thinkhop) echo ThinkHop ;; foodtrack) echo FoodTrack ;; giftwise) echo Giftwise ;; forkville) echo Forkville ;;
+    fucina) echo Fucina ;; mycurriculum) echo MyCurriculum ;; *) echo "" ;;
+  esac
+}
+# value after "<label>:" in the .txt (first match, spaces around trimmed)
+field() { awk -v k="$2" 'BEGIN{IGNORECASE=1} { i=index($0,":"); if (i && tolower(substr($0,1,i-1))==k) { v=substr($0,i+1); gsub(/^[ \t]+|[ \t\r]+$/,"",v); print v; exit } }' "$1"; }
+
+[ $# -gt 0 ] || set -- chess sudoku prism-mine letterhop sea-battle connect-four faceguess
+ok=0
+for app in "$@"; do
+  sub=$(folder "$app")
+  dir="$KEYS/$sub"
+  [ -n "$sub" ] && [ -d "$dir" ] || { echo "✗ $app: no folder for it in $KEYS"; continue; }
+  jks=$(ls "$dir"/*.jks 2>/dev/null | head -1)
+  txt=$(ls "$dir"/*.txt 2>/dev/null | head -1)
+  [ -f "$jks" ] && [ -f "$txt" ] || { echo "✗ $app: .jks or .txt missing in $dir"; continue; }
+  store=$(field "$txt" "password key")
+  alias=$(field "$txt" "key-alias")
+  key=$(field "$txt" "password key-alias")
+  [ -n "$store" ] && [ -n "$alias" ] || { echo "✗ $app: 'password key' or 'key-alias' missing in $(basename "$txt")"; continue; }
+  [ -n "$key" ] || key=$store
+  if ! KS_PASS=$store keytool -list -keystore "$jks" -storepass:env KS_PASS -alias "$alias" > /dev/null 2>&1; then
+    echo "✗ $app: keytool refuses the password or the alias of $(basename "$jks")"; continue
+  fi
+  P=$(echo "$app" | tr 'a-z-' 'A-Z_')
+  base64 -i "$jks" | gh secret set "${P}_KEYSTORE_BASE64" --repo "$REPO"
+  printf %s "$store" | gh secret set "${P}_KEYSTORE_PASSWORD" --repo "$REPO"
+  printf %s "$alias" | gh secret set "${P}_KEY_ALIAS" --repo "$REPO"
+  printf %s "$key" | gh secret set "${P}_KEY_PASSWORD" --repo "$REPO"
+  if [ -f "$app/android/app/google-services.json" ]; then
+    base64 -i "$app/android/app/google-services.json" | gh secret set "${P}_GOOGLE_SERVICES_JSON" --repo "$REPO"
+  fi
+  echo "✓ $app: ${P}_KEYSTORE_BASE64, _KEYSTORE_PASSWORD, _KEY_ALIAS, _KEY_PASSWORD"
+  ok=$((ok + 1))
+done
+unset store key
+echo
+echo "$ok app(s) stored. Build: gh workflow run android-release.yml -f apps=chess"
