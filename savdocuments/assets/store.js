@@ -83,6 +83,10 @@ export const local = {
         await local.put(d);
         return d.id;
     },
+    /** The documents of a guest visit: they live only while the page is open (removed at every start of the app). */
+    async purgeGuests() {
+        for (const d of await local.list()) if (String(d.id).startsWith('guest-')) await local.remove(d.id);
+    },
     async remove(id) {
         const d = await local.get(id);
         for (const i of d?.images || []) await tx('images', 'readwrite', (s) => s.delete(i));
@@ -188,8 +192,9 @@ export function localStore(doc) {
 }
 
 /** Saves a document read from a file (or from this browser) and returns its address. */
-export async function keep({title, settings, blocks, images = {}}, {folder} = {}) {
-    const inAccount = S.user?.verified && !S.offline && navigator.onLine; // offline, a new document waits in this browser
+export async function keep({title, settings, blocks, images = {}}, {folder, guest = false} = {}) {
+    // a guest (no account, SavOffice.guest): a document of this visit only (guest-…), gone at the next start of the app
+    const inAccount = !guest && S.user?.verified && !S.offline && navigator.onLine; // offline, a new document waits in this browser
     const map = {};
     const renamed = () => blocks.map((b) => ({
         id: b.id,
@@ -206,7 +211,7 @@ export async function keep({title, settings, blocks, images = {}}, {folder} = {}
             map[id] = n;
             ids.push(n);
         }
-        const d = {id: 'local-' + hex(8), title, content: {settings, blocks: renamed()}, images: ids, user: S.user?.id || 0}; // whose it is: only they send it to the account
+        const d = {id: (guest ? 'guest-' : 'local-') + hex(8), title, content: {settings, blocks: renamed()}, images: ids, user: S.user?.id || 0}; // whose it is: only they send it to the account
         await local.put(d);
         return d.id;
     };

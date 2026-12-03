@@ -94,5 +94,6 @@ $v = '1.8.53';
 <script src="game.js?v=<?= $v ?>" defer></script>
 <!-- Android browsers: an invitation to install the app from Google Play (../assets/getapp.js) -->
 <script src="../assets/getapp.js?v=2" data-app="ThinkHop" data-play="com.saverio.thinkhop" data-accent="#5B3FD6" defer></script>
+<script src="../assets/games.js?v=1" data-current="thinkhop" data-home=".home-main" data-place="left" defer></script>
 </body>
 </html>

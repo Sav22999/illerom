@@ -1,6 +1,6 @@
 <?php
 $description = 'Free online Sea Battle (Battaglia Navale): place your fleet and sink your opponent\'s. Play a friend with a room code, a random opponent, on the same device or against the computer. No sign-up.';
-$v = '1.4.0.1';
+$v = '1.4.0.2';
 require dirname(__DIR__) . '/gamekit/boot.php';
 $icon = fn($d, $size = 18, $sw = 2.2) => '<svg viewBox="0 0 24 24" width="' . $size . '" height="' . $size . '" fill="none" stroke="currentColor" stroke-width="' . $sw . '" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' . $d . '</svg>';
 $ICON_CLOSE = $icon('<path d="M6 6l12 12M18 6L6 18"/>', 20, 2.4);
@@ -660,5 +660,6 @@ $bonusSwitch = fn($id) => '<label class="option-row compact"><span><span data-i1
 <script src="learn.js?v=<?= $v ?>" defer></script>
 <script src="game.js?v=<?= $v ?>" defer></script>
 <script src="../assets/getapp.js?v=2" data-app="Sea Battle" data-play="com.saverio.seabattle" data-accent="#0E7A72" defer></script>
+<script src="../assets/games.js?v=1" data-current="sea-battle" data-home="#screen-lobby.active" defer></script>
 </body>
 </html>

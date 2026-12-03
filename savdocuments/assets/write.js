@@ -20,12 +20,14 @@ const TYPE_ICONS = { p: 'pilcrow', title: 'type', subtitle: 'case-sensitive', h1
 const SIZES_PT = [8, 9, 10, 10.5, 11, 12, 14, 16, 18, 20, 24, 28, 32, 40, 48, 60, 72];
 
 export async function openWriter(root, pid, opt = {}) {
-  const isLocal = pid.startsWith('local-');
-  let data, ldoc = null, store;
-  if (isLocal && !S.user) throw Object.assign(new Error(), { code: 'doc_signin' });
+  // guest-…: a document of a visit without an account (SavOffice.guest): like a local one, but nothing is saved by itself
+  const isGuest = pid.startsWith('guest-'), isLocal = isGuest || pid.startsWith('local-');
+  let data, ldoc = null, store, guestDirty = false;
+  if (isLocal && !S.user && !isGuest) throw Object.assign(new Error(), { code: 'doc_signin' });
+  if (isGuest && S.user) throw Object.assign(new Error(), { code: 'doc_not_found' });
   if (isLocal) {
     ldoc = await local.get(pid);
-    if (!ldoc) throw Object.assign(new Error(), { code: 'doc_not_found' });
+    if (!ldoc) throw Object.assign(new Error(), { code: isGuest ? 'guest_gone' : 'doc_not_found' }); // a guest document lives only while the page is open
     store = localStore(ldoc);
     await store.warm();
     data = { doc: { id: pid, title: ldoc.title, role: 'owner', mine: true, rev: 0 }, content: ldoc.content, comments: [], stamp: '' };
@@ -64,7 +66,7 @@ export async function openWriter(root, pid, opt = {}) {
   const ovrB = btn(t('ovr_ins'), { size: 'sm', appearance: 'ghost', class: 'ovrb', title: t('ovr_ins_t'), onclick: () => { ed.setOverwrite(!ed.overwrite); ed.ed.focus({ preventScroll: true }); if (W.lastCaret) ed.setCaret(W.lastCaret); } });
   const paintOvr = (on) => { ovrB.textContent = t(on ? 'ovr_ovr' : 'ovr_ins'); ovrB.title = t(on ? 'ovr_ovr_t' : 'ovr_ins_t'); ovrB.setAttribute('variant', on ? 'primary' : 'neutral'); ovrB.setAttribute('appearance', on ? 'soft' : 'ghost'); };
   const undoB = iconBtn('undo-2', t('undo'), () => ed.undo(), { kbd: 'Mod+Z', size: 'md' }), redoB = iconBtn('redo-2', t('redo'), () => ed.undo(true), { kbd: 'Mod+Shift+Z', size: 'md' });
-  const shareB = !isLocal && data.doc.role === 'owner' ? btn(h('span.lbl', t('share')), { icon: 'user-plus', label: t('share'), variant: 'primary', appearance: 'soft', onclick: () => shareDialog(W) }) : isLocal && S.user?.verified ? btn(h('span.lbl', t('save_account')), { icon: 'cloud-upload', label: t('save_account'), variant: 'primary', appearance: 'soft', onclick: () => toAccount() }) : null;
+  const shareB = !isLocal && data.doc.role === 'owner' ? btn(h('span.lbl', t('share')), { icon: 'user-plus', label: t('share'), variant: 'primary', appearance: 'soft', onclick: () => shareDialog(W) }) : isLocal && S.user?.verified ? btn(h('span.lbl', t('save_account')), { icon: 'cloud-upload', label: t('save_account'), variant: 'primary', appearance: 'soft', onclick: () => toAccount() }) : isGuest ? btn(h('span.lbl', t('save_account')), { icon: 'cloud-upload', label: t('save_account'), variant: 'primary', appearance: 'soft', onclick: () => needAccount(t('save_account')) }) : null;
   // downloading: a window of cards, one per format, the same as SavPresentations
   const DL = [['pdf', 'file-text', 'PDF'], ['docx', 'file-type', t('dl_docx')], ['odt', 'file-text', t('dl_odt')], ['doc', 'file-type', t('dl_doc')], ['savdoc', 'file-box', t('dl_savdoc')], ['html', 'globe', t('dl_html')], ['epub', 'book-open', t('dl_epub')], ['md', 'hash', t('dl_md')], ['txt', 'file', t('dl_txt')]];
   const dlItems = () => lim.noDownload ? [] : [['download', t('download'), () => downloadDialog()]];
@@ -124,6 +126,7 @@ export async function openWriter(root, pid, opt = {}) {
   let saveT = null;
   function changed(ops) {
     if (W.sync) W.sync.push(ops);
+    else if (isGuest) guestDirty = true; // as a guest nothing is saved: «Download» keeps it
     else if (isLocal) { setState('saving'); clearTimeout(saveT); saveT = setTimeout(saveLocal, 500); }
     W.countsDirty = true;
     clearTimeout(W.outT);
@@ -137,7 +140,7 @@ export async function openWriter(root, pid, opt = {}) {
     ldoc.content = ed.snapshot();
     try { await local.put(ldoc); setState('saved'); } catch (e) { fail(e); }
   }
-  function setState(s) { status.dataset.s = s; put(status, icon(isLocal ? (s === 'saved' ? 'hard-drive' : 'cloud-upload') : { saved: 'cloud-check', saving: 'refresh-cw', offline: 'cloud-off' }[s]), isLocal && s === 'saved' ? t('local_note') : t(s)); }
+  function setState(s) { if (isGuest) { status.dataset.s = 'guest'; put(status, icon('cloud-off'), t('guest_note')); return; } status.dataset.s = s; put(status, icon(isLocal ? (s === 'saved' ? 'hard-drive' : 'cloud-upload') : { saved: 'cloud-check', saving: 'refresh-cw', offline: 'cloud-off' }[s]), isLocal && s === 'saved' ? t('local_note') : t(s)); }
   function setPeople(list) {
     const seen = new Set();
     put(people, list.filter((p) => !seen.has(p.name) && seen.add(p.name)).slice(0, 4).map((p) => face(p.name, p.hue, 28)));
@@ -513,7 +516,7 @@ export async function openWriter(root, pid, opt = {}) {
   }
   const globalKeys = (e) => {
     const mod = e.metaKey || e.ctrlKey, k = e.key.toLowerCase();
-    if (mod && k === 'f') { e.preventDefault(); setTab('find', true); } else if (mod && k === 'p') { e.preventDefault(); if (!lim.noDownload) printDoc(); } else if (mod && k === 's') { e.preventDefault(); if (isLocal) saveLocal(); else W.sync?.flush(); } else if (mod && k === 'j') { e.preventDefault(); W.palette.show(); } else if (e.key === 'Escape') { if (frame.classList.contains('focusing')) focusMode(); if (W.clip && desk.classList.contains('painting')) B.paint.button.click(); }
+    if (mod && k === 'f') { e.preventDefault(); setTab('find', true); } else if (mod && k === 'p') { e.preventDefault(); if (!lim.noDownload) printDoc(); } else if (mod && k === 's') { e.preventDefault(); if (isGuest) needAccount(t('save_account')); else if (isLocal) saveLocal(); else W.sync?.flush(); } else if (mod && k === 'j') { e.preventDefault(); W.palette.show(); } else if (e.key === 'Escape') { if (frame.classList.contains('focusing')) focusMode(); if (W.clip && desk.classList.contains('painting')) B.paint.button.click(); }
   };
   addEventListener('keydown', globalKeys);
   ownShortcuts(shortcuts); // the menu of the account and ? show the keys of the editor
@@ -797,6 +800,9 @@ export async function openWriter(root, pid, opt = {}) {
   W.bundle = bundle;
   // SavDrive: the cloud next to the grid of the apps saves this file into the drive (../assets/savoffice/savoffice.js)
   if (!lim.noDownload) window.SavOffice?.exporter?.({ key: pid, make: async () => { const b = await bundle(); return { blob: await toSavdoc(b), name: fileName(b.title, 'savdoc') }; } });
+  // a guest: the bar that invites to an account; signing in from it brings this document along (SavOffice.guest)
+  if (isGuest) window.SavOffice?.guest?.start?.({ app: 'SavDocuments', exportNow: async () => { const b = await bundle(); return { blob: await toSavdoc(b), name: fileName(b.title, 'savdoc') }; }, signIn: () => { location.hash = '#/signin'; }, signUp: () => { location.hash = '#/signup'; }, dirty: () => guestDirty });
+  if (isGuest) setState('guest');
   async function save(kind) {
     const n = toast(t('preparing'), 'neutral', { duration: 0 });
     try {
@@ -849,6 +855,8 @@ export async function openWriter(root, pid, opt = {}) {
     try { return await (await import('./pdf.js')).toPdf(pages, ed.title, ed.settings); } finally { end(); }
   }
   W.printDoc = printDoc;
+  /** As a guest: the window that says an account is needed (the document comes with it: SavOffice.guest). */
+  const needAccount = (what) => window.SavOffice?.guest?.need?.(what) ?? undefined;
   async function toAccount() { const b = await bundle(), id = await keep(b); await local.remove(pid); toast(t('saved_account'), 'success'); W.close(); location.hash = '#/d/' + id; }
   const speaking = () => window.speechSynthesis?.speaking;
   function speak(txt) {
@@ -935,6 +943,7 @@ export async function openWriter(root, pid, opt = {}) {
   const unload = (e) => { flushSettings(); ed.scan(); if (W.sync?.pending || saveT) { W.sync?.flush(); e.preventDefault(); } };
   addEventListener('beforeunload', unload);
   W.close = () => {
+    if (isGuest) window.SavOffice?.guest?.stop?.();
     stopLinks?.();
     window.SavOffice?.exporter?.(null);
     flushSettings();

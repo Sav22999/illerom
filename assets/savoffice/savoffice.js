@@ -551,6 +551,8 @@ savoffice-apps { display: inline-flex; }
    */
   async function saveToDrive(auto) {
     auto = auto === true;
+    // as a guest nothing goes to SavDrive: the window that says an account is needed (SavOffice.guest)
+    if (window.SavOffice?.guest?.on?.()) return auto ? false : window.SavOffice.guest.need(it() ? 'Salvare in SavDrive' : 'Saving in SavDrive');
     const cur = exp;
     if (!cur) return false;
     if (busy) return 'busy'; // another save is running: the app may try again a moment later
@@ -656,6 +658,8 @@ savoffice-apps { display: inline-flex; }
      * drive (a linked one has the button). Never when this account cannot use SavDrive.
      */
     driveItem(small) {
+      // a guest sees it too: pressed, it says that an account is needed
+      if (window.SavOffice?.guest?.on?.()) return { label: it() ? 'Salva in SavDrive' : 'Save in SavDrive', run: () => saveToDrive() };
       if (!exp) return null;
       const link = links()[linkKey()], l = it();
       if (link ? !small : driveOk === false) return null;
@@ -1178,7 +1182,8 @@ savoffice-apps { display: inline-flex; }
     reset: ['Reset', 'Ripristina'], cancel: ['Cancel', 'Annulla'], save: ['Save', 'Salva'],
     tab_file: ['File', 'File'], tab_edit: ['Edit', 'Modifica'], tab_insert: ['Insert', 'Inserisci'], tab_format: ['Format', 'Formato'], tab_view: ['View', 'Visualizza'], tab_data: ['Data', 'Dati'], tab_more: ['More', 'Altro'],
     to_grouped: ['Bars: grouped view (File, Edit, Insert…)', 'Barre: vista raggruppata (File, Modifica, Inserisci…)'], to_classic: ['Bars: classic view', 'Barre: vista classica'], tabs_l: ['Groups of tools', 'Gruppi di strumenti'],
-    m_classic: ['Classic view', 'Vista classica'], m_grouped: ['Grouped view', 'Vista raggruppata'], m_label: ['The buttons of this bar in', 'I pulsanti di questa barra nella'],
+    m_classic: ['Classic view', 'Vista classica'], m_grouped: ['Grouped view', 'Vista raggruppata'],
+    view_all: ['The bars of every app of SavOffice', 'Le barre di tutte le app di SavOffice'], view_all_t: ['The view on screen: the same in every app (the editors with the File, Edit, Insert… tabs). On phones the bars stay classic.', 'La vista sullo schermo: la stessa in tutte le app (negli editor con le schede File, Modifica, Inserisci…). Sui telefoni le barre restano classiche.'], m_label: ['The buttons of this bar in', 'I pulsanti di questa barra nella'],
     m_classic_t: ['The bar under the title: short, with what you use most. What does not fit is in «…».', 'La barra sotto il titolo: breve, con quello che usi di più. Quello che non entra è in «…».'],
     m_grouped_t: ['The strip with the tabs File, Edit, Insert…: more room, so more buttons. What does not fit is in «…».', 'La fascia con le schede File, Modifica, Inserisci…: più spazio, quindi più pulsanti. Quello che non entra è in «…».'],
     more: ['More', 'Altro'],
@@ -1195,7 +1200,7 @@ savoffice-apps { display: inline-flex; }
   const CSS = `.so-bars-list{--gap:.3rem}.so-bars-row{display:flex;align-items:center;gap:.7rem;padding:.45rem .6rem;border:1px solid var(--sav-color-border);border-radius:10px;background:var(--sav-color-surface)}
 .so-bars-list,.so-bars-row,.so-bars-row *,.so-bars-strip,.so-bars-strip *{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}.so-bars-list>.so-bars-row{touch-action:pan-y!important}.so-bars-row .so-grip{touch-action:none!important;width:18px;height:18px;flex:none;cursor:grab;color:var(--sav-color-text-muted)}.so-bars-row>sav-icon,.so-bars-row>.so-mark{flex:none;width:18px;height:18px;font-size:18px;color:var(--sav-color-text-muted)}
 .so-bars-row .so-name{flex:1;min-width:0}.so-bars-row .so-name small{display:block;color:var(--sav-color-text-muted);font-size:.78em}.so-bars-row.so-special{border-style:dashed;background:transparent}
-.so-bars-pane{display:grid;gap:.6rem;padding-top:.6rem}.so-bars-hint{margin:0;color:var(--sav-color-text-muted);font-size:var(--sav-font-size-sm,.85rem)}
+.so-bars-pane{display:grid;gap:.6rem;padding-top:.6rem}.so-bars-view{display:grid;gap:.35rem;padding:.7rem .8rem;margin-bottom:.7rem;border:1px solid var(--sav-color-border);border-radius:12px;background:var(--sav-color-surface-2,transparent)}.so-bars-hint{margin:0;color:var(--sav-color-text-muted);font-size:var(--sav-font-size-sm,.85rem)}
 .so-bars-adds{display:flex;flex-wrap:wrap;align-items:center;gap:.3rem}.so-bars-adds>span{color:var(--sav-color-text-muted);font-size:.85rem;margin-right:.2rem}
 .so-bars-pv{display:grid;gap:.3rem}.so-bars-pv>span{color:var(--sav-color-text-muted);font-size:.78rem;text-transform:uppercase;letter-spacing:.04em}
 .so-bars-strip{display:flex;align-items:center;gap:2px;min-height:40px;padding:4px 8px;border:1px solid var(--sav-color-border);border-radius:10px;background:var(--sav-color-surface-2,var(--sav-color-surface));overflow-x:auto;overflow-y:hidden;overscroll-behavior-x:contain;scrollbar-width:thin;user-select:none}.so-bars-strip>*{pointer-events:none}
@@ -1359,6 +1364,7 @@ savoffice-apps { display: inline-flex; }
       const sw = el('sav-radio-group', { appearance: 'buttons', size: 'sm', value: bar.showing, label: w('m_label'), 'aria-label': w('m_label') },
         el('sav-radio', { value: 'c' }, w('m_classic')), el('sav-radio', { value: 'r' }, w('m_grouped')));
       sw.addEventListener('change', () => show(sw.value === 'r' ? 'r' : 'c'));
+      bar.sw = sw;
       show(bar.showing);
       return el('div', { class: 'so-bars-pane' }, sw, note, pc, pr);
     });
@@ -1366,7 +1372,12 @@ savoffice-apps { display: inline-flex; }
     const err = el('sav-alert', { variant: 'danger', hidden: true });
     const current = () => (bars.length > 1 ? bars.find((b) => b.id === tabs.active) || bars[0] : bars[0]);
     const btn = (label, o, run) => { const b = el('sav-button', { slot: 'footer', ...o }, label); b.addEventListener('click', run); return b; };
-    const d = el('sav-dialog', { label: w('title'), 'sheet-on-mobile': true, style: '--width:min(34rem, calc(100vw - 2rem))' }, el('p', { class: 'so-bars-hint' }, w('hint')), tabs, err,
+    // the view of the bars, one choice for every app of the suite (localStorage savoffice-bars-mode: the same site)
+    const view = el('sav-radio-group', { appearance: 'buttons', size: 'sm', value: mode(), label: w('view_all'), 'aria-label': w('view_all') },
+      el('sav-radio', { value: 'classic' }, w('m_classic')), el('sav-radio', { value: 'grouped' }, w('m_grouped')));
+    view.addEventListener('change', () => { setMode(view.value === 'grouped' ? 'grouped' : 'classic'); for (const bar of bars) if (bar.twin && bar.sw) bar.sw.value = grouped() ? 'r' : 'c', bar.sw.dispatchEvent(new Event('change')); });
+    const viewBox = el('div', { class: 'so-bars-view' }, view, el('p', { class: 'so-bars-hint' }, w('view_all_t')));
+    const d = el('sav-dialog', { label: w('title'), 'sheet-on-mobile': true, style: '--width:min(34rem, calc(100vw - 2rem))' }, viewBox, el('p', { class: 'so-bars-hint' }, w('hint')), tabs, err,
       btn(w('reset'), { appearance: 'outline', variant: 'neutral' }, () => { let b = current(); if (b.twin && b.showing === 'r') b = b.twin; paint(b, pick(null, b.def, b.items)); }),
       btn(w('cancel'), { appearance: 'outline', variant: 'neutral' }, () => d.hide()),
       btn(w('save'), { appearance: 'solid', variant: 'primary' }, async (e) => {
@@ -1977,4 +1988,109 @@ savoffice-apps { display: inline-flex; }
     tst.append(b);
   }
   window.SavOffice = Object.assign(window.SavOffice || {}, { openInPdfs, handTo, takeHandoff, pdfMade });
+})();
+
+/*
+ * SavOffice.guest — every app of the suite (but SavDrive and SavPhotos) can be used without an account: as a guest a file
+ * is only opened (from the device, or made new), changed and downloaded; nothing is saved by itself and nothing goes to
+ * SavDrive. A discreet bar says so and invites to make an account; a feature that needs one (save in SavDrive, share,
+ * versions…) opens a window that explains why. Signing in or making the account from there brings the document that is
+ * open into the account: it waits in IndexedDB (the same store as SavOffice.handTo) and the app takes it after the sign-in.
+ *
+ *   SavOffice.guest.start({ app: 'SavDocuments', exportNow: async () => ({ blob, name }) | null, signIn(), signUp(), ok: () => bool })
+ *     the app runs as a guest: the bar appears (until it is closed for this visit); exportNow makes the file of the open
+ *     document (the same as its «Download»), to bring it into the account; signIn / signUp go to the pages of the account.
+ *   SavOffice.guest.stop()                      signed in, or another screen: the bar goes away
+ *   SavOffice.guest.on() -> bool                the app is used as a guest now
+ *   SavOffice.guest.need(what?) -> false        a feature that needs an account: the window (what: its name); returns false
+ *   SavOffice.guest.claim(consumer)             after the sign-in: the document brought from the guest visit, given to
+ *     consumer({ files: [{ name, getFile }] }) as a file of the device (the app opens it, so it becomes one of the account)
+ */
+(() => {
+  if (window.SavOffice?.guest) return;
+  const it = () => (document.documentElement.lang || navigator.language || 'en').startsWith('it');
+  const W = {
+    bar: ['You are using {app} as a guest: nothing is saved.', 'Stai usando {app} come ospite: niente viene salvato.'],
+    bar_t: ['With a free account what you write stays in SavDrive and you find it on every device.', 'Con un account gratuito quello che scrivi resta in SavDrive e lo ritrovi su ogni dispositivo.'],
+    bar_short: ['Guest: changes are not saved', 'Ospite: le modifiche non vengono salvate'],
+    make: ['Create a free account', 'Crea un account gratuito'], signin: ['Sign in', 'Accedi'], close: ['Close', 'Chiudi'], cancel: ['Not now', 'Non ora'],
+    need_t: ['This needs an account', 'Per questo serve un account'],
+    need: ['{what} works with an account: free, the same for every app of SavOffice, with your files kept in SavDrive.', '{what} funziona con un account: gratuito, lo stesso per tutte le app di SavOffice, con i tuoi file conservati in SavDrive.'],
+    need_any: ['This works with an account: free, the same for every app of SavOffice, with your files kept in SavDrive.', 'Questo funziona con un account: gratuito, lo stesso per tutte le app di SavOffice, con i tuoi file conservati in SavDrive.'],
+    bring: ['What you have open now comes with you into the account.', 'Quello che hai aperto ora viene portato nel tuo account.'],
+    brought: ['The document of your guest visit is now in your account.', 'Il documento della visita da ospite ora è nel tuo account.'],
+    leave: ['As a guest the changes are not saved: download the file first if you want to keep it.', 'Come ospite le modifiche non vengono salvate: scarica prima il file se vuoi tenerlo.'],
+  };
+  const w = (k, v = {}) => W[k][it() ? 1 : 0].replace(/\{(\w+)\}/g, (m, x) => v[x] ?? m);
+  const KEY = 'savoffice-guest-import', HIDE = 'savoffice-guest-bar', KEEP = 30 * 60e3;
+  const CSS = `.so-guest{position:fixed;left:50%;bottom:calc(14px + env(safe-area-inset-bottom));transform:translateX(-50%);z-index:900;display:flex;align-items:center;gap:.6rem;max-width:min(52rem,calc(100vw - 1.5rem));padding:.3rem .35rem .3rem .9rem;font-size:.8rem;border:1px solid var(--sav-color-border,rgba(128,128,128,.3));border-radius:999px;background:color-mix(in srgb,var(--sav-color-surface,#fff) 92%,transparent);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);box-shadow:0 8px 28px rgb(0 0 0 / .18);font-size:.84rem}
+.so-guest>span{flex:1;min-width:0;color:var(--sav-color-text-muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.so-guest>span b{color:var(--sav-color-text);font-weight:600}.so-guest .so-g-short{display:none}
+@media (max-width:700px){.so-guest{bottom:calc(76px + env(safe-area-inset-bottom));border-radius:14px}.so-guest .so-g-long{display:none}.so-guest .so-g-short{display:inline}}`;
+  const el = (tag, props = {}, ...kids) => { const e = document.createElement(tag); for (const [k, v] of Object.entries(props)) { if (v == null || v === false) continue; if (k === 'class') e.className = v; else if (k.startsWith('on')) e.addEventListener(k.slice(2), v); else e.setAttribute(k, v === true ? '' : v); } e.append(...kids.flat().filter((x) => x != null && x !== false)); return e; };
+  let cur = null, bar = null;
+  const hidden = () => { try { return sessionStorage.getItem(HIDE) === (cur?.app || ''); } catch { return false; } };
+
+  /** The document open now kept for the account (it waits, as the files of SavOffice.handTo do, for half an hour). */
+  async function keepForAccount() {
+    if (!cur?.exportNow || !window.SavOffice?.handTo) return;
+    let f = null;
+    try { f = await cur.exportNow(); } catch { /* nothing to bring */ }
+    if (!f?.blob) return;
+    const key = Array.from(crypto.getRandomValues(new Uint8Array(12)), (b) => b.toString(16).padStart(2, '0')).join('');
+    await new Promise((res) => { const r = indexedDB.open('savoffice-handoff', 1); r.onupgradeneeded = () => r.result.createObjectStore('files'); r.onsuccess = () => { const db = r.result, tx = db.transaction('files', 'readwrite'); tx.objectStore('files').put({ blob: f.blob, name: String(f.name || 'file').slice(0, 200), at: Date.now() }, key); tx.oncomplete = () => { db.close(); res(); }; tx.onerror = () => { db.close(); res(); }; }; r.onerror = () => res(); });
+    try { localStorage.setItem(KEY, JSON.stringify({ app: location.pathname.split('/').filter(Boolean)[0] || '', key, at: Date.now() })); } catch { /* private mode: nothing brought */ }
+  }
+  const go = async (kind) => { await keepForAccount(); if (cur) cur.dirty = () => false; /* it is kept: leaving the page asks nothing */ (kind === 'up' ? cur?.signUp || cur?.signIn : cur?.signIn)?.(); };
+
+  function drawBar() {
+    bar?.remove(); bar = null;
+    if (!cur || hidden()) return;
+    if (!document.getElementById('so-guest-css')) document.head.append(el('style', { id: 'so-guest-css' }, CSS));
+    const b = (label, o, run) => { const x = el('sav-button', { size: 'sm', ...o }, label); x.addEventListener('click', run); return x; };
+    const close = el('sav-button', { size: 'sm', appearance: 'ghost', variant: 'neutral', square: '', icon: 'x', label: w('close'), title: w('close') });
+    close.addEventListener('click', () => { try { sessionStorage.setItem(HIDE, cur.app); } catch { /* private mode */ } bar?.remove(); bar = null; });
+    bar = el('div', { class: 'so-guest', role: 'status', title: w('bar_t') }, el('span', {}, el('span', { class: 'so-g-long' }, w('bar', { app: cur.app })), el('b', { class: 'so-g-short' }, w('bar_short'))),
+      b(w('make'), { variant: 'primary', appearance: 'solid' }, () => go('up')), b(w('signin'), { appearance: 'outline', variant: 'neutral' }, () => go('in')), close);
+    document.body.append(bar);
+  }
+  // leaving with changes: as a guest nothing is saved
+  const beforeUnload = (e) => { if (cur && cur.dirty?.()) { e.preventDefault(); e.returnValue = w('leave'); } };
+
+  function need(what) {
+    if (!document.getElementById('so-guest-css')) document.head.append(el('style', { id: 'so-guest-css' }, CSS));
+    const btn = (label, o, run) => { const x = el('sav-button', { slot: 'footer', ...o }, label); x.addEventListener('click', run); return x; };
+    const d = el('sav-dialog', { label: w('need_t'), 'sheet-on-mobile': true, style: '--width:min(28rem, calc(100vw - 2rem))' },
+      el('p', { style: 'margin:0 0 .6rem' }, what ? w('need', { what }) : w('need_any')), cur?.exportNow ? el('p', { style: 'margin:0;color:var(--sav-color-text-muted);font-size:.88rem' }, w('bring')) : null,
+      btn(w('cancel'), { appearance: 'outline', variant: 'neutral' }, () => d.hide()),
+      btn(w('signin'), { appearance: 'outline', variant: 'neutral' }, () => { d.hide(); go('in'); }),
+      btn(w('make'), { appearance: 'solid', variant: 'primary' }, () => { d.hide(); go('up'); }));
+    d.addEventListener('sav-after-hide', (e) => { if (e.target === d) d.remove(); });
+    document.body.append(d);
+    customElements.whenDefined('sav-dialog').then(() => d.show());
+    return false;
+  }
+
+  window.SavOffice = Object.assign(window.SavOffice || {}, {
+    guest: {
+      start(o) { cur = { ...(o || {}) }; drawBar(); addEventListener('beforeunload', beforeUnload); },
+      stop() { cur = null; bar?.remove(); bar = null; removeEventListener('beforeunload', beforeUnload); },
+      on: () => !!cur,
+      need,
+      /** After the sign-in: the document of the guest visit to this app, given as a file of the device. */
+      claim(consumer) {
+        let x = null;
+        try { x = JSON.parse(localStorage.getItem(KEY) || 'null'); } catch { /* none */ }
+        const app = location.pathname.split('/').filter(Boolean)[0] || '';
+        if (!x || x.app !== app || Date.now() - (x.at || 0) > KEEP) return false;
+        try { localStorage.removeItem(KEY); } catch { /* private mode */ }
+        Promise.resolve(window.SavOffice?.takeHandoff?.(x.key)).then((f) => {
+          if (!f?.blob) return;
+          const file = new File([f.blob], f.name || 'file', { type: f.blob.type || '' });
+          consumer({ files: [{ kind: 'file', name: file.name, getFile: async () => file }] });
+          window.Sav?.toast?.(w('brought'), { variant: 'success', placement: 'bottom-start' });
+        }).catch(() => {});
+        return true;
+      },
+    },
+  });
 })();
