@@ -4,6 +4,7 @@ export const VERSION = '1.2.5';
 export const CHANGES = [
   {
     v: '1.2.5', date: '2026-12-02', items: [
+      ['Bars: when the buttons do not all fit, «…» at the end shows the others (the bar can still be scrolled)', 'Barre: quando i pulsanti non entrano tutti, «…» in fondo mostra gli altri (la barra si può ancora scorrere)'],
       ['After «Save as PDF» a message offers «Open in SavPdfs»: the PDF opens there, to read it, sign it or edit its pages', 'Dopo «Salva come PDF» un messaggio propone «Apri in SavPdfs»: il PDF si apre lì, per leggerlo, firmarlo o modificarne le pagine'],
       ['«Open in SavDiagrams» (or SavWhiteboard, SavSpreadsheets) on a linked object: the original opens in its app, to change it there', '«Apri in SavDiagrams» (o SavWhiteboard, SavSpreadsheets) su un oggetto collegato: l’originale si apre nella sua app, per modificarlo lì'],
       ['«Detach from the original» on a picture linked to another app of SavOffice: it becomes an ordinary picture, that the original does not change any more', '«Scollega dall’originale» su un’immagine collegata a un’altra app di SavOffice: diventa un’immagine normale, che l’originale non cambia più'],

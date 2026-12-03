@@ -110,7 +110,7 @@ export async function openSheet(root, pid, opt = {}) {
   /** A bar as each person chose it (⋮ → Customise the bars, kept with the account): its list, in order, with '|' a separator,
    *  '_' a fixed space and '~' an adaptive one (SavOffice.bars); what it has at first when nothing was chosen. */
   const BARS = window.SavOffice?.bars;
-  const barPick = (id, def, items, old) => { const v = prefs().bars?.[id] ?? old; return BARS ? BARS.pick(v, def, items) : def; };
+  const barPick = (id, def, items, old) => { const v = prefs().bars?.[id] ?? old; return BARS ? (BARS.choose ? BARS.choose(prefs().bars, id, def, items, old) : BARS.pick(v, def, items)) : def; }; // the list of the view on screen (classic or grouped)
   const barList = (id, def, items, old) => { const l = barPick(id, def, items, old); return BARS ? BARS.layout(l) : l; };
   const barEl = (k, map) => (k === '|' ? h('i.sep.so-sep') : k === '_' ? h('i.bgap') : k === '~' ? h('div.spacer') : map[k]);
   const TITLE_ITEMS = () => [['undo', 'undo-2', t('undo')], ['redo', 'redo-2', t('redo')], ['people', 'users', t('bar_people')], ['share', 'user-plus', t('share')], ['download', 'download', t('download')], ['find', 'search', t('find')], ['print', 'printer', t('print')], ['guide', 'square-function', t('g_title')]].filter(([k]) => TB2[k]);
@@ -1388,10 +1388,10 @@ export async function openSheet(root, pid, opt = {}) {
     keepCaret(fmt);
   }
   /** What the bar can hold: its id, icon and name (for the window that customises it), in the order of the catalogue. */
-  const TB_ITEMS = () => [['paint', 'paint-roller', t('painter')], ['font', 'type', t('font')], ['size', 'a-large-small', t('size')], ['bold', 'bold', t('bold')], ['italic', 'italic', t('italic')], ['underline', 'underline', t('underline')], ['strike', 'strikethrough', t('strike')],
-    ['color', 'baseline', t('color')], ['fill', 'paint-bucket', t('fill')], ['borders', 'grid-3x3', t('borders')], ['merge', 'merge', t('merge')], ['ha', 'text-align-start', t('align')], ['wrap', 'wrap-text', t('wrap')], ['rot', 'text-rotate', t('text_rotation')],
-    ['cur', 'euro', t('nf_currency')], ['pct', 'percent', t('nf_percent0')], ['dec0', 'decimals-arrow-left', t('dec_less')], ['dec1', 'decimals-arrow-right', t('dec_more')], ['nf', 'hash', t('num_format')],
-    ['sum', 'sigma', t('functions')], ['chart', 'chart-column', t('insert_chart')], ['image', 'image', t('insert_image')], ['filter', 'funnel', t('filter')], ['sort', 'arrow-down-a-z', t('sort')], ['freeze', 'snowflake', t('freeze')], ['cf', 'blend', t('cond_format')], ['dv', 'list-checks', t('dv_menu')], ['clear', 'remove-formatting', t('clear_formats')],
+  const TB_ITEMS = () => [['paint', 'paint-roller', t('painter'), { more: true }], ['font', 'type', t('font')], ['size', 'a-large-small', t('size')], ['bold', 'bold', t('bold')], ['italic', 'italic', t('italic')], ['underline', 'underline', t('underline')], ['strike', 'strikethrough', t('strike'), { more: true }],
+    ['color', 'baseline', t('color')], ['fill', 'paint-bucket', t('fill')], ['borders', 'grid-3x3', t('borders')], ['merge', 'merge', t('merge')], ['ha', 'text-align-start', t('align')], ['wrap', 'wrap-text', t('wrap')], ['rot', 'text-rotate', t('text_rotation'), { more: true }],
+    ['cur', 'euro', t('nf_currency')], ['pct', 'percent', t('nf_percent0')], ['dec0', 'decimals-arrow-left', t('dec_less'), { more: true }], ['dec1', 'decimals-arrow-right', t('dec_more'), { more: true }], ['nf', 'hash', t('num_format')],
+    ['sum', 'sigma', t('functions')], ['chart', 'chart-column', t('insert_chart')], ['image', 'image', t('insert_image')], ['filter', 'funnel', t('filter')], ['sort', 'arrow-down-a-z', t('sort')], ['freeze', 'snowflake', t('freeze'), { more: true }], ['cf', 'blend', t('cond_format'), { more: true }], ['dv', 'list-checks', t('dv_menu'), { more: true }], ['clear', 'remove-formatting', t('clear_formats'), { more: true }],
     ['insRow', 'between-horizontal-start', tn('ins_rows_above', 1)], ['insCol', 'between-vertical-start', tn('ins_cols_left', 1)], ['delRow', 'table-rows-split', tn('del_rows', 1)], ['delCol', 'table-columns-split', tn('del_cols', 1)], ['fmtCells', 'sliders-horizontal', t('format_cells')],
     ['dropdown', 'list-collapse', t('dv_dropdown')], ['checkbox', 'square-check', t('dv_check')], ['guide', 'square-function', t('g_title')], ['comment', 'message-square', t('c_add')], ['find', 'search', t('find')], ['print', 'printer', t('print')], ['pages', 'file-scan', t('page_guides')],
     ['sortAZ', 'arrow-down-a-z', t('sort_az')], ['sortZA', 'arrow-down-z-a', t('sort_za')], ['fitCols', 'wand-sparkles', t('fit_cols')]].filter(([k]) => B[k]);
@@ -1870,6 +1870,8 @@ export async function openSheet(root, pid, opt = {}) {
     { id: 'view', items: () => [['file-scan', t('page_guides'), () => toggleGuides()], '-', ...TABS.map(([k, ic]) => [ic, t('tab_' + k), () => setTab(k, true)])] },
     { id: 'more', items: () => [['keyboard', t('shortcuts'), () => shortcuts()], '-', ['settings-2', window.SavOffice.bars.menuLabel(), () => toolbarDialog()], ((m) => [m.icon, m.label, m.run])(window.SavOffice.bars.modeItem())] },
   ] }) : null);
+  // the classic and the grouped view have their own buttons (SavOffice.bars.choose): laid out again when the view changes
+  if (rb) { const relay = () => { if (!fmt.isConnected) return removeEventListener('savoffice-bars-mode', relay); layoutToolbar(); }; addEventListener('savoffice-bars-mode', relay); }
   drawTabs();
   drawRail();
   drawCharts();

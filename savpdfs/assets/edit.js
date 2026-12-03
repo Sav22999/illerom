@@ -800,7 +800,7 @@ export async function startEdit(ctx) {
     ...FIELD_KINDS.map(([k, ic, l]) => [E.tool === 'f:' + k ? 'check' : ic, t(l), () => setTool('f:' + k)])], { label: t('tool_form') });
   const hasForm = () => !!V.formInfo?.has || FT.F.list.length > 0;
   const saveMenu = drop(h('sav-button', { icon: 'save', size: 'sm', variant: 'primary', appearance: 'solid', caret: true }, h('span.lbl', t('save'))), () => {
-    const d = window.SavOffice?.driveItem?.(true);
+    const d = window.SavOffice?.driveItem?.(false);
     return [['download', t('save_download'), () => saveDownload()], hasForm() ? ['stamp', t('save_flat'), () => saveFlat()] : null, d ? ['cloud-upload', d.label, () => saveDrive(d)] : null];
   }, { placement: 'bottom-end', label: t('save') });
   const doneB = btn(t('done'), { icon: 'check', size: 'sm', onclick: () => stop() });
@@ -817,6 +817,10 @@ export async function startEdit(ctx) {
   layoutBar();
   put(edbar, row1, h('div.edrow2', styleBox));
   window.SavOffice?.bars?.attach?.({ tools: row1 }, () => ctx.customise());
+  // the classic and the grouped view have their own buttons (SavOffice.bars.choose): laid out again when the view changes
+  const relay = () => { if (!row1.isConnected) return removeEventListener('savoffice-bars-mode', relay); layoutBar(); };
+  addEventListener('savoffice-bars-mode', relay);
+  requestAnimationFrame(() => { if (row1.isConnected && window.SavOffice?.bars?.grouped?.()) layoutBar(); }); // the strip was already on screen: its own buttons once the bar is in it
   edbar.hidden = false;
   function paintBar() {
     undoB.button.disabled = !E.undo.length;
@@ -1013,7 +1017,7 @@ export async function startEdit(ctx) {
     if (pdfs.length) await insertPdfs(pdfs, false);
     if (pics.length) await insertImages(pics);
   }
-  return { stop, takeFiles, key, exportBytes, layoutBar, objects: () => E.objs.length };
+  return { stop, takeFiles, key, exportBytes, layoutBar, setTool, objects: () => E.objs.length };
 
   function prefsOf() {
     let x = {};

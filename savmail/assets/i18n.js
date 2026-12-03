@@ -60,7 +60,7 @@ const T = {
   err_no_trash: ['This mailbox has no trash.', 'Questa casella non ha un cestino.'], err_no_drafts: ['This mailbox has no drafts folder.', 'Questa casella non ha una cartella bozze.'],
 
   // first page
-  l_cta: ['Open your mail', 'Apri la tua posta'], l_small: ['Free, open source, no ads, no trackers. The same account as SavSchedules, SavCalendar and SavNotes.', 'Gratis, open source, senza pubblicità né tracciamenti. Lo stesso account di SavSchedules, SavCalendar e SavNotes.'],
+  l_cta: ['Open your mail', 'Apri la tua posta'], l_small: ['Free and open source, no ads, no trackers. One account for every app of SavOffice.', 'Gratis e open source, senza pubblicità né tracciamenti. Un solo account per tutte le app di SavOffice.'],
   land_kicker: ['Free and open, part of SavOffice', 'Libera e aperta, parte di SavOffice'],
   land_title: ['All your mail, in one place.', 'Tutta la tua posta, in un solo posto.'],
   land_text: ['Gmail, Outlook, Yahoo, iCloud, Aruba or any other mailbox: read, reply and write from here, one inbox for all of them or each on its own. Nothing to install, nothing readable kept.', 'Gmail, Outlook, Yahoo, iCloud, Aruba o qualsiasi altra casella: leggi, rispondi e scrivi da qui, un’unica posta in arrivo per tutte o ciascuna per conto suo. Niente da installare, niente di leggibile conservato.'],

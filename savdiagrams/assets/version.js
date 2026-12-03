@@ -4,6 +4,7 @@ export const VERSION = '1.1.4';
 export const CHANGES = [
   {
     v: '1.1.4', date: '2026-12-02', items: [
+      ['Bars: when the buttons do not all fit, «…» at the end shows the others (the bar can still be scrolled)', 'Barre: quando i pulsanti non entrano tutti, «…» in fondo mostra gli altri (la barra si può ancora scorrere)'],
       ['After «Save as PDF» a message offers «Open in SavPdfs»: the PDF opens there, to read it, sign it or edit its pages', 'Dopo «Salva come PDF» un messaggio propone «Apri in SavPdfs»: il PDF si apre lì, per leggerlo, firmarlo o modificarne le pagine'],
       ['In «Insert media» of the other apps a diagram never opened in the editor gets its preview too', 'In «Inserisci media» delle altre app anche un diagramma mai aperto nell’editor ha la sua anteprima'],
       ['A diagram can be put in SavDocuments, SavBooks, SavPresentations, SavWhiteboard, SavNotes and SavSpreadsheets and stays linked: what is changed here shows there too', 'Un diagramma può essere messo in SavDocuments, SavBooks, SavPresentations, SavWhiteboard, SavNotes e SavSpreadsheets e resta collegato: ciò che si cambia qui si vede anche lì'],

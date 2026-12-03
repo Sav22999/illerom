@@ -1,6 +1,6 @@
 /**
  * SavPdfs — the app: start and addresses.
- *   #/ my PDFs · #/recent · #/starred · #/bookmarks · #/trash · #/v/<id>[?p=<page>] a PDF (#/v/local: one not remembered,
+ *   #/ my PDFs · #/recent · #/starred · #/bookmarks · #/trash · #/tools all the tools · #/v/<id>[?p=<page>] a PDF (#/v/local: one not remembered,
  *   opened without a connection) · #/settings[/<section>] · #/changelog
  *   #/welcome, #/signin, #/signup, #/verify/<token>, #/reset/<token>
  *   ?savdrive=<id>: a PDF opened from SavDrive (../assets/savoffice/savoffice.js hands it over; index.php gives its id in
@@ -137,6 +137,7 @@ async function route() {
     if (pending) openPending();
     if (a === 'v' && b) { const { viewerScreen } = await import('./viewer.js'); const x = await viewerScreen(root, b); if (n === turn) leave = x; else await x?.(); return; }
     if (a === 'settings') { const { settingsScreen } = await import('./options.js'); return settingsScreen(root, b); }
+    if (a === 'tools') { const [{ toolsScreen }, { fail }] = await Promise.all([import('./tools.js'), import('./ui.js')]); return toolsScreen(root, fail); }
     const { filesScreen, bookmarksScreen } = await import('./home.js');
     const x = a === 'bookmarks' ? await bookmarksScreen(root) : await filesScreen(root, ['recent', 'starred', 'trash'].includes(a) ? a : 'mine');
     if (n === turn) leave = x; else x?.();

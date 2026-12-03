@@ -4,6 +4,7 @@ export const VERSION = '0.10.6';
 export const CHANGES = [
   {
     v: '0.10.6', date: '2026-12-02', items: [
+      ['Bars: when the buttons do not all fit, «…» at the end shows the others (the bar can still be scrolled)', 'Barre: quando i pulsanti non entrano tutti, «…» in fondo mostra gli altri (la barra si può ancora scorrere)'],
       ['Fixed: «Paste» from the right-click menu did nothing when the browser did not let the page read the clipboard (a permission refused once, or a browser that asks every time): it only said to use the keys. Now it pastes what was last copied or cut in SavOffice in that tab', 'Corretto: «Incolla» dal menu del clic destro non faceva nulla quando il browser non lasciava leggere gli appunti alla pagina (un permesso negato una volta, o un browser che lo chiede ogni volta): diceva solo di usare i tasti. Ora incolla ciò che è stato copiato o tagliato per ultimo in SavOffice in quella scheda'],
       ['Changing the password or the servers of a mailbox is counted like adding one: too many attempts in a short time are refused', 'Cambiare la password o i server di una casella è contato come aggiungerne una: troppi tentativi in poco tempo vengono rifiutati'],
       ['Right click in the message you are writing: «Copy without formatting» and «Paste without formatting»', 'Clic destro nel messaggio che stai scrivendo: «Copia senza formattazione» e «Incolla senza formattazione»'],

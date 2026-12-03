@@ -118,7 +118,7 @@ const T = {
   smooth: ['Smoothing', 'Arrotondamento'], smooth_t: ['How much lines written by hand are smoothed.', 'Quanto vengono ammorbiditi i tratti a mano libera.'],
 
   // first page
-  l_cta: ['Open a notebook', 'Apri un quaderno'], l_small: ['Free, open source, no ads, no trackers. The same account as SavSchedules and SavCalendar.', 'Gratis, open source, senza pubblicità né tracciamenti. Lo stesso account di SavSchedules e SavCalendar.'],
+  l_cta: ['Open a notebook', 'Apri un quaderno'], l_small: ['Free and open source, no ads, no trackers. One account for every app of SavOffice.', 'Gratis e open source, senza pubblicità né tracciamenti. Un solo account per tutte le app di SavOffice.'],
   land_kicker: ['Free and open, part of SavOffice', 'Libero e aperto, parte di SavOffice'],
   land_title: ['Your notebooks, by hand or typed.', 'I tuoi quaderni, a mano o a tastiera.'],
   land_text: ['Notebooks of real sheets, on squares, lines or dots, of the colour you like. Write by hand with pen, pencil and highlighter, or type as in a document: the text sits on the lines of the paper.', 'Quaderni di fogli veri, a quadretti, a righe o a puntini, del colore che preferisci. Scrivi a mano con penna, matita ed evidenziatore, oppure digita come in un documento: il testo si appoggia sulle righe della carta.'],

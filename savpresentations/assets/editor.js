@@ -126,7 +126,7 @@ export async function deckScreen(app, deckId, q) {
   /** A bar as each person chose it: its list, in order, with '|' a separator, '_' a fixed space and '~' an adaptive one
    *  (SavOffice.bars); what it has at first when nothing was chosen. */
   const BARS = window.SavOffice?.bars;
-  const barPick = (id, def, items, old) => { const v = barsSaved()[id] ?? old; return BARS ? BARS.pick(v, def, items) : def; };
+  const barPick = (id, def, items, old) => { const v = barsSaved()[id] ?? old; return BARS ? (BARS.choose ? BARS.choose(barsSaved(), id, def, items, old) : BARS.pick(v, def, items)) : def; }; // the list of the view on screen (classic or grouped)
   const barList = (id, def, items, old) => { const l = barPick(id, def, items, old); return BARS ? BARS.layout(l) : l; };
   const barEl = (k, map) => (k === '|' ? h('i.sep.so-sep') : k === '_' ? h('i.bgap') : k === '~' ? h('div.spacer') : map[k]);
   const TOOLS = {
@@ -817,6 +817,8 @@ export async function deckScreen(app, deckId, q) {
     { id: 'view', items: () => [['layout-grid', t('overview'), () => pickMenu('over')], ['arrow-left-right', t('mode_change'), () => pickMenu('mode')]] },
     { id: 'more', items: () => [['file-text', t('add_from_text'), () => pickMenu('text')], ['copyright', t('credits_slide'), () => pickMenu('credits')], ['keyboard', t('shortcuts'), () => pickMenu('keys')], '-', ['settings-2', window.SavOffice.bars.menuLabel(), () => pickMenu('tools')], ((m) => [m.icon, m.label, m.run])(window.SavOffice.bars.modeItem())] },
   ] }) : null;
+  // the classic and the grouped view have their own buttons (SavOffice.bars.choose): laid out again when the view changes
+  if (rb) { const relay = () => { if (!ins.isConnected) return removeEventListener('savoffice-bars-mode', relay); drawTools(); }; addEventListener('savoffice-bars-mode', relay); }
   // for automatic checks and the console
   window.__sp = ed;
   return { leave: () => { stopLinks?.(); rb?.remove(); ownShortcuts(null); window.SavOffice?.exporter?.(null); ed.closeText(); saveNotes(); running?.close(); dropFeatures(); stage.leave(); deck.stop(); removeEventListener('keydown', onKey); removeEventListener('copy', onCopy); removeEventListener('cut', onCopy); removeEventListener('paste', onPaste); removeEventListener('dragover', onDragOver); removeEventListener('dragleave', onDragLeave); removeEventListener('drop', onDrop); removeEventListener('resize', onResize); app.className = ''; $$('.ctxm,.ftb').forEach((x) => x.remove()); delete window.__sp; } };

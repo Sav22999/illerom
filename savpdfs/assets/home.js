@@ -15,6 +15,7 @@ import { commands, go, prefs, setPrefs } from './account.js';
 import { frame } from './shell.js';
 import { bytesOf, download, fromImages, newBlank, openDevice, openDrive, pdfName } from './files.js';
 import { driveRename, driveRestore, driveTrash, linkedDriveId, showInDrive } from './drive.js';
+import { TOOLS, runTool, toolsRow } from './tools.js';
 
 const VIEWS = { mine: ['nav_mine', 'layout-grid'], recent: ['nav_recent', 'clock'], starred: ['nav_starred', 'star'], trash: ['nav_trash', 'trash'] };
 const coll = () => new Intl.Collator(getLang(), { numeric: true, sensitivity: 'base' });
@@ -138,6 +139,8 @@ export async function filesScreen(root, view = 'mine') {
         : btn(t('open_file'), { size: 'sm', icon: 'file-up', appearance: 'outline', variant: 'neutral', onclick: () => openDevice() }));
     const body = [];
     if (view === 'trash' && !term) body.push(h('p.muted.small.tnote', t('trash_note')));
+    // where the other apps show their templates: the tools (tools.js)
+    if (view === 'mine' && !term) { body.push(toolsRow(fail)); if (list.length) body.push(h('h2.hsub', t('nav_mine'))); }
     if (list.length) body.push(h(mode === 'grid' ? 'div.grid' : 'div.rows', list.map(card)));
     else if (term) body.push(empty('search', t('empty_search'), ''));
     else if (view === 'trash') body.push(empty('trash', t('trash_is_empty'), ''));
@@ -145,6 +148,7 @@ export async function filesScreen(root, view = 'mine') {
     else body.push(empty('file-text', t('empty_pdfs'), t('empty_pdfs_t'), h('div.prow.wrap.center', primary(t('open_file'), { icon: 'file-up', onclick: () => openDevice() }), window.SavOffice?.pickDrive ? btn(t('open_drive'), { icon: 'hard-drive', onclick: () => openDrive() }) : null, btn(t('new_blank'), { icon: 'file-plus', appearance: 'ghost', onclick: () => newBlank() }))));
     put(main, head, body);
     commands([t('new'), [['file-up', t('open_device'), () => openDevice()], window.SavOffice?.pickDrive ? ['hard-drive', t('open_drive'), () => openDrive()] : null, ['file-plus', t('new_blank'), () => newBlank()], ['images', t('new_images'), () => fromImages()]]],
+      [t('tl_title'), TOOLS.map(([id, ic, name]) => [ic, t(name), () => runTool(id)?.catch?.(fail)])],
       [t('home'), [...Object.keys(VIEWS).map((v) => [VIEWS[v][1], t(VIEWS[v][0]), v === 'mine' ? '#/' : '#/' + v]), ['bookmark', t('nav_bookmarks'), '#/bookmarks']]],
       [t('nav_mine'), files.filter((f) => !f.trashed).slice(0, 80).map((f) => ['file-text', f.name, () => go('#/v/' + f.id)])]);
   }

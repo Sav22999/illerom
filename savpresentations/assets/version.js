@@ -4,6 +4,7 @@ export const VERSION = '1.2.7';
 export const CHANGES = [
   {
     v: '1.2.7', date: '2026-12-02', items: [
+      ['Bars: the classic view is shorter, the grouped one (File, Edit, Insert…) has more buttons; when they do not fit, «…» at the end shows the others. «Customise the bars» has the two views, each with its own buttons', 'Barre: la vista classica è più breve, quella raggruppata (File, Modifica, Inserisci…) ha più pulsanti; quando non entrano, «…» in fondo mostra gli altri. «Personalizza le barre» ha le due viste, ognuna con i suoi pulsanti'],
       ['«More typefaces…» opens the window shared by every app of SavOffice: the same included typefaces, Bunny Fonts and typefaces from file, looking and working the same everywhere', '«Altri caratteri…» apre la finestra comune a tutte le app di SavOffice: gli stessi caratteri inclusi, Bunny Fonts e caratteri da file, con lo stesso aspetto e funzionamento ovunque'],
       ['After «Save as PDF» a message offers «Open in SavPdfs»: the PDF opens there, to read it, sign it or edit its pages', 'Dopo «Salva come PDF» un messaggio propone «Apri in SavPdfs»: il PDF si apre lì, per leggerlo, firmarlo o modificarne le pagine'],
       ['«Open in SavDiagrams» (or SavWhiteboard, SavSpreadsheets) on a linked object (also a double click): the original opens in its app, to change it there', '«Apri in SavDiagrams» (o SavWhiteboard, SavSpreadsheets) su un oggetto collegato (anche con un doppio clic): l’originale si apre nella sua app, per modificarlo lì'],

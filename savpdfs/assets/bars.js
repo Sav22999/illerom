@@ -16,13 +16,13 @@ export const VIEW_ITEMS = () => [['side', 'panel-left', t('side')], ['prev', 'ch
   ['zoomout', 'zoom-out', t('zoom_out')], ['zoom', 'scan', t('zoom')], ['zoomin', 'zoom-in', t('zoom_in')], ['find', 'search', t('find')], ['star', 'star', t('star')], ['bookmark', 'bookmark', t('bookmark_page')], ['edit', 'square-pen', t('edit')]];
 export const VIEW_DEF = ['side', 'prev', 'page', 'next', '|', 'zoomout', 'zoom', 'zoomin', '~', 'find', 'star', 'bookmark', 'edit'];
 
-export const EDIT_ITEMS = () => [['undo', 'undo-2', t('undo')], ['redo', 'redo-2', t('redo')], ['pages', 'layers', t('pages')], ['rotl', 'rotate-ccw', t('rotate_left')], ['rotr', 'rotate-cw', t('rotate_right')], ['dup', 'copy-plus', t('duplicate')], ['del', 'trash', t('delete_pages')],
-  ['t_none', 'mouse-pointer-2', t('tool_none')], ['t_text', 'type', t('tool_text')], ['t_image', 'image-plus', t('tool_image')], ['t_draw', 'pen-tool', t('tool_draw')], ['t_highlight', 'highlighter', t('tool_highlight')], ['t_rect', 'square', t('tool_rect')], ['t_sign', 'signature', t('tool_sign')], ['t_retext', 'text-cursor-input', t('tool_retext')], ['form', 'form', t('tool_form')],
+export const EDIT_ITEMS = () => [['undo', 'undo-2', t('undo')], ['redo', 'redo-2', t('redo')], ['pages', 'layers', t('pages')], ['rotl', 'rotate-ccw', t('rotate_left'), { more: true }], ['rotr', 'rotate-cw', t('rotate_right'), { more: true }], ['dup', 'copy-plus', t('duplicate'), { more: true }], ['del', 'trash', t('delete_pages')],
+  ['t_none', 'mouse-pointer-2', t('tool_none')], ['t_text', 'type', t('tool_text')], ['t_image', 'image-plus', t('tool_image')], ['t_draw', 'pen-tool', t('tool_draw')], ['t_highlight', 'highlighter', t('tool_highlight')], ['t_rect', 'square', t('tool_rect'), { more: true }], ['t_sign', 'signature', t('tool_sign')], ['t_retext', 'text-cursor-input', t('tool_retext')], ['form', 'form', t('tool_form')],
   ['save', 'save', t('save'), { lock: true }], ['done', 'check', t('done'), { lock: true }]];
 export const EDIT_DEF = ['undo', 'redo', '|', 'pages', 'rotl', 'rotr', 'dup', 'del', '|', 't_none', 't_text', 't_image', 't_draw', 't_highlight', 't_rect', 't_sign', 't_retext', 'form', '~', 'save', 'done'];
 
 /** The list of a bar as the person chose it (or the default), with what is no longer there left out. */
-export const barPick = (id, def, items) => { const v = prefs().bars?.[id]; return B() ? B().pick(v, def, items) : def; };
+export const barPick = (id, def, items) => { const v = prefs().bars?.[id]; return B() ? (B().choose ? B().choose(prefs().bars, id, def, items) : B().pick(v, def, items)) : def; }; // the list of the view on screen (classic or grouped)
 /** The same, ready to lay out: no separator at the ends, none twice in a row. */
 export const barList = (id, def, items) => { const l = barPick(id, def, items); return B() ? B().layout(l) : l; };
 /** An element of a bar: a button of the map, a separator, a fixed or an adaptive space. */

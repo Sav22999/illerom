@@ -133,7 +133,7 @@ const T = {
   wheel_zoom: ['Mouse wheel', 'Rotellina del mouse'], wheel_zoom_t: ['What the wheel does without keys (with Ctrl or ⌘ it always zooms).', 'Cosa fa la rotellina senza tasti (con Ctrl o ⌘ ingrandisce sempre).'], w_scroll: ['Moves the board', 'Sposta la lavagna'], w_zoom: ['Zooms', 'Ingrandisce'],
 
   // first page
-  l_cta: ['Start drawing', 'Inizia a disegnare'], l_small: ['Free, open source, no ads, no trackers. The same account as SavSchedules and SavCalendar.', 'Gratis, open source, senza pubblicità né tracciamenti. Lo stesso account di SavSchedules e SavCalendar.'],
+  l_cta: ['Start drawing', 'Inizia a disegnare'], l_small: ['Free and open source, no ads, no trackers. One account for every app of SavOffice.', 'Gratis e open source, senza pubblicità né tracciamenti. Un solo account per tutte le app di SavOffice.'],
   land_kicker: ['Free and open, part of SavOffice', 'Libera e aperta, parte di SavOffice'],
   land_title: ['A board without edges.', 'Una lavagna senza bordi.'],
   land_text: ['Write by hand or type, draw, stick notes and pictures. The board grows in every direction as you go, on dots, squares or lines, white or black as a blackboard.', 'Scrivi a mano o digita, disegna, attacca foglietti e immagini. La lavagna cresce in ogni direzione mentre lavori, su puntini, quadretti o righe, bianca o nera come una lavagna di scuola.'],

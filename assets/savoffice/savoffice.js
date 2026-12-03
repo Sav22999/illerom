@@ -14,7 +14,8 @@
  * "<app>:<key>" -> {id, name, href, h}), or as a new file in My drive. A document that comes from SavDrive shows a cloud
  * button next to the grid of the apps (it says the document is linked, and saves now); any other document has «Save a copy
  * in SavDrive» in the ⋮ menu of its editor (SavOffice.driveItem()) and in ⌘J: a button always there said nothing about
- * what it was for.
+ * what it was for. An app whose documents always live in SavDrive and say so themselves (SavPdfs: «Saved» under the
+ * name) passes button: false, and has no cloud.
  * A document linked to a file of SavDrive saves into it on its own (every 30 s, when the tab or window is left, when it closes:
  * only when it changed), and that file opened again from SavDrive opens the same document (href), not a new copy,
  * as long as the file has not changed in SavDrive meanwhile (h: its hash, the times inside the ZIP left out).
@@ -466,6 +467,16 @@ savoffice-apps { display: inline-flex; }
   window.SavOffice = Object.assign(window.SavOffice || {}, {
     // a file opened again: the document it became the first time, if the file has not changed since (otherwise a new copy)
     fromDrive(consumer) {
+      // a file handed over by another app of the suite (SavOffice.handTo: ?handoff=<key>), given the same way
+      const hand = new URLSearchParams(location.search).get('handoff');
+      if (hand && appId !== 'savpdfs') {
+        const u = new URL(location.href); u.searchParams.delete('handoff'); history.replaceState(history.state, '', u.href);
+        Promise.resolve(window.SavOffice?.takeHandoff?.(hand)).then((x) => {
+          if (!x?.blob) return say(it() ? 'Quel file non c’è più: aprilo di nuovo dall’app da cui arrivava.' : 'That file is no longer here: open it again from the app it came from.', 'neutral');
+          const f = new File([x.blob], x.name || 'file', { type: x.blob.type || '' });
+          consumer({ files: [{ kind: 'file', name: f.name, getFile: async () => f }] });
+        }).catch(() => {});
+      }
       driveFile().then(async (f) => {
         if (!f) return;
         const h = await fileHash(f);
@@ -607,7 +618,7 @@ savoffice-apps { display: inline-flex; }
   async function paintDrive(el) {
     let b = el.querySelector(':scope > .so-save');
     const link = exp && links()[linkKey()];
-    const show = !!exp && !!link;
+    const show = !!exp && !!link && exp.button !== false;
     if (exp && driveOk === null) driveMe().then((d) => { driveOk = !!d; });
     if (!show) { b?.remove(); return; }
     if (!b) {
@@ -628,7 +639,7 @@ savoffice-apps { display: inline-flex; }
     exporter(x) {
       // the editor that closes saves its last changes into its file of SavDrive (it can still make its file now)
       if (exp && (!x || String(x.key) !== exp.key)) saveToDrive(true);
-      exp = x && x.key != null && typeof x.make === 'function' ? { key: String(x.key), make: x.make, saved: typeof x.saved === 'function' ? x.saved : null } : null;
+      exp = x && x.key != null && typeof x.make === 'function' ? { key: String(x.key), make: x.make, saved: typeof x.saved === 'function' ? x.saved : null, button: x.button !== false } : null;
       // the first document opened after a file of SavDrive was handed over is that file
       if (exp && pending && Date.now() - pending.at < 120000) {
         setLink(linkKey(), { id: pending.id, name: pending.name, href: here(), h: pending.h });
@@ -1167,6 +1178,10 @@ savoffice-apps { display: inline-flex; }
     reset: ['Reset', 'Ripristina'], cancel: ['Cancel', 'Annulla'], save: ['Save', 'Salva'],
     tab_file: ['File', 'File'], tab_edit: ['Edit', 'Modifica'], tab_insert: ['Insert', 'Inserisci'], tab_format: ['Format', 'Formato'], tab_view: ['View', 'Visualizza'], tab_data: ['Data', 'Dati'], tab_more: ['More', 'Altro'],
     to_grouped: ['Bars: grouped view (File, Edit, Insert…)', 'Barre: vista raggruppata (File, Modifica, Inserisci…)'], to_classic: ['Bars: classic view', 'Barre: vista classica'], tabs_l: ['Groups of tools', 'Gruppi di strumenti'],
+    m_classic: ['Classic view', 'Vista classica'], m_grouped: ['Grouped view', 'Vista raggruppata'], m_label: ['The buttons of this bar in', 'I pulsanti di questa barra nella'],
+    m_classic_t: ['The bar under the title: short, with what you use most. What does not fit is in «…».', 'La barra sotto il titolo: breve, con quello che usi di più. Quello che non entra è in «…».'],
+    m_grouped_t: ['The strip with the tabs File, Edit, Insert…: more room, so more buttons. What does not fit is in «…».', 'La fascia con le schede File, Modifica, Inserisci…: più spazio, quindi più pulsanti. Quello che non entra è in «…».'],
+    more: ['More', 'Altro'],
   };
   const w = (k) => W[k][it() ? 1 : 0];
   const SPECIAL = { '|': 'sep', _: 'gap', '~': 'flex' };
@@ -1205,8 +1220,86 @@ savoffice-apps { display: inline-flex; }
   };
   // the bars laid out by the apps (attach): an element -> its id and the app's function that opens the window
   const reg = new WeakMap();
+  /*
+   * Two lists for a bar that goes into the grouped view (a «node» of SavOffice.bars.ribbon: the toolbar, the insert bar…):
+   * the classic one (short: what is used most) and the grouped one (more room: at first every button of the bar). They
+   * are kept side by side: prefs().bars = { tools: [...], …, ribbon: { tools: [...] } }.
+   *   An item marked {more: true} ([id, icon, label, {more: true}]) is in the grouped list at first, not in the classic one.
+ *   SavOffice.bars.choose(all, id, def, items, old) -> the list of that bar for the view on screen now (all: prefs().bars;
+   *     old: what an older version kept, for the classic list)
+   *   SavOffice.bars.grouped() -> whether the grouped view is on screen now (never on small screens)
+   * When the view changes (or the strip appears) the window gets the event «savoffice-bars-mode»: the apps lay their
+   * bars out again (choose gives the other list).
+   */
+  const rbNodes = new Set(), regEls = new Map(); let lastAll = null; // regEls: id of a bar -> its elements (attach)
+  const moded = (id) => [...(regEls.get(id) || [])].some((e) => e.isConnected && [...rbNodes].some((n) => n === e || n.contains(e)));
+  const ribbonDef = (def, items) => { const rest = items.map((i) => i[0]).filter((k) => !def.includes(k)); return rest.length ? [...def, '|', ...rest] : [...def]; };
+  // the classic list is shorter at first: the buttons an app marks {more: true} are only in the grouped one (and in «…»)
+  const classicDef = (def, items) => layout(def.filter((k) => !items.find((i) => i[0] === k)?.[3]?.more));
+  const grouped = () => [...ribbons].some((r) => r.on());
+  const choose = (all, id, def, items, old) => {
+    lastAll = all || {};
+    if (grouped() && moded(id)) return pick(all?.ribbon?.[id], ribbonDef(def, items), items);
+    return pick(all?.[id] ?? old, moded(id) ? classicDef(def, items) : def, items);
+  };
+  const modeChanged = () => dispatchEvent(new CustomEvent('savoffice-bars-mode', { detail: { grouped: grouped() } }));
   let opening = null;
-  const attach = (map, open) => { for (const [id, e] of Object.entries(map || {})) if (e && typeof open === 'function') reg.set(e, { id, open }); };
+  const attach = (map, open) => { for (const [id, e] of Object.entries(map || {})) if (e && typeof open === 'function') { reg.set(e, { id, open }); if (!regEls.has(id)) regEls.set(id, new Set()); regEls.get(id).add(e); for (const x of regEls.get(id)) if (!x.isConnected && x !== e) regEls.get(id).delete(x); if (id !== 'title' && id !== 'status') overflow(e); } };
+
+  /*
+   * «…» at the end of a bar whose buttons do not all fit: what is out of sight goes into a small panel under it (the very
+   * buttons, moved there while it is open, so every control works as in the bar), and the bar can still be scrolled.
+   *   SavOffice.bars.overflow(el): done by attach() for every bar but the title and the status bars, and by the strip of
+   *   the grouped view; the app lays its bar out as usual (the button comes back by itself).
+   */
+  const OV_CSS = `.so-ov-more{position:sticky!important;right:0;z-index:2;flex:none!important;margin-left:auto!important;background:var(--so-ov-bg,var(--sav-color-surface,#fff));box-shadow:-8px 0 8px -6px rgb(0 0 0 / .18);border-radius:8px}.so-ov-more[hidden]{display:none!important}
+.so-ov-pane{position:fixed;z-index:1000;display:flex;flex-wrap:wrap;align-items:center;gap:.25rem;max-width:min(26rem,calc(100vw - 1rem));padding:.45rem;border:1px solid var(--sav-color-border,rgba(128,128,128,.3));border-radius:12px;background:var(--sav-color-surface,#fff);box-shadow:0 10px 30px rgb(0 0 0 / .22)}
+.so-ov-pane>*{flex:none}.so-ov-pane>.so-sep,.so-ov-pane>.spacer,.so-ov-pane>.bgap,.so-ov-pane>.vsep{display:none!important}`;
+  const ovs = new WeakSet();
+  function overflow(bar) {
+    if (!bar || ovs.has(bar)) return;
+    ovs.add(bar);
+    if (!document.getElementById('so-ov-css')) (document.head || document.documentElement).append(el('style', { id: 'so-ov-css' }, OV_CSS));
+    window.Sav?.registerIcon?.('so-more-h', '<circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/><circle cx="5" cy="12" r="1"/>');
+    const more = el('sav-button', { class: 'so-ov-more', icon: 'so-more-h', appearance: 'ghost', variant: 'neutral', square: '', size: 'sm', label: w('more'), title: w('more'), hidden: true });
+    let pane = null, moved = [], busy = false;
+    const visible = () => {
+      if (pane) return;
+      const over = bar.scrollWidth > bar.clientWidth + 4 && bar.clientWidth > 0;
+      if (more.hidden === over) more.hidden = !over;
+    };
+    const place = () => { if (busy) return; busy = true; if (more.parentNode !== bar || bar.lastElementChild !== more) bar.append(more); busy = false; visible(); };
+    const close = () => {
+      if (!pane) return;
+      for (const [n, mark] of moved) if (mark.isConnected) mark.replaceWith(n); else n.remove();
+      moved = []; pane.remove(); pane = null; removeEventListener('pointerdown', away, true); removeEventListener('keydown', esc, true); removeEventListener('resize', close);
+      place();
+    };
+    const away = (e) => { if (pane && !e.composedPath().some((x) => x === pane || x === more)) close(); };
+    const esc = (e) => { if (e.key === 'Escape' && pane) { e.stopPropagation(); close(); more.focus?.(); } };
+    more.addEventListener('click', () => {
+      if (pane) return close();
+      const box = bar.getBoundingClientRect(), mw = more.getBoundingClientRect().width + 4;
+      // what is out of sight: past the button «…» on the right, or scrolled away on the left
+      const out = [...bar.children].filter((n) => n !== more && n.getClientRects().length && getComputedStyle(n).display !== 'none' && (() => { const r = n.getBoundingClientRect(); return r.right > box.right - mw + 1 || r.left < box.left - 1; })());
+      if (!out.length) return;
+      busy = true;
+      pane = el('div', { class: 'so-ov-pane', role: 'toolbar', 'aria-label': w('more') });
+      for (const n of out) { const mark = document.createComment('so-ov'); n.replaceWith(mark); moved.push([n, mark]); pane.append(n); }
+      document.body.append(pane);
+      const r = more.getBoundingClientRect(), pw = pane.getBoundingClientRect().width;
+      pane.style.top = Math.round(r.bottom + 4) + 'px';
+      pane.style.left = Math.round(Math.max(8, Math.min(innerWidth - pw - 8, r.right - pw))) + 'px';
+      busy = false;
+      addEventListener('pointerdown', away, true); addEventListener('keydown', esc, true); addEventListener('resize', close);
+    });
+    // the app lays the bar out again (or scrolls it): the button stays last, shown only when something does not fit
+    new MutationObserver(() => { if (!busy && !pane) place(); }).observe(bar, { childList: true });
+    if ('ResizeObserver' in window) new ResizeObserver(visible).observe(bar);
+    bar.addEventListener('scroll', visible, { passive: true });
+    place();
+    requestAnimationFrame(visible);
+  }
   const at = (target) => {
     for (let n = target; n; n = n.parentElement || n.getRootNode?.().host) {
       const r = reg.get(n);
@@ -1217,6 +1310,18 @@ savoffice-apps { display: inline-flex; }
   function dialog({ bars, value = {}, save, at: start = opening }) {
     if (!document.getElementById('so-bars-css')) document.head.append(el('style', { id: 'so-bars-css' }, CSS));
     const lists = {}, strips = {};
+    // a bar of the grouped view has two lists (classic, grouped): each bar of the window becomes one list (key) or two
+    const g0 = grouped(), all = lastAll || {};
+    for (const bar of bars) {
+      bar.key = bar.id;
+      if (!moded(bar.id)) continue;
+      const rdef = ribbonDef(bar.def, bar.items);
+      bar.twin = { ...bar, key: bar.id + '@r', def: rdef, twin: null, isRibbon: true };
+      bar.def = classicDef(bar.def, bar.items);
+      bar.cls = g0 ? pick(all[bar.id], bar.def, bar.items) : value[bar.id];
+      bar.twin.cls = g0 ? value[bar.id] : pick(all.ribbon?.[bar.id], rdef, bar.items);
+      bar.showing = g0 ? 'r' : 'c';
+    }
     const row = (bar, k, on) => {
       const sp = SPECIAL[k], it0 = sp ? null : bar.items.find((x) => x[0] === k), lock = !!it0?.[3]?.lock, name = sp ? w(sp) : it0[2];
       const sw = el('sav-switch', { size: 'sm', checked: on || lock || null, disabled: lock || null, 'aria-label': name });
@@ -1224,38 +1329,53 @@ savoffice-apps { display: inline-flex; }
       return el('div', { class: 'so-bars-row' + (sp ? ' so-special' : ''), 'data-id': k }, svg(GRIP, 'so-grip'), sp ? svg(MARK[sp], 'so-mark') : el('sav-icon', { name: it0[1] }),
         el('span', { class: 'so-name' }, name, sp === 'flex' ? el('small', {}, w('flex_t')) : lock ? el('small', {}, w('always')) : null), sw);
     };
-    const chosen = (bar) => [...lists[bar.id].querySelectorAll('.so-bars-row')].filter((r) => r.querySelector('sav-switch').checked).map((r) => r.dataset.id);
+    const chosen = (bar) => [...lists[bar.key].querySelectorAll('.so-bars-row')].filter((r) => r.querySelector('sav-switch').checked).map((r) => r.dataset.id);
     /** The bar as it will be: its buttons in order, the spaces, and greyed what it always has at its ends. */
     const draw = (bar) => {
       // what the bar always has (the logo, the title, ⋮, the account), greyed; the title as a word, not the name of this file
       const fixed = (x) => (x[0] ? el('span', { class: 'so-pi so-fixed', title: x[1] }, el('sav-icon', { name: x[0] })) : el('span', { class: 'so-pt' }, w('title_ph')));
-      strips[bar.id].replaceChildren(...(bar.before || []).map(fixed), ...layout(chosen(bar)).map((k) => {
+      strips[bar.key].replaceChildren(...(bar.before || []).map(fixed), ...layout(chosen(bar)).map((k) => {
         if (k === '|') return el('span', { class: 'so-ps' });
         if (k === '_') return el('span', { class: 'so-pg' });
         if (k === '~') return el('span', { class: 'so-pf' });
         const x = bar.items.find((i) => i[0] === k); return el('span', { class: 'so-pi', title: x[2] }, el('sav-icon', { name: x[1] }));
       }), ...(bar.after || []).map(fixed));
     };
-    const paint = (bar, order) => { lists[bar.id].replaceChildren(...order.map((k) => row(bar, k, true)), ...bar.items.filter((x) => !order.includes(x[0])).map((x) => row(bar, x[0], false))); draw(bar); };
-    const panes = bars.map((bar) => {
-      const list = (lists[bar.id] = el('sav-sortable', { class: 'so-bars-list', handle: '.so-grip', 'aria-label': w('bar_' + bar.id) }));
-      strips[bar.id] = el('div', { class: 'so-bars-strip', role: 'img', 'aria-label': w('preview') + ' · ' + w('bar_' + bar.id) });
+    const paint = (bar, order) => { lists[bar.key].replaceChildren(...order.map((k) => row(bar, k, true)), ...bar.items.filter((x) => !order.includes(x[0])).map((x) => row(bar, x[0], false))); draw(bar); };
+    const paneOf = (bar) => {
+      const list = (lists[bar.key] = el('sav-sortable', { class: 'so-bars-list', handle: '.so-grip', 'aria-label': w('bar_' + bar.id) }));
+      strips[bar.key] = el('div', { class: 'so-bars-strip', role: 'img', 'aria-label': w('preview') + ' · ' + w('bar_' + bar.id) });
       new MutationObserver(() => draw(bar)).observe(list, { childList: true }); // dragged: the preview follows
-      paint(bar, pick(value[bar.id], bar.def, bar.items));
+      paint(bar, pick(bar.cls !== undefined ? bar.cls : value[bar.id], bar.def, bar.items));
       const add = (k, label) => { const b = el('sav-button', { size: 'sm', appearance: 'outline', variant: 'neutral' }, label); b.addEventListener('click', () => { const on = [...list.querySelectorAll('.so-bars-row')].filter((r) => r.querySelector('sav-switch').checked).pop(), r = row(bar, k, true); if (on) on.after(r); else list.prepend(r); r.scrollIntoView({ block: 'nearest' }); }); return b; }; // after the last button shown: there it is seen, and dragged from there
-      return el('div', { class: 'so-bars-pane' }, el('div', { class: 'so-bars-pv' }, el('span', {}, w('preview')), strips[bar.id]), list,
+      return el('div', { class: 'so-bars-pane' + (bar.twin !== undefined ? ' so-bars-mode' : '') }, el('div', { class: 'so-bars-pv' }, el('span', {}, w('preview')), strips[bar.key]), list,
         el('div', { class: 'so-bars-adds' }, el('span', {}, w('add')), add('|', w('add_sep')), add('_', w('add_gap')), add('~', w('add_flex'))));
+    };
+    const panes = bars.map((bar) => {
+      if (!bar.twin) return paneOf(bar);
+      // the two views of this bar, chosen with a switch: each with its own buttons
+      const pc = paneOf(bar), pr = paneOf(bar.twin), note = el('p', { class: 'so-bars-hint' });
+      const show = (m) => { bar.showing = m; pc.hidden = m !== 'c'; pr.hidden = m !== 'r'; note.textContent = w(m === 'r' ? 'm_grouped_t' : 'm_classic_t'); };
+      const sw = el('sav-radio-group', { appearance: 'buttons', size: 'sm', value: bar.showing, label: w('m_label'), 'aria-label': w('m_label') },
+        el('sav-radio', { value: 'c' }, w('m_classic')), el('sav-radio', { value: 'r' }, w('m_grouped')));
+      sw.addEventListener('change', () => show(sw.value === 'r' ? 'r' : 'c'));
+      show(bar.showing);
+      return el('div', { class: 'so-bars-pane' }, sw, note, pc, pr);
     });
     const tabs = bars.length > 1 ? el('sav-tabs', { active: bars.some((b) => b.id === start) ? start : null }, bars.map((bar, i) => el('sav-tab', { name: bar.id, label: w('bar_' + bar.id) }, panes[i]))) : panes[0];
     const err = el('sav-alert', { variant: 'danger', hidden: true });
     const current = () => (bars.length > 1 ? bars.find((b) => b.id === tabs.active) || bars[0] : bars[0]);
     const btn = (label, o, run) => { const b = el('sav-button', { slot: 'footer', ...o }, label); b.addEventListener('click', run); return b; };
     const d = el('sav-dialog', { label: w('title'), 'sheet-on-mobile': true, style: '--width:min(34rem, calc(100vw - 2rem))' }, el('p', { class: 'so-bars-hint' }, w('hint')), tabs, err,
-      btn(w('reset'), { appearance: 'outline', variant: 'neutral' }, () => { const b = current(); paint(b, pick(null, b.def, b.items)); }),
+      btn(w('reset'), { appearance: 'outline', variant: 'neutral' }, () => { let b = current(); if (b.twin && b.showing === 'r') b = b.twin; paint(b, pick(null, b.def, b.items)); }),
       btn(w('cancel'), { appearance: 'outline', variant: 'neutral' }, () => d.hide()),
       btn(w('save'), { appearance: 'solid', variant: 'primary' }, async (e) => {
         const b = e.currentTarget; if (b.loading) return; b.loading = true; err.hidden = true;
-        const out = {}; for (const bar of bars) out[bar.id] = chosen(bar);
+        const out = {};
+        for (const bar of bars) {
+          out[bar.id] = chosen(bar);
+          if (bar.twin) out.ribbon = { ...(out.ribbon || all.ribbon || {}), [bar.id]: chosen(bar.twin) };
+        }
         try { await save(out); d.hide(); } catch (x) { err.textContent = x?.message || String(x); err.hidden = false; } finally { b.loading = false; }
       }));
     d.addEventListener('sav-after-hide', (e) => { if (e.target === d) d.remove(); });
@@ -1283,6 +1403,8 @@ savoffice-apps { display: inline-flex; }
 .so-rb-body{display:flex;align-items:center;gap:.15rem;padding:.25rem .6rem;min-height:2.6rem;overflow-x:auto;scrollbar-width:thin;min-width:0}.so-rb-body>*{flex:none}.so-rb-body>.so-rb-node{flex:1 1 auto;min-width:0;border:0!important;padding-left:0!important;padding-right:0!important;background:none!important;box-shadow:none!important;position:static!important}`;
   const mode = () => { try { return localStorage.getItem(MODE) === 'grouped' ? 'grouped' : 'classic'; } catch { return 'classic'; } };
   function setMode(m) { try { localStorage.setItem(MODE, m === 'grouped' ? 'grouped' : 'classic'); } catch { /* private mode: for this page only */ } for (const r of ribbons) r.apply(m === 'grouped' ? 'grouped' : 'classic'); }
+  let wasGrouped = null; // the apps lay their bars out again when the view on screen changes (choose gives the other list)
+  const told = () => { const g = grouped(); if (g !== wasGrouped) { wasGrouped = g; modeChanged(); } };
   const modeItem = () => ({ icon: 'so-rb', label: w(mode() === 'grouped' ? 'to_classic' : 'to_grouped'), run: () => setMode(mode() === 'grouped' ? 'classic' : 'grouped') });
   function ribbon({ before, tabs, start }) {
     if (!document.getElementById('so-rb-css')) document.head.append(el('style', { id: 'so-rb-css' }, RB_CSS));
@@ -1292,7 +1414,8 @@ savoffice-apps { display: inline-flex; }
     const root = el('div', { class: 'so-rb', hidden: true }, head, body, keep);
     before.parentNode.insertBefore(root, before);
     const homes = new Map(); // a bar of the app -> where it lives in the classic view
-    for (const t of tabs) if (t.node) homes.set(t.node, { parent: t.node.parentNode, next: t.node.nextSibling });
+    for (const t of tabs) if (t.node) { homes.set(t.node, { parent: t.node.parentNode, next: t.node.nextSibling }); rbNodes.add(t.node); }
+    overflow(body); // a tab of actions too long for the strip: «…»
     let cur = tabs.some((t) => t.id === start) ? start : tabs[0].id, forced = null, busy = false;
     const small = matchMedia('(max-width: 760px)');
     const on = () => (forced || mode()) === 'grouped' && !small.matches;
@@ -1310,12 +1433,13 @@ savoffice-apps { display: inline-flex; }
       const grouped = on();
       root.hidden = !grouped;
       document.documentElement.classList.toggle('so-bars-grouped', grouped);
-      if (!grouped) { for (const n of homes.keys()) home(n); body.replaceChildren(); busy = false; return; }
+      if (!grouped) { for (const n of homes.keys()) home(n); body.replaceChildren(); busy = false; queueMicrotask(told); return; }
       const t = tabs.find((x) => x.id === cur) || tabs[0];
       head.replaceChildren(...tabs.map((x) => { const b = el('button', { type: 'button', role: 'tab', 'aria-selected': x === t ? 'true' : 'false' }, x.label || w('tab_' + x.id)); b.addEventListener('click', () => show(x.id)); return b; }));
       for (const n of homes.keys()) if (n !== t.node) { n.classList.remove('so-rb-node'); keep.append(n); }
       if (t.node) { t.node.classList.add('so-rb-node'); body.replaceChildren(t.node); } else body.replaceChildren(...buttons(t.items?.()));
       busy = false;
+      queueMicrotask(told);
     }
     function show(id) { cur = id; apply(); }
     // the app laid its bars out again and put one back in its place: into the strip again
@@ -1323,12 +1447,12 @@ savoffice-apps { display: inline-flex; }
     for (const p of new Set([...homes.values()].map((h) => h.parent).filter(Boolean))) mo.observe(p, { childList: true });
     const again = () => apply();
     small.addEventListener?.('change', again);
-    const api = { apply, show, refresh: () => { if (on() && !(tabs.find((x) => x.id === cur) || tabs[0]).node) apply(); }, el: root, remove() { mo.disconnect(); small.removeEventListener?.('change', again); for (const n of homes.keys()) if (n.isConnected || homes.get(n).parent?.isConnected) home(n); root.remove(); ribbons.delete(api); document.documentElement.classList.remove('so-bars-grouped'); } };
+    const api = { apply, show, on, refresh: () => { if (on() && !(tabs.find((x) => x.id === cur) || tabs[0]).node) apply(); }, el: root, remove() { mo.disconnect(); small.removeEventListener?.('change', again); for (const n of homes.keys()) { rbNodes.delete(n); if (n.isConnected || homes.get(n).parent?.isConnected) home(n); } root.remove(); ribbons.delete(api); document.documentElement.classList.remove('so-bars-grouped'); wasGrouped = null; } };
     ribbons.add(api);
     apply();
     return api;
   }
-  window.SavOffice = Object.assign(window.SavOffice || {}, { bars: { dialog, pick, layout, attach, at, name: (id) => w('bar_' + id), menuLabel: () => w('title'), ribbon, mode, setMode, modeItem } });
+  window.SavOffice = Object.assign(window.SavOffice || {}, { bars: { dialog, pick, layout, attach, at, name: (id) => w('bar_' + id), menuLabel: () => w('title'), ribbon, mode, setMode, modeItem, choose, grouped, overflow } });
 })();
 
 /*
@@ -1810,6 +1934,8 @@ savoffice-apps { display: inline-flex; }
 })();
 
 /*
+ * SavOffice.handTo(app, blob, name): any file handed to another app the same way (SavPdfs «Convert to SavDocuments»
+ * hands an HTML file to SavDocuments); the app takes it through SavOffice.fromDrive(consumer), as a file of the device.
  * SavOffice.openInPdfs(blob, name) / SavOffice.pdfMade(blob, name) / SavOffice.takeHandoff(key) — a PDF made by an app (its
  * «Export as PDF», «Save as PDF») opens in SavPdfs, to read it, sign it, merge it, edit its pages. The apps are on the same
  * site: the file waits a few minutes in IndexedDB (savoffice-handoff) and SavPdfs, opened with ?handoff=<key>, takes it and
@@ -1820,16 +1946,20 @@ savoffice-apps { display: inline-flex; }
   const it = () => (document.documentElement.lang || navigator.language || 'en').startsWith('it');
   const open = () => new Promise((res, rej) => { const r = indexedDB.open(DB, 1); r.onupgradeneeded = () => r.result.createObjectStore('files'); r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error); });
   const tx = async (mode, fn) => { const db = await open(); return new Promise((res, rej) => { const t = db.transaction('files', mode), s = t.objectStore('files'); const out = fn(s); t.oncomplete = () => { db.close(); res(out?.result); }; t.onerror = () => { db.close(); rej(t.error); }; }); };
-  async function openInPdfs(blob, name = 'document.pdf') {
+  /** A file handed to another app of the suite (../<app>/?handoff=<key>), which takes it as a file of the device. */
+  async function handTo(app, blob, name = 'file') {
+    if (!/^sav[a-z]+$/.test(app || '')) return false;
     const key = Array.from(crypto.getRandomValues(new Uint8Array(12)), (b) => b.toString(16).padStart(2, '0')).join('');
+    const href = new URL(`../${app}/?handoff=${key}`, location.href.split('#')[0]).href;
     // the window first (a browser lets a page open one only during the click), then the file it will take
-    const w = window.open(new URL('../savpdfs/?handoff=' + key, location.href.split('#')[0]).href, '_blank');
-    await tx('readwrite', (s) => { s.put({ blob, name: String(name || 'document.pdf').slice(0, 200), at: Date.now() }, key); });
+    const w = window.open(href, '_blank');
+    await tx('readwrite', (s) => { s.put({ blob, name: String(name || 'file').slice(0, 200), at: Date.now() }, key); });
     // files left by a window that never came: away after a while
     tx('readwrite', (s) => { const r = s.openCursor(); r.onsuccess = () => { const c = r.result; if (!c) return; if (Date.now() - (c.value?.at || 0) > KEEP) c.delete(); c.continue(); }; }).catch(() => {});
-    if (!w) location.href = new URL('../savpdfs/?handoff=' + key, location.href.split('#')[0]).href; // no new window allowed: here
+    if (!w) location.href = href; // no new window allowed: here
     return true;
   }
+  const openInPdfs = (blob, name = 'document.pdf') => handTo('savpdfs', blob, name);
   async function takeHandoff(key) {
     if (!/^[a-f0-9]{24}$/.test(key || '')) return null;
     let x = null;
@@ -1846,5 +1976,5 @@ savoffice-apps { display: inline-flex; }
     b.addEventListener('click', () => { openInPdfs(blob, name).catch(() => {}); tst.hide?.(); tst.remove?.(); });
     tst.append(b);
   }
-  window.SavOffice = Object.assign(window.SavOffice || {}, { openInPdfs, takeHandoff, pdfMade });
+  window.SavOffice = Object.assign(window.SavOffice || {}, { openInPdfs, handTo, takeHandoff, pdfMade });
 })();

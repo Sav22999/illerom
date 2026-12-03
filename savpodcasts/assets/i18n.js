@@ -128,7 +128,7 @@ const T = {
   sec_n: ['{n} s', '{n} s'],
 
   // first page
-  l_cta: ['Start listening', 'Inizia ad ascoltare'], l_small: ['Free, open source, no ads, no trackers. The same account as SavSchedules, SavCalendar and SavNotes.', 'Gratis, open source, senza pubblicità né tracciamenti. Lo stesso account di SavSchedules, SavCalendar e SavNotes.'],
+  l_cta: ['Start listening', 'Inizia ad ascoltare'], l_small: ['Free and open source, no ads, no trackers. One account for every app of SavOffice.', 'Gratis e open source, senza pubblicità né tracciamenti. Un solo account per tutte le app di SavOffice.'],
   land_kicker: ['Free and open, part of SavOffice', 'Libero e aperto, parte di SavOffice'],
   land_title: ['Podcasts, from where they really live.', 'I podcast, da dove vivono davvero.'],
   land_text: ['Almost every podcast is published as an open feed, free for anyone to read. SavPodcasts reads them directly, finds new ones in open catalogues and remembers where you stopped, without platforms in between.', 'Quasi ogni podcast è pubblicato come feed aperto, che chiunque può leggere. SavPodcasts li legge direttamente, ne trova di nuovi in cataloghi aperti e ricorda dove ti eri fermato, senza piattaforme in mezzo.'],

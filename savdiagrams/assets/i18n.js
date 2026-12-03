@@ -119,7 +119,7 @@ const T = {
   wheel_zoom: ['Mouse wheel', 'Rotellina del mouse'], wheel_zoom_t: ['What the wheel does without keys (with Ctrl or ⌘ it always zooms).', 'Cosa fa la rotellina senza tasti (con Ctrl o ⌘ ingrandisce sempre).'], w_scroll: ['Moves the diagram', 'Sposta il diagramma'], w_zoom: ['Zooms', 'Ingrandisce'],
 
   // first page
-  l_cta: ['Start a diagram', 'Inizia un diagramma'], l_small: ['Free, open source, no ads, no trackers. The same account as SavSchedules, SavCalendar and SavWhiteboard.', 'Gratis, open source, senza pubblicità né tracciamenti. Lo stesso account di SavSchedules, SavCalendar e SavWhiteboard.'],
+  l_cta: ['Start a diagram', 'Inizia un diagramma'], l_small: ['Free and open source, no ads, no trackers. One account for every app of SavOffice.', 'Gratis e open source, senza pubblicità né tracciamenti. Un solo account per tutte le app di SavOffice.'],
   land_kicker: ['Free and open, part of SavOffice', 'Libera e aperta, parte di SavOffice'],
   land_title: ['Ideas in order, at a glance.', 'Le idee in ordine, a colpo d’occhio.'],
   land_text: ['Flowcharts, org charts, mind maps and simple schemes: shapes that snap into place, connectors that follow them, trees that lay themselves out.', 'Diagrammi di flusso, organigrammi, mappe mentali e schemi semplici: forme che si allineano da sole, connettori che le seguono, alberi che si dispongono da soli.'],

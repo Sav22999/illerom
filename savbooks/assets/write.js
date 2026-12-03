@@ -87,7 +87,7 @@ export async function openWriter(root, pid, opt = {}) {
   /** A bar as each person chose it (⋮ → Customise the bars, kept with the account): its list, in order, with '|' a separator,
    *  '_' a fixed space and '~' an adaptive one (SavOffice.bars); what it has at first when nothing was chosen. */
   const BARS = window.SavOffice?.bars;
-  const barPick = (id, def, items, old) => { const v = prefs().bars?.[id] ?? old; return BARS ? BARS.pick(v, def, items) : def; };
+  const barPick = (id, def, items, old) => { const v = prefs().bars?.[id] ?? old; return BARS ? (BARS.choose ? BARS.choose(prefs().bars, id, def, items, old) : BARS.pick(v, def, items)) : def; }; // the list of the view on screen (classic or grouped)
   const barList = (id, def, items, old) => { const l = barPick(id, def, items, old); return BARS ? BARS.layout(l) : l; };
   const barEl = (k, map) => (k === '|' ? h('i.sep.so-sep') : k === '_' ? h('i.bgap') : k === '~' ? h('div.spacer') : map[k]);
   T2.insbar = editable ? ins : null;
@@ -436,9 +436,9 @@ export async function openWriter(root, pid, opt = {}) {
 
   const B = {};
   /** The toolbar (formatting): what it can hold, and what it has at first. */
-  const FMT_ITEMS = () => [['type', 'pilcrow', t('styles')], ['font', 'type', t('font')], ['size', 'a-large-small', t('size')], ['bold', 'bold', t('bold')], ['italic', 'italic', t('italic')], ['underline', 'underline', t('underline')], ['strike', 'strikethrough', t('strike')],
-    ['color', 'baseline', t('color')], ['mark', 'highlighter', t('highlight')], ['link', 'link', t('link')], ['more', 'type', t('more_format')], ['ul', 'list', t('s_ul')], ['ol', 'list-ordered', t('s_ol')], ['check', 'list-checks', t('s_check')],
-    ['align', 'text-align-start', t('align')], ['lh', 'between-horizontal-start', t('line_height')], ['outdent', 'indent-decrease', t('outdent')], ['indent', 'indent-increase', t('indent')], ['paint', 'paint-roller', t('painter')], ['clear', 'remove-formatting', t('clear')]].filter(([k]) => B[k]);
+  const FMT_ITEMS = () => [['type', 'pilcrow', t('styles')], ['font', 'type', t('font')], ['size', 'a-large-small', t('size')], ['bold', 'bold', t('bold')], ['italic', 'italic', t('italic')], ['underline', 'underline', t('underline')], ['strike', 'strikethrough', t('strike'), { more: true }],
+    ['color', 'baseline', t('color')], ['mark', 'highlighter', t('highlight')], ['link', 'link', t('link')], ['more', 'type', t('more_format')], ['ul', 'list', t('s_ul')], ['ol', 'list-ordered', t('s_ol')], ['check', 'list-checks', t('s_check'), { more: true }],
+    ['align', 'text-align-start', t('align')], ['lh', 'between-horizontal-start', t('line_height'), { more: true }], ['outdent', 'indent-decrease', t('outdent'), { more: true }], ['indent', 'indent-increase', t('indent'), { more: true }], ['paint', 'paint-roller', t('painter'), { more: true }], ['clear', 'remove-formatting', t('clear'), { more: true }]].filter(([k]) => B[k]);
   const FMT_DEF = ['type', 'font', 'size', '|', 'bold', 'italic', 'underline', 'strike', 'color', 'mark', 'link', 'more', '|', 'ul', 'ol', 'check', '|', 'align', 'lh', 'outdent', 'indent', '|', 'paint', 'clear'];
   function layoutFmt() { put(fmt, barList('tools', FMT_DEF, FMT_ITEMS()).map((k) => barEl(k, B))); }
   function buildToolbars() {
@@ -942,6 +942,8 @@ export async function openWriter(root, pid, opt = {}) {
     { id: 'view', items: () => [['list-tree', t('outline'), () => toggleLeft()], ['maximize', t('focus'), () => focusMode()], '-', ...TABS.map(([k, ic]) => [ic, t('tab_' + k), () => setTab(k, true)])] },
     { id: 'more', items: () => [['volume-2', speaking() ? t('stop_reading') : t('read_aloud'), () => speak()], ['tally-5', t('counts'), () => countsDialog()], ['keyboard', t('shortcuts'), () => shortcuts()], '-', ['settings-2', window.SavOffice.bars.menuLabel(), () => toolsDialog()], ((m) => [m.icon, m.label, m.run])(window.SavOffice.bars.modeItem())] },
   ] }) : null);
+  // the classic and the grouped view have their own buttons (SavOffice.bars.choose): laid out again when the view changes
+  if (rb) { const relay = () => { if (!fmt.isConnected) return removeEventListener('savoffice-bars-mode', relay); drawTools(); layoutFmt(); }; addEventListener('savoffice-bars-mode', relay); }
   rb?.el.addEventListener('pointerdown', () => { rbRange = ed.range()?.cloneRange() || rbRange; }, true);
   const unload = (e) => { flushSettings(); ed.scan(); if (W.sync?.pending || saveT) { W.sync?.flush(); e.preventDefault(); } };
   addEventListener('beforeunload', unload);
