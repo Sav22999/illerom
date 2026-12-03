@@ -782,7 +782,7 @@ export async function home(root, a, b, c) {
     n.addEventListener('keydown', (e) => { if (e.target !== n) return; if (e.key === 'Enter') open(x); else if (e.key === ' ' && !x.office) { e.preventDefault(); if (sel.has(x.id)) sel.delete(x.id); else sel.add(x.id); draw(); } });
     // dragged onto a folder (a card, the path, My drive): moved there
     if (where !== 'trash' && !mobile() && can(x, 'move')) {
-      n.draggable = !x.special; // the folder of SavPhotos stays in My drive (things can still be dropped into it)
+      n.draggable = !x.special; // the folders of SavPhotos and SavPdfs stay in My drive (things can still be dropped into it)
       n.addEventListener('dragstart', (e) => { getSelection()?.removeAllRanges(); dragging = sel.has(x.id) ? [...sel] : [x.id]; e.dataTransfer.effectAllowed = 'move'; e.dataTransfer.setData('text/plain', x.name); });
       n.addEventListener('dragend', () => { dragging = null; });
       if (x.kind === 'folder') dropTarget(n, () => x.id, x.id);
@@ -822,6 +822,7 @@ export async function home(root, a, b, c) {
     return [
       x.kind === 'folder' ? ['folder-open', t('open'), () => go('#/f/' + x.id)] : app ? ['external', t('open_in', { app: NAMES[app] }), () => openInApp(x)] : ['eye', t('preview'), () => preview(x)],
       x.special === 'savphotos' ? ['external', t('open_in', { app: 'SavPhotos' }), () => window.open('../savphotos/', '_blank', 'noopener')] : null,
+      x.special === 'savpdfs' ? ['external', t('open_in', { app: 'SavPdfs' }), () => window.open('../savpdfs/', '_blank', 'noopener')] : null,
       x.kind === 'file' && !app && ext(x.name) === 'pdf' ? ['external', t('pdf_open'), () => openPdf(x)] : null, // read and edited there
       x.kind === 'file' && app ? ['eye', t('details'), () => preview(x)] : null,
       ['info', t('info_panel'), () => showInfo(x)],
@@ -829,7 +830,7 @@ export async function home(root, a, b, c) {
       ['message-circle', t('comments'), () => commentsDialog(x)],
       owner ? ['users', t('people'), () => peopleDialog(x)] : null,
       '-',
-      can(x, 'write') && !x.special ? ['edit', t('rename'), () => rename(x)] : null, // the folder of SavPhotos keeps its name and place: SavPhotos finds it so
+      can(x, 'write') && !x.special ? ['edit', t('rename'), () => rename(x)] : null, // the folders of SavPhotos and SavPdfs keep their name and place: their apps find them so
       can(x, 'move') && !x.special ? ['folder-input', t('move'), () => moveDialog([x.id])] : null,
       // copy and cut put it aside (to be pasted in another folder: the menu of a folder, or of the empty part of the page);
       // only what can be copied (a file that can be read) or moved; «Duplicate» makes the copy right here
