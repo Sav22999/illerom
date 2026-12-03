@@ -193,7 +193,7 @@
     function describe(kit) {
         if (kit.classic) return {world: kit.world, scene: null, turn: kit.turn, count: kit.count, diff: Math.min(1, kit.count / 154)};
         const d = {diff: kit.diff || 0, count: E.countFor(kit.diff || 0), scene: null};
-        if (kit.mode === 'level') return Object.assign(d, {world: worldOfLevel(kit.level), scene: (kit.level - 1) % PER, turn: kit.level <= 3 ? 0 : kit.level <= 2 * PER ? 1 : 2});
+        if (kit.mode === 'level') return Object.assign(d, {world: worldOfLevel(kit.level), scene: (kit.level - 1) % PER, turn: kit.level <= 3 ? 0 : kit.level <= 60 ? 1 : 2});
         if (kit.mode === 'survival') return Object.assign(d, {world: (kit.seed >>> 5) % WORLDS.length, turn: 1});
         return Object.assign(d, {world: (kit.seed >>> 5) % WORLDS.length, turn: kit.tier >= 3 ? 2 : 1});
     }

@@ -23,10 +23,12 @@ for the Google Play Store.
 
 Accounts and progress are GameKit's (`../gamekit/`, settings in `kit.json`): email and password, SavAccount or Google.
 
-- **Worlds** (with an account): the 300 Levels of the kit are fifteen themed worlds of 20 levels each: Blue, Green,
-  Vegetable, Fruit, Animal, Italy, England, Building, Sweet, Space, Garden, Winter, Farm, Transport, Toy. A world opens when the one before is finished.
+- **Worlds** (with an account): the 300 Levels of the kit are thirty themed worlds of 10 levels each: Blue, Green,
+  Vegetable, Fruit, Animal, Italy, England, Building, Sweet, Space, Garden, Winter, Farm, Transport, Toy, and fifteen
+  countries: Spain, France, Austria, Wales, Australia, Canada, USA, India, China, Japan, Germany, Greece, Egypt, Brazil,
+  Mexico (each with its things, a soft version of its flag and its landscapes). A world opens when the one before is finished.
   The number of pieces never goes down from one level to the next (12 → 150), the pictures get busier, and the pieces
-  start straight in the first three levels, by quarter turns in the first two worlds and at any angle after.
+  start straight in the first three levels, by quarter turns up to level 60 and at any angle after.
 - **Free game** (no account): any theme, ten sizes, three ways of turning. Recorded as Training.
 - **Daily challenge** and **Survival** (a round is lost when its time runs out; every round has more pieces and less
   time for each one).

@@ -1,6 +1,6 @@
 <?php
 $description = 'Jigsaw – free jigsaw puzzles in themed worlds: mixed pieces you can turn any way you like, from 12 to 154 pieces. Pictures drawn on your device, works offline. No sign-up needed.';
-$v = '1.1.0';
+$v = '1.2.0';
 require dirname(__DIR__) . '/gamekit/boot.php';
 ?>
 <!DOCTYPE html>

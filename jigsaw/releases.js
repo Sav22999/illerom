@@ -1,6 +1,17 @@
 /* Jigsaw — release notes (newest first). Each note is translated in the five languages. */
 window.JigsawReleases = [
     {
+        version: '1.2.0',
+        date: '2026-12-03',
+        notes: {
+            en: ['Fifteen country worlds: Spain, France, Austria, Wales, Australia, Canada, USA, India, China, Japan, Germany, Greece, Egypt, Brazil and Mexico', 'Each country has its own drawings, a soft version of its flag and its landscapes', 'Thirty worlds of 10 levels each: the 300 levels are the same, in shorter worlds'],
+            it: ['Quindici mondi dei paesi: Spagna, Francia, Austria, Galles, Australia, Canada, USA, India, Cina, Giappone, Germania, Grecia, Egitto, Brasile e Messico', 'Ogni paese ha i suoi disegni, la sua bandiera in colori tenui e i suoi paesaggi', 'Trenta mondi da 10 livelli ciascuno: i 300 livelli sono gli stessi, in mondi più brevi'],
+            es: ['Quince mundos de países: España, Francia, Austria, Gales, Australia, Canadá, EE. UU., India, China, Japón, Alemania, Grecia, Egipto, Brasil y México', 'Cada país tiene sus dibujos, su bandera en colores suaves y sus paisajes', 'Treinta mundos de 10 niveles cada uno: los 300 niveles son los mismos, en mundos más cortos'],
+            fr: ['Quinze mondes de pays : Espagne, France, Autriche, pays de Galles, Australie, Canada, États-Unis, Inde, Chine, Japon, Allemagne, Grèce, Égypte, Brésil et Mexique', 'Chaque pays a ses dessins, son drapeau en couleurs douces et ses paysages', 'Trente mondes de 10 niveaux chacun : les 300 niveaux sont les mêmes, dans des mondes plus courts'],
+            de: ['Fünfzehn Länderwelten: Spanien, Frankreich, Österreich, Wales, Australien, Kanada, USA, Indien, China, Japan, Deutschland, Griechenland, Ägypten, Brasilien und Mexiko', 'Jedes Land hat eigene Bilder, seine Flagge in sanften Farben und seine Landschaften', 'Dreißig Welten mit je 10 Leveln: Die 300 Level bleiben, in kürzeren Welten'],
+        },
+    },
+    {
         version: '1.1.0',
         date: '2026-12-03',
         notes: {
