@@ -102,8 +102,24 @@ jobs:
           keytool -list -keystore "$RUNNER_TEMP/upload.jks" -storepass:env KEYSTORE_PASSWORD -alias "$KEY_ALIAS" > /dev/null \
             || { echo "::error::The keystore, its password or the alias of ${{ matrix.app }} is wrong"; exit 1; }
 
+      # Maven Central often answers 429 (too many requests) to GitHub's shared runners: its Google mirror goes first
+      # (what is not there still comes from google() and mavenCentral()), and a failed download is tried again
       - name: Build
-        run: gradle --no-daemon assembleRelease bundleRelease
+        run: |
+          cat > "$RUNNER_TEMP/mirror.gradle" <<'EOF'
+          settingsEvaluated { s ->
+              [s.pluginManagement.repositories, s.dependencyResolutionManagement.repositories].each { r ->
+                  def m = r.maven { name = 'MavenCentralMirror'; url = 'https://maven-central.storage-download.googleapis.com/maven2/' }
+                  r.remove(m)
+                  r.addFirst(m)
+              }
+          }
+          EOF
+          for try in 1 2 3; do
+            gradle --no-daemon -I "$RUNNER_TEMP/mirror.gradle" assembleRelease bundleRelease && exit 0
+            [ $try -lt 3 ] && { echo "::warning::Build failed (try $try), again in $((try * 45)) s"; sleep $((try * 45)); }
+          done
+          exit 1
 
       - name: Check the signatures and name the files
         id: files
