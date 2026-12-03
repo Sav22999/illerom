@@ -25,6 +25,7 @@ import { t } from './i18n.js';
 import { pageCanvas, pdfLib } from './engine.js';
 import { isPdf, pdfName, pickFiles } from './files.js';
 import { mediaDialog } from '../../assets/savoffice/media.js';
+import { covers, fontDialog, fontFaces, loadFont } from '../../assets/savoffice/fonts.js';
 import { EDIT_DEF, EDIT_ITEMS, barEl, barList } from './bars.js';
 import { FIELD_KINDS, fieldTools, flatBytes } from './forms.js';
 
@@ -32,8 +33,32 @@ const UNDO_MAX = 40, UNDO_BYTES = 400 * 1024 * 1024;
 const FONTS = [['Helvetica', 'Helvetica'], ['HelveticaBold', 'Helvetica Bold'], ['TimesRoman', 'Times'], ['TimesRomanBold', 'Times Bold'], ['Courier', 'Courier'], ['CourierBold', 'Courier Bold']];
 /** The fonts of the page as the browser draws them: the same widths as the standard fonts of a PDF. */
 const FAM = { Helvetica: 'Helvetica, Arial, "Liberation Sans", Arimo, sans-serif', TimesRoman: '"Times New Roman", Times, "Liberation Serif", Tinos, serif', Courier: '"Courier New", Courier, "Liberation Mono", Cousine, monospace' };
-const famOf = (f) => FAM[String(f).replace(/Bold$/, '')] || FAM.Helvetica;
-const boldOf = (f) => /Bold$/.test(f);
+/**
+ * Typefaces chosen in the window shared by the apps of SavOffice (../../assets/savoffice/fonts.js: Bunny Fonts or a file
+ * of the device): 'x:<name>' (and 'x:<name>|b' for its bold) next to the standard fonts, written into the PDF by
+ * fontkit (vendor/fontkit.umd.min.js). The ones of Bunny Fonts are remembered on this device (prefs.fonts).
+ */
+const CUSTOM = new Map();
+const isX = (f) => String(f).startsWith('x:');
+const xName = (f) => String(f).slice(2).replace(/\|b$/, '');
+const KIND_FAM = { serif: 'serif', monospace: 'monospace', handwriting: 'cursive', display: 'sans-serif', 'sans-serif': 'sans-serif' };
+const famOf = (f) => (isX(f) ? `"${xName(f)}", ${KIND_FAM[CUSTOM.get(xName(f))?.c] || 'sans-serif'}` : FAM[String(f).replace(/Bold$/, '')] || FAM.Helvetica);
+const boldOf = (f) => (isX(f) ? String(f).endsWith('|b') : /Bold$/.test(f));
+/** The menu of the typefaces: the standard ones, those chosen, then «More typefaces…». */
+const fontOpts = (cur) => {
+  const x = [...CUSTOM.values()].flatMap((f) => [['x:' + f.n, f.n, `font-family:${famOf('x:' + f.n)}`], ...(f.bold ? [['x:' + f.n + '|b', f.n + ' Bold', `font-family:${famOf('x:' + f.n)};font-weight:700`]] : [])]);
+  if (cur && isX(cur) && !x.some((o) => o[0] === cur)) x.push([cur, xName(cur)]);
+  return [...FONTS.map(([v, l]) => [v, l, `font-family:${famOf(v)};font-weight:${boldOf(v) ? 700 : 400}`]), ...x, ['__more', t('more_fonts'), 'font-weight:600']];
+};
+let fk = null;
+/** fontkit, loaded the first time a typeface of these is written. */
+const fontkit = () => (window.fontkit ? Promise.resolve(window.fontkit) : (fk ||= new Promise((res, rej) => {
+  const sc = document.createElement('script');
+  sc.src = new URL('../vendor/fontkit.umd.min.js', import.meta.url).href;
+  sc.onload = () => (window.fontkit ? res(window.fontkit) : rej(err('no_editing')));
+  sc.onerror = () => { fk = null; sc.remove(); rej(err('network')); };
+  document.head.append(sc);
+})));
 const TOOLS = [['', 'mouse-pointer-2', 'tool_none'], ['text', 'type', 'tool_text'], ['image', 'image-plus', 'tool_image'], ['draw', 'pen-tool', 'tool_draw'], ['highlight', 'highlighter', 'tool_highlight'], ['rect', 'square', 'tool_rect'], ['sign', 'signature', 'tool_sign'], ['retext', 'text-cursor-input', 'tool_retext']];
 const SIZES = [6, 8, 9, 10, 11, 12, 14, 16, 18, 20, 24, 28, 32, 40, 48, 60, 72, 96];
 const LH = 1.25; // the height of a line of text, in sizes of its font
@@ -47,7 +72,7 @@ const r2 = (x) => Math.round(x * 100) / 100;
 /** Where the baseline of the first line falls in a box of text (in sizes of its font), measured on the fonts of this browser. */
 const BASE = new Map();
 function baseRatio(font) {
-  if (BASE.has(font)) return BASE.get(font);
+  if (BASE.has(font) && !isX(font)) return BASE.get(font);
   const mark = h('span', { style: 'display:inline-block;width:0;height:0;vertical-align:baseline' });
   const probe = h('div', { style: `position:absolute;left:-9999px;top:0;white-space:pre;font:${boldOf(font) ? 700 : 400} 100px/${LH} ${famOf(font)}` }, 'Hg', mark);
   document.body.append(probe);
@@ -68,6 +93,8 @@ export async function startEdit(ctx) {
   } finally { unToast(wait); }
 
   const st = prefsOf();
+  for (const f of Array.isArray(st.fonts) ? st.fonts : []) if (f?.n && f.b) { CUSTOM.set(f.n, f); loadFont(f); }
+  if (isX(st.font) && !CUSTOM.has(xName(st.font))) st.font = 'Helvetica';
   const E = { tool: '', undo: [], redo: [], sel: new Set(), busy: false, objs: [], pics: new Map(), picN: 0, objN: 0, selId: null, editing: null, editSnap: null, editDirty: false, refs: [] };
   V.editing = true;
   viewer.classList.add('editing');
@@ -376,6 +403,7 @@ export async function startEdit(ctx) {
   /** The fonts of a PDF write Latin letters only (WinAnsi): said at once, not when saving. */
   let probeDoc = null;
   async function checkChars(o) {
+    if (isX(o.font)) return; // a typeface of these writes every letter it has
     try {
       probeDoc ||= await P.PDFDocument.create();
       const f = await probeDoc.embedFont(P.StandardFonts[o.font] || P.StandardFonts.Helvetica);
@@ -394,6 +422,19 @@ export async function startEdit(ctx) {
     const pages = d.getPages(), refs = pages.map((p) => p.ref.toString());
     const fonts = new Map(), imgs = new Map();
     const font = async (nm) => { if (!fonts.has(nm)) fonts.set(nm, await d.embedFont(P.StandardFonts[nm] || P.StandardFonts.Helvetica)); return fonts.get(nm); };
+    /** A line in a typeface of these: pieces each in the file that has its letters (Bunny Fonts: one file per alphabet). */
+    const runsOf = async (nm, line) => {
+      if (!isX(nm) || !CUSTOM.has(xName(nm))) return [[line, await font(nm)]];
+      if (!d.__fk) { d.registerFontkit(await fontkit()); d.__fk = true; }
+      const faces = await fontFaces(CUSTOM.get(xName(nm)), boldOf(nm));
+      const embed = async (face) => { if (!fonts.has(face)) fonts.set(face, await d.embedFont(await face.bytes(), { subset: true })); return fonts.get(face); };
+      const out = [];
+      for (const ch of line) {
+        const cp = ch.codePointAt(0), face = faces.find((x) => covers(x, cp)) || faces[0];
+        if (out.length && out[out.length - 1][1] === face) out[out.length - 1][0] += ch; else out.push([ch, face]);
+      }
+      return Promise.all(out.map(async ([txt, face]) => [txt, await embed(face)]));
+    };
     const at = (o) => refs.indexOf(o.ref);
     // first what covers the old words, then the objects in their order
     for (const o of list) {
@@ -406,12 +447,16 @@ export async function startEdit(ctx) {
       if (i < 0) continue;
       const page = pages[i], n = i + 1, v = await vp(n), r = page.getRotation().angle || 0;
       if (o.kind === 'text') {
-        const f = await font(o.font), base = baseRatio(o.font);
-        o.text.split('\n').forEach((line, k) => {
-          if (!line) return;
-          const [X, Y] = v.convertToPdfPoint(o.x, o.y + (base + LH * k) * o.size);
-          page.drawText(line, { x: X, y: Y, size: o.size, font: f, color: color(o.color), rotate: P.degrees(r) });
-        });
+        const base = baseRatio(o.font), lines = o.text.split('\n');
+        for (let k = 0; k < lines.length; k++) {
+          if (!lines[k]) continue;
+          let dx = 0; // the pieces one after the other, along the line as it is shown
+          for (const [txt, f] of await runsOf(o.font, lines[k])) {
+            const [X, Y] = v.convertToPdfPoint(o.x + dx, o.y + (base + LH * k) * o.size);
+            page.drawText(txt, { x: X, y: Y, size: o.size, font: f, color: color(o.color), rotate: P.degrees(r) });
+            dx += f.widthOfTextAtSize(txt, o.size);
+          }
+        }
       } else if (o.kind === 'image' || o.kind === 'sign') {
         const pic = E.pics.get(o.pic);
         if (!pic) continue;
@@ -785,13 +830,31 @@ export async function startEdit(ctx) {
   }
   const tip = (txt) => h('span.edtip', txt);
   const sizeSel = (v, on) => select(null, [...new Set([...SIZES, v])].sort((a, b) => a - b).map((x) => [String(x), x + ' pt']), String(v), (x) => on(+x), { 'aria-label': t('size') });
+  /** The menu of the typefaces; «More typefaces…» opens the window shared by the apps of SavOffice. */
+  const fontSel = (cur, use) => {
+    const s = select(null, fontOpts(cur), cur, async (v) => {
+      if (v !== '__more') { st.font = v; savePrefs(); use(v); return; }
+      s.value = cur;
+      const f = await fontDialog({ included: FONTS.filter(([v2]) => !boldOf(v2)).map(([v2, l]) => ({ n: l, c: v2 === 'TimesRoman' ? 'serif' : v2 === 'Courier' ? 'monospace' : 'sans-serif', css: famOf(v2) })),
+        used: [...CUSTOM.values()], current: isX(cur) ? xName(cur) : (FONTS.find((x) => x[0] === cur)?.[1] || ''), label: t('fonts_used'), files: { local: true } });
+      if (!f) return;
+      const std = FONTS.find(([v2, l]) => l === f.n);
+      const key = std ? std[0] : 'x:' + f.n;
+      if (!std) { CUSTOM.set(f.n, f); loadFont(f); if (f.b) { st.fonts = [...(st.fonts || []).filter((x) => x.n !== f.n), { n: f.n, c: f.c, b: f.b, bold: !!f.bold }].slice(-12); } }
+      st.font = key; savePrefs();
+      if (!std) await document.fonts?.load?.(`16px "${f.n}"`).catch(() => {});
+      use(key);
+      paintStyle();
+    }, { 'aria-label': t('font') });
+    return s;
+  };
   const delB = (o) => btn(t('delete'), { icon: 'trash', size: 'sm', appearance: 'ghost', variant: 'danger', onclick: () => delObj(o.id) });
   /** The strip under the bar: the style of the object chosen, or of what the tool will add. */
   function paintStyle() {
     if (formOn()) { put(styleBox, FT.style()); return; }
     const o = byId(E.selId);
     if (o) {
-      if (o.kind === 'text') put(styleBox, select(null, FONTS, o.font, (v) => { st.font = v; savePrefs(); setObj(o, { font: v }); }, { 'aria-label': t('font') }), sizeSel(o.size, (v) => { st.size = v; savePrefs(); setObj(o, { size: v }); }),
+      if (o.kind === 'text') put(styleBox, fontSel(o.font, (v) => setObj(o, { font: v })), sizeSel(o.size, (v) => { st.size = v; savePrefs(); setObj(o, { size: v }); }),
         colorPop(t('colour'), o.color, (v) => { if (!v) return; st.color = v; savePrefs(); setObj(o, { color: v }); }),
         o.cover ? h('span.edlbl', t('retext_bg'), colorPop(t('retext_bg'), o.cover.color, (v) => { if (v) setObj(o, { cover: { ...o.cover, color: v } }); }, { list: [o.cover.color, '#ffffff', '#fdf8ef', '#f4f4f4'] })) : null,
         delB(o), tip(t(E.editing === o.id ? 'tip_typing' : 'tip_text_sel')));
@@ -802,7 +865,7 @@ export async function startEdit(ctx) {
       return;
     }
     const k = E.tool;
-    if (k === 'text') put(styleBox, select(null, FONTS, st.font, (v) => { st.font = v; savePrefs(); }, { 'aria-label': t('font') }), sizeSel(st.size, (v) => { st.size = v; savePrefs(); }), colorPop(t('colour'), st.color, (v) => { st.color = v || st.color; savePrefs(); }), tip(t('tip_text')));
+    if (k === 'text') put(styleBox, fontSel(st.font, () => {}), sizeSel(st.size, (v) => { st.size = v; savePrefs(); }), colorPop(t('colour'), st.color, (v) => { st.color = v || st.color; savePrefs(); }), tip(t('tip_text')));
     else if (k === 'draw') put(styleBox, colorPop(t('colour'), st.ink, (v) => { st.ink = v || st.ink; savePrefs(); }), select(null, [1, 2, 3, 5, 8, 12].map((v) => [String(v), v + ' pt']), String(st.pen), (v) => { st.pen = +v; savePrefs(); }, { 'aria-label': t('thickness') }), tip(t('tip_draw')));
     else if (k === 'highlight') put(styleBox, colorPop(t('colour'), st.hl, (v) => { st.hl = v || st.hl; savePrefs(); }, { list: ['#ffd166', '#a6e3a1', '#89c2ff', '#ffa8c5', '#c9b2ff', '#ffb38a'] }), tip(t('tip_drag')));
     else if (k === 'rect') put(styleBox, colorPop(t('colour'), st.line, (v) => { st.line = v || st.line; savePrefs(); }), select(null, [1, 2, 3, 5, 8].map((v) => [String(v), v + ' pt']), String(st.stroke), (v) => { st.stroke = +v; savePrefs(); }, { 'aria-label': t('thickness') }), tip(t('tip_drag')));

@@ -6,9 +6,9 @@
  * The PDFs opened from the files of the device (installed app, manifest.webmanifest file_handlers) are a navigation like any other.
  */
 importScripts('../assets/savoffice/offline-sw.js');
-const CACHE = 'savpdfs-19';
-const SHELL = ['./', 'manifest.webmanifest', 'icons/favicon.svg', 'icons/icon-192.png', '../assets/sav/sav.css', '../assets/sav/sav.js', '../assets/savoffice/savoffice.js', '../assets/savoffice/links.js', '../assets/savoffice/media.js', '../identity/identity.css?v=2', '../identity/identity.js?v=3',
-  'vendor/pdf.min.mjs', 'vendor/pdf.worker.min.mjs', 'vendor/pdf-lib.min.js',
+const CACHE = 'savpdfs-22';
+const SHELL = ['./', 'manifest.webmanifest', 'icons/favicon.svg', 'icons/icon-192.png', '../assets/sav/sav.css', '../assets/sav/sav.js', '../assets/savoffice/savoffice.js', '../assets/savoffice/links.js', '../assets/savoffice/media.js', '../assets/savoffice/fonts.js', '../identity/identity.css?v=2', '../identity/identity.js?v=3',
+  'vendor/pdf.min.mjs', 'vendor/pdf.worker.min.mjs', 'vendor/pdf-lib.min.js', 'vendor/fontkit.umd.min.js',
   ...['account.js', 'app.css', 'app.js', 'bars.js', 'changelog.js', 'drive.js', 'edit.js', 'engine.js', 'files.js', 'forms.js', 'hero.js', 'home.js', 'i18n.js', 'icons.js', 'mini.js', 'notes.js', 'offline.js', 'options.js', 'shell.js', 'store.js', 'ui.js', 'version.js', 'viewer.js', 'zip.js'].map((f) => 'assets/' + f)];
 
 self.addEventListener('install', (e) => e.waitUntil(caches.open(CACHE).then((c) => Promise.allSettled(SHELL.map((u) => c.add(u)))).then(() => self.skipWaiting())));
