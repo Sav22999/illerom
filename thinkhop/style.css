@@ -6528,3 +6528,50 @@ textarea.report-desc {
     opacity: 0;
     pointer-events: none;
 }
+
+/* The other games (assets/games.js) and the Android app (assets/getapp.js) dressed as this game: thick ink borders, hard offset shadows and the yellow button */
+:root {
+    --ilg-bg: var(--surface);
+    --ilg-pop: var(--surface);
+    --ilg-fg: var(--text);
+    --ilg-muted: var(--muted);
+    --ilg-line: var(--ink);
+    --ilg-hover: var(--surface-2);
+    --ilg-cur: var(--primary-soft);
+    --ilg-cur-shadow: inset 0 0 0 2px var(--ink);
+    --ilg-accent: var(--primary);
+    --ilg-mark: var(--primary);
+    --ilg-btn-border: 2px solid var(--ink);
+    --ilg-btn-radius: 10px;
+    --ilg-btn-shadow: 2px 2px 0 var(--ink);
+    --ilg-btn-shadow-hover: 3px 3px 0 var(--ink);
+    --ilg-btn-weight: 900;
+    --ilg-btn-h: 34px;
+    --ilg-btn-blur: none;
+    --ilg-pop-border: 2px solid var(--ink);
+    --ilg-pop-radius: var(--r);
+    --ilg-pop-shadow: var(--shadow);
+    --ilg-tile-radius: 10px;
+    --ilg-grid-gap: 4px;
+    --ilg-name-weight: 800;
+    --ga-bg: var(--surface);
+    --ga-fg: var(--text);
+    --ga-muted: var(--muted);
+    --ga-line: var(--ink);
+    --ga-border: 2px solid var(--ink);
+    --ga-radius: var(--r);
+    --ga-shadow: var(--shadow);
+    --ga-dialog-shadow: 6px 6px 0 var(--ink);
+    --ga-icon-radius: 12px;
+    --ga-qr-border: 2px solid var(--ink);
+    --ga-shade: rgba(27, 22, 64, .5);
+    --ga-cta-bg: var(--accent);
+    --ga-cta-fg: var(--on-accent);
+    --ga-cta-border: 2px solid var(--ink);
+    --ga-cta-radius: 12px;
+    --ga-cta-shadow: 3px 3px 0 var(--ink);
+    --ga-cta-weight: 800;
+    --ga-later-bg: var(--surface);
+    --ga-later-border: 2px solid var(--ink);
+    --ga-later-shadow: 2px 2px 0 var(--ink);
+}

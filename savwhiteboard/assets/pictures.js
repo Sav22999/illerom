@@ -36,6 +36,37 @@ export async function uploadPicture(file) {
   return d.media;
 }
 
+/**
+ * A picture of a guest (no account, SavOffice.guest): it stays on the board as a data: address, never sent anywhere. Kept
+ * as it is when it is small and of a kind the .savwhi keeps (PNG, JPEG, WebP, GIF); else drawn again (2400 px at most)
+ * until it is small enough for the file of the board. {src, w, h, name}
+ */
+export async function localPicture(file) {
+  if (file.size > MAX_PICTURE) throw bad('image_big');
+  let bmp;
+  try { bmp = await createImageBitmap(file); } catch { throw bad('image_type'); }
+  const read = (b) => new Promise((ok, no) => { const fr = new FileReader(); fr.onload = () => ok(String(fr.result)); fr.onerror = no; fr.readAsDataURL(b); });
+  const good = (src) => src.length <= 3.9e6 && /^data:image\/(png|jpeg|webp|gif);base64,/.test(src);
+  const name = file.name || '';
+  try {
+    if (/^image\/(jpeg|png|webp|gif)$/.test(file.type) && file.size <= 900000 && Math.max(bmp.width, bmp.height) <= 2400) { const src = await read(file); if (good(src)) return { src, w: bmp.width, h: bmp.height, name }; }
+    let k = Math.min(1, 2400 / Math.max(bmp.width, bmp.height)), q = .88;
+    for (let n = 0; n < 6; n++) {
+      const c = document.createElement('canvas');
+      c.width = Math.max(1, Math.round(bmp.width * k));
+      c.height = Math.max(1, Math.round(bmp.height * k));
+      c.getContext('2d').drawImage(bmp, 0, 0, c.width, c.height);
+      const blob = await new Promise((r) => c.toBlob(r, /png|svg|webp|gif/.test(file.type) && n < 2 ? 'image/png' : 'image/jpeg', q));
+      const src = blob && await read(blob);
+      if (src && good(src)) return { src, w: c.width, h: c.height, name };
+      k *= .75; q = Math.max(.6, q - .1);
+    }
+    throw bad('image_big');
+  } finally { bmp.close?.(); }
+}
+/** A picture from the device on the board: a picture of the account, or (a guest) one kept inside the board. */
+export const keepPicture = (file) => (S.user ? uploadPicture(file) : localPicture(file));
+
 const storeKey = 'savwhiteboard-sources';
 
 /** The search: several portals at once, each one shows its results as soon as they arrive. onpick(picture + credit) */
@@ -122,6 +153,13 @@ export function libraryPanel(onpick, bare = false) { // bare: without its own ar
  * SavSpreadsheets is kept here as a picture. open: the tab in front. Resolves with the picture, or null.
  */
 export function pickPicture(open = 'image') {
+  // a guest: only from the device (the search of the portals, the pictures of the account and the other apps need one)
+  if (!S.user) return new Promise((resolve) => {
+    const f = h('input', { type: 'file', accept: 'image/png,image/jpeg,image/webp,image/gif,image/*' });
+    f.addEventListener('change', async () => { const file = f.files?.[0]; if (!file) return resolve(null); try { resolve(await localPicture(file)); } catch (e) { fail(e); resolve(null); } });
+    f.addEventListener('cancel', () => resolve(null));
+    f.click();
+  });
   return new Promise((resolve) => {
     let res = null, w = null;
     const pick = (m) => { res = m; w.close(); };

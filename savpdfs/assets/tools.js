@@ -13,7 +13,7 @@ import { btn, dialog, h, icon, mobile, put, select, tile, toast, unToast } from 
 import { frame } from './shell.js';
 import { commands, go } from './account.js';
 import { t } from './i18n.js';
-import { api } from './store.js';
+import { S, api } from './store.js';
 import { openDoc, pdfLib } from './engine.js';
 import { bytesOf, download, fromImages, openFile, pdfName, pickFiles } from './files.js';
 import { zip } from './zip.js';
@@ -54,15 +54,18 @@ function choosePdfs({ title, multiple = false, min = 1 }) {
       out = await Promise.all([...files].map(async (f) => ({ name: f.name, bytes: new Uint8Array(await f.arrayBuffer()), file: f })));
       return true;
     };
-    const d = dialog({ title, width: '30rem', body: [h('p.muted.small', t(multiple ? 'tl_pick_many' : 'tl_pick_one')), box],
-      actions: [{ label: t('cancel') }, { label: t('from_device'), icon: 'file-up', run: async () => { if (!(await fromDevice())) return false; } },
-        { label: t('tl_go'), primary: true, run: async () => {
+    // a guest (no account, SavOffice.guest): there are no «your PDFs», only the device
+    const guest = !S.user;
+    const d = dialog({ title, width: '30rem', body: guest ? h('p.muted.small', t(multiple ? 'tl_pick_device_many' : 'tl_pick_device')) : [h('p.muted.small', t(multiple ? 'tl_pick_many' : 'tl_pick_one')), box],
+      actions: [{ label: t('cancel') }, { label: t('from_device'), icon: 'file-up', primary: guest, run: async () => { if (!(await fromDevice())) return false; } },
+        guest ? null : { label: t('tl_go'), primary: true, run: async () => {
           if (order.length < min) { toast(t(min > 1 ? 'tl_pick_two' : 'tl_pick_one'), 'neutral'); return false; }
           const got = [];
           for (const f of order) { const b = await bytesOf(f); if (!b) throw Object.assign(new Error('not_here'), { code: 'not_here' }); got.push({ name: f.name, bytes: b, id: f.id }); }
           out = got;
-        } }],
+        } }].filter(Boolean),
       onclose: () => res(out) });
+    if (guest) return;
     api('pdf.files', null, { view: 'mine' }).then((r) => {
       list = (r.files || []).slice(0, 200);
       if (!list.length) { box.replaceChildren(h('p.muted.small', t('tl_none_mine'))); return; }
@@ -476,6 +479,6 @@ export function toolsDialog(cur, fail) {
 export function toolsScreen(root, fail) {
   document.title = t('tl_title') + ' – SavPdfs';
   const main = frame(root, 'mine');
-  put(main, h('div.hhead', h('h1', t('tl_title'))), h('p.muted.tlintro', t('tl_intro')), h('div.grid.tpls', TOOLS.map((x) => toolCard(x, fail, true))));
+  put(main, h('div.hhead', h('h1', t('tl_title'))), h('p.muted.tlintro', t(S.user ? 'tl_intro' : 'guest_tools')), h('div.grid.tpls', TOOLS.map((x) => toolCard(x, fail, true))));
   commands([t('tl_title'), TOOLS.map(([id, ic, name]) => [ic, t(name), () => runTool(id)?.catch?.(fail)])]);
 }

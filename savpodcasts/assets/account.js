@@ -5,6 +5,7 @@ import { S, api } from './store.js';
 import { heroDeck } from './hero.js';
 import { appsButton } from './office.js';
 import { VERSION } from './version.js';
+import { G } from './guest.js';
 
 export const go = (x) => { if (location.hash === x) dispatchEvent(new HashChangeEvent('hashchange')); else location.hash = x; };
 
@@ -50,6 +51,8 @@ export function userMenu() {
   av.setAttribute('button', '');
   return h('div.umenu', appsButton(), drop(av, [{ head: u.email }, ['settings', t('settings'), () => go('#/settings')], ['keyboard', t('shortcuts'), () => showShortcuts()], '-', ['log-out', t('sign_out'), signOut]], { placement: 'bottom-end', label: u.name }));
 }
+/** The right of the bar for a guest: the apps of SavOffice and Sign in (in the same page: what was followed comes along). */
+export const guestMenu = () => h('div.umenu', appsButton(), btn(t('sign_in'), { size: 'sm', appearance: 'outline', href: '#/signin' }));
 /** The keys of the app, as in SavContacts: in the menu of the account and with ⌘? / Ctrl+?. */
 export const showShortcuts = () => shortcutsDialog();
 export function shortcutsDialog() {
@@ -160,7 +163,8 @@ export function land(root, mode, note) {
   const feat = (ic, k) => h('div.feat', icon(ic), h('h3', t(k)), h('p', t(k + '_t')));
   const step = (n, k) => h('li', h('span.num', String(n)), h('div', h('strong', t(k)), h('span.muted', t(k + '_t'))));
   put(root, h('div.landing', top(btn(t('sign_in'), { appearance: 'outline', href: '#/signin' })),
-    h('main.lmain', h('section.hero', h('div.hero-t', h('span.kicker', icon('grip'), ' ', t('land_kicker')), h('h1', t('land_title')), h('p', t('land_text')), h('div.prow', primary(t('l_cta'), { size: 'lg', href: '#/signup' }), btn(t('sign_in'), { size: 'lg', appearance: 'ghost', href: '#/signin' })), h('small', t('l_small'))), stage),
+    h('main.lmain', h('section.hero', h('div.hero-t', h('span.kicker', icon('grip'), ' ', t('land_kicker')), h('h1', t('land_title')), h('p', t('land_text')), h('div.prow', primary(t('l_cta'), { size: 'lg', href: '#/signup' }), btn(t('sign_in'), { size: 'lg', appearance: 'ghost', href: '#/signin' })), h('small', t('l_small')),
+      h('div.lguest', btn(t('guest_try'), { size: 'sm', appearance: 'outline', variant: 'neutral', icon: 'user', onclick: () => { G.on = true; go('#/discover'); } }), h('small.muted', t('guest_try_t')))), stage),
       h('section.feats', feat('rss', 'ft_open'), feat('compass', 'ft_find'), feat('history', 'ft_resume'), feat('list-music', 'ft_queue'), feat('headphones', 'ft_player'), feat('shield', 'ft_private')),
       h('section.how', h('h2', t('how_title')), h('ol.steps', step(1, 'how_1'), step(2, 'how_2'), step(3, 'how_3')))), credit()));
   return heroDeck(stage, cards);

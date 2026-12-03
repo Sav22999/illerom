@@ -78,6 +78,10 @@ export const local = {
     get: (id) => tx('docs', 'readonly', (s) => s.get(id)),
     put: (d) => tx('docs', 'readwrite', (s) => s.put({...d, updated: Date.now()})),
     remove: (id) => tx('docs', 'readwrite', (s) => s.delete(id)),
+    /** The workbooks of a guest visit: they live only while the page is open (removed at every start of the app). */
+    async purgeGuests() {
+        for (const d of await local.list()) if (String(d.id).startsWith('guest-')) await local.remove(d.id);
+    },
 };
 
 // ------------------------------------------------------------------ offline copies of the account
@@ -108,11 +112,12 @@ export const offline = {
 };
 
 /** Saves a workbook read from a file (or from a template, or from this browser) and returns its address. */
-export async function keep({title, settings, sheets}, {folder} = {}) {
+export async function keep({title, settings, sheets}, {folder, guest = false} = {}) {
     const content = {settings, sheets};
-    const inAccount = S.user?.verified && !S.offline && navigator.onLine; // offline, a new workbook waits in this browser
+    // a guest (no account, SavOffice.guest): a workbook of this visit only (guest-…), gone at the next start of the app
+    const inAccount = !guest && S.user?.verified && !S.offline && navigator.onLine; // offline, a new workbook waits in this browser
     const inBrowser = async () => {
-        const d = {id: 'local-' + hex(8), title, content, user: S.user?.id || 0}; // whose it is: only they send it to the account
+        const d = {id: (guest ? 'guest-' : 'local-') + hex(8), title, content, user: S.user?.id || 0}; // whose it is: only they send it to the account
         await local.put(d);
         return d.id;
     };

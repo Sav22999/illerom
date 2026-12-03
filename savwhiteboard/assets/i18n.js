@@ -133,6 +133,12 @@ const T = {
   wheel_zoom: ['Mouse wheel', 'Rotellina del mouse'], wheel_zoom_t: ['What the wheel does without keys (with Ctrl or ⌘ it always zooms).', 'Cosa fa la rotellina senza tasti (con Ctrl o ⌘ ingrandisce sempre).'], w_scroll: ['Moves the board', 'Sposta la lavagna'], w_zoom: ['Zooms', 'Ingrandisce'],
 
   // first page
+  guest_try: ['Use it without an account', 'Usala senza account'], guest_try_t: ['Draw on a board now: nothing is saved, you download it.', 'Disegna subito su una lavagna: niente viene salvato, la scarichi tu.'],
+  guest_title: ['Without an account', 'Senza account'], guest_text: ['Start a new board or open a .savwhi file from your device.', 'Inizia una nuova lavagna o apri un file .savwhi dal dispositivo.'],
+  guest_text2: ['As a guest nothing is saved by itself: download it (.savwhi, PNG, SVG or PDF) before you close the page. With a free account it stays in your account and you find it on every device.', 'Come ospite niente viene salvato da solo: scaricala (.savwhi, PNG, SVG o PDF) prima di chiudere la pagina. Con un account gratuito resta nel tuo account e la ritrovi su ogni dispositivo.'],
+  guest_new: ['New board', 'Nuova lavagna'], guest_open: ['Open a file', 'Apri un file'], guest_note: ['Guest: not saved', 'Ospite: non salvata'], guest_note_t: ['Without an account nothing is saved: download the board to keep it.', 'Senza account niente viene salvato: scarica la lavagna per tenerla.'],
+  guest_gone: ['That guest board is no longer here', 'Quella lavagna da ospite non c’è più'], guest_gone_t: ['Without an account nothing is saved: a board lives only while its page is open. Download it before closing, or create a free account.', 'Senza account niente viene salvato: una lavagna vive solo finché la sua pagina è aperta. Scaricala prima di chiudere, oppure crea un account gratuito.'],
+  guest_save: ['Saving the board', 'Salvare la lavagna'], guest_share: ['Sharing the board', 'Condividere la lavagna'], guest_diagram: ['Turning a board into a diagram', 'Trasformare una lavagna in diagramma'],
   l_cta: ['Start drawing', 'Inizia a disegnare'], l_small: ['Free and open source, no ads, no trackers. One account for every app of SavOffice.', 'Gratis e open source, senza pubblicità né tracciamenti. Un solo account per tutte le app di SavOffice.'],
   land_kicker: ['Free and open, part of SavOffice', 'Libera e aperta, parte di SavOffice'],
   land_title: ['A board without edges.', 'Una lavagna senza bordi.'],

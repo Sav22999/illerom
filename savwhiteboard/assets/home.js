@@ -1,7 +1,7 @@
 /** Home: the papers to start a new board, the boards of the account (grid or list, search, sort) and the trash. */
 import { btn, confirm, dialog, drop, empty, fail, h, icon, iconBtn, item, mobile, primary, put, ask, tile, toast } from './ui.js';
 import { getLang, t, when } from './i18n.js';
-import { S, api } from './store.js';
+import { S, api, guestBoard } from './store.js';
 import { brand, commands, credit, go, prefs, setPrefs, userMenu } from './account.js';
 import { TEMPLATES, defaultSettings, isDark } from './model.js';
 import { patternSVG } from './render.js';
@@ -15,6 +15,8 @@ function paper(s, cls = '') {
 }
 
 export async function create(settings, title = '', items = [], thumb = '') {
+  // a guest (no account, SavOffice.guest): a board of this visit only, in the memory of the page
+  if (!S.user) return go('#/b/' + guestBoard({ title: title || t('untitled'), settings, list: items }));
   const r = await api('wb.create', { title: title || t('untitled'), settings, items, thumb, lang: getLang() });
   S.boards.unshift({ ...r.board, list: undefined, settings: undefined });
   go('#/b/' + r.board.id);
@@ -22,8 +24,17 @@ export async function create(settings, title = '', items = [], thumb = '') {
 
 export async function openFile(file) {
   const b = await readSavwhi(file);
-  await create(b.settings, b.title, await toServer(b.items)); // its pictures become pictures of the account
+  await create(b.settings, b.title, S.user ? await toServer(b.items) : b.items); // its pictures become pictures of the account (a guest's stay inside the board)
   toast(t('opened_file'), 'success');
+}
+
+/** The device's own window to choose a .savwhi. */
+export function pickBoardFile() { const f = h('input', { type: 'file', accept: '.savwhi,application/vnd.savwhiteboard.board+zip,application/json' }); f.addEventListener('change', () => f.files[0] && openFile(f.files[0]).catch(fail)); f.click(); }
+
+/** «Use it without an account»: a new board or a .savwhi of the device, for this visit only (nothing is saved). */
+export function guestStart() {
+  dialog({ title: t('guest_title'), width: '28rem', body: [h('p', t('guest_text')), h('p.muted.small', t('guest_text2'))],
+    actions: [{ label: t('cancel') }, { label: t('guest_open'), icon: 'file-up', run: () => { pickBoardFile(); } }, { label: t('guest_new'), icon: 'plus', primary: true, run: () => { setTimeout(() => newBoard(), 60); } }] });
 }
 
 /** New: a name and a paper, then Create. As in SavDocuments and SavPresentations; it is also "All templates". */
@@ -47,7 +58,7 @@ export function homeScreen(root, view = '') {
   search.addEventListener('input', () => { q = search.value.trim().toLowerCase(); draw(); });
   search.addEventListener('sav-clear', () => { q = ''; draw(); });
 
-  const pickFile = () => { const f = h('input', { type: 'file', accept: '.savwhi,application/vnd.savwhiteboard.board+zip,application/json' }); f.addEventListener('change', () => f.files[0] && openFile(f.files[0]).catch(fail)); f.click(); };
+  const pickFile = pickBoardFile;
   // as in SavDocuments and SavPresentations: a few papers, and all of them in the New window
   const starts = h('sav-card.quick', { appearance: 'elevated' }, h('div.qhead', h('h2', t('start_with')), btn(t('all_templates'), { size: 'sm', appearance: 'ghost', 'icon-end': 'arrow-right', onclick: () => newBoard() })),
     h('div.qrow', TEMPLATES.slice(0, mobile() ? 6 : 8).map(([k, , s]) => tile(t('t_' + k), () => create({ ...defaultSettings(), ...s }, '').catch(fail), { class: 'tpl' }, paper(s, isDark(s.bg) ? '.dk' : ''), h('span.tname', t('t_' + k))))));

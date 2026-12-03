@@ -119,6 +119,11 @@ const T = {
   wheel_zoom: ['Mouse wheel', 'Rotellina del mouse'], wheel_zoom_t: ['What the wheel does without keys (with Ctrl or ⌘ it always zooms).', 'Cosa fa la rotellina senza tasti (con Ctrl o ⌘ ingrandisce sempre).'], w_scroll: ['Moves the diagram', 'Sposta il diagramma'], w_zoom: ['Zooms', 'Ingrandisce'],
 
   // first page
+  guest_try: ['Use it without an account', 'Usalo senza account'], guest_try_t: ['Open or draw a diagram now: nothing is saved, you download it.', 'Apri o disegna un diagramma subito: niente viene salvato, lo scarichi tu.'],
+  guest_title: ['Without an account', 'Senza account'], guest_text: ['Draw a new diagram, from a template if you like, or open one from your device: .savdia, diagrams.net (.drawio) or a board of SavWhiteboard (.savwhi).', 'Disegna un nuovo diagramma, anche da un modello, o aprine uno dal dispositivo: .savdia, diagrams.net (.drawio) o una lavagna di SavWhiteboard (.savwhi).'],
+  guest_text2: ['As a guest nothing is saved by itself: download it before you close the page. With a free account it is kept and you find it on every device.', 'Come ospite niente viene salvato da solo: scaricalo prima di chiudere la pagina. Con un account gratuito resta salvato e lo ritrovi su ogni dispositivo.'],
+  guest_note: ['Guest: not saved', 'Ospite: non salvato'], guest_note_t: ['As a guest nothing is saved: download the diagram to keep it', 'Come ospite niente viene salvato: scarica il diagramma per tenerlo'], guest_saving: ['Saving', 'Salvare'],
+  guest_gone: ['That guest diagram is no longer here', 'Quel diagramma da ospite non c’è più'], guest_gone_t: ['Without an account nothing is saved: a diagram lives only while its page is open. Download it before closing, or create a free account.', 'Senza account niente viene salvato: un diagramma vive solo finché la sua pagina è aperta. Scaricalo prima di chiudere, oppure crea un account gratuito.'],
   l_cta: ['Start a diagram', 'Inizia un diagramma'], l_small: ['Free and open source, no ads, no trackers. One account for every app of SavOffice.', 'Gratis e open source, senza pubblicità né tracciamenti. Un solo account per tutte le app di SavOffice.'],
   land_kicker: ['Free and open, part of SavOffice', 'Libera e aperta, parte di SavOffice'],
   land_title: ['Ideas in order, at a glance.', 'Le idee in ordine, a colpo d’occhio.'],

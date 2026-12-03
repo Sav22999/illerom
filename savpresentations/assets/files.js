@@ -22,6 +22,13 @@ async function loadMedia(deck, convert = true) {
   return out;
 }
 
+/** A guest starts (SavOffice.guest): a new presentation from a template, only in memory while the page is open. */
+export async function guestNew(meta, slides, title) {
+  const L = await import('./local.js'), id = L.newId(), now = new Date().toISOString();
+  L.guest.decks.set(id, { id, title: title || t('untitled'), meta, slides, guest: true, created: now, updated: now });
+  go('?g=' + id);
+}
+
 /** The app's own file: a ZIP with deck.json and the pictures, so it opens elsewhere and without a connection. */
 export async function makeSavpre(deck) {
   const media = await loadMedia(deck, false);
@@ -54,9 +61,12 @@ export async function downloadAs(deckUid) {
   try { const r = await get('deck.get', { d: deckUid }), deck = new Deck(r.deck, r.role); downloadMenu({ deck, ctx: context(deck.meta) }); } catch (e) { oops(e); }
 }
 
-/** here: kept in this browser (a local presentation) instead of the account. */
+/** here: kept in this browser (a local presentation) instead of the account; 'guest': a presentation of a guest (no account,
+ *  SavOffice.guest), only in memory while the page is open. */
 export async function openFile(file, folder = 0, here = false) {
-  if (here) state.local = 'new';
+  state.local = here ? 'new' : ''; // into the account: its pictures too, whatever was open before
+  const L = here === 'guest' ? await import('./local.js') : null;
+  if (L) L.guest.on = true; // its pictures stay in memory too
   const close = busyBox(t('opening', { name: file.name }));
   try {
     // PowerPoint 97-2003 is not a ZIP: its container comes first
@@ -67,11 +77,12 @@ export async function openFile(file, folder = 0, here = false) {
       : z.names.includes('content.xml') ? await (await import('./import-odp.js')).readOdp(z, file.name) : null;
     if (!data) throw new Error('unknown file');
     const title = data.title || file.name.replace(/\.[^.]+$/, '');
+    if (L) { const id = L.newId(); L.guest.decks.set(id, { id, title, meta: data.meta, slides: data.slides, guest: true, created: new Date().toISOString(), updated: new Date().toISOString() }); state.local = ''; close(); return go('?g=' + id); }
     if (here) { const L = await import('./local.js'), id = L.newId(); await L.local.save({ id, title, meta: data.meta, slides: data.slides, created: new Date().toISOString() }); state.local = ''; close(); return go('?l=' + id); }
     const r = await api('deck.create', { title, folder, meta: data.meta, slides: data.slides });
     close();
     go('?d=' + r.uid);
-  } catch (e) { state.local = ''; close(); if (e.code) oops(e); else { console.error(e); toast(t('err_file'), 'danger'); } }
+  } catch (e) { state.local = ''; if (L) L.guest.on = false; close(); if (e.code) oops(e); else { console.error(e); toast(t('err_file'), 'danger'); } }
 }
 function busyBox(text) {
   let dlg;

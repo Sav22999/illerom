@@ -1,6 +1,6 @@
 <?php
 $description = 'Free online Connect Four (Forza Quattro): play a friend with a room code, a random opponent, on the same device or against the computer. Customise disc colors, clock and chat. No sign-up.';
-$v = '1.3.1';
+$v = '1.3.1.1';
 require dirname(__DIR__) . '/gamekit/boot.php';
 $icon = fn($d, $size = 18, $sw = 2.2) => '<svg viewBox="0 0 24 24" width="' . $size . '" height="' . $size . '" fill="none" stroke="currentColor" stroke-width="' . $sw . '" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' . $d . '</svg>';
 $ICON_CLOSE = $icon('<path d="M6 6l12 12M18 6L6 18"/>', 20, 2.4);
@@ -745,7 +745,7 @@ $timeChips = function ($name, $default) {
 <script src="rules.js?v=<?= $v ?>" defer></script>
 <script src="releases.js?v=<?= $v ?>" defer></script>
 <script src="game.js?v=<?= $v ?>" defer></script>
-<script src="../assets/getapp.js?v=2" data-app="Connect Four" data-play="com.saverio.connectfour" data-accent="#A21CAF" defer></script>
-<script src="../assets/games.js?v=1" data-current="connect-four" data-home="#screen-lobby.active" defer></script>
+<script src="../assets/getapp.js?v=3" data-app="Connect Four" data-play="com.saverio.connectfour" data-accent="#A21CAF" defer></script>
+<script src="../assets/games.js?v=2" data-current="connect-four" data-home="#screen-lobby.active" defer></script>
 </body>
 </html>

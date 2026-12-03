@@ -118,6 +118,11 @@ const T = {
   smooth: ['Smoothing', 'Arrotondamento'], smooth_t: ['How much lines written by hand are smoothed.', 'Quanto vengono ammorbiditi i tratti a mano libera.'],
 
   // first page
+  guest_try: ['Use it without an account', 'Usalo senza account'], guest_try_t: ['Open or write a notebook now: nothing is saved, you download it.', 'Apri o scrivi un quaderno subito: niente viene salvato, lo scarichi tu.'],
+  guest_title: ['Without an account', 'Senza account'], guest_text: ['Start a new notebook or open one from your device (.savnot).', 'Inizia un nuovo quaderno o aprine uno dal dispositivo (.savnot).'],
+  guest_text2: ['As a guest nothing is saved by itself: download it before you close the page. With a free account it is kept and you find it on every device.', 'Come ospite niente viene salvato da solo: scaricalo prima di chiudere la pagina. Con un account gratuito resta salvato e lo ritrovi su ogni dispositivo.'],
+  guest_note: ['Guest: not saved', 'Ospite: non salvato'], guest_note_t: ['As a guest nothing is saved: download the notebook to keep it', 'Come ospite niente viene salvato: scarica il quaderno per tenerlo'], guest_saving: ['Saving', 'Salvare'],
+  guest_gone: ['That guest notebook is no longer here', 'Quel quaderno da ospite non c’è più'], guest_gone_t: ['Without an account nothing is saved: a notebook lives only while its page is open. Download it before closing, or create a free account.', 'Senza account niente viene salvato: un quaderno vive solo finché la sua pagina è aperta. Scaricalo prima di chiudere, oppure crea un account gratuito.'],
   l_cta: ['Open a notebook', 'Apri un quaderno'], l_small: ['Free and open source, no ads, no trackers. One account for every app of SavOffice.', 'Gratis e open source, senza pubblicità né tracciamenti. Un solo account per tutte le app di SavOffice.'],
   land_kicker: ['Free and open, part of SavOffice', 'Libero e aperto, parte di SavOffice'],
   land_title: ['Your notebooks, by hand or typed.', 'I tuoi quaderni, a mano o a tastiera.'],

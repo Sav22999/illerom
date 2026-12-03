@@ -16,7 +16,7 @@ import { btn, colorPop, confirm, dialog, drop, fail, h, icon, iconBtn, K, keepCa
 import { mediaDialog } from '../../assets/savoffice/media.js';
 import { linkOf } from '../../assets/savoffice/links.js';
 import { getLang, t } from './i18n.js';
-import { S, api } from './store.js';
+import { S, api, guests, isGuest } from './store.js';
 import { commands, go, prefs, ownShortcuts, setPrefs, userMenu } from './account.js';
 import { DEFS, NS, docCSS, itemSVG, paperSVG, sheetSVG } from './render.js';
 import { bounds, cut, hits, moved, overlaps, scaled, union } from './ink.js';
@@ -43,13 +43,18 @@ const coalesced = (e) => { const l = e.getCoalescedEvents?.(); return l?.length 
 const GAP = 28; // pixels between two sheets on screen
 
 export async function notebookScreen(root, id) {
-  const r = await api('nb.get', undefined, { id });
-  const N = r.notebook;
+  // guest-…: a notebook of a visit without an account (SavOffice.guest): it lives only in memory while the page is open,
+  // nothing is saved (no server, nothing kept in this browser); «Download» keeps it
+  const guest = isGuest(id);
+  if (guest && S.user) { const e = new Error('not_found'); e.code = 'not_found'; throw e; }
+  if (guest && !guests.has(id)) { const e = new Error('guest_gone'); e.code = 'guest_gone'; throw e; }
+  const N = guest ? { ...guests.get(id), version: 0 } : (await api('nb.get', undefined, { id })).notebook;
+  let guestDirty = false;
   if (N.trashed) { const e = new Error('not_found'); e.code = 'not_found'; throw e; }
   // changes made here without a network and kept in this browser (offline-keep.js): the notebook opens as it was left,
   // and they leave as soon as they can (below, after the saving is ready)
   if (window.SavOffice) window.SavOffice.offlineEdit = true;
-  const kept = await takeOff('savnotes', N.id), server = kept ? { list: N.list } : null;
+  const kept = guest ? null : await takeOff('savnotes', N.id), server = kept ? { list: N.list } : null;
   if (kept) Object.assign(N, { list: kept.list, title: kept.title, settings: kept.settings });
   let P = prefs();
   const opt = (k) => ({ ...DEF[k], ...(P.tools?.[k] || {}) });
@@ -328,7 +333,9 @@ export async function notebookScreen(root, id) {
 
   let saving = false, again = false, timer = 0, fails = 0;
   const pending = () => dirtyItems.size || dirtyMeta.size || dropped.size || iorderDirty.size || orderDirty || titleDirty || setDirty;
-  const setStatus = (k) => { status.dataset.k = k; status.replaceChildren(icon({ saved: 'cloud-check', saving: 'cloud-upload', wait: 'cloud-upload', error: 'cloud-off', offline: 'cloud-off' }[k]), h('span.lbl', t({ saved: 'saved', saving: 'saving', wait: 'saving', error: 'not_saved', offline: 'offline_wait' }[k]))); status.title = t({ saved: 'saved', saving: 'saving', wait: 'saving', error: 'not_saved', offline: 'offline_wait' }[k]); };
+  const setStatus = (k) => {
+    if (guest) { status.dataset.k = 'guest'; status.replaceChildren(icon('cloud-off'), h('span.lbl', t('guest_note'))); status.title = t('guest_note_t'); return; }
+    status.dataset.k = k; status.replaceChildren(icon({ saved: 'cloud-check', saving: 'cloud-upload', wait: 'cloud-upload', error: 'cloud-off', offline: 'cloud-off' }[k]), h('span.lbl', t({ saved: 'saved', saving: 'saving', wait: 'saving', error: 'not_saved', offline: 'offline_wait' }[k]))); status.title = t({ saved: 'saved', saving: 'saving', wait: 'saving', error: 'not_saved', offline: 'offline_wait' }[k]); };
   function queueSave(delay = 900) {
     if (pending()) setStatus('wait');
     clearTimeout(timer);
@@ -338,6 +345,12 @@ export async function notebookScreen(root, id) {
     clearTimeout(timer);
     if (saving) { again = true; return; }
     if (!pending() && !viewDirty) { if (status.dataset.k !== 'error' && status.dataset.k !== 'offline') setStatus('saved'); return; }
+    if (guest) { // as a guest nothing is saved: the notebook stays in memory (while the page is open) and «Download» keeps it
+      if (pending()) { guestDirty = true; guests.set(N.id, { id: N.id, title, settings: { ...settings }, list: sheets.map(dataOf) }); }
+      dirtyItems.clear(); dirtyMeta.clear(); dropped.clear(); iorderDirty.clear(); orderDirty = titleDirty = setDirty = viewDirty = false;
+      setStatus('guest');
+      return;
+    }
     const body = { id: N.id, base: version, lang: getLang() };
     const put_ = [], del = [];
     for (const [sid, set] of dirtyItems) { const sh = byId(sid); if (!sh) continue; for (const iid of set) { const i = sh.items.get(iid); if (i) put_.push([sid, i]); else del.push([sid, iid]); } }
@@ -381,7 +394,7 @@ export async function notebookScreen(root, id) {
     }
   }
   /** The notebook as it is here, kept in this browser until it can be saved. */
-  const keepHere = () => keepOff('savnotes', N.id, { title, settings: { ...settings }, list: sheets.map(dataOf) });
+  const keepHere = () => guest ? undefined : keepOff('savnotes', N.id, { title, settings: { ...settings }, list: sheets.map(dataOf) });
   /** Another window saved this notebook: its sheets come here (nothing is waiting to leave from this window). */
   async function refresh() {
     const x = await api('nb.get', undefined, { id: N.id, quiet: 1 });
@@ -1398,7 +1411,7 @@ export async function notebookScreen(root, id) {
   const whole = () => ({ title, settings: { ...settings }, sheets: sheets.map(dataOf) });
   // SavDrive: the cloud next to the grid of the apps saves this notebook into the drive (../assets/savoffice/savoffice.js)
   window.SavOffice?.exporter?.({ key: id, make: async () => { const b = whole(), f = await import('./files.js'); return { blob: await f.makeSavnot(b), name: f.fileName(b.title, 'savnot') }; } });
-  const exp = async (fn, ...a) => { try { await fn(whole(), ...a); } catch (e) { fail(e); } };
+  const exp = async (fn, ...a) => { try { await fn(whole(), ...a); if (guest && fn === saveSavnot && !pending()) guestDirty = false; /* a guest kept it as a file */ } catch (e) { fail(e); } };
   const dlList = [
     ['file-down', t('save_savnot'), () => exp(saveSavnot)], '-', ['printer', t('save_pdf'), () => exp(printNotebook)], ['image', t('save_png'), () => exp(savePng, cur)],
   ];
@@ -1448,6 +1461,8 @@ export async function notebookScreen(root, id) {
     [t('download_as'), asCmd(dlList)]);
   document.title = title + ' – SavNotes';
   setStatus('saved');
+  // a guest: the bar that invites to an account; signing in from it brings this notebook along (SavOffice.guest)
+  if (guest) window.SavOffice?.guest?.start?.({ app: 'SavNotes', exportNow: async () => { const b = whole(), f = await import('./files.js'); return { blob: await f.makeSavnot(b), name: f.fileName(b.title, 'savnot') }; }, signIn: () => { location.hash = '#/signin'; }, signUp: () => { location.hash = '#/signup'; }, dirty: () => guestDirty || pending() });
 
   function shortcuts() {
     const row = (k, l) => h('div.kb', h('span', l), h('kbd', K(k)));
@@ -1466,7 +1481,7 @@ export async function notebookScreen(root, id) {
     if (typing(e)) return;
     if (mod && k === 'z') { e.preventDefault(); if (e.shiftKey) redo(); else undo(); return; }
     if (mod && k === 'y') { e.preventDefault(); redo(); return; }
-    if (mod && k === 's') { e.preventDefault(); flush(); return; }
+    if (mod && k === 's') { e.preventDefault(); if (guest) window.SavOffice?.guest?.need?.(t('guest_saving')); else flush(); return; }
     if (mod && (k === '=' || k === '+')) { e.preventDefault(); setZ(z * 1.2); return; }
     if (mod && k === '-') { e.preventDefault(); setZ(z / 1.2); return; }
     if (mod && k === '0') { e.preventDefault(); setZ(1); return; }
@@ -1517,8 +1532,9 @@ export async function notebookScreen(root, id) {
   wrap.addEventListener('dragover', (e) => { if (e.dataTransfer?.types?.includes('Files')) e.preventDefault(); });
   wrap.addEventListener('drop', onDrop);
   const onResize = () => { drawOverlay(); onScroll(); };
-  const onHide = () => { if (document.visibilityState === 'hidden') { if (pending()) keepHere(); flush(true); } };
-  const onUnload = (e) => { if (pending()) { keepHere(); flush(true); e.preventDefault(); e.returnValue = ''; } };
+  // (a guest: nothing to keep or send; leaving with changes is asked by SavOffice.guest)
+  const onHide = () => { if (guest) return; if (document.visibilityState === 'hidden') { if (pending()) keepHere(); flush(true); } };
+  const onUnload = (e) => { if (!guest && pending()) { keepHere(); flush(true); e.preventDefault(); e.returnValue = ''; } };
   // what was kept offline goes now: every sheet and item as they are here, and what the server has more is taken away
   if (server) {
     const mine = new Map(sheets.map((x) => [x.id, x]));
@@ -1564,6 +1580,7 @@ export async function notebookScreen(root, id) {
   });
 
   return () => {
+    if (guest) window.SavOffice?.guest?.stop?.();
     window.SavOffice?.exporter?.(null);
     gone = true;
     stopLinks();

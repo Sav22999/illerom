@@ -25,8 +25,18 @@ export async function signedIn(data) {
     go(back || './');
 }
 
+/** A file of the device (installed app, SavDrive, or the presentation of a guest visit after the sign-in): into the account;
+ *  without one, a presentation of a guest, only in memory while the page is open (SavOffice.guest). */
+const take = async (p) => {
+    if (!p.files?.length) return;
+    const f = await p.files[0].getFile();
+    (await import('./files.js')).openFile(f, 0, state.user ? false : 'guest');
+};
+
 async function route() {
     const q = new URLSearchParams(location.search);
+    // signed in after a guest visit: the presentation that was open comes into the account (SavOffice.guest)
+    if (state.user?.verified) window.SavOffice?.guest?.claim?.(take);
     if (current?.leave) await current.leave();
     current = null;
     // the search of actions (⌘J / Ctrl+J): the pages of the app; the home and the editor add their own
@@ -55,9 +65,9 @@ async function route() {
     }
     if (q.get('speaker')) return show(import('./speaker.js'), 'speakerScreen', q.get('speaker'));
     if (q.get('d')) return show(import('./editor.js'), 'deckScreen', q.get('d'), q);
-    // presentations kept only in this browser: no account needed
+    // presentations kept only in this browser: no account needed (a guest starts or opens one only for this visit)
     if (q.get('p') === 'local') return show(import('./home.js'), 'localHome');
-    if (q.get('l')) return show(import('./editor.js'), 'deckScreen', '', q);
+    if (q.get('l') || q.get('g')) return show(import('./editor.js'), 'deckScreen', '', q);
     // the page of the changes is open to everybody
     if (q.get('p') === 'changelog') return show(import('./changelog.js'), 'changelogScreen');
     if (q.get('signin') || (!u && q.get('p'))) {
@@ -135,12 +145,7 @@ function failed(e) {
         const f = JSON.parse(pend), bytes = Uint8Array.from(atob(f.data), (x) => x.charCodeAt(0));
         (await import('./files.js')).openFile(new File([bytes], f.name));
     }
-    { const take = async (p) => {
-        if (!p.files?.length || !state.user) return;
-        const f = await p.files[0].getFile();
-        (await import('./files.js')).openFile(f);
-    };
-      window.launchQueue?.setConsumer(take);
+    { window.launchQueue?.setConsumer(take);
       window.SavOffice?.fromDrive?.(take); // a file opened from SavDrive (?savdrive=<id>), given like a file of the device
     }
 })().catch(failed);

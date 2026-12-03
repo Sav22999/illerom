@@ -92,6 +92,9 @@ export async function viewerScreen(root, id) {
     page: 1, dirty: false, editing: false, bookmarks, alive: true,
   };
   const locked = !!V.password;
+  // a guest (no account, SavOffice.guest): the PDF lives only in this page; what needs an account says so
+  const guest = !S.user && !file;
+  const needAccount = (what) => window.SavOffice?.guest?.need?.(what);
   document.title = name + ' – SavPdfs';
 
   // ------------------------------------------------------------- the frame
@@ -126,6 +129,7 @@ export async function viewerScreen(root, id) {
   const status = h('span.status', { role: 'status' });
   const note = (k) => {
     V.note = k;
+    if (guest && k !== 'saving') { status.dataset.s = 'guest'; status.title = t('guest_text2'); put(status, icon('cloud-off'), h('span', t('guest_note'))); return; }
     const s = k || (V.file ? 'saved' : 'local');
     status.dataset.s = s;
     put(status, icon({ saved: 'cloud-check', saving: 'refresh-cw', unsaved: 'cloud-off', local: 'hard-drive' }[s]), h('span', t({ saved: 'saved', saving: 'saving', unsaved: 'unsaved', local: 'local_note' }[s])));
@@ -168,7 +172,7 @@ export async function viewerScreen(root, id) {
   // the tools of the home on this PDF (tools.js): what they make is a new PDF; organise, edit and sign open the edit mode
   const curPdf = async () => ({ name: V.name, bytes: await outBytes(), id: V.file?.id, edit: (tool) => editWith(tool) });
   const rbTools = () => TOOLS.filter(([id]) => id !== 'images').map(([id, ic, name]) => [ic, t(name), () => runTool(id, curPdf).catch(fail)]);
-  const rbMore = () => [['chevron-first', t('first_page'), () => goTo(1)], ['chevron-last', t('last_page'), () => goTo(V.n)], ['list-ordered', t('go_page'), () => goDialog()], '-', canCustomise() ? ['settings-2', customiseLabel(), () => customise()] : null, ['settings', t('settings'), () => go('#/settings/viewer')]];
+  const rbMore = () => [['chevron-first', t('first_page'), () => goTo(1)], ['chevron-last', t('last_page'), () => goTo(V.n)], ['list-ordered', t('go_page'), () => goDialog()], '-', canCustomise() ? ['settings-2', customiseLabel(), () => customise()] : null, guest ? null : ['settings', t('settings'), () => go('#/settings/viewer')]];
   let rb = null;
   const edbar = h('div.vedit', { hidden: true });
   const top = h('div.vtop', bar, find, edbar);
@@ -582,7 +586,7 @@ export async function viewerScreen(root, id) {
     starBtn.on(on);
   }
   async function toggleBookmark() {
-    if (!V.file) { toast(t('bm_need_account'), 'neutral'); return; }
+    if (!V.file) { if (guest) needAccount(t('bookmarks')); else toast(t('bm_need_account'), 'neutral'); return; }
     const r = isMarked() ? await api('pdf.bm.delete', { file: V.file.id, page: V.page }) : await api('pdf.bm.add', { file: V.file.id, page: V.page });
     toast(t(isMarked() ? 'bm_removed' : 'bm_added', { n: V.page }), 'success');
     V.bookmarks = r.bookmarks;
@@ -773,7 +777,7 @@ export async function viewerScreen(root, id) {
   }
   function formSaveItems() {
     const drive = window.SavOffice?.driveItem?.(prefs().autoDrive === false);
-    return [['download', t('save_download'), () => saveOut()], ['stamp', t('save_flat'), () => downloadFlat()], drive ? ['cloud-upload', drive.label, async () => { await drive.run(); await ctx.saved(await outBytes()); formSaved(); }] : null];
+    return [['download', t('save_download'), () => saveOut()], ['stamp', t('save_flat'), () => downloadFlat()], drive ? ['cloud-upload', drive.label, async () => { if ((await drive.run()) !== true) return; /* a guest: the window of the account */ await ctx.saved(await outBytes()); formSaved(); }] : null];
   }
   /** What the fields hold is saved: the button goes away until they change again. */
   function formSaved() {
@@ -880,7 +884,7 @@ export async function viewerScreen(root, id) {
       !mobile() && canCustomise() ? ['settings-2', customiseLabel(), () => customise()] : null,
       !mobile() && RB?.modeItem ? (() => { const m = RB.modeItem(); return [m.icon, m.label, m.run]; })() : null,
       ['keyboard', t('shortcuts'), () => showShortcuts()],
-      ['settings', t('settings'), () => go('#/settings/viewer')],
+      guest ? null : ['settings', t('settings'), () => go('#/settings/viewer')], // a guest: the settings are of an account
     ];
   }
 
@@ -969,7 +973,7 @@ export async function viewerScreen(root, id) {
       note(v ? (auto ? 'saving' : 'unsaved') : null);
       if (!auto) {
         // without the account nothing can keep the changes: said once, with what to do
-        if (v && !V.file && !V.toldLocal) { V.toldLocal = true; toast(t('changes_local'), 'neutral', { duration: 9000 }); }
+        if (v && !V.file && !guest && !V.toldLocal) { V.toldLocal = true; /* a guest: the bar of SavOffice.guest says it */ toast(t('changes_local'), 'neutral', { duration: 9000 }); }
         return;
       }
       const run = async () => {
@@ -1050,6 +1054,10 @@ export async function viewerScreen(root, id) {
   commands([t('tl_title'), TOOLS.filter(([id]) => id !== 'images').map(([id, ic, name]) => [ic, t(name), () => runTool(id, curPdf).catch(fail)])], [V.name, [['search', t('find'), () => openFind(), 'Mod+F'], ['bookmark', t('bookmark_page'), () => toggleBookmark(), 'Mod+D'], ['square-pen', t('edit'), () => startEdit()], ['download', t('download'), () => saveOut()], ['share-2', t('share'), () => share()], ['printer', t('print'), () => printDoc(), 'Mod+P'], ['file-text', t('page_text'), () => pageTextDialog()], ['list-ordered', t('go_page'), () => goDialog()], ['moon', t('dark_pages'), () => { nightOver.dark = !(nightOver.dark ?? nightNow().dark); applyNight(); }], ['sun-moon', t('night_light'), () => { nightOver.warm = !(nightOver.warm ?? nightNow().warm); applyNight(); }], canFull ? ['maximize', t('full_screen'), toggleFull, 'F'] : null, ['info', t('properties'), () => info()]]]);
   const beforeUnload = (e) => { if (V.dirty) { e.preventDefault(); e.returnValue = ''; } };
   addEventListener('beforeunload', beforeUnload);
+  // a guest: the bar that invites to an account; signing in from it brings this PDF along, as it is now (SavOffice.guest).
+  // It is kept for the account before going to sign in: leaving the viewer then asks nothing.
+  const toAccount = (to) => () => { V.dirty = false; go(to); };
+  if (guest) window.SavOffice?.guest?.start?.({ app: 'SavPdfs', exportNow: async () => ({ blob: new Blob([await outBytes()], { type: 'application/pdf' }), name: fileName() }), signIn: toAccount('#/signin'), signUp: toAccount('#/signup'), dirty: () => V.dirty });
 
   // ------------------------------------------------------------- leaving
   // a PDF opened from the home for «Organise», «Edit» or «Sign» (tools.js)
@@ -1057,6 +1065,7 @@ export async function viewerScreen(root, id) {
   return async () => {
     if (V.dirty && !(await confirm(t('leave_q'), t('leave_t'), t('leave_anyway')))) return false;
     V.alive = false;
+    if (guest) window.SavOffice?.guest?.stop?.();
     clearTimeout(saveTimer); clearTimeout(hideTimer); clearInterval(nightTimer);
     if (V.file && !V.editing) api('pdf.update', { id: V.file.id, page: V.page }).catch(() => {});
     removeEventListener('keydown', onKey);

@@ -27,7 +27,7 @@
  */
 const IT = () => (document.documentElement.lang || navigator.language || 'en').startsWith('it');
 const T = {
-  title: ['Insert media', 'Inserisci media'], image: ['Picture', 'Immagine'], video: ['Video', 'Video'], device: ['From this device', 'Da questo dispositivo'],
+  title: ['Insert media', 'Inserisci media'], acct: ['What you keep in SavOffice is here with an account', 'Quello che tieni in SavOffice è qui con un account'], acct_t: ['As a guest you insert pictures and videos from this device.', 'Come ospite inserisci immagini e video da questo dispositivo.'], acct_btn: ['Why an account', 'Perché un account'], image: ['Picture', 'Immagine'], video: ['Video', 'Video'], device: ['From this device', 'Da questo dispositivo'],
   drop_i: ['Drop pictures here, or press to choose them', 'Trascina qui le immagini, o premi per sceglierle'], drop_v: ['Drop a video here, or press to choose it', 'Trascina qui un video, o premi per sceglierlo'],
   off: ['This does not answer now: try again in a moment.', 'Ora non risponde: riprova tra poco.'], wrong: ['It did not work: try again.', 'Non ha funzionato: riprova.'],
   no_video: ['Videos cannot be put here: choose a picture.', 'Qui non si possono mettere video: scegli un’immagine.'],
@@ -76,7 +76,12 @@ export function mediaDialog(o = {}) {
     if (vids.length) say(tx('no_video'));
   };
   // a tab is filled the first time it is seen: most of them ask the server, or another app of the suite, for a list
-  const lazy = (make) => {
+  // a guest (SavOffice.guest): the tabs that read the account (SavDrive and the other apps) say why they need one
+  const guest = !!SO?.guest?.on?.();
+  const acct = (name) => el('div', { class: 'so-media-tab' }, el('sav-empty-state', { heading: tx('acct'), description: tx('acct_t'), icon: 'so-m-drive' },
+    el('sav-button', { slot: 'actions', size: 'sm', appearance: 'outline', variant: 'neutral', onclick: () => { close(); SO.guest.need(name); } }, tx('acct_btn'))));
+  const lazy = (make, name) => {
+    if (guest) return acct(name);
     const box = el('div', { class: 'so-media-tab' }, el('sav-spinner'));
     new IntersectionObserver((es, io) => { if (!es.some((e) => e.isIntersecting)) return; io.disconnect(); Promise.resolve().then(make).then((n) => box.replaceChildren(...[n].flat().filter(Boolean))).catch((e) => { console.warn(e); box.replaceChildren(el('p', { class: 'so-media-note' }, tx('off'))); }); }).observe(box);
     return box;
@@ -94,7 +99,7 @@ export function mediaDialog(o = {}) {
   const tabs = [
     kinds.image ? tab('image', tx('image'), 'so-m-image', own('image')) : null,
     kinds.video ? tab('video', tx('video'), 'so-m-film', own('video')) : null,
-    SO?.drivePanel ? tab('drive', 'SavDrive', 'so-m-drive', lazy(() => SO.drivePanel({ kind: kinds.video ? (kinds.image ? 'media' : 'video') : 'image', multiple: !!o.multiple }, (files) => give(files, { from: 'savdrive' })))) : null,
+    SO?.drivePanel ? tab('drive', 'SavDrive', 'so-m-drive', lazy(() => SO.drivePanel({ kind: kinds.video ? (kinds.image ? 'media' : 'video') : 'image', multiple: !!o.multiple }, (files) => give(files, { from: 'savdrive' })), 'SavDrive')) : null,
     // what comes from SavDiagrams, SavWhiteboard and SavSpreadsheets keeps where it comes from (id, version): the app keeps it linked (links.js)
     kinds.image ? tab('diagrams', 'SavDiagrams', 'so-m-flow', lazy(async () => (await import(DIAGRAMS)).diagramsPanel((g) => give([png(g.blob, g.title, 'diagram')], { from: 'savdiagrams', id: g.id, v: g.v, title: g.title, width: g.width, height: g.height }), lang))) : null,
     kinds.image ? tab('boards', 'SavWhiteboard', 'so-m-board', lazy(async () => (await import(BOARDS)).boardsPanel((g) => give([png(g.blob, g.title, 'board')], { from: 'savwhiteboard', id: g.id, v: g.v, title: g.title, width: g.width, height: g.height }), lang))) : null,

@@ -4,6 +4,7 @@ export const VERSION = '1.1.4';
 export const CHANGES = [
   {
     v: '1.1.4', date: '2026-12-02', items: [
+      ['Use it without an account: search, browse and listen to podcasts as a guest (nothing is saved); the podcasts you follow during the visit come into your account when you sign in', 'Usalo senza account: cerca, sfoglia e ascolta i podcast come ospite (niente viene salvato); i podcast che segui durante la visita entrano nel tuo account quando accedi'],
       ['A private feed (its address carries a key or a password) is shown only to who follows it or wrote its address', 'Un feed privato (il suo indirizzo contiene una chiave o una password) è mostrato solo a chi lo segue o ne ha scritto l’indirizzo'],
       ['Sign-in: the failed attempts are no longer cleared by a successful one, and the links in the emails always lead to this site', 'Accesso: i tentativi falliti non vengono più azzerati da uno riuscito, e i link nelle email portano sempre a questo sito'],
     ],

@@ -2003,7 +2003,7 @@ savoffice-apps { display: inline-flex; }
  *   SavOffice.guest.stop()                      signed in, or another screen: the bar goes away
  *   SavOffice.guest.on() -> bool                the app is used as a guest now
  *   SavOffice.guest.need(what?) -> false        a feature that needs an account: the window (what: its name); returns false
- *   SavOffice.guest.claim(consumer)             after the sign-in: the document brought from the guest visit, given to
+ *   SavOffice.guest.claim(consumer, {quiet})    after the sign-in: the document brought from the guest visit, given to
  *     consumer({ files: [{ name, getFile }] }) as a file of the device (the app opens it, so it becomes one of the account)
  */
 (() => {
@@ -2018,7 +2018,7 @@ savoffice-apps { display: inline-flex; }
     need: ['{what} works with an account: free, the same for every app of SavOffice, with your files kept in SavDrive.', '{what} funziona con un account: gratuito, lo stesso per tutte le app di SavOffice, con i tuoi file conservati in SavDrive.'],
     need_any: ['This works with an account: free, the same for every app of SavOffice, with your files kept in SavDrive.', 'Questo funziona con un account: gratuito, lo stesso per tutte le app di SavOffice, con i tuoi file conservati in SavDrive.'],
     bring: ['What you have open now comes with you into the account.', 'Quello che hai aperto ora viene portato nel tuo account.'],
-    brought: ['The document of your guest visit is now in your account.', 'Il documento della visita da ospite ora è nel tuo account.'],
+    brought: ['What you had open as a guest is now in your account.', 'Quello che avevi aperto da ospite ora è nel tuo account.'],
     leave: ['As a guest the changes are not saved: download the file first if you want to keep it.', 'Come ospite le modifiche non vengono salvate: scarica prima il file se vuoi tenerlo.'],
   };
   const w = (k, v = {}) => W[k][it() ? 1 : 0].replace(/\{(\w+)\}/g, (m, x) => v[x] ?? m);
@@ -2077,7 +2077,7 @@ savoffice-apps { display: inline-flex; }
       on: () => !!cur,
       need,
       /** After the sign-in: the document of the guest visit to this app, given as a file of the device. */
-      claim(consumer) {
+      claim(consumer, o = {}) { // o.quiet: the app says it itself
         let x = null;
         try { x = JSON.parse(localStorage.getItem(KEY) || 'null'); } catch { /* none */ }
         const app = location.pathname.split('/').filter(Boolean)[0] || '';
@@ -2087,7 +2087,7 @@ savoffice-apps { display: inline-flex; }
           if (!f?.blob) return;
           const file = new File([f.blob], f.name || 'file', { type: f.blob.type || '' });
           consumer({ files: [{ kind: 'file', name: file.name, getFile: async () => file }] });
-          window.Sav?.toast?.(w('brought'), { variant: 'success', placement: 'bottom-start' });
+          if (!o.quiet) window.Sav?.toast?.(w('brought'), { variant: 'success', placement: 'bottom-start' });
         }).catch(() => {});
         return true;
       },

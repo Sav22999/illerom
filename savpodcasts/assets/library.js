@@ -8,23 +8,28 @@ import { S, api, keep } from './store.js';
 import { commands, go, prefs, setPrefs } from './account.js';
 import { frame, head } from './shell.js';
 import { epRow, podCard } from './eps.js';
+import { needAccount } from './guest.js';
 
-/** An OPML file from the device: its podcasts are followed. Returns how many were added. */
+/** The podcasts of an OPML text followed by the account; quiet: no message when nothing new was added. Returns how many. */
+export async function importOpmlText(text, quiet = false) {
+  const r = await api('pod.import', { opml: text });
+  S.subs = r.subs;
+  S.pending = r.added;
+  window.dispatchEvent(new CustomEvent('pod-subs'));
+  if (r.added || !quiet) toast(r.added ? t('imported', { n: r.added }) : t('imported_none'), 'success', { duration: 5000 });
+  if (r.added) { const { refresh } = await import('./home.js'); refresh(true).catch(() => {}); }
+  return r.added;
+}
+
+/** An OPML file from the device: its podcasts are followed. Returns how many were added. A guest: the window of the account. */
 export function importOpml() {
+  if (needAccount(t('import_opml'))) return Promise.resolve(0);
   return new Promise((done) => {
     const f = h('input', { type: 'file', accept: '.opml,.xml,text/x-opml,text/xml,application/xml' });
     f.addEventListener('change', async () => {
       const file = f.files[0];
       if (!file) return done(0);
-      try {
-        const r = await api('pod.import', { opml: await file.text() });
-        S.subs = r.subs;
-        S.pending = r.added;
-        window.dispatchEvent(new CustomEvent('pod-subs'));
-        toast(r.added ? t('imported', { n: r.added }) : t('imported_none'), 'success', { duration: 5000 });
-        if (r.added) { const { refresh } = await import('./home.js'); refresh(true).catch(() => {}); }
-        done(r.added);
-      } catch (e) { fail(e); done(0); }
+      try { done(await importOpmlText(await file.text())); } catch (e) { fail(e); done(0); }
     });
     f.click();
   });

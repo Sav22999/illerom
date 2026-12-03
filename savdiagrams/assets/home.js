@@ -1,9 +1,9 @@
 /** Home: the templates to start a new diagram, the diagrams of the account (grid or list, search, sort) and the trash. */
 import { btn, confirm, dialog, drop, empty, fail, h, icon, iconBtn, item, mobile, primary, put, ask, tile, toast } from './ui.js';
 import { getLang, t, when } from './i18n.js';
-import { S, api } from './store.js';
+import { S, api, guestId, guests } from './store.js';
 import { brand, commands, credit, go, prefs, setPrefs, userMenu } from './account.js';
-import { TEMPLATES, defaultSettings } from './model.js';
+import { TEMPLATES, cleanItems, cleanSettings, defaultSettings } from './model.js';
 import { diagramSVG } from './shapes.js';
 import { layoutTree } from './layout.js';
 import { ACCEPT, readDiagramFile, saveSavdia } from './files.js';
@@ -26,6 +26,12 @@ function preview(k) {
 }
 
 export async function create(settings, title = '', items = [], thumb = '') {
+  // without an account (SavOffice.guest): a diagram of this visit only, in memory while the page is open
+  if (!S.user) {
+    const id = guestId();
+    guests.set(id, { id, title: title || t('untitled'), settings: cleanSettings(settings), list: cleanItems(items) });
+    return go('#/d/' + id);
+  }
   const r = await api('dg.create', { title: title || t('untitled'), settings, items, thumb, lang: getLang() });
   S.diagrams.unshift({ ...r.diagram, list: undefined, settings: undefined });
   go('#/d/' + r.diagram.id);
@@ -38,11 +44,20 @@ export async function openFile(file) {
   toast(t('opened_file'), 'success');
 }
 
+/** «Use it without an account»: a new diagram (from a template too) or a file of the device, for this visit only (nothing is saved). */
+export function guestStart() {
+  dialog({ title: t('guest_title'), width: '28rem', body: [h('p', t('guest_text')), h('p.muted.small', t('guest_text2'))],
+    actions: [{ label: t('cancel') }, { label: t('open_file'), icon: 'file-up', run: () => { pickDiagramFile(); } }, { label: t('new_diagram'), icon: 'plus', primary: true, run: () => { setTimeout(() => newDiagram()); } }] });
+}
+const pickDiagramFile = () => { const f = h('input', { type: 'file', accept: ACCEPT }); f.addEventListener('change', () => f.files[0] && openFile(f.files[0]).catch(fail)); f.click(); };
+
 /**
  * From the sketch to the diagram: the boards of SavWhiteboard (same account, same session), one to pick; its shapes,
  * texts and arrows become a diagram (sketch.js). Resolves {title, items} or null.
  */
 export function pickBoard() {
+  // the boards are those of the account: a guest gets the window that says so (SavOffice.guest)
+  if (!S.user) { window.SavOffice?.guest?.need?.(t('from_board')); return Promise.resolve(null); }
   return new Promise((res) => {
     let out = null;
     const grid = h('div.bpick', h('sav-spinner'));
@@ -114,7 +129,7 @@ export function homeScreen(root, view = '') {
   search.addEventListener('input', () => { q = search.value.trim().toLowerCase(); draw(); });
   search.addEventListener('sav-clear', () => { q = ''; draw(); });
 
-  const pickFile = () => { const f = h('input', { type: 'file', accept: ACCEPT }); f.addEventListener('change', () => f.files[0] && openFile(f.files[0]).catch(fail)); f.click(); };
+  const pickFile = pickDiagramFile;
   const starts = h('sav-card.quick', { appearance: 'elevated' }, h('div.qhead', h('h2', t('start_with')), btn(t('all_templates'), { size: 'sm', appearance: 'ghost', 'icon-end': 'arrow-right', onclick: () => newDiagram() })),
     h('div.qrow', TEMPLATES.map(([k]) => tile(t('t_' + k), () => fromTpl(k).catch(fail), { class: 'tpl' }, preview(k), h('span.tname', t('t_' + k)))),
       tile(t('from_board'), () => fromBoardScreen().catch(fail), { class: 'tpl' }, h('div.paper.tplp.wbp', h('img', { src: '../savwhiteboard/icons/favicon.svg', alt: '', width: 40, height: 40 })), h('span.tname', t('from_board')))));

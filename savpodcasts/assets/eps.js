@@ -8,6 +8,7 @@ import { getLang, t, when } from './i18n.js';
 import { S, EPS, api, keep } from './store.js';
 import { clock, current, dropEpisode as dropFromPlayer, epChanged, isPlaying, play, position, settled } from './player.js';
 import { go } from './account.js';
+import { G, guestFollow, needAccount } from './guest.js';
 
 /** 3725 → "1 h 2 min", 2400 → "40 min", 40 → "40 s". */
 export function dur(s) {
@@ -40,7 +41,9 @@ export function cover(src, name, cls = '') {
 
 const queued = (id) => S.queue.some((e) => e.id === id);
 const queueChanged = () => window.dispatchEvent(new CustomEvent('pod-queue'));
+// a guest (no account): the queue, played, starred open the window that says an account is needed (guest.js)
 export async function queueAdd(ep, at) {
+  if (needAccount(t(at === 'next' ? 'play_next' : 'add_queue'))) return;
   const r = await api('pod.queue_add', { id: ep.id, at });
   S.queue = keep(r.queue);
   queueChanged();
@@ -48,12 +51,14 @@ export async function queueAdd(ep, at) {
   toast(t(at === 'next' ? 'added_next' : 'added_queue'), 'success', { duration: 2200 });
 }
 export async function queueRemove(ep) {
+  if (needAccount(t('remove_queue'))) return;
   const r = await api('pod.queue_remove', { id: ep.id });
   S.queue = keep(r.queue);
   queueChanged();
   epChanged(ep.id);
 }
 export async function mark(ep, done) {
+  if (needAccount(t(done ? 'mark_played' : 'mark_unplayed'))) return;
   await api('pod.mark', { ids: [ep.id], done });
   Object.assign(EPS.get(ep.id) || ep, { done, pos: 0 });
   Object.assign(ep, { done, pos: 0 });
@@ -61,6 +66,7 @@ export async function mark(ep, done) {
   epChanged(ep.id);
 }
 export async function star(ep, on) {
+  if (needAccount(t('star'))) return;
   await api('pod.star', { id: ep.id, on });
   Object.assign(EPS.get(ep.id) || ep, { starred: on });
   ep.starred = on;
@@ -71,6 +77,7 @@ export async function star(ep, on) {
  * the message. The home is told (pod-home) to draw itself again.
  */
 export async function forget(ep) {
+  if (needAccount(t('forget_ep'))) return;
   dropFromPlayer(ep.id);
   await settled();
   const r = await api('pod.forget', { id: ep.id });
@@ -95,6 +102,13 @@ export async function forget(ep) {
 
 /** Follow a podcast, or stop: the list of the podcasts followed comes back with the answer. */
 export async function follow(p, on) {
+  // a guest: followed in this visit only (in memory); after the sign-in the account follows it
+  if (!S.user) {
+    guestFollow(p, on);
+    window.dispatchEvent(new CustomEvent('pod-subs'));
+    toast(t(on ? 'guest_following' : 'unfollowed', { t: p.title }), on ? 'success' : 'neutral', { duration: on ? 5000 : 2500 });
+    return;
+  }
   const r = await api(on ? 'pod.subscribe' : 'pod.unsubscribe', { id: p.id });
   S.subs = r.subs;
   window.dispatchEvent(new CustomEvent('pod-subs'));
@@ -103,7 +117,12 @@ export async function follow(p, on) {
 /** A podcast of a catalogue (only its feed address): read now, then its page. */
 export async function openFeed(url, box) {
   box?.classList.add('busy');
-  try { const r = await api('pod.open', { url }); go('#/p/' + r.id); } finally { box?.classList.remove('busy'); }
+  try {
+    // a guest: the public route (GET); a private feed comes with its mark, kept in memory for its page
+    if (!S.user) { const r = await api('pub.open', undefined, { url }); if (r.k) G.keys.set(r.id, r.k); go('#/p/' + r.id); return; }
+    const r = await api('pod.open', { url });
+    go('#/p/' + r.id);
+  } finally { box?.classList.remove('busy'); }
 }
 export function download(ep) {
   const a = h('a', { href: ep.audio, target: '_blank', rel: 'noopener noreferrer', download: '' });
@@ -119,7 +138,7 @@ export const epMenu = (ep, o = {}) => () => [
   !queued(ep.id) && current()?.id !== ep.id ? ['list-plus', t('add_queue'), () => queueAdd(ep, 'last')] : null,
   '-',
   ep.done ? ['circle', t('mark_unplayed'), () => mark(ep, false)] : ['circle-check', t('mark_played'), () => mark(ep, true)],
-  !ep.done && (ep.pos > 0 || current()?.id === ep.id) ? ['x', t('forget_ep'), () => forget(ep)] : null,
+  S.user && !ep.done && (ep.pos > 0 || current()?.id === ep.id) ? ['x', t('forget_ep'), () => forget(ep)] : null,
   ['star', t(ep.starred ? 'unstar' : 'star'), () => star(ep, !ep.starred), { check: ep.starred }],
   '-',
   o.page !== false ? ['info', t('ep_page'), () => go('#/e/' + ep.id)] : null,

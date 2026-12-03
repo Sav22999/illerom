@@ -5537,3 +5537,26 @@ select.ctl {
     background: var(--fam);
     box-shadow: 0 2px 0 var(--fam-edge);
 }
+
+/* The other games (assets/games.js) and the Android app (assets/getapp.js) dressed as this app: Fredoka titles, chunky cards with their bottom edge and the red button that sinks when pressed */
+:root {
+    --ga-title-font: var(--display);
+    --ga-bg: var(--surface);
+    --ga-fg: var(--text);
+    --ga-muted: var(--muted);
+    --ga-line: var(--outline-variant);
+    --ga-border: 2px solid var(--card-border);
+    --ga-radius: var(--r-lg);
+    --ga-shadow: 0 4px 0 var(--card-edge), 0 14px 34px rgba(27, 27, 75, .14);
+    --ga-dialog-shadow: 0 5px 0 var(--card-edge), 0 24px 60px rgba(27, 27, 75, .3);
+    --ga-icon-radius: 16px;
+    --ga-cta-bg: var(--primary);
+    --ga-cta-fg: var(--on-primary);
+    --ga-cta-radius: var(--r-md);
+    --ga-cta-shadow: 0 4px 0 var(--primary-edge);
+    --ga-cta-weight: 700;
+    --ga-later-bg: var(--surface);
+    --ga-later-border: 2px solid var(--card-border);
+    --ga-later-shadow: 0 3px 0 var(--card-edge);
+    --ga-stars: var(--gold);
+}

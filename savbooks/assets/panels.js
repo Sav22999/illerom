@@ -268,7 +268,7 @@ export function imagesPanel(W) {
   const drop = h('sav-dropzone', { label: t('img_drop'), accept: 'image/*', multiple: true });
   drop.addEventListener('change', () => { const list = [...(drop.files || [])].filter((f) => f.type.startsWith('image/')); if (list.length) { W.addFiles(list); drop.clear?.(); } });
   // the pictures kept in SavDrive, next to the ones of the device
-  const fromDrive = window.SavOffice?.pickDrive ? h('sav-button', { icon: 'hard-drive', size: 'sm', appearance: 'outline', variant: 'neutral', class: 'imgdrive', onclick: async () => { const f = await window.SavOffice.pickDrive({ kind: 'image', multiple: true }); if (f.length) W.addFiles(f); } }, window.SavOffice.driveLabel()) : null;
+  const fromDrive = window.SavOffice?.pickDrive ? h('sav-button', { icon: 'hard-drive', size: 'sm', appearance: 'outline', variant: 'neutral', class: 'imgdrive', onclick: async () => { if (window.SavOffice.guest?.on?.()) return void window.SavOffice.guest.need(window.SavOffice.driveLabel()); /* a guest: SavDrive needs an account */ const f = await window.SavOffice.pickDrive({ kind: 'image', multiple: true }); if (f.length) W.addFiles(f); } }, window.SavOffice.driveLabel()) : null;
   if (!W.store.remote) return h('div', sec(t('img_upload'), drop, fromDrive), h('p.muted.hint', t('img_account')), h('p.muted.hint', t('img_note')));
   const at = (id, alt, credit) => W.act(() => W.ed.insertImage(id, alt, credit));
   return h('div', sec(t('img_upload'), drop, fromDrive), sec(t('img_search'), searchPictures(W, at)), sec(t('img_mine'), myPictures(W, (id) => at(id, '', ''))), h('p.muted.hint', t('img_note')));

@@ -5,7 +5,7 @@
  */
 'use strict';
 
-const CACHE = 'letterhop-2';
+const CACHE = 'letterhop-3';
 const FILES = ['./', 'engine.js', 'game.js', 'i18n.js', 'releases.js', 'style.css', '../gamekit/kit.js', '../gamekit/kit-i18n.js', '../gamekit/badges.js', '../gamekit/kit.css', '../identity/identity.js', '../identity/identity.css', 'manifest.webmanifest', 'icons/favicon.svg', 'icons/icon-192.png', 'fonts/fredoka-latin.woff2', 'fonts/fredoka-latin-ext.woff2', 'fonts/nunito-latin.woff2', 'fonts/nunito-latin-ext.woff2', 'words/en.json', 'words/it.json', 'words/es.json', 'words/fr.json', 'words/de.json'];
 
 self.addEventListener('install', event => {

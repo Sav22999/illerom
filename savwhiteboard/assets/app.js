@@ -2,7 +2,7 @@
 import { btn, empty, errText, fail, h, primary, put } from './ui.js';
 import { registerIcons } from './icons.js';
 import { getLang, setLang, t } from './i18n.js';
-import { S, api } from './store.js';
+import { S, api, isGuestId } from './store.js';
 import { commands, applyTheme, go, land, reset, setUser, unverified, verify } from './account.js';
 
 const root = document.getElementById('app');
@@ -39,8 +39,7 @@ async function boot() {
   if (S.user?.verified && next) { sessionStorage.removeItem('savwhiteboard-next'); if (/^(#\/?(signin|signup|welcome)?)?$/.test(location.hash)) history.replaceState(null, '', next); }
   addEventListener('hashchange', route);
   // a .savwhi opened from the files of the device (installed app): it becomes a new board
-  { const take = async (p) => { const f = p.files?.[0]; if (!f) return; S.pendingFile = await f.getFile(); if (S.user?.verified) { if (!S.boards.length && !S.wb) await start(); openPending(); } };
-    window.launchQueue?.setConsumer(take);
+  { window.launchQueue?.setConsumer(take);
     window.SavOffice?.fromDrive?.(take); // a file opened from SavDrive (?savdrive=<id>), given like a file of the device
   }
   // … or with the Android app: {name, data} in base64, once (opened when the boards are ready)
@@ -49,6 +48,11 @@ async function boot() {
   route();
   if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => {});
 }
+
+/** A .savwhi given like a file of the device (installed app, SavDrive, the board of a guest visit after the sign-in): a new board. */
+const take = async (p) => { const f = p.files?.[0]; if (!f) return; const file = await f.getFile();
+  if (!S.user) { const { openFile } = await import('./home.js'); return openFile(file).catch(fail); } // without an account: a board of a guest visit
+  S.pendingFile = file; if (S.user?.verified) { if (!S.boards.length && !S.wb) await start(); openPending(); } };
 
 async function openPending() {
   const f = S.pendingFile;
@@ -59,6 +63,8 @@ async function openPending() {
 }
 
 async function route() {
+  // signed in after a guest visit: the board that was open comes into the account (SavOffice.guest)
+  if (S.user?.verified) window.SavOffice?.guest?.claim?.(take);
   const [, a = '', b = ''] = location.hash.split('/'), n = ++turn;
   leave?.();
   leave = null;
@@ -71,6 +77,8 @@ async function route() {
     if (a === 'reset') return reset(root, b);
     if (a === 'changelog') { const { changelogScreen } = await import('./changelog.js'); return changelogScreen(root, 'SavWhiteboard'); }
     if (a === 'signin' || a === 'signup') { if (S.user) return go('#/'); leave = land(root, a); return; }
+    // a guest (no account, SavOffice.guest): the board of this visit, only in the memory of the page
+    if (a === 'b' && isGuestId(b) && !S.user) { const { boardScreen } = await import('./board.js'); const x = await boardScreen(root, b); if (n === turn) leave = x; else x?.(); return; }
     if (!S.user) { leave = land(root, a === 'welcome' || a === '' ? '' : 'signin'); return; }
     if (!S.user.verified) return unverified(root);
     if (!S.wb) await start();
@@ -83,6 +91,8 @@ async function route() {
     if (n !== turn) return;
     if (!e.code) console.error(e);
     document.body.classList.remove('onboard');
+    // a board of a guest visit after a reload: it was never saved
+    if (e.code === 'guest_gone') return void put(root, h('div.wait', empty('cloud-off', t('guest_gone'), t('guest_gone_t'), h('div.prow', primary(t('guest_new'), { icon: 'plus', onclick: () => import('./home.js').then((m) => m.newBoard()).catch(fail) }), btn(t('l_cta'), { href: '#/signup' }), btn(t('home'), { appearance: 'ghost', href: '#/' })))));
     put(root, h('div.wait', empty('whiteboard', errText(e), '', h('div.prow', primary(t('home'), { href: '#/' }), btn(t('retry'), { onclick: () => route() })))));
   }
 }

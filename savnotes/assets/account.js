@@ -1,5 +1,5 @@
 /** Accounts (the same of SavSchedules and SavCalendar: one account, one session for all): preferences, signing in, the first page. */
-import { btn, confirm, dialog, drop, errText, fail, h, icon, primary, put, segmented, select, toast, toggle, face, empty, K } from './ui.js';
+import { btn, confirm, dialog, drop, errText, fail, h, icon, mobile, primary, put, segmented, select, toast, toggle, face, empty, K } from './ui.js';
 import { getLang, setLang, t } from './i18n.js';
 import { S, api } from './store.js';
 import { heroDeck } from './hero.js';
@@ -44,6 +44,8 @@ export const langSwitch = () => { const c = h('sav-language-choice', { 'sheet-on
 export const langButton = () => btn(h('span.lbl', getLang() === 'it' ? 'English' : 'Italiano'), { icon: 'languages', label: getLang() === 'it' ? 'English' : 'Italiano', class: 'langb', appearance: 'ghost', size: 'sm', onclick: () => useLang(getLang() === 'it' ? 'en' : 'it') });
 export const credit = () => h('footer.credit', h('a', { href: 'privacy.html' }, 'Privacy'), h('a', { href: 'terms.html' }, t('terms_c')), h('a', { href: 'https://www.illerom.eu/', rel: 'noopener' }, 'Illerom'), h('span', getLang() === 'it' ? 'di ' : 'by ', h('a.sig', { href: 'https://www.saveriomorelli.com', rel: 'noopener' }, 'Saverio Morelli')), h('a.vlink', { href: '#/changelog', title: t('changelog') }, 'v' + VERSION), h('span.grow'), langSwitch());
 export function userMenu() {
+  // a guest (SavOffice.guest): the apps of SavOffice and «Sign in» in place of the account
+  if (!S.user) return h('div.umenu', appsButton(), mobile() ? null : btn(t('sign_in'), { size: 'sm', appearance: 'outline', variant: 'neutral', href: '#/signin' }));
   const u = S.user, av = face(u.name, null, 36);
   // the picture of SavAccount, once it has really loaded (a service disconnected there keeps the initials)
   if (u.picture) { const im = new Image(); im.onload = () => av.setAttribute('image', u.picture); im.src = u.picture; }
@@ -173,7 +175,7 @@ export function land(root, mode, note) {
   const feat = (ic, k) => h('div.feat', icon(ic), h('h3', t(k)), h('p', t(k + '_t')));
   const step = (n, k) => h('li', h('span.num', String(n)), h('div', h('strong', t(k)), h('span.muted', t(k + '_t'))));
   put(root, h('div.landing', top(btn(t('sign_in'), { appearance: 'outline', href: '#/signin' })),
-    h('main.lmain', h('section.hero', h('div.hero-t', h('span.kicker', icon('grip'), ' ', t('land_kicker')), h('h1', t('land_title')), h('p', t('land_text')), h('div.prow', primary(t('l_cta'), { size: 'lg', href: '#/signup' }), btn(t('sign_in'), { size: 'lg', appearance: 'ghost', href: '#/signin' })), h('small', t('l_small'))), stage),
+    h('main.lmain', h('section.hero', h('div.hero-t', h('span.kicker', icon('grip'), ' ', t('land_kicker')), h('h1', t('land_title')), h('p', t('land_text')), h('div.prow', primary(t('l_cta'), { size: 'lg', href: '#/signup' }), btn(t('sign_in'), { size: 'lg', appearance: 'ghost', href: '#/signin' })), h('small', t('l_small')), h('div.lguest', btn(t('guest_try'), { size: 'sm', appearance: 'outline', variant: 'neutral', icon: 'user', onclick: () => import('./home.js').then((m) => m.guestStart()).catch(fail) }), h('small.muted', t('guest_try_t')))), stage),
       h('section.feats', feat('notebook', 'ft_books'), feat('pen', 'ft_ink'), feat('grid-3x3', 'ft_paper'), feat('keyboard', 'ft_type'), feat('file-down', 'ft_files'), feat('shield', 'ft_free')),
       h('section.how', h('h2', t('how_title')), h('ol.steps', step(1, 'how_1'), step(2, 'how_2'), step(3, 'how_3')))), credit()));
   return heroDeck(stage, cards);

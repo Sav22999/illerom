@@ -221,6 +221,7 @@ export class Deck extends EventTarget {
 
     /** Unsent changes survive a closed page or a lost connection. */
     keep() {
+        if (this.local) return; // a presentation of this browser (or of a guest) has nothing to send
         try {
             const all = [...this.inflight, ...this.pending];
             if (all.length) localStorage.setItem('sp-pending-' + this.uid, JSON.stringify(all)); else localStorage.removeItem('sp-pending-' + this.uid);
@@ -287,16 +288,19 @@ export class Deck extends EventTarget {
         }
     }
 
-    /** A presentation of this browser: written to IndexedDB a moment after the last change. */
+    /** A presentation of this browser: written to IndexedDB a moment after the last change. A guest's one (no account,
+     *  SavOffice.guest) is never written: only its copy in memory follows, so it is still there going back to it in the app. */
     saveLocal(now) {
         clearTimeout(this.localT);
-        const go = () => import('./local.js').then(({local}) => local.save({id: this.local, title: this.title, meta: this.meta, created: this.created, slides: this.order().map((s) => ({sid: s.sid, pos: s.pos, d: s.d}))})).catch(() => this.emit('refused', 'local_full'));
+        const rec = () => ({id: this.local, title: this.title, meta: this.meta, created: this.created, slides: this.order().map((s) => ({sid: s.sid, pos: s.pos, d: s.d}))});
+        if (this.guest) return import('./local.js').then(({guest}) => { guest.decks.set(this.local, {...structuredClone(rec()), guest: true, updated: new Date().toISOString()}); });
+        const go = () => import('./local.js').then(({local}) => local.save(rec())).catch(() => this.emit('refused', 'local_full'));
         if (now) return go();
         this.localT = setTimeout(go, 300);
     }
 
     async sync() {
-        if (this.local) { this.pending = []; this.inflight = []; this.saveLocal(); this.emit('status'); return; }
+        if (this.local) { if (this.guest && this.pending.length) this.changed = true; this.pending = []; this.inflight = []; if (!this.guest) this.saveLocal(); this.emit('status'); return; }
         if (!state.csrf && state.user) { try { const m = await api('auth.me'); if (m.user) state.csrf = m.csrf; } catch { /* the call below fails too, and is tried again */ } }
         if (this.busy) {
             this.again = true;

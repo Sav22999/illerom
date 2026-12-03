@@ -4287,3 +4287,35 @@ body.chat-open .chat-backdrop {
 :root[data-theme="light"] {
     --line: rgba(20, 50, 35, 0.18);
 }
+
+/* The other games (assets/games.js) and the Android app (assets/getapp.js) dressed as this game: round pills like the language buttons, cards and the green button of the lobby */
+:root {
+    --ilg-bg: var(--bg-card);
+    --ilg-pop: var(--bg-card);
+    --ilg-fg: var(--text);
+    --ilg-muted: var(--text-muted);
+    --ilg-line: var(--border);
+    --ilg-hover: var(--bg-card-hover);
+    --ilg-cur: color-mix(in srgb, var(--accent) 14%, transparent);
+    --ilg-accent: var(--accent);
+    --ilg-mark: var(--accent);
+    --ilg-btn-border: 1px solid var(--border);
+    --ilg-btn-shadow: none;
+    --ilg-btn-shadow-hover: 0 4px 14px rgba(0, 0, 0, .1);
+    --ilg-btn-weight: 800;
+    --ilg-btn-h: 34px;
+    --ilg-btn-blur: none;
+    --ilg-pop-radius: 20px;
+    --ilg-pop-shadow: var(--shadow), 0 0 0 1px var(--border);
+    --ilg-tile-radius: 12px;
+    --ga-bg: var(--bg-card);
+    --ga-fg: var(--text);
+    --ga-muted: var(--text-muted);
+    --ga-line: var(--border);
+    --ga-radius: 16px;
+    --ga-dialog-radius: 22px;
+    --ga-shadow: var(--shadow), 0 0 0 1px var(--border);
+    --ga-cta-bg: var(--accent);
+    --ga-cta-radius: 12px;
+    --ga-cta-weight: 800;
+}

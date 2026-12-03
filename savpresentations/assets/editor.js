@@ -24,11 +24,21 @@ import { plain, textToHtml, fragment, serialize, okLink } from './richtext.js';
 export async function deckScreen(app, deckId, q) {
   document.body.classList.add('ed');
   app.append(h('div.center', h('sav-spinner', { style: 'font-size:2rem' })));
-  let data;
-  const localId = q.get('l') || '';
+  let data, x = null;
+  // ?g=: a presentation of a guest (no account, SavOffice.guest): like one of this browser, but only in memory (local.js)
+  const guestId = q.get('g') || '', localId = q.get('l') || guestId;
   state.local = localId;
-  if (localId) { // a presentation of this browser
-    const L = await import('./local.js'), x = await L.local.get(localId);
+  if (guestId) {
+    const L = await import('./local.js');
+    x = !state.user && L.guest.decks.get(guestId);
+    // after a reload (or once signed in) it is gone: it was never saved
+    if (!x) { state.local = ''; app.replaceChildren(h('header.htop', brand(), h('div.spacer')), h('div.center', h('sav-empty-state', { heading: t('guest_gone'), text: t('guest_gone_t'), icon: 'cloud-off' }, h('div.prow', !state.user && btn(t('guest_new'), () => import('./home.js').then((m) => m.guestStart()), { icon: 'plus' }), !state.user && btn(t('l_cta'), () => go('?signin=register'), { appearance: 'outline' }), btn(t('home'), () => go('./'), { appearance: 'ghost', variant: 'neutral' }))))); return; }
+    L.guest.on = true; // its new pictures stay in memory too
+    x = structuredClone(x);
+    data = { deck: { uid: 'l' + x.id, title: x.title, meta: x.meta, seq: 0, slides: x.slides, status: 'active', access: 'private', perms: {}, ruled: [] }, role: 'owner' };
+  } else if (localId) { // a presentation of this browser
+    const L = await import('./local.js');
+    x = await L.local.get(localId);
     if (!x) { app.replaceChildren(h('header.htop', brand(), h('div.spacer')), h('div.center', h('sav-empty-state', { heading: t('cant_open'), text: t('local_missing'), icon: 'hard-drive' }, btn(t('on_device'), () => go('?p=local'))))); return; }
     await L.loadUrls(L.mediaOf(x));
     data = { deck: { uid: 'l' + x.id, title: x.title, meta: x.meta, seq: 0, slides: x.slides, status: 'active', access: 'private', perms: {}, ruled: [] }, role: 'owner' };
@@ -44,7 +54,10 @@ export async function deckScreen(app, deckId, q) {
   app.textContent = '';
   const deck = new Deck(data.deck, data.role);
   deck.local = localId;
-  if (localId) deck.created = (await (await import('./local.js')).local.get(localId)).created;
+  deck.guest = !!guestId;
+  if (localId) deck.created = x.created;
+  /** As a guest: the window that says an account is needed (the presentation comes with it: SavOffice.guest). */
+  const needAccount = (what) => window.SavOffice?.guest?.need?.(what);
   const ed = { deck, user: state.user, sel: new Set(), sid: deck.order()[0]?.sid || '', tab: '', editing: null, closeText() {}, root: app, editor: deck.canWrite, get edit() { return deck.canEditPage(this.sid); }, simple: userSetting('simple', false), relayout: false };
   ed.ctx = context(deck.meta);
   document.title = deck.title + ' – SavPresentations';
@@ -60,11 +73,11 @@ export async function deckScreen(app, deckId, q) {
   zoomEl.addEventListener('change', (e) => { if (!zoomSet) stage.setZoom((e.detail?.value ?? zoomEl.value) / 100); });
   ed.onZoom = (v) => { zoomSet = true; zoomEl.value = v; zoomSet = false; };
   const menu = h('sav-dropdown', { placement: 'bottom-end', 'sheet-on-mobile': true, label: deck.title }, h('sav-button', { slot: 'trigger', icon: 'ellipsis-vertical', appearance: 'ghost', variant: 'neutral', square: true, label: t('more') }));
-  const fillMenu = () => { const e = deck.canEdit; menu.querySelectorAll(':not([slot="trigger"])').forEach((x) => { if (x.parentElement === menu) x.remove(); }); menu.append(...[mobile() && ed.editor && item('undo', 'undo-2', t('undo')), mobile() && ed.editor && item('redo', 'redo-2', t('redo')), mobile() && item('present', 'play', t('present')), (deck.canEdit || deck.meta.opts?.download !== false) && window.SavOffice?.driveItem?.(mobile()) && item('drive', 'cloud-upload', window.SavOffice.driveItem(mobile()).label), mobile() && h('sav-divider'), e && item('options', 'settings', t('deck_options')), e && !deck.limited && !deck.local && item('vers', 'history', t('versions')), e && h('sav-divider'), item('over', 'layout-grid', t('overview')), item('find', 'search', t('find_replace')), e && item('text', 'file-text', t('add_from_text')), e && item('credits', 'copyright', t('credits_slide')), h('sav-divider'), (e || deck.meta.opts.download !== false) && item('dl', 'download', t('download')), !deck.local && state.user && (e || deck.meta.opts.copy !== false) && item('copy', 'copy', t('make_copy')), !deck.local && item('link', 'link', t('copy_link')), deck.local && state.user && item('upload', 'cloud-upload', t('move_to_account')), h('sav-divider'), ed.editor && item('mode', 'arrow-left-right', t('mode_change')), !mobile() && item('tools', 'settings-2', window.SavOffice?.bars ? window.SavOffice.bars.menuLabel() : t('toolbar_edit')), !mobile() && ed.editor && window.SavOffice?.bars?.modeItem && item('bars', 'so-rb', window.SavOffice.bars.modeItem().label), item('keys', 'keyboard', t('shortcuts')), deck.role !== 'owner' && item('report', 'flag', t('report'), { variant: 'danger' })].filter(Boolean)); };
+  const fillMenu = () => { const e = deck.canEdit; menu.querySelectorAll(':not([slot="trigger"])').forEach((x) => { if (x.parentElement === menu) x.remove(); }); menu.append(...[mobile() && ed.editor && item('undo', 'undo-2', t('undo')), mobile() && ed.editor && item('redo', 'redo-2', t('redo')), mobile() && item('present', 'play', t('present')), (deck.canEdit || deck.meta.opts?.download !== false) && window.SavOffice?.driveItem?.(mobile()) && item('drive', 'cloud-upload', window.SavOffice.driveItem(mobile()).label), mobile() && h('sav-divider'), e && item('options', 'settings', t('deck_options')), e && !deck.limited && !deck.local && item('vers', 'history', t('versions')), e && h('sav-divider'), item('over', 'layout-grid', t('overview')), item('find', 'search', t('find_replace')), e && item('text', 'file-text', t('add_from_text')), e && item('credits', 'copyright', t('credits_slide')), h('sav-divider'), (e || deck.meta.opts.download !== false) && item('dl', 'download', t('download')), !deck.local && state.user && (e || deck.meta.opts.copy !== false) && item('copy', 'copy', t('make_copy')), !deck.local && item('link', 'link', t('copy_link')), deck.local && state.user && item('upload', 'cloud-upload', t('move_to_account')), deck.guest && item('upload', 'cloud-upload', t('guest_save')), h('sav-divider'), ed.editor && item('mode', 'arrow-left-right', t('mode_change')), !mobile() && item('tools', 'settings-2', window.SavOffice?.bars ? window.SavOffice.bars.menuLabel() : t('toolbar_edit')), !mobile() && ed.editor && window.SavOffice?.bars?.modeItem && item('bars', 'so-rb', window.SavOffice.bars.modeItem().label), item('keys', 'keyboard', t('shortcuts')), deck.role !== 'owner' && item('report', 'flag', t('report'), { variant: 'danger' })].filter(Boolean)); };
   fillMenu();
   ed.options = () => dialog(t('deck_options'), optionsBody(ed), [[t('done'), true]], { width: '40rem' });
   ed.download = () => downloadMenu(ed);
-  ed.share = () => shareDialog(deck.uid, deck.title, ed); // also from the palette (⌘J)
+  ed.share = () => (deck.guest ? needAccount(t('share')) : shareDialog(deck.uid, deck.title, ed)); // also from the palette (⌘J)
   ed.copyLink = () => copyText(deckUrl(deck.uid));
   // SavDrive: the cloud next to the grid of the apps saves this presentation into the drive (../assets/savoffice/savoffice.js)
   if (deck.canEdit || deck.meta.opts?.download !== false) window.SavOffice?.exporter?.({ key: localId ? 'l' + localId : deckId, make: async () => ({ blob: await (await import('./files.js')).makeSavpre(ed.deck), name: fileName(ed.deck.title, 'savpre') }) });
@@ -82,11 +95,11 @@ export async function deckScreen(app, deckId, q) {
         case 'text': return void ed.fromText();
         case 'vers': return void ed.versions();
         case 'tools': return void toolsDialog();
-        case 'upload': { const { moveToAccount } = await import('./home.js'); await deck.saveLocal(true); const r = await moveToAccount(deck.local); if (r) go('?d=' + r); return; }
+        case 'upload': { if (deck.guest) return void needAccount(t('guest_save')); const { moveToAccount } = await import('./home.js'); await deck.saveLocal(true); const r = await moveToAccount(deck.local); if (r) go('?d=' + r); return; }
         case 'dl': return void downloadMenu(ed);
-        case 'copy': { const r = await api('deck.duplicate', { d: deck.uid, title: t('copy_of', { title: deck.title }) }); return go('?d=' + r.uid); }
+        case 'copy': { if (deck.guest) return void needAccount(t('make_copy')); const r = await api('deck.duplicate', { d: deck.uid, title: t('copy_of', { title: deck.title }) }); return go('?d=' + r.uid); }
         case 'credits': return ed.creditsSlide();
-        case 'link': return copyText(deckUrl(deck.uid));
+        case 'link': if (deck.guest) return void needAccount(t('copy_link')); return copyText(deckUrl(deck.uid));
         case 'keys': return void shortcuts();
         case 'bars': return void window.SavOffice?.bars?.modeItem?.().run();
         case 'report': return void reportDialog(deck.uid);
@@ -156,12 +169,12 @@ export async function deckScreen(app, deckId, q) {
   const presentM = h('sav-dropdown', { 'sheet-on-mobile': true, placement: 'bottom-end' }, h('sav-button.presentm', { slot: 'trigger', icon: 'chevron-down', label: t('more'), square: true }), item('here', 'play', t('present_here'), { kbd: '⇧F5' }), item('start', 'play', t('present_start'), { kbd: 'F5' }), !isApp && h('sav-divider'), !isApp && item('view', 'presentation', t('present_speaker')));
   presentM.addEventListener('sav-select', (e) => ({ here: () => show(ed.sid), start: () => show(deck.order()[0]?.sid), view: () => show(ed.sid, { presenter: true }) })[e.detail.value]());
   const paletteB = iconBtn('command', t('palette_l') + ' · ' + (isMac ? '⌘J' : 'Ctrl+J'), () => ed.palette());
-  const shareB = h('sav-button.shareb', { icon: 'user-plus', appearance: 'soft', square: mobile() || null, label: t('share'), onclick: () => shareDialog(deck.uid, deck.title, ed) }, mobile() ? null : h('span.insl', t('share')));
+  const shareB = h('sav-button.shareb', { icon: 'user-plus', appearance: 'soft', square: mobile() || null, label: t('share'), onclick: () => ed.share() }, mobile() ? null : h('span.insl', t('share')));
   // the pieces of the bars that each person may show or not, and in what order (⋮ → Customise the bars, kept with the account)
   const homeA = h('a.ehome', { href: './', 'data-go': true, title: t('home'), 'aria-label': t('home') }, logo(30)), etitle = h('div.etitle', title, status), presentG = h('sav-button-group.pgroup', present, presentM);
   // on the right, always: ⋮, the apps of SavOffice and the account (signed out too: the apps, then Sign in)
-  const accountEl = state.user ? userMenu() : !mobile() && (h('span.umenu', h('savoffice-apps', { current: 'savpresentations' }), btn(t('sign_in'), () => { sessionStorage.setItem('sp-back', location.pathname + location.search); go('?signin=login'); }, { appearance: 'outline', variant: 'neutral' })));
-  const T2 = { undo: ed.editor && undoB, redo: ed.editor && redoB, people, share: !deck.local && (deck.role === 'owner' || deck.role === 'editor') && shareB, download: !mobile() && (deck.canEdit || deck.meta.opts.download !== false) && iconBtn('download', t('download'), () => downloadMenu(ed)), palette: !mobile() && paletteB };
+  const accountEl = state.user ? userMenu() : !mobile() && (h('span.umenu', h('savoffice-apps', { current: 'savpresentations' }), btn(t('sign_in'), () => { if (deck.guest) return void needAccount(t('guest_save')); /* the presentation comes along (SavOffice.guest) */ sessionStorage.setItem('sp-back', location.pathname + location.search); go('?signin=login'); }, { appearance: 'outline', variant: 'neutral' })));
+  const T2 = { undo: ed.editor && undoB, redo: ed.editor && redoB, people, share: (deck.guest || (!deck.local && (deck.role === 'owner' || deck.role === 'editor'))) && shareB /* a guest: it says an account is needed */, download: !mobile() && (deck.canEdit || deck.meta.opts.download !== false) && iconBtn('download', t('download'), () => downloadMenu(ed)), palette: !mobile() && paletteB };
   T2.insbar = ins; T2.present = presentG;
   const TITLE_ITEMS = () => [['undo', 'undo-2', t('undo')], ['redo', 'redo-2', t('redo')], ['insbar', 'square-plus', t('bar_insbar')], ['people', 'users', t('bar_people')], ['share', 'user-plus', t('share')], ['present', 'play', t('present'), { lock: true }], ['download', 'download', t('download')], ['palette', 'command', t('palette_l')]].filter(([k]) => T2[k]);
   const TITLE_DEF = ['undo', 'redo', 'insbar', '~', 'people', 'share', 'present', 'download', 'palette'];
@@ -558,7 +571,7 @@ export async function deckScreen(app, deckId, q) {
     buttons();
   });
   const buttons = () => { undoB.firstChild.disabled = !deck.undoStack.length; redoB.firstChild.disabled = !deck.redoStack.length; };
-  const setStatus = () => { const off = deck.failed, s = !ed.editor ? t('view_only') : deck.local ? t('saved_here') : off ? t('offline_saved') : deck.saved ? t('saved_all') : t('saving'); status.replaceChildren(icon(!ed.editor ? 'eye' : off ? 'cloud-off' : deck.saved ? 'cloud-check' : 'refresh-cw'), h('span', s)); status.classList.toggle('off', !!off); };
+  const setStatus = () => { if (deck.guest) { status.replaceChildren(icon('cloud-off'), h('span', t('guest_note'))); status.title = t('guest_text2'); return; } const off = deck.failed, s = !ed.editor ? t('view_only') : deck.local ? t('saved_here') : off ? t('offline_saved') : deck.saved ? t('saved_all') : t('saving'); status.replaceChildren(icon(!ed.editor ? 'eye' : off ? 'cloud-off' : deck.saved ? 'cloud-check' : 'refresh-cw'), h('span', s)); status.classList.toggle('off', !!off); };
   deck.addEventListener('status', setStatus);
   deck.addEventListener('people', () => { drawPeople(); markStrip(); stage.overlayNow(); drawBanner(); });
   deck.addEventListener('comments', () => marks.load('comments'));
@@ -592,6 +605,7 @@ export async function deckScreen(app, deckId, q) {
     if (!ed.editor) return;
     if (m && k === 'z') return act(() => (e.shiftKey ? deck.redo() : deck.undo()));
     if (m && k === 'y') return act(() => deck.redo());
+    if (m && k === 's' && deck.guest) return act(() => needAccount(t('guest_save'))); // as a guest nothing is saved: download it, or an account
     if (m && k === 'k' && ed.sel.size === 1) return act(() => ed.linkDialog());
     if (m && k === 'd') return act(() => (ed.sel.size ? ed.duplicateSel() : ed.duplicateSlide()));
     if (m && k === 'g') return act(() => (e.shiftKey ? ed.ungroup() : ed.group()));
@@ -730,6 +744,9 @@ export async function deckScreen(app, deckId, q) {
   if (q.get('comments')) setTab('comments'); else if (q.get('notes')) setTab('notes'); else if (ed.editor && !mobile()) setTab(ed.simple ? 'grid' : deck.slides.size ? 'elements' : 'layouts');
   deck.state = { s: ed.sid };
   deck.start();
+  // a guest: the bar that invites to an account; signing in from it brings this presentation along (SavOffice.guest)
+  if (deck.guest) window.SavOffice?.guest?.start?.({ app: 'SavPresentations', exportNow: async () => ({ blob: await (await import('./files.js')).makeSavpre(ed.deck), name: fileName(ed.deck.title, 'savpre') }), signIn: () => go('?signin=login'), signUp: () => go('?signin=register'), dirty: () => !!deck.changed });
+  if (deck.guest) fillMenu(); // «Save in SavDrive» shows for a guest too: pressed, it says an account is needed
   // ---- objects of other apps linked to them (../../assets/savoffice/links.js): pictures of a diagram, a board or a chart,
   // tables and charts of a spreadsheet. When the deck opens and when its window comes back, what changed there is drawn
   // again here and saved (not a step of «Undo»); what cannot be reached keeps its picture. PDF and print are static.
@@ -821,5 +838,5 @@ export async function deckScreen(app, deckId, q) {
   if (rb) { const relay = () => { if (!ins.isConnected) return removeEventListener('savoffice-bars-mode', relay); drawTools(); }; addEventListener('savoffice-bars-mode', relay); }
   // for automatic checks and the console
   window.__sp = ed;
-  return { leave: () => { stopLinks?.(); rb?.remove(); ownShortcuts(null); window.SavOffice?.exporter?.(null); ed.closeText(); saveNotes(); running?.close(); dropFeatures(); stage.leave(); deck.stop(); removeEventListener('keydown', onKey); removeEventListener('copy', onCopy); removeEventListener('cut', onCopy); removeEventListener('paste', onPaste); removeEventListener('dragover', onDragOver); removeEventListener('dragleave', onDragLeave); removeEventListener('drop', onDrop); removeEventListener('resize', onResize); app.className = ''; $$('.ctxm,.ftb').forEach((x) => x.remove()); delete window.__sp; } };
+  return { leave: () => { if (deck.guest) { window.SavOffice?.guest?.stop?.(); import('./local.js').then((L) => { L.guest.on = false; }); } stopLinks?.(); rb?.remove(); ownShortcuts(null); window.SavOffice?.exporter?.(null); ed.closeText(); saveNotes(); running?.close(); dropFeatures(); stage.leave(); deck.stop(); removeEventListener('keydown', onKey); removeEventListener('copy', onCopy); removeEventListener('cut', onCopy); removeEventListener('paste', onPaste); removeEventListener('dragover', onDragOver); removeEventListener('dragleave', onDragLeave); removeEventListener('drop', onDrop); removeEventListener('resize', onResize); app.className = ''; $$('.ctxm,.ftb').forEach((x) => x.remove()); delete window.__sp; } };
 }

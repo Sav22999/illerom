@@ -4,7 +4,8 @@
  */
 import { btn, drop, h, icon, primary, put } from './ui.js';
 import { t } from './i18n.js';
-import { EPS, api, keep } from './store.js';
+import { EPS, S, api, keep, pod } from './store.js';
+import { G } from './guest.js';
 import { commands } from './account.js';
 import { frame } from './shell.js';
 import { cover, day, dur, epMenu, follow } from './eps.js';
@@ -31,8 +32,10 @@ function times(frag, ep) {
 export async function episodeScreen(root, id) {
   const body = h('div.epb', h('div.wait', h('sav-spinner')));
   frame(root, 'ep', body);
-  const r = await api('pod.episode', undefined, { id });
+  // a guest: the public route, with the mark of its feed when it is private (known from the podcast page of this visit)
+  const r = await api(pod('episode'), undefined, { id, k: S.user ? undefined : G.keys.get(EPS.get(+id)?.feed) });
   const p = r.podcast;
+  if (!S.user) p.sub = G.subs.some((x) => x.id === p.id); // followed in this visit
   const ep = keep([{ ...r.episode, podcast: r.episode.podcast || { id: p.id, title: p.title } }])[0];
   ep.descr = r.episode.descr;
   document.title = ep.title + ' – SavPodcasts';

@@ -10,6 +10,7 @@ import { getLang, setLang, t } from './i18n.js';
 import { S, api, keep } from './store.js';
 import { commands, applyTheme, go, land, reset, setUser, unverified, verify } from './account.js';
 import { initPlayer } from './player.js';
+import { G, guestOpml, guestStart, guestStop, needAccount } from './guest.js';
 
 const root = document.getElementById('app');
 let leave = null, turn = 0;
@@ -24,6 +25,34 @@ async function start() {
   S.pending = r.pending || 0;
   applyTheme();
   initPlayer().catch(() => {});
+}
+
+/** An OPML brought from a guest visit (SavOffice.guest.claim gives it as a file of the device): followed by the account. */
+const takeOpml = async (p) => { const { importOpmlText } = await import('./library.js'); for (const f of p.files || []) await importOpmlText(await (await f.getFile()).text(), true).catch(() => {}); };
+
+/**
+ * Signed in after a guest visit: the podcasts followed in it are followed by the account now. The OPML kept by
+ * SavOffice.guest (signing in from its bar or window, also after a reload) comes first; else the list still in memory.
+ */
+function bringGuest() {
+  guestStop();
+  const list = G.subs;
+  G.on = false; G.subs = []; G.keys.clear();
+  const waiting = window.SavOffice?.guest?.claim?.(takeOpml, { quiet: true }); // it says how many podcasts came itself
+  if (!waiting && list.some((p) => p.url)) import('./library.js').then((l) => l.importOpmlText(guestOpml(list), true)).catch(() => {});
+}
+
+/** The screens of a guest: Discover, an author or a category, a podcast, an episode; the rest needs an account. */
+async function guestRoute(a, b) {
+  guestStart();
+  if (a === 'p' && b) { const { podcastScreen } = await import('./podcast.js'); return await podcastScreen(root, b); }
+  if (a === 'e' && b) { const { episodeScreen } = await import('./episode.js'); return await episodeScreen(root, b); }
+  if ((a === 'author' || a === 'category') && b) { const { browseScreen } = await import('./discover.js'); return browseScreen(root, a, b); }
+  const blocked = { library: 'nav_library', queue: 'nav_queue', settings: 'settings' }[a];
+  if (blocked) history.replaceState(null, '', '#/discover');
+  const { discoverScreen } = await import('./discover.js');
+  discoverScreen(root, a === 'discover' ? b : '');
+  if (blocked) needAccount(t(blocked));
 }
 
 async function boot() {
@@ -63,11 +92,14 @@ async function route() {
     if (a === 'verify') return verify(root, b);
     if (a === 'reset') return reset(root, b);
     if (a === 'changelog') { const { changelogScreen } = await import('./changelog.js'); return changelogScreen(root, 'SavPodcasts'); }
-    if (a === 'signin' || a === 'signup') { if (S.user) return go('#/'); leave = land(root, a); return; }
-    if (!S.user) { leave = land(root, a === 'welcome' || a === '' ? '' : 'signin'); return; }
+    if (a === 'signin' || a === 'signup') { if (S.user) return go('#/'); guestStop(); leave = land(root, a); return; }
+    // without an account: the first page, or the app as a guest once «Use it without an account» was pressed
+    if (!S.user && G.on && a !== 'welcome') return await guestRoute(a, b);
+    if (!S.user) { guestStop(); leave = land(root, a === 'welcome' || a === '' ? '' : 'signin'); return; }
     if (!S.user.verified) return unverified(root);
     if (!S.prefs) await start();
     if (n !== turn) return;
+    bringGuest();
     if (a === 'settings') { const { settingsScreen } = await import('./options.js'); return settingsScreen(root, b); }
     if (a === 'discover') { const { discoverScreen } = await import('./discover.js'); return discoverScreen(root, b); }
     if ((a === 'author' || a === 'category') && b) { const { browseScreen } = await import('./discover.js'); return browseScreen(root, a, b); }

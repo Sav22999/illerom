@@ -276,6 +276,13 @@ const T = {
 
 
 
+  guest_try: ['Use it without an account', 'Usalo senza account'], guest_try_t: ['Open a PDF of your device now, or use the tools: nothing is saved, you download it.', 'Apri subito un PDF del dispositivo, o usa gli strumenti: niente viene salvato, lo scarichi tu.'],
+  guest_title: ['Without an account', 'Senza account'], guest_text: ['Open a PDF from your device to read it, fill it, sign it or edit its pages, or use the PDF tools (merge, split, compress…).', 'Apri un PDF dal dispositivo per leggerlo, compilarlo, firmarlo o modificarne le pagine, oppure usa gli strumenti PDF (unisci, dividi, comprimi…).'],
+  guest_text2: ['As a guest nothing is saved by itself: download it before you close the page. With a free account it stays in SavDrive.', 'Come ospite niente viene salvato da solo: scaricalo prima di chiudere la pagina. Con un account gratuito resta in SavDrive.'],
+  guest_open: ['Open a PDF', 'Apri un PDF'], guest_note: ['Guest: not saved', 'Ospite: non salvato'],
+  guest_gone: ['That guest PDF is no longer here', 'Quel PDF da ospite non c’è più'], guest_gone_t: ['Without an account nothing is saved: a PDF lives only while its page is open. Download it before closing, or create a free account.', 'Senza account niente viene salvato: un PDF vive solo finché la sua pagina è aperta. Scaricalo prima di chiudere, oppure crea un account gratuito.'],
+  guest_tools: ['As a guest the tools work on PDFs of your device, and what they make opens here: download it, nothing is saved.', 'Come ospite gli strumenti lavorano sui PDF del dispositivo, e ciò che creano si apre qui: scaricalo, niente viene salvato.'],
+  tl_pick_device: ['Choose a PDF from the device.', 'Scegli un PDF dal dispositivo.'], tl_pick_device_many: ['Choose the PDFs from the device.', 'Scegli i PDF dal dispositivo.'],
   changes_local: ['Without signing in the changes stay only on this page: download the PDF, or sign in and it is saved in SavDrive on its own.', 'Senza accesso le modifiche restano solo in questa pagina: scarica il PDF, oppure accedi e verrà salvato da solo in SavDrive.'],
   auto_drive: ['Save in SavDrive on their own', 'Salva in SavDrive da soli'], auto_drive_t: ['A PDF opened from the device goes into the folder SavPdfs of SavDrive; what you change, highlight or write in it goes back there by itself.', 'Un PDF aperto dal dispositivo va nella cartella SavPdfs di SavDrive; ciò che modifichi, evidenzi o scrivi ci torna da solo.'],
 

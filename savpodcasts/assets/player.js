@@ -11,6 +11,7 @@
  * The audio is played from the address of the publisher (the server never copies it). Where the listener is goes to the
  * account every 15 seconds while playing, at every pause and when the page goes away: another device goes on from there.
  * This browser also keeps the episode in the player (localStorage savpodcasts-now), so a reload finds it again.
+ * A guest (no account) listens the same way, but nothing is sent or kept: the position lives only in this visit.
  * Speed: the one of the podcast (its settings) or the one of the settings; changed in the player, it is kept there.
  * A podcast may skip its first seconds (skip) and count as ended a little before the end (skipEnd).
  * Lock screen and headphones: the Media Session API (play, pause, back, forward, seek, next in the queue).
@@ -46,6 +47,7 @@ export function epChanged(id) { document.querySelectorAll(`[data-ep="${id}"]`).f
 const changed = () => { if (cur) epChanged(cur.id); window.dispatchEvent(new CustomEvent('pod-player')); paintSheet(); };
 
 function remember() {
+  if (!S.user) return; // a guest: nothing kept in this browser either
   try { if (cur) localStorage.setItem(NOW_KEY, JSON.stringify({ ep: cur, pos: Math.floor(audio?.currentTime || cur.pos || 0) })); else localStorage.removeItem(NOW_KEY); } catch { /* private mode */ }
 }
 
@@ -68,6 +70,7 @@ function send(done = false) {
   Object.assign(e, done ? { pos: 0, done: true } : { pos, done: false }, dur ? { dur } : {});
   cur.pos = e.pos;
   cur.done = e.done;
+  if (!S.user) return; // a guest: where they are is shown during the visit, never sent nor kept
   remember();
   const body = { id: cur.id, pos, dur, done };
   sending = sending.then(() => api('pod.progress', body)).catch(() => {});
@@ -167,7 +170,7 @@ export function close() {
 
 /** A speed chosen with the button of the player: kept for the podcast (when it has its own) or in the settings. */
 function keepRate() {
-  if (rateByApp || !cur || !audio) return;
+  if (rateByApp || !cur || !audio || !S.user) return; // a guest: the speed stays for this episode only
   const v = audio.playbackRate, sub = subOf(cur.feed);
   clearTimeout(rateTimer);
   rateTimer = setTimeout(() => {

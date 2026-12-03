@@ -2116,3 +2116,24 @@ body.is-dragging {
     opacity: 0;
     pointer-events: none;
 }
+
+/* The other games (assets/games.js) and the Android app (assets/getapp.js) dressed as this app: the serif titles of a curriculum, quiet paper cards and the indigo button */
+:root {
+    --ga-font: var(--ui);
+    --ga-title-font: var(--display);
+    --ga-bg: var(--surface);
+    --ga-fg: var(--ink);
+    --ga-muted: var(--soft);
+    --ga-line: var(--line);
+    --ga-border: 1px solid var(--line);
+    --ga-radius: var(--radius);
+    --ga-shadow: var(--shadow);
+    --ga-dialog-shadow: var(--shadow), 0 24px 60px rgba(27, 31, 59, .18);
+    --ga-icon-radius: 10px;
+    --ga-cta-bg: var(--primary);
+    --ga-cta-fg: var(--on-primary);
+    --ga-cta-radius: 10px;
+    --ga-cta-weight: 600;
+    --ga-title-size: 22px;
+    --ga-stars: var(--accent);
+}

@@ -8,6 +8,9 @@
  *   - on a computer: a card with the QR code of the Google Play page (assets/getapp/<package>.svg, made by
  *     tools/getapp-qr.py) and a button to open it
  *   - nothing in the installed web app, on iPhone/iPad, or on small screens of other systems
+ * Each project can dress them as its own cards and buttons, in its stylesheet (light and dark): --ga-bg, --ga-fg, --ga-muted,
+ * --ga-line, --ga-font, --ga-title-font, --ga-radius, --ga-border, --ga-shadow, --ga-dialog-radius, --ga-dialog-shadow, --ga-icon-radius,
+ * --ga-cta-bg, --ga-cta-fg, --ga-cta-radius, --ga-cta-border, --ga-cta-shadow, --ga-later-bg, --ga-later-border, --ga-later-shadow…
  * Its choices stay in localStorage, on this device only. Nothing is loaded from other sites and nothing is sent anywhere.
  */
 (function () {
@@ -69,37 +72,40 @@
         document.head.append(el('style', {
             text: `
 .getapp,.getapp *{box-sizing:border-box}
-.getapp{--ga-bg:#fff;--ga-fg:#1a1a1a;--ga-muted:#555;--ga-line:rgba(0,0,0,.08);font:14px/1.4 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;color:var(--ga-fg)}
-.getapp.ga-dark{--ga-bg:#1f2023;--ga-fg:#f2f2f2;--ga-muted:#b5b5b5;--ga-line:rgba(255,255,255,.1)}
-.getapp a:focus-visible,.getapp button:focus-visible{outline:3px solid var(--ga);outline-offset:2px}
-.ga-cta{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:44px;padding:0 18px;border:0;border-radius:12px;background:var(--ga);color:#fff;font:inherit;font-weight:700;text-decoration:none;white-space:nowrap;cursor:pointer}
-.ga-x{flex:none;width:32px;height:32px;border:0;border-radius:50%;background:transparent;color:var(--ga-muted);font-size:20px;line-height:1;cursor:pointer}
-.ga-x:hover{background:var(--ga-line)}
-#getapp-bar{position:fixed;left:12px;right:12px;bottom:calc(12px + env(safe-area-inset-bottom));z-index:99999;display:flex;align-items:center;gap:12px;padding:12px 12px 12px 14px;border-radius:18px;background:var(--ga-bg);box-shadow:0 10px 30px rgba(0,0,0,.22),0 0 0 1px var(--ga-line);animation:ga-up .35s cubic-bezier(.2,.9,.3,1.2)}
-#getapp-bar img{width:44px;height:44px;border-radius:11px;flex:none}
+.getapp{--_ga-bg:#fff;--_ga-fg:#1a1a1a;--_ga-muted:#555;--_ga-line:rgba(0,0,0,.08);font-family:var(--ga-font,inherit);font-size:14px;line-height:1.4;color:var(--ga-fg,var(--_ga-fg))}
+.getapp.ga-dark{--_ga-bg:#1f2023;--_ga-fg:#f2f2f2;--_ga-muted:#b5b5b5;--_ga-line:rgba(255,255,255,.1)}
+.getapp a:focus-visible,.getapp button:focus-visible{outline:3px solid var(--ga-cta-bg,var(--ga));outline-offset:2px}
+.getapp strong,.getapp h2{font-family:var(--ga-title-font,inherit)}
+.ga-cta{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:44px;padding:0 18px;border:var(--ga-cta-border,0);border-radius:var(--ga-cta-radius,12px);background:var(--ga-cta-bg,var(--ga));color:var(--ga-cta-fg,#fff);box-shadow:var(--ga-cta-shadow,none);font:inherit;font-weight:var(--ga-cta-weight,700);text-decoration:none;white-space:nowrap;cursor:pointer;transition:transform .12s,filter .12s}
+.ga-cta:hover{filter:brightness(1.05)}
+.ga-cta:active{transform:translateY(1px)}
+.ga-x{flex:none;width:32px;height:32px;border:0;border-radius:50%;background:transparent;color:var(--ga-muted,var(--_ga-muted));font-size:20px;line-height:1;cursor:pointer}
+.ga-x:hover{background:var(--ga-line,var(--_ga-line))}
+#getapp-bar{position:fixed;left:12px;right:12px;bottom:calc(12px + env(safe-area-inset-bottom));z-index:99999;display:flex;align-items:center;gap:12px;padding:12px 12px 12px 14px;border:var(--ga-border,0);border-radius:var(--ga-radius,18px);background:var(--ga-bg,var(--_ga-bg));box-shadow:var(--ga-shadow,0 10px 30px rgba(0,0,0,.22),0 0 0 1px var(--ga-line,var(--_ga-line)));animation:ga-up .35s cubic-bezier(.2,.9,.3,1.2)}
+#getapp-bar img{width:44px;height:44px;border-radius:var(--ga-icon-radius,11px);flex:none}
 #getapp-bar .ga-t{flex:1;min-width:0}
 #getapp-bar strong{display:block;font-size:15px}
-#getapp-bar span{display:block;color:var(--ga-muted);font-size:13px}
+#getapp-bar span{display:block;color:var(--ga-muted,var(--_ga-muted));font-size:13px}
 #getapp-bar .ga-cta{min-height:40px;padding:0 14px}
 #getapp-bar .ga-x{margin:-24px -4px 0 -6px}
-#getapp-card{position:fixed;right:20px;bottom:20px;z-index:99999;width:340px;padding:16px;border-radius:20px;background:var(--ga-bg);box-shadow:0 18px 50px rgba(0,0,0,.25),0 0 0 1px var(--ga-line);animation:ga-up .35s cubic-bezier(.2,.9,.3,1.2)}
+#getapp-card{position:fixed;right:20px;bottom:20px;z-index:99999;width:340px;padding:16px;border:var(--ga-border,0);border-radius:var(--ga-radius,20px);background:var(--ga-bg,var(--_ga-bg));box-shadow:var(--ga-shadow,0 18px 50px rgba(0,0,0,.25),0 0 0 1px var(--ga-line,var(--_ga-line)));animation:ga-up .35s cubic-bezier(.2,.9,.3,1.2)}
 #getapp-card header{display:flex;align-items:center;gap:10px;margin-bottom:12px}
-#getapp-card header img{width:36px;height:36px;border-radius:9px}
+#getapp-card header img{width:36px;height:36px;border-radius:var(--ga-icon-radius,9px)}
 #getapp-card header strong{flex:1;font-size:15px;line-height:1.25}
 #getapp-card .ga-row{display:flex;gap:14px;align-items:center}
-#getapp-card .ga-qr{flex:none;width:118px;height:118px;padding:6px;border-radius:12px;background:#fff;box-shadow:0 0 0 1px var(--ga-line)}
+#getapp-card .ga-qr{flex:none;width:118px;height:118px;padding:6px;border:var(--ga-qr-border,0);border-radius:var(--ga-qr-radius,12px);background:#fff;box-shadow:0 0 0 1px var(--ga-line,var(--_ga-line))}
 #getapp-card .ga-qr img{display:block;width:100%;height:100%;image-rendering:pixelated}
-#getapp-card p{margin:0 0 12px;color:var(--ga-muted);font-size:13px}
+#getapp-card p{margin:0 0 12px;color:var(--ga-muted,var(--_ga-muted));font-size:13px}
 #getapp-card .ga-cta{width:100%;min-height:40px;font-size:13px;padding:0 12px}
-#getapp-review{position:fixed;inset:0;z-index:99999;display:grid;place-items:end center;padding:16px;padding-bottom:calc(16px + env(safe-area-inset-bottom));background:rgba(10,12,16,.45);animation:ga-fade .2s}
-#getapp-review .ga-box{width:min(100%,420px);padding:22px 20px 14px;border-radius:24px;background:var(--ga-bg);box-shadow:0 24px 60px rgba(0,0,0,.35);text-align:center;animation:ga-up .3s cubic-bezier(.2,.9,.3,1.2)}
-#getapp-review img{width:64px;height:64px;border-radius:16px;box-shadow:0 6px 18px rgba(0,0,0,.18)}
-#getapp-review .ga-stars{margin:10px 0 2px;color:#F5A623;font-size:22px;letter-spacing:4px}
-#getapp-review h2{margin:6px 0 8px;font-size:20px;line-height:1.25}
-#getapp-review p{margin:0 0 18px;color:var(--ga-muted);font-size:14.5px}
+#getapp-review{position:fixed;inset:0;z-index:99999;display:grid;place-items:end center;padding:16px;padding-bottom:calc(16px + env(safe-area-inset-bottom));background:var(--ga-shade,rgba(10,12,16,.45));animation:ga-fade .2s}
+#getapp-review .ga-box{width:min(100%,420px);padding:22px 20px 14px;border:var(--ga-border,0);border-radius:var(--ga-dialog-radius,var(--ga-radius,24px));background:var(--ga-bg,var(--_ga-bg));box-shadow:var(--ga-dialog-shadow,0 24px 60px rgba(0,0,0,.35));text-align:center;animation:ga-up .3s cubic-bezier(.2,.9,.3,1.2)}
+#getapp-review img{width:64px;height:64px;border-radius:var(--ga-icon-radius,16px);box-shadow:0 6px 18px rgba(0,0,0,.18)}
+#getapp-review .ga-stars{margin:10px 0 2px;color:var(--ga-stars,#F5A623);font-size:22px;letter-spacing:4px}
+#getapp-review h2{margin:6px 0 8px;font-size:var(--ga-title-size,20px);line-height:1.25}
+#getapp-review p{margin:0 0 18px;color:var(--ga-muted,var(--_ga-muted));font-size:14.5px}
 #getapp-review .ga-cta{width:100%;min-height:48px;font-size:16px}
-#getapp-review .ga-later{display:block;width:100%;min-height:44px;margin-top:8px;border:1.5px solid var(--ga-line);border-radius:12px;background:transparent;color:var(--ga-fg);font:inherit;font-weight:600;cursor:pointer}
-#getapp-review .ga-never{display:inline-block;margin-top:10px;padding:8px;border:0;background:none;color:var(--ga-muted);font:inherit;font-size:13px;text-decoration:underline;cursor:pointer}
+#getapp-review .ga-later{display:block;width:100%;min-height:44px;margin-top:8px;border:var(--ga-later-border,1.5px solid var(--ga-line,var(--_ga-line)));border-radius:var(--ga-cta-radius,12px);background:var(--ga-later-bg,transparent);color:var(--ga-fg,var(--_ga-fg));box-shadow:var(--ga-later-shadow,none);font:inherit;font-weight:600;cursor:pointer}
+#getapp-review .ga-never{display:inline-block;margin-top:10px;padding:8px;border:0;background:none;color:var(--ga-muted,var(--_ga-muted));font:inherit;font-size:13px;text-decoration:underline;cursor:pointer}
 @media (min-height:560px){#getapp-review{place-items:center}}
 @keyframes ga-up{from{transform:translateY(30px);opacity:0}}
 @keyframes ga-fade{from{opacity:0}}

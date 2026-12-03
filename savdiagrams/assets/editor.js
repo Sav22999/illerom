@@ -10,7 +10,7 @@
  */
 import { btn, colorPop, confirm, ctxAt, dialog, drop, fail, h, icon, iconBtn, K, menuAt, mobile, put, toast } from './ui.js';
 import { both, getLang, t } from './i18n.js';
-import { S, api } from './store.js';
+import { S, api, guests, isGuest } from './store.js';
 import { commands, go, prefs, ownShortcuts, setPrefs, userMenu } from './account.js';
 import { BACKS, COMPART, CONTAINERS, UNDER, FILLS, FONTS, INKS, LIBRARIES, MAX_IMG, PRESETS, RELATIONS, SHAPES, SLOTS, cleanItems, compH, edge as newEdge, freshIds, isDark, libOf, node as newNode, r2, uid } from './model.js';
 import { NS, bounds, facing, gridPattern, hits, itemSVG, measure, overlaps, route, sample, shapeSVG, sidePoint, textLines, union } from './shapes.js';
@@ -31,15 +31,20 @@ const WIDTHS = [1, 2, 3, 5, 8];
 const FS = [12, 14, 16, 20, 24, 32, 48];
 
 export async function editorScreen(root, id) {
-  const r = await api('dg.get', undefined, { id });
-  const D = r.diagram;
+  // guest-…: a diagram of a visit without an account (SavOffice.guest): it lives only in memory while the page is open,
+  // nothing is saved (no server, nothing kept in this browser); «Download» keeps it
+  const guest = isGuest(id);
+  if (guest && S.user) { const e = new Error('not_found'); e.code = 'not_found'; throw e; }
+  if (guest && !guests.has(id)) { const e = new Error('guest_gone'); e.code = 'guest_gone'; throw e; }
+  const D = guest ? { ...guests.get(id), version: 0 } : (await api('dg.get', undefined, { id })).diagram;
+  let guestDirty = false;
   if (D.trashed) { const e = new Error('not_found'); e.code = 'not_found'; throw e; }
   // changes made here without a network and kept in this browser (offline-keep.js): the diagram opens as it was left
   if (window.SavOffice) window.SavOffice.offlineEdit = true;
   // The copy was made over one version of what the server has. If that version is still there, the copy is the whole
   // thing as it was left. If somebody saved meanwhile (another device, another person), only what was changed here goes
   // over theirs: the copy used to replace everything, and what they had drawn in the meantime was deleted.
-  const kept = await takeOff('savdiagrams', D.id), newer = !!kept && Array.isArray(kept.dirty) && kept.version !== D.version, server = kept && !newer ? { list: D.list } : null;
+  const kept = guest ? null : await takeOff('savdiagrams', D.id), newer = !!kept && Array.isArray(kept.dirty) && kept.version !== D.version, server = kept && !newer ? { list: D.list } : null;
   if (kept && !newer) Object.assign(D, { list: kept.list, title: kept.title, settings: kept.settings });
   if (newer) {
     const mine = new Map(kept.list.map((i) => [i.id, i])), ids = new Set(kept.dirty), there = new Set(D.list.map((i) => i.id));
@@ -209,7 +214,9 @@ export async function editorScreen(root, id) {
 
   let saving = false, again = false, timer = 0, fails = 0, lastThumb = 0, thumbDirty = false;
   const STATUS = { saved: ['cloud-check', 'saved'], saving: ['cloud-upload', 'saving'], wait: ['cloud-upload', 'saving'], error: ['cloud-off', 'not_saved'], offline: ['cloud-off', 'offline_wait'] };
-  const setStatus = (k) => { status.dataset.k = k; status.replaceChildren(icon(STATUS[k][0]), h('span.lbl', t(STATUS[k][1]))); status.title = t(STATUS[k][1]); };
+  const setStatus = (k) => {
+    if (guest) { status.dataset.k = 'guest'; status.replaceChildren(icon('cloud-off'), h('span.lbl', t('guest_note'))); status.title = t('guest_note_t'); return; }
+    status.dataset.k = k; status.replaceChildren(icon(STATUS[k][0]), h('span.lbl', t(STATUS[k][1]))); status.title = t(STATUS[k][1]); };
   const busy = () => dirty.size || orderDirty || titleDirty || lookDirty;
   function queueSave(delay = 900) {
     if (busy()) { thumbDirty = true; setStatus('wait'); }
@@ -220,6 +227,12 @@ export async function editorScreen(root, id) {
     clearTimeout(timer);
     if (saving) { again = true; return; }
     if (!busy() && !viewDirty && !(leaving && thumbDirty)) { if (status.dataset.k !== 'error' && status.dataset.k !== 'offline') setStatus('saved'); return; }
+    if (guest) { // as a guest nothing is saved: the diagram stays in memory (while the page is open) and «Download» keeps it
+      if (busy()) { guestDirty = true; guests.set(D.id, { id: D.id, title, settings: { ...settings }, list: all() }); }
+      dirty.clear(); orderDirty = titleDirty = lookDirty = viewDirty = thumbDirty = false;
+      setStatus('guest');
+      return;
+    }
     const put = [], del = [];
     for (const x of dirty) { const i = items.get(x); if (i) put.push(i); else del.push(x); }
     const body = { id: D.id, base: version, lang: getLang() };
@@ -256,7 +269,7 @@ export async function editorScreen(root, id) {
       if (again) { again = false; flush(leaving); }
     }
   }
-  const keepHere = () => keepOff('savdiagrams', D.id, { title, settings: { ...settings }, list: all(), version, dirty: [...dirty], titleDirty, lookDirty });
+  const keepHere = () => guest ? undefined : keepOff('savdiagrams', D.id, { title, settings: { ...settings }, list: all(), version, dirty: [...dirty], titleDirty, lookDirty });
   /** Another window saved this diagram: its items come here (nothing is waiting to leave from this window). */
   async function refresh() {
     const x = (await api('dg.get', undefined, { id: D.id, quiet: 1 })).diagram;
@@ -1055,7 +1068,7 @@ export async function editorScreen(root, id) {
   const whole = () => ({ title, settings, items: all() });
   // SavDrive: the cloud next to the grid of the apps saves this diagram into the drive (../assets/savoffice/savoffice.js)
   window.SavOffice?.exporter?.({ key: id, make: async () => { finishEdit(); const d = whole(), f = await import('./files.js'); return { blob: await f.makeSavdia(d), name: f.fileName(d.title, 'savdia') }; } });
-  const exp = async (name) => { finishEdit(); const f = await import('./files.js'); if (!items.size && name !== 'saveSavdia') return toast(t('export_empty'), 'neutral'); try { await f[name](whole()); } catch (e) { fail(e); } };
+  const exp = async (name) => { finishEdit(); const f = await import('./files.js'); if (!items.size && name !== 'saveSavdia') return toast(t('export_empty'), 'neutral'); try { await f[name](whole()); if (guest && name === 'saveSavdia' && !busy()) guestDirty = false; /* a guest kept it as a file */ } catch (e) { fail(e); } };
   const dlList = [['file-down', t('save_savdia'), () => exp('saveSavdia')], '-', ['image', t('save_png'), () => exp('savePng')], ['file-image', t('save_svg'), () => exp('saveSvg')], ['file-text', t('save_pdf'), () => exp('savePdf')]];
   const downloadB = drop(h('sav-button', { icon: 'download', label: t('download_as'), title: t('download_as'), appearance: 'ghost', variant: 'neutral', size: 'sm', square: true }), dlList, { placement: 'bottom-end', label: t('download_as') });
   const layoutList = [['network', t('layout_down'), () => autoLayout('down')], ['git-fork', t('layout_right'), () => autoLayout('right')], ['brain', t('layout_both'), () => autoLayout('both')]];
@@ -1067,7 +1080,7 @@ export async function editorScreen(root, id) {
     mobile() ? ['network', t('layout'), () => layoutB.querySelector('sav-button')?.click()] : null,
     ['mouse-pointer-2', t('select_all'), () => { setTool('select'); select(order); }, { kbd: 'Mod+A' }],
     ['clipboard-paste', t('paste'), () => pasteFromMenu(...toWorld(size().l + size().w / 2, size().t + size().h / 2)), { kbd: 'Mod+V' }],
-    ['whiteboard', t('from_board'), async () => { const { pickBoard } = await import('./home.js'); const d = await pickBoard(); if (d) pasteItems(d.items); }],
+    ['whiteboard', t('from_board'), async () => { const { pickBoard } = await import('./home.js'); const d = await pickBoard(); if (d) pasteItems(d.items); }], // (a guest: the window that says an account is needed)
     ['file-up', t('insert_file'), () => insertFile()],
     '-', ['map', t(showMap ? 'hide_map' : 'show_map'), () => toggleMap()], ['scan', t('zoom_fit'), () => fit(), { kbd: 'Shift+1' }], document.documentElement.requestFullscreen ? ['maximize', t(document.fullscreenElement ? 'exit_full' : 'full_screen'), fullscreen] : null,
     '-', !mobile() && BARS ? ['settings-2', BARS.menuLabel(), () => barsDialog()] : null, ['info', t('shortcuts'), () => shortcuts()],
@@ -1111,6 +1124,8 @@ export async function editorScreen(root, id) {
     [t('download_as'), asCmd(dlList)]);
   document.title = title + ' – SavDiagrams';
   setStatus('saved');
+  // a guest: the bar that invites to an account; signing in from it brings this diagram along (SavOffice.guest)
+  if (guest) window.SavOffice?.guest?.start?.({ app: 'SavDiagrams', exportNow: async () => { finishEdit(); const d = whole(), f = await import('./files.js'); return { blob: await f.makeSavdia(d), name: f.fileName(d.title, 'savdia') }; }, signIn: () => { location.hash = '#/signin'; }, signUp: () => { location.hash = '#/signup'; }, dirty: () => guestDirty || !!busy() });
 
   function shortcuts() {
     const row = (k, l) => h('div.kb', h('span', l), h('kbd', K(k)));
@@ -1133,7 +1148,7 @@ export async function editorScreen(root, id) {
     if (mod && k === 'd') { e.preventDefault(); duplicate(); return; }
     if (mod && k === 'g') { e.preventDefault(); group(!e.shiftKey); return; }
     if (mod && k === 'l') { e.preventDefault(); lock(!selItems().every((i) => i.lk)); return; }
-    if (mod && k === 's') { e.preventDefault(); flush(); return; }
+    if (mod && k === 's') { e.preventDefault(); if (guest) window.SavOffice?.guest?.need?.(t('guest_saving')); else flush(); return; }
     if (mod && k === '0') { e.preventDefault(); zoomTo(1); return; }
     if (mod && (k === '=' || k === '+')) { e.preventDefault(); zoomTo(V.z * 1.25); return; }
     if (mod && k === '-') { e.preventDefault(); zoomTo(V.z / 1.25); return; }
@@ -1178,8 +1193,9 @@ export async function editorScreen(root, id) {
   wrap.addEventListener('dragover', (e) => e.preventDefault());
   wrap.addEventListener('drop', onDrop);
   const onResize = () => { drawGrid(); drawOverlay(); drawMap(); };
-  const onHide = () => { if (document.visibilityState === 'hidden') { if (busy()) keepHere(); flush(true); } };
-  const onUnload = (e) => { if (busy()) { keepHere(); flush(true); e.preventDefault(); e.returnValue = ''; } };
+  // (a guest: nothing to keep or send; leaving with changes is asked by SavOffice.guest)
+  const onHide = () => { if (guest) return; if (document.visibilityState === 'hidden') { if (busy()) keepHere(); flush(true); } };
+  const onUnload = (e) => { if (!guest && busy()) { keepHere(); flush(true); e.preventDefault(); e.returnValue = ''; } };
   if (newer) { // only what was changed here (see where the copy is taken)
     for (const x of kept.dirty) dirty.add(x);
     titleDirty = !!kept.titleDirty; lookDirty = !!kept.lookDirty;
@@ -1217,13 +1233,14 @@ export async function editorScreen(root, id) {
     else fit(undefined, false);
     viewDirty = false; clearTimeout(viewTimer);
     // a diagram made from a template, a file or a sketch has no small picture yet for the home: it gets one now
-    if (!D.thumb && items.size) { thumbDirty = true; viewDirty = true; queueSave(1500); }
+    if (!guest && !D.thumb && items.size) { thumbDirty = true; viewDirty = true; queueSave(1500); }
   });
 
   // a test hook for the browser checks, and for whoever wants to drive the editor from the console
   window.__savdia = { items, order, sel, change, select, autoLayout, addChild, startEdit, finishEdit, setTool, fit, get V() { return V; }, toScreen };
 
   return () => {
+    if (guest) window.SavOffice?.guest?.stop?.();
     window.SavOffice?.exporter?.(null);
     finishEdit();
     gone = true;

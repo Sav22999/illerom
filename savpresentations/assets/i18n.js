@@ -940,6 +940,17 @@ move_to_account|Move to my account|Sposta nel mio account
 moved_to_account|Now it is in your account|Ora è nel tuo account
 moving|Moving to your account…|Sposto nel tuo account…
 l_local|Or use it without an account, on this device.|Oppure usala senza account, su questo dispositivo.
+guest_try|Use it without an account|Usala senza account
+guest_try_t|Make or open a presentation now: nothing is saved, you download it.|Crea o apri una presentazione subito: niente viene salvato, la scarichi tu.
+guest_title|Without an account|Senza account
+guest_text|Start a new presentation from a template, or open one from your device: PowerPoint, OpenDocument or .savpre.|Inizia una nuova presentazione da un modello, o aprine una dal dispositivo: PowerPoint, OpenDocument o .savpre.
+guest_text2|As a guest nothing is saved by itself: download it before you close the page. With a free account it stays in SavDrive.|Come ospite niente viene salvato da solo: scaricala prima di chiudere la pagina. Con un account gratuito resta in SavDrive.
+guest_new|New presentation|Nuova presentazione
+guest_open|Open a file|Apri un file
+guest_note|Guest: not saved|Ospite: non salvata
+guest_save|Save in my account|Salva nel mio account
+guest_gone|That guest presentation is no longer here|Quella presentazione da ospite non c’è più
+guest_gone_t|Without an account nothing is saved: a presentation lives only while its page is open. Download it before closing, or create a free account.|Senza account niente viene salvato: una presentazione vive solo finché la sua pagina è aperta. Scaricala prima di chiudere, oppure crea un account gratuito.
 local_title|On this device|Su questo dispositivo
 local_intro|These presentations live only in this browser: they open without a connection and nobody else sees them. Clearing the browser data deletes them.|Queste presentazioni vivono solo in questo browser: si aprono senza connessione e nessun altro le vede. Cancellando i dati del browser spariscono.
 local_intro_guest|Sign in to share them, work on them with others and find them on other devices.|Entra per condividerle, lavorarci con altri e ritrovarle su altri dispositivi.

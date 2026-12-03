@@ -142,7 +142,7 @@ export function land(root, mode, note, pages = []) {
   stage.append(...cards);
   const feat = (ic, k) => h('div.feat', icon(ic), h('h3', t(k)), h('p', t(k + '_t')));
   put(root, h('div.landing', top(btn(t('sign_in'), { appearance: 'outline', href: '#/signin' })),
-    h('main.lmain', h('section.hero', h('div.hero-t', h('h1', t('land_title')), h('p', t('land_text')), h('div.prow', primary(t('l_cta'), { size: 'lg', href: '#/signup' }), btn(t('sign_in'), { size: 'lg', appearance: 'ghost', href: '#/signin' })), h('small', t('l_small'))), stage),
+    h('main.lmain', h('section.hero', h('div.hero-t', h('h1', t('land_title')), h('p', t('land_text')), h('div.prow', primary(t('l_cta'), { size: 'lg', href: '#/signup' }), btn(t('sign_in'), { size: 'lg', appearance: 'ghost', href: '#/signin' })), h('small', t('l_small')), h('div.lguest', btn(t('guest_try'), { size: 'sm', appearance: 'outline', variant: 'neutral', icon: 'user', onclick: () => import('./actions.js').then((a) => a.guestStart()) }), h('small.muted', t('guest_try_t')))), stage),
       h('section.feats', feat('library', 'ft_page'), feat('image', 'ft_obj'), feat('book-down', 'ft_tpl'), feat('users', 'ft_team'), feat('cloud-off', 'ft_off'), feat('file-input', 'ft_word'))), credit()));
   const stop = heroDeck(stage, cards);
   return stop;

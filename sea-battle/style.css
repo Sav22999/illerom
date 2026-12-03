@@ -2442,3 +2442,37 @@ button.cell:disabled {
 .lrn-tools { display: flex; justify-content: center; margin-bottom: 8px; }
 .lrn-nav { display: flex; justify-content: space-between; gap: 10px; max-width: 440px; margin: 0 auto; }
 @media (prefers-reduced-motion: reduce) { .lrn { animation: none; } }
+
+/* The other games (assets/games.js) and the Android app (assets/getapp.js) dressed as this game: the flat sea-tinted chips of the top bar, the crisp cards and the teal button */
+:root {
+    --ilg-bg: var(--surface-2);
+    --ilg-pop: var(--surface);
+    --ilg-fg: var(--text);
+    --ilg-muted: var(--muted);
+    --ilg-line: var(--border);
+    --ilg-hover: var(--surface-2);
+    --ilg-cur: var(--accent-soft);
+    --ilg-accent: var(--accent);
+    --ilg-mark: var(--accent);
+    --ilg-btn-border: 0;
+    --ilg-btn-radius: 10px;
+    --ilg-btn-shadow: none;
+    --ilg-btn-shadow-hover: 0 0 0 1px var(--border-strong);
+    --ilg-btn-weight: 700;
+    --ilg-btn-h: 32px;
+    --ilg-btn-blur: none;
+    --ilg-pop-radius: 16px;
+    --ilg-pop-shadow: var(--shadow), 0 0 0 1px var(--border-strong);
+    --ilg-tile-radius: 10px;
+    --ilg-icon-radius: 10px;
+    --ga-bg: var(--surface);
+    --ga-fg: var(--text);
+    --ga-muted: var(--muted);
+    --ga-line: var(--border);
+    --ga-radius: 16px;
+    --ga-shadow: var(--shadow), 0 0 0 1px var(--border-strong);
+    --ga-cta-bg: var(--accent);
+    --ga-cta-fg: var(--accent-ink);
+    --ga-cta-radius: 12px;
+    --ga-cta-shadow: 0 6px 20px color-mix(in srgb, var(--accent) 20%, transparent);
+}

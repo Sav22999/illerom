@@ -1,6 +1,6 @@
 <?php
 $description = 'Prism Mine: a free deduction game. Send beams of light into a dark mine, watch where they come out and in which colour, and work out where the gems are hidden. Solo, daily mine and online duels. No sign-up.';
-$v = '1.6.0.2';
+$v = '1.6.0.3';
 require dirname(__DIR__) . '/gamekit/boot.php';
 $icon = fn($d, $size = 18, $sw = 2.2) => '<svg viewBox="0 0 24 24" width="' . $size . '" height="' . $size . '" fill="none" stroke="currentColor" stroke-width="' . $sw . '" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' . $d . '</svg>';
 $ICON_CLOSE = $icon('<path d="M6 6l12 12M18 6L6 18"/>', 20, 2.4);
@@ -588,7 +588,7 @@ $levelChips = function ($name, $default) {
 <script src="releases.js?v=<?= $v ?>"></script>
 <script src="learn.js?v=<?= $v ?>"></script>
 <script src="game.js?v=<?= $v ?>"></script>
-<script src="../assets/getapp.js?v=2" data-app="Prism Mine" data-play="com.saverio.prismmine" data-accent="#B4660C" defer></script>
-<script src="../assets/games.js?v=1" data-current="prism-mine" data-home="#screen-lobby.active" defer></script>
+<script src="../assets/getapp.js?v=3" data-app="Prism Mine" data-play="com.saverio.prismmine" data-accent="#B4660C" defer></script>
+<script src="../assets/games.js?v=2" data-current="prism-mine" data-home="#screen-lobby.active" defer></script>
 </body>
 </html>

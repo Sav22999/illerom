@@ -82,6 +82,8 @@ export async function openFile(file, { from = 'device', driveId = null } = {}) {
     if (bytes[0] === 0x50 && bytes[1] === 0x4b) { extra = await fromSavpdf(bytes).catch(() => null); if (extra) bytes = extra.bytes instanceof Uint8Array ? extra.bytes : new Uint8Array(extra.bytes); }
     if (!looksPdf(bytes)) throw err('not_pdf');
     name = pdfName(extra?.name || file.name.replace(/\.savpdf$/i, '.pdf'));
+    // a guest (no account, SavOffice.guest): only in memory while the page is open, nothing kept on this device
+    if (!S.user) throw err('guest');
     const key = driveId ? 'drive:' + driveId : await fileKey(bytes);
     // kept on this device (up to the room of the settings), so it opens again from the recent files
     keep(key, name, new Blob([bytes], { type: 'application/pdf' }), ROOM); // the cache of this browser (it opens again at once, also offline)
@@ -97,8 +99,8 @@ export async function openFile(file, { from = 'device', driveId = null } = {}) {
     go('#/v/' + r.file.id);
     return r.file;
   } catch (e) {
-    if (e.code === 'network' || e.code === 'unauthenticated') {
-      // without the account (offline): it still opens, only not remembered (a .savpdf: its PDF, at its page)
+    if (e.code === 'network' || e.code === 'unauthenticated' || e.code === 'guest') {
+      // without the account (a guest, or offline): it still opens, only not remembered (a .savpdf: its PDF, at its page)
       if (!bytes || !looksPdf(bytes)) throw err('not_pdf');
       S.open = { id: 'local', bytes, name: name || pdfName(file.name), key: '', file: null, bookmarks: [] };
       go('#/v/local' + (extra?.page > 1 ? '?p=' + extra.page : ''));
@@ -140,7 +142,7 @@ export async function fromImages(files) {
   if (!files) {
     const where = await new Promise((res) => {
       let v = null;
-      dialog({ title: t('new_images'), width: '26rem', body: h('p.muted', t('new_images_t')), actions: [{ label: t('cancel') }, window.SavOffice?.pickDrive ? { label: t('from_drive'), icon: 'hard-drive', run: () => { v = 'drive'; } } : null, { label: t('from_device'), primary: true, icon: 'images', run: () => { v = 'device'; } }].filter(Boolean), onclose: () => res(v) });
+      dialog({ title: t('new_images'), width: '26rem', body: h('p.muted', t('new_images_t')), actions: [{ label: t('cancel') }, window.SavOffice?.pickDrive && S.user ? { label: t('from_drive'), icon: 'hard-drive', run: () => { v = 'drive'; } } : null, { label: t('from_device'), primary: true, icon: 'images', run: () => { v = 'device'; } }].filter(Boolean), onclose: () => res(v) });
     });
     if (!where) return;
     files = where === 'drive' ? await window.SavOffice.pickDrive({ kind: 'image', multiple: true, title: t('new_images') }) : await pickFiles('image/*', true);

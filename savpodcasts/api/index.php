@@ -11,6 +11,8 @@
  *             pod.queue_remove
  * Files:      pod.import (OPML), pod.export_opml
  * Pictures:   img — the artwork of a podcast, read by the server and made smaller (the publisher never sees the listener)
+ * Guests:     pub.search, pub.popular, pub.browse, pub.open, pub.podcast, pub.episode — the app without an account
+ *             (SavOffice.guest): GET only, the session is never read, nothing of any account is read or written
  *
  * Every POST of a signed-in user needs the X-CSRF-Token header (given at sign-in).
  */
@@ -308,7 +310,9 @@ function mark_known(array $list, int $uid): array
     foreach (q('SELECT f.id, f.url_hash, s.user_id AS sub FROM ' . t('pod_feeds') . ' f LEFT JOIN ' . t('pod_subs') . " s ON s.feed_id = f.id AND s.user_id = ? WHERE f.url_hash IN ($in)", array_merge([$uid], $hashes))->fetchAll() as $k) $known[$k['url_hash']] = $k;
     foreach ($list as $i => $x) {
         $k = $known[$hashes[$i]] ?? null;
-        $list[$i]['id'] = $k ? (int)$k['id'] : null;
+        // a feed whose address looks private opens from its address (pod.open / pub.open give the mark that lets one see
+        // it): by its number alone it would answer "not found" to whoever does not follow it
+        $list[$i]['id'] = $k && !feed_looks_private((string)$x['url']) ? (int)$k['id'] : null;
         $list[$i]['sub'] = $k && $k['sub'] !== null;
     }
     return $list;
@@ -345,6 +349,50 @@ function stale_subs(int $uid, int $limit): array
 function x(string $s): string
 {
     return htmlspecialchars($s, ENT_QUOTES | ENT_XML1, 'UTF-8');
+}
+
+// ---------- guests: the app without an account ----------
+
+/*
+ * A guest (SavOffice.guest) searches the catalogues, opens a podcast and listens. The pub.* routes are GET only and never
+ * read the session (no cookie is needed, so there is nothing to forge from another site): they read the catalogues and the
+ * one shared copy of the public feeds (pod_feeds / pod_episodes, the cache that every account uses too), never a table of
+ * an account, and their answers carry nothing of anybody (the state of an episode is joined on user 0, which never exists).
+ * Each one is limited per address, more strictly than for an account; a feed is read from its server only through
+ * net_fetch_many (http and https only, never a private or reserved address).
+ */
+
+/** A limit per address for guests (pub_*). The rows of guests only matter for minutes: the old ones go now and then. */
+function pub_limit(string $kind, int $max, int $minutes): void
+{
+    if (too_many_attempts($kind, $max, $minutes)) fail('rate_limited', 429);
+    record_attempt($kind);
+    if (random_int(1, 200) === 1) q('DELETE FROM ' . t('attempts') . ' WHERE kind LIKE ? AND created_at < ?', ['pub\_%', gmdate('Y-m-d H:i:s', time() - 86400)]);
+}
+
+/**
+ * A feed for a guest: one that was read at least once. A private feed (its address carries a key: feed_looks_private) only
+ * with the mark that pub.open gave to who wrote its address (k), whether somebody follows it or not.
+ */
+function pub_feed_or_404($id, string $k): array
+{
+    $f = feed_row(id_of($id));
+    if (!$f || !$f['fetched_at']) fail('not_found', 404);
+    if (feed_looks_private((string)$f['url']) && !hash_equals(feed_pass(0, (int)$f['id']), $k)) fail('not_found', 404);
+    return $f;
+}
+
+/** Who searches the catalogues: an account (pod.*), or a guest (pub.*: GET only, the session is not read, a stricter limit). */
+function searcher(string $r): int
+{
+    if (strpos($r, 'pub.') === 0) {
+        only('GET');
+        pub_limit('pub_search', 60, 10);
+        return 0;
+    }
+    $u = reader();
+    limit('pod_search', 90, 10);
+    return (int)$u['id'];
 }
 
 switch ($r) {
@@ -558,26 +606,26 @@ switch ($r) {
         send_json(['ok' => true, 'updated' => count(array_filter($res, fn($x) => $x === 'new')), 'checked' => count($res), 'pending' => $pending]);
 
     case 'pod.search':
-        $u = reader();
-        limit('pod_search', 90, 10);
+    case 'pub.search':
+        $uid = searcher($r);
         $term = s($_GET, 'q', 200);
         // an address of a feed is opened as it is
         $url = preg_match('#^(https?|feed|itpc|pcast)://|^[\w.-]+\.[a-z]{2,}/\S*$#i', $term) ? net_clean_url($term) : '';
         if ($url !== '') send_json(['ok' => true, 'url' => $url, 'results' => []]);
         $lang = s($_GET, 'lang', 5);
-        send_json(['ok' => true, 'results' => mark_known(catalog_search($term, in_array($lang, LANGS, true) ? $lang : ''), $u['id']), 'source' => catalog_source()]);
+        send_json(['ok' => true, 'results' => mark_known(catalog_search($term, in_array($lang, LANGS, true) ? $lang : ''), $uid), 'source' => catalog_source()]);
 
     case 'pod.popular':
-        $u = reader();
-        limit('pod_search', 90, 10);
+    case 'pub.popular':
+        $uid = searcher($r);
         $lang = preg_match('/^[a-z]{2}$/', (string)($_GET['lang'] ?? '')) ? (string)$_GET['lang'] : '';
-        send_json(['ok' => true, 'results' => mark_known(catalog_popular($lang), $u['id']), 'source' => catalog_source()]);
+        send_json(['ok' => true, 'results' => mark_known(catalog_popular($lang), $uid), 'source' => catalog_source()]);
 
     case 'pod.browse':
+    case 'pub.browse':
         // The podcasts of an author (by=author) or of a category (by=category, as written in the feeds: "News"…): the ones
         // this server already knows, then the ones of the open catalogue; the language of the app first
-        $u = reader();
-        limit('pod_search', 90, 10);
+        $uid = searcher($r);
         $by = (string)($_GET['by'] ?? '');
         $v = s($_GET, 'v', 120);
         $lang = preg_match('/^[a-z]{2}$/', (string)($_GET['lang'] ?? '')) ? (string)$_GET['lang'] : '';
@@ -586,6 +634,8 @@ switch ($r) {
         $like = '%' . addcslashes($v, '%_\\') . '%';
         $rows = q('SELECT * FROM ' . t('pod_feeds') . ' WHERE fetched_at IS NOT NULL AND ' . ($by === 'author' ? 'author' : 'cats') . ' LIKE ? ORDER BY subs DESC, latest_at DESC LIMIT 200', [$like])->fetchAll();
         foreach ($rows as $f) {
+            // a private feed (its address carries a key) is never listed: its address is given only to who knows it
+            if (feed_looks_private((string)$f['url'])) continue;
             $ok = $by === 'author' ? by_author($f['author'], $v) : in_array(mb_strtolower($v), array_map('mb_strtolower', explode(', ', $f['cats'])), true);
             if ($by === 'category' && $lang !== '' && $f['lang'] !== '' && strpos($f['lang'], $lang) !== 0) $ok = false;
             if ($ok) $local[] = ['url' => $f['url'], 'title' => $f['title'], 'author' => $f['author'], 'image' => img_url($f['image'], 200), 'descr' => plain($f['descr'], 260),
@@ -596,7 +646,7 @@ switch ($r) {
         $all = [];
         foreach (array_merge($local, $far) as $x) { $h = url_hash($x['url']); if (!isset($seen[$h])) { $seen[$h] = 1; $all[] = $x; } }
         if ($by === 'author' && $lang !== '') usort($all, fn($a, $b) => (strpos((string)$b['lang'], $lang) === 0) <=> (strpos((string)$a['lang'], $lang) === 0));
-        send_json(['ok' => true, 'results' => mark_known(array_slice($all, 0, 120), $u['id']), 'source' => catalog_source()]);
+        send_json(['ok' => true, 'results' => mark_known(array_slice($all, 0, 120), $uid), 'source' => catalog_source()]);
 
     case 'pod.open':
         // A podcast from its feed (a result of the catalogue, an address typed): read now when new or old; its id here
@@ -644,6 +694,59 @@ switch ($r) {
         $f = feed_row((int)$e['feed_id']);
         $sub = (bool)q('SELECT 1 FROM ' . t('pod_subs') . ' WHERE user_id = ? AND feed_id = ?', [$u['id'], $f['id']])->fetchColumn();
         send_json(['ok' => true, 'episode' => out_episode($e, true), 'podcast' => out_feed($f) + ['sub' => $sub]]);
+
+    case 'pub.open':
+        // A guest opens a podcast from its feed (a result of the catalogue, an address typed): as pod.open, as a GET and
+        // without the session. Reading a feed from its server costs the most: its own, stricter limit. k: the mark of a
+        // private feed (its address carries a key) for who wrote that address, sent back with pub.podcast / pub.episode
+        only('GET');
+        pub_limit('pub_read', 300, 10);
+        $url = net_clean_url(s($_GET, 'url', 2000));
+        if ($url === '') fail('feed_bad_url', 422);
+        $f = q('SELECT * FROM ' . t('pod_feeds') . ' WHERE url_hash = ?', [url_hash($url)])->fetch();
+        if (!$f || !$f['fetched_at'] || feed_stale($f)) {
+            pub_limit('pub_open', 30, 10);
+            $f = $f ?: feed_for_url($url);
+            refresh_feed($f, true);
+            $f = feed_row((int)$f['id']);
+        }
+        if (!$f['fetched_at']) {
+            $err = $f['error'];
+            if (!(int)$f['subs']) q('DELETE FROM ' . t('pod_feeds') . ' WHERE id = ? AND fetched_at IS NULL AND subs = 0', [$f['id']]);
+            fail($err === 'not_feed' ? 'feed_not_podcast' : ($err === 'blocked' || $err === 'bad_url' ? 'feed_bad_url' : 'feed_unreadable'), 422);
+        }
+        send_json(['ok' => true, 'id' => (int)$f['id']] + (feed_looks_private((string)$f['url']) ? ['k' => feed_pass(0, (int)$f['id'])] : []));
+
+    case 'pub.podcast':
+        // A podcast with its episodes for a guest (100 at a time; sort new | old; q: words): no state of any listener
+        only('GET');
+        pub_limit('pub_read', 300, 10);
+        $f = pub_feed_or_404($_GET['id'] ?? 0, s($_GET, 'k', 64));
+        $offset = max(0, min(1000000, (int)($_GET['offset'] ?? 0)));
+        // an old copy is read again from its server while the limit of the address allows it, else the copy kept is shown
+        if ($offset === 0 && feed_stale($f) && empty($_GET['quick']) && !too_many_attempts('pub_open', 30, 10)) {
+            record_attempt('pub_open');
+            refresh_feed($f);
+            $f = feed_row((int)$f['id']);
+        }
+        $order = ($_GET['sort'] ?? '') === 'old' ? 'e.pub_at ASC, e.id ASC' : 'e.pub_at DESC, e.id DESC';
+        $where = '';
+        $args = [$f['id']];
+        $term = s($_GET, 'q', 100);
+        if ($term !== '') { $where = ' AND (e.title LIKE ? OR e.summary LIKE ?)'; $like = '%' . addcslashes($term, '%_\\') . '%'; array_push($args, $like, $like); }
+        $eps = q(ep_select() . " WHERE e.feed_id = ?$where ORDER BY $order LIMIT 100 OFFSET $offset", array_merge([0], $args))->fetchAll();
+        $total = (int)q('SELECT COUNT(*) FROM ' . t('pod_episodes') . ' e WHERE e.feed_id = ?' . $where, $args)->fetchColumn();
+        send_json(['ok' => true, 'podcast' => out_feed($f, true) + ['sub' => false, 'settings' => new stdClass(), 'seen' => null],
+            'episodes' => array_map('out_episode', $eps), 'total' => $total]);
+
+    case 'pub.episode':
+        // An episode with its notes for a guest (k: the mark of its feed when it is private)
+        only('GET');
+        pub_limit('pub_read', 300, 10);
+        $e = q(ep_select(true) . ' WHERE e.id = ?', [0, id_of($_GET['id'] ?? 0)])->fetch();
+        if (!$e) fail('not_found', 404);
+        $f = pub_feed_or_404($e['feed_id'], s($_GET, 'k', 64));
+        send_json(['ok' => true, 'episode' => out_episode($e, true), 'podcast' => out_feed($f) + ['sub' => false, 'url' => $f['url']]]);
 
     case 'pod.subscribe':
         $u = writer();

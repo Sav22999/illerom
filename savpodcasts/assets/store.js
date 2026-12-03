@@ -19,6 +19,9 @@ export async function api(r, body, query = {}) {
   return d;
 }
 
+/** The name of a reading route: pod.<name> with an account, pub.<name> (the public one, GET only) for a guest. */
+export const pod = (name) => (S.user ? 'pod.' : 'pub.') + name;
+
 /** An episode known to the app, by id: lists keep it fresh (position, played, starred) when the player moves. */
 export const EPS = new Map();
 export const keep = (list) => { for (const e of list || []) { const old = EPS.get(e.id); EPS.set(e.id, old ? Object.assign(old, e) : e); } return (list || []).map((e) => EPS.get(e.id)); };

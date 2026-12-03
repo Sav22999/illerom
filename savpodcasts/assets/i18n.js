@@ -128,6 +128,8 @@ const T = {
   sec_n: ['{n} s', '{n} s'],
 
   // first page
+  guest_try: ['Use it without an account', 'Usalo senza account'], guest_try_t: ['Search and listen now: nothing is saved, not even what you follow.', 'Cerca e ascolta subito: niente viene salvato, nemmeno quello che segui.'],
+  guest_following: ['You follow {t} for this visit: with a free account it stays', 'Segui {t} per questa visita: con un account gratuito resta'],
   l_cta: ['Start listening', 'Inizia ad ascoltare'], l_small: ['Free and open source, no ads, no trackers. One account for every app of SavOffice.', 'Gratis e open source, senza pubblicità né tracciamenti. Un solo account per tutte le app di SavOffice.'],
   land_kicker: ['Free and open, part of SavOffice', 'Libero e aperto, parte di SavOffice'],
   land_title: ['Podcasts, from where they really live.', 'I podcast, da dove vivono davvero.'],

@@ -1,7 +1,7 @@
 /** Small actions shared by the home and the grid: roles, choosing files, opening them. */
-import { fail, h, toast } from './ui.js';
-import { t } from './i18n.js';
-import { keep } from './store.js';
+import { dialog, fail, h, toast } from './ui.js';
+import { getLang, t } from './i18n.js';
+import { S, keep } from './store.js';
 import { ACCEPT, readFile } from './files.js';
 import { uniqueName } from './model.js';
 
@@ -15,10 +15,20 @@ export const pickFile = (accept, multiple) => new Promise((res) => {
   i.click();
 });
 
-/** A file of the device becomes a new workbook. */
+/** A file of the device becomes a new workbook (without an account: a workbook of this visit only). */
 export async function openFile(file, folder) {
   const note = toast(t('importing'), 'neutral', { duration: 0 });
-  try { location.hash = '#/d/' + (await keep(await readFile(file), { folder })); } catch (e) { fail(e); } finally { note.remove(); }
+  try { location.hash = '#/d/' + (await keep(await readFile(file), { folder, guest: !S.user })); } catch (e) { fail(e); } finally { note.remove(); }
+}
+/** «Use it without an account»: a new spreadsheet or a file of the device, for this visit only (nothing is saved). */
+export function guestStart() {
+  dialog({ title: t('guest_title'), width: '28rem', body: [h('p', t('guest_text')), h('p.muted.small', t('guest_text2'))],
+    actions: [{ label: t('cancel') }, { label: t('guest_open'), icon: 'file-up', run: () => { importFile().catch(fail); } }, { label: t('guest_new'), icon: 'plus', primary: true, run: () => { guestNew(t('untitled')).catch(fail); } }] });
+}
+/** A guest starts: a new empty spreadsheet of this visit (nothing is saved: SavOffice.guest). */
+export async function guestNew(title) {
+  const { fromTemplate } = await import('./templates.js');
+  location.hash = '#/d/' + (await keep({ title: title || 'Spreadsheet', ...fromTemplate('blank', { lang: getLang(), currency: 'EUR' }) }, { guest: true }));
 }
 export async function importFile(folder) {
   const [f] = await pickFile(ACCEPT);

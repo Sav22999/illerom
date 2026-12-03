@@ -7,7 +7,7 @@
 import { h, icon, item, put } from './ui.js';
 import { getLang, t } from './i18n.js';
 import { S } from './store.js';
-import { brand, credit, go, userMenu } from './account.js';
+import { appsButton, brand, credit, go, langButton, userMenu } from './account.js';
 import { fromImages, newBlank, openDevice, openDrive } from './files.js';
 
 const PLACES = [['mine', 'layout-grid', 'nav_mine', '#/'], ['recent', 'clock', 'nav_recent', '#/recent'], ['starred', 'star', 'nav_starred', '#/starred'], ['bookmarks', 'bookmark', 'nav_bookmarks', '#/bookmarks'], ['trash', 'trash', 'nav_trash', '#/trash']];
@@ -38,6 +38,12 @@ export function newMenu() {
 
 /** frame(root, active, ...content): active is mine | recent | starred | bookmarks | trash. Returns the <main>. */
 export function frame(root, active, ...content) {
+  // a guest (no account, SavOffice.guest: the page of the tools): no places, no space; SavOffice and «Sign in» in the bar
+  if (!S.user) {
+    const main = h('main.hmain', content);
+    put(root, h('div.home.guest', h('header.htop', brand('#/welcome'), h('div.spacer'), langButton(), appsButton(), h('sav-button', { appearance: 'outline', variant: 'neutral', href: '#/signin' }, t('sign_in'))), h('div.hbody', main), credit()));
+    return main;
+  }
   const badge = (k) => { const n = COUNTED.has(k) ? S.counts[k] || 0 : 0; return n ? h('sav-badge', { slot: 'suffix', appearance: 'soft', variant: 'neutral', pill: true }, n99(n)) : null; };
   const menu = h('sav-menu.dnav', { label: 'SavPdfs', selectable: true }, PLACES.map(([k, ic, label]) => {
     const x = item(k, ic, t(label));

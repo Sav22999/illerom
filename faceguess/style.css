@@ -3984,3 +3984,36 @@ input[type="text"]:focus {
 
 /* Signed in: the name is the account's username, so there is no name step and no "change name" (GameKit) */
 .named-by-account .steps-indicator, .named-by-account #btn-change-name { display: none; }
+
+/* The other games (assets/games.js) and the Android app (assets/getapp.js) dressed as this game: round pills, white cards and the violet button of the lobby */
+:root {
+    --ilg-bg: var(--bg-card);
+    --ilg-pop: var(--bg-card);
+    --ilg-fg: var(--text);
+    --ilg-muted: var(--text-muted);
+    --ilg-line: var(--border);
+    --ilg-hover: var(--bg-card-hover);
+    --ilg-cur: color-mix(in srgb, var(--accent) 16%, transparent);
+    --ilg-accent: var(--accent);
+    --ilg-mark: var(--accent);
+    --ilg-btn-border: 1px solid var(--border);
+    --ilg-btn-shadow: 0 2px 8px color-mix(in srgb, var(--accent) 12%, transparent);
+    --ilg-btn-weight: 800;
+    --ilg-btn-h: 34px;
+    --ilg-btn-blur: none;
+    --ilg-pop-radius: 20px;
+    --ilg-pop-shadow: var(--shadow), 0 0 0 1px var(--border);
+    --ilg-tile-radius: 14px;
+    --ilg-icon-radius: 12px;
+    --ga-bg: var(--bg-card);
+    --ga-fg: var(--text);
+    --ga-muted: var(--text-muted);
+    --ga-line: var(--border);
+    --ga-radius: 18px;
+    --ga-dialog-radius: 24px;
+    --ga-shadow: var(--shadow), 0 0 0 1px var(--border);
+    --ga-cta-bg: var(--accent);
+    --ga-cta-radius: 12px;
+    --ga-cta-weight: 800;
+    --ga-cta-shadow: 0 6px 18px color-mix(in srgb, var(--accent) 30%, transparent);
+}

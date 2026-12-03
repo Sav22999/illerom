@@ -12,10 +12,14 @@ import { registerIcons } from './icons.js';
 import { getLang, setLang, t } from './i18n.js';
 import { S, api, setCounts } from './store.js';
 import { commands, applyTheme, go, land, reset, setUser, unverified, verify } from './account.js';
-import { isPdf, openFile } from './files.js';
+import { isPdf, openDevice, openFile } from './files.js';
 
 const root = document.getElementById('app');
-let leave = null, turn = 0, pending = null, here = location.hash;
+let leave = null, turn = 0, pending = null, here = location.hash, booted = false;
+/** Signed in, or a guest once the app has started: the PDF waiting (pending) can open now. */
+const canOpen = () => (S.user ? !!(S.user.verified && S.prefs) : booted);
+/** A PDF of the device (installed app), or the one of a guest visit after the sign-in (SavOffice.guest.claim). */
+const take = async (q) => { const f = q.files?.[0]; if (!f) return; pending = { file: await f.getFile(), driveId: null }; if (canOpen()) openPending(); };
 
 /** The settings and the counts of the account. */
 async function start() {
@@ -47,15 +51,15 @@ async function boot() {
   if (S.user?.verified && next) { sessionStorage.removeItem('savpdfs-next'); if (/^(#\/?(signin|signup|welcome)?)?$/.test(location.hash)) history.replaceState(null, '', next); }
   // a PDF opened from the files of the device (installed app) or from SavDrive
   const driveId = document.body.dataset.drive || null;
-  const take = async (q) => { const f = q.files?.[0]; if (!f) return; pending = { file: await f.getFile(), driveId: null }; if (S.user?.verified && S.prefs) openPending(); };
   window.launchQueue?.setConsumer(take);
   window.SavOffice?.fromDrive?.(async (q) => { const f = q.files?.[0]; if (!f) return; pending = { file: await f.getFile(), driveId }; if (S.user?.verified && S.prefs) openPending(); });
   await takeHandoff();
   addEventListener('hashchange', route);
   dragAnywhere();
   await route();
-  // without the account the PDF handed over still opens, only not remembered (as openFile does)
-  if (pending && !S.user?.verified) openPending();
+  booted = true;
+  // without the account the PDF handed over still opens, only not remembered (as openFile does: a guest)
+  if (pending && !S.user) openPending();
   if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost')) navigator.serviceWorker.register('sw.js').catch(() => {});
   addEventListener('beforeinstallprompt', (e) => { e.preventDefault(); window.__savpdfsInstall = e; });
   navigator.serviceWorker?.addEventListener('message', (e) => { if (e.data?.savoffice === 'offline') S.offline = true; });
@@ -90,7 +94,7 @@ function dragAnywhere() {
   let depth = 0;
   const files = (e) => [...(e.dataTransfer?.types || [])].includes('Files');
   const off = () => { depth = 0; veil.hidden = true; };
-  addEventListener('dragenter', (e) => { if (!files(e) || !S.user?.verified || e.defaultPrevented || document.querySelector('sav-dialog[open]')) return; depth++; veil.querySelector('b').textContent = t(document.querySelector('.viewer.editing') ? 'drop_insert' : 'drop_anywhere'); veil.hidden = false; });
+  addEventListener('dragenter', (e) => { if (!files(e) || (S.user && !S.user.verified) /* a guest too: only for this visit */ || e.defaultPrevented || document.querySelector('sav-dialog[open]')) return; depth++; veil.querySelector('b').textContent = t(document.querySelector('.viewer.editing') ? 'drop_insert' : 'drop_anywhere'); veil.hidden = false; });
   addEventListener('dragleave', (e) => { if (!files(e)) return; if (--depth <= 0) off(); });
   addEventListener('dragover', (e) => { if (files(e) && !veil.hidden) { e.preventDefault(); e.dataTransfer.dropEffect = 'copy'; } });
   addEventListener('drop', (e) => {
@@ -108,6 +112,8 @@ function dragAnywhere() {
 
 async function route() {
   const parts = location.hash.split('?')[0].split('/'), [, a = '', b = ''] = parts, n = ++turn;
+  // signed in after a guest visit: the PDF that was open comes into the account (SavOffice.guest)
+  if (S.user?.verified) window.SavOffice?.guest?.claim?.(take);
   const was = leave;
   leave = null;
   let ok = true;
@@ -127,8 +133,12 @@ async function route() {
     if (a === 'changelog') { const { changelogScreen } = await import('./changelog.js'); return changelogScreen(root, 'SavPdfs'); }
     if (a === 'signin' || a === 'signup') { if (S.user) return go('#/'); leave = land(root, a); return; }
     if (!S.user) {
-      // without the account, a PDF already in memory (opened offline) can still be read
-      if (a === 'v' && b === 'local' && S.open?.id === 'local') { const { viewerScreen } = await import('./viewer.js'); leave = await viewerScreen(root, 'local'); return; }
+      // a guest (SavOffice.guest): a PDF in memory (opened from the device, or offline) is read and changed, and downloaded
+      if (a === 'v' && b === 'local' && S.open?.id === 'local') { const { viewerScreen } = await import('./viewer.js'); const x = await viewerScreen(root, 'local'); if (n === turn) leave = x; else await x?.(); return; }
+      // … after a reload it is gone: it was never saved
+      if (a === 'v' && b === 'local') return void put(root, h('div.wait', empty('cloud-off', t('guest_gone'), t('guest_gone_t'), h('div.prow', primary(t('guest_open'), { icon: 'file-up', onclick: () => { openDevice().catch(() => {}); } }), btn(t('l_cta'), { href: '#/signup' }), btn(t('home'), { appearance: 'ghost', href: '#/' })))));
+      // the tools work on the PDFs of the device too
+      if (a === 'tools') { const [{ toolsScreen }, { fail }] = await Promise.all([import('./tools.js'), import('./ui.js')]); return toolsScreen(root, fail); }
       leave = land(root, a === 'welcome' || a === '' ? '' : 'signin'); return;
     }
     if (!S.user.verified) return unverified(root);

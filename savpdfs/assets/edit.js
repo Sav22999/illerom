@@ -22,6 +22,7 @@
  */
 import { btn, colorPop, confirm, dialog, drop, errText, fail, h, iconBtn, mobile, put, select, toast, unToast } from './ui.js';
 import { t } from './i18n.js';
+import { S } from './store.js';
 import { pageCanvas, pdfLib } from './engine.js';
 import { isPdf, pdfName, pickFiles } from './files.js';
 import { mediaDialog } from '../../assets/savoffice/media.js';
@@ -602,7 +603,7 @@ export async function startEdit(ctx) {
         c2.getContext('2d').drawImage(cv, x0 - 6, y0 - 6, c2.width, c2.height, 0, 0, c2.width, c2.height);
         const url = c2.toDataURL('image/png');
         st.sign = col; savePrefs();
-        try { localStorage.setItem('savpdfs-sign', url); } catch { /* private mode */ }
+        if (S.user) try { localStorage.setItem('savpdfs-sign', url); } catch { /* private mode */ } // a guest's signature is not kept on the device
         out = { dataUrl: url };
       } }], onclose: () => res(out) });
     });
@@ -947,7 +948,7 @@ export async function startEdit(ctx) {
   }
   async function saveDrive(d) {
     try {
-      await d.run(); // the exporter of the viewer asks exportBytes()
+      if ((await d.run()) !== true) return; // the exporter of the viewer asks exportBytes(); a guest: the window of the account, nothing saved
       ctx.setDirty(false);
       await ctx.saved(await exportBytes());
     } catch (e) { writeFail(e, 'edit_failed'); }

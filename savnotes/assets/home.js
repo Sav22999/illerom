@@ -1,9 +1,9 @@
 /** Home: the papers to start a new notebook, the notebooks of the account as covers on a shelf (grid or list, search, sort) and the trash. */
 import { btn, confirm, dialog, drop, empty, fail, h, icon, iconBtn, item, mobile, primary, put, ask, tile, toast } from './ui.js';
 import { getLang, t, when } from './i18n.js';
-import { S, api } from './store.js';
+import { S, api, guestId, guests } from './store.js';
 import { brand, commands, credit, go, prefs, setPrefs, userMenu } from './account.js';
-import { COVERS, SIZES, TEMPLATES, defaultSettings, isDark, pageSize } from './model.js';
+import { COVERS, SIZES, TEMPLATES, cleanSettings, defaultSettings, isDark, newSheet, pageSize } from './model.js';
 import { paperSVG } from './render.js';
 import { readSavnot, saveSavnot } from './files.js';
 
@@ -23,6 +23,12 @@ function cover(b) {
 }
 
 export async function create(settings, title = '', sheets = []) {
+  // without an account (SavOffice.guest): a notebook of this visit only, in memory while the page is open
+  if (!S.user) {
+    const id = guestId(), st = cleanSettings(settings);
+    guests.set(id, { id, title: title || t('untitled'), settings: st, list: sheets.length ? sheets : [newSheet(st.paper)] });
+    return go('#/n/' + id);
+  }
   const r = await api('nb.create', { title: title || t('untitled'), settings, sheets, lang: getLang() });
   S.notebooks.unshift({ ...r.notebook, list: undefined, settings: undefined });
   go('#/n/' + r.notebook.id);
@@ -33,6 +39,13 @@ export async function openFile(file) {
   await create(b.settings, b.title, b.sheets);
   toast(t('opened_file'), 'success');
 }
+
+/** «Use it without an account»: a new notebook or a .savnot of the device, for this visit only (nothing is saved). */
+export function guestStart() {
+  dialog({ title: t('guest_title'), width: '28rem', body: [h('p', t('guest_text')), h('p.muted.small', t('guest_text2'))],
+    actions: [{ label: t('cancel') }, { label: t('open_file'), icon: 'file-up', run: () => { pickSavnot(); } }, { label: t('new_notebook'), icon: 'plus', primary: true, run: () => { setTimeout(() => newNotebook()); } }] });
+}
+const pickSavnot = () => { const f = h('input', { type: 'file', accept: '.savnot,application/vnd.savnotes.notebook+zip,application/json' }); f.addEventListener('change', () => f.files[0] && openFile(f.files[0]).catch(fail)); f.click(); };
 
 /** A new notebook: title, cover, size of the sheets and paper. */
 export function newNotebook(paperPick) {
@@ -65,7 +78,7 @@ export function homeScreen(root, view = '') {
   search.addEventListener('input', () => { q = search.value.trim().toLowerCase(); draw(); });
   search.addEventListener('sav-clear', () => { q = ''; draw(); });
 
-  const pickFile = () => { const f = h('input', { type: 'file', accept: '.savnot,application/vnd.savnotes.notebook+zip,application/json' }); f.addEventListener('change', () => f.files[0] && openFile(f.files[0]).catch(fail)); f.click(); };
+  const pickFile = pickSavnot;
   const quick = (k, s) => create({ ...defaultSettings({ ...(p.nb || {}), paper: s }), cover: COVERS[Math.floor(Math.random() * COVERS.length)] }, '').catch(fail);
   // as in SavDocuments and SavPresentations: a few papers, and all of them (with cover and size) in the New window
   const starts = h('sav-card.quick', { appearance: 'elevated' }, h('div.qhead', h('h2', t('start_with')), btn(t('all_templates'), { size: 'sm', appearance: 'ghost', 'icon-end': 'arrow-right', onclick: () => newNotebook() })),

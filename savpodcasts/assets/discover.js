@@ -4,7 +4,7 @@
  */
 import { btn, dialog, empty, fail, h, icon, put, segmented } from './ui.js';
 import { MAIN_CATS, catName, getLang, t } from './i18n.js';
-import { S, api } from './store.js';
+import { S, api, pod } from './store.js';
 import { commands, go, prefs, setPrefs } from './account.js';
 import { frame, head, section } from './shell.js';
 import { openFeed, podCard } from './eps.js';
@@ -22,10 +22,10 @@ const credit = () => h('p.catalog', S.catalog === 'podcastindex'
 
 export function discoverScreen(root, words = '') {
   words = decodeURIComponent(words || '');
-  const results = h('div.dres'), pop = h('div.dpop');
+  const results = h('div.dres'), pop = h('div.dpop'), cred = h('div', credit());
   const cats = h('div.catrow', MAIN_CATS.map((c) => h('a.catchip', { href: '#/category/' + encodeURIComponent(c) }, catName(c))));
   frame(root, 'discover', head(t('nav_discover'), btn(t('add_feed'), { size: 'sm', icon: 'rss', onclick: () => addFeed() }), btn(t('import_opml'), { size: 'sm', icon: 'file-up', onclick: () => importOpml() })),
-    results, section(t('categories')), cats, pop, credit());
+    results, section(t('categories')), cats, pop, cred);
   document.title = t('nav_discover') + ' – SavPodcasts';
   commands([t('nav_discover'), [['rss', t('add_feed'), () => addFeed()], ['file-up', t('import_opml'), () => importOpml()]]]);
 
@@ -35,7 +35,7 @@ export function discoverScreen(root, words = '') {
     if (!words) { put(results); return; }
     put(results, section(t('results')), h('div.wait.small', h('sav-spinner')));
     try {
-      const r = await api('pod.search', undefined, { q: words, lang: getLang() });
+      const r = await api(pod('search'), undefined, { q: words, lang: getLang() });
       if (r.url) { put(results); await openFeed(r.url); return; }
       put(results, section(t('results')), r.results.length ? grid(r.results) : empty('search', t('nothing_found'), t('nothing_found_t'), btn(t('add_feed'), { icon: 'rss', onclick: () => addFeed() })));
     } catch (e) { put(results, section(t('results')), empty('cloud-off', t('cant_reach'), '')); if (e.code !== 'network' && e.code !== 'server') fail(e); }
@@ -46,7 +46,8 @@ export function discoverScreen(root, words = '') {
     const pick = segmented(t('popular_in'), lang || 'all', [['it', '=' + t('lang_it'), t('lang_it')], ['en', '=' + t('lang_en'), t('lang_en')], ['all', '=' + t('lang_all'), t('lang_all')]], (v) => { lang = v === 'all' ? '' : v; setPrefs({ popLang: lang }).catch(() => {}); popular(); });
     put(pop, section(t('popular'), pick), h('div.wait.small', h('sav-spinner')));
     try {
-      const r = await api('pod.popular', undefined, { lang });
+      const r = await api(pod('popular'), undefined, { lang });
+      if (r.source && r.source !== S.catalog) { S.catalog = r.source; put(cred, credit()); } // a guest learns it here (no pod.init)
       put(pop, section(t('popular'), pick), r.results.length ? grid(r.results) : empty('podcast', t('nothing_found'), ''));
     } catch { put(pop, section(t('popular'), pick), empty('cloud-off', t('cant_reach'), '')); }
   }
@@ -76,7 +77,7 @@ export function browseScreen(root, by, value) {
     put(box, h('div.wait.small', h('sav-spinner')));
     count.textContent = '';
     try {
-      const r = await api('pod.browse', undefined, { by, v: value, lang: isCat ? lang : getLang() });
+      const r = await api(pod('browse'), undefined, { by, v: value, lang: isCat ? lang : getLang() });
       count.textContent = r.results.length ? '· ' + (r.results.length === 1 ? t('podcasts_1') : t('podcasts_n', { n: r.results.length })) : '';
       put(box, r.results.length ? h('div.pgrid', r.results.map((p) => podCard(p, { details: true }))) : empty(isCat ? 'library' : 'user', t('browse_none'), t('browse_none_t')));
     } catch (e) { put(box, empty('cloud-off', t('cant_reach'), '')); if (e.code !== 'network' && e.code !== 'server') fail(e); }

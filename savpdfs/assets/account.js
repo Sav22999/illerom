@@ -5,6 +5,7 @@ import { S, api } from './store.js';
 import { heroDeck } from './hero.js';
 import { VERSION } from './version.js';
 import { forgetAll } from './offline.js';
+import { openDevice } from './files.js';
 
 export const go = (x) => { if (location.hash === x) dispatchEvent(new HashChangeEvent('hashchange')); else location.hash = x; };
 
@@ -162,10 +163,17 @@ export function land(root, mode, note) {
   const feat = (ic, k) => h('div.feat', icon(ic), h('h3', t(k)), h('p', t(k + '_t')));
   const step = (n, k) => h('li', h('span.num', String(n)), h('div', h('strong', t(k)), h('span.muted', t(k + '_t'))));
   put(root, h('div.landing', top(btn(t('sign_in'), { appearance: 'outline', href: '#/signin' })),
-    h('main.lmain', h('section.hero', h('div.hero-t', h('a.kicker', { href: '#/signup' }, icon('file-text'), ' ', t('land_kicker')), h('h1', t('land_title')), h('p', t('land_text')), h('div.prow', primary(t('l_cta'), { size: 'lg', href: '#/signup' }), btn(t('sign_in'), { size: 'lg', appearance: 'ghost', href: '#/signin' })), h('small', t('l_small'))), stage),
+    h('main.lmain', h('section.hero', h('div.hero-t', h('a.kicker', { href: '#/signup' }, icon('file-text'), ' ', t('land_kicker')), h('h1', t('land_title')), h('p', t('land_text')), h('div.prow', primary(t('l_cta'), { size: 'lg', href: '#/signup' }), btn(t('sign_in'), { size: 'lg', appearance: 'ghost', href: '#/signin' })), h('small', t('l_small')),
+      // without an account (SavOffice.guest): a PDF of the device, read, changed and downloaded; the tools too
+      h('div.lguest', btn(t('guest_try'), { size: 'sm', appearance: 'outline', variant: 'neutral', icon: 'user', onclick: () => guestStart() }), h('small', t('guest_try_t')))), stage),
       h('section.feats', feat('book-open', 'ft_read'), feat('search', 'ft_find'), feat('moon', 'ft_night'), feat('layers', 'ft_pages'), feat('signature', 'ft_write'), feat('shield', 'ft_private')),
       h('section.how', h('h2', t('how_title')), h('ol.steps', step(1, 'how_1'), step(2, 'how_2'), step(3, 'how_3')))), credit()));
   return heroDeck(stage, cards);
+}
+/** «Use it without an account»: a PDF of the device, or the page of the tools; only for this visit (nothing is saved). */
+export function guestStart() {
+  dialog({ title: t('guest_title'), width: '30rem', body: [h('p', t('guest_text')), h('p.muted.small', t('guest_text2'))],
+    actions: [{ label: t('cancel') }, { label: t('tl_title'), icon: 'wrench', run: () => { go('#/tools'); } }, { label: t('guest_open'), icon: 'file-up', primary: true, run: () => { openDevice().catch(() => {}); } }] });
 }
 const centered = (root, ...kids) => put(root, h('div.wait', h('sav-card.auth', h('div.stack', kids))));
 export const verify = (root, token) => centered(root, empty('mail', t('verify_title'), t('verify_text'), primary(t('verify_btn'), { onclick: async () => { signedIn(await api('auth.verify', { token })); } })));

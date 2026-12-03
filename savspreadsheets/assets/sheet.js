@@ -24,12 +24,14 @@ const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&l
 const FULLR = (g) => g.c1 <= 1 && g.c2 >= MAX_COLS, FULLC = (g) => g.r1 <= 1 && g.r2 >= MAX_ROWS;
 
 export async function openSheet(root, pid, opt = {}) {
-  const isLocal = pid.startsWith('local-');
-  let data, ldoc = null;
-  if (isLocal && !S.user) throw Object.assign(new Error(), { code: 'doc_signin' });
+  // guest-…: a workbook of a visit without an account (SavOffice.guest): like a local one, but nothing is saved by itself
+  const isGuest = pid.startsWith('guest-'), isLocal = isGuest || pid.startsWith('local-');
+  let data, ldoc = null, guestDirty = false;
+  if (isLocal && !S.user && !isGuest) throw Object.assign(new Error(), { code: 'doc_signin' });
+  if (isGuest && S.user) throw Object.assign(new Error(), { code: 'doc_not_found' });
   if (isLocal) {
     ldoc = await local.get(pid);
-    if (!ldoc) throw Object.assign(new Error(), { code: 'doc_not_found' });
+    if (!ldoc) throw Object.assign(new Error(), { code: isGuest ? 'guest_gone' : 'doc_not_found' }); // a guest workbook lives only while the page is open
     data = { doc: { id: pid, title: ldoc.title, role: 'owner', mine: true, rev: 0 }, content: ldoc.content, comments: [], stamp: '' };
   } else {
     try {
@@ -74,7 +76,7 @@ export async function openSheet(root, pid, opt = {}) {
   const title = h('sav-input.dtitle', { value: data.doc.title, maxlength: 160, readonly: !editable, size: 'sm', 'aria-label': t('rename_doc'), spellcheck: 'false' });
   const status = h('span.status', { role: 'status' }), people = h('div.people');
   const undoB = iconBtn('undo-2', t('undo'), () => undo(), { kbd: 'Mod+Z', size: 'md' }), redoB = iconBtn('redo-2', t('redo'), () => undo(true), { kbd: 'Mod+Shift+Z', size: 'md' });
-  const shareB = !isLocal && data.doc.role === 'owner' ? btn(h('span.lbl', t('share')), { icon: 'user-plus', label: t('share'), variant: 'primary', appearance: 'soft', onclick: () => shareDialog(W) }) : isLocal && S.user?.verified ? btn(h('span.lbl', t('save_account')), { icon: 'cloud-upload', label: t('save_account'), variant: 'primary', appearance: 'soft', onclick: () => toAccount() }) : null;
+  const shareB = !isLocal && data.doc.role === 'owner' ? btn(h('span.lbl', t('share')), { icon: 'user-plus', label: t('share'), variant: 'primary', appearance: 'soft', onclick: () => shareDialog(W) }) : isLocal && S.user?.verified ? btn(h('span.lbl', t('save_account')), { icon: 'cloud-upload', label: t('save_account'), variant: 'primary', appearance: 'soft', onclick: () => toAccount() }) : isGuest ? btn(h('span.lbl', t('save_account')), { icon: 'cloud-upload', label: t('save_account'), variant: 'primary', appearance: 'soft', onclick: () => needAccount(t('save_account')) }) : null;
   const downB = iconBtn('download', t('download'), () => downloadDialog(), { size: 'md' });
   const menuB = drop(h('sav-button', { icon: 'ellipsis-vertical', appearance: 'ghost', variant: 'neutral', square: true, label: t('more') }), () => moreItems(), { placement: 'bottom-end', label: data.doc.title });
   const fmt = h('div.fmt', { role: 'toolbar', 'aria-label': t('format_tab') });
@@ -435,6 +437,7 @@ export async function openSheet(root, pid, opt = {}) {
   }
   function send(ops) {
     if (W.sync) W.sync.push(ops);
+    else if (isGuest) guestDirty = true; // as a guest nothing is saved: «Download» keeps it
     else if (isLocal) { setState('saving'); clearTimeout(saveT); saveT = setTimeout(saveLocal, 500); }
   }
   function afterChange() {
@@ -479,7 +482,7 @@ export async function openSheet(root, pid, opt = {}) {
     ldoc.content = { settings: book.settings, sheets: book.sheets };
     try { await local.put(ldoc); setState('saved'); } catch (e) { fail(e); }
   }
-  function setState(s) { status.dataset.s = s; put(status, icon(isLocal ? (s === 'saved' ? 'hard-drive' : 'cloud-upload') : { saved: 'cloud-check', saving: 'refresh-cw', offline: 'cloud-off' }[s]), isLocal && s === 'saved' ? t('local_note') : t(s)); }
+  function setState(s) { if (isGuest) { status.dataset.s = 'guest'; put(status, icon('cloud-off'), t('guest_note')); return; } status.dataset.s = s; put(status, icon(isLocal ? (s === 'saved' ? 'hard-drive' : 'cloud-upload') : { saved: 'cloud-check', saving: 'refresh-cw', offline: 'cloud-off' }[s]), isLocal && s === 'saved' ? t('local_note') : t(s)); }
   function setPeople(list) {
     const seen = new Set();
     put(people, list.filter((p) => !seen.has(p.name) && seen.add(p.name)).slice(0, 4).map((p) => face(p.name, p.hue, 28)));
@@ -929,7 +932,7 @@ export async function openSheet(root, pid, opt = {}) {
       if (k === ':') { e.preventDefault(); writeHere({ v: nowSerial() % 1, s: { nf: 'hh:mm' } }); return; }
       if (lk === 'f' || lk === 'h') { e.preventDefault(); setTab('find', true); return; }
       if (lk === 'p') { e.preventDefault(); if (!lim.noDownload) printSheet(); return; }
-      if (lk === 's') { e.preventDefault(); if (isLocal) saveLocal(); else W.sync?.flush(); return; }
+      if (lk === 's') { e.preventDefault(); if (isGuest) needAccount(t('save_account')); else if (isLocal) saveLocal(); else W.sync?.flush(); return; }
       if (lk === 'l' && e.shiftKey) { e.preventDefault(); toggleFilter(); return; }
       if (k === ' ') { e.preventDefault(); grid.select({ ranges: [{ r1: 1, r2: MAX_ROWS, c1: cur().c1, c2: cur().c2 }], r: 1, c }, 'col'); return; }
       if (k === '+' || k === '=') { e.preventDefault(); insertCells(); return; }
@@ -1806,6 +1809,8 @@ export async function openSheet(root, pid, opt = {}) {
   W.download = downloadDialog;
   // SavDrive: the cloud next to the grid of the apps saves this workbook into the drive (../assets/savoffice/savoffice.js)
   if (!lim.noDownload) window.SavOffice?.exporter?.({ key: pid, make: async () => { const b = W.bundle(), files = await import('./files.js'); return { blob: await files.write('savspr', b, sh), name: files.fileName(b.title, 'savspr') }; } });
+  // a guest: the bar that invites to an account; signing in from it brings this workbook along (SavOffice.guest)
+  if (isGuest) window.SavOffice?.guest?.start?.({ app: 'SavSpreadsheets', exportNow: async () => { const b = W.bundle(), files = await import('./files.js'); return { blob: await files.write('savspr', b, sh), name: files.fileName(b.title, 'savspr') }; }, signIn: () => { location.hash = '#/signin'; }, signUp: () => { location.hash = '#/signup'; }, dirty: () => guestDirty });
   async function save(kind) {
     if (kind === 'pdf') { toast(t('pdf_hint'), 'neutral'); return printSheet(); }
     const n = toast(t('preparing'), 'neutral', { duration: 0 });
@@ -1823,6 +1828,8 @@ export async function openSheet(root, pid, opt = {}) {
     if (g) toast(t('page_guides_on', { p: t('paper_' + pagePrefs().paper.toLowerCase()), c: g.cols[0] ? colName(g.cols[0] - 1) : '—', r: g.rows[0] ? g.rows[0] - 1 : '—' }), 'neutral');
   };
   W.print = printSheet;
+  /** As a guest: the window that says an account is needed (the workbook comes with it: SavOffice.guest). */
+  const needAccount = (what) => window.SavOffice?.guest?.need?.(what) ?? undefined;
   async function toAccount() { const id = await keep({ title: W.title, settings: book.settings, sheets: book.sheets }); await local.remove(pid); toast(t('saved_account'), 'success'); W.close(); location.hash = '#/d/' + id; }
   const reload = () => { W.close(); openSheet(root, pid, opt).then((w) => opt.onReload?.(w)).catch(fail); };
   function shortcuts() {
@@ -1849,7 +1856,7 @@ export async function openSheet(root, pid, opt = {}) {
       ...(mobile() && editable ? [['undo-2', t('undo'), () => undo()], ['redo-2', t('redo'), () => undo(true)], '-'] : []),
       ['search', t('find'), () => setTab('find', true), { kbd: 'Mod+F' }], editable && !isLocal && data.doc.versions !== false ? ['history', t('history'), () => setTab('history', true)] : null, isOwner && !isLocal ? ['users', t('sheet_perm'), () => permDialog(sh)] : null, editable ? ['settings-2', t('book_settings'), () => W.settingsDialog()] : null, '-',
       mobile() && !lim.noDownload ? ['download', t('download'), () => downloadDialog()] : null, lim.noDownload ? null : ['printer', t('print'), () => printSheet(), { kbd: 'Mod+P' }], ['file-scan', t('page_guides_m', { p: t('paper_' + pagePrefs().paper.toLowerCase()) }), () => toggleGuides(), { check: pagePrefs().guides }], editable ? ['file-up', t('import_into'), () => import('./actions.js').then((a) => a.importInto(W))] : null,
-      !isLocal && S.user && !lim.noCopy ? ['copy-plus', t('duplicate'), () => duplicate()] : null, ['link', t('copy_link'), () => copyText(`${location.origin}${location.pathname}#/d/${pid}`, t('link_copied'))], '-',
+      !isLocal && S.user && !lim.noCopy ? ['copy-plus', t('duplicate'), () => duplicate()] : null, isGuest ? null : ['link', t('copy_link'), () => copyText(`${location.origin}${location.pathname}#/d/${pid}`, t('link_copied'))], '-',
       !mobile() && window.SavOffice?.bars ? ['settings-2', window.SavOffice.bars.menuLabel(), () => toolbarDialog()] : null, !mobile() && editable && window.SavOffice?.bars?.modeItem ? ((m) => [m.icon, m.label, m.run])(window.SavOffice.bars.modeItem()) : null, ['keyboard', t('shortcuts'), () => shortcuts()], !owner && !isLocal ? ['flag', t('report'), () => reportDialog(pid)] : null];
   }
   zoomEl.addEventListener('change', (e) => { W.zoom = Math.max(0.5, Math.min(2, (+(e.detail?.value ?? zoomEl.value) || 100) / 100)); localStorage.setItem('savspreadsheets-zoom', W.zoom); disp = new Map(); grid.refresh(); drawCharts(); place(); });
@@ -1861,7 +1868,7 @@ export async function openSheet(root, pid, opt = {}) {
   // bar; «Format» is the toolbar itself, as each person arranged it. The choice of the view is in the ⋮ menu.
   const rb = (W.ribbon = editable && fmt.isConnected && window.SavOffice?.bars?.ribbon ? window.SavOffice.bars.ribbon({ before: fmt, start: 'format', tabs: [
     { id: 'file', items: () => [lim.noDownload ? null : ['download', t('download'), () => downloadDialog()], lim.noDownload ? null : ['printer', t('print'), () => printSheet()], ['file-up', t('import_into'), () => import('./actions.js').then((a) => a.importInto(W))], !isLocal && S.user && !lim.noCopy ? ['copy-plus', t('duplicate'), () => duplicate()] : null,
-      ...((() => { const d = window.SavOffice?.driveItem?.(true); return d ? [['cloud-upload', d.label, d.run]] : []; })()), '-', ['settings-2', t('book_settings'), () => W.settingsDialog()], !isLocal && data.doc.versions !== false ? ['history', t('history'), () => setTab('history', true)] : null, ['link', t('copy_link'), () => copyText(`${location.origin}${location.pathname}#/d/${pid}`, t('link_copied'))]] },
+      ...((() => { const d = window.SavOffice?.driveItem?.(true); return d ? [['cloud-upload', d.label, d.run]] : []; })()), '-', ['settings-2', t('book_settings'), () => W.settingsDialog()], !isLocal && data.doc.versions !== false ? ['history', t('history'), () => setTab('history', true)] : null, isGuest ? null : ['link', t('copy_link'), () => copyText(`${location.origin}${location.pathname}#/d/${pid}`, t('link_copied'))]] },
     { id: 'edit', items: () => [['undo-2', t('undo'), () => undo()], ['redo-2', t('redo'), () => undo(true)], '-', ['scissors', t('cut'), () => menuCopy(true)], ['copy', t('copy'), () => menuCopy(false)], ['clipboard-paste', t('paste'), () => W.pasteFrom('')], ['clipboard-type', t('paste_values'), () => W.pasteFrom('values')], ['paintbrush', t('paste_formats'), () => W.pasteFrom('formats')], '-', ['search', t('find'), () => setTab('find', true)]] },
     { id: 'insert', items: () => [['chart-column', t('insert_chart'), () => chartDialog()], ['image', t('insert_image'), () => pickPictures()], ['sigma', t('f_sum'), () => autosum('SUM')], ['square-function', t('g_title'), () => guide()], W.canComment ? ['message-square', t('c_add'), () => startComment()] : null, '-',
       ['between-horizontal-start', tn('ins_rows_above', 1), () => insert('r', false)], ['between-vertical-start', tn('ins_cols_left', 1), () => insert('c', false)], ['table-rows-split', tn('del_rows', 1), () => remove('r')], ['table-columns-split', tn('del_cols', 1), () => remove('c')], '-', ['list-collapse', t('dv_dropdown'), () => dvDialog('list')], ['square-check', t('dv_check'), () => dvDialog('check')]] },
@@ -1899,6 +1906,7 @@ export async function openSheet(root, pid, opt = {}) {
   const relayout = () => { if (editing) place(); };
   wrap.addEventListener('scroll', relayout, { passive: true });
   W.close = () => {
+    if (isGuest) window.SavOffice?.guest?.stop?.();
     window.SavOffice?.exporter?.(null);
     if (editing) commit(0, 0, true);
     if (saveT) saveLocal();

@@ -1470,3 +1470,47 @@ svg.i {
 
 /* The level of GameKit ("48 · Easy") stays on one line in the game bar */
 .game-bar .badge { white-space: nowrap; }
+
+/* The other games (assets/games.js) and the Android app (assets/getapp.js) dressed as this game: the white segmented buttons of the top bar, the big rounded panels and the blue button */
+:root {
+    --ilg-bg: var(--surface);
+    --ilg-pop: var(--surface);
+    --ilg-fg: var(--text);
+    --ilg-muted: var(--muted);
+    --ilg-line: var(--line);
+    --ilg-hover: var(--surface-2);
+    --ilg-cur: var(--primary-soft);
+    --ilg-accent: var(--primary);
+    --ilg-mark: var(--primary);
+    --ilg-btn-border: 0;
+    --ilg-btn-radius: 10px;
+    --ilg-btn-shadow: 0 1px 3px rgba(0, 0, 0, .12);
+    --ilg-btn-weight: 800;
+    --ilg-btn-h: 34px;
+    --ilg-btn-blur: none;
+    --ilg-pop-radius: 24px;
+    --ilg-pop-shadow: var(--shadow), 0 0 0 1px var(--line);
+    --ilg-tile-radius: 16px;
+    --ga-bg: var(--surface);
+    --ga-fg: var(--text);
+    --ga-muted: var(--muted);
+    --ga-line: var(--line);
+    --ga-radius: 20px;
+    --ga-dialog-radius: 24px;
+    --ga-shadow: var(--shadow), 0 0 0 1px var(--line);
+    --ga-cta-bg: var(--primary);
+    --ga-cta-fg: #FFFFFF;
+    --ga-cta-radius: 14px;
+    --ga-cta-weight: 800;
+    --ga-cta-shadow: 0 6px 18px color-mix(in srgb, var(--primary) 30%, transparent);
+}
+
+:root[data-theme="dark"] {
+    --ga-cta-fg: #07152F;
+}
+
+@media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) {
+        --ga-cta-fg: #07152F;
+    }
+}

@@ -83,7 +83,9 @@ export function landing(app) {
                 size: 'lg',
                 appearance: 'ghost',
                 variant: 'neutral'
-            })), h('small', t('l_small'), ' ', h('a', {href: '?p=local', 'data-go': true}, t('l_local')))), demo),
+            })), h('small', t('l_small')),
+                // without an account (SavOffice.guest): a presentation only for this visit, downloaded at the end
+                h('div.lguest', btn(t('guest_try'), () => import('./home.js').then((m) => m.guestStart()).catch(oops), {size: 'sm', appearance: 'outline', variant: 'neutral', icon: 'user'}), h('small', t('guest_try_t')))), demo),
             h('section.feats', feat('users', 'live'), feat('layout-template', 'themes'), feat('images', 'search'), feat('shield', 'share'), feat('sticky-note', 'notes'), feat('download', 'files'))), credit());
     const stopDeck = heroDeck(demo, slides);
     return {

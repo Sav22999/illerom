@@ -4,11 +4,12 @@
  */
 import { btn, confirm, copyText, dialog, drop, empty, fail, h, icon, primary, put, select, toast } from './ui.js';
 import { catName, getLang, t } from './i18n.js';
-import { S, api, keep } from './store.js';
+import { S, api, keep, pod } from './store.js';
 import { commands, prefs } from './account.js';
 import { frame } from './shell.js';
 import { cover, epRow, follow } from './eps.js';
 import { SPEEDS, epChanged, play } from './player.js';
+import { G, needAccount } from './guest.js';
 
 /** The notes of a podcast or an episode: HTML already cleaned by the server, cleaned once more here (only known tags, only links). */
 export function notes(html) {
@@ -53,8 +54,11 @@ function podSettings(p, sub) {
 export async function podcastScreen(root, id) {
   const body = h('div.podb', h('div.wait', h('sav-spinner')));
   frame(root, 'p' + id, body);
-  let r = await api('pod.podcast', undefined, { id });
+  // a guest reads the public route (with the mark of a private feed, when pub.open gave one); nothing of theirs is kept
+  const ask = (o = {}) => api(pod('podcast'), undefined, { id, k: S.user ? undefined : G.keys.get(+id), ...o });
+  let r = await ask();
   let p = r.podcast, eps = keep(r.episodes), total = r.total;
+  if (!S.user) p.sub = G.subs.some((x) => x.id === p.id); // followed in this visit
   let sort = 'new', only = '', q = '';
   document.title = p.title + ' – SavPodcasts';
 
@@ -63,9 +67,9 @@ export async function podcastScreen(root, id) {
   const fill = () => {
     put(list, eps.length ? eps.map((e) => epRow(e, { podcast: false, summary: true })) : empty('podcast', t('no_eps'), ''));
     count.textContent = total === 1 ? t('episodes_1') : t('episodes_n', { n: total.toLocaleString(getLang()) });
-    put(moreBox, eps.length < total ? btn(t('load_more'), { block: true, class: 'more', onclick: async () => { const x = await api('pod.podcast', undefined, { id, offset: eps.length, sort, only, q, quick: 1 }); eps = eps.concat(keep(x.episodes)); total = x.total; fill(); } }) : null);
+    put(moreBox, eps.length < total ? btn(t('load_more'), { block: true, class: 'more', onclick: async () => { const x = await ask({ offset: eps.length, sort, only, q, quick: 1 }); eps = eps.concat(keep(x.episodes)); total = x.total; fill(); } }) : null);
   };
-  const reload = async () => { const x = await api('pod.podcast', undefined, { id, sort, only, q, quick: 1 }); eps = keep(x.episodes); total = x.total; fill(); };
+  const reload = async () => { const x = await ask({ sort, only, q, quick: 1 }); eps = keep(x.episodes); total = x.total; fill(); };
 
   const followBtn = () => {
     const b = p.sub ? btn(t('followed'), { icon: 'check', appearance: 'soft', variant: 'primary', onclick: async () => { if (!(await confirm(t('unfollow'), p.title, t('unfollow'), false))) return; await follow(p, false); p.sub = false; drawHead(); } })
@@ -73,9 +77,9 @@ export async function podcastScreen(root, id) {
     return b;
   };
   const menuItems = () => [
-    p.sub ? ['sliders-horizontal', t('pod_settings'), () => podSettings(p, S.subs.find((x) => x.id === p.id) || { settings: p.settings })] : null,
-    ['circle-check', t('mark_all'), async () => { if (!(await confirm(t('mark_all'), t('mark_all_t'), t('mark_all'), false))) return; await api('pod.mark_all', { id: p.id, done: true }); eps.forEach((e) => { e.done = true; e.pos = 0; epChanged(e.id); }); S.subs.forEach((x) => { if (x.id === p.id) x.new = 0; }); }],
-    ['circle', t('unmark_all'), async () => { await api('pod.mark_all', { id: p.id, done: false }); eps.forEach((e) => { e.done = false; e.pos = 0; epChanged(e.id); }); }],
+    p.sub && S.user ? ['sliders-horizontal', t('pod_settings'), () => podSettings(p, S.subs.find((x) => x.id === p.id) || { settings: p.settings })] : null,
+    ['circle-check', t('mark_all'), async () => { if (needAccount(t('mark_all'))) return; if (!(await confirm(t('mark_all'), t('mark_all_t'), t('mark_all'), false))) return; await api('pod.mark_all', { id: p.id, done: true }); eps.forEach((e) => { e.done = true; e.pos = 0; epChanged(e.id); }); S.subs.forEach((x) => { if (x.id === p.id) x.new = 0; }); }],
+    ['circle', t('unmark_all'), async () => { if (needAccount(t('unmark_all'))) return; await api('pod.mark_all', { id: p.id, done: false }); eps.forEach((e) => { e.done = false; e.pos = 0; epChanged(e.id); }); }],
     '-',
     p.link ? ['external-link', t('website'), () => window.open(p.link, '_blank', 'noopener')] : null,
     ...(p.funding || []).map((f) => ['hand-heart', f.text || t('support'), () => window.open(f.url, '_blank', 'noopener')]),
@@ -102,11 +106,11 @@ export async function podcastScreen(root, id) {
   const onlySel = select(null, [['', t('all_eps')], ['unplayed', t('only_unplayed')]], only, (v) => { only = v; reload().catch(fail); }, { 'aria-label': t('only_unplayed') });
 
   put(body, headBox, p.problem && p.ready ? h('sav-alert', { variant: 'warning', appearance: 'soft', class: 'ph-warn' }, t('feed_problem')) : null,
-    h('div.eptools', search, sortSel, onlySel, count), list, moreBox);
+    h('div.eptools', search, sortSel, S.user ? onlySel : null, count), list, moreBox);
   fill();
   commands([p.title, [['play', t('play'), () => eps[0] && play(eps.find((e) => !e.done) || eps[0])], ['rss', t('copy_feed'), () => copyText(p.url)]]]);
   // seen: its episodes so far are no longer new
-  if (p.sub) {
+  if (p.sub && S.user) {
     api('pod.seen', { id: p.id }).catch(() => {});
     const local = S.subs.find((x) => x.id === p.id);
     if (local?.new) { local.new = 0; window.dispatchEvent(new CustomEvent('pod-subs')); }

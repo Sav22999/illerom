@@ -2,7 +2,7 @@
 import { btn, empty, errText, fail, h, primary, put } from './ui.js';
 import { registerIcons } from './icons.js';
 import { getLang, setLang, t } from './i18n.js';
-import { S, api } from './store.js';
+import { S, api, isGuest } from './store.js';
 import { commands, applyTheme, go, land, reset, setUser, unverified, verify } from './account.js';
 
 const root = document.getElementById('app');
@@ -38,13 +38,15 @@ async function boot() {
   if (S.user?.verified && next) { sessionStorage.removeItem('savnotes-next'); if (/^(#\/?(signin|signup|welcome)?)?$/.test(location.hash)) history.replaceState(null, '', next); }
   addEventListener('hashchange', route);
   // a .savnot opened from the files of the device (installed app): it becomes a new notebook
-  { const take = async (p) => { const f = p.files?.[0]; if (!f) return; S.pendingFile = await f.getFile(); if (S.user?.verified) { if (!S.nb) await start(); openPending(); } };
-    window.launchQueue?.setConsumer(take);
+  { window.launchQueue?.setConsumer(take);
     window.SavOffice?.fromDrive?.(take); // a file opened from SavDrive (?savdrive=<id>), given like a file of the device
   }
   route();
   if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => {});
 }
+
+// (without an account the file opens as a notebook of this visit only: SavOffice.guest)
+const take = async (p) => { const f = p.files?.[0]; if (!f) return; S.pendingFile = await f.getFile(); if (!S.user) return openPending(); if (S.user.verified) { if (!S.nb) await start(); openPending(); } };
 
 async function openPending() {
   const f = S.pendingFile;
@@ -55,6 +57,8 @@ async function openPending() {
 }
 
 async function route() {
+  // signed in after a guest visit: the notebook that was open comes into the account, as a file of the device (SavOffice.guest)
+  if (S.user?.verified) window.SavOffice?.guest?.claim?.(take);
   const [, a = '', b = ''] = location.hash.split('/'), n = ++turn;
   leave?.();
   leave = null;
@@ -67,6 +71,8 @@ async function route() {
     if (a === 'reset') return reset(root, b);
     if (a === 'changelog') { const { changelogScreen } = await import('./changelog.js'); return changelogScreen(root, 'SavNotes'); }
     if (a === 'signin' || a === 'signup') { if (S.user) return go('#/'); leave = land(root, a); return; }
+    // without an account: a notebook of this visit only, kept in memory while the page is open (SavOffice.guest)
+    if (!S.user && a === 'n' && isGuest(b)) { const { notebookScreen } = await import('./notebook.js'); const x = await notebookScreen(root, b); if (n === turn) leave = x; else x?.(); return; }
     if (!S.user) { leave = land(root, a === 'welcome' || a === '' ? '' : 'signin'); return; }
     if (!S.user.verified) return unverified(root);
     if (!S.nb) await start();
@@ -79,6 +85,8 @@ async function route() {
     if (n !== turn) return;
     if (!e.code) console.error(e);
     document.body.classList.remove('onboard');
+    // a notebook of a guest visit after a reload (or gone with the page): it was never saved
+    if (e.code === 'guest_gone') { const { newNotebook } = await import('./home.js'); return void put(root, h('div.wait', empty('cloud-off', t('guest_gone'), t('guest_gone_t'), h('div.prow', primary(t('new_notebook'), { icon: 'plus', onclick: () => newNotebook() }), btn(t('sign_up'), { href: '#/signup' }), btn(t('home'), { appearance: 'ghost', href: '#/' }))))); }
     put(root, h('div.wait', empty('notebook', errText(e), '', h('div.prow', primary(t('home'), { href: '#/' }), btn(t('retry'), { onclick: () => route() })))));
   }
 }

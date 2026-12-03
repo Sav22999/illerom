@@ -2,7 +2,7 @@
 import { btn, empty, errText, fail, h, primary, put } from './ui.js';
 import { registerIcons } from './icons.js';
 import { getLang, setLang, t } from './i18n.js';
-import { S, api, offline } from './store.js';
+import { S, api, local, offline } from './store.js';
 import { applyTheme, commands, go, land, reset, setUser, unverified, verify } from './account.js';
 import { openFile } from './actions.js';
 
@@ -31,9 +31,10 @@ async function boot() {
   const next = sessionStorage.getItem('savspreadsheets-next');
   if (S.user?.verified && next) { sessionStorage.removeItem('savspreadsheets-next'); if (/^(#\/?(signin|signup|welcome)?)?$/.test(location.hash)) history.replaceState(null, '', next); }
   addEventListener('hashchange', route);
-  // a .savspr, .xlsx, .xls, .ods or .csv opened from the files of the device
-  { const take = async (p) => { for (const f of p.files || []) await openFile(await f.getFile()); };
-    window.launchQueue?.setConsumer(take);
+  // the workbooks of a guest visit live only while the page is open (SavOffice.guest)
+  local.purgeGuests().catch(() => {});
+  // a .savspr, .xlsx, .xls, .ods or .csv opened from the files of the device (a guest: a workbook of this visit only)
+  { window.launchQueue?.setConsumer(take);
     window.SavOffice?.fromDrive?.(take); // a file opened from SavDrive (?savdrive=<id>), given like a file of the device
   }
   // … or with the Android app: {name, data} in base64
@@ -43,7 +44,10 @@ async function boot() {
   if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => {});
 }
 
+const take = async (p) => { for (const f of p.files || []) await openFile(await f.getFile()); };
 async function route() {
+  // signed in after a guest visit: the workbook that was open comes into the account (SavOffice.guest)
+  if (S.user?.verified) window.SavOffice?.guest?.claim?.(take);
   const [, a = '', b = ''] = location.hash.split('/'), n = ++turn;
   if (writer) { const w = writer; writer = null; w.close(); }
   leave?.();
@@ -74,6 +78,8 @@ async function route() {
   } catch (e) {
     if (n !== turn) return;
     if (!e.code) console.error(e);
+    // a workbook of a guest visit after a reload: it was never saved
+    if (e.code === 'guest_gone') return void put(root, h('div.wait', empty('cloud-off', t('guest_gone'), t('guest_gone_t'), h('div.prow', primary(t('guest_new'), { icon: 'plus', onclick: () => import('./actions.js').then((a) => a.guestNew(t('untitled'))).catch(fail) }), btn(t('l_cta'), { href: '#/signup' }), btn(t('home'), { appearance: 'ghost', href: '#/' })))));
     if (e.code === 'doc_signin') return void landing('signin', h('sav-alert', { variant: 'neutral', heading: t('doc_signin') }, t('doc_signin_text')));
     put(root, h('div.wait', empty('sheet', errText(e), '', h('div.prow', primary(t('home'), { href: '#/' }), btn(t('retry'), { onclick: () => route() })))));
   }

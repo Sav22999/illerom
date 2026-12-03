@@ -9,14 +9,14 @@
  */
 import { btn, colorPop, confirm, dialog, drop, face, fail, h, icon, iconBtn, K, mobile, put, toast } from './ui.js';
 import { getLang, t } from './i18n.js';
-import { S, api } from './store.js';
+import { S, api, guests, isGuestId } from './store.js';
 import { commands, go, prefs, ownShortcuts, setPrefs, userMenu } from './account.js';
 import { appsButton } from './office.js';
 import { DEFS, NS, itemSVG, patternSVG } from './render.js';
 import { LINE, bounds, cut, hits, layoutNote, measure, moved, overlaps, scaled, union } from './ink.js';
 import { BACKS, FONTS, HIGHLIGHT, PAPERS, cleanItems, freshIds, inkOn, inksFor, isDark, r2, uid } from './model.js';
 import { readSavwhi, savePdf, savePng, saveSavwhi, saveSvg, thumbnail, toServer } from './files.js';
-import { pickPicture, uploadPicture } from './pictures.js';
+import { keepPicture, pickPicture, uploadPicture } from './pictures.js';
 import { keep as keepOff, take as takeOff, drop as dropOff } from '../../assets/savoffice/offline-keep.js';
 
 const DEF = {
@@ -34,16 +34,24 @@ const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const coalesced = (e) => { const l = e.getCoalescedEvents?.(); return l?.length ? l : [e]; };
 
 export async function boardScreen(root, id) {
-  const r = await api('wb.get', undefined, { id });
-  const B = r.board;
+  // guest-…: a board of a visit without an account (SavOffice.guest): it comes from the memory of the page (a new board or
+  // a .savwhi of the device, its pictures inside it) and nothing is saved by itself: no server, no copy in the browser
+  const isGuest = isGuestId(id);
+  if (isGuest && S.user) throw Object.assign(new Error('not_found'), { code: 'not_found' });
+  let B;
+  if (isGuest) {
+    const g = guests.get(id);
+    if (!g) throw Object.assign(new Error('guest_gone'), { code: 'guest_gone' }); // after a reload: it was never saved
+    B = { id, title: g.title, settings: { ...g.settings }, list: g.list.slice(), version: 0, role: 'owner', people: [] };
+  } else B = (await api('wb.get', undefined, { id })).board;
   if (B.trashed) { const e = new Error('not_found'); e.code = 'not_found'; throw e; }
   // changes made here without a network and kept in this browser (offline-keep.js): the board opens as it was left, and
   // they leave as soon as they can (below, after the saving is ready)
-  if (window.SavOffice) window.SavOffice.offlineEdit = true;
+  if (window.SavOffice && !isGuest) window.SavOffice.offlineEdit = true;
   // The copy was made over one version of what the server has. If that version is still there, the copy is the whole
   // thing as it was left. If somebody saved meanwhile (another device, another person), only what was changed here goes
   // over theirs: the copy used to replace everything, and what they had drawn in the meantime was deleted.
-  const kept = await takeOff('savwhiteboard', B.id), newer = !!kept && Array.isArray(kept.dirty) && kept.version !== B.version, server = kept && !newer ? { list: B.list } : null;
+  const kept = isGuest ? null : await takeOff('savwhiteboard', B.id), newer = !!kept && Array.isArray(kept.dirty) && kept.version !== B.version, server = kept && !newer ? { list: B.list } : null;
   if (kept && !newer) Object.assign(B, { list: kept.list, title: kept.title, settings: kept.settings });
   if (newer) {
     const mine = new Map(kept.list.map((i) => [i.id, i])), ids = new Set(kept.dirty), there = new Set(B.list.map((i) => i.id));
@@ -203,15 +211,19 @@ export async function boardScreen(root, id) {
   const redo = () => { finishEdit(); travel(fut, hist, false); };
   function afterChange() { undoB.button.disabled = !hist.length; redoB.button.disabled = !fut.length; drawOverlay(); buildProps(); }
 
-  let saving = false, again = false, timer = 0, fails = 0, lastThumb = 0, thumbDirty = false;
-  const setStatus = (k) => { status.dataset.k = k; status.replaceChildren(icon({ saved: 'cloud-check', saving: 'cloud-upload', wait: 'cloud-upload', error: 'cloud-off', offline: 'cloud-off' }[k]), h('span.lbl', t({ saved: 'saved', saving: 'saving', wait: 'saving', error: 'not_saved', offline: 'offline_wait' }[k]))); status.title = t({ saved: 'saved', saving: 'saving', wait: 'saving', error: 'not_saved', offline: 'offline_wait' }[k]); };
+  let saving = false, again = false, timer = 0, fails = 0, lastThumb = 0, thumbDirty = false, guestDirty = false;
+  const setStatus = (k) => {
+    // a guest: always the same words, nothing is saved
+    if (isGuest) { status.dataset.k = 'guest'; status.replaceChildren(icon('cloud-off'), h('span.lbl', t('guest_note'))); status.title = t('guest_note_t'); return; }
+    status.dataset.k = k; status.replaceChildren(icon({ saved: 'cloud-check', saving: 'cloud-upload', wait: 'cloud-upload', error: 'cloud-off', offline: 'cloud-off' }[k]), h('span.lbl', t({ saved: 'saved', saving: 'saving', wait: 'saving', error: 'not_saved', offline: 'offline_wait' }[k]))); status.title = t({ saved: 'saved', saving: 'saving', wait: 'saving', error: 'not_saved', offline: 'offline_wait' }[k]); };
   function queueSave(delay = 900) {
-    if (dirty.size || orderDirty || titleDirty || lookDirty) { thumbDirty = true; setStatus('wait'); }
+    if (dirty.size || orderDirty || titleDirty || lookDirty) { thumbDirty = true; guestDirty = isGuest; setStatus('wait'); }
     clearTimeout(timer);
     timer = setTimeout(() => flush(), delay);
   }
   async function flush(leaving = false) {
     clearTimeout(timer);
+    if (isGuest) return keepGuest();
     if (saving) { again = true; return; }
     if (!dirty.size && !orderDirty && !titleDirty && !lookDirty && !viewDirty && !(leaving && thumbDirty)) { if (status.dataset.k !== 'error' && status.dataset.k !== 'offline') setStatus('saved'); return; }
     const put = [], del = [];
@@ -251,8 +263,15 @@ export async function boardScreen(root, id) {
       if (again) { again = false; flush(leaving); }
     }
   }
+  /** A guest: the board as it is now, in the memory of the page only (back on it after the home, gone with a reload). */
+  function keepGuest() {
+    const g = guests.get(B.id);
+    if (g) Object.assign(g, { title, settings: { ...settings, view: { x: r2(V.x - size().w / 2), y: r2(V.y - size().h / 2), z: r2(V.z) } }, list: order.map((x) => items.get(x)).filter(Boolean) });
+    dirty.clear(); orderDirty = titleDirty = lookDirty = viewDirty = thumbDirty = false;
+    setStatus('guest');
+  }
   /** The board as it is here, kept in this browser until it can be saved. */
-  const keepHere = () => keepOff('savwhiteboard', B.id, { title, settings: { ...settings }, list: order.map((x) => items.get(x)).filter(Boolean), version, dirty: [...dirty], titleDirty, lookDirty });
+  const keepHere = () => isGuest ? undefined : keepOff('savwhiteboard', B.id, { title, settings: { ...settings }, list: order.map((x) => items.get(x)).filter(Boolean), version, dirty: [...dirty], titleDirty, lookDirty });
   /** Someone else (or another window) saved this board: their items come here, and the ones changed here and not saved yet
    *  stay as they are (they leave with the next save; the server merges by item). quiet: from the news of the board. */
   async function refresh(quiet = false) {
@@ -278,7 +297,7 @@ export async function boardScreen(root, id) {
   const client = uid().slice(0, 12);
   async function poll() {
     clearTimeout(pollT);
-    if (gone) return;
+    if (gone || isGuest) return; // a guest's board is only here
     if (!document.hidden && !polling && S.user && navigator.onLine) {
       polling = true;
       try {
@@ -831,8 +850,8 @@ export async function boardScreen(root, id) {
   }
   /** A picture from the device (pasted, dropped): sent to the server first (15 MB at most). */
   async function addImage(file, at) {
-    const note = toast(t('uploading'), 'neutral', { duration: 120000 });
-    try { placePicture(await uploadPicture(file), at); } catch (e) { fail(e); } finally { note?.hide?.(); note?.remove?.(); }
+    const note = isGuest ? null : toast(t('uploading'), 'neutral', { duration: 120000 });
+    try { placePicture(await keepPicture(file), at); } catch (e) { fail(e); } finally { note?.hide?.(); note?.remove?.(); }
   }
   // ---- pictures linked to the object of another app they were drawn from (../../assets/savoffice/links.js): when the page
   // opens and when its window comes back, what changed there is drawn again here and saved (not a step of «Undo»); what
@@ -840,7 +859,7 @@ export async function boardScreen(root, id) {
   // «Refresh object» (the right click, the bar of the selection) does the same now for one picture, as a step of «Undo»; it
   // is offered only while the source can be reached
   const unreachable = new Set(), linkKey = (l) => l.a + ':' + l.id;
-  const canRefresh = (i) => i?.t === 'image' && !!i.lk && !unreachable.has(linkKey(i.lk));
+  const canRefresh = (i) => !isGuest && i?.t === 'image' && !!i.lk && !unreachable.has(linkKey(i.lk));
   async function refreshOne(id, L, force) {
     const i = items.get(id), l = i?.t === 'image' && L.cleanLink(i.lk);
     if (!l) return;
@@ -868,7 +887,7 @@ export async function boardScreen(root, id) {
     buildProps();
   }
   async function refreshLinks() {
-    if (gone || !canEdit()) return;
+    if (gone || !canEdit() || isGuest) return; // a guest cannot reach the other apps
     const L = await import('../../assets/savoffice/links.js');
     for (const id of [...order]) {
       try { await refreshOne(id, L, false); } catch { /* drawn there and not here, or gone: the picture stays */ }
@@ -1005,8 +1024,13 @@ export async function boardScreen(root, id) {
   const undoB = iconBtn('undo-2', t('undo'), () => undo(), { kbd: 'Mod+Z' }), redoB = iconBtn('redo-2', t('redo'), () => redo(), { kbd: 'Mod+Shift+Z' });
   const whole = () => ({ title, settings, items: order.map((x) => items.get(x)) });
   // SavDrive: the cloud next to the grid of the apps saves this board into the drive (../assets/savoffice/savoffice.js)
-  window.SavOffice?.exporter?.({ key: id, make: async () => { finishEdit(); const b = whole(), f = await import('./files.js'); return { blob: await f.makeSavwhi(b), name: f.fileName(b.title, 'savwhi') }; } });
-  const exp = async (fn) => { finishEdit(); if (!items.size && fn !== saveSavwhi) return toast(t('export_empty'), 'neutral'); try { await fn(whole()); } catch (e) { fail(e); } };
+  const savwhiFile = async () => { finishEdit(); const b = whole(), f = await import('./files.js'); return { blob: await f.makeSavwhi(b), name: f.fileName(b.title, 'savwhi') }; };
+  window.SavOffice?.exporter?.({ key: id, make: savwhiFile });
+  // a guest: the bar that invites to an account; signing in from it brings this board along (SavOffice.guest)
+  if (isGuest) window.SavOffice?.guest?.start?.({ app: 'SavWhiteboard', exportNow: savwhiFile, signIn: () => { location.hash = '#/signin'; }, signUp: () => { location.hash = '#/signup'; }, dirty: () => guestDirty });
+  /** As a guest: the window that says an account is needed (the board comes with it: SavOffice.guest). */
+  const needAccount = (what) => window.SavOffice?.guest?.need?.(what) ?? false;
+  const exp = async (fn) => { finishEdit(); if (!items.size && fn !== saveSavwhi) return toast(t('export_empty'), 'neutral'); try { await fn(whole()); if (isGuest && fn === saveSavwhi) guestDirty = false; /* downloaded: leaving asks nothing */ } catch (e) { fail(e); } };
   const dlList = [
     ['file-down', t('save_savwhi'), () => exp(saveSavwhi)], '-', ['image', t('save_png'), () => exp(savePng)], ['file-image', t('save_svg'), () => exp(saveSvg)], ['file-text', t('save_pdf'), () => exp(savePdf)],
   ];
@@ -1018,7 +1042,7 @@ export async function boardScreen(root, id) {
     ['clipboard-paste', t('paste'), () => pasteFromMenu(...toWorld(size().l + size().w / 2, size().t + size().h / 2))],
     ['image', t('insert_image'), () => pickImage()],
     // from the sketch to the diagram: SavDiagrams (same account) reads this board and makes a diagram of its shapes, texts and arrows
-    ['workflow', t('to_diagram'), async () => { await flush(); window.open('../savdiagrams/#/from-board/' + B.id, '_blank', 'noopener'); }],
+    ['workflow', t('to_diagram'), async () => { if (isGuest) return needAccount(t('guest_diagram')); await flush(); window.open('../savdiagrams/#/from-board/' + B.id, '_blank', 'noopener'); }],
     '-', ['scan', t('zoom_fit'), () => fit(), { kbd: 'Shift+1' }], document.documentElement.requestFullscreen ? ['maximize', t(document.fullscreenElement ? 'exit_full' : 'full_screen'), fullscreen] : null,
     role === 'owner' ? ['user-plus', t('share_board'), () => shareDialog()] : null,
     '-', !mobile() && BARS ? ['settings-2', BARS.menuLabel(), () => barsDialog()] : null, ['info', t('shortcuts'), () => shortcuts()],
@@ -1038,7 +1062,7 @@ export async function boardScreen(root, id) {
   titleIn.addEventListener('change', () => { const v = titleIn.value.trim(); if (!v) { titleIn.value = title; fitTitle(); return; } if (v === title) return; title = v; titleDirty = true; document.title = title + ' – SavWhiteboard'; svg.setAttribute('aria-label', title); queueSave(300); });
 
   // the title bar: back, the logo and the title on the left, ⋮ and the account on the right (always); between them the list
-  const backB = iconBtn('arrow-left', t('back_home'), () => go('#/'), { kbd: '' }), brandA = h('a.wbrand', { href: '#/', title: 'SavWhiteboard' }, h('img', { src: 'icons/favicon.svg', width: 26, height: 26, alt: '' })), accountEl = h('span.mhide', userMenu());
+  const backB = iconBtn('arrow-left', t('back_home'), () => go('#/'), { kbd: '' }), brandA = h('a.wbrand', { href: '#/', title: 'SavWhiteboard' }, h('img', { src: 'icons/favicon.svg', width: 26, height: 26, alt: '' })), accountEl = h('span.mhide', isGuest ? h('div.umenu', appsButton()) : userMenu()); // a guest: no account (the bar of SavOffice.guest signs in)
   // the people on the board now (their faces), and sharing it (its owner)
   const hereEl = h('span.here', { 'aria-label': t('here_now') });
   function drawHere() {
@@ -1048,6 +1072,7 @@ export async function boardScreen(root, id) {
   }
   const shareB = iconBtn('user-plus', t('share'), () => shareDialog());
   function shareDialog() {
+    if (isGuest) return needAccount(t('guest_share'));
     if (role !== 'owner') return;
     const email = h('sav-input', { type: 'email', label: t('share_email'), placeholder: 'nome@esempio.it', size: 'sm' }), roleSel = h('sav-select', { 'sheet-on-mobile': true, label: t('share_role'), value: 'editor', size: 'sm' }, h('option', { value: 'editor' }, t('role_editor')), h('option', { value: 'viewer' }, t('role_viewer')));
     email.addEventListener('keydown', (e) => e.stopPropagation());
@@ -1110,7 +1135,7 @@ export async function boardScreen(root, id) {
     if (mod && k === 'y') { e.preventDefault(); redo(); return; }
     if (mod && k === 'a') { e.preventDefault(); setTool('select'); select(order); return; }
     if (mod && k === 'd') { e.preventDefault(); duplicate(); return; }
-    if (mod && k === 's') { e.preventDefault(); flush(); return; }
+    if (mod && k === 's') { e.preventDefault(); if (isGuest) needAccount(t('guest_save')); else flush(); return; }
     if (mod && (k === '0')) { e.preventDefault(); zoomTo(1); return; }
     if (mod && (k === '=' || k === '+')) { e.preventDefault(); zoomTo(V.z * 1.25); return; }
     if (mod && k === '-') { e.preventDefault(); zoomTo(V.z / 1.25); return; }
@@ -1155,7 +1180,7 @@ export async function boardScreen(root, id) {
     const at = toWorld(e.clientX, e.clientY);
     for (const f of e.dataTransfer?.files || []) {
       if (f.type.startsWith('image/')) await addImage(f, at);
-      else if (/\.savwhi$/i.test(f.name) || f.type === 'application/vnd.savwhiteboard.board+zip') { try { pasteItems(await toServer((await readSavwhi(f)).items), at); } catch (x) { fail(x); } }
+      else if (/\.savwhi$/i.test(f.name) || f.type === 'application/vnd.savwhiteboard.board+zip') { try { const list = (await readSavwhi(f)).items; pasteItems(isGuest ? list : await toServer(list), at); } catch (x) { fail(x); } }
     }
   };
   wrap.addEventListener('dragover', (e) => e.preventDefault());
@@ -1163,7 +1188,7 @@ export async function boardScreen(root, id) {
   const onResize = () => { drawPattern(); drawOverlay(); };
   const busy = () => dirty.size || orderDirty || titleDirty || lookDirty;
   const onHide = () => { if (document.visibilityState === 'hidden') { if (busy()) keepHere(); flush(true); } };
-  const onUnload = (e) => { if (busy()) { keepHere(); flush(true); e.preventDefault(); e.returnValue = ''; } };
+  const onUnload = (e) => { if (isGuest) return; /* SavOffice.guest asks before leaving */ if (busy()) { keepHere(); flush(true); e.preventDefault(); e.returnValue = ''; } };
   // what was kept offline goes now: every item as it is here, and what the server has more is taken away
   if (newer) { // only what was changed here (see where the copy is taken)
     for (const x of kept.dirty) dirty.add(x);
@@ -1208,6 +1233,7 @@ export async function boardScreen(root, id) {
   if (S.pendingImport) { const list = S.pendingImport; S.pendingImport = null; void list; }
 
   return () => {
+    if (isGuest) window.SavOffice?.guest?.stop?.();
     window.SavOffice?.exporter?.(null);
     finishEdit();
     gone = true;

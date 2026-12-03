@@ -3345,3 +3345,37 @@ h1, h2, h3, .step-title, .btn, .action-btn, .mode-tab, .chip, .turn-indicator,
         display: none;
     }
 }
+
+/* The other games (assets/games.js) and the Android app (assets/getapp.js) dressed as this game: Fredoka titles, the glowing gradient button and the soft magenta cards */
+:root {
+    --ilg-bg: var(--bg-card);
+    --ilg-pop: var(--bg-card);
+    --ilg-fg: var(--text);
+    --ilg-muted: var(--text-muted);
+    --ilg-line: var(--border-hover);
+    --ilg-hover: var(--bg-card-hover);
+    --ilg-cur: var(--accent-soft);
+    --ilg-accent: var(--accent);
+    --ilg-mark: var(--accent);
+    --ilg-title-font: var(--font-display);
+    --ilg-btn-border: 1px solid var(--border-hover);
+    --ilg-btn-shadow: 0 4px 14px var(--accent-soft);
+    --ilg-btn-shadow-hover: 0 4px 18px var(--accent-glow);
+    --ilg-btn-weight: 800;
+    --ilg-btn-h: 34px;
+    --ilg-btn-blur: none;
+    --ilg-pop-radius: var(--radius);
+    --ilg-pop-shadow: var(--shadow), 0 0 0 1px var(--border-hover);
+    --ilg-tile-radius: var(--radius-sm);
+    --ilg-icon-radius: 12px;
+    --ga-bg: var(--bg-card);
+    --ga-fg: var(--text);
+    --ga-muted: var(--text-muted);
+    --ga-line: var(--border);
+    --ga-title-font: var(--font-display);
+    --ga-radius: var(--radius);
+    --ga-shadow: var(--shadow), 0 0 0 1px var(--border-hover);
+    --ga-cta-bg: linear-gradient(135deg, var(--accent), var(--accent-dark));
+    --ga-cta-radius: var(--radius-sm);
+    --ga-cta-shadow: 0 4px 18px var(--accent-glow);
+}

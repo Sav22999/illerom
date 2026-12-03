@@ -29,7 +29,7 @@ import {context, FORMATS} from './themes.js';
 import {fixSlide} from './model.js';
 import {fromTemplate, TEMPLATES, TPL_CATS, tplName} from './templates.js';
 import {textDialog} from './features.js';
-import {downloadAs, openFile} from './files.js';
+import {downloadAs, guestNew, openFile} from './files.js';
 import {shareDialog} from './share.js';
 
 export function userMenu() {
@@ -642,7 +642,7 @@ export async function localHome(app) {
     document.title = t('local_title') + ' – SavPresentations';
     const main = h('main.hmain.localmain');
     app.append(h('header.htop', brand(), h('div.spacer'), state.user ? userMenu() : btn(t('sign_in'), () => go('?signin=login'), {appearance: 'outline', variant: 'neutral'})), main, credit());
-    const create = async (x) => { const {meta, slides} = fromTemplate(x, {theme: userSetting('theme') || undefined, format: userSetting('format') || undefined}), id = L.newId(); await L.local.save({id, title: x.id === 'blank' ? t('untitled') : tplName(x), meta, slides, created: new Date().toISOString()}); go('?l=' + id); };
+    const create = async (x) => { const {meta, slides} = fromTemplate(x, {theme: userSetting('theme') || undefined, format: userSetting('format') || undefined}), id = L.newId(); if (!state.user) return guestNew(meta, slides, x.id === 'blank' ? t('untitled') : tplName(x)); /* a guest: only for this visit */ await L.local.save({id, title: x.id === 'blank' ? t('untitled') : tplName(x), meta, slides, created: new Date().toISOString()}); go('?l=' + id); };
     async function draw() {
         const list = await L.local.list();
         for (const d of list) await L.loadUrls(L.mediaOf(d));
@@ -663,12 +663,36 @@ export async function localHome(app) {
         };
         main.replaceChildren(
             h('div.hhead', state.user && h('sav-button', {icon: 'arrow-left', appearance: 'ghost', variant: 'neutral', onclick: () => go('./')}, t('home')), h('h1', t('local_title')), h('div.spacer'),
-                btn(t('open_file'), async () => { const [f] = await pickFile('.savpre,.pptx,.ppt,.odp,application/vnd.openxmlformats-officedocument.presentationml.presentation,application/vnd.ms-powerpoint,application/vnd.oasis.opendocument.presentation'); if (f) openFile(f, 0, true); }, {icon: 'file-up', appearance: 'outline', variant: 'neutral', size: 'sm'})),
-            h('sav-alert', {variant: 'neutral', icon: 'hard-drive'}, t('local_intro'), state.user ? '' : ' ' + t('local_intro_guest')),
+                btn(t('open_file'), async () => { const [f] = await pickFile(DECK_FILES); if (f) openFile(f, 0, state.user ? true : 'guest'); }, {icon: 'file-up', appearance: 'outline', variant: 'neutral', size: 'sm'})),
+            // a guest: what is started or opened here lives only while the page is open (SavOffice.guest); the presentations
+            // kept in this browser before (by the old mode without an account) are still listed
+            state.user ? h('sav-alert', {variant: 'neutral', icon: 'hard-drive'}, t('local_intro')) : h('sav-alert', {variant: 'neutral', icon: 'cloud-off'}, t('guest_text2')),
             h('sav-card.quick', {appearance: 'elevated'}, h('div.qhead', h('h2', t('start_new'))), h('div.qrow', ...['blank', 'launch', 'talk', 'business', 'portfolio', 'lesson', 'event', 'cards'].map((id) => TEMPLATES.find((x) => x.id === id)).filter(Boolean).map((x) => tplCard(x, () => create(x).catch(oops))))),
-            list.length ? h('div', h('h2', t('recent')), h('div.grid', ...list.map(card))) : h('sav-empty-state', {heading: t('local_none'), text: t('local_none_t'), icon: 'hard-drive'}));
+            list.length ? h('div', h('h2', state.user ? t('recent') : t('local_title')), h('div.grid', ...list.map(card))) : state.user ? h('sav-empty-state', {heading: t('local_none'), text: t('local_none_t'), icon: 'hard-drive'}) : '');
     }
     await draw();
+}
+
+// ------------------------------------------------------------------ a guest (no account: SavOffice.guest)
+
+const DECK_FILES = '.savpre,.pptx,.ppt,.odp,application/vnd.openxmlformats-officedocument.presentationml.presentation,application/vnd.ms-powerpoint,application/vnd.oasis.opendocument.presentation';
+/** «Use it without an account»: a new presentation from a template, or one from the device; only for this visit (nothing is
+ *  saved by itself: it is downloaded, or brought into an account). */
+export function guestStart() {
+    let dlg;
+    const pick = (x) => {
+        dlg?.close(true);
+        const {meta, slides} = fromTemplate(x, {theme: userSetting('theme') || undefined, format: userSetting('format') || undefined});
+        guestNew(meta, slides, x.id === 'blank' ? t('untitled') : tplName(x)).catch(oops);
+    };
+    const row = h('div.tplpick', ...['blank', 'launch', 'talk', 'business', 'portfolio', 'lesson', 'event', 'cards'].map((id) => TEMPLATES.find((x) => x.id === id)).filter(Boolean).map((x) => tplCard(x, () => pick(x))));
+    return dialog(t('guest_title'), h('div.gstart', h('p.dlg-text', t('guest_text')), h('label.lbl', t('guest_new')), row, h('p.muted.gnote', t('guest_text2'))),
+        [[t('cancel'), null, {appearance: 'outline', variant: 'neutral'}], [t('guest_open'), () => { guestOpen(); }, {icon: 'file-up'}]], {width: '44rem', ref: (d) => (dlg = d)});
+}
+/** A guest opens a presentation of the device (PowerPoint, OpenDocument, .savpre). */
+export async function guestOpen() {
+    const [f] = await pickFile(DECK_FILES);
+    if (f) await openFile(f, 0, 'guest');
 }
 
 /** A presentation of this device goes to the account (its pictures and videos too); here it is removed. Resolves with its uid. */

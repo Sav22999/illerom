@@ -44,10 +44,17 @@ export const local = {
     const others = JSON.stringify(await all('decks'));
     for (const m of mediaOf(d)) if (!others.includes('"l:' + m + '"')) await del('media', m).catch(() => {});
   },
-  /** A picture or video kept here: {src: 'l:…', w, h, name, bytes, video} */
-  putMedia: async (blob, info) => { const id = newId(); await put('media', id, { blob, ...info }); urls.set(id, URL.createObjectURL(blob)); return { ...info, src: 'l:' + id, bytes: blob.size }; },
-  media: (id) => get('media', id),
+  /** A picture or video kept here: {src: 'l:…', w, h, name, bytes, video}. A guest's one stays in memory (see guest). */
+  putMedia: async (blob, info) => { const id = newId(); if (guest.on) guest.media.set(id, { blob, ...info }); else await put('media', id, { blob, ...info }); urls.set(id, URL.createObjectURL(blob)); return { ...info, src: 'l:' + id, bytes: blob.size }; },
+  media: async (id) => guest.media.get(id) || get('media', id),
 };
+
+/**
+ * A guest (no account, SavOffice.guest): the presentations and their pictures live only in memory, while the page is open.
+ * Nothing goes to IndexedDB: a reload, or closing the page, and they are gone (download them first). The editor keeps the
+ * latest state here, so going back and forth inside the app does not lose the changes. on: media added now are a guest's.
+ */
+export const guest = { on: false, decks: new Map(), media: new Map() };
 /** The media ids a presentation uses. */
 export function mediaOf(d) {
   const ids = new Set();
