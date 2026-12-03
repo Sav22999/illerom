@@ -33,8 +33,9 @@ for app in "$@"; do
   sub=$(folder "$app")
   dir="$KEYS/$sub"
   [ -n "$sub" ] && [ -d "$dir" ] || { echo "✗ $app: no folder for it in $KEYS"; continue; }
-  jks=$(ls "$dir"/*.jks 2>/dev/null | head -1)
-  txt=$(ls "$dir"/*.txt 2>/dev/null | head -1)
+  # the current key: the files kept by new-upload-key.sh as <name>-old-<date> are left out
+  jks=$(ls "$dir"/*.jks 2>/dev/null | grep -v -- '-old-' | head -1 || true)
+  txt=$(ls "$dir"/*.txt 2>/dev/null | grep -v -- '-old-' | head -1 || true)
   [ -f "$jks" ] && [ -f "$txt" ] || { echo "✗ $app: .jks or .txt missing in $dir"; continue; }
   store=$(field "$txt" "password key")
   alias=$(field "$txt" "key-alias")
