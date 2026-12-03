@@ -74,5 +74,6 @@ require dirname(__DIR__) . '/gamekit/boot.php';
 <script src="engine.js?v=<?= $v ?>" defer></script>
 <script src="learn.js?v=<?= $v ?>" defer></script>
 <script src="game.js?v=<?= $v ?>" defer></script>
+<script src="../assets/getapp.js?v=2" data-app="Sudoku" data-play="com.saverio.sudoku" data-accent="#1D4ED8" defer></script>
 </body>
 </html>

@@ -73,5 +73,6 @@ require dirname(__DIR__) . '/gamekit/boot.php';
 <script src="releases.js?v=<?= $v ?>" defer></script>
 <script src="engine.js?v=<?= $v ?>" defer></script>
 <script src="game.js?v=<?= $v ?>" defer></script>
+<script src="../assets/getapp.js?v=2" data-app="LetterHop" data-play="com.saverio.letterhop" data-accent="#C2410C" defer></script>
 </body>
 </html>
