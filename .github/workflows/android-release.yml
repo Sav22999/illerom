@@ -23,6 +23,11 @@ on:
         description: 'Apps to build (folder names, comma separated) or "all"'
         required: true
         default: chess,sudoku,prism-mine,letterhop,sea-battle,connect-four,faceguess
+      play:
+        description: 'Google Play Console: upload the .aab as a DRAFT release on this track (nothing is sent for review)'
+        type: choice
+        options: [production, internal, 'no']
+        default: production
 
 permissions:
   contents: read
@@ -156,6 +161,24 @@ jobs:
               --notes "Signed build of ${{ matrix.app }} for Google Play (commit $GITHUB_SHA). Draft: upload the .aab to Play Console, then delete this draft."
           fi
           echo "### ${{ matrix.app }}: draft release $TAG" >> "$GITHUB_STEP_SUMMARY"
+
+      # Google Play Console: the .aab as a DRAFT release (tools/android/play_upload.py, Google's own libraries). The final
+      # "Send for review" stays a click of yours in Play Console. Without the secret PLAY_SERVICE_ACCOUNT_JSON: skipped.
+      - name: Google Play Console (draft)
+        if: inputs.play != 'no'
+        working-directory: .
+        env:
+          PLAY_SERVICE_ACCOUNT_JSON: ${{ secrets.PLAY_SERVICE_ACCOUNT_JSON }}
+          OUT: ${{ steps.files.outputs.out }}
+          TRACK: ${{ inputs.play }}
+        run: |
+          if [ -z "$PLAY_SERVICE_ACCOUNT_JSON" ]; then
+            echo "::warning::No secret PLAY_SERVICE_ACCOUNT_JSON: the .aab was not sent to Play Console (it is in the draft release)"
+            exit 0
+          fi
+          python3 -m pip install --quiet --disable-pip-version-check 'google-api-python-client==2.*' 'google-auth==2.*'
+          python3 tools/android/play_upload.py "${{ matrix.app }}" "$(ls "$OUT"/*.aab | head -1)" "$TRACK"
+          echo "Google Play Console: draft release on the \"$TRACK\" track" >> "$GITHUB_STEP_SUMMARY"
 
       - name: Forget the key
         if: always()
