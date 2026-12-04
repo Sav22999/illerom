@@ -65,7 +65,7 @@ function ics_unescape(string $v): string
     return strtr($v, ['\\n' => "\n", '\\N' => "\n", '\\,' => ',', '\\;' => ';', '\\\\' => '\\']);
 }
 
-/** The lines of a file, unfolded: [[NAME, [PARAM => value], value], …] */
+/** The lines of a file, unfolded: [[NAME, [PARAM => value], value, the line as it is], …] */
 function ics_lines(string $text): array
 {
     if (strncmp($text, "\xEF\xBB\xBF", 3) === 0) $text = substr($text, 3);
@@ -90,7 +90,7 @@ function ics_lines(string $text): array
         $name = strtoupper((string)strtok($head, ';'));
         $params = [];
         foreach ($pm as $p) $params[strtoupper($p[1])] = trim($p[2], '"');
-        $out[] = [$name, $params, $value];
+        $out[] = [$name, $params, $value, $line];
     }
     return $out;
 }
@@ -170,7 +170,8 @@ function rrule_until(string $rrule, string $tz): ?string
 
 /**
  * The events of a file: ['name' => calendar name, 'tz' => zone, 'events' => [event…]]. Each event is ready for
- * cal_events: uid, recur_id, title, descr, place, url, all_day, starts_at, ends_at, tz, rrule, exdates (list), status, busy.
+ * cal_events: uid, recur_id, title, descr, place, url, all_day, starts_at, ends_at, tz, rrule, exdates (list), status, busy,
+ * and alarms: the VALARM blocks of the event as they are written ('' when none; only CalDAV keeps them).
  * $tz: the zone for floating times when the file does not say one.
  */
 function ics_parse(string $text, string $tz = 'UTC', int $max = MAX_EVENTS): array
@@ -199,14 +200,20 @@ function ics_parse(string $text, string $tz = 'UTC', int $max = MAX_EVENTS): arr
     $events = [];
     $ev = null;
     $depth = 0;
-    foreach ($lines as [$k, $p, $v]) {
+    $alarm = false;
+    foreach ($lines as [$k, $p, $v, $raw]) {
         if ($k === 'BEGIN') {
-            if (strtoupper($v) === 'VEVENT' && $ev === null) { $ev = ['exdates' => []]; $depth = 0; continue; }
-            if ($ev !== null) $depth++; // a VALARM inside the event
+            if (strtoupper($v) === 'VEVENT' && $ev === null) { $ev = ['exdates' => [], 'alarms' => []]; $depth = 0; continue; }
+            if ($ev !== null) {
+                // a VALARM inside the event: kept as it is (a few, not too long)
+                if ($depth === 0) $alarm = strtoupper($v) === 'VALARM' && count($ev['alarms']) < 200;
+                $depth++;
+                if ($alarm) $ev['alarms'][] = $raw;
+            }
             continue;
         }
         if ($k === 'END') {
-            if ($ev !== null && $depth > 0) { $depth--; continue; }
+            if ($ev !== null && $depth > 0) { if ($alarm) $ev['alarms'][] = $raw; $depth--; if ($depth === 0) $alarm = false; continue; }
             if ($ev !== null && strtoupper($v) === 'VEVENT') {
                 $e = ics_event($ev, $tz, $vtz);
                 if ($e) $events[] = $e;
@@ -215,6 +222,7 @@ function ics_parse(string $text, string $tz = 'UTC', int $max = MAX_EVENTS): arr
             }
             continue;
         }
+        if ($ev !== null && $depth > 0 && $alarm && count($ev['alarms']) < 200) $ev['alarms'][] = $raw;
         if ($ev === null || $depth > 0) continue;
         if ($k === 'EXDATE') { foreach (explode(',', $v) as $x) $ev['exdates'][] = [$x, $p]; continue; }
         if (!isset($ev[$k])) $ev[$k] = [$v, $p];
@@ -265,7 +273,17 @@ function ics_event(array $ev, string $tz, array $vtz): ?array
         'exdates' => array_values(array_unique($ex)),
         'status' => in_array($status, ['tentative', 'cancelled'], true) ? $status : 'confirmed',
         'busy' => strtoupper($ev['TRANSP'][0] ?? 'OPAQUE') === 'TRANSPARENT' ? 0 : 1,
+        'alarms' => ics_alarms($ev['alarms'] ?? []),
     ];
+}
+
+/** The VALARM blocks of an event as one text ('' when none, or when they are too long to keep). */
+function ics_alarms(array $lines): string
+{
+    // only whole blocks: a list cut in the middle (too many lines) would break the event
+    while ($lines && strtoupper(rtrim((string)end($lines))) !== 'END:VALARM') array_pop($lines);
+    $text = implode("\r\n", array_map(fn($l) => preg_replace('/[\x00-\x08\x0B\x0C\x0E-\x1F\x7F]/', '', (string)$l), $lines));
+    return strlen($text) <= 8000 ? $text : '';
 }
 
 // ------------------------------------------------------------------ writing
@@ -326,8 +344,10 @@ function ics_vtimezone(string $tz, int $from, int $to): array
  * A whole calendar: $events are rows of cal_events (or made like them, the items of SavSchedules) with an extra 'link'.
  * The times are written in the zone of each event (with its VTIMEZONE) so that repetitions keep the hour across summer
  * time; whole days as dates.
+ * $object: one event of CalDAV (its rows: the series and its changed occurrences), as RFC 4791 wants it: no METHOD, no
+ * name or refresh of a calendar, the alarms the client gave it, no title made up when it has none.
  */
-function ics_write(string $name, string $tz, array $events): string
+function ics_write(string $name, string $tz, array $events, bool $object = false): string
 {
     $now = gmdate('Ymd\THis\Z');
     $zones = [];
@@ -360,7 +380,7 @@ function ics_write(string $name, string $tz, array $events): string
             if (strlen($x) === 10) $lines[] = 'EXDATE;VALUE=DATE:' . str_replace('-', '', $x);
             else $lines[] = 'EXDATE:' . gmdate('Ymd\THis\Z', strtotime($x));
         }
-        $lines[] = 'SUMMARY:' . ics_text($e['title'] !== '' ? $e['title'] : '—');
+        if (!$object || $e['title'] !== '') $lines[] = 'SUMMARY:' . ics_text($e['title'] !== '' ? $e['title'] : '—');
         $descr = trim(($e['descr'] ?? '') . (!empty($e['link']) ? "\n\n" . $e['link'] : ''));
         if ($descr !== '') $lines[] = 'DESCRIPTION:' . ics_text($descr);
         if (($e['place'] ?? '') !== '') $lines[] = 'LOCATION:' . ics_text($e['place']);
@@ -368,10 +388,12 @@ function ics_write(string $name, string $tz, array $events): string
         if ($u !== '') $lines[] = 'URL:' . $u;
         $lines[] = 'STATUS:' . strtoupper($e['status'] ?? 'confirmed');
         $lines[] = 'TRANSP:' . (($e['busy'] ?? 1) ? 'OPAQUE' : 'TRANSPARENT');
+        if ($object && !empty($e['alarms'])) foreach (preg_split('/\r\n|\n/', (string)$e['alarms']) as $l) if ($l !== '') $lines[] = $l;
         $lines[] = 'END:VEVENT';
         array_push($body, ...$lines);
     }
-    $head = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//Illerom//SavCalendar//EN', 'CALSCALE:GREGORIAN', 'METHOD:PUBLISH',
+    $head = $object ? ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//Illerom//SavCalendar//EN', 'CALSCALE:GREGORIAN']
+        : ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//Illerom//SavCalendar//EN', 'CALSCALE:GREGORIAN', 'METHOD:PUBLISH',
         'X-WR-CALNAME:' . ics_text($name), 'X-WR-TIMEZONE:' . $tz, 'REFRESH-INTERVAL;VALUE=DURATION:PT1H', 'X-PUBLISHED-TTL:PT1H'];
     foreach (array_keys($zones) as $z) array_push($head, ...ics_vtimezone($z, $years[0], $years[1]));
     $all = array_merge($head, $body, ['END:VCALENDAR']);

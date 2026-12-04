@@ -122,6 +122,10 @@ sav-dialog h3 { font-size: .98rem; } .dlg-err { margin-top: .8rem; } .segm.wide 
 .orow { display: flex; align-items: center; gap: 1rem 1.6rem; padding: .95rem 1.2rem; border-bottom: 1px solid var(--sav-color-border); } .orow:last-child { border-bottom: 0; }
 .orow-t { flex: 1; min-width: 0; display: grid; gap: .15rem; } .orow-t small { color: var(--sav-color-text-muted); font-size: .84rem; } .orow-c { flex: none; max-width: 55%; display: flex; justify-content: flex-end; } .orow-c > sav-select, .orow-c > sav-input { width: 15rem; max-width: 100%; }
 @media (max-width: 700px) { .orow { flex-wrap: wrap; } .orow-c { max-width: 100%; width: 100%; justify-content: flex-start; } .orow-c > sav-select, .orow-c > sav-input { width: 100%; } }
+/* the devices that sync (CalDAV): as in SavContacts */
+.dcode, .dpw { font: 600 .85rem/1.4 ui-monospace, SFMono-Regular, Menlo, monospace; padding: .3rem .55rem; border-radius: 8px; background: var(--sav-color-surface-2); overflow-wrap: anywhere; }
+.dpw { font-size: 1.25rem; letter-spacing: .06em; padding: .6rem .9rem; flex: 1; text-align: center; }
+.dsum .orow { padding: .5rem 0; } .dtest:empty { display: none; }
 
 /* first page on phones: the top bar fits (the language as an icon), the features close together, nothing moves on touch */
 @media (max-width: 600px) {

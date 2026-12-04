@@ -7,6 +7,7 @@
  *               auth.reset, auth.profile, auth.export, auth.delete
  * Calendar:     cal.init, cal.prefs, cal.events, cal.cal.save, cal.cal.delete, cal.cal.order, cal.cal.export, cal.cal.ics, cal.subscribe, cal.refresh, cal.import,
  *               cal.feed, cal.event.save, cal.event.delete, cal.event.get, cal.search, cal.sch.create
+ * Devices:      cal.dav, cal.dav.password, cal.dav.revoke (the passwords of the devices that sync through dav/, CalDAV)
  * Feed:         ../feed/<token>.ics (no account: the private link is the key)
  *
  * Every POST of a signed-in user needs the X-CSRF-Token header (given at sign-in).
@@ -607,6 +608,28 @@ switch ($r) {
         }
         db()->commit();
         send_json(['ok' => true]);
+
+    // ================================================================ devices that sync (CalDAV, dav/index.php)
+
+    case 'cal.dav':
+        // What a device needs: the address of the server, the user name, the passwords of the devices (never the passwords)
+        $u = reader();
+        send_json(['ok' => true, 'url' => rtrim(app_url(), '/') . '/dav/', 'user' => $u['email'], 'passwords' => app_passwords_of((int)$u['id'])]);
+
+    case 'cal.dav.password':
+        // A new password for a device, shown only now (only its hash is kept)
+        $u = writer();
+        $name = s(body(), 'name', 60);
+        if ($name === '') fail('name_required', 422);
+        if (count(app_passwords_of((int)$u['id'])) >= 20) fail('too_many_devices', 409);
+        $pw = new_app_password();
+        q('INSERT INTO ' . t('cal_app_passwords') . ' (user_id, name, hash, created_at) VALUES (?,?,?,?)', [$u['id'], $name, password_hash($pw, PASSWORD_DEFAULT), now_utc()]);
+        send_json(['ok' => true, 'password' => $pw, 'passwords' => app_passwords_of((int)$u['id'])]);
+
+    case 'cal.dav.revoke':
+        $u = writer();
+        q('DELETE FROM ' . t('cal_app_passwords') . ' WHERE id = ? AND user_id = ?', [(int)(body()['id'] ?? 0), $u['id']]);
+        send_json(['ok' => true, 'passwords' => app_passwords_of((int)$u['id'])]);
 
     case 'cal.sch.create':
         // Dates chosen in the calendar become a poll or a sheet of slots of SavSchedules (the same account): the app then

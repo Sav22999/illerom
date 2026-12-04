@@ -1,7 +1,13 @@
 /** The version of SavCalendar (in the footer) and what changed in each one (the page #/changelog). Newest first. */
-export const VERSION = '1.3.5';
+export const VERSION = '1.4.0';
 
 export const CHANGES = [
+  {
+    v: '1.4.0', date: '2026-12-04', items: [
+      ['Your calendars sync both ways with your phone, your computer and Thunderbird (CalDAV): Settings → Phone and other apps, with a password for each device', 'I tuoi calendari si sincronizzano nei due sensi con il telefono, il computer e Thunderbird (CalDAV): Impostazioni → Telefono e altre app, con una password per ogni dispositivo'],
+      ['“Sync with other calendars” has a third tab, Phone and computer', '«Sincronizza con altri calendari» ha una terza scheda, Telefono e computer'],
+    ],
+  },
   {
     v: '1.3.5', date: '2026-12-02', items: [
       ['The times of an event say their time zone (CET, GMT-5…), the one chosen under them; by default your own', 'Gli orari di un evento indicano il loro fuso orario (CET, GMT-5…), quello scelto sotto; di base il tuo'],

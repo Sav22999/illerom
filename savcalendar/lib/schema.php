@@ -9,7 +9,11 @@
  *                that lets other calendars (Google, Outlook, Apple…) show this one
  * cal_events     an event: a time in UTC (starts_at, ends_at) planned in a time zone (tz), or whole days (all_day, the
  *                dates kept as midnight, the end excluded); a repetition (rrule, RFC 5545) with its exceptions (exdates);
- *                a changed occurrence is a row of its own with the same uid and the original start in recur_id
+ *                a changed occurrence is a row of its own with the same uid and the original start in recur_id.
+ *                dav_name: the name a CalDAV client gave the event when it made it (all the rows of its uid share it);
+ *                alarms: the VALARM blocks a client put in it, kept as they are so that its reminders come back to it
+ * cal_app_passwords  the passwords of the devices that sync through CalDAV (dav/): a name, the hash of the password,
+ *                when it was last used. Never the password of the account (accounts of SavAccount have none)
  */
 
 declare(strict_types=1);
@@ -72,12 +76,25 @@ function cal_schema_statements(string $p): array
             `status` ENUM('confirmed','tentative','cancelled') NOT NULL DEFAULT 'confirmed',
             `busy` TINYINT(1) NOT NULL DEFAULT 1,
             `color` CHAR(7) CHARACTER SET ascii NOT NULL DEFAULT '',
+            `dav_name` VARCHAR(190) NULL,
+            `alarms` TEXT NULL,
             `created_at` DATETIME NOT NULL,
             `updated_at` DATETIME NOT NULL,
             UNIQUE KEY `uq_eid` (`eid`),
             KEY `ix_cal_time` (`calendar_id`, `starts_at`),
             KEY `ix_cal_uid` (`calendar_id`, `uid`(100)),
+            KEY `ix_cal_dav` (`calendar_id`, `dav_name`),
             " . $fk('cale_cal', 'calendar_id', 'cal_calendars') . "
+        ) $e",
+        "CREATE TABLE IF NOT EXISTS `{$p}cal_app_passwords` (
+            `id` INT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY,
+            `user_id` INT UNSIGNED NOT NULL,
+            `name` VARCHAR(60) NOT NULL,
+            `hash` VARCHAR(255) NOT NULL,
+            `created_at` DATETIME NOT NULL,
+            `last_used_at` DATETIME NULL,
+            KEY `ix_user` (`user_id`),
+            " . $fk('calap_user', 'user_id', 'users') . "
         ) $e",
     ];
 }
@@ -85,5 +102,8 @@ function cal_schema_statements(string $p): array
 function install_cal_schema(PDO $pdo, string $prefix): void
 {
     foreach (cal_schema_statements($prefix) as $sql) $pdo->exec($sql);
+    // version 2 (CalDAV): the columns are added only when missing (MySQL 5.7 has no ADD COLUMN IF NOT EXISTS)
+    $has = $pdo->query("SHOW COLUMNS FROM `{$prefix}cal_events` LIKE 'dav_name'")->fetch();
+    if (!$has) $pdo->exec("ALTER TABLE `{$prefix}cal_events` ADD COLUMN `dav_name` VARCHAR(190) NULL AFTER `color`, ADD COLUMN `alarms` TEXT NULL AFTER `dav_name`, ADD KEY `ix_cal_dav` (`calendar_id`, `dav_name`)");
     $pdo->prepare("INSERT INTO `{$prefix}meta` (k, v) VALUES ('cal_schema_version', ?) ON DUPLICATE KEY UPDATE v = VALUES(v)")->execute([(string)CAL_SCHEMA_VERSION]);
 }

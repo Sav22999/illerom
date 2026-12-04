@@ -27,7 +27,7 @@ $apps = [
     'savbooks' => ['#8a2346', 'd1.jpg', '1.jpg', 'Parte da un documento di SavDocuments o da un file .savdoc e lo trasforma in libro; la copertina si disegna da sola, e l’EPUB è pronto per i negozi.', 'Starts from a SavDocuments document or a .savdoc file and turns it into a book; the cover draws itself, and the EPUB is ready for the shops.'],
     'savpresentations' => ['#6d3bef', 'd1.jpg', '1.jpg', 'Più persone sulla stessa slide nello stesso momento, link usa e getta per chi deve solo guardare, e funziona anche offline.', 'Several people on the same slide at once, single-use links for those who only need to look, and it works offline too.'],
     'savschedules' => ['#1f56d1', 'd1.jpg', '1.jpg', 'Chi risponde non deve registrarsi; i posti presi non li può prendere nessun altro, e la data scelta finisce nel tuo calendario.', 'Whoever answers needs no account; a slot once taken cannot be taken by anyone else, and the chosen date lands in your calendar.'],
-    'savcalendar' => ['#c93a2f', 'd1.jpg', '1.jpg', 'Un link privato lo mostra in Google, Outlook e Apple; e ci trovi da soli sondaggi, posti prenotati, scadenze e newsletter.', 'A private link shows it in Google, Outlook and Apple; and polls, booked slots, due days and newsletters show up in it by themselves.'],
+    'savcalendar' => ['#c93a2f', 'd1.jpg', '1.jpg', 'Si sincronizza nei due sensi con il telefono e il computer (CalDAV); e ci trovi da soli sondaggi, posti prenotati, scadenze e newsletter.', 'It syncs both ways with your phone and computer (CalDAV); and polls, booked slots, due days and newsletters show up in it by themselves.'],
     'savtasks' => ['#0b7a87', 'd1.jpg', '1.jpg', 'Scrivi «domani 15:00 !alta #lavoro» e capisce da solo scadenza, priorità ed etichetta. Ogni lista diventa una bacheca, e con il timer tracci il tempo e le ore da fatturare.', 'Type “tomorrow 3pm !high #work” and it understands the due time, priority and label. Any list becomes a board, and the timer tracks your time and billable hours.'],
     'savforms' => ['#86329e', 'd1.jpg', '1.jpg', 'Quattordici tipi di domande, un grafico per ognuna, e il modulo si chiude da solo alla scadenza, segnata in SavCalendar.', 'Fourteen kinds of questions, a chart for each, and the form closes by itself at its deadline, marked in SavCalendar.'],
     'savwhiteboard' => ['#c45a0c', 'd1.jpg', '1.jpg', 'La penna sente la pressione e, con il pennino, il palmo non disegna: come scrivere su una lavagna vera, ma senza bordi.', 'The pen feels the pressure and, with a stylus, the palm does not draw: like writing on a real board, but without edges.'],
@@ -131,7 +131,7 @@ $signature = [
     'savcalendar' => [
         ['Giorno, settimana, mese, agenda', 'Più calendari, ripetizioni con eccezioni e fusi orari.', 'Day, week, month, agenda', 'Several calendars, repetitions with exceptions and time zones.'],
         ['Eventi da disegnare', 'Trascini e allunghi gli eventi; la settimana come la vuoi tu.', 'Events you draw', 'Drag and stretch events; the week the way you want it.'],
-        ['In Google, Outlook e Apple', 'Un link privato lo mostra lì; e ti iscrivi ai calendari .ics.', 'In Google, Outlook and Apple', 'A private link shows it there; and you subscribe to .ics calendars.'],
+        ['Sul telefono, nei due sensi', 'iPhone, Android, Mac e Thunderbird sincronizzati (CalDAV); un link privato per Google e Outlook.', 'On your phone, both ways', 'iPhone, Android, Mac and Thunderbird in sync (CalDAV); a private link for Google and Outlook.'],
         ['Tutto SavOffice si ritrova qui', 'Sondaggi, posti prenotati, scadenze dei moduli e newsletter programmate.', 'All of SavOffice shows up here', 'Polls, booked slots, form deadlines and planned newsletters.'],
         ['Anche offline', 'File .savcal, .ics e CSV; funziona senza connessione.', 'Offline too', '.savcal, .ics and CSV files; works with no connection.'],
     ],
@@ -402,6 +402,8 @@ $everything = [
             ['Fusi orari', 'Time zones'],
         ]],
         ['Fuori da qui', 'Beyond here', [
+            ['Sincronizzazione nei due sensi con telefono, computer e Thunderbird (CalDAV)', 'Two-way sync with phone, computer and Thunderbird (CalDAV)'],
+            ['Una password per ogni dispositivo, mai quella dell’account', 'A password for each device, never the one of the account'],
             ['Un link privato per Google Calendar, Outlook e Apple', 'A private link for Google Calendar, Outlook and Apple'],
             ['Iscrizioni a calendari .ics', 'Subscriptions to .ics calendars'],
         ]],

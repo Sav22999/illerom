@@ -57,7 +57,17 @@ Only the events of one's own calendars. Read-only, and the app says why and wher
   in SavSchedules). Google, Outlook, Apple subscribe to it and read it again by themselves (Apple about hourly, Outlook
   every few hours, Google up to daily). A new link stops the old one at once.
 - **In**: a subscription to any `.ics` link (Google "secret address in iCal format", Outlook "publish calendar", iCloud
-  public calendar, `webcal://`), or a one-time import of a file. Two-way sync (OAuth APIs of Google/Microsoft) is not done.
+  public calendar, `webcal://`), or a one-time import of a file. Two-way sync with the OAuth APIs of Google/Microsoft is
+  not done.
+- **Both ways, with a device** (`dav/index.php`, CalDAV, RFC 4791): iOS and macOS Calendar, DAVx⁵ on Android,
+  Thunderbird. Server `https://www.illerom.eu/savcalendar/dav/` (`/.well-known/caldav` leads there), the email of the
+  account and a password for the device made in the settings (`cal.dav`, `cal.dav.password`, `cal.dav.revoke`; table
+  `cal_app_passwords`, only the hash is kept). Only the calendars of one's own: subscriptions and what comes from the
+  other apps stay out (the feed shows them). One event of CalDAV is one UID (the series and its changed occurrences);
+  its name is the UID + `.ics` or the one a client gave it (`dav_name`); its alarms are kept as they are (`alarms`).
+  ETags and the CTag are hashes of the rows, so the app writes as before. No sync-collection, no MKCALENDAR (calendars
+  are made in the app; a device can rename them and change their colour). `dav/.htaccess` passes the Authorization
+  header to PHP; the button "Try the connection" of the settings says when the hosting drops it or refuses WebDAV.
 
 ## Files
 

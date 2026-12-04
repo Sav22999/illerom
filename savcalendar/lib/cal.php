@@ -474,3 +474,21 @@ function feed_rows(array $calIds): array
     foreach ($rows as &$r) $r['exdates'] = json_decode((string)($r['exdates'] ?? '[]'), true) ?: [];
     return $rows;
 }
+
+// ------------------------------------------------------------------ devices that sync (CalDAV, dav/index.php)
+
+/** A password for a device: four groups of four letters and digits, easy to type on a phone (about 80 bits). */
+function new_app_password(): string
+{
+    $abc = 'abcdefghjkmnpqrstuvwxyz23456789';
+    $g = [];
+    for ($i = 0; $i < 4; $i++) { $w = ''; for ($j = 0; $j < 4; $j++) $w .= $abc[random_int(0, strlen($abc) - 1)]; $g[] = $w; }
+    return implode('-', $g);
+}
+
+/** The passwords of the devices of an account, without the passwords: name, when made, when last used. */
+function app_passwords_of(int $uid): array
+{
+    return array_map(fn($r) => ['id' => (int)$r['id'], 'name' => $r['name'], 'created' => iso($r['created_at']), 'used' => iso($r['last_used_at'])],
+        q('SELECT id, name, created_at, last_used_at FROM ' . t('cal_app_passwords') . ' WHERE user_id = ? ORDER BY id', [$uid])->fetchAll());
+}

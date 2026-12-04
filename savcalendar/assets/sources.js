@@ -208,8 +208,10 @@ export function syncDialog(screen) {
     h('div.choice2', h('sav-card.ch', h('div.stack', h('b', icon('rss'), ' ', t('subscribe')), h('small.muted', t('subscribe_short')), btn(t('subscribe_btn'), { size: 'sm', onclick: () => { d.hide(); subscribeDialog(screen); } }))),
       h('sav-card.ch', h('div.stack', h('b', icon('import'), ' ', t('import_file')), h('small.muted', t('import_short')), btn(t('import_btn'), { size: 'sm', onclick: () => { d.hide(); importDialog(screen); } })))),
     h('sav-alert', { variant: 'neutral', appearance: 'soft' }, icon('info', { slot: 'icon' }), t('two_way_note')));
-  const tabs = h('sav-tabs', {}, h('sav-tab', { name: 'out', label: t('sync_out'), icon: 'rss' }, out), h('sav-tab', { name: 'in', label: t('sync_in'), icon: 'import' }, inn));
-  const d = dialog({ title: t('sync'), width: '38rem', body: tabs, actions: [{ label: t('close'), primary: true }] });
+  // both ways with a phone or a computer: CalDAV, set up in the settings (the passwords of the devices are there)
+  const two = h('div.form', h('p.muted', t('sync_two_t')), h('div.prow.wrap', primary(t('sync_two_btn'), { size: 'sm', icon: 'smartphone', onclick: () => { d.hide(); location.hash = '#/settings/devices'; } })));
+  const tabs = h('sav-tabs', {}, h('sav-tab', { name: 'out', label: t('sync_out'), icon: 'rss' }, out), h('sav-tab', { name: 'in', label: t('sync_in'), icon: 'import' }, inn), h('sav-tab', { name: 'two', label: t('sync_two'), icon: 'smartphone' }, two));
+  const d = dialog({ title: t('sync'), width: '46rem', body: tabs, actions: [{ label: t('close'), primary: true }] });
 }
 
 void empty; void getLang;
