@@ -18,16 +18,20 @@ import { openDoc, pdfLib } from './engine.js';
 import { bytesOf, download, fromImages, openFile, pdfName, pickFiles } from './files.js';
 import { zip } from './zip.js';
 import { flatBytes } from './forms.js';
+import { scanDocument } from '../../assets/savoffice/scan.js';
 
 /** [id, icon, name, what it does] */
 export const TOOLS = [
   ['merge', 'combine', 'tl_merge', 'tl_merge_t'], ['compress', 'shrink', 'tl_compress', 'tl_compress_t'], ['split', 'scissors', 'tl_split', 'tl_split_t'],
-  ['todocs', 'file-text', 'tl_todocs', 'tl_todocs_t'], ['images', 'images', 'tl_images', 'tl_images_t'], ['toimages', 'file-image', 'tl_toimages', 'tl_toimages_t'],
+  ['todocs', 'file-text', 'tl_todocs', 'tl_todocs_t', 'savdocuments'], ['scan', 'scan-line', 'tl_scan', 'tl_scan_t'], ['images', 'images', 'tl_images', 'tl_images_t'], ['toimages', 'file-image', 'tl_toimages', 'tl_toimages_t'],
   ['organize', 'gallery-vertical-end', 'tl_organize', 'tl_organize_t'], ['edit', 'square-pen', 'tl_edit', 'tl_edit_t'], ['sign', 'signature', 'tl_sign', 'tl_sign_t'],
   ['rotate', 'rotate-cw', 'tl_rotate', 'tl_rotate_t'], ['remove', 'file-minus', 'tl_remove', 'tl_remove_t'], ['extract', 'file-output', 'tl_extract', 'tl_extract_t'],
   ['numbers', 'list-ordered', 'tl_numbers', 'tl_numbers_t'], ['watermark', 'stamp', 'tl_watermark', 'tl_watermark_t'], ['crop', 'crop', 'tl_crop', 'tl_crop_t'],
   ['resize', 'scaling', 'tl_resize', 'tl_resize_t'], ['nup', 'layout-grid', 'tl_nup', 'tl_nup_t'], ['flatten', 'layers', 'tl_flatten', 'tl_flatten_t'],
   ['repair', 'wrench', 'tl_repair', 'tl_repair_t'], ['props', 'info', 'tl_props', 'tl_props_t'], ['totext', 'file-type', 'tl_totext', 'tl_totext_t'],
+  // into the other apps of SavOffice (the last one: an experiment, the tables may come out wrong)
+  ['tonotes', 'notebook-pen', 'tl_tonotes', 'tl_tonotes_t', 'savnotes'], ['toslides', 'presentation', 'tl_toslides', 'tl_toslides_t', 'savpresentations'], ['tobooks', 'book-open', 'tl_tobooks', 'tl_tobooks_t', 'savbooks'],
+  ['toboard', 'presentation', 'tl_toboard', 'tl_toboard_t', 'savwhiteboard'], ['tosheets', 'table', 'tl_tosheets', 'tl_tosheets_t', 'savspreadsheets'],
 ];
 /** The PDF open in the viewer, while a tool started from it runs (runTool). */
 let CUR = null;
@@ -443,7 +447,152 @@ async function inEditor(tool) {
   else await openFile(p.file || new File([p.bytes], pdfName(p.name), { type: 'application/pdf' }), { from: 'device' });
 }
 
-const RUN = { merge, compress, split, images: () => fromImages(), toimages: toImages, todocs: toDocs, numbers, watermark, totext: toText,
+/** Scan to PDF: the pages of a paper document photographed (the window shared by the apps of SavOffice), one PDF of A4 pages. */
+async function scan() {
+  const files = await scanDocument({ done: t('tl_scan_done') });
+  if (!files?.length) return;
+  const { imagesPdf } = await import('./mini.js');
+  await newPdf(await imagesPdf(files, 'a4', 18, t('tl_scan_name')), t('tl_scan_name'));
+}
+
+
+// ------------------------------------------------------------------- into the other apps of SavOffice
+const hex = (n) => Array.from(crypto.getRandomValues(new Uint8Array(n)), (b) => b.toString(16).padStart(2, '0')).join('');
+const rid = () => { const a = 'abcdefghijkmnopqrstuvwxyzABCDEFGHJKLMNPQRSTUVWXYZ23456789'; let s = ''; for (const x of crypto.getRandomValues(new Uint8Array(12))) s += a[x % a.length]; return s; };
+/** Every page drawn as a JPEG (its longest side about px pixels): [{ w, h (points), bytes, url (data:) }]. */
+async function pagePictures(bytes, px = 1600) {
+  const { doc } = await openDoc(bytes), out = [];
+  for (let n = 1; n <= doc.numPages; n++) {
+    const page = await doc.getPage(n), v1 = page.getViewport({ scale: 1 }), vp = page.getViewport({ scale: px / Math.max(v1.width, v1.height) });
+    const c = document.createElement('canvas'); c.width = Math.round(vp.width); c.height = Math.round(vp.height);
+    const g = c.getContext('2d', { alpha: false }); g.fillStyle = '#fff'; g.fillRect(0, 0, c.width, c.height);
+    await page.render({ canvasContext: g, viewport: vp }).promise;
+    const url = c.toDataURL('image/jpeg', 0.82);
+    out.push({ w: v1.width, h: v1.height, url, bytes: Uint8Array.from(atob(url.split(',')[1]), (ch) => ch.charCodeAt(0)) });
+    c.width = c.height = 0;
+  }
+  return out;
+}
+const hand = (app, blob, name) => window.SavOffice?.handTo?.(app, blob, name);
+/** A long work: a message while it runs (the window of the other app opens when it is done). */
+async function working(fn) { const n = toast(t('tl_working'), 'neutral', { duration: 0 }); try { return await fn(); } finally { unToast(n); } }
+
+/** Into SavNotes: each page a sheet of a notebook (the page as a picture on a blank paper), to write on it by hand. */
+async function toNotes() {
+  const [p] = await one(t('tl_tonotes'));
+  if (!p) return;
+  await working(async () => {
+    const pics = await pagePictures(p.bytes, 1700), first = pics[0] || { w: 595, h: 842 }, land = first.w > first.h * 1.05, wide = first.w / first.h > 1.5;
+    const size = wide ? 'wide' : Math.abs(first.h / first.w - 11 / 8.5) < 0.04 ? 'letter' : 'a4';
+    const SIZES = { a4: [794, 1123], letter: [816, 1056], wide: [1280, 720] }, [sw0, sh0] = SIZES[size], [W, H] = wide || !land ? [sw0, sh0] : [sh0, sw0];
+    const sheets = pics.map((pg) => {
+      const k = Math.min(W / pg.w, H / pg.h), w = Math.round(pg.w * k), h2 = Math.round(pg.h * k);
+      return { id: rid(), bg: '#ffffff', pat: 'none', gap: 30, pc: '', doc: '', items: [{ id: rid(), t: 'image', x: Math.round((W - w) / 2), y: Math.round((H - h2) / 2), w, h: h2, src: pg.url }] };
+    });
+    const media = [];
+    for (const s of sheets) { const i = s.items[0], path = `media/${s.id}-${i.id}.jpg`; media.push([path, Uint8Array.from(atob(i.src.split(',')[1]), (ch) => ch.charCodeAt(0)), { store: true }]); i.src = path; }
+    const json = { format: 'savnot', version: 1, app: 'SavPdfs', exported: new Date().toISOString(), title: base(p.name), settings: { size, orient: land && !wide ? 'l' : 'p' }, sheets };
+    const type = 'application/vnd.savnotes.notebook+zip';
+    await hand('savnotes', new Blob([await zip([['mimetype', type, { store: true }], ['notebook.json', JSON.stringify(json)], ...media], type)], { type }), `${base(p.name)}.savnot`);
+  });
+}
+
+/** Into SavPresentations: each page a slide (the page as the background picture), in the shape of the first page. */
+async function toSlides() {
+  const [p] = await one(t('tl_toslides'));
+  if (!p) return;
+  await working(async () => {
+    const pics = await pagePictures(p.bytes, 1920), first = pics[0] || { w: 1280, h: 720 };
+    const r = first.w / first.h, id = Math.abs(r - 16 / 9) < 0.02 ? '16-9' : Math.abs(r - 4 / 3) < 0.02 ? '4-3' : 'custom';
+    const H = 720, W = Math.max(200, Math.min(4000, Math.round(H * r)));
+    const media = {}, files = [];
+    const slides = pics.map((pg, i) => { const name = hex(16) + '.jpg', src = 'm:' + name.slice(0, 32); media[src] = name; files.push(['media/' + name, pg.bytes, { store: true }]); return { sid: rid(), pos: i + 1, d: { bg: { t: 'i', src }, els: {} } }; });
+    const meta = { format: { id, w: W, h: H }, theme: { id: 'paper', colors: {}, fonts: {} }, fonts: [], opts: { numbers: false, footer: '', tr: 'fade', download: true, copy: true, comments: true, loop: false, auto: 0 } };
+    const json = { app: 'SavPresentations', version: 1, title: base(p.name), meta, slides, media };
+    const type = 'application/vnd.savpresentations';
+    await hand('savpresentations', new Blob([await zip([['mimetype', type, { store: true }], ['deck.json', JSON.stringify(json)], ...files], type)], { type }), `${base(p.name)}.savpre`);
+  });
+}
+
+/** Into SavBooks: the text of the PDF (its titles become chapters), as «Convert to SavDocuments». */
+async function toBooks() {
+  const [p] = await one(t('tl_tobooks'));
+  if (!p) return;
+  const html = await working(() => pdfHtml(p.bytes));
+  if (!html.length) return toast(t('tl_no_text'), 'neutral');
+  const page = `<!doctype html><html><head><meta charset="utf-8"><title>${esc(base(p.name))}</title></head><body>${html.join('\n')}</body></html>`;
+  await hand('savbooks', new Blob([page], { type: 'text/html' }), `${base(p.name)}.html`);
+}
+
+/** Into SavWhiteboard: the pages as pictures on a board, side by side, to comment them together. */
+async function toBoard() {
+  const [p] = await one(t('tl_toboard'));
+  if (!p) return;
+  await working(async () => {
+    const pics = await pagePictures(p.bytes, 1400), gap = 60, per = 4, media = [];
+    let x = 0, y = 0, rowH = 0;
+    const items = pics.map((pg, i) => {
+      const k = 600 / Math.max(pg.w, pg.h), w = Math.round(pg.w * k), h2 = Math.round(pg.h * k), id = rid();
+      if (i && i % per === 0) { x = 0; y += rowH + gap; rowH = 0; }
+      const it = { id, t: 'image', x, y, w, h: h2, src: `media/${id}.jpg` };
+      media.push([`media/${id}.jpg`, pg.bytes, { store: true }]);
+      x += w + gap; rowH = Math.max(rowH, h2);
+      return it;
+    });
+    const json = { format: 'savwhi', version: 1, app: 'SavPdfs', exported: new Date().toISOString(), title: base(p.name), settings: {}, items };
+    const type = 'application/vnd.savwhiteboard.board+zip';
+    await hand('savwhiteboard', new Blob([await zip([['mimetype', type, { store: true }], ['board.json', JSON.stringify(json)], ...media], type)], { type }), `${base(p.name)}.savwhi`);
+  });
+}
+
+/**
+ * The tables of a PDF as CSV (an experiment): on each page the pieces of text in rows (by their height on the page) and
+ * in columns (the left edges found again and again). Simple tables come out well; merged cells, text on several lines in
+ * one cell or tables drawn as pictures do not.
+ */
+export async function pdfCsv(bytes) {
+  const { doc } = await openDoc(bytes), rows = [];
+  for (let n = 1; n <= doc.numPages; n++) {
+    const tc = await (await doc.getPage(n)).getTextContent(), items = tc.items.filter((it) => it.str !== undefined && it.str.trim());
+    if (!items.length) continue;
+    // rows: pieces at the same height, read left to right; pieces close to each other are one cell
+    const lines = [];
+    for (const it of items.map((i) => ({ s: i.str, x: i.transform[4], y: i.transform[5], w: i.width, size: Math.hypot(i.transform[2], i.transform[3]) || 10 })).sort((a, b) => b.y - a.y || a.x - b.x)) {
+      const l = lines.find((r) => Math.abs(r.y - it.y) < it.size * 0.45);
+      if (l) l.cells.push(it); else lines.push({ y: it.y, cells: [it] });
+    }
+    for (const l of lines) {
+      l.cells.sort((a, b) => a.x - b.x);
+      const merged = [];
+      for (const c of l.cells) { const m = merged[merged.length - 1]; if (m && c.x - (m.x + m.w) < c.size * 0.8) { m.s += (c.x - (m.x + m.w) > c.size * 0.15 ? ' ' : '') + c.s; m.w = c.x + c.w - m.x; } else merged.push({ ...c }); }
+      l.cells = merged;
+    }
+    // columns: the left edges of the cells, grouped
+    const edges = [];
+    for (const c of lines.flatMap((l) => l.cells)) { const e = edges.find((x) => Math.abs(x.x - c.x) < 12); if (e) { e.n++; e.x = (e.x * (e.n - 1) + c.x) / e.n; } else edges.push({ x: c.x, n: 1 }); }
+    const cols = edges.filter((e) => e.n >= 2 || lines.length < 3).map((e) => e.x).sort((a, b) => a - b);
+    if (rows.length) rows.push([]);
+    for (const l of lines) {
+      const row = new Array(Math.max(1, cols.length)).fill('');
+      for (const c of l.cells) { let k = 0; for (let i = 0; i < cols.length; i++) if (cols[i] <= c.x + 6) k = i; row[k] = row[k] ? row[k] + ' ' + c.s : c.s; }
+      rows.push(row);
+    }
+  }
+  const q = (v) => (/[",\n;]/.test(v) ? '"' + String(v).replace(/"/g, '""') + '"' : v);
+  return rows.map((r) => r.map((v) => q(v.trim())).join(',')).join('\n');
+}
+
+/** Into SavSpreadsheets (an experiment): the tables of the PDF as a CSV the spreadsheet opens. */
+async function toSheets() {
+  const [p] = await one(t('tl_tosheets'));
+  if (!p) return;
+  if (!(await options(t('tl_tosheets'), [h('p', p.name), h('sav-alert', { variant: 'warning', appearance: 'soft' }, t('tl_tosheets_warn'))], t('tl_tosheets_go')))) return;
+  const csv = await working(() => pdfCsv(p.bytes));
+  if (!csv.trim()) return toast(t('tl_no_text'), 'neutral');
+  await hand('savspreadsheets', new Blob(['﻿' + csv], { type: 'text/csv' }), `${base(p.name)}.csv`);
+}
+
+const RUN = { tonotes: toNotes, toslides: toSlides, tobooks: toBooks, toboard: toBoard, tosheets: toSheets, scan, merge, compress, split, images: () => fromImages(), toimages: toImages, todocs: toDocs, numbers, watermark, totext: toText,
   rotate, remove: removePages, extract, crop, resize, nup, flatten, repair, props, organize: () => inEditor('organize'), edit: () => inEditor('edit'), sign: () => inEditor('sign') };
 /** A tool; cur: the open PDF (a function that gives {name, bytes, id, edit}) or nothing. */
 export async function runTool(id, cur) {
@@ -455,9 +604,11 @@ export async function runTool(id, cur) {
  * A tool as a card, as the templates of SavDocuments and the other apps: a page in the grey of the previews with the
  * icon of the tool, the name under it (and, on the page of all the tools, what it does).
  */
-function toolCard([id, ic, name, what], fail, long = false) {
+/** The picture of a tool: its icon, or the logo of the app a conversion goes to. */
+export const toolArt = (ic, app) => (app ? h('img.tlapp', { src: `../${app}/icons/favicon.svg`, alt: '', width: 40, height: 40 }) : icon(ic));
+function toolCard([id, ic, name, what, app], fail, long = false) {
   const run = async (e) => { const c = e.currentTarget; if (c.dataset.busy) return; c.dataset.busy = '1'; try { await runTool(id); } catch (x) { fail(x); } finally { delete c.dataset.busy; } };
-  return tile(t(name), run, { class: 'tpl tlcard' + (long ? ' long' : ''), title: t(what), 'data-tool': id }, h('div.tthumb', h('div.tlpage', icon(ic))), h('span', t(name)), long ? h('small', t(what)) : null);
+  return tile(t(name), run, { class: 'tpl tlcard' + (long ? ' long' : ''), title: t(what), 'data-tool': id }, h('div.tthumb', h('div.tlpage', toolArt(ic, app))), h('span', t(name)), long ? h('small', t(what)) : null);
 }
 
 /** The block of the home, as «Start a document» in SavDocuments: «Tools», a row of them and «All tools». */
@@ -470,7 +621,7 @@ export function toolsRow(fail) {
 /** The tools on the open PDF (the viewer: ⋮ → Tools): the same cards in a window. */
 export function toolsDialog(cur, fail) {
   let d = null;
-  const card = ([id, ic, name, what]) => tile(t(name), async () => { d?.hide(); try { await runTool(id, cur); } catch (x) { fail(x); } }, { class: 'tpl tlcard small', title: t(what) }, h('div.tthumb', h('div.tlpage', icon(ic))), h('span', t(name)));
+  const card = ([id, ic, name, what, app]) => tile(t(name), async () => { d?.hide(); try { await runTool(id, cur); } catch (x) { fail(x); } }, { class: 'tpl tlcard small', title: t(what) }, h('div.tthumb', h('div.tlpage', toolArt(ic, app))), h('span', t(name)));
   d = dialog({ title: t('tl_title'), width: '44rem', body: [h('p.muted.small', t('tl_on_open')), h('div.grid.tpls.tlgrid', TOOLS.filter(([id]) => id !== 'images').map(card))], actions: [{ label: t('close') }] });
   return d;
 }

@@ -1,14 +1,45 @@
 /**
- * «Scan a photo or a document» (phones and tablets): a photo taken with the camera (or chosen from the gallery) becomes a
- * clean page. The edges of the sheet are found by themselves (the largest bright shape on a darker background) and can be
- * moved with the four corners; the picture is straightened (perspective) and, as a document, made white with dark ink.
- * Nothing leaves the device: everything is drawn in the page.
+ * «Scan a document» for every app of SavOffice (SavNotes, SavPdfs…): photos taken with the camera (or chosen from the
+ * gallery) become the clean pages of a document of one page or many. For each page: the edges of the sheet are found by
+ * themselves (the largest bright shape on a darker background) and can be moved with the four corners; the picture is
+ * straightened (perspective) and, as a document, made white with dark ink, or kept in grays, colour, black and white, with
+ * its brightness and contrast. After a page: «Add a page» (the camera again) or «Done»; with more than one page they can be
+ * put in order or taken away before the end. Nothing leaves the device: everything is drawn in the page.
  *
- *   scanDialog({ onPage: async (file, n) => … })   n: 0 for the first page, 1, 2… for the ones scanned after it
- *   canScan()                                      true on touch screens (phones, tablets), where the menu offers it
+ *   import { scanDocument, canScan } from '../../assets/savoffice/scan.js';
+ *   const files = await scanDocument({ done: 'Insert' });   -> [File (JPEG), …] in order, or null
+ *   canScan()   true on touch screens (phones, tablets), where the apps put it in front
  */
-import { dialog, h, range, select, toast } from './ui.js';
-import { t } from './i18n.js';
+const IT = () => (document.documentElement.lang || navigator.language || 'en').startsWith('it');
+const T = {
+  title: ['Scan a document', 'Scansiona un documento'], page_n: ['Page {n}', 'Pagina {n}'], bad: ['This photo cannot be read.', 'Questa foto non si può leggere.'],
+  corners: ['Move the four corners onto the corners of the sheet.', 'Sposta i quattro angoli sugli angoli del foglio.'], look_t: ['Choose how the page looks.', 'Scegli come appare la pagina.'],
+  look: ['Look of the page', 'Aspetto della pagina'], doc: ['Document', 'Documento'], bw: ['Black and white', 'Bianco e nero'], gray: ['Grays', 'Grigi'], color: ['Colour', 'Colore'], none: ['As it is', 'Com’è'],
+  bright: ['Brightness', 'Luminosità'], contrast: ['Contrast', 'Contrasto'], rotate: ['Rotate', 'Ruota'], auto: ['Find the edges', 'Trova i bordi'], whole: ['Whole photo', 'Tutta la foto'],
+  back: ['Corners', 'Angoli'], next: ['Next', 'Avanti'], add: ['Add a page', 'Aggiungi pagina'], done: ['Done', 'Fine'], cancel: ['Cancel', 'Annulla'],
+  pages: ['The document: {n} pages', 'Il documento: {n} pagine'], pages_t: ['Drag the pages to put them in order; the × takes one away.', 'Trascina le pagine per metterle in ordine; la × ne toglie una.'],
+  remove: ['Remove this page', 'Togli questa pagina'], leave: ['Leave the scan? The pages scanned are lost.', 'Lasciare la scansione? Le pagine scansionate vanno perse.'],
+};
+const t = (k, v = {}) => (T[k] ? T[k][IT() ? 1 : 0] : k).replace(/\{(\w+)\}/g, (m, x) => v[x] ?? m);
+const h = (tag, props = {}, ...kids) => {
+  const [name, ...cls] = tag.split('.'), e = document.createElement(name);
+  if (cls.length) e.className = cls.join(' ');
+  for (const [k, v] of Object.entries(props || {})) { if (v == null || v === false) continue; if (k === 'class') e.classList.add(...String(v).split(' ').filter(Boolean)); else if (k === 'style') e.style.cssText = v; else if (k.startsWith('on')) e.addEventListener(k.slice(2), v); else e.setAttribute(k, v === true ? '' : v); }
+  e.append(...kids.flat().filter((x) => x != null && x !== false));
+  return e;
+};
+const toast = (msg, variant = 'neutral') => window.Sav?.toast?.(msg, { variant, placement: 'bottom-start' });
+const CSS = `.so-scan::part(body){display:grid;gap:.7rem}.so-scan .scan-stage{position:relative;display:grid;place-items:center;width:100%;min-height:14rem;background:var(--sav-color-surface-2);border-radius:10px;padding:10px 0;touch-action:none}
+.so-scan .scan-view{display:block;max-width:100%}.so-scan .scan-over{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);overflow:visible}
+.so-scan .scan-poly{fill:rgb(255 209 102 / .18);stroke:#ffd166;stroke-width:2.5}.so-scan .scan-corner{cursor:grab;touch-action:none}.so-scan .scan-hit{fill:transparent}.so-scan .scan-dot{fill:#fff;stroke:var(--sav-color-primary);stroke-width:3;pointer-events:none}
+.so-scan,.so-scan .scan-stage,.so-scan .scan-over,.so-scan .scan-view{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+.so-scan .scan-hint{margin:0;font-size:.9rem;color:var(--sav-color-text-muted)}.so-scan .scan-tools{display:flex;gap:.4rem;flex-wrap:wrap;justify-content:center}
+.so-scan .scan-tune{display:grid;grid-template-columns:repeat(auto-fit,minmax(10rem,1fr));gap:.4rem 1rem}
+.so-scan .scan-strip{display:flex;gap:.45rem;overflow-x:auto;padding:2px 2px 4px;scrollbar-width:thin}.so-scan .scan-strip img{height:54px;border-radius:4px;box-shadow:0 0 0 1px var(--sav-color-border)}
+.so-scan .scan-pages{display:grid;grid-template-columns:repeat(auto-fill,minmax(7.5rem,1fr));gap:.7rem;--gap:.7rem}
+.so-scan .scan-page{position:relative;display:grid;gap:.25rem;justify-items:center;padding:.4rem;border:1px solid var(--sav-color-border);border-radius:10px;background:var(--sav-color-surface);cursor:grab;touch-action:none}
+.so-scan .scan-page img{max-width:100%;max-height:9rem;border-radius:4px;box-shadow:0 1px 6px rgb(0 0 0 / .15);pointer-events:none}.so-scan .scan-page small{color:var(--sav-color-text-muted)}
+.so-scan .scan-page sav-button{position:absolute;top:2px;right:2px}`;
 
 /** Phones and tablets: a finger is the main pointer (a computer with a touch screen keeps its mouse menus). */
 export const canScan = () => matchMedia('(pointer: coarse)').matches || (navigator.maxTouchPoints > 1 && matchMedia('(hover: none)').matches);
@@ -269,63 +300,52 @@ function adjust(c, bright, contrast) {
 }
 
 const toFile = (c, n) => new Promise((res) => c.toBlob((b) => res(new File([b], `scan-${n + 1}.jpg`, { type: 'image/jpeg' })), 'image/jpeg', 0.88));
+const thumbOf = (c) => { const k = Math.min(1, 220 / Math.max(c.width, c.height)), o = document.createElement('canvas'); o.width = Math.round(c.width * k); o.height = Math.round(c.height * k); o.getContext('2d').drawImage(c, 0, 0, o.width, o.height); return o.toDataURL('image/jpeg', 0.8); };
+
 
 /**
- * The window: first the corners on the photo, then the look of the page. «Insert» puts the page and closes; «Insert and scan
- * another» puts it and takes the next photo (each on a sheet of its own, after the first).
+ * The window of the scan: for each page the corners on the photo, then its look; «Add a page» takes the next photo,
+ * «Done» ends (with more than one page, first the pages in order). Resolves with the pages as JPEG files, or null.
  */
-export async function scanDialog({ onPage }) {
-  let file = await pick(true);
-  if (!file) return;
-  let n = 0;
-  while (file) {
-    let photo;
-    try { photo = await load(file); } catch { toast(t('scan_bad'), 'danger'); return; }
-    const res = await oneDialog(photo, n);
-    if (!res) return;
-    await onPage(res.file, n++);
-    file = res.more ? await pick(true) : null;
-  }
-}
-
-function oneDialog(photo0, n) {
-  return new Promise((done) => {
-    let photo = photo0, q = findSheet(photo), kind = 'doc', step = 'crop', out = null, result = null;
+export async function scanDocument({ done } = {}) {
+  if (!document.getElementById('so-scan-css')) document.head.append(h('style', { id: 'so-scan-css' }, CSS));
+  const first = await pick(true);
+  if (!first) return null;
+  let photo;
+  try { photo = await load(first); } catch { toast(t('bad'), 'danger'); return null; }
+  return new Promise((resolve) => {
+    const pages = []; // { canvas, thumb }
+    let q = findSheet(photo), kind = 'doc', step = 'crop', out = null, base = null, straight = null, bright = 0, contrast = 0, tick = 0, result = null;
     const stage = h('div.scan-stage'), view = h('canvas.scan-view'), svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
     svg.setAttribute('class', 'scan-over');
     stage.append(view, svg);
-    const hint = h('p.muted.scan-hint', t('scan_corners'));
-    const looks = select(t('scan_look'), [['doc', t('scan_doc')], ['bw', t('scan_bw')], ['gray', t('scan_gray')], ['color', t('scan_color')], ['none', t('scan_none')]], kind, (v) => { kind = v || 'doc'; showResult(); });
-    looks.hidden = true;
-    // over the look: brightness and contrast, as the person likes the page
-    let bright = 0, contrast = 0, base = null, tick = 0;
+    const hint = h('p.scan-hint', t('corners'));
+    const strip = h('div.scan-strip', { hidden: true }); // the pages already scanned, while the next one is made
+    const looks = h('sav-select', { label: t('look'), value: kind, size: 'sm', 'sheet-on-mobile': true, hidden: true }, ...['doc', 'bw', 'gray', 'color', 'none'].map((k) => h('option', { value: k }, t(k))));
+    looks.addEventListener('change', () => { kind = looks.value || 'doc'; showResult(); });
+    const range = (label, oninput) => h('sav-range', { label, value: 0, min: -50, max: 50, step: 5, 'show-value': true, oninput: (e) => oninput(+e.currentTarget.value) });
     const later = () => { cancelAnimationFrame(tick); tick = requestAnimationFrame(() => { out = adjust(base, bright, contrast); paint(); }); };
-    const brightR = range(t('scan_bright'), 0, -50, 50, 5, (v) => { bright = v; later(); });
-    const contrastR = range(t('scan_contrast'), 0, -50, 50, 5, (v) => { contrast = v; later(); });
-    const tune = h('div.scan-tune', brightR, contrastR);
-    tune.hidden = true;
-    const tools = h('div.prow.scan-tools',
-      h('sav-button', { size: 'sm', appearance: 'outline', variant: 'neutral', icon: 'rotate-cw', onclick: () => { photo = turn(photo); q = findSheet(photo); paint(); } }, t('scan_rotate')),
-      h('sav-button', { size: 'sm', appearance: 'outline', variant: 'neutral', icon: 'scan', onclick: () => { q = findSheet(photo); paint(); } }, t('scan_auto')),
-      h('sav-button', { size: 'sm', appearance: 'outline', variant: 'neutral', icon: 'maximize', onclick: () => { q = [[0, 0], [1, 0], [1, 1], [0, 1]]; paint(); } }, t('scan_whole')));
+    const tune = h('div.scan-tune', { hidden: true }, range(t('bright'), (v) => { bright = v; later(); }), range(t('contrast'), (v) => { contrast = v; later(); }));
+    const tool = (icon, label, run) => h('sav-button', { size: 'sm', appearance: 'outline', variant: 'neutral', icon, onclick: run }, label);
+    const tools = h('div.scan-tools', tool('rotate-cw', t('rotate'), () => { photo = turn(photo); q = findSheet(photo); paint(); }), tool('scan', t('auto'), () => { q = findSheet(photo); paint(); }), tool('maximize', t('whole'), () => { q = [[0, 0], [1, 0], [1, 1], [0, 1]]; paint(); }));
+    const grid = h('sav-sortable.scan-pages', { 'aria-label': t('pages', { n: 0 }) }); // the review: the pages in order
+    const review = h('div', { hidden: true, style: 'display:grid;gap:.6rem' }, h('p.scan-hint', t('pages_t')), grid);
 
     function fit() { // the canvas as large as the window allows, keeping the shape of the photo
-      // the rest of the window (title, hint, buttons, the bar of the browser) takes about 400 px: the picture has what is
-      // left, all of it visible, never under the buttons
       const vh = window.visualViewport?.height || innerHeight;
-      // (the page step has more under the picture: its look, brightness, contrast and three buttons)
-      const maxW = Math.min((stage.clientWidth || 340) - 24, 900), maxH = Math.max(150, Math.min(vh - (step === 'crop' ? 400 : 560), vh * 0.55, 760));
+      const maxW = Math.min((stage.clientWidth || 340) - 24, 900), maxH = Math.max(150, Math.min(vh - (step === 'crop' ? 420 : 580) - (pages.length ? 64 : 0), vh * 0.55, 760));
       const src = step === 'crop' ? photo : out;
+      if (!src) return false;
       const k = Math.min(maxW / src.width, maxH / src.height);
       view.width = Math.round(src.width * k); view.height = Math.round(src.height * k);
       view.style.width = view.width + 'px'; view.style.height = view.height + 'px';
       svg.setAttribute('width', view.width); svg.setAttribute('height', view.height);
       svg.style.width = view.width + 'px'; svg.style.height = view.height + 'px';
+      return true;
     }
     function paint() {
-      fit();
-      const x = view.getContext('2d');
-      x.drawImage(step === 'crop' ? photo : out, 0, 0, view.width, view.height);
+      if (step === 'review' || fit() === false) return;
+      view.getContext('2d').drawImage(step === 'crop' ? photo : out, 0, 0, view.width, view.height);
       svg.replaceChildren();
       if (step !== 'crop') return;
       const P = q.map(([a, b]) => [a * view.width, b * view.height]);
@@ -343,17 +363,10 @@ function oneDialog(photo0, n) {
         svg.append(g);
       });
     }
-    // the corners follow the finger
+    // the corners follow the finger (iPhone: a finger held on the picture would select the text of the page)
     let drag = null;
-    // iPhone: a finger held on the picture would select the text of the page, not move a corner
     svg.addEventListener('touchstart', (e) => { if (e.target.closest?.('.scan-corner')) e.preventDefault(); }, { passive: false });
-    svg.addEventListener('pointerdown', (e) => {
-      const c = e.target.closest('.scan-corner');
-      if (!c) return;
-      e.preventDefault();
-      drag = +c.dataset.i;
-      svg.setPointerCapture(e.pointerId);
-    });
+    svg.addEventListener('pointerdown', (e) => { const c = e.target.closest('.scan-corner'); if (!c) return; e.preventDefault(); drag = +c.dataset.i; svg.setPointerCapture(e.pointerId); });
     svg.addEventListener('pointermove', (e) => {
       if (drag === null) return;
       const r = svg.getBoundingClientRect();
@@ -364,29 +377,57 @@ function oneDialog(photo0, n) {
     svg.addEventListener('pointerup', end);
     svg.addEventListener('pointercancel', end);
 
-    let straight = null;
-    async function showResult() {
-      base = look(straight, kind);
-      out = adjust(base, bright, contrast);
-      paint();
+    const showResult = () => { base = look(straight, kind); out = adjust(base, bright, contrast); paint(); };
+    const title = () => (step === 'review' ? t('pages', { n: pages.length }) : pages.length ? `${t('title')} · ${t('page_n', { n: pages.length + 1 })}` : t('title'));
+    const drawStrip = () => { strip.hidden = !pages.length || step === 'review'; strip.replaceChildren(...pages.map((p, i) => h('img', { src: p.thumb, alt: t('page_n', { n: i + 1 }), title: t('page_n', { n: i + 1 }) }))); };
+    function setStep(s) {
+      step = s;
+      const crop = s === 'crop', lk = s === 'look', rv = s === 'review';
+      stage.hidden = rv; hint.hidden = rv; tools.hidden = !crop; looks.hidden = !lk; tune.hidden = !lk; review.hidden = !rv;
+      hint.textContent = t(crop ? 'corners' : 'look_t');
+      backB.hidden = !lk; goB.hidden = !crop; addB.hidden = crop; doneB.hidden = crop;
+      doneB.textContent = rv || pages.length ? `${done || t('done')} (${pages.length + (lk ? 1 : 0)})` : done || t('done');
+      d.setAttribute('label', title());
+      drawStrip();
+      if (rv) drawReview(); else paint();
     }
-    async function next() {
-      if (step === 'crop') {
-        straight = straighten(photo, q);
-        step = 'look';
-        tools.hidden = true; looks.hidden = false; tune.hidden = false; hint.textContent = t('scan_look_t');
-        backB.hidden = false; goB.hidden = true; moreB.hidden = false; addB.hidden = false;
-        await showResult();
-      }
+    function drawReview() {
+      grid.replaceChildren(...pages.map((p, i) => {
+        const x = h('div.scan-page', { 'data-i': i }, h('img', { src: p.thumb, alt: '' }), h('small', t('page_n', { n: i + 1 })),
+          h('sav-button', { size: 'sm', appearance: 'ghost', variant: 'neutral', square: true, icon: 'x', label: t('remove'), title: t('remove'), onclick: (e) => { e.stopPropagation(); pages.splice(pages.indexOf(p), 1); if (!pages.length) { result = null; d.hide(); return; } setStep('review'); } }));
+        x._p = p;
+        return x;
+      }));
     }
-    const backB = h('sav-button', { slot: 'footer', appearance: 'outline', variant: 'neutral', icon: 'arrow-left', hidden: true, onclick: () => { step = 'crop'; tools.hidden = false; looks.hidden = true; tune.hidden = true; hint.textContent = t('scan_corners'); backB.hidden = true; goB.hidden = false; moreB.hidden = true; addB.hidden = true; paint(); } }, t('scan_back'));
-    const goB = h('sav-button', { slot: 'footer', variant: 'primary', appearance: 'solid', icon: 'arrow-right', onclick: () => next() }, t('scan_next'));
-    const moreB = h('sav-button', { slot: 'footer', appearance: 'outline', variant: 'neutral', icon: 'plus', hidden: true, onclick: async () => { result = { file: await toFile(out, n), more: true }; d.hide(); } }, t('scan_more'));
-    const addB = h('sav-button', { slot: 'footer', variant: 'primary', appearance: 'solid', icon: 'check', hidden: true, onclick: async () => { result = { file: await toFile(out, n), more: false }; d.hide(); } }, t('scan_insert'));
-    const d = dialog({ title: n ? t('scan_title_n', { n: n + 1 }) : t('scan_title'), width: '56rem', cls: 'scan-dlg', body: [hint, stage, tools, looks, tune], onclose: () => done(result) });
-    d.append(backB, goB, moreB, addB);
+    // dragged in the review: the order of the pages follows
+    new MutationObserver(() => { if (step !== 'review') return; const order = [...grid.children].map((x) => x._p).filter(Boolean); if (order.length === pages.length) { pages.splice(0, pages.length, ...order); [...grid.children].forEach((x, i) => { const s = x.querySelector('small'); if (s) s.textContent = t('page_n', { n: i + 1 }); }); } }).observe(grid, { childList: true });
+    const keep = () => { pages.push({ canvas: out, thumb: thumbOf(out) }); };
+    async function addPage() {
+      if (step === 'look') keep();
+      const f = await pick(true);
+      if (!f) { setStep('review'); return; } // no photo: the pages so far, with «Add a page» and «Done»
+      try { photo = await load(f); } catch { toast(t('bad'), 'danger'); setStep('review'); return; }
+      q = findSheet(photo); kind = 'doc'; looks.value = 'doc'; bright = 0; contrast = 0;
+      tune.querySelectorAll('sav-range').forEach((r) => { r.value = 0; });
+      setStep('crop');
+    }
+    async function finish() {
+      if (step === 'look') keep();
+      if (pages.length > 1 && step !== 'review') { setStep('review'); return; } // more pages: their order first
+      result = await Promise.all(pages.map((p, i) => toFile(p.canvas, i)));
+      d.hide();
+    }
+    const btn = (o, label, run) => { const b = h('sav-button', { slot: 'footer', ...o }, label); b.addEventListener('click', run); return b; };
+    const backB = btn({ appearance: 'outline', variant: 'neutral', icon: 'arrow-left', hidden: true }, t('back'), () => setStep('crop'));
+    const goB = btn({ variant: 'primary', appearance: 'solid', icon: 'arrow-right' }, t('next'), () => { straight = straighten(photo, q); base = look(straight, kind); out = adjust(base, bright, contrast); setStep('look'); });
+    const addB = btn({ appearance: 'outline', variant: 'neutral', icon: 'plus', hidden: true }, t('add'), () => addPage());
+    const doneB = btn({ variant: 'primary', appearance: 'solid', icon: 'check', hidden: true }, done || t('done'), () => finish());
+    const d = h('sav-dialog.so-scan', { label: t('title'), 'sheet-on-mobile': true, style: '--width:min(56rem, calc(100vw - 1rem))' }, strip, hint, stage, tools, looks, tune, review, backB, goB, addB, doneB);
+    // closed with pages scanned and not given: asked first
+    d.addEventListener('sav-request-close', (e) => { if (result === null && pages.length && !confirm(t('leave'))) e.preventDefault(); });
+    d.addEventListener('sav-after-hide', (e) => { if (e.target !== d) return; ro.disconnect(); d.remove(); resolve(result); });
     const ro = new ResizeObserver(() => paint());
-    customElements.whenDefined('sav-dialog').then(() => requestAnimationFrame(() => { paint(); ro.observe(stage); }));
-    d.addEventListener('sav-after-hide', () => ro.disconnect());
+    document.body.append(d);
+    customElements.whenDefined('sav-dialog').then(() => { d.show(); setTimeout(() => { setStep('crop'); ro.observe(stage); }, 60); });
   });
 }

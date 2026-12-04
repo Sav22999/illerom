@@ -29,6 +29,7 @@
     <meta name="twitter:card" content="summary_large_image">
     <meta name="theme-color" content="#f4f1f7" media="(prefers-color-scheme: light)">
     <meta name="theme-color" content="#170f1c" media="(prefers-color-scheme: dark)">
+    <link rel="icon" href="/favicon.ico" sizes="any">
     <link rel="icon" href="/favicon.svg" type="image/svg+xml">
     <link rel="icon" href="<?= asset('brand/icon-192.png') ?>" sizes="192x192" type="image/png">
     <link rel="apple-touch-icon" href="<?= asset('brand/apple-touch-icon.png') ?>">

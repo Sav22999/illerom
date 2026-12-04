@@ -22,7 +22,7 @@ import { DEFS, NS, docCSS, itemSVG, paperSVG, sheetSVG } from './render.js';
 import { bounds, cut, hits, moved, overlaps, scaled, union } from './ink.js';
 import { BACKS, COVERS, FONTS, HIGHLIGHT, PAPERS, PATTERNS, SIZES, TEXT_INKS, TEXT_MARKS, cleanDoc, cleanItems, defaultPaper, docEmpty, freshIds, freshSheet, inkOn, inksFor, isDark, newSheet, pageSize, r2, uid } from './model.js';
 import { printNotebook, readImage, saveSavnot, savePng } from './files.js';
-import { canScan, scanDialog } from './scan.js';
+import { canScan, scanDocument } from '../../assets/savoffice/scan.js';
 import { keep as keepOff, take as takeOff, drop as dropOff } from '../../assets/savoffice/offline-keep.js';
 
 const DEF = {
@@ -1198,15 +1198,17 @@ export async function notebookScreen(root, id) {
     const scanTab = canScan() ? [{ label: t('scan_tab'), icon: 'scan-line', node: () => h('div.scan-intro', h('p.muted', t('scan_intro')), h('sav-button', { variant: 'primary', appearance: 'solid', icon: 'scan-line', onclick: () => { w.close(); startScan(sh, at); } }, t('scan_start'))) }] : [];
     const w = mediaDialog({ open: 'image', multiple: true, image: { tabs: scanTab, onFiles: (files, from) => { const lk = linkOf(from); let n = 0; for (const x of files) addImage(x, sh, at && [at[0] + n * 24, at[1] + (n++) * 24], lk); } } });
   }
-  /** «Scan a photo or a document»: each page on the sheet (the first) or on a new sheet after it (the next ones). */
-  function startScan(sh = sheets[cur], at) {
+  /**
+   * «Scan a photo or a document» (the window shared by the apps of SavOffice, ../../assets/savoffice/scan.js): a document
+   * of one page or many; the first page on this sheet, the next ones each on a new sheet after it.
+   */
+  async function startScan(sh = sheets[cur], at) {
+    const files = await scanDocument({ done: t('scan_insert') }).catch((e) => { fail(e); return null; });
     let last = sh;
-    scanDialog({
-      onPage: async (file, n) => {
-        if (n > 0) last = addSheet(idx(last) + 1);
-        await addImage(file, last, n > 0 ? null : at, null, true);
-      },
-    }).catch(fail);
+    for (const [n, file] of (files || []).entries()) {
+      if (n > 0) last = addSheet(idx(last) + 1);
+      await addImage(file, last, n > 0 ? null : at, null, true);
+    }
   }
 
   // ---------------------------------------------------------------- the bars

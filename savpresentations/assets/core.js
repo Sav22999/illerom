@@ -256,12 +256,15 @@ export function dialog(title, body, buttons = [], opt = {}) {
         });
         // over a presentation in full screen, the window must be inside it to be seen
         (opt.parent || document.fullscreenElement || document.body).append(d);
+        // closed before it was even shown (a short work, a fast guest file): it never appears
+        let gone = false;
         d.close = (v) => {
             value = v;
-            d.hide();
+            gone = true;
+            if (d.open) d.hide(); else { d.remove(); resolve(value); }
         };
         if (opt.ref) opt.ref(d);
-        requestAnimationFrame(() => d.show());
+        requestAnimationFrame(() => { if (!gone) d.show(); });
     });
 }
 
