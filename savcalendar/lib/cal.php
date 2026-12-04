@@ -84,6 +84,15 @@ function feed_url(string $token): string
 function out_calendar(array $c): array
 {
     $n = (int)q('SELECT COUNT(*) FROM ' . t('cal_events') . ' WHERE calendar_id = ?', [$c['id']])->fetchColumn();
+    if (isset($c['share_role'])) {
+        // a calendar somebody shared with this account: their name, its colour and visibility as this person chose them
+        return [
+            'id' => $c['cid'], 'kind' => 'shared', 'role' => $c['share_role'], 'owner' => $c['owner_name'] ?: $c['owner_email'], 'ownerEmail' => $c['owner_email'],
+            'name' => $c['name'], 'color' => $c['share_color'] ?: $c['color'], 'descr' => $c['descr'], 'tz' => $c['tz'],
+            'visible' => (bool)$c['share_visible'], 'events' => $n, 'url' => null, 'refreshed' => null, 'error' => null, 'feed' => null,
+            'readOnly' => $c['share_role'] !== 'edit',
+        ];
+    }
     return [
         'id' => $c['cid'], 'kind' => $c['kind'], 'name' => $c['name'], 'color' => $c['color'], 'descr' => $c['descr'], 'tz' => $c['tz'],
         'visible' => (bool)$c['visible'], 'events' => $n,
@@ -91,14 +100,16 @@ function out_calendar(array $c): array
         'refreshed' => iso($c['refreshed_at']), 'error' => $c['fetch_error'] ?: null,
         'feed' => $c['feed_token'] ? feed_url($c['feed_token']) : null,
         'readOnly' => $c['kind'] === 'sub',
+        'shares' => $c['kind'] === 'local' ? (int)q('SELECT COUNT(*) FROM ' . t('cal_shares') . ' WHERE calendar_id = ?', [$c['id']])->fetchColumn() : 0,
     ];
 }
 
 // ------------------------------------------------------------------ events
 
-/** An event as the app sees it. */
-function out_event(array $e, array $c): array
+/** An event as the app sees it ($guests: the people invited to it, when it has any). */
+function out_event(array $e, array $c, ?array $guests = null): array
 {
+    $view = $c['kind'] === 'sub' || (isset($c['share_role']) && $c['share_role'] !== 'edit');
     return [
         'id' => $e['eid'], 'cal' => $c['cid'], 'uid' => $e['uid'], 'title' => $e['title'], 'descr' => (string)$e['descr'], 'place' => $e['place'], 'url' => $e['url'],
         'allDay' => (bool)$e['all_day'],
@@ -107,9 +118,9 @@ function out_event(array $e, array $c): array
         'tz' => $e['tz'], 'rrule' => $e['rrule'], 'exdates' => json_decode((string)($e['exdates'] ?? '[]'), true) ?: [],
         'recurId' => $e['recur_id'] ? ($e['all_day'] ? substr($e['recur_id'], 0, 10) : iso($e['recur_id'])) : null,
         'status' => $e['status'], 'busy' => (bool)$e['busy'], 'color' => $e['color'] ?: null,
-        'readOnly' => $c['kind'] === 'sub', 'why' => $c['kind'] === 'sub' ? 'sub' : null,
+        'readOnly' => $view, 'why' => $view ? ($c['kind'] === 'sub' ? 'sub' : 'shared') : null,
         'updated' => iso($e['updated_at']),
-    ];
+    ] + ($guests ? ['guests' => $guests] : []);
 }
 
 /**
@@ -127,7 +138,8 @@ function events_between(array $cals, string $from, string $to): array
             OR (rrule <> '' AND starts_at < ? AND (rrule_until IS NULL OR rrule_until >= ?))
             OR (recur_id IS NOT NULL AND recur_id < ? AND recur_id >= ?)
         ) ORDER BY starts_at LIMIT 8000", [$to, $from, $from, $to, $to, $from, $to, gmdate('Y-m-d H:i:s', strtotime($from . ' UTC') - 86400 * 2)])->fetchAll();
-    return array_map(fn($e) => out_event($e, $byId[(int)$e['calendar_id']]), $rows);
+    $guests = guests_by_event(array_keys($byId));
+    return array_map(fn($e) => out_event($e, $byId[(int)$e['calendar_id']], $guests[$e['calendar_id'] . ' ' . $e['uid']] ?? null), $rows);
 }
 
 /** A row of cal_events from what the app sends (null when the times are not valid). */
@@ -492,3 +504,5 @@ function app_passwords_of(int $uid): array
     return array_map(fn($r) => ['id' => (int)$r['id'], 'name' => $r['name'], 'created' => iso($r['created_at']), 'used' => iso($r['last_used_at'])],
         q('SELECT id, name, created_at, last_used_at FROM ' . t('cal_app_passwords') . ' WHERE user_id = ? ORDER BY id', [$uid])->fetchAll());
 }
+
+require_once __DIR__ . '/people.php';

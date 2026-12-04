@@ -6,6 +6,9 @@
  * a private link to an .ics feed. Google Calendar, Outlook and Apple Calendar subscribe to it and read it again by
  * themselves; there it is read-only. Bringing other calendars here works the same way the other way round: their
  * private .ics link (a subscription, read again every few hours, read-only here) or a one-time copy from a file.
+ *
+ * Calendars shared with other people (assets/people.js): one's own ones, by email, to see or also to change; and the ones
+ * other people share with this account, under "Shared with me" (with the invitations still to accept).
  */
 import { btn, colorPop, confirm, copyText, dialog, drop, empty, fail, h, icon, iconBtn, primary, select, toast, toggle } from './ui.js';
 import { t, getLang, when } from './i18n.js';
@@ -14,6 +17,7 @@ import { prefs, setPrefs } from './account.js';
 import { addDays, keyParts, todayKey, weekday, dayLabel, monthLabel, LOCAL_TZ, ZONES } from './time.js';
 import { readCalendarFile, saveCsv, saveIcs, saveSavcal } from './files.js';
 import { firstDay } from './week.js';
+import { invitation, shareDialog } from './people.js';
 
 const CAL_COLORS = ['#c93a2f', '#e0532f', '#c27a06', '#0f8a63', '#0b8494', '#1f56d1', '#6a2cf0', '#c2307a', '#4a5875', '#7a5c3e'];
 const webcal = (u) => u.replace(/^https?:\/\//, 'webcal://');
@@ -42,20 +46,25 @@ function mini(screen) {
 // ------------------------------------------------------------------ the side
 
 export function sidebar(screen) {
-  const own = S.calendars.filter((c) => c.kind === 'local'), subs = S.calendars.filter((c) => c.kind === 'sub');
+  const own = S.calendars.filter((c) => c.kind === 'local'), subs = S.calendars.filter((c) => c.kind === 'sub'), shared = S.calendars.filter((c) => c.kind === 'shared'), invites = S.invites || [];
   const visible = async (c, v) => { c.visible = v; screen.redraw(); try { setCal((await api('cal.cal.save', { id: c.id, visible: v })).calendar); } catch (e) { fail(e); } };
   const row = (c) => {
     const cb = h('sav-checkbox.ccheck', { checked: c.visible || null, style: `--c:${c.color}`, 'aria-label': c.name });
     cb.addEventListener('change', () => visible(c, cb.checked));
-    const items = c.kind === 'local'
-      ? [['pencil', t('edit_calendar'), () => calendarDialog(c, screen)], ['rss', t('show_elsewhere'), () => feedDialog(c)], ['import', t('import_here'), () => importDialog(screen, c)], ['eye', t('only_this'), () => onlyThis(c, screen)], '-',
+    const downloads = [{ head: t('download_copy') }, ['download', t('save_savcal'), () => saveSavcal(c.id)], ['calendar', t('save_ics'), () => saveIcs(c.id, c.name)], ['table-properties', t('save_csv'), () => saveCsv(c.id, prefs().tz || LOCAL_TZ)]];
+    const items = c.kind === 'shared'
+      ? [['palette', t('shared_color'), () => calendarDialog(c, screen)], ['eye', t('only_this'), () => onlyThis(c, screen)], '-', ...downloads, '-', ['log-out', t('share_leave'), () => deleteCalendar(c, screen), { danger: true }]]
+      : c.kind === 'local'
+      ? [['pencil', t('edit_calendar'), () => calendarDialog(c, screen)], ['users', t('share_people'), () => shareDialog(c, (n) => { c.shares = n; screen.redraw(); })], ['rss', t('show_elsewhere'), () => feedDialog(c)], ['import', t('import_here'), () => importDialog(screen, c)], ['eye', t('only_this'), () => onlyThis(c, screen)], '-',
         { head: t('download') }, ['download', t('save_savcal'), () => saveSavcal(c.id)], ['calendar', t('save_ics'), () => saveIcs(c.id, c.name)], ['table-properties', t('save_csv'), () => saveCsv(c.id, prefs().tz || LOCAL_TZ)], '-',
         ['trash', t('delete_calendar'), () => deleteCalendar(c, screen), { danger: true, disabled: own.length < 2 }]]
       : [['refresh-cw', t('refresh_now'), async () => { try { setCal((await api('cal.refresh', { id: c.id })).calendar); toast(t('refreshed'), 'success'); } catch (e) { if (e.data?.calendar) setCal(e.data.calendar); fail(e); } screen.reload(); }], ['pencil', t('edit_calendar'), () => calendarDialog(c, screen)], ['eye', t('only_this'), () => onlyThis(c, screen)], ['link', t('copy_source'), () => copyText(c.url)], '-',
         { head: t('download_copy') }, ['download', t('save_savcal'), () => saveSavcal(c.id)], ['calendar', t('save_ics'), () => saveIcs(c.id, c.name)], '-', ['trash', t('unsubscribe'), () => deleteCalendar(c, screen), { danger: true }]];
     const more = drop(h('sav-button', { icon: 'ellipsis-vertical', label: t('more'), appearance: 'ghost', size: 'sm', square: true }), items, { placement: 'bottom-end' });
-    const note = c.kind === 'sub' ? (c.error ? h('small.err', icon('circle-alert'), ' ', t('err_' + c.error)) : h('small.muted', c.refreshed ? t('updated_w', { w: when(c.refreshed) }) : '')) : c.feed ? h('small.muted', icon('rss'), ' ', t('shared_feed')) : null;
-    return h('div.crow', cb, h('div.cname', h('span', c.name), note), c.kind === 'sub' ? h('sav-icon.lk', { name: 'lock', label: t('read_only') }) : null, more);
+    const note = c.kind === 'sub' ? (c.error ? h('small.err', icon('circle-alert'), ' ', t('err_' + c.error)) : h('small.muted', c.refreshed ? t('updated_w', { w: when(c.refreshed) }) : ''))
+      : c.kind === 'shared' ? h('small.muted', t(c.role === 'edit' ? 'shared_by_edit' : 'shared_by_view', { who: c.owner }))
+      : c.shares || c.feed ? h('small.muted', c.shares ? [icon('users'), ' ', t(c.shares === 1 ? 'shared_1' : 'shared_n', { n: c.shares })] : null, c.shares && c.feed ? ' · ' : null, c.feed ? [icon('rss'), ' ', t('shared_feed')] : null) : null;
+    return h('div.crow', cb, h('div.cname', h('span', c.name), note), c.readOnly ? h('sav-icon.lk', { name: 'lock', label: t('read_only') }) : null, more);
   };
   const layer = (key, label, ic, color, sub, link) => {
     const sw = h('sav-checkbox.ccheck', { checked: prefs()[key] !== false || null, style: `--c:${color}`, 'aria-label': label });
@@ -70,6 +79,10 @@ export function sidebar(screen) {
       btn(t('find_date'), { icon: 'vote', title: t('find_date_t'), onclick: () => { screen.drawer?.hide?.(); screen.pick(); } })),
     mini(screen),
     h('div.shead', h('span', t('my_calendars')), add), own.map(row),
+    shared.length || invites.length ? [h('div.shead', h('span', t('shared_with_me'))),
+      invites.map((x) => h('div.crow.invrow', h('sav-icon.inv', { name: 'mail' }), h('div.cname', h('span', x.name), h('small.muted', t('share_from', { who: x.owner }))),
+        btn(t('share_see'), { size: 'sm', appearance: 'outline', onclick: () => { screen.drawer?.hide?.(); invitation(x, () => screen.reload()); } }))),
+      shared.map(row)] : null,
     subs.length ? [h('div.shead', h('span', t('subscriptions'))), subs.map(row)] : null,
     h('div.shead', h('span', t('from_office'))),
     layer('schedules', 'SavSchedules', 'vote', '#1f56d1', t('sch_layer_t'), S.schedulesUrl),
@@ -88,6 +101,13 @@ async function onlyThis(c, screen) {
 }
 
 async function deleteCalendar(c, screen) {
+  if (c.kind === 'shared') {
+    if (!(await confirm(t('share_leave'), t('share_leave_t', { name: c.name, who: c.owner }), t('share_leave')))) return;
+    await api('cal.cal.delete', { id: c.id }).catch((e) => { fail(e); throw e; });
+    S.calendars = S.calendars.filter((x) => x.id !== c.id);
+    toast(t('share_left'), 'neutral');
+    return screen.reload();
+  }
   const sub = c.kind === 'sub';
   if (!(await confirm(t(sub ? 'unsubscribe' : 'delete_calendar'), t(sub ? 'unsubscribe_t' : 'delete_calendar_t', { name: c.name, n: c.events }), t(sub ? 'unsubscribe' : 'delete')))) return;
   await api('cal.cal.delete', { id: c.id }).catch((e) => { fail(e); throw e; });
@@ -104,10 +124,12 @@ function calendarDialog(c, screen) {
   let color = c?.color || CAL_COLORS[S.calendars.length % CAL_COLORS.length];
   const zone = select(t('timezone'), ZONES.map((z) => [z, z.replace(/_/g, ' ')]), c?.tz || prefs().tz || LOCAL_TZ, null, { searchable: true, help: t('cal_tz_t') });
   for (const x of [name, descr]) x.addEventListener('keydown', (e) => e.stopPropagation());
-  const sub = c?.kind === 'sub';
-  dialog({ title: t(c ? 'edit_calendar' : 'new_calendar'), width: '28rem',
-    body: h('div.form', name, h('div.cf', h('span.flabel', t('color')), colorPop(t('color'), color, (v) => { color = v; }, { list: CAL_COLORS })), sub ? null : descr, sub ? null : zone,
-      sub ? h('sav-alert', { variant: 'neutral' }, icon('lock', { slot: 'icon' }), t('sub_note')) : null),
+  const sub = c?.kind === 'sub', shared = c?.kind === 'shared';
+  if (shared) name.readonly = true;
+  dialog({ title: t(shared ? 'shared_color' : c ? 'edit_calendar' : 'new_calendar'), width: '28rem',
+    body: h('div.form', name, h('div.cf', h('span.flabel', t('color')), colorPop(t('color'), color, (v) => { color = v; }, { list: CAL_COLORS })), sub || shared ? null : descr, sub || shared ? null : zone,
+      sub ? h('sav-alert', { variant: 'neutral' }, icon('lock', { slot: 'icon' }), t('sub_note')) : null,
+      shared ? h('sav-alert', { variant: 'neutral', appearance: 'soft' }, icon('users', { slot: 'icon' }), t('shared_note', { who: c.owner })) : null),
     actions: [{ label: t('cancel') }, { label: t(c ? 'save' : 'create'), primary: true, run: async () => {
       const r = await api('cal.cal.save', { id: c?.id, name: name.value, color, descr: descr.value, tz: zone.value });
       setCal(r.calendar);

@@ -1,18 +1,20 @@
 /**
  * One event: what it says (and, when it cannot be changed here, why), the editor, the quick box of a new one, moving
  * and deleting with the choice "only this / this and the following / all" for repetitions, the dialog that turns the
- * dates chosen in the calendar into a poll or a sheet of slots of SavSchedules, and the search.
+ * dates chosen in the calendar into a poll or a sheet of slots of SavSchedules, and the search. The guests of an event
+ * (invited by email, with their answers) come from assets/people.js.
  */
 import { btn, colorPop, confirm, copyText, dialog, empty, fail, h, icon, primary, select, toast, toggle } from './ui.js';
 import { t, getLang } from './i18n.js';
-import { S, api, calById, taskDone } from './store.js';
+import { S, api, calById, canWrite, taskDone } from './store.js';
+import { guestsField, guestsList, guestsSummary } from './people.js';
 import { prefs } from './account.js';
 import { addDays, clock, dayKey, keyParts, longDay, parts, zoned, ZONES, dayLabel, weekday } from './time.js';
 import { describe, parseRule, ruleText, DAYS } from './rrule.js';
 
 const CAL_COLORS = ['#c93a2f', '#e0532f', '#c27a06', '#0f8a63', '#0b8494', '#1f56d1', '#6a2cf0', '#c2307a', '#4a5875', '#7a5c3e'];
 const iso = (ms) => new Date(ms).toISOString().replace('.000Z', 'Z');
-const own = () => S.calendars.filter((c) => c.kind === 'local');
+const own = () => S.calendars.filter(canWrite);
 const pad = (n) => String(n).padStart(2, '0');
 
 // ------------------------------------------------------------------ reading
@@ -31,6 +33,7 @@ export function readOnlyWhy(o) {
   const e = o.e;
   if (o.source === 'cal') {
     const c = o.cal;
+    if (c?.kind === 'shared') return { text: t('ro_shared', { name: c.name, who: c.owner }), icon: 'users' };
     return { text: t('ro_sub', { name: c?.name || '' }), icon: 'rss', refresh: c?.id };
   }
   if (o.source === 'schedules') {
@@ -50,7 +53,7 @@ const linkify = (s) => h('p.edescr', String(s).split(/(https?:\/\/[^\s<>"]+)/g).
 export function openItem(o, ctx) {
   const tz = ctx.tz(), e = o.e, why = readOnlyWhy(o);
   const rule = e.rrule ? describe(e.rrule, t, getLang()) : e.recurId ? t('changed_occurrence') : '';
-  const srcName = o.source === 'schedules' ? 'SavSchedules' : o.source === 'newsletters' ? 'SavNewsletters' : o.source === 'tasks' ? 'SavTasks · ' + (e.list || '') : o.source === 'forms' ? 'SavForms' : o.source === 'birthdays' ? 'SavContacts' : o.cal?.name || '';
+  const srcName = o.source === 'schedules' ? 'SavSchedules' : o.source === 'newsletters' ? 'SavNewsletters' : o.source === 'tasks' ? 'SavTasks · ' + (e.list || '') : o.source === 'forms' ? 'SavForms' : o.source === 'birthdays' ? 'SavContacts' : (o.cal?.name || '') + (o.cal?.kind === 'shared' ? ' · ' + o.cal.owner : '');
   const otherTz = !o.allDay && e.tz && e.tz !== tz ? `${clock(o.s, e.tz)} – ${clock(o.en, e.tz)} ${t('in_zone', { z: e.tz.replace(/_/g, ' ') })}` : '';
   const line = (ic, ...kids) => h('div.eline', icon(ic), h('div', ...kids));
   const extra = [];
@@ -69,8 +72,9 @@ export function openItem(o, ctx) {
     e.url ? line('link', h('a', { href: e.url, target: '_blank', rel: 'noopener noreferrer' }, e.url)) : null,
     ...extra,
     tentativeText(o) ? line('circle-alert', tentativeText(o)) : null,
+    e.guests?.length ? line('users', h('b', guestsSummary(e.guests)), guestsList(e.guests)) : null,
     e.descr ? line('text', linkify(e.descr)) : null,
-    line(o.source === 'cal' ? (o.cal?.kind === 'sub' ? 'rss' : 'calendar') : o.source === 'schedules' ? 'vote' : o.source === 'tasks' ? 'list-checks' : o.source === 'forms' ? 'hourglass' : o.source === 'birthdays' ? 'cake' : 'mail', srcName, o.source === 'cal' && e.busy === false ? h('small.muted', ' · ' + t('shown_free')) : null));
+    line(o.source === 'cal' ? (o.cal?.kind === 'sub' ? 'rss' : o.cal?.kind === 'shared' ? 'users' : 'calendar') : o.source === 'schedules' ? 'vote' : o.source === 'tasks' ? 'list-checks' : o.source === 'forms' ? 'hourglass' : o.source === 'birthdays' ? 'cake' : 'mail', srcName, o.source === 'cal' && e.busy === false ? h('small.muted', ' · ' + t('shown_free')) : null));
   const actions = [];
   if (!o.readOnly) {
     actions.push({ label: t('delete'), icon: 'trash', run: async () => { if (await deleteItem(o, ctx)) return; return false; } });
@@ -152,7 +156,7 @@ export async function deleteItem(o, ctx) {
     if (!scope) return false;
     await api('cal.event.delete', { id: o.e.id, scope, occurrence: occOf(o) });
   } else {
-    if (!(await confirm(t('delete_event'), t('delete_event_t', { t: o.title }), t('delete')))) return false;
+    if (!(await confirm(t('delete_event'), t('delete_event_t', { t: o.title }) + (o.e.guests?.length ? ' ' + t('guests_cancel_note') : ''), t('delete')))) return false;
     await api('cal.event.delete', { id: o.e.id, scope: o.e.recurId ? 'one' : 'all' });
   }
   toast(t('deleted'), 'neutral');
@@ -287,7 +291,9 @@ export function editEvent(o, init, ctx) {
   let busy = e.busy !== false, tent = e.status === 'tentative';
   const zoneBox = h('div', zone);
   if (e.recurId) { rep.hidden = true; customBox.hidden = true; } // a changed occurrence is one event: it does not repeat
-  const body = h('div.form.eform', title, h('div.erow', allSw), h('div.grid2', d1, t1), h('div.grid2', d2, t2), zoneBox, rep, customBox, h('div.prow.end', calSel, h('div.cf', h('span.flabel', t('color')), colorBtn)), place,
+  // the guests: the whole event (a series with its changes), so not in the editor of a single changed occurrence
+  const guests = e.recurId ? null : guestsField(o ? e.guests || [] : (e.guests || []).map((g) => ({ email: g.email, name: g.name })));
+  const body = h('div.form.eform', title, h('div.erow', allSw), h('div.grid2', d1, t1), h('div.grid2', d2, t2), zoneBox, rep, customBox, h('div.prow.end', calSel, h('div.cf', h('span.flabel', t('color')), colorBtn)), place, guests?.el,
     h('sav-details.pfold', { summary: t('more_details'), appearance: 'plain' }, h('div.stack', url, descr, toggle(t('show_busy'), busy, (v) => { busy = v; }), toggle(t('tentative_l'), tent, (v) => { tent = v; }))));
   times();
   drawCustom();
@@ -300,7 +306,7 @@ export function editEvent(o, init, ctx) {
     if (all) { start = d1.value; end = addDays(d2.value && d2.value >= d1.value ? d2.value : d1.value, 1); }
     else { const a = startMs(), b = endMs(); if (b < a) throw Object.assign(new Error(), { code: 'end_before' }); start = iso(a); end = iso(b); }
     if (!start) throw Object.assign(new Error(), { code: 'bad_time' });
-    const x = { cal: calSel.value, title: title.value.trim(), allDay: all, start, end, tz, rrule: ruleNow(), place: place.value.trim(), url: url.value.trim(), descr: descr.value, busy, status: tent ? 'tentative' : 'confirmed', color };
+    const x = { cal: calSel.value, title: title.value.trim(), allDay: all, start, end, tz, rrule: ruleNow(), place: place.value.trim(), url: url.value.trim(), descr: descr.value, busy, status: tent ? 'tentative' : 'confirmed', color, ...(guests ? { guests: guests.value() } : {}) };
     if (!o) { await api('cal.event.save', x); toast(t('saved'), 'success'); ctx.changed(); return; }
     const r = await saveChange(o, x, ctx);
     if (!r) return false;

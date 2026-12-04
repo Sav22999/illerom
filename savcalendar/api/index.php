@@ -8,6 +8,9 @@
  * Calendar:     cal.init, cal.prefs, cal.events, cal.cal.save, cal.cal.delete, cal.cal.order, cal.cal.export, cal.cal.ics, cal.subscribe, cal.refresh, cal.import,
  *               cal.feed, cal.event.save, cal.event.delete, cal.event.get, cal.search, cal.sch.create
  * Devices:      cal.dav, cal.dav.password, cal.dav.revoke (the passwords of the devices that sync through dav/, CalDAV)
+ * People:       cal.share.list, cal.share.add, cal.share.role, cal.share.remove (a calendar shared by email, by its owner),
+ *               cal.share.peek, cal.share.accept, cal.share.decline (the person it is shared with); the guests of an event
+ *               travel with cal.event.save (guests: [{email, name}]) and answer on ../invite/<token>
  * Feed:         ../feed/<token>.ics (no account: the private link is the key)
  *
  * Every POST of a signed-in user needs the X-CSRF-Token header (given at sign-in).
@@ -331,8 +334,12 @@ switch ($r) {
         $u = reader();
         $p = profile($u, (string)($_GET['tz'] ?? 'UTC'));
         refresh_due($u['id']);
-        send_json(['ok' => true, 'prefs' => (object)profile_prefs($p), 'feed' => $p['feed_token'] ? feed_url($p['feed_token']) : null,
-            'calendars' => array_map('out_calendar', calendars_of($u['id'])), 'schedules' => rtrim(dirname(rtrim(app_url(), '/')), '/') . '/savschedules/', 'tasks' => rtrim(dirname(rtrim(app_url(), '/')), '/') . '/savtasks/', 'forms' => rtrim(dirname(rtrim(app_url(), '/')), '/') . '/savforms/']);
+        // calendars shared with this address and not accepted yet: the app asks (only for a confirmed address)
+        $invites = empty($u['email_verified_at']) ? [] : array_map(fn($s) => ['token' => $s['token'], 'name' => $s['name'], 'color' => $s['color'], 'owner' => $s['oname'] ?: $s['oemail'], 'role' => $s['role']],
+            q('SELECT s.token, s.role, c.name, c.color, o.name oname, o.email oemail FROM ' . t('cal_shares') . ' s JOIN ' . t('cal_calendars') . ' c ON c.id = s.calendar_id JOIN ' . t('users') . ' o ON o.id = c.user_id
+                WHERE s.email = ? AND s.user_id IS NULL AND c.user_id <> ? ORDER BY s.id LIMIT 20', [strtolower((string)$u['email']), $u['id']])->fetchAll());
+        send_json(['ok' => true, 'prefs' => (object)profile_prefs($p), 'feed' => $p['feed_token'] ? feed_url($p['feed_token']) : null, 'invites' => $invites,
+            'calendars' => array_map('out_calendar', calendars_seen($u['id'])), 'schedules' => rtrim(dirname(rtrim(app_url(), '/')), '/') . '/savschedules/', 'tasks' => rtrim(dirname(rtrim(app_url(), '/')), '/') . '/savtasks/', 'forms' => rtrim(dirname(rtrim(app_url(), '/')), '/') . '/savforms/']);
 
     case 'cal.prefs':
         // Settings of the calendar (view, first day of the week, hours, what of SavSchedules to show…): read only by the app
@@ -351,7 +358,7 @@ switch ($r) {
         if (!$from || !$to || $to <= $from || strtotime($to) - strtotime($from) > 120 * 86400) fail('bad_request', 422);
         $prefs = profile_prefs(profile($u));
         $sch = ($prefs['schedules'] ?? true) !== false ? schedule_items($u, $from, $to, ($prefs['proposals'] ?? true) !== false) : [];
-        send_json(['ok' => true, 'events' => events_between(calendars_of($u['id']), $from, $to), 'schedules' => $sch, 'newsletters' => newsletter_items($u, $from, $to, $prefs), 'tasks' => task_items($u, $from, $to, $prefs), 'forms' => form_items($u, $from, $to, $prefs), 'birthdays' => birthday_items($u, $from, $to, $prefs)]);
+        send_json(['ok' => true, 'events' => events_between(calendars_seen($u['id']), $from, $to), 'schedules' => $sch, 'newsletters' => newsletter_items($u, $from, $to, $prefs), 'tasks' => task_items($u, $from, $to, $prefs), 'forms' => form_items($u, $from, $to, $prefs), 'birthdays' => birthday_items($u, $from, $to, $prefs)]);
 
     case 'cal.search':
         // Titles, places and descriptions of the own events (and of the subscriptions)
@@ -360,7 +367,7 @@ switch ($r) {
         if (mb_strlen($term) < 2) send_json(['ok' => true, 'events' => []]);
         $like = '%' . addcslashes($term, '%_\\') . '%';
         $cals = [];
-        foreach (calendars_of($u['id']) as $c) $cals[(int)$c['id']] = $c;
+        foreach (calendars_seen($u['id']) as $c) $cals[(int)$c['id']] = $c;
         if (!$cals) send_json(['ok' => true, 'events' => []]);
         $rows = q('SELECT * FROM ' . t('cal_events') . ' WHERE calendar_id IN (' . implode(',', array_keys($cals)) . ') AND (title LIKE ? OR place LIKE ? OR descr LIKE ?) ORDER BY ABS(TIMESTAMPDIFF(DAY, starts_at, UTC_TIMESTAMP())) LIMIT 60', [$like, $like, $like])->fetchAll();
         send_json(['ok' => true, 'events' => array_map(fn($e) => out_event($e, $cals[(int)$e['calendar_id']]), $rows)]);
@@ -370,7 +377,13 @@ switch ($r) {
         $u = writer();
         $b = body();
         $c = isset($b['id']) ? calendar_of($u, $b['id']) : null;
-        if (isset($b['id']) && !$c) fail('not_found', 404);
+        if (isset($b['id']) && !$c) {
+            // a calendar shared with this account: only its colour and whether it is shown (the rest is of its owner)
+            $sh = calendar_access($u, $b['id']);
+            if (!$sh || !isset($sh['share_id'])) fail('not_found', 404);
+            q('UPDATE ' . t('cal_shares') . ' SET color = ?, visible = ? WHERE id = ?', [valid_color($b['color'] ?? '', $sh['share_color']), array_key_exists('visible', $b) ? (!empty($b['visible']) ? 1 : 0) : $sh['share_visible'], $sh['share_id']]);
+            send_json(['ok' => true, 'calendar' => out_calendar(calendar_access($u, $b['id']))]);
+        }
         $name = s($b, 'name', 120);
         if (!$c) {
             if ($name === '') fail('name_required', 422);
@@ -388,14 +401,14 @@ switch ($r) {
     case 'cal.cal.export':
         // A whole calendar with all its events (for the .savcal file and the .csv, built by the app)
         $u = reader();
-        $c = calendar_of($u, $_GET['id'] ?? '');
+        $c = calendar_access($u, $_GET['id'] ?? '');
         if (!$c) fail('not_found', 404);
         send_json(['ok' => true, 'calendar' => out_calendar($c), 'events' => array_map(fn($e) => out_event($e, $c), q('SELECT * FROM ' . t('cal_events') . ' WHERE calendar_id = ? ORDER BY recur_id IS NOT NULL, starts_at', [$c['id']])->fetchAll())]);
 
     case 'cal.cal.ics':
         // A whole calendar as a standard .ics file to download (the same writer of the feed)
         $u = reader();
-        $c = calendar_of($u, $_GET['id'] ?? '');
+        $c = calendar_access($u, $_GET['id'] ?? '');
         if (!$c) fail('not_found', 404);
         header('Content-Type: text/calendar; charset=utf-8');
         header('Content-Disposition: attachment; filename="' . (preg_replace('/[^A-Za-z0-9 _.-]+/', '', $c['name']) ?: 'calendar') . '.ics"');
@@ -412,7 +425,13 @@ switch ($r) {
         // A calendar and its events (a subscription only stops being read: the calendar somewhere else stays as it is)
         $u = writer();
         $c = calendar_of($u, body()['id'] ?? '');
-        if (!$c) fail('not_found', 404);
+        if (!$c) {
+            // a calendar shared with this account: the account leaves it (the calendar stays its owner's)
+            $sh = calendar_access($u, body()['id'] ?? '');
+            if (!$sh || !isset($sh['share_id'])) fail('not_found', 404);
+            q('DELETE FROM ' . t('cal_shares') . ' WHERE id = ?', [$sh['share_id']]);
+            send_json(['ok' => true]);
+        }
         if ($c['kind'] === 'local' && (int)q('SELECT COUNT(*) FROM ' . t('cal_calendars') . " WHERE user_id = ? AND kind = 'local'", [$u['id']])->fetchColumn() <= 1) fail('last_calendar', 422);
         q('DELETE FROM ' . t('cal_calendars') . ' WHERE id = ?', [$c['id']]);
         send_json(['ok' => true]);
@@ -519,31 +538,39 @@ switch ($r) {
 
     case 'cal.event.get':
         $u = reader();
-        $e = q('SELECT e.* FROM ' . t('cal_events') . ' e JOIN ' . t('cal_calendars') . ' c ON c.id = e.calendar_id WHERE e.eid = ? AND c.user_id = ?', [valid_code($_GET['id'] ?? ''), $u['id']])->fetch();
-        if (!$e) fail('not_found', 404);
-        $c = q('SELECT * FROM ' . t('cal_calendars') . ' WHERE id = ?', [$e['calendar_id']])->fetch();
-        send_json(['ok' => true, 'event' => out_event($e, $c)]);
+        $e = q('SELECT e.*, c.cid FROM ' . t('cal_events') . ' e JOIN ' . t('cal_calendars') . ' c ON c.id = e.calendar_id WHERE e.eid = ?', [valid_code($_GET['id'] ?? '')])->fetch();
+        $c = $e ? calendar_access($u, $e['cid']) : null;
+        if (!$c) fail('not_found', 404);
+        send_json(['ok' => true, 'event' => out_event($e, $c, array_map('out_guest', guests_of((int)$c['id'], $e['uid'])))]);
 
     case 'cal.event.save':
         // A new event, or a change to one: scope "all" (the whole series), "one" (only the occurrence that starts at
         // `occurrence`: it becomes a changed occurrence of its own) or "following" (the series is cut there and a new one
-        // starts with the changes). An event may move to another calendar of one's own (the whole series).
+        // starts with the changes). An event may move to another calendar the account can write (the whole series).
+        // In a calendar of one's own or shared with the right to change it. guests: [{email, name}] (absent: the same
+        // as before): the guests are told by email of what concerns them (lib/people.php, set_guests)
         $u = writer();
         $b = body();
-        $cal = calendar_of($u, $b['cal'] ?? '');
+        $cal = calendar_access($u, $b['cal'] ?? '');
         if (!$cal) fail('not_found', 404);
-        if ($cal['kind'] !== 'local') fail('read_only', 403);
+        if ($cal['kind'] !== 'local' || $cal['access'] === 'view') fail('read_only', 403);
         $e = clean_event($b, $cal['tz']);
         if (!$e) fail('bad_time', 422);
+        $wanted = clean_guests(array_key_exists('guests', $b) ? (array)$b['guests'] : null, (string)owner_of($cal)['email']);
         $scope = in_array($b['scope'] ?? '', ['one', 'following'], true) ? $b['scope'] : 'all';
+        $after = []; // [calendar, uid, wanted guests, rows before] for each event whose guests are told
         db()->beginTransaction();
         if (empty($b['id'])) {
             if ((int)q('SELECT COUNT(*) FROM ' . t('cal_events') . ' WHERE calendar_id = ?', [$cal['id']])->fetchColumn() >= MAX_EVENTS) fail('too_many_events', 422);
-            $eid = insert_event((int)$cal['id'], $e, new_uid());
+            $uid = new_uid();
+            $eid = insert_event((int)$cal['id'], $e, $uid);
+            if ($wanted) $after[] = [$cal, $uid, $wanted, []];
         } else {
-            $row = q('SELECT e.*, c.kind, c.user_id FROM ' . t('cal_events') . ' e JOIN ' . t('cal_calendars') . ' c ON c.id = e.calendar_id WHERE e.eid = ? FOR UPDATE', [valid_code($b['id'])])->fetch();
-            if (!$row || (int)$row['user_id'] !== $u['id']) fail('not_found', 404);
-            if ($row['kind'] !== 'local') fail('read_only', 403);
+            $row = q('SELECT e.*, c.kind, c.cid FROM ' . t('cal_events') . ' e JOIN ' . t('cal_calendars') . ' c ON c.id = e.calendar_id WHERE e.eid = ? FOR UPDATE', [valid_code($b['id'])])->fetch();
+            $rc = $row ? calendar_access($u, $row['cid']) : null;
+            if (!$rc) fail('not_found', 404);
+            if ($rc['kind'] !== 'local' || $rc['access'] === 'view') fail('read_only', 403);
+            $before = series_rows((int)$row['calendar_id'], $row['uid']);
             $occ = null;
             if ($scope !== 'all' && $row['rrule'] !== '') {
                 $occ = $row['all_day'] ? (preg_match('/^\d{4}-\d{2}-\d{2}/', (string)($b['occurrence'] ?? ''), $m) ? $m[0] . ' 00:00:00' : null) : utc_time($b['occurrence'] ?? null);
@@ -556,34 +583,50 @@ switch ($r) {
                 $e['exdates'] = [];
                 if ($have) { update_event((int)$have['id'], $e); $eid = $have['eid']; }
                 else $eid = insert_event((int)$row['calendar_id'], $e, $row['uid'], $occ);
+                q('UPDATE ' . t('cal_events') . ' SET sequence = ? WHERE calendar_id = ? AND uid = ?', [(int)$row['sequence'], $row['calendar_id'], $row['uid']]);
+                $after[] = [$rc, $row['uid'], $wanted, $before];
             } elseif ($occ && $scope === 'following') {
                 // the series ends just before this occurrence; a new series (a new uid) starts here with the changes
                 $until = gmdate('Ymd\THis\Z', strtotime($occ . ' UTC') - 1);
                 $old = preg_replace('/;?(UNTIL|COUNT)=[^;]*/', '', $row['rrule']) . ';UNTIL=' . ($row['all_day'] ? gmdate('Ymd', strtotime($occ . ' UTC') - 86400) : $until);
                 q('UPDATE ' . t('cal_events') . ' SET rrule = ?, rrule_until = ?, updated_at = ? WHERE id = ?', [$old, gmdate('Y-m-d H:i:s', strtotime($occ . ' UTC') - 1), now_utc(), $row['id']]);
                 q('DELETE FROM ' . t('cal_events') . ' WHERE calendar_id = ? AND uid = ? AND recur_id >= ?', [$row['calendar_id'], $row['uid'], $occ]);
-                $eid = insert_event((int)$cal['id'], $e, new_uid());
+                $uid = new_uid();
+                $eid = insert_event((int)$cal['id'], $e, $uid);
+                // the guests of the series: told that it ends sooner, and invited to the new one
+                $was = array_map(fn($g) => ['email' => $g['email'], 'name' => $g['name']], array_column(guests_of((int)$row['calendar_id'], $row['uid']), null, 'email'));
+                $after[] = [$rc, $row['uid'], null, $before];
+                if ($wanted ?? $was) $after[] = [$cal, $uid, $wanted ?? $was, []];
             } else {
                 if ($row['recur_id'] !== null) { $e['rrule'] = ''; $e['exdates'] = []; } // a changed occurrence stays one
                 update_event((int)$row['id'], $e);
                 $eid = $row['eid'];
-                if ((int)$row['calendar_id'] !== (int)$cal['id']) q('UPDATE ' . t('cal_events') . ' SET calendar_id = ? WHERE calendar_id = ? AND uid = ?', [$cal['id'], $row['calendar_id'], $row['uid']]);
+                if ((int)$row['calendar_id'] !== (int)$cal['id']) {
+                    q('UPDATE ' . t('cal_events') . ' SET calendar_id = ? WHERE calendar_id = ? AND uid = ?', [$cal['id'], $row['calendar_id'], $row['uid']]);
+                    q('UPDATE ' . t('cal_guests') . ' SET calendar_id = ? WHERE calendar_id = ? AND uid = ?', [$cal['id'], $row['calendar_id'], $row['uid']]);
+                }
                 // the times of the series changed: its changed occurrences no longer match the series
                 if ($row['rrule'] !== '' && ($row['starts_at'] !== $e['starts_at'] || $row['rrule'] !== $e['rrule'])) q('DELETE FROM ' . t('cal_events') . ' WHERE calendar_id = ? AND uid = ? AND recur_id IS NOT NULL', [$cal['id'], $row['uid']]);
+                $after[] = [$cal, $row['uid'], $wanted, $before];
             }
         }
         db()->commit();
+        foreach ($after as [$c, $uid, $w, $was]) set_guests($c, $uid, $w, $was);
         $x = q('SELECT * FROM ' . t('cal_events') . ' WHERE eid = ?', [$eid])->fetch();
-        send_json(['ok' => true, 'event' => out_event($x, q('SELECT * FROM ' . t('cal_calendars') . ' WHERE id = ?', [$x['calendar_id']])->fetch())]);
+        $xc = calendar_access($u, q('SELECT cid FROM ' . t('cal_calendars') . ' WHERE id = ?', [$x['calendar_id']])->fetchColumn());
+        send_json(['ok' => true, 'event' => out_event($x, $xc, array_map('out_guest', guests_of((int)$x['calendar_id'], $x['uid'])))]);
 
     case 'cal.event.delete':
-        // scope "all" (the series with its changed occurrences), "one" (that occurrence only), "following" (from there on)
+        // scope "all" (the series with its changed occurrences), "one" (that occurrence only), "following" (from there on).
+        // The guests get a cancellation (all) or an update (one, following)
         $u = writer();
         $b = body();
-        $row = q('SELECT e.*, c.kind, c.user_id FROM ' . t('cal_events') . ' e JOIN ' . t('cal_calendars') . ' c ON c.id = e.calendar_id WHERE e.eid = ?', [valid_code($b['id'] ?? '')])->fetch();
-        if (!$row || (int)$row['user_id'] !== $u['id']) fail('not_found', 404);
-        if ($row['kind'] !== 'local') fail('read_only', 403);
+        $row = q('SELECT e.*, c.kind, c.cid FROM ' . t('cal_events') . ' e JOIN ' . t('cal_calendars') . ' c ON c.id = e.calendar_id WHERE e.eid = ?', [valid_code($b['id'] ?? '')])->fetch();
+        $rc = $row ? calendar_access($u, $row['cid']) : null;
+        if (!$rc) fail('not_found', 404);
+        if ($rc['kind'] !== 'local' || $rc['access'] === 'view') fail('read_only', 403);
         $scope = in_array($b['scope'] ?? '', ['one', 'following'], true) ? $b['scope'] : 'all';
+        $before = series_rows((int)$row['calendar_id'], $row['uid']);
         db()->beginTransaction();
         $master = $row['recur_id'] !== null ? q('SELECT * FROM ' . t('cal_events') . ' WHERE calendar_id = ? AND uid = ? AND recur_id IS NULL', [$row['calendar_id'], $row['uid']])->fetch() : $row;
         if ($scope === 'all' || !$master || $master['rrule'] === '') {
@@ -607,7 +650,87 @@ switch ($r) {
             }
         }
         db()->commit();
+        if (series_rows((int)$row['calendar_id'], $row['uid'])) set_guests($rc, $row['uid'], null, $before);
+        else cancel_guests($rc, $row['uid'], $before);
         send_json(['ok' => true]);
+
+    // ================================================================ calendars shared with other people
+
+    case 'cal.share.list':
+        // The people a calendar of one's own is shared with
+        $u = reader();
+        $c = calendar_of($u, $_GET['id'] ?? '');
+        if (!$c || $c['kind'] !== 'local') fail('not_found', 404);
+        send_json(['ok' => true, 'shares' => shares_of((int)$c['id'])]);
+
+    case 'cal.share.add':
+        // A calendar of one's own shared with a person by email (view or edit): they get an email with the link to accept
+        // it. The same address again: its right changes (no new email, unless resend)
+        $u = writer();
+        $b = body();
+        $c = calendar_of($u, $b['id'] ?? '');
+        if (!$c || $c['kind'] !== 'local') fail('not_found', 404);
+        $email = clean_email($b['email'] ?? '');
+        if ($email === '') fail('bad_email', 422);
+        if ($email === strtolower((string)$u['email'])) fail('own_email', 422);
+        $role = ($b['role'] ?? '') === 'edit' ? 'edit' : 'view';
+        $have = q('SELECT * FROM ' . t('cal_shares') . ' WHERE calendar_id = ? AND email = ?', [$c['id'], $email])->fetch();
+        if ($have) {
+            q('UPDATE ' . t('cal_shares') . ' SET role = ? WHERE id = ?', [$role, $have['id']]);
+            if (!empty($b['resend']) && !$have['accepted_at']) {
+                if (invites_today((int)$u['id']) >= MAX_INVITES_DAY) fail('too_many_invites', 429);
+                q('UPDATE ' . t('cal_shares') . ' SET invited_at = ? WHERE id = ?', [now_utc(), $have['id']]);
+                share_mail($c, owner_of($c), ['email' => $email, 'role' => $role, 'token' => $have['token']]);
+            }
+        } else {
+            if ((int)q('SELECT COUNT(*) FROM ' . t('cal_shares') . ' WHERE calendar_id = ?', [$c['id']])->fetchColumn() >= MAX_SHARES) fail('too_many_shares', 422);
+            if (invites_today((int)$u['id']) >= MAX_INVITES_DAY) fail('too_many_invites', 429);
+            $token = new_token();
+            q('INSERT INTO ' . t('cal_shares') . ' (calendar_id, email, role, token, invited_at) VALUES (?,?,?,?,?)', [$c['id'], $email, $role, $token, now_utc()]);
+            share_mail($c, owner_of($c), ['email' => $email, 'role' => $role, 'token' => $token]);
+        }
+        send_json(['ok' => true, 'shares' => shares_of((int)$c['id'])]);
+
+    case 'cal.share.role':
+    case 'cal.share.remove':
+        // The owner changes what a person may do, or stops sharing with them (their link stops working at once)
+        $u = writer();
+        $b = body();
+        $sh = q('SELECT s.*, c.cid FROM ' . t('cal_shares') . ' s JOIN ' . t('cal_calendars') . ' c ON c.id = s.calendar_id WHERE s.id = ? AND c.user_id = ?', [(int)($b['share'] ?? 0), $u['id']])->fetch();
+        if (!$sh) fail('not_found', 404);
+        if ($r === 'cal.share.remove') q('DELETE FROM ' . t('cal_shares') . ' WHERE id = ?', [$sh['id']]);
+        else q('UPDATE ' . t('cal_shares') . ' SET role = ? WHERE id = ?', [($b['role'] ?? '') === 'edit' ? 'edit' : 'view', $sh['id']]);
+        send_json(['ok' => true, 'shares' => shares_of((int)$sh['calendar_id'])]);
+
+    case 'cal.share.peek':
+        // What the link of a shared calendar is, before accepting it
+        $u = require_user(true);
+        $token = (string)($_GET['token'] ?? '');
+        if (!preg_match('/^[a-f0-9]{32}$/', $token) || too_many_attempts('share_miss', 30, 10)) fail('not_found', 404);
+        $sh = q('SELECT s.*, c.name, c.cid, c.color, c.user_id owner_id, o.name oname, o.email oemail FROM ' . t('cal_shares') . ' s JOIN ' . t('cal_calendars') . ' c ON c.id = s.calendar_id JOIN ' . t('users') . ' o ON o.id = c.user_id WHERE s.token = ?', [$token])->fetch();
+        if (!$sh) { record_attempt('share_miss'); fail('not_found', 404); }
+        send_json(['ok' => true, 'share' => ['name' => $sh['name'], 'color' => $sh['color'], 'owner' => $sh['oname'] ?: $sh['oemail'], 'role' => $sh['role'], 'email' => $sh['email'],
+            'state' => (int)$sh['owner_id'] === $u['id'] ? 'own' : ($sh['user_id'] === null ? 'open' : ((int)$sh['user_id'] === $u['id'] ? 'mine' : 'taken')), 'id' => $sh['cid']]]);
+
+    case 'cal.share.accept':
+    case 'cal.share.decline':
+        // The person accepts the calendar with this account (the link works for one account), or says no (the share goes).
+        // An account not confirmed yet may too: the link came to the address it was shared with
+        $u = writer(true);
+        $token = (string)(body()['token'] ?? '');
+        $sh = preg_match('/^[a-f0-9]{32}$/', $token) ? q('SELECT s.*, c.user_id owner_id, c.cid FROM ' . t('cal_shares') . ' s JOIN ' . t('cal_calendars') . ' c ON c.id = s.calendar_id WHERE s.token = ?', [$token])->fetch() : null;
+        if (!$sh) fail('not_found', 404);
+        if ((int)$sh['owner_id'] === $u['id']) fail('own_calendar', 422);
+        if ($sh['user_id'] !== null && (int)$sh['user_id'] !== $u['id']) fail('share_taken', 409);
+        if ($r === 'cal.share.decline') {
+            q('DELETE FROM ' . t('cal_shares') . ' WHERE id = ?', [$sh['id']]);
+            send_json(['ok' => true]);
+        }
+        if ($sh['user_id'] === null) {
+            if (count(calendars_seen($u['id'])) >= MAX_CALENDARS) fail('too_many_calendars', 422);
+            q('UPDATE ' . t('cal_shares') . ' SET user_id = ?, accepted_at = ? WHERE id = ?', [$u['id'], now_utc(), $sh['id']]);
+        }
+        send_json(['ok' => true, 'calendar' => out_calendar(calendar_access($u, $sh['cid']))]);
 
     // ================================================================ devices that sync (CalDAV, dav/index.php)
 

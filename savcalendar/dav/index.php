@@ -6,8 +6,9 @@
  *
  *   dav/                                       the root: who is signed in (current-user-principal)
  *   dav/principals/<id>/                       the account: where its calendars are (calendar-home-set)
- *   dav/calendars/<id>/                        its calendars: the ones of its own (subscriptions and what comes from the
- *                                              other apps of SavOffice stay out: the private link of the feed shows them)
+ *   dav/calendars/<id>/                        its calendars: the ones of its own and the ones shared with it (read-only
+ *                                              when shared to see; subscriptions and what comes from the other apps of
+ *                                              SavOffice stay out: the private link of the feed shows them)
  *   dav/calendars/<id>/<cid>/                  a calendar: PROPFIND (getctag), PROPPATCH (name and colour), REPORT
  *                                              (calendar-multiget, calendar-query)
  *   dav/calendars/<id>/<cid>/<name>            one event as an iCalendar object: GET, PUT (If-Match / If-None-Match), DELETE
@@ -19,7 +20,10 @@
  * An event of CalDAV is one UID: the series and its changed occurrences (rows of cal_events with the same uid). Its name
  * is its UID + ".ics", or the name a client gave it when it made it (dav_name). Its ETag is a hash of its rows, its
  * calendar's CTag a hash of all of them: nothing else has to change when the app writes. What a client sends that the
- * calendar does not keep (attendees, attachments…) is not kept; its alarms are (alarms), so its reminders come back.
+ * calendar does not keep (attachments…) is not kept; its alarms are (alarms), so its reminders come back. Its attendees
+ * are the guests of the event (cal_guests): the server sends the invitations, updates and cancellations by email
+ * (lib/people.php), as when they are added in the app; an event organized by somebody else (an invitation received
+ * and put in this calendar) only keeps its times: its attendees are never written to.
  * No sync-collection: the clients compare the CTag and the ETags.
  */
 
@@ -135,17 +139,31 @@ if ($kind === null) plain(404, 'Not found');
 
 // ---------------------------------------------------------------- calendars and events
 
-/** A calendar of one's own (not a subscription), by its code. */
+/**
+ * A calendar of one's own (not a subscription) or shared with the account, by its code: 'access' says what the account
+ * may do (owner, edit, view). A shared one shows the colour its person chose, and whose it is.
+ */
 function own_calendar(int $uid, string $cid): ?array
 {
-    $cid = valid_code($cid);
-    if ($cid === '') return null;
-    $c = q('SELECT * FROM ' . t('cal_calendars') . " WHERE cid = ? AND user_id = ? AND kind = 'local'", [$cid, $uid])->fetch();
-    return $c ?: null;
+    $c = calendar_access(['id' => $uid], $cid);
+    return $c && $c['kind'] === 'local' ? dav_cal($c) : null;
 }
 function own_calendars(int $uid): array
 {
-    return q('SELECT * FROM ' . t('cal_calendars') . " WHERE user_id = ? AND kind = 'local' ORDER BY position, id", [$uid])->fetchAll();
+    $own = q('SELECT * FROM ' . t('cal_calendars') . " WHERE user_id = ? AND kind = 'local' ORDER BY position, id", [$uid])->fetchAll();
+    return array_merge(array_map(fn($c) => $c + ['access' => 'owner'], $own), array_map(fn($c) => dav_cal($c + ['access' => $c['share_role']]), shared_with($uid)));
+}
+function dav_cal(array $c): array
+{
+    if (!isset($c['share_role'])) return $c;
+    $c['color'] = $c['share_color'] ?: $c['color'];
+    $c['name'] .= ' (' . ($c['owner_name'] ?: $c['owner_email']) . ')';
+    $c['position'] = 1000 + (int)$c['position'];
+    return $c;
+}
+function can_write(array $c): bool
+{
+    return ($c['access'] ?? 'owner') !== 'view';
 }
 function cal_href(array $c): string
 {
@@ -206,7 +224,10 @@ function ical_of(array $c, array $o): string
     $ids = implode(',', array_map(fn($r) => (int)$r['id'], $o['rows']));
     $rows = q('SELECT * FROM ' . t('cal_events') . " WHERE id IN ($ids) ORDER BY recur_id IS NOT NULL, recur_id, id")->fetchAll();
     foreach ($rows as &$r) $r['exdates'] = json_decode((string)($r['exdates'] ?? '[]'), true) ?: [];
-    return ics_write($c['name'], $c['tz'], $rows, true);
+    $guests = guests_of((int)$c['id'], $o['uid']);
+    if (!$guests) return ics_write($c['name'], $c['tz'], $rows, true);
+    $owner = owner_of($c);
+    return ics_write($c['name'], $c['tz'], $rows, true, ['organizer' => [$owner['email'], $owner['name']], 'guests' => array_map(fn($g) => [$g['email'], $g['name'], $g['status']], $guests)]);
 }
 /** What the account keeps in SavCalendar, as api/index.php counts it for the space of SavOffice. */
 function cal_bytes(int $uid): int
@@ -318,12 +339,12 @@ function props_of(string $kind, array $u, ?array $c = null, ?array $o = null, ?s
         '{' . NS_C . '}max-resource-size' => (string)MAX_OBJECT_BYTES,
         '{' . NS_CS . '}getctag' => x(ctag($c)),
         '{DAV:}supported-report-set' => '<d:supported-report><d:report><cal:calendar-multiget/></d:report></d:supported-report><d:supported-report><d:report><cal:calendar-query/></d:report></d:supported-report>',
-        '{DAV:}current-user-privilege-set' => privileges(true),
+        '{DAV:}current-user-privilege-set' => privileges(can_write($c)),
         '{DAV:}getcontenttype' => 'text/calendar; charset=utf-8',
     ]);
     // an event
     $out = ['{DAV:}resourcetype' => '', '{DAV:}getetag' => x(etag($o)), '{DAV:}getcontenttype' => 'text/calendar; charset=utf-8; component=VEVENT',
-        '{DAV:}getlastmodified' => gmdate('D, d M Y H:i:s', strtotime($o['updated'] . ' UTC')) . ' GMT', '{DAV:}current-user-privilege-set' => privileges(true)];
+        '{DAV:}getlastmodified' => gmdate('D, d M Y H:i:s', strtotime($o['updated'] . ' UTC')) . ' GMT', '{DAV:}current-user-privilege-set' => privileges(can_write($c))];
     if ($ical !== null) { $out['{' . NS_C . '}calendar-data'] = x($ical); $out['{DAV:}getcontentlength'] = (string)strlen($ical); }
     return $out;
 }
@@ -397,7 +418,10 @@ switch ($method) {
             else $no .= $tag;
         }
         // RFC 4918: all or nothing. With one property refused, none is changed (424 for the others)
-        if ($no === '' && $set) {
+        if ($no === '' && $set && isset($cal['share_id'])) {
+            // a shared calendar: the colour is the person's own, the name stays its owner's
+            if (isset($set['color'])) q('UPDATE ' . t('cal_shares') . ' SET color = ? WHERE id = ?', [$set['color'], $cal['share_id']]);
+        } elseif ($no === '' && $set) {
             $cols = implode(', ', array_map(fn($k) => "$k = ?", array_keys($set)));
             q('UPDATE ' . t('cal_calendars') . " SET $cols, updated_at = ? WHERE id = ?", array_merge(array_values($set), [now_utc(), $cal['id']]));
         }
@@ -451,6 +475,7 @@ switch ($method) {
 
     case 'PUT':
         if ($kind !== 'object') plain(405, 'Only events can be written', ['Allow' => 'OPTIONS, PROPFIND, PROPPATCH, REPORT']);
+        if (!can_write($cal)) plain(403, 'This calendar is shared with you to see it only');
         $name = (string)$objName;
         if ($name === '' || strlen($name) > 190 || preg_match('/[\x00-\x1F\/\\\\]/', $name)) plain(400, 'Bad name');
         if ((int)($_SERVER['CONTENT_LENGTH'] ?? 0) > MAX_OBJECT_BYTES) plain(413, 'The event is too big');
@@ -479,6 +504,21 @@ switch ($method) {
         if ($have - ($old ? count($old['rows']) : 0) + count($events) > MAX_EVENTS) plain(507, 'The calendar is full');
         if (!savspace_allows((string)$u['email'], 'savcalendar', strlen($text), cal_bytes($uid))) plain(507, 'The space of SavOffice is full');
         $davName = $name === $evUid . '.ics' ? null : $name;
+        $before = $old ? series_rows((int)$cal['id'], $evUid) : [];
+        // the attendees: the guests of the event, when it is organized here (no organizer, or the owner of the calendar)
+        $owner = owner_of($cal);
+        $org = '';
+        $att = [];
+        foreach ($events as $e) {
+            if ($e['organizer'] !== '') $org = $e['organizer'];
+            foreach ($e['attendees'] as $a) if (!isset($att[$a['email']])) $att[$a['email']] = $a;
+        }
+        $ours = $org === '' || $org === strtolower((string)$owner['email']) || $org === strtolower((string)$u['email']);
+        $wanted = null;
+        if ($ours && ($att || ($old && guests_of((int)$cal['id'], $evUid)))) {
+            if (count($att) > MAX_GUESTS + 1) plain(507, 'Too many guests');
+            $wanted = clean_guests(array_values($att), (string)$owner['email']);
+        }
         db()->beginTransaction();
         // the rows are matched by the occurrence they change ('' for the series): the codes of the app stay the same
         $byRid = [];
@@ -505,6 +545,9 @@ switch ($method) {
         $gone = array_diff(array_values($byRid), array_values($kept));
         if ($gone) q('DELETE FROM ' . t('cal_events') . ' WHERE id IN (' . implode(',', array_map('intval', $gone)) . ')');
         db()->commit();
+        if ($wanted !== null) {
+            set_guests($cal, $evUid, $wanted, $before, false); // beyond the invitations of a day, the others wait for a next save
+        }
         // no ETag: what is kept is not byte for byte what was sent, so the client reads it again (RFC 4791, 5.3.4)
         plain($old ? 204 : 201);
 
@@ -513,8 +556,13 @@ switch ($method) {
         $o = object_of($cal, (string)$objName);
         if (!$o) plain(404, 'Not found');
         $ifMatch = trim((string)($_SERVER['HTTP_IF_MATCH'] ?? ''));
+        if (!can_write($cal)) plain(403, 'This calendar is shared with you to see it only');
         if ($ifMatch !== '' && $ifMatch !== '*' && !in_array(etag($o), array_map('trim', explode(',', $ifMatch)), true)) plain(412, 'It changed meanwhile');
+        $before = series_rows((int)$cal['id'], $o['uid']);
         q('DELETE FROM ' . t('cal_events') . ' WHERE id IN (' . implode(',', array_map(fn($r) => (int)$r['id'], $o['rows'])) . ')');
+        // the guests: a cancellation (or an update, when other rows of the event stay)
+        if (series_rows((int)$cal['id'], $o['uid'])) set_guests($cal, $o['uid'], null, $before);
+        else cancel_guests($cal, $o['uid'], $before);
         plain(204);
 
     case 'MKCALENDAR':

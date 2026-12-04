@@ -14,6 +14,13 @@
  *                alarms: the VALARM blocks a client put in it, kept as they are so that its reminders come back to it
  * cal_app_passwords  the passwords of the devices that sync through CalDAV (dav/): a name, the hash of the password,
  *                when it was last used. Never the password of the account (accounts of SavAccount have none)
+ * cal_guests     the people invited to an event (all the rows of its uid: a series with its changed occurrences), by
+ *                email, with or without an account: their answer (status) and the key of the page where they give it
+ *                (token, invite/<token>). The organizer is the owner of the calendar; cal_events.sequence counts the
+ *                changes the guests were told about (SEQUENCE of RFC 5545, so their calendars replace the old version)
+ * cal_shares     a calendar of one's own shared with a person by email: view (read-only) or edit. The invitation is
+ *                accepted with an account (user_id, accepted_at); until then, and for people without an account, the key
+ *                (token) is also a private read-only link (feed/<token>.ics). visible and color: the ones the person chose
  */
 
 declare(strict_types=1);
@@ -78,6 +85,7 @@ function cal_schema_statements(string $p): array
             `color` CHAR(7) CHARACTER SET ascii NOT NULL DEFAULT '',
             `dav_name` VARCHAR(190) NULL,
             `alarms` TEXT NULL,
+            `sequence` INT UNSIGNED NOT NULL DEFAULT 0,
             `created_at` DATETIME NOT NULL,
             `updated_at` DATETIME NOT NULL,
             UNIQUE KEY `uq_eid` (`eid`),
@@ -96,6 +104,39 @@ function cal_schema_statements(string $p): array
             KEY `ix_user` (`user_id`),
             " . $fk('calap_user', 'user_id', 'users') . "
         ) $e",
+        "CREATE TABLE IF NOT EXISTS `{$p}cal_guests` (
+            `id` INT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY,
+            `calendar_id` INT UNSIGNED NOT NULL,
+            `uid` VARCHAR(255) NOT NULL,
+            `email` VARCHAR(190) NOT NULL,
+            `name` VARCHAR(120) NOT NULL DEFAULT '',
+            `status` ENUM('needs-action','accepted','tentative','declined') NOT NULL DEFAULT 'needs-action',
+            `comment` VARCHAR(500) NOT NULL DEFAULT '',
+            `token` CHAR(32) CHARACTER SET ascii NOT NULL,
+            `invited_at` DATETIME NOT NULL,
+            `responded_at` DATETIME NULL,
+            UNIQUE KEY `uq_token` (`token`),
+            KEY `ix_event` (`calendar_id`, `uid`(100)),
+            KEY `ix_invited` (`invited_at`),
+            " . $fk('calg_cal', 'calendar_id', 'cal_calendars') . "
+        ) $e",
+        "CREATE TABLE IF NOT EXISTS `{$p}cal_shares` (
+            `id` INT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY,
+            `calendar_id` INT UNSIGNED NOT NULL,
+            `email` VARCHAR(190) NOT NULL,
+            `user_id` INT UNSIGNED NULL,
+            `role` ENUM('view','edit') NOT NULL DEFAULT 'view',
+            `token` CHAR(32) CHARACTER SET ascii NOT NULL,
+            `color` CHAR(7) CHARACTER SET ascii NOT NULL DEFAULT '',
+            `visible` TINYINT(1) NOT NULL DEFAULT 1,
+            `invited_at` DATETIME NOT NULL,
+            `accepted_at` DATETIME NULL,
+            UNIQUE KEY `uq_token` (`token`),
+            KEY `ix_cal` (`calendar_id`),
+            KEY `ix_user` (`user_id`),
+            " . $fk('cals_cal', 'calendar_id', 'cal_calendars') . ",
+            " . $fk('cals_user', 'user_id', 'users') . "
+        ) $e",
     ];
 }
 
@@ -105,5 +146,8 @@ function install_cal_schema(PDO $pdo, string $prefix): void
     // version 2 (CalDAV): the columns are added only when missing (MySQL 5.7 has no ADD COLUMN IF NOT EXISTS)
     $has = $pdo->query("SHOW COLUMNS FROM `{$prefix}cal_events` LIKE 'dav_name'")->fetch();
     if (!$has) $pdo->exec("ALTER TABLE `{$prefix}cal_events` ADD COLUMN `dav_name` VARCHAR(190) NULL AFTER `color`, ADD COLUMN `alarms` TEXT NULL AFTER `dav_name`, ADD KEY `ix_cal_dav` (`calendar_id`, `dav_name`)");
+    // version 3 (guests and shared calendars)
+    $has = $pdo->query("SHOW COLUMNS FROM `{$prefix}cal_events` LIKE 'sequence'")->fetch();
+    if (!$has) $pdo->exec("ALTER TABLE `{$prefix}cal_events` ADD COLUMN `sequence` INT UNSIGNED NOT NULL DEFAULT 0 AFTER `alarms`");
     $pdo->prepare("INSERT INTO `{$prefix}meta` (k, v) VALUES ('cal_schema_version', ?) ON DUPLICATE KEY UPDATE v = VALUES(v)")->execute([(string)CAL_SCHEMA_VERSION]);
 }

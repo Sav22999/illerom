@@ -4,7 +4,8 @@
  * subscribe to it and read it again by themselves (each at its own pace: Apple and Thunderbird every hour or so, Outlook
  * every few hours, Google up to once a day). No account: the private link is the key, and it can be changed (the old
  * one stops working at once).
- *   feed/<token>.ics   one calendar of one's own, or "everything" (all own calendars and what comes from SavSchedules)
+ *   feed/<token>.ics   one calendar of one's own, or "everything" (all own calendars and what comes from SavSchedules),
+ *                      or a calendar shared with a person (the key of their invitation)
  */
 
 declare(strict_types=1);
@@ -32,6 +33,8 @@ if (!preg_match('/^[a-f0-9]{32}$/', $token)) gone(404, 'Not found');
 if (too_many_attempts('feed_miss', 30, 10)) gone(429, 'Too many requests');
 
 $cal = q('SELECT c.*, u.status ustatus FROM ' . t('cal_calendars') . ' c JOIN ' . t('users') . ' u ON u.id = c.user_id WHERE c.feed_token = ?', [$token])->fetch();
+// the key of a calendar shared with a person (cal_shares): the same calendar, read-only, for any other calendar
+if (!$cal) $cal = q('SELECT c.*, u.status ustatus FROM ' . t('cal_shares') . ' s JOIN ' . t('cal_calendars') . ' c ON c.id = s.calendar_id JOIN ' . t('users') . ' u ON u.id = c.user_id WHERE s.token = ?', [$token])->fetch();
 $all = $cal ? null : q('SELECT u.*, p.user_id, p.prefs FROM ' . t('cal_profiles') . ' p JOIN ' . t('users') . ' u ON u.id = p.user_id WHERE p.feed_token = ?', [$token])->fetch(); // p.prefs wins over the prefs of SavSchedules
 if (!$cal && !$all) {
     record_attempt('feed_miss');

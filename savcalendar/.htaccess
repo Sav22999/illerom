@@ -31,4 +31,7 @@ RedirectMatch 404 ^/savcalendar/(lib|tools|tests)(/|$)
   RewriteRule ^ https://%{HTTP_HOST}%{REQUEST_URI} [L,R=301]
   # The feed for other calendars: feed/<token>.ics
   RewriteRule ^feed/([a-f0-9]{32})\.ics$ feed/index.php?t=$1 [L,QSA]
+  # The page of an invitation to an event (and the event as .ics): invite/<token>, invite/<token>.ics
+  RewriteRule ^invite/([a-f0-9]{32})$ invite/index.php?t=$1 [L,QSA]
+  RewriteRule ^invite/([a-f0-9]{32})\.ics$ invite/index.php?t=$1&ics=1 [L,QSA]
 </IfModule>

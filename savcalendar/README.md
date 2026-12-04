@@ -62,12 +62,28 @@ Only the events of one's own calendars. Read-only, and the app says why and wher
 - **Both ways, with a device** (`dav/index.php`, CalDAV, RFC 4791): iOS and macOS Calendar, DAVx⁵ on Android,
   Thunderbird. Server `https://www.illerom.eu/savcalendar/dav/` (`/.well-known/caldav` leads there), the email of the
   account and a password for the device made in the settings (`cal.dav`, `cal.dav.password`, `cal.dav.revoke`; table
-  `cal_app_passwords`, only the hash is kept). Only the calendars of one's own: subscriptions and what comes from the
+  `cal_app_passwords`, only the hash is kept). Only the calendars of one's own and the ones shared with the account: subscriptions and what comes from the
   other apps stay out (the feed shows them). One event of CalDAV is one UID (the series and its changed occurrences);
   its name is the UID + `.ics` or the one a client gave it (`dav_name`); its alarms are kept as they are (`alarms`).
   ETags and the CTag are hashes of the rows, so the app writes as before. No sync-collection, no MKCALENDAR (calendars
   are made in the app; a device can rename them and change their colour). `dav/.htaccess` passes the Authorization
   header to PHP; the button "Try the connection" of the settings says when the hosting drops it or refuses WebDAV.
+
+## Guests and shared calendars (`lib/people.php`)
+
+- **Guests of an event** (`cal_guests`, by UID: a series and its changed occurrences): anyone with an email address,
+  up to 100 per event and 300 invitations a day per account. They get an iMIP email (RFC 6047: HTML + a
+  `text/calendar; method=REQUEST` part that Gmail, Outlook and Apple show as an invitation; Reply-To the organizer, who
+  is the owner of the calendar) with a link to `invite/<token>`: the event, the other guests and the answer (yes, maybe,
+  no, a note), saved only by POST so link scanners answer nothing. The organizer gets an email for each answer. A change
+  bumps `cal_events.sequence` and sends an update (a change of time asks again); a removed guest or a deleted event
+  sends `method=CANCEL`. CalDAV: the ATTENDEE lines a device writes become guests when the organizer is the account
+  (an event organized by someone else is kept as it is, no email), and are given back on GET.
+- **Shared calendars** (`cal_shares`, `cal.share.*`): a calendar of one's own shared by email, to see (`view`) or also to
+  change its events (`edit`), up to 50 people. The person accepts from the email (`#/share/<token>`) or from
+  “Shared with me”, with an account of the same address; until then the token is also a read-only feed link. Shared
+  calendars show in the app (colour and visibility of one's own) and through CalDAV, named “Name (Owner)”, read-only
+  for `view`. Leaving one deletes the share.
 
 ## Files
 

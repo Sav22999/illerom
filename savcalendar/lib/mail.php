@@ -30,17 +30,22 @@ function mail_settings(): ?array
     return $cfg;
 }
 
-/** Adds a platform message to the queue sent at the end of the request (or right away from the command line). */
-function queue_mail(string $to, string $name, string $subject, string $html, string $text): void
+/**
+ * Adds a platform message to the queue sent at the end of the request (or right away from the command line).
+ * $opt: 'headers' (extra header lines, e.g. a Reply-To) and 'ical' => ['method' => 'REQUEST'|'CANCEL', 'body' => VCALENDAR]:
+ * an invitation that mail apps (Gmail, Outlook, Apple Mail, Thunderbird) show with their own buttons (iMIP, RFC 6047).
+ */
+function queue_mail(string $to, string $name, string $subject, string $html, string $text, array $opt = []): void
 {
     static $queue = null;
     if (!filter_var($to, FILTER_VALIDATE_EMAIL)) return;
+    $msg = compact('to', 'name', 'subject', 'html', 'text') + ['headers' => $opt['headers'] ?? [], 'ical' => $opt['ical'] ?? null];
     if (!mail_settings()) {
-        if (config_value('debug', false)) error_log("SavCalendar mail (not sent, no SMTP) to $to: $subject\n$text");
+        if (config_value('debug', false)) error_log("SavCalendar mail (not sent, no SMTP) to $to: $subject\n$text" . ($msg['ical'] ? "\n[text/calendar; method=" . $msg['ical']['method'] . ']' : ''));
         return;
     }
     if (PHP_SAPI === 'cli') {
-        $r = smtp_send_all(mail_settings(), [compact('to', 'name', 'subject', 'html', 'text')]);
+        $r = smtp_send_all(mail_settings(), [$msg]);
         if (!$r[0]['ok']) error_log('SavCalendar mail not sent: ' . $r[0]['error']);
         return;
     }
@@ -50,13 +55,13 @@ function queue_mail(string $to, string $name, string $subject, string $html, str
             if (!count($queue)) return;
             if (function_exists('fastcgi_finish_request')) @fastcgi_finish_request();
             ignore_user_abort(true);
-            @set_time_limit(60);
-            foreach (smtp_send_all(mail_settings(), $queue->getArrayCopy()) as $i => $r) {
+            @set_time_limit(120);
+            foreach (smtp_send_all(mail_settings(), $queue->getArrayCopy(), null, count($queue) > 20 ? 150 : 0) as $i => $r) {
                 if (!$r['ok']) error_log('SavCalendar mail #' . $i . ' not sent: ' . $r['error']);
             }
         });
     }
-    $queue->append(compact('to', 'name', 'subject', 'html', 'text'));
+    $queue->append($msg);
 }
 
 const VERIFY_HOURS = 48;
@@ -193,7 +198,7 @@ function smtp_send_all(?array $cfg, array $messages, ?callable $after = null, in
             if (!$first && $pauseMs > 0) usleep($pauseMs * 1000);
             $first = false;
             try {
-                $c->send($m['to'], $m['name'] ?? '', $m['subject'], $m['html'], $m['text'], $m['headers'] ?? []);
+                $c->send($m['to'], $m['name'] ?? '', $m['subject'], $m['html'], $m['text'], $m['headers'] ?? [], $m['ical'] ?? null);
                 $out[$i] = ['ok' => true, 'temp' => false, 'error' => ''];
             } catch (Throwable $e) {
                 $temp = smtp_error_is_temporary($e->getMessage());
@@ -274,7 +279,7 @@ final class SdSmtp
         $this->expect($ok, $what);
     }
 
-    public function send(string $to, string $name, string $subject, string $html, string $text, array $extra = []): void
+    public function send(string $to, string $name, string $subject, string $html, string $text, array $extra = [], ?array $ical = null): void
     {
         $from = (string)$this->c['from_email'];
         $this->cmd('MAIL FROM:<' . $from . '>', 250);
@@ -290,13 +295,16 @@ final class SdSmtp
             'Message-ID: <' . bin2hex(random_bytes(16)) . '@' . $domain . '>',
             'MIME-Version: 1.0',
         ];
-        if (!empty($this->c['reply_to']) && filter_var($this->c['reply_to'], FILTER_VALIDATE_EMAIL)) $h[] = 'Reply-To: ' . self::addr((string)$this->c['reply_to']);
+        $ownReply = (bool)preg_grep('/^Reply-To:/i', $extra);
+        if (!$ownReply && !empty($this->c['reply_to']) && filter_var($this->c['reply_to'], FILTER_VALIDATE_EMAIL)) $h[] = 'Reply-To: ' . self::addr((string)$this->c['reply_to']);
         foreach ($extra as $line) $h[] = str_replace(["\r", "\n"], '', (string)$line);
         $h[] = 'Content-Type: multipart/alternative; boundary="' . $b . '"';
         $part = fn(string $type, string $body) => '--' . $b . "\r\nContent-Type: " . $type . "; charset=UTF-8\r\nContent-Transfer-Encoding: base64\r\n\r\n"
             . rtrim(chunk_split(base64_encode($body), 76, "\r\n")) . "\r\n";
         // Base64 lines never start with a dot: no dot-stuffing needed
-        $this->cmd(implode("\r\n", $h) . "\r\n\r\n" . $part('text/plain', $text) . $part('text/html', $html) . '--' . $b . "--\r\n.", 250, 'message refused');
+        // an invitation: the calendar part comes last (the richest alternative), with its method (REQUEST, CANCEL…)
+        $cal = $ical ? $part('text/calendar; method=' . preg_replace('/[^A-Z]/', '', strtoupper((string)$ical['method'])), (string)$ical['body']) : '';
+        $this->cmd(implode("\r\n", $h) . "\r\n\r\n" . $part('text/plain', $text) . $part('text/html', $html) . $cal . '--' . $b . "--\r\n.", 250, 'message refused');
     }
 
     private static function addr(string $email, string $name = ''): string

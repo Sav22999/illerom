@@ -18,7 +18,7 @@ const APP_NAME = 'SavCalendar';
 const AUTH_COOKIE = SUITE_COOKIE; // the session of the whole suite (../identity/suite.php)
 const SHARED_APPS = SUITE_APPS; // every app of SavOffice shares the session (../identity/suite.php)
 const SCHEMA_VERSION = 1;              // of the tables of SavSchedules (created here only if SavSchedules never ran)
-const CAL_SCHEMA_VERSION = 2;          // of the tables of the calendar (2: CalDAV)
+const CAL_SCHEMA_VERSION = 3;          // of the tables of the calendar (2: CalDAV, 3: guests and shared calendars)
 const LANGS = ['en', 'it'];
 const KINDS = ['poll', 'slots'];       // the kinds of SavSchedules (lib/sched.php of SavSchedules is used as it is)
 const MAX_OPTIONS = 400;
@@ -138,7 +138,7 @@ function client_ip(): string
 function app_base_path(): string
 {
     $dir = dirname(str_replace('\\', '/', (string)($_SERVER['SCRIPT_NAME'] ?? '/')));
-    if (basename($dir) === 'api') $dir = dirname($dir);
+    if (in_array(basename($dir), ['api', 'dav', 'feed', 'invite'], true)) $dir = dirname($dir);
     $dir = rtrim($dir, '/');
     return $dir === '' ? '/' : $dir . '/';
 }

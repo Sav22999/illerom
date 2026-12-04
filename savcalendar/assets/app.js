@@ -15,6 +15,7 @@ async function start() {
   S.cal = r.prefs && !Array.isArray(r.prefs) ? r.prefs : {};
   S.calendars = r.calendars;
   S.feed = r.feed;
+  S.invites = r.invites || [];
   S.schedulesUrl = r.schedules || '../savschedules/';
   S.tasksUrl = r.tasks || '../savtasks/';
   S.formsUrl = r.forms || '../savforms/';
@@ -71,6 +72,13 @@ async function route() {
     if (!S.user.verified) return unverified(root);
     if (!S.calendars.length) await start();
     if (a === 'settings') { scrollTo(0, 0); const { settingsScreen } = await import('./options.js'); return settingsScreen(root, b); }
+    if (a === 'share' && /^[a-f0-9]{32}$/.test(b)) {
+      // the link of an email: a calendar shared with this account, to accept (the calendar shows behind)
+      history.replaceState(null, '', '#/');
+      const { shareLink } = await import('./people.js');
+      setTimeout(() => shareLink(b, () => route()), 200);
+      return route();
+    }
     const { calendarScreen } = await import('./calendar.js');
     const x = await calendarScreen(root, a, b);
     if (n === turn) leave = x; else x?.();

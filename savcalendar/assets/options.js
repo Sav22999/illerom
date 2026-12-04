@@ -1,7 +1,7 @@
 /** Settings: a page of its own, one section at a time chosen on the side, as in the other apps of SavOffice. */
 import { btn, confirm, copyText, dialog, empty, fail, h, iconBtn, mobile, primary, put, select, toast } from './ui.js';
 import { getLang, setLang, t, when } from './i18n.js';
-import { S, api } from './store.js';
+import { S, api, canWrite } from './store.js';
 import { brand, credit, go, prefs, setPrefs, setUser, signOut, userMenu } from './account.js';
 import { LOCAL_TZ, ZONES } from './time.js';
 import { weekPanel } from './week.js';
@@ -33,7 +33,7 @@ export function settingsScreen(root, want = '') {
     row(t('sign_out'), t('sign_out_t'), small(t('sign_out'), { icon: 'log-out', onclick: () => signOut() })));
 
   // ---------------------------------------------------------------- the calendar
-  const cals = S.calendars.filter((c) => c.kind === 'local');
+  const cals = S.calendars.filter(canWrite);
   const calendar = () => section(t('g_calendar'), t('g_calendar_t'),
     row(t('timezone'), t('timezone_t'), select(null, ZONES.map((z) => [z, z.replace(/_/g, ' ')]), p.tz || LOCAL_TZ, (v) => save({ tz: v }), { ...md, searchable: true, 'aria-label': t('timezone') })),
     h('div.orow.owide', h('div.orow-t', h('b', t('week_days')), h('small', t('show_days_t'))), weekPanel(() => saved())),

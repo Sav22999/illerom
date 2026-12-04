@@ -203,7 +203,7 @@ function ics_parse(string $text, string $tz = 'UTC', int $max = MAX_EVENTS): arr
     $alarm = false;
     foreach ($lines as [$k, $p, $v, $raw]) {
         if ($k === 'BEGIN') {
-            if (strtoupper($v) === 'VEVENT' && $ev === null) { $ev = ['exdates' => [], 'alarms' => []]; $depth = 0; continue; }
+            if (strtoupper($v) === 'VEVENT' && $ev === null) { $ev = ['exdates' => [], 'alarms' => [], 'attendees' => []]; $depth = 0; continue; }
             if ($ev !== null) {
                 // a VALARM inside the event: kept as it is (a few, not too long)
                 if ($depth === 0) $alarm = strtoupper($v) === 'VALARM' && count($ev['alarms']) < 200;
@@ -225,6 +225,7 @@ function ics_parse(string $text, string $tz = 'UTC', int $max = MAX_EVENTS): arr
         if ($ev !== null && $depth > 0 && $alarm && count($ev['alarms']) < 200) $ev['alarms'][] = $raw;
         if ($ev === null || $depth > 0) continue;
         if ($k === 'EXDATE') { foreach (explode(',', $v) as $x) $ev['exdates'][] = [$x, $p]; continue; }
+        if ($k === 'ATTENDEE') { if (count($ev['attendees']) < 300) $ev['attendees'][] = [$v, $p]; continue; }
         if (!isset($ev[$k])) $ev[$k] = [$v, $p];
     }
     return ['name' => mb_substr($name, 0, 120), 'tz' => $tz, 'events' => $events];
@@ -274,7 +275,17 @@ function ics_event(array $ev, string $tz, array $vtz): ?array
         'status' => in_array($status, ['tentative', 'cancelled'], true) ? $status : 'confirmed',
         'busy' => strtoupper($ev['TRANSP'][0] ?? 'OPAQUE') === 'TRANSPARENT' ? 0 : 1,
         'alarms' => ics_alarms($ev['alarms'] ?? []),
+        // the people invited (only CalDAV uses them: the server sends the invitations)
+        'organizer' => isset($ev['ORGANIZER']) ? ics_mailto($ev['ORGANIZER'][0]) : '',
+        'attendees' => array_values(array_filter(array_map(fn($x) => ($m = ics_mailto($x[0])) !== '' ? ['email' => $m, 'name' => mb_substr(trim($x[1]['CN'] ?? ''), 0, 120), 'status' => strtolower($x[1]['PARTSTAT'] ?? 'needs-action')] : null, $ev['attendees'] ?? []))),
     ];
+}
+
+/** The address of "mailto:someone@example.com" (lower case), or ''. */
+function ics_mailto(string $v): string
+{
+    $v = trim(preg_replace('/^mailto:/i', '', trim($v)));
+    return filter_var($v, FILTER_VALIDATE_EMAIL) && strlen($v) <= 190 ? strtolower($v) : '';
 }
 
 /** The VALARM blocks of an event as one text ('' when none, or when they are too long to keep). */
@@ -287,6 +298,13 @@ function ics_alarms(array $lines): string
 }
 
 // ------------------------------------------------------------------ writing
+
+/** ;CN="name" of an ORGANIZER or ATTENDEE ('' when there is no name; quotes cannot be inside a quoted value). */
+function ics_cn(string $name): string
+{
+    $name = trim(str_replace(['"', "\r", "\n"], ["'", ' ', ' '], $name));
+    return $name === '' ? '' : ';CN="' . $name . '"';
+}
 
 function ics_text(string $s): string
 {
@@ -347,8 +365,15 @@ function ics_vtimezone(string $tz, int $from, int $to): array
  * $object: one event of CalDAV (its rows: the series and its changed occurrences), as RFC 4791 wants it: no METHOD, no
  * name or refresh of a calendar, the alarms the client gave it, no title made up when it has none.
  */
-function ics_write(string $name, string $tz, array $events, bool $object = false): string
+/**
+ * Events as an .ics file. $object: one resource of CalDAV (no METHOD, no name of the calendar; the alarms of the client).
+ * $sched: an event with guests — ['organizer' => [email, name], 'guests' => [[email, name, status]…], 'method' => null
+ * (CalDAV) | 'REQUEST' | 'CANCEL' (an invitation by email: the header of an object with its METHOD, no alarms)].
+ */
+function ics_write(string $name, string $tz, array $events, bool $object = false, ?array $sched = null): string
 {
+    $method = $sched['method'] ?? null;
+    if ($method) $object = true;
     $now = gmdate('Ymd\THis\Z');
     $zones = [];
     $body = [];
@@ -388,11 +413,18 @@ function ics_write(string $name, string $tz, array $events, bool $object = false
         if ($u !== '') $lines[] = 'URL:' . $u;
         $lines[] = 'STATUS:' . strtoupper($e['status'] ?? 'confirmed');
         $lines[] = 'TRANSP:' . (($e['busy'] ?? 1) ? 'OPAQUE' : 'TRANSPARENT');
-        if ($object && !empty($e['alarms'])) foreach (preg_split('/\r\n|\n/', (string)$e['alarms']) as $l) if ($l !== '') $lines[] = $l;
+        if ($sched) {
+            if ($method === 'CANCEL') $lines[count($lines) - 2] = 'STATUS:CANCELLED';
+            $lines[] = 'SEQUENCE:' . (int)($e['sequence'] ?? 0);
+            [$oe, $on] = $sched['organizer'];
+            $lines[] = 'ORGANIZER' . ics_cn($on) . ':mailto:' . $oe;
+            foreach ($sched['guests'] as [$ge, $gn, $gs]) $lines[] = 'ATTENDEE' . ics_cn($gn) . ';ROLE=REQ-PARTICIPANT;PARTSTAT=' . strtoupper($gs) . ';RSVP=' . ($gs === 'needs-action' ? 'TRUE' : 'FALSE') . ':mailto:' . $ge;
+        }
+        if ($object && !$method && !empty($e['alarms'])) foreach (preg_split('/\r\n|\n/', (string)$e['alarms']) as $l) if ($l !== '') $lines[] = $l;
         $lines[] = 'END:VEVENT';
         array_push($body, ...$lines);
     }
-    $head = $object ? ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//Illerom//SavCalendar//EN', 'CALSCALE:GREGORIAN']
+    $head = $object ? array_merge(['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//Illerom//SavCalendar//EN', 'CALSCALE:GREGORIAN'], $method ? ['METHOD:' . $method] : [])
         : ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//Illerom//SavCalendar//EN', 'CALSCALE:GREGORIAN', 'METHOD:PUBLISH',
         'X-WR-CALNAME:' . ics_text($name), 'X-WR-TIMEZONE:' . $tz, 'REFRESH-INTERVAL;VALUE=DURATION:PT1H', 'X-PUBLISHED-TTL:PT1H'];
     foreach (array_keys($zones) as $z) array_push($head, ...ics_vtimezone($z, $years[0], $years[1]));

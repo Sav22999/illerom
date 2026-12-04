@@ -61,6 +61,8 @@ export async function api(r, body, query) {
 if (window.SavOffice) window.SavOffice.offlineEdit = true;
 
 export const calById = (id) => S.calendars.find((c) => c.id === id);
+/** A calendar whose events can be changed here: one's own, or shared with the right to change it. */
+export const canWrite = (c) => !!c && (c.kind === 'local' || (c.kind === 'shared' && c.role === 'edit'));
 
 /**
  * A task of SavTasks ticked (or not) from the calendar: through the API of SavTasks itself (same origin, same session and
