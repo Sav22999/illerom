@@ -1,4 +1,4 @@
-/** Home: the papers to start a new notebook, the notebooks of the account as covers on a shelf (grid or list, search, sort) and the trash. */
+/** Home: the papers to start a new notebook, the notebooks of the account as covers on a shelf (grid or list, search, sort), the notebooks with a tag and the trash. */
 import { btn, confirm, dialog, drop, empty, fail, h, icon, iconBtn, item, mobile, primary, put, ask, tile, toast } from './ui.js';
 import { getLang, t, when } from './i18n.js';
 import { S, api, guestId, guests } from './store.js';
@@ -6,6 +6,7 @@ import { brand, commands, credit, go, prefs, setPrefs, userMenu } from './accoun
 import { COVERS, SIZES, TEMPLATES, cleanSettings, defaultSettings, isDark, newSheet, pageSize } from './model.js';
 import { paperSVG } from './render.js';
 import { readSavnot, saveSavnot } from './files.js';
+import { allTags, tagHref, tagsDialog } from './tags.js';
 
 /** A small piece of paper: its colour with its watermark. */
 function paper(s, w = 160, hh = 110) {
@@ -22,21 +23,21 @@ function cover(b) {
     h('div.cpaper', paper(b.paper || { bg: '#ffffff', pat: 'lines', gap: 30 }, 60, 30)));
 }
 
-export async function create(settings, title = '', sheets = []) {
+export async function create(settings, title = '', sheets = [], tags = []) {
   // without an account (SavOffice.guest): a notebook of this visit only, in memory while the page is open
   if (!S.user) {
     const id = guestId(), st = cleanSettings(settings);
     guests.set(id, { id, title: title || t('untitled'), settings: st, list: sheets.length ? sheets : [newSheet(st.paper)] });
     return go('#/n/' + id);
   }
-  const r = await api('nb.create', { title: title || t('untitled'), settings, sheets, lang: getLang() });
+  const r = await api('nb.create', { title: title || t('untitled'), settings, sheets, tags, lang: getLang() });
   S.notebooks.unshift({ ...r.notebook, list: undefined, settings: undefined });
   go('#/n/' + r.notebook.id);
 }
 
 export async function openFile(file) {
   const b = await readSavnot(file);
-  await create(b.settings, b.title, b.sheets);
+  await create(b.settings, b.title, b.sheets, b.tags);
   toast(t('opened_file'), 'success');
 }
 
@@ -70,8 +71,9 @@ export function newNotebook(paperPick) {
     } }] });
 }
 
-export function homeScreen(root, view = '') {
-  const p = prefs(), trash = view === 'trash';
+/** view: '' (every notebook) | 'trash' | 'tag' with tag, the name of the tag. */
+export function homeScreen(root, view = '', tag = '') {
+  const p = prefs(), trash = view === 'trash', byTag = view === 'tag' ? tag.toLowerCase() : '';
   let q = '', sort = p.sort || 'updated', asList = !!p.list;
   const list = h('div');
   const search = h('sav-input', { type: 'search', placeholder: t('search_notebooks'), clearable: true, pill: true, 'aria-label': t('search_notebooks') }, icon('search', { slot: 'prefix' }));
@@ -90,41 +92,71 @@ export function homeScreen(root, view = '') {
       ['trash', t('delete_forever'), async () => { if (!(await confirm(t('delete_forever'), t('delete_forever_t'), t('delete_forever')))) return; await api('nb.delete', { ids: [b.id] }); S.notebooks = S.notebooks.filter((x) => x !== b); draw(); }, { danger: true }],
     ] : [
       ['pencil', t('rename'), async () => { const v = await ask(t('rename'), t('title_l'), b.title); if (!v || v === b.title) return; const r = await api('nb.save', { id: b.id, base: b.version, title: v, lang: getLang() }); b.version = r.version; b.title = v; draw(); }],
+      ['tag', t('tags'), () => tagsDialog([b], () => draw())],
       ['copy-plus', t('duplicate'), async () => { const r = await api('nb.duplicate', { id: b.id, lang: getLang() }); S.notebooks.unshift(r.notebook); draw(); }],
-      ['file-down', t('save_savnot'), async () => { const r = await api('nb.get', undefined, { id: b.id, quiet: 1 }); await saveSavnot({ title: r.notebook.title, settings: r.notebook.settings, sheets: r.notebook.list }); }],
+      ['file-down', t('save_savnot'), async () => { const r = await api('nb.get', undefined, { id: b.id, quiet: 1 }); await saveSavnot({ title: r.notebook.title, settings: r.notebook.settings, sheets: r.notebook.list, tags: r.notebook.tags }); }],
       '-', ['trash', t('to_trash'), async () => { await api('nb.trash', { ids: [b.id] }); b.trashed = new Date().toISOString(); toast(t('trashed'), 'neutral', { duration: 5000 }); draw(); }, { danger: true }],
     ], { placement: 'bottom-end', label: b.title });
     const info = (b.sheets === 1 ? t('sheets_1') : t('sheets_n', { n: b.sheets })) + ' · ' + t('changed_w', { w: when(b.updated) });
+    const tags = trash ? null : (b.tags || []).map((x) => h('a.nbtag', { href: tagHref(x), onclick: (e) => e.stopPropagation() }, '#' + x));
     return h('div.nbcard' + (trash ? '.away' : ''), { tabindex: trash ? null : '0', role: trash ? null : 'link', 'aria-label': b.title, onclick: (e) => { if (!trash && !e.composedPath().some((x) => x.localName === 'sav-dropdown')) go('#/n/' + b.id); }, onkeydown: (e) => { if (!trash && e.key === 'Enter' && e.target === e.currentTarget) go('#/n/' + b.id); } },
-      h('div.cwrap', cover(b)), h('div.cinfo', h('div', h('b', b.title), h('small', info)), menu));
+      h('div.cwrap', cover(b)), h('div.cinfo', h('div', h('b', b.title), h('small', info), tags?.length ? h('span.nbtags', tags) : null), menu));
   };
 
   function draw() {
-    let nbs = S.notebooks.filter((b) => !!b.trashed === trash && (!q || b.title.toLowerCase().includes(q)));
+    // the search finds the title and the tags (#tag looks only at the tags)
+    const tq = q.startsWith('#') ? q.slice(1) : '';
+    const hit = (b) => !q || (tq ? (b.tags || []).some((x) => x.toLowerCase().includes(tq)) : b.title.toLowerCase().includes(q) || (b.tags || []).some((x) => x.toLowerCase().includes(q)));
+    let nbs = S.notebooks.filter((b) => !!b.trashed === trash && (!byTag || (b.tags || []).some((x) => x.toLowerCase() === byTag)) && hit(b));
     nbs = nbs.sort(sort === 'title' ? (a, b) => a.title.localeCompare(b.title, getLang()) : sort === 'opened' ? (a, b) => String(b.opened || '').localeCompare(String(a.opened || '')) : (a, b) => String(b.updated).localeCompare(String(a.updated)));
-    const head = h('div.hhead', h('h1', trash ? t('trash') : q ? t('results_for', { q }) : t('my_notebooks')), h('span.spacer'),
+    const head = h('div.hhead', h('h1', trash ? t('trash') : q ? t('results_for', { q }) : byTag ? '#' + tag : t('my_notebooks')), h('span.spacer'),
       trash ? (nbs.length ? btn(t('empty_trash'), { icon: 'trash', size: 'sm', variant: 'danger', appearance: 'soft', onclick: async () => { if (!(await confirm(t('empty_trash'), t('empty_trash_t'), t('delete_forever')))) return; await api('nb.empty_trash', {}); S.notebooks = S.notebooks.filter((b) => !b.trashed); draw(); } }) : null)
         : [drop(h('sav-button', { caret: true, appearance: 'ghost', variant: 'neutral', size: 'sm' }, t('sort_' + sort)), ['updated', 'opened', 'title'].map((k) => ['', t('sort_' + k), () => { sort = k; setPrefs({ sort }).catch(() => {}); draw(); }, { check: sort === k }]), { placement: 'bottom-end' }),
           iconBtn(asList ? 'layout-grid' : 'list', t(asList ? 'as_grid' : 'as_list'), () => { asList = !asList; setPrefs({ list: asList }).catch(() => {}); draw(); }),
+          byTag ? drop(h('sav-button', { icon: 'ellipsis-vertical', label: t('more'), appearance: 'ghost', variant: 'neutral', size: 'sm', square: true }), [
+            ['pencil', t('rename_tag'), async () => { const v = (await ask(t('rename_tag'), t('tag_name'), tag))?.replace(/[,#]/g, ' ').trim(); if (!v || v === tag) return; await api('nb.tags.rename', { from: tag, to: v }); renameTag(tag, v); go(tagHref(v)); }],
+            ['trash', t('delete_tag'), async () => { if (!(await confirm(t('delete_tag'), t('delete_tag_t'), t('delete')))) return; await api('nb.tags.delete', { from: tag }); renameTag(tag, ''); go('#/'); }, { danger: true }],
+          ], { placement: 'bottom-end', label: '#' + tag }) : null,
           btn(t('open_file'), { size: 'sm', icon: 'file-up', appearance: 'outline', variant: 'neutral', onclick: pickFile })]);
     // the search of actions (⌘J / Ctrl+J)
     commands([t('new_l'), [['plus', t('new_notebook'), () => newNotebook()], ...TEMPLATES.map(([k, ic, s]) => [ic, t('t_' + k), () => quick(k, s)]), ['file-up', t('open_file'), () => pickFile()]]],
       [t('home'), [['notebook', t('my_notebooks'), '#/'], ['trash', t('trash'), '#/trash']]],
+      [t('tags'), allTags().map((x) => ['tag', '#' + x.name, tagHref(x.name)])],
       [t('recent'), S.notebooks.filter((b) => !b.trashed).slice(0, 80).map((b) => ['notebook', b.title, '#/n/' + b.id])]);
     // as in SavDocuments and SavPresentations: the title, the box to start a new one, then "Recent"
-    put(list, head, trash || q ? null : starts, !trash && !q && nbs.length ? h('h2', t('recent')) : null, trash ? h('p.muted.tnote', t('trash_t', { n: S.trashDays })) : null,
+    paintTags();
+    put(list, head, trash || q || byTag ? null : starts, !trash && !q && !byTag && nbs.length ? h('h2', t('recent')) : null, trash ? h('p.muted.tnote', t('trash_t', { n: S.trashDays })) : null,
       nbs.length ? h('div.' + (asList ? 'rows' : 'shelf'), nbs.map(card))
-        : trash ? empty('trash', t('trash_empty'), '') : q ? empty('search', t('nothing_found'), '') : empty('notebook', t('none_yet'), t('none_yet_t')));
+        : trash ? empty('trash', t('trash_empty'), '') : q ? empty('search', t('nothing_found'), '') : byTag ? empty('tag', t('empty_tag'), '') : empty('notebook', t('none_yet'), t('none_yet_t')));
   }
 
-  const it = (v, ic, label) => { const x = item(v, ic, label); x.toggleAttribute('current', (v === 'trash') === trash); return x; };
+  /** A tag written again (to '': taken away) in the notebooks of the page, as the server did. */
+  function renameTag(from, to) {
+    const k = from.toLowerCase();
+    for (const b of S.notebooks) {
+      if (!(b.tags || []).some((x) => x.toLowerCase() === k)) continue;
+      const out = [];
+      for (const x of b.tags.map((x) => (x.toLowerCase() === k ? to : x))) if (x && !out.some((y) => y.toLowerCase() === x.toLowerCase())) out.push(x);
+      b.tags = out;
+    }
+  }
+
+  // the tags on the side (on phones a row that scrolls, under the button New), as in SavReads
+  const tagBox = h('div.side-tags');
+  function paintTags() {
+    const list = trash ? [] : allTags();
+    tagBox.hidden = !list.length;
+    put(tagBox, h('div.navh', t('tags')), h('div.side-tagl', list.map((x) => h('a.stag' + (x.name.toLowerCase() === byTag ? '.on' : ''), { href: x.name.toLowerCase() === byTag ? '#/' : tagHref(x.name), 'aria-current': x.name.toLowerCase() === byTag ? 'page' : null }, '#' + x.name, h('small', String(x.n))))));
+  }
+
+  const it = (v, ic, label) => { const x = item(v, ic, label); x.toggleAttribute('current', !byTag && (v === 'trash') === trash); return x; };
   const menu = h('sav-menu', { label: t('my_notebooks'), selectable: true }, it('all', 'notebook', t('my_notebooks')), it('trash', 'trash', t('trash')));
   menu.addEventListener('sav-select', (e) => go(e.detail.value === 'trash' ? '#/trash' : '#/'));
-  const nav = h('nav.hside', { 'aria-label': t('my_notebooks') }, primary(t('new_l'), { icon: 'plus', size: 'lg', block: true, class: 'newbtn', onclick: () => newNotebook() }), menu);
+  const nav = h('nav.hside', { 'aria-label': t('my_notebooks') }, primary(t('new_l'), { icon: 'plus', size: 'lg', block: true, class: 'newbtn', onclick: () => newNotebook() }), menu, tagBox);
   // phones and tablets: the places in the bar at the bottom of SavOffice (the menu on the side is left out)
   const bnav = window.SavOffice?.bottomNav?.({ label: t('my_notebooks'), current: trash ? 'trash' : 'all', items: [{ value: 'all', icon: 'notebook', label: t('my_notebooks'), href: '#/' }, { value: 'trash', icon: 'trash', label: t('trash'), href: '#/trash' }] });
   put(root, h('div.home', h('header.htop', brand(), h('div.hsearch', search), h('div.spacer'), userMenu()),
     h('div.hbody', nav, h('main.hmain', list)), credit(), bnav));
-  document.title = (trash ? t('trash') + ' – ' : '') + 'SavNotes';
+  document.title = (trash ? t('trash') + ' – ' : byTag ? '#' + tag + ' – ' : '') + 'SavNotes';
   draw();
 }

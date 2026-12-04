@@ -258,6 +258,35 @@ function clean_title($v, string $lang): string
     return $t !== '' ? $t : ($lang === 'it' ? 'Quaderno senza titolo' : 'Untitled notebook');
 }
 
+// ------------------------------------------------------------------ tags (as in SavReads)
+
+/** Tags as people write them: no commas or #, at most 40 characters each, 20 per notebook, the same tag once. */
+function clean_tags($v): array
+{
+    $list = is_array($v) ? $v : explode(',', (string)$v);
+    $out = [];
+    foreach ($list as $t) {
+        if (!is_string($t)) continue;
+        $t = trim(preg_replace('/[\x00-\x1F\x7F,#]+/u', ' ', $t) ?? '');
+        $t = mb_substr(preg_replace('/\s+/u', ' ', $t) ?? '', 0, 40);
+        if ($t !== '' && !in_array(mb_strtolower($t), array_map('mb_strtolower', $out), true)) $out[] = $t;
+        if (count($out) >= 20) break;
+    }
+    return $out;
+}
+
+/** Tags as kept: ",one,two," (one tag is found with LIKE '%,tag,%'); the ones that do not fit in the column are left out. */
+function tags_col(array $tags): string
+{
+    while ($tags && mb_strlen(',' . implode(',', $tags) . ',') > 600) array_pop($tags);
+    return $tags ? ',' . implode(',', $tags) . ',' : '';
+}
+
+function tags_of(?string $col): array
+{
+    return array_values(array_filter(explode(',', (string)$col), fn($t) => $t !== ''));
+}
+
 // ------------------------------------------------------------------ notebooks
 
 /** The settings of the notebooks of an account (created the first time). */
@@ -292,7 +321,7 @@ function out_notebook_card(array $b): array
 {
     $s = clean_settings(json_decode((string)$b['settings'], true));
     return ['id' => $b['nid'], 'title' => $b['title'], 'cover' => $s['cover'], 'size' => $s['size'], 'orient' => $s['orient'], 'paper' => $s['paper'], 'sheets' => (int)$b['n_sheets'], 'bytes' => (int)$b['bytes'],
-        'version' => (int)$b['version'], 'trashed' => iso($b['trashed_at']), 'opened' => iso($b['opened_at']), 'created' => iso($b['created_at']), 'updated' => iso($b['updated_at'])];
+        'tags' => tags_of($b['tags'] ?? ''), 'version' => (int)$b['version'], 'trashed' => iso($b['trashed_at']), 'opened' => iso($b['opened_at']), 'created' => iso($b['created_at']), 'updated' => iso($b['updated_at'])];
 }
 
 function out_notebook(array $b): array
@@ -302,10 +331,10 @@ function out_notebook(array $b): array
 
 function notebooks_of(int $uid): array
 {
-    return q('SELECT id, nid, title, settings, n_sheets, bytes, version, trashed_at, opened_at, created_at, updated_at FROM ' . t('nb_notebooks') . ' WHERE user_id = ? ORDER BY updated_at DESC', [$uid])->fetchAll();
+    return q('SELECT id, nid, title, settings, n_sheets, bytes, version, tags, trashed_at, opened_at, created_at, updated_at FROM ' . t('nb_notebooks') . ' WHERE user_id = ? ORDER BY updated_at DESC', [$uid])->fetchAll();
 }
 
-function create_notebook(array $u, string $title, array $settings, array $sheets): array
+function create_notebook(array $u, string $title, array $settings, array $sheets, array $tags = []): array
 {
     if ((int)q('SELECT COUNT(*) FROM ' . t('nb_notebooks') . ' WHERE user_id = ?', [$u['id']])->fetchColumn() >= MAX_NOTEBOOKS) fail('too_many', 422);
     $settings = clean_settings($settings);
@@ -313,8 +342,8 @@ function create_notebook(array $u, string $title, array $settings, array $sheets
     $json = json_out($sheets);
     if (strlen($json) > MAX_NOTEBOOK_BYTES) fail('notebook_big', 413);
     $nid = new_code('nb_notebooks', 'nid');
-    q('INSERT INTO ' . t('nb_notebooks') . ' (nid, user_id, title, settings, sheets, n_sheets, bytes, version, opened_at, created_at, updated_at) VALUES (?,?,?,?,?,?,?,1,?,?,?)',
-        [$nid, $u['id'], $title, json_out($settings), $json, count($sheets), strlen($json), now_utc(), now_utc(), now_utc()]);
+    q('INSERT INTO ' . t('nb_notebooks') . ' (nid, user_id, title, settings, sheets, n_sheets, bytes, version, tags, opened_at, created_at, updated_at) VALUES (?,?,?,?,?,?,?,1,?,?,?,?)',
+        [$nid, $u['id'], $title, json_out($settings), $json, count($sheets), strlen($json), tags_col(clean_tags($tags)), now_utc(), now_utc(), now_utc()]);
     return own_notebook($u, $nid);
 }
 

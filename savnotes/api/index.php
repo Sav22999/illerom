@@ -5,7 +5,8 @@
  * Accounts:     the ones of SavSchedules (same users, same session): auth.config, auth.me, auth.register, auth.login
  *               (and the routes of ../identity/identity.php), auth.resend, auth.verify, auth.logout, auth.password, auth.forgot,
  *               auth.reset, auth.profile, auth.export, auth.delete
- * Boards:       wb.init, wb.prefs, wb.get, wb.create, wb.save, wb.duplicate, wb.trash, wb.restore, wb.delete, wb.empty_trash
+ * Notebooks:    nb.init, nb.prefs, nb.get, nb.create, nb.save, nb.duplicate, nb.trash, nb.restore, nb.delete, nb.empty_trash,
+ *               nb.tags (the tags of some notebooks), nb.tags.rename, nb.tags.delete (a tag in every notebook)
  *
  * Every POST of a signed-in user needs the X-CSRF-Token header (given at sign-in).
  */
@@ -348,7 +349,7 @@ switch ($r) {
         $u = writer();
         $b = body();
         $lang = ui_lang($b);
-        $nb = create_notebook($u, clean_title($b['title'] ?? '', $lang), is_array($b['settings'] ?? null) ? $b['settings'] : [], clean_sheets($b['sheets'] ?? []));
+        $nb = create_notebook($u, clean_title($b['title'] ?? '', $lang), is_array($b['settings'] ?? null) ? $b['settings'] : [], clean_sheets($b['sheets'] ?? []), clean_tags($b['tags'] ?? []));
         send_json(['ok' => true, 'notebook' => out_notebook($nb)]);
 
     case 'nb.save':
@@ -395,7 +396,7 @@ switch ($r) {
         $b = body();
         $src = own_notebook($u, $b['id'] ?? '');
         $title = s($b, 'title', 160) ?: mb_substr((ui_lang($b) === 'it' ? 'Copia di ' : 'Copy of ') . $src['title'], 0, 160);
-        $nb = create_notebook($u, $title, json_decode((string)$src['settings'], true) ?: [], json_decode((string)$src['sheets'], true) ?: []);
+        $nb = create_notebook($u, $title, json_decode((string)$src['settings'], true) ?: [], json_decode((string)$src['sheets'], true) ?: [], tags_of($src['tags']));
         send_json(['ok' => true, 'notebook' => out_notebook_card($nb)]);
 
     case 'nb.trash':
@@ -415,6 +416,34 @@ switch ($r) {
         $u = writer();
         q('DELETE FROM ' . t('nb_notebooks') . ' WHERE user_id = ? AND trashed_at IS NOT NULL', [$u['id']]);
         send_json(['ok' => true]);
+
+    case 'nb.tags':
+        // The tags of some notebooks (ids): the same list for all of them. Not a change of the notebook: it keeps its
+        // place in the home and its version (an open editor is not told to read it again)
+        $u = writer();
+        $b = body();
+        $ids = array_values(array_filter(array_map('valid_code', is_array($b['ids'] ?? null) ? array_slice($b['ids'], 0, 500) : [])));
+        if (!$ids) fail('bad_request', 422);
+        $col = tags_col(clean_tags($b['tags'] ?? []));
+        $in = implode(',', array_fill(0, count($ids), '?'));
+        q('UPDATE ' . t('nb_notebooks') . " SET tags = ? WHERE user_id = ? AND nid IN ($in)", array_merge([$col, $u['id']], $ids));
+        send_json(['ok' => true, 'tags' => tags_of($col)]);
+
+    case 'nb.tags.rename':
+    case 'nb.tags.delete':
+        // A tag in every notebook of the account: written again as `to` (merged when a notebook has both), or taken away
+        $u = writer();
+        $b = body();
+        $from = clean_tags([$b['from'] ?? ''])[0] ?? '';
+        $to = $r === 'nb.tags.rename' ? (clean_tags([$b['to'] ?? ''])[0] ?? '') : '';
+        if ($from === '' || ($r === 'nb.tags.rename' && $to === '')) fail('bad_request', 422);
+        $rows = q('SELECT id, tags FROM ' . t('nb_notebooks') . " WHERE user_id = ? AND tags LIKE ?", [$u['id'], '%,' . addcslashes($from, '%_\\') . ',%'])->fetchAll();
+        foreach ($rows as $row) {
+            $list = [];
+            foreach (tags_of($row['tags']) as $tg) $list[] = mb_strtolower($tg) === mb_strtolower($from) ? $to : $tg;
+            q('UPDATE ' . t('nb_notebooks') . ' SET tags = ? WHERE id = ?', [tags_col(clean_tags($list)), $row['id']]);
+        }
+        send_json(['ok' => true, 'changed' => count($rows)]);
 
     default:
         fail('not_found', 404);

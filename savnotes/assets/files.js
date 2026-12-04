@@ -4,7 +4,7 @@
  * typed text stays text), and a sheet can leave as a picture (PNG).
  *
  * .savnot: a ZIP with `mimetype` (application/vnd.savnotes.notebook+zip, stored first), notebook.json
- *   {format: "savnot", version: 1, app, exported, title, settings, sheets: [{id, bg, pat, gap, pc, doc, items}]}
+ *   {format: "savnot", version: 1, app, exported, title, settings, tags (optional), sheets: [{id, bg, pat, gap, pc, doc, items}]}
  *   and the pictures in media/<sheet>-<id>.<ext> (inside notebook.json a picture is {t: "image", …, src: "media/…"}).
  */
 import { zip, unzip, text } from './zip.js';
@@ -46,12 +46,12 @@ export async function makeSavnot(nb) {
     media.push([path, b64bytes(m[2]), { store: true }]);
     return { ...i, src: path };
   }) }));
-  const json = { format: 'savnot', version: 1, app: 'SavNotes', exported: new Date().toISOString(), title: nb.title, settings: { ...nb.settings, view: undefined }, sheets };
+  const json = { format: 'savnot', version: 1, app: 'SavNotes', exported: new Date().toISOString(), title: nb.title, settings: { ...nb.settings, view: undefined }, tags: nb.tags?.length ? nb.tags : undefined, sheets };
   return zip([['mimetype', SAVNOT, { store: true }], ['notebook.json', JSON.stringify(json)], ...media], SAVNOT);
 }
 export async function saveSavnot(nb) { download(await makeSavnot(nb), fileName(nb.title, 'savnot')); }
 
-/** {title, settings, sheets} from a .savnot file (or its notebook.json). */
+/** {title, settings, sheets, tags} from a .savnot file (or its notebook.json). */
 export async function readSavnot(file) {
   if (file.size > 80e6) throw bad('file_big');
   const buf = await file.arrayBuffer(), head = new Uint8Array(buf.slice(0, 2));
@@ -72,7 +72,8 @@ export async function readSavnot(file) {
     }
     sheets.push({ ...s, items });
   }
-  return { title: String(json.title || file.name.replace(/\.savnot$/i, '')).slice(0, 160), settings: cleanSettings(json.settings || {}), sheets: cleanSheets(sheets) };
+  return { title: String(json.title || file.name.replace(/\.savnot$/i, '')).slice(0, 160), settings: cleanSettings(json.settings || {}), sheets: cleanSheets(sheets),
+    tags: Array.isArray(json.tags) ? json.tags.filter((x) => typeof x === 'string').slice(0, 20) : [] };
 }
 
 // ------------------------------------------------------------------ pictures

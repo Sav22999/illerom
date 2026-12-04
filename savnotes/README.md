@@ -24,7 +24,7 @@ The same account as **SavSchedules** and **SavCalendar**. <https://www.illerom.e
 | `assets/ink.js` | Geometry of the ink: the outline of a stroke (its width follows the pressure), boxes, what a point touches, the eraser |
 | `assets/render.js` | Each item as SVG; the paper of a sheet; `docCSS`, the styles of the typed text (screen, pictures, print); a whole sheet as SVG |
 | `assets/files.js`, `zip.js` | `.savnot`, print / PDF, PNG of a sheet; pictures from the device made smaller |
-| `assets/home.js` | Home: papers to start from, a new notebook, the notebooks as covers (grid or list, search, sort), the trash |
+| `assets/home.js` | Home: papers to start from, a new notebook, the notebooks as covers (grid or list, search, sort), the tags, the trash |
 | `assets/version.js`, `changelog.js` | The version in the footer and the page `#/changelog`: add an entry at every release |
 | `assets/account.js`, `hero.js`, `options.js`, `ui.js`, `i18n.js`, `icons.js` | First page and accounts, settings, helpers |
 | `sw.js` | Shell for installing the app: bump `CACHE` when the list of files changes |
@@ -54,13 +54,17 @@ The same account as **SavSchedules** and **SavCalendar**. <https://www.illerom.e
 - **Stylus**: the first time one touches a sheet, fingers only scroll (palm rejection; a switch in the settings).
   Otherwise one finger writes and two fingers scroll and zoom.
 - **Print / PDF**: the printing of the browser, one page per sheet at its size; the typed text stays real text.
+- **Tags**: a notebook has up to 20 (column `tags`, kept as `,one,two,` as in SavReads). They are given from the menu of a
+  notebook (home or editor, `assets/tags.js`), gather notebooks on the side of the home (`#/tag/<name>`, where the tag can be
+  renamed or deleted in every notebook), are found by the search (`#name` looks only at the tags) and travel in `.savnot`.
+  Giving tags is not a change of the notebook: its version and its place in the home stay.
 - **Trash**: 30 days, then `cron/cleanup.php` (with the clean-up of SavSchedules) deletes the notebook.
 - A notebook is at most 12 MB as JSON: MySQL's `max_allowed_packet` must be bigger (MariaDB's default of 16 MB is).
 
 ## .savnot
 
 A ZIP: `mimetype` (`application/vnd.savnotes.notebook+zip`), `notebook.json`
-(`{format: "savnot", version: 1, title, settings, sheets}`) and the pictures in `media/<sheet>-<id>.<ext>`. Opening one
+(`{format: "savnot", version: 1, title, settings, tags, sheets}`, tags optional) and the pictures in `media/<sheet>-<id>.<ext>`. Opening one
 creates a new notebook.
 
 ## Install

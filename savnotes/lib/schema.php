@@ -6,7 +6,7 @@
  * nb_profiles   one per account that opened the notebooks: its settings (tools, colours, sizes, theme…)
  * nb_notebooks  a notebook: its look (settings: cover, size of the sheets, paper of new sheets…) and its sheets (a JSON
  *               array, in order: each sheet has its paper, its typed text and its items drawn by hand). version grows at
- *               every save; trashed_at: in the trash (deleted for good after TRASH_DAYS by cron/cleanup.php)
+ *               every save; tags: ",one,two," (one tag is found with LIKE '%,tag,%'); trashed_at: in the trash (deleted for good after TRASH_DAYS by cron/cleanup.php)
  */
 
 declare(strict_types=1);
@@ -31,6 +31,7 @@ function nb_schema_statements(string $p): array
             `n_sheets` INT UNSIGNED NOT NULL DEFAULT 0,
             `bytes` INT UNSIGNED NOT NULL DEFAULT 0,
             `version` INT UNSIGNED NOT NULL DEFAULT 1,
+            `tags` VARCHAR(600) NOT NULL DEFAULT '',
             `trashed_at` DATETIME NULL,
             `opened_at` DATETIME NULL,
             `created_at` DATETIME NOT NULL,
@@ -46,5 +47,7 @@ function nb_schema_statements(string $p): array
 function install_nb_schema(PDO $pdo, string $prefix): void
 {
     foreach (nb_schema_statements($prefix) as $sql) $pdo->exec($sql);
+    // version 2: the tags of the notebooks
+    if (!$pdo->query("SHOW COLUMNS FROM `{$prefix}nb_notebooks` LIKE 'tags'")->fetch()) $pdo->exec("ALTER TABLE `{$prefix}nb_notebooks` ADD COLUMN `tags` VARCHAR(600) NOT NULL DEFAULT '' AFTER `version`");
     $pdo->prepare("INSERT INTO `{$prefix}meta` (k, v) VALUES ('nb_schema_version', ?) ON DUPLICATE KEY UPDATE v = VALUES(v)")->execute([(string)NB_SCHEMA_VERSION]);
 }

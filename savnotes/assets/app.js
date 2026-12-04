@@ -1,4 +1,4 @@
-/** SavNotes — the app: start and addresses (#/ home · #/trash · #/n/<id> a notebook · #/settings · #/changelog). */
+/** SavNotes — the app: start and addresses (#/ home · #/trash · #/tag/<name> the notebooks with a tag · #/n/<id> a notebook · #/settings · #/changelog). */
 import { btn, empty, errText, fail, h, primary, put } from './ui.js';
 import { registerIcons } from './icons.js';
 import { getLang, setLang, t } from './i18n.js';
@@ -80,6 +80,7 @@ async function route() {
     if (a === 'settings') { scrollTo(0, 0); const { settingsScreen } = await import('./options.js'); return settingsScreen(root, b); }
     if (a === 'n' && b) { const { notebookScreen } = await import('./notebook.js'); const x = await notebookScreen(root, b); if (n === turn) leave = x; else x?.(); return; }
     const { homeScreen } = await import('./home.js');
+    if (a === 'tag' && b) return homeScreen(root, 'tag', decodeURIComponent(b));
     homeScreen(root, a === 'trash' ? 'trash' : '');
   } catch (e) {
     if (n !== turn) return;

@@ -1,7 +1,12 @@
 /** The version of SavNotes (in the footer) and what changed in each one (the page #/changelog). Newest first. */
-export const VERSION = '1.1.5';
+export const VERSION = '1.2.0';
 
 export const CHANGES = [
+  {
+    v: '1.2.0', date: '2026-12-04', items: [
+      ['Tags: give a notebook one or more tags («Tags» in its menu, in the home or inside the notebook). The tags are on the side of the home (on phones a row under «New»): one shows only its notebooks, and from there it can be renamed or deleted everywhere. The search finds tags too (#name looks only at the tags), and .savnot files keep them', 'Tag: dai a un quaderno uno o più tag («Tag» nel suo menu, nella home o dentro il quaderno). I tag stanno a lato della home (sui telefoni una riga sotto «Nuovo»): uno mostra solo i suoi quaderni, e da lì si può rinominare o eliminare ovunque. La ricerca trova anche i tag (#nome guarda solo i tag), e i file .savnot li conservano'],
+    ],
+  },
   {
     v: '1.1.5', date: '2026-12-02', items: [
       ['Scan a document of many pages: after each page «Add a page» or «Done»; before the end the pages can be put in order or taken away. The first page goes on this sheet, the next ones on new sheets', 'Scansione di documenti di più pagine: dopo ogni pagina «Aggiungi pagina» o «Fine»; prima della fine le pagine si possono riordinare o togliere. La prima pagina va su questo foglio, le altre su fogli nuovi'],

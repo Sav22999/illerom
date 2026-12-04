@@ -307,3 +307,19 @@ body.onboard { overflow: hidden; overscroll-behavior: none; position: fixed; ins
 
 /* «Scan a photo or a document»: the window is shared (../../assets/savoffice/scan.js); here only the tab of «Insert media» */
 .scan-intro { display: grid; gap: .8rem; justify-items: start; padding: .4rem 0; }
+
+/* tags (as in SavReads): on the cards, and on the side of the home (on phones a row that scrolls, under New) */
+.nbtags { display: flex; flex-wrap: wrap; gap: .1rem .5rem; margin-top: .1rem; min-width: 0; }
+.nbtag { color: var(--sav-color-primary); text-decoration: none; font-size: .78rem; font-weight: 500; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .nbtag:hover { text-decoration: underline; }
+.rows .nbtags { display: inline-flex; margin: 0; }
+.side-tags { margin-top: .9rem; } .side-tags[hidden] { display: none; }
+.side-tags .navh { padding-top: 0; padding-bottom: .4rem; }
+.side-tagl { display: flex; flex-wrap: wrap; gap: .3rem; padding: .1rem .5rem; }
+.stag { display: inline-flex; align-items: baseline; gap: .3rem; padding: .18rem .55rem; border-radius: 99px; background: var(--sav-color-surface-2); color: inherit; text-decoration: none; font-size: .8rem; max-width: 100%; }
+.stag small { color: var(--sav-color-text-muted); font-size: .7rem; } .stag:hover { background: color-mix(in oklab, var(--sav-color-primary) 12%, var(--sav-color-surface-2)); }
+.stag.on { background: var(--sav-color-primary); color: var(--sav-color-on-primary); } .stag.on small { color: inherit; }
+@media (max-width: 900px) {
+  .side-tags { margin: 0; display: flex; align-items: center; flex: none; } .side-tags .navh { display: none; }
+  .side-tagl { flex-wrap: nowrap; padding: 0; } .stag { flex: none; padding: .35rem .7rem; }
+}
+

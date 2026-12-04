@@ -22,6 +22,7 @@ import { DEFS, NS, docCSS, itemSVG, paperSVG, sheetSVG } from './render.js';
 import { bounds, cut, hits, moved, overlaps, scaled, union } from './ink.js';
 import { BACKS, COVERS, FONTS, HIGHLIGHT, PAPERS, PATTERNS, SIZES, TEXT_INKS, TEXT_MARKS, cleanDoc, cleanItems, defaultPaper, docEmpty, freshIds, freshSheet, inkOn, inksFor, isDark, newSheet, pageSize, r2, uid } from './model.js';
 import { printNotebook, readImage, saveSavnot, savePng } from './files.js';
+import { tagsDialog } from './tags.js';
 import { canScan, scanDocument } from '../../assets/savoffice/scan.js';
 import { keep as keepOff, take as takeOff, drop as dropOff } from '../../assets/savoffice/offline-keep.js';
 
@@ -1410,7 +1411,7 @@ export async function notebookScreen(root, id) {
 
   const undoB = iconBtn('undo-2', t('undo'), () => undo(), { kbd: 'Mod+Z' }), redoB = iconBtn('redo-2', t('redo'), () => redo(), { kbd: 'Mod+Shift+Z' });
   const sideB = iconBtn('panel-left', t('toggle_sheets'), () => toggleSide(), { kbd: '' });
-  const whole = () => ({ title, settings: { ...settings }, sheets: sheets.map(dataOf) });
+  const whole = () => ({ title, settings: { ...settings }, sheets: sheets.map(dataOf), tags: N.tags || [] });
   // SavDrive: the cloud next to the grid of the apps saves this notebook into the drive (../assets/savoffice/savoffice.js)
   window.SavOffice?.exporter?.({ key: id, make: async () => { const b = whole(), f = await import('./files.js'); return { blob: await f.makeSavnot(b), name: f.fileName(b.title, 'savnot') }; } });
   const exp = async (fn, ...a) => { try { await fn(whole(), ...a); if (guest && fn === saveSavnot && !pending()) guestDirty = false; /* a guest kept it as a file */ } catch (e) { fail(e); } };
@@ -1423,6 +1424,7 @@ export async function notebookScreen(root, id) {
     ['file-plus', t('add_sheet_after'), () => addSheet(cur + 1)], ['copy-plus', t('sheet_dup'), () => dupSheet(sheets[cur])],
     mobile() ? ['notebook', t('sheet_paper'), () => paperB.button.click()] : null,
     ['settings', t('nb_settings'), () => notebookSettings()],
+    guest ? null : ['tag', t('tags'), () => tagsDialog([N])],
     '-', mobile() ? ['file-down', t('save_savnot'), () => exp(saveSavnot)] : null, mobile() ? ['printer', t('save_pdf'), () => exp(printNotebook)] : null,
     ['scan', t('zoom_fit'), () => fit(), { kbd: 'Shift+1' }], document.documentElement.requestFullscreen ? ['maximize', t(document.fullscreenElement ? 'exit_full' : 'full_screen'), fullscreen] : null,
     '-', !mobile() && BARS ? ['settings-2', BARS.menuLabel(), () => barsDialog()] : null, ['info', t('shortcuts'), () => shortcuts()],
