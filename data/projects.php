@@ -26,7 +26,7 @@ $space = ['it' => savspace_size(savspace_default(), 'it'), 'en' => savspace_size
 
 return [
     'savnewsletters' => [
-        'name' => 'SavNewsletters', 'suite' => 'savoffice', 'cat' => 'work', 'level' => 2, 'account' => 'required', 'offline' => false, 'play' => '',
+        'name' => 'SavNewsletters', 'suite' => 'savoffice', 'cat' => 'work', 'level' => 3, 'account' => 'required', 'offline' => false, 'play' => '',
         'url' => '/savnewsletters/', 'source' => 'savnewsletters', 'privacy' => 'terms.php', 'langs' => $two, 'shots' => 2, 'tablet' => 2, 'desk' => 2,
         'it' => ['Newsletter scritte, approvate e spedite in gruppo.',
             'Chi gestisce la newsletter di un’associazione raramente è una persona sola: qualcuno scrive, qualcun altro controlla, e nessuno vuole mandare per sbaglio un messaggio a centinaia di persone. SavNewsletters dà a ogni gruppo i suoi ruoli e un passaggio di approvazione prima dell’invio. Fa parte di SavOffice: ciò che è programmato compare in SavCalendar.',
@@ -36,7 +36,7 @@ return [
             ['Drag-and-drop editor with ready templates or the group’s own', 'Proposal, approval and sending at the chosen time, also in SavCalendar', 'Subscribers in several languages, a subscription page and a widget for any website', 'Each group sends from its own email address; newsletters saved as .savnew files']],
     ],
     'savdrive' => [
-        'name' => 'SavDrive', 'suite' => 'savoffice', 'cat' => 'work', 'level' => 2, 'account' => 'required', 'offline' => false, 'play' => '',
+        'name' => 'SavDrive', 'suite' => 'savoffice', 'cat' => 'work', 'level' => 3, 'account' => 'required', 'offline' => false, 'play' => '',
         'url' => '/savdrive/', 'source' => 'savdrive', 'privacy' => 'privacy.html', 'langs' => $two, 'shots' => 2, 'tablet' => 2, 'desk' => 2,
         'it' => ['I tuoi file, in un drive tutto tuo.',
             'Un posto per foto, documenti e cartelle, da ritrovare su qualsiasi dispositivo: carichi file di ogni dimensione, anche intere cartelle trascinandole, li guardi senza scaricarli e li condividi con un link. Ogni account ha ' . $space['it'] . ' gratis. Fa parte di SavOffice: documenti, fogli di calcolo e presentazioni si creano nel drive e si aprono nella loro app.',
@@ -46,7 +46,7 @@ return [
             ['' . $space['en'] . ' per account, chosen by the administrators, who also activate new accounts', 'Folders, starred, recent, search and a trash for 30 days', 'Previews of pictures, PDF, videos, music and text; share links', 'New .savdoc, .savspr, .savpre, .savboo, .savwhi, .savnot and .savdia files opened in their app; PDFs in SavPdfs']],
     ],
     'savdocuments' => [
-        'name' => 'SavDocuments', 'suite' => 'savoffice', 'cat' => 'work', 'level' => 2, 'account' => 'required', 'offline' => true, 'play' => '',
+        'name' => 'SavDocuments', 'suite' => 'savoffice', 'cat' => 'work', 'level' => 3, 'account' => 'required', 'offline' => true, 'play' => '',
         'url' => '/savdocuments/', 'source' => 'savdocuments', 'privacy' => 'privacy.html', 'langs' => $two, 'shots' => 2, 'tablet' => 2, 'desk' => 2,
         'it' => ['Documenti veri, senza ingombri.',
             'Un editor di documenti in cui prima viene la pagina e gli strumenti compaiono solo quando servono. Con il tuo account scrivi da qualsiasi dispositivo, anche senza connessione, da solo o in più persone nello stesso momento. Apre e salva i file Word. Fa parte di SavOffice.',
@@ -56,7 +56,7 @@ return [
             ['Pages from A6 to A3 with draggable margins, borders, watermark, headers, notes and a table of contents', 'Tables, images, charts, diagrams, shapes, formulas and QR codes', '43 ready templates, sharing, comments, versions and writing together', '.docx, .savdoc, PDF, EPUB, Markdown, web page and plain text files']],
     ],
     'savspreadsheets' => [
-        'name' => 'SavSpreadsheets', 'suite' => 'savoffice', 'cat' => 'work', 'level' => 2, 'account' => 'required', 'offline' => true, 'play' => '',
+        'name' => 'SavSpreadsheets', 'suite' => 'savoffice', 'cat' => 'work', 'level' => 3, 'account' => 'required', 'offline' => true, 'play' => '',
         'url' => '/savspreadsheets/', 'source' => 'savspreadsheets', 'privacy' => 'privacy.html', 'langs' => $two, 'shots' => 2, 'tablet' => 2, 'desk' => 2,
         'it' => ['I numeri, chiari e condivisi.',
             'Un foglio di calcolo che si apre subito e calcola mentre scrivi: budget, elenchi, fatture, registri, piani. Con il tuo account lavori da qualsiasi dispositivo, anche senza connessione, da solo o con altre persone nello stesso momento. Apre e salva i file di Excel e di LibreOffice. Fa parte di SavOffice.',
@@ -66,7 +66,7 @@ return [
             ['Many sheets per workbook, frozen rows and columns, merged cells, filters, sorting and series fill', 'More than 250 functions in the standard English of spreadsheets, with hints as you type', 'Number, currency and date formats, conditional formatting, validation with lists and checkboxes, charts', '.xlsx, .xls, .ods, CSV, .savspr and PDF files; 17 templates, sharing with rules for each sheet and protected cells']],
     ],
     'savbooks' => [
-        'name' => 'SavBooks', 'suite' => 'savoffice', 'cat' => 'work', 'level' => 2, 'account' => 'required', 'offline' => true, 'play' => '',
+        'name' => 'SavBooks', 'suite' => 'savoffice', 'cat' => 'work', 'level' => 3, 'account' => 'required', 'offline' => true, 'play' => '',
         'url' => '/savbooks/', 'source' => 'savbooks', 'privacy' => 'privacy.html', 'langs' => $two, 'shots' => 2, 'tablet' => 2, 'desk' => 2,
         'it' => ['Dal primo capitolo all’e-book.',
             'Scrivi il tuo libro capitolo per capitolo, disegna la copertina, guardalo come lo mostra un e-reader e pubblicalo in EPUB. Puoi partire da zero, da un documento di SavDocuments (anche da un file .savdoc) o da un file Word, OpenDocument, EPUB, FB2, Markdown o di testo: diventa un libro da solo. Fa parte di SavOffice.',
@@ -76,7 +76,7 @@ return [
             ['Chapters in a list you drag, with the words of each one and a “Chapter One” label', 'A cover in six designs or with a picture of your own, at 1600 × 2560 pixels', 'Title page, copyright page, dedication, contents and notes made from the details of the book; preview on phone, e-reader and tablet', 'EPUB 3, PDF, .savboo, Word; opens .savdoc, EPUB, Word, OpenDocument, FB2 and Markdown']],
     ],
     'savpdfs' => [
-        'name' => 'SavPdfs', 'suite' => 'savoffice', 'cat' => 'work', 'level' => 2, 'account' => 'required', 'offline' => true, 'play' => '',
+        'name' => 'SavPdfs', 'suite' => 'savoffice', 'cat' => 'work', 'level' => 3, 'account' => 'required', 'offline' => true, 'play' => '',
         'url' => '/savpdfs/', 'source' => 'savpdfs', 'privacy' => 'privacy.html', 'langs' => $two, 'shots' => 1, 'desk' => 1,
         'it' => ['Leggere un PDF, e cambiarlo davvero.',
             'Un lettore di PDF che diventa un editor quando serve: cerchi nel testo, segui l’indice, evidenzi e commenti, leggi con il filtro scuro; poi correggi il testo direttamente nella pagina, compili o crei moduli, aggiungi, giri, sposti ed elimini pagine, metti immagini e firme. Ogni PDF aperto si salva da solo in SavDrive. Fa parte di SavOffice.',
@@ -86,7 +86,7 @@ return [
             ['Search, outline, thumbnails, bookmarks and favourites; night and full-screen reading', 'Highlights, comments and notes on the selected text, saved in the PDF', 'Editing: text in the page, pictures, signatures, drawings and rectangles; pages to add, turn, move, merge with other PDFs or extract', 'Forms to fill in, with fields to add and change; .pdf and .savpdf files, also from the desktop app']],
     ],
     'savschedules' => [
-        'name' => 'SavSchedules', 'suite' => 'savoffice', 'cat' => 'work', 'level' => 2, 'account' => 'required', 'offline' => false, 'play' => '',
+        'name' => 'SavSchedules', 'suite' => 'savoffice', 'cat' => 'work', 'level' => 3, 'account' => 'required', 'offline' => false, 'play' => '',
         'url' => '/savschedules/', 'source' => 'savschedules', 'privacy' => 'privacy.html', 'langs' => $two, 'shots' => 2, 'tablet' => 2, 'desk' => 2,
         'it' => ['Trova la data. Distribuisci i posti.',
             'Sondaggi sulle date e prenotazioni di posti in una sola app. Chiedi a un gruppo quali giorni vanno bene, oppure offri orari che, una volta presi, nessun altro può prendere: colloqui, ricevimenti, turni. Chi risponde non ha bisogno di un account. Fa parte di SavOffice, con lo stesso account di SavCalendar, SavTasks e SavWhiteboard.',
@@ -96,7 +96,7 @@ return [
             ['Polls with yes, if need be and no, and the choice of the final date', 'Unique slots or slots for several people, and a limit of places per person', 'Answers without an account, or only for signed-in people', 'Deadline, hidden answers, QR code, .ics, CSV and .savsch files']],
     ],
     'savcalendar' => [
-        'name' => 'SavCalendar', 'suite' => 'savoffice', 'cat' => 'work', 'level' => 2, 'account' => 'required', 'offline' => true, 'play' => '',
+        'name' => 'SavCalendar', 'suite' => 'savoffice', 'cat' => 'work', 'level' => 3, 'account' => 'required', 'offline' => true, 'play' => '',
         'url' => '/savcalendar/', 'source' => 'savcalendar', 'privacy' => 'privacy.html', 'langs' => $two, 'shots' => 2, 'tablet' => 2, 'desk' => 2,
         'it' => ['Il tuo tempo, in un calendario.',
             'Un calendario libero con giorno, settimana, mese e agenda, più calendari, ripetizioni e fusi orari. Ha lo stesso account di SavSchedules: le date scelte e i posti prenotati compaiono da soli, e dal calendario nasce un sondaggio. Fa parte di SavOffice: si vede anche in Google, Outlook e Apple, e porta qui i loro calendari.',
@@ -106,7 +106,7 @@ return [
             ['Draw, drag and stretch events; repetitions with exceptions', 'A week of your own: first day and days shown', 'Private link for Google Calendar, Outlook and Apple; subscriptions to .ics calendars', '.savcal, .ics and CSV files; planned newsletters of SavNewsletters']],
     ],
     'savtasks' => [
-        'name' => 'SavTasks', 'suite' => 'savoffice', 'cat' => 'work', 'level' => 2, 'account' => 'required', 'offline' => true, 'play' => '',
+        'name' => 'SavTasks', 'suite' => 'savoffice', 'cat' => 'work', 'level' => 3, 'account' => 'required', 'offline' => true, 'play' => '',
         'url' => '/savtasks/', 'source' => 'savtasks', 'privacy' => 'privacy.html', 'langs' => $two, 'shots' => 2, 'tablet' => 2, 'desk' => 2,
         'it' => ['Tutto da fare, in un posto solo.',
             'Attività, liste e bacheche kanban in un’unica app, con scadenze, promemoria e ripetizioni. Ha lo stesso account di SavSchedules e SavCalendar: le attività con scadenza compaiono nel calendario, un’attività può diventare un evento o un sondaggio, e i sondaggi da decidere arrivano qui. Fa parte di SavOffice.',
@@ -116,7 +116,7 @@ return [
             ['Today, upcoming, starred; due days with a time, repetitions, priorities, labels and subtasks', 'Any list becomes a board: columns of your own and cards to drag, with a finger too', 'Quick add that understands “tomorrow 3pm !high #work”; reminders by email and in the browser', 'Time tracking: a timer on every task, hours and amounts by project or client, reports as CSV or in SavSpreadsheets', '.savtas, CSV and Markdown files; together with SavCalendar and SavSchedules']],
     ],
     'savforms' => [
-        'name' => 'SavForms', 'suite' => 'savoffice', 'cat' => 'work', 'level' => 2, 'account' => 'required', 'offline' => false, 'play' => '',
+        'name' => 'SavForms', 'suite' => 'savoffice', 'cat' => 'work', 'level' => 3, 'account' => 'required', 'offline' => false, 'play' => '',
         'url' => '/savforms/', 'source' => 'savforms', 'privacy' => 'privacy.html', 'langs' => $two, 'shots' => 2, 'tablet' => 2, 'desk' => 2,
         'it' => ['Chiedi di tutto, vedi ogni risposta.',
             'Moduli, sondaggi e quiz liberi e aperti, un’alternativa a Google Moduli, Microsoft Forms e LimeSurvey. Si condividono con un link e per rispondere non serve un account; ogni domanda ha il suo grafico, le risposte si leggono una per una o si scaricano in CSV. Se un modulo ha una scadenza, compare in SavCalendar e il modulo si chiude da solo. Ha lo stesso account di SavSchedules, SavCalendar e SavTasks e fa parte di SavOffice.',
@@ -126,7 +126,7 @@ return [
             ['Fourteen kinds of questions: texts, choices, scales, stars, grids, rankings, numbers and dates, on several pages', 'One answer per person, answers that can be changed, a limit of answers, opening and deadline', 'A chart for every question, the answers one by one, CSV; quizzes with points', 'Colours and fonts of your own; .savfor files; the deadline in SavCalendar']],
     ],
     'savwhiteboard' => [
-        'name' => 'SavWhiteboard', 'suite' => 'savoffice', 'cat' => 'work', 'level' => 2, 'account' => 'required', 'offline' => true, 'play' => '',
+        'name' => 'SavWhiteboard', 'suite' => 'savoffice', 'cat' => 'work', 'level' => 3, 'account' => 'required', 'offline' => true, 'play' => '',
         'url' => '/savwhiteboard/', 'source' => 'savwhiteboard', 'privacy' => 'privacy.html', 'langs' => $two, 'shots' => 2, 'tablet' => 2, 'desk' => 2,
         'it' => ['Una lavagna senza bordi.',
             'Una lavagna libera che cresce in ogni direzione mentre lavori: scrivi a mano o digita, disegna, attacca foglietti e immagini. Sotto, una filigrana di puntini, quadretti o righe su qualsiasi colore, anche nera come una lavagna di scuola. Ha lo stesso account di SavSchedules e SavCalendar e fa parte di SavOffice.',
@@ -136,7 +136,7 @@ return [
             ['Pressure-sensitive pen, pencil, highlighter, eraser and laser pointer', 'Typed text, sticky notes, shapes, arrows and pictures to move and resize', 'Two fingers to move and zoom; with a stylus the palm does not draw', '.savwhi, PNG, SVG and PDF files']],
     ],
     'savdiagrams' => [
-        'name' => 'SavDiagrams', 'suite' => 'savoffice', 'cat' => 'work', 'level' => 2, 'account' => 'required', 'offline' => true, 'play' => '',
+        'name' => 'SavDiagrams', 'suite' => 'savoffice', 'cat' => 'work', 'level' => 3, 'account' => 'required', 'offline' => true, 'play' => '',
         'url' => '/savdiagrams/', 'source' => 'savdiagrams', 'privacy' => 'privacy.html', 'langs' => $two, 'shots' => 2, 'tablet' => 2, 'desk' => 2,
         'it' => ['Le idee in ordine, a colpo d’occhio.',
             'Diagrammi di flusso, organigrammi, mappe mentali e schemi semplici, liberi e aperti: un’alternativa a diagrams.net, Lucidchart e Visio. Le forme si allineano alla griglia e alle altre forme, i connettori restano attaccati quando le sposti, e organigrammi e mappe mentali si dispongono da soli. Uno schizzo di SavWhiteboard diventa un diagramma, e un diagramma entra in SavDocuments e SavPresentations. Ha lo stesso account di SavSchedules, SavCalendar e SavWhiteboard e fa parte di SavOffice.',
@@ -146,7 +146,7 @@ return [
             ['Eleven shapes with text and styles: rectangles, diamonds, ellipses, cylinders, documents, notes, people and clouds', 'Straight, elbow and curved connectors that follow the shapes, with heads and labels', 'Grid, alignment guides, align and distribute, groups, layers; automatic layout of trees', '.savdia, PNG, SVG and PDF files; diagrams.net .drawio files open too']],
     ],
     'savnotes' => [
-        'name' => 'SavNotes', 'suite' => 'savoffice', 'cat' => 'work', 'level' => 2, 'account' => 'required', 'offline' => true, 'play' => '',
+        'name' => 'SavNotes', 'suite' => 'savoffice', 'cat' => 'work', 'level' => 3, 'account' => 'required', 'offline' => true, 'play' => '',
         'url' => '/savnotes/', 'source' => 'savnotes', 'privacy' => 'privacy.html', 'langs' => $two, 'shots' => 2, 'tablet' => 2, 'desk' => 2,
         'it' => ['I tuoi quaderni, a mano o a tastiera.',
             'Quaderni digitali divisi in fogli veri, di formato fisso: a quadretti, a righe, con il margine, appunti Cornell o puntini, del colore che preferisci. Scrivi a mano con penna, matita, evidenziatore, forme e immagini, oppure digita come in un documento, con titoli, elenchi e liste di controllo che si appoggiano sulle righe. Ha lo stesso account di SavSchedules e SavCalendar e fa parte di SavOffice.',
@@ -156,7 +156,7 @@ return [
             ['One notebook for each subject, with a cover; inside, sheets to add, move and reorder', 'Free writing: pressure-sensitive pen, pencil, highlighter, eraser, shapes and pictures', 'Digital document: titles, bold, colours, lists and checklists; the text goes on to the next sheet', 'From a phone or tablet, scan a photo or a document: straightened, in colour or black and white', '.savnot files, print and PDF, PNG of a sheet']],
     ],
     'savpresentations' => [
-        'name' => 'SavPresentations', 'suite' => 'savoffice', 'cat' => 'work', 'level' => 2, 'account' => 'required', 'offline' => true, 'play' => '',
+        'name' => 'SavPresentations', 'suite' => 'savoffice', 'cat' => 'work', 'level' => 3, 'account' => 'required', 'offline' => true, 'play' => '',
         'url' => '/savpresentations/', 'source' => 'savpresentations', 'privacy' => 'privacy.php', 'langs' => $two, 'shots' => 2, 'tablet' => 2, 'desk' => 2,
         'it' => ['Presentazioni, senza il peso.',
             'Un’alternativa aperta a Google Slides e PowerPoint Online: si apre subito, ha temi già belli e si lavora in più persone sulla stessa slide. Le presentazioni restano private, con link o con chi scegli tu, e si scaricano in PDF, PowerPoint e OpenDocument. Fa parte di SavOffice.',
@@ -166,7 +166,7 @@ return [
             ['Themes and templates, from plain to bold, in 16:9, A4, A3 and other formats', 'Live editing together, comments and personal notes', 'Charts, tables, icons and a search for free pictures and videos', 'Permissions for each person and single-use links']],
     ],
     'savmail' => [
-        'name' => 'SavMail', 'suite' => 'savoffice', 'cat' => 'work', 'level' => 2, 'account' => 'required', 'offline' => false, 'play' => '',
+        'name' => 'SavMail', 'suite' => 'savoffice', 'cat' => 'work', 'level' => 3, 'account' => 'required', 'offline' => false, 'play' => '',
         'url' => '/savmail/', 'source' => 'savmail', 'privacy' => 'privacy.html', 'langs' => $two, 'shots' => 2, 'tablet' => 2, 'desk' => 2,
         'it' => ['Tutta la tua posta, in un posto solo.',
             'Gli indirizzi email di qualsiasi provider, Gmail, Outlook, Yahoo, iCloud, Aruba, Libero o qualsiasi casella IMAP, in un’unica app: ogni indirizzo con le sue cartelle, e le cartelle di tutti insieme. Leggi, rispondi e inoltri con gli allegati; le bozze restano nella casella stessa. Le password delle caselle sono cifrate sui tuoi dispositivi. Ha lo stesso account delle altre app di SavOffice.',
@@ -176,7 +176,7 @@ return [
             ['Up to 10 addresses from any provider, Microsoft sign-in too', 'The inbox of every address together, drafts, sent, archive, spam and trash', 'Reply, reply all and forward, with attachments, a name and a signature for each address', 'Passwords encrypted on your devices, with a recovery code']],
     ],
     'savphotos' => [
-        'name' => 'SavPhotos', 'suite' => 'savoffice', 'cat' => 'work', 'level' => 2, 'account' => 'required', 'offline' => false, 'play' => '', 'invite' => true,
+        'name' => 'SavPhotos', 'suite' => 'savoffice', 'cat' => 'work', 'level' => 3, 'account' => 'required', 'offline' => false, 'play' => '', 'invite' => true,
         'url' => '/savphotos/', 'source' => 'savphotos', 'privacy' => 'privacy.html', 'langs' => $two, 'shots' => 2, 'tablet' => 2, 'desk' => 2,
         'it' => ['Le tue foto e i tuoi video, giorno per giorno.',
             'Le foto e i video di SavDrive in una galleria ordinata per giorno: il backup del telefono o del computer salta i doppioni e tiene la data di scatto, un visore a tutto schermo li mostra uno dopo l’altro, e gli album si condividono con un link. Usa l’account e lo spazio di SavDrive. Fa parte di SavOffice.',
@@ -186,7 +186,7 @@ return [
             ['Backup of photos and videos, whole folders too, which become albums', 'Gallery by day, favourites, videos and search', 'Albums with a cover, a link to share them and a ZIP download', 'In the space of SavDrive, no other account']],
     ],
     'savpodcasts' => [
-        'name' => 'SavPodcasts', 'suite' => 'savoffice', 'cat' => 'work', 'level' => 2, 'account' => 'required', 'offline' => false, 'play' => '',
+        'name' => 'SavPodcasts', 'suite' => 'savoffice', 'cat' => 'work', 'level' => 3, 'account' => 'required', 'offline' => false, 'play' => '',
         'url' => '/savpodcasts/', 'source' => 'savpodcasts', 'privacy' => 'privacy.html', 'langs' => $two, 'shots' => 2, 'tablet' => 2, 'desk' => 2,
         'it' => ['I tuoi podcast, dai loro feed.',
             'Un lettore di podcast libero: i podcast arrivano dai loro feed RSS pubblici, trovati in cataloghi aperti o aggiunti con l’indirizzo del feed, mai dalle grandi piattaforme. I nuovi episodi in un’unica lista, una coda nel tuo ordine, gli episodi preferiti e la cronologia; il punto di ascolto ti segue su ogni dispositivo. Ha lo stesso account delle altre app di SavOffice.',
@@ -196,7 +196,7 @@ return [
             ['Search in open catalogues, or a podcast added by its RSS feed', 'New episodes, queue, favourites and history', 'Where you stopped, on every device', 'Speed, skips back and forward, a sleep timer and subscriptions in OPML']],
     ],
     'savsplits' => [
-        'name' => 'SavSplits', 'suite' => 'savoffice', 'cat' => 'work', 'level' => 2, 'account' => 'optional', 'offline' => true, 'play' => '',
+        'name' => 'SavSplits', 'suite' => 'savoffice', 'cat' => 'work', 'level' => 3, 'account' => 'optional', 'offline' => true, 'play' => '',
         'url' => '/savsplits/', 'source' => 'savsplits', 'privacy' => 'privacy.html', 'langs' => $two, 'shots' => 2, 'tablet' => 2, 'desk' => 2,
         'it' => ['Spese condivise, senza far conti.',
             'Viaggi, coinquilini, coppie, associazioni e condomini: scrivi chi ha pagato e per chi, SavSplits calcola i saldi e il minor numero di pagamenti per pareggiare. Gli altri entrano con un link, senza account. Ha lo stesso account delle altre app di SavOffice.',
@@ -206,7 +206,7 @@ return [
             ['Equally, by shares, by percentages, by amounts or by thousandths', 'Balances and payments to settle up, marked as done with one press', 'A link to look or to add expenses, no account needed', 'Any currency with ECB rates, repeated expenses, .savspl and CSV files']],
     ],
     'savcontacts' => [
-        'name' => 'SavContacts', 'suite' => 'savoffice', 'cat' => 'work', 'level' => 2, 'account' => 'required', 'offline' => true, 'play' => '',
+        'name' => 'SavContacts', 'suite' => 'savoffice', 'cat' => 'work', 'level' => 3, 'account' => 'required', 'offline' => true, 'play' => '',
         'url' => '/savcontacts/', 'source' => 'savcontacts', 'privacy' => 'privacy.html', 'langs' => $two, 'shots' => 2, 'tablet' => 2, 'desk' => 2,
         'it' => ['I tuoi contatti, in ordine e tuoi.',
             'Email, telefoni, indirizzi e compleanni delle persone che conosci, in gruppi e senza doppioni. Entrano ed escono come vCard e CSV di Google e Outlook, e le altre app di SavOffice li trovano: SavMail suggerisce i destinatari, SavCalendar ricorda i compleanni. Ha lo stesso account delle altre app di SavOffice.',
@@ -216,7 +216,7 @@ return [
             ['As many emails, phones and addresses as needed, with their labels', 'Groups, favourites, quick search, sorting by first or last name', 'Duplicates found by name, email or number and merged with one press', 'vCard 3.0 and 4.0, CSV of Google and Outlook, .savcon files']],
     ],
     'savreads' => [
-        'name' => 'SavReads', 'suite' => 'savoffice', 'cat' => 'work', 'level' => 2, 'account' => 'required', 'offline' => true, 'play' => '',
+        'name' => 'SavReads', 'suite' => 'savoffice', 'cat' => 'work', 'level' => 3, 'account' => 'required', 'offline' => true, 'play' => '',
         'url' => '/savreads/', 'source' => 'savreads', 'privacy' => 'privacy.html', 'langs' => $two, 'shots' => 2, 'tablet' => 2, 'desk' => 2,
         'it' => ['Leggi dopo, in pace.',
             'Un’alternativa libera a Pocket e Instapaper, con un lettore di feed: salvi un articolo dal suo indirizzo, da un bookmarklet o dal menu Condividi del telefono, e lo leggi pulito, senza pubblicità né tracker, con il carattere, la dimensione e i colori che preferisci. Evidenziazioni con note, tag, preferiti, archivio e ricerca nel testo; il punto di lettura ti segue su ogni dispositivo, anche offline. La lista di Pocket (chiuso nel 2025) e di Instapaper entra con i suoi tag. Ha lo stesso account delle altre app di SavOffice.',

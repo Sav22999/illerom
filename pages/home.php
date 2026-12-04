@@ -10,7 +10,7 @@ foreach ($projects as $s => $p) {
     $members = array_map(fn($x) => $x['name'], $suite);
     $words = fn(string $l) => implode(' ', array_map(fn($x) => $x[$l][0] . ' ' . implode(' ', $x[$l][2]), $suite));
     $home['savoffice'] = [
-        'name' => 'SavOffice', 'cat' => 'work', 'level' => 2, 'account' => 'required',
+        'name' => 'SavOffice', 'cat' => 'work', 'level' => 3, 'account' => 'required',
         'offline' => false, 'play' => '', // only some of the apps work offline: their own pages say which
         'url' => '/savoffice/' . ($lang === 'it' ? '?lang=it' : '?lang=en'), 'page' => '/savoffice/?lang=' . $lang, 'apps' => array_keys($suite),
         'it' => ['Un ufficio libero, aperto, tuo: ' . count($suite) . ' app che lavorano insieme.', 'File, foto, documenti, PDF, fogli di calcolo, libri, presentazioni, calendario, sondaggi, attività, moduli, lavagna, quaderni, posta, contatti, podcast, spese condivise e newsletter. ' . implode(' ', $members), [$words('it')]],
