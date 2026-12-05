@@ -1,7 +1,13 @@
 /** The version of SavCalendar (in the footer) and what changed in each one (the page #/changelog). Newest first. */
-export const VERSION = '1.5.0';
+export const VERSION = '1.5.1';
 
 export const CHANGES = [
+  {
+    v: '1.5.1', date: '2026-12-05', items: [
+      ['Fixed: in the agenda the month and the day of the week line up for every day, with one digit or two', 'Corretto: nell’agenda il mese e il giorno della settimana sono allineati per ogni giorno, con una cifra o due'],
+      ['Fixed: “Your week” opens whole inside the window already the first time', 'Corretto: «La tua settimana» si apre intera dentro la finestra già la prima volta'],
+    ],
+  },
   {
     v: '1.5.0', date: '2026-12-04', items: [
       ['Guests: invite anyone to an event by email, with or without an account; the invitation opens in their own calendar (Gmail, Outlook, Apple…) and on a page where they answer yes, maybe or no, with a note. You see the answers in the event, and they are told when it changes or is cancelled', 'Invitati: invita chiunque a un evento via email, con o senza account; l’invito si apre nel loro calendario (Gmail, Outlook, Apple…) e in una pagina dove rispondono sì, forse o no, con una nota. Vedi le risposte nell’evento, e vengono avvisati quando cambia o viene annullato'],

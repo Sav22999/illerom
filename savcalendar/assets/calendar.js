@@ -107,11 +107,8 @@ export async function calendarScreen(root, view = '', k = '') {
   /** Which day comes first and which days the week and month views show: a panel that stays open while it is used. */
   const daysBtn = h('sav-button', { slot: 'trigger', icon: 'calendar-range', label: t('week_days'), title: t('week_days'), appearance: 'ghost', size: 'sm', square: true });
   const daysMenu = h('sav-popover.daysp', { placement: 'bottom-end', heading: t('week_days'), 'sheet-on-mobile': true }, daysBtn);
-  daysMenu.addEventListener('sav-show', () => {
-    if (daysMenu.dataset.built) return;
-    daysMenu.dataset.built = 1;
-    daysMenu.append(weekPanel((x) => { forget(); refresh(true); if ('firstDay' in x) drawSide(); }));
-  });
+  // built at once, not on its first opening: the popover places itself from its size, and an empty one went past the edge
+  daysMenu.append(weekPanel((x) => { forget(); refresh(true); if ('firstDay' in x) drawSide(); }));
   const viewSel = segmented(t('view'), view, [['day', '=' + t('v_day'), t('v_day')], ['week', '=' + t('v_week'), t('v_week')], ['month', '=' + t('v_month'), t('v_month')], ['agenda', '=' + t('v_agenda'), t('v_agenda')]], (v) => go(`#/${v}/${k}`), { class: 'vsel' });
   const tray = h('div.tray', { hidden: true });
   // the title bar: the logo on the left, ⋮, the apps and the account on the right (always); between them the buttons each person
