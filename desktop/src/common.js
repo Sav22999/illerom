@@ -15,10 +15,10 @@ const lang = () => { const l = settings.get('lang'); return l === 'it' || l === 
 const W = {
   it: { settings: 'Impostazioni…', show: 'Mostra SavOffice', apps: 'App', none: 'Nessuna app installata', view: 'Vista', file: 'File', edit: 'Modifica', window: 'Finestra', help: 'Aiuto',
     site: 'SavOffice sul web', source: 'Codice sorgente', check: 'Controlla aggiornamenti', cut: 'Taglia', copy: 'Copia', paste: 'Incolla', all: 'Seleziona tutto', link: 'Copia link', openLink: 'Apri link nel browser',
-    image: 'Copia immagine', about: 'Informazioni su', quit: 'Esci da', hide: 'Nascondi', missing: '{app} non è installata', missing_t: 'Aprila da SavOffice per installarla di nuovo.', open_so: 'Apri SavOffice', ok: 'OK' },
+    image: 'Copia immagine', about: 'Informazioni su', quit: 'Esci da', hide: 'Nascondi', missing: '{app} non è installata', need_account: 'Accedi a SavOffice per aprire {app}', need_account_t: 'Le app si scaricano e si aprono solo dopo l’accesso: apri SavOffice e accedi.', missing_t: 'Aprila da SavOffice per installarla di nuovo.', open_so: 'Apri SavOffice', ok: 'OK' },
   en: { settings: 'Settings…', show: 'Show SavOffice', apps: 'Apps', none: 'No app installed', view: 'View', file: 'File', edit: 'Edit', window: 'Window', help: 'Help',
     site: 'SavOffice on the web', source: 'Source code', check: 'Check for updates', cut: 'Cut', copy: 'Copy', paste: 'Paste', all: 'Select all', link: 'Copy link', openLink: 'Open link in browser',
-    image: 'Copy image', about: 'About', quit: 'Quit', hide: 'Hide', missing: '{app} is not installed', missing_t: 'Open it from SavOffice to install it again.', open_so: 'Open SavOffice', ok: 'OK' },
+    image: 'Copy image', about: 'About', quit: 'Quit', hide: 'Hide', missing: '{app} is not installed', need_account: 'Sign in to SavOffice to open {app}', need_account_t: 'The apps are downloaded and opened only after signing in: open SavOffice and sign in.', missing_t: 'Open it from SavOffice to install it again.', open_so: 'Open SavOffice', ok: 'OK' },
 };
 const t = (k, v = {}) => W[lang()][k].replace(/\{(\w+)\}/g, (m, x) => v[x] ?? m);
 const nameOf = (slug) => catalog.find((a) => a.slug === slug)?.name || slug;
