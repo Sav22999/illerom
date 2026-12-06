@@ -10,6 +10,10 @@ The rules of the letters: each one is made either only of upright stems or only 
 Stems: at most 3 columns; each is whole, only its top half or only its bottom half (b, k and x of the sketch have both
 halves, apart). Lines: at most 3 (top, middle, bottom), all of one length. check() refuses anything else.
 
+The name itself: in Illerom Bars (not in Mono), the letters i l l e r o m one after the other, in any case, take the
+spacing of the wordmark (include/lib.php, wordmark()): the stems of "ill" as close as those of the m. A contextual
+kerning rule (kern, see NAME_KERN) does it, so "illerom" typed in the font is the mark.
+
 A variable font with one axis, LEAN: 0 = the bars stand upright, 100 = leaned as in the mark (the default).
 The lean shears each glyph around half the cap height, so the spacing stays the same at every value.
 Needs fontTools (pip install fonttools). Run: python3 tools/typeface.py
@@ -23,6 +27,7 @@ from fontTools.fontBuilder import FontBuilder
 from fontTools.pens.t2CharStringPen import T2CharStringPen
 from fontTools.pens.ttGlyphPen import TTGlyphPen
 from fontTools import varLib
+from fontTools.feaLib.builder import addOpenTypeFeaturesFromString
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 DATA = json.load(open(os.path.join(ROOT, "data", "typeface.json"), encoding="utf-8"))
@@ -34,6 +39,9 @@ SPACE = 50
 SHEAR = 0.5  # as matrix(1 0 .5 1) of the wordmark
 ACCENT = 15  # grave and acute: a small square above, before or after the middle
 CELL = 77  # Mono: the width of three columns; each glyph sits in the middle of it
+PITCH = 31  # stem to stem inside a letter (the m); in the wordmark the stems of "ill" keep it too
+# "illerom": i and the first l come closer, from one letter to the next (15 + GAP) to the pitch of the m
+NAME_KERN = (PITCH - (15 + GAP)) * UNIT
 
 
 def check(name, rects):
@@ -150,6 +158,15 @@ def master(lean, otf=False, mono=False):
     if mono:
         fb.font["OS/2"].panose.bFamilyType, fb.font["OS/2"].panose.bProportion = 2, 9  # Latin text, monospaced
     fb.setupPost(italicAngle=0, isFixedPitch=int(mono))
+    if not mono:
+        # the name: in "illerom" the stems of "ill" stand as in the wordmark (Mono keeps every letter in its cell)
+        addOpenTypeFeaturesFromString(fb.font, f"""
+languagesystem DFLT dflt;
+languagesystem latn dflt;
+feature kern {{
+    pos i' {NAME_KERN} l' {NAME_KERN} l e r o m;
+}} kern;
+""")
     return fb.font
 
 

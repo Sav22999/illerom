@@ -43,7 +43,16 @@ $shot = function (string $slug, string $file): string {
 require __DIR__ . '/data.php'; // the apps: colours, what sets each apart, files, how they work together
 $app = (string)($_GET['app'] ?? '');
 if (!isset($apps[$app])) $app = '';
-$pageUrl = 'https://www.illerom.eu/savoffice/' . ($app ? "$app/" : '');
+$status = !$app && ($_GET['page'] ?? '') === 'status'; // /savoffice/status/ (status/index.php): the service status of the suite (status.php)
+$logos = !$app && !$status && ($_GET['page'] ?? '') === 'logos'; // /savoffice/logos/ (logos/index.php): the name and logos of the suite and of its apps (logos.php)
+$sub = $app !== '' || $status || $logos; // a page inside the suite: the links of the header lead back to the page of the suite
+$pageUrl = 'https://www.illerom.eu/savoffice/' . ($app ? "$app/" : ($status ? 'status/' : ($logos ? 'logos/' : '')));
+if ($status) {
+    // what /api/status/ checks for the apps of the suite (the same list as the status page of Illerom)
+    require_once dirname(__DIR__) . '/include/lib.php';
+    require_once dirname(__DIR__) . '/include/services.php';
+    $stList = array_values(array_filter(services($projects, require dirname(__DIR__) . '/data/services.php', $site), fn($s) => isset($apps[$s['project']])));
+}
 $name = fn(string $slug): string => '<span class="sav">Sav</span>' . $h(substr($projects[$slug]['name'], 3));
 $ico = fn(string $slug, int $size = 48): string => '<img src="/' . $slug . '/icons/favicon.svg" alt="" width="' . $size . '" height="' . $size . '">';
 /** The status bar of the phone frame (the time, signal, wi-fi, battery), as on a real phone: the collage, the cards and the page of an app. */
@@ -53,7 +62,13 @@ $statusBar = '<span class="sb" aria-hidden="true"><span>9:41</span><svg viewBox=
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
-<?php if ($app): $pa = $projects[$app][$lang]; ?>
+<?php if ($status): ?>
+    <title><?= $L('Stato dei servizi', 'Service status') ?> — SavOffice</title>
+    <meta name="description" content="<?= $L("Lo stato in tempo reale di SavOffice: le $n app, i loro database, le email e l’account che condividono, controllati ogni minuto.", "Live status of SavOffice: the $n apps, their databases, their emails and the account they share, checked every minute.") ?>">
+<?php elseif ($logos): ?>
+    <title><?= $L('Uso del nome e dei loghi', 'Using the name and logos') ?> — SavOffice</title>
+    <meta name="description" content="<?= $L("Come usare il nome e i loghi di SavOffice e delle sue $n app: versioni, colori, carattere, dimensioni, contrasto, usi corretti e sbagliati, e i file da scaricare.", "How to use the name and logos of SavOffice and its $n apps: versions, colours, typeface, size, contrast, correct and wrong uses, and the files to download.") ?>">
+<?php elseif ($app): $pa = $projects[$app][$lang]; ?>
     <title><?= $h($projects[$app]['name']) ?> — SavOffice</title>
     <meta name="description" content="<?= $h($pa[0] . ' ' . $pa[1]) ?>">
 <?php else: ?>
@@ -73,7 +88,7 @@ $statusBar = '<span class="sb" aria-hidden="true"><span>9:41</span><svg viewBox=
     <!-- the picture of a shared link: 1200 × 630, one per language (tools/og.sh): the mark, the words of the hero and the icons of the apps -->
     <meta property="og:type" content="website">
     <meta property="og:site_name" content="Illerom">
-    <meta property="og:title" content="<?= $app ? $h($projects[$app]['name']) . ' · SavOffice' : 'SavOffice' ?>">
+    <meta property="og:title" content="<?= $app ? $h($projects[$app]['name']) . ' · SavOffice' : ($status ? $L('Stato dei servizi', 'Service status') . ' · SavOffice' : ($logos ? $L('Nome e loghi', 'Name and logos') . ' · SavOffice' : 'SavOffice')) ?>">
     <meta property="og:description" content="<?= $L('Un ufficio libero, aperto, tuo: ' . $n . ' app gratuite e open source che lavorano insieme.', 'A free, open office of your own: ' . $n . ' free, open-source apps that work together.') ?>">
     <meta property="og:url" content="<?= $pageUrl ?>?lang=<?= $lang ?>">
     <meta property="og:image" content="https://www.illerom.eu/savoffice/og-<?= $lang ?>.png?v=<?= @filemtime(__DIR__ . "/og-$lang.png") ?>">
@@ -97,7 +112,15 @@ $appLd = function (string $s) use ($projects, $lang, $site, $person, $files): ar
     return $x;
 };
 $ldOrder = array_values(array_unique(array_merge(['savdocuments', 'savspreadsheets', 'savpresentations'], array_keys($apps)))); // the three main apps first, as on the page
-$graph = $app
+$graph = $logos
+    ? [['@type' => 'WebPage', 'url' => "$site/savoffice/logos/?lang=$lang", 'name' => ($it ? 'Uso del nome e dei loghi' : 'Using the name and logos') . ' — SavOffice', 'inLanguage' => $lang]]
+    : ($status
+    ? [['@type' => 'WebPage', 'url' => "$site/savoffice/status/?lang=$lang", 'name' => ($it ? 'Stato dei servizi' : 'Service status') . ' — SavOffice', 'inLanguage' => $lang,
+        'isPartOf' => ['@type' => 'WebSite', '@id' => "$site/#website", 'name' => 'Illerom', 'url' => "$site/"]], ['@type' => 'BreadcrumbList', 'itemListElement' => [
+        ['@type' => 'ListItem', 'position' => 1, 'name' => 'Illerom', 'item' => "$site/$lang/"],
+        ['@type' => 'ListItem', 'position' => 2, 'name' => 'SavOffice', 'item' => "$site/savoffice/?lang=$lang"],
+        ['@type' => 'ListItem', 'position' => 3, 'name' => $it ? 'Stato dei servizi' : 'Service status', 'item' => "$site/savoffice/status/?lang=$lang"]]]]
+    : ($app
     ? [$appLd($app), ['@type' => 'BreadcrumbList', 'itemListElement' => [
         ['@type' => 'ListItem', 'position' => 1, 'name' => 'Illerom', 'item' => "$site/$lang/"],
         ['@type' => 'ListItem', 'position' => 2, 'name' => 'SavOffice', 'item' => "$site/savoffice/?lang=$lang"],
@@ -105,7 +128,7 @@ $graph = $app
     : [['@type' => 'CollectionPage', 'url' => "$site/savoffice/?lang=$lang", 'name' => 'SavOffice', 'inLanguage' => $lang, 'isPartOf' => ['@type' => 'WebSite', '@id' => "$site/#website", 'name' => 'Illerom', 'url' => "$site/"],
         'description' => $it ? "SavOffice: $n app gratuite e open source che lavorano insieme, con un solo account e i dati nell’Unione europea." : "SavOffice: $n free, open-source apps that work together, with one account and the data in the European Union.",
         'primaryImageOfPage' => "$site/savoffice/og-$lang.png", 'author' => $person,
-        'mainEntity' => ['@type' => 'ItemList', 'name' => 'SavOffice', 'numberOfItems' => $n, 'itemListElement' => array_map(fn($i, $s) => ['@type' => 'ListItem', 'position' => $i + 1, 'item' => $appLd($s)], array_keys($ldOrder), $ldOrder)]]];
+        'mainEntity' => ['@type' => 'ItemList', 'name' => 'SavOffice', 'numberOfItems' => $n, 'itemListElement' => array_map(fn($i, $s) => ['@type' => 'ListItem', 'position' => $i + 1, 'item' => $appLd($s)], array_keys($ldOrder), $ldOrder)]]]));
 ?>
     <script type="application/ld+json"><?= json_encode(['@context' => 'https://schema.org', '@graph' => $graph], JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_HEX_TAG) ?></script>
     <!-- SavComponents (the same copy as Illerom): sav-image enlarges the screenshots -->
@@ -113,6 +136,12 @@ $graph = $app
     <link rel="stylesheet" href="<?= $v('sav.css') ?>">
     <script src="<?= $v('sav.js') ?>" defer></script>
     <script src="/savoffice/page.js?v=<?= @filemtime(__DIR__ . '/page.js') ?>" defer></script>
+<?php if ($logos): ?>
+    <link rel="stylesheet" href="/savoffice/logos.css?v=<?= @filemtime(__DIR__ . '/logos.css') ?>">
+<?php endif; ?>
+<?php if ($status): ?>
+    <script src="/savoffice/status.js?v=<?= @filemtime(__DIR__ . '/status.js') ?>" defer></script>
+<?php endif; ?>
     <style>
         @font-face { font-family: Inter; src: url('/assets/fonts/inter-latin-wght-normal.woff2') format('woff2'); font-weight: 100 900; font-display: swap; unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+2000-206F, U+20AC, U+2122, U+2190-2199, U+2212, U+2215; }
         @font-face { font-family: Inter; src: url('/assets/fonts/inter-latin-ext-wght-normal.woff2') format('woff2'); font-weight: 100 900; font-display: swap; unicode-range: U+0100-024F, U+1E00-1EFF, U+20A0-20AB, U+20AD-20CF, U+2C60-2C7F, U+A720-A7FF; }
@@ -450,24 +479,85 @@ $graph = $app
         .desk-os > .desk-more { margin-top: .5rem; font-size: .82rem; }
         .desk-more a { color: var(--muted); } .desk-more a:hover { color: var(--text); }
         @media (max-width: 640px) { section.desk { grid-template-columns: minmax(0, 1fr); } .desk-icon { width: 76px; } }
+        /* the service status (status.php, status.js): a dot and a word for each check; green works, amber slow, red does not work */
+        .sthero { padding: clamp(2.5rem, 6vw, 4.5rem) 0 1.6rem; max-width: 50rem; margin-left: max(1.25rem, calc((100% - 74rem) / 2)); }
+        .sthero h1 { font-size: clamp(2.2rem, 5vw, 3.6rem); }
+        .sthero .lead { margin-bottom: 0; }
+        .stpage { --st: #8b8b96; padding-bottom: clamp(3rem, 7vw, 5rem); }
+        .stpage [data-status="up"] { --st: #13a079; } .stpage [data-status="degraded"] { --st: #d08a00; } .stpage [data-status="down"] { --st: #d63a3a; }
+        .stsum { display: flex; align-items: center; gap: 1.1rem; padding: 1.4rem 1.6rem; border-radius: var(--r); background: color-mix(in oklab, var(--st) 10%, var(--card)); border: 1px solid color-mix(in oklab, var(--st) 35%, var(--line)); transition: background .3s, border-color .3s; }
+        .stsum h2 { font-size: clamp(1.25rem, 2.4vw, 1.6rem); margin: 0; letter-spacing: -.03em; }
+        .stsum p { margin: .1rem 0 0; color: var(--muted); font-size: .92rem; }
+        .stsum > div { flex: 1; min-width: 0; }
+        .pulse { position: relative; flex: none; width: 2.6rem; height: 2.6rem; border-radius: 50%; background: color-mix(in oklab, var(--st) 18%, transparent); display: grid; place-items: center; }
+        .pulse i { width: 1rem; height: 1rem; border-radius: 50%; background: var(--st); }
+        .stsum[data-status="up"] .pulse::after, .stsum[data-status="unknown"] .pulse::after { content: ""; position: absolute; inset: 0; border-radius: 50%; border: 2px solid var(--st); animation: stp 2s ease-out infinite; }
+        @keyframes stp { from { transform: scale(.55); opacity: .9; } to { transform: scale(1.25); opacity: 0; } }
+        @media (prefers-reduced-motion: reduce) { .pulse::after { animation: none !important; display: none; } }
+        .sth { font-size: clamp(1.3rem, 2.4vw, 1.7rem) !important; letter-spacing: -.03em; margin: 0 0 .2rem !important; }
+        .sts { color: var(--muted); margin: 0 0 1rem; } .sts.small { font-size: .88rem; margin-top: 1rem; }
+        .dot { flex: none; width: .65rem; height: .65rem; border-radius: 50%; background: var(--st); box-shadow: 0 0 0 3px color-mix(in oklab, var(--st) 20%, transparent); }
+        .stl { flex: none; font-size: .78rem; font-weight: 700; padding: .2rem .6rem; border-radius: 99px; color: color-mix(in oklab, var(--st) 80%, var(--text)); background: color-mix(in oklab, var(--st) 13%, transparent); white-space: nowrap; }
+        .stchk { display: flex; align-items: center; gap: .75rem; min-width: 0; }
+        .stchk .stn { flex: 1; min-width: 0; font-size: .93rem; }
+        .stchk .std { color: var(--muted); font-size: .8rem; text-align: right; font-variant-numeric: tabular-nums; }
+        .stbase { margin-top: clamp(2rem, 4vw, 2.8rem); }
+        .stbase ul { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .7rem; }
+        .stbase li { padding: 1rem 1.1rem; border-radius: 18px; background: var(--card); border: 1px solid var(--line); }
+        .stbase li { flex-wrap: wrap; align-items: flex-start; } .stbase li .dot { margin-top: .45rem; } .stbase li .stl { margin-top: .1rem; }
+        .stbase li .std { order: 5; flex-basis: 100%; text-align: left; padding-left: 1.4rem; } .stbase li .std:empty { display: none; }
+        .stbase .stn b { display: block; font-size: .98rem; } .stbase .stn small { display: block; color: var(--muted); font-size: .84rem; line-height: 1.35; }
+        .stbar { display: flex; align-items: end; justify-content: space-between; gap: 1rem; flex-wrap: wrap; margin: clamp(2.2rem, 4vw, 3rem) 0 1rem; }
+        .stfilter { display: inline-flex; padding: .25rem; border-radius: 12px; background: var(--bg2); border: 1px solid var(--line); }
+        .stfilter button { font: inherit; font-size: .86rem; font-weight: 600; color: var(--muted); background: none; border: 0; padding: .4rem .85rem; border-radius: 9px; cursor: pointer; display: inline-flex; align-items: center; gap: .4rem; }
+        .stfilter button[aria-pressed="true"] { background: var(--card); color: var(--text); box-shadow: 0 1px 3px rgb(0 0 0 / .1); }
+        .stbad { min-width: 1.3rem; padding: 0 .35rem; border-radius: 99px; background: var(--line); font-size: .75rem; text-align: center; }
+        .stbad.on { background: #d63a3a; color: #fff; }
+        .stapps { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: .8rem; align-items: start; }
+        .stapp { border-radius: 20px; background: var(--card); border: 1px solid var(--line); overflow: hidden; position: relative; scroll-margin-top: 5.5rem; }
+        .stapp::before { content: ""; position: absolute; inset: 0 0 auto; height: 3px; background: var(--c); opacity: .85; }
+        .stapp[data-status="down"], .stapp[data-status="degraded"] { border-color: color-mix(in oklab, var(--st) 45%, var(--line)); }
+        .stapp:target { box-shadow: 0 0 0 3px color-mix(in oklab, var(--c) 45%, transparent); }
+        .stapp[hidden] { display: none; }
+        .stapp summary { display: flex; align-items: center; gap: .75rem; padding: 1rem 1.05rem; cursor: pointer; list-style: none; }
+        .stapp summary::-webkit-details-marker { display: none; }
+        .stapp summary img { flex: none; width: 40px; height: 40px; }
+        .stname { flex: 1; min-width: 0; line-height: 1.25; } .stname b { display: block; font-size: 1.02rem; letter-spacing: -.01em; } .stname small { display: block; color: var(--muted); font-size: .82rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+        .stapp .chev { flex: none; width: 18px; height: 18px; color: var(--muted); transition: transform .2s; }
+        .stapp[open] .chev { transform: rotate(180deg); }
+        .stapp ul { list-style: none; margin: 0; padding: .2rem 1.05rem .4rem; border-top: 1px solid var(--line); }
+        .stapp li { padding: .6rem 0; flex-wrap: wrap; } .stapp li + li { border-top: 1px dashed var(--line); }
+        .stapp li .std { order: 5; flex-basis: 100%; text-align: left; padding-left: 1.4rem; margin-top: -.15rem; }
+        .stapp li .std:empty { display: none; }
+        .stgo { display: flex; gap: 1rem; margin: 0; padding: .7rem 1.05rem .95rem; font-size: .86rem; font-weight: 650; }
+        .stgo a { color: var(--c); filter: brightness(1.05); text-decoration: none; } .stgo a:hover { text-decoration: underline; }
+        .stgo a + a { color: var(--muted); filter: none; }
+        .stnone { padding: 2rem; text-align: center; color: var(--muted); border: 1px dashed var(--line); border-radius: 20px; }
+        .stapi { margin-top: clamp(2.5rem, 5vw, 3.5rem); padding: clamp(1.3rem, 3vw, 1.9rem); border-radius: var(--r); background: var(--bg2); border: 1px solid var(--line); }
+        .stapi ul { list-style: none; margin: 0; padding: 0; display: grid; gap: .5rem; }
+        .stapi li { display: flex; flex-wrap: wrap; align-items: center; gap: .3rem .8rem; }
+        .stapi code { font: .84rem/1.4 ui-monospace, SFMono-Regular, Menlo, monospace; padding: .3rem .55rem; border-radius: 8px; background: var(--card); border: 1px solid var(--line); overflow-wrap: anywhere; }
+        .stapi li span { color: var(--muted); font-size: .88rem; }
+        @media (max-width: 1000px) { .stapps { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+        @media (max-width: 640px) { .stapps, .stbase ul { grid-template-columns: minmax(0, 1fr); } .stsum { flex-wrap: wrap; padding: 1.1rem; } .stsum sav-button { width: 100%; } }
     </style>
 </head>
 <body>
-<a class="skip" href="#main"><?= $L('Vai alle app', 'Skip to the apps') ?></a>
+<a class="skip" href="#main"><?= $logos ? $L('Vai ai loghi', 'Skip to the logos') : ($status ? $L('Vai allo stato', 'Skip to the status') : $L('Vai alle app', 'Skip to the apps')) ?></a>
 <header class="top">
     <div class="wrap">
         <a class="brand" href="/savoffice/<?= $q !== '' ? '?lang=' . $lang : '' ?>"><img src="/savoffice/icons/favicon.svg" alt="" width="30" height="30"><span><span class="sav">Sav</span><b>Office</b></span></a>
         <nav aria-label="<?= $L('Pagina', 'Page') ?>">
-            <a class="sec" href="<?= $app ? '/savoffice/' . ($q !== '' ? '?lang=' . $lang : '') : '' ?>#apps"><?= $L('Le app', 'The apps') ?></a>
-            <a class="sec" href="<?= $app ? '/savoffice/' . ($q !== '' ? '?lang=' . $lang : '') : '' ?>#together"><?= $L('Insieme', 'Together') ?></a>
-            <a class="sec" href="<?= $app ? '/savoffice/' . ($q !== '' ? '?lang=' . $lang : '') : '' ?>#privacy">Privacy</a>
+            <a class="sec" href="<?= $sub ? '/savoffice/' . ($q !== '' ? '?lang=' . $lang : '') : '' ?>#apps"><?= $L('Le app', 'The apps') ?></a>
+            <a class="sec" href="<?= $sub ? '/savoffice/' . ($q !== '' ? '?lang=' . $lang : '') : '' ?>#together"><?= $L('Insieme', 'Together') ?></a>
+            <a class="sec" href="<?= $sub ? '/savoffice/' . ($q !== '' ? '?lang=' . $lang : '') : '' ?>#privacy">Privacy</a>
             <span class="lang"><a href="?lang=it" hreflang="it" <?= $it ? 'aria-current="true"' : '' ?>>IT</a><a href="?lang=en" hreflang="en" <?= $it ? '' : 'aria-current="true"' ?>>EN</a></span>
         </nav>
     </div>
 </header>
 
 <main id="main">
-<?php if ($app) { require __DIR__ . '/app.php'; } else { ?>
+<?php if ($logos) { require __DIR__ . '/logos.php'; } elseif ($status) { require __DIR__ . '/status.php'; } elseif ($app) { require __DIR__ . '/app.php'; } else { ?>
     <div class="wrap">
         <section class="hero">
             <div>
@@ -742,10 +832,11 @@ $graph = $app
 <footer>
     <div class="wrap">
         <a href="https://www.illerom.eu/<?= $lang ?>/">Illerom</a>
-        <a href="https://www.illerom.eu/<?= $lang ?>/status/"><?= $L('Stato dei servizi', 'Service status') ?></a>
+        <a href="/savoffice/status/<?= $q !== '' ? '?lang=' . $lang : '' ?>"<?= $status ? ' aria-current="page"' : '' ?>><?= $L('Stato dei servizi', 'Service status') ?></a>
+        <a href="/savoffice/logos/<?= $q !== '' ? '?lang=' . $lang : '' ?>"<?= $logos ? ' aria-current="page"' : '' ?>><?= $L('Loghi', 'Logos') ?></a>
         <a href="https://github.com/Sav22999/illerom"><?= $L('Codice', 'Code') ?></a>
         <a href="https://www.saveriomorelli.com/donate/" target="_blank" rel="noopener"><?= $L('Sostieni', 'Support') ?></a>
-        <?php if (!$app): // said once, on the page of the suite; not on the page of each app ?>
+        <?php if (!$sub): // said once, on the page of the suite; not on the page of each app ?>
         <span class="ai" title="<?= $L('Claude, di Anthropic', 'Claude, by Anthropic') ?>"><?= $L('Applicazioni realizzate con il supporto dell’intelligenza artificiale', 'Apps made with the support of artificial intelligence') ?></span>
         <?php endif; ?>
         <span><?= $L('Un progetto di', 'A project by') ?> <a href="https://www.saveriomorelli.com">Saverio Morelli</a></span>

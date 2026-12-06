@@ -20,7 +20,7 @@ On the server Apache needs `mod_rewrite` (see `.htaccess`).
 | `data/projects.php`                 | **The projects**: one entry each, with the Italian and English texts                                                    |
 | `data/strings.php`                  | Every other text, in both languages                                                                                     |
 | `data/site.php`                     | Addresses: repository, sources, contacts, the bigger projects                                                           |
-| `index.php`                         | The only entry point: `/it/`, `/en/`, `/<lang>/projects/<slug>/`, `/<lang>/about/`, `/<lang>/typeface/`, `/<lang>/privacy/`, `/sitemap.xml` |
+| `index.php`                         | The only entry point: `/it/`, `/en/`, `/<lang>/projects/<slug>/`, `/<lang>/about/`, `/<lang>/typeface/`, `/<lang>/privacy/`, `/<lang>/logos/`, `/sitemap.xml` |
 | `include/`, `pages/`                | Layout, project card and pages                                                                                          |
 | `assets/style.css`, `assets/app.js` | Palette and layout; theme, search and filters                                                                           |
 | `<slug>/`                           | The projects (Chess, FoodTrack…): independent of the portal                                                             |
