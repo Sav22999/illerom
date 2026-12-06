@@ -95,10 +95,10 @@ $css = "@font-face {\n  font-family: \"Illerom Bars\";\n  src: url(illerom-bars.
         <div class="actions">
             <sav-button href="<?= asset('fonts/illerom-bars.zip') ?>" download="illerom-bars.zip"><?= e($t['tf_zip']) ?></sav-button>
         </div>
-        <?php foreach (['illerom-bars' => 'Illerom Bars', 'illerom-bars-mono' => 'Illerom Bars Mono'] as $base => $family): ?>
+        <?php foreach (['illerom-bars' => 'Illerom Bars', 'illerom-bars-mono' => 'Illerom Bars Mono'] as $font => $family): ?>
             <h3 class="formats-h"><?= e($family) ?></h3>
             <ul class="formats">
-                <?php foreach ([["$base.otf", 'OTF', 'tf_otf'], ["$base-upright.otf", 'OTF', 'tf_otf_up'], ["$base.ttf", 'TTF', 'tf_ttf'], ["$base.woff", 'WOFF', 'tf_woff']] as [$f, $kind, $k]): ?>
+                <?php foreach ([["$font.otf", 'OTF', 'tf_otf'], ["$font-upright.otf", 'OTF', 'tf_otf_up'], ["$font.ttf", 'TTF', 'tf_ttf'], ["$font.woff", 'WOFF', 'tf_woff']] as [$f, $kind, $k]): ?>
                     <li><sav-button appearance="outline" size="sm" href="<?= asset("fonts/$f") ?>" download="<?= $f ?>"><b><?= $kind ?></b>
                             <?= e($t[$k]) ?><span slot="suffix" class="kb"><?= round(filesize(ROOT . "/assets/fonts/$f") / 1024, 1) ?> KB</span></sav-button></li>
                 <?php endforeach; ?>
