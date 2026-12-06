@@ -44,10 +44,10 @@ $stLink = fn(string $slug): string => '/savoffice/' . $slug . '/' . ($q !== '' ?
             <h2 class="sth"><?= $L('Le fondamenta', 'The foundations') ?></h2>
             <p class="sts"><?= $L('Quello che tutte le app usano insieme.', 'What all the apps use together.') ?></p>
             <ul>
-                <?php foreach ($base as [$id, $url, $title, $sub]): ?>
+                <?php foreach ($base as [$id, $url, $title, $note]): ?>
                     <li class="stchk" data-id="<?= $id ?>" data-status="unknown"<?= $url ? ' data-url="' . $h($url) . '"' : '' ?>>
                         <i class="dot" aria-hidden="true"></i>
-                        <span class="stn"><b><?= $title ?></b><small><?= $sub ?></small></span>
+                        <span class="stn"><b><?= $title ?></b><small><?= $note ?></small></span>
                         <span class="std"></span><b class="stl"><?= $S('st_unknown') ?></b>
                     </li>
                 <?php endforeach; ?>
