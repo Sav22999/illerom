@@ -53,7 +53,7 @@ $spell = [
         <?php readfile(dirname(__DIR__) . "/assets/brand/savoffice-sheet-$lang.html"); // versions, colours, typeface, size, contrast, accessibility, correct and wrong uses ?>
 
         <h2 class="lgbig" id="apps-logos"><?= $L('Le app', 'The apps') ?></h2>
-        <p><?= $L("Ogni app di SavOffice ha la sua icona, con le stesse regole del logo di SavOffice: niente modifiche, contrasto di almeno 3:1, spazio libero intorno. Le icone si scaricano in PNG da 512 pixel, con lo sfondo trasparente, e in SVG.", "Every app of SavOffice has its own icon, with the same rules as the logo of SavOffice: no changes, contrast of at least 3:1, free space around it. The icons can be downloaded as 512-pixel PNGs, with a transparent background, and as SVGs.") ?></p>
+        <p><?= $L("Ogni app di SavOffice ha la sua icona, con le stesse regole del logo di SavOffice: niente modifiche, contrasto di almeno 3:1, spazio libero intorno. Le icone si scaricano in PNG da 512 pixel, con lo sfondo trasparente, e in SVG; ogni app ha anche l’icona con il nome, per sfondi chiari e scuri. Lo zip in cima alla pagina le contiene tutte, con il nome da solo.", "Every app of SavOffice has its own icon, with the same rules as the logo of SavOffice: no changes, contrast of at least 3:1, free space around it. The icons can be downloaded as 512-pixel PNGs, with a transparent background, and as SVGs; every app also has the icon with the name, for light and dark backgrounds. The zip at the top of the page has them all, with the name alone too.") ?></p>
 
         <h3><?= $L('Come si scrive il nome di un’app', 'How the name of an app is written') ?></h3>
         <p><?= $L('Come SavOffice: «Sav» e poi il nome dell’app in inglese, attaccati. Accanto all’icona, in Inter: «Sav» normale (400) e il resto in grassetto (700). In un testo normale si scrive come una parola sola, con le due maiuscole.', 'Like SavOffice: “Sav” and then the name of the app in English, joined. Next to the icon, in Inter: “Sav” regular (400) and the rest in bold (700). In running text it is written as one word, with the two capitals.') ?></p>
@@ -70,12 +70,14 @@ $spell = [
             <?php foreach (array_keys($apps) as $slug):
                 $png = "/$slug/icons/icon-512.png";
                 $svg = "/$slug/icons/favicon.svg";
-                $file = strtolower($projects[$slug]['name']); ?>
+                $file = strtolower($projects[$slug]['name']);
+                $lk = "/assets/brand/savoffice-apps/$slug-lockup"; ?>
                 <li>
                     <img src="<?= $svg ?>" alt="" width="72" height="72" loading="lazy">
                     <strong><?= $name($slug) ?></strong>
                     <span class="so-what"><?= $h($short[$slug][$it ? 0 : 1] ?? '') ?></span>
                     <span class="so-get"><a href="<?= $png ?>" download="<?= $file ?>.png">PNG</a> <a href="<?= $svg ?>" download="<?= $file ?>.svg">SVG</a></span>
+                    <span class="so-get so-lk"><span class="so-lab"><?= $L('Con il nome', 'With the name') ?></span><a href="<?= $lk ?>.svg" download>SVG</a> <a href="<?= $lk ?>.png" download>PNG</a> <a href="<?= $lk ?>-dark.svg" download><?= $L('scuro', 'dark') ?></a></span>
                 </li>
             <?php endforeach; ?>
         </ul>
