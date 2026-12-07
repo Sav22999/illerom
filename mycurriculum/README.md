@@ -38,9 +38,10 @@ web page (`?user=NAME`). An existing CV can be imported from a PDF.
   `lib/cv.php`.
 - Projects and volunteering saved by older versions as lists with one date are converted to timelines when the CV
   opens (`upgradeProjects` in app.js).
-- Section types: `timeline` (experience, education, projects, volunteering), `skills` (with 0–5 level, or written in one line, “PHP, SQL, Git”, when `scale` is false; the levels are kept), `langs`, `list`,
+- Section types: `timeline` (experience, education, projects, volunteering), `skills` (with 0–5 level, or written in one line, “PHP, SQL, Git”, when `scale` is false; the levels are kept), `langs` (beside each language the level, the dots, both or nothing: `langShow`), `list`,
   `text`.
   Timeline entries may also have a link (projects), an EQF level 1–8 and a grade (education).
+  Timeline and list entries can be hidden one by one (`show: false`): kept in the editor, left out of the CV and PDF.
 - Adding a language copies another one; section titles and the consent footer that were never edited are translated.
 - Besides the ten built-in languages, the user can add any other one (`settings.customLangs`: name, ISO 639 code that
   formats the dates, and the small CV words — "present", "Page X of Y"… — which fall back to English). It has a globe

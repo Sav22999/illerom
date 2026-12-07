@@ -177,6 +177,17 @@ export function langDots(i) {
     return i.dots === null || i.dots === undefined ? autoDots(i.level) : i.dots;
 }
 
+/**
+ * What a languages section prints beside each language (section.langShow): 'both' (the written level and the dots,
+ * the default), 'level', 'dots' or 'none' (the language alone). The dots are worked out before the level is dropped,
+ * since they may follow it (C1 → 4).
+ */
+function langShown(i, mode = 'both') {
+    if (mode !== 'level' && mode !== 'dots' && mode !== 'none') return i;
+    const dots = langDots(i);
+    return {...i, level: mode === 'level' ? i.level : '', dots: mode === 'dots' ? dots : 0};
+}
+
 function dotsHtml(n) {
     return `<span class="cv-dots" aria-label="${n}/5">${[1, 2, 3, 4, 5].map((k) => `<i class="${k <= n ? 'on' : ''}"></i>`).join('')}</span>`;
 }
@@ -288,7 +299,7 @@ export function blocks(text) {
 
 function sectionHasContent(s) {
     if (s.type === 'text') return !!String(s.text || '').trim();
-    return (s.items || []).some((i) => Object.values(i).some((v) => typeof v === 'string' && v.trim()));
+    return (s.items || []).some((i) => i.show !== false && Object.values(i).some((v) => typeof v === 'string' && v.trim()));
 }
 
 /**
@@ -321,7 +332,7 @@ export function buildModel(cv, lang, photoUrl = null) {
     const sections = (c.sections || []).filter((x) => x.show !== false && sectionHasContent(x)).map((x) => ({
         ...x,
         title: x.title || SECTION_KINDS[x.kind]?.[lang] || SECTION_KINDS[x.kind]?.en || '',
-        items: (x.items || []).map((i) => (x.type === 'timeline' ? {
+        items: (x.items || []).filter((i) => i.show !== false).map((i) => (x.type === 'timeline' ? { // hidden entries stay in the editor only
             ...i,
             when: fmtRange(i.start, i.end, i.current, lang, words.present),
             // optional details: EQF level and grade (education), link (projects)
@@ -330,7 +341,8 @@ export function buildModel(cv, lang, photoUrl = null) {
         } : x.type === 'langs' && (i.dots === null || i.dots === undefined) && words.native && i.level === words.native ? {
             ...i,
             dots: 5
-        } : x.type === 'list' && i.url ? {...i, urlText: prettyUrl(i.url)} : i)), // "native" in a custom language
+        } : x.type === 'list' && i.url ? {...i, urlText: prettyUrl(i.url)} : i)) // "native" in a custom language
+            .map((i) => (x.type === 'langs' ? langShown(i, x.langShow) : i)),
     }));
     return {
         lang,

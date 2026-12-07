@@ -1834,9 +1834,18 @@ function sectionCard(c, s, idx) {
                 changed(true, t('h_skill_scale', {s: name}));
             }
         }), h('span', t('skill_scale'))));
+        if (s.type === 'langs') body.append(h('div.field', {style: 'margin-bottom:10px'}, h('span', t('lang_show')), h('select', {
+            'aria-label': t('lang_show'), onchange: (e) => {
+                s.langShow = e.target.value;
+                changed(true, t('h_lang_show', {s: name}));
+            }
+        }, ['both', 'level', 'dots', 'none'].map((v) => h('option', {value: v, selected: (s.langShow || 'both') === v}, t('lang_show_' + v))))));
         if (s.type === 'langs') body.append(h('datalist', {id: 'lv-' + s.id}, [cvWords(S.cv, S.lang).native, ...LANG_LEVELS].map((v) => h('option', {value: v}))));
         items = h('div.items.sort-list', s.items.map((it, i) => {
             const dots = s.type === 'langs' ? langDotsPicker(it, name) : null;
+            // the parts this section does not print stay in their place (the row keeps its grid) but are hidden
+            const mode = s.langShow || 'both';
+            if (dots && (mode === 'level' || mode === 'none')) dots.style.visibility = 'hidden';
             return h('div.tag-row' + (s.type === 'langs' ? '.lang-row' : ''), {'data-sort': ''},
                 dragHandle(),
                 h('input', {
@@ -1850,6 +1859,7 @@ function sectionCard(c, s, idx) {
                     }
                 }),
                 s.type === 'skills' ? (s.scale !== false ? levelPicker(it, name) : null) : h('input', {
+                    style: mode === 'none' ? 'visibility:hidden' : undefined,
                     value: it.level,
                     placeholder: t('t_level'),
                     'aria-label': t('t_level'),
@@ -1937,7 +1947,7 @@ function itemCard(s, it, i) {
     const key = 'item:' + objKey(it);
     const label = () => (s.type === 'timeline' ? [it.title, it.org].filter(Boolean).join(' · ') : it.title) || '…';
     const lab = h('b', label());
-    const card = h('div.item' + (S.collapsed.has(key) ? '.collapsed' : ''), {'data-sort': ''});
+    const card = h('div.item' + (S.collapsed.has(key) ? '.collapsed' : '') + (it.show === false ? '.is-hidden' : ''), {'data-sort': ''});
     const toggle = () => {
         S.collapsed.has(key) ? S.collapsed.delete(key) : S.collapsed.add(key);
         card.classList.toggle('collapsed');
@@ -1945,7 +1955,12 @@ function itemCard(s, it, i) {
     };
     const fold = iconBtn(S.collapsed.has(key) ? 'unfold' : 'fold', t('fold'), toggle);
     lab.addEventListener('click', toggle);
-    card.append(h('div.item-head', dragHandle(), fold, lab, moveButtons(s.items, i, () => t('h_move_item', {s: name}), 'items:' + s.id), iconBtn('trash', t('delete'), () => {
+    // one entry can be hidden from the CV and kept in the editor (as a whole section can)
+    const eye = iconBtn(it.show !== false ? 'eye' : 'eyeOff', it.show !== false ? t('show_on_cv') : t('item_hidden'), () => {
+        it.show = it.show === false;
+        changed(true, t('h_toggle_item', {s: label()}));
+    });
+    card.append(h('div.item-head', dragHandle(), fold, lab, eye, moveButtons(s.items, i, () => t('h_move_item', {s: name}), 'items:' + s.id), iconBtn('trash', t('delete'), () => {
         s.items.splice(i, 1);
         changed(true, t('h_del_item', {s: name}));
     })));

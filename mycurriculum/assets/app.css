@@ -948,7 +948,7 @@ input[readonly] {
     gap: 8px;
 }
 
-.sec-card.is-hidden {
+.sec-card.is-hidden, .item.is-hidden {
     opacity: .62;
 }
 

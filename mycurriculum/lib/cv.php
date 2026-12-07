@@ -5,8 +5,9 @@
  * settings  { template, accent, font, langs[], defaultLang, public, allowPdf, pageNumbers, customLangs{code: {name, words}}, show{photo,email,phone,website,links,birth,location} }
  * profile   { firstName, lastName, email, phone, website, birthDate, links[{label,url}] }   (shared by every language)
  * content   { <lang>: { headline, location, summary, fields[{label,value,show}], sections[], footer } }
- * section   { id, type (timeline|skills|langs|list|text), kind, title, show, text, items[], scale (skills only: false = plain list) }
- * timeline item { title, org, place, start, end, current, text, url, eqf (0 = none, 1–8), grade }
+ * section   { id, type (timeline|skills|langs|list|text), kind, title, show, text, items[], scale (skills only: false = plain list),
+ *             langShow (languages only: both|level|dots|none) }
+ * timeline item { title, org, place, start, end, current, text, url, eqf (0 = none, 1–8), grade, show }
  *
  * Everything the browser sends is rebuilt here field by field: unknown keys are dropped, strings are cut,
  * lists are capped. The public copy (web page and PDF) never contains what the owner chose to hide.
@@ -147,6 +148,7 @@ function clean_item(string $type, array $i): array
                 'text' => str_of($i['text'] ?? '', 3000),
                 // optional: a link (projects), the EQF level 1–8 and the final grade (education)
                 'url' => url_of($i['url'] ?? ''), 'eqf' => max(0, min(8, (int)($i['eqf'] ?? 0))), 'grade' => str_of($i['grade'] ?? '', 40),
+                'show' => bool_of($i['show'] ?? true), // false: kept in the editor, left out of the CV
             ];
         case 'skills':
             return ['name' => str_of($i['name'] ?? '', 80), 'level' => max(0, min(5, (int)($i['level'] ?? 0)))];
@@ -158,6 +160,7 @@ function clean_item(string $type, array $i): array
             return [
                 'title' => str_of($i['title'] ?? '', 160), 'subtitle' => str_of($i['subtitle'] ?? '', 160), 'date' => str_of($i['date'] ?? '', 40),
                 'url' => url_of($i['url'] ?? ''), 'text' => str_of($i['text'] ?? '', 2000),
+                'show' => bool_of($i['show'] ?? true),
             ];
     }
 }
@@ -183,6 +186,8 @@ function clean_lang_content($c): array
         ];
         // skills: with the 1–5 scale (default) or a plain list; the levels are kept either way
         if ($type === 'skills') $sections[count($sections) - 1]['scale'] = bool_of($s['scale'] ?? true);
+        // languages: beside each one the written level and the dots (both), one of them, or nothing
+        if ($type === 'langs') $sections[count($sections) - 1]['langShow'] = in_array($s['langShow'] ?? '', ['level', 'dots', 'none'], true) ? $s['langShow'] : 'both';
     }
     return [
         'headline' => str_of($c['headline'] ?? '', 120),
@@ -318,6 +323,9 @@ function public_cv(array $user, array $cv): array
         if (!$show['location']) $c['location'] = '';
         $c['fields'] = array_values(array_map(fn($f) => ['label' => $f['label'], 'value' => $f['value'], 'show' => true], array_filter($c['fields'], fn($f) => $f['show'])));
         $c['sections'] = array_values(array_filter($c['sections'], fn($x) => $x['show']));
+        // hidden entries never leave the server (the page could read them from its JSON)
+        foreach ($c['sections'] as &$x) $x['items'] = array_values(array_filter($x['items'], fn($i) => $i['show'] ?? true));
+        unset($x);
         $content[$lang] = $c;
     }
     $hash = $show['photo'] ? photo_hash((int)$user['id']) : null;
