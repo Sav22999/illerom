@@ -681,14 +681,15 @@
 .cv-lvl {
     color: var(--cv-soft);
     font-size: 12px;
-    text-align: right;
 }
 
-.cv-lang-r {
-    display: inline-flex;
-    align-items: center;
-    gap: 8px;
-    flex: none;
+/* language and its level together, on the left (in a narrow column the level goes under the language) */
+.cv-lang-l {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 0 8px;
+    min-width: 0;
 }
 
 .cv-footer {
@@ -852,6 +853,11 @@
     order: 4;
 }
 
+/* EQF level, grade and link after the text, as in the PDF (without an order they would jump above the title) */
+.cv-modern .cv-main .cv-meta, .cv-modern .cv-main .cv-link {
+    order: 5;
+}
+
 /* ---------- Minimal: black and white, accent only on the name, dates on the right */
 .cv-minimal {
     --cv-pad: 56px;
@@ -916,6 +922,7 @@
     grid-column: 2;
     grid-row: 1;
     text-align: right;
+    white-space: nowrap; /* "overflow-wrap: anywhere" would squeeze the dates onto two lines; the PDF keeps them on one */
 }
 
 .cv-minimal .cv-item .cv-what {
@@ -1232,6 +1239,13 @@
 
 .cv-timeline .cv-contacts {
     margin-top: 12px;
+}
+
+/* two columns, as in the PDF (a free flow put three or four contacts on a line and the PDF only two) */
+.cv-timeline .cv-contacts, .cv-monogram .cv-contacts {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 5px 16px;
 }
 
 .cv-timeline .cv-sec h3 {
@@ -1574,6 +1588,7 @@
     grid-column: 2;
     grid-row: 1;
     text-align: right;
+    white-space: nowrap;
     font-weight: 600;
     color: var(--cv-accent);
 }
@@ -1686,7 +1701,7 @@
         order: -1;
     }
 
-    .cv-web .cv-skills, .cv-web .cv-langs, .cv-web.cv-classic .cv-contacts, .cv-web.cv-minimal > .cv-contacts {
+    .cv-web .cv-skills, .cv-web .cv-langs, .cv-web.cv-classic .cv-contacts, .cv-web.cv-minimal > .cv-contacts, .cv-web.cv-timeline .cv-contacts, .cv-web.cv-monogram .cv-contacts {
         grid-template-columns: 1fr;
     }
 

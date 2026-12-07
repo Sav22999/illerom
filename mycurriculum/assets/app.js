@@ -1828,6 +1828,12 @@ function sectionCard(c, s, idx) {
     }
     let items;
     if (s.type === 'skills' || s.type === 'langs') {
+        if (s.type === 'skills') body.append(h('label.check', {style: 'margin-bottom:10px'}, h('input', {
+            type: 'checkbox', checked: s.scale !== false, onchange: (e) => {
+                s.scale = e.target.checked;
+                changed(true, t('h_skill_scale', {s: name}));
+            }
+        }), h('span', t('skill_scale'))));
         if (s.type === 'langs') body.append(h('datalist', {id: 'lv-' + s.id}, [cvWords(S.cv, S.lang).native, ...LANG_LEVELS].map((v) => h('option', {value: v}))));
         items = h('div.items.sort-list', s.items.map((it, i) => {
             const dots = s.type === 'langs' ? langDotsPicker(it, name) : null;
@@ -1843,7 +1849,7 @@ function sectionCard(c, s, idx) {
                         changed(false, t('h_edit', {f: name}), 'tag' + objKey(it));
                     }
                 }),
-                s.type === 'skills' ? levelPicker(it, name) : h('input', {
+                s.type === 'skills' ? (s.scale !== false ? levelPicker(it, name) : null) : h('input', {
                     value: it.level,
                     placeholder: t('t_level'),
                     'aria-label': t('t_level'),

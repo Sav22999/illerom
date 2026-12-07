@@ -5,7 +5,7 @@
  * settings  { template, accent, font, langs[], defaultLang, public, allowPdf, pageNumbers, customLangs{code: {name, words}}, show{photo,email,phone,website,links,birth,location} }
  * profile   { firstName, lastName, email, phone, website, birthDate, links[{label,url}] }   (shared by every language)
  * content   { <lang>: { headline, location, summary, fields[{label,value,show}], sections[], footer } }
- * section   { id, type (timeline|skills|langs|list|text), kind, title, show, text, items[] }
+ * section   { id, type (timeline|skills|langs|list|text), kind, title, show, text, items[], scale (skills only: false = plain list) }
  * timeline item { title, org, place, start, end, current, text, url, eqf (0 = none, 1–8), grade }
  *
  * Everything the browser sends is rebuilt here field by field: unknown keys are dropped, strings are cut,
@@ -181,6 +181,8 @@ function clean_lang_content($c): array
             'title' => str_of($s['title'] ?? '', 80), 'show' => bool_of($s['show'] ?? true),
             'text' => $type === 'text' ? str_of($s['text'] ?? '', 4000) : '', 'items' => $type === 'text' ? [] : $items,
         ];
+        // skills: with the 1–5 scale (default) or a plain list; the levels are kept either way
+        if ($type === 'skills') $sections[count($sections) - 1]['scale'] = bool_of($s['scale'] ?? true);
     }
     return [
         'headline' => str_of($c['headline'] ?? '', 120),

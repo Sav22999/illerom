@@ -21,6 +21,7 @@ const HEADINGS = {
     volunteering: ['volontariato', 'volunteering', 'volunteer experience', 'volunteer', 'benevolat', 'ehrenamt', 'voluntariado', 'vrijwilligerswerk', 'wolontariat', 'voluntariat', 'ideellt arbete'],
     awards: ['premi', 'riconoscimenti', 'premi e riconoscimenti', 'awards', 'honors', 'honours', 'achievements', 'distinctions', 'auszeichnungen', 'premios', 'premios y reconocimientos', 'premios', 'prijzen', 'nagrody', 'premii', 'utmarkelser'],
     publications: ['pubblicazioni', 'publications', 'publikationen', 'publicaciones', 'publicacoes', 'publicaties', 'publikacje', 'publicatii', 'publikationer'],
+    talks: ['interventi', 'conferenze', 'interventi e conferenze', 'relazioni', 'seminari', 'talks', 'presentations', 'speaking', 'conference talks', 'speaking engagements', 'conferences', 'conferences et interventions', 'vortrage', 'ponencias', 'conferencias', 'palestras', 'apresentacoes', 'lezingen', 'presentaties', 'wystapienia', 'prezentari', 'conferinte', 'foredrag'],
     interests: ['interessi', 'hobby', 'hobbies', 'interessi personali', 'tempo libero', 'interests', 'hobbies and interests', 'centres d interet', 'loisirs', 'interessen', 'hobbys', 'intereses', 'aficiones', 'interesses', 'interesses', 'hobbys', 'zainteresowania', 'interese', 'intressen', 'fritidsintressen'],
     contacts: ['contatti', 'recapiti', 'informazioni personali', 'dati personali', 'contact', 'contacts', 'contact information', 'personal information', 'personal details', 'coordonnees', 'informations personnelles', 'kontakt', 'personliche daten', 'contacto', 'datos personales', 'contacto', 'dados pessoais', 'contactgegevens', 'persoonlijke gegevens', 'dane osobowe', 'date personale', 'kontaktuppgifter', 'personuppgifter'],
     references: ['referenze', 'references', 'referenzen', 'referencias', 'referenties', 'referencje', 'referinte', 'referenser'],
@@ -665,7 +666,7 @@ export async function importPdf(file, lang, debug = false) {
     let id = 0;
     for (const b of buckets) {
         // contact lines are dropped from sections, but "Link https://…" belongs to the entry above it
-        const ls = b.lines.filter(notFooter).filter((l) => !(b.kind !== 'contacts' && isContact(l.text) && l.text.length < 60 && !LINK_RE.test(l.text.trim()) && !l.bold && !(b.kind === 'projects' || b.kind === 'volunteering' || b.kind === 'other' || b.kind === 'certifications' || b.kind === 'publications')));
+        const ls = b.lines.filter(notFooter).filter((l) => !(b.kind !== 'contacts' && isContact(l.text) && l.text.length < 60 && !LINK_RE.test(l.text.trim()) && !l.bold && !(b.kind === 'projects' || b.kind === 'volunteering' || b.kind === 'other' || b.kind === 'certifications' || b.kind === 'publications' || b.kind === 'talks')));
         if (b.kind === 'top' || b.kind === 'contacts' || b.kind === 'references') continue;
         if (b.kind === 'summary') {
             content.summary = joinWrapped(ls.map((l) => (BULLET_RE.test(l.text) ? '- ' + l.text.replace(BULLET_RE, '') : l.text)).join('\n'));

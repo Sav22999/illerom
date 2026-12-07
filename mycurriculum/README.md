@@ -38,7 +38,7 @@ web page (`?user=NAME`). An existing CV can be imported from a PDF.
   `lib/cv.php`.
 - Projects and volunteering saved by older versions as lists with one date are converted to timelines when the CV
   opens (`upgradeProjects` in app.js).
-- Section types: `timeline` (experience, education, projects, volunteering), `skills` (with 0–5 level), `langs`, `list`,
+- Section types: `timeline` (experience, education, projects, volunteering), `skills` (with 0–5 level, or written in one line, “PHP, SQL, Git”, when `scale` is false; the levels are kept), `langs`, `list`,
   `text`.
   Timeline entries may also have a link (projects), an EQF level 1–8 and a grade (education).
 - Adding a language copies another one; section titles and the consent footer that were never edited are translated.

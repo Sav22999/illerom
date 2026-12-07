@@ -396,7 +396,8 @@ function itemHtml(sec, i) {
         case 'skills':
             return `<li class="cv-skill"><span>${esc(i.name)}</span>${i.level ? dotsHtml(i.level) : ''}</li>`;
         case 'langs':
-            return `<li class="cv-lang"><span>${esc(i.name)}</span>${i.level || langDots(i) ? `<span class="cv-lang-r">${i.level ? `<span class="cv-lvl">${esc(i.level)}</span>` : ''}${langDots(i) ? dotsHtml(langDots(i)) : ''}</span>` : ''}</li>`;
+            // the level stays beside its language ("Italiano  Madrelingua"), the dots on the right
+            return `<li class="cv-lang"><span class="cv-lang-l"><span>${esc(i.name)}</span>${i.level ? `<span class="cv-lvl">${esc(i.level)}</span>` : ''}</span>${langDots(i) ? dotsHtml(langDots(i)) : ''}</li>`;
         default:
             return `<article class="cv-item cv-item-list">
                 ${i.date ? `<div class="cv-when">${esc(i.date)}</div>` : ''}
@@ -409,9 +410,16 @@ function itemHtml(sec, i) {
     }
 }
 
+/** Skills without the scale, as one written list: "PHP, SQL, Git". */
+export function skillsLine(sec) {
+    return sec.items.map((i) => (i.name || '').trim()).filter(Boolean).join(', ');
+}
+
 function sectionHtml(sec) {
     let body;
     if (sec.type === 'text') body = `<div class="cv-text">${rich(sec.text)}</div>`;
+    // skills without the scale: written out in one line, "PHP, SQL, Git"
+    else if (sec.type === 'skills' && sec.scale === false) body = `<p class="cv-text cv-skills-line">${esc(skillsLine(sec))}</p>`;
     else if (sec.type === 'skills' || sec.type === 'langs') body = `<ul class="cv-${sec.type}">${sec.items.filter((i) => i.name).map((i) => itemHtml(sec, i)).join('')}</ul>`;
     else body = sec.items.filter((i) => Object.values(i).some((v) => typeof v === 'string' && v.trim())).map((i) => itemHtml(sec, i)).join('');
     return `<section class="cv-sec cv-sec-${sec.type}" data-sec="${esc(sec.id)}"><h3>${esc(sec.title)}</h3>${body}</section>`;

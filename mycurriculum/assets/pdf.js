@@ -5,7 +5,7 @@
  * in CSS pixels and converted with P(): an A4 page is 794 px wide in the preview and 595 pt in the PDF.
  */
 
-import {blocks, FONTS, ICONS, langDots} from './cv.js';
+import {blocks, FONTS, ICONS, langDots, skillsLine} from './cv.js';
 
 const P = (px) => px * 0.75;
 const INK = '#1E2230';
@@ -16,6 +16,33 @@ const PAGE_H = 841.89;
 
 let ready = null;
 const fontLoads = {};
+
+/**
+ * Height of a line of the current font, in ems (ascender − descender, as pdfkit measures it). pdfmake's lineHeight
+ * multiplies this, CSS line-height multiplies the font size: LH() turns a CSS value into pdfmake's, so the lines of
+ * the PDF are as tall as in the preview with every typeface (a fixed lineHeight made the PDF drift up line by line).
+ */
+let fontEm = 1.172;
+const LH = (css) => css / fontEm;
+
+/** ascender − descender of a TrueType font (hhea table), in ems. */
+function fontHeight(b64) {
+    try {
+        const bin = atob(b64);
+        const u16 = (o) => (bin.charCodeAt(o) << 8) | bin.charCodeAt(o + 1);
+        const s16 = (o) => (u16(o) << 16) >> 16;
+        const tables = {};
+        for (let i = 0, n = u16(4); i < n; i++) {
+            const r = 12 + i * 16;
+            tables[bin.slice(r, r + 4)] = (u16(r + 8) << 16 | u16(r + 10)) >>> 0;
+        }
+        const upem = u16(tables.head + 18);
+        const h = (s16(tables.hhea + 4) - s16(tables.hhea + 6)) / upem;
+        return h > 0.8 && h < 2 ? h : 1.172;
+    } catch (e) {
+        return 1.172;
+    }
+}
 
 /** Loads pdfmake once. base: URL of the app folder. */
 function loadPdfMake(base) {
@@ -104,9 +131,17 @@ function contactLines(m, width, {
     labelBold = false,
     size,
     align = 'left',
-    gap = P(3)
+    gap = P(3),
+    icons = null, // colour of the icons: each contact gets its icon, as in the preview
+    colGap = P(16), // with icons: the space between two contacts
+    bar = null, // with icons: colour of a thin upright bar in the middle of that space (banner)
+    spaced = false // laid out like the preview: contacts colGap apart, the separator in the middle of the gap
 }) {
     const family = (FONTS[m.font] || FONTS.sans).css;
+    if (icons || spaced) return iconLines(m, width, {
+        color, labelColor, labelBold, size, gap, icons, colGap, bar, family,
+        dot: spaced ? {text: sep.trim(), color: sepColor} : null, center: align === 'center'
+    });
     const sepW = textWidth(sep, size, false, family);
     const lines = [];
     let line = [];
@@ -130,6 +165,46 @@ function contactLines(m, width, {
                 bold: labelBold
             } : '', {text: c.text, link: c.href || undefined}]),
             color, fontSize: size, alignment: align, margin: [0, 0, 0, gap],
+        }))
+    };
+}
+
+/** Contacts with their icons, line after line as the preview wraps them (CSS flex-wrap). */
+function iconLines(m, width, {color, labelColor, labelBold, size, gap, icons, colGap, bar, family, dot, center}) {
+    const ICON = icons ? P(13) : 0;
+    const items = m.contacts.map((c) => {
+        const tw = textWidth((c.label ? c.label + ': ' : '') + c.text, size, labelBold, family) + P(1);
+        return {c, tw, w: (icons ? ICON + P(6) : 0) + tw};
+    });
+    const lines = [];
+    let line = [];
+    let used = 0;
+    for (const it of items) {
+        if (line.length && used + colGap + it.w > width) {
+            lines.push(line);
+            line = [];
+            used = 0;
+        }
+        used += (line.length ? colGap : 0) + it.w;
+        line.push(it);
+    }
+    if (line.length) lines.push(line);
+    return {
+        stack: lines.map((l, n) => ({
+            columns: [center ? {text: '', width: '*'} : null, ...l.flatMap((it, i) => [
+                i ? (bar
+                    ? {canvas: [{type: 'rect', x: colGap / 2, y: P(2), w: 0.75, h: P(13), color: bar}], width: colGap}
+                    : dot ? {...dot, fontSize: size, width: colGap, alignment: 'center'}
+                        : {text: '', width: colGap}) : null,
+                icons ? {svg: svgIcon(it.c.kind, icons), width: ICON, height: ICON, margin: [0, P(1.5), 0, 0]} : null,
+                icons ? {text: '', width: P(6)} : null,
+                {
+                    text: it.c.label ? [{text: it.c.label + ': ', color: labelColor, bold: labelBold}, it.c.text] : it.c.text,
+                    link: it.c.href || undefined, color, fontSize: size, width: it.tw
+                },
+            ]), center ? {text: '', width: '*'} : null].filter(Boolean),
+            columnGap: 0,
+            margin: [0, n ? gap : 0, 0, 0],
         }))
     };
 }
@@ -158,15 +233,21 @@ function svgIcon(kind, color) {
 
 function rich(text, accent, color = INK, size = P(12.5)) {
     return blocks(text).map((b, i) => (b.ul
-        ? {ul: b.ul.map((li) => ({text: li})), markerColor: accent, color, fontSize: size, margin: [0, i ? 3 : 0, 0, 0]}
-        : {text: b.p, color, fontSize: size, margin: [0, i ? 3 : 0, 0, 0]}));
+        // as cv.css: 5 px between paragraphs and lists, 1 px between the items of a list
+        ? {ul: b.ul.map((li, j) => ({text: li, margin: [0, j ? P(1) : 0, 0, 0]})), markerColor: accent, color, fontSize: size, margin: [0, i ? P(5) : 0, 0, 0]}
+        : {text: b.p, color, fontSize: size, margin: [0, i ? P(5) : 0, 0, 0]}));
 }
 
+/**
+ * A rule as thick as its CSS border. A thin rectangle, not a line: pdfmake measures a line drawn at y=0 as 0 tall,
+ * so every rule took no room and the PDF lost a pixel or more under each heading compared with the preview.
+ */
 function hline(width, color = LINE, lineWidth = 0.75) {
-    return {canvas: [{type: 'line', x1: 0, y1: 0, x2: width, y2: 0, lineWidth, lineColor: color}]};
+    return {canvas: [{type: 'rect', x: 0, y: 0, w: width, h: lineWidth, color}]};
 }
 
-function dots(level, on, off) {
+/** Five dots. sizePx: the text beside them, so that their centre sits on the middle of its letters. */
+function dots(level, on, off, sizePx = 13) {
     return {
         canvas: [1, 2, 3, 4, 5].map((n) => ({
             type: 'ellipse',
@@ -176,7 +257,7 @@ function dots(level, on, off) {
             r2: P(3.5),
             color: n <= level ? on : off
         })),
-        width: P(50), margin: [0, P(2), 0, 0],
+        width: P(50), margin: [0, P(Math.max(0, sizePx * fontEm / 2 - 4)), 0, 0],
     };
 }
 
@@ -191,8 +272,12 @@ function contactRow(c, color, iconColor, size = P(12)) {
             link: c.href || undefined
         }],
         columnGap: P(6),
-        margin: [0, 0, 0, P(5)],
     };
+}
+
+/** Contacts one under the other, gap px apart (the CSS gap of that template's list). */
+function contactList(m, color, iconColor, size, gap) {
+    return m.contacts.map((c, i) => ({...contactRow(c, color, iconColor, size), margin: [0, i ? P(gap) : 0, 0, 0]}));
 }
 
 function contactsGrid(m, cols, color, iconColor) {
@@ -201,7 +286,8 @@ function contactsGrid(m, cols, color, iconColor) {
     for (let i = 0; i < m.contacts.length; i += cols) {
         rows.push({
             columns: m.contacts.slice(i, i + cols).map((c) => contactRow(c, color, iconColor)).concat(Array(Math.max(0, cols - (m.contacts.length - i))).fill({text: ''})),
-            columnGap: P(16)
+            columnGap: P(16),
+            margin: [0, rows.length ? P(5) : 0, 0, 0] // the 5 px row gap of the CSS grid
         });
     }
     return {stack: rows};
@@ -211,11 +297,14 @@ function fieldsPdf(m, opts = {}) {
     if (!m.fields.length) return null;
     if (opts.vertical) {
         return {
-            stack: m.fields.map((f) => ({
+            stack: m.fields.map((f, i) => (opts.inline ? {
+                text: [{text: f.label + ' ', bold: true, color: opts.color}, {text: f.value, color: opts.soft}],
+                margin: [0, i ? P(4) : 0, 0, 0], fontSize: P(12)
+            } : {
                 stack: [{text: f.label, bold: true, color: opts.color}, {
                     text: f.value,
                     color: opts.soft
-                }], margin: [0, 0, 0, P(6)], fontSize: P(12)
+                }], margin: [0, i ? P(4) : 0, 0, 0], fontSize: P(12)
             }))
         };
     }
@@ -286,7 +375,7 @@ function heading(m, title, style, width) {
                 bold: true,
                 fontSize: P(11.5),
                 characterSpacing: P(1.8),
-                margin: [0, P(26), 0, P(8)]
+                margin: [0, P(26), 0, P(10)]
             };
         case 'banner':
             return {
@@ -306,16 +395,24 @@ function heading(m, title, style, width) {
                     {...hline(width, m.accent, 1.1), margin: [0, P(3), 0, 0]},
                 ], margin: [0, P(22), 0, P(8)]
             };
-        case 'timeline':
+        case 'timeline': {
+            const tw = Math.min(width - P(20), textWidth(t, P(11.5), true, serif, P(1.1)));
+            const h = P(11.5 * 1.45 + 6);
             return {
-                text: '  ' + t + '  ',
-                color: '#FFFFFF',
-                background: m.accent,
-                bold: true,
-                fontSize: P(11.5),
-                characterSpacing: P(1.1),
-                margin: [0, P(22), 0, P(10)]
+                stack: [
+                    {canvas: [{type: 'rect', x: 0, y: 0, w: tw + P(20), h, r: P(4), color: m.accent}]},
+                    {
+                        text: t,
+                        color: '#FFFFFF',
+                        bold: true,
+                        fontSize: P(11.5),
+                        characterSpacing: P(1.1),
+                        relativePosition: {x: P(10), y: P(3) - h}
+                    },
+                ],
+                margin: [0, P(22), 0, P(8)]
             };
+        }
         case 'compact':
             return {
                 stack: [{
@@ -338,9 +435,9 @@ function heading(m, title, style, width) {
         case 'monogram':
             return {
                 columns: [{
-                    canvas: [{type: 'rect', x: 0, y: 0, w: P(4), h: P(15), color: m.accent}],
+                    canvas: [{type: 'rect', x: 0, y: 0, w: P(4), h: P(13 * 1.1), color: m.accent}],
                     width: P(13)
-                }, {text: t, color: INK, bold: true, fontSize: P(13), characterSpacing: P(1)}],
+                }, {text: t, color: INK, bold: true, fontSize: P(13), lineHeight: LH(1.1), characterSpacing: P(1)}],
                 columnGap: 0,
                 margin: [0, P(22), 0, P(8)]
             };
@@ -398,17 +495,17 @@ function fitsOnePage(i) {
 }
 
 /** first: the first entry of its section (no space above: the heading already has it). */
-function itemPdf(m, sec, i, style, first = false) {
+function itemPdf(m, sec, i, style, first = false, last = false) {
     const isList = sec.type !== 'timeline';
     const when = isList ? i.date : i.when;
-    const title = {text: i.title, bold: true, fontSize: P(14), color: INK, link: i.url || undefined}; // the title is a link when there is one
+    const title = {text: i.title, bold: true, fontSize: P(14), lineHeight: LH(1.3), color: INK, link: i.url || undefined}; // the title is a link when there is one
     const subParts = isList ? [i.subtitle] : [i.org, i.place];
     const sub = subParts.filter(Boolean).length
         ? {
             text: isList ? i.subtitle : [i.org || '', i.org && i.place ? ' · ' : '', i.place ? {
                 text: i.place,
                 italics: true
-            } : ''], color: SOFT, fontSize: P(12.5)
+            } : ''], color: SOFT, fontSize: P(12.5), margin: [0, P(1), 0, 0]
         }
         : null;
     const small = style === 'compact';
@@ -472,7 +569,7 @@ function itemPdf(m, sec, i, style, first = false) {
                 {type: 'ellipse', x: 0, y: 0, r1: P(3), r2: P(3), color: '#FFFFFF'},
             ], relativePosition: {x: -gap - lineW / 2, y: P(6)}
         }; // centred on the line
-        const inner = {stack: [dot, whenTxt, title, sub, text, meta, link].filter(Boolean)};
+        const inner = {stack: [dot, whenTxt && {...whenTxt, margin: [0, 0, 0, P(1)]}, title, sub, text, meta, link].filter(Boolean)};
         const short = fitsOnePage(i);
         return {
             table: {widths: [lineW, '*'], body: [[{text: '', fillColor: LINE}, inner]]},
@@ -482,17 +579,22 @@ function itemPdf(m, sec, i, style, first = false) {
                 paddingLeft: (col) => (col === 1 ? gap : 0),
                 paddingRight: () => 0,
                 paddingTop: (row) => P(2),
-                paddingBottom: () => P(12)
+                paddingBottom: () => P(last ? 2 : 12) // the line stops just under the last entry (cv.css)
             },
             margin: [P(5), 0, 0, 0], unbreakable: short,
         };
-    } else if (['modern', 'compact', 'studio', 'swiss'].includes(style)) {
+    } else if (style === 'modern') {
         node = {stack: [title, whenTxt, sub, text, meta, link].filter(Boolean)};
+    } else if (['compact', 'studio', 'swiss'].includes(style)) {
+        // the padding of .cv-when in each template: none (compact), 2 px above (studio), 1 px below (swiss)
+        const pad = {compact: [0, 0, 0, 0], studio: [0, P(2), 0, 0], swiss: [0, 0, 0, P(1)]}[style];
+        node = {stack: [whenTxt && {...whenTxt, margin: pad}, title, sub, text, meta, link].filter(Boolean)};
     } else if (style === 'minimal' || style === 'contrast') {
         node = {
+            // the dates keep to one line, as in the preview: their column is as wide as the text
             columns: [{stack: [title, sub, text, meta, link].filter(Boolean), width: '*'}, whenTxt ? {
                 ...whenTxt,
-                width: 'auto',
+                width: textWidth(when, whenTxt.fontSize, whenTxt.bold, (FONTS[m.font] || FONTS.sans).css) + P(2),
                 alignment: 'right',
                 margin: [0, P(2), 0, 0]
             } : {text: '', width: 0}], columnGap: P(14)
@@ -513,34 +615,32 @@ function itemPdf(m, sec, i, style, first = false) {
     return {...node, margin: [node.margin?.[0] || 0, first ? 0 : P(small ? 9 : 12), 0, 0], unbreakable: short};
 }
 
-function tagsPdf(m, sec, cols, onSide) {
+function tagsPdf(m, sec, cols, onSide, style) {
     const color = onSide ? '#FFFFFF' : INK;
     const soft = onSide ? '#E8EAF6' : SOFT;
     const on = onSide ? '#FFFFFF' : m.template === 'minimal' ? INK : m.accent;
     const off = onSide ? mix(m.accent, '#FFFFFF', 0.3) : LINE;
+    const size = P(style === 'compact' ? 11.5 : 13); // the text size of the template (compact is smaller)
+    const gap = P(style === 'compact' ? 4 : 5); // the row gap of the CSS grid: between rows, none after the last
     const cells = sec.items.filter((i) => i.name).map((i) => ({
-        columns: [
-            {text: i.name, color, fontSize: P(13), width: '*'},
-            ...(sec.type === 'skills'
-                ? [i.level ? dots(i.level, on, off) : {text: '', width: 0}]
-                // languages: the written level, then the dots (from the level, or chosen by hand)
-                : [{
-                    text: i.level || '',
-                    color: soft,
-                    fontSize: P(12),
-                    width: 'auto',
-                    alignment: 'right'
-                }, langDots(i) ? dots(langDots(i), on, off) : {text: '', width: 0}]),
-        ],
+        columns: sec.type === 'skills'
+            ? [{text: i.name, color, fontSize: size, width: '*'}, i.level ? dots(i.level, on, off, size / 0.75) : {text: '', width: 0}]
+            // languages: the written level beside the language ("Italiano  Madrelingua"), then the dots
+            : [{
+                text: [i.name, i.level ? {text: '  ' + i.level, color: soft, fontSize: P(12)} : ''],
+                color,
+                fontSize: size,
+                width: '*'
+            }, langDots(i) ? dots(langDots(i), on, off, size / 0.75) : {text: '', width: 0}],
         columnGap: P(10),
-        margin: [0, 0, 0, P(5)],
     }));
     // pdfmake has no alpha colours: the faded white of the sidebar is a light tint of the accent
-    if (cols === 1) return {stack: cells};
+    if (cols === 1) return {stack: cells.map((c, n) => ({...c, margin: [0, n ? gap : 0, 0, 0]}))};
     const rows = [];
     for (let i = 0; i < cells.length; i += cols) rows.push({
         columns: [...cells.slice(i, i + cols), ...Array(Math.max(0, cols - (cells.length - i))).fill({text: ''})],
-        columnGap: P(24)
+        columnGap: P(24),
+        margin: [0, i ? gap : 0, 0, 0]
     });
     return {stack: rows};
 }
@@ -558,11 +658,17 @@ function sectionPdf(m, sec, style, width, onSide = false) {
         stack: rich(sec.text, m.accent, onSide ? '#FFFFFF' : INK, P(style === 'compact' ? 11.5 : 13)),
         margin: indent
     });
-    else if (sec.type === 'skills' || sec.type === 'langs') out.push({
-        ...tagsPdf(m, sec, onSide || style === 'compact' || style === 'studio' ? 1 : 2, onSide),
+    else if (sec.type === 'skills' && sec.scale === false) out.push({
+        text: skillsLine(sec),
+        color: onSide ? '#FFFFFF' : INK,
+        fontSize: P(style === 'compact' ? 11.5 : 13),
         margin: indent
     });
-    else sec.items.filter(hasText).forEach((i, n) => out.push(itemPdf(m, sec, i, style, n === 0)));
+    else if (sec.type === 'skills' || sec.type === 'langs') out.push({
+        ...tagsPdf(m, sec, onSide || style === 'compact' || style === 'studio' ? 1 : 2, onSide, style),
+        margin: indent
+    });
+    else sec.items.filter(hasText).forEach((i, n, all) => out.push(itemPdf(m, sec, i, style, n === 0, n === all.length - 1)));
     if (style === 'swiss') return swissRow(width, out[0], out.slice(1));
     // keep the title with its first item
     return {stack: [{stack: out.slice(0, 2), unbreakable: true}, ...out.slice(2)]};
@@ -599,6 +705,7 @@ function footerPdf(m, width, center) {
         stack: [hline(width), {
             text: m.footer,
             fontSize: P(10),
+            lineHeight: LH(1.4),
             color: SOFT,
             margin: [0, P(10), 0, 0],
             alignment: center ? 'center' : 'left'
@@ -614,15 +721,16 @@ function nameBlock(m, opts = {}) {
             bold: opts.bold !== false,
             color: opts.color || INK,
             characterSpacing: opts.spacing || 0,
+            lineHeight: LH(opts.lh || 1.12),
             alignment: opts.center ? 'center' : 'left'
         },
         m.headline ? {
             text: m.headline,
-            fontSize: P(15),
+            fontSize: P(opts.headSize || 15),
             color: opts.headColor || m.accent,
             bold: opts.headBold !== false,
             italics: !!opts.headItalic,
-            margin: [0, P(4), 0, 0],
+            margin: [0, P(opts.headTop || 4), 0, 0],
             alignment: opts.center ? 'center' : 'left'
         } : null,
     ].filter(Boolean);
@@ -662,7 +770,7 @@ const BUILD = {
         const MW = PAGE_W - SIDE - mainPad * 2;
         const side = [
             photo ? {image: photo, width: P(150), height: P(150), alignment: 'center', margin: [0, 0, 0, P(6)]} : null,
-            m.contacts.length ? {stack: [heading(m, m.contactsTitle, 'side', SW), ...m.contacts.map((c) => contactRow(c, '#FFFFFF', '#FFFFFF'))]} : null,
+            m.contacts.length ? {stack: [heading(m, m.contactsTitle, 'side', SW), ...contactList(m, '#FFFFFF', '#FFFFFF', P(12), 7)]} : null,
             m.fields.length ? {
                 ...fieldsPdf(m, {vertical: true, color: '#FFFFFF', soft: '#E8EAF6'}),
                 margin: [0, P(20), 0, 0]
@@ -718,13 +826,16 @@ const BUILD = {
         const contacts = m.contacts.length
             ? {
                 ...contactLines(m, W, {
-                    sep: '   ·   ',
+                    sep: '·',
                     sepColor: m.accent,
                     color: SOFT,
                     labelColor: SOFT,
                     size: P(12),
-                    align: 'center'
-                }), margin: [0, P(10), 0, 0]
+                    align: 'center',
+                    spaced: true,
+                    colGap: P(26),
+                    gap: P(4)
+                }), margin: [0, P(14), 0, 0] // 4 px of flex gap + 10 px of margin
             }
             : null;
         return {
@@ -735,9 +846,10 @@ const BUILD = {
                     width: P(96),
                     height: P(96),
                     alignment: 'center',
-                    margin: [0, 0, 0, P(10)]
+                    margin: [0, 0, 0, P(12)] // 8 px of margin + 4 px of flex gap
                 } : null,
                 ...nameBlock(m, {
+                    headTop: 8, // 4 px of flex gap + 4 px of margin
                     size: 32,
                     bold: false,
                     upper: true,
@@ -763,20 +875,21 @@ const BUILD = {
         const contacts = m.contacts.length
             ? {
                 ...contactLines(m, W - (photo ? P(140) : 0), {
-                    sep: '   |   ',
-                    sepColor: mix(m.accent, white, 0.5),
                     color: white,
                     labelBold: true,
                     size: P(12),
-                    gap: P(5)
+                    gap: P(6),
+                    icons: white,
+                    colGap: P(21),
+                    bar: mix(m.accent, white, 0.5)
                 }), margin: [0, P(10), 0, 0]
             }
             : null;
         const headText = {
             stack: [
-                {text: m.name, fontSize: P(28), bold: true, color: white},
+                {text: m.name, fontSize: P(28), lineHeight: LH(1.12), bold: true, color: white},
                 {...hline(W - (photo ? P(140) : 0), mix(m.accent, white, 0.55), 0.75), margin: [0, P(8), 0, 0]},
-                m.headline ? {text: m.headline, fontSize: P(15), color: white, margin: [0, P(6), 0, 0]} : null,
+                m.headline ? {text: m.headline, fontSize: P(15), color: white, margin: [0, P(4), 0, 0]} : null, // .cv-headline: 4 px
                 contacts,
             ].filter(Boolean), width: '*'
         };
@@ -843,10 +956,10 @@ const BUILD = {
         const MW = W - SIDE - GAP;
         const IN = SIDE - P(36); // inside the tinted box
         const side = [
-            m.contacts.length ? {stack: [heading(m, m.contactsTitle, 'studio', IN), ...m.contacts.map((c) => contactRow(c, SOFT, m.accent, P(11.5)))]} : null,
+            m.contacts.length ? {stack: [heading(m, m.contactsTitle, 'studio', IN), ...contactList(m, SOFT, m.accent, P(12), 6)]} : null,
             m.fields.length ? {
-                ...fieldsPdf(m, {vertical: true, color: INK, soft: SOFT}),
-                margin: [0, P(16), 0, 0]
+                ...fieldsPdf(m, {vertical: true, inline: true, color: INK, soft: SOFT}),
+                margin: [0, P(22), 0, 0]
             } : null,
             ...m.side.map((s) => sectionPdf(m, s, 'studio', IN)),
         ].filter(Boolean);
@@ -857,7 +970,7 @@ const BUILD = {
                 vLineWidth: () => 0,
                 paddingLeft: () => P(18),
                 paddingRight: () => P(18),
-                paddingTop: () => 0,
+                paddingTop: () => P(2),
                 paddingBottom: () => P(20)
             }
         };
@@ -915,18 +1028,19 @@ const BUILD = {
         const light = mix(m.accent, '#FFFFFF', 0.45);
         const contacts = m.contacts.length
             ? {
-                text: m.contacts.flatMap((c, i) => [i ? {
-                    text: '    ',
-                    color: '#C9CCD8'
-                } : '', c.label ? {text: c.label + ': ', color: light} : '', {
-                    text: c.text,
-                    link: c.href || undefined
-                }]), color: '#C9CCD8', fontSize: P(12), lineHeight: 1.45, margin: [0, P(14), 0, 0]
+                ...contactLines(m, W - (photo ? P(124) : 0), {
+                    color: '#C9CCD8',
+                    labelColor: light,
+                    size: P(12),
+                    gap: P(4),
+                    icons: light,
+                    colGap: P(16)
+                }), margin: [0, P(14), 0, 0]
             }
             : null;
         const headText = {
             stack: [
-                {text: m.name, fontSize: P(36), bold: true, color: '#FFFFFF'},
+                {text: m.name, fontSize: P(36), lineHeight: LH(1.12), bold: true, color: '#FFFFFF'},
                 m.headline ? {text: m.headline, fontSize: P(15), color: light, margin: [0, P(4), 0, 0]} : null,
                 contacts,
             ].filter(Boolean), width: '*'
@@ -956,25 +1070,33 @@ const BUILD = {
             pageMargins: [pad, pad, pad, pad],
             content: [band, fieldsPdf(m), summaryPdf(m, false, 'contrast', W, {
                 size: 13.5,
-                top: 16
+                top: 22 // the margin of a section (.cv-sec), as in the preview
             }), ...m.sections.map((s) => sectionPdf(m, s, 'contrast', W)), footerPdf(m, W)].filter(Boolean),
         };
     },
     swiss(m, photo) {
         const pad = P(52);
         const W = PAGE_W - pad * 2;
-        const contacts = m.contacts.length ? {
-            stack: m.contacts.map((c) => contactRow(c, SOFT, m.accent, P(11.5))),
-            width: 'auto'
+        // the three parts of the header sit on one baseline at the bottom (CSS: align-items: end)
+        const n = m.contacts.length;
+        const nameH = 38 + (m.headline ? 4 + 15 * 1.45 : 0);
+        const contactsH = n ? n * 11.5 * 1.45 + (n - 1) * 3 : 0;
+        const H = Math.max(nameH, contactsH, photo ? 76 : 0);
+        const contacts = n ? {
+            stack: contactList(m, SOFT, m.accent, P(11.5), 3),
+            width: 'auto',
+            margin: [0, P(H - contactsH), 0, 0]
         } : null;
         return {
             pageMargins: [pad, pad, pad, pad],
             content: [
                 {
                     columns: [{
+                        margin: [0, P(H - nameH), 0, 0],
                         stack: [{
                             text: m.name,
                             fontSize: P(38),
+                            lineHeight: LH(1),
                             bold: true,
                             color: INK,
                             characterSpacing: -P(0.8)
@@ -985,7 +1107,7 @@ const BUILD = {
                             margin: [0, P(4), 0, 0]
                         } : null].filter(Boolean), width: '*'
                     },
-                        contacts, photo ? {image: photo, width: P(76), height: P(76)} : null].filter(Boolean),
+                        contacts, photo ? {image: photo, width: P(76), height: P(76), margin: [0, P(H - 76), 0, 0]} : null].filter(Boolean),
                     columnGap: P(22)
                 },
                 {...hline(W, INK, P(2)), margin: [0, P(18), 0, 0]},
@@ -1001,12 +1123,18 @@ const BUILD = {
         const SIDE = P(210);
         const GAP = P(26);
         const MW = W - SIDE - GAP;
-        const contacts = m.contacts.length ? {
-            stack: m.contacts.map((c) => contactRow(c, SOFT, m.accent, P(11))),
-            width: W * 0.42
+        // photo, name and contacts centred on one another (CSS: align-items: center)
+        const n = m.contacts.length;
+        const nameH = 25 * 1.12 + (m.headline ? 4 + 13 * 1.45 : 0);
+        const contactsH = n ? n * 11 * 1.45 + (n - 1) * 3 : 0;
+        const H = Math.max(nameH, contactsH, photo ? 72 : 0);
+        const contacts = n ? {
+            stack: contactList(m, SOFT, m.accent, P(11), 3),
+            width: W * 0.42,
+            margin: [0, P((H - contactsH) / 2), 0, 0]
         } : null;
         const side = [m.fields.length ? {
-            ...fieldsPdf(m, {vertical: true, color: INK, soft: SOFT}),
+            ...fieldsPdf(m, {vertical: true, inline: true, color: INK, soft: SOFT}),
             margin: [0, P(14), 0, 0]
         } : null, ...m.side.map((s) => sectionPdf(m, s, 'compact', SIDE))].filter(Boolean);
         return {
@@ -1014,10 +1142,10 @@ const BUILD = {
             defaultSize: P(11.5),
             content: [
                 {
-                    columns: [photo ? {image: photo, width: P(72), height: P(72)} : null, {
-                        stack: nameBlock(m, {size: 25}),
+                    columns: [photo ? {image: photo, width: P(72), height: P(72), margin: [0, P((H - 72) / 2), 0, 0]} : null, {
+                        stack: nameBlock(m, {size: 25, headSize: 13}),
                         width: '*',
-                        margin: [0, photo ? P(12) : 0, 0, 0]
+                        margin: [0, P((H - nameH) / 2), 0, 0]
                     }, contacts].filter(Boolean), columnGap: P(16)
                 },
                 {...hline(W, INK, P(2)), margin: [0, P(12), 0, 0]},
@@ -1052,6 +1180,7 @@ export async function createPdf(m, base) {
     const pdfMake = await loadPdfMake(base);
     const fontId = FONTS[m.font] ? m.font : 'sans';
     await loadFont(pdfMake, base, fontId);
+    fontEm = fontHeight(pdfMake.vfs[FONTS[fontId].files.normal]);
     // the browser must have the same font loaded to measure the headings (see textWidth)
     try {
         await document.fonts.load(`600 12px ${FONTS[fontId].css}`);
@@ -1062,7 +1191,7 @@ export async function createPdf(m, base) {
     const photo = await photoData(m.photo, shape, m.template === 'modern' || m.template === 'banner', m.template === 'banner' ? 0.85 : 0.35);
     const def = BUILD[m.template] ? BUILD[m.template](m, photo) : BUILD.modern(m, photo);
     def.pageSize = 'A4';
-    def.defaultStyle = {font: fontId, fontSize: def.defaultSize || P(13), lineHeight: 1.18, color: INK};
+    def.defaultStyle = {font: fontId, fontSize: def.defaultSize || P(13), lineHeight: LH(1.45), color: INK};
     delete def.defaultSize;
     def.info = {
         title: m.name ? m.name + ' — CV' : 'CV',
