@@ -120,8 +120,9 @@ jobs:
               }
           }
           EOF
+          # some gradle.properties carry org.gradle.java.home of a developer's Mac: the runner's JDK wins over it
           for try in 1 2 3; do
-            gradle --no-daemon -I "$RUNNER_TEMP/mirror.gradle" assembleRelease bundleRelease && exit 0
+            gradle --no-daemon -Dorg.gradle.java.home="$JAVA_HOME" -I "$RUNNER_TEMP/mirror.gradle" assembleRelease bundleRelease && exit 0
             [ $try -lt 3 ] && { echo "::warning::Build failed (try $try), again in $((try * 45)) s"; sleep $((try * 45)); }
           done
           exit 1
