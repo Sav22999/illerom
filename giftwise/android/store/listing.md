@@ -67,6 +67,7 @@ Friends **Website**: https://www.illerom.eu/giftwise/
 6. `phone-6-wish.png` — No more duplicate gifts
 7. `phone-7-people.png` — Follow your friends
 8. `phone-8-gift-dark.png` — Easy on the eyes, day and night
+9. `phone-9-credit.png` — Who made it (Saverio Morelli · Illerom)
 
 Feature graphic: `feature-graphic-1024x500.png`.
 

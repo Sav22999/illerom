@@ -1,0 +1,20 @@
+{
+  "name": "Fucina",
+  "colors": {
+    "night-1": "#2B2876", "night-2": "#1B1A55", "night-3": "#11103A",
+    "fire": "#FF7A4D", "sun": "#FFC53D", "cream": "#FFF4CD", "sub": "#D9D5FF"
+  },
+  "shots": [
+    { "raw": "1-home", "title": "Learn to code by *playing*", "sub": "Short levels, a daily streak and a grade that grows with you.", "favilla": "happy-left", "say": "Hi, I’m Favilla!" },
+    { "raw": "2-courses", "title": "From HTML to *Python*, Java and Rust", "sub": "127 courses, from the first tag to AI, each a path of levels." },
+    { "raw": "3-lesson", "title": "Short theory with *real code*", "sub": "Read a little, then put it into practice right away.", "favilla": "happy-right" },
+    { "raw": "4-bug-hunt", "title": "Hunt the *bug*", "sub": "Spot the broken line, then see the fix and why.", "favilla": "wow-left", "say": "Found it!" },
+    { "raw": "5-lightning", "title": "Quick-fire drills against the *clock*", "sub": "True or false in nine seconds: keep the combo going.", "favilla": "wow-right" },
+    { "raw": "6-games", "title": "Games that level up *with you*", "sub": "Nine games for extra Sparks: tags, selectors, colours and more.", "favilla": "happy-left" }
+  ],
+  "credit": {
+    "tagline": "Learn to code level by level, with Favilla, games and certificates.",
+    "facts": ["Free", "No ads", "127 courses", "Certificates", "English and Italian"],
+    "url": "illerom.eu/fucina"
+  }
+}

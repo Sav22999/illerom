@@ -1,0 +1,154 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Store graphics of ThinkHop</title>
+<!--
+  The Google Play phone screenshots of ThinkHop, drawn by ../compose.mjs: render({kind: 'shot', …}).
+  ThinkHop's own look, as in the game: a squared notebook page, ink outlines with hard shadows, a yellow highlighter
+  across the title, Inter in heavy weights, and one of the four mascots (Punto, Sillo, Dedo, Neuro) peeking out from
+  behind the phone. A shot with "dark": true turns the page into the blackboard of the game's dark theme.
+  The phone is the shared generic one (../phone.css), shown whole: its screen is exactly as tall as the capture.
+  render({kind: 'credit', …}) draws the last picture, who made the app: the same notebook page, the icon, fact pills
+  drawn like the game's tags, a white card with ink outline (photo, the name in Stack Sans Notch, the Illerom wordmark)
+  and the four mascots in a row along the bottom.
+-->
+<link rel="stylesheet" href="../phone.css">
+<style>
+  @font-face { font-family: Inter; src: url(../../../../thinkhop/fonts/inter-latin-wght-normal.woff2) format('woff2'); font-weight: 100 900; }
+  @font-face { font-family: Inter; src: url(../../../../thinkhop/fonts/inter-latin-ext-wght-normal.woff2) format('woff2'); font-weight: 100 900; unicode-range: U+0100-024F, U+1E00-1EFF; }
+  @font-face { font-family: Notch; src: url(../../../../assets/fonts/stack-sans-notch.ttf); }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; background: #fff; }
+  #c { position: relative; width: 1080px; height: 1920px; overflow: hidden; font-family: Inter, sans-serif;
+       --ink: #1B1640; --paper: #FFFBF2; --paper-2: #E9E2FF; --grid: rgb(91 63 214 / .11); --title: #1B1640; --subc: #4A4370;
+       --chip: #FFFFFF; --chip-ink: #1B1640; --hard: #5B3FD6; --mark: #FFD23F; --doodle: rgb(91 63 214 / .30);
+       color: var(--title); background: linear-gradient(180deg, var(--paper) 0%, var(--paper) 38%, var(--paper-2) 100%); }
+  #c.dark { --paper: #141127; --paper-2: #221B4A; --grid: rgb(255 255 255 / .06); --title: #F3F0FF; --subc: #B9B2DA;
+            --chip: #1F1A3A; --chip-ink: #F3F0FF; --hard: #B7A4FF; --doodle: rgb(255 255 255 / .22); }
+  /* the squared page of the game, a little larger */
+  #c::before { content: ""; position: absolute; inset: 0; background-image: linear-gradient(var(--grid) 2px, transparent 2px), linear-gradient(90deg, var(--grid) 2px, transparent 2px);
+               background-size: 54px 54px; background-position: -2px 26px; }
+  /* chalk dust on the blackboard */
+  #c.dark::after { content: ""; position: absolute; inset: 0; background: radial-gradient(60% 30% at 20% 8%, rgb(183 164 255 / .16), transparent 70%), radial-gradient(50% 30% at 90% 70%, rgb(255 210 63 / .07), transparent 70%); }
+  .head { position: absolute; z-index: 3; top: 42px; left: 56px; right: 56px; text-align: center; }
+  .chip { display: inline-flex; align-items: center; gap: 14px; padding: 9px 26px 9px 10px; border-radius: 999px; background: var(--chip); color: var(--chip-ink);
+          border: 4px solid var(--ink); box-shadow: 6px 6px 0 var(--ink); font: 800 32px/1 Inter, sans-serif; letter-spacing: -.01em; }
+  #c.dark .chip { border-color: #000; box-shadow: 6px 6px 0 #000; }
+  .chip img { width: 50px; height: 50px; display: block; }
+  .title { margin: 26px 0 0; font: 900 86px/1.02 Inter, sans-serif; letter-spacing: -.035em; color: var(--title); text-wrap: balance; }
+  /* the highlighter of the notebook, slightly crooked, under the key words */
+  .title mark { color: inherit; background: none; position: relative; z-index: 0; white-space: nowrap; }
+  .title mark::before { content: ""; position: absolute; z-index: -1; left: -.08em; right: -.08em; bottom: .04em; height: .42em; background: var(--mark); border-radius: .12em .3em .18em .25em; transform: rotate(-1.2deg); }
+  #c.dark .title mark { color: var(--mark); }
+  #c.dark .title mark::before { display: none; }
+  .sub { margin: 14px auto 0; max-width: 920px; font: 600 35px/1.26 Inter, sans-serif; color: var(--subc); letter-spacing: -.01em; text-wrap: balance; }
+  /* the phone, whole, with the hard offset shadow of the game's cards */
+  .phone { --w: 664px; left: 208px; bottom: 34px; --phone-1: #362E6E; --phone-2: #1B1640; --phone-3: #2C2560;
+           box-shadow: 20px 20px 0 var(--hard), 0 40px 80px rgb(27 22 64 / .28), inset 0 0 0 2px rgb(255 255 255 / .10); }
+  #c.dark .phone { --phone-1: #4A4380; --phone-2: #0B0918; --phone-3: #2A2357; box-shadow: 20px 20px 0 var(--hard), 0 40px 80px rgb(0 0 0 / .5), inset 0 0 0 2px rgb(255 255 255 / .14); }
+  /* a mascot peeking out from behind the phone */
+  .mascot { position: absolute; z-index: 0; width: 250px; height: 263px; }
+  .mascot svg { width: 100%; height: 100%; display: block; overflow: visible; filter: drop-shadow(8px 8px 0 rgb(27 22 64 / .18)); }
+  #c.dark .mascot svg { filter: drop-shadow(8px 8px 0 rgb(0 0 0 / .45)); }
+  .mascot.left { left: 18px; transform: rotate(-9deg); }
+  .mascot.right { right: 4px; transform: rotate(9deg); }
+  /* notebook doodles in the margins */
+  .doodle { position: absolute; z-index: 1; color: var(--doodle); }
+  .doodle svg { display: block; width: 100%; height: 100%; overflow: visible; }
+  /* ---------------------------------------------------------------- who made it: a page of the same notebook */
+  .credit { position: absolute; z-index: 2; inset: 0 0 330px; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; padding: 0 70px; }
+  .credit .icon { width: 220px; height: 220px; display: block; transform: rotate(-4deg); filter: drop-shadow(10px 10px 0 var(--hard)); }
+  .credit .name { margin: 40px 0 0; font: 900 124px/1 Inter, sans-serif; letter-spacing: -.04em; color: var(--title); }
+  .credit .name mark { color: inherit; background: none; position: relative; z-index: 0; }
+  .credit .name mark::before { content: ""; position: absolute; z-index: -1; left: -.06em; right: -.06em; bottom: .05em; height: .4em; background: var(--mark); border-radius: .12em .3em .18em .25em; transform: rotate(-1.5deg); }
+  .credit .tag { margin: 22px 0 0; max-width: 860px; font: 600 38px/1.3 Inter, sans-serif; color: var(--subc); letter-spacing: -.01em; text-wrap: balance; }
+  .credit .facts { display: flex; flex-wrap: wrap; justify-content: center; gap: 18px 16px; margin-top: 44px; max-width: 940px; }
+  .credit .facts span { padding: 13px 26px; border-radius: 999px; background: #fff; border: 4px solid var(--ink); box-shadow: 5px 5px 0 var(--ink); font: 800 31px/1 Inter, sans-serif; color: var(--ink); }
+  .credit .facts span:nth-child(3n+1) { background: var(--mark); }
+  .credit .facts span:nth-child(3n+2) { background: #E6E0FF; color: #2C1A7A; }
+  .credit .card { position: relative; margin-top: 76px; width: 900px; padding: 46px 54px 44px; border-radius: 42px; background: #fff; border: 5px solid var(--ink);
+                  box-shadow: 18px 18px 0 var(--hard); display: grid; justify-items: center; gap: 28px; transform: rotate(-1deg); }
+  .credit .me { display: flex; align-items: center; gap: 34px; }
+  .credit .me img { width: 150px; height: 150px; border-radius: 50%; border: 5px solid var(--ink); box-shadow: 6px 6px 0 var(--mark); }
+  .credit .me div { display: grid; gap: 12px; text-align: left; }
+  .credit .me small { font: 700 33px/1 Inter, sans-serif; color: #625C7E; }
+  .credit .me b { font: 400 84px/1 Notch, sans-serif; color: var(--ink); letter-spacing: -.01em; }
+  .credit .rule { width: 100%; height: 0; border-top: 4px dashed rgb(27 22 64 / .22); }
+  .credit .ill { display: grid; justify-items: center; gap: 14px; }
+  .credit .ill svg { width: 320px; height: auto; fill: var(--ink); overflow: visible; }
+  .credit .ill small { font: 700 28px/1 Inter, sans-serif; color: #625C7E; }
+  .credit .url { margin-top: 48px; font: 800 36px/1 Inter, sans-serif; color: var(--hard); }
+  /* the four mascots, in a row along the bottom of the page, hopping */
+  .crew { position: absolute; z-index: 1; left: 0; right: 0; bottom: 70px; height: 260px; }
+  .crew .mascot { width: 210px; height: 221px; }
+  .crew .line { position: absolute; left: 60px; right: 60px; bottom: 14px; border-top: 5px solid var(--ink); border-radius: 3px; opacity: .85; }
+</style>
+</head>
+<body>
+<div id="c"></div>
+<script>window.ThinkHopI18n = { extend() {}, t: (k) => k, getLang: () => 'en' };</script>
+<script src="../../../../thinkhop/mascots.js"></script>
+<script>
+  const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
+  /** "[word]" in a title is highlighted. */
+  const marked = (s) => esc(s).replace(/\[([^\]]+)\]/g, '<mark>$1</mark>');
+  const DOODLES = {
+    star: '<svg viewBox="0 0 40 40"><path d="M20 3l4.8 11 11.7 1.2-8.8 7.8 2.6 11.5L20 28.4 9.7 34.5l2.6-11.5L3.5 15.2 15.2 14z" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linejoin="round"/></svg>',
+    q: '<svg viewBox="0 0 40 40"><path d="M12 13a8 8 0 1 1 8 8v5" fill="none" stroke="currentColor" stroke-width="4" stroke-linecap="round"/><circle cx="20" cy="34" r="2.6" fill="currentColor"/></svg>',
+    plus: '<svg viewBox="0 0 40 40"><path d="M20 6v28M6 20h28" stroke="currentColor" stroke-width="4" stroke-linecap="round"/></svg>',
+    hop: '<svg viewBox="0 0 120 50"><path d="M4 44q18-40 36 0q18-40 36 0q18-40 36 0" fill="none" stroke="currentColor" stroke-width="4" stroke-linecap="round" stroke-dasharray="2 10"/></svg>',
+  };
+  const doodle = (k, x, y, s, r = 0) => `<div class="doodle" style="left:${x}px;top:${y}px;width:${s}px;height:${k === 'hop' ? s * .42 : s}px;transform:rotate(${r}deg)">${DOODLES[k]}</div>`;
+  /** The wordmark of Illerom, as the site draws it (include/lib.php, wordmark()): bars on an upright grid, then slanted. */
+  const WORDMARK = (() => {
+    const g = [[[0, 0, 15, 100]], [[31, 0, 15, 100]], [[62, 0, 15, 100]], [[104, 0, 48, 15], [104, 42.5, 48, 15], [104, 85, 48, 15]], [[179, 0, 15, 100], [210, 50, 15, 50]], [[252, 0, 48, 15], [252, 85, 48, 15]], [[327, 0, 15, 100], [358, 0, 15, 100], [389, 0, 15, 100]]];
+    return `<svg viewBox="0 0 454 100" role="img" aria-label="Illerom"><g transform="matrix(1 0 .5 1 0 0)">${g.flat().map(([x, y, w, h]) => `<rect x="${x}" y="${y}" width="${w}" height="${h}"/>`).join('')}</g></svg>`;
+  })();
+  /** "ThinkHop" with the highlighter under "Hop". */
+  const brand = (n) => (/^ThinkHop$/.test(n) ? 'Think<mark>Hop</mark>' : esc(n));
+  function credit(o) {
+    const crew = [['punto', 70, -6, 'happy'], ['sillo', 320, 4, 'happy'], ['dedo', 560, -4, 'happy'], ['neuro', 800, 6, 'happy']]
+      .map(([id, x, r, mood], i) => `<div class="mascot" style="left:${x}px;bottom:${i % 2 ? 22 : 10}px;transform:rotate(${r}deg)">${window.ThinkHopMascots.svg(id, mood)}</div>`).join('');
+    return `${doodle('star', 74, 120, 58, -12)}${doodle('plus', 960, 170, 40)}${doodle('q', 940, 560, 64, 10)}${doodle('hop', 40, 400, 140, 8)}
+      ${doodle('hop', 270, 1585, 120, 0)}${doodle('hop', 512, 1575, 120, 0)}${doodle('hop', 752, 1585, 120, 0)}
+      <div class="crew"><div class="line"></div>${crew}</div>
+      <div class="credit"><img class="icon" src="${o.icon}" alt=""><h1 class="name">${brand(o.name)}</h1><p class="tag">${esc(o.tagline)}</p>
+        <div class="facts">${(o.facts || []).map((f) => `<span>${esc(f)}</span>`).join('')}</div>
+        <div class="card"><div class="me"><img src="${o.photo}" alt=""><div><small>${esc(o.by)}</small><b>${esc(o.maker)}</b></div></div><div class="rule"></div>
+          <div class="ill">${WORDMARK}<small>${esc(o.under)}</small></div></div>
+        <div class="url">${esc(o.url)}</div></div>`;
+  }
+  window.render = async (o) => {
+    const c = document.getElementById('c');
+    for (const [k, v] of Object.entries(o.colors || {})) c.style.setProperty('--' + k, v);
+    document.documentElement.lang = o.lang || 'en';
+    c.className = o.dark ? 'dark' : '';
+    if (o.kind === 'credit') {
+      c.innerHTML = credit(o);
+      await document.fonts.ready;
+      await Promise.all([...c.querySelectorAll('img')].map((i) => (i.complete ? 0 : new Promise((r) => { i.onload = i.onerror = r; }))));
+      await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
+      return true;
+    }
+    const side = o.side || (o.index % 2 ? 'right' : 'left');
+    const m = o.mascot || ['punto', 'sillo', 'dedo', 'neuro'][o.index % 4];
+    const my = o.mascotY || 1180;
+    const doodles = side === 'left'
+      ? doodle('star', 954, 640, 58, 12) + doodle('q', 930, 1470, 64, -10) + doodle('plus', 60, 560, 40) + doodle('hop', 900, 1080, 140, -8)
+      : doodle('star', 70, 650, 58, -12) + doodle('q', 92, 1450, 64, 10) + doodle('plus', 980, 560, 40) + doodle('hop', 40, 1060, 140, 8);
+    c.innerHTML = `${doodles}
+      <div class="mascot ${side}" style="top:${my}px">${window.ThinkHopMascots.svg(m, o.mood || 'happy')}</div>
+      <div class="head"><span class="chip"><img src="${o.icon}" alt="">${esc(o.name)}</span><h1 class="title">${marked(o.title)}</h1><p class="sub">${esc(o.sub)}</p></div>
+      <div class="phone"><div class="screen"><img src="${o.image}" alt=""></div></div>`;
+    await document.fonts.ready;
+    // the title block sits in the middle of the space above the phone
+    const head = c.querySelector('.head'), phone = c.querySelector('.phone');
+    head.style.top = Math.max(34, Math.round((phone.offsetTop - head.offsetHeight) / 2 - 6)) + 'px';
+    await Promise.all([...c.querySelectorAll('img')].map((i) => (i.complete ? 0 : new Promise((r) => { i.onload = i.onerror = r; }))));
+    await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
+    return true;
+  };
+</script>
+</body>
+</html>

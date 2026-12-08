@@ -1,0 +1,74 @@
+{
+  "name": "Giftwise",
+  "colors": {
+    "light": {
+      "bg": "#FBF6F7",
+      "wash": "#FCE1E9",
+      "glow": "#FADBE4",
+      "title": "#3E0A20",
+      "sub": "#7A4B5E",
+      "accent": "#B4235A"
+    },
+    "dark": {
+      "bg": "#1E0D15",
+      "wash": "#5C1534",
+      "glow": "#5A1131",
+      "title": "#FBEFF3",
+      "sub": "#D9B8C6"
+    }
+  },
+  "shots": [
+    {
+      "raw": "1-lists",
+      "title": "Wish lists for every occasion",
+      "sub": "Birthday, Christmas, a new home and more"
+    },
+    {
+      "raw": "2-list",
+      "title": "Add anything you’d love",
+      "sub": "Links, pictures, prices and notes"
+    },
+    {
+      "raw": "3-add",
+      "title": "Paste or share a link",
+      "sub": "Name, picture and price filled in for you"
+    },
+    {
+      "raw": "4-gifts",
+      "title": "See what your friends wish for",
+      "sub": "Upcoming birthdays and celebrations first"
+    },
+    {
+      "raw": "5-gift",
+      "title": "Coordinate in secret",
+      "sub": "Mark what you’ll get: they’ll never know"
+    },
+    {
+      "raw": "6-wish",
+      "title": "No more duplicate gifts",
+      "sub": "Agree who gets what and split the cost"
+    },
+    {
+      "raw": "7-people",
+      "title": "Follow your friends",
+      "sub": "Find them by username, you choose who follows"
+    },
+    {
+      "raw": "8-gift-dark",
+      "title": "Easy on the eyes, day and night",
+      "sub": "Light and dark theme, like your phone",
+      "dark": true
+    }
+  ],
+  "credit": {
+    "tagline": "Wish lists for every occasion, and gifts your friends agree on in secret.",
+    "facts": [
+      "Free",
+      "No ads",
+      "No tracking",
+      "English and Italian",
+      "Light and dark theme"
+    ],
+    "url": "illerom.eu/giftwise"
+  }
+}

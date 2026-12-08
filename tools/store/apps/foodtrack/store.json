@@ -1,0 +1,20 @@
+{
+  "name": "FoodTrack",
+  "colors": { "bg": "#F5F7F4", "wash": "#DFF3DC", "blob": "#DCF0DA", "blob2": "#EBF5E9", "title": "#0A3A10", "sub": "#4A5747" },
+  "dark": { "bg": "#0F120F", "wash": "#1B4A1E", "blob": "#19371B", "blob2": "#122C13", "title": "#E1E4DD", "sub": "#A9B2A5" },
+  "shots": [
+    { "raw": "1-spaces", "title": "Everything at home,\nunder control", "sub": "Fridge, freezer and pantry in one place" },
+    { "raw": "2-fridge", "title": "Never miss an\nexpiry date", "sub": "Clear alerts before food goes to waste" },
+    { "raw": "3-list", "title": "Shopping lists\nthat keep up", "sub": "Tick things off in the shop, then put them away" },
+    { "raw": "4-recipes", "title": "Cook with what\nyou already have", "sub": "100+ simple recipes from around the world" },
+    { "raw": "5-recipe", "title": "Short, simple\nsteps", "sub": "See at a glance which ingredients you have" },
+    { "raw": "6-plan", "title": "Plan the week’s\nmeals", "sub": "Missing ingredients go straight to your list" },
+    { "raw": "7-profile", "title": "Share it with\nyour household", "sub": "Family and flatmates share spaces and lists" },
+    { "raw": "8-fridge-dark", "title": "Easy on the eyes,\nday and night", "sub": "Light and dark theme, like your phone", "theme": "dark" }
+  ],
+  "credit": {
+    "tagline": "Food at home under control: expiry alerts, shared shopping lists, recipes and a weekly plan.",
+    "facts": ["Free", "No ads", "No tracking", "English and Italian"],
+    "url": "illerom.eu/foodtrack"
+  }
+}

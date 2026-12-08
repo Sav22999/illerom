@@ -1,0 +1,140 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Store screenshots of Fucina</title>
+<!--
+  The Google Play screenshots of Fucina, drawn by ../compose.mjs: render(o) with the texts and colours of store.json.
+  The look of the forge: a midnight-blue night lit from below by the fire, embers rising, the title in Fredoka in the
+  cream of the icon's spark with one word molten (gold to coral, as the brackets of the icon), Favilla the mascot
+  sitting beside the phone. The phone itself is the shared generic one (../phone.css), here in a dark indigo body.
+  In a title, *word* marks the molten part. render({kind: 'credit'}) draws the last picture, who made the app: the
+  icon, name, tagline and facts in the light of the fire, then a cream card of the app with the photo, the name in Notch
+  and the Illerom wordmark, Favilla sitting on it.
+-->
+<link rel="stylesheet" href="../phone.css">
+<style>
+  @font-face { font-family: Fredoka; src: url(../../../../fucina/assets/fonts/fredoka-latin.woff2) format('woff2'); font-weight: 300 700; }
+  @font-face { font-family: Fredoka; src: url(../../../../fucina/assets/fonts/fredoka-latin-ext.woff2) format('woff2'); font-weight: 300 700; unicode-range: U+0100-024F, U+1E00-1EFF; }
+  @font-face { font-family: Nunito; src: url(../../../../fucina/assets/fonts/nunito-latin.woff2) format('woff2'); font-weight: 200 1000; }
+  @font-face { font-family: Nunito; src: url(../../../../fucina/assets/fonts/nunito-latin-ext.woff2) format('woff2'); font-weight: 200 1000; unicode-range: U+0100-024F, U+1E00-1EFF; }
+  @font-face { font-family: Notch; src: url(../../../../assets/fonts/stack-sans-notch.ttf); }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; background: #11103a; }
+  #c { position: relative; width: 1080px; height: 1920px; overflow: hidden; font-family: Nunito, sans-serif;
+       background: radial-gradient(90% 38% at 50% 104%, var(--fire) 0%, rgb(255 91 46 / .35) 38%, transparent 72%),
+                   radial-gradient(70% 30% at 50% 0%, var(--night-1) 0%, transparent 100%),
+                   linear-gradient(180deg, var(--night-1) 0%, var(--night-2) 55%, var(--night-3) 100%); }
+  /* a faint grid of code brackets, like the pattern of a forge floor, fading downwards */
+  #c::before { content: ""; position: absolute; inset: 0; opacity: .07;
+               background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='120' height='120'%3E%3Cpath d='M30 44 18 60l12 16M90 44l12 16-12 16' fill='none' stroke='%23FFF4CD' stroke-width='5' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+               background-size: 120px 120px;
+               -webkit-mask-image: linear-gradient(to bottom, #000 0%, rgb(0 0 0 / .4) 40%, transparent 70%); mask-image: linear-gradient(to bottom, #000 0%, rgb(0 0 0 / .4) 40%, transparent 70%); }
+  /* embers rising from the fire */
+  .ember { position: absolute; border-radius: 50%; background: radial-gradient(circle, #fff4cd 0%, var(--sun) 35%, rgb(255 91 46 / 0) 72%); }
+  /* ---------------------------------------------------------------- the texts */
+  /* the texts are centred in the band above the phone, whatever their number of lines */
+  .head { position: absolute; z-index: 2; top: 40px; height: 396px; left: 60px; right: 60px; text-align: center; display: flex; flex-direction: column; align-items: center; justify-content: center; }
+  .chip { display: inline-flex; align-items: center; gap: 14px; padding: 9px 28px 9px 10px; border-radius: 999px;
+          background: rgb(255 255 255 / .07); box-shadow: inset 0 0 0 2px rgb(255 197 61 / .32), 0 10px 26px rgb(0 0 0 / .25);
+          font: 600 33px/1 Fredoka, sans-serif; color: var(--cream); letter-spacing: .01em; }
+  .chip img { width: 48px; height: 48px; border-radius: 13px; }
+  .title { margin: 24px 0 0; font: 700 88px/1.0 Fredoka, sans-serif; color: var(--cream); letter-spacing: -.005em; text-wrap: balance;
+           text-shadow: 0 6px 24px rgb(0 0 0 / .3); }
+  .title em { font-style: normal; background: linear-gradient(180deg, #FFD65C 10%, #FF7A4D 60%, #FF481C 100%); -webkit-background-clip: text; background-clip: text; color: transparent;
+              text-shadow: none; filter: drop-shadow(0 4px 18px rgb(255 91 46 / .45)); }
+  .sub { margin: 18px auto 0; max-width: 880px; font: 700 36px/1.28 Nunito, sans-serif; color: var(--sub); text-wrap: balance; }
+  /* ---------------------------------------------------------------- the phone, in the light of the fire */
+  .phone { --w: 660px; --phone-1: #46416f; --phone-2: #17153d; --phone-3: #2d2a5a; left: 210px; top: 452px; }
+  .halo { position: absolute; z-index: 0; left: 150px; top: 520px; width: 780px; height: 1360px; border-radius: 120px;
+          background: radial-gradient(60% 50% at 50% 70%, rgb(255 122 77 / .55), rgb(255 91 46 / .18) 55%, transparent 75%); filter: blur(40px); }
+  /* ---------------------------------------------------------------- Favilla beside the phone */
+  .favilla { position: absolute; z-index: 3; width: 190px; filter: drop-shadow(0 18px 26px rgb(0 0 0 / .4)) drop-shadow(0 0 30px rgb(255 122 77 / .35)); }
+  .favilla.left { left: 18px; } .favilla.right { right: 18px; }
+  .favilla svg { display: block; width: 100%; height: auto; }
+  .favilla .bubble { position: absolute; bottom: 100%; margin-bottom: 16px; width: max-content; max-width: 188px; padding: 12px 18px; border-radius: 24px; background: var(--cream); text-align: center;
+                     font: 700 28px/1.12 Fredoka, sans-serif; color: #1B1B4B; box-shadow: 0 10px 24px rgb(0 0 0 / .3); }
+  .favilla.left .bubble { left: -4px; } .favilla.right .bubble { right: -4px; }
+  .favilla .bubble::after { content: ""; position: absolute; top: 100%; width: 0; height: 0; border: 14px solid transparent; border-top-color: var(--cream); }
+  .favilla.left .bubble::after { left: 60px; } .favilla.right .bubble::after { right: 60px; }
+  /* ---------------------------------------------------------------- who made it (kind: 'credit') */
+  .credit { position: absolute; z-index: 2; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; padding: 0 70px 90px; }
+  .credit .icon { width: 220px; height: 220px; border-radius: 52px; box-shadow: 0 26px 50px rgb(0 0 0 / .4), 0 0 70px rgb(255 122 77 / .45); }
+  .credit .name { margin: 34px 0 0; font: 700 124px/1 Fredoka, sans-serif; color: var(--cream); text-shadow: 0 6px 24px rgb(0 0 0 / .3); }
+  .credit .tag { margin: 20px 0 0; max-width: 860px; font: 700 40px/1.3 Nunito, sans-serif; color: var(--sub); text-wrap: balance; }
+  .credit .facts { display: flex; flex-wrap: wrap; justify-content: center; gap: 16px; margin-top: 44px; max-width: 940px; }
+  .credit .facts span { padding: 15px 28px; border-radius: 999px; background: rgb(255 255 255 / .07); box-shadow: inset 0 0 0 2px rgb(255 197 61 / .4);
+                        font: 600 32px/1 Fredoka, sans-serif; color: var(--cream); }
+  /* the card is one of the app's: cream, chunky, with a thick lower edge */
+  .credit .card { position: relative; margin-top: 120px; width: 900px; padding: 48px 56px 50px; border-radius: 56px; background: #FFF6EA;
+                  box-shadow: 0 14px 0 #E6D2B8, 0 40px 80px rgb(0 0 0 / .45), 0 0 90px rgb(255 122 77 / .25); display: grid; justify-items: center; gap: 28px; }
+  .credit .me { display: flex; align-items: center; gap: 34px; }
+  .credit .me img { width: 150px; height: 150px; border-radius: 50%; box-shadow: 0 0 0 6px #FFF6EA, 0 0 0 10px var(--fire); }
+  .credit .me div { display: grid; gap: 12px; text-align: left; }
+  .credit .me small { font: 700 34px/1 Nunito, sans-serif; color: #5F5C87; }
+  .credit .me b { font: 400 84px/1 Notch, sans-serif; color: #1B1B4B; letter-spacing: -.01em; }
+  .credit .rule { width: 100%; height: 3px; border-radius: 2px; background: #F2E3CF; }
+  .credit .ill { display: grid; justify-items: center; gap: 14px; }
+  .credit .ill svg { width: 330px; height: auto; fill: #7b2156; overflow: visible; }
+  .credit .ill small { font: 700 28px/1 Nunito, sans-serif; color: #5F5C87; }
+  .credit .url { margin-top: 52px; font: 600 36px/1 Fredoka, sans-serif; color: var(--cream); letter-spacing: .01em; }
+  .credit .favilla { position: absolute; right: 26px; top: -150px; width: 150px; }
+</style>
+</head>
+<body>
+<div id="c"></div>
+<script>
+  const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
+  const title = (s) => esc(s).replace(/\*([^*]+)\*/g, '<em>$1</em>');
+  /** Favilla as the app draws it (assets/drills.js, mascot()), with its three faces. */
+  const FACES = {
+    happy: '<path d="M38 80c4 7 20 7 24 0" fill="none" stroke="#1B1B4B" stroke-width="4.5" stroke-linecap="round"/>',
+    wow: '<ellipse cx="50" cy="84" rx="6" ry="7.5" fill="#1B1B4B"/>',
+  };
+  const favilla = (mood) => `<svg viewBox="0 0 100 120"><path fill="#FF5B2E" d="M52 3c6 24 36 36 36 74 0 25-17 40-38 40S12 102 12 77c0-17 10-28 19-36 2 12 8 17 13 13 7-11-1-31 8-51Z"/><path fill="#FFC53D" d="M51 36c4 15 24 24 24 46 0 16-11 26-25 26S25 98 25 82c0-11 7-18 13-22 2 7 5 9 8 7 5-7 0-20 5-31Z"/><circle cx="37" cy="68" r="5.5" fill="#1B1B4B"/><circle cx="63" cy="68" r="5.5" fill="#1B1B4B"/><circle cx="39" cy="66" r="1.8" fill="#fff"/><circle cx="65" cy="66" r="1.8" fill="#fff"/><circle cx="28" cy="79" r="5" fill="#FF8A5C" opacity=".75"/><circle cx="72" cy="79" r="5" fill="#FF8A5C" opacity=".75"/>${FACES[mood] || FACES.happy}</svg>`;
+  /** The wordmark of Illerom, as the site draws it (include/lib.php, wordmark()): bars on an upright grid, then slanted. */
+  const WORDMARK = (() => {
+    const g = [[[0, 0, 15, 100]], [[31, 0, 15, 100]], [[62, 0, 15, 100]], [[104, 0, 48, 15], [104, 42.5, 48, 15], [104, 85, 48, 15]], [[179, 0, 15, 100], [210, 50, 15, 50]], [[252, 0, 48, 15], [252, 85, 48, 15]], [[327, 0, 15, 100], [358, 0, 15, 100], [389, 0, 15, 100]]];
+    return `<svg viewBox="0 0 454 100" role="img" aria-label="Illerom"><g transform="matrix(1 0 .5 1 0 0)">${g.flat().map(([x, y, w, h]) => `<rect x="${x}" y="${y}" width="${w}" height="${h}"/>`).join('')}</g></svg>`;
+  })();
+  /** Embers: the same scatter for the same seed, more of them near the fire. */
+  const embers = (seed) => {
+    let x = seed * 9301 + 49297;
+    const rnd = () => ((x = (x * 9301 + 49297) % 233280) / 233280);
+    let out = '';
+    for (let i = 0; i < 34; i++) {
+      const y = 1920 - Math.pow(rnd(), 1.6) * 1500, side = rnd() < .5 ? rnd() * 190 : 890 + rnd() * 190, s = 8 + rnd() * 18;
+      const left = y > 1500 ? rnd() * 1080 : side; // near the bottom, embers also pass in front of the fire
+      out += `<i class="ember" style="left:${left.toFixed(0)}px;top:${y.toFixed(0)}px;width:${s.toFixed(0)}px;height:${s.toFixed(0)}px;opacity:${(.35 + rnd() * .6).toFixed(2)}"></i>`;
+    }
+    return out;
+  };
+  window.render = async (o) => {
+    const c = document.getElementById('c');
+    for (const [k, v] of Object.entries(o.colors || {})) c.style.setProperty('--' + k, v);
+    document.documentElement.lang = o.lang || 'en';
+    if (o.kind === 'credit') {
+      c.innerHTML = `${embers(11)}<div class="credit">${o.icon ? `<img class="icon" src="${o.icon}" alt="">` : ''}<h1 class="name">${esc(o.name)}</h1>
+        <p class="tag">${esc(o.tagline || '')}</p><div class="facts">${(o.facts || []).map((f) => `<span>${esc(f)}</span>`).join('')}</div>
+        <div class="card"><div class="favilla">${favilla('happy')}</div><div class="me"><img src="${o.photo}" alt=""><div><small>${esc(o.by)}</small><b>${esc(o.maker)}</b></div></div>
+        <div class="rule"></div><div class="ill">${WORDMARK}<small>${esc(o.under)}</small></div></div><div class="url">${esc(o.url)}</div></div>`;
+      return settle(c);
+    }
+    const [mood, side] = String(o.favilla || '').split('-');
+    const bubble = o.say ? `<span class="bubble">${esc(typeof o.say === 'object' ? (o.say[o.lang] ?? o.say.en) : o.say)}</span>` : '';
+    c.innerHTML = `${embers((o.index || 0) + 3)}
+      <div class="head"><span class="chip">${o.icon ? `<img src="${o.icon}" alt="">` : ''}${esc(o.name)}</span><h1 class="title">${title(o.title)}</h1>${o.sub ? `<p class="sub">${esc(o.sub)}</p>` : ''}</div>
+      <div class="halo"></div>
+      <div class="phone"><div class="screen"><img src="${o.image}" alt=""></div></div>
+      ${mood ? `<div class="favilla ${side || 'left'}" style="top:${o.favillaTop || 1640}px">${bubble}${favilla(mood)}</div>` : ''}`;
+    return settle(c);
+  };
+  const settle = async (c) => {
+    await document.fonts.ready;
+    await Promise.all([...c.querySelectorAll('img')].map((i) => (i.complete ? 0 : new Promise((r) => { i.onload = i.onerror = r; }))));
+    await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
+    return true;
+  };
+</script>
+</body>
+</html>

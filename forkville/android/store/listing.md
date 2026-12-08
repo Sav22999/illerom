@@ -5,7 +5,11 @@ Store assets (made by `tools/make_icons.py`):
 
 - App icon: `../play-store-icon-512.png` (512×512, 24-bit PNG without transparency)
 - Feature graphic: `en-GB/feature-graphic-1024x500.png` (1024×500, 24-bit PNG)
-- Phone screenshots (1080×1920 or 1920×1080): still to be made, from the published game
+- Phone screenshots (1080×1920, English): `en-GB/phone-1-service.png` … `phone-6-reviews.png` and `phone-7-credit.png`
+  (who made the game), made by `tools/store/capture.mjs` on a local copy with a sample restaurant (Alex Bistro, level 7)
+  and composed by `tools/store/apps/compose.mjs` with `tools/store/apps/forkville/frame.html` and `store.json`:
+  1. Run your own 3D restaurant · 2. Level up and unlock more · 3. Improve your dishes · 4. Hire and train your team ·
+  5. Build and decorate · 6. Earn glowing reviews · 7. Forkville, developed by Saverio Morelli
 
 Category: **Games › Simulation**. Content rating: no violence, no gambling; players can visit friends' restaurants
 and leave ratings (usernames are the only public data). Data safety: email address (account), username, game data;

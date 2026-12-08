@@ -1,0 +1,121 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Store screenshots of Forkville</title>
+<!--
+  The Google Play phone screenshots of Forkville, drawn by ../compose.mjs: render({title, sub, name, icon, image, colors, …}).
+  The look of the game itself: a striped restaurant awning across the top (the one of its icon), a gingham tablecloth
+  under the phone, cream and terracotta, the rounded type and the chunky outlined pills of the game (forkville.css),
+  an espresso-brown phone. The phone is the shared generic one (../phone.css), shown whole. The last picture
+  (kind 'credit') says who made the game: icon, name, facts as pills of the game, a menu card with the maker and Illerom.
+-->
+<link rel="stylesheet" href="../phone.css">
+<style>
+  @font-face { font-family: Notch; src: url(../../../../assets/fonts/stack-sans-notch.ttf); }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; background: #FFF6E9; }
+  #c { position: relative; width: 1080px; height: 1920px; overflow: hidden; color: var(--ink);
+       font-family: ui-rounded, "SF Pro Rounded", Nunito, "Segoe UI", system-ui, -apple-system, sans-serif;
+       background: linear-gradient(180deg, var(--bg1) 0%, var(--bg2) 46%, var(--bg3) 100%); }
+  /* the tablecloth: red gingham, fading in from the middle of the picture */
+  #c::before { content: ""; position: absolute; left: 0; right: 0; bottom: 0; height: 1180px;
+               background:
+                 repeating-linear-gradient(90deg, var(--check) 0 60px, transparent 60px 120px),
+                 repeating-linear-gradient(0deg, var(--check) 0 60px, transparent 60px 120px);
+               -webkit-mask-image: linear-gradient(to bottom, transparent 0%, rgb(0 0 0 / .55) 45%, #000 100%);
+               mask-image: linear-gradient(to bottom, transparent 0%, rgb(0 0 0 / .55) 45%, #000 100%); }
+  /* a warm glow behind the phone, as from the lamps of the room */
+  .glow { position: absolute; left: 50%; top: 820px; width: 1100px; height: 1100px; margin-left: -550px; border-radius: 50%;
+          background: radial-gradient(circle, rgb(255 236 200 / .9) 0%, rgb(255 236 200 / 0) 62%); }
+  .awning { position: absolute; left: 0; top: 0; width: 1080px; height: 150px; z-index: 3; filter: drop-shadow(0 10px 8px rgb(59 36 24 / .22)); }
+  /* the chip under the awning, then title and subtitle centred in the room left above the phone */
+  .head { position: absolute; top: 118px; height: 412px; left: 60px; right: 60px; display: flex; flex-direction: column; align-items: center; text-align: center; z-index: 4; }
+  .head .txt { flex: 1; display: flex; flex-direction: column; justify-content: center; padding-top: 8px; }
+  /* the sign hanging from the awning: a pill of the game (cream, ink border, solid shadow) */
+  .chip { flex: none; display: inline-flex; align-items: center; gap: 14px; height: 76px; padding: 0 30px 0 12px; border-radius: 999px;
+          background: #FFF6E9; border: 4px solid var(--ink); box-shadow: 0 6px 0 var(--ink);
+          font-weight: 800; font-size: 36px; letter-spacing: .005em; color: var(--ink); }
+  .chip img { width: 52px; height: 52px; border-radius: 14px; }
+  .title { margin: 0; font-weight: 800; font-size: 92px; line-height: 1.02; letter-spacing: -.015em; color: var(--ink); text-wrap: balance; }
+  .sub { margin: 18px auto 0; max-width: 900px; font-weight: 600; font-size: 38px; line-height: 1.25; color: var(--muted); text-wrap: balance; }
+  .phone { --w: 612px; left: 234px; top: 548px; --phone-1: #6B4632; --phone-2: #2E1B12; --phone-3: #4E3122;
+           box-shadow: 0 46px 80px rgb(59 36 24 / .38), 0 12px 26px rgb(59 36 24 / .22), inset 0 0 0 2px rgb(255 255 255 / .1); }
+  /* ---------------------------------------------------------------- who made it: a menu card on the tablecloth */
+  .credit { display: grid; justify-items: center; align-content: center; text-align: center; padding: 120px 70px 0; }
+  .credit > :not(.glow):not(.awning) { position: relative; z-index: 4; }
+  .credit .icon { width: 230px; height: 230px; border-radius: 54px; border: 6px solid var(--ink); box-shadow: 0 10px 0 var(--ink), 0 30px 50px rgb(59 36 24 / .25); }
+  .credit .name { margin: 44px 0 0; font-weight: 800; font-size: 120px; line-height: 1; letter-spacing: -.02em; color: var(--ink); }
+  .credit .tag { margin: 20px 0 0; max-width: 880px; font-weight: 600; font-size: 40px; line-height: 1.28; color: var(--muted); text-wrap: balance; }
+  .credit .facts { display: flex; flex-wrap: wrap; justify-content: center; gap: 18px 16px; margin-top: 46px; max-width: 940px; }
+  .credit .facts span { display: inline-flex; align-items: center; height: 66px; padding: 0 28px; border-radius: 999px; background: #FFF6E9;
+                        border: 4px solid var(--ink); box-shadow: 0 5px 0 var(--ink); font-weight: 800; font-size: 31px; color: var(--ink); }
+  .credit .facts span:first-child { background: var(--stripe); color: #FFF6E9; }
+  .credit .card { margin-top: 84px; width: 920px; padding: 48px 56px 50px; border-radius: 52px; background: #FFFDF8; border: 5px solid var(--ink);
+                  box-shadow: 0 10px 0 var(--ink), 0 34px 60px rgb(59 36 24 / .22); display: grid; justify-items: center; gap: 30px; }
+  .credit .me { display: flex; align-items: center; gap: 34px; }
+  .credit .me img { width: 156px; height: 156px; border-radius: 50%; object-fit: cover; box-shadow: 0 0 0 6px #FFFDF8, 0 0 0 11px var(--stripe); }
+  .credit .me div { display: grid; gap: 12px; text-align: left; }
+  .credit .me small { font-weight: 700; font-size: 34px; line-height: 1; color: var(--muted); }
+  .credit .me b { font: 400 82px/1 Notch, sans-serif; color: #1F140D; letter-spacing: -.01em; }
+  .credit .rule { width: 100%; height: 0; border-top: 4px dashed var(--line); }
+  .credit .ill { display: grid; justify-items: center; gap: 14px; }
+  .credit .ill svg { width: 330px; height: auto; fill: #7b2156; overflow: visible; }
+  .credit .ill small { font-weight: 700; font-size: 29px; line-height: 1; color: var(--muted); }
+  .credit .url { margin-top: 50px; font-weight: 800; font-size: 36px; color: var(--ink); }
+</style>
+</head>
+<body>
+<div id="c"></div>
+<script>
+  /** The wordmark of Illerom, as the site draws it (include/lib.php, wordmark()): bars on an upright grid, then slanted. */
+  const WORDMARK = (() => {
+    const g = [[[0, 0, 15, 100]], [[31, 0, 15, 100]], [[62, 0, 15, 100]], [[104, 0, 48, 15], [104, 42.5, 48, 15], [104, 85, 48, 15]], [[179, 0, 15, 100], [210, 50, 15, 50]], [[252, 0, 48, 15], [252, 85, 48, 15]], [[327, 0, 15, 100], [358, 0, 15, 100], [389, 0, 15, 100]]];
+    return `<svg viewBox="0 0 454 100" role="img" aria-label="Illerom"><g transform="matrix(1 0 .5 1 0 0)">${g.flat().map(([x, y, w, h]) => `<rect x="${x}" y="${y}" width="${w}" height="${h}"/>`).join('')}</g></svg>`;
+  })();
+  const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (ch) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[ch]);
+  /** The awning: stripes of terracotta and cream, each ending in a scallop, a darker rod on top. */
+  function awning(c1, c2, rod) {
+    const n = 12, w = 1080 / n, h = 92;
+    let s = '';
+    for (let i = 0; i < n; i++) {
+      const f = i % 2 ? c2 : c1, x = i * w;
+      s += `<path d="M${x} 0 H${x + w} V${h} A${w / 2} ${w / 2 * 0.62} 0 0 1 ${x} ${h} Z" fill="${f}"/>`;
+    }
+    // a soft shade along the top, where the awning folds under the rod
+    s += `<rect x="0" y="0" width="1080" height="34" fill="url(#shade)"/><rect x="0" y="0" width="1080" height="16" fill="${rod}"/>`;
+    return `<svg class="awning" viewBox="0 0 1080 150" xmlns="http://www.w3.org/2000/svg"><defs><linearGradient id="shade" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#3B2418" stop-opacity=".28"/><stop offset="1" stop-color="#3B2418" stop-opacity="0"/></linearGradient></defs>${s}</svg>`;
+  }
+  window.render = async (o) => {
+    const c = document.getElementById('c');
+    for (const [k, v] of Object.entries(o.colors || {})) c.style.setProperty('--' + k, v);
+    document.documentElement.lang = o.lang || 'en';
+    if (o.kind === 'credit') {
+      c.className = 'credit';
+      c.innerHTML = `<div class="glow"></div>${awning(o.colors.stripe, o.colors.cream, o.colors.rod)}
+        <img class="icon" src="${o.icon}" alt=""><h1 class="name">${esc(o.name)}</h1><p class="tag">${esc(o.tagline)}</p>
+        <div class="facts">${(o.facts || []).map((f) => `<span>${esc(f)}</span>`).join('')}</div>
+        <div class="card"><div class="me"><img src="${o.photo}" alt=""><div><small>${esc(o.by)}</small><b>${esc(o.maker)}</b></div></div><div class="rule"></div>
+        <div class="ill">${WORDMARK}<small>${esc(o.under)}</small></div></div><div class="url">${esc(o.url)}</div>`;
+      await document.fonts.ready;
+      await Promise.all([...c.querySelectorAll('img')].map((i) => (i.complete ? 0 : new Promise((r) => { i.onload = i.onerror = r; }))));
+      await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
+      return true;
+    }
+    c.className = '';
+    c.innerHTML = `<div class="glow"></div>${awning(o.colors.stripe, o.colors.cream, o.colors.rod)}
+      <div class="head"><span class="chip">${o.icon ? `<img src="${o.icon}" alt="">` : ''}${esc(o.name)}</span>
+        <div class="txt"><h1 class="title">${esc(o.title)}</h1><p class="sub">${esc(o.sub)}</p></div></div>
+      <div class="phone"><div class="screen"><img src="${o.image}" alt=""></div></div>`;
+    await document.fonts.ready;
+    await Promise.all([...c.querySelectorAll('img')].map((i) => (i.complete ? 0 : new Promise((r) => { i.onload = i.onerror = r; }))));
+    await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
+    // the head must end above the phone: report it, so a too long title shows up when composing
+    const txt = c.querySelector('.txt'), head = Math.max(c.querySelector('.sub').getBoundingClientRect().bottom, txt.scrollHeight > txt.clientHeight + 1 ? 9999 : 0), phone = c.querySelector('.phone').getBoundingClientRect();
+    if (head > phone.top - 12 || phone.bottom > 1920) throw new Error(`layout: head ends at ${Math.round(head)}, phone ${Math.round(phone.top)}–${Math.round(phone.bottom)}`);
+    return true;
+  };
+</script>
+</body>
+</html>

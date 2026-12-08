@@ -1,0 +1,94 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Store screenshots of Giftwise</title>
+<!--
+  The Google Play phone screenshots of Giftwise, drawn by ../compose.mjs: render({kind: 'shot', title, sub, image, dark, colors…}).
+  The look of Giftwise: soft pink paper with blurred rose glows, a big bold title in dark wine (Inter, tight), a quiet
+  mauve line under it, all aligned left; the dark shot uses the same layout on deep wine. The phone is the shared generic
+  one (../phone.css), whole and centred under the texts.
+-->
+<link rel="stylesheet" href="../phone.css">
+<style>
+  @font-face { font-family: Inter; src: url(../../../../giftwise/assets/fonts/inter-latin-wght-normal.woff2) format('woff2'); font-weight: 100 900; }
+  @font-face { font-family: Inter; src: url(../../../../giftwise/assets/fonts/inter-latin-ext-wght-normal.woff2) format('woff2'); font-weight: 100 900; unicode-range: U+0100-024F, U+1E00-1EFF; }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; background: #fff; }
+  #c { position: relative; width: 1080px; height: 1920px; overflow: hidden; font-family: Inter, sans-serif; background: var(--bg); }
+  /* the rose glows of the old shots: a corner wash, a big soft disc on the right, a faint one low on the left */
+  .wash { position: absolute; inset: 0; background: radial-gradient(70% 38% at 8% 0%, var(--wash), transparent 70%); }
+  .glow { position: absolute; border-radius: 50%; background: var(--glow); filter: blur(30px); }
+  .g1 { left: 720px; top: 170px; width: 620px; height: 560px; opacity: .85; }
+  .g2 { left: -330px; top: 1060px; width: 560px; height: 460px; opacity: .55; }
+  .g3 { left: 760px; top: 1500px; width: 520px; height: 520px; opacity: .35; }
+  .head { position: absolute; left: 88px; right: 88px; top: 104px; z-index: 2; }
+  .title { margin: 0; max-width: 720px; font: 800 86px/1.02 Inter, sans-serif; letter-spacing: -.045em; color: var(--title); text-wrap: balance; }
+  .sub { margin: 26px 0 0; max-width: 880px; font: 400 38px/1.3 Inter, sans-serif; letter-spacing: -.005em; color: var(--sub); text-wrap: pretty; }
+  .phone { --w: 676px; }
+  /* ---------------------------------------------------------------- who made it: the same paper, aligned left like the shots */
+  @font-face { font-family: Notch; src: url(../../../../assets/fonts/stack-sans-notch.ttf); }
+  .credit { position: absolute; left: 88px; right: 88px; top: 250px; z-index: 2; }
+  .credit .icon { width: 188px; height: 188px; border-radius: 46px; box-shadow: 0 22px 46px rgb(122 20 60 / .22); display: block; }
+  .credit .name { margin: 44px 0 0; font: 800 132px/1 Inter, sans-serif; letter-spacing: -.05em; color: var(--title); }
+  .credit .tag { margin: 22px 0 0; max-width: 860px; font: 400 40px/1.3 Inter, sans-serif; color: var(--sub); text-wrap: pretty; }
+  .credit .facts { display: flex; flex-wrap: wrap; gap: 14px; margin-top: 40px; }
+  .credit .facts span { padding: 14px 26px; border-radius: 999px; background: #fff; box-shadow: inset 0 0 0 2px #F5D3DE; font: 700 31px/1 Inter, sans-serif; color: var(--accent); letter-spacing: -.01em; }
+  .credit .card { margin-top: 84px; padding: 46px 52px 48px; border-radius: 48px; background: #fff; box-shadow: 0 30px 70px rgb(122 20 60 / .14), 0 0 0 2px #F7E1E8; }
+  .credit .me { display: flex; align-items: center; gap: 34px; }
+  .credit .me img { width: 150px; height: 150px; border-radius: 50%; box-shadow: 0 0 0 6px #fff, 0 0 0 10px var(--accent); }
+  .credit .me div { display: grid; gap: 12px; }
+  .credit .me small { font: 600 34px/1 Inter, sans-serif; color: var(--sub); }
+  .credit .me b { font: 400 82px/1 Notch, sans-serif; color: #1b1216; letter-spacing: -.01em; }
+  .credit .rule { height: 2px; margin: 38px 0 34px; background: #F5E4EA; }
+  .credit .ill { display: flex; align-items: center; gap: 30px; }
+  .credit .ill svg { width: 250px; height: auto; fill: #7b2156; flex: none; }
+  .credit .ill small { font: 600 30px/1.2 Inter, sans-serif; color: var(--sub); }
+  .credit .url { margin-top: 56px; font: 800 40px/1 Inter, sans-serif; letter-spacing: -.02em; color: var(--accent); }
+</style>
+</head>
+<body>
+<div id="c"></div>
+<script>
+  /** The wordmark of Illerom, as the site draws it (include/lib.php, wordmark()): bars on an upright grid, then slanted. */
+  const WORDMARK = (() => {
+    const g = [[[0, 0, 15, 100]], [[31, 0, 15, 100]], [[62, 0, 15, 100]], [[104, 0, 48, 15], [104, 42.5, 48, 15], [104, 85, 48, 15]], [[179, 0, 15, 100], [210, 50, 15, 50]], [[252, 0, 48, 15], [252, 85, 48, 15]], [[327, 0, 15, 100], [358, 0, 15, 100], [389, 0, 15, 100]]];
+    return `<svg viewBox="0 0 454 100" role="img" aria-label="Illerom"><g transform="matrix(1 0 .5 1 0 0)">${g.flat().map(([x, y, w, h]) => `<rect x="${x}" y="${y}" width="${w}" height="${h}"/>`).join('')}</g></svg>`;
+  })();
+  const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
+  window.render = async (o) => {
+    const c = document.getElementById('c');
+    const pal = o.dark ? o.colors.dark : o.colors.light;
+    for (const [k, v] of Object.entries(pal)) c.style.setProperty('--' + k, v);
+    document.documentElement.lang = o.lang || 'en';
+    if (o.kind === 'credit') {
+      c.innerHTML = `<div class="wash"></div><div class="glow g1"></div><div class="glow g2"></div><div class="glow g3"></div>
+        <div class="credit"><img class="icon" src="${o.icon}" alt=""><h1 class="name">${esc(o.name)}</h1><p class="tag">${esc(o.tagline)}</p>
+        <div class="facts">${(o.facts || []).map((f) => `<span>${esc(f)}</span>`).join('')}</div>
+        <div class="card"><div class="me"><img src="${o.photo}" alt=""><div><small>${esc(o.by)}</small><b>${esc(o.maker)}</b></div></div><div class="rule"></div>
+        <div class="ill">${WORDMARK}<small>${esc(o.under)}</small></div></div><div class="url">${esc(o.url)}</div></div>`;
+      await document.fonts.ready;
+      await Promise.all([...c.querySelectorAll('img')].map((i) => (i.complete ? 0 : new Promise((r) => { i.onload = i.onerror = r; }))));
+      const box = c.querySelector('.credit');
+      box.style.top = Math.max(120, Math.round((1920 - box.offsetHeight) / 2 - 30)) + 'px'; // a little above the middle
+      await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
+      return true;
+    }
+    c.innerHTML = `<div class="wash"></div><div class="glow g1"></div><div class="glow g2"></div><div class="glow g3"></div>
+      <div class="head"><h1 class="title">${esc(o.title)}</h1><p class="sub">${esc(o.sub)}</p></div>
+      <div class="phone"><div class="screen"><img src="${o.image}" alt=""></div></div>`;
+    await document.fonts.ready;
+    await Promise.all([...c.querySelectorAll('img')].map((i) => (i.complete ? 0 : new Promise((r) => { i.onload = i.onerror = r; }))));
+    // the phone: the same size and place in every shot (whole, under two lines of title and one of subtitle); only
+    // a taller text block makes it a little smaller, so it never covers the words
+    const ph = c.querySelector('.phone'), head = c.querySelector('.head');
+    const below = Math.max(430, head.offsetTop + head.offsetHeight + 40), room = 1920 - 36 - below;
+    if (ph.offsetHeight > room) ph.style.setProperty('--w', Math.floor(room / (ph.offsetHeight / ph.offsetWidth)) + 'px');
+    ph.style.left = (1080 - ph.offsetWidth) / 2 + 'px';
+    ph.style.top = below + 'px';
+    await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
+    return true;
+  };
+</script>
+</body>
+</html>

@@ -46,12 +46,14 @@ phone).
 |------------------------------------|--------------------------------------------------------------------------------------------------------|
 | Icona 512×512                      | `android/play-store-icon-512.png`                                                                      |
 | Grafica in primo piano 1024×500    | `android/store/it-IT/feature-graphic-1024x500.png`, `android/store/en-GB/feature-graphic-1024x500.png` |
-| Screenshot telefono 1080×1920 (IT) | `store/screens/it/1-editor.png` … `5-public.png`                                                       |
-| Phone screenshots 1080×1920 (EN)   | `store/screens/en/1-editor.png` … `5-public.png`                                                       |
+| Screenshot telefono 1080×1920 (IT) | `android/store/it-IT/phone-1-editor.png` … `phone-5-public.png`, `phone-6-credit.png` (chi l'ha fatta)  |
+| Phone screenshots 1080×1920 (EN)   | `android/store/en-GB/phone-1-editor.png` … `phone-5-public.png`, `phone-6-credit.png` (who made it)     |
 
-Gli screenshot vengono dall'app vera con un CV dimostrativo (`php -S` + database di prova):
-`java tools/Screens.java <url app> <cookie della sessione demo> store/screens <utente pubblico>`; la grafica con
-`python3 tools/make_icons.py`.
+Gli screenshot vengono dall'app vera con un CV dimostrativo (Giulia Ferri, copia locale + database di prova): le
+schermate del telefono (412×915 a 2,625×) con `node tools/store/capture.mjs <url copia> <cartella> <shots.json>` (chiave
+della lingua `mc_lang`), poi la cornice con `node tools/store/apps/compose.mjs <url copia> <cartella> mycurriculum en|it`
+(aspetto in `tools/store/apps/mycurriculum/frame.html`, titoli e ultima immagine, `credit`, in `store.json`). La grafica in primo piano con
+`python3 tools/make_icons.py` (usa ancora `store/screens/<lingua>/2-preview.png`).
 
 ## Sicurezza dei dati (Data safety)
 

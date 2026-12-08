@@ -11,7 +11,7 @@ import { tmpdir } from 'node:os';
 
 const [, , BASE, OUT, LIST = new URL('shots.json', import.meta.url).pathname] = process.argv;
 const CHROME = process.env.CHROME || '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome';
-let PORT = 9333 + Math.floor(Math.random() * 300);
+let PORT = +process.env.STORE_PORT || 9333 + Math.floor(Math.random() * 300); // STORE_PORT: when several runs share the machine
 const W = 412, H = 915, DPR = 2.625; // a common Android phone (1082 × 2402 px)
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
@@ -70,7 +70,7 @@ for (const sh of shots) {
   await p.s('Page.navigate', { url: origin + '?store=1' });
   await sleep(900);
   // signed out first, then the account of the shot (each app has its own session), in its language
-  await p.evalJs(`localStorage.clear(); for (const k of ['savdocuments-lang','savschedules-lang','sp-lang']) localStorage.setItem(k, ${JSON.stringify(sh.lang)}); await fetch('api/?r=auth.logout', {method: 'POST', headers: {'Content-Type': 'application/json'}, body: '{}'}).catch(() => {}); return 1;`);
+  await p.evalJs(`localStorage.clear(); for (const k of ['savdocuments-lang','savschedules-lang','sp-lang','mc_lang']) localStorage.setItem(k, ${JSON.stringify(sh.lang)}); await fetch('api/?r=auth.logout', {method: 'POST', headers: {'Content-Type': 'application/json'}, body: '{}'}).catch(() => {}); return 1;`);
   if (sh.login) await p.evalJs(`await fetch('api/?r=auth.login', {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify(${JSON.stringify(sh.login)})}); return 1;`);
   else await p.s('Network.clearBrowserCookies').catch(() => {});
   await p.s('Page.navigate', { url: origin + (sh.path || '') });

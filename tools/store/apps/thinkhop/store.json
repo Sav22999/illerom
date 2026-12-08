@@ -1,0 +1,66 @@
+{
+  "name": "ThinkHop",
+  "shots": [
+    {
+      "raw": "1-home",
+      "title": "1,000 levels of [logic]",
+      "sub": "Liars, treasure chests, secret codes and traps: one hop at a time.",
+      "mascot": "sillo",
+      "side": "left",
+      "mascotY": 1240
+    },
+    {
+      "raw": "2-puzzles",
+      "title": "34 kinds of [puzzle]",
+      "sub": "Lasers and mirrors, gears, mini sudoku, balance scales and more.",
+      "mascot": "neuro",
+      "side": "right",
+      "mood": "think",
+      "mascotY": 1200
+    },
+    {
+      "raw": "3-why",
+      "title": "See [why] it’s right",
+      "sub": "After every question, the reasoning step by step.",
+      "mascot": "punto",
+      "side": "left",
+      "mascotY": 1260
+    },
+    {
+      "raw": "4-worlds",
+      "title": "100 worlds to [conquer]",
+      "sub": "Harder and harder, with up to three stars on every level.",
+      "mascot": "dedo",
+      "side": "right",
+      "mascotY": 1220
+    },
+    {
+      "raw": "5-ranking",
+      "title": "A daily [challenge]",
+      "sub": "The same 10 questions for everyone: climb the ranking with friends.",
+      "mascot": "sillo",
+      "side": "right",
+      "mascotY": 1260
+    },
+    {
+      "raw": "6-dark",
+      "title": "Make it [yours]",
+      "sub": "Unlock characters, frames and backgrounds, in light or dark.",
+      "mascot": "dedo",
+      "side": "left",
+      "dark": true,
+      "mascotY": 1240
+    }
+  ],
+  "credit": {
+    "tagline": "Logic puzzles, traps and absurd reasoning: one hop at a time.",
+    "facts": [
+      "Free",
+      "No ads",
+      "Works offline",
+      "Optional account",
+      "5 languages"
+    ],
+    "url": "illerom.eu/thinkhop"
+  }
+}

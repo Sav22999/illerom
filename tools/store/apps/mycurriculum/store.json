@@ -1,0 +1,92 @@
+{
+  "name": "MyCurriculum",
+  "colors": {
+    "bg1": "#5A6EF0",
+    "bg2": "#3D52D5",
+    "bg3": "#2A3799",
+    "peach": "#FFCD8C",
+    "soft": "#DCE2FF"
+  },
+  "shots": [
+    {
+      "raw": "1-editor",
+      "title": {
+        "en": "Your CV in *every language*",
+        "it": "Il tuo CV in *ogni lingua*"
+      },
+      "sub": {
+        "en": "Write it once, then add Italian, French, German and more.",
+        "it": "Scrivilo una volta, poi aggiungi inglese, francese, tedesco e altre."
+      }
+    },
+    {
+      "raw": "2-preview",
+      "title": {
+        "en": "A *real PDF* for each language",
+        "it": "Un *PDF vero* per ogni lingua"
+      },
+      "sub": {
+        "en": "Selectable text, links in full and “Page X of Y”.",
+        "it": "Testo selezionabile, link per intero e «Pagina X di Y»."
+      }
+    },
+    {
+      "raw": "3-templates",
+      "title": {
+        "en": "Eleven templates, *your colour*",
+        "it": "Undici modelli, *il tuo colore*"
+      },
+      "sub": {
+        "en": "And twelve typefaces to choose from.",
+        "it": "E dodici caratteri tra cui scegliere."
+      }
+    },
+    {
+      "raw": "4-sections",
+      "title": {
+        "en": "Drag sections to *reorder them*",
+        "it": "Trascina le sezioni per *riordinarle*"
+      },
+      "sub": {
+        "en": "Hide what you don’t need, undo and redo every change.",
+        "it": "Nascondi quello che non serve, annulla e ripeti ogni modifica."
+      }
+    },
+    {
+      "raw": "5-public",
+      "title": {
+        "en": "Share it as a *web page*",
+        "it": "Condividilo come *pagina web*"
+      },
+      "sub": {
+        "en": "A public link with a language menu: it shows only what you choose.",
+        "it": "Un link pubblico con il menu delle lingue: mostra solo quello che scegli."
+      }
+    }
+  ],
+  "credit": {
+    "tagline": {
+      "en": "Your CV in every language: templates, PDF and a web page to share.",
+      "it": "Il tuo CV in ogni lingua: modelli, PDF e pagina web da condividere."
+    },
+    "facts": [
+      {
+        "en": "Free",
+        "it": "Gratis"
+      },
+      {
+        "en": "No ads",
+        "it": "Senza pubblicità"
+      },
+      {
+        "en": "11 templates",
+        "it": "11 modelli"
+      },
+      {
+        "en": "PDF and web page",
+        "it": "PDF e pagina web"
+      }
+    ],
+    "url": "illerom.eu/mycurriculum"
+  }
+}

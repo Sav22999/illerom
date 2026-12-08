@@ -1,0 +1,94 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Store screenshots of FoodTrack</title>
+<!--
+  The Google Play phone screenshots of FoodTrack, drawn by ../compose.mjs: render({kind: 'shot', …}) with the texts of
+  store.json. The look of FoodTrack: the soft sage background of the app (#F5F7F4) with blurred leaf-green patches, a big
+  left-aligned Inter title in deep green (two lines: \n in store.json), a quiet grey line under it, and the whole phone
+  screen below (the shared generic phone of ../phone.css). A shot with "theme": "dark" uses the dark palette of the app
+  (#0F120F, light text). render({kind: 'credit', …}), the last picture, says who made the app in the same look: icon,
+  name, tagline and fact pills on the left, then a white card with the photo, "Saverio Morelli" (Notch) and the Illerom
+  wordmark, and the address.
+-->
+<link rel="stylesheet" href="../phone.css">
+<style>
+  @font-face { font-family: Inter; src: url(../../../../foodtrack/assets/fonts/inter-latin-wght-normal.woff2) format('woff2'); font-weight: 100 900; }
+  @font-face { font-family: Inter; src: url(../../../../foodtrack/assets/fonts/inter-latin-ext-wght-normal.woff2) format('woff2'); font-weight: 100 900; unicode-range: U+0100-024F, U+1E00-1EFF; }
+  @font-face { font-family: Notch; src: url(../../../../assets/fonts/stack-sans-notch.ttf); }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; background: #fff; }
+  #c { position: relative; width: 1080px; height: 1920px; overflow: hidden; font-family: Inter, sans-serif;
+       --bg: #F5F7F4; --wash: #DFF3DC; --blob: #DCF0DA; --blob2: #EBF5E9; --title: #0A3A10; --sub: #4A5747; background: var(--bg); }
+  #c.dark { --bg: #0F120F; --wash: #1B4A1E; --blob: #19371B; --blob2: #122C13; --title: #E1E4DD; --sub: #A9B2A5; }
+  /* the leaf-green wash from the top left, and two soft round patches (right, under the title; left, half way down) */
+  .wash { position: absolute; inset: 0; background: radial-gradient(900px 720px at 120px -40px, var(--wash), transparent 100%); }
+  .blob { position: absolute; border-radius: 50%; filter: blur(14px); }
+  .blob.r { left: 790px; top: 150px; width: 600px; height: 600px; background: var(--blob); }
+  .blob.l { left: -260px; top: 1080px; width: 410px; height: 420px; background: var(--blob2); }
+  .head { position: absolute; z-index: 2; left: 86px; right: 70px; top: 104px; }
+  .title { margin: 0; font: 800 88px/0.95 Inter, sans-serif; letter-spacing: -0.045em; color: var(--title); white-space: pre-line; }
+  .sub { margin: 30px 0 0; font: 400 38px/1.25 Inter, sans-serif; letter-spacing: -0.005em; color: var(--sub); white-space: nowrap; }
+  /* the whole screen of the phone, centred, under the words */
+  .phone { --w: 684px; left: 198px; top: 400px; }
+  #c.dark .phone { box-shadow: 0 50px 90px rgb(0 0 0 / .55), 0 0 0 1px rgb(255 255 255 / .06), inset 0 0 0 2px rgb(255 255 255 / .1); }
+  /* ---------------------------------------------------------------- who made it */
+  .credit { position: absolute; z-index: 2; left: 86px; right: 86px; top: 0; bottom: 0; display: flex; flex-direction: column; justify-content: center; }
+  .credit .icon { width: 188px; height: 188px; border-radius: 46px; box-shadow: 0 22px 44px rgb(10 58 16 / .22); }
+  .credit .name { margin: 44px 0 0; font: 800 132px/0.95 Inter, sans-serif; letter-spacing: -0.05em; color: var(--title); }
+  .credit .tag { margin: 26px 0 0; max-width: 860px; font: 400 40px/1.3 Inter, sans-serif; color: var(--sub); text-wrap: pretty; }
+  .credit .facts { display: flex; flex-wrap: wrap; gap: 16px; margin-top: 44px; }
+  .credit .facts span { padding: 16px 30px; border-radius: 999px; background: #C8EBC5; font: 700 32px/1 Inter, sans-serif; color: var(--title); }
+  .credit .card { margin-top: 96px; padding: 50px 54px 52px; border-radius: 56px; background: #fff; box-shadow: 0 30px 70px rgb(10 58 16 / .14), 0 0 0 1px rgb(10 58 16 / .05); display: grid; gap: 34px; }
+  .credit .me { display: flex; align-items: center; gap: 34px; }
+  .credit .me img { width: 150px; height: 150px; border-radius: 50%; box-shadow: 0 0 0 6px #fff, 0 0 0 9px #3D8B40; }
+  .credit .me div { display: grid; gap: 14px; }
+  .credit .me small { font: 500 34px/1 Inter, sans-serif; color: #5f6b5c; }
+  .credit .me b { font: 400 84px/1 Notch, Inter, sans-serif; color: #151a14; letter-spacing: -.01em; }
+  .credit .rule { height: 2px; background: #E4EAE2; }
+  .credit .ill { display: flex; align-items: center; gap: 30px; }
+  .credit .ill svg { width: 300px; height: auto; fill: #7b2156; overflow: visible; flex: none; }
+  .credit .ill small { font: 500 30px/1.25 Inter, sans-serif; color: #5f6b5c; }
+  .credit .url { margin-top: 48px; font: 700 36px/1 Inter, sans-serif; color: #3D8B40; letter-spacing: -.005em; }
+</style>
+</head>
+<body>
+<div id="c"></div>
+<script>
+  /** The wordmark of Illerom, as the site draws it (include/lib.php, wordmark()): bars on an upright grid, then slanted. */
+  const WORDMARK = (() => {
+    const g = [[[0, 0, 15, 100]], [[31, 0, 15, 100]], [[62, 0, 15, 100]], [[104, 0, 48, 15], [104, 42.5, 48, 15], [104, 85, 48, 15]], [[179, 0, 15, 100], [210, 50, 15, 50]], [[252, 0, 48, 15], [252, 85, 48, 15]], [[327, 0, 15, 100], [358, 0, 15, 100], [389, 0, 15, 100]]];
+    return `<svg viewBox="0 0 454 100" role="img" aria-label="Illerom"><g transform="matrix(1 0 .5 1 0 0)">${g.flat().map(([x, y, w, h]) => `<rect x="${x}" y="${y}" width="${w}" height="${h}"/>`).join('')}</g></svg>`;
+  })();
+  const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
+  window.render = async (o) => {
+    const c = document.getElementById('c');
+    document.documentElement.lang = o.lang || 'en';
+    c.className = o.theme === 'dark' ? 'dark' : '';
+    for (const [k, v] of Object.entries((o.theme === 'dark' ? o.dark : o.colors) || {})) c.style.setProperty('--' + k, v);
+    const bg = `<div class="wash"></div><div class="blob r"></div><div class="blob l"></div>`;
+    if (o.kind === 'credit') {
+      c.innerHTML = `${bg}<div class="credit"><img class="icon" src="${o.icon}" alt=""><h1 class="name">${esc(o.name)}</h1><p class="tag">${esc(o.tagline)}</p>
+        <div class="facts">${(o.facts || []).map((f) => `<span>${esc(f)}</span>`).join('')}</div>
+        <div class="card"><div class="me"><img src="${o.photo}" alt=""><div><small>${esc(o.by)}</small><b>${esc(o.maker)}</b></div></div><div class="rule"></div>
+        <div class="ill">${WORDMARK}<small>${esc(o.under)}</small></div></div><div class="url">${esc(o.url)}</div></div>`;
+      await document.fonts.ready;
+      await Promise.all([...c.querySelectorAll('img')].map((i) => i.decode().catch(() => {})));
+      await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
+      return true;
+    }
+    c.innerHTML = `${bg}
+      <div class="head"><h1 class="title">${esc(o.title)}</h1><p class="sub">${esc(o.sub)}</p></div>
+      <div class="phone"><div class="screen"><img src="${o.image}" alt=""></div></div>`;
+    await document.fonts.ready;
+    // the line under the title stays on one line: a little smaller when it is long
+    const sub = c.querySelector('.sub'), room = 1080 - 86 - 60;
+    for (let f = 38; f > 28 && sub.scrollWidth > room; f -= 1) sub.style.fontSize = f + 'px';
+    await Promise.all([...c.querySelectorAll('img')].map((i) => i.decode().catch(() => {})));
+    await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
+    return true;
+  };
+</script>
+</body>
+</html>

@@ -5,7 +5,7 @@ Store assets:
 
 - App icon: `../play-store-icon-512.png` (512×512, 24-bit PNG without transparency)
 - Feature graphic: `en-GB/feature-graphic-1024x500.png` (1024×500, 24-bit PNG)
-- Phone screenshots (1080×1920): `en-GB/phone-1-home.png` … `phone-6-dark.png`
+- Phone screenshots (1080×1920): `en-GB/phone-1-home.png`, `phone-2-puzzles.png`, `phone-3-why.png`, `phone-4-worlds.png`, `phone-5-ranking.png`, `phone-6-dark.png`, `phone-7-credit.png` (made with `tools/store/apps/compose.mjs`, look in `tools/store/apps/thinkhop/`)
 
 ---
 

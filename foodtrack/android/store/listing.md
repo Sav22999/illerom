@@ -74,6 +74,7 @@ is https://www.saveriomorelli.com/contact-me/email/)
 6. `phone-6-plan.png` — Plan the week's meals
 7. `phone-7-profile.png` — Share it with your household
 8. `phone-8-fridge-dark.png` — Easy on the eyes, day and night
+9. `phone-9-credit.png` — Who made the app (Saverio Morelli · Illerom)
 
 Feature graphic: `feature-graphic-1024x500.png`.
 

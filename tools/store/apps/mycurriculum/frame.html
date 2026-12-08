@@ -1,0 +1,132 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>MyCurriculum — store screenshots</title>
+<!--
+  The Google Play phone screenshots of MyCurriculum, drawn by ../compose.mjs: render({title, sub, name, icon, image, colors, index}).
+  The look of the app's own graphics (tools/make_icons.py: feature graphic and og image): the indigo of the icon, titles in
+  PT Serif Bold with the key words in peach, Roboto for the rest, and a couple of CV sheets drifting behind the phone.
+  In a title, *words* between asterisks are the highlighted ones. The phone is the shared one (../phone.css).
+-->
+<link rel="stylesheet" href="../phone.css">
+<style>
+  @font-face { font-family: 'PT Serif'; src: url(../../../../mycurriculum/fonts/PT_Serif-Web-Bold.ttf); font-weight: 700; }
+  @font-face { font-family: Roboto; src: url(../../../../mycurriculum/fonts/Roboto-Regular.ttf); font-weight: 400; }
+  @font-face { font-family: Roboto; src: url(../../../../mycurriculum/fonts/Roboto-Medium.ttf); font-weight: 500; }
+  @font-face { font-family: Notch; src: url(../../../../assets/fonts/stack-sans-notch.ttf); }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; background: #2C3CA8; }
+  #c { position: relative; width: 1080px; height: 1920px; overflow: hidden; font-family: Roboto, sans-serif;
+       background: radial-gradient(90% 55% at 50% 4%, rgb(255 255 255 / .16), transparent 70%),
+                   linear-gradient(170deg, var(--bg1) 0%, var(--bg2) 58%, var(--bg3) 100%); }
+  /* CV sheets behind the phone: a photo, a name, a few lines, as in the icon */
+  .sheet { position: absolute; width: 470px; height: 665px; border-radius: 18px; background: rgb(255 255 255 / .09);
+           box-shadow: inset 0 0 0 2px rgb(255 255 255 / .1); padding: 46px 44px; overflow: hidden; }
+  .sheet i { display: block; height: 16px; margin: 0 0 22px; border-radius: 8px; background: rgb(255 255 255 / .16); }
+  .sheet .ph { width: 92px; height: 92px; border-radius: 50%; background: rgb(255 255 255 / .2); margin-bottom: 30px; }
+  .sheet .nm { height: 28px; width: 62%; background: rgb(255 255 255 / .26); margin-bottom: 18px; }
+  .sheet .hd { width: 38%; background: var(--peach); opacity: .45; margin-bottom: 44px; }
+  .sheet .sec { width: 30%; height: 12px; background: var(--peach); opacity: .35; margin-top: 40px; }
+  .s1 { left: -300px; top: 1000px; transform: rotate(-9deg); }
+  .s1 > * { margin-left: auto; } /* this one is read from its right edge: photo and lines aligned there */
+  .s2 { right: -250px; top: 760px; transform: rotate(8deg); }
+  /* ---------------------------------------------------------------- the head */
+  .head { position: absolute; top: 74px; left: 60px; right: 60px; text-align: center; z-index: 2; }
+  .chip { display: inline-flex; align-items: center; gap: 16px; padding: 10px 30px 10px 10px; border-radius: 999px;
+          background: rgb(255 255 255 / .14); box-shadow: inset 0 0 0 2px rgb(255 255 255 / .18); color: #fff; font-size: 36px; line-height: 1; }
+  .chip img { width: 58px; height: 58px; border-radius: 14px; box-shadow: 0 4px 12px rgb(0 0 0 / .2); }
+  .chip b { font-weight: 500; color: #fff; } .chip u { text-decoration: none; font-weight: 400; color: var(--soft); }
+  .title { margin: 36px auto 0; max-width: 960px; font: 700 var(--fs, 104px)/1.06 'PT Serif', Georgia, serif; color: #fff; letter-spacing: -.005em;
+           text-wrap: balance; text-shadow: 0 3px 14px rgb(20 26 80 / .25); }
+  .title em { font-style: normal; color: var(--peach); }
+  .sub { margin: 24px auto 0; max-width: 860px; font: 400 40px/1.32 Roboto, sans-serif; color: var(--soft); text-wrap: balance; }
+  /* ---------------------------------------------------------------- the phone */
+  .phone { --w: 740px; left: 170px; top: 590px; --phone-1: #2b3160; --phone-2: #1B1F3B; --phone-3: #262c55; }
+  /* ---------------------------------------------------------------- who made it (the last picture) */
+  .credit { display: grid; justify-items: center; align-content: center; text-align: center; padding: 0 70px; }
+  /* two small CV sheets in free corners, placed by render() so they stay inside the picture and away from the text */
+  .credit .sheet { left: 0; top: 0; right: auto; transform-origin: 50% 50%; } .credit .s1 > * { margin-left: 0; }
+  .credit .icon { position: relative; width: 230px; height: 230px; border-radius: 52px; box-shadow: 0 24px 50px rgb(20 26 80 / .35); }
+  .credit .name { position: relative; margin: 44px 0 0; font: 700 128px/1 'PT Serif', Georgia, serif; color: #fff; text-shadow: 0 3px 14px rgb(20 26 80 / .25); }
+  .credit .name em { font-style: normal; color: var(--peach); }
+  .credit .tag { position: relative; margin: 30px 0 0; max-width: 880px; font: 400 44px/1.32 Roboto, sans-serif; color: var(--soft); text-wrap: balance; }
+  .credit .facts { position: relative; display: flex; flex-wrap: wrap; justify-content: center; gap: 12px; margin-top: 50px; max-width: 1000px; }
+  .credit .facts span { padding: 16px 22px; border-radius: 999px; background: rgb(255 255 255 / .14); box-shadow: inset 0 0 0 2px rgb(255 255 255 / .2);
+                        font: 500 29px/1 Roboto, sans-serif; color: #fff; white-space: nowrap; }
+  /* the card is the top of a CV page, as the Classic template draws it: photo and name, the accent rule, then the rest */
+  .credit .card { position: relative; margin-top: 90px; width: 940px; padding: 58px 60px 54px; border-radius: 28px; background: #fff;
+                  box-shadow: 0 34px 80px rgb(20 26 80 / .35); text-align: left; }
+  .credit .top { display: flex; align-items: center; gap: 40px; }
+  .credit .top img { flex: none; width: 190px; height: 190px; border-radius: 50%; object-fit: cover; box-shadow: 0 0 0 6px #fff, 0 0 0 10px var(--bg2); margin: 10px; }
+  .credit .who { flex: 1; min-width: 0; }
+  .credit .hd { display: flex; align-items: center; gap: 18px; font: 500 27px/1 Roboto, sans-serif; letter-spacing: .14em; text-transform: uppercase; color: var(--bg2); }
+  .credit .hd::after { content: ""; flex: 1; height: 2px; background: #e3e6f3; }
+  .credit .me { margin: 24px 0 0; font: 400 76px/1 Notch, sans-serif; color: #15181d; letter-spacing: -.01em; white-space: nowrap; }
+  .credit .rule { height: 5px; margin: 44px 0 0; border-radius: 3px; background: var(--bg2); }
+  .credit .ill { display: grid; justify-items: center; gap: 16px; margin-top: 40px; }
+  .credit .ill svg { width: 330px; height: auto; fill: #7b2156; overflow: visible; }
+  .credit .ill small { font: 400 30px/1 Roboto, sans-serif; color: #646a82; }
+  .credit .url { position: relative; margin-top: 64px; font: 500 40px/1 Roboto, sans-serif; color: #fff; letter-spacing: .01em; }
+  .credit .url::before { content: ""; display: block; width: 90px; height: 6px; margin: 0 auto 26px; border-radius: 3px; background: var(--peach); }
+</style>
+</head>
+<body>
+<div id="c"></div>
+<script>
+  /** The wordmark of Illerom, as the site draws it (include/lib.php, wordmark()): bars on an upright grid, then slanted. */
+  const WORDMARK = (() => {
+    const g = [[[0, 0, 15, 100]], [[31, 0, 15, 100]], [[62, 0, 15, 100]], [[104, 0, 48, 15], [104, 42.5, 48, 15], [104, 85, 48, 15]], [[179, 0, 15, 100], [210, 50, 15, 50]], [[252, 0, 48, 15], [252, 85, 48, 15]], [[327, 0, 15, 100], [358, 0, 15, 100], [389, 0, 15, 100]]];
+    return `<svg viewBox="0 0 454 100" role="img" aria-label="Illerom"><g transform="matrix(1 0 .5 1 0 0)">${g.flat().map(([x, y, w, h]) => `<rect x="${x}" y="${y}" width="${w}" height="${h}"/>`).join('')}</g></svg>`;
+  })();
+  const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
+  const mark = (s) => esc(s).replace(/\*([^*]+)\*/g, '<em>$1</em>');
+  const sheet = (cls) => `<div class="sheet ${cls}"><div class="ph"></div><i class="nm"></i><i class="hd"></i>${'<i></i>'.repeat(3)}<i class="sec"></i>${['92%', '76%', '84%', '58%'].map((w) => `<i style="width:${w}"></i>`).join('')}<i class="sec"></i>${['88%', '70%'].map((w) => `<i style="width:${w}"></i>`).join('')}</div>`;
+  window.render = async (o) => {
+    const c = document.getElementById('c');
+    for (const [k, v] of Object.entries(o.colors || {})) c.style.setProperty('--' + k, v);
+    document.documentElement.lang = o.lang || 'en';
+    // the name as the app writes it: "My" in medium, "Curriculum" in regular
+    const name = String(o.name || '').replace(/^My/, '');
+    if (o.kind === 'credit') {
+      c.className = 'credit';
+      c.innerHTML = `${sheet('s1')}${sheet('s2')}<img class="icon" src="${o.icon}" alt=""><h1 class="name">My<em>${esc(name)}</em></h1>
+        <p class="tag">${esc(o.tagline)}</p><div class="facts">${(o.facts || []).map((f) => `<span>${esc(f)}</span>`).join('')}</div>
+        <div class="card"><div class="top"><img src="${o.photo}" alt=""><div class="who"><div class="hd">${esc(o.by)}</div>
+          <div class="me">${esc(o.maker || 'Saverio Morelli')}</div></div></div><div class="rule"></div>
+          <div class="ill">${WORDMARK}<small>${esc(o.under)}</small></div></div>
+        <div class="url">${esc(o.url)}</div>`;
+      await document.fonts.ready;
+      await Promise.all([...c.querySelectorAll('img')].map((i) => (i.complete ? 0 : new Promise((r) => { i.onload = i.onerror = r; }))));
+      // the sheets: in the two top corners, beside the icon and above the name, scaled to the free space, never clipped
+      const box = (sel) => c.querySelector(sel).getBoundingClientRect(), M = 56, W = 470, H = 665;
+      const place = (el, deg, room, corner) => {
+        const a = Math.abs(deg) * Math.PI / 180, ext = (k) => [(W * k / 2) * Math.cos(a) + (H * k / 2) * Math.sin(a), (H * k / 2) * Math.cos(a) + (W * k / 2) * Math.sin(a)];
+        let k = 0.5;
+        while (k > 0.2 && ext(k)[1] * 2 > room) k -= 0.02;
+        if (ext(k)[1] * 2 > room) return el.remove();
+        const [hw, hh] = ext(k), cx = corner === 'tl' ? M + hw : 1080 - M - hw, cy = M + hh;
+        el.style.left = (cx - W / 2) + 'px'; el.style.top = (cy - H / 2) + 'px';
+        el.style.transform = `rotate(${deg}deg) scale(${k})`;
+      };
+      place(c.querySelector('.s1'), -8, box('.name').top - 40 - M, 'tl');
+      place(c.querySelector('.s2'), 8, box('.name').top - 40 - M, 'tr');
+      await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
+      return true;
+    }
+    c.className = '';
+    c.innerHTML = `${sheet('s1')}${sheet('s2')}
+      <div class="head"><span class="chip"><img src="${o.icon}" alt=""><span><b>My</b><u>${esc(name)}</u></span></span>
+        <h1 class="title">${mark(o.title)}</h1><p class="sub">${esc(o.sub)}</p></div>
+      <div class="phone"><div class="screen"><img src="${o.image}" alt=""></div></div>`;
+    await document.fonts.ready;
+    await Promise.all([...c.querySelectorAll('img')].map((i) => (i.complete ? 0 : new Promise((r) => { i.onload = i.onerror = r; }))));
+    // the title stays on two lines at most: smaller type for a long one
+    const t = c.querySelector('.title');
+    for (let fs = 104; fs >= 76; fs -= 4) { t.style.setProperty('--fs', fs + 'px'); if (t.getBoundingClientRect().height <= fs * 1.06 * 2 + 4) break; }
+    await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
+    return true;
+  };
+</script>
+</body>
+</html>

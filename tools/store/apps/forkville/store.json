@@ -1,0 +1,58 @@
+{
+  "name": "Forkville",
+  "colors": {
+    "bg1": "#FFF6E9",
+    "bg2": "#FDE9CF",
+    "bg3": "#F6CFA6",
+    "ink": "#3B2418",
+    "muted": "#8A5A3E",
+    "check": "rgba(217, 101, 59, 0.10)",
+    "stripe": "#D9653B",
+    "cream": "#FFF1DC",
+    "rod": "#3B2418",
+    "line": "#EAD5BA"
+  },
+  "shots": [
+    {
+      "raw": "1-service",
+      "title": "Run your own 3D restaurant",
+      "sub": "Seat your guests, cook and serve them in a lively little town."
+    },
+    {
+      "raw": "2-levelup",
+      "title": "Level up and unlock more",
+      "sub": "40 levels of new furniture, dishes and a bigger room."
+    },
+    {
+      "raw": "3-menu",
+      "title": "Improve your dishes",
+      "sub": "Learn new recipes and raise each one up to five stars."
+    },
+    {
+      "raw": "4-staff",
+      "title": "Hire and train your team",
+      "sub": "Chefs, waiters, cleaners and managers, each with a CV."
+    },
+    {
+      "raw": "5-build",
+      "title": "Build and decorate",
+      "sub": "Hundreds of pieces to place, move and turn, in 3D."
+    },
+    {
+      "raw": "6-reviews",
+      "title": "Earn glowing reviews",
+      "sub": "Happy guests leave stars and grow your reputation."
+    }
+  ],
+  "credit": {
+    "tagline": "A little 3D restaurant to build, run and share with your friends.",
+    "facts": [
+      "Free",
+      "No ads",
+      "In 3D",
+      "Visit your friends",
+      "English & Italian"
+    ],
+    "url": "illerom.eu/forkville"
+  }
+}
