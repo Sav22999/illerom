@@ -1,7 +1,7 @@
 {
   "savdocuments": {
     "name": "SavDocuments", "url": "illerom.eu/savdocuments",
-    "colors": { "bg": "#f3f7f4", "ink": "#0b5a46", "ink2": "#0f6e56", "muted": "#55645d", "brush": "#bfe7d7" },
+    "colors": { "bg": "#f4f4fd", "ink": "#3a36ac", "ink2": "#4743d0", "muted": "#565f7d", "brush": "#d2d4ff" },
     "shots": [
       { "raw": "1-editor", "icon": "file-text", "en": ["Real pages", "Documents that look right, on every device."], "it": ["Pagine vere", "Documenti che stanno bene, su ogni dispositivo."] },
       { "raw": "2-home", "icon": "layout-template", "en": ["43 templates", "Letters, reports, CVs and invoices: start with a tap."], "it": ["43 modelli", "Lettere, relazioni, CV e fatture: parti con un tocco."] },
@@ -14,7 +14,7 @@
   },
   "savpresentations": {
     "name": "SavPresentations", "url": "illerom.eu/savpresentations",
-    "colors": { "bg": "#f7f5fc", "ink": "#4a1fc0", "ink2": "#6d3bef", "muted": "#5f5878", "brush": "#ddd0ff" },
+    "colors": { "bg": "#fcf5f6", "ink": "#930037", "ink2": "#c51446", "muted": "#745458", "brush": "#fbcdd6" },
     "shots": [
       { "raw": "1-editor", "icon": "presentation", "en": ["Presentations, light", "Write, drag and share, also from your phone."], "it": ["Presentazioni leggere", "Scrivi, trascina e condividi, anche dal telefono."] },
       { "raw": "2-home", "icon": "palette", "en": ["Ready-made themes", "Templates and layouts that already look good."], "it": ["Temi già pronti", "Modelli e layout che stanno già bene."] },
@@ -27,7 +27,7 @@
   },
   "savschedules": {
     "name": "SavSchedules", "url": "illerom.eu/savschedules",
-    "colors": { "bg": "#f2f5fb", "ink": "#163fa0", "ink2": "#1f56d1", "muted": "#566178", "brush": "#cfdcff" },
+    "colors": { "bg": "#fdf6f1", "ink": "#983f03", "ink2": "#c25000", "muted": "#7a665c", "brush": "#ffd8bc" },
     "shots": [
       { "raw": "1-answer", "icon": "vote", "en": ["Find the date", "Everyone says when they can. No account needed."], "it": ["Trova la data", "Ognuno dice quando può. Senza account."] },
       { "raw": "2-book", "icon": "ticket", "en": ["Hand out the slots", "Every slot can be taken only once."], "it": ["Distribuisci i posti", "Ogni posto si prende una volta sola."] },

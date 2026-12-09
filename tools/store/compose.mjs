@@ -15,7 +15,7 @@ const HERE = dirname(new URL(import.meta.url).pathname), ROOT = join(HERE, '..',
 const CHROME = process.env.CHROME || '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome';
 const PORT = 9700 + Math.floor(Math.random() * 200);
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
-const data = (f) => 'data:image/png;base64,' + readFileSync(f).toString('base64');
+const data = (f) => `data:image/${f.endsWith('.svg') ? 'svg+xml' : 'png'};base64,` + readFileSync(f).toString('base64');
 const LANGS = { en: 'en-US' }; // the pictures in English only (the texts of the listing are in it-IT too)
 
 const profile = join(process.env.STORE_TMP || tmpdir(), 'sav-store-compose-' + PORT);
@@ -47,6 +47,7 @@ const conf = JSON.parse(readFileSync(join(HERE, 'store.json'), 'utf8'));
 const photo = data(join(HERE, 'saverio.png'));
 for (const [app, a] of Object.entries(conf)) {
   const icon = data(join(ROOT, app, 'icons', 'icon-512.png'));
+  const lockup = data(join(ROOT, 'assets', 'brand', 'savoffice-apps', app + '-lockup.svg')); // the logo file, for light backgrounds
   for (const [lang, L] of Object.entries(LANGS)) {
     const out = join(ROOT, app, 'store', L, 'images');
     let n = 0;
@@ -54,8 +55,8 @@ for (const [app, a] of Object.entries(conf)) {
       const [title, sub] = sh[lang];
       await draw({ kind: 'shot', lang, colors: a.colors, image: data(join(RAW, app, lang, sh.raw + '.png')), icon: sh.icon, title, sub, seed: 3 + i, tilt: i % 2 ? 4 : -4 }, 1080, 1920, join(out, 'phoneScreenshots', `${++n}.png`));
     }
-    await draw({ kind: 'credit', lang, colors: a.colors, big: a.credit[lang], hl: 2, photo, icon, name: a.name, url: a.url, by: lang === 'it' ? 'Sviluppata da' : 'Developed by', under: lang === 'it' ? 'Pubblicata da' : 'Published under' }, 1080, 1920, join(out, 'phoneScreenshots', `${++n}.png`));
-    await draw({ kind: 'feature', lang, colors: a.colors, icon, name: a.name, tagline: a.tagline[lang], ghost: a.name.toUpperCase() + ' ' + a.name.toUpperCase() }, 1024, 500, join(out, 'featureGraphic.png'));
+    await draw({ kind: 'credit', lang, colors: a.colors, big: a.credit[lang], hl: 2, photo, icon, lockup, name: a.name, url: a.url, by: lang === 'it' ? 'Sviluppata da' : 'Developed by', under: lang === 'it' ? 'Pubblicata da' : 'Published under' }, 1080, 1920, join(out, 'phoneScreenshots', `${++n}.png`));
+    await draw({ kind: 'feature', lang, colors: a.colors, lockup, name: a.name, tagline: a.tagline[lang] }, 1024, 500, join(out, 'featureGraphic.png'));
     copyFileSync(join(ROOT, app, 'icons', 'icon-512.png'), join(out, 'icon.png'));
   }
 }
