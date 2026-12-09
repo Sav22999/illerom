@@ -135,6 +135,52 @@ $rel = array_filter($projects, fn($x, $k) => $k !== $slug && $x['cat'] === $p['c
                 $strip(key($devices), current($devices));
             endif; ?>
         </section>
+    <?php endif;
+
+    // how it was made (data/stories/<slug>.php): the steps of the design, with their pictures, and the documents
+    $story = is_file(ROOT . "/data/stories/$slug.php") ? require ROOT . "/data/stories/$slug.php" : null;
+    if ($story): $s = $story[$lang]; ?>
+        <section class="story" aria-labelledby="story-h">
+            <div class="wrap">
+                <h2 id="story-h"><?= e($s['title']) ?></h2>
+                <p class="story-lede"><?= e($s['lede']) ?></p>
+                <sav-timeline label="<?= e($s['title']) ?>">
+                    <?php foreach ($s['steps'] as [$heading, $time, $ic, $paras, $pics]): ?>
+                        <sav-timeline-item heading="<?= e($heading) ?>" time="<?= e($time) ?>" icon="<?= e($ic) ?>" variant="primary">
+                            <?php foreach ($paras as $para): ?><p><?= e($para) ?></p><?php endforeach; ?>
+                            <?php if ($pics): ?>
+                                <ul class="dstrip" tabindex="0" aria-label="<?= e($heading) ?>">
+                                    <?php foreach ($pics as $name => $alt):
+                                        [$w, $h] = $story['img'][$name];
+                                        $file = asset("projects/$slug/design/$name.jpg"); ?>
+                                        <li style="--r:<?= round($w / $h, 3) ?>">
+                                            <sav-image zoom fit="contain" src="<?= $file ?>" alt="<?= e($alt) ?>" ratio="<?= "$w:$h" ?>"
+                                                       caption="<?= e($alt) ?>" data-zoom-label="<?= e($t['zoom'] . ': ' . $alt) ?>"></sav-image>
+                                            <noscript><img src="<?= $file ?>" alt="<?= e($alt) ?>" loading="lazy"></noscript>
+                                        </li>
+                                    <?php endforeach; ?>
+                                </ul>
+                            <?php endif; ?>
+                        </sav-timeline-item>
+                    <?php endforeach; ?>
+                </sav-timeline>
+
+                <h2 class="docs-h"><?= e($s['docs_title']) ?></h2>
+                <p class="story-lede"><?= e($s['docs_text']) ?></p>
+                <ul class="docs">
+                    <?php foreach ($story['docs'] as $file => $pages): [$name, $what] = $s['docs'][$file]; ?>
+                        <li>
+                            <sav-card>
+                                <span slot="header" class="doc-h"><?= e($name) ?><small><?= e(sprintf($s['pages'], $pages)) ?></small></span>
+                                <p><?= e($what) ?></p>
+                                <sav-button slot="footer" appearance="outline" icon="download" href="<?= asset("projects/$slug/docs/$file") ?>"
+                                            target="_blank"><?= e($s['download']) ?></sav-button>
+                            </sav-card>
+                        </li>
+                    <?php endforeach; ?>
+                </ul>
+            </div>
+        </section>
     <?php endif; ?>
 </article>
 

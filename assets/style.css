@@ -936,6 +936,88 @@ sav-card:not(:defined) {
     margin: 1rem max(var(--pad), calc((100vw - 76rem) / 2 + var(--pad))) 0;
 }
 
+/* how it was made: the steps of the design (data/stories/) and the documents */
+.story {
+    padding-block: 0 clamp(3rem, 6vw, 5rem);
+}
+
+.story h2 {
+    margin-bottom: .8rem;
+}
+
+.story-lede {
+    max-width: 40em;
+    line-height: 1.65;
+    color: var(--sav-color-text-muted);
+    margin-bottom: 1.8rem;
+}
+
+.story sav-timeline-item p {
+    max-width: 44em;
+    line-height: 1.6;
+    margin-top: .5rem;
+}
+
+.dstrip {
+    display: flex;
+    gap: 1rem;
+    overflow-x: auto;
+    scroll-snap-type: x proximity;
+    padding: 1rem .2rem 1.2rem;
+    margin-top: .4rem;
+    scrollbar-width: thin;
+}
+
+/* all as tall as each other, never wider than the column */
+.dstrip li {
+    --h: clamp(14rem, 34vh, 19rem);
+    flex: none;
+    width: min(calc(var(--h) * var(--r)), 82vw);
+    scroll-snap-align: start;
+}
+
+.dstrip sav-image {
+    display: block;
+    width: 100%;
+    --sav-radius-lg: 0px;
+}
+
+.dstrip sav-image::part(frame) {
+    border: 1px solid var(--sav-color-border);
+    background: #fff;
+}
+
+.docs-h {
+    margin-top: clamp(2.5rem, 5vw, 3.5rem);
+}
+
+.docs {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(min(100%, 17rem), 1fr));
+    gap: 1.2rem;
+}
+
+.docs sav-card {
+    height: 100%;
+}
+
+.doc-h {
+    display: grid;
+    gap: .15rem;
+    font-weight: 650;
+}
+
+.doc-h small {
+    font-weight: 400;
+    font-size: .85rem;
+    color: var(--sav-color-text-muted);
+}
+
+.docs p {
+    line-height: 1.55;
+    font-size: .95rem;
+}
+
 .rel {
     padding-bottom: clamp(3.5rem, 7vw, 6rem);
 }
