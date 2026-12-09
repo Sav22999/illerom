@@ -2,12 +2,18 @@
 /**
  * MyCurriculum — the CV document: cleaning what the editor sends, and the public copy.
  *
- * settings  { template, accent, font, langs[], defaultLang, public, allowPdf, pageNumbers, customLangs{code: {name, words}}, show{photo,email,phone,website,links,birth,location} }
+ * settings  { template, accent, font, langs[], defaultLang, public, hiddenLangs[], noPdfLangs[], pageNumbers, customLangs{code: {name, words}}, show{photo,email,phone,website,links,birth,location},
+ *             sync (languages kept aligned: the same sections and entries everywhere), dictionary[] (words the spell check accepts) }
  * profile   { firstName, lastName, email, phone, website, birthDate, links[{label,url}] }   (shared by every language)
- * content   { <lang>: { headline, location, summary, fields[{label,value,show}], sections[], footer } }
+ * content   { <lang>: { headline, location, summary, fields[{id,label,value,show}], sections[], footer, outdated{}, review{} } }
+ *             outdated { unit: lang }  this text changed in lang and was not updated here yet
+ *             review   { unit: lang }  translated automatically from lang, not checked yet
+ *             unit: headline | location | summary | footer | s:<section id> | i:<entry id> | f:<field id>
  * section   { id, type (timeline|skills|langs|list|text), kind, title, show, text, items[], scale (skills only: false = plain list),
  *             langShow (languages only: both|level|dots|none) }
- * timeline item { title, org, place, start, end, current, text, url, eqf (0 = none, 1–8), grade, show }
+ * timeline item { id, title, org, place, start, end, current, text, url, eqf (0 = none, 1–8), grade, show }
+ * The ids of sections, entries and fields are the same in every language: they say which entry is the translation of
+ * which, so a language can follow the others (assets/langsync.js).
  *
  * Everything the browser sends is rebuilt here field by field: unknown keys are dropped, strings are cut,
  * lists are capped. The public copy (web page and PDF) never contains what the owner chose to hide.
@@ -48,12 +54,54 @@ function url_of($v): string
     return filter_var($u, FILTER_VALIDATE_URL) ? $u : '';
 }
 
+/** The id of a section, entry or field: the same in every language. A missing or bad one gets a new random id. */
+function id_of($v): string
+{
+    $v = (string)$v;
+    return preg_match('/^[a-z0-9]{1,16}$/', $v) ? $v : substr(bin2hex(random_bytes(4)), 0, 8);
+}
+
+const UNIT_RE = '/^(headline|location|summary|footer|[sif]:[a-z0-9]{1,16})$/';
+const LANG_RE = '/^[a-z]{2,3}(-[a-z0-9]{2,8})?$/';
+
+/** { unit: lang } maps (outdated, review): only well-formed units and language codes. */
+function unit_map($m): array
+{
+    $out = [];
+    if (!is_array($m)) return $out;
+    foreach ($m as $k => $l) {
+        if (!preg_match(UNIT_RE, (string)$k) || !is_string($l) || !preg_match(LANG_RE, $l)) continue;
+        $out[(string)$k] = $l;
+        if (count($out) >= 400) break;
+    }
+    return $out;
+}
+
+const MAX_DICTIONARY = 500;
+
+/** The personal dictionary of the spell check: single words or short expressions, no duplicates (case ignored). */
+function clean_dictionary($d): array
+{
+    $out = [];
+    $seen = [];
+    foreach (is_array($d) ? $d : [] as $w) {
+        $w = str_of($w, 40);
+        $key = mb_strtolower($w);
+        if ($w === '' || isset($seen[$key])) continue;
+        $seen[$key] = true;
+        $out[] = $w;
+        if (count($out) >= MAX_DICTIONARY) break;
+    }
+    return $out;
+}
+
 function default_settings(string $lang): array
 {
     return [
         'template' => 'modern', 'accent' => '#3D52D5', 'font' => 'sans',
-        'langs' => [$lang], 'defaultLang' => $lang, 'public' => false, 'allowPdf' => true, 'pageNumbers' => true,
+        'langs' => [$lang], 'defaultLang' => $lang, 'public' => false, 'hiddenLangs' => [], 'noPdfLangs' => [], 'pageNumbers' => true,
         'show' => ['photo' => true, 'email' => true, 'phone' => true, 'website' => true, 'links' => true, 'birth' => false, 'location' => true],
+        'sync' => true, 'dictionary' => [],
     ];
 }
 
@@ -100,6 +148,13 @@ function clean_settings($s, array $contentLangs): array
     foreach ((array)($s['langs'] ?? []) as $l) if (is_string($l) && cv_lang_ok($l, $custom) && in_array($l, $contentLangs, true) && !in_array($l, $langs, true)) $langs[] = $l;
     foreach ($contentLangs as $l) if (!in_array($l, $langs, true)) $langs[] = $l;
     $custom = array_intersect_key($custom, array_flip($langs)); // definitions of removed languages go too
+    // On the public page each language can be left out, and its PDF can be withheld. Kept as lists of the languages
+    // left out, so a language added later is shown like the others. A CV saved before had one switch for the PDF
+    // (allowPdf): off meant no PDF in any language.
+    $pick = fn($list) => array_values(array_intersect($langs, array_filter((array)$list, 'is_string')));
+    $hidden = $pick($s['hiddenLangs'] ?? []);
+    if ($langs && count($hidden) === count($langs)) $hidden = array_values(array_diff($hidden, [$langs[0]])); // one language stays
+    $noPdf = array_key_exists('noPdfLangs', $s) ? $pick($s['noPdfLangs']) : (bool_of($s['allowPdf'] ?? true) ? [] : $langs);
     $show = [];
     foreach (SHOW_KEYS as $k) $show[$k] = bool_of($s['show'][$k] ?? false);
     $accent = (string)($s['accent'] ?? '');
@@ -110,10 +165,13 @@ function clean_settings($s, array $contentLangs): array
         'langs' => $langs,
         'defaultLang' => in_array($s['defaultLang'] ?? '', $langs, true) ? $s['defaultLang'] : ($langs[0] ?? 'en'),
         'public' => bool_of($s['public'] ?? false),
-        'allowPdf' => bool_of($s['allowPdf'] ?? true),
+        'hiddenLangs' => $hidden,
+        'noPdfLangs' => $noPdf,
         'pageNumbers' => bool_of($s['pageNumbers'] ?? true), // "Page X of Y" at the bottom of the PDF
         'show' => $show,
         'customLangs' => $custom,
+        'sync' => bool_of($s['sync'] ?? true), // adding, removing or moving an entry does the same in every language
+        'dictionary' => clean_dictionary($s['dictionary'] ?? []),
     ];
 }
 
@@ -143,6 +201,7 @@ function clean_item(string $type, array $i): array
     switch ($type) {
         case 'timeline':
             return [
+                'id' => id_of($i['id'] ?? ''),
                 'title' => str_of($i['title'] ?? '', 120), 'org' => str_of($i['org'] ?? '', 120), 'place' => str_of($i['place'] ?? '', 80),
                 'start' => str_of($i['start'] ?? '', 20), 'end' => str_of($i['end'] ?? '', 20), 'current' => bool_of($i['current'] ?? false),
                 'text' => str_of($i['text'] ?? '', 3000),
@@ -151,13 +210,14 @@ function clean_item(string $type, array $i): array
                 'show' => bool_of($i['show'] ?? true), // false: kept in the editor, left out of the CV
             ];
         case 'skills':
-            return ['name' => str_of($i['name'] ?? '', 80), 'level' => max(0, min(5, (int)($i['level'] ?? 0)))];
+            return ['id' => id_of($i['id'] ?? ''), 'name' => str_of($i['name'] ?? '', 80), 'level' => max(0, min(5, (int)($i['level'] ?? 0)))];
         case 'langs':
             // dots: null = from the written level (C1, Native…), 0 = none, 1–5 chosen by hand
             $dots = isset($i['dots']) && is_numeric($i['dots']) ? max(0, min(5, (int)$i['dots'])) : null;
-            return ['name' => str_of($i['name'] ?? '', 60), 'level' => str_of($i['level'] ?? '', 60), 'dots' => $dots];
+            return ['id' => id_of($i['id'] ?? ''), 'name' => str_of($i['name'] ?? '', 60), 'level' => str_of($i['level'] ?? '', 60), 'dots' => $dots];
         default: // list
             return [
+                'id' => id_of($i['id'] ?? ''),
                 'title' => str_of($i['title'] ?? '', 160), 'subtitle' => str_of($i['subtitle'] ?? '', 160), 'date' => str_of($i['date'] ?? '', 40),
                 'url' => url_of($i['url'] ?? ''), 'text' => str_of($i['text'] ?? '', 2000),
                 'show' => bool_of($i['show'] ?? true),
@@ -170,7 +230,7 @@ function clean_lang_content($c): array
     $c = is_array($c) ? $c : [];
     $fields = [];
     foreach (list_of($c['fields'] ?? [], 12) as $f) {
-        $f = ['label' => str_of($f['label'] ?? '', 40), 'value' => str_of($f['value'] ?? '', 200), 'show' => bool_of($f['show'] ?? true)];
+        $f = ['id' => id_of($f['id'] ?? ''), 'label' => str_of($f['label'] ?? '', 40), 'value' => str_of($f['value'] ?? '', 200), 'show' => bool_of($f['show'] ?? true)];
         if ($f['label'] !== '' || $f['value'] !== '') $fields[] = $f;
     }
     $sections = [];
@@ -178,7 +238,7 @@ function clean_lang_content($c): array
         $type = in_array($s['type'] ?? '', SECTION_TYPES, true) ? $s['type'] : 'list';
         $items = [];
         foreach (list_of($s['items'] ?? [], 40) as $i) $items[] = clean_item($type, $i);
-        $id = preg_match('/^[a-z0-9]{1,16}$/', (string)($s['id'] ?? '')) ? $s['id'] : substr(bin2hex(random_bytes(4)), 0, 8);
+        $id = id_of($s['id'] ?? '');
         $sections[] = [
             'id' => $id, 'type' => $type, 'kind' => preg_replace('/[^a-z]/', '', str_of($s['kind'] ?? '', 20)),
             'title' => str_of($s['title'] ?? '', 80), 'show' => bool_of($s['show'] ?? true),
@@ -196,6 +256,8 @@ function clean_lang_content($c): array
         'fields' => $fields,
         'sections' => $sections,
         'footer' => str_of($c['footer'] ?? '', 1000),
+        'outdated' => unit_map($c['outdated'] ?? null),
+        'review' => unit_map($c['review'] ?? null),
     ];
 }
 
@@ -205,6 +267,28 @@ function clean_content($c, array $custom = []): array
     if (!is_array($c)) return $out;
     foreach ($c as $lang => $v) if (cv_lang_ok((string)$lang, $custom)) $out[$lang] = clean_lang_content($v);
     return $out;
+}
+
+/**
+ * The temporary copy of a CV, made for one application: a whole CV of its own (settings, profile, content), edited in
+ * the same editor and downloaded as a PDF, never shown on the public page. name: a note for the owner.
+ */
+function clean_draft($d): ?array
+{
+    if (!is_array($d)) return null;
+    $content = clean_content($d['content'] ?? null, clean_custom_langs($d['settings']['customLangs'] ?? null));
+    if (!$content) return null;
+    foreach ($content as $c) if (strlen(json_out($c)) > MAX_CV_BYTES) fail('cv_too_big', 413);
+    $settings = clean_settings($d['settings'] ?? null, array_keys($content));
+    $settings['public'] = false;
+    $created = str_of($d['createdAt'] ?? '', 25);
+    return [
+        'name' => str_of($d['name'] ?? '', 60),
+        'createdAt' => preg_match('/^\d{4}-\d{2}-\d{2}T[\d:.]+Z?$/', $created) ? $created : gmdate('Y-m-d\TH:i:s\Z'),
+        'settings' => $settings,
+        'profile' => clean_profile($d['profile'] ?? null),
+        'content' => array_intersect_key($content, array_flip($settings['langs'])),
+    ];
 }
 
 // ---------------------------------------------------------------- storage
@@ -220,6 +304,7 @@ function load_cv(int $uid): ?array
         'settings' => clean_settings(json_decode((string)$r['settings'], true), array_keys($content)),
         'profile' => clean_profile(json_decode((string)$r['profile'], true)),
         'content' => $content,
+        'draft' => isset($r['draft']) && $r['draft'] !== null ? json_decode((string)$r['draft'], true) : null,
         'views' => (int)$r['views'],
         'updatedAt' => $r['updated_at'],
         'rev' => (int)($r['rev'] ?? 0),
@@ -249,6 +334,12 @@ function save_cv(int $uid, array $settings, array $profile, array $content, ?int
     $st = db()->prepare('SELECT rev FROM ' . t('cvs') . ' WHERE user_id = ?');
     $st->execute([$uid]);
     return (int)$st->fetchColumn();
+}
+
+/** Saves (or removes, with null) the temporary copy. */
+function save_draft(int $uid, ?array $draft): void
+{
+    db()->prepare('UPDATE ' . t('cvs') . ' SET draft = ? WHERE user_id = ?')->execute([$draft === null ? null : json_out($draft), $uid]);
 }
 
 function json_out($v): string
@@ -317,9 +408,14 @@ function public_cv(array $user, array $cv): array
         'website' => $show['website'] ? $p['website'] : '', 'birthDate' => $show['birth'] ? $p['birthDate'] : '',
         'links' => $show['links'] ? $p['links'] : [],
     ];
+    // only the languages the owner shows; the first one shown when the default is hidden
+    $langs = array_values(array_diff($s['langs'], $s['hiddenLangs'])) ?: array_slice($s['langs'], 0, 1);
+    $default = in_array($s['defaultLang'], $langs, true) ? $s['defaultLang'] : $langs[0];
+    $pdfLangs = array_values(array_diff($langs, $s['noPdfLangs']));
     $content = [];
-    foreach ($s['langs'] as $lang) {
+    foreach ($langs as $lang) {
         $c = clean_lang_content($cv['content'][$lang] ?? []);
+        unset($c['outdated'], $c['review']); // the owner's to-do list, not part of the CV
         if (!$show['location']) $c['location'] = '';
         $c['fields'] = array_values(array_map(fn($f) => ['label' => $f['label'], 'value' => $f['value'], 'show' => true], array_filter($c['fields'], fn($f) => $f['show'])));
         $c['sections'] = array_values(array_filter($c['sections'], fn($x) => $x['show']));
@@ -331,7 +427,7 @@ function public_cv(array $user, array $cv): array
     $hash = $show['photo'] ? photo_hash((int)$user['id']) : null;
     return [
         'username' => $user['username'],
-        'settings' => ['template' => $s['template'], 'accent' => $s['accent'], 'font' => $s['font'], 'langs' => $s['langs'], 'defaultLang' => $s['defaultLang'], 'allowPdf' => $s['allowPdf'], 'pageNumbers' => $s['pageNumbers'], 'show' => $show, 'customLangs' => $s['customLangs']],
+        'settings' => ['template' => $s['template'], 'accent' => $s['accent'], 'font' => $s['font'], 'langs' => $langs, 'defaultLang' => $default, 'pdfLangs' => $pdfLangs, 'pageNumbers' => $s['pageNumbers'], 'show' => $show, 'customLangs' => array_intersect_key($s['customLangs'], array_flip($langs))],
         'profile' => $profile,
         'content' => $content,
         'photo' => $hash ? 'api/?r=cv.photo&user=' . rawurlencode($user['username']) . '&v=' . $hash : null,

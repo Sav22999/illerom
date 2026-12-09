@@ -1,12 +1,18 @@
-"""MyCurriculum icons: python3 tools/make_icons.py (needs Pillow and Inkscape).
+"""MyCurriculum icons: python3 tools/make_icons.py [--web] (needs Pillow and Inkscape).
 
-The logo is icons/favicon.svg: a CV sheet (photo, title, text lines, folded corner) on an indigo tile, with an
-amber globe badge for the many languages. The PNGs are that SVG rendered by Inkscape; the maskable one has no
-rounded corners and the drawing scaled into the safe zone. og-image.png is the logo with the name and the tagline,
-written with the CV fonts of the app (fonts/).
+The logo is icons/favicon.svg: a CV page as the app's templates draw it (an indigo column with the photo, the name,
+two sections) on an amber tile. Its <g id="tile"> and <g id="mark">
+are rendered apart: the maskable and Play icons have a square tile and the mark inside the safe zone, the Android
+adaptive foreground is the mark alone.
+
+The wordmark: "My" in Poppins Bold, indigo, then "Curriculum" in PT Serif Bold (the CV serif of the app) underlined in
+amber. og-image.png and the Play feature graphics use it; assets/app.css draws the same (.brand).
+
+--web: only the icons of the site (icons/ and the Illerom project image), not the Android ones.
 """
 import re
 import shutil
+import sys
 import subprocess
 import tempfile
 from pathlib import Path
@@ -14,7 +20,7 @@ from PIL import Image, ImageDraw, ImageFont
 
 ROOT = Path(__file__).resolve().parent.parent
 ICONS = ROOT / 'icons'
-SITE_IMAGE = ROOT.parent.parent / 'images' / 'projects' / 'mycurriculum.png'
+SITE_IMAGE = ROOT.parent / 'assets' / 'projects' / 'mycurriculum.png'  # the icon on the Illerom site
 SVG = (ICONS / 'favicon.svg').read_text()
 INKSCAPE = shutil.which('inkscape') or '/Applications/Inkscape.app/Contents/MacOS/inkscape'
 
@@ -28,13 +34,32 @@ def render(svg, size):
         return Image.open(out).convert('RGBA')
 
 
+def part(svg, name):
+    """The <g id="name">…</g> group of the logo (its groups hold no nested <g>)."""
+    return re.search(r'<g id="%s">.*?</g>' % name, svg, re.S)
+
+
 def logo(size, maskable=False):
     svg = SVG
     if maskable:
-        svg = svg.replace('<rect width="64" height="64" rx="15"', '<rect width="64" height="64" rx="0"')
-        body = re.search(r'(<rect width="64" height="64" rx="0" fill="url\(#bg\)"/>)(.*)(</svg>)', svg, re.S)
-        svg = svg[:body.start(2)] + '<g transform="translate(32 32) scale(.8) translate(-32 -32)">' + body.group(2) + '</g>' + svg[body.end(2):]
+        tile = part(svg, 'tile')
+        svg = svg[:tile.start()] + tile.group(0).replace('rx="15"', 'rx="0"') + svg[tile.end():]
+        mark = part(svg, 'mark')
+        svg = svg[:mark.start()] + '<g transform="translate(32 32) scale(.8) translate(-32 -32)">' + mark.group(0) + '</g>' + svg[mark.end():]
     return render(svg, size)
+
+
+def wordmark(d, x, y, size, my=(61, 82, 213), rest=(27, 31, 59), line=(255, 179, 71)):
+    """Writes the name as the logo does (x, y: top left of the text); returns its width."""
+    sans = ImageFont.truetype(str(ROOT / 'fonts' / 'poppins' / 'bold.ttf'), round(size * .97))
+    serif = ImageFont.truetype(str(ROOT / 'fonts' / 'PT_Serif-Web-Bold.ttf'), size)
+    base = y + serif.getmetrics()[0]  # both words on the same baseline
+    d.text((x, base), 'My', font=sans, fill=my, anchor='ls')
+    w = d.textlength('My', font=sans) + size * .05
+    rw = d.textlength('Curriculum', font=serif)
+    d.rounded_rectangle((x + w, base + size * .12, x + w + rw, base + size * .22), radius=size * .05, fill=line)
+    d.text((x + w, base), 'Curriculum', font=serif, fill=rest, anchor='ls')
+    return w + rw
 
 
 def og_image():
@@ -67,8 +92,7 @@ def og_image():
     sans_b = ImageFont.truetype(str(ROOT / 'fonts' / 'Roboto-Medium.ttf'), 29)
     mark = logo(96)
     img.paste(mark, (80, 90), mark)
-    d.text((196, 104), 'My', font=ImageFont.truetype(str(ROOT / 'fonts' / 'Roboto-Medium.ttf'), 46), fill=(30, 34, 48))
-    d.text((196 + d.textlength('My', font=ImageFont.truetype(str(ROOT / 'fonts' / 'Roboto-Medium.ttf'), 46)), 104), 'Curriculum', font=ImageFont.truetype(str(ROOT / 'fonts' / 'Roboto-Regular.ttf'), 46), fill=(100, 106, 130))
+    wordmark(d, 196, 104, 50)
     d.text((80, 250), 'Your CV,', font=serif, fill=(27, 31, 59))
     d.rectangle((80, 392, 80 + d.textlength('every language', font=serif), 412), fill=(255, 205, 140))
     d.text((80, 336), 'every language', font=serif, fill=(61, 82, 213))
@@ -83,8 +107,8 @@ DENSITIES = {'mdpi': 1, 'hdpi': 1.5, 'xhdpi': 2, 'xxhdpi': 3, 'xxxhdpi': 4}
 
 def android_foreground(size):
     """Adaptive icon foreground: the drawing without its tile, inside the 66/108 safe zone, on transparency."""
-    body = re.search(r'(<rect width="64" height="64" rx="15" fill="url\(#bg\)"/>)(.*)(</svg>)', SVG, re.S)
-    svg = SVG[:body.start(1)] + '<g transform="translate(32 32) scale(.62) translate(-32 -32)">' + body.group(2) + '</g>' + SVG[body.end(2):]
+    tile, mark = part(SVG, 'tile'), part(SVG, 'mark')
+    svg = SVG[:tile.start()] + '<g transform="translate(32 32) scale(.62) translate(-32 -32)">' + mark.group(0) + '</g>' + SVG[mark.end():]
     return render(svg, size)
 
 
@@ -128,7 +152,7 @@ def feature_graphic(lang):
     sans = ImageFont.truetype(str(ROOT / 'fonts' / 'Roboto-Regular.ttf'), 26)
     mark = logo(84)
     img.paste(mark, (70, 70), mark)
-    d.text((170, 92), 'MyCurriculum', font=ImageFont.truetype(str(ROOT / 'fonts' / 'Roboto-Medium.ttf'), 40), fill=(255, 255, 255))
+    wordmark(d, 170, 86, 44, my=(255, 255, 255), rest=(255, 255, 255))
     lines = {'it': ('Il tuo CV,', 'in ogni lingua'), 'en': ('Your CV,', 'in every language')}[lang]
     d.text((70, 200), lines[0], font=serif, fill=(255, 255, 255))
     d.text((70, 268), lines[1], font=serif, fill=(255, 205, 140))
@@ -142,7 +166,7 @@ def feature_graphic(lang):
 def main():
     logo(32).save(ICONS / 'favicon-32.png')
     flat = logo(180)
-    bg = Image.new('RGBA', flat.size, (61, 82, 213, 255))
+    bg = Image.new('RGBA', flat.size, (247, 168, 72, 255))  # the amber of the tile
     apple = logo(180, maskable=True)
     bg.alpha_composite(apple)
     bg.convert('RGB').save(ICONS / 'apple-touch-icon.png')
@@ -151,7 +175,7 @@ def main():
     logo(512, maskable=True).save(ICONS / 'icon-maskable-512.png')
     logo(256).save(SITE_IMAGE)
     og_image().save(ICONS / 'og-image.png')
-    if ANDROID.exists():
+    if ANDROID.exists() and '--web' not in sys.argv:
         android_icons()
         for lang in ('it', 'en'):
             feature_graphic(lang)

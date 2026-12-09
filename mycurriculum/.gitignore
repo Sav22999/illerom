@@ -2,3 +2,6 @@
 credentials.php
 # The SQL script for phpMyAdmin is part of the project (it contains no data or credentials)
 !install/*.sql
+
+# Translation models (tools/fetch-models.php downloads them; ~22 MB each, uploaded with the site)
+models/

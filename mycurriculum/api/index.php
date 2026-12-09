@@ -317,8 +317,10 @@ switch ($r) {
         $content = array_intersect_key($content, array_flip($settings['langs']));
         // base: the revision the editor knows; a newer one means another window or device saved meanwhile
         $base = isset($b['base']) && is_numeric($b['base']) ? (int)$b['base'] : null;
+        $draft = array_key_exists('draft', $b) ? clean_draft($b['draft']) : false; // false: not sent, left as it is
         $rev = save_cv((int)$u['id'], $settings, clean_profile($b['profile'] ?? null), $content, $base);
         if ($rev === null) fail('cv_conflict', 409);
+        if ($draft !== false) save_draft((int)$u['id'], $draft);
         send_json(['ok' => true, 'savedAt' => now_utc(), 'rev' => $rev]);
 
     case 'cv.photoSet':

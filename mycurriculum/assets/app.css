@@ -47,6 +47,14 @@
     font-display: swap;
 }
 
+/* the "My" of the logo (Poppins, a typeface the CV already offers) */
+@font-face {
+    font-family: "Brand Sans";
+    src: url("../fonts/poppins/bold.ttf") format("truetype");
+    font-weight: 700;
+    font-display: swap;
+}
+
 /* Stack Sans Notch is the signature of Saverio Morelli: only .credit-name uses it, never the app */
 @font-face {
     font-family: "Stack Sans Notch";
@@ -111,13 +119,29 @@ img {
     border-radius: 8px;
 }
 
-.brand b {
-    font-weight: 800;
+/* The wordmark: "My" in Poppins, indigo, and "Curriculum" in the CV serif, underlined in amber (as tools/make_icons.py) */
+.brand span {
+    display: inline-flex;
+    align-items: baseline;
+    gap: .06em;
+    font-size: 20px;
+    line-height: 1;
 }
 
-.brand span {
-    font-weight: 500;
-    color: var(--soft);
+.brand b {
+    font-family: "Brand Sans", var(--ui);
+    font-weight: 700;
+    color: var(--primary);
+    letter-spacing: -.01em;
+}
+
+.brand u {
+    font-family: var(--display);
+    font-weight: 700;
+    color: var(--ink);
+    text-decoration: none;
+    background: linear-gradient(var(--accent), var(--accent)) left bottom / 100% .14em no-repeat;
+    padding-bottom: .12em;
 }
 
 /* ---------- Buttons and fields */
@@ -218,7 +242,7 @@ img {
     min-width: 0;
 }
 
-.field > span {
+.field > span:not(.spell-wrap) {
     font-size: 12.5px;
     font-weight: 600;
     color: var(--soft);
@@ -1386,6 +1410,53 @@ body.is-dragging {
     font-size: 12.5px;
 }
 
+.pub-langs {
+    display: flex;
+    flex-direction: column;
+    border: 1px solid var(--line);
+    border-radius: 10px;
+    overflow: hidden;
+}
+
+.pub-langs-row {
+    display: grid;
+    grid-template-columns: 1fr 96px 96px;
+    align-items: center;
+    gap: 8px;
+    padding: 8px 12px;
+    font-size: 14px;
+}
+
+.pub-langs-row + .pub-langs-row {
+    border-top: 1px solid var(--line);
+}
+
+.pub-langs-row > span + span {
+    text-align: center;
+}
+
+.pub-langs-head {
+    background: var(--surface-2);
+    font-size: 12.5px;
+    font-weight: 600;
+    color: var(--soft);
+}
+
+.pub-langs-name {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    min-width: 0;
+}
+
+.pub-langs input {
+    width: 18px;
+    height: 18px;
+    margin: 0;
+    accent-color: var(--primary);
+    vertical-align: middle;
+}
+
 .pdf-list {
     display: flex;
     flex-direction: column;
@@ -2136,4 +2207,468 @@ body.is-dragging {
     --ga-cta-weight: 600;
     --ga-title-size: 22px;
     --ga-stars: var(--accent);
+}
+
+/* ---------- Languages kept together: the summary card, the notes on parts to update, the badges */
+.chip-badge {
+    min-width: 18px;
+    height: 18px;
+    padding: 0 5px;
+    border-radius: 99px;
+    background: var(--accent);
+    color: #1B1F3B;
+    font-size: 11px;
+    font-weight: 800;
+    display: inline-grid;
+    place-items: center;
+    line-height: 1;
+}
+
+.chip-badge.is-review {
+    background: var(--primary-soft);
+    color: var(--primary);
+}
+
+.sync-card .card-head h3 {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+}
+
+.sync-card .card-head h3 .ico {
+    width: 18px;
+    height: 18px;
+    color: var(--soft);
+}
+
+.sync-hint {
+    margin: -4px 0 10px;
+}
+
+.sync-rows {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+}
+
+.sync-row {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 8px 10px;
+    padding: 9px 11px;
+    border-radius: 10px;
+    background: var(--surface-2);
+    font-size: 13.5px;
+}
+
+.sync-row > .ico {
+    width: 18px;
+    height: 18px;
+    flex: none;
+    color: var(--soft);
+}
+
+.sync-text {
+    flex: 1 1 180px;
+    min-width: 0;
+}
+
+.sync-actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px;
+}
+
+.sync-actions .btn-sm {
+    height: 32px;
+}
+
+/* two or three choices side by side (English spelling), like the language switch of the top bar */
+.seg {
+    display: inline-flex;
+    height: 32px;
+    padding: 2px;
+    gap: 2px;
+    border: 1px solid var(--line);
+    border-radius: 10px;
+    background: var(--surface);
+}
+
+.seg button {
+    border: 0;
+    border-radius: 7px;
+    background: transparent;
+    padding: 0 10px;
+    font-size: 12.5px;
+    font-weight: 600;
+    color: var(--soft);
+    cursor: pointer;
+}
+
+.seg button:hover {
+    color: var(--ink);
+}
+
+.seg button.on {
+    background: var(--primary-soft);
+    color: var(--primary);
+}
+
+.sync-row.is-outdated {
+    background: color-mix(in srgb, var(--accent) 18%, var(--surface));
+}
+
+.sync-row.is-outdated > .ico {
+    color: color-mix(in srgb, var(--accent) 70%, var(--ink));
+}
+
+.sync-row.is-review {
+    background: var(--primary-soft);
+}
+
+.sync-row.is-review > .ico {
+    color: var(--primary);
+}
+
+.sync-row.is-ok > .ico, .sync-row.is-spell:not(.has-issues) > .ico {
+    color: var(--ok);
+}
+
+.sync-row.is-spell.has-issues > .ico {
+    color: var(--danger);
+}
+
+.sync-note {
+    border-radius: 10px;
+    padding: 7px 9px;
+    font-size: 12.5px;
+    background: color-mix(in srgb, var(--accent) 16%, var(--surface));
+    border: 1px solid color-mix(in srgb, var(--accent) 45%, transparent);
+    transition: box-shadow .3s;
+}
+
+.sync-note.is-review {
+    background: var(--primary-soft);
+    border-color: color-mix(in srgb, var(--primary) 35%, transparent);
+}
+
+.sync-note.flash {
+    box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 60%, transparent);
+}
+
+.sync-note.is-review.flash {
+    box-shadow: 0 0 0 3px color-mix(in srgb, var(--primary) 45%, transparent);
+}
+
+.sync-note-row {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 6px 8px;
+}
+
+.sync-note-row > .ico {
+    width: 15px;
+    height: 15px;
+    flex: none;
+}
+
+.sync-note-row > span {
+    flex: 1 1 140px;
+    font-weight: 600;
+    min-width: 0;
+}
+
+.sync-note-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 5px;
+}
+
+.btn-xs {
+    height: 28px;
+    padding: 0 9px;
+    border-radius: 8px;
+    font-size: 12px;
+    gap: 5px;
+}
+
+.btn-xs .ico {
+    width: 14px;
+    height: 14px;
+}
+
+.sync-orig {
+    margin-top: 7px;
+    padding: 8px 10px;
+    border-radius: 8px;
+    background: var(--surface);
+    border: 1px dashed var(--line);
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+    font-size: 13px;
+}
+
+.sync-orig small {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    color: var(--soft);
+    font-weight: 700;
+    margin-bottom: 4px;
+}
+
+.sync-orig p {
+    margin: 0 0 4px;
+}
+
+.sec-body > .sync-note {
+    margin-bottom: 10px;
+}
+
+.tag-row > .sync-note, .kv-row > .sync-note {
+    grid-column: 1 / -1;
+    margin: 0 6px 6px;
+}
+
+.tr-progress progress {
+    width: 100%;
+    height: 8px;
+    accent-color: var(--primary);
+}
+
+/* ---------- Spell check: a transparent copy of the text under the field draws a wavy line under possible mistakes */
+.spell-wrap {
+    position: relative;
+    display: block;
+    min-width: 0;
+    width: 100%;
+}
+
+.spell-wrap > input, .spell-wrap > textarea {
+    position: relative;
+    z-index: 1;
+    background: transparent;
+}
+
+.spell-wrap::before {
+    /* the field's own background, under the marks */
+    content: "";
+    position: absolute;
+    inset: 0;
+    border-radius: 10px;
+    background: var(--surface);
+}
+
+.spell-back {
+    position: absolute;
+    inset: 0;
+    z-index: 2;
+    pointer-events: none;
+    overflow: hidden;
+    color: transparent;
+    white-space: pre;
+}
+
+.spell-wrap.is-area .spell-back {
+    white-space: pre-wrap;
+    overflow-wrap: break-word;
+}
+
+.spell-back mark {
+    color: transparent;
+    background: none;
+    text-decoration: underline wavy var(--danger);
+    text-decoration-skip-ink: none;
+    text-underline-offset: 3px;
+    text-decoration-thickness: 1.5px;
+}
+
+.spell-menu {
+    position: fixed;
+    z-index: 120;
+    padding: 10px;
+    border-radius: 12px;
+    background: var(--surface);
+    border: 1px solid var(--line);
+    box-shadow: var(--shadow);
+    font-size: 13.5px;
+}
+
+.spell-word {
+    margin: 0 0 8px;
+    font-weight: 700;
+    overflow-wrap: anywhere;
+}
+
+.spell-sug {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    color: var(--soft);
+    margin-bottom: 8px;
+}
+
+.spell-choice {
+    border: 1px solid var(--primary);
+    background: var(--primary-soft);
+    color: var(--primary);
+    border-radius: 8px;
+    padding: 5px 10px;
+    font: inherit;
+    font-weight: 600;
+    cursor: pointer;
+    min-height: 32px;
+}
+
+.spell-actions {
+    display: flex;
+    gap: 6px;
+    border-top: 1px solid var(--line);
+    padding-top: 8px;
+}
+
+.spell-actions .btn {
+    flex: 1;
+    height: 34px;
+    padding: 0 8px;
+    font-size: 12.5px;
+}
+
+.dict-list {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    max-height: 50vh;
+    overflow-y: auto;
+}
+
+.dict-word {
+    display: inline-flex;
+    align-items: center;
+    gap: 2px;
+    height: 30px;
+    padding: 0 4px 0 11px;
+    border-radius: 99px;
+    border: 1px solid var(--line);
+    background: var(--surface-2);
+    font-size: 13px;
+    font-weight: 600;
+}
+
+.dict-word button {
+    width: 24px;
+    height: 24px;
+    border: 0;
+    border-radius: 50%;
+    background: none;
+    color: var(--soft);
+    display: grid;
+    place-items: center;
+    cursor: pointer;
+    padding: 0;
+}
+
+.dict-word button:hover {
+    color: var(--danger);
+    background: var(--surface);
+}
+
+.dict-word svg {
+    width: 13px;
+    height: 13px;
+}
+
+/* ---------- The temporary copy: a coloured bar says that what is edited is the copy, not the CV */
+.draft-bar {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 6px 18px;
+    min-height: 44px;
+    background: color-mix(in srgb, var(--accent) 30%, var(--surface));
+    border-bottom: 1px solid color-mix(in srgb, var(--accent) 60%, var(--line));
+    font-size: 13.5px;
+}
+
+.draft-bar > .ico {
+    width: 18px;
+    height: 18px;
+    flex: none;
+}
+
+.draft-bar .spacer {
+    flex: 1;
+}
+
+.draft-text {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.draft-bar .btn {
+    height: 32px;
+}
+
+.in-draft .langbar {
+    background: color-mix(in srgb, var(--accent) 8%, var(--surface));
+}
+
+.in-draft .editor {
+    height: calc(100vh - 57px - 53px - 45px);
+}
+
+.draft-existing {
+    display: flex;
+    gap: 8px;
+    align-items: flex-start;
+}
+
+.draft-existing .ico {
+    flex: none;
+    width: 18px;
+    height: 18px;
+}
+
+@media (max-width: 960px) {
+    .in-draft .editor {
+        height: auto;
+    }
+}
+
+@media (max-width: 560px) {
+    /* the languages get the whole first line, the buttons go to a second one */
+    .langbar {
+        flex-wrap: wrap;
+        row-gap: 8px;
+    }
+
+    .langbar .lang-chips {
+        flex: 1 1 100%;
+    }
+
+    .langbar > .btn:first-of-type {
+        margin-left: auto;
+    }
+
+    .draft-bar {
+        padding: 6px 12px;
+        gap: 8px;
+    }
+
+    .sync-row {
+        padding: 9px;
+    }
+
+    .sync-actions {
+        width: 100%;
+    }
+
+    .sync-actions .btn-sm {
+        flex: 1 1 auto;
+    }
 }

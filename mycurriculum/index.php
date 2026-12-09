@@ -33,7 +33,7 @@ header('Referrer-Policy: strict-origin-when-cross-origin');
     <meta property="og:image" content="icons/og-image.png">
     <meta property="og:type" content="website">
     <link rel="stylesheet" href="../identity/identity.css?v=2">
-    <link rel="stylesheet" href="assets/app.css?v=3">
+    <link rel="stylesheet" href="assets/app.css?v=6">
     <link rel="stylesheet" href="assets/cv.css?v=3">
 </head>
 <body>
@@ -41,7 +41,7 @@ header('Referrer-Policy: strict-origin-when-cross-origin');
     <noscript>MyCurriculum needs JavaScript.</noscript>
 </div>
 <script defer src="../identity/identity.js?v=3"></script>
-<script type="module" src="assets/app.js?v=4"></script>
+<script type="module" src="assets/app.js?v=7"></script>
 <!-- Android browsers: an invitation to install the app from Google Play (../assets/getapp.js) -->
 <script src="../assets/getapp.js?v=3" data-app="MyCurriculum" data-play="com.saverio.mycurriculum" data-accent="#3D52D5" defer></script>
 </body>

@@ -7,7 +7,11 @@ web page (`?user=NAME`). An existing CV can be imported from a PDF.
 
 - PHP 7.4+ and MySQL 5.7+ / MariaDB 10.3+ (PDO), tables prefixed `mc_`. Same account code as Forkville.
 - No build step: ES modules in `assets/`. Vendored, no CDN: `vendor/pdfmake.min.js` (0.2.10, makes the PDFs),
-  `vendor/pdf.min.mjs` + `vendor/pdf.worker.min.mjs` (pdf.js 4.4.168, reads PDFs to import).
+  `vendor/pdf.min.mjs` + `vendor/pdf.worker.min.mjs` (pdf.js 4.4.168, reads PDFs to import),
+  `vendor/bergamot/` (@browsermt/bergamot-translator 0.4.9, MPL-2.0: the translation engine of Firefox Translations),
+  `vendor/hunspell/` (hunspell-wasm 0.3.0, Hunspell compiled to WebAssembly, LGPL/GPL/MPL) and the Hunspell
+  dictionaries of LibreOffice in `dict/<code>/` (it, en-gb, en-us, fr, de, es, pt, nl, pl, ro, sv; licence and source
+  in each folder). No external service: everything runs in the browser, also in the installed and Android app.
 - Typefaces in `fonts/` (the same TTF files in the web page and in the PDF; list in `FONTS`, `assets/cv.js`): Roboto and
   PT Serif (ids `sans` and `serif`), plus Inter, Open Sans, Source Sans 3, Montserrat, Poppins, Lora, Merriweather,
   EB Garamond, Libre Baskerville and Playfair Display in `fonts/<id>/` (static instances from @expo-google-fonts, SIL
@@ -42,7 +46,8 @@ web page (`?user=NAME`). An existing CV can be imported from a PDF.
   `text`.
   Timeline entries may also have a link (projects), an EQF level 1–8 and a grade (education).
   Timeline and list entries can be hidden one by one (`show: false`): kept in the editor, left out of the CV and PDF.
-- Adding a language copies another one; section titles and the consent footer that were never edited are translated.
+- Adding a language copies another one; section titles and the consent footer that were never edited are translated,
+  every other text is marked "to update" and can be translated automatically at once.
 - Besides the ten built-in languages, the user can add any other one (`settings.customLangs`: name, ISO 639 code that
   formats the dates, and the small CV words — "present", "Page X of Y"… — which fall back to English). It has a globe
   instead of a flag. The PDF fonts cover the Latin alphabet only.
@@ -63,6 +68,50 @@ web page (`?user=NAME`). An existing CV can be imported from a PDF.
   collapse/expand all). Sections and entries also have ↑/↓ buttons.
 - Saves carry the revision of the CV (`cvs.rev`, schema v2): if another window or device saved meanwhile, the server
   answers `cv_conflict` and the editor stops and offers to reload, so nothing is overwritten silently.
+
+## Languages kept together
+
+`assets/langsync.js`, no DOM. Sections, entries and custom fields carry an id that is the same in every language
+(`alignIds` gives ids to CVs saved before, matching entries by dates or name). After each change the editor compares
+the language with how it was before (`syncChange`):
+
+- with `settings.sync` (on by default, "Keep the languages aligned") sections and entries added, removed or moved in
+  one language are added, removed or moved in the others; dates, links, levels and show/hide switches are shared. A new
+  entry arrives with the texts of its language;
+- a text changed in one language marks the same part of the others as outdated: `content[lang].outdated[unit] = from`.
+  Units: `headline`, `location`, `summary`, `footer`, `s:<id>` (section title/text), `i:<id>` (entry), `f:<id>` (field).
+  Typing in the outdated part catches it up without marking anything else.
+
+The content tab opens with a summary per language (parts to update, translations to check, entries another language
+has: "Add them here"); each part to update has a note with Original, Translate, Copy and Up to date, and the language
+chips show a count. The marks are saved with the CV and never reach the public page.
+
+## Automatic translation
+
+`assets/translate.js`: Bergamot in the browser (single-threaded WebAssembly in one worker, so it runs in the Android
+WebView too) with Mozilla's Firefox Translations models, MPL-2.0, going through English for other pairs. The models are
+files of this site in `models/`, not in git: `php tools/fetch-models.php` downloads them (about 22 MB each, two per
+language, checksums verified) and writes `models/registry.json`; without it there is no Translate button. The browser
+downloads a pair's models once (the size is shown and confirmed first) into its own cache (`mycurriculum-models-1`, kept
+across service-worker versions) and nothing leaves the device. Only the texts that changed are translated again;
+names of companies, schools and places are copied. Every automatic translation keeps a "check it" mark
+(`content[lang].review`) until the user says it was read again. Romanian and Swedish have no models.
+
+## Spell check
+
+`assets/spell.js` + `assets/spell-worker.js`: Hunspell in a module worker with the dictionary of the CV language being
+edited (English: British or American, chosen in the summary card); possible mistakes get a wavy underline drawn by a
+transparent layer over the field. Cursor on a word: suggestions, Ignore (this session), Add to dictionary
+(`settings.dictionary`, max 500 words, shared by all languages). Names, acronyms, words with digits or inner capitals,
+links and emails are skipped. Without a dictionary, or if workers/WebAssembly fail, the browser's spell check stays on.
+On/off and the English variant are remembered per device.
+
+## Temporary copy
+
+"Temporary copy" makes a copy of the whole CV (settings, profile, content) for one application, stored in
+`mc_cvs.draft` (schema v4) and saved with the CV. The editor opens it with a coloured bar: hide sections, change texts,
+template or colour, download the PDF; the CV and its public page are untouched and the copy is never public. One copy
+at a time, kept until it is deleted or replaced.
 
 ## Web app and Android
 
@@ -109,6 +158,7 @@ made by all eleven templates (two different CVs) and a real Europass CV.
 - `python3 tools/make_icons.py` — PNG icons, `og-image.png` and `/images/projects/mycurriculum.png` from
   `icons/favicon.svg`.
 - `php tools/build-sql.php` — regenerates `install/mycurriculum.sql` from `lib/schema.php`.
+- `php tools/fetch-models.php [it fr …]` — downloads the translation models into `models/` (upload it with the site).
 - `java tools/Screens.java <app url> <session cookie> store/screens <public user>` — store and manifest screenshots from
   the running app (Chrome headless over the DevTools protocol; use a demo account on a test database).
 - `python3 tools/make_icons.py` also writes the Android launcher icons, the Play icon and the feature graphics.

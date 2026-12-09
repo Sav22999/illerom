@@ -5,6 +5,7 @@
  * One CV per account, kept as JSON on one row: settings (template, colours, what is public), profile (data shared
  * by every language) and content (one full copy of the texts per language). They are always read and saved together.
  * The profile photo has its own row so the CV can be loaded without it.
+ * draft: the temporary copy of the whole CV (settings, profile, content) for one application, or NULL.
  */
 
 declare(strict_types=1);
@@ -68,6 +69,7 @@ function schema_statements(string $p): array
             `settings` TEXT NOT NULL,
             `profile` TEXT NOT NULL,
             `content` MEDIUMTEXT NOT NULL,
+            `draft` MEDIUMTEXT NULL,
             `views` INT UNSIGNED NOT NULL DEFAULT 0,
             `rev` INT UNSIGNED NOT NULL DEFAULT 0,
             `created_at` DATETIME NOT NULL,
@@ -95,6 +97,9 @@ function install_schema(PDO $pdo, string $prefix): void
     // v3: a link that confirms the email carries the name and password of the sign-up that asked for it
     $has = $pdo->query("SELECT COUNT(*) FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = '{$prefix}email_tokens' AND COLUMN_NAME = 'password_hash'")->fetchColumn();
     if (!(int)$has) $pdo->exec("ALTER TABLE `{$prefix}email_tokens` ADD `name` VARCHAR(80) NULL AFTER `user_id`, ADD `password_hash` VARCHAR(255) NULL AFTER `name`");
+    // v4: the temporary copy of a CV (one per account)
+    $has = $pdo->query("SELECT COUNT(*) FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = '{$prefix}cvs' AND COLUMN_NAME = 'draft'")->fetchColumn();
+    if (!(int)$has) $pdo->exec("ALTER TABLE `{$prefix}cvs` ADD `draft` MEDIUMTEXT NULL AFTER `content`");
     $pdo->prepare("INSERT INTO `{$prefix}meta` (k, v) VALUES ('schema_version', ?) ON DUPLICATE KEY UPDATE v = VALUES(v)")
         ->execute([(string)SCHEMA_VERSION]);
 }

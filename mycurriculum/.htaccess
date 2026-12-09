@@ -36,4 +36,8 @@ RedirectMatch 404 ^/mycurriculum/(lib|install|tools|android)(/|$)
 
 <IfModule mod_mime.c>
   AddType application/manifest+json .webmanifest
+  AddType application/wasm .wasm
+  # spelling dictionaries (dict/) and translation vocabularies (models/)
+  AddType "text/plain; charset=utf-8" .aff .dic
+  AddType application/octet-stream .bin .spm
 </IfModule>

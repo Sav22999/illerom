@@ -30,6 +30,23 @@ import {
     TEMPLATES
 } from './cv.js';
 import {downloadPdf, pdfFileName} from './pdf.js';
+import {
+    addMissing,
+    alignIds,
+    copyLanguage,
+    endBurst,
+    fieldsToUpdate,
+    missingIn,
+    outdated,
+    prune,
+    review,
+    setUnitTexts,
+    syncChange,
+    units,
+    unitTexts
+} from './langsync.js';
+import {attachSpell, nextSpell, redrawSpell, setSpellEnabled, setupSpell, spellCount, spellEnabled} from './spell.js';
+import {downloadSize, registry, translateTexts} from './translate.js';
 
 const S = {
     config: {},
@@ -40,7 +57,13 @@ const S = {
     tab: 'content',
     preview: wantsPreview(),
     saveState: 'saved',
-    collapsed: new Set()
+    collapsed: new Set(),
+    base: null,      // the content as it was after the last change: syncChange() compares with it
+    mode: 'cv',      // 'cv' or 'draft' (the temporary copy is being edited)
+    main: null,      // while editing the temporary copy: the CV's own settings, profile and content
+    draft: null,     // the temporary copy {name, createdAt, settings, profile, content}, or null
+    trFrom: new Set(), // languages the translation models can translate from (and to)
+    trTo: new Set(),
 };
 const app = document.getElementById('app');
 const BASE = new URL('./', location.href).href.replace(/[?#].*$/, '');
@@ -108,6 +131,11 @@ const ICON = {
     clock: '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',
     grip: '<circle cx="9" cy="6" r="1.4"/><circle cx="15" cy="6" r="1.4"/><circle cx="9" cy="12" r="1.4"/><circle cx="15" cy="12" r="1.4"/><circle cx="9" cy="18" r="1.4"/><circle cx="15" cy="18" r="1.4"/>',
     drag: '<path d="M9 6h.01M15 6h.01M9 12h.01M15 12h.01M9 18h.01M15 18h.01"/>',
+    sparkle: '<path d="M12 3l1.8 4.6L18.5 9l-4.7 1.6L12 15l-1.8-4.4L5.5 9l4.7-1.4zM19 15l.8 2 2 .8-2 .8-.8 2-.8-2-2-.8 2-.8zM5 15l.6 1.5 1.4.5-1.4.6L5 19l-.6-1.4L3 17l1.4-.5z"/>',
+    sync: '<path d="M20 11a8 8 0 0 0-14.3-4.9L4 8M4 4v4h4M4 13a8 8 0 0 0 14.3 4.9L20 16M20 20v-4h-4"/>',
+    spell: '<path d="M4 16 8.5 5h1L14 16M5.6 12.5h6.8"/><path d="m13 19 2.5 2.5L21 15"/>',
+    draft: '<path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h4"/><path d="M14 3v5h5v3"/><path d="m18.4 14.6 2 2-5.4 5.4H13v-2z"/>',
+    book: '<path d="M5 4h11a3 3 0 0 1 3 3v13H8a3 3 0 0 1-3-3z"/><path d="M5 17a3 3 0 0 1 3-3h11"/>',
 };
 
 function svg(name, cls = 'ico') {
@@ -238,11 +266,13 @@ function toast(text, {bad = false, action = null, ms = 4500} = {}) {
     setTimeout(() => el.remove(), action ? Math.max(ms, 9000) : ms);
 }
 
-function modal(title, body, actions = []) {
+function modal(title, body, actions = [], onClose = null) {
     const back = h('div.modal-back', {role: 'dialog', 'aria-modal': 'true', 'aria-label': title});
     const close = () => {
+        if (!back.isConnected) return;
         back.remove();
         document.removeEventListener('keydown', onKey);
+        onClose?.();
     };
     const onKey = (e) => e.key === 'Escape' && close();
     document.addEventListener('keydown', onKey);
@@ -370,7 +400,7 @@ function brand() {
     return h('a.brand', {href: './'}, h('img', {
         src: 'icons/favicon.svg',
         alt: ''
-    }), h('span', h('b', 'My'), 'Curriculum'));
+    }), h('span', h('b', 'My'), h('u', 'Curriculum')));
 }
 
 function credit() {
@@ -736,13 +766,48 @@ async function openEditor() {
         }
         return put(app, h('div.center-card', h('p', errText(e)), h('button.btn', {onclick: openEditor}, 'Retry')));
     }
-    for (const l of S.cv.settings.langs) if (!S.cv.content[l]) S.cv.content[l] = emptyLang();
-    if (Array.isArray(S.cv.settings.customLangs) || !S.cv.settings.customLangs) S.cv.settings.customLangs = {}; // PHP sends [] when empty
-    S.migrated = upgradeProjects(S.cv);
+    S.draft = S.cv.draft || null;
+    delete S.cv.draft;
+    S.mode = 'cv';
+    S.main = null;
+    S.migrated = prepareDoc(S.cv);
+    if (S.draft && prepareDoc(S.draft)) S.migrated = true;
     S.lang = S.cv.settings.langs.includes(S.lang) ? S.lang : S.cv.settings.defaultLang;
+    S.base = clone(S.cv.content);
+    setSpellEnabled(localStorage.getItem('mc_spell') !== '0');
+    setupSpell({
+        t,
+        dict: () => dictCode(S.lang),
+        personal: () => mainDoc().settings.dictionary || [],
+        extra: () => [S.cv.profile.firstName, S.cv.profile.lastName],
+        onAdd: addToDictionary,
+        onCount: drawSpellStatus,
+        reveal,
+    });
     drawEditor();
     resetHistory();
-    if (S.migrated) changed(true, t('h_upgrade')); // saved once in the new form (a one-off update, not an undoable step)
+    if (S.migrated) changed(true, t('h_upgrade'), '', {noSync: true}); // saved once in the new form (a one-off update, not an undoable step)
+    // the languages the translation models on this site can translate (from and to English, or through it)
+    registry().then((reg) => {
+        if (!reg) return;
+        S.trFrom = new Set(['en', ...reg.filter((m) => m.to === 'en').map((m) => m.from)]);
+        S.trTo = new Set(['en', ...reg.filter((m) => m.from === 'en').map((m) => m.to)]);
+        if (S.tab === 'content' && R.panel) drawPanel();
+    });
+}
+
+/**
+ * Brings a CV (or the temporary copy) loaded from the server to the form the editor works with: a content for every
+ * language, ids on every entry (the same in each language), the maps PHP sends as []. True when it changed.
+ */
+function prepareDoc(doc) {
+    for (const l of doc.settings.langs) if (!doc.content[l]) doc.content[l] = emptyLang();
+    if (Array.isArray(doc.settings.customLangs) || !doc.settings.customLangs) doc.settings.customLangs = {}; // PHP sends [] when empty
+    if (!Array.isArray(doc.settings.dictionary)) doc.settings.dictionary = [];
+    if (doc.settings.sync === undefined) doc.settings.sync = true;
+    const a = upgradeProjects(doc);
+    const b = alignIds(doc);
+    return a || b;
 }
 
 /**
@@ -802,7 +867,8 @@ function drawEditor() {
     }, previewBtnContent());
     R.undoBtn = h('button.btn.btn-sm.btn-icon', {type: 'button', 'aria-label': t('undo'), onclick: undo}, svg('undo'));
     R.redoBtn = h('button.btn.btn-sm.btn-icon', {type: 'button', 'aria-label': t('redo'), onclick: redo}, svg('redo'));
-    put(app, h('header.topbar', brand(), h('span.spacer'), R.save, h('div.history-tools', R.undoBtn, R.redoBtn, historyMenu()), R.viewBtn, langSwitch(drawEditor), accountMenu()), R.langbar, R.editor);
+    put(app, h('header.topbar', brand(), h('span.spacer'), R.save, h('div.history-tools', R.undoBtn, R.redoBtn, historyMenu()), R.viewBtn, langSwitch(drawEditor), accountMenu()), S.mode === 'draft' && draftBar(), R.langbar, R.editor);
+    app.classList.toggle('in-draft', S.mode === 'draft');
     setSaveState(S.saveState);
     drawHistoryButtons();
     drawLangbar();
@@ -849,11 +915,13 @@ function drawLangbar() {
                 h('button.chip', {
                     type: 'button', 'aria-pressed': l === S.lang ? 'true' : 'false', onclick: () => {
                         S.lang = l;
+                        endBurst();
                         drawLangbar();
                         drawPanel();
                         drawPreview();
+                        redrawSpell();
                     }
-                }, flag(l), langLabel(S.cv, l)),
+                }, flag(l), langLabel(S.cv, l), langBadge(l)),
                 langs.length > 1 && h('button.chip-x', {
                     type: 'button',
                     title: t('remove_lang') + ' (' + langLabel(S.cv, l) + ')',
@@ -872,6 +940,12 @@ function drawLangbar() {
             title: t('import_pdf'),
             'aria-label': t('import_pdf')
         }, svg('upload'), h('span.hide-sm', t('import_pdf'))),
+        S.mode === 'cv' && h('button.btn.btn-sm', {
+            type: 'button',
+            onclick: draftDialog,
+            title: t('draft_btn'),
+            'aria-label': t('draft_btn')
+        }, svg('draft'), h('span.hide-sm', t('draft_btn'))),
         h('button.btn.btn-sm.btn-primary', {
             type: 'button',
             onclick: () => makePdf(S.lang),
@@ -906,7 +980,15 @@ function addLanguage() {
         value: l,
         selected: l === S.lang
     }, langLabel(S.cv, l))), h('option', {value: ''}, t('add_lang_empty')));
-    modal(t('add_lang'), h('div.stack', h('div.field', h('span', t('cv_lang')), sel), custom, h('label.field', h('span', t('add_lang_from')), from), h('p.note', t('lang_copy_hint')), msg), [
+    // automatic translation of the copy, when the models on this site cover the pair
+    const trIn = h('input', {type: 'checkbox', checked: true});
+    const trBox = h('label.check', trIn, h('span', t('add_lang_translate')));
+    const trShow = () => (trBox.hidden = !(from.value && canTranslate(from.value, picked === OTHER ? codeIn.value.trim() : picked)));
+    from.addEventListener('change', trShow);
+    codeIn.addEventListener('input', trShow);
+    sel.addEventListener('click', () => setTimeout(trShow));
+    trShow();
+    modal(t('add_lang'), h('div.stack', h('div.field', h('span', t('cv_lang')), sel), custom, h('label.field', h('span', t('add_lang_from')), from), h('p.note', t('lang_copy_hint')), trBox, msg), [
         {label: t('cancel')},
         {
             label: t('add_lang'), primary: true, run: (close) => {
@@ -920,35 +1002,23 @@ function addLanguage() {
                     if (Array.isArray(S.cv.settings.customLangs) || !S.cv.settings.customLangs) S.cv.settings.customLangs = {};
                     S.cv.settings.customLangs[l] = {name, words: {}};
                 }
-                S.cv.content[l] = from.value ? translateCopy(S.cv.content[from.value], from.value, l) : freshLang(l);
+                S.cv.content[l] = from.value ? copyLanguage(S.cv.content[from.value], from.value, l, emptyLang()) : freshLang(l);
                 S.cv.settings.langs.push(l);
                 S.lang = l;
+                endBurst();
                 close();
-                changed(true, t('h_add_lang', {l: langLabel(S.cv, l)}));
+                changed(true, t('h_add_lang', {l: langLabel(S.cv, l)}), '', {noSync: true});
                 drawLangbar();
+                if (from.value && !trBox.hidden && trIn.checked) translateUnits(Object.keys(outdated(S.cv.content[l])), l);
             }
         },
     ]);
 }
 
-/** A copy of one language for another: titles and the consent that were never changed are translated. */
-function translateCopy(src, from, to) {
-    const c = clone(src || emptyLang());
-    for (const s of c.sections) {
-        const kind = SECTION_KINDS[s.kind];
-        if (kind && kind[to] && (!s.title || s.title === kind[from])) s.title = kind[to];
-        s.id = s.id || uid();
-    }
-    if (c.footer && c.footer === CONSENT[from] && CONSENT[to]) c.footer = CONSENT[to];
-    if (from !== to && CV_WORDS[to]) {
-        const native = CV_WORDS[from]?.native;
-        for (const s of c.sections) if (s.type === 'langs') for (const i of s.items) if (i.level === native) i.level = CV_WORDS[to].native;
-    }
-    return c;
-}
-
 function freshLang(l) {
     const c = emptyLang();
+    c.outdated = {};
+    c.review = {};
     c.sections = ['experience', 'education', 'skills', 'languages'].map((k) => ({
         id: uid(),
         type: SECTION_KINDS[k].type,
@@ -965,11 +1035,478 @@ function removeLanguage(l) {
     confirmBox(t('remove_lang_confirm', {lang: langLabel(S.cv, l)}), t('delete'), () => {
         delete S.cv.content[l];
         S.cv.settings.langs = S.cv.settings.langs.filter((x) => x !== l);
+        for (const k of ['hiddenLangs', 'noPdfLangs']) S.cv.settings[k] = (S.cv.settings[k] || []).filter((x) => x !== l);
         if (S.cv.settings.defaultLang === l) S.cv.settings.defaultLang = S.cv.settings.langs[0];
         if (!S.cv.settings.langs.includes(S.lang)) S.lang = S.cv.settings.langs[0];
-        changed(true, t('h_del_lang', {l: langLabel(S.cv, l)}));
+        prune(S.cv);
+        changed(true, t('h_del_lang', {l: langLabel(S.cv, l)}), '', {noSync: true});
         drawLangbar();
     });
+}
+
+// ---------------------------------------------------------------- languages kept together
+
+/** The CV itself, also while its temporary copy is being edited (the personal dictionary lives there). */
+const mainDoc = () => (S.mode === 'draft' ? S.main : S.cv);
+
+/** True when the translation models on this site can translate between the two languages (through English too). */
+function canTranslate(from, to) {
+    const f = String(from || '').slice(0, 2);
+    const tt = String(to || '').slice(0, 2);
+    return !!f && !!tt && f !== tt && S.trFrom.has(f) && S.trTo.has(tt);
+}
+
+/** The number of parts to update or check in one language, next to its name in the language bar. */
+function langBadge(l) {
+    const c = S.cv.content[l];
+    if (!c || S.cv.settings.langs.length < 2) return null;
+    const o = Object.keys(outdated(c)).length;
+    const r = Object.keys(review(c)).length;
+    if (!o && !r) return null;
+    const title = [o && t(o === 1 ? 'sync_outdated_1' : 'sync_outdated_n', {n: o}), r && t(r === 1 ? 'sync_review_1' : 'sync_review_n', {n: r})].filter(Boolean).join(' · ');
+    return h('span.chip-badge' + (o ? '' : '.is-review'), {title, 'aria-label': title}, String(o + r));
+}
+
+/**
+ * The card at the top of the content tab: how this language stands against the others (parts to update, automatic
+ * translations to check, entries the others have) and the spell check.
+ */
+function statusCard() {
+    const langs = S.cv.settings.langs;
+    const c = S.cv.content[S.lang];
+    const rows = [];
+    if (langs.length > 1) {
+        const o = outdated(c);
+        const r = review(c);
+        const nO = Object.keys(o).length;
+        const nR = Object.keys(r).length;
+        if (nO) {
+            const sources = [...new Set(Object.values(o))].filter((l) => canTranslate(l, S.lang));
+            rows.push(h('div.sync-row.is-outdated', svg('sync'), h('span.sync-text', t(nO === 1 ? 'sync_outdated_1' : 'sync_outdated_n', {n: nO})),
+                h('div.sync-actions',
+                    sources.map((l) => h('button.btn.btn-sm.btn-primary', {
+                        type: 'button',
+                        onclick: () => translateUnits(Object.keys(o).filter((k) => o[k] === l), S.lang, l)
+                    }, svg('sparkle'), t('sync_translate_all', {lang: langLabel(S.cv, l)}))),
+                    h('button.btn.btn-sm', {type: 'button', onclick: () => nextNote('outdated')}, t('sync_next')),
+                    h('button.btn.btn-sm.btn-ghost', {
+                        type: 'button', onclick: () => confirmBox(t('sync_mark_all_confirm'), t('sync_mark_all'), () => {
+                            for (const k of Object.keys(o)) delete o[k];
+                            changed(true, t('h_mark_done'), '', {noSync: true});
+                        }, false)
+                    }, svg('check'), t('sync_mark_all')))));
+        }
+        if (nR) rows.push(h('div.sync-row.is-review', svg('sparkle'), h('span.sync-text', t(nR === 1 ? 'sync_review_1' : 'sync_review_n', {n: nR})),
+            h('div.sync-actions', h('button.btn.btn-sm', {type: 'button', onclick: () => nextNote('review')}, t('sync_next')))));
+        for (const l of langs) {
+            if (l === S.lang) continue;
+            const miss = missingIn(S.cv, l, S.lang);
+            if (!miss.length) continue;
+            rows.push(h('div.sync-row.is-missing', svg('plus'), h('span.sync-text', t('sync_missing', {lang: langLabel(S.cv, l), n: miss.length})),
+                h('div.sync-actions', h('button.btn.btn-sm', {
+                    type: 'button', onclick: () => {
+                        addMissing(S.cv, l, S.lang);
+                        changed(true, t('h_add_missing', {l: langLabel(S.cv, l)}), '', {noSync: true});
+                    }
+                }, t('sync_add_missing')))));
+        }
+        if (!rows.length) rows.push(h('div.sync-row.is-ok', svg('check'), h('span.sync-text', t('sync_all_ok'))));
+    }
+    rows.push(spellRow());
+    const keep = h('input', {type: 'checkbox', checked: S.cv.settings.sync !== false});
+    keep.addEventListener('change', () => {
+        S.cv.settings.sync = keep.checked;
+        changed(false, t(keep.checked ? 'h_sync_on' : 'h_sync_off'), '', {noSync: true});
+    });
+    R.sync = h('section.card.sync-card',
+        langs.length > 1 && h('div.card-head', h('h3', svg('lang'), t('sync_title')), h('label.switch', {title: t('sync_keep_hint')}, keep, h('span', t('sync_keep')))),
+        langs.length > 1 && h('p.note.sync-hint', t('sync_keep_hint')),
+        h('div.sync-rows', rows));
+    return R.sync;
+}
+
+/** The note on a part of this language that changed in another one, or that was translated automatically. */
+function syncNote(key) {
+    if (!R.notes || S.cv.settings.langs.length < 2) return null;
+    const c = S.cv.content[S.lang];
+    const from = outdated(c)[key];
+    const rev = review(c)[key];
+    const src = from || rev;
+    if (!src) return null;
+    const kind = from ? 'outdated' : 'review';
+    const name = langLabel(S.cv, src);
+    const srcUnit = units(S.cv.content[src]).get(key);
+    const orig = h('div.sync-orig', {hidden: true});
+    const showOrig = () => {
+        if (!orig.hidden) return (orig.hidden = true);
+        const texts = Object.values(srcUnit ? unitTexts(srcUnit) : {});
+        put(orig, h('small', flag(src), name), texts.length ? texts.map((x) => h('p', x)) : h('p', '—'));
+        orig.hidden = false;
+    };
+    const btn = (label, run, extra = {}) => h('button.btn.btn-xs' + (extra.primary ? '.btn-primary' : ''), {type: 'button', title: extra.title, onclick: run}, extra.icon && svg(extra.icon), label);
+    const actions = [btn(t('note_original'), showOrig)];
+    if (from) {
+        if (srcUnit && canTranslate(from, S.lang)) actions.push(btn(t('note_translate'), () => translateUnits([key], S.lang, from), {icon: 'sparkle', primary: true}));
+        if (srcUnit) actions.push(btn(t('note_copy'), () => {
+            const u = units(c).get(key);
+            if (!u) return;
+            setUnitTexts(S.cv, S.lang, key, Object.fromEntries(u.fields.map((f) => [f, srcUnit.obj[f] ?? ''])));
+            delete outdated(c)[key];
+            changed(true, t('h_copy_unit', {l: name}), '', {noSync: true});
+        }, {title: t('note_copy_t', {lang: name})}));
+        actions.push(btn(t('note_done'), () => {
+            delete outdated(c)[key];
+            changed(false, t('h_mark_done'), '', {noSync: true});
+        }, {icon: 'check', title: t('note_done_t')}));
+    } else {
+        actions.push(btn(t('note_checked'), () => {
+            delete review(c)[key];
+            changed(false, t('h_mark_checked'), '', {noSync: true});
+        }, {icon: 'check'}));
+    }
+    const el = h('div.sync-note.is-' + kind, {'data-kind': kind},
+        h('div.sync-note-row', svg(from ? 'sync' : 'sparkle'), h('span', t(from ? 'note_outdated' : 'note_review', {lang: name})), h('div.sync-note-actions', actions)),
+        orig);
+    R.notes.set(key, el);
+    return el;
+}
+
+/** After a change that did not redraw the form: notes that no longer apply go, the summary and the badges follow. */
+function refreshSync() {
+    if (R.langbar) drawLangbar();
+    if (S.tab !== 'content' || !R.sync?.isConnected) return;
+    const c = S.cv.content[S.lang];
+    const o = outdated(c);
+    const r = review(c);
+    for (const [key, el] of [...R.notes]) {
+        const kind = o[key] ? 'outdated' : r[key] ? 'review' : '';
+        if (kind === el.dataset.kind) continue;
+        R.notes.delete(key);
+        const fresh = kind ? syncNote(key) : null;
+        if (fresh) el.replaceWith(fresh);
+        else {
+            el.closest('.item')?.classList.remove('has-note');
+            el.remove();
+        }
+    }
+    R.sync.replaceWith(statusCard());
+}
+
+/** Opens the collapsed cards that hold an element. */
+function reveal(el) {
+    for (let card = el.closest('.collapsed'), n = 0; card && n < 10; card = el.closest('.collapsed'), n++) {
+        const btn = card.querySelector('[data-fold]');
+        if (btn) btn.click();
+        if (card.classList.contains('collapsed')) card.classList.remove('collapsed');
+    }
+}
+
+/** Scrolls to the next note of a kind below the reading position (then from the top again). */
+function nextNote(kind) {
+    const all = [...R.panel.querySelectorAll('.sync-note.is-' + kind)];
+    if (!all.length) return;
+    const top = R.panel.getBoundingClientRect().top + 120;
+    const el = all.find((x) => !x.classList.contains('flash') && x.getBoundingClientRect().top > top) || all[0];
+    reveal(el);
+    requestAnimationFrame(() => {
+        el.scrollIntoView({block: 'center', behavior: 'smooth'});
+        all.forEach((x) => x.classList.remove('flash'));
+        el.classList.add('flash');
+        setTimeout(() => el.classList.remove('flash'), 1600);
+    });
+}
+
+// ---------------------------------------------------------------- automatic translation
+
+/** Names of companies, schools and places: copied as they are, never machine-translated ("Beta Spa", "Torino"). */
+const NAME_FIELDS = ['org', 'place'];
+/** Texts long enough to translate well on their own. */
+const LONG_FIELDS = ['text', 'summary', 'value', 'footer'];
+
+/**
+ * The fields of a part to translate again: the ones that changed in the other language (when the editor saw the
+ * change), the empty ones and the ones still identical to the other language (a fresh copy). When the change is not
+ * known (marked in an earlier session) the long texts are redone and short ones already translated are kept.
+ */
+function fieldsToTranslate(u, s, known) {
+    return u.fields.filter((f) => {
+        const cur = String(u.obj[f] ?? '');
+        if (!cur.trim() || cur === String(s.obj[f] ?? '')) return true;
+        if (known) return known.has(f);
+        return u.fields.length === 1 || LONG_FIELDS.includes(f);
+    });
+}
+
+/**
+ * Translates parts of `lang` from the language they changed in (or `fromLang`), on this device. Before the first
+ * use of a pair the models are downloaded: the size is shown and confirmed first. Each translated part keeps a
+ * "check it" mark until the user says it was read again.
+ */
+async function translateUnits(keys, lang, fromLang = null) {
+    if (S.translating || !keys.length) return;
+    const c = S.cv.content[lang];
+    const groups = new Map();
+    for (const k of keys) {
+        const from = fromLang || outdated(c)[k];
+        if (!from || !S.cv.content[from]) continue;
+        if (!groups.has(from)) groups.set(from, []);
+        groups.get(from).push(k);
+    }
+    const pairs = [...groups].filter(([from]) => canTranslate(from, lang));
+    if (!pairs.length) {
+        const from = [...groups.keys()][0];
+        if (from) toast(t('tr_no_pair', {from: langLabel(S.cv, from), to: langLabel(S.cv, lang)}), {bad: true});
+        return;
+    }
+    let bytes = 0;
+    for (const [from] of pairs) bytes += await downloadSize(from, lang);
+    if (bytes > 0) {
+        // closed in any other way than "Download" (Cancel, Escape, a tap outside): nothing happens
+        const ok = await new Promise((resolve) => {
+            let go = false;
+            modal(t('tr_title'), h('div.stack',
+                h('p', t('tr_download', {from: langLabel(S.cv, pairs[0][0]), to: langLabel(S.cv, lang), mb: Math.max(1, Math.round(bytes / 1048576))})),
+                h('p.note', t('tr_download_data')), h('p.note', t('tr_engine'))), [
+                {label: t('cancel')},
+                {
+                    label: t('tr_go'), primary: true, run: (close) => {
+                        go = true;
+                        close();
+                    }
+                },
+            ], () => resolve(go));
+        });
+        if (!ok) return;
+    }
+    S.translating = true;
+    const status = h('p', t('tr_starting'));
+    const bar = h('progress', {max: 1, value: 0});
+    const closeProgress = modal(t('tr_title'), h('div.stack.tr-progress', status, bar, h('p.note', t('tr_engine'))));
+    let count = 0;
+    try {
+        for (const [from, list] of pairs) {
+            const src = units(S.cv.content[from]);
+            const now0 = units(S.cv.content[lang]);
+            const todo = new Map(); // key → the fields to redo
+            const items = [];
+            for (const k of list) {
+                const u = now0.get(k);
+                const s = src.get(k);
+                if (!u || !s) continue;
+                const fields = fieldsToTranslate(u, s, fieldsToUpdate(lang, k));
+                todo.set(k, fields);
+                for (const f of fields) if (!NAME_FIELDS.includes(f) && String(s.obj[f] ?? '').trim()) items.push({id: k + '|' + f, text: s.obj[f]});
+            }
+            const res = items.length ? await translateTexts(items, from, lang, ({phase, done, total}) => {
+                bar.max = Math.max(1, total);
+                bar.value = done;
+                status.textContent = phase === 'download'
+                    ? t('tr_downloading', {done: (done / 1048576).toFixed(1), total: (total / 1048576).toFixed(1)})
+                    : t('tr_working', {done, total});
+            }) : {};
+            const now = units(S.cv.content[lang]);
+            const marks = outdated(S.cv.content[lang]);
+            for (const k of list) {
+                const u = now.get(k);
+                const s = src.get(k);
+                // edited by hand meanwhile (the mark is gone): left as it is
+                if (!u || !s || !todo.has(k) || (marks[k] !== from && fromLang === null)) continue;
+                setUnitTexts(S.cv, lang, k, Object.fromEntries(todo.get(k).map((f) => [f, NAME_FIELDS.includes(f) ? s.obj[f] ?? '' : res[k + '|' + f] ?? ''])));
+                delete marks[k];
+                review(S.cv.content[lang])[k] = from;
+                count++;
+            }
+        }
+        closeProgress();
+        if (count) {
+            changed(true, t('h_translate', {l: langLabel(S.cv, lang)}), '', {noSync: true});
+            drawLangbar();
+            toast(t(count === 1 ? 'tr_done_1' : 'tr_done_n', {n: count}), {ms: 9000});
+        }
+    } catch (e) {
+        console.error(e);
+        closeProgress();
+        toast(t('tr_failed'), {bad: true});
+    } finally {
+        S.translating = false;
+    }
+}
+
+// ---------------------------------------------------------------- spelling
+
+const DICTS = ['de', 'es', 'fr', 'it', 'nl', 'pl', 'pt', 'ro', 'sv'];
+
+/** The dictionary (dict/<code>) for a CV language, or null when there is none. */
+function dictCode(l) {
+    const code = String(l || '').toLowerCase();
+    if (code.startsWith('en')) {
+        if (code === 'en-gb' || code === 'en-us') return code;
+        return localStorage.getItem('mc_en_variant') || (navigator.language === 'en-US' ? 'en-us' : 'en-gb');
+    }
+    return DICTS.includes(code.slice(0, 2)) ? code.slice(0, 2) : null;
+}
+
+function addToDictionary(word) {
+    const d = (mainDoc().settings.dictionary ||= []);
+    if (!d.some((x) => x.toLowerCase() === word.toLowerCase())) d.push(word);
+    scheduleSave(); // not a step of the history: undoing a text must not take words out of the dictionary
+    toast(t('h_dict_add', {w: word}), {ms: 2500});
+    if (S.tab === 'content' && R.sync?.isConnected) R.sync.replaceWith(statusCard());
+}
+
+function spellRow() {
+    const code = dictCode(S.lang);
+    R.spellText = h('span.sync-text');
+    R.spellNext = h('button.btn.btn-sm', {type: 'button', onclick: () => nextSpell()}, t('sync_next'));
+    const on = h('input', {type: 'checkbox', checked: spellEnabled()});
+    on.addEventListener('change', () => {
+        localStorage.setItem('mc_spell', on.checked ? '1' : '0');
+        setSpellEnabled(on.checked);
+        drawSpellStatus();
+    });
+    // English spelling: two buttons like the language switch at the top (a native select looks out of place here)
+    const en = S.lang.startsWith('en') && !/^en-(gb|us)$/.test(S.lang) && h('div.seg', {role: 'group', 'aria-label': t('sp_en_variant'), title: t('sp_en_variant')},
+        [['en-gb', t('sp_en_gb')], ['en-us', t('sp_en_us')]].map(([v, label]) => h('button' + (dictCode('en') === v ? '.on' : ''), {
+            type: 'button', 'aria-pressed': dictCode('en') === v ? 'true' : 'false', onclick: (e) => {
+                localStorage.setItem('mc_en_variant', v);
+                e.currentTarget.parentElement.querySelectorAll('button').forEach((b) => {
+                    b.classList.toggle('on', b === e.currentTarget);
+                    b.setAttribute('aria-pressed', b === e.currentTarget ? 'true' : 'false');
+                });
+                redrawSpell();
+            }
+        }, label)));
+    const n = (mainDoc().settings.dictionary || []).length;
+    const row = h('div.sync-row.is-spell', svg('spell'), R.spellText,
+        h('div.sync-actions',
+            code && R.spellNext,
+            en,
+            h('button.btn.btn-sm.btn-ghost', {type: 'button', onclick: dictionaryDialog}, svg('book'), t('sp_dict', {n})),
+            code && h('label.switch', {title: t('sp_on')}, on, h('span', t('sp_on')))));
+    requestAnimationFrame(drawSpellStatus);
+    return row;
+}
+
+function drawSpellStatus() {
+    if (!R.spellText?.isConnected) return;
+    const code = dictCode(S.lang);
+    const n = spellCount();
+    let text;
+    if (!code) text = t('sp_no_dict');
+    else if (!spellEnabled()) text = t('sp_off');
+    else text = n ? t(n === 1 ? 'sp_count_1' : 'sp_count_n', {n}) : t('sp_ok');
+    R.spellText.textContent = text;
+    R.spellText.parentElement.classList.toggle('has-issues', !!(code && spellEnabled() && n));
+    R.spellNext.disabled = !n || !spellEnabled();
+}
+
+function dictionaryDialog() {
+    const list = h('div.dict-list');
+    const draw = () => {
+        const d = mainDoc().settings.dictionary || [];
+        put(list, d.length ? [...d].sort((a, b) => a.localeCompare(b)).map((w) => h('span.dict-word', w, h('button', {
+            type: 'button', title: t('delete'), 'aria-label': t('delete') + ' ' + w, onclick: () => {
+                mainDoc().settings.dictionary = d.filter((x) => x !== w);
+                scheduleSave();
+                draw();
+                redrawSpell();
+                toast(t('h_dict_del', {w}), {ms: 2500});
+            }
+        }, svg('x')))) : h('p.note', t('sp_dict_empty')));
+    };
+    draw();
+    modal(t('sp_dict_title'), h('div.stack', h('p.note', t('sp_dict_hint')), list), [{
+        label: t('close'), primary: true
+    }], () => S.tab === 'content' && R.sync?.isConnected && R.sync.replaceWith(statusCard()));
+}
+
+// ---------------------------------------------------------------- the temporary copy
+
+/**
+ * A copy of the whole CV for one application (S.draft): opened in the same editor, where S.cv then holds the copy's
+ * settings, profile and content and S.main keeps the CV's own. Saved with the CV (cv.save, "draft"), never public.
+ */
+function draftDialog() {
+    const d = S.draft;
+    const nameIn = h('input', {maxlength: 60, placeholder: t('draft_name_ph'), autocomplete: 'off'});
+    const date = d ? new Date(d.createdAt).toLocaleDateString(getLang(), {day: 'numeric', month: 'long', year: 'numeric'}) : '';
+    modal(t('draft_title'), h('div.stack',
+        h('p', t('draft_body')),
+        d && h('p.note.draft-existing', svg('draft'), h('span', t('draft_existing', {name: '«' + (d.name || t('draft_title')) + '»', date}))),
+        h('label.field', h('span', t('draft_name')), nameIn)), [
+        {label: t('cancel')},
+        d && {
+            label: t('draft_continue'), primary: true, run: (close) => {
+                close();
+                enterDraft();
+            }
+        },
+        {
+            label: t('draft_new'), primary: !d, run: (close) => {
+                const name = nameIn.value.trim();
+                close();
+                if (d) confirmBox(t('draft_replace_confirm'), t('draft_new'), () => startDraft(name));
+                else startDraft(name);
+            }
+        },
+    ].filter(Boolean));
+}
+
+function startDraft(name) {
+    S.draft = {name, createdAt: new Date().toISOString(), ...clone({settings: S.cv.settings, profile: S.cv.profile, content: S.cv.content})};
+    S.draft.settings.public = false;
+    enterDraft();
+    scheduleSave(300);
+}
+
+function enterDraft() {
+    if (!S.draft || S.mode === 'draft') return;
+    S.main = {settings: S.cv.settings, profile: S.cv.profile, content: S.cv.content};
+    Object.assign(S.cv, {settings: S.draft.settings, profile: S.draft.profile, content: S.draft.content});
+    S.mode = 'draft';
+    switchedDoc();
+}
+
+/** The copy as it is now (while it is edited, its parts are in S.cv). */
+function draftNow() {
+    if (S.mode !== 'draft') return S.draft;
+    return {name: S.draft.name, createdAt: S.draft.createdAt, settings: S.cv.settings, profile: S.cv.profile, content: S.cv.content};
+}
+
+function leaveDraft(keep = true) {
+    if (S.mode !== 'draft') return;
+    S.draft = keep ? draftNow() : null;
+    Object.assign(S.cv, S.main);
+    S.main = null;
+    S.mode = 'cv';
+    switchedDoc();
+}
+
+function switchedDoc() {
+    if (!S.cv.settings.langs.includes(S.lang)) S.lang = S.cv.settings.defaultLang;
+    S.base = clone(S.cv.content);
+    endBurst();
+    drawEditor();
+    resetHistory();
+    R.panel.scrollTop = 0;
+}
+
+function deleteDraft() {
+    confirmBox(t('draft_delete_confirm'), t('draft_delete'), () => {
+        if (S.mode === 'draft') leaveDraft(false);
+        S.draft = null;
+        scheduleSave(300);
+        toast(t('draft_deleted'));
+    });
+}
+
+function draftBar() {
+    return h('div.draft-bar', {role: 'status'},
+        svg('draft'),
+        h('span.draft-text', h('b', t('draft_banner') + (S.draft?.name ? ': ' + S.draft.name : '')), h('span.hide-sm', ' — ' + t('draft_banner_b'))),
+        h('span.spacer'),
+        h('button.btn.btn-sm.btn-ghost', {type: 'button', onclick: deleteDraft, title: t('draft_delete'), 'aria-label': t('draft_delete')}, svg('trash'), h('span.hide-sm', t('draft_delete'))),
+        h('button.btn.btn-sm', {type: 'button', onclick: () => leaveDraft()}, svg('undo'), t('draft_back')));
 }
 
 // ---------------------------------------------------------------- activity history, undo and redo
@@ -1023,8 +1560,12 @@ function goToStep(pos) {
     H.pos = pos;
     H.lastKey = '';
     const d = JSON.parse(H.steps[pos].snap);
+    const dict = mainDoc().settings.dictionary;
     Object.assign(S.cv, d);
+    if (S.mode === 'cv') S.cv.settings.dictionary = dict; // the personal dictionary is not part of the history
     if (!S.cv.settings.langs.includes(S.lang)) S.lang = S.cv.settings.defaultLang;
+    S.base = clone(S.cv.content);
+    endBurst();
     dirty = true;
     setSaveState('saving');
     clearTimeout(saveTimer);
@@ -1033,6 +1574,7 @@ function goToStep(pos) {
     drawPanel();
     schedulePreview();
     drawHistoryButtons();
+    redrawSpell();
 }
 
 const undo = () => goToStep(H.pos - 1);
@@ -1270,15 +1812,33 @@ function setSaveState(state) {
 /**
  * Something changed: the preview follows at once, the server a moment later. redraw: rebuild the form too.
  * label: what the activity history shows; key: changes with the same key within 2 s are one step (typing).
+ * The change is repeated in the other languages (langsync.js) unless opts.noSync: translations, copies and other
+ * changes made for one language only.
  */
-function changed(redraw = false, label = '', key = '') {
+function changed(redraw = false, label = '', key = '', opts = {}) {
+    if (!opts.noSync && S.base) syncChange(S.cv, S.lang, S.base[S.lang]);
+    S.base = clone(S.cv.content);
     record(label || t('h_generic'), key);
     dirty = true;
     setSaveState('saving');
     clearTimeout(saveTimer);
     saveTimer = setTimeout(save, 1200);
     if (redraw) drawPanel();
+    else refreshSync();
     schedulePreview();
+}
+
+/** What is saved: the CV and its temporary copy (while the copy is edited, S.cv holds the copy). */
+function payload() {
+    const main = S.mode === 'draft' ? S.main : S.cv;
+    return {settings: main.settings, profile: main.profile, content: main.content, draft: draftNow(), base: S.cv.rev};
+}
+
+function scheduleSave(ms = 600) {
+    dirty = true;
+    setSaveState('saving');
+    clearTimeout(saveTimer);
+    saveTimer = setTimeout(save, ms);
 }
 
 async function save() {
@@ -1288,8 +1848,7 @@ async function save() {
     }
     if (S.conflict) return; // another window saved a newer version: only a reload can continue
     dirty = false;
-    const payload = {settings: S.cv.settings, profile: S.cv.profile, content: S.cv.content, base: S.cv.rev};
-    saving = api('cv.save', payload).then((d) => {
+    saving = api('cv.save', payload()).then((d) => {
         if (typeof d.rev === 'number') S.cv.rev = d.rev;
         setSaveState(dirty ? 'saving' : 'saved');
     }).catch((e) => {
@@ -1331,7 +1890,7 @@ window.addEventListener('beforeunload', (e) => {
         keepalive: true,
         credentials: 'same-origin',
         headers: {'Content-Type': 'application/json', 'X-CSRF-Token': S.csrf},
-        body: JSON.stringify({settings: S.cv.settings, profile: S.cv.profile, content: S.cv.content, base: S.cv.rev})
+        body: JSON.stringify(payload())
     });
     e.preventDefault();
 });
@@ -1472,7 +2031,9 @@ function textField(label, obj, key, opts = {}) {
     });
     if (label) el.setAttribute('aria-label', label);
     // a div, not a label: the show/hide switch next to the title is a label of its own
-    return h('div.field', opts.noLabel ? null : h('span', label, opts.extra || null), el, opts.hint ? h('small', opts.hint) : null);
+    const field = h('div.field', opts.noLabel ? null : h('span', label, opts.extra || null), el, opts.hint ? h('small', opts.hint) : null);
+    if (opts.spell !== false && (opts.area || !opts.type || opts.type === 'text')) attachSpell(el, S.lang);
+    return field;
 }
 
 function showSwitch(obj, key, what = '') {
@@ -1494,6 +2055,8 @@ function contentTab(body) {
     const c = S.cv.content[S.lang];
     const p = S.cv.profile;
     const show = S.cv.settings.show;
+    R.notes = new Map();
+    body.append(statusCard());
 
     // Personal details
     const photoBox = h('div.photo-box', S.cv.photo ? h('img', {src: S.cv.photo, alt: ''}) : svg('user'));
@@ -1549,7 +2112,7 @@ function contentTab(body) {
 
     const fields = sortable(h('div.stack.sort-list', c.fields.map((f, i) => h('div.kv-row', {'data-sort': ''},
         dragHandle(),
-        h('div.kv-inputs',
+        h('div.kv-inputs.spell-me',
             h('input', {
                 value: f.label, placeholder: t('field_label'), 'aria-label': t('field_label'), oninput: (e) => {
                     f.label = e.target.value;
@@ -1571,13 +2134,14 @@ function contentTab(body) {
         iconBtn('trash', t('delete'), () => {
             c.fields.splice(i, 1);
             changed(true, t('h_del_field'));
-        })))), 'fields', (from, to) => {
+        }), syncNote('f:' + f.id)))), 'fields', (from, to) => {
         moveTo(c.fields, from, to);
         changed(true, t('h_move_item', {s: t('custom_fields')}));
     });
+    fields.querySelectorAll('.spell-me input').forEach((el) => attachSpell(el, S.lang));
     const fieldsBox = h('div.stack', fields, h('div', h('button.btn.btn-sm', {
         type: 'button', onclick: () => {
-            c.fields.push({label: '', value: '', show: true});
+            c.fields.push({id: uid(), label: '', value: '', show: true});
             changed(true, t('h_add_field'));
         }
     }, svg('plus'), t('add_field'))));
@@ -1587,8 +2151,8 @@ function contentTab(body) {
         h('div.card-head', h('h3', t('profile'))),
         photoRow,
         h('div.grid2',
-            textField(t('first_name'), p, 'firstName', {max: 60}),
-            textField(t('last_name'), p, 'lastName', {max: 60}),
+            textField(t('first_name'), p, 'firstName', {max: 60, spell: false}),
+            textField(t('last_name'), p, 'lastName', {max: 60, spell: false}),
             textField(t('headline'), c, 'headline', {max: 120}),
             textField(t('location'), c, 'location', {max: 120, extra: showSwitch(show, 'location', t('location'))}),
             textField(t('email'), p, 'email', {type: 'email', max: 190, extra: showSwitch(show, 'email', t('email'))}),
@@ -1600,11 +2164,12 @@ function contentTab(body) {
                 extra: showSwitch(show, 'website', t('website'))
             }),
             textField(t('birth'), p, 'birthDate', {type: 'date', extra: showSwitch(show, 'birth', t('birth'))})),
+        syncNote('headline'), syncNote('location'),
         h('div.field', {style: 'margin-top:14px'}, h('span', t('links')), linksBox),
         h('div.field', {style: 'margin-top:14px'}, h('span', t('custom_fields')), h('small', t('custom_fields_hint')), fieldsBox),
         h('p.note', {style: 'margin-top:12px'}, shared, ' ', t('first_name') + ', ' + t('last_name').toLowerCase() + ', ' + t('email').toLowerCase() + ', ' + t('phone').toLowerCase() + '…')));
 
-    body.append(h('section.card', {'data-anchor': 'summary'}, h('div.card-head', h('h3', t('summary'))), textField(t('summary'), c, 'summary', {
+    body.append(h('section.card', {'data-anchor': 'summary'}, h('div.card-head', h('h3', t('summary'))), syncNote('summary'), textField(t('summary'), c, 'summary', {
         area: true,
         rows: 4,
         max: 4000,
@@ -1653,7 +2218,7 @@ function contentTab(body) {
                 c.footer = CONSENT[S.lang] || CONSENT.en;
                 changed(true, t('h_footer'));
             }
-        }, t('footer_consent'))), footer));
+        }, t('footer_consent'))), syncNote('footer'), footer));
 
     const customLang = S.cv.settings.customLangs?.[S.lang];
     if (customLang) body.append(customWordsCard(customLang));
@@ -1674,9 +2239,11 @@ function customWordsCard(lang) {
     const word = (key, label) => textField(label, lang.words, key, {
         max: 60,
         placeholder: en[key],
-        histLabel: t('custom_words')
+        histLabel: t('custom_words'),
+        spell: false
     });
     const nameField = textField(t('custom_lang_name'), lang, 'name', {
+        spell: false,
         max: 40,
         histLabel: t('custom_lang_name'),
         onInput: () => drawLangbar()
@@ -1767,6 +2334,7 @@ function secName(s) {
 
 function newItem(type) {
     if (type === 'timeline') return {
+        id: uid(),
         title: '',
         org: '',
         place: '',
@@ -1778,9 +2346,9 @@ function newItem(type) {
         eqf: 0,
         grade: ''
     };
-    if (type === 'skills') return {name: '', level: 0};
-    if (type === 'langs') return {name: '', level: ''};
-    return {title: '', subtitle: '', date: '', url: '', text: ''};
+    if (type === 'skills') return {id: uid(), name: '', level: 0};
+    if (type === 'langs') return {id: uid(), name: '', level: ''};
+    return {id: uid(), title: '', subtitle: '', date: '', url: '', text: ''};
 }
 
 /** One section: drag handle, title, collapse, show/hide, delete; then its entries (also draggable). */
@@ -1809,6 +2377,7 @@ function sectionCard(c, s, idx) {
     const fold = iconBtn(S.collapsed.has(colKey) ? 'unfold' : 'fold', t('fold'), () => {
         S.collapsed.has(colKey) ? S.collapsed.delete(colKey) : S.collapsed.add(colKey);
         card.classList.toggle('collapsed');
+        if (!card.classList.contains('collapsed')) requestAnimationFrame(redrawSpell); // the underlines of fields that were hidden
         put(fold, svg(card.classList.contains('collapsed') ? 'unfold' : 'fold'));
         fold.setAttribute('aria-expanded', card.classList.contains('collapsed') ? 'false' : 'true');
     });
@@ -1820,7 +2389,9 @@ function sectionCard(c, s, idx) {
             c.sections.splice(idx, 1);
             changed(true, t('h_del_section', {s: name}));
         }))));
-    const body = h('div.sec-body');
+    fold.dataset.fold = '';
+    attachSpell(titleIn, S.lang);
+    const body = h('div.sec-body', syncNote('s:' + s.id));
     card.append(body);
     if (s.type === 'text') {
         body.append(textField(name, s, 'text', {area: true, rows: 4, max: 4000, noLabel: true}));
@@ -1848,7 +2419,7 @@ function sectionCard(c, s, idx) {
             if (dots && (mode === 'level' || mode === 'none')) dots.style.visibility = 'hidden';
             return h('div.tag-row' + (s.type === 'langs' ? '.lang-row' : ''), {'data-sort': ''},
                 dragHandle(),
-                h('input', {
+                h('input.spell-me', {
                     value: it.name,
                     placeholder: s.type === 'skills' ? t('t_skill') : t('t_lang'),
                     'aria-label': s.type === 'skills' ? t('t_skill') : t('t_lang'),
@@ -1875,8 +2446,9 @@ function sectionCard(c, s, idx) {
                 iconBtn('trash', t('delete'), () => {
                     s.items.splice(i, 1);
                     changed(true, t('h_del_item', {s: name}));
-                }));
+                }), syncNote('i:' + it.id));
         }));
+        items.querySelectorAll('input.spell-me').forEach((el) => attachSpell(el, S.lang));
     } else {
         items = h('div.items.sort-list', s.items.map((it, i) => itemCard(s, it, i)));
     }
@@ -1947,13 +2519,16 @@ function itemCard(s, it, i) {
     const key = 'item:' + objKey(it);
     const label = () => (s.type === 'timeline' ? [it.title, it.org].filter(Boolean).join(' · ') : it.title) || '…';
     const lab = h('b', label());
-    const card = h('div.item' + (S.collapsed.has(key) ? '.collapsed' : '') + (it.show === false ? '.is-hidden' : ''), {'data-sort': ''});
+    const note = syncNote('i:' + it.id);
+    const card = h('div.item' + (S.collapsed.has(key) ? '.collapsed' : '') + (it.show === false ? '.is-hidden' : '') + (note ? '.has-note' : ''), {'data-sort': ''});
     const toggle = () => {
         S.collapsed.has(key) ? S.collapsed.delete(key) : S.collapsed.add(key);
         card.classList.toggle('collapsed');
         put(fold, svg(card.classList.contains('collapsed') ? 'unfold' : 'fold'));
+        if (!card.classList.contains('collapsed')) requestAnimationFrame(redrawSpell);
     };
     const fold = iconBtn(S.collapsed.has(key) ? 'unfold' : 'fold', t('fold'), toggle);
+    fold.dataset.fold = '';
     lab.addEventListener('click', toggle);
     // one entry can be hidden from the CV and kept in the editor (as a whole section can)
     const eye = iconBtn(it.show !== false ? 'eye' : 'eyeOff', it.show !== false ? t('show_on_cv') : t('item_hidden'), () => {
@@ -1964,10 +2539,11 @@ function itemCard(s, it, i) {
         s.items.splice(i, 1);
         changed(true, t('h_del_item', {s: name}));
     })));
+    if (note) card.append(note);
     const relabel = () => (lab.textContent = label());
     const f = (lbl, k, opts = {}) => textField(lbl, it, k, {...opts, histLabel: name, histKey: key});
     if (s.type === 'timeline') {
-        const endField = f(t('t_end'), 'end', {max: 20, placeholder: t('date_hint')});
+        const endField = f(t('t_end'), 'end', {max: 20, placeholder: t('date_hint'), spell: false});
         endField.querySelector('input').disabled = !!it.current;
         const cur = h('label.check', {style: 'font-size:13px'}, h('input', {
             type: 'checkbox', checked: !!it.current, onchange: (e) => {
@@ -1984,11 +2560,12 @@ function itemCard(s, it, i) {
                 max: 120,
                 onInput: relabel
             }), f(t('t_place'), 'place', {max: 80})),
-            h('div.grid2', f(t('t_start'), 'start', {max: 20, placeholder: t('date_hint')}), endField),
+            h('div.grid2', f(t('t_start'), 'start', {max: 20, placeholder: t('date_hint'), spell: false}), endField),
             cur,
             isEdu && h('div.grid2', eqfSelect(it, name), f(t('t_grade'), 'grade', {
                 max: 40,
-                placeholder: t('t_grade_hint')
+                placeholder: t('t_grade_hint'),
+                spell: false
             })),
             f(t('t_text'), 'text', {area: true, rows: 3, max: 3000, hint: t('t_text_hint')}),
             !isEdu && s.kind !== 'experience' && f(t('t_link'), 'url', {
@@ -2002,7 +2579,7 @@ function itemCard(s, it, i) {
                 max: 160,
                 onInput: relabel
             }), f(t('t_subtitle'), 'subtitle', {max: 160})),
-            h('div.grid2', f(t('t_date'), 'date', {max: 40}), f(t('t_url'), 'url', {
+            h('div.grid2', f(t('t_date'), 'date', {max: 40, spell: false}), f(t('t_url'), 'url', {
                 type: 'url',
                 max: 300,
                 placeholder: 'https://'
@@ -2155,6 +2732,11 @@ function publicUrl() {
 
 function shareTab(body) {
     const st = S.cv.settings;
+    if (S.mode === 'draft') {
+        body.append(h('section.card', h('div.card-head', h('h3', t('pdf'))), h('p.note', {style: 'margin-bottom:12px'}, t('draft_no_share')),
+            h('div.pdf-list', st.langs.map((l) => h('button.btn', {type: 'button', onclick: () => makePdf(l)}, svg('download'), flag(l), langLabel(S.cv, l))))));
+        return;
+    }
     const url = publicUrl();
     const pub = h('input', {type: 'checkbox', checked: st.public});
     pub.addEventListener('change', () => {
@@ -2183,16 +2765,7 @@ function shareTab(body) {
             }, svg('ext'))),
         h('div.stack',
             usernameEditor(),
-            h('div.field', h('span', t('share_default_lang')), langPicker(st.langs, st.defaultLang, (l) => {
-                st.defaultLang = l;
-                changed(false, t('h_settings'));
-            })),
-            h('label.check', h('input', {
-                type: 'checkbox', checked: st.allowPdf, onchange: (e) => {
-                    st.allowPdf = e.target.checked;
-                    changed(false, t('h_settings'));
-                }
-            }), h('span', t('share_allow_pdf'))),
+            publicLangsEditor(),
             h('p.note', t('share_views', {n: S.cv.views || 0}) + ' · ' + t('share_note')))));
 
     body.append(h('section.card', h('div.card-head', h('h3', t('pdf'))),
@@ -2202,6 +2775,54 @@ function shareTab(body) {
         }, svg('download'), flag(l), langLabel(S.cv, l))))));
 
     body.append(accountCard());
+}
+
+/**
+ * Which languages the public page shows and in which of them visitors can download the PDF. The settings keep the
+ * languages left out (hiddenLangs, noPdfLangs), so a language added later is shown like the others. At least one
+ * language stays shown; the language shown first is chosen among the shown ones.
+ */
+function publicLangsEditor() {
+    const st = S.cv.settings;
+    st.hiddenLangs ||= [];
+    st.noPdfLangs ||= [];
+    const box = h('div.stack');
+    const toggle = (key, l, on) => {
+        st[key] = on ? st[key].filter((x) => x !== l) : [...st[key], l];
+        const shown = st.langs.filter((x) => !st.hiddenLangs.includes(x));
+        if (!shown.includes(st.defaultLang)) st.defaultLang = shown[0];
+        changed(false, t('h_settings'));
+        draw();
+    };
+    const draw = () => {
+        const shown = st.langs.filter((l) => !st.hiddenLangs.includes(l));
+        put(box,
+            h('div.field', h('span', t('share_langs')),
+                h('div.pub-langs', {role: 'table', 'aria-label': t('share_langs')},
+                    h('div.pub-langs-row.pub-langs-head', {role: 'row'}, h('span', {role: 'columnheader'}, t('t_lang')),
+                        h('span', {role: 'columnheader'}, t('share_lang_shown')), h('span', {role: 'columnheader'}, t('share_lang_pdf'))),
+                    st.langs.map((l) => {
+                        const visible = shown.includes(l);
+                        const last = visible && shown.length === 1;
+                        const name = langLabel(S.cv, l);
+                        return h('div.pub-langs-row', {role: 'row'},
+                            h('span.pub-langs-name', {role: 'cell'}, flag(l), name),
+                            h('span', {role: 'cell'}, h('input', {
+                                type: 'checkbox', checked: visible, disabled: last, title: last ? t('share_lang_last') : null,
+                                'aria-label': t('share_lang_shown') + ' — ' + name, onchange: (e) => toggle('hiddenLangs', l, e.target.checked)
+                            })),
+                            h('span', {role: 'cell'}, h('input', {
+                                type: 'checkbox', checked: visible && !st.noPdfLangs.includes(l), disabled: !visible,
+                                'aria-label': t('share_lang_pdf') + ' — ' + name, onchange: (e) => toggle('noPdfLangs', l, e.target.checked)
+                            })));
+                    }))),
+            shown.length > 1 && h('div.field', h('span', t('share_default_lang')), langPicker(shown, st.defaultLang, (l) => {
+                st.defaultLang = l;
+                changed(false, t('h_settings'));
+            })));
+    };
+    draw();
+    return box;
 }
 
 function usernameEditor() {
@@ -2321,14 +2942,15 @@ function importDialog() {
             const res = await importPdf(file, lang);
             const before = clone({profile: S.cv.profile, content: S.cv.content[lang]});
             applyImport(res, lang);
+            prune(S.cv);
             close();
-            changed(true, t('h_import'));
+            changed(true, t('h_import'), '', {noSync: true}); // the other languages are not touched: "Add them here" brings the new parts
             toast(t('import_done', {n: res.stats.sections}), {
                 ms: 12000, action: {
                     label: t('import_undo'), run: () => {
                         S.cv.profile = before.profile;
                         S.cv.content[lang] = before.content;
-                        changed(true, t('import_undo') + ': ' + t('h_import'));
+                        changed(true, t('import_undo') + ': ' + t('h_import'), '', {noSync: true});
                     }
                 }
             });
@@ -2353,7 +2975,7 @@ function applyImport(res, lang) {
     if (res.content.headline) c.headline = res.content.headline;
     if (res.content.summary) c.summary = res.content.summary;
     if (res.content.footer) c.footer = res.content.footer;
-    if (res.content.sections.length) c.sections = res.content.sections.map((s) => ({...s, id: uid()}));
+    if (res.content.sections.length) c.sections = res.content.sections.map((s) => ({...s, id: uid(), items: (s.items || []).map((it) => ({...it, id: uid()}))}));
 }
 
 boot();

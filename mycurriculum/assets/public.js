@@ -1,6 +1,6 @@
 /**
  * MyCurriculum — the public page of a CV: the CV drawn as a web page, a language menu (a custom drop-down that
- * works with mouse, touch and keyboard) and, when the owner allows it, the PDF of the language on screen.
+ * works with mouse, touch and keyboard) and, in the languages where the owner allows it, the PDF of the language on screen.
  * The data is the public copy embedded by lib/public-page.php: the same things the PDF shows, nothing more.
  */
 
@@ -23,7 +23,7 @@ const GLOBE = '<circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c2.5 2.6 3.8
 const flag = (l) => (flagSrc(l) ? `<img class="flag" src="${flagSrc(l)}" alt="" width="20" height="15">` : `<span class="flag flag-globe">${SVG(GLOBE)}</span>`);
 
 function brand() {
-    return `<a class="brand" href="./"><img src="icons/favicon.svg" alt=""><span><b>My</b>Curriculum</span></a>`;
+    return `<a class="brand" href="./"><img src="icons/favicon.svg" alt=""><span><b>My</b><u>Curriculum</u></span></a>`;
 }
 
 function foot() {
@@ -48,7 +48,7 @@ function draw() {
                 <ul class="lang-list" role="listbox" tabindex="-1" hidden>
                     ${langs.map((l) => `<li role="option" data-lang="${l}" aria-selected="${l === lang}" lang="${l}">${flag(l)}<span>${esc(langLabel(cv, l))}</span>${SVG(CHECK).replace('class="ico"', 'class="ico tick"')}</li>`).join('')}
                 </ul></div>` : ''}
-            ${cv.settings.allowPdf ? `<button class="btn btn-primary pdf-btn" type="button">${SVG(DL)}<span class="hide-sm">${esc(t('pdf'))}</span></button>` : ''}
+            ${(cv.settings.pdfLangs || []).includes(lang) ? `<button class="btn btn-primary pdf-btn" type="button">${SVG(DL)}<span class="hide-sm">${esc(t('pdf'))}</span></button>` : ''}
         </header>
         <main class="pub-main">
             ${preview ? `<div class="pub-banner">${esc(t('preview_private'))}</div>` : ''}

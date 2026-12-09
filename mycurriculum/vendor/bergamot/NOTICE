@@ -1,0 +1,8 @@
+Bergamot translator — @browsermt/bergamot-translator 0.4.9 (npm), the engine of Firefox Translations.
+Source: https://github.com/browsermt/bergamot-translator
+
+These files are subject to the terms of the Mozilla Public License, v. 2.0.
+A copy of the MPL is available at https://mozilla.org/MPL/2.0/.
+
+The translation models in ../../models/ (not in git, fetched by tools/fetch-models.php) are Mozilla's Firefox
+Translations models (https://github.com/mozilla/firefox-translations-models), also MPL-2.0.
