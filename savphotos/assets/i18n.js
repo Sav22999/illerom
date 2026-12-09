@@ -175,6 +175,12 @@ const T = {
   albums_photos_trashed: ['{n} albums deleted, {p} photos moved to the trash of SavDrive', '{n} album eliminati, {p} foto spostate nel cestino di SavDrive'],
   delete_albums_t: ['The albums are deleted; their photos stay in SavPhotos and SavDrive.', 'Gli album vengono eliminati; le loro foto restano in SavPhotos e in SavDrive.'],
   albums_deleted_n: ['{n} albums deleted', '{n} album eliminati'],
+  // undo and «Recent actions» (../../assets/savoffice/undo.js): the words of the actions that have no message of their own
+  h_album_new: ['Album “{name}” created', 'Album «{name}» creato'],
+  h_album_new_n: ['Album “{name}” created with {n}', 'Album «{name}» creato con {n}'],
+  h_renamed: ['Album “{from}” renamed “{name}”', 'Album «{from}» rinominato «{name}»'],
+  h_link_on: ['Link of “{name}” turned on', 'Link di «{name}» attivato'],
+  h_link_off: ['Link of “{name}” turned off', 'Link di «{name}» disattivato'],
   share_manage: ['Link to share', 'Link di condivisione'],
   share: ['Share', 'Condividi'],
   shared: ['Shared', 'Condiviso'],

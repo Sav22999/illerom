@@ -228,6 +228,12 @@ function boards_shared_with(int $uid): array
     return array_map(fn($b) => out_board_card($b) + ['shared' => true, 'role' => $b['role'] === 'viewer' ? 'viewer' : 'editor', 'owner' => $b['owner_name']], $rows);
 }
 
+/** The boards this account starred (its own or shared with it): their ids (bid) as keys. */
+function starred_boards(int $uid): array
+{
+    return array_fill_keys(q('SELECT b.bid FROM ' . t('wb_stars') . ' s JOIN ' . t('wb_boards') . ' b ON b.id = s.board_id WHERE s.user_id = ?', [$uid])->fetchAll(PDO::FETCH_COLUMN), true);
+}
+
 /** A board for the list of the home: no items. */
 function out_board_card(array $b): array
 {

@@ -1,7 +1,13 @@
 /** The version of SavBooks (in the footer) and what changed in each one (the page #/changelog). Newest first. */
-export const VERSION = '1.1.6';
+export const VERSION = '1.1.7';
 
 export const CHANGES = [
+  {
+    v: '1.1.7', date: '2026-12-09', items: [
+      ['Undo on the list of books: moving to the trash, restoring, renaming, moving to a folder, starring, making a copy, using as a template, creating, renaming or deleting a folder can be taken back with «Undo» in the message or with ⌘/Ctrl+Z. «Recent actions» (the clock at the top of the list) shows what was done in this visit, each with its own «Undo»; what is deleted forever is listed too, but cannot be undone', 'Annulla nell’elenco dei libri: spostare nel cestino, ripristinare, rinominare, spostare in una cartella, mettere tra i preferiti, creare una copia, usare come modello, creare, rinominare o eliminare una cartella si possono annullare con «Annulla» nel messaggio o con ⌘/Ctrl+Z. «Azioni recenti» (l’orologio in cima all’elenco) mostra cosa hai fatto in questa visita, ognuna con il suo «Annulla»; anche ciò che è eliminato per sempre è elencato, ma non si può annullare'],
+      ['Sharing: removing a person or a single-use link asks first; a person removed can be put back with «Undo», with the same permission and without a new email. A book already shared says «Manage sharing» in its menu and in the title of the window', 'Condivisione: togliere una persona o un link monouso chiede prima conferma; una persona tolta si può rimettere con «Annulla», con lo stesso permesso e senza una nuova email. Un libro già condiviso dice «Gestisci la condivisione» nel suo menu e nel titolo della finestra'],
+    ],
+  },
   {
     v: '1.1.6', date: '2026-12-02', items: [
       ['SavBooks without an account: «Use it without an account» on the first page opens a new book or a file of your device (EPUB, Word, .savboo…). As a guest nothing is saved, not even in this browser: you download the book before closing the page. A discreet bar invites to create a free account, and what needs one (sharing, comments, versions, SavDrive) says so; signing in from there brings the open book into your account', 'SavBooks senza account: «Usalo senza account» nella prima pagina apre un nuovo libro o un file del dispositivo (EPUB, Word, .savboo…). Come ospite niente viene salvato, nemmeno in questo browser: scarichi il libro prima di chiudere la pagina. Una barra discreta invita a creare un account gratuito, e ciò che ne ha bisogno (condivisione, commenti, versioni, SavDrive) lo dice; accedendo da lì il libro aperto viene portato nel tuo account'],

@@ -228,9 +228,11 @@ function share_role($v): string
 
 function out_share(array $d): array
 {
-    $st = db()->prepare('SELECT s.id, s.email, s.role, s.user_id, u.name FROM ' . t('shares') . ' s LEFT JOIN ' . t('users') . ' u ON u.id = s.user_id WHERE s.doc_id = ? ORDER BY s.id');
+    $st = db()->prepare('SELECT s.id, s.email, s.role, s.write_until, s.user_id, u.name FROM ' . t('shares') . ' s LEFT JOIN ' . t('users') . ' u ON u.id = s.user_id WHERE s.doc_id = ? ORDER BY s.id');
     $st->execute([$d['id']]);
-    $people = array_map(fn($p) => ['id' => (int)$p['id'], 'email' => $p['email'], 'name' => $p['name'], 'role' => $p['role'], 'pending' => $p['user_id'] === null], $st->fetchAll());
+    // until: the end of the writing (only for who can write); ended: it is past, they now only read
+    $people = array_map(fn($p) => ['id' => (int)$p['id'], 'email' => $p['email'], 'name' => $p['name'], 'role' => $p['role'], 'pending' => $p['user_id'] === null,
+        'until' => $p['role'] === 'editor' ? iso($p['write_until']) : null, 'ended' => write_role((string)$p['role'], $p['write_until']) !== $p['role']], $st->fetchAll());
     $o = user_row((int)$d['owner_id']);
     $st = db()->prepare('SELECT i.id, i.role, i.label, i.expires_at, i.used_at, u.name FROM ' . t('invites') . ' i LEFT JOIN ' . t('users') . ' u ON u.id = i.used_by WHERE i.doc_id = ? ORDER BY i.id DESC LIMIT 50');
     $st->execute([$d['id']]);
@@ -688,6 +690,7 @@ switch ($r) {
         $email = mb_strtolower(s($b, 'email', 190));
         valid_email($email);
         $role = share_role($b['role'] ?? '');
+        $until = $role === 'editor' ? clean_until($b['until'] ?? '') : null;
         if ($email === mb_strtolower((string)$u['email'])) fail('share_self', 422);
         $st = db()->prepare('SELECT COUNT(*) FROM ' . t('shares') . ' WHERE doc_id = ?');
         $st->execute([$d['id']]);
@@ -699,8 +702,8 @@ switch ($r) {
         $st = db()->prepare('SELECT 1 FROM ' . t('shares') . ' WHERE doc_id = ? AND email = ?');
         $st->execute([$d['id'], $email]);
         $new = !$st->fetchColumn();
-        db()->prepare('INSERT INTO ' . t('shares') . ' (doc_id, user_id, email, role, created_at) VALUES (?,?,?,?,?) ON DUPLICATE KEY UPDATE role = VALUES(role), user_id = COALESCE(user_id, VALUES(user_id))')
-            ->execute([$d['id'], $row ? $row['id'] : null, $email, $role, now_utc()]);
+        db()->prepare('INSERT INTO ' . t('shares') . ' (doc_id, user_id, email, role, write_until, created_at) VALUES (?,?,?,?,?,?) ON DUPLICATE KEY UPDATE role = VALUES(role), write_until = VALUES(write_until), user_id = COALESCE(user_id, VALUES(user_id))')
+            ->execute([$d['id'], $row ? $row['id'] : null, $email, $role, $until, now_utc()]);
         // who already has an account may have asked not to be told by email (settings)
         if ($new && !empty($b['notify']) && !($row && (prefs_of((int)$row['id'])['mailShare'] ?? true) === false)) {
             $lang = $row ? (string)$row['ui_lang'] : (string)$u['ui_lang'];
@@ -714,7 +717,15 @@ switch ($r) {
     case 'share.role':
         $u = writer();
         [$d] = require_doc($u, pid(), 'owner');
-        db()->prepare('UPDATE ' . t('shares') . ' SET role = ? WHERE id = ? AND doc_id = ?')->execute([share_role(body()['role'] ?? ''), (int)(body()['id'] ?? 0), $d['id']]);
+        // another permission: an end of the writing set before no longer holds
+        db()->prepare('UPDATE ' . t('shares') . ' SET role = ?, write_until = NULL WHERE id = ? AND doc_id = ?')->execute([share_role(body()['role'] ?? ''), (int)(body()['id'] ?? 0), $d['id']]);
+        send_json(out_share($d));
+
+    case 'share.until':
+        // Writing for a time: the end of the writing of a person who can write ('' = no end)
+        $u = writer();
+        [$d] = require_doc($u, pid(), 'owner');
+        db()->prepare('UPDATE ' . t('shares') . ' SET write_until = ? WHERE id = ? AND doc_id = ? AND role = \'editor\'')->execute([clean_until(body()['until'] ?? ''), (int)(body()['id'] ?? 0), $d['id']]);
         send_json(out_share($d));
 
     case 'share.remove':
@@ -763,7 +774,7 @@ switch ($r) {
             $have->execute([$i['doc_id'], $u['email']]);
             $old = $have->fetchColumn();
             if (!$old || role_rank($i['role']) > role_rank((string)$old))
-                db()->prepare('INSERT INTO ' . t('shares') . ' (doc_id, user_id, email, role, created_at) VALUES (?,?,?,?,?) ON DUPLICATE KEY UPDATE role = VALUES(role), user_id = VALUES(user_id)')->execute([$i['doc_id'], $u['id'], $u['email'], $i['role'], now_utc()]);
+                db()->prepare('INSERT INTO ' . t('shares') . ' (doc_id, user_id, email, role, created_at) VALUES (?,?,?,?,?) ON DUPLICATE KEY UPDATE role = VALUES(role), write_until = NULL, user_id = VALUES(user_id)')->execute([$i['doc_id'], $u['id'], $u['email'], $i['role'], now_utc()]);
             db()->prepare('UPDATE ' . t('invites') . ' SET used_by = ?, used_at = ? WHERE id = ?')->execute([$u['id'], now_utc(), $i['id']]);
         }
         db()->commit();

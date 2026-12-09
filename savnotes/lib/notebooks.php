@@ -334,6 +334,12 @@ function notebooks_of(int $uid): array
     return q('SELECT id, nid, title, settings, n_sheets, bytes, version, tags, trashed_at, opened_at, created_at, updated_at FROM ' . t('nb_notebooks') . ' WHERE user_id = ? ORDER BY updated_at DESC', [$uid])->fetchAll();
 }
 
+/** The notebooks this account starred: their ids (of the table) as keys. */
+function starred_notebooks(int $uid): array
+{
+    return array_fill_keys(array_map('intval', q('SELECT notebook_id FROM ' . t('nb_stars') . ' WHERE user_id = ?', [$uid])->fetchAll(PDO::FETCH_COLUMN)), true);
+}
+
 function create_notebook(array $u, string $title, array $settings, array $sheets, array $tags = []): array
 {
     if ((int)q('SELECT COUNT(*) FROM ' . t('nb_notebooks') . ' WHERE user_id = ?', [$u['id']])->fetchColumn() >= MAX_NOTEBOOKS) fail('too_many', 422);

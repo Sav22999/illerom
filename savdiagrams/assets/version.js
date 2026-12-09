@@ -1,7 +1,12 @@
 /** The version of SavDiagrams (in the footer) and what changed in each one (the page #/changelog). Newest first. */
-export const VERSION = '1.1.4';
+export const VERSION = '1.2.0';
 
 export const CHANGES = [
+  {
+    v: '1.2.0', date: '2026-12-08', items: [
+      ['Starred: press the star of a diagram in the home to find it in «Starred», in the side menu (on phones in the bar at the bottom), as in SavDocuments and SavPresentations. The star is yours: the diagram does not change', 'Preferiti: premi la stella di un diagramma nella home per ritrovarlo in «Preferiti», nel menu a lato (sui telefoni nella barra in basso), come in SavDocuments e SavPresentations. La stella è tua: il diagramma non cambia'],
+    ],
+  },
   {
     v: '1.1.4', date: '2026-12-02', items: [
       ['SavDiagrams without an account: «Use it without an account» on the first page opens a new diagram (from a template too) or a file of your device (.savdia, .drawio, .savwhi). Nothing is saved (not on the server, not in the browser): download it before closing the page. A discreet bar invites to create a free account, and signing in or signing up from there brings the open diagram into the account', 'SavDiagrams senza account: «Usalo senza account» nella prima pagina apre un nuovo diagramma (anche da un modello) o un file del dispositivo (.savdia, .drawio, .savwhi). Niente viene salvato (né sul server né nel browser): scaricalo prima di chiudere la pagina. Una barra discreta invita a creare un account gratuito, e accedendo o registrandosi da lì il diagramma aperto viene portato nell’account'],

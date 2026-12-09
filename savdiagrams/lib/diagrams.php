@@ -225,6 +225,12 @@ function diagrams_of(int $uid): array
     return q('SELECT id, did, title, settings, thumb, n_items, bytes, version, trashed_at, opened_at, created_at, updated_at FROM ' . t('dg_diagrams') . ' WHERE user_id = ? ORDER BY updated_at DESC', [$uid])->fetchAll();
 }
 
+/** The diagrams this account starred: their ids (of the table) as keys. */
+function starred_diagrams(int $uid): array
+{
+    return array_fill_keys(array_map('intval', q('SELECT diagram_id FROM ' . t('dg_stars') . ' WHERE user_id = ?', [$uid])->fetchAll(PDO::FETCH_COLUMN)), true);
+}
+
 function create_diagram(array $u, string $title, array $settings, array $items, string $thumb = ''): array
 {
     if ((int)q('SELECT COUNT(*) FROM ' . t('dg_diagrams') . ' WHERE user_id = ?', [$u['id']])->fetchColumn() >= MAX_DIAGRAMS) fail('too_many', 422);

@@ -15,6 +15,7 @@ import { chartData, chartSVG } from './chart.js';
 import { Sync } from './sync.js';
 import { can } from './actions.js';
 import { reportDialog, shareDialog } from './share.js';
+import { shareLabel } from '../../assets/savoffice/levels.js';
 import { commands, prefs, ownShortcuts, setPrefs, userMenu } from './account.js';
 import { SIG, desc } from './sigs.js';
 
@@ -54,6 +55,13 @@ export async function openSheet(root, pid, opt = {}) {
   const base = !data.doc.review && !data.doc.deleted && (isLocal || !!S.user);
   const editable = (W.editable = base && book.sheets.some((s) => can(roleOf(s), 'editor')));
   const sheetOk = (s) => base && can(roleOf(s), 'editor');
+  // a sheet can go after "after" ('' = first): anywhere for who edits the workbook, next to an own sheet for who edits only
+  // some (before, after or between two of them); skip: the sheet being moved (as in lib/clean.php)
+  const canPlace = (after, skip) => {
+    if (isOwner || (base && can(data.doc.role, 'editor'))) return true;
+    const list = book.sheets.filter((x) => x.id !== skip), i = after === '' ? -1 : list.findIndex((x) => x.id === after);
+    return [list[i], list[i + 1]].some((x) => x && sheetOk(x));
+  };
   // a protected range covers its cells, or (out) every cell of the sheet but its own
   const boxes = new WeakMap();
   const box = (x) => { if (!boxes.has(x)) boxes.set(x, parseRange(x.r)); return boxes.get(x); };
@@ -76,7 +84,10 @@ export async function openSheet(root, pid, opt = {}) {
   const title = h('sav-input.dtitle', { value: data.doc.title, maxlength: 160, readonly: !editable, size: 'sm', 'aria-label': t('rename_doc'), spellcheck: 'false' });
   const status = h('span.status', { role: 'status' }), people = h('div.people');
   const undoB = iconBtn('undo-2', t('undo'), () => undo(), { kbd: 'Mod+Z', size: 'md' }), redoB = iconBtn('redo-2', t('redo'), () => undo(true), { kbd: 'Mod+Shift+Z', size: 'md' });
-  const shareB = !isLocal && data.doc.role === 'owner' ? btn(h('span.lbl', t('share')), { icon: 'user-plus', label: t('share'), variant: 'primary', appearance: 'soft', onclick: () => shareDialog(W) }) : isLocal && S.user?.verified ? btn(h('span.lbl', t('save_account')), { icon: 'cloud-upload', label: t('save_account'), variant: 'primary', appearance: 'soft', onclick: () => toAccount() }) : isGuest ? btn(h('span.lbl', t('save_account')), { icon: 'cloud-upload', label: t('save_account'), variant: 'primary', appearance: 'soft', onclick: () => needAccount(t('save_account')) }) : null;
+  // «Share», or «Manage sharing» once it is shared with somebody (people, anyone with the link); the dialog tells the changes
+  W.shared = (data.doc.people || 0) + (data.doc.visibility === 'link' ? 1 : 0);
+  const shareB = !isLocal && data.doc.role === 'owner' ? btn(h('span.lbl', shareLabel(W.shared)), { icon: 'user-plus', label: shareLabel(W.shared), variant: 'primary', appearance: 'soft', onclick: () => shareDialog(W) }) : isLocal && S.user?.verified ? btn(h('span.lbl', t('save_account')), { icon: 'cloud-upload', label: t('save_account'), variant: 'primary', appearance: 'soft', onclick: () => toAccount() }) : isGuest ? btn(h('span.lbl', t('save_account')), { icon: 'cloud-upload', label: t('save_account'), variant: 'primary', appearance: 'soft', onclick: () => needAccount(t('save_account')) }) : null;
+  W.onShare = (n) => { W.shared = n; if (!shareB || isLocal) return; const l = shareLabel(n); shareB.setAttribute('label', l); const s = shareB.querySelector('.lbl'); if (s) s.textContent = l; };
   const downB = iconBtn('download', t('download'), () => downloadDialog(), { size: 'md' });
   const menuB = drop(h('sav-button', { icon: 'ellipsis-vertical', appearance: 'ghost', variant: 'neutral', square: true, label: t('more') }), () => moreItems(), { placement: 'bottom-end', label: data.doc.title });
   const fmt = h('div.fmt', { role: 'toolbar', 'aria-label': t('format_tab') });
@@ -398,8 +409,9 @@ export async function openSheet(root, pid, opt = {}) {
         const p = { ...op.p };
         delete p.perm; delete p.protect;
         if (Object.keys(p).length) out.push({ ...op, p });
-      } else if (op.t === 'addsheet') { if (can(data.doc.role, 'editor')) out.push({ ...op, sheet: { ...op.sheet, perm: {}, protect: [] } }); else blocked = true; }
-      else if (op.t === 'delsheet' || op.t === 'movsheet') { if (s && sheetOk(s) && (op.t === 'movsheet' || !s.protect.length)) out.push(op); else blocked = true; }
+      } else if (op.t === 'addsheet') { if (canPlace(op.after, op.id)) out.push({ ...op, sheet: { ...op.sheet, perm: {}, protect: [], ...(isOwner || can(data.doc.role, 'editor') ? {} : { my: 'editor', ruled: true, named: true }) } }); else blocked = true; }
+      else if (op.t === 'delsheet') { if (s && sheetOk(s) && !s.protect.length && (isOwner || !s.ruled || s.named)) out.push(op); else blocked = true; }
+      else if (op.t === 'movsheet') { if (s && sheetOk(s) && canPlace(op.after, op.id)) out.push(op); else blocked = true; }
       else if (op.t === 'settings' || op.t === 'title') { if (can(data.doc.role, 'editor')) out.push(op); else blocked = true; }
       else out.push(op);
     }
@@ -1510,6 +1522,7 @@ export async function openSheet(root, pid, opt = {}) {
     change(renameOps(book, s.id, clean));
   }
   async function delSheet(s) {
+    if (!isOwner && (!sheetOk(s) || s.protect.length || (s.ruled && !s.named))) { toast(t('sheet_ro'), 'warning'); return; }
     if (!(await confirm(t('delete_sheet'), t('delete_sheet_t', { name: s.name }), t('delete')))) return;
     if (s === sh) switchTo(book.sheets.find((x) => x !== s && !x.hidden)?.id || book.sheets.find((x) => x !== s).id, true);
     change([{ t: 'delsheet', id: s.id }]);
@@ -1846,7 +1859,7 @@ export async function openSheet(root, pid, opt = {}) {
       E ? ['paint-bucket', t('cond_format'), () => cfDialog()] : null, E ? ['list-collapse', t('dv_dropdown'), () => dvDialog('list')] : null, E ? ['square-check', t('dv_check'), () => dvDialog('check')] : null, E ? ['list-checks', t('validation'), () => dvDialog()] : null, ['square-function', t('g_title'), () => guide()], ['square-function', t('functions'), () => functionDialog()],
       W.canComment && can(data.doc.role, 'commenter') ? ['message-square', t('c_add'), () => startComment(), 'Mod+Alt+M'] : null, W.canComment ? ['sticky-note', t('n_add'), () => startComment(true)] : null,
       isOwner && !isLocal ? ['lock', t('protect_cells'), () => protectDialog(sh)] : null, editable ? ['plus', t('add_sheet'), () => addSheet(), 'Shift+F11'] : null, window.SavOffice?.bars ? ['settings-2', window.SavOffice.bars.menuLabel(), () => toolbarDialog()] : null]],
-    [t('more'), [shareB ? ['user-plus', t('share'), () => shareB.click()] : null, lim.noDownload ? null : ['download', t('download'), () => downloadDialog()], ...moreItems().filter(Array.isArray).filter((x) => x[0] !== 'download' && x[2]).map(([ic, l, fn, o]) => [ic, l, fn, o?.kbd])]],
+    [t('more'), [shareB ? ['user-plus', shareLabel(W.shared), () => shareB.click()] : null, lim.noDownload ? null : ['download', t('download'), () => downloadDialog()], ...moreItems().filter(Array.isArray).filter((x) => x[0] !== 'download' && x[2]).map(([ic, l, fn, o]) => [ic, l, fn, o?.kbd])]],
     [t('sheets'), book.sheets.filter((s) => !s.hidden && s !== sh).map((s) => ['sheet', s.name, () => switchTo(s.id)])]);
   }
   function moreItems() {

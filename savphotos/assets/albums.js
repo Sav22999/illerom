@@ -9,6 +9,20 @@ import { API, LIVE_WAIT, S, api, liveBatch, thumbFor } from './store.js';
 import { brand, commands, credit, frame, go, langButton, toDrive, userMenu } from './account.js';
 import { makeGrid } from './grid.js';
 import { openViewer } from './viewer.js';
+import { did, historyDialog, HISTORY_ICON, undoText } from '../../assets/savoffice/undo.js';
+
+/** After an undo: the page on screen reads its photos and albums again (the viewer closes first: its list is the page's). */
+export const again = () => { document.querySelector('sav-dialog.pv')?.close?.(); dispatchEvent(new CustomEvent('savphotos-changed', { detail: { undo: true } })); };
+/** An album made just now, in «Recent actions»: undone by deleting it (its photos stay). */
+const didMade = (label, a) => did(label, async () => { await api('photos.album.delete', { id: a.id }); again(); }, { icon: 'album' });
+/**
+ * Photos added to an album: the message, and in «Recent actions» undone by taking them out again; only when all of them
+ * were new to the album (which ones were in it already is not known), otherwise listed as not to be undone.
+ */
+export function didAdd(a, ids, added) {
+  if (!added) return toast(t('already_in', { name: a.name }), 'neutral');
+  did(t('added_n', { n: added, name: a.name }), added === ids.length ? async () => { await api('photos.album.remove', { id: a.id, ids }); again(); } : null, { icon: 'image-plus' });
+}
 
 /** One small picture of an album, filled when it arrives (the shape of a photo meanwhile). */
 const pic = (x) => {
@@ -43,6 +57,7 @@ export async function newAlbum() {
   const name = await ask(t('new_album'), t('album_name'), '', t('create'));
   if (!name) return;
   const r = await api('photos.album.create', { name });
+  didMade(t('h_album_new', { name: r.album.name }), r.album);
   go('#/pick/' + r.album.id);
 }
 
@@ -53,7 +68,8 @@ export async function renameAlbum(album) {
   const name = await ask(t('rename'), t('album_name'), album.name);
   if (!name || name === album.name) return null;
   const a = (await api('photos.album.rename', { id: album.id, name })).album;
-  toast(t('album_renamed'), 'success');
+  const was = album.name;
+  did(t('h_renamed', { from: was, name: a.name }), async () => { await api('photos.album.rename', { id: album.id, name: was }); again(); }, { icon: 'pencil' });
   return a;
 }
 /**
@@ -72,7 +88,8 @@ export function deleteAlbums(albums) {
         const withPhotos = choice.value === 'trash';
         let trashed = 0;
         for (const a of albums) trashed += (await api('photos.album.delete', { id: a.id, photos: withPhotos })).trashed || 0;
-        toast(withPhotos ? (one ? t('album_photos_trashed', { p: trashed }) : t('albums_photos_trashed', { n: albums.length, p: trashed })) : one ? t('album_deleted') : t('albums_deleted_n', { n: albums.length }), 'success');
+        // no route brings an album back: listed in «Recent actions» as not to be undone
+        did(withPhotos ? (one ? t('album_photos_trashed', { p: trashed }) : t('albums_photos_trashed', { n: albums.length, p: trashed })) : one ? t('album_deleted') : t('albums_deleted_n', { n: albums.length }), null, { icon: 'trash-2' });
         if (trashed) { dispatchEvent(new Event('savphotos-changed')); import('./library.js').then((m) => m.refreshSpace()).catch(() => {}); }
         gone = true;
       } }],
@@ -140,7 +157,7 @@ export async function albumList(root) {
         iconBtn('trash-2', t('delete_album'), () => deleteChosen())));
       return;
     }
-    put(head, h('h1', t('albums')), h('span.grow'), btn(h('span.lbl', t('new_album')), { icon: 'plus', size: 'sm', label: t('new_album'), onclick: newAlbum }));
+    put(head, h('h1', t('albums')), h('span.grow'), iconBtn(HISTORY_ICON, undoText('history'), () => historyDialog()), btn(h('span.lbl', t('new_album')), { icon: 'plus', size: 'sm', label: t('new_album'), onclick: newAlbum }));
   }
   /** the cards and the header as the choice is now */
   function sync() {
@@ -231,7 +248,13 @@ export async function albumList(root) {
   };
   addEventListener('savphotos-album', onAlbum);
   addEventListener('savphotos-photo', onPhoto);
-  const onEnd = () => { if (waiting) now(); }; // the upload ended: what is still waiting shows now
+  // the upload ended: what is still waiting shows now; after an undo, the albums again
+  const onEnd = async (e) => {
+    if (!e.detail?.undo) { if (waiting) now(); return; }
+    try { list = (await api('photos.albums')).albums; } catch { return; }
+    for (const id of sel) if (!list.some((a) => a.id === id)) sel.delete(id);
+    draw();
+  };
   addEventListener('savphotos-changed', onEnd);
 
   drawHead();
@@ -250,7 +273,7 @@ export async function addToAlbum(ids, after) {
     const v = name.value.trim();
     if (!v) { name.focus?.(); return; }
     const r = await api('photos.album.create', { name: v, ids });
-    toast(t('added_n', { n: ids.length, name: r.album.name }), 'success');
+    didMade(t('h_album_new_n', { n: r.added ?? ids.length, name: r.album.name }), r.album);
     d.hide(); after?.();
   } }))], actions: [{ label: t('cancel') }] });
   try { albums = (await api('photos.albums')).albums; } catch (e) { fail(e); }
@@ -260,7 +283,7 @@ export async function addToAlbum(ids, after) {
     b.disabled = true;
     try {
       const r = await api('photos.album.add', { id: a.id, ids });
-      toast(r.added ? t('added_n', { n: r.added, name: a.name }) : t('already_in', { name: a.name }), r.added ? 'success' : 'neutral');
+      didAdd(a, ids, r.added);
       d.hide(); after?.();
     } catch (x) { fail(x); b.disabled = false; }
   } }, h('span.acov', cover(a, 'sm')), h('span.grow', h('b', a.name), h('small.muted', countText(a))), icon('plus'))) : h('p.muted.small', t('no_albums_yet')));
@@ -273,7 +296,12 @@ export function shareAlbum(album, done) {
   const draw = () => {
     const sw = h('sav-switch', { checked: album.shared || null }, t('share_on'));
     sw.addEventListener('change', async () => {
-      try { album = (await api('photos.album.share', { id: album.id, on: sw.checked })).album; done?.(album); draw(); } catch (e) { fail(e); sw.checked = !sw.checked; }
+      try {
+        const on = sw.checked;
+        album = (await api('photos.album.share', { id: album.id, on })).album; done?.(album); draw();
+        // turned off, the link cannot come back (a new one is made): not to be undone
+        did(t(on ? 'h_link_on' : 'h_link_off', { name: album.name }), on ? async () => { album = (await api('photos.album.share', { id: album.id, on: false })).album; if (body.isConnected) { done?.(album); draw(); } again(); } : null, { icon: 'link' });
+      } catch (e) { fail(e); sw.checked = !sw.checked; }
     });
     put(body, h('p.muted', t('share_t')), sw, album.shared ? h('div.prow.linkrow', h('sav-input', { value: url(), readonly: true, size: 'sm', class: 'grow', 'aria-label': t('link') }), btn(t('copy'), { icon: 'copy', size: 'sm', onclick: () => copyText(url(), t('link_copied')) })) : null,
       album.shared ? h('p.muted.small', t('share_note')) : null);

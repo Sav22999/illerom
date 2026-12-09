@@ -139,6 +139,7 @@ const T = {
 
   // home
   new_notebook: ['New notebook', 'Nuovo quaderno'], my_notebooks: ['My notebooks', 'I miei quaderni'], search_notebooks: ['Search notebooks', 'Cerca quaderni'], trash: ['Trash', 'Cestino'],
+  starred: ['Starred', 'Preferiti'], empty_starred: ['Nothing starred yet', 'Ancora nessun preferito'], empty_starred_t: ['Press the star of a notebook to find it here.', 'Premi la stella di un quaderno per ritrovarlo qui.'],
   new_l: ['New', 'Nuovo'], all_templates: ['All templates', 'Tutti i modelli'], recent: ['Recent', 'Recenti'],
   start_with: ['Start a notebook', 'Inizia un quaderno'], open_file: ['Open a file', 'Apri un file'], opened_file: ['Notebook opened from the file', 'Quaderno aperto dal file'], more_choices: ['More choices', 'Altre scelte'],
   none_yet: ['No notebooks yet', 'Ancora nessun quaderno'], none_yet_t: ['Pick a paper above and start writing.', 'Scegli una carta qui sopra e inizia a scrivere.'],
@@ -150,6 +151,11 @@ const T = {
   tag_name: ['Name of the tag', 'Nome del tag'], rename_tag: ['Rename the tag', 'Rinomina il tag'], delete_tag: ['Delete the tag', 'Elimina il tag'],
   delete_tag_t: ['The notebooks stay, without this tag.', 'I quaderni restano, senza questo tag.'], empty_tag: ['No notebook with this tag', 'Nessun quaderno con questo tag'],
   rename: ['Rename', 'Rinomina'], duplicate: ['Duplicate', 'Duplica'], to_trash: ['Move to the trash', 'Sposta nel cestino'], trashed: ['Moved to the trash', 'Spostato nel cestino'], restored: ['Notebook restored', 'Quaderno ripristinato'],
+  // «Recent actions» of the home (../../assets/savoffice/undo.js)
+  h_trashed: ['«{name}» moved to the trash', '«{name}» spostato nel cestino'], h_restored: ['«{name}» restored', '«{name}» ripristinato'], h_deleted: ['«{name}» deleted for ever', '«{name}» eliminato per sempre'],
+  h_renamed: ['«{from}» renamed «{name}»', '«{from}» rinominato «{name}»'], h_copied: ['Copy made: «{name}»', 'Copia creata: «{name}»'], h_emptied: ['Trash emptied', 'Cestino svuotato'],
+  h_star: ['«{name}» added to Starred', '«{name}» aggiunto ai Preferiti'], h_unstar: ['«{name}» taken out of Starred', '«{name}» tolto dai Preferiti'],
+  h_tags: ['Tags of «{name}» changed', 'Tag di «{name}» modificati'], h_tag_renamed: ['Tag #{from} renamed #{name}', 'Tag #{from} rinominato #{name}'], h_tag_deleted: ['Tag #{name} deleted', 'Tag #{name} eliminato'],
   title_l: ['Title', 'Titolo'], untitled: ['Untitled notebook', 'Quaderno senza titolo'], sheets_n: ['{n} sheets', '{n} fogli'], sheets_1: ['1 sheet', '1 foglio'], changed_w: ['changed {w}', 'modificato {w}'],
   as_list: ['Show as a list', 'Mostra come elenco'], as_grid: ['Show as covers', 'Mostra come copertine'], sort_updated: ['Last changed', 'Ultima modifica'], sort_title: ['By title', 'Per titolo'], sort_opened: ['Last opened', 'Ultima apertura'],
   t_lines: ['Lines', 'Righe'], t_grid: ['Squares', 'Quadretti'], t_ruled: ['Ruled, margin', 'Righe con margine'], t_dots: ['Dots', 'Puntini'], t_blank: ['Blank', 'Bianco'], t_cornell: ['Cornell notes', 'Appunti Cornell'], t_iso: ['Isometric', 'Isometrico'], t_cream: ['Cream lines', 'Righe crema'], t_staff: ['Music staff', 'Pentagramma'], t_mm: ['Graph paper', 'Carta millimetrata'], t_hex: ['Hexagons', 'Esagoni'], t_tab: ['Guitar tab', 'Tablatura'], t_dark: ['Dark', 'Scuro'],

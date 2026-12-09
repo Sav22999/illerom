@@ -116,7 +116,9 @@ export async function admin(root, tab) {
       const who = rep.owner ? h('span', h('b', rep.owner.name), ' ', h('small.muted', rep.owner.email), ' ', rep.owner.blocked ? badge('danger', t('a_r_blocked')) : null) : h('small.muted', t('a_r_owner_gone'));
       const content = rep.gone ? h('p.muted.small', icon('link-2-off'), ' ', t('a_r_content_gone'))
         : rep.kind === 'share'
-          ? h('div.rfile', h('span', `${rep.file.name} · ${bytes(rep.file.size)}`), viewBtn(rep))
+          ? rep.file.folder // a folder link: no single file, its page (while the link still works) shows what is inside
+            ? h('div.rfile', h('span', rep.file.name), badge('neutral', t('a_r_folder')), rep.file.token ? btn(t('a_r_open_link'), { size: 'sm', icon: 'external', appearance: 'outline', onclick: () => window.open('#/s/' + rep.file.token, '_blank', 'noopener') }) : null)
+            : h('div.rfile', h('span', `${rep.file.name} · ${bytes(rep.file.size)}`), viewBtn(rep))
           : h('div.stack', (rep.temp.items || []).map((it) => h('div.rfile', h('span', `${it.name} · ${bytes(it.size)}`), it.folder ? badge('neutral', t('a_r_folder')) : viewBtn(rep, it.id))));
       return h('sav-card.rcard', { appearance: 'outlined' }, h('div.stack',
         h('div.rhead', catBadge(rep.reason), badge('neutral', t('a_r_kind_' + rep.kind)), statusBadge(rep), h('span.grow'), h('small.muted', when(rep.created))),

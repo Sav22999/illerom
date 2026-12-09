@@ -87,6 +87,7 @@ function schema_statements(string $p): array
             `user_id` INT UNSIGNED NULL,
             `email` VARCHAR(190) NOT NULL,
             `role` ENUM('viewer','commenter','editor') NOT NULL DEFAULT 'viewer',
+            `write_until` DATETIME NULL,
             `created_at` DATETIME NOT NULL,
             UNIQUE KEY `uq_doc_email` (`doc_id`, `email`),
             KEY `ix_user` (`user_id`),
@@ -186,5 +187,7 @@ function install_schema(PDO $pdo, string $prefix): void
     suite_reset_app($pdo, $prefix);
     suite_install($pdo, (string)(credentials()['name'] ?? ''));
     foreach (schema_statements($prefix) as $sql) $pdo->exec($sql);
+    // writing for a time: after write_until an editor can only read (lib/docs.php, write_role)
+    if (!$pdo->query("SHOW COLUMNS FROM `{$prefix}shares` LIKE 'write_until'")->fetch()) $pdo->exec("ALTER TABLE `{$prefix}shares` ADD COLUMN `write_until` DATETIME NULL AFTER `role`");
     $pdo->prepare("INSERT INTO `{$prefix}meta` (k, v) VALUES ('schema_version', ?) ON DUPLICATE KEY UPDATE v = VALUES(v)")->execute([(string)SCHEMA_VERSION]);
 }

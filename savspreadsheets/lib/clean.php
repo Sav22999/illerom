@@ -492,9 +492,24 @@ function apply_ops(array &$doc, string &$title, array $ops, ?array $who = null):
     $done = [];
     $refused = [];
     $reload = false;
-    $role = fn(string $sid) => $owner ? 'owner' : sheet_role($doc['sheets'][$pos[$sid]], $docRole, $u);
+    // by reference: sheets added or moved earlier in the same batch count
+    $role = function (string $sid) use (&$doc, &$pos, $owner, $docRole, $u): string {
+        return $owner ? 'owner' : (isset($pos[$sid]) ? sheet_role($doc['sheets'][$pos[$sid]], $docRole, $u) : 'none');
+    };
     $editsSheet = fn(string $sid) => role_rank($role($sid)) >= role_rank('editor');
     $editsBook = role_rank($docRole) >= role_rank('editor');
+    $email = $u ? mb_strtolower((string)$u['email']) : '';
+    // the sheets right before and right after a place of the list (an index), among the ones this person sees
+    $around = function (int $at) use (&$doc, $role): array {
+        $before = $after = null;
+        foreach ($doc['sheets'] as $i => $s) {
+            if ($role($s['id']) === 'none') continue;
+            if ($i < $at) $before = $s['id'];
+            elseif ($after === null) $after = $s['id'];
+        }
+        return [$before, $after];
+    };
+    $edits = fn(?string $sid) => $sid !== null && $editsSheet($sid);
     // a whole batch with a shift that is not allowed is refused: the formulas rewritten after it would land in the wrong place
     foreach ($ops as $op) {
         if (!$owner && is_array($op) && ($op['t'] ?? '') === 'shift' && isset($pos[$op['s'] ?? '']) && (!$editsSheet($op['s']) || locked_ranges($doc['sheets'][$pos[$op['s']]], $u))) return [[], [['t' => 'reload']]];
@@ -544,27 +559,52 @@ function apply_ops(array &$doc, string &$title, array $ops, ?array $who = null):
             $done[] = ['t' => 'sheet', 'id' => $sid, 'p' => $p];
         } elseif ($type === 'addsheet') {
             if (!valid_block_id($sid) || isset($pos[$sid]) || count($doc['sheets']) >= MAX_SHEETS) continue;
-            if (!$owner && !$editsBook) { $reload = true; continue; }
+            $at = $after === '' ? 0 : (isset($pos[$after]) ? $pos[$after] + 1 : count($doc['sheets']));
+            // who edits only some sheets can add one next to one of theirs (before, after or between two)
+            [$prev, $next] = $around($at);
+            if (!$owner && !$editsBook && !$edits($prev) && !$edits($next)) { $reload = true; continue; }
             $src = is_array($op['sheet'] ?? null) ? $op['sheet'] : [];
             if (!$owner) unset($src['perm'], $src['protect']);
             $sh = clean_sheet(['id' => $sid] + $src, count($doc['sheets']) + 1);
-            $at = $after === '' ? 0 : (isset($pos[$after]) ? $pos[$after] + 1 : count($doc['sheets']));
+            // its rules: next to a sheet of who edits only some, the ones of that sheet; inside a group of sheets with the same
+            // rules, those. Who made it can always edit it.
+            if (!(array)$sh['perm']) {
+                $from = fn(?string $x) => $x !== null && isset($pos[$x]) ? (array)($doc['sheets'][$pos[$x]]['perm'] ?? []) : [];
+                if (!$owner && !$editsBook) $perm = $from($edits($prev) ? $prev : $next);
+                else $perm = $prev !== null && $next !== null ? array_intersect_assoc($from($prev), $from($next)) : [];
+                if ($perm && !$owner) $perm[$email] = 'editor';
+                elseif (!$owner && !$editsBook) $perm = [$email => 'editor'];
+                $sh['perm'] = $perm;
+            }
             array_splice($doc['sheets'], $at, 0, [$sh]);
             $reindex();
             $done[] = ['t' => 'addsheet', 'id' => $sid, 'after' => $at === 0 ? '' : $doc['sheets'][$at - 1]['id'], 'sheet' => $sh];
         } elseif ($type === 'delsheet') {
             if (count($doc['sheets']) < 2) continue;
             $sh = $doc['sheets'][$pos[$sid]];
-            if (!$owner && (!$editsSheet($sid) || (array)($sh['perm'] ?? []) || ($sh['protect'] ?? []))) { $reload = true; continue; }
+            // a sheet with rules can be deleted only by who the rules name as its editor (e.g. who made it next to theirs)
+            $perm = (array)($sh['perm'] ?? []);
+            if (!$owner && (!$editsSheet($sid) || ($perm && ($perm[$email] ?? '') !== 'editor') || ($sh['protect'] ?? []))) { $reload = true; continue; }
             array_splice($doc['sheets'], $pos[$sid], 1);
             $reindex();
             $done[] = ['t' => 'delsheet', 'id' => $sid];
         } elseif ($type === 'movsheet') {
             if ($after === $sid) continue;
             if (!$owner && !$editsSheet($sid)) { $reload = true; continue; }
-            $b = array_splice($doc['sheets'], $pos[$sid], 1);
+            $orig = $pos[$sid];
+            $b = array_splice($doc['sheets'], $orig, 1);
             $reindex();
             $at = $after === '' ? 0 : (isset($pos[$after]) ? $pos[$after] + 1 : count($doc['sheets']));
+            // who edits only some sheets moves them only next to another of theirs
+            if (!$owner && !$editsBook) {
+                [$prev, $next] = $around($at);
+                if (!$edits($prev) && !$edits($next)) {
+                    array_splice($doc['sheets'], $orig, 0, $b); // back where it was
+                    $reindex();
+                    $reload = true;
+                    continue;
+                }
+            }
             array_splice($doc['sheets'], $at, 0, $b);
             $reindex();
             $done[] = ['t' => 'movsheet', 'id' => $sid, 'after' => $at === 0 ? '' : $doc['sheets'][$at - 1]['id']];

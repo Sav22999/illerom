@@ -5,7 +5,7 @@
  * Accounts:     the ones of SavSchedules (same users, same session): auth.config, auth.me, auth.register, auth.login
  *               (and the routes of ../identity/identity.php), auth.resend, auth.verify, auth.logout, auth.password, auth.forgot,
  *               auth.reset, auth.profile, auth.export, auth.delete
- * Notebooks:    nb.init, nb.prefs, nb.get, nb.create, nb.save, nb.duplicate, nb.trash, nb.restore, nb.delete, nb.empty_trash,
+ * Notebooks:    nb.init, nb.prefs, nb.get, nb.create, nb.save, nb.duplicate, nb.star, nb.trash, nb.restore, nb.delete, nb.empty_trash,
  *               nb.tags (the tags of some notebooks), nb.tags.rename, nb.tags.delete (a tag in every notebook)
  *
  * Every POST of a signed-in user needs the X-CSRF-Token header (given at sign-in).
@@ -327,7 +327,8 @@ switch ($r) {
         // Everything the home needs: the settings and the notebooks (without their sheets)
         $u = reader();
         $p = profile($u);
-        send_json(['ok' => true, 'prefs' => (object)profile_prefs($p), 'notebooks' => array_map('out_notebook_card', notebooks_of($u['id'])), 'trashDays' => TRASH_DAYS]);
+        $stars = starred_notebooks((int)$u['id']);
+        send_json(['ok' => true, 'prefs' => (object)profile_prefs($p), 'notebooks' => array_map(fn($b) => out_notebook_card($b) + ['starred' => isset($stars[(int)$b['id']])], notebooks_of($u['id'])), 'trashDays' => TRASH_DAYS]);
 
     case 'nb.prefs':
         // Settings of the notebooks (tools, colours, sizes, theme, home view…): read only by the app
@@ -398,6 +399,16 @@ switch ($r) {
         $title = s($b, 'title', 160) ?: mb_substr((ui_lang($b) === 'it' ? 'Copia di ' : 'Copy of ') . $src['title'], 0, 160);
         $nb = create_notebook($u, $title, json_decode((string)$src['settings'], true) ?: [], json_decode((string)$src['sheets'], true) ?: [], tags_of($src['tags']));
         send_json(['ok' => true, 'notebook' => out_notebook_card($nb)]);
+
+    case 'nb.star':
+        // {id, on}: the star of a notebook, for this account (as in SavDocuments). Not a change of the notebook: it keeps its
+        // place in the home and its version
+        $u = writer();
+        $b = body();
+        $row = own_notebook($u, $b['id'] ?? '');
+        if (!empty($b['on'])) q('INSERT IGNORE INTO ' . t('nb_stars') . ' (user_id, notebook_id, created_at) VALUES (?,?,?)', [$u['id'], $row['id'], now_utc()]);
+        else q('DELETE FROM ' . t('nb_stars') . ' WHERE user_id = ? AND notebook_id = ?', [$u['id'], $row['id']]);
+        send_json(['ok' => true]);
 
     case 'nb.trash':
     case 'nb.restore':

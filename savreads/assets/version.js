@@ -1,7 +1,12 @@
 /** The version of SavReads (in the footer) and what changed in each one (the page #/changelog). Newest first. */
-export const VERSION = '1.1.4';
+export const VERSION = '1.1.5';
 
 export const CHANGES = [
+  {
+    v: '1.1.5', date: '2026-12-09', items: [
+      ['The head of the list (and the selection bar) stays at the top while you scroll, with a light shadow, as in SavDrive and SavPhotos', 'La testata dell’elenco (e la barra della selezione) resta in alto mentre scorri, con una leggera ombra, come in SavDrive e SavPhotos'],
+    ],
+  },
   {
     v: '1.1.4', date: '2026-11-28', items: [
       ['“More” and the other action sheets are now the action sheet of SavComponents: drag its handle down to close it, the place shown marked with a tick', '«Altro» e gli altri fogli di azioni sono ora il foglio di azioni di SavComponents: trascina la maniglia in giù per chiuderlo, la sezione mostrata segnata con una spunta'],

@@ -1,6 +1,13 @@
 /** The version of SavPhotos (in the footer) and what changed in each one (the page #/changelog). Newest first. */
-export const VERSION = '1.1.4';
+export const VERSION = '1.1.5';
 export const CHANGES = [
+  {
+    v: '1.1.5', date: '2026-12-09', items: [
+      ['Undo: what you just did (photos moved to the trash, added to an album or taken out of it, favourites, an album made or renamed, its cover or its link) can be taken back with «Undo» in the message or with ⌘/Ctrl+Z; «Recent actions», in the head of the page, lists the last ones, each to undo on its own', 'Annulla: quello che hai appena fatto (foto spostate nel cestino, aggiunte a un album o tolte, preferiti, un album creato o rinominato, la sua copertina o il suo link) si può annullare con «Annulla» nel messaggio o con ⌘/Ctrl+Z; «Azioni recenti», nella testata della pagina, elenca le ultime, ognuna da annullare da sola'],
+      ['While you scroll, the head of the page (and the selection bar) gets a light shadow, to show that the list passes under it; at the top, none', 'Mentre scorri, la testata della pagina (e la barra della selezione) ha una leggera ombra, per far vedere che l’elenco ci passa sotto; in cima, nessuna'],
+      ['The head of the page (title, sort, view) stays at the top while you scroll, as the selection bar already did', 'La testata della pagina (titolo, ordinamento, vista) resta in alto mentre scorri, come già faceva la barra della selezione'],
+    ],
+  },
   {
     v: '1.1.4', date: '2026-11-28', items: [
       ['“More” and the other action sheets are now the action sheet of SavComponents: drag its handle down to close it, the place shown marked with a tick', '«Altro» e gli altri fogli di azioni sono ora il foglio di azioni di SavComponents: trascina la maniglia in giù per chiuderlo, la sezione mostrata segnata con una spunta'],

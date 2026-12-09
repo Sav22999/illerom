@@ -11,7 +11,7 @@
  *               upload.chunk (the piece is the body), upload.cancel
  * People:       people.get, people.set (levels by folder, inherited below, with exceptions: lib/access.php), drive.list?in=withme
  * Comments:     comment.list, comment.add, comment.delete
- * Shared links: pub.info, pub.get (anyone with the link, files only)
+ * Shared links: pub.info, pub.get, pub.thumbs, pub.zip (anyone with the link: a file, or a folder to browse read-only)
  * Temporary:    temp.create, temp.finish, temp.list, temp.extend, temp.revoke (the owner; files uploaded for a link: upload.start
  *               with temp), tmp.info, tmp.unlock, tmp.get, tmp.zip (anyone with the link: lib/temp.php)
  * Master admin: master.overview, master.settings, master.users, master.activate, master.quota, master.delete
@@ -139,50 +139,67 @@ if ($r === 'folder.zip') {
         exit;
     }
     $owner = (int)$f['user_id'];
-    $roles = $role === 'owner' ? null : tree_roles($u, $owner);
-    $ids = implode(',', subtree_ids($owner, (int)$f['id']));
-    $st = db()->prepare('SELECT id, parent_id, kind, name, size, bkey, updated_at FROM ' . t('nodes') . " WHERE user_id = ? AND id IN ($ids) AND trashed_at IS NULL");
-    $st->execute([$owner]);
-    $rows = [];
-    foreach ($st->fetchAll() as $n) $rows[(int)$n['id']] = $n;
-    // the path of a file inside the folder: the names of the folders between them
-    $path = function (array $n) use (&$rows, $f): string {
-        $parts = [$n['name']];
-        for ($p = (int)$n['parent_id'], $i = 0; $p && $p !== (int)$f['id'] && isset($rows[$p]) && $i <= MAX_DEPTH; $p = (int)$rows[$p]['parent_id'], $i++) array_unshift($parts, $rows[$p]['name']);
-        return implode('/', $parts);
-    };
-    $entries = [];
-    foreach ($rows as $id => $n) {
-        if ($n['kind'] !== 'file' || !$n['bkey'] || ($roles !== null && level($roles[$id] ?? null) < level('read'))) continue;
-        $entries[] = ['name' => $path($n), 'path' => blob_path($owner, (string)$n['bkey']), 'size' => (int)$n['size'], 'time' => $n['updated_at']];
-    }
-    usort($entries, fn($a, $b) => strcmp($a['name'], $b['name']));
+    $entries = folder_zip_entries($owner, $f, $role === 'owner' ? null : tree_roles($u, $owner));
     $err = zip_check($entries);
     if (!empty($_GET['check'])) send_json($err ? ['ok' => false, 'error' => $err] : ['ok' => true, 'files' => count($entries), 'bytes' => array_sum(array_column($entries, 'size'))], $err ? 422 : 200);
     if ($err) fail($err, 422);
     zip_send(clean_name($f['name']) . '.zip', $entries);
 }
 
-// A file shared with a link: anyone who has the link
-if ($r === 'pub.get') {
-    $tok = (string)($_GET['t'] ?? '');
-    $n = null;
-    if (preg_match('/^[a-f0-9]{32}$/', $tok)) {
-        $st = db()->prepare('SELECT n.*, u.activated, u.status ustatus FROM ' . t('nodes') . ' n JOIN ' . t('users') . " u ON u.id = n.user_id WHERE n.share_token = ? AND n.trashed_at IS NULL AND n.kind = 'file'");
-        $st->execute([$tok]);
-        $n = $st->fetch() ?: null;
-    }
-    if (!$n || $n['ustatus'] !== 'active' || !$n['activated']) {
+// A file shared with a link (pub.get), or what is inside a folder shared with a link: one of its files (pub.get?id=), the
+// small pictures of its images (pub.thumbs?ids=, as file.thumbs), the folder or one of the folders inside it as a ZIP
+// (pub.zip?in=, &check=1 as folder.zip). Anyone who has the link; turning the link off (or trashing it) stops it at once.
+if ($r === 'pub.get' || $r === 'pub.thumbs' || $r === 'pub.zip') {
+    $root = pub_node((string)($_GET['t'] ?? ''));
+    $json = $r === 'pub.thumbs' || ($r === 'pub.zip' && !empty($_GET['check']));
+    if (!$root || ($r !== 'pub.get' && $root['kind'] !== 'folder')) {
+        if ($json) fail('not_found', 404);
         http_response_code(404);
         exit;
     }
     // a scheduled release ("embargo"): the content stays locked until the server clock says it is time (never the visitor's)
-    $rel = share_release($n);
+    $rel = share_release($root);
     if ($rel['configured'] && !$rel['open']) {
+        if ($json) fail('locked', 403);
         http_response_code(403);
         exit;
     }
-    stream_file(blob_path((int)$n['user_id'], (string)$n['bkey']), (string)$n['name'], (string)$n['mime'], !empty($_GET['inline']));
+    if ($r === 'pub.get') {
+        $n = $root['kind'] === 'file' ? $root : (!empty($_GET['id']) ? pub_inside($root, (string)$_GET['id'], 'file') : null);
+        if (!$n || !$n['bkey']) {
+            http_response_code(404);
+            exit;
+        }
+        stream_file(blob_path((int)$n['user_id'], (string)$n['bkey']), (string)$n['name'], (string)$n['mime'], !empty($_GET['inline']));
+    }
+    if ($r === 'pub.thumbs') {
+        $ids = array_values(array_unique(array_filter(explode(',', (string)($_GET['ids'] ?? '')), fn($x) => preg_match('/^[A-Za-z0-9]{16}$/', $x))));
+        if (!$ids || count($ids) > 40) fail('bad_request', 422);
+        $out = [];
+        $later = [];
+        $t0 = microtime(true);
+        foreach ($ids as $id) {
+            $n = pub_inside($root, $id, 'file');
+            if (!$n || !$n['bkey'] || !str_starts_with((string)$n['mime'], 'image/')) { $out[$id] = null; continue; }
+            if (!is_file(blob_path((int)$n['user_id'], (string)$n['bkey']) . '.t.jpg') && microtime(true) - $t0 > 3) { $later[] = $id; continue; }
+            $path = thumb_path($n);
+            $out[$id] = $path ? base64_encode((string)file_get_contents($path)) : null;
+        }
+        header('Cache-Control: private, no-store');
+        send_json(['ok' => true, 'thumbs' => (object)$out, 'later' => $later]);
+    }
+    require_once __DIR__ . '/../lib/zipstream.php';
+    $f = pub_inside($root, (string)($_GET['in'] ?? ''), 'folder');
+    if (!$f) {
+        if ($json) fail('not_found', 404);
+        http_response_code(404);
+        exit;
+    }
+    $entries = folder_zip_entries((int)$root['user_id'], $f);
+    $err = zip_check($entries);
+    if (!empty($_GET['check'])) send_json($err ? ['ok' => false, 'error' => $err] : ['ok' => true, 'files' => count($entries), 'bytes' => array_sum(array_column($entries, 'size'))], $err ? 422 : 200);
+    if ($err) fail($err, 422);
+    zip_send(clean_name($f['name']) . '.zip', $entries);
 }
 
 // A temporary link (lib/temp.php): one of its items (?i=, a folder as a ZIP) or all of them in a ZIP. ?k=: the key given by
@@ -296,13 +313,15 @@ function own_nodes(array $u): array
 function out_items(array $u, array $rows, array $extra = []): array
 {
     $counts = share_counts(array_map(fn($n) => (int)$n['id'], array_filter($rows, fn($n) => (int)$n['user_id'] === (int)$u['id'])));
+    $up = people_up_counts(array_filter($rows, fn($n) => (int)$n['user_id'] === (int)$u['id'])); // who reaches them from a folder above
     $names = names_by_id(array_merge(array_column($rows, 'user_id'), array_column($rows, 'created_by')));
-    return array_map(function ($n) use ($u, $counts, $names, $extra) {
+    return array_map(function ($n) use ($u, $counts, $up, $names, $extra) {
         $mine = (int)$n['user_id'] === (int)$u['id'];
         $x = out_node($n, $extra[(int)$n['id']] ?? []);
         $x['role'] = $mine ? 'owner' : ($n['role'] ?? node_role($u, $n));
         if (!$mine) $x['owner'] = $names[(int)$n['user_id']] ?? '';
         if ($mine) $x['people'] = $counts[(int)$n['id']] ?? 0;
+        if ($mine && isset($up[(int)$n['id']])) { $x['peopleUp'] = $up[(int)$n['id']]['n']; $x['upFrom'] = $up[(int)$n['id']]['from']; }
         if (!empty($n['created_by']) && (int)$n['created_by'] !== (int)$n['user_id']) $x['by'] = $names[(int)$n['created_by']] ?? '';
         return $x;
     }, $rows);
@@ -669,13 +688,19 @@ switch ($r) {
             // ../assets/savoffice/savoffice.js) is the folder of that app too: its name and place stay, SavPdfs finds it so
             foreach ($items as $i => $x) if ($x['kind'] === 'folder' && mb_strtolower($x['name']) === 'savpdfs' && ($x['role'] ?? 'owner') === 'owner' && empty($x['special'])) { $items[$i]['special'] = 'savpdfs'; break; }
         }
+        // the folder open, when it is yours: who reaches it, here or from a folder above (the chip in the head of the page)
+        $here = null;
+        if (!empty($f) && (int)$f['user_id'] === (int)$u['id'] && $q === '') {
+            $hx = out_items($u, [$f])[0];
+            $here = ['people' => $hx['people'] ?? 0, 'peopleUp' => $hx['peopleUp'] ?? 0, 'upFrom' => $hx['upFrom'] ?? null];
+        }
         // a search finds what the apps keep too
         $officeHits = [];
         if ($q !== '') foreach (office_catalogs($u) as $app => $c) foreach ($c['items'] as $d) {
             if (count($officeHits) >= 100) break 2;
             if (mb_stripos((string)$d[1], $q) !== false) $officeHits[] = ['app' => $app, 'id' => $d[0], 'title' => $d[1], 'folder' => $d[2], 'size' => (int)$d[3], 'updated' => $d[4], 'open' => $d[5]];
         }
-        send_json(['ok' => true, 'items' => $items, 'office' => $office, 'officeHits' => $officeHits, 'path' => $path, 'role' => $folderRole ?? 'owner', 'sharedRoot' => isset($owner) && $owner !== (int)$u['id']] + drive_space($u));
+        send_json(['ok' => true, 'items' => $items, 'office' => $office, 'officeHits' => $officeHits, 'path' => $path, 'role' => $folderRole ?? 'owner', 'sharedRoot' => isset($owner) && $owner !== (int)$u['id'], 'here' => $here] + drive_space($u));
 
     case 'office.get':
         // ?app=: what an app of SavOffice keeps for this person, with its folders, as the app listed it (lib/space.php)
@@ -853,9 +878,10 @@ switch ($r) {
         send_json(['ok' => true] + drive_space($u));
 
     case 'node.share':
-        // A link anyone can open to see or download a file; off = the link stops working (and forgets any scheduled release)
+        // A link anyone can open to see or download a file, or to browse a folder (read only) and download what is in it;
+        // off = the link stops working at once (and forgets any scheduled release)
         $u = writer();
-        $n = own_node($u, body()['id'] ?? '', 'file');
+        $n = own_node($u, body()['id'] ?? '');
         if ($n['trashed_at']) fail('in_trash', 409);
         if (!empty(body()['on'])) {
             $tok = $n['share_token'] ?: bin2hex(random_bytes(16));
@@ -872,7 +898,7 @@ switch ($r) {
         // Changing the schedule re-arms it (a previous "release now" is cleared).
         $u = writer();
         $b = body();
-        $n = own_node($u, $b['id'] ?? '', 'file');
+        $n = own_node($u, $b['id'] ?? '');
         if (!$n['share_token']) fail('not_shared', 409);
         if (!empty($n['released'])) fail('released_locked', 409); // withdraw the release first (node.share.release {on:false})
         $mode = in_array($b['mode'] ?? '', ['none', 'time', 'manual'], true) ? $b['mode'] : 'none';
@@ -893,7 +919,7 @@ switch ($r) {
         }
         $show = is_array($b['show'] ?? null) ? $b['show'] : [];
         $cfg = $mode === 'none' ? null : json_encode(['desc' => mb_substr((string)($b['desc'] ?? ''), 0, 2000),
-            'show' => ['name' => !empty($show['name']), 'desc' => !empty($show['desc']), 'size' => !empty($show['size']), 'type' => !empty($show['type']), 'time' => !empty($show['time'])]]);
+            'show' => ['name' => !empty($show['name']), 'desc' => !empty($show['desc']), 'size' => !empty($show['size']), 'type' => $n['kind'] === 'file' && !empty($show['type']), 'time' => !empty($show['time'])]]); // a folder has no type to show
         db()->prepare('UPDATE ' . t('nodes') . ' SET release_at = ?, release_until = ?, release_manual = ?, released = 0, release_cfg = ? WHERE id = ?')->execute([$at, $until, $manual, $cfg, $n['id']]);
         $n['release_at'] = $at; $n['release_until'] = $until; $n['release_manual'] = $manual; $n['released'] = 0; $n['release_cfg'] = $cfg;
         send_json(['ok' => true, 'release' => share_state_out($n)]);
@@ -901,23 +927,29 @@ switch ($r) {
     case 'node.share.release':
         // Release now (on omitted or true): open the link at once. {on:false} withdraws it, so the settings can be changed again.
         $u = writer();
-        $n = own_node($u, body()['id'] ?? '', 'file');
+        $n = own_node($u, body()['id'] ?? '');
         if (!$n['share_token']) fail('not_shared', 409);
         $on = !array_key_exists('on', body()) || !empty(body()['on']);
         db()->prepare('UPDATE ' . t('nodes') . ' SET released = ? WHERE id = ?')->execute([$on ? 1 : 0, $n['id']]);
         $n['released'] = $on ? 1 : 0;
         send_json(['ok' => true, 'release' => share_state_out($n)]);
 
+    case 'node.share.end':
+        // End the availability now ("expire now"): the link stays, and closes as if its end time had come
+        $u = writer();
+        $n = own_node($u, body()['id'] ?? '');
+        if (!$n['share_token']) fail('not_shared', 409);
+        $now = gmdate('Y-m-d H:i:s');
+        db()->prepare('UPDATE ' . t('nodes') . ' SET release_until = ? WHERE id = ?')->execute([$now, $n['id']]);
+        $n['release_until'] = $now;
+        send_json(['ok' => true, 'release' => share_state_out($n)]);
+
     case 'pub.info':
+        // ?t=: what the page of a share link shows. A folder: its content (?in=: a folder inside it), read only.
         only('GET');
-        $tok = (string)($_GET['t'] ?? '');
-        $n = null;
-        if (preg_match('/^[a-f0-9]{32}$/', $tok)) {
-            $st = db()->prepare('SELECT n.*, u.name owner, u.activated, u.status ustatus FROM ' . t('nodes') . ' n JOIN ' . t('users') . " u ON u.id = n.user_id WHERE n.share_token = ? AND n.trashed_at IS NULL AND n.kind = 'file'");
-            $st->execute([$tok]);
-            $n = $st->fetch() ?: null;
-        }
-        if (!$n || $n['ustatus'] !== 'active' || !$n['activated']) fail('not_found', 404);
+        $n = pub_node((string)($_GET['t'] ?? ''));
+        if (!$n) fail('not_found', 404);
+        $isFolder = $n['kind'] === 'folder';
         $rel = share_release($n);
         if ($rel['configured'] && !$rel['open']) {
             // not available: either not open yet (a countdown to the release) or the availability has ended ("expired")
@@ -926,14 +958,40 @@ switch ($r) {
             send_json(['ok' => true, 'embargo' => ['open' => false, 'expired' => $exp, 'manual' => $rel['manual'], 'owner' => $n['owner'],
                 'at' => (!$exp && $rel['at'] && $s['time']) ? iso($rel['at']) : null,
                 'name' => $s['name'] ? $n['name'] : null, 'desc' => $s['desc'] ? $rel['desc'] : null,
-                'size' => $s['size'] ? (int)$n['size'] : null, 'type' => $s['type'] ? ($n['mime'] ?: null) : null,
-                'app' => $s['type'] ? out_node($n)['app'] : null]]);
+                'size' => $s['size'] ? ($isFolder ? pub_tree($n)[2]((int)$n['id'])[0] : (int)$n['size']) : null,
+                'type' => $s['type'] && !$isFolder ? ($n['mime'] ?: null) : null,
+                'app' => $s['type'] && !$isFolder ? out_node($n)['app'] : null, 'folder' => $isFolder]]);
         }
-        // "revocable": open only because of a manual release — withdrawing it would lock the file again, so the page watches for that
+        // "revocable": open only because of a manual release — withdrawing it would lock the content again, so the page watches for that
         $revocable = !empty($n['released']) && ($rel['at'] === null || strtotime($rel['at'] . ' UTC') > time());
-        send_json(['ok' => true, 'file' => ['name' => $n['name'], 'mime' => $n['mime'], 'size' => (int)$n['size'], 'updated' => iso($n['updated_at']), 'owner' => $n['owner'],
-            'app' => out_node($n)['app'], 'desc' => ($rel['configured'] && $rel['show']['desc'] && $rel['desc'] !== '') ? $rel['desc'] : null,
-            'until' => $rel['until'] ? iso($rel['until']) : null, 'revocable' => $revocable]]);
+        $desc = ($rel['configured'] && $rel['show']['desc'] && $rel['desc'] !== '') ? $rel['desc'] : null;
+        $until = $rel['until'] ? iso($rel['until']) : null;
+        if (!$isFolder) send_json(['ok' => true, 'file' => ['name' => $n['name'], 'mime' => $n['mime'], 'size' => (int)$n['size'], 'updated' => iso($n['updated_at']), 'owner' => $n['owner'],
+            'app' => out_node($n)['app'], 'desc' => $desc, 'until' => $until, 'revocable' => $revocable]]);
+        // a folder: the one asked (the shared one, or a folder inside it), what it holds, and the way back up to the shared one
+        $f = pub_inside($n, (string)($_GET['in'] ?? ''), 'folder');
+        if (!$f) fail('not_found', 404);
+        [$rows, $kids, $size] = pub_tree($f);
+        $items = [];
+        foreach (array_slice($kids[(int)$f['id']] ?? [], 0, 5000) as $id) {
+            $x = $rows[$id];
+            $ext = strtolower(pathinfo((string)$x['name'], PATHINFO_EXTENSION));
+            $item = ['id' => $x['uid'], 'kind' => $x['kind'], 'name' => $x['name'], 'updated' => iso($x['updated_at'])];
+            if ($x['kind'] === 'file') $item += ['mime' => $x['mime'], 'size' => (int)$x['size'], 'app' => isset(SAVOFFICE[$ext]) ? SAVOFFICE[$ext][0] : null];
+            else { [$b, $c] = $size($id); $item += ['size' => $b, 'count' => $c]; }
+            $items[] = $item;
+        }
+        $path = [];
+        foreach (array_reverse(node_path($f)) as $p) {
+            array_unshift($path, ['id' => $p['uid'], 'name' => $p['name']]);
+            if ((int)$p['id'] === (int)$n['id']) break;
+        }
+        [$bytes, $count, $files] = $size((int)$f['id']);
+        require_once __DIR__ . '/../lib/zipstream.php';
+        send_json(['ok' => true, 'folder' => ['id' => $f['uid'], 'root' => $n['uid'], 'name' => $f['name'], 'rootName' => $n['name'], 'owner' => $n['owner'],
+            'size' => $bytes, 'count' => $count, 'files' => $files, 'updated' => iso($f['updated_at']),
+            'zip' => $files > 0 && $files <= ZIP_MAX_FILES && $bytes + 400 * $files <= ZIP_MAX_BYTES,
+            'desc' => $desc, 'until' => $until, 'revocable' => $revocable], 'items' => $items, 'path' => $path]);
 
     // ================================================================ temporary links (lib/temp.php)
 
@@ -1372,9 +1430,9 @@ switch ($r) {
         $note = trim(mb_substr(str_replace("\r", '', (string)($b['detail'] ?? $b['note'] ?? '')), 0, 1000));
         $email = mb_strtolower(trim((string)($b['email'] ?? '')));
         if ($email !== '' && (!filter_var($email, FILTER_VALIDATE_EMAIL) || mb_strlen($email) > 190)) fail('email_invalid', 422);
-        // the token is a share link (a file) or a temporary link: find which, and the content and owner it points to
+        // the token is a share link (a file or a folder) or a temporary link: find which, and the content and owner it points to
         $content = null;
-        $st = db()->prepare('SELECT id, user_id FROM ' . t('nodes') . " WHERE share_token = ? AND trashed_at IS NULL AND kind = 'file'");
+        $st = db()->prepare('SELECT id, user_id FROM ' . t('nodes') . ' WHERE share_token = ? AND trashed_at IS NULL');
         $st->execute([$tok]);
         if ($row = $st->fetch()) $content = ['kind' => 'share', 'id' => (int)$row['id'], 'token' => $tok, 'owner_id' => (int)$row['user_id']];
         else {
@@ -1558,7 +1616,7 @@ switch ($r) {
             return array_column($st->fetchAll(), null, 'id');
         };
         $owners = $pick('users', 'name, email, status', array_values(array_filter(array_map(fn($r) => (int)$r['owner_id'], $reps))));
-        $nodes = $pick('nodes', 'name, size, mime, trashed_at', $idsOf('share'));
+        $nodes = $pick('nodes', 'kind, name, size, mime, trashed_at, share_token', $idsOf('share'));
         $links = $pick('temp_links', 'mode, expires_at', $idsOf('temp'));
         // the items of the temporary links that are still there: the masters view each from its own id (report.file?i=)
         $linkIds = $idsOf('temp');
@@ -1579,7 +1637,9 @@ switch ($r) {
                 'resolution' => $r['resolution'] !== '' ? $r['resolution'] : null, 'created' => iso($r['created_at']), 'resolved' => iso($r['resolved_at']), 'seen' => iso($r['seen_at']),
                 'owner' => $o ? ['id' => (int)$r['owner_id'], 'name' => $o['name'], 'email' => $o['email'], 'blocked' => $o['status'] === 'blocked'] : null,
                 'gone' => $gone,
-                'file' => $kind === 'share' && !$gone ? ['name' => $nodes[$cid]['name'], 'size' => (int)$nodes[$cid]['size'], 'mime' => $nodes[$cid]['mime']] : null,
+                // a folder: no single file to open, the masters browse its link page while the link still works
+                'file' => $kind === 'share' && !$gone ? ['name' => $nodes[$cid]['name'], 'size' => (int)$nodes[$cid]['size'], 'mime' => $nodes[$cid]['mime'], 'folder' => $nodes[$cid]['kind'] === 'folder',
+                    'token' => $nodes[$cid]['kind'] === 'folder' && $nodes[$cid]['share_token'] !== null && $nodes[$cid]['share_token'] === $r['token'] ? $r['token'] : null] : null,
                 'temp' => $kind === 'temp' && !$gone ? ['mode' => $links[$cid]['mode'], 'expires' => iso($links[$cid]['expires_at']), 'items' => $items[$cid] ?? []] : null,
             ];
         }, $reps);
@@ -1609,7 +1669,13 @@ switch ($r) {
                 }
             }
             if (in_array('trash', $acts, true) && $rep['content_kind'] === 'share' && $cid) {
-                db()->prepare('UPDATE ' . t('nodes') . ' SET trashed_at = ?, trash_root = 1, share_token = NULL WHERE id = ? AND trashed_at IS NULL')->execute([now_utc(), $cid]);
+                // a folder goes with everything inside it, as node.trash does (the owner can restore it from the trash)
+                $ts = db()->prepare('SELECT id, user_id FROM ' . t('nodes') . ' WHERE id = ? AND trashed_at IS NULL'); $ts->execute([$cid]);
+                if ($tn = $ts->fetch()) {
+                    $ids = implode(',', subtree_ids((int)$tn['user_id'], $cid));
+                    db()->prepare('UPDATE ' . t('nodes') . " SET trashed_at = ?, trash_root = 0, share_token = NULL WHERE user_id = ? AND id IN ($ids) AND trashed_at IS NULL")->execute([now_utc(), $tn['user_id']]);
+                    db()->prepare('UPDATE ' . t('nodes') . ' SET trash_root = 1 WHERE id = ?')->execute([$cid]);
+                }
                 $done[] = 'trash';
             }
             if (in_array('block', $acts, true) && $rep['owner_id']) {

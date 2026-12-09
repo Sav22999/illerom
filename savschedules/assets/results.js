@@ -28,10 +28,12 @@ export async function results(root, pid) {
 
   function csv() {
     const opts = s.options;
-    const given = new Map((s.assignment || []).map((a) => [a.response, s.options.find((o) => o.id === a.option)]));
+    // assign: the slots of each person (one or more), in their order
+    const given = new Map();
+    for (const a of s.assignment || []) { const o = s.options.find((x) => x.id === a.option); if (o) given.set(a.response, [...(given.get(a.response) || []), o]); }
     const head = [t('name'), t('email'), t('note_l'), t('answered_at'), ...(assign() ? [t('assigned_col')] : []), ...opts.map((o) => (o.day || byDay([o], tz())[0][0]) + ' ' + span(o, tz(), t('all_day')) + (o.label ? ' ' + o.label : ''))];
     const yes = assign() ? t('av_yes') : t('yes'), maybe = assign() ? t('av_maybe') : t('maybe');
-    const rows = s.responses.map((r) => [r.name, r.email || '', r.note, r.at ? new Date(r.at).toLocaleString(getLang()) : '', ...(assign() ? [given.get(r.id) ? optText(given.get(r.id)) : ''] : []), ...opts.map((o) => (r.choices[o.id] === 2 ? (slots() ? 'X' : yes) : r.choices[o.id] === 1 ? maybe : assign() ? t('av_no') : ''))]);
+    const rows = s.responses.map((r) => [r.name, r.email || '', r.note, r.at ? new Date(r.at).toLocaleString(getLang()) : '', ...(assign() ? [(given.get(r.id) || []).map(optText).join(' | ')] : []), ...opts.map((o) => (r.choices[o.id] === 2 ? (slots() ? 'X' : yes) : r.choices[o.id] === 1 ? maybe : assign() ? t('av_no') : ''))]);
     download(toCsv([head, ...rows]), fileName(s.title, 'csv'));
   }
   async function setFinal(o) {
@@ -56,7 +58,7 @@ export async function results(root, pid) {
     if (assign()) {
       const n = s.responses.length, exp = s.settings.expected, d = av ? av.best : null;
       return h('div.stats', st(t('people'), exp ? `${n} / ${exp}` : String(n), 'users'), st(t('slots_l'), String(s.options.length), 'calendar-days'),
-        st(t(s.assigned ? 'placed_l' : 'placed_best'), s.assigned ? `${s.assignment.length} / ${n}` : d ? `${d.placed} / ${n}` : '—', 'user-round-check'), st(t('status'), statusText(), s.closed ? 'lock' : 'circle-check'));
+        st(t(s.assigned ? 'placed_l' : 'placed_best'), s.assigned ? `${new Set(s.assignment.map((a) => a.response)).size} / ${n}` : d ? `${d.placed} / ${n}` : '—', 'user-round-check'), st(t('status'), statusText(), s.closed ? 'lock' : 'circle-check'));
     }
     const best = [...s.options].sort((a, b) => score(b) - score(a))[0];
     return h('div.stats', st(t('people'), String(s.responses.length), 'users'), st(t('dates'), String(s.options.length), 'calendar-days'), st(t('best_date'), best && score(best) ? (best.day ? dayLabel(best.day) : dayLabel(byDay([best], tz())[0][0]) + ' ' + span(best, tz(), '')) : '—', 'sparkles'), st(t('status'), statusText(), s.closed ? 'lock' : 'circle-check'));
@@ -99,7 +101,8 @@ export async function results(root, pid) {
       ['external-link', t('open_as_guest'), () => window.open(url, '_blank', 'noopener')], ['link', t('copy_link'), () => copyText(url, t('link_copied'))], '-',
       ['table-properties', t('download_csv'), csv], ['calendar-plus', t('download_ics'), () => {
         // assign: one event per slot given, with the name of the person
-        if (assign() && s.assigned) { const names = new Map(s.responses.map((r) => [r.id, r.name])); return download(toIcs(s.assignment.map((a) => ({ option: s.options.find((o) => o.id === a.option), title: s.title + ' – ' + names.get(a.response), descr: s.descr, place: s.place, url, uid: s.id + '-' + a.response }))), fileName(s.title, 'ics')); }
+        // (a person with more than one slot: one event each, so the slot is in the id of the event too)
+        if (assign() && s.assigned) { const names = new Map(s.responses.map((r) => [r.id, r.name])), many = new Set(s.assignment.filter((a, i, all) => all.findIndex((b) => b.response === a.response) !== i).map((a) => a.response)); return download(toIcs(s.assignment.filter((a) => s.options.some((o) => o.id === a.option)).map((a) => ({ option: s.options.find((o) => o.id === a.option), title: s.title + ' – ' + names.get(a.response), descr: s.descr, place: s.place, url, uid: s.id + '-' + a.response + (many.has(a.response) ? '-' + a.option : '') }))), fileName(s.title, 'ics')); }
         const list = slots() ? s.options.filter((o) => o.yes) : s.final ? s.options.filter((o) => o.id === s.final) : s.options; download(toIcs(list.map((o) => ({ option: o, title: s.title, descr: s.descr, place: s.place, url, uid: s.id }))), fileName(s.title, 'ics')); }],
       ['download', t('download_savsch'), async () => download(await toSavsch(s), fileName(s.title, 'savsch'))], ['download', t('download_savsch_all'), async () => download(await toSavsch(s, true), fileName(s.title, 'savsch'))], ['printer', t('print'), () => print()], '-',
       [s.status === 'open' ? 'lock' : 'lock-open', t(s.status === 'open' ? 'close_sch' : 'reopen'), async () => { s = (await api('sch.status', { id: s.id, open: s.status !== 'open' })).schedule; draw(); }, { disabled: s.status === 'suspended' }],

@@ -1,6 +1,7 @@
 /** Permissions of the single pages: what each person can do on each of them. Only the owner sets them; the server applies them. */
 import {api, dialog, get, h, icon, ok, oops} from './core.js';
 import {t} from './i18n.js';
+import {confirmRemove} from '../../assets/savoffice/levels.js';
 
 const ROLES = ['none', 'viewer', 'commenter', 'editor'];
 export const pageName = (deck, s) => s.d.name || t('page') + ' ' + (deck.index(s.sid) + 1);
@@ -31,7 +32,12 @@ export function pageRulesDialog(ed, start) {
         const set = new Set(pages.map((sid) => rules.find((r) => r.sid === sid && r.who === w)?.role || ''));
         return set.size === 1 ? [...set][0] : 'mixed';
     };
-    const save = async (w, role) => {
+    const save = async (w, role, name) => {
+        // «No access» takes these pages away from them: asked first, as every removal of SavOffice
+        if (role === 'none' && ruleOf(w) !== 'none') {
+            const names = pages.map((sid) => order.find((x) => x.sid === sid)).filter(Boolean).map((x) => pageName(deck, x));
+            if (!(await confirmRemove(name, names.length > 3 ? names.slice(0, 3).join(', ') + '…' : names.join(', ')))) return draw();
+        }
         try {
             await api('page.rule', {d: deck.uid, pages, who: w, role});
             rules = rules.filter((r) => !(r.who === w && pages.includes(r.sid)));
@@ -51,7 +57,7 @@ export function pageRulesDialog(ed, start) {
                 class: 'rolesel wide',
                 value: v || 'same',
                 disabled: !pages.length,
-                onchange: (e) => save(w, e.target.value === 'same' ? '' : e.target.value)
+                onchange: (e) => save(w, e.target.value === 'same' ? '' : e.target.value, name)
             },
             ...(v === 'mixed' ? [h('option', {
                 value: 'mixed',

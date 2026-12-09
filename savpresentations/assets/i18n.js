@@ -486,9 +486,9 @@ resolved|Resolved|Risolti
 restore|Restore|Ripristina
 role|Role|Ruolo
 role_changed|Your permissions have changed|I tuoi permessi sono cambiati
-role_commenter|View and comment|Vedere e commentare
-role_editor|View, comment, edit|Vedere, commentare, modificare
-role_viewer|View only|Solo vedere
+role_commenter|Comment|Commento
+role_editor|Write|Scrittura
+role_viewer|Read only|Sola lettura
 rotate|Rotate|Ruota
 save|Save|Salva
 saved|Saved|Salvato
@@ -554,6 +554,23 @@ shapes|Shapes|Forme
 share|Share|Condividi
 share_owner_only|Only the owner can change who has access.|Solo il proprietario può cambiare chi ha accesso.
 share_title|Share “{title}”|Condividi “{title}”
+share_manage_title|Manage sharing of “{title}”|Gestisci la condivisione di “{title}”
+u_folder|Folder “{name}” created|Cartella “{name}” creata
+u_folder_off|Folder “{name}” deleted|Cartella “{name}” eliminata
+u_frename|Folder “{from}” renamed “{name}”|Cartella “{from}” rinominata “{name}”
+u_rename|“{from}” renamed “{name}”|“{from}” rinominata “{name}”
+u_moved|“{title}” moved to {to}|“{title}” spostata in {to}
+u_star|“{title}” added to starred|“{title}” aggiunta ai preferiti
+u_unstar|“{title}” removed from starred|“{title}” tolta dai preferiti
+u_copy|“{title}” created|“{title}” creata
+u_template|“{title}” added to your templates|“{title}” aggiunta ai tuoi modelli
+u_untemplate|“{title}” removed from your templates|“{title}” tolta dai tuoi modelli
+u_trashed|“{title}” moved to the trash|“{title}” spostata nel cestino
+u_restored|“{title}” restored|“{title}” ripristinata
+u_deleted|“{title}” deleted for ever|“{title}” eliminata per sempre
+u_emptied|Trash emptied ({n})|Cestino svuotato ({n})
+u_left|“{title}” removed from your list|“{title}” tolta dal tuo elenco
+u_share_off|{who} no longer reaches “{title}”|{who} non raggiunge più “{title}”
 shared|Shared with me|Condivise con me
 sharing|Sharing and emails|Condivisione ed email
 shortcuts|Keyboard shortcuts|Scorciatoie da tastiera
@@ -1016,6 +1033,7 @@ err_rate_limited|Too many attempts: wait a little|Troppi tentativi: aspetta un p
 err_search_expired|Search again, please|Ripeti la ricerca
 err_search_failed|The portal does not answer: try another one|Il portale non risponde: provane un altro
 err_server|Something went wrong|Qualcosa è andato storto
+err_bad_until|Choose a time to come, within five years.|Scegli un momento futuro, entro cinque anni.
 err_share_self|This is the owner already|È già il proprietario
 err_slide_too_big|This slide has too much content|Questa slide ha troppo contenuto
 err_terms_required|Accept the terms to continue|Accetta i termini per continuare

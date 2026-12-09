@@ -1,39 +1,65 @@
 /** Sharing: who can open a presentation, invitations, single-use links; reports. */
 import {ago, api, btn, copyText, dialog, get, go, h, icon, iconBtn, ok, oops, state} from './core.js';
 import {t} from './i18n.js';
+import {confirmRemove, shareLabel, shareLevels, DOC_LEVELS} from '../../assets/savoffice/levels.js';
+import {did} from '../../assets/savoffice/undo.js';
 
 const ROLES = ['viewer', 'commenter', 'editor'];
-const roleSelect = (value, onchange, attrs) => h('sav-select', { 'sheet-on-mobile': true,
-    value,
-    size: 'sm',
-    class: 'rolesel',
-    label: null, ...attrs,
-    onchange: (e) => onchange?.(e.target.value)
-}, ...ROLES.map((r) => h('option', {value: r}, t('role_' + r))));
+// the permissions of SavOffice (the ones of SavDrive): the same names and words in every app, each with what it allows
+const L = shareLevels(DOC_LEVELS);
+const roleSelect = (value, onchange, attrs) => L.select(value, onchange, {class: 'rolesel', 'aria-label': t('general_access'), ...attrs});
 export const deckUrl = (uid) => new URL('?d=' + uid, location.origin + location.pathname).href;
+
+/** How many it is shared with (people, invitations, anyone with the link, single-use links still to be used): «Share» or «Manage sharing». */
+export const sharedCount = (s) => s.members.length + s.invites.length + (s.access === 'link' ? 1 : 0) + s.links.filter((l) => !l.used && new Date(l.expires) > new Date()).length;
 
 /**
  * ed: the editor, when opened from there (what viewers can do, permissions of single pages). As in SavDocuments: people
  * first, then who else can open it in one choice, then the links that work once; separated by lines, with Done at the end.
+ * o.shared: how many it is shared with, when known (the title says «Manage sharing»); o.onShare(n) and ed.onShare(n): told after each change.
  */
-export async function shareDialog(uid, title, ed = null) {
+export async function shareDialog(uid, title, ed = null, o = {}) {
     const body = h('div.share', h('div.center', h('sav-spinner')));
-    const p = dialog(t('share_title', {title}), body, [[t('done'), true]], {width: '38rem', class: 'sharedlg'});
+    const head = (n) => t(n > 0 ? 'share_manage_title' : 'share_title', {title});
+    let dlg = null;
+    const p = dialog(head(o.shared ?? ed?.shared ?? 0), body, [[t('done'), true]], {width: '38rem', class: 'sharedlg', ref: (d) => (dlg = d)});
     const run = (action, data, msg) => api(action, {d: uid, ...data}).then(async (r) => { if (msg) ok(msg); await load(); return r; }).catch(oops);
     let fresh = '';
     async function load() {
         let s;
         try { s = await get('share.get', {d: uid}); } catch (e) { body.replaceChildren(h('sav-alert', {variant: 'danger'}, t('err_' + e.code))); return; }
-        const owner = s.role === 'owner';
+        const owner = s.role === 'owner', n = sharedCount(s);
+        dlg?.setAttribute('label', head(n));
+        ed?.onShare?.(n);
+        o.onShare?.(n);
         // people: invite, then everyone with their own permission
         const email = h('sav-input', {type: 'email', placeholder: t('invite_email'), inputmode: 'email', class: 'grow', 'aria-label': t('invite_email')});
         const role = roleSelect('viewer', null, {size: 'md'}), notify = h('sav-checkbox', {checked: true}, t('invite_notify'));
         const invite = async () => { if (!email.value.trim()) return email.focus(); await run('share.invite', {email: email.value, role: role.value, notify: notify.checked}, t('invited')); };
         email.addEventListener('keydown', (e) => { if (e.key === 'Enter') invite(); });
+        // who can write can do it until a time: then they only look (writing for a time)
+        const until = (m, pend) => m.owner ? null : L.until(m, async (iso) => { const r = await run('share.until', {...(pend ? {email: m.email} : {user: m.id}), until: iso}, t('saved')); if (!r) throw new Error('until'); }, {readonly: !owner});
         const person = (m, pend) => h('div.person', h('sav-avatar', {'auto-text': true, label: m.name || m.email, style: `--size:34px;background:${m.color || '#8a93ab'};color:#fff;border-radius:50%`}),
-            h('div.pinfo', h('b', m.name || m.email), h('small', pend ? t('pending_invite') : m.email)),
-            m.owner ? h('sav-badge', {appearance: 'soft', variant: 'primary'}, t('owner')) : owner ? roleSelect(m.role, (v) => run('share.role', {...(pend ? {email: m.email} : {user: m.id}), role: v}, t('saved'))) : h('span.muted', t('role_' + m.role)),
-            owner && !m.owner && iconBtn('x', t('remove'), () => run('share.remove', pend ? {email: m.email} : {user: m.id}), {size: 'sm'}));
+            h('div.pinfo', h('b', m.name || m.email), h('small', pend ? t('pending_invite') : m.email), until(m, pend)),
+            m.owner ? h('sav-badge', {appearance: 'soft', variant: 'primary'}, L.name('owner')) : owner ? roleSelect(m.role, (v) => run('share.role', {...(pend ? {email: m.email} : {user: m.id}), role: v}, t('saved'))) : h('span.muted', L.name(m.role)),
+            owner && !m.owner && iconBtn('x', t('remove'), () => remove(m, pend), {size: 'sm'}));
+        // taken away only once asked; then it can be given back: the same permission (and end of the writing), its
+        // permissions on single pages, no new email
+        const remove = async (m, pend) => {
+            if (!(await confirmRemove(m.name || m.email, title))) return;
+            const who = pend ? 'e:' + m.email : 'u:' + m.id, by = pend ? {email: m.email} : {user: m.id};
+            let rules = [];
+            try { rules = (await get('page.rules', {d: uid})).rules.filter((r) => r.who === who); } catch { /* they go away with the person */ }
+            if (!(await run('share.remove', by))) return;
+            did(t('u_share_off', {who: m.name || m.email, title}), async () => {
+                await api('share.invite', {d: uid, email: m.email, role: m.ended ? 'viewer' : m.role, notify: false});
+                if (m.role === 'editor' && !m.ended && m.until && new Date(m.until) > new Date()) await api('share.until', {d: uid, ...by, until: m.until});
+                const pages = {};
+                for (const r of rules) (pages[r.role] ||= []).push(r.sid);
+                for (const [role, list] of Object.entries(pages)) await api('page.rule', {d: uid, pages: list, who, role}).catch(() => {});
+                if (body.isConnected) await load();
+            }, {variant: 'neutral', icon: 'user'});
+        };
         // who else: one choice (nobody, or anyone with the link with a permission)
         const general = s.access === 'link' ? 'link-' + s.linkRole : 'private';
         const access = h('sav-select', { 'sheet-on-mobile': true, value: general, class: 'grow', disabled: !owner, 'aria-label': t('general_access'), onchange: (e) => { const [a, r] = e.target.value.split('-'); run('share.access', {access: a, role: r || s.linkRole}, t('saved')); }},
@@ -46,15 +72,16 @@ export async function shareDialog(uid, title, ed = null) {
         const make = async () => { try { const r = await api('share.link', {d: uid, role: lrole.value, hours: +hours.value, label: label.value}); fresh = r.url; await load(); copyText(r.url); } catch (e) { oops(e); } };
         const linkRow = (l) => {
             const dead = l.used || new Date(l.expires) < new Date();
-            return h('div.person.lnk', {class: dead ? 'dead' : ''}, h('span.lic', icon(l.used ? 'circle-check' : 'timer')), h('div.pinfo', h('b', l.label || t('role_' + l.role)),
-                h('small', l.used ? t('link_used_by', {name: l.by || '—', when: ago(l.used)}) : dead ? t('link_dead') : t('link_until', {when: new Date(l.expires).toLocaleString()}), ' · ', t('role_' + l.role))),
-                owner && iconBtn('x', t('remove'), () => run('share.unlink', {id: l.id}), {size: 'sm'}));
+            return h('div.person.lnk', {class: dead ? 'dead' : ''}, h('span.lic', icon(l.used ? 'circle-check' : 'timer')), h('div.pinfo', h('b', l.label || L.name(l.role)),
+                h('small', l.used ? t('link_used_by', {name: l.by || '—', when: ago(l.used)}) : dead ? t('link_dead') : t('link_until', {when: new Date(l.expires).toLocaleString()}), ' · ', L.name(l.role))),
+                owner && iconBtn('x', t('remove'), async () => { if (await confirmRemove('', title, {link: true})) await run('share.unlink', {id: l.id}); }, {size: 'sm'}));
         };
         const sep = () => h('sav-divider');
         body.replaceChildren(
             owner ? h('div.row.inv', email, role, btn(t('invite'), invite, {icon: 'user-plus'})) : h('sav-alert', t('share_owner_only')),
             owner && notify,
             h('div.people', person({...s.owner, owner: 1}), ...s.members.map((m) => person(m)), ...s.invites.map((m) => person(m, true))),
+            L.help(),
             sep(),
             h('section', h('h3', t('general_access')), h('div.row.acc2', h('span.accic', icon(s.access === 'link' ? 'globe' : 'lock')), access), h('p.muted', t(s.access === 'link' ? 'access_link_t' : 'access_only_people_t')),
                 btn(t('copy_link'), () => copyText(deckUrl(uid)), {icon: 'link', appearance: 'outline', variant: 'neutral', block: true})),

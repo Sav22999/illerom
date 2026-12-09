@@ -1,10 +1,13 @@
 /** SavPhotos — the app: start and addresses. No other module imports this one. */
-import { btn, empty, errText, h, primary, put } from './ui.js';
+import { btn, empty, errText, fail, h, primary, put, toast } from './ui.js';
 import { registerIcons } from './icons.js';
 import { getLang, setLang, t } from './i18n.js';
 import { S, api } from './store.js';
 import { applyTheme, brand, commands, credit, driveWaiting, go, land, langButton, setUser, unverified, userMenu, waiting } from './account.js';
 import { CHANGES, VERSION } from './version.js';
+import { stuck } from '../../assets/savoffice/stuck.js';
+import { undoKeys, undoSetup } from '../../assets/savoffice/undo.js';
+stuck('.dhead'); // the head of the page, stuck below the top bar: a light shadow while the page scrolls under it
 
 const root = document.getElementById('app');
 let leave = null, turn = 0;
@@ -13,6 +16,9 @@ async function boot() {
   registerIcons();
   setLang(getLang());
   applyTheme();
+  // undo (../../assets/savoffice/undo.js): the messages of this app, and ⌘/Ctrl+Z while the photos or the albums are on screen
+  undoSetup({ toast, fail });
+  undoKeys(() => !!document.querySelector('.photos:not(.picking) .dhead') && !document.querySelector('sav-dialog[open], sav-drawer[open]'));
   try {
     S.config = await api('auth.config');
     if (S.config.installed) {

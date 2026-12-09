@@ -1,7 +1,13 @@
 /** The version of SavDocuments (in the footer) and what changed in each one (the page #/changelog). Newest first. */
-export const VERSION = '1.2.6';
+export const VERSION = '1.2.7';
 
 export const CHANGES = [
+  {
+    v: '1.2.7', date: '2026-12-09', items: [
+      ['Undo on the list of documents: moving to the trash, restoring, renaming, moving to a folder, starring, making a copy, using as a template, creating, renaming or deleting a folder can be taken back with «Undo» in the message or with ⌘/Ctrl+Z. «Recent actions» (the clock at the top of the list) shows what was done in this visit, each with its own «Undo»; what is deleted forever is listed too, but cannot be undone', 'Annulla nell’elenco dei documenti: spostare nel cestino, ripristinare, rinominare, spostare in una cartella, mettere tra i preferiti, creare una copia, usare come modello, creare, rinominare o eliminare una cartella si possono annullare con «Annulla» nel messaggio o con ⌘/Ctrl+Z. «Azioni recenti» (l’orologio in cima all’elenco) mostra cosa hai fatto in questa visita, ognuna con il suo «Annulla»; anche ciò che è eliminato per sempre è elencato, ma non si può annullare'],
+      ['Sharing: removing a person or a single-use link asks first; a person removed can be put back with «Undo», with the same permission and without a new email. A document already shared says «Manage sharing» in its menu and in the title of the window', 'Condivisione: togliere una persona o un link monouso chiede prima conferma; una persona tolta si può rimettere con «Annulla», con lo stesso permesso e senza una nuova email. Un documento già condiviso dice «Gestisci la condivisione» nel suo menu e nel titolo della finestra'],
+    ],
+  },
   {
     v: '1.2.6', date: '2026-12-02', items: [
       ['Bars: the classic view is shorter, the grouped one (File, Edit, Insert…) has more buttons; when they do not fit, «…» at the end shows the others. «Customise the bars» has the two views, each with its own buttons', 'Barre: la vista classica è più breve, quella raggruppata (File, Modifica, Inserisci…) ha più pulsanti; quando non entrano, «…» in fondo mostra gli altri. «Personalizza le barre» ha le due viste, ognuna con i suoi pulsanti'],

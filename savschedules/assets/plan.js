@@ -4,7 +4,10 @@ import { addDays, LOCAL_TZ, mondayOf, todayKey, zoned, keyParts } from './time.j
 export const COLORS = { blue: '#1f56d1', violet: '#6a2cf0', green: '#0f8a63', coral: '#e0532f', amber: '#c27a06', pink: '#c2307a', teal: '#0b8494', slate: '#4a5875' };
 export const KINDS = { poll: { icon: 'vote' }, slots: { icon: 'ticket' }, assign: { icon: 'shuffle' } };
 
-export const BASE = { access: 'open', hidden: false, maybe: true, maxPer: 1, minPer: 0, deadline: null, notify: true, askEmail: 'optional', note: true, tz: LOCAL_TZ, color: 'blue', duration: 60, cap: 1, expected: 0 };
+export const BASE = { access: 'open', hidden: false, maybe: true, maxPer: 1, minPer: 0, deadline: null, notify: true, askEmail: 'optional', note: true, tz: LOCAL_TZ, color: 'blue', duration: 60, cap: 1, expected: 0, perPerson: 1, spacing: 'none', spacingHard: false, minGap: 1 };
+
+/** An instant as the server writes it ("2026-12-08T09:00:00Z", no milliseconds): the editor finds its new options by it. */
+const isoZ = (ms) => new Date(ms).toISOString().replace('.000Z', 'Z');
 
 /** Slots in a range of days: every `len` minutes (plus `gap`) from `start` to `end`, on the chosen weekdays (0 = Monday). */
 export function genSlots({ from, to, weekdays, start, end, len, gap = 0, cap = 1, label = '', tz }) {
@@ -15,7 +18,7 @@ export function genSlots({ from, to, weekdays, start, end, len, gap = 0, cap = 1
     const wd = (new Date(Date.UTC(y, m - 1, d)).getUTCDay() + 6) % 7;
     if (weekdays && !weekdays.includes(wd)) continue;
     for (let a = start; a + len <= end; a += len + gap) {
-      out.push({ start: new Date(zoned(y, m, d, Math.floor(a / 60), a % 60, tz)).toISOString(), end: new Date(zoned(y, m, d, Math.floor((a + len) / 60), (a + len) % 60, tz)).toISOString(), label, cap });
+      out.push({ start: isoZ(zoned(y, m, d, Math.floor(a / 60), a % 60, tz)), end: isoZ(zoned(y, m, d, Math.floor((a + len) / 60), (a + len) % 60, tz)), label, cap });
       if (out.length >= 400) return out;
     }
   }

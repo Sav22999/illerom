@@ -1,7 +1,18 @@
 /** The version of SavWhiteboard (in the footer) and what changed in each one (the page #/changelog). Newest first. */
-export const VERSION = '1.2.5';
+export const VERSION = '1.3.1';
 
 export const CHANGES = [
+  {
+    v: '1.3.1', date: '2026-12-09', items: [
+      ['Undo in the home: moving a board to the trash, restoring it, renaming it, duplicating it and its star say what was done with «Undo»; «Recent actions» (the clock button next to the view) lists what was done in this visit, each undoable on its own, and ⌘/Ctrl+Z undoes the last one while the list of boards is on screen (inside a board ⌘/Ctrl+Z stays the undo of the board). Deleting for ever and emptying the trash are listed but cannot be undone', 'Annulla nella home: spostare una lavagna nel cestino, ripristinarla, rinominarla, duplicarla e la sua stella dicono cosa è stato fatto con «Annulla»; «Azioni recenti» (il pulsante con l’orologio accanto alla vista) elenca ciò che è stato fatto in questa visita, ognuna annullabile da sola, e ⌘/Ctrl+Z annulla l’ultima mentre l’elenco delle lavagne è sullo schermo (dentro una lavagna ⌘/Ctrl+Z resta l’annulla della lavagna). Eliminare per sempre e svuotare il cestino sono elencati ma non si possono annullare'],
+      ['Sharing: removing a person from a board asks first, with the same window as the other apps of SavOffice, and can then be undone (the person comes back with the same permission, without a new email). The share button says «Manage sharing» once the board is shared with someone', 'Condivisione: togliere una persona da una lavagna chiede prima conferma, con la stessa finestra delle altre app di SavOffice, e poi si può annullare (la persona torna con lo stesso permesso, senza una nuova email). Il pulsante di condivisione dice «Gestisci la condivisione» quando la lavagna è già condivisa con qualcuno'],
+    ],
+  },
+  {
+    v: '1.3.0', date: '2026-12-08', items: [
+      ['Starred: press the star of a board in the home, yours or one shared with you, to find it in «Starred», in the side menu (on phones in the bar at the bottom), as in SavDocuments and SavPresentations. The star is only yours: the others do not see it', 'Preferiti: premi la stella di una lavagna nella home, tua o condivisa con te, per ritrovarla in «Preferiti», nel menu a lato (sui telefoni nella barra in basso), come in SavDocuments e SavPresentations. La stella è solo tua: gli altri non la vedono'],
+    ],
+  },
   {
     v: '1.2.5', date: '2026-12-02', items: [
       ['Use it without an account: «Use it without an account» on the first page starts a new board or opens a .savwhi file of the device. As a guest nothing is saved (no server, nothing kept in the browser): download the board (.savwhi, PNG, SVG or PDF) before closing the page. Pictures come only from the device and stay inside the board; sharing, the free portals and the other apps need an account. Creating the account or signing in from the bar brings the open board into the account', 'Usala senza account: «Usala senza account» nella prima pagina inizia una nuova lavagna o apre un file .savwhi del dispositivo. Come ospite niente viene salvato (niente server, niente conservato nel browser): scarica la lavagna (.savwhi, PNG, SVG o PDF) prima di chiudere la pagina. Le immagini arrivano solo dal dispositivo e restano dentro la lavagna; condivisione, portali liberi e le altre app richiedono un account. Creando l’account o accedendo dalla barra la lavagna aperta viene portata nell’account'],

@@ -31,6 +31,21 @@ import {fromTemplate, TEMPLATES, TPL_CATS, tplName} from './templates.js';
 import {textDialog} from './features.js';
 import {downloadAs, guestNew, openFile} from './files.js';
 import {shareDialog} from './share.js';
+import {shareLabel} from '../../assets/savoffice/levels.js';
+import {did, historyDialog, HISTORY_ICON, undoKeys, undoSetup, undoText} from '../../assets/savoffice/undo.js';
+
+// what was done in the home can be taken back (a message with «Undo», «Recent actions», ⌘/Ctrl+Z on the list only):
+// the undo reloads the home that is on screen now, also after going to another view or folder
+let current = null;
+const refresh = () => current?.load().catch(oops);
+const undoToast = (msg, variant = 'neutral', o = {}) => window.Sav.toast(msg, {variant, placement: mobile() ? 'bottom-center' : 'bottom-end', duration: 3500, ...o});
+/** A presentation among the starred ones (a setting of the account), or not. */
+async function setStar(uid, on) {
+    const l = new Set(userSetting('stars', []));
+    if (on) l.add(uid); else l.delete(uid);
+    const r = await api('auth.settings', {settings: {stars: [...l]}});
+    state.user = r.user;
+}
 
 export function userMenu() {
     const u = state.user;
@@ -120,6 +135,24 @@ export async function homeScreen(app, q) {
     };
     const onLine = () => load().catch(() => {});
     addEventListener('online', onLine);
+    // a folder that is gone (deleted, or its creation undone): back to where it was
+    const me = {load, gone: (id) => { if (folder !== id) return; const p = data.folders.find((x) => x.id === id)?.parent || 0; set(p ? 'folder' : 'recent', p); }};
+    current = me;
+    undoSetup({toast: undoToast, fail: oops});
+    if (!window.__soUndoKeys) { window.__soUndoKeys = true; undoKeys(() => !!document.querySelector('.hmain:not(.localmain) > .hhead')); }
+    const folderName = (id) => (id ? data.folders.find((x) => x.id === id)?.name || t('folder') : t('my_decks'));
+    /** A presentation moved to a folder (0: out of any folder); taken back to where it was. */
+    async function moveDeck(d, to) {
+        const was = d.folder || 0;
+        if (was === (to || 0)) return;
+        await api('deck.move', {d: d.uid, folder: to});
+        did(t('u_moved', {title: d.title, to: folderName(to)}), async () => { await api('deck.move', {d: d.uid, folder: was}); refresh(); }, {icon: 'folder'});
+    }
+    /** Out of the trash; taken back into it. */
+    async function restore(d) {
+        await api('deck.restore', {d: d.uid});
+        did(t('u_restored', {title: d.title}), async () => { await api('deck.trash', {d: d.uid}); refresh(); }, {icon: 'rotate-cw'});
+    }
     const set = (v, f = 0) => {
         view = v;
         folder = f;
@@ -129,12 +162,11 @@ export async function homeScreen(app, q) {
 
     const stars = () => new Set(userSetting('stars', []));
 
-    async function star(uid) {
-        const l = stars();
-        l.has(uid) ? l.delete(uid) : l.add(uid);
+    async function star(d) {
+        const on = !stars().has(d.uid);
         try {
-            const r = await api('auth.settings', {settings: {stars: [...l]}});
-            state.user = r.user;
+            await setStar(d.uid, on);
+            did(t(on ? 'u_star' : 'u_unstar', {title: d.title}), async () => { await setStar(d.uid, !on); refresh(); }, {icon: 'star'});
             draw();
         } catch (e) {
             oops(e);
@@ -213,10 +245,9 @@ export async function homeScreen(app, q) {
             e.preventDefault();
             e.stopPropagation();
             el.classList.remove('over');
-            const uid = e.dataTransfer.getData('text/sp-deck');
-            if (uid) try {
-                await api('deck.move', {d: uid, folder: id});
-                ok(t('moved'));
+            const uid = e.dataTransfer.getData('text/sp-deck'), d = data.decks.find((x) => x.uid === uid);
+            if (d) try {
+                await moveDeck(d, id);
                 load();
             } catch (x) {
                 oops(x);
@@ -227,7 +258,9 @@ export async function homeScreen(app, q) {
     async function newFolder() {
         const name = await promptBox(t('new_folder'), t('name'), '', t('create'), 80);
         if (name) try {
-            await api('folder.create', {name, parent: folder});
+            const r = await api('folder.create', {name, parent: folder});
+            // a new folder is empty: taking it back deletes it
+            did(t('u_folder', {name}), async () => { current?.gone(r.id); await api('folder.delete', {id: r.id}); refresh(); }, {icon: 'folder-plus'});
             load();
         } catch (e) {
             oops(e);
@@ -292,7 +325,7 @@ export async function homeScreen(app, q) {
             theme: userSetting('theme') || 'violet',
             format: userSetting('format', '16-9')
         }).meta)), {icon: 'sparkles', appearance: 'outline', variant: 'neutral', size: 'sm'});
-        const head = h('div.hhead', h('h1', title), view === 'folder' && folderMenu(f), h('div.spacer'), view !== 'templates' && sortMenu, view !== 'templates' && viewBtn, fromText, btn(t('open_file'), async () => {
+        const head = h('div.hhead', h('h1', title), view === 'folder' && folderMenu(f), h('div.spacer'), iconBtn(HISTORY_ICON, undoText('history'), () => historyDialog(), {size: 'sm'}), view !== 'templates' && sortMenu, view !== 'templates' && viewBtn, fromText, btn(t('open_file'), async () => {
             const [file] = await pickFile('.savpre,.pptx,.ppt,.odp,application/vnd.openxmlformats-officedocument.presentationml.presentation,application/vnd.ms-powerpoint,application/vnd.oasis.opendocument.presentation');
             if (file) openFile(file, folder);
         }, {icon: 'file-up', appearance: 'outline', variant: 'neutral', size: 'sm'}));
@@ -324,11 +357,13 @@ export async function homeScreen(app, q) {
         }, view !== 'trash' && view !== 'shared' && btn(t('new'), () => newDialog(folder, data), {icon: 'plus'})));
         if (view === 'trash' && list.length) head.append(btn(t('empty_trash'), async () => {
             if (!(await confirmBox(t('empty_trash'), t('empty_trash_t', {n: list.length}), t('delete_forever')))) return;
+            let n = 0;
             try {
-                for (const d of list) await api('deck.purge', {d: d.uid});
+                for (const d of list) { await api('deck.purge', {d: d.uid}); n++; }
             } catch (e) {
                 oops(e);
             }
+            if (n) did(t('u_emptied', {n}), null, {icon: 'trash'});
             load();
         }, {variant: 'danger', appearance: 'outline', size: 'sm'}));
         main.replaceChildren(head, ...body.filter(Boolean));
@@ -350,11 +385,18 @@ export async function homeScreen(app, q) {
                 if (e.detail.value === 'new') return newFolder();
                 if (e.detail.value === 'ren') {
                     const n = await promptBox(t('rename'), t('name'), f.name, t('save'), 80);
-                    if (n) await api('folder.rename', {id: f.id, name: n});
+                    if (n && n !== f.name) {
+                        await api('folder.rename', {id: f.id, name: n});
+                        did(t('u_frename', {from: f.name, name: n}), async () => { await api('folder.rename', {id: f.id, name: f.name}); refresh(); }, {icon: 'pencil'});
+                    }
                 }
                 if (e.detail.value === 'del') {
                     if (!(await confirmBox(t('delete_folder'), t('delete_folder_t', {name: f.name}), t('delete')))) return;
+                    // its presentations go one level up: taking it back makes it again (same name, same place) and puts them
+                    // back; a folder with folders inside cannot be made again as it was (they cannot be moved back)
+                    const inside = data.decks.filter((x) => x.role === 'owner' && x.folder === f.id).map((x) => x.uid), subs = data.folders.some((x) => x.parent === f.id);
                     await api('folder.delete', {id: f.id});
+                    did(t('u_folder_off', {name: f.name}), subs ? null : async () => { const r = await api('folder.create', {name: f.name, parent: f.parent || 0}); for (const uid of inside) await api('deck.move', {d: uid, folder: r.id}); refresh(); }, {variant: 'neutral', icon: 'folder'});
                     set(f.parent ? 'folder' : 'recent', f.parent || 0);
                 }
                 load();
@@ -395,7 +437,7 @@ export async function homeScreen(app, q) {
             onkeydown: (e) => e.stopPropagation(),
             onchange: (e) => {
                 e.currentTarget.classList.toggle('on', !!e.detail?.pressed);
-                setTimeout(() => star(d.uid), 300);
+                setTimeout(() => star(d), 300);
             }
         }) : '', menu));
         c.addEventListener('dragstart', (e) => {
@@ -407,7 +449,7 @@ export async function homeScreen(app, q) {
 
     async function toastTrash(d) {
         if (await confirmBox(t('in_trash'), t('in_trash_t'), t('restore'), false)) try {
-            await api('deck.restore', {d: d.uid});
+            await restore(d);
             load();
         } catch (e) {
             oops(e);
@@ -416,6 +458,8 @@ export async function homeScreen(app, q) {
 
     function cardMenu(d) {
         const own = d.role === 'owner', tr = d.status === 'trashed';
+        // «Share», or «Manage sharing» once it is shared with somebody (people, anyone with the link)
+        const shared = d.shareN ?? (d.shared || 0) + (d.access === 'link' ? 1 : 0);
         const m = h('sav-dropdown', {
                 placement: 'bottom-end',
                 'sheet-on-mobile': true,
@@ -429,7 +473,7 @@ export async function homeScreen(app, q) {
                 square: true,
                 label: t('more')
             }),
-            ...(tr ? [item('restore', 'rotate-cw', t('restore')), item('purge', 'trash', t('delete_forever'), {variant: 'danger'})] : [item('open', 'presentation', t('open')), own && item('share', 'share-2', t('share')), (own || d.role === 'editor') && item('rename', 'pencil', t('rename')), item('copy', 'copy', t('duplicate')), own && item('move', 'folder', t('move_to')),
+            ...(tr ? [item('restore', 'rotate-cw', t('restore')), item('purge', 'trash', t('delete_forever'), {variant: 'danger'})] : [item('open', 'presentation', t('open')), own && item('share', 'share-2', shareLabel(shared)), (own || d.role === 'editor') && item('rename', 'pencil', t('rename')), item('copy', 'copy', t('duplicate')), own && item('move', 'folder', t('move_to')),
                 own && item('tpl', 'layout-template', d.template ? t('not_template') : t('make_template')), item('dl', 'download', t('download')), h('sav-divider'), own ? item('trash', 'trash', t('move_trash'), {variant: 'danger'}) : item('leave', 'log-out', t('leave'), {variant: 'danger'})]));
         m.addEventListener('sav-select', async (e) => {
             try {
@@ -437,42 +481,50 @@ export async function homeScreen(app, q) {
                     case 'open':
                         return go('?d=' + d.uid);
                     case 'share':
-                        return shareDialog(d.uid, d.title);
+                        // the menu says «Manage sharing» as soon as somebody is in, without reading the list again
+                        return shareDialog(d.uid, d.title, null, {shared, onShare: (n) => { d.shareN = n; }}).then(() => draw());
                     case 'rename': {
                         const n = await promptBox(t('rename'), t('title'), d.title);
-                        if (!n) return;
+                        if (!n || n === d.title) return;
                         await api('deck.rename', {d: d.uid, title: n});
+                        did(t('u_rename', {from: d.title, name: n}), async () => { await api('deck.rename', {d: d.uid, title: d.title}); refresh(); }, {icon: 'pencil'});
                         break;
                     }
-                    case 'copy':
-                        await api('deck.duplicate', {d: d.uid, title: t('copy_of', {title: d.title})});
+                    case 'copy': {
+                        const title = t('copy_of', {title: d.title}), r = await api('deck.duplicate', {d: d.uid, title});
+                        did(t('u_copy', {title}), async () => { await api('deck.trash', {d: r.uid}); refresh(); }, {icon: 'copy'});
                         break;
+                    }
                     case 'move': {
                         const to = await pickFolder(d.folder);
                         if (to === null) return;
-                        await api('deck.move', {d: d.uid, folder: to});
+                        await moveDeck(d, to);
                         break;
                     }
-                    case 'tpl':
-                        await api('deck.template', {d: d.uid, on: !d.template});
-                        ok(d.template ? t('saved') : t('template_saved'));
+                    case 'tpl': {
+                        const on = !d.template;
+                        await api('deck.template', {d: d.uid, on});
+                        did(t(on ? 'u_template' : 'u_untemplate', {title: d.title}), async () => { await api('deck.template', {d: d.uid, on: !on}); refresh(); }, {icon: 'layout-template'});
                         break;
+                    }
                     case 'dl':
                         return downloadAs(d.uid);
                     case 'trash':
                         await api('deck.trash', {d: d.uid});
-                        ok(t('in_trash'));
+                        did(t('u_trashed', {title: d.title}), async () => { await api('deck.restore', {d: d.uid}); refresh(); }, {variant: 'neutral', icon: 'trash'});
                         break;
                     case 'restore':
-                        await api('deck.restore', {d: d.uid});
+                        await restore(d);
                         break;
                     case 'purge':
                         if (!(await confirmBox(t('delete_forever'), t('delete_forever_t', {title: d.title}), t('delete_forever')))) return;
                         await api('deck.purge', {d: d.uid});
+                        did(t('u_deleted', {title: d.title}), null, {variant: 'neutral', icon: 'trash'});
                         break;
                     case 'leave':
                         if (!(await confirmBox(t('leave'), t('leave_t', {title: d.title}), t('leave')))) return;
                         await api('deck.leave', {d: d.uid});
+                        did(t('u_left', {title: d.title}), null, {variant: 'neutral', icon: 'log-out'});
                         break;
                 }
                 load();
@@ -515,6 +567,7 @@ export async function homeScreen(app, q) {
     }
     return {
         leave: () => {
+            if (current === me) current = null;
             removeEventListener('dragover', over);
             removeEventListener('drop', dropped);
             removeEventListener('online', onLine);

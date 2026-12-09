@@ -12,6 +12,13 @@ import { download, fileName, write } from './files.js';
 import { Engine } from './formula.js';
 import { normalize } from './model.js';
 import { LOCALES } from './format.js';
+import { shareLabel } from '../../assets/savoffice/levels.js';
+import { did, historyDialog, HISTORY_ICON, undoKeys, undoSetup, undoText } from '../../assets/savoffice/undo.js';
+
+// what was done in the home can be taken back (a message with «Undo», «Recent actions», ⌘/Ctrl+Z on the list only):
+// the undo reloads the home that is on screen now, also after going to another view or folder
+let current = null;
+const refresh = () => current?.();
 
 const defs = () => ({ lang: getLang(), currency: 'EUR', ...(prefs().defaults || {}) });
 /** A template as a workbook, with its values computed (for the small pictures). */
@@ -81,6 +88,9 @@ export async function home(root, view = '', arg = '') {
     if (S.offline) { const have = new Set(await offline.docs()); for (const x of docs) x.away = !have.has(x.id); }
   }
   const reload = async () => { await load(); draw(); };
+  current = reload;
+  undoSetup({ toast, fail });
+  if (!window.__soUndoKeys) { window.__soUndoKeys = true; undoKeys(() => !!document.querySelector('.home .hhead')); }
   await load();
   // documents written offline go to the account as soon as there is a connection; the recent ones are kept for the next time
   const sendLocals = async () => { const mine = locals.filter((l) => l.user && l.user === S.user?.id); if (S.offline || !mine.length) return; for (const l of mine) await toAccount(l.id).catch(() => {}); reload(); };
@@ -126,13 +136,29 @@ export async function home(root, view = '', arg = '') {
     for (const el of tree.querySelectorAll('[data-folder]')) dropOn(el, +el.dataset.folder);
     dropOn(menu.firstElementChild, null);
   }
-  async function newFolder() { const n = await ask(t('new_folder'), t('folder_name'), '', t('create')); if (n) { await api('folder.create', { name: n }); reload(); } }
+  async function newFolder() {
+    const n = await ask(t('new_folder'), t('folder_name'), '', t('create'));
+    if (!n) return;
+    const r = await api('folder.create', { name: n });
+    // a new folder is empty: taking it back deletes it
+    did(t('u_folder', { name: n }), async () => { await api('folder.delete', { id: r.id }); if (location.hash === '#/f/' + r.id) go('#/'); else refresh(); }, { icon: 'folder-plus' });
+    reload();
+  }
+  const folderName = (id) => (id ? folders.find((f) => f.id === id)?.name || t('folders') : t('my_docs'));
+  /** A workbook moved to a folder (null: out of any folder); taken back to where it was. */
+  async function moveDoc(d, to) {
+    const was = d.folder ?? null;
+    if (was === to) return;
+    await api('doc.move', { doc: d.id, folder: to });
+    did(t('u_moved', { title: d.title, to: folderName(to) }), async () => { await api('doc.move', { doc: d.id, folder: was }); refresh(); }, { icon: 'folder' });
+    reload();
+  }
   /** A document dragged onto a folder (or onto "My documents") moves there. */
   function dropOn(el, id) {
     if (!el) return;
     el.addEventListener('dragover', (e) => { if (e.dataTransfer.types.includes('text/sd-doc')) { e.preventDefault(); el.classList.add('over'); } });
     el.addEventListener('dragleave', () => el.classList.remove('over'));
-    el.addEventListener('drop', async (e) => { e.preventDefault(); el.classList.remove('over'); const pid = e.dataTransfer.getData('text/sd-doc'); if (pid) { try { await api('doc.move', { doc: pid, folder: id }); toast(t('moved'), 'success'); reload(); } catch (x) { fail(x); } } });
+    el.addEventListener('drop', async (e) => { e.preventDefault(); el.classList.remove('over'); const pid = e.dataTransfer.getData('text/sd-doc'), d = docs.find((x) => x.id === pid); if (d) { try { await moveDoc(d, id); } catch (x) { fail(x); } } });
   }
   const mineTpl = () => (prefs().templates || []).map((id) => docs.find((d) => d.id === id && !d.deleted)).filter(Boolean).map((d) => ({ ...d, pv: previews.get(d.id) }));
   const SORT = { updated: (a, b) => (a.updated < b.updated ? 1 : -1), opened: (a, b) => ((a.opened || a.updated) < (b.opened || b.updated) ? 1 : -1), name: (a, b) => a.title.localeCompare(b.title, getLang(), { numeric: true }), words: (a, b) => (b.words || 0) - (a.words || 0) };
@@ -150,8 +176,9 @@ export async function home(root, view = '', arg = '') {
     const sortMenu = drop(h('sav-button', { appearance: 'ghost', variant: 'neutral', size: 'sm', caret: true }, t('sort_' + sort)), () => ['updated', 'opened', 'name', 'words'].map((k) => [null, t('sort_' + k), () => { sort = k; setPrefs({ sort: k }).catch(() => {}); draw(); }, { check: sort === k }]), { placement: 'bottom-end' });
     const viewBtn = iconBtn(mode === 'grid' ? 'list' : 'layout-grid', t(mode === 'grid' ? 'view_list' : 'view_grid'), () => { mode = mode === 'grid' ? 'list' : 'grid'; setPrefs({ view: mode }).catch(() => {}); draw(); });
     const head = h('div.hhead', h('h1', title), folder ? folderMenu(folder) : null, h('div.spacer'),
+      iconBtn(HISTORY_ICON, undoText('history'), () => historyDialog()),
       view === 'templates' && !term ? null : [sortMenu, viewBtn],
-      view === 'trash' && !term ? (list.length ? btn(t('empty_trash'), { size: 'sm', variant: 'danger', appearance: 'outline', onclick: async () => { if (!(await confirm(t('empty_trash'), t('empty_trash_t', { n: list.length }), t('delete_forever')))) return; try { await api('doc.empty_trash', {}); } catch (e) { fail(e); } reload(); } }) : null)
+      view === 'trash' && !term ? (list.length ? btn(t('empty_trash'), { size: 'sm', variant: 'danger', appearance: 'outline', onclick: async () => { if (!(await confirm(t('empty_trash'), t('empty_trash_t', { n: list.length }), t('delete_forever')))) return; try { const r = await api('doc.empty_trash', {}); did(t('u_emptied', { n: r.deleted ?? list.length }), null, { variant: 'neutral', icon: 'trash' }); } catch (e) { fail(e); } reload(); } }) : null)
         : btn(t('open_file'), { size: 'sm', icon: 'file-up', appearance: 'outline', variant: 'neutral', onclick: () => importFile(folder?.id) }));
     const body = [];
     if (S.offline) body.push(h('sav-alert.offbar', { variant: 'warning', heading: t('offline_on') }, t('offline_on_t')));
@@ -171,7 +198,22 @@ export async function home(root, view = '', arg = '') {
     return [h('p.muted', t('templates_n', { n: Object.keys(TEMPLATES).length })), ...TPL_CATS.flatMap((c) => [h('h2', catName(c)), h('div.grid.tpls', Object.keys(TEMPLATES).filter((k) => TEMPLATES[k].cat === c).map((k) => tplCard(k, () => use(k))))]), h('h2', t('my_templates')), mine.length ? h('div.grid.tpls', mine.map((d) => tile(d.title, () => use(d.id), { class: 'tpl' }, h('div.tthumb', thumb(d)), h('span', d.title)))) : h('p.muted', t('my_templates_hint'))];
   }
   function folderMenu(f) {
-    return drop(h('sav-button', { icon: 'ellipsis', label: t('more'), appearance: 'ghost', variant: 'neutral', size: 'sm', square: true }), [['pencil', t('rename'), async () => { const n = await ask(t('rename'), t('folder_name'), f.name); if (n) { await api('folder.rename', { id: f.id, name: n }); reload(); } }], '-', ['trash', t('delete'), async () => { if (await confirm(f.name, t('folder_delete_text'), t('delete'))) { await api('folder.delete', { id: f.id }); go('#/'); } }, { danger: true }]]);
+    const rename = async () => {
+      const n = await ask(t('rename'), t('folder_name'), f.name);
+      if (!n || n === f.name) return;
+      await api('folder.rename', { id: f.id, name: n });
+      did(t('u_frename', { from: f.name, name: n }), async () => { await api('folder.rename', { id: f.id, name: f.name }); refresh(); }, { icon: 'pencil' });
+      reload();
+    };
+    // a deleted folder cannot come back as it was: taking it back makes it again, with the same name, and puts back its workbooks
+    const remove = async () => {
+      if (!(await confirm(f.name, t('folder_delete_text'), t('delete')))) return;
+      const inside = docs.filter((d) => d.mine && d.folder === f.id).map((d) => d.id);
+      await api('folder.delete', { id: f.id });
+      did(t('u_folder_off', { name: f.name }), async () => { const r = await api('folder.create', { name: f.name }); for (const id of inside) await api('doc.move', { doc: id, folder: r.id }); go('#/f/' + r.id); }, { variant: 'neutral', icon: 'folder' });
+      go('#/');
+    };
+    return drop(h('sav-button', { icon: 'ellipsis', label: t('more'), appearance: 'ghost', variant: 'neutral', size: 'sm', square: true }), [['pencil', t('rename'), rename], '-', ['trash', t('delete'), remove, { danger: true }]]);
   }
   const info = (d) => [d.mine === false ? d.owner : null, d.local ? null : when(d.updated), d.words !== null && d.words !== undefined ? t(d.words === 1 ? 'cells_1' : 'cells_n', { n: d.words.toLocaleString(getLang()) }) : null, d.suspended ? t('suspended') : null, d.away ? t('not_offline') : null].filter(Boolean).join(' · ');
   const stop = (n) => { n.addEventListener('click', (e) => e.stopPropagation()); n.addEventListener('keydown', (e) => e.stopPropagation()); return n; };
@@ -179,12 +221,12 @@ export async function home(root, view = '', arg = '') {
   const star = (d) => {
     if (d.local || d.deleted) return null;
     const b = stop(h('sav-favourite-button.starb', { icon: 'star', appearance: 'ghost', size: 'sm', label: t('starred'), pressed: !!d.starred, class: d.starred ? 'on' : '' }));
-    b.addEventListener('change', async (e) => { const on = !!e.detail?.pressed; d.starred = on; b.classList.toggle('on', on); try { await api('doc.star', { doc: d.id, on }); } catch (x) { d.starred = !on; fail(x); } setTimeout(draw, 300); });
+    b.addEventListener('change', async (e) => { const on = !!e.detail?.pressed; d.starred = on; b.classList.toggle('on', on); try { await api('doc.star', { doc: d.id, on }); did(t(on ? 'u_star' : 'u_unstar', { title: d.title }), async () => { await api('doc.star', { doc: d.id, on: !on }); refresh(); }, { icon: 'star' }); } catch (x) { d.starred = !on; fail(x); } setTimeout(draw, 300); });
     return b;
   };
   const more = (d) => stop(drop(h('sav-button', { icon: 'ellipsis-vertical', label: t('more'), appearance: 'ghost', variant: 'neutral', size: 'sm', square: true }), () => cardMenu(d), { placement: 'bottom-end', label: d.title }));
   const open = async (d) => {
-    if (d.deleted) { if (await confirm(t('in_trash'), t('in_trash_t'), t('restore'), false)) { await api('doc.restore', { doc: d.id }).catch(fail); reload(); } return; }
+    if (d.deleted) { if (await confirm(t('in_trash'), t('in_trash_t'), t('restore'), false)) { await restore(d).catch(fail); reload(); } return; }
     go('#/d/' + d.id);
   };
   function card(d) {
@@ -193,20 +235,37 @@ export async function home(root, view = '', arg = '') {
     c.addEventListener('dragstart', (e) => { e.dataTransfer.setData('text/sd-doc', d.id); e.dataTransfer.effectAllowed = 'move'; });
     return c;
   }
-  function cardMenu(d) {
-    const act = (r, b, msg) => api(r, { doc: d.id, ...b }).then(() => { if (msg) toast(msg, 'success'); return reload(); }).catch(fail);
-    if (d.local) return [['sheet', t('open'), () => open(d)], S.offline ? null : ['cloud-upload', t('save_account'), () => toAccount(d.id).then(reload)], '-', ['trash', t('delete_forever'), async () => { if (await confirm(d.title, t('delete_sure'), t('delete'))) { await local.remove(d.id); reload(); } }, { danger: true }]];
-    if (d.deleted) return [['rotate-cw', t('restore'), () => act('doc.restore')], ['trash', t('delete_forever'), async () => { if (await confirm(t('delete_forever'), t('delete_sure'), t('delete_forever'))) await act('doc.delete'); }, { danger: true }]];
-    const isT = (prefs().templates || []).includes(d.id), own = d.mine;
-    return [['sheet', t('open'), () => open(d)], own ? ['share-2', t('share'), () => shareDialog({ pid: d.id, title: d.title })] : null, can(d.role, 'editor') ? ['pencil', t('rename'), async () => { const n = await ask(t('rename'), t('rename_doc'), d.title); if (n) await act('doc.rename', { title: n }); }] : null, ['copy', t('duplicate'), () => act('doc.duplicate', { title: `${t('copy_of')} ${d.title}`.slice(0, 160) })], own ? ['folder', t('move_to'), () => moveDialog(d)] : null,
-      own ? ['layout-template', t(isT ? 'not_template' : 'as_template'), async () => { const l = new Set(prefs().templates || []); if (isT) l.delete(d.id); else l.add(d.id); await setPrefs({ templates: [...l].slice(-30) }); toast(t(isT ? 'settings_saved' : 'as_template_done'), 'success'); draw(); }] : null,
-      ['download', t('download'), () => downloadDialog(d)], ['link', t('copy_link'), () => copyText(`${location.origin}${location.pathname}#/d/${d.id}`, t('link_copied'))], own ? null : ['flag', t('report'), () => reportDialog(d.id)], '-',
-      own ? ['trash', t('to_trash'), () => act('doc.trash', {}, t('moved_trash')), { danger: true }] : ['log-out', t('leave'), () => act('doc.leave'), { danger: true }]];
+  /** Out of the trash; taken back into it. */
+  async function restore(d) {
+    await api('doc.restore', { doc: d.id });
+    did(t('u_restored', { title: d.title }), async () => { await api('doc.trash', { doc: d.id }); refresh(); }, { icon: 'rotate-ccw' });
   }
-  function moveDialog(d) { const s = select(t('folders'), [['', t('no_folder')], ...folders.map((f) => [String(f.id), f.name])], d.folder ? String(d.folder) : '', null, { size: 'md' }); dialog({ title: t('move_to'), width: '26rem', body: s, actions: [{ label: t('cancel') }, { label: t('apply'), primary: true, run: async () => { await api('doc.move', { doc: d.id, folder: s.value ? +s.value : null }); reload(); } }] }); }
+  function cardMenu(d) {
+    const act = (r, b, after) => api(r, { doc: d.id, ...b }).then((x) => { after?.(x); return reload(); }).catch(fail);
+    if (d.local) return [['sheet', t('open'), () => open(d)], S.offline ? null : ['cloud-upload', t('save_account'), () => toAccount(d.id).then(reload)], '-', ['trash', t('delete_forever'), async () => { if (await confirm(d.title, t('delete_sure'), t('delete'))) { await local.remove(d.id); did(t('u_deleted', { title: d.title }), null, { variant: 'neutral', icon: 'trash' }); reload(); } }, { danger: true }]];
+    if (d.deleted) return [['rotate-cw', t('restore'), () => restore(d).then(reload, fail)], ['trash', t('delete_forever'), async () => { if (await confirm(t('delete_forever'), t('delete_sure'), t('delete_forever'))) await act('doc.delete', {}, () => did(t('u_deleted', { title: d.title }), null, { variant: 'neutral', icon: 'trash' })); }, { danger: true }]];
+    const isT = (prefs().templates || []).includes(d.id), own = d.mine;
+    // «Share», or «Manage sharing» once it is shared with somebody (people, anyone with the link)
+    const shared = d.shared ?? (d.people || 0) + (d.visibility === 'link' ? 1 : 0);
+    const template = async () => {
+      const was = prefs().templates || [], l = new Set(was);
+      if (isT) l.delete(d.id); else l.add(d.id);
+      await setPrefs({ templates: [...l].slice(-30) });
+      did(t(isT ? 'u_untemplate' : 'as_template_done', { title: d.title }), async () => { await setPrefs({ templates: was }); refresh(); }, { icon: 'layout-template' });
+      draw();
+    };
+    return [['sheet', t('open'), () => open(d)], own ? ['share-2', shareLabel(shared), () => shareDialog({ pid: d.id, title: d.title, shared, onShare: (n) => { d.shared = n; } })] : null,
+      can(d.role, 'editor') ? ['pencil', t('rename'), async () => { const n = await ask(t('rename'), t('rename_doc'), d.title); if (n && n !== d.title) await act('doc.rename', { title: n }, () => did(t('u_rename', { from: d.title, name: n }), async () => { await api('doc.rename', { doc: d.id, title: d.title }); refresh(); }, { icon: 'pencil' })); }] : null,
+      ['copy', t('duplicate'), () => act('doc.duplicate', { title: `${t('copy_of')} ${d.title}`.slice(0, 160) }, (r) => did(t('u_copy', { title: r.doc.title }), async () => { await api('doc.trash', { doc: r.doc.id }); refresh(); }, { icon: 'copy' }))], own ? ['folder', t('move_to'), () => moveDialog(d)] : null,
+      own ? ['layout-template', t(isT ? 'not_template' : 'as_template'), () => template().catch(fail)] : null,
+      ['download', t('download'), () => downloadDialog(d)], ['link', t('copy_link'), () => copyText(`${location.origin}${location.pathname}#/d/${d.id}`, t('link_copied'))], own ? null : ['flag', t('report'), () => reportDialog(d.id)], '-',
+      own ? ['trash', t('to_trash'), () => act('doc.trash', {}, () => did(t('u_trashed', { title: d.title }), async () => { await api('doc.restore', { doc: d.id }); refresh(); }, { variant: 'neutral', icon: 'trash' })), { danger: true }]
+        : ['log-out', t('leave'), () => act('doc.leave', {}, () => did(t('u_left', { title: d.title }), null, { variant: 'neutral', icon: 'log-out' })), { danger: true }]];
+  }
+  function moveDialog(d) { const s = select(t('folders'), [['', t('no_folder')], ...folders.map((f) => [String(f.id), f.name])], d.folder ? String(d.folder) : '', null, { size: 'md' }); dialog({ title: t('move_to'), width: '26rem', body: s, actions: [{ label: t('cancel') }, { label: t('apply'), primary: true, run: () => moveDoc(d, s.value ? +s.value : null) }] }); }
   draw();
   document.title = (folder ? folder.name : t(V[view][0])) + ' – SavSpreadsheets';
-  return () => { seen.disconnect(); removeEventListener('online', onLine); };
+  return () => { seen.disconnect(); removeEventListener('online', onLine); if (current === reload) current = null; };
 }
 
 /** Download from the home, without opening the workbook. */

@@ -1,7 +1,17 @@
 /** The version of SavNotes (in the footer) and what changed in each one (the page #/changelog). Newest first. */
-export const VERSION = '1.2.0';
+export const VERSION = '1.3.1';
 
 export const CHANGES = [
+  {
+    v: '1.3.1', date: '2026-12-09', items: [
+      ['Undo in the home: moving a notebook to the trash, restoring it, renaming it, duplicating it, its tags and its star say what was done with «Undo», and so do renaming a tag (deleting a tag is listed but cannot be undone); «Recent actions» (the clock button next to the view) lists what was done in this visit, each undoable on its own, and ⌘/Ctrl+Z undoes the last one while the list of notebooks is on screen (inside a notebook ⌘/Ctrl+Z stays the undo of the notebook). Deleting for ever and emptying the trash are listed but cannot be undone', 'Annulla nella home: spostare un quaderno nel cestino, ripristinarlo, rinominarlo, duplicarlo, i suoi tag e la sua stella dicono cosa è stato fatto con «Annulla», e così rinominare un tag (eliminare un tag è elencato ma non si può annullare); «Azioni recenti» (il pulsante con l’orologio accanto alla vista) elenca ciò che è stato fatto in questa visita, ognuna annullabile da sola, e ⌘/Ctrl+Z annulla l’ultima mentre l’elenco dei quaderni è sullo schermo (dentro un quaderno ⌘/Ctrl+Z resta l’annulla del quaderno). Eliminare per sempre e svuotare il cestino sono elencati ma non si possono annullare'],
+    ],
+  },
+  {
+    v: '1.3.0', date: '2026-12-08', items: [
+      ['Starred: press the star of a notebook in the home to find it in «Starred», in the side menu (on phones in the bar at the bottom), as in SavDocuments and SavPresentations. The star is yours: the notebook does not change', 'Preferiti: premi la stella di un quaderno nella home per ritrovarlo in «Preferiti», nel menu a lato (sui telefoni nella barra in basso), come in SavDocuments e SavPresentations. La stella è tua: il quaderno non cambia'],
+    ],
+  },
   {
     v: '1.2.0', date: '2026-12-04', items: [
       ['Tags: give a notebook one or more tags («Tags» in its menu, in the home or inside the notebook). The tags are on the side of the home (on phones a row under «New»): one shows only its notebooks, and from there it can be renamed or deleted everywhere. The search finds tags too (#name looks only at the tags), and .savnot files keep them', 'Tag: dai a un quaderno uno o più tag («Tag» nel suo menu, nella home o dentro il quaderno). I tag stanno a lato della home (sui telefoni una riga sotto «Nuovo»): uno mostra solo i suoi quaderni, e da lì si può rinominare o eliminare ovunque. La ricerca trova anche i tag (#nome guarda solo i tag), e i file .savnot li conservano'],

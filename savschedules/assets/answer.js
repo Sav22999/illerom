@@ -45,7 +45,7 @@ export async function answerPage(root, pid, urlKey) {
     if (s.place) chips.push(h('span.pchip', icon('map-pin'), s.place));
     if (st.deadline && !s.closed) chips.push(h('span.pchip', icon('hourglass'), t('answers_until', { d: new Date(st.deadline).toLocaleString(getLang(), { weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }) })));
     if (slots()) chips.push(h('span.pchip', icon('ticket'), st.maxPer === 1 ? t('pick_one') : st.maxPer ? t('pick_up_to', { n: st.maxPer }) : t('pick_any')));
-    else if (assign()) chips.push(h('span.pchip', icon('shuffle'), t('assign_hint')));
+    else if (assign()) chips.push(h('span.pchip', icon('shuffle'), st.perPerson === 0 ? t('assign_hint_share') : st.perPerson > 1 ? t('assign_hint_n', { n: st.perPerson }) : t('assign_hint')));
     else chips.push(h('span.pchip', icon('vote'), st.maybe ? t('vote_hint_maybe') : t('vote_hint')));
     chips.push(h('span.pchip', icon('globe'), t('times_in', { z: zoneName(tz) })));
     if (st.access === 'account') chips.push(h('span.pchip', icon('lock'), t('signed_in_only')));
@@ -66,17 +66,19 @@ export async function answerPage(root, pid, urlKey) {
     if (s.isOwner) out.push(h('sav-alert', { variant: 'neutral' }, icon('info', { slot: 'icon' }), t('owner_view'), h('div.prow', { style: 'margin-top:.5rem' }, btn(t('see_answers'), { size: 'sm', href: '#/r/' + s.id }), btn(t('edit'), { size: 'sm', href: '#/e/' + s.id }))));
     return out;
   }
-  /** Assign: the slot the organiser gave to this person, and everybody's when the answers are not hidden. */
+  /** Assign: the slots the organiser gave to this person (one or more), and everybody's when the answers are not hidden. */
   function assignedBox() {
     if (!assign() || !s.assignment?.length) return null;
     const m = mineResp(), byId = new Map(s.options.map((o) => [o.id, o])), names = new Map((s.responses || []).map((r) => [r.id, r.name]));
-    const mine = m && s.assignment.find((a) => a.response === m.id), o = mine && byId.get(mine.option);
+    const mine = m ? s.assignment.filter((a) => a.response === m.id && byId.has(a.option)) : [], list = mine.map((a) => byId.get(a.option));
     const when_ = (x) => (x.day ? longDay(x.day) : longDay(byDay([x], tz)[0][0]) + ' · ' + span(x, tz, ''));
-    const head = o ? h('div.fin', h('div.ficon', icon('calendar-check')), h('div.grow', h('small', t('your_slot')), h('strong', when_(o)), o.label ? h('span.muted', o.label) : null),
-      btn(t('add_calendar'), { icon: 'calendar-plus', size: 'sm', onclick: () => download(toIcs([{ option: o, title: s.title, descr: s.descr, place: s.place, url: publicUrl(s.id), uid: s.id + '-' + m.id }]), fileName(s.title, 'ics')) }))
+    const ics = () => download(toIcs(list.map((o) => ({ option: o, title: s.title, descr: s.descr, place: s.place, url: publicUrl(s.id), uid: s.id + '-' + m.id + (list.length > 1 ? '-' + o.id : '') }))), fileName(s.title, 'ics'));
+    const o = list[0];
+    const head = list.length === 1 ? h('div.fin', h('div.ficon', icon('calendar-check')), h('div.grow', h('small', t('your_slot')), h('strong', when_(o)), o.label ? h('span.muted', o.label) : null), btn(t('add_calendar'), { icon: 'calendar-plus', size: 'sm', onclick: ics }))
+      : list.length ? h('div.fin', h('div.ficon', icon('calendar-check')), h('div.grow', h('small', t('your_slots')), h('strong', tn('n_slots', list.length)), h('ul.myslots', list.map((x) => h('li', when_(x), x.label ? h('span.muted', ' · ' + x.label) : null)))), btn(t('add_calendar'), { icon: 'calendar-plus', size: 'sm', onclick: ics }))
       : m ? h('div.fin', h('div.ficon.none', icon('user-x')), h('div.grow', h('small', t('slots_given')), h('strong', t('no_slot_for_you')))) : h('div.fin', h('div.ficon', icon('calendar-check')), h('div.grow', h('small', t('slots_given')), h('strong', t('slots_given_t'))));
     const others = s.assignment.filter((a) => names.has(a.response));
-    return h('sav-card.final', head, others.length > 1 || (others.length && !mine) ? h('ul.alist', others.map((a) => { const x = byId.get(a.option); return x ? h('li' + (mine === a ? '.me' : ''), h('span.at', when_(x)), h('span.an', face(names.get(a.response), null, 22), h('b', names.get(a.response)))) : null; })) : null);
+    return h('sav-card.final', head, others.length > mine.length ? h('ul.alist', others.map((a) => { const x = byId.get(a.option); return x ? h('li' + (mine.includes(a) ? '.me' : ''), h('span.at', when_(x)), h('span.an', face(names.get(a.response), null, 22), h('b', names.get(a.response)))) : null; })) : null);
   }
   /** The answer already given, with what can be done with it. */
   function mineBox() {
@@ -164,7 +166,8 @@ export async function answerPage(root, pid, urlKey) {
   fill();
   function drawForm() {
     if (!editing || !canAnswer() || !s.options.length) return put(formBox);
-    const n = Object.keys(choices).length, mine = mineResp();
+    // (only the slots there are now: a slot removed by the organiser while choosing does not count as answered)
+    const n = s.options.filter((o) => choices[o.id]).length, mine = mineResp();
     // assign: every slot needs an answer, otherwise "not available" could be a slot simply overlooked
     const missing = assign() ? s.options.length - n : 0;
     const summary = slots() ? (n ? t('n_selected', { n }) : t('select_slot')) : assign() ? (missing ? tn('answer_all', missing) : t('all_answered')) : n ? t('n_answered', { n, m: s.options.length }) : t('answer_each');

@@ -103,6 +103,101 @@ function share_state_out(array $n): array
         'released' => !empty($n['released']), 'open' => $r['open'], 'desc' => $r['desc'], 'show' => $r['show']];
 }
 
+/**
+ * What a share link points to (a file or a folder), with the name of its owner: null when the token is not good, the
+ * thing is in the trash (trashing it also forgets the link) or its owner cannot use SavDrive any more. Never the Vault:
+ * what it keeps is not in nodes at all (lib/vault.php).
+ */
+function pub_node(string $tok): ?array
+{
+    if (!preg_match('/^[a-f0-9]{32}$/', $tok)) return null;
+    $st = db()->prepare('SELECT n.*, u.name owner, u.activated, u.status ustatus FROM ' . t('nodes') . ' n JOIN ' . t('users') . ' u ON u.id = n.user_id WHERE n.share_token = ? AND n.trashed_at IS NULL');
+    $st->execute([$tok]);
+    $n = $st->fetch() ?: null;
+    return $n && $n['ustatus'] === 'active' && $n['activated'] ? $n : null;
+}
+
+/**
+ * Something inside a folder shared with a link (the folder itself for its own uid): it must belong to the same owner,
+ * be out of the trash, and every folder between it and the shared one too. Null otherwise.
+ */
+function pub_inside(array $root, string $uid, ?string $kind = null): ?array
+{
+    if ($root['kind'] !== 'folder') return null;
+    $n = $uid === '' || $uid === $root['uid'] ? $root : node_by_uid($uid);
+    if (!$n || (int)$n['user_id'] !== (int)$root['user_id'] || $n['trashed_at'] || ($kind && $n['kind'] !== $kind)) return null;
+    if ((int)$n['id'] === (int)$root['id']) return $n;
+    $st = db()->prepare('SELECT id, parent_id, trashed_at FROM ' . t('nodes') . ' WHERE id = ? AND user_id = ?');
+    for ($p = $n['parent_id'], $i = 0; $p !== null && $i <= MAX_DEPTH + 1; $i++) {
+        if ((int)$p === (int)$root['id']) return $n;
+        $st->execute([(int)$p, (int)$root['user_id']]);
+        $row = $st->fetch();
+        if (!$row || $row['trashed_at']) return null;
+        $p = $row['parent_id'];
+    }
+    return null;
+}
+
+/**
+ * A folder shared with a link, as its page lists it: [rows by id, child ids by parent id, size(id) → [bytes, items, files]].
+ * Only what is out of the trash: what is inside a folder in the trash is never reached from here.
+ */
+function pub_tree(array $f): array
+{
+    $owner = (int)$f['user_id'];
+    $ids = implode(',', subtree_ids($owner, (int)$f['id']));
+    $st = db()->prepare('SELECT id, uid, parent_id, kind, name, mime, size, updated_at FROM ' . t('nodes') . " WHERE user_id = ? AND id IN ($ids) AND trashed_at IS NULL");
+    $st->execute([$owner]);
+    $rows = [];
+    $kids = [];
+    foreach ($st->fetchAll() as $n) {
+        $rows[(int)$n['id']] = $n;
+        if ((int)$n['id'] !== (int)$f['id']) $kids[(int)$n['parent_id']][] = (int)$n['id'];
+    }
+    $memo = [];
+    $size = function (int $id, int $depth = 0) use (&$size, &$kids, &$rows, &$memo): array {
+        if (isset($memo[$id])) return $memo[$id];
+        $b = 0; $c = 0; $files = 0;
+        if ($depth <= MAX_DEPTH) foreach ($kids[$id] ?? [] as $k) {
+            if ($rows[$k]['kind'] === 'file') { $b += (int)$rows[$k]['size']; $c++; $files++; continue; }
+            [$kb, $kc, $kf] = $size($k, $depth + 1);
+            $b += $kb; $c += 1 + $kc; $files += $kf;
+        }
+        return $memo[$id] = [$b, $c, $files];
+    };
+    return [$rows, $kids, $size];
+}
+
+/**
+ * The files of a folder for a ZIP (lib/zipstream.php), with the path of each from the folder down. $roles: the levels of
+ * a person who is not the owner (only what they can read goes in); null = everything that is not in the trash.
+ */
+function folder_zip_entries(int $owner, array $f, ?array $roles = null): array
+{
+    $ids = implode(',', subtree_ids($owner, (int)$f['id']));
+    $st = db()->prepare('SELECT id, parent_id, kind, name, size, bkey, updated_at, trashed_at FROM ' . t('nodes') . " WHERE user_id = ? AND id IN ($ids)");
+    $st->execute([$owner]);
+    $rows = [];
+    foreach ($st->fetchAll() as $n) $rows[(int)$n['id']] = $n;
+    // the path of a file inside the folder: the names of the folders between them (none of them in the trash)
+    $path = function (array $n) use (&$rows, $f): ?string {
+        $parts = [$n['name']];
+        for ($p = (int)$n['parent_id'], $i = 0; $p && $p !== (int)$f['id']; $p = (int)$rows[$p]['parent_id'], $i++) {
+            if (!isset($rows[$p]) || $rows[$p]['trashed_at'] || $i > MAX_DEPTH) return null;
+            array_unshift($parts, $rows[$p]['name']);
+        }
+        return implode('/', $parts);
+    };
+    $entries = [];
+    foreach ($rows as $id => $n) {
+        if ($n['kind'] !== 'file' || !$n['bkey'] || $n['trashed_at'] || ($roles !== null && level($roles[$id] ?? null) < level('read'))) continue;
+        if (($name = $path($n)) === null) continue;
+        $entries[] = ['name' => $name, 'path' => blob_path($owner, (string)$n['bkey']), 'size' => (int)$n['size'], 'time' => $n['updated_at']];
+    }
+    usort($entries, fn($a, $b) => strcmp($a['name'], $b['name']));
+    return $entries;
+}
+
 /** The type of a file from its name, when the browser did not give a good one. */
 function guess_mime(string $name, string $given): string
 {
@@ -209,6 +304,8 @@ function out_node(array $n, array $extra = []): array
         'color' => $n['color'],
         'starred' => (bool)$n['starred'],
         'shared' => $n['share_token'] !== null,
+        // a link that was there but whose availability is over: the drive shows it with its own icon
+        'linkEnded' => $n['share_token'] !== null && !empty($n['release_until']) && strtotime($n['release_until'] . ' UTC') <= time(),
         'app' => $n['kind'] === 'file' && isset(SAVOFFICE[$ext]) ? SAVOFFICE[$ext][0] : null,
         'trashed' => iso($n['trashed_at']),
         'created' => iso($n['created_at']),

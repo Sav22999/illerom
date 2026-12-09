@@ -5,7 +5,7 @@
  * Accounts:     the ones of SavSchedules (same users, same session): auth.config, auth.me, auth.register, auth.login
  *               (and the routes of ../identity/identity.php), auth.resend, auth.verify, auth.logout, auth.password, auth.forgot,
  *               auth.reset, auth.profile, auth.export, auth.delete
- * Boards:       wb.init, wb.prefs, wb.get, wb.create, wb.save, wb.duplicate, wb.trash, wb.restore, wb.delete, wb.empty_trash,
+ * Boards:       wb.init, wb.prefs, wb.get, wb.create, wb.save, wb.duplicate, wb.star, wb.trash, wb.restore, wb.delete, wb.empty_trash,
  *               wb.share.list, wb.share (owner: who else may edit or look at a board), wb.poll (news of a board open: its version, who is on it)
  * Pictures:     media (public by its random id), media.upload, media.list, media.delete, search, search.thumb, media.import
  *
@@ -338,7 +338,9 @@ switch ($r) {
         // Everything the home needs: the settings and the boards (without their items)
         $u = reader();
         $p = profile($u);
-        send_json(['ok' => true, 'prefs' => (object)profile_prefs($p), 'boards' => array_map('out_board_card', boards_of($u['id'])), 'shared' => boards_shared_with((int)$u['id']), 'trashDays' => TRASH_DAYS]);
+        $stars = starred_boards((int)$u['id']);
+        $star = fn($b) => $b + ['starred' => isset($stars[$b['id']])];
+        send_json(['ok' => true, 'prefs' => (object)profile_prefs($p), 'boards' => array_map(fn($b) => $star(out_board_card($b)), boards_of($u['id'])), 'shared' => array_map($star, boards_shared_with((int)$u['id'])), 'trashDays' => TRASH_DAYS]);
 
     case 'wb.share.list':
         // ?id=: the people of a board (its owner)
@@ -447,6 +449,16 @@ switch ($r) {
         $title = s($b, 'title', 160) ?: mb_substr((ui_lang($b) === 'it' ? 'Copia di ' : 'Copy of ') . $src['title'], 0, 160);
         $board = create_board($u, $title, json_decode((string)$src['settings'], true) ?: [], json_decode((string)$src['items'], true) ?: [], (string)$src['thumb']);
         send_json(['ok' => true, 'board' => out_board_card($board)]);
+
+    case 'wb.star':
+        // {id, on}: the star of a board for this account (as in SavDocuments), its own or one shared with it. Not a change of
+        // the board: it keeps its place in the home and its version
+        $u = writer();
+        $b = body();
+        $row = board_for($u, $b['id'] ?? '');
+        if (!empty($b['on'])) q('INSERT IGNORE INTO ' . t('wb_stars') . ' (user_id, board_id, created_at) VALUES (?,?,?)', [$u['id'], $row['id'], now_utc()]);
+        else q('DELETE FROM ' . t('wb_stars') . ' WHERE user_id = ? AND board_id = ?', [$u['id'], $row['id']]);
+        send_json(['ok' => true]);
 
     case 'wb.trash':
     case 'wb.restore':

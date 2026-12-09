@@ -12,6 +12,8 @@ import { getLang, setLang, t } from './i18n.js';
 import { S, api, setCounts } from './store.js';
 import { commands, applyTheme, go, land, reset, setUser, unverified, verify } from './account.js';
 import { importFile, readPending, refreshFeeds, savedFromAddress } from './actions.js';
+import { stuck } from '../../assets/savoffice/stuck.js';
+stuck('.dhead'); // the head of the page, stuck below the top bar: a light shadow while the page scrolls under it
 
 const root = document.getElementById('app');
 let leave = null, turn = 0, routes = 0, pendingFile = null;

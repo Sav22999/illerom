@@ -1,7 +1,14 @@
 /** The version of SavSchedules (in the footer) and what changed in each one (the page #/changelog). Newest first. */
-export const VERSION = '1.4.5';
+export const VERSION = '1.5.0';
 
 export const CHANGES = [
+  {
+    v: '1.5.0', date: '2026-12-08', items: [
+      ['Slot assignment: how many slots each person gets (a number, or all of them shared out evenly), and whether the slots of one person come one after the other or spread out (by at least some slots), as a preferred or required rule', 'Assegnazione slot: quanti slot riceve ogni persona (un numero, o tutti divisi in parti uguali), e se gli slot di una persona vengono uno dopo l’altro o distanziati (di almeno qualche slot), come regola preferita o obbligatoria'],
+      ['Fixed: the slots cut by dragging on the week lost their answers at every later change of the schedule, while the editor stayed open', 'Corretto: gli slot creati trascinando sulla settimana perdevano le risposte a ogni modifica successiva della pianificazione, finché l’editor restava aperto'],
+      ['Fixed: after “Change the assignment”, Cancel shows the confirmed assignment again instead of the changes', 'Corretto: dopo «Modifica l’assegnazione», Annulla mostra di nuovo l’assegnazione confermata invece delle modifiche'],
+    ],
+  },
   {
     v: '1.4.5', date: '2026-12-02', items: [
       ['The times you set (slots, deadline) say the time zone of the poll (CET, GMT-5…), the one chosen in its settings', 'Gli orari che imposti (fasce, scadenza) indicano il fuso orario del sondaggio (CET, GMT-5…), quello scelto nelle sue impostazioni'],

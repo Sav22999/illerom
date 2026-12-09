@@ -573,6 +573,7 @@ function groups_of(array $u): array
 {
     $rows = q('SELECT DISTINCT g.* FROM ' . t('split_groups') . ' g LEFT JOIN ' . t('split_members') . ' m ON m.group_id = g.id AND m.user_id = ?
         WHERE g.owner_id = ? OR m.id IS NOT NULL ORDER BY g.updated_at DESC', [$u['id'], $u['id']])->fetchAll();
+    $stars = array_fill_keys(array_map('intval', q('SELECT group_id FROM ' . t('split_stars') . ' WHERE user_id = ?', [$u['id']])->fetchAll(PDO::FETCH_COLUMN)), true);
     $out = [];
     foreach ($rows as $g) {
         $members = members_of((int)$g['id']);
@@ -591,7 +592,7 @@ function groups_of(array $u): array
         $out[] = ['id' => $g['gid'], 'name' => $g['name'], 'kind' => $g['kind'], 'icon' => $g['icon'], 'color' => $g['color'], 'currency' => $g['currency'],
             'people' => count(array_filter($members, fn($m) => $m['active'])), 'names' => array_slice(array_map(fn($m) => $m['name'], array_filter($members, fn($m) => $m['active'])), 0, 6),
             'expenses' => count($expenses), 'total' => $total, 'month' => $month, 'me' => $me['mid'] ?? null, 'balance' => $me ? $b['balance'][$me['mid']] : null,
-            'owner' => (int)$g['owner_id'] === $u['id'], 'archived' => (bool)($me['archived'] ?? false), 'updated' => iso($g['updated_at'])];
+            'owner' => (int)$g['owner_id'] === $u['id'], 'archived' => (bool)($me['archived'] ?? false), 'starred' => isset($stars[(int)$g['id']]), 'updated' => iso($g['updated_at'])];
     }
     return $out;
 }

@@ -87,6 +87,7 @@ function schema_statements(string $p): array
             `user_id` INT UNSIGNED NULL,
             `email` VARCHAR(190) NOT NULL,
             `role` ENUM('viewer','commenter','editor') NOT NULL DEFAULT 'viewer',
+            `write_until` DATETIME NULL,
             `created_at` DATETIME NOT NULL,
             UNIQUE KEY `uq_doc_email` (`doc_id`, `email`),
             KEY `ix_user` (`user_id`),
@@ -199,5 +200,7 @@ function install_schema(PDO $pdo, string $prefix): void
     foreach (schema_statements($prefix) as $sql) $pdo->exec($sql);
     if (!$pdo->query("SHOW COLUMNS FROM `{$prefix}invites` LIKE 'label'")->fetch()) $pdo->exec("ALTER TABLE `{$prefix}invites` ADD COLUMN `label` VARCHAR(60) NULL AFTER `role`, ADD COLUMN `used_by` INT UNSIGNED NULL, ADD COLUMN `used_at` DATETIME NULL");
     if (!$pdo->query("SHOW COLUMNS FROM `{$prefix}documents` LIKE 'preview'")->fetch()) $pdo->exec("ALTER TABLE `{$prefix}documents` ADD COLUMN `preview` TEXT NULL AFTER `doc`");
+    // writing for a time: after write_until an editor can only read (lib/docs.php, write_role)
+    if (!$pdo->query("SHOW COLUMNS FROM `{$prefix}shares` LIKE 'write_until'")->fetch()) $pdo->exec("ALTER TABLE `{$prefix}shares` ADD COLUMN `write_until` DATETIME NULL AFTER `role`");
     $pdo->prepare("INSERT INTO `{$prefix}meta` (k, v) VALUES ('schema_version', ?) ON DUPLICATE KEY UPDATE v = VALUES(v)")->execute([(string)SCHEMA_VERSION]);
 }

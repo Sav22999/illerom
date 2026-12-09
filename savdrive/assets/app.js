@@ -1,10 +1,13 @@
 /** SavDrive — the app: start and addresses. No other module imports this one. */
-import { btn, ctxAt, empty, errText, h, icon, menuAt, primary, put } from './ui.js';
+import { btn, ctxAt, dialog, empty, errText, h, icon, iconBtn, menuAt, primary, put } from './ui.js';
 import { registerIcons } from './icons.js';
 import { getLang, setLang, t, when } from './i18n.js';
-import { S, api, pubUrl } from './store.js';
+import { S, api, lazyImg, pubThumbFor, pubUrl, pubZip } from './store.js';
 import { applyTheme, brand, commands, credit, go, land, langButton, reportDialog, reset, setUser, signOut, unverified, userMenu, verify, waiting } from './account.js';
 import { CHANGES, VERSION } from './version.js';
+import { pdfView } from '../../assets/savoffice/pdfview.js';
+import { stuck } from '../../assets/savoffice/stuck.js';
+stuck('.dhead'); // the head of the page, stuck below the top bar: a light shadow while the page scrolls under it
 
 const root = document.getElementById('app');
 let leave = null, turn = 0;
@@ -52,7 +55,7 @@ async function route() {
   try {
     if (a === 'verify') return verify(root, b);
     if (a === 'reset') return reset(root, b);
-    if (a === 's' && b) return await shared(b);
+    if (a === 's' && b) return await shared(b, c); // c: a folder inside a shared folder
     if (a === 't' && b) { const { tempPage } = await import('./temp.js'); return await tempPage(root, b); } // a temporary link: no account needed
     document.title = 'SavDrive';
     if (a === 'changelog') return changelog();
@@ -74,14 +77,15 @@ async function route() {
   }
 }
 
-/** A file shared with a link: anyone can see it and download it, with or without an account. */
+/** A file or a folder shared with a link: anyone can see it and download it, with or without an account. */
 const pubHeader = () => h('header.htop', brand(S.user ? '#/' : '#/welcome'), h('div.spacer'), S.user ? userMenu() : [langButton(), btn(t('sign_in'), { appearance: 'outline', href: '#/signin' })]);
 
 /** Keeps asking the server about a share link (every ~5s, and when the tab comes back); decide(info) returns true to stop. */
 function watchShare(tok, decide) {
   let n = 0, busy = false, dead = false;
+  const here = location.hash;
   const stop = () => { dead = true; clearInterval(iv); removeEventListener('hashchange', onhash); removeEventListener('visibilitychange', wake); removeEventListener('focus', wake); };
-  const onhash = () => { if (location.hash !== '#/s/' + tok) stop(); };
+  const onhash = () => { if (location.hash !== here) stop(); };
   const poll = async () => { if (dead || busy) return; busy = true; try { const r = await api('pub.info', undefined, { t: tok }); if (!dead && decide(r)) { stop(); return; } } catch { /* keep watching */ } busy = false; };
   const wake = () => { if (!document.hidden) poll(); };
   const iv = setInterval(() => { if (!dead && ++n % 5 === 0) poll(); }, 1000);
@@ -91,19 +95,24 @@ function watchShare(tok, decide) {
 /** A compact "time left" string, e.g. "2g 03:04:12" (days only when there is at least one). */
 const fmtLeft = (ms) => { const p = (x) => String(x).padStart(2, '0'); let s = Math.max(0, Math.floor(ms / 1000)); const d = Math.floor(s / 86400); s -= d * 86400; const hr = Math.floor(s / 3600); s -= hr * 3600; const mi = Math.floor(s / 60); s -= mi * 60; return (d ? d + t('emb_d') + ' ' : '') + `${p(hr)}:${p(mi)}:${p(s)}`; };
 
-async function shared(tok) {
-  put(root, h('div.wait', h('sav-spinner', { style: 'font-size:2rem' })));
+async function shared(tok, sub = '') {
+  if (!root.querySelector('.pubf')) put(root, h('div.wait', h('sav-spinner', { style: 'font-size:2rem' }))); // inside a folder link: the page stays until the next folder is there
   let info;
-  try { info = await api('pub.info', undefined, { t: tok }); } catch (e) {
+  const n = turn; // another address meanwhile (a click on the next folder before this one arrived): this answer is not drawn
+  try { info = await api('pub.info', undefined, { t: tok, in: sub || undefined }); } catch (e) {
+    if (n !== turn) return;
     put(root, h('div.home', pubHeader(), h('div.wait', empty('link-2-off', t('pub_gone'), t('pub_gone_t'))), credit()));
+    document.title = t('pub_gone') + ' – SavDrive';
     return;
   }
-  if (info.embargo) return embargoPage(tok, info.embargo);
+  if (n !== turn) return;
+  if (info.embargo) return embargoPage(tok, info.embargo, sub);
+  if (info.folder) return folderPage(tok, info);
   const f = info.file;
   const { kindOf, bytes } = await import('./drive.js');
   const { NAMES } = await import('./office.js');
   const k = kindOf(f), src = pubUrl(tok, true);
-  const view = k.k === 'image' ? h('img.pvimg', { src, alt: f.name }) : k.k === 'pdf' ? h('iframe.pvpdf', { src, title: f.name }) : k.k === 'video' ? h('sav-video.pvvid', { src, label: f.name }) : k.k === 'audio' ? h('div.pvaud', icon('music'), h('sav-audio', { src, label: f.name }))
+  const view = k.k === 'image' ? h('img.pvimg', { src, alt: f.name }) : k.k === 'pdf' ? pdfView(src, { title: f.name }) : k.k === 'video' ? h('sav-video.pvvid', { src, label: f.name }) : k.k === 'audio' ? h('div.pvaud', icon('music'), h('sav-audio', { src, label: f.name }))
     : h('div.pvnone', f.app ? h('img', { src: `../${f.app}/icons/favicon.svg`, width: 72, height: 72, alt: '' }) : h('span.tic.big', { style: `--fc:${k.c}` }, icon(k.ic)), h('b', f.name), f.app ? h('p.muted', t('pub_app', { app: NAMES[f.app] })) : null);
   // an end of availability: a live "available until … · N left" line; the file locks again when it passes
   const untilLeft = f.until ? h('b.pubuntil-left') : null;
@@ -114,19 +123,90 @@ async function shared(tok) {
   document.title = f.name + ' – SavDrive';
   if (f.until) {
     // count down to the end, and (like a withdraw) go back to the waiting/expired page the moment it is no longer available
-    const until = new Date(f.until).getTime();
-    let n = 0, busy = false, dead = false;
-    const stop = () => { dead = true; clearInterval(iv); removeEventListener('hashchange', onhash); removeEventListener('visibilitychange', wake); removeEventListener('focus', wake); };
-    const onhash = () => { if (location.hash !== '#/s/' + tok) stop(); };
-    const check = async () => { if (dead || busy) return; busy = true; try { const r = await api('pub.info', undefined, { t: tok }); if (!dead && r.embargo) { stop(); embargoPage(tok, r.embargo); return; } } catch { /* keep watching */ } busy = false; };
-    const wake = () => { if (!document.hidden) check(); };
-    const paint = () => { const ms = until - Date.now(); if (ms > 0) untilLeft.textContent = ' · ' + t('emb_until_left', { time: fmtLeft(ms) }); else check(); };
-    const iv = setInterval(() => { if (dead) return; paint(); if (++n % 5 === 0) check(); }, 1000);
-    addEventListener('hashchange', onhash); addEventListener('visibilitychange', wake); addEventListener('focus', wake);
-    paint();
+    untilWatch(tok, f.until, untilLeft);
   } else if (f.revocable) {
     // open only thanks to a manual release: if the owner withdraws it, the file locks again and this page goes back to waiting
     watchShare(tok, (r) => (r.embargo ? (embargoPage(tok, r.embargo), true) : false));
+  }
+}
+
+/** An end of availability: counts down in `left`, and (like a withdraw) goes back to the waiting/expired page the moment it is no longer available. */
+function untilWatch(tok, iso, left, sub = '') {
+  const until = new Date(iso).getTime(), here = location.hash;
+  let n = 0, busy = false, dead = false;
+  const stop = () => { dead = true; clearInterval(iv); removeEventListener('hashchange', onhash); removeEventListener('visibilitychange', wake); removeEventListener('focus', wake); };
+  const onhash = () => { if (location.hash !== here) stop(); };
+  const check = async () => { if (dead || busy) return; busy = true; try { const r = await api('pub.info', undefined, { t: tok }); if (!dead && r.embargo) { stop(); embargoPage(tok, r.embargo, sub); return; } } catch { /* keep watching */ } busy = false; };
+  const wake = () => { if (!document.hidden) check(); };
+  const paint = () => { const ms = until - Date.now(); if (ms > 0) left.textContent = ' · ' + t('emb_until_left', { time: fmtLeft(ms) }); else check(); };
+  const iv = setInterval(() => { if (dead) return; paint(); if (++n % 5 === 0) check(); }, 1000);
+  addEventListener('hashchange', onhash); addEventListener('visibilitychange', wake); addEventListener('focus', wake);
+  paint();
+}
+
+/**
+ * A folder shared with a link (#/s/<token>, #/s/<token>/<folder inside it>): read only. Its folders open here, its files
+ * are previewed (pictures, PDF, video, audio) or downloaded; the folder, and each folder inside it, as a ZIP.
+ */
+async function folderPage(tok, info) {
+  const { kindOf, bytes } = await import('./drive.js');
+  const { NAMES } = await import('./office.js');
+  const f = info.folder, sub = f.id === f.root ? '' : f.id;
+  const addr = (id) => '#/s/' + tok + (id && id !== f.root ? '/' + id : '');
+  const coll = new Intl.Collator(getLang(), { numeric: true, sensitivity: 'base' });
+  const items = [...info.items].sort((x, y) => (x.kind === y.kind ? coll.compare(x.name, y.name) : x.kind === 'folder' ? -1 : 1));
+  const files = items.filter((x) => x.kind === 'file');
+  const nItems = (n) => t(n === 1 ? 'n_items_1' : 'n_items', { n });
+  const zipOk = (x) => x.count > 0 && x.size < 4e9; // a folder inside it: the server checks again (pub.zip)
+  const dlBtn = (href, name, label) => h('sav-tooltip', { content: label, delay: 350 }, h('sav-button', { icon: 'download', label, href, download: name, appearance: 'ghost', variant: 'neutral', square: true, size: 'sm' }));
+  const plain = (x) => { const k = kindOf(x); return x.app ? h('span.tic.app', h('img', { src: `../${x.app}/icons/favicon.svg`, alt: '', width: 26, height: 26 })) : h('span.tic', { style: `--fc:${k.c}` }, icon(k.ic)); };
+  const thumb = (x) => {
+    if (x.kind === 'folder') return h('span.fic', { style: '--fc:#5f7d95' }, icon('folder'));
+    if (kindOf(x).k !== 'image' || x.size >= 40e6) return plain(x);
+    const box = h('span.tic.pfimg');
+    box.append(lazyImg(h('img', { alt: '', decoding: 'async' }), () => pubThumbFor(tok, x.id), () => box.replaceWith(plain(x))));
+    return box;
+  };
+  const row = (x) => h('div.tprow.pfrow', { role: 'listitem' }, thumb(x),
+    x.kind === 'folder'
+      ? h('a.pfn', { href: addr(x.id) }, h('b', { title: x.name }, x.name), h('small.muted', x.count ? `${nItems(x.count)} · ${bytes(x.size)}` : t('folder_empty')))
+      : h('button.pfn', { type: 'button', onclick: () => preview(x) }, h('b', { title: x.name }, x.name), h('small.muted', `${bytes(x.size)} · ${when(x.updated)}`)),
+    x.kind === 'file' ? dlBtn(pubUrl(tok, false, x.id), x.name, t('download')) : zipOk(x) ? dlBtn(pubZip(tok, x.id), x.name + '.zip', t('download_zip')) : null);
+  const crumbs = info.path.length > 1 ? h('sav-breadcrumb.crumbs.pubcrumbs', { label: t('path') }, info.path.map((p, i) => h('sav-breadcrumb-item', { href: i === info.path.length - 1 ? null : addr(p.id) }, p.name))) : null;
+  const untilLeft = f.until ? h('b.pubuntil-left') : null;
+  const untilBar = f.until ? h('div.pubuntil', icon('clock'), h('span', t('emb_until', { date: when(f.until) })), untilLeft) : null;
+  put(root, h('div.home.pubp.pubf', pubHeader(),
+    h('main.pubm', h('div.pubhead', h('span.fic.pubfic', { style: '--fc:#5f7d95' }, icon('folder')), h('div.pubht', h('h1', f.name), h('p.muted', t('pub_by', { name: f.owner, size: bytes(f.size) }) + ' · ' + (f.count ? nItems(f.count) : t('folder_empty')))), h('span.grow'),
+      btn(t('rep_link'), { icon: 'flag', appearance: 'ghost', size: 'sm', title: t('rep_link'), onclick: () => reportDialog(tok) }),
+      f.zip ? primary(t('download_zip'), { icon: 'download', href: pubZip(tok, sub), download: f.name + '.zip' }) : null),
+      untilBar, f.desc && !sub ? h('p.pubdesc.muted', f.desc) : null, crumbs,
+      f.files && !f.zip ? h('p.muted.small', t('zip_too_big')) : null,
+      items.length ? h('div.tplist.pflist', { role: 'list', 'aria-label': f.name }, items.map(row)) : h('div.pubview.pfempty', empty('folder', t('folder_empty'), '')),
+      h('p.muted.small', t('pub_folder_note'))), credit()));
+  document.title = f.name + ' – SavDrive';
+  if (f.until) untilWatch(tok, f.until, untilLeft, sub);
+  else if (f.revocable) watchShare(tok, (r) => (r.embargo ? (embargoPage(tok, r.embargo, sub), true) : false));
+
+  /** A file of the folder in a large window; the arrows go to the files next to it. */
+  function preview(x) {
+    let i = Math.max(0, files.findIndex((y) => y.id === x.id));
+    const stage = h('div.pvstage'), bar = h('div.pvinfo');
+    const show = () => {
+      const g = files[i], k = kindOf(g), src = pubUrl(tok, true, g.id);
+      d.setAttribute('label', g.name);
+      put(bar, h('small.muted', `${bytes(g.size)} · ${t('modified')} ${when(g.updated)}`), h('span.grow'), primary(t('download'), { size: 'sm', icon: 'download', href: pubUrl(tok, false, g.id), download: g.name }));
+      const none = () => h('div.pvnone', plain(g), h('b', g.name), h('p.muted', g.app ? t('pub_app', { app: NAMES[g.app] || g.app }) : t('pv_none')));
+      if (k.k === 'image') put(stage, h('img.pvimg', { src, alt: g.name, onerror: () => put(stage, none()) }));
+      else if (k.k === 'pdf') put(stage, pdfView(src, { title: g.name }));
+      else if (k.k === 'video') put(stage, h('sav-video.pvvid', { src, label: g.name }));
+      else if (k.k === 'audio') put(stage, h('div.pvaud', icon('music'), h('sav-audio', { src, label: g.name })));
+      else put(stage, none());
+    };
+    const nav = (dir) => { if (files.length < 2) return; i = (i + dir + files.length) % files.length; show(); };
+    const prev = iconBtn('chevron-left', t('previous'), () => nav(-1), { class: 'pvnav l' }), next = iconBtn('chevron-right', t('next'), () => nav(1), { class: 'pvnav r' });
+    const d = dialog({ title: x.name, width: '72rem', cls: 'pv', body: [h('div.pvwrap', files.length > 1 ? prev : null, stage, files.length > 1 ? next : null), bar] });
+    d.addEventListener('keydown', (e) => { if (e.key === 'ArrowLeft') nav(-1); else if (e.key === 'ArrowRight') nav(1); });
+    show();
   }
 }
 
@@ -135,7 +215,7 @@ async function shared(tok) {
  * size, type, the release time and a live countdown). The server clock decides availability — this page just keeps asking:
  * it opens the file by itself at the set time, and also catches an early release by the owner (a poll every ~20s).
  */
-async function embargoPage(tok, em) {
+async function embargoPage(tok, em, sub = '') {
   const { bytes } = await import('./drive.js');
   const { NAMES } = await import('./office.js');
   const expired = !!em.expired; // the availability ended (vs not yet started)
@@ -161,16 +241,17 @@ async function embargoPage(tok, em) {
   document.title = heading + ' – SavDrive';
 
   let secs = 1, busy = false, dead = false;
+  const here = location.hash;
   const stop = () => { dead = true; clearInterval(iv); removeEventListener('hashchange', onhash); removeEventListener('visibilitychange', wake); removeEventListener('focus', wake); };
-  const onhash = () => { if (location.hash !== '#/s/' + tok) stop(); };
+  const onhash = () => { if (location.hash !== here) stop(); };
   const recheck = async () => {
     if (dead || busy) return;
     busy = true;
     try {
       const r = await api('pub.info', undefined, { t: tok });
       if (dead) return;
-      if (!r.embargo) { stop(); shared(tok); return; } // released: open the file
-      if (JSON.stringify(r.embargo) !== JSON.stringify(em)) { stop(); embargoPage(tok, r.embargo); return; } // the owner changed the time, the text or what is shown
+      if (!r.embargo) { stop(); shared(tok, sub); return; } // released: open the file (or the folder)
+      if (JSON.stringify(r.embargo) !== JSON.stringify(em)) { stop(); embargoPage(tok, r.embargo, sub); return; } // the owner changed the time, the text or what is shown
     } catch { /* keep waiting */ }
     busy = false;
   };

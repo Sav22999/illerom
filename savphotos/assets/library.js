@@ -10,7 +10,8 @@ import { LIVE_WAIT, S, api, liveBatch, thumbFor } from './store.js';
 import { commands, frame, go, prefs, setPrefs } from './account.js';
 import { makeGrid, monthLabel } from './grid.js';
 import { openViewer } from './viewer.js';
-import { addToAlbum, albumMenu, shareAlbum } from './albums.js';
+import { addToAlbum, again, albumMenu, didAdd, shareAlbum } from './albums.js';
+import { did, historyDialog, HISTORY_ICON, undoText } from '../../assets/savoffice/undo.js';
 
 const TITLES = { all: 'photos', fav: 'favorites', video: 'videos' };
 const PLACE = { all: 'photos', fav: 'favorites', video: 'videos', album: 'albums', pick: 'albums', search: '' };
@@ -92,8 +93,8 @@ export async function library(root, mode, arg) {
     if (mode === 'pick') {
       put(head, h('div.selbar.pickbar', iconBtn('x', t('cancel'), () => go('#/album/' + album.id)), h('div.grow', h('b', t('pick_title', { name: album.name })), h('small.muted', sel.size ? t('n_chosen', { n: sel.size }) : t('pick_hint'))),
         primary(t('add_n', { n: sel.size }), { icon: 'plus', size: 'sm', disabled: !sel.size || null, onclick: async () => {
-          const r = await api('photos.album.add', { id: album.id, ids: [...sel] });
-          toast(t('added_n', { n: r.added, name: album.name }), 'success');
+          const ids = [...sel], r = await api('photos.album.add', { id: album.id, ids });
+          didAdd(album, ids, r.added);
           go('#/album/' + album.id);
         } })));
       return;
@@ -129,7 +130,7 @@ export async function library(root, mode, arg) {
         iconBtn('link', album.shared ? t('shared') : t('share'), () => shareAlbum(album, (a) => { album = a; drawHead(); }), album.shared ? { variant: 'primary', appearance: 'soft' } : {}),
         dropBtn('more-vertical', t('more'), () => albumMenu(album, (a) => { if (a) { album = a; drawHead(); } else go('#/albums'); }), { caret: false, placement: 'bottom-end' })] : null,
       mobile() && grid.items.length ? iconBtn('square-check', t('select'), () => { grid.choose(true); toast(t('select_hint'), 'neutral'); }) : null,
-      jump, mode === 'pick' ? null : sortMenu(), mode === 'pick' ? null : filterMenu(),
+      iconBtn(HISTORY_ICON, undoText('history'), () => historyDialog()), jump, mode === 'pick' ? null : sortMenu(), mode === 'pick' ? null : filterMenu(),
       segmented(t('grid_size'), size, [['s', 'grid-3x3', t('size_s')], ['m', 'layout-grid', t('size_m')], ['l', 'grid-2x2', t('size_l')]], (v) => { size = v; grid.setSize(v); setPrefs({ size: v }).catch(() => {}); }, { class: 'sizes' }));
   }
 
@@ -150,31 +151,41 @@ export async function library(root, mode, arg) {
   }
 
   // ---------------------------------------------------------------- actions (also used by the viewer)
+  // each one, in «Recent actions» (../../assets/savoffice/undo.js), with the way back by the same routes
+  const didStar = (ids, on) => did(t(on ? 'faved_n' : 'unfaved_n', { n: ids.length }), async () => { await api('node.star', { ids, on: !on }); again(); }, { icon: on ? 'star' : 'star-off' });
   async function star(list, on) {
-    await api('node.star', { ids: list.map((x) => x.id), on });
+    const ids = list.map((x) => x.id);
+    await api('node.star', { ids, on });
     for (const x of list) { x.star = on || undefined; grid.update(x); }
-    if (mode === 'fav' && !on) grid.remove(list.map((x) => x.id));
-    toast(on ? t('faved_n', { n: list.length }) : t('unfaved_n', { n: list.length }), 'success');
+    if (mode === 'fav' && !on) grid.remove(ids);
+    didStar(ids, on);
     drawHead();
     if (mode === 'fav') loadSummary();
   }
   function download(x) { const a = h('a', { href: `../savdrive/api/?r=file.get&id=${encodeURIComponent(x.id)}`, download: x.name }); document.body.append(a); a.click(); a.remove(); }
   async function trash(list) {
     if (!(await confirm(t('delete_q', { n: list.length }), t('delete_t'), t('delete')))) return false;
-    await api('node.trash', { ids: list.map((x) => x.id) });
-    grid.remove(list.map((x) => x.id));
-    toast(t('deleted_n', { n: list.length }), 'success');
+    const ids = list.map((x) => x.id);
+    await api('node.trash', { ids });
+    grid.remove(ids);
+    // back from the trash of SavDrive where they were (and in their albums again: they never left them)
+    did(t('deleted_n', { n: ids.length }), async () => { await api('node.restore', { ids }); again(); refreshSpace(); }, { icon: 'trash-2' });
     drawEmpty(); loadSummary(); refreshSpace();
     return true;
   }
   async function removeFromAlbum(list) {
-    const r = await api('photos.album.remove', { id: album.id, ids: list.map((x) => x.id) });
+    const ids = list.map((x) => x.id), id = album.id;
+    const r = await api('photos.album.remove', { id, ids });
     album = r.album;
-    grid.remove(list.map((x) => x.id));
-    toast(t('removed_n', { n: list.length }), 'success');
+    grid.remove(ids);
+    did(t('removed_n', { n: ids.length }), async () => { await api('photos.album.add', { id, ids }); again(); }, { icon: 'minus-circle' });
     drawEmpty(); loadSummary();
   }
-  async function setCover(x) { album = (await api('photos.album.cover', { id: album.id, item: x.id })).album; toast(t('cover_set'), 'success'); }
+  async function setCover(x) {
+    const id = album.id, was = album.cover;
+    album = (await api('photos.album.cover', { id, item: x.id })).album;
+    did(t('cover_set'), was && was !== x.id ? async () => { await api('photos.album.cover', { id, item: was }); again(); } : null, { icon: 'image' });
+  }
   // ---------------------------------------------------------------- the viewer
   function view(i) {
     openViewer({
@@ -186,7 +197,7 @@ export async function library(root, mode, arg) {
         return r.items.length > 0;
       },
       actions: {
-        star: async (x, on) => { await api('node.star', { ids: [x.id], on }); x.star = on || undefined; grid.update(x); },
+        star: async (x, on) => { await api('node.star', { ids: [x.id], on }); x.star = on || undefined; grid.update(x); didStar([x.id], on); },
         trash: (x) => trash([x]),
         album: (x) => addToAlbum([x.id]),
         remove: mode === 'album' ? async (x) => { await removeFromAlbum([x]); return true; } : null,
@@ -241,7 +252,18 @@ export async function library(root, mode, arg) {
     arrived.sum = setTimeout(loadSummary, 2500);
   }
   addEventListener('savphotos-photo', arrived);
-  const changed = (e) => { if (e.detail?.live) { placeFresh(); loadSummary(); } else reload(); };
+  const changed = async (e) => {
+    if (e.detail?.live) { placeFresh(); loadSummary(); return; }
+    // after an undo the album itself may have changed (its name, its link, its cover) or be gone
+    if (e.detail?.undo && album) {
+      const r = await api('photos.albums').catch(() => null);
+      if (gone) return;
+      const a = r?.albums.find((x) => x.id === album.id);
+      if (r && !a) { go('#/albums'); return; }
+      if (a) album = a;
+    }
+    reload();
+  };
   addEventListener('savphotos-changed', changed);
   const keys = (e) => {
     if (e.target.closest?.('sav-input, input, textarea, sav-dialog') || document.querySelector('.viewer')) return;

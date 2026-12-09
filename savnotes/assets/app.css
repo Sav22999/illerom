@@ -159,7 +159,7 @@ sav-dialog h3 { font-size: .98rem; } .dlg-err { margin-top: .8rem; } .segm.wide 
 .clabel b { font-size: .86rem; line-height: 1.2; font-weight: 650; overflow: hidden; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow-wrap: break-word; hyphens: auto; }
 .clabel small { font-size: .68rem; color: #7a6a58; }
 .cpaper { position: absolute; left: 19%; bottom: 9%; width: 30%; aspect-ratio: 2 / 1; border-radius: 3px; overflow: hidden; box-shadow: 0 1px 2px rgb(0 0 0 / .25); opacity: .95; }
-.nbcard .cinfo { padding: 0 0 0 .2rem; }
+.nbcard .cinfo { padding: 0 0 0 .2rem; } .nbcard:hover .starb, .nbcard:focus-within .starb { opacity: 1; }
 .rows .nbcard { grid-template-columns: 3.4rem minmax(0, 1fr); align-items: center; gap: .9rem; padding: .45rem .5rem; border-radius: 12px; background: var(--sav-color-surface); border: 1px solid var(--sav-color-border); }
 .rows .nbcard .clabel, .rows .nbcard .cpaper { display: none; } .rows .nbcard .cover { border-radius: 2px 6px 6px 2px; } .rows .nbcard:hover .cover { transform: none; }
 /* a new notebook: the choices and its cover as it will be */

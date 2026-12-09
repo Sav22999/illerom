@@ -9,7 +9,8 @@
  * responses   one per person who answered: an account, or a name (and an email) without an account; edit_hash is the
  *             SHA-256 of the private key that lets that person change or withdraw the answer
  * choices     what each answer says of each option: 2 yes (or a place taken), 1 if need be
- * assignments kind "assign": the slot the owner gave to each answer (forced: the person had not said they were free)
+ * assignments kind "assign": the slots the owner gave to each answer, one person per slot (forced: the person had not
+ *             said they were free); since version 3 a person may have more than one
  * reports     abuse reports, read by the master admins
  */
 
@@ -124,13 +125,14 @@ function schema_statements(string $p): array
         // version 2: the kind "assign" and the slots given to each person
         "ALTER TABLE `{$p}schedules` MODIFY `kind` ENUM('poll','slots','assign') NOT NULL DEFAULT 'poll'",
         "CREATE TABLE IF NOT EXISTS `{$p}assignments` (
-            `response_id` INT UNSIGNED NOT NULL PRIMARY KEY,
+            `response_id` INT UNSIGNED NOT NULL,
             `schedule_id` INT UNSIGNED NOT NULL,
             `option_id` INT UNSIGNED NOT NULL,
             `forced` TINYINT(1) NOT NULL DEFAULT 0,
             `created_at` DATETIME NOT NULL,
+            PRIMARY KEY (`option_id`),
+            KEY `ix_response` (`response_id`),
             KEY `ix_schedule` (`schedule_id`),
-            KEY `ix_option` (`option_id`),
             " . $fk('asg_res', 'response_id', 'responses') . ",
             " . $fk('asg_sch', 'schedule_id', 'schedules') . ",
             " . $fk('asg_opt', 'option_id', 'options') . "
@@ -151,5 +153,22 @@ function schema_statements(string $p): array
 function install_schema(PDO $pdo, string $prefix): void
 {
     foreach (schema_statements($prefix) as $sql) $pdo->exec($sql);
+    migrate_assignments($pdo, $prefix);
     $pdo->prepare("INSERT INTO `{$prefix}meta` (k, v) VALUES ('schema_version', ?) ON DUPLICATE KEY UPDATE v = VALUES(v)")->execute([(string)SCHEMA_VERSION]);
+}
+
+/**
+ * Version 3: a person may get more than one slot, so an assignment is keyed by its slot (one person per slot) instead of
+ * by the answer. Tables made before keep their rows; it runs only while the key is still the old one.
+ */
+function migrate_assignments(PDO $pdo, string $prefix): void
+{
+    $keys = $pdo->query("SHOW KEYS FROM `{$prefix}assignments`")->fetchAll(PDO::FETCH_ASSOC);
+    $col = fn(string $name) => array_values(array_map(fn($k) => $k['Column_name'], array_filter($keys, fn($k) => $k['Key_name'] === $name)));
+    if ($col('PRIMARY') !== ['response_id']) return;
+    // the foreign key of the answer needs an index of its own before the primary key goes
+    if (!$col('ix_response')) $pdo->exec("ALTER TABLE `{$prefix}assignments` ADD KEY `ix_response` (`response_id`)");
+    // one person per slot was already the rule; a duplicate left by hand would stop the new key
+    $pdo->exec("DELETE a FROM `{$prefix}assignments` a JOIN `{$prefix}assignments` b ON b.option_id = a.option_id AND b.response_id < a.response_id");
+    $pdo->exec("ALTER TABLE `{$prefix}assignments` DROP PRIMARY KEY, ADD PRIMARY KEY (`option_id`)");
 }

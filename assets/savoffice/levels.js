@@ -1,0 +1,217 @@
+/**
+ * The permissions of SavOffice: the same names, icons and words in every app, the ones of SavDrive, from the weakest:
+ *
+ *   view     Visione         sees that it exists, cannot open it
+ *   read     Sola lettura    opens and reads it
+ *   comment  Commento        read + comments
+ *   write    Scrittura       comment + changes (in a folder: uploads, new files and folders, renames)
+ *   move     Spostare        write + moves what a folder holds
+ *   delete   Eliminare       move + puts things into the trash
+ *   none     Nessun accesso  (a rule that takes away what would come from above)
+ *
+ * Each app keeps the values it stores (viewer / commenter / editor, view / edit…) and says which level each one is, so
+ * the people choosing see the same permission, with what it allows written under it, wherever they share something.
+ * Writing can last until a time (writeUntil): after it, who wrote can only read.
+ *
+ *   import { shareLevels, DOC_LEVELS } from '../../assets/savoffice/levels.js';
+ *   const L = shareLevels(DOC_LEVELS);               // or {view: 'read', edit: 'write'}, {folder: true} for folders
+ *   L.name('editor') · L.text('editor') · L.text('editor', {you: true})
+ *   L.select(value, (v) => …, {size: 'md', class: 'rolesel'})   a sav-select: each option with its icon and its words
+ *   L.help()                                         «What each permission allows», folded
+ *   L.until({role, until, ended}, async (iso | '') => …)          «Writes until…», only for a role that writes
+ *   if (!(await confirmRemove('Bob', 'Report'))) return;      «Remove access» asked first, the same words everywhere
+ */
+const IT = () => (document.documentElement.lang || navigator.language || 'en').startsWith('it');
+const LEVELS = ['view', 'read', 'comment', 'write', 'move', 'delete'];
+const NAMES = {
+  none: ['No access', 'Nessun accesso'], view: ['View', 'Visione'], read: ['Read only', 'Sola lettura'], comment: ['Comment', 'Commento'],
+  write: ['Write', 'Scrittura'], move: ['Move', 'Spostare'], delete: ['Delete', 'Eliminare'], owner: ['Owner', 'Proprietario'],
+};
+// [who is chosen, you] × [en, it]; the folder words where they differ
+const TEXTS = {
+  none: [['No access: here it does not exist for this person.', 'Nessun accesso: qui per questa persona non esiste.'], ['You have no access.', 'Non hai accesso.']],
+  view: [['Sees that it exists, but cannot open it.', 'Vede che esiste, ma non può aprirne il contenuto.'], ['You can see that it exists, but not open it.', 'Puoi vedere che esiste, ma non aprirne il contenuto.']],
+  read: [['Opens and reads it; cannot comment or change anything.', 'Apre e legge il contenuto; non può commentare né modificare nulla.'], ['You can open and read it, not comment or change it.', 'Puoi aprire e leggere il contenuto, non commentare né modificare.']],
+  comment: [['As Read only, and can also add comments. Cannot change anything.', 'Come Sola lettura, e in più può lasciare commenti. Non può modificare nulla.'], ['You can open it and add comments, not change it.', 'Puoi aprire il contenuto e lasciare commenti, non modificarlo.']],
+  write: [['As Comment, and can also change the content.', 'Come Commento, e in più può modificare il contenuto.'], ['You can open, comment and change it.', 'Puoi aprire, commentare e modificare il contenuto.']],
+  move: [['As Write, and can also move what it holds.', 'Come Scrittura, e in più può spostare ciò che contiene.'], ['You can also move what it holds.', 'Puoi anche spostare ciò che contiene.']],
+  delete: [['As Move, and can also put things into the trash.', 'Come Spostare, e in più può mettere le cose nel cestino.'], ['You can also put things into the trash.', 'Puoi anche spostare le cose nel cestino.']],
+  owner: [['Can do everything, also share and delete.', 'Può fare tutto, anche condividere ed eliminare.'], ['You can do everything.', 'Puoi fare tutto.']],
+};
+const FOLDER = {
+  view: [['Sees that it exists, but cannot open it nor see what it holds.', 'Vede che esiste, ma non può aprirla né vedere cosa contiene.'], ['You can see that it exists, but not open it.', 'Puoi vedere che esiste, ma non aprirla.']],
+  read: [['Opens it and sees what it holds; cannot comment or change anything.', 'La apre e vede ciò che contiene; non può commentare né modificare nulla.'], ['You can open it and see what it holds.', 'Puoi aprirla e vedere ciò che contiene.']],
+  write: [['As Comment, and can also upload, create files and folders, rename and change contents.', 'Come Commento, e in più può caricare file, creare file e cartelle, rinominare e cambiare i contenuti.'], ['You can open, comment and change it, and add files and folders.', 'Puoi aprirla, commentarla e modificarla, e aggiungere file e cartelle.']],
+};
+const T = {
+  help: ['What each permission allows', 'Cosa permette ogni permesso'],
+  dl_no: ['Cannot download it.', 'Non può scaricarlo.'], dl_yes: ['Can download it.', 'Può scaricarlo.'],
+  dl_no_you: ['You cannot download it.', 'Non puoi scaricarlo.'], dl_yes_you: ['You can download it.', 'Puoi scaricarlo.'],
+  dl_unless: ['(Unless you turn downloading off for who reads, in the sharing settings.)', '(A meno che tu non disattivi lo scaricamento per chi legge, nelle impostazioni di condivisione.)'],
+  dl_unless_you: ['(Unless the owner turned it off.)', '(A meno che il proprietario non l’abbia disattivato.)'],
+  until_none: ['Writes with no end', 'Scrittura senza scadenza'], until_at: ['Writes until {date}', 'Scrive fino al {date}'], until_ended: ['Writing ended on {date}: now reads only', 'Scrittura finita il {date}: ora legge soltanto'],
+  until_title: ['Writing for a time', 'Scrittura a tempo'],
+  until_text: ['After this time the person goes back to Read only: they can still open and read it, but no longer change it.', 'Dopo questo momento la persona torna a Sola lettura: può ancora aprire e leggere il contenuto, ma non più modificarlo.'],
+  until_lasts: ['Can write', 'Può scrivere'], until_ever: ['Always', 'Sempre'], until_1h: ['1 hour', '1 ora'], until_1d: ['1 day', '1 giorno'], until_7d: ['7 days', '7 giorni'], until_30d: ['30 days', '30 giorni'], until_date: ['Until…', 'Fino al…'],
+  rm_title: ['Remove access', 'Togli l’accesso'], rm_text: ['{who} will no longer reach «{what}».', '{who} non potrà più raggiungere «{what}».'], rm_text_any: ['{who} will no longer reach it.', '{who} non potrà più raggiungerlo.'],
+  rm_link: ['Remove this link', 'Elimina questo link'], rm_link_text: ['Who has it can no longer open «{what}» with it.', 'Chi lo ha non potrà più aprire «{what}» con questo link.'],
+  manage: ['Manage sharing', 'Gestisci la condivisione'], share: ['Share', 'Condividi'],
+  until_when: ['Writes until', 'Scrive fino al'], until_bad: ['Choose a time to come.', 'Scegli un momento futuro.'], save: ['Save', 'Salva'], cancel: ['Cancel', 'Annulla'],
+};
+const ICONS = {
+  'so-lv-none': '<circle cx="12" cy="12" r="10"/><path d="m4.9 4.9 14.2 14.2"/>',
+  'so-lv-view': '<path d="M2.062 12.348a1 1 0 0 1 0-.696 10.75 10.75 0 0 1 19.876 0 1 1 0 0 1 0 .696 10.75 10.75 0 0 1-19.876 0"/><circle cx="12" cy="12" r="3"/>',
+  'so-lv-read': '<path d="M12 7v14"/><path d="M3 18a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1h5a4 4 0 0 1 4 4 4 4 0 0 1 4-4h5a1 1 0 0 1 1 1v13a1 1 0 0 1-1 1h-6a3 3 0 0 0-3 3 3 3 0 0 0-3-3z"/>',
+  'so-lv-comment': '<path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/>',
+  'so-lv-write': '<path d="M21.174 6.812a1 1 0 0 0-3.986-3.987L3.842 16.174a2 2 0 0 0-.5.83l-1.321 4.352a.5.5 0 0 0 .623.622l4.353-1.32a2 2 0 0 0 .83-.497z"/><path d="m15 5 4 4"/>',
+  'so-lv-move': '<path d="M2 9V5a2 2 0 0 1 2-2h3.9a2 2 0 0 1 1.69.9l.81 1.2a2 2 0 0 0 1.67.9H20a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2v-1"/><path d="M2 13h10"/><path d="m9 16 3-3-3-3"/>',
+  'so-lv-delete': '<path d="M3 6h18"/><path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6"/><path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2"/><line x1="10" x2="10" y1="11" y2="17"/><line x1="14" x2="14" y1="11" y2="17"/>',
+  'so-lv-owner': '<path d="M11.562 3.266a.5.5 0 0 1 .876 0L15.39 8.87a1 1 0 0 0 1.516.294L21.183 5.5a.5.5 0 0 1 .798.519l-2.834 10.246a1 1 0 0 1-.956.734H5.81a1 1 0 0 1-.957-.734L2.02 6.02a.5.5 0 0 1 .798-.519l4.276 3.664a1 1 0 0 0 1.516-.294z"/><path d="M5 21h14"/>',
+  'so-lv-inherit': '<path d="M14 9 9 4 4 9"/><path d="M20 20h-7a4 4 0 0 1-4-4V4"/>',
+  'so-lv-timer': '<line x1="10" x2="14" y1="2" y2="2"/><line x1="12" x2="15" y1="14" y2="11"/><circle cx="12" cy="14" r="8"/>',
+};
+const CSS = `.so-lv-help{margin-top:.6rem}.so-lv-note{margin:.7rem 0 0;font-size:.82rem;color:var(--sav-color-text-muted)}.so-lv-help ul{list-style:none;margin:.2rem 0 0;padding:0;display:grid;gap:.55rem}
+.so-lv-help li{display:grid;grid-template-columns:1.25rem minmax(0,1fr);gap:.55rem;align-items:start;font-size:.86rem;line-height:1.35}
+.so-lv-help li sav-icon{margin-top:.1rem;color:var(--sav-color-text-muted,#667)}.so-lv-help li small{display:block;color:var(--sav-color-text-muted,#667);font-size:.8rem}
+.so-lv-until{all:unset;box-sizing:border-box;display:inline-flex;align-items:center;gap:.3rem;margin-top:.15rem;font-size:.76rem;color:var(--sav-color-text-muted,#667);cursor:pointer;border-radius:.35rem;padding:.05rem .25rem;margin-left:-.25rem}
+.so-lv-until:hover,.so-lv-until:focus-visible{background:var(--sav-color-surface-2,#eef);color:var(--sav-color-text,#223)}.so-lv-until:focus-visible{outline:2px solid var(--sav-color-primary,#36c)}
+.so-lv-until.set{color:var(--sav-color-primary,#36c)}.so-lv-until.ended{color:var(--sav-color-warning-text,#a15c00)}.so-lv-until sav-icon{font-size:.85rem}
+@media (max-width:640px){.person:has(> .pinfo .so-lv-until){flex-wrap:wrap;row-gap:.3rem}.person:has(> .pinfo .so-lv-until) > .pinfo{flex:1 1 calc(100% - 3.5rem)}
+.person:has(> .pinfo .so-lv-until) > sav-select{flex:1;margin-left:calc(34px + .7rem)}}
+.so-lv-dlg .so-lv-stack{display:grid;gap:.8rem;grid-template-columns:minmax(0,1fr)}.so-lv-dlg p{margin:0;color:var(--sav-color-text-muted,#667);font-size:.88rem}
+.so-lv-dlg sav-radio-group{flex-wrap:wrap}.so-lv-dlg .so-lv-err{color:var(--sav-color-danger,#c22);font-size:.82rem}`;
+
+const el = (tag, attrs = {}, ...kids) => {
+  // el('b', 'text') and el('div', node): no attributes, only what goes inside
+  if (typeof attrs === 'string' || attrs instanceof Node || Array.isArray(attrs)) { kids.unshift(attrs); attrs = {}; }
+  const n = document.createElement(tag);
+  for (const [k, v] of Object.entries(attrs)) {
+    if (k.startsWith('on') && typeof v === 'function') n.addEventListener(k.slice(2), v);
+    else if (v !== null && v !== undefined && v !== false) n.setAttribute(k, v === true ? '' : v);
+  }
+  n.append(...kids.flat().filter((x) => x !== null && x !== undefined && x !== false));
+  return n;
+};
+const icon = (name) => el('sav-icon', { name, 'aria-hidden': 'true' });
+let ready = false;
+function setup() {
+  if (ready) return;
+  ready = true;
+  if (!document.getElementById('so-lv-css')) document.head.append(Object.assign(document.createElement('style'), { id: 'so-lv-css', textContent: CSS }));
+  for (const [k, v] of Object.entries(ICONS)) window.Sav?.registerIcon?.(k, v);
+}
+const pad = (n) => String(n).padStart(2, '0');
+const localInput = (d) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
+const fullDate = (iso) => new Date(iso).toLocaleString(IT() ? 'it' : 'en', { weekday: 'short', day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit' });
+
+const word = (k, vars = {}) => T[k][IT() ? 1 : 0].replace(/\{(\w+)\}/g, (_, x) => vars[x] ?? '');
+/**
+ * «Remove access» asked first (a danger button), the same in every app: who (name or email) and what (its title, may be
+ * empty). o.link: for a link to share instead of a person. Resolves true when confirmed.
+ */
+export function confirmRemove(who, what = '', o = {}) {
+  setup();
+  return new Promise((res) => {
+    let yes = false;
+    const title = word(o.link ? 'rm_link' : 'rm_title');
+    const text = word(o.link ? 'rm_link_text' : what ? 'rm_text' : 'rm_text_any', { who, what });
+    const d = el('sav-dialog', { label: title, style: '--width:min(27rem, calc(100vw - 2rem))', 'sheet-on-mobile': true }, el('p', text));
+    const ok = el('sav-button', { variant: 'danger', slot: 'footer' }, title), no = el('sav-button', { appearance: 'outline', variant: 'neutral', slot: 'footer' }, word('cancel'));
+    no.addEventListener('click', () => d.hide());
+    ok.addEventListener('click', () => { yes = true; d.hide(); });
+    d.append(no, ok);
+    d.addEventListener('sav-after-hide', (e) => { if (e.target === d) { d.remove(); res(yes); } });
+    document.body.append(d);
+    customElements.whenDefined('sav-dialog').then(() => d.show());
+  });
+}
+/** «Share» or, once somebody is in (n > 0), «Manage sharing»: the label of the button that opens the sharing. */
+export const shareLabel = (n) => word(n > 0 ? 'manage' : 'share');
+
+/** The levels of the documents, sheets, presentations and books. */
+export const DOC_LEVELS = { viewer: 'read', commenter: 'comment', editor: 'write' };
+/** Apps whose people can only look or change everything (calendars, boards, groups). */
+export const VIEW_EDIT = { view: 'read', edit: 'write' };
+export const VIEWER_EDITOR = { viewer: 'read', editor: 'write' };
+
+/** Names and words of the levels for one app: map = {its value: level}, in order from the weakest. */
+export function shareLevels(map = DOC_LEVELS, o = {}) {
+  setup();
+  const tx = (k, vars = {}) => T[k][IT() ? 1 : 0].replace(/\{(\w+)\}/g, (_, x) => vars[x] ?? '');
+  const level = (role) => (role === 'owner' || role === 'none' ? role : map[role] || (LEVELS.includes(role) ? role : 'read'));
+  const roles = Object.keys(map);
+  const L = {
+    level,
+    /** Does this role change things (then writing can have an end)? */
+    writes: (role) => LEVELS.indexOf(level(role)) >= LEVELS.indexOf('write'),
+    name: (role) => NAMES[level(role)][IT() ? 1 : 0],
+    /** May someone with this role download it (and print, export)? From Read only up; View sees only that it exists. */
+    downloads: (role) => LEVELS.indexOf(level(role)) >= LEVELS.indexOf('read') || level(role) === 'owner',
+    text: (role, x = {}) => {
+      const lv = level(role), src = (o.folder && FOLDER[lv]) || TEXTS[lv];
+      // whether it can be downloaded, said for every level (not for «No access» nor for the owner, who does everything).
+      // o.dlSwitch: the app lets the owner turn downloading off for who only reads or comments (Documents, Spreadsheets, Books)
+      const can = L.downloads(role), off = can && o.dlSwitch && !L.writes(role);
+      const dl = lv === 'none' || lv === 'owner' ? '' : ' ' + tx((can ? 'dl_yes' : 'dl_no') + (x.you ? '_you' : '')) + (off ? ' ' + tx('dl_unless' + (x.you ? '_you' : '')) : '');
+      return src[x.you ? 1 : 0][IT() ? 1 : 0] + dl;
+    },
+    icon: (role) => 'so-lv-' + level(role),
+    /** A choice of permission: each option with its icon and, under its name, what it allows. extra: [[value, role]] before them (e.g. «As above»). */
+    select(value, onChange, attrs = {}, extra = []) {
+      const s = el('sav-select', { 'sheet-on-mobile': true, size: 'sm', value, ...attrs },
+        // the extra options get their icon too: «No access» the no-entry sign, «As above» an arrow up, or the one given
+        ...extra.map(([v, label, desc, ic]) => el('option', { value: v, 'data-icon': ic || (v === 'none' ? 'so-lv-none' : v === '~' || v === '' ? 'so-lv-inherit' : null), 'data-description': desc || null }, label)),
+        ...roles.map((r) => el('option', { value: r, 'data-icon': L.icon(r), 'data-description': L.text(r) }, L.name(r))));
+      if (onChange) s.addEventListener('change', () => onChange(s.value));
+      return s;
+    },
+    /** «What each permission allows»: the levels of this app, each with its words; folded, open = true to show it open. */
+    help(open = false) {
+      return el('sav-details', { class: 'so-lv-help', summary: tx('help'), open: open || null },
+        el('ul', ...roles.map((r) => el('li', icon(L.icon(r)), el('span', el('b', L.name(r)), el('small', L.text(r)))))));
+    },
+    /**
+     * Writing for a time, under the name of a person: «Writes with no end» / «Writes until…» / «Writing ended…»; a press
+     * opens the window to change it (save: async (iso or '') => …). Null for a role that does not write. readonly: only words.
+     */
+    until(p, save, x = {}) {
+      if (!L.writes(p.role)) return null;
+      const label = p.until ? (p.ended ? tx('until_ended', { date: fullDate(p.until) }) : tx('until_at', { date: fullDate(p.until) })) : tx('until_none');
+      const b = el(x.readonly ? 'span' : 'button', { type: x.readonly ? null : 'button', class: 'so-lv-until' + (p.until ? (p.ended ? ' ended' : ' set') : ''), title: tx('until_text') }, icon('so-lv-timer'), el('span', label));
+      if (!x.readonly) b.addEventListener('click', (e) => { e.stopPropagation(); L.untilDialog(p.until, save); });
+      return b;
+    },
+    /** The window of the end of the writing: always, 1 hour, 1 day, 7 or 30 days, or a date and time (as the temporary links of SavDrive). */
+    untilDialog(current, save) {
+      let pick = current ? 'date' : 'ever';
+      const tz = Intl.DateTimeFormat().resolvedOptions().timeZone;
+      const at = el('sav-date-picker', { mode: 'datetime', 'time-zone': tz, label: tx('until_when'), value: localInput(current ? new Date(current) : new Date(Date.now() + 7 * 86400000)), min: localInput(new Date()), 'sheet-on-mobile': true, size: 'sm', hidden: pick !== 'date' });
+      const seg = el('sav-radio-group', { appearance: 'buttons', size: 'sm', value: pick, label: tx('until_lasts') },
+        ...[['ever', 'until_ever'], ['1h', 'until_1h'], ['1d', 'until_1d'], ['7d', 'until_7d'], ['30d', 'until_30d'], ['date', 'until_date']].map(([v, k]) => el('sav-radio', { value: v }, tx(k))));
+      seg.addEventListener('change', () => { pick = seg.value; at.hidden = pick !== 'date'; err.hidden = true; });
+      const err = el('div', { class: 'so-lv-err', hidden: true, role: 'alert' }, tx('until_bad'));
+      const d = el('sav-dialog', { class: 'so-lv-dlg', label: tx('until_title'), style: '--width:min(30rem, calc(100vw - 2rem))', 'sheet-on-mobile': true },
+        el('div', { class: 'so-lv-stack' }, el('p', tx('until_text')), seg, at, err));
+      const ok = el('sav-button', { variant: 'primary', slot: 'footer' }, tx('save')), no = el('sav-button', { appearance: 'outline', variant: 'neutral', slot: 'footer' }, tx('cancel'));
+      no.addEventListener('click', () => d.hide());
+      ok.addEventListener('click', async () => {
+        const H = { '1h': 1, '1d': 24, '7d': 168, '30d': 720 };
+        let iso = '';
+        if (H[pick]) iso = new Date(Date.now() + H[pick] * 3600000).toISOString();
+        else if (pick === 'date') {
+          const v = new Date(String(at.value || ''));
+          if (!at.value || Number.isNaN(+v) || +v < Date.now() + 60000) { err.hidden = false; return; }
+          iso = v.toISOString();
+        }
+        ok.loading = true;
+        try { await save(iso); d.hide(); } catch { /* the app says what went wrong */ } finally { ok.loading = false; }
+      });
+      d.append(no, ok);
+      d.addEventListener('sav-after-hide', (e) => { if (e.target === d) d.remove(); });
+      document.body.append(d);
+      customElements.whenDefined('sav-dialog').then(() => d.show());
+      return d;
+    },
+  };
+  return L;
+}

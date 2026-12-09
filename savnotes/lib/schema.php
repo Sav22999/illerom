@@ -7,6 +7,7 @@
  * nb_notebooks  a notebook: its look (settings: cover, size of the sheets, paper of new sheets…) and its sheets (a JSON
  *               array, in order: each sheet has its paper, its typed text and its items drawn by hand). version grows at
  *               every save; tags: ",one,two," (one tag is found with LIKE '%,tag,%'); trashed_at: in the trash (deleted for good after TRASH_DAYS by cron/cleanup.php)
+ * nb_stars      the notebooks an account starred (Starred in the home), as the visits of SavDocuments
  */
 
 declare(strict_types=1);
@@ -40,6 +41,16 @@ function nb_schema_statements(string $p): array
             KEY `ix_user` (`user_id`, `trashed_at`, `updated_at`),
             KEY `ix_trash` (`trashed_at`),
             CONSTRAINT `fk_{$p}nbn_user` FOREIGN KEY (`user_id`) REFERENCES `{$p}users` (`id`) ON DELETE CASCADE
+        ) $e",
+        // version 3: the stars, one row for each notebook an account starred
+        "CREATE TABLE IF NOT EXISTS `{$p}nb_stars` (
+            `user_id` INT UNSIGNED NOT NULL,
+            `notebook_id` INT UNSIGNED NOT NULL,
+            `created_at` DATETIME NOT NULL,
+            PRIMARY KEY (`user_id`, `notebook_id`),
+            KEY `ix_notebook` (`notebook_id`),
+            CONSTRAINT `fk_{$p}nbs_user` FOREIGN KEY (`user_id`) REFERENCES `{$p}users` (`id`) ON DELETE CASCADE,
+            CONSTRAINT `fk_{$p}nbs_notebook` FOREIGN KEY (`notebook_id`) REFERENCES `{$p}nb_notebooks` (`id`) ON DELETE CASCADE
         ) $e",
     ];
 }

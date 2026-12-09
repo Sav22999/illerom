@@ -14,7 +14,7 @@ require_once dirname(__DIR__, 2) . '/identity/suite.php'; // one account for all
 
 const APP_NAME = 'SavSchedules';
 const AUTH_COOKIE = SUITE_COOKIE; // the session of the whole suite (../identity/suite.php)
-const SCHEMA_VERSION = 2;
+const SCHEMA_VERSION = 3;
 const LANGS = ['en', 'it'];
 const KINDS = ['poll', 'slots', 'assign']; // poll: everyone says when they can · slots: each place is taken by one person · assign: everyone says when they can, then the owner gives each one a slot of their own
 const MAX_OPTIONS = 400;              // dates or slots of one schedule

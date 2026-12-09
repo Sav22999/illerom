@@ -5,12 +5,15 @@
  */
 import { qr } from './qr.js';
 import { ask, btn, bytes, confirm, copyText, ctxAt, dialog, drop, empty, errText, face, fail, h, icon, iconBtn, item, menuAt, mobile, primary, put, segmented, select, toast } from './ui.js';
-import { getLang, t, when } from './i18n.js';
+import { getLang, has, t, when } from './i18n.js';
 import { S, api, fileUrl, lazyImg, thumbFor, thumbUrl, upload } from './store.js';
 import { brand, commands, credit, go, prefs, setPrefs, userMenu } from './account.js';
 import { APPS, KINDS, NAMES, appOf, blankFile, openInApp } from './office.js';
 import { APP_PREVIEW, OFFICE_PREVIEW, contentView, isArchive, lazyApp, lazyFill } from './preview.js';
 import { tempDialog, tempView } from './temp.js';
+import { shareLevels } from '../../assets/savoffice/levels.js';
+import { did, historyDialog, HISTORY_ICON, undoKeys, undoSetup, undoText } from '../../assets/savoffice/undo.js';
+import { pdfView } from '../../assets/savoffice/pdfview.js';
 
 // ------------------------------------------------------------------ small helpers
 
@@ -232,6 +235,7 @@ const LV = { view: 1, read: 2, comment: 3, write: 4, move: 5, delete: 6, owner: 
 const can = (x, need) => (LV[x?.role || 'owner'] || 0) >= LV[need];
 /** What was copied or cut in the drive, to be pasted in another folder: {ids, names, cut}. Kept while the tab lives. */
 const CLIP = 'savdrive-clip';
+const CLIP_MARK = 'savdrive:clip:'; // what goes into the system clipboard when things are copied or cut here
 const clipGet = () => { try { const c = JSON.parse(sessionStorage.getItem(CLIP) || 'null'); return c && Array.isArray(c.ids) && c.ids.length ? c : null; } catch { return null; } };
 const clipSet = (c) => { try { if (c) sessionStorage.setItem(CLIP, JSON.stringify(c)); else sessionStorage.removeItem(CLIP); } catch { /* no storage: nothing to paste later */ } };
 
@@ -360,9 +364,12 @@ export async function home(root, a, b, c) {
     if (document.querySelector('sav-dialog')) return;
     if (where === 'trash' || (!writable() && !VIEWS[where])) return;
     const dt = e.clipboardData;
-    // nothing of the system to paste (no file, no text), and something of the drive put aside: that is pasted here
-    if (clipGet() && writable() && !dt.files.length && !dt.getData('text/plain')) { e.preventDefault(); clipPaste(here()); return; }
     if (!dt) return;
+    // things of the drive put aside: pasted here when the system clipboard holds nothing else, or the mark written into it
+    // when they were put aside (copied or cut); something copied afterwards (a text, a picture) is pasted instead
+    const txt = dt.getData('text/plain'), c = clipGet();
+    if (txt.startsWith(CLIP_MARK)) { e.preventDefault(); if (c && writable()) clipPaste(here()); return; }
+    if (c && writable() && !dt.files.length && !txt) { e.preventDefault(); clipPaste(here()); return; }
     const stamp = () => new Date().toISOString().slice(0, 19).replace(/[:T]/g, '-');
     const files = [...(dt.items || [])].filter((it) => it.kind === 'file').map((it) => it.getAsFile()).filter(Boolean);
     if (files.length) {
@@ -387,15 +394,24 @@ export async function home(root, a, b, c) {
     else if ((e.ctrlKey || e.metaKey) && e.key === 'a') { e.preventDefault(); data.items.forEach((x) => sel.add(x.id)); draw(); }
     else if ((e.ctrlKey || e.metaKey) && (e.key === 'c' || e.key === 'x') && sel.size && where !== 'trash' && !String(getSelection())) { // the selected things are put aside, as the menu does
       const chosen = data.items.filter((x) => sel.has(x.id)), cut = e.key === 'x';
-      if (chosen.length && (cut ? chosen.every((x) => can(x, 'move') && !x.special) : chosen.every((x) => x.kind === 'file' && can(x, 'read') && !x.special))) { e.preventDefault(); clipTake(chosen, cut); }
+      if (chosen.length && (cut ? chosen.every((x) => can(x, 'move') && !x.special) : chosen.every((x) => x.kind === 'file' && can(x, 'read') && !x.special))) { clipTake(chosen, cut); keyTook = true; }
     }
   };
+  // the copy / cut of the keys: the mark of what was put aside goes into the system clipboard, in place of what it held
+  let keyTook = false;
+  const onCopy = (e) => { if (!keyTook) return; keyTook = false; const c = clipGet(); if (c?.tok && e.clipboardData) { e.preventDefault(); e.clipboardData.setData('text/plain', c.tok); } };
+  addEventListener('copy', onCopy);
+  addEventListener('cut', onCopy);
   addEventListener('keydown', onKey);
+  // undo (../../assets/savoffice/undo.js): the messages of this app, and ⌘/Ctrl+Z while the drive is on screen
+  undoSetup({ toast, fail });
+  if (!window.__soUndoKeys) { window.__soUndoKeys = true; undoKeys(() => !!document.querySelector('.drive .dhead')); }
 
   // a drag on the empty space of the folder draws a rectangle that chooses what it touches (with Ctrl/⌘ or Shift it
   // adds to what is already chosen); a press there without moving lets the choice go. Nothing of the page is selected as text.
   main.addEventListener('pointerdown', (e) => {
-    if (e.button !== 0 || e.pointerType !== 'mouse' || e.target.closest('[data-id], sav-button, sav-checkbox, sav-dropdown, sav-breadcrumb, button, a, sav-input, sav-radio-group, .offrow, sav-alert')) return;
+    if (e.button !== 0 || e.pointerType !== 'mouse' || e.target.closest('[data-id], sav-button, sav-checkbox, sav-dropdown, sav-breadcrumb, button, a, sav-input, sav-radio-group, .offrow, sav-alert')
+      || e.composedPath().some((n) => n.getAttribute?.('part') === 'header')) return; // the head of a section that folds (appsFold)
     e.preventDefault();
     getSelection()?.removeAllRanges();
     const x0 = e.clientX, y0 = e.clientY, keep = e.ctrlKey || e.metaKey || e.shiftKey, base = new Set(keep ? sel : []);
@@ -551,7 +567,13 @@ export async function home(root, a, b, c) {
     if (VIEWS[where]) return h('h1', t(VIEWS[where][1]));
     // somebody else's folder starts from "Shared with me"
     const crumbs = [data.sharedRoot ? { id: 'withme', name: t('withme') } : { id: null, name: t('my_drive') }, ...(data.path || [])];
-    const bc = h('sav-breadcrumb.crumbs', { label: t('path') }, crumbs.map((c, i) => { const x = h('sav-breadcrumb-item', { href: i === crumbs.length - 1 ? null : c.id === 'withme' ? '#/withme' : c.id ? '#/f/' + c.id : '#/', 'data-crumb': c.id || 'root' }, c.name); if (i < crumbs.length - 1 && c.id !== 'withme' && (!data.sharedRoot || can(data, 'move'))) dropTarget(x, () => c.id); return x; }));
+    // your folder, shared here or from a folder above: said once, inside the name of the folder (the last step of the
+    // path), a button to «Manage people and levels» of this folder
+    const hs = data.here, n = hs ? (hs.people || 0) + (hs.peopleUp || 0) : 0;
+    const shTitle = n ? (hs.people ? t('chip_shared') : t('chip_shared_from', { name: hs.upFrom?.name || '' })) + ' · ' + (n === 1 ? t('chip_1') : t('chip_n', { n })) + ' — ' + t('people_manage') : '';
+    const chip = n && where !== 'root' ? h('button.shchip' + (hs.people ? '' : '.up'), { type: 'button', title: shTitle, 'aria-label': shTitle, onclick: (e) => { e.stopPropagation(); peopleDialog({ id: where, kind: 'folder', name: data.path?.at(-1)?.name || '', people: hs.people, peopleUp: hs.peopleUp }); } },
+      icon('users'), h('span', String(n))) : null;
+    const bc = h('sav-breadcrumb.crumbs', { label: t('path') }, crumbs.map((c, i) => { const x = h('sav-breadcrumb-item', { href: i === crumbs.length - 1 ? null : c.id === 'withme' ? '#/withme' : c.id ? '#/f/' + c.id : '#/', 'data-crumb': c.id || 'root' }, c.name, i === crumbs.length - 1 ? chip : null); if (i < crumbs.length - 1 && c.id !== 'withme' && (!data.sharedRoot || can(data, 'move'))) dropTarget(x, () => c.id); return x; }));
     const lvl = data.sharedRoot && data.role && data.role !== 'owner' ? h('sav-badge.lvl', { variant: 'neutral', appearance: 'soft', pill: true, title: t('lv_' + data.role + '_t') }, icon('users'), t('lv_' + data.role)) : null;
     return h('div.crumbwrap', bc, lvl);
   }
@@ -572,8 +594,8 @@ export async function home(root, a, b, c) {
       put(head, h('div.selbar', iconBtn('x', t('clear_sel'), () => { sel.clear(); draw(); }), h('b', t('n_selected', { n: sel.size })), h('span.grow'), infoBtn(),
         where === 'trash' ? [btn(t('restore'), { icon: 'undo-2', size: 'sm', onclick: () => restore([...sel]) }), btn(t('delete_forever'), { icon: 'trash-2', size: 'sm', variant: 'danger', onclick: () => destroy([...sel]) })]
           : [chosen.every((x) => can(x, 'read')) ? iconBtn('download', chosen.length > 1 ? t('download_n', { n: chosen.length }) : t('download'), () => downloadAll(chosen)) : null,
-            one && can(one, 'owner') ? iconBtn('users', t('people'), () => peopleDialog(one)) : null,
-            one && one.kind === 'file' && can(one, 'owner') ? iconBtn('link', t('share_link'), () => shareDialog(one)) : null,
+            one && can(one, 'owner') ? iconBtn('users', t(one.people || one.peopleUp ? 'people_manage' : 'people'), () => peopleDialog(one)) : null,
+            one && can(one, 'owner') && !one.special ? iconBtn('link', t(one.shared ? 'link_manage' : 'share_link'), () => shareDialog(one)) : null,
             chosen.every((x) => can(x, 'move')) ? iconBtn('folder-input', t('move'), () => moveDialog([...sel])) : null,
             chosen.every((x) => can(x, 'owner')) ? iconBtn(allStar ? 'star-off' : 'star', t(allStar ? 'unstar' : 'star'), () => star([...sel], !allStar)) : null,
             chosen.every((x) => can(x, 'owner') && !x.special) ? iconBtn('send', t('temp_link'), () => tempLinkOf(chosen)) : null, chosen.every((x) => can(x, 'delete')) ? iconBtn('trash-2', t('to_trash'), () => trash([...sel])) : null]));
@@ -581,7 +603,7 @@ export async function home(root, a, b, c) {
       put(head, title(), h('span.grow'),
         where === 'trash' && items.length ? btn(t('empty_trash'), { icon: 'trash-2', size: 'sm', variant: 'danger', appearance: 'soft', onclick: emptyTrash }) : null,
         typeof data.office === 'string' ? btn(t('open_app', { app: NAMES[data.office] || data.office }), { icon: 'external', size: 'sm', appearance: 'outline', onclick: () => window.open(appUrl(data.office), '_blank', 'noopener') }) : null,
-        typeof data.office === 'string' ? null : infoBtn(), dropSort(), segmented(t('view'), view(), [['grid', 'grid', t('v_grid')], ['list', 'list', t('v_list')]], (v) => { setPrefs({ view: v }).catch(() => {}); draw(); }));
+        typeof data.office === 'string' ? null : infoBtn(), iconBtn(HISTORY_ICON, undoText('history'), () => historyDialog()), dropSort(), segmented(t('view'), view(), [['grid', 'grid', t('v_grid')], ['list', 'list', t('v_list')]], (v) => { setPrefs({ view: v }).catch(() => {}); draw(); }));
     }
     if (!items.length && !apps.length && !hits.length) {
       const e = data.q ? empty('search', t('no_results'), t('no_results_t'))
@@ -598,13 +620,27 @@ export async function home(root, a, b, c) {
     }
     const note = where === 'trash' ? h('sav-alert.tnote', { variant: 'neutral' }, t('trash_note')) : null;
     if (view() === 'list') {
-      put(body, note, !VIEWS[where] && !office && !data.q && !data.path?.length ? officeRow() : null, h('div.dlist', { role: 'list' }, h('div.lhead', h('span'), h('span', t('name')), h('span.lc-m', t(where === 'trash' ? 'trashed' : 'modified')), h('span.lc-s', t('size')), h('span')), [...apps, ...items.filter((x) => !x.special), ...hits].map(row)));
+      const rest = [...items.filter((x) => !x.special), ...hits];
+      put(body, note, !VIEWS[where] && !office && !data.q && !data.path?.length ? officeRow() : null, apps.length ? appsFold(h('div.dlist', { role: 'list' }, apps.map(row))) : null,
+        rest.length ? h('div.dlist', { role: 'list' }, h('div.lhead', h('span'), h('span', t('name')), h('span.lc-m', t(where === 'trash' ? 'trashed' : 'modified')), h('span.lc-s', t('size')), h('span')), rest.map(row)) : null);
     } else {
       put(body, note, !VIEWS[where] && !office && !data.q && !data.path?.length ? officeRow() : null,
-        apps.length ? [h('h2.dsec', t('office_apps')), h('div.dgrid.fgrid', { role: 'list' }, apps.map(card))] : null,
+        apps.length ? appsFold(h('div.dgrid.fgrid', { role: 'list' }, apps.map(card))) : null,
         folders.length ? [h('h2.dsec', t('folders')), h('div.dgrid.fgrid', { role: 'list' }, folders.map(card))] : null,
         files.length ? [h('h2.dsec', t('files')), h('div.dgrid', { role: 'list' }, files.map(card))] : null);
     }
+  }
+
+  /**
+   * The section of the apps (SavOffice, and the folders of SavPhotos and SavPdfs): it folds away with its head (a button
+   * with aria-expanded, from sav-details), and stays as it was left (the settings of the app: foldApps).
+   */
+  function appsFold(content, summary = t('office_apps'), key = 'foldApps') {
+    const d = h('sav-details.dfold', { summary, appearance: 'plain', open: !prefs()[key] || null }, content);
+    // only its own events: the menus of the cards inside it say sav-show / sav-hide too
+    d.addEventListener('sav-show', (e) => { if (e.target === d) setPrefs({ [key]: false }).catch(() => {}); });
+    d.addEventListener('sav-hide', (e) => { if (e.target === d) setPrefs({ [key]: true }).catch(() => {}); });
+    return d;
   }
 
   /** What the search of actions (⌘J / Ctrl+J) offers here: new things, the places, the items of this folder or view. */
@@ -675,13 +711,14 @@ export async function home(root, a, b, c) {
         row(t('info_author'), x.author),
         x.mine ? null : row(t('info_owner'), x.ownerName),
         x.mine || !x.role ? null : row(t('level'), t('lv_' + x.role)),
-        x.mine && x.people ? row(t('info_shared'), t('shared_n', { n: x.people })) : null,
-        x.shared ? row(t('share_link'), t('info_link_on')) : null,
+        x.mine && x.people ? row(t('info_shared'), x.people === 1 ? t('shared_1') : t('shared_n', { n: x.people })) : null,
+        x.mine && x.peopleUp ? row(t('info_shared_up'), x.peopleUp === 1 ? t('shared_1') : t('shared_n', { n: x.peopleUp })) : null, // reached from a folder above
+        x.shared ? row(t('info_link'), t(x.linkEnded ? 'info_link_ended' : 'info_link_on')) : null,
         img.width ? row(t('info_dims'), `${img.width} × ${img.height} px`) : null,
         img.taken ? row(t('info_taken'), new Date(img.taken.replace(' ', 'T')).toLocaleString(getLang(), { dateStyle: 'medium', timeStyle: 'short' })) : null,
         img.camera ? row(t('info_camera'), img.camera) : null,
         map ? row(t('info_where'), map) : null),
-      h('div.prow.wrap.iact', x.mine ? btn(t('people'), { size: 'sm', icon: 'users', onclick: () => peopleDialog(x) }) : null, can(x, 'read') ? btn(t('comments'), { size: 'sm', icon: 'message-circle', onclick: () => commentsDialog(x) }) : null)];
+      h('div.prow.wrap.iact', x.mine ? btn(t(x.people || x.peopleUp ? 'people_manage' : 'people'), { size: 'sm', icon: 'users', onclick: () => peopleDialog(x) }) : null, can(x, 'read') ? btn(t('comments'), { size: 'sm', icon: 'message-circle', onclick: () => commentsDialog(x) }) : null)];
   }
 
   function sorted(list) {
@@ -696,8 +733,9 @@ export async function home(root, a, b, c) {
   /** The quick start: a new file of an app of SavOffice in one press (at the top of My drive). */
   function officeRow() {
     if (prefs().hideOffice) return null;
-    return h('section.offrow', h('div.offhead', h('h2', t('create_office')), h('span.grow'), iconBtn('x', t('hide'), () => { setPrefs({ hideOffice: true }).catch(() => {}); draw(); })),
-      h('div.offlist', Object.entries(KINDS).map(([k, x]) => h('button.offb', { type: 'button', onclick: () => newOffice(k) }, appIcon(x.app, 34), h('span', h('b', t(x.k)), h('small', x.name))))));
+    // it folds away like the section of the apps (foldOffice), or goes altogether with its ×
+    return h('section.offrow', appsFold(h('div.offlist', Object.entries(KINDS).map(([k, x]) => h('button.offb', { type: 'button', onclick: () => newOffice(k) }, appIcon(x.app, 34), h('span', h('b', t(x.k)), h('small', x.name))))), t('create_office'), 'foldOffice'),
+      iconBtn('x', t('hide'), () => { setPrefs({ hideOffice: true }).catch(() => {}); draw(); }));
   }
 
   // ---------------------------------------------------------------- one item: a card or a row
@@ -710,7 +748,21 @@ export async function home(root, a, b, c) {
   const where2 = (x) => x.office && data.q ? h('small.inf', appIcon(x.office.app, 12), NAMES[x.office.app] || x.office.app) : where === 'withme' && x.owner ? h('small.inf', icon('user'), x.owner) : (data.q || ['starred', 'recent', 'shared'].includes(where)) ? h('small.inf', icon('folder'), x.parent?.name || t('my_drive')) : null;
   /** The mark of what is shared: the people of the owner, or the level of this person on something of somebody else. */
   const tag = (x) => x.office ? null : x.role && x.role !== 'owner' ? h('span.rtag', { title: t('lv_' + x.role + '_t') + (x.owner ? ' · ' + t('owned_by', { name: x.owner }) : '') }, icon(x.role === 'view' ? 'eye' : 'users'), h('span', t('lv_' + x.role)))
-    : x.people ? h('span.ptag', { title: t('shared_n', { n: x.people }) }, icon('users')) : null;
+    : null;
+  // how you shared it, always in the same place (the corner of the picture of a card, after the name in a row): people
+  // with a level and the link; for you, each a button to its window («Share with people», «Share with a link»)
+  const shareMarks = (x, cls) => {
+    const mine = where !== 'trash' && can(x, 'owner') && !x.office;
+    const mk = (ic, title, openIt, extra = '') => mine
+      ? h(`button.${cls}${extra}`, { type: 'button', title, 'aria-label': title, onclick: (e) => { e.stopPropagation(); openIt(x); }, onkeydown: (e) => e.stopPropagation() }, icon(ic))
+      : h(`span.${cls}${extra}`, { title }, icon(ic));
+    // in the views that mix many places (Recent, Starred, a search…) what reaches it from a folder above shows too, lighter
+    const mixed = VIEWS[where] || where === 'search';
+    return [x.people && !x.office ? mk('users', x.people === 1 ? t('shared_1') : t('shared_n', { n: x.people }), peopleDialog)
+      : x.peopleUp && mixed && !x.office ? mk('users', t('shared_up_from', { name: x.upFrom?.name || '' }), peopleDialog, '.up') : null,
+      x.shared ? mk(x.linkEnded ? 'unlink' : 'link', t(x.linkEnded ? 'has_link_ended' : 'has_link'), shareDialog, x.linkEnded ? '.ended' : '') : null].filter(Boolean);
+  };
+  const cardMarks = (x) => { const m = shareMarks(x, 'cglobe'); return m.length ? h('span.cmarks', m) : null; };
   // the cards show what is inside the kinds of files chosen in Settings (previewOn): a small picture of an image (made by
   // the server), the first lines of a text or JSON file, a document, a spreadsheet or a slide of SavOffice, the index of
   // an archive. They are asked together (thumbFor, file.heads): never a burst of requests to the hosting.
@@ -803,9 +855,9 @@ export async function home(root, a, b, c) {
   }
   // a folder is a card as big as the files: its pile of sheets above (they open up on hover), the name and what it holds under it
   const card = (x) => wire(h('div.dcard' + (x.kind === 'folder' ? '.isfo' : ''), check(x), x.kind === 'folder'
-    ? [h('div.dthumb.fthumb', { style: `--fc:${kindOf(x).c}` }, thumb(x, true)), h('div.dinfo', h('div.dname', h('b', { title: x.name }, x.name), h('small', meta(x)), where2(x), tag(x)), starBtn(x), more(x))]
-    : [h('div.dthumb', thumb(x, true), x.shared ? h('span.cglobe', { title: t('has_link') }, icon('link')) : null), h('div.dinfo', h('div.dname', h('b', { title: x.name }, x.name), h('small', meta(x)), where2(x), tag(x)), starBtn(x), more(x))]), x);
-  const row = (x) => wire(h('div.drow', check(x) || h('span', { 'aria-hidden': 'true' }), h('div.rname', /* an empty first cell keeps the columns of the row */ thumb(x), h('div', h('b', { title: x.name }, x.name), where2(x) || h('small.rmeta', meta(x))), x.shared ? h('span.lnk', { title: t('has_link') }, icon('link')) : null, tag(x)),
+    ? [h('div.dthumb.fthumb', { style: `--fc:${kindOf(x).c}` }, thumb(x, true), cardMarks(x)), h('div.dinfo', h('div.dname', h('b', { title: x.name }, x.name), h('small', meta(x)), where2(x), tag(x)), starBtn(x), more(x))]
+    : [h('div.dthumb', thumb(x, true), cardMarks(x)), h('div.dinfo', h('div.dname', h('b', { title: x.name }, x.name), h('small', meta(x)), where2(x), tag(x)), starBtn(x), more(x))]), x);
+  const row = (x) => wire(h('div.drow', check(x) || h('span', { 'aria-hidden': 'true' }), h('div.rname', /* an empty first cell keeps the columns of the row */ thumb(x), h('div', h('b', { title: x.name }, x.name), where2(x) || h('small.rmeta', meta(x))), ...shareMarks(x, 'lnk'), tag(x)),
     h('span.lc-m', when(where === 'trash' ? x.trashed : x.updated)), h('span.lc-s', x.kind === 'folder' ? (x.count ? bytes(x.size) : '—') : bytes(x.size)), h('span.ract', starBtn(x), more(x))), x);
 
   function menuOf(x) {
@@ -828,7 +880,10 @@ export async function home(root, a, b, c) {
       ['info', t('info_panel'), () => showInfo(x)],
       x.kind === 'file' ? ['download', t('download'), () => download(x)] : ['download', t('download_zip'), () => download(x)],
       ['message-circle', t('comments'), () => commentsDialog(x)],
-      owner ? ['users', t('people'), () => peopleDialog(x)] : null,
+      // the ways to share, side by side: with people (accounts, each with a level), with a link anyone can open, for a time
+      owner ? ['users', t(x.people || x.peopleUp ? 'people_manage' : 'people'), () => peopleDialog(x)] : null, // already shared, here or from a folder above: «Manage people and levels»
+      owner && !x.special ? ['link', t(x.shared ? 'link_manage' : 'share_link'), () => shareDialog(x)] : null, // a file, or a folder to browse (read only)
+      owner && !x.special ? ['send', t('temp_link'), () => tempLinkOf([x])] : null,
       '-',
       can(x, 'write') && !x.special ? ['edit', t('rename'), () => rename(x)] : null, // the folders of SavPhotos and SavPdfs keep their name and place: their apps find them so
       can(x, 'move') && !x.special ? ['folder-input', t('move'), () => moveDialog([x.id])] : null,
@@ -839,8 +894,6 @@ export async function home(root, a, b, c) {
       x.kind === 'folder' && can(x, 'write') && clipGet() ? ['clipboard-paste', t('paste_here'), () => clipPaste(x.id), { kbd: 'Mod+V' }] : null,
       x.kind === 'file' && can(x, 'write') ? ['copy-plus', t('duplicate'), () => copy(x)] : null,
       owner ? [x.starred ? 'star-off' : 'star', t(x.starred ? 'unstar' : 'star'), () => star([x.id], !x.starred)] : null,
-      x.kind === 'file' && owner ? ['link', t('share_link'), () => shareDialog(x)] : null,
-      owner && !x.special ? ['send', t('temp_link'), () => tempLinkOf([x])] : null,
       x.kind === 'folder' && can(x, 'write') ? ['palette', t('color'), () => colorDialog(x)] : null,
       x.parent && (data.q || (VIEWS[where] && where !== 'withme')) ? ['folder', t('show_in_folder'), () => go(x.parent.id ? '#/f/' + x.parent.id : '#/')] : null,
       can(x, 'delete') ? '-' : null,
@@ -891,10 +944,20 @@ export async function home(root, a, b, c) {
   const afterTemp = (r) => { spaceOf(r); if (where === 'temp') load('', true); };
   function newTemp(files = []) { tempDialog({ files, onDone: afterTemp }); }
   function tempLinkOf(list) { tempDialog({ items: list, onDone: afterTemp }); }
+  const reload = () => load(search.value.trim(), true);
+  /** The folder each of these is in now (null: My drive; undefined: not known here, e.g. in Recent), to move them back. */
+  const fromOf = (ids) => ids.map((id) => { const x = data.items.find((y) => y.id === id); return x?.parent ? (x.parent.id || null) : (VIEWS[where] || where === 'search' ? undefined : where === 'root' ? null : where); });
+  /** Move back: the ones that came from the same folder together. */
+  const moveBack = async (ids, from) => {
+    const by = new Map();
+    ids.forEach((id, i) => { const f = from[i] ?? null; by.set(f, [...(by.get(f) || []), id]); });
+    for (const [to, list] of by) await api('node.move', { ids: list, to });
+    reload();
+  };
   async function newFolder(parent = here()) {
     const name = await ask(t('new_folder'), t('name'), t('untitled_folder'), t('create'));
     if (!name) return;
-    try { await api('folder.create', { name, parent }); load(search.value.trim(), true); } catch (e) { fail(e); }
+    try { const r = await api('folder.create', { name, parent }); did(t('h_folder', { name }), async () => { await api('node.trash', { ids: [r.item.id] }); reload(); }, { icon: 'folder' }); reload(); } catch (e) { fail(e); }
   }
   async function newOffice(k) {
     const x = KINDS[k];
@@ -917,14 +980,17 @@ export async function home(root, a, b, c) {
   async function rename(x) {
     const name = await ask(t('rename'), t('name'), x.name);
     if (!name || name === x.name) return;
-    try { await api('node.rename', { id: x.id, name }); load(search.value.trim(), true); } catch (e) { fail(e); }
+    try { await api('node.rename', { id: x.id, name }); did(t('h_rename', { from: x.name, name }), async () => { await api('node.rename', { id: x.id, name: x.name }); reload(); }, { icon: 'edit' }); reload(); } catch (e) { fail(e); }
   }
   async function copy(x) {
-    try { const r = await api('node.copy', { id: x.id }); setSpace(r.used, r.quota, r.parts); toast(t('copied_as', { name: r.item.name }), 'success'); load(search.value.trim(), true); } catch (e) { fail(e); }
+    try { const r = await api('node.copy', { id: x.id }); setSpace(r.used, r.quota, r.parts); did(t('copied_as', { name: r.item.name }), async () => { await api('node.trash', { ids: [r.item.id] }); reload(); }, { icon: 'copy-plus' }); reload(); } catch (e) { fail(e); }
   }
   /** Copy or cut: the things are put aside, with a word on what to do next. */
   function clipTake(list, cut) {
-    clipSet({ ids: list.map((x) => x.id), cut });
+    // from: where each was (for «Undo» of a cut), '?' where not known; tok: the mark that goes into the system clipboard
+    const tok = CLIP_MARK + Math.random().toString(36).slice(2);
+    clipSet({ ids: list.map((x) => x.id), cut, from: fromOf(list.map((x) => x.id)).map((f) => (f === undefined ? '?' : f)), tok });
+    navigator.clipboard?.writeText(tok).catch(() => {}); // the menu (no copy event): the same mark, where the browser lets it
     toast(t(cut ? 'cut_done' : 'copy_done', { n: list.length }), 'neutral');
   }
   /** Paste into a folder (null: My drive): what was cut is moved, what was copied is copied. */
@@ -932,36 +998,34 @@ export async function home(root, a, b, c) {
     const c = clipGet();
     if (!c) return;
     try {
-      if (c.cut) { await api('node.move', { ids: c.ids, to }); clipSet(null); toast(t('moved', { n: c.ids.length }), 'success'); }
-      else { let r = null; for (const id of c.ids) r = await api('node.copy', { id, to }); if (r) setSpace(r.used, r.quota, r.parts); toast(t('pasted_n', { n: c.ids.length }), 'success'); }
+      if (c.cut) { await api('node.move', { ids: c.ids, to }); clipSet(null); const from = c.from || []; did(t('moved', { n: c.ids.length }), from.some((f) => f === '?' || f === undefined) || from.length !== c.ids.length ? null : () => moveBack(c.ids, from), { icon: 'folder-input' }); }
+      else { let r = null; const made = []; for (const id of c.ids) { r = await api('node.copy', { id, to }); made.push(r.item.id); } if (r) setSpace(r.used, r.quota, r.parts); did(t('pasted_n', { n: c.ids.length }), async () => { await api('node.trash', { ids: made }); reload(); }, { icon: 'clipboard-paste' }); }
       sel.clear();
       load(search.value.trim(), true);
     } catch (e) { fail(e); }
   }
   async function star(ids, on) {
-    try { await api('node.star', { ids, on }); sel.clear(); load(search.value.trim(), true); } catch (e) { fail(e); }
+    try { await api('node.star', { ids, on }); sel.clear(); did(t(on ? 'h_star' : 'h_unstar', { n: ids.length }), async () => { await api('node.star', { ids, on: !on }); reload(); }, { icon: 'star' }); reload(); } catch (e) { fail(e); }
   }
   async function move(ids, to) {
-    try { await api('node.move', { ids, to }); sel.clear(); toast(t('moved', { n: ids.length }), 'success'); load(search.value.trim(), true); } catch (e) { fail(e); }
+    const from = fromOf(ids);
+    try { await api('node.move', { ids, to }); sel.clear(); did(t('moved', { n: ids.length }), from.some((f) => f === undefined) ? null : () => moveBack(ids, from), { icon: 'folder-input' }); reload(); } catch (e) { fail(e); }
   }
   async function trash(ids) {
     try {
       const r = await api('node.trash', { ids });
       window.SavOffice?.driveFiles?.(r.files, true); // the documents of the apps opened from these files go to their trash too
       sel.clear();
-      const tt = toast(t('trashed_n', { n: ids.length }), 'neutral', { duration: 6000 });
-      const undo = h('sav-button.undo', { size: 'sm', appearance: 'outline', variant: 'neutral' }, t('undo'));
-      undo.addEventListener('click', async () => { tt.remove?.(); const b = await api('node.restore', { ids }).catch(fail); window.SavOffice?.driveFiles?.(b?.files, false); load(search.value.trim(), true); });
-      tt.append?.(undo);
+      did(t('trashed_n', { n: ids.length }), async () => { const b = await api('node.restore', { ids }); window.SavOffice?.driveFiles?.(b?.files, false); if (b?.used !== undefined) setSpace(b.used, b.quota, b.parts); reload(); }, { variant: 'neutral', icon: 'trash-2' });
       load(search.value.trim(), true);
     } catch (e) { fail(e); }
   }
   async function restore(ids) {
-    try { const r = await api('node.restore', { ids }); window.SavOffice?.driveFiles?.(r.files, false); setSpace(r.used, r.quota, r.parts); sel.clear(); toast(t('restored', { n: ids.length }), 'success'); load('', true); } catch (e) { fail(e); }
+    try { const r = await api('node.restore', { ids }); window.SavOffice?.driveFiles?.(r.files, false); setSpace(r.used, r.quota, r.parts); sel.clear(); did(t('restored', { n: ids.length }), async () => { const b = await api('node.trash', { ids }); window.SavOffice?.driveFiles?.(b?.files, true); load('', true); }, { icon: 'rotate-ccw' }); load('', true); } catch (e) { fail(e); }
   }
   async function destroy(ids) {
     if (!(await confirm(t('delete_forever'), t('delete_forever_t', { n: ids.length }), t('delete_forever')))) return;
-    try { const r = await api('node.delete', { ids }); setSpace(r.used, r.quota, r.parts); sel.clear(); load('', true); } catch (e) { fail(e); }
+    try { const r = await api('node.delete', { ids }); setSpace(r.used, r.quota, r.parts); sel.clear(); did(t('h_deleted', { n: ids.length }), null, { variant: 'neutral', icon: 'trash-2' }); load('', true); } catch (e) { fail(e); }
   }
   async function emptyTrash() {
     if (!(await confirm(t('empty_trash'), t('empty_trash_t'), t('empty_trash')))) return;
@@ -991,7 +1055,7 @@ export async function home(root, a, b, c) {
   }
 
   function colorDialog(x) {
-    const grid = h('div.swatches', FOLDER_COLORS.map((c) => h('button.swatch', { type: 'button', style: `--fc:${c || '#5f7d95'}`, 'aria-label': c || t('color_default'), 'aria-pressed': String((x.color || '') === c), onclick: async () => { d.hide(); try { await api('node.color', { ids: [x.id], color: c }); load(search.value.trim(), true); } catch (e) { fail(e); } } }, icon('folder'))));
+    const grid = h('div.swatches', FOLDER_COLORS.map((c) => h('button.swatch', { type: 'button', style: `--fc:${c || '#5f7d95'}`, 'aria-label': c || t('color_default'), 'aria-pressed': String((x.color || '') === c), onclick: async () => { d.hide(); const was = x.color || ''; try { await api('node.color', { ids: [x.id], color: c }); did(t('h_color', { name: x.name }), async () => { await api('node.color', { ids: [x.id], color: was }); reload(); }, { icon: 'palette' }); reload(); } catch (e) { fail(e); } } }, icon('folder'))));
     const d = dialog({ title: t('color'), width: '22rem', body: grid, actions: [{ label: t('close') }] });
   }
 
@@ -1001,23 +1065,46 @@ export async function home(root, a, b, c) {
    * everything inside; "As above" takes the exception away.
    */
   function peopleDialog(x) {
-    const box = h('div.pbox'), opts = (from, inherited) => [...(inherited ? [['', from ? t('lv_inherit') + ' · ' + t('lv_' + from) : t('lv_inherit')]] : []), ['none', t('lv_none')], ...ROLES.map((r) => [r, t('lv_' + r)])];
-    const roleSel = (value, onpick, inherited, from, size = 'sm') => select(null, opts(from, inherited), value, onpick, { size, class: 'lvsel', 'aria-label': t('level') });
-    const set = async (email, role, notify = false) => { try { const r = await api('people.set', { id: x.id, email, role, notify }); drawPeople(r.people); load(search.value.trim(), true); } catch (e) { fail(e); } };
+    const box = h('div.pbox');
+    // the permissions of SavOffice (../../assets/savoffice/levels.js): each option with its icon and what it allows
+    const L = shareLevels(Object.fromEntries(ROLES.map((r) => [r, r])), { folder: x.kind === 'folder' });
+    // «As above» only where a folder above gives a level, saying which and from where; «No access» always
+    const extra = (above) => [...(above ? [['~', t('lv_inherit') + ' · ' + L.name(above.role), t('lv_inherit_t', { role: L.name(above.role), name: above.name })]] : []), ['none', t('lv_none'), L.text('none')]];
+    const roleSel = (value, onpick, above, size = 'sm') => L.select(value === '' ? '~' : value, (v) => onpick(v === '~' ? '' : v), { size, class: 'lvsel', 'aria-label': t('level') }, extra(above));
+    const set = async (email, role, notify = false, before) => {
+      try {
+        const r = await api('people.set', { id: x.id, email, role, notify });
+        drawPeople(r.people);
+        // what it was before comes back with «Undo» (also from Recent actions)
+        if (before !== undefined) did(role === null ? t('h_people_off', { who: email, name: x.name }) : t('h_people', { who: email, level: L.name(role), name: x.name }),
+          async () => { const b = await api('people.set', { id: x.id, email, role: before, notify: false }); if (box.isConnected) drawPeople(b.people); reload(); }, { icon: 'users' });
+        reload();
+      } catch (e) { fail(e); }
+    };
     const email = h('sav-input', { type: 'email', placeholder: t('people_email'), 'aria-label': t('people_email'), class: 'grow' });
     let newRole = 'read';
-    const addRole = roleSel('read', (v) => { newRole = v || 'read'; }, false, null, 'md'); // the height of the email field next to it
+    const addRole = roleSel('read', (v) => { newRole = v || 'read'; }, null, 'md'); // the height of the email field next to it
     const notify = h('sav-switch', { checked: true }, t('people_notify'));
-    const add = btn(t('add'), { icon: 'plus', variant: 'primary', appearance: 'solid', onclick: async () => { const v = email.value.trim(); if (!v) return; await set(v, newRole, notify.checked); email.value = ''; } });
+    const add = btn(t('add'), { icon: 'plus', variant: 'primary', appearance: 'solid', onclick: async () => { const v = email.value.trim(); if (!v) return; await set(v, newRole, notify.checked, null); email.value = ''; } });
     email.addEventListener('keydown', (e) => { if (e.key === 'Enter') add.click(); });
     const drawPeople = (people) => {
-      const rows = people.map((p) => h('div.prow2', face(p.name || p.email, null, 34), h('div.pwho', h('b', p.name || p.email), p.name ? h('small', p.email) : null,
-        h('small.muted', p.here ? t('people_here') : t('people_from', { name: p.from?.name || '' }))),
-        roleSel(p.here ? p.role : '', (v) => set(p.email, v === '' ? null : v), true, p.here ? null : p.role)));
+      const rows = people.map((p) => {
+        // set here: what it falls back to without it (a folder above, or nothing); from above: that level, «As above»
+        const above = p.here ? p.above : { role: p.role, name: p.from?.name || '' };
+        const before = p.here ? p.role : null;
+        const off = p.here ? iconBtn(p.above ? 'rotate-ccw' : 'x', p.above ? t('people_back', { role: L.name(p.above.role), name: p.above.name }) : t('people_remove'), async () => {
+          // taking a person off is asked first (going back to the level of the folder above is not: they keep access)
+          if (!p.above && !(await confirm(t('people_remove'), t(x.kind === 'folder' ? 'people_remove_folder_t' : 'people_remove_t', { who: p.name || p.email, name: x.name }), t('people_remove')))) return;
+          set(p.email, null, false, before);
+        }) : null;
+        return h('div.prow2', face(p.name || p.email, null, 34), h('div.pwho', h('b', p.name || p.email), p.name ? h('small', p.email) : null,
+          h('small.muted', p.here ? (p.above ? t('people_here_above', { role: L.name(p.above.role), name: p.above.name }) : t('people_here')) : t('people_from', { name: p.from?.name || '' }))),
+          roleSel(p.here ? p.role : '', (v) => set(p.email, v === '' ? null : v, false, before), above), off);
+      });
       put(box, h('p.muted.small', t(x.kind === 'folder' ? 'people_folder_t' : 'people_file_t')), h('div.padd', email, addRole), h('div.prow', notify, h('span.grow'), add),
-        h('h3.ph', t('people_with')), rows.length ? h('div.plist2', rows) : h('p.muted', t('people_none')));
+        h('h3.ph', t('people_with')), rows.length ? h('div.plist2', rows) : h('p.muted', t('people_none')), L.help());
     };
-    dialog({ title: t('people') + ': ' + x.name, width: '34rem', body: box, actions: [{ label: t('done'), primary: true }] });
+    dialog({ title: t(x.people || x.peopleUp ? 'people_manage' : 'people') + ': ' + x.name, width: '36rem', body: box, actions: [{ label: t('done'), primary: true }] });
     put(box, h('sav-spinner'));
     api('people.get', undefined, { id: x.id }).then((r) => drawPeople(r.people)).catch(fail);
   }
@@ -1041,15 +1128,16 @@ export async function home(root, a, b, c) {
 
   function shareDialog(x) {
     const link = (tok) => new URL(`#/s/${tok}`, location.href.split('#')[0]).href;
+    const fo = x.kind === 'folder', tf = (k) => t(fo && has(k + '_f') ? k + '_f' : k); // a folder: its own words where they differ
     const pad = (n) => String(n).padStart(2, '0');
     const localInput = (d) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
     const box = h('div.form');
     const DEFAULT_REL = { mode: 'none', at: null, released: false, open: true, desc: '', show: { name: true, desc: true, size: false, type: false, time: true } };
 
     const drawShare = (tok, rel) => {
-      const sw = h('sav-switch', { checked: !!tok || null }, t('share_on'));
-      sw.addEventListener('change', async () => { try { const r = await api('node.share', { id: x.id, on: sw.checked }); x.shared = !!r.token; drawShare(r.token, r.release); load(search.value.trim(), true); } catch (e) { fail(e); sw.checked = !sw.checked; } });
-      put(box, h('p.muted', t('share_text')), sw,
+      const sw = h('sav-switch', { checked: !!tok || null }, tf('share_on'));
+      sw.addEventListener('change', async () => { try { const on = sw.checked; const r = await api('node.share', { id: x.id, on }); x.shared = !!r.token; drawShare(r.token, r.release); did(t(on ? 'h_link_on' : 'h_link_off', { name: x.name }), on ? async () => { await api('node.share', { id: x.id, on: false }); x.shared = false; if (box.isConnected) drawShare(null); reload(); } : null, { icon: 'link' }); reload(); } catch (e) { fail(e); sw.checked = !sw.checked; } });
+      put(box, h('p.muted', tf('share_text')), sw,
         tok ? h('div.linkrow', h('code', link(tok)), btn(t('copy'), { icon: 'copy', size: 'sm', onclick: () => copyText(link(tok), t('link_copied')) })) : null,
         tok ? qrToggle(link(tok)) : null,
         tok ? embargo(tok, rel || DEFAULT_REL) : null);
@@ -1064,7 +1152,7 @@ export async function home(root, a, b, c) {
         if (open && !area.firstChild) {
           const svg = qrSvg(url), file = URL.createObjectURL(new Blob([svg], { type: 'image/svg+xml' }));
           put(area, h('div.qr', { html: svg, role: 'img', 'aria-label': t('qr_show') + ': ' + url }), h('div.stack', h('span.muted.small', t('qr_text')),
-            h('sav-button', { icon: 'download', size: 'sm', appearance: 'outline', variant: 'neutral', href: file, download: `${x.name.replace(/\.[^.]+$/, '') || 'link'} - QR.svg` }, t('qr_download'))));
+            h('sav-button', { icon: 'download', size: 'sm', appearance: 'outline', variant: 'neutral', href: file, download: `${(fo ? x.name : x.name.replace(/\.[^.]+$/, '')) || 'link'} - QR.svg` }, t('qr_download'))));
         }
         area.hidden = !open;
         tg.setAttribute('aria-expanded', String(open));
@@ -1078,10 +1166,10 @@ export async function home(root, a, b, c) {
       const locked = !!rel.released; // released by hand: the settings are frozen until the owner withdraws it ("Ritira")
       let mode = rel.mode;
       const seg = segmented(t('share_avail'), mode, [['none', '=' + t('share_now'), t('share_now')], ['time', '=' + t('share_time'), t('share_time')], ['manual', '=' + t('share_manual'), t('share_manual')]],
-        (v) => { mode = v; sync(); }, { show: true, class: 'shavail' });
+        (v) => { mode = v; if (v === 'time') show.time.checked = true; sync(); save(true); }, { show: true, class: 'shavail' }); // a time chosen: its countdown is shown too, unless unticked
       const at = h('sav-date-picker', { mode: 'datetime', 'time-zone': Intl.DateTimeFormat().resolvedOptions().timeZone, label: t('share_when'), value: localInput(rel.at ? new Date(rel.at) : new Date(Date.now() + 86400000)), 'sheet-on-mobile': true, size: 'sm' });
       const desc = h('sav-textarea', { label: t('share_desc'), placeholder: t('share_desc_ph'), rows: 2, maxlength: 2000, size: 'sm', value: rel.desc || '' });
-      const cb = (k) => h('sav-checkbox', { checked: rel.show[k] || null }, t('share_show_' + k));
+      const cb = (k) => h('sav-checkbox', { checked: rel.show[k] || null, hidden: (fo && k === 'type') || null }, tf('share_show_' + k)); // a folder has no type
       const show = { name: cb('name'), desc: cb('desc'), size: cb('size'), type: cb('type'), time: cb('time') };
       const details = h('div.shbody', at, desc, h('fieldset.shshow', h('legend', t('share_show')), show.name, show.desc, show.size, show.type, show.time));
       // "Orario e conto alla rovescia" riguarda solo il rilascio a data/ora: in manuale non c'è nulla da mostrare
@@ -1089,30 +1177,56 @@ export async function home(root, a, b, c) {
       // optional end of availability (any mode): after it the link closes again
       const untilOn = h('sav-switch', { size: 'sm', checked: rel.until ? true : null }, t('share_until'));
       const untilAt = h('sav-date-picker', { mode: 'datetime', 'time-zone': Intl.DateTimeFormat().resolvedOptions().timeZone, label: t('share_until_when'), value: localInput(rel.until ? new Date(rel.until) : new Date(Date.now() + 7 * 86400000)), 'sheet-on-mobile': true, size: 'sm', hidden: !rel.until });
-      untilOn.addEventListener('change', () => { untilAt.hidden = !untilOn.checked; });
       const untilRow = h('div.shuntil', untilOn, untilAt);
-      const apply = primary(t('share_apply'), { size: 'sm', icon: 'check', onclick: async () => {
+      // No «Apply»: every change is saved by itself (it was easy to forget), the text a moment after the typing stops
+      let timer = 0, sent = '';
+      const save = (now) => { clearTimeout(timer); timer = setTimeout(run, now ? 0 : 800); };
+      const run = async () => {
+        if (locked) return;
         try {
           const body = { id: x.id, mode, desc: String(desc.value || '').trim(), show: { name: show.name.checked, desc: show.desc.checked, size: show.size.checked, type: show.type.checked, time: show.time.checked } };
-          if (mode === 'time') { const d = new Date(String(at.value || '')); if (!at.value || Number.isNaN(+d)) throw Object.assign(new Error('bad_time'), { code: 'bad_time' }); body.at = d.toISOString(); }
-          if (untilOn.checked) { const du = new Date(String(untilAt.value || '')); if (!untilAt.value || Number.isNaN(+du)) throw Object.assign(new Error('bad_time'), { code: 'bad_time' }); body.until = du.toISOString(); }
+          if (mode === 'time') { const d = new Date(String(at.value || '')); if (!at.value || Number.isNaN(+d)) return; body.at = d.toISOString(); } // a time still being written: saved once it is whole
+          if (untilOn.checked) { const du = new Date(String(untilAt.value || '')); if (!untilAt.value || Number.isNaN(+du)) return; body.until = du.toISOString(); }
+          const key = JSON.stringify(body);
+          if (key === sent) return;
+          sent = key;
           const r = await api('node.share.config', body);
-          toast(t('share_applied'), 'success');
-          drawShare(tok, r.release);
-        } catch (e) { fail(e); }
-      } });
-      if (locked) for (const el of [seg, at, desc, show.name, show.desc, show.size, show.type, show.time, untilOn, untilAt, apply]) el.setAttribute('disabled', '');
-      const act = locked
-        ? btn(t('share_withdraw'), { size: 'sm', icon: 'rotate-ccw', appearance: 'outline', variant: 'neutral', onclick: async () => { try { const r = await api('node.share.release', { id: x.id, on: false }); toast(t('share_withdrawn'), 'success'); drawShare(tok, r.release); } catch (e) { fail(e); } } })
-        : rel.mode !== 'none' && !rel.open
-          ? btn(t('share_release_now'), { size: 'sm', icon: 'zap', appearance: 'outline', variant: 'primary', onclick: async () => { try { const r = await api('node.share.release', { id: x.id }); toast(t('share_applied'), 'success'); drawShare(tok, r.release); } catch (e) { fail(e); } } })
+          rel = r.release;
+          foot(true);
+          load(search.value.trim(), true); // a new end can bring an expired link back (and its icon in the drive)
+        } catch (e) { sent = ''; fail(e); }
+      };
+      for (const el of [at, untilAt]) for (const ev of ['change', 'sav-change']) el.addEventListener(ev, () => save(true));
+      for (const el of Object.values(show)) el.addEventListener('change', () => save(true));
+      untilOn.addEventListener('change', () => { untilAt.hidden = !untilOn.checked; save(true); });
+      desc.addEventListener('input', () => save());
+      desc.addEventListener('change', () => save(true));
+      if (locked) for (const el of [seg, at, desc, show.name, show.desc, show.size, show.type, show.time, untilOn, untilAt]) el.setAttribute('disabled', '');
+      // a moment that can be ahead (when() only says how long ago): the day and the time, written out
+      const at2 = (iso) => new Date(iso).toLocaleString(document.documentElement.lang || undefined, { weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
+      // the buttons and the state under the settings, drawn again after each save
+      const footBox = h('div.shfoot');
+      const foot = (justSaved) => {
+        // an end that is set and not reached yet can be brought forward to now, as "Release now" does for the start
+        const endNow = rel.until && rel.state !== 'expired' && !locked
+          ? btn(t('share_end_now'), { size: 'sm', icon: 'unlink', appearance: 'outline', variant: 'danger', onclick: async () => { try { clearTimeout(timer); const r = await api('node.share.end', { id: x.id }); toast(t('share_ended'), 'success'); drawShare(tok, r.release); load(search.value.trim(), true); } catch (e) { fail(e); } } })
           : null;
-      const status = locked ? t('share_locked_note') : rel.mode === 'none' ? '' : rel.open ? t('share_is_open') : rel.mode === 'time' && rel.at ? t('share_opens_at', { date: when(rel.at) }) : t('share_waiting');
+        const act = locked
+          ? btn(t('share_withdraw'), { size: 'sm', icon: 'rotate-ccw', appearance: 'outline', variant: 'neutral', onclick: async () => { try { const r = await api('node.share.release', { id: x.id, on: false }); toast(t('share_withdrawn'), 'success'); drawShare(tok, r.release); } catch (e) { fail(e); } } })
+          : rel.mode !== 'none' && !rel.open
+            ? btn(t('share_release_now'), { size: 'sm', icon: 'zap', appearance: 'outline', variant: 'primary', onclick: async () => { try { clearTimeout(timer); await run(); const r = await api('node.share.release', { id: x.id }); toast(t('share_applied'), 'success'); drawShare(tok, r.release); } catch (e) { fail(e); } } })
+            : null;
+        const status = rel.state === 'expired' ? t('share_ended_at', { date: at2(rel.until) }) : locked ? t('share_locked_note') : rel.mode === 'none' ? (rel.until ? t('share_ends_at', { date: at2(rel.until) }) : '') : rel.open ? t('share_is_open') + (rel.until ? ' · ' + t('share_ends_at', { date: at2(rel.until) }) : '') : rel.mode === 'time' && rel.at ? t('share_opens_at', { date: at2(rel.at) }) : t('share_waiting');
+        put(footBox, act || endNow ? h('div.shactions', act, endNow) : null,
+          status ? h('small.muted' + (rel.state === 'expired' ? '.shended' : locked ? '.shlock' : '.shstatus'), status) : null,
+          locked ? null : h('small.muted.shsaved' + (justSaved ? '.on' : ''), icon('check'), t(justSaved ? 'share_saved' : 'share_autosave')));
+      };
       sync();
-      return h('div.embargo', h('hr.shsep'), h('p.muted.small', t('share_emb_note')), seg, details, untilRow, h('div.shactions', apply, act), status ? h('small.muted' + (locked ? '.shlock' : '.shstatus'), status) : null);
+      foot(false);
+      return h('div.embargo', h('hr.shsep'), h('p.muted.small', tf('share_emb_note')), seg, details, untilRow, footBox);
     };
 
-    dialog({ title: t('share_link') + ': ' + x.name, width: '32rem', body: box, actions: [{ label: t('done'), primary: true }] });
+    dialog({ title: t(x.shared ? 'link_manage' : 'share_link') + ': ' + x.name, width: '32rem', body: box, actions: [{ label: t('done'), primary: true }] });
     if (x.shared) api('node.share', { id: x.id, on: true }).then((r) => drawShare(r.token, r.release)).catch(fail); else drawShare(null);
   }
 
@@ -1141,7 +1255,7 @@ export async function home(root, a, b, c) {
         if (im.complete && !im.naturalWidth) fallback();
         else if (im.complete) spin.remove();
       }
-      else if (k.k === 'pdf') put(stage, h('iframe.pvpdf', { src, title: f.name }));
+      else if (k.k === 'pdf') put(stage, pdfView(src, { title: f.name }));
       else if (k.k === 'video') put(stage, h('sav-video.pvvid', { src, label: f.name }));
       else if (k.k === 'audio') put(stage, h('div.pvaud', icon('music'), h('sav-audio', { src, label: f.name })));
       else if (k.k === 'text' || OFFICE_PREVIEW.includes(ext(f.name)) || isArchive(f.name)) {
@@ -1170,5 +1284,5 @@ export async function home(root, a, b, c) {
   }
 
   await load(q);
-  return () => { alive = false; afterUpload = null; spaceBox = null; removeEventListener('keydown', onKey); removeEventListener('paste', onPaste); page.removeEventListener('contextmenu', onMenu); document.querySelector('.ctxm')?.remove(); };
+  return () => { alive = false; afterUpload = null; spaceBox = null; removeEventListener('keydown', onKey); removeEventListener('paste', onPaste); removeEventListener('copy', onCopy); removeEventListener('cut', onCopy); page.removeEventListener('contextmenu', onMenu); document.querySelector('.ctxm')?.remove(); };
 }

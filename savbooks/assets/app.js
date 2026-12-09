@@ -6,6 +6,7 @@ import { getLang, setLang, t } from './i18n.js';
 import { S, api, keep, local, offline } from './store.js';
 import { commands, applyTheme, go, land, reset, setUser, unverified, verify } from './account.js';
 import { openFile } from './actions.js';
+import { undoKeys, undoSetup } from '../../assets/savoffice/undo.js';
 
 const root = document.getElementById('app');
 let writer = null, leave = null, turn = 0;
@@ -13,6 +14,10 @@ const landing = async (mode, note) => { const { heroPages } = await import('./ho
 
 async function boot() {
   registerIcons();
+  // undo (../../assets/savoffice/undo.js): the messages of this app; ⌘/Ctrl+Z only while the list of the home is on screen
+  // (never in the editor, which has its own)
+  undoSetup({ toast, fail });
+  undoKeys(() => !!document.querySelector('.home .hhead'));
   setLang(getLang());
   applyTheme();
   try {

@@ -8,8 +8,8 @@ const T = {
   share_t: ["The people you add see the board and, if they may edit it, write and draw on it with you at the same time.","Le persone che aggiungi vedono la lavagna e, se possono modificarla, scrivono e disegnano insieme a te nello stesso momento."],
   share_email: ["Email of their SavOffice account","Email del suo account SavOffice"],
   share_role: ["They can","Può"],
-  role_editor: ["Edit","Modificare"],
-  role_viewer: ["Only look","Solo guardare"],
+  role_editor: ["Write","Scrittura"],
+  role_viewer: ["Read only","Sola lettura"],
   role_owner: ["Owner","Proprietario"],
   share_add: ["Add","Aggiungi"],
   share_remove: ["Remove","Rimuovi"],
@@ -156,6 +156,7 @@ const T = {
 
   // home
   new_board: ['New board', 'Nuova lavagna'], my_boards: ['My boards', 'Le mie lavagne'], search_boards: ['Search boards', 'Cerca lavagne'], trash: ['Trash', 'Cestino'], recent: ['Recent', 'Recenti'],
+  starred: ['Starred', 'Preferiti'], empty_starred: ['Nothing starred yet', 'Ancora nessun preferito'], empty_starred_t: ['Press the star of a board to find it here.', 'Premi la stella di una lavagna per ritrovarla qui.'],
   tools: ['Tools', 'Strumenti'], new_l: ['New', 'Nuova'], all_templates: ['All templates', 'Tutti i modelli'], paper_l: ['Paper', 'Carta'],
   start_with: ['Start a board', 'Inizia una lavagna'], open_file: ['Open a file', 'Apri un file'], opened_file: ['Board opened from the file', 'Lavagna aperta dal file'],
   none_yet: ['No boards yet', 'Ancora nessuna lavagna'], none_yet_t: ['Pick a paper above and start writing.', 'Scegli una carta qui sopra e inizia a scrivere.'],
@@ -163,6 +164,11 @@ const T = {
   trash_empty: ['The trash is empty', 'Il cestino è vuoto'], trash_t: ['Boards stay here for {n} days, then they are deleted.', 'Le lavagne restano qui {n} giorni, poi vengono eliminate.'], empty_trash: ['Empty the trash', 'Svuota il cestino'],
   empty_trash_t: ['Every board in the trash will be gone for good.', 'Tutte le lavagne nel cestino spariranno per sempre.'], delete_forever_t: ['The board will be gone for good.', 'La lavagna sparirà per sempre.'],
   rename: ['Rename', 'Rinomina'], duplicate: ['Duplicate', 'Duplica'], to_trash: ['Move to the trash', 'Sposta nel cestino'], trashed: ['Moved to the trash', 'Spostata nel cestino'], restored: ['Board restored', 'Lavagna ripristinata'],
+  // «Recent actions» of the home (../../assets/savoffice/undo.js) and of sharing
+  h_trashed: ['«{name}» moved to the trash', '«{name}» spostata nel cestino'], h_restored: ['«{name}» restored', '«{name}» ripristinata'], h_deleted: ['«{name}» deleted for ever', '«{name}» eliminata per sempre'],
+  h_renamed: ['«{from}» renamed «{name}»', '«{from}» rinominata «{name}»'], h_copied: ['Copy made: «{name}»', 'Copia creata: «{name}»'], h_emptied: ['Trash emptied', 'Cestino svuotato'],
+  h_star: ['«{name}» added to Starred', '«{name}» aggiunta ai Preferiti'], h_unstar: ['«{name}» taken out of Starred', '«{name}» tolta dai Preferiti'],
+  h_share_off: ['{who} can no longer reach «{name}»', '{who} non può più raggiungere «{name}»'],
   title_l: ['Title', 'Titolo'], untitled: ['Untitled board', 'Lavagna senza titolo'], items_n: ['{n} items', '{n} elementi'], items_1: ['1 item', '1 elemento'], items_0: ['Empty', 'Vuota'], changed_w: ['changed {w}', 'modificata {w}'],
   as_list: ['Show as a list', 'Mostra come elenco'], as_grid: ['Show as a grid', 'Mostra come griglia'], sort_updated: ['Last changed', 'Ultima modifica'], sort_title: ['By title', 'Per titolo'], sort_opened: ['Last opened', 'Ultima apertura'],
   t_blank: ['Blank', 'Bianca'], t_dots: ['Dots', 'Puntini'], t_grid: ['Squares', 'Quadretti'], t_lines: ['Lines', 'Righe'], t_iso: ['Isometric', 'Isometrica'], t_black: ['Blackboard', 'Lavagna nera'], t_green: ['Green board', 'Lavagna verde'], t_dark: ['Dark', 'Scura'], t_kraft: ['Kraft paper', 'Carta kraft'], t_blueprint: ['Blueprint', 'Cianografia'], t_staff: ['Music staff', 'Pentagramma'], t_mm: ['Graph paper', 'Carta millimetrata'], t_hex: ['Hexagons', 'Esagoni'], t_tab: ['Guitar tab', 'Tablatura'], t_chalkstaff: ['Music blackboard', 'Lavagna musicale'],

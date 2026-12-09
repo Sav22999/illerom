@@ -7,6 +7,7 @@
  * dg_diagrams  a diagram: its look (settings: background, grid…), its items (a JSON array, in the order they are drawn:
  *              shapes and connectors) and a small picture for the home. version grows at every save;
  *              trashed_at: in the trash (deleted for good after TRASH_DAYS by cron/cleanup.php)
+ * dg_stars     the diagrams an account starred (Starred in the home), as the visits of SavDocuments
  */
 
 declare(strict_types=1);
@@ -40,6 +41,16 @@ function dg_schema_statements(string $p): array
             KEY `ix_user` (`user_id`, `trashed_at`, `updated_at`),
             KEY `ix_trash` (`trashed_at`),
             CONSTRAINT `fk_{$p}dgd_user` FOREIGN KEY (`user_id`) REFERENCES `{$p}users` (`id`) ON DELETE CASCADE
+        ) $e",
+        // version 2: the stars, one row for each diagram an account starred
+        "CREATE TABLE IF NOT EXISTS `{$p}dg_stars` (
+            `user_id` INT UNSIGNED NOT NULL,
+            `diagram_id` INT UNSIGNED NOT NULL,
+            `created_at` DATETIME NOT NULL,
+            PRIMARY KEY (`user_id`, `diagram_id`),
+            KEY `ix_diagram` (`diagram_id`),
+            CONSTRAINT `fk_{$p}dgs_user` FOREIGN KEY (`user_id`) REFERENCES `{$p}users` (`id`) ON DELETE CASCADE,
+            CONSTRAINT `fk_{$p}dgs_diagram` FOREIGN KEY (`diagram_id`) REFERENCES `{$p}dg_diagrams` (`id`) ON DELETE CASCADE
         ) $e",
     ];
 }

@@ -14,7 +14,7 @@ require_once dirname(__DIR__, 2) . '/identity/suite.php'; // one account for all
 
 const APP_NAME = 'SavSpreadsheets';
 const AUTH_COOKIE = SUITE_COOKIE; // the session of the whole suite (../identity/suite.php)
-const SCHEMA_VERSION = 3; // 2: the accounts of the suite (../identity/suite.php), settings in profiles; 3: images (the pictures laid over the sheets)
+const SCHEMA_VERSION = 4; // 2: the accounts of the suite (../identity/suite.php), settings in profiles; 3: images (the pictures laid over the sheets) · 4: shares.write_until (writing for a time)
 const LANGS = ['en', 'it'];
 // What a person can do with a workbook, from the weakest: each role can do everything the ones before it can
 const ROLES = ['viewer', 'commenter', 'editor', 'owner'];

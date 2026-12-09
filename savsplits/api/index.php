@@ -6,7 +6,7 @@
  *            routes of ../identity/identity.php), auth.resend, auth.verify, auth.logout, auth.password, auth.forgot,
  *            auth.reset, auth.profile, auth.export, auth.delete
  * Groups:    splits.init, splits.prefs, splits.groups, splits.group, splits.group.create, splits.group.save,
- *            splits.group.delete, splits.group.archive, splits.group.link, splits.import
+ *            splits.group.delete, splits.group.archive, splits.group.star, splits.group.link, splits.import
  * People:    splits.member.save, splits.member.delete, splits.member.claim (an account becomes one of the people),
  *            splits.member.leave
  * Expenses:  splits.expense.save, splits.expense.delete, splits.expense.restore, splits.log, splits.rate
@@ -439,6 +439,16 @@ switch ($r) {
         if (!$a['member']) fail('no_member', 409);
         q('UPDATE ' . t('split_members') . ' SET archived = ? WHERE id = ?', [!empty($b['archived']) ? 1 : 0, $a['member']['id']]);
         send_group($b);
+
+    case 'splits.group.star':
+        // {id, on}: the star of a group for this account only (as in SavDocuments): the others do not see it
+        $u = writer();
+        $b = body();
+        $a = access(['id' => $b['id'] ?? '']);
+        if ($a['via'] !== 'account') fail('forbidden', 403);
+        if (!empty($b['on'])) q('INSERT IGNORE INTO ' . t('split_stars') . ' (user_id, group_id, created_at) VALUES (?,?,?)', [$u['id'], $a['group']['id'], now_utc()]);
+        else q('DELETE FROM ' . t('split_stars') . ' WHERE user_id = ? AND group_id = ?', [$u['id'], $a['group']['id']]);
+        send_json(['ok' => true]);
 
     case 'splits.group.link':
         // The link of the group: on or off, to look or to add too, or a new one (the old one stops working)

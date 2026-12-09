@@ -5,7 +5,7 @@
  * Accounts:     the ones of SavSchedules (same users, same session): auth.config, auth.me, auth.register, auth.login
  *               (and the routes of ../identity/identity.php), auth.resend, auth.verify, auth.logout, auth.password, auth.forgot,
  *               auth.reset, auth.profile, auth.export, auth.delete
- * Diagrams:     dg.init, dg.prefs, dg.get, dg.create, dg.save, dg.duplicate, dg.trash, dg.restore, dg.delete, dg.empty_trash
+ * Diagrams:     dg.init, dg.prefs, dg.get, dg.create, dg.save, dg.duplicate, dg.star, dg.trash, dg.restore, dg.delete, dg.empty_trash
  *
  * SavDocuments and SavPresentations read dg.init and dg.get from their own pages ("Insert a diagram"): same site, and the
  * cookie of the session goes with every request to /savdiagrams/.
@@ -332,7 +332,8 @@ switch ($r) {
         // Everything the home needs: the settings and the diagrams (without their items)
         $u = reader();
         $p = profile($u);
-        send_json(['ok' => true, 'prefs' => (object)profile_prefs($p), 'diagrams' => array_map('out_diagram_card', diagrams_of($u['id'])), 'trashDays' => TRASH_DAYS]);
+        $stars = starred_diagrams((int)$u['id']);
+        send_json(['ok' => true, 'prefs' => (object)profile_prefs($p), 'diagrams' => array_map(fn($b) => out_diagram_card($b) + ['starred' => isset($stars[(int)$b['id']])], diagrams_of($u['id'])), 'trashDays' => TRASH_DAYS]);
 
     case 'dg.prefs':
         // Settings of the diagrams (last shape, styles, theme, home view…): read only by the app
@@ -399,6 +400,16 @@ switch ($r) {
         $title = s($b, 'title', 160) ?: mb_substr((ui_lang($b) === 'it' ? 'Copia di ' : 'Copy of ') . $src['title'], 0, 160);
         $diagram = create_diagram($u, $title, json_decode((string)$src['settings'], true) ?: [], json_decode((string)$src['items'], true) ?: [], (string)$src['thumb']);
         send_json(['ok' => true, 'diagram' => out_diagram_card($diagram)]);
+
+    case 'dg.star':
+        // {id, on}: the star of a diagram, for this account (as in SavDocuments). Not a change of the diagram: it keeps its
+        // place in the home and its version
+        $u = writer();
+        $b = body();
+        $row = own_diagram($u, $b['id'] ?? '');
+        if (!empty($b['on'])) q('INSERT IGNORE INTO ' . t('dg_stars') . ' (user_id, diagram_id, created_at) VALUES (?,?,?)', [$u['id'], $row['id'], now_utc()]);
+        else q('DELETE FROM ' . t('dg_stars') . ' WHERE user_id = ? AND diagram_id = ?', [$u['id'], $row['id']]);
+        send_json(['ok' => true]);
 
     case 'dg.trash':
     case 'dg.restore':

@@ -21,6 +21,7 @@
  *                 opened (repeat_next: the next day to make). Deleted ones stay 30 days (deleted_at), so they can come back.
  * split_log       what happened in a group, who did it and when (the last 3000 of each group)
  * split_rates     the rates of the European Central Bank (1 euro = rate), asked at most every 6 hours
+ * split_stars     the groups an account starred (Starred in the home), for that account only, as the visits of SavDocuments
  * split_photos    the photos attached to an expense (a receipt, a bill): re-encoded as JPEG without their metadata, kept
  *                 as files in the storage folder (lib/photos.php) and served by their random id to whoever can open the
  *                 group. eid is NULL while the expense being written is not saved yet (forgotten ones go after a day)
@@ -144,6 +145,16 @@ function split_schema_statements(string $p): array
             `csv` TEXT NULL,
             `updated_at` DATETIME NOT NULL,
             CONSTRAINT `fk_{$p}splitb_user` FOREIGN KEY (`user_id`) REFERENCES `{$p}users` (`id`) ON DELETE CASCADE
+        ) $e",
+        // version 4: the stars, one row for each group an account starred (its own, or one it is a member of)
+        "CREATE TABLE IF NOT EXISTS `{$p}split_stars` (
+            `user_id` INT UNSIGNED NOT NULL,
+            `group_id` INT UNSIGNED NOT NULL,
+            `created_at` DATETIME NOT NULL,
+            PRIMARY KEY (`user_id`, `group_id`),
+            KEY `ix_group` (`group_id`),
+            CONSTRAINT `fk_{$p}splits_user` FOREIGN KEY (`user_id`) REFERENCES `{$p}users` (`id`) ON DELETE CASCADE,
+            CONSTRAINT `fk_{$p}splits_group` FOREIGN KEY (`group_id`) REFERENCES `{$p}split_groups` (`id`) ON DELETE CASCADE
         ) $e",
         "CREATE TABLE IF NOT EXISTS `{$p}split_rates` (
             `currency` CHAR(3) CHARACTER SET ascii NOT NULL PRIMARY KEY,

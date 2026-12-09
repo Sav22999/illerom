@@ -335,6 +335,8 @@ sav-dialog h3 { font-size: .98rem; } .dlg-err { margin-top: .8rem; } .segm.wide 
 .altlist { display: grid; gap: .45rem; }
 .altrow { display: flex; align-items: center; gap: .8rem; padding: .6rem .8rem; border: 1px solid var(--sav-color-border); border-radius: 12px; } .altrow .grow { display: grid; gap: .1rem; min-width: 0; }
 .altrow.on { border-color: var(--c); background: color-mix(in oklab, var(--c) 7%, transparent); }
+.myslots { margin: .35rem 0 0; padding-left: 1.1rem; display: grid; gap: .15rem; font-size: .9rem; } .myslots li::first-letter { text-transform: uppercase; }
+.asg .achips sav-badge { max-width: 100%; white-space: normal; }
 @media (max-width: 640px) {
   .kinds { grid-template-columns: minmax(0, 1fr); }
   .vbtns.av { grid-column: 1 / -1; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); } .vbtns.av .vb { justify-content: center; padding: 0 .3rem; } .vbtns.av .vb span { display: inline; font-size: .74rem; line-height: 1.1; text-align: center; }

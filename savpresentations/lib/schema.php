@@ -105,6 +105,7 @@ function schema_statements(string $p): array
             `deck_id` INT UNSIGNED NOT NULL,
             `user_id` INT UNSIGNED NOT NULL,
             `role` ENUM('viewer','commenter','editor') NOT NULL DEFAULT 'viewer',
+            `write_until` DATETIME NULL,
             `folder_id` INT UNSIGNED NULL,
             `created_at` DATETIME NOT NULL,
             PRIMARY KEY (`deck_id`, `user_id`),
@@ -116,6 +117,7 @@ function schema_statements(string $p): array
             `deck_id` INT UNSIGNED NOT NULL,
             `email` VARCHAR(190) NOT NULL,
             `role` ENUM('viewer','commenter','editor') NOT NULL DEFAULT 'viewer',
+            `write_until` DATETIME NULL,
             `created_at` DATETIME NOT NULL,
             PRIMARY KEY (`deck_id`, `email`),
             KEY `ix_email` (`email`),
@@ -246,6 +248,8 @@ function install_schema(PDO $pdo, string $prefix): void
     suite_install($pdo, (string)(credentials()['name'] ?? ''));
     foreach (schema_statements($prefix) as $sql) $pdo->exec($sql);
     // columns added after the first version
+    // writing for a time: after write_until an editor can only look (lib/decks.php, write_role)
+    foreach (['members', 'invites'] as $tb) if (!$pdo->query("SHOW COLUMNS FROM `{$prefix}$tb` LIKE 'write_until'")->fetch()) $pdo->exec("ALTER TABLE `{$prefix}$tb` ADD COLUMN `write_until` DATETIME NULL AFTER `role`");
     if (!$pdo->query("SHOW COLUMNS FROM `{$prefix}media` LIKE 'poster'")->fetch()) $pdo->exec("ALTER TABLE `{$prefix}media` ADD `poster` CHAR(32) CHARACTER SET ascii COLLATE ascii_bin NOT NULL DEFAULT '' AFTER `credit`");
     $pdo->prepare("INSERT INTO `{$prefix}meta` (k, v) VALUES ('schema_version', ?) ON DUPLICATE KEY UPDATE v = VALUES(v)")
         ->execute([(string)SCHEMA_VERSION]);

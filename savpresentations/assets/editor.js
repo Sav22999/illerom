@@ -12,6 +12,7 @@ import { elementsPanel, propsPanel, pagePanel, pickIcon, layoutsPanel, themePane
 import { createMarks } from './marks.js';
 import { startShow, videoNode } from './present.js';
 import { shareDialog, reportDialog, deckUrl } from './share.js';
+import { shareLabel } from '../../assets/savoffice/levels.js';
 import { pickMedia, pickPicture, pickVideo, uploadFiles } from './media.js';
 import { downloadMenu } from './files.js';
 import { addFeatures } from './features.js';
@@ -169,7 +170,11 @@ export async function deckScreen(app, deckId, q) {
   const presentM = h('sav-dropdown', { 'sheet-on-mobile': true, placement: 'bottom-end' }, h('sav-button.presentm', { slot: 'trigger', icon: 'chevron-down', label: t('more'), square: true }), item('here', 'play', t('present_here'), { kbd: '⇧F5' }), item('start', 'play', t('present_start'), { kbd: 'F5' }), !isApp && h('sav-divider'), !isApp && item('view', 'presentation', t('present_speaker')));
   presentM.addEventListener('sav-select', (e) => ({ here: () => show(ed.sid), start: () => show(deck.order()[0]?.sid), view: () => show(ed.sid, { presenter: true }) })[e.detail.value]());
   const paletteB = iconBtn('command', t('palette_l') + ' · ' + (isMac ? '⌘J' : 'Ctrl+J'), () => ed.palette());
-  const shareB = h('sav-button.shareb', { icon: 'user-plus', appearance: 'soft', square: mobile() || null, label: t('share'), onclick: () => ed.share() }, mobile() ? null : h('span.insl', t('share')));
+  // «Share», or «Manage sharing» once it is shared with somebody (people, anyone with the link); the dialog tells the changes
+  ed.shared = (data.deck.shared || 0) + (deck.access === 'link' ? 1 : 0);
+  ed.shareLabel = () => shareLabel(ed.shared);
+  const shareB = h('sav-button.shareb', { icon: 'user-plus', appearance: 'soft', square: mobile() || null, label: ed.shareLabel(), onclick: () => ed.share() }, mobile() ? null : h('span.insl', ed.shareLabel()));
+  ed.onShare = (n) => { ed.shared = n; shareB.setAttribute('label', ed.shareLabel()); const l = shareB.querySelector('.insl'); if (l) l.textContent = ed.shareLabel(); };
   // the pieces of the bars that each person may show or not, and in what order (⋮ → Customise the bars, kept with the account)
   const homeA = h('a.ehome', { href: './', 'data-go': true, title: t('home'), 'aria-label': t('home') }, logo(30)), etitle = h('div.etitle', title, status), presentG = h('sav-button-group.pgroup', present, presentM);
   // on the right, always: ⋮, the apps of SavOffice and the account (signed out too: the apps, then Sign in)
@@ -182,8 +187,8 @@ export async function deckScreen(app, deckId, q) {
   /** The title bar: the logo and the title first, ⋮ and the account last (always); between them the list, in its order. */
   function layoutTitle() { top.replaceChildren(...[homeA, etitle, ...barList('title', TITLE_DEF, TITLE_ITEMS()).map((k) => barEl(k, T2)), menu, accountEl].filter(Boolean)); }
   layoutTitle();
-  const strip = h('sav-sortable.strip', { 'aria-label': t('slides'), direction: mobile() ? 'horizontal' : null, handle: deck.canEdit && !mobile() ? null : '.never' }), addB = h('sav-button', { icon: 'plus', appearance: 'outline', variant: 'neutral', block: true, size: 'sm', onclick: () => ed.addSlide() }, t('new_slide'));
-  const left = h('aside.eleft', strip, deck.canEdit && addB), panel = h('aside.epanel'), rail = h('sav-bottom-nav.rail', { label: t('panels') });
+  const strip = h('sav-sortable.strip', { 'aria-label': t('slides'), direction: mobile() ? 'horizontal' : null, handle: deck.canWrite && !mobile() ? null : '.never' }), addB = h('sav-button', { icon: 'plus', appearance: 'outline', variant: 'neutral', block: true, size: 'sm', onclick: () => ed.addSlide() }, t('new_slide'));
+  const left = h('aside.eleft', strip, deck.canWrite && addB), panel = h('aside.epanel'), rail = h('sav-bottom-nav.rail', { label: t('panels') });
   // speaker notes of the page, under it
   const notesT = h('sav-textarea', { rows: 3, resize: 'vertical', size: 'sm', maxlength: 8000, placeholder: t('speaker_notes_ph'), 'aria-label': t('speaker_notes') }), notesBar = h('div.enotes', { hidden: true }, notesT);
   let notesFor = '', notesOn = userSetting('notesBar', !mobile()) && !mobile();
@@ -258,8 +263,10 @@ export async function deckScreen(app, deckId, q) {
   }
   strip.addEventListener('sav-sort', (e) => { moveTo(e.detail.item.dataset.sid, e.detail.to); });
   function moveTo(sid, i) {
-    const pos = deck.posAt(i, sid);
-    deck.do({ k: 'slide.move', s: sid, pos });
+    const pos = deck.posAt(i, sid), op = { k: 'slide.move', s: sid, pos };
+    // who edits only some pages moves them only next to another page of theirs
+    if (!deck.allowed(op)) { toast(t('page_locked')); return drawStrip(); }
+    deck.do(op);
   }
   strip.addEventListener('contextmenu', (e) => { const s = e.target.closest('.st'); if (!s || !ed.editor) return; e.preventDefault(); ed.goto(s.dataset.sid); slideMenu(e.clientX, e.clientY); });
   strip.addEventListener('dblclick', (e) => { const s = e.target.closest('.st'); if (s && deck.canEditPage(s.dataset.sid)) ed.renamePage(s.dataset.sid); });
@@ -436,7 +443,7 @@ export async function deckScreen(app, deckId, q) {
   // slides
   ed.addSlide = (layout) => {
     const i = deck.index(ed.sid), cur = deck.slide(ed.sid);
-    if (!deck.canEdit) return toast(t('page_locked'));
+    if (!deck.canAddAfter(ed.sid)) return toast(t('page_locked'));
     if (ed.simple && !layout) { // a page of the simple mode: a title and a place for the rest
       const g = GRIDS.find((x) => x.id === 't-one'), sid = uid();
       const title = { t: 'text', role: 'heading', ph: t('ph_title'), cell: 0, z: 1, ...cellRect(g, 0, ed.ctx) };
@@ -452,8 +459,8 @@ export async function deckScreen(app, deckId, q) {
     ed.goto(sid);
   };
   ed.setLayout = (id) => { const s = deck.slide(ed.sid); if (!s) return ed.addSlide(id); const d = relayout(s.d, id, ed.ctx), ops = [{ k: 'slide.set', s: s.sid, p: { layout: id, variant: d.variant, grid: null } }]; for (const el of Object.values(d.els)) { delete el.cell; delete el.cr; } for (const e of Object.keys(s.d.els)) if (!d.els[e]) ops.push({ k: 'el.del', s: s.sid, e }); for (const [e, el] of Object.entries(d.els)) ops.push({ k: 'el.add', s: s.sid, e, el }); ed.sel.clear(); deck.do(ops); ed.select([]); if (ed.simple) readAll(ed, s.sid); };
-  ed.duplicateSlide = () => { const s = deck.slide(ed.sid); if (!s) return; const d = structuredClone(s.d), els = {}; for (const el of Object.values(d.els)) els[uid()] = el; d.els = els; const sid = uid(); deck.do({ k: 'slide.add', s: sid, pos: deck.posAt(deck.index(ed.sid) + 1), d, from: s.sid }); if (deck.ruled.has(s.sid)) deck.ruled.add(sid); ed.goto(sid); drawStrip(); };
-  ed.deleteSlide = () => { const l = deck.order(), i = deck.index(ed.sid); if (l.length < 2) return toast(t('last_slide')); const next = l[i + 1] || l[i - 1], sid = ed.sid; ed.goto(next.sid); deck.do({ k: 'slide.del', s: sid }); };
+  ed.duplicateSlide = () => { const s = deck.slide(ed.sid); if (!s) return; if (!deck.canAddAfter(ed.sid)) return toast(t('page_locked')); const d = structuredClone(s.d), els = {}; for (const el of Object.values(d.els)) els[uid()] = el; d.els = els; const sid = uid(); deck.do({ k: 'slide.add', s: sid, pos: deck.posAt(deck.index(ed.sid) + 1), d, from: s.sid }); if (deck.ruled.has(s.sid)) deck.ruled.add(sid); ed.goto(sid); drawStrip(); };
+  ed.deleteSlide = () => { const l = deck.order(), i = deck.index(ed.sid); if (!ed.edit) return toast(t('page_locked')); if (l.length < 2) return toast(t('last_slide')); const next = l[i + 1] || l[i - 1], sid = ed.sid; ed.goto(next.sid); deck.do({ k: 'slide.del', s: sid }); };
   ed.setFormat = (id, w, hh, scale) => {
     const o = deck.meta.format, ops = [{ k: 'deck.set', p: { format: { id, w: Math.round(w), h: Math.round(hh) } } }];
     if (scale && (o.w !== w || o.h !== hh)) {
@@ -498,7 +505,7 @@ export async function deckScreen(app, deckId, q) {
   }
   const C = isMac ? '⌘' : 'Ctrl+';
   ed.contextMenu = (x, y) => { const s = ed.sel.size, one = s === 1 && deck.el(ed.sid, [...ed.sel][0]); menuAt(x, y, s ? [['scissors', t('cut'), () => menuCopy(true), '', C + 'X'], ['copy', t('copy'), () => menuCopy(false), '', C + 'C'], ['clipboard-paste', t('paste'), () => menuPaste(), '', C + 'V'], ['copy-plus', t('duplicate'), ed.duplicateSel, '', C + 'D'], one && ['link', one.link ? t('link_edit') : t('link_add'), () => ed.linkDialog(), '', C + 'K'], ['paintbrush', t('copy_style'), ed.copyStyle], ed.styleClip && ['paint-roller', t('paste_style'), ed.pasteStyle], s > 1 && ['group', t('group'), ed.group, '', C + 'G'], selEls().some((z) => z.el.g) && ['ungroup', t('ungroup'), ed.ungroup], '-', ['bring-to-front', t('to_front'), () => ed.zorder('front')], ['send-to-back', t('to_back'), () => ed.zorder('back')], one?.t === 'image' && one.src && ['image', t('as_background'), () => ed.asBackground([...ed.sel][0])], ed.canRefresh(one) && ['refresh-cw', t('obj_refresh'), () => ed.refreshObject([...ed.sel][0])], ed.linked(one) && ['external-link', t('obj_open', { app: { savdiagrams: 'SavDiagrams', savwhiteboard: 'SavWhiteboard' }[one.lk?.a] || 'SavSpreadsheets' }), () => ed.openSource([...ed.sel][0])], ed.linked(one) && ['unlink', t('obj_detach'), () => ed.detach([...ed.sel][0])], ['message-square', t('comment'), () => setTab('comments')], ['sticky-note', t('my_note'), () => setTab('notes')], '-', ['trash', t('delete'), ed.deleteSel, 'danger']] : [['clipboard-paste', t('paste'), () => menuPaste(), '', C + 'V'], '-', ['type', t('text'), () => ed.insert('text:body')], ['image', t('image'), () => ed.insert('image')], ['shapes', t('shapes'), () => setTab('elements')], '-', ['palette', t('theme'), () => setTab('theme')], ['panel-top', t('page'), () => setTab('page')]]); };
-  const slideMenu = (x, y) => menuAt(x, y, [deck.canEdit && ['plus', t('new_slide'), () => ed.addSlide(), '', 'Ctrl+M'], deck.canEdit && ['copy-plus', t('duplicate'), ed.duplicateSlide], ed.edit && ['pencil', t('rename_page'), () => ed.renamePage()], ed.edit && [deck.slide(ed.sid)?.d.hide ? 'eye' : 'eye-off', deck.slide(ed.sid)?.d.hide ? t('show_slide') : t('hide_slide'), () => ed.toggleHide()], deck.role === 'owner' && ['key-round', t('page_rules'), () => pageRulesDialog(ed, [ed.sid])], deck.canEdit && ed.edit && ['arrow-up', t('move_up'), () => moveTo(ed.sid, deck.index(ed.sid) - 1)], deck.canEdit && ed.edit && ['arrow-down', t('move_down'), () => moveTo(ed.sid, deck.index(ed.sid) + 1)], deck.canEdit && ed.edit && '-', deck.canEdit && ed.edit && ['trash', t('delete'), ed.deleteSlide, 'danger']]);
+  const slideMenu = (x, y) => menuAt(x, y, [deck.canAddAfter(ed.sid) && ['plus', t('new_slide'), () => ed.addSlide(), '', 'Ctrl+M'], deck.canAddAfter(ed.sid) && ['copy-plus', t('duplicate'), ed.duplicateSlide], ed.edit && ['pencil', t('rename_page'), () => ed.renamePage()], ed.edit && [deck.slide(ed.sid)?.d.hide ? 'eye' : 'eye-off', deck.slide(ed.sid)?.d.hide ? t('show_slide') : t('hide_slide'), () => ed.toggleHide()], deck.role === 'owner' && ['key-round', t('page_rules'), () => pageRulesDialog(ed, [ed.sid])], ed.edit && ['arrow-up', t('move_up'), () => moveTo(ed.sid, deck.index(ed.sid) - 1)], ed.edit && ['arrow-down', t('move_down'), () => moveTo(ed.sid, deck.index(ed.sid) + 1)], ed.edit && '-', ed.edit && ['trash', t('delete'), ed.deleteSlide, 'danger']]);
   if (mobile() && ed.editor) { const b = iconBtn('ellipsis', t('slide'), (e) => { const r = e.currentTarget.getBoundingClientRect(); slideMenu(r.left, r.top - 260); }, { size: 'sm', place: 'top' }); $('.ebottom', center).prepend(b, iconBtn('plus', t('new_slide'), () => ed.addSlide(), { size: 'sm', place: 'top' })); }
 
   // ------------------------------------------------------------------ side panel

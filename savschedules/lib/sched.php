@@ -4,7 +4,8 @@
  *
  * A schedule is a poll (everyone says which dates suit them: yes, if need be), a sheet of slots (each slot holds
  * `capacity` people; when it is full nobody else can take it) or an assignment (everyone says for each slot whether they
- * are available, could free themselves or are not available; then the owner gives each person a slot of their own). Its owner chooses who may answer: anyone with the link
+ * are available, could free themselves or are not available; then the owner gives each person slots of their own:
+ * one each, a number each or all of them shared out, with a rule on how the slots of one person sit). Its owner chooses who may answer: anyone with the link
  * (a name is enough) or only people signed in to SavSchedules.
  *
  * Unique slots: every answer locks the row of its schedule (SELECT … FOR UPDATE) before counting the places, so two people
@@ -28,6 +29,10 @@ const SETTINGS_DEFAULT = [
     'duration' => 60,        // minutes: length of a new slot in the editor
     'cap' => 1,              // slots: places of a new slot in the editor
     'expected' => 0,         // assign: people expected to answer (0 = not said); when they have all answered the owner is told
+    'perPerson' => 1,        // assign: slots each person gets (0 = all the slots, shared out evenly)
+    'spacing' => 'none',     // assign: how the slots of one person sit: none · near (one after the other) · far (apart)
+    'spacingHard' => false,  // assign: false = preferably · true = required (never broken: rather fewer slots)
+    'minGap' => 1,           // assign, far: other slots at least between two slots of the same person
 ];
 const COLORS = ['blue', 'violet', 'green', 'coral', 'amber', 'pink', 'teal', 'slate'];
 
@@ -94,8 +99,12 @@ function clean_settings($in, string $kind): array
     $o['expected'] = max(0, min(MAX_RESPONSES, (int)($in['expected'] ?? 0)));
     if ($kind === 'poll') $o['maxPer'] = 0;
     if ($kind === 'slots') { $o['maybe'] = false; $o['minPer'] = 0; }
+    $o['perPerson'] = max(0, min(MAX_OPTIONS, (int)($in['perPerson'] ?? 1)));
+    $o['spacing'] = in_array($in['spacing'] ?? '', ['near', 'far'], true) ? $in['spacing'] : 'none';
+    $o['spacingHard'] = $o['spacing'] !== 'none' && !empty($in['spacingHard']);
+    $o['minGap'] = max(1, min(50, (int)($in['minGap'] ?? 1)));
     if ($kind === 'assign') { $o['maybe'] = true; $o['maxPer'] = 0; $o['minPer'] = 0; $o['cap'] = 1; }
-    if ($kind !== 'assign') $o['expected'] = 0;
+    if ($kind !== 'assign') { $o['expected'] = 0; $o['perPerson'] = 1; $o['spacing'] = 'none'; $o['spacingHard'] = false; $o['minGap'] = 1; }
     return $o;
 }
 
@@ -222,12 +231,71 @@ function out_schedule(array $s, ?array $u, bool $owner, ?array $mine = null): ar
     return $out;
 }
 
-/** Kind "assign": [{response, option, forced}] in the order of the slots. */
+/** Kind "assign": [{response, option, forced}] in the order of the slots (a person may have more than one). */
 function assignment_of(int $sid): array
 {
     $rows = q('SELECT a.response_id, a.option_id, a.forced FROM ' . t('assignments') . ' a JOIN ' . t('options') . ' o ON o.id = a.option_id
         WHERE a.schedule_id = ? ORDER BY COALESCE(o.day, DATE(o.starts_at)), o.starts_at, o.id', [$sid])->fetchAll();
     return array_map(fn($a) => ['response' => (int)$a['response_id'], 'option' => (int)$a['option_id'], 'forced' => (bool)$a['forced']], $rows);
+}
+
+/** Kind "assign": the ids of the slots in their order (the order that says which slots are next to each other). */
+function assign_order(int $sid): array
+{
+    return array_map('intval', q('SELECT id FROM ' . t('options') . ' WHERE schedule_id = ? ORDER BY COALESCE(day, DATE(starts_at)), starts_at, id', [$sid])->fetchAll(PDO::FETCH_COLUMN));
+}
+
+/**
+ * Kind "assign": the people whose slots break the rule of the schedule on how the slots of one person sit (near: one
+ * after the other in the list of slots; far: at least minGap other slots between two of them). $given: [response id =>
+ * [option ids]], $order: the option ids in the order of the slots. Returns the response ids that break it.
+ */
+function assign_rule_breaks(array $given, array $order, array $set): array
+{
+    $sp = $set['spacing'] ?? 'none';
+    if ($sp !== 'near' && $sp !== 'far') return [];
+    $pos = array_flip(array_map('intval', array_values($order)));
+    $gap = max(1, (int)($set['minGap'] ?? 1));
+    $bad = [];
+    foreach ($given as $rid => $list) {
+        $ix = [];
+        foreach ((array)$list as $oid) if (isset($pos[(int)$oid])) $ix[] = $pos[(int)$oid];
+        sort($ix);
+        $k = count($ix);
+        if ($k < 2) continue;
+        if ($sp === 'near') {
+            if ($ix[$k - 1] - $ix[0] + 1 !== $k) $bad[] = (int)$rid;
+        } else {
+            for ($i = 1; $i < $k; $i++) if ($ix[$i] - $ix[$i - 1] <= $gap) { $bad[] = (int)$rid; break; }
+        }
+    }
+    return $bad;
+}
+
+/**
+ * Kind "assign": the slots given by the owner, checked. $map: {response id: option id | [option ids] | null}.
+ * One person per slot; with a number of slots each, nobody gets more; a required rule is never broken.
+ * Returns [response id => [option ids]] or the code of what is wrong (a string).
+ */
+function assign_check($map, array $order, array $resp, array $set)
+{
+    $given = [];
+    $used = [];
+    foreach (is_array($map) ? $map : [] as $rid => $val) {
+        $rid = (int)$rid;
+        if (!in_array($rid, $resp, true)) return 'not_found';
+        foreach (is_array($val) ? $val : ($val === null ? [] : [$val]) as $oid) {
+            $oid = (int)$oid;
+            if (!in_array($oid, $order, true)) return 'not_found';
+            if (isset($used[$oid])) return 'slot_twice';
+            $used[$oid] = true;
+            $given[$rid][] = $oid;
+        }
+    }
+    $per = (int)($set['perPerson'] ?? 1);
+    if ($per > 0) foreach ($given as $list) if (count($list) > $per) return 'too_many_slots';
+    if (!empty($set['spacingHard']) && assign_rule_breaks($given, $order, $set)) return 'rule_broken';
+    return $given;
 }
 
 /** A short text of an option for the emails, in the time zone of the schedule. */

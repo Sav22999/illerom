@@ -28,15 +28,31 @@ function deck_by_uid(string $uid): ?array
     return $st->fetch() ?: null;
 }
 
+/** Writing for a time: once write_until is past, who could change the presentation can only look at it. */
+function write_role(string $role, ?string $until): string
+{
+    return $role === 'editor' && $until !== null && $until <= now_utc() ? 'viewer' : $role;
+}
+
+/** The end of the writing of a person: '' or nothing = no end; otherwise a time to come (at most 5 years away), in UTC. */
+function clean_until($v): ?string
+{
+    if (!is_string($v) || trim($v) === '') return null;
+    $ts = strtotime($v);
+    if ($ts === false || $ts <= time() || $ts > time() + 5 * 366 * 86400) fail('bad_until', 422);
+    return gmdate('Y-m-d H:i:s', $ts);
+}
+
 /** The role of a person (or of an anonymous visitor: null) on a presentation; '' = none. */
 function deck_role(array $d, ?array $u): string
 {
     $role = '';
     if ($u) {
         if ((int)$d['owner_id'] === (int)$u['id']) return 'owner';
-        $st = db()->prepare('SELECT role FROM ' . t('members') . ' WHERE deck_id = ? AND user_id = ?');
+        $st = db()->prepare('SELECT role, write_until FROM ' . t('members') . ' WHERE deck_id = ? AND user_id = ?');
         $st->execute([$d['id'], $u['id']]);
-        $role = (string)$st->fetchColumn();
+        $m = $st->fetch();
+        $role = $m ? write_role((string)$m['role'], $m['write_until']) : '';
     }
     if ($d['access'] === 'link') {
         // without an account one can only look: comments and changes always have a name
@@ -74,6 +90,12 @@ function page_access(array $deck, ?array $u, string $role): array
     $st = db()->prepare('SELECT sid, who, role FROM ' . t('page_rules') . ' WHERE deck_id = ? AND who IN (?, ?) ORDER BY who = ?');
     $st->execute([$deck['id'], '*', $u ? 'u:' . (int)$u['id'] : '*', $u ? 'u:' . (int)$u['id'] : '']); // the own ones last: they win
     foreach ($st->fetchAll() as $r) $acc['rules'][$r['sid']] = $r['role'];
+    // the writing for a time is over: also the pages they could change are only to look at now
+    if ($u && $acc['rules']) {
+        $st = db()->prepare('SELECT write_until FROM ' . t('members') . ' WHERE deck_id = ? AND user_id = ? AND write_until IS NOT NULL AND write_until <= ?');
+        $st->execute([$deck['id'], $u['id'], now_utc()]);
+        if ($st->fetchColumn()) foreach ($acc['rules'] as $sid => $r) if ($r === 'editor') $acc['rules'][$sid] = 'viewer';
+    }
     $st = db()->prepare('SELECT sid FROM ' . t('slides') . " WHERE deck_id = ? AND data LIKE '%\"hide\":1%'"); // inside texts quotes are escaped: only the field matches
     $st->execute([$deck['id']]);
     foreach ($st->fetchAll(PDO::FETCH_COLUMN) as $sid) $acc['hidden'][$sid] = true;
@@ -89,6 +111,26 @@ function page_role(array $acc, string $sid): string
     if ($acc['guest']) $role = 'viewer'; // without an account one can only look
     if (isset($acc['hidden'][$sid]) && role_rank($role) < role_rank('editor')) return ''; // hidden pages are only for who edits them
     return $role;
+}
+
+/**
+ * The pages right before and right after a place of the presentation [sid or null, sid or null], among the ones this person
+ * sees (a page they cannot see does not separate two of theirs). $skip: the page being added or moved.
+ */
+function page_neighbours(array $deck, array $acc, float $pos, string $skip): array
+{
+    $st = db()->prepare('SELECT sid, pos FROM ' . t('slides') . ' WHERE deck_id = ? AND sid <> ? ORDER BY pos, sid');
+    $st->execute([$deck['id'], $skip]);
+    $before = $after = null;
+    foreach ($st->fetchAll() as $r) {
+        if (page_role($acc, (string)$r['sid']) === '') continue;
+        if ((float)$r['pos'] < $pos) $before = (string)$r['sid'];
+        elseif ((float)$r['pos'] > $pos) {
+            $after = (string)$r['sid'];
+            break;
+        }
+    }
+    return [$before, $after];
 }
 
 /** True when some page is out of reach for an editor: then versions (whole copies of the presentation) are too. */
@@ -180,7 +222,9 @@ function apply_ops(array $deck, array $u, string $client, array $ops, string $ro
     // who can change what is read here, with the presentation locked: a permission just taken away already counts
     $acc = page_access($deck, $u, $role);
     $editor = role_rank($role) >= role_rank('editor');
+    $canPage = fn(?string $s) => $s !== null && role_rank(page_role($acc, $s)) >= role_rank('editor');
     $log = [];
+    $rulesChanged = false;
     foreach (array_slice($ops, 0, 500) as $op) {
         if (!is_array($op)) continue;
         $k = (string)($op['k'] ?? '');
@@ -188,8 +232,19 @@ function apply_ops(array $deck, array $u, string $client, array $ops, string $ro
         $eid = (string)($op['e'] ?? '');
         if ($k !== 'deck.set' && !valid_key($sid)) continue;
         if (strpos($k, 'el.') === 0 && !valid_key($eid)) continue;
-        $allowed = in_array($k, ['deck.set', 'slide.add', 'slide.del', 'slide.move'], true) ? $editor : true;
-        if ($allowed && $k !== 'deck.set' && ($k !== 'slide.add' || $get($sid) !== false || isset($acc['rules'][$sid]))) $allowed = role_rank(page_role($acc, $sid)) >= role_rank('editor');
+        // Who edits only some pages can also add a page next to one of them (before, after or between two), move one of
+        // them next to another of them, and delete one of them; the rest of the presentation stays out of reach.
+        $near = null;
+        if ($k === 'deck.set') $allowed = $editor;
+        elseif ($k === 'slide.add' && $get($sid) === false && !isset($acc['rules'][$sid])) {
+            $pos = slide_pos($op['pos'] ?? null);
+            $near = $pos === null ? [null, null] : page_neighbours($deck, $acc, $pos, $sid);
+            $allowed = $editor || $canPage($near[0]) || $canPage($near[1]);
+        } elseif ($k === 'slide.move') {
+            $pos = slide_pos($op['pos'] ?? null);
+            $to = $pos === null ? [null, null] : page_neighbours($deck, $acc, $pos, $sid);
+            $allowed = $canPage($sid) && ($editor || $canPage($to[0]) || $canPage($to[1]));
+        } else $allowed = $canPage($sid);
         if (!$allowed) {
             $denied++;
             continue;
@@ -224,13 +279,26 @@ function apply_ops(array $deck, array $u, string $client, array $ops, string $ro
                 if ((int)$cnt->fetchColumn() >= MAX_SLIDES) break;
                 $d = clean_slide($op['d'] ?? []);
                 $slides[$sid] = $d;
-                // the copy of a page keeps its rules (and who made it can always edit it)
-                if (valid_key($op['from'] ?? '') && $op['from'] !== $sid && page_role($acc, $op['from']) !== '') {
-                    $db->prepare('INSERT IGNORE INTO ' . t('page_rules') . ' (deck_id, sid, who, role) SELECT deck_id, ?, who, role FROM ' . t('page_rules') . ' WHERE deck_id = ? AND sid = ?')->execute([$sid, $deck['id'], $op['from']]);
-                    if ($role !== 'owner' && isset($acc['rules'][$op['from']])) {
-                        $db->prepare('REPLACE INTO ' . t('page_rules') . ' (deck_id, sid, who, role) VALUES (?,?,?,?)')->execute([$deck['id'], $sid, 'u:' . (int)$u['id'], 'editor']);
-                        $acc['rules'][$sid] = 'editor';
-                    }
+                // the rules of the new page: a copy keeps the ones of its page; a page added by who edits only some pages
+                // takes the ones of the page of theirs it is next to; a page added inside a group of pages with the same
+                // rules (between two pages that have them) takes them too. Who made it can always edit it.
+                $src = null;
+                $copied = 0;
+                if (valid_key($op['from'] ?? '') && $op['from'] !== $sid && page_role($acc, $op['from']) !== '') $src = $op['from'];
+                elseif ($near && !$editor) $src = $canPage($near[0]) ? $near[0] : $near[1];
+                if ($src !== null) {
+                    $copy = $db->prepare('INSERT IGNORE INTO ' . t('page_rules') . ' (deck_id, sid, who, role) SELECT deck_id, ?, who, role FROM ' . t('page_rules') . ' WHERE deck_id = ? AND sid = ?');
+                    $copy->execute([$sid, $deck['id'], $src]);
+                    $copied = $copy->rowCount();
+                } elseif ($near && $near[0] !== null && $near[1] !== null) {
+                    $both = $db->prepare('INSERT IGNORE INTO ' . t('page_rules') . ' (deck_id, sid, who, role) SELECT a.deck_id, ?, a.who, a.role FROM ' . t('page_rules') . ' a JOIN ' . t('page_rules') . ' b ON b.deck_id = a.deck_id AND b.who = a.who AND b.role = a.role AND b.sid = ? WHERE a.deck_id = ? AND a.sid = ?');
+                    $both->execute([$sid, $near[1], $deck['id'], $near[0]]);
+                    $copied = $both->rowCount();
+                }
+                if ($copied) $rulesChanged = true;
+                if ($role !== 'owner' && ($copied || !$editor)) {
+                    $db->prepare('REPLACE INTO ' . t('page_rules') . ' (deck_id, sid, who, role) VALUES (?,?,?,?)')->execute([$deck['id'], $sid, 'u:' . (int)$u['id'], 'editor']);
+                    $acc['rules'][$sid] = 'editor';
                 }
                 $db->prepare('INSERT INTO ' . t('slides') . ' (deck_id, sid, pos, data) VALUES (?,?,?,?) ON DUPLICATE KEY UPDATE pos = VALUES(pos), data = VALUES(data)')->execute([$deck['id'], $sid, $pos, slide_json($d)]);
                 unset($dirty[$sid]);
@@ -292,6 +360,8 @@ function apply_ops(array $deck, array $u, string $client, array $ops, string $ro
         if (strlen($json) > MAX_SLIDE_BYTES) fail('slide_too_big', 413);
         $up->execute([$json, $deck['id'], $sid]);
     }
+    // new pages took rules: everyone else reads again what they can do (the browser that added them knows it already)
+    if ($rulesChanged) $log[] = ['k' => 'page.rules'];
     $ins = $db->prepare('INSERT INTO ' . t('ops') . ' (deck_id, seq, client, user_id, op, created_at) VALUES (?,?,?,?,?,?)');
     foreach ($log as $op) $ins->execute([$deck['id'], ++$seq, $client, $u['id'], json_out($op), now_utc()]);
     if ($log) $db->prepare('UPDATE ' . t('decks') . ' SET seq = ?, updated_at = ?, title = ?' . ($metaDirty ? ', meta = ?' : '') . ' WHERE id = ?')
@@ -355,18 +425,18 @@ function card_slide(string $raw, string $role)
 function accept_invites(array $u): void
 {
     if (empty($u['email_verified_at'])) return;
-    $st = db()->prepare('SELECT deck_id, role FROM ' . t('invites') . ' WHERE email = ?');
+    $st = db()->prepare('SELECT deck_id, role, write_until FROM ' . t('invites') . ' WHERE email = ?');
     $st->execute([mb_strtolower((string)$u['email'])]);
     foreach ($st->fetchAll() as $i) {
-        add_member((int)$i['deck_id'], (int)$u['id'], $i['role']);
+        add_member((int)$i['deck_id'], (int)$u['id'], $i['role'], $i['write_until']);
         // the rules set on the pages while they had no account
         db()->prepare('UPDATE IGNORE ' . t('page_rules') . ' SET who = ? WHERE deck_id = ? AND who = ?')->execute(['u:' . (int)$u['id'], $i['deck_id'], 'e:' . mb_strtolower((string)$u['email'])]);
     }
     db()->prepare('DELETE FROM ' . t('invites') . ' WHERE email = ?')->execute([mb_strtolower((string)$u['email'])]);
 }
 
-/** Adds someone, never lowering the role they already have. */
-function add_member(int $deckId, int $userId, string $role): void
+/** Adds someone, never lowering the role they already have (a higher one takes its end of the writing, or none). */
+function add_member(int $deckId, int $userId, string $role, ?string $until = null): void
 {
     $st = db()->prepare('SELECT owner_id FROM ' . t('decks') . ' WHERE id = ?');
     $st->execute([$deckId]);
@@ -375,7 +445,7 @@ function add_member(int $deckId, int $userId, string $role): void
     $st->execute([$deckId, $userId]);
     $old = (string)$st->fetchColumn();
     if ($old !== '' && role_rank($old) >= role_rank($role)) return;
-    db()->prepare('INSERT INTO ' . t('members') . ' (deck_id, user_id, role, created_at) VALUES (?,?,?,?) ON DUPLICATE KEY UPDATE role = VALUES(role)')->execute([$deckId, $userId, $role, now_utc()]);
+    db()->prepare('INSERT INTO ' . t('members') . ' (deck_id, user_id, role, write_until, created_at) VALUES (?,?,?,?,?) ON DUPLICATE KEY UPDATE role = VALUES(role), write_until = VALUES(write_until)')->execute([$deckId, $userId, $role, $until, now_utc()]);
 }
 
 // ---------------------------------------------------------------- versions

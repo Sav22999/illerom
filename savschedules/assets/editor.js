@@ -11,9 +11,11 @@ import { BASE, COLORS, KINDS, PRESETS, genSlots } from './plan.js';
 import { download, fileName, toSavsch } from './files.js';
 import { addDays, byDay, byTime, dayKey, dayLabel, hm, keyParts, LOCAL_TZ, longDay, mondayOf, monthLabel, parts, place, span, todayKey, weekday, zoned, ZONES, zoneName } from './time.js';
 import { publicUrl, shareDialog } from './share.js';
+import { ruleLimits } from './assign.js';
 
 let HOUR = 44; // pixels of one hour in the week: taller when the slots are short, so that each one can be read
 const isoZ = (ms) => new Date(ms).toISOString().replace('.000Z', 'Z');
+const sameTime = (a, b) => (a || null) === (b || null) || (!!a && !!b && Date.parse(a) === Date.parse(b));
 const LENGTHS = [5, 10, 15, 20, 30, 45, 60, 90, 120, 180, 240, 480];
 
 export async function editor(root, pid, start) {
@@ -55,7 +57,9 @@ export async function editor(root, pid, start) {
         s.id = r.schedule.id;
         // the new options get their ids (the same time and label, not yet claimed)
         const free = r.schedule.options.filter((o) => !s.options.some((x) => x.id === o.id));
-        for (const o of s.options) if (!o.id) { const i = free.findIndex((x) => x.start === o.start && x.end === o.end && x.day === o.day && x.label === o.label); if (i >= 0) { o.id = free[i].id; free.splice(i, 1); } }
+        // (times are compared as instants: "…09:00:00.000Z" and "…09:00:00Z" are the same time; compared as text, the slots
+        // cut by a drag never got their id, and every later save deleted them, with their answers, and made them again)
+        for (const o of s.options) if (!o.id) { const i = free.findIndex((x) => sameTime(x.start, o.start) && sameTime(x.end, o.end) && (x.day || null) === (o.day || null) && (x.label || '') === (o.label || '')); if (i >= 0) { o.id = free[i].id; free.splice(i, 1); } }
         for (const o of s.options) { const x = r.schedule.options.find((y) => y.id === o.id); if (x) { o.yes = x.yes; o.maybe = x.maybe; } }
         Object.assign(s, { status: r.schedule.status, closed: r.schedule.closed, responses: r.schedule.responses });
         if (fresh && !gone) { history.replaceState(null, '', '#/e/' + s.id); drawTop(); setCmds(); }
@@ -185,12 +189,12 @@ export async function editor(root, pid, start) {
   }
 
   // ------------------------------------------------------------------ changing the options
-  function addOption(o) { const x = { id: null, label: '', cap: slots ? set.cap : 1, yes: 0, maybe: 0, start: null, end: null, day: null, ...o }; if (s.options.some((y) => y.day === x.day && y.start === x.start && y.end === x.end && !x.label && !y.label)) return; s.options.push(x); changed(); drawCal(); drawSide(); }
+  function addOption(o) { const x = { id: null, label: '', cap: slots ? set.cap : 1, yes: 0, maybe: 0, start: null, end: null, day: null, ...o }; if (s.options.some((y) => y.day === x.day && sameTime(y.start, x.start) && sameTime(y.end, x.end) && !x.label && !y.label)) return; s.options.push(x); changed(); drawCal(); drawSide(); }
   function addMany(list) {
     const room = 400 - s.options.length;
     if (room <= 0) return toast(t('err_too_many_options'), 'warning');
-    const add = list.filter((x) => !s.options.some((y) => y.start === x.start && y.end === x.end && y.day === (x.day || null) && (y.label || '') === (x.label || ''))).slice(0, room);
-    for (const x of add) s.options.push({ id: null, label: '', cap: slots ? set.cap : 1, yes: 0, maybe: 0, end: null, day: null, start: null, ...x });
+    const add = list.filter((x) => !s.options.some((y) => sameTime(y.start, x.start) && sameTime(y.end, x.end) && y.day === (x.day || null) && (y.label || '') === (x.label || ''))).slice(0, room);
+    for (const x of add) s.options.push({ id: null, label: '', cap: slots ? set.cap : 1, yes: 0, maybe: 0, end: null, day: null, start: null, ...x, start: x.start ? isoZ(Date.parse(x.start)) : null, end: x.end ? isoZ(Date.parse(x.end)) : null });
     toast(t('added_n', { n: add.length }), 'success');
     changed(); drawCal(); drawSide();
   }
@@ -287,10 +291,44 @@ export async function editor(root, pid, start) {
         h('sav-button', { icon: 'x', label: t('remove'), appearance: 'ghost', size: 'sm', square: true, onclick: () => removeOption(o) })))
     )));
   }
-  /** Assign: slots and people expected; fewer slots than people means someone stays out. */
+  /** Assign: slots, people expected and slots each; too few slots means someone stays out (or gets fewer). */
   function assignHead() {
-    const short = set.expected > s.options.length;
-    return [h('p.muted.small', set.expected ? t('assign_total', { n: s.options.length, p: set.expected }) : t('assign_total0', { n: s.options.length })), short ? h('sav-alert', { variant: 'warning' }, icon('triangle-alert', { slot: 'icon' }), tn('assign_short', set.expected - s.options.length)) : null];
+    const m = s.options.length, per = set.perPerson ?? 1, p = set.expected, lim = ruleLimits(set, m, p);
+    const text = per === 1 ? (p ? t('assign_total', { n: m, p }) : t('assign_total0', { n: m })) : per === 0 ? (p ? t('assign_total_share', { n: m, p }) : t('assign_total0_share', { n: m })) : p ? t('assign_total_n', { n: m, p, k: per }) : t('assign_total0_n', { n: m, k: per });
+    const short = p > m ? tn('assign_short', p - m) : per > 1 && lim.short ? tn('assign_short_n', lim.short, { k: per }) : '';
+    return [h('p.muted.small', text), short ? h('sav-alert', { variant: 'warning' }, icon('triangle-alert', { slot: 'icon' }), short) : null];
+  }
+  /**
+   * Assign: slots each person gets (a number, or all of them shared out evenly) and, with more than one each, how the
+   * slots of one person sit (anywhere, one after the other, spread out by at least some slots), preferred or required.
+   */
+  function assignRules() {
+    const per = h('sav-number-input', { label: t('per_person'), help: t('per_person_t'), value: set.perPerson === 0 ? '' : set.perPerson ?? 1, min: 1, max: 400, size: 'md', disabled: set.perPerson === 0 || null });
+    const even = h('sav-switch', { checked: set.perPerson === 0 || null, help: t('per_even_t') }, t('per_even'));
+    const more = h('div.stack');
+    const refresh = () => { per.disabled = set.perPerson === 0; drawMore(); const box = panel.querySelector('.assignhead'); if (box) put(box, assignHead()); };
+    per.addEventListener('change', () => { const v = Math.max(1, Math.min(400, parseInt(per.value, 10) || 1)); const was = set.perPerson; set.perPerson = v; changed(); if ((was === 1) !== (v === 1)) refresh(); else { const box = panel.querySelector('.assignhead'); if (box) put(box, assignHead()); drawWarn(); } });
+    even.addEventListener('change', () => { set.perPerson = even.checked ? 0 : Math.max(1, parseInt(per.value, 10) || 1); changed(); refresh(); });
+    const radio = (v, label, help) => h('sav-radio', { value: v }, h('div.rlab', h('b', label), h('small', help)));
+    const warnBox = h('div');
+    function drawWarn() {
+      const lim = ruleLimits(set, s.options.length, set.expected);
+      put(warnBox, set.spacing === 'far' && set.spacingHard && lim.span < 0 && s.options.length ? h('sav-alert', { variant: 'warning' }, icon('triangle-alert', { slot: 'icon' }), t('gap_too_big', { k: lim.seats, s: -lim.span, m: s.options.length })) : null);
+    }
+    function drawMore() {
+      // with one slot each there is nothing to arrange
+      if ((set.perPerson ?? 1) === 1) { put(more); return; }
+      const spacing = h('sav-radio-group', { label: t('spacing'), value: set.spacing || 'none' }, radio('none', t('sp_none'), t('sp_none_t')), radio('near', t('sp_near'), t('sp_near_t')), radio('far', t('sp_far'), t('sp_far_t')));
+      spacing.addEventListener('change', () => { set.spacing = spacing.value; if (set.spacing === 'none') set.spacingHard = false; changed(); drawMore(); });
+      const gap = set.spacing === 'far' ? h('sav-number-input', { label: t('min_gap'), help: t('min_gap_t'), value: set.minGap || 1, min: 1, max: 50, size: 'md' }) : null;
+      gap?.addEventListener('change', () => { set.minGap = Math.max(1, Math.min(50, parseInt(gap.value, 10) || 1)); changed(); drawWarn(); });
+      const strength = set.spacing === 'near' || set.spacing === 'far' ? h('sav-radio-group', { label: t('rule_strength'), value: set.spacingHard ? 'hard' : 'soft' }, radio('soft', t('rule_soft'), t('rule_soft_t')), radio('hard', t('rule_hard'), t('rule_hard_t'))) : null;
+      strength?.addEventListener('change', () => { set.spacingHard = strength.value === 'hard'; changed(); drawWarn(); });
+      drawWarn();
+      put(more, spacing, gap, strength, warnBox);
+    }
+    drawMore();
+    return [per, even, more];
   }
   function detailsPane() {
     const d = h('sav-textarea', { label: t('description'), value: s.descr, rows: 5, maxlength: 4000, resize: 'auto', placeholder: t('descr_ph') });
@@ -323,7 +361,7 @@ export async function editor(root, pid, start) {
     open.addEventListener('change', async () => { try { const r = await api('sch.status', { id: s.id, open: open.checked }); s.status = r.schedule.status; s.closed = r.schedule.closed; } catch (e) { fail(e); open.checked = !open.checked; } });
     return h('div.pane.form', h('section.rsec', h('h3', icon('users'), t('r_who')), access, askEmail, sw('note', t('allow_note'))),
       h('section.rsec', h('h3', icon(KINDS[s.kind].icon), t(slots ? 'r_slots' : assign ? 'r_assign' : 'r_poll')),
-        slots ? [num('maxPer', t('max_per'), t('max_per_t')), num('cap', t('cap_default'), t('cap_default_t'), 1)] : assign ? [h('p.muted.small', t('assign_rule_t')), expected()] : [sw('maybe', t('allow_maybe'), t('allow_maybe_t')), num('minPer', t('min_per'), t('min_per_t'))],
+        slots ? [num('maxPer', t('max_per'), t('max_per_t')), num('cap', t('cap_default'), t('cap_default_t'), 1)] : assign ? [h('p.muted.small', t('assign_rule_t')), expected(), assignRules()] : [sw('maybe', t('allow_maybe'), t('allow_maybe_t')), num('minPer', t('min_per'), t('min_per_t'))],
         sw('hidden', t('hide_answers'), t(slots ? 'hide_answers_slots' : assign ? 'hide_answers_assign' : 'hide_answers_t'))),
       h('section.rsec', h('h3', icon('clock'), t('r_time')), open, dlOn, dlRow, zone),
       h('section.rsec', h('h3', icon('bell'), t('r_mail')), sw('notify', t('notify'), S.config.mailReady ? t('notify_t') : t('mail_off'))));

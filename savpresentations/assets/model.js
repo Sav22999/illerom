@@ -66,10 +66,36 @@ export class Deck extends EventTarget {
         return this.pageRole(sid) !== 'viewer' && this.meta.opts.comments !== false;
     }
 
+    /** The pages right before and after a place (pos), among the visible ones, leaving out a page (as in lib/decks.php). */
+    neighbours(pos, skip) {
+        let before = null, after = null;
+        for (const s of this.order()) {
+            if (s.sid === skip) continue;
+            if (s.pos < pos) before = s.sid;
+            else if (s.pos > pos) { after = s.sid; break; }
+        }
+        return [before, after];
+    }
+
+    /** A page can be added (or moved) to pos: anywhere for who edits the presentation, next to an own page for who edits only some. */
+    canPlace(pos, skip) {
+        if (this.canEdit) return true;
+        if (this.status !== 'active') return false;
+        const [a, b] = this.neighbours(pos, skip);
+        return (a !== null && this.canEditPage(a)) || (b !== null && this.canEditPage(b));
+    }
+
+    /** A new page can go after this one (or first, without one). */
+    canAddAfter(sid) {
+        if (this.canEdit) return true;
+        const o = this.order(), i = o.findIndex((s) => s.sid === sid);
+        return i >= 0 && (this.canEditPage(sid) || (o[i + 1] && this.canEditPage(o[i + 1].sid)));
+    }
+
     allowed(op) {
         if (op.k === 'deck.set') return this.canEdit;
-        if (op.k === 'slide.add') return this.canEdit;
-        if (op.k === 'slide.del' || op.k === 'slide.move') return this.canEdit && this.canEditPage(op.s);
+        if (op.k === 'slide.add') return this.slides.has(op.s) ? this.canEditPage(op.s) : this.canPlace(op.pos, op.s);
+        if (op.k === 'slide.move') return this.canEditPage(op.s) && this.canPlace(op.pos, op.s);
         return this.canEditPage(op.s);
     }
 
@@ -157,6 +183,8 @@ export class Deck extends EventTarget {
     /** A change made here. merge: a name; consecutive changes with the same name undo together (dragging, typing). */
     do(ops, merge = '', silent = false) { // silent: not the person's change (an object linked to another app drawn again): saved, not a step of undo
         ops = (Array.isArray(ops) ? ops : [ops]).filter((op) => op && this.allowed(op));
+        // who made a page can always edit it (the server writes the same rule)
+        if (this.role !== 'owner') for (const op of ops) if (op.k === 'slide.add' && !this.slides.has(op.s)) this.perms[op.s] = 'editor';
         const inv = [];
         for (const op of ops) {
             const i = this.apply(op);

@@ -9,7 +9,7 @@
  *              default of new accounts is applied at its first visit)
  * profiles     the settings of the app of each account (prefs: JSON)
  * nodes        files and folders of an account, as a tree (parent_id NULL = My drive). A file is kept on disk under
- *              <storage>/<user_id>/<bkey>; share_token: a link anyone can open (files only)
+ *              <storage>/<user_id>/<bkey>; share_token: a link anyone can open (a file, or a folder to browse)
  * shares       the levels of other people (by email) on a file or folder, inherited below until another row (lib/access.php)
  * comments     comments on a file or folder, by whoever can comment on it
  * usage        what each other app of SavOffice keeps for a person (by email), reported by the app (lib/space.php):

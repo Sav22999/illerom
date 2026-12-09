@@ -45,6 +45,7 @@ export async function homeScreen(root, view = '') {
 
   const V = {
     '': ['all_groups', 'layout-grid', () => S.groups.filter((g) => !g.archived)],
+    starred: ['starred', 'star', () => S.groups.filter((g) => !g.archived && g.starred)],
     spending: ['my_spending', 'pie-chart', () => []],
     get: ['v_get', 'arrow-down-left', () => S.groups.filter((g) => !g.archived && g.balance > 0)],
     owe: ['v_owe', 'arrow-up-right', () => S.groups.filter((g) => !g.archived && g.balance < 0)],
@@ -57,7 +58,7 @@ export async function homeScreen(root, view = '') {
   if (bnav) root.firstElementChild?.append(bnav);
 
   function drawSide() {
-    const count = { get: V.get[2]().length, owe: V.owe[2]().length, archived: V.archived[2]().length, spending: S.capsOver };
+    const count = { starred: V.starred[2]().length, get: V.get[2]().length, owe: V.owe[2]().length, archived: V.archived[2]().length, spending: S.capsOver };
     const it = (v) => { const x = item(v, V[v][1], t(V[v][0])); x.toggleAttribute('current', view === v); if (count[v]) x.append(h('sav-badge', { slot: 'suffix', appearance: 'soft', variant: v === 'spending' ? 'danger' : 'neutral', pill: true, title: v === 'spending' ? t(count[v] === 1 ? 'caps_over_1' : 'caps_over_n', { n: count[v] }) : null }, v === 'spending' ? '!' : String(count[v]))); return x; };
     const menu = h('sav-menu', { label: t('my_groups'), selectable: true }, Object.keys(V).map(it));
     menu.addEventListener('sav-select', (e) => go('#/' + e.detail.value));
@@ -79,13 +80,20 @@ export async function homeScreen(root, view = '') {
       g.owner ? ['trash', t('delete_group'), async () => { if (await confirm(t('delete_group'), t('delete_group_t', { n: g.name, x: g.expenses }), t('delete_forever'))) { await api('splits.group.delete', { id: g.id }); toast(t('group_deleted'), 'success'); reload(); } }, { danger: true }] : null];
   }
 
+  // the favourite button of SavComponents, as in SavDocuments and SavPresentations: the star fills when it is on
+  function star(g) {
+    const x = h('sav-favourite-button.starb', { icon: 'star', appearance: 'ghost', size: 'sm', label: t('starred'), pressed: !!g.starred, class: g.starred ? 'on' : '', onclick: (e) => e.stopPropagation(), onkeydown: (e) => e.stopPropagation() });
+    x.addEventListener('change', async (e) => { const on = !!e.detail?.pressed; g.starred = on; x.classList.toggle('on', on); try { await api('splits.group.star', { id: g.id, on }); } catch (err) { g.starred = !on; fail(err); } setTimeout(draw, 300); });
+    return x;
+  }
+
   function card(g) {
     const meta = [g.kind === 'personal' ? t('personal_title') : t('n_people', { n: g.people }), g.expenses ? t('spent_total', { a: money(g.total, g.currency) }) : t('no_expenses_yet'), when(g.updated)].join(' · ');
     const more = drop(h('sav-button', { icon: 'ellipsis-vertical', label: t('more'), appearance: 'ghost', size: 'sm', square: true }), menuOf(g).filter(Boolean), { placement: 'bottom-end' });
     more.addEventListener('click', (e) => e.stopPropagation());
     const badge = g.kind === 'personal' ? h('div.cbadges', h('sav-badge', { variant: 'neutral', appearance: 'soft', pill: true }, icon('user'), ' ', t('personal_badge')))
       : !g.owner && g.me ? h('div.cbadges', h('sav-badge', { variant: 'neutral', appearance: 'soft', pill: true }, icon('users'), ' ', t('shared_with_me'))) : null;
-    return tile(g.name, () => go('#/g/' + g.id), { class: 'card' + (g.archived ? ' away' : '') }, thumb(g), badge, h('div.cinfo', h('div', h('b', g.name), h('small', meta)), more));
+    return tile(g.name, () => go('#/g/' + g.id), { class: 'card' + (g.archived ? ' away' : '') }, thumb(g), badge, h('div.cinfo', h('div', h('b', g.name), h('small', meta)), star(g), more));
   }
 
   function quick() {
@@ -108,7 +116,7 @@ export async function homeScreen(root, view = '') {
     const sorter = drop(h('sav-button', { caret: true, appearance: 'ghost', variant: 'neutral', size: 'sm' }, t('sort_' + sort)), ['updated', 'balance', 'name'].map((k) => ['', t('sort_' + k), () => setPrefs({ sort: k }).then(draw).catch(fail), { check: sort === k }]), { placement: 'bottom-end' });
     const viewBtn = iconBtn(mode() === 'grid' ? 'list' : 'layout-grid', t(mode() === 'grid' ? 'as_list' : 'as_grid'), () => setPrefs({ view: mode() === 'grid' ? 'list' : 'grid' }).then(draw));
     const head = h('div.hhead', h('h1', term ? t('results_for', { q: term }) : t(V[view][0])), h('div.spacer'), sorter, viewBtn, btn(t('open_file'), { size: 'sm', icon: 'file-up', appearance: 'outline', variant: 'neutral', onclick: () => import('./files.js').then((m) => m.openFileDialog()) }));
-    const none = term ? empty('search', t('nothing_found'), '') : view === 'archived' ? empty('archive', t('no_archived'), t('no_archived_t')) : view ? empty(V[view][1], t('none_here'), '') : empty('wallet', t('no_groups'), t('no_groups_t'), primary(t('new_group'), { icon: 'plus', onclick: () => newGroupDialog() }));
+    const none = term ? empty('search', t('nothing_found'), '') : view === 'archived' ? empty('archive', t('no_archived'), t('no_archived_t')) : view === 'starred' ? empty('star', t('empty_starred'), t('empty_starred_t')) : view ? empty(V[view][1], t('none_here'), '') : empty('wallet', t('no_groups'), t('no_groups_t'), primary(t('new_group'), { icon: 'plus', onclick: () => newGroupDialog() }));
     put(main, head, view === '' && !term ? quick() : null, view === '' && !term && shown.length ? h('h2', t('recent')) : null, shown.length ? h('div.' + (mode() === 'grid' ? 'grid' : 'rows'), shown.map(card)) : none);
     commands([t('new_group'), [['plus', t('new_group'), () => newGroupDialog(), 'Alt+Shift+N'], ...KINDS.map(([k, ic]) => [ic, t('k_' + k), () => newGroupDialog(k)]), ['file-up', t('open_file'), () => import('./files.js').then((m) => m.openFileDialog())], ['link', t('open_link'), () => joinDialog()]]],
       [t('my_groups'), Object.keys(V).map((v) => [V[v][1], t(V[v][0]), '#/' + v])],

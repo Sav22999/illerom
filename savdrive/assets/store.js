@@ -132,14 +132,51 @@ async function sendThumbs() {
       if ((d.later || []).includes(w.id)) { setTimeout(() => wantThumb(w), 1500); continue; } // the server draws it in a moment
       const b64 = d.thumbs?.[w.id];
       if (!b64) { w.reject(Object.assign(new Error('thumb'), { code: 404 })); continue; }
-      const bin = atob(b64), bytes = new Uint8Array(bin.length);
-      for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
-      const blob = new Blob([bytes], { type: 'image/jpeg' });
+      const blob = jpegOf(b64);
       c?.put(w.key, new Response(blob, { headers: { 'Content-Type': 'image/jpeg' } })).catch(() => {});
       w.resolve(URL.createObjectURL(blob));
     }
   } catch (e) { for (const w of part) w.reject(e); }
 }
+const jpegOf = (b64) => { const bin = atob(b64), bytes = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i); return new Blob([bytes], { type: 'image/jpeg' }); };
+
+/**
+ * pubThumbFor(tok, id): the small picture of an image inside a folder shared with a link (pub.thumbs), as an address for
+ * an <img>. Asked together like thumbFor (40 in one request, after the API), but not kept in the browser: the link can
+ * be turned off at any moment.
+ */
+const pubWanted = new Map();
+let pubTimer = 0;
+export function pubThumbFor(tok, id) {
+  return new Promise((resolve, reject) => wantPub(tok, { id, resolve, reject }));
+}
+function wantPub(tok, w) {
+  if (!pubWanted.has(tok)) pubWanted.set(tok, []);
+  const list = pubWanted.get(tok);
+  list.push(w);
+  if (list.length >= 40) sendPubThumbs(); else if (!pubTimer) pubTimer = setTimeout(sendPubThumbs, 60);
+}
+async function sendPubThumbs() {
+  clearTimeout(pubTimer);
+  pubTimer = 0;
+  const [tok, list] = pubWanted.entries().next().value || [];
+  if (!tok) return;
+  const part = list.splice(0, 40);
+  if (!list.length) pubWanted.delete(tok);
+  if (pubWanted.size) pubTimer = setTimeout(sendPubThumbs, 0);
+  try {
+    const ids = [...new Set(part.map((w) => w.id))].map(encodeURIComponent).join(',');
+    const res = await request(`api/?r=pub.thumbs&t=${encodeURIComponent(tok)}&ids=${ids}`, { credentials: 'same-origin', cache: 'no-store' }, { lo: true });
+    const d = await res.json();
+    if (!res.ok || !d.ok) throw new Error('thumbs');
+    for (const w of part) {
+      if ((d.later || []).includes(w.id)) { setTimeout(() => wantPub(tok, w), 1500); continue; }
+      const b64 = d.thumbs?.[w.id];
+      if (b64) w.resolve(URL.createObjectURL(jpegOf(b64))); else w.reject(Object.assign(new Error('thumb'), { code: 404 }));
+    }
+  } catch (e) { for (const w of part) w.reject(e); }
+}
+
 /** At sign-out: the small pictures kept in this browser go. */
 export const forgetThumbs = () => { memo.clear(); return globalThis.caches ? caches.delete(THUMBS).catch(() => {}) : Promise.resolve(); };
 
@@ -164,7 +201,9 @@ export async function api(r, body, query = {}) {
 export const fileUrl = (id, inline = false) => `api/?r=file.get&id=${encodeURIComponent(id)}${inline ? '&inline=1' : ''}`;
 /** The small picture of an image (made by the server the first time). */
 export const thumbUrl = (id, v = '') => `api/?r=file.thumb&id=${encodeURIComponent(id)}${v ? '&v=' + encodeURIComponent(v) : ''}`;
-export const pubUrl = (tok, inline = false) => `api/?r=pub.get&t=${encodeURIComponent(tok)}${inline ? '&inline=1' : ''}`;
+/** A file shared with a link, or (id) a file inside a folder shared with a link; pubZip: that folder, or one inside it, as a ZIP. */
+export const pubUrl = (tok, inline = false, id = '') => `api/?r=pub.get&t=${encodeURIComponent(tok)}${id ? '&id=' + encodeURIComponent(id) : ''}${inline ? '&inline=1' : ''}`;
+export const pubZip = (tok, id = '') => `api/?r=pub.zip&t=${encodeURIComponent(tok)}${id ? '&in=' + encodeURIComponent(id) : ''}`;
 
 /**
  * Sends one file. onProgress(bytes sent). signal: an AbortSignal (the upload is cancelled on the server too).

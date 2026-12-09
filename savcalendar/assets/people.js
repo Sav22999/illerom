@@ -5,11 +5,13 @@
  * understands, and a page where they answer yes, maybe or no; the answers come back here. Sharing: a calendar of one's
  * own, to see it or also to change its events, by email; as the people of a document of SavDocuments (share.js there).
  */
-import { btn, confirm, dialog, errText, face, fail, h, icon, primary, put, select, toast } from './ui.js';
+import { btn, dialog, errText, face, fail, h, icon, primary, put, select, toast } from './ui.js';
 import { t, when } from './i18n.js';
 import { S, api, calById } from './store.js';
+import { confirmRemove, shareLevels, VIEW_EDIT } from '../../assets/savoffice/levels.js';
 
-const ROLES = () => [['view', t('r_view')], ['edit', t('r_edit')]];
+// the permissions of SavOffice (the ones of SavDrive): the same names and words in every app, each with what it allows
+const L = shareLevels(VIEW_EDIT);
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const STATUS_ICON = { accepted: 'circle-check', tentative: 'circle-help', declined: 'circle-x', 'needs-action': 'clock' };
 /** A small button for a row that goes away when it is pressed: no tooltip (it would try to open on a removed row). */
@@ -70,7 +72,7 @@ export async function shareDialog(c, onchange) {
   const me = S.user || {};
   function draw(shares) {
     const mail = h('sav-input', { type: 'email', inputmode: 'email', placeholder: t('share_add'), 'aria-label': t('share_add'), class: 'grow' });
-    const role = select(null, ROLES(), 'view', null, { size: 'md', 'aria-label': t('share_role'), class: 'rolesel' });
+    const role = L.select('view', null, { size: 'md', 'aria-label': t('share_role'), class: 'rolesel' });
     const add = async () => {
       const v = String(mail.value || '').trim();
       if (!EMAIL.test(v)) { mail.focus(); return toast(t('err_bad_email'), 'danger'); }
@@ -79,13 +81,15 @@ export async function shareDialog(c, onchange) {
     mail.addEventListener('keydown', (e) => { e.stopPropagation(); if (e.key === 'Enter') { e.preventDefault(); add(); } });
     const person = (p) => h('div.person', face(p.name || p.email, null, 34),
       h('div.pinfo', h('b', p.name || p.email), h('small', p.accepted ? (p.name ? p.email : t('share_accepted')) : t('share_pending'))),
-      select(null, ROLES(), p.role, (v) => call('cal.share.role', { share: p.id, role: v }).then((d) => d && toast(t('saved'), 'success')), { 'aria-label': t('share_role'), class: 'rolesel' }),
+      L.select(p.role, (v) => call('cal.share.role', { share: p.id, role: v }).then((d) => d && toast(t('saved'), 'success')), { 'aria-label': t('share_role'), class: 'rolesel' }),
       p.accepted ? null : rowBtn('send', t('share_resend'), () => call('cal.share.add', { id: c.id, email: p.email, role: p.role, resend: true }).then((d) => d && toast(t('share_sent'), 'success'))),
-      rowBtn('x', t('share_stop'), async () => { if (await confirm(t('share_stop'), t('share_stop_t', { who: p.name || p.email, name: c.name }), t('share_stop'))) call('cal.share.remove', { share: p.id }); }));
+      // asked first with the window of SavOffice (the same in every app). Not undoable: adding them again sends a new invitation to accept
+      rowBtn('x', t('share_stop'), async () => { if (await confirmRemove(p.name || p.email, c.name)) call('cal.share.remove', { share: p.id }); }));
     put(body,
       h('p.muted', t('share_t')),
       h('section', h('h3', t('share_people')), h('div.prow.inv', mail, role, primary(t('share_invite'), { icon: 'send', onclick: add }))),
-      h('div.plist', h('div.person', face(me.name || me.email || '?', null, 34), h('div.pinfo', h('b', me.name || me.email), h('small', me.email || '')), h('span.muted', t('r_owner'))), shares.map(person)),
+      h('div.plist', h('div.person', face(me.name || me.email || '?', null, 34), h('div.pinfo', h('b', me.name || me.email), h('small', me.email || '')), h('span.muted', L.name('owner'))), shares.map(person)),
+      L.help(),
       h('sav-alert', { variant: 'neutral', appearance: 'soft' }, icon('info', { slot: 'icon' }), t('share_how')));
   }
   try { draw((await api('cal.share.list', undefined, { id: c.id })).shares); } catch (e) { put(body, h('sav-alert', { variant: 'danger' }, errText(e))); }

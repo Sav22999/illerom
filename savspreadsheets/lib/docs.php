@@ -28,6 +28,21 @@ function new_pid(): string
     return $s;
 }
 
+/** Writing for a time: once write_until is past, who could change the document can only read it. */
+function write_role(string $role, ?string $until): string
+{
+    return $role === 'editor' && $until !== null && $until <= now_utc() ? 'viewer' : $role;
+}
+
+/** The end of the writing of a person: '' or nothing = no end; otherwise a time to come (at most 5 years away), in UTC. */
+function clean_until($v): ?string
+{
+    if (!is_string($v) || trim($v) === '') return null;
+    $ts = strtotime($v);
+    if ($ts === false || $ts <= time() || $ts > time() + 5 * 366 * 86400) fail('bad_until', 422);
+    return gmdate('Y-m-d H:i:s', $ts);
+}
+
 /** Role of a person (null: not signed in) on a document, or null when it cannot open it. */
 function doc_role(array $d, ?array $u): ?string
 {
@@ -37,9 +52,10 @@ function doc_role(array $d, ?array $u): ?string
     if ($d['deleted_at']) return null;
     $role = null;
     if ($u) {
-        $st = db()->prepare('SELECT role FROM ' . t('shares') . ' WHERE doc_id = ? AND user_id = ?');
+        $st = db()->prepare('SELECT role, write_until FROM ' . t('shares') . ' WHERE doc_id = ? AND user_id = ?');
         $st->execute([$d['id'], $u['id']]);
-        $role = $st->fetchColumn() ?: null;
+        $row = $st->fetch();
+        $role = $row ? write_role((string)$row['role'], $row['write_until']) : null;
     }
     if ($d['visibility'] === 'link') {
         $link = $u ? (string)$d['link_role'] : 'viewer'; // commenting and editing need an account
@@ -206,6 +222,10 @@ function doc_for(array $doc, string $role, ?array $u): array
         $sr = sheet_role($s, $role, $u);
         if ($sr === 'none') continue;
         $s['my'] = $sr;
+        // whether the sheet has rules, and whether they name this person as its editor (then they can also delete it)
+        $perm = (array)($s['perm'] ?? []);
+        $s['ruled'] = (bool)$perm;
+        $s['named'] = $u && ($perm[mb_strtolower((string)$u['email'])] ?? '') === 'editor';
         $s['protect'] = array_map(fn($x) => ['id' => $x['id'], 'r' => $x['r'], 'out' => !empty($x['out']), 'note' => $x['note'] ?? '', 'mine' => role_rank($sr) >= role_rank('editor') && !protect_binds($x, $u)], $s['protect'] ?? []);
         unset($s['perm']);
         $out[] = $s;

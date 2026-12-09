@@ -202,13 +202,16 @@ function slides_for(array $d, array $acc): array
 }
 
 /** The changes this person can know. Null = something about who sees what has changed: the page reads everything again. */
-function ops_for(?array $ops, array $acc): ?array
+function ops_for(?array $ops, array $acc, string $client = ''): ?array
 {
     if ($ops === null || $acc['role'] === 'owner') return $ops;
     $out = [];
     foreach ($ops as $o) {
         $k = $o['o']->k ?? '';
-        if ($k === 'page.rules') return null;
+        if ($k === 'page.rules') {
+            if ($client !== '' && $o['c'] === $client) continue; // the pages this browser just added: it knows they are its own
+            return null;
+        }
         if ($k === 'deck.set') {
             $out[] = $o;
             continue;
@@ -482,9 +485,9 @@ switch ($r) {
         $decks = array_map(fn($d) => deck_card($d + ['owner_name' => $u['name']], 'owner'), $st->fetchAll());
         $seen = " AND s.data NOT LIKE '%\\\"hide\\\":1%' AND COALESCE((SELECT p1.role FROM " . t('page_rules') . ' p1 WHERE p1.deck_id = d.id AND p1.sid = s.sid AND p1.who = \'u:' . (int)$u['id'] . '\'), (SELECT p2.role FROM ' . t('page_rules') . " p2 WHERE p2.deck_id = d.id AND p2.sid = s.sid AND p2.who = '*'), 'viewer') <> 'none'";
         $first = str_replace('s.deck_id = d.id', 's.deck_id = d.id' . $seen, $first);
-        $st = db()->prepare("SELECT d.*, m.role, o.name AS owner_name, $first FROM " . t('members') . ' m JOIN ' . t('decks') . ' d ON d.id = m.deck_id JOIN ' . t('users') . " o ON o.id = d.owner_id AND o.status = 'active' WHERE m.user_id = ? AND d.status = 'active' ORDER BY d.updated_at DESC LIMIT 300");
+        $st = db()->prepare("SELECT d.*, m.role, m.write_until, o.name AS owner_name, $first FROM " . t('members') . ' m JOIN ' . t('decks') . ' d ON d.id = m.deck_id JOIN ' . t('users') . " o ON o.id = d.owner_id AND o.status = 'active' WHERE m.user_id = ? AND d.status = 'active' ORDER BY d.updated_at DESC LIMIT 300");
         $st->execute([$u['id']]);
-        $shared = array_map(fn($d) => deck_card($d, $d['role']), $st->fetchAll());
+        $shared = array_map(fn($d) => deck_card($d, write_role((string)$d['role'], $d['write_until'])), $st->fetchAll());
         $st = db()->prepare('SELECT id, parent_id, name FROM ' . t('folders') . ' WHERE user_id = ? ORDER BY name');
         $st->execute([$u['id']]);
         $folders = array_map(fn($f) => ['id' => (int)$f['id'], 'parent' => $f['parent_id'] ? (int)$f['parent_id'] : null, 'name' => $f['name']], $st->fetchAll());
@@ -551,7 +554,14 @@ switch ($r) {
             $st->execute([$d['id']]);
             $ruled = $st->fetchAll(PDO::FETCH_COLUMN);
         }
-        send_json(['ok' => true, 'role' => $role, 'me' => $u ? public_user($u) : null, 'deck' => ['uid' => $d['uid'], 'title' => $d['title'], 'owner' => $d['owner_name'], 'access' => $d['access'], 'status' => $d['status'], 'template' => (bool)$d['is_template'], 'meta' => json_decode($d['meta']), 'seq' => (int)$d['seq'], 'updated' => iso($d['updated_at']), 'perms' => $perms ?: new stdClass(), 'ruled' => $ruled, 'limited' => $role !== 'owner' && pages_limited($acc), 'slides' => $slides]]);
+        // who sees the sharing (owner, editors) reads «Manage sharing» instead of «Share» once somebody is in
+        $shared = 0;
+        if ($role === 'owner' || $role === 'editor') {
+            $st = db()->prepare('SELECT (SELECT COUNT(*) FROM ' . t('members') . ' WHERE deck_id = ?) + (SELECT COUNT(*) FROM ' . t('invites') . ' WHERE deck_id = ?)');
+            $st->execute([$d['id'], $d['id']]);
+            $shared = (int)$st->fetchColumn();
+        }
+        send_json(['ok' => true, 'role' => $role, 'me' => $u ? public_user($u) : null, 'deck' => ['uid' => $d['uid'], 'title' => $d['title'], 'owner' => $d['owner_name'], 'access' => $d['access'], 'shared' => $shared, 'status' => $d['status'], 'template' => (bool)$d['is_template'], 'meta' => json_decode($d['meta']), 'seq' => (int)$d['seq'], 'updated' => iso($d['updated_at']), 'perms' => $perms ?: new stdClass(), 'ruled' => $ruled, 'limited' => $role !== 'owner' && pages_limited($acc), 'slides' => $slides]]);
 
     case 'deck.sync':
         // Sends the changes of this browser (who can edit) and gets those of the others, with who is here
@@ -575,7 +585,7 @@ switch ($r) {
         }
         touch_presence((int)$d['id'], $client, $u, $b['state'] ?? null);
         $raw = ops_since((int)$d['id'], $since, $seq);
-        $news = ops_for($raw, $acc);
+        $news = ops_for($raw, $acc, $client);
         // the comments can change too: their number tells the page to read them again
         $st = db()->prepare('SELECT COUNT(*), COALESCE(MAX(id), 0), COALESCE(SUM(resolved_at IS NOT NULL), 0) FROM ' . t('comments') . ' WHERE deck_id = ?');
         $st->execute([$d['id']]);
@@ -648,12 +658,14 @@ switch ($r) {
     case 'share.get':
         $u = reader();
         [$d, $role] = require_deck($u, (string)($_GET['d'] ?? ''), 'editor');
-        $st = db()->prepare('SELECT u.id, u.name, u.email, m.role FROM ' . t('members') . ' m JOIN ' . t('users') . ' u ON u.id = m.user_id WHERE m.deck_id = ? ORDER BY u.name');
+        // until: the end of the writing (only for who can write); ended: it is past, they now only look
+        $end = fn($p) => ['until' => $p['role'] === 'editor' ? iso($p['write_until']) : null, 'ended' => write_role((string)$p['role'], $p['write_until']) !== $p['role']];
+        $st = db()->prepare('SELECT u.id, u.name, u.email, m.role, m.write_until FROM ' . t('members') . ' m JOIN ' . t('users') . ' u ON u.id = m.user_id WHERE m.deck_id = ? ORDER BY u.name');
         $st->execute([$d['id']]);
-        $members = array_map(fn($m) => ['id' => (int)$m['id'], 'name' => $m['name'], 'email' => $m['email'], 'role' => $m['role'], 'color' => user_color((int)$m['id'])], $st->fetchAll());
-        $st = db()->prepare('SELECT email, role FROM ' . t('invites') . ' WHERE deck_id = ? ORDER BY email');
+        $members = array_map(fn($m) => ['id' => (int)$m['id'], 'name' => $m['name'], 'email' => $m['email'], 'role' => $m['role'], 'color' => user_color((int)$m['id'])] + $end($m), $st->fetchAll());
+        $st = db()->prepare('SELECT email, role, write_until FROM ' . t('invites') . ' WHERE deck_id = ? ORDER BY email');
         $st->execute([$d['id']]);
-        $invites = $st->fetchAll();
+        $invites = array_map(fn($i) => ['email' => $i['email'], 'role' => $i['role']] + $end($i), $st->fetchAll());
         $st = db()->prepare('SELECT l.id, l.role, l.label, l.created_at, l.expires_at, l.used_at, u.name FROM ' . t('links') . ' l LEFT JOIN ' . t('users') . ' u ON u.id = l.used_by WHERE l.deck_id = ? ORDER BY l.id DESC LIMIT 50');
         $st->execute([$d['id']]);
         $links = array_map(fn($l) => ['id' => (int)$l['id'], 'role' => $l['role'], 'label' => $l['label'], 'created' => iso($l['created_at']), 'expires' => iso($l['expires_at']), 'used' => iso($l['used_at']), 'by' => $l['name']], $st->fetchAll());
@@ -682,9 +694,9 @@ switch ($r) {
         $known = $row && !empty($row['email_verified_at']);
         if ($known) {
             if ((int)$row['id'] === (int)$d['owner_id']) fail('share_self', 422);
-            db()->prepare('INSERT INTO ' . t('members') . ' (deck_id, user_id, role, created_at) VALUES (?,?,?,?) ON DUPLICATE KEY UPDATE role = VALUES(role)')->execute([$d['id'], $row['id'], $role, now_utc()]);
+            db()->prepare('INSERT INTO ' . t('members') . ' (deck_id, user_id, role, created_at) VALUES (?,?,?,?) ON DUPLICATE KEY UPDATE role = VALUES(role), write_until = NULL')->execute([$d['id'], $row['id'], $role, now_utc()]);
         } else {
-            db()->prepare('INSERT INTO ' . t('invites') . ' (deck_id, email, role, created_at) VALUES (?,?,?,?) ON DUPLICATE KEY UPDATE role = VALUES(role)')->execute([$d['id'], $email, $role, now_utc()]);
+            db()->prepare('INSERT INTO ' . t('invites') . ' (deck_id, email, role, created_at) VALUES (?,?,?,?) ON DUPLICATE KEY UPDATE role = VALUES(role), write_until = NULL')->execute([$d['id'], $email, $role, now_utc()]);
         }
         $set = $known ? (json_decode((string)$row['settings'], true) ?: []) : [];
         if (!empty($b['notify']) && ($set['mailShare'] ?? true) && (!$known || $row['status'] === 'active')) {
@@ -695,6 +707,17 @@ switch ($r) {
         }
         send_json(['ok' => true, 'pending' => !$known]);
 
+    case 'share.until':
+        // Writing for a time: the end of the writing of a person who can write ('' = no end)
+        $u = writer();
+        $b = body();
+        [$d] = require_deck($u, (string)($b['d'] ?? ''), 'owner');
+        $byEmail = isset($b['email']);
+        $table = t($byEmail ? 'invites' : 'members');
+        $col = $byEmail ? 'email' : 'user_id';
+        db()->prepare("UPDATE $table SET write_until = ? WHERE deck_id = ? AND $col = ? AND role = 'editor'")->execute([clean_until($b['until'] ?? ''), $d['id'], $byEmail ? mb_strtolower(s($b, 'email', 190)) : (int)($b['user'] ?? 0)]);
+        send_json(['ok' => true]);
+
     case 'share.role':
     case 'share.remove':
         $u = writer();
@@ -704,7 +727,8 @@ switch ($r) {
         $who = [$byEmail ? mb_strtolower(s($b, 'email', 190)) : (int)($b['user'] ?? 0)];
         $table = t($byEmail ? 'invites' : 'members');
         $col = $byEmail ? 'email' : 'user_id';
-        if ($r === 'share.role') db()->prepare("UPDATE $table SET role = ? WHERE deck_id = ? AND $col = ?")->execute([share_role($b), $d['id'], $who[0]]);
+        // another permission: an end of the writing set before no longer holds
+        if ($r === 'share.role') db()->prepare("UPDATE $table SET role = ?, write_until = NULL WHERE deck_id = ? AND $col = ?")->execute([share_role($b), $d['id'], $who[0]]);
         else {
             db()->prepare("DELETE FROM $table WHERE deck_id = ? AND $col = ?")->execute([$d['id'], $who[0]]);
             db()->prepare('DELETE FROM ' . t('page_rules') . ' WHERE deck_id = ? AND who = ?')->execute([$d['id'], ($byEmail ? 'e:' : 'u:') . $who[0]]);

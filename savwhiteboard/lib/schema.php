@@ -10,6 +10,7 @@
  * wb_media     a picture of an account (uploaded or found with the search), kept as a file in the storage folder and
  *              served by its random id; boards point to it as "m:<id>"
  * wb_shares    the people a board is shared with (editor or viewer) · wb_here: who is on a board now, window by window
+ * wb_stars     the boards an account starred, its own or shared with it (Starred in the home), as the visits of SavDocuments
  * wb_cache     results of the searches of free pictures, for 12 hours (the import only accepts what a search found)
  */
 
@@ -81,6 +82,16 @@ function wb_schema_statements(string $p): array
             KEY `ix_{$p}wbh_seen` (`board_id`, `seen_at`),
             CONSTRAINT `fk_{$p}wbh_board` FOREIGN KEY (`board_id`) REFERENCES `{$p}wb_boards` (`id`) ON DELETE CASCADE,
             CONSTRAINT `fk_{$p}wbh_user` FOREIGN KEY (`user_id`) REFERENCES `{$p}users` (`id`) ON DELETE CASCADE
+        ) $e",
+        // version 5: the stars, one row for each board an account starred (its own, or one shared with it)
+        "CREATE TABLE IF NOT EXISTS `{$p}wb_stars` (
+            `user_id` INT UNSIGNED NOT NULL,
+            `board_id` INT UNSIGNED NOT NULL,
+            `created_at` DATETIME NOT NULL,
+            PRIMARY KEY (`user_id`, `board_id`),
+            KEY `ix_board` (`board_id`),
+            CONSTRAINT `fk_{$p}wbst_user` FOREIGN KEY (`user_id`) REFERENCES `{$p}users` (`id`) ON DELETE CASCADE,
+            CONSTRAINT `fk_{$p}wbst_board` FOREIGN KEY (`board_id`) REFERENCES `{$p}wb_boards` (`id`) ON DELETE CASCADE
         ) $e",
         "CREATE TABLE IF NOT EXISTS `{$p}wb_cache` (
             `k` CHAR(64) CHARACTER SET ascii NOT NULL PRIMARY KEY,

@@ -1,7 +1,12 @@
 /** The version of SavCalendar (in the footer) and what changed in each one (the page #/changelog). Newest first. */
-export const VERSION = '1.5.1';
+export const VERSION = '1.5.2';
 
 export const CHANGES = [
+  {
+    v: '1.5.2', date: '2026-12-09', items: [
+      ['Sharing a calendar: stopping the sharing with a person asks first, with the same window as the other apps of SavOffice; in the ⋮ menu of a calendar already shared, «Share with people» becomes «Manage people»', 'Condivisione di un calendario: smettere di condividere con una persona chiede prima conferma, con la stessa finestra delle altre app di SavOffice; nel menu ⋮ di un calendario già condiviso, «Condividi con persone» diventa «Gestisci persone»'],
+    ],
+  },
   {
     v: '1.5.1', date: '2026-12-05', items: [
       ['Fixed: in the agenda the month and the day of the week line up for every day, with one digit or two', 'Corretto: nell’agenda il mese e il giorno della settimana sono allineati per ogni giorno, con una cifra o due'],

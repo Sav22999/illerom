@@ -128,6 +128,45 @@ function share_counts(array $nodeIds): array
 }
 
 /**
+ * For things of their owner: how many people reach each one from a folder above (the nearest level decides, «No
+ * access» does not count, nor who has a level of their own on the thing: those are in share_counts), and the nearest
+ * folder that gives one of them. [id => ['n' => count, 'from' => ['id' => uid, 'name' => name]]]
+ */
+function people_up_counts(array $rows): array
+{
+    static $above = []; // parent id => [email => [role, uid, name]], the nearest folder first
+    $rows = array_values(array_filter($rows, fn($n) => $n['parent_id'] !== null));
+    if (!$rows) return [];
+    $here = [];
+    $st = db()->query('SELECT node_id, email FROM ' . t('shares') . ' WHERE node_id IN (' . implode(',', array_map(fn($n) => (int)$n['id'], $rows)) . ')');
+    foreach ($st->fetchAll() as $r) $here[(int)$r['node_id']][$r['email']] = true;
+    $one = db()->prepare('SELECT * FROM ' . t('nodes') . ' WHERE id = ?');
+    $of = db()->prepare('SELECT email, role FROM ' . t('shares') . ' WHERE node_id = ?');
+    $out = [];
+    foreach ($rows as $n) {
+        $p = (int)$n['parent_id'];
+        if (!isset($above[$p])) {
+            $map = [];
+            $one->execute([$p]);
+            if ($pn = $one->fetch()) foreach (array_reverse(node_path($pn)) as $i => $c) {
+                $of->execute([$c['id']]);
+                foreach ($of->fetchAll() as $r) $map[$r['email']] ??= [$r['role'], $i, $c['uid'], $c['name']];
+            }
+            $above[$p] = $map;
+        }
+        $c = 0;
+        $from = null;
+        foreach ($above[$p] as $e => [$role, $depth, $uid, $name]) {
+            if ($role === 'none' || !empty($here[(int)$n['id']][$e])) continue;
+            $c++;
+            if ($from === null || $depth < $from[0]) $from = [$depth, $uid, $name];
+        }
+        if ($c) $out[(int)$n['id']] = ['n' => $c, 'from' => ['id' => $from[1], 'name' => $from[2]]];
+    }
+    return $out;
+}
+
+/**
  * The people of a file or folder, for its owner: those with a level of their own here, and those who get one from a
  * folder above (with the folder it comes from). [email => {email, name, role, here, from}]
  */
@@ -139,8 +178,12 @@ function node_people(array $n): array
         $st = db()->prepare('SELECT s.email, s.role, u.name FROM ' . t('shares') . ' s LEFT JOIN ' . t('users') . ' u ON u.email = s.email WHERE s.node_id = ? ORDER BY s.id');
         $st->execute([$c['id']]);
         foreach ($st->fetchAll() as $r) {
-            if (isset($out[$r['email']])) continue; // a nearer level already decides
-            $out[$r['email']] = ['email' => $r['email'], 'name' => $r['name'], 'role' => $r['role'], 'here' => $i === 0, 'from' => $i === 0 ? null : ['id' => $c['uid'], 'name' => $c['name']]];
+            if (isset($out[$r['email']])) {
+                // a nearer level already decides; for one set here, what a folder above would give instead ("As above")
+                if ($out[$r['email']]['here'] && $out[$r['email']]['above'] === null) $out[$r['email']]['above'] = ['role' => $r['role'], 'id' => $c['uid'], 'name' => $c['name']];
+                continue;
+            }
+            $out[$r['email']] = ['email' => $r['email'], 'name' => $r['name'], 'role' => $r['role'], 'here' => $i === 0, 'from' => $i === 0 ? null : ['id' => $c['uid'], 'name' => $c['name']], 'above' => null];
         }
     }
     return array_values($out);

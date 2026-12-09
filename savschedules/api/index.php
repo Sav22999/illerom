@@ -455,24 +455,20 @@ switch ($r) {
             }
         }
         if ($r === 'sch.assign') {
-            // Kind "assign": the slot of each person ({response id: option id}; null takes it back). One person per slot;
-            // a slot the person had not said they could take is kept as forced. Giving the slots closes the answers.
+            // Kind "assign": the slots of each person ({response id: [option ids]}, or one option id; null takes them all
+            // back). One person per slot; with a number of slots each, nobody gets more; a required rule on how the slots
+            // of one person sit is never broken. A slot the person had not said they could take is kept as forced.
+            // Giving the slots closes the answers.
             if ($s['kind'] !== 'assign') fail('bad_request', 422);
-            $map = is_array($b['assign'] ?? null) ? $b['assign'] : [];
-            $opts = array_map('intval', q('SELECT id FROM ' . t('options') . ' WHERE schedule_id = ?', [$sid])->fetchAll(PDO::FETCH_COLUMN));
+            $set = settings_of($s);
+            $order = assign_order($sid);
             $resp = array_map('intval', q('SELECT id FROM ' . t('responses') . ' WHERE schedule_id = ?', [$sid])->fetchAll(PDO::FETCH_COLUMN));
+            $given = assign_check($b['assign'] ?? null, $order, $resp, $set);
+            if (is_string($given)) fail($given, $given === 'not_found' ? 404 : 422);
             $said = [];
             foreach (q('SELECT c.response_id, c.option_id, c.value FROM ' . t('choices') . ' c JOIN ' . t('responses') . ' x ON x.id = c.response_id WHERE x.schedule_id = ?', [$sid])->fetchAll() as $c) $said[(int)$c['response_id']][(int)$c['option_id']] = (int)$c['value'];
             $rows = [];
-            $used = [];
-            foreach ($map as $rid => $oid) {
-                $rid = (int)$rid;
-                $oid = (int)$oid;
-                if (!in_array($rid, $resp, true) || !in_array($oid, $opts, true)) fail('not_found', 404);
-                if (isset($used[$oid])) fail('slot_twice', 422);
-                $used[$oid] = true;
-                $rows[] = [$rid, $sid, $oid, empty($said[$rid][$oid]) ? 1 : 0, now_utc()];
-            }
+            foreach ($given as $rid => $list) foreach ($list as $oid) $rows[] = [$rid, $sid, $oid, empty($said[$rid][$oid]) ? 1 : 0, now_utc()];
             db()->beginTransaction();
             q('DELETE FROM ' . t('assignments') . ' WHERE schedule_id = ?', [$sid]);
             $ins = db()->prepare('INSERT INTO ' . t('assignments') . ' (response_id, schedule_id, option_id, forced, created_at) VALUES (?,?,?,?,?)');
@@ -480,17 +476,20 @@ switch ($r) {
             q('UPDATE ' . t('schedules') . ' SET status = IF(?, \'closed\', status), updated_at = ? WHERE id = ?', [$rows ? 1 : 0, now_utc(), $sid]);
             db()->commit();
             if ($rows && !empty($b['notify'])) {
-                // each person who left an email (or answered with an account) is told their slot
-                $set = settings_of($s);
+                // each person who left an email (or answered with an account) is told their slots, in their order
                 $byId = [];
                 foreach (q('SELECT * FROM ' . t('options') . ' WHERE schedule_id = ?', [$sid])->fetchAll() as $o) $byId[(int)$o['id']] = $o;
+                $pos = array_flip($order);
                 $people = q('SELECT r.id, COALESCE(NULLIF(r.email, \'\'), us.email) email, r.name, COALESCE(us.ui_lang, ?) lang FROM ' . t('responses') . ' r LEFT JOIN ' . t('users') . ' us ON us.id = r.user_id WHERE r.schedule_id = ?', [$u['ui_lang'] ?: 'en', $sid])->fetchAll();
                 foreach ($people as $p) {
-                    $oid = (int)($map[$p['id']] ?? $map[(string)$p['id']] ?? 0);
-                    if (!$p['email'] || !$oid || !isset($byId[$oid])) continue;
+                    $list = array_values(array_filter($given[(int)$p['id']] ?? [], fn($oid) => isset($byId[$oid])));
+                    if (!$p['email'] || !$list) continue;
+                    usort($list, fn($x, $y) => $pos[$x] <=> $pos[$y]);
                     $T = mail_t($p['lang']);
-                    send_notice($p['email'], $p['name'], $p['lang'], fill($T['assign_subject'], ['title' => $s['title']]), $T['assign_title'],
-                        [fill($T['hello'], ['name' => $p['name']]), fill($T['assign_body'], ['by' => $u['name'], 'title' => $s['title']]), option_text($byId[$oid], $set['tz'], $p['lang']) . ($s['place'] !== '' ? "\n" . $s['place'] : '')],
+                    $many = count($list) > 1;
+                    $lines = implode("\n", array_map(fn($oid) => ($many ? '• ' : '') . option_text($byId[$oid], $set['tz'], $p['lang']), $list));
+                    send_notice($p['email'], $p['name'], $p['lang'], fill($T[$many ? 'assign_subject_n' : 'assign_subject'], ['title' => $s['title']]), $T[$many ? 'assign_title_n' : 'assign_title'],
+                        [fill($T['hello'], ['name' => $p['name']]), fill($T[$many ? 'assign_body_n' : 'assign_body'], ['by' => $u['name'], 'title' => $s['title'], 'n' => count($list)]), $lines . ($s['place'] !== '' ? "\n" . $s['place'] : '')],
                         app_url() . '#/s/' . $s['pid'], $T['final_button']);
                 }
             }

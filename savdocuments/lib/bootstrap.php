@@ -14,7 +14,7 @@ require_once dirname(__DIR__, 2) . '/identity/suite.php'; // one account for all
 
 const APP_NAME = 'SavDocuments';
 const AUTH_COOKIE = SUITE_COOKIE; // the session of the whole suite (../identity/suite.php)
-const SCHEMA_VERSION = 5; // 2: documents.preview · 3: names and history of single-use links · 4: typefaces from file · 5: the accounts of the suite (../identity/suite.php), settings in profiles
+const SCHEMA_VERSION = 6; // 2: documents.preview · 3: names and history of single-use links · 4: typefaces from file · 5: the accounts of the suite (../identity/suite.php), settings in profiles · 6: shares.write_until (writing for a time)
 const LANGS = ['en', 'it'];
 // What a person can do with a document, from the weakest: each role can do everything the ones before it can
 const ROLES = ['viewer', 'commenter', 'editor', 'owner'];
