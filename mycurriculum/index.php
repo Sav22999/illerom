@@ -44,7 +44,7 @@ header('Referrer-Policy: strict-origin-when-cross-origin');
 </div>
 <script defer src="../assets/sav/sav.js?v=1.3.5"></script>
 <script defer src="../identity/identity.js?v=3"></script>
-<script type="module" src="assets/app.js?v=8"></script>
+<script type="module" src="assets/app.js?v=9"></script>
 <!-- Android browsers: an invitation to install the app from Google Play (../assets/getapp.js) -->
 <script src="../assets/getapp.js?v=3" data-app="MyCurriculum" data-play="com.saverio.mycurriculum" data-accent="#3D52D5" defer></script>
 </body>

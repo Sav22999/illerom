@@ -1049,29 +1049,43 @@ function langChips(langs) {
     return group;
 }
 
+/* the language of a CV and the tag of sav-language-choice: a CV language is the first part of the tag (pt-BR → pt); the
+   languages of the list below have their own words, flags, spell check and translation, the others are added by the user */
+const LANG_TAGS = {it: 'it-IT', en: 'en-GB', fr: 'fr-FR', de: 'de-DE', es: 'es-ES', pt: 'pt-PT', nl: 'nl-NL', pl: 'pl-PL', ro: 'ro-RO', sv: 'sv-SE'};
+const langOfTag = (tag) => String(tag || '').split('-')[0].toLowerCase();
+// the name of a language in itself (hrvatski → Hrvatski), from the browser
+function nativeName(l) {
+    try {
+        const n = new Intl.DisplayNames([l], {type: 'language', fallback: 'none'}).of(l);
+        if (n) return n.charAt(0).toLocaleUpperCase(l) + n.slice(1);
+    } catch {
+        /* an unknown code: the code itself */
+    }
+    return l.toUpperCase();
+}
+
 function addLanguage() {
-    const free = CV_LANGS.filter((l) => !S.cv.settings.langs.includes(l));
-    const OTHER = '__other';
-    let picked = free[0] || OTHER;
-    // a language that is not in the list: its name, its ISO code (it formats the dates) and, later, its CV words
-    const nameIn = h('input', {maxlength: 40, placeholder: 'Hrvatski', autocomplete: 'off'});
-    const codeIn = h('input', {
-        maxlength: 10,
-        placeholder: 'hr',
-        autocapitalize: 'off',
-        spellcheck: 'false',
-        autocomplete: 'off'
+    const inCv = new Set(S.cv.settings.langs.map(langOfTag));
+    // every language of the list (about 140, with search): those already in the CV are left out, with all their variants
+    const taken = (window.Sav?.languages || []).map((x) => x.tag).filter((tag) => inCv.has(langOfTag(tag)));
+    const firstFree = CV_LANGS.find((l) => !inCv.has(l));
+    let picked = firstFree || '';
+    const sel = h('sav-language-choice', {
+        label: t('cv_lang'),
+        'native-names': true,
+        'sheet-on-mobile': true,
+        exclude: taken.join(','),
+        value: firstFree ? LANG_TAGS[firstFree] : ''
     });
-    codeIn.addEventListener('input', () => (codeIn.value = codeIn.value.toLowerCase().replace(/[^a-z-]/g, '')));
-    const msg = h('p.msg');
-    const custom = h('div.stack.custom-lang', {hidden: picked !== OTHER},
-        h('div.grid2', h('label.field', h('span', t('custom_lang_name')), nameIn), h('label.field', h('span', t('custom_lang_code')), codeIn)),
-        h('p.note', {html: t('custom_lang_hint')}), h('p.note', t('custom_lang_pdf')));
-    const sel = langPicker([...free, OTHER], picked, (l) => {
-        picked = l;
-        custom.hidden = l !== OTHER;
-        if (l === OTHER) nameIn.focus();
-    }, (l) => (l === OTHER ? [h('span.flag.flag-globe', svg('globe')), t('custom_lang')] : [flag(l), langLabel(S.cv, l)]));
+    // a language without its own words on the CV: the PDF only has the Latin alphabet
+    const pdfNote = h('p.note', t('custom_lang_pdf'));
+    const showNote = () => (pdfNote.hidden = !picked || CV_LANGS.includes(picked));
+    sel.addEventListener('change', () => {
+        picked = langOfTag(sel.value);
+        showNote();
+        trShow();
+    });
+    showNote();
     const from = h('select', S.cv.settings.langs.map((l) => h('option', {
         value: l,
         selected: l === S.lang
@@ -1079,24 +1093,21 @@ function addLanguage() {
     // automatic translation of the copy, when the models on this site cover the pair
     const trIn = h('input', {type: 'checkbox', checked: true});
     const trBox = h('label.check', trIn, h('span', t('add_lang_translate')));
-    const trShow = () => (trBox.hidden = !(from.value && canTranslate(from.value, picked === OTHER ? codeIn.value.trim() : picked)));
+    const trShow = () => (trBox.hidden = !(from.value && picked && canTranslate(from.value, picked)));
     from.addEventListener('change', trShow);
-    codeIn.addEventListener('input', trShow);
-    sel.addEventListener('click', () => setTimeout(trShow));
     trShow();
-    modal(t('add_lang'), h('div.stack', h('div.field', h('span', t('cv_lang')), sel), custom, h('label.field', h('span', t('add_lang_from')), from), h('p.note', t('lang_copy_hint')), trBox, msg), [
+    const msg = h('p.msg');
+    modal(t('add_lang'), h('div.stack', sel, pdfNote, h('label.field', h('span', t('add_lang_from')), from), h('p.note', t('lang_copy_hint')), trBox, msg), [
         {label: t('cancel')},
         {
             label: t('add_lang'), primary: true, run: (close) => {
-                let l = picked;
-                if (l === OTHER) {
-                    l = codeIn.value.trim();
-                    const name = nameIn.value.trim();
-                    if (!name) return (msg.textContent = t('custom_lang_need_name'));
-                    if (!/^[a-z]{2,3}(-[a-z0-9]{2,8})?$/.test(l)) return (msg.textContent = t('custom_lang_bad_code'));
-                    if (S.cv.settings.langs.includes(l) || CV_LANGS.includes(l)) return (msg.textContent = t('custom_lang_exists'));
+                const l = picked;
+                if (!/^[a-z]{2,3}$/.test(l)) return (msg.textContent = t('custom_lang_need_lang'));
+                if (inCv.has(l)) return (msg.textContent = t('custom_lang_exists'));
+                if (!CV_LANGS.includes(l)) {
+                    // a language added by the user: its name in itself, its own CV words later (Content, last card)
                     if (Array.isArray(S.cv.settings.customLangs) || !S.cv.settings.customLangs) S.cv.settings.customLangs = {};
-                    S.cv.settings.customLangs[l] = {name, words: {}};
+                    S.cv.settings.customLangs[l] = {name: nativeName(l), words: {}};
                 }
                 S.cv.content[l] = from.value ? copyLanguage(S.cv.content[from.value], from.value, l, emptyLang()) : freshLang(l);
                 S.cv.settings.langs.push(l);
