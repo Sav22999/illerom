@@ -23,6 +23,8 @@ contextBridge.exposeInMainWorld('savoffice', {
   signinBrowserCancel: call('signin-browser-cancel'),
   signout: call('signout'),
   account: call('account'),
+  /** the new order of the apps shown (the installed ones): the others keep their places */
+  order: call('order-set'),
   /** fn(state) at every change */
   onState: (fn) => ipcRenderer.on('state', (e, s) => fn(s)),
   /** fn(view) when the menu asks for a view (Settings…) */

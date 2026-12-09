@@ -53,6 +53,8 @@ const WORDS = {
     acc_out: 'Non hai fatto l’accesso', acc_out_t: 'Un solo account per tutte le app: accedi qui, o in una qualsiasi app, e vale per tutte.',
     out_q: 'Uscire da SavOffice?', out_t: 'Esci da tutte le app di SavOffice su questo Mac. Le copie per l’uso senza connessione e le modifiche non ancora inviate vengono cancellate, come quando esci dal sito.',
     done_out: 'Sei uscito da tutte le app',
+    order: 'Riordina', order_l: 'Ordine delle app', order_az: 'Ordine alfabetico', order_done: 'Fatto',
+    order_t: 'Trascina le app nell’ordine che vuoi, o usa Spazio e le frecce. È lo stesso ordine nella griglia di tutte le app di SavOffice, anche sul web, e resta salvato nel tuo account; le app non installate qui restano al loro posto.',
     su_avail: 'È uscita SavOffice {v}', su_avail_t: 'L’aggiornamento automatico è spento: scaricala quando vuoi.', su_get: 'Scarica e aggiorna',
     su_down: 'Scarico SavOffice {v}…', su_ready: 'SavOffice {v} è pronta', su_ready_t: 'Si installa da sola quando chiudi SavOffice, oppure adesso: SavOffice e le app aperte si chiudono e si riaprono.', su_ready_manual: 'Premi Aggiorna e riavvia: SavOffice e le app aperte si chiudono e si riaprono.',
     su_now: 'Aggiorna e riavvia', su_err: 'L’aggiornamento di SavOffice non è riuscito: {e}', su_err_nw: 'SavOffice.app non si può sostituire (appartiene a un altro utente del Mac): scarica il DMG dal sito.',
@@ -103,6 +105,8 @@ const WORDS = {
     acc_out: 'You are not signed in', acc_out_t: 'One account for all the apps: sign in here, or in any app, and it works for all of them.',
     out_q: 'Sign out of SavOffice?', out_t: 'You sign out of every app of SavOffice on this Mac. The copies for working without a connection and the changes not sent yet are deleted, as when you sign out on the site.',
     done_out: 'You signed out of every app',
+    order: 'Reorder', order_l: 'Order of the apps', order_az: 'Alphabetical order', order_done: 'Done',
+    order_t: 'Drag the apps into the order you like, or use Space and the arrows. It is the same order in the grid of every SavOffice app, on the web too, and it is kept with your account; the apps not installed here keep their places.',
     su_avail: 'SavOffice {v} is out', su_avail_t: 'Automatic updates are off: download it whenever you like.', su_get: 'Download and update',
     su_down: 'Downloading SavOffice {v}…', su_ready: 'SavOffice {v} is ready', su_ready_t: 'It installs by itself when you quit SavOffice, or now: SavOffice and the open apps close and open again.', su_ready_manual: 'Press Update and restart: SavOffice and the open apps close and open again.',
     su_now: 'Update and restart', su_err: 'Updating SavOffice did not work: {e}', su_err_nw: 'SavOffice.app cannot be replaced (it belongs to another user of this Mac): download the DMG from the site.',
@@ -350,9 +354,26 @@ function card(a) {
     h('div.aact', actions)));
 }
 
+/** the apps in the order chosen by the account (alphabetical by default): the same as the grid of every app */
+const byOrder = (list) => { const rank = new Map((S.order || []).map((s, i) => [s, i])); return [...list].sort((a, b) => (rank.get(a.slug) ?? 1e3) - (rank.get(b.slug) ?? 1e3)); };
+let editing = false; // reordering the installed apps (the pencil of the Installed view)
+
+/** Reordering: the installed apps as tiles moved like icons (sav-sortable); the new order goes to the account at every move. */
+function orderView() {
+  const inst = byOrder(S.apps.filter((a) => a.installed));
+  const sort = h('sav-sortable.otiles', { direction: 'grid', 'aria-label': t('order_l') }, inst.map((a) => {
+    const c = info(a.slug);
+    return h('div.otile', { 'data-id': a.slug, 'aria-label': c.name, style: `--c:${c.color}` }, h('img.aicon', { src: `icons/${c.slug}.svg`, alt: '', draggable: 'false' }), h('b', c.name));
+  }));
+  sort.addEventListener('sav-sort', (e) => { api.order(e.detail.order).catch(fail); });
+  return h('div.oedit', h('p.ohint', t('order_t')), sort, h('div.obar',
+    btn(t('order_az'), { icon: 'arrow-down-a-z', appearance: 'ghost', onclick: () => api.order([]) }),
+    btn(t('order_done'), { variant: 'primary', appearance: 'solid', onclick: () => { editing = false; drawMain(); } })));
+}
+
 function visible() {
   const q = query.trim().toLowerCase();
-  return S.apps.filter((a) => {
+  return byOrder(S.apps).filter((a) => {
     if (view === 'installed' && !a.installed) return false;
     if (view === 'updates' && !(a.installed && a.update)) return false;
     if (!q) return true;
@@ -366,8 +387,11 @@ function drawMain() {
   if (view === 'settings') { put(ui.main, settingsView()); return; }
   const head = { all: [t('all_h'), t('all_p')], installed: [t('inst_h'), t('inst_p')], updates: [t('upd_h'), S.settings.autoUpdate ? t('upd_auto') : t('upd_manual')] }[view];
   const list = visible();
+  if (editing && (view !== 'installed' || query || list.length < 2)) editing = false;
   let body;
-  if (!list.length) {
+  if (editing) {
+    body = orderView();
+  } else if (!list.length) {
     body = query ? h('sav-empty-state', { icon: 'search', heading: t('none_found') })
       : view === 'installed' ? h('sav-empty-state', { icon: 'download', heading: t('none_inst'), text: t('none_inst_t') }, btn(t('see_all'), { onclick: () => go('all') }))
         : h('sav-empty-state', { icon: 'check-circle', heading: t('uptodate'), text: t('uptodate_t') });
@@ -381,9 +405,9 @@ function drawMain() {
   }
   const grid = ui.main.querySelector('.grid');
   // only the cards change while something downloads: the open menus of the others stay open
-  const key = view + '|' + query + '|' + S.online + '|' + !!S.account + '|' + S.accountKnown + '|' + S.handoff + '|' + JSON.stringify(S.selfUpdate || null);
+  const key = view + '|' + editing + '|' + query + '|' + S.online + '|' + !!S.account + '|' + S.accountKnown + '|' + S.handoff + '|' + JSON.stringify(S.selfUpdate || null);
   if (grid && body.classList?.contains('grid') && ui.main.dataset.view === key) put(grid, [...body.children]);
-  else put(ui.main, h('div.dhead', h('h1', head[0]), h('p', head[1])), S.online ? null : h('sav-alert.offnote', { variant: 'warning', icon: 'cloud' }, t('offline_note')),
+  else put(ui.main, h('div.dhead', h('div.dtitle', h('h1', head[0]), view === 'installed' && !editing && !query && list.length > 1 ? btn(t('order'), { icon: 'pencil', appearance: 'ghost', onclick: () => { editing = true; drawMain(); } }) : null), h('p', head[1])), S.online ? null : h('sav-alert.offnote', { variant: 'warning', icon: 'cloud' }, t('offline_note')),
     selfNote(),
     !S.account && handoffNote(),
     !S.account && !S.handoff && (S.accountKnown || !S.online) ? h('sav-alert.offnote.accnote', { variant: 'primary', icon: 'user' }, h('b', t('acc_h')), h('p', t('acc_need') + ' ' + t('acc_p')),
@@ -453,6 +477,7 @@ function drawChrome() {
 
 function go(v) {
   view = v;
+  editing = false;
   location.hash = v;
   ui.nav.querySelectorAll('sav-menu-item').forEach((i) => i.toggleAttribute('current', i.getAttribute('value') === v));
   ui.bnav.querySelectorAll('sav-bottom-nav-item').forEach((i) => i.toggleAttribute('current', i.getAttribute('value') === v));
@@ -499,6 +524,12 @@ function onState(s) {
   applyStyle();
   if (S.lang !== lastLang) { lastLang = S.lang; drawAll(); return; }
   drawChrome();
+  // while reordering, the tiles stay as they are (a drag may be going on), unless the order changed elsewhere (Alphabetical order)
+  if (editing) {
+    const box = ui.main.querySelector('.otiles'), want = byOrder(S.apps.filter((a) => a.installed)).map((a) => a.slug).join();
+    if (!box || [...box.children].map((x) => x.dataset.id).join() !== want) drawMain();
+    return;
+  }
   // the settings stay as they are while someone is using them (a select open); they are drawn again on the next visit
   if (view !== 'settings') drawMain();
   else if (!ui.main.querySelector('sav-select[open]')) drawMain();

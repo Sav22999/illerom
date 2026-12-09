@@ -13,7 +13,8 @@
  *     always shared its accounts use.
  *   - A few columns on the account belong to one app and are added by suite_install(): blocks by the admins (block_reason,
  *     block_note, blocked_at), the settings of SavPresentations (settings), the space and activation of SavDrive (quota,
- *     activated, activated_at), the favourite templates of SavNewsletters (fav_templates).
+ *     activated, activated_at), the favourite templates of SavNewsletters (fav_templates), the order of the apps chosen by the
+ *     account (app_order: the grid of every app and SavOffice for Mac; suite_order_get()).
  *   - The accounts may live in another database of the same server (SavNewsletters): the tables are then named with their
  *     database (`db`.`sch_users`), and the same MySQL user must be able to reach both.
  *
@@ -136,11 +137,59 @@ function suite_install(PDO $pdo, string $appDb): void
         'activated_at' => 'DATETIME NULL',
         'quota' => 'BIGINT UNSIGNED NULL',
         'fav_templates' => "VARCHAR(1000) NOT NULL DEFAULT '[]'",
+        'app_order' => SUITE_ORDER_COLUMN,
     ];
     $add = [];
     foreach ($want as $name => $def) if (!isset($have[$name])) $add[] = "ADD COLUMN `$name` $def";
     if (isset($have['status']) && strpos($have['status'], "'blocked'") === false) $add[] = "MODIFY `status` ENUM('active','disabled','blocked') NOT NULL DEFAULT 'active'";
     if ($add) $pdo->exec("ALTER TABLE $u " . implode(', ', $add));
+}
+
+// ---------- the order of the apps
+
+const SUITE_ORDER_COLUMN = "VARCHAR(400) NOT NULL DEFAULT ''";
+
+/**
+ * The order of the apps chosen by the account: the same in the grid of every app (../assets/savoffice/savoffice.js) and in
+ * SavOffice for Mac (the Toolbox, the menus), where the apps not installed are skipped. A list of slugs of SUITE_APPS, kept
+ * as text with commas in users.app_order; an app missing from it (a new app of the suite) goes after the others, in
+ * alphabetical order. Empty: alphabetical. SavSchedules, the owner of the accounts, gives it (suite.order, suite.order.set).
+ * The column is added the first time it is needed, whichever app made the accounts.
+ */
+function suite_order_clean($list): array
+{
+    if (!is_array($list)) return [];
+    $out = [];
+    foreach ($list as $x) if (is_string($x) && in_array($x, SUITE_APPS, true) && !in_array($x, $out, true)) $out[] = $x;
+    return $out;
+}
+
+function suite_order_run(callable $q)
+{
+    try {
+        return $q();
+    } catch (PDOException $e) {
+        if (($e->errorInfo[1] ?? 0) !== 1054) throw $e; // unknown column: the accounts were made before the order existed
+        db()->exec('ALTER TABLE ' . t('users') . ' ADD COLUMN `app_order` ' . SUITE_ORDER_COLUMN);
+        return $q();
+    }
+}
+
+function suite_order_get(int $uid): array
+{
+    $v = suite_order_run(function () use ($uid) {
+        $st = db()->prepare('SELECT app_order FROM ' . t('users') . ' WHERE id = ?');
+        $st->execute([$uid]);
+        return (string)$st->fetchColumn();
+    });
+    return suite_order_clean($v === '' ? [] : explode(',', $v));
+}
+
+function suite_order_set(int $uid, $list): array
+{
+    $list = suite_order_clean($list);
+    suite_order_run(fn() => db()->prepare('UPDATE ' . t('users') . ' SET app_order = ? WHERE id = ?')->execute([implode(',', $list), $uid]));
+    return $list;
 }
 
 /**

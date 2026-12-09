@@ -1,5 +1,5 @@
 /*!
- * SavComponents v1.3.5 — design tokens and themes
+ * SavComponents v1.3.9 — design tokens and themes
  * Every component reads these custom properties: override any of them on :root,
  * on a container or on a single element to customise the look.
  */
@@ -238,7 +238,7 @@ sav-select:not(:defined) > option {
   --sav-tab-active-bg: initial; --sav-tab-vertical-active-bg: initial; --sav-tab-vertical-active-behind: initial; --sav-tab-vertical-active-fg: initial; --sav-tab-vertical-active-line: initial; --sav-tab-vertical-active-shadow: initial; --sav-tab-vertical-rail: initial; --sav-tab-vertical-rail-padding: initial; --sav-tab-vertical-divider: initial; --sav-tab-vertical-hover: initial; --sav-button-tilt: initial; --sav-button-tilt-hover: initial; --sav-button-shadow: initial; --sav-button-shadow-hover: initial;
   --sav-button-shadow-active: initial; --sav-button-hover-transform: initial; --sav-button-active-transform: initial;
   --sav-button-border-color: initial; --sav-button-letter-spacing: initial; --sav-button-text-transform: initial; --sav-button-font-scale: initial;
-  --sav-control-shadow: initial; --sav-alert-shadow: initial; --sav-backdrop: initial; --sav-panel-shadow: initial; --sav-panel-lift: initial; --sav-panel-back: initial; --sav-panel-arrow: initial; --sav-tooltip-shadow: initial;
+  --sav-control-shadow: initial; --sav-alert-shadow: initial; --sav-backdrop: initial; --sav-color-panel: initial; --sav-panel-shadow: initial; --sav-panel-lift: initial; --sav-panel-back: initial; --sav-panel-arrow: initial; --sav-tooltip-shadow: initial;
   --sav-sheen: initial; --sav-fill-opacity: initial; --sav-button-backdrop: initial; --sav-badge-shadow: initial; --sav-track-shadow: initial; --sav-switch-track: initial;
   --sav-switch-thumb-bg: initial; --sav-switch-thumb-shadow: initial; --sav-switch-track-shadow: initial; --sav-switch-on-shadow: initial; --sav-switch-backdrop: initial; --sav-switch-thumb-border: initial; --sav-details-shadow: initial; --sav-details-plain-inline: initial; --sav-copy-shadow: initial; --sav-breadcrumb-current-bg: initial; --sav-current-behind: initial; --sav-breadcrumb-current-fg: initial; --sav-breadcrumb-current-shadow: initial; --sav-ink-border: initial; --sav-container-shadow: initial; --sav-spinner-tiles: initial; --sav-spinner-radius: initial; --sav-ring-radius: initial; --sav-ring-tilt: initial; --sav-ring-start: initial;
   --sav-range-height: initial; --sav-range-radius: initial; --sav-range-track-shadow: initial; --sav-range-thumb-width: initial; --sav-range-thumb-height: initial; --sav-range-thumb-radius: initial;
@@ -438,6 +438,7 @@ sav-select:not(:defined) > option {
   --sav-radius-lg: 20px;
   --sav-color-surface: rgb(255 255 255 / .55);
   --sav-color-surface-2: rgb(255 255 255 / .38);
+  --sav-color-panel: rgb(255 255 255 / .84);   /* what floats over the page (menus, lists, pickers, dialogs): thicker than a card, so the text under it does not show through */
   --sav-color-input-bg: rgb(255 255 255 / .5);
   --sav-color-border: rgb(255 255 255 / .65);
   --sav-color-border-strong: rgb(96 104 126 / .8);
@@ -500,6 +501,7 @@ sav-select:not(:defined) > option {
 .sav-style-glass .sav-theme-dark {
   --sav-color-surface: rgb(30 34 50 / .5);
   --sav-color-surface-2: rgb(255 255 255 / .07);
+  --sav-color-panel: rgb(30 34 50 / .86);
   --sav-color-input-bg: rgb(10 12 20 / .35);
   --sav-color-border: rgb(255 255 255 / .12);
   --sav-color-border-strong: rgb(255 255 255 / .38);
@@ -533,6 +535,7 @@ sav-select:not(:defined) > option {
   --sav-indicator-l: .76;
   --sav-color-surface: rgb(255 255 255 / .55);
   --sav-color-surface-2: rgb(255 255 255 / .38);
+  --sav-color-panel: rgb(255 255 255 / .84);
   --sav-color-input-bg: rgb(255 255 255 / .5);
   --sav-color-border: rgb(255 255 255 / .65);
   --sav-color-border-strong: rgb(96 104 126 / .8);
@@ -567,6 +570,7 @@ sav-select:not(:defined) > option {
   .sav-theme-auto.sav-style-glass {
     --sav-color-surface: rgb(30 34 50 / .5);
     --sav-color-surface-2: rgb(255 255 255 / .07);
+    --sav-color-panel: rgb(30 34 50 / .86);
     --sav-color-input-bg: rgb(10 12 20 / .35);
     --sav-color-border: rgb(255 255 255 / .12);
     --sav-color-border-strong: rgb(255 255 255 / .38);

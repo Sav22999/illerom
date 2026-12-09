@@ -1,7 +1,12 @@
 /** The version of SavForms (in the footer) and what changed in each one (the page #/changelog). Newest first. */
-export const VERSION = '1.1.6';
+export const VERSION = '1.1.7';
 
 export const CHANGES = [
+  {
+    v: '1.1.7', date: '2026-12-09', items: [
+      ['The SavOffice apps can be put in your own order: the pencil next to “Find an app…” in the grid of the apps, then drag them (or Space and the arrows); “Alphabetical order” goes back. The order is kept with your account and is the same in every app and in SavOffice for Mac', 'Le app di SavOffice si possono mettere nell’ordine che vuoi: la matita accanto a «Cerca un’app…» nella griglia delle app, poi trascinale (o Spazio e le frecce); «Ordine alfabetico» torna indietro. L’ordine resta salvato nel tuo account ed è lo stesso in tutte le app e in SavOffice per Mac'],
+    ],
+  },
   {
     v: '1.1.6', date: '2026-12-02', items: [
       ['A question that asks for a time says the time zone of the form (CET, GMT-5…); the opening and closing times of the form too', 'Una domanda che chiede un orario indica il fuso orario del modulo (CET, GMT-5…); anche gli orari di apertura e chiusura del modulo'],

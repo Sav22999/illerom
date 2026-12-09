@@ -1,7 +1,12 @@
 /** The version of SavPodcasts (in the footer) and what changed in each one (the page #/changelog). Newest first. */
-export const VERSION = '1.1.4';
+export const VERSION = '1.1.5';
 
 export const CHANGES = [
+  {
+    v: '1.1.5', date: '2026-12-09', items: [
+      ['The SavOffice apps can be put in your own order: the pencil next to “Find an app…” in the grid of the apps, then drag them (or Space and the arrows); “Alphabetical order” goes back. The order is kept with your account and is the same in every app and in SavOffice for Mac', 'Le app di SavOffice si possono mettere nell’ordine che vuoi: la matita accanto a «Cerca un’app…» nella griglia delle app, poi trascinale (o Spazio e le frecce); «Ordine alfabetico» torna indietro. L’ordine resta salvato nel tuo account ed è lo stesso in tutte le app e in SavOffice per Mac'],
+    ],
+  },
   {
     v: '1.1.4', date: '2026-12-02', items: [
       ['Use it without an account: search, browse and listen to podcasts as a guest (nothing is saved); the podcasts you follow during the visit come into your account when you sign in', 'Usalo senza account: cerca, sfoglia e ascolta i podcast come ospite (niente viene salvato); i podcast che segui durante la visita entrano nel tuo account quando accedi'],

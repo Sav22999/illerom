@@ -1,7 +1,9 @@
 /*
  * SavOffice — the apps of the suite (SavBooks, SavCalendar, SavContacts, SavDiagrams, SavDocuments, SavDrive, SavForms, SavMail, SavNewsletters, SavNotes, SavPhotos, SavPodcasts, SavPresentations, SavReads, SavSchedules, SavSplits, SavSpreadsheets, SavTasks, SavWhiteboard) from inside each one:
  * <savoffice-apps current="savcalendar"></savoffice-apps> is a button with a grid that opens the list of the apps and the
- * page of SavOffice. Plain script, no build: it needs SavComponents (sav-button, sav-popover), which every app loads.
+ * page of SavOffice. The apps are in alphabetical order, or in the order chosen with the pencil of the panel (dragged like
+ * icons, or Space and the arrows): the same in every app and in SavOffice for Mac, kept with the account
+ * (SavOffice.appsOrdered() gives the apps in that order). Plain script, no build: it needs SavComponents (sav-button, sav-popover), which every app loads.
  * The apps live in folders next to each other (../savdocuments/ …): the links are relative, so it works anywhere.
  *
  * SavOffice.fromDrive(consumer): a file of SavDrive opened in an app (SavDrive opens ../<app>/?savdrive=<id>). The file is
@@ -88,6 +90,14 @@ savoffice-apps { display: inline-flex; }
 .so-pop { --width: min(25rem, calc(100vw - 1.5rem)); }
 /* many apps: a field to find one, then a compact grid of four (the name without "Sav", what it does in the tooltip) that scrolls */
 .so-find { display: block; margin: 0 0 .55rem; }
+/* the field and the pencil that reorders the apps; while reordering, the tiles move like icons (sav-sortable, a grid of four) */
+.so-top { display: flex; align-items: center; gap: .3rem; margin: 0 0 .55rem; } .so-top .so-find { flex: 1; min-width: 0; margin: 0; } .so-top[hidden], .so-edit[hidden] { display: none; }
+.so-hint { margin: 0 0 .55rem; font-size: .8rem; line-height: 1.4; color: var(--sav-color-text-muted, #666); }
+.so-sort { --gap: .15rem; min-width: min(22.5rem, calc(100vw - 3.5rem)); padding: .15rem; } /* no scrolling of its own: every tile takes the touch to drag it, so all of them are shown */
+@media (max-width: 40rem), (max-height: 44rem) { .so-sort .so-app { padding: .4rem .1rem .35rem; gap: .2rem; } .so-sort .so-app img { width: 30px; height: 30px; border-radius: 8px; } }
+.so-sort .so-app { background: var(--sav-color-surface-2, rgba(127,127,127,.09)); user-select: none; -webkit-user-select: none; }
+.so-sort .so-app img { pointer-events: none; }
+.so-edit-bar { display: flex; align-items: center; justify-content: space-between; gap: .5rem; margin-top: .6rem; }
 .so-grid { max-height: min(25rem, 58vh); overflow-y: auto; overscroll-behavior: contain; margin: 0 -.2rem; padding: .1rem .2rem; }
 .so-app { display: grid; justify-items: center; align-content: start; gap: .3rem; padding: .6rem .15rem .5rem; min-width: 0; border-radius: 12px; color: inherit; text-decoration: none; text-align: center; line-height: 1.2; }
 .so-app:hover, .so-app:focus-visible { background: var(--sav-color-surface-2, rgba(127,127,127,.12)); outline: none; }
@@ -124,6 +134,43 @@ savoffice-apps { display: inline-flex; }
   const installedNow = () => (DESK ? (typeof DESK.installedNow === 'function' ? DESK.installedNow() : DESK.installed) || [] : []);
   const reachable = (id) => (DESK ? installedNow().includes(id) : !STANDALONE);
 
+  // The order of the apps: alphabetical, or the one chosen with the pencil, the same for the whole account in every app and in
+  // SavOffice for Mac (SavSchedules keeps it: suite.order, ../../identity/suite.php). It is kept in this browser too
+  // (localStorage savoffice-app-order), to draw it at once and for whoever is not signed in; signed in, the account's wins.
+  // An app missing from the list (a new one) comes after the others, in alphabetical order.
+  const ORDER = 'savoffice-app-order';
+  const IDS = APPS.map((a) => a[0]);
+  const clean = (l) => (Array.isArray(l) ? l.filter((x, i) => IDS.includes(x) && l.indexOf(x) === i) : []);
+  let order = (() => { try { return clean(JSON.parse(localStorage.getItem(ORDER) || '[]')); } catch { return []; } })();
+  const sorted = () => [...order, ...IDS.filter((x) => !order.includes(x))];
+  const keepHere = () => { try { if (order.length) localStorage.setItem(ORDER, JSON.stringify(order)); else localStorage.removeItem(ORDER); } catch { /* private mode */ } };
+  const acc = (r) => new URL('savschedules/api/?r=' + r, root()).href;
+  let csrf = null, signed = false, waiting = null;
+  const watchers = new Set();
+  const changed = () => { for (const f of watchers) f(); };
+  /** the order of the account (when signed in), asked at every opening of the panel: another app or the Mac may have changed it */
+  const pull = () => fetch(acc('suite.order'), { credentials: 'same-origin', cache: 'no-store' }).then((r) => r.json()).then((d) => {
+    signed = Array.isArray(d?.order); csrf = d?.csrf || null;
+    if (signed && !waiting && clean(d.order).join() !== order.join()) { order = clean(d.order); keepHere(); changed(); }
+  }).catch(() => {});
+  const push = () => {
+    clearTimeout(waiting); waiting = null;
+    if (!signed || !csrf) return;
+    fetch(acc('suite.order.set'), { method: 'POST', credentials: 'same-origin', cache: 'no-store', headers: { 'Content-Type': 'application/json', 'X-CSRF-Token': csrf }, body: JSON.stringify({ order }) })
+      .then(() => DESK?.orderChanged?.()).catch(() => {});
+  };
+  /** a new order (all the apps, or the ones shown: those go back to the places they had, the others stay where they were) */
+  function setOrder(list) {
+    const all = sorted(), shown = new Set(list), q = clean(list);
+    order = q.length ? all.map((x) => (shown.has(x) ? q.shift() : x)) : [];
+    if (order.join() === IDS.join()) order = []; // alphabetical: nothing to keep
+    keepHere(); changed();
+    clearTimeout(waiting); waiting = setTimeout(push, 600);
+  }
+  // another tab of this browser changed it
+  addEventListener('storage', (e) => { if (e.key !== ORDER) return; try { order = clean(JSON.parse(e.newValue || '[]')); } catch { order = []; } changed(); });
+  const appsOrdered = () => sorted().map((id) => APPS.find((a) => a[0] === id));
+
   class SavOfficeApps extends HTMLElement {
     connectedCallback() {
       if (this.built) return;
@@ -147,13 +194,17 @@ savoffice-apps { display: inline-flex; }
       Object.entries({ type: 'search', size: 'sm', clearable: '', placeholder: lang ? 'Cerca un’app…' : 'Find an app…', autocomplete: 'off', enterkeyhint: 'go', 'aria-label': lang ? 'Cerca un’app di SavOffice' : 'Find a SavOffice app', class: 'so-find' }).forEach(([k, v]) => q.setAttribute(k, v));
       q.append(Object.assign(document.createElement('sav-icon'), { slot: 'prefix' }));
       q.lastChild.setAttribute('name', 'search');
-      const find = q;
+      const find = document.createElement('div');
+      find.className = 'so-top';
+      const pencil = document.createElement('sav-button');
+      Object.entries({ icon: 'pencil', label: lang ? 'Riordina le app' : 'Reorder the apps', title: lang ? 'Riordina le app' : 'Reorder the apps', appearance: 'ghost', variant: 'neutral', square: '', size: 'sm' }).forEach(([k, v]) => pencil.setAttribute(k, v));
+      find.append(q, pencil);
       // the apps in a <sav-grid> of four columns, also on phones (keep)
       const grid = document.createElement('sav-grid');
       grid.className = 'so-grid';
       Object.entries({ columns: '4', gap: '.15rem', keep: '' }).forEach(([k, v]) => grid.setAttribute(k, v));
       const items = [];
-      for (const [id, name, itx, en] of APPS) { // on the Mac all of them, shown or not at every opening (shown(), below)
+      for (const [id, name, itx, en] of appsOrdered()) { // on the Mac all of them, shown or not at every opening (shown(), below)
         const a = document.createElement('a');
         a.className = 'so-app';
         a.href = new URL(id + '/', base).href;
@@ -175,6 +226,52 @@ savoffice-apps { display: inline-flex; }
       refresh();
       const none = Object.assign(document.createElement('p'), { className: 'so-none', hidden: true, textContent: lang ? 'Nessuna app con questo nome' : 'No app with this name' });
       grid.append(none);
+      // the links in the order of now
+      const place = () => { for (const id of sorted()) { const it2 = items.find((x) => x[2] === id); if (it2) grid.insertBefore(it2[0], none); } };
+      // reordering: the same tiles, not links, in a grid that moves them (sav-sortable); on the Mac only the installed ones
+      const ed = document.createElement('div');
+      ed.className = 'so-edit';
+      ed.hidden = true;
+      const hint = Object.assign(document.createElement('p'), { className: 'so-hint' });
+      const sort = document.createElement('sav-sortable');
+      sort.className = 'so-sort';
+      Object.entries({ direction: 'grid', columns: '4', 'aria-label': lang ? 'Ordine delle app' : 'Order of the apps' }).forEach(([k, v]) => sort.setAttribute(k, v));
+      const bar = document.createElement('div');
+      bar.className = 'so-edit-bar';
+      const mk = (text, attrs) => { const b = document.createElement('sav-button'); Object.entries({ size: 'sm', ...attrs }).forEach(([k, v]) => b.setAttribute(k, v)); b.textContent = text; return b; };
+      const reset = mk(lang ? 'Ordine alfabetico' : 'Alphabetical order', { appearance: 'ghost', variant: 'neutral', icon: 'arrow-down-a-z' });
+      const done = mk(lang ? 'Fatto' : 'Done', { appearance: 'solid', variant: 'primary' });
+      bar.append(reset, done);
+      ed.append(hint, sort, bar);
+      let editing = false, mine = false;
+      const tiles = () => {
+        sort.replaceChildren(...sorted().filter((id) => !shown || shown.has(id)).map((id) => {
+          const [, name] = APPS.find((a) => a[0] === id);
+          const t = document.createElement('div');
+          t.className = 'so-app';
+          t.dataset.id = id;
+          t.setAttribute('aria-label', name);
+          const img = Object.assign(document.createElement('img'), { src: new URL(id + '/icons/favicon.svg', base).href, alt: '', draggable: false });
+          t.append(img, Object.assign(document.createElement('b'), { textContent: name.replace(/^Sav(?=[A-Z])/, '') }));
+          return t;
+        }));
+      };
+      const keys = () => matchMedia('(hover: hover) and (pointer: fine)').matches; // a keyboard is likely: Space and the arrows are said too
+      const sayWhere = () => { hint.textContent = (lang ? (keys() ? 'Trascina le app nell’ordine che vuoi, o usa Spazio e le frecce. ' : 'Trascina le app nell’ordine che vuoi. ') : (keys() ? 'Drag the apps into the order you like, or use Space and the arrows. ' : 'Drag the apps into the order you like. ')) + (signed ? (lang ? 'Resta salvato nel tuo account, in tutte le app di SavOffice.' : 'It is kept with your account, in every SavOffice app.') : (lang ? 'Resta salvato in questo browser: accedi per averlo in tutte le app e su ogni dispositivo.' : 'It is kept in this browser: sign in to have it in every app and on every device.')); };
+      const edit = (on) => {
+        if (on === editing) return;
+        editing = on;
+        find.hidden = on; grid.hidden = on; ed.hidden = !on;
+        if (on) { tiles(); sayWhere(); pull().then(() => { if (editing) sayWhere(); }); setTimeout(() => sort.firstElementChild?.focus({ preventScroll: true }), 60); }
+        else { if (waiting) push(); setTimeout(() => pencil.focus?.({ preventScroll: true }), 30); }
+      };
+      // the order of the account asked as the pointer or the focus reaches the button: the panel opens already in that order
+      for (const t of ['pointerenter', 'focusin']) btn.addEventListener(t, pull, { once: true });
+      pencil.addEventListener('click', () => edit(true));
+      done.addEventListener('click', () => edit(false));
+      reset.addEventListener('click', () => { setOrder([]); tiles(); });
+      sort.addEventListener('sav-sort', (e) => { mine = true; setOrder(e.detail.order); mine = false; });
+      watchers.add(() => { place(); if (editing && !mine) tiles(); });
       const filter = () => {
         const w = fold(String(q.value || '').trim()).split(/\s+/).filter(Boolean);
         let n = 0;
@@ -185,7 +282,8 @@ savoffice-apps { display: inline-flex; }
       q.addEventListener('sav-clear', () => setTimeout(filter));
       q.addEventListener('keydown', (e) => { if (e.key === 'Enter') { const first = items.find(([a]) => !a.hidden); if (first) { e.preventDefault(); if (DESK) first[0].click(); else location.href = first[0].href; } } });
       // every time it opens: the field empty, and focused only where a keyboard is likely (not to open the keyboard of a phone)
-      pop.addEventListener('sav-show', () => { q.value = ''; refresh(); filter(); if (matchMedia('(hover: hover) and (pointer: fine)').matches) setTimeout(() => q.focus(), 60); });
+      pop.addEventListener('sav-show', () => { q.value = ''; refresh(); filter(); pull(); if (matchMedia('(hover: hover) and (pointer: fine)').matches) setTimeout(() => q.focus(), 60); });
+      pop.addEventListener('sav-hide', () => { edit(false); });
       const foot = document.createElement('div');
       foot.className = 'so-foot';
       const hub = Object.assign(document.createElement('a'), { href: new URL('savoffice/', base).href, textContent: lang ? 'Cos’è SavOffice →' : 'About SavOffice →' });
@@ -203,7 +301,7 @@ savoffice-apps { display: inline-flex; }
       give.className = 'so-give';
       give.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21s-7.5-4.6-9.6-9.3C.9 8.4 3 4.5 6.7 4.5c2.1 0 3.6 1.2 4.3 2.4h2c.7-1.2 2.2-2.4 4.3-2.4 3.7 0 5.8 3.9 4.3 7.2C19.5 16.4 12 21 12 21z"/></svg>';
       give.append(lang ? 'Gratis per tutti, grazie a chi dona.' : 'Free for everyone, thanks to those who donate.', Object.assign(document.createElement('a'), { href: DONATE, target: '_blank', rel: 'noopener', textContent: lang ? 'Sostieni →' : 'Support →' }));
-      pop.append(btn, find, grid, foot, give);
+      pop.append(btn, find, grid, ed, foot, give);
       this.append(pop);
       window.SavOffice?.paintDrive?.(this);
     }
@@ -447,7 +545,7 @@ savoffice-apps { display: inline-flex; }
   const watchPage = () => { decorate(); new MutationObserver(soon).observe(document.body, { childList: true, subtree: true }); };
   if (document.body) watchPage(); else addEventListener('DOMContentLoaded', watchPage);
   // the same list for the search of actions below
-  window.SavOffice = Object.assign(window.SavOffice || {}, { apps: APPS });
+  window.SavOffice = Object.assign(window.SavOffice || {}, { apps: APPS, appsOrdered });
 
   // ---------------------------------------------------------------- files of SavDrive opened in an app
   const params = new URLSearchParams(location.search);
@@ -994,7 +1092,7 @@ savoffice-apps { display: inline-flex; }
   function fill() {
     fns.clear();
     const l = it(), cur = current(), list = [];
-    const apps = { label: 'SavOffice', items: (window.SavOffice?.apps || APPS).filter((a) => a[0] !== cur && reachable(a[0])).map(appCommand(l)) };
+    const apps = { label: 'SavOffice', items: (window.SavOffice?.appsOrdered?.() || window.SavOffice?.apps || APPS).filter((a) => a[0] !== cur && reachable(a[0])).map(appCommand(l)) };
     let n = 0;
     // a shortcut is shown only with a modifier when it is a letter or a figure: a letter alone is never a shortcut of SavOffice
     // (it would fire while typing, or by mistake), so one written that way by an app is left out rather than shown
@@ -1118,7 +1216,7 @@ savoffice-apps { display: inline-flex; }
     const known = [...o.querySelectorAll('option')].map((op) => fold(op.textContent));
     const smart = smartCommands(known);
     for (const g of [...(window.SavOffice?.driveCommands?.() || []), smart.sel, ...pageCommands(), smart.page].filter(Boolean)) add(g.label, g.items || []);
-    add('SavOffice', (window.SavOffice?.apps || APPS).filter((a) => a[0] !== cur && reachable(a[0])).map(appCommand(l)));
+    add('SavOffice', (window.SavOffice?.appsOrdered?.() || window.SavOffice?.apps || APPS).filter((a) => a[0] !== cur && reachable(a[0])).map(appCommand(l)));
   }
   // the palettes of the editors, as soon as they are on the page
   const seen = () => document.querySelectorAll('sav-command:not([data-savoffice])').forEach(dress);

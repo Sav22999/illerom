@@ -6,6 +6,7 @@
  *   installedNow()  the same, now (an app may have been removed meanwhile)
  *   open(slug) opens (or brings forward) the window of an installed app
  *   toolbox()  shows the Toolbox
+ *   orderChanged()  the order of the apps was changed with the pencil of the grid: the Toolbox and the menus read it again
  * It also puts the style of SavComponents chosen in the Toolbox on the pages (sav-style-soft | tilt | glass).
  */
 const { contextBridge, ipcRenderer } = require('electron');
@@ -54,4 +55,5 @@ contextBridge.exposeInMainWorld('SavOfficeDesktop', {
   installedNow: () => ipcRenderer.sendSync('desk-installed'), // now: the button asks at every opening
   open: (slug) => ipcRenderer.invoke('desk-open', String(slug)),
   toolbox: () => ipcRenderer.invoke('desk-toolbox'),
+  orderChanged: () => ipcRenderer.invoke('desk-order'),
 });

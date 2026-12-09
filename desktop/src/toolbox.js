@@ -123,6 +123,45 @@ let signinWin = null;
  */
 const signedIn = () => !!account?.email || require('./env').ci; // (the automatic test, tools/smoke.js, has no account)
 
+/*
+ * The order of the apps: alphabetical, or the one chosen by the account (the pencil of the grid in every app, or of the
+ * Installed view here), the same everywhere (../../identity/suite.php: SavSchedules keeps it, suite.order). The Toolbox and
+ * the menus follow it, skipping the apps not installed on this computer; it is kept in the settings for when there is no
+ * connection. An app missing from the list (a new one) comes after the others, in alphabetical order.
+ */
+let orderCsrf = null;
+const IDS = catalog.map((a) => a.slug);
+const cleanOrder = (l) => (Array.isArray(l) ? l.filter((x, i) => SLUGS.has(x) && l.indexOf(x) === i) : []);
+const orderNow = () => { const o = cleanOrder(settings.get('order')); return [...o, ...IDS.filter((x) => !o.includes(x))]; };
+/** the apps of a list in the order of the account */
+const ordered = (list) => { const rank = new Map(orderNow().map((s, i) => [s, i])); return [...list].sort((a, b) => rank.get(a.slug) - rank.get(b.slug)); };
+
+async function refreshOrder() {
+  try {
+    const r = await session.defaultSession.fetch(ACCOUNT_API + '?r=suite.order', { bypassCustomProtocolHandlers: true, credentials: 'include', cache: 'no-store' });
+    const d = await r.json();
+    if (!Array.isArray(d?.order)) return; // not signed in: the order known stays
+    orderCsrf = d.csrf || null;
+    const o = cleanOrder(d.order);
+    if (o.join() !== cleanOrder(settings.get('order')).join()) { settings.set({ order: o }); store.changed(); }
+  } catch { /* offline: the order known stays */ }
+}
+
+/** A new order of the apps shown (in the Installed view, the installed ones): they take the places they had, the others stay. */
+async function setOrder(list) {
+  const shown = new Set(list), q = cleanOrder(list);
+  let o = q.length ? orderNow().map((x) => (shown.has(x) ? q.shift() : x)) : [];
+  if (o.join() === IDS.join()) o = [];
+  settings.set({ order: o });
+  store.changed();
+  if (!orderCsrf) await refreshOrder().catch(() => {});
+  if (!orderCsrf) return o;
+  const r = await session.defaultSession.fetch(ACCOUNT_API + '?r=suite.order.set', { method: 'POST', bypassCustomProtocolHandlers: true, credentials: 'include', cache: 'no-store',
+    headers: { 'Content-Type': 'application/json', 'X-CSRF-Token': orderCsrf }, body: JSON.stringify({ order: o }) });
+  if (!r.ok) throw new Error(lang() === 'it' ? 'L’ordine non è stato salvato nel tuo account' : 'The order was not saved with your account');
+  return o;
+}
+
 async function refreshAccount() {
   try {
     const r = await session.defaultSession.fetch(ACCOUNT_API + '?r=auth.me', { bypassCustomProtocolHandlers: true, credentials: 'include', cache: 'no-store' });
@@ -133,6 +172,7 @@ async function refreshAccount() {
     settings.set({ account: account || {} });
     if ((account?.email || null) !== was) accountChanged(was, account?.email || null);
     store.changed();
+    if (account) refreshOrder();
     return d?.csrf || null;
   } catch {
     return null; // offline: what was known stays
@@ -222,6 +262,7 @@ async function signOut() {
 /* ------------------------------------------------------------------ the window of the Toolbox */
 
 function showLauncher(view) {
+  if (signedIn()) refreshOrder(); // an app may have changed the order of the apps meanwhile (in its own process too)
   if (launcher && !launcher.isDestroyed()) {
     if (launcher.isMinimized()) launcher.restore();
     launcher.show(); launcher.focus();
@@ -247,6 +288,7 @@ const snapshot = () => ({
   apps: store.snapshot(), catalog, settings: { ...settings.all(), windows: undefined, account: undefined }, online, lang: lang(), lastCheck: store.lastCheck,
   checking: !!store.checking, version: app.getVersion(), shortcutsDir: shortcuts.dir(), separateSupported: bundles.supported(), selfUpdate: { ...updater.state, enabled: updater.enabled },
   account: account?.email ? account : null, accountKnown, handoff: handoffWaiting() ? 'waiting' : handoff?.error || null,
+  order: orderNow(),
 });
 let pushTimer = null;
 store.on('change', () => {
@@ -280,6 +322,8 @@ ipcMain.on('desk-installed', (e) => { e.returnValue = installedSlugs(); });
 ipcMain.on('desk-style', (e) => { e.returnValue = settings.style(); });
 ipcMain.handle('desk-open', (e, slug) => { if (SLUGS.has(slug)) open(slug); });
 ipcMain.handle('desk-toolbox', () => { showLauncher('all'); });
+ipcMain.handle('desk-order', () => refreshOrder());
+ipcMain.handle('order-set', (e, list) => setOrder(list));
 // the window of the Toolbox (preload.js)
 ipcMain.handle('state', () => snapshot());
 ipcMain.handle('install', (e, slug) => (signedIn() ? store.install(slug).then(() => true) : false));
@@ -342,7 +386,7 @@ ipcMain.handle('external', (e, url) => { if (/^https:\/\//.test(url)) shell.open
 /* ------------------------------------------------------------------ menus */
 
 function buildMenu() {
-  const installed = catalog.filter((a) => store.installed(a.slug));
+  const installed = ordered(catalog.filter((a) => store.installed(a.slug)));
   const appItems = installed.length ? installed.map((a) => ({ label: a.name, click: () => open(a.slug) })) : [{ label: t('none'), enabled: false }];
   Menu.setApplicationMenu(Menu.buildFromTemplate([
     { label: 'SavOffice', submenu: [{ role: 'about' }, { type: 'separator' }, { label: t('settings'), accelerator: 'Cmd+,', click: () => showLauncher('settings') },

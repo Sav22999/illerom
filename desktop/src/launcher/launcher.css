@@ -43,6 +43,13 @@ sav-menu-item[current] .cnt { color: inherit; opacity: .85; }
 
 /* the apps */
 .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(17.5rem, 1fr)); gap: 1rem; }
+/* reordering the installed apps: the pencil next to the title, then tiles that move like icons (sav-sortable direction="grid") */
+.dtitle { display: flex; align-items: center; justify-content: space-between; gap: .8rem; }
+.ohint { margin: 0 0 1rem; color: var(--sav-color-text-muted); max-width: 46rem; }
+.otiles { --gap: .7rem; --sav-sortable-min: 8.5rem; }
+.otile { display: grid; justify-items: center; gap: .5rem; padding: 1rem .5rem .85rem; border: var(--sav-border-width, 1px) solid var(--sav-color-border); border-radius: var(--sav-radius); background: var(--sav-color-surface); user-select: none; text-align: center; }
+.otile img { pointer-events: none; } .otile b { font-size: .85rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 100%; }
+.obar { display: flex; justify-content: space-between; gap: .6rem; margin-top: 1.2rem; }
 .acard { --sav-card-padding: 1.1rem; display: block; height: 100%; }
 .acard::part(base), .acard::part(body) { height: 100%; }
 .ain { display: flex; flex-direction: column; gap: .7rem; height: 100%; }

@@ -12,7 +12,7 @@
 const fs = require('fs');
 const path = require('path');
 
-const DEFAULTS = { autoUpdate: true, checkHours: 6, shortcuts: true, separate: true, lang: 'auto', style: 'soft', windows: {}, account: {} };
+const DEFAULTS = { autoUpdate: true, checkHours: 6, shortcuts: true, separate: true, lang: 'auto', style: 'soft', windows: {}, account: {}, order: [] };
 const STYLES = ['soft', 'tilt', 'glass']; // the styles of SavComponents offered (sav-style-*)
 const env = require('./env');
 let data = null;

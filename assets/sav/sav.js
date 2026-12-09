@@ -1,12 +1,12 @@
 /*!
- * SavComponents v1.3.5 — web components, no dependencies
+ * SavComponents v1.3.9 — web components, no dependencies
  * Load dist/sav.css first: every component reads its --sav-* custom properties.
  */
 (() => {
   'use strict';
   if (window.Sav && window.Sav.version) return;
 
-  const Sav = (window.Sav = { version: '1.3.5' });
+  const Sav = (window.Sav = { version: '1.3.9' });
 
   /* ------------------------------------------------------------------ helpers */
 
@@ -534,7 +534,9 @@
   const panelLayer = (sel) => `
     ${sel} { isolation: isolate; overflow: visible; background: transparent; border-color: transparent; box-shadow: none; -webkit-backdrop-filter: none; backdrop-filter: none; }
     ${sel}::before { content: ""; position: absolute; inset: 0; z-index: -1; pointer-events: none; border: var(--sav-border-width) solid var(--sav-color-border); border-radius: inherit;
-      background: var(--sav-color-surface); background-image: var(--sav-sheen, none); box-shadow: var(--sav-panel-shadow, var(--sav-shadow-lg)); -webkit-backdrop-filter: var(--sav-backdrop, none); backdrop-filter: var(--sav-backdrop, none);
+      /* --sav-color-panel: what floats over the page (menus, lists, pickers). Only Glass sets it, thicker than its cards, so
+         the text under a menu does not show through; elsewhere it is the surface colour */
+      background: var(--sav-color-panel, var(--sav-color-surface)); background-image: var(--sav-sheen, none); box-shadow: var(--sav-panel-shadow, var(--sav-shadow-lg)); -webkit-backdrop-filter: var(--sav-backdrop, none); backdrop-filter: var(--sav-backdrop, none);
       transform: rotate(${PANEL_TILT}); }
     /* like the card in Tilt: a tinted plate of the same size leaning the other way, instead of an offset shadow */
     ${sel}::after { content: ""; display: var(--sav-panel-back, none); position: absolute; inset: 0; z-index: -2; pointer-events: none; border-radius: inherit;
@@ -2139,6 +2141,13 @@
   };
   const userLocale = (el) => safeLocale(el.getAttribute('locale')) || safeLocale(el.closest('[lang]')?.getAttribute('lang')) || safeLocale(navigator.language) || 'en';
   const pad = (n) => String(n).padStart(2, '0');
+  /* The time zone, for both pickers. These live here, before the two classes: an element that is already in the page is
+     upgraded the moment its class is defined, so sav-date-picker (defined first) cannot reach into SavTimePicker yet. */
+  const localZone = () => { try { return Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC'; } catch { return 'UTC'; } };
+  /** A short name of a zone in the language of the element: CET, GMT+1… */
+  const zoneName = (el, z, style = 'short') => {
+    try { return new Intl.DateTimeFormat(userLocale(el), { timeZone: z, timeZoneName: style }).formatToParts(new Date()).find((p) => p.type === 'timeZoneName')?.value || z; } catch { return z; }
+  };
 
   const PICKER = `
     .box { cursor: pointer; padding-right: .55rem; }
@@ -2695,11 +2704,11 @@
     displayHtml() {
       if (!this._v) return '';
       // datetime with time-zone: the zone of the time after it (CET, GMT-5…), as sav-time-picker does
-      const z = this.mode === 'datetime' && this.getAttribute('time-zone') ? `<span class="tz" style="margin-inline-start:.4em;color:var(--sav-color-text-muted);font-size:.85em">${esc(SavTimePicker.prototype.zoneName.call(this, this.timeZone))}</span>` : '';
+      const z = this.mode === 'datetime' && this.getAttribute('time-zone') ? `<span class="tz" style="margin-inline-start:.4em;color:var(--sav-color-text-muted);font-size:.85em">${esc(zoneName(this, this.timeZone))}</span>` : '';
       return esc(this.fmt(this._v)) + z;
     }
     /** mode="datetime": the zone of the time (IANA), the attribute time-zone or the zone of the device. The value stays local to it. */
-    get timeZone() { return this.getAttribute('time-zone') || SavTimePicker.localZone(); }
+    get timeZone() { return this.getAttribute('time-zone') || localZone(); }
     set timeZone(z) { if (z) this.setAttribute('time-zone', z); else this.removeAttribute('time-zone'); }
     key(y, m, d) { return this.mode === 'year' ? String(y) : this.mode === 'month' ? `${y}-${pad(m)}` : `${y}-${pad(m)}-${pad(d)}`; }
     inRange(k) {
@@ -2901,8 +2910,8 @@
      * The time zone of the time (IANA, e.g. Europe/Rome): the attribute time-zone, else the zone of the device. The value stays
      * HH:MM; the zone is read with el.timeZone. With time-zone-select a list under the columns lets the person change it.
      */
-    static localZone() { try { return Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC'; } catch { return 'UTC'; } }
-    get timeZone() { return this.getAttribute('time-zone') || SavTimePicker.localZone(); }
+    static localZone() { return localZone(); }
+    get timeZone() { return this.getAttribute('time-zone') || localZone(); }
     set timeZone(z) { if (z) this.setAttribute('time-zone', z); else this.removeAttribute('time-zone'); }
     setZone(z, fire) {
       if (!z || z === this.timeZone) return;
@@ -2911,9 +2920,7 @@
     }
     /** The zone is shown when it was set or can be chosen; a short name: CET, GMT+1… */
     get showsZone() { return this.hasAttribute('time-zone') || this.hasAttribute('time-zone-select'); }
-    zoneName(z = this.timeZone, style = 'short') {
-      try { return new Intl.DateTimeFormat(userLocale(this), { timeZone: z, timeZoneName: style }).formatToParts(new Date()).find((p) => p.type === 'timeZoneName')?.value || z; } catch { return z; }
-    }
+    zoneName(z = this.timeZone, style = 'short') { return zoneName(this, z, style); }
     zoneOptions() {
       const here = this.timeZone;
       let all = [];
@@ -3546,7 +3553,7 @@
       :host([readonly]) .s, :host([disabled]) .s { cursor: default; }
       :host([disabled]) { opacity: .55; }
     `];
-    static get observedAttributes() { return [...FC, 'label', 'help', 'value', 'max', 'readonly']; }
+    static get observedAttributes() { return [...FC, 'label', 'aria-label', 'help', 'value', 'max', 'readonly']; }
     connectedCallback() {
       if (this.shadowRoot.firstChild) return;
       this.shadowRoot.innerHTML = `<div class="w" part="form-control"><div class="lbl" part="label"><slot name="label"></slot><span class="lbl-text"></span></div>
@@ -3576,7 +3583,8 @@
       stars.innerHTML = Array.from({ length: max }, (_, k) => `<span class="s" data-i="${k + 1}">${svgIcon(icon)}${svgIcon(icon, 'full')}</span>`).join('');
       stars.tabIndex = this.isDisabled ? -1 : 0;
       stars.setAttribute('aria-valuemin', '0'); stars.setAttribute('aria-valuemax', String(max));
-      stars.setAttribute('aria-label', this.getAttribute('label') || T(this, 'Rating'));
+      // label shows a caption above the stars; aria-label only names them for screen readers (a rating next to a title, in a card…)
+      stars.setAttribute('aria-label', this.getAttribute('label') || this.getAttribute('aria-label') || T(this, 'Rating'));
       this.readonly ? stars.setAttribute('aria-readonly', 'true') : stars.removeAttribute('aria-readonly');
       this.syncLabels(this.$('.w'));
       this.paint(this._value);
@@ -4424,11 +4432,24 @@
       :host { --_eb: ${CUR_EB(12)}; }
       :host(:is([auto-text], [data-auto-text])[current]) > .i { color: ${AUTO_TEXT}; }
     `;
-    static get observedAttributes() { return ['open', 'data-rail', 'disabled', 'checked', 'type']; }
+    static get observedAttributes() { return ['open', 'data-rail', 'disabled', 'checked', 'type', 'href']; }
     connectedCallback() {
       if (!this.shadowRoot.firstChild) {
         this.shadowRoot.innerHTML = `<div class="i" part="base">${svgIcon('check', 'chk')}<slot name="prefix"></slot><span class="lab" part="label"><slot></slot></span><slot name="suffix"></slot>${svgIcon('chevron-right', 'arr')}</div><div class="sub" part="submenu"><slot name="submenu"></slot></div>`;
         this.$('slot[name="submenu"]').addEventListener('slotchange', () => this.sync());
+        // href: the item is a link. The menu still fires sav-select first, then the page goes there (Enter does the same,
+        // the menus click the item); ⌘/Ctrl or the middle button open it in a new tab, like a link
+        const follow = (e) => {
+          if (e.composedPath().some((n) => n.slot === 'submenu')) return; // a click in its own submenu
+          const href = this.getAttribute('href');
+          if (!href || this.disabled || this.hasSubmenu) return;
+          const url = safeHref(href);
+          if (!url) return;
+          if (this.getAttribute('target') === '_blank' || e.ctrlKey || e.metaKey || e.button === 1) window.open(url, '_blank', 'noopener');
+          else location.href = url;
+        };
+        this.addEventListener('click', follow);
+        this.addEventListener('auxclick', (e) => { if (e.button === 1) follow(e); });
       }
       if (!this.hasAttribute('role')) this.setAttribute('role', this.getAttribute('type') === 'checkbox' ? 'menuitemcheckbox' : 'menuitem');
       if (!this.hasAttribute('tabindex')) this.tabIndex = -1;
@@ -4448,6 +4469,7 @@
       const box = this.parentElement?.closest('sav-menu, sav-context-menu');
       this.toggleAttribute('data-in-flyout', !!box && (box.localName === 'sav-context-menu' ? !box.hasAttribute('data-sheet') : box.hasAttribute('data-flyout')));
       if (sub) { this.setAttribute('aria-haspopup', 'menu'); this.setAttribute('aria-expanded', String(this.open)); } else { this.removeAttribute('aria-haspopup'); this.removeAttribute('aria-expanded'); }
+      this.toggleAttribute('data-link', this.hasAttribute('href'));
       // in a rail only the icon shows: the label is the tooltip and the accessible name
       const label = [...this.childNodes].filter((n) => n.nodeType === 3 || (n.nodeType === 1 && !n.slot)).map((n) => n.textContent).join('').trim();
       if (this.hasAttribute('data-rail')) { this.title = label; this.setAttribute('aria-label', label); } else if (this.title === label) { this.removeAttribute('title'); this.removeAttribute('aria-label'); }
@@ -5116,8 +5138,11 @@
     get value() { const sel = this.chips.filter((c) => c.hasAttribute('selected')).map(SavChipGroup.chipValue); return this.multiple ? sel : sel[0] || ''; }
     set value(v) { const want = new Set(Array.isArray(v) ? v : String(v).split(',').map((x) => x.trim()).filter(Boolean)); this.chips.forEach((c) => c.toggleAttribute('selected', want.has(SavChipGroup.chipValue(c)))); }
     pick(chip) {
+      /* required: the last selected chip stays on (pressing it again changes nothing, so no change event) */
+      const sel = this.chips.filter((c) => c.hasAttribute('selected'));
+      if (this.required && chip.hasAttribute('selected') && sel.length === 1) return;
       if (this.multiple) chip.toggleAttribute('selected');
-      else { const on = !chip.selected || !this.required; this.chips.forEach((c) => c.toggleAttribute('selected', c === chip && on)); }
+      else { const on = !chip.hasAttribute('selected'); this.chips.forEach((c) => c.toggleAttribute('selected', c === chip && on)); }
       this.emit('change', { value: this.value });
     }
   }
@@ -6625,7 +6650,9 @@
       :host { display: block; }
       .m { display: grid; gap: 2px; padding: var(--padding, .35rem); border-radius: var(--sav-radius); }
       :host([appearance="card"]) .m, :host([data-flyout]) .m { border: var(--sav-border-width) solid var(--sav-color-border); background: var(--sav-color-surface); background-image: var(--sav-sheen, none); box-shadow: var(--sav-shadow-sm); }
-      :host([data-flyout]) .m { box-shadow: var(--sav-shadow-lg); min-width: 12rem; }
+      /* a submenu that drops down from a bar or flies out of a rail floats over the page: the panel of the popups (thicker in Glass) */
+      :host([data-flyout]) .m { background-color: var(--sav-color-panel, var(--sav-color-surface)); box-shadow: var(--sav-panel-shadow, var(--sav-shadow-lg)); min-width: 12rem;
+                                -webkit-backdrop-filter: var(--sav-backdrop, none); backdrop-filter: var(--sav-backdrop, none); }
       :host([data-nested]:not([data-flyout])) .m { padding: 2px 0 2px .9rem; }
       :host([orientation="horizontal"]) .m { display: flex; align-items: center; flex-wrap: wrap; }
       :host([collapsed]) { width: max-content; }
@@ -6836,10 +6863,12 @@
       .bar { position: relative; isolation: isolate; display: flex; align-items: center; gap: .75rem; min-height: var(--height); padding: 0 var(--padding); }
       /* the background is a layer, so it can lean (floating, in Tilt) without the content leaning */
       .bar::before { content: ""; position: absolute; inset: 0; z-index: -1; background: var(--sav-header-bg, var(--sav-color-surface)); background-image: var(--sav-sheen, none);
-        border-bottom: var(--sav-border-width) solid var(--sav-color-border); }
+        border-bottom: var(--sav-border-width) solid var(--sav-color-border);
+        /* Glass: the page is blurred behind the bar, as behind every other surface of the style */
+        -webkit-backdrop-filter: var(--sav-backdrop, none); backdrop-filter: var(--sav-backdrop, none); }
       :host([appearance="transparent"]) .bar::before { background: color-mix(in oklab, var(--sav-color-bg) 80%, transparent); -webkit-backdrop-filter: saturate(1.6) blur(12px); backdrop-filter: saturate(1.6) blur(12px); }
-      :host([appearance="plain"]) .bar::before { background: none; border: 0; }
-      :host([appearance="floating"]) .bar::before { border: var(--sav-border-width) solid var(--sav-color-border); border-radius: var(--sav-radius-lg); box-shadow: var(--sav-shadow-md); transform: rotate(${PANEL_TILT}); }
+      :host([appearance="plain"]) .bar::before { background: none; border: 0; -webkit-backdrop-filter: none; backdrop-filter: none; }
+      :host([appearance="floating"]) .bar::before { border: var(--sav-border-width) solid var(--sav-color-border); border-radius: var(--sav-radius-lg); box-shadow: var(--sav-shadow); transform: rotate(${PANEL_TILT}); }
       .logo { display: flex; align-items: center; flex: none; min-width: 0; }
       ::slotted([slot="logo"]) { display: inline-flex; align-items: center; gap: .55rem; color: var(--sav-color-text); text-decoration: none; font-size: 1.1rem; font-weight: 800; letter-spacing: -.01em; white-space: nowrap; }
       /* the links take the free room, so search and actions always sit on the right; align moves the links inside it */
@@ -6864,7 +6893,9 @@
       /* narrow: the links become a panel under the header, opened by the menu button */
       :host([data-compact][data-has-nav]) .burger { display: grid; }
       :host([data-compact]) .nav { position: absolute; top: calc(100% + .35rem); left: var(--padding); right: var(--padding); flex-direction: column; align-items: stretch; gap: .1rem; padding: .4rem;
-        border: var(--sav-border-width) solid var(--sav-color-border); border-radius: var(--sav-radius); background: var(--sav-color-surface); background-image: var(--sav-sheen, none); box-shadow: var(--sav-shadow-lg); }
+        border: var(--sav-border-width) solid var(--sav-color-border); border-radius: var(--sav-radius); background: var(--sav-color-panel, var(--sav-color-surface)); background-image: var(--sav-sheen, none); box-shadow: var(--sav-shadow-lg);
+        /* over the page, so it must stay readable: in Glass it is thicker than a card and blurs what is under it */
+        -webkit-backdrop-filter: var(--sav-backdrop, none); backdrop-filter: var(--sav-backdrop, none); }
       :host([data-compact]:not([data-open])) .nav { display: none; }
       :host([data-compact]) ::slotted(a) { padding: .7rem .8rem; }
       :host([data-compact]) .logo { margin-right: auto; } /* logo on the left, the buttons on the right */
@@ -6967,11 +6998,15 @@
   /* ================================================================== sav-sortable (drag and drop to reorder) */
 
   /** Reorders its children by dragging (mouse, touch, pen) or with the keyboard: Space to pick up, arrows to move, Space to drop, Escape to cancel.
-      grip shows the drag handle (six dots) in each item, at the start or with grip="end" at the end; handle="grip" lets only that handle drag. */
+      grip shows the drag handle (six dots) in each item, at the start or with grip="end" at the end; handle="grip" lets only that handle drag.
+      direction="grid" lays the items in rows (columns="4", or as many as fit) and moves them in both directions: the item goes
+      where the pointer is in reading order, and the up and down arrows move it by a row. */
   class SavSortable extends SavElement {
     static styles = `
       :host { display: grid; gap: var(--gap, .5rem); }
       :host([direction="horizontal"]) { grid-auto-flow: column; justify-content: start; }
+      :host([direction="grid"]) { grid-template-columns: repeat(var(--sav-sortable-columns, auto-fill), minmax(var(--sav-sortable-min, 6rem), 1fr)); }
+      :host([direction="grid"][columns]) { --sav-sortable-min: 0px; }
       ::slotted(*) { touch-action: none; cursor: grab; transition: transform calc(.18s * var(--sav-motion, 1)) var(--sav-easing), box-shadow calc(.18s * var(--sav-motion, 1)); }
       ::slotted([data-sav-dragging]) { cursor: grabbing; opacity: .92; box-shadow: var(--sav-shadow-lg); z-index: 5; position: relative; transform: rotate(var(--sav-knob-tilt, 0deg)) scale(1.02); }
       ::slotted([data-sav-grabbed]) { outline: var(--sav-focus-width) dashed var(--sav-color-focus); outline-offset: 3px; }
@@ -6984,12 +7019,16 @@
       this.shadowRoot.innerHTML = '<slot></slot><div class="live" aria-live="assertive"></div>';
       this.setAttribute('role', 'list');
       const prep = () => { this.items.forEach((el) => { el.setAttribute('role', 'listitem'); if (!el.hasAttribute('tabindex')) el.tabIndex = 0; el.setAttribute('aria-roledescription', T(this, 'sortable item')); el.setAttribute('aria-describedby', ''); }); this.grips(); };
-      this.$('slot').addEventListener('slotchange', prep); prep();
+      this.$('slot').addEventListener('slotchange', prep); prep(); this.columns();
       this.addEventListener('pointerdown', (e) => this.down(e));
       this.addEventListener('keydown', (e) => this.key(e));
     }
-    static get observedAttributes() { return ['grip', 'direction', 'handle']; }
-    changed() { this.grips(); }
+    static get observedAttributes() { return ['grip', 'direction', 'handle', 'columns']; }
+    changed() { this.grips(); this.columns(); }
+    /** columns="4" of a grid, as a custom property the styles read */
+    columns() { const n = parseInt(this.getAttribute('columns'), 10); n > 0 ? this.style.setProperty('--sav-sortable-columns', String(n)) : this.style.removeProperty('--sav-sortable-columns'); }
+    /** the columns of a grid as laid out now: the items on the first row */
+    cols() { const it = this.items, top = it[0]?.offsetTop; return Math.max(1, it.filter((x) => x.offsetTop === top).length); }
     /** the drag handle in each item (grip, grip="end"): a small icon added as the item's first or last child, left out of screen readers */
     grips() {
       const want = this.hasAttribute('grip'), end = this.getAttribute('grip') === 'end', horiz = this.getAttribute('direction') === 'horizontal', only = this.getAttribute('handle') === 'grip';
@@ -7012,7 +7051,7 @@
       if (!el || el.hasAttribute('data-no-drag')) return;
       const handle = this.getAttribute('handle') === 'grip' ? '[data-sav-grip]' : this.getAttribute('handle');
       if (handle ? !e.target.closest(handle) : e.target.closest('input, textarea, select, a, [contenteditable]')) return;
-      const horiz = this.getAttribute('direction') === 'horizontal';
+      const horiz = this.getAttribute('direction') === 'horizontal', grid = this.getAttribute('direction') === 'grid';
       const natural = () => { const t = el.style.translate; el.style.translate = ''; const r = el.getBoundingClientRect(); el.style.translate = t; return r; };
       const start = natural(), sx = e.clientX, sy = e.clientY, from = this.items.indexOf(el); let moved = false;
       const move = (m) => {
@@ -7021,10 +7060,13 @@
         m.preventDefault();
         const p = horiz ? m.clientX : m.clientY;
         const others = this.items.filter((x) => x !== el);
-        const target = others.find((o) => { const r = o.getBoundingClientRect(); return p < (horiz ? r.left + r.width / 2 : r.top + r.height / 2); });
+        const rtl = getComputedStyle(this).direction === 'rtl';
+        // in a grid: the first item the pointer is before in reading order (a row above, or the same row and before its middle)
+        const target = others.find((o) => { const r = o.getBoundingClientRect(); return grid ? m.clientY < r.top || (m.clientY < r.bottom && (rtl ? m.clientX > r.left + r.width / 2 : m.clientX < r.left + r.width / 2)) : p < (horiz ? r.left + r.width / 2 : r.top + r.height / 2); });
         if (target) { if (target !== el.nextElementSibling) this.insertBefore(el, target); } else if (el !== this.lastElementChild) this.append(el);
         const now = natural();
-        el.style.translate = horiz ? `${m.clientX - sx - (now.left - start.left)}px 0` : `0 ${m.clientY - sy - (now.top - start.top)}px`;
+        const dx = m.clientX - sx - (now.left - start.left), dy = m.clientY - sy - (now.top - start.top);
+        el.style.translate = grid ? `${dx}px ${dy}px` : horiz ? `${dx}px 0` : `0 ${dy}px`;
       };
       const up = () => {
         removeEventListener('pointermove', move); removeEventListener('pointerup', up); removeEventListener('pointercancel', up);
@@ -7042,7 +7084,7 @@
     }
     key(e) {
       const el = e.target; if (el.parentElement !== this) return;
-      const items = this.items, i = items.indexOf(el); const horiz = this.getAttribute('direction') === 'horizontal';
+      const items = this.items, i = items.indexOf(el); const dir = this.getAttribute('direction'), horiz = dir === 'horizontal' || dir === 'grid';
       if (e.key === ' ' || e.key === 'Enter') {
         e.preventDefault();
         if (this._grab) { el.removeAttribute('data-sav-grabbed'); const to = i; this.say(T(this, '{name} dropped at position {i} of {n}.', { name: this.name(el), i: to + 1, n: items.length })); if (to !== this._grabFrom) this.emit('sav-sort', { item: el, from: this._grabFrom, to, order: items.map((x) => x.dataset.id ?? this.name(x)) }); this._grab = null; }
@@ -7050,7 +7092,8 @@
         return;
       }
       if (!this._grab) return;
-      const d = { ArrowDown: 1, ArrowUp: -1, ArrowRight: horiz ? 1 : 0, ArrowLeft: horiz ? -1 : 0 }[e.key];
+      const row = dir === 'grid' ? this.cols() : 1, rtl = getComputedStyle(this).direction === 'rtl' ? -1 : 1;
+      const d = { ArrowDown: row, ArrowUp: -row, ArrowRight: horiz ? rtl : 0, ArrowLeft: horiz ? -rtl : 0 }[e.key];
       if (e.key === 'Escape') { e.preventDefault(); const back = items[this._grabFrom]; if (back !== el) this.insertBefore(el, this._grabFrom > i ? back.nextElementSibling : back); el.removeAttribute('data-sav-grabbed'); this._grab = null; el.focus(); this.say(T(this, 'Move cancelled.')); return; }
       if (!d) return;
       e.preventDefault();
@@ -8776,7 +8819,7 @@
       dialog::backdrop { background: var(--sav-color-overlay, rgb(0 0 0 / .35)); -webkit-backdrop-filter: blur(3px); backdrop-filter: blur(3px); }
       dialog[open] { animation: sav-cmd calc(.16s * var(--sav-motion, 1)) var(--sav-easing); }
       .pnl { position: relative; isolation: isolate; display: flex; flex-direction: column; max-height: inherit; border-radius: var(--sav-radius-lg); font-family: var(--sav-font); }
-      .pnl::before { content: ""; position: absolute; inset: 0; z-index: -1; border: var(--sav-border-width) solid var(--sav-color-border); border-radius: inherit; background: var(--sav-color-surface);
+      .pnl::before { content: ""; position: absolute; inset: 0; z-index: -1; border: var(--sav-border-width) solid var(--sav-color-border); border-radius: inherit; background: var(--sav-color-panel, var(--sav-color-surface));
                      background-image: var(--sav-sheen, none); box-shadow: var(--sav-panel-shadow, var(--sav-shadow-lg)); -webkit-backdrop-filter: var(--sav-backdrop, none); backdrop-filter: var(--sav-backdrop, none); transform: rotate(${PANEL_TILT}); }
       .q { display: flex; align-items: center; gap: .65rem; padding: .85rem 1rem; border-bottom: var(--sav-border-width) solid var(--sav-color-border); }
       .q svg { width: 1.15rem; height: 1.15rem; color: var(--sav-color-text-muted); flex: none; }

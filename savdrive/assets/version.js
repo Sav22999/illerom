@@ -1,7 +1,12 @@
 /** The version of SavDrive (in the footer) and what changed in each one (the page #/changelog). Newest first. */
-export const VERSION = '1.1.7';
+export const VERSION = '1.1.8';
 
 export const CHANGES = [
+  {
+    v: '1.1.8', date: '2026-12-09', items: [
+      ['The SavOffice apps can be put in your own order: the pencil next to “Find an app…” in the grid of the apps, then drag them (or Space and the arrows); “Alphabetical order” goes back. The order is kept with your account and is the same in every app and in SavOffice for Mac', 'Le app di SavOffice si possono mettere nell’ordine che vuoi: la matita accanto a «Cerca un’app…» nella griglia delle app, poi trascinale (o Spazio e le frecce); «Ordine alfabetico» torna indietro. L’ordine resta salvato nel tuo account ed è lo stesso in tutte le app e in SavOffice per Mac'],
+    ],
+  },
   {
     v: '1.1.7', date: '2026-12-09', items: [
       ['Rename: for a file, the name and its extension are two fields, so writing the name no longer loses the extension; the extension can still be changed (or taken away) on purpose, and the window says what that does (the same in the Vault)', 'Rinomina: per un file il nome e la sua estensione sono due campi, così scrivendo il nome l’estensione non si perde più; l’estensione si può ancora cambiare (o togliere) apposta, e la finestra dice cosa comporta (lo stesso nel Vault)'],

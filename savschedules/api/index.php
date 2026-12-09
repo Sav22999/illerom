@@ -4,6 +4,7 @@
  *
  * Accounts:     auth.config, auth.me, auth.register, auth.login (and the routes of ../identity/identity.php), auth.resend, auth.verify, auth.logout,
  *               auth.password, auth.forgot, auth.reset, auth.prefs, auth.profile, auth.export, auth.delete
+ * Suite:        suite.order, suite.order.set (the order of the apps of SavOffice, the same for the whole account: ../identity/suite.php)
  * Owner:        sch.list, sch.create, sch.get, sch.save, sch.status, sch.final, sch.assign, sch.star, sch.seen, sch.duplicate, sch.trash, sch.restore, sch.delete, sch.empty_trash,
  *               resp.delete
  * Answering:    pub.get, pub.answer, pub.withdraw  (no account needed, unless the owner asks for one)
@@ -179,6 +180,19 @@ switch ($r) {
         if (!$u || $u['status'] !== 'active') send_json(['ok' => true, 'user' => null]);
         share_session(); // SavCalendar uses the same session
         send_json(['ok' => true, 'user' => public_user(user_row($u['id'])), 'csrf' => $u['csrf_token']]);
+
+    // the order of the apps of SavOffice chosen by the account: the grid of every app and SavOffice for Mac read it here
+    case 'suite.order':
+        only('GET');
+        $u = current_user();
+        if (!$u || $u['status'] !== 'active') send_json(['ok' => true, 'order' => null]);
+        send_json(['ok' => true, 'order' => suite_order_get($u['id']), 'csrf' => $u['csrf_token']]);
+
+    case 'suite.order.set':
+        only('POST');
+        $u = require_user(true);
+        require_csrf($u);
+        send_json(['ok' => true, 'order' => suite_order_set($u['id'], body()['order'] ?? [])]);
 
     case 'auth.register':
         only('POST');
