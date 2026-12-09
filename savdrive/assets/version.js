@@ -1,7 +1,12 @@
 /** The version of SavDrive (in the footer) and what changed in each one (the page #/changelog). Newest first. */
-export const VERSION = '1.1.8';
+export const VERSION = '1.1.9';
 
 export const CHANGES = [
+  {
+    v: '1.1.9', date: '2026-12-09', items: [
+      ['Fixed: a file, a picture or a text pasted with ⌘/Ctrl+V inside a folder ended up in My drive; now it goes into the folder open', 'Corretto: un file, un’immagine o un testo incollati con ⌘/Ctrl+V dentro una cartella finivano in Il mio drive; ora vanno nella cartella aperta'],
+    ],
+  },
   {
     v: '1.1.8', date: '2026-12-09', items: [
       ['The SavOffice apps can be put in your own order: the pencil next to “Find an app…” in the grid of the apps, then drag them (or Space and the arrows); “Alphabetical order” goes back. The order is kept with your account and is the same in every app and in SavOffice for Mac', 'Le app di SavOffice si possono mettere nell’ordine che vuoi: la matita accanto a «Cerca un’app…» nella griglia delle app, poi trascinale (o Spazio e le frecce); «Ordine alfabetico» torna indietro. L’ordine resta salvato nel tuo account ed è lo stesso in tutte le app e in SavOffice per Mac'],

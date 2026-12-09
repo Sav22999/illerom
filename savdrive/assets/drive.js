@@ -198,7 +198,8 @@ async function uploadAll(list, folder) {
     const ids = await makeFolders(list.map((x) => x.path), folder);
     if (list.some((x) => x.path)) afterUpload?.(null); // the folders just made show up before their files travel
     // top: the folder dropped (or chosen) that holds the file, as a card of the folder that is open: its count grows live
-    enqueue(list.map((x) => ({ file: x.file, folder: ids[x.path] || null, top: x.path ? ids[x.path.split('/')[0]] || null : null })));
+    // a file with no path (pasted with ⌘/Ctrl+V, a screenshot, a text) goes into the folder given, like the others at its top
+    enqueue(list.map((x) => ({ file: x.file, folder: ids[x.path || ''] || null, top: x.path ? ids[x.path.split('/')[0]] || null : null })));
   } catch (e) { fail(e); }
 }
 // the Vault (vault.js) sends its files through the same panel, with its own q.send and q.after
