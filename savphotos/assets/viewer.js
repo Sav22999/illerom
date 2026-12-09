@@ -4,19 +4,21 @@
  * or two fingers to zoom, and the details (date taken, camera, place, albums, the folder in SavDrive). Back closes it.
  */
 import { bytes, btn, clock, dialog, drop, fail, h, icon, iconBtn, put } from './ui.js';
-import { getLang, t } from './i18n.js';
-import { api, driveUrl, fileUrl, pubFileUrl, pubThumbUrl, sendThumb, thumbFor, thumbUrl } from './store.js';
+import { t } from './i18n.js';
+import { api, driveUrl, fileUrl, previewUrl, pubFileUrl, pubThumbUrl, sendThumb, thumbFor, thumbUrl } from './store.js';
 import { takenLabel } from './grid.js';
+import { detailsList } from './details.js';
 
 /**
  * openViewer({items, index, more, actions, pub}): items is the list of the page (it grows when more() loads the next
- * page); actions: {star(x, on), trash(x) -> true when gone, album(x), remove(x), cover(x)}; pub: the token of an album
+ * page); actions: {star(x, on), trash(x) -> true when gone, album(x), remove(x), cover(x), face(f) -> the person, or null}; pub: the token of an album
  * shared with a link (then nothing can be changed).
  */
 export function openViewer({ items, index, more, actions = {}, pub = null }) {
   let i = index, infoOn = !pub && localStorage.getItem('savphotos-info') === '1', closed = false;
   const thumb = (x) => (pub ? pubThumbUrl(pub, x) : thumbUrl(x));
-  const full = (x) => (pub ? pubFileUrl(pub, x.id, true) : fileUrl(x.id, true));
+  // a RAW is shown by the JPEG inside it (photos.preview); downloaded as it is
+  const full = (x) => (pub ? pubFileUrl(pub, x.id, true) : x.fmt === 'raw' ? previewUrl(x.id) : fileUrl(x.id, true));
   const dl = (x) => (pub ? pubFileUrl(pub, x.id) : fileUrl(x.id));
 
   const frame = h('div.pvstage.vframe'), bar = h('div.pvinfo'), info = h('div.pvdetails');
@@ -97,22 +99,12 @@ export function openViewer({ items, index, more, actions = {}, pub = null }) {
     if (infoOn) drawInfo(items[i]); else put(info);
   }
   async function drawInfo(x) {
-    const row = (ic, main, sub) => h('div.irow', icon(ic), h('div', h('b', main), sub ? h('small', sub) : null));
     // the shape of the details while they are on their way
     put(info, h('div.ilist', Array.from({ length: 4 }, () => h('div.irow', h('sav-skeleton', { style: 'width:1.1rem;height:1.1rem' }), h('div', h('sav-skeleton', { style: 'width:70%;height:.9rem' }), h('sav-skeleton', { style: 'width:45%;height:.7rem;margin-top:.3rem' }))))));
     let it;
     try { it = (await api('photos.item', undefined, { id: x.id })).item; } catch { put(info, h('p.muted', t('err_load'))); return; }
     if (items[i] !== x || !infoOn) return;
-    const mp = it.w && it.h ? ` · ${(Math.round((it.w * it.h) / 1e5) / 10).toLocaleString(getLang())} MP` : '';
-    const map = it.lat !== null && it.lon !== null ? `https://www.openstreetmap.org/?mlat=${it.lat}&mlon=${it.lon}#map=15/${it.lat}/${it.lon}` : null;
-    const from = { modified: t('taken_modified'), file: t('taken_file'), mp4: t('taken_mp4') }[it.takenFrom] || null;
-    put(info, h('div.ilist',
-      row('calendar', takenLabel(it.taken) || '—', from),
-      row(x.video ? 'film' : 'image', it.name, [bytes(it.size), it.w ? `${it.w} × ${it.h}${mp}` : '', it.d ? clock(it.d) : ''].filter(Boolean).join(' · ')),
-      it.camera ? row('camera', it.camera) : null,
-      map ? row('map-pin', `${it.lat.toFixed(5)}, ${it.lon.toFixed(5)}`, h('a', { href: map, target: '_blank', rel: 'noopener' }, t('open_map'))) : null,
-      row('hard-drive', it.path.length ? it.path.map((p) => p.name).join(' › ') : t('my_drive'), h('a', { href: driveUrl(it.folder ? '#/f/' + it.folder : '#/') }, t('show_in_drive'))),
-      it.albums.length ? h('div.irow', icon('album'), h('div', h('b', t('in_albums')), h('div.ichips', it.albums.map((a) => h('a.ichip', { href: '#/album/' + a.id }, a.name))))) : null));
+    put(info, detailsList(it, { close: () => d.hide(), onFace: actions.face ? async (f) => { if (await actions.face(f)) drawInfo(x); } : null }));
   }
 
   // ---------------------------------------------------------------- moving and closing

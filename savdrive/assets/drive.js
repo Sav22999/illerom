@@ -697,7 +697,12 @@ export async function home(root, a, b, c) {
     const x = await getInfo(one.id, one.updated), img = x.image || {}, isFolder = x.kind === 'folder';
     const k = kindOf(x), app = x.app || appOf(x.name), e = ext(x.name);
     const place = [h('a', { href: x.mine ? '#/' : '#/withme' }, x.mine ? t('my_drive') : t('withme')), ...(x.path || []).flatMap((p) => [' › ', h('a', { href: '#/f/' + p.id }, p.name)])];
-    const map = img.lat !== undefined ? h('span', `${img.lat}, ${img.lon} · `, h('a', { href: `https://www.openstreetmap.org/?mlat=${img.lat}&mlon=${img.lon}#map=15/${img.lat}/${img.lon}`, target: '_blank', rel: 'noopener' }, t('info_map'))) : null;
+    // the place: its name (found on the server, without other sites) and the map of SavPhotos (drawn by SavOffice itself)
+    const num = (v, d) => Number(v).toLocaleString(getLang(), { maximumFractionDigits: d });
+    const placeName = [img.place, img.region, img.countryName ? img.countryName[getLang() === 'it' ? 1 : 0] : img.country].filter(Boolean).filter((v, i, a) => a.indexOf(v) === i).join(', ');
+    const map = img.lat !== undefined ? h('span.iplace', placeName ? h('span', placeName) : null, h('small', `${num(img.lat, 5)}, ${num(img.lon, 5)}` + (img.alt !== undefined ? ` · ${num(img.alt, 0)} m` : '')), h('a', { href: `../savphotos/#/places/${img.lat},${img.lon}` }, t('info_map'))) : null;
+    const expo = [img.f ? `ƒ/${num(img.f, 1)}` : '', img.exposure ? `${img.exposure} s` : '', img.iso ? `ISO ${img.iso}` : '', img.focal ? `${num(img.focal, 1)} mm` : ''].filter(Boolean).join(' · ');
+    const exifable = !isFolder && (/^image\//.test(x.mime || '') || /\.(dng|cr2|cr3|crw|nef|nrw|arw|srf|sr2|raf|orf|rw2|rwl|pef|srw|3fr|iiq|x3f|erf|kdc|mrw|raw|mp4|mov|m4v)$/i.test(x.name));
     return [h('div.ihead', h('span.iic', isFolder ? h('span.fic', { style: `--fc:${k.c}` }, icon('folder')) : icon(k.ic)), h('h3', { title: x.name }, x.name), close),
       isFolder ? null : h('div.ithumb', thumb(x, true)),
       h('dl.irows',
@@ -718,8 +723,30 @@ export async function home(root, a, b, c) {
         img.width ? row(t('info_dims'), `${img.width} × ${img.height} px`) : null,
         img.taken ? row(t('info_taken'), new Date(img.taken.replace(' ', 'T')).toLocaleString(getLang(), { dateStyle: 'medium', timeStyle: 'short' })) : null,
         img.camera ? row(t('info_camera'), img.camera) : null,
-        map ? row(t('info_where'), map) : null),
-      h('div.prow.wrap.iact', x.mine ? btn(t(x.people || x.peopleUp ? 'people_manage' : 'people'), { size: 'sm', icon: 'users', onclick: () => peopleDialog(x) }) : null, can(x, 'read') ? btn(t('comments'), { size: 'sm', icon: 'message-circle', onclick: () => commentsDialog(x) }) : null)];
+        img.lens ? row(t('info_lens'), img.lens) : null,
+        expo ? row(t('info_exposure'), expo + (img.flash ? ' · ' + t('info_flash') : '')) : null,
+        map ? row(t('info_where'), map) : null,
+        img.artist || img.copyright ? row(t('info_artist'), [img.artist, img.copyright].filter(Boolean).join(' · ')) : null,
+        x.modifiedOnDevice ? row(t('info_device'), dt(x.modifiedOnDevice)) : null),
+      h('div.prow.wrap.iact', exifable && can(x, 'read') ? btn(t('info_all'), { size: 'sm', icon: 'list', onclick: () => exifDialog(x) }) : null, x.mine ? btn(t(x.people || x.peopleUp ? 'people_manage' : 'people'), { size: 'sm', icon: 'users', onclick: () => peopleDialog(x) }) : null, can(x, 'read') ? btn(t('comments'), { size: 'sm', icon: 'message-circle', onclick: () => commentsDialog(x) }) : null)];
+  }
+
+  /** Every field written in the file (node.exif): the camera, the date, the place, the author… by section, with a search. */
+  async function exifDialog(x) {
+    const body = h('div.alld', h('sav-skeleton', { style: 'height:10rem' }));
+    dialog({ title: t('info_all'), width: '40rem', body, actions: [{ label: t('close') }] });
+    let rows = [];
+    try { rows = (await api('node.exif', undefined, { id: x.id })).rows; } catch (e) { put(body, h('p.muted', errText(e))); return; }
+    if (!rows.length) { put(body, h('p.muted', t('info_none'))); return; }
+    const find = h('sav-input', { type: 'search', size: 'sm', clearable: true, placeholder: t('info_search'), 'aria-label': t('info_search') }, icon('search', { slot: 'prefix' })), list = h('div.alist');
+    const draw = () => {
+      const q = String(find.value || '').trim().toLowerCase(), secs = new Map();
+      for (const [sec, k, v] of rows) if (!q || k.toLowerCase().includes(q) || v.toLowerCase().includes(q)) { if (!secs.has(sec)) secs.set(sec, []); secs.get(sec).push([k, v]); }
+      put(list, [...secs].map(([sec, l]) => h('section', h('h4', sec), h('dl', l.map(([k, v]) => h('div', h('dt', k), h('dd', v)))))));
+    };
+    find.addEventListener('input', draw);
+    put(body, find, list);
+    draw();
   }
 
   function sorted(list) {

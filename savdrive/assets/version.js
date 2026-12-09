@@ -1,7 +1,12 @@
 /** The version of SavDrive (in the footer) and what changed in each one (the page #/changelog). Newest first. */
-export const VERSION = '1.1.9';
+export const VERSION = '1.2.0';
 
 export const CHANGES = [
+  {
+    v: '1.2.0', date: '2026-12-10', items: [
+      ['Files keep what they carry: the date they had on your device is kept when they are uploaded (and in the ZIP files you download), and the details of photos and videos are shown — camera, lens, exposure, the name of the place where they were taken (found on our server, without other services) with a link to the map of SavPhotos, the author — with “All the details” for every field written in the file. RAW files of cameras get their preview', 'I file conservano ciò che contengono: la data che avevano sul tuo dispositivo resta quando li carichi (e negli ZIP che scarichi), e i dettagli di foto e video vengono mostrati — fotocamera, obiettivo, esposizione, il nome del luogo dove sono stati scattati (trovato sul nostro server, senza altri servizi) con un link alla mappa di SavPhotos, l’autore — con «Tutti i dettagli» per ogni campo scritto nel file. I file RAW delle fotocamere hanno la loro anteprima'],
+    ],
+  },
   {
     v: '1.1.9', date: '2026-12-09', items: [
       ['Fixed: a file, a picture or a text pasted with ⌘/Ctrl+V inside a folder ended up in My drive; now it goes into the folder open', 'Corretto: un file, un’immagine o un testo incollati con ⌘/Ctrl+V dentro una cartella finivano in Il mio drive; ora vanno nella cartella aperta'],

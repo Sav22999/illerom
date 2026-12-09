@@ -1691,7 +1691,8 @@ savoffice-apps { display: inline-flex; }
     const link = target.closest?.('a[href]'), img = target.closest?.('img'), sel = String(getSelection() || '');
     if (link && !link.getAttribute('href').startsWith('#')) out.push(['so-external-link', w('open_link'), () => link.click()], ['so-app-window', w('new_tab'), () => window.open(link.href, '_blank', 'noopener')], ['so-link', w('copy_link'), () => navigator.clipboard?.writeText(link.href)], '-');
     else if (link) out.push(['so-link', w('copy_link'), () => navigator.clipboard?.writeText(link.href)], '-');
-    if (img && img.src && !img.src.startsWith('data:')) out.push(['so-image', w('open_image'), () => window.open(img.src, '_blank', 'noopener')], '-');
+    // not on a thing of the app with its own menu (a tile of SavPhotos says by itself how to open its photo or video)
+    if (img && !mine && img.src && !img.src.startsWith('data:')) out.push(['so-image', w('open_image'), () => window.open(img.src, '_blank', 'noopener')], '-');
     if (field) {
       const g = grab(field), has = !!g.text || !!sel;
       out.push(['so-undo-2', w('undo'), () => { field.focus(); document.execCommand('undo'); }], ['so-redo-2', w('redo'), () => { field.focus(); document.execCommand('redo'); }], '-',

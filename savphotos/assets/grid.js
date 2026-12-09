@@ -6,6 +6,16 @@ import { clock, h, icon } from './ui.js';
 import { bandSelect } from './band.js';
 import { getLang, t } from './i18n.js';
 
+/** The kind of file of a photo, as its label at the top of the tile: JPEG, PNG, GIF, HEIC, WEBP, RAW, JPEG+RAW, MP4… */
+const FMT_LABEL = { jpeg: 'JPEG', png: 'PNG', gif: 'GIF', heic: 'HEIC', webp: 'WEBP', raw: 'RAW' };
+export const typeLabel = (x) => (x.video ? x.ext || 'VIDEO' : (FMT_LABEL[x.fmt] || x.ext || '') + (x.pair ? '+RAW' : ''));
+/** Its key in the settings (which labels are shown): jpeg, png, gif, heic, webp, raw, pair (JPEG + RAW), video, other. */
+export const typeKey = (x) => (x.video ? 'video' : x.pair ? 'pair' : FMT_LABEL[x.fmt] ? x.fmt : 'other');
+/** The kind from the MIME and the name (the details of one photo), as the server says it in a list (fmt). */
+export const RAW_RE = /\.(dng|cr2|cr3|crw|nef|nrw|arw|srf|sr2|raf|orf|rw2|rwl|pef|srw|3fr|iiq|x3f|erf|kdc|mrw|raw)$/i;
+export const fmtOf = (mime, name) => { const m = String(mime || '').toLowerCase(); return RAW_RE.test(name || '') ? 'raw' : m === 'image/jpeg' ? 'jpeg' : m === 'image/png' ? 'png' : m === 'image/gif' ? 'gif' : /hei[cf]/.test(m) ? 'heic' : m === 'image/webp' ? 'webp' : 'other'; };
+export const TYPE_KEYS = [['jpeg', 'JPEG'], ['png', 'PNG'], ['gif', 'GIF'], ['heic', 'HEIC'], ['webp', 'WEBP'], ['raw', 'RAW'], ['pair', 'JPEG+RAW'], ['video', null], ['other', null]];
+
 /** "2026-11-24 18:03:00" -> "2026-11-24" */
 export const dayKey = (taken) => String(taken || '').slice(0, 10);
 const asDate = (key) => { const [y, m, d] = key.split('-').map(Number); return new Date(y, (m || 1) - 1, d || 1, 12); };
@@ -30,11 +40,13 @@ export function takenLabel(taken) {
 export const monthLabel = (ym) => { const s = asDate(ym + '-01').toLocaleDateString(getLang(), { month: 'long', year: 'numeric' }); return s.charAt(0).toUpperCase() + s.slice(1); };
 
 /**
- * makeGrid({thumb, onOpen, sel, onSelect, pick}): thumb(x) is a promise of the address of the small picture; onOpen(i) opens the
- * viewer at item i; sel is a Set of ids, onSelect() is called when it changes; pick: choosing is the only thing a click does.
+ * makeGrid({thumb, onOpen, sel, onSelect, pick, badge, menu}): thumb(x) is a promise of the address of the small picture; onOpen(i)
+ * opens the viewer at item i; sel is a Set of ids, onSelect() is called when it changes; pick: choosing is the only thing a click
+ * does; badge(x): the label of its kind of file at the top (or null); menu(i, event): the items of its right click (the menu
+ * of SavOffice: el.soMenu), never the generic "open the picture in a new tab" of the small picture.
  * Returns {el, items, append(list), reset(), update(x), remove(ids), redraw()}.
  */
-export function makeGrid({ thumb, onOpen, sel = null, onSelect = () => {}, pick = false, size = 'm' }) {
+export function makeGrid({ thumb, onOpen, sel = null, onSelect = () => {}, pick = false, size = 'm', badge = null, menu = null }) {
   const el = h('div.grid', { 'data-size': size });
   const items = [];
   let lastDay = null, lastBox = null, anchor = -1, choosing = false, bandState = null, byDay = true; // byDay: grouped under their days (sorted by date), or one block
@@ -81,6 +93,7 @@ export function makeGrid({ thumb, onOpen, sel = null, onSelect = () => {}, pick 
       (() => { const im = h('img', { alt: '', decoding: 'async', draggable: 'false' }); im._x = x; watch(im); return im; })(),
       x.video ? h('span.vbadge', icon('play'), x.d ? clock(x.d) : null) : null,
       x.star ? h('span.fav', icon('star')) : null,
+      (() => { const l = badge?.(x); return l ? h('span.tbadge', { 'aria-hidden': 'true' }, l) : null; })(),
       sel ? h('span.chk', { role: 'checkbox', 'aria-label': t('select'), 'aria-checked': 'false' }, icon('check')) : null);
     if (sel?.has(x.id)) b.classList.add('on');
     let pressed = null, long = false;
@@ -91,6 +104,7 @@ export function makeGrid({ thumb, onOpen, sel = null, onSelect = () => {}, pick 
     });
     for (const ev of ['pointerup', 'pointercancel', 'pointerleave']) b.addEventListener(ev, () => clearTimeout(pressed));
     b.addEventListener('contextmenu', (e) => { if (long) e.preventDefault(); });
+    if (menu) b.soMenu = (e) => menu(+b.dataset.i, e);
     b.addEventListener('click', (e) => {
       if (long) { long = false; e.preventDefault(); return; }
       if (bandState?.swallow) { bandState.swallow = false; e.preventDefault(); return; } // the end of a rectangle drawn from here, not a click

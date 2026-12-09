@@ -99,7 +99,7 @@ const T = {
   trash: ['Trash', 'Cestino'],
   places: ['Places', 'Posti'],
   a_unit: ['Unit', 'Unità'],
-  info_map: ['Open on the map', 'Apri sulla mappa'],
+  info_map: ['Show on the map of SavPhotos', 'Mostra sulla mappa di SavPhotos'], info_lens: ['Lens', 'Obiettivo'], info_exposure: ['Exposure', 'Esposizione'], info_flash: ['flash', 'flash'], info_artist: ['Author', 'Autore'], info_device: ['Modified on the device', 'Modificato sul dispositivo'], info_all: ['All the details', 'Tutti i dettagli'], info_none: ['Nothing written in the file.', 'Nulla di scritto nel file.'], info_search: ['Search the details', 'Cerca nei dettagli'],
   info_where: ['Place', 'Luogo'],
   info_camera: ['Camera', 'Fotocamera'],
   info_taken: ['Taken', 'Scattata'],

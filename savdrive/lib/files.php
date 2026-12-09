@@ -175,7 +175,7 @@ function pub_tree(array $f): array
 function folder_zip_entries(int $owner, array $f, ?array $roles = null): array
 {
     $ids = implode(',', subtree_ids($owner, (int)$f['id']));
-    $st = db()->prepare('SELECT id, parent_id, kind, name, size, bkey, updated_at, trashed_at FROM ' . t('nodes') . " WHERE user_id = ? AND id IN ($ids)");
+    $st = db()->prepare('SELECT id, parent_id, kind, name, size, bkey, updated_at, modified_at, trashed_at FROM ' . t('nodes') . " WHERE user_id = ? AND id IN ($ids)");
     $st->execute([$owner]);
     $rows = [];
     foreach ($st->fetchAll() as $n) $rows[(int)$n['id']] = $n;
@@ -192,19 +192,41 @@ function folder_zip_entries(int $owner, array $f, ?array $roles = null): array
     foreach ($rows as $id => $n) {
         if ($n['kind'] !== 'file' || !$n['bkey'] || $n['trashed_at'] || ($roles !== null && level($roles[$id] ?? null) < level('read'))) continue;
         if (($name = $path($n)) === null) continue;
-        $entries[] = ['name' => $name, 'path' => blob_path($owner, (string)$n['bkey']), 'size' => (int)$n['size'], 'time' => $n['updated_at']];
+        $entries[] = ['name' => $name, 'path' => blob_path($owner, (string)$n['bkey']), 'size' => (int)$n['size'], 'time' => $n['modified_at'] ?? $n['updated_at']];
     }
     usort($entries, fn($a, $b) => strcmp($a['name'], $b['name']));
     return $entries;
 }
 
 /** The type of a file from its name, when the browser did not give a good one. */
+/**
+ * The date a file had on the device it came from ("last modified"), sent by the browser in milliseconds (File.lastModified):
+ * a DATETIME in UTC, or null when it is missing or not believable (before 1970 + 1 day, or in the future).
+ */
+function modified_from($v): ?string
+{
+    if (!is_numeric($v)) return null;
+    $s = (int)floor((float)$v / 1000);
+    return $s > 86400 && $s < time() + 86400 ? gmdate('Y-m-d H:i:s', $s) : null;
+}
+
+/** The RAW file of a camera, by its extension (DNG, CR2, NEF, ARW…). */
+const RAW_EXT = 'dng|cr2|cr3|crw|nef|nrw|arw|srf|sr2|raf|orf|rw2|rwl|pef|srw|3fr|iiq|x3f|erf|kdc|mrw|raw';
+function is_raw_name(string $name): bool
+{
+    return (bool)preg_match('/\.(' . RAW_EXT . ')$/i', $name);
+}
+
 function guess_mime(string $name, string $given): string
 {
     $ext = strtolower(pathinfo($name, PATHINFO_EXTENSION));
     if (isset(SAVOFFICE[$ext])) return SAVOFFICE[$ext][1];
     $map = ['txt' => 'text/plain', 'md' => 'text/markdown', 'csv' => 'text/csv', 'pdf' => 'application/pdf', 'png' => 'image/png', 'jpg' => 'image/jpeg', 'jpeg' => 'image/jpeg',
         'gif' => 'image/gif', 'webp' => 'image/webp', 'avif' => 'image/avif', 'svg' => 'image/svg+xml', 'bmp' => 'image/bmp', 'heic' => 'image/heic', 'heif' => 'image/heif', 'tif' => 'image/tiff', 'tiff' => 'image/tiff',
+        // the RAW files of cameras: pictures too (SavPhotos shows them with the JPEG they carry inside)
+        'dng' => 'image/x-adobe-dng', 'cr2' => 'image/x-canon-cr2', 'cr3' => 'image/x-canon-cr3', 'crw' => 'image/x-canon-crw', 'nef' => 'image/x-nikon-nef', 'nrw' => 'image/x-nikon-nrw', 'arw' => 'image/x-sony-arw',
+        'srf' => 'image/x-sony-srf', 'sr2' => 'image/x-sony-sr2', 'raf' => 'image/x-fuji-raf', 'orf' => 'image/x-olympus-orf', 'rw2' => 'image/x-panasonic-rw2', 'rwl' => 'image/x-leica-rwl', 'pef' => 'image/x-pentax-pef',
+        'srw' => 'image/x-samsung-srw', '3fr' => 'image/x-hasselblad-3fr', 'iiq' => 'image/x-phaseone-iiq', 'x3f' => 'image/x-sigma-x3f', 'erf' => 'image/x-epson-erf', 'kdc' => 'image/x-kodak-kdc', 'mrw' => 'image/x-minolta-mrw', 'raw' => 'image/x-raw',
         'mp4' => 'video/mp4', 'webm' => 'video/webm', 'mov' => 'video/quicktime', 'm4v' => 'video/x-m4v', '3gp' => 'video/3gpp',
         'mp3' => 'audio/mpeg', 'm4a' => 'audio/mp4', 'aac' => 'audio/aac', 'ogg' => 'audio/ogg', 'oga' => 'audio/ogg', 'opus' => 'audio/ogg', 'wav' => 'audio/wav', 'flac' => 'audio/flac', 'zip' => 'application/zip', 'docx' => 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
         'xlsx' => 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', 'pptx' => 'application/vnd.openxmlformats-officedocument.presentationml.presentation', 'odt' => 'application/vnd.oasis.opendocument.text',
@@ -441,7 +463,14 @@ function thumb_path(array $n): ?string
     $src = blob_path((int)$n['user_id'], (string)$n['bkey']);
     $out = $src . '.t.jpg';
     if (is_file($out)) return $out;
-    if (!function_exists('imagecreatefromstring') || !is_file($src) || (int)$n['size'] > 40 * 1048576) return null;
+    if (!function_exists('imagecreatefromstring') || !is_file($src)) return null;
+    // a RAW file of a camera: the JPEG it carries inside (lib/exif.php raw_preview), drawn small
+    if (is_raw_name((string)$n['name'])) {
+        require_once __DIR__ . '/exif.php';
+        $prev = raw_preview_file($n);
+        if (!$prev) return null;
+        $src = $prev;
+    } elseif ((int)$n['size'] > 40 * 1048576) return null;
     $info = @getimagesize($src);
     if (!$info || $info[0] * $info[1] > 80000000) return null; // too large to open in memory
     $im = @imagecreatefromstring((string)file_get_contents($src));
@@ -488,24 +517,20 @@ function part_small(array $n, string $part, string $data, int $w): ?array
 /** What a picture says about itself: size in pixels, when and with what it was taken, where (EXIF GPS). */
 function image_details(array $n): array
 {
+    require_once __DIR__ . '/exif.php';
     $src = blob_path((int)$n['user_id'], (string)$n['bkey']);
-    $out = [];
-    $info = @getimagesize($src);
-    if ($info) [$out['width'], $out['height']] = [(int)$info[0], (int)$info[1]];
-    if (!function_exists('exif_read_data')) return $out;
-    $x = @exif_read_data($src, null, true);
-    if (!is_array($x)) return $out;
-    $exif = ($x['EXIF'] ?? []) + ($x['IFD0'] ?? []);
-    if (!empty($exif['DateTimeOriginal']) && preg_match('/^(\d{4}):(\d\d):(\d\d) (\d\d):(\d\d)/', (string)$exif['DateTimeOriginal'], $m)) $out['taken'] = "$m[1]-$m[2]-$m[3] $m[4]:$m[5]";
-    $cam = trim(trim((string)($exif['Make'] ?? '')) . ' ' . trim((string)($exif['Model'] ?? '')));
-    if ($cam !== '') $out['camera'] = mb_substr($cam, 0, 80);
-    $g = $x['GPS'] ?? [];
-    $deg = function ($v) { if (!is_array($v) || count($v) < 3) return null; $f = function ($r) { $p = explode('/', (string)$r); return count($p) === 2 && (float)$p[1] ? (float)$p[0] / (float)$p[1] : (float)$p[0]; }; return $f($v[0]) + $f($v[1]) / 60 + $f($v[2]) / 3600; };
-    $lat = $deg($g['GPSLatitude'] ?? null); $lon = $deg($g['GPSLongitude'] ?? null);
-    if ($lat !== null && $lon !== null && ($lat || $lon)) {
-        if (($g['GPSLatitudeRef'] ?? 'N') === 'S') $lat = -$lat;
-        if (($g['GPSLongitudeRef'] ?? 'E') === 'W') $lon = -$lon;
-        $out['lat'] = round($lat, 6); $out['lon'] = round($lon, 6);
+    if (!is_file($src)) return [];
+    if (str_starts_with((string)$n['mime'], 'video/')) {
+        $out = mp4_tags($src);
+        require_once __DIR__ . '/photos.php';
+        $out += array_intersect_key(photo_mp4($src), ['width' => 1, 'height' => 1, 'duration' => 1]);
+    } else $out = is_raw_name((string)$n['name']) ? raw_details($src) : exif_details($src);
+    // the place, named without asking any other site (lib/geo/)
+    if (isset($out['lat'], $out['lon']) && ($g = geo_place((float)$out['lat'], (float)$out['lon']))) {
+        $out['place'] = $g['place'];
+        $out['region'] = $g['region'];
+        $out['country'] = $g['cc'];
+        $out['countryName'] = geo_country_names($g['cc']);
     }
     return $out;
 }

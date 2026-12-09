@@ -35,6 +35,8 @@ async function boot() {
   }
   addEventListener('hashchange', route);
   route();
+  // faces never looked at (face recognition, on unless turned off): looked at in this browser a little after the start
+  if (S.photos?.allowed) setTimeout(() => import('./faces.js').then((m) => m.kickFaces()).catch(() => {}), 5000);
   if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => {});
 }
 
@@ -60,6 +62,12 @@ async function route() {
     if (a === 'admin' && S.user.master) { const { admin } = await import('./admin.js'); return await admin(root, b || 'overview'); }
     const { library } = await import('./library.js');
     if (a === 'albums') { const { albumList } = await import('./albums.js'); x = await albumList(root); }
+    else if (a === 'people') { const { peoplePage } = await import('./people.js'); x = await peoplePage(root); }
+    else if (a === 'person' && b) x = await library(root, 'person', b);
+    else if (a === 'places') { const { placesPage } = await import('./places.js'); x = await placesPage(root, b); }
+    else if (a === 'place' && b) x = await library(root, 'place', location.hash.slice('#/place/'.length));
+    else if (a === 'area' && b) x = await library(root, 'area', b);
+    else if (a === 'duplicates') { const { dupesPage } = await import('./dupes.js'); x = await dupesPage(root); }
     else if (a === 'album' && b) x = await library(root, 'album', b);
     else if (a === 'pick' && b) x = await library(root, 'pick', b);
     else if (a === 'favorites') x = await library(root, 'fav');

@@ -81,6 +81,7 @@ function schema_statements(string $p): array
             `updated_at` DATETIME NOT NULL,
             `opened_at` DATETIME NULL,
             `created_by` INT UNSIGNED NULL,
+            `modified_at` DATETIME NULL,
             UNIQUE KEY `uq_uid` (`uid`),
             UNIQUE KEY `uq_share` (`share_token`),
             KEY `ix_parent` (`user_id`, `parent_id`, `trashed_at`),
@@ -132,6 +133,7 @@ function schema_statements(string $p): array
             `replace_id` INT UNSIGNED NULL,
             `vault_id` INT UNSIGNED NULL,
             `temp_id` INT UNSIGNED NULL,
+            `modified_at` DATETIME NULL,
             `created_at` DATETIME NOT NULL,
             `expires_at` DATETIME NOT NULL,
             KEY `ix_user` (`user_id`),
@@ -232,5 +234,8 @@ function install_schema(PDO $pdo, string $prefix): void
     // scheduled release ("embargo") of a share link: when it opens, by time or by hand, and what the link shows before then
     if (!$pdo->query("SHOW COLUMNS FROM `{$prefix}nodes` LIKE 'release_at'")->fetch()) $pdo->exec("ALTER TABLE `{$prefix}nodes` ADD COLUMN `release_at` DATETIME NULL AFTER `share_token`, ADD COLUMN `release_manual` TINYINT(1) NOT NULL DEFAULT 0 AFTER `release_at`, ADD COLUMN `released` TINYINT(1) NOT NULL DEFAULT 0 AFTER `release_manual`, ADD COLUMN `release_cfg` TEXT NULL AFTER `released`");
     if (!$pdo->query("SHOW COLUMNS FROM `{$prefix}nodes` LIKE 'release_until'")->fetch()) $pdo->exec("ALTER TABLE `{$prefix}nodes` ADD COLUMN `release_until` DATETIME NULL AFTER `release_at`");
+    // the date the file had on the device it came from (its "last modified"), kept as a property of the file
+    if (!$pdo->query("SHOW COLUMNS FROM `{$prefix}nodes` LIKE 'modified_at'")->fetch()) $pdo->exec("ALTER TABLE `{$prefix}nodes` ADD COLUMN `modified_at` DATETIME NULL AFTER `created_by`");
+    if (!$pdo->query("SHOW COLUMNS FROM `{$prefix}uploads` LIKE 'modified_at'")->fetch()) $pdo->exec("ALTER TABLE `{$prefix}uploads` ADD COLUMN `modified_at` DATETIME NULL AFTER `temp_id`");
     $pdo->prepare("INSERT INTO `{$prefix}meta` (k, v) VALUES ('schema_version', ?) ON DUPLICATE KEY UPDATE v = VALUES(v)")->execute([(string)SCHEMA_VERSION]);
 }

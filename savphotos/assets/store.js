@@ -89,6 +89,9 @@ export const fileUrl = (id, inline = false) => `${API}?r=file.get&id=${encodeURI
 export const thumbUrl = (x) => `${API}?r=photos.thumb&id=${encodeURIComponent(x.id)}&v=${encodeURIComponent(x.v || '')}`;
 /** The same for a photo of an album shared with a link. */
 export const pubThumbUrl = (tok, x) => `${API}?r=photos.pub.thumb&t=${tok}&id=${encodeURIComponent(x.id)}&v=${encodeURIComponent(x.v || '')}`;
+/** A RAW file of a camera, shown by the JPEG it carries inside. */
+export const previewUrl = (id) => `${API}?r=photos.preview&id=${encodeURIComponent(id)}`;
+export const faceUrl = (id) => `${API}?r=photos.face.crop&id=${id}`;
 export const pubFileUrl = (tok, id, inline = false) => `${API}?r=photos.pub.file&t=${tok}&id=${encodeURIComponent(id)}${inline ? '&inline=1' : ''}`;
 /**
  * How many uploaded files the page waits for before showing them (a long upload does not redraw for each one): one by
@@ -169,6 +172,7 @@ export async function uploadOne(file, folder, meta = {}, thumb = null) {
   f.append('folder', folder || '');
   f.append('name', file.name);
   f.append('mime', file.type || '');
+  if (file.lastModified) f.append('modified', String(file.lastModified)); // the date of the file on the device stays with it
   for (const [k, v] of Object.entries(meta)) if (v !== null && v !== undefined && v !== '') f.append(k, String(v));
   if (thumb) f.append('thumb', thumb, 'thumb.jpg');
   let res, d;
@@ -186,7 +190,7 @@ export async function uploadOne(file, folder, meta = {}, thumb = null) {
  * Returns the answer of the last piece ({item, used, quota}). A name already there keeps both.
  */
 export async function upload(file, folder, { onProgress, signal } = {}) {
-  const start = await api('upload.start', { name: file.name, size: file.size, mime: file.type || '', folder, conflict: 'rename' });
+  const start = await api('upload.start', { name: file.name, size: file.size, mime: file.type || '', folder, conflict: 'rename', modified: file.lastModified || null });
   if (start.done) return start;
   const id = start.upload, size = start.chunk || 4194304;
   let offset = 0, tries = 0;

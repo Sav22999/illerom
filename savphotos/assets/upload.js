@@ -14,7 +14,8 @@ import { t } from './i18n.js';
 import { S, api, toBase64, upload, uploadOne, waitLeft } from './store.js';
 
 const VIDEO = /\.(mp4|mov|m4v|3gp|webm|mkv|avi)$/i;
-const MEDIA = /\.(jpe?g|png|gif|webp|avif|bmp|heic|heif|tiff?|mp4|mov|m4v|3gp|webm|mkv|avi)$/i;
+// also the RAW of cameras (shown by the JPEG inside them; a JPEG + RAW of the same name is one photo)
+const MEDIA = /\.(jpe?g|png|gif|webp|avif|bmp|heic|heif|tiff?|mp4|mov|m4v|3gp|webm|mkv|avi|dng|cr2|cr3|crw|nef|nrw|arw|srf|sr2|raf|orf|rw2|rwl|pef|srw|3fr|iiq|x3f|erf|kdc|mrw)$/i;
 const isVideo = (f) => (f.type || '').startsWith('video/') || VIDEO.test(f.name);
 const isMedia = (f) => (/^(image|video)\//.test(f.type || '') && f.type !== 'image/svg+xml') || MEDIA.test(f.name);
 const HASH_MAX = 64 * 1048576; // larger files are recognised by name and size only (reading them whole costs too much memory)
@@ -97,6 +98,11 @@ async function run(j) {
       toast(say.filter(Boolean).join(' '), n.fail || j.others.length ? 'warning' : 'success', { duration: 8000 });
     }
     import('./library.js').then((m) => m.refreshSpace()).catch(() => {});
+    // what arrived: its faces looked at in this browser, and the copies looked for (each unless turned off in the settings)
+    if (n.done) {
+      import('./faces.js').then((m) => m.kickFaces()).catch(() => {});
+      setTimeout(() => import('./dupes.js').then((m) => m.dupesAfterUpload()).catch(() => {}), 1500);
+    }
   }
 }
 /**

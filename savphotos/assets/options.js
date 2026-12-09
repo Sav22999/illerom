@@ -2,7 +2,9 @@
  * The settings of SavPhotos, arranged as those of SavDrive (tabs on the side, rows in a card): which photos, the grid,
  * the look, the account (the one of SavDrive) and the data.
  */
-import { btn, fail, h, mobile, put, select, toast } from './ui.js';
+import { btn, confirm, fail, h, mobile, put, select, toast, toggle } from './ui.js';
+import { TYPE_KEYS } from './grid.js';
+import { FMTS, fmtName } from './library.js';
 import { getLang, setLang, t } from './i18n.js';
 import { S, API, api, driveUrl } from './store.js';
 import { brand, credit, go, prefs, setPrefs, signOut, userMenu } from './account.js';
@@ -16,8 +18,45 @@ export function settingsScreen(root, want = '') {
   const small = (label, o) => btn(label, { size: 'sm', appearance: 'outline', ...o });
 
   const photos = () => section(t('s_photos'), t('s_source_t'),
-    row(t('s_source'), p.source === 'folder' ? t('s_folder_t') : t('s_all_t'), select(null, [['all', t('s_all')], ['folder', t('s_folder')]], p.source === 'folder' ? 'folder' : 'all', (v) => save({ source: v }), { ...md, 'aria-label': t('s_source') })),
-    row(t('grid_size'), t('s_size_t'), select(null, [['s', t('size_s')], ['m', t('size_m')], ['l', t('size_l')]], p.size || 'm', (v) => save({ size: v }), { ...md, 'aria-label': t('grid_size') })));
+    row(t('s_source'), p.source !== 'all' ? t('s_folder_t') : t('s_all_t'), select(null, [['folder', t('s_folder')], ['all', t('s_all')]], p.source === 'all' ? 'all' : 'folder', (v) => save({ source: v }), { ...md, 'aria-label': t('s_source') })),
+    row(t('grid_size'), t('s_size_t'), select(null, [['s', t('size_s')], ['m', t('size_m')], ['l', t('size_l')]], p.size || 'm', (v) => save({ size: v }), { ...md, 'aria-label': t('grid_size') })),
+    row(t('file_types'), t('s_types_t'), checks(FMTS, Array.isArray(p.types) ? p.types : FMTS, fmtName, (v) => save({ types: v.length === FMTS.length ? undefined : v }), true)));
+
+  /** Checkboxes, one for each kind of file; least: at least one stays on. */
+  function checks(keys, on, name, done, least) {
+    const box = h('div.ochecks', keys.map((k) => h('sav-checkbox', { value: k, checked: on.includes(k) || null, size: 'sm' }, name(k))));
+    box.addEventListener('change', (e) => {
+      const v = [...box.querySelectorAll('sav-checkbox')].filter((c) => c.checked).map((c) => c.value || c.getAttribute('value'));
+      if (least && !v.length) { e.target.checked = true; return; }
+      done(v);
+    });
+    return box;
+  }
+
+  // the label of the kind of file at the top of each photo (JPEG, PNG, HEIC, RAW, JPEG+RAW…): for the kinds chosen, all unless changed
+  const labels = () => section(t('s_labels'), t('s_labels_t'),
+    row(t('s_labels_show'), t('s_labels_show_t'), checks(TYPE_KEYS.map((k) => k[0]), Array.isArray(p.badges) ? p.badges : TYPE_KEYS.map((k) => k[0]), (k) => TYPE_KEYS.find((x) => x[0] === k)[1] || t('t_' + k), (v) => save({ badges: v }))));
+
+  const sw = (label, on, fn) => { const x = toggle(null, on, fn); x.setAttribute('aria-label', label); return x; };
+  // the copies and the faces: both on unless turned off; the faces found go away when it is turned off
+  const smart = () => {
+    const faces = sw(t('s_faces'), p.faces !== false, async (on) => {
+      if (!on) {
+        if (!(await confirm(t('faces_off_q'), t('faces_off_qt'), t('turn_off')))) { faces.checked = true; return; }
+        await api('photos.faces.reset', {}).catch(fail);
+      }
+      await save({ faces: on });
+      if (on) import('./faces.js').then((m) => m.kickFaces()).catch(() => {});
+    });
+    return section(t('s_smart'), t('s_smart_t'),
+      row(t('s_dupes'), t('s_dupes_t'), sw(t('s_dupes'), p.dupes !== false, (on) => save({ dupes: on }))),
+      row(t('s_faces'), t('s_faces_t'), faces),
+      row(t('s_face_contacts'), t('s_face_contacts_t'), sw(t('s_face_contacts'), p.faceContacts !== false, (on) => save({ faceContacts: on }))));
+  };
+
+  // the maps: drawn here (nothing leaves SavOffice) unless OpenStreetMap is chosen, which is more detailed
+  const maps = () => section(t('s_maps'), null,
+    row(t('s_osm'), t('s_osm_t'), sw(t('s_osm'), p.osm === true, (on) => save({ osm: on }))));
 
   const look = () => {
     const theme = h('sav-theme-choice', { value: p.theme || u.prefs?.theme || 'auto', appearance: 'buttons', size: 'sm', 'aria-label': t('theme') });
@@ -33,7 +72,7 @@ export function settingsScreen(root, want = '') {
   const data = () => section(t('s_account'), null,
     row(t('export_data'), t('export_data_t'), small(t('export_data'), { icon: 'download', href: API + '?r=photos.export', download: 'savphotos-data.json' })));
 
-  const SECTIONS = [['photos', 'images', t('s_photos'), photos], ['look', 'palette', t('s_look'), look], ['account', 'user', t('s_drive'), account], ['data', 'shield', t('s_account'), data]];
+  const SECTIONS = [['photos', 'images', t('s_photos'), () => [photos(), labels(), smart(), maps()]], ['look', 'palette', t('s_look'), look], ['account', 'user', t('s_drive'), account], ['data', 'shield', t('s_account'), data]];
   const tabs = h('sav-tabs.otabs', { placement: mobile() ? null : 'start', active: SECTIONS.some((s) => s[0] === want) ? want : 'photos' }, SECTIONS.map(([k, ic, label, body]) => h('sav-tab', { name: k, label, icon: ic }, body())));
   tabs.addEventListener('sav-tab-show', (e) => history.replaceState(null, '', '#/settings/' + e.detail.name));
   put(root, h('div.home.setp', h('header.htop', brand(), h('div.spacer'), userMenu()),

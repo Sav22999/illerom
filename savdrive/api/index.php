@@ -1115,9 +1115,23 @@ switch ($r) {
             $g = $st->fetch();
             $x += ['files' => (int)$g['files'], 'folders' => max(0, (int)$g['folders']), 'innerUpdated' => iso($g['inner_at'])];
             $x['size'] = (int)$g['size'];
-        } elseif (str_starts_with((string)$n['mime'], 'image/')) $x['image'] = image_details($n);
+        } elseif (str_starts_with((string)$n['mime'], 'image/') || is_raw_name((string)$n['name']) || preg_match('#^video/(mp4|quicktime|x-m4v|3gpp)#', (string)$n['mime'])) $x['image'] = image_details($n);
+        if (!empty($n['modified_at'])) $x['modifiedOnDevice'] = iso($n['modified_at']);
         if ($n['role'] !== 'owner') unset($x['opened']);
         send_json(['ok' => true, 'info' => $x]);
+
+    case 'node.exif':
+        // ?id=: every field written in a picture (EXIF, GPS…), section by section, to look at (lib/exif.php)
+        $u = reader();
+        $n = reach_node($u, (string)($_GET['id'] ?? ''), 'read', 'file');
+        require_once __DIR__ . '/../lib/exif.php';
+        $path = $n['bkey'] ? blob_path((int)$n['user_id'], (string)$n['bkey']) : '';
+        $rows = [];
+        if ($path !== '' && is_file($path)) {
+            if (str_starts_with((string)$n['mime'], 'video/')) { require_once __DIR__ . '/../lib/photos.php'; foreach (mp4_tags($path) + photo_mp4($path) as $k => $v) if (is_scalar($v)) $rows[] = ['VIDEO', (string)$k, (string)$v]; }
+            else $rows = (is_raw_name((string)$n['name']) ? raw_exif_all($path) : exif_all($path));
+        }
+        send_json(['ok' => true, 'rows' => $rows]);
 
     case 'node.archive':
         // ?id=: what is inside an archive (ZIP, TAR, TAR.GZ, RAR), read from its index without extracting (lib/archive.php)
@@ -1305,8 +1319,9 @@ switch ($r) {
         if (user_used($owner, true) + $size - ($old ? (int)$old['size'] : 0) > $quota) send_json(['ok' => false, 'error' => 'quota', 'used' => user_used($owner), 'quota' => $quota], 413);
         if (!$old && !$temp && count_nodes($owner) >= MAX_NODES) fail('too_many', 422);
         $id = new_key();
-        db()->prepare('INSERT INTO ' . t('uploads') . ' (id, user_id, parent_id, name, mime, size, replace_id, temp_id, created_at, expires_at) VALUES (?,?,?,?,?,?,?,?,?,?)')
-            ->execute([$id, $u['id'], $parent ? $parent['id'] : null, $name, guess_mime($name, (string)($b['mime'] ?? '')), $size, $old ? $old['id'] : null, $temp ? $temp['id'] : null, now_utc(), gmdate('Y-m-d H:i:s', time() + UPLOAD_HOURS * 3600)]);
+        // modified: the date of the file on the device (File.lastModified, ms): kept as a property of the file
+        db()->prepare('INSERT INTO ' . t('uploads') . ' (id, user_id, parent_id, name, mime, size, replace_id, temp_id, modified_at, created_at, expires_at) VALUES (?,?,?,?,?,?,?,?,?,?,?)')
+            ->execute([$id, $u['id'], $parent ? $parent['id'] : null, $name, guess_mime($name, (string)($b['mime'] ?? '')), $size, $old ? $old['id'] : null, $temp ? $temp['id'] : null, modified_from($b['modified'] ?? null), now_utc(), gmdate('Y-m-d H:i:s', time() + UPLOAD_HOURS * 3600)]);
         if (@file_put_contents(storage_dir((int)$u['id']) . "/$id.part", '') === false) throw new RuntimeException('storage not writable');
         // an empty file is already complete
         if ($size === 0) $_GET['id'] = $id;
@@ -1393,16 +1408,16 @@ switch ($r) {
         if (!@rename($part, blob_path($owner, $key))) throw new RuntimeException('cannot store the file');
         // the new content of a file that is still there (and not in the trash): same id, name, folder, star and link
         if ($old) {
-            db()->prepare('UPDATE ' . t('nodes') . ' SET bkey = ?, size = ?, updated_at = ? WHERE id = ?')->execute([$key, $up['size'], now_utc(), $old['id']]);
+            db()->prepare('UPDATE ' . t('nodes') . ' SET bkey = ?, size = ?, updated_at = ?, modified_at = COALESCE(?, modified_at) WHERE id = ?')->execute([$key, $up['size'], now_utc(), $up['modified_at'] ?? null, $old['id']]);
             db()->prepare('DELETE FROM ' . t('uploads') . ' WHERE id = ?')->execute([$id]);
             db()->commit();
-            if ($old['bkey']) { @unlink(blob_path($owner, (string)$old['bkey'])); @unlink(blob_path($owner, (string)$old['bkey']) . '.t.jpg'); @unlink(blob_path($owner, (string)$old['bkey']) . '.a.json'); }
+            if ($old['bkey']) { @unlink(blob_path($owner, (string)$old['bkey'])); @unlink(blob_path($owner, (string)$old['bkey']) . '.t.jpg'); @unlink(blob_path($owner, (string)$old['bkey']) . '.a.json'); foreach (glob(blob_path($owner, (string)$old['bkey']) . '.p*') ?: [] as $x) @unlink($x); }
             send_json(['ok' => true, 'done' => true, 'replaced' => true, 'item' => out_node(node_by_uid((string)$old['uid']))] + drive_space($u));
         }
         // a file to replace that is gone meanwhile (or no longer writable) becomes a new file
         $uid = new_uid();
-        db()->prepare('INSERT INTO ' . t('nodes') . " (uid, user_id, parent_id, kind, name, mime, size, bkey, created_by, created_at, updated_at) VALUES (?,?,?,'file',?,?,?,?,?,?,?)")
-            ->execute([$uid, $owner, $pid, free_name($owner, $pid, (string)$up['name']), $up['mime'], $up['size'], $key, $u['id'], now_utc(), now_utc()]);
+        db()->prepare('INSERT INTO ' . t('nodes') . " (uid, user_id, parent_id, kind, name, mime, size, bkey, created_by, modified_at, created_at, updated_at) VALUES (?,?,?,'file',?,?,?,?,?,?,?,?)")
+            ->execute([$uid, $owner, $pid, free_name($owner, $pid, (string)$up['name']), $up['mime'], $up['size'], $key, $u['id'], $up['modified_at'] ?? null, now_utc(), now_utc()]);
         db()->prepare('DELETE FROM ' . t('uploads') . ' WHERE id = ?')->execute([$id]);
         db()->commit();
         send_json(['ok' => true, 'done' => true, 'item' => out_node(node_by_uid($uid))] + drive_space($u));
