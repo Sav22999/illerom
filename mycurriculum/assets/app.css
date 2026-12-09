@@ -1,43 +1,86 @@
 /* MyCurriculum — the app (sign-in, editor, public page chrome). The CV itself is styled by cv.css. */
 
-:root {
-    --bg: #F4F2EC;
-    --surface: #FFFFFF;
-    --surface-2: #F0EEE7;
-    --ink: #1B1F3B;
-    --soft: #646A82;
-    --line: #E2DFD6;
-    --primary: #3D52D5;
+/* Colours: SavComponents tokens (Soft style) with the palette of MyCurriculum — indigo, amber, warm paper. The names the
+   app has always used (--bg, --ink, --primary…) are the same tokens, so the controls of SavComponents and the rest of
+   the page change together, in light and in dark mode (<html class="sav-theme-auto"> follows the system). */
+:root, .sav-theme-light {
+    --sav-color-primary: #3D52D5;
+    --sav-color-on-primary: #FFFFFF;
+    --sav-color-danger: #C2412D;
+    --sav-color-success: #1F8A5B;
+    --sav-color-warning: #E8A20C;
+    --sav-color-bg: #F4F2EC;
+    --sav-color-surface: #FFFFFF;
+    --sav-color-surface-2: #F0EEE7;
+    --sav-color-input-bg: #FFFFFF;
+    --sav-color-text: #1B1F3B;
+    --sav-color-text-muted: #5E6480;
+    --sav-color-border: #E2DFD6;
+    --sav-color-border-strong: #8C8A84;
+    --sav-font: system-ui, -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+    --sav-radius-lg: 14px;
     --primary-2: #2E40B3;
     --primary-soft: #E6E9FB;
-    --on-primary: #FFFFFF;
     --accent: #FFB347;
-    --danger: #C2412D;
-    --ok: #1F8A5B;
     --shadow: 0 1px 2px rgba(27, 31, 59, .06), 0 8px 24px rgba(27, 31, 59, .08);
-    --radius: 14px;
-    --ui: system-ui, -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
-    --display: "CV Serif", Georgia, serif;
     color-scheme: light;
 }
 
+.sav-theme-dark {
+    --sav-color-primary: #7C8CF2;
+    --sav-color-on-primary: #10132A;
+    --sav-color-danger: #F07A64;
+    --sav-color-success: #5DD39E;
+    --sav-color-bg: #14161F;
+    --sav-color-surface: #1D2030;
+    --sav-color-surface-2: #262A3D;
+    --sav-color-input-bg: #171A27;
+    --sav-color-text: #ECEDF5;
+    --sav-color-text-muted: #A3A8C0;
+    --sav-color-border: #33384F;
+    --sav-color-border-strong: #6E7390;
+    --primary-2: #9AA6F5;
+    --primary-soft: #2A3060;
+    --shadow: 0 1px 2px rgba(0, 0, 0, .3), 0 8px 24px rgba(0, 0, 0, .3);
+    color-scheme: dark;
+}
+
 @media (prefers-color-scheme: dark) {
-    :root {
-        --bg: #14161F;
-        --surface: #1D2030;
-        --surface-2: #262A3D;
-        --ink: #ECEDF5;
-        --soft: #A3A8C0;
-        --line: #33384F;
-        --primary: #7C8CF2;
+    .sav-theme-auto {
+        --sav-color-primary: #7C8CF2;
+        --sav-color-on-primary: #10132A;
+        --sav-color-danger: #F07A64;
+        --sav-color-success: #5DD39E;
+        --sav-color-bg: #14161F;
+        --sav-color-surface: #1D2030;
+        --sav-color-surface-2: #262A3D;
+        --sav-color-input-bg: #171A27;
+        --sav-color-text: #ECEDF5;
+        --sav-color-text-muted: #A3A8C0;
+        --sav-color-border: #33384F;
+        --sav-color-border-strong: #6E7390;
         --primary-2: #9AA6F5;
         --primary-soft: #2A3060;
-        --on-primary: #10132A;
-        --danger: #F07A64;
-        --ok: #5DD39E;
         --shadow: 0 1px 2px rgba(0, 0, 0, .3), 0 8px 24px rgba(0, 0, 0, .3);
         color-scheme: dark;
     }
+}
+
+/* the app's own names for the same tokens */
+:root {
+    --bg: var(--sav-color-bg);
+    --surface: var(--sav-color-surface);
+    --surface-2: var(--sav-color-surface-2);
+    --ink: var(--sav-color-text);
+    --soft: var(--sav-color-text-muted);
+    --line: var(--sav-color-border);
+    --primary: var(--sav-color-primary);
+    --on-primary: var(--sav-color-on-primary);
+    --danger: var(--sav-color-danger);
+    --ok: var(--sav-color-success);
+    --radius: var(--sav-radius-lg);
+    --ui: var(--sav-font);
+    --display: "CV Serif", Georgia, serif;
 }
 
 @font-face {
@@ -144,78 +187,10 @@ img {
     padding-bottom: .12em;
 }
 
-/* ---------- Buttons and fields */
-.btn {
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    gap: 8px;
-    height: 40px;
-    padding: 0 16px;
-    border-radius: 10px;
-    border: 1px solid var(--line);
-    background: var(--surface);
-    color: var(--ink);
-    font-weight: 600;
-    font-size: 14px;
-    cursor: pointer;
-    text-decoration: none;
-    white-space: nowrap;
-    transition: background .15s, border-color .15s, transform .05s;
-}
-
-.btn:hover {
-    background: var(--surface-2);
-}
-
-.btn:active {
-    transform: translateY(1px);
-}
-
-.btn:disabled {
-    opacity: .55;
-    cursor: default;
-}
-
-.btn-primary {
-    background: var(--primary);
-    border-color: var(--primary);
-    color: var(--on-primary);
-}
-
-.btn-primary:hover {
-    background: var(--primary-2);
-    border-color: var(--primary-2);
-}
-
-.btn-ghost {
-    background: transparent;
-    border-color: transparent;
-}
-
-.btn-ghost:hover {
-    background: var(--surface-2);
-}
-
-.btn-danger {
-    color: var(--danger);
-}
-
-.btn-sm {
-    height: 32px;
-    padding: 0 10px;
-    font-size: 13px;
-    border-radius: 8px;
-}
-
-.btn-icon {
-    width: 32px;
-    height: 32px;
-    padding: 0;
-    border-radius: 8px;
-}
-
-.btn svg, .ico {
+/* ---------- Buttons and fields
+   Buttons, switches, checkboxes, selects, chips, tabs, menus and windows are SavComponents (Soft style). The text fields
+   of the CV itself stay native, because the spell check draws over them: they copy the look of sav-input (same tokens). */
+.ico {
     width: 18px;
     height: 18px;
     flex: none;
@@ -226,51 +201,70 @@ img {
     stroke-linejoin: round;
 }
 
-.btn-sm svg {
+sav-button .ico, sav-menu-item .ico {
     width: 16px;
     height: 16px;
 }
 
-.btn-block {
-    width: 100%;
+sav-button {
+    white-space: nowrap;
 }
 
 .field {
     display: flex;
     flex-direction: column;
-    gap: 5px;
+    gap: .4rem;
     min-width: 0;
 }
 
 .field > span:not(.spell-wrap) {
-    font-size: 12.5px;
-    font-weight: 600;
-    color: var(--soft);
+    font-size: var(--sav-font-size-sm);
+    font-weight: var(--sav-font-weight-semibold);
+    color: var(--ink);
     display: flex;
     align-items: center;
     gap: 8px;
     justify-content: space-between;
+    min-height: 1.3em;
 }
 
 .field small {
     color: var(--soft);
-    font-size: 12px;
+    font-size: var(--sav-font-size-sm);
+}
+
+.sav-field {
+    display: block;
+    min-width: 0;
+}
+
+.field-prefix {
+    color: var(--soft);
+    font-size: .92em;
+    margin-right: -.35rem;
 }
 
 input[type=text], input[type=email], input[type=password], input[type=url], input[type=tel], input[type=date], input:not([type]), select, textarea {
     width: 100%;
-    height: 40px;
-    padding: 0 12px;
-    border: 1px solid var(--line);
-    border-radius: 10px;
-    background: var(--surface);
+    height: var(--sav-control-md);
+    padding: 0 .8rem;
+    border: var(--sav-border-width) solid var(--sav-color-border-strong);
+    border-radius: var(--sav-radius);
+    background: var(--sav-color-input-bg);
+    color: var(--ink);
+    font-size: var(--sav-font-size-md);
+    box-shadow: inset 0 1px 2px rgb(20 24 40 / .05);
     transition: border-color .15s, box-shadow .15s;
+}
+
+input[type=text]:hover, input[type=email]:hover, input[type=url]:hover, input[type=tel]:hover, input:not([type]):hover, textarea:hover {
+    border-color: color-mix(in oklab, var(--sav-color-border-strong), var(--sav-color-text) 22%);
 }
 
 textarea {
     height: auto;
     min-height: 84px;
-    padding: 10px 12px;
+    padding: .6rem .8rem;
     resize: vertical;
     line-height: 1.45;
 }
@@ -282,7 +276,7 @@ input, select, textarea {
 input:focus, select:focus, textarea:focus {
     outline: none;
     border-color: var(--primary);
-    box-shadow: 0 0 0 3px var(--primary-soft);
+    box-shadow: 0 0 0 3px color-mix(in oklab, var(--primary) 22%, transparent), inset 0 1px 2px rgb(20 24 40 / .05);
 }
 
 input[readonly] {
@@ -290,67 +284,15 @@ input[readonly] {
     color: var(--soft);
 }
 
-.check {
-    display: flex;
-    gap: 10px;
-    align-items: flex-start;
-    font-size: 14px;
-    cursor: pointer;
+sav-checkbox, sav-switch {
+    font-size: var(--sav-font-size-sm);
 }
 
-.check input {
-    width: 18px;
-    height: 18px;
-    margin: 2px 0 0;
-    accent-color: var(--primary);
-    flex: none;
-}
-
-/* Show / hide switch */
-.switch {
-    display: inline-flex;
-    align-items: center;
-    gap: 7px;
-    font-size: 12px;
-    font-weight: 600;
+/* the show / hide switches next to the fields: small, with a quiet label */
+sav-switch.switch {
     color: var(--soft);
-    cursor: pointer;
-    user-select: none;
+    font-weight: 600;
     white-space: nowrap;
-}
-
-.switch input {
-    appearance: none;
-    width: 30px;
-    height: 18px;
-    border-radius: 99px;
-    background: var(--line);
-    position: relative;
-    margin: 0;
-    cursor: pointer;
-    transition: background .15s;
-    flex: none;
-}
-
-.switch input::after {
-    content: "";
-    position: absolute;
-    top: 2px;
-    left: 2px;
-    width: 14px;
-    height: 14px;
-    border-radius: 50%;
-    background: #fff;
-    transition: transform .15s;
-    box-shadow: 0 1px 2px rgba(0, 0, 0, .2);
-}
-
-.switch input:checked {
-    background: var(--primary);
-}
-
-.switch input:checked::after {
-    transform: translateX(12px);
 }
 
 .note {
@@ -463,12 +405,10 @@ input[readonly] {
     color: var(--soft);
 }
 
+/* the sign-in card: a sav-card (elevated) */
 .auth-card {
-    background: var(--surface);
-    border: 1px solid var(--line);
-    border-radius: 20px;
-    box-shadow: var(--shadow);
-    padding: 28px;
+    --sav-card-padding: 28px;
+    display: block;
     max-width: 440px;
     width: 100%;
     justify-self: end;
@@ -493,13 +433,8 @@ input[readonly] {
     margin: 14px 0 0;
 }
 
-.auth-switch button {
-    background: none;
-    border: 0;
-    color: var(--primary);
-    font-weight: 600;
-    cursor: pointer;
-    padding: 0;
+.auth-switch sav-button {
+    vertical-align: baseline;
 }
 
 .google-native {
@@ -522,34 +457,22 @@ input[readonly] {
     margin: 14px 0 4px;
 }
 
-.or {
-    display: flex;
-    align-items: center;
-    gap: 12px;
-    color: var(--soft);
-    font-size: 13px;
-    margin: 6px 0 12px;
-}
-
-.or::before, .or::after {
-    content: "";
-    flex: 1;
-    height: 1px;
-    background: var(--line);
+sav-divider.or {
+    --spacing: .9rem;
 }
 
 .username-field {
     display: flex;
     align-items: center;
-    border: 1px solid var(--line);
-    border-radius: 10px;
-    background: var(--surface);
+    border: var(--sav-border-width) solid var(--sav-color-border-strong);
+    border-radius: var(--sav-radius);
+    background: var(--sav-color-input-bg);
     overflow: hidden;
 }
 
 .username-field:focus-within {
     border-color: var(--primary);
-    box-shadow: 0 0 0 3px var(--primary-soft);
+    box-shadow: 0 0 0 3px color-mix(in oklab, var(--primary) 22%, transparent);
 }
 
 .username-field span {
@@ -665,25 +588,7 @@ input[readonly] {
 }
 
 .ui-lang {
-    display: inline-flex;
-    border: 1px solid var(--line);
-    border-radius: 9px;
-    overflow: hidden;
-}
-
-.ui-lang button {
-    border: 0;
-    background: transparent;
-    padding: 5px 9px;
-    font-size: 12px;
-    font-weight: 700;
-    cursor: pointer;
-    color: var(--soft);
-}
-
-.ui-lang button.on {
-    background: var(--primary);
-    color: var(--on-primary);
+    flex: none;
 }
 
 .langbar {
@@ -704,103 +609,42 @@ input[readonly] {
     margin-right: 4px;
 }
 
-.chip {
-    display: inline-flex;
-    align-items: center;
-    gap: 6px;
-    height: 32px;
-    padding: 0 12px;
-    border-radius: 99px;
-    border: 1px solid var(--line);
-    background: var(--surface);
-    cursor: pointer;
-    font-size: 13.5px;
-    font-weight: 600;
-}
-
-.chip:hover {
-    background: var(--surface-2);
-}
-
-.chip.on {
-    background: var(--primary-soft);
-    border-color: var(--primary);
-    color: var(--primary);
-}
-
-.chip-add {
-    border-style: dashed;
-    color: var(--soft);
-}
-
+/* the languages of the CV: a sav-chip-group on one line, scrolling sideways when they do not fit */
 .lang-chips {
-    display: flex;
-    gap: 8px;
-    align-items: center;
-    flex: 1;
+    display: block;
+    flex: 0 1 auto;
     min-width: 0;
     overflow-x: auto;
     scrollbar-width: none;
     padding: 2px;
 }
 
+.lang-chips::part(base) {
+    flex-wrap: nowrap;
+}
+
+/* the actions of the bar (import, temporary copy, PDF) sit on the right, after the languages and "Add a language" */
+.langbar > .chip-add + sav-button,
+.langbar > .lang-chips + sav-button:not(.chip-add) {
+    margin-left: auto;
+}
+
+sav-chip .flag {
+    margin-right: .45rem;
+    vertical-align: -2px;
+}
+
+sav-chip .chip-badge {
+    margin-left: .45rem;
+    vertical-align: 1px;
+}
+
+.lang-pick::part(base) {
+    gap: .5rem;
+}
+
 .lang-chips::-webkit-scrollbar {
     display: none;
-}
-
-.chip {
-    flex: none;
-}
-
-.chip-group {
-    display: inline-flex;
-    align-items: center;
-    flex: none;
-    border: 1px solid var(--line);
-    border-radius: 99px;
-    background: var(--surface);
-}
-
-.chip-group .chip {
-    border: 0;
-    background: none;
-}
-
-.chip-group.on {
-    background: var(--primary-soft);
-    border-color: var(--primary);
-}
-
-.chip-group.on .chip {
-    color: var(--primary);
-}
-
-.chip-group:has(.chip-x) .chip {
-    padding-right: 4px;
-}
-
-.chip-x {
-    width: 24px;
-    height: 24px;
-    margin-right: 4px;
-    border: 0;
-    border-radius: 50%;
-    background: none;
-    color: var(--soft);
-    display: grid;
-    place-items: center;
-    cursor: pointer;
-    padding: 0;
-}
-
-.chip-x:hover {
-    background: var(--surface-2);
-    color: var(--danger);
-}
-
-.chip-x svg {
-    width: 14px;
-    height: 14px;
 }
 
 .show-sm {
@@ -820,33 +664,30 @@ input[readonly] {
     min-width: 0;
 }
 
-.tabs {
+/* the three parts of the panel: segmented sav-tabs across the whole width; their panels are empty (the body is below) */
+sav-tabs.tabs {
     position: sticky;
     top: 0;
     z-index: 5;
-    display: flex;
-    gap: 4px;
+    display: block;
     padding: 10px 14px;
-    background: var(--bg);
+    background: color-mix(in srgb, var(--bg) 92%, transparent);
+    backdrop-filter: blur(8px);
     border-bottom: 1px solid var(--line);
+    --sav-tab-padding: 0;
 }
 
-.tab {
+sav-tabs.tabs::part(nav) {
+    display: flex;
+}
+
+sav-tabs.tabs::part(tab) {
     flex: 1;
-    height: 36px;
-    border: 0;
-    border-radius: 9px;
-    background: transparent;
-    font-weight: 600;
-    font-size: 14px;
-    color: var(--soft);
-    cursor: pointer;
+    justify-content: center;
 }
 
-.tab.on {
-    background: var(--surface);
-    color: var(--ink);
-    box-shadow: 0 1px 3px rgba(0, 0, 0, .08);
+sav-tabs.tabs::part(panel) {
+    display: none;
 }
 
 .panel-body {
@@ -865,16 +706,18 @@ input[readonly] {
 
 .card-head {
     display: flex;
+    flex-wrap: wrap;
     align-items: center;
     gap: 8px;
     margin-bottom: 12px;
 }
 
+/* a title keeps its words; a switch beside it goes to the next line when both do not fit */
 .card-head h3 {
     margin: 0;
     font-size: 15px;
     flex: 1;
-    min-width: 0;
+    min-width: fit-content;
 }
 
 .card-head .badge, .badge {
@@ -1161,10 +1004,6 @@ body.is-dragging {
     gap: 0;
 }
 
-.move-btns .btn:disabled {
-    opacity: .3;
-}
-
 /* Undo, redo and the activity history */
 .history-tools {
     display: inline-flex;
@@ -1172,73 +1011,45 @@ body.is-dragging {
     align-items: center;
 }
 
-.history-tools .btn:disabled {
-    opacity: .35;
-}
-
 .history-menu {
-    width: min(360px, calc(100vw - 24px));
-    right: auto;
-    left: 50%;
-    transform: translateX(-50%);
-    padding: 6px;
+    --min-width: 320px;
+    --max-height: min(60vh, 460px);
 }
 
-.history-menu .menu-info {
-    line-height: 1.45;
+.history-menu sav-menu-label b {
+    display: block;
+    color: var(--ink);
 }
 
-.history-list {
-    list-style: none;
-    margin: 0;
-    padding: 0;
-    max-height: min(60vh, 420px);
-    overflow: auto;
+.history-hint {
+    display: block;
+    font-weight: 400;
+    text-transform: none;
+    letter-spacing: 0;
+    line-height: 1.4;
 }
 
-.history-list button {
-    display: grid !important;
-    grid-template-columns: auto 1fr auto;
-    gap: 10px;
-    align-items: baseline;
-}
-
-.history-list time {
-    font-size: 11.5px;
+.history-menu sav-menu-item time {
     color: var(--soft);
+    font-size: 12px;
     font-variant-numeric: tabular-nums;
 }
 
-.history-list span {
-    min-width: 0;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-}
-
-.history-list em {
+.history-menu sav-menu-item em {
     font-style: normal;
-    font-size: 11px;
+    font-size: 11.5px;
     font-weight: 700;
     color: var(--primary);
 }
 
-.history-list .now button {
-    background: var(--primary-soft);
-}
-
-.history-list .ahead button {
-    opacity: .5;
+.history-menu sav-menu-item.ahead {
+    opacity: .55;
 }
 
 .add-sec {
     display: grid;
     grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: 8px;
-}
-
-.add-sec .btn {
-    justify-content: flex-start;
 }
 
 .tpl-grid {
@@ -1372,27 +1183,6 @@ body.is-dragging {
     max-width: 100%;
 }
 
-.seg {
-    display: inline-flex;
-    border: 1px solid var(--line);
-    border-radius: 10px;
-    overflow: hidden;
-}
-
-.seg button {
-    border: 0;
-    background: var(--surface);
-    padding: 8px 14px;
-    cursor: pointer;
-    font-weight: 600;
-    font-size: 13.5px;
-}
-
-.seg button.on {
-    background: var(--primary);
-    color: var(--on-primary);
-}
-
 .share-url {
     display: flex;
     align-items: center;
@@ -1461,10 +1251,6 @@ body.is-dragging {
     display: flex;
     flex-direction: column;
     gap: 6px;
-}
-
-.pdf-list .btn {
-    justify-content: flex-start;
 }
 
 /* Preview */
@@ -1660,127 +1446,8 @@ body.is-dragging {
 }
 
 /* Menus, modals and toasts */
-.menu-wrap {
-    position: relative;
-}
-
-.menu {
-    position: absolute;
-    right: 0;
-    top: calc(100% + 6px);
-    min-width: 220px;
-    background: var(--surface);
-    border: 1px solid var(--line);
-    border-radius: 12px;
-    box-shadow: var(--shadow);
-    padding: 6px;
-    z-index: 40;
-}
-
-.menu button, .menu a {
-    display: flex;
-    width: 100%;
-    align-items: center;
-    gap: 10px;
-    padding: 9px 10px;
-    border: 0;
-    background: none;
-    border-radius: 8px;
-    cursor: pointer;
-    text-align: left;
-    font-size: 14px;
-    color: var(--ink);
-    text-decoration: none;
-}
-
-.menu button:hover, .menu a:hover {
-    background: var(--surface-2);
-}
-
-.menu .menu-info {
-    padding: 8px 10px;
-    font-size: 12.5px;
-    color: var(--soft);
-    border-bottom: 1px solid var(--line);
-    margin-bottom: 4px;
-    word-break: break-all;
-}
-
-.modal-back {
-    position: fixed;
-    inset: 0;
-    background: rgba(15, 17, 32, .45);
-    display: grid;
-    place-items: center;
-    padding: 16px;
-    z-index: 100;
-    animation: fade .15s;
-}
-
-.modal {
-    background: var(--surface);
-    border-radius: 18px;
-    box-shadow: var(--shadow);
-    width: 100%;
-    max-width: 460px;
-    max-height: calc(100vh - 32px);
-    overflow: auto;
-    padding: 22px;
-}
-
-.modal h2 {
-    margin: 0 0 10px;
-    font-size: 19px;
-}
-
-.modal-actions {
-    display: flex;
-    justify-content: flex-end;
-    gap: 8px;
-    margin-top: 18px;
-    flex-wrap: wrap;
-}
-
-.toasts {
-    position: fixed;
-    bottom: 18px;
-    left: 50%;
-    transform: translateX(-50%);
-    display: flex;
-    flex-direction: column;
-    gap: 8px;
-    z-index: 200;
-    width: min(520px, calc(100vw - 32px));
-}
-
-.toast {
-    background: var(--ink);
-    color: var(--bg);
-    border-radius: 12px;
-    padding: 12px 14px;
-    font-size: 14px;
-    display: flex;
-    gap: 12px;
-    align-items: center;
-    box-shadow: var(--shadow);
-    animation: up .2s;
-}
-
-.toast span {
-    flex: 1;
-}
-
-.toast button {
-    background: none;
-    border: 0;
-    color: var(--accent);
-    font-weight: 700;
-    cursor: pointer;
-}
-
-.toast.bad {
-    background: var(--danger);
-    color: #fff;
+sav-dialog.modal {
+    --width: 30rem;
 }
 
 .spinner {
@@ -1849,24 +1516,6 @@ body.is-dragging {
     font-weight: 600;
 }
 
-.lang-menu {
-    position: relative;
-}
-
-.lang-btn {
-    display: inline-flex;
-    align-items: center;
-    gap: 8px;
-    height: 40px;
-    padding: 0 12px 0 10px;
-    border: 1px solid var(--line);
-    border-radius: 10px;
-    background: var(--surface);
-    cursor: pointer;
-    font-weight: 600;
-    font-size: 14px;
-}
-
 .flag-globe {
     display: inline-grid;
     place-items: center;
@@ -1876,8 +1525,8 @@ body.is-dragging {
 }
 
 .flag-globe svg {
-    width: 13px;
-    height: 13px;
+    width: 11px;
+    height: 11px;
 }
 
 .flag {
@@ -1891,59 +1540,25 @@ body.is-dragging {
     vertical-align: middle;
 }
 
-.lang-btn .chev {
+/* the language menu of the public page (sav-dropdown) */
+.lang-btn .flag {
+    margin-right: .45rem;
+}
+
+.lang-menu sav-menu-item .tick .ico {
     width: 16px;
     height: 16px;
-    transition: transform .15s;
-}
-
-.lang-btn[aria-expanded=true] .chev {
-    transform: rotate(180deg);
-}
-
-.lang-list {
-    position: absolute;
-    right: 0;
-    top: calc(100% + 6px);
-    min-width: 200px;
-    list-style: none;
-    margin: 0;
-    padding: 6px;
-    background: var(--surface);
-    border: 1px solid var(--line);
-    border-radius: 12px;
-    box-shadow: var(--shadow);
-    z-index: 30;
-}
-
-.lang-list li {
-    display: flex;
-    align-items: center;
-    gap: 10px;
-    padding: 9px 10px;
-    border-radius: 8px;
-    cursor: pointer;
-    font-size: 14px;
-}
-
-.lang-list li:hover, .lang-list li.active {
-    background: var(--surface-2);
-}
-
-.lang-list li[aria-selected=true] {
     color: var(--primary);
+}
+
+.lang-menu sav-menu-item[aria-current] {
     font-weight: 700;
 }
 
-.lang-list .tick {
-    margin-left: auto;
-    width: 16px;
-    height: 16px;
-    visibility: hidden;
-}
-
-.lang-list li[aria-selected=true] .tick {
-    visibility: visible;
+/* the globe of a language without a flag: centred in its 20×15 box (.flag, after it, would make it inline-block) */
+.flag.flag-globe {
+    display: inline-grid;
+    place-items: center;
 }
 
 .pub-empty {
@@ -2071,19 +1686,6 @@ body.is-dragging {
 
     .lang-row > :nth-child(4) {
         grid-area: 2 / 3;
-    }
-
-    .history-tools .btn-icon {
-        width: 30px;
-    }
-
-    .history-menu {
-        position: fixed;
-        top: 56px;
-        left: 12px;
-        right: 12px;
-        width: auto;
-        transform: none;
     }
 
     /* section header: drag + title on the first line, the buttons on the second */
@@ -2281,41 +1883,7 @@ body.is-dragging {
     gap: 6px;
 }
 
-.sync-actions .btn-sm {
-    height: 32px;
-}
-
 /* two or three choices side by side (English spelling), like the language switch of the top bar */
-.seg {
-    display: inline-flex;
-    height: 32px;
-    padding: 2px;
-    gap: 2px;
-    border: 1px solid var(--line);
-    border-radius: 10px;
-    background: var(--surface);
-}
-
-.seg button {
-    border: 0;
-    border-radius: 7px;
-    background: transparent;
-    padding: 0 10px;
-    font-size: 12.5px;
-    font-weight: 600;
-    color: var(--soft);
-    cursor: pointer;
-}
-
-.seg button:hover {
-    color: var(--ink);
-}
-
-.seg button.on {
-    background: var(--primary-soft);
-    color: var(--primary);
-}
-
 .sync-row.is-outdated {
     background: color-mix(in srgb, var(--accent) 18%, var(--surface));
 }
@@ -2385,19 +1953,6 @@ body.is-dragging {
     display: flex;
     flex-wrap: wrap;
     gap: 5px;
-}
-
-.btn-xs {
-    height: 28px;
-    padding: 0 9px;
-    border-radius: 8px;
-    font-size: 12px;
-    gap: 5px;
-}
-
-.btn-xs .ico {
-    width: 14px;
-    height: 14px;
 }
 
 .sync-orig {
@@ -2530,11 +2085,8 @@ body.is-dragging {
     padding-top: 8px;
 }
 
-.spell-actions .btn {
+.spell-actions sav-button {
     flex: 1;
-    height: 34px;
-    padding: 0 8px;
-    font-size: 12.5px;
 }
 
 .dict-list {
@@ -2610,10 +2162,6 @@ body.is-dragging {
     white-space: nowrap;
 }
 
-.draft-bar .btn {
-    height: 32px;
-}
-
 .in-draft .langbar {
     background: color-mix(in srgb, var(--accent) 8%, var(--surface));
 }
@@ -2651,10 +2199,6 @@ body.is-dragging {
         flex: 1 1 100%;
     }
 
-    .langbar > .btn:first-of-type {
-        margin-left: auto;
-    }
-
     .draft-bar {
         padding: 6px 12px;
         gap: 8px;
@@ -2671,4 +2215,10 @@ body.is-dragging {
     .sync-actions .btn-sm {
         flex: 1 1 auto;
     }
+}
+
+/* the address of the account, at the top of its menu: as written, not in capitals */
+.account-menu sav-menu-label {
+    text-transform: none;
+    letter-spacing: 0;
 }

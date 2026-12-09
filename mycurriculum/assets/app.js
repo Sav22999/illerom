@@ -70,11 +70,24 @@ const BASE = new URL('./', location.href).href.replace(/[?#].*$/, '');
 
 // ---------------------------------------------------------------- tiny DOM helpers
 
-/** h('div.a.b#id', {attrs}, ...children) */
+/**
+ * h('div.a.b#id', {attrs}, ...children)
+ * A 'button.btn…' is a <sav-button> (SavComponents, Soft style): .btn-primary is the solid indigo one, .btn-danger the red
+ * one, .btn-ghost has no border, the others are outlined; .btn-sm, .btn-icon (square) and .btn-block set its size.
+ */
 function h(tag, attrs, ...kids) {
-    const [, name, rest] = tag.match(/^([a-z0-9]+)(.*)$/i);
-    const el = document.createElement(name);
+    const [, name, rest] = tag.match(/^([a-z0-9-]+)(.*)$/i);
+    const classes = (rest.match(/\.[^.#]+/g) || []).map((c) => c.slice(1));
+    const el = document.createElement(name === 'button' && classes.includes('btn') ? 'sav-button' : name);
     for (const part of rest.match(/[.#][^.#]+/g) || []) part[0] === '.' ? el.classList.add(part.slice(1)) : (el.id = part.slice(1));
+    if (el.localName === 'sav-button') {
+        const has = (c) => classes.includes(c);
+        el.setAttribute('variant', has('btn-primary') ? 'primary' : has('btn-danger') ? 'danger' : 'neutral');
+        el.setAttribute('appearance', has('btn-primary') || has('btn-danger') ? 'solid' : has('btn-ghost') ? 'ghost' : 'outline');
+        el.setAttribute('size', has('btn-sm') || has('btn-xs') || has('btn-icon') ? 'sm' : 'md');
+        if (has('btn-icon')) el.setAttribute('square', '');
+        if (has('btn-block')) el.setAttribute('block', '');
+    }
     if (attrs && (typeof attrs !== 'object' || attrs instanceof Node || Array.isArray(attrs))) {
         kids.unshift(attrs);
         attrs = null;
@@ -88,7 +101,96 @@ function h(tag, attrs, ...kids) {
         else el.setAttribute(k, v === true ? '' : v);
     }
     for (const kid of kids.flat(Infinity)) if (kid !== null && kid !== undefined && kid !== false) el.append(kid instanceof Node ? kid : String(kid));
-    return el;
+    if (el.localName === 'sav-button' && el.hasAttribute('aria-label') && !el.hasAttribute('label')) el.setAttribute('label', el.getAttribute('aria-label'));
+    return ((name === 'label' || (name === 'div' && classes.includes('field'))) && savify(el, classes)) || el;
+}
+
+/**
+ * The fields of forms and windows become SavComponents: label.field with an input → sav-input (its span is the label,
+ * its small the help), a select in a .field → sav-select, label.switch → sav-switch, label.check → sav-checkbox.
+ * The native element the code already holds stays as a proxy: its value / checked read and write the component, and the
+ * component's input and change events reach the listeners on it, so the code around it does not change.
+ * The text fields of the CV itself stay native (div.field from textField): the spell check draws over them.
+ */
+function savify(el, classes) {
+    const proxy = (native, ctrl, prop, events) => {
+        Object.defineProperty(native, prop, {get: () => ctrl[prop], set: (v) => (ctrl[prop] = v), configurable: true});
+        native.focus = (o) => ctrl.focus(o);
+        for (const ev of events) ctrl.addEventListener(ev, (e) => {
+            if (e.target === ctrl) native.dispatchEvent(new Event(ev));
+        });
+    };
+    const copy = (from, to, names) => {
+        for (const a of names) if (from.hasAttribute(a)) to.setAttribute(a, from.getAttribute(a));
+    };
+    const box = [...el.children];
+    if (classes.includes('switch') || classes.includes('check')) {
+        const input = box.find((k) => k.localName === 'input' && k.type === 'checkbox');
+        if (!input) return;
+        const ctrl = document.createElement(classes.includes('switch') ? 'sav-switch' : 'sav-checkbox');
+        copy(input, ctrl, ['name', 'required', 'aria-label', 'disabled']);
+        if (classes.includes('switch')) ctrl.setAttribute('size', 'sm');
+        ctrl.checked = input.checked;
+        if (input.checked) ctrl.setAttribute('checked', '');
+        for (const a of ['title', 'style']) if (el.hasAttribute(a)) ctrl.setAttribute(a, el.getAttribute(a));
+        ctrl.className = el.className;
+        input.remove();
+        ctrl.append(...el.childNodes);
+        proxy(input, ctrl, 'checked', ['change']);
+        return ctrl;
+    }
+    if (!classes.includes('field')) return;
+    const label = box.find((k) => k.localName === 'span' && !k.classList.contains('spell-wrap'));
+    const help = box.find((k) => k.localName === 'small');
+    // the address of the public CV: the fixed part before the name, inside the field
+    const prefix = (el.localName === 'label' && box.find((k) => k.classList?.contains('username-field'))) || null;
+    if (prefix?.querySelector('input')) return savifyPrefixed(el, prefix, prefix.querySelector('span'), prefix.querySelector('input'), label, help, copy, proxy);
+    const sel = box.find((k) => k.localName === 'select');
+    const input = !sel && el.localName === 'label' && box.find((k) => k.localName === 'input' && !['checkbox', 'radio', 'file', 'color', 'hidden'].includes(k.type));
+    const native = sel || input;
+    if (!native) return;
+    const ctrl = document.createElement(sel ? 'sav-select' : 'sav-input');
+    copy(native, ctrl, ['name', 'required', 'type', 'placeholder', 'maxlength', 'minlength', 'pattern', 'autocomplete', 'spellcheck', 'aria-label', 'disabled', 'list', 'autocapitalize']);
+    if (label) ctrl.setAttribute('label', label.textContent);
+    if (help) ctrl.setAttribute('help', help.textContent);
+    if (sel) {
+        ctrl.append(...native.children);
+        ctrl.setAttribute('value', native.value || ctrl.querySelector('option[selected]')?.value || ctrl.querySelector('option')?.value || '');
+        ctrl.setAttribute('sheet-on-mobile', '');
+    } else ctrl.setAttribute('value', native.value);
+    native.replaceWith(ctrl);
+    label?.remove();
+    help?.remove();
+    proxy(native, ctrl, 'value', sel ? ['change'] : ['input', 'change']);
+    return asDiv(el);
+}
+
+/** A <label> around a SavComponent becomes a <div>: the component has its own label inside. */
+function asDiv(el) {
+    if (el.localName !== 'label') {
+        el.classList.add('sav-field');
+        return el;
+    }
+    const div = document.createElement('div');
+    for (const a of el.attributes) div.setAttribute(a.name, a.value);
+    div.classList.add('sav-field');
+    div.append(...el.childNodes);
+    return div;
+}
+
+/** label.field with the "?user=" part before the name: a sav-input with that part as its prefix. */
+function savifyPrefixed(el, prefix, fixed, input, label, help, copy, proxy) {
+    const ctrl = document.createElement('sav-input');
+    copy(input, ctrl, ['name', 'required', 'maxlength', 'minlength', 'pattern', 'autocomplete', 'spellcheck', 'aria-label', 'autocapitalize']);
+    if (label) ctrl.setAttribute('label', label.textContent);
+    if (help) ctrl.setAttribute('help', help.textContent);
+    ctrl.setAttribute('value', input.value);
+    if (fixed) ctrl.append(h('span.field-prefix', {slot: 'prefix'}, fixed.textContent));
+    prefix.replaceWith(ctrl);
+    label?.remove();
+    help?.remove();
+    proxy(input, ctrl, 'value', ['input', 'change']);
+    return asDiv(el);
 }
 
 /** Like parent.append(), but skips false, null and undefined (DOM append would write them as text). */
@@ -165,15 +267,14 @@ function flag(l) {
 
 /** A row of language buttons with flags (a <select> cannot show images). */
 function langPicker(langs, selected, onPick, label = (l) => [flag(l), langLabel(S.cv, l)]) {
-    const box = h('div.lang-pick', {role: 'radiogroup'});
-    const draw = () => put(box, langs.map((l) => h('button.chip' + (l === selected ? '.on' : ''), {
-        type: 'button', role: 'radio', 'aria-checked': l === selected ? 'true' : 'false', onclick: () => {
-            selected = l;
-            draw();
-            onPick(l);
-        }
-    }, label(l))));
-    draw();
+    const box = h('sav-chip-group.lang-pick', {required: true, value: selected}, langs.map((l) => h('sav-chip', {value: l, selected: l === selected}, label(l))));
+    box.addEventListener('change', (e) => {
+        if (e.target !== box) return;
+        // one choice always stays selected (sav-chip-group lets a second press on it switch it off, also with required)
+        if (!box.value) return (box.value = selected);
+        selected = box.value;
+        onPick(selected);
+    });
     return box;
 }
 
@@ -253,38 +354,41 @@ function errText(e) {
 
 // ---------------------------------------------------------------- toasts and modals
 
+/** A short message in a corner (Sav.toast); with an action, a button in it (e.g. Undo). */
 function toast(text, {bad = false, action = null, ms = 4500} = {}) {
-    let box = document.querySelector('.toasts');
-    if (!box) document.body.append(box = h('div.toasts', {'aria-live': 'polite'}));
-    const el = h('div.toast' + (bad ? '.bad' : ''), h('span', text), action && h('button', {
-        type: 'button', onclick: () => {
+    const el = window.Sav.toast(text, {variant: bad ? 'danger' : 'neutral', placement: 'bottom-center', duration: action ? Math.max(ms, 9000) : ms});
+    if (action && el) el.append(h('sav-button', {
+        size: 'sm', appearance: 'soft', variant: bad ? 'danger' : 'primary', class: 'toast-action', onclick: () => {
             action.run();
             el.remove();
         }
     }, action.label));
-    box.append(el);
-    setTimeout(() => el.remove(), action ? Math.max(ms, 9000) : ms);
+    return el;
 }
 
+/**
+ * A window (sav-dialog; a sheet from the bottom on phones). actions: [{label, primary, danger, submit, form, run(close)}];
+ * a submit action sends the form with that id. Returns close().
+ */
 function modal(title, body, actions = [], onClose = null) {
-    const back = h('div.modal-back', {role: 'dialog', 'aria-modal': 'true', 'aria-label': title});
-    const close = () => {
-        if (!back.isConnected) return;
-        back.remove();
-        document.removeEventListener('keydown', onKey);
+    const dlg = h('sav-dialog.modal', {label: title, 'sheet-on-mobile': true}, body);
+    const close = () => dlg.open && dlg.hide();
+    for (const a of actions) dlg.append(h('sav-button', {
+        slot: 'footer',
+        variant: a.danger ? 'danger' : a.primary ? 'primary' : 'neutral',
+        appearance: a.primary || a.danger ? 'solid' : 'ghost',
+        onclick: () => (a.submit ? document.getElementById(a.form)?.requestSubmit() : a.run ? a.run(close) : close())
+    }, a.label));
+    dlg.addEventListener('sav-after-hide', (e) => {
+        if (e.target !== dlg) return;
+        dlg.remove();
         onClose?.();
-    };
-    const onKey = (e) => e.key === 'Escape' && close();
-    document.addEventListener('keydown', onKey);
-    back.addEventListener('mousedown', (e) => e.target === back && close());
-    const box = h('div.modal', h('h2', title), body, actions.length ? h('div.modal-actions', actions.map((a) => h('button.btn' + (a.primary ? '.btn-primary' : '') + (a.danger ? '.btn-danger' : ''), {
-        type: a.submit ? 'submit' : 'button',
-        form: a.form,
-        onclick: a.submit ? undefined : () => (a.run ? a.run(close) : close())
-    }, a.label))) : null);
-    back.append(box);
-    document.body.append(back);
-    setTimeout(() => box.querySelector('input:not([type=checkbox]), select, textarea, button.btn-primary')?.focus(), 30);
+    });
+    document.body.append(dlg);
+    requestAnimationFrame(() => {
+        dlg.show();
+        setTimeout(() => body.querySelector?.('sav-input, input:not([type=checkbox]):not([type=file]), sav-select, select, textarea')?.focus(), 60);
+    });
     return close;
 }
 
@@ -385,11 +489,9 @@ function route() {
 }
 
 function langSwitch(onChange) {
-    return h('div.ui-lang', {
-        role: 'group',
-        'aria-label': 'Language'
-    }, UI_LANGS.map((l) => h('button' + (l === getLang() ? '.on' : ''), {
-        type: 'button', 'aria-pressed': l === getLang() ? 'true' : 'false', onclick: () => {
+    return h('sav-button-group.ui-lang', {label: 'Language'}, UI_LANGS.map((l) => h('sav-button', {
+        size: 'sm', variant: l === getLang() ? 'primary' : 'neutral', appearance: l === getLang() ? 'soft' : 'outline',
+        'aria-pressed': l === getLang() ? 'true' : 'false', onclick: () => {
             setLang(l);
             onChange();
         }
@@ -430,7 +532,7 @@ function authCard(mode) {
     const google = h('div.google-slot');
     const sav = window.Identity ? Identity.button(S.config.savAccount) : null;
     const msg = h('p.msg', {role: 'alert'});
-    const card = h('div.auth-card');
+    const card = h('sav-card.auth-card', {appearance: 'elevated'});
     let form;
     if (mode === 'signin') {
         form = h('form', {
@@ -525,10 +627,10 @@ function authCard(mode) {
     put(card,
         h('h2', mode === 'signin' ? t('signin') : t('signup')),
         h('p.note', t('tagline')),
-        S.config.googleClientId ? google : null, sav, S.config.googleClientId || sav ? h('div.or', t('or')) : h('div', {style: 'height:14px'}),
+        S.config.googleClientId ? google : null, sav, S.config.googleClientId || sav ? h('sav-divider.or', t('or')) : h('div', {style: 'height:14px'}),
         form,
-        h('p.auth-switch', mode === 'signin' ? t('no_account') : t('have_account'), ' ', h('button', {
-            type: 'button',
+        h('p.auth-switch', mode === 'signin' ? t('no_account') : t('have_account'), ' ', h('sav-button', {
+            appearance: 'link', size: 'sm',
             onclick: () => landing(mode === 'signin' ? 'signup' : 'signin')
         }, mode === 'signin' ? t('signup') : t('signin'))));
     if (S.config.googleClientId) mountGoogle(google);
@@ -540,13 +642,7 @@ function slugify(s) {
 }
 
 function busy(form, on) {
-    for (const b of form.querySelectorAll('button[type=submit]')) {
-        b.disabled = on;
-        if (on) {
-            b.dataset.label = b.textContent;
-            b.replaceChildren(h('span.spinner'));
-        } else if (b.dataset.label) b.textContent = b.dataset.label;
-    }
+    for (const b of form.querySelectorAll('[type=submit]')) b.loading = on;
 }
 
 const G_LOGO = '<svg viewBox="0 0 48 48" width="20" height="20" aria-hidden="true"><path fill="#EA4335" d="M24 9.5c3.5 0 6.6 1.2 9.1 3.6l6.8-6.8C35.8 2.4 30.3 0 24 0 14.6 0 6.6 5.4 2.6 13.3l7.9 6.1C12.4 13.7 17.7 9.5 24 9.5z"/><path fill="#4285F4" d="M46.1 24.5c0-1.6-.1-3.1-.4-4.5H24v9h12.4c-.5 2.9-2.2 5.3-4.6 6.9l7.4 5.8c4.3-4 6.9-9.9 6.9-17.2z"/><path fill="#FBBC05" d="M10.5 28.6c-.5-1.4-.8-2.9-.8-4.6s.3-3.2.8-4.6l-7.9-6.1C1 16.6 0 20.2 0 24s1 7.4 2.6 10.7l7.9-6.1z"/><path fill="#34A853" d="M24 48c6.5 0 11.9-2.1 15.9-5.8l-7.4-5.8c-2.1 1.4-4.8 2.3-8.5 2.3-6.3 0-11.6-4.2-13.5-10l-7.9 6.1C6.6 42.6 14.6 48 24 48z"/></svg>';
@@ -877,33 +973,23 @@ function drawEditor() {
 }
 
 function accountMenu() {
-    const wrap = h('div.menu-wrap');
-    const btn = h('button.btn.btn-sm', {
-        type: 'button', 'aria-haspopup': 'true', 'aria-expanded': 'false', onclick: (e) => {
-            e.stopPropagation();
-            const open = wrap.querySelector('.menu');
-            if (open) return closeMenu();
-            btn.setAttribute('aria-expanded', 'true');
-            wrap.append(h('div.menu', {role: 'menu'},
-                h('div.menu-info', S.user.email),
-                h('button', {
-                    type: 'button', role: 'menuitem', onclick: () => {
-                        closeMenu();
-                        S.tab = 'share';
-                        drawPanel();
-                        if (S.preview && matchMedia('(max-width: 960px)').matches) setPreview(false);
-                    }
-                }, svg('user'), t('account')),
-                h('button', {type: 'button', role: 'menuitem', onclick: logout}, svg('logout'), t('logout'))));
-            setTimeout(() => document.addEventListener('click', closeMenu, {once: true}));
-        }
-    }, svg('user'), h('span.hide-sm', S.user.name.split(' ')[0]));
-    const closeMenu = () => {
-        wrap.querySelector('.menu')?.remove();
-        btn.setAttribute('aria-expanded', 'false');
+    const icon = (n) => {
+        const i = svg(n);
+        i.setAttribute('slot', 'prefix');
+        return i;
     };
-    wrap.append(btn);
-    return wrap;
+    const dd = h('sav-dropdown.account-menu', {placement: 'bottom-end', label: S.user.email, 'sheet-on-mobile': true},
+        h('sav-button', {slot: 'trigger', size: 'sm', variant: 'neutral', appearance: 'outline', caret: true, label: t('account')}, svg('user'), h('span.hide-sm', S.user.name.split(' ')[0])),
+        h('sav-menu-label', S.user.email),
+        h('sav-menu-item', {value: 'account'}, icon('user'), t('account')),
+        h('sav-menu-item', {value: 'logout'}, icon('logout'), t('logout')));
+    dd.addEventListener('sav-select', (e) => {
+        if (e.detail.value === 'logout') return logout();
+        S.tab = 'share';
+        drawPanel();
+        if (S.preview && matchMedia('(max-width: 960px)').matches) setPreview(false);
+    });
+    return dd;
 }
 
 function drawLangbar() {
@@ -911,29 +997,13 @@ function drawLangbar() {
     put(R.langbar,
         h('span.langbar-label.hide-sm', t('cv_lang')),
         // each language: a button that opens it and, when the CV has more than one, a small × that removes it
-        h('div.lang-chips', langs.map((l) => h('span.chip-group' + (l === S.lang ? '.on' : ''),
-                h('button.chip', {
-                    type: 'button', 'aria-pressed': l === S.lang ? 'true' : 'false', onclick: () => {
-                        S.lang = l;
-                        endBurst();
-                        drawLangbar();
-                        drawPanel();
-                        drawPreview();
-                        redrawSpell();
-                    }
-                }, flag(l), langLabel(S.cv, l), langBadge(l)),
-                langs.length > 1 && h('button.chip-x', {
-                    type: 'button',
-                    title: t('remove_lang') + ' (' + langLabel(S.cv, l) + ')',
-                    'aria-label': t('remove_lang') + ' (' + langLabel(S.cv, l) + ')',
-                    onclick: () => removeLanguage(l)
-                }, svg('x')))),
-            langs.length < CV_LANGS.length && h('button.chip.chip-add', {
-                type: 'button',
-                onclick: addLanguage,
-                title: t('add_lang'),
-                'aria-label': t('add_lang')
-            }, svg('plus'), h('span.hide-sm', t('add_lang')))),
+        langChips(langs),
+        langs.length < CV_LANGS.length && h('button.btn.btn-sm.btn-ghost.chip-add', {
+            type: 'button',
+            onclick: addLanguage,
+            title: t('add_lang'),
+            'aria-label': t('add_lang')
+        }, svg('plus'), h('span.hide-sm', t('add_lang'))),
         h('button.btn.btn-sm', {
             type: 'button',
             onclick: importDialog,
@@ -951,6 +1021,32 @@ function drawLangbar() {
             onclick: () => makePdf(S.lang),
             'aria-label': t('pdf')
         }, svg('download'), h('span.hide-sm', t('pdf')), h('span.show-sm', 'PDF')));
+}
+
+/** The languages of the CV: one chip each (the open one is selected), with a × to remove it when there are more. */
+function langChips(langs) {
+    const group = h('sav-chip-group.lang-chips', {required: true, value: S.lang}, langs.map((l) => {
+        const name = langLabel(S.cv, l);
+        const chip = h('sav-chip', {value: l, selected: l === S.lang, removable: langs.length > 1, 'remove-label': t('remove_lang') + ' (' + name + ')'}, flag(l), name, langBadge(l));
+        chip.addEventListener('sav-remove', (e) => {
+            e.preventDefault();
+            removeLanguage(l);
+        });
+        return chip;
+    }));
+    group.addEventListener('change', (e) => {
+        if (e.target !== group) return;
+        // the open language stays selected: a second press on it does not switch it off
+        if (!group.value) return (group.value = S.lang);
+        if (group.value === S.lang) return;
+        S.lang = group.value;
+        endBurst();
+        drawLangbar();
+        drawPanel();
+        drawPreview();
+        redrawSpell();
+    });
+    return group;
 }
 
 function addLanguage() {
@@ -1365,17 +1461,23 @@ function spellRow() {
         drawSpellStatus();
     });
     // English spelling: two buttons like the language switch at the top (a native select looks out of place here)
-    const en = S.lang.startsWith('en') && !/^en-(gb|us)$/.test(S.lang) && h('div.seg', {role: 'group', 'aria-label': t('sp_en_variant'), title: t('sp_en_variant')},
-        [['en-gb', t('sp_en_gb')], ['en-us', t('sp_en_us')]].map(([v, label]) => h('button' + (dictCode('en') === v ? '.on' : ''), {
-            type: 'button', 'aria-pressed': dictCode('en') === v ? 'true' : 'false', onclick: (e) => {
-                localStorage.setItem('mc_en_variant', v);
-                e.currentTarget.parentElement.querySelectorAll('button').forEach((b) => {
-                    b.classList.toggle('on', b === e.currentTarget);
-                    b.setAttribute('aria-pressed', b === e.currentTarget ? 'true' : 'false');
-                });
-                redrawSpell();
-            }
-        }, label)));
+    const en = S.lang.startsWith('en') && !/^en-(gb|us)$/.test(S.lang) && h('sav-button-group.seg', {label: t('sp_en_variant'), title: t('sp_en_variant')},
+        [['en-gb', t('sp_en_gb')], ['en-us', t('sp_en_us')]].map(([v, label]) => {
+            const on = (b, yes) => {
+                b.setAttribute('variant', yes ? 'primary' : 'neutral');
+                b.setAttribute('appearance', yes ? 'soft' : 'outline');
+                b.setAttribute('aria-pressed', yes ? 'true' : 'false');
+            };
+            const b = h('sav-button', {
+                size: 'sm', onclick: () => {
+                    localStorage.setItem('mc_en_variant', v);
+                    b.parentElement.querySelectorAll('sav-button').forEach((x) => on(x, x === b));
+                    redrawSpell();
+                }
+            }, label);
+            on(b, dictCode('en') === v);
+            return b;
+        }));
     const n = (mainDoc().settings.dictionary || []).length;
     const row = h('div.sync-row.is-spell', svg('spell'), R.spellText,
         h('div.sync-actions',
@@ -1590,45 +1692,29 @@ function drawHistoryButtons() {
 }
 
 function historyMenu() {
-    const wrap = h('div.menu-wrap');
-    const btn = h('button.btn.btn-sm.btn-icon', {
-        type: 'button',
-        title: t('history'),
-        'aria-label': t('history'),
-        'aria-haspopup': 'true',
-        'aria-expanded': 'false'
-    }, svg('clock'));
-    const close = () => {
-        wrap.querySelector('.menu')?.remove();
-        btn.setAttribute('aria-expanded', 'false');
-        document.removeEventListener('mousedown', outside);
-    };
-    const outside = (e) => !wrap.contains(e.target) && close();
-    btn.addEventListener('click', () => {
-        if (wrap.querySelector('.menu')) return close();
-        btn.setAttribute('aria-expanded', 'true');
-        R.historyList = h('ol.history-list');
-        wrap.append(h('div.menu.history-menu', {
-            role: 'dialog',
-            'aria-label': t('history')
-        }, h('div.menu-info', h('b', t('history')), h('br'), /Mac|iPhone|iPad/.test(navigator.platform) ? t('history_hint').replace(/Ctrl\+/g, '⌘').replace(/(Maiusc|Shift)\+/g, '⇧') : t('history_hint')), R.historyList));
-        drawHistoryList();
-        setTimeout(() => document.addEventListener('mousedown', outside));
-    });
-    wrap.append(btn);
-    return wrap;
+    const dd = h('sav-dropdown.history-menu', {placement: 'bottom-end', label: t('history'), 'sheet-on-mobile': true},
+        h('sav-button', {slot: 'trigger', size: 'sm', square: true, variant: 'neutral', appearance: 'ghost', label: t('history'), title: t('history')}, svg('clock')));
+    R.historyList = dd;
+    // the steps are written when the menu opens, and again after each change while it is open
+    for (const ev of ['pointerdown', 'keydown']) dd.firstChild.addEventListener(ev, () => !dd.open && drawHistoryList(), true);
+    dd.addEventListener('sav-select', (e) => goToStep(+e.detail.value));
+    drawHistoryList();
+    return dd;
 }
 
 function drawHistoryList() {
+    const dd = R.historyList;
+    if (!dd) return;
     const fmt = new Intl.DateTimeFormat(getLang(), {hour: '2-digit', minute: '2-digit', second: '2-digit'});
-    const rows = H.steps.map((step, i) => h('li' + (i === H.pos ? '.now' : i > H.pos ? '.ahead' : ''),
-        h('button', {type: 'button', 'aria-current': i === H.pos ? 'step' : undefined, onclick: () => goToStep(i)},
-            h('time', fmt.format(step.at)), h('span', step.label), i === H.pos ? h('em', t('history_now')) : null)));
-    put(R.historyList, rows.reverse());
+    const hint = /Mac|iPhone|iPad/.test(navigator.platform) ? t('history_hint').replace(/Ctrl\+/g, '⌘').replace(/(Maiusc|Shift)\+/g, '⇧') : t('history_hint');
+    for (const k of [...dd.children]) if (k.slot !== 'trigger') k.remove();
+    dd.append(h('sav-menu-label', h('b', t('history')), h('span.history-hint', hint)),
+        ...H.steps.map((step, i) => h('sav-menu-item' + (i === H.pos ? '.now' : i > H.pos ? '.ahead' : ''), {value: String(i), 'aria-current': i === H.pos ? 'step' : undefined},
+            h('time', {slot: 'prefix'}, fmt.format(step.at)), step.label, i === H.pos ? h('em', {slot: 'suffix'}, t('history_now')) : null)).reverse());
 }
 
 document.addEventListener('keydown', (e) => {
-    if (!S.cv || !R.editor?.isConnected || document.querySelector('.modal-back')) return;
+    if (!S.cv || !R.editor?.isConnected || document.querySelector('sav-dialog[open]')) return;
     const mod = e.ctrlKey || e.metaKey;
     if (!mod || e.altKey) return;
     const k = e.key.toLowerCase();
@@ -1993,13 +2079,14 @@ window.addEventListener('resize', () => R.preview && drawPreview());
 function drawPanel() {
     if (!R.panel) return;
     const scroll = R.panel.scrollTop;
-    const tabs = h('div.tabs', {role: 'tablist'}, [['content', t('tab_content')], ['design', t('tab_design')], ['share', t('tab_share')]].map(([k, label]) => h('button.tab' + (S.tab === k ? '.on' : ''), {
-        type: 'button', role: 'tab', 'aria-selected': S.tab === k ? 'true' : 'false', onclick: () => {
-            S.tab = k;
-            drawPanel();
-            R.panel.scrollTop = 0;
-        }
-    }, label)));
+    // the three parts of the panel: segmented tabs (their panels stay empty: the body below is drawn for the open one)
+    const tabs = h('sav-tabs.tabs', {appearance: 'segmented', active: S.tab}, [['content', t('tab_content')], ['design', t('tab_design')], ['share', t('tab_share')]].map(([k, label]) => h('sav-tab', {name: k, label, active: S.tab === k})));
+    tabs.addEventListener('sav-tab-show', (e) => {
+        if (e.target !== tabs || e.detail.name === S.tab) return;
+        S.tab = e.detail.name;
+        drawPanel();
+        R.panel.scrollTop = 0;
+    });
     const body = h('div.panel-body');
     if (S.tab === 'content') {
         contentTab(body);
