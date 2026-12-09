@@ -111,7 +111,7 @@ $appLd = function (string $s) use ($projects, $lang, $site, $person, $files): ar
     if (($d = (int)($P['desk'] ?? 0)) > 0) $x['screenshot'] = array_map(fn($j) => "$site/assets/projects/$s/d$j.jpg", range(1, $d));
     return $x;
 };
-$ldOrder = array_values(array_unique(array_merge(['savdocuments', 'savspreadsheets', 'savpresentations'], array_keys($apps)))); // the three main apps first, as on the page
+$ldOrder = array_values(array_unique(array_merge(['savdocuments', 'savspreadsheets', 'savpresentations', 'savdrive'], array_keys($apps)))); // the three main apps and SavDrive first, as on the page
 $graph = $logos
     ? [['@type' => 'WebPage', 'url' => "$site/savoffice/logos/?lang=$lang", 'name' => ($it ? 'Uso del nome e dei loghi' : 'Using the name and logos') . ' — SavOffice', 'inLanguage' => $lang]]
     : ($status
@@ -453,6 +453,29 @@ $graph = $logos
             .big-name b { font-size: 1.25rem; } .big-name img { width: 48px; height: 48px; }
             .row small { font-size: .84rem; }
         }
+        /* SavDrive, under the three apps: the drive where their files are born, with what only it does */
+        .drive { display: block; margin-top: 1.2rem; scroll-margin-top: 6rem; --sav-card-padding: 0; }
+        .drive::part(base) { border-top: 4px solid var(--c); overflow: hidden; }
+        .drive-in { display: grid; grid-template-columns: minmax(0, 1.05fr) minmax(0, .95fr); }
+        .drive-text { padding: clamp(1.3rem, 3vw, 2.2rem) clamp(1.3rem, 3vw, 2.2rem) 1.2rem; align-self: center; }
+        .drive-foot { padding: 1.2rem clamp(1.3rem, 3vw, 2.2rem) clamp(1.3rem, 3vw, 2.2rem); }
+        .drive-text .kicker { color: light-dark(var(--c), color-mix(in oklab, var(--c) 45%, #fff)); }
+        .drive-text h3 { font-size: clamp(1.45rem, 2.6vw, 2rem); line-height: 1.12; letter-spacing: -.035em; margin: .2rem 0 .7rem; }
+        .drive-text > p { margin: 0; color: var(--muted); font-size: 1.02rem; line-height: 1.55; max-width: 38rem; }
+        .drive .big-name { margin: .2rem 0 1rem; }
+        .drive-feat { list-style: none; padding: 0; margin: 0 0 1.3rem; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: .65rem; }
+        .drive-feat li { display: grid; grid-template-columns: auto 1fr; gap: .7rem; align-items: start; padding: .8rem .9rem; border-radius: 16px; background: color-mix(in oklab, var(--c) 6%, var(--card)); border: 1px solid color-mix(in oklab, var(--c) 16%, transparent); }
+        .drive-feat .i { width: 34px; height: 34px; border-radius: 10px; display: grid; place-items: center; color: #fff; background: var(--c); }
+        .drive-feat .i svg { width: 18px; height: 18px; }
+        .drive-feat b { display: block; font-size: .95rem; letter-spacing: -.01em; margin-bottom: .1rem; }
+        .drive-feat span { color: var(--muted); font-size: .88rem; line-height: 1.45; }
+        .drive .big-shot { aspect-ratio: 16 / 11; padding: clamp(1.4rem, 3vw, 2.4rem) clamp(1.4rem, 3vw, 2.4rem) 0; }
+        .drive .big-phone { bottom: -10%; right: 1.4rem; }
+        .drive:hover .big-desk { transform: translateY(-5px); } .drive:hover .big-phone { transform: translateY(-9px) rotate(-2deg); }
+        .drive-space { display: inline-flex; align-items: baseline; gap: .4rem; margin-right: .4rem; font-size: .9rem; color: var(--muted); }
+        .drive-space b { font-size: 1.15rem; color: var(--text); letter-spacing: -.02em; }
+        @media (max-width: 1080px) { .drive-in { grid-template-columns: minmax(0, 1fr); } .drive .big-shot { order: -1; aspect-ratio: 16 / 9; } .drive-feat { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+        @media (max-width: 640px) { .drive-feat { grid-template-columns: minmax(0, 1fr); } .drive .big-shot { aspect-ratio: 16 / 11; padding: 1rem 1rem 0; } .drive .big-phone { bottom: -12%; right: 1rem; } }
         /* together: the apps on a circle around SavAccount; any number of apps fits */
         .orbit { position: relative; width: min(100%, 32rem); aspect-ratio: 1; margin: 0 auto; container-type: inline-size; }
         .orbit::before { content: ""; position: absolute; inset: 11%; border-radius: 50%; border: 1.5px dashed color-mix(in oklab, #3a9fd6 40%, var(--line)); }
@@ -634,14 +657,15 @@ $graph = $logos
         <?php
         // the three apps most people come for, large and first; then the others in groups of what they are for
         $main = ['savdocuments', 'savspreadsheets', 'savpresentations'];
+        $drive = 'savdrive'; // right under them, wide: their files are born and kept there
         $groups = [
             'time' => ['Organizzare', 'Organise', 'Il tempo, le cose da fare, le persone e i conti in comune.', 'Time, things to do, people and shared bills.', ['savcalendar', 'savcontacts', 'savschedules', 'savsplits', 'savtasks']],
             'make' => ['Creare', 'Create', 'Libri, diagrammi, una lavagna senza bordi e quaderni a mano.', 'Books, diagrams, a board without edges and handwritten notebooks.', ['savbooks', 'savdiagrams', 'savnotes', 'savwhiteboard']],
-            'files' => ['File e media', 'Files and media', 'Lo spazio per i tuoi file, i PDF, le foto, i podcast e gli articoli da leggere.', 'The space for your files, PDFs, photos, podcasts and articles to read.', ['savdrive', 'savpdfs', 'savphotos', 'savpodcasts', 'savreads']],
+            'files' => ['File e media', 'Files and media', 'I PDF, le foto, i podcast e gli articoli da leggere, accanto ai tuoi file.', 'PDFs, photos, podcasts and articles to read, next to your files.', ['savpdfs', 'savphotos', 'savpodcasts', 'savreads']],
             'talk' => ['Comunicare', 'Communicate', 'La posta, le newsletter e i moduli per raccogliere risposte.', 'Email, newsletters and forms to collect answers.', ['savforms', 'savmail', 'savnewsletters']],
         ];
         // an app added to data.php and not to a group still shows, in "Create"
-        $grouped = array_merge($main, ...array_map(fn($g) => $g[4], array_values($groups)));
+        $grouped = array_merge($main, [$drive], ...array_map(fn($g) => $g[4], array_values($groups)));
         foreach (array_keys($apps) as $s) if (!in_array($s, $grouped, true)) $groups['make'][4][] = $s;
         $keep = $q !== '' ? '?lang=' . $lang : '';
         $fmt = fn(string $f): string => '<li><sav-tag size="sm"' . (str_starts_with($f, '.sav') ? ' variant="primary"' : '') . '>' . $h($f) . '</sav-tag></li>';
@@ -649,8 +673,8 @@ $graph = $logos
         <section class="block" id="apps" aria-labelledby="apps-h">
             <div class="head">
                 <p class="kicker"><?= $L('Il cuore di SavOffice', 'The heart of SavOffice') ?></p>
-                <h2 id="apps-h"><?= $L('Documenti, fogli di calcolo, presentazioni.', 'Documents, spreadsheets, presentations.') ?></h2>
-                <p><?= $L('Le tre app di ogni giorno. Aprono e salvano i file di Word, Excel, PowerPoint e LibreOffice, si lavora in più persone sullo stesso file e si continua anche senza connessione.', 'The three everyday apps. They open and save Word, Excel, PowerPoint and LibreOffice files, several people work on the same file, and you carry on without a connection too.') ?></p>
+                <h2 id="apps-h"><?= $L('Documenti, fogli di calcolo, presentazioni. E il drive che li tiene insieme.', 'Documents, spreadsheets, presentations. And the drive that holds them together.') ?></h2>
+                <p><?= $L('Le tre app di ogni giorno. Aprono e salvano i file di Word, Excel, PowerPoint e LibreOffice, si lavora in più persone sullo stesso file e si continua anche senza connessione. E tutti i loro file nascono e restano in SavDrive.', 'The three everyday apps. They open and save Word, Excel, PowerPoint and LibreOffice files, several people work on the same file, and you carry on without a connection too. And all their files are born and kept in SavDrive.') ?></p>
             </div>
             <div class="trio">
                 <?php foreach ($main as $slug): [$color, $desk, $phone, $eit, $een] = $apps[$slug]; $P = $projects[$slug]; ?>
@@ -673,9 +697,52 @@ $graph = $logos
                 <?php endforeach; ?>
             </div>
 
+            <?php
+            // SavDrive, wide: what only it does comes from data.php ($signature), each with its icon (in that order; a new one gets the folder)
+            [$color, $dDesk, $dPhone] = $apps[$drive]; $P = $projects[$drive];
+            $dIco = [
+                '<circle cx="12" cy="13" r="8"/><path d="M12 9v4l2.5 2.5M9 2h6"/>',
+                '<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M16 3v4M8 3v4M3 10h18M12 14v3"/>',
+                '<rect x="4" y="10" width="16" height="11" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/><circle cx="12" cy="15.5" r="1.5"/>',
+                '<rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="9" cy="10" r="2"/><path d="m21 16-5-5-9 9"/>',
+                '<path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5M12 12v6M9 15h6"/>',
+                '<rect x="3" y="4" width="18" height="5" rx="1"/><path d="M5 9v10a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V9M10 13h4"/>',
+            ];
+            $folder = '<path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/>';
+            ?>
+            <sav-card class="drive" id="<?= $drive ?>" style="--c:<?= $color ?>; --sav-color-primary:<?= $color ?>; --sav-color-on-primary:#fff">
+                <div class="drive-in">
+                    <div class="drive-text">
+                        <p class="kicker"><?= $L('Il centro di tutto', 'At the centre of it all') ?></p>
+                        <a class="big-name" href="/savoffice/<?= $drive ?>/<?= $keep ?>">
+                            <?= $ico($drive, 56) ?>
+                            <span><b><?= $name($drive) ?></b><small><?= $h($P[$lang][0]) ?></small></span>
+                        </a>
+                        <h3><?= $L('Un drive che fa molto più che tenere file.', 'A drive that does far more than keep files.') ?></h3>
+                        <p><?= $L('Carichi file di ogni dimensione e intere cartelle, li guardi senza scaricarli e li condividi con chi vuoi, livello per livello. I documenti, i fogli e le presentazioni di SavOffice nascono qui e si aprono nella loro app con un tocco; le foto di SavPhotos e i PDF di SavPdfs stanno nello stesso spazio.', 'Upload files of any size and whole folders, look at them without downloading and share them with whoever you like, level by level. SavOffice documents, sheets and presentations are born here and open in their app with one press; SavPhotos’ photos and SavPdfs’ PDFs live in the same space.') ?></p>
+                    </div>
+                    <a class="big-shot" href="/savoffice/<?= $drive ?>/<?= $keep ?>" tabindex="-1" aria-hidden="true">
+                        <img class="big-desk" src="<?= $shot($drive, $dDesk) ?>" alt="" width="1440" height="900" loading="lazy">
+                        <?php if ($has($drive, $dPhone)): ?><span class="big-phone"><span class="scr"><?= $statusBar ?><img src="<?= $shot($drive, $dPhone) ?>" alt="" width="563" height="1000" loading="lazy"><span class="hb"></span></span></span><?php endif; ?>
+                    </a>
+                </div>
+                <div class="drive-foot">
+                    <ul class="drive-feat">
+                        <?php foreach ($signature[$drive] ?? [] as $i => [$tit, $tet, $ten, $tee]): ?>
+                        <li><span class="i"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><?= $dIco[$i] ?? $folder ?></svg></span><div><b><?= $L($tit, $ten) ?></b><span><?= $L($tet, $tee) ?></span></div></li>
+                        <?php endforeach; ?>
+                    </ul>
+                    <div class="card-acts">
+                        <span class="drive-space"><b><?= $h(savspace_size(savspace_default(), $lang)) ?></b><?= $L('gratis per account', 'free per account') ?></span>
+                        <sav-button href="/<?= $drive ?>/" style="--sav-color-primary:<?= savoffice_solid($color) ?>" label="<?= $L('Apri', 'Open') ?> <?= $h($P['name']) ?>"><?= $L('Apri SavDrive', 'Open SavDrive') ?></sav-button>
+                        <sav-button appearance="ghost" variant="neutral" href="/savoffice/<?= $drive ?>/<?= $keep ?>"><?= $L('Scheda e schermate', 'Details and screenshots') ?></sav-button>
+                    </div>
+                </div>
+            </sav-card>
+
             <div class="head more-h">
                 <p class="kicker"><?= $L('E poi', 'And then') ?></p>
-                <h3><?= $L('Altre ' . (count($apps) - count($main)) . ' app, per tutto il resto.', (count($apps) - count($main)) . ' more apps, for everything else.') ?></h3>
+                <h3><?= $L('Altre ' . (count($apps) - count($main) - 1) . ' app, per tutto il resto.', (count($apps) - count($main) - 1) . ' more apps, for everything else.') ?></h3>
             </div>
             <?php
             // two columns with about as many apps each (a group never splits): the biggest groups go first, each to the shorter column
