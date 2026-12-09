@@ -4,7 +4,7 @@
  *   #/  My drive · #/f/<id> a folder · #/recent · #/starred · #/shared · #/temp (temporary links: assets/temp.js) · #/trash · #/search/<words> · #/vault[/<id>] (vault.js)
  */
 import { qr } from './qr.js';
-import { ask, btn, bytes, confirm, copyText, ctxAt, dialog, drop, empty, errText, face, fail, h, icon, iconBtn, item, menuAt, mobile, primary, put, segmented, select, toast } from './ui.js';
+import { ask, btn, renameDialog, bytes, confirm, copyText, ctxAt, dialog, drop, empty, errText, face, fail, h, icon, iconBtn, item, menuAt, mobile, primary, put, segmented, select, toast } from './ui.js';
 import { getLang, has, t, when } from './i18n.js';
 import { S, api, fileUrl, lazyImg, thumbFor, thumbUrl, upload } from './store.js';
 import { brand, commands, credit, go, prefs, setPrefs, userMenu } from './account.js';
@@ -978,7 +978,7 @@ export async function home(root, a, b, c) {
     } catch (e) { win?.close(); fail(e); }
   }
   async function rename(x) {
-    const name = await ask(t('rename'), t('name'), x.name);
+    const name = await renameDialog(t('rename'), x.name, { file: x.kind === 'file' });
     if (!name || name === x.name) return;
     try { await api('node.rename', { id: x.id, name }); did(t('h_rename', { from: x.name, name }), async () => { await api('node.rename', { id: x.id, name: x.name }); reload(); }, { icon: 'edit' }); reload(); } catch (e) { fail(e); }
   }

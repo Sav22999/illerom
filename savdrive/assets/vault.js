@@ -22,7 +22,7 @@
  * when the person presses Lock, signs out or closes the page. What the server can see: how many files and folders, their encrypted sizes, the folders they
  * are in, when they changed.
  */
-import { btn, bytes, confirm, copyText, ctxAt, dialog, drop, dropBtn, empty, errText, fail, h, icon, iconBtn, menuAt, mobile, primary, put, segmented, toast } from './ui.js';
+import { btn, bytes, confirm, copyText, ctxAt, dialog, drop, dropBtn, empty, errText, fail, h, icon, iconBtn, menuAt, mobile, primary, put, renameDialog, segmented, toast } from './ui.js';
 import { getLang, t, when } from './i18n.js';
 import { S, api, request } from './store.js';
 import { commands, go, prefs, setPrefs } from './account.js';
@@ -654,7 +654,7 @@ export async function vaultHome({ page, hbody, head, body, main, newSlot, folder
     try { const r = await vapi('vault.folder', { parent, meta: await seal({ n: name }) }); nodes.set(r.item.id, await plain(r.item)); draw(); } catch (e) { fail(e); }
   }
   async function rename(x) {
-    const name = await nameDialog(t('rename'), x.name, t('save'));
+    const name = await renameDialog(t('rename'), x.name, { file: x.kind === 'file', max: 255, clean: (v) => v.replace(/[\\/\x00-\x1f]/g, '_') });
     if (!name || name === x.name || !K) return;
     const m = x.kind === 'file' ? { n: name, t: x.mime, s: x.size, b: x.seg, k: x.key, m: x.modified } : { n: name };
     try { await vapi('vault.rename', { id: x.id, meta: await seal(m) }); x.name = name; x.updated = new Date().toISOString(); draw(); } catch (e) { fail(e); }

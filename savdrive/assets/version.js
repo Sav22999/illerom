@@ -1,7 +1,12 @@
 /** The version of SavDrive (in the footer) and what changed in each one (the page #/changelog). Newest first. */
-export const VERSION = '1.1.6';
+export const VERSION = '1.1.7';
 
 export const CHANGES = [
+  {
+    v: '1.1.7', date: '2026-12-09', items: [
+      ['Rename: for a file, the name and its extension are two fields, so writing the name no longer loses the extension; the extension can still be changed (or taken away) on purpose, and the window says what that does (the same in the Vault)', 'Rinomina: per un file il nome e la sua estensione sono due campi, così scrivendo il nome l’estensione non si perde più; l’estensione si può ancora cambiare (o togliere) apposta, e la finestra dice cosa comporta (lo stesso nel Vault)'],
+    ],
+  },
   {
     v: '1.1.6', date: '2026-12-09', items: [
       ['Fixed: Copy (or Cut) and Paste with the keys pasted what the clipboard of the system held before (a text or a picture) instead of the files put aside; now they are pasted in the folder open, and something copied afterwards elsewhere is pasted instead, as expected', 'Corretto: Copia (o Taglia) e Incolla con i tasti incollava ciò che gli appunti del sistema contenevano prima (un testo o un’immagine) invece dei file messi da parte; ora vengono incollati nella cartella aperta, e se dopo copi altro altrove si incolla quello, come ci si aspetta'],

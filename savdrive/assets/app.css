@@ -19,6 +19,8 @@ sav-menu-item:focus-visible, sav-tree-item:focus-visible, sav-radio:focus-visibl
 .stack { display: grid; gap: .6rem; grid-template-columns: minmax(0, 1fr); } .form { display: grid; gap: .95rem; grid-template-columns: minmax(0, 1fr); }
 .prow { display: flex; align-items: center; gap: .5rem; min-width: 0; } .prow.wrap { flex-wrap: wrap; } .prow.cen { justify-content: center; }
 .wait { min-height: 60dvh; display: grid; place-items: center; padding: 1rem; }
+.rn-row { display: flex; gap: .6rem; align-items: flex-end; } .rn-row .rn-name { flex: 1 1 auto; min-width: 0; } .rn-row .rn-ext { flex: 0 0 8rem; } .rn-dot { color: var(--sav-color-text-muted, #777); font-weight: 600; } .rn-warn { margin-top: .8rem; }
+@media (max-width: 420px) { .rn-row .rn-ext { flex-basis: 6.5rem; } }
 sav-dialog h3 { font-size: .98rem; } .dlg-err { margin-top: .8rem; } .segm.wide { display: block; } .ctxm { position: fixed; z-index: 70; }
 .stats { display: grid; grid-template-columns: repeat(auto-fill, minmax(10rem, 1fr)); gap: .8rem; }
 .mimg { border-radius: 5px; }

@@ -178,6 +178,39 @@ export function dialog({ title, body, actions = [], width = '30rem', onclose, cl
 export const confirm = (title, text, label, danger = true) => new Promise((res) => { let yes = false; dialog({ title, width: '27rem', body: h('p', text), actions: [{ label: t('cancel') }, { label, danger, primary: !danger, run: () => { yes = true; } }], onclose: () => res(yes) }); });
 export const ask = (title, label, value = '', okLabel = t('save')) => new Promise((res) => { let out = null; const i = h('sav-input', { label, value, maxlength: 160, autofocus: true }); dialog({ title, width: '26rem', body: i, actions: [{ label: t('cancel') }, { label: okLabel, primary: true, run: () => { const v = i.value.trim(); if (!v) return false; out = v; } }], onclose: () => res(out) }); });
 
+/** Splits a file name into what comes before its extension and the extension (no dot): «report.final.pdf» → ['report.final', 'pdf'],
+ *  «backup.tar.gz» → ['backup', 'tar.gz']; no extension for «.env», «README» or a tail that is not one (spaces, too long). */
+export function splitExt(name) {
+  const m = /^(.+?)\.(tar\.(?:gz|bz2|xz|zst)|[^.\s]{1,10})$/i.exec(name || '');
+  return m ? [m[1], m[2]] : [name || '', ''];
+}
+/** Rename: for a file the name and its extension are two fields, so the extension is not lost by writing the name;
+ *  it can still be changed on purpose, with a word on what that does. clean: what to do with what is written (e.g. no slashes). */
+export const renameDialog = (title, value, { file = true, okLabel = t('save'), max = 160, clean = (v) => v } = {}) => new Promise((res) => {
+  let out = null;
+  const [base, ext] = file ? splitExt(value) : [value, ''];
+  const name = h('sav-input.rn-name', { label: t('name'), value: base, maxlength: max, autofocus: true });
+  if (!file) { dialog({ title, width: '26rem', body: name, actions: [{ label: t('cancel') }, { label: okLabel, primary: true, run: () => { const v = clean(name.value.trim()); if (!v) return false; out = v; } }], onclose: () => res(out) }); return; }
+  const ex = h('sav-input.rn-ext', { label: t('extension'), value: ext, maxlength: 20, spellcheck: false, autocapitalize: 'off', autocomplete: 'off' }, h('span.rn-dot', { slot: 'prefix' }, '.'));
+  const warn = h('sav-alert.rn-warn', { variant: 'warning', hidden: true });
+  const extNow = () => ex.value.trim().replace(/^\.+/, '');
+  const look = () => {
+    const e = extNow(), changed = e.toLowerCase() !== ext.toLowerCase();
+    warn.hidden = !changed;
+    if (changed) warn.textContent = !e ? t('ext_gone', { ext }) : !ext ? t('ext_added', { ext: e }) : t('ext_changed', { from: ext, ext: e });
+  };
+  ex.addEventListener('input', look);
+  dialog({
+    title, width: '28rem', body: [h('div.rn-row', name, ex), warn],
+    actions: [{ label: t('cancel') }, { label: okLabel, primary: true, run: () => {
+      const b = name.value.trim(), e = extNow();
+      if (!b) return false;
+      out = clean(e ? `${b}.${e}` : b);
+    } }],
+    onclose: () => res(out),
+  });
+});
+
 export const hue = (n) => [...(n || '')].reduce((a, c) => (a * 31 + c.codePointAt(0)) % 360, 7);
 export const face = (name, hh, size = 32) => h('sav-avatar', { label: name, title: name, style: `--size:${size}px;--sav-avatar-size:${size}px;background:hsl(${hh ?? hue(name)} 48% 38%);color:#fff;border-radius:50%` });
 export const copyText = async (s, msg) => { try { await navigator.clipboard.writeText(s); toast(msg || t('copied'), 'success'); } catch { dialog({ title: t('copy'), body: h('sav-input', { value: s, readonly: true }) }); } };
