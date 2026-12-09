@@ -11,9 +11,13 @@
 # and, only for the apps with notifications, <APP>_GOOGLE_SERVICES_JSON (app/google-services.json in base64).
 # tools/android/secrets.sh asks for all of them on your Mac and stores them with gh, without showing them.
 #
-# The signed files are not public artifacts (this repository is public): they go into a DRAFT release
-# "android-<app>-v<version>", which only who can write to the repository sees. Publish nothing: download the .aab from
-# there and upload it to Play Console; delete the draft when done.
+# GitHub release "android-<app>-v<version>" (input "github"):
+#   public  a public release with the signed APK, for anyone to download (Android 7.0+). The APK is signed with the
+#           upload key, while Play signs its copies with Google's app signing key: an app installed from GitHub and the
+#           same app from Play do not update each other (to switch, uninstall first). The .aab is not published: it stays
+#           7 days among the run's artifacts, for an upload to Play Console by hand. Never "latest": the SavOffice
+#           desktop updater reads releases/latest.
+#   draft   a DRAFT release with the APK and the .aab, which only who can write to the repository sees; delete it when done.
 name: Android release
 
 on:
@@ -28,6 +32,11 @@ on:
         type: choice
         options: [production, internal, 'no']
         default: production
+      github:
+        description: 'GitHub: a public release with the signed APK (anyone can download it), or a private draft'
+        type: choice
+        options: [public, draft]
+        default: public
 
 permissions:
   contents: read
@@ -134,34 +143,75 @@ jobs:
           aab=$(ls app/build/outputs/bundle/release/*.aab | head -1)
           case "$apk" in *unsigned*) echo "::error::The APK came out unsigned"; exit 1;; esac
           bt=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)
-          "$bt/apksigner" verify --print-certs "$apk" | grep -m1 'certificate SHA-256'
+          cert=$("$bt/apksigner" verify --print-certs "$apk" | grep -m1 'certificate SHA-256' | sed 's/.*: *//')
+          [ -n "$cert" ] || { echo "::error::The APK signature cannot be read"; exit 1; }
+          echo "Signer certificate SHA-256: $cert"
           jarsigner -verify "$aab" | grep -q 'jar verified' || { echo "::error::The AAB is not signed"; exit 1; }
           name=$(grep -o 'versionName = "[^"]*"' app/build.gradle.kts | cut -d'"' -f2)
           code=$(grep -o 'versionCode = [0-9]*' app/build.gradle.kts | grep -o '[0-9]*$')
+          label=$(grep -o '<string name="app_name"[^>]*>[^<]*' app/src/main/res/values/strings.xml 2>/dev/null | sed 's/.*>//' | head -1)
           out="$RUNNER_TEMP/out"; mkdir -p "$out"
           cp "$apk" "$out/${{ matrix.app }}-$name-$code.apk"
           cp "$aab" "$out/${{ matrix.app }}-$name-$code.aab"
           echo "tag=android-${{ matrix.app }}-v$name" >> "$GITHUB_OUTPUT"
-          echo "title=${{ matrix.app }} $name ($code)" >> "$GITHUB_OUTPUT"
+          echo "title=${label:-${{ matrix.app }}} $name ($code)" >> "$GITHUB_OUTPUT"
+          echo "cert=$cert" >> "$GITHUB_OUTPUT"
           echo "out=$out" >> "$GITHUB_OUTPUT"
 
-      # A draft: not public, not a tag until published. The same version built again replaces its files.
-      - name: Draft release
+      # public: the APK for everyone, a tag at this commit; the version must be new (a draft of it is replaced).
+      # draft: not public, not a tag until published; the same version built again replaces its files.
+      - name: GitHub release
+        working-directory: .
         env:
           GH_TOKEN: ${{ github.token }}
           TAG: ${{ steps.files.outputs.tag }}
           TITLE: ${{ steps.files.outputs.title }}
+          CERT: ${{ steps.files.outputs.cert }}
           OUT: ${{ steps.files.outputs.out }}
+          MODE: ${{ inputs.github }}
+          APP: ${{ matrix.app }}
         run: |
-          if gh release view "$TAG" --repo "$GITHUB_REPOSITORY" > /dev/null 2>&1; then
-            [ "$(gh release view "$TAG" --repo "$GITHUB_REPOSITORY" --json isDraft -q .isDraft)" = "true" ] \
-              || { echo "::error::$TAG is already published: raise versionName/versionCode"; exit 1; }
-            gh release upload "$TAG" "$OUT"/* --clobber --repo "$GITHUB_REPOSITORY"
-          else
-            gh release create "$TAG" "$OUT"/* --draft --title "$TITLE" --target "$GITHUB_SHA" --repo "$GITHUB_REPOSITORY" \
-              --notes "Signed build of ${{ matrix.app }} for Google Play (commit $GITHUB_SHA). Draft: upload the .aab to Play Console, then delete this draft."
+          existing=$(gh release view "$TAG" --repo "$GITHUB_REPOSITORY" --json isDraft -q .isDraft 2>/dev/null || true)
+          [ "$existing" = "false" ] && { echo "::error::$TAG is already published: raise versionName/versionCode"; exit 1; }
+          if [ "$MODE" = "draft" ]; then
+            if [ "$existing" = "true" ]; then
+              gh release upload "$TAG" "$OUT"/* --clobber --repo "$GITHUB_REPOSITORY"
+            else
+              gh release create "$TAG" "$OUT"/* --draft --latest=false --title "$TITLE" --target "$GITHUB_SHA" --repo "$GITHUB_REPOSITORY" \
+                --notes "Signed build of $APP (commit $GITHUB_SHA). Draft: upload the .aab to Play Console, then delete this draft."
+            fi
+            echo "### $APP: draft release $TAG" >> "$GITHUB_STEP_SUMMARY"
+            exit 0
           fi
-          echo "### ${{ matrix.app }}: draft release $TAG" >> "$GITHUB_STEP_SUMMARY"
+          [ "$existing" = "true" ] && gh release delete "$TAG" --yes --repo "$GITHUB_REPOSITORY"
+          apk=$(ls "$OUT"/*.apk | head -1)
+          sum=$(sha256sum "$apk" | cut -d' ' -f1)
+          {
+            python3 tools/android/play_upload.py "$APP" --markdown
+            echo
+            echo "### Download"
+            echo
+            echo "**$(basename "$apk")**: Android 7.0 or newer. Open the file on the phone and allow the installation."
+            echo
+            echo "The APK is signed by the developer, Google Play signs its copy with a different key: if the app is already"
+            echo "installed from Google Play, uninstall it first (and the other way round)."
+            echo
+            echo "- SHA-256 of the file: \`$sum\`"
+            echo "- SHA-256 of the signing certificate: \`$CERT\`"
+          } > "$RUNNER_TEMP/notes.md"
+          gh release create "$TAG" "$apk" --latest=false --title "$TITLE" --target "$GITHUB_SHA" \
+            --notes-file "$RUNNER_TEMP/notes.md" --repo "$GITHUB_REPOSITORY"
+          echo "### $APP: public release $TAG" >> "$GITHUB_STEP_SUMMARY"
+
+      # The .aab is not in a public release: kept with the run for a week, for an upload to Play Console by hand
+      - name: The .aab among the run's artifacts
+        if: inputs.github == 'public'
+        uses: actions/upload-artifact@v4
+        with:
+          name: ${{ matrix.app }}-aab
+          path: ${{ steps.files.outputs.out }}/*.aab
+          retention-days: 7
+          if-no-files-found: error
 
       # Google Play Console: the .aab as a DRAFT release (tools/android/play_upload.py, Google's own libraries). The final
       # "Send for review" stays a click of yours in Play Console. Without the secret PLAY_SERVICE_ACCOUNT_JSON: skipped.
@@ -174,7 +224,7 @@ jobs:
           TRACK: ${{ inputs.play }}
         run: |
           if [ -z "$PLAY_SERVICE_ACCOUNT_JSON" ]; then
-            echo "::warning::No secret PLAY_SERVICE_ACCOUNT_JSON: the .aab was not sent to Play Console (it is in the draft release)"
+            echo "::warning::No secret PLAY_SERVICE_ACCOUNT_JSON: the .aab was not sent to Play Console (it is among the run's artifacts, or in the draft release)"
             exit 0
           fi
           python3 -m pip install --quiet --disable-pip-version-check 'google-api-python-client==2.*' 'google-auth==2.*'

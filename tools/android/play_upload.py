@@ -7,6 +7,7 @@ libraries (pip install google-api-python-client google-auth).
 The package name comes from <app>/android/app/build.gradle.kts, the release notes (en-GB, it-IT) from the newest entry of
 <app>/releases.js, cut to the 500 characters Play allows.
     python3 tools/android/play_upload.py <app folder> --notes      prints the notes only (no upload, no key needed)
+    python3 tools/android/play_upload.py <app folder> --markdown   the full notes in Markdown, for the GitHub release
 """
 import json
 import os
@@ -32,20 +33,36 @@ def version_code(app):
     return int(re.search(r'versionCode\s*=\s*(\d+)', s).group(1))
 
 
-def notes(app):
-    """The notes of the newest release of the game, per Play language: bullet points while they fit in 500 characters."""
+def newest(app):
+    """The newest entry of <app>/releases.js ({version, notes: {en: [...], it: [...]}}), or None."""
     path = os.path.join(ROOT, app, 'releases.js')
     if not os.path.exists(path):
-        return {}
+        return None
     # releases.js is either "const RELEASES = [...]" or "window.XReleases = [...]": run it in an empty sandbox
     js = ("const vm=require('vm'),fs=require('fs');const c={window:{}};"
           "vm.runInNewContext(fs.readFileSync(process.argv[1],'utf8')+"
           "';__R=(typeof RELEASES!==\"undefined\")?RELEASES:Object.values(window).find(Array.isArray);',c);"
           "process.stdout.write(JSON.stringify(c.__R&&c.__R[0]||null))")
-    newest = json.loads(subprocess.run(['node', '-e', js, path], capture_output=True, text=True, check=True).stdout or 'null')
+    return json.loads(subprocess.run(['node', '-e', js, path], capture_output=True, text=True, check=True).stdout or 'null')
+
+
+def markdown(app):
+    """The newest release's notes in full (no 500-character cut), English then Italian, for the GitHub release."""
+    n = (newest(app) or {}).get('notes', {})
+    parts = []
+    for lang, head in (('en', "What's new"), ('it', 'Novità')):
+        lines = n.get(lang) or []
+        if lines:
+            parts.append(f'### {head}\n\n' + '\n'.join('- ' + line.strip() for line in lines))
+    return '\n\n'.join(parts)
+
+
+def notes(app):
+    """The notes of the newest release of the game, per Play language: bullet points while they fit in 500 characters."""
+    latest = newest(app)
     out = {}
     for play, lang in LANGS.items():
-        lines = (newest or {}).get('notes', {}).get(lang) or (newest or {}).get('notes', {}).get('en') or []
+        lines = (latest or {}).get('notes', {}).get(lang) or (latest or {}).get('notes', {}).get('en') or []
         text = ''
         for line in lines:
             nxt = (text + '\n' if text else '') + '• ' + line.strip()
@@ -102,6 +119,8 @@ def upload(app, aab, track):
 if __name__ == '__main__':
     if len(sys.argv) == 3 and sys.argv[2] == '--notes':
         print(json.dumps({'package': package(sys.argv[1]), 'versionCode': version_code(sys.argv[1]), 'notes': notes(sys.argv[1])}, ensure_ascii=False, indent=1))
+    elif len(sys.argv) == 3 and sys.argv[2] == '--markdown':
+        print(markdown(sys.argv[1]))
     elif len(sys.argv) == 4 and sys.argv[3] in ('production', 'internal'):
         upload(*sys.argv[1:])
     else:
