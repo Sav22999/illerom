@@ -134,7 +134,7 @@ function forgot() {
 /** Small diagrams for the fan of the first page: real templates of the app, drawn by its own renderer. */
 function pages() {
   const pic = (k, bg = '#ffffff') => h('div.lp-svg', { style: `background:${bg}`, html: diagramSVG(fromTemplate(k), { bg, grid: false, gs: 20 }, { pad: 30 }).replace(/width="\d+" height="\d+"/, 'width="100%" height="100%" preserveAspectRatio="xMidYMid meet"') });
-  return [pic('process', '#f7f8fb'), pic('network', '#eef3f8'), pic('orgchart'), pic('mindmap', '#fbf8f1'), pic('flowchart')];
+  return [pic('process', '#f8f8f8'), pic('network', '#f2f2f3'), pic('orgchart'), pic('mindmap', '#fbf8f1'), pic('flowchart')];
 }
 /**
  * The first page, as in SavDocuments and SavPresentations: a bar with the language and "Sign in", the title with the two

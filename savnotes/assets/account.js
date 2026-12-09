@@ -129,7 +129,7 @@ function forgot() {
 
 // ------------------------------------------------------------------ first page
 
-const INK = { blue: '#1d4e89', red: '#b3261e', green: '#0f6e56', brown: '#7b5434', violet: '#5b4cf0' };
+const INK = { blue: '#1d4e89', red: '#ad3400', green: '#0f6e56', brown: '#8c6a3c', violet: '#5b4cf0' };
 const svgEl = (w, hh, inner, bg) => h('div.lp-svg', { style: bg ? `background:${bg}` : null, html: `<svg viewBox="0 0 ${w} ${hh}" xmlns="http://www.w3.org/2000/svg" preserveAspectRatio="xMidYMid slice">${inner}</svg>` });
 const dots = (gap, c) => `<defs><pattern id="d${gap}${c.slice(1)}" width="${gap}" height="${gap}" patternUnits="userSpaceOnUse"><circle cx="${gap / 2}" cy="${gap / 2}" r="1.1" fill="${c}"/></pattern></defs><rect width="100%" height="100%" fill="url(#d${gap}${c.slice(1)})"/>`;
 const grid = (gap, c) => `<defs><pattern id="g${gap}${c.slice(1)}" width="${gap}" height="${gap}" patternUnits="userSpaceOnUse"><path d="M${gap} 0V${gap}H0" fill="none" stroke="${c}" stroke-width=".7"/></pattern></defs><rect width="100%" height="100%" fill="url(#g${gap}${c.slice(1)})"/>`;
@@ -141,7 +141,7 @@ const bar = (x, y, w, c = '#2b2b30', o = .55, hh = 3) => `<rect x="${x}" y="${y}
 function pages() {
   // ruled paper: notes by hand with the highlighter
   const notes = svgEl(150, 200, lines(14, '#bcd0ea') + '<path d="M26 0V200" stroke="#e58b8b" stroke-width=".9"/>' + ink('M32 32h70', '#ffe14d', 10, .55) + scrib(32, 33, 4, INK.blue, 2)
-    + scrib(32, 60, 6) + scrib(32, 74, 5) + scrib(32, 88, 6) + ink('M32 116h44', '#9be27a', 10, .5) + scrib(32, 117, 3, INK.red, 1.8) + scrib(32, 144, 5) + scrib(32, 158, 4) + ink('M110 140l6 8 14-18', INK.red, 2.2), '#fffdf6');
+    + scrib(32, 60, 6) + scrib(32, 74, 5) + scrib(32, 88, 6) + ink('M32 116h44', '#9be27a', 10, .5) + scrib(32, 117, 3, INK.red, 1.8) + scrib(32, 144, 5) + scrib(32, 158, 4) + ink('M110 140l6 8 14-18', INK.red, 2.2), '#fefdf5');
   // squares: maths and a figure
   const maths = svgEl(150, 200, grid(10, '#d5dce8') + ink('M20 30h10M25 25v10M38 30h8M54 26c6-6 10 6 4 10s4 4 8-2', '#1c1c1c', 1.8) + ink('M20 52h60', '#1c1c1c', 1.2, .5)
     + '<path d="M30 150 30 80 110 150Z" fill="#cdeaf7" stroke="#0f5f8f" stroke-width="2"/>' + ink('M30 140h10v10', '#0f5f8f', 1.4) + ink('M64 104c10-2 16 6 14 12', INK.red, 1.6) + scrib(84, 178, 3, INK.blue, 1.6));
@@ -153,8 +153,8 @@ function pages() {
   const cornell = svgEl(150, 200, lines(14, '#bcd0ea') + '<rect y="160" width="150" height="40" fill="#fff"/><path d="M45 0V160M0 160H150" stroke="#e58b8b" stroke-width="1"/>' + scrib(8, 33, 2, INK.violet, 1.6) + scrib(8, 75, 2, INK.violet, 1.6)
     + scrib(52, 33, 5) + scrib(52, 47, 4) + scrib(52, 61, 5) + scrib(52, 89, 4) + scrib(52, 103, 5) + scrib(10, 176, 7, INK.brown, 1.6) + scrib(10, 188, 4, INK.brown, 1.6));
   // dots: a plan for the week
-  const plan = svgEl(150, 200, dots(10, '#c9c4bb') + ink('M20 28c4-6 10-6 12 0', INK.green, 2.2) + scrib(38, 29, 4, INK.green, 2) + '<rect x="18" y="46" width="114" height="44" rx="6" fill="#fff3a3" opacity=".8"/>'
-    + scrib(26, 62, 5) + scrib(26, 76, 3) + ink('M24 108l5 5 9-10', INK.green, 2) + scrib(44, 110, 4) + ink('M24 128l5 5 9-10', INK.green, 2) + scrib(44, 130, 3) + '<circle cx="30" cy="152" r="5" fill="none" stroke="#1c1c1c" stroke-width="1.4"/>' + scrib(44, 153, 4), '#fbf8f2');
+  const plan = svgEl(150, 200, dots(10, '#c8c5ba') + ink('M20 28c4-6 10-6 12 0', INK.green, 2.2) + scrib(38, 29, 4, INK.green, 2) + '<rect x="18" y="46" width="114" height="44" rx="6" fill="#fff3a3" opacity=".8"/>'
+    + scrib(26, 62, 5) + scrib(26, 76, 3) + ink('M24 108l5 5 9-10', INK.green, 2) + scrib(44, 110, 4) + ink('M24 128l5 5 9-10', INK.green, 2) + scrib(44, 130, 3) + '<circle cx="30" cy="152" r="5" fill="none" stroke="#1c1c1c" stroke-width="1.4"/>' + scrib(44, 153, 4), '#faf8f1');
   return [cornell, maths, doc, plan, notes];
 }
 /**

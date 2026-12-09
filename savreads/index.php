@@ -20,7 +20,7 @@ $v = static fn(string $f): string => $f . '?v=' . (@filemtime(__DIR__ . '/' . $f
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
     <title>SavReads</title>
     <meta name="description" content="Free, open read-later app and feed reader: save any article and read it clean, without ads or trackers, with highlights, notes and tags on every device. Imports from Pocket and Instapaper. Part of SavOffice.">
-    <meta name="theme-color" content="#3d40a0">
+    <meta name="theme-color" content="#0d42b4">
     <meta name="referrer" content="strict-origin-when-cross-origin">
     <meta property="og:title" content="SavReads">
     <meta property="og:description" content="Read later, in peace. Your articles and your feeds, clean and private. Part of SavOffice.">

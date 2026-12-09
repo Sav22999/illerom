@@ -62,13 +62,13 @@ $fonts = '@font-face{font-family:Notch;src:url(' . $f('assets/fonts/stack-sans-n
 <?php else: ?>
     body { background: #f6f5f3; color: #1d1d22; }
     .sun { position: absolute; right: -110px; bottom: -170px; width: 460px; height: 460px; border-radius: 50%; background: #ffd166; opacity: .32; }
-    .dot { position: absolute; left: -90px; top: -120px; width: 330px; height: 330px; border-radius: 50%; background: rgb(120 69 244 / .12); }
+    .dot { position: absolute; left: -90px; top: -120px; width: 330px; height: 330px; border-radius: 50%; background: rgb(100 106 249 / .12); }
     .brand { position: absolute; left: 76px; top: 70px; display: flex; align-items: center; gap: 18px; }
     .brand img { width: 74px; height: 74px; }
     .brand span { font-size: 56px; letter-spacing: -.04em; line-height: 1; font-weight: 400; }
     .brand b { font-weight: 800; }
     h1 { position: absolute; left: 76px; top: 196px; width: 560px; font-size: 62px; line-height: 1.02; letter-spacing: -.05em; font-weight: 800; }
-    h1 em { font-style: normal; background: linear-gradient(90deg, #7845f4, #13a079 55%, #d6378a); -webkit-background-clip: text; background-clip: text; color: transparent; }
+    h1 em { font-style: normal; background: linear-gradient(90deg, #646af9, #199388 55%, #de365a); -webkit-background-clip: text; background-clip: text; color: transparent; }
     .lede { position: absolute; left: 78px; top: 362px; width: 540px; font-size: 23px; line-height: 1.38; color: #5e5e68; font-weight: 500; }
     .pills { position: absolute; left: 76px; bottom: 62px; display: flex; flex-wrap: wrap; gap: 10px; width: 640px; }
     .pills li { display: inline-flex; align-items: center; gap: 8px; padding: 7px 13px; border-radius: 99px; background: #fff; border: 1px solid #e4e2de; font-size: 17px; font-weight: 600; }
@@ -77,7 +77,7 @@ $fonts = '@font-face{font-family:Notch;src:url(' . $f('assets/fonts/stack-sans-n
     .grid li { width: <?= count($suite) > 16 ? 82 : 104 ?>px; height: <?= count($suite) > 16 ? 82 : 104 ?>px; display: grid; place-items: center; border-radius: <?= count($suite) > 16 ? 21 : 26 ?>px; background: #fff; box-shadow: 0 12px 28px rgb(30 20 40 / .10), 0 0 0 1px rgb(30 20 40 / .05); }
     .grid img { width: <?= count($suite) > 16 ? 58 : 72 ?>px; height: <?= count($suite) > 16 ? 58 : 72 ?>px; }
     .url { position: absolute; right: 70px; bottom: 50px; font-size: 21px; font-weight: 650; display: flex; align-items: center; gap: 10px; }
-    .url i { width: 12px; height: 12px; border-radius: 4px; background: #7845f4; }
+    .url i { width: 12px; height: 12px; border-radius: 4px; background: #646af9; }
 </style>
 <body>
 <div class="dot"></div>

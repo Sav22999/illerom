@@ -145,7 +145,7 @@ $graph = $logos
     <style>
         @font-face { font-family: Inter; src: url('/assets/fonts/inter-latin-wght-normal.woff2') format('woff2'); font-weight: 100 900; font-display: swap; unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+2000-206F, U+20AC, U+2122, U+2190-2199, U+2212, U+2215; }
         @font-face { font-family: Inter; src: url('/assets/fonts/inter-latin-ext-wght-normal.woff2') format('woff2'); font-weight: 100 900; font-display: swap; unicode-range: U+0100-024F, U+1E00-1EFF, U+20A0-20AB, U+20AD-20CF, U+2C60-2C7F, U+A720-A7FF; }
-        :root { color-scheme: light dark; --bg: light-dark(#f6f5f3, #121214); --bg2: light-dark(#efedea, #18181b); --card: light-dark(#fff, #1c1c20); --text: light-dark(#1d1d22, #ececf1); --muted: light-dark(#5e5e68, #a2a2ad); --line: light-dark(#e4e2de, #2c2c33); --sun: #ffd166; --violet: #7845f4; --green: #13a079; --pink: #d6378a; --r: 22px; }
+        :root { color-scheme: light dark; --bg: light-dark(#f6f5f3, #121214); --bg2: light-dark(#efedea, #18181b); --card: light-dark(#fff, #1c1c20); --text: light-dark(#1d1d22, #ececf1); --muted: light-dark(#5e5e68, #a2a2ad); --line: light-dark(#e4e2de, #2c2c33); --sun: #ffd166; --violet: #646af9; --green: #199388; --pink: #de365a; --r: 22px; }
         * { box-sizing: border-box; }
         html { scroll-behavior: smooth; scroll-padding-top: 5rem; }
         @media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } * { transition: none !important; } }
@@ -401,7 +401,7 @@ $graph = $logos
         footer .wrap span:last-child { margin-left: auto; }
 
         /* the apps: the three main ones large (sav-card with its screenshots), then the others in groups (sav-card with rows) */
-        :root { --sav-color-primary: #7845f4; --sav-color-on-primary: #fff; --sav-font: Inter, system-ui, sans-serif; }
+        :root { --sav-color-primary: #6066ef; --sav-color-on-primary: #fff; --sav-font: Inter, system-ui, sans-serif; }
         .trio { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 1.2rem; }
         .big { display: block; height: 100%; scroll-margin-top: 6rem; --sav-card-padding: 1.3rem; }
         .big::part(base) { border-top: 4px solid var(--c); }

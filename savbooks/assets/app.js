@@ -32,7 +32,7 @@ async function boot() {
   addEventListener('online', back);
   addEventListener('offline', () => { S.offline = true; document.documentElement.classList.add('is-offline'); });
   document.documentElement.classList.toggle('is-offline', !!S.offline);
-  window.Identity?.setup({ name: 'SavBooks', lang: getLang, accent: '#8A2346', accept: 'acceptTerms', acceptUrl: () => 'terms.html', body: () => ({ lang: getLang() }) });
+  window.Identity?.setup({ name: 'SavBooks', lang: getLang, accent: '#2D5084', accept: 'acceptTerms', acceptUrl: () => 'terms.html', body: () => ({ lang: getLang() }) });
   // signed in with SavAccount (the page was left and came back): on to the document that was asked for
   const next = sessionStorage.getItem('savbooks-next');
   if (S.user?.verified && next) { sessionStorage.removeItem('savbooks-next'); if (/^(#\/?(signin|signup|welcome)?)?$/.test(location.hash)) history.replaceState(null, '', next); }

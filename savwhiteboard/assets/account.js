@@ -127,7 +127,7 @@ function forgot() {
 
 // ------------------------------------------------------------------ first page
 
-const INK = { blue: '#1d4e89', red: '#b3261e', green: '#0f6e56', orange: '#c45a0c', violet: '#5b4cf0', chalk: '#f4f1e8' };
+const INK = { blue: '#1d4e89', red: '#5e6568', green: '#0f6e56', orange: '#7a7e82', violet: '#5b4cf0', chalk: '#f1f1f1' };
 const svgEl = (w, hh, inner, bg) => h('div.lp-svg', { style: bg ? `background:${bg}` : null, html: `<svg viewBox="0 0 ${w} ${hh}" xmlns="http://www.w3.org/2000/svg" preserveAspectRatio="xMidYMid slice">${inner}</svg>` });
 const dots = (gap, c) => `<defs><pattern id="d${gap}${c.slice(1)}" width="${gap}" height="${gap}" patternUnits="userSpaceOnUse"><circle cx="${gap / 2}" cy="${gap / 2}" r="1.1" fill="${c}"/></pattern></defs><rect width="100%" height="100%" fill="url(#d${gap}${c.slice(1)})"/>`;
 const grid = (gap, c) => `<defs><pattern id="g${gap}${c.slice(1)}" width="${gap}" height="${gap}" patternUnits="userSpaceOnUse"><path d="M${gap} 0V${gap}H0" fill="none" stroke="${c}" stroke-width=".7"/></pattern></defs><rect width="100%" height="100%" fill="url(#g${gap}${c.slice(1)})"/>`;
@@ -136,15 +136,15 @@ const ink = (d, c, w = 2.4, o = 1) => `<path d="${d}" fill="none" stroke="${c}" 
 /** Small boards for the fan of the first page: drawn, not real, the same in both themes. */
 function pages() {
   // dots: a mind map written by hand
-  const map = svgEl(150, 200, dots(10, '#c9c4bb') + ink('M48 92c10-14 44-16 56 0s-8 28-28 28-38-12-28-28z', INK.blue) + ink('M58 100c4-6 8-6 10 0M70 100c3-5 7-5 9 0M82 98c2-4 5-4 7 0', INK.blue, 1.8)
-    + ink('M50 88 28 52M104 92l22-34M96 116l26 38M54 116l-22 34', INK.blue, 1.8) + `<rect x="8" y="34" width="38" height="20" rx="3" fill="#fff3a3"/><rect x="110" y="40" width="34" height="20" rx="3" fill="#cdeaf7"/><rect x="104" y="150" width="38" height="22" rx="3" fill="#ffd9b8"/><rect x="10" y="150" width="34" height="20" rx="3" fill="#d3f3d8"/>`
+  const map = svgEl(150, 200, dots(10, '#c4c4c5') + ink('M48 92c10-14 44-16 56 0s-8 28-28 28-38-12-28-28z', INK.blue) + ink('M58 100c4-6 8-6 10 0M70 100c3-5 7-5 9 0M82 98c2-4 5-4 7 0', INK.blue, 1.8)
+    + ink('M50 88 28 52M104 92l22-34M96 116l26 38M54 116l-22 34', INK.blue, 1.8) + `<rect x="8" y="34" width="38" height="20" rx="3" fill="#fff3a3"/><rect x="110" y="40" width="34" height="20" rx="3" fill="#cdeaf7"/><rect x="104" y="150" width="38" height="22" rx="3" fill="#e0e1e3"/><rect x="10" y="150" width="34" height="20" rx="3" fill="#d3f3d8"/>`
     + ink('M14 44h22M115 50h20M110 161h24M16 160h20', '#1c1c1c', 1.5, .6));
   // blackboard: a lesson in chalk
   const chalk = svgEl(150, 200, ink('M18 40c6-10 12-10 14 0s8 10 14 0M54 36h10M58 31v10M72 40c6-10 12-10 14 0', INK.chalk, 2.2, .92) + ink('M18 70h70', INK.chalk, 1.4, .6)
     + ink('M20 100c20-30 40-30 60 0s40 30 60 0', '#ffd166', 2.4) + ink('M20 140h110M24 136v8M50 136v8M76 136v8M102 136v8', INK.chalk, 1.6, .8) + ink('M30 170c8-6 16-6 24 0', INK.chalk, 2, .85), '#22372f');
   // squares: shapes and an arrow
   const plan = svgEl(150, 200, grid(12, '#dfe4ec') + '<rect x="18" y="30" width="48" height="30" rx="4" fill="none" stroke="#1d4e89" stroke-width="2.2"/><ellipse cx="108" cy="46" rx="26" ry="16" fill="#cdeaf7" stroke="#0f5f8f" stroke-width="2"/>'
-    + ink('M66 45h14M74 39l6 6-6 6', INK.blue, 2) + '<path d="M75 92l26 20-26 20-26-20z" fill="#fff3a3" stroke="#b7791f" stroke-width="2"/>' + ink('M42 60 66 92M108 62 88 96', INK.blue, 1.8) + ink('M75 132v22M69 148l6 6 6-6', INK.blue, 2)
+    + ink('M66 45h14M74 39l6 6-6 6', INK.blue, 2) + '<path d="M75 92l26 20-26 20-26-20z" fill="#fff3a3" stroke="#87888c" stroke-width="2"/>' + ink('M42 60 66 92M108 62 88 96', INK.blue, 1.8) + ink('M75 132v22M69 148l6 6 6-6', INK.blue, 2)
     + '<rect x="46" y="156" width="58" height="24" rx="12" fill="none" stroke="#0f6e56" stroke-width="2.2"/>');
   // lines: notes with the highlighter
   const notes = svgEl(150, 200, lines(16, '#cfd8e6') + ink('M18 42h90', '#ffe14d', 11, .55) + ink('M20 42c8-4 12 4 18 0s10 4 16 0 10 4 16 0 10 4 16 0 8 3 12 0', '#1c1c1c', 1.8)
@@ -152,7 +152,7 @@ function pages() {
     + ink('M18 122h70', '#9be27a', 11, .5) + ink('M20 122c8-4 12 4 18 0s10 4 16 0 10 4 16 0 8 3 12 0', '#1c1c1c', 1.8) + ink('M22 150c8-4 12 4 18 0s10 4 16 0', INK.red, 1.8) + ink('M100 140l8 10 18-22', INK.red, 2.4), '#fffdf6');
   // dark: a laser trail over a chart
   const dark = svgEl(150, 200, dots(12, '#3a3f47') + ink('M20 160V40M20 160h112', '#e8eaed', 1.6, .7) + ink('M24 140c18-4 22-40 40-44s22 20 36 10 16-46 28-56', '#7cc4ff', 2.6)
-    + ink('M60 120c10-30 40-40 60-20', '#ff4d4d', 4, .5) + '<circle cx="120" cy="100" r="4" fill="#ff4d4d"/>', '#1d2026');
+    + ink('M60 120c10-30 40-40 60-20', '#8f989c', 4, .5) + '<circle cx="120" cy="100" r="4" fill="#8f989c"/>', '#1d2026');
   return [chalk, plan, notes, dark, map];
 }
 /**

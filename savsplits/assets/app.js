@@ -39,7 +39,7 @@ async function boot() {
     S.config = { installed: false, down: true };
     if (e.code !== 'network') console.error(e);
   }
-  window.Identity?.setup({ name: 'SavSplits', lang: getLang, accent: '#1A7F37', accept: 'acceptTerms', acceptUrl: () => 'terms.html', body: () => ({ lang: getLang() }) });
+  window.Identity?.setup({ name: 'SavSplits', lang: getLang, accent: '#377D00', accept: 'acceptTerms', acceptUrl: () => 'terms.html', body: () => ({ lang: getLang() }) });
   const next = sessionStorage.getItem('savsplits-next');
   if (S.user?.verified && next) { sessionStorage.removeItem('savsplits-next'); if (/^(#\/?(signin|signup|welcome)?)?$/.test(location.hash)) history.replaceState(null, '', next); }
   addEventListener('hashchange', route);

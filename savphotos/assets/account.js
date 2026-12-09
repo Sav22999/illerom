@@ -142,7 +142,7 @@ export function frame(root, current, main, o = {}) {
 
 /** A picture of SavPhotos for the first page: days with their photos, drawn with colours only. */
 function heroArt() {
-  const tones = [['#f6c35b', '#e07a2e'], ['#7cc7f2', '#2f7fc1'], ['#b6e2a1', '#4c9a52'], ['#f4a3b8', '#c2457a'], ['#c8b6f2', '#6a4fc0'], ['#ffd9a0', '#d98b2b'], ['#a9e4e0', '#2b9a93'], ['#e6c2a0', '#9b6a3f'], ['#9fb7f5', '#3c5bc4']];
+  const tones = [['#eacb1c', '#d58400'], ['#7cc7f2', '#2f7fc1'], ['#b6e2a1', '#4c9a52'], ['#f4a3b8', '#c2457a'], ['#c8b6f2', '#6a4fc0'], ['#f8de8b', '#cc9400'], ['#a9e4e0', '#2b9a93'], ['#e4c590', '#9b6c1c'], ['#9fb7f5', '#3c5bc4']];
   const tile = (i, n) => h('i', { style: `background:linear-gradient(${135 + i * 17}deg, ${tones[(i + n) % tones.length][0]}, ${tones[(i + n) % tones.length][1]})` });
   const day = (label, n, from) => h('div.hday', h('b', label), h('div.htiles', Array.from({ length: n }, (_, i) => tile(i, from))));
   return h('div.hart', { 'aria-hidden': 'true' }, h('div.hwin', h('div.hwbar', h('i'), h('i'), h('i'), h('span', 'SavPhotos')), day(t('today'), 5, 0), day(t('ex_day'), 3, 4), day(t('ex_trip'), 6, 2),

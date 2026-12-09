@@ -21,7 +21,7 @@ $v = static fn(string $f): string => $f . '?v=' . (@filemtime(__DIR__ . '/' . $f
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
     <title>SavTasks</title>
     <meta name="description" content="Free, open tasks: to-dos, lists, reminders and boards, together with SavCalendar and SavSchedules. Part of SavOffice.">
-    <meta name="theme-color" content="#0b7a87">
+    <meta name="theme-color" content="#6f4321">
     <meta name="referrer" content="strict-origin-when-cross-origin">
     <meta property="og:title" content="SavTasks">
     <meta property="og:description" content="Everything to do, in one place. Part of SavOffice.">

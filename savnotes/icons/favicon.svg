@@ -1,12 +1,12 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
     <defs>
         <linearGradient id="a" x1="0" y1="0" x2="1" y2="1">
-            <stop offset="0" stop-color="#a98463"/>
-            <stop offset="1" stop-color="#6b4a2f"/>
+            <stop offset="0" stop-color="#ffddb4"/>
+            <stop offset="1" stop-color="#c49a6c"/>
         </linearGradient>
         <linearGradient id="b" x1="0" y1="0" x2="1" y2="1">
-            <stop offset="0" stop-color="#4f3523"/>
-            <stop offset="1" stop-color="#2e1f14"/>
+            <stop offset="0" stop-color="#a48261"/>
+            <stop offset="1" stop-color="#7c6854"/>
         </linearGradient>
         <clipPath id="c"><path d="M20.500 4H53a5 5 0 0 1 5 5v17.500a5 5 0 0 1-5 5H20.500A13.750 13.750 0 0 1 20.500 4z"/></clipPath>
         <clipPath id="d"><path d="M43.500 60H11a5 5 0 0 1-5-5V37.500a5 5 0 0 1 5-5h32.500a13.750 13.750 0 0 1 0 27.500z"/></clipPath>
@@ -21,8 +21,8 @@
     <path d="M29 21.200h4.800V26" fill="none" stroke="#fff" stroke-width="1.600"/>
     <path d="M43.500 60H11a5 5 0 0 1-5-5V37.500a5 5 0 0 1 5-5h32.500a13.750 13.750 0 0 1 0 27.500z" fill="url(#b)"/>
     <path d="M6 37.500a5 5 0 0 1 5-5h3V60h-3a5 5 0 0 1-5-5z" fill="#000" fill-opacity=".25"/>
-    <rect x="19" y="38" width="20" height="11" rx="2.400" fill="#fffaf1"/>
-    <path d="M22.500 42h13M22.500 45.500h8" stroke="#6b4a2f" stroke-width="1.800" stroke-linecap="round"/>
+    <rect x="19" y="38" width="20" height="11" rx="2.400" fill="#fefaed"/>
+    <path d="M22.500 42h13M22.500 45.500h8" stroke="#c49a6c" stroke-width="1.800" stroke-linecap="round"/>
     <rect x="45" y="32" width="4.200" height="29" fill="#000" fill-opacity=".38" clip-path="url(#d)"/>
     <path d="M23 55h6v9l-3-2.600-3 2.600z" fill="#ffd166"/>
 </svg>

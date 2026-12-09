@@ -18,8 +18,8 @@ $v = static fn(string $f): string => $f . '?v=' . (@filemtime(__DIR__ . '/' . $f
     <title>SavPresentations</title>
     <meta name="description"
           content="A free, open source presentation editor: themes that already look good, live collaboration, precise sharing, PDF, PowerPoint and OpenDocument files.">
-    <meta name="theme-color" content="#f7f5fc" media="(prefers-color-scheme: light)">
-    <meta name="theme-color" content="#110d1c" media="(prefers-color-scheme: dark)">
+    <meta name="theme-color" content="#fcf4f4" media="(prefers-color-scheme: light)">
+    <meta name="theme-color" content="#1a0b0b" media="(prefers-color-scheme: dark)">
     <meta property="og:title" content="SavPresentations">
     <meta property="og:description" content="Presentations, without the weight.">
     <meta property="og:image" content="https://www.illerom.eu/savpresentations/icons/icon-512.png">

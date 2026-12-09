@@ -15,7 +15,7 @@ $v = static fn(string $f): string => $f . '?v=' . (@filemtime(__DIR__ . '/' . $f
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
     <title>SavNotes</title>
     <meta name="description" content="Free, open digital notebooks: notebooks of sheets with squares, lines or dots, written by hand with pen, pencil and highlighter, or typed as a document. Part of SavOffice.">
-    <meta name="theme-color" content="#7b5434">
+    <meta name="theme-color" content="#8c6a3c">
     <meta name="referrer" content="strict-origin-when-cross-origin">
     <meta property="og:title" content="SavNotes">
     <meta property="og:description" content="Your notebooks, by hand or typed. Part of SavOffice.">

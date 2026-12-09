@@ -21,7 +21,7 @@ $drive = preg_match('/^[A-Za-z0-9]{16}$/', (string)($_GET['savdrive'] ?? '')) ? 
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
     <title>SavPdfs</title>
     <meta name="description" content="Free, open PDF viewer and editor: read any PDF with search, outline, bookmarks and a night mode, then add, move, rotate and remove pages, write on it, sign it and save it to your device or SavDrive. Part of SavOffice.">
-    <meta name="theme-color" content="#c41e3a">
+    <meta name="theme-color" content="#c12d00">
     <meta name="referrer" content="strict-origin-when-cross-origin">
     <meta property="og:title" content="SavPdfs">
     <meta property="og:description" content="Read and edit your PDFs, privately: the files stay on your device or in SavDrive. Part of SavOffice.">

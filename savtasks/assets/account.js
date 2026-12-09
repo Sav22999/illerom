@@ -113,7 +113,7 @@ function forgot() {
 
 // ------------------------------------------------------------------ first page
 
-const C = { teal: '#0b7a87', blue: '#1f56d1', red: '#c93a2f', green: '#0f8a63', amber: '#c27a06', violet: '#6a2cf0', pink: '#c2307a' };
+const C = { teal: '#6f4321', blue: '#1f56d1', red: '#c93a2f', green: '#0f8a63', amber: '#c27a06', violet: '#6a2cf0', pink: '#c2307a' };
 /** Small pages of lists and boards for the fan of the first page: drawn, not real, the same in both themes. */
 function pages() {
   const bar = (title, c = C.teal) => h('div.lp-bar', h('i.lp-dot', { style: `background:${c}` }), h('b', title));

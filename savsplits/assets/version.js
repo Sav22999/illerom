@@ -1,7 +1,12 @@
 /** The version of SavSplits (in the footer) and what changed in each one (the page #/changelog). Newest first. */
-export const VERSION = '1.4.0';
+export const VERSION = '1.4.1';
 
 export const CHANGES = [
+  {
+    v: '1.4.1', date: '2026-12-09', items: [
+      ['New colour: SavSplits is now light green — the icon, the buttons, the links and the light and dark themes — as part of the new colours of SavOffice, whose logo now has the colours of SavDocuments, SavSpreadsheets and SavPresentations', 'Nuovo colore: SavSplits ora è verde chiaro — l’icona, i pulsanti, i link e i temi chiaro e scuro — nei nuovi colori di SavOffice, il cui logo ora ha i colori di SavDocuments, SavSpreadsheets e SavPresentations'],
+    ],
+  },
   {
     v: '1.4.0', date: '2026-12-08', items: [
       ['Starred: press the star of a group in the home, yours or one you are in, to find it in «Starred», in the side menu (on phones in the bar at the bottom), as in SavDocuments and SavPresentations. The star is only yours: the others in the group do not see it', 'Preferiti: premi la stella di un gruppo nella home, tuo o di cui fai parte, per ritrovarlo in «Preferiti», nel menu a lato (sui telefoni nella barra in basso), come in SavDocuments e SavPresentations. La stella è solo tua: gli altri del gruppo non la vedono'],

@@ -112,7 +112,7 @@ function forgot() {
 
 // ------------------------------------------------------------------ first page
 
-const C = { indigo: '#4338ca', teal: '#0b7a87', red: '#c4362f', gold: '#b7791f', green: '#138a52', pink: '#c2307a', blue: '#1f56d1' };
+const C = { indigo: '#9c3d0a', teal: '#0b7a87', red: '#c4362f', gold: '#b7791f', green: '#138a52', pink: '#c2307a', blue: '#a73726' };
 /** Small pages of the address book for the fan of the first page: drawn, not real, the same in both themes. */
 function pages() {
   const it = getLang() === 'it';

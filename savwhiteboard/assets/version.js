@@ -1,7 +1,12 @@
 /** The version of SavWhiteboard (in the footer) and what changed in each one (the page #/changelog). Newest first. */
-export const VERSION = '1.3.1';
+export const VERSION = '1.3.2';
 
 export const CHANGES = [
+  {
+    v: '1.3.2', date: '2026-12-09', items: [
+      ['New colour: SavWhiteboard is now light grey — the icon, the buttons, the links and the light and dark themes — as part of the new colours of SavOffice, whose logo now has the colours of SavDocuments, SavSpreadsheets and SavPresentations', 'Nuovo colore: SavWhiteboard ora è grigio chiaro — l’icona, i pulsanti, i link e i temi chiaro e scuro — nei nuovi colori di SavOffice, il cui logo ora ha i colori di SavDocuments, SavSpreadsheets e SavPresentations'],
+    ],
+  },
   {
     v: '1.3.1', date: '2026-12-09', items: [
       ['Undo in the home: moving a board to the trash, restoring it, renaming it, duplicating it and its star say what was done with «Undo»; «Recent actions» (the clock button next to the view) lists what was done in this visit, each undoable on its own, and ⌘/Ctrl+Z undoes the last one while the list of boards is on screen (inside a board ⌘/Ctrl+Z stays the undo of the board). Deleting for ever and emptying the trash are listed but cannot be undone', 'Annulla nella home: spostare una lavagna nel cestino, ripristinarla, rinominarla, duplicarla e la sua stella dicono cosa è stato fatto con «Annulla»; «Azioni recenti» (il pulsante con l’orologio accanto alla vista) elenca ciò che è stato fatto in questa visita, ognuna annullabile da sola, e ⌘/Ctrl+Z annulla l’ultima mentre l’elenco delle lavagne è sullo schermo (dentro una lavagna ⌘/Ctrl+Z resta l’annulla della lavagna). Eliminare per sempre e svuotare il cestino sono elencati ma non si possono annullare'],

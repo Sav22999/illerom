@@ -1,7 +1,12 @@
 /** The version of SavReads (in the footer) and what changed in each one (the page #/changelog). Newest first. */
-export const VERSION = '1.1.5';
+export const VERSION = '1.1.6';
 
 export const CHANGES = [
+  {
+    v: '1.1.6', date: '2026-12-09', items: [
+      ['New colour: SavReads is now blue — the icon, the buttons, the links and the light and dark themes — as part of the new colours of SavOffice, whose logo now has the colours of SavDocuments, SavSpreadsheets and SavPresentations', 'Nuovo colore: SavReads ora è blu — l’icona, i pulsanti, i link e i temi chiaro e scuro — nei nuovi colori di SavOffice, il cui logo ora ha i colori di SavDocuments, SavSpreadsheets e SavPresentations'],
+    ],
+  },
   {
     v: '1.1.5', date: '2026-12-09', items: [
       ['The head of the list (and the selection bar) stays at the top while you scroll, with a light shadow, as in SavDrive and SavPhotos', 'La testata dell’elenco (e la barra della selezione) resta in alto mentre scorri, con una leggera ombra, come in SavDrive e SavPhotos'],

@@ -16,7 +16,7 @@ $v = static fn(string $f): string => $f . '?v=' . (@filemtime(__DIR__ . '/' . $f
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
     <title>SavContacts</title>
     <meta name="description" content="Free, open address book: contacts with emails, phones, addresses and birthdays, groups, duplicates merged, vCard and CSV files. Part of SavOffice.">
-    <meta name="theme-color" content="#4338ca">
+    <meta name="theme-color" content="#9c3d0a">
     <meta name="referrer" content="strict-origin-when-cross-origin">
     <meta property="og:title" content="SavContacts">
     <meta property="og:description" content="Your contacts, tidy and yours. Part of SavOffice.">

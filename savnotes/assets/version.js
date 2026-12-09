@@ -1,7 +1,12 @@
 /** The version of SavNotes (in the footer) and what changed in each one (the page #/changelog). Newest first. */
-export const VERSION = '1.3.1';
+export const VERSION = '1.3.2';
 
 export const CHANGES = [
+  {
+    v: '1.3.2', date: '2026-12-09', items: [
+      ['New colour: SavNotes is now tan — the icon, the buttons, the links and the light and dark themes — as part of the new colours of SavOffice, whose logo now has the colours of SavDocuments, SavSpreadsheets and SavPresentations', 'Nuovo colore: SavNotes ora è beige-marrone chiaro — l’icona, i pulsanti, i link e i temi chiaro e scuro — nei nuovi colori di SavOffice, il cui logo ora ha i colori di SavDocuments, SavSpreadsheets e SavPresentations'],
+    ],
+  },
   {
     v: '1.3.1', date: '2026-12-09', items: [
       ['Undo in the home: moving a notebook to the trash, restoring it, renaming it, duplicating it, its tags and its star say what was done with «Undo», and so do renaming a tag (deleting a tag is listed but cannot be undone); «Recent actions» (the clock button next to the view) lists what was done in this visit, each undoable on its own, and ⌘/Ctrl+Z undoes the last one while the list of notebooks is on screen (inside a notebook ⌘/Ctrl+Z stays the undo of the notebook). Deleting for ever and emptying the trash are listed but cannot be undone', 'Annulla nella home: spostare un quaderno nel cestino, ripristinarlo, rinominarlo, duplicarlo, i suoi tag e la sua stella dicono cosa è stato fatto con «Annulla», e così rinominare un tag (eliminare un tag è elencato ma non si può annullare); «Azioni recenti» (il pulsante con l’orologio accanto alla vista) elenca ciò che è stato fatto in questa visita, ognuna annullabile da sola, e ⌘/Ctrl+Z annulla l’ultima mentre l’elenco dei quaderni è sullo schermo (dentro un quaderno ⌘/Ctrl+Z resta l’annulla del quaderno). Eliminare per sempre e svuotare il cestino sono elencati ma non si possono annullare'],

@@ -128,18 +128,18 @@ function forgot() {
 
 /** Small pages of articles for the fan of the first page: drawn, not real, the same in both themes. */
 function pages() {
-  const lines = (y, n, w = [150, 160, 120, 155, 140, 90], c = '#d9dce6') => w.slice(0, n).map((x, i) => `<rect x="22" y="${y + i * 13}" width="${x}" height="6" rx="3" fill="${c}"/>`).join('');
-  const page = (pic, head, tone, hl = -1) => h('div.lp-svg', { style: 'background:#fff', html: `<svg viewBox="0 0 200 232" xmlns="http://www.w3.org/2000/svg" preserveAspectRatio="xMidYMid slice"><rect width="200" height="96" fill="${tone}"/>${pic}<rect x="22" y="110" width="${head}" height="11" rx="4" fill="#1d1f3d"/><rect x="22" y="128" width="${head * .62}" height="11" rx="4" fill="#1d1f3d"/><circle cx="28" cy="153" r="6" fill="#c7cbe0"/><rect x="40" y="150" width="60" height="6" rx="3" fill="#a9aec8"/>${hl >= 0 ? `<rect x="18" y="${168 + hl * 13}" width="150" height="11" rx="3" fill="#ffd166" opacity=".7"/>` : ''}${lines(170, 5)}</svg>` });
+  const lines = (y, n, w = [150, 160, 120, 155, 140, 90], c = '#d6dde8') => w.slice(0, n).map((x, i) => `<rect x="22" y="${y + i * 13}" width="${x}" height="6" rx="3" fill="${c}"/>`).join('');
+  const page = (pic, head, tone, hl = -1) => h('div.lp-svg', { style: 'background:#fff', html: `<svg viewBox="0 0 200 232" xmlns="http://www.w3.org/2000/svg" preserveAspectRatio="xMidYMid slice"><rect width="200" height="96" fill="${tone}"/>${pic}<rect x="22" y="110" width="${head}" height="11" rx="4" fill="#122044"/><rect x="22" y="128" width="${head * .62}" height="11" rx="4" fill="#122044"/><circle cx="28" cy="153" r="6" fill="#c0cde5"/><rect x="40" y="150" width="60" height="6" rx="3" fill="#a0b0ce"/>${hl >= 0 ? `<rect x="18" y="${168 + hl * 13}" width="150" height="11" rx="3" fill="#ffd166" opacity=".7"/>` : ''}${lines(170, 5)}</svg>` });
   // science: a planet with its ring
-  const a = page('<circle cx="100" cy="48" r="26" fill="#fff3c4"/><ellipse cx="100" cy="48" rx="50" ry="11" fill="none" stroke="#fff" stroke-width="4" transform="rotate(-14 100 48)"/>', 150, '#3d40a0', 1);
+  const a = page('<circle cx="100" cy="48" r="26" fill="#fff3c4"/><ellipse cx="100" cy="48" rx="50" ry="11" fill="none" stroke="#fff" stroke-width="4" transform="rotate(-14 100 48)"/>', 150, '#0d42b4', 1);
   // travel: hills and a sun
   const b = page('<circle cx="150" cy="34" r="16" fill="#ffd166"/><path d="M0 96 60 40l40 34 30-22 70 44z" fill="#2f6b4f"/><path d="M0 96 50 62l50 34z" fill="#3f8a66"/>', 132, '#bfe3f2');
   // food: a bowl
   const c = page('<ellipse cx="100" cy="58" rx="56" ry="12" fill="#f4d9b5"/><path d="M44 58a56 34 0 0 0 112 0z" fill="#e2733f"/><circle cx="84" cy="50" r="7" fill="#7cb342"/><circle cx="108" cy="47" r="6" fill="#ffd166"/>', 140, '#fbe9da', 3);
   // a story: a lighthouse at night
-  const d = page('<circle cx="40" cy="26" r="2" fill="#fff"/><circle cx="160" cy="20" r="2" fill="#fff"/><path d="M92 96 98 30h8l6 66z" fill="#fff"/><rect x="96" y="22" width="12" height="10" fill="#ffd166"/><path d="M108 27 200 6v40z" fill="#ffd166" opacity=".35"/>', 120, '#1d2b4f');
+  const d = page('<circle cx="40" cy="26" r="2" fill="#fff"/><circle cx="160" cy="20" r="2" fill="#fff"/><path d="M92 96 98 30h8l6 66z" fill="#fff"/><rect x="96" y="22" width="12" height="10" fill="#ffd166"/><path d="M108 27 200 6v40z" fill="#ffd166" opacity=".35"/>', 120, '#042d55');
   // ideas: shapes
-  const e = page('<rect x="38" y="24" width="44" height="44" rx="8" fill="#ff7a59"/><circle cx="126" cy="48" r="24" fill="#5b5fd6"/><path d="M150 72 172 30l22 42z" fill="#ffd166"/>', 146, '#eef0fb', 0);
+  const e = page('<rect x="38" y="24" width="44" height="44" rx="8" fill="#ff7a59"/><circle cx="126" cy="48" r="24" fill="#2662ef"/><path d="M150 72 172 30l22 42z" fill="#ffd166"/>', 146, '#eaf1fe', 0);
   return [a, b, c, d, e];
 }
 /**

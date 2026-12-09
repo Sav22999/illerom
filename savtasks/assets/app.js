@@ -43,7 +43,7 @@ async function boot() {
     S.config = { installed: false, down: true };
     if (e.code !== 'network') console.error(e);
   }
-  window.Identity?.setup({ name: 'SavTasks', lang: getLang, accent: '#0B7A87', accept: 'acceptTerms', acceptUrl: () => 'terms.html', body: () => ({ lang: getLang() }) });
+  window.Identity?.setup({ name: 'SavTasks', lang: getLang, accent: '#6F4321', accept: 'acceptTerms', acceptUrl: () => 'terms.html', body: () => ({ lang: getLang() }) });
   const next = sessionStorage.getItem('savtasks-next');
   if (S.user?.verified && next) { sessionStorage.removeItem('savtasks-next'); if (/^(#\/?(signin|signup|welcome)?)?$/.test(location.hash)) history.replaceState(null, '', next); }
   addEventListener('hashchange', route);

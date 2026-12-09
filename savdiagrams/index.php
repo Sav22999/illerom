@@ -15,7 +15,7 @@ $v = static fn(string $f): string => $f . '?v=' . (@filemtime(__DIR__ . '/' . $f
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
     <title>SavDiagrams</title>
     <meta name="description" content="Free, open diagrams: flowcharts, org charts, mind maps and simple schemes, with shapes, connectors that stay attached and automatic layout. Part of SavOffice.">
-    <meta name="theme-color" content="#4352d6">
+    <meta name="theme-color" content="#3a3e45">
     <meta name="referrer" content="strict-origin-when-cross-origin">
     <meta property="og:title" content="SavDiagrams">
     <meta property="og:description" content="Ideas in order, at a glance. Part of SavOffice.">

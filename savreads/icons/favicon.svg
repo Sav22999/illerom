@@ -1,12 +1,12 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
     <defs>
         <linearGradient id="a" x1="0" y1="0" x2="1" y2="1">
-            <stop offset="0" stop-color="#7479de"/>
-            <stop offset="1" stop-color="#3d40a0"/>
+            <stop offset="0" stop-color="#78a1ff"/>
+            <stop offset="1" stop-color="#2b62d6"/>
         </linearGradient>
         <linearGradient id="b" x1="0" y1="0" x2="1" y2="1">
-            <stop offset="0" stop-color="#2b2d75"/>
-            <stop offset="1" stop-color="#171844"/>
+            <stop offset="0" stop-color="#244da4"/>
+            <stop offset="1" stop-color="#1c346b"/>
         </linearGradient>
     </defs>
     <!-- an S made of two pieces, as in the other apps of SavOffice: above, the round glasses of who reads, a glint on a

@@ -1,7 +1,12 @@
 /** The version of SavSchedules (in the footer) and what changed in each one (the page #/changelog). Newest first. */
-export const VERSION = '1.5.0';
+export const VERSION = '1.5.1';
 
 export const CHANGES = [
+  {
+    v: '1.5.1', date: '2026-12-09', items: [
+      ['New colour: SavSchedules is now orange — the icon, the buttons, the links and the light and dark themes — as part of the new colours of SavOffice, whose logo now has the colours of SavDocuments, SavSpreadsheets and SavPresentations', 'Nuovo colore: SavSchedules ora è arancione — l’icona, i pulsanti, i link e i temi chiaro e scuro — nei nuovi colori di SavOffice, il cui logo ora ha i colori di SavDocuments, SavSpreadsheets e SavPresentations'],
+    ],
+  },
   {
     v: '1.5.0', date: '2026-12-08', items: [
       ['Slot assignment: how many slots each person gets (a number, or all of them shared out evenly), and whether the slots of one person come one after the other or spread out (by at least some slots), as a preferred or required rule', 'Assegnazione slot: quanti slot riceve ogni persona (un numero, o tutti divisi in parti uguali), e se gli slot di una persona vengono uno dopo l’altro o distanziati (di almeno qualche slot), come regola preferita o obbligatoria'],

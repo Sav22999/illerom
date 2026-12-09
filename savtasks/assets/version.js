@@ -1,7 +1,12 @@
 /** The version of SavTasks (in the footer) and what changed in each one (the page #/changelog). Newest first. */
-export const VERSION = '1.4.5';
+export const VERSION = '1.4.6';
 
 export const CHANGES = [
+  {
+    v: '1.4.6', date: '2026-12-09', items: [
+      ['New colour: SavTasks is now brown — the icon, the buttons, the links and the light and dark themes — as part of the new colours of SavOffice, whose logo now has the colours of SavDocuments, SavSpreadsheets and SavPresentations', 'Nuovo colore: SavTasks ora è marrone — l’icona, i pulsanti, i link e i temi chiaro e scuro — nei nuovi colori di SavOffice, il cui logo ora ha i colori di SavDocuments, SavSpreadsheets e SavPresentations'],
+    ],
+  },
   {
     v: '1.4.5', date: '2026-12-02', items: [
       ['The times of tasks, reminders and tracked time say their time zone (CET, GMT-5…): yours, chosen in the settings', 'Gli orari di attività, promemoria e tempo registrato indicano il loro fuso orario (CET, GMT-5…): il tuo, scelto nelle impostazioni'],

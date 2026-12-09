@@ -33,7 +33,7 @@ async function boot() {
     S.config = { installed: false, down: true };
     if (e.code !== 'network') console.error(e);
   }
-  window.Identity?.setup({ name: 'SavNotes', lang: getLang, accent: '#7B5434', accept: 'acceptTerms', acceptUrl: () => 'terms.html', body: () => ({ lang: getLang() }) });
+  window.Identity?.setup({ name: 'SavNotes', lang: getLang, accent: '#8C6A3C', accept: 'acceptTerms', acceptUrl: () => 'terms.html', body: () => ({ lang: getLang() }) });
   const next = sessionStorage.getItem('savnotes-next');
   if (S.user?.verified && next) { sessionStorage.removeItem('savnotes-next'); if (/^(#\/?(signin|signup|welcome)?)?$/.test(location.hash)) history.replaceState(null, '', next); }
   addEventListener('hashchange', route);

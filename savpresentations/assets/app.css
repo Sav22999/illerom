@@ -20,47 +20,47 @@
 }
 
 :root, .sav-theme-light {
-    --sav-color-primary: #6d3bef;
+    --sav-color-primary: #c51446;
     --sav-color-on-primary: #ffffff;
-    --sav-color-bg: #f7f5fc;
-    --sav-color-surface-2: #f0ecf9;
-    --sav-color-border: #e4ddf2;
-    --sav-color-text: #1b1530;
-    --sav-color-text-muted: #645c7c;
+    --sav-color-bg: #fcf4f4;
+    --sav-color-surface-2: #f8ebe9;
+    --sav-color-border: #f1dbd8;
+    --sav-color-text: #2b1112;
+    --sav-color-text-muted: #785957;
     --sav-font: "UI", system-ui, sans-serif;
     --sav-radius: 10px;
     --sav-radius-lg: 16px;
     --coral: #e0447c;
-    --canvas: #e9e4f3;
+    --canvas: #f2e3e1;
 }
 
 .sav-theme-dark {
-    --sav-color-primary: #a98bff;
-    --sav-color-on-primary: #190a3d;
-    --sav-color-bg: #110d1c;
-    --sav-color-surface: #1a1528;
-    --sav-color-surface-2: #241d36;
-    --sav-color-border: #342b4b;
-    --sav-color-text: #efeaf9;
-    --sav-color-text-muted: #a79ec0;
-    --sav-color-input-bg: #151021;
+    --sav-color-primary: #eb7d7e;
+    --sav-color-on-primary: #32030b;
+    --sav-color-bg: #1a0b0b;
+    --sav-color-surface: #251312;
+    --sav-color-surface-2: #321a19;
+    --sav-color-border: #462826;
+    --sav-color-text: #f8e9e7;
+    --sav-color-text-muted: #bd9b98;
+    --sav-color-input-bg: #1f0e0d;
     --coral: #ff7fae;
-    --canvas: #0b0813;
+    --canvas: #110707;
 }
 
 @media (prefers-color-scheme: dark) {
     .sav-theme-auto {
-        --sav-color-primary: #a98bff;
-        --sav-color-on-primary: #190a3d;
-        --sav-color-bg: #110d1c;
-        --sav-color-surface: #1a1528;
-        --sav-color-surface-2: #241d36;
-        --sav-color-border: #342b4b;
-        --sav-color-text: #efeaf9;
-        --sav-color-text-muted: #a79ec0;
-        --sav-color-input-bg: #151021;
+        --sav-color-primary: #eb7d7e;
+        --sav-color-on-primary: #32030b;
+        --sav-color-bg: #1a0b0b;
+        --sav-color-surface: #251312;
+        --sav-color-surface-2: #321a19;
+        --sav-color-border: #462826;
+        --sav-color-text: #f8e9e7;
+        --sav-color-text-muted: #bd9b98;
+        --sav-color-input-bg: #1f0e0d;
         --coral: #ff7fae;
-        --canvas: #0b0813;
+        --canvas: #110707;
     }
 }
 
@@ -869,7 +869,7 @@ sav-menu-item.over, sav-tree-item.over, .folders sav-button.over {
     padding: .38rem;
     border-radius: 50%;
     background: rgb(255 255 255 / .94);
-    color: #1b1530;
+    color: #2b1112;
     box-shadow: var(--sav-shadow-sm);
 }
 
@@ -1537,7 +1537,7 @@ html.so-bars-grouped body.ed #app {
     height: 11px;
     margin: -5.5px;
     background: #fff;
-    border: 1.5px solid #6d3bef;
+    border: 1.5px solid #c51446;
     border-radius: 3px;
     pointer-events: auto;
     touch-action: none;
@@ -1610,7 +1610,7 @@ html.so-bars-grouped body.ed #app {
     left: 50%;
     top: 100%;
     height: 15px;
-    border-left: 1.5px solid #6d3bef;
+    border-left: 1.5px solid #c51446;
 }
 
 .hd.end {
@@ -1691,7 +1691,7 @@ html.so-bars-grouped body.ed #app {
 }
 
 .pin.notes {
-    --sav-color-primary: #6d3bef;
+    --sav-color-primary: #c51446;
 }
 
 .pin.on {
@@ -1707,7 +1707,7 @@ html.so-bars-grouped body.ed #app {
 }
 
 .parea.notes {
-    border-color: #7048e8;
+    border-color: #c32c4c;
     background: rgb(112 72 232 / .08);
 }
 
@@ -1733,7 +1733,7 @@ html.so-bars-grouped body.ed #app {
 }
 
 .pindraft.notes {
-    color: #6d3bef;
+    color: #c51446;
 }
 
 .picking .scroller, .picking .scroller * {
@@ -2112,7 +2112,7 @@ html.so-bars-grouped body.ed #app {
 }
 
 .thread.note.on::part(base) {
-    border-color: #6d3bef;
+    border-color: #c51446;
 }
 
 .thread.done {
@@ -2842,12 +2842,12 @@ sav-avatar {
 .show.tooling .show-bar { opacity: 1; }
 .show-n { white-space: nowrap; flex: none; }
 .show-bar > i { width: 1px; height: 1.4rem; margin: 0 .35rem; background: rgb(255 255 255 / .22); }
-.show-bar sav-button[aria-pressed="true"] { --sav-color-primary: #ffd23f; --sav-color-on-primary: #1b1530; }
+.show-bar sav-button[aria-pressed="true"] { --sav-color-primary: #ffd23f; --sav-color-on-primary: #2b1112; }
 .pens { display: flex; align-items: center; gap: .15rem; padding: 0 .4rem; }
-.penc.on::part(base) { box-shadow: 0 0 0 2px #1b142d, 0 0 0 4px #fff; border-radius: 50%; }
+.penc.on::part(base) { box-shadow: 0 0 0 2px #291111, 0 0 0 4px #fff; border-radius: 50%; }
 .show-chip, .show-tip { position: absolute; z-index: 4; left: 50%; top: calc(14px + env(safe-area-inset-top)); transform: translateX(-50%); display: flex; align-items: center; gap: .5rem; padding: .45rem .9rem; border-radius: 999px; background: rgb(27 20 45 / .92); color: #fff; font-size: .85rem; max-width: calc(100vw - 2rem); }
 .show-chip { pointer-events: none; } .show-chip sav-icon { color: #ffd23f; } .show-chip span { opacity: .75; }
-.show-tip { border-radius: 14px; top: calc(60px + env(safe-area-inset-top)); cursor: auto; --sav-color-text: #fff; --sav-color-neutral: #fff; --sav-color-primary: #a98bff; --sav-color-on-primary: #190a3d; }
+.show-tip { border-radius: 14px; top: calc(60px + env(safe-area-inset-top)); cursor: auto; --sav-color-text: #fff; --sav-color-neutral: #fff; --sav-color-primary: #eb7d7e; --sav-color-on-primary: #32030b; }
 .show.black .show-v, .show.black .ink, .show.black .laser { visibility: hidden; }
 body.spk { overflow: hidden; } body.spk #app { height: 100dvh; }
 .spk-main { display: grid; grid-template: auto minmax(0, 1fr) / minmax(0, 3fr) minmax(0, 2fr); gap: 1rem 1.6rem; height: 100%; padding: 1rem 1.4rem 1.2rem; }

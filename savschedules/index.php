@@ -15,7 +15,7 @@ $v = static fn(string $f): string => $f . '?v=' . (@filemtime(__DIR__ . '/' . $f
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
     <title>SavSchedules</title>
     <meta name="description" content="Free, open date polls and slot booking: find the date of a meeting, or let people book a time nobody else can take. No account needed to answer.">
-    <meta name="theme-color" content="#1f56d1">
+    <meta name="theme-color" content="#c25000">
     <meta name="referrer" content="strict-origin-when-cross-origin">
     <meta property="og:title" content="SavSchedules">
     <meta property="og:description" content="Find the date. Hand out the slots. No account needed to answer.">

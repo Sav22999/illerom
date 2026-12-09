@@ -1,7 +1,12 @@
 /** The version of SavPdfs (in the footer) and what changed in each one (the page #/changelog). Newest first. */
-export const VERSION = '1.0.0';
+export const VERSION = '1.0.1';
 
 export const CHANGES = [
+  {
+    v: '1.0.1', date: '2026-12-09', items: [
+      ['New colour: SavPdfs is now fire red — the icon, the buttons, the links and the light and dark themes — as part of the new colours of SavOffice, whose logo now has the colours of SavDocuments, SavSpreadsheets and SavPresentations', 'Nuovo colore: SavPdfs ora è rosso fuoco — l’icona, i pulsanti, i link e i temi chiaro e scuro — nei nuovi colori di SavOffice, il cui logo ora ha i colori di SavDocuments, SavSpreadsheets e SavPresentations'],
+    ],
+  },
   {
     v: '1.0.0', date: '2026-12-02', items: [
       ['Convert a PDF into the other apps: SavNotes (each page a sheet to write on), SavPresentations (each page a slide), SavBooks (the text, titles as chapters), SavWhiteboard (the pages on a board) and, as an experiment that may not be precise, SavSpreadsheets (the tables)', 'Converti un PDF nelle altre app: SavNotes (ogni pagina un foglio da annotare), SavPresentations (ogni pagina una slide), SavBooks (il testo, i titoli come capitoli), SavWhiteboard (le pagine su una lavagna) e, in via sperimentale e forse non precisa, SavSpreadsheets (le tabelle)'],

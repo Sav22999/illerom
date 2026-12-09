@@ -1,7 +1,12 @@
 /** The version of SavPresentations (in the footer) and what changed in each one (the page ?p=changelog). Newest first. */
-export const VERSION = '1.2.8';
+export const VERSION = '1.2.9';
 
 export const CHANGES = [
+  {
+    v: '1.2.9', date: '2026-12-09', items: [
+      ['New colour: SavPresentations is now red-magenta — the icon, the buttons, the links and the light and dark themes — as part of the new colours of SavOffice, whose logo now has the colours of SavDocuments, SavSpreadsheets and SavPresentations', 'Nuovo colore: SavPresentations ora è rosso magenta — l’icona, i pulsanti, i link e i temi chiaro e scuro — nei nuovi colori di SavOffice, il cui logo ora ha i colori di SavDocuments, SavSpreadsheets e SavPresentations'],
+    ],
+  },
   {
     v: '1.2.8', date: '2026-12-09', items: [
       ['Undo in the list of presentations: what you just did (into the trash, restored, renamed, moved to a folder, starred, duplicated, made a template or not, a folder made, renamed or deleted) is said by a message with «Undo», and ⌘/Ctrl+Z takes back the last one. «Recent actions» (the clock at the top of the list) shows what was done in this visit, each with its «Undo»; what cannot be taken back (deleted for ever, the trash emptied, a presentation of others removed from your list) is listed without it', 'Annulla nell’elenco delle presentazioni: ciò che hai appena fatto (nel cestino, ripristinata, rinominata, spostata in una cartella, nei preferiti, duplicata, resa modello o no, una cartella creata, rinominata o eliminata) lo dice un messaggio con «Annulla», e ⌘/Ctrl+Z annulla l’ultima azione. «Azioni recenti» (l’orologio in cima all’elenco) mostra ciò che è stato fatto in questa visita, ognuna con il suo «Annulla»; ciò che non si può annullare (eliminata per sempre, il cestino svuotato, una presentazione di altri tolta dal tuo elenco) è elencato senza'],

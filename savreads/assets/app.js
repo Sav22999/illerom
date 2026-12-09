@@ -47,7 +47,7 @@ async function boot() {
     S.config = { installed: false, down: true };
     if (e.code !== 'network') console.error(e);
   }
-  window.Identity?.setup({ name: 'SavReads', lang: getLang, accent: '#3D40A0', accept: 'acceptTerms', acceptUrl: () => 'terms.html', body: () => ({ lang: getLang() }) });
+  window.Identity?.setup({ name: 'SavReads', lang: getLang, accent: '#0D42B4', accept: 'acceptTerms', acceptUrl: () => 'terms.html', body: () => ({ lang: getLang() }) });
   // an address to save (bookmarklet, share menu) waits for the sign-in when there is none
   const p = new URLSearchParams(location.search);
   if ((p.has('save') || p.has('share')) && !S.user?.verified) sessionStorage.setItem('savreads-save', location.search);

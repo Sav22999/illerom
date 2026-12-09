@@ -15,7 +15,7 @@ $v = static fn(string $f): string => $f . '?v=' . (@filemtime(__DIR__ . '/' . $f
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
     <title>SavWhiteboard</title>
     <meta name="description" content="A free, open whiteboard without edges: pen, pencil, highlighter, typed text, notes, shapes and pictures on dots, squares or lines. Part of SavOffice.">
-    <meta name="theme-color" content="#c45a0c">
+    <meta name="theme-color" content="#7a7e82">
     <meta name="referrer" content="strict-origin-when-cross-origin">
     <meta property="og:title" content="SavWhiteboard">
     <meta property="og:description" content="A board without edges. Part of SavOffice.">

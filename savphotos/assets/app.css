@@ -3,9 +3,9 @@
    come from the SavComponents tokens with its own primary: the amber of an evening light. */
 @font-face { font-family: "Stack Sans Notch"; src: url(../../assets/fonts/stack-sans-notch.ttf); font-display: swap; }
 
-:root, .sav-theme-light { --sav-color-primary: #9a5f00; --sav-color-on-primary: #fff; --sav-color-bg: #faf7f2; --sav-color-surface: #fff; --sav-color-surface-2: #f1ebe1; --sav-color-text: #241b10; --sav-color-text-muted: #6b5d4b; --sav-color-border: #e7dccb; --sav-font: Inter, system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif; --accent: #e8a317; --card: #fff; --thumb: #efe7da; --tile-r: 6px; }
-.sav-theme-dark { --sav-color-primary: #f2bd4b; --sav-color-on-primary: #2a1b00; --sav-color-bg: #13110e; --sav-color-surface: #1c1915; --sav-color-surface-2: #27221b; --sav-color-text: #f2ebe0; --sav-color-text-muted: #b2a590; --sav-color-border: #383024; --sav-color-input-bg: #17140f; --accent: #f2bd4b; --card: #1c1915; --thumb: #262019; }
-@media (prefers-color-scheme: dark) { .sav-theme-auto { --sav-color-primary: #f2bd4b; --sav-color-on-primary: #2a1b00; --sav-color-bg: #13110e; --sav-color-surface: #1c1915; --sav-color-surface-2: #27221b; --sav-color-text: #f2ebe0; --sav-color-text-muted: #b2a590; --sav-color-border: #383024; --sav-color-input-bg: #17140f; --accent: #f2bd4b; --card: #1c1915; --thumb: #262019; } }
+:root, .sav-theme-light { --sav-color-primary: #946c00; --sav-color-on-primary: #fff; --sav-color-bg: #f9f8f1; --sav-color-surface: #fff; --sav-color-surface-2: #efecde; --sav-color-text: #231c0b; --sav-color-text-muted: #695f44; --sav-color-border: #e5dec6; --sav-font: Inter, system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif; --accent: #d5ad00; --card: #fff; --thumb: #ede8d6; --tile-r: 6px; }
+.sav-theme-dark { --sav-color-primary: #e4c600; --sav-color-on-primary: #251d00; --sav-color-bg: #13110d; --sav-color-surface: #1c1914; --sav-color-surface-2: #262319; --sav-color-text: #f0ecdd; --sav-color-text-muted: #afa78a; --sav-color-border: #373120; --sav-color-input-bg: #16140d; --accent: #e4c600; --card: #1c1914; --thumb: #252116; }
+@media (prefers-color-scheme: dark) { .sav-theme-auto { --sav-color-primary: #e4c600; --sav-color-on-primary: #251d00; --sav-color-bg: #13110d; --sav-color-surface: #1c1914; --sav-color-surface-2: #262319; --sav-color-text: #f0ecdd; --sav-color-text-muted: #afa78a; --sav-color-border: #373120; --sav-color-input-bg: #16140d; --accent: #e4c600; --card: #1c1914; --thumb: #252116; } }
 
 *, ::before, ::after { box-sizing: border-box; }
 html { height: 100%; -webkit-text-size-adjust: 100%; }
@@ -36,7 +36,7 @@ sav-menu-item:focus-visible, sav-radio:focus-visible { outline: none; }
 .hero-t > p { margin: 1.2rem 0 1.6rem; font-size: 1.12rem; color: var(--sav-color-text-muted); max-width: 34rem; text-wrap: pretty; } .hero-t small { display: block; margin-top: 1rem; color: var(--sav-color-text-muted); }
 /* the picture of SavPhotos: days with their photos, drawn with colours */
 .hart { position: relative; padding: 1rem 0 1rem 1rem; }
-.hart::before { content: ""; position: absolute; inset: 8% 0 -2% 10%; border-radius: 28px; background: linear-gradient(135deg, #ffd56b, #c97a00); opacity: .2; transform: rotate(3deg); }
+.hart::before { content: ""; position: absolute; inset: 8% 0 -2% 10%; border-radius: 28px; background: linear-gradient(135deg, #f0de40, #b88500); opacity: .2; transform: rotate(3deg); }
 .hwin { position: relative; background: var(--card); border: 1px solid var(--sav-color-border); border-radius: 20px; box-shadow: 0 24px 60px rgb(80 50 0 / .18); padding: 0 1.2rem 1.2rem; display: grid; gap: .9rem; }
 .hwbar { display: flex; align-items: center; gap: .4rem; padding: .85rem 0 .1rem; font-size: .85rem; font-weight: 650; } .hwbar i { width: .65rem; height: .65rem; border-radius: 50%; background: var(--sav-color-border); } .hwbar span { margin-left: .5rem; }
 .hday { display: grid; gap: .4rem; } .hday b { font-size: .8rem; font-weight: 650; }
@@ -101,7 +101,7 @@ sav-infinite-scroll:has(.gskel)::part(footer) { display: none; } /* the skeleton
 .tile .noimg, .noimg { display: grid; place-items: center; width: 100%; height: 100%; font-size: 1.6rem; color: var(--sav-color-text-muted); background: var(--thumb); }
 .vbadge { position: absolute; right: .4rem; bottom: .4rem; display: inline-flex; align-items: center; gap: .2rem; padding: .1rem .45rem .1rem .3rem; border-radius: 99px; background: rgb(0 0 0 / .55); color: #fff; font-size: .72rem; font-weight: 600; font-variant-numeric: tabular-nums; }
 .vbadge sav-icon { font-size: .8rem; }
-.fav { position: absolute; right: .4rem; top: .35rem; color: #ffd166; font-size: .95rem; filter: drop-shadow(0 1px 2px rgb(0 0 0 / .6)); }
+.fav { position: absolute; right: .4rem; top: .35rem; color: #f1da35; font-size: .95rem; filter: drop-shadow(0 1px 2px rgb(0 0 0 / .6)); }
 .chk { position: absolute; left: .45rem; top: .45rem; width: 1.4rem; height: 1.4rem; border-radius: 50%; display: grid; place-items: center; border: 2px solid #fff; background: rgb(0 0 0 / .22); color: transparent; font-size: .8rem; opacity: 0; transition: opacity .12s, background .12s; box-shadow: 0 1px 4px rgb(0 0 0 / .3); }
 .tile:hover .chk, .selecting .chk { opacity: 1; }
 .tile.on { border-color: var(--sav-color-primary); box-shadow: 0 0 0 1px var(--sav-color-primary); background: color-mix(in oklab, var(--sav-color-primary) 12%, var(--card)); }

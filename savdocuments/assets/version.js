@@ -1,7 +1,12 @@
 /** The version of SavDocuments (in the footer) and what changed in each one (the page #/changelog). Newest first. */
-export const VERSION = '1.2.7';
+export const VERSION = '1.2.8';
 
 export const CHANGES = [
+  {
+    v: '1.2.8', date: '2026-12-09', items: [
+      ['New colour: SavDocuments is now blue-violet — the icon, the buttons, the links and the light and dark themes — as part of the new colours of SavOffice, whose logo now has the colours of SavDocuments, SavSpreadsheets and SavPresentations', 'Nuovo colore: SavDocuments ora è blu-viola — l’icona, i pulsanti, i link e i temi chiaro e scuro — nei nuovi colori di SavOffice, il cui logo ora ha i colori di SavDocuments, SavSpreadsheets e SavPresentations'],
+    ],
+  },
   {
     v: '1.2.7', date: '2026-12-09', items: [
       ['Undo on the list of documents: moving to the trash, restoring, renaming, moving to a folder, starring, making a copy, using as a template, creating, renaming or deleting a folder can be taken back with «Undo» in the message or with ⌘/Ctrl+Z. «Recent actions» (the clock at the top of the list) shows what was done in this visit, each with its own «Undo»; what is deleted forever is listed too, but cannot be undone', 'Annulla nell’elenco dei documenti: spostare nel cestino, ripristinare, rinominare, spostare in una cartella, mettere tra i preferiti, creare una copia, usare come modello, creare, rinominare o eliminare una cartella si possono annullare con «Annulla» nel messaggio o con ⌘/Ctrl+Z. «Azioni recenti» (l’orologio in cima all’elenco) mostra cosa hai fatto in questa visita, ognuna con il suo «Annulla»; anche ciò che è eliminato per sempre è elencato, ma non si può annullare'],

@@ -112,7 +112,7 @@ function forgot() {
 
 // ------------------------------------------------------------------ first page
 
-const C = { gold: '#b7791f', green: '#138a52', red: '#c4362f', blue: '#1f56d1', violet: '#6a2cf0', teal: '#0b7a87', pink: '#c2307a' };
+const C = { gold: '#b7791f', green: '#0e8d24', red: '#c4362f', blue: '#1f56d1', violet: '#6a2cf0', teal: '#0b7a87', pink: '#c2307a' };
 /** Small pages of a group for the fan of the first page: drawn, not real, the same in both themes. */
 function pages() {
   const it = getLang() === 'it', eur = (n) => new Intl.NumberFormat(it ? 'it-IT' : 'en-GB', { style: 'currency', currency: 'EUR' }).format(n);

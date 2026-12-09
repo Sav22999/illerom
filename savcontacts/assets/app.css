@@ -3,9 +3,9 @@
    come from the SavComponents tokens with its own primary: the deep indigo of SavContacts, and the yellow of the suite. */
 @font-face { font-family: "Stack Sans Notch"; src: url(../../assets/fonts/stack-sans-notch.ttf); font-display: swap; }
 
-:root, .sav-theme-light { --sav-color-primary: #4338ca; --sav-color-on-primary: #fff; --sav-color-bg: #f5f5fc; --sav-color-surface: #fff; --sav-color-surface-2: #ebebf8; --sav-color-text: #17172e; --sav-color-text-muted: #5f5f80; --sav-color-border: #e1e1f0; --sav-indicator-l: .5; --sav-font: Inter, system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif; --sun: #ffd166; --sun-ink: #5b3f00; --row-hover: #f2f2fb; --row-active: #e7e7fa; --card: var(--sav-color-surface); }
-.sav-theme-dark { --sav-color-primary: #a9acff; --sav-color-on-primary: #15124a; --sav-color-bg: #0f0f1d; --sav-color-surface: #171728; --sav-color-surface-2: #212137; --sav-color-text: #e9e9f8; --sav-color-text-muted: #a7a7c8; --sav-color-border: #2f2f4c; --sav-color-input-bg: #131324; --sun: #f5c451; --sun-ink: #2a1d00; --row-hover: #1d1d33; --row-active: #28284a; }
-@media (prefers-color-scheme: dark) { .sav-theme-auto { --sav-color-primary: #a9acff; --sav-color-on-primary: #15124a; --sav-color-bg: #0f0f1d; --sav-color-surface: #171728; --sav-color-surface-2: #212137; --sav-color-text: #e9e9f8; --sav-color-text-muted: #a7a7c8; --sav-color-border: #2f2f4c; --sav-color-input-bg: #131324; --sun: #f5c451; --sun-ink: #2a1d00; --row-hover: #1d1d33; --row-active: #28284a; } }
+:root, .sav-theme-light { --sav-color-primary: #9c3d0a; --sav-color-on-primary: #fff; --sav-color-bg: #faf5f1; --sav-color-surface: #fff; --sav-color-surface-2: #f4eae4; --sav-color-text: #27150b; --sav-color-text-muted: #755d4e; --sav-color-border: #ebe0d9; --sav-indicator-l: .5; --sav-font: Inter, system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif; --sun: #ffd166; --sun-ink: #5b3f00; --row-hover: #f8f2ed; --row-active: #f4e6dd; --card: var(--sav-color-surface); }
+.sav-theme-dark { --sav-color-primary: #e4a582; --sav-color-on-primary: #351000; --sav-color-bg: #180e08; --sav-color-surface: #23160e; --sav-color-surface-2: #301f16; --sav-color-text: #f3e8e1; --sav-color-text-muted: #bea596; --sav-color-border: #432d20; --sav-color-input-bg: #1f120a; --sun: #f5c451; --sun-ink: #2a1d00; --row-hover: #2c1b12; --row-active: #3f2517; }
+@media (prefers-color-scheme: dark) { .sav-theme-auto { --sav-color-primary: #e4a582; --sav-color-on-primary: #351000; --sav-color-bg: #180e08; --sav-color-surface: #23160e; --sav-color-surface-2: #301f16; --sav-color-text: #f3e8e1; --sav-color-text-muted: #bea596; --sav-color-border: #432d20; --sav-color-input-bg: #1f120a; --sun: #f5c451; --sun-ink: #2a1d00; --row-hover: #2c1b12; --row-active: #3f2517; } }
 *, ::before, ::after { box-sizing: border-box; }
 html { height: 100%; -webkit-text-size-adjust: 100%; }
 body { margin: 0; min-height: 100%; background: var(--sav-color-bg); color: var(--sav-color-text); font: 400 15px/1.5 var(--sav-font); -webkit-tap-highlight-color: transparent; -webkit-font-smoothing: antialiased; }
@@ -82,23 +82,23 @@ sav-dialog h3 { font-size: .98rem; } .dlg-err { margin-top: .8rem; } .segm.wide 
 .umenu { display: flex; align-items: center; gap: .35rem; }
 .kicker { display: inline-flex; align-items: center; gap: .35rem; margin-bottom: 1rem; padding: .25rem .7rem; border-radius: 999px; background: color-mix(in oklab, var(--sav-color-primary) 11%, transparent); color: var(--sav-color-primary); font-size: .82rem; font-weight: 600; }
 /* ------------------------------------------------------------------ first page: the small pages of the fan (drawn, the same in both themes) */
-.lp { position: absolute; inset: 0; padding: 9% 8%; display: flex; flex-direction: column; gap: 4%; color: #17172e; font: 500 11px/1.2 var(--sav-font); }
+.lp { position: absolute; inset: 0; padding: 9% 8%; display: flex; flex-direction: column; gap: 4%; color: #27150b; font: 500 11px/1.2 var(--sav-font); }
 .lp-bar { display: flex; align-items: center; gap: 7px; margin-bottom: 3%; } .lp-bar b { font-size: 12.5px; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .lp-dot { width: 22px; height: 22px; border-radius: 7px; flex: none; display: grid; place-items: center; color: #fff; font-size: 12px; }
-.lp-sec { font-size: 8.5px; font-weight: 700; text-transform: uppercase; letter-spacing: .05em; color: #5f5f80; }
+.lp-sec { font-size: 8.5px; font-weight: 700; text-transform: uppercase; letter-spacing: .05em; color: #755d4e; }
 .lp-av { width: 20px; height: 20px; border-radius: 50%; display: grid; place-items: center; color: #fff; font-size: 9px; font-weight: 700; flex: none; background: #4a7a56; } .lp-av.sm { width: 22px; height: 22px; } .lp-av.to { background: #1a7f37; }
-.lp-chips { display: flex; flex-wrap: wrap; gap: 5px; align-items: center; } .lp-chips i { font-style: normal; font-weight: 700; color: #5f5f80; } .lp-chips b { padding: 3px 7px; border-radius: 99px; background: #e4f2e7; color: #13803f; font-size: 10px; }
+.lp-chips { display: flex; flex-wrap: wrap; gap: 5px; align-items: center; } .lp-chips i { font-style: normal; font-weight: 700; color: #755d4e; } .lp-chips b { padding: 3px 7px; border-radius: 99px; background: #e4f2e7; color: #13803f; font-size: 10px; }
 
 /* ------------------------------------------------------------------ first page: the small pages of the address book */
-.lp-row { display: grid; grid-template-columns: 20px minmax(0, 1fr) auto; gap: 7px; align-items: center; padding: 4px 0; border-bottom: 1px solid #ececf6; }
-.lp-row > div { display: grid; min-width: 0; } .lp-row b { font-size: 10px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; } .lp-row small { font-size: 8.5px; color: #6b6b8a; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.lp-row { display: grid; grid-template-columns: 20px minmax(0, 1fr) auto; gap: 7px; align-items: center; padding: 4px 0; border-bottom: 1px solid #f3ebe7; }
+.lp-row > div { display: grid; min-width: 0; } .lp-row b { font-size: 10px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; } .lp-row small { font-size: 8.5px; color: #80695b; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .lp-star { color: #e0a800; font-size: 11px; } .lp-age { font-style: normal; font-weight: 700; font-size: 10px; padding: 2px 6px; border-radius: 99px; background: #ffd166; color: #5b3f00; }
-.lp-card { gap: 3%; } .lp-hero { display: grid; justify-items: center; gap: 3px; padding-bottom: 6%; border-bottom: 1px solid #ececf6; text-align: center; }
-.lp-hero .lp-av { width: 42px; height: 42px; font-size: 15px; } .lp-hero b { font-size: 12.5px; } .lp-hero small { font-size: 8.5px; color: #6b6b8a; }
-.lp-line { display: grid; grid-template-columns: 16px minmax(0, 1fr); gap: 7px; align-items: center; } .lp-line sav-icon { color: #4338ca; font-size: 12px; }
-.lp-line > div { display: grid; min-width: 0; } .lp-line small { font-size: 7.5px; color: #6b6b8a; text-transform: uppercase; letter-spacing: .04em; } .lp-line b { font-size: 9.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.lp-merge { margin-top: auto; display: flex; gap: 6px; align-items: center; justify-content: center; padding: 7px; border-radius: 9px; background: #4338ca; color: #fff; font-size: 10px; }
-.lp-vcf { justify-content: space-between; } .lp-vcf code { white-space: pre; font: 600 8.5px/1.45 ui-monospace, SFMono-Regular, Menlo, monospace; color: #3730a3; background: #f0f0fb; border-radius: 10px; padding: 9px; overflow: hidden; }
+.lp-card { gap: 3%; } .lp-hero { display: grid; justify-items: center; gap: 3px; padding-bottom: 6%; border-bottom: 1px solid #f3ebe7; text-align: center; }
+.lp-hero .lp-av { width: 42px; height: 42px; font-size: 15px; } .lp-hero b { font-size: 12.5px; } .lp-hero small { font-size: 8.5px; color: #80695b; }
+.lp-line { display: grid; grid-template-columns: 16px minmax(0, 1fr); gap: 7px; align-items: center; } .lp-line sav-icon { color: #9c3d0a; font-size: 12px; }
+.lp-line > div { display: grid; min-width: 0; } .lp-line small { font-size: 7.5px; color: #80695b; text-transform: uppercase; letter-spacing: .04em; } .lp-line b { font-size: 9.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.lp-merge { margin-top: auto; display: flex; gap: 6px; align-items: center; justify-content: center; padding: 7px; border-radius: 9px; background: #9c3d0a; color: #fff; font-size: 10px; }
+.lp-vcf { justify-content: space-between; } .lp-vcf code { white-space: pre; font: 600 8.5px/1.45 ui-monospace, SFMono-Regular, Menlo, monospace; color: #762e00; background: #f8efea; border-radius: 10px; padding: 9px; overflow: hidden; }
 
 /* ------------------------------------------------------------------ the frame: header, side menu, page (as SavDrive) */
 .home { min-height: 100dvh; display: flex; flex-direction: column; }

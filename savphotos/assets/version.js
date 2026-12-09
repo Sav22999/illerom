@@ -1,6 +1,11 @@
 /** The version of SavPhotos (in the footer) and what changed in each one (the page #/changelog). Newest first. */
-export const VERSION = '1.1.5';
+export const VERSION = '1.1.6';
 export const CHANGES = [
+  {
+    v: '1.1.6', date: '2026-12-09', items: [
+      ['New colour: SavPhotos is now gold — the icon, the buttons, the links and the light and dark themes — as part of the new colours of SavOffice, whose logo now has the colours of SavDocuments, SavSpreadsheets and SavPresentations', 'Nuovo colore: SavPhotos ora è oro — l’icona, i pulsanti, i link e i temi chiaro e scuro — nei nuovi colori di SavOffice, il cui logo ora ha i colori di SavDocuments, SavSpreadsheets e SavPresentations'],
+    ],
+  },
   {
     v: '1.1.5', date: '2026-12-09', items: [
       ['Undo: what you just did (photos moved to the trash, added to an album or taken out of it, favourites, an album made or renamed, its cover or its link) can be taken back with «Undo» in the message or with ⌘/Ctrl+Z; «Recent actions», in the head of the page, lists the last ones, each to undo on its own', 'Annulla: quello che hai appena fatto (foto spostate nel cestino, aggiunte a un album o tolte, preferiti, un album creato o rinominato, la sua copertina o il suo link) si può annullare con «Annulla» nel messaggio o con ⌘/Ctrl+Z; «Azioni recenti», nella testata della pagina, elenca le ultime, ognuna da annullare da sola'],

@@ -1,12 +1,12 @@
 <svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="0 0 655.48 100" role="img" aria-label="SavPresentations"><title>SavPresentations</title><svg x="0" y="0" width="100" height="100" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
     <defs>
         <linearGradient id="a" x1="0" y1="0" x2="1" y2="1">
-            <stop offset="0" stop-color="#9b6bff"/>
-            <stop offset="1" stop-color="#6a2cf0"/>
+            <stop offset="0" stop-color="#f26d6f"/>
+            <stop offset="1" stop-color="#d0254f"/>
         </linearGradient>
         <linearGradient id="b" x1="0" y1="0" x2="1" y2="1">
-            <stop offset="0" stop-color="#5a1fd6"/>
-            <stop offset="1" stop-color="#4a1bb0"/>
+            <stop offset="0" stop-color="#b91945"/>
+            <stop offset="1" stop-color="#9b193a"/>
         </linearGradient>
     </defs>
     <!-- an S made of two slides: a picture on the first one, the second one starts the show -->

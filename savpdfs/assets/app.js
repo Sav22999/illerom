@@ -46,7 +46,7 @@ async function boot() {
     S.config = { installed: false, down: true };
     if (e.code !== 'network') console.error(e);
   }
-  window.Identity?.setup({ name: 'SavPdfs', lang: getLang, accent: '#C41E3A', accept: 'acceptTerms', acceptUrl: () => 'terms.html', body: () => ({ lang: getLang() }) });
+  window.Identity?.setup({ name: 'SavPdfs', lang: getLang, accent: '#C12D00', accept: 'acceptTerms', acceptUrl: () => 'terms.html', body: () => ({ lang: getLang() }) });
   const next = sessionStorage.getItem('savpdfs-next');
   if (S.user?.verified && next) { sessionStorage.removeItem('savpdfs-next'); if (/^(#\/?(signin|signup|welcome)?)?$/.test(location.hash)) history.replaceState(null, '', next); }
   // a PDF opened from the files of the device (installed app) or from SavDrive

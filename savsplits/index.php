@@ -16,7 +16,7 @@ $v = static fn(string $f): string => $f . '?v=' . (@filemtime(__DIR__ . '/' . $f
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
     <title>SavSplits</title>
     <meta name="description" content="Free, open shared expenses: trips, flatmates, couples, clubs and condominiums. Who paid, who owes whom, and the fewest payments to settle up. Part of SavOffice.">
-    <meta name="theme-color" content="#1a7f37">
+    <meta name="theme-color" content="#377d00">
     <meta name="referrer" content="strict-origin-when-cross-origin">
     <meta property="og:title" content="SavSplits">
     <meta property="og:description" content="Shared expenses, settled without fuss. Part of SavOffice.">

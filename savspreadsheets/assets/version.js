@@ -1,7 +1,12 @@
 /** The version of SavSpreadsheets (in the footer) and what changed in each one (the page #/changelog). Newest first. */
-export const VERSION = '1.1.7';
+export const VERSION = '1.1.8';
 
 export const CHANGES = [
+  {
+    v: '1.1.8', date: '2026-12-09', items: [
+      ['New colour: SavSpreadsheets is now teal — the icon, the buttons, the links and the light and dark themes — as part of the new colours of SavOffice, whose logo now has the colours of SavDocuments, SavSpreadsheets and SavPresentations', 'Nuovo colore: SavSpreadsheets ora è verde acqua — l’icona, i pulsanti, i link e i temi chiaro e scuro — nei nuovi colori di SavOffice, il cui logo ora ha i colori di SavDocuments, SavSpreadsheets e SavPresentations'],
+    ],
+  },
   {
     v: '1.1.7', date: '2026-12-09', items: [
       ['Fixed: some words of the list showed as codes (the List/Grid button, an empty search, an empty trash, nothing shared yet)', 'Corretto: alcune parole dell’elenco comparivano come codici (il pulsante Elenco/Griglia, una ricerca vuota, il cestino vuoto, niente di condiviso)'],

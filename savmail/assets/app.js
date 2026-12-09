@@ -31,7 +31,7 @@ async function boot() {
     S.config = { installed: false, down: true };
     if (e.code !== 'network') console.error(e);
   }
-  window.Identity?.setup({ name: 'SavMail', lang: getLang, accent: '#8F6500', accept: 'acceptTerms', acceptUrl: () => 'terms.html', body: () => ({ lang: getLang() }) });
+  window.Identity?.setup({ name: 'SavMail', lang: getLang, accent: '#27449C', accept: 'acceptTerms', acceptUrl: () => 'terms.html', body: () => ({ lang: getLang() }) });
   const next = sessionStorage.getItem('savmail-next');
   if (S.user?.verified && next) { sessionStorage.removeItem('savmail-next'); if (/^(#\/?(signin|signup|welcome)?)?$/.test(location.hash)) history.replaceState(null, '', next); }
   // back from "Sign in with Microsoft" (api ml.oauth.callback): #/?oauth=ok | cancelled | failed | expired | locked
