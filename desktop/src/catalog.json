@@ -2,7 +2,7 @@
     {
         "slug": "savbooks",
         "name": "SavBooks",
-        "color": "#8a2346",
+        "color": "#2d5084",
         "offline": "edit",
         "invite": false,
         "it": {
@@ -25,18 +25,18 @@
         "it": {
             "short": "Calendario",
             "tag": "Il tuo tempo, in un calendario.",
-            "more": "Un link privato lo mostra in Google, Outlook e Apple; e ci trovi da soli sondaggi, posti prenotati, scadenze e newsletter."
+            "more": "Inviti chiunque via email (sì, forse, no), condividi i calendari e li sincronizzi con telefono e computer (CalDAV); e ci trovi da soli sondaggi, posti prenotati, scadenze e newsletter."
         },
         "en": {
             "short": "Calendar",
             "tag": "Your time, in one calendar.",
-            "more": "A private link shows it in Google, Outlook and Apple; and polls, booked slots, due days and newsletters show up in it by themselves."
+            "more": "Invite anyone by email (yes, maybe, no), share your calendars and sync them with your phone and computer (CalDAV); and polls, booked slots, due days and newsletters show up in it by themselves."
         }
     },
     {
         "slug": "savcontacts",
         "name": "SavContacts",
-        "color": "#4338ca",
+        "color": "#9c3d0a",
         "offline": "read",
         "invite": false,
         "it": {
@@ -53,7 +53,7 @@
     {
         "slug": "savdiagrams",
         "name": "SavDiagrams",
-        "color": "#4352d6",
+        "color": "#3a3e45",
         "offline": "queue",
         "invite": false,
         "it": {
@@ -70,7 +70,7 @@
     {
         "slug": "savdocuments",
         "name": "SavDocuments",
-        "color": "#0f6e56",
+        "color": "#4743d0",
         "offline": "edit",
         "invite": false,
         "it": {
@@ -89,7 +89,7 @@
         "name": "SavDrive",
         "color": "#0a6fb0",
         "offline": "read",
-        "invite": true,
+        "invite": false,
         "it": {
             "short": "File e cartelle",
             "tag": "I tuoi file, in un drive tutto tuo.",
@@ -121,7 +121,7 @@
     {
         "slug": "savmail",
         "name": "SavMail",
-        "color": "#2563eb",
+        "color": "#27449c",
         "offline": "online",
         "invite": false,
         "it": {
@@ -155,41 +155,41 @@
     {
         "slug": "savnotes",
         "name": "SavNotes",
-        "color": "#7b5434",
+        "color": "#8c6a3c",
         "offline": "queue",
         "invite": false,
         "it": {
             "short": "Quaderni",
             "tag": "I tuoi quaderni, a mano o a tastiera.",
-            "more": "Fogli veri, di formato fisso: sullo stesso foglio scrivi a mano e digiti, e il testo continua sul foglio successivo."
+            "more": "Fogli veri, di formato fisso: sullo stesso foglio scrivi a mano e digiti, e il testo continua sul foglio successivo. Dal telefono o dal tablet scansioni un foglio di carta e diventa una pagina del quaderno."
         },
         "en": {
             "short": "Notebooks",
             "tag": "Your notebooks, by hand or typed.",
-            "more": "Real sheets of a fixed size: on the same sheet you write by hand and type, and the text carries on to the next sheet."
+            "more": "Real sheets of a fixed size: on the same sheet you write by hand and type, and the text carries on to the next sheet. From a phone or tablet you scan a sheet of paper and it becomes a page of the notebook."
         }
     },
     {
         "slug": "savpdfs",
         "name": "SavPdfs",
-        "color": "#c41e3a",
-        "offline": "edit",
+        "color": "#c12d00",
+        "offline": "read",
         "invite": false,
         "it": {
             "short": "PDF",
-            "tag": "Leggi e modifica ogni PDF.",
-            "more": "Cerchi nel testo, segui l’indice, metti segnalibri e leggi di notte; poi aggiungi, giri, sposti ed elimini pagine, scrivi testo, metti immagini e firme."
+            "tag": "Leggere un PDF, e cambiarlo davvero.",
+            "more": "Cerchi nel testo, evidenzi, commenti e leggi di notte; poi modifichi il testo dentro la pagina, compili e crei moduli, aggiungi, giri e sposti pagine, metti immagini e firme. Ogni PDF si salva da solo in SavDrive."
         },
         "en": {
             "short": "PDFs",
-            "tag": "Read and edit any PDF.",
-            "more": "Search the text, follow the outline, bookmark pages and read at night; then add, turn, move and delete pages, write text, add pictures and signatures."
+            "tag": "Read a PDF, and really change it.",
+            "more": "Search the text, highlight, comment and read at night; then edit the text right in the page, fill in and make forms, add, turn and move pages, put in pictures and signatures. Every PDF saves itself in SavDrive."
         }
     },
     {
         "slug": "savphotos",
         "name": "SavPhotos",
-        "color": "#b7791f",
+        "color": "#946c00",
         "offline": "read",
         "invite": true,
         "it": {
@@ -223,7 +223,7 @@
     {
         "slug": "savpresentations",
         "name": "SavPresentations",
-        "color": "#6d3bef",
+        "color": "#c51446",
         "offline": "edit",
         "invite": false,
         "it": {
@@ -240,7 +240,7 @@
     {
         "slug": "savreads",
         "name": "SavReads",
-        "color": "#3d40a0",
+        "color": "#0d42b4",
         "offline": "read",
         "invite": false,
         "it": {
@@ -257,7 +257,7 @@
     {
         "slug": "savschedules",
         "name": "SavSchedules",
-        "color": "#1f56d1",
+        "color": "#c25000",
         "offline": "read",
         "invite": false,
         "it": {
@@ -274,7 +274,7 @@
     {
         "slug": "savsplits",
         "name": "SavSplits",
-        "color": "#1a7f37",
+        "color": "#377d00",
         "offline": "queue",
         "invite": false,
         "it": {
@@ -291,7 +291,7 @@
     {
         "slug": "savspreadsheets",
         "name": "SavSpreadsheets",
-        "color": "#4d7c0f",
+        "color": "#007e74",
         "offline": "edit",
         "invite": false,
         "it": {
@@ -308,7 +308,7 @@
     {
         "slug": "savtasks",
         "name": "SavTasks",
-        "color": "#0b7a87",
+        "color": "#6f4321",
         "offline": "queue",
         "invite": false,
         "it": {
@@ -325,7 +325,7 @@
     {
         "slug": "savwhiteboard",
         "name": "SavWhiteboard",
-        "color": "#c45a0c",
+        "color": "#707478",
         "offline": "queue",
         "invite": false,
         "it": {

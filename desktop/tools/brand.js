@@ -156,9 +156,9 @@ const dmg = (k, mark) => `
       Trascina SavOffice nella cartella Applicazioni<br><span style="color:#8a8399">Drag SavOffice to the Applications folder</span>
     </div>
     <svg width="660" height="420" viewBox="0 0 660 420" style="position:absolute;inset:0">
-      <defs><linearGradient id="g" x1="0" x2="1"><stop offset="0" stop-color="#7845f4"/><stop offset=".5" stop-color="#13a079"/><stop offset="1" stop-color="#d6378a"/></linearGradient></defs>
+      <defs><linearGradient id="g" x1="0" x2="1"><stop offset="0" stop-color="#646af9"/><stop offset=".5" stop-color="#199388"/><stop offset="1" stop-color="#de365a"/></linearGradient></defs>
       <path d="M262 214 C 300 180, 360 180, 398 214" fill="none" stroke="url(#g)" stroke-width="5" stroke-linecap="round" stroke-dasharray="1 13"/>
-      <path d="M386 196 L402 217 L377 222" fill="none" stroke="#d6378a" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/>
+      <path d="M386 196 L402 217 L377 222" fill="none" stroke="#de365a" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/>
     </svg>
     <div style="position:absolute;bottom:18px;left:0;right:0;text-align:center;font-size:11px;color:#9a93a8;letter-spacing:.02em">illerom.eu/savoffice</div>
   </div>`;
@@ -169,7 +169,7 @@ app.whenReady().then(async () => {
   fs.mkdirSync(path.join(out, 'icons'), { recursive: true });
   const mark = svgOf(path.join(repo, 'savoffice/icons/favicon.svg'));
   // SavOffice: icon.icns (macOS), icon.ico (Windows), icon.png and icons/<n>x<n>.png (Linux); apps/savoffice.png (its windows)
-  const big = await icon(tile(mark, '#7845f4', 600), path.join(out, 'apps', 'savoffice'));
+  const big = await icon(tile(mark, '#646af9', 600), path.join(out, 'apps', 'savoffice'));
   if (MAC) fs.copyFileSync(path.join(out, 'apps', 'savoffice.icns'), path.join(out, 'icon.icns'));
   fs.copyFileSync(path.join(out, 'apps', 'savoffice.ico'), path.join(out, 'icon.ico'));
   const flat = MAC ? big : big.crop({ x: 64, y: 64, width: 896, height: 896 }); // Windows and Linux: the thin margin (icon())
