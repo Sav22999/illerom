@@ -95,6 +95,7 @@ export function openViewer({ items, index, more, actions = {}, pub = null, perso
     fav?.addEventListener('change', async () => { const on = fav.hasAttribute('pressed'); try { await a.star(x, on); } catch (e) { fail(e); fav.toggleAttribute('pressed', !on); } });
     const moreB = !pub ? drop(h('sav-button', { icon: 'more-vertical', label: t('more'), appearance: 'outline', variant: 'neutral', square: true, size: 'sm' }), () => [
       canAddFace(x) ? ['user-plus', t('face_add'), () => startAdding()] : null,
+      canAddFace(x) ? ['scan-face', t('face_again'), () => lookAgain(x)] : null,
       a.album ? ['album', t('add_to_album'), () => a.album(x)] : null,
       a.cover ? ['image', t('set_cover'), () => a.cover(x)] : null,
       a.remove ? ['minus-circle', t('remove_from_album'), async () => { if (await a.remove(x)) gone(x); }] : null,
@@ -124,6 +125,7 @@ export function openViewer({ items, index, more, actions = {}, pub = null, perso
       !pub ? ['info', t('details'), () => toggleInfo(), { check: infoOn }] : null,
       tagFaces.length ? ['tag', t('tags_menu'), () => toggleTags(), { check: tagsOn }] : null,
       canAddFace(x) ? ['user-plus', t('face_add'), () => startAdding()] : null,
+      canAddFace(x) ? ['scan-face', t('face_again'), () => lookAgain(x)] : null,
       !pub && canEdit(x) ? ['sliders-horizontal', t('ed_btn'), () => openEditor(x)] : null,
       !pub && a.star ? [x.star ? 'star-off' : 'star', t(x.star ? 'unfav' : 'fav'), async () => { const on = !x.star; await a.star(x, on); drawBar(x); }] : null,
       !pub && a.album ? ['album', t('add_to_album'), () => a.album(x)] : null,
@@ -255,6 +257,17 @@ export function openViewer({ items, index, more, actions = {}, pub = null, perso
       try { await addFace(x, b); } catch (err) { fail(err); } finally { busy = false; stopAdding(); }
     };
     addLayer.onpointercancel = () => { start = null; box?.remove(); box = null; };
+  }
+  /** this photo looked at again for faces now (names and faces chosen by hand stay), its tags drawn again */
+  async function lookAgain(x) {
+    const wait = toast(t('face_again_busy'), 'info', { duration: 0 });
+    try {
+      const { lookAgain: again } = await import('./faces.js');
+      const n = await again(x);
+      actions.faceChanged?.();
+      toast(t(n === 1 ? 'face_again_done_1' : 'face_again_done', { n }), 'success');
+      if (items[i] === x && !closed) { await drawTags(x, true); if (infoOn) drawInfo(x); }
+    } catch (e) { fail(e); } finally { wait?.hide?.(); wait?.remove?.(); }
   }
   function stopAdding() {
     if (!adding) return;

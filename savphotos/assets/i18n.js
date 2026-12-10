@@ -454,6 +454,7 @@ const T = {
   mem_bdays: ['Birthdays coming up', 'Compleanni in arrivo'], mem_bday: ['{name}’s birthday', 'Compleanno di {name}'], mem_bday_age: ['{name} turns {n}', '{name} compie {n} anni'],
   mem_bday_today: ['Today', 'Oggi'], mem_bday_tomorrow: ['Tomorrow', 'Domani'], mem_bday_in: ['In {n} days', 'Tra {n} giorni'],
   face_add: ['Add a person', 'Aggiungi una persona'], face_add_hint: ['Drag a box around the face (or tap it)', 'Trascina un riquadro intorno al volto (o toccalo)'],
+  face_again: ['Look again for people', 'Cerca di nuovo le persone'], face_again_busy: ['Looking at the photo again…', 'Guardo di nuovo la foto…'], face_again_done: ['{n} faces in this photo', '{n} volti in questa foto'], face_again_done_1: ['1 face in this photo', '1 volto in questa foto'],
   face_add_who: ['Who is it?', 'Chi è?'], face_added: ['Person added to the photo', 'Persona aggiunta alla foto'],
   err_face_there: ['That face is already in the photo: tap its name to change who it is.', 'Quel volto è già nella foto: tocca il suo nome per cambiare chi è.'],
   err_stale: ['The photo changed meanwhile: open it again and retry.', 'La foto è cambiata nel frattempo: riaprila e riprova.'],

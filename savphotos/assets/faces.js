@@ -14,7 +14,7 @@ import { prefs } from './account.js';
 const MODELS = new URL('../vendor/face-api/model/', import.meta.url).href;
 // how sure the search must be of a face: SURE_MIN alone, NEAR_MIN next to a face it is sure of
 const SURE_MIN = 0.55, NEAR_MIN = 0.4;
-const MAX_SIDE = 1600, MIN_FACE = 40, MIN_HERE = 24, CROP = 112;
+const MAX_SIDE = 1600, MIN_FACE = 40, MIN_HERE = 16, CROP = 112;
 let fa = null, loading = null, running = false, again = false;
 // photos already tried in this page (looked at, or whose answer the server did not take): never asked again in a loop,
 // so a photo that cannot be read (its file gone: 404) does not make the browser ask the hosting over and over (429)
@@ -103,6 +103,15 @@ async function lookIn(m, c, v) {
   // the same face found twice (once alone, once out of a box of two): the surer one
   out.sort((p, q) => q.detection.score - p.detection.score);
   found = held(out.filter((f, i) => !out.slice(0, i).some((g) => iou(f.detection.box, g.detection.box) > 0.45)));
+  // a face found with less certainty that lies over surer ones (the same face seen a little to the side, or a box across two
+  // faces) is not one more face: one up to 0.8 sure lying 18% or more over them, one unsure touching two of them. A second
+  // head next to a face barely touches its box
+  const share = (a, b) => Math.max(0, Math.min(a.x + a.width, b.x + b.width) - Math.max(a.x, b.x)) * Math.max(0, Math.min(a.y + a.height, b.y + b.height) - Math.max(a.y, b.y)) / (a.width * a.height);
+  found = found.filter((f) => {
+    if (f.detection.score >= 0.8) return true;
+    const over = found.filter((g) => g !== f && g.detection.score > f.detection.score).map((g) => share(f.detection.box, g.detection.box)).filter((x) => x > 0.04);
+    return over.reduce((t, x) => t + x, 0) < 0.18 && !(f.detection.score < SURE_MIN && over.length >= 2);
+  });
   const crop = Object.assign(document.createElement('canvas'), { width: CROP, height: CROP }), g = crop.getContext('2d');
   // large enough in the photo itself (its full size: a face read from a closer look keeps its detail), and not a speck here
   const big = (q) => Math.min(q.width, q.height) * v.k >= MIN_FACE && Math.min(q.width, q.height) >= MIN_HERE;
@@ -152,18 +161,20 @@ async function tiles(m, v) {
 
 /**
  * The faces around the faces found (an area 5 faces wide and 3 tall around each, at most 8 areas, not one already looked
- * at), each area seen at 640 px or more from the photo at its full size: the small faces of a group next to one found
+ * at for a face of about that size), each area seen at 640 px or more from the photo at its full size: the small faces of a group next to one found
  */
 async function around(m, v, found) {
   const out = [], seen = [];
-  for (const f of found.filter((x) => x.detection.score >= SURE_MIN).slice(0, 24)) {
+  // (also around a face found with less certainty: two small heads together are often both unsure at first)
+  for (const f of found.slice(0, 24)) {
     if (seen.length >= 8) break;
     const b = f.detection.box, cx = b.x + b.width / 2, cy = b.y + b.height / 2;
-    if (seen.some((a) => cx > a.x0 + b.width && cx < a.x1 - b.width && cy > a.y0 + b.height && cy < a.y1 - b.height)) continue;
+    // an area already looked at for a face of about this size (one made for a much larger face was seen less closely)
+    if (seen.some((a) => a.fw < 1.4 * b.width && a.fw > 0.7 * b.width && cx > a.x0 + b.width && cx < a.x1 - b.width && cy > a.y0 + b.height && cy < a.y1 - b.height)) continue;
     const x0 = Math.max(0, cx - 2.5 * b.width), x1 = Math.min(v.W, cx + 2.5 * b.width), y0 = Math.max(0, cy - 1.5 * b.height), y1 = Math.min(v.H, cy + 1.5 * b.height);
     // an area as large as the photo: nothing to gain
     if ((x1 - x0) * (y1 - y0) > 0.45 * v.W * v.H) continue;
-    seen.push({ x0, y0, x1, y1 });
+    seen.push({ x0, y0, x1, y1, fw: b.width });
     const [sub, k] = piece(v, x0, y0, x1 - x0, y1 - y0, 640);
     const all = await m.detectAllFaces(sub, new m.SsdMobilenetv1Options({ minConfidence: NEAR_MIN, maxResults: 12 })).withFaceLandmarks().withFaceDescriptors();
     for (const g of all) {
@@ -174,6 +185,14 @@ async function around(m, v, found) {
     await idle();
   }
   return out;
+}
+
+/** One photo looked at again for faces, now (its faces chosen by hand and the names stay): how many faces it has */
+export async function lookAgain(x) {
+  const faces = await look(x);
+  const r = await api('photos.faces.set', { id: x.id, v: x.v, faces });
+  if (r.stale) throw Object.assign(new Error('stale'), { code: 'stale' });
+  return r.faces ?? faces.length;
 }
 
 /**
