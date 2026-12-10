@@ -4,7 +4,7 @@
  *
  * Accounts:     auth.config, auth.me, auth.register, auth.login (and the routes of ../identity/identity.php), auth.resend, auth.verify, auth.logout,
  *               auth.password, auth.forgot, auth.reset, auth.prefs, auth.profile, auth.export, auth.delete
- * Drive:        drive.list, drive.folders, office.get (what an app of SavOffice keeps, listed), folder.create, node.rename, node.move, node.copy, node.star, node.color,
+ * Drive:        drive.list, drive.folders, office.get (what an app of SavOffice keeps, listed), folder.create, node.rename, node.move, node.copy, node.star, node.opened, node.color,
  *               node.trash, node.restore, node.delete, trash.empty, node.share
  * Files:        file.get (GET: the file itself; inline=1 shows it in the page when it is safe), folder.zip (a folder as a ZIP), file.thumb, file.thumbs, file.heads (what the cards show of many files), file.part (a picture inside a file of SavOffice), node.info, upload.start
  *               (conflict: rename keeps both when the name is taken, otherwise 409 name_taken),
@@ -26,11 +26,39 @@ declare(strict_types=1);
 require __DIR__ . '/../lib/bootstrap.php';
 
 header('X-Robots-Tag: noindex');
+// What went wrong, in the answer of an error: with debug on, or for an administrator signed in (to find the cause of a 500
+// from the browser, without the log of the host). Nobody else sees it.
+function api_detail(string $what): ?string
+{
+    try {
+        if (config_value('debug', false)) return $what;
+        $u = current_user();
+        return $u && is_master($u) ? $what : null;
+    } catch (Throwable $e) { return null; }
+}
+
 set_exception_handler(function (Throwable $e) {
     if ($e->getMessage() === 'not_installed') fail('not_installed', 503);
     if (db_in_transaction()) db()->rollBack();
     error_log('SavDrive API: ' . $e->getMessage() . ' @ ' . $e->getFile() . ':' . $e->getLine());
-    send_json(['ok' => false, 'error' => 'server', 'detail' => config_value('debug', false) ? $e->getMessage() : null], 500);
+    send_json(['ok' => false, 'error' => 'server', 'detail' => api_detail($e->getMessage() . ' @ ' . basename($e->getFile()) . ':' . $e->getLine())], 500);
+});
+
+// the errors nothing can catch (memory or time over, a fatal error): logged, and answered as JSON with what it was (to an
+// administrator), instead of an empty 500. A little memory is kept aside to be able to answer after "memory exhausted"
+@ini_set('display_errors', '0'); // the errors go to the log; the answer stays JSON (an HTML error would break it)
+$GLOBALS['api_reserve'] = str_repeat(' ', 512 * 1024);
+register_shutdown_function(function () {
+    $e = error_get_last();
+    if (!$e || !in_array($e['type'], [E_ERROR, E_CORE_ERROR, E_COMPILE_ERROR, E_PARSE, E_USER_ERROR], true)) return;
+    unset($GLOBALS['api_reserve']);
+    @ini_set('memory_limit', '-1');
+    error_log('SavDrive API (fatal): ' . $e['message'] . ' @ ' . $e['file'] . ':' . $e['line'] . ' · ' . ($_GET['r'] ?? ''));
+    if (headers_sent()) return;
+    while (ob_get_level() > 0) @ob_end_clean();
+    http_response_code(500);
+    header('Content-Type: application/json; charset=utf-8');
+    echo json_encode(['ok' => false, 'error' => 'server', 'detail' => api_detail($e['message'] . ' @ ' . basename($e['file']) . ':' . $e['line'])]);
 });
 
 $r = (string)($_GET['r'] ?? '');
@@ -55,11 +83,21 @@ if ($r === 'file.get') {
 }
 
 // The small picture of an image (for the cards of the grid): who can read the file
+/**
+ * Whether a file can have a small picture: an image (drawn by GD when it has none), or a video with its cover (a frame
+ * drawn by a browser, kept next to the file: never made from the video here).
+ */
+function has_picture(array $n): bool
+{
+    $m = (string)$n['mime'];
+    return str_starts_with($m, 'image/') || (str_starts_with($m, 'video/') && !empty($n['bkey']) && is_file(blob_path((int)$n['user_id'], (string)$n['bkey']) . '.t.jpg'));
+}
+
 if ($r === 'file.thumb') {
     $u = current_user();
     $n = $u && $u['status'] === 'active' && is_activated($u) ? node_by_uid((string)($_GET['id'] ?? '')) : null;
     $role = $n && $n['kind'] === 'file' ? node_role($u, $n) : null;
-    $path = $role && ($role === 'owner' || (!$n['trashed_at'] && level($role) >= level('read') && owner_active((int)$n['user_id']))) && str_starts_with((string)$n['mime'], 'image/') ? thumb_path($n) : null;
+    $path = $role && ($role === 'owner' || (!$n['trashed_at'] && level($role) >= level('read') && owner_active((int)$n['user_id']))) && has_picture($n) ? thumb_path($n) : null;
     if (!$path) {
         http_response_code(404);
         exit;
@@ -87,7 +125,7 @@ if ($r === 'file.thumbs') {
     foreach ($ids as $id) {
         $n = node_by_uid($id);
         $role = $n && $n['kind'] === 'file' ? node_role($u, $n) : null;
-        if (!$role || ($role !== 'owner' && ($n['trashed_at'] || level($role) < level('read') || !owner_active((int)$n['user_id']))) || !str_starts_with((string)$n['mime'], 'image/')) { $out[$id] = null; continue; }
+        if (!$role || ($role !== 'owner' && ($n['trashed_at'] || level($role) < level('read') || !owner_active((int)$n['user_id']))) || !has_picture($n)) { $out[$id] = null; continue; }
         if (!is_file(blob_path((int)$n['user_id'], (string)$n['bkey']) . '.t.jpg') && microtime(true) - $t0 > 3) { $later[] = $id; continue; }
         $path = thumb_path($n);
         $out[$id] = $path ? base64_encode((string)file_get_contents($path)) : null;
@@ -180,7 +218,7 @@ if ($r === 'pub.get' || $r === 'pub.thumbs' || $r === 'pub.zip') {
         $t0 = microtime(true);
         foreach ($ids as $id) {
             $n = pub_inside($root, $id, 'file');
-            if (!$n || !$n['bkey'] || !str_starts_with((string)$n['mime'], 'image/')) { $out[$id] = null; continue; }
+            if (!$n || !$n['bkey'] || !has_picture($n)) { $out[$id] = null; continue; }
             if (!is_file(blob_path((int)$n['user_id'], (string)$n['bkey']) . '.t.jpg') && microtime(true) - $t0 > 3) { $later[] = $id; continue; }
             $path = thumb_path($n);
             $out[$id] = $path ? base64_encode((string)file_get_contents($path)) : null;
@@ -227,9 +265,9 @@ if ($r === 'tmp.get' || $r === 'tmp.zip') {
     zip_send(count($items) === 1 ? clean_name($items[0]['name']) . '.zip' : 'SavDrive ' . gmdate('Y-m-d') . '.zip', $entries);
 }
 
-// POST is JSON (a form of another site cannot send it); only a piece of an upload travels as itself, with the X-CSRF-Token header
+// POST is JSON (a form of another site cannot send it); only a piece of an upload or a small picture (a cover) travels as itself, with the X-CSRF-Token header
 $ctype = (string)($_SERVER['CONTENT_TYPE'] ?? '');
-if ($_SERVER['REQUEST_METHOD'] === 'POST' && stripos($ctype, 'application/json') !== 0 && !(($r === 'upload.chunk' || $r === 'photos.thumbset' || $r === 'photos.pub.add.chunk' || $r === 'pub.add.chunk') && stripos($ctype, 'application/octet-stream') === 0)
+if ($_SERVER['REQUEST_METHOD'] === 'POST' && stripos($ctype, 'application/json') !== 0 && !(($r === 'upload.chunk' || $r === 'photos.thumbset' || $r === 'file.cover' || $r === 'photos.pub.add.chunk' || $r === 'pub.add.chunk') && stripos($ctype, 'application/octet-stream') === 0)
     && !($r === 'photos.upload' && stripos($ctype, 'multipart/form-data') === 0)) fail('bad_request', 415); // SavPhotos sends a photo, its data and its small picture in one request
 remember_app_url();
 if (random_int(1, 60) === 1) { purge_old(); vault_resets_due(); temp_purge(); } // temporary links that are over (lib/temp.php)
@@ -365,7 +403,7 @@ identity_route($r);
 
 // SavPhotos (../savphotos/): the photos and videos of the drive, with albums; its routes are in lib/photos.php
 if (strncmp($r, 'photos.', 7) === 0) {
-    require __DIR__ . '/../lib/photos.php';
+    require_once __DIR__ . '/../lib/photos.php';
     photos_route($r);
 }
 
@@ -813,12 +851,34 @@ switch ($r) {
         foreach (own_nodes($u) as $n) db()->prepare('UPDATE ' . t('nodes') . ' SET starred = ? WHERE id = ?')->execute([$on, $n['id']]);
         send_json(['ok' => true]);
 
+    case 'node.opened':
+        // {id}: a file of this person opened here (its preview, an app of SavOffice): it goes to the top of Recent.
+        // file.get counts only downloads, as the small pictures of the files come from there too
+        $u = writer();
+        $n = node_by_uid((string)(body()['id'] ?? ''));
+        if ($n && $n['kind'] === 'file' && (int)$n['user_id'] === (int)$u['id'] && !$n['trashed_at']) {
+            db()->prepare('UPDATE ' . t('nodes') . ' SET opened_at = ? WHERE id = ? AND (opened_at IS NULL OR opened_at < ?)')->execute([now_utc(), $n['id'], gmdate('Y-m-d H:i:s', time() - 30)]);
+        }
+        send_json(['ok' => true]);
+
     case 'node.color':
         // The colour of a folder ('' = the usual one)
         $u = writer();
         $c = (string)(body()['color'] ?? '');
         if ($c !== '' && !preg_match('/^#[0-9a-f]{6}$/', $c)) fail('bad_request', 422);
         foreach (reach_nodes($u, 'write') as $n) if ($n['kind'] === 'folder') db()->prepare('UPDATE ' . t('nodes') . ' SET color = ? WHERE id = ?')->execute([$c, $n['id']]);
+        send_json(['ok' => true]);
+
+    case 'file.cover':
+        // ?id=: the body is the cover of a video, a frame drawn by the browser (a JPEG of at most 1600 px, drawn again by GD),
+        // or the small picture of a HEIC or TIFF (the server cannot read them): made at its upload from the file on the device, or the
+        // first time it is seen. Who can change the file
+        $u = writer();
+        $n = node_by_uid((string)($_GET['id'] ?? ''));
+        if (!$n || $n['kind'] !== 'file' || $n['trashed_at'] || !$n['bkey'] || !preg_match('#^(video/|image/hei[cf]|image/tiff)#', (string)$n['mime'])) fail('not_found', 404);
+        if (level(node_role($u, $n)) < level('write')) fail('forbidden', 403);
+        require_once __DIR__ . '/../lib/photos.php';
+        if (!photo_save_thumb($n, (string)file_get_contents('php://input', false, null, 0, PHOTO_THUMB_MAX + 1))) fail('bad_thumb', 422);
         send_json(['ok' => true]);
 
     case 'node.trash':

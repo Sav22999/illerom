@@ -7,8 +7,8 @@
  * two by two: they are not shown together again, unless a new copy of one of them arrives; then the group comes back with
  * the new one marked, and the photos already said apart are kept (one never goes to the trash for the other).
  */
-import { btn, bytes, confirm, dialog, dropBtn, empty, errText, h, icon, iconBtn, put, select } from './ui.js';
-import { t } from './i18n.js';
+import { btn, bytes, confirm, dialog, dropBtn, empty, errText, h, icon, iconBtn, put, select, toast } from './ui.js';
+import { getLang, t } from './i18n.js';
 import { api, fileUrl, previewUrl, thumbFor } from './store.js';
 import { commands, frame, go, pageMenu, prefs, setPrefs } from './account.js';
 import { takenLabel, typeLabel } from './grid.js';
@@ -35,20 +35,52 @@ export async function dupesPage(root) {
   frame(root, 'duplicates', main, { cls: 'photos' });
   document.title = t('duplicates') + ' – SavPhotos';
   commands();
+  // the title and what is going on at once: the first answer can take a while with many photos
+  put(head, h('h1', t('duplicates')));
+  const busy = (what) => put(note, h('sav-alert', { variant: 'neutral' }, h('sav-spinner', { slot: 'icon' }), h('b', what), h('small.muted', ' ' + t('dupes_why'))));
+  busy(t('dupes_wait'));
   put(box, h('div.dulist', Array.from({ length: 3 }, () => h('sav-skeleton.dusk', { shape: 'rect' }))));
 
+  // the copies shown as they are found: at once those known so far, then, while the photos just arrived are prepared (a few
+  // at a time), the new ones are added at the end; the groups already on screen stay where they are (one that grew is
+  // updated in its place). run: a newer load (after a merge, an undo…) stops the one before
+  let run = 0;
   async function load() {
+    const me = ++run;
+    const still = () => !gone && me === run;
     try {
-      data = await api('photos.dupes');
-      // still photos to prepare (just arrived): a few more at a time, then the groups again
-      while (data.left > 0 && !gone) { put(note, h('sav-alert', { variant: 'neutral' }, h('sav-spinner', { slot: 'icon' }), t('dupes_scanning', { n: data.left }))); await api('photos.dupes.scan', {}); data = await api('photos.dupes'); }
-    } catch (e) { if (!gone) put(box, h('div.dempty', empty('cloud-off', errText(e)))); return; }
-    if (gone) return;
+      let fresh = await api('photos.dupes', undefined, { quick: 1 });
+      while (still()) {
+        data = { ...fresh, groups: inPlace(data?.groups, fresh.groups) };
+        if (!(fresh.left > 0)) break;
+        busy(t(fresh.left === 1 ? 'dupes_scanning_1' : 'dupes_scanning', { n: fresh.left.toLocaleString(getLang()) }));
+        draw();
+        await api('photos.dupes.scan', {});
+        if (!still()) return;
+        fresh = await api('photos.dupes', undefined, { quick: 1 });
+      }
+    } catch (e) { if (still()) { put(note); if (data) draw(); else put(box, h('div.dempty', empty('cloud-off', errText(e)))); if (data) toast(errText(e), 'danger'); } return; }
+    if (!still()) return;
     put(note);
     draw();
   }
+  /** the groups in the order already on screen: each old group replaced by the new one with any of its photos, the new
+   *  groups at the end, those gone (merged, said apart) left out */
+  function inPlace(old, fresh) {
+    if (!old?.length) return fresh;
+    const of = new Map();
+    fresh.forEach((g, i) => g.items.forEach((x) => { if (!of.has(x.id)) of.set(x.id, i); }));
+    const used = new Set(), out = [];
+    for (const g of old) {
+      const i = g.items.map((x) => of.get(x.id)).find((j) => j !== undefined && !used.has(j));
+      if (i !== undefined) { used.add(i); out.push(fresh[i]); }
+    }
+    fresh.forEach((g, i) => { if (!used.has(i)) out.push(g); });
+    return out;
+  }
   // the one kept: chosen by hand, or by the rule; in a group that came back, among the photos already there (the new copy
   // is the one that goes, the ones said apart stay)
+  const shown = new Map(); // what a group shows → its element on screen
   const kept = (g) => { const old = new Set((g.apart || []).flat()); return keep.get(g.items[0].id) || pick(rule, old.size ? g.items.filter((x) => old.has(x.id)) : g.items); };
   // the photos said not to be copies of id (a group that came back with a new copy)
   const apart = (g, id) => new Set((g.apart || []).filter((p) => p.includes(id)).map((p) => (p[0] === id ? p[1] : p[0])));
@@ -59,8 +91,25 @@ export async function dupesPage(root) {
     // the choice keeps only groups still there (after a merge, an undo, a new scan)
     const keys = new Set(groups.map(gkey));
     for (const k of sel) if (!keys.has(k)) sel.delete(k);
-    if (!groups.length) { drawHead(); put(box, h('div.dempty', empty('check-circle', t('no_dupes'), t('no_dupes_t'), btn(t('photos'), { icon: 'images', onclick: () => go('#/') })))); return; }
-    put(box, h('p.muted.small', t('dupes_hint')), h('div.dulist', groups.map((g) => group(g))));
+    if (!groups.length) {
+      drawHead(); shown.clear();
+      // still photos to prepare: none so far, not "no copies"
+      if (data.left > 0) put(box, h('p.muted.dnone', t('dupes_none_yet')));
+      else put(box, h('div.dempty', empty('check-circle', t('no_dupes'), t('no_dupes_t'), btn(t('photos'), { icon: 'images', onclick: () => go('#/') }))));
+      return;
+    }
+    // the groups already on screen are kept as they are (their pictures are not loaded again, nothing jumps), unless what
+    // they show changed (the photo kept, a photo more)
+    const now = new Map(), els = groups.map((g) => {
+      const v = gkey(g) + '|' + kept(g) + '|' + JSON.stringify(g.apart || []);
+      const el = shown.get(v) || group(g);
+      now.set(v, el);
+      return el;
+    });
+    shown.clear(); now.forEach((el, v) => shown.set(v, el));
+    const list = box.querySelector(':scope > .dulist');
+    if (list && box.querySelector(':scope > .duhint')) list.replaceChildren(...els);
+    else put(box, h('p.muted.small.duhint', t('dupes_hint')), h('div.dulist', els));
     drawHead();
   }
   /** the header: the counts, the rule and Merge all; or, with groups chosen, what can be done with them */

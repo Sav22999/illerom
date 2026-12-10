@@ -6,7 +6,9 @@
 import { qr } from './qr.js';
 import { ask, btn, renameDialog, bytes, confirm, copyText, ctxAt, dialog, drop, empty, errText, face, fail, h, icon, iconBtn, item, menuAt, mobile, primary, put, segmented, select, toast } from './ui.js';
 import { getLang, has, t, when } from './i18n.js';
-import { S, api, fileUrl, lazyImg, setExtraRequests, thumbFor, thumbUrl, upload } from './store.js';
+import { S, api, fileUrl, heicThumb, lazyImg, sendCover, setExtraRequests, thumbFor, thumbUrl, upload, onOtherTab } from './store.js';
+import { videoCover } from '../../assets/savoffice/cover.js';
+import { canDecode, decodeJpeg } from '../../assets/savoffice/decode.js';
 import { slots } from '../../assets/savoffice/slots.js';
 import { brand, commands, credit, go, prefs, setPrefs, userMenu } from './account.js';
 import { APPS, KINDS, NAMES, appOf, blankFile, openInApp } from './office.js';
@@ -141,6 +143,11 @@ async function run() {
     try {
       const opts = { name: q.name, signal: q.abort.signal, onProgress: (n) => { q.sent = n; if (Date.now() - last > 150) { last = Date.now(); drawPanel(); } } };
       let r;
+      // a video: its cover drawn meanwhile from the file on this device (nothing travels for it), sent once it has arrived
+      // the small picture of what the server cannot read, made here from the file: a frame of a video, a HEIC, a TIFF
+      const qk = kindOf({ name: q.name || q.file.name, mime: q.file.type }).k;
+      const qn = q.name || q.file.name;
+      const cover = q.send ? null : qk === 'video' ? videoCover(q.file) : canDecode(q.file.type, qn) ? decodeJpeg(q.file, q.file.type, qn, 480, 0.8).catch(() => null) : null;
       // q.send: another way to send it (the Vault encrypts it first, vault.js)
       try { r = await (q.send || upload)(q.file, q.folder, opts); } catch (e) {
         if (e.code !== 'name_taken') throw e;
@@ -150,6 +157,7 @@ async function run() {
       }
       q.state = 'done';
       q.item = r.item;
+      if (cover && r.item?.id) await Promise.race([cover.then((b) => (b ? sendCover(r.item.id, b) : null)).catch(() => {}), new Promise((ok) => setTimeout(ok, 4000))]);
       if (r.used !== undefined) setSpace(r.used, r.quota, r.parts, r.sub);
     } catch (e) {
       if (q.state !== 'error') { q.state = 'error'; q.error = e.code === 'quota' ? t('err_quota_file', { free: bytes(Math.max(0, (e.data?.quota || 0) - (e.data?.used || 0))) }) : errText(e); }
@@ -224,12 +232,16 @@ export const spaceParts = (parts, sub) => Object.entries(parts || {}).filter(([,
   return [partRow(app, b), ...inner.map(([a, x]) => { const li = partRow(a, x, 'li.qsub'); li.title = t('space_in_drive', { app: APP_NAMES[a] || a }); return li; })];
 });
 export const unlimited = (quota) => quota >= 1e18; // the server sends the largest number it has
+/** 'full', 'low' (5% left, at least 50 MB) or '': the rule of every app (../../assets/savoffice/savoffice.js) */
+const spaceLow = (used, quota) => window.SavOffice?.spaceLevel?.(used, quota) ?? (unlimited(quota) || !quota ? '' : used >= quota ? 'full' : quota - used <= Math.max(quota * 0.05, 52428800) ? 'low' : '');
 function setSpace(used, quota, parts, sub) {
   if (S.user) { S.user.used = used; S.user.quota = quota; if (parts) S.user.parts = parts; if (sub) S.user.sub = sub; }
+  // the note of every app when little is left (../../assets/savoffice/savoffice.js): told at once after an upload
+  dispatchEvent(new CustomEvent('savoffice-space', { detail: { used, quota } }));
   if (!spaceBox) return;
   const pc = unlimited(quota) ? 0 : quota ? Math.min(100, (used / quota) * 100) : 0, list = spaceParts(parts || S.user?.parts, sub || S.user?.sub);
-  put(spaceBox, h('div.qhead', icon('hard-drive'), h('b', t('space'))), unlimited(quota) ? null : h('sav-progress-bar', { value: Math.max(pc, used ? 1 : 0), max: 100, variant: pc > 95 ? 'danger' : pc > 85 ? 'warning' : 'primary', 'aria-label': t('space') }),
-    h('small', unlimited(quota) ? t('space_used_unl', { used: bytes(used) }) + ' · ' + t('unlimited').toLowerCase() : t('space_used', { used: bytes(used), quota: bytes(quota) })), pc > 85 ? h('small.qwarn', t(pc >= 100 ? 'space_full' : 'space_low')) : null,
+  put(spaceBox, h('div.qhead', icon('hard-drive'), h('b', t('space'))), unlimited(quota) ? null : h('sav-progress-bar', { value: Math.max(pc, used ? 1 : 0), max: 100, variant: spaceLow(used, quota) === 'full' ? 'danger' : spaceLow(used, quota) ? 'warning' : 'primary', 'aria-label': t('space') }),
+    h('small', unlimited(quota) ? t('space_used_unl', { used: bytes(used) }) + ' · ' + t('unlimited').toLowerCase() : t('space_used', { used: bytes(used), quota: bytes(quota) })), spaceLow(used, quota) ? h('small.qwarn', t(spaceLow(used, quota) === 'full' ? 'space_full' : 'space_low')) : null,
     list.length > 1 || (list.length === 1 && !Object.keys(parts || S.user?.parts || {}).includes('savdrive')) ? h('ul.qparts', { 'aria-label': t('space_apps') }, list) : null);
 }
 
@@ -630,7 +642,7 @@ export async function home(root, a, b, c) {
     if (view() === 'list') {
       const rest = [...items.filter((x) => !x.special), ...hits];
       put(body, note, !VIEWS[where] && !office && !data.q && !data.path?.length ? officeRow() : null, apps.length ? appsFold(h('div.dlist', { role: 'list' }, apps.map(row))) : null,
-        rest.length ? h('div.dlist', { role: 'list' }, h('div.lhead', h('span'), h('span', t('name')), h('span.lc-m', t(where === 'trash' ? 'trashed' : 'modified')), h('span.lc-s', t('size')), h('span')), rest.map(row)) : null);
+        rest.length ? h('div.dlist', { role: 'list' }, h('div.lhead', h('span'), h('span', t('name')), h('span.lc-m', t(where === 'trash' ? 'trashed' : where === 'recent' ? 'r_last' : 'modified')), h('span.lc-s', t('size')), h('span')), rest.map(row)) : null);
     } else {
       put(body, note, !VIEWS[where] && !office && !data.q && !data.path?.length ? officeRow() : null,
         apps.length ? appsFold(h('div.dgrid.fgrid', { role: 'list' }, apps.map(card))) : null,
@@ -778,7 +790,16 @@ export async function home(root, a, b, c) {
   const meta = (x) => {
     if (where === 'trash') return t('trashed_when', { when: when(x.trashed) });
     if (x.kind === 'folder') return x.count ? `${t(x.count === 1 ? 'n_items_1' : 'n_items', { n: x.count })} · ${bytes(x.size)}` : t('folder_empty');
+    if (where === 'recent') return `${bytes(x.size)} · ${recentWhy(x)}`;
     return `${bytes(x.size)} · ${when(x.updated)}`;
+  };
+  /** In Recent: why a file is there, the latest of opened, changed, added (made or uploaded) */
+  const recentWhy = (x) => {
+    const o = x.opened || '', u = x.updated || '';
+    if (o && o >= u) return t('r_opened', { when: when(o) });
+    // made and never changed since (within a minute: an upload writes it in pieces)
+    if (x.created && Math.abs(Date.parse(u) - Date.parse(x.created)) < 60000) return t('r_added', { when: when(x.created) });
+    return t('r_modified', { when: when(u) });
   };
   const where2 = (x) => x.office && data.q ? h('small.inf', appIcon(x.office.app, 12), NAMES[x.office.app] || x.office.app) : where === 'withme' && x.owner ? h('small.inf', icon('user'), x.owner) : (data.q || ['starred', 'recent', 'shared'].includes(where)) ? h('small.inf', icon('folder'), x.parent?.name || t('my_drive')) : null;
   /** The mark of what is shared: the people of the owner, or the level of this person on something of somebody else. */
@@ -827,7 +848,10 @@ export async function home(root, a, b, c) {
     // what an app keeps: its small picture comes from the app (its session in this browser)
     if (big && x.office && x.kind === 'file' && APP_PREVIEW.includes(x.office.app) && previewOn('office')) return h('span.tic.cwrap', lazyApp(h('span.tic.cprev', plainIcon()), x), h('span.appbadge', appIcon(x.office.app, 22)));
     if (big && can(x, 'read') && !x.trashed) {
-      if (k.k === 'image' && x.size < 40e6 && previewOn('images')) return h('span.tic.img', lazyImg(h('img', { alt: '', decoding: 'async' }), () => thumbFor(x.id, x.updated), (im) => im.parentElement?.replaceWith(plainIcon())));
+      // (a HEIC or TIFF without one: made here from the file, see heicThumb)
+      if (k.k === 'image' && x.size < 40e6 && previewOn('images')) return h('span.tic.img', lazyImg(h('img', { alt: '', decoding: 'async' }), () => thumbFor(x.id, x.updated).catch((err) => (canDecode(x.mime, x.name) ? heicThumb(x, can(x, 'write')) : Promise.reject(err))), (im) => im.parentElement?.replaceWith(plainIcon())));
+      // a video: its cover (a frame, made at its upload or the first time it is opened), never the video itself; none: its icon
+      if (k.k === 'video' && previewOn('images')) return h('span.tic.img.vcov', lazyImg(h('img', { alt: '', decoding: 'async' }), () => thumbFor(x.id, x.updated), (im) => im.parentElement?.replaceWith(plainIcon())), h('span.vplay', { 'aria-hidden': 'true' }, icon('play')));
       if ((k.k === 'text' && x.size < 20e6 && previewOn('texts')) || (OFFICE_PREVIEW.includes(e) && previewOn('office')) || (isArchive(x.name) && e !== '7z' && previewOn('archives'))) return h('span.tic.cwrap', lazyFill(h('span.tic.cprev', plainIcon()), x), app ? h('span.appbadge', appIcon(app, 22)) : null);
     }
     return plainIcon();
@@ -892,8 +916,8 @@ export async function home(root, a, b, c) {
   const card = (x) => wire(h('div.dcard' + (x.kind === 'folder' ? '.isfo' : ''), check(x), x.kind === 'folder'
     ? [h('div.dthumb.fthumb', { style: `--fc:${kindOf(x).c}` }, thumb(x, true), cardMarks(x)), h('div.dinfo', h('div.dname', h('b', { title: x.name }, x.name), h('small', meta(x)), where2(x), tag(x)), starBtn(x), more(x))]
     : [h('div.dthumb', thumb(x, true), cardMarks(x)), h('div.dinfo', h('div.dname', h('b', { title: x.name }, x.name), h('small', meta(x)), where2(x), tag(x)), starBtn(x), more(x))]), x);
-  const row = (x) => wire(h('div.drow', check(x) || h('span', { 'aria-hidden': 'true' }), h('div.rname', /* an empty first cell keeps the columns of the row */ thumb(x), h('div', h('b', { title: x.name }, x.name), where2(x) || h('small.rmeta', meta(x))), ...shareMarks(x, 'lnk'), tag(x)),
-    h('span.lc-m', when(where === 'trash' ? x.trashed : x.updated)), h('span.lc-s', x.kind === 'folder' ? (x.count ? bytes(x.size) : '—') : bytes(x.size)), h('span.ract', starBtn(x), more(x))), x);
+  const row = (x) => wire(h('div.drow', check(x) || h('span', { 'aria-hidden': 'true' }), h('div.rname', /* an empty first cell keeps the columns of the row */ thumb(x), h('div', h('b', { title: x.name }, x.name), where === 'recent' ? [where2(x), h('small.rmeta', recentWhy(x))] : where2(x) || h('small.rmeta', meta(x))), ...shareMarks(x, 'lnk'), tag(x)),
+    h('span.lc-m', where === 'recent' && x.kind === 'file' ? recentWhy(x) : when(where === 'trash' ? x.trashed : x.updated)), h('span.lc-s', x.kind === 'folder' ? (x.count ? bytes(x.size) : '—') : bytes(x.size)), h('span.ract', starBtn(x), more(x))), x);
 
   function menuOf(x) {
     if (x.office) {
@@ -907,7 +931,7 @@ export async function home(root, a, b, c) {
     if (!can(x, 'read')) return [{ head: t('lv_view_t') }, x.owner ? ['user', t('owned_by', { name: x.owner }), null, { disabled: true }] : null];
     const owner = can(x, 'owner');
     return [
-      x.kind === 'folder' ? ['folder-open', t('open'), () => go('#/f/' + x.id)] : app ? ['external', t('open_in', { app: NAMES[app] }), () => openInApp(x)] : ['eye', t('preview'), () => preview(x)],
+      x.kind === 'folder' ? ['folder-open', t('open'), () => go('#/f/' + x.id)] : app ? ['external', t('open_in', { app: NAMES[app] }), () => openApp(x)] : ['eye', t('preview'), () => preview(x)],
       x.special === 'savphotos' ? ['external', t('open_in', { app: 'SavPhotos' }), () => window.open('../savphotos/', '_blank', 'noopener')] : null,
       x.special === 'savpdfs' ? ['external', t('open_in', { app: 'SavPdfs' }), () => window.open('../savpdfs/', '_blank', 'noopener')] : null,
       x.kind === 'file' && !app && ext(x.name) === 'pdf' ? ['external', t('pdf_open'), () => openPdf(x)] : null, // read and edited there
@@ -938,7 +962,10 @@ export async function home(root, a, b, c) {
 
   // ---------------------------------------------------------------- actions
 
-  const openPdf = (x) => window.open(`../savpdfs/?savdrive=${encodeURIComponent(x.id)}`, '_blank', 'noopener');
+  /** A file of yours opened (its preview, SavPdfs, an app of SavOffice): first in Recent (node.opened) */
+  const opened = (x) => { if (where === 'trash' || x.kind !== 'file' || !can(x, 'owner')) return; x.opened = new Date().toISOString(); api('node.opened', { id: x.id }).catch(() => {}); };
+  const openApp = (x) => { opened(x); openInApp(x); };
+  const openPdf = (x) => { opened(x); window.open(`../savpdfs/?savdrive=${encodeURIComponent(x.id)}`, '_blank', 'noopener'); };
   function open(x) {
     // what an app keeps: its folders open here, its items in the app (a new tab, as the files of SavOffice)
     if (x.office) {
@@ -949,7 +976,6 @@ export async function home(root, a, b, c) {
     if (!can(x, 'read')) return toast(t('lv_view_t'), 'neutral');
     if (x.kind === 'folder') return go('#/f/' + x.id);
     preview(x); // every file opens its preview first; "Open in …" (a PDF: «View or edit in SavPdfs»), download and the rest are there
-    x.opened = new Date().toISOString();
   }
   // a file as it is; a folder as a ZIP made by the server (lib/zipstream.php), after asking whether it can be made
   // a file as it is; a folder as a ZIP made by the server (lib/zipstream.php), after asking whether it can be made.
@@ -1277,10 +1303,11 @@ export async function home(root, a, b, c) {
     const stage = h('div.pvstage'), info = h('div.pvinfo');
     const show = async () => {
       const f = files[i] || x, k = kindOf(f), app = f.app || appOf(f.name), src = fileUrl(f.id, true);
+      opened(f);
       d.setAttribute('label', f.name);
       const moreB = where === 'trash' ? null : drop(h('sav-button', { icon: 'more-vertical', label: t('more'), appearance: 'outline', variant: 'neutral', square: true, size: 'sm' }), () => menuOf(f), { placement: 'top-end', label: f.name });
       put(info, h('small.muted', `${bytes(f.size)} · ${t('modified')} ${when(f.updated)}`), h('span.grow'),
-        app && where !== 'trash' ? primary(t('open_in', { app: NAMES[app] }), { size: 'sm', icon: 'external', onclick: () => openInApp(f) }) : null,
+        app && where !== 'trash' ? primary(t('open_in', { app: NAMES[app] }), { size: 'sm', icon: 'external', onclick: () => openApp(f) }) : null,
         !app && where !== 'trash' && ext(f.name) === 'pdf' ? primary(t('pdf_open'), { size: 'sm', icon: 'external', onclick: () => openPdf(f) }) : null,
         btn(t('download'), { size: 'sm', icon: 'download', onclick: () => download(f) }),
         can(f, 'delete') && where !== 'trash' ? btn(t('to_trash'), { size: 'sm', icon: 'trash-2', variant: 'danger', appearance: 'outline', onclick: () => { d.hide(); trash([f.id]); } }) : null, moreB);
@@ -1290,13 +1317,31 @@ export async function home(root, a, b, c) {
         // a picture the browser cannot draw (HEIC, TIFF…): the small picture the server made, then the "no preview" note
         const fallback = () => put(stage, h('img.pvimg', { src: thumbUrl(f.id, f.updated), alt: f.name, onload: () => spin.remove(),
           onerror: () => { spin.remove(); put(stage, h('div.pvnone', h('span.tic.big', { style: `--fc:${k.c}` }, icon(k.ic)), h('b', f.name), h('p.muted', t('pv_none')))); } }), spin);
-        const im = h('img.pvimg', { src, alt: f.name, onload: () => spin.remove(), onerror: fallback });
+        // a HEIC or TIFF this browser cannot draw: the file is decoded here (../../assets/savoffice/decode.js); the server's small
+        // picture only if that fails
+        const heic = async () => {
+          try {
+            const res = await fetch(src, { credentials: 'same-origin' });
+            if (!res.ok) throw new Error('heic');
+            const blob = await res.blob();
+            const jpg = await decodeJpeg(blob, f.mime, f.name, 4096, 0.9);
+            if (!stage.contains(im)) return; // another file is shown meanwhile
+            im.src = URL.createObjectURL(jpg);
+            if (can(f, 'write')) thumbFor(f.id, f.updated).catch(() => decodeJpeg(blob, f.mime, f.name, 480, 0.8).then((b) => sendCover(f.id, b))).catch(() => {});
+          } catch { if (stage.contains(im)) fallback(); }
+        };
+        const bad = () => (canDecode(f.mime, f.name) && !im.dataset.heic ? (im.dataset.heic = '1', heic()) : fallback());
+        const im = h('img.pvimg', { src, alt: f.name, onload: () => spin.remove(), onerror: bad });
         put(stage, im, spin);
-        if (im.complete && !im.naturalWidth) fallback();
+        if (im.complete && !im.naturalWidth) bad();
         else if (im.complete) spin.remove();
       }
       else if (k.k === 'pdf') put(stage, pdfView(src, { title: f.name }));
-      else if (k.k === 'video') put(stage, h('sav-video.pvvid', { src, label: f.name }));
+      else if (k.k === 'video') {
+        put(stage, h('sav-video.pvvid', { src, label: f.name }));
+        // opened without a cover (uploaded before, or from another app): made now from one frame, for its card
+        if (can(f, 'write')) thumbFor(f.id, f.updated).catch(() => videoCover(src).then((b) => b && sendCover(f.id, b))).catch(() => {});
+      }
       else if (k.k === 'audio') put(stage, h('div.pvaud', icon('music'), h('sav-audio', { src, label: f.name })));
       else if (k.k === 'text' || OFFICE_PREVIEW.includes(ext(f.name)) || isArchive(f.name)) {
         // the first part of a text or JSON file; a document, spreadsheet or presentation of SavOffice drawn as it begins;
@@ -1317,12 +1362,24 @@ export async function home(root, a, b, c) {
       if (!stage.contains(e.target) && !info.contains(e.target)) return;
       e.preventDefault();
       const f = files[i] || x, app = f.app || appOf(f.name);
-      ctxAt(e.clientX, e.clientY, [app && where !== 'trash' ? ['external', t('open_in', { app: NAMES[app] }), () => openInApp(f)] : null, !app && where !== 'trash' && ext(f.name) === 'pdf' ? ['external', t('pdf_open'), () => openPdf(f)] : null, ['download', t('download'), () => download(f)],
+      ctxAt(e.clientX, e.clientY, [app && where !== 'trash' ? ['external', t('open_in', { app: NAMES[app] }), () => openApp(f)] : null, !app && where !== 'trash' && ext(f.name) === 'pdf' ? ['external', t('pdf_open'), () => openPdf(f)] : null, ['download', t('download'), () => download(f)],
         files.length > 1 ? '-' : null, files.length > 1 ? ['chevron-left', t('previous'), () => nav(-1)] : null, files.length > 1 ? ['chevron-right', t('next'), () => nav(1)] : null, '-', ['x', t('close'), () => d.hide()]], { label: f.name });
     });
     show();
   }
 
   await load(q);
-  return () => { alive = false; afterUpload = null; spaceBox = null; removeEventListener('keydown', onKey); removeEventListener('paste', onPaste); removeEventListener('copy', onCopy); removeEventListener('cut', onCopy); page.removeEventListener('contextmenu', onMenu); document.querySelector('.ctxm')?.remove(); };
+  // Recent stays current: files opened or changed in another tab (at once), in another app or device (every 15 s while it
+  // is on show, and when you come back to the tab). Not while a window or a menu is open over it, nor with files chosen
+  let liveT = 0;
+  const recentAgain = (soon = 0) => {
+    if (where !== 'recent' || q) return;
+    clearTimeout(liveT);
+    liveT = setTimeout(() => { if (alive && !document.hidden && !sel.size && !document.querySelector('sav-dialog[open], .ctxm, sav-dropdown[open]')) load('', true); }, soon);
+  };
+  const stopTabs = onOtherTab(() => recentAgain(1200));
+  const onBack = () => { if (!document.hidden) recentAgain(); };
+  addEventListener('visibilitychange', onBack); addEventListener('focus', onBack);
+  const liveIv = setInterval(() => { if (!document.hidden) recentAgain(); }, 15000);
+  return () => { alive = false; clearTimeout(liveT); clearInterval(liveIv); stopTabs(); removeEventListener('visibilitychange', onBack); removeEventListener('focus', onBack); afterUpload = null; spaceBox = null; removeEventListener('keydown', onKey); removeEventListener('paste', onPaste); removeEventListener('copy', onCopy); removeEventListener('cut', onCopy); page.removeEventListener('contextmenu', onMenu); document.querySelector('.ctxm')?.remove(); };
 }

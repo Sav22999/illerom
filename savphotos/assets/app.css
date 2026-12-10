@@ -59,6 +59,7 @@ sav-menu-item:focus-visible, sav-radio:focus-visible { outline: none; }
 .hside { display: flex; flex-direction: column; gap: .15rem; align-self: start; position: sticky; top: 4.6rem; }
 .newd { display: block; width: 100%; margin-bottom: .8rem; } .newb { width: 100%; }
 .quota { display: grid; gap: .45rem; padding: 1.2rem .8rem; margin-top: .4rem; border-top: 1px solid var(--sav-color-border); } .quota small { color: var(--sav-color-text-muted); } .qhead { display: flex; align-items: center; gap: .45rem; font-size: .9rem; } .qhead sav-icon { color: var(--sav-color-text-muted); }
+.quota small.qwarn { color: var(--sav-color-danger, #b91c1c); } /* little space left, or none */
 .hmain { min-width: 0; }
 .home > .credit { width: 100%; max-width: 1680px; margin: auto auto 0; padding: 1rem clamp(.8rem, 2vw, 1.6rem); }
 
@@ -432,3 +433,23 @@ button.cglobe:focus-visible { outline: 2px solid var(--sav-color-primary); outli
 .mkind { position: absolute; top: .55rem; left: .6rem; width: 1.7rem; height: 1.7rem; display: grid; place-items: center; border-radius: 50%; background: rgba(0,0,0,.45); font-size: .9rem; }
 .mrow .mcard { aspect-ratio: 1; }
 @media (max-width: 640px) { .mrow { grid-auto-columns: min(46vw, 200px); } .mgrid { grid-template-columns: 1fr 1fr; gap: .55rem; } .mtext b { font-size: .9rem; } }
+
+/* "Same person as…": the search box over the faces */
+.mfind { display: block; margin: .2rem 0 .8rem; } .mnone { text-align: center; padding: 1rem 0; }
+/* "Separate again": the people merged into one, each with its face */
+.umlist { display: grid; gap: .1rem; } .umrow { display: grid; grid-template-columns: 40px minmax(0, 1fr) auto; gap: .7rem; align-items: center; padding: .5rem 0; border-bottom: 1px solid var(--sav-color-border); }
+.umrow:last-child { border-bottom: 0; } .umrow img, .umnoface { width: 40px; height: 40px; border-radius: 50%; object-fit: cover; display: grid; place-items: center; background: var(--sav-color-surface-muted, #eee); }
+.umtext { display: grid; min-width: 0; } .umtext small { color: var(--sav-color-text-muted); font-size: .8rem; }
+.orow.osub { padding-left: 2.6rem; } .orow.osub[hidden] { display: none; }
+.uprep { display: grid; grid-template-columns: auto 1fr; gap: .5rem; align-items: start; margin-top: .5rem; padding: .55rem .7rem; border-radius: 10px; background: var(--sav-color-surface-muted, rgba(0,0,0,.04)); color: var(--sav-color-text-muted); }
+.uprep sav-icon { margin-top: .15rem; } .uprep small { font-size: .8rem; line-height: 1.4; } .uprep b { color: var(--sav-color-text); font-weight: 600; }
+.dnone { padding: 1rem 0; }
+/* People: choosing many (the circle as on the albums: on hover, always while choosing and on touch screens) */
+.pwrap { position: relative; }
+.pwrap .pick { position: absolute; left: .45rem; top: .45rem; z-index: 2; opacity: 0; transition: opacity .15s; }
+.pwrap:hover .pick, .pwrap.on .pick, .pbox.selecting .pwrap .pick { opacity: 1; }
+@media (hover: none) { .pwrap .pick { opacity: 1; } }
+.pwrap > .pcard { width: 100%; box-sizing: border-box; }
+.pwrap.on > .pcard { box-shadow: inset 0 0 0 2px var(--sav-color-primary); background: color-mix(in srgb, var(--sav-color-primary) 8%, transparent); }
+.pbox.selecting .pcard { cursor: default; }
+.mnew:empty { display: none; } .mnew { margin: .4rem 0; }

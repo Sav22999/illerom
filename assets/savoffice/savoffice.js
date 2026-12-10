@@ -120,7 +120,14 @@ savoffice-apps { display: inline-flex; }
 @media (prefers-reduced-motion: no-preference) { .so-ask { animation: so-in .35s ease-out; } @keyframes so-in { from { opacity: 0; transform: translateY(10px); } } }
 .so-off { position: fixed; left: 50%; bottom: max(.9rem, env(safe-area-inset-bottom)); transform: translateX(-50%); z-index: 60; display: flex; align-items: center; gap: .6rem; max-width: calc(100vw - 1.5rem); padding: .5rem .55rem .5rem .85rem; border-radius: 999px; font: 500 .84rem/1.3 var(--sav-font, system-ui, sans-serif); color: var(--sav-color-text, #222); background: var(--sav-color-surface, #fff); border: 1px solid var(--sav-color-border, rgba(127,127,127,.25)); box-shadow: 0 8px 24px -10px rgb(0 0 0 / .3); }
 .so-off svg { flex: none; width: 17px; height: 17px; color: var(--sav-color-warning, #b45309); } .so-off.on svg { color: var(--sav-color-success, #15803d); }
-.so-off button { border: 0; border-radius: 999px; padding: .3rem .7rem; font: inherit; font-weight: 650; cursor: pointer; color: var(--sav-color-on-primary, #fff); background: var(--sav-color-primary, #36c); }`;
+.so-off button { border: 0; border-radius: 999px; padding: .3rem .7rem; font: inherit; font-weight: 650; cursor: pointer; color: var(--sav-color-on-primary, #fff); background: var(--sav-color-primary, #36c); }
+.so-space { position: fixed; left: 50%; bottom: max(.9rem, env(safe-area-inset-bottom)); transform: translateX(-50%); z-index: 61; display: flex; align-items: center; gap: .6rem; width: max-content; max-width: calc(100vw - 1.5rem); box-sizing: border-box; padding: .55rem .55rem .55rem .9rem; border-radius: 14px; font: 500 .88rem/1.35 system-ui, -apple-system, sans-serif; color: var(--sav-color-text, #1f1f1f); background: var(--sav-color-surface, #fff); border: 1px solid var(--sav-color-warning, #b45309); box-shadow: 0 6px 24px rgb(0 0 0 / .16); }
+.so-space.full { border-color: var(--sav-color-danger, #b91c1c); }
+.so-space > svg { flex: none; width: 18px; height: 18px; color: var(--sav-color-warning, #b45309); } .so-space.full > svg { color: var(--sav-color-danger, #b91c1c); }
+.so-space a { flex: none; border-radius: 999px; padding: .3rem .75rem; font-weight: 650; text-decoration: none; color: var(--sav-color-on-primary, #fff); background: var(--sav-color-primary, #0a6fb0); }
+.so-space button { flex: none; display: grid; place-items: center; width: 28px; height: 28px; border: 0; border-radius: 50%; padding: 0; cursor: pointer; color: inherit; background: transparent; }
+.so-space button:hover { background: rgb(127 127 127 / .15); } .so-space button svg { width: 16px; height: 16px; }
+@media (max-width: 767px) { .so-space { bottom: calc(max(.6rem, env(safe-area-inset-bottom)) + 4.4rem); align-items: flex-start; flex-wrap: wrap; width: calc(100vw - 1.5rem); } .so-space span { flex: 1 1 60%; } }`;
   const it = () => (document.documentElement.lang || navigator.language || 'en').startsWith('it');
   const root = () => new URL('../', location.href.split('#')[0]);
   const DONATE = 'https://www.saveriomorelli.com/donate/';
@@ -950,6 +957,53 @@ savoffice-apps { display: inline-flex; }
   addEventListener('offline', () => offNote('off'));
   addEventListener('online', () => offNote('on'));
   if (navigator.onLine === false) addEventListener('DOMContentLoaded', () => offNote('off'));
+
+  // ---------------------------------------------------------------- the space running out
+  // The space is one for each person, for every app (SavDrive counts it). When little is left (5% of it, at least 50 MB) or
+  // none, a note at the bottom says so in every app, with the way to SavDrive to free some: once a day for each of the two
+  // levels (closed, it waits until the next day, or until the space is full). The apps that know the space has changed (an
+  // upload, a file deleted) say so: dispatchEvent(new CustomEvent('savoffice-space', {detail: {used, quota}})).
+  const SPACE_KEY = 'savoffice-space-note';
+  const spaceLevel = (used, quota) => {
+    if (!(quota > 0) || quota >= 1e18 || !(used >= 0)) return '';
+    if (used >= quota) return 'full';
+    return quota - used <= Math.max(quota * 0.05, 50 * 1048576) ? 'low' : '';
+  };
+  const gb = (b) => { const l = it(); const u = ['B', 'KB', 'MB', 'GB', 'TB']; let i = 0; while (b >= 1024 && i < 4) { b /= 1024; i++; } return (i ? b.toFixed(b < 10 ? 1 : 0) : String(b)).replace('.', l ? ',' : '.') + ' ' + u[i]; };
+  let spaceNote = null;
+  function spaceShow(used, quota) {
+    const level = spaceLevel(used, quota);
+    if (!level) { spaceNote?.remove(); return; }
+    const day = new Date().toISOString().slice(0, 10);
+    let seen = {};
+    try { seen = JSON.parse(localStorage.getItem(SPACE_KEY) || '{}') || {}; } catch { /* no storage: shown each time */ }
+    if (seen[level] === day) return;
+    const l = it(), full = level === 'full', inDrive = appId === 'savdrive';
+    spaceNote ||= Object.assign(document.createElement('div'), { className: 'so-space', role: 'status' });
+    spaceNote.className = 'so-space' + (full ? ' full' : '');
+    spaceNote.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3"/><path d="M12 9v4"/><path d="M12 17h.01"/></svg><span></span>';
+    const used_ = gb(used), quota_ = gb(quota), left = gb(Math.max(0, quota - used));
+    spaceNote.querySelector('span').textContent = full
+      ? (l ? `Il tuo spazio di SavOffice è pieno (${used_} di ${quota_}): libera spazio per salvare altro, in tutte le app.` : `Your SavOffice space is full (${used_} of ${quota_}): free some to save more, in every app.`)
+      : (l ? `Il tuo spazio di SavOffice sta per finire: restano ${left} di ${quota_}.` : `Your SavOffice space is running out: ${left} of ${quota_} left.`);
+    // the way to free some: SavDrive (what each app keeps is in its space panel), unless already there
+    if (!inDrive) spaceNote.append(Object.assign(document.createElement('a'), { href: new URL('savdrive/#/', root()).href, textContent: l ? 'Libera spazio' : 'Free space' }));
+    const x = Object.assign(document.createElement('button'), { type: 'button', title: l ? 'Chiudi' : 'Close', innerHTML: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"/></svg>' });
+    x.setAttribute('aria-label', x.title);
+    x.addEventListener('click', () => { seen[level] = day; try { localStorage.setItem(SPACE_KEY, JSON.stringify(seen)); } catch { /* */ } spaceNote.remove(); });
+    spaceNote.append(x);
+    if (!spaceNote.isConnected) document.body.append(spaceNote);
+  }
+  addEventListener('savoffice-space', (e) => spaceShow(Number(e.detail?.used), Number(e.detail?.quota)));
+  // the same rule for the bars of the space of the apps: SavOffice.spaceLevel(used, quota) → 'full' | 'low' | ''
+  window.SavOffice = Object.assign(window.SavOffice || {}, { spaceLevel });
+  // at the start of each app: the space of the account of SavDrive in this browser (none: not signed in, nothing said)
+  const spaceFirst = () => setTimeout(() => {
+    if (DESK && !appId) return;
+    fetch(new URL('savdrive/api/?r=auth.me', root()), { credentials: 'same-origin', cache: 'no-store' }).then((r) => r.json())
+      .then((d) => { if (d?.user?.activated) spaceShow(Number(d.user.used), Number(d.user.quota)); }).catch(() => {});
+  }, 4000);
+  if (appId) { if (document.readyState === 'loading') addEventListener('DOMContentLoaded', spaceFirst); else spaceFirst(); }
 
   // ---------------------------------------------------------------- a rare invitation to support SavOffice
   // Shown at most once every 4 months (one year after "I already donated" or a press on "Support"), only to whoever has

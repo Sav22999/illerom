@@ -6,7 +6,7 @@
  */
 import { btn, bytes, confirm, dialog, drop, dropBtn, empty, errText, fail, h, icon, iconBtn, mobile, primary, put, segmented, toast } from './ui.js';
 import { getLang, t } from './i18n.js';
-import { LIVE_WAIT, S, api, driveUrl, fileUrl, liveBatch, previewUrl, thumbFor } from './store.js';
+import { LIVE_WAIT, S, api, driveUrl, fileUrl, liveBatch, previewUrl, thumbFor, whenQuiet } from './store.js';
 import { commands, frame, go, pageMenu, prefs, setPrefs } from './account.js';
 import { makeGrid, monthLabel, typeKey, typeLabel } from './grid.js';
 import { allDetails, detailsRows, placeName, selectionRows } from './details.js';
@@ -16,7 +16,7 @@ import { did, historyDialog, HISTORY_ICON, undoText } from '../../assets/savoffi
 import { memTitle, memoriesStrip } from './memories.js';
 
 const TITLES = { all: 'photos', fav: 'favorites', video: 'videos', area: 'area_photos' };
-const PLACE = { memory: 'memories', all: 'photos', fav: 'favorites', video: 'videos', album: 'albums', pick: 'albums', search: '', person: 'people', place: 'locations', area: 'locations' };
+const PLACE = { animal: 'animals', memory: 'memories', all: 'photos', fav: 'favorites', video: 'videos', album: 'albums', pick: 'albums', search: '', person: 'people', place: 'locations', area: 'locations' };
 /** The kinds of file that can be left out of the photos (the filter; kept with the settings) */
 export const FMTS = ['jpeg', 'png', 'gif', 'heic', 'webp', 'raw', 'video', 'other'];
 export const fmtName = (k) => ({ video: t('t_video'), other: t('t_other'), pair: 'JPEG+RAW' }[k] || k.toUpperCase());
@@ -42,7 +42,7 @@ export async function library(root, mode, arg) {
   // the order and the filter chosen (kept with the preferences): newest, oldest, by name, the largest; all, photos, videos, favourites
   let sort = ['old', 'name', 'size'].includes(prefs().sort) ? prefs().sort : 'new', kind = ['photo', 'video'].includes(prefs().kind) ? prefs().kind : 'all', onlyFav = !!prefs().onlyFav;
   const base = () => (mode === 'fav' ? { fav: 1 } : mode === 'video' ? { video: 1 } : mode === 'album' ? { album: arg } : mode === 'person' ? { person: person.id }
-    : mode === 'place' ? { cc: where.cc, ...(where.place ? { place: where.place } : {}) } : mem ? { from: mem.from, to: mem.to, ...(mem.place ? { place: mem.place } : {}) } : mode === 'area' ? { bbox: arg } : q ? { q } : {});
+    : mode === 'place' ? { cc: where.cc, ...(where.place ? { place: where.place } : {}) } : mem ? { from: mem.from, to: mem.to, ...(mem.place ? { place: mem.place } : {}) } : mode === 'area' ? { bbox: arg } : mode === 'animal' ? { animal: arg } : q ? { q } : {});
   const query = () => ({ ...base(), ...(sort !== 'new' ? { sort } : {}), ...(kind !== 'all' && mode !== 'video' ? { kind } : {}), ...(onlyFav && mode !== 'fav' ? { fav: 1 } : {}) });
   const sel = new Set();
   let size = prefs().size || 'm', next = null, before = '', summary = null, gone = false, scanning = false;
@@ -60,7 +60,11 @@ export async function library(root, mode, arg) {
   grid.setByDay(sort === 'new' || sort === 'old');
   const feed = h('sav-infinite-scroll', { 'end-label': t('all_shown'), 'loading-label': t('loading'), 'error-label': t('err_load'), 'retry-label': t('retry'), threshold: 900 }, grid.el);
   // the memories on top of all the photos (on unless turned off in the settings)
-  if (mode === 'all') main.append(memoriesStrip());
+  // the first page of photos is asked first: the memories and the totals (loadSummary) after it
+  // (and the small pictures of the first screen too: what you see comes before the rest)
+  let firstDone;
+  const firstPage = new Promise((ok) => { firstDone = ok; }).then(() => whenQuiet(150));
+  if (mode === 'all') main.append(memoriesStrip(firstPage));
   main.append(feed);
   grid.skeleton(); // the shape of the photos while the first page is on its way
   grid.band(main); // press and drag to choose many, as in SavDrive
@@ -76,11 +80,11 @@ export async function library(root, mode, arg) {
       next = r.next;
       if (first) { drawEmpty(); drawHead(); if (r.left > 0) scan(r.left); }
       feed.done(!!next);
-    } catch (e) { if (!gone) { feed.fail(); if (e.code !== 'network') fail(e); } }
+    } catch (e) { if (!gone) { feed.fail(); if (e.code !== 'network') fail(e); } } finally { firstDone(); }
   });
   function reload() { next = null; sel.clear(); grid.reset(); grid.skeleton(); feed.reset(); feed.load(); drawHead(); loadSummary(); drawInfo(); }
   // the first page at once (the end of the list is watched afterwards for the next ones)
-  setTimeout(() => { if (!gone && !next && !grid.items.length) feed.load(); }, 0);
+  if (!next && !grid.items.length) feed.load();
 
   /** Photos never read yet (just arrived from SavDrive): read a few at a time, then the list again. */
   async function scan(left) {
@@ -89,7 +93,8 @@ export async function library(root, mode, arg) {
     const say = (n) => put(note, h('sav-alert', { variant: 'neutral' }, h('sav-spinner', { slot: 'icon' }), t('scanning', { n })));
     say(left);
     try {
-      while (left > 0 && !gone) { left = (await api('photos.scan', {})).left; say(left); }
+      // stops when a round reads nothing (the server keeps a file it cannot read aside, but never ask it in a loop)
+      for (let before = Infinity; left > 0 && left < before && !gone;) { before = left; left = (await api('photos.scan', {})).left; say(left); }
       if (!gone) { put(note); reload(); }
     } catch { put(note); } finally { scanning = false; }
   }
@@ -106,14 +111,14 @@ export async function library(root, mode, arg) {
       : mode === 'fav' ? empty('star', t('no_favs'), t('no_favs_t'))
         : mode === 'video' ? empty('film', t('no_videos'), t('no_videos_t'))
           : mode === 'album' ? empty('album', t('album_empty'), t('album_empty_t'), primary(t('add_photos'), { icon: 'image-plus', href: '#/pick/' + album.id }))
-            : mode === 'person' || mode === 'place' || mode === 'area' ? empty(mode === 'person' ? 'smile' : 'map-pin', t('nothing_here'), t('nothing_here_t'))
+            : mode === 'person' || mode === 'place' || mode === 'area' || mode === 'animal' ? empty(mode === 'person' ? 'smile' : mode === 'animal' ? 'paw-print' : 'map-pin', t('nothing_here'), t('nothing_here_t'))
             : before ? empty('calendar', t('no_before'), '', btn(t('back_today'), { onclick: () => { before = ''; reload(); } }))
               : empty('images', t('no_photos'), t('no_photos_t'), h('div.prow.wrap.cen', primary(t('upload'), { icon: 'upload', onclick: up }), btn(t('open_drive'), { icon: 'hard-drive', href: '../savdrive/' })));
     put(grid.el, h('div.dempty', e));
   }
 
   // ---------------------------------------------------------------- the header: the title and the tools, or what is chosen
-  const title = () => (album ? album.name : person ? person.name || (person.me ? t('me') : t('add_name')) : where ? where.place || countryName(where.cc) : mode === 'search' ? t('results_for', { q }) : t(TITLES[mode] || 'photos'));
+  const title = () => (album ? album.name : person ? person.name || (person.me ? t('me') : t('add_name')) : where ? where.place || countryName(where.cc) : mode === 'search' ? t('results_for', { q }) : mode === 'animal' ? t('an_' + arg) : t(TITLES[mode] || 'photos'));
   const chosen = () => grid.items.filter((x) => sel.has(x.id));
   function drawHead() {
     document.title = title() + ' – SavPhotos';
@@ -135,6 +140,7 @@ export async function library(root, mode, arg) {
         list.length === 1 ? iconBtn('download', t('download'), () => download(list[0])) : null,
         mode === 'album' && list.length === 1 ? iconBtn('image', t('set_cover'), () => setCover(list[0])) : null,
         mode === 'album' ? iconBtn('minus-circle', t('remove_from_album'), () => removeFromAlbum(list)) : null,
+        mode === 'animal' ? iconBtn('x-circle', t('not_animal', { kind: t('an_' + arg) }), () => notAnimal(list)) : null,
         iconBtn('trash-2', t('delete'), () => trash(list))));
       return;
     }
@@ -156,6 +162,7 @@ export async function library(root, mode, arg) {
       : person ? h('div.phead', personHeadFor(person))
         : where ? crumbs(t('locations'), [[t('locations'), '#/places'], [countryName(where.cc), where.place ? '#/place/' + where.cc : null], where.place ? [where.place] : null].filter(Boolean))
           : mode === 'area' ? crumbs(t('locations'), [[t('locations'), '#/places'], [t('area_photos')]])
+          : mode === 'animal' ? crumbs(t('animals'), [[t('animals'), '#/animals'], [t('an_' + arg)]])
             : mem ? crumbs(t('memories'), [[t('memories'), '#/memories'], [memTitle(mem.from, mem.to, mem.place)]])
             : h('h1', title());
     put(head, heading, count ? h('small.dcount', count) : null, h('span.grow'),
@@ -215,6 +222,16 @@ export async function library(root, mode, arg) {
     did(t('deleted_n', { n: ids.length }), async () => { await api('node.restore', { ids }); again(); refreshSpace(); }, { icon: 'trash-2' });
     drawEmpty(); loadSummary(); refreshSpace();
     return true;
+  }
+  /** In an animal: "Not a cat", said by hand for these photos (kept when they are looked at again), with Undo. */
+  async function notAnimal(list) {
+    const ids = list.map((x) => x.id), kind = arg;
+    await api('photos.animal.hand', { ids, kind, on: false });
+    grid.remove(ids);
+    ids.forEach((id) => sel.delete(id));
+    drawHead();
+    did(t('not_animal_done', { n: ids.length, kind: t('an_' + kind) }), async () => { await api('photos.animal.hand', { ids, kind, on: true }); again(); }, { icon: 'x-circle' });
+    drawEmpty(); loadSummary();
   }
   async function removeFromAlbum(list) {
     const ids = list.map((x) => x.id), id = album.id;
@@ -291,6 +308,7 @@ export async function library(root, mode, arg) {
       many ? null : ['folder-open', t('show_in_drive'), async () => { const it = await getItem(x); location.href = driveUrl(it.folder ? '#/f/' + it.folder : '#/'); }],
       mode === 'album' && !many ? ['image', t('set_cover'), () => setCover(x)] : null,
       mode === 'album' ? ['minus-circle', t('remove_from_album'), () => removeFromAlbum(list)] : null,
+      mode === 'animal' ? ['x-circle', t('not_animal', { kind: t('an_' + arg) }), () => notAnimal(list)] : null,
       '-',
       ['trash-2', t('delete'), () => trash(list), { danger: true }],
     ];
@@ -298,7 +316,10 @@ export async function library(root, mode, arg) {
 
   // ---------------------------------------------------------------- one person: its head and its menu (people.js)
   let personMod = null;
-  import('./people.js').then((m) => { personMod = m; if (person && !gone) drawHead(); });
+  // the name of its contact in SavContacts (changed there): taken here too, at once and when it changes again
+  let stopContacts = null;
+  const contactsAgain = (force) => personMod?.syncContacts([person], force).then((ch) => { const x = ch?.get(person.id); if (x && !gone) personChanged(x); });
+  import('./people.js').then((m) => { personMod = m; if (person && !gone) { drawHead(); contactsAgain(false); stopContacts = m.onContactsChanged(contactsAgain); } });
   const personChanged = (p, into) => { if (!p) { go(into ? '#/person/' + into.id : '#/people'); return; } person = { ...person, ...p }; drawHead(); };
   const personHeadFor = (p) => (personMod ? personMod.personHead(p, personChanged) : h('h1', p.name || (p.me ? t('me') : t('add_name'))));
   const personItems = () => (personMod ? personMod.personMenu(person, personChanged) : []);
@@ -382,6 +403,13 @@ export async function library(root, mode, arg) {
     reload();
   };
   addEventListener('savphotos-changed', changed);
+  // a merge taken back (people.js): the photos of this person are not the same any more
+  const peopleChanged = (e) => {
+    if (mode !== 'person' || !person || gone) return;
+    const x = [e.detail?.into, e.detail?.person].find((p) => p?.id === person.id);
+    if (x) { person = { ...person, ...x }; reload(); }
+  };
+  addEventListener('savphotos-people', peopleChanged);
   const keys = (e) => {
     if (e.target.closest?.('sav-input, input, textarea, sav-dialog') || document.querySelector('.viewer')) return;
     if (e.key === 'Escape' && sel.size) { sel.clear(); grid.redraw(); drawHead(); }
@@ -422,8 +450,8 @@ export async function library(root, mode, arg) {
   });
 
   drawHead();
-  loadSummary();
-  return () => { gone = true; clearTimeout(freshTimer); removeEventListener('savphotos-photo', arrived); removeEventListener('savphotos-changed', changed); removeEventListener('keydown', keys); };
+  firstPage.then(() => { if (!gone) loadSummary(); });
+  return () => { gone = true; stopContacts?.(); clearTimeout(freshTimer); removeEventListener('savphotos-photo', arrived); removeEventListener('savphotos-changed', changed); removeEventListener('savphotos-people', peopleChanged); removeEventListener('keydown', keys); };
 }
 
 /** The space in the side menu, after something went to the trash or arrived. */
@@ -431,6 +459,7 @@ export async function refreshSpace() {
   try {
     const me = await api('auth.me');
     if (me.user) Object.assign(S.user, { used: me.user.used, quota: me.user.quota, unlimited: me.user.unlimited });
+    if (me.user) dispatchEvent(new CustomEvent('savoffice-space', { detail: { used: me.user.used, quota: me.user.quota } })); // the note of every app (savoffice.js)
     const { spaceBox } = await import('./account.js');
     const old = document.querySelector('.hside .quota'), box = spaceBox();
     if (old && box) old.replaceWith(box);

@@ -131,7 +131,7 @@ async function sendThumbs() {
     if (!res.ok || !d.ok) throw new Error('thumbs');
     const c = await thumbStore();
     for (const w of part) {
-      if ((d.later || []).includes(w.id)) { setTimeout(() => wantThumb(w), 1500); continue; } // the server draws it in a moment
+      if ((d.later || []).includes(w.id)) { setTimeout(() => wantThumb(w), 1500); continue; } // the server draws it in a moment (at least one in each answer)
       const b64 = d.thumbs?.[w.id];
       if (!b64) { w.reject(Object.assign(new Error('thumb'), { code: 404 })); continue; }
       const blob = jpegOf(b64);
@@ -182,6 +182,11 @@ async function sendPubThumbs() {
 /** At sign-out: the small pictures kept in this browser go. */
 export const forgetThumbs = () => { memo.clear(); return globalThis.caches ? caches.delete(THUMBS).catch(() => {}) : Promise.resolve(); };
 
+// what this tab changes (a write that worked), told to the other tabs of SavDrive: Recent there draws itself again
+const tabs = 'BroadcastChannel' in self ? new BroadcastChannel('savdrive-changes') : null;
+/** fn(route) at each change made in another tab of SavDrive; returns how to stop listening. */
+export const onOtherTab = (fn) => { if (!tabs) return () => {}; const l = (e) => fn(e.data); tabs.addEventListener('message', l); return () => tabs.removeEventListener('message', l); };
+
 export async function api(r, body, query = {}) {
   const q = Object.entries(query).filter(([, v]) => v !== undefined && v !== null).map(([k, v]) => `&${k}=${encodeURIComponent(v)}`).join('');
   const headers = { 'X-Lang': getLang() };
@@ -196,12 +201,40 @@ export async function api(r, body, query = {}) {
   try { d = await res.json(); } catch { throw Object.assign(new Error('server'), { code: 'server' }); }
   if (!res.ok || (d.ok === false && d.error !== 'needs_signup')) throw Object.assign(new Error(d.error), { code: d.error || 'server', status: res.status, data: d });
   if (d.csrf) S.csrf = d.csrf;
+  if (body && !/^(auth|prefs|account)\./.test(r)) try { tabs?.postMessage(r); } catch { /* closed */ }
   return d;
 }
 
 /** The address of a file of the account: to download it, or (inline) to show it in the page. */
 export const fileUrl = (id, inline = false) => `api/?r=file.get&id=${encodeURIComponent(id)}${inline ? '&inline=1' : ''}`;
 /** The small picture of an image (made by the server the first time). */
+/** The cover of a video (a frame as a JPEG, ../../assets/savoffice/cover.js), kept by the server as its small picture. */
+export async function sendCover(id, blob) {
+  const res = await request(`api/?r=file.cover&id=${encodeURIComponent(id)}`, { method: 'POST', headers: { 'Content-Type': 'application/octet-stream', 'X-CSRF-Token': S.csrf }, body: blob, credentials: 'same-origin' }, { lo: true });
+  if (!res.ok) throw Object.assign(new Error('bad_thumb'), { code: 'bad_thumb' });
+}
+/**
+ * The small picture of a HEIC or TIFF the server could not make (it cannot read them): the file is read and decoded here
+ * (../../assets/savoffice/decode.js), one at a time; sent to the server when this account can change the file, so it is made
+ * once for every browser. An address for an <img>.
+ */
+const heicMade = new Map();
+let heicChain = Promise.resolve();
+export function heicThumb(x, send = false) {
+  if (heicMade.has(x.id)) return heicMade.get(x.id);
+  const p = (heicChain = heicChain.catch(() => {}).then(async () => {
+    const res = await request(fileUrl(x.id, true), { credentials: 'same-origin' }, { lo: true });
+    if (!res.ok) throw Object.assign(new Error('thumb'), { code: res.status });
+    const { decodeJpeg } = await import('../../assets/savoffice/decode.js');
+    const blob = await decodeJpeg(await res.blob(), x.mime, x.name, 480, 0.8);
+    if (send) await sendCover(x.id, blob).catch(() => {});
+    (await thumbStore())?.put(new URL(thumbUrl(x.id, x.updated), location.href).href, new Response(blob.slice(), { headers: { 'Content-Type': 'image/jpeg' } })).catch(() => {});
+    return URL.createObjectURL(blob);
+  }));
+  heicMade.set(x.id, p);
+  p.catch(() => heicMade.delete(x.id));
+  return p;
+}
 export const thumbUrl = (id, v = '') => `api/?r=file.thumb&id=${encodeURIComponent(id)}${v ? '&v=' + encodeURIComponent(v) : ''}`;
 /** A file shared with a link, or (id) a file inside a folder shared with a link; pubZip: that folder, or one inside it, as a ZIP. */
 export const pubUrl = (tok, inline = false, id = '') => `api/?r=pub.get&t=${encodeURIComponent(tok)}${id ? '&id=' + encodeURIComponent(id) : ''}${inline ? '&inline=1' : ''}`;

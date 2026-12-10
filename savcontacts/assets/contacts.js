@@ -7,7 +7,7 @@
  */
 import { K, btn, colorPop, confirm, dialog, drop, empty, fail, favBtn, h, icon, iconBtn, item, primary, put, toast, copyText, mobile } from './ui.js';
 import { getLang, t, when } from './i18n.js';
-import { S, api, contact, group, loadChanges, putContact, setGroups } from './store.js';
+import { S, api, contact, group, loadChanges, putContact, setGroups, relinkPhotos } from './store.js';
 import { brand, commands, credit, go, prefs, setPrefs, userMenu } from './account.js';
 import { LABELS, avatar, bdayShown, birthdayText, daysText, fold, fullName, haystack, labelText, letterOf, nameNode, nextBirthday, relText, sortContacts, subline } from './people.js';
 
@@ -16,6 +16,8 @@ let cur = null; // the screen on show: {key, show(cid), page}
 
 export const placeHash = (v) => (v.kind === 'all' ? '#/' : v.kind === 'group' ? '#/g/' + v.id : '#/' + v.kind);
 const hashOf = (v, cid) => placeHash(v) + (cid ? (v.kind === 'all' ? 'c/' : '/c/') + cid : '');
+/** How complete a contact is: the one to keep when copies are merged */
+const score = (c) => ['first', 'last', 'company', 'title', 'birthday', 'notes'].filter((k) => c[k]).length + c.emails.length + c.phones.length + c.addresses.length + c.urls.length + (c.photo ? 2 : 0);
 
 export function contactsScreen(root, view, cid) {
   const key = view.kind + ':' + (view.id || '');
@@ -133,7 +135,7 @@ function build(root, view, key) {
       const inTrash = view.kind === 'trash';
       put(head, iconBtn('x', t('clear_sel'), () => { sel.clear(); drawList(); }), h('div.ttl', h('h1', t('n_selected', { n }))),
         inTrash ? [btn(t('restore'), { size: 'sm', icon: 'rotate-ccw', onclick: () => restore([...sel]) }), iconBtn('trash', t('delete_forever'), () => purge([...sel]))]
-          : [iconBtn('star', t('star'), () => bulk('star')), groupMenu([...sel]), view.kind === 'group' ? iconBtn('tag', t('remove_from_group'), () => bulk('group.remove', view.id)) : null,
+          : [n > 1 ? iconBtn('merge', t('merge'), () => mergeDialog([...sel])) : null, iconBtn('star', t('star'), () => bulk('star')), groupMenu([...sel]), view.kind === 'group' ? iconBtn('tag', t('remove_from_group'), () => bulk('group.remove', view.id)) : null,
             iconBtn('download', t('export'), () => import('./files.js').then((m) => m.exportDialog({ ids: [...sel] }))), iconBtn('trash', t('delete_contact'), () => remove([...sel]))]);
       return;
     }
@@ -239,6 +241,7 @@ function build(root, view, key) {
           one && c.emails[0]?.value ? ['mail', t('write_email'), () => { location.href = 'mailto:' + c.emails[0].value; }] : null, one && c.phones[0]?.value ? ['phone', t('call'), () => { location.href = 'tel:' + c.phones[0].value.replace(/\s+/g, ''); }] : null,
           one ? [c.me ? 'x' : 'circle-user', t(c.me ? 'not_me' : 'this_is_me'), () => run(setMe(c, !c.me))] : null, '-',
           ...starItems(ids), ...groupItems(ids), '-',
+          one ? null : ['merge', t('merge') + '…', () => mergeDialog(ids)],
           ['download', t('export'), () => run(import('./files.js').then((m) => m.exportDialog({ ids })))], ['trash', t('delete_contact'), () => run(remove(ids)), { danger: true }]];
       return items.filter(Boolean);
     };
@@ -365,7 +368,6 @@ function build(root, view, key) {
     put(list, h('div.wait', h('sav-spinner', { style: 'font-size:1.6rem' })));
     if (!sets) { try { sets = (await api('con.duplicates')).sets; } catch (e) { fail(e); sets = []; } }
     const live = sets.map((s) => s.map(contact).filter(Boolean)).filter((s) => s.length > 1);
-    const score = (c) => ['first', 'last', 'company', 'title', 'birthday', 'notes'].filter((k) => c[k]).length + c.emails.length + c.phones.length + c.addresses.length + c.urls.length + (c.photo ? 2 : 0);
     put(head, h('div.ttl', h('h1', t('duplicates')), h('small', live.length ? t('merge_t') : '')), live.length > 1 ? btn(t('merge_all', { n: live.length }), { size: 'sm', icon: 'merge', onclick: async () => {
       if (!(await confirm(t('merge_all_q'), t('merge_all_t'), t('merge'), false))) return;
       for (const s of live) { const ids = s.slice().sort((a, b) => score(b) - score(a)).map((c) => c.id); await mergeIds(ids, true); }
@@ -375,9 +377,7 @@ function build(root, view, key) {
     put(list, h('div.dupl', live.map((s) => {
       const best = s.slice().sort((a, b) => score(b) - score(a))[0];
       let keep = best.id;
-      const radios = h('sav-radio-group', { value: keep, 'aria-label': t('keep_this') }, s.map((c) => h('div.drow', h('sav-radio', { value: c.id, 'aria-label': t('keep_this') }), avatar(c, 34),
-        h('div', h('b', fullName(c)), h('small', [...new Set([subline(c), ...c.emails.map((x) => x.value), ...c.phones.map((x) => x.value)].filter(Boolean))].slice(0, 3).join(' · '))))));
-      radios.addEventListener('change', () => { keep = radios.value; });
+      const radios = keepPicker(s, keep, (v) => { keep = v; });
       const doMerge = async () => {
         await mergeIds([keep, ...s.map((c) => c.id).filter((x) => x !== keep)]);
         sets = sets.filter((x) => !x.includes(keep)); drawDups(); drawSide();
@@ -388,8 +388,28 @@ function build(root, view, key) {
       return card;
     })));
   }
+  /** The contacts to merge, each with a round button: the one ticked is kept, the others fill in what it lacks */
+  function keepPicker(s, keep, onpick) {
+    const radios = h('sav-radio-group', { value: keep, 'aria-label': t('keep_this') }, s.map((c) => h('div.drow', h('sav-radio', { value: c.id, 'aria-label': t('keep_this') }), avatar(c, 34),
+      h('div', h('b', fullName(c)), h('small', [...new Set([subline(c), ...c.emails.map((x) => x.value), ...c.phones.map((x) => x.value)].filter(Boolean))].slice(0, 3).join(' · '))))));
+    radios.addEventListener('change', () => onpick(radios.value));
+    return radios;
+  }
+  /** Two or more contacts chosen in the list, the same person: which one to keep (the most complete, to start with), then merged */
+  function mergeDialog(ids) {
+    const s = ids.map(contact).filter(Boolean);
+    if (s.length < 2) return fail({ code: 'merge_two' });
+    if (s.length > 20) return fail({ code: 'merge_many' });
+    let keep = s.slice().sort((a, b) => score(b) - score(a))[0].id;
+    dialog({ title: t('merge_n', { n: s.length }), width: '30rem', cls: 'mergedlg', body: [h('p.mnote', t('merge_t') + ' ' + t('merge_trash')), h('div.dset.mlist', keepPicker(s, keep, (v) => { keep = v; }))],
+      actions: [{ label: t('cancel') }, { label: t('merge'), icon: 'merge', primary: true, run: async () => {
+        await mergeIds([keep, ...s.map((c) => c.id).filter((x) => x !== keep)]);
+        sel.clear(); sets = null; refresh(); go(hashOf(view.kind === 'trash' || view.kind === 'duplicates' ? { kind: 'all' } : view, keep));
+      } }] });
+  }
   async function mergeIds(ids, quiet) {
     const r = await api('con.merge', { ids });
+    relinkPhotos(ids.slice(1), r.contact?.id || ids[0]);
     S.contacts = S.contacts.filter((c) => !ids.slice(1).includes(c.id));
     S.trash += ids.length - 1;
     putContact(r.contact);
@@ -418,7 +438,7 @@ function build(root, view, key) {
       if (view.kind === 'trash') return [{ head: t('n_selected', { n: ids.length }) }, ['rotate-ccw', t('restore'), () => run(restore(ids))], ['trash', t('delete_forever'), () => run(purge(ids)), { danger: true }], '-', ['x', t('clear_sel'), () => { sel.clear(); drawList(); }]];
       return [{ head: t('n_selected', { n: ids.length }) }, ...starItems(ids), ...groupItems(ids),
         view.kind === 'group' ? ['tag', t('remove_from_group'), () => run(bulk('group.remove', view.id))] : null, '-',
-        ids.length > 1 ? ['merge', t('merge'), () => run(mergeIds(ids).then(() => { sel.clear(); refresh(); }))] : null,
+        ids.length > 1 ? ['merge', t('merge') + '…', () => mergeDialog(ids)] : null,
         ['download', t('export'), () => run(import('./files.js').then((m) => m.exportDialog({ ids })))], ['trash', t('delete_contact'), () => run(remove(ids)), { danger: true }], '-',
         ['x', t('clear_sel'), () => { sel.clear(); drawList(); }]];
     }

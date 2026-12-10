@@ -13,6 +13,7 @@ import { btn, bytes, errText, h, icon, iconBtn, put, toast } from './ui.js';
 import { t } from './i18n.js';
 import { S, api, setExtraRequests, toBase64, upload, uploadOne, waitLeft } from './store.js';
 import { slots } from '../../assets/savoffice/slots.js';
+import { canDecode, decodePicture } from '../../assets/savoffice/decode.js';
 
 const VIDEO = /\.(mp4|mov|m4v|3gp|webm|mkv|avi)$/i;
 // also the RAW of cameras (shown by the JPEG inside them; a JPEG + RAW of the same name is one photo)
@@ -66,7 +67,7 @@ export function startUpload(items, album = null) {
   const media = list.filter((x) => isMedia(x.file)), others = list.filter((x) => !isMedia(x.file)).map((x) => (x.folder ? x.folder + '/' : '') + x.file.name);
   const folders = [...new Set(list.map((x) => x.folder).filter(Boolean))];
   if (!media.length) { toast(folders.length ? t('no_media_folder', { name: folders.join(', '), n: others.length }) : t('no_media'), 'warning', { duration: 7000 }); return; }
-  const entries = media.map(({ file, folder }) => ({ file, folder: album ? null : folder, state: 'wait', sent: 0, err: null, id: null, checked: false, claimed: false }));
+  const entries = media.map(({ file, folder }) => ({ file, folder: album ? null : folder, state: 'wait', sent: 0, err: null, id: null, checked: false, claimed: false, abort: new AbortController() }));
   if (job?.running) { job.list.push(...entries); job.others.push(...others); draw(); job.pool?.poke(); return; }
   job = { list: entries, others, album, made: [], albums: {}, running: true, ctrl: new AbortController(), dests: {}, open: false };
   run(job);
@@ -104,6 +105,7 @@ async function run(j) {
     // what arrived: its faces looked at in this browser, and the copies looked for (each unless turned off in the settings)
     if (n.done) {
       import('./faces.js').then((m) => m.kickFaces()).catch(() => {});
+      import('./animals.js').then((m) => m.kickAnimals()).catch(() => {});
       setTimeout(() => import('./dupes.js').then((m) => m.dupesAfterUpload()).catch(() => {}), 1500);
     }
   }
@@ -135,11 +137,13 @@ async function sendEntry(j, e) {
   try {
     await checked(j, e);
     if (e.state === 'skip') { draw(); return; }
+    if (e.abort.signal.aborted) { e.state = 'stop'; draw(); return; } // stopped while it waited for its turn
     e.state = 'send';
     draw();
     await sendOne(j, e);
     e.state = 'done';
   } catch (x) {
+    if (e.abort.signal.aborted) { e.state = 'stop'; draw(); return; } // only this file was stopped: the others go on
     if (x.code === 'aborted') { e.state = 'wait'; e.claimed = false; return; }
     e.state = 'fail'; e.err = x; e.claimed = false;
     // the space is full: nothing else would fit
@@ -175,8 +179,12 @@ async function checked(j, e) {
   }
 }
 
+/** The signal that stops a file: the whole upload (Stop) or only this file (its ×). */
+const stopOf = (j, e) => (AbortSignal.any ? AbortSignal.any([j.ctrl.signal, e.abort.signal]) : e.abort.signal);
+const stopped = () => Object.assign(new Error('aborted'), { code: 'aborted', silent: true });
+
 async function sendOne(j, e) {
-  const f = e.file, info = await readInfo(f);
+  const f = e.file, info = await readInfo(f), signal = stopOf(j, e);
   j.dests[info.year] ||= api('photos.dest', { year: info.year }).then((r) => r.folder);
   let folder;
   try { folder = await j.dests[info.year]; } catch (x) { delete j.dests[info.year]; throw x; }
@@ -185,14 +193,15 @@ async function sendOne(j, e) {
   e.albumId = al?.id || null;
   const meta = { hash: e.hash || null, taken: info.taken, src: info.src, w: th?.w, h: th?.h, d: info.d ?? th?.d, album: e.albumId };
   const small = th?.blob && th.blob.size < 650000 ? th.blob : null;
+  if (signal.aborted) throw stopped();
   let r;
   if (f.size > 0 && f.size <= (S.photos?.oneShot || 0)) {
     // the file, what the browser knows of it and its small picture in one request: the hosting is asked once per photo
-    try { r = await uploadOne(f, folder, meta, small); } catch (x) { if (x.code !== 'too_big') throw x; } // the server takes less than it said: in pieces
+    try { r = await uploadOne(f, folder, meta, small, signal); } catch (x) { if (x.code !== 'too_big') throw x; } // the server takes less than it said: in pieces
   }
   if (!r) {
     // a big file: in pieces, then its data and its small picture
-    r = await upload(f, folder, { signal: j.ctrl.signal, onProgress: (n) => { e.sent = n; draw(); } });
+    r = await upload(f, folder, { signal, onProgress: (n) => { e.sent = n; draw(); } });
     const thumb = small ? await toBase64(small).catch(() => null) : null;
     const a = await api('photos.added', { id: r.item.id, ...meta, thumb }).catch(() => null);
     r.photo = a?.photo;
@@ -201,7 +210,7 @@ async function sendOne(j, e) {
   // the page shows it at once, in its place by date, while the others are still travelling
   if (r.photo) dispatchEvent(new CustomEvent('savphotos-photo', { detail: { photo: r.photo, album: e.albumId, total: j.list.length } }));
   e.sent = f.size;
-  if (r.used !== undefined && S.user) Object.assign(S.user, { used: r.used, quota: r.quota });
+  if (r.used !== undefined && S.user) { Object.assign(S.user, { used: r.used, quota: r.quota }); dispatchEvent(new CustomEvent('savoffice-space', { detail: { used: r.used, quota: r.quota } })); }
 }
 
 // ---------------------------------------------------------------- what the browser reads from a file
@@ -228,10 +237,27 @@ async function readInfo(f) {
   } else if (/^image\/jpe?g$/.test(f.type) || /\.jpe?g$/i.test(f.name)) {
     const x = await jpegTaken(f).catch(() => null);
     if (x) { taken = x; src = 'meta'; }
+  } else if (/^image\/hei[cf]/i.test(f.type) || /\.hei[cf]$/i.test(f.name)) {
+    const x = await heicTaken(f).catch(() => null);
+    if (x) { taken = x; src = 'meta'; }
   }
   if (!taken && f.lastModified) { taken = local(new Date(f.lastModified)); src = 'modified'; }
   const year = taken ? +taken.slice(0, 4) : new Date().getFullYear();
   return { taken, src, d, year };
+}
+
+/**
+ * The date taken of a HEIC: its EXIF is a block of its own ("Exif\0\0" and the TIFF header), near the beginning of the
+ * file in phones and cameras: looked for in the first 1 MB.
+ */
+async function heicTaken(f) {
+  const buf = new Uint8Array(await f.slice(0, 1048576).arrayBuffer());
+  for (let i = 0; i + 14 < buf.length; i++) {
+    if (buf[i] !== 0x45 || buf[i + 1] !== 0x78 || buf[i + 2] !== 0x69 || buf[i + 3] !== 0x66 || buf[i + 4] || buf[i + 5]) continue; // Exif\0\0
+    const t = i + 6;
+    if ((buf[t] === 0x4d && buf[t + 1] === 0x4d && buf[t + 3] === 0x2a) || (buf[t] === 0x49 && buf[t + 1] === 0x49 && buf[t + 2] === 0x2a)) return exifDate(new DataView(buf.buffer), t);
+  }
+  return null;
 }
 
 /** The date taken of a JPEG (EXIF DateTimeOriginal), read from its first 256 KB. */
@@ -314,6 +340,14 @@ async function makeThumb(f) {
     } finally { URL.revokeObjectURL(url); v.removeAttribute('src'); }
     return { blob: src, w, h, d: Number.isFinite(d) ? Math.round(d) : undefined };
   }
+  // HEIC, TIFF: read here also where the browser cannot (../../assets/savoffice/decode.js), with the size of the photo (the
+  // server cannot read them)
+  if (canDecode(f.type, f.name)) {
+    const { bitmap, width, height } = await decodePicture(f, f.type, f.name, 480);
+    const blob = await draw480(bitmap, bitmap.width, bitmap.height);
+    bitmap.close?.();
+    return { blob, w: width, h: height };
+  }
   let bmp;
   try { bmp = await createImageBitmap(f, { resizeWidth: 480, resizeQuality: 'medium' }); } catch { bmp = await createImageBitmap(f); }
   const blob = await draw480(bmp, bmp.width, bmp.height);
@@ -334,10 +368,10 @@ async function draw480(img, w, h) {
 // ---------------------------------------------------------------- the panel of the backup
 
 const count = (j) => {
-  const n = { n: j.list.length, done: 0, skip: 0, fail: 0, wait: 0, sent: 0, size: 0 };
+  const n = { n: j.list.length, done: 0, skip: 0, fail: 0, stop: 0, wait: 0, sent: 0, size: 0 };
   for (const e of j.list) {
     n[e.state === 'send' || e.state === 'wait' ? 'wait' : e.state]++;
-    if (e.state !== 'skip') { n.size += e.file.size; n.sent += e.state === 'done' ? e.file.size : e.sent; }
+    if (e.state !== 'skip' && e.state !== 'stop') { n.size += e.file.size; n.sent += e.state === 'done' ? e.file.size : e.sent; }
   }
   return n;
 };
@@ -361,13 +395,17 @@ function paint() {
     h('sav-progress-bar', { value: Math.round(pc), max: 100, variant: n.fail || j.quota ? 'warning' : j.running ? 'primary' : 'success', 'aria-label': title }),
     // the hosting asked for a pause (too many requests): when it goes on
     j.running && waitLeft() > 0 ? h('small.uwait', icon('clock'), ' ', t('up_wait', { s: Math.ceil(waitLeft() / 1000) })) : null,
-    h('small.usum', t('up_count', { done: n.done + n.skip, n: n.n }) + (n.skip ? ' · ' + t('up_skip', { n: n.skip }) : '') + (n.fail ? ' · ' + t('up_fail', { n: n.fail }) : '')),
+    h('small.usum', t('up_count', { done: n.done + n.skip, n: n.n }) + (n.skip ? ' · ' + t('up_skip', { n: n.skip }) : '') + (n.fail ? ' · ' + t('up_fail', { n: n.fail }) : '') + (n.stop ? ' · ' + t('up_stop_n', { n: n.stop }) : '')),
     // how long it has been going, and how long it still needs at the speed so far
     j.running && j.at ? h('small.utime.muted', timing(j, n)) : null,
     rows.length ? h('div.ulist', rows.map((e) => h('div.urow', { 'data-state': e.state === 'fail' ? 'error' : 'run' },
       h('span.uic', icon(e.state === 'fail' ? 'alert-circle' : isVideo(e.file) ? 'film' : 'image')),
-      h('div.uinfo', h('span.uname', { title: e.file.name }, e.file.name), e.state === 'fail' ? h('small.uerr', errText(e.err)) : h('sav-progress-bar', { value: e.sent, max: e.file.size || 1, 'aria-label': e.file.name }))))) : null,
+      h('div.uinfo', h('span.uname', { title: e.file.name }, e.file.name), e.state === 'fail' ? h('small.uerr', errText(e.err)) : h('sav-progress-bar', { value: e.sent, max: e.file.size || 1, 'aria-label': e.file.name })),
+      // a file being sent can be stopped on its own (the others go on), as in SavDrive
+      e.state === 'send' ? iconBtn('x', t('stop_file'), () => { e.abort.abort(); e.state = 'stop'; draw(); }) : null))) : null,
     j.running ? h('small.muted.ukeep', t('up_keep', { size: bytes(Math.max(0, n.size - n.sent)) })) : null,
+    // what comes after the upload, where it is done and why it takes time (while sending, and once done)
+    j.running || n.done ? h('div.uprep', icon('info'), h('small', h('b', t('up_prep_h')), ' ', t('up_prep'))) : null,
     // the albums made from the folders, and what was left out because it is not a photo or a video
     !j.running && j.made.length ? h('div.ulist.umade', j.made.map((a) => h('div.urow', { 'data-state': a.err ? 'error' : 'done' }, h('span.uic', icon(a.err ? 'alert-circle' : 'album')),
       h('div.uinfo', h('span.uname', a.name), h('small', a.err ? errText(a.err) : t(a.reused ? 'up_album_more' : 'up_album', { name: a.name, n: a.n }))), a.id ? btn(t('open'), { size: 'sm', appearance: 'ghost', href: '#/album/' + a.id }) : null))) : null,

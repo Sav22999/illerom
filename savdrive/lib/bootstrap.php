@@ -246,6 +246,31 @@ function fail(string $errorCode, int $code = 400): void
     send_json(['ok' => false, 'error' => $errorCode], $code);
 }
 
+/**
+ * Whether GD can open a picture of w × h pixels in the memory PHP has ($copies: the pictures held at once, a turn makes one
+ * more). Asks for more memory when the host allows it (up to 1 GB); false when there is still not enough: the picture is
+ * left alone, rather than PHP stopping on "Allowed memory size exhausted" (an error that nothing can catch, a 500, and
+ * the same photo tried again at every visit).
+ */
+function gd_fits(int $w, int $h, int $copies = 2, int $extra = 0): bool
+{
+    $need = $w * $h * 5 * $copies + $extra + 16 * 1048576;
+    $bytes = function (string $v): int {
+        $v = trim($v);
+        if ($v === '' || $v === '-1') return -1;
+        $n = (int)$v;
+        return match (strtolower(substr($v, -1))) { 'g' => $n * 1073741824, 'm' => $n * 1048576, 'k' => $n * 1024, default => $n };
+    };
+    $limit = $bytes((string)ini_get('memory_limit'));
+    if ($limit < 0) return true;
+    $want = memory_get_usage() + $need;
+    if ($want <= $limit) return true;
+    if ($want > 1073741824) return false;
+    @ini_set('memory_limit', (string)(int)ceil($want / 1048576 + 16) . 'M');
+    $now = $bytes((string)ini_get('memory_limit'));
+    return $now < 0 || $now >= $want;
+}
+
 function db_in_transaction(): bool
 {
     try {

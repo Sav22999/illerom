@@ -37,6 +37,8 @@ async function boot() {
   route();
   // faces never looked at (face recognition, on unless turned off): looked at in this browser a little after the start
   if (S.photos?.allowed) setTimeout(() => import('./faces.js').then((m) => m.kickFaces()).catch(() => {}), 5000);
+  // the animals after the faces have started (the same TensorFlow.js, the GPU shared)
+  if (S.photos?.allowed) setTimeout(() => import('./animals.js').then((m) => m.kickAnimals()).catch(() => {}), 9000);
   if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => {});
 }
 
@@ -66,6 +68,8 @@ async function route() {
     else if (a === 'memory' && b) x = await library(root, 'memory', location.hash.slice('#/memory/'.length));
     else if (a === 'people') { const { peoplePage } = await import('./people.js'); x = await peoplePage(root); }
     else if (a === 'person' && b) x = await library(root, 'person', b);
+    else if (a === 'animals') { const { animalsPage } = await import('./animals.js'); x = await animalsPage(root); }
+    else if (a === 'animal' && b) x = await library(root, 'animal', b);
     else if (a === 'places') { const { placesPage } = await import('./places.js'); x = await placesPage(root, b); }
     else if (a === 'place' && b) x = await library(root, 'place', location.hash.slice('#/place/'.length));
     else if (a === 'area' && b) x = await library(root, 'area', b);

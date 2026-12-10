@@ -177,6 +177,7 @@ sav-avatar.cav { flex: none; color: #fff; }
 .dset .drow { display: grid; grid-template-columns: auto auto minmax(0, 1fr); gap: .7rem; align-items: center; padding: .45rem 0; border-bottom: 1px solid var(--sav-color-border); }
 .dset .drow:last-of-type { border-bottom: 0; } .dset .drow > div { display: grid; min-width: 0; } .dset .drow small { color: var(--sav-color-text-muted); font-size: .8rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .dset .prow { margin-top: .6rem; justify-content: flex-end; }
+.mergedlg .mnote { margin: 0 0 .6rem; color: var(--sav-color-text-muted); font-size: .9rem; } .mergedlg .mlist { max-height: min(55vh, 26rem); overflow: auto; }
 
 /* ------------------------------------------------------------------ the editor */
 .edlg::part(body) { padding-top: .2rem; }

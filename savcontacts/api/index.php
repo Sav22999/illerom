@@ -10,7 +10,7 @@
  * Groups:    con.group.save, con.group.delete, con.group.order
  * Files:     con.import (vCard 2.1/3.0/4.0, CSV of Google or Outlook, .savcon), con.export (vcf3, vcf4, csv, outlook, savcon)
  * Devices:   con.dav, con.dav.password, con.dav.revoke (the passwords of the devices that sync through dav/, CardDAV)
- * SavOffice: con.search, con.me, con.birthdays — read by the other apps of the suite (SavMail, SavCalendar, SavSchedules,
+ * SavOffice: con.search, con.me, con.birthdays, con.names — read by the other apps of the suite (SavMail, SavCalendar, SavSchedules,
  *            SavSplits, SavNewsletters…): they share the session, so a GET from their pages to ../savcontacts/api/ is
  *            made by the same signed-in person. See README.md.
  *
@@ -453,6 +453,19 @@ switch ($r) {
     case 'con.duplicates':
         $u = reader();
         send_json(['ok' => true, 'sets' => duplicates_of((int)$u['id'])]);
+
+    case 'con.names':
+        // ?ids=code,code…: for the other apps of SavOffice (SavPhotos keeps the names of the people linked to a contact as
+        // they are here): the name each contact has now; 'trash': those in the trash; a code in neither no longer exists
+        $u = reader();
+        $ids = array_slice(array_values(array_unique(array_filter(array_map('valid_code', explode(',', (string)($_GET['ids'] ?? '')))))), 0, 500);
+        $names = [];
+        $trash = [];
+        if ($ids) {
+            $rows = q('SELECT ' . CONTACT_COLS . ' FROM ' . t('con_contacts') . ' WHERE user_id = ? AND cid IN (' . implode(',', array_fill(0, count($ids), '?')) . ')', array_merge([$u['id']], $ids))->fetchAll();
+            foreach ($rows as $r) { if ($r['deleted_at']) $trash[] = $r['cid']; else $names[$r['cid']] = contact_display(row_contact($r)); }
+        }
+        send_json(['ok' => true, 'names' => (object)$names, 'trash' => $trash]);
 
     case 'con.merge':
         // The contacts given become the first one (the others go to the trash)

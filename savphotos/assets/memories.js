@@ -5,7 +5,7 @@
  */
 import { btn, empty, errText, h, icon, put } from './ui.js';
 import { getLang, t } from './i18n.js';
-import { api, thumbUrl } from './store.js';
+import { api, thumbFor } from './store.js';
 import { commands, frame, prefs } from './account.js';
 import { monthLabel } from './grid.js';
 
@@ -44,7 +44,7 @@ const KIND_ICON = { day: 'calendar', trip: 'map', person: 'smile' };
 function card(m) {
   const [title, sub] = memText(m), cv = m.covers || [];
   return h('a.mcard', { href: memHref(m), title: `${title} · ${sub}` },
-    h('div.mmos.n' + Math.min(4, Math.max(1, cv.length)), cv.slice(0, 4).map((x) => h('img', { src: thumbUrl(x), alt: '', loading: 'lazy' }))),
+    h('div.mmos.n' + Math.min(4, Math.max(1, cv.length)), cv.slice(0, 4).map((x) => { const im = h('img', { alt: '' }); thumbFor(x).then((u) => { im.src = u; }, () => im.classList.add('noimg')); return im; })),
     h('span.mkind', icon(KIND_ICON[m.kind] || 'heart')), h('div.mtext', h('b', title), h('small', sub)));
 }
 
@@ -59,10 +59,11 @@ async function load(force = false) {
 export const forgetMemories = () => { cache = null; };
 
 /** The row of memories on top of the photos (none when off, or when there are none): this day first, then the others. */
-export function memoriesStrip() {
+/** after: a promise to wait for before asking (the first page of photos goes first) */
+export function memoriesStrip(after = Promise.resolve()) {
   const box = h('section.mstrip', { hidden: true, 'aria-label': t('memories') });
-  if (prefs().memories === false) return box;
-  load().then((r) => {
+  if (prefs().memories === false || prefs().memoriesHome === false) return box; // off, or only in their own page
+  after.catch(() => {}).then(load).then((r) => {
     if (!r.on || !r.memories.length) return;
     put(box, h('div.mshead', h('h3', icon('heart'), t('memories')), h('a.mall', { href: '#/memories' }, t('see_all'))), h('div.mrow', r.memories.slice(0, 8).map(card)));
     box.hidden = false;

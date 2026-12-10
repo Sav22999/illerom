@@ -1,7 +1,14 @@
 /** The version of SavContacts (in the footer) and what changed in each one (the page #/changelog). Newest first. */
-export const VERSION = '1.3.0';
+export const VERSION = '1.3.1';
 
 export const CHANGES = [
+  {
+    v: '1.3.1', date: '2026-12-10', items: [
+      ['When your SavOffice space is running out (5% left, at least 50 MB) or is full, a note at the bottom says so in every app, with the way to SavDrive to free some; closed, it comes back the next day', 'Quando il tuo spazio di SavOffice sta per finire (resta il 5%, almeno 50 MB) o è pieno, una nota in basso lo dice in tutte le app, con il modo per liberarne in SavDrive; chiusa, torna il giorno dopo'],
+      ['A contact you change here changes in SavPhotos too: the person linked to it takes its new name at once (also in a SavPhotos tab already open); contacts merged here stay linked to their people there, through the one kept', 'Un contatto che modifichi qui cambia anche in SavPhotos: la persona collegata prende subito il nuovo nome (anche in una scheda di SavPhotos già aperta); i contatti uniti qui restano collegati alle loro persone là, attraverso quello tenuto'],
+      ['Merge the contacts you choose: select two or more (the same person written more than once) and press “Merge”, in the bar on top or with the right click; you pick which one to keep, the others fill in what it lacks and go to the Trash', 'Unisci i contatti che scegli: selezionane due o più (la stessa persona scritta più volte) e premi «Unisci», nella barra in alto o con il tasto destro; scegli quale tenere, gli altri completano quello che gli manca e finiscono nel Cestino'],
+    ],
+  },
   {
     v: '1.3.0', date: '2026-12-10', items: [
       ['The photo of a contact linked to a person of SavPhotos can be one of their photos there: “Choose from SavPhotos” shows their faces, and the picture is cut around the face', 'La foto di un contatto collegato a una persona di SavPhotos può essere una delle sue foto lì: «Scegli da SavPhotos» mostra i suoi volti, e l’immagine viene ritagliata intorno al viso'],

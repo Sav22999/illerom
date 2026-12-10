@@ -3,11 +3,14 @@
  * contact of SavContacts each person is (chosen among the contacts, or made there when a new name is written), two people
  * that are the same one, a person hidden. The photos of one person are the library (#/person/<id>).
  */
-import { btn, confirm, dialog, empty, errText, h, icon, iconBtn, put, select, toast } from './ui.js';
+import { btn, confirm, dialog, dropBtn, empty, errText, h, icon, iconBtn, put, select, toast } from './ui.js';
 import { getLang, t } from './i18n.js';
 import { api, faceUrl } from './store.js';
 import { commands, frame, go, prefs } from './account.js';
 import { facesBusy, kickFaces } from './faces.js';
+import { did } from '../../assets/savoffice/undo.js';
+import { bandSelect } from './band.js';
+import { ANIMAL_KINDS, animalName, animalsOn } from './animals.js';
 
 // ------------------------------------------------------------------ SavContacts: the same account and session (../savcontacts/api/)
 
@@ -49,6 +52,39 @@ async function newContact(name) {
   const w = name.trim().split(/\s+/), last = w.length > 1 ? w.pop() : '';
   const d = await con('con.contact.save', { first: w.join(' '), last });
   return d.contact?.id || null;
+}
+
+// ------------------------------------------------------------------ SavContacts → SavPhotos: the people linked to a contact
+
+let syncAt = 0;
+/**
+ * The people linked to a contact take the name it has now in SavContacts; those linked to a contact that no longer exists
+ * are unlinked (their name stays; one in the trash keeps its link, it may come back). At most every 10 s unless forced.
+ * Returns what changed (person id → {name} or {contact: null}), or null.
+ */
+export async function syncContacts(people, force = false) {
+  const linked = (people || []).filter((p) => p.contact);
+  if (!linked.length || (!force && Date.now() - syncAt < 10000)) return null;
+  syncAt = Date.now();
+  let d;
+  try { d = await con('con.names', null, '&ids=' + [...new Set(linked.map((p) => p.contact))].slice(0, 500).join(',')); } catch { return null; }
+  const names = d.names || {}, trash = new Set(d.trash || []), out = new Map(), send = {}, gone = new Set();
+  for (const p of linked) {
+    const n = (names[p.contact] || '').replace(/\s+/g, ' ').trim().slice(0, 120);
+    if (n) { if (n !== p.name) { send[p.contact] = n; out.set(p.id, { name: n }); } }
+    else if (!trash.has(p.contact)) { gone.add(p.contact); out.set(p.id, { contact: null }); }
+  }
+  if (!out.size) return null;
+  try { await api('photos.contacts.sync', { names: send, gone: [...gone] }); } catch { return null; }
+  return out;
+}
+/** fn() when the contacts may have changed: saved in SavContacts in another tab (at once), or back to this tab. Returns how to stop. */
+export function onContactsChanged(fn) {
+  const ch = 'BroadcastChannel' in self ? new BroadcastChannel('savoffice-contacts') : null;
+  const msg = () => fn(true), back = () => { if (!document.hidden) fn(false); };
+  ch?.addEventListener('message', msg);
+  addEventListener('visibilitychange', back);
+  return () => { ch?.close(); removeEventListener('visibilitychange', back); };
 }
 
 // ------------------------------------------------------------------ the name of a person or of a face
@@ -154,7 +190,8 @@ export function nameDialog({ person = null, face = null, title = '' } = {}) {
       // this face is that person; for a whole person: the two become one
       if (face) { out = (await api('photos.face.assign', { ids: [face.id], person: p.id })).person; d.hide(); return; }
       if (!(await confirm(t('merge_q', { name: p.name }), t('merge_t'), t('merge'), false))) return;
-      await api('photos.person.merge', { id: person.id, into: p.id });
+      const r = await api('photos.person.merge', { id: person.id, into: p.id });
+      mergedNote(r.merge, r.person || p);
       out = { ...p, merged: true };
       d.hide();
     }
@@ -186,7 +223,9 @@ export function nameDialog({ person = null, face = null, title = '' } = {}) {
           try { out = (await api('photos.person.save', { id: person.id, name, contact })).person; } catch (e) {
             if (e.code !== 'name_used') throw e;
             if (!(await confirm(t('merge_q', { name }), t('merge_t'), t('merge'), false))) return false;
-            out = (await api('photos.person.save', { id: person.id, name, contact, merge: true })).person;
+            const r = await api('photos.person.save', { id: person.id, name, contact, merge: true });
+            out = r.person;
+            mergedNote(r.merge, r.person);
           }
           await markMe();
           if (contact && contact !== person?.contact && !chosen) toast(t('contact_made', { name }), 'success');
@@ -200,17 +239,84 @@ export function nameDialog({ person = null, face = null, title = '' } = {}) {
   });
 }
 
-/** Another person this one is the same as. */
-export async function mergeDialog(person) {
+/** "Merged", with «Undo» (also in Recent actions): the two are separate again */
+function mergedNote(mid, into) {
+  did(into?.name || into?.me ? t('merged_into', { name: whoName(into) }) : t('merged'), mid ? () => undoMerge(mid) : null, { icon: 'merge' });
+}
+/** A merge taken back: the person that went comes back with its faces (on a page of a person: that one opens) */
+async function undoMerge(mid) {
+  const r = await api('photos.person.unmerge', { merge: mid });
+  if (location.hash.startsWith('#/person/') && (r.person || r.into)) go('#/person/' + (r.person || r.into).id);
+  dispatchEvent(new CustomEvent('savphotos-people', { detail: r }));
+  return r;
+}
+
+/**
+ * "Separate again": the people merged into this one (by "Same person as…" or the same name), each with the face it had;
+ * one pressed comes out of it with the faces it brought (those not given to someone else since).
+ */
+async function unmergeDialog(person, done) {
+  const r = await api('photos.person.merges', undefined, { id: person.id });
+  const list = h('div.umlist');
+  const draw = (items) => put(list, items.length ? items.map((m) => h('div.umrow', m.face ? h('img', { src: faceUrl(m.face), alt: '' }) : h('span.umnoface', icon('user')),
+    h('span.umtext', h('b', m.name || (m.me ? t('me') : t('no_name_yet'))), h('small', [t(m.faces === 1 ? 'um_faces_1' : 'um_faces', { n: m.faces }), new Date(m.at).toLocaleDateString(getLang(), { day: 'numeric', month: 'short', year: 'numeric' })].join(' · '))),
+    btn(t('um_separate'), { size: 'sm', icon: 'split', onclick: async (e) => {
+      const b = e.currentTarget; b.loading = true;
+      try {
+        const x = await api('photos.person.unmerge', { merge: m.id });
+        items = items.filter((y) => y.id !== m.id); draw(items);
+        did(t('um_done', { name: whoName(x.person) }), null, { icon: 'split' });
+        dispatchEvent(new CustomEvent('savphotos-people', { detail: x }));
+        if (x.into) done?.({ ...x.into });
+        else done?.(null);
+      } catch (err) { toast(errText(err), 'danger'); b.loading = false; }
+    } }))) : empty('split', t('um_none'), ''));
+  draw(r.merges);
+  dialog({ title: t('um_title'), width: '30rem', body: [h('p.muted', t('um_t', { name: whoName(person) })), list], actions: [{ label: t('done'), primary: true }] });
+}
+
+/**
+ * A person chosen among all of them (the hidden ones too): a search box over the names (accents and case aside), the
+ * people with a name first. withNew: when the search finds nobody with that name, "New person «…»" too ({name}).
+ * Resolves the person, {name}, or null (closed).
+ */
+export async function pickPerson({ title, text, exclude = null, withNew = false }) {
   const r = await api('photos.people');
-  const others = r.people.filter((p) => p.id !== person.id);
+  const others = r.people.filter((p) => p.id !== exclude).sort((a, b) => (b.me - a.me) || (!!b.name - !!a.name) || (a.hidden - b.hidden) || b.count - a.count);
   return new Promise((resolve) => {
     let out = null;
-    const d = dialog({ title: t('merge_with'), width: '34rem', body: [h('p.muted', t('merge_with_t', { name: person.name || (person.me ? t('me') : t('this_person')) })),
-      others.length ? h('div.pgrid.small', others.map((p) => h('button.pcard', { type: 'button', onclick: async () => { await api('photos.person.merge', { id: person.id, into: p.id }); out = p; d.hide(); } },
-        h('img', { src: faceUrl(p.face), alt: '' }), h('b', whoName(p)), h('small', t(p.count === 1 ? 'n_photos_1' : 'n_photos', { n: p.count }))))) : empty('users', t('no_people'), '')],
-    actions: [{ label: t('cancel') }], onclose: () => resolve(out) });
+    const fold = (x) => x.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase();
+    const choose = (x) => { out = x; d.hide(); };
+    const cards = others.map((p) => [p, h('button.pcard' + (p.hidden ? '.phidden' : ''), { type: 'button', onclick: () => choose(p) },
+      h('img', { src: faceUrl(p.face), alt: '' }), h('b', whoName(p), meTag(p)), h('small', t(p.count === 1 ? 'n_photos_1' : 'n_photos', { n: p.count })))]);
+    const grid = h('div.pgrid.small'), none = h('p.muted.mnone', { hidden: true }, t('no_results')), add = h('div.mnew');
+    const find = h('sav-input.mfind', { type: 'search', size: 'sm', placeholder: t('search_person'), clearable: true, autofocus: !matchMedia('(max-width: 900px)').matches, 'aria-label': t('search_person') }, icon('search', { slot: 'prefix' }));
+    const filter = () => {
+      const raw = (find.value || '').trim(), q = fold(raw);
+      const hit = cards.filter(([p]) => !q || fold(p.name || '').includes(q) || (p.me && fold(t('me')).includes(q)));
+      put(grid, hit.map(([, c]) => c));
+      none.hidden = hit.length > 0 || withNew;
+      const same = cards.some(([p]) => p.name && fold(p.name) === q);
+      put(add, withNew && raw && !same ? btn(t('who_new_named', { name: raw.slice(0, 60) }), { size: 'sm', appearance: 'outline', icon: 'user-plus', onclick: () => choose({ name: raw.slice(0, 120) }) }) : null);
+    };
+    find.addEventListener('input', filter);
+    find.addEventListener('sav-clear', filter);
+    find.addEventListener('keydown', (e) => { e.stopPropagation(); if (e.key === 'Enter') (grid.querySelector('.pcard') || add.querySelector('sav-button'))?.click(); });
+    filter();
+    const d = dialog({ title, width: '34rem', body: [text ? h('p.muted', text) : null, ...(others.length || withNew ? [find, add, grid, none] : [empty('users', t('no_people'), '')])],
+      actions: [{ label: t('cancel') }], onclose: () => resolve(out) });
   });
+}
+
+/** Another person this one is the same as. */
+export async function mergeDialog(person) {
+  const p = await pickPerson({ title: t('merge_with'), text: t('merge_with_t', { name: person.name || (person.me ? t('me') : t('this_person')) }), exclude: person.id });
+  if (!p) return null;
+  try {
+    const r = await api('photos.person.merge', { id: person.id, into: p.id });
+    mergedNote(r.merge, r.person || p);
+    return p;
+  } catch (e) { toast(errText(e), 'danger'); return null; }
 }
 
 /**
@@ -227,7 +333,7 @@ export async function whoDialog() {
     const d = dialog({ title: t('who_title'), width: '30rem', body, actions: [{ label: t('close') }], onclose: () => resolve(answered) });
     const answer = async (x, person) => {
       body.classList.add('busy');
-      try { await api('photos.face.assign', person ? { ids: [x.face], person } : { ids: [x.face] }); answered++; next(); } catch (e) { toast(errText(e), 'danger'); } finally { body.classList.remove('busy'); }
+      try { await api('photos.face.assign', person?.name ? { ids: [x.face], name: person.name } : person ? { ids: [x.face], person } : { ids: [x.face] }); answered++; next(); } catch (e) { toast(errText(e), 'danger'); } finally { body.classList.remove('busy'); }
     };
     const next = () => { i++; draw(); };
     function draw() {
@@ -237,7 +343,9 @@ export async function whoDialog() {
         h('a.whoface', { href: '#/photo/' + x.id, title: t('who_open'), onclick: (e) => { e.preventDefault(); window.open('#/photo/' + x.id, '_blank', 'noopener'); } }, h('img', { src: faceUrl(x.face), alt: '' })),
         h('p.whoq', t(x.people.length === 1 ? 'who_q1' : 'who_q', { name: nm(x.people[0]) })),
         h('div.whoc', x.people.map((p) => h('button.wcand', { type: 'button', onclick: () => answer(x, p.id) }, p.face ? h('img', { src: faceUrl(p.face), alt: '' }) : icon('user'), h('b', nm(p))))),
-        h('div.whoa', btn(t('who_else'), { size: 'sm', appearance: 'outline', icon: 'user-plus', onclick: () => answer(x, null) }), btn(t('who_skip'), { size: 'sm', appearance: 'ghost', icon: 'arrow-right', onclick: next })));
+        // someone else SavPhotos did not suggest: chosen among all the people (or a new one with a name)
+        h('div.whoa', btn(t('who_pick'), { size: 'sm', appearance: 'outline', icon: 'users', onclick: async () => { const p = await pickPerson({ title: t('who_pick_title'), text: t('who_pick_t'), withNew: true }); if (p) answer(x, p.name && !p.id ? { name: p.name } : p.id); } }),
+          btn(t('who_else'), { size: 'sm', appearance: 'ghost', icon: 'user-plus', onclick: () => answer(x, null) }), btn(t('who_skip'), { size: 'sm', appearance: 'ghost', icon: 'arrow-right', onclick: next })));
     }
     draw();
     void d;
@@ -273,15 +381,39 @@ async function recheck(p, done) {
   done(x.person || p);
 }
 
+/**
+ * "Not a person": the faces of these people are something else (an animal, a statue, a picture…). They leave People and
+ * are never found as faces again; what they are can be said (an animal: those photos go to Animals too). done(): finished.
+ */
+export function notPersonDialog(list, done) {
+  const many = list.length > 1;
+  const what = select(t('np_what'), [['', t('np_other')], ...ANIMAL_KINDS.map((k) => [k, animalName(k)])], '');
+  dialog({
+    title: t(many ? 'np_title_n' : 'np_title', { n: list.length }), width: '28rem',
+    body: [h('p', t(many ? 'np_text_n' : 'np_text')), animalsOn() ? what : null],
+    actions: [{ label: t('cancel') }, {
+      label: t('np_ok'), primary: true, run: async () => {
+        const animal = animalsOn() ? what.value || null : null;
+        let photos = 0;
+        for (const p of list) photos += (await api('photos.person.notface', { id: p.id, animal })).photos || 0;
+        toast(animal ? t('np_done_animal', { kind: animalName(animal) }) : t('np_done'), 'success');
+        done();
+      },
+    }],
+  });
+}
+
 /** The menu of a person (its ⋮ and its right click). done(p | null): changed (null: gone, merged into another). */
 export function personMenu(p, done) {
   return [
     ['pencil', t(p.name ? 'rename_person' : 'add_name'), async () => { const x = await nameDialog({ person: p }); if (x) done(x.merged ? null : x, x); }],
     [p.me ? 'user-x' : 'user-check', t(p.me ? 'not_me' : 'this_is_me'), async () => { const x = (await api('photos.person.me', { id: p.id, me: !p.me })).person; done(x || { ...p, me: !p.me }); }],
     p.contact ? ['contact', t('open_contact'), () => window.open('../savcontacts/#/c/' + p.contact, '_blank', 'noopener')] : null,
-    ['merge', t('merge_with'), async () => { const x = await mergeDialog(p); if (x) { toast(t('merged'), 'success'); done(null, x); } }],
+    ['merge', t('merge_with'), async () => { const x = await mergeDialog(p); if (x) done(null, x); }],
+    p.merges ? ['split', t('um_menu'), () => unmergeDialog(p, done)] : null,
     ['users', t('alike_menu'), () => alikeDialog(p, (x) => done(x))],
     ['scan-face', t('recheck'), () => recheck(p, done)],
+    ['paw-print', t('np_menu'), () => notPersonDialog([p], () => done(p.name ? { ...p, count: 0 } : null))],
     [p.hidden ? 'eye' : 'eye-off', t(p.hidden ? 'show_person' : 'hide_person'), async () => { await api('photos.person.hide', { id: p.id, hidden: !p.hidden }); done({ ...p, hidden: !p.hidden }); }],
   ];
 }
@@ -294,32 +426,150 @@ export async function peoplePage(root) {
   const main = h('main.hmain.dmain', head, note, box);
   frame(root, 'people', main, { cls: 'photos' });
   document.title = t('people') + ' – SavPhotos';
-  commands([t('people'), [['refresh', t('look_again'), () => kickFaces()]]]);
+  // many people chosen (the circle of a card, Ctrl/⌘ or Shift, the rectangle of the mouse): merged into one, hidden or shown
+  const sel = new Set();
+  let cards = new Map(), order = [], anchor = -1;
+  const selectAll = () => { order.forEach((p) => sel.add(p.id)); sync(); };
+  commands([t('people'), [['refresh', t('look_again'), () => kickFaces(true)], ['square-check', t('select_all'), selectAll]]]);
 
   let data = null;
   async function load() {
-    try { data = await api('photos.people'); } catch (e) { if (!gone) put(box, h('div.dempty', empty('cloud-off', errText(e)))); return; }
+    try { data = await api('photos.people'); } catch (e) { if (!gone) { if (!data) put(note); put(box, h('div.dempty', empty('cloud-off', errText(e)))); } return; }
     if (gone) return;
     draw();
     if (data.on && data.left > 0 && !facesBusy()) kickFaces();
+    contactsAgain(false);
   }
-  function draw() {
-    const list = data.people.filter((p) => showHidden || !p.hidden), hidden = data.people.filter((p) => p.hidden).length;
-    put(head, h('h1', t('people')), data.people.length ? h('small.dcount', t('n_people', { n: list.length })) : null, h('span.grow'),
+  // the names of SavContacts (changed there): the people again when some changed
+  const contactsAgain = (force) => { if (data) syncContacts(data.people, force).then((ch) => { if (ch && !gone) load(); }); };
+  const stopContacts = onContactsChanged(contactsAgain);
+  const chosen = () => data.people.filter((p) => sel.has(p.id));
+  /** the header: the title and its buttons, or what is chosen and what can be done with it */
+  function drawHead() {
+    const hidden = data.people.filter((p) => p.hidden).length;
+    if (sel.size) {
+      const list = chosen(), allHidden = list.every((p) => p.hidden);
+      put(head, h('div.selbar', iconBtn('x', t('clear_sel'), () => { sel.clear(); sync(); }), h('b', t(sel.size === 1 ? 'n_people_chosen_1' : 'n_people_chosen', { n: sel.size })), h('span.grow'),
+        list.length > 1 ? btn(h('span.lbl', t('merge')), { icon: 'merge', label: t('merge_people_btn'), size: 'sm', variant: 'primary', appearance: 'solid', onclick: () => mergeMany(list) }) : null,
+        btn(h('span.lbl', t(allHidden ? 'show_person' : 'hide_person')), { icon: allHidden ? 'eye' : 'eye-off', label: t(allHidden ? 'show_person' : 'hide_person'), size: 'sm', appearance: 'ghost', onclick: () => hideMany(list, !allHidden) }),
+        // everything else that can be done with them (with one: the whole menu of that person)
+        dropBtn('more-vertical', t('more'), () => chosenMenu().filter((x) => !x?.head), { caret: false, placement: 'bottom-end' })));
+      return;
+    }
+    put(head, h('h1', t('people')), data.people.length ? h('small.dcount', t('n_people', { n: data.people.filter((p) => showHidden || !p.hidden).length })) : null, h('span.grow'),
       hidden ? btn(h('span.lbl', t(showHidden ? 'hide_hidden' : 'show_hidden', { n: hidden })), { size: 'sm', appearance: 'ghost', icon: showHidden ? 'eye-off' : 'eye', label: t(showHidden ? 'hide_hidden' : 'show_hidden', { n: hidden }), onclick: () => { showHidden = !showHidden; draw(); } }) : null,
       iconBtn('settings', t('settings'), () => go('#/settings/photos')));
+  }
+  /** what can be done with the people chosen: the bar of the header, and the right click */
+  const chosenMenu = () => {
+    const list = chosen(), allHidden = list.every((p) => p.hidden);
+    const clear = ['x', t('clear_sel'), () => { sel.clear(); sync(); }];
+    // one chosen: the usual menu of that person
+    if (list.length === 1) return [{ head: whoName(list[0]) }, ...personMenu(list[0], () => { sel.clear(); load(); }), '-', clear];
+    return [{ head: t('n_people_chosen', { n: list.length }) },
+      ['merge', t('merge_people_btn'), () => mergeMany(list)],
+      list.length <= 8 ? ['users', t('alike_many'), () => alikeMany(list)] : null,
+      ['scan-face', t('recheck_many'), () => recheckMany(list)],
+      ['paw-print', t('np_menu'), () => notPersonDialog(list, () => { sel.clear(); load(); })],
+      [allHidden ? 'eye' : 'eye-off', t(allHidden ? 'show_person' : 'hide_person'), () => hideMany(list, !allHidden)], '-',
+      clear];
+  };
+  /** they look alike (twins, siblings): each with each other; SavPhotos then asks when a face could be either */
+  async function alikeMany(list) {
+    let asked = 0;
+    try {
+      for (let a = 0; a < list.length; a++) for (let b = a + 1; b < list.length; b++) asked += (await api('photos.person.alike', { id: list[a].id, other: list[b].id, on: true })).asked || 0;
+    } catch (e) { toast(errText(e), 'danger'); }
+    toast(asked ? t(asked === 1 ? 'alike_many_on_1' : 'alike_many_on', { n: asked }) : t('alike_many_0', { n: list.length }), 'success');
+    sel.clear();
+    load();
+  }
+  /** the faces SavPhotos placed by itself in these people looked at again; the doubtful ones are asked */
+  async function recheckMany(list) {
+    let asked = 0;
+    try { for (const p of list) asked += (await api('photos.person.recheck', { id: p.id })).asked || 0; } catch (e) { toast(errText(e), 'danger'); }
+    sel.clear();
+    if (asked) { toast(t(asked === 1 ? 'recheck_1' : 'recheck_n', { n: asked }), 'warning'); await whoDialog(); } else toast(t('recheck_0'), 'success');
+    load();
+  }
+  /** the cards and the header as the choice is now */
+  function sync() {
+    for (const [id, c] of cards) { const on = sel.has(id); c.classList.toggle('on', on); const k = c.querySelector('sav-checkbox.pick'); if (k && k.checked !== on) k.checked = on; }
+    box.classList.toggle('selecting', sel.size > 0);
+    drawHead();
+  }
+  /** many people into one: the one that stays is chosen (it keeps its name), the others' faces go into it; with Undo */
+  async function mergeMany(list) {
+    if (list.length < 2) return;
+    const best = [...list].sort((a, b) => (b.me - a.me) || (!!b.name - !!a.name) || b.count - a.count)[0];
+    let into = best.id;
+    const names = new Set(list.map((p) => p.name).filter(Boolean));
+    const opts = list.map((p) => {
+      const b = h('button.pcard' + (p.id === into ? '.on' : ''), { type: 'button', 'aria-pressed': String(p.id === into), onclick: () => { into = p.id; opts.forEach((o) => { const on = o.dataset.id === String(p.id); o.classList.toggle('on', on); o.setAttribute('aria-pressed', String(on)); }); } },
+        h('img', { src: faceUrl(p.face), alt: '' }), h('b', whoName(p), meTag(p)), h('small', t(p.count === 1 ? 'n_photos_1' : 'n_photos', { n: p.count })));
+      b.dataset.id = String(p.id);
+      return b;
+    });
+    const ok = await new Promise((res) => dialog({ title: t('merge_people_q', { n: list.length }), width: '34rem',
+      body: [h('p.muted', t('merge_people_t')), h('div.pgrid.small', opts), names.size > 1 ? h('sav-alert', { variant: 'warning', appearance: 'soft' }, icon('alert-triangle', { slot: 'icon' }), t('merge_people_names')) : null],
+      actions: [{ label: t('cancel'), run: () => res(false) }, { label: t('merge'), primary: true, run: () => res(true) }], onclose: () => res(false) }));
+    if (!ok) return;
+    const target = list.find((p) => p.id === into), mids = [];
+    try {
+      for (const p of list) if (p.id !== into) { const r = await api('photos.person.merge', { id: p.id, into }); if (r.merge) mids.push(r.merge); }
+    } catch (e) { toast(errText(e), 'danger'); }
+    sel.clear();
+    did(t('merged_people', { n: mids.length + 1, name: whoName(target) }), mids.length ? async () => {
+      for (const m of [...mids].reverse()) await api('photos.person.unmerge', { merge: m });
+      dispatchEvent(new CustomEvent('savphotos-people', { detail: {} }));
+    } : null, { icon: 'merge' });
+    load();
+  }
+  /** many people hidden (or shown again) at once; with Undo */
+  async function hideMany(list, hide) {
+    const ids = list.filter((p) => !!p.hidden !== hide).map((p) => p.id);
+    if (!ids.length) return;
+    const set = (v) => Promise.all(ids.map((id) => api('photos.person.hide', { id, hidden: v })));
+    try { await set(hide); } catch (e) { toast(errText(e), 'danger'); }
+    sel.clear();
+    did(t(hide ? (ids.length === 1 ? 'hidden_people_1' : 'hidden_people') : (ids.length === 1 ? 'shown_people_1' : 'shown_people'), { n: ids.length }), async () => { await set(!hide); load(); }, { icon: hide ? 'eye-off' : 'eye' });
+    load();
+  }
+  function draw() {
+    const list = data.people.filter((p) => showHidden || !p.hidden);
+    for (const id of [...sel]) if (!list.some((p) => p.id === id)) sel.delete(id);
+    cards = new Map(); order = [];
+    drawHead();
     drawNote();
     drawWho();
     if (!data.on) { put(box, h('div.dempty', empty('smile', t('faces_off'), t('faces_off_t'), btn(t('open_settings'), { icon: 'settings', onclick: () => go('#/settings/photos') })))); return; }
     if (!list.length) { put(box, h('div.dempty', empty('smile', t('no_people'), data.left ? t('no_people_wait') : t('no_people_t')))); return; }
     const named = list.filter((p) => p.name || p.me), other = list.filter((p) => !p.name && !p.me);
+    order = [...named, ...other];
     const card = (p) => {
-      const c = h('a.pcard' + (p.hidden ? '.phidden' : ''), { href: '#/person/' + p.id }, h('img', { src: faceUrl(p.face), alt: '', loading: 'lazy' }), h('b', whoName(p), meTag(p)), h('small', t(p.count === 1 ? 'n_photos_1' : 'n_photos', { n: p.count })), p.contact ? h('span.pcon', { title: t('in_contacts') }, icon('contact')) : null);
-      c.soMenu = () => personMenu(p, () => load());
-      return c;
+      const i = order.indexOf(p);
+      const c = h('a.pcard' + (p.hidden ? '.phidden' : ''), { href: '#/person/' + p.id, draggable: 'false',
+        onclick: (e) => {
+          if (band.swallow) { band.swallow = false; e.preventDefault(); return; }
+          // choosing: with Ctrl/⌘ or Shift, or while someone is already chosen (as in Albums and in SavDrive)
+          if (!(e.metaKey || e.ctrlKey || e.shiftKey || sel.size)) return;
+          e.preventDefault();
+          if (e.shiftKey && anchor >= 0) { const [x, z] = anchor < i ? [anchor, i] : [i, anchor]; for (let k = x; k <= z; k++) sel.add(order[k].id); } else if (sel.has(p.id)) sel.delete(p.id); else sel.add(p.id);
+          anchor = i;
+          sync();
+        } }, h('img', { src: faceUrl(p.face), alt: '', loading: 'lazy', draggable: 'false' }), h('b', whoName(p), meTag(p)), h('small', t(p.count === 1 ? 'n_photos_1' : 'n_photos', { n: p.count })), p.contact ? h('span.pcon', { title: t('in_contacts') }, icon('contact')) : null);
+      // the circle, outside the link (pressing it never opens the person)
+      const pick = h('sav-checkbox.pick', { 'aria-label': t('select_item', { name: whoName(p) }) });
+      pick.addEventListener('change', () => { if (pick.checked) sel.add(p.id); else sel.delete(p.id); anchor = i; sync(); });
+      const w = h('div.pwrap', { 'data-id': p.id }, pick, c);
+      // the right click: on one of many chosen, what can be done with all of them; otherwise the menu of this person
+      w.soMenu = () => (sel.has(p.id) && sel.size > 1 ? chosenMenu() : personMenu(p, () => load()));
+      cards.set(p.id, w);
+      return w;
     };
     put(box, named.length ? h('section', h('h3.dayh', h('span', t('named'))), h('div.pgrid', named.map(card))) : null,
       other.length ? h('section', h('h3.dayh', h('span', t('unnamed'))), h('p.muted.small', t('unnamed_t')), h('div.pgrid', other.map(card))) : null);
+    sync();
   }
   // the faces SavPhotos is not sure of: asked here, until answered
   const who = h('div.whonote');
@@ -342,9 +592,25 @@ export async function peoplePage(root) {
     if (e.detail.done || ++refresh % 6 === 0) load();
   };
   addEventListener('savphotos-faces', progress);
+  // a merge taken back («Undo»): the people again
+  const again = () => { if (!gone) load(); };
+  addEventListener('savphotos-people', again);
+  // the rectangle of SavDrive: press and drag with the mouse, also starting on a face
+  const band = bandSelect(main, { sel, item: '.pwrap', items: () => [...cards], onChange: () => drawHead(), onEmpty: () => { if (sel.size) { sel.clear(); sync(); } },
+    skip: 'sav-button, sav-checkbox, sav-dropdown, sav-tooltip, a:not(.pcard), sav-input, sav-alert, .selbar, .dhead' });
+  // Escape: nobody chosen; Ctrl/⌘+A: everybody shown
+  const keys = (e) => {
+    if (!data || e.target.closest?.('sav-input, input, textarea, sav-dialog, sav-dropdown')) return;
+    if (e.key === 'Escape' && sel.size) { sel.clear(); sync(); }
+    else if ((e.metaKey || e.ctrlKey) && e.key === 'a' && order.length) { e.preventDefault(); selectAll(); }
+  };
+  addEventListener('keydown', keys);
+  // the title and what is going on at once, before the first answer
+  put(head, h('h1', t('people')));
+  put(note, h('sav-alert', { variant: 'neutral' }, h('sav-spinner', { slot: 'icon' }), h('b', t('people_wait')), h('small.muted', ' ' + t('faces_local'))));
   put(box, h('div.pgrid', Array.from({ length: 8 }, () => h('div.pcard', h('sav-skeleton', { shape: 'circle', style: 'width:96px;height:96px' }), h('sav-skeleton', { style: 'width:60%;height:.9rem' })))));
   await load();
-  return () => { gone = true; removeEventListener('savphotos-faces', progress); };
+  return () => { gone = true; removeEventListener('savphotos-faces', progress); removeEventListener('savphotos-people', again); removeEventListener('keydown', keys); stopContacts(); };
 }
 
 /** The head of the photos of one person: the face, the name (pressed: to change it), its contact, its menu. */

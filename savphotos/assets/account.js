@@ -104,7 +104,7 @@ export function commands(...groups) {
 // ------------------------------------------------------------------ the frame: header with the search, side menu (as in SavDrive)
 
 // the people only with face recognition on, the copies only with their search on (both on unless turned off in the settings)
-const places = () => [['photos', 'images', '#/'], prefs().faces !== false ? ['people', 'smile', '#/people'] : null, ['locations', 'map', '#/places'], ['albums', 'album', '#/albums'],
+const places = () => [['photos', 'images', '#/'], prefs().faces !== false ? ['people', 'smile', '#/people'] : null, ['locations', 'map', '#/places'], ['albums', 'album', '#/albums'], prefs().animals !== false ? ['animals', 'paw-print', '#/animals'] : null,
   prefs().memories !== false ? ['memories', 'heart', '#/memories'] : null, ['favorites', 'star', '#/favorites'], ['videos', 'film', '#/videos'], prefs().dupes !== false ? ['duplicates', 'copy', '#/duplicates'] : null].filter(Boolean);
 
 /** The space of SavOffice (the one of SavDrive), drawn as in SavDrive: photos count in it like every file. */
@@ -112,9 +112,12 @@ export function spaceBox() {
   const u = S.user;
   if (!u || u.quota === undefined) return null;
   const pc = u.unlimited ? 0 : u.quota ? Math.min(100, (u.used / u.quota) * 100) : 0;
+  // little left (5%, at least 50 MB) or none: the rule of every app (../../assets/savoffice/savoffice.js)
+  const low = u.unlimited || !u.quota ? '' : window.SavOffice?.spaceLevel?.(u.used, u.quota) ?? (u.used >= u.quota ? 'full' : u.quota - u.used <= Math.max(u.quota * 0.05, 52428800) ? 'low' : '');
   return h('div.quota', h('div.qhead', icon('hard-drive'), h('b', t('space'))),
-    u.unlimited ? null : h('sav-progress-bar', { value: Math.max(pc, u.used ? 1 : 0), max: 100, variant: pc > 95 ? 'danger' : pc > 85 ? 'warning' : 'primary', 'aria-label': t('space') }),
-    h('small', u.unlimited ? t('space_unl', { used: bytes(u.used) }) : t('space_of', { used: bytes(u.used), quota: bytes(u.quota) })));
+    u.unlimited ? null : h('sav-progress-bar', { value: Math.max(pc, u.used ? 1 : 0), max: 100, variant: low === 'full' ? 'danger' : low ? 'warning' : 'primary', 'aria-label': t('space') }),
+    h('small', u.unlimited ? t('space_unl', { used: bytes(u.used) }) : t('space_of', { used: bytes(u.used), quota: bytes(u.quota) })),
+    low ? h('small.qwarn', t(low === 'full' ? 'space_full' : 'space_low')) : null);
 }
 
 /** "New", as in SavDrive: upload photos and videos, a whole folder (computers), a new album. */

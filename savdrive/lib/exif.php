@@ -50,6 +50,37 @@ function exif_deg($v): ?float
 }
 
 /**
+ * The size of a HEIC / HEIF photo as it is shown ([width, height]), read from its boxes (GD and getimagesize cannot read
+ * it): the largest picture size (ispe) of the file (the others are its tiles and its small picture), turned when the photo
+ * says so (irot). Null when it is not one.
+ */
+function heif_size(string $path): ?array
+{
+    $fh = @fopen($path, 'rb');
+    if (!$fh) return null;
+    $head = (string)fread($fh, 262144);
+    fclose($fh);
+    if (substr($head, 4, 4) !== 'ftyp' || !preg_match('/^(heic|heix|heim|heis|hevc|hevx|mif1|msf1|avif)$/', substr($head, 8, 4))) return null;
+    // only inside the meta box (the picture data after it could hold the same letters by chance)
+    for ($pos = 0, $meta = null; $pos + 8 <= strlen($head); $pos += $len) {
+        $len = unpack('N', substr($head, $pos, 4))[1];
+        if (substr($head, $pos + 4, 4) === 'meta') { $meta = substr($head, $pos, $len ?: strlen($head) - $pos); break; }
+        if ($len < 8) return null;
+    }
+    if ($meta === null) return null;
+    $head = $meta;
+    $best = null;
+    for ($at = 0; ($at = strpos($head, 'ispe', $at)) !== false; $at += 4) {
+        if ($at + 16 > strlen($head)) break;
+        ['w' => $w, 'h' => $h] = unpack('Nw/Nh', substr($head, $at + 8, 8));
+        if ($w > 0 && $h > 0 && $w <= 100000 && $h <= 100000 && (!$best || $w * $h > $best[0] * $best[1])) $best = [$w, $h];
+    }
+    if (!$best) return null;
+    if (($at = strpos($head, 'irot')) !== false && $at + 5 <= strlen($head) && (ord($head[$at + 4]) & 1)) $best = [$best[1], $best[0]];
+    return $best;
+}
+
+/**
  * The details of a picture: width, height (as shown: turned when EXIF says so), taken (local time of the camera, with
  * seconds), offset (its time zone, when written), camera, make, model, lens, iso, f, exposure, focal, focal35, flash,
  * program, metering, wb, bias, software, artist, copyright, desc, lat, lon, alt, dir, and from IPTC title, caption,
@@ -60,6 +91,7 @@ function exif_details(string $path): array
     $out = [];
     $info = @getimagesize($path, $app);
     if ($info) [$out['width'], $out['height']] = [(int)$info[0], (int)$info[1]];
+    elseif ($wh = heif_size($path)) [$out['width'], $out['height']] = $wh;
     // IPTC (APP13): what an editor wrote about the picture
     if (!empty($app['APP13']) && function_exists('iptcparse') && is_array($ip = @iptcparse($app['APP13']))) {
         $one = fn(string $k) => exif_text($ip[$k][0] ?? null, 300);
@@ -388,7 +420,8 @@ function raw_preview_file(array $n): ?string
     // turned as the RAW says (the JPEG inside often has no EXIF of its own)
     if ($jpg !== null && function_exists('imagecreatefromstring') && function_exists('exif_read_data')) {
         $o = (int)(@exif_read_data($src)['Orientation'] ?? 1);
-        if (in_array($o, [3, 6, 8], true) && ($im = @imagecreatefromstring($jpg))) {
+        $sz = in_array($o, [3, 6, 8], true) ? @getimagesizefromstring($jpg) : false;
+        if ($sz && function_exists('gd_fits') && gd_fits($sz[0], $sz[1], 3) && ($im = @imagecreatefromstring($jpg))) {
             $im = imagerotate($im, $o === 3 ? 180 : ($o === 6 ? -90 : 90), 0);
             ob_start();
             imagejpeg($im, null, 90);

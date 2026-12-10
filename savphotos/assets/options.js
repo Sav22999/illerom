@@ -55,13 +55,52 @@ export function settingsScreen(root, want = '') {
         await api('photos.faces.reset', {}).catch(fail);
       }
       await save({ faces: on });
+      rescan.hidden = !on;
       if (on) import('./faces.js').then((m) => m.kickFaces()).catch(() => {});
     });
+    // every photo looked at again for faces (a better search, or faces missed): the names and the faces chosen by hand stay
+    const rescan = row(t('s_rescan'), t('s_rescan_t'), btn(t('s_rescan_btn'), { size: 'sm', appearance: 'outline', icon: 'scan-face', onclick: async () => {
+      if (!(await confirm(t('rescan_q'), t('rescan_qt'), t('s_rescan_btn'), false))) return;
+      const r = await api('photos.faces.rescan', {}).catch(fail);
+      if (!r) return;
+      toast(t('rescan_started', { n: (r.photos || 0).toLocaleString(getLang()) }), 'success', { duration: 7000 });
+      import('./faces.js').then((m) => m.kickFaces(true)).catch(() => {});
+    } }));
+    rescan.classList.add('osub');
+    rescan.hidden = p.faces === false;
+    // the animals: on unless turned off; the animals found go away when it is turned off
+    const animals = sw(t('s_animals'), p.animals !== false, async (on) => {
+      if (!on) {
+        if (!(await confirm(t('animals_off_q'), t('animals_off_qt'), t('turn_off')))) { animals.checked = true; return; }
+        await api('photos.animals.reset', {}).catch(fail);
+      }
+      await save({ animals: on });
+      arescan.hidden = !on;
+      if (on) import('./animals.js').then((m) => m.kickAnimals(true)).catch(() => {});
+    });
+    // every photo looked at again for animals: what was found stays until each photo is looked at again
+    const arescan = row(t('s_arescan'), t('s_arescan_t'), btn(t('s_rescan_btn'), { size: 'sm', appearance: 'outline', icon: 'paw-print', onclick: async () => {
+      if (!(await confirm(t('arescan_q'), t('arescan_qt'), t('s_rescan_btn'), false))) return;
+      const r = await api('photos.animals.rescan', {}).catch(fail);
+      if (!r) return;
+      toast(t('arescan_started', { n: (r.photos || 0).toLocaleString(getLang()) }), 'success', { duration: 7000 });
+      import('./animals.js').then((m) => m.kickAnimals(true)).catch(() => {});
+    } }));
+    arescan.classList.add('osub');
+    arescan.hidden = p.animals === false;
+    // where the memories are: also on top of Photos, or only in their own page (Memories in the menu)
+    const memHome = row(t('s_mem_home'), t('s_mem_home_t'), sw(t('s_mem_home'), p.memoriesHome !== false, (on) => save({ memoriesHome: on })));
+    memHome.classList.add('osub');
+    memHome.hidden = p.memories === false;
     return section(t('s_smart'), t('s_smart_t'),
-      row(t('s_memories'), t('s_memories_t'), sw(t('s_memories'), p.memories !== false, (on) => { save({ memories: on }); import('./memories.js').then((m) => m.forgetMemories()).catch(() => {}); })),
+      row(t('s_memories'), t('s_memories_t'), sw(t('s_memories'), p.memories !== false, (on) => { memHome.hidden = !on; save({ memories: on }); import('./memories.js').then((m) => m.forgetMemories()).catch(() => {}); })),
+      memHome,
       row(t('s_dupes'), t('s_dupes_t'), sw(t('s_dupes'), p.dupes !== false, (on) => save({ dupes: on }))),
       ignored,
       row(t('s_faces'), t('s_faces_t'), faces),
+      rescan,
+      row(t('s_animals'), t('s_animals_t'), animals),
+      arescan,
       row(t('s_face_contacts'), t('s_face_contacts_t'), sw(t('s_face_contacts'), p.faceContacts !== false, (on) => save({ faceContacts: on }))));
   };
 

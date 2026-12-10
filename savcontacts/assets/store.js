@@ -16,7 +16,23 @@ export async function api(r, body, query = {}) {
   try { d = await res.json(); } catch { throw Object.assign(new Error('server'), { code: res.status === 413 ? 'file_big' : 'server' }); }
   if (!res.ok || (d.ok === false && d.error !== 'needs_signup')) throw Object.assign(new Error(d.error), { code: d.error || 'server', status: res.status, data: d });
   if (d.csrf) S.csrf = d.csrf;
+  // a contact changed: told to the other apps of SavOffice open in this browser (SavPhotos takes the new names at once)
+  if (body && /^con\.(contact|bulk|merge)/.test(r)) try { contactsTabs?.postMessage({ r }); } catch { /* closed */ }
   return d;
+}
+const contactsTabs = 'BroadcastChannel' in self ? new BroadcastChannel('savoffice-contacts') : null;
+
+/**
+ * Contacts merged (the first kept, the others to the trash): the people of SavPhotos linked to the others are linked to
+ * the one kept (SavDrive, the same session). Nothing when SavPhotos is not used.
+ */
+export async function relinkPhotos(from, into) {
+  try {
+    const D = '../savdrive/api/';
+    const me = await fetch(D + '?r=auth.me', { cache: 'no-store', credentials: 'same-origin' }).then((x) => x.json());
+    if (!me?.csrf) return;
+    await fetch(D + '?r=photos.contacts.relink', { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-CSRF-Token': me.csrf }, body: JSON.stringify({ from, into }), cache: 'no-store', credentials: 'same-origin' });
+  } catch { /* SavPhotos not there */ }
 }
 
 /** Everything the app shows: settings, groups, contacts. */

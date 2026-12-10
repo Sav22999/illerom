@@ -507,7 +507,9 @@ function thumb_path(array $n): ?string
         $src = $prev;
     } elseif ((int)$n['size'] > 40 * 1048576) return null;
     $info = @getimagesize($src);
-    if (!$info || $info[0] * $info[1] > 80000000) return null; // too large to open in memory
+    // too large for the memory PHP has (the file read, the picture, a turned copy): left alone, never a crash
+    $turn = function_exists('exif_read_data') && ($info[2] ?? 0) === IMAGETYPE_JPEG && in_array((int)(@exif_read_data($src)['Orientation'] ?? 1), [3, 6, 8], true);
+    if (!$info || $info[0] * $info[1] > 80000000 || !gd_fits($info[0], $info[1], $turn ? 3 : 2, (int)filesize($src))) return null;
     $im = @imagecreatefromstring((string)file_get_contents($src));
     if (!$im) return null;
     // a photo taken sideways: as EXIF says
@@ -537,6 +539,7 @@ function part_small(array $n, string $part, string $data, int $w): ?array
     $info = @getimagesizefromstring($data);
     if (!$info || $info[0] * $info[1] > 80000000) return null;
     if ($info[0] <= $w) return null; // small already: as it is
+    if (!gd_fits($info[0], $info[1], 2)) return null;
     $im = @imagecreatefromstring($data);
     if (!$im) return null;
     $k = $w / $info[0];

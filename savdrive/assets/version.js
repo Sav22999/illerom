@@ -1,7 +1,17 @@
 /** The version of SavDrive (in the footer) and what changed in each one (the page #/changelog). Newest first. */
-export const VERSION = '1.2.0';
+export const VERSION = '1.2.1';
 
 export const CHANGES = [
+  {
+    v: '1.2.1', date: '2026-12-10', items: [
+      ['HEIC photos (iPhone and many phones) and TIFF photos in every browser, not only Safari: their small picture on the cards and the whole photo in the preview; the size of a HEIC is now read by the server too', 'Foto HEIC (iPhone e molti telefoni) e TIFF in ogni browser, non solo Safari: l’anteprima sulle schede e la foto intera nell’anteprima; ora il server legge anche le dimensioni di una HEIC'],
+      ['Videos show their cover on the cards (one of their frames, with the play mark): made at the upload from the file on your device, or the first time a video is opened; the video itself loads only when you open it. In Settings, “Pictures” is now “Pictures and videos”', 'I video mostrano la copertina nelle schede (uno dei loro fotogrammi, con il segno di riproduzione): creata al caricamento dal file sul tuo dispositivo, o la prima volta che un video viene aperto; il video vero e proprio si carica solo quando lo apri. Nelle Impostazioni «Immagini» ora è «Immagini e video»'],
+      ['When your SavOffice space is running out (5% left, at least 50 MB) or is full, a note at the bottom says so in every app, with the way to SavDrive to free some; closed, it comes back the next day', 'Quando il tuo spazio di SavOffice sta per finire (resta il 5%, almeno 50 MB) o è pieno, una nota in basso lo dice in tutte le app, con il modo per liberarne in SavDrive; chiusa, torna il giorno dopo'],
+      ['Fixed: the small picture of a very large photo could stop the server with an error; now it is made only when the server has the memory for it', 'Corretto: l’anteprima di una foto molto grande poteva bloccare il server con un errore; ora viene creata solo se il server ha la memoria per farlo'],
+      ['Recent updates by itself: files opened or changed in another tab appear at once, those changed in other apps within a few seconds', 'Recenti si aggiorna da solo: i file aperti o modificati in un’altra scheda compaiono subito, quelli modificati in altre app entro pochi secondi'],
+      ['Recent: the files you open (also in the preview, in SavPdfs or in an app of SavOffice), change, make or upload, the latest first, each with why it is there (“Opened 5 minutes ago”, “Changed yesterday”, “Added on Monday”)', 'Recenti: i file che apri (anche nell’anteprima, in SavPdfs o in un’app di SavOffice), modifichi, crei o carichi, gli ultimi per primi, ognuno con il perché («Aperto 5 minuti fa», «Modificato ieri», «Aggiunto lunedì»)'],
+    ],
+  },
   {
     v: '1.2.0', date: '2026-12-10', items: [
       ['Faster uploads of many files: a file that takes long (at the speed of your connection it would need more than 10 minutes, or it is still going after 10) goes on in a slot of its own, so the other files keep travelling two at a time instead of waiting behind it; its slot goes away when it arrives', 'Caricamenti di molti file più veloci: un file che ci mette tanto (alla velocità della tua connessione gli servirebbero più di 10 minuti, o dopo 10 è ancora in corso) prosegue in uno spazio tutto suo, così gli altri file continuano a viaggiare due alla volta invece di aspettarlo; quello spazio sparisce quando il file arriva'],

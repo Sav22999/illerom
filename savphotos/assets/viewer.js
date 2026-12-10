@@ -5,8 +5,9 @@
  */
 import { bytes, btn, clock, dialog, drop, fail, h, icon, iconBtn, put } from './ui.js';
 import { t } from './i18n.js';
-import { api, driveUrl, fileUrl, previewUrl, pubFileUrl, pubThumbUrl, sendThumb, thumbFor, thumbUrl } from './store.js';
+import { api, driveUrl, fileUrl, previewUrl, pubFileUrl, sendThumb, thumbFor } from './store.js';
 import { takenLabel } from './grid.js';
+import { canDecode, decodeJpeg } from '../../assets/savoffice/decode.js';
 import { detailsList } from './details.js';
 
 /**
@@ -16,7 +17,6 @@ import { detailsList } from './details.js';
  */
 export function openViewer({ items, index, more, actions = {}, pub = null }) {
   let i = index, infoOn = !pub && localStorage.getItem('savphotos-info') === '1', closed = false;
-  const thumb = (x) => (pub ? pubThumbUrl(pub, x) : thumbUrl(x));
   // a RAW is shown by the JPEG inside it (photos.preview); downloaded as it is
   const full = (x) => (pub ? pubFileUrl(pub, x.id, true) : x.fmt === 'raw' ? previewUrl(x.id) : fileUrl(x.id, true));
   const dl = (x) => (pub ? pubFileUrl(pub, x.id) : fileUrl(x.id));
@@ -42,7 +42,9 @@ export function openViewer({ items, index, more, actions = {}, pub = null }) {
     prev.hidden = i <= 0;
     next.hidden = i >= items.length - 1 && !more;
     if (x.video) {
-      media = h('sav-video.pvvid', { src: full(x), poster: x.noThumb ? null : thumb(x), label: x.name, ratio: x.w && x.h ? `${x.w}:${x.h}` : null, style: x.w && x.h ? `--vw:${x.w};--vh:${x.h}` : null });
+      media = h('sav-video.pvvid', { src: full(x), label: x.name, ratio: x.w && x.h ? `${x.w}:${x.h}` : null, style: x.w && x.h ? `--vw:${x.w};--vh:${x.h}` : null });
+      // its picture before it plays: the small picture, asked as the others (one known to be missing is not asked again)
+      if (!x.noThumb) { const mv = media; thumbFor(x, pub).then((u) => mv.setAttribute('poster', u), () => {}); }
       put(frame, media);
       if (x.noThumb && !pub) repairPoster(x);
     } else {
@@ -54,7 +56,20 @@ export function openViewer({ items, index, more, actions = {}, pub = null }) {
       const spin = h('sav-skeleton.vload', { shape: 'rect', 'aria-hidden': 'true' });
       low.addEventListener('load', () => spin.remove(), { once: true });
       media.addEventListener('load', () => { low.remove(); spin.remove(); media.classList.add('ready'); });
-      media.addEventListener('error', () => { spin.remove(); media.remove(); media = low; frame.append(h('div.vnote', icon('image-off'), h('span', t('no_preview')), h('a', { href: dl(x), download: x.name }, t('download_original')))); });
+      const noPreview = () => { spin.remove(); media.remove(); media = low; frame.append(h('div.vnote', icon('image-off'), h('span', t('no_preview')), h('a', { href: dl(x), download: x.name }, t('download_original')))); };
+      // a HEIC or TIFF this browser cannot draw: the photo is read and drawn here (../../assets/savoffice/decode.js)
+      const mine = media;
+      mine.addEventListener('error', async () => {
+        if (mine.dataset.heic || !canDecode(x.mime, x.name)) return noPreview();
+        mine.dataset.heic = '1';
+        try {
+          const res = await fetch(full(x), { credentials: 'same-origin' });
+          if (!res.ok) throw new Error('heic');
+          const jpg = await decodeJpeg(await res.blob(), x.mime, x.name, 4096, 0.9);
+          if (media !== mine) return; // another photo is shown meanwhile
+          mine.src = URL.createObjectURL(jpg);
+        } catch { if (media === mine) noPreview(); }
+      });
       put(frame, low, media, spin);
     }
     drawBar(x);
