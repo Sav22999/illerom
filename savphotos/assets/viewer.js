@@ -313,7 +313,7 @@ export function openViewer({ items, index, more, actions = {}, pub = null, perso
     let it;
     try { it = (await api('photos.item', undefined, { id: x.id })).item; } catch { put(info, h('p.muted', t('err_load'))); return; }
     if (items[i] !== x || !infoOn) return;
-    put(info, detailsList(it, { close: () => d.hide(), onFace: actions.face ? async (f) => { if (await actions.face(f)) drawInfo(x); } : null }));
+    put(info, detailsList(it, { close: () => d.hide(), onFace: actions.face ? async (f) => { if (await actions.face(f)) drawInfo(x); } : null, onKinds: pub ? null : () => { actions.faceChanged?.(); drawInfo(x); } }));
   }
 
   // ---------------------------------------------------------------- moving and closing

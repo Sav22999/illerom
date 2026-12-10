@@ -148,6 +148,7 @@ export async function library(root, mode, arg) {
         mode === 'album' && list.length === 1 ? iconBtn('image', t('set_cover'), () => setCover(list[0])) : null,
         mode === 'album' ? iconBtn('minus-circle', t('remove_from_album'), () => removeFromAlbum(list)) : null,
         mode === 'animal' ? iconBtn('x-circle', t('not_animal', { kind: t('an_' + arg) }), () => notAnimal(list)) : null,
+        handKind() ? iconBtn('x-circle', t('not_cat', { kind: t('cat_' + arg) }), () => notKind(list)) : null,
         mode === 'person' && person ? iconBtn('user-x', personNot(), () => notPerson(list)) : null,
         iconBtn('trash-2', t('delete'), () => trash(list))));
       return;
@@ -250,6 +251,18 @@ export async function library(root, mode, arg) {
     did(personMine() ? t('pn_done_me' + one, { n: ids.length }) : personAnon() ? t('pn_done_anon' + one, { n: ids.length }) : t('pn_done' + one, { n: ids.length, name }), async () => { await api('photos.face.assign', { ids: r.faces, person: pid }); again(); }, { icon: 'user-x' });
     drawEmpty(); loadSummary();
   }
+  /** A kind seen in the photos (not People or Animals, which come from faces and animals): it can be taken away by hand */
+  function handKind() { return mode === 'cat' && arg !== 'people' && arg !== 'animals'; }
+  /** In a kind: "Not food", said by hand for these photos (kept when they are looked at again), with Undo. */
+  async function notKind(list) {
+    const ids = list.map((x) => x.id), kind = arg;
+    await api('photos.cats.hand', { ids, kind, on: false });
+    grid.remove(ids);
+    ids.forEach((id) => sel.delete(id));
+    drawHead();
+    did(t(ids.length === 1 ? 'not_cat_done_1' : 'not_cat_done', { n: ids.length, kind: t('cat_' + kind) }), async () => { await api('photos.cats.hand', { ids, kind, on: true }); again(); }, { icon: 'x-circle' });
+    drawEmpty(); loadSummary();
+  }
   /** In an animal: "Not a cat", said by hand for these photos (kept when they are looked at again), with Undo. */
   async function notAnimal(list) {
     const ids = list.map((x) => x.id), kind = arg;
@@ -336,6 +349,7 @@ export async function library(root, mode, arg) {
       mode === 'album' && !many ? ['image', t('set_cover'), () => setCover(x)] : null,
       mode === 'album' ? ['minus-circle', t('remove_from_album'), () => removeFromAlbum(list)] : null,
       mode === 'animal' ? ['x-circle', t('not_animal', { kind: t('an_' + arg) }), () => notAnimal(list)] : null,
+      handKind() ? ['x-circle', t('not_cat', { kind: t('cat_' + arg) }), () => notKind(list)] : null,
       mode === 'person' && person ? ['user-x', personNot(), () => notPerson(list)] : null,
       '-',
       ['trash-2', t('delete'), () => trash(list), { danger: true }],

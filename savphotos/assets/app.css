@@ -521,3 +521,9 @@ button.cglobe:focus-visible { outline: 2px solid var(--sav-color-primary); outli
 .vaddbox.busy { animation: vaddpulse 1s ease-in-out infinite; }
 @keyframes vaddpulse { 50% { border-color: var(--sav-color-primary); } }
 
+/* The kinds of a photo changed by hand: "Change" among its chips, the list of kinds to tick */
+.ichip.iedit { display: inline-flex; align-items: center; gap: .3rem; border: 1px dashed var(--sav-color-border); background: none; color: var(--sav-color-text-muted); font: inherit; cursor: pointer; }
+.ichip.iedit:hover { color: var(--sav-color-text); border-color: var(--sav-color-primary); }
+.kchecks { display: grid; gap: .55rem; margin-top: .4rem; }
+.kcheck { display: inline-flex; align-items: center; gap: .45rem; }
+

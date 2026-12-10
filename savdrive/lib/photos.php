@@ -40,7 +40,7 @@ declare(strict_types=1);
 
 require_once __DIR__ . '/exif.php';
 
-const PHOTOS_SCHEMA = 12;
+const PHOTOS_SCHEMA = 13;
 // the animals SavPhotos recognises (COCO-SSD, in the browser): their names in photo_meta.animals, and the words a search
 // finds them by (English and Italian; "animals", "pet" any of them)
 const ANIMAL_KINDS = ['dog', 'cat', 'bird', 'horse', 'sheep', 'cow', 'elephant', 'bear', 'zebra', 'giraffe'];
@@ -340,6 +340,11 @@ function photos_schema_run(): void
             UNIQUE KEY `ux_hide` (`user_id`, `what`, `value`)
         ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci");
     } catch (Throwable $e12) { error_log('SavPhotos schema 12: ' . $e12->getMessage()); }
+    // 13: the kinds of a photo changed by hand ("+food,-landscape"): kept when it is looked at again
+    try {
+        $cols = db()->query("SHOW COLUMNS FROM `{$p}photo_meta`")->fetchAll(PDO::FETCH_COLUMN);
+        if (!in_array('cats_hand', $cols, true)) db()->exec("ALTER TABLE `{$p}photo_meta` ADD COLUMN `cats_hand` VARCHAR(160) NULL AFTER `cats_bkey`");
+    } catch (Throwable $e13) { error_log('SavPhotos schema 13: ' . $e13->getMessage()); }
     set_setting('photos_schema', (string)PHOTOS_SCHEMA);
 }
 
@@ -381,6 +386,47 @@ function mem_hidden(int $uid): array
 }
 
 /** Whether the columns of the kinds of photo are there (photos_schema 11 done). */
+/** Whether the kinds changed by hand can be kept (photos_schema 13). */
+function photos_catshand_ok(): bool
+{
+    static $ok = null;
+    if ($ok === null) { try { $ok = (bool)db()->query('SHOW COLUMNS FROM ' . t('photo_meta') . " LIKE 'cats_hand'")->fetch(); } catch (Throwable $e) { $ok = false; } }
+    return $ok;
+}
+
+/** The kinds of a photo changed by hand: ['food' => true (added), 'landscape' => false (taken away)]. */
+function cats_hand_of(int $nodeId): array
+{
+    if (!photos_catshand_ok()) return [];
+    $st = db()->prepare('SELECT cats_hand FROM ' . t('photo_meta') . ' WHERE node_id = ?');
+    $st->execute([$nodeId]);
+    $out = [];
+    foreach (array_filter(explode(',', (string)$st->fetchColumn())) as $x) if (in_array($k = substr($x, 1), CAT_SEEN, true)) $out[$k] = $x[0] === '+';
+    return $out;
+}
+
+/** The kinds seen, with those added and without those taken away by hand. */
+function cats_hand_apply(array $kinds, array $hand): array
+{
+    foreach ($hand as $k => $on) $kinds = $on ? array_merge($kinds, [$k]) : array_diff($kinds, [$k]);
+    return array_values(array_intersect(CAT_SEEN, array_unique($kinds)));
+}
+
+/** This photo is ($on) or is not of this kind, said by hand: kept, and its kinds at once. False: no such photo. */
+function cats_hand_set(int $nodeId, string $kind, bool $on): bool
+{
+    $st = db()->prepare('SELECT cats FROM ' . t('photo_meta') . ' WHERE node_id = ?');
+    $st->execute([$nodeId]);
+    $row = $st->fetch();
+    if (!$row) return false;
+    $hand = cats_hand_of($nodeId);
+    $hand[$kind] = $on;
+    $kinds = cats_hand_apply(array_filter(explode(',', (string)$row['cats'])), $hand);
+    $txt = implode(',', array_map(fn($k, $v) => ($v ? '+' : '-') . $k, array_keys($hand), $hand));
+    db()->prepare('UPDATE ' . t('photo_meta') . ' SET cats = ?, cats_hand = ? WHERE node_id = ?')->execute([implode(',', $kinds), $txt, $nodeId]);
+    return true;
+}
+
 function photos_cats_ok(): bool
 {
     static $ok = null;
@@ -2248,7 +2294,7 @@ function photos_route(string $r): void
                 'countryName' => !empty($m['country']) ? geo_country_names((string)$m['country']) : null, 'raw' => is_raw_name((string)$n['name']),
                 'companions' => array_map(fn($c) => ['id' => $c['uid'], 'name' => $c['name'], 'size' => (int)$c['size']], $companions),
                 'faces' => $faces, 'albums' => $albums, 'path' => $path, 'folder' => $n['parent_id'] === null ? null : end($path)['id'] ?? null,
-                'cats' => photo_cats_of((int)$u['id'], $m ?: [], $faces)]]);
+                'cats' => photo_cats_of((int)$u['id'], $m ?: [], $faces), 'catsHand' => photos_cats_on((int)$u['id']) && photos_catshand_ok() && !preg_match('#^video/#', (string)$n['mime'])]]);
 
         case 'photos.exif':
             // ?id=: every field written in the file, section by section (to look at), and what a video says about itself
@@ -2584,6 +2630,7 @@ function photos_route(string $r): void
             $n = own_node($u, (string)($b['id'] ?? ''), 'file');
             if (!$n['bkey'] || substr((string)$n['bkey'], 0, 8) !== (string)($b['v'] ?? '')) send_json(['ok' => true, 'stale' => true]);
             $kinds = array_values(array_intersect(CAT_SEEN, is_array($b['kinds'] ?? null) ? $b['kinds'] : []));
+            $kinds = cats_hand_apply($kinds, cats_hand_of((int)$n['id']));
             db()->prepare('UPDATE ' . t('photo_meta') . ' SET cats = ?, cats_bkey = ? WHERE node_id = ? AND bkey = ?')->execute([implode(',', $kinds), $n['bkey'], $n['id'], $n['bkey']]);
             send_json(['ok' => true, 'kinds' => $kinds]);
 
@@ -2612,6 +2659,23 @@ function photos_route(string $r): void
                 $left = (int)$st->fetchColumn();
             }
             send_json(['ok' => true, 'on' => true, 'kinds' => $kinds, 'left' => $left]);
+
+        case 'photos.cats.hand':
+            // {ids: [photos], kind, on}: these photos are (on) or are not of this kind, as said by hand: kept when they are
+            // looked at again ("Change" in the details of a photo; "Not food" in a kind)
+            $u = photos_writer();
+            if (!photos_cats_on((int)$u['id'])) fail('cats_off', 409);
+            if (!photos_catshand_ok()) fail('server', 503);
+            $b = body();
+            $kind = (string)($b['kind'] ?? '');
+            $ids = is_array($b['ids'] ?? null) ? array_slice($b['ids'], 0, 500) : [];
+            if (!in_array($kind, CAT_SEEN, true) || !$ids) fail('bad_request', 422);
+            $done = 0;
+            foreach ($ids as $id) {
+                $n = own_node($u, (string)$id, 'file');
+                if (cats_hand_set((int)$n['id'], $kind, !empty($b['on']))) $done++;
+            }
+            send_json(['ok' => true, 'photos' => $done]);
 
         case 'photos.cats.reset':
             // The kinds seen go (turned off): nothing is looked at again until it is on

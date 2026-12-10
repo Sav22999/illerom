@@ -4,7 +4,7 @@
  * on the internet, and a small map), the people in it, the albums, its folder in SavDrive, who made it; "All the details":
  * every field written in the file. And the summary of many chosen together.
  */
-import { btn, bytes, clock, dialog, empty, h, icon } from './ui.js';
+import { btn, bytes, clock, dialog, empty, h, icon, toast } from './ui.js';
 import { getLang, t } from './i18n.js';
 import { api, driveUrl, faceUrl } from './store.js';
 import { fmtOf, takenLabel, typeLabel } from './grid.js';
@@ -42,7 +42,9 @@ export function facts(it, o = {}) {
       h('img', { src: faceUrl(f.id), alt: '', loading: 'lazy' }), h('span', f.name || (f.me ? t('me') : t('add_name')))))) });
   }
   // the kinds of the photo (Kinds), each opening its photos
-  if (it.cats?.length) out.push({ ic: 'shapes', label: t('info_kinds'), node: h('div.ichips', it.cats.map((k) => h('a.ichip', { href: '#/cat/' + k, onclick: () => o.close?.() }, t('cat_' + k)))) });
+  // (shown also without kinds when they can be changed by hand: "Change" picks them)
+  if (it.cats?.length || (it.catsHand && o.onKinds)) out.push({ ic: 'shapes', label: t('info_kinds'), node: h('div.ichips', it.cats.map((k) => h('a.ichip', { href: '#/cat/' + k, onclick: () => o.close?.() }, t('cat_' + k))),
+    it.catsHand && o.onKinds ? h('button.ichip.iedit', { type: 'button', onclick: () => kindsDialog(it, o.onKinds) }, icon('pencil'), t('cats_change')) : null) });
   if (it.albums?.length) out.push({ ic: 'album', label: t('in_albums'), node: h('div.ichips', it.albums.map((a) => h('a.ichip', { href: '#/album/' + a.id, onclick: () => o.close?.() }, a.name))) });
   if (it.addedBy != null) out.push({ ic: 'image-plus', label: t('added_by'), main: it.addedBy || t('added_anon'), sub: t('added_link') });
   out.push({ ic: 'hard-drive', label: t('info_folder'), main: it.path?.length ? it.path.map((p) => p.name).join(' › ') : t('my_drive'), node: h('a', { href: driveUrl(it.folder ? '#/f/' + it.folder : '#/') }, t('show_in_drive')) });
@@ -94,3 +96,24 @@ export function selectionRows(list) {
     row(t('info_when'), ts.length ? (ts[0].slice(0, 10) === ts[ts.length - 1].slice(0, 10) ? takenLabel(ts[0].slice(0, 10)) : `${takenLabel(ts[0].slice(0, 10))} – ${takenLabel(ts[ts.length - 1].slice(0, 10))}`) : ''),
     row(t('info_kinds'), [...kinds].map(([k, n]) => `${k} ${n}`).join(' · ')), row(t('info_located'), String(list.filter((x) => x.geo).length)));
 }
+
+/**
+ * The kinds of one photo changed by hand (People and Animals come from the faces and the animals found, so they are not
+ * here): each kind on or off, kept when the photo is looked at again. done(): something changed.
+ */
+async function kindsDialog(it, done) {
+  const { CAT_KINDS, CAT_ICONS } = await import('./cats.js');
+  const kinds = CAT_KINDS.filter((k) => k !== 'people' && k !== 'animals');
+  const had = new Set(it.cats || []);
+  const boxes = kinds.map((k) => [k, h('sav-checkbox', { checked: had.has(k) || null }, h('span.kcheck', icon(CAT_ICONS[k] || 'shapes'), t('cat_' + k)))]);
+  dialog({
+    title: t('cats_change_t'), width: '24rem',
+    body: [h('p.muted.small', t('cats_change_text')), h('div.kchecks', boxes.map(([, b]) => b))],
+    actions: [{ label: t('cancel') }, { label: t('save'), primary: true, run: async () => {
+      const changed = boxes.filter(([k, b]) => !!b.checked !== had.has(k));
+      for (const [k, b] of changed) await api('photos.cats.hand', { ids: [it.id], kind: k, on: !!b.checked });
+      if (changed.length) { toast(t('cats_changed'), 'success'); done?.(); }
+    } }],
+  });
+}
+
