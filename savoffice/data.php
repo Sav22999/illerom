@@ -72,7 +72,7 @@ $works = [
     'savnotes' => [['savwhiteboard', 'Quando un foglio non basta, una lavagna senza bordi.', 'When a sheet is not enough, a board without edges.'], ['savdocuments', 'Il testo che diventa un documento vero.', 'The text that becomes a real document.']],
     'savnewsletters' => [['savcalendar', 'Gli invii programmati compaiono nel calendario.', 'Planned sendings show in the calendar.'], ['savforms', 'Un modulo per raccogliere iscrizioni o opinioni dai lettori.', 'A form to gather sign-ups or opinions from readers.']],
     'savmail' => [['savcalendar', 'Lo stesso account di calendario, attività e sondaggi: un accesso per tutti.', 'The same account as the calendar, tasks and polls: one sign-in for all.'], ['savdrive', 'Gli allegati da conservare trovano posto nel drive.', 'The attachments worth keeping find a place in the drive.']],
-    'savphotos' => [['savdrive', 'Le foto sono file del drive, nella cartella SavPhotos: stesso account, stesso spazio; gli album del Vault stanno nel Vault del drive.', 'The photos are files of the drive, in the SavPhotos folder: same account, same space; Vault albums live in the Vault of the drive.'], ['savcontacts', 'Ogni persona riconosciuta si collega a un contatto, e il nome resta lo stesso nelle due app.', 'Each person recognised is linked to a contact, and the name stays the same in both apps.'], ['savpresentations', 'Le foto migliori finiscono nelle slide.', 'The best photos end up in the slides.']],
+    'savphotos' => [['savdrive', 'Le foto sono file del drive, nella cartella SavPhotos: stesso account, stesso spazio; gli album del Vault stanno nel Vault del drive.', 'The photos are files of the drive, in the SavPhotos folder: same account, same space; Vault albums live in the Vault of the drive.'], ['savcontacts', 'Ogni persona riconosciuta si collega a un contatto, e il nome resta lo stesso nelle due app.', 'Each person recognised is linked to a contact, and the name stays the same in both apps.'], ['savbooks', 'Le foto tra i capitoli dell’e-book.', 'Photos between the chapters of the e-book.'], ['savdocuments', 'Le foto nel documento.', 'Photos in the document.'], ['savforms', 'Una foto nel modulo, accanto alle domande.', 'A photo in the form, next to the questions.'], ['savnewsletters', 'Le foto nel testo della newsletter.', 'Photos in the text of the newsletter.'], ['savnotes', 'Le foto nelle pagine dei quaderni.', 'Photos in the pages of the notebooks.'], ['savpdfs', 'Una foto dentro le pagine del PDF.', 'A photo inside the pages of the PDF.'], ['savpresentations', 'Le foto migliori nelle slide.', 'The best photos in the slides.'], ['savspreadsheets', 'Una foto nel foglio, sopra le celle.', 'A photo in the sheet, over the cells.'], ['savwhiteboard', 'Le foto sulla lavagna, da spostare e annotare.', 'Photos on the whiteboard, to move and mark up.']],
     'savpodcasts' => [['savnotes', 'Gli appunti di un episodio, scritti a mano su un quaderno.', 'Notes on an episode, handwritten in a notebook.'], ['savtasks', 'Un episodio da ascoltare dopo diventa un’attività.', 'An episode to listen to later becomes a task.'], ['savreads', 'La stessa idea per gli articoli: i feed dei siti e quello che salvi da leggere dopo.', 'The same idea for articles: the feeds of sites and what you save to read later.']],
     'savcontacts' => [['savphotos', 'Le persone riconosciute in SavPhotos sono i tuoi contatti: il nome cambiato qui cambia anche lì.', 'The people recognised in SavPhotos are your contacts: a name changed here changes there too.'], ['savmail', 'Mentre scrivi a qualcuno, SavMail ti suggerisce i destinatari dalla rubrica.', 'As you write to someone, SavMail suggests the recipients from the address book.'], ['savcalendar', 'I compleanni dei contatti compaiono nel calendario, con gli anni che compiono.', 'The birthdays of the contacts show in the calendar, with the age they turn.'], ['savschedules', 'Gli invitati di un sondaggio si scelgono dalla rubrica.', 'The invitees of a poll are chosen from the address book.'], ['savsplits', 'Le persone di un gruppo di spese arrivano dai contatti.', 'The people of a group of expenses come from the contacts.'], ['savnewsletters', 'Un gruppo di contatti diventa una lista di iscritti.', 'A group of contacts becomes a list of subscribers.']],
     'savpdfs' => [['savdrive', 'Un PDF di SavDrive si apre qui con un tocco, e modificato torna al suo posto.', 'A PDF of SavDrive opens here with one press, and once edited goes back to its place.'], ['savdocuments', 'Il PDF di un documento, da rileggere, firmare o unire ad altri.', 'The PDF of a document, to read again, sign or merge with others.'], ['savnotes', 'Gli appunti su un PDF, scritti a mano in un quaderno.', 'Notes on a PDF, handwritten in a notebook.']],
@@ -817,9 +817,47 @@ $workfeat = [
     'savphotos' => [
         'savdrive' => [
             ['Le foto sono file del drive, nella cartella SavPhotos: stesso account, stesso spazio', 'The photos are files of the drive, in the SavPhotos folder: same account, same space'],
+            ['Gli album del Vault stanno nel Vault del drive, cifrati nel browser', 'Vault albums live in the Vault of the drive, encrypted in the browser'],
+        ],
+        'savcontacts' => [
+            ['Una persona riconosciuta si collega a un contatto: il nome resta lo stesso nelle due app', 'A person recognised is linked to a contact: the name stays the same in both apps'],
+            ['La foto di un contatto può essere uno dei suoi volti in SavPhotos', 'The picture of a contact can be one of their faces in SavPhotos'],
+        ],
+        'savbooks' => [
+            ['Nella finestra «Inserisci media», scheda SavDrive: apri la cartella SavPhotos e scegli le foto', 'In the Insert media window, SavDrive tab: open the SavPhotos folder and pick the photos'],
+            ['Entrano come file: la foto resta in SavPhotos, quella inserita è una copia', 'They go in as files: the photo stays in SavPhotos, the one inserted is a copy'],
+        ],
+        'savdocuments' => [
+            ['Nella finestra «Inserisci media», scheda SavDrive: apri la cartella SavPhotos e scegli le foto', 'In the Insert media window, SavDrive tab: open the SavPhotos folder and pick the photos'],
+            ['Entrano come file: la foto resta in SavPhotos, quella inserita è una copia', 'They go in as files: the photo stays in SavPhotos, the one inserted is a copy'],
+        ],
+        'savforms' => [
+            ['Nella finestra «Inserisci media», scheda SavDrive: apri la cartella SavPhotos e scegli le foto', 'In the Insert media window, SavDrive tab: open the SavPhotos folder and pick the photos'],
+            ['Entrano come file: la foto resta in SavPhotos, quella inserita è una copia', 'They go in as files: the photo stays in SavPhotos, the one inserted is a copy'],
+        ],
+        'savnewsletters' => [
+            ['Nella finestra «Inserisci media», scheda SavDrive: apri la cartella SavPhotos e scegli le foto', 'In the Insert media window, SavDrive tab: open the SavPhotos folder and pick the photos'],
+            ['Entrano come file: la foto resta in SavPhotos, quella inserita è una copia', 'They go in as files: the photo stays in SavPhotos, the one inserted is a copy'],
+        ],
+        'savnotes' => [
+            ['Nella finestra «Inserisci media», scheda SavDrive: apri la cartella SavPhotos e scegli le foto', 'In the Insert media window, SavDrive tab: open the SavPhotos folder and pick the photos'],
+            ['Entrano come file: la foto resta in SavPhotos, quella inserita è una copia', 'They go in as files: the photo stays in SavPhotos, the one inserted is a copy'],
+        ],
+        'savpdfs' => [
+            ['Nella finestra «Inserisci media», scheda SavDrive: apri la cartella SavPhotos e scegli le foto', 'In the Insert media window, SavDrive tab: open the SavPhotos folder and pick the photos'],
+            ['Entrano come file: la foto resta in SavPhotos, quella inserita è una copia', 'They go in as files: the photo stays in SavPhotos, the one inserted is a copy'],
         ],
         'savpresentations' => [
-            ['Le foto migliori finiscono nelle slide', 'The best photos end up in the slides'],
+            ['Nella finestra «Inserisci media», scheda SavDrive: apri la cartella SavPhotos e scegli le foto', 'In the Insert media window, SavDrive tab: open the SavPhotos folder and pick the photos'],
+            ['Entrano come file: la foto resta in SavPhotos, quella inserita è una copia', 'They go in as files: the photo stays in SavPhotos, the one inserted is a copy'],
+        ],
+        'savspreadsheets' => [
+            ['Nella finestra «Inserisci media», scheda SavDrive: apri la cartella SavPhotos e scegli le foto', 'In the Insert media window, SavDrive tab: open the SavPhotos folder and pick the photos'],
+            ['Entrano come file: la foto resta in SavPhotos, quella inserita è una copia', 'They go in as files: the photo stays in SavPhotos, the one inserted is a copy'],
+        ],
+        'savwhiteboard' => [
+            ['Nella finestra «Inserisci media», scheda SavDrive: apri la cartella SavPhotos e scegli le foto', 'In the Insert media window, SavDrive tab: open the SavPhotos folder and pick the photos'],
+            ['Entrano come file: la foto resta in SavPhotos, quella inserita è una copia', 'They go in as files: the photo stays in SavPhotos, the one inserted is a copy'],
         ],
     ],
     'savpodcasts' => [
