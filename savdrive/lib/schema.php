@@ -27,6 +27,10 @@
  *              limit of downloads, notice to the owner at each download and message; ready = 0 while its files upload
  * temp_items   what a temporary link gives: a file or folder of the drive (node_id, it stays when the link ends) or a
  *              file uploaded only for the link (bkey, under <storage>/<user_id>/, deleted with the link, counted in the space)
+ * dav_keys     the passwords of WebDAV (dav/index.php: SavDrive as a drive of Finder, Windows or another app): one per
+ *              device, made in the settings and shown once; only a SHA-256 of it is kept (it is random, never chosen)
+ * dav_junk     what Finder and other WebDAV clients write next to the files only for themselves (._name, .DS_Store,
+ *              names with control characters): kept here by path, never shown in the drive, not counted in the space
  * reports      a public link (a share link or a temporary link) that a visitor reported as illegal or against the terms
  *              (DSA art. 16); content_kind is 'share' | 'temp' and content_id the node or the temporary link
  * audit        what the master admins did (blocks, report decisions)
@@ -81,6 +85,7 @@ function schema_statements(string $p): array
             `updated_at` DATETIME NOT NULL,
             `opened_at` DATETIME NULL,
             `created_by` INT UNSIGNED NULL,
+            `modified_at` DATETIME NULL,
             UNIQUE KEY `uq_uid` (`uid`),
             UNIQUE KEY `uq_share` (`share_token`),
             KEY `ix_parent` (`user_id`, `parent_id`, `trashed_at`),
@@ -92,7 +97,7 @@ function schema_statements(string $p): array
             `id` INT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY,
             `node_id` INT UNSIGNED NOT NULL,
             `email` VARCHAR(190) NOT NULL,
-            `role` ENUM('none','view','read','comment','write','move','delete') NOT NULL DEFAULT 'read',
+            `role` ENUM('none','view','read','comment','add','write','move','delete') NOT NULL DEFAULT 'read',
             `created_by` INT UNSIGNED NULL,
             `created_at` DATETIME NOT NULL,
             UNIQUE KEY `uq_node_email` (`node_id`, `email`),
@@ -132,6 +137,7 @@ function schema_statements(string $p): array
             `replace_id` INT UNSIGNED NULL,
             `vault_id` INT UNSIGNED NULL,
             `temp_id` INT UNSIGNED NULL,
+            `modified_at` DATETIME NULL,
             `created_at` DATETIME NOT NULL,
             `expires_at` DATETIME NOT NULL,
             KEY `ix_user` (`user_id`),
@@ -206,6 +212,27 @@ function schema_statements(string $p): array
             " . $fk('ti_user', 'user_id', 'users') . ",
             " . $fk('ti_node', 'node_id', 'nodes') . "
         ) $e",
+        "CREATE TABLE IF NOT EXISTS `{$p}dav_keys` (
+            `id` INT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY,
+            `user_id` INT UNSIGNED NOT NULL,
+            `name` VARCHAR(80) NOT NULL DEFAULT '',
+            `hash` CHAR(64) NOT NULL,
+            `created_at` DATETIME NOT NULL,
+            `used_at` DATETIME NULL,
+            UNIQUE KEY `uq_hash` (`hash`),
+            KEY `ix_user` (`user_id`),
+            " . $fk('dk_user', 'user_id', 'users') . "
+        ) $e",
+        "CREATE TABLE IF NOT EXISTS `{$p}dav_junk` (
+            `user_id` INT UNSIGNED NOT NULL,
+            `phash` CHAR(64) NOT NULL,
+            `path` TEXT NOT NULL,
+            `size` INT UNSIGNED NOT NULL DEFAULT 0,
+            `data` MEDIUMBLOB NULL,
+            `updated_at` DATETIME NOT NULL,
+            PRIMARY KEY (`user_id`, `phash`),
+            " . $fk('dj_user', 'user_id', 'users') . "
+        ) $e",
     ];
     // reports of public links and the admin audit log (../../identity/moderation.php) are added separately, best-effort, by
     // install_schema(): a host that cannot create them must not block the rest of the app.
@@ -232,5 +259,14 @@ function install_schema(PDO $pdo, string $prefix): void
     // scheduled release ("embargo") of a share link: when it opens, by time or by hand, and what the link shows before then
     if (!$pdo->query("SHOW COLUMNS FROM `{$prefix}nodes` LIKE 'release_at'")->fetch()) $pdo->exec("ALTER TABLE `{$prefix}nodes` ADD COLUMN `release_at` DATETIME NULL AFTER `share_token`, ADD COLUMN `release_manual` TINYINT(1) NOT NULL DEFAULT 0 AFTER `release_at`, ADD COLUMN `released` TINYINT(1) NOT NULL DEFAULT 0 AFTER `release_manual`, ADD COLUMN `release_cfg` TEXT NULL AFTER `released`");
     if (!$pdo->query("SHOW COLUMNS FROM `{$prefix}nodes` LIKE 'release_until'")->fetch()) $pdo->exec("ALTER TABLE `{$prefix}nodes` ADD COLUMN `release_until` DATETIME NULL AFTER `release_at`");
+    // the date the file had on the device it came from (its "last modified"), kept as a property of the file
+    if (!$pdo->query("SHOW COLUMNS FROM `{$prefix}nodes` LIKE 'modified_at'")->fetch()) $pdo->exec("ALTER TABLE `{$prefix}nodes` ADD COLUMN `modified_at` DATETIME NULL AFTER `created_by`");
+    if (!$pdo->query("SHOW COLUMNS FROM `{$prefix}uploads` LIKE 'modified_at'")->fetch()) $pdo->exec("ALTER TABLE `{$prefix}uploads` ADD COLUMN `modified_at` DATETIME NULL AFTER `temp_id`");
+    // "Add only" (lib/access.php): a level between Comment and Write
+    $col = $pdo->query("SHOW COLUMNS FROM `{$prefix}shares` LIKE 'role'")->fetch();
+    if ($col && !str_contains((string)$col['Type'], "'add'")) $pdo->exec("ALTER TABLE `{$prefix}shares` MODIFY `role` ENUM('none','view','read','comment','add','write','move','delete') NOT NULL DEFAULT 'read'");
+    // a folder link that also lets people add files and folders (Add only, without an account); who added it, as they said
+    if (!$pdo->query("SHOW COLUMNS FROM `{$prefix}nodes` LIKE 'link_add'")->fetch()) $pdo->exec("ALTER TABLE `{$prefix}nodes` ADD COLUMN `link_add` TINYINT(1) NOT NULL DEFAULT 0 AFTER `share_token`");
+    if (!$pdo->query("SHOW COLUMNS FROM `{$prefix}nodes` LIKE 'link_by'")->fetch()) $pdo->exec("ALTER TABLE `{$prefix}nodes` ADD COLUMN `link_by` VARCHAR(80) NULL AFTER `created_by`");
     $pdo->prepare("INSERT INTO `{$prefix}meta` (k, v) VALUES ('schema_version', ?) ON DUPLICATE KEY UPDATE v = VALUES(v)")->execute([(string)SCHEMA_VERSION]);
 }

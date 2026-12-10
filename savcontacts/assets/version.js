@@ -1,7 +1,27 @@
 /** The version of SavContacts (in the footer) and what changed in each one (the page #/changelog). Newest first. */
-export const VERSION = '1.2.6';
+export const VERSION = '1.3.1';
 
 export const CHANGES = [
+  {
+    v: '1.3.1', date: '2026-12-10', items: [
+      ['When your SavOffice space is running out (5% left, at least 50 MB) or is full, a note at the bottom says so in every app, with the way to SavDrive to free some; closed, it comes back the next day', 'Quando il tuo spazio di SavOffice sta per finire (resta il 5%, almeno 50 MB) o è pieno, una nota in basso lo dice in tutte le app, con il modo per liberarne in SavDrive; chiusa, torna il giorno dopo'],
+      ['A contact you change here changes in SavPhotos too: the person linked to it takes its new name at once (also in a SavPhotos tab already open); contacts merged here stay linked to their people there, through the one kept', 'Un contatto che modifichi qui cambia anche in SavPhotos: la persona collegata prende subito il nuovo nome (anche in una scheda di SavPhotos già aperta); i contatti uniti qui restano collegati alle loro persone là, attraverso quello tenuto'],
+      ['Merge the contacts you choose: select two or more (the same person written more than once) and press “Merge”, in the bar on top or with the right click; you pick which one to keep, the others fill in what it lacks and go to the Trash', 'Unisci i contatti che scegli: selezionane due o più (la stessa persona scritta più volte) e premi «Unisci», nella barra in alto o con il tasto destro; scegli quale tenere, gli altri completano quello che gli manca e finiscono nel Cestino'],
+    ],
+  },
+  {
+    v: '1.3.0', date: '2026-12-10', items: [
+      ['The photo of a contact linked to a person of SavPhotos can be one of their photos there: “Choose from SavPhotos” shows their faces, and the picture is cut around the face', 'La foto di un contatto collegato a una persona di SavPhotos può essere una delle sue foto lì: «Scegli da SavPhotos» mostra i suoi volti, e l’immagine viene ritagliata intorno al viso'],
+      ['The nickname — what everyone calls the person, “Sav” for Saverio — is now next to the name when writing a contact, and in the list', 'Il soprannome — come tutti chiamano la persona, «Sav» per Saverio — ora è accanto al nome quando scrivi un contatto, e nell’elenco'],
+      ['Relationship: who the person is to you (partner, sister, brother, friend, colleague… or written by you), or none. A search finds it too', 'Relazione: chi è per te la persona (partner, sorella, fratello, amico, collega… o scritta da te), oppure nessuna. Anche la ricerca la trova'],
+      ['“This is me”: mark your own card (at the top of the list); the other apps of SavOffice, such as SavPhotos, know it is you', '«Sono io»: segna la tua scheda (in cima all’elenco); le altre app di SavOffice, come SavPhotos, sanno che sei tu'],
+      ['The photos of SavPhotos where the person is: a few on their card, then “See in SavPhotos”', 'Le foto di SavPhotos in cui c’è la persona: alcune nella sua scheda, poi «Vedi in SavPhotos»'],
+      ['New and changed contacts (from your phone, another tab or another app) appear by themselves, without reloading the page', 'I contatti nuovi o modificati (dal telefono, da un’altra scheda o da un’altra app) compaiono da soli, senza ricaricare la pagina'],
+      ['Birthdays on the home: today’s ones in sight, with “Send your wishes” and “Call”; the coming ones as many days before as you choose (1, 2, 3, 7, 14, 30 or your own number). Each can be turned off in the settings', 'Compleanni nella home: quelli di oggi bene in vista, con «Fai gli auguri» e «Chiama»; quelli a breve con quanti giorni di anticipo scegli tu (1, 2, 3, 7, 14, 30 o un numero tuo). Ognuno si può disattivare nelle impostazioni'],
+      ['The right click (a long press on phones) everywhere: the empty space of the list, what is chosen, the card and each of its fields, the places and groups of the side menu, the duplicates', 'Il clic destro (una pressione lunga sui telefoni) ovunque: lo spazio vuoto dell’elenco, ciò che è scelto, la scheda e ognuno dei suoi campi, i luoghi e i gruppi del menu laterale, i duplicati'],
+      ['A search finds the relationship also with the words people use: mum, mummy, papà, babbo, bro, sis…', 'La ricerca trova la relazione anche con le parole di tutti i giorni: mamma, mammina, papà, babbo, bro, sis…'],
+    ],
+  },
   {
     v: '1.2.6', date: '2026-12-09', items: [
       ['The SavOffice apps can be put in your own order: the pencil next to “Find an app…” in the grid of the apps, then drag them (or Space and the arrows); “Alphabetical order” goes back. The order is kept with your account and is the same in every app and in SavOffice for Mac', 'Le app di SavOffice si possono mettere nell’ordine che vuoi: la matita accanto a «Cerca un’app…» nella griglia delle app, poi trascinale (o Spazio e le frecce); «Ordine alfabetico» torna indietro. L’ordine resta salvato nel tuo account ed è lo stesso in tutte le app e in SavOffice per Mac'],

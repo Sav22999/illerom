@@ -3,23 +3,33 @@
  * photos: keys (← → Esc, I for the details, F for favourite), swipes on phones, double click or double tap, Ctrl + wheel
  * or two fingers to zoom, and the details (date taken, camera, place, albums, the folder in SavDrive). Back closes it.
  */
-import { bytes, btn, clock, dialog, drop, fail, h, icon, iconBtn, put } from './ui.js';
-import { getLang, t } from './i18n.js';
-import { api, driveUrl, fileUrl, pubFileUrl, pubThumbUrl, sendThumb, thumbFor, thumbUrl } from './store.js';
+import { bytes, btn, clock, dialog, drop, fail, h, icon, iconBtn, put, toast } from './ui.js';
+import { prefs } from './account.js';
+import { t } from './i18n.js';
+import { api, driveUrl, fileUrl, previewUrl, pubFileUrl, sendThumb, thumbFor } from './store.js';
 import { takenLabel } from './grid.js';
+import { canDecode, decodeJpeg } from '../../assets/savoffice/decode.js';
+import { detailsList } from './details.js';
+import { canEdit } from './edit.js';
+import { did } from '../../assets/savoffice/undo.js';
 
 /**
- * openViewer({items, index, more, actions, pub}): items is the list of the page (it grows when more() loads the next
- * page); actions: {star(x, on), trash(x) -> true when gone, album(x), remove(x), cover(x)}; pub: the token of an album
+ * openViewer({items, index, more, actions, pub, person, onclose}): items is the list of the page (it grows when more() loads the next
+ * page); actions: {star(x, on), trash(x) -> true when gone, album(x), remove(x), cover(x), face(f) -> the person, or null}; pub: the token of an album
  * shared with a link (then nothing can be changed).
  */
-export function openViewer({ items, index, more, actions = {}, pub = null }) {
+export function openViewer({ items, index, more, actions = {}, pub = null, person = null, onclose = null }) {
   let i = index, infoOn = !pub && localStorage.getItem('savphotos-info') === '1', closed = false;
-  const thumb = (x) => (pub ? pubThumbUrl(pub, x) : thumbUrl(x));
-  const full = (x) => (pub ? pubFileUrl(pub, x.id, true) : fileUrl(x.id, true));
+  // the names of the people on their faces (on unless turned off; remembered); person: the page of that person (its tag stands out)
+  let tagsOn = !pub && localStorage.getItem('savphotos-tags') !== '0', tagFaces = [];
+  // a RAW is shown by the JPEG inside it (photos.preview); downloaded as it is
+  const full = (x) => (pub ? pubFileUrl(pub, x.id, true) : x.fmt === 'raw' ? previewUrl(x.id) : fileUrl(x.id, true));
   const dl = (x) => (pub ? pubFileUrl(pub, x.id) : fileUrl(x.id));
 
-  const frame = h('div.pvstage.vframe'), bar = h('div.pvinfo'), info = h('div.pvdetails');
+  const frame = h('div.pvstage.vframe'), bar = h('div.pvinfo'), info = h('div.pvdetails'), tags = h('div.vtags', { hidden: true });
+  // "Add a person": a box drawn over a face the search missed
+  const addLayer = h('div.vadd', { hidden: true });
+  let adding = false;
   const prev = iconBtn('chevron-left', t('previous'), () => step(-1), { class: 'pvnav l' }), next = iconBtn('chevron-right', t('next'), () => step(1), { class: 'pvnav r' });
   const stage = h('div.pvwrap.vstage', prev, frame, next);
   const d = dialog({ title: '', width: '76rem', cls: 'pv', body: [stage, bar, info], onclose: () => close(true) });
@@ -40,7 +50,9 @@ export function openViewer({ items, index, more, actions = {}, pub = null }) {
     prev.hidden = i <= 0;
     next.hidden = i >= items.length - 1 && !more;
     if (x.video) {
-      media = h('sav-video.pvvid', { src: full(x), poster: x.noThumb ? null : thumb(x), label: x.name, ratio: x.w && x.h ? `${x.w}:${x.h}` : null, style: x.w && x.h ? `--vw:${x.w};--vh:${x.h}` : null });
+      media = h('sav-video.pvvid', { src: full(x), label: x.name, ratio: x.w && x.h ? `${x.w}:${x.h}` : null, style: x.w && x.h ? `--vw:${x.w};--vh:${x.h}` : null });
+      // its picture before it plays: the small picture, asked as the others (one known to be missing is not asked again)
+      if (!x.noThumb) { const mv = media; thumbFor(x, pub).then((u) => mv.setAttribute('poster', u), () => {}); }
       put(frame, media);
       if (x.noThumb && !pub) repairPoster(x);
     } else {
@@ -51,11 +63,27 @@ export function openViewer({ items, index, more, actions = {}, pub = null }) {
       // a skeleton in the place of the photo until the first picture is there (the small one, or the whole one)
       const spin = h('sav-skeleton.vload', { shape: 'rect', 'aria-hidden': 'true' });
       low.addEventListener('load', () => spin.remove(), { once: true });
-      media.addEventListener('load', () => { low.remove(); spin.remove(); media.classList.add('ready'); });
-      media.addEventListener('error', () => { spin.remove(); media.remove(); media = low; frame.append(h('div.vnote', icon('image-off'), h('span', t('no_preview')), h('a', { href: dl(x), download: x.name }, t('download_original')))); });
-      put(frame, low, media, spin);
+      low.addEventListener('load', () => placeTags(), { once: true });
+      media.addEventListener('load', () => { low.remove(); spin.remove(); media.classList.add('ready'); placeTags(); });
+      const noPreview = () => { spin.remove(); media.remove(); media = low; frame.append(h('div.vnote', icon('image-off'), h('span', t('no_preview')), h('a', { href: dl(x), download: x.name }, t('download_original')))); };
+      // a HEIC or TIFF this browser cannot draw: the photo is read and drawn here (../../assets/savoffice/decode.js)
+      const mine = media;
+      mine.addEventListener('error', async () => {
+        if (mine.dataset.heic || !canDecode(x.mime, x.name)) return noPreview();
+        mine.dataset.heic = '1';
+        try {
+          const res = await fetch(full(x), { credentials: 'same-origin' });
+          if (!res.ok) throw new Error('heic');
+          const jpg = await decodeJpeg(await res.blob(), x.mime, x.name, 4096, 0.9);
+          if (media !== mine) return; // another photo is shown meanwhile
+          mine.src = URL.createObjectURL(jpg);
+        } catch { if (media === mine) noPreview(); }
+      });
+      put(frame, low, media, spin, tags, addLayer);
     }
+    stopAdding();
     drawBar(x);
+    drawTags(x);
     if (infoOn) drawInfo(x); else put(info);
     for (const k of [i + 1, i - 1]) { const y = items[k]; if (y && !y.video) { const im = new Image(); im.src = full(y); } }
     if (i >= items.length - 3 && more) more().then((got) => { if (got && !closed) next.hidden = i >= items.length - 1; }).catch(() => {});
@@ -64,21 +92,53 @@ export function openViewer({ items, index, more, actions = {}, pub = null }) {
   /** under the photo, as in the preview of SavDrive: what it is, then what can be done with it */
   function drawBar(x) {
     const a = actions;
-    const fav = !pub && a.star ? h('sav-favourite-button', { pressed: x.star || null, label: t('fav') }) : null;
+    const fav = !pub && a.star ? h('sav-favourite-button', { pressed: x.star || null, label: t('fav'), appearance: 'ghost', size: 'sm' }) : null;
     fav?.addEventListener('change', async () => { const on = fav.hasAttribute('pressed'); try { await a.star(x, on); } catch (e) { fail(e); fav.toggleAttribute('pressed', !on); } });
     const moreB = !pub ? drop(h('sav-button', { icon: 'more-vertical', label: t('more'), appearance: 'outline', variant: 'neutral', square: true, size: 'sm' }), () => [
+      canAddFace(x) ? ['user-plus', t('face_add'), () => startAdding()] : null,
+      canAddFace(x) ? ['scan-face', t('face_again'), () => lookAgain(x)] : null,
       a.album ? ['album', t('add_to_album'), () => a.album(x)] : null,
+      a.vault ? ['lock', t('va_move_to'), async () => { if (await a.vault(x)) gone(x); }] : null,
       a.cover ? ['image', t('set_cover'), () => a.cover(x)] : null,
       a.remove ? ['minus-circle', t('remove_from_album'), async () => { if (await a.remove(x)) gone(x); }] : null,
       ['folder-open', t('show_in_drive'), async () => { const it = await api('photos.item', undefined, { id: x.id }); location.href = driveUrl(it.item.folder ? '#/f/' + it.item.folder : '#/'); }],
     ], { placement: 'top-end', label: x.name }) : null;
     put(bar, h('small.muted.pvmeta', [x.name, bytes(x.size), x.d ? clock(x.d) : ''].filter(Boolean).join(' · ')), h('span.grow'),
       fav,
+      !pub && canEdit(x) ? btn(h('span.lbl', t('ed_btn')), { size: 'sm', icon: 'sliders-horizontal', label: t('ed_btn'), onclick: () => openEditor(x) }) : null,
+      tagFaces.length ? btn(h('span.lbl', t('tags')), { size: 'sm', icon: 'tag', label: t(tagsOn ? 'tags_hide' : 'tags_show'), appearance: tagsOn ? 'soft' : 'outline', variant: tagsOn ? 'primary' : 'neutral', onclick: () => toggleTags() }) : null,
       !pub ? btn(h('span.lbl', t('details')), { size: 'sm', icon: 'info', label: t('details'), appearance: infoOn ? 'soft' : 'outline', variant: infoOn ? 'primary' : 'neutral', onclick: () => toggleInfo() }) : null,
       btn(h('span.lbl', t('download')), { size: 'sm', icon: 'download', label: t('download'), onclick: () => { const l = h('a', { href: dl(x), download: x.name }); document.body.append(l); l.click(); l.remove(); } }),
       !pub && a.trash ? btn(h('span.lbl', t('delete')), { size: 'sm', icon: 'trash-2', label: t('delete'), variant: 'danger', appearance: 'outline', onclick: async () => { if (await a.trash(x)) gone(x); } }) : null,
       moreB);
   }
+
+  // the right click on the photo or the video: what the bar under it does, and more
+  stage.soMenu = () => {
+    const x = items[i], a = actions;
+    if (!x) return null;
+    const save = () => { const l = h('a', { href: dl(x), download: x.name }); document.body.append(l); l.click(); l.remove(); };
+    return [
+      i > 0 ? ['chevron-left', t('previous'), () => step(-1)] : null,
+      i < items.length - 1 || more ? ['chevron-right', t('next'), () => step(1)] : null,
+      '-',
+      ['external-link', t(x.video ? 'open_video_tab' : 'open_photo_tab'), () => window.open(full(x), '_blank', 'noopener')],
+      ['download', t('download'), save],
+      !pub ? ['info', t('details'), () => toggleInfo(), { check: infoOn }] : null,
+      tagFaces.length ? ['tag', t('tags_menu'), () => toggleTags(), { check: tagsOn }] : null,
+      canAddFace(x) ? ['user-plus', t('face_add'), () => startAdding()] : null,
+      canAddFace(x) ? ['scan-face', t('face_again'), () => lookAgain(x)] : null,
+      !pub && canEdit(x) ? ['sliders-horizontal', t('ed_btn'), () => openEditor(x)] : null,
+      !pub && a.star ? [x.star ? 'star-off' : 'star', t(x.star ? 'unfav' : 'fav'), async () => { const on = !x.star; await a.star(x, on); drawBar(x); }] : null,
+      !pub && a.album ? ['album', t('add_to_album'), () => a.album(x)] : null,
+      !pub && a.vault ? ['lock', t('va_move_to'), async () => { if (await a.vault(x)) gone(x); }] : null,
+      !pub && a.cover ? ['image', t('set_cover'), () => a.cover(x)] : null,
+      !pub && a.remove ? ['minus-circle', t('remove_from_album'), async () => { if (await a.remove(x)) gone(x); }] : null,
+      !pub ? ['folder-open', t('show_in_drive'), async () => { const it = await api('photos.item', undefined, { id: x.id }); location.href = driveUrl(it.item.folder ? '#/f/' + it.item.folder : '#/'); }] : null,
+      !pub && a.trash ? '-' : null,
+      !pub && a.trash ? ['trash-2', t('delete'), async () => { if (await a.trash(x)) gone(x); }, { danger: true }] : null,
+    ];
+  };
 
   /** a photo that left the list (trash, out of the album): the next one, or the one before, or the viewer closes */
   function gone(x) {
@@ -89,6 +149,185 @@ export function openViewer({ items, index, more, actions = {}, pub = null }) {
     show();
   }
 
+  // ---------------------------------------------------------------- the names on the faces
+  // what SavPhotos knows of a photo (photos.item), asked once per photo while the viewer is open; fresh: asked again
+  const itemMemo = new Map();
+  const itemOf = (x, fresh) => {
+    if (fresh) itemMemo.delete(x.id);
+    if (!itemMemo.has(x.id)) itemMemo.set(x.id, api('photos.item', undefined, { id: x.id }).then((r) => r.item, (e) => { itemMemo.delete(x.id); throw e; }));
+    return itemMemo.get(x.id);
+  };
+  const tagName = (f) => f.name || (f.me ? t('me') : '');
+  /** a tag on each face that belongs to a person: its name under the face (above it near the bottom), its menu on a tap */
+  async function drawTags(x, fresh) {
+    put(tags); tags.hidden = true; tagFaces = [];
+    if (pub || x.video) return;
+    let it;
+    try { it = await itemOf(x, fresh); } catch { return; }
+    if (items[i] !== x || closed) return;
+    tagFaces = (it.faces || []).filter((f) => f.person);
+    drawBar(x);
+    if (!tagsOn || !tagFaces.length) return;
+    put(tags, tagFaces.map((f) => tagFor(x, f)));
+    placeTags();
+  }
+  function tagFor(x, f) {
+    const [fx, fy, fw, fh] = f.box, name = tagName(f), up = fy + fh > 0.86;
+    const b = h('button.vtag', { type: 'button', class: [!name ? 'anon' : '', f.person === person ? 'cur' : ''].filter(Boolean).join(' ') || null, title: name || t('add_name') }, name || t('tag_who'));
+    const wrap = drop(b, () => tagMenu(x, f), { placement: up ? 'top' : 'bottom', label: name || t('tag_who') });
+    wrap.classList.add('vtagw');
+    if (up) wrap.classList.add('up');
+    wrap.style.left = ((fx + fw / 2) * 100).toFixed(2) + '%';
+    wrap.style.top = ((up ? fy : fy + fh) * 100).toFixed(2) + '%';
+    // the face of this tag is outlined while the pointer (or the focus) is on it
+    const ring = h('span.vring', { style: `left:${fx * 100}%;top:${fy * 100}%;width:${fw * 100}%;height:${fh * 100}%` });
+    const on = (v) => ring.classList.toggle('on', v);
+    for (const [ev, v] of [['pointerenter', true], ['pointerleave', false], ['focusin', true], ['focusout', false]]) b.addEventListener(ev, () => on(v));
+    return [ring, wrap];
+  }
+  function tagMenu(x, f) {
+    const name = tagName(f), who = name || t('this_person');
+    const changed = async (p) => { if (!p) return; actions.faceChanged?.(); await drawTags(x, true); if (infoOn) drawInfo(x); };
+    return [
+      ['user', t('tag_open', { name: who }), () => leave('#/person/' + f.person)],
+      ['pencil', name ? t('tag_rename', { name }) : t('add_name'), async () => {
+        const { nameDialog } = await import('./people.js');
+        const p = (await api('photos.person', undefined, { id: f.person })).person;
+        await changed(await nameDialog({ person: p }));
+      }],
+      ['scan-face', t('tag_other'), async () => { const { nameDialog } = await import('./people.js'); await changed(await nameDialog({ face: f })); }],
+      '-',
+      ['tag-x', t('tag_remove'), () => removeTag(x, f, false)],
+      ['ban', t('tag_notface'), () => removeTag(x, f, true)],
+      '-',
+      ['eye-off', t('tags_hide'), () => toggleTags()],
+    ];
+  }
+  /** a face tag taken away from this photo (never found there again); notface: it is not a face (never found anywhere again). With Undo */
+  async function removeTag(x, f, notface) {
+    const again = async () => { actions.faceChanged?.(); if (items[i] === x && !closed) { await drawTags(x, true); if (infoOn) drawInfo(x); } };
+    try {
+      const { off } = await api('photos.face.remove', { id: f.id, notface });
+      await again();
+      did(t(notface ? 'tag_notface_done' : 'tag_removed'), async () => { await api('photos.face.restore', { off }); await again(); }, { icon: 'tag-x' });
+    } catch (e) { fail(e); }
+  }
+  /** the tags (and the layer to add a face) over the photo as it is drawn (the photo fits the stage: its place worked out from its size) */
+  function placeTags() {
+    const im = media?.localName === 'img' ? (media.naturalWidth ? media : frame.querySelector('img.vlow')) : null;
+    if (!im?.naturalWidth) { tags.hidden = true; return; }
+    const W = frame.clientWidth, H = frame.clientHeight, s = Math.min(W / im.naturalWidth, H / im.naturalHeight);
+    const w = im.naturalWidth * s, hh = im.naturalHeight * s;
+    const at = { left: (W - w) / 2 + 'px', top: (H - hh) / 2 + 'px', width: w + 'px', height: hh + 'px' };
+    Object.assign(addLayer.style, at);
+    if (!tags.childElementCount) { tags.hidden = true; return; }
+    Object.assign(tags.style, at);
+    tags.hidden = false;
+  }
+  new ResizeObserver(() => placeTags()).observe(frame);
+  // a tap on a tag (or in its menu), or a box drawn to add a face, is not a swipe, a double tap or a zoom of the photo under it
+  for (const ev of ['pointerdown', 'pointermove', 'pointerup', 'pointercancel', 'dblclick', 'wheel']) { tags.addEventListener(ev, (e) => e.stopPropagation()); addLayer.addEventListener(ev, (e) => e.stopPropagation()); }
+
+  // ---------------------------------------------------------------- a person the search missed, added by hand
+  const canAddFace = (x) => !pub && x && !x.video && prefs().faces !== false;
+  /** the layer over the photo: drag a box around the face (a tap: a box of a usual size there), then who it is */
+  function startAdding() {
+    const x = items[i];
+    if (!canAddFace(x) || adding) return;
+    adding = true;
+    const hint = h('div.vaddhint', h('span', t('face_add_hint')), btn(t('cancel'), { size: 'sm', appearance: 'ghost', onclick: () => stopAdding() }));
+    put(addLayer, hint);
+    addLayer.hidden = false;
+    placeTags();
+    let start = null, box = null;
+    const at = (e) => { const r = addLayer.getBoundingClientRect(); return [Math.max(0, Math.min(1, (e.clientX - r.left) / r.width)), Math.max(0, Math.min(1, (e.clientY - r.top) / r.height)), r]; };
+    addLayer.onpointerdown = (e) => {
+      if (e.target.closest('.vaddhint') || busy) return;
+      e.preventDefault();
+      try { addLayer.setPointerCapture(e.pointerId); } catch { /* a pointer already gone */ }
+      start = at(e);
+      box?.remove();
+      box = h('span.vaddbox');
+      addLayer.append(box);
+    };
+    addLayer.onpointermove = (e) => {
+      if (!start) return;
+      const [x1, y1] = at(e), [x0, y0] = start;
+      Object.assign(box.style, { left: Math.min(x0, x1) * 100 + '%', top: Math.min(y0, y1) * 100 + '%', width: Math.abs(x1 - x0) * 100 + '%', height: Math.abs(y1 - y0) * 100 + '%' });
+    };
+    let busy = false;
+    addLayer.onpointerup = async (e) => {
+      if (!start) return;
+      const [x1, y1, r] = at(e), [x0, y0] = start;
+      start = null;
+      let b = [Math.min(x0, x1), Math.min(y0, y1), Math.abs(x1 - x0), Math.abs(y1 - y0)];
+      // a tap (or a very small box): a square of a usual face size around it
+      if (b[2] * r.width < 16 || b[3] * r.height < 16) {
+        const side = 0.16 * Math.min(r.width, r.height), w = side / r.width, hh = side / r.height;
+        b = [Math.max(0, Math.min(1 - w, x1 - w / 2)), Math.max(0, Math.min(1 - hh, y1 - hh / 2)), w, hh];
+      }
+      Object.assign(box.style, { left: b[0] * 100 + '%', top: b[1] * 100 + '%', width: b[2] * 100 + '%', height: b[3] * 100 + '%' });
+      box.classList.add('busy');
+      busy = true;
+      try { await addFace(x, b); } catch (err) { fail(err); } finally { busy = false; stopAdding(); }
+    };
+    addLayer.onpointercancel = () => { start = null; box?.remove(); box = null; };
+  }
+  /** this photo looked at again for faces now (names and faces chosen by hand stay), its tags drawn again */
+  async function lookAgain(x) {
+    const wait = toast(t('face_again_busy'), 'info', { duration: 0 });
+    try {
+      const { lookAgain: again } = await import('./faces.js');
+      const n = await again(x);
+      actions.faceChanged?.();
+      toast(t(n === 1 ? 'face_again_done_1' : 'face_again_done', { n }), 'success');
+      if (items[i] === x && !closed) { await drawTags(x, true); if (infoOn) drawInfo(x); }
+    } catch (e) { fail(e); } finally { wait?.hide?.(); wait?.remove?.(); }
+  }
+  function stopAdding() {
+    if (!adding) return;
+    adding = false;
+    addLayer.hidden = true;
+    addLayer.onpointerdown = addLayer.onpointermove = addLayer.onpointerup = addLayer.onpointercancel = null;
+    put(addLayer);
+  }
+  /** the face in that box read in this browser, kept, then who it is (cancelled: it is taken away again) */
+  async function addFace(x, b) {
+    const { readFace } = await import('./faces.js');
+    const f = await readFace(x, b);
+    if (items[i] !== x || closed) return;
+    const { face } = await api('photos.face.add', { id: x.id, v: x.v, ...f });
+    const { nameDialog } = await import('./people.js');
+    const p = await nameDialog({ face: { id: face.id, person: face.person, name: null, me: false, added: true }, title: t('face_add_who') });
+    if (!p) { await api('photos.face.drop', { id: face.id }).catch(() => {}); return; }
+    actions.faceChanged?.();
+    toast(t('face_added'), 'success');
+    await drawTags(x, true);
+    if (infoOn) drawInfo(x);
+  }
+  function toggleTags() {
+    tagsOn = !tagsOn;
+    try { localStorage.setItem('savphotos-tags', tagsOn ? '1' : '0'); } catch { /* private mode */ }
+    const x = items[i];
+    drawBar(x);
+    if (tagsOn) drawTags(x); else { put(tags); tags.hidden = true; }
+  }
+  /** to another page of SavPhotos: the viewer closes first (its step in the history goes), then the page changes */
+  function leave(hash) {
+    let done = false;
+    const go = () => { if (!done) { done = true; location.hash = hash; } };
+    addEventListener('popstate', go, { once: true });
+    setTimeout(go, 400);
+    d.hide();
+  }
+
+  // ---------------------------------------------------------------- editing
+  /** the editor over the viewer; saved over the original: the page is read again (new content, new small picture) */
+  async function openEditor(x) {
+    const { editPhoto } = await import('./edit.js');
+    editPhoto(x, { saved: ({ replaced }) => { if (replaced) { d.hide(); setTimeout(() => dispatchEvent(new CustomEvent('savphotos-changed', { detail: {} })), 300); } } });
+  }
+
   // ---------------------------------------------------------------- details
   function toggleInfo() {
     infoOn = !infoOn;
@@ -97,22 +336,12 @@ export function openViewer({ items, index, more, actions = {}, pub = null }) {
     if (infoOn) drawInfo(items[i]); else put(info);
   }
   async function drawInfo(x) {
-    const row = (ic, main, sub) => h('div.irow', icon(ic), h('div', h('b', main), sub ? h('small', sub) : null));
     // the shape of the details while they are on their way
     put(info, h('div.ilist', Array.from({ length: 4 }, () => h('div.irow', h('sav-skeleton', { style: 'width:1.1rem;height:1.1rem' }), h('div', h('sav-skeleton', { style: 'width:70%;height:.9rem' }), h('sav-skeleton', { style: 'width:45%;height:.7rem;margin-top:.3rem' }))))));
     let it;
     try { it = (await api('photos.item', undefined, { id: x.id })).item; } catch { put(info, h('p.muted', t('err_load'))); return; }
     if (items[i] !== x || !infoOn) return;
-    const mp = it.w && it.h ? ` · ${(Math.round((it.w * it.h) / 1e5) / 10).toLocaleString(getLang())} MP` : '';
-    const map = it.lat !== null && it.lon !== null ? `https://www.openstreetmap.org/?mlat=${it.lat}&mlon=${it.lon}#map=15/${it.lat}/${it.lon}` : null;
-    const from = { modified: t('taken_modified'), file: t('taken_file'), mp4: t('taken_mp4') }[it.takenFrom] || null;
-    put(info, h('div.ilist',
-      row('calendar', takenLabel(it.taken) || '—', from),
-      row(x.video ? 'film' : 'image', it.name, [bytes(it.size), it.w ? `${it.w} × ${it.h}${mp}` : '', it.d ? clock(it.d) : ''].filter(Boolean).join(' · ')),
-      it.camera ? row('camera', it.camera) : null,
-      map ? row('map-pin', `${it.lat.toFixed(5)}, ${it.lon.toFixed(5)}`, h('a', { href: map, target: '_blank', rel: 'noopener' }, t('open_map'))) : null,
-      row('hard-drive', it.path.length ? it.path.map((p) => p.name).join(' › ') : t('my_drive'), h('a', { href: driveUrl(it.folder ? '#/f/' + it.folder : '#/') }, t('show_in_drive'))),
-      it.albums.length ? h('div.irow', icon('album'), h('div', h('b', t('in_albums')), h('div.ichips', it.albums.map((a) => h('a.ichip', { href: '#/album/' + a.id }, a.name))))) : null));
+    put(info, detailsList(it, { close: () => d.hide(), onFace: actions.face ? async (f) => { if (await actions.face(f)) drawInfo(x); } : null, onKinds: pub ? null : () => { actions.faceChanged?.(); drawInfo(x); } }));
   }
 
   // ---------------------------------------------------------------- moving and closing
@@ -126,6 +355,7 @@ export function openViewer({ items, index, more, actions = {}, pub = null }) {
   function close(fromDialog) {
     if (closed) return;
     closed = true;
+    setTimeout(() => onclose?.(), 0);
     removeEventListener('popstate', pop);
     if (!fromDialog) d.hide();
     if (history.state?.savphotosViewer) history.back();
@@ -139,6 +369,7 @@ export function openViewer({ items, index, more, actions = {}, pub = null }) {
     else if (e.key === 'Escape' && zoom > 1) { e.preventDefault(); e.stopPropagation(); resetZoom(); }
     // letters only with ⌥⇧ (Alt+Shift), never alone (read from the key: on a Mac ⌥ changes the character)
     else if (e.altKey && e.shiftKey && !e.metaKey && !e.ctrlKey && e.code === 'KeyI' && !pub) { e.preventDefault(); toggleInfo(); }
+    else if (e.altKey && e.shiftKey && !e.metaKey && !e.ctrlKey && e.code === 'KeyN' && tagFaces.length) { e.preventDefault(); toggleTags(); }
     else if (e.altKey && e.shiftKey && !e.metaKey && !e.ctrlKey && e.code === 'KeyF' && !pub && actions.star) bar.querySelector('sav-favourite-button')?.toggle?.();
     else if ((e.key === 'Delete' || e.key === 'Backspace') && actions.trash && !pub) { e.preventDefault(); const x = items[i]; actions.trash(x).then((ok) => ok && gone(x)).catch(fail); }
   });

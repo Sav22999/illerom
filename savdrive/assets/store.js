@@ -14,11 +14,13 @@ export const S = { user: null, csrf: '', config: {} };
 // once, starting at least 0.35 s apart, and never more than 100 in a minute. One number to change if it is too strict.
 const MAX = 2, GAP = 350, PER_MINUTE = 100;
 const queue = { hi: [], lo: [] }, starts = [];
-let running = 0, gap = GAP, lastStart = 0, pauseUntil = 0, timer = 0;
+let running = 0, gap = GAP, lastStart = 0, pauseUntil = 0, timer = 0, extra = 0;
+/** One more request at a time for each upload that went into an extra slot (as many as they are; PER_MINUTE and the pauses still hold) (../../assets/savoffice/slots.js): the file that takes long does not hold one of the MAX. */
+export const setExtraRequests = (n) => { extra = Math.max(0, n | 0); pump(); };
 function pump() {
   clearTimeout(timer);
   timer = 0;
-  while (running < MAX && (queue.hi.length || queue.lo.length)) {
+  while (running < MAX + extra && (queue.hi.length || queue.lo.length)) {
     const now = Date.now();
     while (starts.length && starts[0] < now - 60000) starts.shift();
     // the next request waits for: a pause asked by the hosting, the distance from the last one, the budget of the minute
@@ -129,7 +131,7 @@ async function sendThumbs() {
     if (!res.ok || !d.ok) throw new Error('thumbs');
     const c = await thumbStore();
     for (const w of part) {
-      if ((d.later || []).includes(w.id)) { setTimeout(() => wantThumb(w), 1500); continue; } // the server draws it in a moment
+      if ((d.later || []).includes(w.id)) { setTimeout(() => wantThumb(w), 1500); continue; } // the server draws it in a moment (at least one in each answer)
       const b64 = d.thumbs?.[w.id];
       if (!b64) { w.reject(Object.assign(new Error('thumb'), { code: 404 })); continue; }
       const blob = jpegOf(b64);
@@ -180,6 +182,11 @@ async function sendPubThumbs() {
 /** At sign-out: the small pictures kept in this browser go. */
 export const forgetThumbs = () => { memo.clear(); return globalThis.caches ? caches.delete(THUMBS).catch(() => {}) : Promise.resolve(); };
 
+// what this tab changes (a write that worked), told to the other tabs of SavDrive: Recent there draws itself again
+const tabs = 'BroadcastChannel' in self ? new BroadcastChannel('savdrive-changes') : null;
+/** fn(route) at each change made in another tab of SavDrive; returns how to stop listening. */
+export const onOtherTab = (fn) => { if (!tabs) return () => {}; const l = (e) => fn(e.data); tabs.addEventListener('message', l); return () => tabs.removeEventListener('message', l); };
+
 export async function api(r, body, query = {}) {
   const q = Object.entries(query).filter(([, v]) => v !== undefined && v !== null).map(([k, v]) => `&${k}=${encodeURIComponent(v)}`).join('');
   const headers = { 'X-Lang': getLang() };
@@ -194,12 +201,40 @@ export async function api(r, body, query = {}) {
   try { d = await res.json(); } catch { throw Object.assign(new Error('server'), { code: 'server' }); }
   if (!res.ok || (d.ok === false && d.error !== 'needs_signup')) throw Object.assign(new Error(d.error), { code: d.error || 'server', status: res.status, data: d });
   if (d.csrf) S.csrf = d.csrf;
+  if (body && !/^(auth|prefs|account)\./.test(r)) try { tabs?.postMessage(r); } catch { /* closed */ }
   return d;
 }
 
 /** The address of a file of the account: to download it, or (inline) to show it in the page. */
 export const fileUrl = (id, inline = false) => `api/?r=file.get&id=${encodeURIComponent(id)}${inline ? '&inline=1' : ''}`;
 /** The small picture of an image (made by the server the first time). */
+/** The cover of a video (a frame as a JPEG, ../../assets/savoffice/cover.js), kept by the server as its small picture. */
+export async function sendCover(id, blob) {
+  const res = await request(`api/?r=file.cover&id=${encodeURIComponent(id)}`, { method: 'POST', headers: { 'Content-Type': 'application/octet-stream', 'X-CSRF-Token': S.csrf }, body: blob, credentials: 'same-origin' }, { lo: true });
+  if (!res.ok) throw Object.assign(new Error('bad_thumb'), { code: 'bad_thumb' });
+}
+/**
+ * The small picture of a HEIC or TIFF the server could not make (it cannot read them): the file is read and decoded here
+ * (../../assets/savoffice/decode.js), one at a time; sent to the server when this account can change the file, so it is made
+ * once for every browser. An address for an <img>.
+ */
+const heicMade = new Map();
+let heicChain = Promise.resolve();
+export function heicThumb(x, send = false) {
+  if (heicMade.has(x.id)) return heicMade.get(x.id);
+  const p = (heicChain = heicChain.catch(() => {}).then(async () => {
+    const res = await request(fileUrl(x.id, true), { credentials: 'same-origin' }, { lo: true });
+    if (!res.ok) throw Object.assign(new Error('thumb'), { code: res.status });
+    const { decodeJpeg } = await import('../../assets/savoffice/decode.js');
+    const blob = await decodeJpeg(await res.blob(), x.mime, x.name, 480, 0.8);
+    if (send) await sendCover(x.id, blob).catch(() => {});
+    (await thumbStore())?.put(new URL(thumbUrl(x.id, x.updated), location.href).href, new Response(blob.slice(), { headers: { 'Content-Type': 'image/jpeg' } })).catch(() => {});
+    return URL.createObjectURL(blob);
+  }));
+  heicMade.set(x.id, p);
+  p.catch(() => heicMade.delete(x.id));
+  return p;
+}
 export const thumbUrl = (id, v = '') => `api/?r=file.thumb&id=${encodeURIComponent(id)}${v ? '&v=' + encodeURIComponent(v) : ''}`;
 /** A file shared with a link, or (id) a file inside a folder shared with a link; pubZip: that folder, or one inside it, as a ZIP. */
 export const pubUrl = (tok, inline = false, id = '') => `api/?r=pub.get&t=${encodeURIComponent(tok)}${id ? '&id=' + encodeURIComponent(id) : ''}${inline ? '&inline=1' : ''}`;
@@ -213,7 +248,7 @@ export async function upload(file, folder, { onProgress, signal, name, replace, 
   // replace: the id of the file it becomes the new content of; conflict: 'rename' keeps both when the name is taken
   // (otherwise a name already there answers name_taken, with the id of that file in e.data.existing); temp: the id of a
   // temporary link waiting for its files (assets/temp.js): the file becomes part of the link, not of the drive
-  const start = await api('upload.start', { name: name || file.name, size: file.size, mime: file.type, folder: folder || null, replace: replace || null, conflict: conflict || null, temp: temp || null });
+  const start = await api('upload.start', { name: name || file.name, size: file.size, mime: file.type, folder: folder || null, replace: replace || null, conflict: conflict || null, temp: temp || null, modified: file.lastModified || null }); // the date of the file on the device stays with it
   if (start.done) return start;
   const id = start.upload, size = start.chunk || S.config.chunk || 4194304;
   let offset = 0, tries = 0;

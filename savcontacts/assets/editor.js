@@ -2,12 +2,12 @@
  * Writing a contact: a large dialog (a sheet on phones). The name on top next to the photo, then every list with its own
  * rows (a label and a value, as many as needed), the birthday (the year can be left out), groups, notes.
  */
-import { ask, btn, dialog, h, iconBtn, select, toggle } from './ui.js';
+import { ask, btn, dialog, h, iconBtn, menuAt, select, toggle } from './ui.js';
 import { getLang, t } from './i18n.js';
 import { S, api } from './store.js';
-import { LABELS, avatar, fullName, labelText } from './people.js';
+import { LABELS, RELATIONS, avatar, fullName, labelText, relText } from './people.js';
 
-const blank = { prefix: '', first: '', middle: '', last: '', suffix: '', nickname: '', company: '', department: '', title: '', birthday: '', notes: '', emails: [], phones: [], addresses: [], urls: [], groups: [], favorite: false, photo: null };
+const blank = { prefix: '', first: '', middle: '', last: '', suffix: '', nickname: '', company: '', department: '', title: '', relation: '', me: false, birthday: '', notes: '', emails: [], phones: [], addresses: [], urls: [], groups: [], favorite: false, photo: null };
 
 /** An image as a square JPEG of 512 px at most (from its middle), as a data: URL. */
 async function shrink(file) {
@@ -26,6 +26,41 @@ async function shrink(file) {
   } finally { URL.revokeObjectURL(url); }
 }
 
+const D = '../savdrive/api/';
+const enc = encodeURIComponent;
+/**
+ * A face of a photo of SavPhotos as the picture of a contact: a square around the face (with room for hair and chin), from
+ * the small picture of the photo (always a JPEG the browser can read), as a data: URL like shrink() gives.
+ */
+async function faceShot(f) {
+  const img = await new Promise((res, rej) => { const i = new Image(); i.onload = () => res(i); i.onerror = () => rej(Object.assign(new Error(), { code: 'photo_type' })); i.src = `${D}?r=photos.thumb&id=${enc(f.id)}&v=${enc(f.v || '')}`; });
+  const W = img.naturalWidth, H = img.naturalHeight, [x, y, w, hh] = f.box;
+  const side = Math.min(W, H, Math.max(w * W, hh * H) * 2.1), cx = (x + w / 2) * W, cy = (y + hh / 2) * H - hh * H * 0.08;
+  const sx = Math.max(0, Math.min(W - side, cx - side / 2)), sy = Math.max(0, Math.min(H - side, cy - side / 2)), size = Math.min(512, Math.round(side));
+  const cv = document.createElement('canvas');
+  cv.width = cv.height = size;
+  cv.getContext('2d').drawImage(img, sx, sy, side, side, 0, 0, size, size);
+  return cv.toDataURL('image/jpeg', 0.88);
+}
+
+/** The faces of the person of SavPhotos linked to this contact (one per photo, the best first): pick one; resolves with its picture or null. */
+function pickFace(faces, name) {
+  return new Promise((res) => {
+    let out = null;
+    const grid = h('div.fpgrid', faces.map((f) => {
+      const b = h('button.fptile', { type: 'button', title: f.name }, h('img', { src: `${D}?r=photos.face.crop&id=${f.face}`, alt: '', loading: 'lazy' }));
+      b.querySelector('img').addEventListener('error', () => b.remove());
+      b.addEventListener('click', async () => {
+        if (grid.classList.contains('busy')) return;
+        grid.classList.add('busy'); b.classList.add('on');
+        try { out = await faceShot(f); d.hide(); } catch { grid.classList.remove('busy'); b.classList.remove('on'); }
+      });
+      return b;
+    }));
+    const d = dialog({ title: t('from_savphotos_t', { name }), width: '34rem', body: [h('p.muted.small', t('from_savphotos_h')), grid], actions: [{ label: t('cancel') }], onclose: () => res(out) });
+  });
+}
+
 /** Opens the editor; resolves with the contact saved, or null. o: {groups, favorite} for a new one. */
 export function openEditor(c0, o = {}) {
   return new Promise((done) => {
@@ -41,17 +76,41 @@ export function openEditor(c0, o = {}) {
       const a = avatar({ ...c, photo: photo === '' ? null : c.photo, first: c.first || '', last: c.last || '' }, 84);
       if (photo) a.setAttribute('image', photo);
       a.setAttribute('title', t('change_photo'));
-      a.addEventListener('click', () => file.click());
-      const cam = iconBtn('camera', t('change_photo'), () => file.click(), { class: 'edcam', appearance: 'solid', variant: 'neutral' });
+      a.addEventListener('click', choose);
+      const cam = iconBtn('camera', t('change_photo'), (b, e) => choose(e), { class: 'edcam', appearance: 'solid', variant: 'neutral' });
       const del = (photo || (c.photo && photo !== '')) ? iconBtn('x', t('remove_photo'), () => { photo = ''; paintPic(); }, { class: 'edcam', style: 'right:auto;left:-.3rem' }) : null;
       pic.replaceChildren(a, cam, del || '', file);
     };
+    // linked to a person of SavPhotos: the picture can also be one of their faces there (asked once, when the editor opens)
+    let faces = [];
+    if (c.id) fetch(`${D}?r=photos.contact&contact=${enc(c.id)}&faces=1&limit=60`, { cache: 'no-store', credentials: 'same-origin' }).then((r) => (r.ok ? r.json() : null)).then((d) => { faces = d?.faces || []; }).catch(() => {});
+    const fromPhotos = async () => { const p = await pickFace(faces, fullName(c) || t('this_contact')); if (p) { photo = p; paintPic(); } };
+    function choose(e) {
+      if (!faces.length) return file.click();
+      const r = (e?.currentTarget || e?.target)?.getBoundingClientRect?.() || { left: innerWidth / 2, bottom: innerHeight / 2 };
+      menuAt(r.left, r.bottom + 4, [['upload', t('upload_photo'), () => file.click()], ['images', t('from_savphotos'), fromPhotos]], { label: t('change_photo') });
+    }
     file.addEventListener('change', async () => { const f = file.files?.[0]; file.value = ''; if (!f) return; try { photo = await shrink(f); paintPic(); } catch (e) { err(e); } });
-    const moreName = !!(c.prefix || c.middle || c.suffix || c.nickname);
-    const extra = h('div.grid2', { hidden: !moreName }, inp('prefix', t('prefix'), { max: 40 }), inp('middle', t('middle')), inp('suffix', t('suffix'), { max: 40 }), inp('nickname', t('nickname')));
+    const moreName = !!(c.prefix || c.middle || c.suffix);
+    const extra = h('div.grid3', { hidden: !moreName }, inp('prefix', t('prefix'), { max: 40 }), inp('middle', t('middle')), inp('suffix', t('suffix'), { max: 40 }));
+    // the name people use ("Sav" for Saverio): always in sight, next to who the person is to you
+    const nick = inp('nickname', t('nickname'), { attrs: { placeholder: t('nickname_hint') } });
+    const relBox = h('div.edrel');
+    const drawRel = () => {
+      const opts = [['', t('rel_none')], ...RELATIONS.map((r) => [r, relText(r)])];
+      if (c.relation && !RELATIONS.includes(c.relation)) opts.push([c.relation, c.relation]);
+      relBox.hidden = !!c.me;
+      relBox.replaceChildren(select(t('relation'), [...opts, ['*', t('rel_custom')]], c.relation || '', async (v) => {
+        if (v !== '*') { c.relation = v; return; }
+        const w = await ask(t('rel_ask'), t('relation'), RELATIONS.includes(c.relation) ? '' : c.relation || '', t('ok'));
+        if (w && w.trim()) c.relation = w.trim().slice(0, 60);
+        drawRel();
+      }));
+    };
+    drawRel();
     const moreBtn = btn(t('more_name'), { size: 'sm', appearance: 'ghost', icon: 'chevron-down', class: 'edmore', hidden: moreName, onclick: () => { extra.hidden = false; moreBtn.hidden = true; } });
     const first = inp('first', t('first'), { attrs: { autofocus: true, autocomplete: 'off' } });
-    const top = h('div.edtop', pic, h('div.edname', h('div.grid2', first, inp('last', t('last'))), moreBtn));
+    const top = h('div.edtop', pic, h('div.edname', h('div.grid2', first, inp('last', t('last'))), h('div.grid2', nick, relBox), moreBtn));
 
     // ---- lists: [label] [value] [×]
     const labelSel = (kind, x) => {
@@ -104,10 +163,13 @@ export function openEditor(c0, o = {}) {
     const notes = h('sav-textarea', { label: t('notes'), value: c.notes || '', size: 'sm', rows: 3, maxlength: 5000, resize: 'auto' });
     notes.addEventListener('input', () => { c.notes = notes.value; });
     const fav = toggle(t('favorite'), c.favorite, (v) => { c.favorite = v; });
+    // "this is me": the card of the owner of the account (one at most; no relationship with oneself)
+    const me = toggle(t('this_is_me'), !!c.me, (v) => { c.me = v; drawRel(); });
+    const meBox = h('div.edme', me, h('small.muted', t('this_is_me_t')));
 
     const body = h('div.ed', top, extra,
       h('div.grid3', inp('company', t('company'), { max: 160 }), inp('title', t('job'), { max: 160 }), inp('department', t('department'), { max: 160 })),
-      listSec('emails', 'mail'), listSec('phones', 'phone'), listSec('addresses', 'map-pin'), listSec('urls', 'globe'), bday, groups, notes, fav);
+      listSec('emails', 'mail'), listSec('phones', 'phone'), listSec('addresses', 'map-pin'), listSec('urls', 'globe'), bday, groups, notes, fav, meBox);
     body.addEventListener('keydown', (e) => e.stopPropagation());
     paintPic();
 
@@ -117,6 +179,7 @@ export function openEditor(c0, o = {}) {
       let birthday = '';
       if (bd.d && bd.m) birthday = bd.y && bd.y.length === 4 ? `${bd.y}-${bd.m.padStart(2, '0')}-${bd.d.padStart(2, '0')}` : `--${bd.m.padStart(2, '0')}-${bd.d.padStart(2, '0')}`;
       const payload = { id: c0?.id, ...Object.fromEntries(['prefix', 'first', 'middle', 'last', 'suffix', 'nickname', 'company', 'department', 'title', 'notes'].map((k) => [k, (c[k] || '').trim()])),
+        relation: c.me ? '' : c.relation || '', me: !!c.me,
         birthday, favorite: c.favorite, groups: c.groups,
         emails: c.emails.filter((x) => x.value.trim()), phones: c.phones.filter((x) => x.value.trim()), urls: c.urls.filter((x) => x.value.trim()),
         addresses: c.addresses.filter((a) => [a.street, a.city, a.region, a.code, a.country].some((v) => (v || '').trim())) };

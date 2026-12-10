@@ -6,7 +6,10 @@
 import { qr } from './qr.js';
 import { ask, btn, renameDialog, bytes, confirm, copyText, ctxAt, dialog, drop, empty, errText, face, fail, h, icon, iconBtn, item, menuAt, mobile, primary, put, segmented, select, toast } from './ui.js';
 import { getLang, has, t, when } from './i18n.js';
-import { S, api, fileUrl, lazyImg, thumbFor, thumbUrl, upload } from './store.js';
+import { S, api, fileUrl, heicThumb, lazyImg, sendCover, setExtraRequests, thumbFor, thumbUrl, upload, onOtherTab } from './store.js';
+import { videoCover } from '../../assets/savoffice/cover.js';
+import { canDecode, decodeJpeg } from '../../assets/savoffice/decode.js';
+import { slots } from '../../assets/savoffice/slots.js';
 import { brand, commands, credit, go, prefs, setPrefs, userMenu } from './account.js';
 import { APPS, KINDS, NAMES, appOf, blankFile, openInApp } from './office.js';
 import { APP_PREVIEW, OFFICE_PREVIEW, contentView, isArchive, lazyApp, lazyFill } from './preview.js';
@@ -94,8 +97,20 @@ function timing() {
   if (secs > 3 && sent > 0 && total > sent) parts.push(t('up_left', { t: duration(((total - sent) / sent) * secs) }));
   return parts.join(' · ');
 }
-setInterval(() => { if (panel && queue.some((q) => q.state === 'run')) panel.querySelector('.utime')?.replaceChildren(timing()); }, 1000);
+/** SavOffice for Mac, Windows and Linux: the uploads going on, for its icon in the menu bar or tray (nothing on the site). */
+let told = false;
+function tellDesktop() {
+  const d = window.SavOfficeDesktop;
+  if (!d?.uploads) return;
+  const live = queue.filter((q) => q.state === 'run' || q.state === 'wait');
+  if (!live.length) { if (told) d.uploads(null); told = false; return; }
+  const all = queue.filter((q) => q.state !== 'error');
+  d.uploads({ left: live.length, n: all.length, size: all.reduce((n, q) => n + q.size, 0), sent: all.reduce((n, q) => n + (q.state === 'done' ? q.size : q.state === 'run' ? q.sent : 0), 0) });
+  told = true;
+}
+setInterval(() => { if (panel && queue.some((q) => q.state === 'run')) panel.querySelector('.utime')?.replaceChildren(timing()); tellDesktop(); }, 1000);
 function drawPanel() {
+  tellDesktop();
   if (!queue.length) { panel?.remove(); panel = null; batchStart = 0; return; }
   if (!panel) { panel = h('sav-card.upanel', { appearance: 'elevated' }); document.body.append(panel); }
   const done = queue.filter((q) => q.state === 'done').length, active = queue.some((q) => q.state === 'wait' || q.state === 'run');
@@ -125,40 +140,46 @@ function enqueue(items) {
   if (!items.length) return;
   for (const x of items) queue.push({ ...x, name: x.name || x.file.name, size: x.file.size, sent: 0, state: 'wait', abort: new AbortController() });
   drawPanel();
-  run();
+  if (pool && !pool.over) pool.poke(); else run();
 }
-const UP_PARALLEL = 2; // how many files travel at the same time (like SavPhotos)
+const UP_PARALLEL = 2; // how many files travel at the same time (like SavPhotos); one that takes long goes on in an extra slot (../../assets/savoffice/slots.js)
+let pool = null;
 async function run() {
   if (running) return;
   running = true;
-  // each worker takes the next file still waiting; the state is set to 'run' before any await, so two workers never take the same one
-  const worker = async () => {
-    for (let q; (q = queue.find((x) => x.state === 'wait'));) {
-      q.state = 'run';
-      drawPanel();
-      let last = 0;
-      try {
-        const opts = { name: q.name, signal: q.abort.signal, onProgress: (n) => { q.sent = n; if (Date.now() - last > 150) { last = Date.now(); drawPanel(); } } };
-        let r;
-        // q.send: another way to send it (the Vault encrypts it first, vault.js)
-        try { r = await (q.send || upload)(q.file, q.folder, opts); } catch (e) {
-          if (e.code !== 'name_taken') throw e;
-          const what = await askConflict(q.name);
-          if (what === 'skip') { q.state = 'error'; q.error = t('conflict_skipped'); drawPanel(); continue; }
-          r = await upload(q.file, q.folder, what === 'replace' ? { ...opts, replace: e.data.existing } : { ...opts, conflict: 'rename' });
-        }
-        q.state = 'done';
-        q.item = r.item;
-        if (r.used !== undefined) setSpace(r.used, r.quota, r.parts);
-      } catch (e) {
-        if (q.state !== 'error') { q.state = 'error'; q.error = e.code === 'quota' ? t('err_quota_file', { free: bytes(Math.max(0, (e.data?.quota || 0) - (e.data?.used || 0))) }) : errText(e); }
+  // the next file still waiting; its state is set to 'run' before any await, so two slots never take the same one
+  const take = () => { const q = queue.find((x) => x.state === 'wait'); if (q) q.state = 'run'; return q || null; };
+  const send = async (q) => {
+    drawPanel();
+    let last = 0;
+    try {
+      const opts = { name: q.name, signal: q.abort.signal, onProgress: (n) => { q.sent = n; if (Date.now() - last > 150) { last = Date.now(); drawPanel(); } } };
+      let r;
+      // a video: its cover drawn meanwhile from the file on this device (nothing travels for it), sent once it has arrived
+      // the small picture of what the server cannot read, made here from the file: a frame of a video, a HEIC, a TIFF
+      const qk = kindOf({ name: q.name || q.file.name, mime: q.file.type }).k;
+      const qn = q.name || q.file.name;
+      const cover = q.send ? null : qk === 'video' ? videoCover(q.file) : canDecode(q.file.type, qn) ? decodeJpeg(q.file, q.file.type, qn, 480, 0.8).catch(() => null) : null;
+      // q.send: another way to send it (the Vault encrypts it first, vault.js)
+      try { r = await (q.send || upload)(q.file, q.folder, opts); } catch (e) {
+        if (e.code !== 'name_taken') throw e;
+        const what = await askConflict(q.name);
+        if (what === 'skip') { q.state = 'error'; q.error = t('conflict_skipped'); drawPanel(); return; }
+        r = await upload(q.file, q.folder, what === 'replace' ? { ...opts, replace: e.data.existing } : { ...opts, conflict: 'rename' });
       }
-      drawPanel();
-      // the file appears in the folder at once (from the answer of the upload, no other request); the whole list once at the end
-      if (q.state === 'done') (q.after || afterUpload)?.(q);
+      q.state = 'done';
+      q.item = r.item;
+      if (cover && r.item?.id) await Promise.race([cover.then((b) => (b ? sendCover(r.item.id, b) : null)).catch(() => {}), new Promise((ok) => setTimeout(ok, 4000))]);
+      if (r.used !== undefined) setSpace(r.used, r.quota, r.parts, r.sub);
+    } catch (e) {
+      if (q.state !== 'error') { q.state = 'error'; q.error = e.code === 'quota' ? t('err_quota_file', { free: bytes(Math.max(0, (e.data?.quota || 0) - (e.data?.used || 0))) }) : errText(e); }
     }
+    drawPanel();
+    // the file appears in the folder at once (from the answer of the upload, no other request); the whole list once at the end
+    if (q.state === 'done') (q.after || afterUpload)?.(q);
   };
-  await Promise.all(Array.from({ length: UP_PARALLEL }, worker));
+  pool = slots({ take, work: send, normal: UP_PARALLEL, onExtra: setExtraRequests, progress: (q) => [q.sent, q.size] });
+  await pool.done;
   running = false;
   afterUpload?.(null);
   sameForAll = null;
@@ -215,15 +236,24 @@ const pick = (o = {}) => new Promise((res) => {
 
 let spaceBox = null;
 /** The space of the whole of SavOffice (one for each person): the bar, and what each app keeps, largest first. */
-export const spaceParts = (parts) => Object.entries(parts || {}).filter(([, b]) => b > 0).sort((a, b) => b[1] - a[1])
-  .map(([app, b]) => h('li', h('img', { src: `../${app}/icons/favicon.svg`, alt: '', width: 16, height: 16 }), h('span', NAMES[app] || (app === 'savdrive' ? 'SavDrive' : app)), h('b', bytes(b))));
+// sub: the apps that keep their files in SavDrive (SavPhotos, SavPdfs), shown under it: their bytes are already in SavDrive's
+const APP_NAMES = { savdrive: 'SavDrive', savphotos: 'SavPhotos', savpdfs: 'SavPdfs' };
+const partRow = (app, b, cls = 'li') => h(cls, h('img', { src: `../${app}/icons/favicon.svg`, alt: '', width: 16, height: 16 }), h('span', NAMES[app] || APP_NAMES[app] || app), h('b', bytes(b)));
+export const spaceParts = (parts, sub) => Object.entries(parts || {}).filter(([, b]) => b > 0).sort((a, b) => b[1] - a[1]).flatMap(([app, b]) => {
+  const inner = app === 'savdrive' ? Object.entries(sub || {}).filter(([, x]) => x > 0).sort((x, y) => y[1] - x[1]) : [];
+  return [partRow(app, b), ...inner.map(([a, x]) => { const li = partRow(a, x, 'li.qsub'); li.title = t('space_in_drive', { app: APP_NAMES[a] || a }); return li; })];
+});
 export const unlimited = (quota) => quota >= 1e18; // the server sends the largest number it has
-function setSpace(used, quota, parts) {
-  if (S.user) { S.user.used = used; S.user.quota = quota; if (parts) S.user.parts = parts; }
+/** 'full', 'low' (5% left, at least 50 MB) or '': the rule of every app (../../assets/savoffice/savoffice.js) */
+const spaceLow = (used, quota) => window.SavOffice?.spaceLevel?.(used, quota) ?? (unlimited(quota) || !quota ? '' : used >= quota ? 'full' : quota - used <= Math.max(quota * 0.05, 52428800) ? 'low' : '');
+function setSpace(used, quota, parts, sub) {
+  if (S.user) { S.user.used = used; S.user.quota = quota; if (parts) S.user.parts = parts; if (sub) S.user.sub = sub; }
+  // the note of every app when little is left (../../assets/savoffice/savoffice.js): told at once after an upload
+  dispatchEvent(new CustomEvent('savoffice-space', { detail: { used, quota } }));
   if (!spaceBox) return;
-  const pc = unlimited(quota) ? 0 : quota ? Math.min(100, (used / quota) * 100) : 0, list = spaceParts(parts || S.user?.parts);
-  put(spaceBox, h('div.qhead', icon('hard-drive'), h('b', t('space'))), unlimited(quota) ? null : h('sav-progress-bar', { value: Math.max(pc, used ? 1 : 0), max: 100, variant: pc > 95 ? 'danger' : pc > 85 ? 'warning' : 'primary', 'aria-label': t('space') }),
-    h('small', unlimited(quota) ? t('space_used_unl', { used: bytes(used) }) + ' · ' + t('unlimited').toLowerCase() : t('space_used', { used: bytes(used), quota: bytes(quota) })), pc > 85 ? h('small.qwarn', t(pc >= 100 ? 'space_full' : 'space_low')) : null,
+  const pc = unlimited(quota) ? 0 : quota ? Math.min(100, (used / quota) * 100) : 0, list = spaceParts(parts || S.user?.parts, sub || S.user?.sub);
+  put(spaceBox, h('div.qhead', icon('hard-drive'), h('b', t('space'))), unlimited(quota) ? null : h('sav-progress-bar', { value: Math.max(pc, used ? 1 : 0), max: 100, variant: spaceLow(used, quota) === 'full' ? 'danger' : spaceLow(used, quota) ? 'warning' : 'primary', 'aria-label': t('space') }),
+    h('small', unlimited(quota) ? t('space_used_unl', { used: bytes(used) }) + ' · ' + t('unlimited').toLowerCase() : t('space_used', { used: bytes(used), quota: bytes(quota) })), spaceLow(used, quota) ? h('small.qwarn', t(spaceLow(used, quota) === 'full' ? 'space_full' : 'space_low')) : null,
     list.length > 1 || (list.length === 1 && !Object.keys(parts || S.user?.parts || {}).includes('savdrive')) ? h('ul.qparts', { 'aria-label': t('space_apps') }, list) : null);
 }
 
@@ -231,8 +261,8 @@ function setSpace(used, quota, parts) {
 
 const VIEWS = { withme: ['users', 'withme'], recent: ['clock', 'recent'], starred: ['star', 'starred'], shared: ['link', 'shared'], temp: ['timer', 'temp'], trash: ['trash-2', 'trash'] };
 /** The levels on something of somebody else (lib/access.php), from the weakest; the owner can do everything. */
-export const ROLES = ['view', 'read', 'comment', 'write', 'move', 'delete'];
-const LV = { view: 1, read: 2, comment: 3, write: 4, move: 5, delete: 6, owner: 9 };
+export const ROLES = ['view', 'read', 'comment', 'add', 'write', 'move', 'delete'];
+const LV = { view: 1, read: 2, comment: 3, add: 4, write: 5, move: 6, delete: 7, owner: 9 };
 const can = (x, need) => (LV[x?.role || 'owner'] || 0) >= LV[need];
 /** What was copied or cut in the drive, to be pasted in another folder: {ids, names, cut}. Kept while the tab lives. */
 const CLIP = 'savdrive-clip';
@@ -291,8 +321,9 @@ export async function home(root, a, b, c) {
 
   // --- side menu
   // the folder new things go into: the open one when this person can write there, otherwise their own My drive
-  const here = () => (where === 'root' || where === 'search' || VIEWS[where] ? null : can(data, 'write') ? where : null);
-  const writable = () => where === 'root' || (!VIEWS[where] && where !== 'search' && can(data, 'write'));
+  // where uploads and new folders go: also a folder shared with "Add only" (the server gives a name already there "(2)")
+  const here = () => (where === 'root' || where === 'search' || VIEWS[where] ? null : can(data, 'add') ? where : null);
+  const writable = () => where === 'root' || (!VIEWS[where] && where !== 'search' && can(data, 'add'));
   const newMenu = () => {
     const trig = primary(t('new'), { icon: 'plus', size: 'lg', block: true, slot: 'trigger', class: 'newb' });
     const d = h('sav-dropdown.newd', { placement: 'bottom-start', 'sheet-on-mobile': true, label: t('new') }, trig,
@@ -324,7 +355,7 @@ export async function home(root, a, b, c) {
   }) : null;
   const bcurrent = (v) => bnav?.setCurrent(v);
   spaceBox = h('div.quota');
-  setSpace(S.user.used || 0, S.user.quota || 0, S.user.parts);
+  setSpace(S.user.used || 0, S.user.quota || 0, S.user.parts, S.user.sub);
   // things dragged onto "My drive" move there
   const rootItem = nav.querySelector('sav-menu-item[value="root"]');
   dropTarget(rootItem, () => null);
@@ -493,7 +524,7 @@ export async function home(root, a, b, c) {
     const place = e.target.closest('sav-menu-item[value]');
     if (place && nav.contains(place)) {
       const v = place.getAttribute('value'), to = v === 'root' ? '#/' : '#/' + v;
-      const emptyIt = async () => { if (!(await confirm(t('empty_trash'), t('empty_trash_t'), t('empty_trash')))) return; const r = await api('trash.empty', {}); setSpace(r.used, r.quota, r.parts); if (where === 'trash') load('', true); };
+      const emptyIt = async () => { if (!(await confirm(t('empty_trash'), t('empty_trash_t'), t('empty_trash')))) return; const r = await api('trash.empty', {}); setSpace(r.used, r.quota, r.parts, r.sub); if (where === 'trash') load('', true); };
       const items = [['folder-open', t('open'), () => go(to)]];
       if (v === 'root') items.push('-', ...upHere(null));
       if (v === 'trash') items.push('-', ['trash-2', t('empty_trash'), emptyIt, { danger: true }]);
@@ -545,7 +576,7 @@ export async function home(root, a, b, c) {
       else data = await api('drive.list', undefined, qq ? { q: qq } : { in: where === 'search' || office ? 'root' : where });
       data.q = qq;
       if (!alive) return;
-      if (typeof data.office !== 'string') setSpace(data.used, data.quota, data.parts);
+      if (typeof data.office !== 'string') setSpace(data.used, data.quota, data.parts, data.sub);
       // inside somebody else's folder the place is "Shared with me"
       if (!VIEWS[where] && where !== 'search') { nav.querySelectorAll('sav-menu-item').forEach((m) => m.toggleAttribute('current', m.getAttribute('value') === (data.sharedRoot ? 'withme' : 'root'))); bcurrent(data.sharedRoot ? 'more' : 'root'); }
       for (const id of [...sel]) if (!data.items.some((x) => x.id === id)) sel.delete(id);
@@ -623,7 +654,7 @@ export async function home(root, a, b, c) {
     if (view() === 'list') {
       const rest = [...items.filter((x) => !x.special), ...hits];
       put(body, note, !VIEWS[where] && !office && !data.q && !data.path?.length ? officeRow() : null, apps.length ? appsFold(h('div.dlist', { role: 'list' }, apps.map(row))) : null,
-        rest.length ? h('div.dlist', { role: 'list' }, h('div.lhead', h('span'), h('span', t('name')), h('span.lc-m', t(where === 'trash' ? 'trashed' : 'modified')), h('span.lc-s', t('size')), h('span')), rest.map(row)) : null);
+        rest.length ? h('div.dlist', { role: 'list' }, h('div.lhead', h('span'), h('span', t('name')), h('span.lc-m', t(where === 'trash' ? 'trashed' : where === 'recent' ? 'r_last' : 'modified')), h('span.lc-s', t('size')), h('span')), rest.map(row)) : null);
     } else {
       put(body, note, !VIEWS[where] && !office && !data.q && !data.path?.length ? officeRow() : null,
         apps.length ? appsFold(h('div.dgrid.fgrid', { role: 'list' }, apps.map(card))) : null,
@@ -697,7 +728,12 @@ export async function home(root, a, b, c) {
     const x = await getInfo(one.id, one.updated), img = x.image || {}, isFolder = x.kind === 'folder';
     const k = kindOf(x), app = x.app || appOf(x.name), e = ext(x.name);
     const place = [h('a', { href: x.mine ? '#/' : '#/withme' }, x.mine ? t('my_drive') : t('withme')), ...(x.path || []).flatMap((p) => [' › ', h('a', { href: '#/f/' + p.id }, p.name)])];
-    const map = img.lat !== undefined ? h('span', `${img.lat}, ${img.lon} · `, h('a', { href: `https://www.openstreetmap.org/?mlat=${img.lat}&mlon=${img.lon}#map=15/${img.lat}/${img.lon}`, target: '_blank', rel: 'noopener' }, t('info_map'))) : null;
+    // the place: its name (found on the server, without other sites) and the map of SavPhotos (drawn by SavOffice itself)
+    const num = (v, d) => Number(v).toLocaleString(getLang(), { maximumFractionDigits: d });
+    const placeName = [img.place, img.region, img.countryName ? img.countryName[getLang() === 'it' ? 1 : 0] : img.country].filter(Boolean).filter((v, i, a) => a.indexOf(v) === i).join(', ');
+    const map = img.lat !== undefined ? h('span.iplace', placeName ? h('span', placeName) : null, h('small', `${num(img.lat, 5)}, ${num(img.lon, 5)}` + (img.alt !== undefined ? ` · ${num(img.alt, 0)} m` : '')), h('a', { href: `../savphotos/#/places/${img.lat},${img.lon}` }, t('info_map'))) : null;
+    const expo = [img.f ? `ƒ/${num(img.f, 1)}` : '', img.exposure ? `${img.exposure} s` : '', img.iso ? `ISO ${img.iso}` : '', img.focal ? `${num(img.focal, 1)} mm` : ''].filter(Boolean).join(' · ');
+    const exifable = !isFolder && (/^image\//.test(x.mime || '') || /\.(dng|cr2|cr3|crw|nef|nrw|arw|srf|sr2|raf|orf|rw2|rwl|pef|srw|3fr|iiq|x3f|erf|kdc|mrw|raw|mp4|mov|m4v)$/i.test(x.name));
     return [h('div.ihead', h('span.iic', isFolder ? h('span.fic', { style: `--fc:${k.c}` }, icon('folder')) : icon(k.ic)), h('h3', { title: x.name }, x.name), close),
       isFolder ? null : h('div.ithumb', thumb(x, true)),
       h('dl.irows',
@@ -709,7 +745,7 @@ export async function home(root, a, b, c) {
         row(t('modified'), dt(x.updated)),
         isFolder ? row(t('info_inner'), x.innerUpdated ? dt(x.innerUpdated) : t('folder_empty')) : null,
         x.opened ? row(t('info_opened'), dt(x.opened)) : null,
-        row(t('info_author'), x.author),
+        row(t('info_author'), x.linkBy != null ? t(x.linkBy ? 'by_link_name' : 'by_link', { name: x.linkBy }) : x.author),
         x.mine ? null : row(t('info_owner'), x.ownerName),
         x.mine || !x.role ? null : row(t('level'), t('lv_' + x.role)),
         x.mine && x.people ? row(t('info_shared'), x.people === 1 ? t('shared_1') : t('shared_n', { n: x.people })) : null,
@@ -718,8 +754,30 @@ export async function home(root, a, b, c) {
         img.width ? row(t('info_dims'), `${img.width} × ${img.height} px`) : null,
         img.taken ? row(t('info_taken'), new Date(img.taken.replace(' ', 'T')).toLocaleString(getLang(), { dateStyle: 'medium', timeStyle: 'short' })) : null,
         img.camera ? row(t('info_camera'), img.camera) : null,
-        map ? row(t('info_where'), map) : null),
-      h('div.prow.wrap.iact', x.mine ? btn(t(x.people || x.peopleUp ? 'people_manage' : 'people'), { size: 'sm', icon: 'users', onclick: () => peopleDialog(x) }) : null, can(x, 'read') ? btn(t('comments'), { size: 'sm', icon: 'message-circle', onclick: () => commentsDialog(x) }) : null)];
+        img.lens ? row(t('info_lens'), img.lens) : null,
+        expo ? row(t('info_exposure'), expo + (img.flash ? ' · ' + t('info_flash') : '')) : null,
+        map ? row(t('info_where'), map) : null,
+        img.artist || img.copyright ? row(t('info_artist'), [img.artist, img.copyright].filter(Boolean).join(' · ')) : null,
+        x.modifiedOnDevice ? row(t('info_device'), dt(x.modifiedOnDevice)) : null),
+      h('div.prow.wrap.iact', exifable && can(x, 'read') ? btn(t('info_all'), { size: 'sm', icon: 'list', onclick: () => exifDialog(x) }) : null, x.mine ? btn(t(x.people || x.peopleUp ? 'people_manage' : 'people'), { size: 'sm', icon: 'users', onclick: () => peopleDialog(x) }) : null, can(x, 'read') ? btn(t('comments'), { size: 'sm', icon: 'message-circle', onclick: () => commentsDialog(x) }) : null)];
+  }
+
+  /** Every field written in the file (node.exif): the camera, the date, the place, the author… by section, with a search. */
+  async function exifDialog(x) {
+    const body = h('div.alld', h('sav-skeleton', { style: 'height:10rem' }));
+    dialog({ title: t('info_all'), width: '40rem', body, actions: [{ label: t('close') }] });
+    let rows = [];
+    try { rows = (await api('node.exif', undefined, { id: x.id })).rows; } catch (e) { put(body, h('p.muted', errText(e))); return; }
+    if (!rows.length) { put(body, h('p.muted', t('info_none'))); return; }
+    const find = h('sav-input', { type: 'search', size: 'sm', clearable: true, placeholder: t('info_search'), 'aria-label': t('info_search') }, icon('search', { slot: 'prefix' })), list = h('div.alist');
+    const draw = () => {
+      const q = String(find.value || '').trim().toLowerCase(), secs = new Map();
+      for (const [sec, k, v] of rows) if (!q || k.toLowerCase().includes(q) || v.toLowerCase().includes(q)) { if (!secs.has(sec)) secs.set(sec, []); secs.get(sec).push([k, v]); }
+      put(list, [...secs].map(([sec, l]) => h('section', h('h4', sec), h('dl', l.map(([k, v]) => h('div', h('dt', k), h('dd', v)))))));
+    };
+    find.addEventListener('input', draw);
+    put(body, find, list);
+    draw();
   }
 
   function sorted(list) {
@@ -744,7 +802,16 @@ export async function home(root, a, b, c) {
   const meta = (x) => {
     if (where === 'trash') return t('trashed_when', { when: when(x.trashed) });
     if (x.kind === 'folder') return x.count ? `${t(x.count === 1 ? 'n_items_1' : 'n_items', { n: x.count })} · ${bytes(x.size)}` : t('folder_empty');
+    if (where === 'recent') return `${bytes(x.size)} · ${recentWhy(x)}`;
     return `${bytes(x.size)} · ${when(x.updated)}`;
+  };
+  /** In Recent: why a file is there, the latest of opened, changed, added (made or uploaded) */
+  const recentWhy = (x) => {
+    const o = x.opened || '', u = x.updated || '';
+    if (o && o >= u) return t('r_opened', { when: when(o) });
+    // made and never changed since (within a minute: an upload writes it in pieces)
+    if (x.created && Math.abs(Date.parse(u) - Date.parse(x.created)) < 60000) return t('r_added', { when: when(x.created) });
+    return t('r_modified', { when: when(u) });
   };
   const where2 = (x) => x.office && data.q ? h('small.inf', appIcon(x.office.app, 12), NAMES[x.office.app] || x.office.app) : where === 'withme' && x.owner ? h('small.inf', icon('user'), x.owner) : (data.q || ['starred', 'recent', 'shared'].includes(where)) ? h('small.inf', icon('folder'), x.parent?.name || t('my_drive')) : null;
   /** The mark of what is shared: the people of the owner, or the level of this person on something of somebody else. */
@@ -793,7 +860,10 @@ export async function home(root, a, b, c) {
     // what an app keeps: its small picture comes from the app (its session in this browser)
     if (big && x.office && x.kind === 'file' && APP_PREVIEW.includes(x.office.app) && previewOn('office')) return h('span.tic.cwrap', lazyApp(h('span.tic.cprev', plainIcon()), x), h('span.appbadge', appIcon(x.office.app, 22)));
     if (big && can(x, 'read') && !x.trashed) {
-      if (k.k === 'image' && x.size < 40e6 && previewOn('images')) return h('span.tic.img', lazyImg(h('img', { alt: '', decoding: 'async' }), () => thumbFor(x.id, x.updated), (im) => im.parentElement?.replaceWith(plainIcon())));
+      // (a HEIC or TIFF without one: made here from the file, see heicThumb)
+      if (k.k === 'image' && x.size < 40e6 && previewOn('images')) return h('span.tic.img', lazyImg(h('img', { alt: '', decoding: 'async' }), () => thumbFor(x.id, x.updated).catch((err) => (canDecode(x.mime, x.name) ? heicThumb(x, can(x, 'write')) : Promise.reject(err))), (im) => im.parentElement?.replaceWith(plainIcon())));
+      // a video: its cover (a frame, made at its upload or the first time it is opened), never the video itself; none: its icon
+      if (k.k === 'video' && previewOn('images')) return h('span.tic.img.vcov', lazyImg(h('img', { alt: '', decoding: 'async' }), () => thumbFor(x.id, x.updated), (im) => im.parentElement?.replaceWith(plainIcon())), h('span.vplay', { 'aria-hidden': 'true' }, icon('play')));
       if ((k.k === 'text' && x.size < 20e6 && previewOn('texts')) || (OFFICE_PREVIEW.includes(e) && previewOn('office')) || (isArchive(x.name) && e !== '7z' && previewOn('archives'))) return h('span.tic.cwrap', lazyFill(h('span.tic.cprev', plainIcon()), x), app ? h('span.appbadge', appIcon(app, 22)) : null);
     }
     return plainIcon();
@@ -858,8 +928,8 @@ export async function home(root, a, b, c) {
   const card = (x) => wire(h('div.dcard' + (x.kind === 'folder' ? '.isfo' : ''), check(x), x.kind === 'folder'
     ? [h('div.dthumb.fthumb', { style: `--fc:${kindOf(x).c}` }, thumb(x, true), cardMarks(x)), h('div.dinfo', h('div.dname', h('b', { title: x.name }, x.name), h('small', meta(x)), where2(x), tag(x)), starBtn(x), more(x))]
     : [h('div.dthumb', thumb(x, true), cardMarks(x)), h('div.dinfo', h('div.dname', h('b', { title: x.name }, x.name), h('small', meta(x)), where2(x), tag(x)), starBtn(x), more(x))]), x);
-  const row = (x) => wire(h('div.drow', check(x) || h('span', { 'aria-hidden': 'true' }), h('div.rname', /* an empty first cell keeps the columns of the row */ thumb(x), h('div', h('b', { title: x.name }, x.name), where2(x) || h('small.rmeta', meta(x))), ...shareMarks(x, 'lnk'), tag(x)),
-    h('span.lc-m', when(where === 'trash' ? x.trashed : x.updated)), h('span.lc-s', x.kind === 'folder' ? (x.count ? bytes(x.size) : '—') : bytes(x.size)), h('span.ract', starBtn(x), more(x))), x);
+  const row = (x) => wire(h('div.drow', check(x) || h('span', { 'aria-hidden': 'true' }), h('div.rname', /* an empty first cell keeps the columns of the row */ thumb(x), h('div', h('b', { title: x.name }, x.name), where === 'recent' ? [where2(x), h('small.rmeta', recentWhy(x))] : where2(x) || h('small.rmeta', meta(x))), ...shareMarks(x, 'lnk'), tag(x)),
+    h('span.lc-m', where === 'recent' && x.kind === 'file' ? recentWhy(x) : when(where === 'trash' ? x.trashed : x.updated)), h('span.lc-s', x.kind === 'folder' ? (x.count ? bytes(x.size) : '—') : bytes(x.size)), h('span.ract', starBtn(x), more(x))), x);
 
   function menuOf(x) {
     if (x.office) {
@@ -873,7 +943,7 @@ export async function home(root, a, b, c) {
     if (!can(x, 'read')) return [{ head: t('lv_view_t') }, x.owner ? ['user', t('owned_by', { name: x.owner }), null, { disabled: true }] : null];
     const owner = can(x, 'owner');
     return [
-      x.kind === 'folder' ? ['folder-open', t('open'), () => go('#/f/' + x.id)] : app ? ['external', t('open_in', { app: NAMES[app] }), () => openInApp(x)] : ['eye', t('preview'), () => preview(x)],
+      x.kind === 'folder' ? ['folder-open', t('open'), () => go('#/f/' + x.id)] : app ? ['external', t('open_in', { app: NAMES[app] }), () => openApp(x)] : ['eye', t('preview'), () => preview(x)],
       x.special === 'savphotos' ? ['external', t('open_in', { app: 'SavPhotos' }), () => window.open('../savphotos/', '_blank', 'noopener')] : null,
       x.special === 'savpdfs' ? ['external', t('open_in', { app: 'SavPdfs' }), () => window.open('../savpdfs/', '_blank', 'noopener')] : null,
       x.kind === 'file' && !app && ext(x.name) === 'pdf' ? ['external', t('pdf_open'), () => openPdf(x)] : null, // read and edited there
@@ -904,7 +974,10 @@ export async function home(root, a, b, c) {
 
   // ---------------------------------------------------------------- actions
 
-  const openPdf = (x) => window.open(`../savpdfs/?savdrive=${encodeURIComponent(x.id)}`, '_blank', 'noopener');
+  /** A file of yours opened (its preview, SavPdfs, an app of SavOffice): first in Recent (node.opened) */
+  const opened = (x) => { if (where === 'trash' || x.kind !== 'file' || !can(x, 'owner')) return; x.opened = new Date().toISOString(); api('node.opened', { id: x.id }).catch(() => {}); };
+  const openApp = (x) => { opened(x); openInApp(x); };
+  const openPdf = (x) => { opened(x); window.open(`../savpdfs/?savdrive=${encodeURIComponent(x.id)}`, '_blank', 'noopener'); };
   function open(x) {
     // what an app keeps: its folders open here, its items in the app (a new tab, as the files of SavOffice)
     if (x.office) {
@@ -915,7 +988,6 @@ export async function home(root, a, b, c) {
     if (!can(x, 'read')) return toast(t('lv_view_t'), 'neutral');
     if (x.kind === 'folder') return go('#/f/' + x.id);
     preview(x); // every file opens its preview first; "Open in …" (a PDF: «View or edit in SavPdfs»), download and the rest are there
-    x.opened = new Date().toISOString();
   }
   // a file as it is; a folder as a ZIP made by the server (lib/zipstream.php), after asking whether it can be made
   // a file as it is; a folder as a ZIP made by the server (lib/zipstream.php), after asking whether it can be made.
@@ -941,7 +1013,7 @@ export async function home(root, a, b, c) {
     }
   };
   // temporary links (assets/temp.js): files uploaded only for the link, or files and folders of the drive
-  const spaceOf = (r) => { if (r && r.used !== undefined) setSpace(r.used, r.quota, r.parts); };
+  const spaceOf = (r) => { if (r && r.used !== undefined) setSpace(r.used, r.quota, r.parts, r.sub); };
   const afterTemp = (r) => { spaceOf(r); if (where === 'temp') load('', true); };
   function newTemp(files = []) { tempDialog({ files, onDone: afterTemp }); }
   function tempLinkOf(list) { tempDialog({ items: list, onDone: afterTemp }); }
@@ -972,7 +1044,7 @@ export async function home(root, a, b, c) {
     if (!name) return;
     try {
       const r = await upload(await blankFile(k, name), here(), { conflict: 'rename' });
-      if (r.used !== undefined) setSpace(r.used, r.quota, r.parts);
+      if (r.used !== undefined) setSpace(r.used, r.quota, r.parts, r.sub);
       toast(t('created', { name: r.item.name }), 'success');
       if (win) win.location.href = `../${x.app}/?savdrive=${encodeURIComponent(r.item.id)}`;
       load(search.value.trim(), true);
@@ -984,7 +1056,7 @@ export async function home(root, a, b, c) {
     try { await api('node.rename', { id: x.id, name }); did(t('h_rename', { from: x.name, name }), async () => { await api('node.rename', { id: x.id, name: x.name }); reload(); }, { icon: 'edit' }); reload(); } catch (e) { fail(e); }
   }
   async function copy(x) {
-    try { const r = await api('node.copy', { id: x.id }); setSpace(r.used, r.quota, r.parts); did(t('copied_as', { name: r.item.name }), async () => { await api('node.trash', { ids: [r.item.id] }); reload(); }, { icon: 'copy-plus' }); reload(); } catch (e) { fail(e); }
+    try { const r = await api('node.copy', { id: x.id }); setSpace(r.used, r.quota, r.parts, r.sub); did(t('copied_as', { name: r.item.name }), async () => { await api('node.trash', { ids: [r.item.id] }); reload(); }, { icon: 'copy-plus' }); reload(); } catch (e) { fail(e); }
   }
   /** Copy or cut: the things are put aside, with a word on what to do next. */
   function clipTake(list, cut) {
@@ -1000,7 +1072,7 @@ export async function home(root, a, b, c) {
     if (!c) return;
     try {
       if (c.cut) { await api('node.move', { ids: c.ids, to }); clipSet(null); const from = c.from || []; did(t('moved', { n: c.ids.length }), from.some((f) => f === '?' || f === undefined) || from.length !== c.ids.length ? null : () => moveBack(c.ids, from), { icon: 'folder-input' }); }
-      else { let r = null; const made = []; for (const id of c.ids) { r = await api('node.copy', { id, to }); made.push(r.item.id); } if (r) setSpace(r.used, r.quota, r.parts); did(t('pasted_n', { n: c.ids.length }), async () => { await api('node.trash', { ids: made }); reload(); }, { icon: 'clipboard-paste' }); }
+      else { let r = null; const made = []; for (const id of c.ids) { r = await api('node.copy', { id, to }); made.push(r.item.id); } if (r) setSpace(r.used, r.quota, r.parts, r.sub); did(t('pasted_n', { n: c.ids.length }), async () => { await api('node.trash', { ids: made }); reload(); }, { icon: 'clipboard-paste' }); }
       sel.clear();
       load(search.value.trim(), true);
     } catch (e) { fail(e); }
@@ -1017,20 +1089,20 @@ export async function home(root, a, b, c) {
       const r = await api('node.trash', { ids });
       window.SavOffice?.driveFiles?.(r.files, true); // the documents of the apps opened from these files go to their trash too
       sel.clear();
-      did(t('trashed_n', { n: ids.length }), async () => { const b = await api('node.restore', { ids }); window.SavOffice?.driveFiles?.(b?.files, false); if (b?.used !== undefined) setSpace(b.used, b.quota, b.parts); reload(); }, { variant: 'neutral', icon: 'trash-2' });
+      did(t('trashed_n', { n: ids.length }), async () => { const b = await api('node.restore', { ids }); window.SavOffice?.driveFiles?.(b?.files, false); if (b?.used !== undefined) setSpace(b.used, b.quota, b.parts, b.sub); reload(); }, { variant: 'neutral', icon: 'trash-2' });
       load(search.value.trim(), true);
     } catch (e) { fail(e); }
   }
   async function restore(ids) {
-    try { const r = await api('node.restore', { ids }); window.SavOffice?.driveFiles?.(r.files, false); setSpace(r.used, r.quota, r.parts); sel.clear(); did(t('restored', { n: ids.length }), async () => { const b = await api('node.trash', { ids }); window.SavOffice?.driveFiles?.(b?.files, true); load('', true); }, { icon: 'rotate-ccw' }); load('', true); } catch (e) { fail(e); }
+    try { const r = await api('node.restore', { ids }); window.SavOffice?.driveFiles?.(r.files, false); setSpace(r.used, r.quota, r.parts, r.sub); sel.clear(); did(t('restored', { n: ids.length }), async () => { const b = await api('node.trash', { ids }); window.SavOffice?.driveFiles?.(b?.files, true); load('', true); }, { icon: 'rotate-ccw' }); load('', true); } catch (e) { fail(e); }
   }
   async function destroy(ids) {
     if (!(await confirm(t('delete_forever'), t('delete_forever_t', { n: ids.length }), t('delete_forever')))) return;
-    try { const r = await api('node.delete', { ids }); setSpace(r.used, r.quota, r.parts); sel.clear(); did(t('h_deleted', { n: ids.length }), null, { variant: 'neutral', icon: 'trash-2' }); load('', true); } catch (e) { fail(e); }
+    try { const r = await api('node.delete', { ids }); setSpace(r.used, r.quota, r.parts, r.sub); sel.clear(); did(t('h_deleted', { n: ids.length }), null, { variant: 'neutral', icon: 'trash-2' }); load('', true); } catch (e) { fail(e); }
   }
   async function emptyTrash() {
     if (!(await confirm(t('empty_trash'), t('empty_trash_t'), t('empty_trash')))) return;
-    try { const r = await api('trash.empty', {}); setSpace(r.used, r.quota, r.parts); load('', true); } catch (e) { fail(e); }
+    try { const r = await api('trash.empty', {}); setSpace(r.used, r.quota, r.parts, r.sub); load('', true); } catch (e) { fail(e); }
   }
 
   /** Where to move: the tree of the folders, the ones being moved (and what is inside them) cannot be chosen. */
@@ -1068,7 +1140,8 @@ export async function home(root, a, b, c) {
   function peopleDialog(x) {
     const box = h('div.pbox');
     // the permissions of SavOffice (../../assets/savoffice/levels.js): each option with its icon and what it allows
-    const L = shareLevels(Object.fromEntries(ROLES.map((r) => [r, r])), { folder: x.kind === 'folder' });
+    // Add only is for folders (a file has nothing to add to)
+    const L = shareLevels(Object.fromEntries(ROLES.filter((r) => r !== 'add' || x.kind === 'folder').map((r) => [r, r])), { folder: x.kind === 'folder' });
     // «As above» only where a folder above gives a level, saying which and from where; «No access» always
     const extra = (above) => [...(above ? [['~', t('lv_inherit') + ' · ' + L.name(above.role), t('lv_inherit_t', { role: L.name(above.role), name: above.name })]] : []), ['none', t('lv_none'), L.text('none')]];
     const roleSel = (value, onpick, above, size = 'sm') => L.select(value === '' ? '~' : value, (v) => onpick(v === '~' ? '' : v), { size, class: 'lvsel', 'aria-label': t('level') }, extra(above));
@@ -1137,8 +1210,12 @@ export async function home(root, a, b, c) {
 
     const drawShare = (tok, rel) => {
       const sw = h('sav-switch', { checked: !!tok || null }, tf('share_on'));
-      sw.addEventListener('change', async () => { try { const on = sw.checked; const r = await api('node.share', { id: x.id, on }); x.shared = !!r.token; drawShare(r.token, r.release); did(t(on ? 'h_link_on' : 'h_link_off', { name: x.name }), on ? async () => { await api('node.share', { id: x.id, on: false }); x.shared = false; if (box.isConnected) drawShare(null); reload(); } : null, { icon: 'link' }); reload(); } catch (e) { fail(e); sw.checked = !sw.checked; } });
+      sw.addEventListener('change', async () => { try { const on = sw.checked; const r = await api('node.share', { id: x.id, on }); x.shared = !!r.token; x.linkAdd = !!r.add; drawShare(r.token, r.release); did(t(on ? 'h_link_on' : 'h_link_off', { name: x.name }), on ? async () => { await api('node.share', { id: x.id, on: false }); x.shared = false; if (box.isConnected) drawShare(null); reload(); } : null, { icon: 'link' }); reload(); } catch (e) { fail(e); sw.checked = !sw.checked; } });
+      // a folder: the link can also let people add (Add only), as the album links of SavPhotos
+      const addSw = fo && tok ? h('sav-switch', { checked: x.linkAdd || null }, t('share_add')) : null;
+      addSw?.addEventListener('change', async () => { try { const on = addSw.checked; const r = await api('node.share', { id: x.id, on: true, add: on }); x.linkAdd = !!r.add; did(t(on ? 'h_link_add_on' : 'h_link_add_off', { name: x.name }), async () => { const b = await api('node.share', { id: x.id, on: true, add: !on }); x.linkAdd = !!b.add; }); } catch (e) { addSw.checked = !addSw.checked; fail(e); } });
       put(box, h('p.muted', tf('share_text')), sw,
+        addSw ? h('div', addSw, h('small.muted.addnote', t('share_add_t'))) : null,
         tok ? h('div.linkrow', h('code', link(tok)), btn(t('copy'), { icon: 'copy', size: 'sm', onclick: () => copyText(link(tok), t('link_copied')) })) : null,
         tok ? qrToggle(link(tok)) : null,
         tok ? embargo(tok, rel || DEFAULT_REL) : null);
@@ -1228,7 +1305,7 @@ export async function home(root, a, b, c) {
     };
 
     dialog({ title: t(x.shared ? 'link_manage' : 'share_link') + ': ' + x.name, width: '32rem', body: box, actions: [{ label: t('done'), primary: true }] });
-    if (x.shared) api('node.share', { id: x.id, on: true }).then((r) => drawShare(r.token, r.release)).catch(fail); else drawShare(null);
+    if (x.shared) api('node.share', { id: x.id, on: true }).then((r) => { x.linkAdd = !!r.add; drawShare(r.token, r.release); }).catch(fail); else drawShare(null);
   }
 
   /** A file in a large window: pictures, PDF, video, audio and text are shown; the arrows go to the files next to it. */
@@ -1238,10 +1315,11 @@ export async function home(root, a, b, c) {
     const stage = h('div.pvstage'), info = h('div.pvinfo');
     const show = async () => {
       const f = files[i] || x, k = kindOf(f), app = f.app || appOf(f.name), src = fileUrl(f.id, true);
+      opened(f);
       d.setAttribute('label', f.name);
       const moreB = where === 'trash' ? null : drop(h('sav-button', { icon: 'more-vertical', label: t('more'), appearance: 'outline', variant: 'neutral', square: true, size: 'sm' }), () => menuOf(f), { placement: 'top-end', label: f.name });
       put(info, h('small.muted', `${bytes(f.size)} · ${t('modified')} ${when(f.updated)}`), h('span.grow'),
-        app && where !== 'trash' ? primary(t('open_in', { app: NAMES[app] }), { size: 'sm', icon: 'external', onclick: () => openInApp(f) }) : null,
+        app && where !== 'trash' ? primary(t('open_in', { app: NAMES[app] }), { size: 'sm', icon: 'external', onclick: () => openApp(f) }) : null,
         !app && where !== 'trash' && ext(f.name) === 'pdf' ? primary(t('pdf_open'), { size: 'sm', icon: 'external', onclick: () => openPdf(f) }) : null,
         btn(t('download'), { size: 'sm', icon: 'download', onclick: () => download(f) }),
         can(f, 'delete') && where !== 'trash' ? btn(t('to_trash'), { size: 'sm', icon: 'trash-2', variant: 'danger', appearance: 'outline', onclick: () => { d.hide(); trash([f.id]); } }) : null, moreB);
@@ -1251,13 +1329,31 @@ export async function home(root, a, b, c) {
         // a picture the browser cannot draw (HEIC, TIFF…): the small picture the server made, then the "no preview" note
         const fallback = () => put(stage, h('img.pvimg', { src: thumbUrl(f.id, f.updated), alt: f.name, onload: () => spin.remove(),
           onerror: () => { spin.remove(); put(stage, h('div.pvnone', h('span.tic.big', { style: `--fc:${k.c}` }, icon(k.ic)), h('b', f.name), h('p.muted', t('pv_none')))); } }), spin);
-        const im = h('img.pvimg', { src, alt: f.name, onload: () => spin.remove(), onerror: fallback });
+        // a HEIC or TIFF this browser cannot draw: the file is decoded here (../../assets/savoffice/decode.js); the server's small
+        // picture only if that fails
+        const heic = async () => {
+          try {
+            const res = await fetch(src, { credentials: 'same-origin' });
+            if (!res.ok) throw new Error('heic');
+            const blob = await res.blob();
+            const jpg = await decodeJpeg(blob, f.mime, f.name, 4096, 0.9);
+            if (!stage.contains(im)) return; // another file is shown meanwhile
+            im.src = URL.createObjectURL(jpg);
+            if (can(f, 'write')) thumbFor(f.id, f.updated).catch(() => decodeJpeg(blob, f.mime, f.name, 480, 0.8).then((b) => sendCover(f.id, b))).catch(() => {});
+          } catch { if (stage.contains(im)) fallback(); }
+        };
+        const bad = () => (canDecode(f.mime, f.name) && !im.dataset.heic ? (im.dataset.heic = '1', heic()) : fallback());
+        const im = h('img.pvimg', { src, alt: f.name, onload: () => spin.remove(), onerror: bad });
         put(stage, im, spin);
-        if (im.complete && !im.naturalWidth) fallback();
+        if (im.complete && !im.naturalWidth) bad();
         else if (im.complete) spin.remove();
       }
       else if (k.k === 'pdf') put(stage, pdfView(src, { title: f.name }));
-      else if (k.k === 'video') put(stage, h('sav-video.pvvid', { src, label: f.name }));
+      else if (k.k === 'video') {
+        put(stage, h('sav-video.pvvid', { src, label: f.name }));
+        // opened without a cover (uploaded before, or from another app): made now from one frame, for its card
+        if (can(f, 'write')) thumbFor(f.id, f.updated).catch(() => videoCover(src).then((b) => b && sendCover(f.id, b))).catch(() => {});
+      }
       else if (k.k === 'audio') put(stage, h('div.pvaud', icon('music'), h('sav-audio', { src, label: f.name })));
       else if (k.k === 'text' || OFFICE_PREVIEW.includes(ext(f.name)) || isArchive(f.name)) {
         // the first part of a text or JSON file; a document, spreadsheet or presentation of SavOffice drawn as it begins;
@@ -1278,12 +1374,24 @@ export async function home(root, a, b, c) {
       if (!stage.contains(e.target) && !info.contains(e.target)) return;
       e.preventDefault();
       const f = files[i] || x, app = f.app || appOf(f.name);
-      ctxAt(e.clientX, e.clientY, [app && where !== 'trash' ? ['external', t('open_in', { app: NAMES[app] }), () => openInApp(f)] : null, !app && where !== 'trash' && ext(f.name) === 'pdf' ? ['external', t('pdf_open'), () => openPdf(f)] : null, ['download', t('download'), () => download(f)],
+      ctxAt(e.clientX, e.clientY, [app && where !== 'trash' ? ['external', t('open_in', { app: NAMES[app] }), () => openApp(f)] : null, !app && where !== 'trash' && ext(f.name) === 'pdf' ? ['external', t('pdf_open'), () => openPdf(f)] : null, ['download', t('download'), () => download(f)],
         files.length > 1 ? '-' : null, files.length > 1 ? ['chevron-left', t('previous'), () => nav(-1)] : null, files.length > 1 ? ['chevron-right', t('next'), () => nav(1)] : null, '-', ['x', t('close'), () => d.hide()]], { label: f.name });
     });
     show();
   }
 
   await load(q);
-  return () => { alive = false; afterUpload = null; spaceBox = null; removeEventListener('keydown', onKey); removeEventListener('paste', onPaste); removeEventListener('copy', onCopy); removeEventListener('cut', onCopy); page.removeEventListener('contextmenu', onMenu); document.querySelector('.ctxm')?.remove(); };
+  // Recent stays current: files opened or changed in another tab (at once), in another app or device (every 15 s while it
+  // is on show, and when you come back to the tab). Not while a window or a menu is open over it, nor with files chosen
+  let liveT = 0;
+  const recentAgain = (soon = 0) => {
+    if (where !== 'recent' || q) return;
+    clearTimeout(liveT);
+    liveT = setTimeout(() => { if (alive && !document.hidden && !sel.size && !document.querySelector('sav-dialog[open], .ctxm, sav-dropdown[open]')) load('', true); }, soon);
+  };
+  const stopTabs = onOtherTab(() => recentAgain(1200));
+  const onBack = () => { if (!document.hidden) recentAgain(); };
+  addEventListener('visibilitychange', onBack); addEventListener('focus', onBack);
+  const liveIv = setInterval(() => { if (!document.hidden) recentAgain(); }, 15000);
+  return () => { alive = false; clearTimeout(liveT); clearInterval(liveIv); stopTabs(); removeEventListener('visibilitychange', onBack); removeEventListener('focus', onBack); afterUpload = null; spaceBox = null; removeEventListener('keydown', onKey); removeEventListener('paste', onPaste); removeEventListener('copy', onCopy); removeEventListener('cut', onCopy); page.removeEventListener('contextmenu', onMenu); document.querySelector('.ctxm')?.remove(); };
 }

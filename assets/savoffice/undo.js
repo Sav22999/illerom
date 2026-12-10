@@ -42,7 +42,7 @@ const CSS = `.so-un-rows{display:grid;gap:.1rem;max-height:min(60vh,28rem);overf
 .so-un-txt small,.so-un-note,.so-un-none{color:var(--sav-color-text-muted,#667)}.so-un-txt small{font-size:.8rem}.so-un-note{font-size:.85rem;margin:.8rem 0 0}
 .so-un-ic{width:2rem;height:2rem;flex:none;display:grid;place-items:center;border-radius:50%;background:var(--sav-color-surface-2,#f1f3f5);color:var(--sav-color-text-muted,#667)}
 .so-un-row.undone b{text-decoration:line-through;color:var(--sav-color-text-muted,#667);font-weight:500}
-sav-alert[toast] .so-un-btn{margin-top:.4rem}`;
+sav-alert[toast] .so-un-btn{margin:.3rem 0 0 .9rem;vertical-align:middle}`;
 
 const el = (tag, attrs = {}, ...kids) => {
   if (typeof attrs === 'string' || attrs instanceof Node || Array.isArray(attrs)) { kids.unshift(attrs); attrs = {}; }

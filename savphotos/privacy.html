@@ -27,7 +27,7 @@
         video, parte di SavOffice. Funziona dentro SavDrive: usa il tuo account, il tuo spazio e i tuoi file di SavDrive, la
         cui <a href="../savdrive/privacy.html">informativa</a> vale anche qui. Questa è l’informativa sul trattamento dei
         dati personali ai sensi del Regolamento (UE) 2016/679 (GDPR) per quello che SavPhotos aggiunge. Ultimo
-        aggiornamento: 27 novembre 2026.</p>
+        aggiornamento: 10 dicembre 2026.</p>
     <p class="note"><strong>Valore legale: solo il testo in italiano.</strong> La <a href="#en">versione in inglese</a> è una copia di cortesia, senza valore legale: in caso di differenze o dubbi prevale sempre l’italiano.</p>
 
     <h2>Titolare del trattamento</h2>
@@ -38,10 +38,29 @@
     <ul>
         <li><b>Le foto e i video:</b> sono file del tuo SavDrive. Quelli che carichi da SavPhotos vanno nella cartella
             «SavPhotos» del tuo drive, divisi per anno, e occupano il tuo spazio come ogni altro file.</li>
-        <li><b>Quello che si legge dalle foto:</b> per ordinarle e mostrarne i dettagli, SavPhotos legge da ogni foto e
-            video la data di scatto, le dimensioni in pixel, la durata, il modello della fotocamera e, se la foto li
-            contiene, le coordinate del luogo di scatto (GPS). Non analizza il contenuto delle immagini: niente
-            riconoscimento di volti, persone o oggetti.</li>
+        <li><b>Quello che si legge dalle foto:</b> i file restano come li hai caricati, con tutte le informazioni che
+            contengono (EXIF, IPTC). Per ordinarle, mostrarne i dettagli e permettere la ricerca, SavPhotos legge da ogni
+            foto e video la data e il fuso orario di scatto, le dimensioni, la durata, fotocamera, obiettivo ed
+            esposizione, autore, didascalia e parole chiave e, se la foto li contiene, le coordinate e l’altitudine del
+            luogo di scatto (GPS). Dalle coordinate il nostro server ricava il nome della località, della regione e del
+            paese usando un elenco di località conservato sul server stesso (GeoNames): le coordinate non vengono inviate
+            ad altri servizi. Viene conservata anche la data di ultima modifica che il file aveva sul tuo dispositivo.</li>
+        <li><b>Duplicati</b> (attivo salvo che tu lo disattivi nelle impostazioni): dopo il caricamento il server calcola
+            per ogni foto un’impronta del contenuto (SHA-256) e una piccola impronta dell’aspetto dell’immagine, per
+            trovare le copie della stessa foto. Le impronte non permettono di ricostruire la foto. Sei tu a decidere quali
+            copie spostare nel cestino.</li>
+        <li><b>Riconoscimento facciale</b> (attivo salvo che tu lo disattivi nelle impostazioni): i volti vengono cercati
+            <b>nel tuo browser</b>, con un modello aperto (face-api, licenza MIT) servito da SavPhotos stesso; le foto non
+            vengono inviate ad altri servizi. Per ogni volto trovato il server conserva la sua posizione nella foto, una
+            piccola immagine del volto e una sequenza di 128 numeri che ne descrive i tratti, usata solo per riunire i
+            volti della stessa persona nel tuo account. Questi dati possono essere dati biometrici (art. 9 GDPR): li
+            vedi solo tu, non vengono mai confrontati con quelli di altri account né usati per altro. Disattivando il
+            riconoscimento facciale vengono cancellati subito tutti i volti, le persone e i loro nomi.</li>
+        <li><b>Persone e SavContacts:</b> i nomi che dai alle persone, quale di esse sei tu («Sono io») e, se lo scegli, il collegamento a un contatto di
+            SavContacts. Quando dai un nuovo nome, SavPhotos può creare il contatto in SavContacts (puoi togliere la
+            spunta ogni volta, o disattivarlo nelle impostazioni); il contatto segue l’<a
+            href="../savcontacts/privacy.html">informativa di SavContacts</a> e resta anche se poi cancelli la persona in
+            SavPhotos.</li>
         <li><b>Impronte dei file:</b> quando carichi, il tuo browser calcola un’impronta (SHA-256) di ogni file per
             riconoscere quelli già presenti e non rimandarli; l’impronta non permette di ricostruire il file.</li>
         <li><b>Anteprime:</b> piccole immagini delle foto e dei video, create dal server o dal tuo browser, conservate
@@ -60,11 +79,25 @@
         foto, i loro nomi o gli album.</p>
 
     <h2>Mappe</h2>
-    <p>Se apri la mappa di una foto, il tuo browser apre <a href="https://www.openstreetmap.org">OpenStreetMap</a> con le
-        coordinate di quella foto: lo fa solo se premi il link, e da quel momento vale l’informativa di OpenStreetMap.</p>
+    <p>Le mappe di SavPhotos sono disegnate nel tuo browser con dati conservati sul nostro server (Natural Earth, di
+        pubblico dominio, e GeoNames, licenza CC BY 4.0): aprendo una mappa nessuna richiesta parte verso altri servizi e
+        nessuno al di fuori di SavOffice riceve le coordinate delle tue foto.</p>
+    <p>Solo se attivi nelle impostazioni «Mappe più precise con OpenStreetMap» (disattivato salvo tua scelta), il tuo
+        browser chiede le immagini della mappa ai server della <a href="https://osmfoundation.org">OpenStreetMap
+        Foundation</a> (Regno Unito, paese con decisione di adeguatezza della Commissione europea): ricevono il tuo
+        indirizzo IP e le zone della mappa che guardi, comprese quelle dove sono state scattate le foto che apri, ma non
+        le foto né il tuo account. Per quei dati vale l’<a href="https://osmfoundation.org/wiki/Privacy_Policy">informativa
+        della OpenStreetMap Foundation</a>. Disattivandolo, le mappe tornano a essere disegnate senza altri servizi.</p>
+
+    <h2>Le persone nelle tue foto</h2>
+    <p>Usando il riconoscimento facciale tratti i volti delle persone ritratte nelle tue foto. Se lo usi per la tua vita
+        privata e familiare vale l’esenzione dell’art. 2.2.c GDPR; altrimenti sei tu a dover avere una base giuridica,
+        in particolare il consenso delle persone ritratte. Puoi disattivarlo in qualsiasi momento: i dati dei volti
+        vengono cancellati subito.</p>
 
     <h2>Basi giuridiche e conservazione</h2>
-    <p>Fornire il servizio richiesto (art. 6.1.b) e proteggerlo da abusi (art. 6.1.f). I dati restano finché esiste
+    <p>Fornire il servizio richiesto (art. 6.1.b) e proteggerlo da abusi (art. 6.1.f); per il riconoscimento facciale,
+        la tua scelta di tenerlo attivo, che puoi revocare in ogni momento disattivandolo (artt. 6.1.a e 9.2.a). I dati restano finché esiste
         l’account di SavDrive o finché li elimini: una foto spostata nel cestino di SavDrive sparisce da SavPhotos e dagli
         album, e dopo 30 giorni viene cancellata per sempre insieme a ciò che SavPhotos ne aveva letto. Eliminando
         l’account di SavDrive si cancella subito tutto. Il servizio è ospitato nell’Unione europea.</p>
@@ -94,7 +127,7 @@
         <p>SavPhotos is a web application by Saverio Morelli to see, keep safe and gather into albums photos and videos,
             part of SavOffice. It works inside SavDrive: it uses your account, your space and your files of SavDrive, whose
             <a href="../savdrive/privacy.html">notice</a> applies here too. This notice covers what SavPhotos adds. Last
-            updated: 27 November 2026.</p>
+            updated: 10 December 2026.</p>
         <h2>Controller</h2>
         <p>Saverio Morelli — <a href="https://www.saveriomorelli.com">www.saveriomorelli.com</a>,
             <a href="https://www.saveriomorelli.com/contact-me/email/">contact form</a>.</p>
@@ -102,10 +135,29 @@
         <ul>
             <li><b>Photos and videos:</b> they are files of your SavDrive. Those you upload from SavPhotos go into the
                 folder “SavPhotos” of your drive, by year, and use your space like any other file.</li>
-            <li><b>What is read from the photos:</b> to order them and show their details, SavPhotos reads from every
-                photo and video the date taken, the size in pixels, the length, the camera model and, when the photo has
-                them, the coordinates of where it was taken (GPS). It does not analyse what the pictures show: no faces,
-                people or objects are recognised.</li>
+            <li><b>What is read from the photos:</b> files stay as you uploaded them, with all the information they hold
+                (EXIF, IPTC). To order them, show their details and let you search, SavPhotos reads from every photo and
+                video the date and time zone taken, the size, the length, camera, lens and exposure, author, caption and
+                keywords and, when the photo has them, the coordinates and altitude of where it was taken (GPS). From the
+                coordinates our server finds the name of the town, region and country with a list of places kept on the
+                server itself (GeoNames): coordinates are not sent to other services. The date the file was last modified
+                on your device is kept too.</li>
+            <li><b>Duplicates</b> (on unless you turn it off in the settings): after an upload the server computes for each
+                photo a fingerprint of its content (SHA-256) and a small fingerprint of what the picture looks like, to
+                find copies of the same photo. The photo cannot be rebuilt from them. You decide which copies go to the
+                trash.</li>
+            <li><b>Face recognition</b> (on unless you turn it off in the settings): faces are found <b>in your browser</b>,
+                with an open model (face-api, MIT licence) served by SavPhotos itself; photos are not sent to other
+                services. For each face found the server keeps where it is in the photo, a small picture of the face and a
+                sequence of 128 numbers describing its features, used only to bring together the faces of the same person
+                in your account. These may be biometric data (art. 9 GDPR): only you see them, they are never compared with
+                other accounts or used for anything else. Turning face recognition off deletes at once every face, person
+                and name.</li>
+            <li><b>People and SavContacts:</b> the names you give to people, which of them is you (“This is me”) and, if you choose, the link to a contact of
+                SavContacts. When you give a new name, SavPhotos can create the contact in SavContacts (you can untick it
+                each time, or turn it off in the settings); the contact follows the <a
+                href="../savcontacts/privacy.html">notice of SavContacts</a> and stays even if you later delete the person
+                in SavPhotos.</li>
             <li><b>Fingerprints of files:</b> when you upload, your browser computes a fingerprint (SHA-256) of every file
                 to recognise those already there and not send them again; the file cannot be rebuilt from it.</li>
             <li><b>Previews:</b> small pictures of photos and videos, made by the server or your browser, kept next to the
@@ -122,10 +174,24 @@
             can use SavPhotos and see, for each account, how many photos and albums it has and how much space they use:
             never the photos, their names or the albums.</p>
         <h2>Maps</h2>
-        <p>If you open the map of a photo, your browser opens <a href="https://www.openstreetmap.org">OpenStreetMap</a> at
-            the coordinates of that photo: only if you press the link, and from then on OpenStreetMap’s notice applies.</p>
+        <p>The maps of SavPhotos are drawn in your browser with data kept on our server (Natural Earth, public domain, and
+            GeoNames, CC BY 4.0 licence): opening a map sends no request to other services and nobody outside SavOffice
+            receives the coordinates of your photos.</p>
+        <p>Only if you turn on “More detailed maps with OpenStreetMap” in the settings (off unless you choose it), your
+            browser asks the servers of the <a href="https://osmfoundation.org">OpenStreetMap Foundation</a> (United
+            Kingdom, a country with an adequacy decision of the European Commission) for the pictures of the map: they
+            receive your IP address and the areas of the map you look at, including those where the photos you open were
+            taken, but not the photos or your account. For that data the <a
+            href="https://osmfoundation.org/wiki/Privacy_Policy">notice of the OpenStreetMap Foundation</a> applies.
+            Turning it off makes the maps drawn again without other services.</p>
+        <h2>The people in your photos</h2>
+        <p>Using face recognition you process the faces of the people in your photos. If you use it for your private and
+            family life the exemption of art. 2.2.c GDPR applies; otherwise you must have a legal basis yourself, in
+            particular the consent of the people portrayed. You can turn it off at any time: face data is deleted at
+            once.</p>
         <h2>Legal bases and retention</h2>
-        <p>Providing the service you ask for (art. 6.1.b) and protecting it from abuse (art. 6.1.f). Data stays as long as
+        <p>Providing the service you ask for (art. 6.1.b) and protecting it from abuse (art. 6.1.f); for face recognition,
+            your choice to keep it on, which you can withdraw at any time by turning it off (arts. 6.1.a and 9.2.a). Data stays as long as
             the SavDrive account exists or until you delete it: a photo moved to the trash of SavDrive leaves SavPhotos and
             the albums, and after 30 days it is deleted for ever with what SavPhotos read from it. Deleting the SavDrive
             account deletes everything at once. The service is hosted in the European Union.</p>

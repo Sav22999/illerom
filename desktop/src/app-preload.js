@@ -7,6 +7,8 @@
  *   open(slug) opens (or brings forward) the window of an installed app
  *   toolbox()  shows the Toolbox
  *   orderChanged()  the order of the apps was changed with the pencil of the grid: the Toolbox and the menus read it again
+ *   uploads(st)  the uploads going on in the page, for the icon of the menu bar or tray (uploads.js, tray.js)
+ *   finder     SavDrive in Finder (finder.js): show({url, user, key?}), off({url}), state({url, user})
  * It also puts the style of SavComponents chosen in the Toolbox on the pages (sav-style-soft | tilt | glass).
  */
 const { contextBridge, ipcRenderer } = require('electron');
@@ -56,4 +58,11 @@ contextBridge.exposeInMainWorld('SavOfficeDesktop', {
   open: (slug) => ipcRenderer.invoke('desk-open', String(slug)),
   toolbox: () => ipcRenderer.invoke('desk-toolbox'),
   orderChanged: () => ipcRenderer.invoke('desk-order'),
+  /** the uploads going on in the page ({ left, n, sent, size }, or null when over): the icon of the menu bar shows them */
+  uploads: (st) => ipcRenderer.send('desk-uploads', st ? { left: +st.left || 0, n: +st.n || 0, sent: +st.sent || 0, size: +st.size || 0 } : null),
+  finder: {
+    show: (o) => ipcRenderer.invoke('desk-finder-show', { url: String(o?.url || ''), user: String(o?.user || ''), key: o?.key ? String(o.key) : undefined }),
+    off: (o) => ipcRenderer.invoke('desk-finder-off', { url: String(o?.url || '') }),
+    state: (o) => ipcRenderer.invoke('desk-finder-state', { url: String(o?.url || ''), user: String(o?.user || '') }),
+  },
 });

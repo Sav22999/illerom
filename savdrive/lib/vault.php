@@ -156,7 +156,7 @@ function vault_space(array $u): array
     $row = db()->prepare('SELECT * FROM ' . t('users') . ' WHERE id = ?');
     $row->execute([$u['id']]);
     $row = $row->fetch() ?: $u;
-    return ['used' => user_used((int)$u['id']), 'quota' => user_quota($row), 'unlimited' => is_unlimited(user_quota($row)), 'parts' => (object)space_parts((int)$u['id']), 'vault' => vault_bytes((int)$u['id'])];
+    return ['used' => user_used((int)$u['id']), 'quota' => user_quota($row), 'unlimited' => is_unlimited(user_quota($row)), 'parts' => (object)space_parts((int)$u['id']), 'sub' => (object)space_sub((int)$u['id']), 'vault' => vault_bytes((int)$u['id'])];
 }
 
 /** The ids of a folder and of everything inside it. */

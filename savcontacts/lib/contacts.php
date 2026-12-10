@@ -8,7 +8,7 @@ declare(strict_types=1);
 
 require_once __DIR__ . '/vcard.php';
 
-const PREF_KEYS = ['theme', 'sort', 'show', 'view'];
+const PREF_KEYS = ['theme', 'sort', 'show', 'view', 'bdays', 'bdtoday']; // bdays: how many days before a birthday the home says so (-1: never); bdtoday: false = not even on the day
 const GROUP_COLORS = ['#4338ca', '#0b7a87', '#1a7f37', '#b7791f', '#c4362f', '#c2307a', '#6a2cf0', '#0a78c2', '#4a5875', '#8f6500'];
 
 function profile(array $u): array
@@ -77,7 +77,7 @@ function phone_key(string $s): string
 
 function search_text(array $c): string
 {
-    $w = [contact_display($c), $c['first'], $c['last'], $c['nickname'], $c['company'], $c['department'], $c['title']];
+    $w = [contact_display($c), $c['first'], $c['last'], $c['nickname'], $c['company'], $c['department'], $c['title'], $c['relation'] ?? '', ...(RELATION_WORDS[$c['relation'] ?? ''] ?? [])];
     foreach ($c['emails'] as $e) $w[] = $e['value'];
     foreach ($c['phones'] as $p) { $w[] = $p['value']; $w[] = preg_replace('/\D+/', '', $p['value']); }
     foreach ($c['addresses'] as $a) $w[] = $a['city'];
@@ -143,7 +143,7 @@ function clean_addresses($list): array
 function clean_contact(array $b, array $gids): array
 {
     $c = contact_blank();
-    $max = ['prefix' => 40, 'first' => 100, 'middle' => 100, 'last' => 100, 'suffix' => 40, 'nickname' => 100, 'company' => 160, 'department' => 160, 'title' => 160];
+    $max = ['prefix' => 40, 'first' => 100, 'middle' => 100, 'last' => 100, 'suffix' => 40, 'nickname' => 100, 'company' => 160, 'department' => 160, 'title' => 160, 'relation' => 60];
     foreach (CONTACT_TEXT as $k) $c[$k] = clean_str($b[$k] ?? '', $max[$k]);
     $c['birthday'] = birthday_clean(clean_str($b['birthday'] ?? '', 10));
     $c['notes'] = clean_multi($b['notes'] ?? '', 5000);
@@ -192,7 +192,7 @@ function group_ids(int $uid): array
     return array_map(fn($g) => $g['gid'], groups_of($uid));
 }
 
-const CONTACT_COLS = 'id, cid, uid, prefix, first, middle, last, suffix, nickname, company, department, title, birthday, emails, phones, addresses, urls, `groups`, notes, favorite, photo_rev, rev, created_at, updated_at, deleted_at, (other IS NOT NULL AND other <> \'[]\') AS has_other';
+const CONTACT_COLS = 'id, cid, uid, prefix, first, middle, last, suffix, nickname, company, department, title, relation, birthday, emails, phones, addresses, urls, `groups`, notes, favorite, me, photo_rev, rev, created_at, updated_at, deleted_at, (other IS NOT NULL AND other <> \'[]\') AS has_other';
 
 /** A row as lib/vcard.php reads it (with the names of its groups as categories). */
 function row_contact(array $r, array $groupNames = []): array
@@ -220,7 +220,7 @@ function contact_api(array $r): array
     foreach (CONTACT_TEXT as $k) $out[$k] = $c[$k];
     return $out + [
         'birthday' => $c['birthday'], 'notes' => $c['notes'], 'emails' => $c['emails'], 'phones' => $c['phones'], 'addresses' => $c['addresses'], 'urls' => $c['urls'],
-        'groups' => $c['groups'], 'favorite' => $c['favorite'], 'photo' => (int)$r['photo_rev'] ?: null, 'extra' => !empty($r['has_other']),
+        'groups' => $c['groups'], 'favorite' => $c['favorite'], 'me' => !empty($r['me']), 'photo' => (int)$r['photo_rev'] ?: null, 'extra' => !empty($r['has_other']),
         'created' => iso($r['created_at']), 'updated' => iso($r['updated_at']), 'deleted' => iso($r['deleted_at']),
     ];
 }
@@ -450,6 +450,8 @@ function merge_contacts(array $u, array $cids): string
     }
     db()->beginTransaction();
     store_contact($uid, $keep, $rows[0], $photo ?: null, $other);
+    // the owner of the account stays the owner when one of the copies was "me"
+    foreach (array_slice($rows, 1) as $r) if (!empty($r['me'])) { set_me($uid, $rows[0]['cid'], true); break; }
     $now = now_utc();
     foreach (array_slice($rows, 1) as $r) q('UPDATE ' . t('con_contacts') . ' SET deleted_at = ?, updated_at = ? WHERE id = ?', [$now, $now, $r['id']]);
     db()->commit();
@@ -457,6 +459,39 @@ function merge_contacts(array $u, array $cids): string
 }
 
 // ---------------------------------------------------------------- for the other apps of SavOffice
+
+/** The words of the app for who a contact is, with the ones people use (mum, mummy, papà, babbo, bro…): a search finds
+ *  them in English and Italian (the app shows the word in its language). The same list is in assets/people.js. */
+const RELATION_WORDS = [
+    'partner' => ['partner', 'boyfriend', 'girlfriend', 'fiancé', 'fiancée', 'love', 'compagno', 'compagna', 'fidanzato', 'fidanzata', 'ragazzo', 'ragazza', 'amore'],
+    'spouse' => ['husband', 'wife', 'spouse', 'hubby', 'wifey', 'marito', 'moglie', 'coniuge', 'sposo', 'sposa'],
+    'mother' => ['mother', 'mum', 'mummy', 'mom', 'mommy', 'mama', 'mamma', 'madre', 'mammina', 'mami'],
+    'father' => ['father', 'dad', 'daddy', 'papa', 'pop', 'padre', 'papà', 'babbo', 'papi'],
+    'sister' => ['sister', 'sis', 'sorella', 'sorellina'],
+    'brother' => ['brother', 'bro', 'fratello', 'fratellino'],
+    'daughter' => ['daughter', 'figlia', 'figliola'],
+    'son' => ['son', 'figlio', 'figliolo'],
+    'grandparent' => ['grandparent', 'grandmother', 'grandfather', 'grandma', 'grandpa', 'granny', 'nana', 'nonno', 'nonna', 'nonni'],
+    'grandchild' => ['grandchild', 'grandson', 'granddaughter', 'nipote', 'nipotino', 'nipotina'],
+    'uncle' => ['uncle', 'aunt', 'auntie', 'zio', 'zia'],
+    'cousin' => ['cousin', 'cugino', 'cugina'],
+    'nephew' => ['nephew', 'niece', 'nipote'],
+    'inlaw' => ['in-law', 'mother-in-law', 'father-in-law', 'brother-in-law', 'sister-in-law', 'suocero', 'suocera', 'cognato', 'cognata', 'genero', 'nuora'],
+    'relative' => ['relative', 'family', 'parente', 'famiglia'],
+    'friend' => ['friend', 'mate', 'pal', 'buddy', 'bestie', 'amico', 'amica'],
+    'colleague' => ['colleague', 'coworker', 'co-worker', 'collega'],
+    'manager' => ['manager', 'boss', 'supervisor', 'capo', 'responsabile'],
+    'classmate' => ['classmate', 'schoolmate', 'compagno di classe', 'compagno di scuola'],
+    'neighbour' => ['neighbour', 'neighbor', 'vicino', 'vicina'],
+    'doctor' => ['doctor', 'doc', 'medico', 'dottore', 'dottoressa'],
+];
+
+/** The contact that is the owner of the account ("this is me"), or none: one at most. */
+function set_me(int $uid, string $cid, bool $on): void
+{
+    q('UPDATE ' . t('con_contacts') . ' SET me = 0 WHERE user_id = ? AND me = 1' . ($on ? '' : ' AND cid = ?'), $on ? [$uid] : [$uid, $cid]);
+    if ($on) q('UPDATE ' . t('con_contacts') . ' SET me = 1, relation = \'\', updated_at = ?, rev = rev + 1 WHERE user_id = ? AND cid = ?', [now_utc(), $uid, $cid]);
+}
 
 /**
  * The contacts that match the words of $text (name, company, email, phone, city), best first: the ones whose name starts
@@ -489,7 +524,7 @@ function search_contacts(int $uid, string $text, int $limit = 10, string $group 
 function contact_brief(array $r): array
 {
     $c = row_contact($r);
-    return ['id' => $r['cid'], 'name' => contact_display($c), 'first' => $c['first'], 'last' => $c['last'], 'company' => $c['company'], 'title' => $c['title'],
+    return ['id' => $r['cid'], 'name' => contact_display($c), 'first' => $c['first'], 'last' => $c['last'], 'nickname' => $c['nickname'], 'relation' => $c['relation'], 'me' => !empty($r['me']), 'company' => $c['company'], 'title' => $c['title'],
         'emails' => $c['emails'], 'phones' => $c['phones'], 'groups' => $c['groups'], 'favorite' => $c['favorite'], 'birthday' => $c['birthday'],
         'photo' => (int)$r['photo_rev'] ? '../savcontacts/api/?r=con.photo&id=' . $r['cid'] . '&v=' . (int)$r['photo_rev'] : null,
         'url' => '../savcontacts/#/c/' . $r['cid']];

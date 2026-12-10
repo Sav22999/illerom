@@ -11,7 +11,8 @@ the accounts turned on in its admin panel can use it (the pages say so, with the
 
 SavPhotos has no accounts, files, space or database of its own: they are the ones of SavDrive.
 
-- **Pages**: this folder (`index.php`, `assets/`). No build step and no libraries: ES modules. Controls: SavComponents from
+- **Pages**: this folder (`index.php`, `assets/`). No build step: ES modules. The one library is face-api
+  (`../vendor/face-api/`, MIT, with its models, about 12 MB, loaded only when faces are read). Controls: SavComponents from
   `../assets/sav/`. The grid of the apps and ⌘J: `../assets/savoffice/savoffice.js`.
 - **API**: the one of SavDrive, `../savdrive/api/?r=photos.*`, written in `../savdrive/lib/photos.php` (the list of the
   routes is at the top of `photos_route`). Uploads, stars, trash, downloads and file details are the routes of SavDrive
@@ -21,13 +22,15 @@ SavPhotos has no accounts, files, space or database of its own: they are the one
   `savdrive-next = ../savphotos/…`, and SavDrive sends them back after the sign-in (also with SavAccount). Nothing to add to
   SavAccount.
 - **Tables** (prefix of SavDrive, created by `photos_schema()` the first time: meta `photos_schema`): `photo_users` (who can
-  use it, settings, last visit), `photo_meta` (what was read from each file: date taken, size, length, place, camera, the
-  SHA-256 sent by the browser), `albums`, `album_items`. All of them go with the account (foreign keys), and a file
+  use it, settings, last visit), `photo_meta` (what was read from each file: date taken, size, length, place and its name,
+  camera, lens, exposure, author, keywords, the SHA-256 and the dHash of the picture), `albums`, `album_items`,
+  `photo_people` (the people: name, SavContacts contact, hidden), `photo_faces` (each face: box, small picture, 128
+  numbers, person) and `photo_notdup` (copies the person said are not duplicates). All of them go with the account (foreign keys), and a file
   deleted for ever takes its rows with it.
 
 | Path                  | What                                                                                          |
 |-----------------------|-----------------------------------------------------------------------------------------------|
-| `assets/app.js`       | Start and addresses (`#/`, `#/favorites`, `#/videos`, `#/search/<q>`, `#/albums`, `#/album/<id>`, `#/pick/<id>`, `#/a/<token>`, `#/settings`, `#/admin`) |
+| `assets/app.js`       | Start and addresses (`#/`, `#/favorites`, `#/videos`, `#/search/<q>`, `#/albums`, `#/album/<id>`, `#/pick/<id>`, `#/a/<token>`, `#/people`, `#/person/<id>`, `#/places`, `#/place/<cc>/<place>`, `#/area/<s,w,n,e>`, `#/duplicates`, `#/settings`, `#/admin`) |
 | `assets/account.js`   | The account of SavDrive, settings, the frame (the one of SavDrive: header with the search, side menu with New and the space), the pages of who cannot use it yet |
 | `assets/library.js`   | The photos by day, a page at a time: jump to a month, sizes, choosing many, actions, drop to upload |
 | `assets/grid.js`      | The grid of a day and the choosing (circle, Ctrl/⌘, Shift, long press, a whole day)             |
@@ -35,6 +38,13 @@ SavPhotos has no accounts, files, space or database of its own: they are the one
 | `assets/viewer.js`    | The viewer (the preview of SavDrive, a dialog): arrows, keys, swipes, zoom, details, actions; Back closes it |
 | `assets/albums.js`    | Albums, adding to one, the link, the page of an album shared with a link                      |
 | `assets/upload.js`    | The backup: what is already there, date taken, small pictures made in the browser, the panel  |
+| `assets/vault.js`     | Vault albums: folders of the Vault of SavDrive (`../savdrive/assets/vaultcore.js`), opened with its PIN; no previews on the server, no faces or other analysis|
+| `assets/details.js`   | The details of a photo (viewer, side panel, “All the details”) and of many chosen at once      |
+| `assets/map.js`       | The maps, drawn in the page: the small one of a photo and the world of Places (pan, zoom)      |
+| `assets/places.js`    | Places: the map with the photos, countries and towns                                          |
+| `assets/faces.js`     | Reading the faces in the browser (face-api), a few photos at a time                           |
+| `assets/people.js`    | People: naming, merging, hiding, SavContacts                                                  |
+| `assets/dupes.js`     | Duplicates: groups, which copy to keep, merging with Undo                                     |
 | `assets/admin.js`     | The panel of the master admins                                                                |
 | `assets/options.js`   | Settings                                                                                      |
 
@@ -45,8 +55,9 @@ SavPhotos has no accounts, files, space or database of its own: they are the one
   the cards (albums), the preview (the viewer), the panel of the uploads and the settings; on phones the same rows of
   SavDrive. Only the primary colour (amber) and the grid of the photos by day are its own.
 
-- **Which photos**: the files of SavDrive of the account whose type is `image/*` (not SVG) or `video/*`, not in the trash;
-  or, as a setting, only those inside My drive › SavPhotos. Shared folders of other people are not shown.
+- **Which photos**: by default only those inside My drive › SavPhotos (and its subfolders); or, as a setting, every file
+  of SavDrive of the account whose type is `image/*` (not SVG), a RAW of a camera or `video/*`, not in the trash. Faces and
+  duplicates follow the same choice. Shared folders of other people are not shown.
 - **Date taken**: the first time a photo is listed, the server reads it (`photos_scan`, a few seconds at a time; the app
   shows "Reading the date taken…" and asks again): EXIF of pictures (date with seconds, size turned as EXIF says, camera,
   GPS), the `mvhd`/`tkhd` boxes of MP4/MOV (date of the recording, length, size). When it uploads, the browser also reads
@@ -78,6 +89,30 @@ SavPhotos has no accounts, files, space or database of its own: they are the one
   The small pictures of the grid come 40 at a time (`photos.thumbs`) and stay in the browser (Cache Storage
   `savphotos-thumbs`, emptied at sign-out). A 429 that still comes stops everything for a while and goes on by itself
   (the panel of the backup counts the seconds).
+- **Kind of file**: a label on each photo (JPEG, PNG, GIF, HEIC, WEBP, RAW, JPEG+RAW, video…); the settings choose which
+  are shown (all at the start) and the filter of the page shows only some. A RAW next to a JPEG of the same name is shown
+  once, as JPEG+RAW.
+- **Details and places**: files keep all they carry (EXIF, IPTC). The server reads date, time zone, camera, lens,
+  exposure, author, keywords and the GPS position, and names the place from GeoNames kept in `../savdrive/lib/geo/`
+  (no other site is asked). The search finds photos by place, camera, person, keyword and file name. Maps are SVG drawn
+  in the page from Natural Earth (`world-50m.json`) and GeoNames towns: no tiles from other sites, unless the person turns
+  on **More detailed maps with OpenStreetMap** (`prefs.osm`, off at the start): then `map.js` lays the tiles of
+  `tile.openstreetmap.org` under the photos (the CSP of `index.php` allows them as images) with its credit.
+- **Duplicates** (setting, on at the start): the same SHA-256 or a close dHash (bands of a LSH, then the distance). The
+  page groups them; a rule chooses the copy to keep (biggest file, most pixels, oldest, newest) or the person presses
+  one; the others go to the trash of SavDrive, with Undo. After an upload that finds some, a window says so.
+  **Don't report again** keeps every pair of the group in `photo_notdup` (Undo: `photos.dupes.unignore`): the group comes
+  back only with a new copy, marked New; the rule then keeps one of the old photos, those said apart from it stay, and
+  only the new copy goes. The settings count the pairs and can report them all again.
+  A group can hold any number of copies. In a group of three or more, **Not a copy of the others** on one photo takes it
+  out (`photos.dupes.ignore` with `one`). Groups are chosen like albums (the box of a group, the rectangle of the mouse,
+  Ctrl/⌘+A): the bar then merges them or does not report them again (`groups`); ⋮ also offers it for all of them.
+- **Faces** (setting, on at the start): the browser reads the photos not read yet (`photos.faces.todo`), finds the faces
+  (SSD MobileNet, landmarks, 128 numbers) and sends them (`photos.faces.set`); the server joins each to the closest person
+  or makes a new one. Naming a person can create (or link) a contact in SavContacts through its API, with the session of
+  SavOffice. One person can be marked **This is me** (`photos.person.me`, column `me`): shown first, called “Me” until it
+  has a name, and the words “me”/“io” in the search find its photos. Turning faces off deletes every face and person
+  (`photos.faces.reset`).
 - **Favourites** are the stars of SavDrive; **the trash** is the one of SavDrive (30 days, then for ever).
 - **Albums**: a photo can be in many; deleting an album leaves its photos where they are. **The link of an album**
   (`#/a/<token>`, `photos.pub.*`) shows its photos to anyone, without an account, while the owner can use SavDrive and

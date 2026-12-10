@@ -1,0 +1,23 @@
+/* The panel of the icon in the menu bar or tray: as the grid of the SavOffice button in the apps */
+html, body { margin: 0; background: transparent; overflow: hidden; user-select: none; -webkit-user-select: none; }
+body { font-family: var(--sav-font, system-ui, sans-serif); color: var(--sav-color-text, inherit); }
+html:not(.mac) body { background: var(--sav-color-surface, Canvas); }
+#root { padding: 14px 14px 10px; display: grid; gap: 12px; }
+.thead { display: flex; align-items: center; padding: 2px 0 4px; }
+/* the logo files of SavOffice (illerom.eu/savoffice/logos/): the icon of the lockup at least 20 px, free space around */
+.thead img { height: 24px; width: auto; }
+.lg-dark { display: none; }
+@media (prefers-color-scheme: dark) { .lg-light { display: none; } .lg-dark { display: block; } }
+.tups { display: grid; gap: 8px; }
+.tup { display: grid; grid-template-columns: 28px 1fr; gap: 4px 10px; align-items: center; padding: 8px 10px; border-radius: 12px; cursor: pointer;
+  background: color-mix(in srgb, var(--sav-color-primary, #646af9) 10%, transparent); }
+.tup img { width: 28px; height: 28px; grid-row: span 2; }
+.tup small { opacity: .75; }
+.tgrid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 4px; max-height: 330px; overflow-y: auto; }
+.tapp { display: grid; justify-items: center; gap: 6px; padding: 10px 4px 8px; border: 0; border-radius: 14px; background: none; color: inherit;
+  font: inherit; font-weight: 600; font-size: .85rem; cursor: pointer; text-align: center; }
+.tapp:hover, .tapp:focus-visible { background: color-mix(in srgb, currentColor 9%, transparent); outline: none; }
+.tapp img { width: 46px; height: 46px; }
+.tapp span { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.tnone { text-align: center; opacity: .7; padding: 14px 0; }
+.tfoot { display: flex; justify-content: space-between; gap: 8px; border-top: 1px solid color-mix(in srgb, currentColor 12%, transparent); padding-top: 8px; }

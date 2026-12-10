@@ -16,7 +16,7 @@
 
 declare(strict_types=1);
 
-const CONTACT_TEXT = ['prefix', 'first', 'middle', 'last', 'suffix', 'nickname', 'company', 'department', 'title'];
+const CONTACT_TEXT = ['prefix', 'first', 'middle', 'last', 'suffix', 'nickname', 'company', 'department', 'title', 'relation'];
 const CONTACT_LISTS = ['emails', 'phones', 'addresses', 'urls'];
 const ADDRESS_PARTS = ['street', 'city', 'region', 'code', 'country'];
 const KNOWN_LABELS = ['home', 'work', 'mobile', 'main', 'fax', 'pager', 'school', 'other'];
@@ -276,6 +276,9 @@ function vcard_card(array $lines): array
                 elseif (preg_match('/^data:image\/[a-z+.-]+;base64,(.*)$/is', trim($value), $m)) $bytes = base64_decode(preg_replace('/\s+/', '', $m[1]) ?? '', true);
                 if (is_string($bytes) && $bytes !== '') $c['photo'] = $bytes;
                 break;
+            case 'X-SAVCONTACTS-RELATION':
+                $c['relation'] = mb_substr(trim(vcard_unescape($value)), 0, 60);
+                break;
             case 'X-SAVCONTACTS-FAVORITE': case 'X-FAVORITE':
                 $c['favorite'] = in_array(strtolower(trim($value)), ['1', 'true', 'yes'], true);
                 break;
@@ -366,6 +369,7 @@ function vcard_write(array $c, string $ver = '3.0'): string
     foreach ($c['urls'] as $x) $field('URL', 'urls', $x['label'], $x['value']);
     if ($c['notes'] !== '') $L[] = 'NOTE:' . $e($c['notes']);
     if ($c['categories']) $L[] = 'CATEGORIES:' . implode(',', array_map($e, $c['categories']));
+    if (($c['relation'] ?? '') !== '') $L[] = 'X-SAVCONTACTS-RELATION:' . $e($c['relation']);
     if (!empty($c['favorite'])) $L[] = 'X-SAVCONTACTS-FAVORITE:TRUE';
     if (!empty($c['photo'])) $L[] = $ver === '4.0' ? 'PHOTO:data:image/jpeg;base64,' . base64_encode($c['photo']) : 'PHOTO;ENCODING=b;TYPE=JPEG:' . base64_encode($c['photo']);
     if (!empty($c['rev'])) $L[] = 'REV:' . $c['rev'];
@@ -421,7 +425,7 @@ function csv_columns(): array
 {
     $one = [
         'first' => ['first name', 'given name', 'nome'], 'middle' => ['middle name', 'additional name', 'secondo nome'], 'last' => ['last name', 'family name', 'cognome'],
-        'prefix' => ['name prefix', 'title', 'titolo', 'prefisso'], 'suffix' => ['name suffix', 'suffix', 'suffisso'], 'nickname' => ['nickname', 'soprannome'],
+        'prefix' => ['name prefix', 'title', 'titolo', 'prefisso'], 'suffix' => ['name suffix', 'suffix', 'suffisso'], 'nickname' => ['nickname', 'soprannome'], 'relation' => ['relationship', 'relation', 'relazione', 'parentela'],
         'company' => ['organization name', 'organization 1 - name', 'company', 'società', 'azienda'], 'department' => ['organization department', 'organization 1 - department', 'department', 'reparto'],
         'title' => ['organization title', 'organization 1 - title', 'job title', 'posizione', 'qualifica', 'ruolo'], 'birthday' => ['birthday', 'compleanno', 'data di nascita'],
         'notes' => ['notes', 'note'], 'categories' => ['labels', 'group membership', 'categories', 'categorie'], 'fullname' => ['name', 'display name', 'nome visualizzato'],

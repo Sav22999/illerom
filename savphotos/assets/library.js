@@ -4,37 +4,74 @@
  * on the page are uploaded. The header is the one of a folder of SavDrive: the title, then the tools; what is chosen
  * takes its place.
  */
-import { btn, bytes, confirm, drop, dropBtn, empty, fail, h, iconBtn, mobile, primary, put, segmented, toast } from './ui.js';
+import { btn, bytes, confirm, dialog, drop, dropBtn, empty, errText, fail, h, icon, iconBtn, mobile, primary, put, segmented, toast } from './ui.js';
 import { getLang, t } from './i18n.js';
-import { LIVE_WAIT, S, api, liveBatch, thumbFor } from './store.js';
-import { commands, frame, go, prefs, setPrefs } from './account.js';
-import { makeGrid, monthLabel } from './grid.js';
+import { LIVE_WAIT, S, api, driveUrl, fileUrl, liveBatch, previewUrl, thumbFor, whenQuiet } from './store.js';
+import { commands, frame, go, pageMenu, prefs, setPrefs } from './account.js';
+import { makeGrid, monthLabel, typeKey, typeLabel } from './grid.js';
+import { allDetails, detailsRows, placeName, selectionRows } from './details.js';
 import { openViewer } from './viewer.js';
 import { addToAlbum, again, albumMenu, didAdd, shareAlbum } from './albums.js';
 import { did, historyDialog, HISTORY_ICON, undoText } from '../../assets/savoffice/undo.js';
+import { memTitle, memoriesStrip, togetherName } from './memories.js';
 
-const TITLES = { all: 'photos', fav: 'favorites', video: 'videos' };
-const PLACE = { all: 'photos', fav: 'favorites', video: 'videos', album: 'albums', pick: 'albums', search: '' };
+const TITLES = { all: 'photos', fav: 'favorites', video: 'videos', area: 'area_photos' };
+const PLACE = { together: 'memories', cat: 'cats', animal: 'animals', memory: 'memories', all: 'photos', fav: 'favorites', video: 'videos', album: 'albums', pick: 'albums', search: '', person: 'people', place: 'locations', area: 'locations' };
+/** The kinds of file that can be left out of the photos (the filter; kept with the settings) */
+export const FMTS = ['jpeg', 'png', 'gif', 'heic', 'webp', 'raw', 'video', 'other'];
+export const fmtName = (k) => ({ video: t('t_video'), other: t('t_other'), pair: 'JPEG+RAW' }[k] || k.toUpperCase());
+const countryName = (cc) => { try { return new Intl.DisplayNames([getLang()], { type: 'region' }).of(cc) || cc; } catch { return cc; } };
+/** The label of its kind at the top of a tile, for the kinds chosen in the settings (all of them unless changed) */
+const badgeOf = (x) => { const b = prefs().badges; return !Array.isArray(b) || b.includes(typeKey(x)) ? typeLabel(x) : null; };
 
 export async function library(root, mode, arg) {
-  let album = null, q = mode === 'search' ? decodeURIComponent(arg || '') : '';
+  let album = null, person = null, q = mode === 'search' ? decodeURIComponent(arg || '') : '';
+  const notFound = () => Object.assign(new Error('not_found'), { code: 'not_found' });
   if (mode === 'album' || mode === 'pick') {
     album = (await api('photos.albums')).albums.find((a) => a.id === arg);
-    if (!album) throw Object.assign(new Error('not_found'), { code: 'not_found' });
+    if (!album) throw notFound();
   }
+  if (mode === 'person') { person = (await api('photos.person', undefined, { id: arg })).person; if (!person) throw notFound(); }
+  // people together (a memory): their names, you first
+  let together = null;
+  if (mode === 'together') {
+    const ids = String(arg || '').split(','), all = (await api('photos.people')).people;
+    together = ids.map((id) => all.find((p) => p.id === id)).filter(Boolean).sort((a, b) => b.me - a.me);
+    if (together.length !== ids.length) throw notFound();
+  }
+  // a place: "IT" (a country) or "IT/Rome" (a town of it)
+  const [pcc, ...prest] = mode === 'place' ? String(arg || '').split('/') : [];
+  const where = mode === 'place' ? { cc: pcc, place: decodeURIComponent(prest.join('/')) } : null;
+  // a memory: its days (from/to), and its place for a trip: "2023-06-02/2023-06-09/IT/Rome"
+  const [mfrom, mto, mcc, ...mrest] = mode === 'memory' ? String(arg || '').split('/') : [];
+  const mem = mode === 'memory' ? { from: mfrom, to: mto || mfrom, ...(mrest.length ? { cc: mcc, place: decodeURIComponent(mrest.join('/')) } : {}) } : null;
+  if (mem && !/^\d{4}-\d\d-\d\d$/.test(mem.from + '') ) throw notFound();
   // the order and the filter chosen (kept with the preferences): newest, oldest, by name, the largest; all, photos, videos, favourites
   let sort = ['old', 'name', 'size'].includes(prefs().sort) ? prefs().sort : 'new', kind = ['photo', 'video'].includes(prefs().kind) ? prefs().kind : 'all', onlyFav = !!prefs().onlyFav;
-  const base = () => (mode === 'fav' ? { fav: 1 } : mode === 'video' ? { video: 1 } : mode === 'album' ? { album: arg } : q ? { q } : {});
+  const base = () => (mode === 'fav' ? { fav: 1 } : mode === 'video' ? { video: 1 } : mode === 'album' ? { album: arg } : mode === 'person' ? { person: person.id }
+    : mode === 'place' ? { cc: where.cc, ...(where.place ? { place: where.place } : {}) } : mem ? { from: mem.from, to: mem.to, mem: 1, ...(mem.place ? { place: mem.place } : {}) } : mode === 'area' ? { bbox: arg } : mode === 'animal' ? { animal: arg } : mode === 'cat' ? { cat: arg } : mode === 'together' ? { people: arg } : q ? { q } : {});
   const query = () => ({ ...base(), ...(sort !== 'new' ? { sort } : {}), ...(kind !== 'all' && mode !== 'video' ? { kind } : {}), ...(onlyFav && mode !== 'fav' ? { fav: 1 } : {}) });
   const sel = new Set();
   let size = prefs().size || 'm', next = null, before = '', summary = null, gone = false, scanning = false;
 
   const head = h('div.dhead'), note = h('div.lnote');
   const main = h('main.hmain.dmain', head, note);
-  frame(root, PLACE[mode] ?? '', main, { cls: 'photos' + (mode === 'pick' ? '.picking' : ''), q, onSearch: mode === 'pick' || mode === 'album' ? null : (v) => { q = v; mode = v ? 'search' : 'all'; before = ''; reload(); } });
-  const grid = makeGrid({ thumb: (x) => thumbFor(x), sel, pick: mode === 'pick', size, onOpen: (i) => view(i), onSelect: () => drawHead() });
+  // the panel of details on the right, as in SavDrive (a window on phones): what is chosen, or the photos of the page
+  const aside = h('aside.ipanel', { 'aria-label': t('details') });
+  const searchable = !['pick', 'album', 'person', 'place', 'area', 'memory'].includes(mode);
+  frame(root, PLACE[mode] ?? '', main, { cls: 'photos' + (mode === 'pick' ? '.picking' : ''), q, aside: mode === 'pick' ? null : aside, info: !!prefs().info && !mobile(),
+    onSearch: searchable ? (v) => { q = v; mode = v ? 'search' : 'all'; before = ''; reload(); } : null });
+  const hbody = root.querySelector('.hbody');
+  const grid = makeGrid({ thumb: (x) => thumbFor(x), sel, pick: mode === 'pick', size, onOpen: (i) => view(i), onSelect: () => { drawHead(); drawInfo(); },
+    badge: badgeOf, menu: mode === 'pick' ? null : (i) => tileMenu(i) });
   grid.setByDay(sort === 'new' || sort === 'old');
   const feed = h('sav-infinite-scroll', { 'end-label': t('all_shown'), 'loading-label': t('loading'), 'error-label': t('err_load'), 'retry-label': t('retry'), threshold: 900 }, grid.el);
+  // the memories on top of all the photos (on unless turned off in the settings)
+  // the first page of photos is asked first: the memories and the totals (loadSummary) after it
+  // (and the small pictures of the first screen too: what you see comes before the rest)
+  let firstDone;
+  const firstPage = new Promise((ok) => { firstDone = ok; }).then(() => whenQuiet(150));
+  if (mode === 'all') main.append(memoriesStrip(firstPage));
   main.append(feed);
   grid.skeleton(); // the shape of the photos while the first page is on its way
   grid.band(main); // press and drag to choose many, as in SavDrive
@@ -50,11 +87,11 @@ export async function library(root, mode, arg) {
       next = r.next;
       if (first) { drawEmpty(); drawHead(); if (r.left > 0) scan(r.left); }
       feed.done(!!next);
-    } catch (e) { if (!gone) { feed.fail(); if (e.code !== 'network') fail(e); } }
+    } catch (e) { if (!gone) { feed.fail(); if (e.code !== 'network') fail(e); } } finally { firstDone(); }
   });
-  function reload() { next = null; sel.clear(); grid.reset(); grid.skeleton(); feed.reset(); feed.load(); drawHead(); loadSummary(); }
+  function reload() { next = null; sel.clear(); grid.reset(); grid.skeleton(); feed.reset(); feed.load(); drawHead(); loadSummary(); drawInfo(); }
   // the first page at once (the end of the list is watched afterwards for the next ones)
-  setTimeout(() => { if (!gone && !next && !grid.items.length) feed.load(); }, 0);
+  if (!next && !grid.items.length) feed.load();
 
   /** Photos never read yet (just arrived from SavDrive): read a few at a time, then the list again. */
   async function scan(left) {
@@ -63,14 +100,15 @@ export async function library(root, mode, arg) {
     const say = (n) => put(note, h('sav-alert', { variant: 'neutral' }, h('sav-spinner', { slot: 'icon' }), t('scanning', { n })));
     say(left);
     try {
-      while (left > 0 && !gone) { left = (await api('photos.scan', {})).left; say(left); }
+      // stops when a round reads nothing (the server keeps a file it cannot read aside, but never ask it in a loop)
+      for (let before = Infinity; left > 0 && left < before && !gone;) { before = left; left = (await api('photos.scan', {})).left; say(left); }
       if (!gone) { put(note); reload(); }
     } catch { put(note); } finally { scanning = false; }
   }
 
   async function loadSummary() {
     try { summary = await api('photos.summary', undefined, query()); } catch { summary = null; }
-    if (!gone) drawHead();
+    if (!gone) { drawHead(); if (!sel.size) drawInfo(); }
   }
 
   function drawEmpty() {
@@ -80,13 +118,14 @@ export async function library(root, mode, arg) {
       : mode === 'fav' ? empty('star', t('no_favs'), t('no_favs_t'))
         : mode === 'video' ? empty('film', t('no_videos'), t('no_videos_t'))
           : mode === 'album' ? empty('album', t('album_empty'), t('album_empty_t'), primary(t('add_photos'), { icon: 'image-plus', href: '#/pick/' + album.id }))
+            : mode === 'person' || mode === 'place' || mode === 'area' || mode === 'animal' || mode === 'cat' || mode === 'together' ? empty(mode === 'person' ? 'smile' : mode === 'together' ? 'users' : mode === 'animal' ? 'paw-print' : mode === 'cat' ? 'shapes' : 'map-pin', t('nothing_here'), t('nothing_here_t'))
             : before ? empty('calendar', t('no_before'), '', btn(t('back_today'), { onclick: () => { before = ''; reload(); } }))
               : empty('images', t('no_photos'), t('no_photos_t'), h('div.prow.wrap.cen', primary(t('upload'), { icon: 'upload', onclick: up }), btn(t('open_drive'), { icon: 'hard-drive', href: '../savdrive/' })));
     put(grid.el, h('div.dempty', e));
   }
 
   // ---------------------------------------------------------------- the header: the title and the tools, or what is chosen
-  const title = () => (album ? album.name : mode === 'search' ? t('results_for', { q }) : t(TITLES[mode] || 'photos'));
+  const title = () => (album ? album.name : person ? person.name || (person.me ? t('me') : t('add_name')) : where ? where.place || countryName(where.cc) : mode === 'search' ? t('results_for', { q }) : mode === 'animal' ? t('an_' + arg) : mode === 'cat' ? t('cat_' + arg) : together ? togetherName(together) : t(TITLES[mode] || 'photos'));
   const chosen = () => grid.items.filter((x) => sel.has(x.id));
   function drawHead() {
     document.title = title() + ' – SavPhotos';
@@ -102,11 +141,16 @@ export async function library(root, mode, arg) {
     if (sel.size) {
       const list = chosen(), allFav = list.length && list.every((x) => x.star);
       put(head, h('div.selbar', iconBtn('x', t('clear_sel'), () => { sel.clear(); grid.redraw(); drawHead(); }), h('b', t('n_chosen', { n: sel.size })), h('span.grow'),
+        infoBtn(),
         iconBtn('album', t('add_to_album'), () => addToAlbum([...sel], () => { sel.clear(); grid.redraw(); drawHead(); })),
+        iconBtn('lock', t('va_move_to'), () => toVault(list)),
         iconBtn(allFav ? 'star-off' : 'star', allFav ? t('unfav') : t('fav'), () => star(list, !allFav)),
         list.length === 1 ? iconBtn('download', t('download'), () => download(list[0])) : null,
         mode === 'album' && list.length === 1 ? iconBtn('image', t('set_cover'), () => setCover(list[0])) : null,
         mode === 'album' ? iconBtn('minus-circle', t('remove_from_album'), () => removeFromAlbum(list)) : null,
+        mode === 'animal' ? iconBtn('x-circle', t('not_animal', { kind: t('an_' + arg) }), () => notAnimal(list)) : null,
+        handKind() ? iconBtn('x-circle', t('not_cat', { kind: t('cat_' + arg) }), () => notKind(list)) : null,
+        mode === 'person' && person ? iconBtn('user-x', personNot(), () => notPerson(list)) : null,
         iconBtn('trash-2', t('delete'), () => trash(list))));
       return;
     }
@@ -123,14 +167,23 @@ export async function library(root, mode, arg) {
       return out;
     }, { placement: 'bottom-end', label: t('jump') }) : null;
     // the title as in SavDrive: a place (a heading), or the path of an album
-    const heading = album ? h('div.crumbwrap', h('sav-breadcrumb.crumbs', { label: t('albums') }, h('sav-breadcrumb-item', { href: '#/albums' }, t('albums')), h('sav-breadcrumb-item', {}, album.name)))
-      : h('h1', title());
+    const crumbs = (label, list) => h('div.crumbwrap', h('sav-breadcrumb.crumbs', { label }, list.map(([l, href]) => h('sav-breadcrumb-item', href ? { href } : {}, l))));
+    const heading = album ? crumbs(t('albums'), [[t('albums'), '#/albums'], [album.name]])
+      : person ? h('div.phead', personHeadFor(person))
+        : where ? crumbs(t('locations'), [[t('locations'), '#/places'], [countryName(where.cc), where.place ? '#/place/' + where.cc : null], where.place ? [where.place] : null].filter(Boolean))
+          : mode === 'area' ? crumbs(t('locations'), [[t('locations'), '#/places'], [t('area_photos')]])
+          : mode === 'animal' ? crumbs(t('animals'), [[t('animals'), '#/animals'], [t('an_' + arg)]])
+          : mode === 'cat' ? crumbs(t('cats'), [[t('cats'), '#/cats'], [t('cat_' + arg)]])
+          : together ? crumbs(t('memories'), [[t('memories'), '#/memories'], [togetherName(together)]])
+            : mem ? crumbs(t('memories'), [[t('memories'), '#/memories'], [memTitle(mem.from, mem.to, mem.place)]])
+            : h('h1', title());
     put(head, heading, count ? h('small.dcount', count) : null, h('span.grow'),
+      person ? dropBtn('more-vertical', t('more'), () => personItems(), { caret: false, placement: 'bottom-end' }) : null,
       mode === 'album' ? [btn(h('span.lbl', t('add_photos')), { icon: 'image-plus', size: 'sm', label: t('add_photos'), href: '#/pick/' + album.id }),
         iconBtn('link', album.shared ? t('shared') : t('share'), () => shareAlbum(album, (a) => { album = a; drawHead(); }), album.shared ? { variant: 'primary', appearance: 'soft' } : {}),
         dropBtn('more-vertical', t('more'), () => albumMenu(album, (a) => { if (a) { album = a; drawHead(); } else go('#/albums'); }), { caret: false, placement: 'bottom-end' })] : null,
       mobile() && grid.items.length ? iconBtn('square-check', t('select'), () => { grid.choose(true); toast(t('select_hint'), 'neutral'); }) : null,
-      iconBtn(HISTORY_ICON, undoText('history'), () => historyDialog()), jump, mode === 'pick' ? null : sortMenu(), mode === 'pick' ? null : filterMenu(),
+      iconBtn(HISTORY_ICON, undoText('history'), () => historyDialog()), mode === 'pick' ? null : infoBtn(), jump, mode === 'pick' ? null : sortMenu(), mode === 'pick' ? null : filterMenu(),
       segmented(t('grid_size'), size, [['s', 'grid-3x3', t('size_s')], ['m', 'layout-grid', t('size_m')], ['l', 'grid-2x2', t('size_l')]], (v) => { size = v; grid.setSize(v); setPrefs({ size: v }).catch(() => {}); }, { class: 'sizes' }));
   }
 
@@ -140,13 +193,22 @@ export async function library(root, mode, arg) {
     return dropBtn('arrow-down-wide-narrow', t('sort_by'), () => [{ head: t('sort_by') }, ...[['new', 'clock-arrow-down'], ['old', 'clock-arrow-up'], ['name', 'arrow-down-a-z'], ['size', 'hard-drive']].map(([k, ic]) => [ic, t('sort_' + k), () => set(k), { check: sort === k }])],
       { placement: 'bottom-end', caret: false });
   }
+  /** The kinds of file shown (all unless some are left out): one more or one less; at least one stays. */
+  const types = () => (Array.isArray(prefs().types) ? prefs().types.filter((k) => FMTS.includes(k)) : FMTS);
+  function flipType(k) {
+    const cur = new Set(types());
+    if (cur.has(k)) cur.delete(k); else cur.add(k);
+    if (!cur.size) return;
+    setPrefs({ types: cur.size === FMTS.length ? undefined : FMTS.filter((f) => cur.has(f)) }).then(() => { before = ''; reload(); }).catch(fail);
+  }
   /** Which photos: all, photos only, videos only, and the favourites only; the button is marked when something is left out. */
   function filterMenu() {
     const on = (kind !== 'all' && mode !== 'video') || (onlyFav && mode !== 'fav');
     const setKind = (v) => { kind = v; setPrefs({ kind: v }).catch(() => {}); reload(); };
     const d = dropBtn('funnel', t('filter'), () => [{ head: t('filter') }, ...(mode === 'video' ? [] : [['images', t('kind_all'), () => setKind('all'), { check: kind === 'all' }], ['image', t('kind_photo'), () => setKind('photo'), { check: kind === 'photo' }], ['film', t('kind_video'), () => setKind('video'), { check: kind === 'video' }]]),
-      ...(mode === 'fav' ? [] : ['-', ['star', t('only_fav'), () => { onlyFav = !onlyFav; setPrefs({ onlyFav }).catch(() => {}); reload(); }, { check: onlyFav }]])], { placement: 'bottom-end', caret: false });
-    if (on) { const b = d.querySelector('sav-button'); b.variant = 'primary'; b.appearance = 'soft'; }
+      ...(mode === 'fav' ? [] : ['-', ['star', t('only_fav'), () => { onlyFav = !onlyFav; setPrefs({ onlyFav }).catch(() => {}); reload(); }, { check: onlyFav }]]),
+      '-', { head: t('file_types') }, ...FMTS.map((k) => [null, fmtName(k), () => flipType(k), { check: types().includes(k) }])], { placement: 'bottom-end', caret: false });
+    if (on || types().length < FMTS.length) { const b = d.querySelector('sav-button'); b.variant = 'primary'; b.appearance = 'soft'; }
     return d;
   }
 
@@ -163,6 +225,16 @@ export async function library(root, mode, arg) {
     if (mode === 'fav') loadSummary();
   }
   function download(x) { const a = h('a', { href: `../savdrive/api/?r=file.get&id=${encodeURIComponent(x.id)}`, download: x.name }); document.body.append(a); a.click(); a.remove(); }
+  /** Photos moved into a Vault album (./vault.js): encrypted there, then deleted for good here. after(ids moved) */
+  async function toVault(list, after) {
+    const { moveToVault } = await import('./vault.js');
+    await moveToVault(list, (ids) => {
+      grid.remove(ids);
+      for (const id of ids) sel.delete(id);
+      grid.redraw(); drawHead(); drawEmpty(); loadSummary(); refreshSpace();
+      after?.(ids);
+    });
+  }
   async function trash(list) {
     if (!(await confirm(t('delete_q', { n: list.length }), t('delete_t'), t('delete')))) return false;
     const ids = list.map((x) => x.id);
@@ -172,6 +244,45 @@ export async function library(root, mode, arg) {
     did(t('deleted_n', { n: ids.length }), async () => { await api('node.restore', { ids }); again(); refreshSpace(); }, { icon: 'trash-2' });
     drawEmpty(); loadSummary(); refreshSpace();
     return true;
+  }
+  /** The name of the person of the page, as on its head. */
+  const personLabel = () => person.name || (person.me ? t('me') : t('add_name'));
+  const personMine = () => person.me && !person.name;
+  const personAnon = () => !person.me && !person.name;
+  const personNot = () => (personMine() ? t('pn_not_me') : personAnon() ? t('pn_not_anon') : t('pn_not', { name: personLabel() }));
+  /** In a person: "Not {name}" for these photos: their faces of this person are nobody's (with Undo), never theirs again. */
+  async function notPerson(list) {
+    const ids = list.map((x) => x.id), pid = person.id, name = personLabel();
+    const r = await api('photos.person.notthis', { id: pid, photos: ids });
+    if (r.person) { person = { ...person, ...r.person }; }
+    grid.remove(ids);
+    ids.forEach((id) => sel.delete(id));
+    drawHead();
+    const one = ids.length === 1 ? '_1' : '';
+    did(personMine() ? t('pn_done_me' + one, { n: ids.length }) : personAnon() ? t('pn_done_anon' + one, { n: ids.length }) : t('pn_done' + one, { n: ids.length, name }), async () => { await api('photos.face.assign', { ids: r.faces, person: pid }); again(); }, { icon: 'user-x' });
+    drawEmpty(); loadSummary();
+  }
+  /** A kind seen in the photos (not People or Animals, which come from faces and animals): it can be taken away by hand */
+  function handKind() { return mode === 'cat' && arg !== 'people' && arg !== 'animals'; }
+  /** In a kind: "Not food", said by hand for these photos (kept when they are looked at again), with Undo. */
+  async function notKind(list) {
+    const ids = list.map((x) => x.id), kind = arg;
+    await api('photos.cats.hand', { ids, kind, on: false });
+    grid.remove(ids);
+    ids.forEach((id) => sel.delete(id));
+    drawHead();
+    did(t(ids.length === 1 ? 'not_cat_done_1' : 'not_cat_done', { n: ids.length, kind: t('cat_' + kind) }), async () => { await api('photos.cats.hand', { ids, kind, on: true }); again(); }, { icon: 'x-circle' });
+    drawEmpty(); loadSummary();
+  }
+  /** In an animal: "Not a cat", said by hand for these photos (kept when they are looked at again), with Undo. */
+  async function notAnimal(list) {
+    const ids = list.map((x) => x.id), kind = arg;
+    await api('photos.animal.hand', { ids, kind, on: false });
+    grid.remove(ids);
+    ids.forEach((id) => sel.delete(id));
+    drawHead();
+    did(t('not_animal_done', { n: ids.length, kind: t('an_' + kind) }), async () => { await api('photos.animal.hand', { ids, kind, on: true }); again(); }, { icon: 'x-circle' });
+    drawEmpty(); loadSummary();
   }
   async function removeFromAlbum(list) {
     const ids = list.map((x) => x.id), id = album.id;
@@ -186,10 +297,100 @@ export async function library(root, mode, arg) {
     album = (await api('photos.album.cover', { id, item: x.id })).album;
     did(t('cover_set'), was && was !== x.id ? async () => { await api('photos.album.cover', { id, item: was }); again(); } : null, { icon: 'image' });
   }
+  // ---------------------------------------------------------------- the panel of details (on the right; a window on phones), as in SavDrive
+  const infoOpen = () => hbody.classList.contains('withinfo');
+  function infoBtn() { const on = infoOpen() && !mobile(); return iconBtn('info', t('details'), () => toggleInfo(), on ? { variant: 'primary', appearance: 'soft' } : {}); }
+  function toggleInfo(force) {
+    if (mobile()) { const box = h('div.ipanel.indialog'); const d = dialog({ title: t('details'), width: '26rem', body: box, actions: [{ label: t('close') }] }); infoContent(true, () => d.hide()).then((c) => put(box, c)).catch((e) => put(box, h('p.muted', errText(e)))); return; }
+    const on = force ?? !infoOpen();
+    hbody.classList.toggle('withinfo', on);
+    setPrefs({ info: on }).catch(() => {});
+    drawHead();
+    drawInfo();
+  }
+  /** "Details" of one photo (its right click): it alone is chosen, and the panel opens (a window on phones) */
+  function showInfo(x) {
+    if (!(sel.has(x.id) && sel.size === 1)) { sel.clear(); sel.add(x.id); grid.redraw(); drawHead(); }
+    if (infoOpen() && !mobile()) drawInfo(); else toggleInfo(true);
+  }
+  const infoMemo = new Map();
+  const getItem = (x) => { const k = x.id + '|' + (x.v || ''); if (!infoMemo.has(k)) infoMemo.set(k, api('photos.item', undefined, { id: x.id }).then((r) => r.item).catch((e) => { infoMemo.delete(k); throw e; })); return infoMemo.get(k); };
+  let infoTurn = 0;
+  async function drawInfo() {
+    if (!infoOpen() || gone) return;
+    const n = ++infoTurn;
+    if (sel.size === 1) put(aside, h('div.ihead', h('sav-skeleton', { style: 'width:100%;height:1.2rem' })), h('sav-skeleton.ithumbsk', { shape: 'rect' }));
+    try { const c = await infoContent(false); if (n === infoTurn) put(aside, c); } catch (e) { if (n === infoTurn) put(aside, h('p.muted', errText(e))); }
+  }
+  async function infoContent(inDialog, closeDialog) {
+    const close = inDialog ? null : iconBtn('x', t('close'), () => toggleInfo(false));
+    const list = chosen();
+    if (list.length > 1) return [h('div.ihead', h('span.iic', icon('layers')), h('h3', t('n_chosen', { n: list.length })), close), selectionRows(list)];
+    if (!list.length) {
+      const row = (label, v) => (v ? h('div.drow', h('dt', label), h('dd', v)) : null);
+      return [h('div.ihead', h('span.iic', icon(person ? 'smile' : where || mode === 'area' ? 'map-pin' : album ? 'album' : 'images')), h('h3', title()), close),
+        h('dl.irows', row(t('info_items'), summary ? summary.count.toLocaleString(getLang()) : ''), row(t('videos'), summary?.videos ? String(summary.videos) : ''), row(t('size'), summary ? bytes(summary.bytes) : ''),
+          row(t('info_when'), summary?.months?.length ? `${monthLabel(summary.months[summary.months.length - 1].ym)} – ${monthLabel(summary.months[0].ym)}` : '')),
+        h('p.muted.small.ihint', t('info_hint'))];
+    }
+    const x = list[0], it = await getItem(x);
+    const reopen = () => { infoMemo.clear(); if (inDialog) { closeDialog?.(); toggleInfo(true); } else drawInfo(); };
+    return [h('div.ihead', h('span.iic', icon(x.video ? 'film' : 'image')), h('h3', { title: it.name }, it.name), close),
+      h('button.ithumb', { type: 'button', title: t(x.video ? 'open_video' : 'open_photo'), onclick: () => { closeDialog?.(); view(grid.items.indexOf(x)); } }, (() => { const im = h('img', { alt: '' }); thumbFor(x).then((u) => { im.src = u; }, () => im.replaceWith(icon(x.video ? 'film' : 'image'))); return im; })()),
+      detailsRows(it, { onFace: async (f) => { const { nameDialog } = await import('./people.js'); if (await nameDialog({ face: f })) reopen(); }, close: () => closeDialog?.() }),
+      h('div.prow.wrap.iact', btn(t('all_details'), { size: 'sm', icon: 'list', onclick: () => allDetails(it) }), btn(t('show_in_drive'), { size: 'sm', icon: 'folder-open', href: driveUrl(it.folder ? '#/f/' + it.folder : '#/') }))];
+  }
+
+  // ---------------------------------------------------------------- the right click on a photo (the menu of SavOffice): the photo, or all those chosen with it
+  function tileMenu(i) {
+    const x = grid.items[i];
+    if (!x) return null;
+    const many = sel.has(x.id) && sel.size > 1, list = many ? chosen() : [x], allFav = list.every((y) => y.star);
+    const raw = x.fmt === 'raw';
+    return [
+      many ? { head: t('n_chosen', { n: list.length }) } : null,
+      many ? null : ['maximize-2', t(x.video ? 'open_video' : 'open_photo'), () => view(i)],
+      many ? null : ['external-link', t(x.video ? 'open_video_tab' : 'open_photo_tab'), () => window.open(raw ? previewUrl(x.id) : fileUrl(x.id, true), '_blank', 'noopener')],
+      ['info', t('details'), () => (many ? (infoOpen() && !mobile() ? drawInfo() : toggleInfo(true)) : showInfo(x))],
+      '-',
+      [allFav ? 'star-off' : 'star', allFav ? t('unfav') : t('fav'), () => star(list, !allFav)],
+      ['album', t('add_to_album'), () => addToAlbum(list.map((y) => y.id))],
+      ['lock', t('va_move_to'), () => toVault(list)],
+      many ? null : ['download', t('download'), () => download(x)],
+      many ? null : ['folder-open', t('show_in_drive'), async () => { const it = await getItem(x); location.href = driveUrl(it.folder ? '#/f/' + it.folder : '#/'); }],
+      mode === 'album' && !many ? ['image', t('set_cover'), () => setCover(x)] : null,
+      mode === 'album' ? ['minus-circle', t('remove_from_album'), () => removeFromAlbum(list)] : null,
+      mode === 'animal' ? ['x-circle', t('not_animal', { kind: t('an_' + arg) }), () => notAnimal(list)] : null,
+      handKind() ? ['x-circle', t('not_cat', { kind: t('cat_' + arg) }), () => notKind(list)] : null,
+      mode === 'person' && person ? ['user-x', personNot(), () => notPerson(list)] : null,
+      '-',
+      ['trash-2', t('delete'), () => trash(list), { danger: true }],
+    ];
+  }
+
+  // ---------------------------------------------------------------- one person: its head and its menu (people.js)
+  let personMod = null;
+  // the name of its contact in SavContacts (changed there): taken here too, at once and when it changes again
+  let stopContacts = null;
+  const contactsAgain = (force) => personMod?.syncContacts([person], force).then((ch) => { const x = ch?.get(person.id); if (x && !gone) personChanged(x); });
+  import('./people.js').then((m) => { personMod = m; if (person && !gone) { drawHead(); contactsAgain(false); stopContacts = m.onContactsChanged(contactsAgain); } });
+  const personChanged = (p, into) => {
+    if (!p) { go(into ? '#/person/' + into.id : '#/people'); return; }
+    // fewer (or more) photos: faces taken away or given back (Check the faces one by one): the grid is read again
+    const moved = p.count !== undefined && p.count !== person.count;
+    person = { ...person, ...p }; drawHead();
+    if (moved) again();
+  };
+  const personHeadFor = (p) => (personMod ? personMod.personHead(p, personChanged) : h('h1', p.name || (p.me ? t('me') : t('add_name'))));
+  const personItems = () => (personMod ? personMod.personMenu(person, personChanged) : []);
+
   // ---------------------------------------------------------------- the viewer
+  let facesDirty = false;
   function view(i) {
     openViewer({
-      items: grid.items, index: i,
+      items: grid.items, index: i, person: mode === 'person' && person ? person.id : null,
+      // names changed from the tags: the page is read again once the viewer is closed
+      onclose: () => { if (facesDirty) { facesDirty = false; again(); } },
       more: async () => {
         if (!next) return false;
         const r = await api('photos.list', undefined, { ...query(), cursor: next });
@@ -200,14 +401,18 @@ export async function library(root, mode, arg) {
         star: async (x, on) => { await api('node.star', { ids: [x.id], on }); x.star = on || undefined; grid.update(x); didStar([x.id], on); },
         trash: (x) => trash([x]),
         album: (x) => addToAlbum([x.id]),
+        // into a Vault album: encrypted, then gone from here (true: it left the photos)
+        vault: (x) => new Promise((res) => { toVault([x], (ids) => res(ids.includes(x.id))).then(() => res(false)); }),
         remove: mode === 'album' ? async (x) => { await removeFromAlbum([x]); return true; } : null,
         cover: mode === 'album' ? (x) => setCover(x) : null,
+        face: async (f) => { const { nameDialog } = await import('./people.js'); const p = await nameDialog({ face: f }); if (p) infoMemo.clear(); return p; },
+        // a name changed from a tag on a face: what is remembered of the photos is read again, the page when it is a person's
+        faceChanged: () => { infoMemo.clear(); facesDirty = true; },
       },
     });
   }
 
   // ---------------------------------------------------------------- files dropped on the page are uploaded (as in SavDrive)
-  const hbody = root.querySelector('.hbody');
   const over = (e) => { if (mode === 'pick' || ![...(e.dataTransfer?.types || [])].includes('Files')) return; e.preventDefault(); main.classList.add('dropping'); };
   const out = (e) => { if (!hbody.contains(e.relatedTarget)) main.classList.remove('dropping'); };
   const dropped = async (e) => {
@@ -265,6 +470,13 @@ export async function library(root, mode, arg) {
     reload();
   };
   addEventListener('savphotos-changed', changed);
+  // a merge taken back (people.js): the photos of this person are not the same any more
+  const peopleChanged = (e) => {
+    if (mode !== 'person' || !person || gone) return;
+    const x = [e.detail?.into, e.detail?.person].find((p) => p?.id === person.id);
+    if (x) { person = { ...person, ...x }; reload(); }
+  };
+  addEventListener('savphotos-people', peopleChanged);
   const keys = (e) => {
     if (e.target.closest?.('sav-input, input, textarea, sav-dialog') || document.querySelector('.viewer')) return;
     if (e.key === 'Escape' && sel.size) { sel.clear(); grid.redraw(); drawHead(); }
@@ -279,9 +491,35 @@ export async function library(root, mode, arg) {
     mode === 'album' ? ['image-plus', t('add_photos'), '#/pick/' + album.id] : null,
   ]]);
 
+  // the right click on the empty space of the page: what is chosen, or what the page can do (the album, the person…)
+  pageMenu(() => {
+    if (sel.size && mode !== 'pick') {
+      const list = chosen(), allFav = list.every((y) => y.star);
+      return [{ head: t('n_chosen', { n: list.length }) },
+        ['info', t('details'), () => (infoOpen() && !mobile() ? drawInfo() : toggleInfo(true))],
+        [allFav ? 'star-off' : 'star', allFav ? t('unfav') : t('fav'), () => star(list, !allFav)],
+        ['album', t('add_to_album'), () => addToAlbum(list.map((y) => y.id))],
+        ['lock', t('va_move_to'), () => toVault(list)],
+        list.length === 1 ? ['download', t('download'), () => download(list[0])] : null,
+        mode === 'album' && list.length === 1 ? ['image', t('set_cover'), () => setCover(list[0])] : null,
+        mode === 'album' ? ['minus-circle', t('remove_from_album'), () => removeFromAlbum(list)] : null,
+        ['trash-2', t('delete'), () => trash(list), { danger: true }], '-',
+        ['x', t('clear_sel'), () => { sel.clear(); grid.redraw(); drawHead(); }]];
+    }
+    const all = ['square-check', t('select_all'), () => { for (const x of grid.items) sel.add(x.id); grid.redraw(); drawHead(); }];
+    if (mode === 'pick') return [all];
+    return [
+      ['upload', t('ctx_upload'), async () => { const { chooseFiles } = await import('./upload.js'); chooseFiles(); }],
+      grid.items.length ? all : null,
+      ['info', t('details'), () => toggleInfo()],
+      ...(mode === 'album' && album ? ['-', ...albumMenu(album, (a) => { if (a) { album = a; drawHead(); } else go('#/albums'); })] : []),
+      ...(mode === 'person' && person ? ['-', ...personItems()] : []),
+    ];
+  });
+
   drawHead();
-  loadSummary();
-  return () => { gone = true; clearTimeout(freshTimer); removeEventListener('savphotos-photo', arrived); removeEventListener('savphotos-changed', changed); removeEventListener('keydown', keys); };
+  firstPage.then(() => { if (!gone) loadSummary(); });
+  return () => { gone = true; stopContacts?.(); clearTimeout(freshTimer); removeEventListener('savphotos-photo', arrived); removeEventListener('savphotos-changed', changed); removeEventListener('savphotos-people', peopleChanged); removeEventListener('keydown', keys); };
 }
 
 /** The space in the side menu, after something went to the trash or arrived. */
@@ -289,6 +527,7 @@ export async function refreshSpace() {
   try {
     const me = await api('auth.me');
     if (me.user) Object.assign(S.user, { used: me.user.used, quota: me.user.quota, unlimited: me.user.unlimited });
+    if (me.user) dispatchEvent(new CustomEvent('savoffice-space', { detail: { used: me.user.used, quota: me.user.quota } })); // the note of every app (savoffice.js)
     const { spaceBox } = await import('./account.js');
     const old = document.querySelector('.hside .quota'), box = spaceBox();
     if (old && box) old.replaceWith(box);

@@ -31,6 +31,9 @@ const WORDS = {
     need_net: 'Serve la connessione per installare', need_acc: 'Accedi per scaricare e aprire le app', acc_need: 'Per scaricare e aprire le app serve l’accesso.',
     check: 'Controlla aggiornamenti', checking: 'Controllo…', last: 'Ultimo controllo: {t}', never: 'mai',
     space: 'Sul Mac', space_t: '{s} per {n} app', space_none: 'Ancora nessuna app installata', space_more: 'Le app installate funzionano anche senza connessione.',
+    tray: 'Icona nella barra dei menu', tray_w: 'Icona nell’area di notifica', tray_t: 'Apre le app con un clic e mostra quando SavDrive o SavPhotos stanno caricando file.',
+    cloud: 'Su SavDrive', cloud_t: '{u} di {q} usati', cloud_unl: '{u} usati', cloud_full: 'Spazio quasi esaurito', cloud_open: 'Gestisci lo spazio', by: 'Sviluppato da Saverio Morelli',
+    give_h: 'SavOffice è open source, europeo e gratuito', give_t: 'Senza pubblicità e senza tracciamento, grazie a chi dona. Se ti è utile, anche un piccolo contributo aiuta.', give_yes: 'Dona', give_later: 'Non ora', give_done: 'Ho già donato',
     remove_q: 'Rimuovere {app}?', remove_t: 'Si toglie la copia di {app} installata su questo Mac ({s}). Quello che hai nel tuo account resta dov’è, come le copie per l’uso offline e le modifiche non ancora inviate: partono alla prossima apertura, anche dal browser.',
     open_q: '{app} è aperta', open_t: 'Per aggiornarla bisogna ricaricare la finestra, e quello che non è ancora salvato potrebbe andare perso. Puoi aggiornarla quando la chiudi.',
     when_close: 'Quando la chiudo', now: 'Aggiorna e ricarica', cancel: 'Annulla',
@@ -83,6 +86,9 @@ const WORDS = {
     need_net: 'Installing needs the connection', need_acc: 'Sign in to download and open the apps', acc_need: 'Downloading and opening the apps needs an account.',
     check: 'Check for updates', checking: 'Checking…', last: 'Last check: {t}', never: 'never',
     space: 'On the Mac', space_t: '{s} for {n} apps', space_none: 'No app installed yet', space_more: 'Installed apps work without a connection too.',
+    tray: 'Icon in the menu bar', tray_w: 'Icon in the system tray', tray_t: 'Opens the apps with a click and shows when SavDrive or SavPhotos are uploading files.',
+    cloud: 'On SavDrive', cloud_t: '{u} of {q} used', cloud_unl: '{u} used', cloud_full: 'Almost out of space', cloud_open: 'Manage space', by: 'Developed by Saverio Morelli',
+    give_h: 'SavOffice is open-source, EU-based and free', give_t: 'No ads and no tracking, thanks to those who donate. If it is useful to you, even a small contribution helps.', give_yes: 'Donate', give_later: 'Not now', give_done: 'I already donated',
     remove_q: 'Remove {app}?', remove_t: 'The copy of {app} installed on this Mac goes ({s}). What is in your account stays where it is, and so do the offline copies and the changes not sent yet: they go out the next time it opens, from the browser too.',
     open_q: '{app} is open', open_t: 'To update it the window has to reload, and what is not saved yet could be lost. You can update it when you close it.',
     when_close: 'When I close it', now: 'Update and reload', cancel: 'Cancel',
@@ -326,7 +332,7 @@ function card(a) {
   } else if (a.installed && a.update) {
     const waiting = a.staged && a.open && (S.settings.autoUpdate || a.applyOnClose);
     const v = a.staged || a.remote;
-    state.push(h('div.upd' + (waiting ? '.wait' : ''), icon(waiting ? 'clock' : 'arrow-up'), waiting ? t('on_close') : v?.version ? t('new_v', { v: v.version }) : t('new_any')));
+    state.push(h('div.upd' + (waiting ? '.wait' : ''), icon(waiting ? 'clock' : 'arrow-up'), waiting ? t('on_close') : v?.version ? t('new_v', { v: v.version + (v.cache ? ` (${String(v.cache).split('-').pop()})` : '') }) : t('new_any')));
   }
   const actions = [];
   if (!a.installed) {
@@ -382,6 +388,9 @@ function visible() {
   });
 }
 
+/** the updates that can be made now: "Update all" (the open apps wait for their own Update, the busy ones are downloading) */
+const readyToUpdate = () => S.apps.filter((a) => a.installed && a.update && !a.open && !a.busy);
+
 function drawMain() {
   if (!ui) return;
   if (view === 'settings') { put(ui.main, settingsView()); return; }
@@ -405,9 +414,10 @@ function drawMain() {
   }
   const grid = ui.main.querySelector('.grid');
   // only the cards change while something downloads: the open menus of the others stay open
-  const key = view + '|' + editing + '|' + query + '|' + S.online + '|' + !!S.account + '|' + S.accountKnown + '|' + S.handoff + '|' + JSON.stringify(S.selfUpdate || null);
+  const key = view + '|' + editing + '|' + query + '|' + readyToUpdate().length + '|' + S.online + '|' + !!S.account + '|' + S.accountKnown + '|' + S.handoff + '|' + JSON.stringify(S.selfUpdate || null);
   if (grid && body.classList?.contains('grid') && ui.main.dataset.view === key) put(grid, [...body.children]);
-  else put(ui.main, h('div.dhead', h('div.dtitle', h('h1', head[0]), view === 'installed' && !editing && !query && list.length > 1 ? btn(t('order'), { icon: 'pencil', appearance: 'ghost', onclick: () => { editing = true; drawMain(); } }) : null), h('p', head[1])), S.online ? null : h('sav-alert.offnote', { variant: 'warning', icon: 'cloud' }, t('offline_note')),
+  else put(ui.main, h('div.dhead', h('div.dtitle', h('h1', head[0]), view === 'installed' && !editing && !query && list.length > 1 ? btn(t('order'), { icon: 'pencil', appearance: 'ghost', onclick: () => { editing = true; drawMain(); } }) : null,
+    view === 'updates' && readyToUpdate().length ? btn(`${t('update_all')} (${readyToUpdate().length})`, { variant: 'primary', appearance: 'solid', icon: 'refresh', disabled: !S.account || (!S.online && !readyToUpdate().every((a) => a.staged)), onclick: () => api.updateAll() }) : null), h('p', head[1])), S.online ? null : h('sav-alert.offnote', { variant: 'warning', icon: 'cloud' }, t('offline_note')),
     selfNote(),
     !S.account && handoffNote(),
     !S.account && !S.handoff && (S.accountKnown || !S.online) ? h('sav-alert.offnote.accnote', { variant: 'primary', icon: 'user' }, h('b', t('acc_h')), h('p', t('acc_need') + ' ' + t('acc_p')),
@@ -436,10 +446,11 @@ function settingsView() {
       S.separateSupported
         ? row(t('separate'), t('separate_t'), toggle(t('separate'), st.separate !== false, (v) => set({ separate: v })), S.apps.some((a) => a.installed) ? btn(t('show_finder'), { onclick: () => api.reveal() }) : null)
         : row(t('icons'), t('icons_t'), toggle(t('icons'), st.shortcuts, (v) => set({ shortcuts: v })), st.shortcuts && S.apps.some((a) => a.installed) ? btn(t('show_finder'), { onclick: () => api.reveal() }) : null),
+      row(t(api.platform === 'darwin' ? 'tray' : 'tray_w'), t('tray_t'), toggle(t('tray'), st.tray !== false, (v) => set({ tray: v }))),
       row(t('lang'), t('lang_t'), select(t('lang'), [['auto', t('lang_auto')], ['it', 'Italiano'], ['en', 'English']], st.lang, (v) => set({ lang: v })))),
     section(t('s_off'), t('s_off_p'),
       h('div.orow', h('div.orow-t', h('ul.olist', ['edit', 'queue', 'read', 'online'].map((lv) => h('li', h('b', t('off_l_' + lv)), ': ', byLevel(lv))))))),
-    section(t('s_about'), null,
+    section(t('s_about'), null, h('div.orow.ocredit', credit()),
       row(t('about_v', { v: S.version }) + selfStatus(), t('about_t'),
         S.selfUpdate?.status === 'ready' ? btn(t('su_now'), { variant: 'primary', appearance: 'solid', onclick: () => api.selfInstall() }) : null, btn(t('site'), { onclick: () => api.external('https://www.illerom.eu/savoffice/') }), btn(t('source'), { onclick: () => api.external('https://github.com/Sav22999/illerom/tree/main/desktop') }))),
   ];
@@ -454,10 +465,24 @@ function drawChrome() {
     if (el) { el.textContent = count(v) || ''; el.classList.toggle('hot', v === 'updates' && upd.length > 0); }
   }
   const ready = upd.filter((a) => !a.open && !a.busy);
-  ui.newb.hidden = ready.length < 2;
+  ui.newb.hidden = ready.length < 2 || view === 'updates'; // in Updates the button is beside the title
   ui.newb.textContent = `${t('update_all')} (${ready.length})`;
   const size = inst.reduce((s, a) => s + a.size, 0);
   put(ui.quota, h('div.qhead', icon('database'), h('b', t('space'))), h('span', inst.length ? t('space_t', { s: bytes(size), n: inst.length }) : t('space_none')), h('small', t('space_more')));
+  // the space of the account in SavDrive (all the apps keep their files there)
+  const c = S.cloud, full = c && !c.unlimited && c.quota > 0 && c.used / c.quota >= 0.95;
+  ui.cloud.hidden = !c;
+  if (c) put(ui.cloud, h('div.qhead', icon('cloud'), h('b', t('cloud'))), h('span', c.unlimited ? t('cloud_unl', { u: bytes(c.used) }) : t('cloud_t', { u: bytes(c.used), q: bytes(c.quota) })),
+    c.unlimited ? null : h('sav-progress-bar', { value: Math.min(100, Math.round((c.used / (c.quota || 1)) * 100)), max: 100, size: 'sm', variant: full ? 'danger' : 'primary', 'aria-label': t('cloud') }),
+    full ? h('small.err', t('cloud_full')) : null,
+    h('a.qlink', { href: '#', onclick: (e) => { e.preventDefault(); const d = S.apps.find((a) => a.slug === 'savdrive'); if (d?.installed && S.account) act.open('savdrive'); else api.external('https://www.illerom.eu/savdrive/#/settings'); } }, t('cloud_open')));
+  // now and then, after some days of use: SavOffice lives on donations
+  ui.give.hidden = !S.give;
+  if (S.give && !ui.give.firstChild) put(ui.give, h('sav-card.give', { appearance: 'outlined' }, h('div.givein', h('b', icon('heart'), ' ', t('give_h')), h('small', t('give_t')),
+    h('div.givebtns', btn(t('give_yes'), { variant: 'primary', appearance: 'solid', size: 'sm', icon: 'heart', onclick: () => api.give('donate') }),
+      btn(t('give_later'), { appearance: 'ghost', variant: 'neutral', size: 'sm', onclick: () => api.give('later') }),
+      btn(t('give_done'), { appearance: 'ghost', variant: 'neutral', size: 'sm', onclick: () => api.give('done') })))));
+  if (!S.give) ui.give.replaceChildren();
   ui.offb.hidden = S.online;
   // who is signed in: the avatar with its menu, or Sign in
   const sig = JSON.stringify([S.account, S.online, S.lang]);
@@ -482,8 +507,13 @@ function go(v) {
   ui.nav.querySelectorAll('sav-menu-item').forEach((i) => i.toggleAttribute('current', i.getAttribute('value') === v));
   ui.bnav.querySelectorAll('sav-bottom-nav-item').forEach((i) => i.toggleAttribute('current', i.getAttribute('value') === v));
   drawMain();
+  drawChrome();
   window.scrollTo(0, 0);
 }
+
+/** Who made SavOffice, with the logo of Illerom (light and dark), at the bottom of the side and in Settings › About. */
+const credit = () => h('a.credit', { href: '#', title: 'illerom.eu', onclick: (e) => { e.preventDefault(); api.external('https://www.illerom.eu/'); } },
+  h('small', t('by')), h('img.lg-light', { src: 'icons/illerom.svg', alt: 'Illerom' }), h('img.lg-dark', { src: 'icons/illerom-dark.svg', alt: 'Illerom' }));
 
 function drawAll() {
   document.documentElement.lang = L();
@@ -499,11 +529,12 @@ function drawAll() {
   const check = iconBtn('refresh', t('check'), () => api.check());
   const offb = h('sav-badge.offb', { variant: 'warning', appearance: 'soft', pill: true }, icon('cloud'), ' ', t('offline'));
   const acct = h('div.acct');
-  ui = { nav, bnav, newb, check, offb, acct, quota: h('div.quota'), main: h('main.hmain') };
+  ui = { nav, bnav, newb, check, offb, acct, quota: h('div.quota'), cloud: h('div.quota.qcloud'), give: h('div.givebox'), main: h('main.hmain') };
   check.button = check.querySelector('sav-button');
   put(root, h('div.home',
-    h('header.htop', h('div.brand', h('img', { src: 'icons/savoffice.svg', alt: '' }), h('b', 'SavOffice')), search, h('div.spacer'), offb, check, iconBtn('settings', t('settings'), () => go('settings')), acct),
-    h('div.hbody', h('aside.hside', newb, nav, ui.quota), ui.main),
+    h('header.htop', h('div.brand', { role: 'img', 'aria-label': 'SavOffice' }, // the files of the logo, never the name typed (illerom.eu/savoffice/logos/)
+      h('img.lg-light.wide', { src: 'icons/savoffice-lockup.svg', alt: '' }), h('img.lg-dark.wide', { src: 'icons/savoffice-lockup-dark.svg', alt: '' }), h('img.narrow', { src: 'icons/savoffice.svg', alt: '' })), search, h('div.spacer'), offb, check, iconBtn('settings', t('settings'), () => go('settings')), acct),
+    h('div.hbody', h('aside.hside', newb, nav, ui.quota, ui.cloud, ui.give, credit()), ui.main),
     bnav));
   drawChrome();
   drawMain();

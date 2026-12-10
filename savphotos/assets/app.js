@@ -34,7 +34,15 @@ async function boot() {
     if (e.code !== 'network') console.error(e);
   }
   addEventListener('hashchange', route);
+  // the right click says "Refresh" (as in SavDrive): the page's contents are read again, the page itself is not reloaded
+  window.SavOffice?.context?.refresh?.(() => route());
   route();
+  // faces never looked at (face recognition, on unless turned off): looked at in this browser a little after the start
+  if (S.photos?.allowed) setTimeout(() => import('./faces.js').then((m) => m.kickFaces()).catch(() => {}), 5000);
+  // the animals after the faces have started (the same TensorFlow.js, the GPU shared)
+  if (S.photos?.allowed) setTimeout(() => import('./animals.js').then((m) => m.kickAnimals()).catch(() => {}), 9000);
+  // the kinds of photo after them (the same TensorFlow.js)
+  if (S.photos?.allowed) setTimeout(() => import('./cats.js').then((m) => m.kickCats()).catch(() => {}), 15000);
   if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => {});
 }
 
@@ -60,7 +68,21 @@ async function route() {
     if (a === 'admin' && S.user.master) { const { admin } = await import('./admin.js'); return await admin(root, b || 'overview'); }
     const { library } = await import('./library.js');
     if (a === 'albums') { const { albumList } = await import('./albums.js'); x = await albumList(root); }
+    else if (a === 'memories') { const { memoriesPage } = await import('./memories.js'); x = await memoriesPage(root); }
+    else if (a === 'memory' && b) x = await library(root, 'memory', location.hash.slice('#/memory/'.length));
+    else if (a === 'people') { const { peoplePage } = await import('./people.js'); x = await peoplePage(root); }
+    else if (a === 'person' && b) x = await library(root, 'person', b);
+    else if (a === 'animals') { const { animalsPage } = await import('./animals.js'); x = await animalsPage(root); }
+    else if (a === 'animal' && b) x = await library(root, 'animal', b);
+    else if (a === 'cats') { const { catsPage } = await import('./cats.js'); x = await catsPage(root); }
+    else if (a === 'cat' && b) x = await library(root, 'cat', b);
+    else if (a === 'together' && b) x = await library(root, 'together', b);
+    else if (a === 'places') { const { placesPage } = await import('./places.js'); x = await placesPage(root, b); }
+    else if (a === 'place' && b) x = await library(root, 'place', location.hash.slice('#/place/'.length));
+    else if (a === 'area' && b) x = await library(root, 'area', b);
+    else if (a === 'duplicates') { const { dupesPage } = await import('./dupes.js'); x = await dupesPage(root); }
     else if (a === 'album' && b) x = await library(root, 'album', b);
+    else if (a === 'valbum' && b) { const { vaultAlbumPage } = await import('./vault.js'); x = await vaultAlbumPage(root, b); }
     else if (a === 'pick' && b) x = await library(root, 'pick', b);
     else if (a === 'favorites') x = await library(root, 'fav');
     else if (a === 'videos') x = await library(root, 'video');

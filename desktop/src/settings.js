@@ -5,6 +5,9 @@
  *   separate    every app is an app of its own (Dock, ⌘Tab), made by bundles.js in ~/Applications/SavOffice/
  *   shortcuts   (with separate off, or while developing) an icon that opens the app in a window of SavOffice
  *   lang        'auto' | 'it' | 'en' (the Toolbox; the apps follow the language of the system)
+ *   days        the last days (up to 30, YYYY-MM-DD) SavOffice was used: the invitation to support it after 10 of them
+ *   giveNext    not before this time (ms) the invitation again (Not now: 4 months; Donate or I already donated: one year)
+ *   tray        the icon of SavOffice in the menu bar (macOS) or tray (Windows, Linux): tray.js
  *   style       'soft' | 'tilt' | 'glass': the style of SavComponents in the Toolbox and in the installed apps (app-preload.js)
  *   windows     where the windows of each app were, to open them there again
  *   account     the name and address of who is signed in (shown also without a connection)
@@ -12,7 +15,7 @@
 const fs = require('fs');
 const path = require('path');
 
-const DEFAULTS = { autoUpdate: true, checkHours: 6, shortcuts: true, separate: true, lang: 'auto', style: 'soft', windows: {}, account: {}, order: [] };
+const DEFAULTS = { autoUpdate: true, checkHours: 6, shortcuts: true, separate: true, lang: 'auto', style: 'soft', tray: true, days: [], giveNext: 0, windows: {}, account: {}, order: [] };
 const STYLES = ['soft', 'tilt', 'glass']; // the styles of SavComponents offered (sav-style-*)
 const env = require('./env');
 let data = null;

@@ -139,6 +139,40 @@ function pub_inside(array $root, string $uid, ?string $kind = null): ?array
 }
 
 /**
+ * A folder whose link lets people add (Add only) and the folder of it where they add (?in= / body in: the shared one or one
+ * inside it): never while the link is not open (a scheduled release, or its end passed). 404 otherwise, also once the owner
+ * turned it off.
+ */
+function pub_adding(): array
+{
+    $n = pub_node((string)($_GET['t'] ?? body()['t'] ?? ''));
+    if (!$n || $n['kind'] !== 'folder' || empty($n['link_add'])) fail('not_found', 404);
+    $rel = share_release($n);
+    if ($rel['configured'] && !$rel['open']) fail('not_found', 404);
+    $f = pub_inside($n, (string)($_GET['in'] ?? body()['in'] ?? ''), 'folder');
+    if (!$f) fail('not_found', 404);
+    return [$n, $f];
+}
+
+/** The end of a file added through a folder link: a new file of the owner (a name already there gets "(2)"). */
+function pub_add_done(array $root, array $up, string $part, string $by): array
+{
+    $owner = (int)$root['user_id'];
+    $pid = (int)$up['parent_id'];
+    $st = db()->prepare('SELECT uid FROM ' . t('nodes') . ' WHERE id = ?');
+    $st->execute([$pid]);
+    if (!pub_inside($root, (string)$st->fetchColumn(), 'folder')) { db()->prepare('DELETE FROM ' . t('uploads') . ' WHERE id = ?')->execute([$up['id']]); @unlink($part); fail('not_found', 404); } // its folder went meanwhile
+    $key = new_key();
+    if (!@rename($part, blob_path($owner, $key))) throw new RuntimeException('cannot store the file');
+    $uid = new_uid();
+    db()->prepare('INSERT INTO ' . t('nodes') . " (uid, user_id, parent_id, kind, name, mime, size, bkey, created_by, link_by, modified_at, created_at, updated_at) VALUES (?,?,?,'file',?,?,?,?,NULL,?,?,?,?)")
+        ->execute([$uid, $owner, $pid, free_name($owner, $pid, (string)$up['name']), $up['mime'], $up['size'], $key, $by, $up['modified_at'] ?? null, now_utc(), now_utc()]);
+    db()->prepare('DELETE FROM ' . t('uploads') . ' WHERE id = ?')->execute([$up['id']]);
+    $n = node_by_uid($uid);
+    return ['id' => $n['uid'], 'name' => $n['name']];
+}
+
+/**
  * A folder shared with a link, as its page lists it: [rows by id, child ids by parent id, size(id) → [bytes, items, files]].
  * Only what is out of the trash: what is inside a folder in the trash is never reached from here.
  */
@@ -175,7 +209,7 @@ function pub_tree(array $f): array
 function folder_zip_entries(int $owner, array $f, ?array $roles = null): array
 {
     $ids = implode(',', subtree_ids($owner, (int)$f['id']));
-    $st = db()->prepare('SELECT id, parent_id, kind, name, size, bkey, updated_at, trashed_at FROM ' . t('nodes') . " WHERE user_id = ? AND id IN ($ids)");
+    $st = db()->prepare('SELECT id, parent_id, kind, name, size, bkey, updated_at, modified_at, trashed_at FROM ' . t('nodes') . " WHERE user_id = ? AND id IN ($ids)");
     $st->execute([$owner]);
     $rows = [];
     foreach ($st->fetchAll() as $n) $rows[(int)$n['id']] = $n;
@@ -192,19 +226,41 @@ function folder_zip_entries(int $owner, array $f, ?array $roles = null): array
     foreach ($rows as $id => $n) {
         if ($n['kind'] !== 'file' || !$n['bkey'] || $n['trashed_at'] || ($roles !== null && level($roles[$id] ?? null) < level('read'))) continue;
         if (($name = $path($n)) === null) continue;
-        $entries[] = ['name' => $name, 'path' => blob_path($owner, (string)$n['bkey']), 'size' => (int)$n['size'], 'time' => $n['updated_at']];
+        $entries[] = ['name' => $name, 'path' => blob_path($owner, (string)$n['bkey']), 'size' => (int)$n['size'], 'time' => $n['modified_at'] ?? $n['updated_at']];
     }
     usort($entries, fn($a, $b) => strcmp($a['name'], $b['name']));
     return $entries;
 }
 
 /** The type of a file from its name, when the browser did not give a good one. */
+/**
+ * The date a file had on the device it came from ("last modified"), sent by the browser in milliseconds (File.lastModified):
+ * a DATETIME in UTC, or null when it is missing or not believable (before 1970 + 1 day, or in the future).
+ */
+function modified_from($v): ?string
+{
+    if (!is_numeric($v)) return null;
+    $s = (int)floor((float)$v / 1000);
+    return $s > 86400 && $s < time() + 86400 ? gmdate('Y-m-d H:i:s', $s) : null;
+}
+
+/** The RAW file of a camera, by its extension (DNG, CR2, NEF, ARW…). */
+const RAW_EXT = 'dng|cr2|cr3|crw|nef|nrw|arw|srf|sr2|raf|orf|rw2|rwl|pef|srw|3fr|iiq|x3f|erf|kdc|mrw|raw';
+function is_raw_name(string $name): bool
+{
+    return (bool)preg_match('/\.(' . RAW_EXT . ')$/i', $name);
+}
+
 function guess_mime(string $name, string $given): string
 {
     $ext = strtolower(pathinfo($name, PATHINFO_EXTENSION));
     if (isset(SAVOFFICE[$ext])) return SAVOFFICE[$ext][1];
     $map = ['txt' => 'text/plain', 'md' => 'text/markdown', 'csv' => 'text/csv', 'pdf' => 'application/pdf', 'png' => 'image/png', 'jpg' => 'image/jpeg', 'jpeg' => 'image/jpeg',
         'gif' => 'image/gif', 'webp' => 'image/webp', 'avif' => 'image/avif', 'svg' => 'image/svg+xml', 'bmp' => 'image/bmp', 'heic' => 'image/heic', 'heif' => 'image/heif', 'tif' => 'image/tiff', 'tiff' => 'image/tiff',
+        // the RAW files of cameras: pictures too (SavPhotos shows them with the JPEG they carry inside)
+        'dng' => 'image/x-adobe-dng', 'cr2' => 'image/x-canon-cr2', 'cr3' => 'image/x-canon-cr3', 'crw' => 'image/x-canon-crw', 'nef' => 'image/x-nikon-nef', 'nrw' => 'image/x-nikon-nrw', 'arw' => 'image/x-sony-arw',
+        'srf' => 'image/x-sony-srf', 'sr2' => 'image/x-sony-sr2', 'raf' => 'image/x-fuji-raf', 'orf' => 'image/x-olympus-orf', 'rw2' => 'image/x-panasonic-rw2', 'rwl' => 'image/x-leica-rwl', 'pef' => 'image/x-pentax-pef',
+        'srw' => 'image/x-samsung-srw', '3fr' => 'image/x-hasselblad-3fr', 'iiq' => 'image/x-phaseone-iiq', 'x3f' => 'image/x-sigma-x3f', 'erf' => 'image/x-epson-erf', 'kdc' => 'image/x-kodak-kdc', 'mrw' => 'image/x-minolta-mrw', 'raw' => 'image/x-raw',
         'mp4' => 'video/mp4', 'webm' => 'video/webm', 'mov' => 'video/quicktime', 'm4v' => 'video/x-m4v', '3gp' => 'video/3gpp',
         'mp3' => 'audio/mpeg', 'm4a' => 'audio/mp4', 'aac' => 'audio/aac', 'ogg' => 'audio/ogg', 'oga' => 'audio/ogg', 'opus' => 'audio/ogg', 'wav' => 'audio/wav', 'flac' => 'audio/flac', 'zip' => 'application/zip', 'docx' => 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
         'xlsx' => 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', 'pptx' => 'application/vnd.openxmlformats-officedocument.presentationml.presentation', 'odt' => 'application/vnd.oasis.opendocument.text',
@@ -304,6 +360,7 @@ function out_node(array $n, array $extra = []): array
         'color' => $n['color'],
         'starred' => (bool)$n['starred'],
         'shared' => $n['share_token'] !== null,
+        'linkAdd' => $n['share_token'] !== null && !empty($n['link_add']), // the link of a folder lets people add (Add only)
         // a link that was there but whose availability is over: the drive shows it with its own icon
         'linkEnded' => $n['share_token'] !== null && !empty($n['release_until']) && strtotime($n['release_until'] . ' UTC') <= time(),
         'app' => $n['kind'] === 'file' && isset(SAVOFFICE[$ext]) ? SAVOFFICE[$ext][0] : null,
@@ -441,9 +498,18 @@ function thumb_path(array $n): ?string
     $src = blob_path((int)$n['user_id'], (string)$n['bkey']);
     $out = $src . '.t.jpg';
     if (is_file($out)) return $out;
-    if (!function_exists('imagecreatefromstring') || !is_file($src) || (int)$n['size'] > 40 * 1048576) return null;
+    if (!function_exists('imagecreatefromstring') || !is_file($src)) return null;
+    // a RAW file of a camera: the JPEG it carries inside (lib/exif.php raw_preview), drawn small
+    if (is_raw_name((string)$n['name'])) {
+        require_once __DIR__ . '/exif.php';
+        $prev = raw_preview_file($n);
+        if (!$prev) return null;
+        $src = $prev;
+    } elseif ((int)$n['size'] > 40 * 1048576) return null;
     $info = @getimagesize($src);
-    if (!$info || $info[0] * $info[1] > 80000000) return null; // too large to open in memory
+    // too large for the memory PHP has (the file read, the picture, a turned copy): left alone, never a crash
+    $turn = function_exists('exif_read_data') && ($info[2] ?? 0) === IMAGETYPE_JPEG && in_array((int)(@exif_read_data($src)['Orientation'] ?? 1), [3, 6, 8], true);
+    if (!$info || $info[0] * $info[1] > 80000000 || !gd_fits($info[0], $info[1], $turn ? 3 : 2, (int)filesize($src))) return null;
     $im = @imagecreatefromstring((string)file_get_contents($src));
     if (!$im) return null;
     // a photo taken sideways: as EXIF says
@@ -473,6 +539,7 @@ function part_small(array $n, string $part, string $data, int $w): ?array
     $info = @getimagesizefromstring($data);
     if (!$info || $info[0] * $info[1] > 80000000) return null;
     if ($info[0] <= $w) return null; // small already: as it is
+    if (!gd_fits($info[0], $info[1], 2)) return null;
     $im = @imagecreatefromstring($data);
     if (!$im) return null;
     $k = $w / $info[0];
@@ -488,24 +555,20 @@ function part_small(array $n, string $part, string $data, int $w): ?array
 /** What a picture says about itself: size in pixels, when and with what it was taken, where (EXIF GPS). */
 function image_details(array $n): array
 {
+    require_once __DIR__ . '/exif.php';
     $src = blob_path((int)$n['user_id'], (string)$n['bkey']);
-    $out = [];
-    $info = @getimagesize($src);
-    if ($info) [$out['width'], $out['height']] = [(int)$info[0], (int)$info[1]];
-    if (!function_exists('exif_read_data')) return $out;
-    $x = @exif_read_data($src, null, true);
-    if (!is_array($x)) return $out;
-    $exif = ($x['EXIF'] ?? []) + ($x['IFD0'] ?? []);
-    if (!empty($exif['DateTimeOriginal']) && preg_match('/^(\d{4}):(\d\d):(\d\d) (\d\d):(\d\d)/', (string)$exif['DateTimeOriginal'], $m)) $out['taken'] = "$m[1]-$m[2]-$m[3] $m[4]:$m[5]";
-    $cam = trim(trim((string)($exif['Make'] ?? '')) . ' ' . trim((string)($exif['Model'] ?? '')));
-    if ($cam !== '') $out['camera'] = mb_substr($cam, 0, 80);
-    $g = $x['GPS'] ?? [];
-    $deg = function ($v) { if (!is_array($v) || count($v) < 3) return null; $f = function ($r) { $p = explode('/', (string)$r); return count($p) === 2 && (float)$p[1] ? (float)$p[0] / (float)$p[1] : (float)$p[0]; }; return $f($v[0]) + $f($v[1]) / 60 + $f($v[2]) / 3600; };
-    $lat = $deg($g['GPSLatitude'] ?? null); $lon = $deg($g['GPSLongitude'] ?? null);
-    if ($lat !== null && $lon !== null && ($lat || $lon)) {
-        if (($g['GPSLatitudeRef'] ?? 'N') === 'S') $lat = -$lat;
-        if (($g['GPSLongitudeRef'] ?? 'E') === 'W') $lon = -$lon;
-        $out['lat'] = round($lat, 6); $out['lon'] = round($lon, 6);
+    if (!is_file($src)) return [];
+    if (str_starts_with((string)$n['mime'], 'video/')) {
+        $out = mp4_tags($src);
+        require_once __DIR__ . '/photos.php';
+        $out += array_intersect_key(photo_mp4($src), ['width' => 1, 'height' => 1, 'duration' => 1]);
+    } else $out = is_raw_name((string)$n['name']) ? raw_details($src) : exif_details($src);
+    // the place, named without asking any other site (lib/geo/)
+    if (isset($out['lat'], $out['lon']) && ($g = geo_place((float)$out['lat'], (float)$out['lon']))) {
+        $out['place'] = $g['place'];
+        $out['region'] = $g['region'];
+        $out['country'] = $g['cc'];
+        $out['countryName'] = geo_country_names($g['cc']);
     }
     return $out;
 }

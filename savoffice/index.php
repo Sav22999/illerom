@@ -45,8 +45,12 @@ $app = (string)($_GET['app'] ?? '');
 if (!isset($apps[$app])) $app = '';
 $status = !$app && ($_GET['page'] ?? '') === 'status'; // /savoffice/status/ (status/index.php): the service status of the suite (status.php)
 $logos = !$app && !$status && ($_GET['page'] ?? '') === 'logos'; // /savoffice/logos/ (logos/index.php): the name and logos of the suite and of its apps (logos.php)
-$sub = $app !== '' || $status || $logos; // a page inside the suite: the links of the header lead back to the page of the suite
-$pageUrl = 'https://www.illerom.eu/savoffice/' . ($app ? "$app/" : ($status ? 'status/' : ($logos ? 'logos/' : '')));
+// /savoffice/help/ (help/index.php): the guides (help.php); /savoffice/help/<topic>/ one of them, in English
+$help = !$app && !$status && !$logos && ($_GET['page'] ?? '') === 'help';
+$helpTopics = ['savdrive-webdav' => ['SavDrive in Finder, File Explorer and Linux', 'How to open SavDrive as a drive of your computer (WebDAV): on the Mac in Finder, on Windows in File Explorer, on Linux in GNOME Files, Dolphin, Thunar, Nemo, Caja and from the terminal.']];
+$topic = $help && isset($helpTopics[$_GET['topic'] ?? '']) ? (string)$_GET['topic'] : '';
+$sub = $app !== '' || $status || $logos || $help; // a page inside the suite: the links of the header lead back to the page of the suite
+$pageUrl = 'https://www.illerom.eu/savoffice/' . ($app ? "$app/" : ($status ? 'status/' : ($logos ? 'logos/' : ($help ? 'help/' . ($topic ? "$topic/" : '') : ''))));
 if ($status) {
     // what /api/status/ checks for the apps of the suite (the same list as the status page of Illerom)
     require_once dirname(__DIR__) . '/include/lib.php';
@@ -68,6 +72,9 @@ $statusBar = '<span class="sb" aria-hidden="true"><span>9:41</span><svg viewBox=
 <?php elseif ($logos): ?>
     <title><?= $L('Uso del nome e dei loghi', 'Using the name and logos') ?> — SavOffice</title>
     <meta name="description" content="<?= $L("Come usare il nome e i loghi di SavOffice e delle sue $n app: versioni, colori, carattere, dimensioni, contrasto, usi corretti e sbagliati, e i file da scaricare.", "How to use the name and logos of SavOffice and its $n apps: versions, colours, typeface, size, contrast, correct and wrong uses, and the files to download.") ?>">
+<?php elseif ($help): ?>
+    <title><?= $topic ? $h($helpTopics[$topic][0]) : $L('Guide', 'Help') ?> — SavOffice</title>
+    <meta name="description" content="<?= $h($topic ? $helpTopics[$topic][1] : $L('Le guide passo per passo di SavOffice e delle sue app.', 'Step-by-step guides to SavOffice and its apps.')) ?>">
 <?php elseif ($app): $pa = $projects[$app][$lang]; ?>
     <title><?= $h($projects[$app]['name']) ?> — SavOffice</title>
     <meta name="description" content="<?= $h($pa[0] . ' ' . $pa[1]) ?>">
@@ -88,7 +95,7 @@ $statusBar = '<span class="sb" aria-hidden="true"><span>9:41</span><svg viewBox=
     <!-- the picture of a shared link: 1200 × 630, one per language (tools/og.sh): the mark, the words of the hero and the icons of the apps -->
     <meta property="og:type" content="website">
     <meta property="og:site_name" content="Illerom">
-    <meta property="og:title" content="<?= $app ? $h($projects[$app]['name']) . ' · SavOffice' : ($status ? $L('Stato dei servizi', 'Service status') . ' · SavOffice' : ($logos ? $L('Nome e loghi', 'Name and logos') . ' · SavOffice' : 'SavOffice')) ?>">
+    <meta property="og:title" content="<?= $app ? $h($projects[$app]['name']) . ' · SavOffice' : ($status ? $L('Stato dei servizi', 'Service status') . ' · SavOffice' : ($logos ? $L('Nome e loghi', 'Name and logos') . ' · SavOffice' : ($help ? ($topic ? $helpTopics[$topic][0] : $L('Guide', 'Help')) . ' · SavOffice' : 'SavOffice'))) ?>">
     <meta property="og:description" content="<?= $L('Un ufficio libero, aperto, tuo: ' . $n . ' app gratuite e open source che lavorano insieme.', 'A free, open office of your own: ' . $n . ' free, open-source apps that work together.') ?>">
     <meta property="og:url" content="<?= $pageUrl ?>?lang=<?= $lang ?>">
     <meta property="og:image" content="https://www.illerom.eu/savoffice/og-<?= $lang ?>.png?v=<?= @filemtime(__DIR__ . "/og-$lang.png") ?>">
@@ -112,7 +119,9 @@ $appLd = function (string $s) use ($projects, $lang, $site, $person, $files): ar
     return $x;
 };
 $ldOrder = array_values(array_unique(array_merge(['savdocuments', 'savspreadsheets', 'savpresentations', 'savdrive'], array_keys($apps)))); // the three main apps and SavDrive first, as on the page
-$graph = $logos
+$graph = $help
+    ? [['@type' => $topic ? 'HowTo' : 'WebPage', 'url' => $pageUrl, 'name' => ($topic ? $helpTopics[$topic][0] : 'Help') . ' — SavOffice', 'inLanguage' => 'en']]
+    : ($logos
     ? [['@type' => 'WebPage', 'url' => "$site/savoffice/logos/?lang=$lang", 'name' => ($it ? 'Uso del nome e dei loghi' : 'Using the name and logos') . ' — SavOffice', 'inLanguage' => $lang]]
     : ($status
     ? [['@type' => 'WebPage', 'url' => "$site/savoffice/status/?lang=$lang", 'name' => ($it ? 'Stato dei servizi' : 'Service status') . ' — SavOffice', 'inLanguage' => $lang,
@@ -128,7 +137,7 @@ $graph = $logos
     : [['@type' => 'CollectionPage', 'url' => "$site/savoffice/?lang=$lang", 'name' => 'SavOffice', 'inLanguage' => $lang, 'isPartOf' => ['@type' => 'WebSite', '@id' => "$site/#website", 'name' => 'Illerom', 'url' => "$site/"],
         'description' => $it ? "SavOffice: $n app gratuite e open source che lavorano insieme, con un solo account e i dati nell’Unione europea." : "SavOffice: $n free, open-source apps that work together, with one account and the data in the European Union.",
         'primaryImageOfPage' => "$site/savoffice/og-$lang.png", 'author' => $person,
-        'mainEntity' => ['@type' => 'ItemList', 'name' => 'SavOffice', 'numberOfItems' => $n, 'itemListElement' => array_map(fn($i, $s) => ['@type' => 'ListItem', 'position' => $i + 1, 'item' => $appLd($s)], array_keys($ldOrder), $ldOrder)]]]));
+        'mainEntity' => ['@type' => 'ItemList', 'name' => 'SavOffice', 'numberOfItems' => $n, 'itemListElement' => array_map(fn($i, $s) => ['@type' => 'ListItem', 'position' => $i + 1, 'item' => $appLd($s)], array_keys($ldOrder), $ldOrder)]]])));
 ?>
     <script type="application/ld+json"><?= json_encode(['@context' => 'https://schema.org', '@graph' => $graph], JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_HEX_TAG) ?></script>
     <!-- SavComponents (the same copy as Illerom): sav-image enlarges the screenshots -->
@@ -136,7 +145,7 @@ $graph = $logos
     <link rel="stylesheet" href="<?= $v('sav.css') ?>">
     <script src="<?= $v('sav.js') ?>" defer></script>
     <script src="/savoffice/page.js?v=<?= @filemtime(__DIR__ . '/page.js') ?>" defer></script>
-<?php if ($logos): ?>
+<?php if ($logos || $help): ?>
     <link rel="stylesheet" href="/savoffice/logos.css?v=<?= @filemtime(__DIR__ . '/logos.css') ?>">
 <?php endif; ?>
 <?php if ($status): ?>
@@ -566,7 +575,7 @@ $graph = $logos
     </style>
 </head>
 <body>
-<a class="skip" href="#main"><?= $logos ? $L('Vai ai loghi', 'Skip to the logos') : ($status ? $L('Vai allo stato', 'Skip to the status') : $L('Vai alle app', 'Skip to the apps')) ?></a>
+<a class="skip" href="#main"><?= $help ? $L('Vai alla guida', 'Skip to the guide') : ($logos ? $L('Vai ai loghi', 'Skip to the logos') : ($status ? $L('Vai allo stato', 'Skip to the status') : $L('Vai alle app', 'Skip to the apps'))) ?></a>
 <header class="top">
     <div class="wrap">
         <a class="brand" href="/savoffice/<?= $q !== '' ? '?lang=' . $lang : '' ?>"><img src="/savoffice/icons/favicon.svg" alt="" width="30" height="30"><span><span class="sav">Sav</span><b>Office</b></span></a>
@@ -580,7 +589,7 @@ $graph = $logos
 </header>
 
 <main id="main">
-<?php if ($logos) { require __DIR__ . '/logos.php'; } elseif ($status) { require __DIR__ . '/status.php'; } elseif ($app) { require __DIR__ . '/app.php'; } else { ?>
+<?php if ($help) { require __DIR__ . '/help.php'; } elseif ($logos) { require __DIR__ . '/logos.php'; } elseif ($status) { require __DIR__ . '/status.php'; } elseif ($app) { require __DIR__ . '/app.php'; } else { ?>
     <div class="wrap">
         <section class="hero">
             <div>

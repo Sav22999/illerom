@@ -56,7 +56,7 @@ export function userMenu() {
 export const showShortcuts = () => shortcutsDialog();
 export function shortcutsDialog() {
   const row = ([keys, label]) => h('div.orow', h('div.orow-t', h('b', label)), h('div.orow-c', { style: 'gap:.3rem' }, keys.map((k) => h('sav-kbd', K(k)))));
-  dialog({ title: t('shortcuts'), width: '28rem', body: [h('sav-card.ocard', { appearance: 'outlined' }, h('div.orows', [[['Mod+A'], t('select_all')], [['Delete'], t('k_del')], [['Esc'], t('k_none')], [['←', '→'], t('k_browse')], [['Alt+Shift+I'], t('k_info')], [['Alt+Shift+F'], t('k_fav')], [['Mod+?'], t('shortcuts')], [['Mod+J'], t('actions_search')]].map(row)))], actions: [{ label: t('close') }] });
+  dialog({ title: t('shortcuts'), width: '28rem', body: [h('sav-card.ocard', { appearance: 'outlined' }, h('div.orows', [[['Mod+A'], t('select_all')], [['Delete'], t('k_del')], [['Esc'], t('k_none')], [['←', '→'], t('k_browse')], [['Alt+Shift+I'], t('k_info')], [['Alt+Shift+F'], t('k_fav')], [['Alt+Shift+N'], t('k_tags')], [['Mod+?'], t('shortcuts')], [['Mod+J'], t('actions_search')]].map(row)))], actions: [{ label: t('close') }] });
 }
 // ⌘? / Ctrl+? opens them on every page of the app, also while writing (as ⌘J), never over a dialog
 addEventListener('keydown', (e) => {
@@ -73,27 +73,51 @@ export async function signOut() {
   go('#/welcome');
 }
 
+/**
+ * The right click on the empty space of a page (not on a photo, a card, a group… that have their own menu): what the page
+ * can do. By default the screen's own actions given to commands(); a page that knows more (what is chosen, the album open)
+ * says it with pageMenu(() => items). Both are forgotten when the page changes (commands() with nothing, from route()).
+ */
+let screen = [], pageFn = null;
+export function pageMenu(fn) { pageFn = fn; }
+const OWN = '[data-i], [data-id], [data-k], .pcard, .plcard, .plch, .wmap, .dutile, sav-dialog, header, nav, footer, a[href], input, textarea, sav-input, sav-select, sav-dropdown, sav-button, sav-checkbox, .upanel';
+const asItem = ([ic, label, to]) => [ic, label, typeof to === 'function' ? to : () => { location.hash = to; }];
+window.SavOffice?.context?.add?.((target) => {
+  if (!target?.closest?.('main') || target.closest(OWN)) return null;
+  for (let n = target; n && n !== document.body; n = n.parentElement) if (typeof n.soMenu === 'function') return null;
+  const list = pageFn ? pageFn() : screen.flatMap(([, l]) => l.filter(Boolean).map(asItem));
+  const l = (list || []).filter(Boolean);
+  return l.length ? l : null;
+});
+
 /** The search of actions (⌘J / Ctrl+J, from ../assets/savoffice/savoffice.js): the screen's own, then the pages of SavPhotos. */
 export function commands(...groups) {
+  screen = groups.filter(Boolean);
+  if (!screen.length) pageFn = null;
   const item = ([ic, label, to, shortcut, description]) => ({ icon: ic, label, shortcut, description, run: typeof to === 'function' ? to : () => { location.hash = to; } });
   const ok = S.user && S.photos?.allowed;
-  const pages = ok ? [['image', t('photos'), '#/'], ['star', t('favorites'), '#/favorites'], ['video', t('videos'), '#/videos'], ['album', t('albums'), '#/albums'], ['settings', t('settings'), '#/settings'], S.user.master ? ['shield', t('admin'), '#/admin'] : null, ['sparkles', t('changelog'), '#/changelog'], ['log-out', t('sign_out'), () => signOut()]]
+  const pages = ok ? [...places().map(([k, ic, to]) => [ic, t(k), to]), ['settings', t('settings'), '#/settings'], S.user.master ? ['shield', t('admin'), '#/admin'] : null, ['sparkles', t('changelog'), '#/changelog'], ['log-out', t('sign_out'), () => signOut()]]
     : [['log-in', t('sign_in'), () => toDrive('signin')], ['sparkles', t('changelog'), '#/changelog']];
   window.SavOffice?.commands([...groups.filter(Boolean).map(([label, list]) => ({ label, items: list.filter(Boolean).map(item) })), { label: 'SavPhotos', items: pages.filter(Boolean).map(item) }]);
 }
 
 // ------------------------------------------------------------------ the frame: header with the search, side menu (as in SavDrive)
 
-const PLACES = [['photos', 'images', '#/'], ['favorites', 'star', '#/favorites'], ['videos', 'film', '#/videos'], ['albums', 'album', '#/albums']];
+// the people only with face recognition on, the copies only with their search on (both on unless turned off in the settings)
+const places = () => [['photos', 'images', '#/'], prefs().faces !== false ? ['people', 'smile', '#/people'] : null, ['locations', 'map', '#/places'], ['albums', 'album', '#/albums'], prefs().animals !== false ? ['animals', 'paw-print', '#/animals'] : null, prefs().cats !== false ? ['cats', 'shapes', '#/cats'] : null,
+  prefs().memories !== false ? ['memories', 'heart', '#/memories'] : null, ['favorites', 'star', '#/favorites'], ['videos', 'film', '#/videos'], prefs().dupes !== false ? ['duplicates', 'copy', '#/duplicates'] : null].filter(Boolean);
 
 /** The space of SavOffice (the one of SavDrive), drawn as in SavDrive: photos count in it like every file. */
 export function spaceBox() {
   const u = S.user;
   if (!u || u.quota === undefined) return null;
   const pc = u.unlimited ? 0 : u.quota ? Math.min(100, (u.used / u.quota) * 100) : 0;
+  // little left (5%, at least 50 MB) or none: the rule of every app (../../assets/savoffice/savoffice.js)
+  const low = u.unlimited || !u.quota ? '' : window.SavOffice?.spaceLevel?.(u.used, u.quota) ?? (u.used >= u.quota ? 'full' : u.quota - u.used <= Math.max(u.quota * 0.05, 52428800) ? 'low' : '');
   return h('div.quota', h('div.qhead', icon('hard-drive'), h('b', t('space'))),
-    u.unlimited ? null : h('sav-progress-bar', { value: Math.max(pc, u.used ? 1 : 0), max: 100, variant: pc > 95 ? 'danger' : pc > 85 ? 'warning' : 'primary', 'aria-label': t('space') }),
-    h('small', u.unlimited ? t('space_unl', { used: bytes(u.used) }) : t('space_of', { used: bytes(u.used), quota: bytes(u.quota) })));
+    u.unlimited ? null : h('sav-progress-bar', { value: Math.max(pc, u.used ? 1 : 0), max: 100, variant: low === 'full' ? 'danger' : low ? 'warning' : 'primary', 'aria-label': t('space') }),
+    h('small', u.unlimited ? t('space_unl', { used: bytes(u.used) }) : t('space_of', { used: bytes(u.used), quota: bytes(u.quota) })),
+    low ? h('small.qwarn', t(low === 'full' ? 'space_full' : 'space_low')) : null);
 }
 
 /** "New", as in SavDrive: upload photos and videos, a whole folder (computers), a new album. */
@@ -116,9 +140,11 @@ function newMenu() {
 /**
  * The page with its frame, the same of SavDrive: the header (the search of the photos), the side menu (New, the places,
  * the space) and the page. On phones the side menu becomes a row under the header, as in SavDrive.
- * o.q: the search written; o.onSearch(q): the page searches by itself (otherwise the search opens #/search/<q>).
+ * o.q: the search written; o.onSearch(q): the page searches by itself (otherwise the search opens #/search/<q>); o.aside: the
+ * panel of details on the right (as in SavDrive), o.info: open.
  */
 export function frame(root, current, main, o = {}) {
+  const PLACES = places();
   const nav = h('sav-menu.dnav', { label: t('places'), selectable: true }, PLACES.map(([k, ic]) => { const x = item(k, ic, t(k)); x.toggleAttribute('current', k === current); return x; }));
   nav.addEventListener('sav-select', (e) => go(PLACES.find((p) => p[0] === e.detail.value)?.[2] || '#/'));
   const search = h('sav-input.hsearch', { type: 'search', placeholder: t('search_photos'), value: o.q || '', clearable: true, pill: true, 'aria-label': t('search_photos') }, icon('search', { slot: 'prefix' }));
@@ -134,7 +160,7 @@ export function frame(root, current, main, o = {}) {
   // phones and tablets: the places in the bar at the bottom of SavOffice (the row of places at the top is left out)
   const bnav = window.SavOffice?.bottomNav?.({ label: t('places'), current, items: PLACES.map(([k, ic, href]) => ({ value: k, icon: ic, label: t(k), href })) });
   put(root, h('div.home' + (o.cls ? '.' + o.cls : ''), h('header.htop', brand(), search, h('div.spacer'), userMenu()),
-    h('div.hbody', h('nav.hside', newMenu(), nav, spaceBox()), main), credit(), bnav));
+    h('div.hbody' + (o.aside && o.info ? '.withinfo' : ''), h('nav.hside', newMenu(), nav, spaceBox()), main, o.aside || null), credit(), bnav));
   return main;
 }
 

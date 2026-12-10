@@ -175,15 +175,30 @@ async function folderPage(tok, info) {
   const crumbs = info.path.length > 1 ? h('sav-breadcrumb.crumbs.pubcrumbs', { label: t('path') }, info.path.map((p, i) => h('sav-breadcrumb-item', { href: i === info.path.length - 1 ? null : addr(p.id) }, p.name))) : null;
   const untilLeft = f.until ? h('b.pubuntil-left') : null;
   const untilBar = f.until ? h('div.pubuntil', icon('clock'), h('span', t('emb_until', { date: when(f.until) })), untilLeft) : null;
+  // a link that lets people add (Add only): Add files and New folder, and files dropped on the page, into the folder open
+  const again = () => shared(tok, sub);
+  let adding = null, sendTo = null;
+  if (f.canAdd) {
+    const { addButtons, sendToFolder } = await import('./pubadd.js');
+    sendTo = (fs) => sendToFolder(tok, sub, fs, again);
+    adding = h('div.pubadd', h('span.pubaddt.muted.small', t('pub_can_add')), h('span.grow'), ...addButtons(tok, sub, again));
+  }
   put(root, h('div.home.pubp.pubf', pubHeader(),
     h('main.pubm', h('div.pubhead', h('span.fic.pubfic', { style: '--fc:#5f7d95' }, icon('folder')), h('div.pubht', h('h1', f.name), h('p.muted', t('pub_by', { name: f.owner, size: bytes(f.size) }) + ' · ' + (f.count ? nItems(f.count) : t('folder_empty')))), h('span.grow'),
       btn(t('rep_link'), { icon: 'flag', appearance: 'ghost', size: 'sm', title: t('rep_link'), onclick: () => reportDialog(tok) }),
       f.zip ? primary(t('download_zip'), { icon: 'download', href: pubZip(tok, sub), download: f.name + '.zip' }) : null),
-      untilBar, f.desc && !sub ? h('p.pubdesc.muted', f.desc) : null, crumbs,
+      untilBar, f.desc && !sub ? h('p.pubdesc.muted', f.desc) : null, crumbs, adding,
       f.files && !f.zip ? h('p.muted.small', t('zip_too_big')) : null,
       items.length ? h('div.tplist.pflist', { role: 'list', 'aria-label': f.name }, items.map(row)) : h('div.pubview.pfempty', empty('folder', t('folder_empty'), '')),
-      h('p.muted.small', t('pub_folder_note'))), credit()));
+      h('p.muted.small', t(f.canAdd ? 'pub_folder_note_add' : 'pub_folder_note'))), credit()));
   document.title = f.name + ' – SavDrive';
+  if (sendTo) {
+    const page = root.querySelector('.pubf');
+    const files = (e) => [...(e.dataTransfer?.items || [])].some((i) => i.kind === 'file');
+    page.addEventListener('dragover', (e) => { if (!files(e)) return; e.preventDefault(); page.classList.add('dropping'); });
+    page.addEventListener('dragleave', (e) => { if (!page.contains(e.relatedTarget)) page.classList.remove('dropping'); });
+    page.addEventListener('drop', (e) => { if (!files(e)) return; e.preventDefault(); page.classList.remove('dropping'); const fs = [...e.dataTransfer.files].filter((x) => x.size || x.type); if (fs.length) sendTo(fs); });
+  }
   if (f.until) untilWatch(tok, f.until, untilLeft, sub);
   else if (f.revocable) watchShare(tok, (r) => (r.embargo ? (embargoPage(tok, r.embargo, sub), true) : false));
 
