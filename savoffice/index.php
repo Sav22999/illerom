@@ -510,6 +510,14 @@ $graph = $help
         .desk-os > .desk-note { font-size: .82rem; }
         .desk-os > .desk-more { margin-top: .5rem; font-size: .82rem; }
         .desk-more a { color: var(--muted); } .desk-more a:hover { color: var(--text); }
+        /* what it looks like: folded under the download, across the whole box; the shots in a row that scrolls, as the galleries */
+        .desk-shots { grid-column: 1 / -1; border-top: 1px solid var(--line); padding-top: .4rem; --sav-color-primary: var(--violet); --sav-details-plain-inline: 0; }
+        .desk-shots [slot="summary"] { font-weight: 700; } .desk-shots-ic { display: flex; color: var(--violet); }
+        .desk-strip { list-style: none; margin: .2rem 0 0; padding: .4rem .4rem .9rem; display: grid; grid-auto-flow: column; grid-auto-columns: min(34rem, 82%); gap: 1rem; overflow-x: auto; scroll-snap-type: x mandatory; overscroll-behavior-x: contain; }
+        .desk-strip li { scroll-snap-align: start; min-width: 0; }
+        .desk-strip sav-image { --sav-radius-lg: 12px; --sav-shadow-sm: 0 10px 26px -14px rgb(20 10 30 / .35), 0 0 0 1px var(--line); }
+        .desk-strip sav-image::part(caption) { color: var(--muted); font-size: .85rem; line-height: 1.4; padding-top: .5rem; }
+        .desk-strip img { display: block; width: 100%; height: auto; border-radius: 12px; }
         @media (max-width: 640px) { section.desk { grid-template-columns: minmax(0, 1fr); } .desk-icon { width: 76px; } }
         /* the service status (status.php, status.js): a dot and a word for each check; green works, amber slow, red does not work */
         .sthero { padding: clamp(2.5rem, 6vw, 4.5rem) 0 1.6rem; max-width: 50rem; margin-left: max(1.25rem, calc((100% - 74rem) / 2)); }
@@ -660,6 +668,25 @@ $graph = $help
                 <p class="desk-note"><?= $L('Gratis · 64 bit · .deb per Ubuntu, Debian e Mint, .rpm per Fedora e openSUSE · si installa aprendolo con il programma dei pacchetti.', 'Free · 64-bit · .deb for Ubuntu, Debian and Mint, .rpm for Fedora and openSUSE · install it by opening it with the package installer.') ?></p>
                 <?= $more(['mac', 'win']) ?>
             </div>
+            <?php
+            // what SavOffice looks like on the computer, folded: the shots in the language of the page (assets/projects/savoffice/)
+            $deskShots = [
+                ['L’icona nella barra dei menu: le app, i caricamenti, lo spazio di SavDrive e gli aggiornamenti pronti', 'The icon in the menu bar: the apps, the uploads, the SavDrive space and the updates ready'],
+                ['Tutte le app: ognuna si installa con un clic e si apre nella sua finestra', 'All the apps: each installs with one click and opens in its own window'],
+                ['Le app installate, anche con il tema scuro', 'The installed apps, in the dark theme too'],
+                ['Gli aggiornamenti, che arrivano anche da soli', 'Updates, which also arrive by themselves'],
+                ['Le impostazioni della barra dei menu: il colore dell’icona e cosa mostra il pannello', 'The menu bar settings: the colour of the icon and what the panel shows'],
+            ];
+            ?>
+            <sav-details class="desk-shots" appearance="plain">
+                <span slot="prefix" class="desk-shots-ic"><sav-icon name="image"></sav-icon></span>
+                <span slot="summary"><?= $L('Vedi com’è fatta', 'See what it looks like') ?></span>
+                <ul class="desk-strip" tabindex="0" aria-label="<?= $L('SavOffice sul computer', 'SavOffice on the computer') ?>">
+                    <?php foreach ($deskShots as $j => [$cit, $cen]): $img = $shot('savoffice', 'd' . ($j + 1) . '-' . $lang . '.jpg'); $cap = $L($cit, $cen); ?>
+                        <li><sav-image zoom src="<?= $img ?>" alt="<?= $h($cap) ?>" caption="<?= $h($cap) ?>" ratio="1440:900"></sav-image><noscript><img src="<?= $img ?>" alt="<?= $h($cap) ?>" width="1440" height="900" loading="lazy"></noscript></li>
+                    <?php endforeach; ?>
+                </ul>
+            </sav-details>
         </section>
         <?php } ?>
 
