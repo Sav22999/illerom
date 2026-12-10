@@ -18,6 +18,8 @@ contextBridge.exposeInMainWorld('savoffice', {
   settings: call('settings'),
   reveal: call('reveal'),
   external: call('external'),
+  /** the invitation to support SavOffice: 'donate' | 'later' | 'done' */
+  give: call('give'),
   signin: call('signin'),
   signinBrowser: call('signin-browser'),
   signinBrowserCancel: call('signin-browser-cancel'),

@@ -25,6 +25,7 @@ const shortcuts = MAC ? require('./shortcuts') : { create() {}, remove() {}, syn
 const bundles = require('./bundles');
 const sync = require('./session-sync');
 const updater = require('./updater');
+const trayIcon = require('./tray');
 const { lang, t, iconFor, makeWindows, prepareSession } = require('./common');
 
 app.setName('SavOffice');
@@ -84,6 +85,7 @@ store.on('updated', (slug) => { if (separate() && !bundles.running(slug)) bundle
 async function open(slug, url) {
   if (!store.installed(slug)) return false;
   if (!signedIn()) { showLauncher(); return false; }
+  usedToday();
   if (separate() && (await bundles.launch(slug, url).catch(() => false))) return true;
   windows.openApp(slug, url);
   return true;
@@ -115,6 +117,25 @@ setInterval(() => {
 const ACCOUNT_API = `${ORIGIN}/savschedules/api/`;
 let account = settings.get('account') || null; // {name, email, picture} | {} ; kept for offline
 let accountKnown = false; // asked the server at least once since the start
+let cloud = null; // the space of the account in SavDrive: { used, quota, unlimited } (null: not known, or not signed in)
+const DONATE = 'https://www.saveriomorelli.com/donate/';
+const DAY = 86400e3;
+/** A day SavOffice was used (started, an app opened): the invitation to support it comes after 10 such days, as in the apps. */
+function usedToday() {
+  const today = new Date().toISOString().slice(0, 10), days = Array.isArray(settings.get('days')) ? settings.get('days') : [];
+  if (!days.includes(today)) settings.set({ days: [...days, today].slice(-30) });
+}
+const giveNow = () => !!account?.email && (settings.get('days') || []).length >= 10 && Date.now() >= (settings.get('giveNext') || 0);
+/** The space of SavDrive (auth.me of SavDrive gives used and quota), for the side of the Toolbox. */
+async function refreshCloud() {
+  try {
+    const r = await session.defaultSession.fetch(`${ORIGIN}/savdrive/api/?r=auth.me`, { bypassCustomProtocolHandlers: true, credentials: 'include', cache: 'no-store' });
+    const u = (await r.json())?.user;
+    const was = JSON.stringify(cloud);
+    cloud = u && u.activated !== false && Number.isFinite(+u.used) ? { used: +u.used, quota: +u.quota || 0, unlimited: !(+u.quota > 0) || +u.quota >= 1e18 } : null;
+    if (JSON.stringify(cloud) !== was) store.changed();
+  } catch { /* offline: what was known stays */ }
+}
 let signinWin = null;
 /**
  * Nothing is downloaded, updated by hand or opened without an account: SavOffice is for who is signed in. The account
@@ -172,7 +193,7 @@ async function refreshAccount() {
     settings.set({ account: account || {} });
     if ((account?.email || null) !== was) accountChanged(was, account?.email || null);
     store.changed();
-    if (account) refreshOrder();
+    if (account) { refreshOrder(); refreshCloud(); } else if (cloud) { cloud = null; store.changed(); }
     return d?.csrf || null;
   } catch {
     return null; // offline: what was known stays
@@ -262,6 +283,7 @@ async function signOut() {
 /* ------------------------------------------------------------------ the window of the Toolbox */
 
 function showLauncher(view) {
+  if (account?.email && online) refreshCloud();
   if (signedIn()) refreshOrder(); // an app may have changed the order of the apps meanwhile (in its own process too)
   if (launcher && !launcher.isDestroyed()) {
     if (launcher.isMinimized()) launcher.restore();
@@ -288,7 +310,7 @@ const snapshot = () => ({
   apps: store.snapshot(), catalog, settings: { ...settings.all(), windows: undefined, account: undefined }, online, lang: lang(), lastCheck: store.lastCheck,
   checking: !!store.checking, version: app.getVersion(), shortcutsDir: shortcuts.dir(), separateSupported: bundles.supported(), selfUpdate: { ...updater.state, enabled: updater.enabled },
   account: account?.email ? account : null, accountKnown, handoff: handoffWaiting() ? 'waiting' : handoff?.error || null,
-  order: orderNow(),
+  order: orderNow(), cloud: account?.email ? cloud : null, give: giveNow(),
 });
 let pushTimer = null;
 store.on('change', () => {
@@ -296,6 +318,7 @@ store.on('change', () => {
   pushTimer = setTimeout(() => {
     if (launcher && !launcher.isDestroyed()) launcher.webContents.send('state', snapshot());
     buildMenu();
+    if (ready) trayIcon.refresh();
   }, 60);
 });
 store.on('installed', (slug) => {
@@ -323,6 +346,8 @@ ipcMain.on('desk-style', (e) => { e.returnValue = settings.style(); });
 ipcMain.handle('desk-open', (e, slug) => { if (SLUGS.has(slug)) open(slug); });
 ipcMain.handle('desk-toolbox', () => { showLauncher('all'); });
 ipcMain.handle('desk-order', () => refreshOrder());
+require('./finder').register(); // SavDrive in Finder (the settings of SavDrive: window.SavOfficeDesktop.finder)
+require('./uploads').register(); // the uploads of SavDrive and SavPhotos, for the icon of the menu bar (tray.js)
 ipcMain.handle('order-set', (e, list) => setOrder(list));
 // the window of the Toolbox (preload.js)
 ipcMain.handle('state', () => snapshot());
@@ -371,6 +396,7 @@ ipcMain.handle('settings', async (e, patch) => {
   if (('shortcuts' in (patch || {}) && patch.shortcuts !== was.shortcuts) || ('separate' in (patch || {}) && patch.separate !== was.separate)) syncIcons().catch(() => {});
   if (patch?.autoUpdate && !was.autoUpdate) store.check().catch(() => {});
   // the style: at once in the windows of the apps here (the apps of their own read the settings file by themselves)
+  if ('tray' in (patch || {}) || 'lang' in (patch || {})) trayIcon.apply();
   if ('style' in (patch || {})) for (const { win } of windows.appWindows.values()) if (!win.isDestroyed()) win.webContents.send('desk-style', settings.style());
   store.changed();
   return true;
@@ -382,6 +408,12 @@ ipcMain.handle('signin-browser-cancel', () => { handoff = null; store.changed();
 ipcMain.handle('signout', () => signOut());
 ipcMain.handle('account', () => refreshAccount().then(() => account));
 ipcMain.handle('external', (e, url) => { if (/^https:\/\//.test(url)) shell.openExternal(url); });
+// the invitation to support SavOffice: Donate (the page, then not for a year), Not now (4 months), I already donated (a year)
+ipcMain.handle('give', (e, how) => {
+  if (how === 'donate') shell.openExternal(DONATE);
+  settings.set({ giveNext: Date.now() + (how === 'later' ? 120 : 365) * DAY });
+  store.changed();
+});
 
 /* ------------------------------------------------------------------ menus */
 
@@ -458,11 +490,18 @@ else {
     // switches kept aside from the last time, for the apps that are not open
     for (const slug of SLUGS) { const st = store.apps.get(slug); if (st.staged && !store.isOpen(slug) && (settings.get('autoUpdate') || st.applyOnClose)) await store.activate(slug).catch(() => {}); }
     buildMenu();
+    // the icon in the menu bar or tray: the installed apps (their short names, as in the grid of the apps), the uploads
+    trayIcon.init({
+      apps: (all) => (all ? catalog : ordered(catalog.filter((a) => store.installed(a.slug)))).map((a) => ({ slug: a.slug, name: a.name, short: a.name.replace(/^Sav/, '') })),
+      open: (slug) => { if (SLUGS.has(slug) && store.installed(slug)) open(slug); else showLauncher(); },
+      show: () => showLauncher(),
+    });
     ready = true;
     if (pending.length) pending.splice(0).forEach(openAddress);
     else if (!(await openArguments(process.argv))) showLauncher();
 
     sync.start();
+    usedToday();
     // who is signed in, again only when the session really changes: the answers of the apps set the same cookie again on
     // every path (SavSchedules shares its session at every auth.me), and asking at each of those would never end
     let lastToken, cookieTimer = null;
@@ -483,6 +522,7 @@ else {
       const now = net.isOnline() && !cut();
       if (now !== online) { online = now; store.changed(); if (now) { store.check().catch(() => {}); updater.check(); } }
     }, 15000);
+    setInterval(() => { if (online && account?.email) refreshCloud(); }, 5 * 60e3); // the space of SavDrive, now and then
     setInterval(() => { if (online && Date.now() - store.lastCheck >= settings.get('checkHours') * 3600e3) { store.check().catch(() => {}); updater.check(); } }, 10 * 60e3);
   });
 

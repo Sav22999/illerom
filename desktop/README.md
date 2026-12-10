@@ -116,6 +116,8 @@ macOS does not question them.
 | `src/settings.js`        | Automatic updates, how often to check, separate apps, the language, the style (`HOME/settings.json`)       |
 | `src/launcher/`          | The window of the Toolbox (SavComponents, Soft style unless another is chosen), through `src/preload.js`    |
 | `src/app-preload.js`     | `window.SavOfficeDesktop` in the windows of the apps: the SavOffice button lists only the installed apps; the style of SavComponents chosen in the Toolbox (Soft, Tilt, Glass) as `sav-style-*` on `<html>`, changed at once (only on the Mac: the site stays as it is) |
+| `src/tray.js`, `traypanel/`| The icon in the menu bar or tray: a panel with the installed apps and the uploads going on; a ring turns on the icon while SavDrive or SavPhotos upload (`uploads.js`); pictures by `tools/tray.js`                                                                     |
+| `src/finder.js`            | SavDrive in Finder: mounts the WebDAV drive of SavDrive (`osascript mount volume`), its password kept with `safeStorage`                                                                                                                                                |
 | `src/catalog.json`       | The 19 apps: names, colours, words, what each does offline (written by `tools/catalog.php`)                 |
 | `tools/`                 | `prepare.js` (also `src/filetypes.json`), `catalog.php`, `brand.js` (icons and DMG background), `adhoc-sign.js`, `dist.js`, `release.js`, `smoke.js` |
 | `electron-builder.config.js` | The build for every system: `package.json` (macOS) plus Windows (NSIS) and Linux (deb, rpm), with the file associations |

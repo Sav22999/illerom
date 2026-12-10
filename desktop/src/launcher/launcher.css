@@ -21,7 +21,7 @@ sav-menu-item:focus-visible { outline: none; }
 .htop { position: sticky; top: 0; z-index: 20; display: flex; align-items: center; gap: 1rem; min-height: 60px; padding: .7rem 1.4rem; background: color-mix(in oklab, var(--sav-color-bg) 86%, transparent); -webkit-backdrop-filter: blur(18px) saturate(160%); backdrop-filter: blur(18px) saturate(160%); -webkit-app-region: drag; }
 .os-darwin .htop { padding-left: 92px; } /* the traffic lights of macOS sit over the left of the header */
 .htop > * { -webkit-app-region: no-drag; } .htop > .spacer, .htop > .brand { -webkit-app-region: drag; }
-.brand { display: inline-flex; align-items: center; gap: .6rem; font-size: 1.12rem; letter-spacing: -.015em; flex: none; } .brand b { font-weight: 700; } .brand img { width: 26px; height: 26px; }
+.brand { display: inline-flex; align-items: center; gap: .6rem; font-size: 1.12rem; letter-spacing: -.015em; flex: none; } .brand img { height: 28px; width: auto; } .brand img.narrow { display: none; width: 28px; }
 .hsearch { flex: 0 1 30rem; min-width: 0; }
 .offb { flex: none; }
 .spin sav-button, sav-button.spin { animation: spin 1s linear infinite; } @keyframes spin { to { transform: rotate(360deg); } }
@@ -80,6 +80,26 @@ sav-menu-item[current] .cnt { color: inherit; opacity: .85; }
   .hbody { grid-template-columns: minmax(0, 1fr); padding-bottom: 6rem; }
   .hside { display: none; }
   .bnav { display: block; }
-  .htop { gap: .6rem; padding-right: .8rem; } .brand b { display: none; }
+  .htop { gap: .6rem; padding-right: .8rem; } .brand img.wide { display: none !important; } .brand img.narrow { display: block; }
   .orow { flex-wrap: wrap; } .orow-c { max-width: 100%; width: 100%; justify-content: flex-start; } .orow-c > sav-select { width: 100%; }
 }
+
+/* the side: the space on SavDrive, the invitation to support SavOffice, who made it (at the bottom) */
+.hside { height: calc(100vh - 6.2rem); overflow-y: auto; scrollbar-width: none; }
+.qcloud { border-top: 0; padding-top: .2rem; }
+.qcloud .qlink, .qcloud .qlink:visited { color: var(--sav-color-primary); font-size: .85rem; font-weight: 600; text-decoration: none; }
+.qcloud .qlink:hover { text-decoration: underline; }
+.qcloud small.err { color: var(--sav-color-danger, #d33); }
+.givebox { margin-top: .6rem; }
+.give { --sav-card-padding: .9rem; } .give .givein { display: grid; gap: .4rem; padding: 0; font-size: .9rem; }
+.give .givein b { display: flex; gap: .4rem; align-items: flex-start; line-height: 1.3; }
+.give .givein b sav-icon { color: #e0457b; flex: none; margin-top: .1rem; }
+.give .givein small { color: var(--sav-color-text-muted); line-height: 1.4; }
+.givebtns { display: flex; flex-wrap: wrap; gap: .2rem; margin-left: -.4rem; } .givebtns sav-button:first-child { margin-left: .4rem; margin-right: .2rem; }
+.credit { margin-top: auto; display: grid; justify-items: start; gap: .5rem; padding: 1.2rem .8rem .7rem; color: var(--sav-color-text-muted); text-decoration: none; }
+.credit img { height: 26px; width: auto; }
+.credit:hover small { color: var(--sav-color-text); }
+.ocredit .credit { margin: 0; padding: .2rem 0; }
+.lg-dark { display: none; }
+.sav-theme-dark .lg-light { display: none; } .sav-theme-dark .lg-dark { display: block; }
+@media (prefers-color-scheme: dark) { .sav-theme-auto .lg-light { display: none; } .sav-theme-auto .lg-dark { display: block; } }

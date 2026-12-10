@@ -64,6 +64,8 @@ ipcMain.handle('desk-open', (e, to) => { if (to === slug) show(); else if (SLUGS
 ipcMain.handle('desk-toolbox', () => bundles.openToolbox());
 ipcMain.handle('desk-order', () => {}); // the order of the apps changed: the Toolbox, another process, reads it again when it shows
 ipcMain.on('desk-style', (e) => { e.returnValue = require('./settings').style(); });
+require('./finder').register(); // SavDrive in Finder (the settings of SavDrive: window.SavOfficeDesktop.finder)
+require('./uploads').register(); // the uploads of SavDrive and SavPhotos, for the icon of the menu bar (tray.js)
 
 /*
  * Files of the Mac opened with this app ("Open With", a double click on its own format): macOS gives them here, also before

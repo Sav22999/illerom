@@ -30,6 +30,10 @@ copy(path.join(root, 'assets/sav/sav.css'), path.join(src, 'launcher/sav/sav.css
 copy(path.join(root, 'assets/sav/sav.js'), path.join(src, 'launcher/sav/sav.js'));
 copy(path.join(root, 'assets/sav/LICENSE.txt'), path.join(src, 'launcher/sav/LICENSE.txt'));
 copy(path.join(root, 'savoffice/icons/favicon.svg'), path.join(src, 'launcher/icons/savoffice.svg'));
+// the official lockups (never the name typed by hand): SavOffice in the header and the tray panel, Illerom in the credit
+for (const [from, to] of [['savoffice-lockup', 'savoffice-lockup'], ['savoffice-lockup-dark', 'savoffice-lockup-dark'], ['illerom-lockup', 'illerom'], ['illerom-lockup-dark', 'illerom-dark']]) {
+  copy(path.join(root, 'assets/brand', from + '.svg'), path.join(src, 'launcher/icons', to + '.svg'));
+}
 for (const a of catalog) {
   copy(path.join(root, a.slug, 'icons/icon-192.png'), path.join(src, 'launcher/icons', a.slug + '.png'));
   copy(path.join(root, a.slug, 'icons/favicon.svg'), path.join(src, 'launcher/icons', a.slug + '.svg'));
