@@ -4,7 +4,8 @@ const { contextBridge, ipcRenderer } = require('electron');
 contextBridge.exposeInMainWorld('savtray', {
   state: () => ipcRenderer.invoke('tray-state'),
   open: (slug) => ipcRenderer.invoke('tray-open', String(slug)),
-  show: () => ipcRenderer.invoke('tray-show'),
+  /** the window of SavOffice, on a view ('updates', 'settings', …) if given */
+  show: (view) => ipcRenderer.invoke('tray-show', view ? String(view) : ''),
   hide: () => ipcRenderer.invoke('tray-hide'),
   quit: () => ipcRenderer.invoke('tray-quit'),
   size: (h) => ipcRenderer.invoke('tray-size', +h || 0),

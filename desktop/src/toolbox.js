@@ -396,7 +396,7 @@ ipcMain.handle('settings', async (e, patch) => {
   if (('shortcuts' in (patch || {}) && patch.shortcuts !== was.shortcuts) || ('separate' in (patch || {}) && patch.separate !== was.separate)) syncIcons().catch(() => {});
   if (patch?.autoUpdate && !was.autoUpdate) store.check().catch(() => {});
   // the style: at once in the windows of the apps here (the apps of their own read the settings file by themselves)
-  if ('tray' in (patch || {}) || 'lang' in (patch || {})) trayIcon.apply();
+  if (Object.keys(patch || {}).some((k) => k.startsWith('tray') || k === 'lang')) trayIcon.apply();
   if ('style' in (patch || {})) for (const { win } of windows.appWindows.values()) if (!win.isDestroyed()) win.webContents.send('desk-style', settings.style());
   store.changed();
   return true;
@@ -494,7 +494,11 @@ else {
     trayIcon.init({
       apps: (all) => (all ? catalog : ordered(catalog.filter((a) => store.installed(a.slug)))).map((a) => ({ slug: a.slug, name: a.name, short: a.name.replace(/^Sav/, '') })),
       open: (slug) => { if (SLUGS.has(slug) && store.installed(slug)) open(slug); else showLauncher(); },
-      show: () => showLauncher(),
+      show: (v) => showLauncher(v),
+      // for the panel: the space of SavDrive (asked again when the panel opens) and the installed apps with an update ready
+      cloud: () => (account?.email ? cloud : null),
+      askCloud: () => { if (account?.email && online) refreshCloud(); },
+      updates: () => store.snapshot().filter((a) => a.installed && a.update).length,
     });
     ready = true;
     if (pending.length) pending.splice(0).forEach(openAddress);

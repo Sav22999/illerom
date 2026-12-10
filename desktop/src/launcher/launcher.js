@@ -32,6 +32,11 @@ const WORDS = {
     check: 'Controlla aggiornamenti', checking: 'Controllo…', last: 'Ultimo controllo: {t}', never: 'mai',
     space: 'Sul Mac', space_t: '{s} per {n} app', space_none: 'Ancora nessuna app installata', space_more: 'Le app installate funzionano anche senza connessione.',
     tray: 'Icona nella barra dei menu', tray_w: 'Icona nell’area di notifica', tray_t: 'Apre le app con un clic e mostra quando SavDrive o SavPhotos stanno caricando file.',
+    s_tray: 'Barra dei menu', s_tray_w: 'Area di notifica', s_tray_p: 'L’icona di SavOffice in alto e il pannello che si apre con un clic.',
+    tlook: 'Colore dell’icona', tlook_t: 'A colori come il logo, oppure in un solo colore: automatico segue la barra chiara o scura.', tl_color: 'A colori', tl_auto: 'Un colore, automatico', tl_black: 'Nero', tl_white: 'Bianco',
+    tp_search: 'Ricerca', tp_search_t: 'Il campo per cercare un’app, sopra le app.', tp_apps: 'Le app', tp_apps_t: 'Le app installate, nell’ordine che hai scelto.',
+    tp_cloud: 'Spazio di SavDrive, sempre', tp_cloud_t: 'Quanto spazio usi in SavDrive. Spento, compare solo quando sta per finire.',
+    tp_uploads: 'Caricamenti in corso', tp_uploads_t: 'I file che SavDrive e SavPhotos stanno caricando, con l’avanzamento.', tp_updates: 'Aggiornamenti pronti', tp_updates_t: 'Quante app hanno un aggiornamento: un clic apre Aggiornamenti.',
     cloud: 'Su SavDrive', cloud_t: '{u} di {q} usati', cloud_unl: '{u} usati', cloud_full: 'Spazio quasi esaurito', cloud_open: 'Gestisci lo spazio', by: 'Sviluppato da Saverio Morelli',
     give_h: 'SavOffice è open source, europeo e gratuito', give_t: 'Senza pubblicità e senza tracciamento, grazie a chi dona. Se ti è utile, anche un piccolo contributo aiuta.', give_yes: 'Dona', give_later: 'Non ora', give_done: 'Ho già donato',
     remove_q: 'Rimuovere {app}?', remove_t: 'Si toglie la copia di {app} installata su questo Mac ({s}). Quello che hai nel tuo account resta dov’è, come le copie per l’uso offline e le modifiche non ancora inviate: partono alla prossima apertura, anche dal browser.',
@@ -87,6 +92,11 @@ const WORDS = {
     check: 'Check for updates', checking: 'Checking…', last: 'Last check: {t}', never: 'never',
     space: 'On the Mac', space_t: '{s} for {n} apps', space_none: 'No app installed yet', space_more: 'Installed apps work without a connection too.',
     tray: 'Icon in the menu bar', tray_w: 'Icon in the system tray', tray_t: 'Opens the apps with a click and shows when SavDrive or SavPhotos are uploading files.',
+    s_tray: 'Menu bar', s_tray_w: 'System tray', s_tray_p: 'The SavOffice icon at the top and the panel that opens with a click.',
+    tlook: 'Icon colour', tlook_t: 'In colour like the logo, or in one colour: automatic follows a light or dark bar.', tl_color: 'Colour', tl_auto: 'One colour, automatic', tl_black: 'Black', tl_white: 'White',
+    tp_search: 'Search', tp_search_t: 'The field to find an app, above the apps.', tp_apps: 'The apps', tp_apps_t: 'The installed apps, in the order you chose.',
+    tp_cloud: 'SavDrive space, always', tp_cloud_t: 'How much space you use in SavDrive. Off, it shows only when it is running out.',
+    tp_uploads: 'Uploads in progress', tp_uploads_t: 'The files SavDrive and SavPhotos are uploading, with their progress.', tp_updates: 'Updates ready', tp_updates_t: 'How many apps have an update: a click opens Updates.',
     cloud: 'On SavDrive', cloud_t: '{u} of {q} used', cloud_unl: '{u} used', cloud_full: 'Almost out of space', cloud_open: 'Manage space', by: 'Developed by Saverio Morelli',
     give_h: 'SavOffice is open-source, EU-based and free', give_t: 'No ads and no tracking, thanks to those who donate. If it is useful to you, even a small contribution helps.', give_yes: 'Donate', give_later: 'Not now', give_done: 'I already donated',
     remove_q: 'Remove {app}?', remove_t: 'The copy of {app} installed on this Mac goes ({s}). What is in your account stays where it is, and so do the offline copies and the changes not sent yet: they go out the next time it opens, from the browser too.',
@@ -446,11 +456,17 @@ function settingsView() {
       S.separateSupported
         ? row(t('separate'), t('separate_t'), toggle(t('separate'), st.separate !== false, (v) => set({ separate: v })), S.apps.some((a) => a.installed) ? btn(t('show_finder'), { onclick: () => api.reveal() }) : null)
         : row(t('icons'), t('icons_t'), toggle(t('icons'), st.shortcuts, (v) => set({ shortcuts: v })), st.shortcuts && S.apps.some((a) => a.installed) ? btn(t('show_finder'), { onclick: () => api.reveal() }) : null),
-      row(t(api.platform === 'darwin' ? 'tray' : 'tray_w'), t('tray_t'), toggle(t('tray'), st.tray !== false, (v) => set({ tray: v }))),
       row(t('lang'), t('lang_t'), select(t('lang'), [['auto', t('lang_auto')], ['it', 'Italiano'], ['en', 'English']], st.lang, (v) => set({ lang: v })))),
+    section(t(api.platform === 'darwin' ? 's_tray' : 's_tray_w'), t('s_tray_p'),
+      row(t(api.platform === 'darwin' ? 'tray' : 'tray_w'), t('tray_t'), toggle(t('tray'), st.tray !== false, (v) => set({ tray: v }))),
+      ...(st.tray !== false ? [
+        row(t('tlook'), t('tlook_t'), select(t('tlook'), ['color', 'auto', 'black', 'white'].map((v) => [v, t('tl_' + v)]), st.trayLook || 'color', (v) => set({ trayLook: v }))),
+        ...[['search', 'traySearch', true], ['apps', 'trayApps', true], ['cloud', 'trayCloud', false], ['uploads', 'trayUploads', true], ['updates', 'trayUpdates', true]]
+          .map(([k, key, on]) => row(t('tp_' + k), t('tp_' + k + '_t'), toggle(t('tp_' + k), on ? st[key] !== false : !!st[key], (v) => set({ [key]: v })))),
+      ] : [])),
     section(t('s_off'), t('s_off_p'),
       h('div.orow', h('div.orow-t', h('ul.olist', ['edit', 'queue', 'read', 'online'].map((lv) => h('li', h('b', t('off_l_' + lv)), ': ', byLevel(lv))))))),
-    section(t('s_about'), null, h('div.orow.ocredit', credit()),
+    section(t('s_about'), null, h('div.orow.ocredit', credit(true)),
       row(t('about_v', { v: S.version }) + selfStatus(), t('about_t'),
         S.selfUpdate?.status === 'ready' ? btn(t('su_now'), { variant: 'primary', appearance: 'solid', onclick: () => api.selfInstall() }) : null, btn(t('site'), { onclick: () => api.external('https://www.illerom.eu/savoffice/') }), btn(t('source'), { onclick: () => api.external('https://github.com/Sav22999/illerom/tree/main/desktop') }))),
   ];
@@ -511,9 +527,21 @@ function go(v) {
   window.scrollTo(0, 0);
 }
 
-/** Who made SavOffice, with the logo of Illerom (light and dark), at the bottom of the side and in Settings › About. */
-const credit = () => h('a.credit', { href: '#', title: 'illerom.eu', onclick: (e) => { e.preventDefault(); api.external('https://www.illerom.eu/'); } },
-  h('small', t('by')), h('img.lg-light', { src: 'icons/illerom.svg', alt: 'Illerom' }), h('img.lg-dark', { src: 'icons/illerom-dark.svg', alt: 'Illerom' }));
+/**
+ * Who made SavOffice, at the bottom of the side (stacked) and in Settings › About (in a row), as saveriomorelli.com/logos/
+ * asks where there is room for a logo: its ready files of "Developed by Saverio Morelli" (in the language of the Toolbox,
+ * light or dark), unchanged, linked to saveriomorelli.com; the logo of Illerom (the family of the project) next to it but
+ * apart, with its own free space and link, never joined to the credit.
+ */
+const credit = (row = false) => {
+  const ext = (url) => (e) => { e.preventDefault(); api.external(url); };
+  const file = (dark) => `icons/saveriomorelli-credit${row ? '-row' : ''}-${L()}${dark ? '-dark' : ''}.svg`;
+  return h(row ? 'div.credit.row' : 'div.credit',
+    h('a.by', { href: '#', title: 'saveriomorelli.com', onclick: ext('https://www.saveriomorelli.com/') },
+      h('img.lg-light', { src: file(false), alt: t('by') }), h('img.lg-dark', { src: file(true), alt: t('by') })),
+    h('a.fam', { href: '#', title: 'illerom.eu', 'aria-label': 'Illerom', onclick: ext('https://www.illerom.eu/') },
+      h('img.lg-light', { src: 'icons/illerom.svg', alt: '' }), h('img.lg-dark', { src: 'icons/illerom-dark.svg', alt: '' })));
+};
 
 function drawAll() {
   document.documentElement.lang = L();

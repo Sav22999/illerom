@@ -8,6 +8,10 @@
  *   days        the last days (up to 30, YYYY-MM-DD) SavOffice was used: the invitation to support it after 10 of them
  *   giveNext    not before this time (ms) the invitation again (Not now: 4 months; Donate or I already donated: one year)
  *   tray        the icon of SavOffice in the menu bar (macOS) or tray (Windows, Linux): tray.js
+ *   trayLook    'color' | 'auto' | 'black' | 'white': that icon in colour, or in one colour (auto: macOS tints it for the
+ *               menu bar, Windows and Linux follow the theme of the system)
+ *   traySearch, trayApps, trayCloud, trayUploads, trayUpdates  what the panel of that icon shows: the search, the apps,
+ *               the space of SavDrive always (off: only when it is almost full), the uploads, the updates ready
  *   style       'soft' | 'tilt' | 'glass': the style of SavComponents in the Toolbox and in the installed apps (app-preload.js)
  *   windows     where the windows of each app were, to open them there again
  *   account     the name and address of who is signed in (shown also without a connection)
@@ -15,8 +19,9 @@
 const fs = require('fs');
 const path = require('path');
 
-const DEFAULTS = { autoUpdate: true, checkHours: 6, shortcuts: true, separate: true, lang: 'auto', style: 'soft', tray: true, days: [], giveNext: 0, windows: {}, account: {}, order: [] };
+const DEFAULTS = { autoUpdate: true, checkHours: 6, shortcuts: true, separate: true, lang: 'auto', style: 'soft', tray: true, trayLook: 'color', traySearch: true, trayApps: true, trayCloud: false, trayUploads: true, trayUpdates: true, days: [], giveNext: 0, windows: {}, account: {}, order: [] };
 const STYLES = ['soft', 'tilt', 'glass']; // the styles of SavComponents offered (sav-style-*)
+const LOOKS = ['color', 'auto', 'black', 'white']; // the icon in the menu bar or tray
 const env = require('./env');
 let data = null;
 // the Toolbox writes HOME/settings.json; an app reads it (fresh: the Toolbox may change it) and writes only its own window,
@@ -39,7 +44,7 @@ const get = (k) => all()[k];
 function set(patch) {
   if (env.APP) patch = { windows: patch.windows || {} }; // an app keeps only where its window was
   const d = env.APP ? { windows: all().windows } : all();
-  for (const [k, v] of Object.entries(patch)) if (k in DEFAULTS && typeof v === typeof DEFAULTS[k] && (k !== 'style' || STYLES.includes(v))) d[k] = v;
+  for (const [k, v] of Object.entries(patch)) if (k in DEFAULTS && typeof v === typeof DEFAULTS[k] && (k !== 'style' || STYLES.includes(v)) && (k !== 'trayLook' || LOOKS.includes(v))) d[k] = v;
   try {
     fs.mkdirSync(path.dirname(file()), { recursive: true });
     fs.writeFileSync(file() + '.tmp', JSON.stringify(d, null, 2));
@@ -51,4 +56,4 @@ function set(patch) {
 /** The style of SavComponents chosen (always one of STYLES). */
 const style = () => (STYLES.includes(all().style) ? all().style : 'soft');
 
-module.exports = { all, get, set, style, STYLES };
+module.exports = { all, get, set, style, STYLES, LOOKS };

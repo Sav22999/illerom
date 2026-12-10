@@ -6,11 +6,12 @@
  *   right click    the same as a menu (on Linux the only way: most trays there give no click to the app)
  *   uploading      while SavDrive or SavPhotos upload files (uploads.js), a ring turns over the corner of the icon and its
  *                  tooltip says how far it is
- * The mark in colour, as the rules of the logo want (illerom.eu/savoffice/logos/); the ring over it is an exception chosen on
- * purpose. The pictures are drawn by tools/tray.js into tray/.
+ * The mark in colour, as the rules of the logo want (illerom.eu/savoffice/logos/), or in one colour if chosen in the settings
+ * (trayLook: automatic, black or white); the ring over it is an exception chosen on purpose. The pictures are drawn by
+ * tools/tray.js into tray/. What the panel shows is chosen in the settings too (traySearch, trayApps, trayCloud, …).
  */
 const path = require('path');
-const { app, BrowserWindow, Menu, Tray, ipcMain, nativeImage, screen } = require('electron');
+const { app, BrowserWindow, Menu, Tray, ipcMain, nativeImage, nativeTheme, screen } = require('electron');
 const settings = require('./settings');
 const uploads = require('./uploads');
 const { lang } = require('./common');
@@ -24,14 +25,32 @@ const W = {
 const t = (k, v = {}) => W[lang()][k].replace(/\{(\w+)\}/g, (m, x) => v[x] ?? m);
 
 let tray = null, panel = null, deps = null, poll = null, spin = null, step = 0, hiddenAt = 0;
-let busy = [], lastKey = '';
+let busy = [], lastKey = '', shown = '';
 const pictures = new Map();
-/** The picture of the icon: the mark of SavOffice in colour (null), or with the ring of the uploads at step n (0-7). */
-function picture(n) {
-  const name = (n === null ? 'tray' : `trayBusy`) + (MAC ? 'Mac' : '') + (n === null ? '' : n);
-  if (!pictures.has(name)) pictures.set(name, nativeImage.createFromPath(path.join(DIR, name + '.png')));
-  return pictures.get(name);
+const look = () => (settings.LOOKS.includes(settings.get('trayLook')) ? settings.get('trayLook') : 'color');
+/** The pictures of the look chosen: '' in colour, 'Black' or 'White'; automatic is the black one tinted by macOS (a template
+ * image), or on Windows and Linux the one for the theme of the system (the taskbar on Windows). */
+function ink() {
+  const l = look();
+  if (l === 'color') return '';
+  if (l === 'black' || (l === 'auto' && MAC)) return 'Black';
+  if (l === 'white') return 'White';
+  return (nativeTheme.shouldUseDarkColorsForSystemIntegratedUI ?? nativeTheme.shouldUseDarkColors) ? 'White' : 'Black';
 }
+/** The picture of the icon: the mark of SavOffice (null), or with the ring of the uploads at step n (0-7). */
+function picture(n) {
+  const name = (n === null ? 'tray' : `trayBusy`) + (MAC ? 'Mac' : '') + ink() + (n === null ? '' : n);
+  const template = MAC && look() === 'auto', key = name + (template ? ':template' : '');
+  if (!pictures.has(key)) {
+    const img = nativeImage.createFromPath(path.join(DIR, name + '.png'));
+    if (template) img.setTemplateImage(true);
+    pictures.set(key, img);
+  }
+  return pictures.get(key);
+}
+/** What the panel shows, as the settings say. */
+const opts = () => ({ search: settings.get('traySearch') !== false, apps: settings.get('trayApps') !== false, cloud: !!settings.get('trayCloud'),
+  uploads: settings.get('trayUploads') !== false, updates: settings.get('trayUpdates') !== false });
 
 const pc = (u) => (u.size ? Math.min(99, Math.floor((u.sent / u.size) * 100)) : 0);
 const nameOf = (slug) => deps.apps(true).find((a) => a.slug === slug)?.name || slug;
@@ -42,6 +61,9 @@ const state = () => ({
   lang: lang(),
   apps: deps.apps(),
   uploads: busy.map((u) => ({ ...u, name: nameOf(u.slug), pc: pc(u) })),
+  opts: opts(),
+  cloud: deps.cloud?.() || null,
+  updates: deps.updates?.() || 0,
 });
 
 function menu() {
@@ -60,14 +82,16 @@ function menu() {
 function refresh(force) {
   if (!tray) return;
   busy = uploads.active();
-  const key = JSON.stringify(busy) + lang() + deps.apps().map((a) => a.slug).join();
+  const key = JSON.stringify([busy, lang(), deps.apps().map((a) => a.slug), opts(), look(), ink(), deps.cloud?.(), deps.updates?.()]);
   if (!force && key === lastKey) return;
+  const lookChanged = JSON.stringify([look(), ink()]) !== shown; // the colour of the icon chosen again, or the theme changed
+  shown = JSON.stringify([look(), ink()]);
   lastKey = key;
   const tip = busy.length ? ['SavOffice', ...busy.map(upText)].join('\n') : 'SavOffice';
   tray.setToolTip(tip);
   // the uploads: the ring turns over the icon while they last
   if (busy.length && !spin) spin = setInterval(() => { step = (step + 1) % 8; tray?.setImage(picture(step)); }, 120);
-  if (!busy.length && spin) { clearInterval(spin); spin = null; tray.setImage(picture(null)); }
+  if (!busy.length && (spin || lookChanged)) { clearInterval(spin); spin = null; tray.setImage(picture(null)); }
   if (process.platform === 'linux') tray.setContextMenu(menu());
   if (panel && !panel.isDestroyed()) panel.webContents.send('tray-state', state());
 }
@@ -105,6 +129,7 @@ function toggle() {
   if (panel && panel.isVisible()) { panel.hide(); return; }
   if (Date.now() - hiddenAt < 250) return; // the click on the icon that has just hidden it (it took the focus away)
   if (!panel) makePanel();
+  deps.askCloud?.(); // the space of SavDrive again: the panel gets it at the next refresh
   const show = () => { place(); panel.show(); panel.focus(); panel.webContents.send('tray-shown', state()); };
   if (panel.webContents.isLoading()) panel.webContents.once('did-finish-load', show); else show();
 }
@@ -117,7 +142,7 @@ function create() {
     tray.on('click', toggle);
     tray.on('right-click', () => { panel?.hide(); tray.popUpContextMenu(menu()); });
   }
-  lastKey = '';
+  lastKey = ''; shown = '';
   refresh(true);
   poll = setInterval(() => refresh(false), 1500);
 }
@@ -142,7 +167,7 @@ function init(d) {
   deps = d;
   ipcMain.handle('tray-state', () => state());
   ipcMain.handle('tray-open', (e, slug) => { panel?.hide(); deps.open(String(slug)); });
-  ipcMain.handle('tray-show', () => { panel?.hide(); deps.show(); });
+  ipcMain.handle('tray-show', (e, v) => { panel?.hide(); deps.show(['all', 'installed', 'updates', 'settings'].includes(v) ? v : undefined); });
   ipcMain.handle('tray-hide', () => { panel?.hide(); hiddenAt = 0; });
   ipcMain.handle('tray-quit', () => app.quit());
   ipcMain.handle('tray-size', (e, h) => {
@@ -150,6 +175,8 @@ function init(d) {
     const want = Math.max(160, Math.min(600, Math.round(+h || 0)));
     if (panel.getSize()[1] !== want) { panel.setSize(400, want); if (panel.isVisible()) place(); }
   });
+  // automatic on Windows and Linux: the white or black icon again when the theme of the system changes
+  nativeTheme.on('updated', () => { if (tray && look() === 'auto' && !MAC) refresh(true); });
   apply();
 }
 

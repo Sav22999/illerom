@@ -96,9 +96,15 @@ sav-menu-item[current] .cnt { color: inherit; opacity: .85; }
 .give .givein b sav-icon { color: #e0457b; flex: none; margin-top: .1rem; }
 .give .givein small { color: var(--sav-color-text-muted); line-height: 1.4; }
 .givebtns { display: flex; flex-wrap: wrap; gap: .2rem; margin-left: -.4rem; } .givebtns sav-button:first-child { margin-left: .4rem; margin-right: .2rem; }
-.credit { margin-top: auto; display: grid; justify-items: start; gap: .5rem; padding: 1.2rem .8rem .7rem; color: var(--sav-color-text-muted); text-decoration: none; }
-.credit img { height: 26px; width: auto; }
-.credit:hover small { color: var(--sav-color-text); }
+/* the credit as saveriomorelli.com/logos/ asks: its ready file; the logo of Illerom apart, with its own free space (half its
+   height on every side at least: 13 px for 26 px) and its own link */
+.credit { margin-top: auto; display: grid; justify-items: start; gap: 14px; padding: 1.2rem .8rem .7rem; color: var(--sav-color-text-muted); }
+.credit a { display: block; line-height: 0; border-radius: 4px; }
+/* the ready files, unchanged: the name about 18 px tall stacked and 20 px in a row, above its 12 px minimum */
+.credit .by img { height: 36px; width: auto; max-width: 100%; }
+.credit.row .by img { height: 22px; }
+.credit .fam img { height: 26px; width: auto; }
+.credit.row { grid-auto-flow: column; align-items: center; justify-content: start; gap: 28px; }
 .ocredit .credit { margin: 0; padding: .2rem 0; }
 .lg-dark { display: none; }
 .sav-theme-dark .lg-light { display: none; } .sav-theme-dark .lg-dark { display: block; }

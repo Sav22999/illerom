@@ -34,6 +34,11 @@ copy(path.join(root, 'savoffice/icons/favicon.svg'), path.join(src, 'launcher/ic
 for (const [from, to] of [['savoffice-lockup', 'savoffice-lockup'], ['savoffice-lockup-dark', 'savoffice-lockup-dark'], ['illerom-lockup', 'illerom'], ['illerom-lockup-dark', 'illerom-dark']]) {
   copy(path.join(root, 'assets/brand', from + '.svg'), path.join(src, 'launcher/icons', to + '.svg'));
 }
+// "Developed by Saverio Morelli": the ready files of saveriomorelli.com/logos/ (stacked and in a row, it/en, light/dark)
+for (const row of ['', '-row']) for (const l of ['en', 'it']) for (const dark of ['', '-dark']) {
+  const f = `saveriomorelli-credit${row}-${l}${dark}.svg`;
+  copy(path.join(root, 'assets/brand', f), path.join(src, 'launcher/icons', f));
+}
 for (const a of catalog) {
   copy(path.join(root, a.slug, 'icons/icon-192.png'), path.join(src, 'launcher/icons', a.slug + '.png'));
   copy(path.join(root, a.slug, 'icons/favicon.svg'), path.join(src, 'launcher/icons', a.slug + '.svg'));
