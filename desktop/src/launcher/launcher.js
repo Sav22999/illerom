@@ -171,6 +171,9 @@ function h(sel, ...kids) {
 }
 const put = (box, ...kids) => { box.replaceChildren(...kids.flat(5).filter((x) => x !== null && x !== undefined && x !== false)); return box; };
 const icon = (name, attrs = {}) => h('sav-icon', { name, ...attrs });
+// not among the icons built into SavComponents, and the Toolbox may not fetch the others (connect-src 'none'): Lucide, here
+window.Sav?.registerIcon?.('pencil', '<path d="M21.174 6.812a1 1 0 0 0-3.986-3.987L3.842 16.174a2 2 0 0 0-.5.83l-1.321 4.352a.5.5 0 0 0 .623.622l4.353-1.32a2 2 0 0 0 .83-.497z"/><path d="m15 5 4 4"/>');
+window.Sav?.registerIcon?.('arrow-down-a-z', '<path d="m3 16 4 4 4-4"/><path d="M7 20V4"/><path d="M20 8h-5"/><path d="M15 10V6.5a2.5 2.5 0 0 1 5 0V10"/><path d="M15 14h5l-5 6h5"/>');
 const toast = (msg, variant = 'primary') => window.Sav?.toast?.(msg, { variant, placement: 'bottom-end', duration: 3500 });
 const fail = (e) => toast(t('err', { e: String(e?.message || e).replace(/^Error invoking remote method '[^']+': (Error: )?/, '') }), 'danger');
 
