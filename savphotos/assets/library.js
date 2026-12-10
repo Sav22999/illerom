@@ -141,6 +141,7 @@ export async function library(root, mode, arg) {
         mode === 'album' && list.length === 1 ? iconBtn('image', t('set_cover'), () => setCover(list[0])) : null,
         mode === 'album' ? iconBtn('minus-circle', t('remove_from_album'), () => removeFromAlbum(list)) : null,
         mode === 'animal' ? iconBtn('x-circle', t('not_animal', { kind: t('an_' + arg) }), () => notAnimal(list)) : null,
+        mode === 'person' && person ? iconBtn('user-x', personNot(), () => notPerson(list)) : null,
         iconBtn('trash-2', t('delete'), () => trash(list))));
       return;
     }
@@ -222,6 +223,23 @@ export async function library(root, mode, arg) {
     did(t('deleted_n', { n: ids.length }), async () => { await api('node.restore', { ids }); again(); refreshSpace(); }, { icon: 'trash-2' });
     drawEmpty(); loadSummary(); refreshSpace();
     return true;
+  }
+  /** The name of the person of the page, as on its head. */
+  const personLabel = () => person.name || (person.me ? t('me') : t('add_name'));
+  const personMine = () => person.me && !person.name;
+  const personAnon = () => !person.me && !person.name;
+  const personNot = () => (personMine() ? t('pn_not_me') : personAnon() ? t('pn_not_anon') : t('pn_not', { name: personLabel() }));
+  /** In a person: "Not {name}" for these photos: their faces of this person are nobody's (with Undo), never theirs again. */
+  async function notPerson(list) {
+    const ids = list.map((x) => x.id), pid = person.id, name = personLabel();
+    const r = await api('photos.person.notthis', { id: pid, photos: ids });
+    if (r.person) { person = { ...person, ...r.person }; }
+    grid.remove(ids);
+    ids.forEach((id) => sel.delete(id));
+    drawHead();
+    const one = ids.length === 1 ? '_1' : '';
+    did(personMine() ? t('pn_done_me' + one, { n: ids.length }) : personAnon() ? t('pn_done_anon' + one, { n: ids.length }) : t('pn_done' + one, { n: ids.length, name }), async () => { await api('photos.face.assign', { ids: r.faces, person: pid }); again(); }, { icon: 'user-x' });
+    drawEmpty(); loadSummary();
   }
   /** In an animal: "Not a cat", said by hand for these photos (kept when they are looked at again), with Undo. */
   async function notAnimal(list) {
@@ -309,6 +327,7 @@ export async function library(root, mode, arg) {
       mode === 'album' && !many ? ['image', t('set_cover'), () => setCover(x)] : null,
       mode === 'album' ? ['minus-circle', t('remove_from_album'), () => removeFromAlbum(list)] : null,
       mode === 'animal' ? ['x-circle', t('not_animal', { kind: t('an_' + arg) }), () => notAnimal(list)] : null,
+      mode === 'person' && person ? ['user-x', personNot(), () => notPerson(list)] : null,
       '-',
       ['trash-2', t('delete'), () => trash(list), { danger: true }],
     ];
@@ -320,7 +339,13 @@ export async function library(root, mode, arg) {
   let stopContacts = null;
   const contactsAgain = (force) => personMod?.syncContacts([person], force).then((ch) => { const x = ch?.get(person.id); if (x && !gone) personChanged(x); });
   import('./people.js').then((m) => { personMod = m; if (person && !gone) { drawHead(); contactsAgain(false); stopContacts = m.onContactsChanged(contactsAgain); } });
-  const personChanged = (p, into) => { if (!p) { go(into ? '#/person/' + into.id : '#/people'); return; } person = { ...person, ...p }; drawHead(); };
+  const personChanged = (p, into) => {
+    if (!p) { go(into ? '#/person/' + into.id : '#/people'); return; }
+    // fewer (or more) photos: faces taken away or given back (Check the faces one by one): the grid is read again
+    const moved = p.count !== undefined && p.count !== person.count;
+    person = { ...person, ...p }; drawHead();
+    if (moved) again();
+  };
   const personHeadFor = (p) => (personMod ? personMod.personHead(p, personChanged) : h('h1', p.name || (p.me ? t('me') : t('add_name'))));
   const personItems = () => (personMod ? personMod.personMenu(person, personChanged) : []);
 

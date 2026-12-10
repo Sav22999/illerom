@@ -403,6 +403,72 @@ export function notPersonDialog(list, done) {
   });
 }
 
+/**
+ * Check the faces of a person one by one: all of them (the newest first, 120 at a time), each as SavPhotos cut it; those
+ * that are someone else are chosen (a tap) and "Not {name}" takes them away (with Undo): nobody's, and faces like them never
+ * go to this person again. The magnifier opens the whole photo. done(p): the person after the changes (null: gone).
+ */
+export function reviewDialog(p, done) {
+  // you (the person marked as you, without a name): "Not me", "Your faces"
+  // without a name: "Not this person", "Faces of this person"
+  const who = whoName(p), sel = new Set(), mine = p.me && !p.name, anon = !p.me && !p.name;
+  const T = (k, o = {}) => t(mine ? k + '_me' : anon ? k + '_anon' : k, { name: who, ...o });
+  let next = null, changed = false;
+  const grid = h('div.rvgrid', { role: 'list' }), moreBox = h('div.rvmore');
+  const count = h('small.muted');
+  const okBtn = h('sav-button', { slot: 'footer', variant: 'danger', appearance: 'solid', icon: 'user-x', disabled: true }, T('rv_not'));
+  const sync = () => {
+    okBtn.disabled = !sel.size;
+    okBtn.textContent = sel.size ? T('rv_not_n', { n: sel.size }) : T('rv_not');
+    // each card (its wrapper: the border, the ×) and its button (aria-pressed)
+    for (const w of grid.children) { const on = sel.has(+w.dataset.face); w.classList.toggle('on', on); w.querySelector('.rvface')?.setAttribute('aria-pressed', String(on)); }
+  };
+  const card = (f) => {
+    const c = h('button.rvface', { type: 'button', role: 'listitem', 'data-face': f.face, 'aria-pressed': 'false', title: f.name, onclick: () => { if (sel.has(f.face)) sel.delete(f.face); else sel.add(f.face); sync(); } },
+      h('img', { src: faceUrl(f.face), alt: t('face_in', { name: f.name }), loading: 'lazy', draggable: 'false' }),
+      h('span.rvx', { 'aria-hidden': 'true' }, icon('x')),
+      f.manual ? h('span.rvhand', { title: t('rv_hand') }, icon('check')) : null,
+      h('small', f.t ? new Date(f.t.replace(' ', 'T')).toLocaleDateString(getLang(), { day: 'numeric', month: 'numeric', year: '2-digit' }) : f.name));
+    const look = iconBtn('maximize-2', t('open_photo'), async () => {
+      const { openViewer } = await import('./viewer.js');
+      const { fmtOf } = await import('./grid.js');
+      openViewer({ items: [{ id: f.id, v: f.v, name: f.name, mime: f.mime, t: f.t, size: f.size, w: f.w || undefined, h: f.h || undefined, fmt: fmtOf(f.mime, f.name) }], index: 0 });
+    }, { class: 'rvlook', size: 'sm' });
+    return h('div.rvwrap', { 'data-face': f.face }, c, look);
+  };
+  async function page() {
+    put(moreBox, h('sav-spinner'));
+    try {
+      const r = await api('photos.person.faces', undefined, { id: p.id, ...(next ? { before: next } : {}) });
+      next = r.next;
+      grid.append(...r.faces.map(card));
+      count.textContent = t(grid.children.length === 1 && !next ? 'rv_count_1' : 'rv_count', { n: grid.children.length.toLocaleString(getLang()) + (next ? '+' : '') });
+      put(moreBox, next ? btn(t('show_more'), { size: 'sm', onclick: page }) : grid.children.length ? null : h('p.muted', t('rv_none')));
+    } catch (e) { put(moreBox, h('p.muted', errText(e))); }
+  }
+  const d = dialog({
+    title: T('rv_title'), width: '52rem', cls: 'rvdlg',
+    body: [h('p.muted.small', T('rv_text')), count, grid, moreBox],
+    onclose: () => { if (changed) done(p); },
+  });
+  okBtn.addEventListener('click', async () => {
+    if (!sel.size || okBtn.loading) return;
+    okBtn.loading = true;
+    try {
+      const ids = [...sel];
+      const r = await api('photos.person.notthis', { id: p.id, faces: ids });
+      changed = true;
+      if (r.person) p = { ...p, ...r.person };
+      for (const id of r.faces) grid.querySelector(`.rvwrap[data-face="${id}"]`)?.remove();
+      sel.clear(); sync();
+      count.textContent = t(grid.children.length === 1 && !next ? 'rv_count_1' : 'rv_count', { n: grid.children.length.toLocaleString(getLang()) + (next ? '+' : '') });
+      did(T(r.faces.length === 1 ? 'rv_done_1' : 'rv_done', { n: r.faces.length }), async () => { await api('photos.face.assign', { ids: r.faces, person: p.id }); done(p); }, { icon: 'user-x' });
+    } catch (e) { toast(errText(e), 'danger'); } finally { okBtn.loading = false; }
+  });
+  d.append(okBtn);
+  page();
+}
+
 /** The menu of a person (its ⋮ and its right click). done(p | null): changed (null: gone, merged into another). */
 export function personMenu(p, done) {
   return [
@@ -413,6 +479,7 @@ export function personMenu(p, done) {
     p.merges ? ['split', t('um_menu'), () => unmergeDialog(p, done)] : null,
     ['users', t('alike_menu'), () => alikeDialog(p, (x) => done(x))],
     ['scan-face', t('recheck'), () => recheck(p, done)],
+    ['list-checks', t('rv_menu'), () => reviewDialog(p, (x) => done(x))],
     ['paw-print', t('np_menu'), () => notPersonDialog([p], () => done(p.name ? { ...p, count: 0 } : null))],
     [p.hidden ? 'eye' : 'eye-off', t(p.hidden ? 'show_person' : 'hide_person'), async () => { await api('photos.person.hide', { id: p.id, hidden: !p.hidden }); done({ ...p, hidden: !p.hidden }); }],
   ];

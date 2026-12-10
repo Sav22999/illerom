@@ -40,7 +40,7 @@ declare(strict_types=1);
 
 require_once __DIR__ . '/exif.php';
 
-const PHOTOS_SCHEMA = 9;
+const PHOTOS_SCHEMA = 10;
 // the animals SavPhotos recognises (COCO-SSD, in the browser): their names in photo_meta.animals, and the words a search
 // finds them by (English and Italian; "animals", "pet" any of them)
 const ANIMAL_KINDS = ['dog', 'cat', 'bird', 'horse', 'sheep', 'cow', 'elephant', 'bear', 'zebra', 'giraffe'];
@@ -304,6 +304,11 @@ function photos_schema_run(): void
             KEY `ix_user` (`user_id`)
         ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci");
     } catch (Throwable $e9) { error_log('SavPhotos schema 9 (not faces): ' . $e9->getMessage()); }
+    // 10: a face said by hand not to be a person (not_person): it is nobody's, and a face like it never goes to them again
+    try {
+        $cols = array_column(db()->query("SHOW COLUMNS FROM `{$p}photo_faces`")->fetchAll(), 'Field');
+        if (!in_array('not_person', $cols, true)) db()->exec("ALTER TABLE `{$p}photo_faces` ADD COLUMN `not_person` INT UNSIGNED NULL");
+    } catch (Throwable $e10) { error_log('SavPhotos schema 10: ' . $e10->getMessage()); }
     set_setting('photos_schema', (string)PHOTOS_SCHEMA);
 }
 
@@ -1482,6 +1487,7 @@ function faces_store(array $n, array $faces): int
     $ok = [];
     $all = [];
     $not = face_not_list($uid);
+    $notp = face_notp_list($uid);
     foreach (array_slice($faces, 0, FACE_MAX_PER_PHOTO) as $f) {
         if (!is_array($f) || !is_array($f['b'] ?? null) || count($f['b']) !== 4) continue;
         $bin = base64_decode((string)($f['d'] ?? ''), true);
@@ -1524,6 +1530,9 @@ function faces_store(array $n, array $faces): int
     foreach (face_photo(array_column($ok, 'vec'), $people, $known, array_map(fn($f) => face_weak($f['s'], $f['box'][2], $f['box'][3]), $ok)) as $i => $r) {
         $f = $ok[$i];
         $best = $r['person'];
+        // a face like one said by hand not to be this person: never them again (nobody's, until it is named)
+        $refused = $best !== null && !empty($notp[$best]) && array_filter($notp[$best], fn($v) => face_dist($f['vec'], $v) < 0.45);
+        if ($refused) { $best = null; $r['doubt'] = null; $r['none'] = true; }
         if ($r['doubt'] || !empty($r['none'])) $best = null; // SavPhotos asks: nobody's until the answer; or a face too poor to say
         elseif ($best === null) { $best = person_new($uid, null, $f['vec']); $people[$best] = ['v' => $f['vec'], 'n' => 1, 'refs' => [], 'alike' => []]; }
         else {
@@ -1683,6 +1692,27 @@ function animals_hand_set(int $nodeId, string $kind, bool $on): bool
     $txt = implode(',', array_map(fn($k, $v) => ($v ? '+' : '-') . $k, array_keys($hand), $hand));
     db()->prepare('UPDATE ' . t('photo_meta') . ' SET animals = ?, animals_hand = ? WHERE node_id = ?')->execute([implode(',', $kinds), $txt, $nodeId]);
     return true;
+}
+
+/** Whether a face can be said not to be someone (schema 10: photo_faces.not_person). */
+function photos_notp_ok(): bool
+{
+    static $ok = null;
+    if ($ok === null) {
+        try { $ok = (bool)db()->query('SHOW COLUMNS FROM ' . t('photo_faces') . " LIKE 'not_person'")->fetch(); } catch (Throwable $e) { $ok = false; }
+    }
+    return $ok;
+}
+
+/** The faces said not to be each person: [person id => [vectors]]. */
+function face_notp_list(int $uid): array
+{
+    if (!photos_notp_ok()) return [];
+    $st = db()->prepare('SELECT not_person, descriptor FROM ' . t('photo_faces') . ' WHERE user_id = ? AND not_person IS NOT NULL ORDER BY id DESC LIMIT 3000');
+    $st->execute([$uid]);
+    $out = [];
+    foreach ($st->fetchAll() as $r) if ($v = face_vec((string)$r['descriptor'])) $out[(int)$r['not_person']][] = $v;
+    return $out;
 }
 
 /** The faces said not to be of a person (FACE_NOT apart at most): vectors, the latest 2000. */
@@ -2278,6 +2308,49 @@ function photos_route(string $r): void
             }
             send_json(['ok' => true, 'photos' => $done]);
 
+        case 'photos.person.faces':
+            // ?id=&before=: the faces of a person, to check them one by one: the newest first, 120 at a time (before: the
+            // last face id of the page before), each with its photo
+            $u = photos_reader();
+            $p = person_own($u, (string)($_GET['id'] ?? ''));
+            $before = (int)($_GET['before'] ?? 0);
+            $st = db()->prepare('SELECT f.id, f.manual, f.sure, n.uid, n.name, n.mime, n.size, n.bkey, m.taken_at, m.width, m.height FROM ' . t('photo_faces') . ' f JOIN ' . t('nodes') . ' n ON n.id = f.node_id AND n.bkey = f.bkey AND n.trashed_at IS NULL LEFT JOIN ' . t('photo_meta') . ' m ON m.node_id = n.id
+                WHERE f.user_id = ? AND f.person_id = ? AND f.crop IS NOT NULL' . ($before ? ' AND f.id < ' . $before : '') . ' ORDER BY f.id DESC LIMIT 121');
+            $st->execute([$u['id'], $p['id']]);
+            $rows = $st->fetchAll();
+            $more = count($rows) > 120;
+            $faces = array_map(fn($r) => ['face' => (int)$r['id'], 'id' => $r['uid'], 'name' => $r['name'], 'mime' => $r['mime'], 'v' => substr((string)$r['bkey'], 0, 8), 't' => $r['taken_at'], 'size' => (int)$r['size'], 'w' => $r['width'] ? (int)$r['width'] : null, 'h' => $r['height'] ? (int)$r['height'] : null, 'manual' => (bool)$r['manual'], 'sure' => (bool)$r['sure']], array_slice($rows, 0, 120));
+            send_json(['ok' => true, 'faces' => $faces, 'next' => $more ? end($faces)['face'] : null]);
+
+        case 'photos.person.notthis':
+            // {id, faces: [face ids] | photos: [photo ids]}: these faces (or the faces of this person in these photos) are not
+            // this person, said by hand: nobody's (a name can be given later from the photo), and faces like them never go to
+            // this person again (not_person). The faces, for Undo (photos.face.assign gives them back)
+            $u = photos_writer();
+            if (!photos_notp_ok()) fail('server', 503);
+            $b = body();
+            $pid = (int)person_own($u, (string)($b['id'] ?? ''))['id'];
+            $F = t('photo_faces');
+            $ids = array_values(array_unique(array_map('intval', is_array($b['faces'] ?? null) ? array_slice($b['faces'], 0, 500) : [])));
+            if (!$ids && is_array($b['photos'] ?? null) && $b['photos']) {
+                $uids = array_values(array_filter(array_slice($b['photos'], 0, 500), 'is_string'));
+                $st = db()->prepare("SELECT f.id FROM $F f JOIN " . t('nodes') . ' n ON n.id = f.node_id WHERE f.user_id = ? AND f.person_id = ? AND n.uid IN (' . implode(',', array_fill(0, count($uids), '?')) . ')');
+                $st->execute(array_merge([$u['id'], $pid], $uids));
+                $ids = array_map('intval', $st->fetchAll(PDO::FETCH_COLUMN));
+            }
+            if (!$ids) send_json(['ok' => true, 'faces' => []]);
+            $in = implode(',', $ids);
+            $st = db()->prepare("SELECT id FROM $F WHERE user_id = ? AND person_id = ? AND id IN ($in)");
+            $st->execute([$u['id'], $pid]);
+            $ids = array_map('intval', $st->fetchAll(PDO::FETCH_COLUMN));
+            if ($ids) {
+                db()->beginTransaction();
+                db()->prepare("UPDATE $F SET person_id = NULL, manual = 1, sure = 0, doubt = NULL, not_person = ? WHERE user_id = ? AND id IN (" . implode(',', $ids) . ')')->execute([$pid, $u['id']]);
+                person_refresh($pid);
+                db()->commit();
+            }
+            send_json(['ok' => true, 'faces' => $ids, 'person' => people_list((int)$u['id'], $pid)[0] ?? null]);
+
         case 'photos.person.notface':
             // {id, animal}: the faces of this person are not of a person (an animal, a statue, a picture…): they go, and are
             // never found as faces again (photo_notfaces, face_not); animal: the kind they are, added to those photos
@@ -2551,7 +2624,7 @@ function photos_route(string $r): void
                 $target = (int)($s2->fetchColumn() ?: person_new((int)$u['id'], $name));
                 if (is_string($b['contact'] ?? null) && preg_match('/^[a-z0-9]{10}$/', $b['contact'])) db()->prepare('UPDATE ' . t('photo_people') . ' SET contact = COALESCE(contact, ?) WHERE id = ?')->execute([$b['contact'], $target]);
             } else $target = person_new((int)$u['id']);
-            db()->prepare('UPDATE ' . t('photo_faces') . ' SET person_id = ?, manual = 1, doubt = NULL WHERE user_id = ? AND id IN (' . implode(',', array_map(fn($f) => (int)$f['id'], $faces)) . ')')->execute([$target, $u['id']]);
+            db()->prepare('UPDATE ' . t('photo_faces') . ' SET person_id = ?, manual = 1, doubt = NULL' . (photos_notp_ok() ? ', not_person = NULL' : '') . ' WHERE user_id = ? AND id IN (' . implode(',', array_map(fn($f) => (int)$f['id'], $faces)) . ')')->execute([$target, $u['id']]);
             // the same face in other photos (copies, RAW+JPEG, bursts) placed by itself elsewhere or asked about: follows the answer
             $faces = array_merge($faces, face_copies_follow((int)$u['id'], array_map(fn($f) => (int)$f['id'], $faces), $target));
             foreach (array_unique(array_filter(array_map(fn($f) => (int)$f['person_id'], $faces))) as $old) if ($old !== $target) person_refresh($old);
