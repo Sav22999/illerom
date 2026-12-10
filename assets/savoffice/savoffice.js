@@ -1778,8 +1778,11 @@ savoffice-apps { display: inline-flex; }
   /** A surface that draws with a finger (a board, the sheet of a notebook with a pen) says so with data-so-draw: there a
    *  finger held still is the start of a stroke, not a long press. */
   const drawing = (t) => !!t.closest?.('[data-so-draw]');
+  /** Where the menu lives: inside the open modal dialog on top (a photo viewer, a sheet), since the browser leaves out of
+   *  the pointer and the wheel everything outside a modal dialog (the menu could not be scrolled), otherwise the page */
+  const home = () => [...document.querySelectorAll('sav-dialog[open], sav-drawer[open]')].filter((d) => !cm?.contains(d) && d.shadowRoot?.querySelector('dialog')?.matches(':modal')).pop() || document.body;
   function mount() {
-    if (cm) { if (!cm.isConnected && document.body) document.body.append(cm); return; }
+    if (cm) { const at = document.body && home(); if (at && cm.parentNode !== at && !cm.open) at.append(cm); return; }
     if (!document.body) return;
     icons();
     cm = make('sav-context-menu', { class: 'so-ctx', 'sheet-on-mobile': true });

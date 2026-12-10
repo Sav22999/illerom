@@ -2932,13 +2932,22 @@ function photos_route(string $r): void
             $bin = base64_decode((string)($b['d'] ?? ''), true);
             $vec = $bin !== false && strlen($bin) === 512 ? face_vec($bin) : null;
             if (!$vec || array_filter($vec, fn($v) => !is_finite($v))) fail('bad_request', 422);
-            // a face already there (found, or added before): that one is named instead, not a second
-            $st = db()->prepare('SELECT x, y, w, h FROM ' . t('photo_faces') . ' WHERE node_id = ? AND bkey = ?');
+            // a face already there (found, or added before), about as large and in the same place: that one is named instead.
+            // A box found by itself much larger than this face and holding it (two heads close together seen as one) goes:
+            // its heads are marked one by one
+            $st = db()->prepare('SELECT id, person_id, manual, x, y, w, h FROM ' . t('photo_faces') . ' WHERE node_id = ? AND bkey = ?');
             $st->execute([$n['id'], $n['bkey']]);
+            $merged = [];
             foreach ($st->fetchAll() as $o) {
                 $ix = max(0, min($x + $w, $o['x'] + $o['w']) - max($x, (int)$o['x']));
                 $iy = max(0, min($y + $h, $o['y'] + $o['h']) - max($y, (int)$o['y']));
-                if ($ix * $iy > 0.4 * min($w * $h, $o['w'] * $o['h'])) fail('face_there', 409);
+                $i = $ix * $iy;
+                $ratio = ($o['w'] * $o['h']) / max(1, $w * $h);
+                $cx = $x + $w / 2;
+                $cy = $y + $h / 2;
+                $holds = $cx > $o['x'] && $cx < $o['x'] + $o['w'] && $cy > $o['y'] && $cy < $o['y'] + $o['h'];
+                if (!(int)$o['manual'] && $holds && $ratio >= 1.6) { $merged[] = $o; continue; }
+                if ($i / max(1, $w * $h + $o['w'] * $o['h'] - $i) > 0.4 && $ratio > 0.55 && $ratio < 1.8) fail('face_there', 409);
             }
             $crop = null;
             if (is_string($b['c'] ?? null) && strlen($b['c']) < 60000 && ($raw = base64_decode($b['c'], true)) !== false && ($i = @getimagesizefromstring($raw)) && $i[2] === IMAGETYPE_JPEG && $i[0] <= 256 && $i[1] <= 256) $crop = $raw;
@@ -2947,6 +2956,10 @@ function photos_route(string $r): void
             db()->prepare('INSERT INTO ' . t('photo_faces') . ' (user_id, node_id, bkey, person_id, x, y, w, h, score, descriptor, crop, manual, sure, created_at) VALUES (?,?,?,?,?,?,?,?,?,?,?,1,1,?)')
                 ->execute([$u['id'], $n['id'], $n['bkey'], $pid, $x, $y, $w, $h, max(0, min(1000, (int)round((float)($b['s'] ?? 0) * 1000))), $bin, $crop, now_utc()]);
             $fid = (int)db()->lastInsertId();
+            foreach ($merged as $o) {
+                db()->prepare('DELETE FROM ' . t('photo_faces') . ' WHERE id = ?')->execute([$o['id']]);
+                if ($o['person_id']) person_refresh((int)$o['person_id']);
+            }
             person_refresh($pid);
             db()->commit();
             $st = db()->prepare('SELECT uid FROM ' . t('photo_people') . ' WHERE id = ?');

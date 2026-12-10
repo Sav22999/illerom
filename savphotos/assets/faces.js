@@ -14,7 +14,7 @@ import { prefs } from './account.js';
 const MODELS = new URL('../vendor/face-api/model/', import.meta.url).href;
 // how sure the search must be of a face: SURE_MIN alone, NEAR_MIN next to a face it is sure of
 const SURE_MIN = 0.55, NEAR_MIN = 0.4;
-const MAX_SIDE = 1600, MIN_FACE = 40, CROP = 112;
+const MAX_SIDE = 1600, MIN_FACE = 40, MIN_HERE = 24, CROP = 112;
 let fa = null, loading = null, running = false, again = false;
 // photos already tried in this page (looked at, or whose answer the server did not take): never asked again in a loop,
 // so a photo that cannot be read (its file gone: 404) does not make the browser ask the hosting over and over (429)
@@ -66,11 +66,21 @@ async function look(x) {
   const k = Math.min(1, MAX_SIDE / Math.max(bmp.width, bmp.height)), W = Math.round(bmp.width * k), H = Math.round(bmp.height * k);
   const c = Object.assign(document.createElement('canvas'), { width: W, height: H });
   c.getContext('2d').drawImage(bmp, 0, 0, W, H);
-  bmp.close?.();
+  // the closer looks (parts, a box looked at again) are drawn from the photo at its full size: small faces keep their detail
+  const v = { src: bmp, k: bmp.width / W, W, H };
+  try { return await lookIn(m, c, v); } finally { bmp.close?.(); }
+}
+
+async function lookIn(m, c, v) {
+  const { W, H } = v;
   let found = await m.detectAllFaces(c, new m.SsdMobilenetv1Options({ minConfidence: NEAR_MIN, maxResults: 40 })).withFaceLandmarks().withFaceDescriptors();
   // the search sees the photo at 512 px: in a group photo each face is then small and many are missed. The photo is looked
   // at again in overlapping parts (each seen larger); a face cut by the edge of a part is left to the part next to it
-  found = found.concat(await tiles(m, c));
+  found = found.concat(await tiles(m, v));
+  found.sort((p, q) => q.detection.score - p.detection.score);
+  found = found.filter((f, i) => !found.slice(0, i).some((g) => iou(f.detection.box, g.detection.box) > 0.45));
+  // people stand together: around each face found, the photo looked at closer still (small faces next to it)
+  found = found.concat(await around(m, v, found));
   found.sort((p, q) => q.detection.score - p.detection.score);
   found = found.filter((f, i) => !found.slice(0, i).some((g) => iou(f.detection.box, g.detection.box) > 0.45));
   // a face found with less certainty counts only right next to a sure one, of about its size and height: a second head
@@ -87,39 +97,79 @@ async function look(x) {
   const out = [];
   for (const f of found) {
     const b = f.detection.box;
-    const two = (await apart(m, c, b)) || (b.width > 1.2 * b.height ? await split(m, c, b) : null);
+    const two = (await apart(m, v, b)) || (b.width > 1.2 * b.height ? await split(m, v, b) : null);
     if (two) out.push(...two); else out.push(f);
   }
   // the same face found twice (once alone, once out of a box of two): the surer one
   out.sort((p, q) => q.detection.score - p.detection.score);
-  found = out.filter((f, i) => !out.slice(0, i).some((g) => iou(f.detection.box, g.detection.box) > 0.45));
+  found = held(out.filter((f, i) => !out.slice(0, i).some((g) => iou(f.detection.box, g.detection.box) > 0.45)));
   const crop = Object.assign(document.createElement('canvas'), { width: CROP, height: CROP }), g = crop.getContext('2d');
-  return found.filter((f) => f.detection.box.width >= MIN_FACE && f.detection.box.height >= MIN_FACE).map((f) => {
+  // large enough in the photo itself (its full size: a face read from a closer look keeps its detail), and not a speck here
+  const big = (q) => Math.min(q.width, q.height) * v.k >= MIN_FACE && Math.min(q.width, q.height) >= MIN_HERE;
+  return found.filter((f) => big(f.detection.box)).map((f) => {
     const b = f.detection.box, side = Math.max(b.width, b.height) * 1.2, sx = b.x + b.width / 2 - side / 2, sy = b.y + b.height / 2 - side / 2;
     g.fillStyle = '#777'; g.fillRect(0, 0, CROP, CROP);
-    g.drawImage(c, sx, sy, side, side, 0, 0, CROP, CROP);
+    g.drawImage(v.src, sx * v.k, sy * v.k, side * v.k, side * v.k, 0, 0, CROP, CROP);
     return { b: [b.x / W, b.y / H, b.width / W, b.height / H], s: Math.round(f.detection.score * 1000) / 1000, d: b64(new Uint8Array(Float32Array.from(f.descriptor).buffer)), c: crop.toDataURL('image/jpeg', 0.85).split(',')[1] };
   });
 }
 
-/** The faces in overlapping parts of the photo (2 or 4, by its shape), in the photo's place; none for a small photo */
-async function tiles(m, c) {
-  const W = c.width, H = c.height;
-  if (Math.max(W, H) < 900) return [];
-  const cols = W >= 900 ? 2 : 1, rows = H >= 900 && H > 0.7 * W ? 2 : 1;
-  if (cols * rows < 2) return [];
-  const tw = W / cols * 1.3, th = H / rows * 1.3, out = [];
+/**
+ * A piece of the photo (x0, y0, w, h in the place of the photo looked at), drawn from the photo at its full size and made
+ * at least min px on its longer side: [canvas, scale from the place of the photo to the piece]
+ */
+function piece(v, x0, y0, w, h, min = 0) {
+  const k = Math.max(1, min / Math.max(w, h), Math.min(v.k, 1600 / Math.max(w, h)));
+  const sub = Object.assign(document.createElement('canvas'), { width: Math.max(1, Math.round(w * k)), height: Math.max(1, Math.round(h * k)) });
+  sub.getContext('2d').drawImage(v.src, x0 * v.k, y0 * v.k, w * v.k, h * v.k, 0, 0, sub.width, sub.height);
+  return [sub, k];
+}
+
+/**
+ * The faces in overlapping parts of the photo, in the photo's place; none for a small photo. 2 parts along the longer side
+ * (3 for a photo of 3000 px or more) and 2 across it unless it is long and narrow: each part is seen larger by the search
+ */
+async function tiles(m, v) {
+  const { W, H } = v, long = Math.max(W, H), big = Math.max(v.src.width, v.src.height) >= 3000;
+  if (long < 900) return [];
+  const along = big ? 3 : 2, across = Math.min(W, H) >= 0.6 * long ? 2 : 1;
+  const cols = W >= H ? along : across, rows = W >= H ? across : along;
+  const tw = Math.min(W, W / cols * 1.3), th = Math.min(H, H / rows * 1.3), out = [];
   for (let r = 0; r < rows; r++) for (let q = 0; q < cols; q++) {
     const x0 = Math.max(0, Math.min(W - tw, q * W / cols - (tw - W / cols) / 2)), y0 = Math.max(0, Math.min(H - th, r * H / rows - (th - H / rows) / 2));
-    const w = Math.min(tw, W), hh = Math.min(th, H);
-    const sub = Object.assign(document.createElement('canvas'), { width: Math.round(w), height: Math.round(hh) });
-    sub.getContext('2d').drawImage(c, x0, y0, w, hh, 0, 0, sub.width, sub.height);
+    const [sub, k] = piece(v, x0, y0, tw, th);
     const all = await m.detectAllFaces(sub, new m.SsdMobilenetv1Options({ minConfidence: NEAR_MIN, maxResults: 30 })).withFaceLandmarks().withFaceDescriptors();
     for (const f of all) {
-      const b = f.detection.box, e = 3;
+      const b = f.detection.box, e = 3 * k;
       // touching an inner edge of the part: only a piece of a face (the next part has it whole)
-      if ((b.x < e && x0 > 0) || (b.y < e && y0 > 0) || (b.x + b.width > sub.width - e && x0 + w < W) || (b.y + b.height > sub.height - e && y0 + hh < H)) continue;
-      out.push({ detection: { box: { x: x0 + b.x, y: y0 + b.y, width: b.width, height: b.height }, score: f.detection.score }, descriptor: f.descriptor });
+      if ((b.x < e && x0 > 0) || (b.y < e && y0 > 0) || (b.x + b.width > sub.width - e && x0 + tw < W) || (b.y + b.height > sub.height - e && y0 + th < H)) continue;
+      out.push({ detection: { box: { x: x0 + b.x / k, y: y0 + b.y / k, width: b.width / k, height: b.height / k }, score: f.detection.score }, descriptor: f.descriptor });
+    }
+    await idle();
+  }
+  return out;
+}
+
+/**
+ * The faces around the faces found (an area 5 faces wide and 3 tall around each, at most 8 areas, not one already looked
+ * at), each area seen at 640 px or more from the photo at its full size: the small faces of a group next to one found
+ */
+async function around(m, v, found) {
+  const out = [], seen = [];
+  for (const f of found.filter((x) => x.detection.score >= SURE_MIN).slice(0, 24)) {
+    if (seen.length >= 8) break;
+    const b = f.detection.box, cx = b.x + b.width / 2, cy = b.y + b.height / 2;
+    if (seen.some((a) => cx > a.x0 + b.width && cx < a.x1 - b.width && cy > a.y0 + b.height && cy < a.y1 - b.height)) continue;
+    const x0 = Math.max(0, cx - 2.5 * b.width), x1 = Math.min(v.W, cx + 2.5 * b.width), y0 = Math.max(0, cy - 1.5 * b.height), y1 = Math.min(v.H, cy + 1.5 * b.height);
+    // an area as large as the photo: nothing to gain
+    if ((x1 - x0) * (y1 - y0) > 0.45 * v.W * v.H) continue;
+    seen.push({ x0, y0, x1, y1 });
+    const [sub, k] = piece(v, x0, y0, x1 - x0, y1 - y0, 640);
+    const all = await m.detectAllFaces(sub, new m.SsdMobilenetv1Options({ minConfidence: NEAR_MIN, maxResults: 12 })).withFaceLandmarks().withFaceDescriptors();
+    for (const g of all) {
+      const q = g.detection.box, e = 3 * k;
+      if ((q.x < e && x0 > 0) || (q.y < e && y0 > 0) || (q.x + q.width > sub.width - e && x1 < v.W) || (q.y + q.height > sub.height - e && y1 < v.H)) continue;
+      out.push({ detection: { box: { x: x0 + q.x / k, y: y0 + q.y / k, width: q.width / k, height: q.height / k }, score: g.detection.score }, descriptor: g.descriptor });
     }
     await idle();
   }
@@ -134,14 +184,15 @@ export async function readFace(x, box) {
   const m = await load();
   const bmp = await picture(x);
   const k = Math.min(1, MAX_SIDE / Math.max(bmp.width, bmp.height)), W = Math.round(bmp.width * k), H = Math.round(bmp.height * k);
-  const c = Object.assign(document.createElement('canvas'), { width: W, height: H });
-  c.getContext('2d').drawImage(bmp, 0, 0, W, H);
-  bmp.close?.();
+  const v = { src: bmp, k: bmp.width / W, W, H };
+  try { return await readIn(m, v, box); } finally { bmp.close?.(); }
+}
+async function readIn(m, v, box) {
+  const { W, H } = v;
   const b = { x: box[0] * W, y: box[1] * H, width: Math.max(8, box[2] * W), height: Math.max(8, box[3] * H) };
   const side = Math.max(b.width, b.height), pad = side * 0.35;
   const x0 = Math.max(0, b.x - pad), y0 = Math.max(0, b.y - pad), x1 = Math.min(W, b.x + b.width + pad), y1 = Math.min(H, b.y + b.height + pad);
-  const kk = Math.max(1, 400 / Math.max(x1 - x0, y1 - y0)), sub = Object.assign(document.createElement('canvas'), { width: Math.round((x1 - x0) * kk), height: Math.round((y1 - y0) * kk) });
-  sub.getContext('2d').drawImage(c, x0, y0, x1 - x0, y1 - y0, 0, 0, sub.width, sub.height);
+  const [sub, kk] = piece(v, x0, y0, x1 - x0, y1 - y0, 400);
   const all = await m.detectAllFaces(sub, new m.SsdMobilenetv1Options({ minConfidence: 0.15, maxResults: 6 })).withFaceLandmarks().withFaceDescriptors();
   let best = null, bestIou = 0;
   for (const f of all) {
@@ -154,17 +205,36 @@ export async function readFace(x, box) {
   const crop = Object.assign(document.createElement('canvas'), { width: CROP, height: CROP }), g = crop.getContext('2d');
   const fb = best?.box || b, s2 = Math.max(fb.width, fb.height) * 1.2, sx = fb.x + fb.width / 2 - s2 / 2, sy = fb.y + fb.height / 2 - s2 / 2;
   g.fillStyle = '#777'; g.fillRect(0, 0, CROP, CROP);
-  g.drawImage(c, sx, sy, s2, s2, 0, 0, CROP, CROP);
+  g.drawImage(v.src, sx * v.k, sy * v.k, s2 * v.k, s2 * v.k, 0, 0, CROP, CROP);
   let d = best?.d;
   if (!d) {
     // no face seen: the box itself, square, as the recognition reads a face (150 px)
     const sq = Object.assign(document.createElement('canvas'), { width: 150, height: 150 }), q = sq.getContext('2d');
     const s1 = Math.max(b.width, b.height);
     q.fillStyle = '#777'; q.fillRect(0, 0, 150, 150);
-    q.drawImage(c, b.x + b.width / 2 - s1 / 2, b.y + b.height / 2 - s1 / 2, s1, s1, 0, 0, 150, 150);
+    q.drawImage(v.src, (b.x + b.width / 2 - s1 / 2) * v.k, (b.y + b.height / 2 - s1 / 2) * v.k, s1 * v.k, s1 * v.k, 0, 0, 150, 150);
     d = await m.nets.faceRecognitionNet.computeFaceDescriptor(sq);
   }
   return { b: [fb.x / W, fb.y / H, fb.width / W, fb.height / H], s: best ? Math.round(best.score * 1000) / 1000 : 0, d: b64(new Uint8Array(Float32Array.from(d).buffer)), c: crop.toDataURL('image/jpeg', 0.85).split(',')[1] };
+}
+
+/**
+ * Boxes inside a larger one (a closer look sees part of a face, or the heads of a box that held two): one alone inside it
+ * is a piece of that face and goes; two or more apart from each other are the heads, and the box that held them goes
+ */
+function held(list) {
+  const area = (q) => q.width * q.height;
+  const inside = (f, g) => { const a = f.detection.box, b = g.detection.box; const ix = Math.max(0, Math.min(a.x + a.width, b.x + b.width) - Math.max(a.x, b.x)), iy = Math.max(0, Math.min(a.y + a.height, b.y + b.height) - Math.max(a.y, b.y)); return ix * iy / area(a) > 0.75 && area(b) > 1.3 * area(a); };
+  const gone = new Set();
+  for (const g of list) {
+    if (gone.has(g)) continue;
+    const kids = list.filter((f) => f !== g && !gone.has(f) && inside(f, g));
+    if (!kids.length) continue;
+    const c = (f) => [f.detection.box.x + f.detection.box.width / 2, f.detection.box.y + f.detection.box.height / 2];
+    const apart2 = kids.some((p, i) => kids.slice(i + 1).some((q) => Math.hypot(c(p)[0] - c(q)[0], c(p)[1] - c(q)[1]) > 0.6 * Math.max(p.detection.box.width, q.detection.box.width)));
+    if (apart2) gone.add(g); else kids.forEach((f) => gone.add(f));
+  }
+  return list.filter((f) => !gone.has(f));
 }
 
 const iou = (a, b) => {
@@ -178,13 +248,12 @@ const iou = (a, b) => {
  * more, each clearly smaller than the box and apart from the others, take its place (two heads cheek to cheek found as
  * one face); otherwise null.
  */
-async function apart(m, c, b) {
+async function apart(m, v, b) {
   const side = Math.max(b.width, b.height), pad = side * 0.3;
-  const x0 = Math.max(0, b.x - pad), y0 = Math.max(0, b.y - pad), x1 = Math.min(c.width, b.x + b.width + pad), y1 = Math.min(c.height, b.y + b.height + pad);
+  const x0 = Math.max(0, b.x - pad), y0 = Math.max(0, b.y - pad), x1 = Math.min(v.W, b.x + b.width + pad), y1 = Math.min(v.H, b.y + b.height + pad);
   const w = x1 - x0, h = y1 - y0;
-  if (w < MIN_FACE || h < MIN_FACE) return null;
-  const k = Math.max(1, 480 / Math.max(w, h)), sub = Object.assign(document.createElement('canvas'), { width: Math.round(w * k), height: Math.round(h * k) });
-  sub.getContext('2d').drawImage(c, x0, y0, w, h, 0, 0, sub.width, sub.height);
+  if (w < MIN_FACE * 0.6 || h < MIN_FACE * 0.6) return null;
+  const [sub, k] = piece(v, x0, y0, w, h, 480);
   const all = await m.detectAllFaces(sub, new m.SsdMobilenetv1Options({ minConfidence: NEAR_MIN, maxResults: 6 })).withFaceLandmarks().withFaceDescriptors();
   const area = b.width * b.height;
   const inside = all.map((f) => {
@@ -201,16 +270,15 @@ async function apart(m, c, b) {
 }
 
 /** The two faces in a box that holds two side by side (found in its left and right halves), or null */
-async function split(m, c, b) {
-  const pad = b.height * 0.2, y0 = Math.max(0, b.y - pad), y1 = Math.min(c.height, b.y + b.height + pad);
+async function split(m, v, b) {
+  const pad = b.height * 0.2, y0 = Math.max(0, b.y - pad), y1 = Math.min(v.H, b.y + b.height + pad);
   const halves = [[b.x - pad, b.x + b.width * 0.6], [b.x + b.width * 0.4, b.x + b.width + pad]];
   const two = [];
   for (let [x0, x1] of halves) {
-    x0 = Math.max(0, x0); x1 = Math.min(c.width, x1);
+    x0 = Math.max(0, x0); x1 = Math.min(v.W, x1);
     const w = x1 - x0, h = y1 - y0;
-    if (w < MIN_FACE || h < MIN_FACE) return null;
-    const k = Math.max(1, 320 / Math.min(w, h)), sub = Object.assign(document.createElement('canvas'), { width: Math.round(w * k), height: Math.round(h * k) });
-    sub.getContext('2d').drawImage(c, x0, y0, w, h, 0, 0, sub.width, sub.height);
+    if (w < MIN_FACE * 0.6 || h < MIN_FACE * 0.6) return null;
+    const [sub, k] = piece(v, x0, y0, w, h, 320 * Math.max(w, h) / Math.min(w, h));
     const f = await m.detectSingleFace(sub, new m.SsdMobilenetv1Options({ minConfidence: 0.5 })).withFaceLandmarks().withFaceDescriptor();
     if (!f) return null;
     const fb = f.detection.box;
