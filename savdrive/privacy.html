@@ -69,6 +69,13 @@
         ogni accesso viene registrato; se illecito, lo rimuoviamo o lo segnaliamo (Digital Services Act). I file del Vault
         restano cifrati nel tuo browser: nemmeno in questo caso, e nemmeno gli amministratori, possiamo leggerli.</p>
 
+    <h2>Finder e altre app (WebDAV)</h2>
+    <p>Se crei una password WebDAV (Impostazioni › Finder e altre app), un dispositivo può aprire Il mio drive con la tua
+        email e quella password. Della password conserviamo solo un’impronta (SHA-256), il nome del dispositivo che le dai, quando
+        l’hai creata e quando è stata usata l’ultima volta; puoi revocarla quando vuoi. I file nascosti che il Finder e altre
+        app scrivono accanto ai file per sé (come ._nome e .DS_Store) sono conservati a parte, non compaiono nel drive e
+        vengono eliminati con l’account. SavOffice per Mac custodisce la password di quel Mac nel portachiavi di macOS.</p>
+
     <h2>Il Vault (cifrato nel tuo browser)</h2>
     <p>Ciò che metti nel Vault viene cifrato nel tuo browser prima di essere inviato: il contenuto dei file e i loro nomi
         (con tipo e dimensione) arrivano al server solo cifrati (AES-256-GCM) e il server non ha la chiave per leggerli. La
@@ -166,6 +173,13 @@
             authority: we may examine it to assess it, and every access is logged; if illegal, we remove it or report it
             (Digital Services Act). Vault files stay encrypted in your browser: not even then, and not even the
             administrators, can we read them.</p>
+        <h2>Finder and other apps (WebDAV)</h2>
+        <p>If you make a WebDAV password (Settings › Finder and other apps), a device can open My drive with your email and
+            that password. Of the password we keep only a fingerprint (SHA-256), the name of the device you give it, when you
+            made it and when it was last used; you can revoke it at any time. The hidden files Finder and other apps write next
+            to the files for themselves (like ._name and .DS_Store) are kept apart, never show in the drive and are deleted with
+            the account. SavOffice for Mac keeps the password of that Mac in the keychain of macOS.</p>
+
         <h2>The Vault (encrypted in your browser)</h2>
         <p>What you put in the Vault is encrypted in your browser before it is sent: the contents of the files and their names
             (with type and size) reach the server only encrypted (AES-256-GCM), and the server has no key to read them. The key

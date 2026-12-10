@@ -121,6 +121,45 @@ export async function downloadAlbums(albums) {
     await downloadAlbum(a, null, true);
   }
 }
+/** what the photos of an album are kept from (each a box): the search of people, animals, kinds, copies, and Memories */
+const NOSCAN = ['faces', 'animals', 'cats', 'dupes', 'memories'];
+export function noscanDialog(album, done) {
+  // many albums chosen: each box is applied to each of them; a box that only some of them have stays as it is for each,
+  // unless it is pressed (then it is the same for all)
+  const all = Array.isArray(album) ? album : [album], one = all.length === 1 ? all[0] : null;
+  const has = (k) => all.filter((a) => (a.noscan || []).includes(k)).length;
+  const touched = new Set();
+  const boxes = NOSCAN.map((k) => {
+    const n = has(k), c = h('sav-checkbox', { checked: n === all.length && n > 0, 'data-k': k }, t('ns_' + k));
+    const mixed = n > 0 && n < all.length ? h('small.nsmixed', t('ns_mixed', { k: n, n: all.length })) : null;
+    c.addEventListener('change', () => { touched.add(k); if (mixed) mixed.hidden = true; });
+    return h('div.wpick', c, h('small', t('ns_' + k + '_t')), mixed);
+  });
+  dialog({
+    title: one ? t('ns_title', { name: one.name }) : t('ns_title_n', { n: all.length }), width: '30rem',
+    body: [h('p', t('ns_text')), h('div.wpicks', boxes)],
+    actions: [{ label: t('cancel') }, {
+      label: t('save'), primary: true, run: async () => {
+        const on = new Set(boxes.map((b) => b.querySelector('sav-checkbox')).filter((c) => c.checked).map((c) => c.dataset.k));
+        const back = new Set(), out = [];
+        for (const a of all) {
+          const was = a.noscan || [];
+          const kinds = NOSCAN.filter((k) => (has(k) > 0 && has(k) < all.length && !touched.has(k) ? was.includes(k) : on.has(k)));
+          const r = await api('photos.album.noscan', { id: a.id, kinds });
+          for (const k of was) if (!kinds.includes(k)) back.add(k);
+          out.push(r.album);
+        }
+        // a search no longer kept from these photos: it looks at them now
+        if (back.has('faces')) import('./faces.js').then((m) => m.kickFaces(true)).catch(() => {});
+        if (back.has('animals')) import('./animals.js').then((m) => m.kickAnimals(true)).catch(() => {});
+        if (back.has('cats')) import('./cats.js').then((m) => m.kickCats(true)).catch(() => {});
+        toast(t('ns_saved'), 'success');
+        done?.(one ? out[0] : out);
+      },
+    }],
+  });
+}
+
 /** The menu of an album, the same on its card (⋮ and right click) and on its page. changed(album | null): after a change. */
 export const albumMenu = (album, changed) => [
   { head: album.name },
@@ -128,6 +167,7 @@ export const albumMenu = (album, changed) => [
   ['link', album.shared ? t('share_manage') : t('share'), () => shareAlbum(album, (a) => { album = a; changed?.(a); })],
   album.count ? ['download', t('download_zip'), () => downloadAlbum(album)] : null,
   ['pencil', t('rename'), async () => { const a = await renameAlbum(album); if (a) { album = a; changed?.(a); } }],
+  ['eye-off', t('ns_menu'), () => noscanDialog(album, (a) => { album = a; changed?.(a); })],
   '-',
   ['trash-2', t('delete_album'), async () => { if (await deleteAlbum(album)) changed?.(null); }, { danger: true }],
 ];
@@ -152,22 +192,27 @@ export async function albumList(root) {
     if (sel.size) {
       const one = sel.size === 1 ? list.find((a) => sel.has(a.id)) : null;
       put(head, h('div.selbar', iconBtn('x', t('clear_sel'), () => { sel.clear(); sync(); }), h('b', t('n_albums_chosen', { n: sel.size })), h('span.grow'),
+        one ? iconBtn('image-plus', t('add_photos'), () => go('#/pick/' + one.id)) : null,
         one ? iconBtn('pencil', t('rename'), async () => { const a = await renameAlbum(one); if (a) changed(one)(a); }) : null,
-        one ? iconBtn('link', t('share'), () => shareAlbum(one, (a) => changed(one)(a))) : null,
+        iconBtn('link', t('share'), () => shareChosen()),
         list.some((a) => sel.has(a.id) && a.count) ? iconBtn('download', sel.size > 1 ? t('download_albums_n', { n: sel.size }) : t('download_zip'), () => downloadAlbums(list.filter((a) => sel.has(a.id)))) : null,
-        iconBtn('trash-2', t('delete_album'), () => deleteChosen())));
+        iconBtn('eye-off', t('ns_menu'), () => noscanChosen()),
+        iconBtn('trash-2', t(sel.size > 1 ? 'delete_albums' : 'delete_album'), () => deleteChosen())));
       return;
     }
-    put(head, h('h1', t('albums')), h('span.grow'), iconBtn(HISTORY_ICON, undoText('history'), () => historyDialog()), btn(h('span.lbl', t('new_album')), { icon: 'plus', size: 'sm', label: t('new_album'), onclick: newAlbum }));
+    put(head, h('h1', t('albums')), h('span.grow'), list.length > 1 ? iconBtn('square-check', t('select_all'), () => { list.forEach((a) => sel.add(a.id)); sync(); }) : null, iconBtn(HISTORY_ICON, undoText('history'), () => historyDialog()), btn(h('span.lbl', t('new_album')), { icon: 'plus', size: 'sm', label: t('new_album'), onclick: newAlbum }));
   }
   /** what can be done with the albums chosen: the bar of the header, and the right click */
   const chosenItems = () => {
     const list = [...sel].map((id) => list0().find((a) => a.id === id)).filter(Boolean), one = list.length === 1 ? list[0] : null;
     return [{ head: t('n_albums_chosen', { n: list.length }) },
+      one ? ['image-plus', t('add_photos'), () => go('#/pick/' + one.id)] : null,
       one ? ['pencil', t('rename'), async () => { const a = await renameAlbum(one); if (a) changed(one)(a); }] : null,
-      one ? ['link', one.shared ? t('share_manage') : t('share'), () => shareAlbum(one, (a) => changed(one)(a))] : null,
+      ['link', one ? (one.shared ? t('share_manage') : t('share')) : t('share_albums_n', { n: list.length }), () => shareChosen()],
       list.some((a) => a.count) ? ['download', list.length > 1 ? t('download_albums_n', { n: list.length }) : t('download_zip'), () => downloadAlbums(list)] : null,
-      ['trash-2', t('delete_album'), () => deleteChosen(), { danger: true }], '-',
+      ['eye-off', t('ns_menu'), () => noscanChosen()],
+      '-', ['square-check', t('select_all'), () => { list0().forEach((a) => sel.add(a.id)); sync(); }],
+      ['trash-2', t(one ? 'delete_album' : 'delete_albums'), () => deleteChosen(), { danger: true }], '-',
       ['x', t('clear_sel'), () => { sel.clear(); sync(); }]];
   };
   const list0 = () => list;
@@ -179,6 +224,16 @@ export async function albumList(root) {
     gridEl?.classList.toggle('selecting', sel.size > 0);
     drawHead();
   }
+  /** the albums changed by a dialog of many: their cards again */
+  const many = (out) => { const by = new Map((Array.isArray(out) ? out : [out]).filter(Boolean).map((a) => [a.id, a])); list = list.map((x) => by.get(x.id) || x); draw(); };
+  function shareChosen() {
+    const chosen = list.filter((a) => sel.has(a.id));
+    if (chosen.length === 1) shareAlbum(chosen[0], (a) => changed(chosen[0])(a)); else if (chosen.length) shareAlbums(chosen, many);
+  }
+  function noscanChosen() {
+    const chosen = list.filter((a) => sel.has(a.id));
+    if (chosen.length) noscanDialog(chosen.length === 1 ? chosen[0] : chosen, many);
+  }
   async function deleteChosen() {
     const chosen = list.filter((a) => sel.has(a.id));
     if (!chosen.length) return;
@@ -187,11 +242,14 @@ export async function albumList(root) {
     sel.clear();
     draw();
   }
+  // the Vault albums under the others (./vault.js): locked, only the place to unlock them
+  const { vaultSection, leaveVault } = await import('./vault.js');
+  const vs = vaultSection();
   const draw = () => {
     cards = new Map();
-    if (!list.length) { gridEl = null; put(body, h('div.dempty', empty('album', t('no_albums'), t('no_albums_t'), primary(t('new_album'), { icon: 'plus', onclick: newAlbum })))); drawHead(); return; }
+    if (!list.length) { gridEl = null; put(body, h('div.dempty', empty('album', t('no_albums'), t('no_albums_t'), primary(t('new_album'), { icon: 'plus', onclick: newAlbum }))), vs.el); drawHead(); return; }
     gridEl = h('div.dgrid.albums', { role: 'list' }, list.map(card));
-    put(body, gridEl);
+    put(body, gridEl, vs.el);
     sync();
   };
   // after a change from a menu: the card again, or without it
@@ -304,7 +362,7 @@ export async function albumList(root) {
   drawHead();
   list = (await api('photos.albums')).albums;
   draw();
-  return () => { clearTimeout(later); removeEventListener('keydown', keys); removeEventListener('savphotos-album', onAlbum); removeEventListener('savphotos-photo', onPhoto); removeEventListener('savphotos-changed', onEnd); hbody.removeEventListener('dragover', over); hbody.removeEventListener('dragleave', out); hbody.removeEventListener('drop', dropped); };
+  return () => { vs.stop(); leaveVault(); clearTimeout(later); removeEventListener('keydown', keys); removeEventListener('savphotos-album', onAlbum); removeEventListener('savphotos-photo', onPhoto); removeEventListener('savphotos-changed', onEnd); hbody.removeEventListener('dragover', over); hbody.removeEventListener('dragleave', out); hbody.removeEventListener('drop', dropped); };
 }
 
 /** Adds photos (ids) to an album chosen in a list, or to a new one. */
@@ -358,6 +416,42 @@ export function shareAlbum(album, done) {
   };
   draw();
   dialog({ title: t('share_album', { name: album.name }), width: '30rem', body, actions: [{ label: t('done'), primary: true }] });
+}
+
+/**
+ * The links of many albums at once: each one with its switch and its link to copy, all of them on or off, all the links
+ * copied together. done(albums changed) after each change.
+ */
+export function shareAlbums(albums, done) {
+  let list = albums.slice();
+  const urlOf = (a) => new URL('#/a/' + a.token, location.href.split('#')[0]).href;
+  const body = h('div.form');
+  const setOne = async (a, on) => {
+    const r = (await api('photos.album.share', { id: a.id, on })).album;
+    list = list.map((x) => (x.id === a.id ? r : x));
+    return r;
+  };
+  const setAll = async (on) => {
+    const todo = list.filter((a) => !!a.shared !== on);
+    try { for (const a of todo) await setOne(a, on); } catch (e) { fail(e); }
+    done?.(list); draw();
+    if (todo.length) did(t(on ? 'h_links_on' : 'h_links_off', { n: todo.length }), on ? async () => { for (const a of todo) await api('photos.album.share', { id: a.id, on: false }).catch(() => {}); again(); } : null, { icon: 'link' });
+  };
+  function draw() {
+    const shared = list.filter((a) => a.shared);
+    put(body, h('p.muted', t('share_t')),
+      h('div.shrows', list.map((a) => {
+        const sw = h('sav-switch', { checked: a.shared || null }, h('b', a.name));
+        sw.addEventListener('change', async () => { try { await setOne(a, sw.checked); done?.(list); draw(); } catch (e) { fail(e); sw.checked = !sw.checked; } });
+        return h('div.shrow', sw, h('span.grow'), a.shared ? iconBtn('copy', t('copy'), () => copyText(urlOf(list.find((x) => x.id === a.id)), t('link_copied'))) : null);
+      })),
+      h('div.prow', btn(t('share_all_on'), { icon: 'link', size: 'sm', disabled: shared.length === list.length || null, onclick: () => setAll(true) }),
+        btn(t('share_all_off'), { icon: 'link-2-off', size: 'sm', disabled: !shared.length || null, onclick: () => setAll(false) }), h('span.grow'),
+        shared.length ? btn(t('copy_links', { n: shared.length }), { icon: 'copy', size: 'sm', onclick: () => copyText(shared.map((a) => `${a.name}: ${urlOf(a)}`).join('\n'), t('links_copied')) }) : null),
+      shared.length ? h('p.muted.small', t('share_note')) : null);
+  }
+  draw();
+  dialog({ title: t('share_albums_n', { n: list.length }), width: '32rem', body, actions: [{ label: t('done'), primary: true }] });
 }
 
 /** The page of an album shared with a link. */

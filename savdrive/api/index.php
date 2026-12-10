@@ -14,6 +14,7 @@
  * Shared links: pub.info, pub.get, pub.thumbs, pub.zip (anyone with the link: a file, or a folder to browse read-only)
  * Temporary:    temp.create, temp.finish, temp.list, temp.extend, temp.revoke (the owner; files uploaded for a link: upload.start
  *               with temp), tmp.info, tmp.unlock, tmp.get, tmp.zip (anyone with the link: lib/temp.php)
+ * WebDAV:       dav.list, dav.create, dav.revoke (the passwords of dav/index.php)
  * Master admin: master.overview, master.settings, master.users, master.activate, master.quota, master.delete
  * SavPhotos:    photos.* (lib/photos.php)
  * Vault:        vault.* (lib/vault.php: encrypted in the browser; its files travel through upload.chunk too)
@@ -581,6 +582,32 @@ switch ($r) {
         send_json(['ok' => true]);
 
     // ================================================================ drive
+
+    // ================================================================ WebDAV (dav/index.php): SavDrive as a drive of Finder, Windows…
+    case 'dav.list':
+        // the address, the user name (the email) and the passwords of this account (never the passwords themselves)
+        $u = reader();
+        $st = db()->prepare('SELECT id, name, created_at, used_at FROM ' . t('dav_keys') . ' WHERE user_id = ? ORDER BY id');
+        $st->execute([$u['id']]);
+        send_json(['ok' => true, 'url' => app_url() . 'dav/SavDrive/', 'user' => $u['email'], 'keys' => array_map(fn($k) => ['id' => (int)$k['id'], 'name' => $k['name'], 'created' => iso($k['created_at']), 'used' => iso($k['used_at'])], $st->fetchAll())]);
+
+    case 'dav.create':
+        // {name}: a new password for a device, shown only now (6 groups of 4 letters and digits that cannot be confused)
+        $u = writer();
+        $st = db()->prepare('SELECT COUNT(*) FROM ' . t('dav_keys') . ' WHERE user_id = ?');
+        $st->execute([$u['id']]);
+        if ((int)$st->fetchColumn() >= 20) fail('too_many', 422);
+        $name = mb_substr(clean_name(body()['name'] ?? ''), 0, 80);
+        $abc = 'abcdefghjkmnpqrstuvwxyz23456789';
+        $key = implode('-', array_map(fn() => implode('', array_map(fn() => $abc[random_int(0, strlen($abc) - 1)], range(1, 4))), range(1, 6)));
+        db()->prepare('INSERT INTO ' . t('dav_keys') . ' (user_id, name, hash, created_at) VALUES (?,?,?,?)')->execute([$u['id'], $name, hash('sha256', $key), now_utc()]);
+        send_json(['ok' => true, 'key' => $key, 'item' => ['id' => (int)db()->lastInsertId(), 'name' => $name, 'created' => iso(now_utc()), 'used' => null]]);
+
+    case 'dav.revoke':
+        // {id}: that device can no longer reach the drive
+        $u = writer();
+        db()->prepare('DELETE FROM ' . t('dav_keys') . ' WHERE id = ? AND user_id = ?')->execute([(int)(body()['id'] ?? 0), $u['id']]);
+        send_json(['ok' => true]);
 
     case 'drive.list':
         // One place: a folder (uid or root), or a view: starred, recent, trash; ?q= searches every folder

@@ -25,10 +25,12 @@ SavOffice opened in their app. <https://www.illerom.eu/savdrive/>
 | `lib/archive.php`            | What is inside ZIP, TAR, TAR.GZ and RAR archives, read from their index (plain PHP)   |
 | `lib/vault.php`              | The Vault: encrypted folders and files it cannot read (`api/?r=vault.*`)              |
 | `lib/temp.php`               | Temporary links ("File temporaneo"): expiry, password, downloads, cleanup             |
+| `dav/index.php`              | WebDAV (RFC 4918): My drive as a drive of the computer (Finder, File Explorer, Linux); a password per device (`dav_keys`), the clutter of the systems kept apart (`dav_junk`)|
 | `assets/drive.js`            | The drive: side menu (a bottom bar on phones), folders, cards and rows, selection, uploads, moving, previews |
 | `assets/temp.js`             | Temporary files: the dialog that makes a link, the place Temporary, the page `#/t/<token>` |
 | `assets/admin.js`            | The panel of the master admins                                                        |
 | `assets/vault.js`            | The Vault: PIN, keys and encryption in the browser (Web Crypto), its screen           |
+| `assets/vaultcore.js`        | The core of the Vault (keys, encryption, listing, files), shared with the Vault albums of SavPhotos|
 | `assets/preview.js`          | What a file contains, drawn small (cards) or large (preview): text, JSON, SavOffice files, archives |
 | `assets/office.js`           | Empty files of SavOffice (.savdoc, .savspr, .savpre, .savboo, .savwhi, .savnot)       |
 | `assets/store.js`            | API and uploads in pieces                                                             |

@@ -180,6 +180,16 @@ async function checked(j, e) {
   }
 }
 
+/**
+ * One file sent at once, outside the panel of the uploads, as the backup sends it (its date, its small picture, the folder of
+ * its year): a photo taken out of the Vault. Returns the id of the file in SavDrive.
+ */
+export async function sendNow(file) {
+  const e = { file, folder: null, abort: new AbortController(), sent: 0 };
+  await sendOne({ ctrl: new AbortController(), dests: {}, albums: {}, made: [], list: [e] }, e);
+  return e.id;
+}
+
 /** The signal that stops a file: the whole upload (Stop) or only this file (its ×). */
 const stopOf = (j, e) => (AbortSignal.any ? AbortSignal.any([j.ctrl.signal, e.abort.signal]) : e.abort.signal);
 const stopped = () => Object.assign(new Error('aborted'), { code: 'aborted', silent: true });
@@ -385,6 +395,7 @@ function draw() {
 }
 function paint() {
   const j = job;
+  tellDesktop(j);
   if (!j) { panel?.remove(); panel = null; return; }
   // the panel of the uploads of SavDrive: a card at the bottom, the total, then the files under way and those that failed
   if (!panel) { panel = h('sav-card.upanel', { appearance: 'elevated', role: 'status', 'aria-live': 'polite' }); document.body.append(panel); }
@@ -417,6 +428,16 @@ function paint() {
   panel.classList.toggle('collapsed', upMin);
 }
 const fails = (j) => j.list.filter((e) => e.state === 'fail');
+/** SavOffice for Mac, Windows and Linux: the upload going on, for its icon in the menu bar or tray (nothing on the site). */
+let told = false;
+function tellDesktop(j) {
+  const d = window.SavOfficeDesktop;
+  if (!d?.uploads) return;
+  if (!j?.running) { if (told) d.uploads(null); told = false; return; }
+  const n = count(j);
+  d.uploads({ left: Math.max(1, n.n - n.done - n.skip - n.fail - n.stop), n: n.n, sent: n.sent, size: n.size });
+  told = true;
+}
 /** A length of time, short: "45 s", "3 min 20 s", "1 h 05 min". */
 function duration(sec) {
   sec = Math.max(0, Math.round(sec));

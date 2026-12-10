@@ -1,5 +1,5 @@
 /** Settings: a page of its own, one section at a time chosen on the side, as in the other apps of SavOffice. */
-import { btn, dialog, fail, h, mobile, put, select, toast } from './ui.js';
+import { ask, btn, confirm, copyText, dialog, errText, fail, h, icon, mobile, primary, put, select, toast } from './ui.js';
 import { getLang, setLang, t } from './i18n.js';
 import { S, api, forgetThumbs } from './store.js';
 import { brand, credit, go, prefs, setPrefs, setUser, signOut, userMenu } from './account.js';
@@ -50,6 +50,58 @@ export function settingsScreen(root, want = '') {
     return section(t('look_app'), null, row(t('theme'), null, theme), row(t('language'), null, select(null, [['it', 'Italiano'], ['en', 'English']], getLang(), async (v) => { setLang(v); u.lang = v; await api('auth.profile', { lang: v }).catch(fail); go('#/settings/look'); }, { ...md, 'aria-label': t('language') })));
   };
 
+  // SavDrive in Finder, Windows and other apps (WebDAV: ../dav/index.php): the address, the email, a password per device
+  const finder = () => {
+    const box = h('div.osec', h('h2', t('dav_title')), h('p.muted', t('dav_text')), h('sav-skeleton', { style: 'width:100%;height:9rem' }));
+    const desk = window.SavOfficeDesktop?.finder;
+    let info = null;
+    const when = (iso) => (iso ? new Date(iso).toLocaleString(getLang(), { dateStyle: 'medium', timeStyle: 'short' }) : t('dav_never'));
+    const device = () => (/Mac/.test(navigator.platform) ? 'Mac' : /Win/.test(navigator.platform) ? 'Windows' : /iPhone|iPad/.test(navigator.userAgent) ? 'iPhone / iPad' : /Android/.test(navigator.userAgent) ? 'Android' : 'Linux');
+    const newKey = async (name) => { const r = await api('dav.create', { name }); info.keys.push(r.item); return r.key; };
+    const showKey = (key) => dialog({ title: t('dav_key_title'), width: '30rem', body: h('div.form', h('p', t('dav_key_text')),
+      h('div.prow.linkrow', h('sav-input.davkey', { value: key, readonly: true, size: 'sm', class: 'grow', 'aria-label': t('dav_password') }), btn(t('copy'), { icon: 'copy', size: 'sm', onclick: () => copyText(key, t('dav_key_copied')) })),
+      h('sav-alert', { variant: 'warning' }, t('dav_key_once'))), actions: [{ label: t('done'), primary: true }], onclose: draw });
+    async function create() {
+      const name = await ask(t('dav_new'), t('dav_device'), device(), t('create'));
+      if (name === null) return;
+      try { showKey(await newKey(name.trim() || device())); } catch (e) { fail(e); }
+    }
+    async function revoke(k) {
+      if (!(await confirm(t('dav_revoke_q', { name: k.name || t('dav_unnamed') }), t('dav_revoke_t'), t('dav_revoke')))) return;
+      try { await api('dav.revoke', { id: k.id }); info.keys = info.keys.filter((x) => x.id !== k.id); toast(t('dav_revoked'), 'success'); draw(); } catch (e) { fail(e); }
+    }
+    // SavOffice for Mac: connected and opened in Finder; the password of this Mac is made the first time and kept by the app
+    async function inFinder(b) {
+      b.loading = true;
+      try {
+        let r = await desk.show({ url: info.url, user: info.user });
+        if (!r.ok && (r.error === 'need_key' || r.error === 'auth')) r = await desk.show({ url: info.url, user: info.user, key: await newKey(t('dav_this_mac')) });
+        if (!r.ok) throw Object.assign(new Error('dav_' + r.error), { code: 'dav_' + r.error });
+        toast(t('dav_in_finder'), 'success');
+      } catch (e) { fail(e); } finally { b.loading = false; draw(); }
+    }
+    function draw() {
+      if (!info) return;
+      const keys = info.keys.length ? info.keys.map((k) => h('div.orow.davrow', h('div.orow-t', h('b', k.name || t('dav_unnamed')), h('small', t('dav_made', { when: when(k.created) }) + ' · ' + t('dav_used', { when: when(k.used) }))),
+        h('div.orow-c', btn(t('dav_revoke'), { size: 'sm', appearance: 'outline', variant: 'danger', icon: 'x', onclick: () => revoke(k) }))))
+        : [h('div.orow', h('div.orow-t', h('small', t('dav_none'))))];
+      const fb = desk ? primary(t('dav_show_finder'), { icon: 'hard-drive', size: 'sm' }) : null;
+      fb?.addEventListener('click', () => inFinder(fb));
+      put(box, h('h2', t('dav_title')), h('p.muted', t('dav_text')),
+        h('sav-card.ocard', { appearance: 'outlined' }, h('div.orows',
+          desk ? h('div.orow', h('div.orow-t', h('b', t('dav_finder')), h('small', t('dav_finder_t'))), h('div.orow-c', fb)) : null,
+          h('div.orow', h('div.orow-t', h('b', t('dav_address')), h('small.davurl', info.url)), h('div.orow-c', btn(t('copy'), { size: 'sm', appearance: 'outline', icon: 'copy', onclick: () => copyText(info.url, t('link_copied')) }))),
+          h('div.orow', h('div.orow-t', h('b', t('dav_user')), h('small', info.user)), h('div.orow-c', btn(t('copy'), { size: 'sm', appearance: 'outline', icon: 'copy', onclick: () => copyText(info.user) }))),
+          h('div.orow', h('div.orow-t', h('b', t('dav_passwords')), h('small', t('dav_passwords_t'))), h('div.orow-c', btn(t('dav_new'), { size: 'sm', appearance: 'outline', icon: 'plus', onclick: create }))),
+          keys)),
+        h('sav-details.davhow', { summary: t('dav_how'), appearance: 'plain' }, h('ul.davsteps', ['mac', 'win', 'linux', 'phone'].map((k) => h('li', h('b', t('dav_how_' + k + '_n')), ' ', t('dav_how_' + k)))),
+          h('p', h('a', { href: '../savoffice/help/savdrive-webdav/', target: '_blank', rel: 'noopener' }, t('dav_guide')))),
+        h('p.muted.small', icon('info'), ' ', t('dav_note')));
+    }
+    fetch('api/?r=dav.list', { credentials: 'same-origin' }).then((r) => r.json()).then((r) => { if (!r.ok) throw Object.assign(new Error(r.error), { code: r.error }); info = r; draw(); }).catch((e) => { put(box, h('h2', t('dav_title')), h('p.muted', errText(e))); });
+    return box;
+  };
+
   const del = () => {
     const f = u.hasPassword ? h('sav-input', { label: t('password'), type: 'password', 'password-toggle': true, autocomplete: 'current-password' }) : null;
     dialog({ title: t('delete_account'), width: '28rem', body: h('div.form', h('p', t('delete_account_text')), f), actions: [{ label: t('cancel') }, { label: t('delete_forever'), danger: true, run: async () => { await api('auth.delete', { password: f?.value || '' }); S.user = null; forgetThumbs(); go('#/welcome'); } }] });
@@ -58,7 +110,7 @@ export function settingsScreen(root, want = '') {
     row(t('export_data'), t('export_data_t'), small(t('export_data'), { icon: 'download', href: 'api/?r=auth.export', download: 'savdrive-data.json' })),
     u.master ? null : row(t('delete_account'), t('delete_account_short'), btn(t('delete_account'), { icon: 'trash-2', variant: 'danger', appearance: 'soft', size: 'sm', onclick: del })));
 
-  const SECTIONS = [['account', 'user', t('g_account'), account], ['space', 'hard-drive', t('space'), space], ['drive', 'folder', t('g_drive'), drive], ['look', 'palette', t('look_app'), look], ['data', 'shield', t('your_data'), data]];
+  const SECTIONS = [['account', 'user', t('g_account'), account], ['space', 'hard-drive', t('space'), space], ['drive', 'folder', t('g_drive'), drive], ['look', 'palette', t('look_app'), look], ['finder', 'folder-open', t('dav_tab'), finder], ['data', 'shield', t('your_data'), data]];
   const tabs = h('sav-tabs.otabs', { placement: mobile() ? null : 'start', active: SECTIONS.some((s) => s[0] === want) ? want : 'account' }, SECTIONS.map(([k, ic, label, body]) => h('sav-tab', { name: k, label, icon: ic }, body())));
   tabs.addEventListener('sav-tab-show', (e) => history.replaceState(null, '', '#/settings/' + e.detail.name));
   put(root, h('div.home.setp', h('header.htop', brand(), h('div.spacer'), userMenu()),

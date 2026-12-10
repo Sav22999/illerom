@@ -40,7 +40,9 @@ declare(strict_types=1);
 
 require_once __DIR__ . '/exif.php';
 
-const PHOTOS_SCHEMA = 13;
+const PHOTOS_SCHEMA = 15;
+/** What the photos of an album can be kept from (albums.noscan): the search of people, animals, kinds, copies, and Memories. */
+const NOSCAN_KINDS = ['faces', 'animals', 'cats', 'dupes', 'memories'];
 // the animals SavPhotos recognises (COCO-SSD, in the browser): their names in photo_meta.animals, and the words a search
 // finds them by (English and Italian; "animals", "pet" any of them)
 const ANIMAL_KINDS = ['dog', 'cat', 'bird', 'horse', 'sheep', 'cow', 'elephant', 'bear', 'zebra', 'giraffe'];
@@ -345,6 +347,29 @@ function photos_schema_run(): void
         $cols = db()->query("SHOW COLUMNS FROM `{$p}photo_meta`")->fetchAll(PDO::FETCH_COLUMN);
         if (!in_array('cats_hand', $cols, true)) db()->exec("ALTER TABLE `{$p}photo_meta` ADD COLUMN `cats_hand` VARCHAR(160) NULL AFTER `cats_bkey`");
     } catch (Throwable $e13) { error_log('SavPhotos schema 13: ' . $e13->getMessage()); }
+    // 14: the face tags taken away by hand: where they were in the photo (never found there again when the photo is looked at
+    // again) and the face itself (face: JSON, to put it back with Undo); notface: its row in photo_notfaces when it was not a face
+    try {
+        db()->exec("CREATE TABLE IF NOT EXISTS `{$p}photo_faceoff` (
+            `id` INT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY,
+            `user_id` INT UNSIGNED NOT NULL,
+            `node_id` INT UNSIGNED NOT NULL,
+            `x` SMALLINT UNSIGNED NOT NULL,
+            `y` SMALLINT UNSIGNED NOT NULL,
+            `w` SMALLINT UNSIGNED NOT NULL,
+            `h` SMALLINT UNSIGNED NOT NULL,
+            `face` MEDIUMTEXT NULL,
+            `notface` INT UNSIGNED NULL,
+            `created_at` DATETIME NOT NULL,
+            KEY `ix_node` (`node_id`),
+            KEY `ix_user` (`user_id`)
+        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci");
+    } catch (Throwable $e14) { error_log('SavPhotos schema 14: ' . $e14->getMessage()); }
+    // 15: what the photos of an album are kept from (NOSCAN_KINDS, comma separated): people, animals, kinds, copies, Memories
+    try {
+        $cols = db()->query("SHOW COLUMNS FROM `{$p}albums`")->fetchAll(PDO::FETCH_COLUMN);
+        if (!in_array('noscan', $cols, true)) db()->exec("ALTER TABLE `{$p}albums` ADD COLUMN `noscan` VARCHAR(60) NULL");
+    } catch (Throwable $e15) { error_log('SavPhotos schema 15: ' . $e15->getMessage()); }
     set_setting('photos_schema', (string)PHOTOS_SCHEMA);
 }
 
@@ -902,6 +927,7 @@ function photo_where(int $uid, array $o, array &$args): string
         else { $sql .= ' AND FIND_IN_SET(?, m.animals)'; $args[] = $o['animal']; }
     }
     if (!empty($o['cat'])) { $c = cat_sql($o['cat'], $uid); $sql .= $c === '' ? ' AND 0' : " AND $c"; }
+    if (!empty($o['nomem'])) $sql .= noscan_sql('memories', 'm.node_id');
     if (!empty($o['cc'])) { $sql .= ' AND m.country = ?'; $args[] = $o['cc']; }
     if (!empty($o['place'])) { $sql .= ' AND m.place = ?'; $args[] = $o['place']; }
     if (!empty($o['geo'])) $sql .= ' AND m.lat IS NOT NULL';
@@ -1045,6 +1071,7 @@ function photo_filters(int $uid, array $q): array
     if (in_array($q['cat'] ?? '', CAT_KINDS, true) && photos_cats_on($uid)) $o['cat'] = (string)$q['cat'];
     // a span of days (a memory: a day of a past year, a trip): from and to included
     foreach (['from', 'to'] as $k) if (preg_match('/^\d{4}-\d\d-\d\d$/', (string)($q[$k] ?? ''))) $o[$k] = (string)$q[$k];
+    if (!empty($q['mem'])) $o['nomem'] = true; // a memory opened: without the photos of an album kept from Memories
     return $o;
 }
 
@@ -1113,7 +1140,7 @@ function album_out(array $a): array
     $covers = array_map(fn($r) => ['id' => $r['uid'], 'v' => substr((string)$r['bkey'], 0, 8)], $st->fetchAll());
     $cover = $covers[0] ?? null;
     return ['id' => $a['uid'], 'name' => $a['name'], 'count' => (int)$c['c'], 'videos' => (int)$c['v'], 'cover' => $cover['id'] ?? null, 'coverV' => $cover['v'] ?? null, 'covers' => $covers,
-        'shared' => $a['share_token'] !== null, 'token' => $a['share_token'], 'canAdd' => !empty($a['share_add']), 'created' => iso($a['created_at']), 'updated' => iso($a['updated_at'])];
+        'shared' => $a['share_token'] !== null, 'token' => $a['share_token'], 'canAdd' => !empty($a['share_add']), 'created' => iso($a['created_at']), 'updated' => iso($a['updated_at']), 'noscan' => album_noscan($a)];
 }
 
 function album_add(array $a, array $nodes): int
@@ -1125,7 +1152,65 @@ function album_add(array $a, array $nodes): int
         $n += $ins->rowCount();
     }
     db()->prepare('UPDATE ' . t('albums') . ' SET updated_at = ? WHERE id = ?')->execute([now_utc(), $a['id']]);
+    // an album that keeps its photos from some searches: what was found for them in the photos added goes
+    if ($n && ($ns = album_noscan($a))) noscan_clear(array_column($nodes, 'id'), $ns);
     return $n;
+}
+
+/** Whether albums can keep their photos from searches and Memories (schema 15: albums.noscan). */
+function photos_noscan_ok(): bool
+{
+    static $ok = null;
+    if ($ok === null) {
+        try { $ok = (bool)db()->query('SHOW COLUMNS FROM ' . t('albums') . " LIKE 'noscan'")->fetch(); } catch (Throwable $e) { $ok = false; }
+    }
+    return $ok;
+}
+
+/** SQL: the photo ($col: its node id) is in no album keeping it from this (NOSCAN_KINDS); '' before schema 15. */
+function noscan_sql(string $kind, string $col = 'n.id'): string
+{
+    if (!photos_noscan_ok() || !in_array($kind, NOSCAN_KINDS, true)) return '';
+    return ' AND NOT EXISTS (SELECT 1 FROM ' . t('album_items') . ' nsi JOIN ' . t('albums') . " nsa ON nsa.id = nsi.album_id WHERE nsi.node_id = $col AND FIND_IN_SET('$kind', nsa.noscan))";
+}
+
+/** Whether a photo is in an album keeping it from this. */
+function noscan_has(int $nid, string $kind): bool
+{
+    if (!photos_noscan_ok()) return false;
+    $st = db()->prepare('SELECT 1 FROM ' . t('album_items') . ' ai JOIN ' . t('albums') . ' a ON a.id = ai.album_id WHERE ai.node_id = ? AND FIND_IN_SET(?, a.noscan) LIMIT 1');
+    $st->execute([$nid, $kind]);
+    return (bool)$st->fetchColumn();
+}
+
+/** What the photos of an album are kept from: [kinds]. */
+function album_noscan(array $a): array
+{
+    return array_values(array_intersect(NOSCAN_KINDS, explode(',', (string)($a['noscan'] ?? ''))));
+}
+
+/**
+ * What was found in these photos for these searches goes (they are in an album that keeps them from it): the faces found by
+ * themselves (those marked by hand stay; a person left without faces and a name goes), the animals, the kinds found (what was
+ * corrected by hand stays). Looked at again by themselves once no album keeps them from it (their content marked as not
+ * seen). Copies and Memories only leave them out (noscan_sql): nothing to take away.
+ */
+function noscan_clear(array $nids, array $kinds): void
+{
+    $nids = array_values(array_unique(array_map('intval', $nids)));
+    if (!$nids) return;
+    foreach (array_chunk($nids, 500) as $part) {
+        $in = implode(',', $part);
+        if (in_array('faces', $kinds, true)) {
+            $F = t('photo_faces');
+            $people = array_map('intval', db()->query("SELECT DISTINCT person_id FROM $F WHERE node_id IN ($in) AND manual = 0 AND person_id IS NOT NULL")->fetchAll(PDO::FETCH_COLUMN));
+            db()->exec("DELETE FROM $F WHERE node_id IN ($in) AND manual = 0");
+            db()->exec('UPDATE ' . t('photo_meta') . " SET faces_bkey = NULL WHERE node_id IN ($in)");
+            foreach ($people as $pid) person_refresh($pid);
+        }
+        if (in_array('animals', $kinds, true) && photos_animals_ok()) db()->exec('UPDATE ' . t('photo_meta') . " SET animals = NULL, animals_bkey = NULL WHERE node_id IN ($in)");
+        if (in_array('cats', $kinds, true) && photos_cats_ok()) db()->exec('UPDATE ' . t('photo_meta') . " SET cats = NULL, cats_bkey = NULL WHERE node_id IN ($in)");
+    }
 }
 
 /** An album shared with a link, while its owner can still use SavDrive and SavPhotos. */
@@ -1290,7 +1375,7 @@ function photo_dupe_max(array $A, array $B): int
 function photo_dupe_groups(int $uid): array
 {
     $st = db()->prepare('SELECT ' . photo_cols() . ', m.hash, m.phash, m.taken_src, m.place, n.created_at, n.modified_at FROM ' . t('photo_meta') . ' m JOIN ' . t('nodes') . ' n ON n.id = m.node_id
-        WHERE m.user_id = ? AND n.trashed_at IS NULL AND n.bkey = m.bkey AND ' . PHOTO_MEDIA . ' AND NOT ' . photo_companion_sql() . photo_scope_sql($uid));
+        WHERE m.user_id = ? AND n.trashed_at IS NULL AND n.bkey = m.bkey AND ' . PHOTO_MEDIA . ' AND NOT ' . photo_companion_sql() . noscan_sql('dupes') . photo_scope_sql($uid));
     $st->execute([$uid]);
     $rows = [];
     foreach ($st->fetchAll() as $r) $rows[(int)$r['node_id']] = $r;
@@ -1671,9 +1756,11 @@ function faces_store(array $n, array $faces): int
         if (count($in) > 1) foreach (array_keys($in) as $i) if ($i !== $pick) $used[$i] = false; // the other head: free
         $hand[$k] = ['id' => $m['id'], 'person_id' => $m['person_id'], 'x' => $x, 'y' => $y, 'w' => $w, 'h' => $h];
     }
+    $off = faceoff_boxes((int)$n['id']);
     foreach ($all as $i => $f) {
         if (($used[$i] ?? null) === true) continue;
         if (!isset($used[$i]) && $hand && $over($f['box'])) continue; // the same face as one chosen by hand
+        if ($off && array_filter($off, fn($b) => box_iou($f['box'], $b) > 0.4)) continue; // a tag taken away there by hand
         $ok[] = $f;
     }
     foreach (face_photo(array_column($ok, 'vec'), $people, $known, array_map(fn($f) => face_weak($f['s'], $f['box'][2], $f['box'][3]), $ok)) as $i => $r) {
@@ -1853,6 +1940,34 @@ function photos_notp_ok(): bool
     return $ok;
 }
 
+/** Whether the face tags taken away can be kept (schema 14: photo_faceoff). */
+function photos_faceoff_ok(): bool
+{
+    static $ok = null;
+    if ($ok === null) {
+        try { $ok = (bool)db()->query("SHOW TABLES LIKE '" . trim(t('photo_faceoff'), '`') . "'")->fetch(); } catch (Throwable $e) { $ok = false; }
+    }
+    return $ok;
+}
+
+/** Where face tags were taken away by hand in a photo: [[x, y, w, h]] (0-10000). */
+function faceoff_boxes(int $nid): array
+{
+    if (!photos_faceoff_ok()) return [];
+    $st = db()->prepare('SELECT x, y, w, h FROM ' . t('photo_faceoff') . ' WHERE node_id = ?');
+    $st->execute([$nid]);
+    return array_map(fn($r) => array_map('intval', [$r['x'], $r['y'], $r['w'], $r['h']]), $st->fetchAll());
+}
+
+/** Intersection over union of two boxes [x, y, w, h]. */
+function box_iou(array $a, array $b): float
+{
+    $ix = max(0, min($a[0] + $a[2], $b[0] + $b[2]) - max($a[0], $b[0]));
+    $iy = max(0, min($a[1] + $a[3], $b[1] + $b[3]) - max($a[1], $b[1]));
+    $i = $ix * $iy;
+    return $i / max(1, $a[2] * $a[3] + $b[2] * $b[3] - $i);
+}
+
 /** The faces said not to be each person: [person id => [vectors]]. */
 function face_notp_list(int $uid): array
 {
@@ -1904,7 +2019,19 @@ function people_list(int $uid, ?int $only = null): array
         WHERE p.user_id = ?' . ($only ? ' AND p.id = ' . (int)$only : '') . ' GROUP BY p.id ORDER BY p.me DESC, p.name IS NULL, photos DESC, p.name';
     $st = db()->prepare($sql);
     $st->execute([$uid]);
-    return array_map(fn($p) => ['id' => $p['uid'], 'name' => $p['name'], 'contact' => $p['contact'], 'count' => (int)$p['photos'], 'face' => $p['face'] ? (int)$p['face'] : null, 'hidden' => (bool)$p['hidden'], 'me' => (bool)$p['me'], 'alike' => person_uids(id_list($p['alike'] ?? null)), 'merges' => (int)$p['merges']], $st->fetchAll());
+    $rows = $st->fetchAll();
+    // how many photos each one has as the page of the person shows them (the same filters: the folders and kinds of file
+    // chosen, the RAW of a JPEG + RAW left out), not every file with a face of it
+    $args = [];
+    $where = photo_where($uid, photo_filters($uid, []), $args);
+    $sc = db()->prepare('SELECT f.person_id, COUNT(DISTINCT m.node_id) c FROM ' . t('photo_meta') . ' m JOIN ' . t('nodes') . ' n ON n.id = m.node_id JOIN ' . $F . ' f ON f.node_id = m.node_id AND f.bkey = m.bkey'
+        . $where . ($only ? ' AND f.person_id = ' . (int)$only : '') . ' GROUP BY f.person_id');
+    $sc->execute($args);
+    $shown = array_map('intval', $sc->fetchAll(PDO::FETCH_KEY_PAIR));
+    foreach ($rows as &$r) $r['photos'] = $shown[(int)$r['id']] ?? 0;
+    unset($r);
+    usort($rows, fn($a, $b) => [(int)$b['me'], $a['name'] === null, (int)$b['photos'], (string)$a['name']] <=> [(int)$a['me'], $b['name'] === null, (int)$a['photos'], (string)$b['name']]);
+    return array_map(fn($p) => ['id' => $p['uid'], 'name' => $p['name'], 'contact' => $p['contact'], 'count' => (int)$p['photos'], 'face' => $p['face'] ? (int)$p['face'] : null, 'hidden' => (bool)$p['hidden'], 'me' => (bool)$p['me'], 'alike' => person_uids(id_list($p['alike'] ?? null)), 'merges' => (int)$p['merges']], $rows);
 }
 
 /** People (ids) as the browser knows them: [{id: uid, name, face}], those still there. */
@@ -2088,6 +2215,7 @@ function photos_route(string $r): void
             $where = photo_where($uid, $o, $args);
             // not to show again: the photos with a person hidden are left out of every memory
             $hid = mem_hidden($uid);
+            $where .= noscan_sql('memories', 'm.node_id'); // the photos of an album kept from Memories
             if ($hid['person']) $where .= ' AND NOT EXISTS (SELECT 1 FROM ' . t('photo_faces') . ' hf WHERE hf.node_id = m.node_id AND hf.bkey = m.bkey AND hf.person_id IN (' . implode(',', $hid['person']) . '))';
             $covers = function (string $cond, array $a, int $n = 4) use ($from, $where, $args): array {
                 $st = db()->prepare("SELECT n.uid, n.bkey, n.mime $from $where $cond ORDER BY (n.mime LIKE 'video/%'), n.starred DESC, m.taken_at LIMIT $n");
@@ -2447,7 +2575,7 @@ function photos_route(string $r): void
             // ?limit=: pictures whose faces were never looked for (the browser looks, with the model of face-api), newest first
             $u = photos_reader();
             if ((photo_prefs((int)$u['id'])['faces'] ?? true) === false) send_json(['ok' => true, 'items' => [], 'left' => 0]);
-            $base = 'FROM ' . t('photo_meta') . ' m JOIN ' . t('nodes') . " n ON n.id = m.node_id WHERE m.user_id = ? AND n.trashed_at IS NULL AND n.bkey = m.bkey AND n.mime NOT LIKE 'video/%' AND n.mime <> 'image/gif' AND " . PHOTO_MEDIA . ' AND (m.faces_bkey IS NULL OR m.faces_bkey <> m.bkey) AND n.size <= 62914560' . photo_scope_sql((int)$u['id']);
+            $base = 'FROM ' . t('photo_meta') . ' m JOIN ' . t('nodes') . " n ON n.id = m.node_id WHERE m.user_id = ? AND n.trashed_at IS NULL AND n.bkey = m.bkey AND n.mime NOT LIKE 'video/%' AND n.mime <> 'image/gif' AND " . PHOTO_MEDIA . ' AND (m.faces_bkey IS NULL OR m.faces_bkey <> m.bkey) AND n.size <= 62914560' . noscan_sql('faces') . photo_scope_sql((int)$u['id']);
             $st = db()->prepare("SELECT n.uid, n.name, n.mime, n.size, n.bkey, m.width, m.height $base ORDER BY m.taken_at DESC LIMIT " . max(1, min(40, (int)($_GET['limit'] ?? 12))));
             $st->execute([$u['id']]);
             $items = array_map(fn($r) => ['id' => $r['uid'], 'name' => $r['name'], 'mime' => $r['mime'], 'size' => (int)$r['size'], 'v' => substr((string)$r['bkey'], 0, 8), 'raw' => is_raw_name((string)$r['name'])], $st->fetchAll());
@@ -2464,6 +2592,7 @@ function photos_route(string $r): void
             $n = own_node($u, (string)($b['id'] ?? ''), 'file');
             if (!$n['bkey'] || substr((string)$n['bkey'], 0, 8) !== (string)($b['v'] ?? '')) send_json(['ok' => true, 'stale' => true]);
             $faces = is_array($b['faces'] ?? null) ? $b['faces'] : [];
+            if (noscan_has((int)$n['id'], 'faces')) send_json(['ok' => true, 'faces' => 0, 'noscan' => true]); // in an album kept from it
             db()->beginTransaction();
             $kept = faces_store($n, $faces);
             db()->commit();
@@ -2473,7 +2602,7 @@ function photos_route(string $r): void
             // ?limit=: pictures never looked at for animals (the browser looks, with COCO-SSD), newest first
             $u = photos_reader();
             if ((photo_prefs((int)$u['id'])['animals'] ?? true) === false || !photos_animals_ok()) send_json(['ok' => true, 'items' => [], 'left' => 0]);
-            $base = 'FROM ' . t('photo_meta') . ' m JOIN ' . t('nodes') . " n ON n.id = m.node_id WHERE m.user_id = ? AND n.trashed_at IS NULL AND n.bkey = m.bkey AND n.mime NOT LIKE 'video/%' AND n.mime <> 'image/gif' AND " . PHOTO_MEDIA . ' AND (m.animals_bkey IS NULL OR m.animals_bkey <> m.bkey)' . photo_scope_sql((int)$u['id']);
+            $base = 'FROM ' . t('photo_meta') . ' m JOIN ' . t('nodes') . " n ON n.id = m.node_id WHERE m.user_id = ? AND n.trashed_at IS NULL AND n.bkey = m.bkey AND n.mime NOT LIKE 'video/%' AND n.mime <> 'image/gif' AND " . PHOTO_MEDIA . ' AND (m.animals_bkey IS NULL OR m.animals_bkey <> m.bkey)' . noscan_sql('animals') . photo_scope_sql((int)$u['id']);
             $st = db()->prepare("SELECT n.uid, n.name, n.mime, n.size, n.bkey, m.width, m.height $base ORDER BY m.taken_at DESC LIMIT " . max(1, min(40, (int)($_GET['limit'] ?? 12))));
             $st->execute([$u['id']]);
             $items = array_map(fn($r) => ['id' => $r['uid'], 'name' => $r['name'], 'mime' => $r['mime'], 'size' => (int)$r['size'], 'v' => substr((string)$r['bkey'], 0, 8), 'raw' => is_raw_name((string)$r['name'])], $st->fetchAll());
@@ -2489,6 +2618,7 @@ function photos_route(string $r): void
             $b = body();
             $n = own_node($u, (string)($b['id'] ?? ''), 'file');
             if (!$n['bkey'] || substr((string)$n['bkey'], 0, 8) !== (string)($b['v'] ?? '')) send_json(['ok' => true, 'stale' => true]);
+            if (noscan_has((int)$n['id'], 'animals')) send_json(['ok' => true, 'kinds' => [], 'noscan' => true]);
             $kinds = array_values(array_intersect(ANIMAL_KINDS, is_array($b['kinds'] ?? null) ? $b['kinds'] : []));
             $kinds = animals_hand_apply($kinds, animals_hand_of((int)$n['id']));
             db()->prepare('UPDATE ' . t('photo_meta') . ' SET animals = ?, animals_bkey = ? WHERE node_id = ? AND bkey = ?')->execute([implode(',', $kinds), $n['bkey'], $n['id'], $n['bkey']]);
@@ -2517,7 +2647,7 @@ function photos_route(string $r): void
             $st = db()->prepare('SELECT COUNT(*) FROM ' . t('photo_meta') . ' m JOIN ' . t('nodes') . ' n ON n.id = m.node_id' . photo_where($uid, ['animal' => '*'] + $o, $args));
             $st->execute($args);
             $total = (int)$st->fetchColumn();
-            $st = db()->prepare('SELECT COUNT(*) FROM ' . t('photo_meta') . ' m JOIN ' . t('nodes') . " n ON n.id = m.node_id WHERE m.user_id = ? AND n.trashed_at IS NULL AND n.bkey = m.bkey AND n.mime NOT LIKE 'video/%' AND n.mime <> 'image/gif' AND " . PHOTO_MEDIA . ' AND (m.animals_bkey IS NULL OR m.animals_bkey <> m.bkey)' . photo_scope_sql($uid));
+            $st = db()->prepare('SELECT COUNT(*) FROM ' . t('photo_meta') . ' m JOIN ' . t('nodes') . " n ON n.id = m.node_id WHERE m.user_id = ? AND n.trashed_at IS NULL AND n.bkey = m.bkey AND n.mime NOT LIKE 'video/%' AND n.mime <> 'image/gif' AND " . PHOTO_MEDIA . ' AND (m.animals_bkey IS NULL OR m.animals_bkey <> m.bkey)' . noscan_sql('animals') . photo_scope_sql($uid));
             $st->execute([$uid]);
             send_json(['ok' => true, 'on' => true, 'kinds' => $kinds, 'total' => $total, 'left' => (int)$st->fetchColumn()]);
 
@@ -2612,7 +2742,7 @@ function photos_route(string $r): void
             // ?limit=: pictures never looked at for their kind (the browser looks, with MobileNet), newest first
             $u = photos_reader();
             if (!photos_cats_on((int)$u['id']) || !photos_cats_ok()) send_json(['ok' => true, 'items' => [], 'left' => 0]);
-            $base = 'FROM ' . t('photo_meta') . ' m JOIN ' . t('nodes') . " n ON n.id = m.node_id WHERE m.user_id = ? AND n.trashed_at IS NULL AND n.bkey = m.bkey AND n.mime NOT LIKE 'video/%' AND n.mime <> 'image/gif' AND " . PHOTO_MEDIA . ' AND (m.cats_bkey IS NULL OR m.cats_bkey <> m.bkey)' . photo_scope_sql((int)$u['id']);
+            $base = 'FROM ' . t('photo_meta') . ' m JOIN ' . t('nodes') . " n ON n.id = m.node_id WHERE m.user_id = ? AND n.trashed_at IS NULL AND n.bkey = m.bkey AND n.mime NOT LIKE 'video/%' AND n.mime <> 'image/gif' AND " . PHOTO_MEDIA . ' AND (m.cats_bkey IS NULL OR m.cats_bkey <> m.bkey)' . noscan_sql('cats') . photo_scope_sql((int)$u['id']);
             $st = db()->prepare("SELECT n.uid, n.name, n.mime, n.size, n.bkey, m.width, m.height, m.camera $base ORDER BY m.taken_at DESC LIMIT " . max(1, min(40, (int)($_GET['limit'] ?? 12))));
             $st->execute([$u['id']]);
             $items = array_map(fn($r) => ['id' => $r['uid'], 'name' => $r['name'], 'mime' => $r['mime'], 'size' => (int)$r['size'], 'v' => substr((string)$r['bkey'], 0, 8), 'raw' => is_raw_name((string)$r['name']),
@@ -2629,6 +2759,7 @@ function photos_route(string $r): void
             $b = body();
             $n = own_node($u, (string)($b['id'] ?? ''), 'file');
             if (!$n['bkey'] || substr((string)$n['bkey'], 0, 8) !== (string)($b['v'] ?? '')) send_json(['ok' => true, 'stale' => true]);
+            if (noscan_has((int)$n['id'], 'cats')) send_json(['ok' => true, 'kinds' => [], 'noscan' => true]);
             $kinds = array_values(array_intersect(CAT_SEEN, is_array($b['kinds'] ?? null) ? $b['kinds'] : []));
             $kinds = cats_hand_apply($kinds, cats_hand_of((int)$n['id']));
             db()->prepare('UPDATE ' . t('photo_meta') . ' SET cats = ?, cats_bkey = ? WHERE node_id = ? AND bkey = ?')->execute([implode(',', $kinds), $n['bkey'], $n['id'], $n['bkey']]);
@@ -2654,7 +2785,7 @@ function photos_route(string $r): void
             }
             $left = 0;
             if (photos_cats_ok()) {
-                $st = db()->prepare('SELECT COUNT(*) FROM ' . t('photo_meta') . ' m JOIN ' . t('nodes') . " n ON n.id = m.node_id WHERE m.user_id = ? AND n.trashed_at IS NULL AND n.bkey = m.bkey AND n.mime NOT LIKE 'video/%' AND n.mime <> 'image/gif' AND " . PHOTO_MEDIA . ' AND (m.cats_bkey IS NULL OR m.cats_bkey <> m.bkey)' . photo_scope_sql($uid));
+                $st = db()->prepare('SELECT COUNT(*) FROM ' . t('photo_meta') . ' m JOIN ' . t('nodes') . " n ON n.id = m.node_id WHERE m.user_id = ? AND n.trashed_at IS NULL AND n.bkey = m.bkey AND n.mime NOT LIKE 'video/%' AND n.mime <> 'image/gif' AND " . PHOTO_MEDIA . ' AND (m.cats_bkey IS NULL OR m.cats_bkey <> m.bkey)' . noscan_sql('cats') . photo_scope_sql($uid));
                 $st->execute([$uid]);
                 $left = (int)$st->fetchColumn();
             }
@@ -2718,11 +2849,42 @@ function photos_route(string $r): void
             db()->prepare('UPDATE ' . t('photo_meta') . ' SET faces_bkey = NULL WHERE user_id = ?')->execute([$u['id']]);
             send_json(['ok' => true]);
 
+        case 'photos.faces.wipe':
+            // {faces, animals, cats}: recognition from zero for what is chosen, with every correction by hand of it. faces: every
+            // face, person, name and merge goes (the faces said not to be faces, the tags taken away, the memories of people not
+            // to show); animals, cats: the animals, the kinds of photo found. The photos are looked at again as new for it.
+            // Cannot be undone: {people, named} (those that went)
+            $u = photos_writer();
+            $uid = (int)$u['id'];
+            $b = body();
+            $what = array_filter(['faces' => !empty($b['faces']), 'animals' => !empty($b['animals']), 'cats' => !empty($b['cats'])]);
+            if (!$what) fail('bad_request', 422);
+            $people = $named = 0;
+            db()->beginTransaction();
+            if (!empty($what['faces'])) {
+                $st = db()->prepare('SELECT COUNT(*), COALESCE(SUM(name IS NOT NULL OR me = 1), 0) FROM ' . t('photo_people') . ' WHERE user_id = ?');
+                $st->execute([$uid]);
+                [$people, $named] = array_map('intval', $st->fetch(PDO::FETCH_NUM));
+                db()->prepare('DELETE FROM ' . t('photo_faces') . ' WHERE user_id = ?')->execute([$uid]);
+                db()->prepare('DELETE FROM ' . t('photo_people') . ' WHERE user_id = ?')->execute([$uid]);
+                if (photos_merges_ok()) db()->prepare('DELETE FROM ' . t('photo_merges') . ' WHERE user_id = ?')->execute([$uid]);
+                if (photos_hand_ok()) db()->prepare('DELETE FROM ' . t('photo_notfaces') . ' WHERE user_id = ?')->execute([$uid]);
+                if (photos_faceoff_ok()) db()->prepare('DELETE FROM ' . t('photo_faceoff') . ' WHERE user_id = ?')->execute([$uid]);
+                try {
+                    db()->prepare('DELETE FROM ' . t('photo_memhide') . " WHERE user_id = ? AND (what = 'person' OR (what = 'memory' AND (value LIKE 'person:%' OR value LIKE 'group:%' OR value LIKE 'bday:%')))")->execute([$uid]);
+                } catch (Throwable $e) { /* no memories hidden yet (schema 12) */ }
+                db()->prepare('UPDATE ' . t('photo_meta') . ' SET faces_bkey = NULL WHERE user_id = ?')->execute([$uid]);
+            }
+            if (!empty($what['animals']) && photos_animals_ok()) db()->prepare('UPDATE ' . t('photo_meta') . ' SET animals = NULL, animals_bkey = NULL' . (photos_hand_ok() ? ', animals_hand = NULL' : '') . ' WHERE user_id = ?')->execute([$uid]);
+            if (!empty($what['cats']) && photos_cats_ok()) db()->prepare('UPDATE ' . t('photo_meta') . ' SET cats = NULL, cats_bkey = NULL' . (photos_catshand_ok() ? ', cats_hand = NULL' : '') . ' WHERE user_id = ?')->execute([$uid]);
+            db()->commit();
+            send_json(['ok' => true, 'people' => $people, 'named' => $named]);
+
         case 'photos.people':
             // The people found in the photos (named first, then by how many photos), and how many photos are still to look at
             $u = photos_reader();
             faces_redoubt((int)$u['id']); // the questions asked before the rules of now: looked at again, once
-            $st = db()->prepare('SELECT COUNT(*) FROM ' . t('photo_meta') . ' m JOIN ' . t('nodes') . " n ON n.id = m.node_id WHERE m.user_id = ? AND n.trashed_at IS NULL AND n.bkey = m.bkey AND n.mime NOT LIKE 'video/%' AND n.mime <> 'image/gif' AND " . PHOTO_MEDIA . ' AND (m.faces_bkey IS NULL OR m.faces_bkey <> m.bkey) AND n.size <= 62914560' . photo_scope_sql((int)$u['id']));
+            $st = db()->prepare('SELECT COUNT(*) FROM ' . t('photo_meta') . ' m JOIN ' . t('nodes') . " n ON n.id = m.node_id WHERE m.user_id = ? AND n.trashed_at IS NULL AND n.bkey = m.bkey AND n.mime NOT LIKE 'video/%' AND n.mime <> 'image/gif' AND " . PHOTO_MEDIA . ' AND (m.faces_bkey IS NULL OR m.faces_bkey <> m.bkey) AND n.size <= 62914560' . noscan_sql('faces') . photo_scope_sql((int)$u['id']));
             $st->execute([$u['id']]);
             $left = (int)$st->fetchColumn();
             send_json(['ok' => true, 'people' => people_list((int)$u['id']), 'left' => $left, 'doubts' => faces_doubt_count((int)$u['id']), 'on' => (photo_prefs((int)$u['id'])['faces'] ?? true) !== false]);
@@ -2978,6 +3140,62 @@ function photos_route(string $r): void
             db()->commit();
             send_json(['ok' => true]);
 
+        case 'photos.face.remove':
+            // {id, notface}: a face tag taken away from its photo by hand (nobody known, or wrong): never found in that place
+            // of the photo again; notface: it is not a face at all (a statue, a picture…), never found as a face anywhere
+            // again. Its person goes when left without faces and a name. off: what puts it back (photos.face.restore)
+            $u = photos_writer();
+            if (!photos_faceoff_ok()) fail('server', 503);
+            $b = body();
+            $F = t('photo_faces');
+            $st = db()->prepare("SELECT f.*, p.uid puid, p.name pname FROM $F f LEFT JOIN " . t('photo_people') . ' p ON p.id = f.person_id WHERE f.user_id = ? AND f.id = ?');
+            $st->execute([$u['id'], (int)($b['id'] ?? 0)]);
+            if (!($f = $st->fetch())) fail('not_found', 404);
+            db()->beginTransaction();
+            $nf = null;
+            if (!empty($b['notface']) && photos_hand_ok()) {
+                db()->prepare('INSERT INTO ' . t('photo_notfaces') . ' (user_id, descriptor, created_at) VALUES (?,?,?)')->execute([$u['id'], $f['descriptor'], now_utc()]);
+                $nf = (int)db()->lastInsertId();
+            }
+            $keep = ['bkey' => $f['bkey'], 'person' => $f['person_id'] ? (int)$f['person_id'] : null, 'score' => (int)$f['score'], 'manual' => (int)$f['manual'], 'sure' => (int)$f['sure'],
+                'doubt' => $f['doubt'], 'not_person' => isset($f['not_person']) ? $f['not_person'] : null, 'd' => base64_encode((string)$f['descriptor']), 'c' => $f['crop'] !== null ? base64_encode((string)$f['crop']) : null, 'at' => $f['created_at']];
+            db()->prepare('INSERT INTO ' . t('photo_faceoff') . ' (user_id, node_id, x, y, w, h, face, notface, created_at) VALUES (?,?,?,?,?,?,?,?,?)')
+                ->execute([$u['id'], $f['node_id'], $f['x'], $f['y'], $f['w'], $f['h'], json_encode($keep), $nf, now_utc()]);
+            $off = (int)db()->lastInsertId();
+            db()->prepare("DELETE FROM $F WHERE id = ?")->execute([$f['id']]);
+            if ($f['person_id']) person_refresh((int)$f['person_id']);
+            // kept: the last 2000 of an account (older ones only say where not to look)
+            db()->prepare('UPDATE ' . t('photo_faceoff') . ' SET face = NULL WHERE user_id = ? AND id <= ?')->execute([$u['id'], $off - 2000]);
+            db()->commit();
+            send_json(['ok' => true, 'off' => $off]);
+
+        case 'photos.face.restore':
+            // {off}: a face tag taken away put back as it was (Undo); its person made again (without a name) when it is gone
+            $u = photos_writer();
+            if (!photos_faceoff_ok()) fail('server', 503);
+            $st = db()->prepare('SELECT * FROM ' . t('photo_faceoff') . ' WHERE user_id = ? AND id = ?');
+            $st->execute([$u['id'], (int)(body()['off'] ?? 0)]);
+            if (!($o = $st->fetch())) fail('not_found', 404);
+            $k = json_decode((string)$o['face'], true);
+            if (!is_array($k)) fail('not_found', 404);
+            db()->beginTransaction();
+            $pid = null;
+            if ($k['person']) {
+                $s2 = db()->prepare('SELECT id FROM ' . t('photo_people') . ' WHERE id = ? AND user_id = ?');
+                $s2->execute([$k['person'], $u['id']]);
+                $pid = $s2->fetchColumn() ? (int)$k['person'] : person_new((int)$u['id']);
+            }
+            $cols = 'user_id, node_id, bkey, person_id, x, y, w, h, score, descriptor, crop, manual, sure, doubt, created_at';
+            $vals = [$u['id'], $o['node_id'], $k['bkey'], $pid, $o['x'], $o['y'], $o['w'], $o['h'], $k['score'], base64_decode((string)$k['d']), $k['c'] !== null ? base64_decode((string)$k['c']) : null, $k['manual'], $k['sure'], $k['doubt'], $k['at']];
+            if (photos_notp_ok()) { $cols .= ', not_person'; $vals[] = $k['not_person']; }
+            db()->prepare('INSERT INTO ' . t('photo_faces') . " ($cols) VALUES (" . implode(',', array_fill(0, count($vals), '?')) . ')')->execute($vals);
+            $fid = (int)db()->lastInsertId();
+            if ($o['notface']) db()->prepare('DELETE FROM ' . t('photo_notfaces') . ' WHERE id = ? AND user_id = ?')->execute([$o['notface'], $u['id']]);
+            db()->prepare('DELETE FROM ' . t('photo_faceoff') . ' WHERE id = ?')->execute([$o['id']]);
+            if ($pid) person_refresh($pid);
+            db()->commit();
+            send_json(['ok' => true, 'face' => $fid]);
+
         case 'photos.face.assign':
             // {ids: [face ids], person: uid | null, name}: these faces are this person (chosen by the person: never moved again
             // by itself); name instead of person: a person with that name (made when there is none); person null: nobody
@@ -3211,6 +3429,46 @@ function photos_route(string $r): void
             $del = db()->prepare('DELETE ai FROM ' . t('album_items') . ' ai JOIN ' . t('nodes') . ' n ON n.id = ai.node_id WHERE ai.album_id = ? AND n.uid = ?');
             foreach (array_filter($ids, 'is_string') as $id) $del->execute([$a['id'], $id]);
             db()->prepare('UPDATE ' . t('albums') . ' SET updated_at = ?, cover_id = IF(cover_id IN (SELECT node_id FROM ' . t('album_items') . ' WHERE album_id = ?), cover_id, NULL) WHERE id = ?')->execute([now_utc(), $a['id'], $a['id']]);
+            send_json(['ok' => true, 'album' => album_out(album_own($u, $a['uid']))]);
+
+        case 'photos.vault.files':
+            // {ids}: the files these photos are made of, to move them into the Vault (a JPEG with its RAW: both, or a copy in
+            // clear would stay behind): [{id, name, mime, size, of}] (of: the photo it belongs to)
+            $u = photos_writer();
+            $ids = body()['ids'] ?? null;
+            if (!is_array($ids) || !$ids || count($ids) > 500) fail('bad_request', 422);
+            $out = [];
+            $raw = db()->prepare("SELECT uid, name, mime, size FROM " . t('nodes') . " j WHERE j.user_id = ? AND j.parent_id <=> ? AND j.kind = 'file' AND j.trashed_at IS NULL AND j.id <> ? AND "
+                . photo_base_sql('j') . " = ? AND LOWER(j.name) REGEXP '\\.(" . RAW_EXT . ")$'");
+            foreach (array_filter($ids, 'is_string') as $id) {
+                $n = own_node($u, $id, 'file');
+                if ($n['trashed_at']) continue;
+                $out[] = ['id' => $n['uid'], 'name' => $n['name'], 'mime' => $n['mime'], 'size' => (int)$n['size'], 'of' => $n['uid']];
+                if (in_array($n['mime'], ['image/jpeg', 'image/heic', 'image/heif'], true)) {
+                    $st = db()->prepare('SELECT ' . photo_base_sql('n') . ' FROM ' . t('nodes') . ' n WHERE n.id = ?');
+                    $st->execute([$n['id']]);
+                    $raw->execute([$u['id'], $n['parent_id'], $n['id'], $st->fetchColumn()]);
+                    foreach ($raw->fetchAll() as $r) $out[] = ['id' => $r['uid'], 'name' => $r['name'], 'mime' => $r['mime'], 'size' => (int)$r['size'], 'of' => $n['uid']];
+                }
+            }
+            send_json(['ok' => true, 'files' => $out]);
+
+        case 'photos.album.noscan':
+            // {id, kinds: [NOSCAN_KINDS]}: what the photos of this album are kept from. What was found for a search just chosen
+            // goes from its photos; a search no longer chosen looks at them again by itself (unless another album keeps them from it)
+            $u = photos_writer();
+            if (!photos_noscan_ok()) fail('server', 503);
+            $a = album_own($u, body()['id'] ?? '');
+            $kinds = array_values(array_intersect(NOSCAN_KINDS, is_array(body()['kinds'] ?? null) ? body()['kinds'] : []));
+            $new = array_values(array_diff($kinds, album_noscan($a)));
+            db()->beginTransaction();
+            db()->prepare('UPDATE ' . t('albums') . ' SET noscan = ? WHERE id = ?')->execute([$kinds ? implode(',', $kinds) : null, $a['id']]);
+            if ($new) {
+                $st = db()->prepare('SELECT node_id FROM ' . t('album_items') . ' WHERE album_id = ?');
+                $st->execute([$a['id']]);
+                noscan_clear($st->fetchAll(PDO::FETCH_COLUMN), $new);
+            }
+            db()->commit();
             send_json(['ok' => true, 'album' => album_out(album_own($u, $a['uid']))]);
 
         case 'photos.album.cover':

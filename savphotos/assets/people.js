@@ -574,6 +574,8 @@ export async function peoplePage(root) {
       const list = chosen(), allHidden = list.every((p) => p.hidden);
       put(head, h('div.selbar', iconBtn('x', t('clear_sel'), () => { sel.clear(); sync(); }), h('b', t(sel.size === 1 ? 'n_people_chosen_1' : 'n_people_chosen', { n: sel.size })), h('span.grow'),
         list.length > 1 ? btn(h('span.lbl', t('merge')), { icon: 'merge', label: t('merge_people_btn'), size: 'sm', variant: 'primary', appearance: 'solid', onclick: () => mergeMany(list) }) : null,
+        // their names taken away (the people and their faces stay, without a name), with Undo
+        list.some((p) => p.name) ? btn(h('span.lbl', t(list.length === 1 ? 'unname' : 'unname_many')), { icon: 'tag-x', label: t(list.length === 1 ? 'unname' : 'unname_many'), size: 'sm', appearance: 'ghost', onclick: () => unnameMany(list.filter((p) => p.name), () => { sel.clear(); load(); }) }) : null,
         btn(h('span.lbl', t(allHidden ? 'show_person' : 'hide_person')), { icon: allHidden ? 'eye' : 'eye-off', label: t(allHidden ? 'show_person' : 'hide_person'), size: 'sm', appearance: 'ghost', onclick: () => hideMany(list, !allHidden) }),
         // everything else that can be done with them (with one: the whole menu of that person)
         dropBtn('more-vertical', t('more'), () => chosenMenu().filter((x) => !x?.head), { caret: false, placement: 'bottom-end' })));
@@ -660,7 +662,8 @@ export async function peoplePage(root) {
     load();
   }
   function draw() {
-    const list = data.people.filter((p) => showHidden || !p.hidden);
+    // (one without a name whose photos are all left out by the settings, folders or kinds of file: nothing to open)
+    const list = data.people.filter((p) => (showHidden || !p.hidden) && (p.count > 0 || p.name || p.me));
     for (const id of [...sel]) if (!list.some((p) => p.id === id)) sel.delete(id);
     cards = new Map(); order = [];
     drawHead();

@@ -97,8 +97,20 @@ function timing() {
   if (secs > 3 && sent > 0 && total > sent) parts.push(t('up_left', { t: duration(((total - sent) / sent) * secs) }));
   return parts.join(' · ');
 }
-setInterval(() => { if (panel && queue.some((q) => q.state === 'run')) panel.querySelector('.utime')?.replaceChildren(timing()); }, 1000);
+/** SavOffice for Mac, Windows and Linux: the uploads going on, for its icon in the menu bar or tray (nothing on the site). */
+let told = false;
+function tellDesktop() {
+  const d = window.SavOfficeDesktop;
+  if (!d?.uploads) return;
+  const live = queue.filter((q) => q.state === 'run' || q.state === 'wait');
+  if (!live.length) { if (told) d.uploads(null); told = false; return; }
+  const all = queue.filter((q) => q.state !== 'error');
+  d.uploads({ left: live.length, n: all.length, size: all.reduce((n, q) => n + q.size, 0), sent: all.reduce((n, q) => n + (q.state === 'done' ? q.size : q.state === 'run' ? q.sent : 0), 0) });
+  told = true;
+}
+setInterval(() => { if (panel && queue.some((q) => q.state === 'run')) panel.querySelector('.utime')?.replaceChildren(timing()); tellDesktop(); }, 1000);
 function drawPanel() {
+  tellDesktop();
   if (!queue.length) { panel?.remove(); panel = null; batchStart = 0; return; }
   if (!panel) { panel = h('sav-card.upanel', { appearance: 'elevated' }); document.body.append(panel); }
   const done = queue.filter((q) => q.state === 'done').length, active = queue.some((q) => q.state === 'wait' || q.state === 'run');

@@ -68,6 +68,38 @@ export function settingsScreen(root, want = '') {
     } }));
     rescan.classList.add('osub');
     rescan.hidden = p.faces === false;
+    // recognition from zero for what is chosen (people, animals, kinds of photo), with the corrections by hand of it. Cannot
+    // be undone: a box to tick before the button works. Not a sub-row of the faces: it is about all three
+    const wipe = row(t('s_wipe'), t('s_wipe_t'), btn(t('s_wipe_btn'), { size: 'sm', appearance: 'outline', variant: 'danger', icon: 'trash-2', onclick: () => wipeAll() }));
+    async function wipeAll() {
+      const { people = [] } = await api('photos.people').catch(() => ({}));
+      const named = people.filter((x) => x.name || x.me).length;
+      const pick = (k, label, help) => h('div.wpick', h('sav-checkbox', { checked: true, 'data-k': k }, label), h('small', help));
+      const list = h('div.wpicks', pick('faces', t('wipe_faces'), people.length ? t(named === 1 ? 'wipe_count_1' : 'wipe_count', { n: people.length, k: named }) : t('wipe_faces_t')),
+        pick('animals', t('wipe_animals'), t('wipe_animals_t')), pick('cats', t('wipe_cats'), t('wipe_cats_t')));
+      const sure = h('sav-checkbox', {}, t('wipe_sure'));
+      const chosen = () => Object.fromEntries([...list.querySelectorAll('sav-checkbox')].map((c) => [c.dataset.k, !!c.checked]));
+      const d = dialog({
+        title: t('wipe_q'), width: '32rem',
+        body: [h('p', t('wipe_qt')), list, h('hr.wsep'), sure],
+        actions: [{ label: t('cancel') }, {
+          label: t('s_wipe_btn'), danger: true, run: async () => {
+            const w = chosen();
+            if (!sure.checked || !Object.values(w).some(Boolean)) return false;
+            await api('photos.faces.wipe', w);
+            toast(t('wipe_done'), 'success', { duration: 7000 });
+            const q = prefs();
+            if (w.faces && q.faces !== false) import('./faces.js').then((m) => m.kickFaces(true)).catch(() => {});
+            if (w.animals && q.animals !== false) import('./animals.js').then((m) => m.kickAnimals(true)).catch(() => {});
+            if (w.cats && q.cats !== false) import('./cats.js').then((m) => m.kickCats(true)).catch(() => {});
+          },
+        }],
+      });
+      const go = [...d.querySelectorAll('sav-button')].pop();
+      const check = () => { go.disabled = !sure.checked || !Object.values(chosen()).some(Boolean); };
+      check();
+      d.addEventListener('change', check);
+    }
     // the animals: on unless turned off; the animals found go away when it is turned off
     const animals = sw(t('s_animals'), p.animals !== false, async (on) => {
       if (!on) {
@@ -127,6 +159,7 @@ export function settingsScreen(root, want = '') {
       arescan,
       row(t('s_cats'), t('s_cats_t'), cats),
       crescan,
+      wipe,
       row(t('s_face_contacts'), t('s_face_contacts_t'), sw(t('s_face_contacts'), p.faceContacts !== false, (on) => save({ faceContacts: on }))));
   };
 

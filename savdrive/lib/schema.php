@@ -27,6 +27,10 @@
  *              limit of downloads, notice to the owner at each download and message; ready = 0 while its files upload
  * temp_items   what a temporary link gives: a file or folder of the drive (node_id, it stays when the link ends) or a
  *              file uploaded only for the link (bkey, under <storage>/<user_id>/, deleted with the link, counted in the space)
+ * dav_keys     the passwords of WebDAV (dav/index.php: SavDrive as a drive of Finder, Windows or another app): one per
+ *              device, made in the settings and shown once; only a SHA-256 of it is kept (it is random, never chosen)
+ * dav_junk     what Finder and other WebDAV clients write next to the files only for themselves (._name, .DS_Store,
+ *              names with control characters): kept here by path, never shown in the drive, not counted in the space
  * reports      a public link (a share link or a temporary link) that a visitor reported as illegal or against the terms
  *              (DSA art. 16); content_kind is 'share' | 'temp' and content_id the node or the temporary link
  * audit        what the master admins did (blocks, report decisions)
@@ -207,6 +211,27 @@ function schema_statements(string $p): array
             " . $fk('ti_link', 'link_id', 'temp_links') . ",
             " . $fk('ti_user', 'user_id', 'users') . ",
             " . $fk('ti_node', 'node_id', 'nodes') . "
+        ) $e",
+        "CREATE TABLE IF NOT EXISTS `{$p}dav_keys` (
+            `id` INT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY,
+            `user_id` INT UNSIGNED NOT NULL,
+            `name` VARCHAR(80) NOT NULL DEFAULT '',
+            `hash` CHAR(64) NOT NULL,
+            `created_at` DATETIME NOT NULL,
+            `used_at` DATETIME NULL,
+            UNIQUE KEY `uq_hash` (`hash`),
+            KEY `ix_user` (`user_id`),
+            " . $fk('dk_user', 'user_id', 'users') . "
+        ) $e",
+        "CREATE TABLE IF NOT EXISTS `{$p}dav_junk` (
+            `user_id` INT UNSIGNED NOT NULL,
+            `phash` CHAR(64) NOT NULL,
+            `path` TEXT NOT NULL,
+            `size` INT UNSIGNED NOT NULL DEFAULT 0,
+            `data` MEDIUMBLOB NULL,
+            `updated_at` DATETIME NOT NULL,
+            PRIMARY KEY (`user_id`, `phash`),
+            " . $fk('dj_user', 'user_id', 'users') . "
         ) $e",
     ];
     // reports of public links and the admin audit log (../../identity/moderation.php) are added separately, best-effort, by

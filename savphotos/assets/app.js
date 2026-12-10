@@ -34,6 +34,8 @@ async function boot() {
     if (e.code !== 'network') console.error(e);
   }
   addEventListener('hashchange', route);
+  // the right click says "Refresh" (as in SavDrive): the page's contents are read again, the page itself is not reloaded
+  window.SavOffice?.context?.refresh?.(() => route());
   route();
   // faces never looked at (face recognition, on unless turned off): looked at in this browser a little after the start
   if (S.photos?.allowed) setTimeout(() => import('./faces.js').then((m) => m.kickFaces()).catch(() => {}), 5000);
@@ -80,6 +82,7 @@ async function route() {
     else if (a === 'area' && b) x = await library(root, 'area', b);
     else if (a === 'duplicates') { const { dupesPage } = await import('./dupes.js'); x = await dupesPage(root); }
     else if (a === 'album' && b) x = await library(root, 'album', b);
+    else if (a === 'valbum' && b) { const { vaultAlbumPage } = await import('./vault.js'); x = await vaultAlbumPage(root, b); }
     else if (a === 'pick' && b) x = await library(root, 'pick', b);
     else if (a === 'favorites') x = await library(root, 'fav');
     else if (a === 'videos') x = await library(root, 'video');

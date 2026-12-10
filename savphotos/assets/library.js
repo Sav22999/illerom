@@ -49,7 +49,7 @@ export async function library(root, mode, arg) {
   // the order and the filter chosen (kept with the preferences): newest, oldest, by name, the largest; all, photos, videos, favourites
   let sort = ['old', 'name', 'size'].includes(prefs().sort) ? prefs().sort : 'new', kind = ['photo', 'video'].includes(prefs().kind) ? prefs().kind : 'all', onlyFav = !!prefs().onlyFav;
   const base = () => (mode === 'fav' ? { fav: 1 } : mode === 'video' ? { video: 1 } : mode === 'album' ? { album: arg } : mode === 'person' ? { person: person.id }
-    : mode === 'place' ? { cc: where.cc, ...(where.place ? { place: where.place } : {}) } : mem ? { from: mem.from, to: mem.to, ...(mem.place ? { place: mem.place } : {}) } : mode === 'area' ? { bbox: arg } : mode === 'animal' ? { animal: arg } : mode === 'cat' ? { cat: arg } : mode === 'together' ? { people: arg } : q ? { q } : {});
+    : mode === 'place' ? { cc: where.cc, ...(where.place ? { place: where.place } : {}) } : mem ? { from: mem.from, to: mem.to, mem: 1, ...(mem.place ? { place: mem.place } : {}) } : mode === 'area' ? { bbox: arg } : mode === 'animal' ? { animal: arg } : mode === 'cat' ? { cat: arg } : mode === 'together' ? { people: arg } : q ? { q } : {});
   const query = () => ({ ...base(), ...(sort !== 'new' ? { sort } : {}), ...(kind !== 'all' && mode !== 'video' ? { kind } : {}), ...(onlyFav && mode !== 'fav' ? { fav: 1 } : {}) });
   const sel = new Set();
   let size = prefs().size || 'm', next = null, before = '', summary = null, gone = false, scanning = false;
@@ -143,6 +143,7 @@ export async function library(root, mode, arg) {
       put(head, h('div.selbar', iconBtn('x', t('clear_sel'), () => { sel.clear(); grid.redraw(); drawHead(); }), h('b', t('n_chosen', { n: sel.size })), h('span.grow'),
         infoBtn(),
         iconBtn('album', t('add_to_album'), () => addToAlbum([...sel], () => { sel.clear(); grid.redraw(); drawHead(); })),
+        iconBtn('lock', t('va_move_to'), () => toVault(list)),
         iconBtn(allFav ? 'star-off' : 'star', allFav ? t('unfav') : t('fav'), () => star(list, !allFav)),
         list.length === 1 ? iconBtn('download', t('download'), () => download(list[0])) : null,
         mode === 'album' && list.length === 1 ? iconBtn('image', t('set_cover'), () => setCover(list[0])) : null,
@@ -224,6 +225,16 @@ export async function library(root, mode, arg) {
     if (mode === 'fav') loadSummary();
   }
   function download(x) { const a = h('a', { href: `../savdrive/api/?r=file.get&id=${encodeURIComponent(x.id)}`, download: x.name }); document.body.append(a); a.click(); a.remove(); }
+  /** Photos moved into a Vault album (./vault.js): encrypted there, then deleted for good here. after(ids moved) */
+  async function toVault(list, after) {
+    const { moveToVault } = await import('./vault.js');
+    await moveToVault(list, (ids) => {
+      grid.remove(ids);
+      for (const id of ids) sel.delete(id);
+      grid.redraw(); drawHead(); drawEmpty(); loadSummary(); refreshSpace();
+      after?.(ids);
+    });
+  }
   async function trash(list) {
     if (!(await confirm(t('delete_q', { n: list.length }), t('delete_t'), t('delete')))) return false;
     const ids = list.map((x) => x.id);
@@ -344,6 +355,7 @@ export async function library(root, mode, arg) {
       '-',
       [allFav ? 'star-off' : 'star', allFav ? t('unfav') : t('fav'), () => star(list, !allFav)],
       ['album', t('add_to_album'), () => addToAlbum(list.map((y) => y.id))],
+      ['lock', t('va_move_to'), () => toVault(list)],
       many ? null : ['download', t('download'), () => download(x)],
       many ? null : ['folder-open', t('show_in_drive'), async () => { const it = await getItem(x); location.href = driveUrl(it.folder ? '#/f/' + it.folder : '#/'); }],
       mode === 'album' && !many ? ['image', t('set_cover'), () => setCover(x)] : null,
@@ -389,6 +401,8 @@ export async function library(root, mode, arg) {
         star: async (x, on) => { await api('node.star', { ids: [x.id], on }); x.star = on || undefined; grid.update(x); didStar([x.id], on); },
         trash: (x) => trash([x]),
         album: (x) => addToAlbum([x.id]),
+        // into a Vault album: encrypted, then gone from here (true: it left the photos)
+        vault: (x) => new Promise((res) => { toVault([x], (ids) => res(ids.includes(x.id))).then(() => res(false)); }),
         remove: mode === 'album' ? async (x) => { await removeFromAlbum([x]); return true; } : null,
         cover: mode === 'album' ? (x) => setCover(x) : null,
         face: async (f) => { const { nameDialog } = await import('./people.js'); const p = await nameDialog({ face: f }); if (p) infoMemo.clear(); return p; },
@@ -485,6 +499,7 @@ export async function library(root, mode, arg) {
         ['info', t('details'), () => (infoOpen() && !mobile() ? drawInfo() : toggleInfo(true))],
         [allFav ? 'star-off' : 'star', allFav ? t('unfav') : t('fav'), () => star(list, !allFav)],
         ['album', t('add_to_album'), () => addToAlbum(list.map((y) => y.id))],
+        ['lock', t('va_move_to'), () => toVault(list)],
         list.length === 1 ? ['download', t('download'), () => download(list[0])] : null,
         mode === 'album' && list.length === 1 ? ['image', t('set_cover'), () => setCover(list[0])] : null,
         mode === 'album' ? ['minus-circle', t('remove_from_album'), () => removeFromAlbum(list)] : null,

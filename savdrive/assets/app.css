@@ -449,3 +449,9 @@ summary.ar { list-style: none; cursor: pointer; border-radius: 0; } summary.ar::
 .pubf.dropping .pubm { outline: 2px dashed var(--sav-color-primary); outline-offset: 6px; border-radius: 14px; }
 .addnote { display: block; margin-top: .3rem; }
 @media (max-width: 640px) { .pubaddt { flex-basis: 100%; } .pubadd .grow { display: none; } }
+
+/* Settings › Finder and other apps (WebDAV) */
+.davurl { word-break: break-all; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; }
+.davkey::part(input) { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; letter-spacing: .04em; }
+.davhow { margin-top: .8rem; }
+.davsteps { margin: .3rem 0 0; padding-left: 1.2rem; display: grid; gap: .35rem; line-height: 1.45; }

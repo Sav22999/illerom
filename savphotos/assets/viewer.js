@@ -11,6 +11,7 @@ import { takenLabel } from './grid.js';
 import { canDecode, decodeJpeg } from '../../assets/savoffice/decode.js';
 import { detailsList } from './details.js';
 import { canEdit } from './edit.js';
+import { did } from '../../assets/savoffice/undo.js';
 
 /**
  * openViewer({items, index, more, actions, pub, person, onclose}): items is the list of the page (it grows when more() loads the next
@@ -97,6 +98,7 @@ export function openViewer({ items, index, more, actions = {}, pub = null, perso
       canAddFace(x) ? ['user-plus', t('face_add'), () => startAdding()] : null,
       canAddFace(x) ? ['scan-face', t('face_again'), () => lookAgain(x)] : null,
       a.album ? ['album', t('add_to_album'), () => a.album(x)] : null,
+      a.vault ? ['lock', t('va_move_to'), async () => { if (await a.vault(x)) gone(x); }] : null,
       a.cover ? ['image', t('set_cover'), () => a.cover(x)] : null,
       a.remove ? ['minus-circle', t('remove_from_album'), async () => { if (await a.remove(x)) gone(x); }] : null,
       ['folder-open', t('show_in_drive'), async () => { const it = await api('photos.item', undefined, { id: x.id }); location.href = driveUrl(it.item.folder ? '#/f/' + it.item.folder : '#/'); }],
@@ -129,6 +131,7 @@ export function openViewer({ items, index, more, actions = {}, pub = null, perso
       !pub && canEdit(x) ? ['sliders-horizontal', t('ed_btn'), () => openEditor(x)] : null,
       !pub && a.star ? [x.star ? 'star-off' : 'star', t(x.star ? 'unfav' : 'fav'), async () => { const on = !x.star; await a.star(x, on); drawBar(x); }] : null,
       !pub && a.album ? ['album', t('add_to_album'), () => a.album(x)] : null,
+      !pub && a.vault ? ['lock', t('va_move_to'), async () => { if (await a.vault(x)) gone(x); }] : null,
       !pub && a.cover ? ['image', t('set_cover'), () => a.cover(x)] : null,
       !pub && a.remove ? ['minus-circle', t('remove_from_album'), async () => { if (await a.remove(x)) gone(x); }] : null,
       !pub ? ['folder-open', t('show_in_drive'), async () => { const it = await api('photos.item', undefined, { id: x.id }); location.href = driveUrl(it.item.folder ? '#/f/' + it.item.folder : '#/'); }] : null,
@@ -194,8 +197,20 @@ export function openViewer({ items, index, more, actions = {}, pub = null, perso
       }],
       ['scan-face', t('tag_other'), async () => { const { nameDialog } = await import('./people.js'); await changed(await nameDialog({ face: f })); }],
       '-',
+      ['tag-x', t('tag_remove'), () => removeTag(x, f, false)],
+      ['ban', t('tag_notface'), () => removeTag(x, f, true)],
+      '-',
       ['eye-off', t('tags_hide'), () => toggleTags()],
     ];
+  }
+  /** a face tag taken away from this photo (never found there again); notface: it is not a face (never found anywhere again). With Undo */
+  async function removeTag(x, f, notface) {
+    const again = async () => { actions.faceChanged?.(); if (items[i] === x && !closed) { await drawTags(x, true); if (infoOn) drawInfo(x); } };
+    try {
+      const { off } = await api('photos.face.remove', { id: f.id, notface });
+      await again();
+      did(t(notface ? 'tag_notface_done' : 'tag_removed'), async () => { await api('photos.face.restore', { off }); await again(); }, { icon: 'tag-x' });
+    } catch (e) { fail(e); }
   }
   /** the tags (and the layer to add a face) over the photo as it is drawn (the photo fits the stage: its place worked out from its size) */
   function placeTags() {

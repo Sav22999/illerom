@@ -24,232 +24,20 @@
  */
 import { btn, bytes, confirm, copyText, ctxAt, dialog, drop, dropBtn, empty, errText, fail, h, icon, iconBtn, menuAt, mobile, primary, put, renameDialog, segmented, toast } from './ui.js';
 import { getLang, t, when } from './i18n.js';
-import { S, api, request } from './store.js';
+import { S, api, lazyImg, request } from './store.js';
 import { commands, go, prefs, setPrefs } from './account.js';
 import { kindOf, pickFiles, queueUploads, showSpace, walkDrop } from './drive.js';
 
-// ------------------------------------------------------------------ crypto
+// the keys, the names and the files (shared with the Vault albums of SavPhotos): ./vaultcore.js
+import { V, vaultSetup, subtle, ITERATIONS, rand, b64, toB32, recoveryKey, wrap, keysOf, masterFrom, masterFromRecovery, passKey, seal, nodes, onLock, lock, touch, REMEMBER, vapi, plain, loadAll as loadCore, kids, inside, pathOf, sendFile, getFile, thumbOf as previewOf, canThumb } from './vaultcore.js';
 
-const subtle = globalThis.crypto?.subtle;
-const te = new TextEncoder(), td = new TextDecoder();
-const ITERATIONS = 600000;
-const AAD_MK = te.encode('savdrive-vault-master-v1');
-const rand = (n) => crypto.getRandomValues(new Uint8Array(n));
-const cat = (...a) => { const out = new Uint8Array(a.reduce((n, x) => n + x.byteLength, 0)); let o = 0; for (const x of a) { out.set(new Uint8Array(x.buffer || x, x.byteOffset || 0, x.byteLength), o); o += x.byteLength; } return out; };
-const b64 = (buf) => { const u = new Uint8Array(buf.buffer || buf, buf.byteOffset || 0, buf.byteLength); let s = ''; for (let i = 0; i < u.length; i += 0x8000) s += String.fromCharCode(...u.subarray(i, i + 0x8000)); return btoa(s); };
-const unb64 = (s) => Uint8Array.from(atob(s), (c) => c.charCodeAt(0));
-const hex = (buf) => [...new Uint8Array(buf)].map((x) => x.toString(16).padStart(2, '0')).join('');
-const gcm = (iv, aad) => (aad ? { name: 'AES-GCM', iv, additionalData: aad } : { name: 'AES-GCM', iv });
-
-// the recovery password: 20 bytes as 32 letters and digits (Crockford's base 32), in groups of four
-const B32 = '0123456789ABCDEFGHJKMNPQRSTVWXYZ';
-function toB32(bytes) {
-  let bits = 0, v = 0, out = '';
-  for (const x of bytes) { v = (v << 8) | x; bits += 8; while (bits >= 5) { out += B32[(v >>> (bits - 5)) & 31]; bits -= 5; } }
-  return out.match(/.{1,4}/g).join('-');
-}
-function fromB32(s) {
-  const clean = s.toUpperCase().replace(/[\s-]/g, '').replace(/O/g, '0').replace(/[IL]/g, '1');
-  if (!/^[0-9A-HJKMNP-TV-Z]{32}$/.test(clean)) return null;
-  const out = [];
-  let bits = 0, v = 0;
-  for (const c of clean) { v = (v << 5) | B32.indexOf(c); bits += 5; if (bits >= 8) { out.push((v >>> (bits - 8)) & 255); bits -= 8; } }
-  return new Uint8Array(out);
-}
-
-async function passKey(pass, salt, iterations) {
-  const base = await subtle.importKey('raw', te.encode(pass.normalize('NFC')), 'PBKDF2', false, ['deriveKey']);
-  return subtle.deriveKey({ name: 'PBKDF2', hash: 'SHA-256', salt, iterations }, base, { name: 'AES-GCM', length: 256 }, false, ['encrypt', 'decrypt']);
-}
-/** The key of the recovery password (160 random bits: no salt or slow derivation is needed, and it stays valid when the PIN changes). */
-async function recoveryKey(raw) {
-  const base = await subtle.importKey('raw', raw, 'HKDF', false, ['deriveKey']);
-  return subtle.deriveKey({ name: 'HKDF', hash: 'SHA-256', salt: new Uint8Array(32), info: te.encode('savdrive-vault-recovery-v1') }, base, { name: 'AES-GCM', length: 256 }, false, ['encrypt', 'decrypt']);
-}
-const wrap = async (kek, mk) => { const iv = rand(12); return b64(cat(iv, await subtle.encrypt(gcm(iv, AAD_MK), kek, mk))); };
-const unwrap = async (kek, s) => { const u = unb64(s); return new Uint8Array(await subtle.decrypt(gcm(u.subarray(0, 12), AAD_MK), kek, u.subarray(12))); };
-
-/** The keys of an open Vault, from the master key (whose bytes are wiped right after). */
-async function keysOf(mk) {
-  const base = await subtle.importKey('raw', mk, 'HKDF', false, ['deriveKey', 'deriveBits']);
-  const salt = new Uint8Array(32);
-  const meta = await subtle.deriveKey({ name: 'HKDF', hash: 'SHA-256', salt, info: te.encode('savdrive-vault-names-v1') }, base, { name: 'AES-GCM', length: 256 }, false, ['encrypt', 'decrypt']);
-  const proof = hex(await subtle.deriveBits({ name: 'HKDF', hash: 'SHA-256', salt, info: te.encode('savdrive-vault-proof-v1') }, base, 256));
-  return { meta, proof };
-}
-/** The master key from the PIN (null when it is not the right one). */
-async function masterFrom(st, pass) {
-  try { return await unwrap(await passKey(pass, unb64(st.key.salt), st.key.iterations), st.key.wrapPass); } catch { return null; }
-}
-async function masterFromRecovery(st, code) {
-  const raw = fromB32(code);
-  if (!raw || !st.key.wrapRecovery) return null;
-  try { return await unwrap(await recoveryKey(raw), st.key.wrapRecovery); } catch { return null; } finally { raw.fill(0); }
-}
-
-/** A name (and the rest of what describes a file) encrypted with the key of the names, padded so its length tells little. */
-async function seal(obj) {
-  let json = JSON.stringify(obj);
-  json += ' '.repeat((32 - (te.encode(json).length % 32)) % 32);
-  const iv = rand(12);
-  return b64(cat(iv, await subtle.encrypt(gcm(iv), K.meta, te.encode(json))));
-}
-async function unseal(s) {
-  const u = unb64(s);
-  return JSON.parse(td.decode(await subtle.decrypt(gcm(u.subarray(0, 12)), K.meta, u.subarray(12))));
-}
-/** The nonce of a piece: its number, and 1 at the end on the last one. */
-const nonce = (i, last) => { const n = new Uint8Array(12); new DataView(n.buffer).setUint32(7, i); n[11] = last ? 1 : 0; return n; };
-const fileKey = (raw, use) => subtle.importKey('raw', raw, 'AES-GCM', false, [use]);
-
-// ------------------------------------------------------------------ the open Vault (only in memory)
-
-let K = null, lockTimer = 0, busy = 0, rememberUntil = 0;
-const REMEMBER = 30 * 60000; // "Remember for 30 minutes": open until then, also when the person leaves the Vault
-const nodes = new Map(); // id -> {id, kind, parent, name, mime, size (in clear), csize (on disk), seg, key, created, updated}
-const onLock = new Set();
 const AUTO = [5, 10, 30, 60];
 const autoMin = () => (AUTO.includes(prefs().vaultLock) ? prefs().vaultLock : 10);
-/** Closes the Vault: the keys and the names go from memory. */
-export function lock() {
-  K = null;
-  rememberUntil = 0;
-  nodes.clear();
-  clearTimeout(lockTimer);
-  for (const f of [...onLock]) f();
-}
+vaultSetup({ base: 'api/', request, csrf: () => S.csrf, lang: getLang, chunk: () => S.config.chunk, autoMin, onAutoLock: () => toast(t('vault_locked_auto'), 'neutral'), unreadable: () => t('vault_unreadable'), cancelUpload: (id) => api('upload.cancel', { id }).catch(() => {}) });
 S.vaultLock = lock;
-/**
- * Remembered: open until the 30 minutes are over. Otherwise it closes when the person leaves the Vault, or after some
- * minutes without anything done in the page (a transfer still going on keeps it open).
- */
-function touch() {
-  if (!K) return;
-  clearTimeout(lockTimer);
-  const wait = rememberUntil ? rememberUntil - Date.now() : autoMin() * 60000;
-  lockTimer = setTimeout(() => { if (busy && !rememberUntil) touch(); else { lock(); toast(t('vault_locked_auto'), 'neutral'); } }, Math.max(0, wait));
-}
-for (const ev of ['pointerdown', 'keydown', 'wheel', 'touchstart']) addEventListener(ev, touch, { capture: true, passive: true });
-addEventListener('pagehide', lock);
+/** Every file and folder of the Vault, read again (and the space of the drive shown). */
+async function loadAll() { const r = await loadCore(); showSpace(r.used, r.quota, r.parts); return r; }
 
-async function vapi(r, body, query = {}) {
-  const q = Object.entries(query).filter(([, v]) => v !== undefined && v !== null).map(([k, v]) => `&${k}=${encodeURIComponent(v)}`).join('');
-  const headers = { 'X-Lang': getLang() };
-  if (body) Object.assign(headers, { 'Content-Type': 'application/json', 'X-CSRF-Token': S.csrf }, K ? { 'X-Vault-Proof': K.proof } : {});
-  let res, d;
-  try { res = await request(`api/?r=${r}${q}`, { method: body ? 'POST' : 'GET', headers, body: body ? JSON.stringify(body) : undefined, cache: 'no-store' }); } catch (e) { throw e.code ? e : Object.assign(new Error('network'), { code: 'network' }); }
-  try { d = await res.json(); } catch { throw Object.assign(new Error('server'), { code: 'server' }); }
-  if (!res.ok || d.ok === false) {
-    if (d.error === 'vault_locked') lock();
-    throw Object.assign(new Error(d.error), { code: d.error || 'server', status: res.status, data: d });
-  }
-  return d;
-}
-
-/** A row of the server, as the browser reads it. */
-async function plain(x) {
-  let m = {};
-  try { m = await unseal(x.meta); } catch { m = { n: t('vault_unreadable'), bad: true }; }
-  return { id: x.id, kind: x.kind, parent: x.parent || null, name: String(m.n || '—'), mime: m.t || '', size: x.kind === 'file' ? (m.s ?? x.size) : 0, csize: x.size, seg: m.b, key: m.k, modified: m.m || null, created: x.created, updated: x.updated, bad: !!m.bad };
-}
-async function loadAll() {
-  const r = await vapi('vault.list');
-  const list = await Promise.all(r.items.map(plain));
-  nodes.clear();
-  for (const x of list) nodes.set(x.id, x);
-  showSpace(r.used, r.quota, r.parts);
-  return r;
-}
-const kids = (parent) => [...nodes.values()].filter((x) => (x.parent || null) === (parent || null));
-function inside(id, depth = 0) {
-  const out = [];
-  for (const x of kids(id)) { out.push(x); if (x.kind === 'folder' && depth < 40) out.push(...inside(x.id, depth + 1)); }
-  return out;
-}
-function pathOf(id) {
-  const path = [];
-  for (let x = nodes.get(id), i = 0; x && i < 40; x = nodes.get(x.parent), i++) path.unshift(x);
-  return path;
-}
-
-// ------------------------------------------------------------------ sending and getting back files
-
-/** Sends one file of the Vault: encrypted here piece by piece, through the uploads of the drive (upload.chunk). */
-async function sendFile(file, folder, { onProgress, signal, name } = {}, st) {
-  if (!K) throw Object.assign(new Error('vault_locked'), { code: 'vault_locked' });
-  const seg = (st.chunk || S.config.chunk || 4194304) - 16, n = Math.max(1, Math.ceil(file.size / seg)), csize = file.size + 16 * n;
-  const raw = rand(32), meta = { n: name || file.name, t: file.type || '', s: file.size, b: seg, k: b64(raw), m: file.lastModified || 0 };
-  const key = await fileKey(raw, 'encrypt');
-  raw.fill(0);
-  const start = await vapi('vault.upload', { parent: folder || null, meta: await seal(meta), size: csize });
-  const id = start.upload;
-  let i = 0, tries = 0;
-  busy++;
-  try {
-    while (i < n) {
-      if (signal?.aborted) throw Object.assign(new Error('aborted'), { code: 'aborted', silent: true });
-      const piece = await file.slice(i * seg, Math.min(file.size, (i + 1) * seg)).arrayBuffer();
-      const body = await subtle.encrypt(gcm(nonce(i, i === n - 1)), key, piece);
-      let res, d;
-      try {
-        res = await request(`api/?r=upload.chunk&id=${id}&offset=${i * (seg + 16)}`, { method: 'POST', headers: { 'Content-Type': 'application/octet-stream', 'X-CSRF-Token': S.csrf, 'X-Lang': getLang() }, body, signal, cache: 'no-store' });
-        d = await res.json();
-      } catch (e) {
-        if (signal?.aborted) throw Object.assign(new Error('aborted'), { code: 'aborted', silent: true });
-        if (e.code === 'rate_limited') throw e;
-        if (++tries > 5) throw Object.assign(new Error('network'), { code: 'network' });
-        await new Promise((r) => setTimeout(r, 1000 * tries));
-        continue;
-      }
-      if (d.error === 'offset') { i = Math.floor(d.received / (seg + 16)); continue; }
-      if (!res.ok || d.ok === false) throw Object.assign(new Error(d.error), { code: d.error || 'server', status: res.status, data: d });
-      tries = 0;
-      touch();
-      if (d.done) {
-        onProgress?.(file.size);
-        d.item = { ...d.item, name: meta.n, mime: meta.t, size: file.size, csize, seg, key: meta.k, modified: meta.m };
-        return d;
-      }
-      i++;
-      onProgress?.(Math.min(file.size, i * seg));
-    }
-    throw Object.assign(new Error('server'), { code: 'server' });
-  } catch (e) {
-    api('upload.cancel', { id }).catch(() => {});
-    throw e;
-  } finally { busy--; }
-}
-
-/** The file in clear, as a Blob: the encrypted bytes come in a stream and every piece is checked and decrypted here. */
-async function getFile(x, { onProgress, signal } = {}) {
-  if (!x.key || !x.seg) throw Object.assign(new Error('vault_corrupt'), { code: 'vault_corrupt' });
-  busy++;
-  try {
-    const res = await request(`api/?r=vault.get&id=${encodeURIComponent(x.id)}`, { credentials: 'same-origin', cache: 'no-store', signal });
-    if (!res.ok) throw Object.assign(new Error('not_found'), { code: res.status === 404 ? 'not_found' : 'server' });
-    const raw = unb64(x.key), key = await fileKey(raw, 'decrypt');
-    raw.fill(0);
-    const segC = x.seg + 16, n = Math.max(1, Math.ceil(x.size / x.seg)), parts = [];
-    const reader = res.body.getReader();
-    let held = [], heldN = 0, i = 0, got = 0;
-    const take = (len) => { const out = new Uint8Array(len); let o = 0; while (o < len) { const c = held[0], k = Math.min(c.length, len - o); out.set(c.subarray(0, k), o); o += k; if (k === c.length) held.shift(); else held[0] = c.subarray(k); } heldN -= len; return out; };
-    const open = async (bytesC) => {
-      try { parts.push(await subtle.decrypt(gcm(nonce(i, i === n - 1)), key, bytesC)); } catch { throw Object.assign(new Error('vault_corrupt'), { code: 'vault_corrupt' }); }
-      i++;
-      onProgress?.(Math.min(x.size, i * x.seg));
-      touch();
-    };
-    for (;;) {
-      const { done, value } = await reader.read();
-      if (done) break;
-      held.push(value); heldN += value.length; got += value.length;
-      while (heldN >= segC && i < n - 1) await open(take(segC));
-    }
-    if (i !== n - 1 || heldN < 16 || got !== x.csize) throw Object.assign(new Error('vault_corrupt'), { code: 'vault_corrupt' });
-    await open(take(heldN));
-    return new Blob(parts, { type: x.mime || 'application/octet-stream' });
-  } finally { busy--; }
-}
 /** A progress shown at the bottom while a file is decrypted (it can be stopped). */
 function progressToast(name) {
   const ctl = new AbortController(), bar = h('sav-progress-bar', { value: 0, max: 100, 'aria-label': name });
@@ -333,11 +121,11 @@ export async function vaultHome({ page, hbody, head, body, main, newSlot, folder
 
   function redraw() {
     if (!alive) return;
-    newBtn.disabled = !K;
-    if (navIcon) navIcon.name = K ? 'unlock' : 'lock';
+    newBtn.disabled = !V.K;
+    if (navIcon) navIcon.name = V.K ? 'unlock' : 'lock';
     sel.clear();
     if (!st.setup) return setupView();
-    if (!K) return unlockView();
+    if (!V.K) return unlockView();
     if (folder && !nodes.has(folder)) { folder = null; history.replaceState(null, '', '#/vault'); }
     draw();
   }
@@ -364,7 +152,7 @@ export async function vaultHome({ page, hbody, head, body, main, newSlot, folder
         const r = await newRecovery(mk);
         const keys = await keysOf(mk);
         await vapi('vault.setup', { kdf: 'pbkdf2-sha256', ...w, wrapRecovery: r.wrap, proof: keys.proof });
-        K = keys;
+        V.K = keys;
         nodes.clear();
         st = await vapi('vault.state');
         touch();
@@ -425,8 +213,8 @@ export async function vaultHome({ page, hbody, head, body, main, newSlot, folder
   }
   /** Open: whoever opens the Vault remembers it, so a reset under way stops by itself. */
   async function openWith(mk, remember = false) {
-    try { K = await keysOf(mk); } finally { mk.fill(0); }
-    rememberUntil = remember ? Date.now() + REMEMBER : 0;
+    try { V.K = await keysOf(mk); } finally { mk.fill(0); }
+    V.rememberUntil = remember ? Date.now() + REMEMBER : 0;
     touch();
     if (st.reset) { try { await keepVault(false); toast(t('vault_reset_stopped'), 'success'); } catch (e) { fail(e); } }
     try { await loadAll(); } catch (e) { fail(e); }
@@ -445,11 +233,11 @@ export async function vaultHome({ page, hbody, head, body, main, newSlot, folder
         const mk = await masterFromRecovery(st, code.value);
         if (!mk) throw no('vault_rec_wrong');
         try {
-          K = await keysOf(mk);
+          V.K = await keysOf(mk);
           await vapi('vault.rekey', await pinWrap(pin.value, digits, mk));
           st = await vapi('vault.state'); // the recovery password keeps working (a new one can be made in the settings of the Vault)
-        } catch (e) { K = null; throw e; } finally { mk.fill(0); }
-        rememberUntil = 0;
+        } catch (e) { V.K = null; throw e; } finally { mk.fill(0); }
+        V.rememberUntil = 0;
         touch();
         if (st.reset) await keepVault(false).catch(fail);
         await loadAll().catch(fail);
@@ -541,7 +329,15 @@ export async function vaultHome({ page, hbody, head, body, main, newSlot, folder
   const thumbOf = (x, big) => {
     if (x.kind === 'folder') return h('span.fic.fstack', { style: '--fc:#5f7d95' }, h('i.fs.fs1'), h('i.fs.fs2'), h('span.ftile', icon('folder')));
     const k = kindOf(x), e = (/\.([a-z0-9]+)$/i.exec(x.name)?.[1] || '').toLowerCase();
-    return h('span.tic', { style: `--fc:${x.bad ? '#c93a2f' : k.c}` }, icon(x.bad ? 'alert-triangle' : k.ic), big && e ? h('em', e.slice(0, 5)) : null);
+    const plainIcon = () => h('span.tic', { style: `--fc:${x.bad ? '#c93a2f' : k.c}` }, icon(x.bad ? 'alert-triangle' : k.ic), big && e ? h('em', e.slice(0, 5)) : null);
+    // a picture or a video on the cards: a small preview made here from the file decrypted, kept only in this page while the
+    // Vault is open (vaultcore.js); none: its icon
+    if (big && canThumb(x)) {
+      const video = x.mime.startsWith('video/');
+      return h('span.tic.img' + (video ? '.vcov' : ''), lazyImg(h('img', { alt: '', decoding: 'async' }), () => previewOf(x).then((u) => u || Promise.reject(new Error('none'))), (im) => im.parentElement?.replaceWith(plainIcon())),
+        video ? h('span.vplay', { 'aria-hidden': 'true' }, icon('play')) : null);
+    }
+    return plainIcon();
   };
   const check = (x) => { const c = h('sav-checkbox.pick', { checked: sel.has(x.id) || null, 'aria-label': t('select_item', { name: x.name }) }); c.addEventListener('click', (e) => e.stopPropagation()); c.addEventListener('change', () => { if (c.checked) sel.add(x.id); else sel.delete(x.id); draw(); }); return c; };
   const more = (x) => { const b = drop(h('sav-button', { icon: 'more-vertical', label: t('more'), appearance: 'ghost', variant: 'neutral', square: true, size: 'sm' }), () => menuOf(x), { placement: 'bottom-end', label: x.name }); b.addEventListener('click', (e) => e.stopPropagation()); return b; };
@@ -586,7 +382,7 @@ export async function vaultHome({ page, hbody, head, body, main, newSlot, folder
     return h('div.crumbwrap', bc, h('sav-badge.lvl.venc', { variant: 'success', appearance: 'soft', pill: true, title: t('vault_enc_t') }, icon('lock'), t('vault_enc_badge')));
   }
   function draw() {
-    if (!alive || !K) return;
+    if (!alive || !V.K) return;
     const list = items();
     setCommands(list);
     if (sel.size) {
@@ -595,7 +391,7 @@ export async function vaultHome({ page, hbody, head, body, main, newSlot, folder
         iconBtn('download', t('download'), () => (chosen.length === 1 && chosen[0].kind === 'file' ? download(chosen[0]) : downloadZip(chosen, (pathOf(folder).pop()?.name || t('vault')) + '.zip'))),
         iconBtn('folder-input', t('move'), () => moveDialog([...sel])), iconBtn('trash-2', t('delete_forever'), () => destroy([...sel]))));
     } else {
-      const until = rememberUntil ? new Date(rememberUntil).toLocaleTimeString(getLang(), { hour: '2-digit', minute: '2-digit' }) : '';
+      const until = V.rememberUntil ? new Date(V.rememberUntil).toLocaleTimeString(getLang(), { hour: '2-digit', minute: '2-digit' }) : '';
       put(head, title(), h('span.grow'), until ? h('sav-badge.vuntil', { variant: 'neutral', appearance: 'soft', pill: true, title: t('vault_until_t') }, icon('clock'), t('vault_until', { time: until })) : null, dropSort(), segmented(t('view'), view(), [['grid', 'grid', t('v_grid')], ['list', 'list', t('v_list')]], (v) => { setPrefs({ view: v }).catch(() => {}); draw(); }),
         iconBtn('lock', t('vault_lock'), () => { lock(); toast(t('vault_locked_now'), 'neutral'); }), dropBtn('settings', t('vault_settings'), settingsItems, { caret: false, placement: 'bottom-end' }));
     }
@@ -650,12 +446,12 @@ export async function vaultHome({ page, hbody, head, body, main, newSlot, folder
   });
   async function newFolder(parent = folder) {
     const name = await nameDialog(t('new_folder'), t('untitled_folder'), t('create'));
-    if (!name || !K) return;
+    if (!name || !V.K) return;
     try { const r = await vapi('vault.folder', { parent, meta: await seal({ n: name }) }); nodes.set(r.item.id, await plain(r.item)); draw(); } catch (e) { fail(e); }
   }
   async function rename(x) {
     const name = await renameDialog(t('rename'), x.name, { file: x.kind === 'file', max: 255, clean: (v) => v.replace(/[\\/\x00-\x1f]/g, '_') });
-    if (!name || name === x.name || !K) return;
+    if (!name || name === x.name || !V.K) return;
     const m = x.kind === 'file' ? { n: name, t: x.mime, s: x.size, b: x.seg, k: x.key, m: x.modified } : { n: name };
     try { await vapi('vault.rename', { id: x.id, meta: await seal(m) }); x.name = name; x.updated = new Date().toISOString(); draw(); } catch (e) { fail(e); }
   }
@@ -691,7 +487,7 @@ export async function vaultHome({ page, hbody, head, body, main, newSlot, folder
   /** Files (and the folders of their paths, made again in the Vault) go through the panel of the uploads of the drive. */
   async function uploadList(list, parent) {
     list = list.filter((x) => !/(^|\/)(__MACOSX|\.Spotlight-V100|\.Trashes|\.fseventsd)(\/|$)/.test(x.path || ''));
-    if (!list.length || !K) return;
+    if (!list.length || !V.K) return;
     try {
       const ids = { '': parent || null };
       for (const p of [...new Set(list.map((x) => x.path))].filter(Boolean).sort()) {
@@ -713,7 +509,7 @@ export async function vaultHome({ page, hbody, head, body, main, newSlot, folder
   }
   let redrawSoon = 0;
   function arrived(q) {
-    if (!K || !q.item) return;
+    if (!V.K || !q.item) return;
     nodes.set(q.item.id, { id: q.item.id, kind: 'file', parent: q.item.parent || null, name: q.item.name, mime: q.item.mime, size: q.item.size, csize: q.item.csize, seg: q.item.seg, key: q.item.key, modified: q.item.modified, created: q.item.created, updated: q.item.updated });
     if (!alive) return;
     clearTimeout(redrawSoon);
@@ -722,21 +518,21 @@ export async function vaultHome({ page, hbody, head, body, main, newSlot, folder
 
   // ---------------------------------------------------------------- the page: files dropped in, keys, the right button
 
-  const onDragOver = (e) => { if (dragging || !K || !e.dataTransfer.types.includes('Files')) return; e.preventDefault(); main.classList.add('dropping'); };
+  const onDragOver = (e) => { if (dragging || !V.K || !e.dataTransfer.types.includes('Files')) return; e.preventDefault(); main.classList.add('dropping'); };
   const onDragLeave = (e) => { if (!hbody.contains(e.relatedTarget)) main.classList.remove('dropping'); };
-  const onDrop = async (e) => { main.classList.remove('dropping'); if (dragging || !K || !e.dataTransfer.types.includes('Files')) return; e.preventDefault(); const c = e.target.closest?.('[data-id]'), x = c && nodes.get(c.dataset.id); uploadList(await walkDrop(e.dataTransfer), x?.kind === 'folder' ? x.id : folder); };
+  const onDrop = async (e) => { main.classList.remove('dropping'); if (dragging || !V.K || !e.dataTransfer.types.includes('Files')) return; e.preventDefault(); const c = e.target.closest?.('[data-id]'), x = c && nodes.get(c.dataset.id); uploadList(await walkDrop(e.dataTransfer), x?.kind === 'folder' ? x.id : folder); };
   hbody.addEventListener('dragover', onDragOver);
   hbody.addEventListener('dragleave', onDragLeave);
   hbody.addEventListener('drop', onDrop);
   const onKey = (e) => {
-    if (!K || e.target.closest?.('sav-input, input, textarea, sav-dialog, sav-password')) return;
+    if (!V.K || e.target.closest?.('sav-input, input, textarea, sav-dialog, sav-password')) return;
     if ((e.key === 'Delete' || e.key === 'Backspace') && sel.size) { e.preventDefault(); destroy([...sel]); }
     else if (e.key === 'Escape' && sel.size) { sel.clear(); draw(); }
     else if ((e.ctrlKey || e.metaKey) && e.key === 'a') { e.preventDefault(); items().forEach((x) => sel.add(x.id)); draw(); }
   };
   addEventListener('keydown', onKey);
   const onMenu = (e) => {
-    if (!K || e.target.closest('sav-dialog, sav-popover, sav-dropdown, .ctxm, sav-input, sav-password') || !main.contains(e.target)) return;
+    if (!V.K || e.target.closest('sav-dialog, sav-popover, sav-dropdown, .ctxm, sav-input, sav-password') || !main.contains(e.target)) return;
     e.preventDefault();
     const it = e.target.closest('[data-id]'), x = it && nodes.get(it.dataset.id);
     if (x) return ctxAt(e.clientX, e.clientY, menuOf(x), { label: x.name });
@@ -749,7 +545,7 @@ export async function vaultHome({ page, hbody, head, body, main, newSlot, folder
   try {
     st = await vapi('vault.state');
     showSpace(st.used, st.quota, st.parts);
-    if (K) await loadAll();
+    if (V.K) await loadAll();
   } catch (e) {
     put(body, empty('cloud-off', errText(e), '', btn(t('retry'), { onclick: () => go('#/vault') })));
     return () => { alive = false; onLock.delete(redraw); };
@@ -759,7 +555,8 @@ export async function vaultHome({ page, hbody, head, body, main, newSlot, folder
   return () => {
     alive = false;
     onLock.delete(redraw);
-    if (!rememberUntil) lock(); // the PIN is asked every time the Vault is opened again, unless it was remembered
+    // the PIN is asked every time the Vault is opened again, unless it was remembered; going into one of its folders keeps it open
+    setTimeout(() => { if (V.K && !V.rememberUntil && !location.hash.startsWith('#/vault')) lock(); }, 0);
     clearTimeout(redrawSoon);
     hbody.removeEventListener('dragover', onDragOver);
     hbody.removeEventListener('dragleave', onDragLeave);
