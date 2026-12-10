@@ -41,6 +41,8 @@ export function facts(it, o = {}) {
     out.push({ ic: 'users', label: t('people'), node: h('div.ifaces', it.faces.map((f) => h('button.iface', { type: 'button', title: f.name || (f.me ? t('me') : t('add_name')), onclick: () => o.onFace?.(f) },
       h('img', { src: faceUrl(f.id), alt: '', loading: 'lazy' }), h('span', f.name || (f.me ? t('me') : t('add_name')))))) });
   }
+  // the kinds of the photo (Kinds), each opening its photos
+  if (it.cats?.length) out.push({ ic: 'shapes', label: t('info_kinds'), node: h('div.ichips', it.cats.map((k) => h('a.ichip', { href: '#/cat/' + k, onclick: () => o.close?.() }, t('cat_' + k)))) });
   if (it.albums?.length) out.push({ ic: 'album', label: t('in_albums'), node: h('div.ichips', it.albums.map((a) => h('a.ichip', { href: '#/album/' + a.id, onclick: () => o.close?.() }, a.name))) });
   if (it.addedBy != null) out.push({ ic: 'image-plus', label: t('added_by'), main: it.addedBy || t('added_anon'), sub: t('added_link') });
   out.push({ ic: 'hard-drive', label: t('info_folder'), main: it.path?.length ? it.path.map((p) => p.name).join(' › ') : t('my_drive'), node: h('a', { href: driveUrl(it.folder ? '#/f/' + it.folder : '#/') }, t('show_in_drive')) });

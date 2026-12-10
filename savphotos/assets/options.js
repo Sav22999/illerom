@@ -2,7 +2,7 @@
  * The settings of SavPhotos, arranged as those of SavDrive (tabs on the side, rows in a card): which photos, the grid,
  * the look, the account (the one of SavDrive) and the data.
  */
-import { btn, confirm, fail, h, mobile, put, select, toast, toggle } from './ui.js';
+import { btn, confirm, dialog, errText, fail, h, mobile, put, select, toast, toggle } from './ui.js';
 import { TYPE_KEYS } from './grid.js';
 import { FMTS, fmtName } from './library.js';
 import { getLang, setLang, t } from './i18n.js';
@@ -88,19 +88,45 @@ export function settingsScreen(root, want = '') {
     } }));
     arescan.classList.add('osub');
     arescan.hidden = p.animals === false;
+    // the kinds of photo: on unless turned off; the kinds seen go away when it is turned off
+    const cats = sw(t('s_cats'), p.cats !== false, async (on) => {
+      if (!on) {
+        if (!(await confirm(t('cats_off_q'), t('cats_off_qt'), t('turn_off')))) { cats.checked = true; return; }
+        await api('photos.cats.reset', {}).catch(fail);
+      }
+      await save({ cats: on });
+      crescan.hidden = !on;
+      if (on) import('./cats.js').then((m) => m.kickCats(true)).catch(() => {});
+    });
+    const crescan = row(t('s_crescan'), t('s_crescan_t'), btn(t('s_rescan_btn'), { size: 'sm', appearance: 'outline', icon: 'shapes', onclick: async () => {
+      if (!(await confirm(t('crescan_q'), t('crescan_qt'), t('s_rescan_btn'), false))) return;
+      const r = await api('photos.cats.rescan', {}).catch(fail);
+      if (!r) return;
+      toast(t('crescan_started', { n: (r.photos || 0).toLocaleString(getLang()) }), 'success', { duration: 7000 });
+      import('./cats.js').then((m) => m.kickCats(true)).catch(() => {});
+    } }));
+    crescan.classList.add('osub');
+    crescan.hidden = p.cats === false;
     // where the memories are: also on top of Photos, or only in their own page (Memories in the menu)
+    // what is not shown again among the memories: a list, each shown again with a tap
+    const memHidden = row(t('s_mem_hidden'), t('s_mem_hidden_t'), btn(t('s_mem_hidden_btn'), { size: 'sm', appearance: 'outline', icon: 'eye', onclick: () => hiddenMemories() }));
+    memHidden.classList.add('osub');
+    memHidden.hidden = p.memories === false;
     const memHome = row(t('s_mem_home'), t('s_mem_home_t'), sw(t('s_mem_home'), p.memoriesHome !== false, (on) => save({ memoriesHome: on })));
     memHome.classList.add('osub');
     memHome.hidden = p.memories === false;
     return section(t('s_smart'), t('s_smart_t'),
-      row(t('s_memories'), t('s_memories_t'), sw(t('s_memories'), p.memories !== false, (on) => { memHome.hidden = !on; save({ memories: on }); import('./memories.js').then((m) => m.forgetMemories()).catch(() => {}); })),
+      row(t('s_memories'), t('s_memories_t'), sw(t('s_memories'), p.memories !== false, (on) => { memHome.hidden = !on; memHidden.hidden = !on; save({ memories: on }); import('./memories.js').then((m) => m.forgetMemories()).catch(() => {}); })),
       memHome,
+      memHidden,
       row(t('s_dupes'), t('s_dupes_t'), sw(t('s_dupes'), p.dupes !== false, (on) => save({ dupes: on }))),
       ignored,
       row(t('s_faces'), t('s_faces_t'), faces),
       rescan,
       row(t('s_animals'), t('s_animals_t'), animals),
       arescan,
+      row(t('s_cats'), t('s_cats_t'), cats),
+      crescan,
       row(t('s_face_contacts'), t('s_face_contacts_t'), sw(t('s_face_contacts'), p.faceContacts !== false, (on) => save({ faceContacts: on }))));
   };
 
@@ -129,3 +155,29 @@ export function settingsScreen(root, want = '') {
     h('main.smain', h('div.shd', btn(t('back_photos'), { icon: 'arrow-left', appearance: 'ghost', onclick: () => go('#/') }), h('h1', t('settings'))), tabs), credit()));
   document.title = t('settings') + ' – SavPhotos';
 }
+
+/** The memories not shown again: each one (a memory, a person, a place) shown again with a tap. */
+async function hiddenMemories() {
+  const list = h('div.mhlist');
+  const label = (x) => (x.what === 'person' ? t('mem_hid_person', { name: x.name || t('add_name') }) : x.what === 'place' ? t('mem_hid_place', { place: x.value }) : t('mem_hid_one', { what: memKeyText(x.value) }));
+  async function draw() {
+    let r;
+    try { r = await api('photos.memories.hidden'); } catch (e) { put(list, h('p.muted', errText(e))); return; }
+    if (!r.hidden.length) { put(list, h('p.muted', t('mem_hid_none'))); return; }
+    put(list, r.hidden.map((x) => h('div.mhrow', h('span', label(x)), btn(t('mem_show_again'), { size: 'sm', appearance: 'outline', icon: 'eye', onclick: async () => {
+      await api('photos.memories.hide', { what: x.what, value: x.value, on: false }).catch(fail);
+      import('./memories.js').then((m) => m.forgetMemories()).catch(() => {});
+      draw();
+    } }))));
+  }
+  dialog({ title: t('s_mem_hidden'), width: '30rem', body: list, actions: [{ label: t('close') }] });
+  draw();
+}
+/** A memory hidden on its own, in words: its day, its trip, the person or people of it */
+function memKeyText(k) {
+  const [kind, rest] = [k.slice(0, k.indexOf(':')), k.slice(k.indexOf(':') + 1)];
+  if (kind === 'day') return new Date(rest + 'T12:00:00').toLocaleDateString(getLang(), { day: 'numeric', month: 'long', year: 'numeric' });
+  if (kind === 'trip') { const [, place, ym] = rest.split('|'); return `${place} · ${ym}`; }
+  return t(kind === 'group' ? 'mem_together' : 'mem_people');
+}
+

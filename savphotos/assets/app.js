@@ -39,6 +39,8 @@ async function boot() {
   if (S.photos?.allowed) setTimeout(() => import('./faces.js').then((m) => m.kickFaces()).catch(() => {}), 5000);
   // the animals after the faces have started (the same TensorFlow.js, the GPU shared)
   if (S.photos?.allowed) setTimeout(() => import('./animals.js').then((m) => m.kickAnimals()).catch(() => {}), 9000);
+  // the kinds of photo after them (the same TensorFlow.js)
+  if (S.photos?.allowed) setTimeout(() => import('./cats.js').then((m) => m.kickCats()).catch(() => {}), 15000);
   if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => {});
 }
 
@@ -70,6 +72,9 @@ async function route() {
     else if (a === 'person' && b) x = await library(root, 'person', b);
     else if (a === 'animals') { const { animalsPage } = await import('./animals.js'); x = await animalsPage(root); }
     else if (a === 'animal' && b) x = await library(root, 'animal', b);
+    else if (a === 'cats') { const { catsPage } = await import('./cats.js'); x = await catsPage(root); }
+    else if (a === 'cat' && b) x = await library(root, 'cat', b);
+    else if (a === 'together' && b) x = await library(root, 'together', b);
     else if (a === 'places') { const { placesPage } = await import('./places.js'); x = await placesPage(root, b); }
     else if (a === 'place' && b) x = await library(root, 'place', location.hash.slice('#/place/'.length));
     else if (a === 'area' && b) x = await library(root, 'area', b);

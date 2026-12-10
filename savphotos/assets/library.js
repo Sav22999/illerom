@@ -13,10 +13,10 @@ import { allDetails, detailsRows, placeName, selectionRows } from './details.js'
 import { openViewer } from './viewer.js';
 import { addToAlbum, again, albumMenu, didAdd, shareAlbum } from './albums.js';
 import { did, historyDialog, HISTORY_ICON, undoText } from '../../assets/savoffice/undo.js';
-import { memTitle, memoriesStrip } from './memories.js';
+import { memTitle, memoriesStrip, togetherName } from './memories.js';
 
 const TITLES = { all: 'photos', fav: 'favorites', video: 'videos', area: 'area_photos' };
-const PLACE = { animal: 'animals', memory: 'memories', all: 'photos', fav: 'favorites', video: 'videos', album: 'albums', pick: 'albums', search: '', person: 'people', place: 'locations', area: 'locations' };
+const PLACE = { together: 'memories', cat: 'cats', animal: 'animals', memory: 'memories', all: 'photos', fav: 'favorites', video: 'videos', album: 'albums', pick: 'albums', search: '', person: 'people', place: 'locations', area: 'locations' };
 /** The kinds of file that can be left out of the photos (the filter; kept with the settings) */
 export const FMTS = ['jpeg', 'png', 'gif', 'heic', 'webp', 'raw', 'video', 'other'];
 export const fmtName = (k) => ({ video: t('t_video'), other: t('t_other'), pair: 'JPEG+RAW' }[k] || k.toUpperCase());
@@ -32,6 +32,13 @@ export async function library(root, mode, arg) {
     if (!album) throw notFound();
   }
   if (mode === 'person') { person = (await api('photos.person', undefined, { id: arg })).person; if (!person) throw notFound(); }
+  // people together (a memory): their names, you first
+  let together = null;
+  if (mode === 'together') {
+    const ids = String(arg || '').split(','), all = (await api('photos.people')).people;
+    together = ids.map((id) => all.find((p) => p.id === id)).filter(Boolean).sort((a, b) => b.me - a.me);
+    if (together.length !== ids.length) throw notFound();
+  }
   // a place: "IT" (a country) or "IT/Rome" (a town of it)
   const [pcc, ...prest] = mode === 'place' ? String(arg || '').split('/') : [];
   const where = mode === 'place' ? { cc: pcc, place: decodeURIComponent(prest.join('/')) } : null;
@@ -42,7 +49,7 @@ export async function library(root, mode, arg) {
   // the order and the filter chosen (kept with the preferences): newest, oldest, by name, the largest; all, photos, videos, favourites
   let sort = ['old', 'name', 'size'].includes(prefs().sort) ? prefs().sort : 'new', kind = ['photo', 'video'].includes(prefs().kind) ? prefs().kind : 'all', onlyFav = !!prefs().onlyFav;
   const base = () => (mode === 'fav' ? { fav: 1 } : mode === 'video' ? { video: 1 } : mode === 'album' ? { album: arg } : mode === 'person' ? { person: person.id }
-    : mode === 'place' ? { cc: where.cc, ...(where.place ? { place: where.place } : {}) } : mem ? { from: mem.from, to: mem.to, ...(mem.place ? { place: mem.place } : {}) } : mode === 'area' ? { bbox: arg } : mode === 'animal' ? { animal: arg } : q ? { q } : {});
+    : mode === 'place' ? { cc: where.cc, ...(where.place ? { place: where.place } : {}) } : mem ? { from: mem.from, to: mem.to, ...(mem.place ? { place: mem.place } : {}) } : mode === 'area' ? { bbox: arg } : mode === 'animal' ? { animal: arg } : mode === 'cat' ? { cat: arg } : mode === 'together' ? { people: arg } : q ? { q } : {});
   const query = () => ({ ...base(), ...(sort !== 'new' ? { sort } : {}), ...(kind !== 'all' && mode !== 'video' ? { kind } : {}), ...(onlyFav && mode !== 'fav' ? { fav: 1 } : {}) });
   const sel = new Set();
   let size = prefs().size || 'm', next = null, before = '', summary = null, gone = false, scanning = false;
@@ -111,14 +118,14 @@ export async function library(root, mode, arg) {
       : mode === 'fav' ? empty('star', t('no_favs'), t('no_favs_t'))
         : mode === 'video' ? empty('film', t('no_videos'), t('no_videos_t'))
           : mode === 'album' ? empty('album', t('album_empty'), t('album_empty_t'), primary(t('add_photos'), { icon: 'image-plus', href: '#/pick/' + album.id }))
-            : mode === 'person' || mode === 'place' || mode === 'area' || mode === 'animal' ? empty(mode === 'person' ? 'smile' : mode === 'animal' ? 'paw-print' : 'map-pin', t('nothing_here'), t('nothing_here_t'))
+            : mode === 'person' || mode === 'place' || mode === 'area' || mode === 'animal' || mode === 'cat' || mode === 'together' ? empty(mode === 'person' ? 'smile' : mode === 'together' ? 'users' : mode === 'animal' ? 'paw-print' : mode === 'cat' ? 'shapes' : 'map-pin', t('nothing_here'), t('nothing_here_t'))
             : before ? empty('calendar', t('no_before'), '', btn(t('back_today'), { onclick: () => { before = ''; reload(); } }))
               : empty('images', t('no_photos'), t('no_photos_t'), h('div.prow.wrap.cen', primary(t('upload'), { icon: 'upload', onclick: up }), btn(t('open_drive'), { icon: 'hard-drive', href: '../savdrive/' })));
     put(grid.el, h('div.dempty', e));
   }
 
   // ---------------------------------------------------------------- the header: the title and the tools, or what is chosen
-  const title = () => (album ? album.name : person ? person.name || (person.me ? t('me') : t('add_name')) : where ? where.place || countryName(where.cc) : mode === 'search' ? t('results_for', { q }) : mode === 'animal' ? t('an_' + arg) : t(TITLES[mode] || 'photos'));
+  const title = () => (album ? album.name : person ? person.name || (person.me ? t('me') : t('add_name')) : where ? where.place || countryName(where.cc) : mode === 'search' ? t('results_for', { q }) : mode === 'animal' ? t('an_' + arg) : mode === 'cat' ? t('cat_' + arg) : together ? togetherName(together) : t(TITLES[mode] || 'photos'));
   const chosen = () => grid.items.filter((x) => sel.has(x.id));
   function drawHead() {
     document.title = title() + ' – SavPhotos';
@@ -164,6 +171,8 @@ export async function library(root, mode, arg) {
         : where ? crumbs(t('locations'), [[t('locations'), '#/places'], [countryName(where.cc), where.place ? '#/place/' + where.cc : null], where.place ? [where.place] : null].filter(Boolean))
           : mode === 'area' ? crumbs(t('locations'), [[t('locations'), '#/places'], [t('area_photos')]])
           : mode === 'animal' ? crumbs(t('animals'), [[t('animals'), '#/animals'], [t('an_' + arg)]])
+          : mode === 'cat' ? crumbs(t('cats'), [[t('cats'), '#/cats'], [t('cat_' + arg)]])
+          : together ? crumbs(t('memories'), [[t('memories'), '#/memories'], [togetherName(together)]])
             : mem ? crumbs(t('memories'), [[t('memories'), '#/memories'], [memTitle(mem.from, mem.to, mem.place)]])
             : h('h1', title());
     put(head, heading, count ? h('small.dcount', count) : null, h('span.grow'),
@@ -350,9 +359,12 @@ export async function library(root, mode, arg) {
   const personItems = () => (personMod ? personMod.personMenu(person, personChanged) : []);
 
   // ---------------------------------------------------------------- the viewer
+  let facesDirty = false;
   function view(i) {
     openViewer({
-      items: grid.items, index: i,
+      items: grid.items, index: i, person: mode === 'person' && person ? person.id : null,
+      // names changed from the tags: the page is read again once the viewer is closed
+      onclose: () => { if (facesDirty) { facesDirty = false; again(); } },
       more: async () => {
         if (!next) return false;
         const r = await api('photos.list', undefined, { ...query(), cursor: next });
@@ -366,6 +378,8 @@ export async function library(root, mode, arg) {
         remove: mode === 'album' ? async (x) => { await removeFromAlbum([x]); return true; } : null,
         cover: mode === 'album' ? (x) => setCover(x) : null,
         face: async (f) => { const { nameDialog } = await import('./people.js'); const p = await nameDialog({ face: f }); if (p) infoMemo.clear(); return p; },
+        // a name changed from a tag on a face: what is remembered of the photos is read again, the page when it is a person's
+        faceChanged: () => { infoMemo.clear(); facesDirty = true; },
       },
     });
   }

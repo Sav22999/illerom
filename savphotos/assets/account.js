@@ -56,7 +56,7 @@ export function userMenu() {
 export const showShortcuts = () => shortcutsDialog();
 export function shortcutsDialog() {
   const row = ([keys, label]) => h('div.orow', h('div.orow-t', h('b', label)), h('div.orow-c', { style: 'gap:.3rem' }, keys.map((k) => h('sav-kbd', K(k)))));
-  dialog({ title: t('shortcuts'), width: '28rem', body: [h('sav-card.ocard', { appearance: 'outlined' }, h('div.orows', [[['Mod+A'], t('select_all')], [['Delete'], t('k_del')], [['Esc'], t('k_none')], [['←', '→'], t('k_browse')], [['Alt+Shift+I'], t('k_info')], [['Alt+Shift+F'], t('k_fav')], [['Mod+?'], t('shortcuts')], [['Mod+J'], t('actions_search')]].map(row)))], actions: [{ label: t('close') }] });
+  dialog({ title: t('shortcuts'), width: '28rem', body: [h('sav-card.ocard', { appearance: 'outlined' }, h('div.orows', [[['Mod+A'], t('select_all')], [['Delete'], t('k_del')], [['Esc'], t('k_none')], [['←', '→'], t('k_browse')], [['Alt+Shift+I'], t('k_info')], [['Alt+Shift+F'], t('k_fav')], [['Alt+Shift+N'], t('k_tags')], [['Mod+?'], t('shortcuts')], [['Mod+J'], t('actions_search')]].map(row)))], actions: [{ label: t('close') }] });
 }
 // ⌘? / Ctrl+? opens them on every page of the app, also while writing (as ⌘J), never over a dialog
 addEventListener('keydown', (e) => {
@@ -104,7 +104,7 @@ export function commands(...groups) {
 // ------------------------------------------------------------------ the frame: header with the search, side menu (as in SavDrive)
 
 // the people only with face recognition on, the copies only with their search on (both on unless turned off in the settings)
-const places = () => [['photos', 'images', '#/'], prefs().faces !== false ? ['people', 'smile', '#/people'] : null, ['locations', 'map', '#/places'], ['albums', 'album', '#/albums'], prefs().animals !== false ? ['animals', 'paw-print', '#/animals'] : null,
+const places = () => [['photos', 'images', '#/'], prefs().faces !== false ? ['people', 'smile', '#/people'] : null, ['locations', 'map', '#/places'], ['albums', 'album', '#/albums'], prefs().animals !== false ? ['animals', 'paw-print', '#/animals'] : null, prefs().cats !== false ? ['cats', 'shapes', '#/cats'] : null,
   prefs().memories !== false ? ['memories', 'heart', '#/memories'] : null, ['favorites', 'star', '#/favorites'], ['videos', 'film', '#/videos'], prefs().dupes !== false ? ['duplicates', 'copy', '#/duplicates'] : null].filter(Boolean);
 
 /** The space of SavOffice (the one of SavDrive), drawn as in SavDrive: photos count in it like every file. */

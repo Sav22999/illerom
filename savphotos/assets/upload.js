@@ -106,6 +106,7 @@ async function run(j) {
     if (n.done) {
       import('./faces.js').then((m) => m.kickFaces()).catch(() => {});
       import('./animals.js').then((m) => m.kickAnimals()).catch(() => {});
+      import('./cats.js').then((m) => m.kickCats()).catch(() => {});
       setTimeout(() => import('./dupes.js').then((m) => m.dupesAfterUpload()).catch(() => {}), 1500);
     }
   }

@@ -8,6 +8,7 @@
  *   {left}; at the end {left: 0, done: true}.
  */
 import { api, fileUrl, previewUrl, request, thumbBg, whenQuiet } from './store.js';
+import { canDecode, decodePicture } from '../../assets/savoffice/decode.js';
 import { prefs } from './account.js';
 
 const MODELS = new URL('../vendor/face-api/model/', import.meta.url).href;
@@ -50,8 +51,9 @@ const b64 = (bytes) => { let s = ''; for (let i = 0; i < bytes.length; i += 0x80
 const idle = () => new Promise((r) => (window.requestIdleCallback ? requestIdleCallback(() => r(), { timeout: 1500 }) : setTimeout(r, 60)));
 
 export async function picture(x) {
-  const get = async (url) => { const r = await request(url, { credentials: 'same-origin', cache: 'no-store' }, { bg: true }); if (!r.ok) throw Object.assign(new Error('fetch'), { status: r.status }); return createImageBitmap(await r.blob()); };
-  // the photo itself (the JPEG inside a RAW); what the browser cannot read (HEIC outside Safari): its small picture.
+  // HEIC and TIFF the browser cannot read: decoded here (assets/savoffice), at the size looked at
+  const get = async (url) => { const r = await request(url, { credentials: 'same-origin', cache: 'no-store' }, { bg: true }); if (!r.ok) throw Object.assign(new Error('fetch'), { status: r.status }); const blob = await r.blob(); try { return await createImageBitmap(blob); } catch (e) { if (x.raw || !canDecode(x.mime, x.name)) throw e; const p = await decodePicture(blob, x.mime, x.name, MAX_SIDE); return p.canvas || p.bitmap; } ; };
+  // the photo itself (the JPEG inside a RAW); what cannot be read even so: its small picture.
   // A photo that is not there (404, 410) has no small picture either: not asked
   try { return await get(x.raw ? previewUrl(x.id) : fileUrl(x.id, true)); } catch (e) { if (e.status >= 400 && e.status < 500) throw e; return createImageBitmap(await thumbBg(x)); }
 }
@@ -66,6 +68,11 @@ async function look(x) {
   c.getContext('2d').drawImage(bmp, 0, 0, W, H);
   bmp.close?.();
   let found = await m.detectAllFaces(c, new m.SsdMobilenetv1Options({ minConfidence: NEAR_MIN, maxResults: 40 })).withFaceLandmarks().withFaceDescriptors();
+  // the search sees the photo at 512 px: in a group photo each face is then small and many are missed. The photo is looked
+  // at again in overlapping parts (each seen larger); a face cut by the edge of a part is left to the part next to it
+  found = found.concat(await tiles(m, c));
+  found.sort((p, q) => q.detection.score - p.detection.score);
+  found = found.filter((f, i) => !found.slice(0, i).some((g) => iou(f.detection.box, g.detection.box) > 0.45));
   // a face found with less certainty counts only right next to a sure one, of about its size and height: a second head
   // close to the first (cheek to cheek, turned, partly hidden), which alone would be missed
   const sure = found.filter((f) => f.detection.score >= SURE_MIN).map((f) => f.detection.box);
@@ -93,6 +100,71 @@ async function look(x) {
     g.drawImage(c, sx, sy, side, side, 0, 0, CROP, CROP);
     return { b: [b.x / W, b.y / H, b.width / W, b.height / H], s: Math.round(f.detection.score * 1000) / 1000, d: b64(new Uint8Array(Float32Array.from(f.descriptor).buffer)), c: crop.toDataURL('image/jpeg', 0.85).split(',')[1] };
   });
+}
+
+/** The faces in overlapping parts of the photo (2 or 4, by its shape), in the photo's place; none for a small photo */
+async function tiles(m, c) {
+  const W = c.width, H = c.height;
+  if (Math.max(W, H) < 900) return [];
+  const cols = W >= 900 ? 2 : 1, rows = H >= 900 && H > 0.7 * W ? 2 : 1;
+  if (cols * rows < 2) return [];
+  const tw = W / cols * 1.3, th = H / rows * 1.3, out = [];
+  for (let r = 0; r < rows; r++) for (let q = 0; q < cols; q++) {
+    const x0 = Math.max(0, Math.min(W - tw, q * W / cols - (tw - W / cols) / 2)), y0 = Math.max(0, Math.min(H - th, r * H / rows - (th - H / rows) / 2));
+    const w = Math.min(tw, W), hh = Math.min(th, H);
+    const sub = Object.assign(document.createElement('canvas'), { width: Math.round(w), height: Math.round(hh) });
+    sub.getContext('2d').drawImage(c, x0, y0, w, hh, 0, 0, sub.width, sub.height);
+    const all = await m.detectAllFaces(sub, new m.SsdMobilenetv1Options({ minConfidence: NEAR_MIN, maxResults: 30 })).withFaceLandmarks().withFaceDescriptors();
+    for (const f of all) {
+      const b = f.detection.box, e = 3;
+      // touching an inner edge of the part: only a piece of a face (the next part has it whole)
+      if ((b.x < e && x0 > 0) || (b.y < e && y0 > 0) || (b.x + b.width > sub.width - e && x0 + w < W) || (b.y + b.height > sub.height - e && y0 + hh < H)) continue;
+      out.push({ detection: { box: { x: x0 + b.x, y: y0 + b.y, width: b.width, height: b.height }, score: f.detection.score }, descriptor: f.descriptor });
+    }
+    await idle();
+  }
+  return out;
+}
+
+/**
+ * A face marked by hand on a photo (box: [x, y, w, h], 0..1): looked for closely inside the box (and its box made exact);
+ * when the search still sees no face there, what the box holds is read as a face as it is. {b, s, d, c} as found faces
+ */
+export async function readFace(x, box) {
+  const m = await load();
+  const bmp = await picture(x);
+  const k = Math.min(1, MAX_SIDE / Math.max(bmp.width, bmp.height)), W = Math.round(bmp.width * k), H = Math.round(bmp.height * k);
+  const c = Object.assign(document.createElement('canvas'), { width: W, height: H });
+  c.getContext('2d').drawImage(bmp, 0, 0, W, H);
+  bmp.close?.();
+  const b = { x: box[0] * W, y: box[1] * H, width: Math.max(8, box[2] * W), height: Math.max(8, box[3] * H) };
+  const side = Math.max(b.width, b.height), pad = side * 0.35;
+  const x0 = Math.max(0, b.x - pad), y0 = Math.max(0, b.y - pad), x1 = Math.min(W, b.x + b.width + pad), y1 = Math.min(H, b.y + b.height + pad);
+  const kk = Math.max(1, 400 / Math.max(x1 - x0, y1 - y0)), sub = Object.assign(document.createElement('canvas'), { width: Math.round((x1 - x0) * kk), height: Math.round((y1 - y0) * kk) });
+  sub.getContext('2d').drawImage(c, x0, y0, x1 - x0, y1 - y0, 0, 0, sub.width, sub.height);
+  const all = await m.detectAllFaces(sub, new m.SsdMobilenetv1Options({ minConfidence: 0.15, maxResults: 6 })).withFaceLandmarks().withFaceDescriptors();
+  let best = null, bestIou = 0;
+  for (const f of all) {
+    const q = f.detection.box, fb = { x: x0 + q.x / kk, y: y0 + q.y / kk, width: q.width / kk, height: q.height / kk };
+    const cx = fb.x + fb.width / 2, cy = fb.y + fb.height / 2;
+    if (cx < b.x || cx > b.x + b.width || cy < b.y || cy > b.y + b.height) continue;
+    const v = iou(fb, b);
+    if (v > bestIou) { bestIou = v; best = { box: fb, score: f.detection.score, d: f.descriptor }; }
+  }
+  const crop = Object.assign(document.createElement('canvas'), { width: CROP, height: CROP }), g = crop.getContext('2d');
+  const fb = best?.box || b, s2 = Math.max(fb.width, fb.height) * 1.2, sx = fb.x + fb.width / 2 - s2 / 2, sy = fb.y + fb.height / 2 - s2 / 2;
+  g.fillStyle = '#777'; g.fillRect(0, 0, CROP, CROP);
+  g.drawImage(c, sx, sy, s2, s2, 0, 0, CROP, CROP);
+  let d = best?.d;
+  if (!d) {
+    // no face seen: the box itself, square, as the recognition reads a face (150 px)
+    const sq = Object.assign(document.createElement('canvas'), { width: 150, height: 150 }), q = sq.getContext('2d');
+    const s1 = Math.max(b.width, b.height);
+    q.fillStyle = '#777'; q.fillRect(0, 0, 150, 150);
+    q.drawImage(c, b.x + b.width / 2 - s1 / 2, b.y + b.height / 2 - s1 / 2, s1, s1, 0, 0, 150, 150);
+    d = await m.nets.faceRecognitionNet.computeFaceDescriptor(sq);
+  }
+  return { b: [fb.x / W, fb.y / H, fb.width / W, fb.height / H], s: best ? Math.round(best.score * 1000) / 1000 : 0, d: b64(new Uint8Array(Float32Array.from(d).buffer)), c: crop.toDataURL('image/jpeg', 0.85).split(',')[1] };
 }
 
 const iou = (a, b) => {

@@ -78,6 +78,40 @@ export async function syncContacts(people, force = false) {
   try { await api('photos.contacts.sync', { names: send, gone: [...gone] }); } catch { return null; }
   return out;
 }
+/**
+ * "This is me" the same in SavContacts and SavPhotos. When SavContacts has your card: the person linked to it becomes you
+ * here; with nobody linked to it yet, the person marked as you (without a contact) is linked to it and takes its name.
+ * At most every 10 s unless forced. people: all the people (photos.people). True when something changed here.
+ */
+let meAt = 0;
+export async function syncMe(people, force = false) {
+  if (!people?.length || (!force && Date.now() - meAt < 10000)) return false;
+  meAt = Date.now();
+  const c = await myContact();
+  if (!c) return false;
+  const linked = people.find((p) => p.contact === c.id), cur = people.find((p) => p.me);
+  try {
+    if (linked) { if (linked.me) return false; await api('photos.person.me', { id: linked.id, me: true }); return true; }
+    if (cur && !cur.contact) { await api('photos.person.save', { id: cur.id, name: c.name, contact: c.id }); return true; }
+  } catch { /* a name used by another person: left as it is */ }
+  return false;
+}
+/** The card of a contact marked (or no longer) as you in SavContacts, as "This is me" was set here; quietly, as it can */
+async function contactMe(id, on) {
+  try {
+    const c = (await con('con.contact', null, '&id=' + encodeURIComponent(id))).contact;
+    if (!c || !!c.me === on) return;
+    const { extra, created, updated, deleted, photo, ...rest } = c;
+    await con('con.contact.save', { ...rest, me: on });
+  } catch { /* SavContacts cannot be reached: SavPhotos alone */ }
+}
+/** This person is (or is no longer) you: here, and on the card of SavContacts it is linked to. The person as it is now. */
+export async function setMe(p, on) {
+  const x = (await api('photos.person.me', { id: p.id, me: on })).person || { ...p, me: on };
+  const contact = x.contact || p.contact;
+  if (contact) await contactMe(contact, on);
+  return x;
+}
 /** fn() when the contacts may have changed: saved in SavContacts in another tab (at once), or back to this tab. Returns how to stop. */
 export function onContactsChanged(fn) {
   const ch = 'BroadcastChannel' in self ? new BroadcastChannel('savoffice-contacts') : null;
@@ -201,13 +235,13 @@ export function nameDialog({ person = null, face = null, title = '' } = {}) {
     const markMe = async () => {
       const id = out?.id || cur?.id;
       if (!id || isMe.checked === !!(out ? out.me : cur?.me)) return;
-      out = (await api('photos.person.me', { id, me: isMe.checked })).person;
+      out = await setMe({ ...(out || cur), id }, isMe.checked);
     };
     const d = dialog({
       title: title || t(face ? 'who_is' : cur?.name ? 'rename_person' : 'add_name'), width: '28rem',
       body: h('div.nbody', face ? h('div.nface', h('img', { src: faceUrl(face.id), alt: '' })) : null, input, linked, list, pickBtn, picker, isMe, make, relBox, h('small.muted', t('name_private'))),
       actions: [
-        face && face.person ? { label: t('not_this_person'), run: async () => { out = (await api('photos.face.assign', { ids: [face.id], person: null })).person; } } : null,
+        face && face.person && !face.added ? { label: t('not_this_person'), run: async () => { out = (await api('photos.face.assign', { ids: [face.id], person: null })).person; } } : null,
         { label: t('cancel') },
         { label: t('save'), primary: true, run: async () => {
           const name = String(input.value || '').trim();
@@ -469,11 +503,29 @@ export function reviewDialog(p, done) {
   page();
 }
 
+/**
+ * The name of these people taken away (and their link to a contact of SavContacts): they stay, with all their faces and
+ * photos, among those without a name. With Undo (name and contact back). done(people after).
+ */
+export async function unnameMany(list, done) {
+  const named = list.filter((p) => p.name);
+  if (!named.length) return;
+  const was = named.map((p) => ({ id: p.id, name: p.name, contact: p.contact || null }));
+  const out = [];
+  for (const p of named) out.push((await api('photos.person.save', { id: p.id, name: '' })).person || { ...p, name: null, contact: null });
+  did(named.length === 1 ? t('unname_done', { name: was[0].name }) : t('unname_done_n', { n: named.length }), async () => {
+    for (const w of was) await api('photos.person.save', { id: w.id, name: w.name, contact: w.contact });
+    done(null);
+  }, { icon: 'tag-x' });
+  done(out);
+}
+
 /** The menu of a person (its ⋮ and its right click). done(p | null): changed (null: gone, merged into another). */
 export function personMenu(p, done) {
   return [
     ['pencil', t(p.name ? 'rename_person' : 'add_name'), async () => { const x = await nameDialog({ person: p }); if (x) done(x.merged ? null : x, x); }],
-    [p.me ? 'user-x' : 'user-check', t(p.me ? 'not_me' : 'this_is_me'), async () => { const x = (await api('photos.person.me', { id: p.id, me: !p.me })).person; done(x || { ...p, me: !p.me }); }],
+    p.name ? ['tag-x', t('unname'), () => unnameMany([p], (xs) => done(xs ? xs[0] : p))] : null,
+    [p.me ? 'user-x' : 'user-check', t(p.me ? 'not_me' : 'this_is_me'), async () => done(await setMe(p, !p.me))],
     p.contact ? ['contact', t('open_contact'), () => window.open('../savcontacts/#/c/' + p.contact, '_blank', 'noopener')] : null,
     ['merge', t('merge_with'), async () => { const x = await mergeDialog(p); if (x) done(null, x); }],
     p.merges ? ['split', t('um_menu'), () => unmergeDialog(p, done)] : null,
@@ -508,7 +560,11 @@ export async function peoplePage(root) {
     contactsAgain(false);
   }
   // the names of SavContacts (changed there): the people again when some changed
-  const contactsAgain = (force) => { if (data) syncContacts(data.people, force).then((ch) => { if (ch && !gone) load(); }); };
+  // and "This is me" as SavContacts has it
+  const contactsAgain = (force) => {
+    if (!data) return;
+    Promise.all([syncContacts(data.people, force), syncMe(data.people, force)]).then(([ch, me]) => { if ((ch || me) && !gone) load(); });
+  };
   const stopContacts = onContactsChanged(contactsAgain);
   const chosen = () => data.people.filter((p) => sel.has(p.id));
   /** the header: the title and its buttons, or what is chosen and what can be done with it */
@@ -535,6 +591,7 @@ export async function peoplePage(root) {
     if (list.length === 1) return [{ head: whoName(list[0]) }, ...personMenu(list[0], () => { sel.clear(); load(); }), '-', clear];
     return [{ head: t('n_people_chosen', { n: list.length }) },
       ['merge', t('merge_people_btn'), () => mergeMany(list)],
+      list.some((p) => p.name) ? ['tag-x', t('unname_many'), () => unnameMany(list, () => { sel.clear(); load(); })] : null,
       list.length <= 8 ? ['users', t('alike_many'), () => alikeMany(list)] : null,
       ['scan-face', t('recheck_many'), () => recheckMany(list)],
       ['paw-print', t('np_menu'), () => notPersonDialog(list, () => { sel.clear(); load(); })],

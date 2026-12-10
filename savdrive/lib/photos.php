@@ -40,7 +40,7 @@ declare(strict_types=1);
 
 require_once __DIR__ . '/exif.php';
 
-const PHOTOS_SCHEMA = 10;
+const PHOTOS_SCHEMA = 12;
 // the animals SavPhotos recognises (COCO-SSD, in the browser): their names in photo_meta.animals, and the words a search
 // finds them by (English and Italian; "animals", "pet" any of them)
 const ANIMAL_KINDS = ['dog', 'cat', 'bird', 'horse', 'sheep', 'cow', 'elephant', 'bear', 'zebra', 'giraffe'];
@@ -56,6 +56,20 @@ const ANIMAL_WORDS = [
     'zebra' => ['zebra', 'zebras', 'zebre'],
     'giraffe' => ['giraffe', 'giraffes', 'giraffa'],
     '*' => ['animal', 'animals', 'pet', 'pets', 'animale', 'animali'],
+];
+// the kinds of photo (the settings: "Kinds of photo"). people and animals come from what is found already (faces, animals);
+// the others from MobileNet in the browser (photo_meta.cats, cats.js)
+const CAT_SEEN = ['landscape', 'food', 'plants', 'city', 'vehicles', 'documents', 'screenshots'];
+const CAT_KINDS = ['people', 'animals', 'landscape', 'food', 'plants', 'city', 'vehicles', 'documents', 'screenshots'];
+const CAT_WORDS = [
+    'people' => ['people', 'person', 'persons', 'portrait', 'portraits', 'persone', 'persona', 'ritratto', 'ritratti', 'gente'],
+    'landscape' => ['landscape', 'landscapes', 'nature', 'mountain', 'mountains', 'sea', 'beach', 'lake', 'paesaggio', 'paesaggi', 'natura', 'montagna', 'montagne', 'mare', 'spiaggia', 'lago'],
+    'food' => ['food', 'meal', 'meals', 'dish', 'drink', 'drinks', 'cibo', 'cibi', 'piatto', 'piatti', 'pranzo', 'cena', 'bevande', 'pizza'],
+    'plants' => ['plant', 'plants', 'flower', 'flowers', 'mushroom', 'mushrooms', 'pianta', 'piante', 'fiore', 'fiori', 'fungo', 'funghi'],
+    'city' => ['city', 'cities', 'building', 'buildings', 'monument', 'monuments', 'street', 'città', 'citta', 'edificio', 'edifici', 'monumento', 'monumenti', 'strada', 'chiesa'],
+    'vehicles' => ['vehicle', 'vehicles', 'car', 'cars', 'boat', 'boats', 'plane', 'train', 'bike', 'veicolo', 'veicoli', 'auto', 'macchina', 'barca', 'barche', 'aereo', 'treno', 'bici', 'moto'],
+    'documents' => ['document', 'documents', 'receipt', 'receipts', 'paper', 'documento', 'documenti', 'scontrino', 'scontrini', 'ricevuta', 'foglio'],
+    'screenshots' => ['screenshot', 'screenshots', 'screen', 'schermata', 'schermate', 'screen shot'],
 ];
 const PHOTO_ADD_DIR = 'Added to albums'; // inside the folder of SavPhotos: a folder for each album whose link lets people add (photos.pub.add.*)
 const PHOTO_ADD_MAX = 4 * 1024 * 1024 * 1024; // the biggest file a visitor can add to an album (and always within the space of its owner)
@@ -309,6 +323,23 @@ function photos_schema_run(): void
         $cols = array_column(db()->query("SHOW COLUMNS FROM `{$p}photo_faces`")->fetchAll(), 'Field');
         if (!in_array('not_person', $cols, true)) db()->exec("ALTER TABLE `{$p}photo_faces` ADD COLUMN `not_person` INT UNSIGNED NULL");
     } catch (Throwable $e10) { error_log('SavPhotos schema 10: ' . $e10->getMessage()); }
+    // 11: the kinds of a photo seen in the browser (cats: CAT_SEEN) and the content looked at (cats_bkey)
+    try {
+        $cols = array_column(db()->query("SHOW COLUMNS FROM `{$p}photo_meta`")->fetchAll(), 'Field');
+        if (!in_array('cats', $cols, true)) db()->exec("ALTER TABLE `{$p}photo_meta` ADD COLUMN `cats` VARCHAR(120) NULL, ADD COLUMN `cats_bkey` CHAR(32) NULL");
+    } catch (Throwable $e11) { error_log('SavPhotos schema 11: ' . $e11->getMessage()); }
+    // 12: the memories not to show again: one memory (what: memory, value: its key), every memory with a person (person,
+    // its uid) or of a place (place, its name)
+    try {
+        db()->exec("CREATE TABLE IF NOT EXISTS `{$p}photo_memhide` (
+            `id` INT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY,
+            `user_id` INT UNSIGNED NOT NULL,
+            `what` VARCHAR(16) NOT NULL,
+            `value` VARCHAR(190) NOT NULL,
+            `created_at` DATETIME NOT NULL,
+            UNIQUE KEY `ux_hide` (`user_id`, `what`, `value`)
+        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci");
+    } catch (Throwable $e12) { error_log('SavPhotos schema 12: ' . $e12->getMessage()); }
     set_setting('photos_schema', (string)PHOTOS_SCHEMA);
 }
 
@@ -320,6 +351,68 @@ function photos_animals_ok(): bool
         try { $ok = (bool)db()->query('SHOW COLUMNS FROM ' . t('photo_meta') . " LIKE 'animals_bkey'")->fetchColumn(); } catch (Throwable $e) { $ok = false; }
     }
     return $ok;
+}
+
+/** The kinds of one photo (its row of photo_meta, its faces as photos.item gives them): [] with the kinds of photo off */
+function photo_cats_of(int $uid, array $m, array $faces): array
+{
+    if (!photos_cats_on($uid)) return [];
+    $p = photo_prefs($uid);
+    $out = [];
+    if (($p['faces'] ?? true) !== false && array_filter($faces, fn($f) => !empty($f['person']))) $out[] = 'people';
+    if (($p['animals'] ?? true) !== false && !empty($m['animals'])) $out[] = 'animals';
+    foreach (array_filter(explode(',', (string)($m['cats'] ?? ''))) as $k) if (in_array($k, CAT_SEEN, true)) $out[] = $k;
+    return $out;
+}
+
+/** The memories not to show again: ['memory' => [keys], 'person' => [person ids], 'place' => [names]] (empty without the table) */
+function mem_hidden(int $uid): array
+{
+    $out = ['memory' => [], 'person' => [], 'place' => []];
+    try {
+        $st = db()->prepare('SELECT h.what, h.value, p.id pid FROM ' . t('photo_memhide') . ' h LEFT JOIN ' . t('photo_people') . " p ON h.what = 'person' AND p.uid = h.value AND p.user_id = h.user_id WHERE h.user_id = ?");
+        $st->execute([$uid]);
+        foreach ($st->fetchAll() as $r) {
+            if ($r['what'] === 'person') { if ($r['pid']) $out['person'][] = (int)$r['pid']; }
+            elseif (isset($out[$r['what']])) $out[$r['what']][] = (string)$r['value'];
+        }
+    } catch (Throwable $e) { /* schema 12 not there yet */ }
+    return $out;
+}
+
+/** Whether the columns of the kinds of photo are there (photos_schema 11 done). */
+function photos_cats_ok(): bool
+{
+    static $ok = null;
+    if ($ok === null) {
+        try { $ok = (bool)db()->query('SHOW COLUMNS FROM ' . t('photo_meta') . " LIKE 'cats_bkey'")->fetchColumn(); } catch (Throwable $e) { $ok = false; }
+    }
+    return $ok;
+}
+
+/** Whether the kinds of photo are on for $uid (the settings; on unless turned off) */
+function photos_cats_on(int $uid): bool
+{
+    return (photo_prefs($uid)['cats'] ?? true) !== false;
+}
+
+/** The condition (SQL, on m) of a kind of photo; '' when it cannot be told (that recognition off, the columns missing) */
+function cat_sql(string $k, int $uid): string
+{
+    $p = photo_prefs($uid);
+    if ($k === 'people') return ($p['faces'] ?? true) === false ? '' : 'EXISTS (SELECT 1 FROM ' . t('photo_faces') . ' cf WHERE cf.node_id = m.node_id AND cf.bkey = m.bkey AND cf.person_id IS NOT NULL)';
+    if ($k === 'animals') return ($p['animals'] ?? true) === false || !photos_animals_ok() ? '' : "m.animals <> ''";
+    if (!in_array($k, CAT_SEEN, true) || !photos_cats_ok()) return '';
+    return 'FIND_IN_SET(' . db()->quote($k) . ', m.cats)';
+}
+
+/** The kinds of photo a word of a search means, or [] */
+function cat_word(string $w): array
+{
+    $w = mb_strtolower($w);
+    $out = [];
+    foreach (CAT_WORDS as $k => $words) if (in_array($w, $words, true)) $out[] = $k;
+    return $out;
 }
 
 /** The kinds of animal a word of a search means ('*': any), or [] */
@@ -753,10 +846,16 @@ function photo_where(int $uid, array $o, array &$args): string
         $sql .= ' AND EXISTS (SELECT 1 FROM ' . t('photo_faces') . ' pf WHERE pf.node_id = m.node_id AND pf.bkey = m.bkey AND pf.person_id = ?)';
         $args[] = (int)$o['person'];
     }
+    // people together: the photos with every one of them
+    foreach ($o['people'] ?? [] as $pid) {
+        $sql .= ' AND EXISTS (SELECT 1 FROM ' . t('photo_faces') . ' pg WHERE pg.node_id = m.node_id AND pg.bkey = m.bkey AND pg.person_id = ?)';
+        $args[] = (int)$pid;
+    }
     if (!empty($o['animal']) && photos_animals_ok()) {
         if ($o['animal'] === '*') $sql .= " AND m.animals <> ''";
         else { $sql .= ' AND FIND_IN_SET(?, m.animals)'; $args[] = $o['animal']; }
     }
+    if (!empty($o['cat'])) { $c = cat_sql($o['cat'], $uid); $sql .= $c === '' ? ' AND 0' : " AND $c"; }
     if (!empty($o['cc'])) { $sql .= ' AND m.country = ?'; $args[] = $o['cc']; }
     if (!empty($o['place'])) { $sql .= ' AND m.place = ?'; $args[] = $o['place']; }
     if (!empty($o['geo'])) $sql .= ' AND m.lat IS NOT NULL';
@@ -782,6 +881,8 @@ function photo_where(int $uid, array $o, array &$args): string
                 if (in_array('*', $kinds, true)) $or[] = "m.animals <> ''";
                 else foreach ($kinds as $k) { $or[] = 'FIND_IN_SET(?, m.animals)'; $args[] = $k; }
             }
+            // "paesaggi", "food", "schermate"…: the photos of that kind (with the kinds of photo on)
+            if (photos_cats_on($uid)) foreach (cat_word($w) as $k) if (($c = cat_sql($k, $uid)) !== '') $or[] = $c;
             $sql .= ' AND (' . implode(' OR ', $or) . ')';
         }
     }
@@ -893,7 +994,9 @@ function photo_filters(int $uid, array $q): array
         $o['folders'] = photo_root_ids($uid);
     if (isset($p['types']) && is_array($p['types'])) $o['types'] = array_values(array_intersect(PHOTO_FMTS, $p['types']));
     if (!empty($q['person'])) $o['person'] = photo_person_id($uid, $q['person']);
+    if (!empty($q['people'])) $o['people'] = array_map(fn($p) => photo_person_id($uid, $p), array_slice(array_unique(explode(',', (string)$q['people'])), 0, 4));
     if (in_array($q['animal'] ?? '', ANIMAL_KINDS, true) || ($q['animal'] ?? '') === '*') $o['animal'] = (string)$q['animal'];
+    if (in_array($q['cat'] ?? '', CAT_KINDS, true) && photos_cats_on($uid)) $o['cat'] = (string)$q['cat'];
     // a span of days (a memory: a day of a past year, a trip): from and to included
     foreach (['from', 'to'] as $k) if (preg_match('/^\d{4}-\d\d-\d\d$/', (string)($q[$k] ?? ''))) $o[$k] = (string)$q[$k];
     return $o;
@@ -1937,6 +2040,9 @@ function photos_route(string $r): void
             $args = [];
             $from = ' FROM ' . t('photo_meta') . ' m JOIN ' . t('nodes') . ' n ON n.id = m.node_id';
             $where = photo_where($uid, $o, $args);
+            // not to show again: the photos with a person hidden are left out of every memory
+            $hid = mem_hidden($uid);
+            if ($hid['person']) $where .= ' AND NOT EXISTS (SELECT 1 FROM ' . t('photo_faces') . ' hf WHERE hf.node_id = m.node_id AND hf.bkey = m.bkey AND hf.person_id IN (' . implode(',', $hid['person']) . '))';
             $covers = function (string $cond, array $a, int $n = 4) use ($from, $where, $args): array {
                 $st = db()->prepare("SELECT n.uid, n.bkey, n.mime $from $where $cond ORDER BY (n.mime LIKE 'video/%'), n.starred DESC, m.taken_at LIMIT $n");
                 $st->execute(array_merge($args, $a));
@@ -1948,7 +2054,8 @@ function photos_route(string $r): void
             $st->execute(array_merge($args, [substr($today, 5), substr($today, 0, 4) . '-01-01']));
             foreach ($st->fetchAll() as $r) {
                 $day = $r['y'] . substr($today, 4);
-                $out[] = ['kind' => 'day', 'from' => $day, 'to' => $day, 'years' => (int)substr($today, 0, 4) - (int)$r['y'], 'count' => (int)$r['c'],
+                if (in_array('day:' . $day, $hid['memory'], true)) continue;
+                $out[] = ['kind' => 'day', 'key' => 'day:' . $day, 'from' => $day, 'to' => $day, 'years' => (int)substr($today, 0, 4) - (int)$r['y'], 'count' => (int)$r['c'],
                     'covers' => $covers(' AND m.taken_at BETWEEN ? AND ?', [$day . ' 00:00:00', $day . ' 23:59:59'])];
             }
             // trips: a month in a place other than the usual one (where most photos are), at least a month ago
@@ -1959,7 +2066,9 @@ function photos_route(string $r): void
                 AND m.place IS NOT NULL AND m.place <> ? AND m.taken_at < ? GROUP BY m.country, m.place, ym HAVING c >= 5 ORDER BY CRC32(CONCAT(m.place, ym, ?)) LIMIT 6");
             $st->execute(array_merge($args, [$home, gmdate('Y-m-d', strtotime($today . ' -30 days')), $today]));
             foreach ($st->fetchAll() as $r) {
-                $out[] = ['kind' => 'trip', 'from' => $r['a'], 'to' => $r['b'], 'place' => $r['place'], 'cc' => $r['cc'], 'count' => (int)$r['c'],
+                $key = 'trip:' . $r['cc'] . '|' . $r['place'] . '|' . substr((string)$r['a'], 0, 7);
+                if (in_array($key, $hid['memory'], true) || in_array((string)$r['place'], $hid['place'], true)) continue;
+                $out[] = ['kind' => 'trip', 'key' => $key, 'from' => $r['a'], 'to' => $r['b'], 'place' => $r['place'], 'cc' => $r['cc'], 'count' => (int)$r['c'],
                     'covers' => $covers(' AND m.place = ? AND m.taken_at BETWEEN ? AND ?', [$r['place'], $r['a'] . ' 00:00:00', $r['b'] . ' 23:59:59'])];
             }
             // someone named (or you), over the years: photos in at least two years; one photo of each of 4 of those years
@@ -1969,6 +2078,7 @@ function photos_route(string $r): void
                     AND (p.name IS NOT NULL OR p.me = 1) AND p.hidden = 0 GROUP BY p.id, p.uid, p.name, p.me HAVING ys >= 2 ORDER BY CRC32(CONCAT(p.uid, ?)) LIMIT 4");
                 $st->execute(array_merge($args, [$today]));
                 foreach ($st->fetchAll() as $r) {
+                    if (in_array('person:' . $r['uid'], $hid['memory'], true)) continue;
                     $sy = db()->prepare("SELECT DISTINCT YEAR(m.taken_at) y $pf $where AND p.id = ? ORDER BY y");
                     $sy->execute(array_merge($args, [$r['id']]));
                     $years = array_map('intval', $sy->fetchAll(PDO::FETCH_COLUMN));
@@ -1979,10 +2089,82 @@ function photos_route(string $r): void
                         $s1->execute(array_merge($args, [$r['id'], $y]));
                         if ($x = $s1->fetch()) $cv[] = ['id' => $x['uid'], 'v' => substr((string)$x['bkey'], 0, 8)];
                     }
-                    $out[] = ['kind' => 'person', 'person' => ['id' => $r['uid'], 'name' => $r['name'], 'me' => (bool)$r['me']], 'count' => (int)$r['c'], 'span' => [(int)$r['y1'], (int)$r['y2']], 'covers' => $cv];
+                    $out[] = ['kind' => 'person', 'key' => 'person:' . $r['uid'], 'person' => ['id' => $r['uid'], 'name' => $r['name'], 'me' => (bool)$r['me']], 'count' => (int)$r['c'], 'span' => [(int)$r['y1'], (int)$r['y2']], 'covers' => $cv];
+                }
+            }
+            // birthdays coming up (from SavContacts, sent by the page: ?bdays=<contact>:<YYYY-MM-DD>[:<age>],…): the people
+            // linked to those contacts, with their best photos; first among the memories
+            $bd = [];
+            if (($pp['faces'] ?? true) !== false && !empty($_GET['bdays'])) {
+                foreach (array_slice(explode(',', (string)$_GET['bdays']), 0, 20) as $one) {
+                    if (!preg_match('/^([A-Za-z0-9]{1,16}):(\d{4}-\d\d-\d\d)(?::(\d{1,3}))?$/', $one, $mm)) continue;
+                    $sp = db()->prepare('SELECT id, uid, name, me FROM ' . t('photo_people') . ' WHERE user_id = ? AND contact = ? AND hidden = 0 LIMIT 1');
+                    $sp->execute([$uid, $mm[1]]);
+                    $p = $sp->fetch();
+                    if (!$p || in_array((int)$p['id'], $hid['person'], true)) continue;
+                    $key = 'bday:' . $p['uid'] . ':' . substr($mm[2], 0, 4);
+                    if (in_array($key, $hid['memory'], true)) continue;
+                    $cond = ' AND EXISTS (SELECT 1 FROM ' . t('photo_faces') . ' bf WHERE bf.node_id = m.node_id AND bf.bkey = m.bkey AND bf.person_id = ?)';
+                    $sc = db()->prepare("SELECT COUNT(*) $from $where $cond");
+                    $sc->execute(array_merge($args, [(int)$p['id']]));
+                    $c = (int)$sc->fetchColumn();
+                    if (!$c) continue;
+                    $bd[] = ['kind' => 'birthday', 'key' => $key, 'day' => $mm[2], 'age' => isset($mm[3]) && $mm[3] !== '' ? (int)$mm[3] : null,
+                        'person' => ['id' => $p['uid'], 'name' => $p['name'], 'me' => (bool)$p['me']], 'count' => $c, 'covers' => $covers($cond, [(int)$p['id']])];
+                }
+            }
+            $out = array_merge($bd, $out);
+            // people together: you and someone, or two or three people, in at least 3 photos on at least 2 days
+            if (($pp['faces'] ?? true) !== false) {
+                $named = fn($a) => "($a.name IS NOT NULL OR $a.me = 1) AND $a.hidden = 0";
+                foreach ([[2, 'me', 2], [2, 'other', 2], [3, 'any', 2]] as [$size, $who, $lim]) {
+                    $j = '';
+                    $sel = [];
+                    for ($i = 1; $i <= $size; $i++) {
+                        $j .= ' JOIN ' . t('photo_faces') . " f$i ON f$i.node_id = m.node_id AND f$i.bkey = m.bkey" . ($i > 1 ? " AND f$i.person_id > f" . ($i - 1) . '.person_id' : '') . ' JOIN ' . t('photo_people') . " p$i ON p$i.id = f$i.person_id AND " . $named("p$i");
+                        $sel[] = "f$i.person_id";
+                    }
+                    $meCond = $who === 'me' ? ' AND (p1.me = 1 OR p2.me = 1)' : ($who === 'other' ? ' AND p1.me = 0 AND p2.me = 0' : '');
+                    $st = db()->prepare('SELECT ' . implode(', ', array_map(fn($s, $k) => "$s a$k", $sel, array_keys($sel))) . ", COUNT(DISTINCT m.node_id) c, COUNT(DISTINCT DATE(m.taken_at)) ds, MIN(YEAR(m.taken_at)) y1, MAX(YEAR(m.taken_at)) y2 $from $j $where $meCond GROUP BY " . implode(', ', $sel) . " HAVING c >= 3 AND ds >= 2 ORDER BY CRC32(CONCAT(" . implode(", '-', ", $sel) . ", ?)) LIMIT $lim");
+                    $st->execute(array_merge($args, [$today]));
+                    foreach ($st->fetchAll() as $r) {
+                        $ids = array_map(fn($k) => (int)$r["a$k"], range(0, $size - 1));
+                        $sp = db()->prepare('SELECT id, uid, name, me FROM ' . t('photo_people') . ' WHERE id IN (' . implode(',', $ids) . ') ORDER BY me DESC, name');
+                        $sp->execute();
+                        $people = $sp->fetchAll();
+                        $uids = array_column($people, 'uid');
+                        sort($uids);
+                        $key = 'group:' . implode(',', $uids);
+                        if (in_array($key, $hid['memory'], true)) continue;
+                        $cond = implode('', array_map(fn() => ' AND EXISTS (SELECT 1 FROM ' . t('photo_faces') . ' cg WHERE cg.node_id = m.node_id AND cg.bkey = m.bkey AND cg.person_id = ?)', $ids));
+                        $out[] = ['kind' => 'group', 'key' => $key, 'people' => array_map(fn($p) => ['id' => $p['uid'], 'name' => $p['name'], 'me' => (bool)$p['me']], $people),
+                            'count' => (int)$r['c'], 'span' => [(int)$r['y1'], (int)$r['y2']], 'covers' => $covers($cond, $ids)];
+                    }
                 }
             }
             send_json(['ok' => true, 'on' => true, 'today' => $today, 'memories' => $out]);
+
+        case 'photos.memories.hide':
+            // {what: memory | person | place, value, on}: not to show again (on), or to show again
+            $u = photos_writer();
+            $b = body();
+            $what = in_array($b['what'] ?? '', ['memory', 'person', 'place'], true) ? (string)$b['what'] : fail('bad_request', 422);
+            $value = mb_substr(trim((string)($b['value'] ?? '')), 0, 190);
+            if ($value === '') fail('bad_request', 422);
+            if ($what === 'person') photo_person_id((int)$u['id'], $value);
+            if (!empty($b['on'] ?? true)) db()->prepare('INSERT IGNORE INTO ' . t('photo_memhide') . ' (user_id, what, value, created_at) VALUES (?,?,?,?)')->execute([$u['id'], $what, $value, now_utc()]);
+            else db()->prepare('DELETE FROM ' . t('photo_memhide') . ' WHERE user_id = ? AND what = ? AND value = ?')->execute([$u['id'], $what, $value]);
+            send_json(['ok' => true]);
+
+        case 'photos.memories.hidden':
+            // What is not shown again among the memories, newest first (a person with its name)
+            $u = photos_reader();
+            try {
+                $st = db()->prepare('SELECT h.what, h.value, h.created_at, p.name, p.me FROM ' . t('photo_memhide') . ' h LEFT JOIN ' . t('photo_people') . " p ON h.what = 'person' AND p.uid = h.value AND p.user_id = h.user_id WHERE h.user_id = ? ORDER BY h.id DESC");
+                $st->execute([$u['id']]);
+                $rows = $st->fetchAll();
+            } catch (Throwable $e) { $rows = []; }
+            send_json(['ok' => true, 'hidden' => array_map(fn($r) => ['what' => $r['what'], 'value' => $r['value'], 'name' => $r['name'], 'me' => !empty($r['me']), 'at' => iso($r['created_at'])], $rows)]);
 
         case 'photos.export':
             // What SavPhotos keeps about this account: settings, albums, what it read from each photo (the files are in SavDrive)
@@ -2065,7 +2247,8 @@ function photos_route(string $r): void
                 'exif' => json_decode((string)($m['exif'] ?? ''), true) ?: (object)[], 'place' => $m['place'] ?? null, 'region' => $m['region'] ?? null, 'country' => $m['country'] ?? null,
                 'countryName' => !empty($m['country']) ? geo_country_names((string)$m['country']) : null, 'raw' => is_raw_name((string)$n['name']),
                 'companions' => array_map(fn($c) => ['id' => $c['uid'], 'name' => $c['name'], 'size' => (int)$c['size']], $companions),
-                'faces' => $faces, 'albums' => $albums, 'path' => $path, 'folder' => $n['parent_id'] === null ? null : end($path)['id'] ?? null]]);
+                'faces' => $faces, 'albums' => $albums, 'path' => $path, 'folder' => $n['parent_id'] === null ? null : end($path)['id'] ?? null,
+                'cats' => photo_cats_of((int)$u['id'], $m ?: [], $faces)]]);
 
         case 'photos.exif':
             // ?id=: every field written in the file, section by section (to look at), and what a video says about itself
@@ -2379,6 +2562,72 @@ function photos_route(string $r): void
             if (photos_animals_ok()) db()->prepare('UPDATE ' . t('photo_meta') . ' SET animals = NULL, animals_bkey = NULL WHERE user_id = ?')->execute([$u['id']]);
             send_json(['ok' => true]);
 
+        case 'photos.cats.todo':
+            // ?limit=: pictures never looked at for their kind (the browser looks, with MobileNet), newest first
+            $u = photos_reader();
+            if (!photos_cats_on((int)$u['id']) || !photos_cats_ok()) send_json(['ok' => true, 'items' => [], 'left' => 0]);
+            $base = 'FROM ' . t('photo_meta') . ' m JOIN ' . t('nodes') . " n ON n.id = m.node_id WHERE m.user_id = ? AND n.trashed_at IS NULL AND n.bkey = m.bkey AND n.mime NOT LIKE 'video/%' AND n.mime <> 'image/gif' AND " . PHOTO_MEDIA . ' AND (m.cats_bkey IS NULL OR m.cats_bkey <> m.bkey)' . photo_scope_sql((int)$u['id']);
+            $st = db()->prepare("SELECT n.uid, n.name, n.mime, n.size, n.bkey, m.width, m.height, m.camera $base ORDER BY m.taken_at DESC LIMIT " . max(1, min(40, (int)($_GET['limit'] ?? 12))));
+            $st->execute([$u['id']]);
+            $items = array_map(fn($r) => ['id' => $r['uid'], 'name' => $r['name'], 'mime' => $r['mime'], 'size' => (int)$r['size'], 'v' => substr((string)$r['bkey'], 0, 8), 'raw' => is_raw_name((string)$r['name']),
+                'w' => $r['width'] ? (int)$r['width'] : null, 'h' => $r['height'] ? (int)$r['height'] : null, 'camera' => $r['camera'] !== null && $r['camera'] !== ''], $st->fetchAll());
+            $st = db()->prepare("SELECT COUNT(*) $base");
+            $st->execute([$u['id']]);
+            send_json(['ok' => true, 'items' => $items, 'left' => (int)$st->fetchColumn()]);
+
+        case 'photos.cats.set':
+            // {id, v, kinds: [...]}: the kinds the browser saw in a photo (none: none of them). v: the version of the content
+            $u = photos_writer();
+            if (!photos_cats_on((int)$u['id'])) fail('cats_off', 409);
+            if (!photos_cats_ok()) fail('server', 503);
+            $b = body();
+            $n = own_node($u, (string)($b['id'] ?? ''), 'file');
+            if (!$n['bkey'] || substr((string)$n['bkey'], 0, 8) !== (string)($b['v'] ?? '')) send_json(['ok' => true, 'stale' => true]);
+            $kinds = array_values(array_intersect(CAT_SEEN, is_array($b['kinds'] ?? null) ? $b['kinds'] : []));
+            db()->prepare('UPDATE ' . t('photo_meta') . ' SET cats = ?, cats_bkey = ? WHERE node_id = ? AND bkey = ?')->execute([implode(',', $kinds), $n['bkey'], $n['id'], $n['bkey']]);
+            send_json(['ok' => true, 'kinds' => $kinds]);
+
+        case 'photos.cats':
+            // The kinds of photo (how many photos each, the newest as cover), and how many photos are still to look at
+            $u = photos_reader();
+            $uid = (int)$u['id'];
+            if (!photos_cats_on($uid)) send_json(['ok' => true, 'on' => false, 'kinds' => [], 'left' => 0]);
+            $o = photo_filters($uid, []);
+            $kinds = [];
+            foreach (CAT_KINDS as $k) {
+                if (cat_sql($k, $uid) === '') continue;
+                $args = [];
+                $where = photo_where($uid, ['cat' => $k] + $o, $args);
+                $st = db()->prepare('SELECT COUNT(*) FROM ' . t('photo_meta') . ' m JOIN ' . t('nodes') . ' n ON n.id = m.node_id' . $where);
+                $st->execute($args);
+                if (!($c = (int)$st->fetchColumn())) continue;
+                $st = db()->prepare('SELECT ' . photo_cols() . ' FROM ' . t('photo_meta') . ' m JOIN ' . t('nodes') . ' n ON n.id = m.node_id' . $where . ' ORDER BY n.starred DESC, m.taken_at DESC LIMIT 1');
+                $st->execute($args);
+                $kinds[] = ['kind' => $k, 'count' => $c, 'cover' => photo_out($st->fetch())];
+            }
+            $left = 0;
+            if (photos_cats_ok()) {
+                $st = db()->prepare('SELECT COUNT(*) FROM ' . t('photo_meta') . ' m JOIN ' . t('nodes') . " n ON n.id = m.node_id WHERE m.user_id = ? AND n.trashed_at IS NULL AND n.bkey = m.bkey AND n.mime NOT LIKE 'video/%' AND n.mime <> 'image/gif' AND " . PHOTO_MEDIA . ' AND (m.cats_bkey IS NULL OR m.cats_bkey <> m.bkey)' . photo_scope_sql($uid));
+                $st->execute([$uid]);
+                $left = (int)$st->fetchColumn();
+            }
+            send_json(['ok' => true, 'on' => true, 'kinds' => $kinds, 'left' => $left]);
+
+        case 'photos.cats.reset':
+            // The kinds seen go (turned off): nothing is looked at again until it is on
+            $u = photos_writer();
+            if (photos_cats_ok()) db()->prepare('UPDATE ' . t('photo_meta') . ' SET cats = NULL, cats_bkey = NULL WHERE user_id = ?')->execute([$u['id']]);
+            send_json(['ok' => true]);
+
+        case 'photos.cats.rescan':
+            // Every photo looked at again for its kind (the browser): what was seen stays until each one is looked at again
+            $u = photos_writer();
+            if (!photos_cats_on((int)$u['id'])) fail('cats_off', 409);
+            if (!photos_cats_ok()) send_json(['ok' => true, 'photos' => 0]);
+            $st = db()->prepare('UPDATE ' . t('photo_meta') . ' SET cats_bkey = NULL WHERE user_id = ?');
+            $st->execute([$u['id']]);
+            send_json(['ok' => true, 'photos' => $st->rowCount()]);
+
         case 'photos.animals.rescan':
             // Every photo looked at again for animals (the browser): what was found stays until each one is looked at again
             $u = photos_writer();
@@ -2603,6 +2852,54 @@ function photos_route(string $r): void
             header('Cache-Control: private, max-age=31536000, immutable');
             echo $img;
             exit;
+
+        case 'photos.face.add':
+            // {id, v, b: [x, y, w, h] (0..1), s, d, c}: a face the search missed, marked by hand on the photo (read by the
+            // browser inside the box). Kept as chosen by hand: never moved or dropped when the photo is looked at again (a face
+            // found there later takes its box). A person of its own without a name, until named: {face: {id, person, box}}
+            $u = photos_writer();
+            if ((photo_prefs((int)$u['id'])['faces'] ?? true) === false) fail('faces_off', 409);
+            $b = body();
+            $n = own_node($u, (string)($b['id'] ?? ''), 'file');
+            if (!$n['bkey'] || substr((string)$n['bkey'], 0, 8) !== (string)($b['v'] ?? '')) fail('stale', 409);
+            if (!is_array($b['b'] ?? null) || count($b['b']) !== 4) fail('bad_request', 422);
+            [$x, $y, $w, $h] = array_map(fn($v) => max(0, min(10000, (int)round((float)$v * 10000))), array_values($b['b']));
+            if ($w < 30 || $h < 30) fail('bad_request', 422);
+            $bin = base64_decode((string)($b['d'] ?? ''), true);
+            $vec = $bin !== false && strlen($bin) === 512 ? face_vec($bin) : null;
+            if (!$vec || array_filter($vec, fn($v) => !is_finite($v))) fail('bad_request', 422);
+            // a face already there (found, or added before): that one is named instead, not a second
+            $st = db()->prepare('SELECT x, y, w, h FROM ' . t('photo_faces') . ' WHERE node_id = ? AND bkey = ?');
+            $st->execute([$n['id'], $n['bkey']]);
+            foreach ($st->fetchAll() as $o) {
+                $ix = max(0, min($x + $w, $o['x'] + $o['w']) - max($x, (int)$o['x']));
+                $iy = max(0, min($y + $h, $o['y'] + $o['h']) - max($y, (int)$o['y']));
+                if ($ix * $iy > 0.4 * min($w * $h, $o['w'] * $o['h'])) fail('face_there', 409);
+            }
+            $crop = null;
+            if (is_string($b['c'] ?? null) && strlen($b['c']) < 60000 && ($raw = base64_decode($b['c'], true)) !== false && ($i = @getimagesizefromstring($raw)) && $i[2] === IMAGETYPE_JPEG && $i[0] <= 256 && $i[1] <= 256) $crop = $raw;
+            db()->beginTransaction();
+            $pid = person_new((int)$u['id']);
+            db()->prepare('INSERT INTO ' . t('photo_faces') . ' (user_id, node_id, bkey, person_id, x, y, w, h, score, descriptor, crop, manual, sure, created_at) VALUES (?,?,?,?,?,?,?,?,?,?,?,1,1,?)')
+                ->execute([$u['id'], $n['id'], $n['bkey'], $pid, $x, $y, $w, $h, max(0, min(1000, (int)round((float)($b['s'] ?? 0) * 1000))), $bin, $crop, now_utc()]);
+            $fid = (int)db()->lastInsertId();
+            person_refresh($pid);
+            db()->commit();
+            $st = db()->prepare('SELECT uid FROM ' . t('photo_people') . ' WHERE id = ?');
+            $st->execute([$pid]);
+            send_json(['ok' => true, 'face' => ['id' => $fid, 'person' => $st->fetchColumn(), 'box' => [$x / 10000, $y / 10000, $w / 10000, $h / 10000]]]);
+
+        case 'photos.face.drop':
+            // {id}: a face marked by hand taken away again (its person goes too when left without faces and a name)
+            $u = photos_writer();
+            $st = db()->prepare('SELECT id, person_id FROM ' . t('photo_faces') . ' WHERE user_id = ? AND id = ? AND manual = 1');
+            $st->execute([$u['id'], (int)(body()['id'] ?? 0)]);
+            if (!($f = $st->fetch())) fail('not_found', 404);
+            db()->beginTransaction();
+            db()->prepare('DELETE FROM ' . t('photo_faces') . ' WHERE id = ?')->execute([$f['id']]);
+            if ($f['person_id']) person_refresh((int)$f['person_id']);
+            db()->commit();
+            send_json(['ok' => true]);
 
         case 'photos.face.assign':
             // {ids: [face ids], person: uid | null, name}: these faces are this person (chosen by the person: never moved again

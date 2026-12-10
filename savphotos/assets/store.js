@@ -281,8 +281,9 @@ export async function uploadOne(file, folder, meta = {}, thumb = null, signal = 
  * Sends one file into a folder of SavDrive, in pieces (uploads of SavDrive: any size fits under the limits of PHP).
  * Returns the answer of the last piece ({item, used, quota}). A name already there keeps both.
  */
-export async function upload(file, folder, { onProgress, signal } = {}) {
-  const start = await api('upload.start', { name: file.name, size: file.size, mime: file.type || '', folder, conflict: 'rename', modified: file.lastModified || null });
+export async function upload(file, folder, { onProgress, signal, replace = null } = {}) {
+  // replace: the id of a file whose content this becomes (an edited photo saved over the original)
+  const start = await api('upload.start', { name: file.name, size: file.size, mime: file.type || '', folder, conflict: 'rename', modified: file.lastModified || null, ...(replace ? { replace } : {}) });
   if (start.done) return start;
   const id = start.upload, size = start.chunk || 4194304;
   let offset = 0, tries = 0;
