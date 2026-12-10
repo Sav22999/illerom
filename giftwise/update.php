@@ -24,7 +24,7 @@ $cfg = credentials();
 $error = null;
 $result = null;
 
-// Only from the command line: Giftwise has no administrators, and the schema is updated by itself anyway (ensure_schema)
+// Only from the command line: the schema is updated by itself anyway (ensure_schema), and the admin portal (admin.html) manages accounts, not the database
 if (PHP_SAPI !== 'cli') {
     http_response_code(404);
     exit;

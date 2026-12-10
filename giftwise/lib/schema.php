@@ -27,6 +27,8 @@ function schema_statements(string $p): array
             `follow_policy` ENUM('approve','open') NOT NULL DEFAULT 'approve',
             `lang` CHAR(2) NOT NULL DEFAULT 'en',
             `status` ENUM('active','disabled') NOT NULL DEFAULT 'active',
+            `role` TINYINT UNSIGNED NOT NULL DEFAULT 1 COMMENT '1 user, 9 administrator, 10 master admin (exactly one)',
+            `must_change_password` TINYINT(1) NOT NULL DEFAULT 0,
             `email_verified_at` DATETIME NULL,
             `created_at` DATETIME NOT NULL,
             `last_login_at` DATETIME NULL,
@@ -167,6 +169,7 @@ function schema_statements(string $p): array
  *  v3: user activity history table with undo support
  *  v4: confirmed email addresses (users.email_verified_at, email_tokens)
  *  v5: name and password of the registration in each sign-up link (email_tokens.name, email_tokens.password_hash)
+ *  v6: admin portal: users.role (the oldest active account becomes the master admin) and users.must_change_password
  */
 function migrate_schema(PDO $pdo, string $p, int $from): void
 {
@@ -224,6 +227,16 @@ function migrate_schema(PDO $pdo, string $p, int $from): void
         $cols = array_column($pdo->query("SHOW COLUMNS FROM `{$p}email_tokens`")->fetchAll(), 'Field');
         if (!in_array('name', $cols, true)) $pdo->exec("ALTER TABLE `{$p}email_tokens` ADD COLUMN `name` VARCHAR(80) NULL AFTER `user_id`");
         if (!in_array('password_hash', $cols, true)) $pdo->exec("ALTER TABLE `{$p}email_tokens` ADD COLUMN `password_hash` VARCHAR(255) NULL AFTER `name`");
+    }
+    if ($from < 6) {
+        $cols = array_column($pdo->query("SHOW COLUMNS FROM `{$p}users`")->fetchAll(), 'Field');
+        if (!in_array('role', $cols, true)) $pdo->exec("ALTER TABLE `{$p}users` ADD COLUMN `role` TINYINT UNSIGNED NOT NULL DEFAULT 1 COMMENT '1 user, 9 administrator, 10 master admin (exactly one)' AFTER `status`");
+        if (!in_array('must_change_password', $cols, true)) $pdo->exec("ALTER TABLE `{$p}users` ADD COLUMN `must_change_password` TINYINT(1) NOT NULL DEFAULT 0 AFTER `role`");
+        // Who runs the installation already has the oldest account: it becomes the master admin
+        if (!$pdo->query("SELECT 1 FROM `{$p}users` WHERE role >= 10 LIMIT 1")->fetchColumn()) {
+            $first = $pdo->query("SELECT id FROM `{$p}users` WHERE status = 'active' ORDER BY id LIMIT 1")->fetchColumn();
+            if ($first) $pdo->prepare("UPDATE `{$p}users` SET role = 10 WHERE id = ?")->execute([(int)$first]);
+        }
     }
 }
 

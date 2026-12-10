@@ -10,7 +10,16 @@ require_once __DIR__ . '/i18n.php';
 
 const APP_NAME = 'Giftwise';
 const AUTH_COOKIE = 'giftwise_auth';
-const SCHEMA_VERSION = 5;
+const SCHEMA_VERSION = 6;
+
+const ROLE_USER = 1;     // uses the app
+const ROLE_ADMIN = 9;    // administrator: admin portal (numbers and accounts, never the content of lists, claims or chats)
+const ROLE_MASTER = 10;  // master admin (exactly one): also appoints and removes administrators
+const ROLE_LABELS = [
+    ROLE_USER => 'User',
+    ROLE_ADMIN => 'Administrator',
+    ROLE_MASTER => 'Master admin',
+];
 
 const OCCASIONS = ['birthday', 'christmas', 'wedding', 'baby', 'graduation', 'anniversary', 'housewarming', 'other'];
 const CURRENCIES = ['EUR', 'GBP', 'USD', 'CHF'];
@@ -266,6 +275,11 @@ function public_user(array $u): array
         'createdAt' => $u['created_at'] ?? null,
         'verified' => !empty($u['email_verified_at']),
         'mustVerify' => must_verify($u),
+        'mustChangePassword' => !empty($u['must_change_password']),
+        'role' => $role = (int)($u['role'] ?? ROLE_USER),
+        'roleLabel' => tr(ROLE_LABELS[$role] ?? ROLE_LABELS[ROLE_USER]),
+        'isAdmin' => $role >= ROLE_ADMIN,
+        'isMaster' => $role >= ROLE_MASTER,
     ];
 }
 
@@ -294,14 +308,45 @@ function must_verify(array $u): bool
     return empty($u['email_verified_at']) && function_exists('verification_required') && verification_required();
 }
 
-/** $unverifiedOk: the few calls an account can make before confirming its email (resend the link, delete itself). */
-function require_user(bool $unverifiedOk = false): array
+/**
+ * $unverifiedOk: the few calls an account can make before confirming its email (resend the link, delete itself), and
+ * with a temporary password given by an administrator (change it, delete itself).
+ * $minRole: ROLE_ADMIN / ROLE_MASTER for the admin portal.
+ */
+function require_user(bool $unverifiedOk = false, int $minRole = ROLE_USER): array
 {
     $u = current_user();
     if (!$u) fail('Session expired: sign in again.', 401, 'unauthenticated');
     if ($u['status'] !== 'active') fail('Your account has been disabled.', 403, 'disabled');
     if (!$unverifiedOk && must_verify($u)) fail('Confirm your email first.', 403, 'email_unverified');
+    if (!$unverifiedOk && !empty($u['must_change_password'])) fail('Before continuing you must choose a new password.', 403, 'must_change_password');
+    $u['role'] = (int)($u['role'] ?? ROLE_USER);
+    if ($u['role'] < $minRole) fail('You don\'t have permission for this action.', 403, 'forbidden');
     return $u;
+}
+
+// ---------- Master admin ----------
+
+/**
+ * Guarantees exactly one master admin: with none (a new installation, or an old one before the admin portal) the
+ * oldest active account takes the role; with more than one, the oldest active one keeps it.
+ */
+function normalize_master_admin(): void
+{
+    $pdo = db();
+    $rows = $pdo->query('SELECT id FROM ' . t('users') . ' WHERE role >= ' . ROLE_MASTER . " ORDER BY (status = 'active') DESC, id ASC")->fetchAll();
+    if (!$rows) {
+        $first = $pdo->query('SELECT id FROM ' . t('users') . " WHERE status = 'active' ORDER BY id LIMIT 1")->fetchColumn();
+        if ($first) $pdo->prepare('UPDATE ' . t('users') . ' SET role = ? WHERE id = ?')->execute([ROLE_MASTER, (int)$first]);
+        return;
+    }
+    if (count($rows) > 1) $pdo->prepare('UPDATE ' . t('users') . ' SET role = ? WHERE role >= ? AND id <> ?')->execute([ROLE_ADMIN, ROLE_MASTER, (int)$rows[0]['id']]);
+}
+
+/** A temporary password an administrator gives to someone who lost theirs (no ambiguous characters). */
+function temp_password(): string
+{
+    return random_code(4) . '-' . random_code(4) . '-' . random_code(4);
 }
 
 function require_csrf(array $u): void

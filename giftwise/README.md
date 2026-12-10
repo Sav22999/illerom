@@ -35,24 +35,43 @@ Profile → Preferences → "App tutorial" (or "How it works" in the desktop sid
 in
 the tutorial; illustrations are animated (disabled when reduced motion is preferred).
 
+## Admin Portal
+
+`admin.html` (link "Admin portal" in the desktop sidebar and in Profile → Other, only for administrators) is the
+management portal, with the same layout as FoodTrack's: sidebar on desktop, top bar and bottom navigation on phones.
+
+- **Roles**: user (1), administrator (9), master admin (10, always exactly one). The first account of a new installation
+  becomes the master admin; on an existing installation the update to schema version 6 gives the role to the oldest
+  active account.
+- **Overview**: aggregated numbers only (accounts, active users, lists, wishes, follows, gift plans, chat messages,
+  sign-ups per month, lists per occasion). The portal never shows the content of lists, wishes, claims or chats: the
+  admin routes in `api/index.php` do not read them.
+- **Users**: search and filters (role, email not confirmed, disabled); edit the name, disable an account (it is signed
+  out at once), reset the password (a temporary one, shown once, that the person must change at the next sign-in: this
+  is how the "Forgot your password?" requests through the contact form are handled), sign out of all devices, delete
+  the account. Administrators manage users; only the master admin appoints or removes administrators and can hand over
+  the master role (confirmed with their password). The master admin cannot delete their own account before handing the
+  role over.
+
 ## Database Updates
 
 On first access after an update, the database schema migrates automatically (`migrate_schema` in `lib/schema.php`).
 Version
 2: public usernames for all existing accounts (generated from names, editable) and legacy friendships convert into
 mutual
-follows.
+follows. Version 6: roles for the admin portal (`users.role`, the oldest active account becomes the master admin) and
+temporary passwords (`users.must_change_password`).
 
 ## Structure
 
 ```
 giftwise/
-├── index.html, privacy.html, manifest.webmanifest, sw.js
+├── index.html, admin.html, privacy.html, manifest.webmanifest, sw.js
 ├── install-db.php          guided installer (creates gw_ tables and credentials.php)
 ├── credentials-sample.php  credentials template (credentials.php is gitignored)
 ├── api/index.php           JSON API
 ├── lib/                    bootstrap (sessions, security, Google), schema, link preview, email, translations
-├── assets/                 app.js, ui.js, api.js, i18n.js, app.css + giftwise.css, icons, fonts
+├── assets/                 app.js, admin.js, ui.js, api.js, i18n.js, app.css + giftwise.css + admin.css, icons, fonts
 ├── install/giftwise.sql    matching tables for phpMyAdmin (regenerate with php tools/build-sql.php)
 └── tools/build-sql.php
 ```

@@ -10,7 +10,7 @@
 (function () {
     'use strict';
 
-    const VERSION = '1.2.4';
+    const VERSION = '1.3.0';
     const {
         h,
         icon,
@@ -356,6 +356,14 @@
                 type: 'button',
                 onclick: openHowItWorks
             }, icon('help'), h('span', t('How it works'))),
+            // Administrators: shortcut to the admin portal
+            S.user.isAdmin ? h('a.sn-link.sn-admin', {
+                    href: 'admin.html',
+                    target: '_blank',
+                    rel: 'noopener',
+                    title: t('Numbers and accounts')
+                },
+                icon('shield'), h('span', t('Admin portal')), icon('open')) : null,
             h('a.sn-user' + (active === 'profile' ? '.active' : ''), {
                     href: '#/profile',
                     title: t('Profile and settings')
@@ -1300,6 +1308,10 @@
                 })),
             sectionTitle(t('Other')),
             h('div.group',
+                u.isAdmin ? groupRow('shield', t('Admin portal'), t('Numbers and accounts'), null, {
+                    href: 'admin.html',
+                    external: true
+                }) : null,
                 groupRow('info', t('Privacy and info'), 'Giftwise ' + VERSION, null, {
                     href: 'privacy.html',
                     external: true
@@ -2006,6 +2018,46 @@
                 status, h('div.verify-actions', check, resend, out))));
     }
 
+    /** An administrator gave a temporary password (admin portal): a new one is chosen before anything else. */
+    function passwordGate() {
+        const err = h('div.err-box', {hidden: true}, icon('error'), h('span'));
+        const cur = input({type: 'password', autocomplete: 'current-password'});
+        const pw = input({type: 'password', autocomplete: 'new-password'});
+        const save = btn(t('Save and continue'), {
+            type: 'submit', cls: 'btn-block'
+        });
+        const out = btn(t('Sign out'), {
+            kind: 'text', cls: 'btn-block', onclick: async () => {
+                try {
+                    await Api.post('auth.logout', {}, {silentAuth: true});
+                } catch (e) { /* the cookie expires by itself */
+                }
+                S.user = null;
+                S.loaded = false;
+                render();
+            }
+        });
+        root.replaceChildren(h('div.auth', langPill('.on-auth'), h('div.auth-top', h('div.logo', h('img', {
+                src: 'assets/icons/icon-192.png',
+                alt: ''
+            })), h('h1', 'Giftwise'), h('p', t('Choose a new password'))),
+            h('form.auth-body', {
+                    onsubmit: async e => {
+                        e.preventDefault();
+                        err.hidden = true;
+                        try {
+                            await busy(save, () => Api.post('auth.password', {current: cur.value, password: pw.value}, {silentAuth: true}));
+                            toast(t('Password saved'));
+                            start();
+                        } catch (ex) {
+                            err.lastChild.textContent = ex.message;
+                            err.hidden = false;
+                        }
+                    }
+                }, h('p', t('An administrator reset your password: choose a new one to continue.')),
+                field(t('Temporary password'), cur), field(t('New password (min. 8 characters)'), pw), err, h('div.spacer'), save, out)));
+    }
+
     /** The link of the email: a button confirms it, so that mail scanners opening links change nothing. */
     function confirmEmailLink(token) {
         return new Promise(resolve => {
@@ -2051,6 +2103,7 @@
             S.user = me.user;
             if (cfg) S.config = cfg;
             if (S.user && S.user.mustVerify) return verifyGate();
+            if (S.user && S.user.mustChangePassword) return passwordGate();
         } catch (e) {
             if (e.code === 'not_installed') return fatal(t('Installation not completed'), t('The database is not configured yet.'), h('a.btn.btn-filled', {href: 'install-db.php'}, t('Open install-db.php')));
             return fatal(t('Could not connect'), e.message);
@@ -2068,6 +2121,7 @@
             if (!consumeShare()) maybeShowTutorial();
         } catch (e) {
             if (e.code === 'email_unverified') return verifyGate();
+            if (e.code === 'must_change_password') return passwordGate();
             fatal(t('Could not load the data'), e.message);
         }
     }

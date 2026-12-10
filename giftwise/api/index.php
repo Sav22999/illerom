@@ -9,6 +9,10 @@
  *           (you see the lists of the people you follow; following needs their approval unless they accept everyone)
  * Lists:    list.save, list.delete, list.archive, item.save, item.delete, link.preview
  * Friends' lists (secret coordination): list.view, claim.set, comment.add, comment.delete
+ * Admin portal (admin.html), administrators (9) and the master admin (10): admin.overview, admin.users,
+ *           admin.user.update|reset_password|signout|delete; the master also appoints administrators and
+ *           hands over the role with admin.user.transfer_master. Only numbers and accounts: the portal never reads
+ *           lists, wishes, claims or chats.
  *
  * THE RULE: claims and comments are about a list the user does NOT own (only followers of the owner see it). The owner never receives them:
  * state/list.view build the owner's data without them, and claim/comment actions refuse the owner.
@@ -44,12 +48,30 @@ function reader(): array
     return require_user();
 }
 
-function writer(bool $unverifiedOk = false): array
+function writer(bool $unverifiedOk = false, int $minRole = ROLE_USER): array
 {
     only('POST');
-    $u = require_user($unverifiedOk);
+    $u = require_user($unverifiedOk, $minRole);
     require_csrf($u);
     return $u;
+}
+
+/** Can $actor change or delete $target? Administrators act on users, the master also on administrators; nobody on the master or on themselves. */
+function can_manage(array $actor, array $target): bool
+{
+    if ((int)$target['id'] === (int)$actor['id']) return false;
+    if ((int)$target['role'] >= ROLE_MASTER) return false;
+    if ((int)$target['role'] >= ROLE_ADMIN) return (int)$actor['role'] >= ROLE_MASTER;
+    return (int)$actor['role'] >= ROLE_ADMIN;
+}
+
+/** The account an admin route acts on, if $me may manage it. */
+function managed_user(array $me): array
+{
+    $target = user_row((int)(body()['id'] ?? 0));
+    if (!$target) fail('User not found.', 404, 'not_found');
+    if (!can_manage($me, $target)) fail('You cannot edit this account.', 403, 'forbidden');
+    return $target;
 }
 
 // ---------------------------------------------------------------- helpers
@@ -325,7 +347,9 @@ function new_user(string $name, string $email, string $hash, ?string $googleSub,
     if ($username === '' || username_taken($username)) $username = suggest_username_raw(db(), (string)config_value('prefix', 'gw_'), $name, $email);
     db()->prepare('INSERT INTO ' . t('users') . " (name, email, password_hash, google_sub, invite_code, username, lang, status, created_at, last_login_at) VALUES (?,?,?,?,?,?,?, 'active', ?, ?)")
         ->execute([$name, $email, $hash, $googleSub, unique_invite_code(), $username, lang(), now_utc(), now_utc()]);
-    return (int)db()->lastInsertId();
+    $uid = (int)db()->lastInsertId();
+    normalize_master_admin(); // the first account of a new installation becomes the master admin
+    return $uid;
 }
 
 /** Through someone's invite link you follow each other straight away. */
@@ -357,7 +381,7 @@ const IDENTITY_TEXT = [
 ];
 
 identity_setup([
-    'name' => 'Giftwise', 'cookie' => 'giftwise', 'lang' => fn() => lang(),
+    'name' => 'Giftwise', 'cookie' => 'giftwise', 'lang' => fn() => lang(), 'pages' => ['admin' => 'admin.html'],
     'fail' => function (string $code, int $http): void {
         fail(IDENTITY_TEXT[$code] ?? 'Something went wrong. Please try again.', $http, $code);
     },
@@ -501,7 +525,8 @@ switch ($r) {
         send_json(['ok' => true] + state_payload($u));
 
     case 'auth.password':
-        $u = writer();
+        $u = writer(true); // also with the temporary password given by an administrator
+        if (must_verify($u)) fail('Confirm your email first.', 403, 'email_unverified');
         $b = body();
         $row = user_row($u['id']);
         // Guesses at the current password from a stolen session are limited too
@@ -512,7 +537,7 @@ switch ($r) {
         }
         $pw = (string)($b['password'] ?? '');
         validate_password($pw);
-        db()->prepare('UPDATE ' . t('users') . ' SET password_hash = ? WHERE id = ?')->execute([password_hash($pw, PASSWORD_DEFAULT), $u['id']]);
+        db()->prepare('UPDATE ' . t('users') . ' SET password_hash = ?, must_change_password = 0 WHERE id = ?')->execute([password_hash($pw, PASSWORD_DEFAULT), $u['id']]);
         // Sign out the other devices
         $st = db()->prepare('DELETE FROM ' . t('auth_tokens') . ' WHERE user_id = ? AND token_hash <> ?');
         $st->execute([$u['id'], hash('sha256', (string)($_COOKIE[AUTH_COOKIE] ?? ''))]);
@@ -522,6 +547,7 @@ switch ($r) {
         $u = writer(true);
         $b = body();
         $row = user_row($u['id']);
+        if ((int)$row['role'] >= ROLE_MASTER) fail('The master admin cannot delete their own account: first hand the role over to another administrator.', 422, 'master');
         if ($row['password_hash'] !== '' && !password_verify((string)($b['password'] ?? ''), $row['password_hash'])) fail('The password is not correct.', 422, 'bad_password');
         db()->prepare('DELETE FROM ' . t('users') . ' WHERE id = ?')->execute([$u['id']]); // lists, items, follows, claims and comments follow (ON DELETE CASCADE)
         set_auth_cookie('', time() - 3600);
@@ -986,6 +1012,124 @@ switch ($r) {
         db()->commit();
 
         send_json(['ok' => true] + state_payload($u));
+
+    // ======================================================== admin portal
+    // Numbers and accounts only: no route here reads the lists, wishes, claims or chats of anyone.
+
+    case 'admin.overview':
+        only('GET');
+        require_user(false, ROLE_ADMIN);
+        $c = fn(string $sql) => (int)db()->query($sql)->fetchColumn();
+        $U = t('users');
+        $active30 = "(last_seen_at > (UTC_TIMESTAMP() - INTERVAL 30 DAY) OR last_login_at > (UTC_TIMESTAMP() - INTERVAL 30 DAY))";
+        $months = [];
+        foreach (db()->query("SELECT DATE_FORMAT(created_at, '%Y-%m') AS m, COUNT(*) AS n FROM $U WHERE created_at >= DATE_FORMAT(UTC_TIMESTAMP() - INTERVAL 11 MONTH, '%Y-%m-01') GROUP BY m") as $row) $months[$row['m']] = (int)$row['n'];
+        $signups = [];
+        for ($i = 11; $i >= 0; $i--) {
+            $m = gmdate('Y-m', strtotime(gmdate('Y-m-01') . " -$i month"));
+            $signups[] = ['month' => $m, 'n' => $months[$m] ?? 0];
+        }
+        $occ = array_fill_keys(OCCASIONS, 0);
+        foreach (db()->query('SELECT occasion, COUNT(*) AS n FROM ' . t('lists') . ' GROUP BY occasion') as $row) $occ[in_array($row['occasion'], OCCASIONS, true) ? $row['occasion'] : 'other'] += (int)$row['n'];
+        arsort($occ);
+        send_json(['ok' => true, 'stats' => [
+            'users' => $c("SELECT COUNT(*) FROM $U"),
+            'usersNew7' => $c("SELECT COUNT(*) FROM $U WHERE created_at > (UTC_TIMESTAMP() - INTERVAL 7 DAY)"),
+            'usersNew30' => $c("SELECT COUNT(*) FROM $U WHERE created_at > (UTC_TIMESTAMP() - INTERVAL 30 DAY)"),
+            'usersActive30' => $c("SELECT COUNT(*) FROM $U WHERE $active30"),
+            'unverified' => $c("SELECT COUNT(*) FROM $U WHERE email_verified_at IS NULL AND google_sub IS NULL"),
+            'disabled' => $c("SELECT COUNT(*) FROM $U WHERE status = 'disabled'"),
+            'admins' => $c("SELECT COUNT(*) FROM $U WHERE role >= " . ROLE_ADMIN),
+            'lists' => $c('SELECT COUNT(*) FROM ' . t('lists')),
+            'listsArchived' => $c('SELECT COUNT(*) FROM ' . t('lists') . ' WHERE archived = 1'),
+            'listsUpcoming' => $c('SELECT COUNT(*) FROM ' . t('lists') . ' WHERE archived = 0 AND event_date >= UTC_DATE()'),
+            'items' => $c('SELECT COUNT(*) FROM ' . t('items')),
+            'follows' => $c('SELECT COUNT(*) FROM ' . t('follows') . " WHERE status = 'accepted'"),
+            'followsPending' => $c('SELECT COUNT(*) FROM ' . t('follows') . " WHERE status = 'pending'"),
+            'claims' => $c('SELECT COUNT(*) FROM ' . t('claims')),
+            'claimsTaken' => $c('SELECT COUNT(*) FROM ' . t('claims') . " WHERE status = 'taken'"),
+            'comments' => $c('SELECT COUNT(*) FROM ' . t('comments')),
+        ], 'signups' => $signups,
+            'occasions' => array_map(fn($k, $n) => ['occasion' => $k, 'n' => $n], array_keys($occ), array_values($occ)),
+        ]);
+
+    case 'admin.users':
+        only('GET');
+        $me = require_user(false, ROLE_ADMIN);
+        ident_schema();
+        $rows = db()->query('SELECT u.id, u.name, u.email, u.username, u.role, u.status, u.must_change_password, u.email_verified_at, u.created_at, u.last_login_at, u.last_seen_at,
+            (u.google_sub IS NOT NULL) AS google, (u.sav_sub IS NOT NULL) AS savaccount, (u.password_hash <> \'\') AS has_password,
+            (SELECT COUNT(*) FROM ' . t('lists') . ' l WHERE l.owner_id = u.id) AS lists,
+            (SELECT COUNT(*) FROM ' . t('items') . ' i JOIN ' . t('lists') . ' l2 ON l2.id = i.list_id WHERE l2.owner_id = u.id) AS items,
+            (SELECT COUNT(*) FROM ' . t('follows') . ' f WHERE f.follower_id = u.id AND f.status = \'accepted\') AS following,
+            (SELECT COUNT(*) FROM ' . t('follows') . ' f2 WHERE f2.followee_id = u.id AND f2.status = \'accepted\') AS followers
+            FROM ' . t('users') . ' u ORDER BY u.role DESC, u.created_at DESC')->fetchAll();
+        send_json(['ok' => true, 'users' => array_map(fn($r) => [
+            'id' => (int)$r['id'], 'name' => $r['name'], 'email' => $r['email'], 'username' => $r['username'],
+            'role' => (int)$r['role'], 'roleLabel' => tr(ROLE_LABELS[(int)$r['role']] ?? 'User'), 'status' => $r['status'],
+            'verified' => !empty($r['email_verified_at']) || (bool)$r['google'], 'mustChangePassword' => (bool)$r['must_change_password'],
+            'createdAt' => $r['created_at'], 'lastLoginAt' => $r['last_login_at'], 'lastSeenAt' => $r['last_seen_at'],
+            'google' => (bool)$r['google'], 'savaccount' => (bool)$r['savaccount'], 'hasPassword' => (bool)$r['has_password'],
+            'lists' => (int)$r['lists'], 'items' => (int)$r['items'], 'following' => (int)$r['following'], 'followers' => (int)$r['followers'],
+            'canManage' => can_manage($me, $r), 'isMe' => (int)$r['id'] === $me['id'],
+        ], $rows)]);
+
+    case 'admin.user.update':
+        $me = writer(false, ROLE_ADMIN);
+        $target = managed_user($me);
+        $b = body();
+        // The email identifies the account (and its Google sign-in): not even administrators change it
+        $name = s($b, 'name', 80, true, 'Name');
+        if (mb_strlen($name) < 2) fail('Enter your name.', 422, 'validation');
+        $status = ($b['status'] ?? 'active') === 'disabled' ? 'disabled' : 'active';
+        $role = (int)($b['role'] ?? $target['role']);
+        if (!in_array($role, [ROLE_USER, ROLE_ADMIN], true)) $role = (int)$target['role'];
+        if ($role !== (int)$target['role'] && $me['role'] < ROLE_MASTER) fail('Only the master admin can appoint or remove administrators.', 403, 'forbidden');
+        db()->prepare('UPDATE ' . t('users') . ' SET name = ?, status = ?, role = ? WHERE id = ?')->execute([$name, $status, $role, $target['id']]);
+        if ($status === 'disabled') db()->prepare('DELETE FROM ' . t('auth_tokens') . ' WHERE user_id = ?')->execute([$target['id']]);
+        send_json(['ok' => true]);
+
+    case 'admin.user.reset_password':
+        // For who lost the password (the app sends them to the contact form): a temporary one, changed at the next sign-in
+        $me = writer(false, ROLE_ADMIN);
+        $target = managed_user($me);
+        $pw = temp_password();
+        db()->prepare('UPDATE ' . t('users') . ' SET password_hash = ?, must_change_password = 1 WHERE id = ?')->execute([password_hash($pw, PASSWORD_DEFAULT), $target['id']]);
+        db()->prepare('DELETE FROM ' . t('auth_tokens') . ' WHERE user_id = ?')->execute([$target['id']]);
+        send_json(['ok' => true, 'password' => $pw]);
+
+    case 'admin.user.signout':
+        $me = writer(false, ROLE_ADMIN);
+        $target = managed_user($me);
+        db()->prepare('DELETE FROM ' . t('auth_tokens') . ' WHERE user_id = ?')->execute([$target['id']]);
+        send_json(['ok' => true]);
+
+    case 'admin.user.delete':
+        $me = writer(false, ROLE_ADMIN);
+        $target = managed_user($me);
+        db()->prepare('DELETE FROM ' . t('users') . ' WHERE id = ?')->execute([$target['id']]); // lists, items, follows, claims and comments follow (ON DELETE CASCADE)
+        send_json(['ok' => true]);
+
+    case 'admin.user.transfer_master':
+        $me = writer(false, ROLE_MASTER);
+        $b = body();
+        $target = user_row((int)($b['id'] ?? 0));
+        if (!$target) fail('User not found.', 404, 'not_found');
+        if ((int)$target['id'] === $me['id']) fail('You are already the master admin.', 422, 'validation');
+        if ($target['status'] !== 'active') fail('The new master admin must have an active account.', 422, 'validation');
+        $row = user_row($me['id']);
+        if ($row['password_hash'] === '') fail('To hand over the role, first set a password for your account (Profile → Set a password).', 422, 'no_password');
+        if (too_many_attempts('password', 10, 15)) fail('Too many attempts: try again in a few minutes.', 429, 'rate_limited');
+        if (!password_verify((string)($b['password'] ?? ''), $row['password_hash'])) {
+            record_attempt('password');
+            fail('Wrong password.', 422, 'bad_password');
+        }
+        db()->beginTransaction();
+        db()->prepare('UPDATE ' . t('users') . ' SET role = ? WHERE id = ?')->execute([ROLE_ADMIN, $me['id']]);
+        db()->prepare('UPDATE ' . t('users') . ' SET role = ? WHERE id = ?')->execute([ROLE_MASTER, $target['id']]);
+        db()->commit();
+        normalize_master_admin();
+        send_json(['ok' => true]);
 
     default:
         fail('Unknown action.', 404, 'unknown_route');

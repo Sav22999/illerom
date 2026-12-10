@@ -92,6 +92,17 @@ function translations_it(): array
         'You cannot follow yourself.' => 'Non puoi seguire te stesso.',
         'You already follow this person.' => 'Segui già questa persona.',
         'This is your list: what your friends decide stays a surprise.' => 'È la tua lista: quello che decidono i tuoi amici resta una sorpresa.',
+        // Admin portal
+        'You cannot edit this account.' => 'Non puoi modificare questo account.',
+        'Only the master admin can appoint or remove administrators.' => 'Solo il master admin può nominare o rimuovere gli amministratori.',
+        'You are already the master admin.' => 'Sei già il master admin.',
+        'The new master admin must have an active account.' => 'Il nuovo master admin deve avere un account attivo.',
+        'The master admin cannot delete their own account: first hand the role over to another administrator.' => 'Il master admin non può eliminare il proprio account: prima passa il ruolo a un altro amministratore.',
+        'To hand over the role, first set a password for your account (Profile → Set a password).' => 'Per passare il ruolo, prima imposta una password per il tuo account (Profilo → Imposta una password).',
+        'Wrong password.' => 'Password errata.',
+        'Before continuing you must choose a new password.' => 'Prima di continuare devi scegliere una nuova password.',
+        'You don\'t have permission for this action.' => 'Non hai i permessi per questa azione.',
+        'User' => 'Utente', 'Administrator' => 'Amministratore', 'Master admin' => 'Master admin',
         'Name' => 'Nome', 'Email' => 'Email', 'Title' => 'Titolo', 'Description' => 'Descrizione', 'Notes' => 'Note', 'Message' => 'Messaggio',
     ];
 }

@@ -1,6 +1,6 @@
 /* Giftwise — service worker: the app shell works offline, data always comes from the network. */
-const CACHE = 'giftwise-1.2.6.1';
-const SHELL = ['./', 'index.html', 'manifest.webmanifest', 'assets/app.css?v=1.2.5', 'assets/giftwise.css?v=1.2.5.1', 'assets/i18n.js?v=1.2.5', 'assets/api.js?v=1.2.5', 'assets/ui.js?v=1.2.5', 'assets/app.js?v=1.2.5', 'assets/icons/icon-192.png', 'assets/fonts/inter-latin-wght-normal.woff2'];
+const CACHE = 'giftwise-1.3.0';
+const SHELL = ['./', 'index.html', 'manifest.webmanifest', 'assets/app.css?v=1.3.0', 'assets/giftwise.css?v=1.3.0', 'assets/i18n.js?v=1.3.0', 'assets/api.js?v=1.3.0', 'assets/ui.js?v=1.3.0', 'assets/app.js?v=1.3.0', 'assets/icons/icon-192.png', 'assets/fonts/inter-latin-wght-normal.woff2'];
 
 self.addEventListener('install', e => {
     e.waitUntil(caches.open(CACHE).then(c => c.addAll(SHELL)).then(() => self.skipWaiting()));
