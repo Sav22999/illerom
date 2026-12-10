@@ -58,26 +58,26 @@ $files = ['savdrive' => ['Ogni file', '.savdoc', '.savspr', '.savpre', '.savwhi'
     'savpodcasts' => ['RSS', 'OPML'], 'savsplits' => ['.savspl', 'CSV'], 'savcontacts' => ['.savcon', 'vCard', 'CSV'], 'savreads' => ['.savrea', 'RSS', 'OPML', 'Pocket', 'Instapaper'], 'savpdfs' => ['PDF', '.savpdf']];
 // what each app does with the others: [other app, it, en]
 $works = [
-    'savdrive' => [['savdocuments', 'Nuovi documenti creati nel drive, aperti in SavDocuments con un tocco.', 'New documents created in the drive, opened in SavDocuments with one press.'], ['savspreadsheets', 'Fogli di calcolo nuovi accanto ai file che contano.', 'New spreadsheets next to the files that matter.'], ['savpresentations', 'Le presentazioni nella stessa cartella delle immagini che usano.', 'Presentations in the same folder as the pictures they use.'], ['savpdfs', 'Un PDF si apre in SavPdfs, da leggere o da modificare con «Modifica».', 'A PDF opens in SavPdfs, to read or to change with «Edit».'], ['savphotos', 'Foto e video del drive in una galleria per giorno; gli album del Vault di SavPhotos sono cartelle del Vault del drive.', 'Photos and videos of the drive in a gallery by day; the Vault albums of SavPhotos are folders of the Vault of the drive.']],
-    'savdocuments' => [['savbooks', 'Dal menu ⋮ il documento diventa un e-book, con le sue immagini.', 'From the ⋮ menu the document becomes an e-book, with its pictures.'], ['savdiagrams', 'Inserisci → Diagramma mette nel testo un diagramma di SavDiagrams.', 'Insert → Diagram puts a SavDiagrams diagram into the text.'], ['savpresentations', 'Lo stesso modo di lavorare in più persone, con commenti e versioni.', 'The same way of working together, with comments and versions.'], ['savnotes', 'Gli appunti a mano in SavNotes, il testo da consegnare qui.', 'Handwritten notes in SavNotes, the text to hand in here.']],
-    'savspreadsheets' => [['savdocuments', 'I numeri qui, la relazione che li racconta in SavDocuments: lo stesso modo di condividere, commentare e tornare alle versioni.', 'The figures here, the report that tells them in SavDocuments: the same way of sharing, commenting and going back to versions.'], ['savpresentations', 'I grafici dei tuoi dati, poi le slide che li presentano.', 'The charts of your data, then the slides that present them.']],
-    'savbooks' => [['savdocuments', 'Scrivi in SavDocuments, poi apri il documento qui: titoli, immagini e note diventano capitoli.', 'Write in SavDocuments, then open the document here: headings, pictures and notes become chapters.'], ['savnotes', 'Gli appunti e la scaletta a mano, prima di scrivere il libro.', 'Handwritten notes and the outline, before writing the book.']],
-    'savpresentations' => [['savdocuments', 'Il documento da cui nasce la presentazione, con gli stessi grafici e tabelle.', 'The document the presentation comes from, with the same charts and tables.'], ['savwhiteboard', 'L’idea abbozzata alla lavagna, poi messa in ordine nelle slide.', 'The idea sketched on the board, then put in order on the slides.'], ['savdiagrams', 'Un diagramma di SavDiagrams sulla slide, dal pannello delle immagini.', 'A SavDiagrams diagram on the slide, from the pictures panel.']],
+    'savdrive' => [['savdocuments', 'Nuovi documenti creati nel drive, aperti in SavDocuments con un tocco.', 'New documents created in the drive, opened in SavDocuments with one press.'], ['savspreadsheets', 'Fogli di calcolo nuovi accanto ai file che contano.', 'New spreadsheets next to the files that matter.'], ['savpresentations', 'Le presentazioni nella stessa cartella delle immagini che usano.', 'Presentations in the same folder as the pictures they use.'], ['savpdfs', 'Un PDF si apre in SavPdfs, da leggere o da modificare con «Modifica».', 'A PDF opens in SavPdfs, to read or to change with «Edit».'], ['savphotos', 'Foto e video del drive in una galleria per giorno; gli album del Vault di SavPhotos sono cartelle del Vault del drive.', 'Photos and videos of the drive in a gallery by day; the Vault albums of SavPhotos are folders of the Vault of the drive.'], ['savbooks', 'Nuovi libri creati nel drive, aperti in SavBooks e risalvati qui.', 'New books created in the drive, opened in SavBooks and saved back here.'], ['savwhiteboard', 'Nuove lavagne create nel drive, aperte in SavWhiteboard e risalvate qui.', 'New boards created in the drive, opened in SavWhiteboard and saved back here.'], ['savnotes', 'Nuovi quaderni creati nel drive, aperti in SavNotes e risalvati qui.', 'New notebooks created in the drive, opened in SavNotes and saved back here.'], ['savdiagrams', 'Nuovi diagrammi creati nel drive, aperti in SavDiagrams e risalvati qui.', 'New diagrams created in the drive, opened in SavDiagrams and saved back here.']],
+    'savdocuments' => [['savbooks', 'Dal menu ⋮ il documento diventa un e-book, con le sue immagini.', 'From the ⋮ menu the document becomes an e-book, with its pictures.'], ['savdiagrams', 'Inserisci → Diagramma mette nel testo un diagramma di SavDiagrams.', 'Insert → Diagram puts a SavDiagrams diagram into the text.'], ['savpresentations', 'Lo stesso modo di lavorare in più persone, con commenti e versioni.', 'The same way of working together, with comments and versions.'], ['savnotes', 'Gli appunti a mano in SavNotes, il testo da consegnare qui.', 'Handwritten notes in SavNotes, the text to hand in here.'], ['savdrive', 'Le immagini del tuo drive dalla finestra «Inserisci media»; un file del drive si apre qui e si risalva con un tocco.', 'Pictures from your drive in the Insert media window; a drive file opens here and is saved back with one press.'], ['savwhiteboard', 'Una lavagna di SavWhiteboard dalla finestra «Inserisci media»: resta collegata e si aggiorna.', 'A SavWhiteboard board from the Insert media window: it stays linked and updates.'], ['savspreadsheets', 'Celle come tabella o un grafico di SavSpreadsheets, dalla finestra «Inserisci media», che si aggiornano dal foglio.', 'Cells as a table or a SavSpreadsheets chart, from the Insert media window, refreshed from the sheet.'], ['savpdfs', 'Il PDF esportato si apre in SavPdfs, da firmare, unire o modificare.', 'The exported PDF opens in SavPdfs, to sign, merge or edit.']],
+    'savspreadsheets' => [['savdocuments', 'I numeri qui, la relazione che li racconta in SavDocuments: lo stesso modo di condividere, commentare e tornare alle versioni.', 'The figures here, the report that tells them in SavDocuments: the same way of sharing, commenting and going back to versions.'], ['savpresentations', 'I grafici dei tuoi dati, poi le slide che li presentano.', 'The charts of your data, then the slides that present them.'], ['savdrive', 'Le immagini del tuo drive dalla finestra «Inserisci media»; un file del drive si apre qui e si risalva con un tocco.', 'Pictures from your drive in the Insert media window; a drive file opens here and is saved back with one press.'], ['savdiagrams', 'Un diagramma di SavDiagrams dalla finestra «Inserisci media», che resta collegato.', 'A SavDiagrams diagram from the Insert media window, which stays linked.'], ['savwhiteboard', 'Una lavagna di SavWhiteboard dalla finestra «Inserisci media»: resta collegata e si aggiorna.', 'A SavWhiteboard board from the Insert media window: it stays linked and updates.'], ['savbooks', 'Celle come tabella o un grafico in un libro, che si aggiornano dal foglio.', 'Cells as a table or a chart in a book, refreshed from the sheet.'], ['savnotes', 'Un grafico entra in SavNotes come immagine, dalla finestra «Inserisci media».', 'A chart goes into SavNotes as a picture, from the Insert media window.'], ['savforms', 'Un grafico entra in SavForms come immagine, dalla finestra «Inserisci media».', 'A chart goes into SavForms as a picture, from the Insert media window.'], ['savnewsletters', 'Un grafico entra in SavNewsletters come immagine, dalla finestra «Inserisci media».', 'A chart goes into SavNewsletters as a picture, from the Insert media window.'], ['savpdfs', 'Un grafico entra in SavPdfs come immagine, dalla finestra «Inserisci media».', 'A chart goes into SavPdfs as a picture, from the Insert media window.']],
+    'savbooks' => [['savdocuments', 'Scrivi in SavDocuments, poi apri il documento qui: i titoli diventano capitoli, con le loro immagini e note.', 'Write in SavDocuments, then open the document here: headings become chapters, with their pictures and notes.'], ['savnotes', 'Gli appunti e la scaletta a mano, prima di scrivere il libro.', 'Handwritten notes and the outline, before writing the book.'], ['savdrive', 'Le immagini del tuo drive dalla finestra «Inserisci media»; un file del drive si apre qui e si risalva con un tocco.', 'Pictures from your drive in the Insert media window; a drive file opens here and is saved back with one press.'], ['savdiagrams', 'Un diagramma di SavDiagrams dalla finestra «Inserisci media», che resta collegato.', 'A SavDiagrams diagram from the Insert media window, which stays linked.'], ['savwhiteboard', 'Una lavagna di SavWhiteboard dalla finestra «Inserisci media»: resta collegata e si aggiorna.', 'A SavWhiteboard board from the Insert media window: it stays linked and updates.'], ['savspreadsheets', 'Celle come tabella o un grafico di SavSpreadsheets, dalla finestra «Inserisci media», che si aggiornano dal foglio.', 'Cells as a table or a SavSpreadsheets chart, from the Insert media window, refreshed from the sheet.'], ['savpdfs', 'Il PDF esportato si apre in SavPdfs, da firmare, unire o modificare.', 'The exported PDF opens in SavPdfs, to sign, merge or edit.']],
+    'savpresentations' => [['savdocuments', 'Lo stesso modo di condividere e commentare; tabelle e grafici di SavSpreadsheets entrano in tutti e due.', 'The same way of sharing and commenting; SavSpreadsheets tables and charts go into both.'], ['savwhiteboard', 'L’idea abbozzata alla lavagna, poi messa in ordine nelle slide.', 'The idea sketched on the board, then put in order on the slides.'], ['savdiagrams', 'Un diagramma di SavDiagrams sulla slide, dalla finestra «Inserisci media»: resta collegato e si ridisegna se lo cambi.', 'A SavDiagrams diagram on the slide, from the Insert media window: it stays linked and redraws if you change it.'], ['savdrive', 'Le immagini del tuo drive dalla finestra «Inserisci media»; un file del drive si apre qui e si risalva con un tocco.', 'Pictures from your drive in the Insert media window; a drive file opens here and is saved back with one press.'], ['savspreadsheets', 'Celle come tabella o un grafico di SavSpreadsheets, dalla finestra «Inserisci media», che si aggiornano dal foglio.', 'Cells as a table or a SavSpreadsheets chart, from the Insert media window, refreshed from the sheet.'], ['savpdfs', 'Il PDF esportato si apre in SavPdfs, da firmare, unire o modificare.', 'The exported PDF opens in SavPdfs, to sign, merge or edit.']],
     'savschedules' => [['savcalendar', 'La data scelta e i posti prenotati entrano nel calendario; dal calendario nasce un sondaggio.', 'The chosen date and booked slots go into the calendar; a poll can start from the calendar.'], ['savtasks', 'I sondaggi ancora da decidere compaiono tra le cose da fare.', 'Polls still to decide show among the things to do.']],
-    'savcalendar' => [['savschedules', 'Date scelte e posti prenotati compaiono da soli.', 'Chosen dates and booked slots show up by themselves.'], ['savtasks', 'Le attività con scadenza sono nel giorno giusto.', 'Tasks with a due day sit on the right day.'], ['savforms', 'Le scadenze dei moduli, che si chiudono da soli.', 'The deadlines of forms, which close by themselves.'], ['savnewsletters', 'Le newsletter programmate, nel giorno in cui partiranno.', 'Planned newsletters, on the day they will go out.']],
+    'savcalendar' => [['savschedules', 'Date scelte e posti prenotati compaiono da soli.', 'Chosen dates and booked slots show up by themselves.'], ['savtasks', 'Le attività con scadenza sono nel giorno giusto.', 'Tasks with a due day sit on the right day.'], ['savforms', 'Le scadenze dei moduli, che si chiudono da soli.', 'The deadlines of forms, which close by themselves.'], ['savnewsletters', 'Le newsletter programmate, nel giorno in cui partiranno.', 'Planned newsletters, on the day they will go out.'], ['savcontacts', 'I compleanni dei contatti, con gli anni che compiono.', 'The birthdays of your contacts, with the age they turn.']],
     'savtasks' => [['savcalendar', 'Le attività con scadenza compaiono nel calendario.', 'Tasks with a due day show in the calendar.'], ['savschedules', 'Un’attività può diventare un sondaggio; i sondaggi da decidere arrivano qui.', 'A task can become a poll; polls to decide arrive here.'], ['savspreadsheets', 'Il tempo tracciato, con ore e importi, si apre come foglio di calcolo.', 'The time tracked, with hours and amounts, opens as a spreadsheet.']],
-    'savforms' => [['savcalendar', 'La scadenza del modulo è nel calendario, e a quell’ora il modulo si chiude.', 'The deadline of the form is in the calendar, and at that time the form closes.'], ['savschedules', 'Per scegliere una data meglio un sondaggio di SavSchedules: stesso account.', 'To pick a date, a SavSchedules poll is better: same account.']],
-    'savwhiteboard' => [['savnotes', 'Stessi strumenti di scrittura a mano, ma su fogli di quaderno.', 'The same handwriting tools, but on notebook sheets.'], ['savpresentations', 'Dallo schizzo alla slide.', 'From the sketch to the slide.'], ['savdiagrams', 'Dallo schizzo al diagramma: il menu ⋮ trasforma la lavagna in un diagramma pulito.', 'From the sketch to the diagram: the ⋮ menu turns the board into a clean diagram.']],
-    'savdiagrams' => [['savwhiteboard', 'Lo schizzo fatto alla lavagna diventa un diagramma, con le sue forme, i testi e le frecce.', 'The sketch made on the board becomes a diagram, with its shapes, texts and arrows.'], ['savdocuments', 'Inserisci un diagramma in un documento, come immagine nitida.', 'Insert a diagram into a document, as a sharp picture.'], ['savpresentations', 'Lo schema giusto sulla slide giusta.', 'The right scheme on the right slide.']],
-    'savnotes' => [['savwhiteboard', 'Quando un foglio non basta, una lavagna senza bordi.', 'When a sheet is not enough, a board without edges.'], ['savdocuments', 'Il testo che diventa un documento vero.', 'The text that becomes a real document.']],
-    'savnewsletters' => [['savcalendar', 'Gli invii programmati compaiono nel calendario.', 'Planned sendings show in the calendar.'], ['savforms', 'Un modulo per raccogliere iscrizioni o opinioni dai lettori.', 'A form to gather sign-ups or opinions from readers.']],
-    'savmail' => [['savcalendar', 'Lo stesso account di calendario, attività e sondaggi: un accesso per tutti.', 'The same account as the calendar, tasks and polls: one sign-in for all.'], ['savdrive', 'Gli allegati da conservare trovano posto nel drive.', 'The attachments worth keeping find a place in the drive.']],
+    'savforms' => [['savcalendar', 'La scadenza del modulo è nel calendario, e a quell’ora il modulo si chiude.', 'The deadline of the form is in the calendar, and at that time the form closes.'], ['savschedules', 'Per scegliere una data meglio un sondaggio di SavSchedules: stesso account.', 'To pick a date, a SavSchedules poll is better: same account.'], ['savdrive', 'Le immagini del tuo drive dalla finestra «Inserisci media».', 'Pictures from your drive in the Insert media window.'], ['savdiagrams', 'Un diagramma di SavDiagrams dalla finestra «Inserisci media», come immagine.', 'A SavDiagrams diagram from the Insert media window, as a picture.'], ['savwhiteboard', 'Una lavagna di SavWhiteboard dalla finestra «Inserisci media», come immagine.', 'A SavWhiteboard board from the Insert media window, as a picture.'], ['savspreadsheets', 'Un grafico di SavSpreadsheets come immagine, dalla finestra «Inserisci media».', 'A SavSpreadsheets chart as a picture, from the Insert media window.']],
+    'savwhiteboard' => [['savnotes', 'Stessi strumenti di scrittura a mano, ma su fogli di quaderno.', 'The same handwriting tools, but on notebook sheets.'], ['savpresentations', 'Dallo schizzo alla slide.', 'From the sketch to the slide.'], ['savdiagrams', 'Dallo schizzo al diagramma: il menu ⋮ trasforma la lavagna in un diagramma pulito.', 'From the sketch to the diagram: the ⋮ menu turns the board into a clean diagram.'], ['savdrive', 'Le immagini del tuo drive dalla finestra «Inserisci media»; un file del drive si apre qui e si risalva con un tocco.', 'Pictures from your drive in the Insert media window; a drive file opens here and is saved back with one press.'], ['savspreadsheets', 'Un grafico di SavSpreadsheets come immagine, dalla finestra «Inserisci media».', 'A SavSpreadsheets chart as a picture, from the Insert media window.'], ['savdocuments', 'Una lavagna entra in SavDocuments dalla finestra «Inserisci media», e resta collegata.', 'A board goes into SavDocuments from the Insert media window, and stays linked.'], ['savbooks', 'Una lavagna entra in SavBooks dalla finestra «Inserisci media», e resta collegata.', 'A board goes into SavBooks from the Insert media window, and stays linked.'], ['savforms', 'Una lavagna entra in SavForms dalla finestra «Inserisci media», come immagine.', 'A board goes into SavForms from the Insert media window, as a picture.'], ['savnewsletters', 'Una lavagna entra in SavNewsletters dalla finestra «Inserisci media», come immagine.', 'A board goes into SavNewsletters from the Insert media window, as a picture.'], ['savpdfs', 'Una lavagna entra in SavPdfs dalla finestra «Inserisci media», come immagine.', 'A board goes into SavPdfs from the Insert media window, as a picture.']],
+    'savdiagrams' => [['savwhiteboard', 'Lo schizzo fatto alla lavagna diventa un diagramma, con le sue forme, i testi e le frecce.', 'The sketch made on the board becomes a diagram, with its shapes, texts and arrows.'], ['savdocuments', 'Inserisci un diagramma in un documento, come immagine nitida.', 'Insert a diagram into a document, as a sharp picture.'], ['savpresentations', 'Lo schema giusto sulla slide giusta.', 'The right scheme on the right slide.'], ['savspreadsheets', 'Un diagramma entra in SavSpreadsheets dalla finestra «Inserisci media», e resta collegato.', 'A diagram goes into SavSpreadsheets from the Insert media window, and stays linked.'], ['savbooks', 'Un diagramma entra in SavBooks dalla finestra «Inserisci media», e resta collegato.', 'A diagram goes into SavBooks from the Insert media window, and stays linked.'], ['savnotes', 'Un diagramma entra in SavNotes dalla finestra «Inserisci media», e resta collegato.', 'A diagram goes into SavNotes from the Insert media window, and stays linked.'], ['savforms', 'Un diagramma entra in SavForms dalla finestra «Inserisci media», come immagine.', 'A diagram goes into SavForms from the Insert media window, as a picture.'], ['savnewsletters', 'Un diagramma entra in SavNewsletters dalla finestra «Inserisci media», come immagine.', 'A diagram goes into SavNewsletters from the Insert media window, as a picture.'], ['savpdfs', 'Un diagramma entra in SavPdfs dalla finestra «Inserisci media», come immagine.', 'A diagram goes into SavPdfs from the Insert media window, as a picture.'], ['savdrive', 'Un diagramma del drive si apre qui e si risalva con un tocco.', 'A diagram of the drive opens here and is saved back with one press.']],
+    'savnotes' => [['savwhiteboard', 'Quando un foglio non basta, una lavagna senza bordi.', 'When a sheet is not enough, a board without edges.'], ['savdocuments', 'Gli appunti a mano qui, il testo da scrivere in SavDocuments: lo stesso account.', 'Handwritten notes here, the text to write in SavDocuments: the same account.'], ['savdrive', 'Le immagini del tuo drive dalla finestra «Inserisci media»; un file del drive si apre qui e si risalva con un tocco.', 'Pictures from your drive in the Insert media window; a drive file opens here and is saved back with one press.'], ['savdiagrams', 'Un diagramma di SavDiagrams dalla finestra «Inserisci media», che resta collegato.', 'A SavDiagrams diagram from the Insert media window, which stays linked.'], ['savspreadsheets', 'Un grafico di SavSpreadsheets come immagine, dalla finestra «Inserisci media».', 'A SavSpreadsheets chart as a picture, from the Insert media window.']],
+    'savnewsletters' => [['savcalendar', 'Gli invii programmati compaiono nel calendario.', 'Planned sendings show in the calendar.'], ['savdrive', 'Le immagini del tuo drive dalla finestra «Inserisci media».', 'Pictures from your drive in the Insert media window.'], ['savdiagrams', 'Un diagramma di SavDiagrams dalla finestra «Inserisci media», come immagine.', 'A SavDiagrams diagram from the Insert media window, as a picture.'], ['savwhiteboard', 'Una lavagna di SavWhiteboard dalla finestra «Inserisci media», come immagine.', 'A SavWhiteboard board from the Insert media window, as a picture.'], ['savspreadsheets', 'Un grafico di SavSpreadsheets come immagine, dalla finestra «Inserisci media».', 'A SavSpreadsheets chart as a picture, from the Insert media window.']],
+    'savmail' => [['savcalendar', 'Lo stesso account di calendario, attività e sondaggi: un accesso per tutti.', 'The same account as the calendar, tasks and polls: one sign-in for all.'], ['savcontacts', 'Mentre scrivi un indirizzo, i destinatari suggeriti dalla rubrica di SavContacts.', 'As you type an address, recipients suggested from the SavContacts address book.']],
     'savphotos' => [['savdrive', 'Le foto sono file del drive, nella cartella SavPhotos: stesso account, stesso spazio; gli album del Vault stanno nel Vault del drive.', 'The photos are files of the drive, in the SavPhotos folder: same account, same space; Vault albums live in the Vault of the drive.'], ['savcontacts', 'Ogni persona riconosciuta si collega a un contatto, e il nome resta lo stesso nelle due app.', 'Each person recognised is linked to a contact, and the name stays the same in both apps.'], ['savbooks', 'Le foto tra i capitoli dell’e-book.', 'Photos between the chapters of the e-book.'], ['savdocuments', 'Le foto nel documento.', 'Photos in the document.'], ['savforms', 'Una foto nel modulo, accanto alle domande.', 'A photo in the form, next to the questions.'], ['savnewsletters', 'Le foto nel testo della newsletter.', 'Photos in the text of the newsletter.'], ['savnotes', 'Le foto nelle pagine dei quaderni.', 'Photos in the pages of the notebooks.'], ['savpdfs', 'Una foto dentro le pagine del PDF.', 'A photo inside the pages of the PDF.'], ['savpresentations', 'Le foto migliori nelle slide.', 'The best photos in the slides.'], ['savspreadsheets', 'Una foto nel foglio, sopra le celle.', 'A photo in the sheet, over the cells.'], ['savwhiteboard', 'Le foto sulla lavagna, da spostare e annotare.', 'Photos on the whiteboard, to move and mark up.']],
-    'savpodcasts' => [['savnotes', 'Gli appunti di un episodio, scritti a mano su un quaderno.', 'Notes on an episode, handwritten in a notebook.'], ['savtasks', 'Un episodio da ascoltare dopo diventa un’attività.', 'An episode to listen to later becomes a task.'], ['savreads', 'La stessa idea per gli articoli: i feed dei siti e quello che salvi da leggere dopo.', 'The same idea for articles: the feeds of sites and what you save to read later.']],
-    'savcontacts' => [['savphotos', 'Le persone riconosciute in SavPhotos sono i tuoi contatti: il nome cambiato qui cambia anche lì.', 'The people recognised in SavPhotos are your contacts: a name changed here changes there too.'], ['savmail', 'Mentre scrivi a qualcuno, SavMail ti suggerisce i destinatari dalla rubrica.', 'As you write to someone, SavMail suggests the recipients from the address book.'], ['savcalendar', 'I compleanni dei contatti compaiono nel calendario, con gli anni che compiono.', 'The birthdays of the contacts show in the calendar, with the age they turn.'], ['savschedules', 'Gli invitati di un sondaggio si scelgono dalla rubrica.', 'The invitees of a poll are chosen from the address book.'], ['savsplits', 'Le persone di un gruppo di spese arrivano dai contatti.', 'The people of a group of expenses come from the contacts.'], ['savnewsletters', 'Un gruppo di contatti diventa una lista di iscritti.', 'A group of contacts becomes a list of subscribers.']],
-    'savpdfs' => [['savdrive', 'Un PDF di SavDrive si apre qui con un tocco, e modificato torna al suo posto.', 'A PDF of SavDrive opens here with one press, and once edited goes back to its place.'], ['savdocuments', 'Il PDF di un documento, da rileggere, firmare o unire ad altri.', 'The PDF of a document, to read again, sign or merge with others.'], ['savnotes', 'Gli appunti su un PDF, scritti a mano in un quaderno.', 'Notes on a PDF, handwritten in a notebook.']],
+    'savpodcasts' => [['savreads', 'La stessa idea per gli articoli: i feed dei siti e quello che salvi da leggere dopo.', 'The same idea for articles: the feeds of sites and what you save to read later.']],
+    'savcontacts' => [['savphotos', 'Le persone riconosciute in SavPhotos sono i tuoi contatti: il nome cambiato qui cambia anche lì.', 'The people recognised in SavPhotos are your contacts: a name changed here changes there too.'], ['savmail', 'Mentre scrivi a qualcuno, SavMail ti suggerisce i destinatari dalla rubrica.', 'As you write to someone, SavMail suggests the recipients from the address book.'], ['savcalendar', 'I compleanni dei contatti compaiono nel calendario, con gli anni che compiono.', 'The birthdays of the contacts show in the calendar, with the age they turn.']],
+    'savpdfs' => [['savdrive', 'Un PDF di SavDrive si apre qui con un tocco, e modificato torna al suo posto.', 'A PDF of SavDrive opens here with one press, and once edited goes back to its place.'], ['savdocuments', 'Il PDF di un documento, da rileggere, firmare o unire ad altri.', 'The PDF of a document, to read again, sign or merge with others.'], ['savnotes', 'Gli appunti su un PDF, scritti a mano in un quaderno.', 'Notes on a PDF, handwritten in a notebook.'], ['savdiagrams', 'Un diagramma di SavDiagrams dalla finestra «Inserisci media», come immagine.', 'A SavDiagrams diagram from the Insert media window, as a picture.'], ['savwhiteboard', 'Converti in SavWhiteboard: le pagine affiancate su una lavagna, da commentare.', 'Convert to SavWhiteboard: the pages side by side on a board, to comment them.'], ['savspreadsheets', 'Converti in SavSpreadsheets (sperimentale): le tabelle come foglio di calcolo.', 'Convert to SavSpreadsheets (experiment): the tables as a spreadsheet.'], ['savpresentations', 'Converti in SavPresentations: ogni pagina una slide, da presentare.', 'Convert to SavPresentations: each page a slide, to present it.'], ['savbooks', 'Converti in SavBooks: il testo come libro, i titoli come capitoli.', 'Convert to SavBooks: the text as a book, its titles as chapters.']],
     'savreads' => [['savpodcasts', 'La stessa idea, testo invece di audio: i feed, il punto in cui eri rimasto, lo stesso account.', 'The same idea, text instead of audio: the feeds, where you stopped, the same account.'], ['savnotes', 'Gli appunti su un articolo, con le sue evidenziazioni, in un quaderno.', 'Notes on an article, with its highlights, in a notebook.'], ['savtasks', 'Un articolo da leggere diventa un’attività.', 'An article to read becomes a task.']],
-    'savsplits' => [['savcalendar', 'Lo stesso account del calendario: il viaggio è lì, le sue spese qui.', 'The same account as the calendar: the trip is there, its expenses here.'], ['savforms', 'Un modulo per raccogliere le quote di un evento.', 'A form to collect the shares of an event.']],
+    'savsplits' => [['savcalendar', 'Lo stesso account del calendario: il viaggio è lì, le sue spese qui.', 'The same account as the calendar: the trip is there, its expenses here.']],
 ];
 
 // what makes each app its own, shown by name in "What you can do": [nome it, testo it, name en, text en]
@@ -665,19 +665,37 @@ $workfeat = [
         ],
         'savspreadsheets' => [
             ['Nuovi fogli di calcolo accanto ai file che contano', 'New spreadsheets next to the files that matter'],
-            ['.savspr e .xlsx con l’anteprima del foglio', '.savspr and .xlsx with a preview of the sheet'],
+            ['I file .savspr con l’anteprima del foglio, calcolata da SavSpreadsheets', '.savspr files with a preview of the sheet, computed by SavSpreadsheets'],
             ['Si risalvano nel drive con un tocco', 'Saved back to the drive with one press'],
         ],
         'savpresentations' => [
             ['Presentazioni create nel drive, nella cartella delle immagini che usano', 'Presentations created in the drive, in the folder of the pictures they use'],
-            ['.savpre e .pptx con l’anteprima della slide', '.savpre and .pptx with a preview of the slide'],
+            ['I file .savpre con l’anteprima della slide, disegnata da SavPresentations', '.savpre files with a preview of the slide, drawn by SavPresentations'],
             ['Aperte in SavPresentations e risalvate qui', 'Opened in SavPresentations and saved back here'],
+        ],
+        'savbooks' => [
+            ['Nuovi libri creati nel drive, aperti in SavBooks e risalvati qui', 'New books created in the drive, opened in SavBooks and saved back here'],
+        ],
+        'savwhiteboard' => [
+            ['Nuove lavagne create nel drive, aperte in SavWhiteboard e risalvate qui', 'New boards created in the drive, opened in SavWhiteboard and saved back here'],
+        ],
+        'savnotes' => [
+            ['Nuovi quaderni creati nel drive, aperti in SavNotes e risalvati qui', 'New notebooks created in the drive, opened in SavNotes and saved back here'],
+        ],
+        'savdiagrams' => [
+            ['Nuovi diagrammi creati nel drive, aperti in SavDiagrams e risalvati qui', 'New diagrams created in the drive, opened in SavDiagrams and saved back here'],
+        ],
+        'savpdfs' => [
+            ['Un PDF si apre in SavPdfs, da leggere o da modificare con «Modifica»', 'A PDF opens in SavPdfs, to read or to change with «Edit»'],
+        ],
+        'savphotos' => [
+            ['Foto e video del drive in una galleria per giorno; gli album del Vault di SavPhotos sono cartelle del Vault del drive', 'Photos and videos of the drive in a gallery by day; the Vault albums of SavPhotos are folders of the Vault of the drive'],
         ],
     ],
     'savdocuments' => [
         'savbooks' => [
             ['Dal menu ⋮ il documento diventa un e-book, con le sue immagini', 'From the ⋮ menu the document becomes an e-book, with its pictures'],
-            ['Titoli, immagini e note diventano capitoli', 'Headings, pictures and notes become chapters'],
+            ['I titoli diventano capitoli; immagini e note vengono con loro', 'Headings become chapters; pictures and notes come along'],
         ],
         'savdiagrams' => [
             ['Inserisci → Diagramma mette un diagramma di SavDiagrams nel testo', 'Insert → Diagram puts a SavDiagrams diagram into the text'],
@@ -685,11 +703,23 @@ $workfeat = [
         ],
         'savpresentations' => [
             ['Lo stesso modo di lavorare in più persone, con commenti e versioni', 'The same way of working together, with comments and versions'],
-            ['Il documento da cui nasce la presentazione', 'The document the presentation comes from'],
+            ['La stessa condivisione: persone, accesso generale e link usa e getta', 'The same sharing: people, general access and single-use links'],
         ],
         'savnotes' => [
             ['Gli appunti a mano in SavNotes, il testo da consegnare qui', 'Handwritten notes in SavNotes, the text to hand in here'],
-            ['Il testo di un quaderno diventa un documento vero', 'A notebook’s text becomes a real document'],
+        ],
+        'savdrive' => [
+            ['Le immagini del tuo drive, dalla finestra «Inserisci media»', 'Pictures from your drive, from the Insert media window'],
+            ['Un file del drive si apre qui, e il tasto a forma di nuvola lo risalva', 'A drive file opens here, and the cloud button saves it back'],
+        ],
+        'savwhiteboard' => [
+            ['Una lavagna di SavWhiteboard dalla finestra «Inserisci media»: resta collegata e si aggiorna', 'A SavWhiteboard board from the Insert media window: it stays linked and updates'],
+        ],
+        'savspreadsheets' => [
+            ['Celle come tabella o un grafico di SavSpreadsheets, dalla finestra «Inserisci media», che si aggiornano dal foglio', 'Cells as a table or a SavSpreadsheets chart, from the Insert media window, refreshed from the sheet'],
+        ],
+        'savpdfs' => [
+            ['Il PDF esportato si apre in SavPdfs, da firmare, unire o modificare', 'The exported PDF opens in SavPdfs, to sign, merge or edit'],
         ],
     ],
     'savspreadsheets' => [
@@ -701,27 +731,79 @@ $workfeat = [
             ['I grafici dei tuoi dati, poi le slide che li presentano', 'The charts of your data, then the slides that present them'],
             ['Le tabelle passano nella presentazione', 'The tables move into the presentation'],
         ],
+        'savdrive' => [
+            ['Le immagini del tuo drive, dalla finestra «Inserisci media»', 'Pictures from your drive, from the Insert media window'],
+            ['Un file del drive si apre qui, e il tasto a forma di nuvola lo risalva', 'A drive file opens here, and the cloud button saves it back'],
+        ],
+        'savdiagrams' => [
+            ['Un diagramma di SavDiagrams dalla finestra «Inserisci media», che resta collegato', 'A SavDiagrams diagram from the Insert media window, which stays linked'],
+        ],
+        'savwhiteboard' => [
+            ['Una lavagna di SavWhiteboard dalla finestra «Inserisci media»: resta collegata e si aggiorna', 'A SavWhiteboard board from the Insert media window: it stays linked and updates'],
+        ],
+        'savbooks' => [
+            ['Celle come tabella o un grafico in un libro, che si aggiornano dal foglio', 'Cells as a table or a chart in a book, refreshed from the sheet'],
+        ],
+        'savnotes' => [
+            ['Un grafico entra in SavNotes come immagine, dalla finestra «Inserisci media»', 'A chart goes into SavNotes as a picture, from the Insert media window'],
+        ],
+        'savforms' => [
+            ['Un grafico entra in SavForms come immagine, dalla finestra «Inserisci media»', 'A chart goes into SavForms as a picture, from the Insert media window'],
+        ],
+        'savnewsletters' => [
+            ['Un grafico entra in SavNewsletters come immagine, dalla finestra «Inserisci media»', 'A chart goes into SavNewsletters as a picture, from the Insert media window'],
+        ],
+        'savpdfs' => [
+            ['Un grafico entra in SavPdfs come immagine, dalla finestra «Inserisci media»', 'A chart goes into SavPdfs as a picture, from the Insert media window'],
+        ],
     ],
     'savbooks' => [
         'savdocuments' => [
             ['Scrivi in SavDocuments, poi apri il documento qui', 'Write in SavDocuments, then open the document here'],
-            ['Titoli, immagini e note diventano capitoli', 'Headings, pictures and notes become chapters'],
+            ['I titoli diventano capitoli; immagini e note vengono con loro', 'Headings become chapters; pictures and notes come along'],
         ],
         'savnotes' => [
             ['Gli appunti e la scaletta a mano, prima di scrivere il libro', 'Handwritten notes and the outline, before writing the book'],
-            ['Poi il testo passa nel libro, capitolo per capitolo', 'Then the text moves into the book, chapter by chapter'],
+        ],
+        'savdrive' => [
+            ['Le immagini del tuo drive, dalla finestra «Inserisci media»', 'Pictures from your drive, from the Insert media window'],
+            ['Un file del drive si apre qui, e il tasto a forma di nuvola lo risalva', 'A drive file opens here, and the cloud button saves it back'],
+        ],
+        'savdiagrams' => [
+            ['Un diagramma di SavDiagrams dalla finestra «Inserisci media», che resta collegato', 'A SavDiagrams diagram from the Insert media window, which stays linked'],
+        ],
+        'savwhiteboard' => [
+            ['Una lavagna di SavWhiteboard dalla finestra «Inserisci media»: resta collegata e si aggiorna', 'A SavWhiteboard board from the Insert media window: it stays linked and updates'],
+        ],
+        'savspreadsheets' => [
+            ['Celle come tabella o un grafico di SavSpreadsheets, dalla finestra «Inserisci media», che si aggiornano dal foglio', 'Cells as a table or a SavSpreadsheets chart, from the Insert media window, refreshed from the sheet'],
+        ],
+        'savpdfs' => [
+            ['Il PDF esportato si apre in SavPdfs, da firmare, unire o modificare', 'The exported PDF opens in SavPdfs, to sign, merge or edit'],
         ],
     ],
     'savpresentations' => [
         'savdocuments' => [
-            ['Il documento da cui nasce la presentazione, con gli stessi grafici e tabelle', 'The document the presentation comes from, with the same charts and tables'],
-            ['Lo stesso modo di condividere e commentare', 'The same way of sharing and commenting'],
+            ['Lo stesso modo di condividere e commentare; tabelle e grafici di SavSpreadsheets entrano in tutti e due', 'The same way of sharing and commenting; SavSpreadsheets tables and charts go into both'],
+            ['La stessa condivisione: persone, accesso generale e link usa e getta', 'The same sharing: people, general access and single-use links'],
         ],
         'savwhiteboard' => [
             ['L’idea abbozzata alla lavagna, poi messa in ordine nelle slide', 'The idea sketched on the board, then put in order on the slides'],
+            ['Una lavagna entra dalla finestra «Inserisci media»: resta collegata e si aggiorna', 'A board goes in from the Insert media window: it stays linked and updates'],
         ],
         'savdiagrams' => [
-            ['Un diagramma di SavDiagrams sulla slide, dal pannello delle immagini', 'A SavDiagrams diagram on the slide, from the pictures panel'],
+            ['Un diagramma di SavDiagrams sulla slide, dalla finestra «Inserisci media»', 'A SavDiagrams diagram on the slide, from the Insert media window'],
+            ['Resta collegato e si ridisegna se lo cambi', 'It stays linked and redraws if you change it'],
+        ],
+        'savdrive' => [
+            ['Le immagini del tuo drive, dalla finestra «Inserisci media»', 'Pictures from your drive, from the Insert media window'],
+            ['Un file del drive si apre qui, e il tasto a forma di nuvola lo risalva', 'A drive file opens here, and the cloud button saves it back'],
+        ],
+        'savspreadsheets' => [
+            ['Celle come tabella o un grafico di SavSpreadsheets, dalla finestra «Inserisci media», che si aggiornano dal foglio', 'Cells as a table or a SavSpreadsheets chart, from the Insert media window, refreshed from the sheet'],
+        ],
+        'savpdfs' => [
+            ['Il PDF esportato si apre in SavPdfs, da firmare, unire o modificare', 'The exported PDF opens in SavPdfs, to sign, merge or edit'],
         ],
     ],
     'savschedules' => [
@@ -748,6 +830,9 @@ $workfeat = [
         'savnewsletters' => [
             ['Le newsletter programmate, nel giorno in cui partiranno', 'Planned newsletters, on the day they will go out'],
         ],
+        'savcontacts' => [
+            ['I compleanni dei contatti, con gli anni che compiono', 'The birthdays of your contacts, with the age they turn'],
+        ],
     ],
     'savtasks' => [
         'savcalendar' => [
@@ -767,16 +852,53 @@ $workfeat = [
         'savschedules' => [
             ['Per scegliere una data meglio un sondaggio di SavSchedules: stesso account', 'To pick a date, a SavSchedules poll is better: same account'],
         ],
+        'savdrive' => [
+            ['Le immagini del tuo drive, dalla finestra «Inserisci media»', 'Pictures from your drive, from the Insert media window'],
+        ],
+        'savdiagrams' => [
+            ['Un diagramma di SavDiagrams dalla finestra «Inserisci media», come immagine', 'A SavDiagrams diagram from the Insert media window, as a picture'],
+        ],
+        'savwhiteboard' => [
+            ['Una lavagna di SavWhiteboard dalla finestra «Inserisci media», come immagine', 'A SavWhiteboard board from the Insert media window, as a picture'],
+        ],
+        'savspreadsheets' => [
+            ['Un grafico di SavSpreadsheets come immagine, dalla finestra «Inserisci media»', 'A SavSpreadsheets chart as a picture, from the Insert media window'],
+        ],
     ],
     'savwhiteboard' => [
         'savnotes' => [
             ['Stessi strumenti di scrittura a mano, ma su fogli di quaderno', 'The same handwriting tools, but on notebook sheets'],
+            ['Una lavagna entra in SavNotes dalla finestra «Inserisci media», e resta collegata', 'A board goes into SavNotes from the Insert media window, and stays linked'],
         ],
         'savpresentations' => [
             ['Dallo schizzo alla slide', 'From the sketch to the slide'],
+            ['Una lavagna entra sulla slide dalla finestra «Inserisci media», e resta collegata', 'A board goes onto the slide from the Insert media window, and stays linked'],
         ],
         'savdiagrams' => [
             ['Dal menu ⋮ la lavagna diventa un diagramma pulito', 'From the ⋮ menu the board becomes a clean diagram'],
+            ['E un diagramma entra su una lavagna dalla finestra «Inserisci media», collegato', 'And a diagram goes onto a board from the Insert media window, linked'],
+        ],
+        'savdrive' => [
+            ['Le immagini del tuo drive, dalla finestra «Inserisci media»', 'Pictures from your drive, from the Insert media window'],
+            ['Un file del drive si apre qui, e il tasto a forma di nuvola lo risalva', 'A drive file opens here, and the cloud button saves it back'],
+        ],
+        'savspreadsheets' => [
+            ['Un grafico di SavSpreadsheets come immagine, dalla finestra «Inserisci media»', 'A SavSpreadsheets chart as a picture, from the Insert media window'],
+        ],
+        'savdocuments' => [
+            ['Una lavagna entra in SavDocuments dalla finestra «Inserisci media», e resta collegata', 'A board goes into SavDocuments from the Insert media window, and stays linked'],
+        ],
+        'savbooks' => [
+            ['Una lavagna entra in SavBooks dalla finestra «Inserisci media», e resta collegata', 'A board goes into SavBooks from the Insert media window, and stays linked'],
+        ],
+        'savforms' => [
+            ['Una lavagna entra in SavForms dalla finestra «Inserisci media», come immagine', 'A board goes into SavForms from the Insert media window, as a picture'],
+        ],
+        'savnewsletters' => [
+            ['Una lavagna entra in SavNewsletters dalla finestra «Inserisci media», come immagine', 'A board goes into SavNewsletters from the Insert media window, as a picture'],
+        ],
+        'savpdfs' => [
+            ['Una lavagna entra in SavPdfs dalla finestra «Inserisci media», come immagine', 'A board goes into SavPdfs from the Insert media window, as a picture'],
         ],
     ],
     'savdiagrams' => [
@@ -785,33 +907,76 @@ $workfeat = [
         ],
         'savdocuments' => [
             ['Inserisci un diagramma in un documento, come immagine nitida', 'Insert a diagram into a document, as a sharp picture'],
+            ['Resta collegato: se cambi il diagramma, si ridisegna nel documento', 'It stays linked: change the diagram and it redraws in the document'],
         ],
         'savpresentations' => [
             ['Lo schema giusto sulla slide giusta', 'The right scheme on the right slide'],
+            ['Un diagramma entra sulla slide dalla finestra «Inserisci media», e resta collegato', 'A diagram goes onto the slide from the Insert media window, and stays linked'],
+        ],
+        'savspreadsheets' => [
+            ['Un diagramma entra in SavSpreadsheets dalla finestra «Inserisci media», e resta collegato', 'A diagram goes into SavSpreadsheets from the Insert media window, and stays linked'],
+        ],
+        'savbooks' => [
+            ['Un diagramma entra in SavBooks dalla finestra «Inserisci media», e resta collegato', 'A diagram goes into SavBooks from the Insert media window, and stays linked'],
+        ],
+        'savnotes' => [
+            ['Un diagramma entra in SavNotes dalla finestra «Inserisci media», e resta collegato', 'A diagram goes into SavNotes from the Insert media window, and stays linked'],
+        ],
+        'savforms' => [
+            ['Un diagramma entra in SavForms dalla finestra «Inserisci media», come immagine', 'A diagram goes into SavForms from the Insert media window, as a picture'],
+        ],
+        'savnewsletters' => [
+            ['Un diagramma entra in SavNewsletters dalla finestra «Inserisci media», come immagine', 'A diagram goes into SavNewsletters from the Insert media window, as a picture'],
+        ],
+        'savpdfs' => [
+            ['Un diagramma entra in SavPdfs dalla finestra «Inserisci media», come immagine', 'A diagram goes into SavPdfs from the Insert media window, as a picture'],
+        ],
+        'savdrive' => [
+            ['Un diagramma del drive si apre qui e si risalva con un tocco', 'A diagram of the drive opens here and is saved back with one press'],
         ],
     ],
     'savnotes' => [
         'savwhiteboard' => [
             ['Quando un foglio non basta, una lavagna senza bordi', 'When a sheet is not enough, a board without edges'],
+            ['Una lavagna entra dalla finestra «Inserisci media»: resta collegata e si aggiorna', 'A board goes in from the Insert media window: it stays linked and updates'],
         ],
         'savdocuments' => [
-            ['Il testo che diventa un documento vero', 'The text that becomes a real document'],
+            ['Gli appunti a mano qui, il testo da scrivere in SavDocuments: lo stesso account', 'Handwritten notes here, the text to write in SavDocuments: the same account'],
+        ],
+        'savdrive' => [
+            ['Le immagini del tuo drive, dalla finestra «Inserisci media»', 'Pictures from your drive, from the Insert media window'],
+            ['Un file del drive si apre qui, e il tasto a forma di nuvola lo risalva', 'A drive file opens here, and the cloud button saves it back'],
+        ],
+        'savdiagrams' => [
+            ['Un diagramma di SavDiagrams dalla finestra «Inserisci media», che resta collegato', 'A SavDiagrams diagram from the Insert media window, which stays linked'],
+        ],
+        'savspreadsheets' => [
+            ['Un grafico di SavSpreadsheets come immagine, dalla finestra «Inserisci media»', 'A SavSpreadsheets chart as a picture, from the Insert media window'],
         ],
     ],
     'savnewsletters' => [
         'savcalendar' => [
             ['Gli invii programmati compaiono nel calendario', 'Planned sendings show in the calendar'],
         ],
-        'savforms' => [
-            ['Un modulo per raccogliere iscrizioni o opinioni dai lettori', 'A form to gather sign-ups or opinions from readers'],
+        'savdrive' => [
+            ['Le immagini del tuo drive, dalla finestra «Inserisci media»', 'Pictures from your drive, from the Insert media window'],
+        ],
+        'savdiagrams' => [
+            ['Un diagramma di SavDiagrams dalla finestra «Inserisci media», come immagine', 'A SavDiagrams diagram from the Insert media window, as a picture'],
+        ],
+        'savwhiteboard' => [
+            ['Una lavagna di SavWhiteboard dalla finestra «Inserisci media», come immagine', 'A SavWhiteboard board from the Insert media window, as a picture'],
+        ],
+        'savspreadsheets' => [
+            ['Un grafico di SavSpreadsheets come immagine, dalla finestra «Inserisci media»', 'A SavSpreadsheets chart as a picture, from the Insert media window'],
         ],
     ],
     'savmail' => [
         'savcalendar' => [
             ['Lo stesso account di calendario, attività e sondaggi: un accesso per tutti', 'The same account as the calendar, tasks and polls: one sign-in for all'],
         ],
-        'savdrive' => [
-            ['Gli allegati da conservare trovano posto nel drive', 'The attachments worth keeping find a place in the drive'],
+        'savcontacts' => [
+            ['Mentre scrivi un indirizzo, i destinatari suggeriti dalla rubrica di SavContacts', 'As you type an address, recipients suggested from the SavContacts address book'],
         ],
     ],
     'savphotos' => [
@@ -822,6 +987,7 @@ $workfeat = [
         'savcontacts' => [
             ['Una persona riconosciuta si collega a un contatto: il nome resta lo stesso nelle due app', 'A person recognised is linked to a contact: the name stays the same in both apps'],
             ['La foto di un contatto può essere uno dei suoi volti in SavPhotos', 'The picture of a contact can be one of their faces in SavPhotos'],
+            ['I ricordi festeggiano i compleanni dei contatti', 'Memories mark your contacts’ birthdays'],
         ],
         'savbooks' => [
             ['Nella finestra «Inserisci media», scheda SavPhotos: le tue foto, i preferiti e gli album, con la ricerca per nome', 'In the Insert media window, SavPhotos tab: your photos, favourites and albums, with a search by name'],
@@ -861,12 +1027,6 @@ $workfeat = [
         ],
     ],
     'savpodcasts' => [
-        'savnotes' => [
-            ['Gli appunti di un episodio, scritti a mano su un quaderno', 'Notes on an episode, handwritten in a notebook'],
-        ],
-        'savtasks' => [
-            ['Un episodio da ascoltare dopo diventa un’attività', 'An episode to listen to later becomes a task'],
-        ],
         'savreads' => [
             ['La stessa idea per gli articoli: i feed dei siti e quello che salvi da leggere dopo', 'The same idea for articles: the feeds of sites and what you save to read later'],
         ],
@@ -878,14 +1038,9 @@ $workfeat = [
         'savcalendar' => [
             ['I compleanni dei contatti compaiono nel calendario, con gli anni che compiono', 'The birthdays of the contacts show in the calendar, with the age they turn'],
         ],
-        'savschedules' => [
-            ['Gli invitati di un sondaggio si scelgono dalla rubrica', 'The invitees of a poll are chosen from the address book'],
-        ],
-        'savsplits' => [
-            ['Le persone di un gruppo di spese arrivano dai contatti', 'The people of a group of expenses come from the contacts'],
-        ],
-        'savnewsletters' => [
-            ['Un gruppo di contatti diventa una lista di iscritti', 'A group of contacts becomes a list of subscribers'],
+        'savphotos' => [
+            ['Le persone riconosciute in SavPhotos sono i tuoi contatti: il nome cambiato qui cambia anche lì', 'The people recognised in SavPhotos are your contacts: a name changed here changes there too'],
+            ['Nella scheda del contatto, le sue foto in SavPhotos', 'In the contact’s card, their photos in SavPhotos'],
         ],
     ],
     'savreads' => [
@@ -903,8 +1058,34 @@ $workfeat = [
         'savcalendar' => [
             ['Lo stesso account del calendario: il viaggio è lì, le sue spese qui', 'The same account as the calendar: the trip is there, its expenses here'],
         ],
-        'savforms' => [
-            ['Un modulo per raccogliere le quote di un evento', 'A form to collect the shares of an event'],
+    ],
+    'savpdfs' => [
+        'savwhiteboard' => [
+            ['Converti in SavWhiteboard: le pagine affiancate su una lavagna, da commentare', 'Convert to SavWhiteboard: the pages side by side on a board, to comment them'],
+            ['E una lavagna entra nel PDF dalla finestra «Inserisci media», come immagine', 'And a board goes into the PDF from the Insert media window, as a picture'],
+        ],
+        'savspreadsheets' => [
+            ['Converti in SavSpreadsheets (sperimentale): le tabelle come foglio di calcolo', 'Convert to SavSpreadsheets (experiment): the tables as a spreadsheet'],
+            ['E un grafico entra nel PDF dalla finestra «Inserisci media», come immagine', 'And a chart goes into the PDF from the Insert media window, as a picture'],
+        ],
+        'savdocuments' => [
+            ['Il PDF di un documento, da rileggere, firmare o unire ad altri', 'The PDF of a document, to read again, sign or merge with others'],
+            ['Converti in SavDocuments: il testo del PDF come documento da modificare', 'Convert to SavDocuments: the text of the PDF as a document to edit'],
+        ],
+        'savdrive' => [
+            ['Un PDF di SavDrive si apre qui con un tocco, e modificato torna al suo posto', 'A PDF of SavDrive opens here with one press, and once edited goes back to its place'],
+        ],
+        'savnotes' => [
+            ['Gli appunti su un PDF, scritti a mano in un quaderno', 'Notes on a PDF, handwritten in a notebook'],
+        ],
+        'savdiagrams' => [
+            ['Un diagramma di SavDiagrams dalla finestra «Inserisci media», come immagine', 'A SavDiagrams diagram from the Insert media window, as a picture'],
+        ],
+        'savpresentations' => [
+            ['Converti in SavPresentations: ogni pagina una slide, da presentare', 'Convert to SavPresentations: each page a slide, to present it'],
+        ],
+        'savbooks' => [
+            ['Converti in SavBooks: il testo come libro, i titoli come capitoli', 'Convert to SavBooks: the text as a book, its titles as chapters'],
         ],
     ],
 ];
