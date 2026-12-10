@@ -824,40 +824,40 @@ $workfeat = [
             ['La foto di un contatto può essere uno dei suoi volti in SavPhotos', 'The picture of a contact can be one of their faces in SavPhotos'],
         ],
         'savbooks' => [
-            ['Nella finestra «Inserisci media», scheda SavDrive: apri la cartella SavPhotos e scegli le foto', 'In the Insert media window, SavDrive tab: open the SavPhotos folder and pick the photos'],
-            ['Entrano come file: la foto resta in SavPhotos, quella inserita è una copia', 'They go in as files: the photo stays in SavPhotos, the one inserted is a copy'],
+            ['Nella finestra «Inserisci media», scheda SavPhotos: le tue foto, i preferiti e gli album, con la ricerca per nome', 'In the Insert media window, SavPhotos tab: your photos, favourites and albums, with a search by name'],
+            ['Entrano come copia: la foto resta in SavPhotos; HEIC e TIFF arrivano come JPEG', 'They go in as a copy: the photo stays in SavPhotos; HEIC and TIFF arrive as JPEG'],
         ],
         'savdocuments' => [
-            ['Nella finestra «Inserisci media», scheda SavDrive: apri la cartella SavPhotos e scegli le foto', 'In the Insert media window, SavDrive tab: open the SavPhotos folder and pick the photos'],
-            ['Entrano come file: la foto resta in SavPhotos, quella inserita è una copia', 'They go in as files: the photo stays in SavPhotos, the one inserted is a copy'],
+            ['Nella finestra «Inserisci media», scheda SavPhotos: le tue foto, i preferiti e gli album, con la ricerca per nome', 'In the Insert media window, SavPhotos tab: your photos, favourites and albums, with a search by name'],
+            ['Entrano come copia: la foto resta in SavPhotos; HEIC e TIFF arrivano come JPEG', 'They go in as a copy: the photo stays in SavPhotos; HEIC and TIFF arrive as JPEG'],
         ],
         'savforms' => [
-            ['Nella finestra «Inserisci media», scheda SavDrive: apri la cartella SavPhotos e scegli le foto', 'In the Insert media window, SavDrive tab: open the SavPhotos folder and pick the photos'],
-            ['Entrano come file: la foto resta in SavPhotos, quella inserita è una copia', 'They go in as files: the photo stays in SavPhotos, the one inserted is a copy'],
+            ['Nella finestra «Inserisci media», scheda SavPhotos: le tue foto, i preferiti e gli album, con la ricerca per nome', 'In the Insert media window, SavPhotos tab: your photos, favourites and albums, with a search by name'],
+            ['Entrano come copia: la foto resta in SavPhotos; HEIC e TIFF arrivano come JPEG', 'They go in as a copy: the photo stays in SavPhotos; HEIC and TIFF arrive as JPEG'],
         ],
         'savnewsletters' => [
-            ['Nella finestra «Inserisci media», scheda SavDrive: apri la cartella SavPhotos e scegli le foto', 'In the Insert media window, SavDrive tab: open the SavPhotos folder and pick the photos'],
-            ['Entrano come file: la foto resta in SavPhotos, quella inserita è una copia', 'They go in as files: the photo stays in SavPhotos, the one inserted is a copy'],
+            ['Nella finestra «Inserisci media», scheda SavPhotos: le tue foto, i preferiti e gli album, con la ricerca per nome', 'In the Insert media window, SavPhotos tab: your photos, favourites and albums, with a search by name'],
+            ['Entrano come copia: la foto resta in SavPhotos; HEIC e TIFF arrivano come JPEG', 'They go in as a copy: the photo stays in SavPhotos; HEIC and TIFF arrive as JPEG'],
         ],
         'savnotes' => [
-            ['Nella finestra «Inserisci media», scheda SavDrive: apri la cartella SavPhotos e scegli le foto', 'In the Insert media window, SavDrive tab: open the SavPhotos folder and pick the photos'],
-            ['Entrano come file: la foto resta in SavPhotos, quella inserita è una copia', 'They go in as files: the photo stays in SavPhotos, the one inserted is a copy'],
+            ['Nella finestra «Inserisci media», scheda SavPhotos: le tue foto, i preferiti e gli album, con la ricerca per nome', 'In the Insert media window, SavPhotos tab: your photos, favourites and albums, with a search by name'],
+            ['Entrano come copia: la foto resta in SavPhotos; HEIC e TIFF arrivano come JPEG', 'They go in as a copy: the photo stays in SavPhotos; HEIC and TIFF arrive as JPEG'],
         ],
         'savpdfs' => [
-            ['Nella finestra «Inserisci media», scheda SavDrive: apri la cartella SavPhotos e scegli le foto', 'In the Insert media window, SavDrive tab: open the SavPhotos folder and pick the photos'],
-            ['Entrano come file: la foto resta in SavPhotos, quella inserita è una copia', 'They go in as files: the photo stays in SavPhotos, the one inserted is a copy'],
+            ['Nella finestra «Inserisci media», scheda SavPhotos: le tue foto, i preferiti e gli album, con la ricerca per nome', 'In the Insert media window, SavPhotos tab: your photos, favourites and albums, with a search by name'],
+            ['Entrano come copia: la foto resta in SavPhotos; HEIC e TIFF arrivano come JPEG', 'They go in as a copy: the photo stays in SavPhotos; HEIC and TIFF arrive as JPEG'],
         ],
         'savpresentations' => [
-            ['Nella finestra «Inserisci media», scheda SavDrive: apri la cartella SavPhotos e scegli le foto', 'In the Insert media window, SavDrive tab: open the SavPhotos folder and pick the photos'],
-            ['Entrano come file: la foto resta in SavPhotos, quella inserita è una copia', 'They go in as files: the photo stays in SavPhotos, the one inserted is a copy'],
+            ['Nella finestra «Inserisci media», scheda SavPhotos: le tue foto, i preferiti e gli album, con la ricerca per nome', 'In the Insert media window, SavPhotos tab: your photos, favourites and albums, with a search by name'],
+            ['Entrano come copia: la foto resta in SavPhotos; HEIC e TIFF arrivano come JPEG', 'They go in as a copy: the photo stays in SavPhotos; HEIC and TIFF arrive as JPEG'],
         ],
         'savspreadsheets' => [
-            ['Nella finestra «Inserisci media», scheda SavDrive: apri la cartella SavPhotos e scegli le foto', 'In the Insert media window, SavDrive tab: open the SavPhotos folder and pick the photos'],
-            ['Entrano come file: la foto resta in SavPhotos, quella inserita è una copia', 'They go in as files: the photo stays in SavPhotos, the one inserted is a copy'],
+            ['Nella finestra «Inserisci media», scheda SavPhotos: le tue foto, i preferiti e gli album, con la ricerca per nome', 'In the Insert media window, SavPhotos tab: your photos, favourites and albums, with a search by name'],
+            ['Entrano come copia: la foto resta in SavPhotos; HEIC e TIFF arrivano come JPEG', 'They go in as a copy: the photo stays in SavPhotos; HEIC and TIFF arrive as JPEG'],
         ],
         'savwhiteboard' => [
-            ['Nella finestra «Inserisci media», scheda SavDrive: apri la cartella SavPhotos e scegli le foto', 'In the Insert media window, SavDrive tab: open the SavPhotos folder and pick the photos'],
-            ['Entrano come file: la foto resta in SavPhotos, quella inserita è una copia', 'They go in as files: the photo stays in SavPhotos, the one inserted is a copy'],
+            ['Nella finestra «Inserisci media», scheda SavPhotos: le tue foto, i preferiti e gli album, con la ricerca per nome', 'In the Insert media window, SavPhotos tab: your photos, favourites and albums, with a search by name'],
+            ['Entrano come copia: la foto resta in SavPhotos; HEIC e TIFF arrivano come JPEG', 'They go in as a copy: the photo stays in SavPhotos; HEIC and TIFF arrive as JPEG'],
         ],
     ],
     'savpodcasts' => [
