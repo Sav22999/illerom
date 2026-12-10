@@ -139,6 +139,40 @@ function pub_inside(array $root, string $uid, ?string $kind = null): ?array
 }
 
 /**
+ * A folder whose link lets people add (Add only) and the folder of it where they add (?in= / body in: the shared one or one
+ * inside it): never while the link is not open (a scheduled release, or its end passed). 404 otherwise, also once the owner
+ * turned it off.
+ */
+function pub_adding(): array
+{
+    $n = pub_node((string)($_GET['t'] ?? body()['t'] ?? ''));
+    if (!$n || $n['kind'] !== 'folder' || empty($n['link_add'])) fail('not_found', 404);
+    $rel = share_release($n);
+    if ($rel['configured'] && !$rel['open']) fail('not_found', 404);
+    $f = pub_inside($n, (string)($_GET['in'] ?? body()['in'] ?? ''), 'folder');
+    if (!$f) fail('not_found', 404);
+    return [$n, $f];
+}
+
+/** The end of a file added through a folder link: a new file of the owner (a name already there gets "(2)"). */
+function pub_add_done(array $root, array $up, string $part, string $by): array
+{
+    $owner = (int)$root['user_id'];
+    $pid = (int)$up['parent_id'];
+    $st = db()->prepare('SELECT uid FROM ' . t('nodes') . ' WHERE id = ?');
+    $st->execute([$pid]);
+    if (!pub_inside($root, (string)$st->fetchColumn(), 'folder')) { db()->prepare('DELETE FROM ' . t('uploads') . ' WHERE id = ?')->execute([$up['id']]); @unlink($part); fail('not_found', 404); } // its folder went meanwhile
+    $key = new_key();
+    if (!@rename($part, blob_path($owner, $key))) throw new RuntimeException('cannot store the file');
+    $uid = new_uid();
+    db()->prepare('INSERT INTO ' . t('nodes') . " (uid, user_id, parent_id, kind, name, mime, size, bkey, created_by, link_by, modified_at, created_at, updated_at) VALUES (?,?,?,'file',?,?,?,?,NULL,?,?,?,?)")
+        ->execute([$uid, $owner, $pid, free_name($owner, $pid, (string)$up['name']), $up['mime'], $up['size'], $key, $by, $up['modified_at'] ?? null, now_utc(), now_utc()]);
+    db()->prepare('DELETE FROM ' . t('uploads') . ' WHERE id = ?')->execute([$up['id']]);
+    $n = node_by_uid($uid);
+    return ['id' => $n['uid'], 'name' => $n['name']];
+}
+
+/**
  * A folder shared with a link, as its page lists it: [rows by id, child ids by parent id, size(id) → [bytes, items, files]].
  * Only what is out of the trash: what is inside a folder in the trash is never reached from here.
  */
@@ -326,6 +360,7 @@ function out_node(array $n, array $extra = []): array
         'color' => $n['color'],
         'starred' => (bool)$n['starred'],
         'shared' => $n['share_token'] !== null,
+        'linkAdd' => $n['share_token'] !== null && !empty($n['link_add']), // the link of a folder lets people add (Add only)
         // a link that was there but whose availability is over: the drive shows it with its own icon
         'linkEnded' => $n['share_token'] !== null && !empty($n['release_until']) && strtotime($n['release_until'] . ' UTC') <= time(),
         'app' => $n['kind'] === 'file' && isset(SAVOFFICE[$ext]) ? SAVOFFICE[$ext][0] : null,

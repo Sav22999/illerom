@@ -7,9 +7,9 @@
  */
 import { K, btn, colorPop, confirm, dialog, drop, empty, fail, favBtn, h, icon, iconBtn, item, primary, put, toast, copyText, mobile } from './ui.js';
 import { getLang, t, when } from './i18n.js';
-import { S, api, contact, group, putContact, setGroups } from './store.js';
+import { S, api, contact, group, loadChanges, putContact, setGroups } from './store.js';
 import { brand, commands, credit, go, prefs, setPrefs, userMenu } from './account.js';
-import { LABELS, avatar, birthdayText, daysText, fold, fullName, haystack, labelText, letterOf, nameNode, nextBirthday, sortContacts, subline } from './people.js';
+import { LABELS, avatar, bdayShown, birthdayText, daysText, fold, fullName, haystack, labelText, letterOf, nameNode, nextBirthday, relText, sortContacts, subline } from './people.js';
 
 const enc = encodeURIComponent;
 let cur = null; // the screen on show: {key, show(cid), page}
@@ -52,13 +52,22 @@ function build(root, view, key) {
   };
   const drawSide = () => {
     const mi = (value, ic, label, count) => { const x = h('sav-menu-item', { value }, typeof ic === 'string' ? icon(ic, { slot: 'prefix' }) : ic, h('span.mlab', label), count ? h('sav-badge', { slot: 'suffix', variant: 'neutral', appearance: 'soft', pill: true }, String(count)) : null); if (value === key) x.setAttribute('current', ''); return x; };
-    const soon = S.contacts.filter((c) => { const n = nextBirthday(c); return n && n.days <= 7; }).length;
+    const soon = S.contacts.filter((c) => { return bdayShown(nextBirthday(c)); }).length;
     const places = h('sav-menu.dnav', { label: t('all_contacts'), selectable: true },
       mi('all:', 'contact', t('all_contacts'), 0), mi('fav:', 'star', t('favorites'), 0), mi('birthdays:', 'cake', t('birthdays'), soon), mi('duplicates:', 'merge', t('duplicates'), 0), mi('trash:', 'trash', t('trash'), S.trash),
 );
     places.addEventListener('sav-select', (e) => nav(String(e.detail.value)));
     const groups = h('sav-menu', { label: t('groups'), selectable: true }, S.groups.map((g) => mi('group:' + g.id, h('span.gdot', { slot: 'prefix', style: `--g:${g.color}` }), g.name, S.contacts.filter((c) => c.groups.includes(g.id)).length)));
     groups.addEventListener('sav-select', (e) => nav(String(e.detail.value)));
+    // the right click on a place or a group of the side menu
+    for (const x of [...places.children, ...groups.children]) {
+      const [k, id] = String(x.getAttribute('value') || '').split(':');
+      const g = k === 'group' ? group(id) : null, to = placeHash({ kind: k, id });
+      x.soMenu = () => [['arrow-right', t('open'), () => go(to)], ['external-link', t('new_tab'), () => window.open(location.pathname + to, '_blank', 'noopener')],
+        k === 'all' ? '-' : null, k === 'all' ? ['user-plus', t('new_contact'), () => newContact().catch(fail)] : null, k === 'all' ? ['file-up', t('import_file'), () => import('./files.js').then((m) => m.importDialog())] : null,
+        k === 'trash' && S.trash ? '-' : null, k === 'trash' && S.trash ? ['trash', t('empty_trash'), () => emptyTrash().catch(fail), { danger: true }] : null,
+        ...(g ? ['-', ['download', t('export'), () => import('./files.js').then((m) => m.exportDialog({ group: g.id }))], ['pencil', t('rename'), () => groupDialog(g)], ['trash', t('delete_group'), () => deleteGroup(g).catch(fail), { danger: true }]] : [])];
+    }
     put(side, newMenu(), places,
       mobile() ? null : [h('div.navh', h('span', t('groups')), iconBtn('plus', t('new_group'), () => groupDialog(), { place: 'right' })), groups],
       h('div.sidecount', h('b', String(S.contacts.length)), h('span', S.contacts.length === 1 ? t('one_contact').replace(/^1 /, '') : t('n_contacts', { n: '' }).trim())));
@@ -68,6 +77,9 @@ function build(root, view, key) {
   // ---------------------------------------------------------------- the panes
   const list = h('div.crows', { role: 'listbox', 'aria-label': t('all_contacts'), 'aria-multiselectable': 'true' });
   const head = h('div.dhead');
+  // the right click on the empty space of the list or on its header (a row, a card, a field have their own)
+  list.soMenu = () => pageItems();
+  head.soMenu = () => pageItems();
   const clist = h('section.clist', head, list);
   const panes = h('div.cpanes.single', clist);
   const main = h('main.hmain', panes);
@@ -76,7 +88,7 @@ function build(root, view, key) {
   const page = h('div.home.cont', h('header.htop', brand(), search, h('div.spacer'), userMenu()), h('div.hbody', side, main), credit(), bottom);
   put(root, page);
   const drawBottom = () => {
-    const soon = S.contacts.filter((c) => { const n = nextBirthday(c); return n && n.days <= 7; }).length;
+    const soon = S.contacts.filter((c) => { return bdayShown(nextBirthday(c)); }).length;
     const it = (k, ic, label, badge) => h('sav-bottom-nav-item', { icon: ic, label, href: k ? placeHash({ kind: k }) : null, value: k || 'more', current: (k ? view.kind === k : !['all', 'fav', 'birthdays'].includes(view.kind)) || null, badge: badge || null });
     put(bottom, it('all', 'contact', t('all_contacts')), it('fav', 'star', t('favorites')), it('birthdays', 'cake', t('birthdays'), soon), it('', 'so-ellipsis', t('more')));
   };
@@ -105,7 +117,10 @@ function build(root, view, key) {
     if (view.kind === 'fav') l = l.filter((c) => c.favorite);
     if (view.kind === 'group') l = l.filter((c) => c.groups.includes(view.id));
     if (view.kind === 'birthdays') return l.filter((c) => c.birthday).map((c) => [c, nextBirthday(c)]).sort((a, b) => a[1].days - b[1].days || fullName(a[0]).localeCompare(fullName(b[0]))).map((x) => x[0]);
-    return sortContacts(l);
+    l = sortContacts(l);
+    // your own card at the top of every contact, as on phones
+    if (view.kind === 'all') { const me = l.find((c) => c.me); if (me) l = [me, ...l.filter((c) => c !== me)]; }
+    return l;
   }
   const filtered = () => (q ? base().filter((c) => q.split(/\s+/).every((w) => haystack(c).includes(w))) : base());
 
@@ -155,8 +170,31 @@ function build(root, view, key) {
       return;
     }
     put(list);
+    // the birthdays coming (as many days ahead as the settings say) at the top of the home, until closed for today
+    if (view.kind === 'all' && !q) { const b = bdayNotice(); if (b) list.append(b); }
     chunk = 0;
     more();
+  }
+  function bdayNotice() {
+    const today = new Date().toISOString().slice(0, 10);
+    if (localStorage.getItem('savcontacts-bday-closed') === today) return null;
+    const soon = S.contacts.map((c) => [c, nextBirthday(c)]).filter(([, n]) => bdayShown(n)).sort((a, b) => a[1].days - b[1].days);
+    if (!soon.length) return null;
+    // today's birthdays first and larger, with a quick way to send wishes; then the ones coming
+    const todays = soon.filter(([, n]) => n.days === 0), later = soon.filter(([, n]) => n.days > 0);
+    const wish = (c) => {
+      const email = c.emails[0]?.value, phone = c.phones.find((p) => p.label === 'mobile')?.value || c.phones[0]?.value;
+      return [email ? btn(t('send_wishes'), { size: 'sm', icon: 'mail', href: '../savmail/#/compose?to=' + enc(`${fullName(c)} <${email}>`) + '&subject=' + enc(t('wishes_subject')) }) : null,
+        phone ? btn(t('call'), { size: 'sm', icon: 'phone', href: 'tel:' + phone.replace(/[^\d+]/g, '') }) : null];
+    };
+    const al = h('sav-alert.bdnote' + (todays.length ? '.bdtoday' : ''), { variant: todays.length ? 'success' : 'primary', appearance: todays.length ? 'filled-outlined' : 'soft', closable: true }, h('sav-icon', { name: todays.length ? 'party-popper' : 'cake', slot: 'icon' }),
+      todays.map(([c, n]) => h('div.bdnow', h('a.bdnowl', { href: hashOf(view, c.id) }, avatar(c, 40), h('span', h('b', t('bday_today', { name: c.nickname || fullName(c) })), n.age ? h('small', t('turns', { n: n.age })) : null)), h('div.bdwish', wish(c)))),
+      later.length ? h('b.bdlater', t(todays.length ? (later.length === 1 ? 'bday_also_1' : 'bday_also') : (later.length === 1 ? 'bday_soon_1' : 'bday_soon'), { n: later.length })) : null,
+      later.length ? h('div.bdlist', later.slice(0, 8).map(([c, n]) => h('a.bditem', { href: hashOf(view, c.id) }, avatar(c, 24), h('span', fullName(c)), h('small', [daysText(n.days) || n.date.toLocaleDateString(getLang(), { day: 'numeric', month: 'short' }), n.age ? t('turns', { n: n.age }) : ''].filter(Boolean).join(' · '))))) : null,
+      later.length > 8 ? h('a.bdmore', { href: placeHash({ kind: 'birthdays' }) }, t('see_all_bdays')) : null);
+    al.addEventListener('sav-after-hide', () => { localStorage.setItem('savcontacts-bday-closed', today); al.remove(); });
+    al.addEventListener('sav-hide', () => { localStorage.setItem('savcontacts-bday-closed', today); });
+    return al;
   }
   // the rows come 250 at a time, the next ones when the end of the list comes into sight
   function more() {
@@ -166,7 +204,8 @@ function build(root, view, key) {
     let last = from ? letterOf(shown[from - 1]) : null;
     const frag = document.createDocumentFragment();
     for (const c of part) {
-      if (view.kind !== 'birthdays' && view.kind !== 'trash' && !q) { const l = letterOf(c); if (l !== last) { frag.append(h('div.letter', { 'aria-hidden': 'true' }, l)); last = l; } }
+      if (view.kind === 'all' && !q && c.me) frag.append(h('div.letter', { 'aria-hidden': 'true' }, t('me')));
+      else if (view.kind !== 'birthdays' && view.kind !== 'trash' && !q) { const l = letterOf(c); if (l !== last || (from === 0 && shown[0]?.me && c === shown[1])) { frag.append(h('div.letter', { 'aria-hidden': 'true' }, l)); last = l; } }
       frag.append(row(c));
     }
     list.append(frag);
@@ -184,9 +223,9 @@ function build(root, view, key) {
     const nb = view.kind === 'birthdays' ? nextBirthday(c) : null;
     const r = h('div.crow', { role: 'option', tabindex: -1, 'data-id': c.id, 'aria-selected': String(open === c.id), class: (open === c.id ? 'active ' : '') + (sel.has(c.id) ? 'sel' : '') },
       h('div.cpick', avatar(c, 38), box),
-      h('div.cbody', h('div.cname', nameNode(c)), h('div.csub' + (!nb && view.kind !== 'trash' && !c.title && !c.company ? '.plain' : ''), nb ? birthdayText(c) + (nb.age ? ' · ' + t('turns', { n: nb.age }) : '') : view.kind === 'trash' ? t('changed', { w: when(c.deleted) }) : subline(c))),
+      h('div.cbody', h('div.cname', nameNode(c), nextBirthday(c)?.days === 0 && view.kind !== 'trash' ? h('sav-icon.cbtoday', { name: 'cake', title: t('today_b') }) : null, c.nickname ? h('span.cnk', '“' + c.nickname + '”') : null, c.me ? h('sav-badge.cme', { size: 'sm', variant: 'primary', appearance: 'soft' }, t('me')) : c.relation ? h('sav-badge.crel', { size: 'sm', variant: 'neutral', appearance: 'soft' }, relText(c.relation)) : null), h('div.csub' + (!nb && view.kind !== 'trash' && !c.title && !c.company ? '.plain' : ''), nb ? birthdayText(c) + (nb.age ? ' · ' + t('turns', { n: nb.age }) : '') : view.kind === 'trash' ? t('changed', { w: when(c.deleted) }) : subline(c))),
       view.kind !== 'birthdays' && view.kind !== 'trash' ? h('div.cmore', h('span', c.emails[0]?.value || ''), h('span', c.phones[0]?.value || '')) : null,
-      h('div.cside', nb ? h('span.cdays' + (nb.days <= 7 ? '.soon' : ''), daysText(nb.days) || nb.date.toLocaleDateString(getLang(), { day: 'numeric', month: 'short' })) : null, view.kind !== 'trash' ? favBtn(c.favorite, (on) => setStar(c, on), { place: 'left' }) : null));
+      h('div.cside', nb ? h('span.cdays' + (nb.days === 0 ? '.today' : bdayShown(nb) ? '.soon' : ''), daysText(nb.days) || nb.date.toLocaleDateString(getLang(), { day: 'numeric', month: 'short' })) : null, view.kind !== 'trash' ? favBtn(c.favorite, (on) => setStar(c, on), { place: 'left' }) : null));
     r.addEventListener('click', (e) => {
       if (e.metaKey || e.ctrlKey || panes.classList.contains('selecting')) { box.checked = !box.checked; box.dispatchEvent(new Event('change')); return; }
       go(hashOf(view, c.id));
@@ -197,7 +236,9 @@ function build(root, view, key) {
       const items = view.kind === 'trash'
         ? [['rotate-ccw', t('restore'), () => run(restore(ids))], ['trash', t('delete_forever'), () => run(purge(ids)), { danger: true }]]
         : [one ? ['user', t('open'), () => go(hashOf(view, c.id))] : { head: t('n_selected', { n: ids.length }) }, one ? ['pencil', t('edit'), () => run(edit(c))] : null,
-          one && c.emails[0]?.value ? ['mail', t('write_email'), () => { location.href = 'mailto:' + c.emails[0].value; }] : null, one && c.phones[0]?.value ? ['phone', t('call'), () => { location.href = 'tel:' + c.phones[0].value.replace(/\s+/g, ''); }] : null, '-',
+          one && c.emails[0]?.value ? ['mail', t('write_email'), () => { location.href = 'mailto:' + c.emails[0].value; }] : null, one && c.phones[0]?.value ? ['phone', t('call'), () => { location.href = 'tel:' + c.phones[0].value.replace(/\s+/g, ''); }] : null,
+          one ? [c.me ? 'x' : 'circle-user', t(c.me ? 'not_me' : 'this_is_me'), () => run(setMe(c, !c.me))] : null, '-',
+          ...starItems(ids), ...groupItems(ids), '-',
           ['download', t('export'), () => run(import('./files.js').then((m) => m.exportDialog({ ids })))], ['trash', t('delete_contact'), () => run(remove(ids)), { danger: true }]];
       return items.filter(Boolean);
     };
@@ -245,15 +286,27 @@ function build(root, view, key) {
   }
   function drawCard(c) {
     const inTrash = !!c.deleted;
-    const field = (ic, label, value, href, extra = []) => h('div.cfield', icon(ic), h('div.fv', href ? h('a', { href, rel: 'noopener', target: /^https?:/.test(href) ? '_blank' : null }, value) : h('span', value), label ? h('small', label) : null),
-      h('div.fa', iconBtn('copy', t('copy_v'), () => copyText(value)), extra));
+    const field = (ic, label, value, href, extra = []) => {
+      const f = h('div.cfield', icon(ic), h('div.fv', href ? h('a', { href, rel: 'noopener', target: /^https?:/.test(href) ? '_blank' : null }, value) : h('span', value), label ? h('small', label) : null),
+        h('div.fa', iconBtn('copy', t('copy_v'), () => copyText(value)), extra));
+      // its right click: copy it, and what its link does (write, call, open), and for an email SavMail too (the card's own
+      // actions are on the rest of the card)
+      f.soMenu = () => [['copy', t('copy_v'), () => copyText(value)],
+        href?.startsWith('mailto:') ? ['mail', t('write_email'), () => { location.href = href; }] : null,
+        href?.startsWith('mailto:') ? ['send', t('write_savmail'), () => { location.href = '../savmail/#/compose?to=' + enc(`${fullName(c)} <${value}>`); }] : null,
+        href?.startsWith('tel:') ? ['phone', t('call'), () => { location.href = href; }] : null,
+        /^https?:/.test(href || '') ? ['external-link', t('open_link'), () => window.open(href, '_blank', 'noopener')] : null,
+        ic === 'map-pin' ? ['map', t('open_map'), () => window.open('https://www.openstreetmap.org/search?query=' + enc(value.replace(/\n/g, ', ')), '_blank', 'noopener')] : null];
+      return f;
+    };
     const sec = (title, kids) => (kids.length ? h('section.csec', h('h3', title), kids) : null);
     const nb = nextBirthday(c);
     const star = favBtn(c.favorite, (on) => setStar(c, on), { kbd: 'Alt+Shift+S' });
     const moreMenu = drop(h('sav-button', { icon: 'ellipsis-vertical', label: t('more'), appearance: 'ghost', variant: 'neutral', square: true, size: 'sm' }), () => [
       ['download', t('export'), () => import('./files.js').then((m) => m.exportDialog({ ids: [c.id], one: fullName(c) }))],
       ['copy', t('copy_v'), () => copyText([fullName(c), ...c.emails.map((x) => x.value), ...c.phones.map((x) => x.value)].join('\n'))],
-      ['printer', t('print'), () => print()], '-',
+      ['printer', t('print'), () => print()],
+      [c.me ? 'x' : 'circle-user', t(c.me ? 'not_me' : 'this_is_me'), () => setMe(c, !c.me).catch(fail)], '-',
       ['trash', t('delete_contact'), () => remove([c.id]), { danger: true, kbd: 'Delete' }]], { placement: 'bottom-end', label: t('more') });
     const tool = h('div.ctool', { slot: 'header-actions' },
       inTrash ? [btn(t('restore'), { size: 'sm', icon: 'rotate-ccw', onclick: () => restore([c.id]) }), btn(t('delete_forever'), { size: 'sm', variant: 'danger', appearance: 'soft', onclick: () => purge([c.id]) })]
@@ -264,10 +317,11 @@ function build(root, view, key) {
     const d = cardDialog(c);
     d.querySelector(':scope > .ctool')?.remove();
     d.append(tool);
-    put(cread, h('article.card', h('div.cscroll',
-      h('div.chero', avatar(c, 88), h('div', c.nickname ? h('div.cnick', '“' + c.nickname + '”') : null, sub ? h('div.muted', sub) : null,
+    const art = h('article.card', h('div.cscroll',
+      h('div.chero', avatar(c, 88), h('div', c.nickname ? h('div.cnick', '“' + c.nickname + '”') : null,
+        c.me || c.relation ? h('div.crelh', h('sav-icon', { name: c.me ? 'circle-user' : 'heart-handshake' }), c.me ? t('this_is_me') : relText(c.relation)) : null, sub ? h('div.muted', sub) : null,
         groups.length ? h('div.cchips', groups.map((g) => h('a.gchip', { href: placeHash({ kind: 'group', id: g.id }), style: `--g:${g.color}` }, h('span.gdot'), g.name))) : null,
-        !c.nickname && !sub && !groups.length ? h('div.muted', fullName(c)) : null)),
+        !c.nickname && !c.me && !c.relation && !sub && !groups.length ? h('div.muted', fullName(c)) : null)),
       !inTrash && (email || phone) ? h('div.cact', email ? btn(t('send_email'), { icon: 'mail', size: 'sm', href: 'mailto:' + email }) : null, email ? btn(t('write_savmail'), { icon: 'send', size: 'sm', href: '../savmail/#/compose?to=' + enc(`${fullName(c)} <${email}>`), target: '_blank' }) : null,
         phone ? btn(t('call'), { icon: 'phone', size: 'sm', href: 'tel:' + phone.replace(/[^\d+]/g, '') }) : null) : null,
       sec(t('emails'), c.emails.map((x) => field('mail', labelText(x.label), x.value, 'mailto:' + x.value))),
@@ -276,8 +330,27 @@ function build(root, view, key) {
       sec(t('urls'), c.urls.map((x) => field('globe', labelText(x.label), x.value, /^https?:\/\//i.test(x.value) ? x.value : null))),
       c.birthday ? sec(t('birthday'), [field('cake', [nb?.age ? t('turns', { n: nb.age }) : '', daysText(nb?.days ?? 99)].filter(Boolean).join(' · '), birthdayText(c), null)]) : null,
       c.notes ? h('section.csec', h('h3', t('notes')), h('div.cnotes', c.notes)) : null,
+      inTrash ? null : photosBox(c),
       c.extra ? h('section.csec', h('h3', t('extra_fields')), h('p.muted.small', t('extra_fields_t')), otherBox(c)) : null,
-      h('div.cmeta', [t('created', { w: when(c.created) }), t('changed', { w: when(c.updated) })].join(' · ')))));
+      h('div.cmeta', [t('created', { w: when(c.created) }), t('changed', { w: when(c.updated) })].join(' · '))));
+    art.soMenu = () => cardItems(c);
+    put(cread, art);
+  }
+  /** The photos of SavPhotos where this person is (the person linked to this contact there): a few, then all of them in SavPhotos */
+  function photosBox(c) {
+    const box = h('section.csec.cphotos', { hidden: true });
+    const D = '../savdrive/api/';
+    fetch(`${D}?r=photos.contact&contact=${enc(c.id)}&limit=6`, { cache: 'no-store', credentials: 'same-origin' }).then((r) => (r.ok ? r.json() : null)).then((d) => {
+      if (!d?.person || !d.items?.length || open !== c.id) return;
+      const all = '../savphotos/#/person/' + d.person.id;
+      put(box, h('h3', t('in_savphotos')),
+        h('div.cpgrid', d.items.map((x) => h('a.cpimg', { href: all, target: '_blank', rel: 'noopener', title: x.name },
+          (() => { const im = h('img', { src: `${D}?r=photos.thumb&id=${enc(x.id)}&v=${enc(x.v || '')}`, alt: x.name || '', loading: 'lazy' }); im.addEventListener('error', () => im.closest('a')?.remove()); return im; })(),
+          x.video ? h('sav-icon.cpvid', { name: 'play' }) : null))),
+        btn(d.person.count > d.items.length ? t('see_more_photos', { n: d.person.count }) : t('see_in_savphotos'), { size: 'sm', appearance: 'outline', icon: 'images', href: all, target: '_blank' }));
+      box.hidden = false;
+    }).catch(() => {});
+    return box;
   }
   function otherBox(c) {
     const pre = h('pre.cother', '…');
@@ -305,10 +378,14 @@ function build(root, view, key) {
       const radios = h('sav-radio-group', { value: keep, 'aria-label': t('keep_this') }, s.map((c) => h('div.drow', h('sav-radio', { value: c.id, 'aria-label': t('keep_this') }), avatar(c, 34),
         h('div', h('b', fullName(c)), h('small', [...new Set([subline(c), ...c.emails.map((x) => x.value), ...c.phones.map((x) => x.value)].filter(Boolean))].slice(0, 3).join(' · '))))));
       radios.addEventListener('change', () => { keep = radios.value; });
-      return h('sav-card.dset', { appearance: 'outlined' }, radios, h('div.prow', btn(t('open'), { size: 'sm', appearance: 'ghost', href: '#/c/' + keep }), primary(t('merge'), { size: 'sm', icon: 'merge', onclick: async () => {
+      const doMerge = async () => {
         await mergeIds([keep, ...s.map((c) => c.id).filter((x) => x !== keep)]);
         sets = sets.filter((x) => !x.includes(keep)); drawDups(); drawSide();
-      } })));
+      };
+      const card = h('sav-card.dset', { appearance: 'outlined' }, radios, h('div.prow', btn(t('open'), { size: 'sm', appearance: 'ghost', href: '#/c/' + keep }), primary(t('merge'), { size: 'sm', icon: 'merge', onclick: doMerge })));
+      // its right click: merge into the one chosen, or open one of them
+      card.soMenu = () => [['merge', t('merge'), () => doMerge().catch(fail)], '-', ...s.map((c) => ['user', t('open') + ' · ' + fullName(c), () => go('#/c/' + c.id)])];
+      return card;
     })));
   }
   async function mergeIds(ids, quiet) {
@@ -324,6 +401,57 @@ function build(root, view, key) {
   // the star (sav-favourite-button) is already pressed: the rest follows a moment later, so its animation is seen and
   // the open contact is not drawn again
   let starLater = 0;
+  // ---------------------------------------------------------------- the right click (and a long press): what fits where it is
+  /** Favourite or not, for one or many contacts */
+  const starItems = (ids) => { const all = ids.every((id) => contact(id)?.favorite); return [[all ? 'star-off' : 'star', t(all ? 'unstar' : 'star'), () => (ids.length === 1 ? setStar(contact(ids[0]), !all) : starMany(ids, !all)).catch(fail)]]; };
+  async function starMany(ids, on) { for (const id of ids) { const r = await api('con.contact.star', { id, on }); putContact(r.contact); } refresh(); }
+  /** The groups, each with a tick when all those contacts are in it: a press adds them, or takes them out */
+  const groupItems = (ids) => [{ head: t('add_to_group') }, ...S.groups.map((g) => {
+    const all = ids.every((id) => contact(id)?.groups.includes(g.id));
+    return ['', g.name, async () => { const r = await api('con.bulk', { ids, do: all ? 'group.remove' : 'group.add', group: g.id }); r.contacts.forEach(putContact); refresh(); }, { check: all }];
+  }), ['tag-plus', t('new_group') + '…', () => groupDialog(null, ids)]];
+  /** The empty space of the list and its header: what is chosen, or what this place can do */
+  function pageItems() {
+    const run = (p) => Promise.resolve(p).catch(fail);
+    if (sel.size) {
+      const ids = [...sel];
+      if (view.kind === 'trash') return [{ head: t('n_selected', { n: ids.length }) }, ['rotate-ccw', t('restore'), () => run(restore(ids))], ['trash', t('delete_forever'), () => run(purge(ids)), { danger: true }], '-', ['x', t('clear_sel'), () => { sel.clear(); drawList(); }]];
+      return [{ head: t('n_selected', { n: ids.length }) }, ...starItems(ids), ...groupItems(ids),
+        view.kind === 'group' ? ['tag', t('remove_from_group'), () => run(bulk('group.remove', view.id))] : null, '-',
+        ids.length > 1 ? ['merge', t('merge'), () => run(mergeIds(ids).then(() => { sel.clear(); refresh(); }))] : null,
+        ['download', t('export'), () => run(import('./files.js').then((m) => m.exportDialog({ ids })))], ['trash', t('delete_contact'), () => run(remove(ids)), { danger: true }], '-',
+        ['x', t('clear_sel'), () => { sel.clear(); drawList(); }]];
+    }
+    if (view.kind === 'trash') return trash?.length ? [['trash', t('empty_trash'), () => run(emptyTrash()), { danger: true }]] : null;
+    if (view.kind === 'duplicates') return null;
+    const g = view.kind === 'group' ? group(view.id) : null;
+    return [['user-plus', t('new_contact'), () => run(newContact()), { kbd: 'Alt+Shift+N' }],
+      shown.length ? ['square-check', t('select_all'), () => { shown.forEach((c) => sel.add(c.id)); drawList(); }, { kbd: 'Mod+A' }] : null,
+      view.kind === 'all' ? ['file-up', t('import_file'), () => run(import('./files.js').then((m) => m.importDialog()))] : null,
+      shown.length ? ['download', t('export'), () => run(import('./files.js').then((m) => m.exportDialog(g ? { group: g.id } : {})))] : null,
+      view.kind !== 'birthdays' ? '-' : null,
+      view.kind !== 'birthdays' ? { head: t('sort_by_h') } : null,
+      view.kind !== 'birthdays' ? ['', t('sort_first'), () => setPrefs({ sort: 'first' }).then(drawList), { check: prefs().sort !== 'last' }] : null,
+      view.kind !== 'birthdays' ? ['', t('sort_last'), () => setPrefs({ sort: 'last' }).then(drawList), { check: prefs().sort === 'last' }] : null,
+      ...(g ? ['-', ['pencil', t('rename'), () => groupDialog(g)], ['trash', t('delete_group'), () => run(deleteGroup(g)), { danger: true }]] : [])];
+  }
+  /** The card of a contact (outside its fields): what its buttons do */
+  function cardItems(c) {
+    const run = (p) => Promise.resolve(p).catch(fail);
+    if (c.deleted) return [['rotate-ccw', t('restore'), () => run(restore([c.id]))], ['trash', t('delete_forever'), () => run(purge([c.id])), { danger: true }]];
+    return [['pencil', t('edit'), () => run(edit(c)), { kbd: 'Alt+Shift+E' }], ...starItems([c.id]), [c.me ? 'x' : 'circle-user', t(c.me ? 'not_me' : 'this_is_me'), () => run(setMe(c, !c.me))], ...groupItems([c.id]), '-',
+      ['download', t('export'), () => run(import('./files.js').then((m) => m.exportDialog({ ids: [c.id], one: fullName(c) })))],
+      ['copy', t('copy_v'), () => copyText([fullName(c), ...c.emails.map((x) => x.value), ...c.phones.map((x) => x.value)].join('\n'))],
+      ['printer', t('print'), () => print()], '-', ['trash', t('delete_contact'), () => run(remove([c.id])), { danger: true, kbd: 'Delete' }]];
+  }
+  /** "this is me": the card of the owner of the account (one at most) */
+  async function setMe(c, on) {
+    const { id, extra, created, updated, deleted, photo, ...rest } = c;
+    const r = await api('con.contact.save', { ...rest, id, me: on, relation: on ? '' : c.relation });
+    putContact(r.contact);
+    if (on) toast(t('me_set', { name: fullName(r.contact) }), 'success');
+    refresh();
+  }
   async function setStar(c, on) {
     const r = await api('con.contact.star', { id: c.id, on });
     putContact(r.contact);
@@ -446,8 +574,29 @@ function build(root, view, key) {
   let wasMobile = mobile();
   const onResize = () => { if (mobile() !== wasMobile) { wasMobile = mobile(); drawSide(); } };
   addEventListener('resize', onResize);
+  // new and changed contacts (from the phone, another tab, another app) appear by themselves: every 30 seconds while the
+  // page is in sight, and at once when it comes back in sight
+  let polling = false;
+  const poll = async () => {
+    if (document.hidden || polling || !navigator.onLine) return;
+    polling = true;
+    try {
+      const was = open ? JSON.stringify(contact(open)) : null;
+      if (!(await loadChanges())) return;
+      sets = null;
+      if (view.kind === 'trash') trash = null;
+      drawSide(); drawBottom();
+      if (view.kind === 'trash') await start(); else drawList();
+      // the contact open: gone to the trash elsewhere → the list; changed → drawn again
+      if (open && !contact(open) && view.kind !== 'trash') go(hashOf(view, null));
+      else if (open && JSON.stringify(contact(open)) !== was) show(open);
+    } catch { /* offline, or signed out: the next time */ } finally { polling = false; }
+  };
+  const pollTimer = setInterval(poll, 30000);
+  const onSeen = () => { if (!document.hidden) poll(); };
+  document.addEventListener('visibilitychange', onSeen);
   start();
-  return { key, page, show, redrawAll, leave: () => { open = null; dlg?.hide(); removeEventListener('keydown', onKey); removeEventListener('resize', onResize); io?.disconnect(); if (cur?.page === page) cur = null; } };
+  return { key, page, show, redrawAll, leave: () => { clearInterval(pollTimer); document.removeEventListener('visibilitychange', onSeen); open = null; dlg?.hide(); removeEventListener('keydown', onKey); removeEventListener('resize', onResize); io?.disconnect(); if (cur?.page === page) cur = null; } };
 }
 
 /** The keys of the address book. */

@@ -68,6 +68,7 @@ sav-menu-item:focus-visible, sav-radio:focus-visible { outline: none; }
 .photos .hbody { align-content: stretch; } .photos .dmain { display: flex; flex-direction: column; } .photos .dmain > sav-infinite-scroll { flex: 1; }
 .photos .dmain:has(.dempty) > sav-infinite-scroll { display: grid; align-content: center; }
 .dmain.dropping { outline: 2px dashed var(--sav-color-primary); outline-offset: 6px; background: color-mix(in oklab, var(--sav-color-primary) 5%, transparent); }
+.albc.dropin { outline: 2px dashed var(--sav-color-primary); outline-offset: 3px; background: color-mix(in oklab, var(--sav-color-primary) 10%, transparent); }
 .photos .hbody, .photos .htop .brand { -webkit-user-select: none; user-select: none; }
 /* the rectangle that chooses photos (as in SavDrive), drawn in the page so it follows the scroll */
 .band { position: absolute; z-index: 40; pointer-events: none; border: 1px solid var(--sav-color-primary); background: color-mix(in oklab, var(--sav-color-primary) 14%, transparent); border-radius: 4px; }
@@ -159,6 +160,10 @@ sav-infinite-scroll:has(.gskel)::part(footer) { display: none; } /* the skeleton
 .acov { width: 3rem; height: 3rem; border-radius: 10px; overflow: hidden; flex: none; background: var(--thumb); display: grid; place-items: center; } .acov img { width: 100%; height: 100%; object-fit: cover; display: block; } .acov .noimg { font-size: 1.2rem; }
 .newa { align-items: flex-end; gap: .5rem; }
 .linkrow sav-input { min-width: 0; }
+.pubaddt { margin: -.2rem 0 .8rem; }
+.pubp.dropping .pubm { outline: 2px dashed var(--sav-color-primary); outline-offset: -6px; border-radius: 12px; }
+.addnote { margin-top: -.3rem; }
+.pub-errs { margin: 0; padding-left: 1.1rem; font-size: .85rem; color: var(--sav-color-danger-text, var(--sav-color-danger)); }
 .pubm { width: 100%; max-width: 1500px; margin: 0 auto; padding: .4rem clamp(.8rem, 3vw, 2rem) 2rem; flex: 1; }
 
 /* the viewer: the preview of SavDrive (a dialog), for photos */
@@ -336,6 +341,12 @@ sav-infinite-scroll:has(.gskel)::part(footer) { display: none; } /* the skeleton
 .nopt { display: flex; align-items: center; gap: .6rem; padding: .35rem .5rem; border: 0; border-radius: 10px; background: none; color: inherit; cursor: pointer; text-align: start; font: inherit; }
 .nopt:hover, .nopt:focus-visible { background: var(--sav-color-surface-2); outline: none; } .nopt img { width: 2rem; height: 2rem; border-radius: 50%; object-fit: cover; } .nopt > sav-icon { width: 2rem; font-size: 1.2rem; color: var(--sav-color-text-muted); }
 .nopt span { display: grid; min-width: 0; } .nopt small { color: var(--sav-color-text-muted); font-size: .78rem; }
+.npickb { justify-self: start; }
+.npick { display: grid; gap: .4rem; padding: .5rem; border: 1px solid var(--sav-color-border); border-radius: 12px; }
+.npick[hidden], .nrel[hidden], .npickb[hidden] { display: none; }
+.nplist { max-height: 15rem; overflow: auto; margin: 0; }
+.npnone { padding: .4rem .5rem; }
+.nrel sav-select { width: 100%; }
 sav-dialog sav-checkbox[hidden] { display: none; }
 
 /* duplicates */
@@ -349,6 +360,15 @@ sav-dialog sav-checkbox[hidden] { display: none; }
 .dutile:not(.keep) .duimg { filter: saturate(.55) opacity(.8); }
 .dutag { position: absolute; left: .7rem; top: .7rem; display: inline-flex; align-items: center; gap: .25rem; padding: .1rem .45rem; border-radius: 99px; background: rgb(0 0 0 / .6); color: #fff; font-size: .72rem; font-weight: 600; }
 .keep .dutag { background: var(--sav-color-primary); color: var(--sav-color-on-primary); }
+.dutile.stay { border-style: dashed; } .stay .dutag { background: rgb(0 0 0 / .45); }
+.dunew { position: absolute; right: .7rem; top: .7rem; padding: .1rem .45rem; border-radius: 99px; background: var(--sav-color-primary); color: var(--sav-color-on-primary); font-size: .7rem; font-weight: 700; }
+.dutw { position: relative; min-width: 0; display: grid; }
+.dutw > sav-tooltip { position: absolute; z-index: 1; right: .7rem; top: .55rem; }
+
+.dutw:has(sav-tooltip) .dunew { right: 3rem; }
+.dugroup.on { border-color: var(--sav-color-primary); box-shadow: 0 0 0 1px var(--sav-color-primary); background: color-mix(in oklab, var(--sav-color-primary) 6%, var(--card)); }
+.duhead sav-checkbox.dupick { margin-inline-end: .2rem; }
+.dunote { display: flex; gap: .4rem; align-items: flex-start; margin: 0 0 .6rem; color: var(--sav-color-text-muted); font-size: .84rem; } .dunote sav-icon { flex: none; margin-top: .1rem; }
 .dutext { display: grid; min-width: 0; } .dutext b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: .86rem; } .dutext small { color: var(--sav-color-text-muted); font-size: .76rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .durule { min-width: 15rem; }
 @media (max-width: 700px) { .durule { min-width: 0; flex: 1 1 100%; order: 5; } .dutiles { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
@@ -357,3 +377,58 @@ sav-dialog sav-checkbox[hidden] { display: none; }
 .ochecks { display: grid; grid-template-columns: repeat(4, minmax(5.6rem, auto)); gap: .55rem 1rem; padding: .2rem 0; }
 @media (max-width: 700px) { .ochecks { grid-template-columns: repeat(auto-fill, minmax(6.4rem, 1fr)); width: 100%; } }
 @media (max-width: 700px) { .orow:has(> .orow-c > sav-switch) { flex-wrap: nowrap; align-items: flex-start; } .orow:has(> .orow-c > sav-switch) > .orow-c { width: auto; flex: none; padding-top: .15rem; } }
+
+.prel[hidden] { display: none; }
+.prel { align-self: center; }
+
+/* shared in SavDrive: its marks (white circles), on the photos and on the albums */
+.cglobe { width: 1.6rem; height: 1.6rem; display: grid; place-items: center; border-radius: 50%; border: 0; padding: 0; background: rgb(255 255 255 / .94); color: #14202b; box-shadow: var(--sav-shadow-sm); font-size: .82rem; }
+button.cglobe { cursor: pointer; font: inherit; }
+button.cglobe:hover { background: #fff; color: var(--sav-color-primary); transform: scale(1.08); }
+button.cglobe:focus-visible { outline: 2px solid var(--sav-color-primary); outline-offset: 2px; }
+.cglobe.ended { background: color-mix(in oklab, var(--sav-color-danger, #dc2626) 14%, white); color: var(--sav-color-danger, #b91c1c); }
+.tmarks { position: absolute; left: .4rem; bottom: .4rem; display: flex; gap: .25rem; pointer-events: none; }
+.grid[data-size="s"] .tmarks .cglobe { width: 1.25rem; height: 1.25rem; font-size: .66rem; }
+.ashared.cglobe { width: 1.8rem; height: 1.8rem; font-size: .85rem; }
+
+/* "Who is this?": one face at a time, with the people it may be */
+.whob { display: grid; justify-items: center; gap: .7rem; text-align: center; }
+.whob.busy { opacity: .55; pointer-events: none; }
+.whon { justify-self: end; }
+.whoface img { width: 9rem; height: 9rem; border-radius: 50%; object-fit: cover; display: block; box-shadow: 0 0 0 3px var(--sav-color-surface-2); }
+.whoq { margin: 0; font-weight: 600; }
+.whoc { display: flex; flex-wrap: wrap; justify-content: center; gap: .6rem; }
+.wcand { all: unset; box-sizing: border-box; display: grid; justify-items: center; gap: .3rem; width: 7rem; padding: .55rem .4rem; border-radius: 14px; cursor: pointer; border: 1px solid var(--sav-color-border); }
+.wcand:hover, .wcand:focus-visible { border-color: var(--sav-color-primary); background: var(--sav-color-surface-2); }
+.wcand img { width: 3.6rem; height: 3.6rem; border-radius: 50%; object-fit: cover; }
+.wcand b { font-size: .85rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 100%; }
+.whoa { display: flex; gap: .5rem; flex-wrap: wrap; justify-content: center; }
+.whonote:not(:empty) { margin-bottom: .8rem; }
+.whonote sav-alert sav-button { margin-left: .4rem; }
+.pcard.on { box-shadow: inset 0 0 0 2px var(--sav-color-primary); background: color-mix(in srgb, var(--sav-color-primary) 8%, transparent); border-radius: 16px; }
+.pon { color: var(--sav-color-primary); display: inline-flex; align-items: center; gap: .2rem; }
+.palike { display: inline-flex; align-items: center; gap: .3rem; font-size: .85rem; color: var(--sav-color-text-muted); flex-wrap: wrap; }
+.palike a { color: inherit; font-weight: 600; }
+
+/* Memories: cards of up to 4 photos with the title on them; a row on top of the photos, a grid on their page */
+.mstrip { margin: 0 0 1.1rem; }
+.mshead { display: flex; align-items: center; gap: .6rem; margin-bottom: .55rem; }
+.mshead h3 { margin: 0; font-size: 1rem; display: inline-flex; align-items: center; gap: .4rem; }
+.mshead h3 sav-icon { color: var(--sav-color-primary); }
+.mall { margin-left: auto; font-size: .85rem; color: var(--sav-color-primary); text-decoration: none; font-weight: 600; }
+.mrow { display: grid; grid-auto-flow: column; grid-auto-columns: 210px; gap: .7rem; overflow-x: auto; padding-bottom: .3rem; scroll-snap-type: x mandatory; }
+.mrow .mcard { scroll-snap-align: start; }
+.mgrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: .9rem; margin-bottom: 1.4rem; }
+.mcard { position: relative; display: block; border-radius: 14px; overflow: hidden; aspect-ratio: 4 / 3; background: var(--sav-color-surface-2); color: #fff; text-decoration: none; }
+.mcard:focus-visible { outline: 2px solid var(--sav-color-primary); outline-offset: 2px; }
+.mmos { position: absolute; inset: 0; display: grid; gap: 2px; }
+.mmos.n2 { grid-template-columns: 1fr 1fr; } .mmos.n3 { grid-template-columns: 2fr 1fr; grid-template-rows: 1fr 1fr; } .mmos.n3 img:first-child { grid-row: span 2; }
+.mmos.n4 { grid-template-columns: 1fr 1fr; grid-template-rows: 1fr 1fr; }
+.mmos img { width: 100%; height: 100%; object-fit: cover; display: block; transition: transform .3s; }
+.mcard:hover .mmos img { transform: scale(1.03); }
+.mtext { position: absolute; inset: auto 0 0 0; padding: 2.2rem .8rem .7rem; background: linear-gradient(transparent, rgba(0,0,0,.72)); display: grid; gap: .1rem; }
+.mtext b { font-size: 1rem; line-height: 1.2; text-shadow: 0 1px 2px rgba(0,0,0,.4); }
+.mtext small { font-size: .78rem; opacity: .9; }
+.mkind { position: absolute; top: .55rem; left: .6rem; width: 1.7rem; height: 1.7rem; display: grid; place-items: center; border-radius: 50%; background: rgba(0,0,0,.45); font-size: .9rem; }
+.mrow .mcard { aspect-ratio: 1; }
+@media (max-width: 640px) { .mrow { grid-auto-columns: min(46vw, 200px); } .mgrid { grid-template-columns: 1fr 1fr; gap: .55rem; } .mtext b { font-size: .9rem; } }

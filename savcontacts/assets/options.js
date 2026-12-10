@@ -32,7 +32,32 @@ export function settingsScreen(root, want = '') {
   // ---------------------------------------------------------------- contacts
   const contacts = () => section(t('g_contacts'), t('g_contacts_t'),
     row(t('sort_by'), t('sort_by_t'), select(null, [['first', t('by_first')], ['last', t('by_last')]], p.sort === 'last' ? 'last' : 'first', (v) => save({ sort: v }), { ...md, 'aria-label': t('sort_by') })),
-    row(t('show_as'), t('show_as_t'), select(null, [['first', t('first_last')], ['last', t('last_first')]], p.show === 'last' ? 'last' : 'first', (v) => save({ show: v }), { ...md, 'aria-label': t('show_as') })));
+    row(t('show_as'), t('show_as_t'), select(null, [['first', t('first_last')], ['last', t('last_first')]], p.show === 'last' ? 'last' : 'first', (v) => save({ show: v }), { ...md, 'aria-label': t('show_as') })),
+    row(t('bday_today_s'), t('bday_today_t'), toggleRow(p.bdtoday !== false, (v) => { p.bdtoday = v; save({ bdtoday: v }); })),
+    row(t('bday_notice'), t('bday_notice_t'), bdaySel()));
+  function toggleRow(on, change) { const s = h('sav-switch', { checked: on, size: 'sm', 'aria-label': t('bday_today_s') }); s.addEventListener('change', () => change(s.checked)); return s; }
+  // how many days before a birthday the home tells about it: the usual ones, or a number written (up to 60)
+  function bdaySel() {
+    const cur = Number.isInteger(p.bdays) ? (p.bdays <= 0 ? -1 : p.bdays) : 7, base = [-1, 1, 2, 3, 7, 14, 30];
+    const opts = [...base, ...(base.includes(cur) ? [] : [cur])].sort((a, b) => a - b).map((n) => [String(n), n < 0 ? t('bday_never') : t(n === 1 ? 'bday_before_1' : 'bday_before', { n })]);
+    const box = h('div');
+    const s = select(null, [...opts, ['*', t('bday_custom')]], String(cur), async (v) => {
+      if (v !== '*') { p.bdays = +v; save({ bdays: +v }); return; }
+      const w = await askNumber();
+      if (w !== null) { p.bdays = w; save({ bdays: w }); }
+      put(box, bdaySel());
+    }, { ...md, 'aria-label': t('bday_notice') });
+    put(box, s);
+    return box;
+  }
+  function askNumber() {
+    return new Promise((done) => {
+      let v = null;
+      const n = h('sav-input', { label: t('bday_days'), type: 'number', min: 1, max: 60, value: String(Number.isInteger(p.bdays) && p.bdays >= 1 ? p.bdays : 5), autofocus: true });
+      n.addEventListener('keydown', (e) => e.stopPropagation());
+      dialog({ title: t('bday_notice'), width: '22rem', body: h('div.form', n), onclose: () => done(v), actions: [{ label: t('cancel') }, { label: t('save'), primary: true, run: () => { const x = Math.round(+n.value); if (!(x >= 1 && x <= 60)) return false; v = x; } }] });
+    });
+  }
 
   // ---------------------------------------------------------------- look and language
   const look = () => {

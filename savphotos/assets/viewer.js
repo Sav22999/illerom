@@ -82,6 +82,28 @@ export function openViewer({ items, index, more, actions = {}, pub = null }) {
       moreB);
   }
 
+  // the right click on the photo or the video: what the bar under it does, and more
+  stage.soMenu = () => {
+    const x = items[i], a = actions;
+    if (!x) return null;
+    const save = () => { const l = h('a', { href: dl(x), download: x.name }); document.body.append(l); l.click(); l.remove(); };
+    return [
+      i > 0 ? ['chevron-left', t('previous'), () => step(-1)] : null,
+      i < items.length - 1 || more ? ['chevron-right', t('next'), () => step(1)] : null,
+      '-',
+      ['external-link', t(x.video ? 'open_video_tab' : 'open_photo_tab'), () => window.open(full(x), '_blank', 'noopener')],
+      ['download', t('download'), save],
+      !pub ? ['info', t('details'), () => toggleInfo(), { check: infoOn }] : null,
+      !pub && a.star ? [x.star ? 'star-off' : 'star', t(x.star ? 'unfav' : 'fav'), async () => { const on = !x.star; await a.star(x, on); drawBar(x); }] : null,
+      !pub && a.album ? ['album', t('add_to_album'), () => a.album(x)] : null,
+      !pub && a.cover ? ['image', t('set_cover'), () => a.cover(x)] : null,
+      !pub && a.remove ? ['minus-circle', t('remove_from_album'), async () => { if (await a.remove(x)) gone(x); }] : null,
+      !pub ? ['folder-open', t('show_in_drive'), async () => { const it = await api('photos.item', undefined, { id: x.id }); location.href = driveUrl(it.item.folder ? '#/f/' + it.item.folder : '#/'); }] : null,
+      !pub && a.trash ? '-' : null,
+      !pub && a.trash ? ['trash-2', t('delete'), async () => { if (await a.trash(x)) gone(x); }, { danger: true }] : null,
+    ];
+  };
+
   /** a photo that left the list (trash, out of the album): the next one, or the one before, or the viewer closes */
   function gone(x) {
     const k = items.indexOf(x);

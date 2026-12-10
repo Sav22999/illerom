@@ -10,7 +10,7 @@
  * Groups:    con.group.save, con.group.delete, con.group.order
  * Files:     con.import (vCard 2.1/3.0/4.0, CSV of Google or Outlook, .savcon), con.export (vcf3, vcf4, csv, outlook, savcon)
  * Devices:   con.dav, con.dav.password, con.dav.revoke (the passwords of the devices that sync through dav/, CardDAV)
- * SavOffice: con.search, con.birthdays — read by the other apps of the suite (SavMail, SavCalendar, SavSchedules,
+ * SavOffice: con.search, con.me, con.birthdays — read by the other apps of the suite (SavMail, SavCalendar, SavSchedules,
  *            SavSplits, SavNewsletters…): they share the session, so a GET from their pages to ../savcontacts/api/ is
  *            made by the same signed-in person. See README.md.
  *
@@ -334,7 +334,22 @@ switch ($r) {
         if (random_int(1, 10) === 1) purge_contacts((int)$u['id'], 'deleted_at < ?', [gmdate('Y-m-d H:i:s', time() - 30 * 86400)]);
         send_json(['ok' => true, 'prefs' => (object)profile_prefs($p), 'groups' => groups_of((int)$u['id']),
             'contacts' => array_map('contact_api', contacts_of((int)$u['id'])), 'trash' => (int)q('SELECT COUNT(*) FROM ' . t('con_contacts') . ' WHERE user_id = ? AND deleted_at IS NOT NULL', [$u['id']])->fetchColumn(),
-            'max' => MAX_CONTACTS]);
+            'max' => MAX_CONTACTS, 'now' => now_utc()]);
+
+    case 'con.changes':
+        // ?since=<the "now" of con.init or of the last con.changes>: what changed since then on any device (the app asks
+        // every little while, so new and changed contacts appear without reloading): the contacts changed, the ones that
+        // went to the trash, the groups and how many are in the trash
+        $u = reader();
+        $since = preg_match('/^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}$/', (string)($_GET['since'] ?? '')) ? (string)$_GET['since'] : gmdate('Y-m-d H:i:s', time() - 60);
+        $now = now_utc();
+        // a second before, so a change made in the same second as the last answer is not missed (the app keeps the newest)
+        $from = gmdate('Y-m-d H:i:s', strtotime($since . ' UTC') - 1);
+        $rows = q('SELECT ' . CONTACT_COLS . ' FROM ' . t('con_contacts') . ' WHERE user_id = ? AND updated_at >= ? LIMIT 2000', [$u['id'], $from])->fetchAll();
+        send_json(['ok' => true, 'now' => $now,
+            'contacts' => array_map('contact_api', array_values(array_filter($rows, fn($r) => !$r['deleted_at']))),
+            'gone' => array_values(array_map(fn($r) => $r['cid'], array_filter($rows, fn($r) => (bool)$r['deleted_at']))),
+            'groups' => groups_of((int)$u['id']), 'trash' => (int)q('SELECT COUNT(*) FROM ' . t('con_contacts') . ' WHERE user_id = ? AND deleted_at IS NOT NULL', [$u['id']])->fetchColumn()]);
 
     case 'con.trash':
         $u = reader();
@@ -364,7 +379,10 @@ switch ($r) {
         $old = !empty($b['id']) ? own($u, $b['id']) : null;
         if ($old && $old['deleted_at']) fail('not_found', 404);
         if (!$old && count_contacts((int)$u['id']) >= MAX_CONTACTS) fail('too_many_contacts', 409);
-        send_contact($u, store_contact((int)$u['id'], $c, $old, $photo));
+        $cid = store_contact((int)$u['id'], $c, $old, $photo);
+        // "this is me": the owner of the account (one contact at most; it has no relationship with itself)
+        if (array_key_exists('me', $b)) set_me((int)$u['id'], $cid, !empty($b['me']));
+        send_contact($u, $cid);
 
     case 'con.contact.star':
         $u = writer();
@@ -559,6 +577,12 @@ switch ($r) {
 
 
     // ================================================================ for the other apps of SavOffice
+
+    case 'con.me':
+        // The contact that is the owner of the account ("this is me"), for the other apps of the suite: null when none
+        $u = reader();
+        $r = q('SELECT ' . CONTACT_COLS . ' FROM ' . t('con_contacts') . ' WHERE user_id = ? AND me = 1 AND deleted_at IS NULL LIMIT 1', [$u['id']])->fetch();
+        send_json(['ok' => true, 'contact' => $r ? contact_brief($r) : null]);
 
     case 'con.search':
         // ?q=words [&limit=10] [&group=gid] [&need=email|phone]: the contacts that match, best first (see README.md)

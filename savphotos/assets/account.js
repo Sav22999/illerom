@@ -73,8 +73,27 @@ export async function signOut() {
   go('#/welcome');
 }
 
+/**
+ * The right click on the empty space of a page (not on a photo, a card, a group… that have their own menu): what the page
+ * can do. By default the screen's own actions given to commands(); a page that knows more (what is chosen, the album open)
+ * says it with pageMenu(() => items). Both are forgotten when the page changes (commands() with nothing, from route()).
+ */
+let screen = [], pageFn = null;
+export function pageMenu(fn) { pageFn = fn; }
+const OWN = '[data-i], [data-id], [data-k], .pcard, .plcard, .plch, .wmap, .dutile, sav-dialog, header, nav, footer, a[href], input, textarea, sav-input, sav-select, sav-dropdown, sav-button, sav-checkbox, .upanel';
+const asItem = ([ic, label, to]) => [ic, label, typeof to === 'function' ? to : () => { location.hash = to; }];
+window.SavOffice?.context?.add?.((target) => {
+  if (!target?.closest?.('main') || target.closest(OWN)) return null;
+  for (let n = target; n && n !== document.body; n = n.parentElement) if (typeof n.soMenu === 'function') return null;
+  const list = pageFn ? pageFn() : screen.flatMap(([, l]) => l.filter(Boolean).map(asItem));
+  const l = (list || []).filter(Boolean);
+  return l.length ? l : null;
+});
+
 /** The search of actions (⌘J / Ctrl+J, from ../assets/savoffice/savoffice.js): the screen's own, then the pages of SavPhotos. */
 export function commands(...groups) {
+  screen = groups.filter(Boolean);
+  if (!screen.length) pageFn = null;
   const item = ([ic, label, to, shortcut, description]) => ({ icon: ic, label, shortcut, description, run: typeof to === 'function' ? to : () => { location.hash = to; } });
   const ok = S.user && S.photos?.allowed;
   const pages = ok ? [...places().map(([k, ic, to]) => [ic, t(k), to]), ['settings', t('settings'), '#/settings'], S.user.master ? ['shield', t('admin'), '#/admin'] : null, ['sparkles', t('changelog'), '#/changelog'], ['log-out', t('sign_out'), () => signOut()]]
@@ -86,7 +105,7 @@ export function commands(...groups) {
 
 // the people only with face recognition on, the copies only with their search on (both on unless turned off in the settings)
 const places = () => [['photos', 'images', '#/'], prefs().faces !== false ? ['people', 'smile', '#/people'] : null, ['locations', 'map', '#/places'], ['albums', 'album', '#/albums'],
-  ['favorites', 'star', '#/favorites'], ['videos', 'film', '#/videos'], prefs().dupes !== false ? ['duplicates', 'copy', '#/duplicates'] : null].filter(Boolean);
+  prefs().memories !== false ? ['memories', 'heart', '#/memories'] : null, ['favorites', 'star', '#/favorites'], ['videos', 'film', '#/videos'], prefs().dupes !== false ? ['duplicates', 'copy', '#/duplicates'] : null].filter(Boolean);
 
 /** The space of SavOffice (the one of SavDrive), drawn as in SavDrive: photos count in it like every file. */
 export function spaceBox() {

@@ -100,6 +100,12 @@ SavPhotos has no accounts, files, space or database of its own: they are the one
 - **Duplicates** (setting, on at the start): the same SHA-256 or a close dHash (bands of a LSH, then the distance). The
   page groups them; a rule chooses the copy to keep (biggest file, most pixels, oldest, newest) or the person presses
   one; the others go to the trash of SavDrive, with Undo. After an upload that finds some, a window says so.
+  **Don't report again** keeps every pair of the group in `photo_notdup` (Undo: `photos.dupes.unignore`): the group comes
+  back only with a new copy, marked New; the rule then keeps one of the old photos, those said apart from it stay, and
+  only the new copy goes. The settings count the pairs and can report them all again.
+  A group can hold any number of copies. In a group of three or more, **Not a copy of the others** on one photo takes it
+  out (`photos.dupes.ignore` with `one`). Groups are chosen like albums (the box of a group, the rectangle of the mouse,
+  Ctrl/⌘+A): the bar then merges them or does not report them again (`groups`); ⋮ also offers it for all of them.
 - **Faces** (setting, on at the start): the browser reads the photos not read yet (`photos.faces.todo`), finds the faces
   (SSD MobileNet, landmarks, 128 numbers) and sends them (`photos.faces.set`); the server joins each to the closest person
   or makes a new one. Naming a person can create (or link) a contact in SavContacts through its API, with the session of

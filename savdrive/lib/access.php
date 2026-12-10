@@ -7,6 +7,8 @@
  *   view     sees that it exists, cannot open it (nor see what a folder contains)
  *   read     opens and downloads it
  *   comment  read + comments
+ *   add      comment + uploads and new folders, never over what is there: a name already taken gets "(2)", "(3)"… (no
+ *            renames, no new contents, nothing moved or deleted). For folders where others only bring things (an album)
  *   write    comment + uploads, new folders and files, renames, new contents
  *   move     write + moves things inside the shared folder
  *   delete   move + puts things into the trash (of the owner)
@@ -20,8 +22,8 @@
 
 declare(strict_types=1);
 
-const LEVELS = ['view' => 1, 'read' => 2, 'comment' => 3, 'write' => 4, 'move' => 5, 'delete' => 6, 'owner' => 9];
-const SHARE_ROLES = ['none', 'view', 'read', 'comment', 'write', 'move', 'delete'];
+const LEVELS = ['view' => 1, 'read' => 2, 'comment' => 3, 'add' => 4, 'write' => 5, 'move' => 6, 'delete' => 7, 'owner' => 9];
+const SHARE_ROLES = ['none', 'view', 'read', 'comment', 'add', 'write', 'move', 'delete'];
 
 function level(?string $role): int
 {

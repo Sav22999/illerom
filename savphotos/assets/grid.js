@@ -93,6 +93,9 @@ export function makeGrid({ thumb, onOpen, sel = null, onSelect = () => {}, pick 
       (() => { const im = h('img', { alt: '', decoding: 'async', draggable: 'false' }); im._x = x; watch(im); return im; })(),
       x.video ? h('span.vbadge', icon('play'), x.d ? clock(x.d) : null) : null,
       x.star ? h('span.fav', icon('star')) : null,
+      // shared in SavDrive (as its marks): with people, with a link (or one whose time is over)
+      x.people || x.link ? h('span.tmarks', x.people ? h('span.cglobe', { title: x.people === 1 ? t('shared_1') : t('shared_n', { n: x.people }) }, icon('users')) : null,
+        x.link ? h('span.cglobe' + (x.linkEnded ? '.ended' : ''), { title: t(x.linkEnded ? 'has_link_ended' : 'has_link') }, icon(x.linkEnded ? 'unlink' : 'link')) : null) : null,
       (() => { const l = badge?.(x); return l ? h('span.tbadge', { 'aria-hidden': 'true' }, l) : null; })(),
       sel ? h('span.chk', { role: 'checkbox', 'aria-label': t('select'), 'aria-checked': 'false' }, icon('check')) : null);
     if (sel?.has(x.id)) b.classList.add('on');

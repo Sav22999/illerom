@@ -6,6 +6,12 @@ import { prefs } from './account.js';
 
 export const LABELS = { emails: ['home', 'work', 'other'], phones: ['mobile', 'home', 'work', 'main', 'fax', 'pager', 'other'], addresses: ['home', 'work', 'other'], urls: ['home', 'work', 'other'] };
 export const labelText = (l) => (has('l_' + l) ? t('l_' + l) : l);
+/** Who a contact is to the owner of the account: the words of the app (in its language), or the one written by the person. */
+export const RELATIONS = ['partner', 'spouse', 'mother', 'father', 'sister', 'brother', 'daughter', 'son', 'grandparent', 'grandchild', 'uncle', 'cousin', 'nephew', 'inlaw', 'relative', 'friend', 'colleague', 'manager', 'classmate', 'neighbour', 'doctor'];
+export const relText = (r) => (!r ? '' : has('rel_' + r) ? t('rel_' + r) : r);
+/** The words people use for each relationship, so a search for "mum", "mummy" or "papà" finds it (as lib/contacts.php) */
+const REL_WORDS = {"partner": ["partner", "boyfriend", "girlfriend", "fiancé", "fiancée", "love", "compagno", "compagna", "fidanzato", "fidanzata", "ragazzo", "ragazza", "amore"], "spouse": ["husband", "wife", "spouse", "hubby", "wifey", "marito", "moglie", "coniuge", "sposo", "sposa"], "mother": ["mother", "mum", "mummy", "mom", "mommy", "mama", "mamma", "madre", "mammina", "mami"], "father": ["father", "dad", "daddy", "papa", "pop", "padre", "papà", "babbo", "papi"], "sister": ["sister", "sis", "sorella", "sorellina"], "brother": ["brother", "bro", "fratello", "fratellino"], "daughter": ["daughter", "figlia", "figliola"], "son": ["son", "figlio", "figliolo"], "grandparent": ["grandparent", "grandmother", "grandfather", "grandma", "grandpa", "granny", "nana", "nonno", "nonna", "nonni"], "grandchild": ["grandchild", "grandson", "granddaughter", "nipote", "nipotino", "nipotina"], "uncle": ["uncle", "aunt", "auntie", "zio", "zia"], "cousin": ["cousin", "cugino", "cugina"], "nephew": ["nephew", "niece", "nipote"], "inlaw": ["in-law", "mother-in-law", "father-in-law", "brother-in-law", "sister-in-law", "suocero", "suocera", "cognato", "cognata", "genero", "nuora"], "relative": ["relative", "family", "parente", "famiglia"], "friend": ["friend", "mate", "pal", "buddy", "bestie", "amico", "amica"], "colleague": ["colleague", "coworker", "co-worker", "collega"], "manager": ["manager", "boss", "supervisor", "capo", "responsabile"], "classmate": ["classmate", "schoolmate", "compagno di classe", "compagno di scuola"], "neighbour": ["neighbour", "neighbor", "vicino", "vicina"], "doctor": ["doctor", "doc", "medico", "dottore", "dottoressa"]};
+export const relWords = (r) => (r ? [relText(r), ...(REL_WORDS[r] || [])].join(' ') : '');
 
 /** Letters without accents, lowercase: "Lucrèzia" is found by "lucre". */
 export const fold = (s) => String(s || '').normalize('NFD').replace(/\p{Mn}+/gu, '').toLowerCase();
@@ -46,7 +52,7 @@ export function avatar(c, size = 38) {
 }
 
 /** Everything a contact holds, as one text without accents: for the quick search. */
-export const haystack = (c) => fold([fullName(c), c.first, c.last, c.middle, c.nickname, c.company, c.department, c.title, c.notes,
+export const haystack = (c) => fold([fullName(c), c.first, c.last, c.middle, c.nickname, c.company, c.department, c.title, c.notes, relWords(c.relation), c.me ? t('me') : '',
   ...c.emails.map((e) => e.value), ...c.phones.map((p) => p.value + ' ' + p.value.replace(/\D+/g, '')), ...c.addresses.map((a) => `${a.street} ${a.city} ${a.region} ${a.code} ${a.country}`),
   ...c.urls.map((u) => u.value), ...c.groups.map((g) => S.groups.find((x) => x.id === g)?.name || '')].join(' '));
 
@@ -73,4 +79,10 @@ export const birthdayText = (c) => {
   const date = new Date(b[0] === '-' ? 2000 : +b.slice(0, 4), m - 1, d);
   return date.toLocaleDateString(getLang(), b[0] === '-' ? { day: 'numeric', month: 'long' } : { day: 'numeric', month: 'long', year: 'numeric' });
 };
+/** How many days before a birthday the home tells about it (the settings; 7 unless changed), or -1 when it never does */
+export const soonDays = () => { const v = prefs().bdays; return Number.isInteger(v) && v >= 1 && v <= 60 ? v : v === -1 || v === 0 ? -1 : 7; };
+/** A birthday today is told about unless turned off in the settings */
+export const todayOn = () => prefs().bdtoday !== false;
+/** Whether the home (its notice, the count on Birthdays) tells about this next birthday */
+export const bdayShown = (n) => !!n && (n.days === 0 ? todayOn() : n.days <= soonDays());
 export const daysText = (n) => (n === 0 ? t('today_b') : n === 1 ? t('tomorrow') : n < 60 ? t('in_days', { n }) : '');

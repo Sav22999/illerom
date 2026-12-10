@@ -26,11 +26,13 @@ export async function placesPage(root, at = '') {
   const m = /^(-?\d+(?:\.\d+)?),(-?\d+(?:\.\d+)?)$/.exec(at);
   map = worldMap({ points: points.points, thumb: (x) => thumbFor(x), onArea: (bb) => go('#/area/' + bb.join(',')), focus: m ? merc(+m[1], +m[2]) : null });
   const lang = getLang() === 'it' ? 1 : 0;
-  const card = (cc, p) => h('a.plcard', { href: '#/place/' + cc + '/' + encodeURIComponent(p.place) },
+  // the right click on a town or a country: its photos, or in a new tab (the address is copied by SavOffice's own menu)
+  const linkMenu = (el) => { el.soMenu = () => [['images', t('open_place'), () => go(el.getAttribute('href'))], ['external-link', t('new_tab'), () => window.open(el.href, '_blank', 'noopener')]]; return el; };
+  const card = (cc, p) => linkMenu(h('a.plcard', { href: '#/place/' + cc + '/' + encodeURIComponent(p.place) },
     (() => { const im = h('span.plimg'); thumbFor({ id: p.cover.id, v: p.cover.v }).then((u) => { im.style.backgroundImage = `url("${u}")`; }, () => im.append(icon('image'))); return im; })(),
-    h('span.pltext', h('b', p.place), h('small', [p.region, t('n_items_short', { n: p.count.toLocaleString(getLang()) })].filter(Boolean).join(' · '))));
+    h('span.pltext', h('b', p.place), h('small', [p.region, t('n_items_short', { n: p.count.toLocaleString(getLang()) })].filter(Boolean).join(' · ')))));
   put(box, map, h('div.plcountries', places.countries.map((c) => h('section.plc',
-    h('a.plch', { href: '#/place/' + c.cc }, h('h2', c.name ? c.name[lang] : c.cc), h('small.muted', t('n_items_short', { n: c.count.toLocaleString(getLang()) })), icon('chevron-right')),
+    linkMenu(h('a.plch', { href: '#/place/' + c.cc }, h('h2', c.name ? c.name[lang] : c.cc), h('small.muted', t('n_items_short', { n: c.count.toLocaleString(getLang()) })), icon('chevron-right'))),
     h('div.plgrid', c.places.map((p) => card(c.cc, p)))))));
   return () => { gone = true; map?.destroy?.(); };
 }

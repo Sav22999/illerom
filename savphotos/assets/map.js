@@ -278,6 +278,17 @@ export function worldMap({ points = [], onArea, thumb, focus = null }) {
   // the zoom buttons and the end of a move draw the towns again
   for (const b of el.querySelectorAll('.wtools sav-button')) b.addEventListener('click', () => setTimeout(drawTowns, 40));
 
+  // the right click on the map: zoom where the pointer is, all the photos again, the photos of what is in sight
+  el.soMenu = (e) => {
+    const r = el.getBoundingClientRect(), px = e?.clientX != null ? e.clientX - r.left : W / 2, py = e?.clientY != null ? e.clientY - r.top : H / 2;
+    const [la0, lo0] = unmerc(...toMap(0, H)), [la1, lo1] = unmerc(...toMap(W, 0));
+    return [
+      ['plus', t('zoom_in'), () => zoomBy(2, px, py)],
+      ['minus', t('zoom_out'), () => zoomBy(0.5, px, py)],
+      ['maximize', t('map_fit'), () => fit()],
+      onArea ? ['images', t('map_in_view'), () => onArea([la0, Math.max(-180, lo0), la1, Math.min(180, lo1)].map((v) => Math.round(v * 1e5) / 1e5))] : null,
+    ];
+  };
   if (osm) { requestAnimationFrame(sized); el.destroy = () => { ro?.disconnect(); cancelAnimationFrame(raf); }; return el; }
   Promise.all([loadWorld(), loadTowns()]).then(([wd, tw]) => {
     stage.append(land(wd), labels);

@@ -11,7 +11,8 @@
  */
 import { btn, bytes, errText, h, icon, iconBtn, put, toast } from './ui.js';
 import { t } from './i18n.js';
-import { S, api, toBase64, upload, uploadOne, waitLeft } from './store.js';
+import { S, api, setExtraRequests, toBase64, upload, uploadOne, waitLeft } from './store.js';
+import { slots } from '../../assets/savoffice/slots.js';
 
 const VIDEO = /\.(mp4|mov|m4v|3gp|webm|mkv|avi)$/i;
 // also the RAW of cameras (shown by the JPEG inside them; a JPEG + RAW of the same name is one photo)
@@ -66,7 +67,7 @@ export function startUpload(items, album = null) {
   const folders = [...new Set(list.map((x) => x.folder).filter(Boolean))];
   if (!media.length) { toast(folders.length ? t('no_media_folder', { name: folders.join(', '), n: others.length }) : t('no_media'), 'warning', { duration: 7000 }); return; }
   const entries = media.map(({ file, folder }) => ({ file, folder: album ? null : folder, state: 'wait', sent: 0, err: null, id: null, checked: false, claimed: false }));
-  if (job?.running) { job.list.push(...entries); job.others.push(...others); draw(); return; }
+  if (job?.running) { job.list.push(...entries); job.others.push(...others); draw(); job.pool?.poke(); return; }
   job = { list: entries, others, album, made: [], albums: {}, running: true, ctrl: new AbortController(), dests: {}, open: false };
   run(job);
 }
@@ -77,7 +78,9 @@ async function run(j) {
   wake(true);
   addEventListener('beforeunload', guard);
   try {
-    await Promise.all([worker(j), worker(j)]);
+    // 2 files at a time; one that takes long goes on in an extra slot (../../assets/savoffice/slots.js)
+    j.pool = slots({ take: () => take(j), work: (e) => sendEntry(j, e), normal: 2, onExtra: setExtraRequests, progress: (e) => [e.sent, e.file.size] });
+    await j.pool.done;
     // how many photos of each folder went into its album; an album made now that got nothing (all failed) goes away
     for (const m of j.made) m.n = j.list.filter((e) => e.id && e.albumId === m.id).length;
     for (const m of j.made.filter((x) => !x.n && !x.reused)) {
@@ -120,27 +123,29 @@ function albumFor(j, e) {
 }
 const chunks = (a, k = 1000) => Array.from({ length: Math.ceil(a.length / k) }, (_, i) => a.slice(i * k, i * k + k));
 
-async function worker(j) {
-  for (;;) {
-    if (j.ctrl.signal.aborted) return;
-    const e = j.list.find((x) => x.state === 'wait' && !x.claimed);
-    if (!e) return;
-    e.claimed = true;
-    try {
-      await checked(j, e);
-      if (e.state === 'skip') { draw(); continue; }
-      e.state = 'send';
-      draw();
-      await sendOne(j, e);
-      e.state = 'done';
-    } catch (x) {
-      if (x.code === 'aborted') { e.state = 'wait'; e.claimed = false; return; }
-      e.state = 'fail'; e.err = x; e.claimed = false;
-      // the space is full: nothing else would fit
-      if (x.code === 'quota') { j.quota = true; j.ctrl.abort(); }
-    }
+/** The next file still waiting (claimed at once, so two slots never take the same one); null when none or stopped. */
+function take(j) {
+  if (j.ctrl.signal.aborted) return null;
+  const e = j.list.find((x) => x.state === 'wait' && !x.claimed);
+  if (e) e.claimed = true;
+  return e || null;
+}
+
+async function sendEntry(j, e) {
+  try {
+    await checked(j, e);
+    if (e.state === 'skip') { draw(); return; }
+    e.state = 'send';
     draw();
+    await sendOne(j, e);
+    e.state = 'done';
+  } catch (x) {
+    if (x.code === 'aborted') { e.state = 'wait'; e.claimed = false; return; }
+    e.state = 'fail'; e.err = x; e.claimed = false;
+    // the space is full: nothing else would fit
+    if (x.code === 'quota') { j.quota = true; j.ctrl.abort(); }
   }
+  draw();
 }
 
 /** Which files are already in the drive, asked for 40 at a time. */

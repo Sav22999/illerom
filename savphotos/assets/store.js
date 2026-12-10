@@ -19,13 +19,15 @@ export const S = { user: null, csrf: '', config: {}, photos: null };
 // once, starting at least 0.35 s apart, and never more than 100 in a minute. One number to change if it is too strict.
 const MAX = 2, GAP = 350, PER_MINUTE = 100;
 const queue = { hi: [], lo: [] }, starts = [];
-let running = 0, gap = GAP, lastStart = 0, pauseUntil = 0, timer = 0;
+let running = 0, gap = GAP, lastStart = 0, pauseUntil = 0, timer = 0, extra = 0;
+/** One more request at a time for each upload that went into an extra slot (as many as they are; PER_MINUTE and the pauses still hold) (../../assets/savoffice/slots.js): the file that takes long does not hold one of the MAX. */
+export const setExtraRequests = (n) => { extra = Math.max(0, n | 0); pump(); };
 /** Milliseconds until the hosting is asked again (0 = no pause). */
 export const waitLeft = () => Math.max(0, pauseUntil - Date.now());
 function pump() {
   clearTimeout(timer);
   timer = 0;
-  while (running < MAX && (queue.hi.length || queue.lo.length)) {
+  while (running < MAX + extra && (queue.hi.length || queue.lo.length)) {
     const now = Date.now();
     while (starts.length && starts[0] < now - 60000) starts.shift();
     // the next request waits for: a pause asked by the hosting, the distance from the last one, the budget of the minute

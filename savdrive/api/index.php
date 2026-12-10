@@ -229,7 +229,7 @@ if ($r === 'tmp.get' || $r === 'tmp.zip') {
 
 // POST is JSON (a form of another site cannot send it); only a piece of an upload travels as itself, with the X-CSRF-Token header
 $ctype = (string)($_SERVER['CONTENT_TYPE'] ?? '');
-if ($_SERVER['REQUEST_METHOD'] === 'POST' && stripos($ctype, 'application/json') !== 0 && !(($r === 'upload.chunk' || $r === 'photos.thumbset') && stripos($ctype, 'application/octet-stream') === 0)
+if ($_SERVER['REQUEST_METHOD'] === 'POST' && stripos($ctype, 'application/json') !== 0 && !(($r === 'upload.chunk' || $r === 'photos.thumbset' || $r === 'photos.pub.add.chunk' || $r === 'pub.add.chunk') && stripos($ctype, 'application/octet-stream') === 0)
     && !($r === 'photos.upload' && stripos($ctype, 'multipart/form-data') === 0)) fail('bad_request', 415); // SavPhotos sends a photo, its data and its small picture in one request
 remember_app_url();
 if (random_int(1, 60) === 1) { purge_old(); vault_resets_due(); temp_purge(); } // temporary links that are over (lib/temp.php)
@@ -338,7 +338,7 @@ function reach_nodes(array $u, string $need): array
 function drive_space(array $u): array
 {
     $row = user_row((int)$u['id']);
-    return ['used' => user_used((int)$u['id']), 'quota' => user_quota($row), 'unlimited' => is_unlimited(user_quota($row)), 'parts' => (object)space_parts((int)$u['id'])];
+    return ['used' => user_used((int)$u['id']), 'quota' => user_quota($row), 'unlimited' => is_unlimited(user_quota($row)), 'parts' => (object)space_parts((int)$u['id']), 'sub' => (object)space_sub((int)$u['id'])];
 }
 
 // ---------------------------------------------------------------- SavAccount: signing in and joining an account that already exists
@@ -732,7 +732,7 @@ switch ($r) {
         $u = writer();
         $name = clean_name(body()['name'] ?? '');
         if ($name === '') fail('name_required', 422);
-        $parent = reach_folder($u, body()['parent'] ?? null, 'write');
+        $parent = reach_folder($u, body()['parent'] ?? null, 'add'); // "Add only" can make folders too
         $owner = $parent ? (int)$parent['user_id'] : (int)$u['id']; // inside a shared folder it belongs to its owner
         if ($parent && count(node_path($parent)) >= MAX_DEPTH) fail('too_deep', 422);
         if (count_nodes($owner) >= MAX_NODES) fail('too_many', 422);
@@ -790,7 +790,7 @@ switch ($r) {
         if ($n['trashed_at']) fail('in_trash', 409);
         $from = (int)$n['user_id'];
         if ($into) {
-            $to = reach_folder($u, $b['to'], 'write');
+            $to = reach_folder($u, $b['to'], 'add'); // a copy into a folder is something added
             if ($to && $to['trashed_at']) fail('in_trash', 409);
             $owner = $to ? (int)$to['user_id'] : (int)$u['id']; // in the tree (and the space) of who owns the folder
             $pid = $to ? (int)$to['id'] : null;
@@ -885,13 +885,16 @@ switch ($r) {
         if ($n['trashed_at']) fail('in_trash', 409);
         if (!empty(body()['on'])) {
             $tok = $n['share_token'] ?: bin2hex(random_bytes(16));
-            db()->prepare('UPDATE ' . t('nodes') . ' SET share_token = ? WHERE id = ?')->execute([$tok, $n['id']]);
+            // add (folders only): who has the link can also add files and folders (Add only); left as it is when not sent
+            $add = $n['kind'] === 'folder' && (array_key_exists('add', body()) ? !empty(body()['add']) : !empty($n['link_add']));
+            db()->prepare('UPDATE ' . t('nodes') . ' SET share_token = ?, link_add = ? WHERE id = ?')->execute([$tok, (int)$add, $n['id']]);
+            $n['link_add'] = (int)$add;
         } else {
             $tok = null;
-            db()->prepare('UPDATE ' . t('nodes') . ' SET share_token = NULL, release_at = NULL, release_until = NULL, release_manual = 0, released = 0, release_cfg = NULL WHERE id = ?')->execute([$n['id']]);
+            db()->prepare('UPDATE ' . t('nodes') . ' SET share_token = NULL, link_add = 0, release_at = NULL, release_until = NULL, release_manual = 0, released = 0, release_cfg = NULL WHERE id = ?')->execute([$n['id']]);
             $n['release_at'] = null; $n['release_until'] = null; $n['release_manual'] = 0; $n['released'] = 0; $n['release_cfg'] = null;
         }
-        send_json(['ok' => true, 'token' => $tok, 'release' => $tok ? share_state_out($n) : null]);
+        send_json(['ok' => true, 'token' => $tok, 'add' => $tok !== null && !empty($n['link_add']), 'release' => $tok ? share_state_out($n) : null]);
 
     case 'node.share.config':
         // The scheduled release of the link. {id, mode: none | time | manual, at (ISO, for time), desc, show:{name,desc,size,type,time}}.
@@ -991,7 +994,107 @@ switch ($r) {
         send_json(['ok' => true, 'folder' => ['id' => $f['uid'], 'root' => $n['uid'], 'name' => $f['name'], 'rootName' => $n['name'], 'owner' => $n['owner'],
             'size' => $bytes, 'count' => $count, 'files' => $files, 'updated' => iso($f['updated_at']),
             'zip' => $files > 0 && $files <= ZIP_MAX_FILES && $bytes + 400 * $files <= ZIP_MAX_BYTES,
-            'desc' => $desc, 'until' => $until, 'revocable' => $revocable], 'items' => $items, 'path' => $path]);
+            'desc' => $desc, 'until' => $until, 'revocable' => $revocable, 'canAdd' => !empty($n['link_add'])], 'items' => $items, 'path' => $path]);
+
+    // ================================================================ adding through a folder link (Add only, no account)
+    // No CSRF (there is no session): rate-limited by IP. Only new files and folders, in the shared folder or one inside it;
+    // a name already there gets "(2)"; nothing there can be opened for writing, renamed, moved or deleted from here.
+
+    case 'pub.add.start':
+        // {t, in, name, size, mime, modified, by}: where the pieces of the file go
+        only('POST');
+        [$root, $f] = pub_adding();
+        if (too_many_attempts('pub_add', 600, 60)) fail('rate_limited', 429);
+        record_attempt('pub_add');
+        $b = body();
+        $name = clean_name($b['name'] ?? '');
+        $size = (int)($b['size'] ?? -1);
+        if ($name === '' || $size < 0) fail('bad_request', 422);
+        $owner = (int)$root['user_id'];
+        if (user_used($owner, true) + $size > user_quota(user_row($owner))) fail('quota', 413); // not how much: that is the owner's
+        if (count_nodes($owner) >= MAX_NODES) fail('too_many', 422);
+        $id = new_key();
+        db()->prepare('INSERT INTO ' . t('uploads') . ' (id, user_id, parent_id, name, mime, size, modified_at, created_at, expires_at) VALUES (?,?,?,?,?,?,?,?,?)')
+            ->execute([$id, $owner, $f['id'], $name, guess_mime($name, (string)($b['mime'] ?? '')), $size, modified_from($b['modified'] ?? null), now_utc(), gmdate('Y-m-d H:i:s', time() + UPLOAD_HOURS * 3600)]);
+        $part = storage_dir($owner) . "/$id.part";
+        if (@file_put_contents($part, '') === false) throw new RuntimeException('storage not writable');
+        if ($size > 0) send_json(['ok' => true, 'upload' => $id, 'chunk' => CHUNK_BYTES]);
+        db()->beginTransaction();
+        $st = db()->prepare('SELECT * FROM ' . t('uploads') . ' WHERE id = ? FOR UPDATE');
+        $st->execute([$id]);
+        $item = pub_add_done($root, $st->fetch(), $part, s($b, 'by', 80));
+        db()->commit();
+        send_json(['ok' => true, 'done' => true, 'item' => $item]);
+
+    case 'pub.add.chunk':
+        // ?t=&id=&offset=(&by=): a piece of the file, as itself (application/octet-stream)
+        only('POST');
+        $root = pub_node((string)($_GET['t'] ?? ''));
+        if (!$root || $root['kind'] !== 'folder' || empty($root['link_add'])) fail('not_found', 404);
+        $owner = (int)$root['user_id'];
+        $id = (string)($_GET['id'] ?? '');
+        if (!preg_match('/^[a-f0-9]{32}$/', $id)) fail('bad_request', 422);
+        db()->beginTransaction();
+        // only a new file of the owner (never the content of another one, of the Vault or of a temporary link)
+        $st = db()->prepare('SELECT * FROM ' . t('uploads') . ' WHERE id = ? AND user_id = ? AND parent_id IS NOT NULL AND replace_id IS NULL AND temp_id IS NULL AND vault_id IS NULL FOR UPDATE');
+        $st->execute([$id, $owner]);
+        $up = $st->fetch();
+        if (!$up) { db()->rollBack(); fail('upload_gone', 410); }
+        $part = storage_dir($owner) . "/$id.part";
+        $offset = (int)($_GET['offset'] ?? 0);
+        if ($offset !== (int)$up['received']) { db()->rollBack(); send_json(['ok' => false, 'error' => 'offset', 'received' => (int)$up['received']], 409); }
+        $in = fopen('php://input', 'rb');
+        $out = fopen($part, 'ab');
+        $got = stream_copy_to_stream($in, $out, CHUNK_BYTES + 1);
+        fclose($in);
+        fclose($out);
+        if ($got === false || $got > CHUNK_BYTES || $offset + $got > (int)$up['size']) {
+            $fh = fopen($part, 'r+');
+            ftruncate($fh, $offset);
+            fclose($fh);
+            db()->rollBack();
+            fail('bad_chunk', 422);
+        }
+        $received = $offset + $got;
+        if ($received < (int)$up['size']) {
+            db()->prepare('UPDATE ' . t('uploads') . ' SET received = ? WHERE id = ?')->execute([$received, $id]);
+            db()->commit();
+            send_json(['ok' => true, 'received' => $received]);
+        }
+        clearstatcache(true, $part);
+        if (filesize($part) !== (int)$up['size']) { db()->rollBack(); fail('bad_chunk', 422); }
+        $item = pub_add_done($root, $up, $part, s($_GET, 'by', 80));
+        db()->commit();
+        send_json(['ok' => true, 'done' => true, 'item' => $item]);
+
+    case 'pub.add.cancel':
+        // {t, id}: a file the visitor no longer sends
+        only('POST');
+        $root = pub_node((string)(body()['t'] ?? ''));
+        if (!$root || $root['kind'] !== 'folder') fail('not_found', 404);
+        $id = (string)(body()['id'] ?? '');
+        if (!preg_match('/^[a-f0-9]{32}$/', $id)) fail('bad_request', 422);
+        $st = db()->prepare('DELETE FROM ' . t('uploads') . ' WHERE id = ? AND user_id = ? AND parent_id IS NOT NULL AND replace_id IS NULL AND temp_id IS NULL AND vault_id IS NULL');
+        $st->execute([$id, $root['user_id']]);
+        if ($st->rowCount()) @unlink(storage_dir((int)$root['user_id']) . "/$id.part");
+        send_json(['ok' => true]);
+
+    case 'pub.folder.create':
+        // {t, in, name, by}: a new folder (a name already there gets "(2)")
+        only('POST');
+        [$root, $f] = pub_adding();
+        if (too_many_attempts('pub_add', 600, 60)) fail('rate_limited', 429);
+        record_attempt('pub_add');
+        $name = clean_name(body()['name'] ?? '');
+        if ($name === '') fail('name_required', 422);
+        $owner = (int)$root['user_id'];
+        if (count(node_path($f)) >= MAX_DEPTH) fail('too_deep', 422);
+        if (count_nodes($owner) >= MAX_NODES) fail('too_many', 422);
+        $uid = new_uid();
+        db()->prepare('INSERT INTO ' . t('nodes') . " (uid, user_id, parent_id, kind, name, created_by, link_by, created_at, updated_at) VALUES (?,?,?,'folder',?,NULL,?,?,?)")
+            ->execute([$uid, $owner, $f['id'], free_name($owner, (int)$f['id'], $name), s(body(), 'by', 80), now_utc(), now_utc()]);
+        $n = node_by_uid($uid);
+        send_json(['ok' => true, 'item' => ['id' => $n['uid'], 'name' => $n['name']]]);
 
     // ================================================================ temporary links (lib/temp.php)
 
@@ -1105,7 +1208,7 @@ switch ($r) {
             if ($roles !== null && level($roles[(int)$p['id']] ?? null) < level('read')) break;
             array_unshift($path, ['id' => $p['uid'], 'name' => $p['name']]);
         }
-        $x = out_items($u, [$n])[0] + ['path' => $path, 'mine' => $n['role'] === 'owner', 'ownerName' => $names[$owner] ?? '', 'author' => $names[(int)($n['created_by'] ?: $owner)] ?? ''];
+        $x = out_items($u, [$n])[0] + ['path' => $path, 'mine' => $n['role'] === 'owner', 'ownerName' => $names[$owner] ?? '', 'author' => $names[(int)($n['created_by'] ?: $owner)] ?? '', 'linkBy' => $n['link_by'] ?? null];
         if ($n['kind'] === 'folder') {
             // its size and the last change of what is inside, at any depth
             $ids = implode(',', subtree_ids($owner, (int)$n['id']));
@@ -1304,9 +1407,11 @@ switch ($r) {
         }
         $old = !$temp && isset($b['replace']) && $b['replace'] !== null ? reach_node($u, $b['replace'], 'write', 'file') : null;
         if ($old && $old['trashed_at']) fail('in_trash', 409);
-        $parent = $old || $temp ? null : reach_folder($u, $b['folder'] ?? null, 'write');
+        $parent = $old || $temp ? null : reach_folder($u, $b['folder'] ?? null, 'add');
+        // "Add only": never over what is there, a name already taken gets " 2" by itself (nothing to ask)
+        $addOnly = $parent && level(node_role($u, $parent)) < level('write');
         // a file with the same name in that folder: the app asks whether to replace it or keep both (conflict: rename)
-        if (!$old && !$temp && ($b['conflict'] ?? '') !== 'rename') {
+        if (!$old && !$temp && !$addOnly && ($b['conflict'] ?? '') !== 'rename') {
             $st = db()->prepare('SELECT uid FROM ' . t('nodes') . " WHERE user_id = ? AND parent_id " . ($parent ? '= ' . (int)$parent['id'] : 'IS NULL') . " AND kind = 'file' AND trashed_at IS NULL AND LOWER(name) = LOWER(?) LIMIT 1");
             $st->execute([$parent ? (int)$parent['user_id'] : (int)$u['id'], $name]);
             $same = $st->fetchColumn();
@@ -1393,7 +1498,7 @@ switch ($r) {
             $s2 = db()->prepare('SELECT * FROM ' . t('nodes') . ' WHERE id = ?');
             $s2->execute([$pid]);
             $p = $s2->fetch();
-            if (!$p || $p['trashed_at'] || level(node_role($u, $p)) < level('write')) $pid = null;
+            if (!$p || $p['trashed_at'] || level(node_role($u, $p)) < level('add')) $pid = null;
             else $owner = (int)$p['user_id'];
         }
         $old = null;

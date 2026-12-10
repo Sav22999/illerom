@@ -4,6 +4,7 @@
  *   view     Visione         sees that it exists, cannot open it
  *   read     Sola lettura    opens and reads it
  *   comment  Commento        read + comments
+ *   add      Solo aggiunta   comment + adds new things (in a folder: uploads and new folders), never over what is there
  *   write    Scrittura       comment + changes (in a folder: uploads, new files and folders, renames)
  *   move     Spostare        write + moves what a folder holds
  *   delete   Eliminare       move + puts things into the trash
@@ -22,9 +23,9 @@
  *   if (!(await confirmRemove('Bob', 'Report'))) return;      «Remove access» asked first, the same words everywhere
  */
 const IT = () => (document.documentElement.lang || navigator.language || 'en').startsWith('it');
-const LEVELS = ['view', 'read', 'comment', 'write', 'move', 'delete'];
+const LEVELS = ['view', 'read', 'comment', 'add', 'write', 'move', 'delete'];
 const NAMES = {
-  none: ['No access', 'Nessun accesso'], view: ['View', 'Visione'], read: ['Read only', 'Sola lettura'], comment: ['Comment', 'Commento'],
+  none: ['No access', 'Nessun accesso'], view: ['View', 'Visione'], read: ['Read only', 'Sola lettura'], comment: ['Comment', 'Commento'], add: ['Add only', 'Solo aggiunta'],
   write: ['Write', 'Scrittura'], move: ['Move', 'Spostare'], delete: ['Delete', 'Eliminare'], owner: ['Owner', 'Proprietario'],
 };
 // [who is chosen, you] × [en, it]; the folder words where they differ
@@ -33,6 +34,7 @@ const TEXTS = {
   view: [['Sees that it exists, but cannot open it.', 'Vede che esiste, ma non può aprirne il contenuto.'], ['You can see that it exists, but not open it.', 'Puoi vedere che esiste, ma non aprirne il contenuto.']],
   read: [['Opens and reads it; cannot comment or change anything.', 'Apre e legge il contenuto; non può commentare né modificare nulla.'], ['You can open and read it, not comment or change it.', 'Puoi aprire e leggere il contenuto, non commentare né modificare.']],
   comment: [['As Read only, and can also add comments. Cannot change anything.', 'Come Sola lettura, e in più può lasciare commenti. Non può modificare nulla.'], ['You can open it and add comments, not change it.', 'Puoi aprire il contenuto e lasciare commenti, non modificarlo.']],
+  add: [['As Comment, and can also add new things; never changes or removes what is there.', 'Come Commento, e in più può aggiungere cose nuove; non modifica né toglie mai ciò che c’è.'], ['You can add new things, not change or remove what is there.', 'Puoi aggiungere cose nuove, non modificare né togliere ciò che c’è.']],
   write: [['As Comment, and can also change the content.', 'Come Commento, e in più può modificare il contenuto.'], ['You can open, comment and change it.', 'Puoi aprire, commentare e modificare il contenuto.']],
   move: [['As Write, and can also move what it holds.', 'Come Scrittura, e in più può spostare ciò che contiene.'], ['You can also move what it holds.', 'Puoi anche spostare ciò che contiene.']],
   delete: [['As Move, and can also put things into the trash.', 'Come Spostare, e in più può mettere le cose nel cestino.'], ['You can also put things into the trash.', 'Puoi anche spostare le cose nel cestino.']],
@@ -41,7 +43,13 @@ const TEXTS = {
 const FOLDER = {
   view: [['Sees that it exists, but cannot open it nor see what it holds.', 'Vede che esiste, ma non può aprirla né vedere cosa contiene.'], ['You can see that it exists, but not open it.', 'Puoi vedere che esiste, ma non aprirla.']],
   read: [['Opens it and sees what it holds; cannot comment or change anything.', 'La apre e vede ciò che contiene; non può commentare né modificare nulla.'], ['You can open it and see what it holds.', 'Puoi aprirla e vedere ciò che contiene.']],
+  add: [['As Comment, and can also upload files and create folders. Never replaces, renames, moves or deletes: a name already there gets “(2)”.', 'Come Commento, e in più può caricare file e creare cartelle. Non sostituisce, rinomina, sposta né elimina mai: a un nome già presente si aggiunge «(2)».'], ['You can upload files and create folders, not change, move or delete what is there.', 'Puoi caricare file e creare cartelle, non modificare, spostare né eliminare ciò che c’è.']],
   write: [['As Comment, and can also upload, create files and folders, rename and change contents.', 'Come Commento, e in più può caricare file, creare file e cartelle, rinominare e cambiare i contenuti.'], ['You can open, comment and change it, and add files and folders.', 'Puoi aprirla, commentarla e modificarla, e aggiungere file e cartelle.']],
+};
+// Write where Add only comes before it (SavDrive folders): the step from Add only, not from Comment
+const WRITE_AFTER_ADD = {
+  file: [['As Add only, and can also change the content.', 'Come Solo aggiunta, e in più può modificare il contenuto.'], ['You can open, comment, add and change it.', 'Puoi aprire, commentare, aggiungere e modificare il contenuto.']],
+  folder: [['As Add only, and can also rename, replace and change what it holds.', 'Come Solo aggiunta, e in più può rinominare, sostituire e cambiare ciò che contiene.'], ['You can add, rename, replace and change what it holds.', 'Puoi aggiungere, rinominare, sostituire e cambiare ciò che contiene.']],
 };
 const T = {
   help: ['What each permission allows', 'Cosa permette ogni permesso'],
@@ -63,6 +71,7 @@ const ICONS = {
   'so-lv-view': '<path d="M2.062 12.348a1 1 0 0 1 0-.696 10.75 10.75 0 0 1 19.876 0 1 1 0 0 1 0 .696 10.75 10.75 0 0 1-19.876 0"/><circle cx="12" cy="12" r="3"/>',
   'so-lv-read': '<path d="M12 7v14"/><path d="M3 18a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1h5a4 4 0 0 1 4 4 4 4 0 0 1 4-4h5a1 1 0 0 1 1 1v13a1 1 0 0 1-1 1h-6a3 3 0 0 0-3 3 3 3 0 0 0-3-3z"/>',
   'so-lv-comment': '<path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/>',
+  'so-lv-add': '<circle cx="12" cy="12" r="10"/><path d="M8 12h8"/><path d="M12 8v8"/>',
   'so-lv-write': '<path d="M21.174 6.812a1 1 0 0 0-3.986-3.987L3.842 16.174a2 2 0 0 0-.5.83l-1.321 4.352a.5.5 0 0 0 .623.622l4.353-1.32a2 2 0 0 0 .83-.497z"/><path d="m15 5 4 4"/>',
   'so-lv-move': '<path d="M2 9V5a2 2 0 0 1 2-2h3.9a2 2 0 0 1 1.69.9l.81 1.2a2 2 0 0 0 1.67.9H20a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2v-1"/><path d="M2 13h10"/><path d="m9 16 3-3-3-3"/>',
   'so-lv-delete': '<path d="M3 6h18"/><path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6"/><path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2"/><line x1="10" x2="10" y1="11" y2="17"/><line x1="14" x2="14" y1="11" y2="17"/>',
@@ -148,7 +157,8 @@ export function shareLevels(map = DOC_LEVELS, o = {}) {
     /** May someone with this role download it (and print, export)? From Read only up; View sees only that it exists. */
     downloads: (role) => LEVELS.indexOf(level(role)) >= LEVELS.indexOf('read') || level(role) === 'owner',
     text: (role, x = {}) => {
-      const lv = level(role), src = (o.folder && FOLDER[lv]) || TEXTS[lv];
+      const lv = level(role), afterAdd = lv === 'write' && roles.some((r) => level(r) === 'add');
+      const src = afterAdd ? WRITE_AFTER_ADD[o.folder ? 'folder' : 'file'] : (o.folder && FOLDER[lv]) || TEXTS[lv];
       // whether it can be downloaded, said for every level (not for «No access» nor for the owner, who does everything).
       // o.dlSwitch: the app lets the owner turn downloading off for who only reads or comments (Documents, Spreadsheets, Books)
       const can = L.downloads(role), off = can && o.dlSwitch && !L.writes(role);

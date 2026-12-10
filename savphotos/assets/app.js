@@ -62,6 +62,8 @@ async function route() {
     if (a === 'admin' && S.user.master) { const { admin } = await import('./admin.js'); return await admin(root, b || 'overview'); }
     const { library } = await import('./library.js');
     if (a === 'albums') { const { albumList } = await import('./albums.js'); x = await albumList(root); }
+    else if (a === 'memories') { const { memoriesPage } = await import('./memories.js'); x = await memoriesPage(root); }
+    else if (a === 'memory' && b) x = await library(root, 'memory', location.hash.slice('#/memory/'.length));
     else if (a === 'people') { const { peoplePage } = await import('./people.js'); x = await peoplePage(root); }
     else if (a === 'person' && b) x = await library(root, 'person', b);
     else if (a === 'places') { const { placesPage } = await import('./places.js'); x = await placesPage(root, b); }

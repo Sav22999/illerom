@@ -277,6 +277,8 @@ button.lnk { border: 0; background: none; padding: .15rem; border-radius: 6px; }
 /* the space, app by app (one space for the whole of SavOffice) */
 .qparts { list-style: none; margin: .3rem 0 0; padding: 0; display: grid; gap: .25rem; font-size: .78rem; color: var(--sav-color-text-muted); }
 .qparts li { display: flex; align-items: center; gap: .4rem; min-width: 0; } .qparts img { border-radius: 4px; flex: none; } .qparts span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .qparts b { font-weight: 600; color: var(--sav-color-text); }
+.qparts li.qsub { padding-left: 1.1rem; position: relative; opacity: .85; } .qparts li.qsub::before { content: ''; position: absolute; left: .4rem; top: -.15rem; width: .45rem; height: .6rem; border-left: 1px solid currentColor; border-bottom: 1px solid currentColor; border-bottom-left-radius: 3px; opacity: .5; }
+.qparts.row li.qsub { padding-left: 0; } .qparts.row li.qsub::before { display: none; }
 .qparts.row { display: flex; flex-wrap: wrap; gap: .2rem .8rem; } .qparts.row span { flex: none; }
 @media (max-width: 900px) { .quota .qparts { display: none; } }
 /* sharing: levels, people, comments */
@@ -437,3 +439,10 @@ summary.ar { list-style: none; cursor: pointer; border-radius: 0; } summary.ar::
 .pfempty { min-height: 30vh; }
 @media (max-width: 640px) { .pubf .pubhead { gap: .7rem; } .pubfic { width: 2.4rem; height: 2.4rem; font-size: 1.25rem; } .pubf .pubhead > sav-button[variant="primary"] { flex: 1 1 100%; } }
 
+
+/* a folder link that lets people add (Add only): the line with its buttons, and the page while files are dragged on it */
+.pubadd { display: flex; align-items: center; flex-wrap: wrap; gap: .5rem; margin: .6rem 0 .9rem; padding: .6rem .8rem; border-radius: 12px; background: color-mix(in srgb, var(--sav-color-primary) 8%, transparent); }
+.pubaddt { display: inline-flex; align-items: center; gap: .4rem; flex: 1 1 16rem; }
+.pubf.dropping .pubm { outline: 2px dashed var(--sav-color-primary); outline-offset: 6px; border-radius: 14px; }
+.addnote { display: block; margin-top: .3rem; }
+@media (max-width: 640px) { .pubaddt { flex-basis: 100%; } .pubadd .grow { display: none; } }

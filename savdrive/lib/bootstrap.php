@@ -20,7 +20,7 @@ require_once dirname(__DIR__, 2) . '/identity/suite.php'; // one account for all
 
 const APP_NAME = 'SavDrive';
 const AUTH_COOKIE = SUITE_COOKIE; // the session of the whole suite (../identity/suite.php)
-const SCHEMA_VERSION = 13; // 2: uploads.replace_id (an app of SavOffice saves its file back into the drive) · 3: usage (the space used by the other apps) · 4: shares, comments, nodes.created_by · 5: temporary links (temp_links, temp_items, uploads.temp_id) · 6: the Vault (vault_keys, vault_nodes, uploads.vault_id) · 7: the two together · 8: the accounts of the suite (../identity/suite.php), settings in profiles · 9: reports of public links for the masters · 10: reports + audit of the shared moderation module (../../identity/moderation.php) · 11: scheduled release ("embargo") of a share link (nodes.release_at/release_manual/released/release_cfg) · 12: optional end of availability (nodes.release_until) · 13: nodes.modified_at / uploads.modified_at (the date of the file on the device it came from)
+const SCHEMA_VERSION = 15; // 15: nodes.link_add, nodes.link_by (a folder link that lets people add) · 14: shares.role "add" (Add only) · 2: uploads.replace_id (an app of SavOffice saves its file back into the drive) · 3: usage (the space used by the other apps) · 4: shares, comments, nodes.created_by · 5: temporary links (temp_links, temp_items, uploads.temp_id) · 6: the Vault (vault_keys, vault_nodes, uploads.vault_id) · 7: the two together · 8: the accounts of the suite (../identity/suite.php), settings in profiles · 9: reports of public links for the masters · 10: reports + audit of the shared moderation module (../../identity/moderation.php) · 11: scheduled release ("embargo") of a share link (nodes.release_at/release_manual/released/release_cfg) · 12: optional end of availability (nodes.release_until) · 13: nodes.modified_at / uploads.modified_at (the date of the file on the device it came from)
 
 // Where a report or a complaint about a decision is handled (the single point of contact, DSA arts. 11, 12, 16, 17)
 const REPORT_CONTACT_URL = 'https://www.saveriomorelli.com/contact-me/';
@@ -460,6 +460,25 @@ function space_parts(int $uid): array
     return array_filter(['savdrive' => (int)$st->fetchColumn() + vault_bytes($uid) + temp_used($uid)] + other_apps($uid));
 }
 
+/**
+ * The part of SavDrive's files that belongs to an app that keeps its files there: what is in its folder of My drive
+ * ("SavPhotos": the photos sent from SavPhotos and the ones added to its albums; "SavPdfs": the PDFs opened from the
+ * device), in the trash too, as SavDrive counts them. ['savphotos' => bytes, 'savpdfs' => bytes] (only what is not zero):
+ * already inside 'savdrive' of space_parts(), shown under it.
+ */
+function space_sub(int $uid): array
+{
+    $out = [];
+    foreach (['savphotos' => 'SavPhotos', 'savpdfs' => 'SavPdfs'] as $app => $name) {
+        $st = db()->prepare('WITH RECURSIVE f (id) AS (SELECT id FROM ' . t('nodes') . " WHERE user_id = ? AND parent_id IS NULL AND kind = 'folder' AND trashed_at IS NULL AND LOWER(name) = LOWER(?)
+            UNION SELECT n.id FROM " . t('nodes') . " n JOIN f ON n.parent_id = f.id WHERE n.kind = 'folder')
+            SELECT COALESCE(SUM(n.size),0) FROM " . t('nodes') . " n JOIN f ON n.parent_id = f.id WHERE n.kind = 'file'");
+        $st->execute([$uid, $name]);
+        if ($b = (int)$st->fetchColumn()) $out[$app] = $b;
+    }
+    return $out;
+}
+
 /** A space without a limit. */
 function is_unlimited(int $q): bool
 {
@@ -483,6 +502,7 @@ function public_user(array $u): array
         'quota' => user_quota($u),
         'used' => user_used((int)$u['id']),
         'parts' => (object)space_parts((int)$u['id']),
+        'sub' => (object)space_sub((int)$u['id']),
         'unlimited' => is_unlimited(user_quota($u)),
         'mailReady' => mail_settings() !== null,
     ];

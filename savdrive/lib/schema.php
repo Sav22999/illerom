@@ -93,7 +93,7 @@ function schema_statements(string $p): array
             `id` INT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY,
             `node_id` INT UNSIGNED NOT NULL,
             `email` VARCHAR(190) NOT NULL,
-            `role` ENUM('none','view','read','comment','write','move','delete') NOT NULL DEFAULT 'read',
+            `role` ENUM('none','view','read','comment','add','write','move','delete') NOT NULL DEFAULT 'read',
             `created_by` INT UNSIGNED NULL,
             `created_at` DATETIME NOT NULL,
             UNIQUE KEY `uq_node_email` (`node_id`, `email`),
@@ -237,5 +237,11 @@ function install_schema(PDO $pdo, string $prefix): void
     // the date the file had on the device it came from (its "last modified"), kept as a property of the file
     if (!$pdo->query("SHOW COLUMNS FROM `{$prefix}nodes` LIKE 'modified_at'")->fetch()) $pdo->exec("ALTER TABLE `{$prefix}nodes` ADD COLUMN `modified_at` DATETIME NULL AFTER `created_by`");
     if (!$pdo->query("SHOW COLUMNS FROM `{$prefix}uploads` LIKE 'modified_at'")->fetch()) $pdo->exec("ALTER TABLE `{$prefix}uploads` ADD COLUMN `modified_at` DATETIME NULL AFTER `temp_id`");
+    // "Add only" (lib/access.php): a level between Comment and Write
+    $col = $pdo->query("SHOW COLUMNS FROM `{$prefix}shares` LIKE 'role'")->fetch();
+    if ($col && !str_contains((string)$col['Type'], "'add'")) $pdo->exec("ALTER TABLE `{$prefix}shares` MODIFY `role` ENUM('none','view','read','comment','add','write','move','delete') NOT NULL DEFAULT 'read'");
+    // a folder link that also lets people add files and folders (Add only, without an account); who added it, as they said
+    if (!$pdo->query("SHOW COLUMNS FROM `{$prefix}nodes` LIKE 'link_add'")->fetch()) $pdo->exec("ALTER TABLE `{$prefix}nodes` ADD COLUMN `link_add` TINYINT(1) NOT NULL DEFAULT 0 AFTER `share_token`");
+    if (!$pdo->query("SHOW COLUMNS FROM `{$prefix}nodes` LIKE 'link_by'")->fetch()) $pdo->exec("ALTER TABLE `{$prefix}nodes` ADD COLUMN `link_by` VARCHAR(80) NULL AFTER `created_by`");
     $pdo->prepare("INSERT INTO `{$prefix}meta` (k, v) VALUES ('schema_version', ?) ON DUPLICATE KEY UPDATE v = VALUES(v)")->execute([(string)SCHEMA_VERSION]);
 }

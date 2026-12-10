@@ -5,11 +5,12 @@
 import { ask, btn, copyText, ctxAt, dialog, drop, empty, errText, fail, h, icon, iconBtn, menuAt, primary, put, toast } from './ui.js';
 import { bandSelect } from './band.js';
 import { getLang, t } from './i18n.js';
-import { API, LIVE_WAIT, S, api, liveBatch, thumbFor } from './store.js';
-import { brand, commands, credit, frame, go, langButton, toDrive, userMenu } from './account.js';
+import { API, LIVE_WAIT, S, api, liveBatch, pubFileUrl, thumbFor } from './store.js';
+import { brand, commands, credit, frame, go, langButton, pageMenu, toDrive, userMenu } from './account.js';
 import { makeGrid } from './grid.js';
 import { openViewer } from './viewer.js';
 import { did, historyDialog, HISTORY_ICON, undoText } from '../../assets/savoffice/undo.js';
+import { addButton, sendToAlbum } from './pubadd.js';
 
 /** After an undo: the page on screen reads its photos and albums again (the viewer closes first: its list is the page's). */
 export const again = () => { document.querySelector('sav-dialog.pv')?.close?.(); dispatchEvent(new CustomEvent('savphotos-changed', { detail: { undo: true } })); };
@@ -159,6 +160,19 @@ export async function albumList(root) {
     }
     put(head, h('h1', t('albums')), h('span.grow'), iconBtn(HISTORY_ICON, undoText('history'), () => historyDialog()), btn(h('span.lbl', t('new_album')), { icon: 'plus', size: 'sm', label: t('new_album'), onclick: newAlbum }));
   }
+  /** what can be done with the albums chosen: the bar of the header, and the right click */
+  const chosenItems = () => {
+    const list = [...sel].map((id) => list0().find((a) => a.id === id)).filter(Boolean), one = list.length === 1 ? list[0] : null;
+    return [{ head: t('n_albums_chosen', { n: list.length }) },
+      one ? ['pencil', t('rename'), async () => { const a = await renameAlbum(one); if (a) changed(one)(a); }] : null,
+      one ? ['link', one.shared ? t('share_manage') : t('share'), () => shareAlbum(one, (a) => changed(one)(a))] : null,
+      list.some((a) => a.count) ? ['download', list.length > 1 ? t('download_albums_n', { n: list.length }) : t('download_zip'), () => downloadAlbums(list)] : null,
+      ['trash-2', t('delete_album'), () => deleteChosen(), { danger: true }], '-',
+      ['x', t('clear_sel'), () => { sel.clear(); sync(); }]];
+  };
+  const list0 = () => list;
+  // the right click on the empty space: what is chosen, or a new album and choosing them all
+  pageMenu(() => (sel.size ? chosenItems() : [['plus', t('new_album'), newAlbum], list.length ? ['square-check', t('select_all'), () => { list.forEach((a) => sel.add(a.id)); sync(); }] : null]));
   /** the cards and the header as the choice is now */
   function sync() {
     for (const [id, c] of cards) { const on = sel.has(id); c.classList.toggle('on', on); const p = c.querySelector('sav-checkbox.pick'); if (p) p.checked = on; }
@@ -190,7 +204,7 @@ export async function albumList(root) {
     pick.addEventListener('change', () => { if (pick.checked) sel.add(a.id); else sel.delete(a.id); anchor = i; sync(); });
     const c = h('div.dcard.albc', { role: 'listitem', tabindex: '0', 'data-id': a.id, 'aria-label': a.name,
       onclick: (e) => {
-        if (e.target.closest('sav-dropdown') || band.swallow) { band.swallow = false; return; }
+        if (e.target.closest('sav-dropdown, .ashared') || band.swallow) { band.swallow = false; return; }
         // choosing: with Ctrl/⌘ or Shift, or while something is already chosen (as in SavDrive)
         if (e.metaKey || e.ctrlKey || e.shiftKey || sel.size) {
           if (e.shiftKey && anchor >= 0) { const [x, z] = anchor < i ? [anchor, i] : [i, anchor]; for (let k = x; k <= z; k++) sel.add(list[k].id); } else if (sel.has(a.id)) sel.delete(a.id); else sel.add(a.id);
@@ -201,11 +215,13 @@ export async function albumList(root) {
         go('#/album/' + a.id);
       },
       onkeydown: (e) => { if (e.key === 'Enter' && e.target === e.currentTarget) go('#/album/' + a.id); },
-      oncontextmenu: (e) => { e.preventDefault(); ctxAt(e.clientX, e.clientY, albumMenu(a, changed(a)), { label: a.name }); } },
+      // on one of many albums chosen: what can be done with all of them; otherwise the menu of this album
+      oncontextmenu: (e) => { e.preventDefault(); const many = sel.has(a.id) && sel.size > 1; ctxAt(e.clientX, e.clientY, many ? chosenItems() : albumMenu(a, changed(a)), { label: many ? t('n_albums_chosen', { n: sel.size }) : a.name }); } },
     // the cover: large in front, two more photos of the album peeking out from behind it (they open up on hover)
     pick, h('div.dthumb.albstage', { 'data-n': Math.min(3, (a.covers || []).length || (a.cover ? 1 : 0)) }, prints(a),
       a.count ? h('span.albchip', icon('images'), String(a.count - (a.videos || 0)), a.videos ? [icon('film'), String(a.videos)] : null) : null,
-      a.shared ? h('span.ashared', { title: t('shared') }, icon('link')) : null),
+      // shared with a link: the mark of SavDrive, and a press manages the link
+      a.shared ? h('button.ashared.cglobe', { type: 'button', title: t('has_link'), 'aria-label': t('has_link'), onclick: (e) => { e.stopPropagation(); shareAlbum(a, (x) => changed(a)(x)); }, onkeydown: (e) => e.stopPropagation() }, icon('link')) : null),
     h('div.dinfo', h('div.dname', h('b', a.name), h('small', countText(a))), more));
     cards.set(a.id, c);
     return c;
@@ -219,6 +235,34 @@ export async function albumList(root) {
     else if ((e.key === 'Delete' || e.key === 'Backspace') && sel.size) { e.preventDefault(); deleteChosen().catch(fail); }
   };
   addEventListener('keydown', keys);
+
+  // ---------------------------------------------------------------- files dropped, as on the page of the photos
+  // on the page: uploaded, a folder becomes an album with its name; on the card of an album: everything goes into it
+  const hbody = root.querySelector('.hbody') || main;
+  const isFiles = (e) => [...(e.dataTransfer?.types || [])].includes('Files');
+  let target = null;
+  const mark = (c) => { if (c === target) return; target?.classList.remove('dropin'); target = c; target?.classList.add('dropin'); };
+  const over = (e) => {
+    if (!isFiles(e)) return;
+    e.preventDefault();
+    const c = e.target.closest?.('.albc[data-id]');
+    mark(c && cards.get(c.dataset.id) === c ? c : null);
+    main.classList.toggle('dropping', !target);
+  };
+  const out = (e) => { if (!hbody.contains(e.relatedTarget)) { main.classList.remove('dropping'); mark(null); } };
+  const dropped = async (e) => {
+    const into = target ? list.find((a) => a.id === target.dataset.id) : null;
+    main.classList.remove('dropping'); mark(null);
+    if (!e.dataTransfer?.files?.length) return;
+    e.preventDefault();
+    // read at once: the browser empties what was dropped right after the event
+    const snap = { entries: [...(e.dataTransfer.items || [])].map((x) => x.webkitGetAsEntry?.()).filter(Boolean), files: [...e.dataTransfer.files] };
+    const { fromDrop, startUpload } = await import('./upload.js');
+    startUpload(await fromDrop(snap), into || null);
+  };
+  hbody.addEventListener('dragover', over);
+  hbody.addEventListener('dragleave', out);
+  hbody.addEventListener('drop', dropped);
 
   // while photos are uploaded: the album of a folder shows up at once, and its count and cover follow each photo that
   // goes in (drawn again a few at a time)
@@ -260,7 +304,7 @@ export async function albumList(root) {
   drawHead();
   list = (await api('photos.albums')).albums;
   draw();
-  return () => { clearTimeout(later); removeEventListener('keydown', keys); removeEventListener('savphotos-album', onAlbum); removeEventListener('savphotos-photo', onPhoto); removeEventListener('savphotos-changed', onEnd); };
+  return () => { clearTimeout(later); removeEventListener('keydown', keys); removeEventListener('savphotos-album', onAlbum); removeEventListener('savphotos-photo', onPhoto); removeEventListener('savphotos-changed', onEnd); hbody.removeEventListener('dragover', over); hbody.removeEventListener('dragleave', out); hbody.removeEventListener('drop', dropped); };
 }
 
 /** Adds photos (ids) to an album chosen in a list, or to a new one. */
@@ -303,7 +347,13 @@ export function shareAlbum(album, done) {
         did(t(on ? 'h_link_on' : 'h_link_off', { name: album.name }), on ? async () => { album = (await api('photos.album.share', { id: album.id, on: false })).album; if (body.isConnected) { done?.(album); draw(); } again(); } : null, { icon: 'link' });
       } catch (e) { fail(e); sw.checked = !sw.checked; }
     });
-    put(body, h('p.muted', t('share_t')), sw, album.shared ? h('div.prow.linkrow', h('sav-input', { value: url(), readonly: true, size: 'sm', class: 'grow', 'aria-label': t('link') }), btn(t('copy'), { icon: 'copy', size: 'sm', onclick: () => copyText(url(), t('link_copied')) })) : null,
+    // who has the link can also add photos and videos (never change or remove them): they go into a folder of yours
+    const add = album.shared ? h('sav-switch', { checked: album.canAdd || null }, t('share_add')) : null;
+    add?.addEventListener('change', async () => {
+      try { album = (await api('photos.album.share', { id: album.id, on: true, add: add.checked })).album; done?.(album); draw(); } catch (e) { fail(e); add.checked = !add.checked; }
+    });
+    const addNote = add ? h('p.muted.small.addnote', t(album.canAdd ? 'share_add_on' : 'share_add_t')) : null;
+    put(body, h('p.muted', t('share_t')), sw, add, addNote, album.shared ? h('div.prow.linkrow', h('sav-input', { value: url(), readonly: true, size: 'sm', class: 'grow', 'aria-label': t('link') }), btn(t('copy'), { icon: 'copy', size: 'sm', onclick: () => copyText(url(), t('link_copied')) })) : null,
       album.shared ? h('p.muted.small', t('share_note')) : null);
   };
   draw();
@@ -321,7 +371,14 @@ export async function publicAlbum(root, tok) {
     return;
   }
   let next = r.next;
-  const grid = makeGrid({ thumb: (x) => thumbFor(x, tok), onOpen: (i) => openViewer({ items: grid.items, index: i, pub: tok, more: loadMore }) });
+  const again = () => publicAlbum(root, tok); // after adding: the album as it is now
+  const open = (i) => openViewer({ items: grid.items, index: i, pub: tok, more: loadMore });
+  // the right click on a photo of the shared album: open it, in a new tab, or download the original
+  const menu = (i) => { const x = grid.items[i]; if (!x) return null; return [
+    ['maximize-2', t(x.video ? 'open_video' : 'open_photo'), () => open(i)],
+    ['external-link', t(x.video ? 'open_video_tab' : 'open_photo_tab'), () => window.open(pubFileUrl(tok, x.id, true), '_blank', 'noopener')],
+    ['download', t('download'), () => { const l = h('a', { href: pubFileUrl(tok, x.id), download: x.name }); document.body.append(l); l.click(); l.remove(); }]]; };
+  const grid = makeGrid({ thumb: (x) => thumbFor(x, tok), onOpen: open, menu });
   async function loadMore() {
     if (!next) return false;
     const p = await api('photos.pub.album', undefined, { t: tok, cursor: next });
@@ -331,7 +388,15 @@ export async function publicAlbum(root, tok) {
   const feed = h('sav-infinite-scroll', { 'end-label': t('all_shown'), 'loading-label': t('loading'), 'error-label': t('err_load'), 'retry-label': t('retry'), threshold: 900 }, grid.el);
   feed.addEventListener('sav-load', async () => { try { await loadMore(); feed.done(!!next); } catch { feed.fail(); } });
   grid.append(r.items);
-  put(root, h('div.home.pubp', top(), h('main.pubm', h('div.dhead', h('h1', r.album.name), h('small.dcount', t('pub_by', { name: r.album.owner }) + ' · ' + countText(r.album)), h('span.grow'), r.items.length ? btn(h('span.lbl', t('download_all')), { icon: 'download', size: 'sm', label: t('download_all'), onclick: () => downloadAlbum(r.album, tok) }) : null), r.items.length ? feed : h('div.dempty', empty('album', t('album_empty'), ''))), credit()));
+  put(root, h('div.home.pubp', top(), h('main.pubm', h('div.dhead', h('h1', r.album.name), h('small.dcount', t('pub_by', { name: r.album.owner }) + ' · ' + countText(r.album)), h('span.grow'), r.items.length ? btn(h('span.lbl', t('download_all')), { icon: 'download', size: 'sm', label: t('download_all'), onclick: () => downloadAlbum(r.album, tok) }) : null, r.album.canAdd ? addButton(tok, again) : null),
+    r.album.canAdd ? h('p.muted.small.pubaddt', t('pub_can_add')) : null, r.items.length ? feed : h('div.dempty', empty('album', t('album_empty'), r.album.canAdd ? t('pub_add_first') : ''))), credit()));
+  // files dropped on the page are added too, when the owner allows it
+  if (r.album.canAdd) {
+    const page = root.querySelector('.pubp');
+    page.addEventListener('dragover', (e) => { if (!e.dataTransfer.types.includes('Files')) return; e.preventDefault(); page.classList.add('dropping'); });
+    page.addEventListener('dragleave', (e) => { if (!page.contains(e.relatedTarget)) page.classList.remove('dropping'); });
+    page.addEventListener('drop', (e) => { if (!e.dataTransfer.files.length) return; e.preventDefault(); page.classList.remove('dropping'); sendToAlbum(tok, [...e.dataTransfer.files], again); });
+  }
   if (!next) feed.done(false);
   document.title = r.album.name + ' – SavPhotos';
 }

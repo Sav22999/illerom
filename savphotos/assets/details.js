@@ -42,6 +42,7 @@ export function facts(it, o = {}) {
       h('img', { src: faceUrl(f.id), alt: '', loading: 'lazy' }), h('span', f.name || (f.me ? t('me') : t('add_name')))))) });
   }
   if (it.albums?.length) out.push({ ic: 'album', label: t('in_albums'), node: h('div.ichips', it.albums.map((a) => h('a.ichip', { href: '#/album/' + a.id, onclick: () => o.close?.() }, a.name))) });
+  if (it.addedBy != null) out.push({ ic: 'image-plus', label: t('added_by'), main: it.addedBy || t('added_anon'), sub: t('added_link') });
   out.push({ ic: 'hard-drive', label: t('info_folder'), main: it.path?.length ? it.path.map((p) => p.name).join(' › ') : t('my_drive'), node: h('a', { href: driveUrl(it.folder ? '#/f/' + it.folder : '#/') }, t('show_in_drive')) });
   if (it.modified) out.push({ ic: 'clock', label: t('info_modified_dev'), main: dt(it.modified) });
   out.push({ ic: 'upload', label: t('info_uploaded'), main: dt(it.created) });

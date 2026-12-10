@@ -40,6 +40,15 @@ export function settingsScreen(root, want = '') {
   const sw = (label, on, fn) => { const x = toggle(null, on, fn); x.setAttribute('aria-label', label); return x; };
   // the copies and the faces: both on unless turned off; the faces found go away when it is turned off
   const smart = () => {
+    // the photos said not to be copies of each other ("Don't report again"): how many pairs, and reporting them again
+    const ignored = h('div.orow', { hidden: true });
+    api('photos.dupes.ignored').then(({ pairs }) => {
+      if (!pairs) return;
+      const help = h('small', t(pairs === 1 ? 's_ignored_t1' : 's_ignored_t', { n: pairs }));
+      const reset = btn(t('s_ignored_reset'), { size: 'sm', appearance: 'outline', icon: 'eye', onclick: async () => { await api('photos.dupes.unignore', { all: true }).catch(fail); toast(t('s_ignored_done'), 'success'); ignored.hidden = true; } });
+      put(ignored, h('div.orow-t', h('b', t('s_ignored')), help), h('div.orow-c', reset));
+      ignored.hidden = false;
+    }).catch(() => {});
     const faces = sw(t('s_faces'), p.faces !== false, async (on) => {
       if (!on) {
         if (!(await confirm(t('faces_off_q'), t('faces_off_qt'), t('turn_off')))) { faces.checked = true; return; }
@@ -49,7 +58,9 @@ export function settingsScreen(root, want = '') {
       if (on) import('./faces.js').then((m) => m.kickFaces()).catch(() => {});
     });
     return section(t('s_smart'), t('s_smart_t'),
+      row(t('s_memories'), t('s_memories_t'), sw(t('s_memories'), p.memories !== false, (on) => { save({ memories: on }); import('./memories.js').then((m) => m.forgetMemories()).catch(() => {}); })),
       row(t('s_dupes'), t('s_dupes_t'), sw(t('s_dupes'), p.dupes !== false, (on) => save({ dupes: on }))),
+      ignored,
       row(t('s_faces'), t('s_faces_t'), faces),
       row(t('s_face_contacts'), t('s_face_contacts_t'), sw(t('s_face_contacts'), p.faceContacts !== false, (on) => save({ faceContacts: on }))));
   };

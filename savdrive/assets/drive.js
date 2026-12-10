@@ -6,7 +6,8 @@
 import { qr } from './qr.js';
 import { ask, btn, renameDialog, bytes, confirm, copyText, ctxAt, dialog, drop, empty, errText, face, fail, h, icon, iconBtn, item, menuAt, mobile, primary, put, segmented, select, toast } from './ui.js';
 import { getLang, has, t, when } from './i18n.js';
-import { S, api, fileUrl, lazyImg, thumbFor, thumbUrl, upload } from './store.js';
+import { S, api, fileUrl, lazyImg, setExtraRequests, thumbFor, thumbUrl, upload } from './store.js';
+import { slots } from '../../assets/savoffice/slots.js';
 import { brand, commands, credit, go, prefs, setPrefs, userMenu } from './account.js';
 import { APPS, KINDS, NAMES, appOf, blankFile, openInApp } from './office.js';
 import { APP_PREVIEW, OFFICE_PREVIEW, contentView, isArchive, lazyApp, lazyFill } from './preview.js';
@@ -125,40 +126,40 @@ function enqueue(items) {
   if (!items.length) return;
   for (const x of items) queue.push({ ...x, name: x.name || x.file.name, size: x.file.size, sent: 0, state: 'wait', abort: new AbortController() });
   drawPanel();
-  run();
+  if (pool && !pool.over) pool.poke(); else run();
 }
-const UP_PARALLEL = 2; // how many files travel at the same time (like SavPhotos)
+const UP_PARALLEL = 2; // how many files travel at the same time (like SavPhotos); one that takes long goes on in an extra slot (../../assets/savoffice/slots.js)
+let pool = null;
 async function run() {
   if (running) return;
   running = true;
-  // each worker takes the next file still waiting; the state is set to 'run' before any await, so two workers never take the same one
-  const worker = async () => {
-    for (let q; (q = queue.find((x) => x.state === 'wait'));) {
-      q.state = 'run';
-      drawPanel();
-      let last = 0;
-      try {
-        const opts = { name: q.name, signal: q.abort.signal, onProgress: (n) => { q.sent = n; if (Date.now() - last > 150) { last = Date.now(); drawPanel(); } } };
-        let r;
-        // q.send: another way to send it (the Vault encrypts it first, vault.js)
-        try { r = await (q.send || upload)(q.file, q.folder, opts); } catch (e) {
-          if (e.code !== 'name_taken') throw e;
-          const what = await askConflict(q.name);
-          if (what === 'skip') { q.state = 'error'; q.error = t('conflict_skipped'); drawPanel(); continue; }
-          r = await upload(q.file, q.folder, what === 'replace' ? { ...opts, replace: e.data.existing } : { ...opts, conflict: 'rename' });
-        }
-        q.state = 'done';
-        q.item = r.item;
-        if (r.used !== undefined) setSpace(r.used, r.quota, r.parts);
-      } catch (e) {
-        if (q.state !== 'error') { q.state = 'error'; q.error = e.code === 'quota' ? t('err_quota_file', { free: bytes(Math.max(0, (e.data?.quota || 0) - (e.data?.used || 0))) }) : errText(e); }
+  // the next file still waiting; its state is set to 'run' before any await, so two slots never take the same one
+  const take = () => { const q = queue.find((x) => x.state === 'wait'); if (q) q.state = 'run'; return q || null; };
+  const send = async (q) => {
+    drawPanel();
+    let last = 0;
+    try {
+      const opts = { name: q.name, signal: q.abort.signal, onProgress: (n) => { q.sent = n; if (Date.now() - last > 150) { last = Date.now(); drawPanel(); } } };
+      let r;
+      // q.send: another way to send it (the Vault encrypts it first, vault.js)
+      try { r = await (q.send || upload)(q.file, q.folder, opts); } catch (e) {
+        if (e.code !== 'name_taken') throw e;
+        const what = await askConflict(q.name);
+        if (what === 'skip') { q.state = 'error'; q.error = t('conflict_skipped'); drawPanel(); return; }
+        r = await upload(q.file, q.folder, what === 'replace' ? { ...opts, replace: e.data.existing } : { ...opts, conflict: 'rename' });
       }
-      drawPanel();
-      // the file appears in the folder at once (from the answer of the upload, no other request); the whole list once at the end
-      if (q.state === 'done') (q.after || afterUpload)?.(q);
+      q.state = 'done';
+      q.item = r.item;
+      if (r.used !== undefined) setSpace(r.used, r.quota, r.parts, r.sub);
+    } catch (e) {
+      if (q.state !== 'error') { q.state = 'error'; q.error = e.code === 'quota' ? t('err_quota_file', { free: bytes(Math.max(0, (e.data?.quota || 0) - (e.data?.used || 0))) }) : errText(e); }
     }
+    drawPanel();
+    // the file appears in the folder at once (from the answer of the upload, no other request); the whole list once at the end
+    if (q.state === 'done') (q.after || afterUpload)?.(q);
   };
-  await Promise.all(Array.from({ length: UP_PARALLEL }, worker));
+  pool = slots({ take, work: send, normal: UP_PARALLEL, onExtra: setExtraRequests, progress: (q) => [q.sent, q.size] });
+  await pool.done;
   running = false;
   afterUpload?.(null);
   sameForAll = null;
@@ -215,13 +216,18 @@ const pick = (o = {}) => new Promise((res) => {
 
 let spaceBox = null;
 /** The space of the whole of SavOffice (one for each person): the bar, and what each app keeps, largest first. */
-export const spaceParts = (parts) => Object.entries(parts || {}).filter(([, b]) => b > 0).sort((a, b) => b[1] - a[1])
-  .map(([app, b]) => h('li', h('img', { src: `../${app}/icons/favicon.svg`, alt: '', width: 16, height: 16 }), h('span', NAMES[app] || (app === 'savdrive' ? 'SavDrive' : app)), h('b', bytes(b))));
+// sub: the apps that keep their files in SavDrive (SavPhotos, SavPdfs), shown under it: their bytes are already in SavDrive's
+const APP_NAMES = { savdrive: 'SavDrive', savphotos: 'SavPhotos', savpdfs: 'SavPdfs' };
+const partRow = (app, b, cls = 'li') => h(cls, h('img', { src: `../${app}/icons/favicon.svg`, alt: '', width: 16, height: 16 }), h('span', NAMES[app] || APP_NAMES[app] || app), h('b', bytes(b)));
+export const spaceParts = (parts, sub) => Object.entries(parts || {}).filter(([, b]) => b > 0).sort((a, b) => b[1] - a[1]).flatMap(([app, b]) => {
+  const inner = app === 'savdrive' ? Object.entries(sub || {}).filter(([, x]) => x > 0).sort((x, y) => y[1] - x[1]) : [];
+  return [partRow(app, b), ...inner.map(([a, x]) => { const li = partRow(a, x, 'li.qsub'); li.title = t('space_in_drive', { app: APP_NAMES[a] || a }); return li; })];
+});
 export const unlimited = (quota) => quota >= 1e18; // the server sends the largest number it has
-function setSpace(used, quota, parts) {
-  if (S.user) { S.user.used = used; S.user.quota = quota; if (parts) S.user.parts = parts; }
+function setSpace(used, quota, parts, sub) {
+  if (S.user) { S.user.used = used; S.user.quota = quota; if (parts) S.user.parts = parts; if (sub) S.user.sub = sub; }
   if (!spaceBox) return;
-  const pc = unlimited(quota) ? 0 : quota ? Math.min(100, (used / quota) * 100) : 0, list = spaceParts(parts || S.user?.parts);
+  const pc = unlimited(quota) ? 0 : quota ? Math.min(100, (used / quota) * 100) : 0, list = spaceParts(parts || S.user?.parts, sub || S.user?.sub);
   put(spaceBox, h('div.qhead', icon('hard-drive'), h('b', t('space'))), unlimited(quota) ? null : h('sav-progress-bar', { value: Math.max(pc, used ? 1 : 0), max: 100, variant: pc > 95 ? 'danger' : pc > 85 ? 'warning' : 'primary', 'aria-label': t('space') }),
     h('small', unlimited(quota) ? t('space_used_unl', { used: bytes(used) }) + ' · ' + t('unlimited').toLowerCase() : t('space_used', { used: bytes(used), quota: bytes(quota) })), pc > 85 ? h('small.qwarn', t(pc >= 100 ? 'space_full' : 'space_low')) : null,
     list.length > 1 || (list.length === 1 && !Object.keys(parts || S.user?.parts || {}).includes('savdrive')) ? h('ul.qparts', { 'aria-label': t('space_apps') }, list) : null);
@@ -231,8 +237,8 @@ function setSpace(used, quota, parts) {
 
 const VIEWS = { withme: ['users', 'withme'], recent: ['clock', 'recent'], starred: ['star', 'starred'], shared: ['link', 'shared'], temp: ['timer', 'temp'], trash: ['trash-2', 'trash'] };
 /** The levels on something of somebody else (lib/access.php), from the weakest; the owner can do everything. */
-export const ROLES = ['view', 'read', 'comment', 'write', 'move', 'delete'];
-const LV = { view: 1, read: 2, comment: 3, write: 4, move: 5, delete: 6, owner: 9 };
+export const ROLES = ['view', 'read', 'comment', 'add', 'write', 'move', 'delete'];
+const LV = { view: 1, read: 2, comment: 3, add: 4, write: 5, move: 6, delete: 7, owner: 9 };
 const can = (x, need) => (LV[x?.role || 'owner'] || 0) >= LV[need];
 /** What was copied or cut in the drive, to be pasted in another folder: {ids, names, cut}. Kept while the tab lives. */
 const CLIP = 'savdrive-clip';
@@ -291,8 +297,9 @@ export async function home(root, a, b, c) {
 
   // --- side menu
   // the folder new things go into: the open one when this person can write there, otherwise their own My drive
-  const here = () => (where === 'root' || where === 'search' || VIEWS[where] ? null : can(data, 'write') ? where : null);
-  const writable = () => where === 'root' || (!VIEWS[where] && where !== 'search' && can(data, 'write'));
+  // where uploads and new folders go: also a folder shared with "Add only" (the server gives a name already there "(2)")
+  const here = () => (where === 'root' || where === 'search' || VIEWS[where] ? null : can(data, 'add') ? where : null);
+  const writable = () => where === 'root' || (!VIEWS[where] && where !== 'search' && can(data, 'add'));
   const newMenu = () => {
     const trig = primary(t('new'), { icon: 'plus', size: 'lg', block: true, slot: 'trigger', class: 'newb' });
     const d = h('sav-dropdown.newd', { placement: 'bottom-start', 'sheet-on-mobile': true, label: t('new') }, trig,
@@ -324,7 +331,7 @@ export async function home(root, a, b, c) {
   }) : null;
   const bcurrent = (v) => bnav?.setCurrent(v);
   spaceBox = h('div.quota');
-  setSpace(S.user.used || 0, S.user.quota || 0, S.user.parts);
+  setSpace(S.user.used || 0, S.user.quota || 0, S.user.parts, S.user.sub);
   // things dragged onto "My drive" move there
   const rootItem = nav.querySelector('sav-menu-item[value="root"]');
   dropTarget(rootItem, () => null);
@@ -493,7 +500,7 @@ export async function home(root, a, b, c) {
     const place = e.target.closest('sav-menu-item[value]');
     if (place && nav.contains(place)) {
       const v = place.getAttribute('value'), to = v === 'root' ? '#/' : '#/' + v;
-      const emptyIt = async () => { if (!(await confirm(t('empty_trash'), t('empty_trash_t'), t('empty_trash')))) return; const r = await api('trash.empty', {}); setSpace(r.used, r.quota, r.parts); if (where === 'trash') load('', true); };
+      const emptyIt = async () => { if (!(await confirm(t('empty_trash'), t('empty_trash_t'), t('empty_trash')))) return; const r = await api('trash.empty', {}); setSpace(r.used, r.quota, r.parts, r.sub); if (where === 'trash') load('', true); };
       const items = [['folder-open', t('open'), () => go(to)]];
       if (v === 'root') items.push('-', ...upHere(null));
       if (v === 'trash') items.push('-', ['trash-2', t('empty_trash'), emptyIt, { danger: true }]);
@@ -545,7 +552,7 @@ export async function home(root, a, b, c) {
       else data = await api('drive.list', undefined, qq ? { q: qq } : { in: where === 'search' || office ? 'root' : where });
       data.q = qq;
       if (!alive) return;
-      if (typeof data.office !== 'string') setSpace(data.used, data.quota, data.parts);
+      if (typeof data.office !== 'string') setSpace(data.used, data.quota, data.parts, data.sub);
       // inside somebody else's folder the place is "Shared with me"
       if (!VIEWS[where] && where !== 'search') { nav.querySelectorAll('sav-menu-item').forEach((m) => m.toggleAttribute('current', m.getAttribute('value') === (data.sharedRoot ? 'withme' : 'root'))); bcurrent(data.sharedRoot ? 'more' : 'root'); }
       for (const id of [...sel]) if (!data.items.some((x) => x.id === id)) sel.delete(id);
@@ -714,7 +721,7 @@ export async function home(root, a, b, c) {
         row(t('modified'), dt(x.updated)),
         isFolder ? row(t('info_inner'), x.innerUpdated ? dt(x.innerUpdated) : t('folder_empty')) : null,
         x.opened ? row(t('info_opened'), dt(x.opened)) : null,
-        row(t('info_author'), x.author),
+        row(t('info_author'), x.linkBy != null ? t(x.linkBy ? 'by_link_name' : 'by_link', { name: x.linkBy }) : x.author),
         x.mine ? null : row(t('info_owner'), x.ownerName),
         x.mine || !x.role ? null : row(t('level'), t('lv_' + x.role)),
         x.mine && x.people ? row(t('info_shared'), x.people === 1 ? t('shared_1') : t('shared_n', { n: x.people })) : null,
@@ -968,7 +975,7 @@ export async function home(root, a, b, c) {
     }
   };
   // temporary links (assets/temp.js): files uploaded only for the link, or files and folders of the drive
-  const spaceOf = (r) => { if (r && r.used !== undefined) setSpace(r.used, r.quota, r.parts); };
+  const spaceOf = (r) => { if (r && r.used !== undefined) setSpace(r.used, r.quota, r.parts, r.sub); };
   const afterTemp = (r) => { spaceOf(r); if (where === 'temp') load('', true); };
   function newTemp(files = []) { tempDialog({ files, onDone: afterTemp }); }
   function tempLinkOf(list) { tempDialog({ items: list, onDone: afterTemp }); }
@@ -999,7 +1006,7 @@ export async function home(root, a, b, c) {
     if (!name) return;
     try {
       const r = await upload(await blankFile(k, name), here(), { conflict: 'rename' });
-      if (r.used !== undefined) setSpace(r.used, r.quota, r.parts);
+      if (r.used !== undefined) setSpace(r.used, r.quota, r.parts, r.sub);
       toast(t('created', { name: r.item.name }), 'success');
       if (win) win.location.href = `../${x.app}/?savdrive=${encodeURIComponent(r.item.id)}`;
       load(search.value.trim(), true);
@@ -1011,7 +1018,7 @@ export async function home(root, a, b, c) {
     try { await api('node.rename', { id: x.id, name }); did(t('h_rename', { from: x.name, name }), async () => { await api('node.rename', { id: x.id, name: x.name }); reload(); }, { icon: 'edit' }); reload(); } catch (e) { fail(e); }
   }
   async function copy(x) {
-    try { const r = await api('node.copy', { id: x.id }); setSpace(r.used, r.quota, r.parts); did(t('copied_as', { name: r.item.name }), async () => { await api('node.trash', { ids: [r.item.id] }); reload(); }, { icon: 'copy-plus' }); reload(); } catch (e) { fail(e); }
+    try { const r = await api('node.copy', { id: x.id }); setSpace(r.used, r.quota, r.parts, r.sub); did(t('copied_as', { name: r.item.name }), async () => { await api('node.trash', { ids: [r.item.id] }); reload(); }, { icon: 'copy-plus' }); reload(); } catch (e) { fail(e); }
   }
   /** Copy or cut: the things are put aside, with a word on what to do next. */
   function clipTake(list, cut) {
@@ -1027,7 +1034,7 @@ export async function home(root, a, b, c) {
     if (!c) return;
     try {
       if (c.cut) { await api('node.move', { ids: c.ids, to }); clipSet(null); const from = c.from || []; did(t('moved', { n: c.ids.length }), from.some((f) => f === '?' || f === undefined) || from.length !== c.ids.length ? null : () => moveBack(c.ids, from), { icon: 'folder-input' }); }
-      else { let r = null; const made = []; for (const id of c.ids) { r = await api('node.copy', { id, to }); made.push(r.item.id); } if (r) setSpace(r.used, r.quota, r.parts); did(t('pasted_n', { n: c.ids.length }), async () => { await api('node.trash', { ids: made }); reload(); }, { icon: 'clipboard-paste' }); }
+      else { let r = null; const made = []; for (const id of c.ids) { r = await api('node.copy', { id, to }); made.push(r.item.id); } if (r) setSpace(r.used, r.quota, r.parts, r.sub); did(t('pasted_n', { n: c.ids.length }), async () => { await api('node.trash', { ids: made }); reload(); }, { icon: 'clipboard-paste' }); }
       sel.clear();
       load(search.value.trim(), true);
     } catch (e) { fail(e); }
@@ -1044,20 +1051,20 @@ export async function home(root, a, b, c) {
       const r = await api('node.trash', { ids });
       window.SavOffice?.driveFiles?.(r.files, true); // the documents of the apps opened from these files go to their trash too
       sel.clear();
-      did(t('trashed_n', { n: ids.length }), async () => { const b = await api('node.restore', { ids }); window.SavOffice?.driveFiles?.(b?.files, false); if (b?.used !== undefined) setSpace(b.used, b.quota, b.parts); reload(); }, { variant: 'neutral', icon: 'trash-2' });
+      did(t('trashed_n', { n: ids.length }), async () => { const b = await api('node.restore', { ids }); window.SavOffice?.driveFiles?.(b?.files, false); if (b?.used !== undefined) setSpace(b.used, b.quota, b.parts, b.sub); reload(); }, { variant: 'neutral', icon: 'trash-2' });
       load(search.value.trim(), true);
     } catch (e) { fail(e); }
   }
   async function restore(ids) {
-    try { const r = await api('node.restore', { ids }); window.SavOffice?.driveFiles?.(r.files, false); setSpace(r.used, r.quota, r.parts); sel.clear(); did(t('restored', { n: ids.length }), async () => { const b = await api('node.trash', { ids }); window.SavOffice?.driveFiles?.(b?.files, true); load('', true); }, { icon: 'rotate-ccw' }); load('', true); } catch (e) { fail(e); }
+    try { const r = await api('node.restore', { ids }); window.SavOffice?.driveFiles?.(r.files, false); setSpace(r.used, r.quota, r.parts, r.sub); sel.clear(); did(t('restored', { n: ids.length }), async () => { const b = await api('node.trash', { ids }); window.SavOffice?.driveFiles?.(b?.files, true); load('', true); }, { icon: 'rotate-ccw' }); load('', true); } catch (e) { fail(e); }
   }
   async function destroy(ids) {
     if (!(await confirm(t('delete_forever'), t('delete_forever_t', { n: ids.length }), t('delete_forever')))) return;
-    try { const r = await api('node.delete', { ids }); setSpace(r.used, r.quota, r.parts); sel.clear(); did(t('h_deleted', { n: ids.length }), null, { variant: 'neutral', icon: 'trash-2' }); load('', true); } catch (e) { fail(e); }
+    try { const r = await api('node.delete', { ids }); setSpace(r.used, r.quota, r.parts, r.sub); sel.clear(); did(t('h_deleted', { n: ids.length }), null, { variant: 'neutral', icon: 'trash-2' }); load('', true); } catch (e) { fail(e); }
   }
   async function emptyTrash() {
     if (!(await confirm(t('empty_trash'), t('empty_trash_t'), t('empty_trash')))) return;
-    try { const r = await api('trash.empty', {}); setSpace(r.used, r.quota, r.parts); load('', true); } catch (e) { fail(e); }
+    try { const r = await api('trash.empty', {}); setSpace(r.used, r.quota, r.parts, r.sub); load('', true); } catch (e) { fail(e); }
   }
 
   /** Where to move: the tree of the folders, the ones being moved (and what is inside them) cannot be chosen. */
@@ -1095,7 +1102,8 @@ export async function home(root, a, b, c) {
   function peopleDialog(x) {
     const box = h('div.pbox');
     // the permissions of SavOffice (../../assets/savoffice/levels.js): each option with its icon and what it allows
-    const L = shareLevels(Object.fromEntries(ROLES.map((r) => [r, r])), { folder: x.kind === 'folder' });
+    // Add only is for folders (a file has nothing to add to)
+    const L = shareLevels(Object.fromEntries(ROLES.filter((r) => r !== 'add' || x.kind === 'folder').map((r) => [r, r])), { folder: x.kind === 'folder' });
     // «As above» only where a folder above gives a level, saying which and from where; «No access» always
     const extra = (above) => [...(above ? [['~', t('lv_inherit') + ' · ' + L.name(above.role), t('lv_inherit_t', { role: L.name(above.role), name: above.name })]] : []), ['none', t('lv_none'), L.text('none')]];
     const roleSel = (value, onpick, above, size = 'sm') => L.select(value === '' ? '~' : value, (v) => onpick(v === '~' ? '' : v), { size, class: 'lvsel', 'aria-label': t('level') }, extra(above));
@@ -1164,8 +1172,12 @@ export async function home(root, a, b, c) {
 
     const drawShare = (tok, rel) => {
       const sw = h('sav-switch', { checked: !!tok || null }, tf('share_on'));
-      sw.addEventListener('change', async () => { try { const on = sw.checked; const r = await api('node.share', { id: x.id, on }); x.shared = !!r.token; drawShare(r.token, r.release); did(t(on ? 'h_link_on' : 'h_link_off', { name: x.name }), on ? async () => { await api('node.share', { id: x.id, on: false }); x.shared = false; if (box.isConnected) drawShare(null); reload(); } : null, { icon: 'link' }); reload(); } catch (e) { fail(e); sw.checked = !sw.checked; } });
+      sw.addEventListener('change', async () => { try { const on = sw.checked; const r = await api('node.share', { id: x.id, on }); x.shared = !!r.token; x.linkAdd = !!r.add; drawShare(r.token, r.release); did(t(on ? 'h_link_on' : 'h_link_off', { name: x.name }), on ? async () => { await api('node.share', { id: x.id, on: false }); x.shared = false; if (box.isConnected) drawShare(null); reload(); } : null, { icon: 'link' }); reload(); } catch (e) { fail(e); sw.checked = !sw.checked; } });
+      // a folder: the link can also let people add (Add only), as the album links of SavPhotos
+      const addSw = fo && tok ? h('sav-switch', { checked: x.linkAdd || null }, t('share_add')) : null;
+      addSw?.addEventListener('change', async () => { try { const on = addSw.checked; const r = await api('node.share', { id: x.id, on: true, add: on }); x.linkAdd = !!r.add; did(t(on ? 'h_link_add_on' : 'h_link_add_off', { name: x.name }), async () => { const b = await api('node.share', { id: x.id, on: true, add: !on }); x.linkAdd = !!b.add; }); } catch (e) { addSw.checked = !addSw.checked; fail(e); } });
       put(box, h('p.muted', tf('share_text')), sw,
+        addSw ? h('div', addSw, h('small.muted.addnote', t('share_add_t'))) : null,
         tok ? h('div.linkrow', h('code', link(tok)), btn(t('copy'), { icon: 'copy', size: 'sm', onclick: () => copyText(link(tok), t('link_copied')) })) : null,
         tok ? qrToggle(link(tok)) : null,
         tok ? embargo(tok, rel || DEFAULT_REL) : null);
@@ -1255,7 +1267,7 @@ export async function home(root, a, b, c) {
     };
 
     dialog({ title: t(x.shared ? 'link_manage' : 'share_link') + ': ' + x.name, width: '32rem', body: box, actions: [{ label: t('done'), primary: true }] });
-    if (x.shared) api('node.share', { id: x.id, on: true }).then((r) => drawShare(r.token, r.release)).catch(fail); else drawShare(null);
+    if (x.shared) api('node.share', { id: x.id, on: true }).then((r) => { x.linkAdd = !!r.add; drawShare(r.token, r.release); }).catch(fail); else drawShare(null);
   }
 
   /** A file in a large window: pictures, PDF, video, audio and text are shown; the arrows go to the files next to it. */
