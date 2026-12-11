@@ -7,7 +7,7 @@
 import { btn, bytes, confirm, dialog, drop, dropBtn, empty, errText, fail, h, icon, iconBtn, mobile, primary, put, segmented, toast } from './ui.js';
 import { getLang, t } from './i18n.js';
 import { LIVE_WAIT, S, api, driveUrl, fileUrl, liveBatch, previewUrl, thumbFor, whenQuiet } from './store.js';
-import { commands, frame, go, pageMenu, prefs, setPrefs } from './account.js';
+import { commands, frame, go, pageMenu, prefs, setPrefs, swap } from './account.js';
 import { makeGrid, monthLabel, typeKey, typeLabel } from './grid.js';
 import { allDetails, detailsRows, placeName, selectionRows } from './details.js';
 import { openViewer } from './viewer.js';
@@ -31,7 +31,13 @@ export async function library(root, mode, arg) {
     album = (await api('photos.albums')).albums.find((a) => a.id === arg);
     if (!album) throw notFound();
   }
-  if (mode === 'person') { person = (await api('photos.person', undefined, { id: arg })).person; if (!person) throw notFound(); }
+  // a person gone (merged into another one, or left without faces, e.g. Back after a merge): the one it went into, or People,
+  // in place of its page
+  if (mode === 'person') {
+    const r = await api('photos.person', undefined, { id: arg }).catch((e) => { if (e.code === 'not_found') return {}; throw e; });
+    person = r.person;
+    if (!person) { swap(r.into ? '#/person/' + r.into : '#/people'); return () => {}; }
+  }
   // people together (a memory): their names, you first
   let together = null;
   if (mode === 'together') {
@@ -375,7 +381,7 @@ export async function library(root, mode, arg) {
   const contactsAgain = (force) => personMod?.syncContacts([person], force).then((ch) => { const x = ch?.get(person.id); if (x && !gone) personChanged(x); });
   import('./people.js').then((m) => { personMod = m; if (person && !gone) { drawHead(); contactsAgain(false); stopContacts = m.onContactsChanged(contactsAgain); } });
   const personChanged = (p, into) => {
-    if (!p) { go(into ? '#/person/' + into.id : '#/people'); return; }
+    if (!p) { swap(into ? '#/person/' + into.id : '#/people'); return; }
     // fewer (or more) photos: faces taken away or given back (Check the faces one by one): the grid is read again
     const moved = p.count !== undefined && p.count !== person.count;
     person = { ...person, ...p }; drawHead();
@@ -467,9 +473,22 @@ export async function library(root, mode, arg) {
       if (r && !a) { go('#/albums'); return; }
       if (a) album = a;
     }
+    if (mode === 'person' && person && !(await personThere())) return;
     reload();
   };
   addEventListener('savphotos-changed', changed);
+  /**
+   * The person of this page read again (its last tag removed, or merged, from the viewer): when gone, its page gives way to
+   * the one it went into, or to People. False then; true when it is still there (or the answer did not come)
+   */
+  async function personThere() {
+    const r = await api('photos.person', undefined, { id: person.id }).catch((e) => (e.code === 'not_found' ? {} : null));
+    if (gone) return false;
+    if (!r) return true;
+    if (r.person) { person = { ...person, ...r.person }; return true; }
+    swap(r.into ? '#/person/' + r.into : '#/people');
+    return false;
+  }
   // a merge taken back (people.js): the photos of this person are not the same any more
   const peopleChanged = (e) => {
     if (mode !== 'person' || !person || gone) return;

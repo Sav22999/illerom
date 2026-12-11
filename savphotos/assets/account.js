@@ -8,6 +8,8 @@ import { VERSION } from './version.js';
 import { S, api, driveUrl } from './store.js';
 
 export const go = (x) => { if (location.hash === x) dispatchEvent(new HashChangeEvent('hashchange')); else location.hash = x; };
+/** As go(), in place of the page on screen (Back skips it): for a page whose content is gone, such as a person merged into another */
+export const swap = (x) => { if (location.hash === x) dispatchEvent(new HashChangeEvent('hashchange')); else location.replace(x); };
 
 // ------------------------------------------------------------------ settings (kept in the account, or in this browser)
 

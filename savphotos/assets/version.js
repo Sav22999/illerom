@@ -1,6 +1,11 @@
 /** The version of SavPhotos (in the footer) and what changed in each one (the page #/changelog). Newest first. */
-export const VERSION = '1.2.4';
+export const VERSION = '1.2.5';
 export const CHANGES = [
+  {
+    v: '1.2.5', date: '2026-12-11', items: [
+      ['A person merged into another (giving it the name of somebody already there) no longer leaves a page that says “It is not there any more”: Back goes to People, and an old link to it opens the person it went into. A person whose last tag is removed gives way to People', 'Una persona unita a un’altra (dandole il nome di qualcuno che c’è già) non lascia più una pagina che dice «Non c’è più»: Indietro torna a Persone, e un vecchio link alla persona apre quella in cui è stata unita. Una persona a cui togli l’ultimo tag lascia il posto a Persone'],
+    ],
+  },
   {
     v: '1.2.4', date: '2026-12-11', items: [
       ['Fewer faces given to the wrong person: Settings → Recognition precision. “Auto”, the default, is stricter than before and adapts to each person (a person with many photos is matched more strictly, a face almost as like two people is asked about); also Very strict, Strict, Balanced and Less strict (as up to 1.2.3)', 'Meno volti dati alla persona sbagliata: Impostazioni → Precisione del riconoscimento. «Automatica», quella di base, è più rigorosa di prima e si adatta a ogni persona (chi ha molte foto viene riconosciuto in modo più severo, per un volto che somiglia quasi allo stesso modo a due persone SavPhotos chiede); ci sono anche Molto rigorosa, Rigorosa, Bilanciata e Meno rigorosa (come fino alla 1.2.3)'],

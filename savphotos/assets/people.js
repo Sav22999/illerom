@@ -272,7 +272,8 @@ export function nameDialog({ person = null, face = null, title = '', onUndo = nu
             if (e.code !== 'name_used') throw e;
             if (!(await confirm(t('merge_q', { name }), t('merge_t'), t('merge'), false))) return false;
             const r = await api('photos.person.save', { id: person.id, name, contact, merge: true });
-            out = r.person;
+            // merged into the person with that name: the page of this one gives way to it
+            out = { ...r.person, merged: true };
             mergedNote(r.merge, r.person);
           }
           await markMe();

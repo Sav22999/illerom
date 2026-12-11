@@ -2982,9 +2982,18 @@ function photos_route(string $r): void
             send_json(['ok' => true, 'people' => people_list((int)$u['id']), 'left' => $left, 'doubts' => faces_doubt_count((int)$u['id']), 'on' => (photo_prefs((int)$u['id'])['faces'] ?? true) !== false]);
 
         case 'photos.person':
-            // ?id=: one person
+            // ?id=: one person. One merged into another (its page opened again, e.g. with Back): {person: null, into: the uid
+            // of the one it is in now}, so the page can open that one
             $u = photos_reader();
-            $p = person_own($u, $_GET['id'] ?? '');
+            $pu = $_GET['id'] ?? '';
+            if (is_string($pu) && preg_match('/^[A-Za-z0-9]{16}$/', $pu) && photos_merges_ok()) {
+                $st = db()->prepare('SELECT (SELECT 1 FROM ' . t('photo_people') . ' WHERE uid = ? AND user_id = ?) here, (SELECT p.uid FROM ' . t('photo_merges') . ' m JOIN ' . t('photo_people') . ' p ON p.id = m.into_id
+                    WHERE m.user_id = ? AND m.from_uid = ? ORDER BY m.id DESC LIMIT 1) into_uid');
+                $st->execute([$pu, $u['id'], $u['id'], $pu]);
+                $m = $st->fetch();
+                if (!$m['here'] && $m['into_uid']) send_json(['ok' => true, 'person' => null, 'into' => $m['into_uid']]);
+            }
+            $p = person_own($u, $pu);
             send_json(['ok' => true, 'person' => people_list((int)$u['id'], (int)$p['id'])[0] ?? null]);
 
         case 'photos.contacts.sync':
