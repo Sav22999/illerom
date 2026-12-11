@@ -70,26 +70,59 @@ export function settingsScreen(root, want = '') {
       if (!(await confirm(t('dav_revoke_q', { name: k.name || t('dav_unnamed') }), t('dav_revoke_t'), t('dav_revoke')))) return;
       try { await api('dav.revoke', { id: k.id }); info.keys = info.keys.filter((x) => x.id !== k.id); toast(t('dav_revoked'), 'success'); draw(); } catch (e) { fail(e); }
     }
-    // SavOffice for Mac: connected and opened in Finder; the password of this Mac is made the first time and kept by the app
-    async function inFinder(b) {
-      b.loading = true;
+    // SavOffice for Mac: connected and opened in Finder; the password of this Mac is made the first time and kept by the app.
+    // While it goes on, a line says which step is happening (told by the app as each one starts) and for how long; an error
+    // stays there with its reason and "Try again", never an endless spinner.
+    const fst = h('div.davstatus', { role: 'status', 'aria-live': 'polite', hidden: true });
+    let busy = false, clock = 0, fb = null; // fb: the button of the drawing on screen (draw() makes a new one)
+    const stepLine = (name, since) => {
+      const secs = h('span.davsecs');
+      const tick = () => { secs.textContent = t('dav_secs', { n: Math.round((Date.now() - since) / 1000) }); };
+      tick();
+      clearInterval(clock);
+      clock = setInterval(() => (fst.isConnected ? tick() : clearInterval(clock)), 1000);
+      put(fst, h('sav-spinner'), h('span.davstep', t('dav_st_' + name)), secs);
+      fst.hidden = false;
+    };
+    const stopLine = () => { clearInterval(clock); fst.hidden = true; put(fst); };
+    async function inFinder() {
+      if (busy) return;
+      busy = true;
+      if (fb) fb.loading = true;
+      const since = Date.now();
+      const step = (name) => { if (busy && name) stepLine(name, since); };
+      // the app answers in about 2 minutes at most (finder.js); past this, it is the app itself that is not answering
+      let stuck;
+      const late = new Promise((res) => { stuck = setTimeout(() => res({ ok: false, error: 'stuck' }), 180000); });
+      const show = (key) => Promise.race([desk.show({ url: info.url, user: info.user, key }, step), late]);
       try {
-        let r = await desk.show({ url: info.url, user: info.user });
-        if (!r.ok && (r.error === 'need_key' || r.error === 'auth')) r = await desk.show({ url: info.url, user: info.user, key: await newKey(t('dav_this_mac')) });
+        step('start'); // what an older SavOffice for Mac, which tells no steps, leaves on screen
+        let r = await show();
+        if (!r.ok && (r.error === 'need_key' || r.error === 'auth')) {
+          step('newkey');
+          r = await show(await newKey(t('dav_this_mac')));
+        }
         if (!r.ok) throw Object.assign(new Error('dav_' + r.error), { code: 'dav_' + r.error });
+        stopLine();
         toast(t('dav_in_finder'), 'success');
-      } catch (e) { fail(e); } finally { b.loading = false; draw(); }
+      } catch (e) {
+        clearInterval(clock);
+        const hint = { dav_cancelled: 'dav_hint_cancelled', dav_mount_timeout: 'dav_hint_window', dav_failed: 'dav_hint_window', dav_net: 'dav_hint_net', dav_timeout: 'dav_hint_net' }[e.code];
+        put(fst, h('sav-alert.davfail', { variant: 'danger' }, h('b', errText(e)), hint ? h('div', t(hint)) : null,
+          h('div.davfail-a', btn(t('dav_retry'), { size: 'sm', icon: 'refresh', onclick: () => inFinder() }))));
+        fst.hidden = false;
+      } finally { clearTimeout(stuck); busy = false; draw(); }
     }
     function draw() {
       if (!info) return;
       const keys = info.keys.length ? info.keys.map((k) => h('div.orow.davrow', h('div.orow-t', h('b', k.name || t('dav_unnamed')), h('small', t('dav_made', { when: when(k.created) }) + ' · ' + t('dav_used', { when: when(k.used) }))),
         h('div.orow-c', btn(t('dav_revoke'), { size: 'sm', appearance: 'outline', variant: 'danger', icon: 'x', onclick: () => revoke(k) }))))
         : [h('div.orow', h('div.orow-t', h('small', t('dav_none'))))];
-      const fb = desk ? primary(t('dav_show_finder'), { icon: 'hard-drive', size: 'sm' }) : null;
-      fb?.addEventListener('click', () => inFinder(fb));
+      fb = desk ? primary(t('dav_show_finder'), { icon: 'hard-drive', size: 'sm', loading: busy || null }) : null;
+      fb?.addEventListener('click', () => inFinder());
       put(box, h('h2', t('dav_title')), h('p.muted', t('dav_text')),
         h('sav-card.ocard', { appearance: 'outlined' }, h('div.orows',
-          desk ? h('div.orow', h('div.orow-t', h('b', t('dav_finder')), h('small', t('dav_finder_t'))), h('div.orow-c', fb)) : null,
+          desk ? h('div.orow.davfinder', h('div.orow-t', h('b', t('dav_finder')), h('small', t('dav_finder_t')), fst), h('div.orow-c', fb)) : null,
           h('div.orow', h('div.orow-t', h('b', t('dav_address')), h('small.davurl', info.url)), h('div.orow-c', btn(t('copy'), { size: 'sm', appearance: 'outline', icon: 'copy', onclick: () => copyText(info.url, t('link_copied')) }))),
           h('div.orow', h('div.orow-t', h('b', t('dav_user')), h('small', info.user)), h('div.orow-c', btn(t('copy'), { size: 'sm', appearance: 'outline', icon: 'copy', onclick: () => copyText(info.user) }))),
           h('div.orow', h('div.orow-t', h('b', t('dav_passwords')), h('small', t('dav_passwords_t'))), h('div.orow-c', btn(t('dav_new'), { size: 'sm', appearance: 'outline', icon: 'plus', onclick: create }))),

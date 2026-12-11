@@ -1,7 +1,13 @@
 /** The version of SavDrive (in the footer) and what changed in each one (the page #/changelog). Newest first. */
-export const VERSION = '1.2.1';
+export const VERSION = '1.2.2';
 
 export const CHANGES = [
+  {
+    v: '1.2.2', date: '2026-12-11', items: [
+      ['SavDrive in Finder is ready in a moment: on macOS 15.4 and later the drive showed up only after about a minute and a half, because of how macOS treats the free space a WebDAV server tells it. Finder no longer gets it; the space stays in SavDrive, under Space', 'SavDrive nel Finder è pronto in un attimo: su macOS 15.4 e successivi il drive compariva solo dopo circa un minuto e mezzo, per come macOS tratta lo spazio libero indicato da un server WebDAV. Il Finder non lo riceve più; lo spazio resta in SavDrive, in Spazio'],
+      ['In SavOffice for Mac, “Show in Finder” says what it is doing while it connects (checking the connection, the password of this Mac, contacting SavDrive, macOS connecting, opening Finder), with the seconds going by. If something goes wrong it says why and offers “Try again”, instead of waiting without end. The first time macOS may ask to confirm the server: click Connect', 'In SavOffice per Mac, «Mostra nel Finder» dice cosa sta facendo mentre si collega (controllo del collegamento, password di questo Mac, contatto con SavDrive, collegamento di macOS, apertura del Finder), con i secondi che passano. Se qualcosa va storto dice perché e propone «Riprova», invece di aspettare senza fine. La prima volta macOS può chiedere di confermare il server: fai clic su Connetti'],
+    ],
+  },
   {
     v: '1.2.1', date: '2026-12-10', items: [
       ['In SavOffice for Mac, Windows and Linux, the icon of SavOffice in the menu bar or tray shows when SavDrive is uploading files', 'In SavOffice per Mac, Windows e Linux, l’icona di SavOffice nella barra dei menu o nell’area di notifica mostra quando SavDrive sta caricando file'],

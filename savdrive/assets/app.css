@@ -455,3 +455,12 @@ summary.ar { list-style: none; cursor: pointer; border-radius: 0; } summary.ar::
 .davkey::part(input) { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; letter-spacing: .04em; }
 .davhow { margin-top: .8rem; }
 .davsteps { margin: .3rem 0 0; padding-left: 1.2rem; display: grid; gap: .35rem; line-height: 1.45; }
+/* "Show in Finder" in SavOffice for Mac: the step going on now, with its seconds, or the error with "Try again" */
+.davstatus { margin-top: .55rem; display: flex; align-items: flex-start; gap: .5rem; font-size: .88rem; line-height: 1.4; }
+.davstatus[hidden] { display: none; }
+.davstatus sav-spinner { flex: none; font-size: 1rem; margin-top: .1rem; }
+.davstep { flex: 1 1 auto; }
+.davsecs { flex: none; color: var(--sav-color-text-muted, currentColor); opacity: .75; font-variant-numeric: tabular-nums; }
+.davfail { width: 100%; }
+.davfail > div { margin-top: .25rem; }
+.davfail-a { margin-top: .5rem !important; }

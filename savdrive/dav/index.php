@@ -13,6 +13,8 @@
  * - What a WebDAV client writes only for itself (._name and .DS_Store of macOS, names with control characters) is kept
  *   aside (dav_junk): it never shows in the drive and does not count in the space.
  * - Locks are given but not enforced (Finder writes only with them; one person, one drive).
+ * - No free space for Finder on macOS 15.4 and later: with the quota properties its WebDAV client (WebDAVFS) waits 90
+ *   seconds before the drive shows up (a bug of macOS, the same that Cryptomator works around); the space is in the app.
  * - Only over HTTPS (the password travels with every request), except on this computer.
  *
  * Methods: OPTIONS, PROPFIND (Depth 0 or 1), PROPPATCH (accepted, nothing kept), GET, HEAD, PUT, DELETE, MKCOL, COPY,
@@ -230,9 +232,23 @@ function dav_junk_drop(array $segs): void
 function dav_space(): array
 {
     global $U, $UID;
+    static $memo = null; // once per request: a PROPFIND of a folder asks it for every folder inside
+    if ($memo !== null) return $memo;
     $q = user_quota($U);
     $used = user_used($UID, true);
-    return [$used, is_unlimited($q) ? 1125899906842624 : max(0, $q - $used)];
+    return $memo = [$used, is_unlimited($q) ? 1125899906842624 : max(0, $q - $used)];
+}
+
+/**
+ * The WebDAV client of macOS 15.4 or later (Darwin 24.4+): given the free space (quota-available-bytes), it mounts the
+ * drive only after 90 seconds, so it never gets the quota properties. An unknown version counts as a new one.
+ */
+function dav_slow_quota_client(): bool
+{
+    $ua = (string)($_SERVER['HTTP_USER_AGENT'] ?? '');
+    if (!preg_match('/^WebDAV(FS|Lib)\//', $ua)) return false;
+    if (!preg_match('/Darwin\/(\d+)\.(\d+)/', $ua, $m)) return true;
+    return (int)$m[1] > 24 || ((int)$m[1] === 24 && (int)$m[2] >= 4);
 }
 
 /** Into the trash of SavDrive with everything inside, as node.trash does (it can be restored for TRASH_DAYS). */
@@ -307,7 +323,7 @@ function dav_props(array $segs, array $n): array
     if (!$folder) {
         $p["$d getcontentlength"] = (string)(int)$n['size'];
         $p["$d getcontenttype"] = x((string)($n['mime'] ?: 'application/octet-stream'));
-    } else {
+    } elseif (!dav_slow_quota_client()) {
         [$used, $free] = dav_space();
         $p["$d quota-used-bytes"] = (string)$used;
         $p["$d quota-available-bytes"] = (string)$free;
