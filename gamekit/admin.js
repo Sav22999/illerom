@@ -97,14 +97,16 @@
 
     // ------------------------------------------------------------------ pages
     const main = h('main.main');
+    // replaceChildren() would print a null or false piece as text, so the pages render through show(), which drops them
+    const show = (...kids) => main.replaceChildren(...kids.flat(Infinity).filter(c => c != null && c !== false));
     const tabs = h('nav.tabs');
     let tab = 'overview';
 
     function go(t, arg) {
         tab = t;
         tabs.querySelectorAll('button').forEach(b => b.classList.toggle('sel', b.dataset.t === t));
-        main.replaceChildren(h('p.muted', L('Caricamento…', 'Loading…')));
-        ({overview, players, player, log, tools})[t](arg).catch(e => main.replaceChildren(h('p.error', e.message)));
+        show(h('p.muted', L('Caricamento…', 'Loading…')));
+        ({overview, players, player, log, tools})[t](arg).catch(e => show(h('p.error', e.message)));
     }
 
     const card = (label, value, sub) => h('div.stat', h('span', label), h('strong', value), sub ? h('small', sub) : null);
@@ -113,7 +115,7 @@
         const d = await api('admin.overview');
         const s = d.stats;
         const max = Math.max(1, ...d.days.map(x => x.games));
-        main.replaceChildren(
+        show(
             h('div.stats', card(L('Giocatori', 'Players'), num(s.players), L(`${num(s.new7)} nuovi in 7 giorni`, `${num(s.new7)} new in 7 days`)),
                 card(L('Attivi oggi', 'Active today'), num(s.active1), L(`${num(s.active7)} in 7 giorni`, `${num(s.active7)} in 7 days`)),
                 card(L('Partite oggi', 'Games today'), num(s.games1), L(`${num(s.games7)} in 7 giorni`, `${num(s.games7)} in 7 days`)),
@@ -140,7 +142,7 @@
         sort.addEventListener('change', run);
         const d = await api('admin.players', null, state);
         const pages = Math.ceil(d.total / 50);
-        main.replaceChildren(h('div.toolbar', q, sort, h('button.btn.primary', {type: 'button', onclick: run}, L('Cerca', 'Search'))),
+        show(h('div.toolbar', q, sort, h('button.btn.primary', {type: 'button', onclick: run}, L('Cerca', 'Search'))),
             h('p.muted', L(`${num(d.total)} giocatori`, `${num(d.total)} players`)),
             h('div.scroll', h('table.players', h('tr', ['Username', L('Nome', 'Name'), 'Email', L('Grado', 'Rank'), L('Livello', 'Level'), L('Monete', 'Coins'), L('Ultimo accesso', 'Last sign-in'), ''].map(x => h('th', x))),
                 d.players.map(p => h('tr' + (p.status === 'disabled' ? '.off' : ''), {onclick: () => go('player', p.id)},
@@ -195,7 +197,7 @@
             }, true]]);
         };
         const pr = d.profile;
-        main.replaceChildren(
+        show(
             h('div.back', h('button.btn.ghost', {type: 'button', onclick: () => go('players')}, '‹ ' + L('Giocatori', 'Players'))),
             h('section.box.head', h('div', h('h2', p.username || '—', p.admin ? h('span.tag', 'admin') : null, p.status === 'disabled' ? h('span.tag.bad', L('disattivato', 'disabled')) : null),
                 h('p', p.name, ' · ', p.email, ' ', p.verified ? h('span.tag.ok', L('confermata', 'confirmed')) : h('span.tag.warn', L('da confermare', 'unconfirmed'))),
@@ -230,7 +232,7 @@
 
     async function log() {
         const d = await api('admin.log');
-        main.replaceChildren(h('section.box', h('h2', L('Registro delle azioni', 'Log of actions')), d.log.length ? h('div.scroll', h('table', h('tr', [L('Quando', 'When'), 'Admin', L('Azione', 'Action'), L('Giocatore', 'Player'), L('Dettagli', 'Details')].map(x => h('th', x))),
+        show(h('section.box', h('h2', L('Registro delle azioni', 'Log of actions')), d.log.length ? h('div.scroll', h('table', h('tr', [L('Quando', 'When'), 'Admin', L('Azione', 'Action'), L('Giocatore', 'Player'), L('Dettagli', 'Details')].map(x => h('th', x))),
             d.log.map(x => h('tr', h('td', when(x.created_at)), h('td', x.admin || '—'), h('td', x.action), h('td', x.player ? h('a', {href: '#', onclick: e => (e.preventDefault(), go('player', x.user_id))}, x.player) : '—'), h('td.detail', x.detail))))) : h('p.muted', L('Nessuna azione.', 'No actions.'))));
     }
 
@@ -256,7 +258,7 @@
                 }
             }
         }, L('Crea o aggiorna in tutti i giochi', 'Create or update in every game'));
-        main.replaceChildren(h('section.box', h('h2', L('Account di test', 'Test account')),
+        show(h('section.box', h('h2', L('Account di test', 'Test account')),
             h('p.muted', L('Un account per provare i giochi, uguale in tutti: viene creato, o riportato a questi dati, con l’email già confermata. È un giocatore normale. Se esiste già, la password cambia e le sue sessioni aperte si chiudono.',
                 'One account to try the games, the same in all of them: created, or brought back to these details, with its email already confirmed. It is an ordinary player. If it exists, its password changes and its open sessions are closed.')),
             h('div.form', h('label.field', h('span', 'Email'), email), h('label.field', h('span', 'Username'), username), h('label.field', h('span', 'Password'), pw), go), result));
