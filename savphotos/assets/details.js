@@ -5,7 +5,7 @@
  * every field written in the file. And the summary of many chosen together.
  */
 import { btn, bytes, clock, dialog, empty, h, icon, toast } from './ui.js';
-import { getLang, t } from './i18n.js';
+import { getLang, learntText, t } from './i18n.js';
 import { api, driveUrl, faceUrl } from './store.js';
 import { fmtOf, takenLabel, typeLabel } from './grid.js';
 import { miniMap } from './map.js';
@@ -20,7 +20,8 @@ export const placeName = (it) => [it.place, it.region, it.countryName ? it.count
 
 /**
  * The facts of one photo (photos.item), each {ic, label, main, sub, node}: drawn by detailsList (icons, the viewer) or
- * detailsRows (label and value, the panel). o.onFace(face): a face pressed; o.close(): before leaving for another page.
+ * detailsRows (label and value, the panel). o.onFace(face): a face pressed; o.onAddFace(): "Add a person" (a dashed circle
+ * with + after the faces, the only one when none was found); o.close(): before leaving for another page.
  */
 export function facts(it, o = {}) {
   const e = it.exif || {}, video = String(it.mime || '').startsWith('video/');
@@ -37,9 +38,10 @@ export function facts(it, o = {}) {
     const name = placeName(it), coords = `${num(it.lat, 5)}, ${num(it.lon, 5)}` + (e.alt !== undefined ? ` · ${num(e.alt, 0)} m` : '') + (e.dir !== undefined ? ` · ${e.dir}°` : '');
     out.push({ ic: 'map-pin', label: t('info_where'), main: name || coords, sub: name ? coords : '', node: miniMap(it.lat, it.lon, { label: t('show_on_map'), onclick: () => { o.close?.(); location.hash = `#/places/${it.lat},${it.lon}`; } }) });
   }
-  if (it.faces?.length) {
-    out.push({ ic: 'users', label: t('people'), node: h('div.ifaces', it.faces.map((f) => h('button.iface', { type: 'button', title: f.name || (f.me ? t('me') : t('add_name')), onclick: () => o.onFace?.(f) },
-      h('img', { src: faceUrl(f.id), alt: '', loading: 'lazy' }), h('span', f.name || (f.me ? t('me') : t('add_name')))))) });
+  if (it.faces?.length || o.onAddFace) {
+    out.push({ ic: 'users', label: t('people'), node: h('div.ifaces', (it.faces || []).map((f) => h('button.iface', { type: 'button', title: f.name || (f.me ? t('me') : t('add_name')), onclick: () => o.onFace?.(f) },
+      h('img', { src: faceUrl(f.id), alt: '', loading: 'lazy' }), h('span', f.name || (f.me ? t('me') : t('add_name'))))),
+      o.onAddFace ? h('button.iface.iadd', { type: 'button', title: t('face_add'), 'aria-label': t('face_add'), onclick: () => o.onAddFace() }, h('span.iaddc', icon('plus')), h('span', t('face_add_short'))) : null) });
   }
   // the kinds of the photo (Kinds), each opening its photos
   // (shown also without kinds when they can be changed by hand: "Change" picks them)
@@ -111,8 +113,9 @@ async function kindsDialog(it, done) {
     body: [h('p.muted.small', t('cats_change_text')), h('div.kchecks', boxes.map(([, b]) => b))],
     actions: [{ label: t('cancel') }, { label: t('save'), primary: true, run: async () => {
       const changed = boxes.filter(([k, b]) => !!b.checked !== had.has(k));
-      for (const [k, b] of changed) await api('photos.cats.hand', { ids: [it.id], kind: k, on: !!b.checked });
-      if (changed.length) { toast(t('cats_changed'), 'success'); done?.(); }
+      let learnt = 0;
+      for (const [k, b] of changed) learnt += (await api('photos.cats.hand', { ids: [it.id], kind: k, on: !!b.checked })).learnt || 0;
+      if (changed.length) { toast(t('cats_changed') + learntText({ learnt }), 'success'); done?.(); }
     } }],
   });
 }

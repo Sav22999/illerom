@@ -10,6 +10,7 @@
 import { api, fileUrl, previewUrl, request, thumbBg, whenQuiet } from './store.js';
 import { canDecode, decodePicture } from '../../assets/savoffice/decode.js';
 import { prefs } from './account.js';
+import { scanning, turn } from './share.js';
 
 const MODELS = new URL('../vendor/face-api/model/', import.meta.url).href;
 // how sure the search must be of a face: SURE_MIN alone, NEAR_MIN next to a face it is sure of
@@ -50,19 +51,37 @@ async function load() {
 const b64 = (bytes) => { let s = ''; for (let i = 0; i < bytes.length; i += 0x8000) s += String.fromCharCode(...bytes.subarray(i, i + 0x8000)); return btoa(s); };
 const idle = () => new Promise((r) => (window.requestIdleCallback ? requestIdleCallback(() => r(), { timeout: 1500 }) : setTimeout(r, 60)));
 
-export async function picture(x) {
+/**
+ * The photo itself, to look at (the JPEG inside a RAW). One that cannot be read even so: its small picture (480 px).
+ * full (the faces): the small picture only for a photo whose file came but cannot be read; one that could not come (the
+ * network, the server busy) fails with code 'retry': faces read from 480 px are lost or blurred (only very large ones
+ * are left), and the photo would count as looked at
+ */
+export async function picture(x, full = false) {
   // HEIC and TIFF the browser cannot read: decoded here (assets/savoffice), at the size looked at
-  const get = async (url) => { const r = await request(url, { credentials: 'same-origin', cache: 'no-store' }, { bg: true }); if (!r.ok) throw Object.assign(new Error('fetch'), { status: r.status }); const blob = await r.blob(); try { return await createImageBitmap(blob); } catch (e) { if (x.raw || !canDecode(x.mime, x.name)) throw e; const p = await decodePicture(blob, x.mime, x.name, MAX_SIDE); return p.canvas || p.bitmap; } ; };
-  // the photo itself (the JPEG inside a RAW); what cannot be read even so: its small picture.
-  // A photo that is not there (404, 410) has no small picture either: not asked
-  try { return await get(x.raw ? previewUrl(x.id) : fileUrl(x.id, true)); } catch (e) { if (e.status >= 400 && e.status < 500) throw e; return createImageBitmap(await thumbBg(x)); }
+  const unread = (e) => Object.assign(e instanceof Error ? e : new Error('decode'), { decode: true });
+  const get = async (url) => {
+    const r = await request(url, { credentials: 'same-origin', cache: 'no-store' }, { bg: true });
+    if (!r.ok) throw Object.assign(new Error('fetch'), { status: r.status });
+    const blob = await r.blob();
+    try { return await createImageBitmap(blob); } catch (e) {
+      if (x.raw || !canDecode(x.mime, x.name)) throw unread(e);
+      try { const p = await decodePicture(blob, x.mime, x.name, MAX_SIDE); return p.canvas || p.bitmap; } catch (e2) { throw unread(e2); }
+    }
+  };
+  // a photo that is not there (404, 410) has no small picture either: not asked
+  try { return await get(x.raw ? previewUrl(x.id) : fileUrl(x.id, true)); } catch (e) {
+    if (e.status >= 400 && e.status < 500) throw e;
+    if (full && !e.decode) throw Object.assign(new Error('retry'), { code: 'retry' });
+    return createImageBitmap(await thumbBg(x));
+  }
 }
 
 /** The faces of one photo: [{b: [x, y, w, h] (0..1), s, d (128 float32, base64), c (a JPEG of 112 px, base64)}] */
 async function look(x) {
   const m = await load();
   let bmp;
-  try { bmp = await picture(x); } catch { return []; }
+  try { bmp = await picture(x, true); } catch (e) { if (e.code === 'retry') throw e; return []; }
   const k = Math.min(1, MAX_SIDE / Math.max(bmp.width, bmp.height)), W = Math.round(bmp.width * k), H = Math.round(bmp.height * k);
   const c = Object.assign(document.createElement('canvas'), { width: W, height: H });
   c.getContext('2d').drawImage(bmp, 0, 0, W, H);
@@ -201,7 +220,7 @@ export async function lookAgain(x) {
  */
 export async function readFace(x, box) {
   const m = await load();
-  const bmp = await picture(x);
+  const bmp = await picture(x, true);
   const k = Math.min(1, MAX_SIDE / Math.max(bmp.width, bmp.height)), W = Math.round(bmp.width * k), H = Math.round(bmp.height * k);
   const v = { src: bmp, k: bmp.width / W, W, H };
   try { return await readIn(m, v, box); } finally { bmp.close?.(); }
@@ -314,7 +333,8 @@ export async function kickFaces(asked = false) {
   if (running) { again = true; return; }
   if (Date.now() < idleUntil) return;
   running = true;
-  let left = 0, progress = false;
+  scanning('faces', true);
+  let left = 0, progress = false, unread = 0;
   try {
     do {
       again = false;
@@ -329,9 +349,18 @@ export async function kickFaces(asked = false) {
           if (!facesOn()) return;
           tried.add(x.id + ':' + x.v);
           await whenQuiet(); // what you look at first: the grid, the pages, the uploads
-          await idle();
           let faces = [];
-          try { faces = await look(x); } catch (e) { if (!fa) throw e; } // the models did not load: stop, try another time
+          // its turn among the recognitions (share.js), then the photo
+          try { faces = await turn('faces', () => look(x)); unread = 0; } catch (e) {
+            if (!fa) throw e; // the models did not load: stop, try another time
+            // the photo could not come: not saved (it is looked at again later); three in a row, the server is busy or
+            // the network down: a minute's pause
+            if (e.code === 'retry') {
+              tried.delete(x.id + ':' + x.v);
+              if (++unread >= 3) { idleUntil = Date.now() + 60 * 1000; throw Object.assign(new Error('unread'), { code: 'network' }); }
+              continue;
+            }
+          }
           try { await api('photos.faces.set', { id: x.id, v: x.v, faces }, {}, { bg: true }); progress = true; } catch (e) { if (e.code === 'network' || e.code === 'rate_limited') throw e; continue; } // that photo only: the others go on
           dispatchEvent(new CustomEvent('savphotos-faces', { detail: { left: --left, found: faces.length } }));
         }
@@ -341,6 +370,7 @@ export async function kickFaces(asked = false) {
     if (e?.code !== 'network') console.warn('faces', e);
   } finally {
     running = false;
+    scanning('faces', false);
     if (!progress) idleUntil = Date.now() + 5 * 60 * 1000; // got nowhere: not again for 5 minutes (a click on “Look again” still starts it)
     dispatchEvent(new CustomEvent('savphotos-faces', { detail: { left: Math.max(0, left), done: true } }));
   }

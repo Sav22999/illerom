@@ -8,6 +8,7 @@ import { FMTS, fmtName } from './library.js';
 import { getLang, setLang, t } from './i18n.js';
 import { S, API, api, driveUrl } from './store.js';
 import { brand, credit, go, prefs, setPrefs, signOut, userMenu } from './account.js';
+import { SCANS, reshare } from './share.js';
 
 // the precisions of recognition, from the default to the least strict (FACE_LEVELS in savdrive/lib/photos.php)
 const MATCH = ['auto', 'strictest', 'strict', 'balanced', 'loose'];
@@ -166,6 +167,15 @@ export function settingsScreen(root, want = '') {
     } }));
     crescan.classList.add('osub');
     crescan.hidden = p.cats === false;
+    // how the recognitions share this device (share.js): together, faces first (50/25/25), or the faces before the others;
+    // and those paused
+    const ord = p.scanOrder === 'faces' ? 'faces' : 'share';
+    const order = row(t('s_scan'), t('scan_' + ord + '_t'), select(null, [['share', t('scan_share')], ['faces', t('scan_faces')]], ord, (v) => {
+      order.querySelector('.orow-t small').textContent = t('scan_' + v + '_t');
+      save({ scanOrder: v });
+      reshare();
+    }, { ...md, 'aria-label': t('s_scan') }));
+    const pause = row(t('s_pause'), t('s_pause_t'), checks(SCANS, Array.isArray(p.scanPaused) ? p.scanPaused : [], (k) => t('scan_n_' + k), (v) => { save({ scanPaused: v }); reshare(); }));
     // where the memories are: also on top of Photos, or only in their own page (Memories in the menu)
     // what is not shown again among the memories: a list, each shown again with a tap
     const memHidden = row(t('s_mem_hidden'), t('s_mem_hidden_t'), btn(t('s_mem_hidden_btn'), { size: 'sm', appearance: 'outline', icon: 'eye', onclick: () => hiddenMemories() }));
@@ -188,6 +198,8 @@ export function settingsScreen(root, want = '') {
       arescan,
       row(t('s_cats'), t('s_cats_t'), cats),
       crescan,
+      order,
+      pause,
       wipe,
       row(t('s_face_contacts'), t('s_face_contacts_t'), sw(t('s_face_contacts'), p.faceContacts !== false, (on) => save({ faceContacts: on }))));
   };

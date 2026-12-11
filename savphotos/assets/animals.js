@@ -12,6 +12,7 @@ import { commands, frame, go, prefs } from './account.js';
 import { btn, empty, errText, h, icon, put } from './ui.js';
 import { getLang, t } from './i18n.js';
 import { picture, tfModule } from './faces.js';
+import { scanNote, scanning, turn } from './share.js';
 
 const MODEL = new URL('../vendor/coco-ssd/model/model.json', import.meta.url).href;
 // the classes of COCO (the index of the model + 1) that are animals; a higher bar for the rare ones (a toy, a statue, a
@@ -34,7 +35,6 @@ async function load() {
   loading ??= (async () => { const m = await tfModule(); model = { tf: m.tf, g: await m.tf.loadGraphModel(MODEL) }; return model; })();
   try { return await loading; } catch (e) { loading = null; throw e; }
 }
-const idle = () => new Promise((r) => (window.requestIdleCallback ? requestIdleCallback(() => r(), { timeout: 1500 }) : setTimeout(r, 60)));
 
 /** The small picture of a photo (480 px: more than the model looks at, 300 px); the photo itself when there is none */
 async function small(x) {
@@ -78,6 +78,7 @@ export async function kickAnimals(asked = false) {
   if (running) { again = true; return; }
   if (Date.now() < idleUntil) return;
   running = true;
+  scanning('animals', true);
   let left = 0, progress = false;
   try {
     do {
@@ -93,10 +94,18 @@ export async function kickAnimals(asked = false) {
           if (!animalsOn()) return;
           tried.add(x.id + ':' + x.v);
           await whenQuiet(); // what you look at first: the grid, the pages, the uploads
-          await idle();
-          let kinds = [];
-          try { kinds = await look(x); } catch (e) { if (!model) throw e; } // the model did not load: stop, another time
-          try { await api('photos.animals.set', { id: x.id, v: x.v, kinds }, {}, { bg: true }); progress = true; } catch (e) { if (e.code === 'network' || e.code === 'rate_limited') throw e; continue; }
+          let kinds = [], seen;
+          const cats = await import('./cats.js');
+          // its turn among the recognitions (share.js), then the photo; and the look the corrections by hand are learnt
+          // from: made with the kinds of photo, with those off here
+          try {
+            await turn('animals', async () => {
+              kinds = await look(x);
+              if (!cats.catsOn()) { try { seen = await cats.lookOf(x); } catch { /* without: the model alone */ } }
+            });
+          } catch (e) { if (!model) throw e; } // the model did not load: stop, another time
+          // found: what the server kept (the model, corrected by what was learnt and said by hand)
+          try { kinds = (await api('photos.animals.set', { id: x.id, v: x.v, kinds, look: seen }, {}, { bg: true })).kinds ?? kinds; progress = true; } catch (e) { if (e.code === 'network' || e.code === 'rate_limited') throw e; continue; }
           dispatchEvent(new CustomEvent('savphotos-animals', { detail: { left: --left, found: kinds } }));
         }
       }
@@ -105,6 +114,7 @@ export async function kickAnimals(asked = false) {
     if (e?.code !== 'network') console.warn('animals', e);
   } finally {
     running = false;
+    scanning('animals', false);
     if (!progress) idleUntil = Date.now() + 5 * 60 * 1000;
     dispatchEvent(new CustomEvent('savphotos-animals', { detail: { left: Math.max(0, left), done: true } }));
   }
@@ -131,7 +141,7 @@ export async function animalsPage(root) {
   }
   function drawNote() {
     if (!data?.on || !data.left) { put(note); return; }
-    busy(t(data.left === 1 ? 'animals_left_1' : 'animals_left', { n: data.left.toLocaleString(getLang()) }));
+    put(note, scanNote('animals', data.left, t(data.left === 1 ? 'animals_left_1' : 'animals_left', { n: data.left.toLocaleString(getLang()) }), t('animals_local')));
   }
   function draw() {
     put(head, h('h1', t('animals')), data.total ? h('small.dcount', t(data.total === 1 ? 'n_photos_1' : 'n_photos', { n: data.total.toLocaleString(getLang()) })) : null);
@@ -156,6 +166,7 @@ export async function animalsPage(root) {
     if (e.detail.done || (e.detail.found?.length && ++refresh % 4 === 0)) load();
   };
   addEventListener('savphotos-animals', progress);
+  addEventListener('savphotos-share', drawNote); // paused, resumed, waiting for the faces
   await load();
-  return () => { gone = true; removeEventListener('savphotos-animals', progress); };
+  return () => { gone = true; removeEventListener('savphotos-animals', progress); removeEventListener('savphotos-share', drawNote); };
 }

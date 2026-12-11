@@ -8,6 +8,7 @@ import { getLang, t } from './i18n.js';
 import { api, faceUrl } from './store.js';
 import { commands, frame, go, prefs } from './account.js';
 import { facesBusy, kickFaces } from './faces.js';
+import { scanNote } from './share.js';
 import { did } from '../../assets/savoffice/undo.js';
 import { bandSelect } from './band.js';
 import { ANIMAL_KINDS, animalName, animalsOn } from './animals.js';
@@ -723,7 +724,7 @@ export async function peoplePage(root) {
   }
   function drawNote() {
     if (!data?.on || !data.left) { put(note); return; }
-    put(note, h('sav-alert', { variant: 'neutral' }, h('sav-spinner', { slot: 'icon' }), t('faces_left', { n: data.left.toLocaleString(getLang()) }), h('small.muted', ' ' + t('faces_local'))));
+    put(note, scanNote('faces', data.left, t('faces_left', { n: data.left.toLocaleString(getLang()) }), t('faces_local')));
   }
   let refresh = 0;
   const progress = (e) => {
@@ -734,6 +735,7 @@ export async function peoplePage(root) {
     if (e.detail.done || ++refresh % 6 === 0) load();
   };
   addEventListener('savphotos-faces', progress);
+  addEventListener('savphotos-share', drawNote); // paused, resumed
   // a merge taken back («Undo»): the people again
   const again = () => { if (!gone) load(); };
   addEventListener('savphotos-people', again);
@@ -752,7 +754,7 @@ export async function peoplePage(root) {
   put(note, h('sav-alert', { variant: 'neutral' }, h('sav-spinner', { slot: 'icon' }), h('b', t('people_wait')), h('small.muted', ' ' + t('faces_local'))));
   put(box, h('div.pgrid', Array.from({ length: 8 }, () => h('div.pcard', h('sav-skeleton', { shape: 'circle', style: 'width:96px;height:96px' }), h('sav-skeleton', { style: 'width:60%;height:.9rem' })))));
   await load();
-  return () => { gone = true; removeEventListener('savphotos-faces', progress); removeEventListener('savphotos-people', again); removeEventListener('keydown', keys); stopContacts(); };
+  return () => { gone = true; removeEventListener('savphotos-faces', progress); removeEventListener('savphotos-share', drawNote); removeEventListener('savphotos-people', again); removeEventListener('keydown', keys); stopContacts(); };
 }
 
 /** The head of the photos of one person: the face, the name (pressed: to change it), its contact, its menu. */

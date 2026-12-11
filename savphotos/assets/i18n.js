@@ -483,13 +483,22 @@ const T = {
   ed_copied: ['Copy saved next to the original', 'Copia salvata accanto all’originale'], ed_replaced: ['Photo replaced', 'Foto sostituita'],
   mem_bdays: ['Birthdays coming up', 'Compleanni in arrivo'], mem_bday: ['{name}’s birthday', 'Compleanno di {name}'], mem_bday_age: ['{name} turns {n}', '{name} compie {n} anni'],
   mem_bday_today: ['Today', 'Oggi'], mem_bday_tomorrow: ['Tomorrow', 'Domani'], mem_bday_in: ['In {n} days', 'Tra {n} giorni'],
-  face_add: ['Add a person', 'Aggiungi una persona'], face_add_hint: ['Drag a box around the face (or tap it)', 'Trascina un riquadro intorno al volto (o toccalo)'],
+  face_add: ['Add a person', 'Aggiungi una persona'], face_add_short: ['Add', 'Aggiungi'], face_add_hint: ['Drag a box around the face (or tap it)', 'Trascina un riquadro intorno al volto (o toccalo)'],
   face_again: ['Look again for people', 'Cerca di nuovo le persone'], face_again_busy: ['Looking at the photo again…', 'Guardo di nuovo la foto…'], face_again_done: ['{n} faces in this photo', '{n} volti in questa foto'], face_again_done_1: ['1 face in this photo', '1 volto in questa foto'],
   face_add_who: ['Who is it?', 'Chi è?'], face_added: ['Person added to the photo', 'Persona aggiunta alla foto'],
   err_face_there: ['That face is already in the photo: tap its name to change who it is.', 'Quel volto è già nella foto: tocca il suo nome per cambiare chi è.'],
   err_stale: ['The photo changed meanwhile: open it again and retry.', 'La foto è cambiata nel frattempo: riaprila e riprova.'],
   cats_change: ['Change', 'Cambia'], cats_change_t: ['Kinds of this photo', 'Tipologie di questa foto'], cats_change_text: ['Tick what this photo is. What you choose stays when the photos are looked at again. People and animals come from the faces and animals found.', 'Spunta cosa è questa foto. Quello che scegli resta anche quando le foto vengono riguardate. Persone e animali dipendono dai volti e dagli animali trovati.'],
-  cats_changed: ['Kinds changed', 'Tipologie cambiate'], not_cat: ['Remove from “{kind}”', 'Togli da «{kind}»'], not_cat_done: ['{n} photos removed from “{kind}”', '{n} foto tolte da «{kind}»'], not_cat_done_1: ['Photo removed from “{kind}”', 'Foto tolta da «{kind}»'],
+  cats_changed: ['Kinds changed', 'Tipologie cambiate'],
+  scan_pause: ['Pause', 'Metti in pausa'], scan_resume: ['Resume', 'Riprendi'],
+  scan_paused: ['Paused: {n} photos still to look at.', 'In pausa: mancano {n} foto.'], scan_paused_1: ['Paused: 1 photo still to look at.', 'In pausa: manca 1 foto.'],
+  scan_waiting: ['Waiting for face recognition to finish: {n} photos still to look at.', 'In attesa che finisca il riconoscimento dei volti: mancano {n} foto.'], scan_waiting_1: ['Waiting for face recognition to finish: 1 photo still to look at.', 'In attesa che finisca il riconoscimento dei volti: manca 1 foto.'],
+  s_scan: ['Order of recognition', 'Ordine del riconoscimento'],
+  scan_share: ['Together, faces first', 'Insieme, prima i volti'], scan_share_t: ['Faces, animals and kinds of photo are looked for together: half of the work goes to the faces, a quarter to the animals and a quarter to the kinds. When one is done, the others share its part.', 'Volti, animali e tipologie vengono cercati insieme: metà del lavoro va ai volti, un quarto agli animali e un quarto alle tipologie. Quando uno finisce, gli altri si dividono la sua parte.'],
+  scan_faces: ['Faces first, then the others', 'Prima i volti, poi gli altri'], scan_faces_t: ['Animals and kinds of photo wait until every photo has been looked at for faces.', 'Animali e tipologie aspettano che tutte le foto siano state esaminate per i volti.'],
+  s_pause: ['Paused', 'In pausa'], s_pause_t: ['What is ticked stops looking at the photos until you untick it (you can also do it from People, Animals and Kinds). What was found stays.', 'Ciò che è spuntato smette di esaminare le foto finché non lo togli (puoi farlo anche da Persone, Animali e Tipologie). Ciò che è stato trovato resta.'],
+  scan_n_faces: ['Faces', 'Volti'], scan_n_animals: ['Animals', 'Animali'], scan_n_cats: ['Kinds of photo', 'Tipologie di foto'],
+  learnt_1: ['learnt: 1 similar photo changed too', 'imparato: cambiata anche 1 foto simile'], learnt_n: ['learnt: {n} similar photos changed too', 'imparato: cambiate anche {n} foto simili'], not_cat: ['Remove from “{kind}”', 'Togli da «{kind}»'], not_cat_done: ['{n} photos removed from “{kind}”', '{n} foto tolte da «{kind}»'], not_cat_done_1: ['Photo removed from “{kind}”', 'Foto tolta da «{kind}»'],
   mem_you: ['You', 'Tu'], mem_and: ['{a} & {b}', '{a} e {b}'], mem_together: ['Together', 'Insieme'],
   mem_hide_t: ['Don’t show again', 'Non mostrare più'], mem_hide_what: ['What not to show again', 'Cosa non mostrare più'], mem_hide_text: ['“{title}” will not be among your memories any more. You can show it again from the settings.', '«{title}» non sarà più tra i tuoi ricordi. Puoi mostrarlo di nuovo dalle impostazioni.'],
   mem_hide_this: ['Only this memory', 'Solo questo ricordo'], mem_hide_person: ['Every memory with {name} (their photos leave the other memories too)', 'Tutti i ricordi con {name} (le sue foto escono anche dagli altri ricordi)'], mem_hide_place: ['Every memory of {place}', 'Tutti i ricordi di {place}'],
@@ -561,6 +570,8 @@ export function setLang(l) {
 }
 
 export const t = (k, v = {}) => (T[k] ? T[k][lang === 'it' ? 1 : 0] : k).replace(/\{(\w+)\}/g, (m, x) => v[x] ?? m);
+/** After a correction by hand ({learnt: photos that look like it and changed too}): " · learnt: 3 similar photos changed too", or '' */
+export const learntText = (r) => (r?.learnt ? ' · ' + t(r.learnt === 1 ? 'learnt_1' : 'learnt_n', { n: r.learnt }) : '');
 export const has = (k) => !!T[k];
 
 export function when(iso) {

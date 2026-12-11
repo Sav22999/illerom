@@ -14,11 +14,11 @@ import { canEdit } from './edit.js';
 import { did } from '../../assets/savoffice/undo.js';
 
 /**
- * openViewer({items, index, more, actions, pub, person, onclose}): items is the list of the page (it grows when more() loads the next
- * page); actions: {star(x, on), trash(x) -> true when gone, album(x), remove(x), cover(x), face(f) -> the person, or null}; pub: the token of an album
+ * openViewer({items, index, more, actions, pub, person, onclose, startAdd}): items is the list of the page (it grows when more() loads
+ * the next page); startAdd: open on "Add a person" (the box to draw over the face); actions: {star(x, on), trash(x) -> true when gone, album(x), remove(x), cover(x), face(f) -> the person, or null}; pub: the token of an album
  * shared with a link (then nothing can be changed).
  */
-export function openViewer({ items, index, more, actions = {}, pub = null, person = null, onclose = null }) {
+export function openViewer({ items, index, more, actions = {}, pub = null, person = null, onclose = null, startAdd = false }) {
   let i = index, infoOn = !pub && localStorage.getItem('savphotos-info') === '1', closed = false;
   // the names of the people on their faces (on unless turned off; remembered); person: the page of that person (its tag stands out)
   let tagsOn = !pub && localStorage.getItem('savphotos-tags') !== '0', tagFaces = [];
@@ -341,7 +341,9 @@ export function openViewer({ items, index, more, actions = {}, pub = null, perso
     let it;
     try { it = (await api('photos.item', undefined, { id: x.id })).item; } catch { put(info, h('p.muted', t('err_load'))); return; }
     if (items[i] !== x || !infoOn) return;
-    put(info, detailsList(it, { close: () => d.hide(), onFace: actions.face ? async (f) => { if (await actions.face(f)) { drawInfo(x); if (items[i] === x && !closed) drawTags(x, true); } } : null, onKinds: pub ? null : () => { actions.faceChanged?.(); drawInfo(x); } }));
+    put(info, detailsList(it, { close: () => d.hide(), onFace: actions.face ? async (f) => { if (await actions.face(f)) { drawInfo(x); if (items[i] === x && !closed) drawTags(x, true); } } : null, onKinds: pub ? null : () => { actions.faceChanged?.(); drawInfo(x); },
+      // the + after the people: the box drawn over the photo (above the details: brought into view on a phone)
+      onAddFace: canAddFace(x) ? () => { stage.scrollIntoView({ block: 'nearest', behavior: 'smooth' }); startAdding(); } : null }));
   }
 
   // ---------------------------------------------------------------- moving and closing
@@ -437,5 +439,6 @@ export function openViewer({ items, index, more, actions = {}, pub = null, perso
   }
 
   show();
+  if (startAdd) startAdding();
   return d;
 }

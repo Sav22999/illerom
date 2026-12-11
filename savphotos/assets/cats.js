@@ -2,7 +2,9 @@
  * The kinds of photo, in this browser: MobileNet v2 (ImageNet, Apache-2.0, vendor/mobilenet/, about 14 MB, served by SavPhotos
  * itself and loaded only when there are photos to look at) runs on the TensorFlow.js inside face-api and tells landscapes,
  * food, plants, cities, vehicles and documents in the small picture of each photo; screenshots come from the file (its name,
- * a PNG with no camera at the size of a screen). Only the kinds go to the server (photos.cats.set). People and animals come
+ * a PNG with no camera at the size of a screen). Only the kinds go to the server (photos.cats.set), with the look of the photo
+ * (its 32 likeliest things for MobileNet, 96 bytes: what the corrections by hand are learnt from, see learn_* in
+ * savdrive/lib/photos.php; never the photo). People and animals come
  * from what is found already (faces, animals). Off in the settings: nothing is looked at, the kinds seen go away.
  *   kickCats(): as kickAnimals, the photos never looked at, a few at a time, newest first; a 'savphotos-cats' event {left}
  *   for each, {left: 0, done: true} at the end.
@@ -13,6 +15,7 @@ import { commands, frame, go, prefs } from './account.js';
 import { btn, empty, errText, h, icon, put } from './ui.js';
 import { getLang, t } from './i18n.js';
 import { picture, tfModule } from './faces.js';
+import { scanNote, scanning, turn } from './share.js';
 
 const MODEL = new URL('../vendor/mobilenet/model/model.json', import.meta.url).href;
 // the classes of ImageNet (0..999; the model gives 1001 scores, the first for "nothing") that make each kind, and how sure
@@ -37,7 +40,6 @@ async function load() {
   loading ??= (async () => { const m = await tfModule(); model = { tf: m.tf, g: await m.tf.loadGraphModel(MODEL) }; return model; })();
   try { return await loading; } catch (e) { loading = null; throw e; }
 }
-const idle = () => new Promise((r) => (window.requestIdleCallback ? requestIdleCallback(() => r(), { timeout: 1500 }) : setTimeout(r, 60)));
 
 async function small(x) {
   if (thumbMissing(x)) throw Object.assign(new Error('thumb'), { code: 404 });
@@ -48,24 +50,43 @@ async function small(x) {
 /** A screenshot, from the file alone: its name, or a PNG with no camera as big as a screen */
 const isShot = (x) => SHOT_NAME.test(x.name || '') || (x.mime === 'image/png' && !x.camera && x.w && x.h && (SCREENS.has(x.w) || SCREENS.has(x.h)) && Math.max(x.w, x.h) / Math.min(x.w, x.h) >= 1.3);
 
-/** The kinds of one photo: ['landscape', 'food'…] */
-async function look(x) {
-  const shot = isShot(x);
+/** What MobileNet sees in a picture: the probability of each of its 1001 classes (0: nothing; i + 1: class i of ImageNet) */
+async function probs(bmp) {
   const { tf, g } = await load();
-  let bmp;
-  try { bmp = await small(x); } catch { return shot ? ['screenshots'] : []; }
   // the square in the middle, at the size the model looks at (224)
   const side = Math.min(bmp.width, bmp.height), c = Object.assign(document.createElement('canvas'), { width: 224, height: 224 });
   c.getContext('2d').drawImage(bmp, (bmp.width - side) / 2, (bmp.height - side) / 2, side, side, 0, 0, 224, 224);
-  bmp.close?.();
   const input = tf.tidy(() => tf.expandDims(tf.div(tf.cast(tf.browser.fromPixels(c), 'float32'), 255)));
+  try { const out = g.execute(input); const p = await tf.tidy(() => tf.softmax(out)).data(); tf.dispose(out); return p; } finally { input.dispose(); }
+}
+
+/** The look of a picture, as kept (base64): its 32 likeliest classes, each 2 bytes (the class) and 1 (√probability × 255) */
+function lookBytes(p) {
+  const top = Array.from(p.keys()).sort((a, b) => p[b] - p[a]).slice(0, 32), out = new Uint8Array(96);
+  top.forEach((c, i) => { out[i * 3] = c & 255; out[i * 3 + 1] = c >> 8; out[i * 3 + 2] = Math.round(Math.sqrt(p[c]) * 255); });
+  let s = '';
+  for (const b of out) s += String.fromCharCode(b);
+  return btoa(s);
+}
+
+/** The look of one photo alone (animal recognition, when the kinds of photo are off), or null */
+export async function lookOf(x) {
+  const bmp = await small(x);
+  try { return lookBytes(await probs(bmp)); } finally { bmp.close?.(); }
+}
+
+/** The kinds of one photo, and its look: {kinds: ['landscape', 'food'…], look} */
+async function look(x) {
+  const shot = isShot(x);
+  let bmp;
+  try { bmp = await small(x); } catch { return { kinds: shot ? ['screenshots'] : [], look: null }; }
   let p;
-  try { const out = g.execute(input); p = await tf.tidy(() => tf.softmax(out)).data(); tf.dispose(out); } finally { input.dispose(); }
+  try { p = await probs(bmp); } finally { bmp.close?.(); }
   const sum = (ids) => ids.reduce((a, i) => a + p[i + 1], 0);
   const out = new Set();
   for (const [k, ids] of Object.entries(GROUPS)) if (sum(ids) >= MIN[k]) out.add(k);
   if (shot || (x.mime === 'image/png' && !x.camera && p[WEB_SITE + 1] >= 0.25)) { out.add('screenshots'); out.delete('documents'); }
-  return [...out];
+  return { kinds: [...out], look: lookBytes(p) };
 }
 
 export async function kickCats(asked = false) {
@@ -74,6 +95,7 @@ export async function kickCats(asked = false) {
   if (running) { again = true; return; }
   if (Date.now() < idleUntil) return;
   running = true;
+  scanning('cats', true);
   let left = 0, progress = false;
   try {
     do {
@@ -89,10 +111,12 @@ export async function kickCats(asked = false) {
           if (!catsOn()) return;
           tried.add(x.id + ':' + x.v);
           await whenQuiet();
-          await idle();
           let kinds = [];
-          try { kinds = await look(x); } catch (e) { if (!model) throw e; }
-          try { await api('photos.cats.set', { id: x.id, v: x.v, kinds }, {}, { bg: true }); progress = true; } catch (e) { if (e.code === 'network' || e.code === 'rate_limited') throw e; continue; }
+          let seen = null;
+          // its turn among the recognitions (share.js), then the photo
+          try { ({ kinds, look: seen } = await turn('cats', () => look(x))); } catch (e) { if (!model) throw e; }
+          // found: what the server kept (the model, corrected by what was learnt and said by hand)
+          try { kinds = (await api('photos.cats.set', { id: x.id, v: x.v, kinds, look: seen }, {}, { bg: true })).kinds ?? kinds; progress = true; } catch (e) { if (e.code === 'network' || e.code === 'rate_limited') throw e; continue; }
           dispatchEvent(new CustomEvent('savphotos-cats', { detail: { left: --left, found: kinds } }));
         }
       }
@@ -101,6 +125,7 @@ export async function kickCats(asked = false) {
     if (e?.code !== 'network') console.warn('cats', e);
   } finally {
     running = false;
+    scanning('cats', false);
     if (!progress) idleUntil = Date.now() + 5 * 60 * 1000;
     dispatchEvent(new CustomEvent('savphotos-cats', { detail: { left: Math.max(0, left), done: true } }));
   }
@@ -115,7 +140,6 @@ export async function catsPage(root) {
   frame(root, 'cats', main, { cls: 'photos' });
   document.title = t('cats') + ' – SavPhotos';
   commands([t('cats'), [['refresh', t('look_again'), () => kickCats(true)]]]);
-  const busy = (what) => put(note, h('sav-alert', { variant: 'neutral' }, h('sav-spinner', { slot: 'icon' }), h('b', what), h('small.muted', ' ' + t('cats_local'))));
   put(box, h('div.plgrid', Array.from({ length: 4 }, () => h('sav-skeleton', { shape: 'rect', style: 'height:12rem;border-radius:16px' }))));
   async function load() {
     try { data = await api('photos.cats'); } catch (e) { if (!gone) { put(note); put(box, h('div.dempty', empty('cloud-off', errText(e)))); } return; }
@@ -125,7 +149,7 @@ export async function catsPage(root) {
   }
   function drawNote() {
     if (!data?.on || !data.left) { put(note); return; }
-    busy(t(data.left === 1 ? 'cats_left_1' : 'cats_left', { n: data.left.toLocaleString(getLang()) }));
+    put(note, scanNote('cats', data.left, t(data.left === 1 ? 'cats_left_1' : 'cats_left', { n: data.left.toLocaleString(getLang()) }), t('cats_local')));
   }
   function draw() {
     drawNote();
@@ -148,6 +172,7 @@ export async function catsPage(root) {
     if (e.detail.done || (e.detail.found?.length && ++refresh % 4 === 0)) load();
   };
   addEventListener('savphotos-cats', progress);
+  addEventListener('savphotos-share', drawNote); // paused, resumed, waiting for the faces
   await load();
-  return () => { gone = true; removeEventListener('savphotos-cats', progress); };
+  return () => { gone = true; removeEventListener('savphotos-cats', progress); removeEventListener('savphotos-share', drawNote); };
 }

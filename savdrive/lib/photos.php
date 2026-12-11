@@ -40,7 +40,7 @@ declare(strict_types=1);
 
 require_once __DIR__ . '/exif.php';
 
-const PHOTOS_SCHEMA = 15;
+const PHOTOS_SCHEMA = 17;
 /** What the photos of an album can be kept from (albums.noscan): the search of people, animals, kinds, copies, and Memories. */
 const NOSCAN_KINDS = ['faces', 'animals', 'cats', 'dupes', 'memories'];
 // the animals SavPhotos recognises (COCO-SSD, in the browser): their names in photo_meta.animals, and the words a search
@@ -62,6 +62,14 @@ const ANIMAL_WORDS = [
 // the kinds of photo (the settings: "Kinds of photo"). people and animals come from what is found already (faces, animals);
 // the others from MobileNet in the browser (photo_meta.cats, cats.js)
 const CAT_SEEN = ['landscape', 'food', 'plants', 'city', 'vehicles', 'documents', 'screenshots'];
+// Learning from the corrections by hand (kinds of photo and animals, learn_*): each photo corrected is an example, and a
+// photo that looks like examples follows them. Two looks are compared by how much of what MobileNet sees in them is the
+// same (0: nothing, 1: the same; the Bhattacharyya coefficient of its probabilities, from their 32 likeliest classes).
+const LEARN_LOOK = 96;      // bytes of a look: 32 × (class 0..1000: 2 bytes, square root of its probability × 255: 1 byte)
+// Measured: different photos 0.1-0.3, photos of one series 0.55-0.75, copies of one photo (RAW + JPEG, sent by a chat) 0.73-0.86
+const LEARN_NEAR = 0.5;     // an example this alike counts, more the more alike: weight ((like - NEAR) / (1 - NEAR))²
+const LEARN_ENOUGH = 0.2;   // the weight of the examples together that outvotes the model: one example 0.73 alike, two 0.66, five 0.6
+const LEARN_SHARE = 0.65;   // …when this share of it says the same (otherwise the model decides)
 const CAT_KINDS = ['people', 'animals', 'landscape', 'food', 'plants', 'city', 'vehicles', 'documents', 'screenshots'];
 const CAT_WORDS = [
     'people' => ['people', 'person', 'persons', 'portrait', 'portraits', 'persone', 'persona', 'ritratto', 'ritratti', 'gente'],
@@ -384,6 +392,28 @@ function photos_schema_run(): void
         $cols = db()->query("SHOW COLUMNS FROM `{$p}albums`")->fetchAll(PDO::FETCH_COLUMN);
         if (!in_array('noscan', $cols, true)) db()->exec("ALTER TABLE `{$p}albums` ADD COLUMN `noscan` VARCHAR(60) NULL");
     } catch (Throwable $e15) { error_log('SavPhotos schema 15: ' . $e15->getMessage()); }
+    // 16: a merge teaches SavPhotos (person_merge): the faces it made count as chosen by hand (taught, to give them back as
+    // they were with «Undo»). The merges made before learn it now, for the faces still in the person they went into
+    try {
+        if (photos_merges_ok()) {
+            $cols = db()->query("SHOW COLUMNS FROM `{$p}photo_merges`")->fetchAll(PDO::FETCH_COLUMN);
+            if (!in_array('taught', $cols, true)) {
+                db()->exec("ALTER TABLE `{$p}photo_merges` ADD COLUMN `taught` MEDIUMTEXT NULL AFTER `faces`");
+                $up = db()->prepare("UPDATE `{$p}photo_merges` SET taught = ? WHERE id = ?");
+                foreach (db()->query("SELECT id, into_id, faces FROM `{$p}photo_merges`")->fetchAll() as $m) {
+                    $t = merge_teach((int)$m['into_id'], id_list($m['faces']));
+                    if ($t) $up->execute([implode(',', $t), $m['id']]);
+                }
+            }
+        }
+    } catch (Throwable $e16) { error_log('SavPhotos schema 16: ' . $e16->getMessage()); }
+    // 17: learning from the corrections by hand (learn_*): the look of a photo (look: its 32 likeliest things for MobileNet,
+    // LEARN_LOOK bytes; '' when the browser sent none) and what the models saw by themselves (cats_seen, animals_seen), before
+    // what was learnt and what was said by hand
+    try {
+        $cols = db()->query("SHOW COLUMNS FROM `{$p}photo_meta`")->fetchAll(PDO::FETCH_COLUMN);
+        if (in_array('cats_hand', $cols, true) && !in_array('look', $cols, true)) db()->exec("ALTER TABLE `{$p}photo_meta` ADD COLUMN `look` VARBINARY(" . LEARN_LOOK . ") NULL, ADD COLUMN `cats_seen` VARCHAR(160) NULL, ADD COLUMN `animals_seen` VARCHAR(160) NULL");
+    } catch (Throwable $e17) { error_log('SavPhotos schema 17: ' . $e17->getMessage()); }
     set_setting('photos_schema', (string)PHOTOS_SCHEMA);
 }
 
@@ -407,6 +437,152 @@ function photo_cats_of(int $uid, array $m, array $faces): array
     if (($p['animals'] ?? true) !== false && !empty($m['animals'])) $out[] = 'animals';
     foreach (array_filter(explode(',', (string)($m['cats'] ?? ''))) as $k) if (in_array($k, CAT_SEEN, true)) $out[] = $k;
     return $out;
+}
+
+/** Whether a photo can keep its look and what the models saw by themselves (schema 17). */
+function photos_learn_ok(): bool
+{
+    static $ok = null;
+    if ($ok === null) { try { $ok = (bool)db()->query('SHOW COLUMNS FROM ' . t('photo_meta') . " LIKE 'look'")->fetch(); } catch (Throwable $e) { $ok = false; } }
+    return $ok;
+}
+
+/** A look sent by the browser (base64 of LEARN_LOOK bytes) as kept: '' when there is none or it cannot be read. */
+function learn_look_in($b64): string
+{
+    $raw = is_string($b64) ? base64_decode($b64, true) : false;
+    return $raw !== false && strlen($raw) === LEARN_LOOK ? $raw : '';
+}
+
+/** A look kept, as [class => square root of its probability (0..1)]; [] without one. */
+function learn_look(?string $bin): array
+{
+    if ($bin === null || strlen($bin) !== LEARN_LOOK) return [];
+    $out = [];
+    for ($i = 0; $i < LEARN_LOOK; $i += 3) { $c = ord($bin[$i]) | (ord($bin[$i + 1]) << 8); $v = ord($bin[$i + 2]); if ($v && $c <= 1000) $out[$c] = $v / 255; }
+    return $out;
+}
+
+/** How alike two looks are, 0..1. */
+function learn_like(array $a, array $b): float
+{
+    if (count($a) > count($b)) [$a, $b] = [$b, $a];
+    $s = 0.0;
+    foreach ($a as $c => $v) if (isset($b[$c])) $s += $v * $b[$c];
+    return min(1.0, $s);
+}
+
+/**
+ * The examples of an account: the photos corrected by hand that have a look, for the kinds of photo ($what 'cats') or the
+ * animals ('animals'): [kind => [[look, true (it is) / false (it is not), node id], …]]. Kept for the request; $fresh: read again.
+ */
+function learn_examples(int $uid, string $what, bool $fresh = false): array
+{
+    static $memo = [];
+    $key = $what . ':' . $uid;
+    if (!$fresh && isset($memo[$key])) return $memo[$key];
+    $out = [];
+    if (photos_learn_ok() && ($what === 'cats' ? photos_catshand_ok() : photos_hand_ok())) {
+        $col = $what === 'cats' ? 'cats_hand' : 'animals_hand';
+        $valid = $what === 'cats' ? CAT_SEEN : ANIMAL_KINDS;
+        $st = db()->prepare('SELECT node_id, look, ' . $col . ' hand FROM ' . t('photo_meta') . " WHERE user_id = ? AND $col IS NOT NULL AND $col <> '' AND look IS NOT NULL AND look <> ''");
+        $st->execute([$uid]);
+        foreach ($st->fetchAll() as $r) {
+            $look = learn_look($r['look']);
+            if (!$look) continue;
+            foreach (array_filter(explode(',', (string)$r['hand'])) as $x) if (in_array($k = substr($x, 1), $valid, true)) $out[$k][] = [$look, $x[0] === '+', (int)$r['node_id']];
+        }
+    }
+    return $memo[$key] = $out;
+}
+
+/**
+ * What the model saw ($seen), corrected by what the examples teach: for each kind with examples alike enough to this look,
+ * their vote (the more alike, the more it counts) outvotes the model when strong and clear enough (LEARN_*). The photo
+ * itself is never its own example ($self). Few examples: the model; many: the examples.
+ */
+function learn_apply(array $seen, array $look, array $examples, int $self = 0): array
+{
+    if (!$look) return $seen;
+    foreach ($examples as $kind => $list) {
+        $yes = $no = 0.0;
+        foreach ($list as [$ex, $on, $nid]) {
+            if ($nid === $self) continue;
+            $like = learn_like($look, $ex);
+            if ($like < LEARN_NEAR) continue;
+            $w = (($like - LEARN_NEAR) / (1 - LEARN_NEAR)) ** 2;
+            if ($on) $yes += $w; else $no += $w;
+        }
+        $all = $yes + $no;
+        if ($all < LEARN_ENOUGH) continue;
+        if ($yes / $all >= LEARN_SHARE) $seen[] = $kind;
+        elseif ($no / $all >= LEARN_SHARE) $seen = array_diff($seen, [$kind]);
+    }
+    return array_values(array_unique($seen));
+}
+
+/**
+ * The kinds and the animals of these photos decided again from what the models saw, what the examples teach now and what
+ * was said by hand (after a correction: the photos that look like it). Returns how many changed.
+ */
+function learn_redo(int $uid, array $nodeIds): int
+{
+    if (!$nodeIds || !photos_learn_ok()) return 0;
+    $cats = learn_examples($uid, 'cats', true);
+    $animals = photos_animals_ok() ? learn_examples($uid, 'animals', true) : [];
+    $changed = 0;
+    foreach (array_chunk(array_values(array_unique($nodeIds)), 500) as $part) {
+        $st = db()->prepare('SELECT node_id, look, cats, cats_seen, cats_hand, cats_bkey' . (photos_animals_ok() ? ', animals, animals_seen, animals_hand, animals_bkey' : '') . ' FROM ' . t('photo_meta') . ' WHERE user_id = ? AND node_id IN (' . implode(',', array_map('intval', $part)) . ')');
+        $st->execute([$uid]);
+        foreach ($st->fetchAll() as $r) {
+            $look = learn_look($r['look']);
+            if (!$look) continue;
+            $nid = (int)$r['node_id'];
+            $set = [];
+            if ($r['cats_bkey'] !== null) {
+                // looked at before the models' own answer was kept: what it has now, without what was added by hand
+                $hand = cats_hand_of($nid);
+                $seen = $r['cats_seen'] !== null ? array_filter(explode(',', $r['cats_seen'])) : array_diff(array_filter(explode(',', (string)$r['cats'])), array_keys(array_filter($hand)));
+                if ($r['cats_seen'] === null) $set['cats_seen'] = implode(',', $seen);
+                $now = implode(',', cats_hand_apply(learn_apply(array_values($seen), $look, $cats, $nid), $hand));
+                if ($now !== (string)$r['cats']) $set['cats'] = $now;
+            }
+            if (isset($r['animals_bkey']) && $r['animals_bkey'] !== null) {
+                $hand = animals_hand_of($nid);
+                $seen = $r['animals_seen'] !== null ? array_filter(explode(',', $r['animals_seen'])) : array_diff(array_filter(explode(',', (string)$r['animals'])), array_keys(array_filter($hand)));
+                if ($r['animals_seen'] === null) $set['animals_seen'] = implode(',', $seen);
+                $now = implode(',', animals_hand_apply(learn_apply(array_values($seen), $look, $animals, $nid), $hand));
+                if ($now !== (string)$r['animals']) $set['animals'] = $now;
+            }
+            if (!$set) continue;
+            if (isset($set['cats']) || isset($set['animals'])) $changed++;
+            db()->prepare('UPDATE ' . t('photo_meta') . ' SET ' . implode(', ', array_map(fn($k) => "$k = ?", array_keys($set))) . ' WHERE node_id = ?')->execute([...array_values($set), $nid]);
+        }
+    }
+    return $changed;
+}
+
+/**
+ * After corrections by hand on these photos: the photos of the account that look like them (LEARN_NEAR or more) decided
+ * again with what they teach now. Bounded in time (a large library: the nearest part of it). Returns how many changed.
+ */
+function learn_spread(int $uid, array $nodeIds): int
+{
+    if (!$nodeIds || !photos_learn_ok()) return 0;
+    $st = db()->prepare('SELECT look FROM ' . t('photo_meta') . " WHERE user_id = ? AND look IS NOT NULL AND look <> '' AND node_id IN (" . implode(',', array_map('intval', array_slice($nodeIds, 0, 200))) . ')');
+    $st->execute([$uid]);
+    $mine = array_filter(array_map(fn($b) => learn_look((string)$b), $st->fetchAll(PDO::FETCH_COLUMN)));
+    if (!$mine) return learn_redo($uid, $nodeIds);
+    $t0 = microtime(true);
+    $near = $nodeIds;
+    $st = db()->prepare('SELECT node_id, look FROM ' . t('photo_meta') . " WHERE user_id = ? AND look IS NOT NULL AND look <> '' ORDER BY taken_at DESC");
+    $st->execute([$uid]);
+    while (($r = $st->fetch()) && microtime(true) - $t0 < 8) {
+        $look = learn_look($r['look']);
+        foreach ($mine as $m) if (learn_like($look, $m) >= LEARN_NEAR) { $near[] = (int)$r['node_id']; break; }
+    }
+    $st->closeCursor();
+    return learn_redo($uid, $near);
 }
 
 /** The memories not to show again: ['memory' => [keys], 'person' => [person ids], 'place' => [names]] (empty without the table) */
@@ -2140,6 +2316,7 @@ function person_merge(array $from, array $into): int
 {
     // what it takes to separate them again (person_unmerge): the faces that move, who the one going was, the other before
     $mid = 0;
+    $faces = [];
     if (photos_merges_ok()) {
     $st = db()->prepare('SELECT id FROM ' . t('photo_faces') . ' WHERE person_id = ? ORDER BY manual DESC, (w * h * score) DESC');
     $st->execute([$from['id']]);
@@ -2154,6 +2331,9 @@ function person_merge(array $from, array $into): int
     db()->prepare('DELETE FROM ' . t('photo_merges') . ' WHERE user_id = ? AND id <= ?')->execute([$from['user_id'], $mid - 300]);
     }
     db()->prepare('UPDATE ' . t('photo_faces') . ' SET person_id = ? WHERE person_id = ?')->execute([$into['id'], $from['id']]);
+    // what the merge says (these faces are that person) is learnt: they count as chosen by hand (examples for the faces
+    // of new photos, never moved by a check or by the photo looked at again); «Undo» gives them back as they were
+    if ($mid && photos_taught_ok() && ($taught = merge_teach((int)$into['id'], $faces))) db()->prepare('UPDATE ' . t('photo_merges') . ' SET taught = ? WHERE id = ?')->execute([implode(',', $taught), $mid]);
     if (!$into['name'] && $from['name']) db()->prepare('UPDATE ' . t('photo_people') . ' SET name = ?, contact = COALESCE(contact, ?) WHERE id = ?')->execute([$from['name'], $from['contact'], $into['id']]);
     elseif (!$into['contact'] && $from['contact']) db()->prepare('UPDATE ' . t('photo_people') . ' SET contact = ? WHERE id = ?')->execute([$from['contact'], $into['id']]);
     if (!empty($from['me'])) db()->prepare('UPDATE ' . t('photo_people') . ' SET me = 1 WHERE id = ?')->execute([$into['id']]);
@@ -2163,6 +2343,37 @@ function person_merge(array $from, array $into): int
     db()->prepare('UPDATE ' . t('photo_people') . ' SET alike = ? WHERE id = ?')->execute([$al ? implode(',', $al) : null, $into['id']]);
     person_refresh((int)$into['id']);
     return $mid;
+}
+
+/** Whether a merge can teach SavPhotos and be taken back exactly (schema 16: photo_merges.taught). */
+function photos_taught_ok(): bool
+{
+    static $ok = null;
+    if ($ok === null) {
+        try { $ok = photos_merges_ok() && (bool)db()->query('SHOW COLUMNS FROM ' . t('photo_merges') . " LIKE 'taught'")->fetch(); } catch (Throwable $e) { $ok = false; }
+    }
+    return $ok;
+}
+
+/**
+ * A merge learnt: of these faces (those of the person that went), the ones still in $into that SavPhotos had placed by itself
+ * and was sure of become "chosen by hand". The doubtful ones stay automatic (they may be someone else and a check can still
+ * move them). Returns the faces changed.
+ */
+function merge_teach(int $into, array $faces): array
+{
+    if (!$faces) return [];
+    $out = [];
+    foreach (array_chunk($faces, 1000) as $part) {
+        $st = db()->prepare('SELECT id FROM ' . t('photo_faces') . ' WHERE person_id = ? AND manual = 0 AND sure = 1 AND id IN (' . implode(',', array_map('intval', $part)) . ')');
+        $st->execute([$into]);
+        $ids = array_map('intval', $st->fetchAll(PDO::FETCH_COLUMN));
+        if (!$ids) continue;
+        db()->prepare('UPDATE ' . t('photo_faces') . ' SET manual = 1 WHERE id IN (' . implode(',', $ids) . ')')->execute();
+        $out = array_merge($out, $ids);
+    }
+    if ($out) person_refresh($into);
+    return $out;
 }
 
 /**
@@ -2196,6 +2407,10 @@ function person_unmerge(int $uid, int $mid): array
     db()->prepare("INSERT INTO $P (uid, user_id, name, contact, faces, hidden, me, alike, created_at, updated_at) VALUES (?,?,?,?,0,?,?,?,?,?)")
         ->execute([$code, $uid, $m['from_name'], $m['from_name'] === null ? null : $m['from_contact'], (int)$m['from_hidden'], (int)$m['from_me'] && !(int)$m['into_me'] ? 1 : 0, $alike ? implode(',', $alike) : null, now_utc(), now_utc()]);
     $back = (int)db()->lastInsertId();
+    // the faces the merge made "chosen by hand": automatic again, as they were (those still in that person)
+    foreach (array_chunk(id_list($m['taught'] ?? null), 1000) as $part) {
+        db()->prepare('UPDATE ' . t('photo_faces') . ' SET manual = 0 WHERE user_id = ? AND person_id = ? AND id IN (' . implode(',', array_map('intval', $part)) . ')')->execute([$uid, $into['id']]);
+    }
     // the faces that moved and are still there (not given to someone else by hand since)
     foreach (array_chunk(id_list($m['faces']), 1000) as $part) {
         db()->prepare('UPDATE ' . t('photo_faces') . ' SET person_id = ? WHERE user_id = ? AND person_id = ? AND id IN (' . implode(',', array_map('intval', $part)) . ')')->execute([$back, $uid, $into['id']]);
@@ -2712,6 +2927,17 @@ function photos_route(string $r): void
             if (!$n['bkey'] || substr((string)$n['bkey'], 0, 8) !== (string)($b['v'] ?? '')) send_json(['ok' => true, 'stale' => true]);
             if (noscan_has((int)$n['id'], 'animals')) send_json(['ok' => true, 'kinds' => [], 'noscan' => true]);
             $kinds = array_values(array_intersect(ANIMAL_KINDS, is_array($b['kinds'] ?? null) ? $b['kinds'] : []));
+            if (photos_learn_ok()) {
+                // what COCO-SSD saw, kept; then what the corrections by hand teach (with the look of the photo: sent with the
+                // animals when the kinds of photo are off, otherwise from those) and what was said by hand for this one
+                $seen = $kinds;
+                $look = learn_look_in($b['look'] ?? null);
+                if ($look === '') { $st = db()->prepare('SELECT look FROM ' . t('photo_meta') . ' WHERE node_id = ?'); $st->execute([$n['id']]); $look = (string)$st->fetchColumn(); }
+                $kinds = animals_hand_apply(learn_apply($seen, learn_look($look), learn_examples((int)$u['id'], 'animals'), (int)$n['id']), animals_hand_of((int)$n['id']));
+                db()->prepare('UPDATE ' . t('photo_meta') . ' SET animals = ?, animals_seen = ?, animals_bkey = ?' . (isset($b['look']) ? ', look = ?' : '') . ' WHERE node_id = ? AND bkey = ?')
+                    ->execute(array_merge([implode(',', $kinds), implode(',', $seen), $n['bkey']], isset($b['look']) ? [$look] : [], [$n['id'], $n['bkey']]));
+                send_json(['ok' => true, 'kinds' => $kinds]);
+            }
             $kinds = animals_hand_apply($kinds, animals_hand_of((int)$n['id']));
             db()->prepare('UPDATE ' . t('photo_meta') . ' SET animals = ?, animals_bkey = ? WHERE node_id = ? AND bkey = ?')->execute([implode(',', $kinds), $n['bkey'], $n['id'], $n['bkey']]);
             send_json(['ok' => true, 'kinds' => $kinds]);
@@ -2753,11 +2979,14 @@ function photos_route(string $r): void
             $ids = is_array($b['ids'] ?? null) ? array_slice($b['ids'], 0, 500) : [];
             if (!in_array($kind, ANIMAL_KINDS, true) || !$ids) fail('bad_request', 422);
             $done = 0;
+            $nodes = [];
             foreach ($ids as $id) {
                 $n = own_node($u, (string)$id, 'file');
-                if (animals_hand_set((int)$n['id'], $kind, !empty($b['on']))) $done++;
+                if (animals_hand_set((int)$n['id'], $kind, !empty($b['on']))) { $done++; $nodes[] = (int)$n['id']; }
             }
-            send_json(['ok' => true, 'photos' => $done]);
+            // learnt: the photos that look like these decided again
+            $learnt = learn_spread((int)$u['id'], $nodes);
+            send_json(['ok' => true, 'photos' => $done, 'learnt' => $learnt]);
 
         case 'photos.person.faces':
             // ?id=&before=: the faces of a person, to check them one by one: the newest first, 120 at a time (before: the
@@ -2822,7 +3051,9 @@ function photos_route(string $r): void
             if ($animal && photos_animals_ok()) foreach ($nodes as $nid) animals_hand_set($nid, $animal, true);
             person_refresh($pid); // gone, unless it has a name
             db()->commit();
-            send_json(['ok' => true, 'faces' => count($faces), 'photos' => count($nodes)]);
+            // learnt: the photos that look like these decided again (it is an animal)
+            $learnt = $animal && photos_animals_ok() && photos_hand_ok() ? learn_spread((int)$u['id'], $nodes) : 0;
+            send_json(['ok' => true, 'faces' => count($faces), 'photos' => count($nodes), 'learnt' => $learnt]);
 
         case 'photos.animals.reset':
             // The animals found go (animal recognition turned off): nothing is looked at again until it is on
@@ -2834,7 +3065,7 @@ function photos_route(string $r): void
             // ?limit=: pictures never looked at for their kind (the browser looks, with MobileNet), newest first
             $u = photos_reader();
             if (!photos_cats_on((int)$u['id']) || !photos_cats_ok()) send_json(['ok' => true, 'items' => [], 'left' => 0]);
-            $base = 'FROM ' . t('photo_meta') . ' m JOIN ' . t('nodes') . " n ON n.id = m.node_id WHERE m.user_id = ? AND n.trashed_at IS NULL AND n.bkey = m.bkey AND n.mime NOT LIKE 'video/%' AND n.mime <> 'image/gif' AND " . PHOTO_MEDIA . ' AND (m.cats_bkey IS NULL OR m.cats_bkey <> m.bkey)' . noscan_sql('cats') . photo_scope_sql((int)$u['id']);
+            $base = 'FROM ' . t('photo_meta') . ' m JOIN ' . t('nodes') . " n ON n.id = m.node_id WHERE m.user_id = ? AND n.trashed_at IS NULL AND n.bkey = m.bkey AND n.mime NOT LIKE 'video/%' AND n.mime <> 'image/gif' AND " . PHOTO_MEDIA . ' AND (m.cats_bkey IS NULL OR m.cats_bkey <> m.bkey' . (photos_learn_ok() ? ' OR m.look IS NULL' : '') . ')' . noscan_sql('cats') . photo_scope_sql((int)$u['id']);
             $st = db()->prepare("SELECT n.uid, n.name, n.mime, n.size, n.bkey, m.width, m.height, m.camera $base ORDER BY m.taken_at DESC LIMIT " . max(1, min(40, (int)($_GET['limit'] ?? 12))));
             $st->execute([$u['id']]);
             $items = array_map(fn($r) => ['id' => $r['uid'], 'name' => $r['name'], 'mime' => $r['mime'], 'size' => (int)$r['size'], 'v' => substr((string)$r['bkey'], 0, 8), 'raw' => is_raw_name((string)$r['name']),
@@ -2853,6 +3084,17 @@ function photos_route(string $r): void
             if (!$n['bkey'] || substr((string)$n['bkey'], 0, 8) !== (string)($b['v'] ?? '')) send_json(['ok' => true, 'stale' => true]);
             if (noscan_has((int)$n['id'], 'cats')) send_json(['ok' => true, 'kinds' => [], 'noscan' => true]);
             $kinds = array_values(array_intersect(CAT_SEEN, is_array($b['kinds'] ?? null) ? $b['kinds'] : []));
+            if (photos_learn_ok()) {
+                // what MobileNet saw and the look of the photo, kept (a browser that sent none: '' and never asked again);
+                // then what the corrections by hand teach and what was said by hand for this one. Its animals, found
+                // before the look arrived, learn now too
+                $seen = $kinds;
+                $look = learn_look_in($b['look'] ?? null);
+                $kinds = cats_hand_apply(learn_apply($seen, learn_look($look), learn_examples((int)$u['id'], 'cats'), (int)$n['id']), cats_hand_of((int)$n['id']));
+                db()->prepare('UPDATE ' . t('photo_meta') . ' SET cats = ?, cats_seen = ?, cats_bkey = ?, look = ? WHERE node_id = ? AND bkey = ?')->execute([implode(',', $kinds), implode(',', $seen), $n['bkey'], $look, $n['id'], $n['bkey']]);
+                if ($look !== '' && photos_animals_ok() && learn_examples((int)$u['id'], 'animals')) learn_redo((int)$u['id'], [(int)$n['id']]);
+                send_json(['ok' => true, 'kinds' => $kinds]);
+            }
             $kinds = cats_hand_apply($kinds, cats_hand_of((int)$n['id']));
             db()->prepare('UPDATE ' . t('photo_meta') . ' SET cats = ?, cats_bkey = ? WHERE node_id = ? AND bkey = ?')->execute([implode(',', $kinds), $n['bkey'], $n['id'], $n['bkey']]);
             send_json(['ok' => true, 'kinds' => $kinds]);
@@ -2894,11 +3136,14 @@ function photos_route(string $r): void
             $ids = is_array($b['ids'] ?? null) ? array_slice($b['ids'], 0, 500) : [];
             if (!in_array($kind, CAT_SEEN, true) || !$ids) fail('bad_request', 422);
             $done = 0;
+            $nodes = [];
             foreach ($ids as $id) {
                 $n = own_node($u, (string)$id, 'file');
-                if (cats_hand_set((int)$n['id'], $kind, !empty($b['on']))) $done++;
+                if (cats_hand_set((int)$n['id'], $kind, !empty($b['on']))) { $done++; $nodes[] = (int)$n['id']; }
             }
-            send_json(['ok' => true, 'photos' => $done]);
+            // learnt: the photos that look like these decided again
+            $learnt = learn_spread((int)$u['id'], $nodes);
+            send_json(['ok' => true, 'photos' => $done, 'learnt' => $learnt]);
 
         case 'photos.cats.reset':
             // The kinds seen go (turned off): nothing is looked at again until it is on

@@ -287,7 +287,10 @@ sav-infinite-scroll:has(.gskel)::part(footer) { display: none; } /* the skeleton
 .mpin { fill: var(--sav-color-primary); stroke: #fff; } .mhalo { fill: color-mix(in oklab, var(--sav-color-primary) 25%, transparent); }
 .ifaces { display: flex; flex-wrap: wrap; gap: .5rem; margin-top: .2rem; }
 .iface { display: grid; justify-items: center; gap: .2rem; width: 4.4rem; padding: .25rem; border: 0; border-radius: 10px; background: none; color: inherit; cursor: pointer; font: inherit; }
-.iface:hover { background: var(--sav-color-surface-2); } .iface img { width: 3.2rem; height: 3.2rem; border-radius: 50%; object-fit: cover; background: var(--thumb); } .iface span { font-size: .74rem; text-align: center; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 100%; }
+.iface:hover { background: var(--sav-color-surface-2); }
+/* "Add a person" after the faces: a dashed circle with + */
+.iface .iaddc { display: grid; place-items: center; width: 3.2rem; height: 3.2rem; max-width: none; box-sizing: border-box; border-radius: 50%; border: 2px dashed color-mix(in srgb, var(--sav-color-text-muted) 55%, transparent); color: var(--sav-color-text-muted); font-size: 1.4rem; transition: border-color .15s, color .15s; }
+.iadd:hover .iaddc, .iadd:focus-visible .iaddc { border-color: var(--sav-color-primary); color: var(--sav-color-primary); } .iadd > span:last-child { color: var(--sav-color-text-muted); } .iface img { width: 3.2rem; height: 3.2rem; border-radius: 50%; object-fit: cover; background: var(--thumb); } .iface span { font-size: .74rem; text-align: center; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 100%; }
 
 /* all the details of the file */
 .alld { display: grid; gap: .8rem; } .alist { display: grid; gap: 1rem; max-height: 60vh; overflow: auto; }

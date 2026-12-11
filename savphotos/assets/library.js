@@ -5,7 +5,7 @@
  * takes its place.
  */
 import { btn, bytes, confirm, dialog, drop, dropBtn, empty, errText, fail, h, icon, iconBtn, mobile, primary, put, segmented, toast } from './ui.js';
-import { getLang, t } from './i18n.js';
+import { getLang, learntText, t } from './i18n.js';
 import { LIVE_WAIT, S, api, driveUrl, fileUrl, liveBatch, previewUrl, thumbFor, whenQuiet } from './store.js';
 import { commands, frame, go, pageMenu, prefs, setPrefs, swap } from './account.js';
 import { makeGrid, monthLabel, typeKey, typeLabel } from './grid.js';
@@ -273,21 +273,23 @@ export async function library(root, mode, arg) {
   /** In a kind: "Not food", said by hand for these photos (kept when they are looked at again), with Undo. */
   async function notKind(list) {
     const ids = list.map((x) => x.id), kind = arg;
-    await api('photos.cats.hand', { ids, kind, on: false });
+    const r = await api('photos.cats.hand', { ids, kind, on: false });
     grid.remove(ids);
     ids.forEach((id) => sel.delete(id));
     drawHead();
-    did(t(ids.length === 1 ? 'not_cat_done_1' : 'not_cat_done', { n: ids.length, kind: t('cat_' + kind) }), async () => { await api('photos.cats.hand', { ids, kind, on: true }); again(); }, { icon: 'x-circle' });
+    if (r.learnt) again(); // photos that look like these changed too
+    did(t(ids.length === 1 ? 'not_cat_done_1' : 'not_cat_done', { n: ids.length, kind: t('cat_' + kind) }) + learntText(r), async () => { await api('photos.cats.hand', { ids, kind, on: true }); again(); }, { icon: 'x-circle' });
     drawEmpty(); loadSummary();
   }
   /** In an animal: "Not a cat", said by hand for these photos (kept when they are looked at again), with Undo. */
   async function notAnimal(list) {
     const ids = list.map((x) => x.id), kind = arg;
-    await api('photos.animal.hand', { ids, kind, on: false });
+    const r = await api('photos.animal.hand', { ids, kind, on: false });
     grid.remove(ids);
     ids.forEach((id) => sel.delete(id));
     drawHead();
-    did(t('not_animal_done', { n: ids.length, kind: t('an_' + kind) }), async () => { await api('photos.animal.hand', { ids, kind, on: true }); again(); }, { icon: 'x-circle' });
+    if (r.learnt) again(); // photos that look like these changed too
+    did(t('not_animal_done', { n: ids.length, kind: t('an_' + kind) }) + learntText(r), async () => { await api('photos.animal.hand', { ids, kind, on: true }); again(); }, { icon: 'x-circle' });
     drawEmpty(); loadSummary();
   }
   async function removeFromAlbum(list) {
@@ -343,7 +345,9 @@ export async function library(root, mode, arg) {
     const reopen = () => { infoMemo.clear(); if (inDialog) { closeDialog?.(); toggleInfo(true); } else drawInfo(); };
     return [h('div.ihead', h('span.iic', icon(x.video ? 'film' : 'image')), h('h3', { title: it.name }, it.name), close),
       h('button.ithumb', { type: 'button', title: t(x.video ? 'open_video' : 'open_photo'), onclick: () => { closeDialog?.(); view(grid.items.indexOf(x)); } }, (() => { const im = h('img', { alt: '' }); thumbFor(x).then((u) => { im.src = u; }, () => im.replaceWith(icon(x.video ? 'film' : 'image'))); return im; })()),
-      detailsRows(it, { onFace: async (f) => { const { nameDialog } = await import('./people.js'); if (await nameDialog({ face: f, onUndo: reopen })) reopen(); }, close: () => closeDialog?.() }),
+      detailsRows(it, { onFace: async (f) => { const { nameDialog } = await import('./people.js'); if (await nameDialog({ face: f, onUndo: reopen })) reopen(); }, close: () => closeDialog?.(),
+        // the + after the people: the photo opens, ready for the box around the face
+        onAddFace: !x.video && prefs().faces !== false && mode !== 'pick' ? () => { closeDialog?.(); view(grid.items.indexOf(x), true); } : null }),
       h('div.prow.wrap.iact', btn(t('all_details'), { size: 'sm', icon: 'list', onclick: () => allDetails(it) }), btn(t('show_in_drive'), { size: 'sm', icon: 'folder-open', href: driveUrl(it.folder ? '#/f/' + it.folder : '#/') }))];
   }
 
@@ -392,9 +396,9 @@ export async function library(root, mode, arg) {
 
   // ---------------------------------------------------------------- the viewer
   let facesDirty = false;
-  function view(i) {
+  function view(i, startAdd = false) {
     openViewer({
-      items: grid.items, index: i, person: mode === 'person' && person ? person.id : null,
+      items: grid.items, index: i, startAdd, person: mode === 'person' && person ? person.id : null,
       // names changed from the tags: the page is read again once the viewer is closed
       onclose: () => { if (facesDirty) { facesDirty = false; again(); } },
       more: async () => {
