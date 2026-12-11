@@ -176,7 +176,7 @@ return [
             ['Up to 10 addresses from any provider, Microsoft sign-in too', 'The inbox of every address together, drafts, sent, archive, spam and trash', 'Reply, reply all and forward, with attachments, a name and a signature for each address', 'Passwords encrypted on your devices, with a recovery code']],
     ],
     'savphotos' => [
-        'name' => 'SavPhotos', 'suite' => 'savoffice', 'cat' => 'work', 'level' => 3, 'account' => 'required', 'offline' => false, 'play' => '', 'invite' => true,
+        'name' => 'SavPhotos', 'suite' => 'savoffice', 'cat' => 'work', 'level' => 3, 'account' => 'required', 'offline' => false, 'play' => '',
         'url' => '/savphotos/', 'source' => 'savphotos', 'privacy' => 'privacy.html', 'langs' => $two, 'shots' => 2, 'tablet' => 2, 'desk' => 2,
         'it' => ['Le tue foto e i tuoi video, giorno per giorno.',
             'Le foto e i video di SavDrive in una galleria ordinata per giorno: il backup del telefono o del computer salta i doppioni e tiene la data di scatto, un visore a tutto schermo li mostra uno dopo l’altro, e gli album si condividono con un link. Riconosce i volti e le persone nel tuo browser, mostra i luoghi su una mappa, crea i ricordi e ha gli album del Vault, cifrati. Usa l’account e lo spazio di SavDrive. Fa parte di SavOffice.',

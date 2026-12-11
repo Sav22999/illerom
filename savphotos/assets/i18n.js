@@ -110,7 +110,7 @@ const T = {
   drive_wait: ['Your account of SavDrive is waiting', 'Il tuo account SavDrive è in attesa'],
   drive_wait_t: ['An administrator has not activated {email} in SavDrive yet. SavPhotos opens once it is.', 'Un amministratore non ha ancora attivato {email} in SavDrive. SavPhotos si apre quando lo sarà.'],
   wait_title: ['SavPhotos is not on for you yet', 'SavPhotos non è ancora attivo per te'],
-  wait_text: ['SavPhotos is being tried by a few people. An administrator can turn it on for {email}: you will get an email when it happens.', 'SavPhotos lo stanno provando poche persone. Un amministratore può attivarlo per {email}: riceverai un’email quando succede.'],
+  wait_text: ['An administrator has not turned SavPhotos on for {email}. When it is, you will get an email.', 'Un amministratore non ha attivato SavPhotos per {email}. Quando lo farà, riceverai un’email.'],
   wait_check: ['Check again', 'Controlla di nuovo'],
   wait_still: ['Not yet: try again later.', 'Non ancora: riprova più tardi.'],
 

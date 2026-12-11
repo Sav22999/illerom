@@ -1,6 +1,11 @@
 /** The version of SavPhotos (in the footer) and what changed in each one (the page #/changelog). Newest first. */
-export const VERSION = '1.2.1';
+export const VERSION = '1.2.2';
 export const CHANGES = [
+  {
+    v: '1.2.2', date: '2026-12-11', items: [
+      ['SavPhotos is open to everybody with a SavOffice account: no invitation needed any more', 'SavPhotos è aperto a tutti quelli che hanno un account di SavOffice: non serve più un invito'],
+    ],
+  },
   {
     v: '1.2.1', date: '2026-12-10', items: [
       ['People: with people chosen, “Remove the name” is also in the bar next to “Hide” (the people stay, without a name, with Undo); in the page of a person, “Not {name}” takes the tag away from the chosen photos', 'Persone: con delle persone scelte, «Togli il nome» è anche nella barra accanto a «Nascondi» (le persone restano, senza nome, con Annulla); nella pagina di una persona, «Non è {name}» toglie l’etichetta dalle foto scelte'],

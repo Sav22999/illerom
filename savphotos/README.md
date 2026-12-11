@@ -3,9 +3,9 @@
 The photos and videos of SavDrive, day by day: the backup of a phone or a computer, a viewer on the whole screen, albums
 and links to share them. Part of SavOffice, inside SavDrive. <https://www.illerom.eu/savphotos/>
 
-**Listed, for now limited:** SavPhotos is among the apps of SavOffice and on the portal, but only the master admins and
-the accounts turned on in its admin panel can use it (the pages say so, with the address to ask for it). See
-[Opening it to everybody](#opening-it-to-everybody) for the last steps.
+**Open to everybody, for now:** since 1.2.2 every account of SavOffice can use SavPhotos (`#/admin/settings` › **On
+for everybody**). An administrator can still turn it off for one account in `#/admin/users`. To limit it again, see
+[Limiting it again](#limiting-it-again).
 
 ## How it is made
 
@@ -122,16 +122,14 @@ SavPhotos has no accounts, files, space or database of its own: they are the one
   activated in SavDrive. An account that gets SavPhotos is told by email (when the email of SavDrive is set up).
 - **Space**: photos are files of SavDrive and count in the one space of SavOffice.
 
-## Opening it to everybody
+## Limiting it again
 
-1. In `#/admin/settings` choose **On for everybody** (or turn on the accounts one by one in `#/admin/users`).
-2. Add `['savphotos', 'SavPhotos', 'Foto e video', 'Photos and videos']` to both lists `APPS` of
-   `../assets/savoffice/savoffice.js` (the grid of the apps and ⌘J), in alphabetical order (after SavNotes).
-3. Add SavPhotos to the page of SavOffice (`../savoffice/index.php`: the lists of the apps, the short names, the files, the
-   hub) and to the portfolio (`../data/projects.php`, with `assets/projects/savphotos.png` and the screenshots).
-4. Remove `noindex`: the header and the `<meta name="robots">` of `index.php`, the `X-Robots-Tag` of `.htaccess`, the
-   `<meta name="robots">` of `privacy.html` and `terms.html`.
-5. In SavDrive, "Open in SavPhotos" for pictures can then be added to the menu of a file (not there while it is tried).
+1. In `#/admin/settings` choose off by default, then turn on the accounts one by one in `#/admin/users`.
+2. Set `'invite' => true` again on SavPhotos in `../data/projects.php`: the pages of SavOffice and the portal show "By
+   invitation" with the address to ask for it, and the Toolbox of SavOffice for the computer shows it from its next
+   version (`desktop/tools/catalog.php` copies it into `desktop/src/catalog.json`).
+
+Still to do now that it is open: in SavDrive, "Open in SavPhotos" for pictures in the menu of a file.
 
 ## Versions
 
