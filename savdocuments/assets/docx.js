@@ -327,6 +327,7 @@ export async function toDocx({title, settings: s, blocks, images}) {
                 return figure(n);
             case 'div':
                 if (n.matches('.pb')) return '<w:p><w:r><w:br w:type="page"/></w:r></w:p>';
+                if (n.matches('.vfill')) return '<w:p/>'; // Word has no space that grows: one empty line, its smallest size
                 if (n.matches('.toc')) return `<w:sdt><w:sdtPr><w:docPartObj><w:docPartGallery w:val="${n.dataset.k === 'f' ? 'Table of Figures' : 'Table of Contents'}"/></w:docPartObj></w:sdtPr><w:sdtContent><w:p><w:r><w:fldChar w:fldCharType="begin" w:dirty="true"/></w:r><w:r><w:instrText xml:space="preserve"> ${n.dataset.k === 'f' ? 'TOC \\h \\z \\t "Caption,1"' : `TOC \\o "1-${Math.min(4, +n.dataset.l || 3)}" \\h \\z \\u`} </w:instrText></w:r><w:r><w:fldChar w:fldCharType="separate"/></w:r><w:r><w:t>…</w:t></w:r><w:r><w:fldChar w:fldCharType="end"/></w:r></w:p></w:sdtContent></w:sdt>`;
                 if (n.matches('.callout')) {
                     const [bg, c] = CALL[n.dataset.k] || CALL.info;

@@ -601,7 +601,43 @@
     padding-top: .6em;
 }
 
-/* only while editing */
+/* a dynamic space: one line high at least; the pages make it taller (page.js), so that what follows it ends at the bottom of its page */
+.doc .vfill {
+    box-sizing: content-box; /* the room that moves it to the next page (data-push) comes on top of its height */
+    margin: 0;
+    min-height: 1.45em;
+    min-height: 1lh;
+    position: relative;
+}
+
+/* only while editing: drawn with the background (dashed lines at the top and bottom, light stripes), so that it measures the
+   same as in the print; only on its content, not on the room that moved it to the next page (data-push) */
+.editing .doc .vfill {
+    cursor: pointer;
+    background:
+        linear-gradient(90deg, #b9c4bd 50%, transparent 0) top left / 8px 1px repeat-x,
+        linear-gradient(90deg, #b9c4bd 50%, transparent 0) bottom left / 8px 1px repeat-x,
+        repeating-linear-gradient(-45deg, transparent 0 6px, rgb(120 140 130 / .07) 6px 12px);
+    background-clip: content-box;
+    background-origin: content-box;
+}
+
+.editing .doc .vfill::before {
+    content: '↕ ' attr(data-label);
+    position: absolute;
+    inset: 0;
+    display: grid;
+    place-items: center;
+    font: 500 11px/1 Inter, sans-serif;
+    color: #7b8a82;
+    pointer-events: none;
+}
+
+.editing .doc .vfill[data-push]::before {
+    top: auto;
+    height: 2em;
+}
+
 .editing .doc .pb {
     min-height: 0;
     overflow: visible;

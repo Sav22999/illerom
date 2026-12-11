@@ -226,6 +226,7 @@ const T = {
     i_table: ['Table', 'Tabella'],
     i_hr: ['Divider', 'Linea'],
     i_pb: ['Page break', 'Interruzione di pagina'],
+    i_vfill: ['Dynamic space', 'Spazio dinamico'],
     i_toc: ['Table of contents', 'Sommario'],
     i_note: ['Footnote', 'Nota'],
     i_link: ['Link', 'Link'],

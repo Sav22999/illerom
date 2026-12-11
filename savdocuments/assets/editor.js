@@ -11,7 +11,7 @@ import {mathml} from './math.js';
 import {fontStack} from './settings.js';
 
 // table[data-ss]: cells of a spreadsheet linked to it, an object as a figure is (not written in: «Detach» makes it a table)
-const VOID = 'hr,.pb,.toc,figure,table[data-ss]';
+const VOID = 'hr,.pb,.vfill,.toc,figure,table[data-ss]';
 const CAP = {it: 'Figura', en: 'Figure', fr: 'Figure', de: 'Abbildung', es: 'Figura', pt: 'Figura', nl: 'Figuur', pl: 'Rysunek', ro: 'Figura'};
 const isText = (b) => b && b.matches('p,h1,h2,h3,h4,blockquote,pre');
 const isList = (b) => b && b.matches('ul,ol');
@@ -183,7 +183,7 @@ export class Editor {
         this.quiet(() => {
             const ed = this.ed;
             for (const n of [...ed.childNodes]) {
-                if (n.nodeType === 1 && TOP.has(n.localName) && !(n.localName === 'div' && !n.className.match(/callout|toc|pb|beside/))) continue;
+                if (n.nodeType === 1 && TOP.has(n.localName) && !(n.localName === 'div' && !n.className.match(/callout|toc|pb|vfill|beside/))) continue;
                 if (n.nodeType === 3 && !n.nodeValue.trim()) {
                     n.remove();
                     continue;
@@ -448,8 +448,9 @@ export class Editor {
             if (num) c.dataset.num = num; else c.removeAttribute('data-num');
             if (c.textContent.trim()) figs.push([this.topOf(c).id, (num ? num + ' ' : '') + c.textContent]);
         }
-        for (const n of ed.querySelectorAll(':scope > hr, :scope > .pb, :scope > .toc')) if (edit) n.contentEditable = 'false';
+        for (const n of ed.querySelectorAll(':scope > hr, :scope > .pb, :scope > .vfill, :scope > .toc')) if (edit) n.contentEditable = 'false';
         for (const n of ed.querySelectorAll('.pb')) n.dataset.label = L.pageBreak;
+        for (const n of ed.querySelectorAll('.vfill')) n.dataset.label = L.fill;
         for (const t of ed.querySelectorAll('table')) this.dressTable(t);
         let n = [0, 0, 0, 0];
         const heads = [...ed.children].filter((x) => /^h[1-4]$/.test(x.localName));
@@ -1148,6 +1149,11 @@ export class Editor {
         this.insertBlocks([el('<div class="pb"></div>')]);
     }
 
+    /** A dynamic space: at least one line, it grows so that what follows it ends at the bottom of the page. */
+    insertFill() {
+        this.insertBlocks([el('<div class="vfill"></div>')]);
+    }
+
     /** kind: '' headings (levels 1 to 3), 'f' figures */
     insertToc(kind = '', levels = 3) {
         this.insertBlocks([el(`<div class="toc"${kind ? ` data-k="${kind}"` : ''}${!kind && levels !== 3 ? ` data-l="${levels}"` : ''}></div>`)]);
@@ -1621,7 +1627,7 @@ export class Editor {
                 this.opt.onMath?.(eq);
                 return;
             }
-            const v = e.target.closest('img,hr,.pb,.toc,[data-ui=obj],[data-ui=lnk],table[data-ss]');
+            const v = e.target.closest('img,hr,.pb,.vfill,.toc,[data-ui=obj],[data-ui=lnk],table[data-ss]');
             if (v && ed.contains(v)) this.select(v.closest('figure') || v);
             else if (this.sel && !this.sel.contains(e.target)) this.select(null);
         });
@@ -2149,7 +2155,7 @@ export class Editor {
                     }
                 } else if (b && isText(b)) {
                     const n = down ? b.nextElementSibling : b.previousElementSibling, r = this.range();
-                    if (n && n.matches('hr,.pb,.toc,figure') && (down ? atEnd(b, r) : atStart(b, r))) {
+                    if (n && n.matches('hr,.pb,.vfill,.toc,figure') && (down ? atEnd(b, r) : atStart(b, r))) {
                         e.preventDefault();
                         this.select(n);
                     }
@@ -2179,6 +2185,7 @@ export class Editor {
             r: 'right',
             j: 'justify'
         }[k]));
+        else if (e.key === 'Enter' && e.shiftKey) go(() => this.insertFill());
         else if (e.key === 'Enter') go(() => this.insertBreak());
         else if (k === ']' || k === '[') go(() => this.indent(k === ']' ? 1 : -1));
     }
@@ -2502,7 +2509,7 @@ export class Editor {
         if (!q) return out;
         const needle = matchCase ? q : q.toLowerCase();
         for (const b of block ? [block] : this.ed.children) {
-            if (b.matches('.toc,.pb,hr')) continue;
+            if (b.matches('.toc,.pb,.vfill,hr')) continue;
             const w = document.createTreeWalker(b, NodeFilter.SHOW_TEXT), nodes = [];
             let s = '';
             for (let n = w.nextNode(); n; n = w.nextNode()) {
@@ -2545,7 +2552,7 @@ export class Editor {
 
     counts() {
         let t = '';
-        for (const b of this.ed.children) if (!b.matches('.toc,.pb')) t += b.innerText + '\n';
+        for (const b of this.ed.children) if (!b.matches('.toc,.pb,.vfill')) t += b.innerText + '\n';
         return {
             words: (t.match(/[\p{L}\p{N}][\p{L}\p{N}\p{M}’'-]*/gu) || []).length,
             chars: t.replace(/\n/g, '').length

@@ -80,7 +80,7 @@ export async function openWriter(root, pid, opt = {}) {
   const menuB = drop(h('sav-button', { icon: 'ellipsis-vertical', appearance: 'ghost', variant: 'neutral', square: true, label: t('more') }), () => moreItems(), { placement: 'bottom-end', label: data.doc.title });
   // the pieces of the bars that each person may show or not, and in what order (⋮ → Customise the bars, kept with the account)
   const homeA = h('a.ehome', { href: '#/', title: t('home'), 'aria-label': t('home') }, h('img', { src: 'icons/favicon.svg', width: 30, height: 30, alt: '' })), etitle = h('div.etitle', title, status), accountEl = S.user ? userMenu() : h('span.umenu', h('savoffice-apps', { current: 'savdocuments' }), mobile() ? null : btn(t('sign_in'), { appearance: 'outline', variant: 'neutral', href: '#/signin' })); // on the right, always: ⋮, the apps of SavOffice, the account
-  const T2 = { undo: editable ? undoB : null, redo: editable ? redoB : null, people, share: shareB, download: mobile() || lim.noDownload ? null : downB, palette: mobile() ? null : iconBtn('command', t('palette_l'), () => W.palette.show(), { kbd: 'Mod+J', size: 'md' }) };
+  const T2 = { undo: editable ? undoB : null, redo: editable ? redoB : null, people, share: shareB, download: mobile() || lim.noDownload ? null : downB, palette: mobile() ? null : ((b) => { b.dataset.soPalette = ''; return b; })(iconBtn('command', t('palette_l'), () => W.palette.show(), { kbd: 'Mod+J', size: 'md' })) /* data-so-palette: the ⌘ next to the apps of SavOffice stays hidden */ };
   const top = h('header.etop');
   const note = editable ? null : h('sav-alert.robar', { variant: data.doc.review ? 'warning' : 'neutral', noicon: true }, data.doc.review ? t('a_review_bar') : data.doc.role === 'commenter' ? t('can_comment') : t('read_only'));
   const SB = { side: iconBtn('list-tree', t('outline'), () => toggleLeft(), { place: 'top' }), pages: pageB, words: wordB, ovr: editable ? ovrB : null, focus: editable ? iconBtn('maximize', t('focus'), () => focusMode(), { place: 'top' }) : null, fit: iconBtn('fullscreen', t('fit'), () => setZoom('fit'), { place: 'top' }), zoom: zoomEl };
@@ -112,7 +112,7 @@ export async function openWriter(root, pid, opt = {}) {
 
   ed = W.ed = new Editor(paper, {
     editable, spellcheck: P.spellcheck !== false,
-    labels: { hint: t('hint'), pageBreak: t('page_break'), caption: t('caption'), emptyToc: t('empty_toc'), emptyFigs: t('empty_figs'), text: t('doc_text'), formula: t('i_math') },
+    labels: { hint: t('hint'), pageBreak: t('page_break'), fill: t('i_vfill'), caption: t('caption'), emptyToc: t('empty_toc'), emptyFigs: t('empty_figs'), text: t('doc_text'), formula: t('i_math') },
     imageUrl: (id) => store.imageUrl(id), zoom: () => W.zoom, autoformat: () => prefs().autoformat !== false,
     onChange: (ops) => changed(ops), onSelect: (st) => selection(st), onLayout: () => afterLayout(), onDress: () => dressFluid(), onSlash: (s) => slash(s), onBlock: (id) => { if (W.sync) W.sync.block = id; },
     onImageFiles: (f) => W.addFiles(f), onResize: (f) => document.querySelectorAll('sav-range.figw').forEach((r) => { if (r._fig === f) r.value = +f.dataset.w || 100; }), onPasteImage: (src) => pasteImage(src), onNote: (fn) => noteDialog(W, fn), onMath: (m) => mathDialog(W, m), onKey: (e) => keys(e), onOverwrite: (on) => paintOvr(on),
@@ -242,6 +242,7 @@ export async function openWriter(root, pid, opt = {}) {
     if (k === 'cols') return void ed.insertColumns(+a);
     if (k === 'hr') return void ed.insertHr(a);
     if (k === 'pb') return void ed.insertBreak();
+    if (k === 'vfill') return void ed.insertFill();
     if (k === 'bands') return void W.bands();
     if (k === 'toc') return void ed.insertToc();
     if (k === 'tocf') return void ed.insertToc('f');
@@ -385,7 +386,7 @@ export async function openWriter(root, pid, opt = {}) {
   }
   const chartItems = () => CHARTS.map((c) => [CHART_ICONS[c], t('ct_' + c), () => W.insert('chart:' + c)]), flowItems = () => FLOWS.map((c) => [FLOW_ICONS[c], t('fl_' + c), () => W.insert('flow:' + c)]);
   const shapeItems = () => [['square', t('sh_rect'), 'rect'], ['rectangle-horizontal', t('sh_round'), 'round'], ['circle', t('sh_ellipse'), 'ellipse'], ['triangle', t('sh_triangle'), 'triangle'], ['star', t('sh_star'), 'star'], ['arrow-right', t('sh_arrow'), 'arrow'], ['message-square', t('sh_speech'), 'speech'], ['minus', t('sh_line'), 'line'], ['move-right', t('sh_line-end'), 'line-end']].map(([i, l, s]) => [i, l, () => W.insert('shape:' + s)]);
-  const listOf = () => [['image', t('i_image'), 'image'], ['images', t('img_free'), 'search'], ['table', t('i_table'), 'table'], ['columns-2', t('i_cols2'), 'cols:2'], ['sigma', t('i_math'), 'math'], ['list-tree', t('i_toc'), 'toc'], ['captions', t('i_tocf'), 'tocf'], ['footprints', t('i_note'), 'note'], ['link', t('i_link'), 'link'], ['minus', t('hr_thin'), 'hr:'], ['separator-horizontal', t('i_pb'), 'pb'], ['panel-top', t('o_bands'), 'bands'], ['info', t('s_callout'), 'callout:info'], ['quote', t('s_blockquote'), 'quote'], ['square-code', t('s_pre'), 'code'], ['calendar', t('i_date'), 'date'], ['qr-code', t('i_qr'), 'qr'], ['signature', t('i_sign'), 'sign'], ['pen-line', t('i_drawing'), 'drawing'], ['table-2', t('i_sheet'), 'sheet'], ['workflow', t('i_diagram'), 'diagram'], ['omega', t('i_chars'), 'chars']];
+  const listOf = () => [['image', t('i_image'), 'image'], ['images', t('img_free'), 'search'], ['table', t('i_table'), 'table'], ['columns-2', t('i_cols2'), 'cols:2'], ['sigma', t('i_math'), 'math'], ['list-tree', t('i_toc'), 'toc'], ['captions', t('i_tocf'), 'tocf'], ['footprints', t('i_note'), 'note'], ['link', t('i_link'), 'link'], ['minus', t('hr_thin'), 'hr:'], ['page-break', t('i_pb'), 'pb'], ['chevrons-up-down', t('i_vfill'), 'vfill'], ['panel-top', t('o_bands'), 'bands'], ['info', t('s_callout'), 'callout:info'], ['quote', t('s_blockquote'), 'quote'], ['square-code', t('s_pre'), 'code'], ['calendar', t('i_date'), 'date'], ['qr-code', t('i_qr'), 'qr'], ['signature', t('i_sign'), 'sign'], ['pen-line', t('i_drawing'), 'drawing'], ['table-2', t('i_sheet'), 'sheet'], ['workflow', t('i_diagram'), 'diagram'], ['omega', t('i_chars'), 'chars']];
 
   // ------------------------------------------------------------------ toolbars
 
@@ -404,7 +405,8 @@ export async function openWriter(root, pid, opt = {}) {
     cols: ['columns-2', 'i_cols2', () => addTool('columns-2', t('i_cols2'), 'cols:2')],
     note: ['footprints', 'i_note', () => addTool('footprints', t('i_note'), 'note')],
     link: ['link', 'i_link', () => addTool('link', t('i_link'), 'link')],
-    pb: ['separator-horizontal', 'i_pb', () => addTool('separator-horizontal', t('i_pb'), 'pb')],
+    pb: ['page-break', 'i_pb', () => addTool('page-break', t('i_pb'), 'pb')],
+    vfill: ['chevrons-up-down', 'i_vfill', () => addTool('chevrons-up-down', t('i_vfill'), 'vfill')],
     bands: ['panel-top', 'o_bands', () => addTool('panel-top', t('o_bands'), 'bands')],
     callout: ['info', 's_callout', () => addTool('info', t('s_callout'), 'callout:info')],
     icon: ['smile', 'icon', () => addTool('smile', t('icon'), 'icon')],
@@ -417,7 +419,7 @@ export async function openWriter(root, pid, opt = {}) {
   const TOOLS_DEF = ['image', 'table', 'chart', 'shape', 'diagram', 'math', 'toc'];
   function drawTools() {
     const list = barList('insert', TOOLS_DEF, Object.keys(TOOLS).map((k) => [k]), prefs().tools), on = list.filter((k) => TOOLS[k]), shown = new Set(on);
-    const rest = listOf().filter(([, , w]) => !Object.keys(TOOLS).some((k) => shown.has(k) && TOOLS[k][2] && w === { image: 'image', table: 'table', math: 'math', toc: 'toc', cols: 'cols:2', note: 'note', link: 'link', pb: 'pb', bands: 'bands', callout: 'callout:info', qr: 'qr', sign: 'sign', drawing: 'drawing', sheet: 'sheet', chars: 'chars' }[k]));
+    const rest = listOf().filter(([, , w]) => !Object.keys(TOOLS).some((k) => shown.has(k) && TOOLS[k][2] && w === { image: 'image', table: 'table', math: 'math', toc: 'toc', cols: 'cols:2', note: 'note', link: 'link', pb: 'pb', vfill: 'vfill', bands: 'bands', callout: 'callout:info', qr: 'qr', sign: 'sign', drawing: 'drawing', sheet: 'sheet', chars: 'chars' }[k]));
     put(ins, h('span.inst', t('insert')), list.map((k) => (TOOLS[k] ? TOOLS[k][2]() : barEl(k, {}))), dropTool('plus', t('more'), () => rest.map(([i, l, w]) => [i, l, () => W.insert(w)]))); // customising the bar: in the ⋮ menu
   }
   /** Customising the bars (⋮ → Customise the bars): the window shared by the apps of SavOffice, a tab for each bar. */
@@ -539,10 +541,10 @@ export async function openWriter(root, pid, opt = {}) {
   }
   if (editable) ed.ed.addEventListener('contextmenu', (e) => {
     const lt = e.target.closest('table[data-ss]'), cell = lt ? null : e.target.closest('td,th'), fig = e.target.closest('figure'), mark = lt ? '' : document.getSelection().toString();
-    if (!cell && !fig && !mark && !lt && !e.target.closest('hr,.toc,.pb')) return; // the menu of the browser has the spelling
+    if (!cell && !fig && !mark && !lt && !e.target.closest('hr,.toc,.pb,.vfill')) return; // the menu of the browser has the spelling
     if (mark && !cell && !fig && e.shiftKey) return;
     e.preventDefault();
-    const v = e.target.closest('figure,hr,.toc,.pb,table[data-ss]');
+    const v = e.target.closest('figure,hr,.toc,.pb,.vfill,table[data-ss]');
     if (v) ed.select(v);
     W.lastCaret = ed.caret() || W.lastCaret;
     // what is selected now, for when an item is chosen: by then the text may have lost it (on phones and tablets the menu is a
@@ -560,13 +562,13 @@ export async function openWriter(root, pid, opt = {}) {
     ed.select(null);
     ed.ed.focus({ preventScroll: true });
     const last = ed.ed.lastElementChild, r = last.getBoundingClientRect(), box = ed.ed.getBoundingClientRect();
-    if (e.clientY > r.bottom) { if (last.matches('table,figure,hr,.pb,.toc,.beside,.callout,pre')) { const p = document.createElement('p'); p.append(document.createElement('br')); ed.ed.append(p); ed.collapse(p); ed.scan(); } else ed.collapse(last, true); return; }
+    if (e.clientY > r.bottom) { if (last.matches('table,figure,hr,.pb,.vfill,.toc,.beside,.callout,pre')) { const p = document.createElement('p'); p.append(document.createElement('br')); ed.ed.append(p); ed.collapse(p); ed.scan(); } else ed.collapse(last, true); return; }
     // the empty space after a page break is not a place to write: the caret goes to the end of the text before it, as in Word
-    const pb = [...ed.ed.querySelectorAll(':scope > .pb')].find((b) => { const q = b.getBoundingClientRect(); return e.clientY >= q.top - 2 && e.clientY <= q.bottom; });
-    if (pb) { const prev = pb.previousElementSibling, next = pb.nextElementSibling; if (prev && !prev.matches('hr,.pb,.toc,figure')) ed.collapse(prev, true); else if (next) ed.collapse(next); return; }
+    const pb = [...ed.ed.querySelectorAll(':scope > .pb, :scope > .vfill')].find((b) => { const q = b.getBoundingClientRect(); return e.clientY >= q.top - 2 && e.clientY <= q.bottom; });
+    if (pb) { const prev = pb.previousElementSibling, next = pb.nextElementSibling; if (prev && !prev.matches('hr,.pb,.vfill,.toc,figure')) ed.collapse(prev, true); else if (next) ed.collapse(next); return; }
     const x = Math.max(box.left + 2, Math.min(box.right - 2, e.clientX)), c = document.caretPositionFromPoint?.(x, e.clientY), k = c ? [c.offsetNode, c.offset] : ((q) => q && [q.startContainer, q.startOffset])(document.caretRangeFromPoint?.(x, e.clientY));
     // never between two blocks: inside the nearest one
-    if (k && k[0] === ed.ed) { const b = ed.ed.children[Math.min(k[1], ed.ed.children.length - 1)]; if (b && !b.matches('hr,.pb,.toc,figure')) ed.collapse(b, k[1] >= ed.ed.children.length); return; }
+    if (k && k[0] === ed.ed) { const b = ed.ed.children[Math.min(k[1], ed.ed.children.length - 1)]; if (b && !b.matches('hr,.pb,.vfill,.toc,figure')) ed.collapse(b, k[1] >= ed.ed.children.length); return; }
     if (k && ed.ed.contains(k[0])) getSelection().collapse(...k);
   });
 
@@ -619,10 +621,10 @@ export async function openWriter(root, pid, opt = {}) {
       W.bub.forEach((b) => b.on(st[b.k]));
       objectBar(st);
       rulers?.draw();
-      const key = st.sel ? 's' + [...ed.ed.querySelectorAll('figure,hr,.toc,.pb,table[data-ss]')].indexOf(st.sel) + (linked(st.sel) ? 'L' : '') : st.cell ? 't' : 'p' + (st.block?.id || '') + st.type;
+      const key = st.sel ? 's' + [...ed.ed.querySelectorAll('figure,hr,.toc,.pb,.vfill,table[data-ss]')].indexOf(st.sel) + (linked(st.sel) ? 'L' : '') : st.cell ? 't' : 'p' + (st.block?.id || '') + st.type;
       // as in SavPresentations: choosing an object (picture, chart, table, line…) opens its Format panel; leaving it goes back to the panel that was open
       if (key !== lastKey) {
-        const obj = (key[0] === 's' && !st.sel.matches('.pb')) || key[0] === 't', was = lastKey[0] === 's' || lastKey[0] === 't';
+        const obj = (key[0] === 's' && !st.sel.matches('.pb,.vfill')) || key[0] === 't', was = lastKey[0] === 's' || lastKey[0] === 't';
         lastKey = key;
         if (obj && !mobile() && !['comments', 'notes', 'history', 'find'].includes(W.tab)) { if (W.tab !== 'format') { W.backTab = W.tab; setTab('format', true); } else if (!panel.contains(document.activeElement)) drawPanel(); }
         else if (!obj && was && W.tab === 'format' && W.backTab !== undefined) { const k = W.backTab; W.backTab = undefined; if (k) setTab(k, true); else setTab('format'); }
@@ -649,7 +651,7 @@ export async function openWriter(root, pid, opt = {}) {
     bar.style.left = Math.max(box.left + 4, Math.min(box.right - w - 4, r.left + r.width / 2 - w / 2)) + 'px';
   }
   function objectBar(st) {
-    const key = st.sel ? 's' + [...ed.ed.querySelectorAll('figure,hr,.toc,.pb,table[data-ss]')].indexOf(st.sel) + (linked(st.sel) ? 'L' : '') + (st.sel.dataset.a || '') + (st.sel.parentNode.dataset?.k || '') : st.cell ? 't' + (st.cell.closest('table')?.dataset.ss || '') + Math.min(2, ed.cells().length) + st.cell.colSpan + st.cell.rowSpan : '';
+    const key = st.sel ? 's' + [...ed.ed.querySelectorAll('figure,hr,.toc,.pb,.vfill,table[data-ss]')].indexOf(st.sel) + (linked(st.sel) ? 'L' : '') + (st.sel.dataset.a || '') + (st.sel.parentNode.dataset?.k || '') : st.cell ? 't' + (st.cell.closest('table')?.dataset.ss || '') + Math.min(2, ed.cells().length) + st.cell.colSpan + st.cell.rowSpan : '';
     if (key === W.objKey) return;
     W.objKey = key;
     const I = (ic, l, fn, o) => iconBtn(ic, l, fn, { place: 'top', ...o }), T = (k, ic) => I(ic, t('t_' + k), () => act(() => ed.table(k)));
@@ -871,14 +873,14 @@ export async function openWriter(root, pid, opt = {}) {
   }
   function countsDialog() {
     W.counts = ed.counts();
-    const c = W.counts, text = [...ed.ed.children].filter((b) => !b.matches('.toc,.pb')).map((b) => b.innerText).join('\n'), sent = Math.max(1, (text.match(/[.!?…]+(\s|$)/g) || []).length), letters = (text.match(/\p{L}/gu) || []).length;
+    const c = W.counts, text = [...ed.ed.children].filter((b) => !b.matches('.toc,.pb,.vfill')).map((b) => b.innerText).join('\n'), sent = Math.max(1, (text.match(/[.!?…]+(\s|$)/g) || []).length), letters = (text.match(/\p{L}/gu) || []).length;
     const it = ed.settings.lang === 'it', score = !c.words ? null : it ? Math.round(89 + (300 * sent - 10 * letters) / c.words) : ed.settings.lang === 'en' ? Math.round(206.835 - 1.015 * (c.words / sent) - 84.6 * ((text.match(/[aeiouy]+/gi) || []).length / c.words)) : null, clamp = score === null ? null : Math.max(0, Math.min(100, score));
     const sel = getSelection().toString().trim(), goal = num(t('goal'), +localStorage.getItem('savdocuments-goal-' + pid) || '', (v) => { if (v) localStorage.setItem('savdocuments-goal-' + pid, v); else localStorage.removeItem('savdocuments-goal-' + pid); W.countsDirty = true; ed.later(); }, { min: 0, max: 1e6, step: 100, empty: true, size: 'md' });
     const stat = (v, l) => h('sav-stat', { label: l, value: typeof v === 'number' ? v.toLocaleString(getLang()) : v });
     dialog({ title: t('counts'), width: '34rem', body: h('div.form', h('div.stats', stat(c.words, t('words_l')), stat(c.chars, t('characters_l')), stat(W.fluid ? '–' : ed.pager.pages, t('pages_l')), stat(ed.ed.querySelectorAll('p,li').length, t('paragraphs_l')), stat(sent, t('sentences_l')), stat(`${Math.max(1, Math.round(c.words / 220))}'`, t('reading_l'))), sel ? h('p.muted', t('sel_counts', { n: (sel.match(/[\p{L}\p{N}][\p{L}\p{N}’'-]*/gu) || []).length, m: sel.length })) : null, clamp === null ? null : h('div', h('span.flabel', `${t('readability')}: ${clamp}/100 · ${t(clamp > 79 ? 'rd_easy' : clamp > 59 ? 'rd_mid' : clamp > 39 ? 'rd_hard' : 'rd_very')}`), h('sav-progress-bar', { value: clamp, max: 100 })), goal), actions: [{ label: t('done'), primary: true }] });
   }
   function shortcuts() {
-    const L = [[t('bold'), 'Mod+B'], [t('italic'), 'Mod+I'], [t('underline'), 'Mod+U'], [t('strike'), 'Mod+Shift+X'], [t('code'), 'Mod+E'], [t('link'), 'Mod+K'], [t('clear'), 'Mod+\\'], [t('s_h1') + '…4', 'Mod+Alt+1…4'], [t('s_p'), 'Mod+Alt+0'], [t('s_ol'), 'Mod+Shift+7'], [t('s_ul'), 'Mod+Shift+8'], [t('s_check'), 'Mod+Shift+9'], [t('left') + ' / ' + t('center') + ' / ' + t('right') + ' / ' + t('justify'), 'Mod+Shift+L E R J'], [t('indent'), 'Mod+]'], [t('copy_format'), 'Mod+Alt+C'], [t('paste_format'), 'Mod+Alt+V'], [t('paste_plain'), 'Mod+Shift+V'], [t('page_break'), 'Mod+Enter'], [t('c_add'), 'Mod+Alt+M'], [t('find'), 'Mod+F'], [t('palette_l'), 'Mod+J'], [t('insert'), '/'], [t('undo'), 'Mod+Z'], [t('redo'), 'Mod+Shift+Z'], [t('print'), 'Mod+P'], [t('tab_out'), 'Esc, Tab']];
+    const L = [[t('bold'), 'Mod+B'], [t('italic'), 'Mod+I'], [t('underline'), 'Mod+U'], [t('strike'), 'Mod+Shift+X'], [t('code'), 'Mod+E'], [t('link'), 'Mod+K'], [t('clear'), 'Mod+\\'], [t('s_h1') + '…4', 'Mod+Alt+1…4'], [t('s_p'), 'Mod+Alt+0'], [t('s_ol'), 'Mod+Shift+7'], [t('s_ul'), 'Mod+Shift+8'], [t('s_check'), 'Mod+Shift+9'], [t('left') + ' / ' + t('center') + ' / ' + t('right') + ' / ' + t('justify'), 'Mod+Shift+L E R J'], [t('indent'), 'Mod+]'], [t('copy_format'), 'Mod+Alt+C'], [t('paste_format'), 'Mod+Alt+V'], [t('paste_plain'), 'Mod+Shift+V'], [t('page_break'), 'Mod+Enter'], [t('i_vfill'), 'Mod+Shift+Enter'], [t('c_add'), 'Mod+Alt+M'], [t('find'), 'Mod+F'], [t('palette_l'), 'Mod+J'], [t('insert'), '/'], [t('undo'), 'Mod+Z'], [t('redo'), 'Mod+Shift+Z'], [t('print'), 'Mod+P'], [t('tab_out'), 'Esc, Tab']];
     dialog({ title: t('shortcuts'), width: '34rem', body: h('div.keys', L.map(([l, k]) => [h('span', l), h('kbd', K(k))])) });
   }
   /** SavBooks, next door, makes a new book from this document (it reads it with the same sign-in): the document does not change. */

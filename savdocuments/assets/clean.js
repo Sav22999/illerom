@@ -20,7 +20,7 @@ const RENAME = {
     tfoot: 'tbody'
 };
 const DROP = set('script style iframe object embed svg math template noscript link meta form input button textarea select video audio head title');
-const CLASSES = set('title subtitle lead small drop eq callout toc pb beside check fn plain striped bare headcol math thick dash dots dbl short orn');
+const CLASSES = set('title subtitle lead small drop eq callout toc pb vfill beside check fn plain striped bare headcol math thick dash dots dbl short orn');
 const COLOR = /^(#[0-9a-f]{3,8}|rgba?\([0-9., %]+\))$/i;
 const STYLE = {
     'text-align': /^(left|center|right|justify|start|end)$/,
@@ -126,7 +126,7 @@ export function cleanNode(n, depth = 0) {
             if (!cls.length) return depth === 0 ? `<p>${inner}</p>` : inner;
             if (/^(info|tip|warn|note|l|r|f|t)$/.test(n.dataset.k || '')) add('data-k', n.dataset.k);
             if (cls.includes('toc') && /^[1-3]$/.test(n.dataset.l || '')) add('data-l', n.dataset.l);
-            if (cls.includes('toc') || cls.includes('pb')) return `<div${at}></div>`;
+            if (cls.includes('toc') || cls.includes('pb') || cls.includes('vfill')) return `<div${at}></div>`;
             break;
         case 'li':
             if (n.dataset.c === '1') add('data-c', '1');

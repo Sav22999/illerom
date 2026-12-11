@@ -24,7 +24,7 @@ function clean_link($x): ?array
 const TOP_TAGS = ['p', 'h1', 'h2', 'h3', 'h4', 'ul', 'ol', 'blockquote', 'pre', 'div', 'hr', 'table', 'figure'];
 const RENAME = ['b' => 'strong', 'i' => 'em', 'strike' => 's', 'del' => 's', 'ins' => 'u', 'h5' => 'h4', 'h6' => 'h4', 'thead' => 'tbody', 'tfoot' => 'tbody'];
 const DROP = ['script', 'style', 'iframe', 'object', 'embed', 'svg', 'math', 'template', 'noscript', 'link', 'meta', 'form', 'input', 'button', 'textarea', 'select', 'video', 'audio', 'head', 'title'];
-const CLASSES = ['title', 'subtitle', 'lead', 'small', 'drop', 'eq', 'callout', 'toc', 'pb', 'beside', 'check', 'fn', 'plain', 'striped', 'bare', 'headcol', 'math', 'thick', 'dash', 'dots', 'dbl', 'short', 'orn'];
+const CLASSES = ['title', 'subtitle', 'lead', 'small', 'drop', 'eq', 'callout', 'toc', 'pb', 'vfill', 'beside', 'check', 'fn', 'plain', 'striped', 'bare', 'headcol', 'math', 'thick', 'dash', 'dots', 'dbl', 'short', 'orn'];
 const COLOR_RE = '/^(#[0-9a-f]{3,8}|rgba?\([0-9., %]+\))$/i';
 const STYLE_RE = [
     'text-align' => '/^(left|center|right|justify|start|end)$/',
@@ -140,7 +140,7 @@ function clean_node(DOMNode $n, int $depth = 0): string
             if (!$cls) return $depth === 0 ? "<p>$inner</p>" : $inner;
             if (preg_match('/^(info|tip|warn|note|l|r|f|t)$/', (string)$n->getAttribute('data-k'))) $add('data-k', $n->getAttribute('data-k'));
             if (in_array('toc', $cls, true) && preg_match('/^[1-3]$/', (string)$n->getAttribute('data-l'))) $add('data-l', $n->getAttribute('data-l'));
-            if (in_array('toc', $cls, true) || in_array('pb', $cls, true)) return "<div$at></div>";
+            if (in_array('toc', $cls, true) || in_array('pb', $cls, true) || in_array('vfill', $cls, true)) return "<div$at></div>";
             break;
         case 'li':
             if ($n->getAttribute('data-c') === '1') $add('data-c', '1');

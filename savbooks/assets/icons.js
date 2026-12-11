@@ -263,7 +263,9 @@ const ICONS = {
     "align-center": "<path d=\"M21 5H3\"/><path d=\"M17 12H7\"/><path d=\"M19 19H5\"/>",
     "align-right": "<path d=\"M21 5H3\"/><path d=\"M21 12H9\"/><path d=\"M21 19H7\"/>",
     "align-justify": "<path d=\"M3 5h18\"/><path d=\"M3 12h18\"/><path d=\"M3 19h18\"/>",
-    "overline": "<path d=\"M4 4h16\"/><path d=\"M6 9v5a6 6 0 0 0 12 0V9\"/>"
+    "overline": "<path d=\"M4 4h16\"/><path d=\"M6 9v5a6 6 0 0 0 12 0V9\"/>",
+    // drawn for SavDocuments and SavBooks in the style of Lucide: the end of a sheet, the cut, the top of the next sheet
+    "page-break": "<path d=\"M4 9V4a2 2 0 0 1 2-2h8a2.4 2.4 0 0 1 1.704.706l3.588 3.588A2.4 2.4 0 0 1 20 8v1\"/><path d=\"M14 2v5a1 1 0 0 0 1 1h5\"/><path d=\"M4 15v5a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-5\"/><path d=\"M2 12h2\"/><path d=\"M8 12h2\"/><path d=\"M14 12h2\"/><path d=\"M20 12h2\"/>"
 };
 
 export const svg = (name, size = 18) => `<svg class="ic" width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICONS[name] || ''}</svg>`;

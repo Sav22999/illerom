@@ -93,7 +93,7 @@ export function standalone({settings, blocks}, src) {
             .replace(/<figure([^>]*) data-o="([^"]*)"([^>]*)>/g, (m, p, o, q) => { const v = cleanObject(unesc(o)), w = (p + q).match(/data-w="(\d+)"/); return v ? `<figure${p}${q}><div style="width:${w ? w[1] : 100}%;margin:auto">${drawObject(v, look).replace(/ width="[\d.]+" height="[\d.]+"/, '')}</div>` : m; })
             .replace(/<span class="math" data-m="([^"]*)"><\/span>/g, (m, t) => mathml(unesc(t), /class="eq"/.test(b.h)).replace('<math', '<math xmlns="http://www.w3.org/1998/Math/MathML"'))
             .replace(/<sup class="fn" data-n="([^"]*)"><\/sup>/g, (m, t) => { notes.push(t); return `<sup><a href="#nota${notes.length}" id="rif${notes.length}">${notes.length}</a></sup>`; })
-            .replace(/<figcaption><br><\/figcaption>/g, '').replace(/<div class="pb"><\/div>/g, '');
+            .replace(/<figcaption><br><\/figcaption>/g, '').replace(/<div class="pb"><\/div>/g, '').replace(/<div class="vfill"><\/div>/g, '<p><br></p>');
         const m = h.match(/^<h([1-4])/);
         if (m) {
             const l = +m[1] - 1;

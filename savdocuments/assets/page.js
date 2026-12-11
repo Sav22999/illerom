@@ -134,6 +134,7 @@ export class Pager {
             this.pageNotes = [];
             floats(gaps, 0, g);
             for (const b of blocks) if (b.classList.contains('pb')) b.style.height = '1.6em';
+            for (const b of blocks) if (b.classList.contains('vfill')) b.style.height = '';
             this.pages = 1;
             this.flow.style.height = 'auto';
             this.drawSheets({...s, header: {}, footer: {}, mark: '', border: ''}, title);
@@ -159,9 +160,8 @@ export class Pager {
         };
         const pageOf = (y) => Math.floor(y / g.pitch);
         const room = (y) => g.mt + g.hc - (noteH[pageOf(y)] || 0) - (y - pageOf(y) * g.pitch); // space left on the page under y
-        const pass = () => {
-            unpush();
-            settle();
+        const fills = blocks.filter((b) => b.classList.contains('vfill'));
+        const breaks = () => {
             let moved = false;
             for (const b of blocks) {
                 if (!b.classList.contains('pb')) continue;
@@ -172,6 +172,70 @@ export class Pager {
                     settle();
                 }
             }
+            return moved;
+        };
+        // the dynamic spaces: one line high at least, they grow so that what follows them (up to the next page break or the
+        // end) ends at the bottom of their page. Several on the same page share the room, as "space between"; when what
+        // follows does not fit on the page anyway, they stay one line high
+        const grow = () => {
+            // one stretch at a time, measured again each time: a space that grows moves everything after it
+            let moved = false;
+            for (let k = 0; k <= fills.length; k++) {
+                // a space that begins in a margin or between two sheets (right after a page break, say) has no line to be pushed
+                // by the floats: it is moved to the top of the next writing area, as an empty line is, so that it grows from there
+                // (asked again each time for the ones that have not grown yet: they grow from the top down, so what is above them
+                // is settled, but a page break before one may have changed its height meanwhile)
+                let pushed = false;
+                for (const f of fills) {
+                    if (f.style.height) continue;
+                    const top = this.y(f.getBoundingClientRect()), p = pageOf(top), off = top - p * g.pitch;
+                    const to = off < g.mt - 0.5 ? p * g.pitch + g.mt : room(top) < 2 ? (p + 1) * g.pitch + g.mt : null;
+                    const now = f.hasAttribute('data-push') ? parseFloat(f.style.paddingTop) || 0 : null;
+                    if (to === null) {
+                        if (now === null) continue;
+                        f.removeAttribute('data-push');
+                        f.style.removeProperty('padding-top');
+                    } else {
+                        if (now !== null && Math.abs(now - (to - top)) < 0.5) continue;
+                        f.dataset.push = '';
+                        f.style.setProperty('padding-top', Math.max(0, to - top) + 'px');
+                    }
+                    pushed = moved = true;
+                }
+                if (pushed) settle();
+                let gr = null, todo = null;
+                const groups = [];
+                for (const b of blocks) {
+                    if (b.classList.contains('pb')) { gr = null; continue; }
+                    if (b.classList.contains('vfill')) {
+                        const p = pageOf(this.y(b.getBoundingClientRect()) + (parseFloat(b.style.paddingTop) || 0));
+                        if (!gr || gr.page !== p) groups.push((gr = { page: p, fills: [], end: b }));
+                        gr.fills.push(b);
+                        gr.end = b;
+                    } else if (gr) gr.end = b;
+                }
+                for (const x of groups) {
+                    const bottom = this.y(x.end.getBoundingClientRect(), 'bottom');
+                    if (pageOf(bottom - 0.5) !== x.page) continue;
+                    const free = room(bottom) - 1; // a pixel to spare, so that rounding never sends the last line to the next page
+                    if (free >= 1) { todo = { ...x, free }; break; }
+                }
+                if (!todo) break;
+                // (its height without what moved it to its page: content-box, doc.css)
+                for (const f of todo.fills) f.style.height = parseFloat(getComputedStyle(f).height) + todo.free / todo.fills.length + 'px';
+                moved = true;
+                settle();
+                breaks();
+            }
+            return moved;
+        };
+        const pass = () => {
+            unpush();
+            for (const f of fills) f.style.height = '';
+            settle();
+            let moved = breaks();
+            // the spaces move what comes after them, page breaks included: those are measured again
+            if (fills.length && grow()) moved = true;
             // a heading never stays alone at the bottom of a page
             for (let i = 0; i < blocks.length - 1; i++) {
                 const b = blocks[i];
@@ -292,6 +356,8 @@ export class Pager {
         };
         const tidy = (c) => {
             c.removeAttribute('contenteditable');
+            // printers measure the text a little differently: a dynamic space gives back a few pixels, so the text after it stays on its page
+            if (c.classList.contains('vfill') && c.style.height) c.style.height = Math.max(0, parseFloat(c.style.height) - 4) + 'px';
             if (c.hasAttribute('data-push')) c.style.paddingTop = '';
             c.querySelectorAll('[data-ui=grip]').forEach((n) => n.remove());
             return c;
@@ -301,7 +367,8 @@ export class Pager {
             if (b.classList.contains('pb')) continue;
             const units = cuts(b, (r) => pageOf(mid(r)));
             const r = b.getBoundingClientRect(), first = firstLine(b) || r;
-            const p0 = units.length ? units[0].page : pageOf(mid(first));
+            // a dynamic space moved to its page: the page where it begins, not the one of the margin it was moved from
+            const p0 = b.classList.contains('vfill') ? pageOf(this.y(r) + (parseFloat(b.style.paddingTop) || 0) + 1) : units.length ? units[0].page : pageOf(mid(first));
             const rel = b.hasAttribute('data-push') ? 0 : this.y(r) - p0 * g.pitch - g.mt;
             if (units.length < 2) {
                 put(p0, tidy(b.cloneNode(true)), rel, true);

@@ -35,7 +35,7 @@ export function elementsPanel(W) {
     sec(t('p_charts'), h('div.pmedia', CHARTS.map((c) => big('chart:' + c, CHART_ICONS[c], t('ct_' + c))))),
     sec(t('p_flows'), h('div.pmedia', FLOWS.map((c) => big('flow:' + c, FLOW_ICONS[c], t('fl_' + c))))),
     sec(t('p_rules'), h('div.prules', RULES.map((r) => add('hr:' + r, t('hr_' + (r || 'thin')), h('div.doc.rulep', h('hr' + (r ? '.' + r : ''))), 'rule')))),
-    sec(t('p_index'), h('div.pmedia', big('toc', 'list-tree', t('i_toc')), big('tocf', 'captions', t('i_tocf')), big('note', 'footprints', t('i_note')), big('link', 'link', t('i_link')), big('date', 'calendar', t('i_date')), big('pb', 'separator-horizontal', t('i_pb')))),
+    sec(t('p_index'), h('div.pmedia', big('toc', 'list-tree', t('i_toc')), big('tocf', 'captions', t('i_tocf')), big('note', 'footprints', t('i_note')), big('link', 'link', t('i_link')), big('date', 'calendar', t('i_date')), big('pb', 'page-break', t('i_pb')))),
     sec(t('p_boxes'), h('div.pmedia', big('callout:info', 'info', t('call_info')), big('callout:tip', 'lightbulb', t('call_tip')), big('callout:warn', 'triangle-alert', t('call_warn')), big('quote', 'quote', t('s_blockquote')), big('code', 'square-code', t('s_pre')), big('math', 'sigma', t('i_math')), big('qr', 'qr-code', t('i_qr')), big('sign', 'signature', t('i_sign')), big('chars', 'omega', t('i_chars')))),
     sec(t('p_lines'), h('div.pgrid', [['line', 'minus'], ['line-end', 'move-right'], ['line-both', 'move-horizontal']].map(([s, ic]) => add('shape:' + s, t('sh_' + s), icon(ic), 'sq')))),
     sec(t('p_shapes'), h('div.pgrid', SHAPES.filter((s) => s !== 'line').map((s) => add('shape:' + s, s, shapeSvg(s), 'sq')))),
