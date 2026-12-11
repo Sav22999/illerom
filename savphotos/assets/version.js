@@ -1,6 +1,11 @@
 /** The version of SavPhotos (in the footer) and what changed in each one (the page #/changelog). Newest first. */
-export const VERSION = '1.2.6';
+export const VERSION = '1.2.7';
 export const CHANGES = [
+  {
+    v: '1.2.7', date: '2026-12-11', items: [
+      ['The top bar has the button that searches a command (⌘), next to the SavOffice apps: it opens the same search as ⌘J / Ctrl+J, with a mouse or a finger too. On phones it is in the menu of the long press', 'La barra in alto ha il pulsante che cerca un comando (⌘), accanto alle app di SavOffice: apre la stessa ricerca di ⌘J / Ctrl+J, anche con il mouse o con un dito. Sui telefoni è nel menu della pressione prolungata'],
+    ],
+  },
   {
     v: '1.2.6', date: '2026-12-11', items: [
       ['Faces are found and recognised faster: face, animal and kind recognition no longer run all at once and slow each other down. By default the faces get half of the work and the animals and the kinds a quarter each (when one is done, the others share its part). Settings → Order of recognition: also “Faces first, then the others”', 'I volti vengono trovati e riconosciuti più in fretta: il riconoscimento di volti, animali e tipologie non gira più tutto insieme rallentandosi a vicenda. Di base ai volti va metà del lavoro, agli animali e alle tipologie un quarto ciascuno (quando uno finisce, gli altri si dividono la sua parte). Impostazioni → Ordine del riconoscimento: anche «Prima i volti, poi gli altri»'],

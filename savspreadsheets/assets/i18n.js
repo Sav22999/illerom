@@ -656,6 +656,7 @@ const T = {
   preparing: ["Preparing the file…", "Preparo il file…"],
   previous: ["Previous", "Precedente"],
   print: ["Print", "Stampa"],
+  palette_l: ["Search a command", "Cerca un comando"],
   print_all: ["All the sheets", "Tutti i fogli"],
   print_fit: ["Size", "Dimensione"],
   print_grid: ["Grid lines", "Linee della griglia"],

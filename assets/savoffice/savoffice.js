@@ -1,7 +1,9 @@
 /*
  * SavOffice — the apps of the suite (SavBooks, SavCalendar, SavContacts, SavDiagrams, SavDocuments, SavDrive, SavForms, SavMail, SavNewsletters, SavNotes, SavPhotos, SavPodcasts, SavPresentations, SavReads, SavSchedules, SavSplits, SavSpreadsheets, SavTasks, SavWhiteboard) from inside each one:
  * <savoffice-apps current="savcalendar"></savoffice-apps> is a button with a grid that opens the list of the apps and the
- * page of SavOffice. The apps are in alphabetical order, or in the order chosen with the pencil of the panel (dragged like
+ * page of SavOffice. Before it, the button that searches a command (⌘: SavOffice.palette(), as ⌘J / Ctrl+J), so every app has
+ * one in its top bar (palette="off" leaves it out): not when the page shows one of its own (an editor's title bar: that
+ * button carries data-so-palette), and not on phones, where the bar has no room (there the long press menu has it). The apps are in alphabetical order, or in the order chosen with the pencil of the panel (dragged like
  * icons, or Space and the arrows): the same in every app and in SavOffice for Mac, kept with the account
  * (SavOffice.appsOrdered() gives the apps in that order). Plain script, no build: it needs SavComponents (sav-button, sav-popover), which every app loads.
  * The apps live in folders next to each other (../savdocuments/ …): the links are relative, so it works anywhere.
@@ -85,8 +87,13 @@
     ['savwhiteboard', 'SavWhiteboard', 'Lavagna', 'Whiteboard'],
   ];
   const GRIP = '<circle cx="12" cy="5" r="1"/><circle cx="19" cy="5" r="1"/><circle cx="5" cy="5" r="1"/><circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/><circle cx="5" cy="12" r="1"/><circle cx="12" cy="19" r="1"/><circle cx="19" cy="19" r="1"/><circle cx="5" cy="19" r="1"/>';
+  const CMD = '<path d="M15 6v12a3 3 0 1 0 3-3H6a3 3 0 1 0 3 3V6a3 3 0 1 0-3 3h12a3 3 0 1 0-3-3"/>'; // Lucide «command» (ISC licence)
+  const IS_MAC_APPS = /Mac|iPhone|iPad/.test(navigator.platform || navigator.userAgent);
   const CSS = `
-savoffice-apps { display: inline-flex; }
+savoffice-apps { display: inline-flex; align-items: center; }
+/* the search of the commands: not twice when the page shows its own (an editor's title bar), not on phones */
+body:has([data-so-palette]) savoffice-apps > .so-cmd { display: none; }
+@media (max-width: 600px) { savoffice-apps > .so-cmd { display: none; } }
 .so-pop { --width: min(25rem, calc(100vw - 1.5rem)); }
 /* many apps: a field to find one, then a compact grid of four (the name without "Sav", what it does in the tooltip) that scrolls */
 .so-find { display: block; margin: 0 0 .55rem; }
@@ -185,6 +192,16 @@ savoffice-apps { display: inline-flex; }
       if (!document.getElementById('savoffice-css')) document.head.append(Object.assign(document.createElement('style'), { id: 'savoffice-css', textContent: CSS }));
       window.Sav?.registerIcon?.('grip', GRIP);
       const cur = this.getAttribute('current') || '', lang = it(), base = root();
+      // the search of the commands, also in an installed app and in SavOffice for Mac (there the grid is not shown)
+      if (this.getAttribute('palette') !== 'off') {
+        window.Sav?.registerIcon?.('so-cmd', CMD);
+        const key = IS_MAC_APPS ? '⌘J' : 'Ctrl+J', text = (lang ? 'Cerca un comando' : 'Search a command') + ' (' + key + ')';
+        const cmd = document.createElement('sav-button');
+        cmd.className = 'so-cmd';
+        Object.entries({ icon: 'so-cmd', label: text, title: text, appearance: 'ghost', variant: 'neutral', square: '', size: this.getAttribute('size') || 'sm' }).forEach(([k, v]) => cmd.setAttribute(k, v));
+        cmd.addEventListener('click', () => window.SavOffice?.palette?.());
+        this.append(cmd);
+      }
       if (STANDALONE) { window.SavOffice?.paintDrive?.(this); return; } // the cloud button of SavDrive stays, the grid does not
       const label = 'SavOffice';
       const pop = document.createElement('sav-popover');
@@ -1198,6 +1215,7 @@ savoffice-apps { display: inline-flex; }
     // the buttons of the bars and of the panels
     for (const b of document.querySelectorAll('sav-button, button[aria-label], button[title]')) {
       if (b.slot === 'trigger' || b.closest('sav-dropdown > [slot="trigger"], sav-popover > [slot="trigger"]') || !visible(b)) continue;
+      if (b.closest('.so-cmd, [data-so-palette]')) continue; // the button that opens this very search (an editor's: in its tooltip)
       const name = nameOf(b);
       if (name.length < 2 || name.length > 60) continue;
       push(page, { icon: b.getAttribute('icon') || '', label: name, run: () => b.click() });

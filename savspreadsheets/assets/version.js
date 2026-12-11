@@ -1,7 +1,12 @@
 /** The version of SavSpreadsheets (in the footer) and what changed in each one (the page #/changelog). Newest first. */
-export const VERSION = '1.1.11';
+export const VERSION = '1.1.12';
 
 export const CHANGES = [
+  {
+    v: '1.1.12', date: '2026-12-11', items: [
+      ['The title bar has «Search a command» (⌘), as in SavDocuments: it opens the same search as ⌘J / Ctrl+J, and like the other buttons it can be moved or taken away in ⋮ › Customise bar. The list of spreadsheets and the other pages have it next to the SavOffice apps', 'La barra del titolo ha «Cerca un comando» (⌘), come in SavDocuments: apre la stessa ricerca di ⌘J / Ctrl+J e, come gli altri pulsanti, si può spostare o togliere da ⋮ › Personalizza barra. L’elenco dei fogli di calcolo e le altre pagine lo hanno accanto alle app di SavOffice'],
+    ],
+  },
   {
     v: '1.1.11', date: '2026-12-11', items: [
       ['Insert media has a SavPhotos tab: your photos, favourites and albums, with a search by file name; one press inserts a photo (or choose several where the app takes more), and HEIC and TIFF photos arrive as JPEG', 'Inserisci media ha una scheda SavPhotos: le tue foto, i preferiti e gli album, con la ricerca per nome del file; un tocco inserisce una foto (o se ne scelgono più d’una dove l’app ne accetta di più), e le foto HEIC e TIFF arrivano come JPEG'],

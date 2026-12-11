@@ -1,7 +1,12 @@
 /** The version of SavContacts (in the footer) and what changed in each one (the page #/changelog). Newest first. */
-export const VERSION = '1.3.3';
+export const VERSION = '1.3.4';
 
 export const CHANGES = [
+  {
+    v: '1.3.4', date: '2026-12-11', items: [
+      ['The top bar has the button that searches a command (⌘), next to the SavOffice apps: it opens the same search as ⌘J / Ctrl+J, with a mouse or a finger too. On phones it is in the menu of the long press', 'La barra in alto ha il pulsante che cerca un comando (⌘), accanto alle app di SavOffice: apre la stessa ricerca di ⌘J / Ctrl+J, anche con il mouse o con un dito. Sui telefoni è nel menu della pressione prolungata'],
+    ],
+  },
   {
     v: '1.3.3', date: '2026-12-11', items: [
       ['The ⋮ menu shows only when it has something in it: in the Trash, where “Empty the trash” is already a button, it is gone', 'Il menu ⋮ compare solo quando ha qualcosa dentro: nel Cestino, dove «Svuota il cestino» è già un pulsante, non c’è più'],

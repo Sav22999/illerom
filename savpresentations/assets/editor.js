@@ -170,6 +170,7 @@ export async function deckScreen(app, deckId, q) {
   const presentM = h('sav-dropdown', { 'sheet-on-mobile': true, placement: 'bottom-end' }, h('sav-button.presentm', { slot: 'trigger', icon: 'chevron-down', label: t('more'), square: true }), item('here', 'play', t('present_here'), { kbd: '⇧F5' }), item('start', 'play', t('present_start'), { kbd: 'F5' }), !isApp && h('sav-divider'), !isApp && item('view', 'presentation', t('present_speaker')));
   presentM.addEventListener('sav-select', (e) => ({ here: () => show(ed.sid), start: () => show(deck.order()[0]?.sid), view: () => show(ed.sid, { presenter: true }) })[e.detail.value]());
   const paletteB = iconBtn('command', t('palette_l') + ' · ' + (isMac ? '⌘J' : 'Ctrl+J'), () => ed.palette());
+  paletteB.dataset.soPalette = ''; // the ⌘ of the title bar: the one next to the apps of SavOffice stays hidden (savoffice-apps)
   // «Share», or «Manage sharing» once it is shared with somebody (people, anyone with the link); the dialog tells the changes
   ed.shared = (data.deck.shared || 0) + (deck.access === 'link' ? 1 : 0);
   ed.shareLabel = () => shareLabel(ed.shared);

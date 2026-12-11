@@ -1,7 +1,12 @@
 /** The version of SavDrive (in the footer) and what changed in each one (the page #/changelog). Newest first. */
-export const VERSION = '1.2.2';
+export const VERSION = '1.2.3';
 
 export const CHANGES = [
+  {
+    v: '1.2.3', date: '2026-12-11', items: [
+      ['The top bar has the button that searches a command (⌘), next to the SavOffice apps: it opens the same search as ⌘J / Ctrl+J, with a mouse or a finger too. On phones it is in the menu of the long press', 'La barra in alto ha il pulsante che cerca un comando (⌘), accanto alle app di SavOffice: apre la stessa ricerca di ⌘J / Ctrl+J, anche con il mouse o con un dito. Sui telefoni è nel menu della pressione prolungata'],
+    ],
+  },
   {
     v: '1.2.2', date: '2026-12-11', items: [
       ['SavDrive in Finder is ready in a moment: on macOS 15.4 and later the drive showed up only after about a minute and a half, because of how macOS treats the free space a WebDAV server tells it. Finder no longer gets it; the space stays in SavDrive, under Space', 'SavDrive nel Finder è pronto in un attimo: su macOS 15.4 e successivi il drive compariva solo dopo circa un minuto e mezzo, per come macOS tratta lo spazio libero indicato da un server WebDAV. Il Finder non lo riceve più; lo spazio resta in SavDrive, in Spazio'],

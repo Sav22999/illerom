@@ -1,7 +1,12 @@
 /** The version of SavPresentations (in the footer) and what changed in each one (the page ?p=changelog). Newest first. */
-export const VERSION = '1.2.12';
+export const VERSION = '1.2.13';
 
 export const CHANGES = [
+  {
+    v: '1.2.13', date: '2026-12-11', items: [
+      ['The list of presentations and every other page have the button that searches a command (⌘) next to the SavOffice apps, as the editor already had in its title bar', 'L’elenco delle presentazioni e tutte le altre pagine hanno il pulsante che cerca un comando (⌘) accanto alle app di SavOffice, come l’editor aveva già nella barra del titolo'],
+    ],
+  },
   {
     v: '1.2.12', date: '2026-12-11', items: [
       ['Insert media has a SavPhotos tab: your photos, favourites and albums, with a search by file name; one press inserts a photo (or choose several where the app takes more), and HEIC and TIFF photos arrive as JPEG', 'Inserisci media ha una scheda SavPhotos: le tue foto, i preferiti e gli album, con la ricerca per nome del file; un tocco inserisce una foto (o se ne scelgono più d’una dove l’app ne accetta di più), e le foto HEIC e TIFF arrivano come JPEG'],
