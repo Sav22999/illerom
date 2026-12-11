@@ -30,7 +30,7 @@ export function settingsScreen(root, want = '') {
   const account = () => section(t('g_account'), u.email,
     row(t('your_name'), t('name_t'), name),
     row(t('password'), t(u.hasPassword ? 'password_t' : 'password_none_t'), small(t(u.hasPassword ? 'change_pw' : 'set_pw'), { onclick: password })),
-    window.Identity ? row(t('sign_in_ways'), t('sign_in_ways_t'), small(window.Identity.text('methods'), { icon: 'shield', onclick: () => window.Identity.methods() })) : null,
+    window.Identity ? row(t('sign_in_ways'), t('sign_in_ways_t'), small(window.Identity.text('methods'), { icon: 'log-in', onclick: () => window.Identity.methods() })) : null,
     row(t('sign_out'), t('sign_out_t'), small(t('sign_out'), { icon: 'log-out', onclick: () => signOut() })));
 
   // ---------------------------------------------------------------- new documents: the most used choices here, everything else in "All options"
@@ -47,7 +47,7 @@ export function settingsScreen(root, want = '') {
     row(t('look'), t('look_t'), select(null, [['', t('look_none')], ...Object.keys(LOOKS).map((k) => [k, t('look_' + k)])], '', (v) => { if (v) setDef(LOOKS[v]); }, { ...md, 'aria-label': t('look') })),
     row(t('font'), null, select(null, fontOptions(d.fonts), d.font, (v) => { if (v !== '__more') return setDef({ font: v, headFont: v }); fontDialog({ current: d.font, used: d.fonts, onpick: (f) => { setDef({ font: f.n, headFont: f.n, fonts: withFont(d.fonts, f) }); go('#/settings/new'); } }); }, { ...md, searchable: true, 'aria-label': t('font') })),
     row(t('doc_lang'), t('doc_lang_t'), select(null, [['it', 'Italiano'], ['en', 'English'], ['fr', 'Français'], ['de', 'Deutsch'], ['es', 'Español'], ['pt', 'Português'], ['nl', 'Nederlands'], ['pl', 'Polski'], ['ro', 'Română']], d.lang, (v) => setDef({ lang: v }), { ...md, 'aria-label': t('doc_lang') })),
-    row(t('all_options'), t('all_options_t'), small(t('all_options'), { icon: 'sliders-horizontal', onclick: allDefaults })));
+    row(t('all_options'), t('all_options_t'), small(t('all_options'), { icon: 'settings-2', onclick: allDefaults })));
 
   // ---------------------------------------------------------------- editor
   const editor = () => section(t('g_editor'), t('editor_t'),
@@ -87,7 +87,7 @@ export function settingsScreen(root, want = '') {
     row(t('export_data'), t('export_data_t'), small(t('export_data'), { icon: 'download', onclick: async () => { try { const r = await fetch('api/?r=auth.export', { cache: 'no-store' }); if (!r.ok) throw Object.assign(new Error(), { code: 'server' }); download(await r.blob(), 'savbooks-data.json'); } catch (e) { fail(Object.assign(e, { code: e.code || 'network' })); } } })),
     row(t('delete_account'), t('delete_account_short'), btn(t('delete_account'), { icon: 'trash-2', variant: 'danger', appearance: 'soft', size: 'sm', onclick: del })));
 
-  const SECTIONS = [['account', 'user', t('g_account'), account], ['new', 'square-plus', t('g_defaults'), newDocs], ['editor', 'pencil', t('g_editor'), editor], ['sharing', 'users', t('sharing'), sharing], ['offline', 'cloud-off', t('offline_title'), offlineSec], ['look', 'palette', t('look_app'), look], ['data', 'database', t('your_data'), data]];
+  const SECTIONS = [['account', 'user', t('g_account'), account], ['new', 'plus', t('g_defaults'), newDocs], ['editor', 'pencil', t('g_editor'), editor], ['sharing', 'user-plus', t('sharing'), sharing], ['offline', 'cloud-off', t('offline_title'), offlineSec], ['look', 'palette', t('look_app'), look], ['data', 'database', t('your_data'), data]];
   const tabs = h('sav-tabs.otabs', { placement: mobile() ? null : 'start', active: SECTIONS.some((s) => s[0] === want) ? want : 'account' }, SECTIONS.map(([k, ic, label, body]) => h('sav-tab', { name: k, label, icon: ic }, body())));
   tabs.addEventListener('sav-tab-show', (e) => history.replaceState(null, '', '#/settings/' + e.detail.name));
 
