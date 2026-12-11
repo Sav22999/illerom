@@ -14,6 +14,7 @@ import { openViewer } from './viewer.js';
 import { addToAlbum, again, albumMenu, didAdd, shareAlbum } from './albums.js';
 import { did, historyDialog, HISTORY_ICON, undoText } from '../../assets/savoffice/undo.js';
 import { memTitle, memoriesStrip, togetherName } from './memories.js';
+import { assignFaces } from './match.js';
 
 const TITLES = { all: 'photos', fav: 'favorites', video: 'videos', area: 'area_photos' };
 const PLACE = { together: 'memories', cat: 'cats', animal: 'animals', memory: 'memories', all: 'photos', fav: 'favorites', video: 'videos', album: 'albums', pick: 'albums', search: '', person: 'people', place: 'locations', area: 'locations' };
@@ -265,7 +266,7 @@ export async function library(root, mode, arg) {
     ids.forEach((id) => sel.delete(id));
     drawHead();
     const one = ids.length === 1 ? '_1' : '';
-    did(personMine() ? t('pn_done_me' + one, { n: ids.length }) : personAnon() ? t('pn_done_anon' + one, { n: ids.length }) : t('pn_done' + one, { n: ids.length, name }), async () => { await api('photos.face.assign', { ids: r.faces, person: pid }); again(); }, { icon: 'user-x' });
+    did(personMine() ? t('pn_done_me' + one, { n: ids.length }) : personAnon() ? t('pn_done_anon' + one, { n: ids.length }) : t('pn_done' + one, { n: ids.length, name }), async () => { await assignFaces({ ids: r.faces, person: pid }); again(); }, { icon: 'user-x' });
     drawEmpty(); loadSummary();
   }
   /** A kind seen in the photos (not People or Animals, which come from faces and animals): it can be taken away by hand */

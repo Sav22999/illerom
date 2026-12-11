@@ -43,6 +43,7 @@ SavPhotos has no accounts, files, space or database of its own: they are the one
 | `assets/map.js`       | The maps, drawn in the page: the small one of a photo and the world of Places (pan, zoom)      |
 | `assets/places.js`    | Places: the map with the photos, countries and towns                                          |
 | `assets/faces.js`     | Reading the faces in the browser (face-api), a few photos at a time                           |
+| `assets/match.js`     | Who each face is, decided in the browser: the rules of matching, re-checks, copies that follow |
 | `assets/people.js`    | People: naming, merging, hiding, SavContacts                                                  |
 | `assets/dupes.js`     | Duplicates: groups, which copy to keep, merging with Undo                                     |
 | `assets/admin.js`     | The panel of the master admins                                                                |
@@ -108,8 +109,10 @@ SavPhotos has no accounts, files, space or database of its own: they are the one
   out (`photos.dupes.ignore` with `one`). Groups are chosen like albums (the box of a group, the rectangle of the mouse,
   Ctrl/⌘+A): the bar then merges them or does not report them again (`groups`); ⋮ also offers it for all of them.
 - **Faces** (setting, on at the start): the browser reads the photos not read yet (`photos.faces.todo`), finds the faces
-  (SSD MobileNet, landmarks, 128 numbers) and sends them (`photos.faces.set`); the server joins each to the closest person
-  or makes a new one. Naming a person can create (or link) a contact in SavContacts through its API, with the session of
+  (SSD MobileNet, landmarks, 128 numbers) and decides who each one is (`assets/match.js`, with the people of
+  `photos.faces.model`): the faces of a batch of photos together, a new person for each group of faces of nobody known.
+  The server only keeps what was decided (`photos.faces.set`, `photos.faces.decide`); the checks again (precision,
+  look-alikes, older questions, copies of a face named by hand) are made in the browser too (`photos.faces.list`). Naming a person can create (or link) a contact in SavContacts through its API, with the session of
   SavOffice. One person can be marked **This is me** (`photos.person.me`, column `me`): shown first, called “Me” until it
   has a name, and the words “me”/“io” in the search find its photos. Turning faces off deletes every face and person
   (`photos.faces.reset`).

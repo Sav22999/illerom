@@ -8,6 +8,7 @@ import { getLang, t } from './i18n.js';
 import { api, faceUrl } from './store.js';
 import { commands, frame, go, prefs } from './account.js';
 import { facesBusy, kickFaces } from './faces.js';
+import { assignFaces, recheck as recheckHere } from './match.js';
 import { scanNote } from './share.js';
 import { did } from '../../assets/savoffice/undo.js';
 import { bandSelect } from './band.js';
@@ -223,7 +224,7 @@ export function nameDialog({ person = null, face = null, title = '', onUndo = nu
     }
     async function pickPerson(p) {
       // this face is that person; for a whole person: the two become one
-      if (face) { out = (await api('photos.face.assign', { ids: [face.id], person: p.id })).person; d.hide(); return; }
+      if (face) { out = (await assignFaces({ ids: [face.id], person: p.id })).person; d.hide(); return; }
       if (!(await confirm(t('merge_q', { name: p.name }), t('merge_t'), t('merge'), false))) return;
       const r = await api('photos.person.merge', { id: person.id, into: p.id });
       mergedNote(r.merge, r.person || p);
@@ -256,7 +257,7 @@ export function nameDialog({ person = null, face = null, title = '', onUndo = nu
       title: title || t(face ? 'who_is' : cur?.name ? 'rename_person' : 'add_name'), width: '28rem',
       body: h('div.nbody', face ? h('div.nface', h('img', { src: faceUrl(face.id), alt: '' })) : null, input, linked, list, pickBtn, picker, isMe, make, relBox, rm, h('small.muted', t('name_private'))),
       actions: [
-        face && face.person && !face.added ? { label: t('not_this_person'), run: async () => { out = (await api('photos.face.assign', { ids: [face.id], person: null })).person; } } : null,
+        face && face.person && !face.added ? { label: t('not_this_person'), run: async () => { out = (await assignFaces({ ids: [face.id], person: null })).person; } } : null,
         { label: t('cancel') },
         { label: t('save'), primary: true, run: async () => {
           const name = String(input.value || '').trim();
@@ -268,7 +269,7 @@ export function nameDialog({ person = null, face = null, title = '', onUndo = nu
           if (face && face.person && !face.name && name && !people.some((p) => p.name && p.name.toLowerCase() === name.toLowerCase())) { out = (await api('photos.person.save', { id: face.person, name, contact })).person; await markMe(); return; }
           // only "This is me", without a name: the whole group of this face is the owner of the account
           if (face && !name && isMe.checked && face.person) { out = { id: face.person, me: !!face.me }; await markMe(); return; }
-          if (face) { if (!name) return false; out = (await api('photos.face.assign', { ids: [face.id], name, contact })).person; await markMe(); return; }
+          if (face) { if (!name) return false; out = (await assignFaces({ ids: [face.id], name, contact })).person; await markMe(); return; }
           try { out = (await api('photos.person.save', { id: person.id, name, contact })).person; } catch (e) {
             if (e.code !== 'name_used') throw e;
             if (!(await confirm(t('merge_q', { name }), t('merge_t'), t('merge'), false))) return false;
@@ -383,7 +384,7 @@ export async function whoDialog() {
     const d = dialog({ title: t('who_title'), width: '30rem', body, actions: [{ label: t('close') }], onclose: () => resolve(answered) });
     const answer = async (x, person) => {
       body.classList.add('busy');
-      try { await api('photos.face.assign', person?.name ? { ids: [x.face], name: person.name } : person ? { ids: [x.face], person } : { ids: [x.face] }); answered++; next(); } catch (e) { toast(errText(e), 'danger'); } finally { body.classList.remove('busy'); }
+      try { await assignFaces(person?.name ? { ids: [x.face], name: person.name } : person ? { ids: [x.face], person } : { ids: [x.face] }); answered++; next(); } catch (e) { toast(errText(e), 'danger'); } finally { body.classList.remove('busy'); }
     };
     const next = () => { i++; draw(); };
     function draw() {
@@ -413,6 +414,8 @@ export async function alikeDialog(person, done) {
     b.disabled = true;
     try {
       const x = await api('photos.person.alike', { id: person.id, other: p.id, on });
+      // turned on, the faces SavPhotos placed by itself among the two looked at again (here, match.js)
+      if (on) x.asked = await recheckHere([person.id, p.id]);
       if (on) alike.add(p.id); else alike.delete(p.id);
       person = x.person || person; done?.(person);
       toast(on ? (x.asked ? t(x.asked === 1 ? 'alike_on_1' : 'alike_on', { n: x.asked, name: whoName(p) }) : t('alike_on_0', { name: whoName(p) })) : t('alike_off', { name: whoName(p) }), on ? 'success' : 'neutral');
@@ -425,10 +428,10 @@ export async function alikeDialog(person, done) {
 
 /** The faces SavPhotos placed by itself in this person (and its look-alikes) looked at again: the doubtful ones are asked. */
 async function recheck(p, done) {
-  const x = await api('photos.person.recheck', { id: p.id });
-  if (x.asked) { toast(t(x.asked === 1 ? 'recheck_1' : 'recheck_n', { n: x.asked }), 'warning'); await whoDialog(); }
+  const asked = await recheckHere([p.id, ...(p.alike || []).map((a) => a.id)]);
+  if (asked) { toast(t(asked === 1 ? 'recheck_1' : 'recheck_n', { n: asked }), 'warning'); await whoDialog(); }
   else toast(t('recheck_0'), 'success');
-  done(x.person || p);
+  done((await api('photos.person', undefined, { id: p.id }).catch(() => ({}))).person || p);
 }
 
 /**
@@ -512,7 +515,7 @@ export function reviewDialog(p, done) {
       for (const id of r.faces) grid.querySelector(`.rvwrap[data-face="${id}"]`)?.remove();
       sel.clear(); sync();
       count.textContent = t(grid.children.length === 1 && !next ? 'rv_count_1' : 'rv_count', { n: grid.children.length.toLocaleString(getLang()) + (next ? '+' : '') });
-      did(T(r.faces.length === 1 ? 'rv_done_1' : 'rv_done', { n: r.faces.length }), async () => { await api('photos.face.assign', { ids: r.faces, person: p.id }); done(p); }, { icon: 'user-x' });
+      did(T(r.faces.length === 1 ? 'rv_done_1' : 'rv_done', { n: r.faces.length }), async () => { await assignFaces({ ids: r.faces, person: p.id }); done(p); }, { icon: 'user-x' });
     } catch (e) { toast(errText(e), 'danger'); } finally { okBtn.loading = false; }
   });
   d.append(okBtn);
@@ -620,7 +623,8 @@ export async function peoplePage(root) {
   async function alikeMany(list) {
     let asked = 0;
     try {
-      for (let a = 0; a < list.length; a++) for (let b = a + 1; b < list.length; b++) asked += (await api('photos.person.alike', { id: list[a].id, other: list[b].id, on: true })).asked || 0;
+      for (let a = 0; a < list.length; a++) for (let b = a + 1; b < list.length; b++) await api('photos.person.alike', { id: list[a].id, other: list[b].id, on: true });
+      asked = await recheckHere(list.map((p) => p.id));
     } catch (e) { toast(errText(e), 'danger'); }
     toast(asked ? t(asked === 1 ? 'alike_many_on_1' : 'alike_many_on', { n: asked }) : t('alike_many_0', { n: list.length }), 'success');
     sel.clear();
@@ -629,7 +633,7 @@ export async function peoplePage(root) {
   /** the faces SavPhotos placed by itself in these people looked at again; the doubtful ones are asked */
   async function recheckMany(list) {
     let asked = 0;
-    try { for (const p of list) asked += (await api('photos.person.recheck', { id: p.id })).asked || 0; } catch (e) { toast(errText(e), 'danger'); }
+    try { for (const p of list) asked += await recheckHere([p.id, ...(p.alike || []).map((a) => a.id)]); } catch (e) { toast(errText(e), 'danger'); }
     sel.clear();
     if (asked) { toast(t(asked === 1 ? 'recheck_1' : 'recheck_n', { n: asked }), 'warning'); await whoDialog(); } else toast(t('recheck_0'), 'success');
     load();

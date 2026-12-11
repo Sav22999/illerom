@@ -1,16 +1,18 @@
 /**
- * Face recognition, in this browser: face-api (MIT, vendor/face-api/, with TensorFlow.js inside it) finds the faces of a
- * photo (SSD MobileNet v1), their points (68 landmarks) and what each looks like (128 numbers). Only those numbers and a
- * small picture of each face go to the server (photos.faces.set), which puts together the faces of the same person. The
- * models (about 12 MB, served by SavPhotos itself) are loaded only when there are photos to look at.
- *   kickFaces(): starts looking at the photos never looked at (photos.faces.todo), a few at a time, newest first; it stops by
- *   itself when there are no more or face recognition is turned off. Each photo looked at: a 'savphotos-faces' event
- *   {left}; at the end {left: 0, done: true}.
+ * Face recognition, all in this browser: face-api (MIT, vendor/face-api/, with TensorFlow.js inside it) finds the faces of
+ * a photo (SSD MobileNet v1), their points (68 landmarks) and what each looks like (128 numbers); match.js decides who each
+ * one is, comparing it with the people of the account. The server only keeps the result (photos.faces.set): those numbers,
+ * a small picture of each face and its person. The models (about 12 MB, served by SavPhotos itself) are loaded only when
+ * there are photos to look at.
+ *   kickFaces(): starts looking at the photos never looked at (photos.faces.todo), newest first, a batch at a time: the
+ *   faces of a batch are found first, then decided together (match.js). It stops by itself when there are no more or face
+ *   recognition is turned off. Each photo kept: a 'savphotos-faces' event {left}; at the end {left: 0, done: true}.
  */
 import { api, fileUrl, previewUrl, request, thumbBg, whenQuiet } from './store.js';
 import { canDecode, decodePicture } from '../../assets/savoffice/decode.js';
 import { prefs } from './account.js';
 import { scanning, turn } from './share.js';
+import { RULES, freshModel, matchPhotos, redoubt, storePhotos } from './match.js';
 
 const MODELS = new URL('../vendor/face-api/model/', import.meta.url).href;
 // how sure the search must be of a face: SURE_MIN alone, NEAR_MIN next to a face it is sure of
@@ -21,6 +23,10 @@ let fa = null, loading = null, running = false, again = false;
 // so a photo that cannot be read (its file gone: 404) does not make the browser ask the hosting over and over (429)
 const tried = new Set();
 let idleUntil = 0; // after a round that got nowhere, a new start waits (the People page asks again when one ends)
+let model = null; // the people of the account, as match.js needs them (asked again when old)
+// a batch: the photos whose faces are found before they are decided together (more of them, better groups of new
+// people; fewer, the people page grows sooner)
+const BATCH = 12, BATCH_MS = 60 * 1000;
 
 export const facesOn = () => prefs().faces !== false;
 export const facesBusy = () => running;
@@ -209,9 +215,21 @@ async function around(m, v, found) {
 /** One photo looked at again for faces, now (its faces chosen by hand and the names stay): how many faces it has */
 export async function lookAgain(x) {
   const faces = await look(x);
-  const r = await api('photos.faces.set', { id: x.id, v: x.v, faces });
-  if (r.stale) throw Object.assign(new Error('stale'), { code: 'stale' });
-  return r.faces ?? faces.length;
+  const r = await keep([{ x, faces }], false);
+  if (r[x.id] === 'stale') throw Object.assign(new Error('stale'), { code: 'stale' });
+  return typeof r[x.id] === 'number' ? r[x.id] : faces.length;
+}
+
+/**
+ * The faces found in a batch of photos ([{x, faces}]) decided together here (match.js), with what the server keeps of each
+ * photo (the faces chosen by hand, the tags taken away), and kept: {[photo id]: faces kept | 'stale' | 'skip'}.
+ */
+async function keep(batch, bg = true) {
+  model = await freshModel(model);
+  if (model.seen < RULES) await redoubt(model).catch((e) => console.warn('faces', e)); // the questions of older rules, once
+  const prep = await api('photos.faces.prep', undefined, { ids: batch.map((P) => P.x.id).join(',') }, { bg });
+  for (const P of batch) Object.assign(P, prep.items?.[P.x.id] || {});
+  return storePhotos(batch, matchPhotos(batch, model), model);
 }
 
 /**
@@ -345,6 +363,20 @@ export async function kickFaces(asked = false) {
         left = r.left;
         const items = r.items.filter((x) => !tried.has(x.id + ':' + x.v));
         if (!items.length) break; // nothing new: only photos already tried (the server keeps giving them)
+        // the faces of a batch found first, then decided together and kept
+        let batch = [], t0 = Date.now();
+        const flush = async () => {
+          if (!batch.length) return;
+          const done = batch;
+          batch = [];
+          let r = {};
+          try { r = await keep(done); } catch (e) { if (e.code === 'network' || e.code === 'rate_limited') throw e; console.warn('faces', e); } // that batch only: the others go on
+          for (const P of done) {
+            if (typeof r[P.x.id] !== 'number') continue;
+            progress = true;
+            dispatchEvent(new CustomEvent('savphotos-faces', { detail: { left: --left, found: r[P.x.id] } }));
+          }
+        };
         for (const x of items) {
           if (!facesOn()) return;
           tried.add(x.id + ':' + x.v);
@@ -357,13 +389,15 @@ export async function kickFaces(asked = false) {
             // the network down: a minute's pause
             if (e.code === 'retry') {
               tried.delete(x.id + ':' + x.v);
-              if (++unread >= 3) { idleUntil = Date.now() + 60 * 1000; throw Object.assign(new Error('unread'), { code: 'network' }); }
+              if (++unread >= 3) { await flush(); idleUntil = Date.now() + 60 * 1000; throw Object.assign(new Error('unread'), { code: 'network' }); }
               continue;
             }
           }
-          try { await api('photos.faces.set', { id: x.id, v: x.v, faces }, {}, { bg: true }); progress = true; } catch (e) { if (e.code === 'network' || e.code === 'rate_limited') throw e; continue; } // that photo only: the others go on
-          dispatchEvent(new CustomEvent('savphotos-faces', { detail: { left: --left, found: faces.length } }));
+          if (!batch.length) t0 = Date.now();
+          batch.push({ x, faces });
+          if (batch.length >= BATCH || Date.now() - t0 > BATCH_MS) await flush();
         }
+        await flush();
       }
     } while (again);
   } catch (e) {

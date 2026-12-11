@@ -84,34 +84,9 @@ const CAT_WORDS = [
 const PHOTO_ADD_DIR = 'Added to albums'; // inside the folder of SavPhotos: a folder for each album whose link lets people add (photos.pub.add.*)
 const PHOTO_ADD_MAX = 4 * 1024 * 1024 * 1024; // the biggest file a visitor can add to an album (and always within the space of its owner)
 const PHOTO_META_V = 2;                    // photo_meta.meta_v: rows read before are read again (every detail, the place)
-// How strict matching a face to a person is (Settings › Recognition precision: prefs 'match', auto unless chosen). Distances
-// are euclidean between the 128 numbers of two faces.
-//   same:   a face this close to a person (its mean, or a face confirmed by hand) is that person (look-alikes: 0.08 less)
-//   margin: from 'ask' on, a second person nearer than this to the first one too: SavPhotos asks ("Who is this?"), or gives
-//           the face to the nearest when neither has a name
-//   ask:    a face nearer than this to one person is that person, even with another one near too
-//   weak:   the only match a small or uncertain face gets (face_weak)
-//   mean, refs (auto only): a mean made of many faces lies nearer to everybody, strangers too, and the nearest of many faces
-//           chosen by hand is near a stranger more easily: with n faces the mean is measured as if 'same' were
-//           mean * (1 - 1/sqrt(n)) less, with k faces chosen by hand those as if it were refs * log2(k) less
-// 'loose' is what SavPhotos did up to 1.2.3, when it gave many faces to the wrong person.
-const FACE_LEVELS = [
-    'auto'      => ['same' => 0.47, 'margin' => 0.07, 'ask' => 0.32, 'weak' => 0.36, 'mean' => 0.04, 'refs' => 0.008],
-    'strictest' => ['same' => 0.43, 'margin' => 0.10, 'ask' => 0.30, 'weak' => 0.34],
-    'strict'    => ['same' => 0.46, 'margin' => 0.08, 'ask' => 0.32, 'weak' => 0.36],
-    'balanced'  => ['same' => 0.49, 'margin' => 0.06, 'ask' => 0.34, 'weak' => 0.38],
-    'loose'     => ['same' => 0.52, 'margin' => 0.05, 'ask' => 0.36, 'weak' => 0.40],
-];
-const FACE_SURE = 0.40;                    // this close: sure enough to count in the mean of the person (else it never drifts it); 0.06 under 'same' at most
-const FACE_ALIKE = 0.42;                   // two people whose means are this close look alike by themselves (twins): stricter, and it asks.
-                                           // The means of different people are much nearer than their faces: 0.58 marked half an account
-const FACE_WEAK_SCORE = 750;               // a face found with less certainty than this (0..1000)…
-const FACE_WEAK_SIZE = 350;                // …or smaller than this (1/10000 of the photo, both sides): its fingerprint is not reliable.
-                                           // It is never asked, never a new person; only a very near match ('weak' of the level) places it
-const FACE_RULES = 2;                      // the version of these rules: the questions asked before are looked at again (faces_redoubt)
-const FACE_ALIKE_GAP = 0.10;               // a face of one of two look-alikes this close to the other too: SavPhotos asks
+// Who each face is, is decided in the browser (../savphotos/assets/match.js, with the rules of matching): the server keeps
+// the faces, their people and what is asked, and gives the browser what it needs to decide (faces_model, photos.faces.list).
 const FACE_MAX_PER_PHOTO = 40;
-const FACE_COPY = 0.20;                   // a face this near to one chosen by hand is the same picture (a copy, RAW+JPEG, a burst): it follows
 const PHOTO_ROOT = 'SavPhotos';           // the folder of My drive the photos sent from SavPhotos go into, by year
 const PHOTO_THUMB_MAX = 700000;            // bytes of a small picture sent by the browser
 const PHOTO_PAGE = 240;                    // photos in one answer of photos.list
@@ -1707,13 +1682,6 @@ function face_bin(array $v): string
 {
     return pack('g*', ...array_map('floatval', $v));
 }
-function face_dist(array $a, array $b): float
-{
-    $s = 0.0;
-    for ($i = 0; $i < 128; $i++) { $d = ($a[$i] ?? 0) - ($b[$i] ?? 0); $s += $d * $d; }
-    return sqrt($s);
-}
-
 /** The mean of the faces of a person, and how many, made again from its faces (after one was moved). */
 function person_refresh(int $pid): void
 {
@@ -1742,203 +1710,97 @@ function id_list(?string $s): array
     return array_values(array_unique(array_filter(array_map('intval', explode(',', (string)$s)))));
 }
 
-/**
- * What matching a face needs to know of the people of an account: the mean of each one, the faces chosen by hand (the
- * truest examples: a face is compared with the nearest of them too) and who looks like whom (marked by hand, or means
- * closer than FACE_ALIKE). $only: just these people.
- */
-function face_people(int $uid, ?array $only = null): array
+/** The ids of the people of an account named by their uids: [uid => id] (the others are left out). */
+function people_ids(int $uid, array $uids): array
 {
-    face_rules($uid);
-    $in = $only ? ' AND id IN (' . implode(',', array_map('intval', $only ?: [0])) . ')' : '';
-    $st = db()->prepare('SELECT id, centroid, faces, alike, name, me FROM ' . t('photo_people') . ' WHERE user_id = ? AND centroid IS NOT NULL' . $in);
+    $uids = array_values(array_unique(array_filter($uids, fn($x) => is_string($x) && preg_match('/^[A-Za-z0-9]{16}$/', $x))));
+    $out = [];
+    foreach (array_chunk($uids, 500) as $part) {
+        $st = db()->prepare('SELECT uid, id FROM ' . t('photo_people') . ' WHERE user_id = ? AND uid IN (' . implode(',', array_fill(0, count($part), '?')) . ')');
+        $st->execute(array_merge([$uid], $part));
+        foreach ($st->fetchAll() as $r) $out[$r['uid']] = (int)$r['id'];
+    }
+    return $out;
+}
+
+/** The uids of people made for the keys the browser gave them: [key => uid] (one gone meanwhile is left out). */
+function people_made(array $made): array
+{
+    if (!$made) return [];
+    $st = db()->query('SELECT id, uid FROM ' . t('photo_people') . ' WHERE id IN (' . implode(',', array_map('intval', $made)) . ')');
+    $uids = array_column($st->fetchAll(), 'uid', 'id');
+    $out = [];
+    foreach ($made as $k => $id) if (isset($uids[$id])) $out[$k] = $uids[$id];
+    return $out;
+}
+
+/**
+ * The person a decision of the browser names: the id of a person of the account ($ids: people_ids), or a key of $fresh
+ * ('+…': somebody new, made once for each key, with that mean), or null (nobody's).
+ */
+function face_target($p, array $ids, array $fresh, array &$made, int $uid): ?int
+{
+    if (!is_string($p) || $p === '') return null;
+    if (isset($ids[$p])) return $ids[$p];
+    if ($p[0] !== '+' || strlen($p) > 24 || !isset($fresh[$p])) return null;
+    if (!isset($made[$p])) {
+        $bin = base64_decode((string)$fresh[$p], true);
+        $made[$p] = person_new($uid, null, $bin !== false && strlen($bin) === 512 ? face_vec($bin) : null);
+    }
+    return $made[$p];
+}
+
+/**
+ * What the browser needs to decide who a face is (match.js): the mean of each person, the faces chosen by hand (the newest
+ * 30 of each: the truest examples), who was marked by hand as looking like whom, whether it has a name (or is "Me"); the
+ * faces said not to be faces (the latest 2000) and not to be a person (the latest 3000); the version of the rules its
+ * questions were asked with. Fingerprints in base64 (512 bytes: 128 float32).
+ */
+function faces_model(int $uid): array
+{
+    $st = db()->prepare('SELECT id, uid, centroid, faces, alike, name, me FROM ' . t('photo_people') . ' WHERE user_id = ? AND centroid IS NOT NULL');
     $st->execute([$uid]);
     $people = [];
-    foreach ($st->fetchAll() as $p) $people[(int)$p['id']] = ['v' => face_vec((string)$p['centroid']), 'n' => (int)$p['faces'], 'refs' => [], 'alike' => array_flip(id_list($p['alike'])), 'named' => $p['name'] !== null || (int)$p['me']];
-    if (!$people) return [];
-    // the faces chosen by hand, the newest 30 of each person
-    $st = db()->prepare('SELECT person_id, descriptor FROM ' . t('photo_faces') . ' WHERE user_id = ? AND manual = 1 AND person_id IN (' . implode(',', array_keys($people)) . ') ORDER BY id DESC');
-    $st->execute([$uid]);
-    foreach ($st->fetchAll() as $r) { $p = (int)$r['person_id']; if (count($people[$p]['refs']) < 30 && ($v = face_vec((string)$r['descriptor']))) $people[$p]['refs'][] = $v; }
-    // look-alikes found by themselves: among the people with a few faces (the largest 150, to stay quick), one of the two
-    // with a name (between two people without one there is nothing to ask)
-    $big = array_keys(array_filter($people, fn($p) => $p['n'] >= 5));
-    usort($big, fn($a, $b) => $people[$b]['n'] <=> $people[$a]['n']);
-    $big = array_slice($big, 0, 150);
-    foreach ($big as $i => $a) for ($j = $i + 1; $j < count($big); $j++) {
-        $b = $big[$j];
-        if (($people[$a]['named'] || $people[$b]['named']) && face_dist($people[$a]['v'], $people[$b]['v']) < FACE_ALIKE) { $people[$a]['alike'][$b] = 1; $people[$b]['alike'][$a] = 1; }
+    $byId = [];
+    foreach ($st->fetchAll() as $p) {
+        $byId[(int)$p['id']] = $p['uid'];
+        if (strlen((string)$p['centroid']) !== 512) continue;
+        $people[(int)$p['id']] = ['id' => $p['uid'], 'v' => base64_encode((string)$p['centroid']), 'n' => (int)$p['faces'], 'refs' => [], 'alike' => id_list($p['alike']), 'named' => $p['name'] !== null || (int)$p['me']];
     }
-    foreach ($people as &$p) $p['alike'] = array_filter($p['alike'], fn($x, $k) => isset($people[$k]), ARRAY_FILTER_USE_BOTH);
-    unset($p);
-    return $people;
-}
-
-/** The precision of recognition chosen by an account (Settings › Recognition precision): a key of FACE_LEVELS. */
-function face_level(int $uid): string
-{
-    $l = photo_prefs($uid)['match'] ?? 'auto';
-    return is_string($l) && isset(FACE_LEVELS[$l]) ? $l : 'auto';
-}
-
-/** The rules of matching in use (FACE_LEVELS): those of the account given, kept for face_near() and face_decide(). */
-function face_rules(?int $uid = null): array
-{
-    static $r = null;
-    if ($uid !== null) $r = FACE_LEVELS[face_level($uid)];
-    return $r ?? FACE_LEVELS['auto'];
-}
-
-/**
- * How near a face is to each person (the mean, or the nearest face chosen by hand), the nearest first: [[id, distance]].
- * With 'auto' the distances are stretched for a person with many faces or many chosen by hand (FACE_LEVELS: mean, refs),
- * so that they are all compared with the same 'same'.
- */
-function face_near(array $vec, array $people): array
-{
-    $r = face_rules();
-    $out = [];
-    foreach ($people as $pid => $p) {
-        $km = $kr = 1.0;
-        if (isset($r['mean'])) {
-            $km = $r['same'] / ($r['same'] - $r['mean'] * (1 - 1 / sqrt(max(1, (int)($p['n'] ?? 1)))));
-            $kr = $r['same'] / ($r['same'] - $r['refs'] * log(max(1, count($p['refs'] ?? [])), 2));
+    if ($people) {
+        $st = db()->prepare('SELECT person_id, descriptor FROM ' . t('photo_faces') . ' WHERE user_id = ? AND manual = 1 AND person_id IS NOT NULL ORDER BY id DESC');
+        $st->execute([$uid]);
+        foreach ($st->fetchAll() as $r) {
+            $p = (int)$r['person_id'];
+            if (isset($people[$p]) && count($people[$p]['refs']) < 30 && strlen((string)$r['descriptor']) === 512) $people[$p]['refs'][] = base64_encode((string)$r['descriptor']);
         }
-        $d = face_dist($vec, $p['v']) * $km;
-        foreach ($p['refs'] ?? [] as $x) { $e = face_dist($vec, $x) * $kr; if ($e < $d) $d = $e; }
-        if ($d < $r['same'] + FACE_ALIKE_GAP) $out[] = [$pid, $d];
+        foreach ($people as &$p) $p['alike'] = array_values(array_filter(array_map(fn($i) => $byId[$i] ?? null, $p['alike'])));
+        unset($p);
     }
-    usort($out, fn($a, $b) => $a[1] <=> $b[1]);
-    return $out;
+    $not = [];
+    if (photos_hand_ok()) {
+        $st = db()->prepare('SELECT descriptor FROM ' . t('photo_notfaces') . ' WHERE user_id = ? ORDER BY id DESC LIMIT 2000');
+        $st->execute([$uid]);
+        foreach ($st->fetchAll(PDO::FETCH_COLUMN) as $b) if (strlen((string)$b) === 512) $not[] = base64_encode((string)$b);
+    }
+    $notp = [];
+    if (photos_notp_ok()) {
+        $st = db()->prepare('SELECT not_person, descriptor FROM ' . t('photo_faces') . ' WHERE user_id = ? AND not_person IS NOT NULL ORDER BY id DESC LIMIT 3000');
+        $st->execute([$uid]);
+        foreach ($st->fetchAll() as $r) if (isset($byId[(int)$r['not_person']]) && strlen((string)$r['descriptor']) === 512) $notp[$byId[(int)$r['not_person']]][] = base64_encode((string)$r['descriptor']);
+    }
+    return ['people' => array_values($people), 'not' => $not, 'notp' => (object)$notp, 'rules' => (int)setting('photos_face_rules_' . $uid, '0')];
 }
 
-/**
- * Who a face is, among the people not already in the same photo ($taken: one person is never twice in a photo, the
- * strongest help with twins photographed together): ['person' => id or null (somebody new), 'doubt' => [ids] when it
- * may be more than one of them (then SavPhotos asks), 'sure' => counts in the mean].
- */
-function face_decide(array $near, array $people, array $taken, bool $weak = false): array
+/** What the browser must know of a photo before deciding its faces: the faces chosen by hand (kept) and the tags taken away. */
+function faces_prep(array $n): array
 {
-    $near = array_values(array_filter($near, fn($c) => !isset($taken[$c[0]])));
-    $r = face_rules();
-    $same = $r['same'];
-    // a small or uncertain face: only a very near match places it; never asked, never somebody new (none: nobody's)
-    if ($weak) return $near && $near[0][1] < $r['weak'] ? ['person' => $near[0][0], 'doubt' => null, 'sure' => false] : ['person' => null, 'doubt' => null, 'sure' => false, 'none' => true];
-    if (!$near) return ['person' => null, 'doubt' => null, 'sure' => true];
-    [$p1, $d1] = $near[0];
-    $alike = $people[$p1]['alike'] ?? [];
-    $limit = $alike ? $same - 0.08 : $same;
-    // asked only about people with a name (or "Me"): between people without one, the nearest (they can be merged later)
-    $ask = fn(array $ids) => array_filter($ids, fn($id) => !empty($people[$id]['named'])) ? ['person' => null, 'doubt' => $ids, 'sure' => false] : ['person' => $p1, 'doubt' => null, 'sure' => false];
-    // one of two look-alikes, and the other is near too: ask
-    $twins = array_values(array_filter($near, fn($c) => $c[0] !== $p1 && isset($alike[$c[0]]) && $c[1] < $d1 + FACE_ALIKE_GAP));
-    if ($alike && $d1 < $same && $twins) return $ask(array_merge([$p1], array_column(array_slice($twins, 0, 3), 0)));
-    // near enough for anyone else, but this person looks like somebody: not decided alone, asked ("Is this Luca?")
-    if ($alike && $d1 >= $limit && $d1 < $same) return $ask([$p1]);
-    if ($d1 >= $limit) return ['person' => null, 'doubt' => null, 'sure' => true];
-    // two people almost as near (and not very near to the first): ask
-    if (isset($near[1]) && $d1 >= $r['ask'] && $near[1][1] < $same && $near[1][1] - $d1 < $r['margin']) return $ask([$p1, $near[1][0]]);
-    return ['person' => $p1, 'doubt' => null, 'sure' => $d1 < min(FACE_SURE, $same - 0.06) && !$alike];
-}
-
-/**
- * The faces of one photo, together: the nearest match is decided first, then the others without the people already
- * taken. $known: the people of faces in it chosen by hand (kept). Returns, for each face (same keys), face_decide().
- */
-function face_photo(array $vecs, array $people, array $known = [], array $weak = []): array
-{
-    $near = array_map(fn($v) => face_near($v, $people), $vecs);
-    $order = array_keys($vecs);
-    usort($order, fn($a, $b) => ($near[$a][0][1] ?? 9) <=> ($near[$b][0][1] ?? 9));
-    $taken = array_flip($known);
-    $out = [];
-    foreach ($order as $k) {
-        $out[$k] = face_decide($near[$k], $people, $taken, !empty($weak[$k]));
-        if ($out[$k]['person']) $taken[$out[$k]['person']] = 1;
-    }
-    return $out;
-}
-
-/**
- * Looks again at the faces SavPhotos placed by itself among these people (after two were marked as looking alike, or
- * asked from a person): the doubtful ones are asked ("Who is this?"), the others stay. Returns how many are now asked.
- */
-function faces_recheck(int $uid, array $pids): int
-{
-    foreach ($pids as $pid) person_refresh((int)$pid);
-    $people = face_people($uid);
-    $st = db()->prepare('SELECT id, node_id, person_id, descriptor, score, w, h FROM ' . t('photo_faces') . ' WHERE user_id = ? AND manual = 0 AND person_id IN (' . implode(',', array_map('intval', $pids)) . ')');
-    $st->execute([$uid]);
-    $byNode = [];
-    foreach ($st->fetchAll() as $f) $byNode[(int)$f['node_id']][] = $f;
-    $up = db()->prepare('UPDATE ' . t('photo_faces') . ' SET person_id = ?, sure = ?, doubt = ? WHERE id = ?');
-    $kn = db()->prepare('SELECT person_id FROM ' . t('photo_faces') . ' WHERE node_id = ? AND manual = 1 AND person_id IS NOT NULL');
-    $asked = 0;
-    foreach ($byNode as $node => $faces) {
-        $kn->execute([$node]);
-        $vecs = $weak = [];
-        foreach ($faces as $i => $f) { $vecs[$i] = face_vec((string)$f['descriptor']); $weak[$i] = face_weak((int)$f['score'], (int)$f['w'], (int)$f['h']); }
-        foreach (face_photo($vecs, $people, array_map('intval', $kn->fetchAll(PDO::FETCH_COLUMN)), $weak) as $i => $r) {
-            $f = $faces[$i];
-            if ($r['doubt']) { $up->execute([null, 0, implode(',', $r['doubt']), $f['id']]); $asked++; }
-            elseif (!empty($r['none'])) $up->execute([null, 0, null, $f['id']]); // too poor a face to say who it is
-            elseif ($r['person'] && $r['person'] !== (int)$f['person_id']) $up->execute([$r['person'], (int)$r['sure'], null, $f['id']]);
-            elseif (!$r['person'] && !in_array((int)$f['person_id'], $pids, true)) $up->execute([person_new($uid, null, $vecs[$i]), 1, null, $f['id']]);
-            else $up->execute([(int)$f['person_id'], (int)($r['sure'] && $r['person'] === (int)$f['person_id']), null, $f['id']]);
-        }
-    }
-    foreach ($pids as $pid) person_refresh((int)$pid);
-    return $asked;
-}
-
-/**
- * The faces SavPhotos put by itself on people with a name (or "Me") looked at again with the precision chosen now (Settings ›
- * Recognition precision), from the face after $after on, for about $secs seconds: one no longer near enough to its person is
- * decided again among all the people (another person, a question "Who is this?", somebody new without a name, or nobody's
- * for a poor face). Faces chosen by hand stay. ['after' => the last face looked at, 'done', 'moved', 'asked'].
- */
-function faces_relevel(int $uid, int $after = 0, float $secs = 6.0): array
-{
-    $t0 = microtime(true);
-    $people = face_people($uid);
-    $r = face_rules();
-    $named = array_keys(array_filter($people, fn($p) => !empty($p['named'])));
-    $out = ['after' => $after, 'done' => true, 'moved' => 0, 'asked' => 0];
-    if (!$named) return $out;
-    $F = t('photo_faces');
-    $st = db()->prepare("SELECT id, node_id, person_id, descriptor, score, w, h FROM $F WHERE user_id = ? AND manual = 0 AND id > ? AND person_id IN (" . implode(',', $named) . ') ORDER BY id LIMIT 300');
-    $up = db()->prepare("UPDATE $F SET person_id = ?, sure = ?, doubt = ? WHERE id = ?");
-    // the people of the other faces of the photo: one person is never twice in a photo
-    $others = db()->prepare("SELECT person_id FROM $F WHERE node_id = ? AND id <> ? AND person_id IS NOT NULL");
-    $touched = [];
-    for (;;) {
-        $st->execute([$uid, $out['after']]);
-        $rows = $st->fetchAll();
-        if (!$rows) break;
-        foreach ($rows as $f) {
-            $out['after'] = (int)$f['id'];
-            $pid = (int)$f['person_id'];
-            $vec = face_vec((string)$f['descriptor']);
-            if (!$vec) continue;
-            $weak = face_weak((int)$f['score'], (int)$f['w'], (int)$f['h']);
-            // still near enough to its own person (measured as face_decide would): it stays, quickly
-            $own = face_near($vec, [$pid => $people[$pid]]);
-            $limit = $weak ? $r['weak'] : (!empty($people[$pid]['alike']) ? $r['same'] - 0.08 : $r['same']);
-            if ($own && $own[0][1] < $limit) continue;
-            $others->execute([$f['node_id'], $f['id']]);
-            $d = face_decide(face_near($vec, $people), $people, array_flip(array_map('intval', $others->fetchAll(PDO::FETCH_COLUMN))), $weak);
-            if (!$d['doubt'] && $d['person'] === $pid) continue;
-            if ($d['doubt']) { $up->execute([null, 0, implode(',', $d['doubt']), $f['id']]); $out['asked']++; }
-            elseif (!empty($d['none'])) $up->execute([null, 0, null, $f['id']]);
-            elseif ($d['person']) { $up->execute([$d['person'], (int)$d['sure'], null, $f['id']]); $touched[$d['person']] = true; }
-            else { $np = person_new($uid, null, $vec); $people[$np] = ['v' => $vec, 'n' => 1, 'refs' => [], 'alike' => [], 'named' => false]; $up->execute([$np, 1, null, $f['id']]); }
-            $touched[$pid] = true;
-            $out['moved']++;
-        }
-        if (microtime(true) - $t0 > $secs) { $out['done'] = count($rows) < 300 ? $out['done'] : false; break; }
-    }
-    foreach (array_keys($touched) as $p) person_refresh((int)$p);
-    return $out;
+    $st = db()->prepare('SELECT f.id, p.uid, f.x, f.y, f.w, f.h FROM ' . t('photo_faces') . ' f LEFT JOIN ' . t('photo_people') . ' p ON p.id = f.person_id WHERE f.node_id = ? AND f.manual = 1');
+    $st->execute([$n['id']]);
+    return [
+        'hand' => array_map(fn($r) => ['f' => (int)$r['id'], 'p' => $r['uid'], 'b' => array_map('intval', [$r['x'], $r['y'], $r['w'], $r['h']])], $st->fetchAll()),
+        'off' => faceoff_boxes((int)$n['id']),
+    ];
 }
 
 function person_new(int $uid, ?string $name = null, ?array $vec = null): int
@@ -1949,185 +1811,56 @@ function person_new(int $uid, ?string $name = null, ?array $vec = null): int
 }
 
 /**
- * Keeps the faces found by the browser in a photo and gives each one its person: the nearest of the account (the mean of
- * its faces) when close enough, otherwise a new person without a name (people are named by the person, never guessed).
- * $faces: [['b' => [x, y, w, h] (0..1), 's' => score, 'd' => base64 of 128 float32, 'c' => base64 of a small JPEG]]
+ * Keeps the faces the browser found in a photo, and who it decided each one is (match.js). $faces: [{b: [x, y, w, h] (0..1),
+ * s: score (0..1), d: base64 of 128 float32, c: base64 of a small JPEG, and either hand: the id of a face of this photo
+ * chosen by hand, found again (it takes the new box and picture; the person stays), or pid: the person (an id of the
+ * account, already checked; null: nobody's), sure (counts in its mean), doubt: [person ids] (SavPhotos asks)}]. The faces
+ * SavPhotos placed before in this photo go. [how many are kept, the people whose faces changed (person_refresh them)].
  */
-function faces_store(array $n, array $faces): int
+function faces_store(array $n, array $faces): array
 {
     $uid = (int)$n['user_id'];
     $F = t('photo_faces');
-    // the people of the faces found before (looked at again): set again at the end, gone when left without faces and a name
     $was = db()->prepare("SELECT DISTINCT person_id FROM $F WHERE node_id = ? AND manual = 0 AND person_id IS NOT NULL");
     $was->execute([$n['id']]);
-    $before = array_map('intval', $was->fetchAll(PDO::FETCH_COLUMN));
+    $touched = array_fill_keys(array_map('intval', $was->fetchAll(PDO::FETCH_COLUMN)), true);
     db()->prepare("DELETE FROM $F WHERE node_id = ? AND manual = 0")->execute([$n['id']]);
-    $people = face_people($uid);
-    // the people of faces of this photo chosen by hand (kept): nobody else here can be them
-    $kn = db()->prepare("SELECT person_id FROM $F WHERE node_id = ? AND manual = 1 AND person_id IS NOT NULL");
-    $kn->execute([$n['id']]);
-    $known = array_map('intval', $kn->fetchAll(PDO::FETCH_COLUMN));
-    // where the faces chosen by hand are (kept): a face found again in the same place is that one, not a second
-    $mb = db()->prepare("SELECT id, person_id, x, y, w, h FROM $F WHERE node_id = ? AND manual = 1");
+    $mb = db()->prepare("SELECT id, person_id FROM $F WHERE node_id = ? AND manual = 1");
     $mb->execute([$n['id']]);
-    $hand = $mb->fetchAll();
-    // [share of a covered by b, intersection over union]
-    $cover = function (array $a, array $m): array {
-        $ix = max(0, min($a[0] + $a[2], $m['x'] + $m['w']) - max($a[0], (int)$m['x']));
-        $iy = max(0, min($a[1] + $a[3], $m['y'] + $m['h']) - max($a[1], (int)$m['y']));
-        $i = $ix * $iy;
-        return [$i / max(1, $a[2] * $a[3]), $i / max(1, $a[2] * $a[3] + $m['w'] * $m['h'] - $i)];
-    };
-    $over = function (array $a) use (&$hand, $cover): bool {
-        foreach ($hand as $m) if ($cover($a, $m)[1] > 0.4) return true;
-        return false;
-    };
+    $hand = [];
+    foreach ($mb->fetchAll() as $m) $hand[(int)$m['id']] = $m['person_id'] !== null ? (int)$m['person_id'] : null;
+    // one person is never twice in a photo
+    $here = array_fill_keys(array_filter($hand), true);
+    $fix = db()->prepare("UPDATE $F SET x = ?, y = ?, w = ?, h = ?, score = ?, descriptor = ?, crop = COALESCE(?, crop), bkey = ? WHERE id = ?");
     $ins = db()->prepare("INSERT INTO $F (user_id, node_id, bkey, person_id, x, y, w, h, score, descriptor, crop, sure, doubt, created_at) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?)");
     $kept = 0;
-    $touched = [];
-    // first what each face is (read and checked), then who: all the faces of the photo together
-    $ok = [];
-    $all = [];
-    $not = face_not_list($uid);
-    $notp = face_notp_list($uid);
+    $fixed = [];
     foreach (array_slice($faces, 0, FACE_MAX_PER_PHOTO) as $f) {
         if (!is_array($f) || !is_array($f['b'] ?? null) || count($f['b']) !== 4) continue;
         $bin = base64_decode((string)($f['d'] ?? ''), true);
-        if ($bin === false || strlen($bin) !== 512) continue;
-        $vec = face_vec($bin);
-        if (!$vec || array_filter($vec, fn($x) => !is_finite($x))) continue;
-        if ($not && face_not($vec, $not)) continue; // said not to be a person
+        if ($bin === false || strlen($bin) !== 512 || array_filter(face_vec($bin), fn($x) => !is_finite($x))) continue;
         [$x, $y, $w, $h] = array_map(fn($v) => max(0, min(10000, (int)round((float)$v * 10000))), $f['b']);
         if ($w < 50 || $h < 50) continue;
         $crop = null;
         if (is_string($f['c'] ?? null) && strlen($f['c']) < 60000 && ($raw = base64_decode($f['c'], true)) !== false && ($i = @getimagesizefromstring($raw)) && $i[2] === IMAGETYPE_JPEG && $i[0] <= 256 && $i[1] <= 256) $crop = $raw;
-        $all[] = ['vec' => $vec, 'bin' => $bin, 'box' => [$x, $y, $w, $h], 's' => max(0, min(1000, (int)round((float)($f['s'] ?? 0) * 1000))), 'crop' => $crop];
-    }
-    // a face chosen by hand found again: it takes the new box and picture (the person stays). One that held two heads (a
-    // box made before they were told apart: its picture shows both) keeps the one most like its person; the other head
-    // becomes a face of its own
-    $fix = db()->prepare("UPDATE $F SET x = ?, y = ?, w = ?, h = ?, score = ?, descriptor = ?, crop = COALESCE(?, crop), bkey = ? WHERE id = ?");
-    $used = [];
-    $redone = [];
-    foreach ($hand as $k => $m) {
-        $in = [];
-        foreach ($all as $i => $f) if (!isset($used[$i])) { [$share, $iou] = $cover($f['box'], $m); if ($share > 0.6 || $iou > 0.4) $in[$i] = $iou; }
-        if (!$in) continue;
-        $pick = array_key_first($in);
-        $pv = $m['person_id'] && isset($people[(int)$m['person_id']]) ? $people[(int)$m['person_id']]['v'] : null;
-        foreach ($in as $i => $iou) if ($pv ? face_dist($all[$i]['vec'], $pv) < face_dist($all[$pick]['vec'], $pv) : $iou > $in[$pick]) $pick = $i;
-        $f = $all[$pick];
-        [$x, $y, $w, $h] = $f['box'];
-        $fix->execute([$x, $y, $w, $h, $f['s'], $f['bin'], $f['crop'], $n['bkey'], $m['id']]);
-        $used[$pick] = true;
-        if ($m['person_id']) $redone[(int)$m['person_id']] = true;
-        if (count($in) > 1) foreach (array_keys($in) as $i) if ($i !== $pick) $used[$i] = false; // the other head: free
-        $hand[$k] = ['id' => $m['id'], 'person_id' => $m['person_id'], 'x' => $x, 'y' => $y, 'w' => $w, 'h' => $h];
-    }
-    $off = faceoff_boxes((int)$n['id']);
-    foreach ($all as $i => $f) {
-        if (($used[$i] ?? null) === true) continue;
-        if (!isset($used[$i]) && $hand && $over($f['box'])) continue; // the same face as one chosen by hand
-        if ($off && array_filter($off, fn($b) => box_iou($f['box'], $b) > 0.4)) continue; // a tag taken away there by hand
-        $ok[] = $f;
-    }
-    foreach (face_photo(array_column($ok, 'vec'), $people, $known, array_map(fn($f) => face_weak($f['s'], $f['box'][2], $f['box'][3]), $ok)) as $i => $r) {
-        $f = $ok[$i];
-        $best = $r['person'];
-        // a face like one said by hand not to be this person: never them again (nobody's, until it is named)
-        $refused = $best !== null && !empty($notp[$best]) && array_filter($notp[$best], fn($v) => face_dist($f['vec'], $v) < 0.45);
-        if ($refused) { $best = null; $r['doubt'] = null; $r['none'] = true; }
-        if ($r['doubt'] || !empty($r['none'])) $best = null; // SavPhotos asks: nobody's until the answer; or a face too poor to say
-        elseif ($best === null) { $best = person_new($uid, null, $f['vec']); $people[$best] = ['v' => $f['vec'], 'n' => 1, 'refs' => [], 'alike' => []]; }
-        else {
-            $p = &$people[$best];
-            // only a face it is sure of moves the mean (towards it): doubtful matches never make a person drift
-            if ($r['sure']) $p['v'] = array_map(fn($a, $b) => ($a * $p['n'] + $b) / ($p['n'] + 1), $p['v'], $f['vec']);
-            $p['n']++;
-            unset($p);
-            $touched[$best] = true;
+        $s = max(0, min(1000, (int)round((float)($f['s'] ?? 0) * 1000)));
+        if (isset($f['hand'])) {
+            $hid = (int)$f['hand'];
+            if (!array_key_exists($hid, $hand) || isset($fixed[$hid])) continue;
+            $fix->execute([$x, $y, $w, $h, $s, $bin, $crop, $n['bkey'], $hid]);
+            $fixed[$hid] = true;
+            if ($hand[$hid]) $touched[$hand[$hid]] = true;
+            continue;
         }
-        [$x, $y, $w, $h] = $f['box'];
-        $ins->execute([$uid, $n['id'], $n['bkey'], $best, $x, $y, $w, $h, $f['s'], $f['bin'], $f['crop'], (int)$r['sure'], $r['doubt'] ? implode(',', $r['doubt']) : null, now_utc()]);
+        $pid = isset($f['pid']) ? (int)$f['pid'] : null;
+        if ($pid && isset($here[$pid])) $pid = null;
+        $doubt = $pid ? [] : array_values(array_unique(array_map('intval', (array)($f['doubt'] ?? []))));
+        $ins->execute([$uid, $n['id'], $n['bkey'], $pid, $x, $y, $w, $h, $s, $bin, $crop, $pid && !empty($f['sure']) ? 1 : 0, $doubt ? implode(',', $doubt) : null, now_utc()]);
         $kept++;
+        if ($pid) { $here[$pid] = true; $touched[$pid] = true; }
     }
-    $up = db()->prepare('UPDATE ' . t('photo_people') . ' SET centroid = ?, faces = ?, updated_at = ? WHERE id = ?');
-    foreach (array_keys($touched) as $pid) $up->execute([face_bin($people[$pid]['v']), $people[$pid]['n'], now_utc(), $pid]);
     db()->prepare('UPDATE ' . t('photo_meta') . ' SET faces_bkey = ? WHERE node_id = ?')->execute([$n['bkey'], $n['id']]);
-    foreach (array_unique(array_merge(array_diff($before, array_keys($touched)), array_keys($redone))) as $pid) person_refresh($pid);
-    return $kept;
-}
-
-/**
- * The faces almost identical (FACE_COPY) to these, chosen by hand for $target: the same picture in another photo. Those
- * SavPhotos placed by itself in a person without a name, or asked about, go to $target too. Returns them (id, person_id before).
- */
-function face_copies_follow(int $uid, array $ids, int $target): array
-{
-    $F = t('photo_faces');
-    $st = db()->prepare("SELECT descriptor FROM $F WHERE user_id = ? AND id IN (" . implode(',', array_map('intval', $ids ?: [0])) . ')');
-    $st->execute([$uid]);
-    $mine = array_filter(array_map(fn($b) => face_vec((string)$b), $st->fetchAll(PDO::FETCH_COLUMN)));
-    if (!$mine) return [];
-    $st = db()->prepare("SELECT f.id, f.person_id, f.node_id, f.descriptor FROM $F f LEFT JOIN " . t('photo_people') . " p ON p.id = f.person_id
-        WHERE f.user_id = ? AND f.manual = 0 AND (f.person_id IS NULL OR (p.name IS NULL AND p.me = 0)) AND (f.person_id IS NULL OR f.person_id <> ?) LIMIT 20000");
-    $st->execute([$uid, $target]);
-    $moved = [];
-    $taken = db()->prepare("SELECT 1 FROM $F WHERE node_id = ? AND person_id = ? LIMIT 1");
-    foreach ($st->fetchAll() as $f) {
-        $v = face_vec((string)$f['descriptor']);
-        if (!$v) continue;
-        foreach ($mine as $m) if (face_dist($v, $m) < FACE_COPY) {
-            // one person is never twice in a photo
-            $taken->execute([$f['node_id'], $target]);
-            if (!$taken->fetchColumn()) { $moved[] = ['id' => (int)$f['id'], 'person_id' => $f['person_id']]; db()->prepare("UPDATE $F SET person_id = ?, sure = 1, doubt = NULL WHERE id = ?")->execute([$target, $f['id']]); }
-            break;
-        }
-    }
-    return $moved;
-}
-
-/** A face whose fingerprint is not reliable: found with little certainty, or small in the photo. */
-function face_weak(int $score, int $w, int $h): bool
-{
-    return $score < FACE_WEAK_SCORE || ($w < FACE_WEAK_SIZE && $h < FACE_WEAK_SIZE);
-}
-
-/**
- * The questions asked before the rules of now (FACE_RULES), once for each account: each face asked about is decided again,
- * and asked only if it still has to be.
- */
-function faces_redoubt(int $uid): void
-{
-    $key = 'photos_face_rules_' . $uid;
-    if ((int)setting($key, '0') >= FACE_RULES) return;
-    $F = t('photo_faces');
-    $st = db()->prepare("SELECT id, node_id, descriptor, score, w, h FROM $F WHERE user_id = ? AND doubt IS NOT NULL AND manual = 0 LIMIT 3000");
-    $st->execute([$uid]);
-    $byNode = [];
-    foreach ($st->fetchAll() as $f) $byNode[(int)$f['node_id']][] = $f;
-    if ($byNode) {
-        $people = face_people($uid);
-        $up = db()->prepare("UPDATE $F SET person_id = ?, sure = ?, doubt = ? WHERE id = ?");
-        $kn = db()->prepare("SELECT person_id FROM $F WHERE node_id = ? AND doubt IS NULL AND person_id IS NOT NULL");
-        $touched = [];
-        db()->beginTransaction();
-        foreach ($byNode as $node => $faces) {
-            $kn->execute([$node]);
-            $vecs = $weak = [];
-            foreach ($faces as $i => $f) { $vecs[$i] = face_vec((string)$f['descriptor']); $weak[$i] = face_weak((int)$f['score'], (int)$f['w'], (int)$f['h']); }
-            foreach (face_photo($vecs, $people, array_map('intval', $kn->fetchAll(PDO::FETCH_COLUMN)), $weak) as $i => $r) {
-                $f = $faces[$i];
-                if ($r['doubt']) { $up->execute([null, 0, implode(',', $r['doubt']), $f['id']]); continue; }
-                $pid = $r['person'] ?? (!empty($r['none']) ? null : person_new($uid, null, $vecs[$i]));
-                $up->execute([$pid, (int)$r['sure'], null, $f['id']]);
-                if ($pid) $touched[$pid] = true;
-            }
-        }
-        foreach (array_keys($touched) as $pid) person_refresh($pid);
-        db()->commit();
-    }
-    set_setting($key, (string)FACE_RULES);
+    return [$kept, array_keys($touched)];
 }
 
 /** How many faces SavPhotos asks about ("Who is this?"), of photos still there. */
@@ -2234,33 +1967,6 @@ function box_iou(array $a, array $b): float
     $iy = max(0, min($a[1] + $a[3], $b[1] + $b[3]) - max($a[1], $b[1]));
     $i = $ix * $iy;
     return $i / max(1, $a[2] * $a[3] + $b[2] * $b[3] - $i);
-}
-
-/** The faces said not to be each person: [person id => [vectors]]. */
-function face_notp_list(int $uid): array
-{
-    if (!photos_notp_ok()) return [];
-    $st = db()->prepare('SELECT not_person, descriptor FROM ' . t('photo_faces') . ' WHERE user_id = ? AND not_person IS NOT NULL ORDER BY id DESC LIMIT 3000');
-    $st->execute([$uid]);
-    $out = [];
-    foreach ($st->fetchAll() as $r) if ($v = face_vec((string)$r['descriptor'])) $out[(int)$r['not_person']][] = $v;
-    return $out;
-}
-
-/** The faces said not to be of a person (FACE_NOT apart at most): vectors, the latest 2000. */
-function face_not_list(int $uid): array
-{
-    if (!photos_hand_ok()) return [];
-    $st = db()->prepare('SELECT descriptor FROM ' . t('photo_notfaces') . ' WHERE user_id = ? ORDER BY id DESC LIMIT 2000');
-    $st->execute([$uid]);
-    return array_values(array_filter(array_map(fn($b) => face_vec((string)$b), $st->fetchAll(PDO::FETCH_COLUMN))));
-}
-
-/** Whether a face is one of those said not to be of a person (the same thing, found again). */
-function face_not(array $vec, array $not): bool
-{
-    foreach ($not as $v) if (face_dist($vec, $v) < 0.4) return true;
-    return false;
 }
 
 /**
@@ -2890,20 +2596,161 @@ function photos_route(string $r): void
             $st->execute([$u['id']]);
             send_json(['ok' => true, 'items' => $items, 'left' => (int)$st->fetchColumn()]);
 
+        case 'photos.faces.model':
+            // What the browser needs to decide who a face is (faces_model): the people, the faces said not to be faces or a person
+            $u = photos_reader();
+            send_json(['ok' => true] + faces_model((int)$u['id']));
+
+        case 'photos.faces.prep':
+            // ?ids=a,b,c (at most 40): for each photo of the account, the faces chosen by hand and the tags taken away (faces_prep)
+            $u = photos_reader();
+            $out = [];
+            foreach (array_slice(array_filter(explode(',', (string)($_GET['ids'] ?? ''))), 0, 40) as $id) {
+                $n = node_by_uid($id);
+                if ($n && (int)$n['user_id'] === (int)$u['id'] && $n['kind'] === 'file') $out[$id] = faces_prep($n);
+            }
+            send_json(['ok' => true, 'items' => (object)$out]);
+
         case 'photos.faces.set':
-            // {id, v, faces: [{b, s, d, c}]}: the faces the browser found in a photo (none: there are none). v: the version of the
-            // content it looked at (a file replaced meanwhile is looked at again)
+            // {photos: [{id, v, faces}] (at most 12), fresh: {key: base64 mean}}: the faces the browser found in these photos and
+            // who it decided each one is (match.js; faces_store): p a person's uid, a key of fresh (somebody new, made here: the
+            // same key in several photos is the same new person) or null. v: the version of the content it looked at (a file
+            // replaced meanwhile is looked at again). {photos: {id: faces kept | 'stale' | 'skip'}, fresh: {key: uid}}
             $u = photos_writer();
-            if ((photo_prefs((int)$u['id'])['faces'] ?? true) === false) fail('faces_off', 409);
+            $uid = (int)$u['id'];
+            if ((photo_prefs($uid)['faces'] ?? true) === false) fail('faces_off', 409);
             $b = body();
-            $n = own_node($u, (string)($b['id'] ?? ''), 'file');
-            if (!$n['bkey'] || substr((string)$n['bkey'], 0, 8) !== (string)($b['v'] ?? '')) send_json(['ok' => true, 'stale' => true]);
-            $faces = is_array($b['faces'] ?? null) ? $b['faces'] : [];
-            if (noscan_has((int)$n['id'], 'faces')) send_json(['ok' => true, 'faces' => 0, 'noscan' => true]); // in an album kept from it
+            // a page from before the faces were decided in the browser: the photo stays to do, for a page reloaded
+            if (!is_array($b['photos'] ?? null)) fail('client_old', 409);
+            $list = array_values(array_filter(array_slice($b['photos'], 0, 12), 'is_array'));
+            $fresh = is_array($b['fresh'] ?? null) ? $b['fresh'] : [];
+            $named = [];
+            foreach ($list as $P) foreach ((array)($P['faces'] ?? []) as $f) if (is_array($f)) {
+                $named[] = $f['p'] ?? null;
+                foreach ((array)($f['doubt'] ?? []) as $d) $named[] = $d;
+            }
+            $ids = people_ids($uid, $named);
+            $made = [];
+            $out = [];
+            $touched = [];
             db()->beginTransaction();
-            $kept = faces_store($n, $faces);
+            foreach ($list as $P) {
+                $id = (string)($P['id'] ?? '');
+                $n = node_by_uid($id);
+                if (!$n || (int)$n['user_id'] !== $uid || $n['kind'] !== 'file') { $out[$id] = 'skip'; continue; }
+                if (!$n['bkey'] || substr((string)$n['bkey'], 0, 8) !== (string)($P['v'] ?? '')) { $out[$id] = 'stale'; continue; }
+                if (noscan_has((int)$n['id'], 'faces')) { $out[$id] = 0; continue; } // in an album kept from it
+                $faces = [];
+                foreach ((array)($P['faces'] ?? []) as $f) {
+                    if (!is_array($f)) continue;
+                    if (!isset($f['hand'])) $f = ['pid' => face_target($f['p'] ?? null, $ids, $fresh, $made, $uid), 'doubt' => array_values(array_filter(array_map(fn($d) => is_string($d) ? ($ids[$d] ?? null) : null, (array)($f['doubt'] ?? []))))] + $f;
+                    $faces[] = $f;
+                }
+                [$out[$id], $t] = faces_store($n, $faces);
+                foreach ($t as $p) $touched[$p] = true;
+            }
+            foreach ($made as $p) $touched[$p] = true;
+            foreach (array_keys($touched) as $p) person_refresh((int)$p);
             db()->commit();
-            send_json(['ok' => true, 'faces' => $kept]);
+            send_json(['ok' => true, 'photos' => (object)$out, 'fresh' => (object)people_made($made)]);
+
+        case 'photos.faces.list':
+            // ?mode=&after=: faces kept, with their fingerprints (d), for the browser to decide them again (match.js), 500 at a
+            // time from the face after "after". named: placed by SavPhotos on a person with a name or "Me" (Settings › Check
+            // the people already found); people&ids=uids: placed by SavPhotos on these people; doubts: asked about; ids&ids=face
+            // ids: these (at most 1000); copies&person=uid: placed by SavPhotos on nobody or on a person without a name other
+            // than this one, 5000 at a time and without fingerprints (asked with ids), and (first page) taken: the photos this
+            // person is in. ctx (not with ids, copies): for each photo of the page, its faces [id, person uid, chosen by hand,
+            // asked about]. next: the "after" of the next page (null: the last)
+            $u = photos_reader();
+            $uid = (int)$u['id'];
+            $F = t('photo_faces');
+            $PP = t('photo_people');
+            $mode = (string)($_GET['mode'] ?? '');
+            $after = max(0, (int)($_GET['after'] ?? 0));
+            $lim = 500;
+            $taken = null;
+            $sql = "SELECT f.id, f.node_id, p.uid AS puid, f.descriptor, f.score, f.w, f.h FROM $F f LEFT JOIN $PP p ON p.id = f.person_id WHERE f.user_id = ? AND f.id > ?";
+            $none = ['ok' => true, 'faces' => [], 'ctx' => (object)[], 'next' => null];
+            switch ($mode) {
+                case 'named':
+                    $sql .= ' AND f.manual = 0 AND (p.name IS NOT NULL OR p.me = 1)';
+                    break;
+                case 'people':
+                    $pids = array_values(people_ids($uid, explode(',', (string)($_GET['ids'] ?? ''))));
+                    if (!$pids) send_json($none);
+                    $sql .= ' AND f.manual = 0 AND f.person_id IN (' . implode(',', $pids) . ')';
+                    break;
+                case 'doubts':
+                    $sql .= ' AND f.manual = 0 AND f.doubt IS NOT NULL';
+                    break;
+                case 'ids':
+                    $fids = array_slice(array_values(array_unique(array_filter(array_map('intval', explode(',', (string)($_GET['ids'] ?? '')))))), 0, 1000);
+                    if (!$fids) send_json($none);
+                    $sql .= ' AND f.id IN (' . implode(',', $fids) . ')';
+                    $lim = 1000;
+                    break;
+                case 'copies':
+                    $target = photo_person_id($uid, $_GET['person'] ?? '');
+                    $sql .= " AND f.manual = 0 AND (f.person_id IS NULL OR (p.name IS NULL AND p.me = 0 AND f.person_id <> $target))";
+                    $lim = 5000;
+                    if (!$after) {
+                        $st = db()->prepare("SELECT DISTINCT node_id FROM $F WHERE person_id = ?");
+                        $st->execute([$target]);
+                        $taken = array_map('intval', $st->fetchAll(PDO::FETCH_COLUMN));
+                    }
+                    break;
+                default:
+                    fail('bad_request', 422);
+            }
+            $st = db()->prepare($sql . ' ORDER BY f.id LIMIT ' . ($lim + 1));
+            $st->execute([$uid, $after]);
+            $rows = $st->fetchAll();
+            $more = count($rows) > $lim;
+            $faces = array_map(fn($r) => ['id' => (int)$r['id'], 'n' => (int)$r['node_id'], 'p' => $r['puid'], 's' => (int)$r['score'], 'w' => (int)$r['w'], 'h' => (int)$r['h']]
+                + ($mode === 'copies' ? [] : ['d' => base64_encode((string)$r['descriptor'])]), array_slice($rows, 0, $lim));
+            $ctx = [];
+            if ($faces && $mode !== 'ids' && $mode !== 'copies') {
+                $st = db()->query("SELECT f.id, f.node_id, p.uid AS puid, f.manual, f.doubt FROM $F f LEFT JOIN $PP p ON p.id = f.person_id WHERE f.node_id IN (" . implode(',', array_unique(array_column($faces, 'n'))) . ')');
+                foreach ($st->fetchAll() as $r) $ctx[(int)$r['node_id']][] = [(int)$r['id'], $r['puid'], (int)$r['manual'], $r['doubt'] !== null ? 1 : 0];
+            }
+            send_json(['ok' => true, 'faces' => $faces, 'ctx' => (object)$ctx, 'next' => $more ? end($faces)['id'] : null] + ($taken !== null ? ['taken' => $taken] : []));
+
+        case 'photos.faces.decide':
+            // {changes: [{id, p, sure, doubt}] (at most 1000), fresh: {key: base64 mean}, rules}: faces SavPhotos placed by itself
+            // decided again in the browser (match.js): p a person's uid, a key of fresh (somebody new, made here) or null
+            // (nobody's), doubt: [uids] (SavPhotos asks). Faces chosen by hand are never moved this way. rules: the questions
+            // are now those of these rules (match.js RULES). {fresh: {key: uid}, doubts: how many are asked}
+            $u = photos_writer();
+            $uid = (int)$u['id'];
+            $b = body();
+            $changes = array_values(array_filter(array_slice(is_array($b['changes'] ?? null) ? $b['changes'] : [], 0, 1000), 'is_array'));
+            $fresh = is_array($b['fresh'] ?? null) ? $b['fresh'] : [];
+            $named = [];
+            foreach ($changes as $c) { $named[] = $c['p'] ?? null; foreach ((array)($c['doubt'] ?? []) as $d) $named[] = $d; }
+            $ids = people_ids($uid, $named);
+            $made = [];
+            $touched = [];
+            $F = t('photo_faces');
+            $cur = db()->prepare("SELECT person_id FROM $F WHERE id = ? AND user_id = ? AND manual = 0");
+            $up = db()->prepare("UPDATE $F SET person_id = ?, sure = ?, doubt = ? WHERE id = ?");
+            db()->beginTransaction();
+            foreach ($changes as $c) {
+                $fid = (int)($c['id'] ?? 0);
+                $cur->execute([$fid, $uid]);
+                $was = $cur->fetch();
+                if (!$was) continue;
+                $doubt = array_values(array_unique(array_filter(array_map(fn($d) => is_string($d) ? ($ids[$d] ?? null) : null, (array)($c['doubt'] ?? [])))));
+                $pid = $doubt ? null : face_target($c['p'] ?? null, $ids, $fresh, $made, $uid);
+                $up->execute([$pid, $pid && !empty($c['sure']) ? 1 : 0, $doubt ? implode(',', $doubt) : null, $fid]);
+                if ($was['person_id']) $touched[(int)$was['person_id']] = true;
+                if ($pid) $touched[$pid] = true;
+            }
+            foreach ($made as $p) $touched[$p] = true;
+            foreach (array_keys($touched) as $p) person_refresh((int)$p);
+            if (isset($b['rules'])) set_setting('photos_face_rules_' . $uid, (string)max(0, (int)$b['rules']));
+            db()->commit();
+            send_json(['ok' => true, 'fresh' => (object)people_made($made), 'doubts' => faces_doubt_count($uid)]);
 
         case 'photos.animals.todo':
             // ?limit=: pictures never looked at for animals (the browser looks, with COCO-SSD), newest first
@@ -3033,7 +2880,7 @@ function photos_route(string $r): void
 
         case 'photos.person.notface':
             // {id, animal}: the faces of this person are not of a person (an animal, a statue, a picture…): they go, and are
-            // never found as faces again (photo_notfaces, face_not); animal: the kind they are, added to those photos
+            // never found as faces again (photo_notfaces: the browser leaves them out, match.js); animal: the kind they are, added to those photos
             $u = photos_writer();
             if (!photos_hand_ok()) fail('server', 503);
             $b = body();
@@ -3220,7 +3067,6 @@ function photos_route(string $r): void
         case 'photos.people':
             // The people found in the photos (named first, then by how many photos), and how many photos are still to look at
             $u = photos_reader();
-            faces_redoubt((int)$u['id']); // the questions asked before the rules of now: looked at again, once
             $st = db()->prepare('SELECT COUNT(*) FROM ' . t('photo_meta') . ' m JOIN ' . t('nodes') . " n ON n.id = m.node_id WHERE m.user_id = ? AND n.trashed_at IS NULL AND n.bkey = m.bkey AND n.mime NOT LIKE 'video/%' AND n.mime <> 'image/gif' AND " . PHOTO_MEDIA . ' AND (m.faces_bkey IS NULL OR m.faces_bkey <> m.bkey) AND n.size <= 62914560' . noscan_sql('faces') . photo_scope_sql((int)$u['id']));
             $st->execute([$u['id']]);
             $left = (int)$st->fetchColumn();
@@ -3374,7 +3220,6 @@ function photos_route(string $r): void
         case 'photos.faces.doubts':
             // ?limit=: the faces SavPhotos is not sure of ("Who is this?"), each with the people it may be
             $u = photos_reader();
-            faces_redoubt((int)$u['id']);
             $st = db()->prepare('SELECT f.id, f.doubt, n.uid, n.name, n.bkey FROM ' . t('photo_faces') . ' f JOIN ' . t('nodes') . ' n ON n.id = f.node_id AND n.bkey = f.bkey AND n.trashed_at IS NULL
                 WHERE f.user_id = ? AND f.doubt IS NOT NULL ORDER BY f.id DESC LIMIT ' . max(1, min(100, (int)($_GET['limit'] ?? 40))));
             $st->execute([$u['id']]);
@@ -3387,7 +3232,7 @@ function photos_route(string $r): void
 
         case 'photos.person.alike':
             // {id, other, on}: these two people look alike (twins, siblings): stricter, and SavPhotos asks when a face could be
-            // either; turned on, the faces it placed by itself among them are looked at again. {asked: how many it now asks}
+            // either (turned on, the browser looks again at the faces it placed by itself among them: match.js recheck)
             $u = photos_writer();
             $a = person_own($u, body()['id'] ?? '');
             $b = person_own($u, body()['other'] ?? '');
@@ -3399,28 +3244,8 @@ function photos_route(string $r): void
                 if ($on) $l[] = (int)$y['id'];
                 db()->prepare('UPDATE ' . t('photo_people') . ' SET alike = ? WHERE id = ?')->execute([$l ? implode(',', array_values($l)) : null, $x['id']]);
             }
-            $asked = $on ? faces_recheck((int)$u['id'], [(int)$a['id'], (int)$b['id']]) : 0;
             db()->commit();
-            send_json(['ok' => true, 'asked' => $asked, 'person' => people_list((int)$u['id'], (int)$a['id'])[0] ?? null]);
-
-        case 'photos.faces.relevel':
-            // {after}: the faces SavPhotos put by itself on people with a name looked at again with the precision chosen now
-            // (faces_relevel), a part at a time: the browser asks again with the "after" of the answer until done
-            $u = photos_writer();
-            if ((photo_prefs((int)$u['id'])['faces'] ?? true) === false) fail('faces_off', 409);
-            db()->beginTransaction();
-            $r = faces_relevel((int)$u['id'], max(0, (int)(body()['after'] ?? 0)));
-            db()->commit();
-            send_json(['ok' => true] + $r + ['doubts' => faces_doubt_count((int)$u['id'])]);
-
-        case 'photos.person.recheck':
-            // {id}: the faces SavPhotos placed by itself in this person looked at again (the doubtful ones are asked)
-            $u = photos_writer();
-            $p = person_own($u, body()['id'] ?? '');
-            db()->beginTransaction();
-            $asked = faces_recheck((int)$u['id'], array_merge([(int)$p['id']], id_list($p['alike'])));
-            db()->commit();
-            send_json(['ok' => true, 'asked' => $asked, 'person' => people_list((int)$u['id'], (int)$p['id'])[0] ?? null]);
+            send_json(['ok' => true, 'person' => people_list((int)$u['id'], (int)$a['id'])[0] ?? null]);
 
         case 'photos.face.crop':
             // ?id=: the small picture of a face of this account
@@ -3573,8 +3398,7 @@ function photos_route(string $r): void
                 if (is_string($b['contact'] ?? null) && preg_match('/^[a-z0-9]{10}$/', $b['contact'])) db()->prepare('UPDATE ' . t('photo_people') . ' SET contact = COALESCE(contact, ?) WHERE id = ?')->execute([$b['contact'], $target]);
             } else $target = person_new((int)$u['id']);
             db()->prepare('UPDATE ' . t('photo_faces') . ' SET person_id = ?, manual = 1, doubt = NULL' . (photos_notp_ok() ? ', not_person = NULL' : '') . ' WHERE user_id = ? AND id IN (' . implode(',', array_map(fn($f) => (int)$f['id'], $faces)) . ')')->execute([$target, $u['id']]);
-            // the same face in other photos (copies, RAW+JPEG, bursts) placed by itself elsewhere or asked about: follows the answer
-            $faces = array_merge($faces, face_copies_follow((int)$u['id'], array_map(fn($f) => (int)$f['id'], $faces), $target));
+            // the same face in other photos (copies, RAW+JPEG, bursts) follows the answer: the browser finds them (match.js copiesFollow)
             foreach (array_unique(array_filter(array_map(fn($f) => (int)$f['person_id'], $faces))) as $old) if ($old !== $target) person_refresh($old);
             person_refresh($target);
             db()->commit();

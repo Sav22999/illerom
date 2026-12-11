@@ -1,6 +1,12 @@
 /** The version of SavPhotos (in the footer) and what changed in each one (the page #/changelog). Newest first. */
-export const VERSION = '1.2.9';
+export const VERSION = '1.2.11';
 export const CHANGES = [
+  {
+    v: '1.2.11', date: '2026-12-11', items: [
+      ['Face recognition is now entirely on your device: besides finding the faces, this browser also decides whose each face is (before, the server compared them). The server only keeps the result. The rules are the same as before, with the precision you chose', 'Il riconoscimento facciale ora avviene tutto sul tuo dispositivo: oltre a trovare i volti, è questo browser a decidere di chi è ogni volto (prima li confrontava il server). Il server conserva solo il risultato. Le regole sono le stesse di prima, con la precisione che hai scelto'],
+      ['Fewer duplicate people: the faces of a group of photos are first all found and then compared together, so the same new person seen in several photos becomes one person instead of many', 'Meno persone doppie: i volti di un gruppo di foto vengono prima trovati tutti e poi confrontati insieme, così la stessa persona nuova vista in più foto diventa una sola persona invece di tante'],
+    ],
+  },
   {
     v: '1.2.9', date: '2026-12-11', items: [
       ['Settings: the same sections, names and order as in the other SavOffice apps', 'Impostazioni: le stesse sezioni, gli stessi nomi e lo stesso ordine delle altre app di SavOffice'],

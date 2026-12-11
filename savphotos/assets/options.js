@@ -10,7 +10,7 @@ import { S, API, api, driveUrl } from './store.js';
 import { brand, credit, go, homeDefs, prefs, setPrefs, signOut, userMenu } from './account.js';
 import { SCANS, reshare } from './share.js';
 
-// the precisions of recognition, from the default to the least strict (FACE_LEVELS in savdrive/lib/photos.php)
+// the precisions of recognition, from the default to the least strict (LEVELS in match.js)
 const MATCH = ['auto', 'strictest', 'strict', 'balanced', 'loose'];
 
 export function settingsScreen(root, want = '') {
@@ -72,7 +72,7 @@ export function settingsScreen(root, want = '') {
     } }));
     rescan.classList.add('osub');
     rescan.hidden = p.faces === false;
-    // how strict matching a face to a person is (savdrive/lib/photos.php, FACE_LEVELS): Auto unless chosen. It counts for the
+    // how strict matching a face to a person is (match.js, LEVELS): Auto unless chosen. It counts for the
     // photos looked at from now on; "Check the people already found" applies it to the faces already given to a person
     const level = () => (MATCH.includes(prefs().match) ? prefs().match : 'auto');
     const match = row(t('s_match'), t('match_' + level() + '_t'), select(null, MATCH.map((k) => [k, t('match_' + k)]), level(), (v) => {
@@ -83,13 +83,9 @@ export function settingsScreen(root, want = '') {
     match.hidden = p.faces === false;
     const relevel = row(t('s_relevel'), t('s_relevel_t'), btn(t('s_rescan_btn'), { size: 'sm', appearance: 'outline', icon: 'users', onclick: async () => {
       if (!(await confirm(t('relevel_q'), t('relevel_qt', { level: t('match_' + level()) }), t('s_rescan_btn'), false))) return;
-      let after = 0, moved = 0, asked = 0;
       try {
-        for (;;) {
-          const r = await api('photos.faces.relevel', { after });
-          moved += r.moved || 0; asked += r.asked || 0; after = r.after;
-          if (r.done) break;
-        }
+        // decided in this browser (match.js), a part at a time
+        const { moved, asked } = await (await import('./match.js')).relevel();
         const n = moved.toLocaleString(getLang());
         toast(moved ? t(moved === 1 ? 'relevel_done_1' : 'relevel_done', { n }) + (asked ? ' ' + t(asked === 1 ? 'relevel_asked_1' : 'relevel_asked', { n: asked.toLocaleString(getLang()) }) : '') : t('relevel_done_0'), 'success', { duration: 8000 });
       } catch (err) { fail(err); }
