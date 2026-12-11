@@ -1,6 +1,12 @@
 /** The version of SavPhotos (in the footer) and what changed in each one (the page #/changelog). Newest first. */
-export const VERSION = '1.2.3';
+export const VERSION = '1.2.4';
 export const CHANGES = [
+  {
+    v: '1.2.4', date: '2026-12-11', items: [
+      ['Fewer faces given to the wrong person: Settings → Recognition precision. “Auto”, the default, is stricter than before and adapts to each person (a person with many photos is matched more strictly, a face almost as like two people is asked about); also Very strict, Strict, Balanced and Less strict (as up to 1.2.3)', 'Meno volti dati alla persona sbagliata: Impostazioni → Precisione del riconoscimento. «Automatica», quella di base, è più rigorosa di prima e si adatta a ogni persona (chi ha molte foto viene riconosciuto in modo più severo, per un volto che somiglia quasi allo stesso modo a due persone SavPhotos chiede); ci sono anche Molto rigorosa, Rigorosa, Bilanciata e Meno rigorosa (come fino alla 1.2.3)'],
+      ['Settings → Check the people already found: the faces SavPhotos gave by itself to a person with a name are checked again with the precision chosen, and those that no longer match leave that person (faces chosen by hand stay)', 'Impostazioni → Verifica le persone già trovate: i volti che SavPhotos ha dato da solo a una persona con un nome vengono verificati di nuovo con la precisione scelta, e quelli che non corrispondono più lasciano quella persona (i volti scelti a mano restano)'],
+    ],
+  },
   {
     v: '1.2.3', date: '2026-12-11', items: [
       ['“Who is it?” on a face: “Remove this tag” and “This is not a face” are in the window too, as in the menu of a tag, with Undo', '“Chi è?” su un volto: anche nella finestra ci sono “Togli questo tag” e “Questo non è un volto”, come nel menu di un tag, con Annulla'],

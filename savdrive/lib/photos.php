@@ -76,17 +76,31 @@ const CAT_WORDS = [
 const PHOTO_ADD_DIR = 'Added to albums'; // inside the folder of SavPhotos: a folder for each album whose link lets people add (photos.pub.add.*)
 const PHOTO_ADD_MAX = 4 * 1024 * 1024 * 1024; // the biggest file a visitor can add to an album (and always within the space of its owner)
 const PHOTO_META_V = 2;                    // photo_meta.meta_v: rows read before are read again (every detail, the place)
-const FACE_SAME = 0.52;                    // a face this close (euclidean) to a person (its mean, or a face confirmed by hand) is that person
-const FACE_SURE = 0.40;                    // this close: sure enough to count in the mean of the person (else it never drifts it)
-const FACE_MARGIN = 0.05;                  // two people nearer to each other than this, for one face: SavPhotos asks ("Who is this?")
-const FACE_ASK_FROM = 0.36;                // a face nearer than this to one person is that person, even with another one near too
+// How strict matching a face to a person is (Settings › Recognition precision: prefs 'match', auto unless chosen). Distances
+// are euclidean between the 128 numbers of two faces.
+//   same:   a face this close to a person (its mean, or a face confirmed by hand) is that person (look-alikes: 0.08 less)
+//   margin: from 'ask' on, a second person nearer than this to the first one too: SavPhotos asks ("Who is this?"), or gives
+//           the face to the nearest when neither has a name
+//   ask:    a face nearer than this to one person is that person, even with another one near too
+//   weak:   the only match a small or uncertain face gets (face_weak)
+//   mean, refs (auto only): a mean made of many faces lies nearer to everybody, strangers too, and the nearest of many faces
+//           chosen by hand is near a stranger more easily: with n faces the mean is measured as if 'same' were
+//           mean * (1 - 1/sqrt(n)) less, with k faces chosen by hand those as if it were refs * log2(k) less
+// 'loose' is what SavPhotos did up to 1.2.3, when it gave many faces to the wrong person.
+const FACE_LEVELS = [
+    'auto'      => ['same' => 0.47, 'margin' => 0.07, 'ask' => 0.32, 'weak' => 0.36, 'mean' => 0.04, 'refs' => 0.008],
+    'strictest' => ['same' => 0.43, 'margin' => 0.10, 'ask' => 0.30, 'weak' => 0.34],
+    'strict'    => ['same' => 0.46, 'margin' => 0.08, 'ask' => 0.32, 'weak' => 0.36],
+    'balanced'  => ['same' => 0.49, 'margin' => 0.06, 'ask' => 0.34, 'weak' => 0.38],
+    'loose'     => ['same' => 0.52, 'margin' => 0.05, 'ask' => 0.36, 'weak' => 0.40],
+];
+const FACE_SURE = 0.40;                    // this close: sure enough to count in the mean of the person (else it never drifts it); 0.06 under 'same' at most
 const FACE_ALIKE = 0.42;                   // two people whose means are this close look alike by themselves (twins): stricter, and it asks.
                                            // The means of different people are much nearer than their faces: 0.58 marked half an account
 const FACE_WEAK_SCORE = 750;               // a face found with less certainty than this (0..1000)…
 const FACE_WEAK_SIZE = 350;                // …or smaller than this (1/10000 of the photo, both sides): its fingerprint is not reliable.
-                                           // It is never asked, never a new person; only a very near match (FACE_SURE) places it
+                                           // It is never asked, never a new person; only a very near match ('weak' of the level) places it
 const FACE_RULES = 2;                      // the version of these rules: the questions asked before are looked at again (faces_redoubt)
-const FACE_SAME_ALIKE = 0.44;              // the stricter distance for a person who looks like somebody else
 const FACE_ALIKE_GAP = 0.10;               // a face of one of two look-alikes this close to the other too: SavPhotos asks
 const FACE_MAX_PER_PHOTO = 40;
 const FACE_COPY = 0.20;                   // a face this near to one chosen by hand is the same picture (a copy, RAW+JPEG, a burst): it follows
@@ -1559,6 +1573,7 @@ function id_list(?string $s): array
  */
 function face_people(int $uid, ?array $only = null): array
 {
+    face_rules($uid);
     $in = $only ? ' AND id IN (' . implode(',', array_map('intval', $only ?: [0])) . ')' : '';
     $st = db()->prepare('SELECT id, centroid, faces, alike, name, me FROM ' . t('photo_people') . ' WHERE user_id = ? AND centroid IS NOT NULL' . $in);
     $st->execute([$uid]);
@@ -1583,14 +1598,39 @@ function face_people(int $uid, ?array $only = null): array
     return $people;
 }
 
-/** How near a face is to each person (the mean, or the nearest face chosen by hand), the nearest first: [[id, distance]]. */
+/** The precision of recognition chosen by an account (Settings › Recognition precision): a key of FACE_LEVELS. */
+function face_level(int $uid): string
+{
+    $l = photo_prefs($uid)['match'] ?? 'auto';
+    return is_string($l) && isset(FACE_LEVELS[$l]) ? $l : 'auto';
+}
+
+/** The rules of matching in use (FACE_LEVELS): those of the account given, kept for face_near() and face_decide(). */
+function face_rules(?int $uid = null): array
+{
+    static $r = null;
+    if ($uid !== null) $r = FACE_LEVELS[face_level($uid)];
+    return $r ?? FACE_LEVELS['auto'];
+}
+
+/**
+ * How near a face is to each person (the mean, or the nearest face chosen by hand), the nearest first: [[id, distance]].
+ * With 'auto' the distances are stretched for a person with many faces or many chosen by hand (FACE_LEVELS: mean, refs),
+ * so that they are all compared with the same 'same'.
+ */
 function face_near(array $vec, array $people): array
 {
+    $r = face_rules();
     $out = [];
     foreach ($people as $pid => $p) {
-        $d = face_dist($vec, $p['v']);
-        foreach ($p['refs'] as $r) { $x = face_dist($vec, $r); if ($x < $d) $d = $x; }
-        if ($d < FACE_SAME + FACE_ALIKE_GAP) $out[] = [$pid, $d];
+        $km = $kr = 1.0;
+        if (isset($r['mean'])) {
+            $km = $r['same'] / ($r['same'] - $r['mean'] * (1 - 1 / sqrt(max(1, (int)($p['n'] ?? 1)))));
+            $kr = $r['same'] / ($r['same'] - $r['refs'] * log(max(1, count($p['refs'] ?? [])), 2));
+        }
+        $d = face_dist($vec, $p['v']) * $km;
+        foreach ($p['refs'] ?? [] as $x) { $e = face_dist($vec, $x) * $kr; if ($e < $d) $d = $e; }
+        if ($d < $r['same'] + FACE_ALIKE_GAP) $out[] = [$pid, $d];
     }
     usort($out, fn($a, $b) => $a[1] <=> $b[1]);
     return $out;
@@ -1604,23 +1644,25 @@ function face_near(array $vec, array $people): array
 function face_decide(array $near, array $people, array $taken, bool $weak = false): array
 {
     $near = array_values(array_filter($near, fn($c) => !isset($taken[$c[0]])));
+    $r = face_rules();
+    $same = $r['same'];
     // a small or uncertain face: only a very near match places it; never asked, never somebody new (none: nobody's)
-    if ($weak) return $near && $near[0][1] < FACE_SURE ? ['person' => $near[0][0], 'doubt' => null, 'sure' => false] : ['person' => null, 'doubt' => null, 'sure' => false, 'none' => true];
+    if ($weak) return $near && $near[0][1] < $r['weak'] ? ['person' => $near[0][0], 'doubt' => null, 'sure' => false] : ['person' => null, 'doubt' => null, 'sure' => false, 'none' => true];
     if (!$near) return ['person' => null, 'doubt' => null, 'sure' => true];
     [$p1, $d1] = $near[0];
     $alike = $people[$p1]['alike'] ?? [];
-    $limit = $alike ? FACE_SAME_ALIKE : FACE_SAME;
+    $limit = $alike ? $same - 0.08 : $same;
     // asked only about people with a name (or "Me"): between people without one, the nearest (they can be merged later)
     $ask = fn(array $ids) => array_filter($ids, fn($id) => !empty($people[$id]['named'])) ? ['person' => null, 'doubt' => $ids, 'sure' => false] : ['person' => $p1, 'doubt' => null, 'sure' => false];
     // one of two look-alikes, and the other is near too: ask
     $twins = array_values(array_filter($near, fn($c) => $c[0] !== $p1 && isset($alike[$c[0]]) && $c[1] < $d1 + FACE_ALIKE_GAP));
-    if ($alike && $d1 < FACE_SAME && $twins) return $ask(array_merge([$p1], array_column(array_slice($twins, 0, 3), 0)));
+    if ($alike && $d1 < $same && $twins) return $ask(array_merge([$p1], array_column(array_slice($twins, 0, 3), 0)));
     // near enough for anyone else, but this person looks like somebody: not decided alone, asked ("Is this Luca?")
-    if ($alike && $d1 >= $limit && $d1 < FACE_SAME) return $ask([$p1]);
+    if ($alike && $d1 >= $limit && $d1 < $same) return $ask([$p1]);
     if ($d1 >= $limit) return ['person' => null, 'doubt' => null, 'sure' => true];
     // two people almost as near (and not very near to the first): ask
-    if (isset($near[1]) && $d1 >= FACE_ASK_FROM && $near[1][1] < FACE_SAME && $near[1][1] - $d1 < FACE_MARGIN) return $ask([$p1, $near[1][0]]);
-    return ['person' => $p1, 'doubt' => null, 'sure' => $d1 < FACE_SURE && !$alike];
+    if (isset($near[1]) && $d1 >= $r['ask'] && $near[1][1] < $same && $near[1][1] - $d1 < $r['margin']) return $ask([$p1, $near[1][0]]);
+    return ['person' => $p1, 'doubt' => null, 'sure' => $d1 < min(FACE_SURE, $same - 0.06) && !$alike];
 }
 
 /**
@@ -1671,6 +1713,56 @@ function faces_recheck(int $uid, array $pids): int
     }
     foreach ($pids as $pid) person_refresh((int)$pid);
     return $asked;
+}
+
+/**
+ * The faces SavPhotos put by itself on people with a name (or "Me") looked at again with the precision chosen now (Settings ›
+ * Recognition precision), from the face after $after on, for about $secs seconds: one no longer near enough to its person is
+ * decided again among all the people (another person, a question "Who is this?", somebody new without a name, or nobody's
+ * for a poor face). Faces chosen by hand stay. ['after' => the last face looked at, 'done', 'moved', 'asked'].
+ */
+function faces_relevel(int $uid, int $after = 0, float $secs = 6.0): array
+{
+    $t0 = microtime(true);
+    $people = face_people($uid);
+    $r = face_rules();
+    $named = array_keys(array_filter($people, fn($p) => !empty($p['named'])));
+    $out = ['after' => $after, 'done' => true, 'moved' => 0, 'asked' => 0];
+    if (!$named) return $out;
+    $F = t('photo_faces');
+    $st = db()->prepare("SELECT id, node_id, person_id, descriptor, score, w, h FROM $F WHERE user_id = ? AND manual = 0 AND id > ? AND person_id IN (" . implode(',', $named) . ') ORDER BY id LIMIT 300');
+    $up = db()->prepare("UPDATE $F SET person_id = ?, sure = ?, doubt = ? WHERE id = ?");
+    // the people of the other faces of the photo: one person is never twice in a photo
+    $others = db()->prepare("SELECT person_id FROM $F WHERE node_id = ? AND id <> ? AND person_id IS NOT NULL");
+    $touched = [];
+    for (;;) {
+        $st->execute([$uid, $out['after']]);
+        $rows = $st->fetchAll();
+        if (!$rows) break;
+        foreach ($rows as $f) {
+            $out['after'] = (int)$f['id'];
+            $pid = (int)$f['person_id'];
+            $vec = face_vec((string)$f['descriptor']);
+            if (!$vec) continue;
+            $weak = face_weak((int)$f['score'], (int)$f['w'], (int)$f['h']);
+            // still near enough to its own person (measured as face_decide would): it stays, quickly
+            $own = face_near($vec, [$pid => $people[$pid]]);
+            $limit = $weak ? $r['weak'] : (!empty($people[$pid]['alike']) ? $r['same'] - 0.08 : $r['same']);
+            if ($own && $own[0][1] < $limit) continue;
+            $others->execute([$f['node_id'], $f['id']]);
+            $d = face_decide(face_near($vec, $people), $people, array_flip(array_map('intval', $others->fetchAll(PDO::FETCH_COLUMN))), $weak);
+            if (!$d['doubt'] && $d['person'] === $pid) continue;
+            if ($d['doubt']) { $up->execute([null, 0, implode(',', $d['doubt']), $f['id']]); $out['asked']++; }
+            elseif (!empty($d['none'])) $up->execute([null, 0, null, $f['id']]);
+            elseif ($d['person']) { $up->execute([$d['person'], (int)$d['sure'], null, $f['id']]); $touched[$d['person']] = true; }
+            else { $np = person_new($uid, null, $vec); $people[$np] = ['v' => $vec, 'n' => 1, 'refs' => [], 'alike' => [], 'named' => false]; $up->execute([$np, 1, null, $f['id']]); }
+            $touched[$pid] = true;
+            $out['moved']++;
+        }
+        if (microtime(true) - $t0 > $secs) { $out['done'] = count($rows) < 300 ? $out['done'] : false; break; }
+    }
+    foreach (array_keys($touched) as $p) person_refresh((int)$p);
+    return $out;
 }
 
 function person_new(int $uid, ?string $name = null, ?array $vec = null): int
@@ -3056,6 +3148,16 @@ function photos_route(string $r): void
             $asked = $on ? faces_recheck((int)$u['id'], [(int)$a['id'], (int)$b['id']]) : 0;
             db()->commit();
             send_json(['ok' => true, 'asked' => $asked, 'person' => people_list((int)$u['id'], (int)$a['id'])[0] ?? null]);
+
+        case 'photos.faces.relevel':
+            // {after}: the faces SavPhotos put by itself on people with a name looked at again with the precision chosen now
+            // (faces_relevel), a part at a time: the browser asks again with the "after" of the answer until done
+            $u = photos_writer();
+            if ((photo_prefs((int)$u['id'])['faces'] ?? true) === false) fail('faces_off', 409);
+            db()->beginTransaction();
+            $r = faces_relevel((int)$u['id'], max(0, (int)(body()['after'] ?? 0)));
+            db()->commit();
+            send_json(['ok' => true] + $r + ['doubts' => faces_doubt_count((int)$u['id'])]);
 
         case 'photos.person.recheck':
             // {id}: the faces SavPhotos placed by itself in this person looked at again (the doubtful ones are asked)

@@ -9,6 +9,9 @@ import { getLang, setLang, t } from './i18n.js';
 import { S, API, api, driveUrl } from './store.js';
 import { brand, credit, go, prefs, setPrefs, signOut, userMenu } from './account.js';
 
+// the precisions of recognition, from the default to the least strict (FACE_LEVELS in savdrive/lib/photos.php)
+const MATCH = ['auto', 'strictest', 'strict', 'balanced', 'loose'];
+
 export function settingsScreen(root, want = '') {
   const u = S.user, p = prefs(), md = { size: 'sm' };
   const saved = () => toast(t('settings_saved'), 'success');
@@ -55,7 +58,7 @@ export function settingsScreen(root, want = '') {
         await api('photos.faces.reset', {}).catch(fail);
       }
       await save({ faces: on });
-      rescan.hidden = !on;
+      rescan.hidden = match.hidden = relevel.hidden = !on;
       if (on) import('./faces.js').then((m) => m.kickFaces()).catch(() => {});
     });
     // every photo looked at again for faces (a better search, or faces missed): the names and the faces chosen by hand stay
@@ -68,6 +71,30 @@ export function settingsScreen(root, want = '') {
     } }));
     rescan.classList.add('osub');
     rescan.hidden = p.faces === false;
+    // how strict matching a face to a person is (savdrive/lib/photos.php, FACE_LEVELS): Auto unless chosen. It counts for the
+    // photos looked at from now on; "Check the people already found" applies it to the faces already given to a person
+    const level = () => (MATCH.includes(prefs().match) ? prefs().match : 'auto');
+    const match = row(t('s_match'), t('match_' + level() + '_t'), select(null, MATCH.map((k) => [k, t('match_' + k)]), level(), (v) => {
+      match.querySelector('.orow-t small').textContent = t('match_' + v + '_t');
+      save({ match: v });
+    }, { ...md, 'aria-label': t('s_match') }));
+    match.classList.add('osub');
+    match.hidden = p.faces === false;
+    const relevel = row(t('s_relevel'), t('s_relevel_t'), btn(t('s_rescan_btn'), { size: 'sm', appearance: 'outline', icon: 'users', onclick: async () => {
+      if (!(await confirm(t('relevel_q'), t('relevel_qt', { level: t('match_' + level()) }), t('s_rescan_btn'), false))) return;
+      let after = 0, moved = 0, asked = 0;
+      try {
+        for (;;) {
+          const r = await api('photos.faces.relevel', { after });
+          moved += r.moved || 0; asked += r.asked || 0; after = r.after;
+          if (r.done) break;
+        }
+        const n = moved.toLocaleString(getLang());
+        toast(moved ? t(moved === 1 ? 'relevel_done_1' : 'relevel_done', { n }) + (asked ? ' ' + t(asked === 1 ? 'relevel_asked_1' : 'relevel_asked', { n: asked.toLocaleString(getLang()) }) : '') : t('relevel_done_0'), 'success', { duration: 8000 });
+      } catch (err) { fail(err); }
+    } }));
+    relevel.classList.add('osub');
+    relevel.hidden = p.faces === false;
     // recognition from zero for what is chosen (people, animals, kinds of photo), with the corrections by hand of it. Cannot
     // be undone: a box to tick before the button works. Not a sub-row of the faces: it is about all three
     const wipe = row(t('s_wipe'), t('s_wipe_t'), btn(t('s_wipe_btn'), { size: 'sm', appearance: 'outline', variant: 'danger', icon: 'trash-2', onclick: () => wipeAll() }));
@@ -154,6 +181,8 @@ export function settingsScreen(root, want = '') {
       row(t('s_dupes'), t('s_dupes_t'), sw(t('s_dupes'), p.dupes !== false, (on) => save({ dupes: on }))),
       ignored,
       row(t('s_faces'), t('s_faces_t'), faces),
+      match,
+      relevel,
       rescan,
       row(t('s_animals'), t('s_animals_t'), animals),
       arescan,
