@@ -1,7 +1,12 @@
 /** The version of SavContacts (in the footer) and what changed in each one (the page #/changelog). Newest first. */
-export const VERSION = '1.3.2';
+export const VERSION = '1.3.3';
 
 export const CHANGES = [
+  {
+    v: '1.3.3', date: '2026-12-11', items: [
+      ['The ⋮ menu shows only when it has something in it: in the Trash, where “Empty the trash” is already a button, it is gone', 'Il menu ⋮ compare solo quando ha qualcosa dentro: nel Cestino, dove «Svuota il cestino» è già un pulsante, non c’è più'],
+    ],
+  },
   {
     v: '1.3.2', date: '2026-12-11', items: [
       ['“Empty the trash” is now a button in sight at the top of the Trash, not only in the ⋮ menu', '«Svuota il cestino» ora è un pulsante in vista in cima al Cestino, non solo nel menu ⋮'],

@@ -140,15 +140,16 @@ function build(root, view, key) {
       return;
     }
     const count = shown.length;
-    const more = drop(h('sav-button', { icon: 'ellipsis-vertical', label: t('more'), appearance: 'ghost', variant: 'neutral', square: true, size: 'sm' }), () => [
+    // the actions of this place; the ⋮ menu only when there is something in it (the trash has its button in sight instead)
+    const moreItems = () => [
       view.kind !== 'trash' && view.kind !== 'duplicates' ? ['square-check', t('select_all'), () => { shown.forEach((c) => sel.add(c.id)); drawList(); }, { kbd: 'Mod+A' }] : null,
       view.kind !== 'trash' && view.kind !== 'duplicates' ? ['download', t('export'), () => import('./files.js').then((m) => m.exportDialog(view.kind === 'group' ? { group: view.id } : {}))] : null,
       view.kind === 'all' ? ['file-up', t('import_file'), () => import('./files.js').then((m) => m.importDialog())] : null,
       view.kind === 'group' ? '-' : null,
       view.kind === 'group' ? ['pencil', t('rename'), () => groupDialog(group(view.id))] : null,
       view.kind === 'group' ? ['trash', t('delete_group'), () => deleteGroup(group(view.id)), { danger: true }] : null,
-      view.kind === 'trash' && trash?.length ? ['trash', t('empty_trash'), () => emptyTrash(), { danger: true }] : null,
-    ], { placement: 'bottom-end', label: t('more') });
+    ];
+    const more = moreItems().some(Boolean) ? drop(h('sav-button', { icon: 'ellipsis-vertical', label: t('more'), appearance: 'ghost', variant: 'neutral', square: true, size: 'sm' }), moreItems, { placement: 'bottom-end', label: t('more') }) : null;
     const sortBtn = view.kind === 'birthdays' || view.kind === 'trash' || view.kind === 'duplicates' ? null
       : drop(h('sav-button', { icon: 'arrow-down-a-z', label: t('sort_by'), appearance: 'ghost', variant: 'neutral', square: true, size: 'sm', title: t('sort_by') }), () => [
         ['', t('sort_first'), () => setPrefs({ sort: 'first' }).then(drawList), { check: prefs().sort !== 'last' }], ['', t('sort_last'), () => setPrefs({ sort: 'last' }).then(drawList), { check: prefs().sort === 'last' }]], { placement: 'bottom-end', label: t('sort_by') });
