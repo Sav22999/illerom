@@ -673,8 +673,11 @@ function settingsView() {
     section(t('s_off'), t('s_off_p'),
       h('div.orow', h('div.orow-t', h('ul.olist', ['edit', 'queue', 'read', 'online'].map((lv) => h('li', h('b', t('off_l_' + lv)), ': ', byLevel(lv))))))),
     section(t('s_about'), null, h('div.orow.ocredit', credit(true)),
-      row(t('about_v', { v: S.version }) + selfStatus(), t('about_t'),
-        S.selfUpdate?.status === 'ready' ? btn(t('su_now'), { variant: 'primary', appearance: 'solid', onclick: () => api.selfInstall() }) : null, btn(t('site'), { onclick: () => api.external('https://www.illerom.eu/savoffice/') }), btn(t('source'), { onclick: () => api.external('https://github.com/Sav22999/illerom/tree/main/desktop') }))),
+      // the mark and the name of SavOffice: its own files (illerom.eu/savoffice/logos/), light or dark, never the name typed
+      h('div.orow.oabout', h('div.orow-t',
+        h('div.olock', { role: 'img', 'aria-label': 'SavOffice' }, h('img.lg-light', { src: 'icons/savoffice-lockup.svg', alt: '' }), h('img.lg-dark', { src: 'icons/savoffice-lockup-dark.svg', alt: '' })),
+        h('b', t('about_v', { v: S.version }) + selfStatus()), h('small', t('about_t'))),
+      h('div.orow-c', S.selfUpdate?.status === 'ready' ? btn(t('su_now'), { variant: 'primary', appearance: 'solid', onclick: () => api.selfInstall() }) : null, btn(t('site'), { onclick: () => api.external('https://www.illerom.eu/savoffice/') }), btn(t('source'), { onclick: () => api.external('https://github.com/Sav22999/illerom/tree/main/desktop') })))),
   ];
 }
 

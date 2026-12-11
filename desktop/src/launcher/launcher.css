@@ -212,6 +212,11 @@ sav-menu-item[current] .cnt { color: inherit; opacity: .85; }
 .credit .fam img { height: 26px; width: auto; }
 .credit.row { grid-auto-flow: column; align-items: center; justify-content: start; gap: 28px; }
 .ocredit .credit { margin: 0; padding: .2rem 0; }
+/* About: the mark and the name of SavOffice above its version */
+.oabout { align-items: flex-end; padding-block: 1.2rem; }
+.oabout .orow-t { gap: .35rem; }
+.olock { margin-bottom: .55rem; line-height: 0; }
+.olock img { height: 40px; width: auto; max-width: 100%; }
 .lg-dark { display: none; }
 .sav-theme-dark .lg-light { display: none; } .sav-theme-dark .lg-dark { display: block; }
 @media (prefers-color-scheme: dark) { .sav-theme-auto .lg-light { display: none; } .sav-theme-auto .lg-dark { display: block; } }
