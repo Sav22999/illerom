@@ -7,6 +7,8 @@
  *     then the faces of nobody known grouped among themselves (one new person for each group, never twice in a photo).
  *   storePhotos(list, M): sends them, and keeps the model up to date with what was decided.
  *   relevel(), recheck(uids), redoubt(M), copiesFollow(ids, uid): the faces already kept, decided again here.
+ * With Settings › Where faces are recognised: "device and server" (prefs recog = 'server', onDevice() false) the server
+ * decides instead, as up to 1.2.10, and these are not used: the browser only finds the faces (faces.js).
  */
 import { api } from './store.js';
 import { prefs } from './account.js';
@@ -69,6 +71,8 @@ export function dist(a, b) {
 /** A face whose fingerprint is not reliable: found with little certainty (s 0..1000), or small (w, h 0..10000). */
 export const weakFace = (s, w, h) => s < WEAK_SCORE || (w < WEAK_SIZE && h < WEAK_SIZE);
 const rulesNow = () => LEVELS[prefs().match] || LEVELS.auto;
+/** Whether this browser decides who the faces are (Settings › Where faces are recognised: on this device, the default). */
+export const onDevice = () => prefs().recog !== 'server';
 
 // [share of a covered by b, intersection over union] of two boxes [x, y, w, h]
 function cover(a, b) {
@@ -321,6 +325,16 @@ async function send(changes, fresh, extra = {}) {
  * hand stay. onPage({moved, asked}) after each part. {moved, asked, doubts}.
  */
 export async function relevel(onPage) {
+  if (!onDevice()) {
+    // with "device and server": the server does it, a part at a time
+    let after = 0, moved = 0, asked = 0, doubts;
+    for (;;) {
+      const r = await api('photos.faces.relevel', { after });
+      moved += r.moved || 0; asked += r.asked || 0; after = r.after; doubts = r.doubts;
+      onPage?.({ moved, asked });
+      if (r.done) return { moved, asked, doubts };
+    }
+  }
   const M = await loadModel();
   const r = M.rules;
   let moved = 0, asked = 0, doubts, made = 0;
@@ -368,6 +382,8 @@ export async function relevel(onPage) {
  */
 export async function recheck(uids) {
   if (!uids.length) return 0;
+  // with "device and server": the server looks again at the first person and its look-alikes (the others given here)
+  if (!onDevice()) return (await api('photos.person.recheck', { id: uids[0] })).asked || 0;
   const M = await loadModel();
   const r = M.rules;
   const mine = new Set(uids);
@@ -454,9 +470,12 @@ export async function copiesFollow(ids, uid) {
   return changes.length;
 }
 
-/** photos.face.assign (these faces are a person, by hand), then their copies in other photos follow, in the background. */
+/**
+ * photos.face.assign (these faces are a person, by hand), then their copies in other photos follow, in the background (with
+ * "device and server" the server makes them follow itself).
+ */
 export async function assignFaces(body) {
   const r = await api('photos.face.assign', body);
-  if (r.person?.id && body.ids?.length) copiesFollow(body.ids, r.person.id).catch((e) => console.warn('faces', e));
+  if (onDevice() && r.person?.id && body.ids?.length) copiesFollow(body.ids, r.person.id).catch((e) => console.warn('faces', e));
   return r;
 }

@@ -12,7 +12,7 @@ import { api, fileUrl, previewUrl, request, thumbBg, whenQuiet } from './store.j
 import { canDecode, decodePicture } from '../../assets/savoffice/decode.js';
 import { prefs } from './account.js';
 import { scanning, turn } from './share.js';
-import { RULES, freshModel, matchPhotos, redoubt, storePhotos } from './match.js';
+import { RULES, freshModel, matchPhotos, onDevice, redoubt, storePhotos } from './match.js';
 
 const MODELS = new URL('../vendor/face-api/model/', import.meta.url).href;
 // how sure the search must be of a face: SURE_MIN alone, NEAR_MIN next to a face it is sure of
@@ -225,6 +225,15 @@ export async function lookAgain(x) {
  * photo (the faces chosen by hand, the tags taken away), and kept: {[photo id]: faces kept | 'stale' | 'skip'}.
  */
 async function keep(batch, bg = true) {
+  if (!onDevice()) {
+    // Settings › Where faces are recognised: "device and server": each photo sent with its faces undecided, the server decides
+    const out = {};
+    for (const P of batch) {
+      const r = await api('photos.faces.set', { id: P.x.id, v: P.x.v, faces: P.faces }, {}, { bg });
+      out[P.x.id] = r.stale ? 'stale' : r.faces ?? P.faces.length;
+    }
+    return out;
+  }
   model = await freshModel(model);
   if (model.seen < RULES) await redoubt(model).catch((e) => console.warn('faces', e)); // the questions of older rules, once
   const prep = await api('photos.faces.prep', undefined, { ids: batch.map((P) => P.x.id).join(',') }, { bg });

@@ -59,7 +59,7 @@ export function settingsScreen(root, want = '') {
         await api('photos.faces.reset', {}).catch(fail);
       }
       await save({ faces: on });
-      rescan.hidden = match.hidden = relevel.hidden = !on;
+      rescan.hidden = recog.hidden = match.hidden = relevel.hidden = !on;
       if (on) import('./faces.js').then((m) => m.kickFaces()).catch(() => {});
     });
     // every photo looked at again for faces (a better search, or faces missed): the names and the faces chosen by hand stay
@@ -72,6 +72,15 @@ export function settingsScreen(root, want = '') {
     } }));
     rescan.classList.add('osub');
     rescan.hidden = p.faces === false;
+    // who decides whose each face is: this browser (match.js, the default) or the server (as up to 1.2.10). The faces are
+    // found in the browser either way; the help under it says what each one gives and costs
+    const where = () => (prefs().recog === 'server' ? 'server' : 'device');
+    const recog = row(t('s_recog'), t('recog_' + where() + '_t'), select(null, ['device', 'server'].map((k) => [k, t('recog_' + k)]), where(), (v) => {
+      recog.querySelector('.orow-t small').textContent = t('recog_' + v + '_t');
+      save({ recog: v });
+    }, { ...md, 'aria-label': t('s_recog') }));
+    recog.classList.add('osub');
+    recog.hidden = p.faces === false;
     // how strict matching a face to a person is (match.js, LEVELS): Auto unless chosen. It counts for the
     // photos looked at from now on; "Check the people already found" applies it to the faces already given to a person
     const level = () => (MATCH.includes(prefs().match) ? prefs().match : 'auto');
@@ -187,6 +196,7 @@ export function settingsScreen(root, want = '') {
       row(t('s_dupes'), t('s_dupes_t'), sw(t('s_dupes'), p.dupes !== false, (on) => save({ dupes: on }))),
       ignored,
       row(t('s_faces'), t('s_faces_t'), faces),
+      recog,
       match,
       relevel,
       rescan,

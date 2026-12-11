@@ -8,7 +8,7 @@ import { getLang, t } from './i18n.js';
 import { api, faceUrl } from './store.js';
 import { commands, frame, go, prefs } from './account.js';
 import { facesBusy, kickFaces } from './faces.js';
-import { assignFaces, recheck as recheckHere } from './match.js';
+import { assignFaces, onDevice, recheck as recheckHere } from './match.js';
 import { scanNote } from './share.js';
 import { did } from '../../assets/savoffice/undo.js';
 import { bandSelect } from './band.js';
@@ -414,8 +414,9 @@ export async function alikeDialog(person, done) {
     b.disabled = true;
     try {
       const x = await api('photos.person.alike', { id: person.id, other: p.id, on });
-      // turned on, the faces SavPhotos placed by itself among the two looked at again (here, match.js)
-      if (on) x.asked = await recheckHere([person.id, p.id]);
+      // turned on, the faces SavPhotos placed by itself among the two looked at again (here, match.js; with "device and
+      // server" the server already did: asked)
+      if (on && x.asked == null) x.asked = await recheckHere([person.id, p.id]);
       if (on) alike.add(p.id); else alike.delete(p.id);
       person = x.person || person; done?.(person);
       toast(on ? (x.asked ? t(x.asked === 1 ? 'alike_on_1' : 'alike_on', { n: x.asked, name: whoName(p) }) : t('alike_on_0', { name: whoName(p) })) : t('alike_off', { name: whoName(p) }), on ? 'success' : 'neutral');
@@ -623,8 +624,11 @@ export async function peoplePage(root) {
   async function alikeMany(list) {
     let asked = 0;
     try {
-      for (let a = 0; a < list.length; a++) for (let b = a + 1; b < list.length; b++) await api('photos.person.alike', { id: list[a].id, other: list[b].id, on: true });
-      asked = await recheckHere(list.map((p) => p.id));
+      for (let a = 0; a < list.length; a++) for (let b = a + 1; b < list.length; b++) {
+        const x = await api('photos.person.alike', { id: list[a].id, other: list[b].id, on: true });
+        if (x.asked != null) asked += x.asked; // the server looked again ("device and server")
+      }
+      if (onDevice()) asked = await recheckHere(list.map((p) => p.id));
     } catch (e) { toast(errText(e), 'danger'); }
     toast(asked ? t(asked === 1 ? 'alike_many_on_1' : 'alike_many_on', { n: asked }) : t('alike_many_0', { n: list.length }), 'success');
     sel.clear();
@@ -728,7 +732,7 @@ export async function peoplePage(root) {
   }
   function drawNote() {
     if (!data?.on || !data.left) { put(note); return; }
-    put(note, scanNote('faces', data.left, t('faces_left', { n: data.left.toLocaleString(getLang()) }), t('faces_local')));
+    put(note, scanNote('faces', data.left, t('faces_left', { n: data.left.toLocaleString(getLang()) }), t(onDevice() ? 'faces_local' : 'faces_mixed')));
   }
   let refresh = 0;
   const progress = (e) => {
@@ -755,7 +759,7 @@ export async function peoplePage(root) {
   addEventListener('keydown', keys);
   // the title and what is going on at once, before the first answer
   put(head, h('h1', t('people')));
-  put(note, h('sav-alert', { variant: 'neutral' }, h('sav-spinner', { slot: 'icon' }), h('b', t('people_wait')), h('small.muted', ' ' + t('faces_local'))));
+  put(note, h('sav-alert', { variant: 'neutral' }, h('sav-spinner', { slot: 'icon' }), h('b', t('people_wait')), h('small.muted', ' ' + t(onDevice() ? 'faces_local' : 'faces_mixed'))));
   put(box, h('div.pgrid', Array.from({ length: 8 }, () => h('div.pcard', h('sav-skeleton', { shape: 'circle', style: 'width:96px;height:96px' }), h('sav-skeleton', { style: 'width:60%;height:.9rem' })))));
   await load();
   return () => { gone = true; removeEventListener('savphotos-faces', progress); removeEventListener('savphotos-share', drawNote); removeEventListener('savphotos-people', again); removeEventListener('keydown', keys); stopContacts(); };

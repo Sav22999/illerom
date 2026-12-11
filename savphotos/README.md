@@ -112,7 +112,9 @@ SavPhotos has no accounts, files, space or database of its own: they are the one
   (SSD MobileNet, landmarks, 128 numbers) and decides who each one is (`assets/match.js`, with the people of
   `photos.faces.model`): the faces of a batch of photos together, a new person for each group of faces of nobody known.
   The server only keeps what was decided (`photos.faces.set`, `photos.faces.decide`); the checks again (precision,
-  look-alikes, older questions, copies of a face named by hand) are made in the browser too (`photos.faces.list`). Naming a person can create (or link) a contact in SavContacts through its API, with the session of
+  look-alikes, older questions, copies of a face named by hand) are made in the browser too (`photos.faces.list`).
+  Settings › Where faces are recognised (prefs `recog`): `server` sends each photo's faces undecided and the server decides
+  (`faces_store_server` and the rest, as up to 1.2.10; the same rules as `match.js`: change both together). Naming a person can create (or link) a contact in SavContacts through its API, with the session of
   SavOffice. One person can be marked **This is me** (`photos.person.me`, column `me`): shown first, called “Me” until it
   has a name, and the words “me”/“io” in the search find its photos. Turning faces off deletes every face and person
   (`photos.faces.reset`).
