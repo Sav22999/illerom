@@ -191,7 +191,7 @@
         "name": "SavPhotos",
         "color": "#946c00",
         "offline": "read",
-        "invite": true,
+        "invite": false,
         "it": {
             "short": "Foto e video",
             "tag": "Le tue foto e i tuoi video, giorno per giorno.",
