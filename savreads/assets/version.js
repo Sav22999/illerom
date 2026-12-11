@@ -1,7 +1,12 @@
 /** The version of SavReads (in the footer) and what changed in each one (the page #/changelog). Newest first. */
-export const VERSION = '1.1.10';
+export const VERSION = '1.1.11';
 
 export const CHANGES = [
+  {
+    v: '1.1.11', date: '2026-12-11', items: [
+      ['Settings: the same sections, names and order as in the other SavOffice apps; import and export (Pocket, Instapaper, .savrea, OPML) are now in «Your data»', 'Impostazioni: le stesse sezioni, gli stessi nomi e lo stesso ordine delle altre app di SavOffice; importa ed esporta (Pocket, Instapaper, .savrea, OPML) ora sono in «I tuoi dati»'],
+    ],
+  },
   {
     v: '1.1.10', date: '2026-12-11', items: [
       ['Side menu: the right click (or a long press) on a section opens it, pins it or moves it to «More sections», or opens the window that customises the home; on «More sections» it expands or collapses it', 'Menu laterale: il clic destro (o una pressione prolungata) su una sezione la apre, la fissa o la sposta in «Altre sezioni», oppure apre la finestra che personalizza la home; su «Altre sezioni» la espande o la comprime'],

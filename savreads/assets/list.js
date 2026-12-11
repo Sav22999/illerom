@@ -130,7 +130,7 @@ export async function listScreen(root, view, arg = '') {
   function paintList() {
     if (!items.length) {
       const e = { unread: ['inbox', 'empty_unread', 'empty_unread_t'], starred: ['star', 'empty_starred', 'empty_starred_t'], archive: ['archive', 'empty_archive', 'empty_archive_t'], tag: ['tag', 'empty_tag', ''], search: ['search', 'empty_search', 'empty_search_t'] }[view];
-      put(list, empty(e[0], t(e[1]), e[2] ? t(e[2]) : '', view === 'unread' ? h('div.prow.center', btn(t('save_article'), { variant: 'primary', appearance: 'solid', icon: 'bookmark-plus', onclick: () => saveDialog() }), btn(t('import_title'), { icon: 'file-up', href: '#/settings/import' })) : null));
+      put(list, empty(e[0], t(e[1]), e[2] ? t(e[2]) : '', view === 'unread' ? h('div.prow.center', btn(t('save_article'), { variant: 'primary', appearance: 'solid', icon: 'bookmark-plus', onclick: () => saveDialog() }), btn(t('import_title'), { icon: 'file-up', href: '#/settings/data' })) : null));
       put(foot);
       return;
     }

@@ -32,10 +32,7 @@ export function settingsScreen(root, want = '') {
       row(t('trash'), t('space_trash'), small(t('trash'), { icon: 'trash-2', onclick: () => go('#/trash') })));
   };
 
-  const HOME = window.SavOffice?.home;
   const drive = () => section(t('g_drive'), null,
-    // the places of the side menu: which are pinned, in which order (the others under «More sections»)
-    HOME ? row(HOME.text('label'), HOME.text('help'), small(HOME.text('customise'), { icon: HOME.icon(), onclick: () => HOME.dialog('savdrive', PLACES()) })) : null,
     row(t('view'), null, select(null, [['grid', t('v_grid')], ['list', t('v_list')]], p.view || (mobile() ? 'list' : 'grid'), (v) => save({ view: v }), { ...md, 'aria-label': t('view') })),
     row(t('sort'), null, select(null, ['name', 'updated', 'size'].map((k) => [k, t('sort_' + k)]), p.sort || 'name', (v) => save({ sort: v }), { ...md, 'aria-label': t('sort') })),
     // which kinds of files show what is inside them in the cards: one choice for each
@@ -50,7 +47,9 @@ export function settingsScreen(root, want = '') {
   const look = () => {
     const theme = h('sav-theme-choice', { value: p.theme || 'auto', appearance: 'buttons', size: 'sm', 'aria-label': t('theme') });
     theme.addEventListener('change', (e) => save({ theme: e.detail?.value ?? theme.value }, true));
-    return section(t('look_app'), null, row(t('theme'), null, theme), row(t('language'), null, select(null, [['it', 'Italiano'], ['en', 'English']], getLang(), async (v) => { setLang(v); u.lang = v; await api('auth.profile', { lang: v }).catch(fail); go('#/settings/look'); }, { ...md, 'aria-label': t('language') })));
+    const HOME = window.SavOffice?.home; // the places of the side menu: which are pinned, in which order (the others under «More sections»)
+    return section(t('look_app'), null, row(t('theme'), null, theme), row(t('language'), null, select(null, [['it', 'Italiano'], ['en', 'English']], getLang(), async (v) => { setLang(v); u.lang = v; await api('auth.profile', { lang: v }).catch(fail); go('#/settings/look'); }, { ...md, 'aria-label': t('language') })),
+      HOME ? row(HOME.text('label'), HOME.text('help'), small(HOME.text('customise'), { icon: HOME.icon(), onclick: () => HOME.dialog('savdrive', PLACES()) })) : null);
   };
 
   // SavDrive in Finder, Windows and other apps (WebDAV: ../dav/index.php): the address, the email, a password per device
@@ -154,7 +153,7 @@ export function settingsScreen(root, want = '') {
     row(t('export_data'), t('export_data_t'), small(t('export_data'), { icon: 'download', href: 'api/?r=auth.export', download: 'savdrive-data.json' })),
     u.master ? null : row(t('delete_account'), t('delete_account_short'), btn(t('delete_account'), { icon: 'trash-2', variant: 'danger', appearance: 'soft', size: 'sm', onclick: del })));
 
-  const SECTIONS = [['account', 'user', t('g_account'), account], ['space', 'hard-drive', t('space'), space], ['drive', 'folder', t('g_drive'), drive], ['look', 'palette', t('look_app'), look], ['finder', 'folder-open', t('dav_tab'), finder], ['data', 'shield', t('your_data'), data]];
+  const SECTIONS = [['account', 'user', t('g_account'), account], ['space', 'hard-drive', t('space'), space], ['drive', 'folder', t('g_drive'), drive], ['finder', 'folder-open', t('dav_tab'), finder], ['look', 'palette', t('look_app'), look], ['data', 'shield', t('your_data'), data]];
   const tabs = h('sav-tabs.otabs', { placement: mobile() ? null : 'start', active: SECTIONS.some((s) => s[0] === want) ? want : 'account' }, SECTIONS.map(([k, ic, label, body]) => h('sav-tab', { name: k, label, icon: ic }, body())));
   tabs.addEventListener('sav-tab-show', (e) => history.replaceState(null, '', '#/settings/' + e.detail.name));
   put(root, h('div.home.setp', h('header.htop', brand(), h('div.spacer'), userMenu()),

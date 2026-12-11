@@ -1,7 +1,12 @@
 /** The version of SavCalendar (in the footer) and what changed in each one (the page #/changelog). Newest first. */
-export const VERSION = '1.5.6';
+export const VERSION = '1.5.7';
 
 export const CHANGES = [
+  {
+    v: '1.5.7', date: '2026-12-11', items: [
+      ['Settings: the same sections, names and order as in the other SavOffice apps (“With SavOffice”, before “Phone and other apps”)', 'Impostazioni: le stesse sezioni, gli stessi nomi e lo stesso ordine delle altre app di SavOffice («Con SavOffice», prima di «Telefono e altre app»)'],
+    ],
+  },
   {
     v: '1.5.6', date: '2026-12-11', items: [
       ['The right click (a long press) does more: on an empty day or hour “New event” there and “Open the day”; on a calendar of the side the actions of its ⋮; on SavSchedules, SavTasks, SavForms and SavContacts in the side, the way to open them; on a result of the search, its day', 'Il clic destro (una pressione lunga) fa di più: su un giorno o un’ora vuoti «Nuovo evento» lì e «Apri il giorno»; su un calendario a lato le azioni del suo ⋮; su SavSchedules, SavTasks, SavForms e SavContacts a lato, il modo di aprirli; su un risultato della ricerca, il suo giorno'],

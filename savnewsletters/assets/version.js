@@ -1,7 +1,12 @@
 /** The version of SavNewsletters (in the footer) and what changed in each one (the page #/changelog). Newest first. */
-export const VERSION = '1.2.11';
+export const VERSION = '1.2.12';
 
 export const CHANGES = [
+  {
+    v: '1.2.12', date: '2026-12-11', items: [
+      ['Account: the same names as in the other SavOffice apps (“Delete the account”, “Change the password”)', 'Account: gli stessi nomi delle altre app di SavOffice («Elimina l’account», «Cambia la password»)'],
+    ],
+  },
   {
     v: '1.2.11', date: '2026-12-11', items: [
       ['Right click (a long press on phones) on a group, a newsletter, a template, a subscriber, a member or a block of the editor: Open, Open in a new tab and what its buttons do (make a copy, edit, add to favourites, copy the address, move up or down, delete…)', 'Clic destro (una pressione lunga sui telefoni) su un gruppo, una newsletter, un template, un iscritto, un membro o un blocco dell’editor: Apri, Apri in una nuova scheda e quello che fanno i suoi pulsanti (duplica, modifica, aggiungi ai preferiti, copia l’indirizzo, sposta su o giù, elimina…)'],

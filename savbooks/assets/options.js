@@ -87,7 +87,7 @@ export function settingsScreen(root, want = '') {
     row(t('export_data'), t('export_data_t'), small(t('export_data'), { icon: 'download', onclick: async () => { try { const r = await fetch('api/?r=auth.export', { cache: 'no-store' }); if (!r.ok) throw Object.assign(new Error(), { code: 'server' }); download(await r.blob(), 'savbooks-data.json'); } catch (e) { fail(Object.assign(e, { code: e.code || 'network' })); } } })),
     row(t('delete_account'), t('delete_account_short'), btn(t('delete_account'), { icon: 'trash-2', variant: 'danger', appearance: 'soft', size: 'sm', onclick: del })));
 
-  const SECTIONS = [['account', 'user', t('g_account'), account], ['new', 'file-text', t('g_defaults'), newDocs], ['editor', 'pencil', t('g_editor'), editor], ['sharing', 'users', t('sharing'), sharing], ['look', 'palette', t('look_app'), look], ['offline', 'cloud-off', t('offline_title'), offlineSec], ['data', 'shield', t('your_data'), data]];
+  const SECTIONS = [['account', 'user', t('g_account'), account], ['new', 'file-text', t('g_defaults'), newDocs], ['editor', 'pencil', t('g_editor'), editor], ['sharing', 'users', t('sharing'), sharing], ['offline', 'cloud-off', t('offline_title'), offlineSec], ['look', 'palette', t('look_app'), look], ['data', 'shield', t('your_data'), data]];
   const tabs = h('sav-tabs.otabs', { placement: mobile() ? null : 'start', active: SECTIONS.some((s) => s[0] === want) ? want : 'account' }, SECTIONS.map(([k, ic, label, body]) => h('sav-tab', { name: k, label, icon: ic }, body())));
   tabs.addEventListener('sav-tab-show', (e) => history.replaceState(null, '', '#/settings/' + e.detail.name));
 

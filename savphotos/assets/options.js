@@ -1,6 +1,6 @@
 /**
- * The settings of SavPhotos, arranged as those of SavDrive (tabs on the side, rows in a card): which photos, the grid,
- * the look, the account (the one of SavDrive) and the data.
+ * The settings of SavPhotos, arranged as those of SavDrive (tabs on the side, rows in a card): the account (the one of
+ * SavDrive) first, then which photos, the grid, the look and the data.
  */
 import { btn, confirm, dialog, errText, fail, h, mobile, put, select, toast, toggle } from './ui.js';
 import { TYPE_KEYS } from './grid.js';
@@ -218,14 +218,14 @@ export function settingsScreen(root, want = '') {
       HOME ? row(HOME.text('label'), HOME.text('help'), small(HOME.text('customise'), { icon: HOME.icon(), onclick: () => HOME.dialog('savphotos', homeDefs()) })) : null);
   };
 
-  const account = () => section(t('s_drive'), u.email,
+  const account = () => section(t('g_account'), u.email,
     row(t('s_drive'), t('s_drive_t', { email: u.email }), small(t('open_drive_settings'), { icon: 'hard-drive', href: driveUrl('#/settings') })),
     row(t('sign_out'), null, small(t('sign_out'), { icon: 'log-out', onclick: () => signOut() })));
 
   const data = () => section(t('s_account'), null,
     row(t('export_data'), t('export_data_t'), small(t('export_data'), { icon: 'download', href: API + '?r=photos.export', download: 'savphotos-data.json' })));
 
-  const SECTIONS = [['photos', 'images', t('s_photos'), () => [photos(), labels(), smart(), maps()]], ['look', 'palette', t('s_look'), look], ['account', 'user', t('s_drive'), account], ['data', 'shield', t('s_account'), data]];
+  const SECTIONS = [['account', 'user', t('g_account'), account], ['photos', 'images', t('s_photos'), () => [photos(), labels(), smart(), maps()]], ['look', 'palette', t('s_look'), look], ['data', 'shield', t('s_account'), data]];
   const tabs = h('sav-tabs.otabs', { placement: mobile() ? null : 'start', active: SECTIONS.some((s) => s[0] === want) ? want : 'photos' }, SECTIONS.map(([k, ic, label, body]) => h('sav-tab', { name: k, label, icon: ic }, body())));
   tabs.addEventListener('sav-tab-show', (e) => history.replaceState(null, '', '#/settings/' + e.detail.name));
   put(root, h('div.home.setp', h('header.htop', brand(), h('div.spacer'), userMenu()),

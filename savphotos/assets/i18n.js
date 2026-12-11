@@ -303,6 +303,7 @@ const T = {
   s_theme_t: ['Until you choose one, the one of SavDrive.', 'Finché non ne scegli uno, quello di SavDrive.'],
   s_lang_t: ['The same of SavDrive and of the emails.', 'La stessa di SavDrive e delle email.'],
   s_account: ['Your data', 'I tuoi dati'],
+  g_account: ['Account', 'Account'],
   s_drive: ['Account of SavDrive', 'Account SavDrive'],
   s_drive_t: ['{email}: name, password, space and deleting the account are in SavDrive.', '{email}: nome, password, spazio ed eliminazione dell’account sono in SavDrive.'],
   open_drive_settings: ['Settings of SavDrive', 'Impostazioni di SavDrive'],

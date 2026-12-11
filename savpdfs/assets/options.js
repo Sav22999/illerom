@@ -91,7 +91,7 @@ export function settingsScreen(root, want = '') {
   };
   const data = () => section(t('your_data'), t('your_data_t'),
     row(t('export_data'), t('export_data_t'), small(t('export_data'), { icon: 'download', onclick: async () => { try { const r = await fetch('api/?r=auth.export', { cache: 'no-store' }); if (!r.ok) throw Object.assign(new Error(), { code: 'server' }); download(await r.blob(), 'savpdfs-data.json'); } catch (e) { fail(Object.assign(e, { code: e.code || 'network' })); } } })),
-    row(t('delete_account'), t('delete_account_short'), btn(t('delete_account'), { icon: 'trash', variant: 'danger', appearance: 'soft', size: 'sm', onclick: del })));
+    row(t('delete_account'), t('delete_account_short'), btn(t('delete_account'), { icon: 'trash-2', variant: 'danger', appearance: 'soft', size: 'sm', onclick: del })));
 
   const SECTIONS = [['account', 'user', t('g_account'), account], ['viewer', 'book-open', t('g_viewer'), viewer], ['night', 'moon', t('g_night'), night], ['files', 'hard-drive', t('g_files'), files], ['look', 'palette', t('look_app'), lookApp], ['data', 'shield', t('your_data'), data]];
   const tabs = h('sav-tabs.otabs', { placement: mobile() ? null : 'start', active: SECTIONS.some((s) => s[0] === want) ? want : want === 'recents' ? 'files' : 'account' }, SECTIONS.map(([k, ic, label, body]) => h('sav-tab', { name: k, label, icon: ic }, body())));

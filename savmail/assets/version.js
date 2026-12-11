@@ -1,7 +1,12 @@
 /** The version of SavMail (in the footer) and what changed in each one (the page #/changelog). Newest first. */
-export const VERSION = '0.10.11';
+export const VERSION = '0.10.12';
 
 export const CHANGES = [
+  {
+    v: '0.10.12', date: '2026-12-11', items: [
+      ['Settings: the same sections, names and order as in the other SavOffice apps', 'Impostazioni: le stesse sezioni, gli stessi nomi e lo stesso ordine delle altre app di SavOffice'],
+    ],
+  },
   {
     v: '0.10.11', date: '2026-12-11', items: [
       ['The right click (a long press on phones) on a message has “Open in a new tab” and “Move to…” too, and on the message open it shows what its bar does; in the Trash it says “Delete forever”, as it is, also on the bar of the message', 'Il clic destro (una pressione lunga sui telefoni) su un messaggio ha anche «Apri in una nuova scheda» e «Sposta in…», e sul messaggio aperto mostra quello che fa la sua barra; nel Cestino dice «Elimina per sempre», com’è davvero, anche nella barra del messaggio'],

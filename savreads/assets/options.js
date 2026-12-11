@@ -59,9 +59,7 @@ export function settingsScreen(root, want = '') {
   // ---------------------------------------------------------------- feeds
   const feeds = () => section(t('g_feeds_s'), t('g_feeds_s_t'),
     sw('feedsUnread', t('feeds_unread'), t('feeds_unread_t')),
-    sw('openRead', t('open_read'), t('open_read_t')),
-    row(t('import_opml'), t('import_opml_t'), small(t('import_opml'), { icon: 'file-up', onclick: async () => importFile('opml', await pickFile('.opml,.xml,text/xml,text/x-opml')) })),
-    row(t('export_opml'), t('export_opml_t'), small(t('export_opml'), { icon: 'download', disabled: !S.subs.length || null, onclick: () => { location.href = 'api/?r=rd.opml.export'; } })));
+    sw('openRead', t('open_read'), t('open_read_t')));
 
   // ---------------------------------------------------------------- saving: bookmarklet, share menu, links
   const saving = () => {
@@ -75,14 +73,6 @@ export function settingsScreen(root, want = '') {
       row(t('by_link'), t('by_link_t'), h('code.ocode', link + 'https://…')));
   };
 
-  // ---------------------------------------------------------------- import and export
-  const imp = (kind, accept) => small(t('choose_file'), { icon: 'file-up', onclick: async () => importFile(kind, await pickFile(accept)) });
-  const files = () => section(t('g_import'), t('g_import_t'),
-    row(t('imp_pocket'), t('imp_pocket_t'), imp('pocket', '.csv,.html,.htm,text/csv,text/html')),
-    row(t('imp_instapaper'), t('imp_instapaper_t'), imp('instapaper', '.csv,text/csv')),
-    row(t('imp_savrea'), t('imp_savrea_t'), imp('savrea', '.savrea,application/json')),
-    row(t('exp_savrea'), t('exp_savrea_t'), small(t('exp_savrea'), { icon: 'download', onclick: () => { location.href = 'api/?r=rd.export'; } })));
-
   // ---------------------------------------------------------------- look and language
   const lookApp = () => {
     const theme = h('sav-theme-choice', { value: p.theme || 'auto', appearance: 'buttons', size: 'sm', 'aria-label': t('theme') });
@@ -93,16 +83,24 @@ export function settingsScreen(root, want = '') {
   };
 
   // ---------------------------------------------------------------- data
+  const imp = (kind, accept) => small(t('choose_file'), { icon: 'file-up', onclick: async () => importFile(kind, await pickFile(accept)) });
   const del = () => {
     const f = u.hasPassword ? h('sav-input', { label: t('password'), type: 'password', 'password-toggle': true, autocomplete: 'current-password' }) : null;
     dialog({ title: t('delete_account'), width: '28rem', body: h('div.form', h('p', t('delete_account_text')), f), actions: [{ label: t('cancel') }, { label: t('delete_forever'), danger: true, run: async () => { await api('auth.delete', { password: f?.value || '' }); S.user = null; S.subs = []; forgetKept(); go('#/welcome'); } }] });
   };
   const data = () => section(t('your_data'), t('your_data_t'),
     row(t('export_data'), t('export_data_t'), small(t('export_data'), { icon: 'download', onclick: async () => { try { const r = await fetch('api/?r=auth.export', { cache: 'no-store' }); if (!r.ok) throw Object.assign(new Error(), { code: 'server' }); download(await r.blob(), 'savreads-data.json'); } catch (e) { fail(Object.assign(e, { code: e.code || 'network' })); } } })),
+    // import and export: from other services and readers, after «Download my data» as in the other apps
+    row(t('imp_pocket'), t('imp_pocket_t'), imp('pocket', '.csv,.html,.htm,text/csv,text/html')),
+    row(t('imp_instapaper'), t('imp_instapaper_t'), imp('instapaper', '.csv,text/csv')),
+    row(t('imp_savrea'), t('imp_savrea_t'), imp('savrea', '.savrea,application/json')),
+    row(t('exp_savrea'), t('exp_savrea_t'), small(t('exp_savrea'), { icon: 'download', onclick: () => { location.href = 'api/?r=rd.export'; } })),
+    row(t('import_opml'), t('import_opml_t'), small(t('import_opml'), { icon: 'file-up', onclick: async () => importFile('opml', await pickFile('.opml,.xml,text/xml,text/x-opml')) })),
+    row(t('export_opml'), t('export_opml_t'), small(t('export_opml'), { icon: 'download', disabled: !S.subs.length || null, onclick: () => { location.href = 'api/?r=rd.opml.export'; } })),
     row(t('delete_account'), t('delete_account_short'), btn(t('delete_account'), { icon: 'trash-2', variant: 'danger', appearance: 'soft', size: 'sm', onclick: del })));
 
-  const SECTIONS = [['account', 'user', t('g_account'), account], ['reading', 'glasses', t('g_reading'), reading], ['offline', 'wifi-off', t('g_offline'), offline], ['feeds', 'rss', t('g_feeds_s'), feeds], ['saving', 'bookmark-plus', t('g_saving'), saving], ['import', 'file-up', t('g_import'), files], ['look', 'palette', t('look_app'), lookApp], ['data', 'shield', t('your_data'), data]];
-  const tabs = h('sav-tabs.otabs', { placement: mobile() ? null : 'start', active: SECTIONS.some((s) => s[0] === want) ? want : 'account' }, SECTIONS.map(([k, ic, label, body]) => h('sav-tab', { name: k, label, icon: ic }, body())));
+  const SECTIONS = [['account', 'user', t('g_account'), account], ['reading', 'glasses', t('g_reading'), reading], ['feeds', 'rss', t('g_feeds_s'), feeds], ['saving', 'bookmark-plus', t('g_saving'), saving], ['offline', 'wifi-off', t('g_offline'), offline], ['look', 'palette', t('look_app'), lookApp], ['data', 'shield', t('your_data'), data]];
+  const tabs = h('sav-tabs.otabs', { placement: mobile() ? null : 'start', active: SECTIONS.some((s) => s[0] === want) ? want : want === 'import' ? 'data' : 'account' }, SECTIONS.map(([k, ic, label, body]) => h('sav-tab', { name: k, label, icon: ic }, body())));
   tabs.addEventListener('sav-tab-show', (e) => history.replaceState(null, '', '#/settings/' + e.detail.name));
 
   put(root, h('div.home.setp', h('header.htop', brand(), h('div.spacer'), userMenu()),

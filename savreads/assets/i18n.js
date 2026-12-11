@@ -98,7 +98,7 @@ const T = {
   // accounts and settings of SavReads
   name_t: ['Shown on your account, in every app of SavOffice that uses it.', 'Compare sul tuo account, in ogni app di SavOffice che lo usa.'],
   settings_t: ['Your account (the same of SavSchedules, SavCalendar, SavNotes and SavPodcasts), how articles look and where they come from.', 'Il tuo account (lo stesso di SavSchedules, SavCalendar, SavNotes e SavPodcasts), come appaiono gli articoli e da dove arrivano.'],
-  your_data_t: ['Download or delete what SavReads keeps.', 'Scarica o elimina quello che SavReads conserva.'],
+  your_data_t: ['Download what SavReads keeps, bring your list from another service or take everything with you, or delete the account.', 'Scarica quello che SavReads conserva, porta la tua lista da un altro servizio o porta via tutto, oppure elimina l’account.'],
   export_data_t: ['Your articles with their text, highlights, notes and tags, and the feeds you follow, in one file.', 'I tuoi articoli con il loro testo, evidenziazioni, note e tag, e i feed che segui, in un file.'],
   delete_account_short: ['It goes in every app of SavOffice, with everything in it.', 'Sparisce in tutte le app di SavOffice, con tutto quello che contiene.'],
   delete_account_text: ['The account is the same in every app of SavOffice: deleting it deletes it in all of them, for good, with everything it has there (documents, files, calendars, polls…), also for the people you shared them with.', 'L’account è lo stesso in tutte le app di SavOffice: eliminarlo lo elimina in tutte, per sempre, con tutto quello che contiene (documenti, file, calendari, sondaggi…), anche per le persone con cui li hai condivisi.'],
@@ -219,7 +219,6 @@ const T = {
   share_target: ['From your phone', 'Dal telefono'], share_target_t: ['Install SavReads as an app (the browser menu, “Install” or “Add to home screen”): it appears in the share menu of the phone.', 'Installa SavReads come app (menu del browser, «Installa» o «Aggiungi a schermata Home»): compare nel menu Condividi del telefono.'],
   install: ['Install the app', 'Installa l’app'], installed_ok: ['SavReads is installed', 'SavReads è installata'],
   by_link: ['From a link', 'Da un link'], by_link_t: ['Any address that starts like this saves the page after it:', 'Qualsiasi indirizzo che inizia così salva la pagina che lo segue:'],
-  g_import: ['Import and export', 'Importa ed esporta'], g_import_t: ['Bring your list from another service, or take everything with you.', 'Porta la tua lista da un altro servizio, o porta via tutto.'],
   imp_pocket: ['From Pocket', 'Da Pocket'], imp_pocket_t: ['Pocket closed in 2025. Its export (the CSV file, or the HTML file of the older export) comes in with tags, favourites and archive.', 'Pocket ha chiuso nel 2025. Il suo export (il file CSV, o il file HTML dell’export più vecchio) entra con tag, preferiti e archivio.'],
   imp_instapaper: ['From Instapaper', 'Da Instapaper'], imp_instapaper_t: ['Its CSV export (Settings › Export): folders become tags.', 'Il suo export CSV (Impostazioni › Esporta): le cartelle diventano tag.'],
   imp_savrea: ['A .savrea file', 'Un file .savrea'], imp_savrea_t: ['The library of SavReads, with text, highlights, notes and feeds.', 'La libreria di SavReads, con testo, evidenziazioni, note e feed.'],

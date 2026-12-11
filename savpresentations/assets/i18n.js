@@ -30,7 +30,7 @@ accept_3|What I create and upload is my own responsibility.|Quello che creo e ca
 access|Access|Accesso
 access_link|Anyone with the link|Chiunque abbia il link
 access_link_t|No account needed to view it.|Per vederla non serve un account.
-access_new|Who can open new presentations|Chi può aprire le nuove presentazioni
+access_new|General access of new presentations|Accesso generale delle nuove presentazioni
 access_private|Private|Privata
 access_private_t|Only you and the people below.|Solo tu e le persone qui sopra.
 account|Account|Account
@@ -126,7 +126,7 @@ deck_is_trashed|This presentation is in the trash: restore it to edit it.|Questa
 deck_name|Name|Nome
 deck_options|Presentation options|Opzioni della presentazione
 delete|Delete|Elimina
-delete_account|Delete account|Elimina account
+delete_account|Delete the account|Elimina l’account
 delete_account_t|The account is the same in every app of SavOffice: deleting it deletes it in all of them, for good, with everything it has there (documents, files, calendars, polls…), also for the people you shared them with. This cannot be undone.|L’account è lo stesso in tutte le app di SavOffice: eliminarlo lo elimina in tutte, per sempre, con tutto quello che contiene (documenti, file, calendari, sondaggi…), anche per le persone con cui li hai condivisi. Non si può annullare.
 delete_comment_t|The comment and its replies are deleted.|Il commento e le sue risposte vengono eliminati.
 delete_folder|Delete folder|Elimina cartella
@@ -329,7 +329,7 @@ link_dead|expired|scaduto
 link_label|For whom (optional)|Per chi (facoltativo)
 link_once|It is shown only now: copy it and send it to one person.|Si vede solo adesso: copialo e mandalo a una sola persona.
 link_ready|The link is ready|Il link è pronto
-link_role_new|What people with the link can do|Cosa può fare chi ha il link
+link_role_new|Who has the link can|Chi ha il link può
 link_slide|Link to a slide|Link a una slide
 link_until|until {when}|fino al {when}
 link_used_by|used by {name}, {when}|usato da {name}, {when}
@@ -345,11 +345,11 @@ log_unsuspend|Presentation restored|Presentazione riattivata
 log_view|Presentation looked at|Presentazione guardata
 login_title|Welcome back|Che bello rivederti
 look|Look|Aspetto
-look_app|Look of the app|Aspetto dell’app
+look_app|Look|Aspetto
 look_at|Look at it|Guardala
 loop|Start again at the end|Ricomincia alla fine
-mail_comments|Email me new comments|Email per i nuovi commenti
-mail_share|Email me what is shared with me|Email quando condividono con me
+mail_comments|Tell me by email about new comments|Avvisami via email dei nuovi commenti
+mail_share|Tell me by email when someone shares a presentation with me|Avvisami via email quando qualcuno condivide una presentazione con me
 make_copy|Make a copy|Crea una copia
 make_template|Use as a template|Usa come modello
 mask|Cut into a shape|Ritaglia in una forma
@@ -512,7 +512,7 @@ set_grid|Grid of 10 pixels|Griglia di 10 pixel
 set_guides|Show the guides|Mostra le guide
 set_snap|Snap to the other elements|Aggancia agli altri elementi
 set_snap_t|Hold Ctrl or Cmd to move freely.|Tieni premuto Ctrl o Cmd per muovere liberamente.
-set_spell|Check the spelling|Controlla l’ortografia
+set_spell|Check spelling|Controllo ortografico
 settings|Settings|Impostazioni
 settings_t|They apply to all your presentations. Each presentation also has its own options, in its menu.|Valgono per tutte le tue presentazioni. Ogni presentazione ha anche le sue opzioni, nel suo menu.
 sh_arch|Arch|Arco
@@ -574,7 +574,7 @@ u_emptied|Trash emptied ({n})|Cestino svuotato ({n})
 u_left|“{title}” removed from your list|“{title}” tolta dal tuo elenco
 u_share_off|{who} no longer reaches “{title}”|{who} non raggiunge più “{title}”
 shared|Shared with me|Condivise con me
-sharing|Sharing and emails|Condivisione ed email
+sharing|Sharing|Condivisione
 shortcuts|Keyboard shortcuts|Scorciatoie da tastiera
 actions_search|Search the actions|Cerca tra le azioni
 k_editor|With a presentation open, here are the keys of the editor.|Con una presentazione aperta, qui trovi i tasti dell’editor.
@@ -943,6 +943,8 @@ editor_t|How the editor behaves: only for you, on every presentation.|Come si co
 set_notes_bar|Speaker notes under the page|Note del relatore sotto la pagina
 sharing_t|What a new presentation starts with, and when to get an email.|Con cosa parte una presentazione nuova, e quando ricevere un’email.
 on_device|On this device|Su questo dispositivo
+offline_sec|Offline|Offline
+your_name|Your name|Il tuo nome
 on_device_t|Presentations kept only in this browser: they open without a connection and without an account.|Presentazioni salvate solo in questo browser: si aprono senza connessione e senza account.
 offline_decks|Offline presentations|Presentazioni offline
 offline_decks_t|You can move them into your account whenever you want.|Puoi spostarle nel tuo account quando vuoi.

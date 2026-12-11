@@ -42,7 +42,7 @@ export function settingsScreen(root, want = '') {
     row(t('default_length'), null, select(null, [15, 30, 45, 60, 90, 120].map((m) => [String(m), t('minutes_n', { n: m })]), String(p.duration || 60), (v) => save({ duration: +v }), { ...md, 'aria-label': t('default_length') })),
     cals.length > 1 ? row(t('default_cal'), null, select(null, cals.map((c) => [c.id, c.name]), p.defaultCal || cals[0].id, (v) => save({ defaultCal: v }), { ...md, 'aria-label': t('default_cal') })) : null);
 
-  const office = () => section(t('from_office'), t('from_office_t'),
+  const office = () => section(t('with_office'), t('from_office_t'),
     sw('schedules', 'SavSchedules', t('sch_layer_long')), sw('proposals', t('show_proposals'), t('show_proposals_t')),
     sw('newsletters', 'SavNewsletters', t('nl_layer_long')),
     sw('tasks', 'SavTasks', t('task_layer_long')), sw('tasksDone', t('show_tasks_done'), t('show_tasks_done_t')),
@@ -112,7 +112,7 @@ export function settingsScreen(root, want = '') {
     return box;
   };
 
-  const SECTIONS = [['account', 'user', t('g_account'), account], ['calendar', 'calendar-days', t('g_calendar'), calendar], ['devices', 'smartphone', t('g_devices'), devices], ['office', 'grip', t('from_office'), office], ['look', 'palette', t('look_app'), look], ['data', 'shield', t('your_data'), data]];
+  const SECTIONS = [['account', 'user', t('g_account'), account], ['calendar', 'calendar-days', t('g_calendar'), calendar], ['office', 'grip', t('with_office'), office], ['devices', 'smartphone', t('g_devices'), devices], ['look', 'palette', t('look_app'), look], ['data', 'shield', t('your_data'), data]];
   const tabs = h('sav-tabs.otabs', { placement: mobile() ? null : 'start', active: SECTIONS.some((s) => s[0] === want) ? want : 'account' }, SECTIONS.map(([k, ic, label, body]) => h('sav-tab', { name: k, label, icon: ic }, body())));
   tabs.addEventListener('sav-tab-show', (e) => history.replaceState(null, '', '#/settings/' + e.detail.name));
 

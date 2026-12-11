@@ -27,7 +27,7 @@ export function settingsScreen(app, q) {
     const section = (title, text, ...rows) => h('div.ssec', h('h2', title), text && h('p.muted', text), h('sav-card.scard', {appearance: 'outlined'}, h('div.srows', ...rows.filter(Boolean))));
 
     // account
-    const name = h('sav-input', {size: 'sm', value: u.name, maxlength: 80, 'aria-label': t('name')});
+    const name = h('sav-input', {size: 'sm', value: u.name, maxlength: 80, 'aria-label': t('your_name')});
     name.addEventListener('change', async () => {
         if (!name.value.trim()) return;
         try {
@@ -46,7 +46,7 @@ export function settingsScreen(app, q) {
     }]], {width: '26rem'});
 
     // look and language
-    const mode = h('sav-theme-choice', {value: userSetting('mode', 'auto'), appearance: 'buttons', size: 'sm', 'aria-label': t('appearance')});
+    const mode = h('sav-theme-choice', {value: userSetting('mode', 'auto'), appearance: 'buttons', size: 'sm', 'aria-label': t('theme')});
     mode.addEventListener('change', (e) => {
         const v = e.detail?.value ?? mode.value;
         applyMode(v);
@@ -68,7 +68,7 @@ export function settingsScreen(app, q) {
     const HOME = window.SavOffice?.home;
     const SECTIONS = [
         ['account', 'user', t('account'), () => section(t('account'), u.email,
-            row(t('name'), t('name_t'), name),
+            row(t('your_name'), t('name_t'), name),
             row(t('password'), u.hasPassword ? t('password_t') : t('password_none_t'), btn(t('change_password'), password, {size: 'sm', appearance: 'outline', variant: 'neutral'})),
             window.Identity && row(t('sign_in_ways'), t('sign_in_ways_t'), btn(window.Identity.text('methods'), () => window.Identity.methods(), {size: 'sm', appearance: 'outline', variant: 'neutral', icon: 'shield'})),
             row(t('sign_out'), t('sign_out_t'), btn(t('sign_out'), logout, {size: 'sm', appearance: 'outline', variant: 'neutral', icon: 'log-out'})))],
@@ -86,11 +86,11 @@ export function settingsScreen(app, q) {
             row(t('access_new'), null, pick('access', 'private', [['private', t('access_private')], ['link', t('access_link')]])),
             row(t('link_role_new'), null, pick('linkRole', 'viewer', ['viewer', 'commenter', 'editor'].map((r) => [r, t('role_' + r)]))),
             sw('mailShare', t('mail_share'), true), sw('mailComments', t('mail_comments'), true))],
-        // the sections of the home: which are pinned, in which order (the others under «More sections»)
-        ['look', 'palette', t('look_app'), () => section(t('look_app'), null, row(t('appearance'), null, mode), row(t('language'), null, langSel),
-            HOME && row(HOME.text('label'), HOME.text('help'), btn(HOME.text('customise'), () => HOME.dialog('savpresentations', sections()), {size: 'sm', appearance: 'outline', variant: 'neutral', icon: HOME.icon()})))],
-        ['device', 'hard-drive', t('on_device'), () => section(t('on_device'), t('on_device_t'),
+        ['device', 'hard-drive', t('offline_sec'), () => section(t('offline_sec'), t('on_device_t'),
             row(t('offline_decks'), t('offline_decks_t'), btn(t('open_device'), () => go('?p=local'), {size: 'sm', appearance: 'outline', variant: 'neutral', icon: 'hard-drive'})))],
+        // the sections of the home: which are pinned, in which order (the others under «More sections»)
+        ['look', 'palette', t('look_app'), () => section(t('look_app'), null, row(t('theme'), null, mode), row(t('language'), null, langSel),
+            HOME && row(HOME.text('label'), HOME.text('help'), btn(HOME.text('customise'), () => HOME.dialog('savpresentations', sections()), {size: 'sm', appearance: 'outline', variant: 'neutral', icon: HOME.icon()})))],
         ['data', 'shield', t('your_data'), () => section(t('your_data'), t('your_data_t'),
             row(t('export_data'), t('export_data_t'), btn(t('export_data'), async () => {
                 try {

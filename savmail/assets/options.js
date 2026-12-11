@@ -73,17 +73,20 @@ export function settingsScreen(root, want = '') {
         row(t('reset_vault'), t('reset_vault_short'), btn(t('reset_vault'), { size: 'sm', variant: 'danger', appearance: 'soft', onclick: () => startOver().catch(fail) })))));
   };
 
-  // ---------------------------------------------------------------- look and language
+  // ---------------------------------------------------------------- mail: how often it checks, the list, the senders and the pictures
+  const mail = () => section(t('g_mail'), null,
+    row(t('every'), t('every_t'), select(null, [['30', t('every_30s')], ['60', t('every_1m')], ['120', t('every_n_min', { n: 2 })], ['300', t('every_n_min', { n: 5 })], ['600', t('every_n_min', { n: 10 })], ['900', t('every_n_min', { n: 15 })], ['0', t('every_never')]], String(p.every ?? 60), (v) => save({ every: Number(v) }), { ...md, 'aria-label': t('every') })),
+    row(t('density'), t('density_t'), select(null, [['cozy', t('density_cozy')], ['compact', t('density_compact')]], p.density || 'cozy', (v) => save({ density: v }), { ...md, 'aria-label': t('density') })),
+    row(t('sender_icons'), t('sender_icons_t'), (() => { const sw = h('sav-switch', { checked: p.icons !== false || null, 'aria-label': t('sender_icons') }); sw.addEventListener('change', () => save({ icons: sw.checked })); return sw; })()),
+    row(t('images'), t('images_t'), select(null, [['ask', t('images_ask')], ['always', t('images_always')]], p.images || 'ask', (v) => save({ images: v }), { ...md, 'aria-label': t('images') })),
+    p.imgFrom?.length ? row(t('img_senders', { n: p.imgFrom.length }), t('img_senders_t'), small(t('forget_all'), { onclick: () => { save({ imgFrom: [] }); redraw('mail'); } })) : null);
+
+  // ---------------------------------------------------------------- look: theme and language
   const look = () => {
     const theme = h('sav-theme-choice', { value: p.theme || 'auto', appearance: 'buttons', size: 'sm', 'aria-label': t('theme') });
     theme.addEventListener('change', (e) => save({ theme: e.detail?.value ?? theme.value }, true));
     return section(t('look_app'), null,
       row(t('theme'), null, theme),
-      row(t('every'), t('every_t'), select(null, [['30', t('every_30s')], ['60', t('every_1m')], ['120', t('every_n_min', { n: 2 })], ['300', t('every_n_min', { n: 5 })], ['600', t('every_n_min', { n: 10 })], ['900', t('every_n_min', { n: 15 })], ['0', t('every_never')]], String(p.every ?? 60), (v) => save({ every: Number(v) }), { ...md, 'aria-label': t('every') })),
-      row(t('density'), t('density_t'), select(null, [['cozy', t('density_cozy')], ['compact', t('density_compact')]], p.density || 'cozy', (v) => save({ density: v }), { ...md, 'aria-label': t('density') })),
-      row(t('sender_icons'), t('sender_icons_t'), (() => { const sw = h('sav-switch', { checked: p.icons !== false || null, 'aria-label': t('sender_icons') }); sw.addEventListener('change', () => save({ icons: sw.checked })); return sw; })()),
-      row(t('images'), t('images_t'), select(null, [['ask', t('images_ask')], ['always', t('images_always')]], p.images || 'ask', (v) => save({ images: v }), { ...md, 'aria-label': t('images') })),
-      p.imgFrom?.length ? row(t('img_senders', { n: p.imgFrom.length }), t('img_senders_t'), small(t('forget_all'), { onclick: () => { save({ imgFrom: [] }); redraw('look'); } })) : null,
       row(t('language'), null, select(null, [['it', 'Italiano'], ['en', 'English']], getLang(), async (v) => { setLang(v); u.lang = v; await api('auth.profile', { lang: v }).catch(fail); go('#/settings/look'); }, { ...md, 'aria-label': t('language') })));
   };
 
@@ -97,7 +100,7 @@ export function settingsScreen(root, want = '') {
     row(t('export_data'), t('export_data_t'), small(t('export_data'), { icon: 'download', onclick: async () => { try { const r = await fetch('api/?r=auth.export', { cache: 'no-store' }); if (!r.ok) throw Object.assign(new Error(), { code: 'server' }); download(await r.blob(), 'savmail-data.json'); } catch (e) { fail(Object.assign(e, { code: e.code || 'network' })); } } })),
     row(t('delete_account'), t('delete_account_short'), btn(t('delete_account'), { icon: 'trash-2', variant: 'danger', appearance: 'soft', size: 'sm', onclick: del })));
 
-  const SECTIONS = [['account', 'user', t('g_account'), account], ['mailboxes', 'inbox', t('g_mailboxes'), mailboxes], ['security', 'lock', t('g_security'), security], ['look', 'palette', t('look_app'), look], ['data', 'shield', t('your_data'), data]];
+  const SECTIONS = [['account', 'user', t('g_account'), account], ['mailboxes', 'inbox', t('g_mailboxes'), mailboxes], ['mail', 'mail', t('g_mail'), mail], ['security', 'lock', t('g_security'), security], ['look', 'palette', t('look_app'), look], ['data', 'shield', t('your_data'), data]];
   const tabs = h('sav-tabs.otabs', { placement: mobile() ? null : 'start', active: SECTIONS.some((s) => s[0] === want) ? want : 'mailboxes' }, SECTIONS.map(([k, ic, label, body]) => h('sav-tab', { name: k, label, icon: ic }, body())));
   tabs.addEventListener('sav-tab-show', (e) => history.replaceState(null, '', '#/settings/' + e.detail.name));
 

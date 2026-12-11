@@ -98,7 +98,7 @@ const T = {
   // accounts and settings of SavPodcasts
   name_t: ['Shown on your account, in every app of SavOffice that uses it.', 'Compare sul tuo account, in ogni app di SavOffice che lo usa.'],
   settings_t: ['Your account (the same of SavSchedules, SavCalendar and SavNotes), how episodes play and the look.', 'Il tuo account (lo stesso di SavSchedules, SavCalendar e SavNotes), come vengono riprodotti gli episodi e l’aspetto.'],
-  your_data_t: ['Download or delete what SavPodcasts keeps.', 'Scarica o elimina quello che SavPodcasts conserva.'],
+  your_data_t: ['Download what SavPodcasts keeps, bring your podcasts from another app or take them with you (every podcast app reads OPML files), or delete the account.', 'Scarica quello che SavPodcasts conserva, porta i tuoi podcast da un’altra app o portali via (ogni app di podcast legge i file OPML), oppure elimina l’account.'],
   export_data_t: ['The podcasts you follow, where you stopped in each episode, starred episodes and queue, in one file.', 'I podcast che segui, dove ti sei fermato in ogni episodio, preferiti e coda, in un file.'],
   delete_account_short: ['It goes in every app of SavOffice, with everything in it.', 'Sparisce in tutte le app di SavOffice, con tutto quello che contiene.'],
   delete_account_text: ['The account is the same in every app of SavOffice: deleting it deletes it in all of them, for good, with everything it has there (documents, files, calendars, polls…), also for the people you shared them with.', 'L’account è lo stesso in tutte le app di SavOffice: eliminarlo lo elimina in tutte, per sempre, con tutto quello che contiene (documenti, file, calendari, sondaggi…), anche per le persone con cui li hai condivisi.'],
@@ -121,7 +121,6 @@ const T = {
   hide_played_t: ['In “New episodes”, leave out what you already listened to.', 'In «Episodi nuovi», lascia fuori quello che hai già ascoltato.'],
   show_again: ['Show “Listen again”', 'Mostra «Ascolta di nuovo»'], show_again_t: ['The episodes you listened to the end lately, at the bottom.', 'Le puntate ascoltate fino alla fine di recente, in fondo.'],
   home_all_hidden: ['Every section of the home is hidden', 'Tutte le sezioni della home sono nascoste'], home_all_hidden_t: ['Choose what to show in the settings.', 'Scegli cosa mostrare nelle impostazioni.'], open_settings: ['Open the settings', 'Apri le impostazioni'],
-  g_podcasts_s: ['Your podcasts', 'I tuoi podcast'], g_podcasts_s_t: ['Bring your podcasts from another app, or take them with you: every podcast app reads OPML files.', 'Porta i tuoi podcast da un’altra app, o portali via: ogni app di podcast legge i file OPML.'],
   import_opml: ['Import OPML', 'Importa OPML'], import_opml_t: ['The list of podcasts exported by another app.', 'L’elenco di podcast esportato da un’altra app.'],
   export_opml: ['Export OPML', 'Esporta OPML'], export_opml_t: ['The podcasts you follow, for any other app.', 'I podcast che segui, per qualsiasi altra app.'],
   imported: ['{n} podcasts added: their episodes are arriving.', '{n} podcast aggiunti: i loro episodi stanno arrivando.'], imported_none: ['You already follow every podcast of the file.', 'Segui già tutti i podcast del file.'],
