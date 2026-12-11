@@ -153,6 +153,12 @@ function go(hash) {
     else location.hash = hash;
 }
 
+/** The first items of the right click (a long press) on a thing that opens a page of the app: Open, Open in a new tab. */
+const openItems = (hash) => [['folder-open', t('open'), () => go(hash)], ['app-window', t('new_tab'), () => window.open(new URL(hash, location.href).href, '_blank', 'noopener')]];
+
+/** Copy a text (an email address) to the clipboard, with the toast of the app. */
+const copyText = (text) => navigator.clipboard.writeText(text).then(() => toast(t('copied')), failToast);
+
 // ---------------------------------------------------------------- frame (as in the other apps of SavOffice)
 
 async function useLang(l) {
@@ -308,8 +314,10 @@ function drawSide(nav, side) {
     const item = (value, ic, label, extra) => {
         const x = h('sav-menu-item', {value}, ic, label, extra || null);
         if (value === cur) x.setAttribute('current', '');
+        x.soMenu = () => openItems(hashOf(value));
         return x;
     };
+    const hashOf = (v) => (v === 'home' ? '#/' : v === 'account' ? '#/account' : v === 'master' ? '#/master' : '#/g/' + v.slice(2));
     const dot = (g) => h('span.gdot', {slot: 'prefix', style: '--g:' + (g.accent || 'var(--sav-color-primary)'), 'aria-hidden': 'true'}, (g.name || '?')[0].toUpperCase());
     const groups = cache.groups || [];
     const menu = h('sav-menu', {label: t('my_groups'), selectable: true},
@@ -319,10 +327,7 @@ function drawSide(nav, side) {
         h('sav-divider'),
         item('account', icon('user', {slot: 'prefix'}), t('account')),
         S.user.master ? item('master', icon('shield', {slot: 'prefix'}), t('master')) : null);
-    menu.addEventListener('sav-select', (ev) => {
-        const v = ev.detail.value;
-        go(v === 'home' ? '#/' : v === 'account' ? '#/account' : v === 'master' ? '#/master' : '#/g/' + v.slice(2));
-    });
+    menu.addEventListener('sav-select', (ev) => go(hashOf(ev.detail.value)));
     put(nav, side.action || primary(t('new_l'), {icon: 'plus', size: 'lg', block: true, class: 'newbtn', onclick: createGroup}), menu);
 }
 
@@ -513,7 +518,7 @@ async function openFromDevice(file) {
     const sel = select(groups.map((x) => [String(x.id), x.name]), pick, {onchange: (ev) => { pick = ev.target.value; }});
     modal(t('open_savnew'), [h('p.muted', t('savnew_pick_group', {name: file.name})), field(t('group'), sel)], [
         {label: t('cancel')},
-        {label: t('open'), primary: true, icon: 'upload', onclick: async () => importInto(await loadGroup(Number(pick)), file)},
+        {label: t('open'), primary: true, icon: 'file-up', onclick: async () => importInto(await loadGroup(Number(pick)), file)},
     ]);
 }
 
@@ -587,7 +592,7 @@ async function dashboard() {
     } catch (e) {
         return failPage(e);
     }
-    const card = (g) => h('sav-card.gcard', {
+    const card = (g) => Object.assign(h('sav-card.gcard', {
             interactive: true, role: 'link', tabindex: 0, style: '--g:' + (g.accent || 'var(--sav-color-primary)'),
             onclick: () => go('#/g/' + g.id), onkeydown: (ev) => {
                 if (ev.key === 'Enter' && ev.target === ev.currentTarget) go('#/g/' + g.id);
@@ -599,7 +604,9 @@ async function dashboard() {
             h('div.gnums',
                 h('span', icon('users'), ' ', t('n_subscribers', {n: g.subscribers})),
                 g.pending ? h('span.hl', icon('review'), ' ', t('n_to_review', {n: g.pending})) : null,
-                g.scheduled ? h('span', icon('calendar'), ' ', t('n_scheduled', {n: g.scheduled})) : null)));
+                g.scheduled ? h('span', icon('calendar'), ' ', t('n_scheduled', {n: g.scheduled})) : null))),
+        // right click (long press): open it, or go straight to its settings (admins)
+        {soMenu: () => [...openItems('#/g/' + g.id), atLeast(g.role, 'admin') ? '-' : null, atLeast(g.role, 'admin') ? ['settings', t('open_settings'), () => go('#/g/' + g.id + '/settings')] : null]});
     // as in SavDocuments and SavPresentations: the title (with a search on top), the box to start a new one, then "Recent"
     const quick = h('sav-card.quick', {appearance: 'elevated'}, h('div.qhead', h('h2', t('start_group'))),
         h('div.qrow', h('sav-card.qt', {interactive: true, role: 'button', tabindex: 0, onclick: createGroup, onkeydown: (ev) => {
@@ -777,6 +784,11 @@ function nlActions(g, n, refresh) {
         }]);
     }
     if (mod && n.status === 'scheduled' && pub) out.push(['undo', t('unschedule'), () => run('nl.withdraw', {}, t('withdrawn_ok'))]);
+    // as on the page of the newsletter: a new draft from it, opened at once
+    if (mod && !['sent', 'sending'].includes(n.status)) out.push(['copy-plus', t('duplicate'), async () => {
+        const d = (await api('nl.duplicate', {id: n.id})).newsletter;
+        go('#/g/' + g.id + '/n/' + d.id);
+    }]);
     out.push(['download', t('download_savnew'), async () => saveSavnew((await api('nl.get', null, 'id=' + n.id)).newsletter)]);
     if (mod && ['draft', 'rejected', 'expired', 'cancelled'].includes(n.status) && (mine || pub)) {
         out.push('-', ['trash', t('delete'), async () => {
@@ -789,8 +801,11 @@ function nlActions(g, n, refresh) {
 function nlRow(g, n, refresh) {
     const when = n.status === 'sent' ? n.sentAt : n.scheduledAt || n.proposedAt;
     const open = () => go('#/g/' + g.id + '/n/' + n.id);
-    const more = drop(h('sav-button', {icon: 'ellipsis-vertical', label: t('more'), appearance: 'ghost', variant: 'neutral', size: 'sm', square: true}), nlActions(g, n, refresh));
-    return h('sav-card.nlc', {
+    const acts = nlActions(g, n, refresh);
+    const more = drop(h('sav-button', {icon: 'ellipsis-vertical', label: t('more'), appearance: 'ghost', variant: 'neutral', size: 'sm', square: true}), acts);
+    // right click (long press): open it, then what its ⋮ menu does
+    const soMenu = () => [...openItems('#/g/' + g.id + '/n/' + n.id), '-', ...acts.map((i) => (i === '-' ? i : [ico(i[0]), i[1], () => Promise.resolve(i[2]()).catch(failToast), i[3]]))];
+    return Object.assign(h('sav-card.nlc', {
             interactive: true, role: 'link', tabindex: 0, onclick: open, onkeydown: (ev) => {
                 if (ev.key === 'Enter' && ev.target === ev.currentTarget) open();
             }
@@ -798,7 +813,7 @@ function nlRow(g, n, refresh) {
         h('div.nlc-main', h('b', n.subject || t('untitled')), h('small', [n.author ? t('by', {name: n.author}) : null, n.lang ? LANG_NAMES[n.lang] || n.lang : t('all_langs')].filter(Boolean).join(' · '))),
         h('div.nlc-when', when ? [h('span', fmtDate(when, g.timezone)), ['pending', 'scheduled'].includes(n.status) ? h('small', relTime(when)) : null] : h('small', t('updated', {when: fmtDate(n.updatedAt, g.timezone)}))),
         h('div.nlc-num', n.status === 'sent' || n.status === 'sending' ? [h('b', String(n.sent)), h('small', ' / ' + n.total)] : null),
-        statusChip(n.status), more);
+        statusChip(n.status), more), {soMenu});
 }
 
 async function tabNewsletters(g, body) {
@@ -812,7 +827,7 @@ async function tabNewsletters(g, body) {
     const c = g.subscribers;
     const writer = atLeast(g.role, 'moderator') && g.status === 'active';
     const openFile = btn(t('open_savnew'), {
-        icon: 'upload', size: 'sm', title: t('open_savnew_hint'), onclick: async () => {
+        icon: 'file-up', size: 'sm', title: t('open_savnew_hint'), onclick: async () => {
             const f = await pickSavnew();
             if (f) importInto(g, f);
         }
@@ -1045,6 +1060,13 @@ async function tabSubscribers(g, body) {
     search.prepend(icon('search', {slot: 'prefix'}));
     const admin = atLeast(g.role, 'admin');
 
+    /** Erased for good (the GDPR), after asking. */
+    async function erase(s) {
+        if (!(await confirmDialog(t('erase_title'), t('erase_text', {email: s.email}), t('erase'), true))) return;
+        await api('sub.remove', {group: g.id, id: s.id}).catch(failToast);
+        load();
+    }
+
     async function load() {
         put(table, loading());
         try {
@@ -1055,17 +1077,15 @@ async function tabSubscribers(g, body) {
             }
             put(table, h('sav-table', {hover: true}, h('table',
                 h('thead', h('tr', [t('email'), t('lang'), t('browser'), t('source'), t('since'), t('status'), admin ? '' : null].filter((x) => x !== null).map((c) => h('th', c)))),
-                h('tbody', r.subscribers.map((s) => h('tr',
+                h('tbody', r.subscribers.map((s) => Object.assign(h('tr',
                     h('td', h('strong', s.email), s.reason && s.status === 'unsubscribed' ? h('div.muted.small', t('reason') + ': ' + reasonText(s.reason)) : null),
                     h('td', LANG_NAMES[s.lang] || s.lang, s.browserLang && s.browserLang !== s.lang ? h('div.muted.small', t('browser_lang') + ': ' + s.browserLang) : null),
                     h('td', s.browser || '—'), h('td', t('src_' + s.source)),
                     h('td', fmtDate(s.confirmedAt || s.createdAt, g.timezone, false)),
                     h('td', badge(t('st_sub_' + s.status), SUB_VARIANT[s.status]), s.unsubscribedAt ? h('div.muted.small', fmtDate(s.unsubscribedAt, g.timezone, false)) : null),
-                    admin ? h('td.num', iconBtn('trash', t('erase'), async () => {
-                        if (!(await confirmDialog(t('erase_title'), t('erase_text', {email: s.email}), t('erase'), true))) return;
-                        await api('sub.remove', {group: g.id, id: s.id}).catch(failToast);
-                        load();
-                    }, '.danger-ico')) : null))))));
+                    admin ? h('td.num', iconBtn('trash-2', t('erase'), () => erase(s), '.danger-ico')) : null),
+                    // right click (long press): copy the address; erase it (admins)
+                    {soMenu: () => [['copy', t('copy_address'), () => copyText(s.email)], ...(admin ? ['-', ['trash-2', t('erase'), () => erase(s), {danger: true}]] : [])]}))))));
             const pg = r.total > r.pageSize ? h('sav-pagination', {total: r.total, 'page-size': r.pageSize, page: state.page + 1, size: 'sm'}) : null;
             if (pg) pg.addEventListener('sav-page', (ev) => {
                 state.page = ev.detail.page - 1;
@@ -1085,7 +1105,7 @@ async function tabSubscribers(g, body) {
             data: JSON.stringify({labels: byLang.map(([l]) => LANG_NAMES[l] || l), series: [{name: t('stat_active'), values: byLang.map(([, n]) => n)}]})
         })) : null,
         h('div.hhead.sub', h('h2', t('tab_subscribers')), h('div.spacer'), admin ? [
-            g.status === 'active' ? btn(t('import_csv'), {icon: 'upload', size: 'sm', onclick: () => importDialog(g)}) : null,
+            g.status === 'active' ? btn(t('import_csv'), {icon: 'file-up', size: 'sm', onclick: () => importDialog(g)}) : null,
             btn(t('export_csv'), {icon: 'download', size: 'sm', href: 'api/?r=sub.export&group=' + g.id, download: ''})] : null),
         h('div.filters', statusSel, langSel, search),
         table, pager,
@@ -1156,7 +1176,7 @@ function importDialog(g) {
     modal(t('import_title'), h('div.form', h('p', t('import_text')), zone, info, lang ? field(t('import_lang'), lang, t('import_lang_hint')) : null, consent, result), [
         {label: t('close'), onclick: () => groupPage(g.id, 'subscribers')},
         {
-            label: t('import_go'), primary: true, icon: 'upload', onclick: async () => {
+            label: t('import_go'), primary: true, icon: 'file-up', onclick: async () => {
                 if (!rows.length) return put(result, alert(t('err_import_empty'), 'danger')) && false;
                 if (!consent.checked) return put(result, alert(t('err_consent_required'), 'danger')) && false;
                 try {
@@ -1218,30 +1238,48 @@ async function tabTemplates(g, body) {
             },
         ], {wide: true});
     };
+    const delTpl = async (o) => {
+        if (!(await confirmDialog(t('delete_tpl_title'), t('delete_tpl_text', {name: o.name}), t('delete'), true))) return;
+        await api('tpl.delete', {group: g.id, id: o.id}).catch(failToast);
+        groupPage(g.id, 'templates');
+    };
+    const canDel = (o) => pub || o.author === S.user.name;
     const ownFoot = (o) => writer ? [
         btn(t('use'), {icon: 'plus', size: 'sm', onclick: () => useTpl(o.id)}),
-        btn(t('edit'), {icon: 'layout', size: 'sm', appearance: 'ghost', href: '#/g/' + g.id + '/t/' + o.id}),
+        btn(t('edit'), {icon: 'pencil', size: 'sm', appearance: 'ghost', href: '#/g/' + g.id + '/t/' + o.id}),
         h('div.spacer'),
-        (pub || o.author === S.user.name) ? iconBtn('trash', t('delete'), async () => {
-            if (!(await confirmDialog(t('delete_tpl_title'), t('delete_tpl_text', {name: o.name}), t('delete'), true))) return;
-            await api('tpl.delete', {group: g.id, id: o.id}).catch(failToast);
-            groupPage(g.id, 'templates');
-        }, '.danger-ico') : null] : null;
+        canDel(o) ? iconBtn('trash', t('delete'), () => delTpl(o), '.danger-ico') : null] : null;
+    // right click (long press) on a template: what its buttons do
+    const ownMenu = (o) => () => writer ? [['plus', t('use'), () => useTpl(o.id).catch(failToast)], ['pencil', t('edit'), () => go('#/g/' + g.id + '/t/' + o.id)],
+        ...(canDel(o) ? ['-', ['trash', t('delete'), () => delTpl(o), {danger: true}]] : [])] : [];
+    const builtinMenu = (b) => () => {
+        const on = favs.includes(b.id);
+        return [writer ? ['plus', t('use'), () => useTpl(b.id).catch(failToast)] : null, writer ? ['palette', t('customize'), () => newTemplate(b.name, b.doc).catch(failToast)] : null,
+            [on ? 'star-off' : 'star', t(on ? 'fav_remove' : 'fav_add'), async () => {
+                try {
+                    const x = await api('tpl.fav', {id: b.id, on: !on});
+                    favs.splice(0, favs.length, ...x.favorites);
+                    drawBuiltin();
+                } catch (e) {
+                    failToast(e);
+                }
+            }]];
+    };
     put(body,
         h('div.hhead.sub', h('h2', t('tab_templates')), h('div.spacer'), writer ? primary(t('new_template'), {icon: 'plus', size: 'sm', onclick: pickBase}) : null),
         h('p.muted', t('templates_text')),
         h('h3.sub-title', t('own_templates')),
-        r.own.length ? h('div.grid.tpls', r.own.map((o) => tplCard(String(o.id), o.name, (o.author ? t('by', {name: o.author}) + ' · ' : '') + fmtDate(o.updatedAt, g.timezone, false), o.doc, {foot: ownFoot(o)})))
+        r.own.length ? h('div.grid.tpls', r.own.map((o) => Object.assign(tplCard(String(o.id), o.name, (o.author ? t('by', {name: o.author}) + ' · ' : '') + fmtDate(o.updatedAt, g.timezone, false), o.doc, {foot: ownFoot(o)}), {soMenu: ownMenu(o)})))
             : empty('layout', t('no_templates'), '', writer ? btn(t('new_template'), {icon: 'plus', onclick: pickBase}) : null),
         h('h3.sub-title', t('builtin_templates')),
         builtinGrid);
     drawBuiltin();
 
     function drawBuiltin() {
-        put(builtinGrid, sortedBuiltin(r.builtin, favs).map((b) => tplCard(b.id, b.name, b.description, b.doc, {
+        put(builtinGrid, sortedBuiltin(r.builtin, favs).map((b) => Object.assign(tplCard(b.id, b.name, b.description, b.doc, {
             star: favStar(b.id, favs, drawBuiltin),
             foot: writer ? [btn(t('use'), {icon: 'plus', size: 'sm', onclick: () => useTpl(b.id)}), btn(t('customize'), {icon: 'palette', size: 'sm', appearance: 'ghost', onclick: () => newTemplate(b.name, b.doc)})] : null
-        })));
+        }), {soMenu: builtinMenu(b)})));
     }
 }
 
@@ -1289,14 +1327,17 @@ async function tabMembers(g, body) {
                 }
             }
         }) : roleBadge(m.role);
-        return h('tr', h('td', h('div.who', h('sav-avatar', {label: m.name, style: 'background:hsl(' + hue(m.name) + ' 48% 38%);color:#fff;border-radius:50%;--sav-avatar-size:34px'}),
+        const removeIt = async () => {
+            if (!(await confirmDialog(t('remove_member_title'), t('remove_member_text', {name: m.name}), t('remove'), true))) return;
+            await api('member.remove', {group: g.id, user: m.id}).catch(failToast);
+            groupPage(g.id, 'members');
+        };
+        return Object.assign(h('tr', h('td', h('div.who', h('sav-avatar', {label: m.name, style: 'background:hsl(' + hue(m.name) + ' 48% 38%);color:#fff;border-radius:50%;--sav-avatar-size:34px'}),
                 h('div', h('strong', m.name + (self ? ' (' + t('you') + ')' : '')), h('div.muted.small', m.email)))),
             h('td', roleCell), h('td.muted.small', fmtDate(m.since, g.timezone, false)),
-            h('td.num', editable ? iconBtn('trash', t('remove'), async () => {
-                if (!(await confirmDialog(t('remove_member_title'), t('remove_member_text', {name: m.name}), t('remove'), true))) return;
-                await api('member.remove', {group: g.id, user: m.id}).catch(failToast);
-                groupPage(g.id, 'members');
-            }, '.danger-ico') : null));
+            h('td.num', editable ? iconBtn('trash', t('remove'), removeIt, '.danger-ico') : null)),
+        // right click (long press): copy the address; remove them (who can)
+        {soMenu: () => [['copy', t('copy_address'), () => copyText(m.email)], ...(editable ? ['-', ['trash', t('remove'), removeIt, {danger: true}]] : [])]});
     });
     const email = input({type: 'email', placeholder: 'name@example.com', label: t('add_member')});
     const role = select(assignable.map((x) => [x, t('role_' + x)]), 'moderator', {label: t('role')});
@@ -1314,12 +1355,16 @@ async function tabMembers(g, body) {
         h('div.hhead.sub', h('h2', t('tab_members'))),
         admin && g.status === 'active' ? h('sav-card.add-member', h('div.add-row', email, role, add)) : null,
         h('sav-table', {hover: true}, h('table', h('tbody', rows))),
-        r.invites.length ? [h('h3.sub-title', t('invites')), h('p.muted.small', t('invites_text')), h('sav-table', h('table', h('tbody', r.invites.map((i) => h('tr',
-            h('td', h('strong', i.email)), h('td', roleBadge(i.role)), h('td.muted.small', fmtDate(i.since, g.timezone, false)),
-            h('td.num', iconBtn('x', t('cancel_invite'), async () => {
+        r.invites.length ? [h('h3.sub-title', t('invites')), h('p.muted.small', t('invites_text')), h('sav-table', h('table', h('tbody', r.invites.map((i) => {
+            const cancel = async () => {
                 await api('invite.cancel', {group: g.id, id: i.id}).catch(failToast);
                 groupPage(g.id, 'members');
-            })))))))] : null,
+            };
+            return Object.assign(h('tr',
+                h('td', h('strong', i.email)), h('td', roleBadge(i.role)), h('td.muted.small', fmtDate(i.since, g.timezone, false)),
+                h('td.num', iconBtn('x', t('cancel_invite'), cancel))),
+            {soMenu: () => [['copy', t('copy_address'), () => copyText(i.email)], '-', ['x', t('cancel_invite'), cancel, {danger: true}]]});
+        }))))] : null,
         h('h3.sub-title', t('roles_title')),
         h('div.roles-grid', ROLES.map((x) => h('sav-card.role-card' + (x === g.role ? '.on' : ''), roleBadge(x), h('p.small', t('role_' + x + '_text'))))),
         g.role !== 'owner' ? h('p', btn(t('leave'), {
@@ -1495,8 +1540,8 @@ function tabSettings(g, body) {
     const termsSec = scard('shield', t('group_terms'), t('group_terms_text'), terms, h('div.prow', saveBtn(async () => refresh(await api('group.terms', {group: g.id, terms: terms.value})))));
 
     // danger zone
-    const danger = g.role === 'owner' ? scard('trash', t('danger'), t('danger_text'), h('div.prow', btn(t('delete_group'), {
-        icon: 'trash', variant: 'danger', appearance: 'solid', onclick: () => {
+    const danger = g.role === 'owner' ? scard('trash-2', t('danger'), t('danger_text'), h('div.prow', btn(t('delete_group'), {
+        icon: 'trash-2', variant: 'danger', appearance: 'solid', onclick: () => {
             const c = input({placeholder: g.name});
             modal(t('delete_group'), h('div.form', h('p', t('delete_group_text', {name: g.name})), field(t('type_name'), c)), [{label: t('cancel')}, {
                 label: t('delete_group'), danger: true, onclick: async () => {
@@ -1565,7 +1610,7 @@ function smtpTestDialog(g, refresh) {
 
 function logoUpload(g, onDone) {
     const file = h('input', {type: 'file', accept: 'image/png,image/jpeg,image/webp,image/gif', hidden: true});
-    const b = btn(t('upload'), {icon: 'upload', size: 'sm', onclick: () => file.click()});
+    const b = btn(t('upload'), {icon: 'file-up', size: 'sm', onclick: () => file.click()});
     file.addEventListener('change', async () => {
         const f = file.files[0];
         if (!f) return;
@@ -1602,8 +1647,8 @@ function accountPage() {
     const name = input({value: u.name, maxlength: 80});
     const cur = input({type: 'password', autocomplete: 'current-password'});
     const pw = input({type: 'password', autocomplete: 'new-password', minlength: 8});
-    const del = scard('trash', t('delete_account'), t('delete_account_text'), h('div.prow', btn(t('delete_account'), {
-        icon: 'trash', variant: 'danger', appearance: 'solid', onclick: () => {
+    const del = scard('trash-2', t('delete_account'), t('delete_account_text'), h('div.prow', btn(t('delete_account'), {
+        icon: 'trash-2', variant: 'danger', appearance: 'solid', onclick: () => {
             const p = input({type: 'password'});
             modal(t('delete_account'), h('div.form', h('p', t('delete_account_confirm')), u.hasPassword ? field(t('password'), p) : null), [{label: t('cancel')}, {
                 label: t('delete_account'), danger: true, onclick: async () => {
@@ -1665,18 +1710,18 @@ async function masterPage() {
         const v = String(q.value || '').toLowerCase();
         const rows = r.groups.filter((g) => !v || (g.name + ' ' + g.slug + ' ' + (g.ownerEmail || '')).toLowerCase().includes(v));
         if (!rows.length) return put(tbody, emptyRow(8, v ? t('no_results') : t('no_groups')));
-        put(tbody, rows.map((g) => h('tr', {class: 'click', onclick: () => go('#/master/g/' + g.id)},
+        put(tbody, rows.map((g) => Object.assign(h('tr', {class: 'click', onclick: () => go('#/master/g/' + g.id)},
             h('td', h('strong', g.name), h('div.muted.small', g.slug)), h('td', g.owner || '—', h('div.muted.small', g.ownerEmail || '')),
             h('td', g.fromEmail ? h('span.mono.small', g.fromEmail) : h('span.muted.small', t('not_configured'))),
             h('td.num', String(g.members)), h('td.num', String(g.subscribers)), h('td.num', String(g.sent)), h('td.num', String(g.upcoming)),
-            h('td', badge(t('gst_' + g.status), g.status === 'active' ? 'success' : 'danger')))));
+            h('td', badge(t('gst_' + g.status), g.status === 'active' ? 'success' : 'danger'))), {soMenu: () => openItems('#/master/g/' + g.id)})));
     };
     q.addEventListener('input', draw);
     q.addEventListener('sav-clear', draw);
     draw();
     shell([
         pageHead(t('master_title'), t('master_text')),
-        h('div.stats', stat(t('m_users'), r.totals.users, 'user'), stat(t('m_groups'), r.totals.groups, 'layout'), stat(t('stat_active'), r.totals.subscribers, 'users'), stat(t('m_sent'), r.totals.sent, 'send')),
+        h('div.stats', stat(t('m_users'), r.totals.users, 'user'), stat(t('m_groups'), r.totals.groups, 'layout-grid'), stat(t('stat_active'), r.totals.subscribers, 'users'), stat(t('m_sent'), r.totals.sent, 'send')),
         h('div.filters', q),
         h('sav-table', {hover: true, sortable: true}, h('table', h('thead', h('tr', [t('group'), t('owner'), t('from_email'), t('m_members'), t('m_subs'), t('m_nl_sent'), t('m_upcoming'), t('status')].map((c, i) => h('th', {class: i >= 3 && i <= 6 ? 'num' : null}, c)))), tbody)),
     ], {current: 'master'});

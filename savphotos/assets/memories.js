@@ -88,7 +88,7 @@ function card(m, again) {
   const more = iconBtn('eye-off', t('mem_hide_t'), (b, e) => { e?.preventDefault?.(); hide(); }, { class: 'mmore' });
   more.addEventListener('click', (e) => { e.preventDefault(); e.stopPropagation(); });
   a.append(more);
-  a.soMenu = () => [['images', t('open_place'), () => { location.hash = memHref(m); }], ['eye-off', t('mem_hide_t'), hide]];
+  a.soMenu = () => [['folder-open', t('open_place'), () => { location.hash = memHref(m); }], ['app-window', t('new_tab'), () => window.open(a.href, '_blank', 'noopener')], '-', ['eye-off', t('mem_hide_t'), hide]];
   return a;
 }
 
@@ -134,8 +134,8 @@ export async function memoriesPage(root) {
   const head = h('div.dhead'), box = h('div.mbox');
   frame(root, 'memories', h('main.hmain.dmain', head, box), { cls: 'photos' });
   document.title = t('memories') + ' – SavPhotos';
-  commands([t('memories'), [['refresh', t('refresh'), () => draw(true)]]]);
-  put(head, h('h1', t('memories')), h('span.grow'), btn(h('span.lbl', t('refresh')), { size: 'sm', appearance: 'ghost', icon: 'refresh', label: t('refresh'), onclick: () => draw(true) }));
+  commands([t('memories'), [['refresh-cw', t('refresh'), () => draw(true)]]]);
+  put(head, h('h1', t('memories')), h('span.grow'), btn(h('span.lbl', t('refresh')), { size: 'sm', appearance: 'ghost', icon: 'refresh-cw', label: t('refresh'), onclick: () => draw(true) }));
   async function draw(force) {
     put(box, h('div.mgrid', Array.from({ length: 6 }, () => h('div.mcard', h('sav-skeleton', { style: 'width:100%;aspect-ratio:4/3;border-radius:14px' })))));
     let r;

@@ -52,6 +52,8 @@ export async function notebookScreen(root, id) {
   const N = guest ? { ...guests.get(id), version: 0 } : (await api('nb.get', undefined, { id })).notebook;
   let guestDirty = false;
   if (N.trashed) { const e = new Error('not_found'); e.code = 'not_found'; throw e; }
+  // opened now: first in «Recent» of the home (the server keeps it too)
+  if (!guest) { const c = S.notebooks?.find((x) => x.id === N.id); if (c) c.opened = new Date().toISOString(); }
   // changes made here without a network and kept in this browser (offline-keep.js): the notebook opens as it was left,
   // and they leave as soon as they can (below, after the saving is ready)
   if (window.SavOffice) window.SavOffice.offlineEdit = true;
@@ -477,7 +479,7 @@ export async function notebookScreen(root, id) {
     sheets.forEach((sh, n) => {
       const pic = h('div.tpic', { style: `aspect-ratio:${W}/${H}` });
       const menu = drop(h('sav-button.tmenu', { icon: 'ellipsis-vertical', label: t('more'), appearance: 'ghost', variant: 'neutral', size: 'sm', square: true }), () => [
-        ['copy-plus', t('sheet_dup'), () => dupSheet(sh)], ['file-plus', t('add_sheet_after'), () => addSheet(idx(sh) + 1)],
+        ['file-plus', t('add_sheet_after'), () => addSheet(idx(sh) + 1)], ['copy-plus', t('sheet_dup'), () => dupSheet(sh)],
         ['arrow-up', t('sheet_up'), () => moveSheet(sh, -1), { disabled: idx(sh) === 0 }], ['arrow-down', t('sheet_down'), () => moveSheet(sh, 1), { disabled: idx(sh) === sheets.length - 1 }],
         '-', ['trash', t('sheet_delete'), () => removeSheet(sh), { danger: true }],
       ], { placement: 'bottom-start', label: t('sheet_n', { n: idx(sh) + 1 }) });
@@ -1084,9 +1086,10 @@ export async function notebookScreen(root, id) {
     const [x, y] = toPage(sh, e.clientX, e.clientY), hit = topAt(sh, x, y, tol());
     if (hit && !(selSheet === sh && sel.has(hit.id))) select(sh, [hit.id]);
     const has = selSheet === sh && sel.size > 0, one = has && sel.size === 1 ? sh.items.get([...sel][0]) : null;
+    // as in SavWhiteboard
     return has ? [
-      ['scissors', t('cut_sel'), () => copySel(true)], ['copy', t('copy_sel'), () => copySel()], ['clipboard-paste', t('paste'), () => pasteFromMenu(sh, [x, y])], ['copy-plus', t('duplicate_sel'), () => duplicate()], canRefresh(one) ? ['refresh-cw', t('obj_refresh'), () => refreshObject(sh, one.id)] : null, one?.lk ? ['external-link', t('obj_open', { app: appOf(one.lk) }), () => openSource(one.lk)] : null, one?.lk ? ['unlink', t('obj_detach'), () => detach(sh, one.id)] : null, '-', ['bring-to-front', t('front'), () => arrange(true)], ['send-to-back', t('back'), () => arrange(false)], '-', ['trash', t('delete_sel'), () => removeSel(), { danger: true }],
-    ] : [['clipboard-paste', t('paste'), () => pasteFromMenu(sh, [x, y])], ['image', t('insert_image'), () => pickImage(sh, [x, y])], canScan() ? ['scan-line', t('tool_scan'), () => startScan(sh, [x, y])] : null, ['file-plus', t('add_sheet_after'), () => addSheet(idx(sh) + 1)]];
+      ['scissors', t('cut_sel'), () => copySel(true), { kbd: 'Mod+X' }], ['copy', t('copy_sel'), () => copySel(), { kbd: 'Mod+C' }], ['clipboard-paste', t('paste'), () => pasteFromMenu(sh, [x, y]), { kbd: 'Mod+V' }], ['copy-plus', t('duplicate_sel'), () => duplicate(), { kbd: 'Mod+D' }], canRefresh(one) ? ['refresh-cw', t('obj_refresh'), () => refreshObject(sh, one.id)] : null, one?.lk ? ['external-link', t('obj_open', { app: appOf(one.lk) }), () => openSource(one.lk)] : null, one?.lk ? ['unlink', t('obj_detach'), () => detach(sh, one.id)] : null, '-', ['bring-to-front', t('front'), () => arrange(true), { kbd: ']' }], ['send-to-back', t('back'), () => arrange(false), { kbd: '[' }], '-', ['trash', t('delete_sel'), () => removeSel(), { danger: true, kbd: 'Del' }],
+    ] : [['clipboard-paste', t('paste'), () => pasteFromMenu(sh, [x, y]), { kbd: 'Mod+V' }], ['square-check', t('select_all'), () => { setTool('select'); select(sh, sh.order); }, { kbd: 'Mod+A', disabled: !sh.order.length }], ['image', t('insert_image'), () => pickImage(sh, [x, y])], canScan() ? ['scan-line', t('tool_scan'), () => startScan(sh, [x, y])] : null, '-', ['file-plus', t('add_sheet_after'), () => addSheet(idx(sh) + 1)]];
   };
   function markDraw() { stack.toggleAttribute('data-so-draw', mode === 'ink' && tool !== 'select' && tool !== 'hand' && !P.penOnly); }
   /** Fingers draw (touch-action none) or, with a stylus, scroll the column as usual. */
@@ -1416,7 +1419,7 @@ export async function notebookScreen(root, id) {
   window.SavOffice?.exporter?.({ key: id, make: async () => { const b = whole(), f = await import('./files.js'); return { blob: await f.makeSavnot(b), name: f.fileName(b.title, 'savnot') }; } });
   const exp = async (fn, ...a) => { try { await fn(whole(), ...a); if (guest && fn === saveSavnot && !pending()) guestDirty = false; /* a guest kept it as a file */ } catch (e) { fail(e); } };
   const dlList = [
-    ['file-down', t('save_savnot'), () => exp(saveSavnot)], '-', ['printer', t('save_pdf'), () => exp(printNotebook)], ['image', t('save_png'), () => exp(savePng, cur)],
+    ['download', t('save_savnot'), () => exp(saveSavnot)], '-', ['printer', t('save_pdf'), () => exp(printNotebook)], ['image', t('save_png'), () => exp(savePng, cur)],
   ];
   const downloadB = drop(h('sav-button', { icon: 'download', label: t('download_as'), title: t('download_as'), appearance: 'ghost', variant: 'neutral', size: 'sm', square: true }), dlList, { placement: 'bottom-end', label: t('download_as') });
   const fullscreen = () => (document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen?.())?.catch?.(() => {});
@@ -1425,9 +1428,10 @@ export async function notebookScreen(root, id) {
     mobile() ? ['notebook', t('sheet_paper'), () => paperB.button.click()] : null,
     ['settings', t('nb_settings'), () => notebookSettings()],
     guest ? null : ['tag', t('tags'), () => tagsDialog([N])],
-    '-', mobile() ? ['file-down', t('save_savnot'), () => exp(saveSavnot)] : null, mobile() ? ['printer', t('save_pdf'), () => exp(printNotebook)] : null,
+    // (on phones the button Download is not in the bar: its choices are here)
+    '-', mobile() ? ['download', t('save_savnot'), () => exp(saveSavnot)] : null, mobile() ? ['printer', t('save_pdf'), () => exp(printNotebook)] : null, mobile() ? ['image', t('save_png'), () => exp(savePng, cur)] : null,
     ['scan', t('zoom_fit'), () => fit(), { kbd: 'Shift+1' }], document.documentElement.requestFullscreen ? ['maximize', t(document.fullscreenElement ? 'exit_full' : 'full_screen'), fullscreen] : null,
-    '-', !mobile() && BARS ? ['settings-2', BARS.menuLabel(), () => barsDialog()] : null, ['info', t('shortcuts'), () => shortcuts()],
+    '-', !mobile() && BARS ? ['settings-2', BARS.menuLabel(), () => barsDialog()] : null, ['keyboard', t('shortcuts'), () => shortcuts()],
     // the copy in SavDrive (a document linked to a file of the drive has the cloud button instead)
     ...((() => { const d = window.SavOffice?.driveItem?.(mobile()); return d ? ['-', ['cloud-upload', d.label, d.run]] : []; })()),
   ];

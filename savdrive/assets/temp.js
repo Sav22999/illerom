@@ -202,7 +202,7 @@ export async function tempView({ head, body, reload, space }) {
   const card = (l) => {
     const k = l.items.length === 1 ? kindOf(l.items[0]) : { ic: 'send', c: '#0a6fb0' }, soon = Date.parse(l.expires) - Date.now() < 3600000;
     const url = tempLink(l.token);
-    return h('div.tcard', { role: 'listitem' },
+    const c = h('div.tcard', { role: 'listitem', 'aria-label': l.title },
       h('span.tic.tcic', { style: `--fc:${k.c}` }, icon(k.ic)),
       h('div.tmain', h('b.tname', { title: l.items.map((x) => x.name).join('\n') }, l.title),
         h('small.muted', [bytes(l.size), l.files > 1 ? t('temp_files_n', { n: l.files }) : null, t(l.mode === 'upload' ? 'temp_mode_upload' : 'temp_mode_drive')].filter(Boolean).join(' · ')),
@@ -213,10 +213,14 @@ export async function tempView({ head, body, reload, space }) {
           l.notify ? h('span.tflag', { title: t('temp_notify_on') }, icon('bell')) : null,
           l.message ? h('span.tflag', { title: l.message }, icon('message-circle')) : null)),
       h('div.tact',
-        btn(t('copy_link'), { icon: 'copy', size: 'sm', class: 'tcopy', onclick: () => copyText(url, t('link_copied')) }),
-        iconBtn('external', t('temp_open'), () => window.open(url, '_blank', 'noopener')),
+        btn(t('copy_link'), { icon: 'link', size: 'sm', class: 'tcopy', onclick: () => copyText(url, t('link_copied')) }),
+        iconBtn('external-link', t('temp_open'), () => window.open(url, '_blank', 'noopener')),
         iconBtn('clock', t('temp_extend'), () => extendDialog(l, reload)),
         iconBtn('x-circle', t('temp_revoke'), () => revoke(l))));
+    // the right button on it (the menu of the drive asks for it): what its buttons do
+    c.soMenu = () => [['external-link', t('temp_open'), () => window.open(url, '_blank', 'noopener')], ['link', t('copy_link'), () => copyText(url, t('link_copied'))],
+      ['clock', t('temp_extend'), () => extendDialog(l, reload)], '-', ['x-circle', t('temp_revoke'), () => revoke(l), { danger: true }]];
+    return c;
   };
   put(body, note, h('div.tlist', { role: 'list' }, r.links.map(card)));
 }
@@ -261,11 +265,15 @@ export async function tempPage(root, tok) {
     ? primary(one.kind === 'folder' ? t('temp_download_zip') : t('download'), { icon: 'download', size: 'lg', block: true, onclick: () => dl(tmpUrl('tmp.get', tok, key, one.id), one.kind === 'folder' ? one.name + '.zip' : one.name) })
     : f.zip ? primary(t('temp_download_all'), { icon: 'download', size: 'lg', block: true, onclick: () => dl(tmpUrl('tmp.zip', tok, key)) }) : null;
   const rows = !one || one.kind === 'folder' ? h('div.tplist', f.items.map((x) => {
-    const kk = kindOf(x);
-    return h('div.tprow', h('span.tic', { style: `--fc:${kk.c}` }, icon(kk.ic)), h('div.tpn', h('b', { title: x.name }, x.name), h('small.muted', x.kind === 'folder' ? `${t('temp_files_n', { n: x.files })} · ${bytes(x.size)}` : bytes(x.size))),
-      one ? null : iconBtn('download', x.kind === 'folder' ? t('temp_download_zip') : t('download'), () => dl(tmpUrl('tmp.get', tok, key, x.id), x.kind === 'folder' ? x.name + '.zip' : x.name)));
+    const kk = kindOf(x), get = () => dl(tmpUrl('tmp.get', tok, key, x.id), x.kind === 'folder' ? x.name + '.zip' : x.name), label = x.kind === 'folder' ? t('temp_download_zip') : t('download');
+    const r = h('div.tprow', { 'aria-label': x.name }, h('span.tic', { style: `--fc:${kk.c}` }, icon(kk.ic)), h('div.tpn', h('b', { title: x.name }, x.name), h('small.muted', x.kind === 'folder' ? `${t('temp_files_n', { n: x.files })} · ${bytes(x.size)}` : bytes(x.size))),
+      one ? null : iconBtn('download', label, get));
+    if (!one) r.soMenu = () => [['download', label, get]]; // the right button on it (app.js): its download
+    return r;
   })) : null;
-  put(root, h('div.home.tpub', top(), h('main.tpm',
+  // the right button on the page: its download and the report
+  const pageMenu = () => [main ? ['download', main.textContent.trim(), () => main.click()] : null, main ? '-' : null, ['flag', t('rep_link'), () => reportDialog(tok)]];
+  put(root, h('div.home.tpub', top(), h('main.tpm', { 'aria-label': name },
     h('sav-card.tbox', { appearance: 'elevated' },
       h('div.thead', h('span.tbig', { style: `--fc:${k.c}` }, icon(k.ic)), h('div.tht', h('h1', { title: name }, name), h('p.muted', `${bytes(f.size)} · ${t('temp_from', { name: f.owner })}`))),
       f.message ? h('blockquote.tmsg', h('small.muted', t('temp_message_from', { name: f.owner })), h('p', f.message)) : null,
@@ -273,5 +281,6 @@ export async function tempPage(root, tok) {
         f.left !== null ? h('li', icon('download'), h('span', t('temp_left_dl', { n: f.left }))) : null),
       main, !one && !f.zip ? h('p.muted.small', t('zip_too_big')) : null, rows,
       h('div.tfoot', h('p.muted.small', t('temp_page_note')), btn(t('rep_link'), { icon: 'flag', appearance: 'ghost', size: 'sm', title: t('rep_link'), onclick: () => reportDialog(tok) })))), credit()));
+  root.querySelector('main.tpm').soMenu = pageMenu;
   document.title = name + ' – SavDrive';
 }

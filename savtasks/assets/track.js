@@ -126,11 +126,13 @@ function entryRow(e, after, o = {}) {
   const sub = [o.inTask ? dayLabel(e.day) : e.note, span, !o.inTask && e.title && e.list ? projectName(e.list) : null].filter(Boolean).join(' · ');
   const amt = amountOf(e);
   const open = () => entryDialog(e, {}, after);
-  return h('div.terow' + (e.running ? '.on' : ''), { role: 'button', tabindex: 0, onclick: open, onkeydown: (ev) => { if (ev.key === 'Enter' && ev.target === ev.currentTarget) open(); } },
+  const r = h('div.terow' + (e.running ? '.on' : ''), { role: 'button', tabindex: 0, onclick: open, onkeydown: (ev) => { if (ev.key === 'Enter' && ev.target === ev.currentTarget) open(); } },
     h('i.tedot', { style: `--c:${(e.list && listById(e.list)?.color) || 'var(--sav-color-border-strong, #9aa)'}` }),
     h('div.teinfo', h('b', what), sub ? h('small.muted', sub) : null),
     e.billable ? h('sav-tag', { size: 'sm', appearance: 'soft', variant: 'success', title: t('tt_billable') }, amt ? money(amt) : t('tt_billable')) : null,
     h('span.tedur', e.running ? h('span.ttclock', ticking(elapsed(e))) : dur(e.seconds)));
+  r.soMenu = () => [['pencil', t('edit'), open]]; // its right click (a long press): the window where it is changed or deleted
+  return r;
 }
 
 /**
@@ -275,8 +277,8 @@ export function timeView(main, ctx) {
   const redraw = () => { keepView(); timeView(main, ctx); };
   const add = primary(t('tt_add'), { icon: 'plus', size: 'sm', onclick: () => entryDialog(null, { list: tv.list && tv.list !== '-' ? tv.list : '', day: per[1] < today() ? per[1] : today() }, () => { cache.key = ''; redraw(); }) });
   const exp = dropBtn('download', t('tt_export'), () => [
-    ['file-down', t('tt_csv'), () => saveCsv(filtered(cache.entries || []), per)],
-    ['file-spreadsheet', t('tt_sheets'), () => openInSheets(filtered(cache.entries || []), per)],
+    ['download', t('tt_csv'), () => saveCsv(filtered(cache.entries || []), per)],
+    ['external-link', t('tt_sheets'), () => openInSheets(filtered(cache.entries || []), per)],
   ], { text: true, appearance: 'outline', placement: 'bottom-end' });
   const rates = iconBtn('coins', t('tt_rates'), () => ratesDialog(redraw));
   const head = h('div.vhead', { style: `--c:${COLOR}` },

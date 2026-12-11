@@ -1,7 +1,7 @@
 /** Accounts (the same of SavSchedules and SavCalendar: one account, one session for all): preferences, signing in, the first page. */
 import { btn, confirm, dialog, drop, errText, fail, h, icon, primary, put, segmented, select, toast, toggle, face, empty } from './ui.js';
 import { getLang, setLang, t } from './i18n.js';
-import { S, api } from './store.js';
+import { S, api, inbox } from './store.js';
 import { heroDeck } from './hero.js';
 import { appsButton } from './office.js';
 import { VERSION } from './version.js';
@@ -11,6 +11,12 @@ export const go = (x) => { if (location.hash === x) dispatchEvent(new HashChange
 // ------------------------------------------------------------------ preferences (kept in the account, or in this browser)
 
 /** The settings of SavTasks: kept in the account (tasks.prefs), and a copy in this browser for the first page. */
+/** The views of the side as sections of the home, in their own order: which are pinned and in which order is chosen in
+ *  Settings › Look (SavOffice.home, ../../assets/savoffice/savoffice.js); the others are under «More sections». Today is
+ *  always pinned; Schedules only while it is on. The lists are not sections: they have their own list. */
+export const homeDefs = () => [['today', 'sun', 'v_today', '#c27a06'], ['upcoming', 'calendar-days', 'v_upcoming', '#1f56d1'], ['inbox', 'inbox', null, null], ['starred', 'star', 'v_starred', '#c27a06'],
+  ['done', 'circle-check', 'v_done', '#0f8a63'], prefs().schedules !== false ? ['schedules', 'vote', 'v_schedules', '#1f56d1'] : null, ['time', 'timer', 'v_time', '#6a2cf0']].filter(Boolean)
+  .map(([id, ic, k, color]) => ({ id, icon: ic, label: k ? t(k) : inbox()?.name || t('inbox'), color: id === 'inbox' ? inbox()?.color : color, keep: id === 'today' || null }));
 export const prefs = () => { if (S.user && S.prefs) return S.prefs; try { return JSON.parse(localStorage.getItem('savtasks-prefs') || '{}'); } catch { return {}; } };
 export async function setPrefs(p) {
   const all = { ...prefs(), ...p };

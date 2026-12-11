@@ -163,3 +163,9 @@ const centered = (root, ...kids) => put(root, h('div.wait', h('sav-card.auth', h
 export const verify = (root, token) => centered(root, empty('mail', t('verify_title'), t('verify_text'), primary(t('verify_btn'), { onclick: async () => { signedIn(await api('auth.verify', { token })); } })));
 export function reset(root, token) { const pw = h('sav-input', { label: t('new_password'), type: 'password', 'password-toggle': true, autocomplete: 'new-password', help: t('pw_hint') }); centered(root, h('h2', t('reset_title')), pw, primary(t('save'), { block: true, onclick: async () => { signedIn(await api('auth.reset', { token, password: pw.value })); } })); }
 export const unverified = (root) => centered(root, empty('mail', t('unverified'), S.user.email, primary(t('resend'), { onclick: async () => { await api('auth.resend', { lang: getLang() }); toast(t('resent'), 'success'); } }), btn(t('sign_out'), { onclick: signOut })));
+
+/** The places of the side menu as sections of the home, in their own order: which are pinned and in which order is chosen in
+ *  Settings › Look (SavOffice.home, ../../assets/savoffice/savoffice.js); the others are under «More sections». All contacts
+ *  is always pinned. The groups are not sections: they have their own list. */
+export const homeDefs = () => [['all', 'contact', 'all_contacts'], ['fav', 'star', 'favorites'], ['birthdays', 'cake', 'birthdays'], ['duplicates', 'merge', 'duplicates'], ['trash', 'trash', 'trash']]
+  .map(([id, ic, k]) => ({ id, icon: ic, label: t(k), keep: id === 'all' || null }));

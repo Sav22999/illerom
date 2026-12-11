@@ -1,7 +1,14 @@
 /** The version of SavSpreadsheets (in the footer) and what changed in each one (the page #/changelog). Newest first. */
-export const VERSION = '1.1.12';
+export const VERSION = '1.1.13';
 
 export const CHANGES = [
+  {
+    v: '1.1.13', date: '2026-12-11', items: [
+      ['Side menu: the right click (or a long press) on a section opens it, pins it or moves it to «More sections», or opens the window that customises the home; on «More sections» it expands or collapses it', 'Menu laterale: il clic destro (o una pressione prolungata) su una sezione la apre, la fissa o la sposta in «Altre sezioni», oppure apre la finestra che personalizza la home; su «Altre sezioni» la espande o la comprime'],
+      ['Home: choose which sections are pinned in the side menu and in which order (Settings › Sections of the home); the others stay under «More sections». New section: Recent, the spreadsheets opened lately (not pinned at first)', 'Home: scegli quali sezioni sono fissate nel menu laterale e in che ordine (Impostazioni › Sezioni della home); le altre restano in «Altre sezioni». Nuova sezione: Recenti, i fogli di calcolo aperti di recente (non fissata all’inizio)'],
+      ['Menus: a spreadsheet’s ⋮ menu and right click have Star / Unstar and follow the order of SavDocuments; a chart or a picture on the sheet has its own right click (edit, duplicate, delete…); a comment has one too (go to the cell, resolve, delete); the right click in a cell being written no longer mixes the cell menu with the text menu, and no menu shows a line twice. The same icon for the same action everywhere (open, make a copy, move, restore, delete forever, settings, comments)', 'Menu: il menu ⋮ e il clic destro di un foglio di calcolo hanno Aggiungi ai preferiti / Togli dai preferiti e seguono l’ordine di SavDocuments; un grafico o un’immagine sul foglio ha un suo clic destro (modifica, duplica, elimina…); anche un commento (vai alla cella, risolvi, elimina); il clic destro in una cella che si sta scrivendo non mescola più il menu della cella con quello del testo, e nessun menu mostra una linea due volte. La stessa icona per la stessa azione ovunque (apri, crea una copia, sposta, ripristina, elimina per sempre, impostazioni, commenti)'],
+    ],
+  },
   {
     v: '1.1.12', date: '2026-12-11', items: [
       ['The title bar has «Search a command» (⌘), as in SavDocuments: it opens the same search as ⌘J / Ctrl+J, and like the other buttons it can be moved or taken away in ⋮ › Customise bar. The list of spreadsheets and the other pages have it next to the SavOffice apps', 'La barra del titolo ha «Cerca un comando» (⌘), come in SavDocuments: apre la stessa ricerca di ⌘J / Ctrl+J e, come gli altri pulsanti, si può spostare o togliere da ⋮ › Personalizza barra. L’elenco dei fogli di calcolo e le altre pagine lo hanno accanto alle app di SavOffice'],

@@ -11,7 +11,7 @@ import { S, api, keep, taskById } from './store.js';
 import { prefs } from './account.js';
 import { openTask } from './task.js';
 import { isMatrix } from './create.js';
-import { PRIO_COLOR, defaultRemind, metaOf, toggleDone } from './tasks.js';
+import { PRIO_COLOR, defaultRemind, metaOf, taskMenu, toggleDone } from './tasks.js';
 
 const tz = () => prefs().tz || Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC';
 const byPos = (a, b) => a.position - b.position || (a.created < b.created ? -1 : 1);
@@ -29,7 +29,7 @@ export function boardView(l, tasks, ctx) {
     if (hidden) list = list.slice(0, list.length - hidden);
     const cards = h('div.bcards', { 'data-col': c.id }, list.map((x) => card(x, l, ctx)));
     board.append(h('section.bcol' + (c.done ? '.isdone' : '') + (matrix ? '.' + c.id : ''), { 'data-col': c.id },
-      h('header.bhead', c.done ? icon('circle-check', { class: 'bdone' }) : null, h('div.bht', h('b', c.name), matrix ? h('small.bq', t(c.id + '_t')) : null), h('small.muted', String(tasks.filter((x) => colOf(x) === c.id && !x.done).length)), h('div.spacer'), colMenu(l, c, ctx, matrix)),
+      Object.assign(h('header.bhead', c.done ? icon('circle-check', { class: 'bdone' }) : null, h('div.bht', h('b', c.name), matrix ? h('small.bq', t(c.id + '_t')) : null), h('small.muted', String(tasks.filter((x) => colOf(x) === c.id && !x.done).length)), h('div.spacer'), colMenu(l, c, ctx, matrix)), { soMenu: () => colItems(l, c, ctx, matrix) }),
       cards,
       hidden ? h('small.muted.bmore', t('done_hidden', { n: hidden })) : null,
       c.done ? null : addCard(l, c, ctx)));
@@ -43,15 +43,16 @@ function card(x, l, ctx) {
   const cb = h('sav-checkbox.tcheck', { checked: !!x.done || null, 'aria-label': t(x.done ? 'mark_open' : 'mark_done'), style: x.priority ? `--p:${PRIO_COLOR[x.priority]}` : null });
   cb.addEventListener('click', (e) => e.stopPropagation());
   cb.addEventListener('change', () => toggleDone(x, cb.checked, ctx, el));
-  const menu = drop(h('sav-button.bmenu', { icon: 'ellipsis-vertical', label: t('more'), appearance: 'ghost', size: 'sm', square: true }), () => [
-    { head: t('move_to') }, ...l.columns.filter((c) => c.id !== x.col).map((c) => ['arrow-right', c.name, () => moveTo(x, l, c.id, null, ctx)]),
-    '-', ['pencil', t('open'), () => openTask(x.id, ctx)]], { placement: 'bottom-end', label: t('more') });
+  // the ⋮ of a card and its right click (a long press): what a task offers everywhere, with the other columns to move it to
+  const items = () => taskMenu(x, ctx, el, { extra: [{ head: t('move_to') }, ...l.columns.filter((c) => c.id !== x.col).map((c) => ['arrow-right', c.name, () => moveTo(x, l, c.id, null, ctx)])] });
+  const menu = drop(h('sav-button.bmenu', { icon: 'ellipsis-vertical', label: t('more'), appearance: 'ghost', size: 'sm', square: true }), items, { placement: 'bottom-end', label: t('more') });
   menu.addEventListener('click', (e) => e.stopPropagation());
   menu.addEventListener('pointerdown', (e) => e.stopPropagation());
   const meta = metaOf(x, {});
   const el = h('div.bcard' + (x.done ? '.done' : '') + (x.priority ? '.p' + x.priority : ''), { 'data-id': x.id, tabindex: 0, role: 'button', 'aria-label': x.title, style: x.priority ? `--p:${PRIO_COLOR[x.priority]}` : null,
     onclick: () => openTask(x.id, ctx), onkeydown: (e) => { if (e.key === 'Enter' && e.target === e.currentTarget) openTask(x.id, ctx); } },
     h('div.btop', cb, h('div.ttitle', x.title || t('no_title')), menu), meta.length ? h('div.tmeta', meta) : null);
+  el.soMenu = items;
   return el;
 }
 
@@ -177,14 +178,18 @@ function dragging(board, l, ctx) {
 // ------------------------------------------------------------------ columns
 
 function colMenu(l, c, ctx, matrix = false) {
+  return drop(h('sav-button', { icon: 'ellipsis-vertical', label: t('column'), appearance: 'ghost', size: 'sm', square: true }), () => colItems(l, c, ctx, matrix), { placement: 'bottom-end', label: c.name });
+}
+/** What the ⋮ of a column offers; also the right click (a long press) on its head. */
+function colItems(l, c, ctx, matrix = false) {
   const i = l.columns.findIndex((x) => x.id === c.id);
-  return drop(h('sav-button', { icon: 'ellipsis-vertical', label: t('column'), appearance: 'ghost', size: 'sm', square: true }), () => matrix ? [['pencil', t('rename'), () => renameColumn(l, c, ctx)]] : [
+  return matrix ? [['pencil', t('rename'), () => renameColumn(l, c, ctx)]] : [
     ['pencil', t('rename'), () => renameColumn(l, c, ctx)],
     ['circle-check', t(c.done ? 'col_not_done' : 'col_done'), () => saveColumns(l, l.columns.map((x) => ({ ...x, done: x.id === c.id ? !c.done : false })), ctx)],
     i > 0 ? ['arrow-left', t('move_left'), () => { const a = [...l.columns]; [a[i - 1], a[i]] = [a[i], a[i - 1]]; saveColumns(l, a, ctx); }] : null,
     i < l.columns.length - 1 ? ['arrow-right', t('move_right'), () => { const a = [...l.columns]; [a[i + 1], a[i]] = [a[i], a[i + 1]]; saveColumns(l, a, ctx); }] : null,
-    '-', l.columns.length > 1 ? ['trash', t('delete_column'), async () => { if (!(await confirm(t('delete_column'), t('delete_column_t', { name: c.name, first: l.columns.find((x) => x.id !== c.id)?.name || '' }), t('delete')))) return; saveColumns(l, l.columns.filter((x) => x.id !== c.id), ctx); }, { danger: true }] : null,
-  ], { placement: 'bottom-end', label: c.name });
+    l.columns.length > 1 ? '-' : null, l.columns.length > 1 ? ['trash', t('delete_column'), async () => { if (!(await confirm(t('delete_column'), t('delete_column_t', { name: c.name, first: l.columns.find((x) => x.id !== c.id)?.name || '' }), t('delete')))) return; saveColumns(l, l.columns.filter((x) => x.id !== c.id), ctx); }, { danger: true }] : null,
+  ];
 }
 
 async function saveColumns(l, columns, ctx) {
@@ -226,8 +231,8 @@ export function columnsDialog(l, ctx) {
     const done = h('sav-radio', { value: String(i), checked: c.done || null, 'aria-label': t('col_done') });
     done.addEventListener('click', () => { cols.forEach((x, j) => { x.done = j === i ? !c.done : false; }); paint(); });
     return h('div.colrow', name, h('sav-tooltip', { content: t('col_done') }, h('sav-button', { icon: 'circle-check', label: t('col_done'), size: 'sm', square: true, appearance: c.done ? 'soft' : 'ghost', variant: c.done ? 'success' : 'neutral', onclick: () => { cols.forEach((x, j) => { x.done = j === i ? !c.done : false; }); paint(); } })),
-      h('sav-button', { icon: 'chevron-up', label: t('move_up'), size: 'sm', square: true, appearance: 'ghost', disabled: i === 0 || null, onclick: () => { [cols[i - 1], cols[i]] = [cols[i], cols[i - 1]]; paint(); } }),
-      h('sav-button', { icon: 'chevron-down', label: t('move_down'), size: 'sm', square: true, appearance: 'ghost', disabled: i === cols.length - 1 || null, onclick: () => { [cols[i + 1], cols[i]] = [cols[i], cols[i + 1]]; paint(); } }),
+      h('sav-button', { icon: 'arrow-up', label: t('move_up'), size: 'sm', square: true, appearance: 'ghost', disabled: i === 0 || null, onclick: () => { [cols[i - 1], cols[i]] = [cols[i], cols[i - 1]]; paint(); } }),
+      h('sav-button', { icon: 'arrow-down', label: t('move_down'), size: 'sm', square: true, appearance: 'ghost', disabled: i === cols.length - 1 || null, onclick: () => { [cols[i + 1], cols[i]] = [cols[i], cols[i + 1]]; paint(); } }),
       h('sav-button', { icon: 'trash', label: t('delete_column'), size: 'sm', square: true, appearance: 'ghost', variant: 'danger', disabled: cols.length <= 1 || null, onclick: () => { cols.splice(i, 1); paint(); } }));
     void done;
   }), cols.length < 12 ? btn(t('add_column'), { icon: 'plus', size: 'sm', appearance: 'ghost', onclick: () => { const at = cols.findIndex((x) => x.done); cols.splice(at < 0 ? cols.length : at, 0, { name: t('new_column'), done: false }); paint(); } }) : null);

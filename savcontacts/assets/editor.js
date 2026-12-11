@@ -88,7 +88,7 @@ export function openEditor(c0, o = {}) {
     function choose(e) {
       if (!faces.length) return file.click();
       const r = (e?.currentTarget || e?.target)?.getBoundingClientRect?.() || { left: innerWidth / 2, bottom: innerHeight / 2 };
-      menuAt(r.left, r.bottom + 4, [['upload', t('upload_photo'), () => file.click()], ['images', t('from_savphotos'), fromPhotos]], { label: t('change_photo') });
+      menuAt(r.left, r.bottom + 4, [['file-up', t('upload_photo'), () => file.click()], ['images', t('from_savphotos'), fromPhotos]], { label: t('change_photo') });
     }
     file.addEventListener('change', async () => { const f = file.files?.[0]; file.value = ''; if (!f) return; try { photo = await shrink(f); paintPic(); } catch (e) { err(e); } });
     const moreName = !!(c.prefix || c.middle || c.suffix);

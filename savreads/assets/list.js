@@ -4,12 +4,12 @@
  * the tags; a picture on the right. A press opens the reader. "Select" turns the rows into choices (as in SavDrive): a bar
  * takes the place of the header, with what can be done to all of them at once.
  */
-import { btn, confirm, dialog, drop, dropBtn, empty, fail, favBtn, h, icon, iconBtn, put, toast } from './ui.js';
+import { btn, confirm, dialog, drop, dropBtn, empty, fail, favBtn, h, icon, iconBtn, put, soItems, toast } from './ui.js';
 import { day, t, when } from './i18n.js';
 import { S, api, minutes, setCounts } from './store.js';
 import { commands, go, prefs, setPrefs } from './account.js';
 import { frame, head } from './shell.js';
-import { readPending, saveDialog, toNotes, toTasks } from './actions.js';
+import { readPending, saveDialog, tagActions, toNotes, toTasks } from './actions.js';
 import { keepOffline } from './offline.js';
 
 const TITLES = { unread: 'nav_unread', starred: 'nav_starred', archive: 'nav_archive' };
@@ -29,11 +29,12 @@ export function tagsDialog(articles, after) {
 }
 
 /** What can be done to one article (the menu ⋮ of a row, of the reader). */
-export function articleMenu(a, { onChange, onDelete, highlights } = {}) {
+export function articleMenu(a, { onChange, onDelete, highlights, open } = {}) {
   const set = async (x, msg) => { const r = await api('rd.update', { id: a.id, ...x }); setCounts(r); Object.assign(a, r.articles[0]); onChange?.(a); if (msg) toast(t(msg), 'success'); };
   return () => [
+    open ? ['folder-open', t('open'), () => go('#/a/' + a.id)] : null,
     ['external-link', t('open_original'), () => window.open(a.url, '_blank', 'noopener,noreferrer')],
-    ['copy', t('copy_link'), () => navigator.clipboard.writeText(a.url).then(() => toast(t('copied'), 'success'))],
+    ['link', t('copy_link'), () => navigator.clipboard.writeText(a.url).then(() => toast(t('copied'), 'success'))],
     navigator.share ? ['share-2', t('share'), () => navigator.share({ title: a.title, url: a.url }).catch(() => {})] : null,
     '-',
     ['star', t(a.starred ? 'unstar' : 'star'), () => set({ starred: !a.starred })],
@@ -64,7 +65,7 @@ export function articleRow(a, ctx) {
     const acts = h('div.ar-act', { onclick: (e) => e.stopPropagation() },
       favBtn(a.starred, star),
       iconBtn(a.archived ? 'inbox' : 'archive', t(a.archived ? 'unarchive' : 'archive'), () => quick({ archived: !a.archived }, true)),
-      dropBtn('ellipsis-vertical', t('more'), articleMenu(a, { onChange: () => paint(), onDelete: () => ctx.remove(a.id) }), { caret: false, placement: 'bottom-end' }));
+      dropBtn('ellipsis-vertical', t('more'), articleMenu(a, { onChange: () => paint(), onDelete: () => ctx.remove(a.id), open: true }), { caret: false, placement: 'bottom-end' }));
     put(row, pick,
       h('a.ar-main', { href: '#/a/' + a.id }, meta, h('h3.ar-title', a.title), a.excerpt ? h('p.ar-ex', a.excerpt) : null),
       a.image ? h('a.ar-img', { href: '#/a/' + a.id, tabindex: -1, 'aria-hidden': 'true' }, h('img', { src: a.image, alt: '', loading: 'lazy', onerror: (e) => e.target.parentNode.remove() })) : null,
@@ -122,12 +123,9 @@ export async function listScreen(root, view, arg = '') {
         ] : null));
       return;
     }
-    const sortMenu = dropBtn('arrow-down-up', t('sort'), () => [['', 'sort_new'], ['old', 'sort_old'], ['short', 'sort_short'], ['long', 'sort_long']].map(([v, k]) => [null, t(k), () => { setPrefs({ ['sort_' + view]: v }); load(true); }, { check: sort() === v }]), { placement: 'bottom-end', text: !matchMedia('(max-width: 640px)').matches });
-    const tagMenu = view === 'tag' ? dropBtn('ellipsis-vertical', t('more'), [
-      ['pencil', t('rename_tag'), () => { const i = h('sav-input', { label: t('rename_tag'), value: arg, maxlength: 40, autofocus: true }); dialog({ title: t('rename_tag'), body: i, actions: [{ label: t('cancel') }, { label: t('save'), primary: true, run: async () => { const r = await api('rd.tags.rename', { from: arg, to: i.value.trim() }); setCounts(r); go('#/tag/' + encodeURIComponent(i.value.trim())); } }] }); }],
-      ['trash-2', t('delete_tag'), async () => { if (!(await confirm(t('delete_tag'), t('delete_tag_t'), t('delete')))) return; const r = await api('rd.tags.delete', { from: arg }); setCounts(r); go('#/'); }, { danger: true }],
-    ], { caret: false, placement: 'bottom-end' }) : null;
-    put(headBox, head(title, items.length ? btn(t('select'), { icon: 'check-check', size: 'sm', appearance: 'ghost', class: 'selb', onclick: () => { main.classList.add('selecting'); paintHead(); } }) : null, sortMenu, tagMenu));
+    const sortMenu = dropBtn('arrow-up-down', t('sort'), () => [['', 'sort_new'], ['old', 'sort_old'], ['short', 'sort_short'], ['long', 'sort_long']].map(([v, k]) => [null, t(k), () => { setPrefs({ ['sort_' + view]: v }); load(true); }, { check: sort() === v }]), { placement: 'bottom-end', text: !matchMedia('(max-width: 640px)').matches });
+    const tagMenu = view === 'tag' ? dropBtn('ellipsis-vertical', t('more'), tagActions(arg), { caret: false, placement: 'bottom-end' }) : null;
+    put(headBox, head(title, items.length ? btn(t('select'), { icon: 'square-check', size: 'sm', appearance: 'ghost', class: 'selb', onclick: () => { main.classList.add('selecting'); paintHead(); } }) : null, sortMenu, tagMenu));
   }
   function paintList() {
     if (!items.length) {
@@ -158,7 +156,7 @@ export async function listScreen(root, view, arg = '') {
   addEventListener('rd-saved', onSaved);
   if (S.counts.pending) readPending();
   if (view === 'unread' && !S.offline) keepOffline(items);
-  commands([t('places'), [['bookmark-plus', t('save_article'), () => saveDialog()], ['check-check', t('select'), () => { main.classList.add('selecting'); paintHead(); }]]]);
+  commands([t('places'), [['bookmark-plus', t('save_article'), () => saveDialog()], ['square-check', t('select'), () => { main.classList.add('selecting'); paintHead(); }]]]);
 }
 
 // ------------------------------------------------------------------ highlights, all together
@@ -168,8 +166,13 @@ export async function highlightsScreen(root) {
   document.title = t('nav_highlights') + ' – SavReads';
   let offset = 0, more = false;
   const list = h('div.hlist'), foot = h('div.more');
-  const card = (x) => h('article.hcard.hl-' + x.color, h('blockquote', x.quote), x.note ? h('p.hc-note', icon('message-square-text'), x.note) : null,
-    h('div.hc-src', h('a', { href: '#/a/' + x.article + '?hl=' + x.id }, x.title), h('span.muted', ' · ' + (x.site || '') + ' · ' + when(x.created))));
+  const card = (x) => {
+    const c = h('article.hcard.hl-' + x.color, h('blockquote', x.quote), x.note ? h('p.hc-note', icon('message-square-text'), x.note) : null,
+      h('div.hc-src', h('a', { href: '#/a/' + x.article + '?hl=' + x.id }, x.title), h('span.muted', ' · ' + (x.site || '') + ' · ' + when(x.created))));
+    // the right click (a long press): the article at this highlight, or the passage copied
+    c.soMenu = () => soItems([['folder-open', t('open'), () => go('#/a/' + x.article + '?hl=' + x.id)], ['copy', t('hl_copy'), () => navigator.clipboard.writeText(x.quote).then(() => toast(t('copied'), 'success'))]]);
+    return c;
+  };
   const load = async () => {
     const r = await api('rd.highlights', null, { offset });
     offset += r.highlights.length;

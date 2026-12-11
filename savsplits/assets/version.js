@@ -1,7 +1,14 @@
 /** The version of SavSplits (in the footer) and what changed in each one (the page #/changelog). Newest first. */
-export const VERSION = '1.4.4';
+export const VERSION = '1.4.5';
 
 export const CHANGES = [
+  {
+    v: '1.4.5', date: '2026-12-11', items: [
+      ['Side menu: the right click (or a long press) on a section opens it, pins it or moves it to «More sections», or opens the window that customises the home; on «More sections» it expands or collapses it', 'Menu laterale: il clic destro (o una pressione prolungata) su una sezione la apre, la fissa o la sposta in «Altre sezioni», oppure apre la finestra che personalizza la home; su «Altre sezioni» la espande o la comprime'],
+      ['Home: choose which sections are pinned in the side menu and in which order (Settings › Sections of the home); the others stay under «More sections». New section: Recent, the groups with something new lately (not pinned at first)', 'Home: scegli quali sezioni sono fissate nel menu laterale e in che ordine (Impostazioni › Sezioni della home); le altre restano in «Altre sezioni». Nuova sezione: Recenti, i gruppi con qualcosa di nuovo di recente (non fissata all’inizio)'],
+      ['Right click (a long press on phones and tablets) on an expense: open or delete it (with «Undo»); on a person of the group: edit. The same icon for the same action as in the other SavOffice apps: open, refresh, share with people, send the link to another app, import from the bank, download (CSV), undo, My groups, delete the account', 'Clic destro (pressione prolungata su telefoni e tablet) su una spesa: aprila o eliminala (con «Annulla»); su una persona del gruppo: modifica. La stessa icona per la stessa azione delle altre app di SavOffice: apri, aggiorna, condividi con persone, invia il link a un’altra app, importa dalla banca, scarica (CSV), annulla, I miei gruppi, elimina l’account'],
+    ],
+  },
   {
     v: '1.4.4', date: '2026-12-11', items: [
       ['The top bar has the button that searches a command (⌘), next to the SavOffice apps: it opens the same search as ⌘J / Ctrl+J, with a mouse or a finger too. On phones it is in the menu of the long press', 'La barra in alto ha il pulsante che cerca un comando (⌘), accanto alle app di SavOffice: apre la stessa ricerca di ⌘J / Ctrl+J, anche con il mouse o con un dito. Sui telefoni è nel menu della pressione prolungata'],

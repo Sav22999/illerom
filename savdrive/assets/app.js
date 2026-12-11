@@ -3,7 +3,7 @@ import { btn, ctxAt, dialog, empty, errText, h, icon, iconBtn, menuAt, primary, 
 import { registerIcons } from './icons.js';
 import { getLang, setLang, t, when } from './i18n.js';
 import { S, api, lazyImg, pubThumbFor, pubUrl, pubZip } from './store.js';
-import { applyTheme, brand, commands, credit, go, land, langButton, reportDialog, reset, setUser, signOut, unverified, userMenu, verify, waiting } from './account.js';
+import { PLACES, applyTheme, brand, commands, credit, go, land, langButton, placeHref, reportDialog, reset, setUser, signOut, unverified, userMenu, verify, waiting } from './account.js';
 import { CHANGES, VERSION } from './version.js';
 import { pdfView } from '../../assets/savoffice/pdfview.js';
 import { stuck } from '../../assets/savoffice/stuck.js';
@@ -34,13 +34,18 @@ async function boot() {
   addEventListener('hashchange', route);
   // the right button everywhere else in SavDrive (the drive has its own menus, by place): where to go from here
   root.addEventListener('contextmenu', (e) => {
-    if (e.defaultPrevented || e.composedPath().some((n) => n.localName && (/^(input|textarea|sav-input|sav-textarea|sav-search|a)$/.test(n.localName) || n.isContentEditable))) return;
+    if (e.defaultPrevented || e.composedPath().some((n) => n.localName && (/^(input|textarea|sav-input|sav-textarea|sav-search)$/.test(n.localName) || n.isContentEditable))) return;
+    // a thing of a page that says what can be done with it (a file or a folder of a link, the page of a link): that first
+    let own = null, label = 'SavDrive';
+    for (let n = e.target; n && n !== root && !own; n = n.parentElement) if (typeof n.soMenu === 'function') { own = n.soMenu(); label = n.getAttribute('aria-label') || label; }
+    if (!own?.length && e.target.closest('a[href]')) return; // a link: the menu of SavOffice (open, new tab, copy the address)
     e.preventDefault();
     const u = S.user, ok = u?.verified && u.activated;
-    ctxAt(e.clientX, e.clientY, ok ? [['hard-drive', t('my_drive'), () => go('#/')], ['clock', t('recent'), () => go('#/recent')], ['star', t('starred'), () => go('#/starred')], ['timer', t('temp'), () => go('#/temp')], ['trash-2', t('trash'), () => go('#/trash')], '-',
-      ['settings', t('settings'), () => go('#/settings')], u.master ? ['shield', t('admin'), () => go('#/admin')] : null, ['sparkles', t('changelog'), () => go('#/changelog')], '-', ['refresh', t('refresh'), () => route()], ['log-out', t('sign_out'), () => signOut()]]
-      : u ? [['refresh', t('refresh'), () => location.reload()], ['log-out', t('sign_out'), () => signOut()]]
-        : [['log-in', t('sign_in'), () => go('#/signin')], ['user-plus', t('sign_up'), () => go('#/signup')], ['sparkles', t('changelog'), () => go('#/changelog')]], { label: 'SavDrive' });
+    const base = ok ? [...PLACES().map((d) => [d.icon, d.label, () => go(placeHref(d.id))]), '-',
+      ['settings', t('settings'), () => go('#/settings')], u.master ? ['shield', t('admin'), () => go('#/admin')] : null, ['sparkles', t('changelog'), () => go('#/changelog')], '-', ['refresh-cw', t('refresh'), () => route()], ['log-out', t('sign_out'), () => signOut()]]
+      : u ? [['refresh-cw', t('refresh'), () => location.reload()], ['log-out', t('sign_out'), () => signOut()]]
+        : [['log-in', t('sign_in'), () => go('#/signin')], ['user-plus', t('sign_up'), () => go('#/signup')], ['sparkles', t('changelog'), () => go('#/changelog')]];
+    ctxAt(e.clientX, e.clientY, own?.length ? [...own, '-', ...base] : base, { label });
   });
   route();
   if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => {});
@@ -76,6 +81,9 @@ async function route() {
     put(root, h('div.wait', empty('cloud-off', errText(e), '', h('div.prow', primary(t('home'), { href: '#/' }), btn(t('retry'), { onclick: () => route() })))));
   }
 }
+
+/** A download started from a menu (as the buttons of the pages of a link do with their href and download). */
+const dl = (href, name) => { const a = h('a', { href, download: name || '' }); document.body.append(a); a.click(); a.remove(); };
 
 /** A file or a folder shared with a link: anyone can see it and download it, with or without an account. */
 const pubHeader = () => h('header.htop', brand(S.user ? '#/' : '#/welcome'), h('div.spacer'), S.user ? userMenu() : [langButton(), btn(t('sign_in'), { appearance: 'outline', href: '#/signin' })]);
@@ -117,9 +125,12 @@ async function shared(tok, sub = '') {
   // an end of availability: a live "available until … · N left" line; the file locks again when it passes
   const untilLeft = f.until ? h('b.pubuntil-left') : null;
   const untilBar = f.until ? h('div.pubuntil', icon('clock'), h('span', t('emb_until', { date: when(f.until) })), untilLeft) : null;
-  put(root, h('div.home.pubp', pubHeader(),
-    h('main.pubm', h('div.pubhead', h('div', h('h1', f.name), h('p.muted', t('pub_by', { name: f.owner, size: bytes(f.size) }))), h('span.grow'), btn(t('rep_link'), { icon: 'flag', appearance: 'ghost', size: 'sm', title: t('rep_link'), onclick: () => reportDialog(tok) }), primary(t('download'), { icon: 'download', href: pubUrl(tok), download: f.name })),
-      untilBar, f.desc ? h('p.pubdesc.muted', f.desc) : null, h('div.pubview', view)), credit()));
+  const report = ['flag', t('rep_link'), () => reportDialog(tok)];
+  const pubMain = h('main.pubm', { 'aria-label': f.name }, h('div.pubhead', h('div', h('h1', f.name), h('p.muted', t('pub_by', { name: f.owner, size: bytes(f.size) }))), h('span.grow'), btn(t('rep_link'), { icon: 'flag', appearance: 'ghost', size: 'sm', title: t('rep_link'), onclick: () => reportDialog(tok) }), primary(t('download'), { icon: 'download', href: pubUrl(tok), download: f.name })),
+      untilBar, f.desc ? h('p.pubdesc.muted', f.desc) : null, h('div.pubview', view));
+  // the right button on the page: what its buttons do
+  pubMain.soMenu = () => [['download', t('download'), () => dl(pubUrl(tok), f.name)], '-', report];
+  put(root, h('div.home.pubp', pubHeader(), pubMain, credit()));
   document.title = f.name + ' – SavDrive';
   if (f.until) {
     // count down to the end, and (like a withdraw) go back to the waiting/expired page the moment it is no longer available
@@ -167,30 +178,40 @@ async function folderPage(tok, info) {
     box.append(lazyImg(h('img', { alt: '', decoding: 'async' }), () => pubThumbFor(tok, x.id), () => box.replaceWith(plain(x))));
     return box;
   };
-  const row = (x) => h('div.tprow.pfrow', { role: 'listitem' }, thumb(x),
+  const row = (x) => menuOn(h('div.tprow.pfrow', { role: 'listitem', 'aria-label': x.name }, thumb(x),
     x.kind === 'folder'
       ? h('a.pfn', { href: addr(x.id) }, h('b', { title: x.name }, x.name), h('small.muted', x.count ? `${nItems(x.count)} · ${bytes(x.size)}` : t('folder_empty')))
       : h('button.pfn', { type: 'button', onclick: () => preview(x) }, h('b', { title: x.name }, x.name), h('small.muted', `${bytes(x.size)} · ${when(x.updated)}`)),
-    x.kind === 'file' ? dlBtn(pubUrl(tok, false, x.id), x.name, t('download')) : zipOk(x) ? dlBtn(pubZip(tok, x.id), x.name + '.zip', t('download_zip')) : null);
+    x.kind === 'file' ? dlBtn(pubUrl(tok, false, x.id), x.name, t('download')) : zipOk(x) ? dlBtn(pubZip(tok, x.id), x.name + '.zip', t('download_zip')) : null), x);
+  // the right button on a file or a folder of the link: open it, download it
+  const menuOn = (n, x) => {
+    n.soMenu = () => x.kind === 'folder'
+      ? [['folder-open', t('open'), () => { location.hash = addr(x.id); }], zipOk(x) ? ['download', t('download_zip'), () => dl(pubZip(tok, x.id), x.name + '.zip')] : null]
+      : [['eye', t('preview'), () => preview(x)], ['download', t('download'), () => dl(pubUrl(tok, false, x.id), x.name)]];
+    return n;
+  };
   const crumbs = info.path.length > 1 ? h('sav-breadcrumb.crumbs.pubcrumbs', { label: t('path') }, info.path.map((p, i) => h('sav-breadcrumb-item', { href: i === info.path.length - 1 ? null : addr(p.id) }, p.name))) : null;
   const untilLeft = f.until ? h('b.pubuntil-left') : null;
   const untilBar = f.until ? h('div.pubuntil', icon('clock'), h('span', t('emb_until', { date: when(f.until) })), untilLeft) : null;
   // a link that lets people add (Add only): Add files and New folder, and files dropped on the page, into the folder open
   const again = () => shared(tok, sub);
-  let adding = null, sendTo = null;
+  let adding = null, sendTo = null, addItems = null;
   if (f.canAdd) {
-    const { addButtons, sendToFolder } = await import('./pubadd.js');
+    const { addButtons, addMenu, sendToFolder } = await import('./pubadd.js');
     sendTo = (fs) => sendToFolder(tok, sub, fs, again);
     adding = h('div.pubadd', h('span.pubaddt.muted.small', t('pub_can_add')), h('span.grow'), ...addButtons(tok, sub, again));
+    addItems = addMenu(tok, sub, again);
   }
-  put(root, h('div.home.pubp.pubf', pubHeader(),
-    h('main.pubm', h('div.pubhead', h('span.fic.pubfic', { style: '--fc:#5f7d95' }, icon('folder')), h('div.pubht', h('h1', f.name), h('p.muted', t('pub_by', { name: f.owner, size: bytes(f.size) }) + ' · ' + (f.count ? nItems(f.count) : t('folder_empty')))), h('span.grow'),
+  const fMain = h('main.pubm', { 'aria-label': f.name }, h('div.pubhead', h('span.fic.pubfic', { style: '--fc:#5f7d95' }, icon('folder')), h('div.pubht', h('h1', f.name), h('p.muted', t('pub_by', { name: f.owner, size: bytes(f.size) }) + ' · ' + (f.count ? nItems(f.count) : t('folder_empty')))), h('span.grow'),
       btn(t('rep_link'), { icon: 'flag', appearance: 'ghost', size: 'sm', title: t('rep_link'), onclick: () => reportDialog(tok) }),
       f.zip ? primary(t('download_zip'), { icon: 'download', href: pubZip(tok, sub), download: f.name + '.zip' }) : null),
       untilBar, f.desc && !sub ? h('p.pubdesc.muted', f.desc) : null, crumbs, adding,
       f.files && !f.zip ? h('p.muted.small', t('zip_too_big')) : null,
       items.length ? h('div.tplist.pflist', { role: 'list', 'aria-label': f.name }, items.map(row)) : h('div.pubview.pfempty', empty('folder', t('folder_empty'), '')),
-      h('p.muted.small', t(f.canAdd ? 'pub_folder_note_add' : 'pub_folder_note'))), credit()));
+      h('p.muted.small', t(f.canAdd ? 'pub_folder_note_add' : 'pub_folder_note')));
+  // the right button on the page: adding (a link that lets people add), the ZIP of the folder open, a report
+  fMain.soMenu = () => [...(addItems || []), addItems ? '-' : null, f.zip ? ['download', t('download_zip'), () => dl(pubZip(tok, sub), f.name + '.zip')] : null, f.zip ? '-' : null, ['flag', t('rep_link'), () => reportDialog(tok)]];
+  put(root, h('div.home.pubp.pubf', pubHeader(), fMain, credit()));
   document.title = f.name + ' – SavDrive';
   if (sendTo) {
     const page = root.querySelector('.pubf');

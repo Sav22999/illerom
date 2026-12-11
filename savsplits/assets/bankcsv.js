@@ -298,7 +298,7 @@ export async function importDialog(gid) {
   }
 
   put(body, h('p.muted.small', icon('lock'), ' ', t('import_t')), groupBox, drop, mapBox, prevBox);
-  const dlg = dialog({ title: t('import_bank'), width: '52rem', cls: 'csvdlg', body, actions: [{ label: t('cancel') }, { label: t('import_n', { n: 0 }), primary: true, icon: 'upload', run }] });
+  const dlg = dialog({ title: t('import_bank'), width: '52rem', cls: 'csvdlg', body, actions: [{ label: t('cancel') }, { label: t('import_n', { n: 0 }), primary: true, icon: 'file-up', run }] });
   paintGroup();
   refreshButton();
   await loadTarget();

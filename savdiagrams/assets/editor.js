@@ -39,6 +39,8 @@ export async function editorScreen(root, id) {
   const D = guest ? { ...guests.get(id), version: 0 } : (await api('dg.get', undefined, { id })).diagram;
   let guestDirty = false;
   if (D.trashed) { const e = new Error('not_found'); e.code = 'not_found'; throw e; }
+  // opened now: first in «Recent» of the home (the server keeps it too)
+  if (!guest) { const c = S.diagrams?.find((x) => x.id === D.id); if (c) c.opened = new Date().toISOString(); }
   // changes made here without a network and kept in this browser (offline-keep.js): the diagram opens as it was left
   if (window.SavOffice) window.SavOffice.offlineEdit = true;
   // The copy was made over one version of what the server has. If that version is still there, the copy is the whole
@@ -651,18 +653,20 @@ export async function editorScreen(root, id) {
   });
   svg.addEventListener('contextmenu', (e) => { e.preventDefault(); if (action || gesture) return; const [x, y] = toWorld(e.clientX, e.clientY); context(e.clientX, e.clientY, topAt(x, y)); });
   function context(cx, cy, hit) {
-    if (hit && !sel.has(hit.id)) select([hit.id]);
+    // on an empty spot: the menu of the canvas, not the one of what was chosen
+    if (hit && !sel.has(hit.id)) select([hit.id]); else if (!hit && sel.size) select([]);
     const [x, y] = toWorld(cx, cy), list = selItems(), one = list.length === 1 ? list[0] : null;
+    // (the line after «Edit the text» only when it is there: this menu is shown as it is, a line on top would stay)
     ctxAt(cx, cy, list.length ? [
-      one ? ['type', t('edit_text'), () => startEdit(one), { kbd: 'Enter' }] : null,
-      one?.t === 'node' ? ['git-branch-plus', t('add_child'), () => addChild(one), { kbd: 'Tab' }] : null,
-      '-', ['scissors', t('cut_sel'), () => copySel(true), { kbd: 'Mod+X' }], ['copy', t('copy_sel'), () => copySel(), { kbd: 'Mod+C' }], ['clipboard-paste', t('paste'), () => pasteFromMenu(x, y), { kbd: 'Mod+V' }], ['copy-plus', t('duplicate_sel'), () => duplicate(), { kbd: 'Mod+D' }],
+      ...(one ? [['type', t('edit_text'), () => startEdit(one), { kbd: 'Enter' }], one.t === 'node' ? ['git-branch-plus', t('add_child'), () => addChild(one), { kbd: 'Tab' }] : null, '-'] : []),
+      ['scissors', t('cut_sel'), () => copySel(true), { kbd: 'Mod+X' }], ['copy', t('copy_sel'), () => copySel(), { kbd: 'Mod+C' }], ['clipboard-paste', t('paste'), () => pasteFromMenu(x, y), { kbd: 'Mod+V' }], ['copy-plus', t('duplicate_sel'), () => duplicate(), { kbd: 'Mod+D' }],
       '-', ['bring-to-front', t('front'), () => arrange('front'), { kbd: ']' }], ['send-to-back', t('back'), () => arrange('back'), { kbd: '[' }],
       list.length > 1 ? ['group', t('group'), () => group(true), { kbd: 'Mod+G' }] : null, list.some((i) => i.g) ? ['ungroup', t('ungroup'), () => group(false), { kbd: 'Mod+Shift+G' }] : null,
       [list.every((i) => i.lk) ? 'lock-open' : 'lock', t(list.every((i) => i.lk) ? 'unlock' : 'lock'), () => lock(!list.every((i) => i.lk))],
       one?.t === 'node' ? ['network', t('layout_tree'), () => autoLayout('down', one.id)] : null,
       '-', ['trash', t('delete_sel'), () => removeSel(), { danger: true, kbd: 'Del' }],
-    ] : [['clipboard-paste', t('paste'), () => pasteFromMenu(x, y), { kbd: 'Mod+V' }], ['mouse-pointer-2', t('select_all'), () => select(order), { kbd: 'Mod+A' }], ['scan', t('zoom_fit'), () => fit(), { kbd: 'Shift+1' }]]);
+    ] : [['clipboard-paste', t('paste'), () => pasteFromMenu(x, y), { kbd: 'Mod+V' }], ['square-check', t('select_all'), () => { setTool('select'); select(order); }, { kbd: 'Mod+A', disabled: !order.length }],
+      '-', ['scan', t('zoom_fit'), () => fit(), { kbd: 'Shift+1' }], ['palette', t('diagram_look'), () => lookB.button.click()]]); // as in SavWhiteboard
   }
 
   // ---------------------------------------------------------------- what the selection can do
@@ -1069,7 +1073,7 @@ export async function editorScreen(root, id) {
   // SavDrive: the cloud next to the grid of the apps saves this diagram into the drive (../assets/savoffice/savoffice.js)
   window.SavOffice?.exporter?.({ key: id, make: async () => { finishEdit(); const d = whole(), f = await import('./files.js'); return { blob: await f.makeSavdia(d), name: f.fileName(d.title, 'savdia') }; } });
   const exp = async (name) => { finishEdit(); const f = await import('./files.js'); if (!items.size && name !== 'saveSavdia') return toast(t('export_empty'), 'neutral'); try { await f[name](whole()); if (guest && name === 'saveSavdia' && !busy()) guestDirty = false; /* a guest kept it as a file */ } catch (e) { fail(e); } };
-  const dlList = [['file-down', t('save_savdia'), () => exp('saveSavdia')], '-', ['image', t('save_png'), () => exp('savePng')], ['file-image', t('save_svg'), () => exp('saveSvg')], ['file-text', t('save_pdf'), () => exp('savePdf')]];
+  const dlList = [['download', t('save_savdia'), () => exp('saveSavdia')], '-', ['image', t('save_png'), () => exp('savePng')], ['file-image', t('save_svg'), () => exp('saveSvg')], ['file-text', t('save_pdf'), () => exp('savePdf')]];
   const downloadB = drop(h('sav-button', { icon: 'download', label: t('download_as'), title: t('download_as'), appearance: 'ghost', variant: 'neutral', size: 'sm', square: true }), dlList, { placement: 'bottom-end', label: t('download_as') });
   const layoutList = [['network', t('layout_down'), () => autoLayout('down')], ['git-fork', t('layout_right'), () => autoLayout('right')], ['brain', t('layout_both'), () => autoLayout('both')]];
   const layoutB = drop(h('sav-button', { icon: 'network', label: t('layout'), title: t('layout'), appearance: 'ghost', variant: 'neutral', size: 'sm', square: true }), layoutList, { placement: 'bottom-end', label: t('layout') });
@@ -1078,12 +1082,12 @@ export async function editorScreen(root, id) {
   const moreList = () => [
     mobile() ? ['palette', t('diagram_look'), () => lookB.button.click()] : null,
     mobile() ? ['network', t('layout'), () => layoutB.querySelector('sav-button')?.click()] : null,
-    ['mouse-pointer-2', t('select_all'), () => { setTool('select'); select(order); }, { kbd: 'Mod+A' }],
+    ['square-check', t('select_all'), () => { setTool('select'); select(order); }, { kbd: 'Mod+A' }],
     ['clipboard-paste', t('paste'), () => pasteFromMenu(...toWorld(size().l + size().w / 2, size().t + size().h / 2)), { kbd: 'Mod+V' }],
     ['whiteboard', t('from_board'), async () => { const { pickBoard } = await import('./home.js'); const d = await pickBoard(); if (d) pasteItems(d.items); }], // (a guest: the window that says an account is needed)
     ['file-up', t('insert_file'), () => insertFile()],
     '-', ['map', t(showMap ? 'hide_map' : 'show_map'), () => toggleMap()], ['scan', t('zoom_fit'), () => fit(), { kbd: 'Shift+1' }], document.documentElement.requestFullscreen ? ['maximize', t(document.fullscreenElement ? 'exit_full' : 'full_screen'), fullscreen] : null,
-    '-', !mobile() && BARS ? ['settings-2', BARS.menuLabel(), () => barsDialog()] : null, ['info', t('shortcuts'), () => shortcuts()],
+    '-', !mobile() && BARS ? ['settings-2', BARS.menuLabel(), () => barsDialog()] : null, ['keyboard', t('shortcuts'), () => shortcuts()],
     // the copy in SavDrive (a document linked to a file of the drive has the cloud button instead)
     ...((() => { const d = window.SavOffice?.driveItem?.(mobile()); return d ? ['-', ['cloud-upload', d.label, d.run]] : []; })()),
   ];

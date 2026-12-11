@@ -77,7 +77,7 @@ export async function results(root, pid) {
     return [rank, tableView()];
   }
   function tableView() {
-    if (!s.responses.length) return h('sav-card.tablec', empty('inbox', t('no_answers'), t('no_answers_t'), primary(t('share'), { icon: 'share-2', onclick: () => shareDialog(s) })));
+    if (!s.responses.length) return h('sav-card.tablec', empty('inbox', t('no_answers'), t('no_answers_t'), primary(t('share'), { icon: 'user-plus', onclick: () => shareDialog(s) })));
     const opts = [...s.options].sort((a, b) => (a.day || a.start).localeCompare(b.day || b.start));
     const cell = (v) => h('td.c' + (v || 0), v ? icon(v === 2 ? 'check' : 'circle-help') : assign() ? icon('x') : '');
     return h('sav-card.tablec', h('div.tch', h('h2', t(assign() ? 'who_when' : 'who_said'))), h('div.tscroll', h('table.grid-t', h('thead', h('tr', h('th', t('name')), opts.map((o) => h('th', { class: s.final === o.id ? 'best' : '' }, h('small', dayLabel(o.day || byDay([o], tz())[0][0], { weekday: 'short', day: 'numeric', month: 'short' })), h('b', span(o, tz(), t('all_day_s'))))), h('th', ''))),
@@ -91,30 +91,36 @@ export async function results(root, pid) {
     for (const r of s.responses) for (const [k, v] of Object.entries(r.choices)) if (v === 2) { if (!by.has(+k)) by.set(+k, []); by.get(+k).push(r); }
     return byDay(s.options, tz()).map(([k, list]) => h('sav-card.sday', h('h2', h('span.dnum', String(+k.slice(8))), h('span', dayLabel(k, { weekday: 'long', day: 'numeric', month: 'long' })), h('small.muted', t('booked_of', { a: list.reduce((x, o) => x + Math.min(o.yes, o.cap), 0), b: list.reduce((x, o) => x + o.cap, 0) }))),
       h('div.srows', list.map((o) => { const who = by.get(o.id) || []; return h('div.srow' + (who.length >= o.cap ? '.full' : ''), h('div.st', h('b', span(o, tz(), t('all_day'))), o.label ? h('small', o.label) : null, h('small.muted', `${who.length}/${o.cap}`)),
-        h('div.sp', who.length ? who.map((r) => h('div.person', face(r.name, null, 28), h('div.grow', h('b', r.name), h('small', [r.email, r.note ? '“' + r.note + '”' : ''].filter(Boolean).join(' · ') || (r.account ? t('with_account') : ''))),
-          drop(h('sav-button', { icon: 'ellipsis-vertical', label: t('more'), appearance: 'ghost', size: 'sm', square: true }), [r.email ? ['mail', t('write_email'), () => { location.href = 'mailto:' + r.email + '?subject=' + encodeURIComponent(s.title); }] : null, ['trash', t('free_place'), () => removeResp(r), { danger: true }]], { placement: 'bottom-end' }))) : h('span.muted.small', t('free')))); }))));
+        h('div.sp', who.length ? who.map((r) => {
+          const items = [r.email ? ['mail', t('write_email'), () => { location.href = 'mailto:' + r.email + '?subject=' + encodeURIComponent(s.title); }] : null, ['trash', t('free_place'), () => removeResp(r), { danger: true }]];
+          const p = h('div.person', face(r.name, null, 28), h('div.grow', h('b', r.name), h('small', [r.email, r.note ? '“' + r.note + '”' : ''].filter(Boolean).join(' · ') || (r.account ? t('with_account') : ''))),
+            drop(h('sav-button', { icon: 'ellipsis-vertical', label: t('more'), appearance: 'ghost', size: 'sm', square: true }), items, { placement: 'bottom-end' }));
+          // the right click (a long press) on the person: the items of their ⋮, not those of another person of the same day
+          p.soMenu = () => items;
+          return p;
+        }) : h('span.muted.small', t('free')))); }))));
   }
 
   function draw() {
     const url = publicUrl(s.id);
     const more = drop(h('sav-button', { icon: 'ellipsis-vertical', label: t('more'), appearance: 'outline', size: 'sm', square: true }), [
       ['external-link', t('open_as_guest'), () => window.open(url, '_blank', 'noopener')], ['link', t('copy_link'), () => copyText(url, t('link_copied'))], '-',
-      ['table-properties', t('download_csv'), csv], ['calendar-plus', t('download_ics'), () => {
+      ['download', t('download_csv'), csv], ['download', t('download_ics'), () => {
         // assign: one event per slot given, with the name of the person
         // (a person with more than one slot: one event each, so the slot is in the id of the event too)
         if (assign() && s.assigned) { const names = new Map(s.responses.map((r) => [r.id, r.name])), many = new Set(s.assignment.filter((a, i, all) => all.findIndex((b) => b.response === a.response) !== i).map((a) => a.response)); return download(toIcs(s.assignment.filter((a) => s.options.some((o) => o.id === a.option)).map((a) => ({ option: s.options.find((o) => o.id === a.option), title: s.title + ' – ' + names.get(a.response), descr: s.descr, place: s.place, url, uid: s.id + '-' + a.response + (many.has(a.response) ? '-' + a.option : '') }))), fileName(s.title, 'ics')); }
         const list = slots() ? s.options.filter((o) => o.yes) : s.final ? s.options.filter((o) => o.id === s.final) : s.options; download(toIcs(list.map((o) => ({ option: o, title: s.title, descr: s.descr, place: s.place, url, uid: s.id }))), fileName(s.title, 'ics')); }],
       ['download', t('download_savsch'), async () => download(await toSavsch(s), fileName(s.title, 'savsch'))], ['download', t('download_savsch_all'), async () => download(await toSavsch(s, true), fileName(s.title, 'savsch'))], ['printer', t('print'), () => print()], '-',
       [s.status === 'open' ? 'lock' : 'lock-open', t(s.status === 'open' ? 'close_sch' : 'reopen'), async () => { s = (await api('sch.status', { id: s.id, open: s.status !== 'open' })).schedule; draw(); }, { disabled: s.status === 'suspended' }],
-      ['copy', t('duplicate'), async () => { const r = await api('sch.duplicate', { id: s.id, title: t('copy_of', { t: s.title }) }); go('#/e/' + r.id); }],
+      ['copy-plus', t('duplicate'), async () => { const r = await api('sch.duplicate', { id: s.id, title: t('copy_of', { t: s.title }) }); go('#/e/' + r.id); }], '-',
       ['trash', t('to_trash'), async () => { await api('sch.trash', { id: s.id }); toast(t('trashed'), 'neutral'); go('#/'); }, { danger: true }]], { placement: 'bottom-end' });
     page.style.setProperty('--c', COLORS[s.settings.color] || COLORS.blue);
     av = assign() && s.responses.length && s.options.length ? assignView(s, { tz: tz(), onSaved: (x) => { s = x; draw(); } }) : null;
     put(page, h('header.htop', brand(), h('div.spacer'), userMenu()),
-      h('main.rmain', h('div.rhead', btn(t('home'), { icon: 'arrow-left', appearance: 'ghost', size: 'sm', onclick: () => go('#/') }), h('span.spacer'), iconBtn('rotate-ccw', t('refresh'), reload), btn(t('edit'), { icon: 'pencil', size: 'sm', onclick: () => go('#/e/' + s.id) }), primary(t('share'), { icon: 'share-2', size: 'sm', onclick: () => shareDialog(s) }), more),
+      h('main.rmain', h('div.rhead', btn(t('home'), { icon: 'arrow-left', appearance: 'ghost', size: 'sm', onclick: () => go('#/') }), h('span.spacer'), iconBtn('refresh-cw', t('refresh'), reload), btn(t('edit'), { icon: 'pencil', size: 'sm', onclick: () => go('#/e/' + s.id) }), primary(t('share'), { icon: 'user-plus', size: 'sm', onclick: () => shareDialog(s) }), more),
         h('div.rtitle', h('span.rk', icon(KINDS[s.kind].icon), t('k_' + s.kind)), h('h1', s.title), h('p.muted', [s.place, s.settings.deadline ? t('answers_until', { d: new Date(s.settings.deadline).toLocaleString(getLang(), { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }) }) : '', t('updated_w', { w: when(s.updated) })].filter(Boolean).join(' · '))),
         s.status === 'suspended' ? h('sav-alert', { variant: 'danger' }, t('sch_suspended_t')) : null,
-        stats(), h('div.rbody' + (slots() ? '.slots' : assign() ? '.assign' : ''), slots() ? [slotsView(), s.responses.length ? null : h('sav-card.tablec', empty('inbox', t('no_answers'), t('no_answers_t'), primary(t('share'), { icon: 'share-2', onclick: () => shareDialog(s) })))] : assign() ? [av ? av.panel : null, s.options.length ? tableView() : h('sav-card', empty('calendar-x', t('no_slots'), t('no_slots_t'), primary(t('edit'), { href: '#/e/' + s.id })))] : pollView())),
+        stats(), h('div.rbody' + (slots() ? '.slots' : assign() ? '.assign' : ''), slots() ? [slotsView(), s.responses.length ? null : h('sav-card.tablec', empty('inbox', t('no_answers'), t('no_answers_t'), primary(t('share'), { icon: 'user-plus', onclick: () => shareDialog(s) })))] : assign() ? [av ? av.panel : null, s.options.length ? tableView() : h('sav-card', empty('calendar-x', t('no_slots'), t('no_slots_t'), primary(t('edit'), { href: '#/e/' + s.id })))] : pollView())),
       credit());
     document.title = s.title + ' – SavSchedules';
   }

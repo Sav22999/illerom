@@ -2,7 +2,7 @@
 import { ask, btn, confirm, copyText, dialog, errText, fail, h, icon, mobile, primary, put, select, toast } from './ui.js';
 import { getLang, setLang, t } from './i18n.js';
 import { S, api, forgetThumbs } from './store.js';
-import { brand, credit, go, prefs, setPrefs, setUser, signOut, userMenu } from './account.js';
+import { PLACES, brand, credit, go, prefs, setPrefs, setUser, signOut, userMenu } from './account.js';
 import { PREVIEW_KINDS, bytes, previewOn, spaceParts, unlimited } from './drive.js';
 
 export function settingsScreen(root, want = '') {
@@ -32,7 +32,10 @@ export function settingsScreen(root, want = '') {
       row(t('trash'), t('space_trash'), small(t('trash'), { icon: 'trash-2', onclick: () => go('#/trash') })));
   };
 
+  const HOME = window.SavOffice?.home;
   const drive = () => section(t('g_drive'), null,
+    // the places of the side menu: which are pinned, in which order (the others under «More sections»)
+    HOME ? row(HOME.text('label'), HOME.text('help'), small(HOME.text('customise'), { icon: HOME.icon(), onclick: () => HOME.dialog('savdrive', PLACES()) })) : null,
     row(t('view'), null, select(null, [['grid', t('v_grid')], ['list', t('v_list')]], p.view || (mobile() ? 'list' : 'grid'), (v) => save({ view: v }), { ...md, 'aria-label': t('view') })),
     row(t('sort'), null, select(null, ['name', 'updated', 'size'].map((k) => [k, t('sort_' + k)]), p.sort || 'name', (v) => save({ sort: v }), { ...md, 'aria-label': t('sort') })),
     // which kinds of files show what is inside them in the cards: one choice for each
@@ -111,7 +114,7 @@ export function settingsScreen(root, want = '') {
         clearInterval(clock);
         const hint = { dav_cancelled: 'dav_hint_cancelled', dav_mount_timeout: 'dav_hint_window', dav_failed: 'dav_hint_window', dav_net: 'dav_hint_net', dav_timeout: 'dav_hint_net' }[e.code];
         put(fst, h('sav-alert.davfail', { variant: 'danger' }, h('b', errText(e)), hint ? h('div', t(hint)) : null,
-          h('div.davfail-a', btn(t('dav_retry'), { size: 'sm', icon: 'refresh', onclick: () => inFinder() }))));
+          h('div.davfail-a', btn(t('dav_retry'), { size: 'sm', icon: 'refresh-cw', onclick: () => inFinder() }))));
         fst.hidden = false;
       } finally { clearTimeout(stuck); busy = false; draw(); }
     }

@@ -479,7 +479,7 @@ export function reviewDialog(p, done) {
       h('span.rvx', { 'aria-hidden': 'true' }, icon('x')),
       f.manual ? h('span.rvhand', { title: t('rv_hand') }, icon('check')) : null,
       h('small', f.t ? new Date(f.t.replace(' ', 'T')).toLocaleDateString(getLang(), { day: 'numeric', month: 'numeric', year: '2-digit' }) : f.name));
-    const look = iconBtn('maximize-2', t('open_photo'), async () => {
+    const look = iconBtn('folder-open', t('open_photo'), async () => {
       const { openViewer } = await import('./viewer.js');
       const { fmtOf } = await import('./grid.js');
       openViewer({ items: [{ id: f.id, v: f.v, name: f.name, mime: f.mime, t: f.t, size: f.size, w: f.w || undefined, h: f.h || undefined, fmt: fmtOf(f.mime, f.name) }], index: 0 });
@@ -542,7 +542,7 @@ export function personMenu(p, done) {
     ['pencil', t(p.name ? 'rename_person' : 'add_name'), async () => { const x = await nameDialog({ person: p }); if (x) done(x.merged ? null : x, x); }],
     p.name ? ['tag-x', t('unname'), () => unnameMany([p], (xs) => done(xs ? xs[0] : p))] : null,
     [p.me ? 'user-x' : 'user-check', t(p.me ? 'not_me' : 'this_is_me'), async () => done(await setMe(p, !p.me))],
-    p.contact ? ['contact', t('open_contact'), () => window.open('../savcontacts/#/c/' + p.contact, '_blank', 'noopener')] : null,
+    p.contact ? ['external-link', t('open_contact'), () => window.open('../savcontacts/#/c/' + p.contact, '_blank', 'noopener')] : null,
     ['merge', t('merge_with'), async () => { const x = await mergeDialog(p); if (x) done(null, x); }],
     p.merges ? ['split', t('um_menu'), () => unmergeDialog(p, done)] : null,
     ['users', t('alike_menu'), () => alikeDialog(p, (x) => done(x))],
@@ -565,7 +565,7 @@ export async function peoplePage(root) {
   const sel = new Set();
   let cards = new Map(), order = [], anchor = -1;
   const selectAll = () => { order.forEach((p) => sel.add(p.id)); sync(); };
-  commands([t('people'), [['refresh', t('look_again'), () => kickFaces(true)], ['square-check', t('select_all'), selectAll]]]);
+  commands([t('people'), [['refresh-cw', t('look_again'), () => kickFaces(true)], ['square-check', t('select_all'), selectAll]]]);
 
   let data = null;
   async function load() {
@@ -594,7 +594,7 @@ export async function peoplePage(root) {
         list.some((p) => p.name) ? btn(h('span.lbl', t(list.length === 1 ? 'unname' : 'unname_many')), { icon: 'tag-x', label: t(list.length === 1 ? 'unname' : 'unname_many'), size: 'sm', appearance: 'ghost', onclick: () => unnameMany(list.filter((p) => p.name), () => { sel.clear(); load(); }) }) : null,
         btn(h('span.lbl', t(allHidden ? 'show_person' : 'hide_person')), { icon: allHidden ? 'eye' : 'eye-off', label: t(allHidden ? 'show_person' : 'hide_person'), size: 'sm', appearance: 'ghost', onclick: () => hideMany(list, !allHidden) }),
         // everything else that can be done with them (with one: the whole menu of that person)
-        dropBtn('more-vertical', t('more'), () => chosenMenu().filter((x) => !x?.head), { caret: false, placement: 'bottom-end' })));
+        dropBtn('ellipsis-vertical', t('more'), () => chosenMenu().filter((x) => !x?.head), { caret: false, placement: 'bottom-end' })));
       return;
     }
     put(head, h('h1', t('people')), data.people.length ? h('small.dcount', t('n_people', { n: data.people.filter((p) => showHidden || !p.hidden).length })) : null, h('span.grow'),
@@ -706,7 +706,7 @@ export async function peoplePage(root) {
       pick.addEventListener('change', () => { if (pick.checked) sel.add(p.id); else sel.delete(p.id); anchor = i; sync(); });
       const w = h('div.pwrap', { 'data-id': p.id }, pick, c);
       // the right click: on one of many chosen, what can be done with all of them; otherwise the menu of this person
-      w.soMenu = () => (sel.has(p.id) && sel.size > 1 ? chosenMenu() : personMenu(p, () => load()));
+      w.soMenu = () => (sel.has(p.id) && sel.size > 1 ? chosenMenu() : [['folder-open', t('open_place'), () => go('#/person/' + p.id)], ['app-window', t('new_tab'), () => window.open(c.href, '_blank', 'noopener')], '-', ...personMenu(p, () => load())]);
       cards.set(p.id, w);
       return w;
     };

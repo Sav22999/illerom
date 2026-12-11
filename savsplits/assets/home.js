@@ -31,6 +31,10 @@ function thumb(g) {
   return h('div.cthumb', { style: `--c:${g.color}` }, h('div.gtile', icon(groupIcon(g))), stat, h('span.ckind', icon(kindOf(g.kind)[1])));
 }
 
+/** The sections of the home, in their own order (v: the address, #/<v>); Recent is not pinned at first (SavOffice.home). */
+export const sections = () => [['all', '', 'all_groups', 'layout-grid'], ['recent', 'recent', 'recent', 'clock'], ['starred', 'starred', 'starred', 'star'], ['spending', 'spending', 'my_spending', 'pie-chart'], ['get', 'get', 'v_get', 'arrow-down-left'], ['owe', 'owe', 'v_owe', 'arrow-up-right'], ['mine', 'mine', 'v_mine', 'user'], ['archived', 'archived', 'archived', 'archive']]
+  .map(([id, v, k, icon]) => ({ id, v, icon, label: t(k), keep: id === 'all' || null, off: id === 'recent' || null }));
+
 export async function homeScreen(root, view = '') {
   let term = '';
   const mode = () => prefs().view || 'grid';
@@ -45,6 +49,7 @@ export async function homeScreen(root, view = '') {
 
   const V = {
     '': ['all_groups', 'layout-grid', () => S.groups.filter((g) => !g.archived)],
+    recent: ['recent', 'clock', () => S.groups.filter((g) => !g.archived).sort((a, b) => b.updated.localeCompare(a.updated)).slice(0, 50)],
     starred: ['starred', 'star', () => S.groups.filter((g) => !g.archived && g.starred)],
     spending: ['my_spending', 'pie-chart', () => []],
     get: ['v_get', 'arrow-down-left', () => S.groups.filter((g) => !g.archived && g.balance > 0)],
@@ -53,15 +58,29 @@ export async function homeScreen(root, view = '') {
     archived: ['archived', 'archive', () => S.groups.filter((g) => g.archived)],
   };
   if (!V[view]) view = '';
-  // phones and tablets: the views in the bar at the bottom of SavOffice, the ones that do not fit under "More" (the menu on the side is left out)
-  const bnav = window.SavOffice?.bottomNav?.({ label: t('my_groups'), current: view, items: Object.keys(V).map((v) => ({ value: v, icon: V[v][1], label: t(V[v][0]), href: '#/' + v })) });
-  if (bnav) root.firstElementChild?.append(bnav);
+  // the sections of the home: which are pinned and in which order is chosen in Settings (SavOffice.home,
+  // ../../assets/savoffice/savoffice.js); the others are under «More sections». Recent is not pinned at first.
+  const HOME = window.SavOffice?.home;
+  const defs = sections();
+  // phones and tablets: the pinned sections in the bar at the bottom of SavOffice, the others under "More" (the menu on the side is left out)
+  let bnav = null;
+  const bottom = () => {
+    const b = HOME ? HOME.bar('savsplits', defs) : { defs, max: 5 };
+    const nb = window.SavOffice?.bottomNav?.({ label: t('my_groups'), current: view || 'all', max: b.max, items: b.defs.map((d) => ({ value: d.id, icon: d.icon, label: d.label, href: '#/' + d.v })) });
+    if (!nb) return;
+    if (bnav) bnav.replaceWith(nb); else root.firstElementChild?.append(nb);
+    bnav = nb;
+  };
+  bottom();
+  const onHome = (e) => { if (e.detail?.app === 'savsplits' && main.isConnected) { bottom(); draw(); } };
+  addEventListener('savoffice-home', onHome);
 
   function drawSide() {
     const count = { starred: V.starred[2]().length, get: V.get[2]().length, owe: V.owe[2]().length, archived: V.archived[2]().length, spending: S.capsOver };
     const it = (v) => { const x = item(v, V[v][1], t(V[v][0])); x.toggleAttribute('current', view === v); if (count[v]) x.append(h('sav-badge', { slot: 'suffix', appearance: 'soft', variant: v === 'spending' ? 'danger' : 'neutral', pill: true, title: v === 'spending' ? t(count[v] === 1 ? 'caps_over_1' : 'caps_over_n', { n: count[v] }) : null }, v === 'spending' ? '!' : String(count[v]))); return x; };
-    const menu = h('sav-menu', { label: t('my_groups'), selectable: true }, Object.keys(V).map(it));
-    menu.addEventListener('sav-select', (e) => go('#/' + e.detail.value));
+    const make = (d) => it(d.v);
+    const menu = h('sav-menu', { label: t('my_groups'), selectable: true }, HOME ? HOME.menu('savsplits', defs, make, view || 'all') : defs.map(make));
+    menu.addEventListener('sav-select', (e) => { if (e.detail.value != null) go('#/' + e.detail.value); });
     // the two numbers: in the currency of most groups
     const by = {};
     for (const g of S.groups) if (!g.archived) by[g.currency] = (by[g.currency] || 0) + 1;
@@ -73,7 +92,7 @@ export async function homeScreen(root, view = '') {
   }
 
   function menuOf(g) {
-    return [['arrow-right', t('open'), () => go('#/g/' + g.id)],
+    return [['folder-open', t('open'), () => go('#/g/' + g.id)],
       g.kind === 'personal' ? null : ['link', t('copy_link'), async () => { const d = await api('splits.group', undefined, { id: g.id }); if (d.group.link) copyText(linkUrl(d.group.link), t('link_copied')); else toast(t('share_ask_owner'), 'neutral'); }],
       ['download', t('save_savspl'), async () => { const d = await api('splits.group', undefined, { id: g.id }); (await import('./files.js')).saveSavspl(d); }], '-',
       g.me ? ['archive', t(g.archived ? 'unarchive' : 'archive'), async () => { await api('splits.group.archive', { id: g.id, archived: !g.archived }); toast(t(g.archived ? 'unarchived_done' : 'archived_done'), 'success'); reload(); }] : null,
@@ -105,18 +124,20 @@ export async function homeScreen(root, view = '') {
     drawSide();
     if (view === 'spending') {
       import('./budget.js').then((m) => m.spendingView(main, term)).catch(fail);
-      commands([t('my_spending'), [['upload', t('import_bank'), () => import('./bankcsv.js').then((m) => m.importDialog())], ['target', t('set_caps'), () => import('./budget.js').then((m) => m.capsDialog())], ['tag', t('keywords'), () => import('./budget.js').then((m) => m.keywordsDialog())]]],
+      commands([t('my_spending'), [['file-up', t('import_bank'), () => import('./bankcsv.js').then((m) => m.importDialog())], ['target', t('set_caps'), () => import('./budget.js').then((m) => m.capsDialog())], ['tag', t('keywords'), () => import('./budget.js').then((m) => m.keywordsDialog())]]],
         [t('my_groups'), Object.keys(V).map((v) => [V[v][1], t(V[v][0]), '#/' + v])]);
       return;
     }
     let shown = V[view][2]();
     if (term) shown = shown.filter((g) => (g.name + ' ' + g.names.join(' ')).toLowerCase().includes(term));
     const sort = prefs().sort || 'updated';
-    shown = [...shown].sort((a, b) => (sort === 'name' ? a.name.localeCompare(b.name) : sort === 'balance' ? (b.balance ?? 0) - (a.balance ?? 0) : b.updated.localeCompare(a.updated)));
+    // Recent keeps its own order (the latest changed first): no sort menu
+    const ordered = view !== 'recent' || !!term;
+    if (ordered) shown = [...shown].sort((a, b) => (sort === 'name' ? a.name.localeCompare(b.name) : sort === 'balance' ? (b.balance ?? 0) - (a.balance ?? 0) : b.updated.localeCompare(a.updated)));
     const sorter = drop(h('sav-button', { caret: true, appearance: 'ghost', variant: 'neutral', size: 'sm' }, t('sort_' + sort)), ['updated', 'balance', 'name'].map((k) => ['', t('sort_' + k), () => setPrefs({ sort: k }).then(draw).catch(fail), { check: sort === k }]), { placement: 'bottom-end' });
     const viewBtn = iconBtn(mode() === 'grid' ? 'list' : 'layout-grid', t(mode() === 'grid' ? 'as_list' : 'as_grid'), () => setPrefs({ view: mode() === 'grid' ? 'list' : 'grid' }).then(draw));
-    const head = h('div.hhead', h('h1', term ? t('results_for', { q: term }) : t(V[view][0])), h('div.spacer'), sorter, viewBtn, btn(t('open_file'), { size: 'sm', icon: 'file-up', appearance: 'outline', variant: 'neutral', onclick: () => import('./files.js').then((m) => m.openFileDialog()) }));
-    const none = term ? empty('search', t('nothing_found'), '') : view === 'archived' ? empty('archive', t('no_archived'), t('no_archived_t')) : view === 'starred' ? empty('star', t('empty_starred'), t('empty_starred_t')) : view ? empty(V[view][1], t('none_here'), '') : empty('wallet', t('no_groups'), t('no_groups_t'), primary(t('new_group'), { icon: 'plus', onclick: () => newGroupDialog() }));
+    const head = h('div.hhead', h('h1', term ? t('results_for', { q: term }) : t(V[view][0])), h('div.spacer'), ordered ? sorter : null, viewBtn, btn(t('open_file'), { size: 'sm', icon: 'file-up', appearance: 'outline', variant: 'neutral', onclick: () => import('./files.js').then((m) => m.openFileDialog()) }));
+    const none = term ? empty('search', t('nothing_found'), '') : view === 'archived' ? empty('archive', t('no_archived'), t('no_archived_t')) : view === 'starred' ? empty('star', t('empty_starred'), t('empty_starred_t')) : view === 'recent' ? empty('clock', t('no_recent'), t('no_recent_t')) : view ? empty(V[view][1], t('none_here'), '') : empty('wallet', t('no_groups'), t('no_groups_t'), primary(t('new_group'), { icon: 'plus', onclick: () => newGroupDialog() }));
     put(main, head, view === '' && !term ? quick() : null, view === '' && !term && shown.length ? h('h2', t('recent')) : null, shown.length ? h('div.' + (mode() === 'grid' ? 'grid' : 'rows'), shown.map(card)) : none);
     commands([t('new_group'), [['plus', t('new_group'), () => newGroupDialog(), 'Alt+Shift+N'], ...KINDS.map(([k, ic]) => [ic, t('k_' + k), () => newGroupDialog(k)]), ['file-up', t('open_file'), () => import('./files.js').then((m) => m.openFileDialog())], ['link', t('open_link'), () => joinDialog()]]],
       [t('my_groups'), Object.keys(V).map((v) => [V[v][1], t(V[v][0]), '#/' + v])],
@@ -133,7 +154,7 @@ export async function homeScreen(root, view = '') {
   addEventListener('savsplits-budget', onBudget);
   document.addEventListener('visibilitychange', onFocus);
   if (view === 'spending') S.mine = null; // read again each time the view opens
-  return () => { removeEventListener('keydown', onKey); removeEventListener('savsplits-budget', onBudget); document.removeEventListener('visibilitychange', onFocus); };
+  return () => { removeEventListener('savoffice-home', onHome); removeEventListener('keydown', onKey); removeEventListener('savsplits-budget', onBudget); document.removeEventListener('visibilitychange', onFocus); };
 }
 
 /** The link of a group someone shared: pasted here, it opens. */

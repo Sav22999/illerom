@@ -47,6 +47,9 @@ export async function boardScreen(root, id) {
     B = { id, title: g.title, settings: { ...g.settings }, list: g.list.slice(), version: 0, role: 'owner', people: [] };
   } else B = (await api('wb.get', undefined, { id })).board;
   if (B.trashed) { const e = new Error('not_found'); e.code = 'not_found'; throw e; }
+  // opened now: first in «Recent» of the home (the server keeps it too, for the boards of the account; the «opened» of a
+  // board shared with this person is its owner's, so here it is «seen», for this visit only)
+  if (!isGuest) { const c = [...(S.boards || []), ...(S.shared || [])].find((x) => x.id === B.id); if (c) c[c.shared ? 'seen' : 'opened'] = new Date().toISOString(); }
   // changes made here without a network and kept in this browser (offline-keep.js): the board opens as it was left, and
   // they leave as soon as they can (below, after the saving is ready)
   if (window.SavOffice && !isGuest) window.SavOffice.offlineEdit = true;
@@ -774,11 +777,19 @@ export async function boardScreen(root, id) {
     // a long press with the select tool: the press held still is the menu, not a selection or a move
     if (action) { if (tool !== 'select') return null; cancelAction(); marquee = null; }
     const [x, y] = toWorld(e.clientX, e.clientY), hit = topAt(x, y, tol());
-    if (hit && !sel.has(hit.id)) select([hit.id]);
-    const has = sel.size > 0, one = sel.size === 1 ? items.get([...sel][0]) : null;
+    // on an empty spot: the menu of the canvas, not the one of what was chosen
+    if (hit && !sel.has(hit.id)) select([hit.id]); else if (!hit && sel.size) select([]);
+    // as in SavDiagrams; a board only to look at (viewer) gets what does not change it: copy, the original, the view
+    const has = sel.size > 0, one = sel.size === 1 ? items.get([...sel][0]) : null, ed = canEdit();
     return has ? [
-      ['scissors', t('cut_sel'), () => copySel(true)], ['copy', t('copy_sel'), () => copySel()], ['clipboard-paste', t('paste'), () => pasteFromMenu(x, y)], ['copy-plus', t('duplicate_sel'), () => duplicate()], canEdit() && canRefresh(one) ? ['refresh-cw', t('obj_refresh'), () => refreshObject(one.id)] : null, one?.lk ? ['external-link', t('obj_open', { app: appOf(one.lk) }), () => openSource(one.lk)] : null, canEdit() && one?.lk ? ['unlink', t('obj_detach'), () => detach(one.id)] : null, '-', ['bring-to-front', t('front'), () => arrange(true)], ['send-to-back', t('back'), () => arrange(false)], '-', ['trash', t('delete_sel'), () => removeSel(), { danger: true }],
-    ] : [['clipboard-paste', t('paste'), () => pasteFromMenu(x, y)], ['scan', t('zoom_fit'), () => fit()], ['palette', t('board_look'), () => lookB.button.click()]];
+      ed && (one?.t === 'text' || one?.t === 'note') ? ['type', t('edit_text'), () => startEdit(one)] : null, '-',
+      ed ? ['scissors', t('cut_sel'), () => copySel(true), { kbd: 'Mod+X' }] : null, ['copy', t('copy_sel'), () => copySel(), { kbd: 'Mod+C' }], ed ? ['clipboard-paste', t('paste'), () => pasteFromMenu(x, y), { kbd: 'Mod+V' }] : null, ed ? ['copy-plus', t('duplicate_sel'), () => duplicate(), { kbd: 'Mod+D' }] : null,
+      ed && canRefresh(one) ? ['refresh-cw', t('obj_refresh'), () => refreshObject(one.id)] : null, one?.lk ? ['external-link', t('obj_open', { app: appOf(one.lk) }), () => openSource(one.lk)] : null, ed && one?.lk ? ['unlink', t('obj_detach'), () => detach(one.id)] : null,
+      ...(ed ? ['-', ['bring-to-front', t('front'), () => arrange(true), { kbd: ']' }], ['send-to-back', t('back'), () => arrange(false), { kbd: '[' }], '-', ['trash', t('delete_sel'), () => removeSel(), { danger: true, kbd: 'Del' }]] : []),
+    ] : [
+      ed ? ['clipboard-paste', t('paste'), () => pasteFromMenu(x, y), { kbd: 'Mod+V' }] : null, ed ? ['square-check', t('select_all'), () => { setTool('select'); select(order); }, { kbd: 'Mod+A', disabled: !order.length }] : null, ed ? ['image', t('insert_image'), () => pickImage([x, y])] : null,
+      '-', ['scan', t('zoom_fit'), () => fit(), { kbd: 'Shift+1' }], ed ? ['palette', t('board_look'), () => lookB.button.click()] : null,
+    ];
   };
   function markDraw() { svg.toggleAttribute('data-so-draw', drawing() && !P.penOnly); }
 
@@ -1034,20 +1045,21 @@ export async function boardScreen(root, id) {
   const needAccount = (what) => window.SavOffice?.guest?.need?.(what) ?? false;
   const exp = async (fn) => { finishEdit(); if (!items.size && fn !== saveSavwhi) return toast(t('export_empty'), 'neutral'); try { await fn(whole()); if (isGuest && fn === saveSavwhi) guestDirty = false; /* downloaded: leaving asks nothing */ } catch (e) { fail(e); } };
   const dlList = [
-    ['file-down', t('save_savwhi'), () => exp(saveSavwhi)], '-', ['image', t('save_png'), () => exp(savePng)], ['file-image', t('save_svg'), () => exp(saveSvg)], ['file-text', t('save_pdf'), () => exp(savePdf)],
+    ['download', t('save_savwhi'), () => exp(saveSavwhi)], '-', ['image', t('save_png'), () => exp(savePng)], ['file-image', t('save_svg'), () => exp(saveSvg)], ['file-text', t('save_pdf'), () => exp(savePdf)],
   ];
   const downloadB = drop(h('sav-button', { icon: 'download', label: t('download_as'), title: t('download_as'), appearance: 'ghost', variant: 'neutral', size: 'sm', square: true }), dlList, { placement: 'bottom-end', label: t('download_as') });
   const fullscreen = () => (document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen?.())?.catch?.(() => {});
   const moreList = () => [
     mobile() ? ['palette', t('board_look'), () => lookB.button.click()] : null,
-    ['mouse-pointer-2', t('select_all'), () => { setTool('select'); select(order); }, { kbd: 'Mod+A' }],
-    ['clipboard-paste', t('paste'), () => pasteFromMenu(...toWorld(size().l + size().w / 2, size().t + size().h / 2))],
-    ['image', t('insert_image'), () => pickImage()],
+    // (a board only to look at: nothing that changes it)
+    canEdit() ? ['square-check', t('select_all'), () => { setTool('select'); select(order); }, { kbd: 'Mod+A' }] : null,
+    canEdit() ? ['clipboard-paste', t('paste'), () => pasteFromMenu(...toWorld(size().l + size().w / 2, size().t + size().h / 2)), { kbd: 'Mod+V' }] : null,
+    canEdit() ? ['image', t('insert_image'), () => pickImage()] : null,
     // from the sketch to the diagram: SavDiagrams (same account) reads this board and makes a diagram of its shapes, texts and arrows
     ['workflow', t('to_diagram'), async () => { if (isGuest) return needAccount(t('guest_diagram')); await flush(); window.open('../savdiagrams/#/from-board/' + B.id, '_blank', 'noopener'); }],
     '-', ['scan', t('zoom_fit'), () => fit(), { kbd: 'Shift+1' }], document.documentElement.requestFullscreen ? ['maximize', t(document.fullscreenElement ? 'exit_full' : 'full_screen'), fullscreen] : null,
     role === 'owner' ? ['user-plus', t('share_board'), () => shareDialog()] : null,
-    '-', !mobile() && BARS ? ['settings-2', BARS.menuLabel(), () => barsDialog()] : null, ['info', t('shortcuts'), () => shortcuts()],
+    '-', !mobile() && BARS ? ['settings-2', BARS.menuLabel(), () => barsDialog()] : null, ['keyboard', t('shortcuts'), () => shortcuts()],
     // the copy in SavDrive (a document linked to a file of the drive has the cloud button instead)
     ...((() => { const d = window.SavOffice?.driveItem?.(mobile()); return d ? ['-', ['cloud-upload', d.label, d.run]] : []; })()),
   ];
@@ -1133,7 +1145,7 @@ export async function boardScreen(root, id) {
 
   function shortcuts() {
     const row = (k, l) => h('div.kb', h('span', l), h('kbd', K(k)));
-    dialog({ title: t('shortcuts'), width: '34rem', body: h('div.kbs', TOOLS.map(([k, , key]) => row(key, t('tool_' + k))), row('Mod+Z', t('undo')), row('Mod+Shift+Z', t('redo')), row('Mod+A', t('select_all')), row('Mod+D', t('duplicate_sel')), row('Mod+C', t('copy_sel')), row('Mod+V', t('paste')), row('Del', t('delete_sel')), row(']', t('front')), row('[', t('back')), row('+', t('zoom_in')), row('-', t('zoom_out')), row('Shift+1', t('zoom_fit')), row('Shift+0', t('zoom_100')), h('p.muted.small', t('hint_pan'))) });
+    dialog({ title: t('shortcuts'), width: '34rem', body: h('div.kbs', TOOLS.map(([k, , key]) => row(key, t('tool_' + k))), row('Mod+Z', t('undo')), row('Mod+Shift+Z', t('redo')), row('Mod+A', t('select_all')), row('Mod+D', t('duplicate_sel')), row('Mod+X', t('cut_sel')), row('Mod+C', t('copy_sel')), row('Mod+V', t('paste')), row('Del', t('delete_sel')), row(']', t('front')), row('[', t('back')), row('+', t('zoom_in')), row('-', t('zoom_out')), row('Shift+1', t('zoom_fit')), row('Shift+0', t('zoom_100')), h('p.muted.small', t('hint_pan'))) });
   }
 
   // ---------------------------------------------------------------- keyboard, clipboard, files dropped

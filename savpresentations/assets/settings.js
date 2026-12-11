@@ -3,7 +3,7 @@ import {api, btn, dialog, go, h, icon, mobile, ok, oops, saveBlob, state, userSe
 import {lang, setLang, t} from './i18n.js';
 import {brand, credit, logout} from './auth.js';
 import {applyMode} from './main.js';
-import {formatPicker, userMenu} from './home.js';
+import {formatPicker, sections, userMenu} from './home.js';
 import {THEMES} from './themes.js';
 import {fontField} from './panels.js';
 
@@ -65,6 +65,7 @@ export function settingsScreen(app, q) {
         }
     });
 
+    const HOME = window.SavOffice?.home;
     const SECTIONS = [
         ['account', 'user', t('account'), () => section(t('account'), u.email,
             row(t('name'), t('name_t'), name),
@@ -85,7 +86,9 @@ export function settingsScreen(app, q) {
             row(t('access_new'), null, pick('access', 'private', [['private', t('access_private')], ['link', t('access_link')]])),
             row(t('link_role_new'), null, pick('linkRole', 'viewer', ['viewer', 'commenter', 'editor'].map((r) => [r, t('role_' + r)]))),
             sw('mailShare', t('mail_share'), true), sw('mailComments', t('mail_comments'), true))],
-        ['look', 'palette', t('look_app'), () => section(t('look_app'), null, row(t('appearance'), null, mode), row(t('language'), null, langSel))],
+        // the sections of the home: which are pinned, in which order (the others under «More sections»)
+        ['look', 'palette', t('look_app'), () => section(t('look_app'), null, row(t('appearance'), null, mode), row(t('language'), null, langSel),
+            HOME && row(HOME.text('label'), HOME.text('help'), btn(HOME.text('customise'), () => HOME.dialog('savpresentations', sections()), {size: 'sm', appearance: 'outline', variant: 'neutral', icon: HOME.icon()})))],
         ['device', 'hard-drive', t('on_device'), () => section(t('on_device'), t('on_device_t'),
             row(t('offline_decks'), t('offline_decks_t'), btn(t('open_device'), () => go('?p=local'), {size: 'sm', appearance: 'outline', variant: 'neutral', icon: 'hard-drive'})))],
         ['data', 'shield', t('your_data'), () => section(t('your_data'), t('your_data_t'),
@@ -96,7 +99,7 @@ export function settingsScreen(app, q) {
                     oops(e);
                 }
             }, {size: 'sm', appearance: 'outline', variant: 'neutral', icon: 'download'})),
-            row(t('delete_account'), t('delete_account_short'), btn(t('delete_account'), deleteAccount, {size: 'sm', variant: 'danger', appearance: 'soft', icon: 'trash'})))],
+            row(t('delete_account'), t('delete_account_short'), btn(t('delete_account'), deleteAccount, {size: 'sm', variant: 'danger', appearance: 'soft', icon: 'trash-2'})))],
     ];
     const want = q?.get('s') || 'account';
     const tabs = h('sav-tabs.stabs', {placement: mobile() ? null : 'start', active: SECTIONS.some((s) => s[0] === want) ? want : 'account'},

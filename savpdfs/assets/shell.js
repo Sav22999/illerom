@@ -11,6 +11,10 @@ import { appsButton, brand, credit, go, langButton, userMenu } from './account.j
 import { fromImages, newBlank, openDevice, openDrive } from './files.js';
 
 const PLACES = [['mine', 'layout-grid', 'nav_mine', '#/'], ['recent', 'clock', 'nav_recent', '#/recent'], ['starred', 'star', 'nav_starred', '#/starred'], ['bookmarks', 'bookmark', 'nav_bookmarks', '#/bookmarks'], ['trash', 'trash', 'nav_trash', '#/trash']];
+/** The places of the side, in their own order (to: the address): which are pinned and in which order is chosen in Settings
+ *  (SavOffice.home, ../../assets/savoffice/savoffice.js); the others are under «More sections». Recent is not pinned at first. */
+export const sections = () => PLACES.map(([id, icon, k, to]) => ({ id, icon, label: t(k), to, keep: id === 'mine' || null, off: id === 'recent' || null }));
+let offHome = null; // the listener of the frame on screen (savoffice-home): one at a time
 const COUNTED = new Set(['starred', 'bookmarks', 'trash']); // as in SavDocuments: the places with a number
 /** As in SavDocuments: 5,1 MB di 524 MB */
 const bytes = (n) => (n < 1e6 ? `${Math.round(n / 1e3)} KB` : n < 1e9 ? `${(n / 1e6).toFixed(n < 1e7 ? 1 : 0)} MB` : `${(n / 1e9).toFixed(1)} GB`).replace('.', getLang() === 'it' ? ',' : '.');
@@ -45,14 +49,17 @@ export function frame(root, active, ...content) {
     return main;
   }
   const badge = (k) => { const n = COUNTED.has(k) ? S.counts[k] || 0 : 0; return n ? h('sav-badge', { slot: 'suffix', appearance: 'soft', variant: 'neutral', pill: true }, n99(n)) : null; };
-  const menu = h('sav-menu.dnav', { label: 'SavPdfs', selectable: true }, PLACES.map(([k, ic, label]) => {
-    const x = item(k, ic, t(label));
-    x.toggleAttribute('current', k === active);
-    const b = badge(k);
+  const HOME = window.SavOffice?.home, defs = sections();
+  const make = (d) => {
+    const x = item(d.id, d.icon, d.label);
+    x.toggleAttribute('current', d.id === active);
+    const b = badge(d.id);
     if (b) x.append(b);
     return x;
-  }));
-  menu.addEventListener('sav-select', (e) => go(PLACES.find((p) => p[0] === e.detail.value)[3]));
+  };
+  const navItems = () => (HOME ? HOME.menu('savpdfs', defs, make, active) : defs.map(make));
+  const menu = h('sav-menu.dnav', { label: 'SavPdfs', selectable: true }, navItems());
+  menu.addEventListener('sav-select', (e) => { const d = defs.find((x) => x.id === e.detail.value); if (d) go(d.to); });
   // the space of SavOffice, as in SavDocuments: one for every app, the space of SavDrive
   const quota = () => {
     const sp = S.space;
@@ -63,8 +70,12 @@ export function frame(root, active, ...content) {
   let q = quota();
   const side = h('nav.hside', { 'aria-label': 'SavPdfs' }, newMenu(), menu, q);
   const main = h('main.hmain', content);
-  // phones and tablets: the places in the bar at the bottom, as in every app of SavOffice
-  const bar = window.SavOffice?.bottomNav?.({ label: 'SavPdfs', current: active, items: PLACES.map(([k, ic, label, to]) => ({ value: k, icon: ic, label: t(label), href: to, badge: !COUNTED.has(k) || !S.counts[k] ? null : n99(S.counts[k]) })) }) || null;
+  // phones and tablets: the pinned places in the bar at the bottom, as in every app of SavOffice; the others under "More"
+  const bottom = () => {
+    const b = HOME ? HOME.bar('savpdfs', defs) : { defs, max: 5 };
+    return window.SavOffice?.bottomNav?.({ label: 'SavPdfs', current: active, max: b.max, items: b.defs.map((d) => ({ value: d.id, icon: d.icon, label: d.label, href: d.to, badge: !COUNTED.has(d.id) || !S.counts[d.id] ? null : n99(S.counts[d.id]) })) }) || null;
+  };
+  let bar = bottom();
   put(root, h('div.home', h('header.htop', brand(), searchBox(), h('div.spacer'), userMenu()), h('div.hbody', side, main), credit(), bar));
   // the side follows the counts while the page stays
   const again = () => {
@@ -75,6 +86,18 @@ export function frame(root, active, ...content) {
     for (const [k] of PLACES) { const mi = menu.querySelector(`sav-menu-item[value="${k}"]`); mi?.querySelector('sav-badge')?.remove(); const b = badge(k); if (b) mi?.append(b); }
   };
   addEventListener('pdf-counts', again);
+  // the places pinned, or their order, chosen again (here, in another tab, from the account): the menus drawn again.
+  // The frame has no cleanup of its own: the listener of the frame before goes when a new one is drawn, or once it is gone.
+  if (offHome) offHome();
+  const off = () => { removeEventListener('savoffice-home', onHome); if (offHome === off) offHome = null; };
+  const onHome = (e) => {
+    if (!side.isConnected) { off(); return; }
+    if (e.detail?.app !== 'savpdfs') return;
+    menu.replaceChildren(...navItems());
+    const nb = bottom(); if (bar && nb) { bar.replaceWith(nb); bar = nb; }
+  };
+  offHome = off;
+  addEventListener('savoffice-home', onHome);
   return main;
 }
 

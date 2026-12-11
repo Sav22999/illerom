@@ -84,7 +84,7 @@ export async function editor(root, pid, start) {
     if (!s.id) return [['download', t('download_savsch'), () => download_(), { disabled: true }]];
     const url = publicUrl(s.id);
     return [['chart-column', t('see_answers'), async () => { await flush(); go('#/r/' + s.id); }], ['external-link', t('open_as_guest'), async () => { await flush(); window.open(url, '_blank', 'noopener'); }], ['link', t('copy_link'), () => copyText(url, t('link_copied'))], '-',
-      ['copy', t('duplicate'), async () => { await flush(); const n = await ask(t('duplicate'), t('title_l'), t('copy_of', { t: s.title.trim() || t(untitled) }), t('create')); if (n) { const r = await api('sch.duplicate', { id: s.id, title: n }); go('#/e/' + r.id); } }],
+      ['copy-plus', t('duplicate'), async () => { await flush(); const n = await ask(t('duplicate'), t('title_l'), t('copy_of', { t: s.title.trim() || t(untitled) }), t('create')); if (n) { const r = await api('sch.duplicate', { id: s.id, title: n }); go('#/e/' + r.id); } }],
       ['download', t('download_savsch'), () => download_().catch(fail)], '-',
       ['trash', t('to_trash'), async () => { await flush(); await api('sch.trash', { id: s.id }); toast(t('trashed'), 'neutral'); go('#/'); }, { danger: true }]];
   }
@@ -171,6 +171,7 @@ export async function editor(root, pid, start) {
     const taken = (o.yes || 0) + (o.maybe || 0);
     const b = h('button.blk' + (allDay ? '.allday' : '') + (taken ? '.has' : ''), { type: 'button', title: t('edit_option'), onclick: (e) => { e.stopPropagation(); optionDialog(o); } },
       h('b', allDay ? t('all_day') : span(o, tz(), '')), o.label ? h('span', o.label) : null, slots && o.cap > 1 ? h('small', t('places_n', { n: o.cap })) : null, taken ? h('em', icon('user-check'), String(taken)) : null);
+    b.soMenu = () => optMenu(o);
     return b;
   }
   function drawMonth() {
@@ -203,6 +204,8 @@ export async function editor(root, pid, start) {
     s.options = s.options.filter((x) => x !== o);
     changed(); drawCal(); drawSide();
   }
+  /** The right click (a long press) on a date or a slot, in the calendar and in the list (SavOffice.context). */
+  const optMenu = (o) => [['pencil', t('edit_option'), () => optionDialog(o)], '-', ['trash', t('remove'), () => removeOption(o), { danger: true }]];
   function optionDialog(o) {
     const p = place(o, tz());
     const date = h('sav-date-picker', { 'sheet-on-mobile': true, label: t('date'), value: p.key, size: 'sm' });
@@ -283,13 +286,16 @@ export async function editor(root, pid, start) {
     const total = slots ? s.options.reduce((a, o) => a + o.cap, 0) : 0;
     // assign: one person per slot, so fewer slots than people means someone stays out
     const head = slots ? h('p.muted.small', t('slots_total', { n: s.options.length, p: total })) : assign ? h('div.assignhead', assignHead()) : null;
-    return h('div.pane.olist', head, groups.map(([k, list]) => h('div.oday',
-      h('div.odhead', h('button.odlabel', { type: 'button', onclick: () => { anchor = k; if (!list[0].day || slots) view = 'week'; drawCal(); } }, h('b', dayLabel(k, { weekday: 'long', day: 'numeric', month: 'long' }))), h('span.spacer'),
-        drop(h('sav-button', { icon: 'ellipsis-vertical', label: t('more'), appearance: 'ghost', size: 'sm', square: true }), [['copy-plus', t('copy_next_day'), () => copyDay(k, list, 1)], ['copy-plus', t('copy_next_week'), () => copyDay(k, list, 7)], '-', ['trash', t('remove_day'), async () => { const n = list.reduce((a, o) => a + (o.yes || 0) + (o.maybe || 0), 0); if (n && !(await confirm(t('remove_day'), t('remove_option_t', { n }), t('remove')))) return; s.options = s.options.filter((x) => !list.includes(x)); changed(); drawCal(); drawSide(); }, { danger: true }]], { placement: 'bottom-end' })),
-      list.map((o) => h('div.optrow', h('button.otime', { type: 'button', onclick: () => optionDialog(o) }, h('b', span(o, tz(), t('all_day'))), o.label ? h('small', o.label) : null),
-        slots ? h('sav-badge', { appearance: 'soft', variant: o.yes >= o.cap ? 'warning' : 'neutral', pill: true, title: t('places') }, `${o.yes || 0}/${o.cap}`) : (o.yes || o.maybe) ? h('sav-badge', { appearance: 'soft', variant: 'success', pill: true }, String(o.yes || 0)) : null,
-        h('sav-button', { icon: 'x', label: t('remove'), appearance: 'ghost', size: 'sm', square: true, onclick: () => removeOption(o) })))
-    )));
+    return h('div.pane.olist', head, groups.map(([k, list]) => {
+      const dayItems = [['copy-plus', t('copy_next_day'), () => copyDay(k, list, 1)], ['copy-plus', t('copy_next_week'), () => copyDay(k, list, 7)], '-', ['trash', t('remove_day'), async () => { const n = list.reduce((a, o) => a + (o.yes || 0) + (o.maybe || 0), 0); if (n && !(await confirm(t('remove_day'), t('remove_option_t', { n }), t('remove')))) return; s.options = s.options.filter((x) => !list.includes(x)); changed(); drawCal(); drawSide(); }, { danger: true }]];
+      const dh = h('div.odhead', h('button.odlabel', { type: 'button', onclick: () => { anchor = k; if (!list[0].day || slots) view = 'week'; drawCal(); } }, h('b', dayLabel(k, { weekday: 'long', day: 'numeric', month: 'long' }))), h('span.spacer'),
+        drop(h('sav-button', { icon: 'ellipsis-vertical', label: t('more'), appearance: 'ghost', size: 'sm', square: true }), dayItems, { placement: 'bottom-end' }));
+      dh.soMenu = () => dayItems;
+      return h('div.oday', dh,
+        list.map((o) => Object.assign(h('div.optrow', h('button.otime', { type: 'button', onclick: () => optionDialog(o) }, h('b', span(o, tz(), t('all_day'))), o.label ? h('small', o.label) : null),
+          slots ? h('sav-badge', { appearance: 'soft', variant: o.yes >= o.cap ? 'warning' : 'neutral', pill: true, title: t('places') }, `${o.yes || 0}/${o.cap}`) : (o.yes || o.maybe) ? h('sav-badge', { appearance: 'soft', variant: 'success', pill: true }, String(o.yes || 0)) : null,
+          h('sav-button', { icon: 'x', label: t('remove'), appearance: 'ghost', size: 'sm', square: true, onclick: () => removeOption(o) })), { soMenu: () => optMenu(o) })));
+    }));
   }
   /** Assign: slots, people expected and slots each; too few slots means someone stays out (or gets fewer). */
   function assignHead() {

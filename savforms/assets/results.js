@@ -147,10 +147,10 @@ export async function ownerResults(box, F, ctx = {}) {
       h('div.stats', stat(t('answers_title'), sum.total, 'inbox', form.lastResponse ? t('last_w', { w: when(form.lastResponse) }) : ''), stat(t('median_time'), duration(sum.medianSeconds), 'timer'),
         sum.scores ? stat(t('avg_score'), fmtNum(sum.scores.avg), 'trophy') : null, stat(t('status'), t({ open: 'st_open', closed: form.why === 'deadline' ? 'st_ended' : 'st_closed', soon: 'st_soon', full: 'st_full' }[form.state]), form.state === 'open' ? 'door-open' : 'door-closed', form.closes ? t('deadline_on', { w: moment(form.closes, form.tz) }) : '')),
       h('div.rtools', segmented(t('view'), view, [['summary', 'chart-column', t('summary')], ['one', 'layout-list', t('one_by_one')]], (v) => { view = v; draw(); }), h('div.spacer'), accept,
-        btn(t('csv'), { icon: 'file-spreadsheet', size: 'sm', href: 'api/?r=forms.csv&id=' + F.id, download: '' }),
+        btn(t('csv'), { icon: 'download', size: 'sm', href: 'api/?r=forms.csv&id=' + F.id, download: '' }),
         btn('.savfor', { icon: 'download', size: 'sm', onclick: () => import('./files.js').then((m) => m.saveSavfor(F.id, true)) }),
         iconBtn('refresh-cw', t('refresh'), () => ownerResults(box, F, ctx)),
-        sum.total ? iconBtn('trash', t('delete_all_answers'), async () => { if (!(await confirm(t('delete_all_answers'), t('delete_all_answers_t', { n: sum.total }), t('delete')))) return; await api('forms.answers.delete', { id: F.id, all: true }); toast(t('deleted'), 'success'); ownerResults(box, F, ctx); }) : null)),
+        sum.total ? iconBtn('trash-2', t('delete_all_answers'), async () => { if (!(await confirm(t('delete_all_answers'), t('delete_all_answers_t', { n: sum.total }), t('delete')))) return; await api('forms.answers.delete', { id: F.id, all: true }); toast(t('deleted'), 'success'); ownerResults(box, F, ctx); }) : null)),
     content);
   box.firstChild.append(...[...box.childNodes].slice(1));
   draw();

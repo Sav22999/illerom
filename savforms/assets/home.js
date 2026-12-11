@@ -42,7 +42,7 @@ export function formMenu(f, after = () => {}) {
     ['eye', t('preview'), () => window.open(formLink(f.id), '_blank', 'noopener')],
     ['link', t('copy_link'), () => copyText(formLink(f.id), t('link_copied'))],
     '-',
-    [f.state === 'open' ? 'door-closed' : 'door-open', t(f.state === 'open' || f.state === 'full' ? 'stop_answers' : 'take_answers'), async () => { const r = await api('forms.save', { id: f.id, accepting: !(f.state === 'open' || f.state === 'full') }); keep(r.form); after(); }],
+    [f.state === 'open' || f.state === 'full' ? 'door-closed' : 'door-open', t(f.state === 'open' || f.state === 'full' ? 'stop_answers' : 'take_answers'), async () => { const r = await api('forms.save', { id: f.id, accepting: !(f.state === 'open' || f.state === 'full') }); keep(r.form); after(); }],
     ['copy-plus', t('duplicate'), async () => { const r = await api('forms.duplicate', { id: f.id }); keep(r.form); toast(t('duplicated'), 'success'); after(); }],
     ['download', t('download_savfor'), () => import('./files.js').then((m) => m.saveSavfor(f.id, false))],
     [f.archived ? 'inbox' : 'archive', t(f.archived ? 'unarchive' : 'archive'), async () => { const r = await api('forms.save', { id: f.id, archived: !f.archived }); keep(r.form); after(); }],
@@ -68,14 +68,26 @@ export function newForm() {
   grid.addEventListener('dblclick', () => d.primary?.click());
 }
 
+/** The sections of the home (filters of the same page), in their own order; Recent is not pinned at first (SavOffice.home). */
+export const sections = () => [['all', 'your_forms', 'layout-grid'], ['recent', 'recent', 'clock'], ['open', 'f_open', 'door-open'], ['closed', 'f_closed', 'door-closed'], ['starred', 'f_starred', 'star'], ['archived', 'f_archived', 'archive']]
+  .map(([id, k, icon]) => ({ id, icon, label: t(k), keep: id === 'all' || null, off: id === 'recent' || null }));
+
 export function homeScreen(root, wantNew = false) {
   let filter = 'all', query = '';
   const listBox = h('div'), main = h('main.hmain'), side = h('nav.hside', { 'aria-label': t('your_forms') });
   const sorts = { updated: (a, b) => (b.updated > a.updated ? 1 : -1), created: (a, b) => (b.created > a.created ? 1 : -1), title: (a, b) => a.title.localeCompare(b.title), answers: (a, b) => b.responses - a.responses };
   // the filters are the menu on the side, as the views of SavDocuments and SavSchedules
-  const V = { all: ['your_forms', 'layout-grid'], open: ['f_open', 'door-open'], closed: ['f_closed', 'door-closed'], starred: ['f_starred', 'star'], archived: ['f_archived', 'archive'] };
-  // phones and tablets: the same filters in the bar at the bottom of SavOffice (the menu on the side is left out)
-  const bnav = window.SavOffice?.bottomNav?.({ label: t('your_forms'), current: filter, items: Object.keys(V).map((v) => ({ value: v, icon: V[v][1], label: t(V[v][0]), run: () => { filter = v; draw(); } })) });
+  const V = { all: ['your_forms', 'layout-grid'], recent: ['recent', 'clock'], open: ['f_open', 'door-open'], closed: ['f_closed', 'door-closed'], starred: ['f_starred', 'star'], archived: ['f_archived', 'archive'] };
+  // the sections of the home: which are pinned and in which order is chosen in Settings (SavOffice.home,
+  // ../../assets/savoffice/savoffice.js); the others are under «More sections». Recent is not pinned at first.
+  const HOME = window.SavOffice?.home;
+  const defs = sections();
+  // phones and tablets: the pinned sections in the bar at the bottom of SavOffice, the others under "More" (the menu on the side is left out)
+  const bottom = () => {
+    const b = HOME ? HOME.bar('savforms', defs) : { defs, max: 5 };
+    return window.SavOffice?.bottomNav?.({ label: t('your_forms'), current: filter, max: b.max, items: b.defs.map((d) => ({ value: d.id, icon: d.icon, label: d.label, run: () => { filter = d.id; draw(); } })) });
+  };
+  let bnav = bottom();
 
   const card = (f) => {
     // the favourite button of SavComponents, as in the other apps of SavOffice: the star fills at once when it is pressed
@@ -96,8 +108,8 @@ export function homeScreen(root, wantNew = false) {
   function drawSide() {
     const count = { starred: S.forms.filter((f) => f.starred && !f.archived).length, archived: S.forms.filter((f) => f.archived).length };
     const it = (v) => { const x = item(v, V[v][1], t(V[v][0])); x.toggleAttribute('current', filter === v); if (count[v]) x.append(h('sav-badge', { slot: 'suffix', appearance: 'soft', variant: 'neutral', pill: true }, String(count[v]))); return x; };
-    const menu = h('sav-menu', { label: t('your_forms'), selectable: true }, Object.keys(V).map(it));
-    menu.addEventListener('sav-select', (e) => { filter = e.detail.value; draw(); });
+    const menu = h('sav-menu', { label: t('your_forms'), selectable: true }, HOME ? HOME.menu('savforms', defs, (d) => it(d.id), filter) : defs.map((d) => it(d.id)));
+    menu.addEventListener('sav-select', (e) => { if (!V[e.detail.value]) return; filter = e.detail.value; draw(); });
     bnav?.setCurrent(filter);
     const total = S.forms.reduce((a, f) => a + f.responses, 0), fresh = S.forms.reduce((a, f) => a + (f.new || 0), 0);
     put(side, primary(t('new_l'), { icon: 'plus', size: 'lg', block: true, class: 'newbtn', onclick: () => newForm() }), menu,
@@ -112,10 +124,12 @@ export function homeScreen(root, wantNew = false) {
     if (filter === 'closed') list = list.filter((f) => f.state !== 'open');
     if (filter === 'starred') list = list.filter((f) => f.starred);
     if (query) list = list.filter((f) => f.title.toLowerCase().includes(query.toLowerCase()));
-    list.sort(sorts[sort]);
+    // Recent: the forms changed lately, latest first (its own order: no sort menu)
+    const recent = filter === 'recent' && !query;
+    if (recent) list = list.sort(sorts.updated).slice(0, 50); else list.sort(sorts[sort]);
     const sorter = dropDown(h('sav-button', { caret: true, appearance: 'ghost', variant: 'neutral', size: 'sm' }, t('sort_' + sort)), Object.keys(sorts).map((k) => ['', t('sort_' + k), () => setPrefs({ sort: k }).then(draw).catch(fail), { check: sort === k }]), { placement: 'bottom-end' });
-    const head = h('div.hhead', h('h1', query ? t('results_for', { q: query }) : t(V[filter][0])), h('div.spacer'), sorter, btn(t('open_file'), { size: 'sm', icon: 'file-up', appearance: 'outline', variant: 'neutral', onclick: () => import('./files.js').then((m) => m.openFileDialog()) }));
-    const none = S.forms.length ? empty('search', t('nothing_found'), '') : empty('clipboard-list', t('no_forms'), t('no_forms_t'), primary(t('new_l'), { icon: 'plus', onclick: () => newForm() }));
+    const head = h('div.hhead', h('h1', query ? t('results_for', { q: query }) : t(V[filter][0])), h('div.spacer'), recent ? null : sorter, btn(t('open_file'), { size: 'sm', icon: 'file-up', appearance: 'outline', variant: 'neutral', onclick: () => import('./files.js').then((m) => m.openFileDialog()) }));
+    const none = recent && !list.length ? empty('clock', t('no_recent'), t('no_recent_t')) : S.forms.length ? empty('search', t('nothing_found'), '') : empty('clipboard-list', t('no_forms'), t('no_forms_t'), primary(t('new_l'), { icon: 'plus', onclick: () => newForm() }));
     put(listBox, list.length ? h('div.grid', list.map(card)) : none);
     // the search of actions (⌘J / Ctrl+J): the filters are views of the same page
     commands([t('new_l'), [['plus', t('new_form'), () => newForm()], ...models().map(([k, ic, color, make]) => [ic, t('m_' + k), () => createForm(make, color).catch(fail), null, t('m_' + k + '_t')]), ['file-up', t('open_file'), () => import('./files.js').then((m) => m.openFileDialog())]]],
@@ -135,5 +149,12 @@ export function homeScreen(root, wantNew = false) {
   if (wantNew) setTimeout(() => newForm(), 50);
   if (S.pendingFile) import('./files.js').then((m) => m.openPending());
   document.title = 'SavForms';
-  return () => {};
+  // the sections pinned, or their order, chosen again (here, in another tab, from the account): the menus drawn again
+  const onHome = (e) => {
+    if (e.detail?.app !== 'savforms' || !main.isConnected) return;
+    const nb = bottom(); if (bnav && nb) { bnav.replaceWith(nb); bnav = nb; }
+    draw();
+  };
+  addEventListener('savoffice-home', onHome);
+  return () => removeEventListener('savoffice-home', onHome);
 }

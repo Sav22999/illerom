@@ -100,10 +100,12 @@ export function chapterPanel(W, close) {
   let k = 0;
   const rows = list.map((c) => {
     const no = c.open ? '' : ++k, label = c.open ? t('ch_opening') : c.title || t('ch_untitled');
-    const menu = W.editable && !c.open ? iconBtn('ellipsis', t('more'), (e) => { const r = e.currentTarget.getBoundingClientRect(); menuAt(r.left, r.bottom, [['pencil', t('rename'), () => rename(c)], ['arrow-up', t('ch_up'), () => move(c, -1), { disabled: no === 1 }], ['arrow-down', t('ch_down'), () => move(c, 1), { disabled: no === k && c === list.at(-1) }], '-', ['trash', t('delete'), () => remove(c), { danger: true }]]); }, { size: 'sm' }) : null;
-    return h('div.chrow' + (c.open ? '.open' : ''), { 'data-id': c.id || null },
+    // what can be done with a chapter: its ⋮ and the right click (a long press) on its row
+    const items = () => [['pencil', t('rename'), () => rename(c)], ['arrow-up', t('ch_up'), () => move(c, -1), { disabled: no === 1 }], ['arrow-down', t('ch_down'), () => move(c, 1), { disabled: no === k && c === list.at(-1) }], '-', ['trash', t('delete'), () => remove(c), { danger: true }]];
+    const menu = W.editable && !c.open ? iconBtn('ellipsis-vertical', t('more'), (e) => { const r = e.currentTarget.getBoundingClientRect(); menuAt(r.left, r.bottom, items()); }, { size: 'sm' }) : null;
+    return Object.assign(h('div.chrow' + (c.open ? '.open' : ''), { 'data-id': c.id || null },
       W.editable && !c.open ? icon('grip-vertical', { class: 'grip' }) : h('span.grip'),
-      h('button.chgo', { type: 'button', onclick: () => goTo(c), title: label }, h('span.chno', c.open ? icon('book-open') : bk.chap === 'r' ? roman(no) : String(no)), h('span.chtt', label), h('small.muted', `${words(c.nodes).toLocaleString(getLang())} ${t('words')}`)), menu);
+      h('button.chgo', { type: 'button', onclick: () => goTo(c), title: label }, h('span.chno', c.open ? icon('book-open') : bk.chap === 'r' ? roman(no) : String(no)), h('span.chtt', label), h('small.muted', `${words(c.nodes).toLocaleString(getLang())} ${t('words')}`)), menu), { soMenu: menu ? items : null });
   });
   const opening = rows.filter((r) => r.classList.contains('open')), rest = rows.filter((r) => !r.classList.contains('open'));
   const sortable = h('sav-sortable.chlist', { handle: '.grip', 'aria-label': t('chapters') }, rest);
@@ -491,7 +493,7 @@ export function bookPanel(W) {
     toggle(t('bk_indent'), bk().indent, (v) => { set({ indent: v }); W.dressBook?.(); }));
   for (const x of pages.querySelectorAll('sav-switch')) x.disabled = ro;
 
-  const publish = sec(t('bk_publish'), h('div.stack', primary(t('bk_epub'), { icon: 'book-down', block: true, onclick: () => W.saveAs('epub') }), btn(t('bk_preview'), { icon: 'tablet-smartphone', block: true, onclick: () => readerDialog(W) }), btn(t('bk_check'), { icon: 'list-checks', block: true, onclick: () => checkDialog(W) })), h('p.muted.hint', t('bk_publish_h')));
+  const publish = sec(t('bk_publish'), h('div.stack', primary(t('bk_epub'), { icon: 'download', block: true, onclick: () => W.saveAs('epub') }), btn(t('bk_preview'), { icon: 'tablet-smartphone', block: true, onclick: () => readerDialog(W) }), btn(t('bk_check'), { icon: 'list-checks', block: true, onclick: () => checkDialog(W) })), h('p.muted.hint', t('bk_publish_h')));
   paintCover();
   return h('div.bkpanel', publish, coverBox, details, pages);
 }
@@ -531,7 +533,7 @@ export function checkBook(W) {
 function checkDialog(W) {
   const list = checkBook(W), ic = { err: 'circle-x', warn: 'triangle-alert', info: 'info', ok: 'circle-check' }, va = { err: 'danger', warn: 'warning', info: 'neutral', ok: 'success' };
   let d = null;
-  d = dialog({ title: t('bk_check'), width: '32rem', body: h('div.stack.cklist', list.map((x) => h('sav-alert', { variant: va[x.lvl], icon: ic[x.lvl] }, h('div.prow', h('span.grow', x.text), x.go ? btn(t('ck_fix'), { size: 'sm', appearance: 'ghost', onclick: () => { d.hide(); setTimeout(x.go, 120); } }) : null)))), actions: [{ label: t('close') }, { label: t('bk_epub'), icon: 'book-down', primary: true, run: () => W.saveAs('epub') }] });
+  d = dialog({ title: t('bk_check'), width: '32rem', body: h('div.stack.cklist', list.map((x) => h('sav-alert', { variant: va[x.lvl], icon: ic[x.lvl] }, h('div.prow', h('span.grow', x.text), x.go ? btn(t('ck_fix'), { size: 'sm', appearance: 'ghost', onclick: () => { d.hide(); setTimeout(x.go, 120); } }) : null)))), actions: [{ label: t('close') }, { label: t('bk_epub'), icon: 'download', primary: true, run: () => W.saveAs('epub') }] });
 }
 
 // ------------------------------------------------------------------ preview as an e-reader
@@ -612,7 +614,7 @@ a{pointer-events:auto}`;
   addEventListener('keydown', keys);
   const fitR = () => paint();
   addEventListener('resize', fitR);
-  dialog({ title: t('bk_preview'), width: '58rem', cls: 'rdlg', body: h('div.rwrap', bar, h('div.rstage', host), foot, h('p.muted.small.rnote', t('rd_note'))), actions: [{ label: t('close') }, { label: t('bk_epub'), icon: 'book-down', primary: true, keep: true, run: () => { W.saveAs('epub'); return false; } }], onclose: () => { removeEventListener('keydown', keys); removeEventListener('resize', fitR); } });
+  dialog({ title: t('bk_preview'), width: '58rem', cls: 'rdlg', body: h('div.rwrap', bar, h('div.rstage', host), foot, h('p.muted.small.rnote', t('rd_note'))), actions: [{ label: t('close') }, { label: t('bk_epub'), icon: 'download', primary: true, keep: true, run: () => { W.saveAs('epub'); return false; } }], onclose: () => { removeEventListener('keydown', keys); removeEventListener('resize', fitR); } });
   paint();
   setTimeout(() => openPart(st.part, 0), 60);
   void lang;

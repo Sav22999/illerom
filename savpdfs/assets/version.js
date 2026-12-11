@@ -1,7 +1,14 @@
 /** The version of SavPdfs (in the footer) and what changed in each one (the page #/changelog). Newest first. */
-export const VERSION = '1.0.5';
+export const VERSION = '1.0.6';
 
 export const CHANGES = [
+  {
+    v: '1.0.6', date: '2026-12-11', items: [
+      ['Side menu: the right click (or a long press) on a section opens it, pins it or moves it to «More sections», or opens the window that customises the home; on «More sections» it expands or collapses it', 'Menu laterale: il clic destro (o una pressione prolungata) su una sezione la apre, la fissa o la sposta in «Altre sezioni», oppure apre la finestra che personalizza la home; su «Altre sezioni» la espande o la comprime'],
+      ['Home: choose which sections are pinned in the side menu and in which order (Settings › Sections of the home); the others stay under «More sections». Recent is now one of the sections you can pin (not pinned at first)', 'Home: scegli quali sezioni sono fissate nel menu laterale e in che ordine (Impostazioni › Sezioni della home); le altre restano in «Altre sezioni». Recenti è ora una delle sezioni che puoi fissare (non fissata all’inizio)'],
+      ['The right click (a long press on phones) offers more: on the pages of a PDF, Find, Bookmark the page, Text of the page, Edit, Share, Download, Print and Properties; in the edit mode, Undo, Redo, Save and Delete on the object chosen; on the pages of the side while editing, Duplicate, Rotate, Extract and Delete; on the bookmarks, of the side and of the page Bookmarks. The menu of a PDF of the home follows the usual order (open, change, download, the trash last) and Open has the same icon as in the other apps', 'Il clic destro (una pressione prolungata sui telefoni) offre di più: sulle pagine di un PDF, Trova, Segnalibro sulla pagina, Testo della pagina, Modifica, Condividi, Scarica, Stampa e Proprietà; nella modifica, Annulla, Ripeti, Salva ed Elimina sull’oggetto scelto; sulle pagine a lato durante la modifica, Duplica, Ruota, Estrai ed Elimina; sui segnalibri, a lato e nella pagina Segnalibri. Il menu di un PDF della home segue l’ordine solito (apri, modifica, scarica, il cestino in fondo) e Apri ha la stessa icona delle altre app'],
+    ],
+  },
   {
     v: '1.0.5', date: '2026-12-11', items: [
       ['The top bar has the button that searches a command (⌘), next to the SavOffice apps: it opens the same search as ⌘J / Ctrl+J, with a mouse or a finger too. On phones it is in the menu of the long press', 'La barra in alto ha il pulsante che cerca un comando (⌘), accanto alle app di SavOffice: apre la stessa ricerca di ⌘J / Ctrl+J, anche con il mouse o con un dito. Sui telefoni è nel menu della pressione prolungata'],

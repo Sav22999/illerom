@@ -184,7 +184,7 @@ export function errText(e) {
  * text formatting, devices).
  */
 const ICO = {
-    plus: 'plus', trash: 'trash', up: 'chevron-up', down: 'chevron-down', back: 'arrow-left', x: 'x', check: 'check',
+    plus: 'plus', trash: 'trash', up: 'arrow-up', down: 'arrow-down', back: 'arrow-left', x: 'x', check: 'check',
     copy: 'copy', eye: 'eye', send: 'send', mail: 'mail', users: 'users', user: 'user', settings: 'settings',
     layout: 'layout-template', link: 'link', code: 'code', clock: 'clock', calendar: 'calendar', shield: 'shield',
     logout: 'log-out', globe: 'globe', image: 'image', star: 'star', grip: 'grip-vertical', upload: 'upload',
@@ -404,7 +404,7 @@ export function copyBox(text, multiline = false, openUrl = '') {
     box.addEventListener('focus', () => box.select && box.select());
     return h('div.copy-box', box, h('div.prow.wrap-start',
         h('sav-copy-button', {value: text, size: 'sm', 'copy-label': t('copy'), 'success-label': t('copied')}, t('copy')),
-        openUrl ? btn(t('open_page'), {icon: 'eye', size: 'sm', href: openUrl, target: '_blank'}) : null));
+        openUrl ? btn(t('open_page'), {icon: 'external-link', size: 'sm', href: openUrl, target: '_blank'}) : null));
 }
 
 // ---------------------------------------------------------------- dates

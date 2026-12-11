@@ -2,18 +2,20 @@
  * The frame of every page once signed in, as in SavDrive and the other apps of SavOffice: the bar at the top (brand, the
  * pill search, SavOffice, the account), the side with the big "New" menu, the places with their counts, the feeds in their
  * folders and the tags; the page in the middle and the footer. On phones, as in SavTasks, a bar at the bottom holds the
- * main places (to read, feeds, favourites, archive); the side becomes a row with "New" and the places the bar does not
- * have (highlights); the feeds are chosen on the page of the feeds. The reader has no frame, so no bar: the text has the room.
+ * places pinned (four at most: to read, favourites, archive, feeds unless chosen otherwise), "More" the others and the tags;
+ * the feeds are chosen on the page of the feeds. The reader has no frame, so no bar: the text has the room.
+ * Which places are pinned and in which order is chosen in Settings › Look (SavOffice.home, ../../assets/savoffice/savoffice.js):
+ * on the side the others are under «More sections».
  */
-import { h, icon, item, put } from './ui.js';
+import { h, icon, item, put, soItems } from './ui.js';
 import { t } from './i18n.js';
 import { S } from './store.js';
 import { brand, credit, go, userMenu } from './account.js';
-import { addFeed, importDialog, saveDialog } from './actions.js';
+import { addFeed, feedActions, folderActions, importDialog, saveDialog, tagActions } from './actions.js';
 
-/** The places of the bar at the bottom on phones. */
-const BAR = ['unread', 'feeds', 'starred', 'archive'];
-const PLACES = [['unread', 'inbox', 'nav_unread', '#/'], ['starred', 'star', 'nav_starred', '#/starred'], ['archive', 'archive', 'nav_archive', '#/archive'], ['highlights', 'highlighter', 'nav_highlights', '#/highlights'], ['feeds', 'rss', 'nav_feeds', '#/feeds']];
+const PLACES = [['unread', 'inbox', 'nav_unread', '#/'], ['starred', 'star', 'nav_starred', '#/starred'], ['archive', 'archive', 'nav_archive', '#/archive'], ['feeds', 'rss', 'nav_feeds', '#/feeds'], ['highlights', 'highlighter', 'nav_highlights', '#/highlights']];
+/** The places as sections of the home (SavOffice.home), in their own order: To read is always pinned. */
+export const homeDefs = () => PLACES.map(([id, ic, label, href]) => ({ id, icon: ic, label: t(label), href, keep: id === 'unread' || null }));
 
 const n99 = (n) => (n > 999 ? '999+' : String(n));
 const unreadAll = () => S.subs.reduce((a, f) => a + f.unread, 0);
@@ -42,15 +44,16 @@ function feedsList(active) {
   if (!S.subs.length) return null;
   const groups = new Map();
   for (const f of S.subs) { if (!groups.has(f.folder)) groups.set(f.folder, []); groups.get(f.folder).push(f); }
-  const feed = (f) => h('a.side-feed' + (active === 'f' + f.id ? '.on' : '') + (f.unread ? '.has' : ''), { href: '#/feeds/f/' + f.id, title: f.title },
-    f.icon ? h('img.fic', { src: f.icon, alt: '', width: 16, height: 16, loading: 'lazy', onerror: (e) => e.target.replaceWith(icon('rss', { class: 'fic' })) }) : icon('rss', { class: 'fic' }), h('span', f.title), f.unread ? h('b.side-n', n99(f.unread)) : null);
+  // the right click (a long press) on a feed or a folder: open it, and what its ⋮ does on its page
+  const feed = (f) => Object.assign(h('a.side-feed' + (active === 'f' + f.id ? '.on' : '') + (f.unread ? '.has' : ''), { href: '#/feeds/f/' + f.id, title: f.title },
+    f.icon ? h('img.fic', { src: f.icon, alt: '', width: 16, height: 16, loading: 'lazy', onerror: (e) => e.target.replaceWith(icon('rss', { class: 'fic' })) }) : icon('rss', { class: 'fic' }), h('span', f.title), f.unread ? h('b.side-n', n99(f.unread)) : null), { soMenu: () => soItems(feedActions(f, { open: true })) });
   const out = [];
   for (const [folder, list] of [...groups].sort((a, b) => (a[0] === '' ? 1 : b[0] === '' ? -1 : a[0].localeCompare(b[0])))) {
     if (folder === '') { out.push(...list.map(feed)); continue; }
     const n = list.reduce((a, f) => a + f.unread, 0);
     const open = (() => { try { return localStorage.getItem('savreads-fold-' + folder) !== '0'; } catch { return true; } })();
     const det = h('details.side-folder', { open: open || active === 'd' + folder || list.some((f) => active === 'f' + f.id) },
-      h('summary', h('a.side-feed.fold' + (active === 'd' + folder ? '.on' : ''), { href: '#/feeds/d/' + encodeURIComponent(folder), title: folder }, icon('folder', { class: 'fic' }), h('span', folder), n ? h('b.side-n', n99(n)) : null)),
+      h('summary', Object.assign(h('a.side-feed.fold' + (active === 'd' + folder ? '.on' : ''), { href: '#/feeds/d/' + encodeURIComponent(folder), title: folder }, icon('folder', { class: 'fic' }), h('span', folder), n ? h('b.side-n', n99(n)) : null), { soMenu: () => soItems(folderActions(folder, { open: true })) })),
       h('div.side-in', list.map(feed)));
     det.addEventListener('toggle', () => { try { localStorage.setItem('savreads-fold-' + folder, det.open ? '1' : '0'); } catch { /* private mode */ } });
     out.push(det);
@@ -60,7 +63,7 @@ function feedsList(active) {
 
 function tagsList(active) {
   if (!S.counts.tags?.length) return null;
-  return h('div.side-sec.side-tags', h('div.navh', t('tags')), h('div.side-tagl', S.counts.tags.map((x) => h('a.stag' + (active === 'tag:' + x.name ? '.on' : ''), { href: '#/tag/' + encodeURIComponent(x.name) }, '#' + x.name, h('small', String(x.n))))));
+  return h('div.side-sec.side-tags', h('div.navh', t('tags')), h('div.side-tagl', S.counts.tags.map((x) => Object.assign(h('a.stag' + (active === 'tag:' + x.name ? '.on' : ''), { href: '#/tag/' + encodeURIComponent(x.name) }, '#' + x.name, h('small', String(x.n))), { soMenu: () => soItems(tagActions(x.name, { open: true })) }))));
 }
 
 /**
@@ -69,26 +72,28 @@ function tagsList(active) {
  */
 export function frame(root, active, ...content) {
   const place = active.startsWith('f') && active !== 'feeds' ? 'feeds' : active.startsWith('d') ? 'feeds' : active;
-  const menu = h('sav-menu.dnav', { label: 'SavReads', selectable: true }, PLACES.map(([k, ic, label]) => {
-    const x = item(k, ic, t(label));
-    x.toggleAttribute('current', k === place);
-    if (BAR.includes(k)) x.classList.add('inbar');
-    const n = countOf(k);
-    if (n) x.append(h('sav-badge', { slot: 'suffix', pill: true, size: 'sm', variant: k === 'feeds' ? 'primary' : 'neutral', appearance: k === 'feeds' ? 'soft' : null }, n99(n)));
-    return x;
-  }));
-  menu.addEventListener('sav-select', (e) => go(PLACES.find((p) => p[0] === e.detail.value)[3]));
+  const HOME = window.SavOffice?.home;
+  const badge = (k) => { const n = countOf(k); return n ? h('sav-badge', { slot: 'suffix', pill: true, size: 'sm', variant: k === 'feeds' ? 'primary' : 'neutral', appearance: k === 'feeds' ? 'soft' : null }, n99(n)) : null; };
+  const make = (d) => { const x = item(d.id, d.icon, d.label); x.toggleAttribute('current', d.id === place); const b = badge(d.id); if (b) x.append(b); return x; };
+  // the pinned places, then «More sections» with the others (folded unless the place shown is one of them)
+  const menuItems = () => (HOME ? HOME.menu('savreads', homeDefs(), make, place) : homeDefs().map(make));
+  const menu = h('sav-menu.dnav', { label: 'SavReads', selectable: true }, menuItems());
+  menu.addEventListener('sav-select', (e) => { const p = PLACES.find((x) => x[0] === e.detail.value); if (p) go(p[3]); });
   const side = h('nav.hside', { 'aria-label': 'SavReads' }, newMenu(), menu, h('div.side-more', feedsList(active), tagsList(active)));
   const main = h('main.hmain', content);
   const feeds = place === 'feeds';
   const q = location.hash.startsWith('#/search/') ? decodeURIComponent(location.hash.slice(9)) : location.hash.startsWith('#/feeds/q/') ? decodeURIComponent(location.hash.slice(10)) : '';
   const bar = h('sav-bottom-nav.rbottom', { fixed: true, label: 'SavReads' });
-  const paintBar = () => put(bar, [...BAR.map((k) => { const [, ic, label, to] = PLACES.find((p) => p[0] === k); const n = k === 'unread' || k === 'feeds' ? countOf(k) : 0; return h('sav-bottom-nav-item', { icon: ic, label: t(label === 'nav_feeds' ? 'feeds' : label), href: to, value: k, current: k === place || null, badge: n ? n99(n) : null }); }), h('sav-bottom-nav-item', { icon: 'so-ellipsis', label: t('more'), value: 'more', current: !BAR.includes(place) || null })]);
+  // the pinned places in the bar (four at most: "More" is always there, with the tags), the others under "More"
+  let inBar = [], rest = [];
+  const splitBar = () => { const b = HOME ? HOME.bar('savreads', homeDefs()) : { defs: homeDefs(), max: 5 }; inBar = b.defs.slice(0, Math.min(4, b.max - 1)); rest = b.defs.slice(inBar.length); };
+  splitBar();
+  const paintBar = () => put(bar, [...inBar.map((d) => { const n = d.id === 'unread' || d.id === 'feeds' ? countOf(d.id) : 0; return h('sav-bottom-nav-item', { icon: d.icon, label: d.id === 'feeds' ? t('feeds') : d.label, href: d.href, value: d.id, current: d.id === place || null, badge: n ? n99(n) : null }); }), h('sav-bottom-nav-item', { icon: 'so-ellipsis', label: t('more'), value: 'more', current: !inBar.some((d) => d.id === place) || null })]);
   // the places not in the bar, and the tags: "More", the action sheet of SavOffice (as in every app)
   bar.addEventListener('sav-select', (e) => {
     if (e.detail.value !== 'more' || !window.SavOffice?.actionSheet) return;
     window.SavOffice.actionSheet({ title: t('more'), items: [
-      ...PLACES.filter(([k]) => !BAR.includes(k)).map(([k, ic, label, to]) => [ic, t(label), () => go(to), { current: k === place }]),
+      ...rest.map((d) => [d.icon, d.label, () => go(d.href), { current: d.id === place }]),
       S.counts.tags?.length ? '-' : null, ...(S.counts.tags || []).map((x) => ['tag', '#' + x.name, () => go('#/tag/' + encodeURIComponent(x.name)), { current: active === 'tag:' + x.name }])] });
     setTimeout(paintBar, 0);
   });
@@ -97,11 +102,19 @@ export function frame(root, active, ...content) {
   // the side follows the counts while the page stays
   const again = () => {
     if (!side.isConnected) { removeEventListener('rd-counts', again); return; }
-    for (const [k] of PLACES) { const mi = menu.querySelector(`sav-menu-item[value="${k}"]`); mi?.querySelector('sav-badge')?.remove(); const n = countOf(k); if (n) mi?.append(h('sav-badge', { slot: 'suffix', pill: true, size: 'sm', variant: k === 'feeds' ? 'primary' : 'neutral', appearance: k === 'feeds' ? 'soft' : null }, n99(n))); }
+    for (const [k] of PLACES) { const mi = menu.querySelector(`sav-menu-item[value="${k}"]`); mi?.querySelector(':scope > sav-badge')?.remove(); const b = badge(k); if (b) mi?.append(b); }
     put(side.querySelector('.side-more'), feedsList(active), tagsList(active));
     paintBar();
   };
   addEventListener('rd-counts', again);
+  // the places pinned, or their order, chosen again (here, in another tab, from the account): the side and the bar drawn again
+  const onHome = (e) => {
+    if (e.detail?.app !== 'savreads') return;
+    if (!side.isConnected) { removeEventListener('savoffice-home', onHome); return; }
+    menu.replaceChildren(...menuItems());
+    splitBar(); paintBar();
+  };
+  addEventListener('savoffice-home', onHome);
   return main;
 }
 

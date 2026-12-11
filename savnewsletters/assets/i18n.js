@@ -658,6 +658,9 @@ const EN = {
     links_none: 'No links yet: add a network or a custom link below.',
     links_add: 'Add a network: write its address',
     links_add_tpl: 'Add a network',
+    // right click (long press) menus
+    new_tab: 'Open in a new tab',
+    copy_address: 'Copy the address',
 };
 
 const IT = {
@@ -1298,6 +1301,8 @@ const IT = {
     links_none: 'Ancora nessun link: aggiungi un social o un link personalizzato qui sotto.',
     links_add: 'Aggiungi un social: scrivi il suo indirizzo',
     links_add_tpl: 'Aggiungi un social',
+    new_tab: 'Apri in una nuova scheda',
+    copy_address: 'Copia l’indirizzo',
 };
 
 const DICT = {en: EN, it: IT};

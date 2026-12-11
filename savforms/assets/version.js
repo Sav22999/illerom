@@ -1,7 +1,14 @@
 /** The version of SavForms (in the footer) and what changed in each one (the page #/changelog). Newest first. */
-export const VERSION = '1.1.10';
+export const VERSION = '1.1.11';
 
 export const CHANGES = [
+  {
+    v: '1.1.11', date: '2026-12-11', items: [
+      ['Side menu: the right click (or a long press) on a section opens it, pins it or moves it to «More sections», or opens the window that customises the home; on «More sections» it expands or collapses it', 'Menu laterale: il clic destro (o una pressione prolungata) su una sezione la apre, la fissa o la sposta in «Altre sezioni», oppure apre la finestra che personalizza la home; su «Altre sezioni» la espande o la comprime'],
+      ['Home: choose which sections are pinned in the side menu and in which order (Settings › Sections of the home); the others stay under «More sections». New section: Recent, the forms changed lately (not pinned at first)', 'Home: scegli quali sezioni sono fissate nel menu laterale e in che ordine (Impostazioni › Sezioni della home); le altre restano in «Altre sezioni». Nuova sezione: Recenti, i moduli modificati di recente (non fissata all’inizio)'],
+      ['Right click (a long press on phones and tablets) on a question of the editor, chosen or not: move up, move down, duplicate, delete, and the options of a choice question; on a choice to put in order, while answering: move up and move down. The same icon for the same action as in the other SavOffice apps: move up and down, download the answers (CSV), delete all the answers, delete the account', 'Clic destro (pressione prolungata su telefoni e tablet) su una domanda dell’editor, scelta o no: sposta su, sposta giù, duplica, elimina, e le opzioni di una domanda a scelta; su una scelta da mettere in ordine, mentre si risponde: sposta su e sposta giù. La stessa icona per la stessa azione delle altre app di SavOffice: sposta su e giù, scarica le risposte (CSV), elimina tutte le risposte, elimina l’account'],
+    ],
+  },
   {
     v: '1.1.10', date: '2026-12-11', items: [
       ['The top bar has the button that searches a command (⌘), next to the SavOffice apps: it opens the same search as ⌘J / Ctrl+J, with a mouse or a finger too. On phones it is in the menu of the long press', 'La barra in alto ha il pulsante che cerca un comando (⌘), accanto alle app di SavOffice: apre la stessa ricerca di ⌘J / Ctrl+J, anche con il mouse o con un dito. Sui telefoni è nel menu della pressione prolungata'],

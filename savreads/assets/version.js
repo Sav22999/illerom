@@ -1,7 +1,15 @@
 /** The version of SavReads (in the footer) and what changed in each one (the page #/changelog). Newest first. */
-export const VERSION = '1.1.9';
+export const VERSION = '1.1.10';
 
 export const CHANGES = [
+  {
+    v: '1.1.10', date: '2026-12-11', items: [
+      ['Side menu: the right click (or a long press) on a section opens it, pins it or moves it to «More sections», or opens the window that customises the home; on «More sections» it expands or collapses it', 'Menu laterale: il clic destro (o una pressione prolungata) su una sezione la apre, la fissa o la sposta in «Altre sezioni», oppure apre la finestra che personalizza la home; su «Altre sezioni» la espande o la comprime'],
+      ['Home: choose which sections are pinned in the side menu and in which order (Settings › Sections of the home); the others stay under «More sections»', 'Home: scegli quali sezioni sono fissate nel menu laterale e in che ordine (Impostazioni › Sezioni della home); le altre restano in «Altre sezioni»'],
+      ['Right click (a long press) does more: on an article of a feed, open it, open the original, save it, mark it read or unread, copy the link; on a feed, a folder or a tag in the side, open it and what its ⋮ does (rename, move, unfollow…); on words selected in the reader, highlight them or add a note; on a highlight, its note or remove it; on a highlight of “Highlights”, open the article there. An article of a list has “Open” first', 'Il clic destro (una pressione prolungata) fa di più: su un articolo di un feed, aprirlo, aprire l’originale, salvarlo, segnarlo come letto o non letto, copiare il link; su un feed, una cartella o un tag nel menu laterale, aprirlo e quello che fa il suo ⋮ (rinomina, sposta, non seguire più…); sulle parole selezionate nel lettore, evidenziarle o aggiungere una nota; su un’evidenziazione, la sua nota o toglierla; su un’evidenziazione di «Evidenziazioni», aprire l’articolo in quel punto. Un articolo di una lista ha «Apri» per primo'],
+      ['The same icon for the same thing in every SavOffice app: copy the link, move to a folder, sort, select, export, delete the account', 'La stessa icona per la stessa cosa in tutte le app di SavOffice: copia il link, sposta in una cartella, ordina, seleziona, esporta, elimina l’account'],
+    ],
+  },
   {
     v: '1.1.9', date: '2026-12-11', items: [
       ['The top bar has the button that searches a command (⌘), next to the SavOffice apps: it opens the same search as ⌘J / Ctrl+J, with a mouse or a finger too. On phones it is in the menu of the long press', 'La barra in alto ha il pulsante che cerca un comando (⌘), accanto alle app di SavOffice: apre la stessa ricerca di ⌘J / Ctrl+J, anche con il mouse o con un dito. Sui telefoni è nel menu della pressione prolungata'],

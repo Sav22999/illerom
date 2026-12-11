@@ -636,6 +636,7 @@ export function editorView(root, {group, nl, tpl, role, onBack, onChange}) {
             title: t('add_block'),
             onclick: () => insert(type)
         }, icon(type), h('span', t('block_' + type)));
+        item.soMenu = () => [['plus', t('add_block'), () => insert(type)]];
         item.addEventListener('dragstart', (ev) => {
             ev.dataTransfer.setData('text/x-on-new', type);
             E.drag = {type};
@@ -835,6 +836,13 @@ export function editorView(root, {group, nl, tpl, role, onBack, onChange}) {
                 selectBlock(b.id);
             }
         }, tools, blockBody(b));
+        // right click (long press) on a block: what the buttons of its bar do (inside a text, cut, copy and paste follow)
+        el.soMenu = () => {
+            const r = locate(b.id);
+            if (!r) return [];
+            return [['arrow-up', t('move_up'), () => move(b.id, r.i - 1), {disabled: r.i === 0}], ['arrow-down', t('move_down'), () => move(b.id, r.i + 2), {disabled: r.i >= r.list.length - 1}],
+                ['copy-plus', t('duplicate'), () => duplicate(b.id)], '-', ['trash', t('delete'), () => remove(b.id), {danger: true}]];
+        };
         const grip = tools.querySelector('.blk-grip');
         grip.addEventListener('pointerdown', () => {
             el.draggable = true;
@@ -977,7 +985,7 @@ export function editorView(root, {group, nl, tpl, role, onBack, onChange}) {
     function uploadButton(b, label = t('upload')) {
         const file = h('input', {type: 'file', accept: 'image/png,image/jpeg,image/gif,image/webp', hidden: true});
         const up = btn(label, {
-            icon: 'upload', size: 'sm', onclick: (ev) => { // «Insert media», the window shared by the apps of SavOffice
+            icon: 'file-up', size: 'sm', onclick: (ev) => { // «Insert media», the window shared by the apps of SavOffice
                 ev.stopPropagation();
                 mediaDialog({image: {onFiles: ([f]) => take(f)}});
             }
@@ -1439,7 +1447,7 @@ export function editorView(root, {group, nl, tpl, role, onBack, onChange}) {
                 if (url && /^(https?:\/\/|mailto:)/i.test(url.trim())) cmd('createLink', url.trim())(ev);
             }],
             bullets: ['list', t('bullets'), cmd('insertUnorderedList')], numbers: ['olist', t('numbers'), cmd('insertOrderedList')], clear: ['clear', t('clear_format'), cmd('removeFormat')],
-            undo: ['undo', t('undo'), cmd('undo')], redo: ['redo-2', t('redo'), cmd('redo')],
+            undo: ['undo-2', t('undo'), cmd('undo')], redo: ['redo-2', t('redo'), cmd('redo')],
         };
     }
     const RICH_DEF = ['bold', 'italic', 'underline', 'link', 'bullets', 'numbers', 'clear'];

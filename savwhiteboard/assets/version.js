@@ -1,7 +1,14 @@
 /** The version of SavWhiteboard (in the footer) and what changed in each one (the page #/changelog). Newest first. */
-export const VERSION = '1.3.6';
+export const VERSION = '1.3.7';
 
 export const CHANGES = [
+  {
+    v: '1.3.7', date: '2026-12-11', items: [
+      ['Side menu: the right click (or a long press) on a section opens it, pins it or moves it to «More sections», or opens the window that customises the home; on «More sections» it expands or collapses it', 'Menu laterale: il clic destro (o una pressione prolungata) su una sezione la apre, la fissa o la sposta in «Altre sezioni», oppure apre la finestra che personalizza la home; su «Altre sezioni» la espande o la comprime'],
+      ['Home: choose which sections are pinned in the side menu and in which order (Settings › Sections of the home); the others stay under «More sections». New section: Recent, the boards opened lately, yours and the ones shared with you (not pinned at first)', 'Home: scegli quali sezioni sono fissate nel menu laterale e in che ordine (Impostazioni › Sezioni della home); le altre restano in «Altre sezioni». Nuova sezione: Recenti, le lavagne aperte di recente, tue e condivise con te (non fissata all’inizio)'],
+      ['Menus: a board of the home has «Open» in its ⋮ menu (and in its right click); on the board the right click also has «Edit the text» for a text or a sticky note, «Select all», «Insert a picture» and the keys of each action, and on a read-only board it offers only what does not change it. The same icon for the same action in every app (open, download, delete forever, select all, keyboard shortcuts…)', 'Menu: una lavagna della home ha «Apri» nel suo menu ⋮ (e nel clic destro); sulla lavagna il clic destro ha anche «Modifica il testo» per un testo o un foglietto, «Seleziona tutto», «Inserisci un’immagine» e i tasti di ogni azione, e su una lavagna in sola lettura offre solo ciò che non la modifica. La stessa icona per la stessa azione in tutte le app (apri, scarica, elimina per sempre, seleziona tutto, scorciatoie da tastiera…)'],
+    ],
+  },
   {
     v: '1.3.6', date: '2026-12-11', items: [
       ['The top bar has the button that searches a command (⌘), next to the SavOffice apps: it opens the same search as ⌘J / Ctrl+J, with a mouse or a finger too. On phones it is in the menu of the long press', 'La barra in alto ha il pulsante che cerca un comando (⌘), accanto alle app di SavOffice: apre la stessa ricerca di ⌘J / Ctrl+J, anche con il mouse o con un dito. Sui telefoni è nel menu della pressione prolungata'],

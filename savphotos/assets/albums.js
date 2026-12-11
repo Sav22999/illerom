@@ -160,14 +160,17 @@ export function noscanDialog(album, done) {
   });
 }
 
-/** The menu of an album, the same on its card (⋮ and right click) and on its page. changed(album | null): after a change. */
-export const albumMenu = (album, changed) => [
+/** The menu of an album, the same on its card (⋮ and right click) and on its page. changed(album | null): after a change.
+ *  open: on its card, how to open it first. In the usual order: open, change, share, download, deleting last. */
+export const albumMenu = (album, changed, open = false) => [
   { head: album.name },
+  ...(open ? [['folder-open', t('open'), () => go('#/album/' + album.id)], ['app-window', t('new_tab'), () => window.open('#/album/' + album.id, '_blank', 'noopener')], '-'] : []),
   ['image-plus', t('add_photos'), () => go('#/pick/' + album.id)],
-  ['link', album.shared ? t('share_manage') : t('share'), () => shareAlbum(album, (a) => { album = a; changed?.(a); })],
-  album.count ? ['download', t('download_zip'), () => downloadAlbum(album)] : null,
   ['pencil', t('rename'), async () => { const a = await renameAlbum(album); if (a) { album = a; changed?.(a); } }],
   ['eye-off', t('ns_menu'), () => noscanDialog(album, (a) => { album = a; changed?.(a); })],
+  '-',
+  ['link', album.shared ? t('share_manage') : t('share'), () => shareAlbum(album, (a) => { album = a; changed?.(a); })],
+  album.count ? ['download', t('download_zip'), () => downloadAlbum(album)] : null,
   '-',
   ['trash-2', t('delete_album'), async () => { if (await deleteAlbum(album)) changed?.(null); }, { danger: true }],
 ];
@@ -208,10 +211,10 @@ export async function albumList(root) {
     return [{ head: t('n_albums_chosen', { n: list.length }) },
       one ? ['image-plus', t('add_photos'), () => go('#/pick/' + one.id)] : null,
       one ? ['pencil', t('rename'), async () => { const a = await renameAlbum(one); if (a) changed(one)(a); }] : null,
+      ['eye-off', t('ns_menu'), () => noscanChosen()], '-',
       ['link', one ? (one.shared ? t('share_manage') : t('share')) : t('share_albums_n', { n: list.length }), () => shareChosen()],
       list.some((a) => a.count) ? ['download', list.length > 1 ? t('download_albums_n', { n: list.length }) : t('download_zip'), () => downloadAlbums(list)] : null,
-      ['eye-off', t('ns_menu'), () => noscanChosen()],
-      '-', ['square-check', t('select_all'), () => { list0().forEach((a) => sel.add(a.id)); sync(); }],
+      ['square-check', t('select_all'), () => { list0().forEach((a) => sel.add(a.id)); sync(); }], '-',
       ['trash-2', t(one ? 'delete_album' : 'delete_albums'), () => deleteChosen(), { danger: true }], '-',
       ['x', t('clear_sel'), () => { sel.clear(); sync(); }]];
   };
@@ -255,7 +258,7 @@ export async function albumList(root) {
   // after a change from a menu: the card again, or without it
   const changed = (old) => (a) => { list = a ? list.map((x) => (x.id === old.id ? a : x)) : list.filter((x) => x.id !== old.id); if (!a) sel.delete(old.id); draw(); };
   function card(a, i) {
-    const more = drop(h('sav-button', { icon: 'more-vertical', label: t('more'), appearance: 'ghost', variant: 'neutral', square: true, size: 'sm' }), () => albumMenu(a, changed(a)), { placement: 'bottom-end', label: a.name });
+    const more = drop(h('sav-button', { icon: 'ellipsis-vertical', label: t('more'), appearance: 'ghost', variant: 'neutral', square: true, size: 'sm' }), () => albumMenu(a, changed(a), true), { placement: 'bottom-end', label: a.name });
     more.addEventListener('click', (e) => e.stopPropagation());
     const pick = h('sav-checkbox.pick', { 'aria-label': t('select_item', { name: a.name }) });
     pick.addEventListener('click', (e) => e.stopPropagation());
@@ -274,7 +277,7 @@ export async function albumList(root) {
       },
       onkeydown: (e) => { if (e.key === 'Enter' && e.target === e.currentTarget) go('#/album/' + a.id); },
       // on one of many albums chosen: what can be done with all of them; otherwise the menu of this album
-      oncontextmenu: (e) => { e.preventDefault(); const many = sel.has(a.id) && sel.size > 1; ctxAt(e.clientX, e.clientY, many ? chosenItems() : albumMenu(a, changed(a)), { label: many ? t('n_albums_chosen', { n: sel.size }) : a.name }); } },
+      oncontextmenu: (e) => { e.preventDefault(); const many = sel.has(a.id) && sel.size > 1; ctxAt(e.clientX, e.clientY, many ? chosenItems() : albumMenu(a, changed(a), true), { label: many ? t('n_albums_chosen', { n: sel.size }) : a.name }); } },
     // the cover: large in front, two more photos of the album peeking out from behind it (they open up on hover)
     pick, h('div.dthumb.albstage', { 'data-n': Math.min(3, (a.covers || []).length || (a.cover ? 1 : 0)) }, prints(a),
       a.count ? h('span.albchip', icon('images'), String(a.count - (a.videos || 0)), a.videos ? [icon('film'), String(a.videos)] : null) : null,
@@ -469,8 +472,8 @@ export async function publicAlbum(root, tok) {
   const open = (i) => openViewer({ items: grid.items, index: i, pub: tok, more: loadMore });
   // the right click on a photo of the shared album: open it, in a new tab, or download the original
   const menu = (i) => { const x = grid.items[i]; if (!x) return null; return [
-    ['maximize-2', t(x.video ? 'open_video' : 'open_photo'), () => open(i)],
-    ['external-link', t(x.video ? 'open_video_tab' : 'open_photo_tab'), () => window.open(pubFileUrl(tok, x.id, true), '_blank', 'noopener')],
+    ['folder-open', t(x.video ? 'open_video' : 'open_photo'), () => open(i)],
+    ['app-window', t(x.video ? 'open_video_tab' : 'open_photo_tab'), () => window.open(pubFileUrl(tok, x.id, true), '_blank', 'noopener')], '-',
     ['download', t('download'), () => { const l = h('a', { href: pubFileUrl(tok, x.id), download: x.name }); document.body.append(l); l.click(); l.remove(); }]]; };
   const grid = makeGrid({ thumb: (x) => thumbFor(x, tok), onOpen: open, menu });
   async function loadMore() {
@@ -482,7 +485,10 @@ export async function publicAlbum(root, tok) {
   const feed = h('sav-infinite-scroll', { 'end-label': t('all_shown'), 'loading-label': t('loading'), 'error-label': t('err_load'), 'retry-label': t('retry'), threshold: 900 }, grid.el);
   feed.addEventListener('sav-load', async () => { try { await loadMore(); feed.done(!!next); } catch { feed.fail(); } });
   grid.append(r.items);
-  put(root, h('div.home.pubp', top(), h('main.pubm', h('div.dhead', h('h1', r.album.name), h('small.dcount', t('pub_by', { name: r.album.owner }) + ' · ' + countText(r.album)), h('span.grow'), r.items.length ? btn(h('span.lbl', t('download_all')), { icon: 'download', size: 'sm', label: t('download_all'), onclick: () => downloadAlbum(r.album, tok) }) : null, r.album.canAdd ? addButton(tok, again) : null),
+  const addB = r.album.canAdd ? addButton(tok, again) : null;
+  // the right click on the empty space of the page: what its buttons do
+  pageMenu(() => [addB ? ['image-plus', t('pub_add'), () => addB.click()] : null, r.items.length ? ['download', t('download_all'), () => downloadAlbum(r.album, tok)] : null]);
+  put(root, h('div.home.pubp', top(), h('main.pubm', h('div.dhead', h('h1', r.album.name), h('small.dcount', t('pub_by', { name: r.album.owner }) + ' · ' + countText(r.album)), h('span.grow'), r.items.length ? btn(h('span.lbl', t('download_all')), { icon: 'download', size: 'sm', label: t('download_all'), onclick: () => downloadAlbum(r.album, tok) }) : null, addB),
     r.album.canAdd ? h('p.muted.small.pubaddt', t('pub_can_add')) : null, r.items.length ? feed : h('div.dempty', empty('album', t('album_empty'), r.album.canAdd ? t('pub_add_first') : ''))), credit()));
   // files dropped on the page are added too, when the owner allows it
   if (r.album.canAdd) {

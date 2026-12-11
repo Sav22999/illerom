@@ -117,7 +117,7 @@ export async function admin(root, tab) {
       const content = rep.gone ? h('p.muted.small', icon('link-2-off'), ' ', t('a_r_content_gone'))
         : rep.kind === 'share'
           ? rep.file.folder // a folder link: no single file, its page (while the link still works) shows what is inside
-            ? h('div.rfile', h('span', rep.file.name), badge('neutral', t('a_r_folder')), rep.file.token ? btn(t('a_r_open_link'), { size: 'sm', icon: 'external', appearance: 'outline', onclick: () => window.open('#/s/' + rep.file.token, '_blank', 'noopener') }) : null)
+            ? h('div.rfile', h('span', rep.file.name), badge('neutral', t('a_r_folder')), rep.file.token ? btn(t('a_r_open_link'), { size: 'sm', icon: 'external-link', appearance: 'outline', onclick: () => window.open('#/s/' + rep.file.token, '_blank', 'noopener') }) : null)
             : h('div.rfile', h('span', `${rep.file.name} · ${bytes(rep.file.size)}`), viewBtn(rep))
           : h('div.stack', (rep.temp.items || []).map((it) => h('div.rfile', h('span', `${it.name} · ${bytes(it.size)}`), it.folder ? badge('neutral', t('a_r_folder')) : viewBtn(rep, it.id))));
       return h('sav-card.rcard', { appearance: 'outlined' }, h('div.stack',

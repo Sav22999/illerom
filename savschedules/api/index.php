@@ -4,7 +4,8 @@
  *
  * Accounts:     auth.config, auth.me, auth.register, auth.login (and the routes of ../identity/identity.php), auth.resend, auth.verify, auth.logout,
  *               auth.password, auth.forgot, auth.reset, auth.prefs, auth.profile, auth.export, auth.delete
- * Suite:        suite.order, suite.order.set (the order of the apps of SavOffice, the same for the whole account: ../identity/suite.php)
+ * Suite:        suite.order, suite.order.set (the order of the apps of SavOffice, the same for the whole account: ../identity/suite.php),
+ *               suite.home, suite.home.set (the sections of the home of each app, chosen by the account)
  * Owner:        sch.list, sch.create, sch.get, sch.save, sch.status, sch.final, sch.assign, sch.star, sch.seen, sch.duplicate, sch.trash, sch.restore, sch.delete, sch.empty_trash,
  *               resp.delete
  * Answering:    pub.get, pub.answer, pub.withdraw  (no account needed, unless the owner asks for one)
@@ -193,6 +194,19 @@ switch ($r) {
         $u = require_user(true);
         require_csrf($u);
         send_json(['ok' => true, 'order' => suite_order_set($u['id'], body()['order'] ?? [])]);
+
+    // the sections of the home of each app of SavOffice chosen by the account (SavOffice.home in ../../assets/savoffice/savoffice.js)
+    case 'suite.home':
+        only('GET');
+        $u = current_user();
+        if (!$u || $u['status'] !== 'active') send_json(['ok' => true, 'layout' => null]);
+        send_json(['ok' => true, 'layout' => (object)suite_home_get($u['id']), 'csrf' => $u['csrf_token']]);
+
+    case 'suite.home.set':
+        only('POST');
+        $u = require_user(true);
+        require_csrf($u);
+        send_json(['ok' => true, 'layout' => (object)suite_home_set($u['id'], (string)(body()['app'] ?? ''), body()['home'] ?? null)]);
 
     case 'auth.register':
         only('POST');

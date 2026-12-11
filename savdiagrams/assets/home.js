@@ -104,13 +104,35 @@ export function newDiagram(start) {
   grid.addEventListener('dblclick', () => d.primary?.click());
 }
 
+/** The sections of the home, in their own order (v: the address, #/<v>; short: the name in the bar at the bottom); Recent is
+ *  not pinned at first (SavOffice.home). */
+export const sections = () => [['all', '', 'my_diagrams', 'layout-grid', 'nav_diagrams'], ['recent', 'recent', 'recent', 'clock'], ['starred', 'starred', 'starred', 'star'], ['templates', 'templates', 'nav_templates', 'shapes'], ['trash', 'trash', 'trash', 'trash']]
+  .map(([id, v, k, icon, s]) => ({ id, v, icon, label: t(k), short: s ? t(s) : null, keep: id === 'all' || null, off: id === 'recent' || null }));
+
 /**
- * On phones and tablets, the bar at the bottom (as in SavTasks): the diagrams, the starred ones, the templates, the trash, the settings.
- * Never in the editor, which needs the whole screen.
+ * On phones and tablets, the bar at the bottom (as in SavTasks): the sections of the home pinned in Settings (SavOffice.home),
+ * the others and the settings under "More" (SavOffice.bottomNav). current: the id of a section, or 'settings'.
+ * Never in the editor, which needs the whole screen. It draws itself again when the sections pinned are chosen again.
  */
 export function bottomNav(current) {
-  const it = (v, ic, label) => h('sav-bottom-nav-item', { icon: ic, label, href: '#/' + v, value: v || 'all', current: current === v || null });
-  return h('sav-bottom-nav.hbottom', { label: t('my_diagrams'), fixed: true }, it('', 'layout-grid', t('nav_diagrams')), it('starred', 'star', t('starred')), it('templates', 'shapes', t('nav_templates')), it('trash', 'trash', t('trash')), it('settings', 'settings', t('settings')));
+  const HOME = window.SavOffice?.home, defs = sections();
+  if (!window.SavOffice?.bottomNav) { // without SavOffice: every section and the settings, as before
+    const it = (v, ic, label, val) => h('sav-bottom-nav-item', { icon: ic, label, href: '#/' + v, value: val, current: current === val || null });
+    return h('sav-bottom-nav.hbottom', { label: t('my_diagrams'), fixed: true }, defs.map((d) => it(d.v, d.icon, d.short || d.label, d.id)), it('settings', 'settings', t('settings'), 'settings'));
+  }
+  const b = HOME ? HOME.bar('savdiagrams', defs) : { defs, max: 5 };
+  const nav = window.SavOffice.bottomNav({ label: t('my_diagrams'), current, max: b.max,
+    items: b.defs.map((d) => ({ value: d.id, icon: d.icon, label: d.short || d.label, href: '#/' + d.v })),
+    more: [['settings', t('settings'), () => go('#/settings')]] });
+  nav.classList.add('hbottom'); // app.css: on phones and tablets it takes the place of the side menu
+  const again = (e) => {
+    if (e.detail?.app !== 'savdiagrams') return;
+    if (!nav.isConnected) return removeEventListener('savoffice-home', again);
+    removeEventListener('savoffice-home', again);
+    nav.replaceWith(bottomNav(current));
+  };
+  addEventListener('savoffice-home', again);
+  return nav;
 }
 
 /** All the templates, as a page of their own (the bottom bar leads here). */
@@ -121,9 +143,9 @@ function templatesView(pickFile) {
       tile(t('from_board'), () => fromBoardScreen().catch(fail), { class: 'tpl' }, h('div.paper.tplp.wbp', h('img', { src: '../savwhiteboard/icons/favicon.svg', alt: '', width: 40, height: 40 })), h('span.tname', t('from_board'))))];
 }
 
-/** view: '' (every diagram) | 'starred' | 'templates' | 'trash'. */
+/** view: '' (every diagram) | 'recent' | 'starred' | 'templates' | 'trash'. Returns what to do when it is left. */
 export function homeScreen(root, view = '') {
-  const p = prefs(), trash = view === 'trash', tpls = view === 'templates', starred = view === 'starred';
+  const p = prefs(), trash = view === 'trash', tpls = view === 'templates', starred = view === 'starred', recent = view === 'recent';
   let q = '', sort = p.sort || 'updated', asList = !!p.list;
   const list = h('div');
   const search = h('sav-input', { type: 'search', placeholder: t('search_diagrams'), clearable: true, pill: true, 'aria-label': t('search_diagrams') }, icon('search', { slot: 'prefix' }));
@@ -145,11 +167,12 @@ export function homeScreen(root, view = '') {
   const card = (b) => {
     const menu = drop(h('sav-button', { icon: 'ellipsis-vertical', label: t('more'), appearance: 'ghost', variant: 'neutral', size: 'sm', square: true }), trash ? [
       ['rotate-ccw', t('restore'), async () => { await api('dg.restore', { ids: [b.id] }); b.trashed = null; toast(t('restored'), 'success'); draw(); }],
-      ['trash', t('delete_forever'), async () => { if (!(await confirm(t('delete_forever'), t('delete_forever_t'), t('delete_forever')))) return; await api('dg.delete', { ids: [b.id] }); S.diagrams = S.diagrams.filter((x) => x !== b); draw(); }, { danger: true }],
+      ['trash-2', t('delete_forever'), async () => { if (!(await confirm(t('delete_forever'), t('delete_forever_t'), t('delete_forever')))) return; await api('dg.delete', { ids: [b.id] }); S.diagrams = S.diagrams.filter((x) => x !== b); draw(); }, { danger: true }],
     ] : [
+      ['folder-open', t('open'), () => go('#/d/' + b.id)],
       ['pencil', t('rename'), async () => { const v = await ask(t('rename'), t('title_l'), b.title); if (!v || v === b.title) return; await api('dg.save', { id: b.id, base: b.version, title: v, lang: getLang() }).then((r) => { b.version = r.version; b.title = v; draw(); }); }],
       ['copy-plus', t('duplicate'), async () => { const r = await api('dg.duplicate', { id: b.id, lang: getLang() }); S.diagrams.unshift(r.diagram); draw(); }],
-      ['file-down', t('save_savdia'), async () => { const r = await api('dg.get', undefined, { id: b.id, quiet: 1 }); await saveSavdia({ title: r.diagram.title, settings: r.diagram.settings, items: r.diagram.list }); }],
+      ['download', t('save_savdia'), async () => { const r = await api('dg.get', undefined, { id: b.id, quiet: 1 }); await saveSavdia({ title: r.diagram.title, settings: r.diagram.settings, items: r.diagram.list }); }],
       '-', ['trash', t('to_trash'), async () => { await api('dg.trash', { ids: [b.id] }); b.trashed = new Date().toISOString(); toast(t('trashed'), 'neutral', { duration: 5000 }); draw(); }, { danger: true }],
     ], { placement: 'bottom-end', label: b.title });
     const info = b.items === 0 ? t('items_0') : b.items === 1 ? t('items_1') : t('items_n', { n: b.items });
@@ -159,33 +182,45 @@ export function homeScreen(root, view = '') {
   };
 
   function draw() {
-    count(starIt, S.diagrams.filter((b) => b.starred && !b.trashed).length);
+    const starIt = menu.querySelector('sav-menu-item[value="starred"]');
+    if (starIt) count(starIt, S.diagrams.filter((b) => b.starred && !b.trashed).length);
     if (tpls) return void put(list, templatesView(pickFile));
     let ds = S.diagrams.filter((b) => !!b.trashed === trash && (!starred || b.starred) && (!q || b.title.toLowerCase().includes(q)));
-    ds = ds.sort(sort === 'title' ? (a, b) => a.title.localeCompare(b.title, getLang()) : sort === 'opened' ? (a, b) => String(b.opened || '').localeCompare(String(a.opened || '')) : (a, b) => String(b.updated).localeCompare(String(a.updated)));
-    const head = h('div.hhead', h('h1', trash ? t('trash') : q ? t('results_for', { q }) : starred ? t('starred') : t('my_diagrams')), h('span.spacer'),
-      trash ? (ds.length ? btn(t('empty_trash'), { icon: 'trash', size: 'sm', variant: 'danger', appearance: 'soft', onclick: async () => { if (!(await confirm(t('empty_trash'), t('empty_trash_t'), t('delete_forever')))) return; await api('dg.empty_trash', {}); S.diagrams = S.diagrams.filter((b) => !b.trashed); draw(); } }) : null)
-        : [drop(h('sav-button', { caret: true, appearance: 'ghost', variant: 'neutral', size: 'sm' }, t('sort_' + sort)), ['updated', 'opened', 'title'].map((k) => ['', t('sort_' + k), () => { sort = k; setPrefs({ sort }).catch(() => {}); draw(); }, { check: sort === k }]), { placement: 'bottom-end' }),
+    // Recent: the latest opened first (or changed, when never opened), up to 50; no sort of its own
+    if (recent) ds = ds.sort((a, b) => String(b.opened || b.updated || '').localeCompare(String(a.opened || a.updated || ''))).slice(0, 50);
+    else ds = ds.sort(sort === 'title' ? (a, b) => a.title.localeCompare(b.title, getLang()) : sort === 'opened' ? (a, b) => String(b.opened || '').localeCompare(String(a.opened || '')) : (a, b) => String(b.updated).localeCompare(String(a.updated)));
+    const head = h('div.hhead', h('h1', trash ? t('trash') : q ? t('results_for', { q }) : starred ? t('starred') : recent ? t('recent') : t('my_diagrams')), h('span.spacer'),
+      trash ? (ds.length ? btn(t('empty_trash'), { icon: 'trash-2', size: 'sm', variant: 'danger', appearance: 'soft', onclick: async () => { if (!(await confirm(t('empty_trash'), t('empty_trash_t'), t('delete_forever')))) return; await api('dg.empty_trash', {}); S.diagrams = S.diagrams.filter((b) => !b.trashed); draw(); } }) : null)
+        : [recent ? null : drop(h('sav-button', { caret: true, appearance: 'ghost', variant: 'neutral', size: 'sm' }, t('sort_' + sort)), ['updated', 'opened', 'title'].map((k) => ['', t('sort_' + k), () => { sort = k; setPrefs({ sort }).catch(() => {}); draw(); }, { check: sort === k }]), { placement: 'bottom-end' }),
           iconBtn(asList ? 'layout-grid' : 'list', t(asList ? 'as_grid' : 'as_list'), () => { asList = !asList; setPrefs({ list: asList }).catch(() => {}); draw(); }),
           btn(t('open_file'), { size: 'sm', icon: 'file-up', appearance: 'outline', variant: 'neutral', onclick: pickFile, title: t('open_file_t') })]);
     commands([t('new_l'), [['plus', t('new_diagram'), () => newDiagram()], ...TEMPLATES.map(([k, ic]) => [ic, t('t_' + k), () => fromTpl(k).catch(fail)]), ['whiteboard', t('from_board'), () => fromBoardScreen().catch(fail)], ['file-up', t('open_file'), () => pickFile()]]],
-      [t('home'), [['layout-grid', t('my_diagrams'), '#/'], ['star', t('starred'), '#/starred'], ['trash', t('trash'), '#/trash']]],
+      [t('home'), sections().map((d) => [d.icon, d.label, '#/' + d.v])],
       [t('recent'), S.diagrams.filter((b) => !b.trashed).slice(0, 80).map((b) => ['workflow', b.title, '#/d/' + b.id])]);
-    put(list, head, trash || starred || q ? null : starts, !trash && !starred && !q && ds.length ? h('h2', t('recent')) : null, trash ? h('p.muted.tnote', t('trash_t', { n: S.trashDays })) : null,
+    put(list, head, trash || starred || recent || q ? null : starts, !trash && !starred && !recent && !q && ds.length ? h('h2', t('recent')) : null, trash ? h('p.muted.tnote', t('trash_t', { n: S.trashDays })) : null,
       ds.length ? h('div.' + (asList ? 'rows' : 'grid'), ds.map(card))
-        : trash ? empty('trash', t('trash_empty'), '') : q ? empty('search', t('nothing_found'), '') : starred ? empty('star', t('empty_starred'), t('empty_starred_t')) : empty('workflow', t('none_yet'), t('none_yet_t')));
+        : trash ? empty('trash', t('trash_empty'), '') : q ? empty('search', t('nothing_found'), '') : starred ? empty('star', t('empty_starred'), t('empty_starred_t')) : recent ? empty('clock', t('empty_recent'), t('empty_recent_t')) : empty('workflow', t('none_yet'), t('none_yet_t')));
   }
 
-  const it = (v, ic, label) => { const x = item(v, ic, label); x.toggleAttribute('current', v === (view || 'all')); return x; };
+  // the sections of the home: which are pinned and in which order is chosen in Settings (SavOffice.home,
+  // ../../assets/savoffice/savoffice.js); the others are under «More sections». Recent is not pinned at first.
+  const HOME = window.SavOffice?.home, defs = sections(), place = view || 'all';
+  const it = (v, ic, label) => { const x = item(v, ic, label); x.toggleAttribute('current', v === place); return x; };
   // how many are starred, beside "Starred" (as in SavDocuments)
   const count = (x, n) => { x.querySelector('sav-badge')?.remove(); if (n) x.append(h('sav-badge', { slot: 'suffix', appearance: 'soft', variant: 'neutral', pill: true }, String(n))); };
-  const starIt = it('starred', 'star', t('starred'));
-  const menu = h('sav-menu', { label: t('my_diagrams'), selectable: true }, it('all', 'layout-grid', t('my_diagrams')), starIt, it('templates', 'shapes', t('nav_templates')), it('trash', 'trash', t('trash')));
-  menu.addEventListener('sav-select', (e) => go(e.detail.value === 'all' ? '#/' : '#/' + e.detail.value));
+  const make = (d) => it(d.id, d.icon, d.label);
+  const menuItems = () => (HOME ? HOME.menu('savdiagrams', defs, make, place) : defs.map(make));
+  const menu = h('sav-menu', { label: t('my_diagrams'), selectable: true }, menuItems());
+  menu.addEventListener('sav-select', (e) => { const d = defs.find((x) => x.id === e.detail.value); if (d) go('#/' + d.v); });
   const nav = h('nav.hside', { 'aria-label': t('my_diagrams') }, primary(t('new_l'), { icon: 'plus', size: 'lg', block: true, class: 'newbtn', onclick: () => newDiagram() }), menu);
   put(root, h('div.home', h('header.htop', brand(), h('div.hsearch', search), h('div.spacer'), userMenu()),
-    h('div.hbody', nav, h('main.hmain', list)), credit(), bottomNav(view)));
-  document.title = (trash ? t('trash') + ' – ' : tpls ? t('nav_templates') + ' – ' : starred ? t('starred') + ' – ' : '') + 'SavDiagrams';
+    h('div.hbody', nav, h('main.hmain', list)), credit(), bottomNav(place)));
+  document.title = (trash ? t('trash') + ' – ' : tpls ? t('nav_templates') + ' – ' : starred ? t('starred') + ' – ' : recent ? t('recent') + ' – ' : '') + 'SavDiagrams';
+  // the sections pinned, or their order, chosen again (here, in another tab, from the account): the side menu drawn again
+  // (the bar at the bottom draws itself again: bottomNav)
+  const onHome = (e) => { if (e.detail?.app === 'savdiagrams' && list.isConnected) { menu.replaceChildren(...menuItems()); draw(); } };
+  addEventListener('savoffice-home', onHome);
   draw();
   void mobile;
+  return () => removeEventListener('savoffice-home', onHome);
 }

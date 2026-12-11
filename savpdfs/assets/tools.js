@@ -24,7 +24,7 @@ import { scanDocument } from '../../assets/savoffice/scan.js';
 export const TOOLS = [
   ['merge', 'combine', 'tl_merge', 'tl_merge_t'], ['compress', 'shrink', 'tl_compress', 'tl_compress_t'], ['split', 'scissors', 'tl_split', 'tl_split_t'],
   ['todocs', 'file-text', 'tl_todocs', 'tl_todocs_t', 'savdocuments'], ['scan', 'scan-line', 'tl_scan', 'tl_scan_t'], ['images', 'images', 'tl_images', 'tl_images_t'], ['toimages', 'file-image', 'tl_toimages', 'tl_toimages_t'],
-  ['organize', 'gallery-vertical-end', 'tl_organize', 'tl_organize_t'], ['edit', 'square-pen', 'tl_edit', 'tl_edit_t'], ['sign', 'signature', 'tl_sign', 'tl_sign_t'],
+  ['organize', 'gallery-vertical-end', 'tl_organize', 'tl_organize_t'], ['edit', 'pencil', 'tl_edit', 'tl_edit_t'], ['sign', 'signature', 'tl_sign', 'tl_sign_t'],
   ['rotate', 'rotate-cw', 'tl_rotate', 'tl_rotate_t'], ['remove', 'file-minus', 'tl_remove', 'tl_remove_t'], ['extract', 'file-output', 'tl_extract', 'tl_extract_t'],
   ['numbers', 'list-ordered', 'tl_numbers', 'tl_numbers_t'], ['watermark', 'stamp', 'tl_watermark', 'tl_watermark_t'], ['crop', 'crop', 'tl_crop', 'tl_crop_t'],
   ['resize', 'scaling', 'tl_resize', 'tl_resize_t'], ['nup', 'layout-grid', 'tl_nup', 'tl_nup_t'], ['flatten', 'layers', 'tl_flatten', 'tl_flatten_t'],

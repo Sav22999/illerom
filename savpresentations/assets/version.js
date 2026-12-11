@@ -1,7 +1,14 @@
 /** The version of SavPresentations (in the footer) and what changed in each one (the page ?p=changelog). Newest first. */
-export const VERSION = '1.2.13';
+export const VERSION = '1.2.14';
 
 export const CHANGES = [
+  {
+    v: '1.2.14', date: '2026-12-11', items: [
+      ['Side menu: the right click (or a long press) on a section opens it, pins it or moves it to «More sections», or opens the window that customises the home; on «More sections» it expands or collapses it', 'Menu laterale: il clic destro (o una pressione prolungata) su una sezione la apre, la fissa o la sposta in «Altre sezioni», oppure apre la finestra che personalizza la home; su «Altre sezioni» la espande o la comprime'],
+      ['Home: choose which sections are pinned in the side menu and in which order (Settings › Sections of the home); the others stay under «More sections». New section: Recent, the presentations opened lately (not pinned at first)', 'Home: scegli quali sezioni sono fissate nel menu laterale e in che ordine (Impostazioni › Sezioni della home); le altre restano in «Altre sezioni». Nuova sezione: Recenti, le presentazioni aperte di recente (non fissata all’inizio)'],
+      ['Menus: a presentation’s ⋮ menu and right click have Star / Unstar, Copy link and Report, in the order of SavDocuments; a comment or a note has its own right click (resolve, edit, delete); in the right click of a page, Move up and Move down are off on the first and the last page. The same icon for the same action everywhere (open, make a copy, move, restore, delete forever, find and replace, comments, copy and paste the style)', 'Menu: il menu ⋮ e il clic destro di una presentazione hanno Aggiungi ai preferiti / Togli dai preferiti, Copia link e Segnala, nell’ordine di SavDocuments; un commento o una nota ha un suo clic destro (risolvi, modifica, elimina); nel clic destro di una pagina, Sposta su e Sposta giù sono disattivati sulla prima e sull’ultima pagina. La stessa icona per la stessa azione ovunque (apri, crea una copia, sposta, ripristina, elimina per sempre, trova e sostituisci, commenti, copia e incolla lo stile)'],
+    ],
+  },
   {
     v: '1.2.13', date: '2026-12-11', items: [
       ['The list of presentations and every other page have the button that searches a command (⌘) next to the SavOffice apps, as the editor already had in its title bar', 'L’elenco delle presentazioni e tutte le altre pagine hanno il pulsante che cerca un comando (⌘) accanto alle app di SavOffice, come l’editor aveva già nella barra del titolo'],

@@ -84,9 +84,13 @@ export function newNotebook(paperPick) {
     } }] });
 }
 
-/** view: '' (every notebook) | 'starred' | 'trash' | 'tag' with tag, the name of the tag. */
+/** The sections of the home, in their own order (v: the address, #/<v>); Recent is not pinned at first (SavOffice.home). The tags stay as they are. */
+export const sections = () => [['all', '', 'my_notebooks', 'notebook'], ['recent', 'recent', 'recent', 'clock'], ['starred', 'starred', 'starred', 'star'], ['trash', 'trash', 'trash', 'trash']]
+  .map(([id, v, k, icon]) => ({ id, v, icon, label: t(k), keep: id === 'all' || null, off: id === 'recent' || null }));
+
+/** view: '' (every notebook) | 'recent' | 'starred' | 'trash' | 'tag' with tag, the name of the tag. Returns what to do when it is left. */
 export function homeScreen(root, view = '', tag = '') {
-  const p = prefs(), trash = view === 'trash', starred = view === 'starred', byTag = view === 'tag' ? tag.toLowerCase() : '';
+  const p = prefs(), trash = view === 'trash', starred = view === 'starred', recent = view === 'recent', byTag = view === 'tag' ? tag.toLowerCase() : '';
   // undo in the home only (the notebook has its own): «Undo» in the message, «Recent actions», ⌘/Ctrl+Z while the list is on screen
   undoSetup({ toast, fail });
   if (!window.__soUndoKeys) { window.__soUndoKeys = true; undoKeys(() => !!document.querySelector('.home .hhead')); }
@@ -112,18 +116,20 @@ export function homeScreen(root, view = '', tag = '') {
   const card = (b) => {
     const menu = drop(h('sav-button', { icon: 'ellipsis-vertical', label: t('more'), appearance: 'ghost', variant: 'neutral', size: 'sm', square: true }), trash ? [
       ['rotate-ccw', t('restore'), async () => { await api('nb.restore', { ids: [b.id] }); b.trashed = null; did(t('h_restored', { name: b.title }), () => toTrash(b.id), { icon: 'rotate-ccw' }); draw(); }],
-      ['trash', t('delete_forever'), async () => { if (!(await confirm(t('delete_forever'), t('delete_forever_t'), t('delete_forever')))) return; await api('nb.delete', { ids: [b.id] }); S.notebooks = S.notebooks.filter((x) => x !== b); did(t('h_deleted', { name: b.title }), null, { variant: 'neutral', icon: 'trash' }); draw(); }, { danger: true }],
+      ['trash-2', t('delete_forever'), async () => { if (!(await confirm(t('delete_forever'), t('delete_forever_t'), t('delete_forever')))) return; await api('nb.delete', { ids: [b.id] }); S.notebooks = S.notebooks.filter((x) => x !== b); did(t('h_deleted', { name: b.title }), null, { variant: 'neutral', icon: 'trash-2' }); draw(); }, { danger: true }],
     ] : [
+      ['folder-open', t('open'), () => go('#/n/' + b.id)],
       ['pencil', t('rename'), async () => { const v = await ask(t('rename'), t('title_l'), b.title); if (!v || v === b.title) return; const was = b.title; const r = await api('nb.save', { id: b.id, base: b.version, title: v, lang: getLang() }); b.version = r.version; b.title = v; draw();
         did(t('h_renamed', { from: was, name: v }), async () => { const x = byId(b.id) || b; const r2 = await api('nb.save', { id: b.id, base: x.version, title: was, lang: getLang() }); x.version = r2.version; x.title = was; repaint(); }, { icon: 'pencil' }); }],
       ['tag', t('tags'), () => { const was = [...(b.tags || [])]; tagsDialog([b], (tags) => { draw(); if (String(tags) !== String(was)) did(t('h_tags', { name: b.title }), async () => { const r = await api('nb.tags', { ids: [b.id], tags: was }); const x = byId(b.id); if (x) x.tags = r.tags; repaint(); }, { icon: 'tag' }); }); }],
       ['copy-plus', t('duplicate'), async () => { const r = await api('nb.duplicate', { id: b.id, lang: getLang() }); S.notebooks.unshift(r.notebook); did(t('h_copied', { name: r.notebook.title }), () => toTrash(r.notebook.id), { icon: 'copy-plus' }); draw(); }],
-      ['file-down', t('save_savnot'), async () => { const r = await api('nb.get', undefined, { id: b.id, quiet: 1 }); await saveSavnot({ title: r.notebook.title, settings: r.notebook.settings, sheets: r.notebook.list, tags: r.notebook.tags }); }],
+      ['download', t('save_savnot'), async () => { const r = await api('nb.get', undefined, { id: b.id, quiet: 1 }); await saveSavnot({ title: r.notebook.title, settings: r.notebook.settings, sheets: r.notebook.list, tags: r.notebook.tags }); }],
       '-', ['trash', t('to_trash'), async () => { await toTrash(b.id, false); did(t('h_trashed', { name: b.title }), async () => { await api('nb.restore', { ids: [b.id] }); const x = byId(b.id); if (x) x.trashed = null; repaint(); }, { variant: 'neutral', icon: 'trash' }); draw(); }, { danger: true }],
     ], { placement: 'bottom-end', label: b.title });
     const info = (b.sheets === 1 ? t('sheets_1') : t('sheets_n', { n: b.sheets })) + ' · ' + t('changed_w', { w: when(b.updated) });
     const tags = trash ? null : (b.tags || []).map((x) => h('a.nbtag', { href: tagHref(x), onclick: (e) => e.stopPropagation() }, '#' + x));
-    return h('div.nbcard' + (trash ? '.away' : ''), { tabindex: trash ? null : '0', role: trash ? null : 'link', 'aria-label': b.title, onclick: (e) => { if (!trash && !e.composedPath().some((x) => x.localName === 'sav-dropdown')) go('#/n/' + b.id); }, onkeydown: (e) => { if (!trash && e.key === 'Enter' && e.target === e.currentTarget) go('#/n/' + b.id); } },
+    // data-id: the right click (a long press) finds the ⋮ of this card (SavOffice.context: a card, a row, [data-id]…)
+    return h('div.nbcard' + (trash ? '.away' : ''), { 'data-id': b.id, tabindex: trash ? null : '0', role: trash ? null : 'link', 'aria-label': b.title, onclick: (e) => { if (!trash && !e.composedPath().some((x) => x.localName === 'sav-dropdown')) go('#/n/' + b.id); }, onkeydown: (e) => { if (!trash && e.key === 'Enter' && e.target === e.currentTarget) go('#/n/' + b.id); } },
       h('div.cwrap', cover(b)), h('div.cinfo', h('div', h('b', b.title), h('small', info), tags?.length ? h('span.nbtags', tags) : null), trash ? null : star(b), menu));
   };
 
@@ -132,12 +138,14 @@ export function homeScreen(root, view = '', tag = '') {
     const tq = q.startsWith('#') ? q.slice(1) : '';
     const hit = (b) => !q || (tq ? (b.tags || []).some((x) => x.toLowerCase().includes(tq)) : b.title.toLowerCase().includes(q) || (b.tags || []).some((x) => x.toLowerCase().includes(q)));
     let nbs = S.notebooks.filter((b) => !!b.trashed === trash && (!starred || b.starred) && (!byTag || (b.tags || []).some((x) => x.toLowerCase() === byTag)) && hit(b));
-    nbs = nbs.sort(sort === 'title' ? (a, b) => a.title.localeCompare(b.title, getLang()) : sort === 'opened' ? (a, b) => String(b.opened || '').localeCompare(String(a.opened || '')) : (a, b) => String(b.updated).localeCompare(String(a.updated)));
+    // Recent: the latest opened first (or changed, when never opened), up to 50; no sort of its own
+    if (recent) nbs = nbs.sort((a, b) => String(b.opened || b.updated || '').localeCompare(String(a.opened || a.updated || ''))).slice(0, 50);
+    else nbs = nbs.sort(sort === 'title' ? (a, b) => a.title.localeCompare(b.title, getLang()) : sort === 'opened' ? (a, b) => String(b.opened || '').localeCompare(String(a.opened || '')) : (a, b) => String(b.updated).localeCompare(String(a.updated)));
     // «Recent actions» (as in SavDrive), in the trash too: what was restored or deleted there
     const historyB = iconBtn(HISTORY_ICON, undoText('history'), () => historyDialog());
-    const head = h('div.hhead', h('h1', trash ? t('trash') : q ? t('results_for', { q }) : byTag ? '#' + tag : starred ? t('starred') : t('my_notebooks')), h('span.spacer'),
-      trash ? [historyB, nbs.length ? btn(t('empty_trash'), { icon: 'trash', size: 'sm', variant: 'danger', appearance: 'soft', onclick: async () => { if (!(await confirm(t('empty_trash'), t('empty_trash_t'), t('delete_forever')))) return; await api('nb.empty_trash', {}); S.notebooks = S.notebooks.filter((b) => !b.trashed); did(t('h_emptied'), null, { variant: 'neutral', icon: 'trash' }); draw(); } }) : null]
-        : [drop(h('sav-button', { caret: true, appearance: 'ghost', variant: 'neutral', size: 'sm' }, t('sort_' + sort)), ['updated', 'opened', 'title'].map((k) => ['', t('sort_' + k), () => { sort = k; setPrefs({ sort }).catch(() => {}); draw(); }, { check: sort === k }]), { placement: 'bottom-end' }),
+    const head = h('div.hhead', h('h1', trash ? t('trash') : q ? t('results_for', { q }) : byTag ? '#' + tag : starred ? t('starred') : recent ? t('recent') : t('my_notebooks')), h('span.spacer'),
+      trash ? [historyB, nbs.length ? btn(t('empty_trash'), { icon: 'trash-2', size: 'sm', variant: 'danger', appearance: 'soft', onclick: async () => { if (!(await confirm(t('empty_trash'), t('empty_trash_t'), t('delete_forever')))) return; await api('nb.empty_trash', {}); S.notebooks = S.notebooks.filter((b) => !b.trashed); did(t('h_emptied'), null, { variant: 'neutral', icon: 'trash-2' }); draw(); } }) : null]
+        : [recent ? null : drop(h('sav-button', { caret: true, appearance: 'ghost', variant: 'neutral', size: 'sm' }, t('sort_' + sort)), ['updated', 'opened', 'title'].map((k) => ['', t('sort_' + k), () => { sort = k; setPrefs({ sort }).catch(() => {}); draw(); }, { check: sort === k }]), { placement: 'bottom-end' }),
           iconBtn(asList ? 'layout-grid' : 'list', t(asList ? 'as_grid' : 'as_list'), () => { asList = !asList; setPrefs({ list: asList }).catch(() => {}); draw(); }),
           historyB,
           byTag ? drop(h('sav-button', { icon: 'ellipsis-vertical', label: t('more'), appearance: 'ghost', variant: 'neutral', size: 'sm', square: true }), [
@@ -153,20 +161,21 @@ export function homeScreen(root, view = '', tag = '') {
                 if (location.hash === tagHref(v)) go(tagHref(tag)); else repaint();
               }, { icon: 'tag' });
               go(tagHref(v)); }],
-            ['trash', t('delete_tag'), async () => { if (!(await confirm(t('delete_tag'), t('delete_tag_t'), t('delete')))) return; await api('nb.tags.delete', { from: tag }); renameTag(tag, ''); did(t('h_tag_deleted', { name: tag }), null, { variant: 'neutral', icon: 'trash' }); go('#/'); }, { danger: true }],
+            ['trash-2', t('delete_tag'), async () => { if (!(await confirm(t('delete_tag'), t('delete_tag_t'), t('delete')))) return; await api('nb.tags.delete', { from: tag }); renameTag(tag, ''); did(t('h_tag_deleted', { name: tag }), null, { variant: 'neutral', icon: 'trash-2' }); go('#/'); }, { danger: true }],
           ], { placement: 'bottom-end', label: '#' + tag }) : null,
           btn(t('open_file'), { size: 'sm', icon: 'file-up', appearance: 'outline', variant: 'neutral', onclick: pickFile })]);
     // the search of actions (⌘J / Ctrl+J)
     commands([t('new_l'), [['plus', t('new_notebook'), () => newNotebook()], ...TEMPLATES.map(([k, ic, s]) => [ic, t('t_' + k), () => quick(k, s)]), ['file-up', t('open_file'), () => pickFile()]]],
-      [t('home'), [['notebook', t('my_notebooks'), '#/'], ['star', t('starred'), '#/starred'], ['trash', t('trash'), '#/trash']]],
+      [t('home'), sections().map((d) => [d.icon, d.label, '#/' + d.v])],
       [t('tags'), allTags().map((x) => ['tag', '#' + x.name, tagHref(x.name)])],
       [t('recent'), S.notebooks.filter((b) => !b.trashed).slice(0, 80).map((b) => ['notebook', b.title, '#/n/' + b.id])]);
     // as in SavDocuments and SavPresentations: the title, the box to start a new one, then "Recent"
     paintTags();
-    count(starIt, S.notebooks.filter((b) => b.starred && !b.trashed).length);
-    put(list, head, trash || starred || q || byTag ? null : starts, !trash && !starred && !q && !byTag && nbs.length ? h('h2', t('recent')) : null, trash ? h('p.muted.tnote', t('trash_t', { n: S.trashDays })) : null,
+    const starIt = menu.querySelector('sav-menu-item[value="starred"]');
+    if (starIt) count(starIt, S.notebooks.filter((b) => b.starred && !b.trashed).length);
+    put(list, head, trash || starred || recent || q || byTag ? null : starts, !trash && !starred && !recent && !q && !byTag && nbs.length ? h('h2', t('recent')) : null, trash ? h('p.muted.tnote', t('trash_t', { n: S.trashDays })) : null,
       nbs.length ? h('div.' + (asList ? 'rows' : 'shelf'), nbs.map(card))
-        : trash ? empty('trash', t('trash_empty'), '') : q ? empty('search', t('nothing_found'), '') : byTag ? empty('tag', t('empty_tag'), '') : starred ? empty('star', t('empty_starred'), t('empty_starred_t')) : empty('notebook', t('none_yet'), t('none_yet_t')));
+        : trash ? empty('trash', t('trash_empty'), '') : q ? empty('search', t('nothing_found'), '') : byTag ? empty('tag', t('empty_tag'), '') : recent ? empty('clock', t('empty_recent'), t('empty_recent_t')) : starred ? empty('star', t('empty_starred'), t('empty_starred_t')) : empty('notebook', t('none_yet'), t('none_yet_t')));
   }
 
   /** A tag written again (to '': taken away) in the notebooks of the page, as the server did. */
@@ -188,18 +197,36 @@ export function homeScreen(root, view = '', tag = '') {
     put(tagBox, h('div.navh', t('tags')), h('div.side-tagl', list.map((x) => h('a.stag' + (x.name.toLowerCase() === byTag ? '.on' : ''), { href: x.name.toLowerCase() === byTag ? '#/' : tagHref(x.name), 'aria-current': x.name.toLowerCase() === byTag ? 'page' : null }, '#' + x.name, h('small', String(x.n))))));
   }
 
-  const it = (v, ic, label) => { const x = item(v, ic, label); x.toggleAttribute('current', !byTag && v === (view || 'all')); return x; };
+  // the sections of the home: which are pinned and in which order is chosen in Settings (SavOffice.home,
+  // ../../assets/savoffice/savoffice.js); the others are under «More sections». Recent is not pinned at first.
+  const HOME = window.SavOffice?.home, defs = sections();
+  const place = byTag ? null : view || 'all';
+  const it = (v, ic, label) => { const x = item(v, ic, label); x.toggleAttribute('current', v === place); return x; };
   // how many are starred, beside "Starred" (as in SavDocuments)
   const count = (x, n) => { x.querySelector('sav-badge')?.remove(); if (n) x.append(h('sav-badge', { slot: 'suffix', appearance: 'soft', variant: 'neutral', pill: true }, String(n))); };
-  const starIt = it('starred', 'star', t('starred'));
-  const menu = h('sav-menu', { label: t('my_notebooks'), selectable: true }, it('all', 'notebook', t('my_notebooks')), starIt, it('trash', 'trash', t('trash')));
-  menu.addEventListener('sav-select', (e) => go(e.detail.value === 'all' ? '#/' : '#/' + e.detail.value));
+  const make = (d) => it(d.id, d.icon, d.label);
+  const menuItems = () => (HOME ? HOME.menu('savnotes', defs, make, place) : defs.map(make));
+  const menu = h('sav-menu', { label: t('my_notebooks'), selectable: true }, menuItems());
+  menu.addEventListener('sav-select', (e) => { const d = defs.find((x) => x.id === e.detail.value); if (d) go('#/' + d.v); });
   const nav = h('nav.hside', { 'aria-label': t('my_notebooks') }, primary(t('new_l'), { icon: 'plus', size: 'lg', block: true, class: 'newbtn', onclick: () => newNotebook() }), menu, tagBox);
-  // phones and tablets: the places in the bar at the bottom of SavOffice (the menu on the side is left out)
-  const bnav = window.SavOffice?.bottomNav?.({ label: t('my_notebooks'), current: trash ? 'trash' : starred ? 'starred' : 'all', items: [{ value: 'all', icon: 'notebook', label: t('my_notebooks'), href: '#/' }, { value: 'starred', icon: 'star', label: t('starred'), href: '#/starred' }, { value: 'trash', icon: 'trash', label: t('trash'), href: '#/trash' }] });
+  // phones and tablets: the pinned sections in the bar at the bottom of SavOffice, the others under "More" (the menu on the side is left out)
+  const bottom = () => {
+    const b = HOME ? HOME.bar('savnotes', defs) : { defs, max: 5 };
+    return window.SavOffice?.bottomNav?.({ label: t('my_notebooks'), current: byTag ? 'all' : place, max: b.max, items: b.defs.map((d) => ({ value: d.id, icon: d.icon, label: d.label, href: '#/' + d.v })) }) || null;
+  };
+  let bnav = bottom();
   put(root, h('div.home', h('header.htop', brand(), h('div.hsearch', search), h('div.spacer'), userMenu()),
     h('div.hbody', nav, h('main.hmain', list)), credit(), bnav));
-  document.title = (trash ? t('trash') + ' – ' : starred ? t('starred') + ' – ' : byTag ? '#' + tag + ' – ' : '') + 'SavNotes';
+  document.title = (trash ? t('trash') + ' – ' : starred ? t('starred') + ' – ' : recent ? t('recent') + ' – ' : byTag ? '#' + tag + ' – ' : '') + 'SavNotes';
   repaint = () => { if (list.isConnected) draw(); };
+  // the sections pinned, or their order, chosen again (here, in another tab, from the account): the menus drawn again
+  const onHome = (e) => {
+    if (e.detail?.app !== 'savnotes' || !list.isConnected) return;
+    menu.replaceChildren(...menuItems());
+    const nb = bottom(); if (bnav && nb) { bnav.replaceWith(nb); bnav = nb; }
+    draw();
+  };
+  addEventListener('savoffice-home', onHome);
   draw();
+  return () => removeEventListener('savoffice-home', onHome);
 }

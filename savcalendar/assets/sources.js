@@ -51,25 +51,26 @@ export function sidebar(screen) {
   const row = (c) => {
     const cb = h('sav-checkbox.ccheck', { checked: c.visible || null, style: `--c:${c.color}`, 'aria-label': c.name });
     cb.addEventListener('change', () => visible(c, cb.checked));
-    const downloads = [{ head: t('download_copy') }, ['download', t('save_savcal'), () => saveSavcal(c.id)], ['calendar', t('save_ics'), () => saveIcs(c.id, c.name)], ['table-properties', t('save_csv'), () => saveCsv(c.id, prefs().tz || LOCAL_TZ)]];
+    const downloads = [{ head: t('download_copy') }, ['download', t('save_savcal'), () => saveSavcal(c.id)], ['download', t('save_ics'), () => saveIcs(c.id, c.name)], ['download', t('save_csv'), () => saveCsv(c.id, prefs().tz || LOCAL_TZ)]];
     const items = c.kind === 'shared'
       ? [['palette', t('shared_color'), () => calendarDialog(c, screen)], ['eye', t('only_this'), () => onlyThis(c, screen)], '-', ...downloads, '-', ['log-out', t('share_leave'), () => deleteCalendar(c, screen), { danger: true }]]
       : c.kind === 'local'
-      ? [['pencil', t('edit_calendar'), () => calendarDialog(c, screen)], ['users', t(c.shares ? 'share_manage' : 'share_people'), () => shareDialog(c, (n) => { c.shares = n; screen.redraw(); })], ['rss', t('show_elsewhere'), () => feedDialog(c)], ['import', t('import_here'), () => importDialog(screen, c)], ['eye', t('only_this'), () => onlyThis(c, screen)], '-',
-        { head: t('download') }, ['download', t('save_savcal'), () => saveSavcal(c.id)], ['calendar', t('save_ics'), () => saveIcs(c.id, c.name)], ['table-properties', t('save_csv'), () => saveCsv(c.id, prefs().tz || LOCAL_TZ)], '-',
+      ? [['pencil', t('edit_calendar'), () => calendarDialog(c, screen)], ['user-plus', t(c.shares ? 'share_manage' : 'share_people'), () => shareDialog(c, (n) => { c.shares = n; screen.redraw(); })], ['rss', t('show_elsewhere'), () => feedDialog(c)], ['file-up', t('import_here'), () => importDialog(screen, c)], ['eye', t('only_this'), () => onlyThis(c, screen)], '-',
+        { head: t('download') }, ['download', t('save_savcal'), () => saveSavcal(c.id)], ['download', t('save_ics'), () => saveIcs(c.id, c.name)], ['download', t('save_csv'), () => saveCsv(c.id, prefs().tz || LOCAL_TZ)], '-',
         ['trash', t('delete_calendar'), () => deleteCalendar(c, screen), { danger: true, disabled: own.length < 2 }]]
       : [['refresh-cw', t('refresh_now'), async () => { try { setCal((await api('cal.refresh', { id: c.id })).calendar); toast(t('refreshed'), 'success'); } catch (e) { if (e.data?.calendar) setCal(e.data.calendar); fail(e); } screen.reload(); }], ['pencil', t('edit_calendar'), () => calendarDialog(c, screen)], ['eye', t('only_this'), () => onlyThis(c, screen)], ['link', t('copy_source'), () => copyText(c.url)], '-',
-        { head: t('download_copy') }, ['download', t('save_savcal'), () => saveSavcal(c.id)], ['calendar', t('save_ics'), () => saveIcs(c.id, c.name)], '-', ['trash', t('unsubscribe'), () => deleteCalendar(c, screen), { danger: true }]];
+        { head: t('download_copy') }, ['download', t('save_savcal'), () => saveSavcal(c.id)], ['download', t('save_ics'), () => saveIcs(c.id, c.name)], '-', ['trash', t('unsubscribe'), () => deleteCalendar(c, screen), { danger: true }]];
     const more = drop(h('sav-button', { icon: 'ellipsis-vertical', label: t('more'), appearance: 'ghost', size: 'sm', square: true }), items, { placement: 'bottom-end' });
     const note = c.kind === 'sub' ? (c.error ? h('small.err', icon('circle-alert'), ' ', t('err_' + c.error)) : h('small.muted', c.refreshed ? t('updated_w', { w: when(c.refreshed) }) : ''))
       : c.kind === 'shared' ? h('small.muted', t(c.role === 'edit' ? 'shared_by_edit' : 'shared_by_view', { who: c.owner }))
       : c.shares || c.feed ? h('small.muted', c.shares ? [icon('users'), ' ', t(c.shares === 1 ? 'shared_1' : 'shared_n', { n: c.shares })] : null, c.shares && c.feed ? ' · ' : null, c.feed ? [icon('rss'), ' ', t('shared_feed')] : null) : null;
-    return h('div.crow', cb, h('div.cname', h('span', c.name), note), c.readOnly ? h('sav-icon.lk', { name: 'lock', label: t('read_only') }) : null, more);
+    // the right click (a long press) on the row: the same actions as its ⋮
+    return h('div.crow', { soMenu: () => items }, cb, h('div.cname', h('span', c.name), note), c.readOnly ? h('sav-icon.lk', { name: 'lock', label: t('read_only') }) : null, more);
   };
   const layer = (key, label, ic, color, sub, link) => {
     const sw = h('sav-checkbox.ccheck', { checked: prefs()[key] !== false || null, style: `--c:${color}`, 'aria-label': label });
     sw.addEventListener('change', async () => { await setPrefs({ [key]: sw.checked }).catch(fail); screen.reload(); });
-    return h('div.crow', sw, h('div.cname', h('span', label), sub ? h('small.muted', sub) : null), h('sav-icon.lk', { name: 'lock', label: t('read_only') }), link ? iconBtn('external-link', t('open'), () => { location.href = link; }) : null);
+    return h('div.crow', { soMenu: link ? () => [['external-link', t('open') + ' ' + label, () => { location.href = link; }]] : null }, sw, h('div.cname', h('span', label), sub ? h('small.muted', sub) : null), h('sav-icon.lk', { name: 'lock', label: t('read_only') }), link ? iconBtn('external-link', t('open'), () => { location.href = link; }) : null);
   };
   const add = drop(h('sav-button', { icon: 'plus', label: t('add_calendar'), appearance: 'ghost', size: 'sm', square: true }), [
     ['calendar-plus', t('new_calendar'), () => calendarDialog(null, screen)], ['rss', t('subscribe'), () => subscribeDialog(screen)], ['file-up', t('open_file'), () => importDialog(screen)]], { placement: 'bottom-end' });
@@ -179,7 +180,7 @@ export function importDialog(screen, into = null, given = null) {
   if (given) take(given);
   dialog({ title: t('import_file'), width: '32rem',
     body: h('div.form', h('p.muted', t('import_t')), zone, h('div', btn(t('choose_file'), { size: 'sm', icon: 'file-up', onclick: () => fileIn.click() }), fileIn), chosen, target, h('sav-details.pfold', { summary: t('where_file'), appearance: 'plain' }, tabs)),
-    actions: [{ label: t('cancel') }, { label: t('import_btn'), primary: true, icon: 'import', run: async () => {
+    actions: [{ label: t('cancel') }, { label: t('import_btn'), primary: true, icon: 'file-up', run: async () => {
       if (!file) throw Object.assign(new Error(), { code: 'no_file' });
       const f = await readCalendarFile(file);
       const r = await api('cal.import', { ...(f.savcal ? { savcal: f.savcal } : { ics: f.ics }), id: target.value || undefined, name: target.value ? undefined : f.name, tz: prefs().tz || LOCAL_TZ });
@@ -228,7 +229,7 @@ export function syncDialog(screen) {
     h('sav-details.pfold', { summary: t('how_add'), appearance: 'plain' }, howOut()), h('p.muted.small', t('feed_delay')));
   const inn = h('div.form', h('p.muted', t('sync_in_t')),
     h('div.choice2', h('sav-card.ch', h('div.stack', h('b', icon('rss'), ' ', t('subscribe')), h('small.muted', t('subscribe_short')), btn(t('subscribe_btn'), { size: 'sm', onclick: () => { d.hide(); subscribeDialog(screen); } }))),
-      h('sav-card.ch', h('div.stack', h('b', icon('import'), ' ', t('import_file')), h('small.muted', t('import_short')), btn(t('import_btn'), { size: 'sm', onclick: () => { d.hide(); importDialog(screen); } })))),
+      h('sav-card.ch', h('div.stack', h('b', icon('file-up'), ' ', t('import_file')), h('small.muted', t('import_short')), btn(t('import_btn'), { size: 'sm', onclick: () => { d.hide(); importDialog(screen); } })))),
     h('sav-alert', { variant: 'neutral', appearance: 'soft' }, icon('info', { slot: 'icon' }), t('two_way_note')));
   // both ways with a phone or a computer: CalDAV, set up in the settings (the passwords of the devices are there)
   const two = h('div.form', h('p.muted', t('sync_two_t')), h('div.prow.wrap', primary(t('sync_two_btn'), { size: 'sm', icon: 'smartphone', onclick: () => { d.hide(); location.hash = '#/settings/devices'; } })));

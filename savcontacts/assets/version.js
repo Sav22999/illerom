@@ -1,7 +1,15 @@
 /** The version of SavContacts (in the footer) and what changed in each one (the page #/changelog). Newest first. */
-export const VERSION = '1.3.4';
+export const VERSION = '1.3.5';
 
 export const CHANGES = [
+  {
+    v: '1.3.5', date: '2026-12-11', items: [
+      ['Side menu: the right click (or a long press) on a section opens it, pins it or moves it to «More sections», or opens the window that customises the home; on «More sections» it expands or collapses it', 'Menu laterale: il clic destro (o una pressione prolungata) su una sezione la apre, la fissa o la sposta in «Altre sezioni», oppure apre la finestra che personalizza la home; su «Altre sezioni» la espande o la comprime'],
+      ['Home: choose which sections are pinned in the side menu and in which order (Settings › Sections of the home); the others stay under «More sections»', 'Home: scegli quali sezioni sono fissate nel menu laterale e in che ordine (Impostazioni › Sezioni della home); le altre restano in «Altre sezioni»'],
+      ['Right click: “Open in a new tab” on a contact of the list; the bar on top of an open contact has the contact’s menu too; on a group of the side menu, Rename comes before Export and Delete is last, after a line', 'Clic destro: «Apri in una nuova scheda» su un contatto dell’elenco; anche la barra in cima a un contatto aperto ha il menu del contatto; su un gruppo del menu laterale, Rinomina viene prima di Esporta ed Elimina è in fondo, dopo una riga'],
+      ['The same icon for the same action in every SavOffice app: Open, Open in a new tab, Sort, Write with SavMail, Open the map, Upload a photo, and Delete forever / Empty the trash / Delete the account (a different bin from Move to the trash)', 'La stessa icona per la stessa azione in tutte le app di SavOffice: Apri, Apri in una nuova scheda, Ordina, Scrivi con SavMail, Apri la mappa, Carica una foto, ed Elimina per sempre / Svuota il cestino / Elimina l’account (un cestino diverso da Sposta nel cestino)'],
+    ],
+  },
   {
     v: '1.3.4', date: '2026-12-11', items: [
       ['The top bar has the button that searches a command (⌘), next to the SavOffice apps: it opens the same search as ⌘J / Ctrl+J, with a mouse or a finger too. On phones it is in the menu of the long press', 'La barra in alto ha il pulsante che cerca un comando (⌘), accanto alle app di SavOffice: apre la stessa ricerca di ⌘J / Ctrl+J, anche con il mouse o con un dito. Sui telefoni è nel menu della pressione prolungata'],

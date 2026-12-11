@@ -11,7 +11,7 @@ import { api, keep, listById } from './store.js';
 import { prefs, setPrefs } from './account.js';
 import { addDays, dayLabel, relDay, todayKey, weekday } from './time.js';
 import { openTask } from './task.js';
-import { PRIO, PRIO_COLOR, toggleDone } from './tasks.js';
+import { PRIO, PRIO_COLOR, taskMenu, toggleDone } from './tasks.js';
 
 const tz = () => prefs().tz || Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC';
 const COLS = ['status', 'start', 'due', 'priority', 'tags', 'progress', 'created'];
@@ -81,8 +81,10 @@ function row(x, l, ctx, shown) {
     },
     created: () => h('span.muted', new Date(x.created).toLocaleDateString(getLang(), { day: 'numeric', month: 'short' })),
   };
-  return h('tr' + (x.done ? '.done' : ''), { 'data-id': x.id },
+  const tr = h('tr' + (x.done ? '.done' : ''), { 'data-id': x.id },
     h('td.tc-title', h('div.ttl', cb, h('button.tname', { type: 'button', onclick: () => openTask(x.id, ctx), title: x.title }, x.title || t('no_title')), x.starred ? icon('star', { class: 'tstarred' }) : null, x.rrule ? icon('repeat', { class: 'lk' }) : null)),
     shown.map((c) => h('td', { class: 'tc-' + c }, cells[c]())), h('td.tc-menu'));
+  tr.soMenu = () => taskMenu(x, ctx, tr); // its right click (a long press), as on a task of a list
+  return tr;
 }
 export { listById, put };

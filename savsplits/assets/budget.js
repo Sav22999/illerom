@@ -78,7 +78,7 @@ function paint(main, term) {
 
   // ---------------------------------------------------------------- head and filters
   const head = h('div.hhead', h('h1', t('my_spending')), h('span.spacer'),
-    btn(t('import_bank_s'), { size: 'sm', icon: 'upload', appearance: 'outline', variant: 'neutral', onclick: () => import('./bankcsv.js').then((m) => m.importDialog()) }),
+    btn(t('import_bank_s'), { size: 'sm', icon: 'file-up', appearance: 'outline', variant: 'neutral', onclick: () => import('./bankcsv.js').then((m) => m.importDialog()) }),
     btn(t('set_caps'), { size: 'sm', icon: 'target', appearance: 'outline', variant: 'neutral', onclick: () => capsDialog() }),
     iconBtn('download', t('export_csv'), () => exportCsv(rows, cur)),
     iconBtn('tag', t('keywords'), () => keywordsDialog()));
@@ -109,7 +109,7 @@ function paint(main, term) {
 
   if (!all.length) {
     put(main, head, h('p.muted.bsub', t('my_spending_t')), alerts, empty('pie-chart', t('no_spending'), t('no_spending_t'),
-      h('div.prow.wrap.center', hasPersonal() ? null : primary(t('make_personal'), { icon: 'plus', onclick: () => makePersonal() }), btn(t('import_bank_s'), { icon: 'upload', onclick: () => import('./bankcsv.js').then((m) => m.importDialog()) }))),
+      h('div.prow.wrap.center', hasPersonal() ? null : primary(t('make_personal'), { icon: 'plus', onclick: () => makePersonal() }), btn(t('import_bank_s'), { icon: 'file-up', onclick: () => import('./bankcsv.js').then((m) => m.importDialog()) }))),
     capsCard(caps, use, capMonth, cur));
     return;
   }

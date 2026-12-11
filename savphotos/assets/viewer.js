@@ -94,14 +94,14 @@ export function openViewer({ items, index, more, actions = {}, pub = null, perso
     const a = actions;
     const fav = !pub && a.star ? h('sav-favourite-button', { pressed: x.star || null, label: t('fav'), appearance: 'ghost', size: 'sm' }) : null;
     fav?.addEventListener('change', async () => { const on = fav.hasAttribute('pressed'); try { await a.star(x, on); } catch (e) { fail(e); fav.toggleAttribute('pressed', !on); } });
-    const moreB = !pub ? drop(h('sav-button', { icon: 'more-vertical', label: t('more'), appearance: 'outline', variant: 'neutral', square: true, size: 'sm' }), () => [
+    const moreB = !pub ? drop(h('sav-button', { icon: 'ellipsis-vertical', label: t('more'), appearance: 'outline', variant: 'neutral', square: true, size: 'sm' }), () => [
       canAddFace(x) ? ['user-plus', t('face_add'), () => startAdding()] : null,
       canAddFace(x) ? ['scan-face', t('face_again'), () => lookAgain(x)] : null,
       a.album ? ['album', t('add_to_album'), () => a.album(x)] : null,
       a.vault ? ['lock', t('va_move_to'), async () => { if (await a.vault(x)) gone(x); }] : null,
       a.cover ? ['image', t('set_cover'), () => a.cover(x)] : null,
       a.remove ? ['minus-circle', t('remove_from_album'), async () => { if (await a.remove(x)) gone(x); }] : null,
-      ['folder-open', t('show_in_drive'), async () => { const it = await api('photos.item', undefined, { id: x.id }); location.href = driveUrl(it.item.folder ? '#/f/' + it.item.folder : '#/'); }],
+      ['hard-drive', t('show_in_drive'), async () => { const it = await api('photos.item', undefined, { id: x.id }); location.href = driveUrl(it.item.folder ? '#/f/' + it.item.folder : '#/'); }],
     ], { placement: 'top-end', label: x.name }) : null;
     put(bar, h('small.muted.pvmeta', [x.name, bytes(x.size), x.d ? clock(x.d) : ''].filter(Boolean).join(' · ')), h('span.grow'),
       fav,
@@ -109,7 +109,7 @@ export function openViewer({ items, index, more, actions = {}, pub = null, perso
       tagFaces.length ? btn(h('span.lbl', t('tags')), { size: 'sm', icon: 'tag', label: t(tagsOn ? 'tags_hide' : 'tags_show'), appearance: tagsOn ? 'soft' : 'outline', variant: tagsOn ? 'primary' : 'neutral', onclick: () => toggleTags() }) : null,
       !pub ? btn(h('span.lbl', t('details')), { size: 'sm', icon: 'info', label: t('details'), appearance: infoOn ? 'soft' : 'outline', variant: infoOn ? 'primary' : 'neutral', onclick: () => toggleInfo() }) : null,
       btn(h('span.lbl', t('download')), { size: 'sm', icon: 'download', label: t('download'), onclick: () => { const l = h('a', { href: dl(x), download: x.name }); document.body.append(l); l.click(); l.remove(); } }),
-      !pub && a.trash ? btn(h('span.lbl', t('delete')), { size: 'sm', icon: 'trash-2', label: t('delete'), variant: 'danger', appearance: 'outline', onclick: async () => { if (await a.trash(x)) gone(x); } }) : null,
+      !pub && a.trash ? btn(h('span.lbl', t('delete')), { size: 'sm', icon: 'trash', label: t('delete'), variant: 'danger', appearance: 'outline', onclick: async () => { if (await a.trash(x)) gone(x); } }) : null,
       moreB);
   }
 
@@ -118,25 +118,29 @@ export function openViewer({ items, index, more, actions = {}, pub = null, perso
     const x = items[i], a = actions;
     if (!x) return null;
     const save = () => { const l = h('a', { href: dl(x), download: x.name }); document.body.append(l); l.click(); l.remove(); };
+    // as the menu of a photo in the grid: open, change, move, download, the trash last
     return [
       i > 0 ? ['chevron-left', t('previous'), () => step(-1)] : null,
       i < items.length - 1 || more ? ['chevron-right', t('next'), () => step(1)] : null,
       '-',
-      ['external-link', t(x.video ? 'open_video_tab' : 'open_photo_tab'), () => window.open(full(x), '_blank', 'noopener')],
-      ['download', t('download'), save],
-      !pub ? ['info', t('details'), () => toggleInfo(), { check: infoOn }] : null,
-      tagFaces.length ? ['tag', t('tags_menu'), () => toggleTags(), { check: tagsOn }] : null,
-      canAddFace(x) ? ['user-plus', t('face_add'), () => startAdding()] : null,
-      canAddFace(x) ? ['scan-face', t('face_again'), () => lookAgain(x)] : null,
+      ['app-window', t(x.video ? 'open_video_tab' : 'open_photo_tab'), () => window.open(full(x), '_blank', 'noopener')],
+      !pub ? ['hard-drive', t('show_in_drive'), async () => { const it = await api('photos.item', undefined, { id: x.id }); location.href = driveUrl(it.item.folder ? '#/f/' + it.item.folder : '#/'); }] : null,
+      '-',
       !pub && canEdit(x) ? ['sliders-horizontal', t('ed_btn'), () => openEditor(x)] : null,
       !pub && a.star ? [x.star ? 'star-off' : 'star', t(x.star ? 'unfav' : 'fav'), async () => { const on = !x.star; await a.star(x, on); drawBar(x); }] : null,
       !pub && a.album ? ['album', t('add_to_album'), () => a.album(x)] : null,
-      !pub && a.vault ? ['lock', t('va_move_to'), async () => { if (await a.vault(x)) gone(x); }] : null,
       !pub && a.cover ? ['image', t('set_cover'), () => a.cover(x)] : null,
       !pub && a.remove ? ['minus-circle', t('remove_from_album'), async () => { if (await a.remove(x)) gone(x); }] : null,
-      !pub ? ['folder-open', t('show_in_drive'), async () => { const it = await api('photos.item', undefined, { id: x.id }); location.href = driveUrl(it.item.folder ? '#/f/' + it.item.folder : '#/'); }] : null,
+      !pub && a.vault ? ['lock', t('va_move_to'), async () => { if (await a.vault(x)) gone(x); }] : null,
+      '-',
+      tagFaces.length ? ['tag', t('tags_menu'), () => toggleTags(), { check: tagsOn }] : null,
+      canAddFace(x) ? ['user-plus', t('face_add'), () => startAdding()] : null,
+      canAddFace(x) ? ['scan-face', t('face_again'), () => lookAgain(x)] : null,
+      '-',
+      ['download', t('download'), save],
+      !pub ? ['info', t('details'), () => toggleInfo(), { check: infoOn }] : null,
       !pub && a.trash ? '-' : null,
-      !pub && a.trash ? ['trash-2', t('delete'), async () => { if (await a.trash(x)) gone(x); }, { danger: true }] : null,
+      !pub && a.trash ? ['trash', t('delete'), async () => { if (await a.trash(x)) gone(x); }, { danger: true }] : null,
     ];
   };
 
@@ -189,7 +193,7 @@ export function openViewer({ items, index, more, actions = {}, pub = null, perso
     const name = tagName(f), who = name || t('this_person');
     const changed = async (p) => { if (!p) return; actions.faceChanged?.(); await drawTags(x, true); if (infoOn) drawInfo(x); };
     return [
-      ['user', t('tag_open', { name: who }), () => leave('#/person/' + f.person)],
+      ['folder-open', t('tag_open', { name: who }), () => leave('#/person/' + f.person)],
       ['pencil', name ? t('tag_rename', { name }) : t('add_name'), async () => {
         const { nameDialog } = await import('./people.js');
         const p = (await api('photos.person', undefined, { id: f.person })).person;

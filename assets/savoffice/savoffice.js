@@ -263,7 +263,9 @@ body:has([data-so-palette]) savoffice-apps > .so-cmd { display: none; }
       const bar = document.createElement('div');
       bar.className = 'so-edit-bar';
       const mk = (text, attrs) => { const b = document.createElement('sav-button'); Object.entries({ size: 'sm', ...attrs }).forEach(([k, v]) => b.setAttribute(k, v)); b.textContent = text; return b; };
-      const reset = mk(lang ? 'Ordine alfabetico' : 'Alphabetical order', { appearance: 'ghost', variant: 'neutral', icon: 'arrow-down-a-z' });
+      // its icon carried here: an app that does not register it would fetch it from savcomponents.com, which the CSP blocks
+      window.Sav?.registerIcon?.('so-az', '<path d="m3 16 4 4 4-4"/><path d="M7 20V4"/><path d="M20 8h-5"/><path d="M15 10V6.5a2.5 2.5 0 0 1 5 0V10"/><path d="M15 14h5l-5 6h5"/>');
+      const reset = mk(lang ? 'Ordine alfabetico' : 'Alphabetical order', { appearance: 'ghost', variant: 'neutral', icon: 'so-az' });
       const done = mk(lang ? 'Fatto' : 'Done', { appearance: 'solid', variant: 'primary' });
       bar.append(reset, done);
       ed.append(hint, sort, bar);
@@ -1637,6 +1639,210 @@ body:has([data-so-palette]) savoffice-apps > .so-cmd { display: none; }
 })();
 
 /*
+ * SavOffice.home — the sections of the home of an app (its side menu and, on phones and tablets, the bar at the bottom):
+ * which ones are pinned and in which order, chosen in the settings of the app (the same window in every app of the suite).
+ * The sections not pinned are still there: under «More sections» at the end of the side menu (folded, open only while one
+ * of them is the place on screen) and under «More» of the bar at the bottom.
+ * It is kept with the SavOffice account (users.home_layout, ../../identity/suite.php; read and written through suite.home and
+ * suite.home.set, which live next to suite.order in savschedules/api) and in this browser (localStorage savoffice-home), to draw at once and for whoever is not signed in; signed in, the account's wins.
+ *   defs, the sections an app has, in its own order: [{ id, icon, label, off: true (not pinned until chosen: Recent, in every
+ *   app but SavDrive), keep: true (always pinned: the main place of the app; it can still be moved) }]
+ *   SavOffice.home.split(app, defs) -> { pinned, other }: the defs in the order chosen (a section new to the app goes at its place of defs);
+ *     an app that draws its side by itself sets el.soHome = {app, defs, id} on each section (id null on its «More sections»)
+ *     for the right click
+ *   SavOffice.home.menu(app, defs, make, current) -> the items of the side menu: make(def) -> a sav-menu-item for each pinned
+ *     section, then «More sections» with the others in its submenu (sav-select reaches the menu as from any other item)
+ *     The right click (a long press) on one of them opens it, pins it or moves it to «More sections», or opens the window;
+ *     on «More sections» it expands or collapses it (SavOffice.context). The order is changed in the window. An app with a right click of its own on the side menu adds
+ *     SavOffice.home.context(target, {open: false}) -> those items (without «Open» when it has its own), or null when
+ *     target is not a section.
+ *   SavOffice.home.bar(app, defs) -> { defs, max }: what bottomNav gets (items in this order, max): the pinned in the bar, the others under «More»
+ *   SavOffice.home.dialog(app, defs) -> the window. Any change (here, in another tab, from the account) reaches the window as
+ *     the event «savoffice-home» ({detail: {app}}): the app draws its home again.
+ *   SavOffice.home.text(k) -> 'title' | 'label' | 'help' | 'customise' | 'more', in the language of the page, and
+ *   SavOffice.home.icon() -> the name of its icon: the row of the settings that opens the window
+ * Kept per app: {o: [ids in order], h: [ids not pinned], s: [ids pinned that are off at first]}; nothing kept: the app's own.
+ */
+(() => {
+  if (window.SavOffice?.home) return;
+  const it = () => (document.documentElement.lang || navigator.language || 'en').startsWith('it');
+  const W = {
+    title: ['Customise the home', 'Personalizza la home'], customise: ['Customise', 'Personalizza'],
+    label: ['Sections of the home', 'Sezioni della home'], more: ['More sections', 'Altre sezioni'],
+    help: ['Which sections are pinned in the side menu (and in the bar at the bottom on phones), and in which order: Recent, Starred, Shared… The others are under «More sections».', 'Quali sezioni sono fissate nel menu laterale (e nella barra in basso sui telefoni), e in che ordine: Recenti, Speciali, Condivisi… Le altre sono in «Altre sezioni».'],
+    hint: ['Pin the sections you use and drag them in the order you like; the others stay under «More sections», at the end of the menu. It is kept with your account.', 'Fissa le sezioni che usi e trascinale nell’ordine che preferisci; le altre restano in «Altre sezioni», in fondo al menu. Resta salvato nel tuo account.'],
+    always: ['Always pinned', 'Sempre fissata'], pin: ['Pinned', 'Fissata'], reset: ['Reset', 'Ripristina'], cancel: ['Cancel', 'Annulla'], save: ['Save', 'Salva'], order: ['Sections of the home', 'Sezioni della home'],
+    open: ['Open', 'Apri'], new_tab: ['Open in a new tab', 'Apri in una nuova scheda'], expand: ['Expand', 'Espandi'], collapse: ['Collapse', 'Comprimi'], pin_it: ['Pin to the menu', 'Fissa nel menu'], unpin_it: ['Move to «More sections»', 'Sposta in «Altre sezioni»'], customise_more: ['Customise the home…', 'Personalizza la home…'],
+  };
+  const w = (k) => W[k][it() ? 1 : 0];
+  const KEY = 'savoffice-home';
+  const ID = /^[a-z0-9_-]{1,24}$/;
+  const ids = (l) => (Array.isArray(l) ? l.filter((x, i) => typeof x === 'string' && ID.test(x) && l.indexOf(x) === i).slice(0, 40) : []);
+  const clean = (x) => (x && typeof x === 'object' ? { o: ids(x.o), h: ids(x.h), s: ids(x.s) } : null);
+  let all = (() => { try { return JSON.parse(localStorage.getItem(KEY) || '{}') || {}; } catch { return {}; } })();
+  const keepHere = () => { try { localStorage.setItem(KEY, JSON.stringify(all)); } catch { /* private mode: for this page only */ } };
+  const told = (app) => dispatchEvent(new CustomEvent('savoffice-home', { detail: { app } }));
+  const base = () => new URL('../', location.href.split('#')[0]);
+  const acc = (r) => new URL('savschedules/api/?r=' + r, base()).href;
+  let csrf = null, signed = false, pulled = null;
+  const same = (a, b) => JSON.stringify(a || null) === JSON.stringify(b || null);
+  /** the choice of the account, once a page: what differs from this browser's is drawn again */
+  const pull = () => pulled || (pulled = fetch(acc('suite.home'), { credentials: 'same-origin', cache: 'no-store' }).then((r) => r.json()).then((d) => {
+    signed = !!d && d.layout !== null && d.layout !== undefined; csrf = d?.csrf || null;
+    if (!signed) return;
+    const got = d.layout && typeof d.layout === 'object' ? d.layout : {};
+    const apps = new Set([...Object.keys(all), ...Object.keys(got)]);
+    const changed = [...apps].filter((a) => !same(clean(all[a]), clean(got[a])));
+    if (!changed.length) return;
+    all = {}; for (const [a, x] of Object.entries(got)) { const c = clean(x); if (c) all[a] = c; }
+    keepHere();
+    changed.forEach(told);
+  }).catch(() => {}));
+  const push = (app) => {
+    if (!signed || !csrf) return Promise.resolve();
+    return fetch(acc('suite.home.set'), { method: 'POST', credentials: 'same-origin', cache: 'no-store', headers: { 'Content-Type': 'application/json', 'X-CSRF-Token': csrf }, body: JSON.stringify({ app, home: all[app] || null }) }).catch(() => {});
+  };
+  // another tab of this browser chose
+  addEventListener('storage', (e) => {
+    if (e.key !== KEY) return;
+    let now = {}; try { now = JSON.parse(e.newValue || '{}') || {}; } catch { /* */ }
+    const apps = new Set([...Object.keys(all), ...Object.keys(now)]), changed = [...apps].filter((a) => !same(all[a], now[a]));
+    all = now; changed.forEach(told);
+  });
+
+  /** every section of the app in the order chosen, each with whether it is shown */
+  function layout(app, defs) {
+    const k = clean(all[app]) || { o: [], h: [], s: [] }, has = new Set(defs.map((d) => d.id));
+    const order = k.o.filter((x) => has.has(x));
+    // a section not in the order kept (new to the app): right after the one before it in the app's own order
+    defs.forEach((d, i) => {
+      if (order.includes(d.id)) return;
+      let at = 0;
+      for (let j = i - 1; j >= 0; j--) { const p = order.indexOf(defs[j].id); if (p >= 0) { at = p + 1; break; } }
+      order.splice(at, 0, d.id);
+    });
+    return order.map((x) => { const d = defs.find((y) => y.id === x); return { ...d, on: !!d.keep || (d.off ? k.s.includes(x) : !k.h.includes(x)) }; });
+  }
+  // «More sections» only opens its submenu: it is not a place, the app never hears it chosen
+  addEventListener('sav-select', (e) => { if (e.detail?.value === 'so-hm-more') e.stopImmediatePropagation(); }, true);
+  const split = (app, defs) => { pull(); ctx(); const l = layout(app, defs); return { pinned: l.filter((d) => d.on), other: l.filter((d) => !d.on) }; };
+  /** the side menu: the pinned sections, then «More sections» (folded unless the place on screen is one of them) */
+  function menu(app, defs, make, current) {
+    ctx();
+    const tag = (d) => { const x = make(d); if (x) x.soHome = { app, defs, id: d.id }; return x; };
+    const { pinned, other } = split(app, defs), out = pinned.map(tag);
+    if (other.length) { // nothing left out: no «More sections»
+      const sub = el('sav-menu', { slot: 'submenu', label: w('more') }, other.map(tag));
+      // its arrow says what a press does: down while folded (it opens below), up while open (it folds back)
+      const more = el('sav-menu-item', { class: 'so-hm-more', value: 'so-hm-more', 'icon-collapsed': 'chevron-down', 'icon-expanded': 'chevron-up', open: other.some((d) => d.id === current) || null }, el('sav-icon', { slot: 'prefix', name: 'so-hm-more' }), w('more'), sub);
+      more.soHome = { app, defs, id: null };
+      out.push(more);
+      window.Sav?.registerIcon?.('so-hm-more', '<circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/><circle cx="5" cy="12" r="1"/>');
+    }
+    return out;
+  }
+  /** the bar at the bottom: the pinned sections in it (four and «More» at most), the others under «More» */
+  const bar = (app, defs) => { const { pinned, other } = split(app, defs); return { defs: [...pinned, ...other], max: other.length ? Math.min(5, pinned.length + 1) : 5 }; };
+
+  const el = (tag, props = {}, ...kids) => { const e = document.createElement(tag); for (const [k, v] of Object.entries(props)) { if (v == null || v === false) continue; if (k === 'class') e.className = v; else e.setAttribute(k, v === true ? '' : v); } e.append(...kids.flat().filter((x) => x != null && x !== false)); return e; };
+  const GRIP = '<circle cx="9" cy="5" r="1"/><circle cx="9" cy="12" r="1"/><circle cx="9" cy="19" r="1"/><circle cx="15" cy="5" r="1"/><circle cx="15" cy="12" r="1"/><circle cx="15" cy="19" r="1"/>';
+  const grip = () => { const s = document.createElementNS('http://www.w3.org/2000/svg', 'svg'); for (const [k, v] of Object.entries({ viewBox: '0 0 24 24', fill: 'none', stroke: 'currentColor', 'stroke-width': '2', 'stroke-linecap': 'round', 'stroke-linejoin': 'round', 'aria-hidden': 'true', class: 'so-hm-grip' })) s.setAttribute(k, v); s.innerHTML = GRIP; return s; };
+  const CSS = `.so-hm-list{--gap:.3rem}.so-hm-row{display:flex;align-items:center;gap:.7rem;padding:.45rem .6rem;border:1px solid var(--sav-color-border);border-radius:10px;background:var(--sav-color-surface)}
+.so-hm-list,.so-hm-row,.so-hm-row *{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}.so-hm-list>.so-hm-row{touch-action:pan-y!important}.so-hm-row .so-hm-grip{touch-action:none!important;width:18px;height:18px;flex:none;cursor:grab;color:var(--sav-color-text-muted)}
+.so-hm-row>sav-icon{flex:none;font-size:18px;color:var(--sav-color-text-muted)}.so-hm-row .so-hm-name{flex:1;min-width:0}.so-hm-row .so-hm-name small{display:block;color:var(--sav-color-text-muted);font-size:.78em}
+.so-hm-row:not(.on) .so-hm-name,.so-hm-row:not(.on)>sav-icon{opacity:.55}.so-hm-hint{margin:0 0 .7rem;color:var(--sav-color-text-muted);font-size:var(--sav-font-size-sm,.85rem)}`;
+
+  /** keeps a layout ([{id, on}] in order) for the app, here and with the account, and tells the window */
+  async function keep(app, defs, rows) {
+    const o = rows.map((r) => r.id), def = (x) => defs.find((y) => y.id === x);
+    const k = { o, h: rows.filter((r) => !r.on && !def(r.id)?.off && !def(r.id)?.keep).map((r) => r.id), s: rows.filter((r) => r.on && def(r.id)?.off).map((r) => r.id) };
+    // the app's own order and choice: nothing to keep
+    if (!k.h.length && !k.s.length && o.join() === defs.map((x) => x.id).join()) delete all[app]; else all[app] = k;
+    keepHere();
+    told(app);
+    await pull(); await push(app);
+  }
+  /*
+   * The right click (a long press) on a section of the side menu: open it, pin it or move it to «More sections», or open
+   * the window (where the order is changed); on «More sections», expand or collapse it. The items made by menu() carry what they belong to (soHome).
+   */
+  let ctxOn = false;
+  const ctx = () => {
+    if (ctxOn) return;
+    ctxOn = true;
+    window.Sav?.registerIcon?.('so-hm-pin', '<path d="M12 17v5"/><path d="M9 10.76a2 2 0 0 1-1.11 1.79l-1.78.9A2 2 0 0 0 5 15.24V16a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-.76a2 2 0 0 0-1.11-1.79l-1.78-.9A2 2 0 0 1 15 10.76V7a1 1 0 0 1 1-1 2 2 0 0 0 0-4H8a2 2 0 0 0 0 4 1 1 0 0 1 1 1z"/>');
+    window.Sav?.registerIcon?.('so-hm-pin-off', '<path d="M12 17v5"/><path d="M15 9.34V7a1 1 0 0 1 1-1 2 2 0 0 0 0-4H7.89"/><path d="m2 2 20 20"/><path d="M9 9v1.76a2 2 0 0 1-1.11 1.79l-1.78.9A2 2 0 0 0 5 15.24V16a1 1 0 0 0 1 1h11"/>');
+    window.Sav?.registerIcon?.('so-hm-up', '<path d="m18 15-6-6-6 6"/>');
+    window.Sav?.registerIcon?.('so-hm-down', '<path d="m6 9 6 6 6-6"/>');
+    window.Sav?.registerIcon?.('so-hm-open', '<path d="m6 14 1.5-2.9A2 2 0 0 1 9.24 10H20a2 2 0 0 1 1.94 2.5l-1.54 6a2 2 0 0 1-1.95 1.5H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h3.9a2 2 0 0 1 1.69.9l.81 1.2a2 2 0 0 0 1.67.9H18a2 2 0 0 1 2 2v2"/>');
+    window.SavOffice?.context?.add?.(forTarget);
+  };
+  /** what the right click on a section offers (null: not a section of a home) */
+  function forTarget(target, { open: withOpen = true } = {}) {
+    let n = target;
+    while (n && !n.soHome) n = n.parentElement || n.getRootNode?.().host;
+    if (!n) return null;
+    const { app, defs, id } = n.soHome, open = [icon(), w('customise_more'), () => dialog(app, defs)];
+    // «More sections» itself: open or fold it
+    if (!id) return [n.open ? ['so-hm-up', w('collapse'), () => { n.open = false; }] : ['so-hm-down', w('expand'), () => { n.open = true; }], '-', open];
+    const l = layout(app, defs), me = l.find((d) => d.id === id);
+    if (!me) return [open];
+    // a section with a menu of its own (el.soMenu: the app says how it is opened) keeps it; the others are opened here, as
+    // when they are chosen, and a section that is a link also in a new tab
+    for (let x = target; x && withOpen; x = x.parentElement || x.getRootNode?.().host) { if (typeof x.soMenu === 'function') withOpen = false; if (x === n) break; }
+    const href = withOpen && (n.getAttribute('href') || n.closest?.('a[href]')?.getAttribute('href'));
+    // after the section's own menu, if it has one (SavOffice.context: x.after)
+    return Object.assign([
+      withOpen ? ['so-hm-open', w('open'), () => n.click()] : null,
+      href ? ['so-app-window', w('new_tab'), () => window.open(new URL(href, location.href).href, '_blank', 'noopener')] : null, withOpen ? '-' : null,
+      me.keep ? null : me.on ? ['so-hm-pin-off', w('unpin_it'), () => { me.on = false; keep(app, defs, l); }] : ['so-hm-pin', w('pin_it'), () => { me.on = true; keep(app, defs, l); }],
+      open,
+    ].filter(Boolean), { after: true });
+  }
+
+  function dialog(app, defs) {
+    if (!document.getElementById('so-hm-css')) document.head.append(el('style', { id: 'so-hm-css' }, CSS));
+    const list = el('sav-sortable', { class: 'so-hm-list', handle: '.so-hm-grip', 'aria-label': w('order') });
+    const row = (d) => {
+      const sw = el('sav-switch', { size: 'sm', checked: d.on || d.keep || null, disabled: d.keep || null, 'aria-label': w('pin') + ': ' + d.label, title: w('pin') });
+      const r = el('div', { class: 'so-hm-row' + (d.on || d.keep ? ' on' : ''), 'data-id': d.id }, grip(), el('sav-icon', { name: d.icon || 'circle' }),
+        el('span', { class: 'so-hm-name' }, d.label, d.keep ? el('small', {}, w('always')) : null), sw);
+      sw.addEventListener('change', () => r.classList.toggle('on', !!sw.checked));
+      // without dragging (keyboard, a screen reader): Alt + the arrows move the row
+      r.tabIndex = 0;
+      r.setAttribute('aria-label', d.label);
+      r.addEventListener('keydown', (e) => {
+        if (!e.altKey || (e.key !== 'ArrowUp' && e.key !== 'ArrowDown')) return;
+        e.preventDefault();
+        const to = e.key === 'ArrowUp' ? r.previousElementSibling : r.nextElementSibling?.nextElementSibling;
+        if (e.key === 'ArrowUp' && !to) return;
+        list.insertBefore(r, to || null); r.focus();
+      });
+      return r;
+    };
+    const paint = (l) => list.replaceChildren(...l.map(row));
+    paint(layout(app, defs));
+    const btn = (label, o, run) => { const b = el('sav-button', { slot: 'footer', ...o }, label); b.addEventListener('click', run); return b; };
+    const d = el('sav-dialog', { label: w('title'), 'sheet-on-mobile': true, style: '--width:min(30rem, calc(100vw - 2rem))' }, el('p', { class: 'so-hm-hint' }, w('hint')), list,
+      btn(w('reset'), { appearance: 'outline', variant: 'neutral' }, () => paint(defs.map((x) => ({ ...x, on: !!x.keep || !x.off })))),
+      btn(w('cancel'), { appearance: 'outline', variant: 'neutral' }, () => d.hide()),
+      btn(w('save'), { appearance: 'solid', variant: 'primary' }, async (e) => {
+        const b = e.currentTarget; if (b.loading) return; b.loading = true;
+        const rows = [...list.querySelectorAll('.so-hm-row')].map((r) => ({ ...defs.find((y) => y.id === r.dataset.id), on: !!r.querySelector('sav-switch').checked }));
+        await keep(app, defs, rows);
+        b.loading = false; d.hide();
+      }));
+    d.addEventListener('sav-after-hide', (e) => { if (e.target === d) d.remove(); });
+    document.body.append(d);
+    customElements.whenDefined('sav-dialog').then(() => d.show());
+    return d;
+  }
+  /** the icon of the row in the settings (registered on first use: SavComponents may come after this script) */
+  const icon = () => { window.Sav?.registerIcon?.('so-hm-list', '<path d="M10 12h11"/><path d="M10 18h11"/><path d="M10 6h11"/><path d="M4 10h2"/><path d="M4 6h1v4"/><path d="M6 18H4c0-1 2-2 2-3s-1-1.5-2-1"/>'); return 'so-hm-list'; };
+  window.SavOffice = Object.assign(window.SavOffice || {}, { home: { split, menu, bar, dialog, icon, text: w, context: forTarget } });
+})();
+
+/*
  * SavOffice.context — the right click is the app's, never the generic menu of the browser (Shift + right click still opens it).
  * The menu is sav-context-menu of SavComponents: also a long press on phones and tablets, the menu key and Shift F10, and it
  * leaves the focus where it was (a text field keeps its caret and its selection).
@@ -1660,7 +1866,7 @@ body:has([data-so-palette]) savoffice-apps > .so-cmd { display: none; }
   const w = (k) => W[k][it() ? 1 : 0];
   const IS_MAC = /Mac|iPhone|iPad/.test(navigator.platform || navigator.userAgent);
   // the icons of this menu (Lucide, ISC licence), so it looks the same in every app, whatever icons the app carries
-  const ICONS = {"external-link": "<path d=\"M15 3h6v6\"/><path d=\"M10 14 21 3\"/><path d=\"M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6\"/>", "app-window": "<rect x=\"2\" y=\"4\" width=\"20\" height=\"16\" rx=\"2\"/><path d=\"M10 4v4\"/><path d=\"M2 8h20\"/><path d=\"M6 4v4\"/>", "link": "<path d=\"M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71\"/><path d=\"M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71\"/>", "image": "<rect width=\"18\" height=\"18\" x=\"3\" y=\"3\" rx=\"2\" ry=\"2\"/><circle cx=\"9\" cy=\"9\" r=\"2\"/><path d=\"m21 15-3.086-3.086a2 2 0 0 0-2.828 0L6 21\"/>", "undo-2": "<path d=\"M9 14 4 9l5-5\"/><path d=\"M4 9h10.5a5.5 5.5 0 0 1 5.5 5.5a5.5 5.5 0 0 1-5.5 5.5H11\"/>", "redo-2": "<path d=\"m15 14 5-5-5-5\"/><path d=\"M20 9H9.5A5.5 5.5 0 0 0 4 14.5A5.5 5.5 0 0 0 9.5 20H13\"/>", "scissors": "<circle cx=\"6\" cy=\"6\" r=\"3\"/><path d=\"M8.12 8.12 12 12\"/><path d=\"M20 4 8.12 15.88\"/><circle cx=\"6\" cy=\"18\" r=\"3\"/><path d=\"M14.8 14.8 20 20\"/>", "copy": "<rect width=\"14\" height=\"14\" x=\"8\" y=\"8\" rx=\"2\" ry=\"2\"/><path d=\"M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2\"/>", "clipboard-paste": "<path d=\"M11 14h10\"/><path d=\"M16 4h2a2 2 0 0 1 2 2v1.344\"/><path d=\"m17 18 4-4-4-4\"/><path d=\"M8 4H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 1.793-1.113\"/><rect x=\"8\" y=\"2\" width=\"8\" height=\"4\" rx=\"1\"/>", "text-select": "<path d=\"M14 21h1\"/><path d=\"M14 3h1\"/><path d=\"M19 3a2 2 0 0 1 2 2\"/><path d=\"M21 14v1\"/><path d=\"M21 19a2 2 0 0 1-2 2\"/><path d=\"M21 9v1\"/><path d=\"M3 14v1\"/><path d=\"M3 9v1\"/><path d=\"M5 21a2 2 0 0 1-2-2\"/><path d=\"M5 3a2 2 0 0 0-2 2\"/><path d=\"M7 12h10\"/><path d=\"M7 16h6\"/><path d=\"M7 8h8\"/><path d=\"M9 21h1\"/><path d=\"M9 3h1\"/>", "command": "<path d=\"M15 6v12a3 3 0 1 0 3-3H6a3 3 0 1 0 3 3V6a3 3 0 1 0-3 3h12a3 3 0 1 0-3-3\"/>", "arrow-left": "<path d=\"m12 19-7-7 7-7\"/><path d=\"M19 12H5\"/>", "rotate-cw": "<path d=\"M21 12a9 9 0 1 1-9-9c2.52 0 4.93 1 6.74 2.74L21 8\"/><path d=\"M21 3v5h-5\"/>", "settings-2": "<path d=\"M14 17H5\"/><path d=\"M19 7h-9\"/><circle cx=\"17\" cy=\"17\" r=\"3\"/><circle cx=\"7\" cy=\"7\" r=\"3\"/>"};
+  const ICONS = {"external-link": "<path d=\"M15 3h6v6\"/><path d=\"M10 14 21 3\"/><path d=\"M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6\"/>", "app-window": "<rect x=\"2\" y=\"4\" width=\"20\" height=\"16\" rx=\"2\"/><path d=\"M10 4v4\"/><path d=\"M2 8h20\"/><path d=\"M6 4v4\"/>", "link": "<path d=\"M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71\"/><path d=\"M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71\"/>", "image": "<rect width=\"18\" height=\"18\" x=\"3\" y=\"3\" rx=\"2\" ry=\"2\"/><circle cx=\"9\" cy=\"9\" r=\"2\"/><path d=\"m21 15-3.086-3.086a2 2 0 0 0-2.828 0L6 21\"/>", "undo-2": "<path d=\"M9 14 4 9l5-5\"/><path d=\"M4 9h10.5a5.5 5.5 0 0 1 5.5 5.5a5.5 5.5 0 0 1-5.5 5.5H11\"/>", "redo-2": "<path d=\"m15 14 5-5-5-5\"/><path d=\"M20 9H9.5A5.5 5.5 0 0 0 4 14.5A5.5 5.5 0 0 0 9.5 20H13\"/>", "scissors": "<circle cx=\"6\" cy=\"6\" r=\"3\"/><path d=\"M8.12 8.12 12 12\"/><path d=\"M20 4 8.12 15.88\"/><circle cx=\"6\" cy=\"18\" r=\"3\"/><path d=\"M14.8 14.8 20 20\"/>", "copy": "<rect width=\"14\" height=\"14\" x=\"8\" y=\"8\" rx=\"2\" ry=\"2\"/><path d=\"M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2\"/>", "clipboard-paste": "<path d=\"M11 14h10\"/><path d=\"M16 4h2a2 2 0 0 1 2 2v1.344\"/><path d=\"m17 18 4-4-4-4\"/><path d=\"M8 4H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 1.793-1.113\"/><rect x=\"8\" y=\"2\" width=\"8\" height=\"4\" rx=\"1\"/>", "command": "<path d=\"M15 6v12a3 3 0 1 0 3-3H6a3 3 0 1 0 3 3V6a3 3 0 1 0-3 3h12a3 3 0 1 0-3-3\"/>", "arrow-left": "<path d=\"m12 19-7-7 7-7\"/><path d=\"M19 12H5\"/>", "settings-2": "<path d=\"M14 17H5\"/><path d=\"M19 7h-9\"/><circle cx=\"17\" cy=\"17\" r=\"3\"/><circle cx=\"7\" cy=\"7\" r=\"3\"/>", "refresh-cw": "<path d=\"M3 12a9 9 0 0 1 9-9 9.75 9.75 0 0 1 6.74 2.74L21 8\"/><path d=\"M21 3v5h-5\"/><path d=\"M21 12a9 9 0 0 1-9 9 9.75 9.75 0 0 1-6.74-2.74L3 16\"/><path d=\"M8 16H3v5\"/>", "square-check": "<rect width=\"18\" height=\"18\" x=\"3\" y=\"3\" rx=\"2\"/><path d=\"m16 9-5.5 5.5L8 12\"/>", "letter-text": "<path d=\"M15 5h6\"/><path d=\"M15 12h6\"/><path d=\"M3 19h18\"/><path d=\"m3 12 3.553-7.724a.5.5 0 0 1 .894 0L11 12\"/><path d=\"M3.92 10h6.16\"/>", "clipboard-type": "<rect width=\"8\" height=\"4\" x=\"8\" y=\"2\" rx=\"1\" ry=\"1\"/><path d=\"M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2\"/><path d=\"M9 12v-1h6v1\"/><path d=\"M11 17h2\"/><path d=\"M12 11v6\"/>"};
   const icons = () => { if (icons.done || !window.Sav?.registerIcon) return; icons.done = true; for (const [k, v] of Object.entries(ICONS)) window.Sav.registerIcon('so-' + k, v); };
   const extra = [];
   let refreshFn = null; // an app that reloads its contents by itself (SavPhotos): "Refresh" in place of reloading the page
@@ -1738,8 +1944,9 @@ body:has([data-so-palette]) savoffice-apps > .so-cmd { display: none; }
     if (!handled && c.text) document.execCommand('insertText', false, c.text);
   }
   function items(target, e, o = {}) {
-    const out = [];
-    for (const fn of extra) { try { const x = fn(target, e); if (x?.length) out.push(...x, '-'); } catch { /* an app's items, not this menu */ } }
+    const out = [], late = [];
+    // an app's items (SavOffice.context.add); those marked after (x.after = true) go after the thing's own menu
+    for (const fn of extra) { try { const x = fn(target, e); if (x?.length) (x.after ? late : out).push(...x, '-'); } catch { /* an app's items, not this menu */ } }
     // a thing of the app that says what can be done with it (el.soMenu = () => items): a message, a task, a cell…
     let mine = false;
     for (let n = target; n && n !== document.body; n = n.parentElement || n.getRootNode?.().host) if (typeof n.soMenu === 'function') { try { const x = n.soMenu(e); if (x?.length) { out.push(...x.filter(Boolean), '-'); mine = true; } } catch { /* not this menu */ } break; }
@@ -1756,6 +1963,7 @@ body:has([data-so-palette]) savoffice-apps > .so-cmd { display: none; }
       }
       if (list.length) out.push('-');
     }
+    out.push(...late);
     const field = fieldOf(target);
     // a bar that can be customised (SavOffice.bars.attach), or a button of it: the window of the bars, on that bar. Not in a
     // text field of the bar (the name of the file, the font: there cut, copy and paste), nor on a thing with its own menu
@@ -1768,19 +1976,28 @@ body:has([data-so-palette]) savoffice-apps > .so-cmd { display: none; }
     if (img && !mine && img.src && !img.src.startsWith('data:')) out.push(['so-image', w('open_image'), () => window.open(img.src, '_blank', 'noopener')], '-');
     if (field) {
       const g = grab(field), has = !!g.text || !!sel;
-      out.push(['so-undo-2', w('undo'), () => { field.focus(); document.execCommand('undo'); }], ['so-redo-2', w('redo'), () => { field.focus(); document.execCommand('redo'); }], '-',
+      // a field that cannot be changed (read-only, disabled, a board seen as a viewer): copy and select only
+      const ro = field.readOnly || field.disabled || field.hasAttribute?.('readonly') || field.getAttribute?.('contenteditable') === 'false' || field.getAttribute?.('aria-readonly') === 'true';
+      if (ro) out.push(['so-copy', w('copy'), () => copyOut(g, false), { disabled: !has }], ['so-square-check', w('select_all'), () => { field.focus(); field.select ? field.select() : document.execCommand('selectAll'); }], '-');
+      else out.push(['so-undo-2', w('undo'), () => { field.focus(); document.execCommand('undo'); }], ['so-redo-2', w('redo'), () => { field.focus(); document.execCommand('redo'); }], '-',
         ['so-scissors', w('cut'), () => copyOut(g, true), { disabled: !has }], ['so-copy', w('copy'), () => copyOut(g, false), { disabled: !has }],
         // a text with a format (contenteditable): with it, or the words alone
-        ...(field.isContentEditable ? [['so-copy', w('copy_plain'), async () => { try { await navigator.clipboard.writeText(g.text); } catch { keysNote('C'); } }, { disabled: !g.text }], ['so-clipboard-paste', w('paste'), () => pasteRich(g, field)], ['so-clipboard-paste', w('paste_plain'), () => pasteIn(g)]] : [['so-clipboard-paste', w('paste'), () => pasteIn(g)]]),
-        ['so-text-select', w('select_all'), () => { field.focus(); field.select ? field.select() : document.execCommand('selectAll'); }], '-');
+        ...(field.isContentEditable ? [['so-letter-text', w('copy_plain'), async () => { try { await navigator.clipboard.writeText(g.text); } catch { keysNote('C'); } }, { disabled: !g.text }], ['so-clipboard-paste', w('paste'), () => pasteRich(g, field)], ['so-clipboard-type', w('paste_plain'), () => pasteIn(g)]] : [['so-clipboard-paste', w('paste'), () => pasteIn(g)]]),
+        ['so-square-check', w('select_all'), () => { field.focus(); field.select ? field.select() : document.execCommand('selectAll'); }], '-');
     } else if (sel.trim()) out.push(['so-copy', w('copy'), () => navigator.clipboard?.writeText(sel)], '-');
     if (o.general !== false) {
       if (window.SavOffice?.palette) out.push(['so-command', w('palette') + ' (' + (window.SavOffice.paletteKey || (IS_MAC ? '⌘J' : 'Ctrl+J')) + ')', () => window.SavOffice.palette()]);
       if (history.length > 1) out.push(['so-arrow-left', w('back'), () => history.back()]);
-      out.push(refreshFn ? ['so-rotate-cw', w('refresh'), () => refreshFn()] : ['so-rotate-cw', w('reload'), () => location.reload()]);
+      out.push(refreshFn ? ['so-refresh-cw', w('refresh'), () => refreshFn()] : ['so-refresh-cw', w('reload'), () => location.reload()]);
     }
-    // no line at the ends or twice
-    return out.filter((x, i, a) => x !== '-' || (i > 0 && i < a.length - 1 && a[i - 1] !== '-'));
+    return tidy(out);
+  }
+  /** no line at the ends or twice (whatever the lists given, e.g. «x, -, -» at the end) */
+  function tidy(l) {
+    const out = [];
+    for (const x of (l || []).filter(Boolean)) if (x !== '-' || (out.length && out[out.length - 1] !== '-')) out.push(x);
+    while (out[out.length - 1] === '-') out.pop();
+    return out;
   }
   // ---- the menu: sav-context-menu of SavComponents (1.2.1+) on the whole page. It opens with the right click, a long press on
   // touch screens, the menu key and Shift F10, and never takes the focus from a text field (its caret and selection stay)
@@ -1834,7 +2051,9 @@ body:has([data-so-palette]) savoffice-apps > .so-cmd { display: none; }
       e.stopPropagation();
       const i = list[+e.detail.value];
       // the menu has already closed: an action that opens a dialog or moves the focus keeps it
-      if (i?.[2]) { try { const r = i[2](); if (r?.catch) r.catch(() => {}); } catch (err) { console.error(err); } }
+      // an item that fails says so (the apps' own menus do the same), instead of doing nothing in silence
+      const oops = (err) => { console.error(err); if (err?.name !== 'AbortError') window.Sav?.toast?.(err?.message || (it() ? 'Non è andata: riprova.' : 'That did not work: try again.'), { variant: 'danger', placement: 'bottom-start' }); };
+      if (i?.[2]) { try { const r = i[2](); if (r?.catch) r.catch(oops); } catch (err) { oops(err); } }
     });
   }
   if (document.body) mount(); else document.addEventListener('DOMContentLoaded', mount, { once: true });
@@ -1887,6 +2106,7 @@ body:has([data-so-palette]) savoffice-apps > .so-cmd { display: none; }
   function show(x, y, l, o = {}) {
     mount();
     if (!cm || typeof cm.show !== 'function') return false;
+    l = tidy(l); // no line at the ends or twice, as in items()
     pending = { list: l, label: o.label };
     if (!cm.show(x, y, null)) { pending = null; return false; }
     return true;

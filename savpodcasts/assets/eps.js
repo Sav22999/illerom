@@ -3,7 +3,7 @@
  * can be done with them (queue, played, star, follow). A row keeps itself up to date: the player calls _upd on every
  * element with data-ep="<id>" (epChanged), so the progress moves in every list on screen.
  */
-import { copyText, drop, fail, h, icon, toast } from './ui.js';
+import { confirm, copyText, drop, fail, h, icon, soItems, toast } from './ui.js';
 import { getLang, t, when } from './i18n.js';
 import { S, EPS, api, keep } from './store.js';
 import { clock, current, dropEpisode as dropFromPlayer, epChanged, isPlaying, play, position, settled } from './player.js';
@@ -146,6 +146,30 @@ export const epMenu = (ep, o = {}) => () => [
   ['download', t('download_audio'), () => download(ep)],
   ['link', t('copy_link'), () => copyText(ep.audio)],
 ];
+/** Play, pause or resume an episode: the first item of its right click (its button on a row, a card, its page). */
+export const playItem = (ep) => {
+  const e = EPS.get(ep.id) || ep, isCur = current()?.id === e.id, on = isCur && isPlaying(), pos = isCur ? position() : e.pos;
+  return [on ? 'pause' : 'play', t(on ? 'pause' : pos > 0 ? 'resume' : 'play'), () => play(e)];
+};
+/** The right click (a long press) on an episode: play it, then what its ⋮ menu does. */
+export const epContext = (ep, o = {}) => () => soItems([playItem(ep), '-', ...epMenu(ep, o)()]);
+
+/**
+ * The menu of a podcast (a cover, a podcast followed on the side): its right click. Open it; follow it, or its settings,
+ * the address of its feed, and unfollow it last.
+ */
+export const podMenu = (p, box) => () => {
+  const sub = p.id ? S.subs.find((x) => x.id === p.id) : null;
+  return soItems([
+    ['folder-open', t('open'), () => (p.id ? go('#/p/' + p.id) : openFeed(p.url, box))],
+    '-',
+    p.id && !sub ? ['plus', t('follow'), () => follow(p, true)] : null,
+    sub && S.user ? ['sliders-horizontal', t('pod_settings'), async () => { const { podSettings } = await import('./podcast.js'); podSettings(p, sub); }] : null,
+    p.url || sub?.url ? ['link', t('copy_feed'), () => copyText(p.url || sub.url)] : null,
+    sub ? '-' : null,
+    sub ? ['x', t('unfollow'), async () => { if (!(await confirm(t('unfollow'), p.title, t('unfollow')))) return; await follow(p, false); }, { danger: true }] : null,
+  ]);
+};
 
 // ------------------------------------------------------------------ an episode as a row
 
@@ -159,6 +183,7 @@ export function epRow(ep, opts = {}) {
     opts.podcast ? h('a.ep-cv', { href: '#/e/' + ep.id, tabindex: '-1', 'aria-hidden': 'true' }, cover(ep.thumb, ep.podcast?.title || ep.title, 'sm')) : null,
     h('div.ep-main', meta, h('a.ep-title', { href: '#/e/' + ep.id }, ep.title), opts.summary && ep.summary ? h('p.ep-sum', ep.summary) : null, foot),
     h('div.ep-act', playB, menu));
+  row.soMenu = epContext(ep, opts);
   row._upd = () => {
     const e = EPS.get(ep.id) || ep, isCur = current()?.id === e.id, on = isCur && isPlaying();
     const pos = isCur ? position() : e.pos, total = e.dur || 0;
@@ -199,5 +224,6 @@ export function podCard(p, o = {}) {
     h('span.pc-cv', cover(p.image || p.thumb, p.title), p.new ? h('sav-badge.pc-new', { variant: 'primary', pill: true, size: 'sm' }, String(p.new > 99 ? '99+' : p.new)) : null, h('span.pc-busy', h('sav-spinner'))),
     h('span.pc-t', p.title), p.author ? h('span.pc-a', p.author) : null,
     o.details ? h('span.pc-d', [p.episodes ? (p.episodes === 1 ? t('episodes_1') : t('episodes_n', { n: p.episodes })) : null, p.latest ? t('updated_w', { w: day(p.latest) }) : null].filter(Boolean).join(' · ')) : null);
+  card.soMenu = podMenu(p, card);
   return card;
 }

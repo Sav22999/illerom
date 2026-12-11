@@ -794,7 +794,7 @@ export async function startEdit(ctx) {
   const styleBox = h('div.edstyle');
   const pagesMenu = drop(h('sav-button', { icon: 'layers', size: 'sm', appearance: 'ghost', variant: 'neutral', caret: true, label: t('pages') }, h('span.lbl', t('pages'))), () => [
     ['file-plus', t('add_blank'), addBlank], ['file-up', t('insert_pdf'), insertPdfAsk], ['images', t('insert_images'), insertImagesAsk], ['combine', t('merge_pdfs'), merge], '-',
-    ['copy-plus', t('duplicate'), duplicate], ['rotate-ccw', t('rotate_left'), () => rotate(-90)], ['rotate-cw', t('rotate_right'), () => rotate(90)], ['scissors', t('extract'), extract], '-',
+    ['copy-plus', t('duplicate'), duplicate], ['rotate-ccw', t('rotate_left'), () => rotate(-90)], ['rotate-cw', t('rotate_right'), () => rotate(90)], ['file-output', t('extract'), extract], '-',
     ['trash', t('delete_pages'), remove, { danger: true }]], { label: t('pages') });
   const formTrig = h('sav-button', { icon: 'form', size: 'sm', appearance: 'ghost', variant: 'neutral', caret: true, label: t('tool_form') }, h('span.lbl', t('tool_form')));
   const formMenu = drop(formTrig, () => [{ head: t('tool_form') }, [E.tool === 'f:sel' ? 'check' : 'mouse-pointer-2', t('form_select'), () => setTool('f:sel')], '-',
@@ -920,6 +920,11 @@ export async function startEdit(ctx) {
         else ctx.goTo(i);
         paintPanel(); paintBar();
       });
+      // the right click: on the pages chosen if this is one of them, else on this page alone
+      el.soMenu = () => {
+        const run = (fn) => () => { if (!E.sel.has(i)) { E.sel.clear(); E.sel.add(i); paintPanel(); paintBar(); } fn(); };
+        return [{ head: E.sel.has(i) && E.sel.size > 1 ? t('n_chosen', { n: E.sel.size }) : t('page_n', { n: i }) }, ['copy-plus', t('duplicate'), run(duplicate)], ['rotate-ccw', t('rotate_left'), run(() => rotate(-90))], ['rotate-cw', t('rotate_right'), run(() => rotate(90))], ['file-output', t('extract'), run(extract)], '-', ['trash', t('delete_pages'), run(remove), { danger: true }]];
+      };
       sort.append(el);
       pageCanvas(V.doc, i, 110).then((c) => pic.replaceChildren(c)).catch(() => {});
     }
@@ -1018,7 +1023,16 @@ export async function startEdit(ctx) {
     if (pdfs.length) await insertPdfs(pdfs, false);
     if (pics.length) await insertImages(pics);
   }
-  return { stop, takeFiles, key, exportBytes, layoutBar, setTool, objects: () => E.objs.length };
+  /** The right click on the pages in the edit mode (viewer.js): an object (it is chosen) can be deleted; undo, redo, save. */
+  function menu(e) {
+    const el = e?.target?.closest?.('.edobjs [data-id]'), o = el ? byId(el.dataset.id) : null;
+    if (o) pickObj(o.id);
+    const d = window.SavOffice?.driveItem?.(false);
+    return [['undo-2', t('undo'), () => undoRedo(true), { kbd: 'Mod+Z', disabled: !E.undo.length }], ['redo-2', t('redo'), () => undoRedo(false), { kbd: 'Mod+Shift+Z', disabled: !E.redo.length }], '-',
+      ['download', t('save_download'), () => saveDownload(), { kbd: 'Mod+S' }], d ? ['cloud-upload', d.label, () => saveDrive(d)] : null, ['check', t('done'), () => stop()],
+      o ? '-' : null, o ? ['trash', t('delete'), () => delObj(o.id), { danger: true }] : null];
+  }
+  return { stop, takeFiles, key, exportBytes, layoutBar, setTool, menu, objects: () => E.objs.length };
 
   function prefsOf() {
     let x = {};

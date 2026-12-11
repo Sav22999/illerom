@@ -12,7 +12,7 @@ import { prefs, setPrefs } from './account.js';
 import { addDays, dayLabel, daysBetween, keyParts, todayKey, weekday } from './time.js';
 import { openTask } from './task.js';
 import { addDialog } from './add.js';
-import { PRIO_COLOR, toggleDone } from './tasks.js';
+import { PRIO_COLOR, taskMenu, toggleDone } from './tasks.js';
 
 const tz = () => prefs().tz || Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC';
 const today = () => todayKey(tz());
@@ -99,6 +99,7 @@ function row(x, l, ctx, at, dw, from) {
     });
   }
   const el = h('div.grow' + (x.done ? '.done' : ''), { 'data-id': x.id }, name, track);
+  el.soMenu = () => taskMenu(x, ctx, el); // its right click (a long press), as on a task of a list
   el._g = { l, ctx, dw, from };
   return el;
 }

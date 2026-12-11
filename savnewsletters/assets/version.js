@@ -1,7 +1,14 @@
 /** The version of SavNewsletters (in the footer) and what changed in each one (the page #/changelog). Newest first. */
-export const VERSION = '1.2.10';
+export const VERSION = '1.2.11';
 
 export const CHANGES = [
+  {
+    v: '1.2.11', date: '2026-12-11', items: [
+      ['Right click (a long press on phones) on a group, a newsletter, a template, a subscriber, a member or a block of the editor: Open, Open in a new tab and what its buttons do (make a copy, edit, add to favourites, copy the address, move up or down, delete…)', 'Clic destro (una pressione lunga sui telefoni) su un gruppo, una newsletter, un template, un iscritto, un membro o un blocco dell’editor: Apri, Apri in una nuova scheda e quello che fanno i suoi pulsanti (duplica, modifica, aggiungi ai preferiti, copia l’indirizzo, sposta su o giù, elimina…)'],
+      ['The ⋮ menu of a newsletter can make a copy of it too, as its page does', 'Il menu ⋮ di una newsletter può anche duplicarla, come fa la sua pagina'],
+      ['The same icon for the same action as in the other SavOffice apps: opening or importing a file, editing a template, moving up and down, opening the page, deleting for good', 'La stessa icona per la stessa azione delle altre app di SavOffice: aprire o importare un file, modificare un template, spostare su e giù, aprire la pagina, eliminare per sempre'],
+    ],
+  },
   {
     v: '1.2.10', date: '2026-12-11', items: [
       ['The top bar has the button that searches a command (⌘), next to the SavOffice apps: it opens the same search as ⌘J / Ctrl+J, with a mouse or a finger too. On phones it is in the menu of the long press', 'La barra in alto ha il pulsante che cerca un comando (⌘), accanto alle app di SavOffice: apre la stessa ricerca di ⌘J / Ctrl+J, anche con il mouse o con un dito. Sui telefoni è nel menu della pressione prolungata'],

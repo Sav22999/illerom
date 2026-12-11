@@ -179,7 +179,13 @@ export function waiting(root) {
   };
   put(root, h('div.home', h('header.htop', brand(), h('div.spacer'), userMenu()),
     h('div.wait', h('sav-card.auth', h('div.stack', empty('clock', t('wait_title'), t('wait_text', { email: S.user.email })),
-      h('div.prow.wrap.cen', primary(t('wait_check'), { icon: 'refresh', onclick: async () => { const me = await api('auth.me'); if (me.user) setUser(me.user, me.csrf); if (me.user?.activated) go('#/'); else toast(t('wait_still'), 'neutral'); } }), btn(t('sign_out'), { icon: 'log-out', onclick: signOut })),
+      h('div.prow.wrap.cen', primary(t('wait_check'), { icon: 'refresh-cw', onclick: async () => { const me = await api('auth.me'); if (me.user) setUser(me.user, me.csrf); if (me.user?.activated) go('#/'); else toast(t('wait_still'), 'neutral'); } }), btn(t('sign_out'), { icon: 'log-out', onclick: signOut })),
       btn(t('delete_account'), { size: 'sm', appearance: 'ghost', variant: 'danger', onclick: del })))), credit()));
   document.title = 'SavDrive';
 }
+
+/** The places of the side menu, in their own order: which are pinned and in which order is chosen in Settings → Home
+ *  (SavOffice.home, ../../assets/savoffice/savoffice.js); the others are under «More sections». */
+export const PLACES = () => [['root', 'hard-drive', t('my_drive')], ['recent', 'clock', t('recent')], ['starred', 'star', t('starred')], ['withme', 'users', t('withme')], ['shared', 'link', t('shared')], ['temp', 'timer', t('temp')], ['vault', 'lock', t('vault')], ['trash', 'trash-2', t('trash')]]
+  .map(([id, icon, label]) => ({ id, icon, label, keep: id === 'root' || null }));
+export const placeHref = (id) => (id === 'root' ? '#/' : '#/' + id);

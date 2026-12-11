@@ -198,6 +198,19 @@ export async function editorScreen(root, id, tab = 'questions') {
     card.addEventListener('dragleave', () => card.classList.remove('dropto'));
     card.addEventListener('drop', (e) => { e.preventDefault(); card.classList.remove('dropto'); const from = pos(e.dataTransfer.getData('text/plain')), to = pos(q.id); if (from < 0 || from === to) return; const [x] = F.items.splice(from, 1); F.items.splice(to, 0, x); saveItems(); drawCanvas(); });
     add(card, grip);
+    const dup = () => { const c = structuredClone(q); c.id = uid(); for (const k of ['opts', 'rows', 'cols']) if (c[k]) { const map = {}; c[k] = c[k].map((o) => { const n = uid(); map[o.id] = n; return { ...o, id: n }; }); if (k === 'opts' && c.correct) c.correct = c.correct.map((x) => map[x]).filter(Boolean); } F.items.splice(pos(q.id) + 1, 0, c); sel = c.id; saveItems(); drawCanvas(); };
+    const del = () => { const i2 = pos(q.id); F.items.splice(i2, 1); sel = F.items[Math.max(0, i2 - 1)]?.id || null; saveItems(); drawCanvas(); toast(t('question_deleted'), 'neutral', { duration: 5000 }); };
+    // what the ⋮ of a choice question offers (shuffle, «Other», how many, go by the answer)
+    const opts = () => [
+      ['shuffle', t('shuffle_opts'), () => { q.shuffle = !q.shuffle; saveItems(); redraw(q); }, { check: !!q.shuffle }],
+      q.t === 'single' || q.t === 'multi' ? ['plus', t('other_option'), () => { q.other = !q.other; saveItems(); redraw(q); }, { check: !!q.other }] : null,
+      q.t === 'multi' ? ['sliders-horizontal', t('how_many'), () => limitsDialog(q, () => { saveItems(); redraw(q); })] : null,
+      q.t === 'single' || q.t === 'dropdown' ? ['git-branch', t('go_by_answer'), () => { q.branch = !q.branch; if (!q.branch) for (const o of q.opts) delete o.go; saveItems(); redraw(q); }, { check: !!q.branch }] : null,
+    ];
+    // the right click (a long press) on a question, chosen or not: the buttons of its foot and its ⋮ (SavOffice.context)
+    card.soMenu = () => [
+      ['arrow-up', t('move_up'), () => move(q, -1), { disabled: i === 0 }], ['arrow-down', t('move_down'), () => move(q, 1), { disabled: i === F.items.length - 1 }],
+      ['copy-plus', t('duplicate'), dup], ...(CHOICE.includes(q.t) ? ['-', ...opts()] : []), '-', ['trash', t('delete'), del, { danger: true }]];
     if (!on) return previewCard(card, q, i);
 
     const changed = () => saveItems();
@@ -212,17 +225,12 @@ export async function editorScreen(root, id, tab = 'questions') {
     const foot = h('div.qfoot',
       quiz ? h('div.points', icon('trophy'), h('sav-number-input', { value: q.points ?? 1, min: 0, max: 100, size: 'sm', limits: 'never', 'aria-label': t('points'), onchange: (e) => { q.points = Math.max(0, Math.min(100, +e.currentTarget.value || 0)); changed(); } }), h('small.muted', t('points'))) : null,
       h('div.spacer'),
-      iconBtn('chevron-up', t('move_up'), () => move(q, -1), { disabled: i === 0 || null }), iconBtn('chevron-down', t('move_down'), () => move(q, 1), { disabled: i === F.items.length - 1 || null }),
-      iconBtn('copy-plus', t('duplicate'), () => { const c = structuredClone(q); c.id = uid(); for (const k of ['opts', 'rows', 'cols']) if (c[k]) { const map = {}; c[k] = c[k].map((o) => { const n = uid(); map[o.id] = n; return { ...o, id: n }; }); if (k === 'opts' && c.correct) c.correct = c.correct.map((x) => map[x]).filter(Boolean); } F.items.splice(pos(q.id) + 1, 0, c); sel = c.id; saveItems(); drawCanvas(); }),
-      iconBtn('trash', t('delete'), () => { const i2 = pos(q.id); F.items.splice(i2, 1); sel = F.items[Math.max(0, i2 - 1)]?.id || null; saveItems(); drawCanvas(); toast(t('question_deleted'), 'neutral', { duration: 5000 }); }),
+      iconBtn('arrow-up', t('move_up'), () => move(q, -1), { disabled: i === 0 || null }), iconBtn('arrow-down', t('move_down'), () => move(q, 1), { disabled: i === F.items.length - 1 || null }),
+      iconBtn('copy-plus', t('duplicate'), dup),
+      iconBtn('trash', t('delete'), del),
       STATIC.includes(q.t) ? null : h('span.qsep'),
       STATIC.includes(q.t) ? null : (() => { const s = h('sav-switch', { checked: !!q.req || null, size: 'sm' }, t('required')); s.addEventListener('change', () => { q.req = s.checked; changed(); }); return s; })(),
-      CHOICE.includes(q.t) ? dropBtn('ellipsis-vertical', t('more'), () => [
-        ['shuffle', t('shuffle_opts'), () => { q.shuffle = !q.shuffle; changed(); redraw(q); }, { check: !!q.shuffle }],
-        q.t === 'single' || q.t === 'multi' ? ['plus', t('other_option'), () => { q.other = !q.other; changed(); redraw(q); }, { check: !!q.other }] : null,
-        q.t === 'multi' ? ['sliders-horizontal', t('how_many'), () => limitsDialog(q, () => { changed(); redraw(q); })] : null,
-        q.t === 'single' || q.t === 'dropdown' ? ['git-branch', t('go_by_answer'), () => { q.branch = !q.branch; if (!q.branch) for (const o of q.opts) delete o.go; changed(); redraw(q); }, { check: !!q.branch }] : null,
-      ], { caret: false, placement: 'bottom-end' }) : null);
+      CHOICE.includes(q.t) ? dropBtn('ellipsis-vertical', t('more'), opts, { caret: false, placement: 'bottom-end' }) : null);
     add(card, foot);
     return card;
   }

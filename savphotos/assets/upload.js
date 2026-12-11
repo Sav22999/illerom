@@ -423,7 +423,7 @@ function paint() {
       h('div.uinfo', h('span.uname', a.name), h('small', a.err ? errText(a.err) : t(a.reused ? 'up_album_more' : 'up_album', { name: a.name, n: a.n }))), a.id ? btn(t('open'), { size: 'sm', appearance: 'ghost', href: '#/album/' + a.id }) : null))) : null,
     j.others.length ? h('div.uskip', h('small.muted', icon('alert-triangle'), ' ', t('up_others', { n: j.others.length })), btn(j.open ? t('hide') : t('show_which'), { size: 'sm', appearance: 'ghost', onclick: () => { j.open = !j.open; paint(); } })) : null,
     j.open && j.others.length ? h('ul.uskiplist', j.others.slice(0, 200).map((x) => h('li', x)), j.others.length > 200 ? h('li.muted', '…') : null) : null,
-    !j.running && (fails(j).length && !j.quota || j.quota) ? h('div.prow.upact', fails(j).length && !j.quota ? btn(t('retry_failed'), { size: 'sm', icon: 'refresh', onclick: () => { const items = fails(j).map((e) => ({ file: e.file, folder: e.folder })); job = null; startUpload(items, j.album); } }) : null,
+    !j.running && (fails(j).length && !j.quota || j.quota) ? h('div.prow.upact', fails(j).length && !j.quota ? btn(t('retry_failed'), { size: 'sm', icon: 'refresh-cw', onclick: () => { const items = fails(j).map((e) => ({ file: e.file, folder: e.folder })); job = null; startUpload(items, j.album); } }) : null,
       j.quota ? btn(t('space_drive'), { size: 'sm', icon: 'hard-drive', href: '../savdrive/#/settings' }) : null) : null);
   panel.classList.toggle('collapsed', upMin);
 }

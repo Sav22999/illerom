@@ -265,7 +265,7 @@ body.onboard { overflow: hidden; overscroll-behavior: none; position: fixed; ins
 .hbottom { display: none; }
 @media (max-width: 900px) {
   .hbottom { display: block; }
-  .home:has(> .hbottom) { padding-bottom: calc(4.4rem + env(safe-area-inset-bottom)); }
+  .home:has(> .hbottom:not(.so-bnav)) { padding-bottom: calc(4.4rem + env(safe-area-inset-bottom)); } /* SavOffice.bottomNav pads the body itself */
   .home:has(> .hbottom) .hside sav-menu { display: none; } /* the bar takes its place */
 }
 /* a fixed space chosen in a bar (⋮ → Customise the bars); an adaptive one is a .spacer */

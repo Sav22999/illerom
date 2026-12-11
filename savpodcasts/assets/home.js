@@ -3,12 +3,12 @@
  * feeds that are old are read again (pod.refresh, again while some are still arriving after an import): when something
  * new came, the lists are drawn again.
  */
-import { btn, empty, fail, h, primary, put, toggle } from './ui.js';
+import { btn, empty, fail, h, primary, put, soItems, toggle } from './ui.js';
 import { t } from './i18n.js';
 import { EPS, S, api, keep } from './store.js';
 import { commands, prefs, setPrefs } from './account.js';
 import { frame, head, section } from './shell.js';
-import { cover, dur, epRow, forget } from './eps.js';
+import { cover, dur, epContext, epMenu, epRow, forget } from './eps.js';
 import { clock, current, isPlaying, play, position } from './player.js';
 import { importOpml } from './library.js';
 
@@ -52,7 +52,8 @@ function contCard(ep) {
   };
   card._upd();
   const x = h('sav-button.cc-x', { size: 'sm', appearance: 'ghost', variant: 'neutral', square: true, icon: 'x', label: t('forget_ep'), title: t('forget_ep'), onclick: (ev) => { ev.stopPropagation(); forget(ep).catch(fail); } });
-  return h('div.ccw', card, x);
+  // the right click (a long press): go on, then what the ⋮ of an episode does (Remove from Continue listening among them)
+  return Object.assign(h('div.ccw', card, x), { soMenu: epContext(ep) });
 }
 
 /** A small card of "Listen again": an episode played to the end, from the start. */
@@ -67,6 +68,8 @@ function againCard(ep) {
     card.setAttribute('aria-label', `${ep.title} – ${on ? t('pause') : t('listen_again')}`);
   };
   card._upd();
+  // the right click (a long press): listen again (as a press does), then what the ⋮ of an episode does
+  card.soMenu = () => { const on = current()?.id === ep.id && isPlaying(); return soItems([[on ? 'pause' : 'rotate-ccw', t(on ? 'pause' : 'listen_again'), () => card.click()], '-', ...epMenu(ep)()]); };
   return card;
 }
 

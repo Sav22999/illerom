@@ -62,11 +62,16 @@ export async function addressesScreen(root, adding) {
     const F = S.folders[a.id], inbox = F?.list?.find((f) => f.raw.toUpperCase() === 'INBOX');
     const status = F?.err ? h('div.astat.bad', icon('circle-alert'), h('span', errText(F.err)), F.err.data?.server ? h('code.srv', F.err.data.server) : null)
       : F ? h('div.astat.ok', icon('check'), h('span', inbox?.unread ? t('unread_n', { n: inbox.unread }) : t('all_read'))) : h('div.astat', h('sav-spinner'), h('span', t('checking')));
-    return h('sav-card.acard', { appearance: 'outlined' },
+    const inboxHref = `#/m/${encodeURIComponent(a.id)}/INBOX`;
+    const c = h('sav-card.acard', { appearance: 'outlined' },
       h('div.ahead', h('span.gdot.big', { style: `--g:${a.color}` }, (a.name || a.email)[0].toUpperCase()), h('div.grow', h('b.aemail', a.email), h('small.muted', [a.name, PROVIDER[a.provider] || a.imap.host, a.auth === 'xoauth2' ? t('via_ms') : null].filter(Boolean).join(' · ')))),
       status,
-      h('div.aact', btn(t('open_inbox'), { size: 'sm', icon: 'inbox', href: `#/m/${encodeURIComponent(a.id)}/INBOX` }), h('span.spacer'),
-        btn(t('edit'), { size: 'sm', appearance: 'ghost', icon: 'pen-line', onclick: () => editBox(a) }), btn(t('remove'), { size: 'sm', appearance: 'ghost', variant: 'danger', onclick: () => removeBox(a).catch(fail) })));
+      h('div.aact', btn(t('open_inbox'), { size: 'sm', icon: 'inbox', href: inboxHref }), h('span.spacer'),
+        btn(t('edit'), { size: 'sm', appearance: 'ghost', icon: 'pencil', onclick: () => editBox(a) }), btn(t('remove'), { size: 'sm', appearance: 'ghost', variant: 'danger', onclick: () => removeBox(a).catch(fail) })));
+    // its right click: the same as its buttons
+    c.soMenu = () => [['folder-open', t('open_inbox_m'), () => go(inboxHref)], ['app-window', t('new_tab'), () => window.open(new URL(inboxHref, location.href).href, '_blank', 'noopener')], '-',
+      ['pencil', t('edit'), () => editBox(a)], '-', ['trash', t('remove'), () => removeBox(a).catch(fail), { danger: true }]];
+    return c;
   };
   const draw = () => put(frame.main, h('div.addr',
     h('div.hhead', h('div', h('h1', t('g_mailboxes')), h('p.muted', t('addresses_t'))), h('span.spacer'), S.accounts.length < 10 ? btn(t('add_mailbox'), { icon: 'plus', variant: 'primary', appearance: 'solid', onclick: add }) : null),

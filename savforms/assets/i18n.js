@@ -186,6 +186,8 @@ const T = {
   search_forms: ['Search forms', 'Cerca moduli'],
   no_forms: ['No forms yet', 'Ancora nessun modulo'],
   no_forms_t: ['Start from a model above, or from a blank page.', 'Parti da un modello qui sopra, o da una pagina vuota.'],
+  no_recent: ['Nothing yet', 'Ancora niente'],
+  no_recent_t: ['The forms you make or change appear here, the latest first.', 'Qui compaiono i moduli che crei o modifichi, i più recenti per primi.'],
   totals: ['{f} forms · {a} answers', '{f} moduli · {a} risposte'],
   new_n: ['{n} new', '{n} nuove'],
   filter: ['Filter', 'Filtro'],

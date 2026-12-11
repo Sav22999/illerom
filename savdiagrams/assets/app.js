@@ -1,4 +1,4 @@
-/** SavDiagrams — the app: start and addresses (#/ home · #/starred · #/trash · #/d/<id> a diagram · #/from-board/<id> a board of SavWhiteboard turned into a diagram · #/settings · #/changelog). */
+/** SavDiagrams — the app: start and addresses (#/ home · #/recent · #/starred · #/templates · #/trash · #/d/<id> a diagram · #/from-board/<id> a board of SavWhiteboard turned into a diagram · #/settings · #/changelog). */
 import { btn, empty, errText, fail, h, primary, put } from './ui.js';
 import { registerIcons } from './icons.js';
 import { getLang, setLang, t } from './i18n.js';
@@ -81,7 +81,8 @@ async function route() {
     if (a === 'from-board' && b) { const { convertBoard } = await import('./home.js'); return await convertBoard(b); }
     if (a === 'd' && b) { const { editorScreen } = await import('./editor.js'); const x = await editorScreen(root, b); if (n === turn) leave = x; else x?.(); return; }
     const { homeScreen } = await import('./home.js');
-    homeScreen(root, a === 'trash' || a === 'templates' || a === 'starred' ? a : '');
+    const x = homeScreen(root, a === 'trash' || a === 'templates' || a === 'starred' || a === 'recent' ? a : '');
+    if (n === turn) leave = x; else x?.();
   } catch (e) {
     if (n !== turn) return;
     if (!e.code) console.error(e);

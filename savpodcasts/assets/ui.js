@@ -62,16 +62,21 @@ function fillMenu(d, items) {
   d.addEventListener('sav-select', (e) => { const i = list[+e.detail.value]; if (i?.[2]) setTimeout(() => { const r = i[2](); if (r?.catch) r.catch(fail); }, 20); });
   return d;
 }
-/** A menu of a button. items may be a function, asked again every time it opens. */
+/** A menu of a button. items may be a function, asked again every time it opens; no line at the ends or twice. */
 export function drop(trigger, items, o = {}) {
   trigger.slot = 'trigger';
   const d = h('sav-dropdown', { placement: o.placement || 'bottom-start', label: o.label || trigger.getAttribute('label') || trigger.textContent, 'sheet-on-mobile': o.sheet !== false }, trigger);
   let list = [];
-  const build = () => { for (const x of [...d.children]) if (x !== trigger) x.remove(); list = (typeof items === 'function' ? items() : items).filter(Boolean); list.forEach((i, n) => d.append(i === '-' ? h('sav-divider') : i instanceof Node ? i : i.head ? h('sav-menu-label', i.head) : item(String(n), i[0], i[1], i[3]))); };
+  const build = () => { for (const x of [...d.children]) if (x !== trigger) x.remove(); list = (typeof items === 'function' ? items() : items).filter(Boolean).filter((x, i, l) => x !== '-' || (i > 0 && i < l.length - 1 && l[i - 1] !== '-')); list.forEach((i, n) => d.append(i === '-' ? h('sav-divider') : i instanceof Node ? i : i.head ? h('sav-menu-label', i.head) : item(String(n), i[0], i[1], i[3]))); };
   if (typeof items === 'function') { for (const ev of ['pointerdown', 'keydown']) trigger.addEventListener(ev, () => { if (!d.open) build(); }, true); } else build();
   d.addEventListener('sav-select', (e) => { e.stopPropagation(); const i = list[+e.detail.value]; if (i?.[2]) setTimeout(() => { const r = i[2](); if (r?.catch) r.catch(fail); }, 20); });
   return d;
 }
+/**
+ * The items of a right click (el.soMenu, read by SavOffice.context): the same as a menu's; an action that fails says so,
+ * as in drop() (the shared menu only runs it).
+ */
+export const soItems = (items) => (items ? items.filter(Boolean).map((i) => (Array.isArray(i) && i[2] ? [i[0], i[1], () => { try { const r = i[2](); if (r?.catch) r.catch(fail); } catch (e) { fail(e); } }, i[3]] : i)) : null);
 export const dropBtn = (ic, label, items, o = {}) => drop(h('sav-button', { icon: ic, label: o.text ? null : label, title: label, caret: o.caret !== false, appearance: o.appearance || 'ghost', variant: o.variant || 'neutral', size: o.size || 'sm' }, o.text ? h('span.lbl', label) : null), items, { label, ...o });
 /** A menu at a point (right click). */
 export function menuAt(x, y, items, o = {}) {

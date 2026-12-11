@@ -139,7 +139,7 @@ export async function catsPage(root) {
   const main = h('main.hmain.dmain', head, note, box);
   frame(root, 'cats', main, { cls: 'photos' });
   document.title = t('cats') + ' – SavPhotos';
-  commands([t('cats'), [['refresh', t('look_again'), () => kickCats(true)]]]);
+  commands([t('cats'), [['refresh-cw', t('look_again'), () => kickCats(true)]]]);
   put(box, h('div.plgrid', Array.from({ length: 4 }, () => h('sav-skeleton', { shape: 'rect', style: 'height:12rem;border-radius:16px' }))));
   async function load() {
     try { data = await api('photos.cats'); } catch (e) { if (!gone) { put(note); put(box, h('div.dempty', empty('cloud-off', errText(e)))); } return; }
@@ -159,7 +159,7 @@ export async function catsPage(root) {
       const a = h('a.plcard', { href: '#/cat/' + k.kind },
         (() => { const im = h('span.plimg'); thumbFor(k.cover).then((u) => { im.style.backgroundImage = `url("${u}")`; }, () => im.append(icon('image'))); return im; })(),
         h('span.pltext', h('b', icon(CAT_ICONS[k.kind] || 'shapes'), ' ', catName(k.kind)), h('small', t(k.count === 1 ? 'n_photos_1' : 'n_photos', { n: k.count.toLocaleString(getLang()) }))));
-      a.soMenu = () => [['images', t('open_place'), () => go('#/cat/' + k.kind)], ['external-link', t('new_tab'), () => window.open(a.href, '_blank', 'noopener')]];
+      a.soMenu = () => [['folder-open', t('open_place'), () => go('#/cat/' + k.kind)], ['app-window', t('new_tab'), () => window.open(a.href, '_blank', 'noopener')]];
       return a;
     };
     put(box, h('p.muted.small', t('cats_t')), h('div.plgrid', data.kinds.map(card)));

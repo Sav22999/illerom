@@ -64,7 +64,7 @@ export function settingsScreen(root, want = '') {
   };
   const data = () => section(t('your_data'), t('your_data_t'),
     row(t('export_data'), t('export_data_t'), small(t('export_data'), { icon: 'download', onclick: async () => { try { const r = await fetch('api/?r=auth.export', { cache: 'no-store' }); if (!r.ok) throw Object.assign(new Error(), { code: 'server' }); download(await r.blob(), 'savcalendar-data.json'); } catch (e) { fail(Object.assign(e, { code: e.code || 'network' })); } } })),
-    row(t('delete_account'), t('delete_account_short'), btn(t('delete_account'), { icon: 'trash', variant: 'danger', appearance: 'soft', size: 'sm', onclick: del })));
+    row(t('delete_account'), t('delete_account_short'), btn(t('delete_account'), { icon: 'trash-2', variant: 'danger', appearance: 'soft', size: 'sm', onclick: del })));
 
   // ---------------------------------------------------------------- phones and other apps (CalDAV, dav/index.php), as in SavContacts
   const devices = () => {

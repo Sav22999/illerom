@@ -2,12 +2,12 @@
  * A podcast: its cover and details, Follow, its own settings (speed, skips), its episodes (search, newest or oldest first,
  * only those not played; 100 at a time). Opening a podcast followed marks its episodes as seen (no longer "new").
  */
-import { btn, confirm, copyText, dialog, drop, empty, fail, h, icon, primary, put, select, toast } from './ui.js';
+import { btn, confirm, copyText, dialog, drop, empty, fail, h, icon, primary, put, select, soItems, toast } from './ui.js';
 import { catName, getLang, t } from './i18n.js';
 import { S, api, keep, pod } from './store.js';
 import { commands, prefs } from './account.js';
 import { frame } from './shell.js';
-import { cover, epRow, follow } from './eps.js';
+import { cover, epRow, follow, playItem } from './eps.js';
 import { SPEEDS, epChanged, play } from './player.js';
 import { G, needAccount } from './guest.js';
 
@@ -31,7 +31,7 @@ export function notes(html) {
 }
 
 /** The settings of one podcast followed: speed, skip the start, skip the end. */
-function podSettings(p, sub) {
+export function podSettings(p, sub) {
   const s = { ...(sub.settings || {}) };
   const def = prefs().speed || 1;
   const secs = [0, 5, 10, 15, 20, 30, 45, 60, 90, 120, 180];
@@ -83,9 +83,16 @@ export async function podcastScreen(root, id) {
     '-',
     p.link ? ['external-link', t('website'), () => window.open(p.link, '_blank', 'noopener')] : null,
     ...(p.funding || []).map((f) => ['hand-heart', f.text || t('support'), () => window.open(f.url, '_blank', 'noopener')]),
-    ['rss', t('copy_feed'), () => copyText(p.url)],
+    ['link', t('copy_feed'), () => copyText(p.url)],
   ];
   const headBox = h('section.phead');
+  // the right click (a long press) on the head: play, follow or not, then what its ⋮ does
+  headBox.soMenu = () => {
+    const first = eps.find((e) => !e.done) || eps[0];
+    return soItems([first ? playItem(first) : null,
+      p.sub ? null : ['plus', t('follow'), async () => { await follow(p, true); p.sub = true; drawHead(); }], '-', ...menuItems(),
+      p.sub ? '-' : null, p.sub ? ['x', t('unfollow'), async () => { if (!(await confirm(t('unfollow'), p.title, t('unfollow')))) return; await follow(p, false); p.sub = false; drawHead(); }, { danger: true }] : null]);
+  };
   function drawHead() {
     const firstNew = eps.find((e) => !e.done) || eps[0];
     put(headBox, h('div.ph-cv', cover(p.image, p.title, 'lg')),
@@ -97,6 +104,9 @@ export async function podcastScreen(root, id) {
         p.descr ? h('sav-details.ph-d', { summary: t('about'), appearance: 'plain' }, h('div.notes', notes(p.descr))) : null));
   }
   drawHead();
+  // followed or not from elsewhere (the side, a cover): the button follows
+  const onSubs = () => { if (!headBox.isConnected) { removeEventListener('pod-subs', onSubs); return; } const now = S.subs.some((x) => x.id === p.id); if (now !== !!p.sub) { p.sub = now; drawHead(); } };
+  addEventListener('pod-subs', onSubs);
 
   const search = h('sav-input', { type: 'search', size: 'sm', placeholder: t('search_eps'), clearable: true, pill: true, 'aria-label': t('search_eps') }, icon('search', { slot: 'prefix' }));
   let timer = 0;
@@ -108,7 +118,7 @@ export async function podcastScreen(root, id) {
   put(body, headBox, p.problem && p.ready ? h('sav-alert', { variant: 'warning', appearance: 'soft', class: 'ph-warn' }, t('feed_problem')) : null,
     h('div.eptools', search, sortSel, S.user ? onlySel : null, count), list, moreBox);
   fill();
-  commands([p.title, [['play', t('play'), () => eps[0] && play(eps.find((e) => !e.done) || eps[0])], ['rss', t('copy_feed'), () => copyText(p.url)]]]);
+  commands([p.title, [['play', t('play'), () => eps[0] && play(eps.find((e) => !e.done) || eps[0])], ['link', t('copy_feed'), () => copyText(p.url)]]]);
   // seen: its episodes so far are no longer new
   if (p.sub && S.user) {
     api('pod.seen', { id: p.id }).catch(() => {});

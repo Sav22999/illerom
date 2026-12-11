@@ -10,7 +10,7 @@ import { S, api, fileUrl, heicThumb, lazyImg, sendCover, setExtraRequests, thumb
 import { videoCover } from '../../assets/savoffice/cover.js';
 import { canDecode, decodeJpeg } from '../../assets/savoffice/decode.js';
 import { slots } from '../../assets/savoffice/slots.js';
-import { brand, commands, credit, go, prefs, setPrefs, userMenu } from './account.js';
+import { PLACES, brand, commands, credit, go, placeHref, prefs, setPrefs, userMenu } from './account.js';
 import { APPS, KINDS, NAMES, appOf, blankFile, openInApp } from './office.js';
 import { APP_PREVIEW, OFFICE_PREVIEW, contentView, isArchive, lazyApp, lazyFill } from './preview.js';
 import { tempDialog, tempView } from './temp.js';
@@ -341,24 +341,36 @@ export async function home(root, a, b, c) {
     });
     return d;
   };
-  const nav = h('sav-menu.dnav', { label: t('my_drive'), selectable: true },
-    [['root', 'hard-drive', t('my_drive')], ['withme', 'users', t('withme')], ['recent', 'clock', t('recent')], ['starred', 'star', t('starred')], ['shared', 'link', t('shared')], ['temp', 'timer', t('temp')], ['trash', 'trash-2', t('trash')], ['vault', 'lock', t('vault')]].map(([k, ic, l]) => { const x = item(k, ic, l); x.toggleAttribute('current', where === k || (k === 'root' && (where === 'root' || (!VIEWS[where] && where !== 'search' && where !== 'vault')))); return x; }));
-  nav.addEventListener('sav-select', (e) => go(e.detail.value === 'root' ? '#/' : '#/' + e.detail.value));
-  // phones and tablets: the places in the bar at the bottom of SavOffice; the ones that do not fit under "More" (an action sheet)
-  const MORE = ['withme', 'shared', 'trash', 'vault'];
-  const placeOf = () => (VIEWS[where] || MORE.includes(where) ? where : where === 'search' ? null : 'root');
-  const bnav = window.SavOffice?.bottomNav ? window.SavOffice.bottomNav({
-    label: t('places'), current: placeOf(),
-    items: [['root', 'hard-drive', t('my_drive')], ['recent', 'clock', t('recent')], ['starred', 'star', t('starred')], ['temp', 'timer', t('temp')], ['withme', 'users', t('withme')], ['shared', 'link', t('shared')], ['trash', 'trash-2', t('trash')], ['vault', 'lock', t('vault')]]
-      .map(([v, icon, label]) => ({ value: v, icon, label, href: v === 'root' ? '#/' : '#/' + v })),
-    more: [['settings', t('settings'), () => go('#/settings')]],
-  }) : null;
+  const placeOf = () => (VIEWS[where] || where === 'vault' ? where : where === 'search' ? null : 'root');
+  const HOME = window.SavOffice?.home;
+  const navItems = () => {
+    const make = (d) => { const x = item(d.id, d.icon, d.label); x.toggleAttribute('current', d.id === placeOf()); return x; };
+    return HOME ? HOME.menu('savdrive', PLACES(), make, placeOf()) : PLACES().map(make);
+  };
+  const nav = h('sav-menu.dnav', { label: t('my_drive'), selectable: true }, navItems());
+  nav.addEventListener('sav-select', (e) => { if (e.detail.value) go(placeHref(e.detail.value)); });
+  // phones and tablets: the pinned places in the bar at the bottom of SavOffice; the others under "More" (an action sheet)
+  const bottom = () => {
+    if (!window.SavOffice?.bottomNav) return null;
+    const b = HOME ? HOME.bar('savdrive', PLACES()) : { defs: PLACES(), max: 5 };
+    return window.SavOffice.bottomNav({ label: t('places'), current: placeOf(), max: b.max,
+      items: b.defs.map((d) => ({ value: d.id, icon: d.icon, label: d.label, href: placeHref(d.id) })),
+      more: [['settings', t('settings'), () => go('#/settings')]] });
+  };
+  let bnav = bottom();
   const bcurrent = (v) => bnav?.setCurrent(v);
   spaceBox = h('div.quota');
   setSpace(S.user.used || 0, S.user.quota || 0, S.user.parts, S.user.sub);
   // things dragged onto "My drive" move there
-  const rootItem = nav.querySelector('sav-menu-item[value="root"]');
-  dropTarget(rootItem, () => null);
+  const dropRoot = () => { const r = nav.querySelector('sav-menu-item[value="root"]'); if (r) dropTarget(r, () => null); };
+  dropRoot();
+  // the places pinned, or their order, chosen again (here, in another tab, from the account): the menus drawn again
+  const onHome = (e) => {
+    if (e.detail?.app !== 'savdrive' || !nav.isConnected) return;
+    nav.replaceChildren(...navItems()); dropRoot();
+    const nb = bottom(); if (bnav && nb) { bnav.replaceWith(nb); bnav = nb; }
+  };
+  addEventListener('savoffice-home', onHome);
 
   // --- main
   const head = h('div.dhead'), body = h('div.dbody'), main = h('main.hmain.dmain', head, body);
@@ -372,9 +384,18 @@ export async function home(root, a, b, c) {
   document.title = 'SavDrive';
   // the Vault: the same side menu, everything else of its own (encrypted in the browser, vault.js)
   if (where === 'vault') {
+    // the right button on the places of the side menu, as in the rest of the drive: open it, and pin it or move it (SavOffice.home)
+    nav.addEventListener('contextmenu', (e) => {
+      const place = e.target.closest('sav-menu-item[value]');
+      if (!place || !nav.contains(place)) return;
+      e.preventDefault();
+      const v = place.getAttribute('value'), homeItems = HOME?.context?.(e.target, { open: false }) || [];
+      const label = [...place.childNodes].filter((n) => n.nodeType === 3).map((n) => n.textContent).join('').trim() || place.textContent.trim();
+      ctxAt(e.clientX, e.clientY, v === 'so-hm-more' ? homeItems : [['folder-open', t('open'), () => go(placeHref(v))], ...(homeItems.length ? ['-', ...homeItems] : [])], { label });
+    });
     const { vaultHome } = await import('./vault.js');
     const stop = await vaultHome({ page: root.firstElementChild, hbody, head, body, main, newSlot, folder: b ? decodeURIComponent(b) : null });
-    return () => { stop?.(); spaceBox = null; };
+    return () => { stop?.(); spaceBox = null; removeEventListener('savoffice-home', onHome); };
   }
 
   // files dropped from the device anywhere on the page body (side menu, folder, empty space down to the bottom): into
@@ -481,12 +502,13 @@ export async function home(root, a, b, c) {
   const selMenu = () => {
     const chosen = data.items.filter((x) => sel.has(x.id)), ids = [...sel], allStar = chosen.every((x) => x.starred), all = (need) => chosen.every((x) => can(x, need));
     return [{ head: t('n_selected', { n: ids.length }) }, ...(where === 'trash'
-      ? [['undo-2', t('restore'), () => restore(ids)], ['trash-2', t('delete_forever'), () => destroy(ids), { danger: true }]]
+      ? [['rotate-ccw', t('restore'), () => restore(ids)], '-', ['trash-2', t('delete_forever'), () => destroy(ids), { danger: true }]]
       : [chosen.every((x) => x.kind === 'file' && can(x, 'read') && !x.special) ? ['copy', t('copy'), () => clipTake(chosen, false), { kbd: 'Mod+C' }] : null,
         chosen.every((x) => can(x, 'move') && !x.special) ? ['scissors', t('cut'), () => clipTake(chosen, true), { kbd: 'Mod+X' }] : null,
         chosen.every((x) => x.kind === 'file' && can(x, 'write')) ? ['copy-plus', t('duplicate'), () => chosen.reduce((p, x) => p.then(() => copy(x)), Promise.resolve())] : null,
         all('move') ? ['folder-input', t('move'), () => moveDialog(ids)] : null, all('owner') ? [allStar ? 'star-off' : 'star', t(allStar ? 'unstar' : 'star'), () => star(ids, !allStar)] : null,
-        all('owner') && !chosen.some((x) => x.special) ? ['send', t('temp_link'), () => tempLinkOf(chosen)] : null, all('delete') ? '-' : null, all('delete') ? ['trash-2', t('to_trash'), () => trash(ids), { danger: true }] : null]),
+        all('owner') && !chosen.some((x) => x.special) ? ['send', t('temp_link'), () => tempLinkOf(chosen)] : null, all('read') ? ['download', t('download'), () => downloadAll(chosen)] : null,
+        all('delete') ? '-' : null, all('delete') ? ['trash', t('to_trash'), () => trash(ids), { danger: true }] : null]),
     '-', ['x', t('clear_sel'), () => { sel.clear(); draw(); }]];
   };
   const upHere = (folder) => [['folder-plus', t('new_folder'), () => newFolder(folder)], ['upload', t('upload_files'), () => pick().then((fs) => uploadAll(fs.map((file) => ({ file, path: '' })), folder))],
@@ -494,16 +516,16 @@ export async function home(root, a, b, c) {
   const areaMenu = () => {
     const viewSort = [{ head: t('view') }, ['grid', t('v_grid'), () => { setPrefs({ view: 'grid' }).catch(() => {}); draw(); }, { check: view() === 'grid' }], ['list', t('v_list'), () => { setPrefs({ view: 'list' }).catch(() => {}); draw(); }, { check: view() === 'list' }],
       { head: t('sort') }, ...['name', 'updated', 'size'].map((k) => ['', t('sort_' + k), () => { setPrefs({ sort: k }).catch(() => {}); draw(); }, { check: sortBy() === k }])];
-    const all = data.items.length ? ['check', t('select_all'), () => { data.items.forEach((x) => sel.add(x.id)); draw(); }, { kbd: 'Mod+A' }] : null;
-    const refresh = ['refresh', t('refresh'), () => load(search.value.trim(), true)];
-    if (where === 'trash') return [data.items.length ? ['trash-2', t('empty_trash'), emptyTrash, { danger: true }] : null, all, '-', refresh];
+    const all = data.items.length ? ['square-check', t('select_all'), () => { data.items.forEach((x) => sel.add(x.id)); draw(); }, { kbd: 'Mod+A' }] : null;
+    const refresh = ['refresh-cw', t('refresh'), () => load(search.value.trim(), true)];
+    if (where === 'trash') return [all, '-', ...viewSort, '-', refresh, ...(data.items.length ? ['-', ['trash-2', t('empty_trash'), emptyTrash, { danger: true }]] : [])];
     if (where === 'temp' && !data.q) return [['send', t('temp_new'), () => newTemp()], '-', refresh];
     if (VIEWS[where] || data.q) return [all, '-', ...viewSort, '-', refresh];
     if (!writable()) return [all, '-', ...viewSort, '-', refresh];
     return [...(clipGet() ? [['clipboard-paste', t('paste_n', { n: clipGet().ids.length }), () => clipPaste(here()), { kbd: 'Mod+V' }], '-'] : []), ...upHere(here()), '-', { head: 'SavOffice' }, ...Object.entries(KINDS).map(([k, x]) => ['file-plus', t(x.k), () => newOffice(k)]), '-', all, '-', ...viewSort, '-', refresh];
   };
-  const placesMenu = () => [['hard-drive', t('my_drive'), () => go('#/')], ['users', t('withme'), () => go('#/withme')], ['clock', t('recent'), () => go('#/recent')], ['star', t('starred'), () => go('#/starred')], ['link', t('shared'), () => go('#/shared')], ['timer', t('temp'), () => go('#/temp')], ['trash-2', t('trash'), () => go('#/trash')], ['lock', t('vault'), () => go('#/vault')],
-    '-', ['settings', t('settings'), () => go('#/settings')], S.user.master ? ['shield', t('admin'), () => go('#/admin')] : null, ['refresh', t('refresh'), () => load(search.value.trim(), true)]];
+  const placesMenu = () => [...PLACES().map((d) => [d.icon, d.label, () => go(placeHref(d.id))]),
+    '-', ['settings', t('settings'), () => go('#/settings')], S.user.master ? ['shield', t('admin'), () => go('#/admin')] : null, ['refresh-cw', t('refresh'), () => load(search.value.trim(), true)]];
   const onMenu = (e) => {
     if (editable(e) || e.target.closest('sav-dialog, sav-popover, sav-dropdown, .ctxm')) return;
     e.preventDefault();
@@ -522,6 +544,9 @@ export async function home(root, a, b, c) {
       return at([['folder-open', t('open'), () => go(id ? '#/f/' + id : '#/')], ...(mine || (id === where && writable()) ? ['-', ...upHere(id)] : [])], crumb.textContent);
     }
     const place = e.target.closest('sav-menu-item[value]');
+    // pin, move, customise the sections of the side menu (SavOffice.home)
+    const homeItems = HOME?.context?.(e.target, { open: false }) || [];
+    if (place && nav.contains(place) && place.getAttribute('value') === 'so-hm-more') return at(homeItems, place.firstChild?.textContent?.trim() || t('places'));
     if (place && nav.contains(place)) {
       const v = place.getAttribute('value'), to = v === 'root' ? '#/' : '#/' + v;
       const emptyIt = async () => { if (!(await confirm(t('empty_trash'), t('empty_trash_t'), t('empty_trash')))) return; const r = await api('trash.empty', {}); setSpace(r.used, r.quota, r.parts, r.sub); if (where === 'trash') load('', true); };
@@ -529,9 +554,12 @@ export async function home(root, a, b, c) {
       if (v === 'root') items.push('-', ...upHere(null));
       if (v === 'trash') items.push('-', ['trash-2', t('empty_trash'), emptyIt, { danger: true }]);
       if (v === 'temp') items.push('-', ['send', t('temp_new'), () => newTemp()]);
-      return at(items, place.textContent.trim());
+      if (homeItems.length) items.push('-', ...homeItems);
+      return at(items, [...place.childNodes].filter((n) => n.nodeType === 3).map((n) => n.textContent).join('').trim() || place.textContent.trim());
     }
     if (e.target.closest('.newd')) return at(upHere(here()).concat([['send', t('temp_new_item'), () => newTemp()], '-', { head: 'SavOffice' }], Object.entries(KINDS).map(([k, x]) => ['file-plus', t(x.k), () => newOffice(k)])), t('new'));
+    // a thing drawn by another module that says what can be done with it (a temporary link: assets/temp.js)
+    for (let n = e.target; n && n !== main && main.contains(n); n = n.parentElement) if (typeof n.soMenu === 'function') return at(n.soMenu(), n.getAttribute('aria-label') || '');
     if (spaceBox && spaceBox.contains(e.target)) return at([['trash-2', t('trash'), () => go('#/trash')], ['settings', t('space'), () => go('#/settings/space')]], t('space'));
     if (main.contains(e.target)) { if (sel.size > 1) return at(selMenu(), t('n_selected', { n: sel.size })); return at(areaMenu(), t('my_drive')); }
     return at(placesMenu(), 'SavDrive');
@@ -578,7 +606,7 @@ export async function home(root, a, b, c) {
       if (!alive) return;
       if (typeof data.office !== 'string') setSpace(data.used, data.quota, data.parts, data.sub);
       // inside somebody else's folder the place is "Shared with me"
-      if (!VIEWS[where] && where !== 'search') { nav.querySelectorAll('sav-menu-item').forEach((m) => m.toggleAttribute('current', m.getAttribute('value') === (data.sharedRoot ? 'withme' : 'root'))); bcurrent(data.sharedRoot ? 'more' : 'root'); }
+      if (!VIEWS[where] && where !== 'search') { nav.querySelectorAll('sav-menu-item').forEach((m) => m.toggleAttribute('current', m.getAttribute('value') === (data.sharedRoot ? 'withme' : 'root'))); bcurrent(data.sharedRoot ? 'withme' : 'root'); }
       for (const id of [...sel]) if (!data.items.some((x) => x.id === id)) sel.delete(id);
       draw();
     } catch (e) {
@@ -624,17 +652,17 @@ export async function home(root, a, b, c) {
     if (sel.size) {
       const chosen = data.items.filter((x) => sel.has(x.id)), allStar = chosen.every((x) => x.starred), one = chosen.length === 1 ? chosen[0] : null;
       put(head, h('div.selbar', iconBtn('x', t('clear_sel'), () => { sel.clear(); draw(); }), h('b', t('n_selected', { n: sel.size })), h('span.grow'), infoBtn(),
-        where === 'trash' ? [btn(t('restore'), { icon: 'undo-2', size: 'sm', onclick: () => restore([...sel]) }), btn(t('delete_forever'), { icon: 'trash-2', size: 'sm', variant: 'danger', onclick: () => destroy([...sel]) })]
+        where === 'trash' ? [btn(t('restore'), { icon: 'rotate-ccw', size: 'sm', onclick: () => restore([...sel]) }), btn(t('delete_forever'), { icon: 'trash-2', size: 'sm', variant: 'danger', onclick: () => destroy([...sel]) })]
           : [chosen.every((x) => can(x, 'read')) ? iconBtn('download', chosen.length > 1 ? t('download_n', { n: chosen.length }) : t('download'), () => downloadAll(chosen)) : null,
-            one && can(one, 'owner') ? iconBtn('users', t(one.people || one.peopleUp ? 'people_manage' : 'people'), () => peopleDialog(one)) : null,
+            one && can(one, 'owner') ? iconBtn('user-plus', t(one.people || one.peopleUp ? 'people_manage' : 'people'), () => peopleDialog(one)) : null,
             one && can(one, 'owner') && !one.special ? iconBtn('link', t(one.shared ? 'link_manage' : 'share_link'), () => shareDialog(one)) : null,
             chosen.every((x) => can(x, 'move')) ? iconBtn('folder-input', t('move'), () => moveDialog([...sel])) : null,
             chosen.every((x) => can(x, 'owner')) ? iconBtn(allStar ? 'star-off' : 'star', t(allStar ? 'unstar' : 'star'), () => star([...sel], !allStar)) : null,
-            chosen.every((x) => can(x, 'owner') && !x.special) ? iconBtn('send', t('temp_link'), () => tempLinkOf(chosen)) : null, chosen.every((x) => can(x, 'delete')) ? iconBtn('trash-2', t('to_trash'), () => trash([...sel])) : null]));
+            chosen.every((x) => can(x, 'owner') && !x.special) ? iconBtn('send', t('temp_link'), () => tempLinkOf(chosen)) : null, chosen.every((x) => can(x, 'delete')) ? iconBtn('trash', t('to_trash'), () => trash([...sel])) : null]));
     } else {
       put(head, title(), h('span.grow'),
         where === 'trash' && items.length ? btn(t('empty_trash'), { icon: 'trash-2', size: 'sm', variant: 'danger', appearance: 'soft', onclick: emptyTrash }) : null,
-        typeof data.office === 'string' ? btn(t('open_app', { app: NAMES[data.office] || data.office }), { icon: 'external', size: 'sm', appearance: 'outline', onclick: () => window.open(appUrl(data.office), '_blank', 'noopener') }) : null,
+        typeof data.office === 'string' ? btn(t('open_app', { app: NAMES[data.office] || data.office }), { icon: 'external-link', size: 'sm', appearance: 'outline', onclick: () => window.open(appUrl(data.office), '_blank', 'noopener') }) : null,
         typeof data.office === 'string' ? null : infoBtn(), iconBtn(HISTORY_ICON, undoText('history'), () => historyDialog()), dropSort(), segmented(t('view'), view(), [['grid', 'grid', t('v_grid')], ['list', 'list', t('v_list')]], (v) => { setPrefs({ view: v }).catch(() => {}); draw(); }));
     }
     if (!items.length && !apps.length && !hits.length) {
@@ -681,7 +709,7 @@ export async function home(root, a, b, c) {
     const upDir = () => pick({ dir: true }).then((fs) => uploadAll(fs.map((file) => ({ file, path: (file.webkitRelativePath || '').split('/').slice(0, -1).join('/') })), here()));
     commands(where === 'trash' || (!writable() && where !== 'temp') ? null : [t('new'), [['folder-plus', t('new_folder'), () => newFolder()], ['upload', t('upload_files'), upFiles], ['folder-up', t('upload_folder'), upDir], ['send', t('temp_new_item'), () => newTemp()],
         ...Object.entries(KINDS).map(([k, x]) => ['file-plus', t('new_kind', { kind: t(x.k) }), () => newOffice(k), null, x.name])]],
-      [t('places'), [['hard-drive', t('my_drive'), '#/'], ['users', t('withme'), '#/withme'], ['clock', t('recent'), '#/recent'], ['star', t('starred'), '#/starred'], ['link', t('shared'), '#/shared'], ['timer', t('temp'), '#/temp'], ['trash-2', t('trash'), '#/trash'], ['lock', t('vault'), '#/vault'],
+      [t('places'), [...PLACES().map((d) => [d.icon, d.label, placeHref(d.id)]),
         where === 'trash' && items.length ? ['trash-2', t('empty_trash'), emptyTrash] : null]],
       items.length ? [t('in_here'), items.slice(0, 60).map((x) => [x.kind === 'folder' ? 'folder' : kindOf(x).ic, x.name, () => open(x), null, x.kind === 'folder' ? t('folder_l') : bytes(x.size)])] : null);
   }
@@ -759,7 +787,7 @@ export async function home(root, a, b, c) {
         map ? row(t('info_where'), map) : null,
         img.artist || img.copyright ? row(t('info_artist'), [img.artist, img.copyright].filter(Boolean).join(' · ')) : null,
         x.modifiedOnDevice ? row(t('info_device'), dt(x.modifiedOnDevice)) : null),
-      h('div.prow.wrap.iact', exifable && can(x, 'read') ? btn(t('info_all'), { size: 'sm', icon: 'list', onclick: () => exifDialog(x) }) : null, x.mine ? btn(t(x.people || x.peopleUp ? 'people_manage' : 'people'), { size: 'sm', icon: 'users', onclick: () => peopleDialog(x) }) : null, can(x, 'read') ? btn(t('comments'), { size: 'sm', icon: 'message-circle', onclick: () => commentsDialog(x) }) : null)];
+      h('div.prow.wrap.iact', exifable && can(x, 'read') ? btn(t('info_all'), { size: 'sm', icon: 'list', onclick: () => exifDialog(x) }) : null, x.mine ? btn(t(x.people || x.peopleUp ? 'people_manage' : 'people'), { size: 'sm', icon: 'user-plus', onclick: () => peopleDialog(x) }) : null, can(x, 'read') ? btn(t('comments'), { size: 'sm', icon: 'message-square-text', onclick: () => commentsDialog(x) }) : null)];
   }
 
   /** Every field written in the file (node.exif): the camera, the date, the place, the author… by section, with a search. */
@@ -786,7 +814,7 @@ export async function home(root, a, b, c) {
     if (where === 'recent') return list;
     return [...list].sort((x, y) => (x.kind === y.kind ? by(x, y) : x.kind === 'folder' ? -1 : 1));
   }
-  const dropSort = () => drop(h('sav-button', { icon: 'sliders', size: 'sm', appearance: 'ghost', variant: 'neutral', caret: true, title: t('sort'), label: t('sort') }, h('span.lbl', t('sort_' + sortBy()))),
+  const dropSort = () => drop(h('sav-button', { icon: 'arrow-up-down', size: 'sm', appearance: 'ghost', variant: 'neutral', caret: true, title: t('sort'), label: t('sort') }, h('span.lbl', t('sort_' + sortBy()))),
     () => ['name', 'updated', 'size'].map((k) => ['', t('sort_' + k), () => { setPrefs({ sort: k }).catch(() => {}); draw(); }, { check: sortBy() === k }]), { placement: 'bottom-end', label: t('sort') });
 
   /** The quick start: a new file of an app of SavOffice in one press (at the top of My drive). */
@@ -875,7 +903,7 @@ export async function home(root, a, b, c) {
     c.addEventListener('change', () => { if (c.checked) sel.add(x.id); else sel.delete(x.id); draw(); });
     return c;
   }
-  const more = (x) => { const b = drop(h('sav-button', { icon: 'more-vertical', label: t('more'), appearance: 'ghost', variant: 'neutral', square: true, size: 'sm' }), () => menuOf(x), { placement: 'bottom-end', label: x.name }); b.addEventListener('click', (e) => e.stopPropagation()); return b; };
+  const more = (x) => { const b = drop(h('sav-button', { icon: 'ellipsis-vertical', label: t('more'), appearance: 'ghost', variant: 'neutral', square: true, size: 'sm' }), () => menuOf(x), { placement: 'bottom-end', label: x.name }); b.addEventListener('click', (e) => e.stopPropagation()); return b; };
   // the star is the favourite button of SavComponents: it fills at once when pressed, and goes back if saving fails
   const starBtn = (x) => {
     if (where === 'trash' || !can(x, 'owner')) return null;
@@ -934,29 +962,27 @@ export async function home(root, a, b, c) {
   function menuOf(x) {
     if (x.office) {
       const o = x.office, name = NAMES[o.app] || o.app;
-      return x.kind === 'folder' ? [['folder-open', t('open'), () => open(x)], ['external', t('open_in', { app: name }), () => window.open(appUrl(o.app), '_blank', 'noopener')]]
-        : [['external', t('open_in', { app: name }), () => open(x)], { head: t('office_note', { app: name }) }];
+      return x.kind === 'folder' ? [['folder-open', t('open'), () => open(x)], ['external-link', t('open_in', { app: name }), () => window.open(appUrl(o.app), '_blank', 'noopener')]]
+        : [['external-link', t('open_in', { app: name }), () => open(x)], { head: t('office_note', { app: name }) }];
     }
-    const app = x.app || appOf(x.name), k = kindOf(x);
-    if (where === 'trash') return [['undo-2', t('restore'), () => restore([x.id])], '-', ['trash-2', t('delete_forever'), () => destroy([x.id]), { danger: true }]];
+    const app = x.app || appOf(x.name);
+    if (where === 'trash') return [['rotate-ccw', t('restore'), () => restore([x.id])], '-', ['trash-2', t('delete_forever'), () => destroy([x.id]), { danger: true }]];
     // only what the level of this person allows (the owner can do everything)
     if (!can(x, 'read')) return [{ head: t('lv_view_t') }, x.owner ? ['user', t('owned_by', { name: x.owner }), null, { disabled: true }] : null];
     const owner = can(x, 'owner');
+    // in the usual order: open, change, copy and move, share, download, and the trash last
     return [
-      x.kind === 'folder' ? ['folder-open', t('open'), () => go('#/f/' + x.id)] : app ? ['external', t('open_in', { app: NAMES[app] }), () => openApp(x)] : ['eye', t('preview'), () => preview(x)],
-      x.special === 'savphotos' ? ['external', t('open_in', { app: 'SavPhotos' }), () => window.open('../savphotos/', '_blank', 'noopener')] : null,
-      x.special === 'savpdfs' ? ['external', t('open_in', { app: 'SavPdfs' }), () => window.open('../savpdfs/', '_blank', 'noopener')] : null,
-      x.kind === 'file' && !app && ext(x.name) === 'pdf' ? ['external', t('pdf_open'), () => openPdf(x)] : null, // read and edited there
-      x.kind === 'file' && app ? ['eye', t('details'), () => preview(x)] : null,
-      ['info', t('info_panel'), () => showInfo(x)],
-      x.kind === 'file' ? ['download', t('download'), () => download(x)] : ['download', t('download_zip'), () => download(x)],
-      ['message-circle', t('comments'), () => commentsDialog(x)],
-      // the ways to share, side by side: with people (accounts, each with a level), with a link anyone can open, for a time
-      owner ? ['users', t(x.people || x.peopleUp ? 'people_manage' : 'people'), () => peopleDialog(x)] : null, // already shared, here or from a folder above: «Manage people and levels»
-      owner && !x.special ? ['link', t(x.shared ? 'link_manage' : 'share_link'), () => shareDialog(x)] : null, // a file, or a folder to browse (read only)
-      owner && !x.special ? ['send', t('temp_link'), () => tempLinkOf([x])] : null,
+      x.kind === 'folder' ? ['folder-open', t('open'), () => go('#/f/' + x.id)] : app ? ['external-link', t('open_in', { app: NAMES[app] }), () => openApp(x)] : ['eye', t('preview'), () => preview(x)],
+      x.special === 'savphotos' ? ['external-link', t('open_in', { app: 'SavPhotos' }), () => window.open('../savphotos/', '_blank', 'noopener')] : null,
+      x.special === 'savpdfs' ? ['external-link', t('open_in', { app: 'SavPdfs' }), () => window.open('../savpdfs/', '_blank', 'noopener')] : null,
+      x.kind === 'file' && !app && ext(x.name) === 'pdf' ? ['external-link', t('pdf_open'), () => openPdf(x)] : null, // read and edited there
+      x.kind === 'file' && app ? ['eye', t('preview'), () => preview(x)] : null,
+      x.parent && (data.q || (VIEWS[where] && where !== 'withme')) ? ['folder', t('show_in_folder'), () => go(x.parent.id ? '#/f/' + x.parent.id : '#/')] : null,
       '-',
-      can(x, 'write') && !x.special ? ['edit', t('rename'), () => rename(x)] : null, // the folders of SavPhotos and SavPdfs keep their name and place: their apps find them so
+      can(x, 'write') && !x.special ? ['pencil', t('rename'), () => rename(x)] : null, // the folders of SavPhotos and SavPdfs keep their name and place: their apps find them so
+      x.kind === 'folder' && can(x, 'write') ? ['palette', t('color'), () => colorDialog(x)] : null,
+      owner ? [x.starred ? 'star-off' : 'star', t(x.starred ? 'unstar' : 'star'), () => star([x.id], !x.starred)] : null,
+      '-',
       can(x, 'move') && !x.special ? ['folder-input', t('move'), () => moveDialog([x.id])] : null,
       // copy and cut put it aside (to be pasted in another folder: the menu of a folder, or of the empty part of the page);
       // only what can be copied (a file that can be read) or moved; «Duplicate» makes the copy right here
@@ -964,12 +990,18 @@ export async function home(root, a, b, c) {
       can(x, 'move') && !x.special ? ['scissors', t('cut'), () => clipTake([x], true), { kbd: 'Mod+X' }] : null,
       x.kind === 'folder' && can(x, 'write') && clipGet() ? ['clipboard-paste', t('paste_here'), () => clipPaste(x.id), { kbd: 'Mod+V' }] : null,
       x.kind === 'file' && can(x, 'write') ? ['copy-plus', t('duplicate'), () => copy(x)] : null,
-      owner ? [x.starred ? 'star-off' : 'star', t(x.starred ? 'unstar' : 'star'), () => star([x.id], !x.starred)] : null,
-      x.kind === 'folder' && can(x, 'write') ? ['palette', t('color'), () => colorDialog(x)] : null,
-      x.parent && (data.q || (VIEWS[where] && where !== 'withme')) ? ['folder', t('show_in_folder'), () => go(x.parent.id ? '#/f/' + x.parent.id : '#/')] : null,
+      '-',
+      // the ways to share, side by side: with people (accounts, each with a level), with a link anyone can open, for a time
+      owner ? ['user-plus', t(x.people || x.peopleUp ? 'people_manage' : 'people'), () => peopleDialog(x)] : null, // already shared, here or from a folder above: «Manage people and levels»
+      owner && !x.special ? ['link', t(x.shared ? 'link_manage' : 'share_link'), () => shareDialog(x)] : null, // a file, or a folder to browse (read only)
+      owner && !x.special ? ['send', t('temp_link'), () => tempLinkOf([x])] : null,
+      ['message-square-text', t('comments'), () => commentsDialog(x)],
+      '-',
+      x.kind === 'file' ? ['download', t('download'), () => download(x)] : ['download', t('download_zip'), () => download(x)],
+      ['info', t('info_panel'), () => showInfo(x)],
       can(x, 'delete') ? '-' : null,
-      can(x, 'delete') ? ['trash-2', t('to_trash'), () => trash([x.id]), { danger: true }] : null,
-    ];
+      can(x, 'delete') ? ['trash', t('to_trash'), () => trash([x.id]), { danger: true }] : null,
+    ].filter((v, i, a) => v !== '-' || (a.slice(0, i).some((y) => y && y !== '-') && a.slice(i + 1).some((y) => y && y !== '-') && a.slice(0, i).filter(Boolean).pop() !== '-'));
   }
 
   // ---------------------------------------------------------------- actions
@@ -1030,7 +1062,7 @@ export async function home(root, a, b, c) {
   async function newFolder(parent = here()) {
     const name = await ask(t('new_folder'), t('name'), t('untitled_folder'), t('create'));
     if (!name) return;
-    try { const r = await api('folder.create', { name, parent }); did(t('h_folder', { name }), async () => { await api('node.trash', { ids: [r.item.id] }); reload(); }, { icon: 'folder' }); reload(); } catch (e) { fail(e); }
+    try { const r = await api('folder.create', { name, parent }); did(t('h_folder', { name }), async () => { await api('node.trash', { ids: [r.item.id] }); reload(); }, { icon: 'folder-plus' }); reload(); } catch (e) { fail(e); }
   }
   async function newOffice(k) {
     const x = KINDS[k];
@@ -1053,7 +1085,7 @@ export async function home(root, a, b, c) {
   async function rename(x) {
     const name = await renameDialog(t('rename'), x.name, { file: x.kind === 'file' });
     if (!name || name === x.name) return;
-    try { await api('node.rename', { id: x.id, name }); did(t('h_rename', { from: x.name, name }), async () => { await api('node.rename', { id: x.id, name: x.name }); reload(); }, { icon: 'edit' }); reload(); } catch (e) { fail(e); }
+    try { await api('node.rename', { id: x.id, name }); did(t('h_rename', { from: x.name, name }), async () => { await api('node.rename', { id: x.id, name: x.name }); reload(); }, { icon: 'pencil' }); reload(); } catch (e) { fail(e); }
   }
   async function copy(x) {
     try { const r = await api('node.copy', { id: x.id }); setSpace(r.used, r.quota, r.parts, r.sub); did(t('copied_as', { name: r.item.name }), async () => { await api('node.trash', { ids: [r.item.id] }); reload(); }, { icon: 'copy-plus' }); reload(); } catch (e) { fail(e); }
@@ -1089,7 +1121,7 @@ export async function home(root, a, b, c) {
       const r = await api('node.trash', { ids });
       window.SavOffice?.driveFiles?.(r.files, true); // the documents of the apps opened from these files go to their trash too
       sel.clear();
-      did(t('trashed_n', { n: ids.length }), async () => { const b = await api('node.restore', { ids }); window.SavOffice?.driveFiles?.(b?.files, false); if (b?.used !== undefined) setSpace(b.used, b.quota, b.parts, b.sub); reload(); }, { variant: 'neutral', icon: 'trash-2' });
+      did(t('trashed_n', { n: ids.length }), async () => { const b = await api('node.restore', { ids }); window.SavOffice?.driveFiles?.(b?.files, false); if (b?.used !== undefined) setSpace(b.used, b.quota, b.parts, b.sub); reload(); }, { variant: 'neutral', icon: 'trash' });
       load(search.value.trim(), true);
     } catch (e) { fail(e); }
   }
@@ -1151,7 +1183,7 @@ export async function home(root, a, b, c) {
         drawPeople(r.people);
         // what it was before comes back with «Undo» (also from Recent actions)
         if (before !== undefined) did(role === null ? t('h_people_off', { who: email, name: x.name }) : t('h_people', { who: email, level: L.name(role), name: x.name }),
-          async () => { const b = await api('people.set', { id: x.id, email, role: before, notify: false }); if (box.isConnected) drawPeople(b.people); reload(); }, { icon: 'users' });
+          async () => { const b = await api('people.set', { id: x.id, email, role: before, notify: false }); if (box.isConnected) drawPeople(b.people); reload(); }, { icon: 'user-plus' });
         reload();
       } catch (e) { fail(e); }
     };
@@ -1190,7 +1222,7 @@ export async function home(root, a, b, c) {
       try {
         const r = await api('comment.list', undefined, { id: x.id });
         put(list, r.comments.length ? r.comments.map((c) => h('div.cm', face(c.by || '?', null, 30), h('div.cmb', h('div.cmh', h('b', c.by || t('someone')), h('small.muted', when(c.at)), h('span.grow'),
-          c.canDelete ? iconBtn('trash-2', t('delete'), async () => { await api('comment.delete', { id: c.id }); loadC(); }) : null), h('p', c.body)))) : h('p.muted', t('no_comments')));
+          c.canDelete ? iconBtn('trash', t('delete'), async () => { await api('comment.delete', { id: c.id }); loadC(); }) : null), h('p', c.body)))) : h('p.muted', t('no_comments')));
         text.hidden = sendB.hidden = (LV[r.role] || 0) < LV.comment;
       } catch (e) { fail(e); }
     };
@@ -1317,12 +1349,12 @@ export async function home(root, a, b, c) {
       const f = files[i] || x, k = kindOf(f), app = f.app || appOf(f.name), src = fileUrl(f.id, true);
       opened(f);
       d.setAttribute('label', f.name);
-      const moreB = where === 'trash' ? null : drop(h('sav-button', { icon: 'more-vertical', label: t('more'), appearance: 'outline', variant: 'neutral', square: true, size: 'sm' }), () => menuOf(f), { placement: 'top-end', label: f.name });
+      const moreB = where === 'trash' ? null : drop(h('sav-button', { icon: 'ellipsis-vertical', label: t('more'), appearance: 'outline', variant: 'neutral', square: true, size: 'sm' }), () => menuOf(f), { placement: 'top-end', label: f.name });
       put(info, h('small.muted', `${bytes(f.size)} · ${t('modified')} ${when(f.updated)}`), h('span.grow'),
-        app && where !== 'trash' ? primary(t('open_in', { app: NAMES[app] }), { size: 'sm', icon: 'external', onclick: () => openApp(f) }) : null,
-        !app && where !== 'trash' && ext(f.name) === 'pdf' ? primary(t('pdf_open'), { size: 'sm', icon: 'external', onclick: () => openPdf(f) }) : null,
+        app && where !== 'trash' ? primary(t('open_in', { app: NAMES[app] }), { size: 'sm', icon: 'external-link', onclick: () => openApp(f) }) : null,
+        !app && where !== 'trash' && ext(f.name) === 'pdf' ? primary(t('pdf_open'), { size: 'sm', icon: 'external-link', onclick: () => openPdf(f) }) : null,
         btn(t('download'), { size: 'sm', icon: 'download', onclick: () => download(f) }),
-        can(f, 'delete') && where !== 'trash' ? btn(t('to_trash'), { size: 'sm', icon: 'trash-2', variant: 'danger', appearance: 'outline', onclick: () => { d.hide(); trash([f.id]); } }) : null, moreB);
+        can(f, 'delete') && where !== 'trash' ? btn(t('to_trash'), { size: 'sm', icon: 'trash', variant: 'danger', appearance: 'outline', onclick: () => { d.hide(); trash([f.id]); } }) : null, moreB);
       if (k.k === 'image') {
         // a skeleton until the picture has arrived (as in SavPhotos)
         const spin = h('sav-skeleton.pvload', { shape: 'rect', 'aria-hidden': 'true' });
@@ -1374,8 +1406,9 @@ export async function home(root, a, b, c) {
       if (!stage.contains(e.target) && !info.contains(e.target)) return;
       e.preventDefault();
       const f = files[i] || x, app = f.app || appOf(f.name);
-      ctxAt(e.clientX, e.clientY, [app && where !== 'trash' ? ['external', t('open_in', { app: NAMES[app] }), () => openApp(f)] : null, !app && where !== 'trash' && ext(f.name) === 'pdf' ? ['external', t('pdf_open'), () => openPdf(f)] : null, ['download', t('download'), () => download(f)],
-        files.length > 1 ? '-' : null, files.length > 1 ? ['chevron-left', t('previous'), () => nav(-1)] : null, files.length > 1 ? ['chevron-right', t('next'), () => nav(1)] : null, '-', ['x', t('close'), () => d.hide()]], { label: f.name });
+      ctxAt(e.clientX, e.clientY, [app && where !== 'trash' ? ['external-link', t('open_in', { app: NAMES[app] }), () => openApp(f)] : null, !app && where !== 'trash' && ext(f.name) === 'pdf' ? ['external-link', t('pdf_open'), () => openPdf(f)] : null, ['download', t('download'), () => download(f)],
+        files.length > 1 ? '-' : null, files.length > 1 ? ['chevron-left', t('previous'), () => nav(-1)] : null, files.length > 1 ? ['chevron-right', t('next'), () => nav(1)] : null,
+        can(f, 'delete') && where !== 'trash' ? '-' : null, can(f, 'delete') && where !== 'trash' ? ['trash', t('to_trash'), () => { d.hide(); trash([f.id]); }, { danger: true }] : null, '-', ['x', t('close'), () => d.hide()]], { label: f.name });
     });
     show();
   }
@@ -1393,5 +1426,5 @@ export async function home(root, a, b, c) {
   const onBack = () => { if (!document.hidden) recentAgain(); };
   addEventListener('visibilitychange', onBack); addEventListener('focus', onBack);
   const liveIv = setInterval(() => { if (!document.hidden) recentAgain(); }, 15000);
-  return () => { alive = false; clearTimeout(liveT); clearInterval(liveIv); stopTabs(); removeEventListener('visibilitychange', onBack); removeEventListener('focus', onBack); afterUpload = null; spaceBox = null; removeEventListener('keydown', onKey); removeEventListener('paste', onPaste); removeEventListener('copy', onCopy); removeEventListener('cut', onCopy); page.removeEventListener('contextmenu', onMenu); document.querySelector('.ctxm')?.remove(); };
+  return () => { alive = false; removeEventListener('savoffice-home', onHome); clearTimeout(liveT); clearInterval(liveIv); stopTabs(); removeEventListener('visibilitychange', onBack); removeEventListener('focus', onBack); afterUpload = null; spaceBox = null; removeEventListener('keydown', onKey); removeEventListener('paste', onPaste); removeEventListener('copy', onCopy); removeEventListener('cut', onCopy); page.removeEventListener('contextmenu', onMenu); document.querySelector('.ctxm')?.remove(); };
 }

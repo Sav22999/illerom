@@ -183,30 +183,28 @@ export function createMarks(ed) {
 
     m.commentsPanel = () => {
         const list = threads().filter((c) => filter === 'all' || c.s === ed.sid);
-        const one = (c, reply) => h('div.cm', h('sav-avatar', {
-            'auto-text': true,
-            label: c.name,
-            style: `--size:28px;background:${c.color};color:#fff;border-radius:50%`
-        }), h('div', h('div.cmh', h('b', c.name), h('small', ago(c.at))), h('p', ...linkify(c.body)), h('div.cma',
-            !reply && deck.canCommentPage(c.s) && (c.user === state.user?.id || deck.canEditPage(c.s)) && h('sav-button', {
-                appearance: 'link',
-                size: 'sm',
-                onclick: () => act('comment.resolve', {id: c.id, on: !c.resolved})
-            }, c.resolved ? t('reopen') : t('resolve')),
-            c.user === state.user?.id && h('sav-button', {
-                appearance: 'link', size: 'sm', onclick: async () => {
-                    const {promptBox} = await import('./core.js');
-                    const v = await promptBox(t('edit'), t('comment'), c.body, t('save'), 2000);
-                    if (v) act('comment.edit', {id: c.id, body: v});
-                }
-            }, t('edit')),
-            (c.user === state.user?.id || deck.role === 'owner') && h('sav-button', {
-                appearance: 'link',
-                size: 'sm',
-                onclick: async () => {
-                    if (await confirmBox(t('delete'), t('delete_comment_t'), t('delete'))) act('comment.delete', {id: c.id});
-                }
-            }, t('delete')))));
+        const one = (c, reply) => {
+            const resolve = !reply && deck.canCommentPage(c.s) && (c.user === state.user?.id || deck.canEditPage(c.s)) ? () => act('comment.resolve', {id: c.id, on: !c.resolved}) : null;
+            const edit = c.user === state.user?.id ? async () => {
+                const {promptBox} = await import('./core.js');
+                const v = await promptBox(t('edit'), t('comment'), c.body, t('save'), 2000);
+                if (v) act('comment.edit', {id: c.id, body: v});
+            } : null;
+            const del = c.user === state.user?.id || deck.role === 'owner' ? async () => {
+                if (await confirmBox(t('delete'), t('delete_comment_t'), t('delete'))) act('comment.delete', {id: c.id});
+            } : null;
+            const el = h('div.cm', h('sav-avatar', {
+                'auto-text': true,
+                label: c.name,
+                style: `--size:28px;background:${c.color};color:#fff;border-radius:50%`
+            }), h('div', h('div.cmh', h('b', c.name), h('small', ago(c.at))), h('p', ...linkify(c.body)), h('div.cma',
+                resolve && h('sav-button', {appearance: 'link', size: 'sm', onclick: resolve}, c.resolved ? t('reopen') : t('resolve')),
+                edit && h('sav-button', {appearance: 'link', size: 'sm', onclick: edit}, t('edit')),
+                del && h('sav-button', {appearance: 'link', size: 'sm', onclick: del}, t('delete')))));
+            // its right click (a long press): what its links do, as in SavSpreadsheets; a reply has its own
+            el.soMenu = () => [resolve && [c.resolved ? 'rotate-ccw' : 'check', c.resolved ? t('reopen') : t('resolve'), resolve], edit && ['pencil', t('edit'), edit], del && (resolve || edit) && '-', del && ['trash', t('delete'), del, {danger: true}]].filter(Boolean);
+            return el;
+        };
         const act = async (a, data) => {
             try {
                 await api(a, {d: deck.uid, ...data});
@@ -249,16 +247,20 @@ export function createMarks(ed) {
             tx.addEventListener('change', () => {
                 if (tx.value.trim() && tx.value.trim() !== c.body) act('note.save', {id: c.id, body: tx.value});
             });
-            return h('sav-card.thread.note', {
+            const del = async () => {
+                if (await confirmBox(t('delete'), t('delete_note_t'), t('delete'))) act('note.delete', {id: c.id});
+            };
+            const card = h('sav-card.thread.note', {
                 appearance: 'outlined',
                 'data-mark': c.id,
                 class: open === c.id ? 'on' : '',
                 onclick: () => {
                     if (open !== c.id) goTo(c);
                 }
-            }, h('div.cmh', about(c), h('small.muted', ago(c.at)), h('div.spacer'), iconBtn('trash', t('delete'), async () => {
-                if (await confirmBox(t('delete'), t('delete_note_t'), t('delete'))) act('note.delete', {id: c.id});
-            }, {size: 'sm'})), tx);
+            }, h('div.cmh', about(c), h('small.muted', ago(c.at)), h('div.spacer'), iconBtn('trash', t('delete'), del, {size: 'sm'})), tx);
+            // its right click: its button (in the text, the menu of a text)
+            card.soMenu = (e) => (e?.target?.closest?.('sav-textarea') ? null : [['trash', t('delete'), del, {danger: true}]]);
+            return card;
         };
         return h('div', h('p.muted.hint', icon('lock'), ' ', t('notes_private')), composer('notes'), head(t('notes'), 'notes'), list.length ? h('div', ...list.map(note)) : h('p.muted.hint', t('no_notes')));
     };

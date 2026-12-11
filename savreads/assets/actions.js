@@ -3,7 +3,7 @@
  * from SavDrive), follow a feed, import a list from Pocket, Instapaper, OPML or .savrea; the texts still to be read after an
  * import; and the two sister apps an article can go to (SavTasks, SavNotes).
  */
-import { btn, dialog, errText, fail, h, select, toast } from './ui.js';
+import { btn, confirm, dialog, errText, fail, h, select, toast } from './ui.js';
 import { getLang, t } from './i18n.js';
 import { S, api, setCounts } from './store.js';
 import { go } from './account.js';
@@ -183,5 +183,44 @@ export async function toNotes(a, highlights = []) {
     toast(t('notes_made'), 'success', { action: btn(t('open_notes'), { size: 'sm', appearance: 'ghost', href: '../savnotes/' + (id ? '#/n/' + id : ''), target: '_blank' }) });
   } catch (e) { sisterFail(e, 'SavNotes'); }
 }
+
+// ------------------------------------------------------------------ a feed, a folder, a tag: their menus
+
+/**
+ * After a change made from the side (a right click) or from the page of the thing: its own page goes to `to`; another page
+ * of the feeds is drawn again; any other page stays (the side follows by itself, rd-counts).
+ */
+function after(own, to) { if (location.hash === own) go(to); else if (location.hash.startsWith('#/feeds')) dispatchEvent(new HashChangeEvent('hashchange')); }
+
+/** What can be done with a feed followed: the ⋮ of its page and the right click on it in the side. */
+export const feedActions = (feed, o = {}) => [
+  o.open ? ['folder-open', t('open'), () => go('#/feeds/f/' + feed.id)] : null, o.open ? '-' : null,
+  ['pencil', t('rename'), () => { const i = h('sav-input', { label: t('name'), value: feed.title, maxlength: 300, autofocus: true }); dialog({ title: t('rename'), body: i, actions: [{ label: t('cancel') }, { label: t('save'), primary: true, run: async () => { const u = await api('rd.feeds.update', { id: feed.id, title: i.value.trim() }); setCounts(u); after('#/feeds/f/' + feed.id, '#/feeds/f/' + feed.id); } }] }); }],
+  ['folder-input', t('move_to'), () => { const fp = folderPicker(feed.folder); dialog({ title: t('move_to'), body: fp, actions: [{ label: t('cancel') }, { label: t('save'), primary: true, run: async () => { const u = await api('rd.feeds.update', { id: feed.id, folder: fp.value() }); setCounts(u); after('#/feeds/f/' + feed.id, '#/feeds/f/' + feed.id); } }] }); }],
+  feed.link ? ['external-link', t('feed_site'), () => window.open(feed.link, '_blank', 'noopener,noreferrer')] : null,
+  ['link', t('feed_address'), () => navigator.clipboard.writeText(feed.url).then(() => toast(t('copied'), 'success'))],
+  '-',
+  ['x', t('unsub'), async () => { if (!(await confirm(t('unsub_q', { t: feed.title }), t('unsub_t'), t('unsub')))) return; const u = await api('rd.feeds.remove', { id: feed.id }); setCounts(u); after('#/feeds/f/' + feed.id, '#/feeds'); }, { danger: true }],
+];
+
+/** What can be done with a folder of feeds (its page, the side). */
+export const folderActions = (folder, o = {}) => {
+  const own = '#/feeds/d/' + encodeURIComponent(folder);
+  return [
+    o.open ? ['folder-open', t('open'), () => go(own)] : null, o.open ? '-' : null,
+    ['pencil', t('rename_folder'), () => { const i = h('sav-input', { label: t('folder_name'), value: folder, maxlength: 80, autofocus: true }); dialog({ title: t('rename_folder'), body: i, actions: [{ label: t('cancel') }, { label: t('save'), primary: true, run: async () => { const u = await api('rd.folder.rename', { from: folder, to: i.value.trim() }); setCounts(u); after(own, '#/feeds/d/' + encodeURIComponent(i.value.trim())); } }] }); }],
+    ['folder', t('ungroup'), async () => { if (!(await confirm(t('ungroup'), t('ungroup_t'), t('ungroup'), false))) return; const u = await api('rd.folder.rename', { from: folder, to: '' }); setCounts(u); after(own, '#/feeds'); }],
+  ];
+};
+
+/** What can be done with a tag (the ⋮ of its list, the side). */
+export const tagActions = (name, o = {}) => {
+  const own = '#/tag/' + encodeURIComponent(name);
+  return [
+    o.open ? ['folder-open', t('open'), () => go(own)] : null, o.open ? '-' : null,
+    ['pencil', t('rename_tag'), () => { const i = h('sav-input', { label: t('rename_tag'), value: name, maxlength: 40, autofocus: true }); dialog({ title: t('rename_tag'), body: i, actions: [{ label: t('cancel') }, { label: t('save'), primary: true, run: async () => { const r = await api('rd.tags.rename', { from: name, to: i.value.trim() }); setCounts(r); after(own, '#/tag/' + encodeURIComponent(i.value.trim())); } }] }); }],
+    ['trash-2', t('delete_tag'), async () => { if (!(await confirm(t('delete_tag'), t('delete_tag_t'), t('delete')))) return; const r = await api('rd.tags.delete', { from: name }); setCounts(r); after(own, '#/'); }, { danger: true }],
+  ];
+};
 
 export { errText };

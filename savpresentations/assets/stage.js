@@ -171,7 +171,7 @@ export function createStage(ed) {
   for (const ev of ['pointerup', 'pointercancel', 'pointerleave']) scroller.addEventListener(ev, (e) => { pointers.delete(e.pointerId); if (pointers.size < 2) pinch = null; });
   scroller.addEventListener('dblclick', (e) => { if (!ed.edit || ed.picking) return; const id = hit(e); if (id) ed.enter(id); else if (e.target.closest('.sl, .overlay')) { const p = pos(e); if (ed.simple) { const g = gridOf(ed), c = g ? cellAt(g, p, ed.ctx) : -1; if (c >= 0 && !inCell(deck.slide(ed.sid).d.els, c).length) ed.insert('text:body', null, c); } else ed.insertText('body', p.x, p.y, true); } });
   scroller.addEventListener('wheel', (e) => { if (!e.ctrlKey && !e.metaKey) return; e.preventDefault(); st.setZoom(k * Math.exp(-e.deltaY * .004)); }, { passive: false });
-  scroller.addEventListener('contextmenu', (e) => { if (!ed.edit || ed.editing) return; const id = hit(e); if (id && !ed.sel.has(id)) ed.select([id]); e.preventDefault(); ed.contextMenu(e.clientX, e.clientY); });
+  scroller.addEventListener('contextmenu', (e) => { if (!ed.edit || ed.editing) return; const id = hit(e); if (id && !ed.sel.has(id)) ed.select([id]); else if (!id && ed.sel.size) ed.select([]); e.preventDefault(); ed.contextMenu(e.clientX, e.clientY); }); // on an empty spot: the slide's menu, not the one of what was chosen
   scroller.addEventListener('click', (e) => {
     if (ed.edit || ed.picking) return;
     const a = e.target.closest('a'), id = hit(e), link = a ? a.getAttribute('href') : id && deck.el(ed.sid, id)?.link;

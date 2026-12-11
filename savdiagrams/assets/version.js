@@ -1,7 +1,14 @@
 /** The version of SavDiagrams (in the footer) and what changed in each one (the page #/changelog). Newest first. */
-export const VERSION = '1.2.4';
+export const VERSION = '1.2.5';
 
 export const CHANGES = [
+  {
+    v: '1.2.5', date: '2026-12-11', items: [
+      ['Side menu: the right click (or a long press) on a section opens it, pins it or moves it to «More sections», or opens the window that customises the home; on «More sections» it expands or collapses it', 'Menu laterale: il clic destro (o una pressione prolungata) su una sezione la apre, la fissa o la sposta in «Altre sezioni», oppure apre la finestra che personalizza la home; su «Altre sezioni» la espande o la comprime'],
+      ['Home: choose which sections are pinned in the side menu and in which order (Settings › Sections of the home); the others stay under «More sections», and in the bar at the bottom of phones and tablets under «More». New section: Recent, the diagrams opened lately (not pinned at first)', 'Home: scegli quali sezioni sono fissate nel menu laterale e in che ordine (Impostazioni › Sezioni della home); le altre restano in «Altre sezioni», e nella barra in basso di telefoni e tablet in «Altro». Nuova sezione: Recenti, i diagrammi aperti di recente (non fissata all’inizio)'],
+      ['Menus: a diagram of the home has «Open» in its ⋮ menu (and in its right click); the right click on an empty spot of the diagram also opens «Look of the diagram», as in SavWhiteboard, and no longer starts with a line when several things are selected. The same icon for the same action in every app (open, download, delete forever, select all, keyboard shortcuts…)', 'Menu: un diagramma della home ha «Apri» nel suo menu ⋮ (e nel clic destro); il clic destro su un punto vuoto del diagramma apre anche «Aspetto del diagramma», come in SavWhiteboard, e non comincia più con una linea quando sono selezionate più cose. La stessa icona per la stessa azione in tutte le app (apri, scarica, elimina per sempre, seleziona tutto, scorciatoie da tastiera…)'],
+    ],
+  },
   {
     v: '1.2.4', date: '2026-12-11', items: [
       ['The top bar has the button that searches a command (⌘), next to the SavOffice apps: it opens the same search as ⌘J / Ctrl+J, with a mouse or a finger too. On phones it is in the menu of the long press', 'La barra in alto ha il pulsante che cerca un comando (⌘), accanto alle app di SavOffice: apre la stessa ricerca di ⌘J / Ctrl+J, anche con il mouse o con un dito. Sui telefoni è nel menu della pressione prolungata'],

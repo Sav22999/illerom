@@ -11,6 +11,7 @@ import { S, api, keep } from './store.js';
 import { prefs } from './account.js';
 import { addDays, dayLabel, daysBetween, todayKey, weekday } from './time.js';
 import { openTask, describeRule } from './task.js';
+import { taskMenu } from './tasks.js';
 
 const tz = () => prefs().tz || Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC';
 const DAYS = ['MO', 'TU', 'WE', 'TH', 'FR', 'SA', 'SU'];
@@ -74,7 +75,7 @@ export function habitsView(l, tasks, ctx) {
     h('div.hstreak', h('small', t('h_streak'))));
   const rows = list.map((x) => {
     const s = streaks(x);
-    return h('div.hrow', { 'data-id': x.id },
+    const r = h('div.hrow', { 'data-id': x.id },
       h('button.hname.hbtn', { type: 'button', onclick: () => openTask(x.id, ctx), title: x.title }, h('span', x.title || t('no_title')), h('small', describeRule(x.rrule) || t('r_every_day'))),
       days.map((d) => {
         const on = isDone(x, d), want = asks(x, d), future = d > k;
@@ -82,6 +83,8 @@ export function habitsView(l, tasks, ctx) {
         return h('button.hcell' + (on ? '.on' : '') + (want ? '' : '.off') + (d === k ? '.now' : ''), { type: 'button', disabled: future || null, 'aria-pressed': String(on), 'aria-label': label, title: label, onclick: () => mark(x, d, ctx) }, on ? icon('check') : null);
       }),
       h('div.hstreak', { title: t('h_stats', { best: s.best, rate: s.rate }) }, s.cur ? h('span.hfire', icon('flame'), String(s.cur)) : h('span.muted', '0'), h('small', t('h_rate', { n: s.rate }))));
+    r.soMenu = () => taskMenu(x, ctx, r, { habit: true }); // its right click (a long press): open, star, duplicate, delete
+    return r;
   });
   return h('div.habits', { style: `--c:${l.color}` }, list.length ? h('div.hgrid', head, rows) : h('sav-empty-state', { icon: 'flame', heading: t('h_empty'), text: t('h_empty_t2') }));
 }

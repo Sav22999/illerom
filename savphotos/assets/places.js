@@ -27,7 +27,7 @@ export async function placesPage(root, at = '') {
   map = worldMap({ points: points.points, thumb: (x) => thumbFor(x), onArea: (bb) => go('#/area/' + bb.join(',')), focus: m ? merc(+m[1], +m[2]) : null });
   const lang = getLang() === 'it' ? 1 : 0;
   // the right click on a town or a country: its photos, or in a new tab (the address is copied by SavOffice's own menu)
-  const linkMenu = (el) => { el.soMenu = () => [['images', t('open_place'), () => go(el.getAttribute('href'))], ['external-link', t('new_tab'), () => window.open(el.href, '_blank', 'noopener')]]; return el; };
+  const linkMenu = (el) => { el.soMenu = () => [['folder-open', t('open_place'), () => go(el.getAttribute('href'))], ['app-window', t('new_tab'), () => window.open(el.href, '_blank', 'noopener')]]; return el; };
   const card = (cc, p) => linkMenu(h('a.plcard', { href: '#/place/' + cc + '/' + encodeURIComponent(p.place) },
     (() => { const im = h('span.plimg'); thumbFor({ id: p.cover.id, v: p.cover.v }).then((u) => { im.style.backgroundImage = `url("${u}")`; }, () => im.append(icon('image'))); return im; })(),
     h('span.pltext', h('b', p.place), h('small', [p.region, t('n_items_short', { n: p.count.toLocaleString(getLang()) })].filter(Boolean).join(' · ')))));

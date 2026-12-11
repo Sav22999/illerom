@@ -1,7 +1,14 @@
 /** The version of SavTasks (in the footer) and what changed in each one (the page #/changelog). Newest first. */
-export const VERSION = '1.4.9';
+export const VERSION = '1.4.10';
 
 export const CHANGES = [
+  {
+    v: '1.4.10', date: '2026-12-11', items: [
+      ['Side menu: the right click (or a long press) on a section opens it, pins it or moves it to «More sections», or opens the window that customises the home; on «More sections» it expands or collapses it', 'Menu laterale: il clic destro (o una pressione prolungata) su una sezione la apre, la fissa o la sposta in «Altre sezioni», oppure apre la finestra che personalizza la home; su «Altre sezioni» la espande o la comprime'],
+      ['Home: choose which sections are pinned in the side menu and in which order (Settings › Sections of the home); the others stay under «More sections»', 'Home: scegli quali sezioni sono fissate nel menu laterale e in che ordine (Impostazioni › Sezioni della home); le altre restano in «Altre sezioni»'],
+      ['Right click (a long press on phones and tablets): a task has the same menu in every type of list — a row of a list, a card of a board (whose ⋮ now offers it too, with the columns to move it to), a row of the table, of the Gantt and of the habits; a list in the side menu opens or offers what its ⋮ has; the head of a column of a board has the menu of the column; a span of Time opens to be changed. The same icon for the same action as in the other SavOffice apps: open, duplicate, download (CSV, .md), open in SavSpreadsheets, delete the account', 'Clic destro (pressione prolungata su telefoni e tablet): un’attività ha lo stesso menu in ogni tipo di lista — una riga di una lista, una scheda di una bacheca (il cui ⋮ ora lo offre anche lui, con le colonne in cui spostarla), una riga della tabella, del Gantt e delle abitudini; una lista nel menu laterale si apre o offre ciò che ha il suo ⋮; l’intestazione di una colonna della bacheca ha il menu della colonna; un intervallo di Tempo si apre per modificarlo. La stessa icona per la stessa azione delle altre app di SavOffice: apri, duplica, scarica (CSV, .md), apri in SavSpreadsheets, elimina l’account'],
+    ],
+  },
   {
     v: '1.4.9', date: '2026-12-11', items: [
       ['The top bar has the button that searches a command (⌘), next to the SavOffice apps: it opens the same search as ⌘J / Ctrl+J, with a mouse or a finger too. On phones it is in the menu of the long press', 'La barra in alto ha il pulsante che cerca un comando (⌘), accanto alle app di SavOffice: apre la stessa ricerca di ⌘J / Ctrl+J, anche con il mouse o con un dito. Sui telefoni è nel menu della pressione prolungata'],

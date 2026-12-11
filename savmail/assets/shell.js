@@ -104,6 +104,7 @@ function side(o, after, mini) {
       : h('sav-menu-item', { value, ...attrs }, typeof ic === 'string' ? h('sav-icon', { name: ic, slot: 'prefix' }) : ic, h('span.mlab', label),
         count ? h('sav-badge', { slot: 'suffix', variant: 'primary', appearance: 'soft', pill: true }, String(count)) : null);
     if (value === cur) x.setAttribute('current', '');
+    x.soMenu = sideMenu(() => value, (v) => nav(v));
     return x;
   };
   const nav = (v) => {
@@ -135,6 +136,18 @@ function side(o, after, mini) {
     : primary(label, { icon: ic, size: 'lg', block: true, class: 'newbtn', onclick: run }));
   return [action, ...out];
 }
+
+/** The address of an item of the side menu ('all:inbox', 'f:<address>:<folder>', 'addresses'…), null for a branch. */
+const hrefOf = (v) => {
+  v = String(v || '');
+  if (v === 'addresses' || v === 'settings') return '#/' + v;
+  if (v.startsWith('all:')) return '#/m/all/' + v.slice(4);
+  if (!v.startsWith('f:')) return null;
+  const [, a, ...f] = v.split(':');
+  return `#/m/${enc(a)}/${enc(f.join(':'))}`;
+};
+/** The right click on a folder (an address, the settings) of the side menu: open it, here or in a new tab. */
+const sideMenu = (value, nav) => () => { const href = hrefOf(value()); return href ? [['folder-open', t('open'), () => nav(value())], ['app-window', t('new_tab'), () => window.open(new URL(href, location.href).href, '_blank', 'noopener')]] : null; };
 
 const fold = (k, v) => { try { if (v === undefined) return localStorage.getItem('savmail-' + k); if (v) localStorage.setItem('savmail-' + k, typeof v === 'string' ? v : '1'); else localStorage.removeItem('savmail-' + k); } catch { return null; } return null; };
 
@@ -191,6 +204,7 @@ function addressBlock(a, cur, item, menu, nav, mini) {
       if (nodes.has(path)) { const n = nodes.get(path); if (f) { n.setAttribute('value', `f:${a.id}:${f.raw}`); n.setAttribute('label', label(f)); } return n; }
       const n = h('sav-tree-item', { label: label(f), icon: 'folder', 'icon-open': 'folder-open', value: f ? `f:${a.id}:${f.raw}` : 'x:' + path, 'data-path': path });
       if (openSet.has(path)) n.setAttribute('expanded', '');
+      n.soMenu = sideMenu(() => n.getAttribute('value'), nav);
       nodes.set(path, n);
       (parts.length > 1 ? node(parts.slice(0, -1).join('/'), parts.slice(0, -1), null) : tree).append(n);
       return n;

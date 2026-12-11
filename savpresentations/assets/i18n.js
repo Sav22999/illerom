@@ -162,6 +162,8 @@ empty_recent_t|Start from a blank one or from a template.|Parti da una vuota o d
 empty_search|Nothing with this name.|Niente con questo nome.
 empty_shared|Nothing shared with you|Niente di condiviso con te
 empty_shared_t|The presentations other people share with you appear here.|Qui compaiono le presentazioni che altri condividono con te.
+empty_latest|Nothing opened yet|Ancora niente aperto
+empty_latest_t|Your presentations and those shared with you appear here, the latest first.|Qui compaiono le tue presentazioni e quelle condivise con te, dalla più recente.
 empty_trash|Empty the trash|Svuota il cestino
 empty_trash_t|{n} presentations are deleted for good. This cannot be undone.|{n} presentazioni vengono eliminate per sempre. Non si può annullare.
 end_show|End of the show|Fine della presentazione
@@ -348,8 +350,8 @@ look_at|Look at it|Guardala
 loop|Start again at the end|Ricomincia alla fine
 mail_comments|Email me new comments|Email per i nuovi commenti
 mail_share|Email me what is shared with me|Email quando condividono con me
-make_copy|Make a copy|Fai una copia
-make_template|Make it a template|Rendila un modello
+make_copy|Make a copy|Crea una copia
+make_template|Use as a template|Usa come modello
 mask|Cut into a shape|Ritaglia in una forma
 media|Media|Media
 mine|Mine|Mie
@@ -358,7 +360,7 @@ more_results|More|Altri
 move|Move|Sposta
 move_down|Move down|Sposta giù
 move_to|Move to…|Sposta in…
-move_trash|Move to the trash|Sposta nel cestino
+move_trash|Move to trash|Sposta nel cestino
 move_up|Move up|Sposta su
 moved|Moved|Spostata
 my_decks|My presentations|Le mie presentazioni
@@ -395,7 +397,7 @@ no_reports|No reports|Nessuna segnalazione
 no_results|Nothing found.|Nessun risultato.
 no_speaker_notes|No notes for this slide.|Nessuna nota per questa slide.
 none|None|Nessuno
-not_template|No longer a template|Non è più un modello
+not_template|Remove from my templates|Togli dai miei modelli
 note|Note|Nota
 note_ph|Write a note for yourself…|Scrivi una nota per te…
 notes|My notes|Le mie note
@@ -782,6 +784,8 @@ search_icons|Search icons|Cerca icone
 series|Series|Serie
 show_values|Values|Valori
 starred|Favourites|Preferiti
+star|Star|Aggiungi ai preferiti
+unstar|Unstar|Togli dai preferiti
 style_copied|Style copied|Stile copiato
 table|Table|Tabella
 tc_business|Work|Lavoro

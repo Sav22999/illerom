@@ -1,12 +1,12 @@
 /*!
- * SavComponents v1.3.9 — web components, no dependencies
+ * SavComponents v1.3.10 — web components, no dependencies
  * Load dist/sav.css first: every component reads its --sav-* custom properties.
  */
 (() => {
   'use strict';
   if (window.Sav && window.Sav.version) return;
 
-  const Sav = (window.Sav = { version: '1.3.9' });
+  const Sav = (window.Sav = { version: '1.3.10' });
 
   /* ------------------------------------------------------------------ helpers */
 
@@ -4411,6 +4411,8 @@
       :host([data-sub]) .arr { display: block; }
       :host([data-sub][open]:not([data-bar]):not([data-rail]):not([data-in-flyout])) .arr { transform: rotate(90deg); }
       :host([data-bar][data-sub]) .arr { transform: rotate(90deg); } :host([data-bar][data-sub][open]) .arr { transform: rotate(-90deg); }
+      /* icon-collapsed / icon-expanded: the arrow is the icon chosen for each state, drawn as it is (not turned) */
+      :host([data-own-arr]) .arr { transform: none !important; }
       .sub { display: none; }
       :host([open]) .sub { display: block; }
       /* in a bar the submenu drops down; in a rail or inside another flyout it flies out to the side */
@@ -4432,7 +4434,7 @@
       :host { --_eb: ${CUR_EB(12)}; }
       :host(:is([auto-text], [data-auto-text])[current]) > .i { color: ${AUTO_TEXT}; }
     `;
-    static get observedAttributes() { return ['open', 'data-rail', 'disabled', 'checked', 'type', 'href']; }
+    static get observedAttributes() { return ['open', 'data-rail', 'disabled', 'checked', 'type', 'href', 'icon-collapsed', 'icon-expanded']; }
     connectedCallback() {
       if (!this.shadowRoot.firstChild) {
         this.shadowRoot.innerHTML = `<div class="i" part="base">${svgIcon('check', 'chk')}<slot name="prefix"></slot><span class="lab" part="label"><slot></slot></span><slot name="suffix"></slot>${svgIcon('chevron-right', 'arr')}</div><div class="sub" part="submenu"><slot name="submenu"></slot></div>`;
@@ -4470,6 +4472,18 @@
       this.toggleAttribute('data-in-flyout', !!box && (box.localName === 'sav-context-menu' ? !box.hasAttribute('data-sheet') : box.hasAttribute('data-flyout')));
       if (sub) { this.setAttribute('aria-haspopup', 'menu'); this.setAttribute('aria-expanded', String(this.open)); } else { this.removeAttribute('aria-haspopup'); this.removeAttribute('aria-expanded'); }
       this.toggleAttribute('data-link', this.hasAttribute('href'));
+      // the arrow of a submenu: chevron-right, turned by the CSS when open (down in a list, up in a bar); icon-collapsed and
+      // icon-expanded choose the icon of each state instead (one alone: the other is chevron-right folded, chevron-down open)
+      const ic = this.getAttribute('icon-collapsed'), ie = this.getAttribute('icon-expanded'), own = !!(ic || ie);
+      this.toggleAttribute('data-own-arr', own);
+      const arr = this.shadowRoot.querySelector('.arr'), want = own ? (this.open ? ie || 'chevron-down' : ic || 'chevron-right') : 'chevron-right';
+      if (arr && (arr.dataset.icon || 'chevron-right') !== want) {
+        const t = document.createElement('template');
+        t.innerHTML = svgIcon(want, 'arr');
+        const n = t.content.firstElementChild;
+        n.dataset.icon = want;
+        arr.replaceWith(n);
+      }
       // in a rail only the icon shows: the label is the tooltip and the accessible name
       const label = [...this.childNodes].filter((n) => n.nodeType === 3 || (n.nodeType === 1 && !n.slot)).map((n) => n.textContent).join('').trim();
       if (this.hasAttribute('data-rail')) { this.title = label; this.setAttribute('aria-label', label); } else if (this.title === label) { this.removeAttribute('title'); this.removeAttribute('aria-label'); }

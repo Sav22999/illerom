@@ -104,8 +104,13 @@ export function control(q, A, o = {}) {
       const label = (oid) => q.opts.find((x) => x.id === oid)?.label || '';
       const list = h('sav-sortable.rank', { grip: true, handle: 'grip' });
       const draw = () => {
-        list.replaceChildren(...order().map((oid, i) => h('div.rrow', { 'data-id': oid }, h('b.rnum', String(i + 1)), h('span.grow', label(oid)),
-          off ? null : h('span.rbtns', h('sav-button', { icon: 'chevron-up', label: t('move_up'), size: 'sm', appearance: 'ghost', square: true, disabled: i === 0 || null, onclick: () => move(i, -1) }), h('sav-button', { icon: 'chevron-down', label: t('move_down'), size: 'sm', appearance: 'ghost', square: true, disabled: i === q.opts.length - 1 || null, onclick: () => move(i, 1) })))));
+        list.replaceChildren(...order().map((oid, i) => {
+          const r = h('div.rrow', { 'data-id': oid }, h('b.rnum', String(i + 1)), h('span.grow', label(oid)),
+            off ? null : h('span.rbtns', h('sav-button', { icon: 'arrow-up', label: t('move_up'), size: 'sm', appearance: 'ghost', square: true, disabled: i === 0 || null, onclick: () => move(i, -1) }), h('sav-button', { icon: 'arrow-down', label: t('move_down'), size: 'sm', appearance: 'ghost', square: true, disabled: i === q.opts.length - 1 || null, onclick: () => move(i, 1) })));
+          // the right click (a long press) on a choice: the same two moves (SavOffice.context)
+          if (!off) r.soMenu = () => [['arrow-up', t('move_up'), () => move(i, -1), { disabled: i === 0 }], ['arrow-down', t('move_down'), () => move(i, 1), { disabled: i === q.opts.length - 1 }]];
+          return r;
+        }));
       };
       const move = (i, d) => { const a = [...order()]; [a[i], a[i + d]] = [a[i + d], a[i]]; set(a); draw(); };
       if (!off) list.addEventListener('sav-sort', (e) => { const ids = e.detail?.order?.length ? e.detail.order : [...list.querySelectorAll('.rrow')].map((x) => x.dataset.id); set(ids.filter((x) => q.opts.some((y) => y.id === x))); draw(); });

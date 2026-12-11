@@ -30,7 +30,7 @@ import {fixSlide} from './model.js';
 import {fromTemplate, TEMPLATES, TPL_CATS, tplName} from './templates.js';
 import {textDialog} from './features.js';
 import {downloadAs, guestNew, openFile} from './files.js';
-import {shareDialog} from './share.js';
+import {deckUrl, reportDialog, shareDialog} from './share.js';
 import {shareLabel} from '../../assets/savoffice/levels.js';
 import {did, historyDialog, HISTORY_ICON, undoKeys, undoSetup, undoText} from '../../assets/savoffice/undo.js';
 
@@ -91,6 +91,13 @@ addEventListener('keydown', (e) => {
     showShortcuts();
 });
 
+/**
+ * The sections of the home, in their own order (SavOffice.home); the id is the view (?v=…). «recent» is the main place,
+ * labelled «My presentations» (the default view, kept for its old addresses); «latest» is Recent, not pinned at first.
+ */
+export const sections = () => [['recent', 'layout-grid', 'my_decks'], ['latest', 'clock', 'recent'], ['starred', 'star', 'starred'], ['shared', 'users', 'shared'], ['templates', 'layout-template', 'templates'], ['local', 'hard-drive', 'local_title'], ['trash', 'trash', 'trash']]
+    .map(([id, icon, k]) => ({id, v: id, icon, label: t(k), keep: id === 'recent' || null, off: id === 'latest' || null}));
+
 const metaCtx = (c) => context({format: c.format, theme: {colors: {}, fonts: {}, ...c.theme}, opts: {}});
 
 export async function homeScreen(app, q) {
@@ -99,6 +106,14 @@ export async function homeScreen(app, q) {
         search = '', sort = 'updated';
     const main = h('main.hmain'), side = h('nav.hside', {'aria-label': t('home')});
     let bnavEl = null; // the bar at the bottom (phones and tablets), drawn again with the side
+    // the sections of the home: which are pinned and in which order is chosen in Settings (SavOffice.home,
+    // ../../assets/savoffice/savoffice.js); the others are under «More sections». Recent is not pinned at first.
+    const HOME = window.SavOffice?.home, defs = sections();
+    const onHome = (e) => { if (e.detail?.app === 'savpresentations' && main.isConnected) draw(); };
+    addEventListener('savoffice-home', onHome);
+    // Recent: own presentations and those shared, the latest first (by when opened, where known, else by the last change)
+    const byOpened = (a, b) => ((a.opened || a.updated) < (b.opened || b.updated) ? 1 : -1);
+    const latest = () => [...data.decks.filter((d) => d.status !== 'trashed' && !d.template), ...data.shared].sort(byOpened).slice(0, 50);
     const searchBox = h('sav-input', {
         type: 'search',
         placeholder: t('search_decks'),
@@ -146,12 +161,12 @@ export async function homeScreen(app, q) {
         const was = d.folder || 0;
         if (was === (to || 0)) return;
         await api('deck.move', {d: d.uid, folder: to});
-        did(t('u_moved', {title: d.title, to: folderName(to)}), async () => { await api('deck.move', {d: d.uid, folder: was}); refresh(); }, {icon: 'folder'});
+        did(t('u_moved', {title: d.title, to: folderName(to)}), async () => { await api('deck.move', {d: d.uid, folder: was}); refresh(); }, {icon: 'folder-input'});
     }
     /** Out of the trash; taken back into it. */
     async function restore(d) {
         await api('deck.restore', {d: d.uid});
-        did(t('u_restored', {title: d.title}), async () => { await api('deck.trash', {d: d.uid}); refresh(); }, {icon: 'rotate-cw'});
+        did(t('u_restored', {title: d.title}), async () => { await api('deck.trash', {d: d.uid}); refresh(); }, {icon: 'rotate-ccw'});
     }
     const set = (v, f = 0) => {
         view = v;
@@ -166,7 +181,7 @@ export async function homeScreen(app, q) {
         const on = !stars().has(d.uid);
         try {
             await setStar(d.uid, on);
-            did(t(on ? 'u_star' : 'u_unstar', {title: d.title}), async () => { await setStar(d.uid, !on); refresh(); }, {icon: 'star'});
+            did(t(on ? 'u_star' : 'u_unstar', {title: d.title}), async () => { await setStar(d.uid, !on); refresh(); }, {icon: on ? 'star' : 'star-off'});
             draw();
         } catch (e) {
             oops(e);
@@ -196,18 +211,25 @@ export async function homeScreen(app, q) {
             for (let f = data.folders.find((x) => x.id === folder); f; f = data.folders.find((x) => x.id === f.parent)) if (f.id === id) return true;
             return false;
         };
+        const count = {starred: stars().size, shared: data.shared.length, trash: data.decks.filter((d) => d.status === 'trashed').length};
+        const make = (d) => it(d.v, d.icon, d.label, count[d.v]);
         const menu = h('sav-menu', {
             label: t('home'),
             selectable: true
-        }, it('recent', 'layout-grid', t('my_decks')), it('starred', 'star', t('starred'), stars().size), it('shared', 'users', t('shared'), data.shared.length), it('templates', 'layout-template', t('templates')), it('local', 'hard-drive', t('local_title')), it('trash', 'trash', t('trash'), data.decks.filter((d) => d.status === 'trashed').length));
-        menu.addEventListener('sav-select', (e) => (e.detail.value === 'local' ? go('?p=local') : set(e.detail.value)));
+        }, ...(HOME ? HOME.menu('savpresentations', defs, make, view === 'folder' ? null : view) : defs.map(make)));
+        menu.addEventListener('sav-select', (e) => {
+            const v = e.detail.value;
+            if (v == null) return;
+            if (v === 'local') go('?p=local'); else set(v);
+        });
         const tree = h('sav-tree', {label: t('folders'), selectable: true}, ...branch(null));
-        // phones and tablets: the views, then the presentations of this device and the folders, in the bar at the bottom of
-        // SavOffice; the ones that do not fit under "More" (an action sheet). The menu on the side is left out.
+        // phones and tablets: the pinned sections, then the folders, in the bar at the bottom of SavOffice; the others under
+        // "More" (an action sheet). The menu on the side is left out.
+        const b = HOME ? HOME.bar('savpresentations', defs) : {defs, max: 5};
         const nb = window.SavOffice?.bottomNav?.({
-            label: t('home'), current: view === 'folder' ? 'f' + folder : view,
-            items: [...[['recent', 'layout-grid', 'my_decks'], ['starred', 'star', 'starred'], ['shared', 'users', 'shared'], ['templates', 'layout-template', 'templates'], ['trash', 'trash', 'trash']].map(([v, ic, l]) => ({value: v, icon: ic, label: t(l), run: () => set(v)})),
-                {value: 'local', icon: 'hard-drive', label: t('local_title'), run: () => go('?p=local')}, ...data.folders.filter((f) => !f.parent).map((f) => ({value: 'f' + f.id, icon: 'folder', label: f.name, run: () => set('folder', f.id)}))],
+            label: t('home'), current: view === 'folder' ? 'f' + folder : view, max: b.max,
+            items: [...b.defs.map((d) => ({value: d.id, icon: d.icon, label: d.label, run: () => (d.v === 'local' ? go('?p=local') : set(d.v))})),
+                ...data.folders.filter((f) => !f.parent).map((f) => ({value: 'f' + f.id, icon: 'folder', label: f.name, run: () => set('folder', f.id)}))],
         });
         if (nb) { if (bnavEl?.isConnected) bnavEl.replaceWith(nb); else app.append(nb); bnavEl = nb; }
         tree.addEventListener('sav-select', (e) => set('folder', +e.detail.value));
@@ -229,7 +251,8 @@ export async function homeScreen(app, q) {
                 label: t('space')
             }), h('small', t('space_used', {a: fmtBytes(data.used), b: data.unlimited ? '∞' : fmtBytes(data.quota)}))));
         for (const el of tree.querySelectorAll('[data-folder]')) drop(el, +el.dataset.folder);
-        drop(menu.firstChild, 0);
+        const mine = menu.querySelector('sav-menu-item[value="recent"]');
+        if (mine) drop(mine, 0);
     }
 
     function drop(el, id) {
@@ -274,17 +297,18 @@ export async function homeScreen(app, q) {
         const cmd = (icon, label, run, description) => ({icon, label, run, description});
         window.SavOffice?.commands([
             {label: t('new'), items: [cmd('plus', t('new_deck'), () => newDialog(folder, data)), ...TEMPLATES.map((x) => cmd('presentation', tplName(x), () => newDialog(0, data, x), t('tc_' + x.cat))), cmd('file-up', t('open_file'), async () => { const [file] = await pickFile('.savpre,.pptx,.ppt,.odp,application/vnd.openxmlformats-officedocument.presentationml.presentation,application/vnd.ms-powerpoint,application/vnd.oasis.opendocument.presentation'); if (file) openFile(file, folder); })]},
-            {label: t('home'), items: [['recent', 'layout-grid', 'my_decks'], ['starred', 'star', 'starred'], ['shared', 'users', 'shared'], ['templates', 'layout-template', 'templates'], ['trash', 'trash', 'trash']].map(([v, ic, k]) => cmd(ic, t(k), () => set(v))).concat(cmd('hard-drive', t('local_title'), () => go('?p=local')), data.folders.map((f) => cmd('folder', f.name, () => set('folder', f.id), t('folders'))))},
+            {label: t('home'), items: defs.map((d) => cmd(d.icon, d.label, () => (d.v === 'local' ? go('?p=local') : set(d.v)))).concat(data.folders.map((f) => cmd('folder', f.name, () => set('folder', f.id), t('folders'))))},
             {label: t('recent'), items: [...data.decks.filter((d) => d.status === 'active'), ...data.shared].slice(0, 80).map((d) => cmd('presentation', d.title, () => go('?d=' + d.uid), d.owner || ''))},
             {label: 'SavPresentations', items: [cmd('settings', t('settings'), () => go('?p=settings')), cmd('sparkles', t('changelog'), () => go('?p=changelog')), cmd('log-out', t('sign_out'), () => logout())]},
         ]);
         const f = data.folders.find((x) => x.id === folder);
-        let list = view === 'shared' ? data.shared : view === 'starred' ? [...data.decks, ...data.shared].filter((d) => d.status === 'active' && stars().has(d.uid)) : view === 'trash' ? data.decks.filter((d) => d.status === 'trashed') : view === 'templates' ? data.decks.filter((d) => d.template && d.status !== 'trashed') : data.decks.filter((d) => d.status !== 'trashed' && !d.template && (search ? true : view === 'folder' ? d.folder === folder : true));
+        let list = view === 'latest' ? latest() : view === 'shared' ? data.shared : view === 'starred' ? [...data.decks, ...data.shared].filter((d) => d.status === 'active' && stars().has(d.uid)) : view === 'trash' ? data.decks.filter((d) => d.status === 'trashed') : view === 'templates' ? data.decks.filter((d) => d.template && d.status !== 'trashed') : data.decks.filter((d) => d.status !== 'trashed' && !d.template && (search ? true : view === 'folder' ? d.folder === folder : true));
         if (search) list = [...(view === 'trash' ? list : [...list, ...(view === 'recent' ? data.shared : [])])].filter((d) => (d.title + ' ' + d.owner).toLowerCase().includes(search));
-        list = [...list].sort((a, b) => (sort === 'title' ? a.title.localeCompare(b.title) : a[sort] < b[sort] ? 1 : -1));
+        if (view !== 'latest') list = [...list].sort((a, b) => (sort === 'title' ? a.title.localeCompare(b.title) : a[sort] < b[sort] ? 1 : -1));
         const subs = view === 'folder' ? data.folders.filter((x) => x.parent === folder) : [];
         const title = view === 'folder' ? f?.name || t('folders') : t({
             recent: 'my_decks',
+            latest: 'recent',
             starred: 'starred',
             shared: 'shared',
             templates: 'templates',
@@ -325,7 +349,7 @@ export async function homeScreen(app, q) {
             theme: userSetting('theme') || 'violet',
             format: userSetting('format', '16-9')
         }).meta)), {icon: 'sparkles', appearance: 'outline', variant: 'neutral', size: 'sm'});
-        const head = h('div.hhead', h('h1', title), view === 'folder' && folderMenu(f), h('div.spacer'), iconBtn(HISTORY_ICON, undoText('history'), () => historyDialog(), {size: 'sm'}), view !== 'templates' && sortMenu, view !== 'templates' && viewBtn, fromText, btn(t('open_file'), async () => {
+        const head = h('div.hhead', h('h1', title), view === 'folder' && folderMenu(f), h('div.spacer'), iconBtn(HISTORY_ICON, undoText('history'), () => historyDialog(), {size: 'sm'}), view !== 'templates' && view !== 'latest' && sortMenu, view !== 'templates' && viewBtn, fromText, btn(t('open_file'), async () => {
             const [file] = await pickFile('.savpre,.pptx,.ppt,.odp,application/vnd.openxmlformats-officedocument.presentationml.presentation,application/vnd.ms-powerpoint,application/vnd.oasis.opendocument.presentation');
             if (file) openFile(file, folder);
         }, {icon: 'file-up', appearance: 'outline', variant: 'neutral', size: 'sm'}));
@@ -363,7 +387,7 @@ export async function homeScreen(app, q) {
             } catch (e) {
                 oops(e);
             }
-            if (n) did(t('u_emptied', {n}), null, {icon: 'trash'});
+            if (n) did(t('u_emptied', {n}), null, {icon: 'trash-2'});
             load();
         }, {variant: 'danger', appearance: 'outline', size: 'sm'}));
         main.replaceChildren(head, ...body.filter(Boolean));
@@ -373,13 +397,13 @@ export async function homeScreen(app, q) {
         if (!f) return null;
         const d = h('sav-dropdown', {'sheet-on-mobile': true, label: t('more')}, h('sav-button', {
             slot: 'trigger',
-            icon: 'ellipsis',
+            icon: 'ellipsis-vertical',
             appearance: 'ghost',
             variant: 'neutral',
             size: 'sm',
             square: true,
             label: t('more')
-        }), item('new', 'folder-plus', t('new_folder')), item('ren', 'pencil', t('rename')), item('del', 'trash', t('delete'), {variant: 'danger'}));
+        }), item('new', 'folder-plus', t('new_folder')), item('ren', 'pencil', t('rename')), h('sav-divider'), item('del', 'trash', t('delete'), {variant: 'danger'}));
         d.addEventListener('sav-select', async (e) => {
             try {
                 if (e.detail.value === 'new') return newFolder();
@@ -473,8 +497,8 @@ export async function homeScreen(app, q) {
                 square: true,
                 label: t('more')
             }),
-            ...(tr ? [item('restore', 'rotate-cw', t('restore')), item('purge', 'trash', t('delete_forever'), {variant: 'danger'})] : [item('open', 'presentation', t('open')), own && item('share', 'share-2', shareLabel(shared)), (own || d.role === 'editor') && item('rename', 'pencil', t('rename')), item('copy', 'copy', t('duplicate')), own && item('move', 'folder', t('move_to')),
-                own && item('tpl', 'layout-template', d.template ? t('not_template') : t('make_template')), item('dl', 'download', t('download')), h('sav-divider'), own ? item('trash', 'trash', t('move_trash'), {variant: 'danger'}) : item('leave', 'log-out', t('leave'), {variant: 'danger'})]));
+            ...(tr ? [item('restore', 'rotate-ccw', t('restore')), item('purge', 'trash-2', t('delete_forever'), {variant: 'danger'})] : [item('open', 'folder-open', t('open')), own && item('share', 'user-plus', shareLabel(shared)), (own || d.role === 'editor') && item('rename', 'pencil', t('rename')), item('copy', 'copy-plus', t('make_copy')), own && item('move', 'folder-input', t('move_to')), !tr && d.status === 'active' && (stars().has(d.uid) ? item('star', 'star-off', t('unstar')) : item('star', 'star', t('star'))),
+                own && item('tpl', 'layout-template', d.template ? t('not_template') : t('make_template')), item('dl', 'download', t('download')), item('link', 'link', t('copy_link')), !own && item('report', 'flag', t('report')), h('sav-divider'), own ? item('trash', 'trash', t('move_trash'), {variant: 'danger'}) : item('leave', 'log-out', t('leave'), {variant: 'danger'})]));
         m.addEventListener('sav-select', async (e) => {
             try {
                 switch (e.detail.value) {
@@ -492,7 +516,7 @@ export async function homeScreen(app, q) {
                     }
                     case 'copy': {
                         const title = t('copy_of', {title: d.title}), r = await api('deck.duplicate', {d: d.uid, title});
-                        did(t('u_copy', {title}), async () => { await api('deck.trash', {d: r.uid}); refresh(); }, {icon: 'copy'});
+                        did(t('u_copy', {title}), async () => { await api('deck.trash', {d: r.uid}); refresh(); }, {icon: 'copy-plus'});
                         break;
                     }
                     case 'move': {
@@ -509,6 +533,12 @@ export async function homeScreen(app, q) {
                     }
                     case 'dl':
                         return downloadAs(d.uid);
+                    case 'star':
+                        return star(d);
+                    case 'link':
+                        return copyText(deckUrl(d.uid));
+                    case 'report':
+                        return reportDialog(d.uid);
                     case 'trash':
                         await api('deck.trash', {d: d.uid});
                         did(t('u_trashed', {title: d.title}), async () => { await api('deck.restore', {d: d.uid}); refresh(); }, {variant: 'neutral', icon: 'trash'});
@@ -519,7 +549,7 @@ export async function homeScreen(app, q) {
                     case 'purge':
                         if (!(await confirmBox(t('delete_forever'), t('delete_forever_t', {title: d.title}), t('delete_forever')))) return;
                         await api('deck.purge', {d: d.uid});
-                        did(t('u_deleted', {title: d.title}), null, {variant: 'neutral', icon: 'trash'});
+                        did(t('u_deleted', {title: d.title}), null, {variant: 'neutral', icon: 'trash-2'});
                         break;
                     case 'leave':
                         if (!(await confirmBox(t('leave'), t('leave_t', {title: d.title}), t('leave')))) return;
@@ -571,6 +601,7 @@ export async function homeScreen(app, q) {
             removeEventListener('dragover', over);
             removeEventListener('drop', dropped);
             removeEventListener('online', onLine);
+            removeEventListener('savoffice-home', onHome);
         }
     };
 }
@@ -701,7 +732,7 @@ export async function localHome(app) {
         for (const d of list) await L.loadUrls(L.mediaOf(d));
         const card = (d) => {
             const m = h('sav-dropdown', { 'sheet-on-mobile': true, placement: 'bottom-end', label: d.title}, h('sav-button', {slot: 'trigger', icon: 'ellipsis-vertical', appearance: 'ghost', variant: 'neutral', size: 'sm', square: true, label: t('more')}),
-                item('open', 'presentation', t('open')), item('rename', 'pencil', t('rename')), state.user && item('move', 'cloud-upload', t('move_to_account')), h('sav-divider'), item('del', 'trash', t('delete_forever'), {variant: 'danger'}));
+                item('open', 'folder-open', t('open')), item('rename', 'pencil', t('rename')), state.user && item('move', 'cloud-upload', t('move_to_account')), h('sav-divider'), item('del', 'trash-2', t('delete_forever'), {variant: 'danger'}));
             m.addEventListener('sav-select', async (e) => {
                 try {
                     if (e.detail.value === 'open') return go('?l=' + d.id);

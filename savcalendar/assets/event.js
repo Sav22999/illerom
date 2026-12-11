@@ -78,7 +78,7 @@ export function openItem(o, ctx) {
   const actions = [];
   if (!o.readOnly) {
     actions.push({ label: t('delete'), icon: 'trash', run: async () => { if (await deleteItem(o, ctx)) return; return false; } });
-    actions.push({ label: t('duplicate'), icon: 'copy', run: () => { editEvent(null, { ...fromOcc(o), title: o.title, copyOf: e }, ctx); } });
+    actions.push({ label: t('duplicate'), icon: 'copy-plus', run: () => { editEvent(null, { ...fromOcc(o), title: o.title, copyOf: e }, ctx); } });
     actions.push({ label: t('edit'), icon: 'pencil', primary: true, run: () => { editEvent(o, null, ctx); } });
   } else if (o.source === 'tasks') {
     // a task is ticked from here too (by SavTasks itself: a repeating one plans the next)
@@ -92,7 +92,7 @@ function tentativeText(o) {
   if (o.source === 'schedules' && ['proposal', 'voted'].includes(o.e.why)) return t(o.e.why === 'voted' ? 'still_open_voted' : 'still_open');
   return '';
 }
-const fromOcc = (o) => (o.allDay ? { allDay: true, startKey: o.startKey, endKey: o.endKey } : { start: o.s, end: o.en });
+export const fromOcc = (o) => (o.allDay ? { allDay: true, startKey: o.startKey, endKey: o.endKey } : { start: o.s, end: o.en });
 
 // ------------------------------------------------------------------ the scope of a change to a repetition
 
@@ -347,7 +347,7 @@ export async function searchDialog(term, goDay) {
   if (!r) return;
   const rows = r.events.map((e) => {
     const k = e.allDay ? e.start : dayKey(Date.parse(e.start), tz), c = calById(e.cal);
-    return h('button.srow', { type: 'button', style: `--c:${e.color || c?.color || '#888'}`, onclick: () => { d.hide(); goDay(k); } }, h('i.dot'), h('div', h('b', e.title || t('no_title')), h('small.muted', `${longDay(k)}${e.allDay ? '' : ' · ' + clock(Date.parse(e.start), tz)}${e.rrule ? ' · ' + t('repeats') : ''} · ${c?.name || ''}`)));
+    return h('button.srow', { type: 'button', style: `--c:${e.color || c?.color || '#888'}`, onclick: () => { d.hide(); goDay(k); }, soMenu: () => [['calendar', t('open_day'), () => { d.hide(); goDay(k); }]] }, h('i.dot'), h('div', h('b', e.title || t('no_title')), h('small.muted', `${longDay(k)}${e.allDay ? '' : ' · ' + clock(Date.parse(e.start), tz)}${e.rrule ? ' · ' + t('repeats') : ''} · ${c?.name || ''}`)));
   });
   const d = dialog({ title: t('results_for', { q: term }), width: '30rem', body: rows.length ? h('div.slist', rows) : empty('search', t('nothing_found'), ''), actions: [{ label: t('close') }] });
 }

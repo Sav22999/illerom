@@ -230,7 +230,7 @@ export function openTask(id, ctx, init = {}) {
   } });
   const foot = isNew ? [btn(t('cancel'), { slot: 'footer', onclick: () => drawer.hide() }), addBtn] : [
     btn(t('delete'), { slot: 'footer', icon: 'trash', variant: 'danger', appearance: 'ghost', onclick: async () => { if (!(await confirm(t('delete_task'), t('delete_task_t', { t: x.title }), t('delete')))) return; await api('tasks.task.delete', { id: x.id }); forget(x.id); drawer.hide(); ctx.redraw(); toast(t('deleted'), 'success'); } }),
-    btn(t('duplicate'), { slot: 'footer', icon: 'copy', appearance: 'ghost', onclick: async () => { const r = await api('tasks.task.save', { title: x.title, notes: x.notes, list: x.list, start: x.start, due: x.due, time: x.time, rrule: x.rrule, priority: x.priority, starred: x.starred, tags: x.tags, checklist: x.checklist.map((c) => ({ t: c.t, d: false })), tz: tz() }); keep(r.task); ctx.redraw(); openTask(r.task.id, ctx); } }),
+    btn(t('duplicate'), { slot: 'footer', icon: 'copy-plus', appearance: 'ghost', onclick: async () => { const r = await api('tasks.task.save', { title: x.title, notes: x.notes, list: x.list, start: x.start, due: x.due, time: x.time, rrule: x.rrule, priority: x.priority, starred: x.starred, tags: x.tags, checklist: x.checklist.map((c) => ({ t: c.t, d: false })), tz: tz() }); keep(r.task); ctx.redraw(); openTask(r.task.id, ctx); } }),
     primary(t('done'), { slot: 'footer', onclick: () => drawer.hide() })];
 
   const sec = (label, ...kids) => h('section.dsec', label ? h('sav-label', { appearance: 'plain', case: 'normal', variant: 'neutral' }, label) : null, kids);

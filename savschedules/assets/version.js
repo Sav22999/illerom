@@ -1,7 +1,14 @@
 /** The version of SavSchedules (in the footer) and what changed in each one (the page #/changelog). Newest first. */
-export const VERSION = '1.5.4';
+export const VERSION = '1.5.5';
 
 export const CHANGES = [
+  {
+    v: '1.5.5', date: '2026-12-11', items: [
+      ['Side menu: the right click (or a long press) on a section opens it, pins it or moves it to «More sections», or opens the window that customises the home; on «More sections» it expands or collapses it', 'Menu laterale: il clic destro (o una pressione prolungata) su una sezione la apre, la fissa o la sposta in «Altre sezioni», oppure apre la finestra che personalizza la home; su «Altre sezioni» la espande o la comprime'],
+      ['Home: choose which sections are pinned in the side menu and in which order (Settings › Sections of the home); the others stay under «More sections». New section: Recent, the schedules changed lately (not pinned at first)', 'Home: scegli quali sezioni sono fissate nel menu laterale e in che ordine (Impostazioni › Sezioni della home); le altre restano in «Altre sezioni». Nuova sezione: Recenti, le pianificazioni modificate di recente (non fissata all’inizio)'],
+      ['Right click (a long press on phones and tablets): a schedule you answered opens or copies its link; in the editor a date or a slot (in the calendar and in the list) can be changed or removed, and a day of the list has its own menu; in the answers, a person booked in a slot has their own menu. Closing or reopening comes before «Duplicate», as in SavForms. The same icon for the same action as in the other SavOffice apps: duplicate, restore, delete forever, refresh, share, download (CSV, .ics), delete the account', 'Clic destro (pressione prolungata su telefoni e tablet): una pianificazione a cui hai risposto si apre o ne copia il link; nell’editor una data o una fascia (nel calendario e nell’elenco) si modifica o si rimuove, e un giorno dell’elenco ha il suo menu; nelle risposte, una persona prenotata in una fascia ha il suo menu. Chiudi o riapri viene prima di «Duplica», come in SavForms. La stessa icona per la stessa azione delle altre app di SavOffice: duplica, ripristina, elimina per sempre, aggiorna, condividi, scarica (CSV, .ics), elimina l’account'],
+    ],
+  },
   {
     v: '1.5.4', date: '2026-12-11', items: [
       ['The top bar has the button that searches a command (⌘), next to the SavOffice apps: it opens the same search as ⌘J / Ctrl+J, with a mouse or a finger too. On phones it is in the menu of the long press', 'La barra in alto ha il pulsante che cerca un comando (⌘), accanto alle app di SavOffice: apre la stessa ricerca di ⌘J / Ctrl+J, anche con il mouse o con un dito. Sui telefoni è nel menu della pressione prolungata'],

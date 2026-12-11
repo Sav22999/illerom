@@ -10,7 +10,7 @@
 import { btn, confirm, dialog, drop, dropBtn, empty, fail, h, icon, iconBtn, mobile, put, segmented, toast, K } from './ui.js';
 import { getLang, t, when } from './i18n.js';
 import { S, api, drop as forget, inbox, keep, listById, loadAll, taskById } from './store.js';
-import { brand, commands, go, prefs, setPrefs, userMenu } from './account.js';
+import { brand, commands, go, homeDefs, prefs, setPrefs, userMenu } from './account.js';
 import { addDays, clock, dayLabel, daysBetween, longDay, relDay, todayKey } from './time.js';
 import { parseQuick } from './parse.js';
 import { openTask, describeRule, listDialog } from './task.js';
@@ -102,7 +102,8 @@ export async function tasksScreen(root, view, arg) {
   if (S.pendingFile) import('./files.js').then((m) => m.openPending());
   addEventListener('keydown', screen.onKey);
   document.addEventListener('visibilitychange', screen.onVis);
-  return () => { removeEventListener('keydown', screen.onKey); document.removeEventListener('visibilitychange', screen.onVis); };
+  addEventListener('savoffice-home', screen.onHome);
+  return () => { removeEventListener('keydown', screen.onKey); document.removeEventListener('visibilitychange', screen.onVis); removeEventListener('savoffice-home', screen.onHome); };
 }
 
 function build(root) {
@@ -139,6 +140,8 @@ function build(root) {
     const kk = L || e.key;
     if (map[kk]) { e.preventDefault(); map[kk](); }
   };
+  // the views pinned, or their order, chosen again (here, in another tab, from the account): the side and the bar drawn again
+  sc.onHome = (e) => { if (e.detail?.app === 'savtasks' && el.isConnected) { put(side, sidebar(sc)); drawNav(nav, sc); } };
   let last = Date.now();
   sc.onVis = () => { if (document.visibilityState === 'visible' && Date.now() - last > 30000) { last = Date.now(); sc.ctx.refresh().catch(() => {}); } };
   return sc;
@@ -153,12 +156,20 @@ function sidebar(sc) {
   const close = () => sc.drawer.hide?.();
   const link = (v, ic, label, count, o = {}) => h('a.vrow' + (cur(v, o.arg) ? '.on' : ''), { href: '#/' + v + (o.arg ? '/' + o.arg : ''), style: o.color ? `--c:${o.color}` : null, onclick: close, 'aria-current': cur(v, o.arg) ? 'page' : null },
     icon(ic), h('span', label), count ? h('sav-badge', { pill: true, size: 'sm', variant: o.late ? 'danger' : 'neutral', appearance: o.late ? 'solid' : 'soft' }, String(count)) : null, o.running ? h('i.ttdot', { title: t('tt_running') }) : null);
+  // the views pinned, then «More sections» with the others (folded unless the view shown is one of them): which are pinned and
+  // in which order is chosen in Settings › Look (SavOffice.home)
+  const HOME = window.SavOffice?.home, defs = homeDefs();
+  const { pinned, other } = HOME ? HOME.split('savtasks', defs) : { pinned: defs, other: [] };
+  const cnt = { today: n.today, upcoming: n.upcoming, inbox: n.inbox, starred: n.starred, schedules: S.schedules.length };
+  const viewRow = (d) => { const x = link(d.id, d.icon, d.label, cnt[d.id] || 0, { color: d.color, late: d.id === 'today' && n.late > 0, running: d.id === 'time' && !!S.timer }); x.soHome = { app: 'savtasks', defs, id: d.id }; return x; };
   const lists = S.lists.filter((l) => !l.inbox && !l.archived), archived = S.lists.filter((l) => l.archived);
   const counts = new Map();
   for (const x of open) counts.set(x.list, (counts.get(x.list) || 0) + 1);
   const lrow = (l) => h('div.lrow' + (cur('l', l.id) ? '.on' : ''), { 'data-id': l.id, style: `--c:${l.color}`, role: 'link', tabindex: 0, onclick: () => { close(); go('#/l/' + l.id); }, onkeydown: (e) => { if (e.key === 'Enter') { close(); go('#/l/' + l.id); } } },
     l.icon ? icon(l.icon, { class: 'licon' }) : h('i.ldot'), h('span', l.name), l.view === 'board' ? icon(isMatrix(l) ? 'grid-2x2' : 'square-kanban', { class: 'lk', label: t(isMatrix(l) ? 'matrix' : 'board') }) : l.view === 'habits' ? icon('flame', { class: 'lk', label: t('habits') }) : l.view === 'table' ? icon('table', { class: 'lk', label: t('as_table') }) : l.view === 'gantt' ? icon('chart-gantt', { class: 'lk', label: t('gantt') }) : null, counts.get(l.id) ? h('small.muted', String(counts.get(l.id))) : null);
-  const sortable = h('sav-sortable.lsort', { style: '--gap:1px' }, lists.map(lrow));
+  // the right click (a long press) on a list: open it, then what its ⋮ offers
+  const withMenu = (r, l) => Object.assign(r, { soMenu: () => [['folder-open', t('open'), () => { close(); go('#/l/' + l.id); }], '-', ...listItems(l, sc)].filter(Boolean) });
+  const sortable = h('sav-sortable.lsort', { style: '--gap:1px' }, lists.map((l) => withMenu(lrow(l), l)));
   sortable.addEventListener('sav-sort', async (e) => {
     const ids = e.detail.order;
     S.lists.sort((a, b) => (a.inbox ? -1 : b.inbox ? 1 : ids.indexOf(a.id) - ids.indexOf(b.id)));
@@ -169,16 +180,11 @@ function sidebar(sc) {
     '-', ['file-up', t('open_file'), () => { close(); import('./files.js').then((m) => m.openFileDialog()); }]], { placement: 'bottom-end', label: t('new_list') });
   return h('div.side',
     h('div.sbtns', btn(t('new_l'), { icon: 'plus', variant: 'primary', appearance: 'solid', size: 'lg', class: 'newbtn', onclick: () => { close(); newTaskDialog(sc); } })),
-    link('today', 'sun', t('v_today'), n.today, { late: n.late > 0, color: '#c27a06' }),
-    link('upcoming', 'calendar-days', t('v_upcoming'), n.upcoming, { color: '#1f56d1' }),
-    link('inbox', 'inbox', inbox()?.name || t('inbox'), n.inbox, { color: inbox()?.color }),
-    link('starred', 'star', t('v_starred'), n.starred, { color: '#c27a06' }),
-    link('done', 'circle-check', t('v_done'), 0, { color: '#0f8a63' }),
-    prefs().schedules !== false ? link('schedules', 'vote', t('v_schedules'), S.schedules.length, { color: '#1f56d1' }) : null,
-    link('time', 'timer', t('v_time'), 0, { color: '#6a2cf0', running: !!S.timer }),
+    pinned.map(viewRow),
+    other.length ? Object.assign(h('sav-details.sarch.smore', { summary: HOME.text('more'), appearance: 'plain', open: other.some((d) => cur(d.id)) || null }, h('div.stack0', other.map(viewRow))), { soHome: { app: 'savtasks', defs, id: null } }) : null,
     h('div.shead', h('span', t('my_lists')), add),
     lists.length ? sortable : h('p.muted.small.snone', t('no_lists')),
-    archived.length ? h('sav-details.sarch', { summary: t('archived_n', { n: archived.length }), appearance: 'plain' }, h('div.stack0', archived.map(lrow))) : null,
+    archived.length ? h('sav-details.sarch', { summary: t('archived_n', { n: archived.length }), appearance: 'plain' }, h('div.stack0', archived.map((l) => withMenu(lrow(l), l)))) : null,
     tagCloud(sc),
     h('div.sfoot', h('a.oapp', { href: S.calendarUrl }, h('img', { src: '../savcalendar/icons/favicon.svg', alt: '', width: 20, height: 20 }), 'SavCalendar'), h('a.oapp', { href: S.schedulesUrl }, h('img', { src: '../savschedules/icons/favicon.svg', alt: '', width: 20, height: 20 }), 'SavSchedules')));
 }
@@ -189,21 +195,24 @@ function tagCloud(sc) {
   return [h('div.shead', h('span', t('labels'))), h('div.tags', [...m.entries()].sort((a, b) => b[1] - a[1]).slice(0, 24).map(([g, c]) => h('a.tagl' + (sc.view === 'tag' && sc.arg === g ? '.on' : ''), { href: '#/tag/' + encodeURIComponent(g), onclick: () => sc.drawer.hide?.() }, '#' + g, h('small', String(c)))))];
 }
 
-/** On phones, the bar at the bottom: today, upcoming, inbox, lists. */
+/** On phones, the bar at the bottom: the views pinned (today, upcoming, inbox unless chosen otherwise), lists. */
 function drawNav(nav, sc) {
   const k = today(), late = openOnes().filter((x) => x.due && x.due <= k).length;
-  // the three main views; the others and the lists under "More": the action sheet of SavOffice (as in every app)
-  const inBar = ['today', 'upcoming', 'inbox'].includes(sc.view);
+  // three views pinned at most (SavOffice.home: the same order as the side); the others and the lists under "More": the
+  // action sheet of SavOffice (as in every app)
+  const HOME = window.SavOffice?.home, defs = homeDefs();
+  const b = HOME ? HOME.bar('savtasks', defs) : { defs, max: 5 };
+  const bar = b.defs.slice(0, Math.min(3, b.max - 1)), rest = b.defs.slice(bar.length);
+  const inBar = bar.some((d) => d.id === sc.view);
   const it = (v, ic, label, badge) => h('sav-bottom-nav-item', { icon: ic, label, href: v ? '#/' + v : null, value: v || 'more', current: (v ? sc.view === v : !inBar) || null, badge: badge || null });
-  put(nav, it('today', 'sun', t('v_today'), late), it('upcoming', 'calendar-days', t('v_upcoming')), it('inbox', 'inbox', t('inbox')), it('', 'so-ellipsis', t('more')));
+  put(nav, ...bar.map((d) => it(d.id, d.icon, d.id === 'inbox' ? t('inbox') : d.label, d.id === 'today' ? late : 0)), it('', 'so-ellipsis', t('more')));
   nav.onclick = (e) => {
     const i = e.target.closest('sav-bottom-nav-item');
     if (!i || i.getAttribute('href')) return;
     const lists = S.lists.filter((l) => !l.inbox && !l.archived), on = (v, a = '') => sc.view === v && (!a || sc.arg === a);
     const open = () => window.SavOffice?.actionSheet?.({ title: t('more'), items: [
-      ['star', t('v_starred'), () => go('#/starred'), { current: on('starred') }], ['circle-check', t('v_done'), () => go('#/done'), { current: on('done') }],
-      prefs().schedules !== false ? ['vote', t('v_schedules'), () => go('#/schedules'), { current: on('schedules') }] : null, ['timer', t('v_time'), () => go('#/time'), { current: on('time') }],
-      lists.length ? '-' : null, ...lists.map((l) => [l.icon || 'list', l.name, () => go('#/l/' + l.id), { current: on('l', l.id) }]),
+      ...rest.map((d) => [d.icon, d.label, () => go('#/' + d.id), { current: on(d.id) }]),
+      rest.length && lists.length ? '-' : null, ...lists.map((l) => [l.icon || 'list', l.name, () => go('#/l/' + l.id), { current: on('l', l.id) }]),
       '-', ['list-plus', t('new_list_dots'), () => newDialog(sc.ctx, { kind: 'list' })]] });
     open();
   };
@@ -318,19 +327,29 @@ export function taskRow(x, ctx, o = {}) {
     o.drag ? h('span.grip', { 'data-grip': '', 'aria-hidden': 'true' }, icon('grip-vertical')) : null,
     cb, h('div.tinfo', h('div.ttitle', x.title || t('no_title')), meta.length ? h('div.tmeta', meta) : null), x.done || listById(x.list)?.view === 'habits' ? null : rowTimer(x, () => ctx.redraw()), x.done ? null : star);
   // what can be done with this task without opening it: its right click and ⌘J (SavOffice.context)
-  row.soMenu = () => {
-    const save = async (p, msg) => { try { keep((await api('tasks.task.save', { id: x.id, ...p })).task); if (msg) toast(msg, 'success'); ctx.redraw(); } catch (err) { fail(err); } };
-    const day = (n) => addDays(todayKey(tz()), n);
-    return [
-      ['square-pen', t('open'), () => openTask(x.id, ctx)],
-      [x.done ? 'circle' : 'circle-check', t(x.done ? 'mark_open' : 'mark_done'), () => toggleDone(x, !x.done, ctx, row)],
-      [x.starred ? 'star-off' : 'star', t(x.starred ? 'unstar' : 'star'), () => save({ starred: !x.starred })], '-',
-      x.done ? null : ['calendar-check', t('due_today_l'), () => save({ due: day(0), tz: tz() })], x.done ? null : ['calendar-arrow-up', t('due_tomorrow_l'), () => save({ due: day(1), tz: tz() })], x.done ? null : ['calendar-range', t('due_week_l'), () => save({ due: day(7), tz: tz() })], x.done ? null : '-',
-      ['copy', t('duplicate'), async () => { try { keep((await api('tasks.task.save', { title: x.title, notes: x.notes, list: x.list, start: x.start, due: x.due, time: x.time, rrule: x.rrule, priority: x.priority, starred: x.starred, tags: x.tags, tz: tz() })).task); ctx.redraw(); } catch (err) { fail(err); } }],
-      ['trash', t('delete'), async () => { if (!(await confirm(t('delete_task'), t('delete_task_t', { t: x.title }), t('delete')))) return; try { await api('tasks.task.delete', { id: x.id }); forget(x.id); ctx.redraw(); } catch (err) { fail(err); } }, { danger: true }],
-    ].filter(Boolean);
-  };
+  row.soMenu = () => taskMenu(x, ctx, row);
   return row;
+}
+
+/**
+ * What can be done with a task without opening it: the right click (a long press) and ⌘J on it, in every view (a row of a
+ * list, a card of a board, a row of the table, of the Gantt, of the habits), and the ⋮ of a card. o.extra: items of that
+ * view (the columns of a board), after the first group; o.habit: a habit (ticked day by day, no due day to change).
+ */
+export function taskMenu(x, ctx, row, o = {}) {
+  const save = async (p, msg) => { try { keep((await api('tasks.task.save', { id: x.id, ...p })).task); if (msg) toast(msg, 'success'); ctx.redraw(); } catch (err) { fail(err); } };
+  const day = (n) => addDays(todayKey(tz()), n);
+  const dated = !x.done && !o.habit;
+  return [
+    ['folder-open', t('open'), () => openTask(x.id, ctx)],
+    o.habit ? null : [x.done ? 'circle' : 'circle-check', t(x.done ? 'mark_open' : 'mark_done'), () => toggleDone(x, !x.done, ctx, row)],
+    [x.starred ? 'star-off' : 'star', t(x.starred ? 'unstar' : 'star'), () => save({ starred: !x.starred })],
+    ...(o.extra?.length ? ['-', ...o.extra] : []), '-',
+    dated ? ['calendar-check', t('due_today_l'), () => save({ due: day(0), tz: tz() })] : null, dated ? ['calendar-arrow-up', t('due_tomorrow_l'), () => save({ due: day(1), tz: tz() })] : null, dated ? ['calendar-range', t('due_week_l'), () => save({ due: day(7), tz: tz() })] : null, dated ? '-' : null,
+    ['copy-plus', t('duplicate'), async () => { try { keep((await api('tasks.task.save', { title: x.title, notes: x.notes, list: x.list, start: x.start, due: x.due, time: x.time, rrule: x.rrule, priority: x.priority, starred: x.starred, tags: x.tags, tz: tz() })).task); ctx.redraw(); } catch (err) { fail(err); } }],
+    '-',
+    ['trash', t('delete'), async () => { if (!(await confirm(t('delete_task'), t('delete_task_t', { t: x.title }), t('delete')))) return; try { await api('tasks.task.delete', { id: x.id }); forget(x.id); ctx.redraw(); } catch (err) { fail(err); } }, { danger: true }],
+  ].filter(Boolean);
 }
 
 /** Ticks a task (with a short pause, so the tick is seen) and offers to take it back. */
@@ -460,19 +479,23 @@ function sortMenu(l, sc) {
 }
 
 function listMenu(l, sc) {
+  return drop(h('sav-button', { icon: 'ellipsis-vertical', label: t('more'), appearance: 'ghost', size: 'sm', square: true }), () => listItems(l, sc), { placement: 'bottom-end', label: t('more') });
+}
+/** What the ⋮ of a list offers; also the right click (a long press) on the list in the side menu. */
+function listItems(l, sc) {
   const ctx = sc.ctx;
-  return drop(h('sav-button', { icon: 'ellipsis-vertical', label: t('more'), appearance: 'ghost', size: 'sm', square: true }), () => [
+  return [
     ['pencil', t('edit_list'), () => listDialog(l, ctx)],
     l.view === 'board' && !isMatrix(l) ? ['columns-3', t('edit_columns'), () => import('./board.js').then((m) => m.columnsDialog(l, ctx))] : null,
     '-', { head: t('files') },
     ['download', t('save_savtas'), () => import('./files.js').then((m) => m.saveSavtas(l.id))],
-    ['file-down', t('save_csv'), () => import('./files.js').then((m) => m.saveCsv(l.id))],
-    ['text', t('save_md'), () => import('./files.js').then((m) => m.saveMd(l.id))],
-    ['list-plus', t('paste_lines'), () => import('./files.js').then((m) => m.pasteDialog(l, ctx))],
+    ['download', t('save_csv'), () => import('./files.js').then((m) => m.saveCsv(l.id))],
+    ['download', t('save_md'), () => import('./files.js').then((m) => m.saveMd(l.id))],
+    ['clipboard-paste', t('paste_lines'), () => import('./files.js').then((m) => m.pasteDialog(l, ctx))],
     '-',
     !l.inbox ? ['archive', t(l.archived ? 'unarchive' : 'archive'), async () => { Object.assign(l, (await api('tasks.list.save', { id: l.id, archived: !l.archived })).list); toast(t(l.archived ? 'archived' : 'unarchived'), 'success'); go(l.archived ? '#/today' : '#/l/' + l.id); sc.draw(); }] : null,
     !l.inbox ? ['trash', t('delete_list'), () => deleteList(l, ctx), { danger: true }] : null,
-  ], { placement: 'bottom-end', label: t('more') });
+  ];
 }
 
 async function deleteList(l, ctx) {

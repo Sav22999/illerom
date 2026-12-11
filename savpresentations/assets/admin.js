@@ -238,7 +238,7 @@ export async function adminScreen(app, q) {
             size: 'sm',
             square: true,
             label: t('more')
-        }), item('decks', 'presentation', t('see_decks')), u.status === 'blocked' ? item('unblock', 'circle-check', t('unblock')) : item('block', 'ban', t('block'), {variant: 'danger'}), item('signout', 'log-out', t('force_signout')), h('sav-divider'), item('delete', 'trash', t('delete_account'), {variant: 'danger'}));
+        }), item('decks', 'presentation', t('see_decks')), u.status === 'blocked' ? item('unblock', 'circle-check', t('unblock')) : item('block', 'ban', t('block'), {variant: 'danger'}), item('signout', 'log-out', t('force_signout')), h('sav-divider'), item('delete', 'trash-2', t('delete_account'), {variant: 'danger'}));
         m.addEventListener('sav-select', async (e) => {
             try {
                 const v = e.detail.value;

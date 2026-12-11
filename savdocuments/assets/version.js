@@ -1,7 +1,15 @@
 /** The version of SavDocuments (in the footer) and what changed in each one (the page #/changelog). Newest first. */
-export const VERSION = '1.2.12';
+export const VERSION = '1.2.13';
 
 export const CHANGES = [
+  {
+    v: '1.2.13', date: '2026-12-11', items: [
+      ['Side menu: the right click (or a long press) on a section opens it, pins it or moves it to «More sections», or opens the window that customises the home; on «More sections» it expands or collapses it', 'Menu laterale: il clic destro (o una pressione prolungata) su una sezione la apre, la fissa o la sposta in «Altre sezioni», oppure apre la finestra che personalizza la home; su «Altre sezioni» la espande o la comprime'],
+      ['Right click (a long press on phones and tablets): the menu of a document can also add it to Starred; a folder in the side menu has its own (Open, Rename, Delete); in the text, a picture or another object can be cut and copied, and a table cell also offers its format, the header row and equal columns («Split cells» only on merged cells); comments (show in the text, resolve, delete) and versions (preview, restore) have their own menu', 'Clic destro (pressione prolungata su telefoni e tablet): il menu di un documento può anche aggiungerlo ai Preferiti; una cartella nel menu laterale ha il suo (Apri, Rinomina, Elimina); nel testo un’immagine o un altro oggetto si può tagliare e copiare, e una cella di tabella offre anche il formato, la riga di intestazione e le colonne uguali («Dividi celle» solo sulle celle unite); commenti (mostra nel testo, risolvi, elimina) e versioni (anteprima, ripristina) hanno il loro menu'],
+      ['The same icon for the same action as in the other SavOffice apps: Open, Share, Make a copy, Move to…, Restore, Delete forever, Find and replace, Paste without formatting, Comments', 'La stessa icona per la stessa azione come nelle altre app di SavOffice: Apri, Condividi, Crea una copia, Sposta in…, Ripristina, Elimina per sempre, Trova e sostituisci, Incolla senza formattazione, Commenti'],
+      ['Home: choose which sections are pinned in the side menu and in which order (Settings › Sections of the home); the others stay under «More sections». New section: Recent, the documents opened lately (not pinned at first)', 'Home: scegli quali sezioni sono fissate nel menu laterale e in che ordine (Impostazioni › Sezioni della home); le altre restano in «Altre sezioni». Nuova sezione: Recenti, i documenti aperti di recente (non fissata all’inizio)'],
+    ],
+  },
   {
     v: '1.2.12', date: '2026-12-11', items: [
       ['The list of documents and every other page have the button that searches a command (⌘) next to the SavOffice apps, as the editor already had in its title bar; in the editor, when the title bar has no room for it (narrower windows), it is next to the apps', 'L’elenco dei documenti e tutte le altre pagine hanno il pulsante che cerca un comando (⌘) accanto alle app di SavOffice, come l’editor aveva già nella barra del titolo; nell’editor, quando la barra del titolo non ha posto per lui (finestre più strette), è accanto alle app'],

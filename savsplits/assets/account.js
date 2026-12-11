@@ -42,7 +42,7 @@ export function userMenu() {
   // the picture of SavAccount, once it has really loaded (a service disconnected there keeps the initials)
   if (u.picture) { const im = new Image(); im.onload = () => av.setAttribute('image', u.picture); im.src = u.picture; }
   av.setAttribute('button', '');
-  return h('div.umenu', appsButton(), drop(av, [{ head: u.email }, ['home', t('my_groups'), () => go('#/')], ['settings', t('settings'), () => go('#/settings')], ['keyboard', t('shortcuts'), () => import('./group.js').then((m) => m.shortcutsDialog())], '-', ['log-out', t('sign_out'), signOut]], { placement: 'bottom-end', label: u.name }));
+  return h('div.umenu', appsButton(), drop(av, [{ head: u.email }, ['layout-grid', t('my_groups'), () => go('#/')], ['settings', t('settings'), () => go('#/settings')], ['keyboard', t('shortcuts'), () => import('./group.js').then((m) => m.shortcutsDialog())], '-', ['log-out', t('sign_out'), signOut]], { placement: 'bottom-end', label: u.name }));
 }
 // ⌘? / Ctrl+? opens the keys on every page of the app, also while writing (as ⌘J), never over a dialog
 addEventListener('keydown', (e) => {
@@ -63,7 +63,7 @@ export async function signOut() {
  */
 export function commands(...groups) {
   const item = ([icon, label, to, shortcut, description]) => ({ icon, label, shortcut, description, run: typeof to === 'function' ? to : () => { location.hash = to; } });
-  const pages = S.user ? [['home', t('my_groups'), '#/'], ['settings', t('settings'), '#/settings'], ['sparkles', t('changelog'), '#/changelog'], ['log-out', t('sign_out'), () => signOut()]]
+  const pages = S.user ? [['layout-grid', t('my_groups'), '#/'], ['settings', t('settings'), '#/settings'], ['sparkles', t('changelog'), '#/changelog'], ['log-out', t('sign_out'), () => signOut()]]
     : [['log-in', t('sign_in'), '#/signin'], ['user-plus', t('sign_up'), '#/signup'], ['sparkles', t('changelog'), '#/changelog']];
   window.SavOffice?.commands([...groups.filter(Boolean).map(([label, list]) => ({ label, items: list.filter(Boolean).map(item) })), { label: 'SavSplits', items: pages.map(item) }]);
 }

@@ -225,7 +225,7 @@ export async function vaultHome({ page, hbody, head, body, main, newSlot, folder
     let digits = digitsOf();
     const code = h('sav-input', { label: t('vault_rec_key'), placeholder: 'XXXX-XXXX-XXXX-XXXX-XXXX-XXXX-XXXX-XXXX', autocomplete: 'off', spellcheck: 'false' });
     const pin = pinField(t('vault_pin_new'), digits), again = pinField(t('vault_pin_again'), digits);
-    const lost = btn(t('vault_lost_all'), { appearance: 'ghost', size: 'sm', icon: 'help-circle', onclick: () => { d.hide(); setTimeout(forgetAll, 300); } });
+    const lost = btn(t('vault_lost_all'), { appearance: 'ghost', size: 'sm', icon: 'circle-help', onclick: () => { d.hide(); setTimeout(forgetAll, 300); } });
     const d = dialog({ title: t('vault_forgot'), width: '32rem', body: h('div.form', h('p.muted', t('vault_forgot_text')), code, digitsChoice(digits, [pin, again], (x) => { digits = x; }), pin, again, st.reset ? null : h('div.prow', lost)),
       actions: [{ label: t('cancel') }, { label: t('vault_unlock'), primary: true, run: async () => {
         if (!pinOk(pin.value, digits)) throw no('vault_pin_short');
@@ -312,7 +312,7 @@ export async function vaultHome({ page, hbody, head, body, main, newSlot, folder
     } }] });
   }
   const aboutVault = () => dialog({ title: t('vault_about'), width: '34rem', body: h('div.form', h('p.muted', t('vault_setup_text')), facts(), h('p.small.muted', t('vault_tech'))), actions: [{ label: t('close'), primary: true }] });
-  const settingsItems = () => [{ head: t('vault') }, ['key', t('vault_change_pin'), changePin], ['refresh', t('vault_rec_new'), newRecoveryPassword],
+  const settingsItems = () => [{ head: t('vault') }, ['key', t('vault_change_pin'), changePin], ['refresh-cw', t('vault_rec_new'), newRecoveryPassword],
     { head: t('vault_auto') }, ...AUTO.map((m) => ['', t('vault_auto_n', { n: m }), () => { setPrefs({ vaultLock: m }).catch(() => {}); touch(); }, { check: autoMin() === m }]),
     '-', ['info', t('vault_about'), aboutVault], ['trash-2', t('vault_delete'), resetVault, { danger: true }]];
 
@@ -340,7 +340,7 @@ export async function vaultHome({ page, hbody, head, body, main, newSlot, folder
     return plainIcon();
   };
   const check = (x) => { const c = h('sav-checkbox.pick', { checked: sel.has(x.id) || null, 'aria-label': t('select_item', { name: x.name }) }); c.addEventListener('click', (e) => e.stopPropagation()); c.addEventListener('change', () => { if (c.checked) sel.add(x.id); else sel.delete(x.id); draw(); }); return c; };
-  const more = (x) => { const b = drop(h('sav-button', { icon: 'more-vertical', label: t('more'), appearance: 'ghost', variant: 'neutral', square: true, size: 'sm' }), () => menuOf(x), { placement: 'bottom-end', label: x.name }); b.addEventListener('click', (e) => e.stopPropagation()); return b; };
+  const more = (x) => { const b = drop(h('sav-button', { icon: 'ellipsis-vertical', label: t('more'), appearance: 'ghost', variant: 'neutral', square: true, size: 'sm' }), () => menuOf(x), { placement: 'bottom-end', label: x.name }); b.addEventListener('click', (e) => e.stopPropagation()); return b; };
   function wire(n, x) {
     n.tabIndex = 0;
     n.setAttribute('role', 'listitem');
@@ -370,9 +370,10 @@ export async function vaultHome({ page, hbody, head, body, main, newSlot, folder
     h('span.lc-m', when(x.updated)), h('span.lc-s', x.kind === 'folder' ? (kids(x.id).length ? bytes(total(x)) : '—') : bytes(x.size)), h('span.ract', more(x))), x);
 
   function menuOf(x) {
+    // as in the drive: open, change, move, download, and deleting last
     return [x.kind === 'folder' ? ['folder-open', t('open'), () => openItem(x)] : canShow(x) ? ['eye', t('preview'), () => preview(x)] : null,
-      x.kind === 'file' ? ['download', t('download'), () => download(x)] : ['download', t('download_zip'), () => downloadZip([x], x.name + '.zip')],
-      '-', ['edit', t('rename'), () => rename(x)], ['folder-input', t('move'), () => moveDialog([x.id])],
+      x.kind === 'folder' || canShow(x) ? '-' : null, ['pencil', t('rename'), () => rename(x)], ['folder-input', t('move'), () => moveDialog([x.id])],
+      '-', x.kind === 'file' ? ['download', t('download'), () => download(x)] : ['download', t('download_zip'), () => downloadZip([x], x.name + '.zip')],
       '-', ['trash-2', t('delete_forever'), () => destroy([x.id]), { danger: true }]];
   }
 
@@ -405,7 +406,7 @@ export async function vaultHome({ page, hbody, head, body, main, newSlot, folder
     if (view() === 'list') put(body, note, h('div.dlist', { role: 'list' }, h('div.lhead', h('span'), h('span', t('name')), h('span.lc-m', t('modified')), h('span.lc-s', t('size')), h('span')), list.map(row)));
     else put(body, note, folders.length ? [h('h2.dsec', t('folders')), h('div.dgrid.fgrid', { role: 'list' }, folders.map(card))] : null, files.length ? [h('h2.dsec', t('files')), h('div.dgrid', { role: 'list' }, files.map(card))] : null);
   }
-  const dropSort = () => drop(h('sav-button', { icon: 'sliders', size: 'sm', appearance: 'ghost', variant: 'neutral', caret: true, title: t('sort'), label: t('sort') }, h('span.lbl', t('sort_' + (prefs().sort || 'name')))),
+  const dropSort = () => drop(h('sav-button', { icon: 'arrow-up-down', size: 'sm', appearance: 'ghost', variant: 'neutral', caret: true, title: t('sort'), label: t('sort') }, h('span.lbl', t('sort_' + (prefs().sort || 'name')))),
     () => ['name', 'updated', 'size'].map((k) => ['', t('sort_' + k), () => { setPrefs({ sort: k }).catch(() => {}); draw(); }, { check: (prefs().sort || 'name') === k }]), { placement: 'bottom-end', label: t('sort') });
   function setCommands(list) {
     commands([t('vault'), [['folder-plus', t('new_folder'), () => newFolder()], ['upload', t('upload_files'), upFiles], ['folder-up', t('upload_folder'), upDir], ['lock', t('vault_lock'), () => lock()]]],
@@ -426,6 +427,12 @@ export async function vaultHome({ page, hbody, head, body, main, newSlot, folder
     const stage = h('div.pvstage', h('sav-spinner')), info = h('div.pvinfo');
     let url = '';
     const d = dialog({ title: x.name, width: '72rem', cls: 'pv', body: [h('div.pvwrap', stage), info], onclose: () => { if (url) URL.revokeObjectURL(url); } });
+    // the right button on it: what its bar does, as the preview of the drive
+    d.addEventListener('contextmenu', (e) => {
+      if (!stage.contains(e.target) && !info.contains(e.target)) return;
+      e.preventDefault();
+      ctxAt(e.clientX, e.clientY, [['download', t('download'), () => download(x)], '-', ['trash-2', t('delete_forever'), () => { d.hide(); destroy([x.id]); }, { danger: true }], '-', ['x', t('close'), () => d.hide()]], { label: x.name });
+    });
     put(info, h('small.muted', `${bytes(x.size)} · ${t('modified')} ${when(x.updated)}`), h('span.grow'), h('sav-badge', { variant: 'success', appearance: 'soft', pill: true }, icon('lock'), t('vault_local')),
       btn(t('download'), { size: 'sm', icon: 'download', onclick: () => download(x) }), btn(t('delete_forever'), { size: 'sm', icon: 'trash-2', variant: 'danger', appearance: 'outline', onclick: () => { d.hide(); destroy([x.id]); } }));
     try {
@@ -535,9 +542,20 @@ export async function vaultHome({ page, hbody, head, body, main, newSlot, folder
     if (!V.K || e.target.closest('sav-dialog, sav-popover, sav-dropdown, .ctxm, sav-input, sav-password') || !main.contains(e.target)) return;
     e.preventDefault();
     const it = e.target.closest('[data-id]'), x = it && nodes.get(it.dataset.id);
+    // more than one chosen (and the pointer on one of them, or on the empty space): what the bar of the selection does
+    if (sel.size > 1 && (!x || sel.has(x.id))) {
+      const chosen = [...sel].map((id) => nodes.get(id)).filter(Boolean);
+      return ctxAt(e.clientX, e.clientY, [{ head: t('n_selected', { n: sel.size }) }, ['folder-input', t('move'), () => moveDialog([...sel])],
+        ['download', t('download'), () => downloadZip(chosen, (pathOf(folder).pop()?.name || t('vault')) + '.zip')], '-', ['trash-2', t('delete_forever'), () => destroy([...sel]), { danger: true }],
+        '-', ['x', t('clear_sel'), () => { sel.clear(); draw(); }]], { label: t('n_selected', { n: sel.size }) });
+    }
     if (x) return ctxAt(e.clientX, e.clientY, menuOf(x), { label: x.name });
+    const pref = (o) => { setPrefs(o).catch(() => {}); draw(); };
     ctxAt(e.clientX, e.clientY, [['folder-plus', t('new_folder'), () => newFolder()], ['upload', t('upload_files'), upFiles], ['folder-up', t('upload_folder'), upDir], '-',
-      items().length ? ['check', t('select_all'), () => { items().forEach((y) => sel.add(y.id)); draw(); }] : null, ['refresh', t('refresh'), () => loadAll().then(draw, fail)], ['lock', t('vault_lock'), () => lock()]], { label: t('vault') });
+      items().length ? ['square-check', t('select_all'), () => { items().forEach((y) => sel.add(y.id)); draw(); }, { kbd: 'Mod+A' }] : null, '-',
+      { head: t('view') }, ['grid', t('v_grid'), () => pref({ view: 'grid' }), { check: view() === 'grid' }], ['list', t('v_list'), () => pref({ view: 'list' }), { check: view() === 'list' }],
+      { head: t('sort') }, ...['name', 'updated', 'size'].map((k) => ['', t('sort_' + k), () => pref({ sort: k }), { check: (prefs().sort || 'name') === k }]), '-',
+      ['refresh-cw', t('refresh'), () => loadAll().then(draw, fail)], ['lock', t('vault_lock'), () => lock()]], { label: t('vault') });
   };
   page.addEventListener('contextmenu', onMenu);
 

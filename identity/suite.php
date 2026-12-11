@@ -14,7 +14,8 @@
  *   - A few columns on the account belong to one app and are added by suite_install(): blocks by the admins (block_reason,
  *     block_note, blocked_at), the settings of SavPresentations (settings), the space and activation of SavDrive (quota,
  *     activated, activated_at), the favourite templates of SavNewsletters (fav_templates), the order of the apps chosen by the
- *     account (app_order: the grid of every app and SavOffice for Mac; suite_order_get()).
+ *     account (app_order: the grid of every app and SavOffice for Mac; suite_order_get()), the sections of the home of each
+ *     app (home_layout: suite_home_get()).
  *   - The accounts may live in another database of the same server (SavNewsletters): the tables are then named with their
  *     database (`db`.`sch_users`), and the same MySQL user must be able to reach both.
  *
@@ -138,6 +139,7 @@ function suite_install(PDO $pdo, string $appDb): void
         'quota' => 'BIGINT UNSIGNED NULL',
         'fav_templates' => "VARCHAR(1000) NOT NULL DEFAULT '[]'",
         'app_order' => SUITE_ORDER_COLUMN,
+        'home_layout' => SUITE_HOME_COLUMN,
     ];
     $add = [];
     foreach ($want as $name => $def) if (!isset($have[$name])) $add[] = "ADD COLUMN `$name` $def";
@@ -190,6 +192,65 @@ function suite_order_set(int $uid, $list): array
     $list = suite_order_clean($list);
     suite_order_run(fn() => db()->prepare('UPDATE ' . t('users') . ' SET app_order = ? WHERE id = ?')->execute([implode(',', $list), $uid]));
     return $list;
+}
+
+// ---------- the sections of the home of each app
+
+const SUITE_HOME_COLUMN = 'TEXT NULL';
+
+/**
+ * The sections of the home of each app chosen by the account (../assets/savoffice/savoffice.js, SavOffice.home): which are
+ * pinned in the side menu and in which order. JSON in users.home_layout: {"savdrive": {"o": [ids in order], "h": [ids not
+ * pinned], "s": [ids pinned that an app leaves out at first]}, …}; an app missing: its own sections. The ids are the app's,
+ * not checked here beyond their shape. Read and written through suite.home and suite.home.set (savschedules/api, next to
+ * suite.order); the column is added the first time it is needed, whichever app made the accounts.
+ */
+function suite_home_clean($all): array
+{
+    $ids = function ($l): array {
+        if (!is_array($l)) return [];
+        $out = [];
+        foreach ($l as $x) if (is_string($x) && preg_match('/^[a-z0-9_-]{1,24}$/', $x) && !in_array($x, $out, true) && count($out) < 40) $out[] = $x;
+        return $out;
+    };
+    $out = [];
+    if (is_array($all)) foreach ($all as $app => $x) {
+        if (is_string($app) && in_array($app, SUITE_APPS, true) && is_array($x)) $out[$app] = ['o' => $ids($x['o'] ?? []), 'h' => $ids($x['h'] ?? []), 's' => $ids($x['s'] ?? [])];
+    }
+    return $out;
+}
+
+function suite_home_run(callable $q)
+{
+    try {
+        return $q();
+    } catch (PDOException $e) {
+        if (($e->errorInfo[1] ?? 0) !== 1054) throw $e; // unknown column: the accounts were made before the home could be chosen
+        db()->exec('ALTER TABLE ' . t('users') . ' ADD COLUMN `home_layout` ' . SUITE_HOME_COLUMN);
+        return $q();
+    }
+}
+
+function suite_home_get(int $uid): array
+{
+    $v = suite_home_run(function () use ($uid) {
+        $st = db()->prepare('SELECT home_layout FROM ' . t('users') . ' WHERE id = ?');
+        $st->execute([$uid]);
+        return (string)$st->fetchColumn();
+    });
+    return suite_home_clean($v === '' ? [] : json_decode($v, true));
+}
+
+/** The choice of one app (null: back to its own sections); the other apps keep theirs. */
+function suite_home_set(int $uid, string $app, $home): array
+{
+    if (!in_array($app, SUITE_APPS, true)) return suite_home_get($uid);
+    $all = suite_home_get($uid);
+    $one = is_array($home) ? (suite_home_clean([$app => $home])[$app] ?? null) : null;
+    if ($one) $all[$app] = $one; else unset($all[$app]);
+    $json = $all ? json_encode($all, JSON_UNESCAPED_SLASHES) : null;
+    suite_home_run(fn() => db()->prepare('UPDATE ' . t('users') . ' SET home_layout = ? WHERE id = ?')->execute([$json, $uid]));
+    return $all;
 }
 
 /**

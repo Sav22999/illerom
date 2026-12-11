@@ -8,7 +8,7 @@
 import { K, btn, colorPop, confirm, dialog, drop, empty, fail, favBtn, h, icon, iconBtn, item, primary, put, toast, copyText, mobile } from './ui.js';
 import { getLang, t, when } from './i18n.js';
 import { S, api, contact, group, loadChanges, putContact, setGroups, relinkPhotos } from './store.js';
-import { brand, commands, credit, go, prefs, setPrefs, userMenu } from './account.js';
+import { brand, commands, credit, go, homeDefs, prefs, setPrefs, userMenu } from './account.js';
 import { LABELS, avatar, bdayShown, birthdayText, daysText, fold, fullName, haystack, labelText, letterOf, nameNode, nextBirthday, relText, sortContacts, subline } from './people.js';
 
 const enc = encodeURIComponent;
@@ -41,6 +41,7 @@ function build(root, view, key) {
   search.addEventListener('keydown', (e) => { e.stopPropagation(); if (e.key === 'Escape') { search.value = ''; q = ''; drawList(); search.blur(); } if (e.key === 'Enter' || e.key === 'ArrowDown') { const r = list.querySelector('.crow'); if (r) { e.preventDefault(); r.focus(); if (e.key === 'Enter') r.click(); } } });
 
   // ---------------------------------------------------------------- side menu
+  const HOME = window.SavOffice?.home;
   const side = h('nav.hside', { 'aria-label': t('all_contacts') });
   const newMenu = () => {
     const trig = primary(t('new'), { icon: 'plus', size: 'lg', block: true, slot: 'trigger', class: 'newb' });
@@ -55,20 +56,21 @@ function build(root, view, key) {
   const drawSide = () => {
     const mi = (value, ic, label, count) => { const x = h('sav-menu-item', { value }, typeof ic === 'string' ? icon(ic, { slot: 'prefix' }) : ic, h('span.mlab', label), count ? h('sav-badge', { slot: 'suffix', variant: 'neutral', appearance: 'soft', pill: true }, String(count)) : null); if (value === key) x.setAttribute('current', ''); return x; };
     const soon = S.contacts.filter((c) => { return bdayShown(nextBirthday(c)); }).length;
-    const places = h('sav-menu.dnav', { label: t('all_contacts'), selectable: true },
-      mi('all:', 'contact', t('all_contacts'), 0), mi('fav:', 'star', t('favorites'), 0), mi('birthdays:', 'cake', t('birthdays'), soon), mi('duplicates:', 'merge', t('duplicates'), 0), mi('trash:', 'trash', t('trash'), S.trash),
-);
-    places.addEventListener('sav-select', (e) => nav(String(e.detail.value)));
+    const counts = { birthdays: soon, trash: S.trash };
+    const make = (d) => mi(d.id + ':', d.icon, d.label, counts[d.id] || 0);
+    // the pinned places, then «More sections» with the others (folded unless the place shown is one of them)
+    const places = h('sav-menu.dnav', { label: t('all_contacts'), selectable: true }, HOME ? HOME.menu('savcontacts', homeDefs(), make, view.kind) : homeDefs().map(make));
+    places.addEventListener('sav-select', (e) => { if (e.detail.value) nav(String(e.detail.value)); });
     const groups = h('sav-menu', { label: t('groups'), selectable: true }, S.groups.map((g) => mi('group:' + g.id, h('span.gdot', { slot: 'prefix', style: `--g:${g.color}` }), g.name, S.contacts.filter((c) => c.groups.includes(g.id)).length)));
     groups.addEventListener('sav-select', (e) => nav(String(e.detail.value)));
     // the right click on a place or a group of the side menu
-    for (const x of [...places.children, ...groups.children]) {
+    for (const x of [...places.querySelectorAll('sav-menu-item:not(.so-hm-more)'), ...groups.children]) {
       const [k, id] = String(x.getAttribute('value') || '').split(':');
       const g = k === 'group' ? group(id) : null, to = placeHash({ kind: k, id });
-      x.soMenu = () => [['arrow-right', t('open'), () => go(to)], ['external-link', t('new_tab'), () => window.open(location.pathname + to, '_blank', 'noopener')],
+      x.soMenu = () => [['folder-open', t('open'), () => go(to)], ['app-window', t('new_tab'), () => window.open(location.pathname + to, '_blank', 'noopener')],
         k === 'all' ? '-' : null, k === 'all' ? ['user-plus', t('new_contact'), () => newContact().catch(fail)] : null, k === 'all' ? ['file-up', t('import_file'), () => import('./files.js').then((m) => m.importDialog())] : null,
-        k === 'trash' && S.trash ? '-' : null, k === 'trash' && S.trash ? ['trash', t('empty_trash'), () => emptyTrash().catch(fail), { danger: true }] : null,
-        ...(g ? ['-', ['download', t('export'), () => import('./files.js').then((m) => m.exportDialog({ group: g.id }))], ['pencil', t('rename'), () => groupDialog(g)], ['trash', t('delete_group'), () => deleteGroup(g).catch(fail), { danger: true }]] : [])];
+        k === 'trash' && S.trash ? '-' : null, k === 'trash' && S.trash ? ['trash-2', t('empty_trash'), () => emptyTrash().catch(fail), { danger: true }] : null,
+        ...(g ? ['-', ['pencil', t('rename'), () => groupDialog(g)], ['download', t('export'), () => import('./files.js').then((m) => m.exportDialog({ group: g.id }))], '-', ['trash', t('delete_group'), () => deleteGroup(g).catch(fail), { danger: true }]] : [])];
     }
     put(side, newMenu(), places,
       mobile() ? null : [h('div.navh', h('span', t('groups')), iconBtn('plus', t('new_group'), () => groupDialog(), { place: 'right' })), groups],
@@ -89,19 +91,24 @@ function build(root, view, key) {
   const bottom = h('sav-bottom-nav.cbottom', { label: t('all_contacts'), fixed: true });
   const page = h('div.home.cont', h('header.htop', brand(), search, h('div.spacer'), userMenu()), h('div.hbody', side, main), credit(), bottom);
   put(root, page);
+  // the pinned places in the bar (three at most, as before: "More" is always there, with the groups), the others under "More"
+  let barRest = [];
   const drawBottom = () => {
     const soon = S.contacts.filter((c) => { return bdayShown(nextBirthday(c)); }).length;
-    const it = (k, ic, label, badge) => h('sav-bottom-nav-item', { icon: ic, label, href: k ? placeHash({ kind: k }) : null, value: k || 'more', current: (k ? view.kind === k : !['all', 'fav', 'birthdays'].includes(view.kind)) || null, badge: badge || null });
-    put(bottom, it('all', 'contact', t('all_contacts')), it('fav', 'star', t('favorites')), it('birthdays', 'cake', t('birthdays'), soon), it('', 'so-ellipsis', t('more')));
+    const b = HOME ? HOME.bar('savcontacts', homeDefs()) : { defs: homeDefs(), max: 5 };
+    const inBar = b.defs.slice(0, Math.min(3, b.max - 1));
+    barRest = b.defs.slice(inBar.length);
+    const it = (k, ic, label, badge) => h('sav-bottom-nav-item', { icon: ic, label, href: k ? placeHash({ kind: k }) : null, value: k || 'more', current: (k ? view.kind === k : !inBar.some((d) => d.id === view.kind)) || null, badge: badge || null });
+    put(bottom, ...inBar.map((d) => it(d.id, d.icon, d.label, d.id === 'birthdays' ? soon : 0)), it('', 'so-ellipsis', t('more')));
   };
   bottom.addEventListener('click', (e) => { const i = e.target.closest('sav-bottom-nav-item'); if (i && !i.getAttribute('href')) openDrawer(); });
-  /** Every group, and the places that are not in the bar (duplicates, trash): "More", the action sheet of SavComponents (as in
-   *  every app of SavOffice). */
+  /** Every group, and the places that are not in the bar (duplicates and trash, unless chosen otherwise): "More", the action
+   *  sheet of SavComponents (as in every app of SavOffice). */
   function openDrawer() {
     const on = (k, id) => view.kind === k && (!id || String(view.id) === String(id));
     window.SavOffice?.actionSheet?.({ title: t('more'), items: [
       ...S.groups.map((g) => ['tag', g.name, () => nav('group:' + g.id), { current: on('group', g.id) }]),
-      S.groups.length ? '-' : null, ['merge', t('duplicates'), () => nav('duplicates:'), { current: on('duplicates') }], ['trash', t('trash'), () => nav('trash:'), { current: on('trash') }],
+      S.groups.length && barRest.length ? '-' : null, ...barRest.map((d) => [d.icon, d.label, () => nav(d.id + ':'), { current: on(d.id) }]),
       '-', ['tag-plus', t('new_group'), () => groupDialog()]] });
   }
 
@@ -134,7 +141,7 @@ function build(root, view, key) {
     if (n) {
       const inTrash = view.kind === 'trash';
       put(head, iconBtn('x', t('clear_sel'), () => { sel.clear(); drawList(); }), h('div.ttl', h('h1', t('n_selected', { n }))),
-        inTrash ? [btn(t('restore'), { size: 'sm', icon: 'rotate-ccw', onclick: () => restore([...sel]) }), iconBtn('trash', t('delete_forever'), () => purge([...sel]))]
+        inTrash ? [btn(t('restore'), { size: 'sm', icon: 'rotate-ccw', onclick: () => restore([...sel]) }), iconBtn('trash-2', t('delete_forever'), () => purge([...sel]))]
           : [n > 1 ? iconBtn('merge', t('merge'), () => mergeDialog([...sel])) : null, iconBtn('star', t('star'), () => bulk('star')), groupMenu([...sel]), view.kind === 'group' ? iconBtn('tag', t('remove_from_group'), () => bulk('group.remove', view.id)) : null,
             iconBtn('download', t('export'), () => import('./files.js').then((m) => m.exportDialog({ ids: [...sel] }))), iconBtn('trash', t('delete_contact'), () => remove([...sel]))]);
       return;
@@ -151,11 +158,11 @@ function build(root, view, key) {
     ];
     const more = moreItems().some(Boolean) ? drop(h('sav-button', { icon: 'ellipsis-vertical', label: t('more'), appearance: 'ghost', variant: 'neutral', square: true, size: 'sm' }), moreItems, { placement: 'bottom-end', label: t('more') }) : null;
     const sortBtn = view.kind === 'birthdays' || view.kind === 'trash' || view.kind === 'duplicates' ? null
-      : drop(h('sav-button', { icon: 'arrow-down-a-z', label: t('sort_by'), appearance: 'ghost', variant: 'neutral', square: true, size: 'sm', title: t('sort_by') }), () => [
+      : drop(h('sav-button', { icon: 'arrow-up-down', label: t('sort_by'), appearance: 'ghost', variant: 'neutral', square: true, size: 'sm', title: t('sort_by') }), () => [
         ['', t('sort_first'), () => setPrefs({ sort: 'first' }).then(drawList), { check: prefs().sort !== 'last' }], ['', t('sort_last'), () => setPrefs({ sort: 'last' }).then(drawList), { check: prefs().sort === 'last' }]], { placement: 'bottom-end', label: t('sort_by') });
     put(head, view.kind === 'group' ? h('span.gdot', { style: `--g:${group(view.id)?.color}` }) : null,
       h('div.ttl', h('h1', q ? t('results_for', { q: search.value.trim() }) : title()), h('small', count === 1 ? t('one_contact') : t('n_contacts', { n: count.toLocaleString(getLang()) }))), sortBtn,
-      view.kind === 'trash' && trash?.length && !q ? btn(t('empty_trash'), { icon: 'trash', size: 'sm', variant: 'danger', appearance: 'soft', onclick: () => emptyTrash().catch(fail) }) : null, more);
+      view.kind === 'trash' && trash?.length && !q ? btn(t('empty_trash'), { icon: 'trash-2', size: 'sm', variant: 'danger', appearance: 'soft', onclick: () => emptyTrash().catch(fail) }) : null, more);
   }
 
   let chunk = 0, sentinel = null, io = null;
@@ -238,8 +245,9 @@ function build(root, view, key) {
     r.soMenu = () => {
       const ids = sel.has(c.id) && sel.size > 1 ? [...sel] : [c.id], one = ids.length === 1, run = (p) => Promise.resolve(p).catch(fail);
       const items = view.kind === 'trash'
-        ? [['rotate-ccw', t('restore'), () => run(restore(ids))], ['trash', t('delete_forever'), () => run(purge(ids)), { danger: true }]]
-        : [one ? ['user', t('open'), () => go(hashOf(view, c.id))] : { head: t('n_selected', { n: ids.length }) }, one ? ['pencil', t('edit'), () => run(edit(c))] : null,
+        ? [['rotate-ccw', t('restore'), () => run(restore(ids))], ['trash-2', t('delete_forever'), () => run(purge(ids)), { danger: true }]]
+        : [one ? ['folder-open', t('open'), () => go(hashOf(view, c.id))] : { head: t('n_selected', { n: ids.length }) }, one ? ['app-window', t('new_tab'), () => window.open(location.pathname + hashOf(view, c.id), '_blank', 'noopener')] : null,
+          one ? ['pencil', t('edit'), () => run(edit(c))] : null,
           one && c.emails[0]?.value ? ['mail', t('write_email'), () => { location.href = 'mailto:' + c.emails[0].value; }] : null, one && c.phones[0]?.value ? ['phone', t('call'), () => { location.href = 'tel:' + c.phones[0].value.replace(/\s+/g, ''); }] : null,
           one ? [c.me ? 'x' : 'circle-user', t(c.me ? 'not_me' : 'this_is_me'), () => run(setMe(c, !c.me))] : null, '-',
           ...starItems(ids), ...groupItems(ids), '-',
@@ -298,10 +306,10 @@ function build(root, view, key) {
       // actions are on the rest of the card)
       f.soMenu = () => [['copy', t('copy_v'), () => copyText(value)],
         href?.startsWith('mailto:') ? ['mail', t('write_email'), () => { location.href = href; }] : null,
-        href?.startsWith('mailto:') ? ['send', t('write_savmail'), () => { location.href = '../savmail/#/compose?to=' + enc(`${fullName(c)} <${value}>`); }] : null,
+        href?.startsWith('mailto:') ? ['square-pen', t('write_savmail'), () => { location.href = '../savmail/#/compose?to=' + enc(`${fullName(c)} <${value}>`); }] : null,
         href?.startsWith('tel:') ? ['phone', t('call'), () => { location.href = href; }] : null,
         /^https?:/.test(href || '') ? ['external-link', t('open_link'), () => window.open(href, '_blank', 'noopener')] : null,
-        ic === 'map-pin' ? ['map', t('open_map'), () => window.open('https://www.openstreetmap.org/search?query=' + enc(value.replace(/\n/g, ', ')), '_blank', 'noopener')] : null];
+        ic === 'map-pin' ? ['external-link', t('open_map'), () => window.open('https://www.openstreetmap.org/search?query=' + enc(value.replace(/\n/g, ', ')), '_blank', 'noopener')] : null];
       return f;
     };
     const sec = (title, kids) => (kids.length ? h('section.csec', h('h3', title), kids) : null);
@@ -327,7 +335,7 @@ function build(root, view, key) {
         c.me || c.relation ? h('div.crelh', h('sav-icon', { name: c.me ? 'circle-user' : 'heart-handshake' }), c.me ? t('this_is_me') : relText(c.relation)) : null, sub ? h('div.muted', sub) : null,
         groups.length ? h('div.cchips', groups.map((g) => h('a.gchip', { href: placeHash({ kind: 'group', id: g.id }), style: `--g:${g.color}` }, h('span.gdot'), g.name))) : null,
         !c.nickname && !c.me && !c.relation && !sub && !groups.length ? h('div.muted', fullName(c)) : null)),
-      !inTrash && (email || phone) ? h('div.cact', email ? btn(t('send_email'), { icon: 'mail', size: 'sm', href: 'mailto:' + email }) : null, email ? btn(t('write_savmail'), { icon: 'send', size: 'sm', href: '../savmail/#/compose?to=' + enc(`${fullName(c)} <${email}>`), target: '_blank' }) : null,
+      !inTrash && (email || phone) ? h('div.cact', email ? btn(t('send_email'), { icon: 'mail', size: 'sm', href: 'mailto:' + email }) : null, email ? btn(t('write_savmail'), { icon: 'square-pen', size: 'sm', href: '../savmail/#/compose?to=' + enc(`${fullName(c)} <${email}>`), target: '_blank' }) : null,
         phone ? btn(t('call'), { icon: 'phone', size: 'sm', href: 'tel:' + phone.replace(/[^\d+]/g, '') }) : null) : null,
       sec(t('emails'), c.emails.map((x) => field('mail', labelText(x.label), x.value, 'mailto:' + x.value))),
       sec(t('phones'), c.phones.map((x) => field(x.label === 'mobile' ? 'smartphone' : 'phone', labelText(x.label), x.value, 'tel:' + x.value.replace(/[^\d+]/g, '')))),
@@ -339,6 +347,8 @@ function build(root, view, key) {
       c.extra ? h('section.csec', h('h3', t('extra_fields')), h('p.muted.small', t('extra_fields_t')), otherBox(c)) : null,
       h('div.cmeta', [t('created', { w: when(c.created) }), t('changed', { w: when(c.updated) })].join(' · '))));
     art.soMenu = () => cardItems(c);
+    // the bar of the card (its name, star, groups, edit, ⋮) is outside the article: its right click is the card's too
+    d.soMenu = () => cardItems(c);
     put(cread, art);
   }
   /** The photos of SavPhotos where this person is (the person linked to this contact there): a few, then all of them in SavPhotos */
@@ -386,7 +396,7 @@ function build(root, view, key) {
       };
       const card = h('sav-card.dset', { appearance: 'outlined' }, radios, h('div.prow', btn(t('open'), { size: 'sm', appearance: 'ghost', href: '#/c/' + keep }), primary(t('merge'), { size: 'sm', icon: 'merge', onclick: doMerge })));
       // its right click: merge into the one chosen, or open one of them
-      card.soMenu = () => [['merge', t('merge'), () => doMerge().catch(fail)], '-', ...s.map((c) => ['user', t('open') + ' · ' + fullName(c), () => go('#/c/' + c.id)])];
+      card.soMenu = () => [['merge', t('merge'), () => doMerge().catch(fail)], '-', ...s.map((c) => ['folder-open', t('open') + ' · ' + fullName(c), () => go('#/c/' + c.id)])];
       return card;
     })));
   }
@@ -437,14 +447,14 @@ function build(root, view, key) {
     const run = (p) => Promise.resolve(p).catch(fail);
     if (sel.size) {
       const ids = [...sel];
-      if (view.kind === 'trash') return [{ head: t('n_selected', { n: ids.length }) }, ['rotate-ccw', t('restore'), () => run(restore(ids))], ['trash', t('delete_forever'), () => run(purge(ids)), { danger: true }], '-', ['x', t('clear_sel'), () => { sel.clear(); drawList(); }]];
+      if (view.kind === 'trash') return [{ head: t('n_selected', { n: ids.length }) }, ['rotate-ccw', t('restore'), () => run(restore(ids))], ['trash-2', t('delete_forever'), () => run(purge(ids)), { danger: true }], '-', ['x', t('clear_sel'), () => { sel.clear(); drawList(); }]];
       return [{ head: t('n_selected', { n: ids.length }) }, ...starItems(ids), ...groupItems(ids),
         view.kind === 'group' ? ['tag', t('remove_from_group'), () => run(bulk('group.remove', view.id))] : null, '-',
         ids.length > 1 ? ['merge', t('merge') + '…', () => mergeDialog(ids)] : null,
         ['download', t('export'), () => run(import('./files.js').then((m) => m.exportDialog({ ids })))], ['trash', t('delete_contact'), () => run(remove(ids)), { danger: true }], '-',
         ['x', t('clear_sel'), () => { sel.clear(); drawList(); }]];
     }
-    if (view.kind === 'trash') return trash?.length ? [['trash', t('empty_trash'), () => run(emptyTrash()), { danger: true }]] : null;
+    if (view.kind === 'trash') return trash?.length ? [['trash-2', t('empty_trash'), () => run(emptyTrash()), { danger: true }]] : null;
     if (view.kind === 'duplicates') return null;
     const g = view.kind === 'group' ? group(view.id) : null;
     return [['user-plus', t('new_contact'), () => run(newContact()), { kbd: 'Alt+Shift+N' }],
@@ -460,8 +470,8 @@ function build(root, view, key) {
   /** The card of a contact (outside its fields): what its buttons do */
   function cardItems(c) {
     const run = (p) => Promise.resolve(p).catch(fail);
-    if (c.deleted) return [['rotate-ccw', t('restore'), () => run(restore([c.id]))], ['trash', t('delete_forever'), () => run(purge([c.id])), { danger: true }]];
-    return [['pencil', t('edit'), () => run(edit(c)), { kbd: 'Alt+Shift+E' }], ...starItems([c.id]), [c.me ? 'x' : 'circle-user', t(c.me ? 'not_me' : 'this_is_me'), () => run(setMe(c, !c.me))], ...groupItems([c.id]), '-',
+    if (c.deleted) return [['rotate-ccw', t('restore'), () => run(restore([c.id]))], ['trash-2', t('delete_forever'), () => run(purge([c.id])), { danger: true }]];
+    return [['pencil', t('edit'), () => run(edit(c)), { kbd: 'Alt+Shift+E' }], [c.me ? 'x' : 'circle-user', t(c.me ? 'not_me' : 'this_is_me'), () => run(setMe(c, !c.me))], '-', ...starItems([c.id]), ...groupItems([c.id]), '-',
       ['download', t('export'), () => run(import('./files.js').then((m) => m.exportDialog({ ids: [c.id], one: fullName(c) })))],
       ['copy', t('copy_v'), () => copyText([fullName(c), ...c.emails.map((x) => x.value), ...c.phones.map((x) => x.value)].join('\n'))],
       ['printer', t('print'), () => print()], '-', ['trash', t('delete_contact'), () => run(remove([c.id])), { danger: true, kbd: 'Delete' }]];
@@ -596,6 +606,9 @@ function build(root, view, key) {
   let wasMobile = mobile();
   const onResize = () => { if (mobile() !== wasMobile) { wasMobile = mobile(); drawSide(); } };
   addEventListener('resize', onResize);
+  // the places pinned, or their order, chosen again (here, in another tab, from the account): the side and the bar drawn again
+  const onHome = (e) => { if (e.detail?.app === 'savcontacts') { drawSide(); drawBottom(); } };
+  addEventListener('savoffice-home', onHome);
   // new and changed contacts (from the phone, another tab, another app) appear by themselves: every 30 seconds while the
   // page is in sight, and at once when it comes back in sight
   let polling = false;
@@ -618,7 +631,7 @@ function build(root, view, key) {
   const onSeen = () => { if (!document.hidden) poll(); };
   document.addEventListener('visibilitychange', onSeen);
   start();
-  return { key, page, show, redrawAll, leave: () => { clearInterval(pollTimer); document.removeEventListener('visibilitychange', onSeen); open = null; dlg?.hide(); removeEventListener('keydown', onKey); removeEventListener('resize', onResize); io?.disconnect(); if (cur?.page === page) cur = null; } };
+  return { key, page, show, redrawAll, leave: () => { clearInterval(pollTimer); document.removeEventListener('visibilitychange', onSeen); open = null; dlg?.hide(); removeEventListener('keydown', onKey); removeEventListener('resize', onResize); removeEventListener('savoffice-home', onHome); io?.disconnect(); if (cur?.page === page) cur = null; } };
 }
 
 /** The keys of the address book. */

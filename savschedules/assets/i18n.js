@@ -55,6 +55,7 @@ not_ready: ['Not ready yet', 'Non ancora pronto'],
   sort_updated: ['Last changed', 'Ultima modifica'], sort_date: ['By date', 'Per data'], sort_title: ['By title', 'Per titolo'], as_list: ['Show as a list', 'Mostra come elenco'], as_grid: ['Show as a grid', 'Mostra come griglia'],
   results_for: ['Results for “{q}”', 'Risultati per «{q}»'], empty_trash: ['Empty the trash', 'Svuota il cestino'], trash_empty: ['The trash is empty', 'Il cestino è vuoto'], trash_t: ['Schedules stay here for 30 days, then they are deleted.', 'Le pianificazioni restano qui 30 giorni, poi vengono eliminate.'],
   answered_empty: ['Nothing here yet', 'Ancora niente'], answered_t: ['Schedules you answer while signed in show up here.', 'Qui compaiono le pianificazioni a cui rispondi dopo aver fatto l’accesso.'],
+  no_recent: ['Nothing yet', 'Ancora niente'], no_recent_t: ['The schedules you make or change appear here, the latest first.', 'Qui compaiono le pianificazioni che crei o modifichi, le più recenti per prime.'],
   nothing_found: ['Nothing found', 'Nessun risultato'], none_yet: ['No schedules yet', 'Ancora nessuna pianificazione'], none_yet_t: ['Start with a date poll or a sheet of slots.', 'Inizia con un sondaggio sulle date o un foglio di posti.'],
 
   // editor

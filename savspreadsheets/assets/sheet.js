@@ -1,5 +1,5 @@
 /** The screen of a workbook: bars, the formula bar, the grid, the tabs of the sheets, the side panels. */
-import { ask, btn, colorPop, confirm, copyText, ctxAt, dialog, drop, dropBtn, empty, errText, face, fail, h, icon, iconBtn, INKS, item, K, keepCaret, menuAt, mobile, PASTEL, primary, put, select, tile, toast } from './ui.js';
+import { ask, btn, colorPop, confirm, copyText, ctxAt, dialog, drop, dropBtn, empty, errText, face, fail, h, icon, iconBtn, INKS, item, K, keepCaret, menuAt, mobile, PASTEL, primary, put, select, tidy, tile, toast } from './ui.js';
 import { getLang, t, when } from './i18n.js';
 import { S, api, keep, local, offline } from './store.js';
 import { mediaDialog } from '../../assets/savoffice/media.js';
@@ -351,7 +351,8 @@ export async function openSheet(root, pid, opt = {}) {
       show(r, c);
     }; }
   const wrap = grid.wrap;
-  wrap.soMenu = () => cellItems({});
+  // (not in the box where a cell is written, which has the menu of a text, nor on a chart or a picture, which have their own)
+  wrap.soMenu = (e) => (e?.target?.closest?.('.celledit, .chart') ? null : cellItems({}));
   // the keys reach a hidden text box: whatever is typed into it (keys, a dictation, an input method) opens the cell editor.
   // On touch screens the grid itself keeps the focus, so the keyboard does not open at every tap.
   const sink = h('textarea.keysink', { autocomplete: 'off', autocapitalize: 'off', spellcheck: 'false', 'aria-label': t('formula'), tabindex: -1 });
@@ -1334,7 +1335,7 @@ export async function openSheet(root, pid, opt = {}) {
     else items = [...clipItems, '-', E ? ['arrow-up-to-line', tn('ins_rows_above', nR), () => insert('r', false)] : null, E ? ['arrow-left-to-line', tn('ins_cols_left', nC), () => insert('c', false)] : null, E ? ['trash', tn('del_rows', nR), () => remove('r'), { danger: true }] : null, E ? ['trash', tn('del_cols', nC), () => remove('c'), { danger: true }] : null, '-',
       E ? ['eraser', t('clear_values'), () => clearSel('values'), { kbd: 'Del' }] : null, E ? ['remove-formatting', t('clear_formats'), () => clearSel('formats')] : null, '-',
       E ? ['arrow-down-a-z', t('sort_az'), () => sortSel(false)] : null, E ? ['arrow-down-z-a', t('sort_za'), () => sortSel(true)] : null, E ? ['funnel', t(sh.filter ? 'filter_off' : 'filter_on'), () => toggleFilter()] : null, E ? ['chart-column', t('insert_chart'), () => chartDialog()] : null, '-',
-      W.canComment && can(W.doc.role, 'commenter') ? ['message-square', t('c_add'), () => startComment(), { kbd: 'Mod+Alt+M' }] : null, W.canComment ? ['sticky-note', t('n_add'), () => startComment(true)] : null,
+      W.canComment && can(W.doc.role, 'commenter') ? ['message-square-text', t('c_add'), () => startComment(), { kbd: 'Mod+Alt+M' }] : null, W.canComment ? ['sticky-note', t('n_add'), () => startComment(true)] : null,
       E ? ['list-collapse', t('dv_dropdown') + '…', () => dvDialog('list')] : null, E ? ['square-check', t('dv_check'), () => dvDialog('check')] : null,
       E && dvIn('check').length ? ['square-x', t('dv_remove_check'), () => removeDv('check'), { danger: true }] : null, E && dvIn('list').length ? ['list-x', t('dv_remove_list'), () => removeDv('list'), { danger: true }] : null, E ? ['list-checks', t('validation') + '…', () => dvDialog()] : null, E ? ['paint-bucket', t('cond_format') + '…', () => cfDialog()] : null, E ? ['sliders-horizontal', t('format_cells'), () => formatDialog(), { kbd: 'Mod+1' }] : null, isOwner && !isLocal ? ['lock', t('protect_these'), () => protectDialog(sh, rangeStr(cur()))] : null, isOwner && !isLocal ? ['lock-open', t('protect_but_these'), () => protectDialog(sh, rangeStr(cur()), true)] : null, '-', ['link', t('copy_cell_link'), () => copyText(`${location.origin}${location.pathname}#/d/${pid}/${sh.id}!${key(grid.sel.r, grid.sel.c)}`, t('link_copied'))]];
     return items;
@@ -1394,7 +1395,7 @@ export async function openSheet(root, pid, opt = {}) {
     B.dropdown = iconBtn('list-collapse', t('dv_dropdown'), () => dvDialog('list'));
     B.checkbox = iconBtn('square-check', t('dv_check'), () => dvDialog('check'));
     B.guide = iconBtn('square-function', t('g_title'), () => guide());
-    B.comment = W.canComment && can(data.doc.role, 'commenter') ? iconBtn('message-square', t('c_add'), () => startComment(), { kbd: 'Mod+Alt+M' }) : null;
+    B.comment = W.canComment && can(data.doc.role, 'commenter') ? iconBtn('message-square-text', t('c_add'), () => startComment(), { kbd: 'Mod+Alt+M' }) : null;
     B.find = iconBtn('search', t('find'), () => setTab('find', true), { kbd: 'Mod+F' });
     B.print = lim.noDownload ? null : iconBtn('printer', t('print'), () => printSheet(), { kbd: 'Mod+P' });
     B.pages = iconBtn('file-scan', t('page_guides'), () => toggleGuides());
@@ -1410,7 +1411,7 @@ export async function openSheet(root, pid, opt = {}) {
     ['cur', 'euro', t('nf_currency')], ['pct', 'percent', t('nf_percent0')], ['dec0', 'decimals-arrow-left', t('dec_less'), { more: true }], ['dec1', 'decimals-arrow-right', t('dec_more'), { more: true }], ['nf', 'hash', t('num_format')],
     ['sum', 'sigma', t('functions')], ['chart', 'chart-column', t('insert_chart')], ['image', 'image', t('insert_image')], ['filter', 'funnel', t('filter')], ['sort', 'arrow-down-a-z', t('sort')], ['freeze', 'snowflake', t('freeze'), { more: true }], ['cf', 'blend', t('cond_format'), { more: true }], ['dv', 'list-checks', t('dv_menu'), { more: true }], ['clear', 'remove-formatting', t('clear_formats'), { more: true }],
     ['insRow', 'between-horizontal-start', tn('ins_rows_above', 1)], ['insCol', 'between-vertical-start', tn('ins_cols_left', 1)], ['delRow', 'table-rows-split', tn('del_rows', 1)], ['delCol', 'table-columns-split', tn('del_cols', 1)], ['fmtCells', 'sliders-horizontal', t('format_cells')],
-    ['dropdown', 'list-collapse', t('dv_dropdown')], ['checkbox', 'square-check', t('dv_check')], ['guide', 'square-function', t('g_title')], ['comment', 'message-square', t('c_add')], ['find', 'search', t('find')], ['print', 'printer', t('print')], ['pages', 'file-scan', t('page_guides')],
+    ['dropdown', 'list-collapse', t('dv_dropdown')], ['checkbox', 'square-check', t('dv_check')], ['guide', 'square-function', t('g_title')], ['comment', 'message-square-text', t('c_add')], ['find', 'search', t('find')], ['print', 'printer', t('print')], ['pages', 'file-scan', t('page_guides')],
     ['sortAZ', 'arrow-down-a-z', t('sort_az')], ['sortZA', 'arrow-down-z-a', t('sort_za')], ['fitCols', 'wand-sparkles', t('fit_cols')]].filter(([k]) => B[k]);
   const TB_DEFAULT = ['paint', '|', 'font', 'size', '|', 'bold', 'italic', 'underline', 'strike', 'color', 'fill', '|', 'borders', 'merge', 'ha', 'wrap', 'rot', '|', 'cur', 'pct', 'dec0', 'dec1', 'nf', '|', 'sum', 'chart', 'image', 'filter', 'sort', 'freeze', 'cf', 'dv', '|', 'clear'];
   /** The toolbar chosen ('|' a separator): kept with the account (prefs().bars.tools), or the usual one. */
@@ -1492,7 +1493,7 @@ export async function openSheet(root, pid, opt = {}) {
   }
   tabsEl.addEventListener('sav-tab-show', (e) => { if (e.detail?.name && e.detail.name !== sh.id) switchTo(e.detail.name); });
   const tabAt = (e) => { const b = e.composedPath().find((x) => x.getAttribute?.('role') === 'tab' && x.dataset?.i !== undefined); const tab = b && tabsEl.tabs[+b.dataset.i]; return tab ? book.sheets.find((x) => x.id === tab.getAttribute('name')) : null; };
-  tabsEl.addEventListener('contextmenu', (e) => { const s = tabAt(e); if (!s) return; e.preventDefault(); sheetMenu(s, e.clientX, e.clientY - 10); });
+  tabsEl.addEventListener('contextmenu', (e) => { const s = tabAt(e); if (!s || !editable) return; e.preventDefault(); sheetMenu(s, e.clientX, e.clientY - 10); });
   tabsEl.addEventListener('dblclick', (e) => { const s = tabAt(e); if (s && sheetOk(s)) renameSheet(s); });
   // a long press opens the menu on phones
   // a long press on a tab (phones, tablets) opens the same menu: SavOffice.context hears it as a right click
@@ -1501,7 +1502,7 @@ export async function openSheet(root, pid, opt = {}) {
     const i = book.sheets.indexOf(s), vis = book.sheets.filter((q) => !q.hidden);
     const rules = isOwner && !isLocal ? [['users', t('sheet_perm'), () => permDialog(s)], ['lock', t('protect_cells'), () => protectDialog(s)], '-'] : [];
     if (!sheetOk(s)) return ctxAt(x, y, rules.length ? rules : [['lock', t('sheet_ro'), null, { disabled: true }]], { label: s.name });
-    ctxAt(x, y, [...rules, ['pencil', t('rename'), () => renameSheet(s)], ['copy', t('duplicate'), () => dupSheet(s)], ['palette', t('tab_color'), () => colorDialog(s)], ['arrow-left', t('move_left'), () => change([{ t: 'movsheet', id: s.id, after: book.sheets[i - 2]?.id || '' }]), { disabled: i === 0 }], ['arrow-right', t('move_right'), () => change([{ t: 'movsheet', id: s.id, after: book.sheets[i + 1]?.id || s.id }]), { disabled: i === book.sheets.length - 1 }], ['eye-off', t('hide_sheet'), () => { change([{ t: 'sheet', id: s.id, p: { hidden: true } }]); if (s === sh) switchTo(vis.find((q) => q !== s)?.id); }, { disabled: vis.length < 2 }], ['grid-3x3', t(s.grid === false ? 'grid_show' : 'grid_hide'), () => change([{ t: 'sheet', id: s.id, p: { grid: s.grid === false } }])], '-', ['trash', t('delete'), () => delSheet(s), { danger: true, disabled: book.sheets.length < 2 }]], { label: s.name });
+    ctxAt(x, y, [...rules, ['pencil', t('rename'), () => renameSheet(s)], ['copy-plus', t('duplicate'), () => dupSheet(s)], ['palette', t('tab_color'), () => colorDialog(s)], ['arrow-left', t('move_left'), () => change([{ t: 'movsheet', id: s.id, after: book.sheets[i - 2]?.id || '' }]), { disabled: i === 0 }], ['arrow-right', t('move_right'), () => change([{ t: 'movsheet', id: s.id, after: book.sheets[i + 1]?.id || s.id }]), { disabled: i === book.sheets.length - 1 }], ['eye-off', t('hide_sheet'), () => { change([{ t: 'sheet', id: s.id, p: { hidden: true } }]); if (s === sh) switchTo(vis.find((q) => q !== s)?.id); }, { disabled: vis.length < 2 }], ['grid-3x3', t(s.grid === false ? 'grid_show' : 'grid_hide'), () => change([{ t: 'sheet', id: s.id, p: { grid: s.grid === false } }])], '-', ['trash', t('delete'), () => delSheet(s), { danger: true, disabled: book.sheets.length < 2 }]], { label: s.name });
   }
   function addSheet() {
     const id = newId(), name = uniqueName(book, t('sheet_n', { n: book.sheets.length + 1 }));
@@ -1608,8 +1609,11 @@ export async function openSheet(root, pid, opt = {}) {
     const images = (sh.images || []).map((im) => {
       const el = h('div.chart.simg' + (chartSel === im.id ? '.on' : ''), { style: `left:${im.x * z() - x0}px;top:${im.y * z() - y0}px;width:${im.w * z()}px;height:${im.h * z()}px`, 'data-id': im.id }, h('img', { src: imgSrc(im), alt: '', draggable: 'false' }));
       if (editable) {
+        // what can be done with it: its bar, once it is chosen, and its right click (a long press)
+        const acts = [['copy-plus', t('duplicate'), () => change([{ t: 'sheet', id: sh.id, p: { images: [...sh.images, { ...im, id: newId(), x: im.x + 24, y: im.y + 24 }] } }])], canRefresh(im) ? ['refresh-cw', t('obj_refresh'), () => refreshObject(sh, im)] : null, im.lk ? ['external-link', t('obj_open', { app: ({ savdiagrams: 'SavDiagrams', savwhiteboard: 'SavWhiteboard', savspreadsheets: 'SavSpreadsheets' })[im.lk.a] || 'SavOffice' }), async () => { const L = await import('../../assets/savoffice/links.js'); if (!L.openSource(im.lk)) toast(t('obj_gone'), 'danger'); }] : null, im.lk ? ['unlink', t('obj_detach'), () => { change([{ t: 'sheet', id: sh.id, p: { images: sh.images.map((x) => (x.id === im.id ? { ...x, lk: undefined } : x)) } }]); toast(t('obj_detached')); }] : null, ['trash', t('delete'), () => { chartSel = null; change([{ t: 'sheet', id: sh.id, p: { images: sh.images.filter((x) => x.id !== im.id) } }]); }, { danger: true }]].filter(Boolean);
         el.append(h('i.cgrip'));
-        if (chartSel === im.id) el.append(h('div.cbar', iconBtn('copy', t('duplicate'), () => change([{ t: 'sheet', id: sh.id, p: { images: [...sh.images, { ...im, id: newId(), x: im.x + 24, y: im.y + 24 }] } }]), { size: 'sm' }), canRefresh(im) ? iconBtn('refresh-cw', t('obj_refresh'), () => refreshObject(sh, im), { size: 'sm' }) : null, im.lk ? iconBtn('external-link', t('obj_open', { app: ({ savdiagrams: 'SavDiagrams', savwhiteboard: 'SavWhiteboard', savspreadsheets: 'SavSpreadsheets' })[im.lk.a] || 'SavOffice' }), async () => { const L = await import('../../assets/savoffice/links.js'); if (!L.openSource(im.lk)) toast(t('obj_gone'), 'danger'); }, { size: 'sm' }) : null, im.lk ? iconBtn('unlink', t('obj_detach'), () => { change([{ t: 'sheet', id: sh.id, p: { images: sh.images.map((x) => (x.id === im.id ? { ...x, lk: undefined } : x)) } }]); toast(t('obj_detached')); }, { size: 'sm' }) : null, iconBtn('trash', t('delete'), () => { chartSel = null; change([{ t: 'sheet', id: sh.id, p: { images: sh.images.filter((x) => x.id !== im.id) } }]); }, { size: 'sm' })));
+        if (chartSel === im.id) el.append(h('div.cbar', acts.map(([ic, l, fn]) => iconBtn(ic, l, fn, { size: 'sm' }))));
+        el.soMenu = () => [...acts.slice(0, -1), '-', acts.at(-1)];
         chartDrag(el, im, 'images');
       }
       return el;
@@ -1619,8 +1623,11 @@ export async function openSheet(root, pid, opt = {}) {
       const nf = (() => { const g = parseRange(ch.r); return g ? styleAt(sh, g.r1 + 1, g.c2, sh.cells[key(g.r1 + 1, g.c2)]).nf : ''; })();
       const el = h('div.chart' + (chartSel === ch.id ? '.on' : ''), { style: `left:${ch.x * z() - x0}px;top:${ch.y * z() - y0}px;width:${w}px;height:${hh}px`, 'data-id': ch.id, html: chartSVG(ch, data, ch.w, ch.h, { dark, lang, noCountry: t('map_none'), fmt: nf && !/@/.test(nf) ? (n) => formatValue(n, nf, L).text : null }) });
       if (editable) {
+        // as for a picture: its bar and its right click
+        const acts = [['pencil', t('edit_chart'), () => chartDialog(ch)], ['copy-plus', t('duplicate'), () => change([{ t: 'sheet', id: sh.id, p: { charts: [...sh.charts, { ...ch, id: newId(), x: ch.x + 24, y: ch.y + 24 }] } }])], ['trash', t('delete'), () => { chartSel = null; change([{ t: 'sheet', id: sh.id, p: { charts: sh.charts.filter((x) => x.id !== ch.id) } }]); }, { danger: true }]];
         el.append(h('i.cgrip'));
-        if (chartSel === ch.id) el.append(h('div.cbar', iconBtn('pencil', t('edit_chart'), () => chartDialog(ch), { size: 'sm' }), iconBtn('copy', t('duplicate'), () => change([{ t: 'sheet', id: sh.id, p: { charts: [...sh.charts, { ...ch, id: newId(), x: ch.x + 24, y: ch.y + 24 }] } }]), { size: 'sm' }), iconBtn('trash', t('delete'), () => { chartSel = null; change([{ t: 'sheet', id: sh.id, p: { charts: sh.charts.filter((x) => x.id !== ch.id) } }]); }, { size: 'sm' })));
+        if (chartSel === ch.id) el.append(h('div.cbar', acts.map(([ic, l, fn]) => iconBtn(ic, l, fn, { size: 'sm' }))));
+        el.soMenu = () => [...acts.slice(0, -1), '-', acts.at(-1)];
         chartDrag(el, ch);
       }
       return el;
@@ -1691,7 +1698,7 @@ export async function openSheet(root, pid, opt = {}) {
 
   // ------------------------------------------------------------------ side panels: comments, notes, history, find
 
-  const TABS = [...(editable ? [['formula', 'square-function']] : []), ...(isLocal ? [] : [['comments', 'message-square'], ['notes', 'sticky-note']]), ['find', 'search'], ...(editable && !isLocal && data.doc.versions !== false ? [['history', 'history']] : [])];
+  const TABS = [...(editable ? [['formula', 'square-function']] : []), ...(isLocal ? [] : [['comments', 'message-square-text'], ['notes', 'sticky-note']]), ['find', 'search'], ...(editable && !isLocal && data.doc.versions !== false ? [['history', 'history']] : [])];
   function drawRail() { queueMicrotask(() => window.SavOffice?.railMore?.(rail)); // at the bottom (phones, tablets): from the fifth panel on, "More"
     put(rail, TABS.map(([k, ic]) => h('sav-bottom-nav-item', { label: t('tab_' + k), icon: ic, value: k, badge: k === 'comments' ? W.comments.filter((c) => !c.parent && !c.resolved && !c.private).length || null : null, current: W.tab === k }))); }
   rail.addEventListener('sav-select', (e) => { e.stopPropagation(); setTab(e.detail.value); });
@@ -1792,22 +1799,25 @@ export async function openSheet(root, pid, opt = {}) {
   }
   function drawNotes(name) {
     const body = W.pbody, priv = name === 'notes';
-    if (!S.user) return put(body, empty(priv ? 'sticky-note' : 'message-square', t('c_signin_h'), t('c_signin'), primary(t('sign_in'), { href: '#/signin' })));
+    if (!S.user) return put(body, empty(priv ? 'sticky-note' : 'message-square-text', t('c_signin_h'), t('c_signin'), primary(t('sign_in'), { href: '#/signin' })));
     const mayAdd = W.canComment && (priv || can(W.doc.role, 'commenter')), roots = W.comments.filter((c) => !c.parent && c.private === priv && (W.showDone || !c.resolved)), ta = h('sav-textarea', { placeholder: t(priv ? 'n_new' : 'c_new'), rows: 3, maxlength: 4000, size: 'sm' });
     const send2 = async () => { const v = ta.value.trim(); if (!v) return; const { r, c } = act(); const r2 = await api('comment.add', { doc: pid, body: v, private: priv, ...(W.draft || { block: sh.id + '!' + key(r, c), quote: (key(r, c) + ': ' + shown(r, c)).slice(0, 300) }) }); W.draft = null; setComments(r2); drawNotes(name); };
     ta.addEventListener('keydown', (e) => { e.stopPropagation(); if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) send2().catch(fail); });
     const goCell = (c) => { const [sid, k] = (c.block || '').split('!'), p = pos(k); if (!p || !book.sheets.some((s) => s.id === sid)) return; switchTo(sid); setSel(p[0], p[1]); };
     const one = (c) => {
       const reply = c.parent ? null : W.comments.filter((x) => x.parent === c.id), sname = book.sheets.find((s) => s.id === (c.block || '').split('!')[0])?.name;
-      const inner = [h('div.chead', face(c.by, null, 28), h('div.grow', h('strong', c.mine ? t('you') : c.by), h('span.muted.small', when(c.at))), c.parent || c.private ? null : iconBtn(c.resolved ? 'rotate-ccw' : 'check', t(c.resolved ? 'c_reopen' : 'c_resolve'), () => api('comment.resolve', { doc: pid, id: c.id, on: !c.resolved }).then(setComments)), c.mine || (W.doc.role === 'owner' && !c.private) ? iconBtn('trash', t('delete'), () => api('comment.delete', { doc: pid, id: c.id }).then(setComments)) : null),
+      const resolve = c.parent || c.private ? null : () => api('comment.resolve', { doc: pid, id: c.id, on: !c.resolved }).then(setComments).catch(fail), drop1 = c.mine || (W.doc.role === 'owner' && !c.private) ? () => api('comment.delete', { doc: pid, id: c.id }).then(setComments).catch(fail) : null;
+      const inner = [h('div.chead', face(c.by, null, 28), h('div.grow', h('strong', c.mine ? t('you') : c.by), h('span.muted.small', when(c.at))), resolve ? iconBtn(c.resolved ? 'rotate-ccw' : 'check', t(c.resolved ? 'c_reopen' : 'c_resolve'), resolve) : null, drop1 ? iconBtn('trash', t('delete'), drop1) : null),
         c.block && !c.parent ? btn((sname && book.sheets.length > 1 ? sname + ' · ' : '') + (c.quote || c.block.split('!')[1]).slice(0, 80), { size: 'sm', appearance: 'ghost', icon: 'map-pin', class: 'quoteb', onclick: () => goCell(c) }) : null, h('p.cbody', c.body)];
-      if (c.parent) return h('div.reply', inner);
+      // its right click (a long press): what its buttons do; a reply has its own (not the one of the comment it answers)
+      const soMenu = (e) => (e?.target?.closest?.('sav-input, sav-textarea') ? null : tidy([c.block && !c.parent ? ['map-pin', t('c_goto'), () => goCell(c)] : null, resolve ? [c.resolved ? 'rotate-ccw' : 'check', t(c.resolved ? 'c_reopen' : 'c_resolve'), resolve] : null, '-', drop1 ? ['trash', t('delete'), drop1, { danger: true }] : null]));
+      if (c.parent) return Object.assign(h('div.reply', inner), { soMenu });
       const box = h('sav-input', { placeholder: t('c_reply'), size: 'sm' });
       box.addEventListener('keydown', (e) => { e.stopPropagation(); if (e.key === 'Enter' && box.value.trim()) api('comment.add', { doc: pid, parent: c.id, body: box.value.trim() }).then(setComments).catch(fail); });
-      return h('sav-card.comment' + (c.resolved ? '.done' : ''), h('div.stack', inner, reply.map(one), !c.private && can(W.doc.role, 'commenter') && W.canComment ? box : null));
+      return Object.assign(h('sav-card.comment' + (c.resolved ? '.done' : ''), h('div.stack', inner, reply.map(one), !c.private && can(W.doc.role, 'commenter') && W.canComment ? box : null)), { soMenu });
     };
     const where = W.draft?.quote || (() => { const { r, c } = act(); return key(r, c) + ': ' + shown(r, c); })();
-    return put(body, mayAdd ? h('div.form', h('sav-alert', { variant: 'primary', noicon: true }, icon('map-pin'), ' ', where.slice(0, 80)), ta, h('div.prow', h('span.grow'), primary(t(priv ? 'n_add' : 'c_send'), { size: 'sm', onclick: send2 }))) : null, priv ? null : h('sav-switch.showdone', { size: 'sm', checked: W.showDone || null, onchange: (e) => { W.showDone = e.currentTarget.checked; drawNotes(name); } }, t('c_show_done')), roots.length ? h('div.stack.clist', roots.map(one)) : empty(priv ? 'sticky-note' : 'message-square', t(priv ? 'n_none' : 'c_none'), t(priv ? 'n_none_t' : 'c_none_t')));
+    return put(body, mayAdd ? h('div.form', h('sav-alert', { variant: 'primary', noicon: true }, icon('map-pin'), ' ', where.slice(0, 80)), ta, h('div.prow', h('span.grow'), primary(t(priv ? 'n_add' : 'c_send'), { size: 'sm', onclick: send2 }))) : null, priv ? null : h('sav-switch.showdone', { size: 'sm', checked: W.showDone || null, onchange: (e) => { W.showDone = e.currentTarget.checked; drawNotes(name); } }, t('c_show_done')), roots.length ? h('div.stack.clist', roots.map(one)) : empty(priv ? 'sticky-note' : 'message-square-text', t(priv ? 'n_none' : 'c_none'), t(priv ? 'n_none_t' : 'c_none_t')));
   }
 
   // ------------------------------------------------------------------ files, print, menu
@@ -1857,9 +1867,9 @@ export async function openSheet(root, pid, opt = {}) {
   function setCmds() {
     const E = editable && sheetOk(sh), one = (k) => tn(k, 1);
     commands([t('edit'), [E ? ['sliders-horizontal', t('format_cells'), () => formatDialog(), 'Mod+1'] : null, E ? ['arrow-up-to-line', one('ins_rows_above'), () => insert('r', false)] : null, E ? ['arrow-left-to-line', one('ins_cols_left'), () => insert('c', false)] : null,
-      E ? ['arrow-down-a-z', t('sort'), () => sortDialog()] : null, E ? ['funnel', t(sh.filter ? 'filter_off' : 'filter_on'), () => toggleFilter(), 'Mod+Shift+L'] : null, E ? ['chart-column', t('insert_chart'), () => chartDialog()] : null,
+      E ? ['list-ordered', t('sort_more'), () => sortDialog()] : null, E ? ['funnel', t(sh.filter ? 'filter_off' : 'filter_on'), () => toggleFilter(), 'Mod+Shift+L'] : null, E ? ['chart-column', t('insert_chart'), () => chartDialog()] : null,
       E ? ['paint-bucket', t('cond_format'), () => cfDialog()] : null, E ? ['list-collapse', t('dv_dropdown'), () => dvDialog('list')] : null, E ? ['square-check', t('dv_check'), () => dvDialog('check')] : null, E ? ['list-checks', t('validation'), () => dvDialog()] : null, ['square-function', t('g_title'), () => guide()], ['square-function', t('functions'), () => functionDialog()],
-      W.canComment && can(data.doc.role, 'commenter') ? ['message-square', t('c_add'), () => startComment(), 'Mod+Alt+M'] : null, W.canComment ? ['sticky-note', t('n_add'), () => startComment(true)] : null,
+      W.canComment && can(data.doc.role, 'commenter') ? ['message-square-text', t('c_add'), () => startComment(), 'Mod+Alt+M'] : null, W.canComment ? ['sticky-note', t('n_add'), () => startComment(true)] : null,
       isOwner && !isLocal ? ['lock', t('protect_cells'), () => protectDialog(sh)] : null, editable ? ['plus', t('add_sheet'), () => addSheet(), 'Shift+F11'] : null, window.SavOffice?.bars ? ['settings-2', window.SavOffice.bars.menuLabel(), () => toolbarDialog()] : null]],
     [t('more'), [shareB ? ['user-plus', shareLabel(W.shared), () => shareB.click()] : null, lim.noDownload ? null : ['download', t('download'), () => downloadDialog()], ...moreItems().filter(Array.isArray).filter((x) => x[0] !== 'download' && x[2]).map(([ic, l, fn, o]) => [ic, l, fn, o?.kbd])]],
     [t('sheets'), book.sheets.filter((s) => !s.hidden && s !== sh).map((s) => ['sheet', s.name, () => switchTo(s.id)])]);
@@ -1869,7 +1879,7 @@ export async function openSheet(root, pid, opt = {}) {
       // the copy in SavDrive (a document linked to a file of the drive has the cloud button instead); phones: undo and redo too (the title bar has no room for them)
       ...((() => { const d = window.SavOffice?.driveItem?.(mobile()); return d ? [['cloud-upload', d.label, d.run], '-'] : []; })()),
       ...(mobile() && editable ? [['undo-2', t('undo'), () => undo()], ['redo-2', t('redo'), () => undo(true)], '-'] : []),
-      ['search', t('find'), () => setTab('find', true), { kbd: 'Mod+F' }], editable && !isLocal && data.doc.versions !== false ? ['history', t('history'), () => setTab('history', true)] : null, isOwner && !isLocal ? ['users', t('sheet_perm'), () => permDialog(sh)] : null, editable ? ['settings-2', t('book_settings'), () => W.settingsDialog()] : null, '-',
+      ['search', t('find'), () => setTab('find', true), { kbd: 'Mod+F' }], editable && !isLocal && data.doc.versions !== false ? ['history', t('history'), () => setTab('history', true)] : null, isOwner && !isLocal ? ['users', t('sheet_perm'), () => permDialog(sh)] : null, editable ? ['settings', t('book_settings'), () => W.settingsDialog()] : null, '-',
       mobile() && !lim.noDownload ? ['download', t('download'), () => downloadDialog()] : null, lim.noDownload ? null : ['printer', t('print'), () => printSheet(), { kbd: 'Mod+P' }], ['file-scan', t('page_guides_m', { p: t('paper_' + pagePrefs().paper.toLowerCase()) }), () => toggleGuides(), { check: pagePrefs().guides }], editable ? ['file-up', t('import_into'), () => import('./actions.js').then((a) => a.importInto(W))] : null,
       !isLocal && S.user && !lim.noCopy ? ['copy-plus', t('duplicate'), () => duplicate()] : null, isGuest ? null : ['link', t('copy_link'), () => copyText(`${location.origin}${location.pathname}#/d/${pid}`, t('link_copied'))], '-',
       !mobile() && window.SavOffice?.bars ? ['settings-2', window.SavOffice.bars.menuLabel(), () => toolbarDialog()] : null, !mobile() && editable && window.SavOffice?.bars?.modeItem ? ((m) => [m.icon, m.label, m.run])(window.SavOffice.bars.modeItem()) : null, ['keyboard', t('shortcuts'), () => shortcuts()], !owner && !isLocal ? ['flag', t('report'), () => reportDialog(pid)] : null];
@@ -1883,9 +1893,9 @@ export async function openSheet(root, pid, opt = {}) {
   // bar; «Format» is the toolbar itself, as each person arranged it. The choice of the view is in the ⋮ menu.
   const rb = (W.ribbon = editable && fmt.isConnected && window.SavOffice?.bars?.ribbon ? window.SavOffice.bars.ribbon({ before: fmt, start: 'format', tabs: [
     { id: 'file', items: () => [lim.noDownload ? null : ['download', t('download'), () => downloadDialog()], lim.noDownload ? null : ['printer', t('print'), () => printSheet()], ['file-up', t('import_into'), () => import('./actions.js').then((a) => a.importInto(W))], !isLocal && S.user && !lim.noCopy ? ['copy-plus', t('duplicate'), () => duplicate()] : null,
-      ...((() => { const d = window.SavOffice?.driveItem?.(true); return d ? [['cloud-upload', d.label, d.run]] : []; })()), '-', ['settings-2', t('book_settings'), () => W.settingsDialog()], !isLocal && data.doc.versions !== false ? ['history', t('history'), () => setTab('history', true)] : null, isGuest ? null : ['link', t('copy_link'), () => copyText(`${location.origin}${location.pathname}#/d/${pid}`, t('link_copied'))]] },
+      ...((() => { const d = window.SavOffice?.driveItem?.(true); return d ? [['cloud-upload', d.label, d.run]] : []; })()), '-', ['settings', t('book_settings'), () => W.settingsDialog()], !isLocal && data.doc.versions !== false ? ['history', t('history'), () => setTab('history', true)] : null, isGuest ? null : ['link', t('copy_link'), () => copyText(`${location.origin}${location.pathname}#/d/${pid}`, t('link_copied'))]] },
     { id: 'edit', items: () => [['undo-2', t('undo'), () => undo()], ['redo-2', t('redo'), () => undo(true)], '-', ['scissors', t('cut'), () => menuCopy(true)], ['copy', t('copy'), () => menuCopy(false)], ['clipboard-paste', t('paste'), () => W.pasteFrom('')], ['clipboard-type', t('paste_values'), () => W.pasteFrom('values')], ['paintbrush', t('paste_formats'), () => W.pasteFrom('formats')], '-', ['search', t('find'), () => setTab('find', true)]] },
-    { id: 'insert', items: () => [['chart-column', t('insert_chart'), () => chartDialog()], ['image', t('insert_image'), () => pickPictures()], ['sigma', t('f_sum'), () => autosum('SUM')], ['square-function', t('g_title'), () => guide()], W.canComment ? ['message-square', t('c_add'), () => startComment()] : null, '-',
+    { id: 'insert', items: () => [['chart-column', t('insert_chart'), () => chartDialog()], ['image', t('insert_image'), () => pickPictures()], ['sigma', t('f_sum'), () => autosum('SUM')], ['square-function', t('g_title'), () => guide()], W.canComment ? ['message-square-text', t('c_add'), () => startComment()] : null, '-',
       ['between-horizontal-start', tn('ins_rows_above', 1), () => insert('r', false)], ['between-vertical-start', tn('ins_cols_left', 1), () => insert('c', false)], ['table-rows-split', tn('del_rows', 1), () => remove('r')], ['table-columns-split', tn('del_cols', 1), () => remove('c')], '-', ['list-collapse', t('dv_dropdown'), () => dvDialog('list')], ['square-check', t('dv_check'), () => dvDialog('check')]] },
     { id: 'format', node: fmt },
     { id: 'data', items: () => [['arrow-down-a-z', t('sort_az'), () => sortSel(false)], ['arrow-down-z-a', t('sort_za'), () => sortSel(true)], ['funnel', t('filter'), () => toggleFilter()], '-', ['sliders-horizontal', t('format_cells'), () => formatDialog()], ['remove-formatting', t('clear_formats'), () => clearSel('formats')], ['wand-sparkles', t('fit_cols'), () => B.fitCols?.querySelector?.('sav-button')?.click() ?? B.fitCols?.click?.()]] },

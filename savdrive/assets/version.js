@@ -1,7 +1,14 @@
 /** The version of SavDrive (in the footer) and what changed in each one (the page #/changelog). Newest first. */
-export const VERSION = '1.2.3';
+export const VERSION = '1.2.4';
 
 export const CHANGES = [
+  {
+    v: '1.2.4', date: '2026-12-11', items: [
+      ['Side menu: the right click (or a long press) on a section opens it, pins it or moves it to «More sections», or opens the window that customises the home; on «More sections» it expands or collapses it', 'Menu laterale: il clic destro (o una pressione prolungata) su una sezione la apre, la fissa o la sposta in «Altre sezioni», oppure apre la finestra che personalizza la home; su «Altre sezioni» la espande o la comprime'],
+      ['The side menu starts with My drive, then Recent, Starred, Shared with me, Shared by link, Temporary, Vault and Trash. In Settings › Sections of the home you choose which sections are pinned and in which order (also in the bar at the bottom on phones); the others stay under «More sections», folded at the end of the menu', 'Il menu laterale comincia con Il mio drive, poi Recenti, Speciali, Condivisi con me, Condivisi con link, Temporanei, Vault e Cestino. In Impostazioni › Sezioni della home scegli quali sezioni sono fissate e in che ordine (anche nella barra in basso sui telefoni); le altre restano in «Altre sezioni», chiuse in fondo al menu'],
+      ['The right click (a long press on phones) offers more: on the cards of Temporary (open, copy the link, extend, revoke), on the files chosen (also Download), in the Vault (the files chosen, the view and the order, the preview) and on its side menu (pin the sections, as in the rest of the drive), and on the pages of a shared link (preview, download, add, report). The menu of a file follows the usual order: open, change, move and copy, share, download, the trash last. The same icon for the same action everywhere', 'Il clic destro (una pressione prolungata sui telefoni) offre di più: sulle schede dei Temporanei (apri, copia il link, prolunga, revoca), sui file scelti (anche Scarica), nel Vault (i file scelti, la vista e l’ordine, l’anteprima) e sul suo menu laterale (fissare le sezioni, come nel resto del drive), e sulle pagine di un link condiviso (anteprima, scarica, aggiungi, segnala). Il menu di un file segue l’ordine solito: apri, modifica, sposta e copia, condividi, scarica, il cestino in fondo. La stessa icona per la stessa azione ovunque'],
+    ],
+  },
   {
     v: '1.2.3', date: '2026-12-11', items: [
       ['The top bar has the button that searches a command (⌘), next to the SavOffice apps: it opens the same search as ⌘J / Ctrl+J, with a mouse or a finger too. On phones it is in the menu of the long press', 'La barra in alto ha il pulsante che cerca un comando (⌘), accanto alle app di SavOffice: apre la stessa ricerca di ⌘J / Ctrl+J, anche con il mouse o con un dito. Sui telefoni è nel menu della pressione prolungata'],

@@ -1,7 +1,14 @@
 /** The version of SavCalendar (in the footer) and what changed in each one (the page #/changelog). Newest first. */
-export const VERSION = '1.5.5';
+export const VERSION = '1.5.6';
 
 export const CHANGES = [
+  {
+    v: '1.5.6', date: '2026-12-11', items: [
+      ['The right click (a long press) does more: on an empty day or hour “New event” there and “Open the day”; on a calendar of the side the actions of its ⋮; on SavSchedules, SavTasks, SavForms and SavContacts in the side, the way to open them; on a result of the search, its day', 'Il clic destro (una pressione lunga) fa di più: su un giorno o un’ora vuoti «Nuovo evento» lì e «Apri il giorno»; su un calendario a lato le azioni del suo ⋮; su SavSchedules, SavTasks, SavForms e SavContacts a lato, il modo di aprirli; su un risultato della ricerca, il suo giorno'],
+      ['On an event, “Duplicate” from the right click keeps its title and its time (it started empty, at this moment); what comes from another app has “Open in …” there, a task “Mark as done” and a subscription “Update now”', 'Su un evento, «Duplica» dal clic destro tiene il titolo e l’ora (partiva vuoto, da adesso); quello che viene da un’altra app ha lì «Apri in …», un’attività «Segna come fatta» e un abbonamento «Aggiorna ora»'],
+      ['The same icon for the same action as in the other SavOffice apps: open, duplicate, share with people, import a file, download, delete the account', 'La stessa icona per la stessa azione delle altre app di SavOffice: apri, duplica, condividi con persone, importa un file, scarica, elimina l’account'],
+    ],
+  },
   {
     v: '1.5.5', date: '2026-12-11', items: [
       ['The top bar has the button that searches a command (⌘), next to the SavOffice apps: it opens the same search as ⌘J / Ctrl+J, with a mouse or a finger too. On phones it is in the menu of the long press', 'La barra in alto ha il pulsante che cerca un comando (⌘), accanto alle app di SavOffice: apre la stessa ricerca di ⌘J / Ctrl+J, anche con il mouse o con un dito. Sui telefoni è nel menu della pressione prolungata'],

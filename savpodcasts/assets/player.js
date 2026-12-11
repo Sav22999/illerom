@@ -16,7 +16,7 @@
  * A podcast may skip its first seconds (skip) and count as ended a little before the end (skipEnd).
  * Lock screen and headphones: the Media Session API (play, pause, back, forward, seek, next in the queue).
  */
-import { btn, drop, h, iconBtn, put, toast } from './ui.js';
+import { btn, drop, h, iconBtn, put, soItems, toast } from './ui.js';
 import { t } from './i18n.js';
 import { S, EPS, api, keep } from './store.js';
 import { prefs, setPrefs } from './account.js';
@@ -300,7 +300,22 @@ function build() {
   addEventListener('pod-player', paintMini);
   audio.addEventListener('timeupdate', () => { if (dock.classList.contains('mini')) dock.style.setProperty('--done', (audio.duration ? Math.min(100, (audio.currentTime / audio.duration) * 100) : 0) + '%'); });
   setMini(localStorage.getItem('savpodcasts-mini') === '1', true);
+  dock.soMenu = playerMenu(false);
 }
+
+/** The right click (a long press) on the player (the dock, the big player): what its buttons do, and the episode and its podcast. */
+const playerMenu = (big) => () => (!cur ? null : soItems([
+  [isPlaying() ? 'pause' : 'play', t(isPlaying() ? 'pause' : 'play'), () => toggle()],
+  S.queue.length ? ['skip-forward', t('next_ep'), () => next()] : null,
+  '-',
+  big ? null : ['chevron-up', t('open_player'), () => openSheet()],
+  ['list-music', t('nav_queue'), () => { sheet?.hide?.(); location.hash = '#/queue'; }],
+  '-',
+  ['info', t('ep_page'), () => { sheet?.hide?.(); location.hash = '#/e/' + cur.id; }],
+  ['podcast', t('go_podcast'), () => { sheet?.hide?.(); location.hash = '#/p/' + cur.feed; }],
+  '-',
+  ['x', t('close_player'), () => close()],
+]));
 
 /** The player bar hidden (a small pill) or shown; remembered in this browser. */
 function setMini(on, quiet = false) {
@@ -337,6 +352,7 @@ function openSheet() {
     pod.addEventListener('click', () => sheet.hide());
     // the one player goes back to the dock when the big player closes
     sheet.addEventListener('sav-after-hide', (e) => { if (e.target === sheet) { el.setAttribute('controls', DOCK_CONTROLS); meta(true); dock._slot.append(el); } });
+    sheet.querySelector('.pl').soMenu = playerMenu(true);
     document.body.append(sheet);
     sheetParts = { img, ttl, pod, slot, sleep, nextB, upnext };
   }

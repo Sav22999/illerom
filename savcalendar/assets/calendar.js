@@ -11,12 +11,12 @@
  */
 import { btn, dialog, drop, empty, fail, h, icon, iconBtn, mobile, primary, put, segmented, toast, errText } from './ui.js';
 import { t, getLang } from './i18n.js';
-import { S, api, calById } from './store.js';
+import { S, api, calById, taskDone } from './store.js';
 import { brand, commands, credit, go, prefs, setPrefs, userMenu } from './account.js';
 import { addDays, dayKey, keyParts, LOCAL_TZ, parts, todayKey, weekday, zoned, clock, hm, monthLabel, dayLabel, longDay } from './time.js';
 import { expand } from './rrule.js';
 import { sidebar, openFile } from './sources.js';
-import { openItem, editEvent, quickCreate, moveEvent, deleteItem, scheduleDialog, searchDialog } from './event.js';
+import { openItem, editEvent, quickCreate, moveEvent, deleteItem, scheduleDialog, searchDialog, readOnlyWhy, fromOcc } from './event.js';
 import { firstDay, shownDays, weekPanel } from './week.js';
 export { firstDay, shownDays };
 
@@ -242,20 +242,27 @@ function weekTitle(a, b) {
 const lockOf = (o) => (o.readOnly ? h('sav-icon.lk', { name: 'lock', label: t('read_only') }) : null);
 const srcIcon = (o) => (o.source === 'schedules' ? h('sav-icon.lk', { name: o.e.kind === 'slots' ? 'ticket' : 'vote' }) : o.source === 'newsletters' ? h('sav-icon.lk', { name: 'mail' }) : o.source === 'tasks' ? h('sav-icon.lk', { name: o.e.done ? 'circle-check' : 'list-checks' }) : o.source === 'forms' ? h('sav-icon.lk', { name: 'hourglass' }) : o.source === 'birthdays' ? h('sav-icon.lk', { name: 'cake' }) : o.e.rrule || o.e.recurId ? h('sav-icon.lk', { name: 'repeat' }) : null);
 const timeText = (o, tz) => (o.allDay ? t('all_day') : clock(o.s, tz));
-/** What can be done with an event: open it, change it, a copy, one day later, away (what cannot be changed only opens) —
- *  its right click and ⌘J (SavOffice.context: the element carries them as soMenu). */
+/** What can be done with an event: open it, change it, a copy, one day later, away (what cannot be changed only opens,
+ *  with the way to where it can: the other app, a task ticked, a subscription updated) — its right click and ⌘J
+ *  (SavOffice.context: the element carries them as soMenu). */
 function evMenu(o, ctx) {
   return () => {
-    const ro = o.readOnly, run = (p) => Promise.resolve(p).catch(fail);
+    const ro = o.readOnly, run = (p) => Promise.resolve(p).catch(fail), why = readOnlyWhy(o), e = o.e;
     return [
-      ['calendar-search', t('open'), () => openItem(o, ctx)],
+      ['folder-open', t('open'), () => openItem(o, ctx)],
+      why?.link ? ['external-link', why.label, () => { location.href = why.link; }] : null,
       ro ? null : ['pencil', t('edit'), () => editEvent(o, null, ctx)],
-      ['copy', t('duplicate'), () => editEvent(null, { copyOf: o.e }, ctx)],
+      // a copy in one's own calendars, at the same time (as «Duplicate» of the event's window); the items of the other apps are theirs
+      o.source === 'cal' ? ['copy-plus', t('duplicate'), () => editEvent(null, { ...fromOcc(o), title: o.title, copyOf: e }, ctx)] : null,
       ro ? null : ['calendar-arrow-down', t('move_next_day'), () => run(moveEvent(o, o.s + 864e5, o.en + 864e5, ctx).finally(() => ctx.changed()))],
+      o.source === 'tasks' ? ['circle-check', t(e.done ? 'task_reopen' : 'task_done'), () => run(taskDone(e.tid, !e.done).then((r) => { toast(t(e.done ? 'task_reopened' : r.next ? 'task_done_next' : 'task_done_ok'), 'success'); ctx.changed(); }))] : null,
+      why?.refresh ? ['refresh-cw', t('refresh_now'), () => run(api('cal.refresh', { id: why.refresh }).then(() => { toast(t('refreshed'), 'success'); ctx.changed(); }))] : null,
       ro ? null : '-', ro ? null : ['trash', t('delete'), () => run(deleteItem(o, ctx)), { danger: true }],
     ].filter(Boolean);
   };
 }
+/** The right click on an empty place of the calendar (a day, an hour): a new event there, and the day on its own. */
+const placeMenu = (pick, create, day, showDay = true) => () => (pick.on ? null : [['plus', t('new_event'), create], showDay ? ['calendar', t('open_day'), () => go(`#/day/${day}`)] : null].filter(Boolean));
 
 function chip(o, ctx, opts = {}) {
   const tz = ctx.tz(), full = o.allDay || opts.bar;
@@ -283,6 +290,7 @@ function monthView(k, list, ctx, pick) {
         if (pick.on) { const at = pick.list.findIndex((p) => p.day === d); if (at >= 0) pick.list.splice(at, 1); else pick.list.push({ day: d }); return pick.redraw(); }
         quickCreate({ allDay: true, startKey: d, endKey: addDays(d, 1) }, ctx);
       },
+      soMenu: placeMenu(pick, () => quickCreate({ allDay: true, startKey: d, endKey: addDays(d, 1) }, ctx), d),
     }, h('button.mnum', { type: 'button', title: longDay(d), onclick: (e) => { e.stopPropagation(); go(`#/day/${d}`); } }, String(keyParts(d)[2])),
       h('div.mlist', items.slice(0, more > 0 ? max - 1 : max).map((o) => chip(o, ctx, { bar: longOne(o) })),
         more > 0 ? h('button.mmore', { type: 'button', onclick: (e) => { e.stopPropagation(); dayList(d, items, ctx); } }, t('n_more', { n: more + 1 })) : null),
@@ -344,7 +352,7 @@ function timeView(days, list, ctx, pick) {
       const a = (Date.parse(p.start) - s0) / 60000, b = (Date.parse(p.end) - s0) / 60000;
       col.append(h('button.pick', { type: 'button', style: `top:${a * HH / 60}px;height:${Math.max(18, (b - a) * HH / 60)}px`, title: t('remove'), onclick: (e) => { e.stopPropagation(); pick.list.splice(pick.list.indexOf(p), 1); pick.redraw(); } }, h('b', `${clock(Date.parse(p.start), tz)}–${clock(Date.parse(p.end), tz)}`), icon('x')));
     }
-    drawOn(col, d, ctx, pick, tz);
+    drawOn(col, d, ctx, pick, tz, n > 1);
     return col;
   });
   const body = h('div.tv-body', { style: `--n:${n};--hh:${HH}px;height:${24 * HH}px` }, hours, cols);
@@ -376,7 +384,8 @@ function allDayRow(days, list, ctx, pick) {
   return put(row, h('div.gut', h('small', t('all_day_s')),
     over ? h('button.tv-tog', { type: 'button', title: t(open ? 'all_day_less' : 'all_day_more'), 'aria-label': t(open ? 'all_day_less' : 'all_day_more'), 'aria-expanded': String(open), onclick: () => toggle(!open) }, icon(open ? 'chevron-up' : 'chevron-down')) : null),
   h('div.tv-bars', { style: `--n:${n};--rows:${rows}` },
-    days.map((d, i) => h('div.tv-allc' + (d === today ? '.today' : ''), { style: `grid-column:${i + 1}`, title: pick.on ? null : t('new_all_day'), onclick: () => (pick.on ? (pick.list.push({ day: d }), pick.redraw()) : quickCreate({ allDay: true, startKey: d, endKey: addDays(d, 1) }, ctx)) })),
+    days.map((d, i) => h('div.tv-allc' + (d === today ? '.today' : ''), { style: `grid-column:${i + 1}`, title: pick.on ? null : t('new_all_day'), onclick: () => (pick.on ? (pick.list.push({ day: d }), pick.redraw()) : quickCreate({ allDay: true, startKey: d, endKey: addDays(d, 1) }, ctx)),
+      soMenu: placeMenu(pick, () => quickCreate({ allDay: true, startKey: d, endKey: addDays(d, 1) }, ctx), d, n > 1) })),
     bars.filter((x) => x.lane < shown).map((x) => {
       const c = chip(x.o, ctx, { bar: true });
       c.style.gridColumn = `${x.a + 1} / ${x.b + 1}`; c.style.gridRow = String(x.lane + 1);
@@ -441,9 +450,14 @@ function block(it, ctx, tz) {
 }
 
 /** Drawing on an empty column: a new event (or, while choosing dates for SavSchedules, an option). */
-function drawOn(col, d, ctx, pick, tz) {
+function drawOn(col, d, ctx, pick, tz, showDay) {
   const snap = 15;
   const minuteAt = (y) => Math.max(0, Math.min(1440, Math.round((y / HH * 60) / snap) * snap));
+  // the right click (a long press) on an hour: a new event of the usual length from there
+  col.soMenu = (e) => placeMenu(pick, () => {
+    const x = Math.min(1440 - snap, minuteAt((e?.clientY ?? 0) - col.getBoundingClientRect().top)), [yy, mm, dd] = keyParts(d), s = zoned(yy, mm, dd, Math.floor(x / 60), x % 60, tz);
+    quickCreate({ start: s, end: s + (prefs().duration || 60) * 60000 }, ctx);
+  }, d, showDay)();
   col.addEventListener('pointerdown', (e) => {
     if (e.target !== col || e.button !== 0) return;
     const r = col.getBoundingClientRect(), a0 = minuteAt(e.clientY - r.top);

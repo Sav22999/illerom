@@ -128,7 +128,7 @@ export async function animalsPage(root) {
   const main = h('main.hmain.dmain', head, note, box);
   frame(root, 'animals', main, { cls: 'photos' });
   document.title = t('animals') + ' – SavPhotos';
-  commands([t('animals'), [['refresh', t('look_again'), () => kickAnimals(true)]]]);
+  commands([t('animals'), [['refresh-cw', t('look_again'), () => kickAnimals(true)]]]);
   // at once: what is going on and where (the first answer can take a moment)
   const busy = (what) => put(note, h('sav-alert', { variant: 'neutral' }, h('sav-spinner', { slot: 'icon' }), h('b', what), h('small.muted', ' ' + t('animals_local'))));
   busy(t('animals_wait'));
@@ -153,7 +153,7 @@ export async function animalsPage(root) {
       const a = h('a.plcard', { href: '#/animal/' + k.kind },
         (() => { const im = h('span.plimg'); thumbFor(k.cover).then((u) => { im.style.backgroundImage = `url("${u}")`; }, () => im.append(icon('image'))); return im; })(),
         h('span.pltext', h('b', icon(ANIMAL_ICONS[k.kind] || 'paw-print'), ' ', animalName(k.kind)), h('small', t(k.count === 1 ? 'n_photos_1' : 'n_photos', { n: k.count.toLocaleString(getLang()) }))));
-      a.soMenu = () => [['images', t('open_place'), () => go('#/animal/' + k.kind)], ['external-link', t('new_tab'), () => window.open(a.href, '_blank', 'noopener')]];
+      a.soMenu = () => [['folder-open', t('open_place'), () => go('#/animal/' + k.kind)], ['app-window', t('new_tab'), () => window.open(a.href, '_blank', 'noopener')]];
       return a;
     };
     put(box, h('p.muted.small', t('animals_t')), h('div.plgrid', data.kinds.map(card)));

@@ -238,7 +238,7 @@ export async function removeExpense(e) {
   await groupCall('splits.expense.delete', { eid: e.id });
   redraw();
   const note = toast(t('expense_deleted', { n: e.title || t('k_' + e.kind) }), 'neutral', { duration: 8000 });
-  note?.append(' ', btn(t('undo'), { size: 'sm', appearance: 'outline', icon: 'undo', onclick: async () => { note.remove(); try { await groupCall('splits.expense.restore', { eid: e.id }); redraw(); toast(t('expense_back'), 'success'); } catch (x) { fail(x); } } }));
+  note?.append(' ', btn(t('undo'), { size: 'sm', appearance: 'outline', icon: 'undo-2', onclick: async () => { note.remove(); try { await groupCall('splits.expense.restore', { eid: e.id }); redraw(); toast(t('expense_back'), 'success'); } catch (x) { fail(x); } } }));
 }
 
 /** An expense for whoever may only look: everything about it, and each one's part. */

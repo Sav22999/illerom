@@ -108,6 +108,12 @@ export function commands(...groups) {
 // the people only with face recognition on, the copies only with their search on (both on unless turned off in the settings)
 const places = () => [['photos', 'images', '#/'], prefs().faces !== false ? ['people', 'smile', '#/people'] : null, ['locations', 'map', '#/places'], ['albums', 'album', '#/albums'], prefs().animals !== false ? ['animals', 'paw-print', '#/animals'] : null, prefs().cats !== false ? ['cats', 'shapes', '#/cats'] : null,
   prefs().memories !== false ? ['memories', 'heart', '#/memories'] : null, ['favorites', 'star', '#/favorites'], ['videos', 'film', '#/videos'], prefs().dupes !== false ? ['duplicates', 'copy', '#/duplicates'] : null].filter(Boolean);
+/** The places as sections of the home: which are pinned and in which order is chosen in Settings › Look (SavOffice.home,
+ *  ../../assets/savoffice/savoffice.js); the others are under «More sections». Photos is always pinned. */
+export const homeDefs = () => places().map(([id, ic, href]) => ({ id, icon: ic, href, label: t(id), keep: id === 'photos' || null }));
+// the sections pinned, or their order, chosen again (here, in another tab, from the account): the frame on screen draws them again
+let homeAgain = null;
+addEventListener('savoffice-home', (e) => { if (e.detail?.app === 'savphotos') homeAgain?.(); });
 
 /** The space of SavOffice (the one of SavDrive), drawn as in SavDrive: photos count in it like every file. */
 export function spaceBox() {
@@ -136,6 +142,9 @@ function newMenu() {
       chooseFiles({ folder: v === 'dir' });
     }, 20);
   });
+  // the right click on it (as in SavDrive): what it offers, without opening it first
+  const up = (folder) => import('./upload.js').then(({ chooseFiles }) => chooseFiles({ folder }));
+  d.soMenu = () => [['upload', t('upload_files'), () => up(false)], coarse ? null : ['folder-up', t('upload_folder'), () => up(true)], '-', ['album', t('new_album'), () => import('./albums.js').then(({ newAlbum }) => newAlbum())]];
   return d;
 }
 
@@ -146,9 +155,11 @@ function newMenu() {
  * panel of details on the right (as in SavDrive), o.info: open.
  */
 export function frame(root, current, main, o = {}) {
-  const PLACES = places();
-  const nav = h('sav-menu.dnav', { label: t('places'), selectable: true }, PLACES.map(([k, ic]) => { const x = item(k, ic, t(k)); x.toggleAttribute('current', k === current); return x; }));
-  nav.addEventListener('sav-select', (e) => go(PLACES.find((p) => p[0] === e.detail.value)?.[2] || '#/'));
+  const HOME = window.SavOffice?.home;
+  const make = (d) => { const x = item(d.id, d.icon, d.label); x.toggleAttribute('current', d.id === current); return x; };
+  const navItems = () => (HOME ? HOME.menu('savphotos', homeDefs(), make, current) : homeDefs().map(make));
+  const nav = h('sav-menu.dnav', { label: t('places'), selectable: true }, navItems());
+  nav.addEventListener('sav-select', (e) => { const d = homeDefs().find((p) => p.id === e.detail.value); if (d) go(d.href); });
   const search = h('sav-input.hsearch', { type: 'search', placeholder: t('search_photos'), value: o.q || '', clearable: true, pill: true, 'aria-label': t('search_photos') }, icon('search', { slot: 'prefix' }));
   let to;
   search.addEventListener('input', () => {
@@ -159,8 +170,18 @@ export function frame(root, current, main, o = {}) {
     }, 300);
   });
   search.addEventListener('keydown', (e) => { if (e.key === 'Escape') { search.value = ''; go('#/'); } });
-  // phones and tablets: the places in the bar at the bottom of SavOffice (the row of places at the top is left out)
-  const bnav = window.SavOffice?.bottomNav?.({ label: t('places'), current, items: PLACES.map(([k, ic, href]) => ({ value: k, icon: ic, label: t(k), href })) });
+  // phones and tablets: the pinned places in the bar at the bottom of SavOffice, the others under "More" (the row of places
+  // at the top is left out)
+  const bottom = () => {
+    const b = HOME ? HOME.bar('savphotos', homeDefs()) : { defs: homeDefs(), max: 5 };
+    return window.SavOffice?.bottomNav?.({ label: t('places'), current, max: b.max, items: b.defs.map((d) => ({ value: d.id, icon: d.icon, label: d.label, href: d.href })) });
+  };
+  let bnav = bottom();
+  homeAgain = () => {
+    if (!nav.isConnected) return;
+    nav.replaceChildren(...navItems());
+    const nb = bottom(); if (bnav && nb) { bnav.replaceWith(nb); bnav = nb; }
+  };
   put(root, h('div.home' + (o.cls ? '.' + o.cls : ''), h('header.htop', brand(), search, h('div.spacer'), userMenu()),
     h('div.hbody' + (o.aside && o.info ? '.withinfo' : ''), h('nav.hside', newMenu(), nav, spaceBox()), main, o.aside || null), credit(), bnav));
   return main;
@@ -197,7 +218,7 @@ export const driveWaiting = (root) => centered(root, empty('clock', t('drive_wai
 /** SavPhotos is not on for this account (an admin turns it on). */
 export function waiting(root) {
   centered(root, empty('images', t('wait_title'), t('wait_text', { email: S.user.email })),
-    h('div.prow.wrap.cen', primary(t('wait_check'), { icon: 'refresh', onclick: async () => { S.photos = await api('photos.me'); if (S.photos.allowed) go('#/'); else toast(t('wait_still'), 'neutral'); } }), btn(t('open_drive'), { icon: 'hard-drive', href: driveUrl() })),
+    h('div.prow.wrap.cen', primary(t('wait_check'), { icon: 'refresh-cw', onclick: async () => { S.photos = await api('photos.me'); if (S.photos.allowed) go('#/'); else toast(t('wait_still'), 'neutral'); } }), btn(t('open_drive'), { icon: 'hard-drive', href: driveUrl() })),
     btn(t('sign_out'), { size: 'sm', appearance: 'ghost', onclick: signOut }));
   document.title = 'SavPhotos';
 }

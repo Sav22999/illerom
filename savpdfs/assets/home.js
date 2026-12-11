@@ -103,9 +103,11 @@ export async function filesScreen(root, view = 'mine') {
     go('#/v/' + f.id);
   };
   function cardMenu(f) {
-    if (f.trashed) return [['rotate-ccw', t('restore'), () => restore(f)], '-', ['trash', t('delete_forever'), () => forever(f), { danger: true }]];
-    return [['book-open', t('open'), () => open(f)], ['pencil', t('rename'), () => rename(f)], ['star', t(f.starred ? 'unstar' : 'star_add'), () => star(f, !f.starred)], ['download', t('download'), () => save(f)],
-      f.driveId ? ['hard-drive', t('show_drive'), () => showInDrive(f.driveId)] : null, '-', ['trash', t('to_trash'), () => trash(f), { danger: true }]];
+    if (f.trashed) return [['rotate-ccw', t('restore'), () => restore(f)], '-', ['trash-2', t('delete_forever'), () => forever(f), { danger: true }]];
+    // the usual order: open, change, download, the trash last
+    return [['folder-open', t('open'), () => open(f)], f.driveId ? ['hard-drive', t('show_drive'), () => showInDrive(f.driveId)] : null, '-',
+      ['pencil', t('rename'), () => rename(f)], ['star', t(f.starred ? 'unstar' : 'star_add'), () => star(f, !f.starred)], '-',
+      ['download', t('download'), () => save(f)], '-', ['trash', t('to_trash'), () => trash(f), { danger: true }]];
   }
 
   // ------------------------------------------------------------- the cards
@@ -173,9 +175,12 @@ export async function bookmarksScreen(root) {
     const groups = new Map();
     for (const b of shown) { if (!groups.has(b.file)) groups.set(b.file, { name: b.name, pages: b.pages, items: [] }); groups.get(b.file).items.push(b); }
     put(main, head, h('div.bmlist', [...groups].map(([fid, g]) => h('section.bmgroup', h('h2.bmfile', icon('file-text'), h('a', { href: '#/v/' + fid }, g.name)),
-      h('div.bmrows', g.items.sort((a, b) => a.page - b.page).map((b) => h('div.bmrow', h('a.bmgo', { href: `#/v/${fid}?p=${b.page}` }, icon('bookmark'), h('b', t('page_n', { n: b.page })), b.label ? h('span.muted', b.label) : null, h('small.muted', when(b.created))),
-        iconBtn('trash', t('delete'), async () => { const x = await api('pdf.bm.delete', { id: b.id }); setCounts(x); list = list.filter((y) => y.id !== b.id); draw(); }))))))));
+      h('div.bmrows', g.items.sort((a, b) => a.page - b.page).map((b) => menuOn(fid, b, h('div.bmrow', h('a.bmgo', { href: `#/v/${fid}?p=${b.page}` }, icon('bookmark'), h('b', t('page_n', { n: b.page })), b.label ? h('span.muted', b.label) : null, h('small.muted', when(b.created))),
+        iconBtn('trash', t('delete'), () => del(b))))))))));
   };
+  const del = async (b) => { const x = await api('pdf.bm.delete', { id: b.id }); setCounts(x); list = list.filter((y) => y.id !== b.id); draw(); };
+  // the right click on a bookmark: open the PDF at that page, or delete it
+  const menuOn = (fid, b, row) => { row.soMenu = () => [['folder-open', t('open'), () => go(`#/v/${fid}?p=${b.page}`)], '-', ['trash', t('delete'), () => del(b), { danger: true }]]; return row; };
   const onSearch = () => { if (!main.isConnected) { removeEventListener('pdf-search', onSearch); return; } term = (S.homeQ || '').trim().toLocaleLowerCase(); draw(); };
   addEventListener('pdf-search', onSearch);
   draw();

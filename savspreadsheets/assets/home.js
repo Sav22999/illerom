@@ -59,6 +59,10 @@ export function newDialog(folders, folder, start = 'blank', mine = []) {
   setTimeout(() => grid.querySelector('.on')?.scrollIntoView({ block: 'nearest' }), 250);
 }
 
+/** The sections of the home, in their own order (v: the address, #/<v>); Recent is not pinned at first (SavOffice.home). */
+export const sections = () => [['mine', '', 'my_docs', 'layout-grid'], ['recent', 'recent', 'recent', 'clock'], ['starred', 'starred', 'starred', 'star'], ['shared', 'shared', 'shared', 'users'], ['templates', 'templates', 'templates', 'layout-template'], ['trash', 'trash', 'trash', 'trash']]
+  .map(([id, v, k, icon]) => ({ id, v, icon, label: t(k), keep: id === 'mine' || null, off: id === 'recent' || null }));
+
 export async function home(root, view = '', arg = '') {
   const docs = [], folders = [], previews = new Map();
   const main = h('main.hmain'), side = h('nav.hside', { 'aria-label': t('home') });
@@ -101,14 +105,28 @@ export async function home(root, view = '', arg = '') {
   const onLine = () => reload().then(sendLocals).catch(() => {});
   addEventListener('online', onLine);
 
-  const V = { '': ['my_docs', 'sheet', () => docs.filter((d) => d.mine && !d.deleted)], starred: ['starred', 'star', () => docs.filter((d) => d.starred && !d.deleted)], shared: ['shared', 'users', () => docs.filter((d) => !d.mine)], templates: ['templates', 'layout-template', () => []], trash: ['trash', 'trash', () => docs.filter((d) => d.mine && d.deleted)] };
+  const byOpened = (a, b) => ((a.opened || a.updated) < (b.opened || b.updated) ? 1 : -1);
+  const V = { '': ['my_docs', 'layout-grid', () => docs.filter((d) => d.mine && !d.deleted)], recent: ['recent', 'clock', () => docs.filter((d) => !d.deleted).sort(byOpened).slice(0, 50)], starred: ['starred', 'star', () => docs.filter((d) => d.starred && !d.deleted)], shared: ['shared', 'users', () => docs.filter((d) => !d.mine)], templates: ['templates', 'layout-template', () => []], trash: ['trash', 'trash', () => docs.filter((d) => d.mine && d.deleted)] };
   const folder = view === 'f' ? folders.find((f) => f.id === +arg) : null;
   if (view !== 'f' && !V[view]) view = '';
-  // phones and tablets: the views (then the folders) in the bar at the bottom of SavOffice, the ones that do not fit under "More"
+  // the sections of the home: which are pinned and in which order is chosen in Settings (SavOffice.home,
+  // ../../assets/savoffice/savoffice.js); the others are under «More sections». Recent is not pinned at first.
+  const HOME = window.SavOffice?.home;
+  const secs = sections();
+  // phones and tablets: the pinned sections (then the folders) in the bar at the bottom of SavOffice, the others under "More"
   // (an action sheet); the menu on the side is left out
-  const bnav = window.SavOffice?.bottomNav?.({ label: t('home'), current: view === 'f' ? 'f' + arg : view,
-    items: [...Object.keys(V).map((v) => ({ value: v, icon: V[v][1], label: t(V[v][0]), href: '#/' + v })), ...folders.map((f) => ({ value: 'f' + f.id, icon: 'folder', label: f.name, href: '#/f/' + f.id }))] });
-  if (bnav) root.firstElementChild?.append(bnav);
+  let bnav = null;
+  const bottom = () => {
+    const b = HOME ? HOME.bar('savspreadsheets', secs) : { defs: secs, max: 5 };
+    const nb = window.SavOffice?.bottomNav?.({ label: t('home'), current: view === 'f' ? 'f' + arg : view || 'mine', max: b.max,
+      items: [...b.defs.map((d) => ({ value: d.id, icon: d.icon, label: d.label, href: '#/' + d.v })), ...folders.map((f) => ({ value: 'f' + f.id, icon: 'folder', label: f.name, href: '#/f/' + f.id }))] });
+    if (!nb) return;
+    if (bnav) bnav.replaceWith(nb); else root.firstElementChild?.append(nb);
+    bnav = nb;
+  };
+  bottom();
+  const onHome = (e) => { if (e.detail?.app === 'savspreadsheets' && main.isConnected) { bottom(); draw(); } };
+  addEventListener('savoffice-home', onHome);
 
   // previews are asked only for what is seen, a few at a time
   const wanted = new Set();
@@ -127,14 +145,16 @@ export async function home(root, view = '', arg = '') {
 
   function drawSide() {
     const it = (v, n) => { const x = item(v, V[v][1], t(V[v][0])); x.toggleAttribute('current', view === v && !folder); if (n) x.append(h('sav-badge', { slot: 'suffix', appearance: 'soft', variant: 'neutral', pill: true }, String(n))); return x; };
-    const menu = h('sav-menu', { label: t('home'), selectable: true }, it(''), it('starred', docs.filter((d) => d.starred && !d.deleted).length), it('shared', docs.filter((d) => !d.mine).length), it('templates'), it('trash', docs.filter((d) => d.mine && d.deleted).length));
-    menu.addEventListener('sav-select', (e) => go('#/' + e.detail.value));
+    const count = { starred: docs.filter((d) => d.starred && !d.deleted).length, shared: docs.filter((d) => !d.mine).length, trash: docs.filter((d) => d.mine && d.deleted).length };
+    const make = (d) => it(d.v, count[d.v]);
+    const menu = h('sav-menu', { label: t('home'), selectable: true }, HOME ? HOME.menu('savspreadsheets', secs, make, folder ? null : view || 'mine') : secs.map(make));
+    menu.addEventListener('sav-select', (e) => { if (e.detail.value != null) go('#/' + e.detail.value); });
     const tree = h('sav-tree', { label: t('folders'), selectable: true }, folders.map((f) => h('sav-tree-item', { label: f.name, value: f.id, icon: 'folder', 'icon-open': 'folder-open', selected: folder?.id === f.id || null, 'data-folder': f.id })));
     tree.addEventListener('sav-select', (e) => go('#/f/' + e.detail.value));
     put(side, primary(t('new_l'), { icon: 'plus', size: 'lg', block: true, class: 'newbtn', onclick: () => { newDialog(folders, folder?.id, 'blank', mineTpl()); } }), menu,
       h('div.navh', h('sav-label', { appearance: 'plain', case: 'normal', variant: 'neutral' }, t('folders')), S.offline ? null : iconBtn('folder-plus', t('new_folder'), () => newFolder())), folders.length ? tree : h('small.muted.nofold', t('folders_empty')));
     for (const el of tree.querySelectorAll('[data-folder]')) dropOn(el, +el.dataset.folder);
-    dropOn(menu.firstElementChild, null);
+    dropOn(menu.querySelector('sav-menu-item[value=""]'), null);
   }
   async function newFolder() {
     const n = await ask(t('new_folder'), t('folder_name'), '', t('create'));
@@ -150,7 +170,7 @@ export async function home(root, view = '', arg = '') {
     const was = d.folder ?? null;
     if (was === to) return;
     await api('doc.move', { doc: d.id, folder: to });
-    did(t('u_moved', { title: d.title, to: folderName(to) }), async () => { await api('doc.move', { doc: d.id, folder: was }); refresh(); }, { icon: 'folder' });
+    did(t('u_moved', { title: d.title, to: folderName(to) }), async () => { await api('doc.move', { doc: d.id, folder: was }); refresh(); }, { icon: 'folder-input' });
     reload();
   }
   /** A document dragged onto a folder (or onto "My documents") moves there. */
@@ -171,14 +191,14 @@ export async function home(root, view = '', arg = '') {
       [t('home'), [...Object.keys(V).map((v) => [V[v][1], t(V[v][0]), '#/' + v]), ...folders.map((f) => ['folder', f.name, '#/f/' + f.id, null, t('folders')])]],
       [t('recent'), docs.filter((d) => !d.deleted).sort(SORT.opened).slice(0, 80).map((d) => ['sheet', d.title, () => go('#/d/' + d.id), null, d.mine ? '' : d.owner || ''])]);
     let list = term ? docs.filter((d) => !d.deleted && (d.title + ' ' + (d.owner || '')).toLowerCase().includes(term)) : folder ? docs.filter((d) => d.mine && !d.deleted && d.folder === folder.id) : V[view][2]();
-    list = [...list].sort(SORT[sort] || SORT.updated);
+    if (view !== 'recent' || term || folder) list = [...list].sort(SORT[sort] || SORT.updated);
     const title = term ? t('search') : folder ? folder.name : t(V[view][0]);
     const sortMenu = drop(h('sav-button', { appearance: 'ghost', variant: 'neutral', size: 'sm', caret: true }, t('sort_' + sort)), () => ['updated', 'opened', 'name', 'words'].map((k) => [null, t('sort_' + k), () => { sort = k; setPrefs({ sort: k }).catch(() => {}); draw(); }, { check: sort === k }]), { placement: 'bottom-end' });
     const viewBtn = iconBtn(mode === 'grid' ? 'list' : 'layout-grid', t(mode === 'grid' ? 'view_list' : 'view_grid'), () => { mode = mode === 'grid' ? 'list' : 'grid'; setPrefs({ view: mode }).catch(() => {}); draw(); });
     const head = h('div.hhead', h('h1', title), folder ? folderMenu(folder) : null, h('div.spacer'),
       iconBtn(HISTORY_ICON, undoText('history'), () => historyDialog()),
-      view === 'templates' && !term ? null : [sortMenu, viewBtn],
-      view === 'trash' && !term ? (list.length ? btn(t('empty_trash'), { size: 'sm', variant: 'danger', appearance: 'outline', onclick: async () => { if (!(await confirm(t('empty_trash'), t('empty_trash_t', { n: list.length }), t('delete_forever')))) return; try { const r = await api('doc.empty_trash', {}); did(t('u_emptied', { n: r.deleted ?? list.length }), null, { variant: 'neutral', icon: 'trash' }); } catch (e) { fail(e); } reload(); } }) : null)
+      view === 'templates' && !term ? null : [view === 'recent' && !folder ? null : sortMenu, viewBtn],
+      view === 'trash' && !term ? (list.length ? btn(t('empty_trash'), { size: 'sm', variant: 'danger', appearance: 'outline', onclick: async () => { if (!(await confirm(t('empty_trash'), t('empty_trash_t', { n: list.length }), t('delete_forever')))) return; try { const r = await api('doc.empty_trash', {}); did(t('u_emptied', { n: r.deleted ?? list.length }), null, { variant: 'neutral', icon: 'trash-2' }); } catch (e) { fail(e); } reload(); } }) : null)
         : btn(t('open_file'), { size: 'sm', icon: 'file-up', appearance: 'outline', variant: 'neutral', onclick: () => importFile(folder?.id) }));
     const body = [];
     if (S.offline) body.push(h('sav-alert.offbar', { variant: 'warning', heading: t('offline_on') }, t('offline_on_t')));
@@ -189,6 +209,7 @@ export async function home(root, view = '', arg = '') {
       if (view === '' && !term && !folder && list.length) body.push(h('h2', t('recent')));
       if (view === 'trash' && !term) body.push(h('p.muted.small.tnote', t('trash_note')));
       if (list.length) body.push(h(mode === 'grid' ? 'div.grid' : 'div.rows', list.map(card)));
+      else if (view === 'recent' && !term && !folder) body.push(empty('clock', t('empty_opened'), t('empty_opened_t')));
       else body.push(empty(view === 'trash' && !term ? 'trash' : view === 'shared' ? 'users' : 'sheet', t(term ? 'empty_search' : view === 'trash' ? 'trash_is_empty' : view === 'shared' ? 'empty_shared' : 'empty_docs'), term || view === 'trash' || view === 'shared' ? '' : t('empty_docs_text'), view === 'trash' || view === 'shared' || term ? null : primary(t('new_l'), { icon: 'plus', onclick: () => newDialog(folders, folder?.id, 'blank', mineTpl()) })));
     }
     put(main, head, body);
@@ -213,7 +234,7 @@ export async function home(root, view = '', arg = '') {
       did(t('u_folder_off', { name: f.name }), async () => { const r = await api('folder.create', { name: f.name }); for (const id of inside) await api('doc.move', { doc: id, folder: r.id }); go('#/f/' + r.id); }, { variant: 'neutral', icon: 'folder' });
       go('#/');
     };
-    return drop(h('sav-button', { icon: 'ellipsis', label: t('more'), appearance: 'ghost', variant: 'neutral', size: 'sm', square: true }), [['pencil', t('rename'), rename], '-', ['trash', t('delete'), remove, { danger: true }]]);
+    return drop(h('sav-button', { icon: 'ellipsis-vertical', label: t('more'), appearance: 'ghost', variant: 'neutral', size: 'sm', square: true }), [['pencil', t('rename'), rename], '-', ['trash', t('delete'), remove, { danger: true }]]);
   }
   const info = (d) => [d.mine === false ? d.owner : null, d.local ? null : when(d.updated), d.words !== null && d.words !== undefined ? t(d.words === 1 ? 'cells_1' : 'cells_n', { n: d.words.toLocaleString(getLang()) }) : null, d.suspended ? t('suspended') : null, d.away ? t('not_offline') : null].filter(Boolean).join(' · ');
   const stop = (n) => { n.addEventListener('click', (e) => e.stopPropagation()); n.addEventListener('keydown', (e) => e.stopPropagation()); return n; };
@@ -221,9 +242,15 @@ export async function home(root, view = '', arg = '') {
   const star = (d) => {
     if (d.local || d.deleted) return null;
     const b = stop(h('sav-favourite-button.starb', { icon: 'star', appearance: 'ghost', size: 'sm', label: t('starred'), pressed: !!d.starred, class: d.starred ? 'on' : '' }));
-    b.addEventListener('change', async (e) => { const on = !!e.detail?.pressed; d.starred = on; b.classList.toggle('on', on); try { await api('doc.star', { doc: d.id, on }); did(t(on ? 'u_star' : 'u_unstar', { title: d.title }), async () => { await api('doc.star', { doc: d.id, on: !on }); refresh(); }, { icon: 'star' }); } catch (x) { d.starred = !on; fail(x); } setTimeout(draw, 300); });
+    b.addEventListener('change', (e) => { const on = !!e.detail?.pressed; b.classList.toggle('on', on); setStar(d, on, 300); });
     return b;
   };
+  /** Starred or not: from the star of the card, its menu and its right click (as in SavDocuments). */
+  async function setStar(d, on, wait = 0) {
+    d.starred = on;
+    try { await api('doc.star', { doc: d.id, on }); did(t(on ? 'u_star' : 'u_unstar', { title: d.title }), async () => { await api('doc.star', { doc: d.id, on: !on }); refresh(); }, { icon: on ? 'star' : 'star-off' }); } catch (x) { d.starred = !on; fail(x); }
+    setTimeout(draw, wait);
+  }
   const more = (d) => stop(drop(h('sav-button', { icon: 'ellipsis-vertical', label: t('more'), appearance: 'ghost', variant: 'neutral', size: 'sm', square: true }), () => cardMenu(d), { placement: 'bottom-end', label: d.title }));
   const open = async (d) => {
     if (d.deleted) { if (await confirm(t('in_trash'), t('in_trash_t'), t('restore'), false)) { await restore(d).catch(fail); reload(); } return; }
@@ -242,8 +269,8 @@ export async function home(root, view = '', arg = '') {
   }
   function cardMenu(d) {
     const act = (r, b, after) => api(r, { doc: d.id, ...b }).then((x) => { after?.(x); return reload(); }).catch(fail);
-    if (d.local) return [['sheet', t('open'), () => open(d)], S.offline ? null : ['cloud-upload', t('save_account'), () => toAccount(d.id).then(reload)], '-', ['trash', t('delete_forever'), async () => { if (await confirm(d.title, t('delete_sure'), t('delete'))) { await local.remove(d.id); did(t('u_deleted', { title: d.title }), null, { variant: 'neutral', icon: 'trash' }); reload(); } }, { danger: true }]];
-    if (d.deleted) return [['rotate-cw', t('restore'), () => restore(d).then(reload, fail)], ['trash', t('delete_forever'), async () => { if (await confirm(t('delete_forever'), t('delete_sure'), t('delete_forever'))) await act('doc.delete', {}, () => did(t('u_deleted', { title: d.title }), null, { variant: 'neutral', icon: 'trash' })); }, { danger: true }]];
+    if (d.local) return [['folder-open', t('open'), () => open(d)], S.offline ? null : ['cloud-upload', t('save_account'), () => toAccount(d.id).then(reload)], '-', ['trash-2', t('delete_forever'), async () => { if (await confirm(d.title, t('delete_sure'), t('delete'))) { await local.remove(d.id); did(t('u_deleted', { title: d.title }), null, { variant: 'neutral', icon: 'trash-2' }); reload(); } }, { danger: true }]];
+    if (d.deleted) return [['rotate-ccw', t('restore'), () => restore(d).then(reload, fail)], ['trash-2', t('delete_forever'), async () => { if (await confirm(t('delete_forever'), t('delete_sure'), t('delete_forever'))) await act('doc.delete', {}, () => did(t('u_deleted', { title: d.title }), null, { variant: 'neutral', icon: 'trash-2' })); }, { danger: true }]];
     const isT = (prefs().templates || []).includes(d.id), own = d.mine;
     // «Share», or «Manage sharing» once it is shared with somebody (people, anyone with the link)
     const shared = d.shared ?? (d.people || 0) + (d.visibility === 'link' ? 1 : 0);
@@ -254,9 +281,10 @@ export async function home(root, view = '', arg = '') {
       did(t(isT ? 'u_untemplate' : 'as_template_done', { title: d.title }), async () => { await setPrefs({ templates: was }); refresh(); }, { icon: 'layout-template' });
       draw();
     };
-    return [['sheet', t('open'), () => open(d)], own ? ['share-2', shareLabel(shared), () => shareDialog({ pid: d.id, title: d.title, shared, onShare: (n) => { d.shared = n; } })] : null,
+    return [['folder-open', t('open'), () => open(d)], own ? ['user-plus', shareLabel(shared), () => shareDialog({ pid: d.id, title: d.title, shared, onShare: (n) => { d.shared = n; } })] : null,
       can(d.role, 'editor') ? ['pencil', t('rename'), async () => { const n = await ask(t('rename'), t('rename_doc'), d.title); if (n && n !== d.title) await act('doc.rename', { title: n }, () => did(t('u_rename', { from: d.title, name: n }), async () => { await api('doc.rename', { doc: d.id, title: d.title }); refresh(); }, { icon: 'pencil' })); }] : null,
-      ['copy', t('duplicate'), () => act('doc.duplicate', { title: `${t('copy_of')} ${d.title}`.slice(0, 160) }, (r) => did(t('u_copy', { title: r.doc.title }), async () => { await api('doc.trash', { doc: r.doc.id }); refresh(); }, { icon: 'copy' }))], own ? ['folder', t('move_to'), () => moveDialog(d)] : null,
+      ['copy-plus', t('duplicate'), () => act('doc.duplicate', { title: `${t('copy_of')} ${d.title}`.slice(0, 160) }, (r) => did(t('u_copy', { title: r.doc.title }), async () => { await api('doc.trash', { doc: r.doc.id }); refresh(); }, { icon: 'copy-plus' }))], own ? ['folder-input', t('move_to'), () => moveDialog(d)] : null,
+      ['star' + (d.starred ? '-off' : ''), t(d.starred ? 'unstar' : 'star'), () => setStar(d, !d.starred)],
       own ? ['layout-template', t(isT ? 'not_template' : 'as_template'), () => template().catch(fail)] : null,
       ['download', t('download'), () => downloadDialog(d)], ['link', t('copy_link'), () => copyText(`${location.origin}${location.pathname}#/d/${d.id}`, t('link_copied'))], own ? null : ['flag', t('report'), () => reportDialog(d.id)], '-',
       own ? ['trash', t('to_trash'), () => act('doc.trash', {}, () => did(t('u_trashed', { title: d.title }), async () => { await api('doc.restore', { doc: d.id }); refresh(); }, { variant: 'neutral', icon: 'trash' })), { danger: true }]
@@ -265,7 +293,7 @@ export async function home(root, view = '', arg = '') {
   function moveDialog(d) { const s = select(t('folders'), [['', t('no_folder')], ...folders.map((f) => [String(f.id), f.name])], d.folder ? String(d.folder) : '', null, { size: 'md' }); dialog({ title: t('move_to'), width: '26rem', body: s, actions: [{ label: t('cancel') }, { label: t('apply'), primary: true, run: () => moveDoc(d, s.value ? +s.value : null) }] }); }
   draw();
   document.title = (folder ? folder.name : t(V[view][0])) + ' – SavSpreadsheets';
-  return () => { seen.disconnect(); removeEventListener('online', onLine); if (current === reload) current = null; };
+  return () => { seen.disconnect(); removeEventListener('online', onLine); removeEventListener('savoffice-home', onHome); if (current === reload) current = null; };
 }
 
 /** Download from the home, without opening the workbook. */

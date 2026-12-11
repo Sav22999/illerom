@@ -55,9 +55,11 @@ export function iconBtn(name, label, onclick, o = {}) {
 }
 export const item = (value, ic, label, o = {}) => h('sav-menu-item', { value, variant: o.danger ? 'danger' : null, disabled: o.disabled, type: o.check !== undefined ? 'checkbox' : null, checked: !!o.check, style: o.style }, ic ? icon(ic, { slot: 'prefix' }) : null, label, o.kbd ? h('kbd', { slot: 'suffix' }, K(o.kbd)) : null);
 
+/** The items without the empty ones, and without a line at the ends or twice (the items left out by a condition leave theirs). */
+export const tidy = (items) => { const out = []; for (const x of items) if (x && (x !== '-' || (out.length && out.at(-1) !== '-'))) out.push(x); if (out.at(-1) === '-') out.pop(); return out; };
 /** items: [icon, label, run, {kbd, danger, check, disabled, style}] | '-' | {head} | Node | falsy */
 function fillMenu(d, items) {
-  const list = items.filter(Boolean);
+  const list = tidy(items);
   list.forEach((i, n) => d.append(i === '-' ? h('sav-divider') : i instanceof Node ? i : i.head ? h('sav-menu-label', i.head) : item(String(n), i[0], i[1], i[3])));
   d.addEventListener('sav-select', (e) => { const i = list[+e.detail.value]; if (e.detail.checked !== undefined) d.hide(); if (i?.[2]) setTimeout(() => { const r = i[2](); if (r?.catch) r.catch(fail); }, 20); });
   return d;
@@ -67,7 +69,7 @@ export function drop(trigger, items, o = {}) {
   trigger.slot = 'trigger';
   const d = h('sav-dropdown', { placement: o.placement || 'bottom-start', label: o.label || trigger.getAttribute('label') || trigger.textContent, 'sheet-on-mobile': o.sheet !== false }, trigger);
   let list = [];
-  const build = () => { for (const x of [...d.children]) if (x !== trigger) x.remove(); list = (typeof items === 'function' ? items() : items).filter(Boolean); list.forEach((i, n) => d.append(i === '-' ? h('sav-divider') : i instanceof Node ? i : i.head ? h('sav-menu-label', i.head) : item(String(n), i[0], i[1], i[3]))); };
+  const build = () => { for (const x of [...d.children]) if (x !== trigger) x.remove(); list = tidy(typeof items === 'function' ? items() : items); list.forEach((i, n) => d.append(i === '-' ? h('sav-divider') : i instanceof Node ? i : i.head ? h('sav-menu-label', i.head) : item(String(n), i[0], i[1], i[3]))); };
   if (typeof items === 'function') { for (const ev of ['pointerdown', 'keydown']) trigger.addEventListener(ev, () => { if (!d.open) build(); }, true); } else build();
   // a checked item is a choice, not a toggle: sav-dropdown would only flip its own tick and stay open, leaving several ticked.
   // Close it like any other item; the list is rebuilt from the real state the next time it opens.
@@ -87,7 +89,7 @@ export function menuAt(x, y, items, o = {}) {
 
 /** The menu of a right click (or a long press): the one of SavOffice (sav-context-menu of SavComponents), the same in every
  *  app; a menu at the point when it is not there. items as for menuAt. */
-export function ctxAt(x, y, items, o = {}) { if (window.SavOffice?.context?.show?.(x, y, items, o)) return null; return menuAt(x, y, items, o); }
+export function ctxAt(x, y, items, o = {}) { items = tidy(items); if (window.SavOffice?.context?.show?.(x, y, items, o)) return null; return menuAt(x, y, items, o); }
 /** Something to press that shows a picture or a sample: a card. */
 export function tile(label, onclick, o = {}, ...kids) {
   return h('sav-card', { interactive: true, role: 'button', tabindex: 0, 'aria-label': label, title: label, onclick: (e) => onclick(e), onkeydown: (e) => { if ((e.key === 'Enter' || e.key === ' ') && e.target === e.currentTarget) { e.preventDefault(); onclick(e); } }, ...o, class: 'tile ' + (o.class || '') }, ...kids);

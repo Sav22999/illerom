@@ -7,7 +7,7 @@ import { TYPE_KEYS } from './grid.js';
 import { FMTS, fmtName } from './library.js';
 import { getLang, setLang, t } from './i18n.js';
 import { S, API, api, driveUrl } from './store.js';
-import { brand, credit, go, prefs, setPrefs, signOut, userMenu } from './account.js';
+import { brand, credit, go, homeDefs, prefs, setPrefs, signOut, userMenu } from './account.js';
 import { SCANS, reshare } from './share.js';
 
 // the precisions of recognition, from the default to the least strict (FACE_LEVELS in savdrive/lib/photos.php)
@@ -209,10 +209,13 @@ export function settingsScreen(root, want = '') {
     row(t('s_osm'), t('s_osm_t'), sw(t('s_osm'), p.osm === true, (on) => save({ osm: on }))));
 
   const look = () => {
+    const HOME = window.SavOffice?.home;
     const theme = h('sav-theme-choice', { value: p.theme || u.prefs?.theme || 'auto', appearance: 'buttons', size: 'sm', 'aria-label': t('theme') });
     theme.addEventListener('change', (e) => save({ theme: e.detail?.value ?? theme.value }, true));
     return section(t('s_look'), null, row(t('theme'), t('s_theme_t'), theme),
-      row(t('language'), t('s_lang_t'), select(null, [['it', 'Italiano'], ['en', 'English']], getLang(), async (v) => { setLang(v); u.lang = v; await api('auth.profile', { lang: v }).catch(fail); go('#/settings/look'); }, { ...md, 'aria-label': t('language') })));
+      row(t('language'), t('s_lang_t'), select(null, [['it', 'Italiano'], ['en', 'English']], getLang(), async (v) => { setLang(v); u.lang = v; await api('auth.profile', { lang: v }).catch(fail); go('#/settings/look'); }, { ...md, 'aria-label': t('language') })),
+      // the places of the side menu: which are pinned, in which order (the others under «More sections»)
+      HOME ? row(HOME.text('label'), HOME.text('help'), small(HOME.text('customise'), { icon: HOME.icon(), onclick: () => HOME.dialog('savphotos', homeDefs()) })) : null);
   };
 
   const account = () => section(t('s_drive'), u.email,

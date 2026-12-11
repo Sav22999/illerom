@@ -1,6 +1,13 @@
 /** The version of SavPhotos (in the footer) and what changed in each one (the page #/changelog). Newest first. */
-export const VERSION = '1.2.7';
+export const VERSION = '1.2.8';
 export const CHANGES = [
+  {
+    v: '1.2.8', date: '2026-12-11', items: [
+      ['Side menu: the right click (or a long press) on a section opens it, pins it or moves it to «More sections», or opens the window that customises the home; on «More sections» it expands or collapses it', 'Menu laterale: il clic destro (o una pressione prolungata) su una sezione la apre, la fissa o la sposta in «Altre sezioni», oppure apre la finestra che personalizza la home; su «Altre sezioni» la espande o la comprime'],
+      ['Home: choose which sections are pinned in the side menu and in which order (Settings › Sections of the home); the others stay under «More sections»', 'Home: scegli quali sezioni sono fissate nel menu laterale e in che ordine (Impostazioni › Sezioni della home); le altre restano in «Altre sezioni»'],
+      ['The right click (a long press on phones) offers more: Open and Open in a new tab on the cards of albums, people and Vault albums, the photos chosen in a Vault album, the large photo of the Vault, the button New and the empty space of a shared album. The menus of a photo follow the usual order (open, change, move, download, the trash last), and the same action has the same icon everywhere (Open, Show in SavDrive, Move to the trash, Sort…). The icon of a page that could not be loaded is shown again', 'Il clic destro (una pressione prolungata sui telefoni) offre di più: Apri e Apri in una nuova scheda sulle schede di album, persone e album del Vault, le foto scelte in un album del Vault, la foto grande del Vault, il pulsante Nuovo e lo spazio vuoto di un album condiviso. I menu di una foto seguono l’ordine solito (apri, modifica, sposta, scarica, il cestino in fondo) e la stessa azione ha la stessa icona ovunque (Apri, Mostra in SavDrive, Sposta nel cestino, Ordina…). Torna a vedersi l’icona di una pagina che non si è potuta caricare'],
+    ],
+  },
   {
     v: '1.2.7', date: '2026-12-11', items: [
       ['The top bar has the button that searches a command (⌘), next to the SavOffice apps: it opens the same search as ⌘J / Ctrl+J, with a mouse or a finger too. On phones it is in the menu of the long press', 'La barra in alto ha il pulsante che cerca un comando (⌘), accanto alle app di SavOffice: apre la stessa ricerca di ⌘J / Ctrl+J, anche con il mouse o con un dito. Sui telefoni è nel menu della pressione prolungata'],

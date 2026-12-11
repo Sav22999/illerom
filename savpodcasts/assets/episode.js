@@ -8,7 +8,7 @@ import { EPS, S, api, keep, pod } from './store.js';
 import { G } from './guest.js';
 import { commands } from './account.js';
 import { frame } from './shell.js';
-import { cover, day, dur, epMenu, follow } from './eps.js';
+import { cover, day, dur, epContext, epMenu, follow } from './eps.js';
 import { clock, current, isPlaying, play, playAt, position } from './player.js';
 import { notes } from './podcast.js';
 
@@ -49,6 +49,8 @@ export async function episodeScreen(root, id) {
         drop(h('sav-button', { icon: 'ellipsis-vertical', label: t('more'), appearance: 'outline', variant: 'neutral', size: 'lg', square: true }), epMenu(ep, { page: false }), { placement: 'bottom-end', label: ep.title }),
         !p.sub ? btn(t('follow'), { icon: 'plus', appearance: 'ghost', onclick: async (e, b) => { await follow(p, true); p.sub = true; b.remove(); } }) : null,
         ep.link ? btn(t('ep_web'), { icon: 'external-link', appearance: 'ghost', onclick: () => window.open(ep.link, '_blank', 'noopener') }) : null)));
+  // the right click (a long press) on the head: play it, then what its ⋮ does
+  box.soMenu = epContext(ep, { page: false });
   box._upd = () => {
     const e = EPS.get(ep.id) || ep, isCur = current()?.id === e.id, on = isCur && isPlaying(), pos = isCur ? position() : e.pos;
     playB.icon = on ? 'pause' : 'play';

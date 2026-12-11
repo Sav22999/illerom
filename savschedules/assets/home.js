@@ -53,6 +53,10 @@ function thumb(s) {
   return h('div.cthumb', { style: `--c:${c}` }, tear, stat, h('span.ckind', icon(KINDS[s.kind].icon)));
 }
 
+/** The sections of the home, in their own order (v: the address, #/<v>); Recent is not pinned at first (SavOffice.home). */
+export const sections = () => [['all', '', 'all_sch', 'layout-grid'], ['recent', 'recent', 'recent', 'clock'], ['polls', 'polls', 'polls', 'vote'], ['slots', 'slots', 'slot_sheets', 'ticket'], ['assign', 'assign', 'assign_sheets', 'shuffle'], ['starred', 'starred', 'starred', 'star'], ['answered', 'answered', 'answered', 'user-check'], ['trash', 'trash', 'trash', 'trash']]
+  .map(([id, v, k, icon]) => ({ id, v, icon, label: t(k), keep: id === 'all' || null, off: id === 'recent' || null }));
+
 export async function home(root, view = '') {
   let list = [], answered = [], term = '';
   const mode = () => prefs().view || 'grid';
@@ -68,6 +72,7 @@ export async function home(root, view = '') {
 
   const V = {
     '': ['all_sch', 'layout-grid', () => list.filter((s) => !s.deleted)],
+    recent: ['recent', 'clock', () => list.filter((s) => !s.deleted).sort((a, b) => b.updated.localeCompare(a.updated)).slice(0, 50)],
     polls: ['polls', 'vote', () => list.filter((s) => !s.deleted && s.kind === 'poll')],
     slots: ['slot_sheets', 'ticket', () => list.filter((s) => !s.deleted && s.kind === 'slots')],
     assign: ['assign_sheets', 'shuffle', () => list.filter((s) => !s.deleted && s.kind === 'assign')],
@@ -76,17 +81,31 @@ export async function home(root, view = '') {
     trash: ['trash', 'trash', () => list.filter((s) => s.deleted)],
   };
   if (!V[view]) view = '';
-  // phones and tablets: the views (then the folders) in the bar at the bottom of SavOffice, the ones that do not fit under "More"
-  // (an action sheet); the menu on the side is left out
-  const bnav = window.SavOffice?.bottomNav?.({ label: t('home'), current: view,
-    items: [...Object.keys(V).map((v) => ({ value: v, icon: V[v][1], label: t(V[v][0]), href: '#/' + v }))] });
-  if (bnav) root.firstElementChild?.append(bnav);
+  // the sections of the home: which are pinned and in which order is chosen in Settings (SavOffice.home,
+  // ../../assets/savoffice/savoffice.js); the others are under «More sections». Recent is not pinned at first.
+  const HOME = window.SavOffice?.home;
+  const defs = sections();
+  // phones and tablets: the pinned sections in the bar at the bottom of SavOffice, the others under "More" (an action sheet);
+  // the menu on the side is left out
+  let bnav = null;
+  const bottom = () => {
+    const b = HOME ? HOME.bar('savschedules', defs) : { defs, max: 5 };
+    const nb = window.SavOffice?.bottomNav?.({ label: t('home'), current: view || 'all', max: b.max,
+      items: b.defs.map((d) => ({ value: d.id, icon: d.icon, label: d.label, href: '#/' + d.v })) });
+    if (!nb) return;
+    if (bnav) bnav.replaceWith(nb); else root.firstElementChild?.append(nb);
+    bnav = nb;
+  };
+  bottom();
+  const onHome = (e) => { if (e.detail?.app === 'savschedules' && main.isConnected) { bottom(); draw(); } };
+  addEventListener('savoffice-home', onHome);
 
   function drawSide() {
     const count = { starred: V.starred[2]().length, answered: answered.length, trash: V.trash[2]().length };
     const it = (v) => { const x = item(v, V[v][1], t(V[v][0])); x.toggleAttribute('current', view === v); if (count[v]) x.append(h('sav-badge', { slot: 'suffix', appearance: 'soft', variant: 'neutral', pill: true }, String(count[v]))); return x; };
-    const menu = h('sav-menu', { label: t('home'), selectable: true }, it(''), it('polls'), it('slots'), it('assign'), it('starred'), it('answered'), it('trash'));
-    menu.addEventListener('sav-select', (e) => go('#/' + e.detail.value));
+    const make = (d) => it(d.v);
+    const menu = h('sav-menu', { label: t('home'), selectable: true }, HOME ? HOME.menu('savschedules', defs, make, view || 'all') : defs.map(make));
+    menu.addEventListener('sav-select', (e) => { if (e.detail.value != null) go('#/' + e.detail.value); });
     const open = list.filter((s) => !s.deleted && !s.closed).length, fresh = list.reduce((a, s) => a + (s.deleted ? 0 : s.fresh), 0);
     put(side, primary(t('new_l'), { icon: 'plus', size: 'lg', block: true, class: 'newbtn', onclick: () => newDialog() }), menu,
       h('div.sidebox', h('div', h('strong', String(open)), h('small.muted', t('open_now'))), h('div', h('strong', String(fresh)), h('small.muted', t('new_answers')))));
@@ -94,10 +113,10 @@ export async function home(root, view = '') {
 
   function menuOf(s) {
     const url = publicUrl(s.id);
-    if (s.deleted) return [['rotate-cw', t('restore'), async () => { await api('sch.restore', { id: s.id }); reload(); }], ['trash', t('delete_forever'), async () => { if (await confirm(t('delete_forever'), t('delete_forever_t'), t('delete'))) { await api('sch.delete', { id: s.id }); reload(); } }, { danger: true }]];
+    if (s.deleted) return [['rotate-ccw', t('restore'), async () => { await api('sch.restore', { id: s.id }); reload(); }], '-', ['trash-2', t('delete_forever'), async () => { if (await confirm(t('delete_forever'), t('delete_forever_t'), t('delete'))) { await api('sch.delete', { id: s.id }); reload(); } }, { danger: true }]];
     return [['chart-column', t('see_answers'), () => go('#/r/' + s.id)], ['pencil', t('edit'), () => go('#/e/' + s.id)], ['external-link', t('open_as_guest'), () => window.open(url, '_blank', 'noopener')], ['link', t('copy_link'), () => copyText(url, t('link_copied'))], '-',
-      ['copy', t('duplicate'), async () => { const n = await ask(t('duplicate'), t('title_l'), t('copy_of', { t: s.title }), t('create')); if (n) { const r = await api('sch.duplicate', { id: s.id, title: n }); go('#/e/' + r.id); } }],
-      [s.closed ? 'lock-open' : 'lock', t(s.status === 'open' ? 'close_sch' : 'reopen'), async () => { await api('sch.status', { id: s.id, open: s.status !== 'open' }); reload(); }],
+      [s.status === 'open' ? 'lock' : 'lock-open', t(s.status === 'open' ? 'close_sch' : 'reopen'), async () => { await api('sch.status', { id: s.id, open: s.status !== 'open' }); reload(); }, { disabled: s.status === 'suspended' }],
+      ['copy-plus', t('duplicate'), async () => { const n = await ask(t('duplicate'), t('title_l'), t('copy_of', { t: s.title }), t('create')); if (n) { const r = await api('sch.duplicate', { id: s.id, title: n }); go('#/e/' + r.id); } }],
       ['download', t('download_savsch'), async () => { const x = (await api('sch.get', undefined, { id: s.id })).schedule; download(await toSavsch(x), fileName(x.title, 'savsch')); }], '-',
       ['trash', t('to_trash'), async () => { await api('sch.trash', { id: s.id }); toast(t('trashed'), 'neutral'); reload(); }, { danger: true }]];
   }
@@ -118,7 +137,10 @@ export async function home(root, view = '') {
     const star = own && !s.deleted ? h('sav-favourite-button.starb', { icon: 'star', appearance: 'ghost', size: 'sm', label: t('starred'), pressed: !!s.starred, class: s.starred ? 'on' : '', onclick: (e) => e.stopPropagation(), onkeydown: (e) => e.stopPropagation() }) : null;
     star?.addEventListener('change', async (e) => { const on = !!e.detail?.pressed; star.classList.toggle('on', on); try { await api('sch.star', { id: s.id, on }); } catch (x) { fail(x); } setTimeout(reload, 300); });
     const open = () => go(own ? (s.deleted ? '#/trash' : '#/r/' + s.id) : '#/s/' + s.id);
-    return tile(s.title, open, { class: 'card' + (s.deleted ? ' away' : '') }, own ? thumb(s) : h('div.cthumb.guest', { style: `--c:${COLORS[s.color] || COLORS.blue}` }, icon(KINDS[s.kind].icon), h('span', t('you_answered'))), badges(s), h('div.cinfo', h('div', h('b', s.title), h('small', meta)), star, more));
+    const c = tile(s.title, open, { class: 'card' + (s.deleted ? ' away' : '') }, own ? thumb(s) : h('div.cthumb.guest', { style: `--c:${COLORS[s.color] || COLORS.blue}` }, icon(KINDS[s.kind].icon), h('span', t('you_answered'))), badges(s), h('div.cinfo', h('div', h('b', s.title), h('small', meta)), star, more));
+    // one answered by this account has no ⋮: its right click (a long press) opens it or copies its link (SavOffice.context)
+    if (!own) c.soMenu = () => [['folder-open', t('open'), open], ['link', t('copy_link'), () => copyText(publicUrl(s.id), t('link_copied'))]];
+    return c;
   }
 
   function quick() {
@@ -132,12 +154,14 @@ export async function home(root, view = '') {
     let shown = V[view][2]();
     if (term) shown = shown.filter((s) => (s.title + ' ' + (s.place || '') + ' ' + (s.owner || '')).toLowerCase().includes(term));
     const sort = prefs().sort || 'updated';
-    if (view !== 'answered') shown = [...shown].sort((a, b) => (sort === 'title' ? a.title.localeCompare(b.title) : sort === 'date' ? String(a.first || '9').localeCompare(String(b.first || '9')) : b.updated.localeCompare(a.updated)));
+    // Recent keeps its own order (the latest changed first): no sort menu
+    const ordered = view !== 'answered' && (view !== 'recent' || term);
+    if (ordered) shown = [...shown].sort((a, b) => (sort === 'title' ? a.title.localeCompare(b.title) : sort === 'date' ? String(a.first || '9').localeCompare(String(b.first || '9')) : b.updated.localeCompare(a.updated)));
     const sorter = drop(h('sav-button', { caret: true, appearance: 'ghost', variant: 'neutral', size: 'sm' }, t('sort_' + sort)), ['updated', 'date', 'title'].map((k) => ['', t('sort_' + k), () => setPrefs({ sort: k }).then(draw).catch(fail), { check: sort === k }]), { placement: 'bottom-end' });
     const viewBtn = iconBtn(mode() === 'grid' ? 'list' : 'layout-grid', t(mode() === 'grid' ? 'as_list' : 'as_grid'), () => setPrefs({ view: mode() === 'grid' ? 'list' : 'grid' }).then(draw));
-    const head = h('div.hhead', h('h1', term ? t('results_for', { q: term }) : t(V[view][0])), h('div.spacer'), view === 'trash' && shown.length ? btn(t('empty_trash'), { size: 'sm', variant: 'danger', appearance: 'outline', onclick: async () => { if (await confirm(t('empty_trash'), t('delete_forever_t'), t('delete'))) { await api('sch.empty_trash', {}); reload(); } } }) : null, view !== 'answered' ? sorter : null, viewBtn, view === 'trash' ? null : btn(t('open_file'), { size: 'sm', icon: 'file-up', appearance: 'outline', variant: 'neutral', onclick: pickFile }));
+    const head = h('div.hhead', h('h1', term ? t('results_for', { q: term }) : t(V[view][0])), h('div.spacer'), view === 'trash' && shown.length ? btn(t('empty_trash'), { size: 'sm', variant: 'danger', appearance: 'outline', onclick: async () => { if (await confirm(t('empty_trash'), t('delete_forever_t'), t('delete'))) { await api('sch.empty_trash', {}); reload(); } } }) : null, ordered ? sorter : null, viewBtn, view === 'trash' ? null : btn(t('open_file'), { size: 'sm', icon: 'file-up', appearance: 'outline', variant: 'neutral', onclick: pickFile }));
     const grid = h('div.' + (mode() === 'grid' ? 'grid' : 'rows'), shown.map((s) => card(s, view !== 'answered')));
-    const none = view === 'trash' ? empty('trash', t('trash_empty'), t('trash_t')) : view === 'answered' ? empty('user-check', t('answered_empty'), t('answered_t')) : term ? empty('search', t('nothing_found'), '') : empty('calendar-plus', t('none_yet'), t('none_yet_t'), primary(t('new_l'), { icon: 'plus', onclick: () => newDialog() }));
+    const none = view === 'trash' ? empty('trash', t('trash_empty'), t('trash_t')) : view === 'answered' ? empty('user-check', t('answered_empty'), t('answered_t')) : view === 'recent' && !term ? empty('clock', t('no_recent'), t('no_recent_t')) : term ? empty('search', t('nothing_found'), '') : empty('calendar-plus', t('none_yet'), t('none_yet_t'), primary(t('new_l'), { icon: 'plus', onclick: () => newDialog() }));
     // as in SavDocuments and SavPresentations: the title, the box to start a new one, then "Recent"
     // the search of actions (⌘J / Ctrl+J)
     commands([t('new_l'), [['plus', t('new_schedule'), () => newDialog()], ...['poll', 'slots', 'assign'].map((k) => [KINDS[k].icon, t('k_' + k), '#/new/' + k]), ...Object.keys(PRESETS).map((k) => [PRESETS[k].icon, t('p_' + k), '#/new/' + k, null, t('k_' + PRESETS[k].kind)]), ['file-up', t('open_file'), () => pickFile()]]],
@@ -149,5 +173,5 @@ export async function home(root, view = '') {
   document.title = t(V[view][0]) + ' – SavSchedules';
   const onFocus = () => { if (document.visibilityState === 'visible') reload().catch(() => {}); };
   document.addEventListener('visibilitychange', onFocus);
-  return () => document.removeEventListener('visibilitychange', onFocus);
+  return () => { document.removeEventListener('visibilitychange', onFocus); removeEventListener('savoffice-home', onHome); };
 }

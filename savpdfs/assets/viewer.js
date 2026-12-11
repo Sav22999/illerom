@@ -116,7 +116,7 @@ export async function viewerScreen(root, id) {
   const starBtn = favBtn(!!file?.starred, (on) => setStar(on), { label: t('star') });
   const findBtn = iconBtn('search', t('find'), () => (find.hidden ? openFind() : closeFind()), { kbd: 'Mod+F' }); // pressed again, the search closes
   const sideBtn = iconBtn('panel-left', t('side'), () => toggleSide(), {});
-  const editBtn = btn(h('span.lbl', t('edit')), { icon: 'square-pen', size: 'sm', appearance: 'outline', label: t('edit'), class: 'vedb', onclick: () => startEdit() });
+  const editBtn = btn(h('span.lbl', t('edit')), { icon: 'pencil', size: 'sm', appearance: 'outline', label: t('edit'), class: 'vedb', onclick: () => startEdit() });
   const moreBtn = dropBtn('ellipsis-vertical', t('more'), () => moreItems(), { caret: false, placement: 'bottom-end' });
   // the name of the PDF: renamed by writing in it, as the title of the other editors of SavOffice (its file of SavDrive too)
   const nameIn = h('sav-input.dtitle', { value: name.replace(/\.pdf$/i, ''), maxlength: 200, readonly: !file || null, size: 'sm', 'aria-label': t('rename'), spellcheck: 'false', title: name });
@@ -164,10 +164,10 @@ export async function viewerScreen(root, id) {
   // The grouped view of the bars, as in every app of SavOffice (SavOffice.bars.ribbon, the same choice for all of them in
   // this browser): File · Edit · Tools · View · More under the bar of the file; the bar of the edit mode is the Tools tab.
   // While not editing, Tools holds the button that starts it (this line is hidden in the classic view).
-  const idleEdit = () => { put(edbar, h('div.vedidle', btn(t('edit'), { size: 'sm', icon: 'square-pen', appearance: 'outline', variant: 'neutral', onclick: () => startEdit() }), h('small.muted', t('edit_hint_menus')))); edbar.classList.add('idle'); edbar.hidden = false; };
+  const idleEdit = () => { put(edbar, h('div.vedidle', btn(t('edit'), { size: 'sm', icon: 'pencil', appearance: 'outline', variant: 'neutral', onclick: () => startEdit() }), h('small.muted', t('edit_hint_menus')))); edbar.classList.add('idle'); edbar.hidden = false; };
   const RB = window.SavOffice?.bars;
-  const rbFile = () => { const drive = window.SavOffice?.driveItem?.(prefs().autoDrive === false); return [['download', t('download'), () => saveOut()], ['package', t('save_savpdf'), () => saveSavpdf()], ['share-2', t('share'), () => share()], ['printer', t('print'), () => printDoc()], drive ? ['cloud-upload', drive.label, drive.run] : null, V.formInfo?.has ? ['stamp', t('save_flat'), () => downloadFlat()] : null, '-', ['info', t('properties'), () => info()], ['folder-open', t('back'), () => go('#/')]]; };
-  const rbEdit = () => [V.editing ? null : ['square-pen', t('edit'), () => startEdit()], ['search', t('find'), () => openFind()], V.file ? ['star', t(V.file.starred ? 'unstar' : 'star_add'), () => starBtn.button.toggle()] : null, ['bookmark', t(isMarked() ? 'bookmark_remove' : 'bookmark_add'), () => bmBtn.button.toggle()], ['file-text', t('page_text'), () => pageTextDialog()]];
+  const rbFile = () => { const drive = window.SavOffice?.driveItem?.(prefs().autoDrive === false); return [['download', t('download'), () => saveOut()], ['package', t('save_savpdf'), () => saveSavpdf()], ['share-2', t('share'), () => share()], ['printer', t('print'), () => printDoc()], drive ? ['cloud-upload', drive.label, drive.run] : null, V.formInfo?.has ? ['stamp', t('save_flat'), () => downloadFlat()] : null, '-', ['info', t('properties'), () => info()], ['arrow-left', t('back'), () => go('#/')]]; };
+  const rbEdit = () => [V.editing ? null : ['pencil', t('edit'), () => startEdit()], ['search', t('find'), () => openFind()], V.file ? ['star', t(V.file.starred ? 'unstar' : 'star_add'), () => starBtn.button.toggle()] : null, ['bookmark', t(isMarked() ? 'bookmark_remove' : 'bookmark_add'), () => bmBtn.button.toggle()], ['file-text', t('page_text'), () => pageTextDialog()]];
   const rbView = () => { const n = nightNow(), dark = nightOver.dark ?? n.dark, wm = nightOver.warm ?? n.warm; return [['panel-left', t('side'), () => toggleSide()], '-', ...[['ttb', 'arrow-down', 'dir_ttb'], ['btt', 'arrow-up', 'dir_btt'], ['ltr', 'arrow-right', 'dir_ltr'], ['rtl', 'arrow-left', 'dir_rtl']].map(([d, ic, l]) => [V.dir === d ? 'check' : ic, t(l), () => { setDir(d); rb?.refresh(); }]), [V.single ? 'check' : 'file', t('single_page'), () => { setSingle(!V.single); rb?.refresh(); }], '-', ['move-horizontal', t('z_width'), () => zoomTo('width')], ['scan', t('z_page'), () => zoomTo('page')], '-', [dark ? 'check' : 'moon', t('dark_pages'), () => { nightOver.dark = !dark; applyNight(); rb?.refresh(); }], [wm ? 'check' : 'sun-moon', t('night_light'), () => { nightOver.warm = !wm; applyNight(); rb?.refresh(); }], canFull ? ['maximize', t('full_screen'), () => toggleFull()] : null]; };
   // the tools of the home on this PDF (tools.js): what they make is a new PDF; organise, edit and sign open the edit mode
   const curPdf = async () => ({ name: V.name, bytes: await outBytes(), id: V.file?.id, edit: (tool) => editWith(tool) });
@@ -548,8 +548,10 @@ export async function viewerScreen(root, id) {
     put(bmPane, addB, h('div.bmi-list', V.bookmarks.map((b) => {
       const pic = h('span.bmi-pic');
       pageCanvas(V.doc, Math.min(V.n, b.page), 56).then((c) => pic.replaceChildren(c)).catch(() => {});
+      const bmMenu = () => [['pencil', t('rename'), () => renameBookmark(b)], '-', ['trash', t('delete'), () => deleteBookmark(b), { danger: true }]];
       const row = h('div.bmi', h('button.bmi-go', { type: 'button', onclick: () => { goTo(b.page); if (mobile()) toggleSide(false); } }, pic, h('span.bmi-t', h('b', t('page_n', { n: b.page })), b.label ? h('small', b.label) : null)),
-        dropBtn('ellipsis-vertical', t('more'), [['pencil', t('rename'), () => renameBookmark(b)], ['trash', t('delete'), () => deleteBookmark(b), { danger: true }]], { caret: false, placement: 'bottom-end' }));
+        dropBtn('ellipsis-vertical', t('more'), bmMenu, { caret: false, placement: 'bottom-end' }));
+      row.soMenu = bmMenu; // the right click: the same menu
       return row;
     })));
   }
@@ -871,7 +873,7 @@ export async function viewerScreen(root, id) {
       ['chevron-first', t('first_page'), () => goTo(1), { kbd: 'Home' }],
       ['chevron-last', t('last_page'), () => goTo(V.n), { kbd: 'End' }],
       ['list-ordered', t('go_page'), () => goDialog()],
-      mobile() ? ['square-pen', t('edit'), () => startEdit()] : null,
+      mobile() ? ['pencil', t('edit'), () => startEdit()] : null,
       ['file-text', t('page_text'), () => pageTextDialog()],
       '-',
       ['download', t('download'), () => saveOut()],
@@ -1013,6 +1015,16 @@ export async function viewerScreen(root, id) {
     } catch (e) { if (e.code === 'no_editing') { dialog({ title: t('edit'), width: '26rem', body: [h('sav-alert', { variant: 'neutral', appearance: 'soft' }, h('sav-icon', { name: 'sparkles', slot: 'icon' }), t('err_no_editing')), h('p.muted', { style: 'margin-top:.8rem' }, t('no_editing_t'))], actions: [{ label: t('ok'), primary: true }] }); return; } fail(e); }
   }
   viewer.takeFiles = (list) => V.ed?.takeFiles?.(list);
+  // the right click on the pages: what the ⋮ and the menus have for this PDF, in the usual order (with words chosen, the
+  // highlight, comment and note of notes.js and the Copy of SavOffice only); in the edit mode, what edit.js offers
+  scroller.soMenu = (e) => {
+    if (V.editing) return V.ed?.menu?.(e) || [];
+    if (String(getSelection() || '').trim()) return [];
+    const at = e ? pageAt(e.clientX, e.clientY) : null;
+    return [['search', t('find'), () => openFind(), { kbd: 'Mod+F' }], V.file ? ['bookmark', t(isMarked() ? 'bookmark_remove' : 'bookmark_add'), () => bmBtn.button.toggle(), { kbd: 'Mod+D' }] : null,
+      ['file-text', t('page_text'), () => pageTextDialog(at?.n || V.page)], locked ? null : '-', locked ? null : ['pencil', t('edit'), () => startEdit()], '-',
+      ['share-2', t('share'), () => share()], ['download', t('download'), () => saveOut()], ['printer', t('print'), () => printDoc(), { kbd: 'Mod+P' }], '-', ['info', t('properties'), () => info()]];
+  };
   if (!locked) { NT = setupNotes(ctx); notesPane.append(NT.list); } else put(notesPane, empty('lock', t('notes_locked'), ''));
 
   // ------------------------------------------------------------- start
@@ -1051,7 +1063,7 @@ export async function viewerScreen(root, id) {
     tell(linkedDriveId(V.file.key));
     if (!V.file.driveId && prefs().autoDrive !== false) window.SavOffice.keepInDrive?.({ folder: 'SavPdfs' }).then((it) => tell(it?.id)).catch(() => {});
   }
-  commands([t('tl_title'), TOOLS.filter(([id]) => id !== 'images').map(([id, ic, name]) => [ic, t(name), () => runTool(id, curPdf).catch(fail)])], [V.name, [['search', t('find'), () => openFind(), 'Mod+F'], ['bookmark', t('bookmark_page'), () => toggleBookmark(), 'Mod+D'], ['square-pen', t('edit'), () => startEdit()], ['download', t('download'), () => saveOut()], ['share-2', t('share'), () => share()], ['printer', t('print'), () => printDoc(), 'Mod+P'], ['file-text', t('page_text'), () => pageTextDialog()], ['list-ordered', t('go_page'), () => goDialog()], ['moon', t('dark_pages'), () => { nightOver.dark = !(nightOver.dark ?? nightNow().dark); applyNight(); }], ['sun-moon', t('night_light'), () => { nightOver.warm = !(nightOver.warm ?? nightNow().warm); applyNight(); }], canFull ? ['maximize', t('full_screen'), toggleFull, 'F'] : null, ['info', t('properties'), () => info()]]]);
+  commands([t('tl_title'), TOOLS.filter(([id]) => id !== 'images').map(([id, ic, name]) => [ic, t(name), () => runTool(id, curPdf).catch(fail)])], [V.name, [['search', t('find'), () => openFind(), 'Mod+F'], ['bookmark', t('bookmark_page'), () => toggleBookmark(), 'Mod+D'], ['pencil', t('edit'), () => startEdit()], ['download', t('download'), () => saveOut()], ['share-2', t('share'), () => share()], ['printer', t('print'), () => printDoc(), 'Mod+P'], ['file-text', t('page_text'), () => pageTextDialog()], ['list-ordered', t('go_page'), () => goDialog()], ['moon', t('dark_pages'), () => { nightOver.dark = !(nightOver.dark ?? nightNow().dark); applyNight(); }], ['sun-moon', t('night_light'), () => { nightOver.warm = !(nightOver.warm ?? nightNow().warm); applyNight(); }], canFull ? ['maximize', t('full_screen'), toggleFull, 'F'] : null, ['info', t('properties'), () => info()]]]);
   const beforeUnload = (e) => { if (V.dirty) { e.preventDefault(); e.returnValue = ''; } };
   addEventListener('beforeunload', beforeUnload);
   // a guest: the bar that invites to an account; signing in from it brings this PDF along, as it is now (SavOffice.guest).

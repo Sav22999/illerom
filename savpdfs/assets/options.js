@@ -5,6 +5,7 @@ import { S, api } from './store.js';
 import { brand, credit, go, prefs, setPrefs, setUser, signOut, userMenu } from './account.js';
 import { download } from './files.js';
 import { forgetAll } from './offline.js';
+import { sections } from './shell.js';
 
 /** What a reset puts back (the settings of the viewer, of the night and of the PDFs). */
 const DEFAULTS = { defDir: 'ttb', defZoom: 'auto', defSingle: false, defFull: false, barPos: 'top', autoHide: true, dark: 'off', darkFrom: '21:00', darkTo: '07:00', warm: 'off', warmFrom: '21:00', warmTo: '07:00', warmLevel: 30, autoDrive: true };
@@ -78,7 +79,9 @@ export function settingsScreen(root, want = '') {
   const lookApp = () => {
     const theme = h('sav-theme-choice', { value: p.theme || 'auto', appearance: 'buttons', size: 'sm', 'aria-label': t('theme') });
     theme.addEventListener('change', (e) => save({ theme: e.detail?.value ?? theme.value }, true));
-    return section(t('look_app'), null, row(t('theme'), null, theme), row(t('language'), null, select(null, [['it', 'Italiano'], ['en', 'English']], getLang(), async (v) => { setLang(v); u.lang = v; await api('auth.profile', { lang: v }).catch(fail); go('#/settings/look'); }, { ...md, 'aria-label': t('language') })));
+    const HOME = window.SavOffice?.home; // the sections of the home: which are pinned, in which order (the others under «More sections»)
+    return section(t('look_app'), null, row(t('theme'), null, theme), row(t('language'), null, select(null, [['it', 'Italiano'], ['en', 'English']], getLang(), async (v) => { setLang(v); u.lang = v; await api('auth.profile', { lang: v }).catch(fail); go('#/settings/look'); }, { ...md, 'aria-label': t('language') })),
+      HOME ? row(HOME.text('label'), HOME.text('help'), small(HOME.text('customise'), { icon: HOME.icon(), onclick: () => HOME.dialog('savpdfs', sections()) })) : null);
   };
 
   // ---------------------------------------------------------------- data

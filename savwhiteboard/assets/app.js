@@ -1,4 +1,4 @@
-/** SavWhiteboard — the app: start and addresses (#/ home · #/starred · #/trash · #/b/<id> a board · #/settings · #/changelog). */
+/** SavWhiteboard — the app: start and addresses (#/ home · #/recent · #/starred · #/trash · #/b/<id> a board · #/settings · #/changelog). */
 import { btn, empty, errText, fail, h, primary, put } from './ui.js';
 import { registerIcons } from './icons.js';
 import { getLang, setLang, t } from './i18n.js';
@@ -86,7 +86,8 @@ async function route() {
     if (a === 'settings') { scrollTo(0, 0); const { settingsScreen } = await import('./options.js'); return settingsScreen(root, b); }
     if (a === 'b' && b) { const { boardScreen } = await import('./board.js'); const x = await boardScreen(root, b); if (n === turn) leave = x; else x?.(); return; }
     const { homeScreen } = await import('./home.js');
-    homeScreen(root, a === 'trash' || a === 'starred' ? a : '');
+    const x = homeScreen(root, a === 'trash' || a === 'starred' || a === 'recent' ? a : '');
+    if (n === turn) leave = x; else x?.();
   } catch (e) {
     if (n !== turn) return;
     if (!e.code) console.error(e);

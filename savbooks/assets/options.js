@@ -7,6 +7,7 @@ import { DEFAULTS, LOOKS, SIZES } from './settings.js';
 import { pageForm, styleForm } from './panels.js';
 import { fontDialog, fontOptions, withFont } from './fonts.js';
 import { download } from './files.js';
+import { sections } from './home.js';
 
 export function settingsScreen(root, want = '') {
   const u = S.user, p = prefs(), md = { size: 'sm' };
@@ -63,7 +64,9 @@ export function settingsScreen(root, want = '') {
   const look = () => {
     const theme = h('sav-theme-choice', { value: p.theme || 'auto', appearance: 'buttons', size: 'sm', 'aria-label': t('theme') });
     theme.addEventListener('change', (e) => save({ theme: e.detail?.value ?? theme.value }, true));
-    return section(t('look_app'), null, row(t('theme'), null, theme), row(t('language'), null, select(null, [['it', 'Italiano'], ['en', 'English']], getLang(), async (v) => { setLang(v); u.lang = v; await api('auth.profile', { lang: v }).catch(fail); go('#/settings/look'); }, { ...md, 'aria-label': t('language') })));
+    const HOME = window.SavOffice?.home; // the sections of the home: which are pinned, in which order (the others under «More sections»)
+    return section(t('look_app'), null, row(t('theme'), null, theme), row(t('language'), null, select(null, [['it', 'Italiano'], ['en', 'English']], getLang(), async (v) => { setLang(v); u.lang = v; await api('auth.profile', { lang: v }).catch(fail); go('#/settings/look'); }, { ...md, 'aria-label': t('language') })),
+      HOME ? row(HOME.text('label'), HOME.text('help'), small(HOME.text('customise'), { icon: HOME.icon(), onclick: () => HOME.dialog('savbooks', sections()) })) : null);
   };
 
   // ---------------------------------------------------------------- offline: copies of the recent documents in this browser
@@ -82,7 +85,7 @@ export function settingsScreen(root, want = '') {
   };
   const data = () => section(t('your_data'), t('your_data_t'),
     row(t('export_data'), t('export_data_t'), small(t('export_data'), { icon: 'download', onclick: async () => { try { const r = await fetch('api/?r=auth.export', { cache: 'no-store' }); if (!r.ok) throw Object.assign(new Error(), { code: 'server' }); download(await r.blob(), 'savbooks-data.json'); } catch (e) { fail(Object.assign(e, { code: e.code || 'network' })); } } })),
-    row(t('delete_account'), t('delete_account_short'), btn(t('delete_account'), { icon: 'trash', variant: 'danger', appearance: 'soft', size: 'sm', onclick: del })));
+    row(t('delete_account'), t('delete_account_short'), btn(t('delete_account'), { icon: 'trash-2', variant: 'danger', appearance: 'soft', size: 'sm', onclick: del })));
 
   const SECTIONS = [['account', 'user', t('g_account'), account], ['new', 'file-text', t('g_defaults'), newDocs], ['editor', 'pencil', t('g_editor'), editor], ['sharing', 'users', t('sharing'), sharing], ['look', 'palette', t('look_app'), look], ['offline', 'cloud-off', t('offline_title'), offlineSec], ['data', 'shield', t('your_data'), data]];
   const tabs = h('sav-tabs.otabs', { placement: mobile() ? null : 'start', active: SECTIONS.some((s) => s[0] === want) ? want : 'account' }, SECTIONS.map(([k, ic, label, body]) => h('sav-tab', { name: k, label, icon: ic }, body())));

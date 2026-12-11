@@ -128,7 +128,7 @@ export async function dupesPage(root) {
     put(head, h('h1', t('duplicates')), groups.length ? h('small.dcount', t('dupes_count', { groups: t(groups.length === 1 ? 'n_groups_1' : 'n_groups', { n: groups.length }), copies: t(extra === 1 ? 'n_copies_1' : 'n_copies', { n: extra }), size: bytes(free) })) : null, h('span.grow'),
       groups.length ? select(null, RULES.map((r) => [r, t('keep_' + r)]), rule, (v) => { rule = v; keep.clear(); setPrefs({ dupeRule: v }).catch(() => {}); draw(); }, { 'aria-label': t('keep_rule'), class: 'durule' }) : null,
       groups.length ? btn(h('span.lbl', t('merge_all')), { icon: 'merge', label: t('merge_all'), variant: 'primary', appearance: 'solid', size: 'sm', onclick: () => merge(groups) }) : null,
-      groups.length ? dropBtn('more-vertical', t('more'), () => [
+      groups.length ? dropBtn('ellipsis-vertical', t('more'), () => [
         ['square-check', t('choose_all_groups'), () => { groups.forEach((g) => sel.add(gkey(g))); drawHead(); }],
         ['eye-off', t('not_dupes_all'), () => ignoreMany(groups, true)],
       ], { caret: false, placement: 'bottom-end' }) : null);
@@ -142,14 +142,14 @@ export async function dupesPage(root) {
       // in a group of 3 or more: this one is not a copy of the others (it leaves the group, the others stay together)
       const out = g.items.length > 2 ? iconBtn('circle-slash', t('not_a_copy'), () => notCopy(g, x), { class: 'duout', place: 'top', appearance: 'solid', variant: 'neutral' }) : null;
       const w = h('div.dutw', out, h('button.dutile' + (on ? '.keep' : stay ? '.stay' : ''), { type: 'button', 'aria-pressed': String(on), title: t(on ? 'kept' : 'keep_this'), onclick: () => { if (band.swallow) { band.swallow = false; return; } keep.set(g.items[0].id, x.id); draw(); } },
-        im, h('span.dutag', icon(on ? 'check' : stay ? 'eye-off' : 'trash-2'), t(on ? 'kept' : stay ? 'stays_apart' : 'to_trash')),
+        im, h('span.dutag', icon(on ? 'check' : stay ? 'eye-off' : 'trash'), t(on ? 'kept' : stay ? 'stays_apart' : 'to_trash')),
         g.apart && !seen.has(x.id) ? h('span.dunew', t('dupe_new')) : null,
         h('span.dutext', h('b', x.name), h('small', [typeLabel(x), bytes(x.size), x.w ? `${x.w} × ${x.h}` : ''].filter(Boolean).join(' · ')), h('small', [takenLabel(x.t), x.place].filter(Boolean).join(' · ')))));
       // the right click on a photo: keep it, take it out (3 or more), or look at it
       w.soMenu = () => [
         on ? null : ['check', t('keep_this'), () => { keep.set(g.items[0].id, x.id); draw(); }],
         g.items.length > 2 ? ['circle-slash', t('not_a_copy'), () => notCopy(g, x)] : null,
-        ['external-link', t(x.video ? 'open_video_tab' : 'open_photo_tab'), () => window.open(x.fmt === 'raw' ? previewUrl(x.id) : fileUrl(x.id, true), '_blank', 'noopener')],
+        ['app-window', t(x.video ? 'open_video_tab' : 'open_photo_tab'), () => window.open(x.fmt === 'raw' ? previewUrl(x.id) : fileUrl(x.id, true), '_blank', 'noopener')],
         '-', ...groupMenu(g)];
       return w;
     };

@@ -1,7 +1,14 @@
 /** The version of SavMail (in the footer) and what changed in each one (the page #/changelog). Newest first. */
-export const VERSION = '0.10.10';
+export const VERSION = '0.10.11';
 
 export const CHANGES = [
+  {
+    v: '0.10.11', date: '2026-12-11', items: [
+      ['The right click (a long press on phones) on a message has “Open in a new tab” and “Move to…” too, and on the message open it shows what its bar does; in the Trash it says “Delete forever”, as it is, also on the bar of the message', 'Il clic destro (una pressione lunga sui telefoni) su un messaggio ha anche «Apri in una nuova scheda» e «Sposta in…», e sul messaggio aperto mostra quello che fa la sua barra; nel Cestino dice «Elimina per sempre», com’è davvero, anche nella barra del messaggio'],
+      ['The right click on an attachment previews or downloads it; on a folder of the side menu it opens it, here or in a new tab; on an email address of the settings it opens its inbox, edits or removes it; on the list, outside the messages: write, check for new mail, select all', 'Il clic destro su un allegato lo mostra in anteprima o lo scarica; su una cartella del menu laterale la apre, qui o in una nuova scheda; su un indirizzo email delle impostazioni apre la sua posta in arrivo, lo modifica o lo rimuove; sull’elenco, fuori dai messaggi: scrivi, controlla nuova posta, seleziona tutto'],
+      ['The same icon for the same thing in every app of SavOffice: open, move, edit, delete the account; the filter of the list, the arrows of the preview of the attachments and the “Look” tab of the settings had an empty icon, now they show it', 'La stessa icona per la stessa cosa in tutte le app di SavOffice: apri, sposta, modifica, elimina l’account; il filtro dell’elenco, le frecce dell’anteprima degli allegati e la scheda «Aspetto» delle impostazioni avevano un’icona vuota, ora la mostrano'],
+    ],
+  },
   {
     v: '0.10.10', date: '2026-12-11', items: [
       ['The top bar has the button that searches a command (⌘), next to the SavOffice apps: it opens the same search as ⌘J / Ctrl+J, with a mouse or a finger too. On phones it is in the menu of the long press', 'La barra in alto ha il pulsante che cerca un comando (⌘), accanto alle app di SavOffice: apre la stessa ricerca di ⌘J / Ctrl+J, anche con il mouse o con un dito. Sui telefoni è nel menu della pressione prolungata'],

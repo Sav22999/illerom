@@ -10,7 +10,7 @@
  * found again even if the page was read again and moved a little. The text is HTML cleaned by the server (rd_clean):
  * links open apart and say nothing of where the reader comes from.
  */
-import { btn, dialog, dropBtn, empty, errText, fail, favBtn, h, icon, iconBtn, put, segmented, toast } from './ui.js';
+import { btn, dialog, dropBtn, empty, errText, fail, favBtn, h, icon, iconBtn, put, segmented, soItems, toast } from './ui.js';
 import { day, getLang, t } from './i18n.js';
 import { S, api, minutes, setCounts } from './store.js';
 import { commands, go, prefs, setPrefs, userMenu } from './account.js';
@@ -265,19 +265,33 @@ export async function readerScreen(root, kind, id) {
     let color = x.color;
     const dots = h('div.hlcolors', COLORS.map((c) => h('button.hlc.hl-' + c + (c === color ? '.on' : ''), { type: 'button', 'aria-label': c, onclick: (e) => { color = c; dots.querySelectorAll('.hlc').forEach((b) => b.classList.toggle('on', b === e.currentTarget)); } })));
     dialog({ title: t('nav_highlights'), width: '28rem', body: h('div.form', h('blockquote.hlq.hl-' + x.color, x.quote), dots, ta), actions: [
-      { label: t('hl_delete'), icon: 'trash-2', run: async () => { await api('rd.hl.delete', { id: x.id }); hls = hls.filter((y) => y.id !== x.id); paintHls(); paintPanel(); } },
+      { label: t('hl_delete'), icon: 'trash-2', run: () => removeHl(x) },
       { label: t('save'), primary: true, run: async () => { const u = await api('rd.hl.update', { id: x.id, note: ta.value, color }); Object.assign(x, u.highlight); paintHls(); paintPanel(); } },
     ] });
   }
   text.addEventListener('click', (e) => { const m = e.target.closest('mark.hl'); if (m && String(getSelection()).length === 0) { const x = hls.find((y) => String(y.id) === m.dataset.hl); if (x) editHl(x); } });
   text.addEventListener('keydown', (e) => { if (e.key === 'Enter' && e.target.matches('mark.hl')) e.target.click(); });
+  async function removeHl(x) { await api('rd.hl.delete', { id: x.id }); hls = hls.filter((y) => y.id !== x.id); paintHls(); paintPanel(); }
+  /** A highlight's own items: its note (and colour), or away. */
+  const hlItems = (x) => soItems([['message-square-text', t('hl_note'), () => editHl(x)], ['trash-2', t('hl_delete'), () => removeHl(x), { danger: true }]]);
+  // the right click (a long press) in the text: on words selected, highlight them (or with a note); on a highlight, its items
+  text.soMenu = (e) => {
+    if (isItem) return null;
+    const m = e?.target?.closest?.('mark.hl'), x = m && hls.find((y) => String(y.id) === m.dataset.hl);
+    if (x) return hlItems(x);
+    if (!selRange || !String(getSelection()).trim()) return null;
+    const r = selRange.cloneRange(), color = prefs().hlColor || 'yellow';
+    const add = (note) => { selRange = r; return addHl(color, note); }; // the selection may be gone by the time an item is chosen
+    return soItems([['highlighter', t('hl_add'), () => add(false)], ['message-square-text', t('hl_note'), () => add(true)]]);
+  };
 
   // the highlights and notes of the article: a dialog in the middle (a sheet from the bottom on phones), as the details of the other apps
   let drawer = null;
   const panelList = h('div.hpanel');
   function paintPanel() {
-    put(panelList, hls.length ? [...hls].sort((p, q) => (p.at ?? p.start) - (q.at ?? q.start)).map((x) => h('button.hpi.hl-' + x.color + (x.lost ? '.lost' : ''), { type: 'button', onclick: () => { const m = text.querySelector(`mark[data-hl="${x.id}"]`); if (m) { drawer?.hide(); m.scrollIntoView({ behavior: 'smooth', block: 'center' }); m.classList.add('flash'); setTimeout(() => m.classList.remove('flash'), 1600); } else editHl(x); } },
-      h('span.hpq', x.quote), x.note ? h('span.hpn', icon('message-square-text'), x.note) : null, x.lost ? h('small.muted', t('hl_lost')) : null)) : h('p.muted', t('hl_none')));
+    // the right click (a long press) on one: its note, or away
+    put(panelList, hls.length ? [...hls].sort((p, q) => (p.at ?? p.start) - (q.at ?? q.start)).map((x) => Object.assign(h('button.hpi.hl-' + x.color + (x.lost ? '.lost' : ''), { type: 'button', onclick: () => { const m = text.querySelector(`mark[data-hl="${x.id}"]`); if (m) { drawer?.hide(); m.scrollIntoView({ behavior: 'smooth', block: 'center' }); m.classList.add('flash'); setTimeout(() => m.classList.remove('flash'), 1600); } else editHl(x); } },
+      h('span.hpq', x.quote), x.note ? h('span.hpn', icon('message-square-text'), x.note) : null, x.lost ? h('small.muted', t('hl_lost')) : null), { soMenu: () => hlItems(x) })) : h('p.muted', t('hl_none')));
   }
   function openPanel() {
     paintPanel();

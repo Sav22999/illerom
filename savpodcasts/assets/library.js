@@ -41,16 +41,16 @@ export function exportOpml() {
   a.remove();
 }
 
-const TABS = [['podcasts', 'podcast', 'lib_podcasts'], ['progress', 'history', 'lib_progress'], ['starred', 'star', 'lib_starred'], ['history', 'history', 'lib_history']];
+const TABS = [['podcasts', 'podcast', 'lib_podcasts'], ['progress', 'circle-play', 'lib_progress'], ['starred', 'star', 'lib_starred'], ['history', 'history', 'lib_history']];
 
 export function libraryScreen(root, tab = 'podcasts') {
   if (!TABS.some((x) => x[0] === tab)) tab = 'podcasts';
   const panes = {};
   const tabs = h('sav-tabs.ltabs', { active: tab }, TABS.map(([k, ic, label]) => h('sav-tab', { name: k, label: t(label), icon: ic }, (panes[k] = h('div.lpane')))));
   tabs.addEventListener('sav-tab-show', (e) => { history.replaceState(null, '', '#/library/' + e.detail.name); draw(e.detail.name); });
-  frame(root, 'library', head(t('nav_library'), btn(t('import_opml'), { size: 'sm', icon: 'file-up', onclick: () => importOpml().then((n) => n && draw('podcasts')) }), S.subs.length ? btn(t('export_opml'), { size: 'sm', icon: 'file-down', onclick: exportOpml }) : null), tabs);
+  frame(root, 'library', head(t('nav_library'), btn(t('import_opml'), { size: 'sm', icon: 'file-up', onclick: () => importOpml().then((n) => n && draw('podcasts')) }), S.subs.length ? btn(t('export_opml'), { size: 'sm', icon: 'download', onclick: exportOpml }) : null), tabs);
   document.title = t('nav_library') + ' – SavPodcasts';
-  commands([t('nav_library'), [['file-up', t('import_opml'), () => importOpml()], ['file-down', t('export_opml'), exportOpml], ...TABS.map(([k, ic, label]) => [ic, t(label), () => go('#/library/' + k)])]]);
+  commands([t('nav_library'), [['file-up', t('import_opml'), () => importOpml()], ['download', t('export_opml'), exportOpml], ...TABS.map(([k, ic, label]) => [ic, t(label), () => go('#/library/' + k)])]]);
 
   async function draw(k) {
     const pane = panes[k];
@@ -62,6 +62,9 @@ export function libraryScreen(root, tab = 'podcasts') {
         put(grid, list.map((p) => podCard(p)));
       };
       fill();
+      // a podcast followed or not from elsewhere (its right click, the side): the covers follow
+      const onSubs = () => { if (!grid.isConnected) { removeEventListener('pod-subs', onSubs); return; } if (S.subs.length) fill(); else draw('podcasts'); };
+      addEventListener('pod-subs', onSubs);
       put(pane, S.subs.length ? [h('div.ltools', select(null, [['latest', t('sort_latest')], ['title', t('sort_title')], ['added', t('sort_added')]], sort, (v) => { sort = v; setPrefs({ libSort: v }).catch(() => {}); fill(); }, { 'aria-label': t('sort_latest') })), grid]
         : empty('podcast', t('none_following'), t('welcome_t'), btn(t('find_podcasts'), { icon: 'compass', variant: 'primary', appearance: 'solid', href: '#/discover' })));
       return;
@@ -77,7 +80,7 @@ export function libraryScreen(root, tab = 'podcasts') {
         put(more, r.more ? btn(t('load_more'), { block: true, class: 'more', onclick: async () => { r = await api('pod.library', undefined, { tab: k, offset: eps.length }); eps = eps.concat(keep(r.episodes)); fill(); } }) : null);
       };
       fill();
-      const none = { progress: ['history', t('none_progress'), ''], starred: ['star', t('none_starred'), t('none_starred_t')], history: ['history', t('none_history'), ''] }[k];
+      const none = { progress: ['circle-play', t('none_progress'), ''], starred: ['star', t('none_starred'), t('none_starred_t')], history: ['history', t('none_history'), ''] }[k];
       put(pane, eps.length ? [list, more] : empty(...none));
     } catch (e) { fail(e); put(pane, empty('cloud-off', t('err_network'), '')); }
   }

@@ -260,8 +260,8 @@ export function vaultSection() {
   };
   function card(a) {
     const ph = photosOf(a.id), cover = ph.find((x) => canThumb(x));
-    const menu = () => [{ head: a.name }, ['pencil', t('rename'), async () => { if (await renameVaultAlbum(a)) draw(); }], '-', ['trash-2', t('va_delete'), async () => { if (await deleteVaultAlbum(a)) draw(); }, { danger: true }]];
-    const more = drop(h('sav-button', { icon: 'more-vertical', label: t('more'), appearance: 'ghost', variant: 'neutral', square: true, size: 'sm' }), menu, { placement: 'bottom-end', label: a.name });
+    const menu = () => [{ head: a.name }, ['folder-open', t('open'), () => go('#/valbum/' + a.id)], '-', ['pencil', t('rename'), async () => { if (await renameVaultAlbum(a)) draw(); }], '-', ['trash-2', t('va_delete'), async () => { if (await deleteVaultAlbum(a)) draw(); }, { danger: true }]];
+    const more = drop(h('sav-button', { icon: 'ellipsis-vertical', label: t('more'), appearance: 'ghost', variant: 'neutral', square: true, size: 'sm' }), menu, { placement: 'bottom-end', label: a.name });
     more.addEventListener('click', (e) => e.stopPropagation());
     const stage = h('div.dthumb.albstage.vastage', cover ? tile(cover, () => go('#/valbum/' + a.id)) : h('span.noimg', icon('lock')), h('span.valockchip', icon('lock')));
     return h('div.dcard.albc.vacard', { role: 'listitem', tabindex: '0', 'aria-label': a.name, onclick: (e) => { if (!e.target.closest('sav-dropdown')) go('#/valbum/' + a.id); }, onkeydown: (e) => { if (e.key === 'Enter' && e.target === e.currentTarget) go('#/valbum/' + a.id); }, oncontextmenu: (e) => { e.preventDefault(); ctxAt(e.clientX, e.clientY, menu(), { label: a.name }); } },
@@ -309,7 +309,16 @@ export async function vaultAlbumPage(rootEl, id) {
       pick.addEventListener('change', () => { if (pick.checked) sel.add(x.id); else sel.delete(x.id); draw(); });
       const c = tile(x, (y, e) => { if (sel.size || e.metaKey || e.ctrlKey) { if (sel.has(y.id)) sel.delete(y.id); else sel.add(y.id); draw(); return; } view(list, i, () => draw()); }, pick);
       c.classList.toggle('on', sel.has(x.id));
-      c.addEventListener('contextmenu', (e) => { e.preventDefault(); ctxAt(e.clientX, e.clientY, [{ head: x.name }, ['maximize-2', t('open'), () => view(list, i, () => draw())], ['download', t('download'), () => download(x)], ['image-up', t('va_out'), () => moveOut([x], () => draw())], '-', ['trash-2', t('delete_forever'), async () => { if (await deletePhotos([x])) draw(); }, { danger: true }]], { label: x.name }); });
+      c.addEventListener('contextmenu', (e) => {
+        e.preventDefault();
+        // on one of many chosen: what the bar of the selection does, for all of them
+        if (sel.has(x.id) && sel.size > 1) {
+          const chosen = list.filter((y) => sel.has(y.id));
+          return ctxAt(e.clientX, e.clientY, [{ head: t('n_selected', { n: chosen.length }) }, ['image-up', t('va_out'), () => moveOut(chosen, () => { sel.clear(); draw(); })], '-',
+            ['trash-2', t('delete_forever'), async () => { if (await deletePhotos(chosen)) { sel.clear(); draw(); } }, { danger: true }], '-', ['x', t('clear_sel'), () => { sel.clear(); draw(); }]], { label: t('n_selected', { n: chosen.length }) });
+        }
+        ctxAt(e.clientX, e.clientY, [{ head: x.name }, ['folder-open', t('open'), () => view(list, i, () => draw())], '-', ['image-up', t('va_out'), () => moveOut([x], () => draw())], ['download', t('download'), () => download(x)], '-', ['trash-2', t('delete_forever'), async () => { if (await deletePhotos([x])) draw(); }, { danger: true }]], { label: x.name });
+      });
       return c;
     })));
   };
@@ -324,6 +333,15 @@ function view(list, i, changed) {
   let url = '', cur = i, token = 0;
   const stage = h('div.vavstage'), info = h('div.vavinfo');
   const d = dialog({ title: '', width: '96vw', cls: 'vaview', body: [stage, info], onclose: () => { if (url) URL.revokeObjectURL(url); removeEventListener('keydown', keys); changed?.(); } });
+  // the right click on the photo: what its bar does, and the one before and after
+  d.addEventListener('contextmenu', (e) => {
+    if (!stage.contains(e.target) && !info.contains(e.target)) return;
+    e.preventDefault();
+    const x = list[cur];
+    ctxAt(e.clientX, e.clientY, [cur > 0 ? ['chevron-left', t('previous'), () => step(-1)] : null, cur < list.length - 1 ? ['chevron-right', t('next'), () => step(1)] : null, cur > 0 || cur < list.length - 1 ? '-' : null,
+      ['image-up', t('va_out'), () => moveOut([x], (done) => { if (done.length) d.hide(); })], ['download', t('download'), () => download(x)], '-',
+      ['trash-2', t('delete_forever'), async () => { if (await deletePhotos([x])) d.hide(); }, { danger: true }]], { label: x.name });
+  });
   const keys = (e) => { if (e.key === 'ArrowRight') step(1); else if (e.key === 'ArrowLeft') step(-1); };
   addEventListener('keydown', keys);
   const step = (k) => { const n = cur + k; if (n >= 0 && n < list.length) { cur = n; show(); } };

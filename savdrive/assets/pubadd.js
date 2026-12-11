@@ -77,24 +77,31 @@ async function run(tok, sub, list, by, done) {
   put(d.querySelector('sav-button[slot=footer]'), t('done'));
 }
 
+/** Add files: the files of the device, chosen in the window of the system. */
+function pickFiles(tok, sub, done) {
+  const i = h('input', { type: 'file', multiple: true, style: 'display:none' });
+  i.addEventListener('change', () => { const fs = [...i.files]; i.remove(); if (fs.length) sendToFolder(tok, sub, fs, done); });
+  document.body.append(i);
+  i.click();
+}
+/** New folder: its name, and the name to show to the owner. */
+function folderDialog(tok, sub, done) {
+  const fname = h('sav-input', { label: t('name'), required: true, maxlength: 255, autofocus: true }), by = nameField();
+  dialog({
+    title: t('new_folder'), width: '28rem', body: h('div.form', fname, h('div', by, h('small.muted', t('pub_add_name_t')))),
+    actions: [{ label: t('cancel') }, { label: t('create'), primary: true, icon: 'folder-plus', run: async () => {
+      const n = String(fname.value || '').trim();
+      if (!n) { fname.focus(); return false; }
+      try { const r = await call('pub.folder.create', {}, { t: tok, in: sub, name: n, by: keepName(by) }); toast(t('pub_folder_made', { name: r.item.name }), 'success'); done?.(1); } catch (e) { toast(why(e), 'danger'); return false; }
+    } }],
+  });
+}
+
 /** The buttons of the page of the link: Add files (of the device) and New folder. */
 export function addButtons(tok, sub, done) {
-  const files = btn(h('span.lbl', t('pub_add')), { icon: 'upload', size: 'sm', variant: 'primary', appearance: 'solid', label: t('pub_add'), onclick: () => {
-    const i = h('input', { type: 'file', multiple: true, style: 'display:none' });
-    i.addEventListener('change', () => { const fs = [...i.files]; i.remove(); if (fs.length) sendToFolder(tok, sub, fs, done); });
-    document.body.append(i);
-    i.click();
-  } });
-  const folder = btn(h('span.lbl', t('new_folder')), { icon: 'folder-plus', size: 'sm', appearance: 'outline', variant: 'neutral', label: t('new_folder'), onclick: () => {
-    const fname = h('sav-input', { label: t('name'), required: true, maxlength: 255, autofocus: true }), by = nameField();
-    dialog({
-      title: t('new_folder'), width: '28rem', body: h('div.form', fname, h('div', by, h('small.muted', t('pub_add_name_t')))),
-      actions: [{ label: t('cancel') }, { label: t('create'), primary: true, icon: 'folder-plus', run: async () => {
-        const n = String(fname.value || '').trim();
-        if (!n) { fname.focus(); return false; }
-        try { const r = await call('pub.folder.create', {}, { t: tok, in: sub, name: n, by: keepName(by) }); toast(t('pub_folder_made', { name: r.item.name }), 'success'); done?.(1); } catch (e) { toast(why(e), 'danger'); return false; }
-      } }],
-    });
-  } });
+  const files = btn(h('span.lbl', t('pub_add')), { icon: 'upload', size: 'sm', variant: 'primary', appearance: 'solid', label: t('pub_add'), onclick: () => pickFiles(tok, sub, done) });
+  const folder = btn(h('span.lbl', t('new_folder')), { icon: 'folder-plus', size: 'sm', appearance: 'outline', variant: 'neutral', label: t('new_folder'), onclick: () => folderDialog(tok, sub, done) });
   return [folder, files];
 }
+/** The same, as items of the menu of the right button on the page: [icon, label, run]. */
+export const addMenu = (tok, sub, done) => [['folder-plus', t('new_folder'), () => folderDialog(tok, sub, done)], ['upload', t('pub_add'), () => pickFiles(tok, sub, done)]];

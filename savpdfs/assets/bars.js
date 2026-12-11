@@ -13,7 +13,7 @@ import { prefs, setPrefs } from './account.js';
 const B = () => window.SavOffice?.bars || null;
 
 export const VIEW_ITEMS = () => [['side', 'panel-left', t('side')], ['prev', 'chevron-up', t('prev_page')], ['page', 'list-ordered', t('page')], ['next', 'chevron-down', t('next_page')],
-  ['zoomout', 'zoom-out', t('zoom_out')], ['zoom', 'scan', t('zoom')], ['zoomin', 'zoom-in', t('zoom_in')], ['find', 'search', t('find')], ['star', 'star', t('star')], ['bookmark', 'bookmark', t('bookmark_page')], ['edit', 'square-pen', t('edit')]];
+  ['zoomout', 'zoom-out', t('zoom_out')], ['zoom', 'scan', t('zoom')], ['zoomin', 'zoom-in', t('zoom_in')], ['find', 'search', t('find')], ['star', 'star', t('star')], ['bookmark', 'bookmark', t('bookmark_page')], ['edit', 'pencil', t('edit')]];
 export const VIEW_DEF = ['side', 'prev', 'page', 'next', '|', 'zoomout', 'zoom', 'zoomin', '~', 'find', 'star', 'bookmark', 'edit'];
 
 export const EDIT_ITEMS = () => [['undo', 'undo-2', t('undo')], ['redo', 'redo-2', t('redo')], ['pages', 'layers', t('pages')], ['rotl', 'rotate-ccw', t('rotate_left'), { more: true }], ['rotr', 'rotate-cw', t('rotate_right'), { more: true }], ['dup', 'copy-plus', t('duplicate'), { more: true }], ['del', 'trash', t('delete_pages')],

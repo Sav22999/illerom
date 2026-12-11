@@ -9,7 +9,7 @@
  * Every row knows its mailbox and folder (a, f), so the actions work the same in both kinds of view.
  * On phones one pane at a time: the list, or the message; the folders in a drawer.
  */
-import { btn, confirm, dialog, drop, dropBtn, empty, errText, fail, face, h, icon, iconBtn, mobile, put, toast } from './ui.js';
+import { btn, confirm, dialog, drop, dropBtn, empty, errText, fail, face, h, icon, iconBtn, menuAt, mobile, put, toast } from './ui.js';
 import { getLang, t } from './i18n.js';
 import { S, api, takeState } from './store.js';
 import { commands, go, prefs, setPrefs } from './account.js';
@@ -34,6 +34,11 @@ function fmtDate(iso) {
 const longDate = (iso) => iso ? new Date(iso).toLocaleString(getLang(), { dateStyle: 'medium', timeStyle: 'short' }) : '';
 const size = (n) => n < 1024 ? n + ' B' : n < 1048576 ? Math.round(n / 1024) + ' KB' : (n / 1048576).toFixed(1).replace('.0', '') + ' MB';
 const who = (p) => p?.name || p?.email || t('nobody');
+/** The role of the folder a message is in ('inbox', 'drafts', 'trash'…), or '' for a folder of one's own. */
+const roleOf = (m) => S.folders[m.a]?.list?.find((f) => f.raw === m.f)?.role || '';
+const isDraft = (m) => m.draft || roleOf(m) === 'drafts';
+/** Where a menu opened from another menu appears: at the pointer, or under the thing it is about. */
+const at = (e, el) => (e?.clientX ? { x: e.clientX, y: e.clientY } : (({ left, bottom }) => ({ x: left + 16, y: bottom }))(el.getBoundingClientRect()));
 
 // ------------------------------------------------------------------ loading
 
@@ -173,6 +178,9 @@ function build(root) {
   const fab = h('sav-button.mfab', { variant: 'primary', appearance: 'solid', icon: 'square-pen', label: t('compose'), onclick: () => openCompose({ mode: 'new' }) });
   const frame = shell(root, { fixed: true, current: current(), search, compose: () => openCompose({ mode: 'new' }) });
   const listPane = h('section.mlist', head, list);
+  // the right click on the list outside a message: what the list itself can do
+  listPane.soMenu = () => [['square-pen', t('compose'), () => openCompose({ mode: 'new' })], ['refresh-cw', t('refresh'), () => refresh(true).catch(fail)], '-',
+    ['square-check', t('select_all'), () => { M.rows.forEach((m) => M.sel.add(key(m))); drawList(); }, { disabled: !M.rows.length }]];
   const r = h('div.mail', { 'data-pane': 'list' }, listPane, read, fab);
   put(frame.main, r);
   els = { root: r, frame, list, head, read, search, listPane };
@@ -274,16 +282,7 @@ function row(m) {
       h('div.rl2', h('span.rsubj', m.subject || t('no_subject')), m.answered ? icon('reply', { class: 'rans', label: t('answered') }) : null)),
     star);
   // what can be done with this message (with the ones chosen, when it is one of them): its right click and ⌘J (SavOffice.context)
-  el.soMenu = () => {
-    const list = M.sel.has(k) && M.sel.size > 1 ? picked() : [m], one = list.length === 1;
-    return [
-      one ? ['mail-open', t('open'), () => (m.draft || S.folders[m.a]?.list?.find((f) => f.raw === m.f)?.role === 'drafts' ? openDraft(m) : openMessage(m))] : { head: t('n_selected', { n: list.length }) },
-      one && !m.draft ? ['reply', t('reply'), () => openCompose({ mode: 'reply', msg: m })] : null, one && !m.draft ? ['reply-all', t('reply_all'), () => openCompose({ mode: 'all', msg: m })] : null, one && !m.draft ? ['forward', t('forward'), () => openCompose({ mode: 'forward', msg: m })] : null, '-',
-      list.every((x) => x.seen) ? ['mail', t('mark_unread'), () => act('seen', list, { on: false }).catch(fail)] : ['mail-open', t('mark_read'), () => act('seen', list, { on: true }).catch(fail)],
-      list.every((x) => x.flagged) ? ['star-off', t('unstar'), () => act('flagged', list, { on: false }).catch(fail)] : ['star', t('star'), () => act('flagged', list, { on: true }).catch(fail)], '-',
-      ['archive', t('archive'), () => act('move', list, { to: 'archive' }).catch(fail)], ['octagon-alert', t('spam'), () => act('move', list, { to: 'junk' }).catch(fail)], ['trash', t('delete'), () => act('delete', list).catch(fail), { danger: true }],
-    ].filter(Boolean);
-  };
+  el.soMenu = (e) => msgItems(M.sel.has(k) && M.sel.size > 1 ? picked() : [m], at(e, el), { open: true });
   el.addEventListener('click', (e) => {
     if (e.shiftKey || e.metaKey || e.ctrlKey) { M.sel.has(k) ? M.sel.delete(k) : M.sel.add(k); markSel(); return; }
     if (m.draft || (S.folders[m.a]?.list?.find((f) => f.raw === m.f)?.role === 'drafts')) { openDraft(m); return; }
@@ -293,6 +292,26 @@ function row(m) {
   return el;
 }
 
+/**
+ * What can be done with some messages, in the same order wherever it is asked: the right click of a row of the list (with
+ * open: also opening it) and of the message open (reader: as its bar, «Mark as unread» closes it). pos: where «Move to…»
+ * opens its folders. Delete in the Trash deletes forever (the server does so), and says it.
+ */
+function msgItems(list, pos, o = {}) {
+  const one = list.length === 1, m = list[0], draft = one && isDraft(m), all = (r) => list.every((x) => roleOf(x) === r);
+  const starBtn = () => o.reader && els?.read.querySelector('sav-tooltip:has([icon="star"])')?.on?.(!!M.open?.flagged);
+  return [
+    o.open && one ? ['folder-open', t('open'), () => (draft ? openDraft(m) : openMessage(m))] : null,
+    o.open && one && !draft ? ['app-window', t('new_tab'), () => window.open(`${location.pathname}${location.search}#/m/${enc(m.a)}/${enc(m.f)}/${m.uid}`, '_blank', 'noopener')] : null,
+    one ? '-' : { head: t('n_selected', { n: list.length }) },
+    one && !draft ? ['reply', t('reply'), () => openCompose({ mode: 'reply', msg: m })] : null, one && !draft ? ['reply-all', t('reply_all'), () => openCompose({ mode: 'all', msg: m })] : null, one && !draft ? ['forward', t('forward'), () => openCompose({ mode: 'forward', msg: m })] : null, one && !draft ? '-' : null,
+    list.every((x) => x.seen) ? ['mail', t('mark_unread'), () => act('seen', list, { on: false }).then(() => { if (o.reader) closeMessage(); }).catch(fail)] : ['mail-open', t('mark_read'), () => act('seen', list, { on: true }).catch(fail)],
+    list.every((x) => x.flagged) ? ['star-off', t('unstar'), () => act('flagged', list, { on: false }).then(starBtn).catch(fail)] : ['star', t('star'), () => act('flagged', list, { on: true }).then(starBtn).catch(fail)], '-',
+    ['folder-input', t('move_to') + '…', () => menuAt(pos.x, pos.y, moveItems(list), { label: t('move_to') }), { disabled: new Set(list.map((x) => x.a)).size !== 1 }],
+    ['archive', t('archive'), () => act('move', list, { to: 'archive' }).catch(fail), { disabled: all('archive') }], ['octagon-alert', t('spam'), () => act('move', list, { to: 'junk' }).catch(fail), { disabled: all('junk') }], '-',
+    all('trash') ? ['trash-2', t('delete_forever'), () => act('delete', list).catch(fail), { danger: true }] : ['trash', t('delete'), () => act('delete', list).catch(fail), { danger: true }],
+  ].filter(Boolean);
+}
 
 const FILTERS = { unread: 'f_unread', read: 'f_read', flagged: 'f_flagged', att: 'f_att' };
 function filterName() {
@@ -373,13 +392,14 @@ function poll() { if (document.visibilityState === 'visible' && navigator.onLine
 // ------------------------------------------------------------------ moving
 
 function moveMenu(list) {
-  return dropBtn('folder', t('move_to'), () => {
-    const sel = list();
-    const ids = [...new Set(sel.map((m) => m.a))];
-    if (ids.length !== 1) return [{ head: t('move_one_mailbox') }];
-    const F = S.folders[ids[0]]?.list || [];
-    return [{ head: t('move_to') }, ...F.filter((f) => !sel.every((m) => m.f === f.raw)).map((f) => [ROLES.find((r) => r[0] === f.role)?.[1] || 'folder', f.role ? t('role_' + f.role) : f.name, () => act('move', sel, { to: f.raw })])];
-  }, { caret: false });
+  return dropBtn('folder-input', t('move_to'), () => moveItems(list()), { caret: false });
+}
+/** The folders where some messages can go (all of one mailbox: a message moves only inside its own). */
+function moveItems(sel) {
+  const ids = [...new Set(sel.map((m) => m.a))];
+  if (ids.length !== 1) return [{ head: t('move_one_mailbox') }];
+  const F = S.folders[ids[0]]?.list || [];
+  return [{ head: t('move_to') }, ...F.filter((f) => !sel.every((m) => m.f === f.raw)).map((f) => [ROLES.find((r) => r[0] === f.role)?.[1] || 'folder', f.role ? t('role_' + f.role) : f.name, () => act('move', sel, { to: f.raw }).catch(fail)])];
 }
 
 // ------------------------------------------------------------------ the message
@@ -470,7 +490,7 @@ function reader(m) {
     h('span.tsep'),
     iconBtn('archive', t('archive'), () => act('move', [m], { to: 'archive' }), { kbd: 'Alt+Shift+E' }),
     iconBtn('octagon-alert', t('spam'), () => act('move', [m], { to: 'junk' })),
-    iconBtn('trash', t('delete'), () => act('delete', [m]), { kbd: '#' }),
+    roleOf(m) === 'trash' ? iconBtn('trash-2', t('delete_forever'), () => act('delete', [m]), { kbd: '#' }) : iconBtn('trash', t('delete'), () => act('delete', [m]), { kbd: '#' }),
     h('span.tsep'),
     iconBtn('mail', t('mark_unread'), async () => { await act('seen', [m], { on: false }); closeMessage(); }, { kbd: 'Alt+Shift+U' }),
     iconBtn('star', t(m.flagged ? 'unstar' : 'star'), (b) => { act('flagged', [m], { on: !m.flagged }).then(() => b.on(m.flagged)).catch(fail); }),
@@ -478,10 +498,12 @@ function reader(m) {
   tool.querySelector('sav-tooltip:has([icon="star"])')?.on?.(m.flagged);
   // each attachment: a press shows it (previewAtt), the arrow on its side downloads it at once
   const atts = m.atts?.length ? h('div.ratts', h('div.small.muted', icon('paperclip'), ' ', t(m.atts.length === 1 ? 'attachments_1' : 'attachments_n', { n: m.atts.length })), h('div.attl', m.atts.map((x, i) =>
-    h('div.att', { title: x.name },
+    Object.assign(h('div.att', { title: x.name },
       h('button.attp', { type: 'button', onclick: () => previewAtt(m, i) }, icon(attKind(x).ic), h('span.attn', x.name), h('small', size(x.size))),
-      h('a.attd', { href: attUrl(m, x), download: x.name, title: t('download'), 'aria-label': `${t('download')} ${x.name}` }, icon('download')))))) : null;
-  return h('article.reader',
+      h('a.attd', { href: attUrl(m, x), download: x.name, title: t('download'), 'aria-label': `${t('download')} ${x.name}` }, icon('download'))),
+    // its right click: the same two things as its press and its arrow
+    { soMenu: () => [['eye', t('preview'), () => previewAtt(m, i)], ['download', t('download'), () => { const l = h('a', { href: attUrl(m, x), download: x.name }); document.body.append(l); l.click(); l.remove(); }]] })))) : null;
+  const art = h('article.reader',
     tool,
     h('div.rscroll',
       h('h1.rtitle', m.subject || t('no_subject')),
@@ -492,6 +514,9 @@ function reader(m) {
       held, h('div.rpaper', frame), atts,
       m.unsubscribe && /^https:/.test(m.unsubscribe) ? h('p.small.muted.unsub', icon('bell-off'), ' ', h('a', { href: m.unsubscribe, target: '_blank', rel: 'noopener noreferrer' }, t('unsubscribe'))) : null,
       h('div.rquick', btn(t('reply'), { icon: 'reply', onclick: () => openCompose({ mode: 'reply', msg: m }) }), btn(t('forward'), { icon: 'forward', appearance: 'ghost', onclick: () => openCompose({ mode: 'forward', msg: m }) }))));
+  // the right click on the message open (its text is in a frame of its own: there the browser's menu): what its bar does
+  art.soMenu = (e) => msgItems([m], at(e, art), { reader: true });
+  return art;
 }
 
 
