@@ -26,7 +26,7 @@ export function settingsScreen(root, want = '') {
     dialog({ title: t(u.hasPassword ? 'change_pw' : 'set_pw'), width: '26rem', body: h('div.form', u.hasPassword ? cur : null, pw), actions: [{ label: t('cancel') }, { label: t('save'), primary: true, run: async () => { const r = await api('auth.password', { current: cur.value, password: pw.value }); setUser(r.user); u.hasPassword = true; saved(); } }] });
   };
   const account = () => section(t('g_account'), u.email,
-    h('sav-alert', { variant: 'neutral', appearance: 'soft', class: 'shared' }, h('sav-icon', { name: 'vote', slot: 'icon' }), t('shared_account')),
+    h('sav-alert', { variant: 'neutral', appearance: 'soft', class: 'shared' }, h('sav-icon', { name: 'grip', slot: 'icon' }), t('shared_account')),
     row(t('your_name'), t('name_t'), name),
     row(t('password'), t(u.hasPassword ? 'password_t' : 'password_none_t'), small(t(u.hasPassword ? 'change_pw' : 'set_pw'), { onclick: password })),
     window.Identity ? row(t('sign_in_ways'), t('sign_in_ways_t'), small(window.Identity.text('methods'), { icon: 'shield', onclick: () => window.Identity.methods() })) : null,
@@ -112,11 +112,11 @@ export function settingsScreen(root, want = '') {
     return box;
   };
 
-  const SECTIONS = [['account', 'user', t('g_account'), account], ['calendar', 'calendar-days', t('g_calendar'), calendar], ['office', 'grip', t('with_office'), office], ['devices', 'smartphone', t('g_devices'), devices], ['look', 'palette', t('look_app'), look], ['data', 'shield', t('your_data'), data]];
+  const SECTIONS = [['account', 'user', t('g_account'), account], ['calendar', 'calendar-days', t('g_calendar'), calendar], ['office', 'grip', t('with_office'), office], ['devices', 'monitor-smartphone', t('g_devices'), devices], ['look', 'palette', t('look_app'), look], ['data', 'database', t('your_data'), data]];
   const tabs = h('sav-tabs.otabs', { placement: mobile() ? null : 'start', active: SECTIONS.some((s) => s[0] === want) ? want : 'account' }, SECTIONS.map(([k, ic, label, body]) => h('sav-tab', { name: k, label, icon: ic }, body())));
   tabs.addEventListener('sav-tab-show', (e) => history.replaceState(null, '', '#/settings/' + e.detail.name));
 
   put(root, h('div.home.setp', h('header.htop', brand(), h('div.spacer'), userMenu()),
-    h('main.smain', h('div.shd', btn(t('back_calendar'), { icon: 'arrow-left', appearance: 'ghost', onclick: () => go('#/') }), h('h1', t('settings'))), h('p.muted', t('settings_t')), tabs), credit()));
+    h('main.smain', h('div.shd', btn(t('back_list'), { icon: 'arrow-left', appearance: 'ghost', onclick: () => go('#/') }), h('h1', t('settings'))), h('p.muted', t('settings_t')), tabs), credit()));
   document.title = t('settings') + ' – SavCalendar';
 }

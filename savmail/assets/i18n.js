@@ -25,7 +25,7 @@ const T = {
   delete_account_short: ['It goes in every app of SavOffice, with everything in it.', 'Sparisce in tutte le app di SavOffice, con tutto quello che contiene.'],
   delete_forever: ['Delete forever', 'Elimina per sempre'], changelog: ['What’s new', 'Novità'], current_v: ['current version', 'versione attuale'],
   name_t: ['Shown on your account, in every app of SavOffice that uses it.', 'Compare sul tuo account, in ogni app di SavOffice che lo usa.'],
-  shared_account: ['This is your SavSchedules, SavCalendar and SavNotes account too: name, password and ways to sign in are the same in all the apps.', 'Questo è anche il tuo account SavSchedules, SavCalendar e SavNotes: nome, password e modi di accesso sono gli stessi in tutte le app.'],
+  shared_account: ['This is your SavOffice account: name, password and ways to sign in are the same in every SavOffice app.', 'Questo è il tuo account di SavOffice: nome, password e modi per entrare sono gli stessi in tutte le app di SavOffice.'],
   changelog_t: ['The versions of SavMail and what changed in each. This is version {v}.', 'Le versioni di SavMail e cosa è cambiato in ognuna. Questa è la versione {v}.'],
 
   // errors
@@ -174,7 +174,7 @@ const T = {
   wrote: ['On {date}, {who} wrote:', 'Il giorno {date}, {who} ha scritto:'], fwd_head: ['Forwarded message', 'Messaggio inoltrato'],
 
   // settings
-  settings_t: ['Your account (the same of SavSchedules and the other apps), your mailboxes, their security and the look.', 'Il tuo account (lo stesso di SavSchedules e delle altre app), le tue caselle, la loro sicurezza e l’aspetto.'],
+  settings_t: ['They apply to this account on every device.', 'Valgono per questo account su ogni dispositivo.'],
   back_mail: ['Back to the mail', 'Torna alla posta'], g_mailboxes: ['Email addresses', 'Indirizzi email'], g_mail: ['Mail', 'Posta'], g_mailboxes_t: ['{n} connected.', '{n} collegati.'],
   vault_is_locked: ['SavMail is locked on this device', 'SavMail è bloccata su questo dispositivo'], vault_is_empty: ['No address connected yet', 'Ancora nessun indirizzo collegato'],
   via_ms: ['signed in with Microsoft', 'accesso con Microsoft'], color: ['Colour', 'Colore'], signature: ['Signature', 'Firma'],

@@ -72,7 +72,7 @@ export function settingsScreen(app, q) {
             row(t('password'), u.hasPassword ? t('password_t') : t('password_none_t'), btn(t('change_password'), password, {size: 'sm', appearance: 'outline', variant: 'neutral'})),
             window.Identity && row(t('sign_in_ways'), t('sign_in_ways_t'), btn(window.Identity.text('methods'), () => window.Identity.methods(), {size: 'sm', appearance: 'outline', variant: 'neutral', icon: 'shield'})),
             row(t('sign_out'), t('sign_out_t'), btn(t('sign_out'), logout, {size: 'sm', appearance: 'outline', variant: 'neutral', icon: 'log-out'})))],
-        ['new', 'presentation', t('new_decks'), () => section(t('new_decks'), t('new_decks_t'),
+        ['new', 'square-plus', t('new_decks'), () => section(t('new_decks'), t('new_decks_t'),
             h('div.srow.wide', formatPicker(userSetting('format', '16-9'), (f) => save({format: f}))),
             row(t('theme_new'), null, pick('theme', 'paper', Object.entries(THEMES).map(([id, x]) => [id, x.name]))),
             row(t('font_head'), null, fontField(null, userSetting('head', ''), (v) => save({head: v}), false)),
@@ -86,12 +86,12 @@ export function settingsScreen(app, q) {
             row(t('access_new'), null, pick('access', 'private', [['private', t('access_private')], ['link', t('access_link')]])),
             row(t('link_role_new'), null, pick('linkRole', 'viewer', ['viewer', 'commenter', 'editor'].map((r) => [r, t('role_' + r)]))),
             sw('mailShare', t('mail_share'), true), sw('mailComments', t('mail_comments'), true))],
-        ['device', 'hard-drive', t('offline_sec'), () => section(t('offline_sec'), t('on_device_t'),
-            row(t('offline_decks'), t('offline_decks_t'), btn(t('open_device'), () => go('?p=local'), {size: 'sm', appearance: 'outline', variant: 'neutral', icon: 'hard-drive'})))],
+        ['device', 'cloud-off', t('offline_sec'), () => section(t('offline_sec'), t('on_device_t'),
+            row(t('offline_decks'), t('offline_decks_t'), btn(t('open_device'), () => go('?p=local'), {size: 'sm', appearance: 'outline', variant: 'neutral', icon: 'folder-open'})))],
         // the sections of the home: which are pinned, in which order (the others under «More sections»)
         ['look', 'palette', t('look_app'), () => section(t('look_app'), null, row(t('theme'), null, mode), row(t('language'), null, langSel),
             HOME && row(HOME.text('label'), HOME.text('help'), btn(HOME.text('customise'), () => HOME.dialog('savpresentations', sections()), {size: 'sm', appearance: 'outline', variant: 'neutral', icon: HOME.icon()})))],
-        ['data', 'shield', t('your_data'), () => section(t('your_data'), t('your_data_t'),
+        ['data', 'database', t('your_data'), () => section(t('your_data'), t('your_data_t'),
             row(t('export_data'), t('export_data_t'), btn(t('export_data'), async () => {
                 try {
                     saveBlob(await (await fetch('api/?r=auth.export', {credentials: 'same-origin'})).blob(), 'savpresentations-data.json');
@@ -107,7 +107,7 @@ export function settingsScreen(app, q) {
     tabs.addEventListener('sav-tab-show', (e) => history.replaceState(null, '', '?p=settings&s=' + e.detail.name));
 
     app.append(h('header.htop', brand(), h('div.spacer'), userMenu()),
-        h('main.smain', h('div.hhead', h('sav-button', {icon: 'arrow-left', appearance: 'ghost', variant: 'neutral', onclick: () => go('./')}, t('home')), h('h1', t('settings'))), h('p.muted.ssub', t('settings_t')), tabs), credit());
+        h('main.smain', h('div.hhead', h('sav-button', {icon: 'arrow-left', appearance: 'ghost', variant: 'neutral', onclick: () => go('./')}, t('back_list')), h('h1', t('settings'))), h('p.muted.ssub', t('settings_t')), tabs), credit());
 
     async function deleteAccount() {
         const f = u.hasPassword ? h('sav-input', {label: t('password'), type: 'password', 'password-toggle': true, autocomplete: 'current-password'}) : h('sav-input', {label: t('type_email', {email: u.email}), type: 'email'});

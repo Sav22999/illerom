@@ -117,14 +117,14 @@ export function settingsScreen(root, want = '') {
         put(out, h('sav-alert', { variant: ok ? 'success' : 'danger', appearance: 'soft' }, ok ? t('dav_test_ok') : code === 401 ? t('dav_test_auth') : [405, 501, 403, 400].includes(code) ? t('dav_test_method', { c: code }) : t('dav_test_other', { c: code })));
       };
       dialog({ title: t('dav_ready'), width: '30rem', body: h('div.form', h('p', t('dav_ready_t')), h('div.prow', h('code.dpw', pw), iconBtn('copy', t('copy'), () => copyText(pw))),
-        h('div.orows.dsum', row(t('dav_server'), null, h('code.dcode', d.url)), row(t('dav_user'), null, h('code.dcode', d.user))), btn(t('dav_test'), { icon: 'refresh', size: 'sm', onclick: test }), out),
+        h('div.orows.dsum', row(t('dav_server'), null, h('code.dcode', d.url)), row(t('dav_user'), null, h('code.dcode', d.user))), btn(t('dav_test'), { icon: 'refresh-cw', size: 'sm', onclick: test }), out),
         actions: [{ label: t('done'), primary: true }] });
     };
     api('con.dav').then(draw).catch((e) => { fail(e); put(box, empty('circle-alert', t('err_server'), '')); });
     return box;
   };
 
-  const SECTIONS = [['account', 'user', t('g_account'), account], ['contacts', 'contact', t('g_contacts'), contacts], ['devices', 'smartphone', t('g_devices'), devices], ['look', 'palette', t('look_app'), look], ['data', 'shield', t('your_data'), data]];
+  const SECTIONS = [['account', 'user', t('g_account'), account], ['contacts', 'contact', t('g_contacts'), contacts], ['devices', 'monitor-smartphone', t('g_devices'), devices], ['look', 'palette', t('look_app'), look], ['data', 'database', t('your_data'), data]];
   const tabs = h('sav-tabs.otabs', { placement: mobile() ? null : 'start', active: SECTIONS.some((s) => s[0] === want) ? want : 'account' }, SECTIONS.map(([k, ic, label, body]) => h('sav-tab', { name: k, label, icon: ic }, body())));
   tabs.addEventListener('sav-tab-show', (e) => history.replaceState(null, '', '#/settings/' + e.detail.name));
 

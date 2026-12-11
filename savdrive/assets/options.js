@@ -29,7 +29,7 @@ export function settingsScreen(root, want = '') {
     const pc = u.quota ? Math.min(100, (u.used / u.quota) * 100) : 0;
     return section(t('space'), t('space_t'),
       h('div.orow', h('div.orow-t', h('b', unlimited(u.quota) ? t('space_used_unl', { used: bytes(u.used) }) + ' · ' + t('unlimited').toLowerCase() : t('space_used', { used: bytes(u.used), quota: bytes(u.quota) })), unlimited(u.quota) ? null : h('sav-progress-bar', { value: Math.max(pc, u.used ? 1 : 0), max: 100, 'aria-label': t('space') }), Object.keys(u.parts || {}).length ? h('ul.qparts', spaceParts(u.parts, u.sub)) : null, h('small', t('space_more')))),
-      row(t('trash'), t('space_trash'), small(t('trash'), { icon: 'trash-2', onclick: () => go('#/trash') })));
+      row(t('trash'), t('space_trash'), small(t('trash'), { icon: 'trash', onclick: () => go('#/trash') })));
   };
 
   const drive = () => section(t('g_drive'), null,
@@ -120,7 +120,7 @@ export function settingsScreen(root, want = '') {
     function draw() {
       if (!info) return;
       const keys = info.keys.length ? info.keys.map((k) => h('div.orow.davrow', h('div.orow-t', h('b', k.name || t('dav_unnamed')), h('small', t('dav_made', { when: when(k.created) }) + ' · ' + t('dav_used', { when: when(k.used) }))),
-        h('div.orow-c', btn(t('dav_revoke'), { size: 'sm', appearance: 'outline', variant: 'danger', icon: 'x', onclick: () => revoke(k) }))))
+        h('div.orow-c', btn(t('dav_revoke'), { size: 'sm', appearance: 'outline', variant: 'danger', icon: 'trash', onclick: () => revoke(k) }))))
         : [h('div.orow', h('div.orow-t', h('small', t('dav_none'))))];
       fb = desk ? primary(t('dav_show_finder'), { icon: 'hard-drive', size: 'sm', loading: busy || null }) : null;
       fb?.addEventListener('click', () => inFinder());
@@ -153,7 +153,7 @@ export function settingsScreen(root, want = '') {
     row(t('export_data'), t('export_data_t'), small(t('export_data'), { icon: 'download', href: 'api/?r=auth.export', download: 'savdrive-data.json' })),
     u.master ? null : row(t('delete_account'), t('delete_account_short'), btn(t('delete_account'), { icon: 'trash-2', variant: 'danger', appearance: 'soft', size: 'sm', onclick: del })));
 
-  const SECTIONS = [['account', 'user', t('g_account'), account], ['space', 'hard-drive', t('space'), space], ['drive', 'folder', t('g_drive'), drive], ['finder', 'folder-open', t('dav_tab'), finder], ['look', 'palette', t('look_app'), look], ['data', 'shield', t('your_data'), data]];
+  const SECTIONS = [['account', 'user', t('g_account'), account], ['space', 'hard-drive', t('space'), space], ['drive', 'folder', t('g_drive'), drive], ['finder', 'monitor-smartphone', t('dav_tab'), finder], ['look', 'palette', t('look_app'), look], ['data', 'database', t('your_data'), data]];
   const tabs = h('sav-tabs.otabs', { placement: mobile() ? null : 'start', active: SECTIONS.some((s) => s[0] === want) ? want : 'account' }, SECTIONS.map(([k, ic, label, body]) => h('sav-tab', { name: k, label, icon: ic }, body())));
   tabs.addEventListener('sav-tab-show', (e) => history.replaceState(null, '', '#/settings/' + e.detail.name));
   put(root, h('div.home.setp', h('header.htop', brand(), h('div.spacer'), userMenu()),

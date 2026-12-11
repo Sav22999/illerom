@@ -37,10 +37,12 @@ export async function admin(root, tab) {
   const tabs = [['overview', 'layout-grid'], ['users', 'users'], ['reports', 'flag'], ['settings', 'settings']];
   if (!tabs.some(([k]) => k === tab)) tab = 'overview';
   const ov = await api('master.overview'); // once: the menu badge of open reports, and the overview and settings tabs
-  const main = h('main.hmain.amain2'), menu = h('sav-menu', { label: t('admin'), selectable: true }, tabs.map(([k, ic]) => { const x = item(k, ic, t('a_' + k)); if (k === 'reports' && ov.reports) x.append(h('sav-badge', { slot: 'suffix', variant: 'danger', appearance: 'soft', pill: true }, ov.reports)); x.toggleAttribute('current', k === tab); return x; }), h('sav-divider'), item('home', 'arrow-left', t('back_drive')));
+  const main = h('main.hmain.amain2'), menu = h('sav-menu.dnav', { label: t('admin'), selectable: true }, tabs.map(([k, ic]) => { const x = item(k, ic, t('a_' + k)); if (k === 'reports' && ov.reports) x.append(h('sav-badge', { slot: 'suffix', variant: 'danger', appearance: 'soft', pill: true }, ov.reports)); x.toggleAttribute('current', k === tab); return x; }), h('sav-divider'), item('home', 'arrow-left', t('back_drive')));
   menu.addEventListener('sav-select', (e) => go(e.detail.value === 'home' ? '#/' : '#/admin/' + e.detail.value));
   commands([t('admin'), tabs.map(([k, ic]) => [ic, t('a_' + k), '#/admin/' + k])]);
-  put(root, h('div.home', h('header.htop', brand(), h('sav-badge', { appearance: 'soft', variant: 'primary', pill: true }, t('admin')), h('div.spacer'), userMenu()), h('div.hbody', h('nav.hside', menu), main), credit()));
+  // phones and tablets: the sections in the bar at the bottom of SavOffice (the menu on the side is hidden there)
+  const bnav = window.SavOffice?.bottomNav?.({ label: t('admin'), current: tab, items: [...tabs.map(([k, ic]) => ({ value: k, icon: ic, label: t('a_' + k), href: '#/admin/' + k, badge: k === 'reports' && ov.reports ? String(ov.reports) : null })), { value: 'home', icon: 'arrow-left', label: t('back_drive'), href: '#/' }] });
+  put(root, h('div.home', h('header.htop', brand(), h('sav-badge', { appearance: 'soft', variant: 'primary', pill: true }, t('admin')), h('div.spacer'), userMenu()), h('div.hbody', h('nav.hside', menu), main), credit(), bnav));
   const badge = (v, ...x) => h('sav-badge', { variant: v, appearance: 'soft', pill: true }, x);
   const num = (n) => Number(n).toLocaleString(getLang());
 
@@ -142,7 +144,7 @@ export async function admin(root, tab) {
   // ---------------------------------------------------------------- accounts
   let show = 'all', q = '', users = [], defaultQuota = 0;
   const box = h('div.ulist2'), count = h('span.muted.small');
-  const searchBox = h('sav-input', { type: 'search', placeholder: t('a_find'), clearable: true, 'aria-label': t('a_find') });
+  const searchBox = h('sav-input', { type: 'search', placeholder: t('a_find'), clearable: true, 'aria-label': t('a_find') }, icon('search', { slot: 'prefix' }));
   let to;
   searchBox.addEventListener('input', () => { clearTimeout(to); to = setTimeout(() => { q = searchBox.value.trim(); load().catch(fail); }, 300); });
   const filter = segmented(t('a_show'), show, [['all', '=' + t('a_all'), t('a_all')], ['waiting', '=' + t('a_waiting'), t('a_waiting')], ['active', '=' + t('a_active'), t('a_active')]], (v) => { show = v; load().catch(fail); }, { class: 'afilter' });
@@ -177,7 +179,7 @@ export async function admin(root, tab) {
     const pc = u.unlimited ? 0 : u.quota ? Math.min(100, (u.used / u.quota) * 100) : 0;
     return h('sav-card.ucard', { appearance: 'outlined' }, h('div.urow2',
       face(u.name, null, 40),
-      h('div.uwho', h('b', u.name, u.master ? badge('primary', t('admin')) : null), u.account ? h('small', u.email) : null, h('small.muted', u.account ? t('a_joined', { when: when(u.created) }) + (u.login ? ' · ' + t('a_last', { when: when(u.login) }) : '') : t('a_other_only'))),
+      h('div.uwho', h('b', u.name, u.master ? badge('primary', t('a_admin')) : null), u.account ? h('small', u.email) : null, h('small.muted', u.account ? t('a_joined', { when: when(u.created) }) + (u.login ? ' · ' + t('a_last', { when: when(u.login) }) : '') : t('a_other_only'))),
       h('div.ustate', !u.account ? badge('neutral', t('a_no_account')) : u.activated ? badge('success', t('a_is_active')) : badge('warning', t('a_is_waiting')), u.account && !u.verified ? badge('neutral', t('a_unverified')) : null),
       h('div.uspace', u.unlimited ? null : h('sav-progress-bar', { value: Math.max(pc, u.used ? 1 : 0), max: 100, variant: pc > 95 ? 'danger' : pc > 85 ? 'warning' : 'primary', 'aria-label': t('a_space') }),
         h('small', u.unlimited ? [t('space_used_unl', { used: bytes(u.used) }), ' ', h('sav-badge', { variant: 'primary', appearance: 'soft', pill: true }, t('unlimited'))] : [t('space_used', { used: bytes(u.used), quota: bytes(u.quota) }), u.ownQuota ? ' · ' + t('a_custom') : '']), Object.keys(u.parts || {}).length ? h('ul.qparts.row', spaceParts(u.parts)) : null),

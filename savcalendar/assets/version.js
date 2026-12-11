@@ -1,7 +1,12 @@
 /** The version of SavCalendar (in the footer) and what changed in each one (the page #/changelog). Newest first. */
-export const VERSION = '1.5.7';
+export const VERSION = '1.5.8';
 
 export const CHANGES = [
+  {
+    v: '1.5.8', date: '2026-12-11', items: [
+      ['Settings: the same icons, descriptions and back button as in the other SavOffice apps; the note on the account says it is the one of SavOffice', 'Impostazioni: le stesse icone, le stesse descrizioni e lo stesso pulsante per tornare indietro delle altre app di SavOffice; la nota sull’account dice che è quello di SavOffice'],
+    ],
+  },
   {
     v: '1.5.7', date: '2026-12-11', items: [
       ['Settings: the same sections, names and order as in the other SavOffice apps (“With SavOffice”, before “Phone and other apps”)', 'Impostazioni: le stesse sezioni, gli stessi nomi e lo stesso ordine delle altre app di SavOffice («Con SavOffice», prima di «Telefono e altre app»)'],

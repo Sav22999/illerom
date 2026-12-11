@@ -1,7 +1,13 @@
 /** The version of SavPresentations (in the footer) and what changed in each one (the page ?p=changelog). Newest first. */
-export const VERSION = '1.2.15';
+export const VERSION = '1.2.16';
 
 export const CHANGES = [
+  {
+    v: '1.2.16', date: '2026-12-11', items: [
+      ['Settings: the same icons, descriptions and back button as in the other SavOffice apps; the note on the account says it is the one of SavOffice', 'Impostazioni: le stesse icone, le stesse descrizioni e lo stesso pulsante per tornare indietro delle altre app di SavOffice; la nota sull’account dice che è quello di SavOffice'],
+      ['Admin area: the same name, sections and icons as in the other SavOffice apps', 'Area di amministrazione: lo stesso nome, le stesse sezioni e le stesse icone delle altre app di SavOffice'],
+    ],
+  },
   {
     v: '1.2.15', date: '2026-12-11', items: [
       ['Settings: the same sections, names and order as in the other SavOffice apps', 'Impostazioni: le stesse sezioni, gli stessi nomi e lo stesso ordine delle altre app di SavOffice'],

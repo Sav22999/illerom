@@ -1,4 +1,4 @@
-/** Panel of the master admins: numbers, people (block, unblock, delete), presentations, reports, log. */
+/** The admin area: numbers, accounts (block, unblock, delete), presentations, reports, log. */
 import {ago, api, btn, confirmBox, dialog, fmtBytes, get, go, h, icon, item, ok, oops} from './core.js';
 import {t} from './i18n.js';
 import {brand, credit} from './auth.js';
@@ -19,9 +19,14 @@ export async function adminScreen(app, q) {
     const TABS = [['overview', 'layout-grid'], ['users', 'users'], ['decks', 'presentation'], ['reports', 'flag'], ['log', 'list']];
     let open = 0;
     app.append(h('header.htop', brand(), h('sav-badge', {
-        variant: 'warning',
-        appearance: 'soft'
+        variant: 'primary',
+        appearance: 'soft',
+        pill: true
     }, t('admin')), h('div.spacer'), userMenu()), h('div.hbody', side, body), credit());
+    // the search of actions (⌘J / Ctrl+J): the sections of the admin area, then the pages of the app
+    const cmd = (ic, label, run) => ({icon: ic, label, run});
+    window.SavOffice?.commands([{label: t('admin'), items: TABS.map(([k, ic]) => cmd(ic, t('ad_' + k), () => set(k)))},
+        {label: 'SavPresentations', items: [cmd('layout-grid', t('my_decks'), () => go('./')), cmd('settings', t('settings'), () => go('?p=settings')), cmd('sparkles', t('changelog'), () => go('?p=changelog'))]}]);
     let bnav = null; // phones and tablets: the bar at the bottom of SavOffice (the side menu is hidden by CSS), as in the home
     const drawTabs = () => {
         menu.replaceChildren(...TABS.map(([k, ic]) => h('sav-menu-item', {
@@ -31,21 +36,23 @@ export async function adminScreen(app, q) {
             slot: 'suffix',
             variant: 'danger',
             pill: true
-        }, String(open)) : null)), h('sav-divider'), h('sav-menu-item', {value: '__back'}, icon('arrow-left', {slot: 'prefix'}), t('ad_back')));
+        }, String(open)) : null)), h('sav-divider'), h('sav-menu-item', {value: '__back'}, icon('arrow-left', {slot: 'prefix'}), t('back_list')));
         const nb = window.SavOffice?.bottomNav?.({
             label: t('admin'), current: tab,
             items: [...TABS.map(([k, ic]) => ({value: k, icon: ic, label: t('ad_' + k), run: () => set(k)})),
-                {value: '__back', icon: 'arrow-left', label: t('ad_back'), run: () => go('?')}],
+                {value: '__back', icon: 'arrow-left', label: t('back_list'), run: () => go('?')}],
         });
         if (nb) { if (bnav?.isConnected) bnav.replaceWith(nb); else app.append(nb); bnav = nb; }
     };
     menu.addEventListener('sav-select', (e) => e.detail.value === '__back' ? go('?') : set(e.detail.value));
+    let shown = 0;
     const set = (k, opt) => {
         tab = k;
         history.replaceState(null, '', '?p=admin&t=' + k);
         drawTabs();
         body.replaceChildren(h('div.center', h('sav-spinner')));
-        screens[k](opt).catch(oops);
+        const my = ++shown; // the title of the section, once it is drawn (and only if no other section was asked meanwhile)
+        screens[k](opt).then(() => { if (my === shown) body.prepend(h('h1.ah', t('ad_' + k))); }).catch(oops);
     };
     const table = (heads, rows) => h('sav-table', {
         hover: true,
@@ -77,7 +84,7 @@ export async function adminScreen(app, q) {
                     }]
                 })
             });
-            body.replaceChildren(h('div.stats', stat(t('ad_users'), o.users, 'users', t('n_unverified', {n: o.unverified})), stat(t('active7'), o.active7, 'user'), stat(t('online'), o.online, 'globe'), stat(t('ad_decks'), o.decks, 'presentation', t('n_public', {n: o.public})), stat(t('slides'), o.slides, 'layout-grid'), stat(t('pictures'), o.media, 'images', fmtBytes(o.bytes)), stat(t('blocked'), o.blocked, 'ban', t('n_suspended', {n: o.suspended})), stat(t('ad_reports'), o.reports, 'flag')), h('sav-card', {appearance: 'elevated'}, h('strong', {slot: 'header'}, t('last_30')), chart));
+            body.replaceChildren(h('div.stats', stat(t('ad_users'), o.users, 'users', t('n_unverified', {n: o.unverified})), stat(t('active7'), o.active7, 'user'), stat(t('online'), o.online, 'globe'), stat(t('ad_decks'), o.decks, 'presentation', t('n_public', {n: o.public})), stat(t('slides'), o.slides, 'layout-grid'), stat(t('pictures'), o.media, 'images', fmtBytes(o.bytes)), stat(t('blocked'), o.blocked, 'ban', t('n_suspended', {n: o.suspended})), stat(t('ad_reports'), o.reports, 'flag')), h('sav-card', {appearance: 'elevated'}, h('strong', {slot: 'header'}, t('last_30')), chart), h('sav-alert.aprivacy', {variant: 'neutral'}, t('ad_private_t')));
         },
         async users(opt = {}) {
             let f = opt.f || '', page = 0, text = opt.q || '';
@@ -111,7 +118,7 @@ export async function adminScreen(app, q) {
             body.replaceChildren(h('div.afilter', search, filt), list);
             const load = async () => {
                 const r = await get('admin.users', {q: text, f, page});
-                list.replaceChildren(table([t('name'), t('status'), t('ad_decks'), t('space'), t('ad_reports'), t('last_seen'), ''], r.users.map((u) => h('tr', td(h('b', u.name), h('br'), h('small', u.email)), td(u.status === 'blocked' ? h('sav-badge', {variant: 'danger'}, t('blocked') + ' · ' + t('reason_' + (u.reason || 'other'))) : u.master ? h('sav-badge', {variant: 'primary'}, t('admin')) : u.verified ? h('sav-badge', {
+                list.replaceChildren(table([t('name'), t('status'), t('ad_decks'), t('space'), t('ad_reports'), t('last_seen'), ''], r.users.map((u) => h('tr', td(h('b', u.name), h('br'), h('small', u.email)), td(u.status === 'blocked' ? h('sav-badge', {variant: 'danger'}, t('blocked') + ' · ' + t('reason_' + (u.reason || 'other'))) : u.master ? h('sav-badge', {variant: 'primary'}, t('ad_admin')) : u.verified ? h('sav-badge', {
                     variant: 'success',
                     appearance: 'soft'
                 }, t('active')) : h('sav-badge', {
@@ -160,7 +167,7 @@ export async function adminScreen(app, q) {
             body.replaceChildren(h('div.afilter', search, filt, owner ? h('sav-tag', {
                 removable: true,
                 'onsav-remove': () => set('decks')
-            }, opt.label || '#' + owner) : null), h('p.muted', t('ad_private_t')), list);
+            }, opt.label || '#' + owner) : null), h('p.muted.small', t('ad_private_t')), list);
             const load = async () => {
                 const r = await get('admin.decks', {q: text, f, page, owner});
                 list.replaceChildren(table([t('title'), t('owner'), t('access'), t('slides'), t('ad_reports'), t('updated'), ''], r.decks.map((d) => h('tr', td(h('b', d.title), d.status !== 'active' && [' ', h('sav-badge', {
@@ -190,9 +197,11 @@ export async function adminScreen(app, q) {
                     variant: 'neutral'
                 }), x.deckStatus === 'suspended' ? btn(t('unsuspend'), () => deckDo(x.uid, 'restore', again), {
                     size: 'sm',
+                    icon: 'circle-check',
                     appearance: 'outline'
                 }) : btn(t('suspend'), () => suspend(x.uid, again), {
                     size: 'sm',
+                    icon: 'ban',
                     variant: 'warning',
                     appearance: 'soft'
                 }), x.owner.status === 'active' && btn(t('block_owner'), () => blockDialog(x.owner, again, x.reason), {
@@ -207,9 +216,9 @@ export async function adminScreen(app, q) {
                     } catch (e) {
                         oops(e);
                     }
-                }, {size: 'sm', icon: 'check'})))))) : h('sav-empty-state', {
+                }, {size: 'sm', icon: closed ? 'rotate-ccw' : 'check'})))))) : h('sav-empty-state', {
                 heading: t('no_reports'),
-                icon: 'circle-check'
+                icon: 'flag'
             }));
         },
         async log() {

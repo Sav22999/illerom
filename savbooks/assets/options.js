@@ -52,7 +52,7 @@ export function settingsScreen(root, want = '') {
   // ---------------------------------------------------------------- editor
   const editor = () => section(t('g_editor'), t('editor_t'),
     sw('spellcheck', t('g_spellcheck')), sw('autoformat', t('g_autoformat'), t('g_autoformat_t')), sw('bubble', t('g_bubble')), sw('rulers', t('g_rulers')), sw('outline', t('g_outline')),
-    row(t('toolbar_reset'), t('toolbar_reset_t'), small(t('reset'), { icon: 'settings-2', onclick: () => save({ tools: null }) })));
+    row(t('toolbar_reset'), t('toolbar_reset_t'), small(t('reset'), { icon: 'rotate-ccw', onclick: () => save({ tools: null }) })));
 
   // ---------------------------------------------------------------- sharing
   const sharing = () => section(t('sharing'), t('sharing_t'),
@@ -87,11 +87,11 @@ export function settingsScreen(root, want = '') {
     row(t('export_data'), t('export_data_t'), small(t('export_data'), { icon: 'download', onclick: async () => { try { const r = await fetch('api/?r=auth.export', { cache: 'no-store' }); if (!r.ok) throw Object.assign(new Error(), { code: 'server' }); download(await r.blob(), 'savbooks-data.json'); } catch (e) { fail(Object.assign(e, { code: e.code || 'network' })); } } })),
     row(t('delete_account'), t('delete_account_short'), btn(t('delete_account'), { icon: 'trash-2', variant: 'danger', appearance: 'soft', size: 'sm', onclick: del })));
 
-  const SECTIONS = [['account', 'user', t('g_account'), account], ['new', 'file-text', t('g_defaults'), newDocs], ['editor', 'pencil', t('g_editor'), editor], ['sharing', 'users', t('sharing'), sharing], ['offline', 'cloud-off', t('offline_title'), offlineSec], ['look', 'palette', t('look_app'), look], ['data', 'shield', t('your_data'), data]];
+  const SECTIONS = [['account', 'user', t('g_account'), account], ['new', 'square-plus', t('g_defaults'), newDocs], ['editor', 'pencil', t('g_editor'), editor], ['sharing', 'users', t('sharing'), sharing], ['offline', 'cloud-off', t('offline_title'), offlineSec], ['look', 'palette', t('look_app'), look], ['data', 'database', t('your_data'), data]];
   const tabs = h('sav-tabs.otabs', { placement: mobile() ? null : 'start', active: SECTIONS.some((s) => s[0] === want) ? want : 'account' }, SECTIONS.map(([k, ic, label, body]) => h('sav-tab', { name: k, label, icon: ic }, body())));
   tabs.addEventListener('sav-tab-show', (e) => history.replaceState(null, '', '#/settings/' + e.detail.name));
 
   put(root, h('div.home.setp', h('header.htop', brand(), h('div.spacer'), userMenu()),
-    h('main.smain', h('div.shd', btn(t('home'), { icon: 'arrow-left', appearance: 'ghost', onclick: () => go('#/') }), h('h1', t('settings'))), h('p.muted', t('settings_t')), tabs), credit()));
+    h('main.smain', h('div.shd', btn(t('back_list'), { icon: 'arrow-left', appearance: 'ghost', onclick: () => go('#/') }), h('h1', t('settings'))), h('p.muted', t('settings_t')), tabs), credit()));
   document.title = t('settings') + ' – SavBooks';
 }

@@ -221,7 +221,7 @@ export function settingsScreen(root, want = '') {
   const data = () => section(t('s_account'), null,
     row(t('export_data'), t('export_data_t'), small(t('export_data'), { icon: 'download', href: API + '?r=photos.export', download: 'savphotos-data.json' })));
 
-  const SECTIONS = [['account', 'user', t('g_account'), account], ['photos', 'images', t('s_photos'), () => [photos(), labels(), smart(), maps()]], ['look', 'palette', t('s_look'), look], ['data', 'shield', t('s_account'), data]];
+  const SECTIONS = [['account', 'user', t('g_account'), account], ['photos', 'images', t('s_photos'), () => [photos(), labels(), smart(), maps()]], ['look', 'palette', t('s_look'), look], ['data', 'database', t('s_account'), data]];
   const tabs = h('sav-tabs.otabs', { placement: mobile() ? null : 'start', active: SECTIONS.some((s) => s[0] === want) ? want : 'photos' }, SECTIONS.map(([k, ic, label, body]) => h('sav-tab', { name: k, label, icon: ic }, body())));
   tabs.addEventListener('sav-tab-show', (e) => history.replaceState(null, '', '#/settings/' + e.detail.name));
   put(root, h('div.home.setp', h('header.htop', brand(), h('div.spacer'), userMenu()),

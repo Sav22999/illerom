@@ -1697,6 +1697,7 @@ function accountPage() {
 
 async function masterPage() {
     shell(loading(), {current: 'master'});
+    document.title = t('master') + ' – SavNewsletters';
     let r;
     try {
         r = await api('master.overview');
@@ -1729,6 +1730,7 @@ async function masterPage() {
 
 async function masterGroup(id) {
     shell(loading(), {current: 'master'});
+    document.title = t('master') + ' – SavNewsletters';
     let r;
     try {
         r = await api('master.group', null, 'group=' + id);
@@ -1737,7 +1739,7 @@ async function masterGroup(id) {
     }
     const g = r.group;
     const toggle = btn(t(g.status === 'active' ? 'suspend' : 'reactivate'), {
-        icon: g.status === 'active' ? 'ban' : 'check', variant: g.status === 'active' ? 'danger' : 'primary', appearance: g.status === 'active' ? 'outline' : 'solid', onclick: async () => {
+        icon: g.status === 'active' ? 'ban' : 'circle-check', variant: g.status === 'active' ? 'danger' : 'primary', appearance: g.status === 'active' ? 'outline' : 'solid', onclick: async () => {
             const to = g.status === 'active' ? 'disabled' : 'active';
             if (to === 'disabled' && !(await confirmDialog(t('suspend_title'), t('suspend_text', {name: g.name}), t('suspend'), true))) return;
             await api('master.status', {group: g.id, status: to});

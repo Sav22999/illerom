@@ -42,10 +42,11 @@ ad_delete_t|The account, its presentations and its pictures are deleted for good
 ad_log|Log|Registro
 ad_overview|Overview|Panoramica
 ad_back|Back to SavPresentations|Torna a SavPresentations
-ad_private_t|Private presentations stay private: only public or reported ones can be looked at, and every look is logged.|Le presentazioni private restano private: si possono guardare solo quelle pubbliche o segnalate, e ogni visione finisce nel registro.
+ad_private_t|Admins see the title, the owner and the numbers of each presentation; a private one can never be looked at: only public or reported ones, and every look is logged.|Gli admin vedono titolo, proprietario e numeri di ogni presentazione; una privata non si può mai guardare: solo quelle pubbliche o segnalate, e ogni visione finisce nel registro.
 ad_reports|Reports|Segnalazioni
-ad_users|People|Utenti
-admin|Admin|Admin
+ad_users|Accounts|Account
+ad_admin|Admin|Admin
+admin|Admin area|Area di amministrazione
 al_bottom|Align bottom|Allinea in basso
 al_center|Align centre|Allinea al centro
 al_left|Align left|Allinea a sinistra
@@ -242,6 +243,7 @@ hh|H|H
 hide_slide|Hide this page|Nascondi questa pagina
 highlight|Highlight|Evidenzia
 home|Home|Home
+back_list|Back to the presentations|Torna alle presentazioni
 image|Image|Immagine
 images|Images|Immagini
 in_trash|In the trash|Nel cestino
@@ -346,7 +348,7 @@ log_view|Presentation looked at|Presentazione guardata
 login_title|Welcome back|Che bello rivederti
 look|Look|Aspetto
 look_app|Look|Aspetto
-look_at|Look at it|Guardala
+look_at|View content|Vedi contenuto
 loop|Start again at the end|Ricomincia alla fine
 mail_comments|Tell me by email about new comments|Avvisami via email dei nuovi commenti
 mail_share|Tell me by email when someone shares a presentation with me|Avvisami via email quando qualcuno condivide una presentazione con me
@@ -385,7 +387,7 @@ new_decks|New presentations|Nuove presentazioni
 new_folder|New folder|Nuova cartella
 new_password|New password|Nuova password
 new_slide|New slide|Nuova slide
-new_users|New people|Nuovi utenti
+new_users|New accounts|Nuovi account
 next|Next|Avanti
 no_account|Create an account|Crea un account
 no_comments|No comments here.|Nessun commento qui.
@@ -496,11 +498,11 @@ save|Save|Salva
 saved|Saved|Salvato
 saved_all|Saved|Salvato
 saving|Saving…|Salvo…
-search_all_decks|Title, email or code|Titolo, email o codice
+search_all_decks|Find a title, an email or a code|Cerca un titolo, un’email o un codice
 search_decks|Search your presentations|Cerca tra le tue presentazioni
 search_hint|Search in English for more results.|Cerca in inglese per avere più risultati.
 search_images|Search pictures|Cerca immagini
-search_users|Name or email|Nome o email
+search_users|Find a name or an email|Cerca un nome o un’email
 search_videos|Search videos|Cerca video
 search_web|Free portals|Portali liberi
 see_decks|Their presentations|Le sue presentazioni
@@ -514,7 +516,7 @@ set_snap|Snap to the other elements|Aggancia agli altri elementi
 set_snap_t|Hold Ctrl or Cmd to move freely.|Tieni premuto Ctrl o Cmd per muovere liberamente.
 set_spell|Check spelling|Controllo ortografico
 settings|Settings|Impostazioni
-settings_t|They apply to all your presentations. Each presentation also has its own options, in its menu.|Valgono per tutte le tue presentazioni. Ogni presentazione ha anche le sue opzioni, nel suo menu.
+settings_t|They apply to this account on every device. Each presentation also has its own options, in its menu.|Valgono per questo account su ogni dispositivo. Ogni presentazione ha anche le sue opzioni, nel suo menu.
 sh_arch|Arch|Arco
 sh_arrow|Arrow|Freccia
 sh_arrow2|Double arrow|Freccia doppia
@@ -657,9 +659,9 @@ unblock_t|{name} can sign in again and their presentations open again.|{name} pu
 underline|Underline|Sottolineato
 undo|Undo|Annulla
 unlock|Unlock|Sblocca
-unsuspend|Restore|Riattiva
+unsuspend|Reactivate|Riattiva
 untitled|Untitled|Senza titolo
-unverified|Not confirmed|Non confermato
+unverified|Email not confirmed|Email non confermata
 updated|Last change|Ultima modifica
 v_auto|Starts by itself|Parte da solo
 v_content|Content|Contenuto
@@ -932,7 +934,7 @@ link_valid|Valid for|Valido per
 create_link|Create link|Crea link
 links_made|Links made ({n})|Link creati ({n})
 manage|Manage|Gestisci
-name_t|Shown to the people you work with.|La vedono le persone con cui lavori.
+name_t|Shown on your account, in every app of SavOffice that uses it.|Compare sul tuo account, in ogni app di SavOffice che lo usa.
 password_t|To sign in with your email.|Per entrare con la tua email.
 password_none_t|You sign in with SavAccount: you can add one.|Entri con SavAccount: puoi aggiungerne una.
 sign_in_ways|Ways to sign in|Modi per entrare

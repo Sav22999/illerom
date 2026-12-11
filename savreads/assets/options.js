@@ -99,12 +99,12 @@ export function settingsScreen(root, want = '') {
     row(t('export_opml'), t('export_opml_t'), small(t('export_opml'), { icon: 'download', disabled: !S.subs.length || null, onclick: () => { location.href = 'api/?r=rd.opml.export'; } })),
     row(t('delete_account'), t('delete_account_short'), btn(t('delete_account'), { icon: 'trash-2', variant: 'danger', appearance: 'soft', size: 'sm', onclick: del })));
 
-  const SECTIONS = [['account', 'user', t('g_account'), account], ['reading', 'glasses', t('g_reading'), reading], ['feeds', 'rss', t('g_feeds_s'), feeds], ['saving', 'bookmark-plus', t('g_saving'), saving], ['offline', 'wifi-off', t('g_offline'), offline], ['look', 'palette', t('look_app'), lookApp], ['data', 'shield', t('your_data'), data]];
+  const SECTIONS = [['account', 'user', t('g_account'), account], ['reading', 'book-open', t('g_reading'), reading], ['feeds', 'rss', t('g_feeds_s'), feeds], ['saving', 'bookmark-plus', t('g_saving'), saving], ['offline', 'cloud-off', t('g_offline'), offline], ['look', 'palette', t('look_app'), lookApp], ['data', 'database', t('your_data'), data]];
   const tabs = h('sav-tabs.otabs', { placement: mobile() ? null : 'start', active: SECTIONS.some((s) => s[0] === want) ? want : want === 'import' ? 'data' : 'account' }, SECTIONS.map(([k, ic, label, body]) => h('sav-tab', { name: k, label, icon: ic }, body())));
   tabs.addEventListener('sav-tab-show', (e) => history.replaceState(null, '', '#/settings/' + e.detail.name));
 
   put(root, h('div.home.setp', h('header.htop', brand(), h('div.spacer'), userMenu()),
-    h('main.smain', h('div.shd', btn(t('home'), { icon: 'arrow-left', appearance: 'ghost', onclick: () => go('#/') }), h('h1', t('settings'))), h('p.muted', t('settings_t')), tabs), credit()));
+    h('main.smain', h('div.shd', btn(t('back_list'), { icon: 'arrow-left', appearance: 'ghost', onclick: () => go('#/') }), h('h1', t('settings'))), h('p.muted', t('settings_t')), tabs), credit()));
   document.title = t('settings') + ' – SavReads';
 }
 

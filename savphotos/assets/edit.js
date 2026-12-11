@@ -181,7 +181,7 @@ export async function editPhoto(x, { saved } = {}) {
   function drawTools() {
     put(tabs, ...[['adjust', 'sliders-horizontal', t('ed_adjust')], ['crop', 'crop', t('ed_crop')]].map(([id, ic, label]) =>
       btn(label, { icon: ic, size: 'sm', appearance: tab === id ? 'soft' : 'ghost', variant: tab === id ? 'primary' : 'neutral', role: 'tab', 'aria-selected': String(tab === id), onclick: () => { tab = id; drawTools(); draw(); } })),
-    h('span.grow'), btn(t('ed_reset'), { icon: 'undo-2', size: 'sm', appearance: 'ghost', onclick: () => { Object.assign(st, { rot: 0, flip: false, crop: { x: 0, y: 0, w: 1, h: 1 }, adj: { b: 0, c: 0, s: 0, w: 0 }, ratio: null }); drawTools(); draw(); } }));
+    h('span.grow'), btn(t('ed_reset'), { icon: 'rotate-ccw', size: 'sm', appearance: 'ghost', onclick: () => { Object.assign(st, { rot: 0, flip: false, crop: { x: 0, y: 0, w: 1, h: 1 }, adj: { b: 0, c: 0, s: 0, w: 0 }, ratio: null }); drawTools(); draw(); } }));
     if (tab === 'adjust') put(tools, h('div.edsliders', slider('b', 'sun', t('ed_bright')), slider('c', 'contrast', t('ed_contrast')), slider('s', 'droplet', t('ed_sat')), slider('w', 'thermometer', t('ed_warm'))));
     else put(tools, h('div.edcroptools',
       h('div.prow.wrap', iconBtn('rotate-ccw', t('ed_left'), () => turn(-1), { size: 'md' }), iconBtn('rotate-cw', t('ed_right'), () => turn(1), { size: 'md' }), iconBtn('mirror-rectangular', t('ed_mirror'), () => mirror(), { size: 'md' })),

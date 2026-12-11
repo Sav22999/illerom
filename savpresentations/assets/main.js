@@ -40,7 +40,7 @@ async function route() {
     if (current?.leave) await current.leave();
     current = null;
     // the search of actions (⌘J / Ctrl+J): the pages of the app; the home and the editor add their own
-    window.SavOffice?.commands(state.user ? [{label: 'SavPresentations', items: [{icon: 'layout-grid', label: t('my_decks'), run: () => go('./')}, {icon: 'settings', label: t('settings'), run: () => go('?p=settings')}, {icon: 'sparkles', label: t('changelog'), run: () => go('?p=changelog')}]}] : []);
+    window.SavOffice?.commands(state.user ? [{label: 'SavPresentations', items: [{icon: 'layout-grid', label: t('my_decks'), run: () => go('./')}, {icon: 'settings', label: t('settings'), run: () => go('?p=settings')}, state.user.master ? {icon: 'shield', label: t('admin'), run: () => go('?p=admin')} : null, {icon: 'sparkles', label: t('changelog'), run: () => go('?p=changelog')}].filter(Boolean)}] : []);
     document.body.className = 'sav-base';
     app.textContent = '';
     document.querySelectorAll('body > sav-dialog').forEach((d) => d.hide?.());

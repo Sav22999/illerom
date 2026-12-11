@@ -62,11 +62,11 @@ const T = {
   g_account: ["Account","Account"],
   change_pw: ["Change the password","Cambia la password"],
   set_pw: ["Set a password","Imposta una password"],
-  password_t: ["To sign in with your email.","Per entrare con la tua email."],
-  password_none_t: ["You sign in with SavAccount: you can add one.","Entri con SavAccount: puoi aggiungerne una."],
+  password_t: ["To sign in with your email.", "Per entrare con la tua email."],
+  password_none_t: ["You sign in with SavAccount: you can add one.", "Entri con SavAccount: puoi aggiungerne una."],
   sign_in_ways: ["Ways to sign in","Modi per entrare"],
-  sign_in_ways_t: ["SavAccount and password, joined to this account.","SavAccount e password, collegati a questo account."],
-  sign_out_t: ["On this device.","Su questo dispositivo."],
+  sign_in_ways_t: ["SavAccount and password, joined to this account.", "SavAccount e password, collegati a questo account."],
+  back_list: ["Back to the articles", "Torna agli articoli"], sign_out_t: ["On this device.", "Su questo dispositivo."],
   settings_saved: ["Settings saved","Impostazioni salvate"],
   your_data: ["Your data","I tuoi dati"],
   export_data: ["Download my data","Scarica i miei dati"],
@@ -97,12 +97,12 @@ const T = {
 
   // accounts and settings of SavReads
   name_t: ['Shown on your account, in every app of SavOffice that uses it.', 'Compare sul tuo account, in ogni app di SavOffice che lo usa.'],
-  settings_t: ['Your account (the same of SavSchedules, SavCalendar, SavNotes and SavPodcasts), how articles look and where they come from.', 'Il tuo account (lo stesso di SavSchedules, SavCalendar, SavNotes e SavPodcasts), come appaiono gli articoli e da dove arrivano.'],
+  settings_t: ['They apply to this account on every device.', 'Valgono per questo account su ogni dispositivo.'],
   your_data_t: ['Download what SavReads keeps, bring your list from another service or take everything with you, or delete the account.', 'Scarica quello che SavReads conserva, porta la tua lista da un altro servizio o porta via tutto, oppure elimina l’account.'],
   export_data_t: ['Your articles with their text, highlights, notes and tags, and the feeds you follow, in one file.', 'I tuoi articoli con il loro testo, evidenziazioni, note e tag, e i feed che segui, in un file.'],
   delete_account_short: ['It goes in every app of SavOffice, with everything in it.', 'Sparisce in tutte le app di SavOffice, con tutto quello che contiene.'],
   delete_account_text: ['The account is the same in every app of SavOffice: deleting it deletes it in all of them, for good, with everything it has there (documents, files, calendars, polls…), also for the people you shared them with.', 'L’account è lo stesso in tutte le app di SavOffice: eliminarlo lo elimina in tutte, per sempre, con tutto quello che contiene (documenti, file, calendari, sondaggi…), anche per le persone con cui li hai condivisi.'],
-  shared_account: ['This is your SavSchedules, SavCalendar, SavNotes and SavPodcasts account too: name, password and ways to sign in are the same in all the apps.', 'Questo è anche il tuo account SavSchedules, SavCalendar, SavNotes e SavPodcasts: nome, password e modi di accesso sono gli stessi in tutte le app.'],
+  shared_account: ['This is your SavOffice account: name, password and ways to sign in are the same in every SavOffice app.', 'Questo è il tuo account di SavOffice: nome, password e modi per entrare sono gli stessi in tutte le app di SavOffice.'],
   changelog_t: ['The versions of SavReads and what changed in each. This is version {v}.', 'Le versioni di SavReads e cosa è cambiato in ognuna. Questa è la versione {v}.'],
 
   // errors

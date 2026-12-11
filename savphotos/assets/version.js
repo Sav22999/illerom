@@ -1,6 +1,12 @@
 /** The version of SavPhotos (in the footer) and what changed in each one (the page #/changelog). Newest first. */
-export const VERSION = '1.2.11';
+export const VERSION = '1.2.12';
 export const CHANGES = [
+  {
+    v: '1.2.12', date: '2026-12-11', items: [
+      ['Admin area: the same name, sections and icons as in the other SavOffice apps', 'Area di amministrazione: lo stesso nome, le stesse sezioni e le stesse icone delle altre app di SavOffice'],
+      ['Settings: the same icons, descriptions and back button as in the other SavOffice apps; the note on the account says it is the one of SavOffice', 'Impostazioni: le stesse icone, le stesse descrizioni e lo stesso pulsante per tornare indietro delle altre app di SavOffice; la nota sull’account dice che è quello di SavOffice'],
+    ],
+  },
   {
     v: '1.2.11', date: '2026-12-11', items: [
       ['Face recognition is now entirely on your device: besides finding the faces, this browser also decides whose each face is (before, the server compared them). The server only keeps the result. The rules are the same as before, with the precision you chose', 'Il riconoscimento facciale ora avviene tutto sul tuo dispositivo: oltre a trovare i volti, è questo browser a decidere di chi è ogni volto (prima li confrontava il server). Il server conserva solo il risultato. Le regole sono le stesse di prima, con la precisione che hai scelto'],

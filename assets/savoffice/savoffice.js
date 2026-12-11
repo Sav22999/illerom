@@ -220,8 +220,10 @@ body:has([data-so-palette]) savoffice-apps > .so-cmd { display: none; }
       q.lastChild.setAttribute('name', 'search');
       const find = document.createElement('div');
       find.className = 'so-top';
+      // Registered here: an app's own set may not carry it (an unregistered name is fetched, and the CSP blocks that).
+      window.Sav?.registerIcon?.('so-pencil', '<path d="M21.174 6.812a1 1 0 0 0-3.986-3.987L3.842 16.174a2 2 0 0 0-.5.83l-1.321 4.352a.5.5 0 0 0 .623.622l4.353-1.32a2 2 0 0 0 .83-.497z"/><path d="m15 5 4 4"/>');
       const pencil = document.createElement('sav-button');
-      Object.entries({ icon: 'pencil', label: lang ? 'Riordina le app' : 'Reorder the apps', title: lang ? 'Riordina le app' : 'Reorder the apps', appearance: 'ghost', variant: 'neutral', square: '', size: 'sm' }).forEach(([k, v]) => pencil.setAttribute(k, v));
+      Object.entries({ icon: 'so-pencil', label: lang ? 'Riordina le app' : 'Reorder the apps', title: lang ? 'Riordina le app' : 'Reorder the apps', appearance: 'ghost', variant: 'neutral', square: '', size: 'sm' }).forEach(([k, v]) => pencil.setAttribute(k, v));
       find.append(q, pencil);
       // the apps in a <sav-grid> of four columns, also on phones (keep)
       const grid = document.createElement('sav-grid');

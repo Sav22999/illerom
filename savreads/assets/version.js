@@ -1,7 +1,12 @@
 /** The version of SavReads (in the footer) and what changed in each one (the page #/changelog). Newest first. */
-export const VERSION = '1.1.11';
+export const VERSION = '1.1.12';
 
 export const CHANGES = [
+  {
+    v: '1.1.12', date: '2026-12-11', items: [
+      ['Settings: the same icons, descriptions and back button as in the other SavOffice apps; the note on the account says it is the one of SavOffice', 'Impostazioni: le stesse icone, le stesse descrizioni e lo stesso pulsante per tornare indietro delle altre app di SavOffice; la nota sull’account dice che è quello di SavOffice'],
+    ],
+  },
   {
     v: '1.1.11', date: '2026-12-11', items: [
       ['Settings: the same sections, names and order as in the other SavOffice apps; import and export (Pocket, Instapaper, .savrea, OPML) are now in «Your data»', 'Impostazioni: le stesse sezioni, gli stessi nomi e lo stesso ordine delle altre app di SavOffice; importa ed esporta (Pocket, Instapaper, .savrea, OPML) ora sono in «I tuoi dati»'],

@@ -2370,6 +2370,18 @@ sav-avatar {
     margin-bottom: 1.2rem;
 }
 
+/* the admin area: the title of each section and the privacy note, as in the other SavOffice apps */
+.abody .ah {
+    font-size: 1.5rem;
+    letter-spacing: -.025em;
+    margin: .3rem 0 1rem;
+}
+
+.abody > sav-alert {
+    display: block;
+    margin-top: 1rem;
+}
+
 .afilter {
     display: flex;
     gap: .8rem;

@@ -1,7 +1,12 @@
 /** The version of SavNewsletters (in the footer) and what changed in each one (the page #/changelog). Newest first. */
-export const VERSION = '1.2.12';
+export const VERSION = '1.2.13';
 
 export const CHANGES = [
+  {
+    v: '1.2.13', date: '2026-12-11', items: [
+      ['Admin area: the same name, sections and icons as in the other SavOffice apps', 'Area di amministrazione: lo stesso nome, le stesse sezioni e le stesse icone delle altre app di SavOffice'],
+    ],
+  },
   {
     v: '1.2.12', date: '2026-12-11', items: [
       ['Account: the same names as in the other SavOffice apps (“Delete the account”, “Change the password”)', 'Account: gli stessi nomi delle altre app di SavOffice («Elimina l’account», «Cambia la password»)'],
