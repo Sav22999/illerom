@@ -195,7 +195,7 @@ export function openViewer({ items, index, more, actions = {}, pub = null, perso
         const p = (await api('photos.person', undefined, { id: f.person })).person;
         await changed(await nameDialog({ person: p }));
       }],
-      ['scan-face', t('tag_other'), async () => { const { nameDialog } = await import('./people.js'); await changed(await nameDialog({ face: f })); }],
+      ['scan-face', t('tag_other'), async () => { const { nameDialog } = await import('./people.js'); await changed(await nameDialog({ face: f, onUndo: () => changed({}) })); }],
       '-',
       ['tag-x', t('tag_remove'), () => removeTag(x, f, false)],
       ['ban', t('tag_notface'), () => removeTag(x, f, true)],
@@ -341,7 +341,7 @@ export function openViewer({ items, index, more, actions = {}, pub = null, perso
     let it;
     try { it = (await api('photos.item', undefined, { id: x.id })).item; } catch { put(info, h('p.muted', t('err_load'))); return; }
     if (items[i] !== x || !infoOn) return;
-    put(info, detailsList(it, { close: () => d.hide(), onFace: actions.face ? async (f) => { if (await actions.face(f)) drawInfo(x); } : null, onKinds: pub ? null : () => { actions.faceChanged?.(); drawInfo(x); } }));
+    put(info, detailsList(it, { close: () => d.hide(), onFace: actions.face ? async (f) => { if (await actions.face(f)) { drawInfo(x); if (items[i] === x && !closed) drawTags(x, true); } } : null, onKinds: pub ? null : () => { actions.faceChanged?.(); drawInfo(x); } }));
   }
 
   // ---------------------------------------------------------------- moving and closing

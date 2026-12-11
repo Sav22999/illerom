@@ -1,6 +1,12 @@
 /** The version of SavPhotos (in the footer) and what changed in each one (the page #/changelog). Newest first. */
-export const VERSION = '1.2.2';
+export const VERSION = '1.2.3';
 export const CHANGES = [
+  {
+    v: '1.2.3', date: '2026-12-11', items: [
+      ['“Who is it?” on a face: “Remove this tag” and “This is not a face” are in the window too, as in the menu of a tag, with Undo', '“Chi è?” su un volto: anche nella finestra ci sono “Togli questo tag” e “Questo non è un volto”, come nel menu di un tag, con Annulla'],
+      ['Admin: no more note that SavPhotos is not in the list of the apps (it is), and “Off” no longer says it is being tried', 'Amministrazione: non c’è più l’avviso che SavPhotos non è nella lista delle app (lo è), e “Spento” non parla più di prove'],
+    ],
+  },
   {
     v: '1.2.2', date: '2026-12-11', items: [
       ['SavPhotos is open to everybody with a SavOffice account: no invitation needed any more', 'SavPhotos è aperto a tutti quelli che hanno un account di SavOffice: non serve più un invito'],

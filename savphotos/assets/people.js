@@ -138,7 +138,7 @@ export function meTag(p) {
   return p?.me && p.name ? h('span.pme', t('you')) : null;
 }
 
-export function nameDialog({ person = null, face = null, title = '' } = {}) {
+export function nameDialog({ person = null, face = null, title = '', onUndo = null } = {}) {
   return new Promise((resolve) => {
     let out = null, people = [], chosen = null, relation = null; // chosen: {kind: 'contact', id, name, relation, me}; relation: null = as the contact has it
     const cur = person || (face?.person ? { id: face.person, name: face.name, me: face.me } : null);
@@ -237,9 +237,23 @@ export function nameDialog({ person = null, face = null, title = '' } = {}) {
       if (!id || isMe.checked === !!(out ? out.me : cur?.me)) return;
       out = await setMe({ ...(out || cur), id }, isMe.checked);
     };
+    // a face found (not one just added by hand, which Cancel drops): its tag taken away from this photo, or "This is not a
+    // face" (never found anywhere again), as in the menu of a tag in the viewer; with Undo (then onUndo, to draw it again)
+    const removeFace = async (notface, b) => {
+      b.loading = true;
+      try {
+        const { off } = await api('photos.face.remove', { id: face.id, notface });
+        out = { removed: true, notface };
+        did(t(notface ? 'tag_notface_done' : 'tag_removed'), async () => { await api('photos.face.restore', { off }); await onUndo?.(); }, { icon: 'tag-x' });
+        d.hide();
+      } catch (e) { b.loading = false; toast(errText(e), 'danger'); }
+    };
+    const rm = face?.id && !face.added ? h('div.nrm',
+      btn(t('tag_remove'), { size: 'sm', appearance: 'ghost', icon: 'tag-x', onclick: (e) => removeFace(false, e.currentTarget) }),
+      btn(t('tag_notface'), { size: 'sm', appearance: 'ghost', icon: 'ban', onclick: (e) => removeFace(true, e.currentTarget) })) : null;
     const d = dialog({
       title: title || t(face ? 'who_is' : cur?.name ? 'rename_person' : 'add_name'), width: '28rem',
-      body: h('div.nbody', face ? h('div.nface', h('img', { src: faceUrl(face.id), alt: '' })) : null, input, linked, list, pickBtn, picker, isMe, make, relBox, h('small.muted', t('name_private'))),
+      body: h('div.nbody', face ? h('div.nface', h('img', { src: faceUrl(face.id), alt: '' })) : null, input, linked, list, pickBtn, picker, isMe, make, relBox, rm, h('small.muted', t('name_private'))),
       actions: [
         face && face.person && !face.added ? { label: t('not_this_person'), run: async () => { out = (await api('photos.face.assign', { ids: [face.id], person: null })).person; } } : null,
         { label: t('cancel') },

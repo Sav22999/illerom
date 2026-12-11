@@ -337,7 +337,7 @@ export async function library(root, mode, arg) {
     const reopen = () => { infoMemo.clear(); if (inDialog) { closeDialog?.(); toggleInfo(true); } else drawInfo(); };
     return [h('div.ihead', h('span.iic', icon(x.video ? 'film' : 'image')), h('h3', { title: it.name }, it.name), close),
       h('button.ithumb', { type: 'button', title: t(x.video ? 'open_video' : 'open_photo'), onclick: () => { closeDialog?.(); view(grid.items.indexOf(x)); } }, (() => { const im = h('img', { alt: '' }); thumbFor(x).then((u) => { im.src = u; }, () => im.replaceWith(icon(x.video ? 'film' : 'image'))); return im; })()),
-      detailsRows(it, { onFace: async (f) => { const { nameDialog } = await import('./people.js'); if (await nameDialog({ face: f })) reopen(); }, close: () => closeDialog?.() }),
+      detailsRows(it, { onFace: async (f) => { const { nameDialog } = await import('./people.js'); if (await nameDialog({ face: f, onUndo: reopen })) reopen(); }, close: () => closeDialog?.() }),
       h('div.prow.wrap.iact', btn(t('all_details'), { size: 'sm', icon: 'list', onclick: () => allDetails(it) }), btn(t('show_in_drive'), { size: 'sm', icon: 'folder-open', href: driveUrl(it.folder ? '#/f/' + it.folder : '#/') }))];
   }
 
@@ -405,7 +405,7 @@ export async function library(root, mode, arg) {
         vault: (x) => new Promise((res) => { toVault([x], (ids) => res(ids.includes(x.id))).then(() => res(false)); }),
         remove: mode === 'album' ? async (x) => { await removeFromAlbum([x]); return true; } : null,
         cover: mode === 'album' ? (x) => setCover(x) : null,
-        face: async (f) => { const { nameDialog } = await import('./people.js'); const p = await nameDialog({ face: f }); if (p) infoMemo.clear(); return p; },
+        face: async (f) => { const { nameDialog } = await import('./people.js'); const p = await nameDialog({ face: f, onUndo: () => { infoMemo.clear(); facesDirty = true; } }); if (p) { infoMemo.clear(); facesDirty = true; } return p; },
         // a name changed from a tag on a face: what is remembered of the photos is read again, the page when it is a person's
         faceChanged: () => { infoMemo.clear(); facesDirty = true; },
       },

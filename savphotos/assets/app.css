@@ -343,6 +343,7 @@ sav-infinite-scroll:has(.gskel)::part(footer) { display: none; } /* the skeleton
 .nopt:hover, .nopt:focus-visible { background: var(--sav-color-surface-2); outline: none; } .nopt img { width: 2rem; height: 2rem; border-radius: 50%; object-fit: cover; } .nopt > sav-icon { width: 2rem; font-size: 1.2rem; color: var(--sav-color-text-muted); }
 .nopt span { display: grid; min-width: 0; } .nopt small { color: var(--sav-color-text-muted); font-size: .78rem; }
 .npickb { justify-self: start; }
+.nrm { display: flex; flex-wrap: wrap; gap: .2rem .4rem; padding-top: .55rem; border-top: 1px solid var(--sav-color-border, rgba(128,128,128,.25)); }
 .npick { display: grid; gap: .4rem; padding: .5rem; border: 1px solid var(--sav-color-border); border-radius: 12px; }
 .npick[hidden], .nrel[hidden], .npickb[hidden] { display: none; }
 .nplist { max-height: 15rem; overflow: auto; margin: 0; }

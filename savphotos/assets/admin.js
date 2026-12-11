@@ -39,7 +39,6 @@ export async function admin(root, tab) {
       h('sav-radio', { value: 'on' }, h('b', t('a_def_on')), h('br'), h('small.muted', t('a_def_on_t'))));
     put(main, h('h1.ah', t('a_settings')), h('p.muted', t('a_settings_t')),
       h('sav-card.acard', h('div.form', h('h2', t('a_who')), def, h('p.muted.small', t('a_masters_note')))),
-      h('sav-alert', { variant: 'warning' }, t('a_publish_note')),
       h('div.prow', btn(t('save'), { variant: 'primary', appearance: 'solid', icon: 'check', onclick: async () => { await api('photos.admin.settings', { defaultOn: def.value === 'on' }); toast(t('settings_saved'), 'success'); } })));
     return;
   }
