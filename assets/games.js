@@ -45,17 +45,23 @@
         const th = document.documentElement.getAttribute('data-theme');
         return th === 'dark' || (th !== 'light' && matchMedia('(prefers-color-scheme: dark)').matches);
     };
-    // the mark of Illerom (include/lib.php, wordmark()): its bars, slanted
-    const MARK = '<svg viewBox="0 0 454 100" aria-hidden="true"><g transform="matrix(1 0 .5 1 0 0)">'
-        + [[0, 0, 15, 100], [31, 0, 15, 100], [62, 0, 15, 100], [104, 0, 48, 15], [104, 42.5, 48, 15], [104, 85, 48, 15], [179, 0, 15, 100], [210, 50, 15, 50], [252, 0, 48, 15], [252, 85, 48, 15], [327, 0, 15, 100], [358, 0, 15, 100], [389, 0, 15, 100]]
-            .map(([x, y, w, h]) => `<rect x="${x}" y="${y}" width="${w}" height="${h}"/>`).join('') + '</g></svg>';
+    // The name of Illerom, as the logo rules ask (illerom.eu/logos): the official file, never retyped or recoloured, the one
+    // for light or dark backgrounds after the panel's own background, at least 12 px tall with half its height free around it
+    const NAME = (onDark) => new URL('assets/brand/illerom-name' + (onDark ? '-dark' : '') + '.svg', base).href;
+    const isDarkBg = (el) => {
+        const m = getComputedStyle(el).backgroundColor.match(/[\d.]+/g);
+        if (!m || (m.length > 3 && +m[3] === 0)) return dark();
+        const [r, g, b] = m.slice(0, 3).map((v) => { v /= 255; return v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4; });
+        return 0.2126 * r + 0.7152 * g + 0.0722 * b < 0.18; // the name in #2A1430 or #F3ECF7, whichever stands out more
+    };
     const GRID = '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="5" cy="5" r="2"/><circle cx="12" cy="5" r="2"/><circle cx="19" cy="5" r="2"/><circle cx="5" cy="12" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="19" cy="12" r="2"/><circle cx="5" cy="19" r="2"/><circle cx="12" cy="19" r="2"/><circle cx="19" cy="19" r="2"/></svg>';
 
     // Each game can dress the button and the panel as its own controls (in its stylesheet, light and dark):
     //   --ilg-bg, --ilg-fg, --ilg-muted, --ilg-line, --ilg-pop, --ilg-hover, --ilg-cur, --ilg-accent, --ilg-font, --ilg-title-font,
     //   --ilg-btn-radius, --ilg-btn-border, --ilg-btn-shadow, --ilg-btn-weight, --ilg-btn-h, --ilg-btn-blur,
-    //   --ilg-pop-radius, --ilg-pop-border, --ilg-pop-shadow, --ilg-tile-radius, --ilg-icon-radius
-    // Whatever a game leaves out falls back to a neutral look (the --_ilg-* below).
+    //   --ilg-pop-radius, --ilg-pop-border, --ilg-pop-shadow, --ilg-tile-radius
+    // Whatever a game leaves out falls back to a neutral look (the --_ilg-* below). The icons of the games and the name of
+    // Illerom are logos: shown as they are, never cropped, rounded, recoloured or shadowed (illerom.eu/logos).
     const css = `
 .ilg,.ilg *{box-sizing:border-box}
 .ilg{--_ilg-bg:rgba(255,255,255,.92);--_ilg-pop:#fff;--_ilg-fg:#1d1f24;--_ilg-muted:#6b7080;--_ilg-line:rgba(0,0,0,.1);--_ilg-hover:rgba(0,0,0,.05);--_ilg-cur:rgba(0,0,0,.07);font-family:var(--ilg-font,inherit);color:var(--ilg-fg,var(--_ilg-fg))}
@@ -74,13 +80,12 @@
 #ilg-pop .ilg-g{display:grid;justify-items:center;align-content:start;gap:5px;padding:10px 4px 9px;border:var(--ilg-tile-border,0);border-radius:var(--ilg-tile-radius,14px);color:inherit;text-decoration:none;text-align:center;line-height:1.2}
 #ilg-pop .ilg-g:hover{background:var(--ilg-hover,var(--_ilg-hover))}
 #ilg-pop .ilg-g[aria-current]{background:var(--ilg-cur,var(--_ilg-cur));box-shadow:var(--ilg-cur-shadow,none)}
-#ilg-pop .ilg-g img{width:42px;height:42px;border-radius:var(--ilg-icon-radius,11px)}
+#ilg-pop .ilg-g img{width:42px;height:42px;object-fit:contain}
 #ilg-pop .ilg-g b{font-size:12.5px;font-weight:var(--ilg-name-weight,650);max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 #ilg-pop .ilg-g small{font-size:10.5px;color:var(--ilg-muted,var(--_ilg-muted));max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 #ilg-pop footer{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-top:8px;padding:10px 4px 2px;border-top:1px solid var(--ilg-line,var(--_ilg-line));font-size:12px}
-#ilg-pop footer span{display:inline-flex;align-items:center;gap:7px;color:var(--ilg-muted,var(--_ilg-muted))}
-#ilg-pop footer span svg{width:38px;height:auto;fill:var(--ilg-mark,#7b2156);flex:none}
-#ilg-pop.ilg-dark footer span svg{fill:var(--ilg-mark,#e7a6cb)}
+#ilg-pop footer span{display:inline-flex;align-items:center;gap:8px;min-width:0;color:var(--ilg-muted,var(--_ilg-muted))}
+#ilg-pop footer span img{display:block;width:auto;height:13px;margin:7px 0;flex:none}
 #ilg-pop footer a{color:var(--ilg-link,inherit);font-weight:650;text-decoration:none;white-space:nowrap}
 #ilg-pop footer a:hover{text-decoration:underline}
 #ilg-shade{position:fixed;inset:0;z-index:100000;background:rgba(10,12,16,.35);animation:ilg-fade .18s}
@@ -158,8 +163,11 @@
         }
         const foot = document.createElement('footer');
         const n = document.createElement('span');
-        n.innerHTML = MARK;
-        n.append(note);
+        const mark = document.createElement('img');
+        mark.alt = 'Illerom';
+        mark.width = 59; // 454 × 100, at 13 px tall
+        mark.height = 13;
+        n.append(mark, note);
         const link = document.createElement('a');
         link.href = new URL('?cat=games', base).href;
         link.textContent = all + ' →';
@@ -173,6 +181,7 @@
             document.body.append(shade);
         }
         document.body.append(pop);
+        mark.src = NAME(isDarkBg(pop)); // after it is in the page, so the game's own background is known
         btn.setAttribute('aria-expanded', 'true');
         addEventListener('keydown', onKey, true);
         (pop.querySelector('[aria-current]') || pop.querySelector('a')).focus({preventScroll: true});

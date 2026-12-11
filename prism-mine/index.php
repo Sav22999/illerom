@@ -589,6 +589,6 @@ $levelChips = function ($name, $default) {
 <script src="learn.js?v=<?= $v ?>"></script>
 <script src="game.js?v=<?= $v ?>"></script>
 <script src="../assets/getapp.js?v=3" data-app="Prism Mine" data-play="com.saverio.prismmine" data-accent="#B4660C" defer></script>
-<script src="../assets/games.js?v=2" data-current="prism-mine" data-home="#screen-lobby.active" defer></script>
+<script src="../assets/games.js?v=3" data-current="prism-mine" data-home="#screen-lobby.active" defer></script>
 </body>
 </html>

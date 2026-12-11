@@ -889,6 +889,6 @@ require dirname(__DIR__) . '/gamekit/boot.php';
 <script src="solo.js?v=<?= $v ?>" defer></script>
 <script src="game.js?v=<?= $v ?>" defer></script>
 <script src="../assets/getapp.js?v=3" data-app="FaceGuess" data-play="com.saverio.faceguess" data-accent="#5B4BD6" defer></script>
-<script src="../assets/games.js?v=2" data-current="faceguess" data-home="#screen-lobby.active" defer></script>
+<script src="../assets/games.js?v=3" data-current="faceguess" data-home="#screen-lobby.active" defer></script>
 </body>
 </html>

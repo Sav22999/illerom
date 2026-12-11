@@ -3995,7 +3995,6 @@ input[type="text"]:focus {
     --ilg-hover: var(--bg-card-hover);
     --ilg-cur: color-mix(in srgb, var(--accent) 16%, transparent);
     --ilg-accent: var(--accent);
-    --ilg-mark: var(--accent);
     --ilg-btn-border: 1px solid var(--border);
     --ilg-btn-shadow: 0 2px 8px color-mix(in srgb, var(--accent) 12%, transparent);
     --ilg-btn-weight: 800;
@@ -4004,7 +4003,6 @@ input[type="text"]:focus {
     --ilg-pop-radius: 20px;
     --ilg-pop-shadow: var(--shadow), 0 0 0 1px var(--border);
     --ilg-tile-radius: 14px;
-    --ilg-icon-radius: 12px;
     --ga-bg: var(--bg-card);
     --ga-fg: var(--text);
     --ga-muted: var(--text-muted);

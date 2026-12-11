@@ -660,6 +660,6 @@ $bonusSwitch = fn($id) => '<label class="option-row compact"><span><span data-i1
 <script src="learn.js?v=<?= $v ?>" defer></script>
 <script src="game.js?v=<?= $v ?>" defer></script>
 <script src="../assets/getapp.js?v=3" data-app="Sea Battle" data-play="com.saverio.seabattle" data-accent="#0E7A72" defer></script>
-<script src="../assets/games.js?v=2" data-current="sea-battle" data-home="#screen-lobby.active" defer></script>
+<script src="../assets/games.js?v=3" data-current="sea-battle" data-home="#screen-lobby.active" defer></script>
 </body>
 </html>

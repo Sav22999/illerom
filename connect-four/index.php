@@ -746,6 +746,6 @@ $timeChips = function ($name, $default) {
 <script src="releases.js?v=<?= $v ?>" defer></script>
 <script src="game.js?v=<?= $v ?>" defer></script>
 <script src="../assets/getapp.js?v=3" data-app="Connect Four" data-play="com.saverio.connectfour" data-accent="#A21CAF" defer></script>
-<script src="../assets/games.js?v=2" data-current="connect-four" data-home="#screen-lobby.active" defer></script>
+<script src="../assets/games.js?v=3" data-current="connect-four" data-home="#screen-lobby.active" defer></script>
 </body>
 </html>

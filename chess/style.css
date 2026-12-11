@@ -4298,7 +4298,6 @@ body.chat-open .chat-backdrop {
     --ilg-hover: var(--bg-card-hover);
     --ilg-cur: color-mix(in srgb, var(--accent) 14%, transparent);
     --ilg-accent: var(--accent);
-    --ilg-mark: var(--accent);
     --ilg-btn-border: 1px solid var(--border);
     --ilg-btn-shadow: none;
     --ilg-btn-shadow-hover: 0 4px 14px rgba(0, 0, 0, .1);

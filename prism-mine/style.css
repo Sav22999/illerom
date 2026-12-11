@@ -2794,7 +2794,6 @@ input[type="text"]:focus {
     --ilg-hover: var(--surface-2);
     --ilg-cur: var(--accent-soft);
     --ilg-accent: var(--accent);
-    --ilg-mark: var(--accent);
     --ilg-title-font: var(--font-display);
     --ilg-btn-border: 1px solid var(--border);
     --ilg-btn-radius: 11px;
@@ -2806,7 +2805,6 @@ input[type="text"]:focus {
     --ilg-pop-radius: 18px;
     --ilg-pop-shadow: var(--shadow), 0 0 0 1px var(--border-strong);
     --ilg-tile-radius: 12px;
-    --ilg-icon-radius: 10px;
     --ga-bg: var(--surface);
     --ga-fg: var(--text);
     --ga-muted: var(--muted);

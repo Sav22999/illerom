@@ -3356,7 +3356,6 @@ h1, h2, h3, .step-title, .btn, .action-btn, .mode-tab, .chip, .turn-indicator,
     --ilg-hover: var(--bg-card-hover);
     --ilg-cur: var(--accent-soft);
     --ilg-accent: var(--accent);
-    --ilg-mark: var(--accent);
     --ilg-title-font: var(--font-display);
     --ilg-btn-border: 1px solid var(--border);
     --ilg-btn-shadow: none;
@@ -3367,7 +3366,6 @@ h1, h2, h3, .step-title, .btn, .action-btn, .mode-tab, .chip, .turn-indicator,
     --ilg-pop-radius: var(--radius);
     --ilg-pop-shadow: var(--shadow), 0 0 0 1px var(--border-hover);
     --ilg-tile-radius: var(--radius-sm);
-    --ilg-icon-radius: 12px;
     --ga-bg: var(--bg-card);
     --ga-fg: var(--text);
     --ga-muted: var(--text-muted);

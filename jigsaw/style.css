@@ -1615,7 +1615,6 @@ canvas.thumb {
     --ilg-hover: var(--surface-2);
     --ilg-cur: var(--primary-soft);
     --ilg-accent: var(--primary);
-    --ilg-mark: var(--primary);
     --ilg-btn-border: 1px solid var(--line);
     --ilg-btn-shadow: none;
     --ilg-btn-shadow-hover: 0 1px 3px rgba(0, 0, 0, .12);
@@ -1625,5 +1624,4 @@ canvas.thumb {
     --ilg-pop-radius: 22px;
     --ilg-pop-shadow: var(--shadow), 0 0 0 1px var(--line);
     --ilg-tile-radius: 14px;
-    --ilg-icon-radius: 12px;
 }

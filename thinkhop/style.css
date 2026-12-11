@@ -6540,7 +6540,6 @@ textarea.report-desc {
     --ilg-cur: var(--primary-soft);
     --ilg-cur-shadow: inset 0 0 0 2px var(--ink);
     --ilg-accent: var(--primary);
-    --ilg-mark: var(--primary);
     --ilg-btn-border: 2px solid var(--ink);
     --ilg-btn-radius: 10px;
     --ilg-btn-shadow: 2px 2px 0 var(--ink);
