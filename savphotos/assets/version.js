@@ -1,6 +1,11 @@
 /** The version of SavPhotos (in the footer) and what changed in each one (the page #/changelog). Newest first. */
-export const VERSION = '1.2.13';
+export const VERSION = '1.2.14';
 export const CHANGES = [
+  {
+    v: '1.2.14', date: '2026-12-12', items: [
+      ['Icons: the same drawing in every SavOffice app (some apps drew the account, the look, the trash and other common icons in another way)', 'Icone: lo stesso disegno in tutte le app di SavOffice (alcune app disegnavano l’account, l’aspetto, il cestino e altre icone comuni in un altro modo)'],
+    ],
+  },
   {
     v: '1.2.13', date: '2026-12-12', items: [
       ['Settings › Where faces are recognised: “Device only” (the default: this browser also decides whose each face is, the server never compares faces) or “Device and server” (the server decides, as up to 1.2.10: lighter on phones, but the faces are compared on the server). Under the choice, what each one gives and costs', 'Impostazioni › Dove vengono riconosciuti i volti: «Solo dispositivo» (di base: questo browser decide anche di chi è ogni volto, il server non confronta mai i volti) oppure «Dispositivo e server» (decide il server, come fino alla 1.2.10: più leggero sui telefoni, ma i volti vengono confrontati sul server). Sotto la scelta, cosa offre e cosa costa ciascuna'],
