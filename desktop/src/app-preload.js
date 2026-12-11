@@ -8,7 +8,7 @@
  *   toolbox()  shows the Toolbox
  *   orderChanged()  the order of the apps was changed with the pencil of the grid: the Toolbox and the menus read it again
  *   uploads(st)  the uploads going on in the page, for the icon of the menu bar or tray (uploads.js, tray.js)
- *   finder     SavDrive in Finder (finder.js): show({url, user, key?}), off({url}), state({url, user})
+ *   finder     SavDrive in Finder (finder.js): show({url, user, key?}, onStep?), off({url}), state({url, user})
  * It also puts the style of SavComponents chosen in the Toolbox on the pages (sav-style-soft | tilt | glass).
  */
 const { contextBridge, ipcRenderer } = require('electron');
@@ -61,7 +61,13 @@ contextBridge.exposeInMainWorld('SavOfficeDesktop', {
   /** the uploads going on in the page ({ left, n, sent, size }, or null when over): the icon of the menu bar shows them */
   uploads: (st) => ipcRenderer.send('desk-uploads', st ? { left: +st.left || 0, n: +st.n || 0, sent: +st.sent || 0, size: +st.size || 0 } : null),
   finder: {
-    show: (o) => ipcRenderer.invoke('desk-finder-show', { url: String(o?.url || ''), user: String(o?.user || ''), key: o?.key ? String(o.key) : undefined }),
+    // onStep(name): each step as it starts (check, key, verify, mount, slow, open: finder.js), to show what is going on
+    show: (o, onStep) => {
+      const tell = (e, d) => { try { onStep(String(d?.step || '')); } catch { /* the page's own trouble */ } };
+      if (typeof onStep === 'function') ipcRenderer.on('desk-finder-step', tell);
+      return ipcRenderer.invoke('desk-finder-show', { url: String(o?.url || ''), user: String(o?.user || ''), key: o?.key ? String(o.key) : undefined })
+        .finally(() => ipcRenderer.removeListener('desk-finder-step', tell));
+    },
     off: (o) => ipcRenderer.invoke('desk-finder-off', { url: String(o?.url || '') }),
     state: (o) => ipcRenderer.invoke('desk-finder-state', { url: String(o?.url || ''), user: String(o?.user || '') }),
   },
