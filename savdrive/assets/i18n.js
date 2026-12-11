@@ -513,6 +513,7 @@ const T = {
   dav_st_slow: ['macOS is still connecting SavDrive. If one of its windows is waiting behind this one, click Connect there.', 'macOS sta ancora collegando SavDrive. Se dietro questa finestra ce n’è una di macOS in attesa, fai clic su Connetti.'],
   dav_st_open: ['Opening SavDrive in Finder…', 'Apro SavDrive nel Finder…'],
   dav_secs: ['{n} s', '{n} s'], dav_retry: ['Try again', 'Riprova'],
+  dav_sidebar_tip: ['SavDrive is connected. In the Finder sidebar macOS lists it under Locations with the name of the server (www.illerom.eu): to see it as SavDrive, drag SavDrive from the top of its Finder window into Favorites.', 'SavDrive è collegato. Nella barra laterale del Finder macOS lo mostra in Posizioni con il nome del server (www.illerom.eu): per vederlo come SavDrive, trascina SavDrive dalla parte alta della sua finestra del Finder in Preferiti.'],
   dav_hint_cancelled: ['SavDrive is connected only after you click Connect in the window of macOS.', 'SavDrive si collega solo dopo che fai clic su Connetti nella finestra di macOS.'],
   dav_hint_window: ['Look for a window of macOS waiting for you (it may be behind this one), or connect by hand: in Finder, Go › Connect to Server.', 'Cerca una finestra di macOS in attesa (può essere dietro questa), oppure collegati a mano: nel Finder, Vai › Connessione al server.'],
   dav_hint_net: ['Check the internet connection of this Mac, then try again.', 'Controlla la connessione a internet di questo Mac, poi riprova.'],

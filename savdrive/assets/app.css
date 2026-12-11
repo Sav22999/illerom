@@ -464,3 +464,4 @@ summary.ar { list-style: none; cursor: pointer; border-radius: 0; } summary.ar::
 .davfail { width: 100%; }
 .davfail > div { margin-top: .25rem; }
 .davfail-a { margin-top: .5rem !important; }
+.davtip { width: 100%; }

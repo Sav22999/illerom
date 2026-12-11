@@ -84,7 +84,9 @@ export function settingsScreen(root, want = '') {
       put(fst, h('sav-spinner'), h('span.davstep', t('dav_st_' + name)), secs);
       fst.hidden = false;
     };
-    const stopLine = () => { clearInterval(clock); fst.hidden = true; put(fst); };
+    // once connected: under Locations Finder names a network drive after its server (www.illerom.eu), which a page or an
+    // app cannot change; in Favorites, where the person can drag it, it keeps its own name, SavDrive
+    const tipLine = () => { clearInterval(clock); put(fst, h('sav-alert.davtip', { variant: 'neutral' }, icon('info', { slot: 'icon' }), t('dav_sidebar_tip'))); fst.hidden = false; };
     async function inFinder() {
       if (busy) return;
       busy = true;
@@ -103,7 +105,7 @@ export function settingsScreen(root, want = '') {
           r = await show(await newKey(t('dav_this_mac')));
         }
         if (!r.ok) throw Object.assign(new Error('dav_' + r.error), { code: 'dav_' + r.error });
-        stopLine();
+        tipLine();
         toast(t('dav_in_finder'), 'success');
       } catch (e) {
         clearInterval(clock);
@@ -131,7 +133,13 @@ export function settingsScreen(root, want = '') {
           h('p', h('a', { href: '../savoffice/help/savdrive-webdav/', target: '_blank', rel: 'noopener' }, t('dav_guide')))),
         h('p.muted.small', icon('info'), ' ', t('dav_note')));
     }
-    fetch('api/?r=dav.list', { credentials: 'same-origin' }).then((r) => r.json()).then((r) => { if (!r.ok) throw Object.assign(new Error(r.error), { code: r.error }); info = r; draw(); }).catch((e) => { put(box, h('h2', t('dav_title')), h('p.muted', errText(e))); });
+    fetch('api/?r=dav.list', { credentials: 'same-origin' }).then((r) => r.json()).then((r) => {
+      if (!r.ok) throw Object.assign(new Error(r.error), { code: r.error });
+      info = r;
+      draw();
+      // already connected (an older SavOffice for Mac has no state: then nothing is said)
+      desk?.state?.({ url: info.url, user: info.user }).then((st) => { if (st?.connected && !busy && fst.hidden) tipLine(); }).catch(() => {});
+    }).catch((e) => { put(box, h('h2', t('dav_title')), h('p.muted', errText(e))); });
     return box;
   };
 
