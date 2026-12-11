@@ -15,6 +15,7 @@
  *   <HOME>/apps/<slug>/state.json        { current: 'v-<id>', staged: 'v-<id>' | null, applyOnClose }
  *   <HOME>/apps/<slug>/v-<id>/meta.json   { id, cache, version, at, files: { url: { f, t, n } } }
  *   <HOME>/apps/<slug>/v-<id>/files/<f>
+ *   <HOME>/apps/history.json             the last updates made, newest first: [{ slug, from, to, at, notes? }]
  */
 const fs = require('fs');
 const fsp = fs.promises;
@@ -28,6 +29,7 @@ const catalog = require('./catalog.json');
 const SLUGS = new Set(catalog.map((a) => a.slug));
 const MAX_FILE = 40 * 1048576; // a single file kept in a bundle, at most
 const sha = (s) => crypto.createHash('sha1').update(s).digest('hex');
+const HISTORY = 40; // the updates remembered (Updates › Recent updates)
 const slugOf = (pathname) => pathname.split('/').filter(Boolean)[0] || '';
 const keyOf = (u) => { const x = new URL(u); x.hash = ''; return x.href; };
 const root = () => path.join(HOME, 'apps'); // shared by the Toolbox and the apps (env.js)
@@ -140,11 +142,27 @@ class Store extends EventEmitter {
     this.autoUpdate = () => true; // set by main.js, from the settings
     this.lastCheck = 0;
     this.checking = null;
+    this.history = []; // the last updates made: record()
+  }
+
+  /** Remembers an update made (an app switched to its new version, or SavOffice itself: toolbox.js). */
+  record(entry) {
+    this.history = [{ ...entry, at: entry.at || Date.now() }, ...this.history].slice(0, HISTORY);
+    const file = path.join(root(), 'history.json');
+    fsp.mkdir(root(), { recursive: true })
+      .then(() => fsp.writeFile(file + '.tmp', JSON.stringify(this.history)))
+      .then(() => fsp.rename(file + '.tmp', file))
+      .catch(() => { /* kept in memory until the next one */ });
+    this.changed();
   }
 
   /** Reads what is installed (at the start). */
   async load() {
     await fsp.mkdir(root(), { recursive: true });
+    try {
+      const h = JSON.parse(await fsp.readFile(path.join(root(), 'history.json'), 'utf8'));
+      if (Array.isArray(h)) this.history = h.filter((e) => e && typeof e.slug === 'string' && Number.isFinite(e.at)).slice(0, HISTORY);
+    } catch { /* nothing updated yet */ }
     for (const [slug, st] of this.apps) {
       try {
         const s = JSON.parse(await fsp.readFile(path.join(root(), slug, 'state.json'), 'utf8'));
@@ -291,9 +309,12 @@ class Store extends EventEmitter {
   async activate(slug) {
     const st = this.apps.get(slug);
     if (!st.staged) return false;
+    const was = st.bundle?.meta;
     st.bundle = st.staged; st.staged = null; st.applyOnClose = false;
     await this.writeState(slug);
     await this.tidy(slug);
+    // a reinstall (same version, its id with a suffix) is not an update
+    if (was && !st.bundle.id.startsWith(was.id + '-')) this.record({ slug, from: { version: was.version, cache: was.cache }, to: { version: st.bundle.meta.version, cache: st.bundle.meta.cache } });
     this.changed();
     this.emit('updated', slug);
     return true;

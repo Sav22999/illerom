@@ -59,7 +59,12 @@ updater.beforeInstall = async () => {
   for (const slug of installedSlugs()) if (bundles.running(slug)) await bundles.quit(slug);
   for (let i = 0; i < 20 && installedSlugs().some((s) => bundles.running(s)); i++) await new Promise((r) => setTimeout(r, 250));
 };
-updater.on('change', () => store.changed());
+updater.on('change', () => {
+  // the notes of a new SavOffice ready to install, for the history once it is installed (the start after, below)
+  const u = updater.state;
+  if (u.status === 'ready' && u.version && settings.get('selfPending')?.version !== u.version) settings.set({ selfPending: { version: u.version, notes: u.notes || null } });
+  store.changed();
+});
 
 /** The files an installed app opens: the file_handlers of its manifest (bundles.js writes them into its Info.plist). */
 async function typesOf(slug) {
@@ -310,7 +315,7 @@ const snapshot = () => ({
   apps: store.snapshot(), catalog, settings: { ...settings.all(), windows: undefined, account: undefined }, online, lang: lang(), lastCheck: store.lastCheck,
   checking: !!store.checking, version: app.getVersion(), shortcutsDir: shortcuts.dir(), separateSupported: bundles.supported(), selfUpdate: { ...updater.state, enabled: updater.enabled },
   account: account?.email ? account : null, accountKnown, handoff: handoffWaiting() ? 'waiting' : handoff?.error || null,
-  order: orderNow(), cloud: account?.email ? cloud : null, give: giveNow(),
+  order: orderNow(), cloud: account?.email ? cloud : null, give: giveNow(), history: store.history,
 });
 let pushTimer = null;
 store.on('change', () => {
@@ -487,6 +492,13 @@ else {
     protocol.handle(new URL(ORIGIN).protocol.replace(':', ''), serve(store));
     prepareSession(session);
     await store.load();
+    // SavOffice itself updated since the last start: into the history, with the notes kept when it was ready
+    const was = settings.get('lastVersion'), now = app.getVersion();
+    if (was !== now) {
+      const p = settings.get('selfPending');
+      if (was) store.record({ slug: 'savoffice', from: { version: was }, to: { version: now }, notes: p?.version === now ? p.notes || null : null });
+      settings.set({ lastVersion: now, selfPending: {} });
+    }
     // switches kept aside from the last time, for the apps that are not open
     for (const slug of SLUGS) { const st = store.apps.get(slug); if (st.staged && !store.isOpen(slug) && (settings.get('autoUpdate') || st.applyOnClose)) await store.activate(slug).catch(() => {}); }
     buildMenu();

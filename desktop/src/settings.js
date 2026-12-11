@@ -15,11 +15,13 @@
  *   style       'soft' | 'tilt' | 'glass': the style of SavComponents in the Toolbox and in the installed apps (app-preload.js)
  *   windows     where the windows of each app were, to open them there again
  *   account     the name and address of who is signed in (shown also without a connection)
+ *   lastVersion the version of SavOffice of the last start: when it changes, the update goes into the history (store.js)
+ *   selfPending { version, notes } of the new SavOffice ready to install: its notes go into the history once it is in
  */
 const fs = require('fs');
 const path = require('path');
 
-const DEFAULTS = { autoUpdate: true, checkHours: 6, shortcuts: true, separate: true, lang: 'auto', style: 'soft', tray: true, trayLook: 'color', traySearch: true, trayApps: true, trayCloud: false, trayUploads: true, trayUpdates: true, days: [], giveNext: 0, windows: {}, account: {}, order: [] };
+const DEFAULTS = { autoUpdate: true, checkHours: 6, shortcuts: true, separate: true, lang: 'auto', style: 'soft', tray: true, trayLook: 'color', traySearch: true, trayApps: true, trayCloud: false, trayUploads: true, trayUpdates: true, days: [], giveNext: 0, windows: {}, account: {}, order: [], lastVersion: '', selfPending: {} };
 const STYLES = ['soft', 'tilt', 'glass']; // the styles of SavComponents offered (sav-style-*)
 const LOOKS = ['color', 'auto', 'black', 'white']; // the icon in the menu bar or tray
 const env = require('./env');

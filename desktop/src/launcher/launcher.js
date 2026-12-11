@@ -65,6 +65,7 @@ const WORDS = {
     order_t: 'Trascina le app nell’ordine che vuoi, o usa Spazio e le frecce. È lo stesso ordine nella griglia di tutte le app di SavOffice, anche sul web, e resta salvato nel tuo account; le app non installate qui restano al loro posto.',
     su_avail: 'È uscita SavOffice {v}', su_avail_t: 'L’aggiornamento automatico è spento: scaricala quando vuoi.', su_get: 'Scarica e aggiorna',
     su_down: 'Scarico SavOffice {v}…', su_ready: 'SavOffice {v} è pronta', su_ready_t: 'Si installa da sola quando chiudi SavOffice, oppure adesso: SavOffice e le app aperte si chiudono e si riaprono.', su_ready_manual: 'Premi Aggiorna e riavvia: SavOffice e le app aperte si chiudono e si riaprono.',
+    hist_h: 'Ultimi aggiornamenti', hist_p: 'Cosa si è aggiornato su questo Mac, e quando.', hist_more: 'Mostra tutti ({n})', hist_less: 'Mostra meno', today: 'Oggi', yesterday: 'Ieri',
     details: 'Dettagli', d_feat: 'Cosa puoi fare', d_extra: 'In più', d_works: 'Funziona con', d_see: 'Vedi {app}', d_facts: 'In breve',
     d_status: 'Stato', d_account: 'Account', d_offline: 'Senza connessione', d_langs: 'Lingue', d_files: 'File', d_privacy: 'Privacy', d_privacy_l: 'Informativa dell’app',
     d_services: 'Servizi', d_services_l: 'Vedi lo stato', d_code: 'Codice', d_free: 'Gratis', d_all: 'Tutte le funzionalità', d_all_t: 'Tutto ciò che offre {app}, per gruppi.',
@@ -130,6 +131,7 @@ const WORDS = {
     order_t: 'Drag the apps into the order you like, or use Space and the arrows. It is the same order in the grid of every SavOffice app, on the web too, and it is kept with your account; the apps not installed here keep their places.',
     su_avail: 'SavOffice {v} is out', su_avail_t: 'Automatic updates are off: download it whenever you like.', su_get: 'Download and update',
     su_down: 'Downloading SavOffice {v}…', su_ready: 'SavOffice {v} is ready', su_ready_t: 'It installs by itself when you quit SavOffice, or now: SavOffice and the open apps close and open again.', su_ready_manual: 'Press Update and restart: SavOffice and the open apps close and open again.',
+    hist_h: 'Recent updates', hist_p: 'What was updated on this Mac, and when.', hist_more: 'Show all ({n})', hist_less: 'Show less', today: 'Today', yesterday: 'Yesterday',
     details: 'Details', d_feat: 'What you can do', d_extra: 'The extra', d_works: 'Works with', d_see: 'See {app}', d_facts: 'In short',
     d_status: 'Status', d_account: 'Account', d_offline: 'Without a connection', d_langs: 'Languages', d_files: 'Files', d_privacy: 'Privacy', d_privacy_l: 'Privacy notice of the app',
     d_services: 'Services', d_services_l: 'See the status', d_code: 'Code', d_free: 'Free', d_all: 'Everything it does', d_all_t: 'All that {app} offers, by group.',
@@ -556,6 +558,50 @@ function visible() {
   });
 }
 
+/* ------------------------------------------------------------------ Updates › Recent updates */
+
+let histAll = false; // the whole history, not only the last ones
+const HIST_SHORT = 6;
+
+/** "today, 07:41" · "yesterday, 18:02" · "3 Dec, 10:15" (with the year when it is not this one) */
+function when(ms) {
+  const d = new Date(ms), now = new Date(), loc = L() === 'it' ? 'it-IT' : 'en-GB';
+  const time = d.toLocaleTimeString(loc, { hour: '2-digit', minute: '2-digit' });
+  const day = (x) => new Date(x.getFullYear(), x.getMonth(), x.getDate()).getTime();
+  const diff = Math.round((day(now) - day(d)) / 864e5);
+  if (diff === 0) return `${t('today')}, ${time}`;
+  if (diff === 1) return `${t('yesterday')}, ${time}`;
+  return `${d.toLocaleDateString(loc, { day: 'numeric', month: 'short', year: d.getFullYear() === now.getFullYear() ? undefined : 'numeric' })}, ${time}`;
+}
+
+/** "1.4.0 → 1.5.0"; with the number of the build when only that changed. */
+function fromTo(a, b) {
+  const num = (v) => String(v?.cache || '').split('-').pop();
+  const one = (v, withBuild) => (v?.version ? v.version + (withBuild && v.cache ? ` (${num(v)})` : '') : v?.cache ? t('build', { n: num(v) }) : '?');
+  const same = a?.version && a.version === b?.version;
+  return `${one(a, same)} → ${one(b, same)}`;
+}
+
+/** The last updates made on this Mac (store.js history.json): the apps and SavOffice itself, newest first. */
+function historyBox() {
+  const list = (S.history || []).filter((e) => e.slug === 'savoffice' || info(e.slug));
+  if (!list.length) return null;
+  const shown = histAll ? list : list.slice(0, HIST_SHORT);
+  const rows = shown.map((e) => {
+    const c = e.slug === 'savoffice' ? { slug: 'savoffice', name: 'SavOffice', color: '#6a3fe0' } : info(e.slug);
+    const notes = e.notes ? (L() === 'it' ? e.notes.it : e.notes.en) || e.notes.it || '' : '';
+    return h('li.hrow', { style: `--c:${c.color}` },
+      h('img.hicon', { src: `icons/${c.slug}.svg`, alt: '' }),
+      h('div.hmain', h('div.hline',
+        e.slug === 'savoffice' ? h('b', c.name) : h('button.hname', { type: 'button', onclick: () => openApp(e.slug) }, c.name),
+        h('span.hver', fromTo(e.from, e.to))), notes ? newsBox(notes) : null),
+      h('time.hwhen', { datetime: new Date(e.at).toISOString(), title: new Date(e.at).toLocaleString(L() === 'it' ? 'it-IT' : 'en-GB') }, when(e.at)));
+  });
+  return h('section.hist', h('div.hhead', h('h2', t('hist_h')), h('p', t('hist_p'))),
+    h('sav-card.hcard', { appearance: 'outlined' }, h('ul.hlist', rows)),
+    list.length > HIST_SHORT ? h('div.hmore', btn(histAll ? t('hist_less') : t('hist_more', { n: list.length }), { appearance: 'ghost', icon: histAll ? 'chevron-up' : 'chevron-down', onclick: () => { histAll = !histAll; ui.main.dataset.view = ''; drawMain(); } })) : null);
+}
+
 /** the updates that can be made now: "Update all" (the open apps wait for their own Update, the busy ones are downloading) */
 const readyToUpdate = () => S.apps.filter((a) => a.installed && a.update && !a.open && !a.busy);
 
@@ -583,7 +629,7 @@ function drawMain() {
   }
   const grid = ui.main.querySelector('.grid');
   // only the cards change while something downloads: the open menus of the others stay open
-  const key = view + '|' + editing + '|' + query + '|' + readyToUpdate().length + '|' + S.online + '|' + !!S.account + '|' + S.accountKnown + '|' + S.handoff + '|' + JSON.stringify(S.selfUpdate || null);
+  const key = view + '|' + editing + '|' + query + '|' + readyToUpdate().length + '|' + S.online + '|' + !!S.account + '|' + S.accountKnown + '|' + S.handoff + '|' + JSON.stringify(S.selfUpdate || null) + '|' + (view === 'updates' ? JSON.stringify(S.history || []) + histAll : '');
   if (grid && body.classList?.contains('grid') && ui.main.dataset.view === key) put(grid, [...body.children]);
   else put(ui.main, h('div.dhead', h('div.dtitle', h('h1', head[0]), view === 'installed' && !editing && !query && list.length > 1 ? btn(t('order'), { icon: 'pencil', appearance: 'ghost', onclick: () => { editing = true; drawMain(); } }) : null,
     view === 'updates' && readyToUpdate().length ? btn(`${t('update_all')} (${readyToUpdate().length})`, { variant: 'primary', appearance: 'solid', icon: 'refresh', disabled: !S.account || (!S.online && !readyToUpdate().every((a) => a.staged)), onclick: () => api.updateAll() }) : null), h('p', head[1])), S.online ? null : h('sav-alert.offnote', { variant: 'warning', icon: 'cloud' }, t('offline_note')),
@@ -591,7 +637,8 @@ function drawMain() {
     !S.account && handoffNote(),
     !S.account && !S.handoff && (S.accountKnown || !S.online) ? h('sav-alert.offnote.accnote', { variant: 'primary', icon: 'user' }, h('b', t('acc_h')), h('p', t('acc_need') + ' ' + t('acc_p')),
       h('div.accbtns', signinButtons())) : null,
-    body);
+    body,
+    view === 'updates' && !editing ? historyBox() : null);
   ui.main.dataset.view = key;
 }
 
