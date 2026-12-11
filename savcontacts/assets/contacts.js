@@ -153,7 +153,8 @@ function build(root, view, key) {
       : drop(h('sav-button', { icon: 'arrow-down-a-z', label: t('sort_by'), appearance: 'ghost', variant: 'neutral', square: true, size: 'sm', title: t('sort_by') }), () => [
         ['', t('sort_first'), () => setPrefs({ sort: 'first' }).then(drawList), { check: prefs().sort !== 'last' }], ['', t('sort_last'), () => setPrefs({ sort: 'last' }).then(drawList), { check: prefs().sort === 'last' }]], { placement: 'bottom-end', label: t('sort_by') });
     put(head, view.kind === 'group' ? h('span.gdot', { style: `--g:${group(view.id)?.color}` }) : null,
-      h('div.ttl', h('h1', q ? t('results_for', { q: search.value.trim() }) : title()), h('small', count === 1 ? t('one_contact') : t('n_contacts', { n: count.toLocaleString(getLang()) }))), sortBtn, more);
+      h('div.ttl', h('h1', q ? t('results_for', { q: search.value.trim() }) : title()), h('small', count === 1 ? t('one_contact') : t('n_contacts', { n: count.toLocaleString(getLang()) }))), sortBtn,
+      view.kind === 'trash' && trash?.length && !q ? btn(t('empty_trash'), { icon: 'trash', size: 'sm', variant: 'danger', appearance: 'soft', onclick: () => emptyTrash().catch(fail) }) : null, more);
   }
 
   let chunk = 0, sentinel = null, io = null;

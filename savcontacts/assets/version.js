@@ -1,7 +1,12 @@
 /** The version of SavContacts (in the footer) and what changed in each one (the page #/changelog). Newest first. */
-export const VERSION = '1.3.1';
+export const VERSION = '1.3.2';
 
 export const CHANGES = [
+  {
+    v: '1.3.2', date: '2026-12-11', items: [
+      ['“Empty the trash” is now a button in sight at the top of the Trash, not only in the ⋮ menu', '«Svuota il cestino» ora è un pulsante in vista in cima al Cestino, non solo nel menu ⋮'],
+    ],
+  },
   {
     v: '1.3.1', date: '2026-12-10', items: [
       ['When your SavOffice space is running out (5% left, at least 50 MB) or is full, a note at the bottom says so in every app, with the way to SavDrive to free some; closed, it comes back the next day', 'Quando il tuo spazio di SavOffice sta per finire (resta il 5%, almeno 50 MB) o è pieno, una nota in basso lo dice in tutte le app, con il modo per liberarne in SavDrive; chiusa, torna il giorno dopo'],
