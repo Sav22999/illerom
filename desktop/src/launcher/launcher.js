@@ -65,6 +65,11 @@ const WORDS = {
     order_t: 'Trascina le app nell’ordine che vuoi, o usa Spazio e le frecce. È lo stesso ordine nella griglia di tutte le app di SavOffice, anche sul web, e resta salvato nel tuo account; le app non installate qui restano al loro posto.',
     su_avail: 'È uscita SavOffice {v}', su_avail_t: 'L’aggiornamento automatico è spento: scaricala quando vuoi.', su_get: 'Scarica e aggiorna',
     su_down: 'Scarico SavOffice {v}…', su_ready: 'SavOffice {v} è pronta', su_ready_t: 'Si installa da sola quando chiudi SavOffice, oppure adesso: SavOffice e le app aperte si chiudono e si riaprono.', su_ready_manual: 'Premi Aggiorna e riavvia: SavOffice e le app aperte si chiudono e si riaprono.',
+    details: 'Dettagli', d_feat: 'Cosa puoi fare', d_extra: 'In più', d_works: 'Funziona con', d_see: 'Vedi {app}', d_facts: 'In breve',
+    d_status: 'Stato', d_account: 'Account', d_offline: 'Senza connessione', d_langs: 'Lingue', d_files: 'File', d_privacy: 'Privacy', d_privacy_l: 'Informativa dell’app',
+    d_services: 'Servizi', d_services_l: 'Vedi lo stato', d_code: 'Codice', d_free: 'Gratis', d_all: 'Tutte le funzionalità', d_all_t: 'Tutto ciò che offre {app}, per gruppi.',
+    d_site: 'Sul sito', d_site_t: 'La pagina di {app} su illerom.eu, con le schermate su telefono, tablet e computer.', d_site_l: 'Apri la pagina', d_prev: 'Precedente', d_next: 'Successiva',
+    su_news: 'Novità', su_news_n: '{n} novità', su_news_1: '1 novità',
     su_now: 'Aggiorna e riavvia', su_err: 'L’aggiornamento di SavOffice non è riuscito: {e}', su_err_nw: 'SavOffice.app non si può sostituire (appartiene a un altro utente del Mac): scarica il DMG dal sito.',
     su_current: 'aggiornata', su_checking: 'controllo…', su_new: 'nuova versione {v}',
     s_about: 'Informazioni', about_v: 'SavOffice per Mac {v}', about_t: 'Le app sono quelle di illerom.eu: lo stesso account, gli stessi documenti, sempre sincronizzati.', site: 'SavOffice sul web', source: 'Codice sorgente',
@@ -125,6 +130,11 @@ const WORDS = {
     order_t: 'Drag the apps into the order you like, or use Space and the arrows. It is the same order in the grid of every SavOffice app, on the web too, and it is kept with your account; the apps not installed here keep their places.',
     su_avail: 'SavOffice {v} is out', su_avail_t: 'Automatic updates are off: download it whenever you like.', su_get: 'Download and update',
     su_down: 'Downloading SavOffice {v}…', su_ready: 'SavOffice {v} is ready', su_ready_t: 'It installs by itself when you quit SavOffice, or now: SavOffice and the open apps close and open again.', su_ready_manual: 'Press Update and restart: SavOffice and the open apps close and open again.',
+    details: 'Details', d_feat: 'What you can do', d_extra: 'The extra', d_works: 'Works with', d_see: 'See {app}', d_facts: 'In short',
+    d_status: 'Status', d_account: 'Account', d_offline: 'Without a connection', d_langs: 'Languages', d_files: 'Files', d_privacy: 'Privacy', d_privacy_l: 'Privacy notice of the app',
+    d_services: 'Services', d_services_l: 'See the status', d_code: 'Code', d_free: 'Free', d_all: 'Everything it does', d_all_t: 'All that {app} offers, by group.',
+    d_site: 'On the site', d_site_t: 'The page of {app} on illerom.eu, with its screenshots on a phone, a tablet and a computer.', d_site_l: 'Open the page', d_prev: 'Previous', d_next: 'Next',
+    su_news: 'What’s new', su_news_n: '{n} changes', su_news_1: '1 change',
     su_now: 'Update and restart', su_err: 'Updating SavOffice did not work: {e}', su_err_nw: 'SavOffice.app cannot be replaced (it belongs to another user of this Mac): download the DMG from the site.',
     su_current: 'up to date', su_checking: 'checking…', su_new: 'new version {v}',
     s_about: 'About', about_v: 'SavOffice for Mac {v}', about_t: 'The apps are the ones of illerom.eu: the same account, the same documents, always in sync.', site: 'SavOffice on the web', source: 'Source code',
@@ -292,22 +302,71 @@ function selfStatus() {
   return w ? ' · ' + w : '';
 }
 
+/**
+ * The notes of a release are the message of its commit: "SavOffice 1.3.10: the title", an empty line, then the points,
+ * each starting with "- " and wrapped on indented lines. → { title, items }. Older notes, one paragraph with no points,
+ * become one point for each sentence.
+ */
+function parseNotes(text) {
+  const lines = String(text || '').replace(/\r/g, '').split('\n').filter((l) => !/^\s*(co-authored-by|signed-off-by):/i.test(l));
+  while (lines.length && !lines[0].trim()) lines.shift();
+  let title = '';
+  const head = (lines[0] || '').trim();
+  const prefixed = /^SavOffice\s+v?[\d.]+\s*[:–—-]\s*/i;
+  if (head && !/^[-*•]\s/.test(head) && (prefixed.test(head) || lines.slice(1).some((l) => l.trim()))) {
+    title = head.replace(prefixed, '');
+    lines.shift();
+  }
+  const items = [];
+  let open = false; // a point still going on the next line
+  for (const raw of lines) {
+    const line = raw.trim();
+    if (!line) { open = false; continue; }
+    const m = line.match(/^[-*•]\s+(.*)$/);
+    if (m) { items.push(m[1]); open = true; } else if (open) items[items.length - 1] += ' ' + line;
+    else { items.push(line); open = true; }
+  }
+  // one paragraph and nothing else (the notes of the first releases): its sentences
+  if (!title && items.length === 1 && !/^[-*•]\s/.test(head)) {
+    const parts = items[0].split(/(?<=[.!?])\s+(?=[A-ZÀ-ÝÈÉ«"“(])/).map((x) => x.trim()).filter(Boolean);
+    if (parts.length > 1) return { title, items: parts };
+  }
+  return { title, items };
+}
+
+/** "What's new": closed until it is opened, the title of the release and its points as a list. */
+function newsBox(text) {
+  const { title, items } = parseNotes(text);
+  if (!title && !items.length) return null;
+  if (!items.length) return h('p.sunews-one', title);
+  const count = items.length === 1 ? t('su_news_1') : t('su_news_n', { n: items.length });
+  return h('sav-details.sunews', { appearance: 'plain' },
+    h('span.sunews-sum', { slot: 'summary' }, h('span.sunews-l', t('su_news')), title ? h('span.sunews-t', title) : h('span.sunews-t', count)),
+    h('ul.sunews-list', items.map((x) => h('li', x))));
+}
+
+/** The update of SavOffice in a note: its heading, what happens, what's new (closed), the button. */
+function selfBox(variant, iconName, heading, text, notes, button) {
+  return h('sav-alert.offnote.selfnote', { variant, icon: iconName },
+    h('div.selfin', h('b.selfh', heading), text ? h('p.selft', text) : null, notes ? newsBox(notes) : null, button ? h('div.accbtns', button) : null));
+}
+
 /** SavOffice itself: a new version out, downloading, ready to install, or what went wrong (updater.js). */
 function selfNote() {
   const u = S.selfUpdate;
   if (!u?.enabled) return null;
   const notes = u.notes ? (L() === 'it' ? u.notes.it : u.notes.en) || u.notes.it || '' : '';
   if (u.status === 'available' && (u.manual || !S.settings.autoUpdate)) {
-    return h('sav-alert.offnote', { variant: 'primary', icon: 'download' }, h('b', t('su_avail', { v: u.version })), notes ? h('p', notes) : null, h('p', t('su_avail_t')),
-      h('div.accbtns', btn(t(u.manual ? 'su_get_manual' : 'su_get'), { variant: 'primary', appearance: 'solid', icon: 'download', onclick: () => api.selfDownload() })));
+    return selfBox('primary', 'download', t('su_avail', { v: u.version }), t('su_avail_t'), notes,
+      btn(t(u.manual ? 'su_get_manual' : 'su_get'), { variant: 'primary', appearance: 'solid', icon: 'download', onclick: () => api.selfDownload() }));
   }
   if (u.status === 'downloading') {
-    return h('sav-alert.offnote', { variant: 'primary', icon: 'download' }, h('b', t('su_down', { v: u.version })),
-      h('sav-progress-bar', { value: Math.round((u.progress || 0) * 100), max: 100, size: 'sm', 'aria-label': t('su_down', { v: u.version }) }));
+    return h('sav-alert.offnote.selfnote', { variant: 'primary', icon: 'download' }, h('div.selfin', h('b.selfh', t('su_down', { v: u.version })),
+      h('sav-progress-bar', { value: Math.round((u.progress || 0) * 100), max: 100, size: 'sm', 'aria-label': t('su_down', { v: u.version }) })));
   }
   if (u.status === 'ready') {
-    return h('sav-alert.offnote', { variant: 'success', icon: 'check-circle' }, h('b', t('su_ready', { v: u.version })), notes ? h('p', notes) : null, h('p', t(S.settings.autoUpdate ? 'su_ready_t' : 'su_ready_manual')),
-      h('div.accbtns', btn(t('su_now'), { variant: 'primary', appearance: 'solid', icon: 'refresh', onclick: () => api.selfInstall() })));
+    return selfBox('success', 'check-circle', t('su_ready', { v: u.version }), t(S.settings.autoUpdate ? 'su_ready_t' : 'su_ready_manual'), notes,
+      btn(t('su_now'), { variant: 'primary', appearance: 'solid', icon: 'refresh', onclick: () => api.selfInstall() }));
   }
   if (u.status === 'error' && u.error && !/^list|^download: 404/.test(u.error)) {
     return h('sav-alert.offnote', { variant: 'warning', icon: 'alert-circle' }, u.error === 'not_writable' ? t('su_err_nw') : t('su_err', { e: u.error }));
@@ -333,10 +392,8 @@ let query = '';
 const cards = new Map(); // slug → { el, sig }
 let ui = null; // the parts drawn once: { nav, bnav, main, quota, offb, checkBtn, newb }
 
-function card(a) {
-  const c = info(a.slug), w = words(c);
-  const off = h('sav-tooltip', { content: t('off_' + c.offline + '_t'), placement: 'top', delay: 300 },
-    h('sav-badge', { appearance: 'soft', variant: c.offline === 'edit' ? 'success' : c.offline === 'online' ? 'neutral' : 'primary', pill: true }, icon(OFF_ICON[c.offline]), ' ', t('off_' + c.offline)));
+/** What can be done with an app now, the same on its card and on its page: its state, the main buttons, the ⋮ menu. */
+function controls(a, size = 'sm') {
   const state = [];
   if (a.busy) {
     state.push(h('sav-progress-bar', { value: Math.round((a.progress || 0) * 100), max: 100, size: 'sm', 'aria-label': t(a.busy) }), h('small.muted', `${t(a.busy)} ${Math.round((a.progress || 0) * 100)}%`));
@@ -347,30 +404,128 @@ function card(a) {
     const v = a.staged || a.remote;
     state.push(h('div.upd' + (waiting ? '.wait' : ''), icon(waiting ? 'clock' : 'arrow-up'), waiting ? t('on_close') : v?.version ? t('new_v', { v: v.version + (v.cache ? ` (${String(v.cache).split('-').pop()})` : '') }) : t('new_any')));
   }
-  const actions = [];
+  const main = [];
   if (!a.installed) {
-    actions.push(btn(t('install'), { variant: 'primary', appearance: 'solid', icon: 'download', disabled: !S.online || !!a.busy || !S.account, title: !S.account ? t('need_acc') : S.online ? null : t('need_net'), onclick: () => act.install(a.slug) }));
+    main.push(btn(t('install'), { variant: 'primary', appearance: 'solid', size, icon: 'download', disabled: !S.online || !!a.busy || !S.account, title: !S.account ? t('need_acc') : S.online ? null : t('need_net'), onclick: () => act.install(a.slug) }));
   } else {
-    actions.push(btn(t('open'), { variant: 'primary', appearance: 'solid', disabled: !!a.busy || !S.account, title: S.account ? null : t('need_acc'), onclick: () => act.open(a.slug) }));
-    if (a.update && !(a.staged && a.open && (S.settings.autoUpdate || a.applyOnClose))) actions.push(btn(t('update'), { icon: 'refresh', disabled: !!a.busy || (!S.online && !a.staged) || !S.account, onclick: () => act.update(a.slug) }));
+    main.push(btn(t('open'), { variant: 'primary', appearance: 'solid', size, disabled: !!a.busy || !S.account, title: S.account ? null : t('need_acc'), onclick: () => act.open(a.slug) }));
+    if (a.update && !(a.staged && a.open && (S.settings.autoUpdate || a.applyOnClose))) main.push(btn(t('update'), { icon: 'refresh', size, disabled: !!a.busy || (!S.online && !a.staged) || !S.account, onclick: () => act.update(a.slug) }));
   }
-  actions.push(h('div.grow'));
-  actions.push(drop(h('sav-button', { icon: 'more-vertical', label: t('more'), appearance: 'ghost', variant: 'neutral', square: true, size: 'sm' }), [
-    a.installed && ['external', t('browser'), () => act.browser(a.slug)],
-    !a.installed && ['external', t('browser'), () => act.browser(a.slug)],
+  const menu = [
+    ['external', t('browser'), () => act.browser(a.slug)],
     a.installed && S.online && ['refresh', t('reinstall'), () => act.reinstall(a.slug)],
     a.installed && '-',
     a.installed && ['trash', t('remove'), () => act.remove(a.slug), { danger: true }],
-  ], t('more')));
+  ];
+  return { state, main, menu };
+}
+const moreBtn = (items, size = 'sm') => drop(h('sav-button', { icon: 'more-vertical', label: t('more'), appearance: 'ghost', variant: 'neutral', square: true, size }), items, t('more'));
+const offBadge = (c) => h('sav-tooltip', { content: t('off_' + c.offline + '_t'), placement: 'top', delay: 300 },
+  h('sav-badge', { appearance: 'soft', variant: c.offline === 'edit' ? 'success' : c.offline === 'online' ? 'neutral' : 'primary', pill: true }, icon(OFF_ICON[c.offline]), ' ', t('off_' + c.offline)));
 
+function card(a) {
+  const c = info(a.slug), w = words(c);
+  const { state, main, menu } = controls(a);
   return h('sav-card.acard', { appearance: 'outlined', style: `--c:${c.color}` }, h('div.ain',
-    h('div.ahead', h('img.aicon', { src: `icons/${c.slug}.svg`, alt: '' }), h('div.aname', h('b', c.name), h('small', w.short))),
+    // the icon and the name open the page of the app
+    h('button.ahead.alink', { type: 'button', onclick: () => openApp(a.slug) }, h('img.aicon', { src: `icons/${c.slug}.svg`, alt: '' }), h('div.aname', h('b', c.name), h('small', w.short))),
     h('p.atag', w.tag),
-    h('div.ameta', off, c.invite ? h('sav-badge', { appearance: 'soft', variant: 'warning', pill: true }, t('invite')) : null,
+    h('div.ameta', offBadge(c), c.invite ? h('sav-badge', { appearance: 'soft', variant: 'warning', pill: true }, t('invite')) : null,
       a.installed ? h('span.ver', ver(a.installed) + (a.update ? '' : ' · ' + t('latest'))) : null,
       a.open ? h('span', h('i.dot'), ' ', t('is_open')) : null),
     state.length ? h('div.astate', state) : null,
-    h('div.aact', actions)));
+    h('div.aact', main, h('div.grow'), iconBtn('info', t('details'), () => openApp(a.slug)), moreBtn(menu))));
+}
+
+/* ------------------------------------------------------------------ the page of one app */
+
+let detail = null; // the slug of the app whose page is open (view 'app')
+let from = 'all'; // the place the page was opened from: where "back" goes, and the one lit in the side
+let fromScroll = 0;
+
+function openApp(slug) {
+  if (view !== 'app') { from = view === 'settings' ? 'all' : view; fromScroll = window.scrollY; }
+  detail = slug;
+  go('app');
+}
+function closeApp() {
+  const y = fromScroll;
+  go(from);
+  window.scrollTo(0, y);
+}
+const extLink = (label, url) => h('a.dlink', { href: '#', onclick: (e) => { e.preventDefault(); api.external(url); } }, label);
+const backBar = () => h('div.dback', btn(t(from), { icon: 'arrow-left', appearance: 'ghost', variant: 'neutral', onclick: closeApp }));
+
+/** What changes with the state (installing, updating, open): drawn again on its own, so the open sections stay open. */
+function detailLive(a) {
+  const { state, main, menu } = controls(a, 'md');
+  return [
+    h('div.dact', main, btn(t('browser'), { icon: 'external', size: 'md', onclick: () => act.browser(a.slug) }), a.installed ? moreBtn(menu.slice(1), 'md') : null),
+    state.length ? h('div.dstate', state) : null,
+    a.installed || a.open ? h('div.ameta', a.installed ? h('span.ver', ver(a.installed) + (a.update ? '' : ' · ' + t('latest'))) : null, a.open ? h('span', h('i.dot'), ' ', t('is_open')) : null) : null,
+  ];
+}
+
+/**
+ * The page of an app: the same as its page on the site (../../../savoffice/app.php), from src/launcher/details.js, but the
+ * screenshots, which stay on the site (the Toolbox loads nothing from outside): what it is, what it can do, the extra, the
+ * apps it works with, the facts, every feature by group, and the previous and next app.
+ */
+function detailView(a, c) {
+  const w = words(c), D = window.SAVOFFICE_DETAILS?.[c.slug], d = D?.[L()];
+  const list = byOrder(S.apps), i = list.findIndex((x) => x.slug === c.slug);
+  const prev = info(list[(i + list.length - 1) % list.length].slug), next = info(list[(i + 1) % list.length].slug);
+  const appIcon = (x, size) => h('img', { src: `icons/${x.slug}.svg`, alt: '', width: size, height: size });
+  const head = h('section.dhero',
+    h('div.dname', h('img.aicon.big', { src: `icons/${c.slug}.svg`, alt: '' }), h('div', h('h1', c.name), h('small', w.tag))),
+    h('p.dlead', d?.lead || w.more),
+    h('div.dlive'),
+    h('ul.dpills', d ? h('li', d.level) : null, h('li', t('d_free')), h('li', 'Open source'), h('li.dpoff', offBadge(c)),
+      c.invite ? h('li.dpoff', h('sav-badge', { appearance: 'soft', variant: 'warning', pill: true }, t('invite'))) : null));
+  if (!d) return h('div.det', { style: `--c:${c.color}` }, backBar(), head);
+
+  const feats = h('section.dsec', h('h2', t('d_feat')),
+    h('ul.dfeat' + (d.feat[0]?.[0] ? '.sig' : ''), d.feat.map(([ti, tx]) => h('li', ti ? h('b', ti) : null, h('span', tx)))),
+    d.extra ? h('p.dedge', icon('sparkles'), h('span', h('b', t('d_extra')), h('span', d.extra))) : null);
+
+  const known = d.works.filter(([o]) => info(o));
+  const works = known.length ? h('section.dsec', h('h2', t('d_works')), h('sav-accordion.dworks', known.map(([o, text, fs]) => {
+    const oc = info(o);
+    return h('sav-details', { appearance: 'plain' }, h('span.dwic', { slot: 'prefix' }, appIcon(oc, 30)),
+      h('span.dwsum', { slot: 'summary' }, h('b', oc.name), h('span', text)),
+      fs.length ? h('ul.dlist', fs.map((f) => h('li', f))) : null,
+      h('div.dwsee', btn(t('d_see', { app: oc.name }), { appearance: 'ghost', variant: 'primary', size: 'sm', 'icon-end': 'arrow-right', onclick: () => openApp(o) })));
+  }))) : null;
+
+  const fact = (label, ...value) => h('div', h('dt', label), h('dd', value));
+  const facts = h('aside.dfacts', h('sav-card', { appearance: 'outlined' }, h('h2', t('d_facts')), h('dl',
+    fact(t('d_status'), d.level, h('small', d.level_t)),
+    fact(t('d_account'), d.account),
+    fact(t('d_offline'), t('off_' + c.offline), h('small', t('off_' + c.offline + '_t'))),
+    fact(t('d_langs'), d.langs),
+    D.files.length ? fact(t('d_files'), h('div.dfmt', D.files.map((f) => h('sav-tag', { size: 'sm', variant: f.startsWith('.sav') ? 'primary' : null }, f)))) : null,
+    fact(t('d_privacy'), extLink(t('d_privacy_l'), D.privacy)),
+    fact(t('d_services'), extLink(t('d_services_l'), D.status.replace('%s', L()))),
+    fact(t('d_code'), D.source ? extLink('Open source', D.source) : 'Open source'),
+    fact(t('d_site'), extLink(t('d_site_l'), D.page + (L() === 'en' ? '?lang=en' : '')), h('small', t('d_site_t', { app: c.name }))))));
+
+  const all = d.all.length ? h('section.dsec.dall', h('h2', t('d_all')), h('p.dsub', t('d_all_t', { app: c.name })),
+    h('sav-accordion', d.all.map(([g, items]) => h('sav-details', h('span.dgsum', { slot: 'summary' }, g, h('span.dcount', String(items.length))), h('ul.dlist', items.map((x) => h('li', x))))))) : null;
+
+  const pager = list.length > 1 ? h('nav.dpager', { 'aria-label': t('all') },
+    h('button', { type: 'button', onclick: () => openApp(prev.slug) }, h('span', '← ' + t('d_prev')), h('b', appIcon(prev, 28), prev.name)),
+    h('button.next', { type: 'button', onclick: () => openApp(next.slug) }, h('span', t('d_next') + ' →'), h('b', appIcon(next, 28), next.name))) : null;
+
+  return h('div.det', { style: `--c:${c.color}` }, backBar(), head, h('div.dcols', h('div.dmain', feats, works), facts), all, pager);
+}
+
+function drawDetail() {
+  const a = S.apps.find((x) => x.slug === detail), c = a && info(detail);
+  if (!c) { go(from); return; }
+  const key = 'app|' + detail + '|' + L();
+  if (ui.main.dataset.view !== key) { put(ui.main, detailView(a, c)); ui.main.dataset.view = key; }
+  const live = ui.main.querySelector('.dlive'), sig = JSON.stringify([a, S.online, !!S.account, S.settings.autoUpdate]);
+  if (live.dataset.sig !== sig) { live.dataset.sig = sig; put(live, detailLive(a)); }
 }
 
 /** the apps in the order chosen by the account (alphabetical by default): the same as the grid of every app */
@@ -407,6 +562,7 @@ const readyToUpdate = () => S.apps.filter((a) => a.installed && a.update && !a.o
 function drawMain() {
   if (!ui) return;
   if (view === 'settings') { put(ui.main, settingsView()); return; }
+  if (view === 'app') { drawDetail(); return; }
   const head = { all: [t('all_h'), t('all_p')], installed: [t('inst_h'), t('inst_p')], updates: [t('upd_h'), S.settings.autoUpdate ? t('upd_auto') : t('upd_manual')] }[view];
   const list = visible();
   if (editing && (view !== 'installed' || query || list.length < 2)) editing = false;
@@ -522,9 +678,10 @@ function drawChrome() {
 function go(v) {
   view = v;
   editing = false;
-  location.hash = v;
-  ui.nav.querySelectorAll('sav-menu-item').forEach((i) => i.toggleAttribute('current', i.getAttribute('value') === v));
-  ui.bnav.querySelectorAll('sav-bottom-nav-item').forEach((i) => i.toggleAttribute('current', i.getAttribute('value') === v));
+  location.hash = v === 'app' ? 'app/' + detail : v;
+  const place = v === 'app' ? from : v; // on the page of an app, the place it was opened from stays lit
+  ui.nav.querySelectorAll('sav-menu-item').forEach((i) => i.toggleAttribute('current', i.getAttribute('value') === place));
+  ui.bnav.querySelectorAll('sav-bottom-nav-item').forEach((i) => i.toggleAttribute('current', i.getAttribute('value') === place));
   drawMain();
   drawChrome();
   window.scrollTo(0, 0);
@@ -550,12 +707,13 @@ function drawAll() {
   document.documentElement.lang = L();
   cards.clear();
   const places = [['all', 'grid', t('all')], ['installed', 'check-circle', t('installed')], ['updates', 'refresh', t('updates')], ['settings', 'settings', t('settings')]];
-  const nav = h('sav-menu', { label: t('places'), selectable: true }, places.map(([v, ic, l]) => h('sav-menu-item', { value: v, current: v === view }, icon(ic, { slot: 'prefix' }), l, v === 'settings' ? null : h('span.cnt', { slot: 'suffix' }))));
+  const place = view === 'app' ? from : view;
+  const nav = h('sav-menu', { label: t('places'), selectable: true }, places.map(([v, ic, l]) => h('sav-menu-item', { value: v, current: v === place }, icon(ic, { slot: 'prefix' }), l, v === 'settings' ? null : h('span.cnt', { slot: 'suffix' }))));
   nav.addEventListener('sav-select', (e) => go(e.detail.value));
-  const bnav = h('sav-bottom-nav.bnav', { label: t('places'), fixed: true }, places.map(([v, ic, l]) => h('sav-bottom-nav-item', { icon: ic, label: l, value: v, current: v === view })));
+  const bnav = h('sav-bottom-nav.bnav', { label: t('places'), fixed: true }, places.map(([v, ic, l]) => h('sav-bottom-nav-item', { icon: ic, label: l, value: v, current: v === place })));
   bnav.addEventListener('sav-select', (e) => go(e.detail.value));
   const search = h('sav-input.hsearch', { type: 'search', placeholder: t('search'), 'aria-label': t('search'), pill: true, clearable: true, size: 'sm', value: query }, icon('search', { slot: 'prefix' }));
-  search.addEventListener('input', () => { query = search.value || ''; if (view === 'settings') go('all'); else drawMain(); });
+  search.addEventListener('input', () => { query = search.value || ''; if (view === 'settings' || view === 'app') go(view === 'app' ? from : 'all'); else drawMain(); });
   const newb = btn(t('update_all'), { variant: 'primary', appearance: 'solid', size: 'md', class: 'newb', icon: 'refresh', onclick: () => api.updateAll() });
   const check = iconBtn('refresh', t('check'), () => api.check());
   const offb = h('sav-badge.offb', { variant: 'warning', appearance: 'soft', pill: true }, icon('cloud'), ' ', t('offline'));
@@ -597,7 +755,11 @@ function onState(s) {
   else if (!ui.main.querySelector('sav-select[open]')) drawMain();
 }
 
-const fromHash = () => { const v = location.hash.slice(1); return ['all', 'installed', 'updates', 'settings'].includes(v) ? v : null; };
+const fromHash = () => {
+  const v = location.hash.slice(1);
+  if (v.startsWith('app/')) { detail = v.slice(4); return 'app'; }
+  return ['all', 'installed', 'updates', 'settings'].includes(v) ? v : null;
+};
 view = fromHash() || 'all';
 api.onView((v) => { if (ui) go(v); else view = v; });
 api.onState(onState);

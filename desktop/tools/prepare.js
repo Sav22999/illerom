@@ -1,7 +1,7 @@
 /*
  * SavOffice for Mac — copies into src/ what the Toolbox takes from the rest of the repository, so the app works on its
  * own: SavComponents (../assets/sav/), the icons of the apps (../<slug>/icons/) and the mark of SavOffice. With --catalog it
- * also writes src/catalog.json again from the data of the site (tools/catalog.php, needs php).
+ * also writes src/catalog.json and src/launcher/details.js again from the data of the site (tools/catalog.php, needs php).
  *   node tools/prepare.js [--catalog]
  */
 const fs = require('fs');
@@ -12,7 +12,7 @@ const here = path.join(__dirname, '..');
 const root = path.join(here, '..');
 const src = path.join(here, 'src');
 
-if (process.argv.includes('--catalog') || !fs.existsSync(path.join(src, 'catalog.json'))) {
+if (process.argv.includes('--catalog') || !fs.existsSync(path.join(src, 'catalog.json')) || !fs.existsSync(path.join(src, 'launcher/details.js'))) {
   try {
     execFileSync('php', [path.join(__dirname, 'catalog.php')], { stdio: ['ignore', 'inherit', 'ignore'] });
   } catch (e) {
