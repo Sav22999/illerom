@@ -1,6 +1,6 @@
 /*
  * The panel of the icon of SavOffice in the menu bar or tray (tray.js): the installed apps with a search, as the grid of
- * the SavOffice button in the apps; the uploads of SavDrive and SavPhotos going on; the space of SavDrive; the updates ready;
+ * the SavOffice button in the apps; the uploads of SavDrive, SavPhotos and SavPdfs going on; the space of SavDrive; the updates ready;
  * Open SavOffice, Settings and Quit. What it shows is chosen in the settings of SavOffice (S.opts, see settings.js).
  */
 const W = {

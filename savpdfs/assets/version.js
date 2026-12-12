@@ -1,7 +1,12 @@
 /** The version of SavPdfs (in the footer) and what changed in each one (the page #/changelog). Newest first. */
-export const VERSION = '1.0.12';
+export const VERSION = '1.0.13';
 
 export const CHANGES = [
+  {
+    v: '1.0.13', date: '2026-12-12', items: [
+      ['SavOffice for Mac, Windows and Linux: the PDFs being uploaded to SavDrive show in the icon of the menu bar or tray, as the uploads of SavDrive and SavPhotos', 'SavOffice per Mac, Windows e Linux: i PDF in caricamento in SavDrive compaiono nell’icona della barra dei menu o dell’area di notifica, come i caricamenti di SavDrive e SavPhotos'],
+    ],
+  },
   {
     v: '1.0.12', date: '2026-12-12', items: [
       ['“Save a copy in SavDrive”: when a file with the same name is already in My drive, you are asked whether to replace it or keep both (before, a numbered copy was always made)', '«Salva una copia in SavDrive»: se in Il mio drive c’è già un file con lo stesso nome, ti viene chiesto se sostituirlo o mantenere entrambi (prima veniva sempre creata una copia numerata)'],

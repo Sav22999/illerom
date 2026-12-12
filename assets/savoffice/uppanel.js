@@ -1,5 +1,5 @@
 /**
- * SavOffice — the panel of the uploads, the same in SavDrive and SavPhotos: a card at the bottom right with a title (and how
+ * SavOffice — the panel of the uploads, the same in SavDrive, SavPhotos and SavPdfs: a card at the bottom right with a title (and how
  * long it has been going), Collapse, the app's buttons (Stop, Close…), then the lines and the list of the files.
  *
  * It is drawn again many times a second while files travel, so nothing in it is ever thrown away and made again: each row

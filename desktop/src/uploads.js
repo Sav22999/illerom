@@ -1,5 +1,5 @@
 /*
- * SavOffice for Mac, Windows and Linux — the uploads going on in the apps (SavDrive, SavPhotos), for the icon of the menu
+ * SavOffice for Mac, Windows and Linux — the uploads going on in the apps (SavDrive, SavPhotos, SavPdfs), for the icon of the menu
  * bar or tray (tray.js). The page tells its process through window.SavOfficeDesktop.uploads (app-preload.js); the process
  * writes HOME/Profiles/<slug>/uploads.json, since an app of its own is another process than the Toolbox. Written again
  * every few seconds while it lasts: a file not written for a while, or of a process that is gone, is over.

@@ -4,7 +4,7 @@
  *   a click        a small panel under the icon (traypanel/): the installed apps, to open them, with a search, as the grid
  *                  of the SavOffice button in the apps; the uploads going on; Open SavOffice, Quit
  *   right click    the same as a menu (on Linux the only way: most trays there give no click to the app)
- *   uploading      while SavDrive or SavPhotos upload files (uploads.js), a ring turns over the corner of the icon and its
+ *   uploading      while SavDrive, SavPhotos or SavPdfs upload files (uploads.js), a ring turns over the corner of the icon and its
  *                  tooltip says how far it is
  * The mark in colour, as the rules of the logo want (illerom.eu/savoffice/logos/), or in one colour if chosen in the settings
  * (trayLook: automatic, black or white); the ring over it is an exception chosen on purpose. The pictures are drawn by

@@ -44,7 +44,18 @@ function timing() {
   const left = pace.left(max - value);
   return [t('up_elapsed', { t: duration((Date.now() - batchStart) / 1000) }), left != null ? t('up_left', { t: duration(left) }) : max > value ? t('up_left_wait') : ''].filter(Boolean).join(' · ');
 }
-setInterval(() => { if (queue.some((q) => q.state === 'run')) draw(); }, 1000);
+/** SavOffice for Mac, Windows and Linux: the uploads going on, for its icon in the menu bar or tray (nothing on the site), as SavDrive tells them. */
+let told = false;
+function tellDesktop() {
+  const d = window.SavOfficeDesktop;
+  if (!d?.uploads) return;
+  const live = queue.filter(sending);
+  if (!live.length) { if (told) d.uploads(null); told = false; return; }
+  const all = queue.filter((q) => q.state !== 'error' && q.state !== 'skip');
+  d.uploads({ left: live.length, n: all.length, size: all.reduce((n, q) => n + q.size, 0), sent: all.reduce((n, q) => n + (q.state === 'done' ? q.size : q.state === 'run' ? q.sent : 0), 0) });
+  told = true;
+}
+setInterval(() => { if (queue.some((q) => q.state === 'run')) draw(); else tellDesktop(); }, 1000);
 const cancelOne = (q) => { q.abort.abort(); q.state = 'error'; q.error = t('cancelled'); draw(); };
 function stopAll() {
   for (const j of jobs) j.ctrl.abort();
@@ -54,6 +65,7 @@ function stopAll() {
 }
 const clear = () => { queue.length = 0; preps.length = 0; draw(); };
 function draw() {
+  tellDesktop();
   if (!queue.length && !preps.length) { panel.draw(null); batchStart = 0; pace.reset(); return; }
   const left = queue.filter(sending).length, done = queue.filter((q) => q.state === 'done').length, preparing = preps.some((p) => p.state === 'prep');
   if (left && !batchStart) { batchStart = Date.now(); pace.reset(); }

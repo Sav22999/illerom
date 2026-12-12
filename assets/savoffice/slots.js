@@ -1,5 +1,5 @@
 /**
- * SavOffice — the slots of an upload queue (SavDrive and SavPhotos): `normal` files travel at the same time. A file that
+ * SavOffice — the slots of an upload queue (SavDrive, SavPhotos, SavPdfs): `normal` files travel at the same time. A file that
  * takes long no longer holds a normal slot: it goes on in an extra slot, and the next file starts in the slot it leaves
  * free, so 1000 files are not slowed down by the one that takes an hour. "Long", by the speed of the connection: after
  * `lookMs` (1 minute) of travel, a file that at its speed so far would take more than `longMs` in all (10 minutes); or
