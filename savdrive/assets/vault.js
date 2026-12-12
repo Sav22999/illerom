@@ -26,7 +26,7 @@ import { btn, bytes, confirm, copyText, ctxAt, dialog, drop, dropBtn, empty, err
 import { getLang, t, when } from './i18n.js';
 import { S, api, lazyImg, request } from './store.js';
 import { commands, go, prefs, setPrefs } from './account.js';
-import { kindOf, pickFiles, queueUploads, showSpace, walkDrop } from './drive.js';
+import { kindOf, pickFiles, queueUploads, showSpace, upSteps, walkDrop } from './drive.js';
 
 // the keys, the names and the files (shared with the Vault albums of SavPhotos): ./vaultcore.js
 import { V, vaultSetup, subtle, ITERATIONS, rand, b64, toB32, recoveryKey, wrap, keysOf, masterFrom, masterFromRecovery, passKey, seal, nodes, onLock, lock, touch, REMEMBER, vapi, plain, loadAll as loadCore, kids, inside, pathOf, sendFile, getFile, thumbOf as previewOf, canThumb } from './vaultcore.js';
@@ -506,27 +506,78 @@ export async function vaultHome({ page, hbody, head, body, main, newSlot, folder
     list.addEventListener('sav-select', (e) => { target = e.detail.value || null; list.querySelectorAll('sav-menu-item').forEach((m) => m.toggleAttribute('current', m.getAttribute('value') === (target || ''))); });
     dialog({ title: t('move_n', { n: ids.length }), width: '28rem', body: h('div.mbox', list), actions: [{ label: t('cancel') }, { label: t('move_here'), primary: true, run: () => move(ids, target) }] });
   }
-  /** Files (and the folders of their paths, made again in the Vault) go through the panel of the uploads of the drive. */
+  /**
+   * Files (and the folders of their paths, made again in the Vault) go through the panel of the uploads of the drive, as
+   * there: what is already in the Vault is looked for first (here, in the names read in this browser: the server cannot)
+   * and asked about once, then each folder is made as a row of the panel, then the files join the queue.
+   */
   async function uploadList(list, parent) {
     list = list.filter((x) => !/(^|\/)(__MACOSX|\.Spotlight-V100|\.Trashes|\.fseventsd)(\/|$)/.test(x.path || ''));
     if (!list.length || !V.K) return;
+    const { start, end, prep, done, ask, allDirs, lastPart, parentPath, cancelled } = upSteps;
+    const job = start();
+    const low = (v) => String(v).toLowerCase();
+    const kid = (pid, name, kind) => kids(pid).find((x) => x.kind === kind && low(x.name) === low(name)) || null;
+    // a name free in a folder ("photo (2).jpg"), also against the names given in this upload
+    const given = new Map();
+    const freeName = (pid, name) => {
+      const taken = new Set([...kids(pid).map((x) => low(x.name)), ...(given.get(pid) || [])]);
+      const dot = name.lastIndexOf('.'), [base, ext] = dot > 0 ? [name.slice(0, dot), name.slice(dot)] : [name, ''];
+      let out = name;
+      for (let i = 2; taken.has(low(out)); i++) out = `${base} (${i})${ext}`;
+      given.set(pid, [...(given.get(pid) || []), low(out)]);
+      return out;
+    };
     try {
-      const ids = { '': parent || null };
-      for (const p of [...new Set(list.map((x) => x.path))].filter(Boolean).sort()) {
-        let cur = '';
-        for (const part of p.split('/')) {
-          const next = cur ? `${cur}/${part}` : part;
-          if (!(next in ids)) {
-            const same = kids(ids[cur]).find((x) => x.kind === 'folder' && x.name === part); // a folder uploaded again goes into the same one
-            if (same) ids[next] = same.id;
-            else { const r = await vapi('vault.folder', { parent: ids[cur], meta: await seal({ n: part }) }); const n = await plain(r.item); nodes.set(n.id, n); ids[next] = n.id; }
-          }
-          cur = next;
-        }
+      const root = parent || null, fileKey = (x) => (x.path ? x.path + '/' : '') + x.file.name;
+      const dirs = allDirs(list.map((x) => x.path || ''));
+      const there = {}, had = {};
+      for (const d of dirs) { const pp = parentPath(d), pid = pp ? there[pp] : root; if (pp && !pid) continue; const f = kid(pid, lastPart(d), 'folder'); if (f) there[d] = f.id; }
+      for (const x of list) { const pid = x.path ? there[x.path] : root; if (x.path && !pid) continue; const f = kid(pid, x.file.name, 'file'); if (f) had[fileKey(x)] = f.id; }
+      const topThere = dirs.filter((d) => !d.includes('/') && there[d]);
+      const clash = (merge) => list.filter((x) => had[fileKey(x)] && (merge || !x.path)).map(fileKey);
+      let plan = { merge: true, files: 'skip' };
+      if (topThere.length || clash(true).length) {
+        plan = await ask(topThere, clash, { vault: true });
+        if (!plan) return; // Cancel: nothing travels
       }
-      draw();
+      // the folders, a row each in the panel; a folder already there is used as it is (or, chosen so, a new one next to it)
+      const ids = { '': root };
+      for (const d of dirs) {
+        if (job.ctrl.signal.aborted || !V.K) throw cancelled();
+        const pid = ids[parentPath(d)], fresh = !plan.merge && !d.includes('/');
+        const same = fresh ? null : (plan.merge && there[d]) || kid(pid, lastPart(d), 'folder')?.id;
+        if (same) { ids[d] = same; done(prep('folder', d, ''), t('up_folder_there')); continue; }
+        const row = prep('folder', d, t('up_folder_making')), name = fresh ? freeName(pid, lastPart(d)) : lastPart(d);
+        try {
+          const r = await vapi('vault.folder', { parent: pid, meta: await seal({ n: name }) });
+          const n = await plain(r.item);
+          nodes.set(n.id, n);
+          ids[d] = n.id;
+          done(row, name !== lastPart(d) ? t('up_folder_made_as', { name }) : t('up_folder_made'));
+        } catch (e) { done(row, errText(e), 'error'); throw e; }
+      }
+      if (dirs.length) draw();
       const stNow = st;
-      queueUploads(list.map((x) => ({ file: x.file, folder: ids[x.path] || null, send: (file, f, opts) => sendFile(file, f, opts, stNow), after: arrived })));
+      queueUploads(list.map((x) => {
+        const folder = ids[x.path || ''] || null;
+        const base = { file: x.file, folder, send: (file, f, opts) => sendFile(file, f, opts, stNow), after: arrived };
+        const old = (plan.merge || !x.path) && had[fileKey(x)];
+        if (!old) return base;
+        if (plan.files === 'skip') return { ...base, skip: true, note: t('up_skip_there') };
+        if (plan.files === 'keep') return { ...base, name: freeName(folder, x.file.name) };
+        // replace: the old one goes for ever once the new one has arrived (the Vault has no trash)
+        return { ...base, opts: { replace: old }, after: (q) => { arrived(q); dropOld(old); } };
+      }));
+    } catch (e) { if (e.code !== 'cancelled') fail(e); } finally { end(job); }
+  }
+  /** A file replaced by one just uploaded: deleted for ever. */
+  async function dropOld(id) {
+    try {
+      const r = await vapi('vault.delete', { ids: [id] });
+      nodes.delete(id);
+      if (r.used !== undefined) spaceOf(r);
+      if (alive && !sel.size) draw();
     } catch (e) { fail(e); }
   }
   let redrawSoon = 0;

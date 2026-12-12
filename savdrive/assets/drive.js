@@ -298,13 +298,13 @@ async function makeFolders(dirs, parent, there, fresh, job) {
  * clash(merge): the files already there (with merge false only those outside the folders, the others go into new ones).
  * Answers {merge, files: replace | keep | skip}, or null (Cancel: nothing is uploaded).
  */
-function askPlan(dirs, clash) {
+function askPlan(dirs, clash, { vault = false } = {}) {
   return new Promise((res) => {
     let out = null;
     const names = (list) => h('ul.clist', list.slice(0, 5).map((x) => h('li', { title: x }, x)), list.length > 5 ? h('li.muted', t('clash_more', { n: list.length - 5 })) : null);
     const radio = (v, title, text) => h('sav-radio', { value: v }, h('b', title), h('br'), h('small.muted', text));
     const dirChoice = dirs.length ? h('sav-radio-group', { label: t('clash_dirs_q'), value: 'merge' }, radio('merge', t('clash_merge'), t('clash_merge_t')), radio('new', t('clash_newdir'), t('clash_newdir_t', { name: dirs[0] }))) : null;
-    const fileChoice = h('sav-radio-group', { label: t('clash_files_q'), value: 'skip' }, radio('skip', t('clash_skip'), t('clash_skip_t')), radio('keep', t('conflict_keep'), t('clash_keep_t')), radio('replace', t('conflict_replace'), t('clash_replace_t')));
+    const fileChoice = h('sav-radio-group', { label: t('clash_files_q'), value: 'skip' }, radio('skip', t('clash_skip'), t('clash_skip_t')), radio('keep', t('conflict_keep'), t('clash_keep_t')), radio('replace', t('conflict_replace'), t(vault ? 'clash_replace_vault_t' : 'clash_replace_t')));
     const fileHead = h('p.chead'), fileList = h('div'), fileBox = h('div.cbox', fileHead, fileList, fileChoice);
     const merge = () => !dirChoice || dirChoice.value !== 'new';
     // the files already there depend on the choice for the folders: into new folders, only those outside them are
@@ -374,7 +374,14 @@ async function uploadAll(list, folder) {
     drawPanel();
   }
 }
-// the Vault (vault.js) sends its files through the same panel, with its own q.send and q.after
+// the Vault (vault.js) sends its files through the same panel, with its own q.send and q.after; it makes its own folders
+// (their names are encrypted there) with the same rows in the panel, and asks the same question about what is there
+const upSteps = {
+  start() { const job = { ctrl: new AbortController() }; jobs.add(job); return job; },
+  end(job) { jobs.delete(job); drawPanel(); },
+  prep, done: prepDone, gone: prepGone, ask: askPlan, allDirs, lastPart, parentPath, cancelled,
+};
+export { upSteps };
 export { duration };
 export { enqueue as queueUploads, uploadAll as uploadItems, walkDrop, pick as pickFiles, setSpace as showSpace };
 const pick = (o = {}) => new Promise((res) => {
