@@ -16,7 +16,7 @@ const { Store, ORIGIN, SLUGS, slugOf } = require('./store');
 const { serve } = require('./serve');
 const bundles = require('./bundles');
 const sync = require('./session-sync');
-const { t, nameOf, makeWindows, prepareSession } = require('./common');
+const { t, lang, nameOf, makeWindows, prepareSession } = require('./common');
 
 const slug = env.APP;
 const NAME = nameOf(slug);
@@ -54,7 +54,9 @@ function buildMenu() {
     { label: t('edit'), role: 'editMenu' },
     { label: t('view'), submenu: [{ role: 'reload' }, { role: 'forceReload' }, { role: 'toggleDevTools' }, { type: 'separator' }, { role: 'resetZoom' }, { role: 'zoomIn' }, { role: 'zoomOut' }, { type: 'separator' }, { role: 'togglefullscreen' }] },
     { label: t('window'), role: 'windowMenu' },
-    { label: t('help'), role: 'help', submenu: [{ label: t('site'), click: () => shell.openExternal(`${ORIGIN}/savoffice/${slug}/`) }] },
+    // the guide of this app first (⌘?, as in the apps of the Mac), in the browser and in the language of SavOffice
+    { label: t('help'), role: 'help', submenu: [{ label: t('guide', { app: NAME }), accelerator: 'CmdOrCtrl+?', click: () => shell.openExternal(`${ORIGIN}/savoffice/help/${slug}/?lang=${lang()}`) }, { type: 'separator' },
+      { label: t('site'), click: () => shell.openExternal(`${ORIGIN}/savoffice/${slug}/`) }] },
   ]));
 }
 

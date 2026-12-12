@@ -435,7 +435,8 @@ function buildMenu() {
     { label: t('view'), submenu: [{ role: 'reload' }, { role: 'forceReload' }, { role: 'toggleDevTools' }, { type: 'separator' }, { role: 'resetZoom' }, { role: 'zoomIn' }, { role: 'zoomOut' }, { type: 'separator' }, { role: 'togglefullscreen' }] },
     { label: t('apps'), submenu: appItems },
     { label: t('window'), role: 'windowMenu' },
-    { label: t('help'), role: 'help', submenu: [{ label: t('site'), click: () => shell.openExternal(`${ORIGIN}/savoffice/`) }, { label: t('source'), click: () => shell.openExternal('https://github.com/Sav22999/illerom/tree/main/desktop') }] },
+    { label: t('help'), role: 'help', submenu: [{ label: t('guide', { app: 'SavOffice' }), accelerator: 'CmdOrCtrl+?', click: () => shell.openExternal(`${ORIGIN}/savoffice/help/?lang=${lang()}`) }, { type: 'separator' },
+      { label: t('site'), click: () => shell.openExternal(`${ORIGIN}/savoffice/`) }, { label: t('source'), click: () => shell.openExternal('https://github.com/Sav22999/illerom/tree/main/desktop') }] },
   ]));
   app.dock?.setMenu(Menu.buildFromTemplate([{ label: t('show'), click: () => showLauncher() }, { type: 'separator' }, ...installed.map((a) => ({ label: a.name, click: () => open(a.slug) }))]));
 }

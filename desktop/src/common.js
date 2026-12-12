@@ -13,10 +13,10 @@ const iconFor = (slug) => (process.platform === 'darwin' ? undefined
   : path.join(app.isPackaged ? path.join(process.resourcesPath, 'apps') : path.join(__dirname, '..', 'build', 'apps'), `${slug}.png`));
 const lang = () => { const l = settings.get('lang'); return l === 'it' || l === 'en' ? l : ((app.getPreferredSystemLanguages?.()[0] || app.getLocale() || '').toLowerCase().startsWith('it') ? 'it' : 'en'); };
 const W = {
-  it: { settings: 'Impostazioni…', show: 'Mostra SavOffice', apps: 'App', none: 'Nessuna app installata', view: 'Vista', file: 'File', edit: 'Modifica', window: 'Finestra', help: 'Aiuto',
+  it: { settings: 'Impostazioni…', show: 'Mostra SavOffice', apps: 'App', none: 'Nessuna app installata', view: 'Vista', file: 'File', edit: 'Modifica', window: 'Finestra', help: 'Aiuto', guide: 'Guida di {app}',
     site: 'SavOffice sul web', source: 'Codice sorgente', check: 'Controlla aggiornamenti', cut: 'Taglia', copy: 'Copia', paste: 'Incolla', all: 'Seleziona tutto', link: 'Copia link', openLink: 'Apri link nel browser',
     image: 'Copia immagine', about: 'Informazioni su', quit: 'Esci da', hide: 'Nascondi', missing: '{app} non è installata', need_account: 'Accedi a SavOffice per aprire {app}', need_account_t: 'Le app si scaricano e si aprono solo dopo l’accesso: apri SavOffice e accedi.', missing_t: 'Aprila da SavOffice per installarla di nuovo.', open_so: 'Apri SavOffice', ok: 'OK' },
-  en: { settings: 'Settings…', show: 'Show SavOffice', apps: 'Apps', none: 'No app installed', view: 'View', file: 'File', edit: 'Edit', window: 'Window', help: 'Help',
+  en: { settings: 'Settings…', show: 'Show SavOffice', apps: 'Apps', none: 'No app installed', view: 'View', file: 'File', edit: 'Edit', window: 'Window', help: 'Help', guide: '{app} help',
     site: 'SavOffice on the web', source: 'Source code', check: 'Check for updates', cut: 'Cut', copy: 'Copy', paste: 'Paste', all: 'Select all', link: 'Copy link', openLink: 'Open link in browser',
     image: 'Copy image', about: 'About', quit: 'Quit', hide: 'Hide', missing: '{app} is not installed', need_account: 'Sign in to SavOffice to open {app}', need_account_t: 'The apps are downloaded and opened only after signing in: open SavOffice and sign in.', missing_t: 'Open it from SavOffice to install it again.', open_so: 'Open SavOffice', ok: 'OK' },
 };

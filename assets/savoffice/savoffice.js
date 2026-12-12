@@ -99,6 +99,8 @@
   ];
   const GRIP = '<circle cx="12" cy="5" r="1"/><circle cx="19" cy="5" r="1"/><circle cx="5" cy="5" r="1"/><circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/><circle cx="5" cy="12" r="1"/><circle cx="12" cy="19" r="1"/><circle cx="19" cy="19" r="1"/><circle cx="5" cy="19" r="1"/>';
   const CMD = '<path d="M15 6v12a3 3 0 1 0 3-3H6a3 3 0 1 0 3 3V6a3 3 0 1 0-3 3h12a3 3 0 1 0-3-3"/>'; // Lucide «command» (ISC licence)
+  // Lucide «circle-help» (ISC licence): the icon of the guide in the whole suite (savoffice/help/registry.php: help)
+  const HELP_ICON = '<circle cx="12" cy="12" r="10"/><path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3"/><path d="M12 17h.01"/>';
   const IS_MAC_APPS = /Mac|iPhone|iPad/.test(navigator.platform || navigator.userAgent);
   const CSS = `
 savoffice-apps { display: inline-flex; align-items: center; }
@@ -126,6 +128,10 @@ body:has([data-so-palette]) savoffice-apps > .so-cmd { display: none; }
 .so-grid { min-width: min(22.5rem, calc(100vw - 3.5rem)); } /* the same width while filtering */
 @media (max-width: 26rem) { .so-app b { font-size: .68rem; letter-spacing: -.02em; } }
 .so-none { grid-column: 1 / -1; padding: 1rem .5rem; text-align: center; font-size: .85rem; color: var(--sav-color-text-muted, #777); }
+.so-help { display: flex; align-items: center; gap: .6rem; margin-top: .6rem; padding: .5rem .6rem; border-radius: var(--sav-radius, 10px); color: inherit; text-decoration: none; background: color-mix(in srgb, var(--sav-color-primary, #6066ef) 7%, transparent); }
+.so-help:hover { background: color-mix(in srgb, var(--sav-color-primary, #6066ef) 13%, transparent); } .so-help:focus-visible { outline: 2px solid var(--sav-color-primary, #6066ef); outline-offset: 2px; }
+.so-help sav-icon { flex: none; font-size: 1.15rem; color: var(--sav-color-primary, #6066ef); } .so-help span { display: grid; min-width: 0; font-size: .8rem; line-height: 1.3; }
+.so-help b { font-weight: 650; } .so-help small { color: var(--sav-color-text-muted, #777); font-size: .74rem; } .so-help i { margin-left: auto; font-style: normal; color: var(--sav-color-text-muted, #777); }
 .so-foot { display: flex; align-items: center; justify-content: space-between; gap: .5rem; margin-top: .6rem; padding-top: .6rem; border-top: 1px solid var(--sav-color-border, rgba(127,127,127,.25)); font-size: .8rem; }
 .so-foot a { color: inherit; font-weight: 600; text-decoration: none; } .so-foot a:hover { text-decoration: underline; }
 .so-foot span { color: var(--sav-color-text-muted, #777); display: inline-flex; align-items: center; gap: .45rem; } .so-foot img { width: 20px; height: 20px; flex: none; }
@@ -323,6 +329,17 @@ body:has([data-so-palette]) savoffice-apps > .so-cmd { display: none; }
       // every time it opens: the field empty, and focused only where a keyboard is likely (not to open the keyboard of a phone)
       pop.addEventListener('sav-show', () => { q.value = ''; refresh(); filter(); pull(); if (matchMedia('(hover: hover) and (pointer: fine)').matches) setTimeout(() => q.focus(), 60); });
       pop.addEventListener('sav-hide', () => { edit(false); });
+      // the guide of this app (of SavOffice where no app is open), in a new tab: what is being done here stays as it is; in
+      // SavOffice for Mac in the browser (the windows open there what is not an app of the suite)
+      window.Sav?.registerIcon?.('so-help', HELP_ICON);
+      const curName = (APPS.find((a) => a[0] === cur) || [, 'SavOffice'])[1];
+      const help = Object.assign(document.createElement('a'), { className: 'so-help', href: new URL('savoffice/help/' + (APPS.some((a) => a[0] === cur) ? cur + '/' : '') + '?lang=' + (lang ? 'it' : 'en'), base).href, target: '_blank', rel: 'noopener' });
+      help.append(document.createElement('sav-icon'), document.createElement('span'), Object.assign(document.createElement('i'), { textContent: '↗' }));
+      help.firstChild.setAttribute('name', 'so-help');
+      help.firstChild.setAttribute('aria-hidden', 'true');
+      help.lastChild.setAttribute('aria-hidden', 'true');
+      help.children[1].append(Object.assign(document.createElement('b'), { textContent: (lang ? 'Guida di ' : '') + curName + (lang ? '' : ' help') }), Object.assign(document.createElement('small'), { textContent: lang ? 'Come si usa, passo per passo' : 'How to use it, step by step' }));
+      help.addEventListener('click', () => pop.hide?.());
       const foot = document.createElement('div');
       foot.className = 'so-foot';
       const hub = Object.assign(document.createElement('a'), { href: new URL('savoffice/', base).href, textContent: lang ? 'Cos’è SavOffice →' : 'About SavOffice →' });
@@ -340,7 +357,7 @@ body:has([data-so-palette]) savoffice-apps > .so-cmd { display: none; }
       give.className = 'so-give';
       give.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21s-7.5-4.6-9.6-9.3C.9 8.4 3 4.5 6.7 4.5c2.1 0 3.6 1.2 4.3 2.4h2c.7-1.2 2.2-2.4 4.3-2.4 3.7 0 5.8 3.9 4.3 7.2C19.5 16.4 12 21 12 21z"/></svg>';
       give.append(lang ? 'Gratis per tutti, grazie a chi dona.' : 'Free for everyone, thanks to those who donate.', Object.assign(document.createElement('a'), { href: DONATE, target: '_blank', rel: 'noopener', textContent: lang ? 'Sostieni →' : 'Support →' }));
-      pop.append(btn, find, grid, ed, foot, give);
+      pop.append(btn, find, grid, ed, help, foot, give);
       this.append(pop);
       window.SavOffice?.paintDrive?.(this);
     }
@@ -1164,6 +1181,7 @@ body:has([data-so-palette]) savoffice-apps > .so-cmd { display: none; }
   const current = () => location.pathname.split('/').filter(Boolean).find((p) => APPS.some((a) => a[0] === p)) || '';
   function build() {
     window.Sav?.registerIcon?.('grip', GRIP);
+    window.Sav?.registerIcon?.('so-help', '<circle cx="12" cy="12" r="10"/><path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3"/><path d="M12 17h.01"/>'); // circle-help: the guide
     const p = document.createElement('sav-command'), l = it();
     p.setAttribute('placeholder', l ? 'Cerca un’azione o una pagina…' : 'Search an action or a page…');
     p.setAttribute('empty-label', l ? 'Nessuna azione trovata' : 'No action found');
@@ -1179,6 +1197,10 @@ body:has([data-so-palette]) savoffice-apps > .so-cmd { display: none; }
     fns.clear();
     const l = it(), cur = current(), list = [];
     const apps = { label: 'SavOffice', items: (window.SavOffice?.appsOrdered?.() || window.SavOffice?.apps || APPS).filter((a) => a[0] !== cur && reachable(a[0])).map(appCommand(l)) };
+    // the guide of this app (or of SavOffice), in a new tab, or in the browser from SavOffice for Mac and an installed app
+    const curName = (APPS.find((a) => a[0] === cur) || [, 'SavOffice'])[1];
+    const helpUrl = new URL('savoffice/help/' + (cur ? cur + '/' : '') + '?lang=' + (l ? 'it' : 'en'), base()).href;
+    const help = { label: l ? 'Aiuto' : 'Help', items: [{ icon: 'so-help', label: l ? 'Guida di ' + curName : curName + ' help', description: l ? 'Come si usa, passo per passo, con le icone e i nomi che vedi' : 'How to use it, step by step, with the icons and names you see', keywords: 'guida help manuale manual aiuto documentazione documentation come how', run: () => window.open(helpUrl, '_blank', 'noopener') }] };
     let n = 0;
     // a shortcut is shown only with a modifier when it is a letter or a figure: a letter alone is never a shortcut of SavOffice
     // (it would fire while typing, or by mistake), so one written that way by an app is left out rather than shown
@@ -1186,7 +1208,7 @@ body:has([data-so-palette]) savoffice-apps > .so-cmd { display: none; }
     // what the screen tells, what the selection can do, the page, the options on it, the other apps
     const told = [...(window.SavOffice?.driveCommands?.() || []), ...groups], pc = pageCommands();
     const smart = smartCommands([...told, ...pc].flatMap((g) => (g?.items || []).filter(Boolean).map((c) => fold(c.label))));
-    for (const g of [...told, smart.sel, ...pc, smart.page, apps]) for (const c of (g?.items || []).filter(Boolean)) {
+    for (const g of [...told, smart.sel, ...pc, smart.page, help, apps]) for (const c of (g?.items || []).filter(Boolean)) {
       const id = 'c' + n++;
       fns.set(id, c.run || (() => { if (c.href) location.href = c.href; }));
       list.push({ label: c.label, value: id, icon: c.icon || '', shortcut: okKey(c.shortcut), description: c.description || '', keywords: synonyms(c.label + ' ' + (c.description || ''), c.keywords || ''), group: g.label || '', disabled: !!c.disabled });
