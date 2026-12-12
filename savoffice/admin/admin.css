@@ -25,6 +25,20 @@ main h1 { margin: .4rem 0 .3rem; font-size: clamp(1.7rem, 4vw, 2.3rem); }
 .lede { margin: 0 0 1.4rem; color: var(--sav-color-text-muted); max-width: 60ch; }
 #app { display: grid; gap: 1.1rem; }
 #app > sav-spinner { justify-self: center; margin-top: 3rem; }
+/* the skeleton of the page while it loads (index.php): the same grid, cards and sizes as the page drawn by admin.js */
+.skel { display: grid; grid-template-columns: minmax(0, 1fr); gap: 1.1rem; }
+.skel sav-card::part(body) { display: grid; gap: .7rem; }
+.skel .skstat::part(body) { min-height: 3.4rem; align-content: start; }
+.skel .skbig { height: 1.5em; }
+.skel .skact { display: flex; align-items: center; gap: .8rem; }
+.skel .skact span { flex: 1; }
+.skel .skbtn { width: 11rem; height: 2.5rem; }
+.skel .sklist { display: grid; gap: .8rem; }
+.skel .skh2 { width: 9rem; height: 1.3em; }
+.skel .skbar { height: 3rem; }
+.skel .skset::part(body) { grid-template-columns: minmax(0, 1fr) auto; align-items: center; }
+.skel .skside::part(body) { gap: .8rem; }
+@media (max-width: 560px) { .skel .skact > sav-skeleton:nth-of-type(2), .skel .skact span { display: none; } .skel .skbtn { flex: 1 1 0; min-width: 0; width: auto; } .skel .skset sav-skeleton:last-child { width: 5rem !important; } }
 h2 { font-size: 1.15rem; margin: 0 0 .7rem; }
 h3 { font-size: 1rem; margin: 1.1rem 0 .5rem; }
 .muted { color: var(--sav-color-text-muted); }

@@ -52,7 +52,15 @@ $v = fn(string $path): string => $path . '?v=' . @filemtime($root . $path);
 <main id="main" class="awrap" data-api="/savdrive/api/backups.php" data-signin="/savdrive/">
     <h1><?= $it ? 'Backup' : 'Backups' ?></h1>
     <p class="lede"><?= $it ? 'I backup cifrati di tutti i database e di tutti i file di SavOffice: verificali e, se serve, ripristinali.' : 'The encrypted backups of every database and every file of SavOffice: check them and, when needed, restore them.' ?></p>
-    <div id="app" aria-live="polite"><sav-spinner></sav-spinner></div>
+    <div id="app" aria-live="polite">
+        <?php // while the backups load: the shape of the page, in skeletons of SavComponents (admin.js draws over it) ?>
+        <div class="skel" role="status" aria-busy="true" aria-label="<?= $it ? 'Caricamento…' : 'Loading…' ?>">
+            <div class="stats"><?php foreach ([55, 70, 60, 45] as $w): ?><sav-card class="skstat"><sav-skeleton style="width:40%"></sav-skeleton><sav-skeleton class="skbig" style="width:<?= $w ?>%"></sav-skeleton></sav-card><?php endforeach ?></div>
+            <div class="skact"><sav-skeleton class="skbtn" shape="rect"></sav-skeleton><sav-skeleton style="width:12rem"></sav-skeleton><span></span><sav-skeleton class="skbtn" shape="rect"></sav-skeleton></div>
+            <div class="sklist"><sav-skeleton class="skh2"></sav-skeleton><sav-skeleton class="skbar" shape="rect"></sav-skeleton><?php foreach ([1, 2, 3] as $i): ?><sav-card class="skset"><sav-skeleton style="width:<?= 34 + $i * 4 ?>%"></sav-skeleton><sav-skeleton style="width:11rem"></sav-skeleton></sav-card><?php endforeach ?></div>
+            <div class="cols"><?php foreach ([5, 6] as $n): ?><sav-card class="skside"><sav-skeleton class="skh2"></sav-skeleton><?php for ($i = 0; $i < $n; $i++): ?><sav-skeleton style="width:<?= [92, 78, 85, 66, 88, 72][$i] ?>%"></sav-skeleton><?php endfor ?></sav-card><?php endforeach ?></div>
+        </div>
+    </div>
 </main>
 <sav-toast-stack></sav-toast-stack>
 </body>
