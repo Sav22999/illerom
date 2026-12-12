@@ -16,7 +16,7 @@
  * Temporary:    temp.create, temp.finish, temp.list, temp.extend, temp.revoke (the owner; files uploaded for a link: upload.start
  *               with temp), tmp.info, tmp.unlock, tmp.get, tmp.zip (anyone with the link: lib/temp.php)
  * WebDAV:       dav.list, dav.create, dav.revoke (the passwords of dav/index.php)
- * Master admin: master.overview, master.settings, master.users, master.activate, master.quota, master.delete
+ * Master admin: master.overview, master.settings, master.users, master.activate, master.quota, master.vault, master.delete
  * SavPhotos:    photos.* (lib/photos.php)
  * Vault:        vault.* (lib/vault.php: encrypted in the browser; its files travel through upload.chunk too)
  *
@@ -1709,10 +1709,11 @@ switch ($r) {
             'given' => $n('SELECT COALESCE(SUM(COALESCE(q.quota, ' . default_quota() . ')),0) FROM ' . t('users') . ' u LEFT JOIN ' . t('quotas') . ' q ON q.email = u.email WHERE u.activated = 1 AND (q.quota IS NULL OR q.quota < ' . UNLIMITED . ')'),
             'unlimited' => $n('SELECT COUNT(*) FROM ' . t('quotas') . ' WHERE quota >= ' . UNLIMITED),
             'reports' => mod_open_count(),
-            'defaultQuota' => default_quota(), 'defaultActive' => default_active(), 'disk' => @disk_free_space(storage_dir()) ?: null]);
+            'defaultQuota' => default_quota(), 'defaultActive' => default_active(), 'vaultPercent' => vault_percent(), 'disk' => @disk_free_space(storage_dir()) ?: null]);
 
     case 'master.settings':
-        // The space of the accounts without one of their own, and whether new accounts are activated at once
+        // The space of the accounts without one of their own, the share of it their Vault can use, and whether new accounts
+        // are activated at once
         $u = require_master();
         only('POST');
         require_csrf($u);
@@ -1724,8 +1725,13 @@ switch ($r) {
             if (!function_exists('savspace_default_forget')) require_once dirname(__DIR__) . '/lib/space.php';
             savspace_default_forget(); // the first page of SavDrive and Illerom show the new space at once
         }
+        if (isset($b['vaultPercent'])) {
+            $p = (int)$b['vaultPercent'];
+            if ($p < 1 || $p > 100) fail('bad_percent', 422);
+            set_setting('vault_percent', (string)$p);
+        }
         if (isset($b['defaultActive'])) set_setting('default_active', !empty($b['defaultActive']) ? '1' : '0');
-        send_json(['ok' => true, 'defaultQuota' => default_quota(), 'defaultActive' => default_active()]);
+        send_json(['ok' => true, 'defaultQuota' => default_quota(), 'defaultActive' => default_active(), 'vaultPercent' => vault_percent()]);
 
     case 'master.users':
         // ?q= name or email · ?show=waiting|active|all
@@ -1734,7 +1740,8 @@ switch ($r) {
         $q = '%' . addcslashes(s($_GET, 'q', 80), '%_\\') . '%';
         $show = (string)($_GET['show'] ?? 'all');
         $extra = $show === 'waiting' ? ' AND u.activated = 0' : ($show === 'active' ? ' AND u.activated = 1' : '');
-        $st = db()->prepare('SELECT u.*, (SELECT COALESCE(SUM(n.size),0) FROM ' . t('nodes') . " n WHERE n.user_id = u.id AND n.kind = 'file') + (SELECT COALESCE(SUM(v.size),0) FROM " . t('vault_nodes') . " v WHERE v.user_id = u.id AND v.kind = 'file' AND v.bkey IS NOT NULL) + (SELECT COALESCE(SUM(i.size),0) FROM " . t('temp_items') . " i WHERE i.user_id = u.id AND i.bkey IS NOT NULL) used, (SELECT COUNT(*) FROM " . t('nodes') . " n WHERE n.user_id = u.id AND n.kind = 'file') files
+        $st = db()->prepare('SELECT u.*, (SELECT COALESCE(SUM(n.size),0) FROM ' . t('nodes') . " n WHERE n.user_id = u.id AND n.kind = 'file') + (SELECT COALESCE(SUM(v.size),0) FROM " . t('vault_nodes') . " v WHERE v.user_id = u.id AND v.kind = 'file' AND v.bkey IS NOT NULL) + (SELECT COALESCE(SUM(i.size),0) FROM " . t('temp_items') . " i WHERE i.user_id = u.id AND i.bkey IS NOT NULL) used, (SELECT COUNT(*) FROM " . t('nodes') . " n WHERE n.user_id = u.id AND n.kind = 'file') files,
+            (SELECT COALESCE(SUM(v.size),0) FROM " . t('vault_nodes') . " v WHERE v.user_id = u.id AND v.kind = 'file' AND v.bkey IS NOT NULL) vused
             FROM " . t('users') . " u WHERE (u.name LIKE ? OR u.email LIKE ?)$extra ORDER BY u.activated, u.id DESC LIMIT 500");
         $st->execute([$q, $q]);
         $rows = $st->fetchAll();
@@ -1743,11 +1750,17 @@ switch ($r) {
         $other = [];
         foreach ($st->fetchAll() as $g) $other[$g['email']][$g['app']] = (int)$g['bytes'];
         $quotas = array_map('intval', array_column(db()->query('SELECT email, quota FROM ' . t('quotas'))->fetchAll(), 'quota', 'email'));
-        $out = array_map(function ($x) use ($other, $quotas) {
+        $vaults = array_map('intval', array_column(db()->query('SELECT email, quota FROM ' . t('vault_quotas'))->fetchAll(), 'quota', 'email'));
+        $out = array_map(function ($x) use ($other, $quotas, $vaults) {
             $e = mb_strtolower($x['email']);
             $parts = array_filter(['savdrive' => (int)$x['used']] + ($other[$e] ?? []));
+            $space = $quotas[$e] ?? default_quota();
+            $vq = vault_limit($space, $vaults[$e] ?? null);
+            // the Vault: what it keeps, the most it can keep, and the limit of its own (null = the share of everybody;
+            // vaultWhole = the whole space)
             return ['id' => (int)$x['id'], 'name' => $x['name'], 'email' => $x['email'], 'account' => true, 'verified' => !empty($x['email_verified_at']),
-                'activated' => is_activated($x), 'master' => is_master($x), 'used' => array_sum($parts), 'parts' => (object)$parts, 'files' => (int)$x['files'], 'quota' => $quotas[$e] ?? default_quota(), 'unlimited' => is_unlimited($quotas[$e] ?? 0), 'ownQuota' => isset($quotas[$e]),
+                'activated' => is_activated($x), 'master' => is_master($x), 'used' => array_sum($parts), 'parts' => (object)$parts, 'files' => (int)$x['files'], 'quota' => $space, 'unlimited' => is_unlimited($quotas[$e] ?? 0), 'ownQuota' => isset($quotas[$e]),
+                'vaultUsed' => (int)$x['vused'], 'vaultQuota' => $vq, 'vaultUnlimited' => is_unlimited($vq), 'ownVault' => isset($vaults[$e]), 'vaultWhole' => isset($vaults[$e]) && is_unlimited($vaults[$e]),
                 'created' => iso($x['created_at']), 'login' => iso($x['last_login_at'])];
         }, $rows);
         // people who use other apps of SavOffice without an account of SavDrive: they use this space too
@@ -1760,7 +1773,7 @@ switch ($r) {
                     'quota' => $quotas[$e] ?? default_quota(), 'unlimited' => is_unlimited($quotas[$e] ?? 0), 'ownQuota' => isset($quotas[$e]), 'created' => null, 'login' => null];
             }
         }
-        send_json(['ok' => true, 'defaultQuota' => default_quota(), 'users' => $out]);
+        send_json(['ok' => true, 'defaultQuota' => default_quota(), 'vaultPercent' => vault_percent(), 'users' => $out]);
 
     case 'master.activate':
         // {ids, on}: activates (and tells by email) or deactivates accounts; a deactivated one is signed out everywhere
@@ -1805,6 +1818,24 @@ switch ($r) {
         db()->prepare('UPDATE ' . t('users') . ' SET quota = NULL WHERE email = ?')->execute([$email]);
         $now = email_quota($email) ?? default_quota();
         send_json(['ok' => true, 'quota' => $now, 'unlimited' => is_unlimited($now)]);
+
+    case 'master.vault':
+        // {id | email, quota}: the most the Vault of a person can keep, in bytes (never more than their space), or null = the
+        // share of the space of everybody (master.settings); {whole: true}: as much as the whole space
+        $u = require_master();
+        only('POST');
+        require_csrf($u);
+        $x = !empty(body()['id']) ? user_row((int)body()['id']) : [];
+        $email = $x ? mb_strtolower((string)$x['email']) : mb_strtolower(s(body(), 'email', 190));
+        if ($email === '' || !filter_var($email, FILTER_VALIDATE_EMAIL)) fail('not_found', 404);
+        $q = !empty(body()['whole']) ? UNLIMITED : (body()['quota'] ?? null);
+        if ($q !== null) {
+            $q = (int)$q;
+            if ($q < 0 || ($q > MAX_QUOTA && $q !== UNLIMITED)) fail('bad_quota', 422);
+            db()->prepare('INSERT INTO ' . t('vault_quotas') . ' (email, quota, updated_at) VALUES (?,?,?) ON DUPLICATE KEY UPDATE quota = VALUES(quota), updated_at = VALUES(updated_at)')->execute([$email, $q, now_utc()]);
+        } else db()->prepare('DELETE FROM ' . t('vault_quotas') . ' WHERE email = ?')->execute([$email]);
+        $now = vault_limit(email_quota($email) ?? default_quota(), email_vault_quota($email));
+        send_json(['ok' => true, 'vaultQuota' => $now, 'vaultUnlimited' => is_unlimited($now)]);
 
     case 'master.delete':
         // An account and all its files, for ever (never a master)

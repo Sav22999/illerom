@@ -35,8 +35,21 @@ const AUTO = [5, 10, 30, 60];
 const autoMin = () => (AUTO.includes(prefs().vaultLock) ? prefs().vaultLock : 10);
 vaultSetup({ base: 'api/', request, csrf: () => S.csrf, lang: getLang, chunk: () => S.config.chunk, autoMin, onAutoLock: () => toast(t('vault_locked_auto'), 'neutral'), unreadable: () => t('vault_unreadable'), cancelUpload: (id) => api('upload.cancel', { id }).catch(() => {}) });
 S.vaultLock = lock;
+/** The most the Vault can keep (the admins choose it, inside the space of the account), from the last answer that told it. */
+let vq = null;
+const keepLimit = (r) => { if (r && r.vaultQuota !== undefined) vq = { quota: r.vaultQuota, unlimited: !!r.vaultUnlimited, space: r.quota }; };
+/** The space of the drive shown, and the limit of the Vault kept. */
+const spaceOf = (r) => { keepLimit(r); showSpace(r.used, r.quota, r.parts); };
 /** Every file and folder of the Vault, read again (and the space of the drive shown). */
-async function loadAll() { const r = await loadCore(); showSpace(r.used, r.quota, r.parts); return r; }
+async function loadAll() { const r = await loadCore(); spaceOf(r); return r; }
+/** What the Vault keeps against its limit: shown only when the limit is smaller than the space (otherwise the space says it all). */
+function limitBar() {
+  if (!capped()) return null;
+  const used = [...nodes.values()].reduce((n, x) => n + (x.kind === 'file' ? x.csize || 0 : 0), 0), pc = vq.quota ? Math.min(100, (used / vq.quota) * 100) : 100;
+  const text = t('vault_space', { used: bytes(used), quota: bytes(vq.quota) });
+  return h('div.vspace', { title: t('vault_space_t') }, icon('lock'), h('small', text),
+    h('sav-progress-bar', { value: Math.max(pc, used ? 1 : 0), max: 100, variant: pc >= 100 ? 'danger' : pc > 85 ? 'warning' : 'primary', 'aria-label': text }));
+}
 
 /** A progress shown at the bottom while a file is decrypted (it can be stopped). */
 function progressToast(name) {
@@ -75,7 +88,9 @@ async function downloadZip(list, zipName) {
 // ------------------------------------------------------------------ the screen
 
 const FACTS = [['lock', 'vf_enc', 'vf_enc_t'], ['key', 'vf_pass', 'vf_pass_t'], ['eye-off', 'vf_none', 'vf_none_t'], ['hard-drive', 'vf_space', 'vf_space_t']];
-const facts = () => h('ul.vfacts', FACTS.map(([ic, a, b]) => h('li', h('span.vfi', icon(ic)), h('div', h('b', t(a)), h('small', t(b))))));
+// the space: with the most the Vault can keep, when it is less than the whole space
+const capped = () => vq && !vq.unlimited && vq.quota < vq.space;
+const facts = () => h('ul.vfacts', FACTS.map(([ic, a, b]) => h('li', h('span.vfi', icon(ic)), h('div', h('b', t(a)), h('small', t(b) + (b === 'vf_space_t' && capped() ? ' ' + t('vf_space_limit', { q: bytes(vq.quota) }) : ''))))));
 const err = () => h('sav-alert.verr', { variant: 'danger', hidden: true });
 const showErr = (box, msg) => { box.textContent = msg; box.hidden = !msg; };
 const pwInput = (label, auto = 'current-password') => h('sav-input', { label, type: 'password', 'password-toggle': true, autocomplete: auto });
@@ -304,7 +319,7 @@ export async function vaultHome({ page, hbody, head, body, main, newSlot, folder
       if (!mk) throw no('vault_wrong');
       mk.fill(0);
       const r = await vapi('vault.reset', { password: pw?.value || '' });
-      showSpace(r.used, r.quota, r.parts);
+      spaceOf(r);
       lock();
       st = await vapi('vault.state');
       toast(t('vault_deleted'), 'neutral');
@@ -399,12 +414,12 @@ export async function vaultHome({ page, hbody, head, body, main, newSlot, folder
     const note = prefs().vaultNote === false ? null : h('sav-alert.vnote', { variant: 'neutral', closable: true }, icon('lock', { slot: 'icon' }), t('vault_note'));
     note?.addEventListener('sav-close', () => setPrefs({ vaultNote: false }).catch(() => {}));
     if (!list.length) {
-      put(body, note, h('div.dempty', empty('lock', folder ? t('folder_empty') : t('vault_empty'), t('vault_empty_t'), h('div.prow.wrap.cen', primary(t('upload_files'), { icon: 'upload', onclick: upFiles }), btn(t('new_folder'), { icon: 'folder-plus', onclick: () => newFolder() })))));
+      put(body, note, limitBar(), h('div.dempty', empty('lock', folder ? t('folder_empty') : t('vault_empty'), t('vault_empty_t'), h('div.prow.wrap.cen', primary(t('upload_files'), { icon: 'upload', onclick: upFiles }), btn(t('new_folder'), { icon: 'folder-plus', onclick: () => newFolder() })))));
       return;
     }
     const folders = list.filter((x) => x.kind === 'folder'), files = list.filter((x) => x.kind === 'file');
-    if (view() === 'list') put(body, note, h('div.dlist', { role: 'list' }, h('div.lhead', h('span'), h('span', t('name')), h('span.lc-m', t('modified')), h('span.lc-s', t('size')), h('span')), list.map(row)));
-    else put(body, note, folders.length ? [h('h2.dsec', t('folders')), h('div.dgrid.fgrid', { role: 'list' }, folders.map(card))] : null, files.length ? [h('h2.dsec', t('files')), h('div.dgrid', { role: 'list' }, files.map(card))] : null);
+    if (view() === 'list') put(body, note, limitBar(), h('div.dlist', { role: 'list' }, h('div.lhead', h('span'), h('span', t('name')), h('span.lc-m', t('modified')), h('span.lc-s', t('size')), h('span')), list.map(row)));
+    else put(body, note, limitBar(), folders.length ? [h('h2.dsec', t('folders')), h('div.dgrid.fgrid', { role: 'list' }, folders.map(card))] : null, files.length ? [h('h2.dsec', t('files')), h('div.dgrid', { role: 'list' }, files.map(card))] : null);
   }
   const dropSort = () => drop(h('sav-button', { icon: 'arrow-up-down', size: 'sm', appearance: 'ghost', variant: 'neutral', caret: true, title: t('sort'), label: t('sort') }, h('span.lbl', t('sort_' + (prefs().sort || 'name')))),
     () => ['name', 'updated', 'size'].map((k) => ['', t('sort_' + k), () => { setPrefs({ sort: k }).catch(() => {}); draw(); }, { check: (prefs().sort || 'name') === k }]), { placement: 'bottom-end', label: t('sort') });
@@ -470,7 +485,7 @@ export async function vaultHome({ page, hbody, head, body, main, newSlot, folder
     try {
       const r = await vapi('vault.delete', { ids });
       for (const id of ids) for (const y of [nodes.get(id), ...inside(id)]) if (y) nodes.delete(y.id);
-      showSpace(r.used, r.quota, r.parts);
+      spaceOf(r);
       sel.clear();
       draw();
     } catch (e) { fail(e); }
@@ -562,7 +577,7 @@ export async function vaultHome({ page, hbody, head, body, main, newSlot, folder
   put(body, h('div.dwait', h('sav-spinner', { style: 'font-size:2rem' })));
   try {
     st = await vapi('vault.state');
-    showSpace(st.used, st.quota, st.parts);
+    spaceOf(st);
     if (V.K) await loadAll();
   } catch (e) {
     put(body, empty('cloud-off', errText(e), '', btn(t('retry'), { onclick: () => go('#/vault') })));

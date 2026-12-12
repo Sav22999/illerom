@@ -4,7 +4,8 @@
  *
  * The server never sees a key, a name or a byte in clear: it keeps what the browser sends (assets/vault.js) and gives it
  * back. Nothing here can be previewed, searched, shared or opened in another app, and nothing appears in My drive,
- * Recent, the search or SavPhotos; the files count in the space like every other file.
+ * Recent, the search or SavPhotos; the files count in the space like every other file, and the Vault has a limit of its
+ * own inside that space (vault_quota(): a share of the space chosen by the admins, or a limit given to the person).
  *
  *   vault_keys   one row per account: how the browser derives the key from the PIN (digits: 6 or 8, kdf, iterations,
  *                salt), the master key wrapped with that key (wrap_pass) and with the recovery password shown once at the
@@ -82,13 +83,19 @@ function vault_resets_due(?int $uid = null, int $limit = 20): void
     }
 }
 
-/** Bytes the Vault of an account keeps on disk (they count in the space). */
-function vault_bytes(int $uid): int
+/** Bytes the Vault of an account keeps on disk (they count in the space); $withUploads: and its uploads under way. */
+function vault_bytes(int $uid, bool $withUploads = false): int
 {
     try {
         $st = db()->prepare('SELECT COALESCE(SUM(size),0) FROM ' . t('vault_nodes') . " WHERE user_id = ? AND kind = 'file' AND bkey IS NOT NULL");
         $st->execute([$uid]);
-        return (int)$st->fetchColumn();
+        $n = (int)$st->fetchColumn();
+        if ($withUploads) {
+            $st = db()->prepare('SELECT COALESCE(SUM(size),0) FROM ' . t('uploads') . ' WHERE user_id = ? AND vault_id IS NOT NULL AND expires_at > ?');
+            $st->execute([$uid, now_utc()]);
+            $n += (int)$st->fetchColumn();
+        }
+        return $n;
     } catch (PDOException $e) {
         return 0; // before the tables of version 6
     }
@@ -156,7 +163,9 @@ function vault_space(array $u): array
     $row = db()->prepare('SELECT * FROM ' . t('users') . ' WHERE id = ?');
     $row->execute([$u['id']]);
     $row = $row->fetch() ?: $u;
-    return ['used' => user_used((int)$u['id']), 'quota' => user_quota($row), 'unlimited' => is_unlimited(user_quota($row)), 'parts' => (object)space_parts((int)$u['id']), 'sub' => (object)space_sub((int)$u['id']), 'vault' => vault_bytes((int)$u['id'])];
+    $vq = vault_quota($row);
+    return ['used' => user_used((int)$u['id']), 'quota' => user_quota($row), 'unlimited' => is_unlimited(user_quota($row)), 'parts' => (object)space_parts((int)$u['id']), 'sub' => (object)space_sub((int)$u['id']), 'vault' => vault_bytes((int)$u['id']),
+        'vaultQuota' => $vq, 'vaultUnlimited' => is_unlimited($vq)]; // vaultQuota: the most the Vault can keep (the admins choose it, never more than the space)
 }
 
 /** The ids of a folder and of everything inside it. */
@@ -390,8 +399,13 @@ function vault_route(string $r): void
             if ($size < 16) fail('bad_request', 422); // every encrypted file has at least its tag
             $row = db()->prepare('SELECT * FROM ' . t('users') . ' WHERE id = ?');
             $row->execute([$u['id']]);
-            $quota = user_quota($row->fetch());
+            $row = $row->fetch();
+            $quota = user_quota($row);
             if (user_used((int)$u['id'], true) + $size > $quota) send_json(['ok' => false, 'error' => 'quota', 'used' => user_used((int)$u['id']), 'quota' => $quota], 413);
+            // and the Vault has a limit of its own inside the space (a share of it, or what the admins gave this person)
+            $vq = vault_quota($row);
+            $vused = vault_bytes((int)$u['id'], true); // the uploads under way too: what is left is what an upload can still take
+            if (!is_unlimited($vq) && $vused + $size > $vq) send_json(['ok' => false, 'error' => 'vault_quota', 'used' => $vused, 'quota' => $vq], 413);
             $c = db()->prepare("SELECT COUNT(*) FROM $T WHERE user_id = ?");
             $c->execute([$u['id']]);
             if ((int)$c->fetchColumn() >= VAULT_MAX_NODES) fail('too_many', 422);

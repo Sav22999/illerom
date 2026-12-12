@@ -3,7 +3,8 @@
  * SavDrive — database tables (all prefixed, default "dr_"). Every statement is idempotent: the API creates the tables
  * by itself the first time it answers.
  *
- * meta         schema version and the settings of the admins: default_quota (bytes), default_active (1 | 0), app_url
+ * meta         schema version and the settings of the admins: default_quota (bytes), default_active (1 | 0), app_url,
+ *              vault_percent (the share of its space the Vault of an account can use, 1-100)
  * (accounts)   the ones of the whole suite (../../identity/suite.php, t('users')); on the account: quota (bytes of its own,
  *              NULL = the default) and activated: it can use the app (an admin decides; NULL = not seen here yet, the
  *              default of new accounts is applied at its first visit)
@@ -15,6 +16,7 @@
  * usage        what each other app of SavOffice keeps for a person (by email), reported by the app (lib/space.php):
  *              one space for the whole suite, the space of SavDrive
  * quotas       the space of its own of a person (by email: also people who use other apps without an account here)
+ * vault_quotas the limit of the Vault of its own of a person (by email; the largest number = the whole space)
  * uploads      uploads under way, in pieces: what was received is in <storage>/<user_id>/<id>.part; replace_id: the file
  *              they become the new content of (an app of SavOffice saving back), instead of a new file; vault_id: the
  *              file of the Vault they fill (lib/vault.php); temp_id: the temporary link it is uploaded for (the file
@@ -124,6 +126,11 @@ function schema_statements(string $p): array
             PRIMARY KEY (`email`, `app`)
         ) $e",
         "CREATE TABLE IF NOT EXISTS `{$p}quotas` (
+            `email` VARCHAR(190) NOT NULL PRIMARY KEY,
+            `quota` BIGINT UNSIGNED NOT NULL,
+            `updated_at` DATETIME NOT NULL
+        ) $e",
+        "CREATE TABLE IF NOT EXISTS `{$p}vault_quotas` (
             `email` VARCHAR(190) NOT NULL PRIMARY KEY,
             `quota` BIGINT UNSIGNED NOT NULL,
             `updated_at` DATETIME NOT NULL

@@ -78,8 +78,9 @@ SavOffice opened in their app. <https://www.illerom.eu/savdrive/>
 - **Activation**: `users.activated`. New accounts are activated at once or wait, as the admins choose (meta
   `default_active`). Waiting accounts can sign in, see that they wait and delete themselves; an activated account gets an
   email. Deactivating signs the account out everywhere. Masters (`$master_emails`) are always activated.
-- **Admin panel** (`#/admin`): overview, accounts (search, filter, activate/deactivate one or all, space of its own,
-  delete with its files), settings (default space, new accounts activated or not). Admins never see file names.
+- **Admin panel** (`#/admin`): overview, accounts (search, filter, activate/deactivate one or all, space of its own and
+  limit of its Vault (`master.vault`), delete with its files), settings (default space, share of it for the Vault, new
+  accounts activated or not). Admins never see file names.
 - **Uploads**: `upload.start` → `upload.chunk&id=&offset=` (the body is the piece, `application/octet-stream`) until the
   last piece makes the file. A wrong offset answers with what the server has, and the browser goes on from there.
 - **Trash**: a folder goes there with everything inside (`trash_root` marks what was chosen); 30 days.
@@ -152,6 +153,10 @@ SavOffice opened in their app. <https://www.illerom.eu/savdrive/>
   memory of the page (a reload, Lock, sign-out or closing the page close it; otherwise after 5–60 minutes without
   activity). The Vault has no trash, no previews or thumbnails on the server, no search, no links or people, and its files
   are not in My drive, Recent, the search or SavPhotos; they count in the space (`vault_bytes`, part `savdrive`).
+  **Limit of the Vault**: inside the space, the Vault keeps at most a share of it (meta `vault_percent`, 25% at the start,
+  1-100 in the admin settings) or a limit of the person's own (`vault_quotas`, by email; `PHP_INT_MAX` = the whole space),
+  never more than the space (`vault_quota()`, `vault_limit()`). `vault.upload` refuses beyond it (`vault_quota`, 413,
+  uploads under way counted); lowering it deletes nothing. The Vault page shows the limit when it is smaller than the space.
   **PIN and recovery password both lost**: `vault.forget` (password of the account) starts a reset; the Vault is deleted
   after `VAULT_RESET_DAYS` (30) unless it is stopped (`vault.keep`, a button, or simply opening the Vault, which calls it).
   Emails at the start, `VAULT_REMIND_DAYS` (3) before and at the end (`vault_resets_due`, run on `vault.state` and with

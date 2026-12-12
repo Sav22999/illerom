@@ -1,6 +1,7 @@
 /**
- * The panel of the master admins: how the drive is used, the accounts (activated or not, their space, deleting them) and
- * the settings of new accounts (the default space and whether they are activated at once). Never the files themselves.
+ * The panel of the master admins: how the drive is used, the accounts (activated or not, their space and the limit of
+ * their Vault, deleting them) and the settings of new accounts (the default space, the share of it the Vault can keep, and
+ * whether they are activated at once). Never the files themselves.
  */
 import { btn, confirm, dialog, empty, fail, face, h, icon, item, put, segmented, select, toast } from './ui.js';
 import { getLang, t, when } from './i18n.js';
@@ -53,7 +54,7 @@ export async function admin(root, tab) {
       h('div.stats', [['a_users', num(o.users), 'users'], ['a_active', num(o.active), 'user-check'], ['a_waiting', num(o.waiting), 'clock'], ['a_files', num(o.files), 'file'], ['a_folders', num(o.folders), 'folder'], ['a_stored', bytes(o.bytes), 'hard-drive']]
         .map(([k, v, ic]) => h('sav-stat', { label: t(k), value: v, icon: ic }))),
       h('sav-card.acard', h('div.stack', h('h2', t('a_new_accounts')),
-        h('p', t('a_default_quota_is', { q: bytes(o.defaultQuota) })), h('p', t(o.defaultActive ? 'a_default_on' : 'a_default_off')),
+        h('p', t('a_default_quota_is', { q: bytes(o.defaultQuota) })), h('p', t('a_vault_is', { p: o.vaultPercent })), h('p', t(o.defaultActive ? 'a_default_on' : 'a_default_off')),
         h('p.muted.small', t('a_given', { q: bytes(o.given) }) + (o.unlimited ? ' · ' + t('a_unlimited_n', { n: o.unlimited }) : '') + (o.disk ? ' · ' + t('a_disk', { q: bytes(o.disk) }) : '')),
         h('div.prow.wrap', btn(t('a_settings'), { icon: 'settings', size: 'sm', onclick: () => go('#/admin/settings') }), o.waiting ? btn(t('a_see_waiting', { n: o.waiting }), { icon: 'clock', size: 'sm', variant: 'primary', appearance: 'soft', onclick: () => go('#/admin/users') }) : null))),
       h('sav-alert', { variant: 'neutral' }, t('a_privacy')));
@@ -67,14 +68,19 @@ export async function admin(root, tab) {
     const act = h('sav-radio-group', { label: t('a_new_state'), value: o.defaultActive ? 'on' : 'off' },
       h('sav-radio', { value: 'on' }, h('b', t('a_activate')), h('br'), h('small.muted', t('a_activate_t'))),
       h('sav-radio', { value: 'off' }, h('b', t('a_deactivate')), h('br'), h('small.muted', t('a_deactivate_t'))));
+    // the Vault: the share of the space of each account it can keep (the accounts with a limit of their own keep it)
+    const vpc = h('sav-number-input', { label: t('a_vault_percent'), min: 1, max: 100, step: 1, unit: '%', size: 'md', value: o.vaultPercent });
+    const vpresets = h('div.prow.wrap', [10, 25, 50, 75, 100].map((n) => btn(`${n}%`, { size: 'sm', appearance: 'outline', onclick: () => { vpc.value = n; } })));
     const save = btn(t('save'), { variant: 'primary', appearance: 'solid', icon: 'check', onclick: async () => {
-      const b = quota.bytes;
+      const b = quota.bytes, p = Number(String(vpc.value).replace(',', '.'));
       if (!Number.isFinite(b) || b < UNITS.MB) throw Object.assign(new Error('bad_quota'), { code: 'bad_quota' });
-      await api('master.settings', { defaultQuota: b, defaultActive: act.value === 'on' });
+      if (!Number.isInteger(p) || p < 1 || p > 100) throw Object.assign(new Error('bad_percent'), { code: 'bad_percent' });
+      await api('master.settings', { defaultQuota: b, vaultPercent: p, defaultActive: act.value === 'on' });
       toast(t('settings_saved'), 'success');
     } });
     put(main, h('h1.ah', t('a_settings')), h('p.muted', t('a_settings_t')),
       h('sav-card.acard', h('div.form', h('h2', t('a_space')), h('div', quota, h('p.muted.small.fhelp', t('a_default_quota_t'))), presets, h('p.muted.small', t('a_space_note')))),
+      h('sav-card.acard', h('div.form', h('h2', t('vault')), h('div', vpc, h('p.muted.small.fhelp', t('a_vault_percent_t'))), vpresets, h('p.muted.small', t('a_vault_note')))),
       h('sav-card.acard', h('div.form', h('h2', t('a_new_accounts')), act, h('p.muted.small', t('a_masters_note')))),
       h('div.prow', save));
     return;
@@ -142,7 +148,7 @@ export async function admin(root, tab) {
   }
 
   // ---------------------------------------------------------------- accounts
-  let show = 'all', q = '', users = [], defaultQuota = 0;
+  let show = 'all', q = '', users = [], defaultQuota = 0, vaultPercent = 25;
   const box = h('div.ulist2'), count = h('span.muted.small');
   const searchBox = h('sav-input', { type: 'search', placeholder: t('a_find'), clearable: true, 'aria-label': t('a_find') }, icon('search', { slot: 'prefix' }));
   let to;
@@ -159,12 +165,25 @@ export async function admin(root, tab) {
     const sync = () => { unl.disabled = !own.checked; n.disabled = !own.checked || unl.checked; if (!own.checked) { unl.checked = false; n.bytes = defaultQuota; } };
     own.addEventListener('change', sync);
     unl.addEventListener('change', sync);
+    // the Vault (accounts only): a limit of its own (a number, or as much as the whole space), or the share of everybody
+    const share = u.unlimited ? null : Math.floor((u.quota * vaultPercent) / 100);
+    const vown = h('sav-switch', { checked: u.ownVault || null }, t('a_own_vault'));
+    const vwhole = h('sav-switch', { checked: u.vaultWhole || null, disabled: !u.ownVault || null }, t('a_vault_whole'));
+    const vn = sizeField(t('a_vault_size'), u.vaultUnlimited || u.vaultWhole ? share ?? defaultQuota : u.vaultQuota);
+    vn.disabled = !u.ownVault || u.vaultWhole;
+    const vsync = () => { vwhole.disabled = !vown.checked; vn.disabled = !vown.checked || vwhole.checked; if (!vown.checked) { vwhole.checked = false; vn.bytes = share ?? defaultQuota; } };
+    vown.addEventListener('change', vsync);
+    vwhole.addEventListener('change', vsync);
+    const vault = u.account ? [h('sav-divider'), h('h3', icon('lock'), ' ', t('vault')), h('p.muted', t('a_vault_used', { used: bytes(u.vaultUsed || 0) })), vown, vwhole, vn,
+      h('p.muted.small', t('a_vault_def', { p: vaultPercent, q: share === null ? t('unlimited').toLowerCase() : bytes(share) }))] : null;
     dialog({ title: t('a_quota_of', { name: u.name }), width: '26rem',
-      body: h('div.form', h('p.muted', t('a_quota_used', { used: bytes(u.used), files: num(u.files) })), own, unl, n, h('p.muted.small', t('a_quota_def', { q: bytes(defaultQuota) }))),
+      body: h('div.form', h('p.muted', t('a_quota_used', { used: bytes(u.used), files: num(u.files) })), own, unl, n, h('p.muted.small', t('a_quota_def', { q: bytes(defaultQuota) })), vault),
       actions: [{ label: t('cancel') }, { label: t('save'), primary: true, run: async () => {
-        const b = n.bytes;
+        const b = n.bytes, vb = vn.bytes;
         if (own.checked && !unl.checked && (!Number.isFinite(b) || b < 0)) throw Object.assign(new Error('bad_quota'), { code: 'bad_quota' });
+        if (u.account && vown.checked && !vwhole.checked && (!Number.isFinite(vb) || vb < 0)) throw Object.assign(new Error('bad_quota'), { code: 'bad_quota' });
         await api('master.quota', own.checked && unl.checked ? { id: u.id, email: u.email, unlimited: true } : { id: u.id, email: u.email, quota: own.checked ? b : null });
+        if (u.account) await api('master.vault', vown.checked && vwhole.checked ? { id: u.id, email: u.email, whole: true } : { id: u.id, email: u.email, quota: vown.checked ? vb : null });
         toast(t('settings_saved'), 'success');
         load().catch(fail);
       } }] });
@@ -182,7 +201,8 @@ export async function admin(root, tab) {
       h('div.uwho', h('b', u.name, u.master ? badge('primary', t('a_admin')) : null), u.account ? h('small', u.email) : null, h('small.muted', u.account ? t('a_joined', { when: when(u.created) }) + (u.login ? ' · ' + t('a_last', { when: when(u.login) }) : '') : t('a_other_only'))),
       h('div.ustate', !u.account ? badge('neutral', t('a_no_account')) : u.activated ? badge('success', t('a_is_active')) : badge('warning', t('a_is_waiting')), u.account && !u.verified ? badge('neutral', t('a_unverified')) : null),
       h('div.uspace', u.unlimited ? null : h('sav-progress-bar', { value: Math.max(pc, u.used ? 1 : 0), max: 100, variant: pc > 95 ? 'danger' : pc > 85 ? 'warning' : 'primary', 'aria-label': t('a_space') }),
-        h('small', u.unlimited ? [t('space_used_unl', { used: bytes(u.used) }), ' ', h('sav-badge', { variant: 'primary', appearance: 'soft', pill: true }, t('unlimited'))] : [t('space_used', { used: bytes(u.used), quota: bytes(u.quota) }), u.ownQuota ? ' · ' + t('a_custom') : '']), Object.keys(u.parts || {}).length ? h('ul.qparts.row', spaceParts(u.parts)) : null),
+        h('small', u.unlimited ? [t('space_used_unl', { used: bytes(u.used) }), ' ', h('sav-badge', { variant: 'primary', appearance: 'soft', pill: true }, t('unlimited'))] : [t('space_used', { used: bytes(u.used), quota: bytes(u.quota) }), u.ownQuota ? ' · ' + t('a_custom') : '']), Object.keys(u.parts || {}).length ? h('ul.qparts.row', spaceParts(u.parts)) : null,
+        u.account && (u.vaultUsed || u.ownVault) ? h('small.muted', icon('lock'), ' ', u.vaultUnlimited ? t('a_vault_line_unl', { used: bytes(u.vaultUsed) }) : t('a_vault_line', { used: bytes(u.vaultUsed), quota: bytes(u.vaultQuota) }), u.ownVault ? ' · ' + t('a_custom_limit') : '') : null),
       h('div.uact', u.master ? [h('small.muted', t('a_master_fixed')), btn(t('a_space'), { size: 'sm', icon: 'hard-drive', onclick: () => quotaDialog(u) })] : !u.account ? btn(t('a_space'), { size: 'sm', icon: 'hard-drive', onclick: () => quotaDialog(u) })
         : [btn(t(u.activated ? 'a_deactivate_one' : 'a_activate_one'), { size: 'sm', icon: u.activated ? 'user-x' : 'user-check', variant: u.activated ? 'neutral' : 'primary', appearance: u.activated ? 'outline' : 'solid', onclick: () => setActive([u.id], !u.activated) }),
           btn(t('a_space'), { size: 'sm', icon: 'hard-drive', onclick: () => quotaDialog(u) }),
@@ -191,7 +211,7 @@ export async function admin(root, tab) {
 
   async function load() {
     const r = await api('master.users', undefined, { q, show });
-    users = r.users; defaultQuota = r.defaultQuota;
+    users = r.users; defaultQuota = r.defaultQuota; vaultPercent = r.vaultPercent ?? 25;
     const waiting = users.filter((u) => u.account && !u.activated && !u.master);
     put(count, t('a_n_accounts', { n: users.length }));
     put(box, waiting.length > 1 && show !== 'active' ? h('sav-alert.wbar', { variant: 'warning' }, t('a_n_waiting', { n: waiting.length }), ' ', btn(t('a_activate_all'), { size: 'sm', icon: 'user-check', onclick: () => setActive(waiting.map((u) => u.id), true) })) : null,

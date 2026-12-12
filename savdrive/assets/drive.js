@@ -168,7 +168,7 @@ async function run() {
       if (cover && r.item?.id) await Promise.race([cover.then((b) => (b ? sendCover(r.item.id, b) : null)).catch(() => {}), new Promise((ok) => setTimeout(ok, 4000))]);
       if (r.used !== undefined) setSpace(r.used, r.quota, r.parts, r.sub);
     } catch (e) {
-      if (q.state !== 'error') { q.state = 'error'; q.error = e.code === 'quota' ? t('err_quota_file', { free: bytes(Math.max(0, (e.data?.quota || 0) - (e.data?.used || 0))) }) : errText(e); }
+      if (q.state !== 'error') { q.state = 'error'; q.error = e.code === 'quota' || e.code === 'vault_quota' ? t(e.code === 'quota' ? 'err_quota_file' : 'err_vault_quota_file', { free: bytes(Math.max(0, (e.data?.quota || 0) - (e.data?.used || 0))) }) : errText(e); }
     }
     drawPanel();
     // the file appears in the folder at once (from the answer of the upload, no other request); the whole list once at the end

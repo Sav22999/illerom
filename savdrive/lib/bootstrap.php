@@ -20,7 +20,7 @@ require_once dirname(__DIR__, 2) . '/identity/suite.php'; // one account for all
 
 const APP_NAME = 'SavDrive';
 const AUTH_COOKIE = SUITE_COOKIE; // the session of the whole suite (../identity/suite.php)
-const SCHEMA_VERSION = 16; // 16: dav_keys, dav_junk (WebDAV: dav/index.php) · 15: nodes.link_add, nodes.link_by (a folder link that lets people add) · 14: shares.role "add" (Add only) · 2: uploads.replace_id (an app of SavOffice saves its file back into the drive) · 3: usage (the space used by the other apps) · 4: shares, comments, nodes.created_by · 5: temporary links (temp_links, temp_items, uploads.temp_id) · 6: the Vault (vault_keys, vault_nodes, uploads.vault_id) · 7: the two together · 8: the accounts of the suite (../identity/suite.php), settings in profiles · 9: reports of public links for the masters · 10: reports + audit of the shared moderation module (../../identity/moderation.php) · 11: scheduled release ("embargo") of a share link (nodes.release_at/release_manual/released/release_cfg) · 12: optional end of availability (nodes.release_until) · 13: nodes.modified_at / uploads.modified_at (the date of the file on the device it came from)
+const SCHEMA_VERSION = 17; // 17: vault_quotas (a limit of the Vault of its own, by email) · 16: dav_keys, dav_junk (WebDAV: dav/index.php) · 15: nodes.link_add, nodes.link_by (a folder link that lets people add) · 14: shares.role "add" (Add only) · 2: uploads.replace_id (an app of SavOffice saves its file back into the drive) · 3: usage (the space used by the other apps) · 4: shares, comments, nodes.created_by · 5: temporary links (temp_links, temp_items, uploads.temp_id) · 6: the Vault (vault_keys, vault_nodes, uploads.vault_id) · 7: the two together · 8: the accounts of the suite (../identity/suite.php), settings in profiles · 9: reports of public links for the masters · 10: reports + audit of the shared moderation module (../../identity/moderation.php) · 11: scheduled release ("embargo") of a share link (nodes.release_at/release_manual/released/release_cfg) · 12: optional end of availability (nodes.release_until) · 13: nodes.modified_at / uploads.modified_at (the date of the file on the device it came from)
 
 // Where a report or a complaint about a decision is handled (the single point of contact, DSA arts. 11, 12, 16, 17)
 const REPORT_CONTACT_URL = 'https://www.saveriomorelli.com/contact-me/';
@@ -29,6 +29,7 @@ const GB = 1073741824;
 const DEFAULT_QUOTA = 500 * 1048576;   // 500 MB, until the admins choose another one
 const MAX_QUOTA = 10240 * GB;          // what an admin can give at most as a number (10 TB)
 const UNLIMITED = PHP_INT_MAX;         // a space without a limit (an admin's choice, by person)
+const DEFAULT_VAULT_PERCENT = 25;      // the share of its space the Vault of an account can use, until the admins choose another
 const CHUNK_BYTES = 4194304;           // a piece of an upload (4 MB: under the usual post_max_size of PHP)
 const MAX_NODES = 50000;               // files and folders of one account
 const MAX_DEPTH = 30;                  // folders inside folders
@@ -222,6 +223,13 @@ function default_quota(): int
     return $q > 0 ? $q : DEFAULT_QUOTA;
 }
 
+/** The share (1-100 %) of its space the Vault of an account without a limit of its own can use. */
+function vault_percent(): int
+{
+    $p = (int)setting('vault_percent', (string)DEFAULT_VAULT_PERCENT);
+    return $p >= 1 && $p <= 100 ? $p : DEFAULT_VAULT_PERCENT;
+}
+
 /** Whether a new account can use the app at once, or waits for an admin. */
 function default_active(): bool
 {
@@ -403,6 +411,35 @@ function email_quota(string $email): ?int
     $st->execute([mb_strtolower($email)]);
     $q = $st->fetchColumn();
     return $q === false ? null : (int)$q;
+}
+
+/** The limit of the Vault of its own a person has (by email; UNLIMITED = the whole space), or null = the share of everybody. */
+function email_vault_quota(string $email): ?int
+{
+    if ($email === '') return null;
+    try {
+        $st = db()->prepare('SELECT quota FROM ' . t('vault_quotas') . ' WHERE email = ?');
+        $st->execute([mb_strtolower($email)]);
+    } catch (PDOException $e) {
+        return null; // before the tables of version 17
+    }
+    $q = $st->fetchColumn();
+    return $q === false ? null : (int)$q;
+}
+
+/** The most the Vault can keep, from the space of the account and its own limit (null: the share of everybody); never more than the space. */
+function vault_limit(int $space, ?int $own): int
+{
+    if ($own !== null) return min($own, $space);
+    if (is_unlimited($space)) return UNLIMITED;
+    $pc = vault_percent();
+    return $pc >= 100 ? $space : intdiv($space * $pc, 100); // a space is at most MAX_QUOTA here: no overflow
+}
+
+/** The most the Vault of an account can keep (its encrypted bytes, which count in its space as well). */
+function vault_quota(array $u): int
+{
+    return vault_limit(user_quota($u), email_vault_quota((string)($u['email'] ?? '')));
 }
 
 /** Bytes used by an account: its files (the trash and the Vault too, as in every drive) and the uploads that are under way. */

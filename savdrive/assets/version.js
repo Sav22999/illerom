@@ -1,7 +1,13 @@
 /** The version of SavDrive (in the footer) and what changed in each one (the page #/changelog). Newest first. */
-export const VERSION = '1.2.9';
+export const VERSION = '1.2.10';
 
 export const CHANGES = [
+  {
+    v: '1.2.10', date: '2026-12-12', items: [
+      ['The Vault has a limit of its own inside your space: a share of it chosen by the admins (a quarter at the start), or a limit they give to you. The Vault page shows how much of it is used, and an upload that does not fit says how much is left', 'Il Vault ha un limite suo dentro il tuo spazio: una parte scelta dagli admin (un quarto all’inizio), o un limite che danno a te. La pagina del Vault mostra quanto ne è usato, e un caricamento che non ci sta dice quanto resta'],
+      ['Admin: in Settings the share of the space each Vault can keep; in Accounts › Space a Vault limit of its own for a person (a size, or as much as the whole space), and the Vault used on each account', 'Admin: in Impostazioni la parte dello spazio che ogni Vault può contenere; in Account › Spazio un limite del Vault proprio per una persona (una dimensione, o quanto tutto lo spazio), e il Vault usato su ogni account'],
+    ],
+  },
   {
     v: '1.2.9', date: '2026-12-12', items: [
       ['Settings › Space › Check the files: looks for files that are missing or damaged on the server (gone, cut half-way, not beginning as a file of their kind). «Thorough» also reads every file whole and finds those whose content changed by itself. For each one: show it in its folder, replace it with a copy from your device (it keeps name, folder, links and people) or move it to the trash. The files of the Vault are counted too', 'Impostazioni › Spazio › Verifica i file: cerca i file mancanti o danneggiati sul server (spariti, interrotti a metà, che non iniziano come un file del loro tipo). «Approfondita» legge anche ogni file per intero e trova quelli il cui contenuto è cambiato da solo. Per ciascuno: mostralo nella sua cartella, sostituiscilo con una copia dal tuo dispositivo (mantiene nome, cartella, link e persone) o spostalo nel cestino. Vengono contati anche i file del Vault'],

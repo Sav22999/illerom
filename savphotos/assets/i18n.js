@@ -375,6 +375,7 @@ const T = {
   err_network: ['No connection: check the network and try again.', 'Nessuna connessione: controlla la rete e riprova.'],
   err_photos_off: ['SavPhotos is not on for your account.', 'SavPhotos non è attivo per il tuo account.'],
   err_quota: ['Your space of SavOffice is full (one for every app, the space of SavDrive): free some to upload more.', 'Il tuo spazio di SavOffice è pieno (uno per tutte le app, quello di SavDrive): liberane un po’ per caricare altro.'],
+  err_vault_quota: ['Not enough room in your Vault (it can keep only part of your space): free some of it, or ask an admin for more.', 'Non c’è abbastanza spazio nel tuo Vault (può contenere solo una parte del tuo spazio): liberane un po’, o chiedi più spazio a un admin.'],
   err_not_found: ['It is not there any more.', 'Non c’è più.'],
   err_bad_request: ['That request is not valid.', 'Questa richiesta non è valida.'],
   err_csrf: ['The session changed: reload the page.', 'La sessione è cambiata: ricarica la pagina.'],
