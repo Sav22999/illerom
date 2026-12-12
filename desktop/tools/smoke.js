@@ -6,10 +6,10 @@
  *   1 the Toolbox opens  2 SavDocuments installs  3 its entry exists (Start menu, .desktop, app)  4 it opens as an app of
  *   its own, served by the installed files  5 the Toolbox sees it open  6 it works offline  7 the style changes
  *   8 when it closes the Toolbox sees it
- *   4b (with the tab bar of SavOffice: Windows and Linux) a second tab: the + of the bar opens it, Ctrl+Tab and
+ *   4b (with the tab bar of SavOffice, the default on every system) a second tab: the + of the bar opens it, Ctrl+Tab and
  *   Ctrl+Shift+Tab in the page in front go to the other tab, a click on the first tab brings that one back, the × of the
  *   second closes it — real clicks on the bar, real keys in the page
- * With the tab bar of SavOffice (Windows and Linux; common.js, custom tabs) the pictures of the app also come as the whole
+ * With the tab bar of SavOffice (common.js, custom tabs) the pictures of the app also come as the whole
  * window (<step>-window.png): the bar, a page of its own, above the page of the app.
  *   node tools/smoke.js --exe <SavOffice executable> [--out <folder>]
  *   node tools/smoke.js --exe node_modules/.bin/electron --app .     (while developing)
@@ -78,10 +78,12 @@ async function page(port, match, ms, want) {
     close() { try { ws.close(); } catch { /* gone */ } },
   };
 }
+/** A promise, or an error after ms: a page that stops answering (hidden, frozen) fails the step instead of hanging the test. */
+const within = (p, ms, what) => Promise.race([p, new Promise((r, j) => setTimeout(() => j(new Error(`${what}: no answer in ${ms / 1000}s`)), ms))]);
 async function until(fn, ms, what) {
   const end = Date.now() + ms;
   let last;
-  while (Date.now() < end) { try { last = await fn(); if (last) return last; } catch (e) { last = e.message; } await sleep(1000); }
+  while (Date.now() < end) { try { last = await within(fn(), Math.max(1000, Math.min(15000, end - Date.now())), what); if (last) return last; } catch (e) { last = e.message; } await sleep(1000); }
   throw new Error(`${what}: not within ${ms / 1000}s (${JSON.stringify(last)})`);
 }
 
@@ -95,17 +97,21 @@ async function click(p, sel, i = 0) {
   const at = await p.eval(`(() => { const el = document.querySelectorAll(${JSON.stringify(sel)})[${i}]; if (!el) return null; const b = el.getBoundingClientRect(); return { x: b.left + b.width / 2, y: b.top + b.height / 2 }; })()`);
   if (!at) throw new Error(`nothing to click: ${sel} [${i}]`);
   await p.send('Input.dispatchMouseEvent', { type: 'mouseMoved', x: at.x, y: at.y });
-  for (const type of ['mousePressed', 'mouseReleased']) await p.send('Input.dispatchMouseEvent', { type, x: at.x, y: at.y, button: 'left', buttons: type === 'mousePressed' ? 1 : 0, clickCount: 1 });
+  for (const type of ['mousePressed', 'mouseReleased']) await within(p.send('Input.dispatchMouseEvent', { type, x: at.x, y: at.y, button: 'left', buttons: type === 'mousePressed' ? 1 : 0, clickCount: 1 }), 10000, `a click on ${sel}`);
 }
 
 /**
  * Ctrl+Tab (Ctrl+Shift+Tab with shift) in the page p, as the keyboard sends it: Ctrl down, Tab down and up, Ctrl up. The
  * events carry the native key codes of the system: without them Chromium does not show the keys to the app first
- * (before-input-event, where the tabs take them, common.js).
+ * (before-input-event, where the tabs take them, common.js). They are sent without waiting for their answer: the tabs
+ * keep Tab from the page and hide it at once, so the page may never answer; the step checks the tab in front instead.
  */
 const NATIVE = { darwin: { tab: 48, ctrl: 59, shift: 56 }, win32: { tab: 9, ctrl: 17, shift: 16 }, linux: { tab: 23, ctrl: 37, shift: 50 } }[process.platform] || { tab: 9, ctrl: 17, shift: 16 };
 async function ctrlTab(p, shift = false) {
-  const k = (type, key, code, vk, nat, modifiers) => p.send('Input.dispatchKeyEvent', { type, key, code, windowsVirtualKeyCode: vk, nativeVirtualKeyCode: nat, modifiers });
+  const k = async (type, key, code, vk, nat, modifiers) => {
+    p.send('Input.dispatchKeyEvent', { type, key, code, windowsVirtualKeyCode: vk, nativeVirtualKeyCode: nat, modifiers }).catch(() => {});
+    await sleep(80);
+  };
   const mods = 2 | (shift ? 8 : 0); // Ctrl (2), Shift (8)
   await k('rawKeyDown', 'Control', 'ControlLeft', 17, NATIVE.ctrl, 2);
   if (shift) await k('rawKeyDown', 'Shift', 'ShiftLeft', 16, NATIVE.shift, mods);

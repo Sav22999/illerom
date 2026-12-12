@@ -78,10 +78,10 @@ const APP_CSS = 'footer.credit, footer.ffoot { display: none !important; }';
  * Every page of an app is a "page": { id, win, wc, slug, host, view, title }. How the windows hold them follows the
  * setting tabs (settings.tabsMode()):
  *   off     one window per page, as before: a file opened goes to the window of the app;
- *   native  (macOS) one window per page, grouped by macOS as tabs (tabbingIdentifier, addTabbedWindow): the tab bar,
- *           "Merge All Windows", "Move Tab to New Window" are the ones of the system;
- *   custom  a window ("host") with the tab bar of SavOffice (tabs/, its own webContents, at the top) and one
- *           WebContentsView per page under it; on macOS the bar sits in the title bar, beside the traffic lights.
+ *   custom  (the default) a window ("host") with the tab bar of SavOffice (tabs/, its own webContents, at the top) and
+ *           one WebContentsView per page under it; on macOS the bar sits in the title bar, beside the traffic lights;
+ *   native  (macOS, when chosen) one window per page, grouped by macOS as tabs (tabbingIdentifier, addTabbedWindow): the
+ *           tab bar, "Merge All Windows", "Move Tab to New Window" are the ones of the system.
  * Changing the setting changes the windows opened from then on.
  */
 const STRIP = 38; // the height of the tab bar of SavOffice

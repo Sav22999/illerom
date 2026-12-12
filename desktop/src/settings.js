@@ -16,8 +16,10 @@
  *   style       'soft' | 'tilt' | 'glass': the style of SavComponents in the Toolbox and in the installed apps (app-preload.js)
  *   tabs        several pages of an app in one window, as tabs (common.js): every file opened goes into a new tab; off,
  *               one window per app
- *   tabsLook    'native' | 'custom' (macOS only): the tabs of macOS (windows grouped by the system, as Finder and Safari)
- *               or the tab bar of SavOffice; Windows and Linux always use the tab bar of SavOffice
+ *   tabsLook    'custom' | 'native' (macOS only): the tab bar of SavOffice (the default) or the tabs of macOS (windows
+ *               grouped by the system, as Finder and Safari); Windows and Linux always use the tab bar of SavOffice
+ *   tabsLookChosen  tabsLook was chosen in the settings: until then it is 'custom' whatever the file says (SavOffice 1.3.17
+ *               wrote 'native', then the default, into every settings file)
  *   windows     where the windows of each app were, to open them there again
  *   account     the name and address of who is signed in (shown also without a connection)
  *   lastVersion the version of SavOffice of the last start: when it changes, the update goes into the history (store.js)
@@ -26,10 +28,10 @@
 const fs = require('fs');
 const path = require('path');
 
-const DEFAULTS = { autoUpdate: true, checkHours: 6, shortcuts: true, separate: true, lang: 'auto', style: 'soft', tabs: true, tabsLook: 'native', tray: true, trayLook: 'color', traySearch: true, trayApps: true, trayCloud: false, trayUploads: true, trayUpdates: true, trayNoDock: false, days: [], giveNext: 0, windows: {}, account: {}, order: [], lastVersion: '', selfPending: {} };
+const DEFAULTS = { autoUpdate: true, checkHours: 6, shortcuts: true, separate: true, lang: 'auto', style: 'soft', tabs: true, tabsLook: 'custom', tabsLookChosen: false, tray: true, trayLook: 'color', traySearch: true, trayApps: true, trayCloud: false, trayUploads: true, trayUpdates: true, trayNoDock: false, days: [], giveNext: 0, windows: {}, account: {}, order: [], lastVersion: '', selfPending: {} };
 const STYLES = ['soft', 'tilt', 'glass']; // the styles of SavComponents offered (sav-style-*)
 const LOOKS = ['color', 'auto', 'black', 'white']; // the icon in the menu bar or tray
-const TAB_LOOKS = ['native', 'custom']; // the tabs on macOS
+const TAB_LOOKS = ['custom', 'native']; // the tabs on macOS
 const env = require('./env');
 let data = null;
 // the Toolbox writes HOME/settings.json; an app reads it (fresh: the Toolbox may change it) and writes only its own window,
@@ -37,14 +39,17 @@ let data = null;
 const file = () => path.join(env.PROFILE, 'settings.json');
 const shared = () => { try { return JSON.parse(fs.readFileSync(path.join(env.HOME, 'settings.json'), 'utf8')); } catch { return {}; } };
 
+/** The look of the tabs only counts once it was chosen (tabsLookChosen): else the default. */
+const chosen = (d) => { if (!d.tabsLookChosen) d.tabsLook = DEFAULTS.tabsLook; return d; };
+
 function all() {
   if (env.APP) {
     let own = {};
     try { own = JSON.parse(fs.readFileSync(file(), 'utf8')); } catch { /* first time */ }
-    return { ...DEFAULTS, ...shared(), windows: own.windows || {} };
+    return chosen({ ...DEFAULTS, ...shared(), windows: own.windows || {} });
   }
   if (!data) {
-    try { data = { ...DEFAULTS, ...JSON.parse(fs.readFileSync(file(), 'utf8')) }; } catch { data = { ...DEFAULTS }; }
+    try { data = chosen({ ...DEFAULTS, ...JSON.parse(fs.readFileSync(file(), 'utf8')) }); } catch { data = { ...DEFAULTS }; }
   }
   return data;
 }
@@ -53,6 +58,7 @@ function set(patch) {
   if (env.APP) patch = { windows: patch.windows || {} }; // an app keeps only where its window was
   const d = env.APP ? { windows: all().windows } : all();
   for (const [k, v] of Object.entries(patch)) if (k in DEFAULTS && typeof v === typeof DEFAULTS[k] && (k !== 'style' || STYLES.includes(v)) && (k !== 'trayLook' || LOOKS.includes(v)) && (k !== 'tabsLook' || TAB_LOOKS.includes(v))) d[k] = v;
+  if (TAB_LOOKS.includes(patch.tabsLook)) d.tabsLookChosen = true;
   try {
     fs.mkdirSync(path.dirname(file()), { recursive: true });
     fs.writeFileSync(file() + '.tmp', JSON.stringify(d, null, 2));
@@ -64,11 +70,11 @@ function set(patch) {
 /** The style of SavComponents chosen (always one of STYLES). */
 const style = () => (STYLES.includes(all().style) ? all().style : 'soft');
 
-/** How the windows of the apps hold their pages: 'off' (one window per app), 'native' (the tabs of macOS), 'custom' (the tab bar of SavOffice). */
+/** How the windows of the apps hold their pages: 'off' (one window per app), 'custom' (the tab bar of SavOffice), 'native' (the tabs of macOS, when chosen). */
 const tabsMode = () => {
   const a = all();
   if (a.tabs === false) return 'off';
-  return process.platform === 'darwin' && a.tabsLook !== 'custom' ? 'native' : 'custom';
+  return process.platform === 'darwin' && a.tabsLook === 'native' ? 'native' : 'custom';
 };
 
 module.exports = { all, get, set, style, tabsMode, STYLES, LOOKS };
