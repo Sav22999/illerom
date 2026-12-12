@@ -21,7 +21,7 @@ credentials.php
 !/*/storage/.htaccess
 
 # Server only: maintenance switch and the PHP settings written for this server (cron/maintenance.php)
-/.maintenance
+/.maintenance*
 /.user.ini
 
 # IDE, tools and OS

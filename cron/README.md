@@ -198,10 +198,16 @@ While the file `/.maintenance` exists, every page, API and app of the site answe
    `…/cron/maintenance.php?key=YOUR_KEY` after a few minutes: `"gate_running": true` means it works. If it stays
    `false`, PHP runs as an Apache module: add the `htaccess_line` it gives to `/.htaccess`.
 2. **On:** `…/cron/maintenance.php?key=YOUR_KEY&action=on` (optional `&until=2026-12-13 10:00`, `&note_it=…`,
-   `&note_en=…`), or create `/.maintenance` by FTP.
+   `&note_en=…`), or by FTP: copy `cron/maintenance-sample.json` to the root of the site as `.maintenance`, then edit
+   or remove `until` (time of Rome) and `note`. An empty `.maintenance` works too (no time, no note).
 3. **See the site anyway:** open any page with `?maintenance=YOUR_MAINTENANCE_KEY` once: a cookie (7 days) lets that
    browser in, with a badge at the bottom; tap the badge (or `?maintenance=off`) to leave.
 4. **Off:** `…/cron/maintenance.php?key=YOUR_KEY&action=off`, or delete `/.maintenance`.
+
+One `/.maintenance` stops the whole site at once: the portal, the games and every app of SavOffice. The apps opened from
+their cache (installed apps, SavOffice for Mac) get a 503 with `X-Maintenance: on` from their API, and
+`assets/savoffice/savoffice.js` covers them with the same notice (until when, the note), which tries again every minute
+and reopens the app when the site is back.
 
 `maintenance.php` and `backup.php` always work, also during maintenance; the other cron jobs called by URL wait (from
 the command line they still run). From the command

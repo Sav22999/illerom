@@ -12,7 +12,9 @@
  * cron/maintenance.php (on, off, status) and cron/backup.php always pass: they check their own key. The command line
  * (the cron jobs run by PHP) always passes.
  *
- * /.maintenance may be empty, or JSON: {"until": "2026-12-13 10:00", "note": {"it": "…", "en": "…"}} (time of Rome).
+ * /.maintenance may be empty, or JSON: {"until": "2026-12-13 10:00", "note": {"it": "…", "en": "…"}} (time of Rome); see
+ * /.maintenance-sample. Every 503 carries X-Maintenance: on, so the apps of SavOffice (assets/savoffice/savoffice.js) can
+ * tell it from any other error and cover their page with a notice, also when they open from the cache as installed apps.
  */
 
 (static function (): void {
@@ -106,7 +108,10 @@
     header('X-Maintenance: on');
     if (!$page) {
         header('Content-Type: application/json; charset=utf-8');
-        echo json_encode(['error' => 'maintenance', 'message' => trim($t['title'] . '. ' . $when . ' ' . $note), 'until' => $until ? $until->format(DATE_ATOM) : null], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+        // note: as written in /.maintenance (a text, or {"it", "en"}), for the apps that show it in their own language
+        // (assets/savoffice/savoffice.js covers every app of SavOffice with a notice)
+        echo json_encode(['error' => 'maintenance', 'message' => trim($t['title'] . '. ' . $when . ' ' . $note), 'until' => $until ? $until->format(DATE_ATOM) : null,
+            'note' => is_array($info['note'] ?? null) || is_string($info['note'] ?? null) ? $info['note'] : null], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
         exit;
     }
     header('Content-Type: text/html; charset=utf-8');

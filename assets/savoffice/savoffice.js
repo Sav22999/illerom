@@ -2502,3 +2502,77 @@ body:has([data-so-palette]) savoffice-apps > .so-cmd { display: none; }
     },
   });
 })();
+
+/*
+ * Maintenance (include/maintenance-gate.php): while the site is under maintenance every page and API answers 503 with the
+ * header X-Maintenance: on. An installed app (or SavOffice for Mac) opens from the shell kept by its service worker, so it
+ * would only see its calls fail with an error it does not know. Here, for every app of the suite at once, the first such
+ * answer covers the page with a notice in the language of the page (until when, the note of /.maintenance), which tries
+ * again by itself every minute and reloads the app when the site is back. People with the key never get a 503.
+ */
+(() => {
+  if (!window.fetch || window.SavOffice?.maintenance) return;
+  const it = () => (document.documentElement.lang || navigator.language || 'en').startsWith('it');
+  const W = {
+    title: ['Manutenzione in corso', 'Maintenance in progress'],
+    lede: ['Stiamo facendo dei lavori su SavOffice. Torna tra poco: i tuoi dati sono al sicuro.', 'We are working on SavOffice. Please come back shortly: your data is safe.'],
+    until: ['Dovrebbe finire entro le {t} (ora italiana).', 'It should be over by {t} (Italian time).'],
+    retry: ['Riprova', 'Try again'],
+    auto: ['L’app si riapre da sola quando i lavori sono finiti.', 'The app opens again by itself when the work is over.'],
+  };
+  const w = (k) => W[k][it() ? 0 : 1];
+  const native = window.fetch.bind(window);
+  let box = null, timer = 0;
+  const isMaintenance = (r) => r && r.status === 503 && r.headers.get('X-Maintenance') === 'on';
+
+  function show(info) {
+    if (box) return;
+    const note = info && info.note ? (typeof info.note === 'string' ? info.note : info.note[it() ? 'it' : 'en'] || info.note.en || info.note.it || '') : '';
+    let until = '';
+    if (info && info.until) {
+      const d = new Date(info.until);
+      if (!isNaN(d)) {
+        // the time in Rome, and the day only when it is not today (as the page of include/maintenance-gate.php)
+        const loc = it() ? 'it-IT' : 'en-GB', day = (x) => x.toLocaleDateString('en-CA', { timeZone: 'Europe/Rome' });
+        const time = d.toLocaleTimeString(loc, { timeZone: 'Europe/Rome', hour: '2-digit', minute: '2-digit' });
+        const date = d.toLocaleDateString(loc, { timeZone: 'Europe/Rome', day: 'numeric', month: 'long' });
+        until = w('until').replace('{t}', time + (day(d) === day(new Date()) ? '' : (it() ? ' del ' : ' on ') + date));
+      }
+    }
+    const el = (tag, css, text) => { const n = document.createElement(tag); if (css) n.style.cssText = css; if (text) n.textContent = text; return n; };
+    box = el('div', 'position:fixed;inset:0;z-index:2147483646;display:flex;align-items:center;justify-content:center;padding:24px;box-sizing:border-box;'
+      + 'background:var(--sav-color-surface,#fff);color:var(--sav-color-text,#1d1b20);font-family:var(--sav-font,system-ui,sans-serif)');
+    box.setAttribute('role', 'alertdialog');
+    box.setAttribute('aria-modal', 'true');
+    box.setAttribute('aria-labelledby', 'so-maint-title');
+    const card = el('div', 'max-width:30rem;width:100%;display:flex;flex-direction:column;gap:12px');
+    const h = el('h1', 'margin:0;font-size:1.6rem;line-height:1.2', w('title'));
+    h.id = 'so-maint-title';
+    card.append(h, el('p', 'margin:0;line-height:1.5', w('lede')));
+    if (until) card.append(el('p', 'margin:0;line-height:1.5;font-weight:600', until));
+    if (note) card.append(el('p', 'margin:0;line-height:1.5', note));
+    card.append(el('p', 'margin:0;font-size:var(--sav-font-size-sm,.875rem);color:var(--sav-color-text-muted,#666)', w('auto')));
+    const again = document.createElement('sav-button');
+    again.setAttribute('variant', 'primary');
+    again.setAttribute('appearance', 'solid');
+    again.style.alignSelf = 'flex-start';
+    again.textContent = w('retry');
+    again.addEventListener('click', () => location.reload());
+    card.append(again);
+    box.append(card);
+    (document.body || document.documentElement).append(box);
+    again.focus?.();
+    // back by itself: the page of the app answers again (not a 503 of maintenance) -> the app opens again
+    timer = setInterval(() => {
+      native(location.href, { method: 'HEAD', cache: 'no-store', credentials: 'same-origin' }).then((r) => { if (!isMaintenance(r)) { clearInterval(timer); location.reload(); } }).catch(() => {});
+    }, 60000);
+  }
+
+  window.fetch = function (...args) {
+    return native(...args).then((r) => {
+      if (isMaintenance(r) && !box) r.clone().json().then(show, () => show(null));
+      return r;
+    });
+  };
+  window.SavOffice = Object.assign(window.SavOffice || {}, { maintenance: { show, on: () => !!box } });
+})();
