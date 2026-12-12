@@ -144,7 +144,7 @@ $graph = $help
     <!-- SavComponents (the same copy as Illerom): sav-image enlarges the screenshots -->
 <?php $v = fn(string $f) => '/assets/sav/' . $f . '?v=' . @filemtime(dirname(__DIR__) . '/assets/sav/' . $f); ?>
     <link rel="stylesheet" href="<?= $v('sav.css') ?>">
-    <script src="<?= $v('sav.js') ?>" defer></script>
+    <script src="<?= $v('sav.js') ?>" data-flag-base="/assets/sav/flags/1.0.0/" defer></script>
     <script src="/savoffice/page.js?v=<?= @filemtime(__DIR__ . '/page.js') ?>" defer></script>
 <?php if ($logos || $help): ?>
     <link rel="stylesheet" href="/savoffice/logos.css?v=<?= @filemtime(__DIR__ . '/logos.css') ?>">
@@ -176,7 +176,8 @@ $graph = $help
         .top nav a { text-decoration: none; color: var(--muted); } .top nav a:hover { color: var(--text); }
         .top nav .lang a[aria-current] { color: var(--text); font-weight: 650; }
         .top nav .lang { display: flex; gap: .5rem; padding-left: 1.2rem; border-left: 1px solid var(--line); }
-        @media (max-width: 760px) { .top nav .sec { display: none; } .top nav .lang { border: 0; padding: 0; } }
+        .top nav .langc { flex: none; max-width: 11rem; margin-left: .2rem; }
+        @media (max-width: 760px) { .top nav .sec { display: none; } .top nav .lang { border: 0; padding: 0; } .top nav .langc { margin-left: 0; } }
 
         /* buttons and pills */
         .btn { display: inline-flex; align-items: center; gap: .5rem; padding: .8rem 1.25rem; border-radius: 14px; font-weight: 650; text-decoration: none; transition: transform .15s, box-shadow .15s, background .15s; }

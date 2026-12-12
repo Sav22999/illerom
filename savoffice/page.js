@@ -1,8 +1,27 @@
 /*
- * SavOffice — the only script of the page of the suite (index.php, which runs no inline script): it shows the download of
+ * SavOffice — the only script of the page of the suite (index.php, which runs no inline script). It puts the language
+ * choice of SavComponents (sav-language-choice) in place of the IT/EN links of the header, and it shows the download of
  * SavOffice for the visitor's computer (#desk): Mac (Apple silicon or Intel), Windows, Linux (.deb or .rpm). On phones and
  * tablets, or a system it does not know, nothing: the page is complete without that box.
  */
+
+// the language: sav-language-choice, as in the apps and the admin portal; the links stay for those without JavaScript
+(() => {
+  const old = document.querySelector('.top nav .lang');
+  if (!old) return;
+  const it = document.documentElement.lang === 'it';
+  const c = document.createElement('sav-language-choice');
+  for (const [k, v] of Object.entries({ 'sheet-on-mobile': '', include: 'it-IT en-GB', value: it ? 'it-IT' : 'en-GB', 'native-names': '', 'no-code': '', size: 'sm', 'aria-label': it ? 'Lingua' : 'Language', class: 'langc' })) c.setAttribute(k, v);
+  c.addEventListener('change', () => {
+    const l = String(c.value || '').slice(0, 2);
+    if (!l || l === (it ? 'it' : 'en')) return;
+    const u = new URL(location.href);
+    u.searchParams.set('lang', l);
+    location.href = u.toString(); // the hash (the place inside the page) stays
+  });
+  old.replaceWith(c);
+})();
+
 (() => {
   const box = document.getElementById('desk');
   if (!box) return;
