@@ -104,3 +104,4 @@ code { font: .85em/1.4 ui-monospace, SFMono-Regular, Menlo, monospace; overflow-
 .mtext .muted { font-size: var(--sav-font-size-sm); }
 pre.line { margin: .4rem 0 0; padding: .4rem .6rem; background: var(--sav-color-surface-2); border-radius: var(--sav-radius); white-space: pre-wrap; overflow-wrap: anywhere; font-size: .8rem; }
 .mact { display: flex; flex-wrap: wrap; gap: .5rem; margin-top: .4rem; }
+.actwrap .ahelp { margin: .45rem 0 0; max-width: 70ch; }

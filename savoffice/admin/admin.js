@@ -98,6 +98,10 @@ const S = {
   // actions
   backup_now: ['Back up now', 'Fai un backup adesso'],
   backup_full: ['with a full copy of the files', 'con una copia completa dei file'],
+  bk_inc: ['Every database, and of the files only the ones new or changed since the last backup (incremental): quick and small.', 'Tutti i database e, dei file, solo quelli nuovi o cambiati dall’ultimo backup (incrementale): veloce e piccolo.'],
+  bk_inc_first: ['Every database and every file: there is no full copy of the files yet, so this one is full anyway.', 'Tutti i database e tutti i file: non c’è ancora una copia completa dei file, quindi questa lo è comunque.'],
+  bk_full: ['Every database and every file, in a new full copy: longer and bigger; the next incremental backups start from it.', 'Tutti i database e tutti i file, in una nuova copia completa: più lunga e più grande; i prossimi backup incrementali partono da questa.'],
+  bk_auto: ['Without the tick a full copy is made by itself every {n} days.', 'Senza spunta, una copia completa si fa da sola ogni {n} giorni.'],
   backup_started: ['The backup started.', 'Il backup è partito.'],
   backup_done: ['The backup is complete.', 'Il backup è completo.'],
   backup_busy: ['A backup is already in progress.', 'C’è già un backup in corso.'],
@@ -545,18 +549,25 @@ function goingCard(d) {
 
 function actions(d) {
   const full = h('sav-checkbox', {}, t('backup_full'));
+  // what "Back up now" saves, with the tick and without it
+  const hasFull = d.backups.some((b) => b.files && b.files.kind !== 'inc');
+  const help = h('p.muted.ahelp');
+  const say1 = () => { help.textContent = full.checked ? t('bk_full') : hasFull ? t('bk_inc') + ' ' + t('bk_auto', { n: d.config.full_days }) : t('bk_inc_first'); };
+  full.addEventListener('sav-change', say1);
+  full.addEventListener('change', say1);
+  say1();
   const all = [];
   for (const b of d.backups) {
     for (const x of b.dbs) all.push(x.file);
     if (b.files) all.push(b.files.file);
   }
   const jobOn = d.job && !d.job.over;
-  return h('div.actions',
+  return h('div.actwrap', h('div.actions',
     h('sav-button', { variant: 'primary', icon: 'database-backup', loading: busy || null, disabled: busy || jobOn || null, onclick: () => backupNow(full.checked) }, t('backup_now')),
     d.config.files ? full : null,
     h('span.grow'),
     all.length ? h('sav-button', { appearance: 'outline', icon: 'file-search', disabled: jobOn || busy || null, onclick: () => startVerify(all) }, t('verify_all')) : null,
-    h('sav-button', { appearance: 'ghost', icon: 'refresh-cw', onclick: refresh }, t('refresh')));
+    h('sav-button', { appearance: 'ghost', icon: 'refresh-cw', onclick: refresh }, t('refresh'))), d.config.files ? help : null);
 }
 
 async function backupNow(full) {
