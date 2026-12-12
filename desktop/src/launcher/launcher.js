@@ -49,6 +49,8 @@ const WORDS = {
     every: 'Controlla ogni', every_t: 'E ogni volta che torna la connessione.', h1: 'ora', h6: '6 ore', h24: 'giorno', h168: 'settimana', check_now: 'Controlla ora',
     s_mac: 'Su questo Mac', icons: 'Icone in Applicazioni', icons_t: 'Ogni app installata ha la sua icona in Applicazioni › SavOffice: la trovi con Spotlight e in Launchpad, e puoi tenerla nel Dock.', show_finder: 'Mostra nel Finder',
     look: 'Stile', look_t: 'L’aspetto dei pulsanti, delle schede e dei menu, nel Toolbox e nelle app installate su questo Mac. Il sito non cambia.', st_soft: 'Soft', st_tilt: 'Tilt', st_glass: 'Glass',
+    tabs: 'Più file in schede', tabs_t: 'Ogni file che apri va in una nuova scheda della finestra dell’app, così ne tieni aperti più insieme (due PDF, tre documenti…). ⌘T apre una nuova scheda. Spento: ogni app ha una finestra sola. Vale per le finestre che apri da ora.',
+    tabs_look: 'Aspetto delle schede', tabs_look_t: 'Quelle del Mac, come nel Finder e in Safari, o la barra delle schede di SavOffice, nello stile scelto qui sopra.', tabs_native: 'Del Mac', tabs_custom: 'SavOffice',
     separate: 'Ogni app è un’app a sé', separate_t: 'Ognuna con la sua icona nel Dock, in ⌘Tab e nella barra dei menu; le trovi anche in Applicazioni › SavOffice, con Spotlight e in Launchpad. Spento: le app si aprono come finestre di SavOffice.',
     lang: 'Lingua', lang_t: 'Del Toolbox. Le app usano la lingua scelta nel loro account, o quella del Mac.', lang_auto: 'Come il Mac',
     s_off: 'Offline e sincronizzazione', s_off_p: 'Cosa fa ogni app senza connessione. Quando la rete torna, tutto quello che hai fatto parte da solo.',
@@ -116,6 +118,8 @@ const WORDS = {
     every: 'Check every', every_t: 'And every time the connection comes back.', h1: 'hour', h6: '6 hours', h24: 'day', h168: 'week', check_now: 'Check now',
     s_mac: 'On this Mac', icons: 'Icons in Applications', icons_t: 'Every installed app has its own icon in Applications › SavOffice: Spotlight and Launchpad find it, and you can keep it in the Dock.', show_finder: 'Show in Finder',
     look: 'Style', look_t: 'The look of the buttons, cards and menus, in the Toolbox and in the apps installed on this Mac. The site stays as it is.', st_soft: 'Soft', st_tilt: 'Tilt', st_glass: 'Glass',
+    tabs: 'Several files in tabs', tabs_t: 'Every file you open goes into a new tab of the app’s window, so you can keep several open together (two PDFs, three documents…). ⌘T opens a new tab. Off: each app has a single window. It applies to the windows you open from now on.',
+    tabs_look: 'Tabs look', tabs_look_t: 'The ones of the Mac, as in Finder and Safari, or the tab bar of SavOffice, in the style chosen above.', tabs_native: 'The Mac’s', tabs_custom: 'SavOffice',
     separate: 'Every app is an app of its own', separate_t: 'Each with its own icon in the Dock, in ⌘Tab and in the menu bar; you also find them in Applications › SavOffice, with Spotlight and in Launchpad. Off: the apps open as windows of SavOffice.',
     lang: 'Language', lang_t: 'Of the Toolbox. The apps use the language chosen in their account, or the one of the Mac.', lang_auto: 'As the Mac',
     s_off: 'Offline and sync', s_off_p: 'What each app does without a connection. When the network is back, everything you did goes out by itself.',
@@ -149,18 +153,23 @@ const L = () => (S?.lang === 'it' ? 'it' : 'en');
 // the system: macOS, Windows or Linux (preload.js). The words about the Mac become the ones of the computer, and a few say
 // where the apps are on that system
 const OS = api.platform || 'darwin';
+// the tabs on Windows and Linux: Ctrl+T, and always the tab bar of SavOffice
+const TABS_T = {
+  it: 'Ogni file che apri va in una nuova scheda della finestra dell’app, così ne tieni aperti più insieme (due PDF, tre documenti…). Ctrl+T apre una nuova scheda, Ctrl+Tab passa alla successiva. Spento: ogni app ha una finestra sola. Vale per le finestre che apri da ora.',
+  en: 'Every file you open goes into a new tab of the app’s window, so you can keep several open together (two PDFs, three documents…). Ctrl+T opens a new tab, Ctrl+Tab goes to the next one. Off: each app has a single window. It applies to the windows you open from now on.',
+};
 const OS_WORDS = {
   win32: {
-    it: { separate_t: 'Ognuna con la sua icona nella barra delle applicazioni e nel menu Start › SavOffice.', show_finder: 'Apri la cartella', su_get_manual: 'Scarica il pacchetto',
+    it: { separate_t: 'Ognuna con la sua icona nella barra delle applicazioni e nel menu Start › SavOffice.', show_finder: 'Apri la cartella', su_get_manual: 'Scarica il pacchetto', tabs_t: TABS_T.it,
       nodock: 'Nascondi dalla barra delle applicazioni', nodock_t: 'Con l’icona nell’area di notifica, la finestra di SavOffice non compare nella barra delle applicazioni: la apri dall’icona.' },
-    en: { separate_t: 'Each with its own icon in the taskbar and in Start › SavOffice.', show_finder: 'Open the folder', su_get_manual: 'Download the package',
+    en: { separate_t: 'Each with its own icon in the taskbar and in Start › SavOffice.', show_finder: 'Open the folder', su_get_manual: 'Download the package', tabs_t: TABS_T.en,
       nodock: 'Hide from the taskbar', nodock_t: 'With the icon in the system tray, the SavOffice window is not in the taskbar: open it from the icon.' },
   },
   linux: {
-    it: { separate_t: 'Ognuna con la sua icona nel dock e tra le applicazioni, e apre i suoi file («Apri con»).', show_finder: 'Apri la cartella', su_get_manual: 'Scarica il pacchetto',
+    it: { separate_t: 'Ognuna con la sua icona nel dock e tra le applicazioni, e apre i suoi file («Apri con»).', show_finder: 'Apri la cartella', su_get_manual: 'Scarica il pacchetto', tabs_t: TABS_T.it,
       su_avail_t: 'Scarica il pacchetto e installalo come al solito: SavOffice e le app restano come sono.',
       nodock: 'Nascondi dalla barra delle applicazioni', nodock_t: 'Con l’icona nell’area di notifica, la finestra di SavOffice non compare nella barra delle applicazioni o nel dock: la apri dall’icona.' },
-    en: { separate_t: 'Each with its own icon in the dock and among the applications, and it opens its files (“Open With”).', show_finder: 'Open the folder', su_get_manual: 'Download the package',
+    en: { separate_t: 'Each with its own icon in the dock and among the applications, and it opens its files (“Open With”).', show_finder: 'Open the folder', su_get_manual: 'Download the package', tabs_t: TABS_T.en,
       su_avail_t: 'Download the package and install it as usual: SavOffice and the apps stay as they are.',
       nodock: 'Hide from the taskbar', nodock_t: 'With the icon in the system tray, the SavOffice window is not in the taskbar or the dock: open it from the icon.' },
   },
@@ -665,6 +674,11 @@ function settingsView() {
       row(S.checking ? t('checking') : t('last', { t: ago(S.lastCheck) }), null, btn(t('check_now'), { icon: 'refresh', disabled: !S.online || S.checking, onclick: () => api.check() }))),
     section(t('s_mac'), null,
       row(t('look'), t('look_t'), select(t('look'), [['soft', t('st_soft')], ['tilt', t('st_tilt')], ['glass', t('st_glass')]], st.style || 'soft', (v) => set({ style: v }))),
+      row(t('tabs'), t('tabs_t'), toggle(t('tabs'), st.tabs !== false, (v) => set({ tabs: v }))),
+      // on the Mac: the tabs of macOS (the default) or the tab bar of SavOffice; elsewhere always the latter
+      OS === 'darwin' && st.tabs !== false
+        ? row(t('tabs_look'), t('tabs_look_t'), select(t('tabs_look'), [['native', t('tabs_native')], ['custom', t('tabs_custom')]], st.tabsLook === 'custom' ? 'custom' : 'native', (v) => set({ tabsLook: v })))
+        : null,
       S.separateSupported
         ? row(t('separate'), t('separate_t'), toggle(t('separate'), st.separate !== false, (v) => set({ separate: v })), S.apps.some((a) => a.installed) ? btn(t('show_finder'), { onclick: () => api.reveal() }) : null)
         : row(t('icons'), t('icons_t'), toggle(t('icons'), st.shortcuts, (v) => set({ shortcuts: v })), st.shortcuts && S.apps.some((a) => a.installed) ? btn(t('show_finder'), { onclick: () => api.reveal() }) : null),

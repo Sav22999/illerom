@@ -112,6 +112,7 @@ macOS does not question them.
 | `src/store.js`           | The installed apps: install, version, look for updates, download aside, switch when the app is closed       |
 | `src/serve.js`           | Every request of the windows: the files of an installed app from the disk, the rest from the network       |
 | `src/common.js`          | Windows of the apps and where their links go (no footer of the site in them: `APP_CSS`), right-click menu, words of the menus |
+| `src/tabs/`, `tabs-preload.js` | Several pages of an app in one window (setting `tabs`, `common.js`): on macOS the tabs of the system by default (windows grouped by `tabbingIdentifier`), or, as always on Windows and Linux, the tab bar of SavOffice (`tabs/`, SavComponents tokens and style) with one `WebContentsView` per tab |
 | `src/shortcuts.js`       | With "separate" off (or while developing): little apps that open an app as a window of SavOffice            |
 | `src/settings.js`        | Automatic updates, how often to check, separate apps, the language, the style (`HOME/settings.json`)       |
 | `src/launcher/`          | The window of the Toolbox (SavComponents, Soft style unless another is chosen), through `src/preload.js`    |
@@ -156,6 +157,13 @@ macOS does not question them.
   (`open-file`, `appmode.js`, also before the start), which hands it to the page through `window.launchQueue`
   (`app-preload.js` replaces the one of Chromium, which never gets these files): the apps already open files that way.
   The file is opened (imported); saving goes through the app (Download, SavDrive), not back into the same file.
+- **Tabs** (Settings › On this Mac, `settings.tabs`, on by default): every file given by the system opens in a new tab
+  (the page opened at the start takes the first one), and so does a link to the same app opened in a new window.
+  ⌘T / Ctrl+T opens a tab, ⌘W / Ctrl+W closes it, Ctrl+Tab and Ctrl+Shift+Tab move between them. On macOS
+  `tabsLook` chooses the tabs of the system (`native`, the default: Show Tab Bar, Merge All Windows…) or the tab bar of
+  SavOffice (`custom`, in the title bar); Windows and Linux always use the latter, which can also reorder tabs by
+  dragging, move one to a new window (dragging it down, or its menu) and close the others. Off: one window per app, as
+  before. A change applies to the windows opened from then on.
 - **SavOffice itself** (`updater.js`): Squirrel.Mac would want a Developer ID, so the update is done here. At the start and
   every `checkHours` it reads `latest-mac.json`, refuses it unless its Ed25519 signature matches `src/update-key.pem`,
   downloads the ZIP of this Mac into `HOME/updates`, checks size and SHA-256, unpacks it with `ditto` and checks it is

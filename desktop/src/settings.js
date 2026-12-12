@@ -14,6 +14,10 @@
  *               the space of SavDrive always (off: only when it is almost full), the uploads, the updates ready
  *   trayNoDock  while that icon is there, SavOffice leaves the Dock and ⌘Tab (macOS) or the taskbar (Windows, Linux)
  *   style       'soft' | 'tilt' | 'glass': the style of SavComponents in the Toolbox and in the installed apps (app-preload.js)
+ *   tabs        several pages of an app in one window, as tabs (common.js): every file opened goes into a new tab; off,
+ *               one window per app
+ *   tabsLook    'native' | 'custom' (macOS only): the tabs of macOS (windows grouped by the system, as Finder and Safari)
+ *               or the tab bar of SavOffice; Windows and Linux always use the tab bar of SavOffice
  *   windows     where the windows of each app were, to open them there again
  *   account     the name and address of who is signed in (shown also without a connection)
  *   lastVersion the version of SavOffice of the last start: when it changes, the update goes into the history (store.js)
@@ -22,9 +26,10 @@
 const fs = require('fs');
 const path = require('path');
 
-const DEFAULTS = { autoUpdate: true, checkHours: 6, shortcuts: true, separate: true, lang: 'auto', style: 'soft', tray: true, trayLook: 'color', traySearch: true, trayApps: true, trayCloud: false, trayUploads: true, trayUpdates: true, trayNoDock: false, days: [], giveNext: 0, windows: {}, account: {}, order: [], lastVersion: '', selfPending: {} };
+const DEFAULTS = { autoUpdate: true, checkHours: 6, shortcuts: true, separate: true, lang: 'auto', style: 'soft', tabs: true, tabsLook: 'native', tray: true, trayLook: 'color', traySearch: true, trayApps: true, trayCloud: false, trayUploads: true, trayUpdates: true, trayNoDock: false, days: [], giveNext: 0, windows: {}, account: {}, order: [], lastVersion: '', selfPending: {} };
 const STYLES = ['soft', 'tilt', 'glass']; // the styles of SavComponents offered (sav-style-*)
 const LOOKS = ['color', 'auto', 'black', 'white']; // the icon in the menu bar or tray
+const TAB_LOOKS = ['native', 'custom']; // the tabs on macOS
 const env = require('./env');
 let data = null;
 // the Toolbox writes HOME/settings.json; an app reads it (fresh: the Toolbox may change it) and writes only its own window,
@@ -47,7 +52,7 @@ const get = (k) => all()[k];
 function set(patch) {
   if (env.APP) patch = { windows: patch.windows || {} }; // an app keeps only where its window was
   const d = env.APP ? { windows: all().windows } : all();
-  for (const [k, v] of Object.entries(patch)) if (k in DEFAULTS && typeof v === typeof DEFAULTS[k] && (k !== 'style' || STYLES.includes(v)) && (k !== 'trayLook' || LOOKS.includes(v))) d[k] = v;
+  for (const [k, v] of Object.entries(patch)) if (k in DEFAULTS && typeof v === typeof DEFAULTS[k] && (k !== 'style' || STYLES.includes(v)) && (k !== 'trayLook' || LOOKS.includes(v)) && (k !== 'tabsLook' || TAB_LOOKS.includes(v))) d[k] = v;
   try {
     fs.mkdirSync(path.dirname(file()), { recursive: true });
     fs.writeFileSync(file() + '.tmp', JSON.stringify(d, null, 2));
@@ -59,4 +64,11 @@ function set(patch) {
 /** The style of SavComponents chosen (always one of STYLES). */
 const style = () => (STYLES.includes(all().style) ? all().style : 'soft');
 
-module.exports = { all, get, set, style, STYLES, LOOKS };
+/** How the windows of the apps hold their pages: 'off' (one window per app), 'native' (the tabs of macOS), 'custom' (the tab bar of SavOffice). */
+const tabsMode = () => {
+  const a = all();
+  if (a.tabs === false) return 'off';
+  return process.platform === 'darwin' && a.tabsLook !== 'custom' ? 'native' : 'custom';
+};
+
+module.exports = { all, get, set, style, tabsMode, STYLES, LOOKS };

@@ -208,7 +208,7 @@ async function refreshAccount() {
 /** Signed in or out: the window of the sign-in closes, the windows of the apps here read the session again. */
 function accountChanged(was, now) {
   if (now && signinWin && !signinWin.isDestroyed()) setTimeout(() => signinWin?.close(), 600);
-  if (was !== now) for (const { win } of windows.appWindows.values()) if (!win.isDestroyed()) win.webContents.reload();
+  if (was !== now) windows.reload();
 }
 
 /** The sign-in (or sign-up) page of the apps, in a window of its own: email and password, or SavAccount. */
@@ -362,7 +362,7 @@ ipcMain.handle('install', (e, slug) => (signedIn() ? store.install(slug).then(()
 ipcMain.handle('open', (e, slug) => open(slug));
 ipcMain.handle('browser', (e, slug) => shell.openExternal(`${ORIGIN}/${slug}/`));
 ipcMain.handle('remove', async (e, slug) => {
-  for (const w of windows.windowsOf(slug)) w.close();
+  windows.close(slug);
   if (bundles.running(slug)) {
     await bundles.quit(slug);
     for (let i = 0; i < 20 && bundles.running(slug); i++) await new Promise((r) => setTimeout(r, 250));
@@ -383,7 +383,7 @@ ipcMain.handle('update', async (e, slug, how) => {
   if (!st.staged || store.available(slug)) await store.stage(slug);
   if (store.isOpen(slug) && how === 'close') { st.applyOnClose = true; await store.writeState(slug); store.changed(); return true; }
   await store.activate(slug);
-  for (const w of windows.windowsOf(slug)) w.webContents.reload();
+  windows.reload(slug);
   return true;
 });
 ipcMain.handle('update-all', async () => {
@@ -404,7 +404,9 @@ ipcMain.handle('settings', async (e, patch) => {
   if (patch?.autoUpdate && !was.autoUpdate) store.check().catch(() => {});
   // the style: at once in the windows of the apps here (the apps of their own read the settings file by themselves)
   if (Object.keys(patch || {}).some((k) => k.startsWith('tray') || k === 'lang')) trayIcon.apply();
-  if ('style' in (patch || {})) for (const { win } of windows.appWindows.values()) if (!win.isDestroyed()) win.webContents.send('desk-style', settings.style());
+  if ('style' in (patch || {})) windows.setStyle(settings.style());
+  // the tabs turned on or off, or their look: the menus (the windows opened from then on follow it, common.js)
+  if ('tabs' in (patch || {}) || 'tabsLook' in (patch || {})) buildMenu();
   store.changed();
   return true;
 });
@@ -430,11 +432,11 @@ function buildMenu() {
   Menu.setApplicationMenu(Menu.buildFromTemplate([
     { label: 'SavOffice', submenu: [{ role: 'about' }, { type: 'separator' }, { label: t('settings'), accelerator: 'Cmd+,', click: () => showLauncher('settings') },
       { label: t('check'), click: () => { store.check().catch(() => {}); updater.check(); } }, { type: 'separator' }, { role: 'services' }, { type: 'separator' }, { role: 'hide' }, { role: 'hideOthers' }, { role: 'unhide' }, { type: 'separator' }, { role: 'quit' }] },
-    { label: t('file'), submenu: [{ label: t('show'), accelerator: 'Cmd+Shift+L', click: () => showLauncher() }, { type: 'separator' }, { role: 'close' }] },
+    { label: t('file'), submenu: [{ label: t('show'), accelerator: 'Cmd+Shift+L', click: () => showLauncher() }, { type: 'separator' }, ...windows.fileItems()] },
     { label: t('edit'), role: 'editMenu' },
     { label: t('view'), submenu: [{ role: 'reload' }, { role: 'forceReload' }, { role: 'toggleDevTools' }, { type: 'separator' }, { role: 'resetZoom' }, { role: 'zoomIn' }, { role: 'zoomOut' }, { type: 'separator' }, { role: 'togglefullscreen' }] },
     { label: t('apps'), submenu: appItems },
-    { label: t('window'), role: 'windowMenu' },
+    windows.windowMenu(),
     { label: t('help'), role: 'help', submenu: [{ label: t('guide', { app: 'SavOffice' }), accelerator: 'CmdOrCtrl+?', click: () => shell.openExternal(`${ORIGIN}/savoffice/help/?lang=${lang()}`) }, { type: 'separator' },
       { label: t('site'), click: () => shell.openExternal(`${ORIGIN}/savoffice/`) }, { label: t('source'), click: () => shell.openExternal('https://github.com/Sav22999/illerom/tree/main/desktop') }] },
   ]));

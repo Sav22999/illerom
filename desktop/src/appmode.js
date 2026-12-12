@@ -17,6 +17,7 @@ const { serve } = require('./serve');
 const bundles = require('./bundles');
 const sync = require('./session-sync');
 const { t, lang, nameOf, makeWindows, prepareSession } = require('./common');
+const settings = require('./settings');
 
 const slug = env.APP;
 const NAME = nameOf(slug);
@@ -50,10 +51,10 @@ function buildMenu() {
   Menu.setApplicationMenu(Menu.buildFromTemplate([
     { label: NAME, submenu: [{ role: 'about', label: `${t('about')} ${NAME}` }, { type: 'separator' }, { label: t('open_so'), click: () => bundles.openToolbox() },
       { type: 'separator' }, { role: 'services' }, { type: 'separator' }, { role: 'hide', label: `${t('hide')} ${NAME}` }, { role: 'hideOthers' }, { role: 'unhide' }, { type: 'separator' }, { role: 'quit', label: `${t('quit')} ${NAME}` }] },
-    { label: t('file'), submenu: [{ role: 'close' }] },
+    { label: t('file'), submenu: windows.fileItems() },
     { label: t('edit'), role: 'editMenu' },
     { label: t('view'), submenu: [{ role: 'reload' }, { role: 'forceReload' }, { role: 'toggleDevTools' }, { type: 'separator' }, { role: 'resetZoom' }, { role: 'zoomIn' }, { role: 'zoomOut' }, { type: 'separator' }, { role: 'togglefullscreen' }] },
-    { label: t('window'), role: 'windowMenu' },
+    windows.windowMenu(),
     // the guide of this app first (⌘?, as in the apps of the Mac), in the browser and in the language of SavOffice
     { label: t('help'), role: 'help', submenu: [{ label: t('guide', { app: NAME }), accelerator: 'CmdOrCtrl+?', click: () => shell.openExternal(`${ORIGIN}/savoffice/help/${slug}/?lang=${lang()}`) }, { type: 'separator' },
       { label: t('site'), click: () => shell.openExternal(`${ORIGIN}/savoffice/${slug}/`) }] },
@@ -65,14 +66,15 @@ ipcMain.on('desk-installed', (e) => { e.returnValue = [...SLUGS].filter((s) => s
 ipcMain.handle('desk-open', (e, to) => { if (to === slug) show(); else if (SLUGS.has(to) && store.installed(to)) bundles.launch(to).catch(() => {}); });
 ipcMain.handle('desk-toolbox', () => bundles.openToolbox());
 ipcMain.handle('desk-order', () => {}); // the order of the apps changed: the Toolbox, another process, reads it again when it shows
-ipcMain.on('desk-style', (e) => { e.returnValue = require('./settings').style(); });
+ipcMain.on('desk-style', (e) => { e.returnValue = settings.style(); });
 require('./finder').register(); // SavDrive in Finder (the settings of SavDrive: window.SavOfficeDesktop.finder)
 require('./uploads').register(); // the uploads of SavDrive and SavPhotos, for the icon of the menu bar (tray.js)
 
 /*
  * Files of the Mac opened with this app ("Open With", a double click on its own format): macOS gives them here, also before
- * the start. Each one goes to the window of the app, whose page takes it as an installed web app does (launchQueue,
- * app-preload.js) and opens it as a file of the device.
+ * the start. Each one goes to a page of the app, which takes it as an installed web app does (launchQueue, app-preload.js)
+ * and opens it as a file of the device. With tabs on (settings.tabsMode()) every file gets a new tab, so that several stay
+ * open together; only the page opened at the start takes the first one. With tabs off, all go to the window of the app.
  */
 const MIME = { docx: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document', xlsx: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
   pptx: 'application/vnd.openxmlformats-officedocument.presentationml.presentation', xls: 'application/vnd.ms-excel', ods: 'application/vnd.oasis.opendocument.spreadsheet',
@@ -80,23 +82,37 @@ const MIME = { docx: 'application/vnd.openxmlformats-officedocument.wordprocessi
 const MAX_FILE = 500 * 1048576;
 const toOpen = [];
 let appReady = false;
+let startPage = null; // the page opened at the start, still free for the first file (a few seconds)
+/** The page that gets the next file, ready (loaded) to take it. */
+function pageForFile() {
+  let page;
+  if (settings.tabsMode() === 'off') page = windows.pagesOf(slug)[0] || show();
+  else if (startPage && !startPage.wc.isDestroyed()) page = startPage;
+  else page = windows.openApp(slug, `${ORIGIN}/${slug}/`);
+  startPage = null;
+  windows.reveal(page.win);
+  return page;
+}
+const loaded = (wc) => new Promise((r) => { if (wc.isLoading()) wc.once('did-finish-load', r); else r(); });
+let sending = false;
 async function openFiles() {
-  if (!appReady || !toOpen.length) return;
-  const win = windows.windowsOf(slug)[0] || show();
-  if (win.isMinimized()) win.restore();
-  win.focus();
-  const send = async () => {
+  if (!appReady || sending) return;
+  sending = true;
+  try {
     while (toOpen.length) {
       const file = toOpen.shift();
+      let msg;
       try {
         const st = await fs.promises.stat(file);
         if (!st.isFile() || st.size > MAX_FILE) continue;
         const ext = path.extname(file).slice(1).toLowerCase();
-        win.webContents.send('desk-open-file', { name: path.basename(file), type: MIME[ext] || '', mtime: st.mtimeMs, bytes: await fs.promises.readFile(file) });
-      } catch { /* gone, or not readable */ }
+        msg = { name: path.basename(file), type: MIME[ext] || '', mtime: st.mtimeMs, bytes: await fs.promises.readFile(file) };
+      } catch { continue; } // gone, or not readable
+      const page = pageForFile();
+      await loaded(page.wc);
+      if (!page.wc.isDestroyed()) page.wc.send('desk-open-file', msg);
     }
-  };
-  if (win.webContents.isLoading()) win.webContents.once('did-finish-load', send); else send();
+  } finally { sending = false; }
 }
 app.on('open-file', (e, file) => { e.preventDefault(); toOpen.push(file); openFiles(); }); // macOS
 /** Windows and Linux give the files as arguments: after "--" (bundles-other.js), or any argument that is a file. */
@@ -132,7 +148,7 @@ else {
     bundles.markRunning(slug);
     buildMenu();
     // the session of the others first, then the window (it opens already signed in)
-    await Promise.race([sync.start({ onSignedOut: () => { for (const w of BrowserWindow.getAllWindows()) w.webContents.reload(); } }), new Promise((r) => setTimeout(r, 1500))]);
+    await Promise.race([sync.start({ onSignedOut: () => windows.reload() }), new Promise((r) => setTimeout(r, 1500))]);
     // only for who is signed in to SavOffice (in the Toolbox or in any app): else the Toolbox, which asks to
     if (!sync.signedIn()) {
       await dialog.showMessageBox({ type: 'info', message: t('need_account', { app: NAME }), detail: t('need_account_t'), buttons: [t('open_so')] });
@@ -141,7 +157,8 @@ else {
       return;
     }
     // a file opened at the start: the window opens anyway, then gets it
-    show(urlOf(process.argv));
+    startPage = show(urlOf(process.argv));
+    setTimeout(() => { startPage = null; }, 5000);
     if (process.platform !== 'darwin') toOpen.push(...filesOf(process.argv));
     appReady = true;
     openFiles();
@@ -152,24 +169,27 @@ else {
       if (!SLUGS.has(s)) return;
       clearTimeout(watchTimers[s]);
       watchTimers[s] = setTimeout(async () => {
-        if ((await store.reload(s)) && s === slug && store.installed(slug)) for (const w of BrowserWindow.getAllWindows()) w.webContents.reload();
+        if ((await store.reload(s)) && s === slug && store.installed(slug)) windows.reload();
       }, 300);
     });
   });
   const watchTimers = {};
-  // the style chosen in the Toolbox (HOME/settings.json): at once in the open windows
-  let lastStyle = null;
+  // the style chosen in the Toolbox (HOME/settings.json): at once in the open windows; the tabs turned on or off: the
+  // menus (the windows opened from then on follow it, common.js)
+  let lastStyle = null, lastTabs = null;
   app.whenReady().then(() => {
-    lastStyle = require('./settings').style();
+    lastStyle = settings.style();
+    lastTabs = settings.tabsMode();
     try {
       fs.watch(env.HOME, (ev, name) => {
         if (name !== 'settings.json') return;
         clearTimeout(watchTimers._style);
         watchTimers._style = setTimeout(() => {
-          const now = require('./settings').style();
+          const now = settings.style(), tabs = settings.tabsMode();
+          if (tabs !== lastTabs) { lastTabs = tabs; buildMenu(); }
           if (now === lastStyle) return;
           lastStyle = now;
-          for (const w of BrowserWindow.getAllWindows()) w.webContents.send('desk-style', now);
+          windows.setStyle(now);
         }, 200);
       });
     } catch { /* no watching: the next opening reads it */ }
