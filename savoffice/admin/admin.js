@@ -107,6 +107,16 @@ const S = {
   backup_busy: ['A backup is already in progress.', 'C’è già un backup in corso.'],
   verify_all: ['Check them all', 'Verificali tutti'],
   verify: ['Check', 'Verifica'],
+  verify_tip: ['Reads this backup to its end to see that it can be restored. It restores nothing and changes nothing.', 'Legge questo backup fino in fondo per vedere che si può ripristinare. Non ripristina e non cambia nulla.'],
+  verify_all_tip: ['Checks every backup in the list, one after the other. It restores nothing and changes nothing.', 'Verifica tutti i backup della lista, uno dopo l’altro. Non ripristina e non cambia nulla.'],
+  chk_what_t: ['What does “Check” do?', 'Che cosa fa «Verifica»?'],
+  chk_what: ['It makes sure that a backup could really be used for a restore, without restoring anything: SavOffice and its data are not touched and stay open.', 'Controlla che un backup si possa davvero usare per un ripristino, senza ripristinare nulla: SavOffice e i suoi dati non vengono toccati e restano aperti.'],
+  chk_what_1: ['It opens the backup with the key of the backups (a wrong key or a broken encryption shows here).', 'Apre il backup con la chiave dei backup (qui si vede se la chiave è sbagliata o la cifratura è rovinata).'],
+  chk_what_2: ['It checks that the file is still the one written when the backup was made, byte by byte (its SHA-256 fingerprint).', 'Controlla che il file sia ancora quello scritto quando è stato fatto il backup, byte per byte (la sua impronta SHA-256).'],
+  chk_what_3: ['It reads it to the end: for a database the SQL must reach its last line; for the files the archive must be whole and hold every file of its list.', 'Lo legge fino in fondo: per un database, l’SQL deve arrivare alla sua ultima riga; per i file, l’archivio deve essere intero e contenere ogni file del suo elenco.'],
+  chk_what_4: ['A big backup takes a few minutes. Closing the page pauses the check; opening it again resumes it. The result stays next to the backup, until its file changes.', 'Un backup grande richiede qualche minuto. Chiudendo la pagina la verifica si mette in pausa; riaprendola riprende. Il risultato resta accanto al backup, finché il suo file non cambia.'],
+  chk_info_db: ['{n} tables read to the end', '{n} tabelle lette fino in fondo'],
+  chk_info_files: ['{n} files, all there', '{n} file, tutti presenti'],
   restore: ['Restore', 'Ripristina'],
   restore_files: ['Restore the files', 'Ripristina i file'],
   // list
@@ -566,7 +576,7 @@ function actions(d) {
     h('sav-button', { variant: 'primary', icon: 'database-backup', loading: busy || null, disabled: busy || jobOn || null, onclick: () => backupNow(full.checked) }, t('backup_now')),
     d.config.files ? full : null,
     h('span.grow'),
-    all.length ? h('sav-button', { appearance: 'outline', icon: 'file-search', disabled: jobOn || busy || null, onclick: () => startVerify(all) }, t('verify_all')) : null,
+    all.length ? h('sav-button', { appearance: 'outline', icon: 'file-search', title: t('verify_all_tip'), disabled: jobOn || busy || null, onclick: () => startVerify(all) }, t('verify_all')) : null,
     h('sav-button', { appearance: 'ghost', icon: 'refresh-cw', onclick: refresh }, t('refresh'))), d.config.files ? help : null);
 }
 
@@ -716,12 +726,23 @@ async function changeMaint(until, note) {
 
 function checkTag(c) {
   if (!c) return h('sav-tag', { size: 'sm', variant: 'neutral' }, t('chk_never'));
-  if (c.ok) return h('sav-tag', { size: 'sm', variant: 'success' }, t('chk_ok', { d: when(c.at) }));
+  if (c.ok) {
+    const i = c.info || {};
+    const tip = i.tables != null ? t('chk_info_db', { n: num(i.tables) }) : i.files != null ? t('chk_info_files', { n: num(i.files) }) : null;
+    return h('sav-tag', { size: 'sm', variant: 'success', title: tip }, t('chk_ok', { d: when(c.at) }));
+  }
   return h('sav-tag', { size: 'sm', variant: 'danger', title: say(c.error) }, t('chk_bad'));
 }
 
+let chkWhatOpen = false; // the explanation of the check stays open across redraws
+
 function listCard(d) {
-  const box = h('section.list', h('h2', t('list_t')));
+  const what = h('details.chkwhat', { open: chkWhatOpen || null, ontoggle: () => { chkWhatOpen = what.open; } },
+    h('summary', icon('file-search'), t('chk_what_t')),
+    h('p', t('chk_what')),
+    h('ol', ['chk_what_1', 'chk_what_2', 'chk_what_3'].map((k) => h('li', t(k)))),
+    h('p.muted', t('chk_what_4')));
+  const box = h('section.list', h('h2', t('list_t')), what);
   if (!d.backups.length) {
     box.append(h('p.muted', t('list_none')));
     return box;
@@ -738,7 +759,7 @@ function listCard(d) {
           x.check && !x.check.ok ? h('small.bad', say(x.check.error)) : null),
         checkTag(x.check),
         h('div.btns',
-          h('sav-button', { size: 'sm', appearance: 'outline', icon: 'file-search', disabled: jobOn || null, onclick: () => startVerify([x.file]) }, t('verify')),
+          h('sav-button', { size: 'sm', appearance: 'outline', icon: 'file-search', title: t('verify_tip'), disabled: jobOn || null, onclick: () => startVerify([x.file]) }, t('verify')),
           h('sav-button', { size: 'sm', appearance: 'outline', variant: 'danger', icon: 'rotate-ccw', disabled: jobOn || !x.db || null, onclick: () => restoreDialog(b, { what: 'db', x }) }, t('restore')))));
     }
     if (b.files) {
@@ -754,7 +775,7 @@ function listCard(d) {
           f.check && !f.check.ok ? h('small.bad', say(f.check.error)) : null),
         checkTag(f.check),
         h('div.btns',
-          h('sav-button', { size: 'sm', appearance: 'outline', icon: 'file-search', disabled: jobOn || null, onclick: () => startVerify([f.file]) }, t('verify')),
+          h('sav-button', { size: 'sm', appearance: 'outline', icon: 'file-search', title: t('verify_tip'), disabled: jobOn || null, onclick: () => startVerify([f.file]) }, t('verify')),
           h('sav-button', { size: 'sm', appearance: 'outline', variant: 'danger', icon: 'rotate-ccw', disabled: jobOn || !f.chain || null, onclick: () => restoreDialog(b, { what: 'files', x: f }) }, t('restore_files')))));
     }
     box.append(h('article.set', h('header', h('h3', longDate(b.at)), b.files ? h('sav-tag', { size: 'sm', variant: b.files.kind === 'inc' ? 'neutral' : 'primary', pill: true }, b.files.kind === 'inc' ? t('inc') : t('full')) : null), rows));

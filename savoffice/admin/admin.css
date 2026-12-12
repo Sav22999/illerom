@@ -105,3 +105,11 @@ code { font: .85em/1.4 ui-monospace, SFMono-Regular, Menlo, monospace; overflow-
 pre.line { margin: .4rem 0 0; padding: .4rem .6rem; background: var(--sav-color-surface-2); border-radius: var(--sav-radius); white-space: pre-wrap; overflow-wrap: anywhere; font-size: .8rem; }
 .mact { display: flex; flex-wrap: wrap; gap: .5rem; margin-top: .4rem; }
 .actwrap .ahelp { margin: .45rem 0 0; max-width: 70ch; }
+.chkwhat { border: 1px solid var(--sav-border, rgba(127,127,127,.25)); border-radius: var(--sav-radius, .75rem); padding: .6rem .9rem; }
+.chkwhat summary { cursor: pointer; display: flex; align-items: center; gap: .45rem; font-weight: 600; list-style: none; }
+.chkwhat summary::-webkit-details-marker { display: none; }
+.chkwhat summary::after { content: '▾'; margin-left: auto; opacity: .6; transition: transform .15s; }
+.chkwhat[open] summary::after { transform: rotate(180deg); }
+.chkwhat summary svg { width: 1rem; height: 1rem; }
+.chkwhat p, .chkwhat ol { margin: .6rem 0 0; max-width: 75ch; }
+.chkwhat ol { padding-left: 1.3rem; display: grid; gap: .3rem; }
