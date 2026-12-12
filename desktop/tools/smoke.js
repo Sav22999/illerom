@@ -6,8 +6,9 @@
  *   1 the Toolbox opens  2 SavDocuments installs  3 its entry exists (Start menu, .desktop, app)  4 it opens as an app of
  *   its own, served by the installed files  5 the Toolbox sees it open  6 it works offline  7 the style changes
  *   8 when it closes the Toolbox sees it
- *   4b (with the tab bar of SavOffice: Windows and Linux) a second tab: the + of the bar opens it, a click on the first tab
- *   brings that one back, the × of the second closes it — real clicks on the bar
+ *   4b (with the tab bar of SavOffice: Windows and Linux) a second tab: the + of the bar opens it, Ctrl+Tab and
+ *   Ctrl+Shift+Tab in the page in front go to the other tab, a click on the first tab brings that one back, the × of the
+ *   second closes it — real clicks on the bar, real keys in the page
  * With the tab bar of SavOffice (Windows and Linux; common.js, custom tabs) the pictures of the app also come as the whole
  * window (<step>-window.png): the bar, a page of its own, above the page of the app.
  *   node tools/smoke.js --exe <SavOffice executable> [--out <folder>]
@@ -95,6 +96,23 @@ async function click(p, sel, i = 0) {
   if (!at) throw new Error(`nothing to click: ${sel} [${i}]`);
   await p.send('Input.dispatchMouseEvent', { type: 'mouseMoved', x: at.x, y: at.y });
   for (const type of ['mousePressed', 'mouseReleased']) await p.send('Input.dispatchMouseEvent', { type, x: at.x, y: at.y, button: 'left', buttons: type === 'mousePressed' ? 1 : 0, clickCount: 1 });
+}
+
+/**
+ * Ctrl+Tab (Ctrl+Shift+Tab with shift) in the page p, as the keyboard sends it: Ctrl down, Tab down and up, Ctrl up. The
+ * events carry the native key codes of the system: without them Chromium does not show the keys to the app first
+ * (before-input-event, where the tabs take them, common.js).
+ */
+const NATIVE = { darwin: { tab: 48, ctrl: 59, shift: 56 }, win32: { tab: 9, ctrl: 17, shift: 16 }, linux: { tab: 23, ctrl: 37, shift: 50 } }[process.platform] || { tab: 9, ctrl: 17, shift: 16 };
+async function ctrlTab(p, shift = false) {
+  const k = (type, key, code, vk, nat, modifiers) => p.send('Input.dispatchKeyEvent', { type, key, code, windowsVirtualKeyCode: vk, nativeVirtualKeyCode: nat, modifiers });
+  const mods = 2 | (shift ? 8 : 0); // Ctrl (2), Shift (8)
+  await k('rawKeyDown', 'Control', 'ControlLeft', 17, NATIVE.ctrl, 2);
+  if (shift) await k('rawKeyDown', 'Shift', 'ShiftLeft', 16, NATIVE.shift, mods);
+  await k('rawKeyDown', 'Tab', 'Tab', 9, NATIVE.tab, mods);
+  await k('keyUp', 'Tab', 'Tab', 9, NATIVE.tab, mods);
+  if (shift) await k('keyUp', 'Shift', 'ShiftLeft', 16, NATIVE.shift, 2);
+  await k('keyUp', 'Control', 'ControlLeft', 17, NATIVE.ctrl, 0);
 }
 
 async function windowShot(port, ap, tb, name) {
@@ -202,13 +220,19 @@ function entryOf(slug) {
           await until(() => two.eval("document.readyState === 'complete' && document.visibilityState === 'visible'"), 30000, 'the second tab shows');
           await sleep(1500);
           await windowShot(port, two, tb, '4b-two-tabs-window.png');
+          // Ctrl+Tab in the page in front goes to the next tab (the first, going round), Ctrl+Shift+Tab back to the second
+          const front = async (i, p) => (await tabs())[i]?.active && (await p.eval('document.visibilityState')) === 'visible';
+          await ctrlTab(two);
+          await until(() => front(0, ap), 10000, 'Ctrl+Tab: the first tab in front');
+          await ctrlTab(ap, true);
+          await until(() => front(1, two), 10000, 'Ctrl+Shift+Tab: the second tab in front');
           // a click on the first tab brings it back in front
           await click(bar, '.tab', 0);
           await until(async () => (await tabs())[0].active && (await ap.eval('document.visibilityState')) === 'visible', 10000, 'the first tab back in front');
           // the × of the second tab closes it; the first stays
           await click(bar, '.tab .x', 1);
           await until(async () => (await tabs()).length === 1 && (await list(port)).filter((x) => x.type === 'page' && x.url.includes(`/${APP}/`)).length === 1, 15000, 'the second tab closed');
-          return { opened: opened.map((t) => t.title), switched: true, closed: true };
+          return { opened: opened.map((t) => t.title), ctrlTab: true, ctrlShiftTab: true, clicked: true, closed: true };
         } finally { two?.close(); bar.close(); }
       });
       await step('5 · the Toolbox sees it open', async () => until(() => tb.eval(`window.savoffice.state().then((s) => s.apps.find((a) => a.slug === '${APP}').open)`), 20000, 'open'));
