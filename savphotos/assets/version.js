@@ -1,6 +1,13 @@
 /** The version of SavPhotos (in the footer) and what changed in each one (the page #/changelog). Newest first. */
-export const VERSION = '1.2.16';
+export const VERSION = '1.2.17';
 export const CHANGES = [
+  {
+    v: '1.2.17', date: '2026-12-12', items: [
+      ['Backup with the same steps as SavDrive: the panel opens at once, what is already in SavPhotos is looked for before anything is sent and asked about once (skip, keep both or replace), also for the albums of the folders (put the photos into the album there or create a new one next to it)', 'Backup con gli stessi passaggi di SavDrive: il pannello si apre subito, ciò che è già in SavPhotos viene cercato prima di inviare qualcosa e chiesto una volta sola (saltare, mantenere entrambe o sostituire), anche per gli album delle cartelle (mettere le foto nell’album esistente o crearne uno nuovo accanto)'],
+      ['Each album created for a folder shows in the panel; photos added while a backup is going on join it at once, each with its own choice', 'Ogni album creato per una cartella compare nel pannello; le foto aggiunte mentre un backup è in corso si uniscono subito, ciascuna con la sua scelta'],
+      ['A photo dropped on an album while another backup was going on now goes into that album too', 'Una foto trascinata su un album mentre era in corso un altro backup ora finisce anche in quell’album'],
+    ],
+  },
   {
     v: '1.2.16', date: '2026-12-12', items: [
       ['Backup: photos already in SavPhotos are asked about once: skip them, keep both or replace them (before, they were always skipped)', 'Backup: per le foto già in SavPhotos viene chiesto una volta sola cosa fare: saltarle, mantenere entrambe o sostituirle (prima venivano sempre saltate)'],

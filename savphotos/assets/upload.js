@@ -9,14 +9,15 @@
  * those already in the drive; uploading it again fills the same album. What is not a photo or a video is skipped and
  * listed at the end.
  */
-import { btn, bytes, dialog, errText, h, icon, iconBtn, toast } from './ui.js';
+import { btn, bytes, dialog, errText, h, icon, iconBtn, put, toast } from './ui.js';
 import { prefs } from './account.js';
 import { t } from './i18n.js';
 import { S, api, setExtraRequests, toBase64, upload, uploadOne, waitLeft } from './store.js';
 import { slots } from '../../assets/savoffice/slots.js';
 import { canDecode, decodePicture } from '../../assets/savoffice/decode.js';
 import { duration, eta } from '../../assets/savoffice/eta.js';
-import { panelStyle, upPanel } from '../../assets/savoffice/uppanel.js';
+import { upPanel } from '../../assets/savoffice/uppanel.js';
+import { askClash } from '../../assets/savoffice/upask.js';
 
 const VIDEO = /\.(mp4|mov|m4v|3gp|webm|mkv|avi)$/i;
 // also the RAW of cameras (shown by the JPEG inside them; a JPEG + RAW of the same name is one photo)
@@ -61,19 +62,93 @@ export async function fromDrop({ entries, files }) {
 }
 
 /**
- * Starts (or extends) the backup. items: Files, or {file, folder}: the files of a folder go into an album with its name
- * (made the first time, filled again afterwards), also those already in the drive. album: the album everything also goes
- * into (files dropped on an album). What is not a photo or a video is left out and listed at the end.
+ * Starts (or extends) the backup. items: Files, or {file, folder}: the files of a folder go into an album with its name,
+ * also those already in the drive. album: the album everything also goes into (files dropped on an album). What is not a
+ * photo or a video is left out and listed at the end.
+ * As SavDrive uploads: the panel opens at once; what is already there is looked for first (photos by name and size, the
+ * albums of the folders by name) and asked about once (../../assets/savoffice/upask.js: put the photos into the albums
+ * there or make new ones; skip, keep both or replace the photos), each album made is a row of the panel, then the files
+ * join the backup going on. A photo found later by its content (a copy with another name) follows the same choice.
  */
-export function startUpload(items, album = null) {
+export async function startUpload(items, album = null) {
   const list = items.map((x) => (x instanceof File ? { file: x, folder: null } : x)).filter((x) => !SYSTEM.test(x.file.name));
   const media = list.filter((x) => isMedia(x.file)), others = list.filter((x) => !isMedia(x.file)).map((x) => (x.folder ? x.folder + '/' : '') + x.file.name);
-  const folders = [...new Set(list.map((x) => x.folder).filter(Boolean))];
-  if (!media.length) { toast(folders.length ? t('no_media_folder', { name: folders.join(', '), n: others.length }) : t('no_media'), 'warning', { duration: 7000 }); return; }
-  const entries = media.map(({ file, folder }) => ({ file, folder: album ? null : folder, state: 'wait', sent: 0, err: null, id: null, checked: false, claimed: false, abort: new AbortController() }));
-  if (job?.running) { job.list.push(...entries); job.others.push(...others); draw(); job.pool?.poke(); return; }
-  job = { list: entries, others, album, made: [], albums: {}, running: true, ctrl: new AbortController(), dests: {}, open: false };
-  run(job);
+  const folders = album ? [] : [...new Set(media.map((x) => x.folder).filter(Boolean))];
+  if (!media.length) { const fs = [...new Set(list.map((x) => x.folder).filter(Boolean))]; toast(fs.length ? t('no_media_folder', { name: fs.join(', '), n: others.length }) : t('no_media'), 'warning', { duration: 7000 }); return; }
+  let j = job?.running ? job : null;
+  const first = !j;
+  if (first) j = job = { list: [], preps: [], others: [], album, made: [], albums: {}, running: true, ctrl: new AbortController(), dests: {}, open: false, pending: 0 };
+  j.pending++;
+  j.others.push(...others);
+  const look = prep(j, 'file-search', t('up_look'), t('up_look_t', { n: media.length }));
+  if (first) run(j); // it waits for the files of this backup (pending) before it ends
+  const stop = () => { if (j.ctrl.signal.aborted) throw Object.assign(new Error('cancelled'), { code: 'cancelled', silent: true }); };
+  try {
+    // the photos already there by name and size (quick: nothing is read yet; the content is compared while sending)
+    const have = new Set();
+    for (const [c, part] of chunks(media, 1000).entries()) {
+      const r = await api('photos.check', { items: part.map((x) => ({ h: '', n: x.file.name, s: x.file.size })) });
+      for (const k of r.have) have.add(c * 1000 + k);
+    }
+    stop();
+    // the albums of the folders that are already there (by name)
+    const low = (v) => String(v).toLocaleLowerCase();
+    const byName = new Map(folders.length ? ((await api('photos.albums')).albums || []).map((a) => [low(a.name), a]) : []);
+    stop();
+    const topThere = folders.filter((f) => byName.has(low(f)));
+    const keyOf = (x) => (x.folder ? x.folder + '/' : '') + x.file.name;
+    let plan = null;
+    if (topThere.length || have.size) {
+      look.note = t('up_look_ask');
+      draw();
+      plan = await askClash({ h, put, dialog, t }, topThere, () => media.filter((x, i) => have.has(i)).map(keyOf), CLASH);
+      stop();
+      if (!plan) { prepDone(look, t('cancelled'), 'error'); return; } // Cancel: nothing of these travels
+    }
+    prepGone(j, look);
+    // the albums of the folders, a row each: the one there (chosen so), or a new one ("Name (2)" next to one there)
+    const albums = {};
+    for (const f of folders) {
+      stop();
+      const there = byName.get(low(f));
+      if (there && (!plan || plan.merge)) {
+        prepDone(prep(j, 'album', f, ''), t('up_album_there'));
+        albums[f] = Promise.resolve(there);
+        if (!j.made.some((m) => m.id === there.id)) j.made.push({ id: there.id, name: there.name, reused: true, n: 0 });
+        continue;
+      }
+      let name = f;
+      for (let i = 2; there && byName.has(low(name)); i++) name = `${f} (${i})`;
+      const row = prep(j, 'album', f, t('up_album_making'));
+      try {
+        const r = await api('photos.album.create', { name, reuse: !there });
+        j.made.push({ id: r.album.id, name: r.album.name, reused: !!r.reused, n: 0 });
+        dispatchEvent(new CustomEvent('savphotos-album', { detail: { album: r.album } }));
+        albums[f] = Promise.resolve(r.album);
+        byName.set(low(r.album.name), r.album);
+        prepDone(row, r.reused ? t('up_album_there') : name !== f ? t('up_album_made_as', { name }) : t('up_album_made'));
+      } catch (e) { prepDone(row, errText(e), 'error'); throw e; }
+    }
+    stop();
+    const into = album ? Promise.resolve(album) : null;
+    addEntries(j, media.map(({ file, folder }) => ({ file, folder: album ? null : folder, albumP: into || (folder ? albums[folder] : null), dup: plan?.files || null, state: 'wait', sent: 0, err: null, id: null, checked: false, claimed: false, abort: new AbortController() })));
+  } catch (e) {
+    if (look.state === 'prep') prepDone(look, e.code === 'cancelled' ? t('cancelled') : errText(e), 'error');
+    if (e.code !== 'cancelled') toast(errText(e), 'danger');
+  } finally { j.pending--; j.kick?.(); draw(); }
+}
+/** The words of the question for SavPhotos (the others are its keys clash_*). */
+const CLASH = { replaceT: 'dup_replace_t', skip: 'dup_skip', skipT: 'dup_skip_t' };
+/** A row of the panel for a step before the photos travel (looking at what is there, an album). */
+function prep(j, ic, name, note) { const p = { key: 'r' + ++keyN, icon: ic, name, note, state: 'prep' }; j.preps.push(p); draw(); return p; }
+const prepDone = (p, note, state = 'done') => { p.state = state; p.note = note; draw(); };
+const prepGone = (j, p) => { const i = j.preps.indexOf(p); if (i >= 0) j.preps.splice(i, 1); draw(); };
+/** Files of a startUpload join the backup: those waiting start as soon as there is room. */
+function addEntries(j, entries) {
+  j.list.push(...entries);
+  draw();
+  if (j.pool && !j.pool.over) j.pool.poke();
+  j.kick?.();
 }
 
 async function run(j) {
@@ -85,8 +160,15 @@ async function run(j) {
     // as many files at a time as the admins chose (Admin › Settings of SavDrive, 1–10, 2 at the start: auth.config); one
     // that takes long goes on in an extra slot (../../assets/savoffice/slots.js)
     const par = Math.round(Number(S.config?.upParallel));
-    j.pool = slots({ take: () => take(j), work: (e) => sendEntry(j, e), normal: par >= 1 && par <= 10 ? par : 2, onExtra: setExtraRequests, progress: (e) => [e.sent, e.file.size] });
-    await j.pool.done;
+    // files added meanwhile start in a new round; while another startUpload still gets ready (pending), it waits for it
+    for (;;) {
+      j.pool = slots({ take: () => take(j), work: (e) => sendEntry(j, e), normal: par >= 1 && par <= 10 ? par : 2, onExtra: setExtraRequests, progress: (e) => [e.sent, e.file.size] });
+      await j.pool.done;
+      if (j.ctrl.signal.aborted) break;
+      if (j.list.some((e) => e.state === 'wait' && !e.claimed)) continue;
+      if (j.pending) { await new Promise((ok) => { j.kick = ok; }); j.kick = null; continue; }
+      break;
+    }
     // how many photos of each folder went into its album; an album made now that got nothing (all failed) goes away
     for (const m of j.made) m.n = j.list.filter((e) => e.id && e.albumId === m.id).length;
     for (const m of j.made.filter((x) => !x.n && !x.reused)) {
@@ -121,6 +203,7 @@ async function run(j) {
  * first time it is needed, so it shows up at once and fills while the upload goes on.
  */
 function albumFor(j, e) {
+  if (e.albumP) return e.albumP; // decided before the backup (startUpload)
   if (j.album) return Promise.resolve(j.album);
   if (!e.folder) return Promise.resolve(null);
   return (j.albums[e.folder] ||= api('photos.album.create', { name: e.folder, reuse: true }).then((r) => {
@@ -167,23 +250,23 @@ async function checked(j, e) {
         const batch = j.list.filter((x) => !x.checked && x.state === 'wait').slice(0, 40);
         for (const x of batch) { x.hash = await hashOf(x.file); if (j.ctrl.signal.aborted) throw Object.assign(new Error('aborted'), { code: 'aborted' }); }
         const r = await api('photos.check', { items: batch.map((x) => ({ h: x.hash || '', n: x.file.name, s: x.file.size })) });
-        // already there: asked once what to do with them (the choice holds for those found later in this backup too)
-        if (r.have.length && !j.dup) {
-          j.dup = await askDup(r.have.map((k) => batch[k].file.name));
+        // already there and not asked about before the backup (a copy with another name, found by its content): asked once
+        // what to do with them, with the question of every upload (the choice holds for those found later too)
+        const open = r.have.filter((k) => !batch[k].dup && !j.dup);
+        if (open.length) {
+          j.dup = (await askClash({ h, put, dialog, t }, [], () => open.map((k) => batch[k].file.name), CLASH))?.files || null;
           if (!j.dup) { j.ctrl.abort(); throw Object.assign(new Error('aborted'), { code: 'aborted' }); } // Cancel: the backup stops
         }
         for (const k of r.have) {
-          const x = batch[k], id = r.ids?.[k] || null;
-          if (j.dup === 'skip' || !id) { x.state = 'skip'; x.id = id; } else if (j.dup === 'replace') x.replace = id; // keep: sent as a new photo
+          const x = batch[k], id = r.ids?.[k] || null, dup = x.dup || j.dup;
+          if (dup === 'skip' || !id) { x.state = 'skip'; x.id = id; } else if (dup === 'replace') x.replace = id; // keep: sent as a new photo
         }
         // photos already in the drive still go into the album of their folder (or the one they were dropped on), now
         const into = new Map();
-        for (const x of batch) if (x.state === 'skip' && x.id && (j.album || x.folder)) { const key = j.album ? '' : x.folder; into.set(key, [...(into.get(key) || []), x]); }
-        for (const [, xs] of into) {
-          const al = await albumFor(j, xs[0]).catch(() => null);
-          if (!al) continue;
-          const res = await api('photos.album.add', { id: al.id, ids: xs.map((x) => x.id) }).catch(() => null);
-          xs.forEach((x) => { x.albumId = al.id; });
+        for (const x of batch) if (x.state === 'skip' && x.id) { const al = await albumFor(j, x).catch(() => null); if (al) into.set(al.id, [...(into.get(al.id) || []), x]); }
+        for (const [id, xs] of into) {
+          const res = await api('photos.album.add', { id, ids: xs.map((x) => x.id) }).catch(() => null);
+          xs.forEach((x) => { x.albumId = id; });
           if (res?.album) dispatchEvent(new CustomEvent('savphotos-album', { detail: { album: res.album } }));
         }
         for (const x of batch) x.checked = true;
@@ -191,26 +274,6 @@ async function checked(j, e) {
     }
     await asking;
   }
-}
-
-/**
- * Some photos of the backup are already in SavPhotos (the same content, or the same name and size): skip them (the
- * default: only what is new travels; those of a folder still go into its album), keep both (sent again as new photos)
- * or replace them (the new file becomes the content of the one there: its albums and favourite stay). Asked
- * once, as SavDrive asks before an upload; answers 'skip' | 'keep' | 'replace', or null (Cancel: the backup stops).
- */
-function askDup(names) {
-  panelStyle(); // the look of the question (../../assets/savoffice/uppanel.css)
-  return new Promise((res) => {
-    let out = null;
-    const radio = (v, title, text) => h('sav-radio', { value: v }, h('b', title), h('br'), h('small.muted', text));
-    const choice = h('sav-radio-group', { label: t('dup_q'), value: 'skip' }, radio('skip', t('dup_skip'), t('dup_skip_t')), radio('keep', t('dup_keep'), t('dup_keep_t')), radio('replace', t('dup_replace'), t('dup_replace_t')));
-    const list = h('ul.clist', names.slice(0, 5).map((x) => h('li', { title: x }, x)), names.length > 5 ? h('li.muted', t('dup_more', { n: names.length - 5 })) : null);
-    dialog({ title: t('dup_title'), width: '32rem', cls: 'clashdlg',
-      body: h('div.form', h('p', t('dup_text')), h('div.cbox', h('p.chead', h('b', t('dup_found', { n: names.length }))), list, choice), h('p.muted.small', t('dup_later'))),
-      actions: [{ label: t('cancel') }, { label: t('dup_go'), primary: true, icon: 'upload', run: () => { out = choice.value || 'skip'; } }],
-      onclose: () => res(out) });
-  });
 }
 
 /**
@@ -440,7 +503,7 @@ function paint() {
   tellDesktop(j);
   if (!j) { panel.draw(null); return; }
   const n = count(j);
-  const checking = j.running && j.list.some((e) => !e.checked && e.state === 'wait') && !j.list.some((e) => e.state === 'send');
+  const checking = j.running && (j.list.some((e) => !e.checked && e.state === 'wait') || j.preps.some((p) => p.state === 'prep')) && !j.list.some((e) => e.state === 'send');
   const title = j.running ? (checking ? t('up_checking') : t('up_running')) : j.quota ? t('up_quota') : j.ctrl.signal.aborted ? t('up_stopped') : t('up_done');
   const all = [...j.list].sort((a, b) => ORDER[ROW[a.state]] - ORDER[ROW[b.state]]);
   const sum = t('up_count', { done: n.done + n.skip, n: n.n }) + (n.skip ? ' · ' + t('up_skip', { n: n.skip }) : '') + (n.fail ? ' · ' + t('up_fail', { n: n.fail }) : '') + (n.stop ? ' · ' + t('up_stop_n', { n: n.stop }) : '');
@@ -451,13 +514,14 @@ function paint() {
     // how long it has been going, and how long it still needs at the speed so far
     time: j.running && j.at ? timing(j, n) : null,
     actions: j.running ? [{ key: 'stop', label: t('stop'), run: () => j.ctrl.abort() }] : [{ key: 'close', icon: 'x', label: t('close'), run: () => { job = null; paint(); } }],
-    bar: { value: Math.round(n.size ? Math.min(100, (n.sent / n.size) * 100) : 100), max: 100, variant: n.fail || j.quota ? 'warning' : j.running ? 'primary' : 'success' },
+    bar: n.n ? { value: Math.round(n.size ? Math.min(100, (n.sent / n.size) * 100) : 100), max: 100, variant: n.fail || j.quota ? 'warning' : j.running ? 'primary' : 'success' } : null,
     above: [
-      { key: 'sum', sig: sum, render: () => h('small.usum', sum) },
+      n.n ? { key: 'sum', sig: sum, render: () => h('small.usum', sum) } : null,
       // the hosting asked for a pause (too many requests): when it goes on
       wait > 0 ? { key: 'wait', sig: String(wait), render: () => h('small.uwait', icon('clock'), ' ', t('up_wait', { s: wait })) } : null,
     ].filter(Boolean),
-    rows: all.slice(0, MAX_ROWS).map((e) => {
+    // while it runs, the steps before the photos travel (what is there, the albums: as SavDrive shows its folders), then the photos
+    rows: [...(j.running ? [...j.preps].sort((a, b) => (a.state === 'prep' ? 0 : 1) - (b.state === 'prep' ? 0 : 1)).map((p) => ({ key: p.key, name: p.name, state: p.state, icon: p.state === 'error' ? 'alert-circle' : p.icon, note: p.note })) : []), ...all.slice(0, MAX_ROWS).map((e) => {
       const state = ROW[e.state];
       return {
         key: keyOf(e), name: e.file.name, state, sent: e.sent, size: e.file.size,
@@ -466,7 +530,7 @@ function paint() {
         // a file can be stopped on its own (the others go on), as in SavDrive
         cancel: e.state === 'send' || e.state === 'wait' ? { label: t('stop_file'), run: () => { e.abort.abort(); e.state = 'stop'; draw(); } } : null,
       };
-    }),
+    })],
     more: all.length > MAX_ROWS ? t('up_more', { n: all.length - MAX_ROWS }) : '',
     below: [
       j.running ? { key: 'keep', sig: bytes(Math.max(0, n.size - n.sent)), render: () => h('small.muted.ukeep', t('up_keep', { size: bytes(Math.max(0, n.size - n.sent)) })) } : null,
