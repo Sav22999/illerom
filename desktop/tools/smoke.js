@@ -6,6 +6,8 @@
  *   1 the Toolbox opens  2 SavDocuments installs  3 its entry exists (Start menu, .desktop, app)  4 it opens as an app of
  *   its own, served by the installed files  5 the Toolbox sees it open  6 it works offline  7 the style changes
  *   8 when it closes the Toolbox sees it
+ * With the tab bar of SavOffice (Windows and Linux; common.js, custom tabs) the pictures of the app also come as the whole
+ * window (<step>-window.png): the bar, a page of its own, above the page of the app.
  *   node tools/smoke.js --exe <SavOffice executable> [--out <folder>]
  *   node tools/smoke.js --exe node_modules/.bin/electron --app .     (while developing)
  * Writes <out>/summary.md, <out>/results.json and the pictures; exit code 1 when a step fails.
@@ -64,7 +66,8 @@ async function page(port, match, ms) {
       if (r.result?.exceptionDetails) throw new Error(r.result.exceptionDetails.exception?.description || 'error in the page');
       return r.result?.result?.value;
     },
-    async shot(name) { const r = await send('Page.captureScreenshot', { format: 'png' }); if (r.result?.data) fs.writeFileSync(path.join(OUT, name), Buffer.from(r.result.data, 'base64')); },
+    async png() { const r = await send('Page.captureScreenshot', { format: 'png' }); return r.result?.data || null; },
+    async shot(name) { const d = await this.png(); if (d) fs.writeFileSync(path.join(OUT, name), Buffer.from(d, 'base64')); },
     close() { try { ws.close(); } catch { /* gone */ } },
   };
 }
@@ -73,6 +76,35 @@ async function until(fn, ms, what) {
   let last;
   while (Date.now() < end) { try { last = await fn(); if (last) return last; } catch (e) { last = e.message; } await sleep(1000); }
   throw new Error(`${what}: not within ${ms / 1000}s (${JSON.stringify(last)})`);
+}
+
+/**
+ * The whole window of the app, with the tab bar of SavOffice when it has one: the bar is a page of its own (tabs/index.html),
+ * as big as the window, with the page of the app under its top; the two pictures are put together in the page of the Toolbox
+ * (a canvas: Node has nothing to draw with). Returns the tabs of the bar, or null without a bar (the tabs of macOS, tabs off).
+ */
+async function windowShot(port, ap, tb, name) {
+  let bar;
+  try { bar = await page(port, 'tabs/index.html', 2000); } catch { return null; }
+  try {
+    const info = await bar.eval("({ h: document.body.getBoundingClientRect().height, dpr: devicePixelRatio, tabs: [...document.querySelectorAll('.tab')].map((t) => ({ title: t.title, active: t.getAttribute('aria-selected') === 'true' })) })");
+    const top = await bar.png(), app = await ap.png();
+    const both = await tb.eval(`(async () => {
+      const img = (b) => createImageBitmap(new Blob([Uint8Array.from(atob(b), (c) => c.charCodeAt(0))], { type: 'image/png' }));
+      const bar = await img(${JSON.stringify(top)}), app = await img(${JSON.stringify(app)});
+      const h = Math.round(${info.h} * ${info.dpr});
+      const c = new OffscreenCanvas(Math.max(bar.width, app.width), h + app.height);
+      const g = c.getContext('2d');
+      g.drawImage(bar, 0, 0, bar.width, h, 0, 0, bar.width, h);
+      g.drawImage(app, 0, h);
+      const bytes = new Uint8Array(await (await c.convertToBlob({ type: 'image/png' })).arrayBuffer());
+      let s = '';
+      for (let i = 0; i < bytes.length; i += 0x8000) s += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
+      return btoa(s);
+    })()`);
+    fs.writeFileSync(path.join(OUT, name), Buffer.from(both, 'base64'));
+    return info.tabs;
+  } finally { bar.close(); }
 }
 
 const steps = [];
@@ -132,6 +164,8 @@ function entryOf(slug) {
       const info = await until(() => ap.eval(`(async () => { if (document.readyState !== 'complete') return null; const r = await fetch('assets/app.js'); return { title: document.title, installed: r.headers.get('x-savoffice-installed'), desktop: !!window.SavOfficeDesktop, launchQueue: typeof window.launchQueue?.setConsumer } })()`), 60000, 'page');
       await sleep(2500);
       await ap.shot('4-app.png');
+      const tabs = await windowShot(port, ap, tb, '4-app-window.png');
+      if (tabs) info.tabs = tabs; // the tab bar of SavOffice, with the page of the app in it
       if (info.installed !== '1') throw new Error('not served by the installed files');
       // the footer of the site is hidden in the installed apps (common.js)
       info.footer = await ap.eval("[...document.querySelectorAll('footer.credit, footer.ffoot')].map((f) => getComputedStyle(f).display).join(',') || 'absent'");
@@ -158,7 +192,8 @@ function entryOf(slug) {
         await sleep(800);
         await ap.shot('7-glass.png');
         await tb.shot('7-toolbox-glass.png');
-        return { classes: cls };
+        const tabs = await windowShot(port, ap, tb, '7-glass-window.png');
+        return { classes: cls, ...(tabs ? { tabs: tabs.length } : {}) };
       });
       await step('8 · it closes and the Toolbox sees it', async () => {
         await ap.eval('setTimeout(() => window.close(), 100); 1').catch(() => {});

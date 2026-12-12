@@ -193,5 +193,7 @@ macOS does not question them.
   8. it closes and the Toolbox sees it.
 
   It writes `summary.md`, `results.json` and a picture of every step.
+  With the tab bar of SavOffice (Windows and Linux) the pictures of steps 4 and 7 also come as the whole window
+  (`4-app-window.png`, `7-glass-window.png`): the bar is a page of its own, so the test puts the two pictures together.
   `SAVOFFICE_CI=1` (with a test `HOME`) also gives each app a DevTools port (9400 + its place in the catalog) and the
   switches that containers need.
