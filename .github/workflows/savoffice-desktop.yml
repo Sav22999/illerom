@@ -41,7 +41,7 @@ jobs:
         with: { node-version: 22, cache: npm, cache-dependency-path: desktop/package-lock.json }
       - run: npm ci
       - run: node tools/dist.js
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: mac
           path: |
@@ -59,9 +59,9 @@ jobs:
       - run: node tools/prepare.js
       - run: npx electron tools/brand.js
       - run: npx electron-builder --config electron-builder.config.js --win nsis --x64 --publish never
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with: { name: windows, path: desktop/dist/SavOffice-Setup-x64.exe, if-no-files-found: error }
-      - uses: actions/upload-artifact@v4  # the icons drawn (checked by brand.js), to look at them
+      - uses: actions/upload-artifact@v7  # the icons drawn (checked by brand.js), to look at them
         with: { name: icons-windows, path: "desktop/build/icon.ico\ndesktop/build/apps/*.ico\ndesktop/build/apps/*.png" }
 
   build-linux:
@@ -75,9 +75,9 @@ jobs:
       - run: node tools/prepare.js
       - run: xvfb-run -a -s "-screen 0 1600x1200x24" npx electron --no-sandbox --disable-gpu tools/brand.js
       - run: npx electron-builder --config electron-builder.config.js --linux deb rpm --x64 --publish never
-      - uses: actions/upload-artifact@v4  # the icons drawn (checked by brand.js), to look at them
+      - uses: actions/upload-artifact@v7  # the icons drawn (checked by brand.js), to look at them
         with: { name: icons-linux, path: "desktop/build/icon.png\ndesktop/build/icons/*.png\ndesktop/build/apps/*.png" }
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: linux
           path: |
@@ -103,7 +103,7 @@ jobs:
           hdiutil detach /Volumes/SavOffice
           codesign --verify --deep /Applications/SavOffice.app && echo signed
       - run: node tools/smoke.js --exe /Applications/SavOffice.app/Contents/MacOS/SavOffice --out "$GITHUB_WORKSPACE/smoke"
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         if: always()
         with: { name: smoke-mac, path: smoke }
 
@@ -131,7 +131,7 @@ jobs:
           Get-ChildItem "$env:APPDATA\Microsoft\Windows\Start Menu\Programs", "$env:USERPROFILE\Desktop" -Filter 'SavOffice*' -Recurse -ErrorAction SilentlyContinue | ForEach-Object { Write-Host "shortcut: $($_.FullName)" }
       - run: node tools/smoke.js --exe "$env:SAVOFFICE_EXE" --out "$env:GITHUB_WORKSPACE\smoke"
         shell: pwsh
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         if: always()
         with: { name: smoke-windows, path: smoke }
 
@@ -177,7 +177,7 @@ jobs:
           SAVOFFICE_USERDATA=/tmp/so-debug SAVOFFICE_CI=1 ELECTRON_ENABLE_LOGGING=1 timeout 20 strace -f -o /tmp/strace.txt /opt/SavOffice/savoffice --no-sandbox --enable-logging=stderr --v=1; echo "exit: $?"
           grep -E 'execve|exit_group|ENOENT|EACCES|EPERM|SIGSEGV|killed' /tmp/strace.txt | grep -v 'ENOENT (No such file or directory)$' | tail -40 || true
           echo ---; grep -E 'execve' /tmp/strace.txt | head -20; echo ---; tail -40 /tmp/strace.txt
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         if: always()
         with: { name: 'smoke-${{ matrix.distro }}', path: smoke }
 
