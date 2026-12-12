@@ -20,6 +20,7 @@ const L = IT ? '?lang=it' : '';
 
 const S = {
   title: ['Help', 'Guida'],
+  loading: ['Loading…', 'Caricamento…'],
   lede: ['The articles of the guide of SavOffice: change them, write new ones, add the pictures they ask for and read what readers suggest.', 'Gli articoli della guida di SavOffice: modificali, scrivine di nuovi, aggiungi le immagini che chiedono e leggi i suggerimenti dei lettori.'],
   tab_articles: ['Articles', 'Articoli'],
   tab_feedback: ['Comments', 'Commenti'],
@@ -344,10 +345,42 @@ async function loadList(force = false) {
   return j;
 }
 
+// ---------------------------------------------------------------- while a page loads
+
+/**
+ * The shape of a page while it loads, in skeletons of SavComponents (the cards and grids of the page itself, admin.css
+ * .skel): the articles, the editor, what readers wrote or the pictures. The head of the sections is the real one.
+ */
+function skeleton(view) {
+  const sk = (w, cls = '', rect = false) => h('sav-skeleton' + cls, { shape: rect ? 'rect' : null, style: w ? `width:${w}` : null });
+  const field = (w = '35%') => h('div.skfield', sk(w), sk(null, '.skbox', true));
+  const lines = (ws) => ws.map((w) => sk(w));
+  const card = (head, ...body) => h('section.set.skcard', h('header', sk(head, '.skh3')), ...body);
+  const rows = (n) => h('div.skrows', Array.from({ length: n }, (_, i) => h('div.skrow', h('div', sk(`${46 + (i * 13) % 30}%`), sk(`${24 + (i * 7) % 16}%`, '.sksm')), sk('5.5rem', '.skpill', true))));
+  let body;
+  if (view === 'editor') {
+    body = [h('div.skedhead', sk('8rem', '.sksm'), sk('55%', '.skbig'), sk('35%')),
+      h('div.hedgrid', h('div.hedmain', h('div.set.hfields', h('div.hrow3', field(), field(), field()), field('25%'), field('30%')), sk(null, '.sktext', true)),
+        h('aside.hedside', card('40%', ...lines(['80%', '65%', '72%'])), card('50%', ...lines(['70%', '85%']))))];
+  } else if (view === 'feedback') {
+    body = [h('div.hfilters', sk(null, '.skseg', true), field()),
+      h('div.skrows.skgap', [1, 2, 3].map((i) => h('section.set.skcard', h('header', sk(`${30 + i * 6}%`, '.skh3'), sk('6rem', '.sksm')), ...lines(['92%', `${50 + i * 10}%`]))))];
+  } else if (view === 'images') {
+    body = [card('30%', rows(3)), h('section.set.skcard', h('header', sk('25%', '.skh3'), sk('9rem', '.skbtn', true)),
+      h('div.hhave', [1, 2, 3, 4].map(() => h('div.skimg', sk(null, '.skpic', true), sk('70%'), sk('45%', '.sksm')))))];
+  } else {
+    body = [h('div.stats', [55, 30, 45, 25].map((w) => h('sav-card.skstat', sk('45%'), sk(`${w}%`, '.skbig')))),
+      h('div.hfilters', field('20%'), field(), field()),
+      h('div.skrows.skgap', card('28%', rows(4)), card('22%', rows(3)))];
+  }
+  const skel = h('div.skel', { role: 'status', 'aria-busy': 'true', 'aria-label': t('loading') }, body);
+  return view === 'editor' ? [skel] : [nav(view), skel]; // the editor has a head of its own
+}
+
 // ---------------------------------------------------------------- every article
 
 async function list() {
-  app.replaceChildren(h('sav-spinner'));
+  app.replaceChildren(...skeleton('articles'));
   let j;
   try { j = await loadList(true); } catch (e) { return fatal(e); }
 
@@ -430,7 +463,7 @@ async function list() {
 // ---------------------------------------------------------------- the editor
 
 async function editor(key) {
-  app.replaceChildren(h('sav-spinner'));
+  app.replaceChildren(...skeleton('editor'));
   try { await loadList(); } catch (e) { return fatal(e); }
   let data = { article: null, file: null, history: [], stars: { 1: 0, 2: 0, 3: 0, 4: 0, 5: 0 }, other: null };
   if (!key.isNew) {
@@ -725,7 +758,7 @@ async function pickImage(curApp, ins) {
 // ---------------------------------------------------------------- what readers wrote
 
 async function feedback(filter, fApp, fSlug) {
-  app.replaceChildren(h('sav-spinner'));
+  app.replaceChildren(...skeleton('feedback'));
   let rows;
   try {
     await loadList();
@@ -759,7 +792,7 @@ async function feedback(filter, fApp, fSlug) {
 // ---------------------------------------------------------------- the pictures
 
 async function images() {
-  app.replaceChildren(h('sav-spinner'));
+  app.replaceChildren(...skeleton('images'));
   let j;
   try { await loadList(); j = await api('admin.images'); } catch (e) { return fatal(e); }
   state.missingImages = j.missing.length;

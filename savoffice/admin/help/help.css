@@ -183,3 +183,27 @@ sav-dialog.hpickdlg { --width: min(46rem, 96vw); }
   .hmiss li { flex-direction: column; align-items: stretch; }
   .hupnew { grid-template-columns: minmax(0, 1fr); }
 }
+
+/* the skeletons while a page loads (help.js skeleton(), index.php): the grids of the page, admin.css .skel for the rest */
+.skel .skfield { display: grid; gap: .45rem; }
+.skel .skbox { height: 2.6rem; }
+.skel .skh3 { height: 1.15em; }
+.skel .sksm { height: .8em; }
+.skel .skpill { height: 1.6rem; }
+.skel .skseg { height: 2.6rem; }
+.skel .sktext { height: 18rem; }
+.skel .skrows { display: grid; }
+.skel .skrows.skgap { gap: .8rem; }
+.skel .skrow { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 1rem; padding: .65rem 0; }
+.skel .skrow > div { display: grid; gap: .4rem; }
+.skel .skrow + .skrow { border-top: 1px dashed var(--sav-color-border); }
+.skel .skcard { display: grid; gap: .6rem; }
+.skel .skcard header { display: flex; align-items: center; justify-content: space-between; gap: .8rem; }
+.skel .skedhead { display: grid; gap: .5rem; margin-bottom: .8rem; }
+.skel .skimg { display: grid; gap: .45rem; padding: .6rem; }
+.skel .skpic { height: auto; aspect-ratio: 16 / 10; }
+.skel .hedside { position: static; }
+.skel .skhead { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: end; gap: 1rem; }
+.skel .skhead > div { display: grid; gap: .6rem; }
+.skel .skhead .skbig { height: 2.2rem; }
+@media (max-width: 560px) { .skel .skhead { grid-template-columns: minmax(0, 1fr); } .skel .skhead .skbtn { width: 100%; } }

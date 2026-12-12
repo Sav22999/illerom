@@ -52,7 +52,15 @@ $v = fn(string $path): string => $path . '?v=' . @filemtime($root . $path);
 </sav-header>
 <main id="main" class="awrap hadm" data-api="/savoffice/help/api/">
     <script type="application/json" id="help-registry"><?php require_once $root . '/savoffice/help/lib.php'; echo json_encode(help_registry(), JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_HEX_TAG); ?></script>
-    <div id="app" aria-live="polite"><sav-spinner></sav-spinner></div>
+    <div id="app" aria-live="polite">
+        <?php // while the guide loads: the shape of the list of the articles, in skeletons of SavComponents (help.js draws over it) ?>
+        <div class="skel" role="status" aria-busy="true" aria-label="<?= $it ? 'Caricamento…' : 'Loading…' ?>">
+            <div class="skhead"><div><sav-skeleton class="skbig" style="width:8rem"></sav-skeleton><sav-skeleton style="width:80%"></sav-skeleton></div><sav-skeleton class="skbtn" shape="rect"></sav-skeleton></div>
+            <div class="stats"><?php foreach ([55, 30, 45, 25] as $w): ?><sav-card class="skstat"><sav-skeleton style="width:45%"></sav-skeleton><sav-skeleton class="skbig" style="width:<?= $w ?>%"></sav-skeleton></sav-card><?php endforeach ?></div>
+            <div class="hfilters"><?php foreach (['20%', '35%', '35%'] as $w): ?><div class="skfield"><sav-skeleton style="width:<?= $w ?>"></sav-skeleton><sav-skeleton class="skbox" shape="rect"></sav-skeleton></div><?php endforeach ?></div>
+            <div class="skrows skgap"><?php foreach ([4, 3] as $n): ?><section class="set skcard"><header><sav-skeleton class="skh3" style="width:28%"></sav-skeleton></header><div class="skrows"><?php for ($i = 0; $i < $n; $i++): ?><div class="skrow"><div><sav-skeleton style="width:<?= 46 + ($i * 13) % 30 ?>%"></sav-skeleton><sav-skeleton class="sksm" style="width:<?= 24 + ($i * 7) % 16 ?>%"></sav-skeleton></div><sav-skeleton class="skpill" shape="rect" style="width:5.5rem"></sav-skeleton></div><?php endfor ?></div></section><?php endforeach ?></div>
+        </div>
+    </div>
 </main>
 <sav-toast-stack></sav-toast-stack>
 </body>
