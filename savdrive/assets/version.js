@@ -1,7 +1,12 @@
 /** The version of SavDrive (in the footer) and what changed in each one (the page #/changelog). Newest first. */
-export const VERSION = '1.2.10';
+export const VERSION = '1.2.11';
 
 export const CHANGES = [
+  {
+    v: '1.2.11', date: '2026-12-12', items: [
+      ['My drive without files of your own says so («No files yet», with Upload files and New folder) also when the folders of the apps of SavOffice, SavPhotos or SavPdfs are there; before, the page stayed empty below them', 'Il mio drive senza file tuoi lo dice («Ancora nessun file», con Carica file e Nuova cartella) anche quando ci sono le cartelle delle app di SavOffice, SavPhotos o SavPdfs; prima sotto di loro la pagina restava vuota'],
+    ],
+  },
   {
     v: '1.2.10', date: '2026-12-12', items: [
       ['The Vault has a limit of its own inside your space: a share of it chosen by the admins (a quarter at the start), or a limit they give to you. The Vault page shows how much of it is used, and an upload that does not fit says how much is left', 'Il Vault ha un limite suo dentro il tuo spazio: una parte scelta dagli admin (un quarto all’inizio), o un limite che danno a te. La pagina del Vault mostra quanto ne è usato, e un caricamento che non ci sta dice quanto resta'],

@@ -253,6 +253,8 @@ const T = {
   clear_sel: ['Clear the selection', 'Annulla la selezione'],
   folder_empty: ['Empty folder', 'Cartella vuota'],
   folder_empty_t: ['Drag files and folders here, or upload them.', 'Trascina qui file e cartelle, oppure caricali.'],
+  drive_empty: ['No files yet', 'Ancora nessun file'],
+  drive_empty_t: ['Upload some, drop them here or create a folder.', 'Caricane qualcuno, trascinali qui o crea una cartella.'],
   no_results: ['Nothing found', 'Nessun risultato'],
   no_results_t: ['Try other words: the names of files and folders are searched, in every folder.', 'Prova altre parole: si cercano i nomi di file e cartelle, in tutte le cartelle.'],
   no_starred: ['Nothing starred', 'Nessun elemento speciale'],

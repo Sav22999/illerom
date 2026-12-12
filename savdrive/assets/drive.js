@@ -662,8 +662,8 @@ export async function home(root, a, b, c) {
         typeof data.office === 'string' ? btn(t('open_app', { app: NAMES[data.office] || data.office }), { icon: 'external-link', size: 'sm', appearance: 'outline', onclick: () => window.open(appUrl(data.office), '_blank', 'noopener') }) : null,
         typeof data.office === 'string' ? null : infoBtn(), iconBtn(HISTORY_ICON, undoText('history'), () => historyDialog()), dropSort(), segmented(t('view'), view(), [['grid', 'grid', t('v_grid')], ['list', 'list', t('v_list')]], (v) => { setPrefs({ view: v }).catch(() => {}); draw(); }));
     }
-    if (!items.length && !apps.length && !hits.length) {
-      const e = data.q ? empty('search', t('no_results'), t('no_results_t'))
+    // what to say when there is nothing of the person's own here (also under the folders of the apps in My drive)
+    const emptyState = () => (data.q ? empty('search', t('no_results'), t('no_results_t'))
         : typeof data.office === 'string' ? empty('folder', t('folder_empty'), '')
         : where === 'trash' ? empty('trash-2', t('trash_empty'), t('trash_empty_t'))
           : where === 'starred' ? empty('star', t('no_starred'), t('no_starred_t'))
@@ -671,20 +671,23 @@ export async function home(root, a, b, c) {
               : where === 'withme' ? empty('users', t('no_withme'), t('no_withme_t'))
                 : !writable() ? empty('folder', t('folder_empty'), '')
               : where === 'recent' ? empty('clock', t('no_recent'), t('no_recent_t'))
-                : empty('upload', t('folder_empty'), t('folder_empty_t'), h('div.prow.wrap.cen', primary(t('upload_files'), { icon: 'upload', onclick: () => pick().then((fs) => uploadAll(fs.map((file) => ({ file, path: '' })), here())) }), btn(t('new_folder'), { icon: 'folder-plus', onclick: () => newFolder() })));
-      put(body, where === 'trash' ? null : officeRow(), h('div.dempty', e));
+                : empty('upload', t(data.path?.length ? 'folder_empty' : 'drive_empty'), t(data.path?.length ? 'folder_empty_t' : 'drive_empty_t'), h('div.prow.wrap.cen', primary(t('upload_files'), { icon: 'upload', onclick: () => pick().then((fs) => uploadAll(fs.map((file) => ({ file, path: '' })), here())) }), btn(t('new_folder'), { icon: 'folder-plus', onclick: () => newFolder() }))));
+    if (!items.length && !apps.length && !hits.length) {
+      put(body, where === 'trash' ? null : officeRow(), h('div.dempty', emptyState()));
       return;
     }
+    // only the folders of the apps (SavPhotos, SavPdfs, the documents of SavOffice): the empty state below them all the same
+    const none = !folders.length && !files.length ? h('div.dempty', emptyState()) : null;
     const note = where === 'trash' ? h('sav-alert.tnote', { variant: 'neutral' }, t('trash_note')) : null;
     if (view() === 'list') {
       const rest = [...items.filter((x) => !x.special), ...hits];
       put(body, note, !VIEWS[where] && !office && !data.q && !data.path?.length ? officeRow() : null, apps.length ? appsFold(h('div.dlist', { role: 'list' }, apps.map(row))) : null,
-        rest.length ? h('div.dlist', { role: 'list' }, h('div.lhead', h('span'), h('span', t('name')), h('span.lc-m', t(where === 'trash' ? 'trashed' : where === 'recent' ? 'r_last' : 'modified')), h('span.lc-s', t('size')), h('span')), rest.map(row)) : null);
+        rest.length ? h('div.dlist', { role: 'list' }, h('div.lhead', h('span'), h('span', t('name')), h('span.lc-m', t(where === 'trash' ? 'trashed' : where === 'recent' ? 'r_last' : 'modified')), h('span.lc-s', t('size')), h('span')), rest.map(row)) : none);
     } else {
       put(body, note, !VIEWS[where] && !office && !data.q && !data.path?.length ? officeRow() : null,
         apps.length ? appsFold(h('div.dgrid.fgrid', { role: 'list' }, apps.map(card))) : null,
         folders.length ? [h('h2.dsec', t('folders')), h('div.dgrid.fgrid', { role: 'list' }, folders.map(card))] : null,
-        files.length ? [h('h2.dsec', t('files')), h('div.dgrid', { role: 'list' }, files.map(card))] : null);
+        files.length ? [h('h2.dsec', t('files')), h('div.dgrid', { role: 'list' }, files.map(card))] : null, none);
     }
   }
 
