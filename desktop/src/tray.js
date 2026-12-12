@@ -9,6 +9,8 @@
  * The mark in colour, as the rules of the logo want (illerom.eu/savoffice/logos/), or in one colour if chosen in the settings
  * (trayLook: automatic, black or white); the ring over it is an exception chosen on purpose. The pictures are drawn by
  * tools/tray.js into tray/. What the panel shows is chosen in the settings too (traySearch, trayApps, trayCloud, …).
+ * SavOffice stays in the Dock (macOS) or the taskbar (Windows, Linux) unless "trayNoDock" is on (dock()). On macOS the
+ * panel floats over full-screen apps as a panel, without the dock.hide() Electron would otherwise do for visibleOnFullScreen.
  */
 const path = require('path');
 const { app, BrowserWindow, Menu, Tray, ipcMain, nativeImage, nativeTheme, screen } = require('electron');
@@ -117,7 +119,8 @@ function makePanel() {
     ...(MAC ? { type: 'panel', vibrancy: 'popover', visualEffectState: 'active', backgroundColor: '#00000000', roundedCorners: true } : {}),
     webPreferences: { preload: path.join(__dirname, 'tray-preload.js'), contextIsolation: true, sandbox: true },
   });
-  if (MAC) panel.setVisibleOnAllWorkspaces(true, { visibleOnFullScreen: true });
+  // skipTransformProcessType: otherwise Electron hides the Dock icon for visibleOnFullScreen; dock() decides about it
+  if (MAC) panel.setVisibleOnAllWorkspaces(true, { visibleOnFullScreen: true, skipTransformProcessType: true });
   panel.on('blur', () => { if (!panel.webContents.isDevToolsOpened()) { panel.hide(); hiddenAt = Date.now(); } });
   panel.on('closed', () => { panel = null; });
   panel.webContents.on('will-navigate', (e) => e.preventDefault());
@@ -152,16 +155,34 @@ function destroy() {
   tray?.destroy(); tray = null;
 }
 
+/** SavOffice out of the Dock or the taskbar: only while the icon is there to open it again, and if "trayNoDock" asks so. */
+const noDock = () => !!tray && !!settings.get('trayNoDock');
+/** macOS: the Dock (and ⌘Tab). Windows and Linux: the button of the window of SavOffice in the taskbar (the apps of
+ * their own keep theirs; on Linux it works where the desktop honours it, as X11 does). */
+function dock() {
+  const hide = noDock();
+  if (MAC) {
+    if (!app.dock) return;
+    if (hide && app.dock.isVisible()) app.dock.hide();
+    else if (!hide && !app.dock.isVisible()) app.dock.show().catch(() => {});
+    return;
+  }
+  const win = deps.launcher?.();
+  if (win && !win.isDestroyed()) win.setSkipTaskbar(hide);
+}
+
 /** The icon there or not, as the setting says (again at every change of the settings). */
 function apply() {
   const want = settings.get('tray') !== false;
   if (want && !tray) create();
   else if (!want && tray) destroy();
   else refresh(true);
+  dock();
 }
 
 /**
- * d: { apps(all?) → [{ slug, name, short }] (the installed ones in their order; all: the catalog), open(slug), show() }.
+ * d: { apps(all?) → [{ slug, name, short }] (the installed ones in their order; all: the catalog), open(slug), show(),
+ *      launcher() → the window of SavOffice, if open (Windows, Linux: out of the taskbar with "trayNoDock") }.
  */
 function init(d) {
   deps = d;
@@ -180,4 +201,4 @@ function init(d) {
   apply();
 }
 
-module.exports = { init, apply, toggle, refresh: () => refresh(true), get panel() { return panel; }, get tray() { return tray; } };
+module.exports = { init, apply, toggle, noDock, refresh: () => refresh(true), get panel() { return panel; }, get tray() { return tray; } };

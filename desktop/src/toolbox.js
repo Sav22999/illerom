@@ -301,6 +301,8 @@ function showLauncher(view) {
     // macOS: the traffic lights over the header of the page; Windows and Linux: their own frame, the menu hidden (Alt)
     ...(MAC ? { titleBarStyle: 'hiddenInset', trafficLightPosition: { x: 18, y: 20 } } : { autoHideMenuBar: true, icon: iconFor('savoffice') }),
     backgroundColor: nativeTheme.shouldUseDarkColors ? '#14171c' : '#f6f4f9',
+    // Windows and Linux: out of the taskbar while the icon in the tray is there and the settings ask so (tray.js)
+    skipTaskbar: !MAC && trayIcon.noDock(),
     webPreferences: { preload: path.join(__dirname, 'preload.js'), contextIsolation: true, sandbox: true },
   });
   launcher.once('ready-to-show', () => launcher.show());
@@ -507,6 +509,7 @@ else {
       apps: (all) => (all ? catalog : ordered(catalog.filter((a) => store.installed(a.slug)))).map((a) => ({ slug: a.slug, name: a.name, short: a.name.replace(/^Sav/, '') })),
       open: (slug) => { if (SLUGS.has(slug) && store.installed(slug)) open(slug); else showLauncher(); },
       show: (v) => showLauncher(v),
+      launcher: () => launcher,
       // for the panel: the space of SavDrive (asked again when the panel opens) and the installed apps with an update ready
       cloud: () => (account?.email ? cloud : null),
       askCloud: () => { if (account?.email && online) refreshCloud(); },

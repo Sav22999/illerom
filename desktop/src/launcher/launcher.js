@@ -34,6 +34,7 @@ const WORDS = {
     tray: 'Icona nella barra dei menu', tray_w: 'Icona nell’area di notifica', tray_t: 'Apre le app con un clic e mostra quando SavDrive o SavPhotos stanno caricando file.',
     s_tray: 'Barra dei menu', s_tray_w: 'Area di notifica', s_tray_p: 'L’icona di SavOffice in alto e il pannello che si apre con un clic.',
     tlook: 'Colore dell’icona', tlook_t: 'A colori come il logo, oppure in un solo colore: automatico segue la barra chiara o scura.', tl_color: 'A colori', tl_auto: 'Un colore, automatico', tl_black: 'Nero', tl_white: 'Bianco',
+    nodock: 'Nascondi dal Dock', nodock_t: 'Con l’icona nella barra dei menu, SavOffice non compare nel Dock né in ⌘Tab: lo apri dall’icona in alto.',
     tp_search: 'Ricerca', tp_search_t: 'Il campo per cercare un’app, sopra le app.', tp_apps: 'Le app', tp_apps_t: 'Le app installate, nell’ordine che hai scelto.',
     tp_cloud: 'Spazio di SavDrive, sempre', tp_cloud_t: 'Quanto spazio usi in SavDrive. Spento, compare solo quando sta per finire.',
     tp_uploads: 'Caricamenti in corso', tp_uploads_t: 'I file che SavDrive e SavPhotos stanno caricando, con l’avanzamento.', tp_updates: 'Aggiornamenti pronti', tp_updates_t: 'Quante app hanno un aggiornamento: un clic apre Aggiornamenti.',
@@ -100,6 +101,7 @@ const WORDS = {
     tray: 'Icon in the menu bar', tray_w: 'Icon in the system tray', tray_t: 'Opens the apps with a click and shows when SavDrive or SavPhotos are uploading files.',
     s_tray: 'Menu bar', s_tray_w: 'System tray', s_tray_p: 'The SavOffice icon at the top and the panel that opens with a click.',
     tlook: 'Icon colour', tlook_t: 'In colour like the logo, or in one colour: automatic follows a light or dark bar.', tl_color: 'Colour', tl_auto: 'One colour, automatic', tl_black: 'Black', tl_white: 'White',
+    nodock: 'Hide from the Dock', nodock_t: 'With the icon in the menu bar, SavOffice is not in the Dock or in ⌘Tab: open it from the icon at the top.',
     tp_search: 'Search', tp_search_t: 'The field to find an app, above the apps.', tp_apps: 'The apps', tp_apps_t: 'The installed apps, in the order you chose.',
     tp_cloud: 'SavDrive space, always', tp_cloud_t: 'How much space you use in SavDrive. Off, it shows only when it is running out.',
     tp_uploads: 'Uploads in progress', tp_uploads_t: 'The files SavDrive and SavPhotos are uploading, with their progress.', tp_updates: 'Updates ready', tp_updates_t: 'How many apps have an update: a click opens Updates.',
@@ -149,14 +151,18 @@ const L = () => (S?.lang === 'it' ? 'it' : 'en');
 const OS = api.platform || 'darwin';
 const OS_WORDS = {
   win32: {
-    it: { separate_t: 'Ognuna con la sua icona nella barra delle applicazioni e nel menu Start › SavOffice.', show_finder: 'Apri la cartella', su_get_manual: 'Scarica il pacchetto' },
-    en: { separate_t: 'Each with its own icon in the taskbar and in Start › SavOffice.', show_finder: 'Open the folder', su_get_manual: 'Download the package' },
+    it: { separate_t: 'Ognuna con la sua icona nella barra delle applicazioni e nel menu Start › SavOffice.', show_finder: 'Apri la cartella', su_get_manual: 'Scarica il pacchetto',
+      nodock: 'Nascondi dalla barra delle applicazioni', nodock_t: 'Con l’icona nell’area di notifica, la finestra di SavOffice non compare nella barra delle applicazioni: la apri dall’icona.' },
+    en: { separate_t: 'Each with its own icon in the taskbar and in Start › SavOffice.', show_finder: 'Open the folder', su_get_manual: 'Download the package',
+      nodock: 'Hide from the taskbar', nodock_t: 'With the icon in the system tray, the SavOffice window is not in the taskbar: open it from the icon.' },
   },
   linux: {
     it: { separate_t: 'Ognuna con la sua icona nel dock e tra le applicazioni, e apre i suoi file («Apri con»).', show_finder: 'Apri la cartella', su_get_manual: 'Scarica il pacchetto',
-      su_avail_t: 'Scarica il pacchetto e installalo come al solito: SavOffice e le app restano come sono.' },
+      su_avail_t: 'Scarica il pacchetto e installalo come al solito: SavOffice e le app restano come sono.',
+      nodock: 'Nascondi dalla barra delle applicazioni', nodock_t: 'Con l’icona nell’area di notifica, la finestra di SavOffice non compare nella barra delle applicazioni o nel dock: la apri dall’icona.' },
     en: { separate_t: 'Each with its own icon in the dock and among the applications, and it opens its files (“Open With”).', show_finder: 'Open the folder', su_get_manual: 'Download the package',
-      su_avail_t: 'Download the package and install it as usual: SavOffice and the apps stay as they are.' },
+      su_avail_t: 'Download the package and install it as usual: SavOffice and the apps stay as they are.',
+      nodock: 'Hide from the taskbar', nodock_t: 'With the icon in the system tray, the SavOffice window is not in the taskbar or the dock: open it from the icon.' },
   },
 };
 const forOS = (text) => (OS === 'darwin' ? text : String(text).replace(/questo Mac/g, 'questo computer').replace(/sul Mac/g, 'sul computer').replace(/Sul Mac/g, 'Sul computer')
@@ -666,6 +672,7 @@ function settingsView() {
     section(t(api.platform === 'darwin' ? 's_tray' : 's_tray_w'), t('s_tray_p'),
       row(t(api.platform === 'darwin' ? 'tray' : 'tray_w'), t('tray_t'), toggle(t('tray'), st.tray !== false, (v) => set({ tray: v }))),
       ...(st.tray !== false ? [
+        row(t('nodock'), t('nodock_t'), toggle(t('nodock'), !!st.trayNoDock, (v) => set({ trayNoDock: v }))),
         row(t('tlook'), t('tlook_t'), select(t('tlook'), ['color', 'auto', 'black', 'white'].map((v) => [v, t('tl_' + v)]), st.trayLook || 'color', (v) => set({ trayLook: v }))),
         ...[['search', 'traySearch', true], ['apps', 'trayApps', true], ['cloud', 'trayCloud', false], ['uploads', 'trayUploads', true], ['updates', 'trayUpdates', true]]
           .map(([k, key, on]) => row(t('tp_' + k), t('tp_' + k + '_t'), toggle(t('tp_' + k), on ? st[key] !== false : !!st[key], (v) => set({ [key]: v })))),

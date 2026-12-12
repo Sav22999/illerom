@@ -12,6 +12,7 @@
  *               menu bar, Windows and Linux follow the theme of the system)
  *   traySearch, trayApps, trayCloud, trayUploads, trayUpdates  what the panel of that icon shows: the search, the apps,
  *               the space of SavDrive always (off: only when it is almost full), the uploads, the updates ready
+ *   trayNoDock  while that icon is there, SavOffice leaves the Dock and ⌘Tab (macOS) or the taskbar (Windows, Linux)
  *   style       'soft' | 'tilt' | 'glass': the style of SavComponents in the Toolbox and in the installed apps (app-preload.js)
  *   windows     where the windows of each app were, to open them there again
  *   account     the name and address of who is signed in (shown also without a connection)
@@ -21,7 +22,7 @@
 const fs = require('fs');
 const path = require('path');
 
-const DEFAULTS = { autoUpdate: true, checkHours: 6, shortcuts: true, separate: true, lang: 'auto', style: 'soft', tray: true, trayLook: 'color', traySearch: true, trayApps: true, trayCloud: false, trayUploads: true, trayUpdates: true, days: [], giveNext: 0, windows: {}, account: {}, order: [], lastVersion: '', selfPending: {} };
+const DEFAULTS = { autoUpdate: true, checkHours: 6, shortcuts: true, separate: true, lang: 'auto', style: 'soft', tray: true, trayLook: 'color', traySearch: true, trayApps: true, trayCloud: false, trayUploads: true, trayUpdates: true, trayNoDock: false, days: [], giveNext: 0, windows: {}, account: {}, order: [], lastVersion: '', selfPending: {} };
 const STYLES = ['soft', 'tilt', 'glass']; // the styles of SavComponents offered (sav-style-*)
 const LOOKS = ['color', 'auto', 'black', 'white']; // the icon in the menu bar or tray
 const env = require('./env');
