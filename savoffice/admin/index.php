@@ -21,7 +21,7 @@ header('Cache-Control: no-store');
 header('X-Robots-Tag: noindex, nofollow');
 header('Referrer-Policy: same-origin');
 header('X-Content-Type-Options: nosniff');
-header("Content-Security-Policy: default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; object-src 'none'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'");
+header("Content-Security-Policy: default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: https://savcomponents.com https://www.savcomponents.com; object-src 'none'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'");
 
 $root = dirname(__DIR__, 2);
 $v = fn(string $path): string => $path . '?v=' . @filemtime($root . $path);
@@ -42,14 +42,13 @@ $v = fn(string $path): string => $path . '?v=' . @filemtime($root . $path);
     <script type="module" src="<?= $v('/savoffice/admin/admin.js') ?>"></script>
 </head>
 <body class="sav-base">
-<header class="atop">
-    <div class="awrap">
-        <a class="brand" href="/savoffice/<?= $it ? '?lang=it' : '' ?>"><img src="/savoffice/icons/favicon.svg" alt="" width="28" height="28"><span><span class="sav">Sav</span><b>Office</b></span></a>
-        <span class="crumb"><?= $it ? 'Amministrazione' : 'Admin' ?></span>
-        <span id="who" class="who"></span>
-        <nav class="alang" aria-label="<?= $it ? 'Lingua' : 'Language' ?>"><a href="?lang=it" hreflang="it"<?= $it ? ' aria-current="true"' : '' ?>>IT</a><a href="?lang=en" hreflang="en"<?= $it ? '' : ' aria-current="true"' ?>>EN</a></nav>
-    </div>
-</header>
+<sav-header class="atop" sticky label="<?= $it ? 'Amministrazione' : 'Admin' ?>">
+    <a slot="logo" class="brand" href="/savoffice/<?= $it ? '?lang=it' : '' ?>"><img src="/savoffice/icons/favicon.svg" alt="" width="28" height="28"><span class="bname"><span class="sav">Sav</span><b>Office</b></span><span class="crumb"><?= $it ? 'Amministrazione' : 'Admin' ?></span></a>
+    <a href="/savoffice/admin/<?= $it ? '?lang=it' : '' ?>" aria-current="page"><?= $it ? 'Backup' : 'Backups' ?></a>
+    <a href="/savoffice/admin/help/<?= $it ? '?lang=it' : '' ?>"><?= $it ? 'Guida' : 'Help' ?></a>
+    <nav slot="actions" class="alang" aria-label="<?= $it ? 'Lingua' : 'Language' ?>"><a href="?lang=it" hreflang="it"<?= $it ? ' aria-current="true"' : '' ?>>IT</a><a href="?lang=en" hreflang="en"<?= $it ? '' : ' aria-current="true"' ?>>EN</a></nav>
+    <span slot="actions" id="who" class="who"></span>
+</sav-header>
 <main id="main" class="awrap" data-api="/savdrive/api/backups.php" data-signin="/savdrive/">
     <h1><?= $it ? 'Backup' : 'Backups' ?></h1>
     <p class="lede"><?= $it ? 'I backup cifrati di tutti i database e di tutti i file di SavOffice: verificali e, se serve, ripristinali.' : 'The encrypted backups of every database and every file of SavOffice: check them and, when needed, restore them.' ?></p>

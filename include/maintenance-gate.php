@@ -84,7 +84,9 @@ define('ILLEROM_MAINTENANCE_GATE', true);
 
     // (after ?maintenance=…, which works on them too) they check who asks by themselves: the scripts by their key, the backups of the admin portal by its masters (a
     // restore runs with the site in maintenance)
-    if (preg_match('#^/(cron/(maintenance|backup)\.php|savdrive/api/backups\.php|savoffice/admin/(index\.php)?)$#', $path)) return;
+    if (preg_match('#^/(cron/(maintenance|backup)\.php|savdrive/api/backups\.php|savoffice/admin/((help/)?index\.php)?|savoffice/admin/help/)$#', $path)) return;
+    // the guide in the admin portal (/savoffice/admin/help/): its API answers the administrators only (help/api/index.php)
+    if (preg_match('#^/savoffice/help/api/(index\.php)?$#', $path) && preg_match('/^(me|img|admin\.[a-z.]+)$/', (string)($_GET['r'] ?? ''))) return;
 
     // the language of the address (/it/…, ?lang=it), otherwise the one the browser prefers
     $lang = preg_match('#^/(it|en)/#', $path, $m) ? $m[1] : (in_array($_GET['lang'] ?? '', ['it', 'en'], true) ? $_GET['lang'] : '');

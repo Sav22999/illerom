@@ -30,6 +30,8 @@ const SUITE_COOKIE = 'savoffice_auth';
 const SUITE_APPS = ['savbooks', 'savcalendar', 'savcontacts', 'savdiagrams', 'savdocuments', 'savdrive', 'savforms', 'savmail', 'savnewsletters',
     'savnotes', 'savpdfs', 'savphotos', 'savpodcasts', 'savpresentations', 'savreads', 'savschedules', 'savsplits', 'savspreadsheets', 'savtasks', 'savwhiteboard'];
 const SUITE_TABLES = ['users', 'auth_tokens', 'email_tokens'];
+/** Other places of the site that need to know who is signed in: the guide of SavOffice (its ratings and admin area). */
+const SUITE_COOKIE_ALSO = ['savoffice/help'];
 
 /** Where the accounts are: the database and the prefix of SavSchedules. Null when SavSchedules has no credentials.php. */
 function suite_accounts(): ?array
@@ -65,11 +67,11 @@ function suite_table_parts(string $quoted): array
     return count($parts) === 2 ? [$parts[0], $parts[1]] : [null, $parts[0]];
 }
 
-/** The paths of the session cookie: every app of the suite, next to the one asking ("/savdocuments/", "/savtasks/"…). */
+/** The paths of the session cookie: every app of the suite, next to the one asking ("/savdocuments/", "/savtasks/"…), and the guide. */
 function suite_paths(string $appBase): array
 {
     $parent = rtrim(dirname(rtrim($appBase, '/')), '/');
-    return array_map(fn($a) => $parent . '/' . $a . '/', SUITE_APPS);
+    return array_map(fn($a) => $parent . '/' . $a . '/', array_merge(SUITE_APPS, SUITE_COOKIE_ALSO));
 }
 
 /** The cookie of the session on every app of the suite. */

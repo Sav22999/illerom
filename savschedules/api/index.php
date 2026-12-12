@@ -183,6 +183,20 @@ switch ($r) {
         share_session(); // SavCalendar uses the same session
         send_json(['ok' => true, 'user' => public_user(user_row($u['id'])), 'csrf' => $u['csrf_token']]);
 
+    // the guide of SavOffice (../savoffice/help/): a session opened before the guide shared it reaches the guide too, then
+    // to the guide in the admin portal of SavOffice; whoever is not signed in goes to sign in here first
+    case 'suite.help':
+        only('GET');
+        $u = current_user();
+        header('Cache-Control: no-store');
+        if ($u && $u['status'] === 'active') {
+            share_session();
+            header('Location: ' . rtrim(dirname(rtrim(app_base_path(), '/')), '/') . '/savoffice/admin/help/', true, 302);
+        } else {
+            header('Location: ' . app_base_path(), true, 302);
+        }
+        exit;
+
     // the order of the apps of SavOffice chosen by the account: the grid of every app and SavOffice for Mac read it here
     case 'suite.order':
         only('GET');

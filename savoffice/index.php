@@ -46,12 +46,26 @@ $app = (string)($_GET['app'] ?? '');
 if (!isset($apps[$app])) $app = '';
 $status = !$app && ($_GET['page'] ?? '') === 'status'; // /savoffice/status/ (status/index.php): the service status of the suite (status.php)
 $logos = !$app && !$status && ($_GET['page'] ?? '') === 'logos'; // /savoffice/logos/ (logos/index.php): the name and logos of the suite and of its apps (logos.php)
-// /savoffice/help/ (help/index.php): the guides (help.php); /savoffice/help/<topic>/ one of them, in English
+// /savoffice/help/ (help/index.php): the guide (help.php, help/lib.php); /savoffice/help/<app>/ and /savoffice/help/<app>/<slug>/ (.htaccess)
 $help = !$app && !$status && !$logos && ($_GET['page'] ?? '') === 'help';
-$helpTopics = ['savdrive-webdav' => ['SavDrive in Finder, File Explorer and Linux', 'How to open SavDrive as a drive of your computer (WebDAV): on the Mac in Finder, on Windows in File Explorer, on Linux in GNOME Files, Dolphin, Thunar, Nemo, Caja and from the terminal.']];
-$topic = $help && isset($helpTopics[$_GET['topic'] ?? '']) ? (string)$_GET['topic'] : '';
+$hApp = $hArt = $hQ = '';
+$hArticle = null;
+if ($help) {
+    require_once __DIR__ . '/help/lib.php';
+    $hApp = (string)($_GET['happ'] ?? ($_GET['in'] ?? '')); // in: the search inside one app
+    if (!isset(help_apps()[$hApp])) $hApp = '';
+    $hArt = $hApp !== '' && preg_match('/^[a-z0-9][a-z0-9-]{0,79}$/', (string)($_GET['art'] ?? '')) ? (string)$_GET['art'] : '';
+    $hQ = trim(mb_substr((string)($_GET['q'] ?? ''), 0, 120));
+    if ($hArt !== '') $hArticle = help_get($hApp, $hArt, $lang);
+    if (($hArt !== '' && !$hArticle) || (($_GET['happ'] ?? '') !== '' && $hApp === '')) {
+        http_response_code(404);
+        $hArt = '';
+    }
+}
+$helpTitle = !$help ? '' : ($hQ !== '' ? ($it ? 'Cerca: ' : 'Search: ') . $hQ : ($hArticle ? $hArticle['title'] . ($hApp === HELP_SUITE ? '' : ' · ' . help_app_name($hApp, $projects)) : ($hApp !== '' ? ($it ? 'Guida di ' : 'Guide to ') . help_app_name($hApp, $projects) : ($it ? 'Guida' : 'Help'))));
+$helpDesc = !$help ? '' : ($hArticle && $hArticle['summary'] !== '' ? $hArticle['summary'] : ($hApp !== '' ? ($it ? 'Come si usa ' . help_app_name($hApp, $projects) . ', passo per passo: interfaccia, funzioni, personalizzazione e domande.' : 'How to use ' . help_app_name($hApp, $projects) . ', step by step: interface, features, customisation and questions.') : ($it ? 'La guida di SavOffice: ogni app passo per passo, con una ricerca su tutti gli articoli.' : 'The guide to SavOffice: every app step by step, with a search across every article.')));
 $sub = $app !== '' || $status || $logos || $help; // a page inside the suite: the links of the header lead back to the page of the suite
-$pageUrl = 'https://www.illerom.eu/savoffice/' . ($app ? "$app/" : ($status ? 'status/' : ($logos ? 'logos/' : ($help ? 'help/' . ($topic ? "$topic/" : '') : ''))));
+$pageUrl = 'https://www.illerom.eu/savoffice/' . ($app ? "$app/" : ($status ? 'status/' : ($logos ? 'logos/' : ($help ? 'help/' . ($hApp ? "$hApp/" . ($hArticle ? "$hArt/" : '') : '') : ''))));
 if ($status) {
     // what /api/status/ checks for the apps of the suite (the same list as the status page of Illerom)
     require_once dirname(__DIR__) . '/include/lib.php';
@@ -74,8 +88,8 @@ $statusBar = '<span class="sb" aria-hidden="true"><span>9:41</span><svg viewBox=
     <title><?= $L('Uso del nome e dei loghi', 'Using the name and logos') ?> — SavOffice</title>
     <meta name="description" content="<?= $L("Come usare il nome e i loghi di SavOffice e delle sue $n app: versioni, colori, carattere, dimensioni, contrasto, usi corretti e sbagliati, e i file da scaricare.", "How to use the name and logos of SavOffice and its $n apps: versions, colours, typeface, size, contrast, correct and wrong uses, and the files to download.") ?>">
 <?php elseif ($help): ?>
-    <title><?= $topic ? $h($helpTopics[$topic][0]) : $L('Guide', 'Help') ?> — SavOffice</title>
-    <meta name="description" content="<?= $h($topic ? $helpTopics[$topic][1] : $L('Le guide passo per passo di SavOffice e delle sue app.', 'Step-by-step guides to SavOffice and its apps.')) ?>">
+    <title><?= $h($helpTitle) ?> — SavOffice</title>
+    <meta name="description" content="<?= $h($helpDesc) ?>">
 <?php elseif ($app): $pa = $projects[$app][$lang]; ?>
     <title><?= $h($projects[$app]['name']) ?> — SavOffice</title>
     <meta name="description" content="<?= $h($pa[0] . ' ' . $pa[1]) ?>">
@@ -85,7 +99,7 @@ $statusBar = '<span class="sb" aria-hidden="true"><span>9:41</span><svg viewBox=
 <?php endif; ?>
     <meta name="theme-color" content="#f6f5f3" media="(prefers-color-scheme: light)">
     <meta name="theme-color" content="#121214" media="(prefers-color-scheme: dark)">
-    <meta name="robots" content="index, follow, max-image-preview:large, max-snippet:-1, max-video-preview:-1">
+    <meta name="robots" content="<?= $help && $hQ !== '' ? 'noindex, follow' : 'index, follow, max-image-preview:large, max-snippet:-1, max-video-preview:-1' ?>">
     <link rel="canonical" href="<?= $pageUrl ?>?lang=<?= $lang ?>">
     <link rel="alternate" hreflang="it" href="<?= $pageUrl ?>?lang=it">
     <link rel="alternate" hreflang="en" href="<?= $pageUrl ?>?lang=en">
@@ -96,7 +110,7 @@ $statusBar = '<span class="sb" aria-hidden="true"><span>9:41</span><svg viewBox=
     <!-- the picture of a shared link: 1200 × 630, one per language (tools/og.sh): the mark, the words of the hero and the icons of the apps -->
     <meta property="og:type" content="website">
     <meta property="og:site_name" content="Illerom">
-    <meta property="og:title" content="<?= $app ? $h($projects[$app]['name']) . ' · SavOffice' : ($status ? $L('Stato dei servizi', 'Service status') . ' · SavOffice' : ($logos ? $L('Nome e loghi', 'Name and logos') . ' · SavOffice' : ($help ? ($topic ? $helpTopics[$topic][0] : $L('Guide', 'Help')) . ' · SavOffice' : 'SavOffice'))) ?>">
+    <meta property="og:title" content="<?= $app ? $h($projects[$app]['name']) . ' · SavOffice' : ($status ? $L('Stato dei servizi', 'Service status') . ' · SavOffice' : ($logos ? $L('Nome e loghi', 'Name and logos') . ' · SavOffice' : ($help ? $h($helpTitle) . ' · SavOffice' : 'SavOffice'))) ?>">
     <meta property="og:description" content="<?= $L('Un ufficio libero, aperto, tuo: ' . $n . ' app gratuite e open source che lavorano insieme.', 'A free, open office of your own: ' . $n . ' free, open-source apps that work together.') ?>">
     <meta property="og:url" content="<?= $pageUrl ?>?lang=<?= $lang ?>">
     <meta property="og:image" content="https://www.illerom.eu/savoffice/og-<?= $lang ?>.png?v=<?= @filemtime(__DIR__ . "/og-$lang.png") ?>">
@@ -121,7 +135,13 @@ $appLd = function (string $s) use ($projects, $lang, $site, $person, $files): ar
 };
 $ldOrder = array_values(array_unique(array_merge(['savdocuments', 'savspreadsheets', 'savpresentations', 'savdrive'], array_keys($apps)))); // the three main apps and SavDrive first, as on the page
 $graph = $help
-    ? [['@type' => $topic ? 'HowTo' : 'WebPage', 'url' => $pageUrl, 'name' => ($topic ? $helpTopics[$topic][0] : 'Help') . ' — SavOffice', 'inLanguage' => 'en']]
+    ? [['@type' => $hArticle ? 'TechArticle' : 'WebPage', 'url' => "$pageUrl?lang=$lang", 'name' => $helpTitle . ' — SavOffice', 'description' => $helpDesc, 'inLanguage' => $hArticle ? $hArticle['lang'] : $lang]
+        + ($hArticle && $hArticle['updated'] ? ['dateModified' => gmdate('c', strtotime($hArticle['updated'] . ' UTC'))] : []),
+        ['@type' => 'BreadcrumbList', 'itemListElement' => array_values(array_filter([
+        ['@type' => 'ListItem', 'position' => 1, 'name' => 'SavOffice', 'item' => "$site/savoffice/?lang=$lang"],
+        ['@type' => 'ListItem', 'position' => 2, 'name' => $it ? 'Guida' : 'Help', 'item' => "$site/savoffice/help/?lang=$lang"],
+        $hApp ? ['@type' => 'ListItem', 'position' => 3, 'name' => help_app_name($hApp, $projects), 'item' => "$site/savoffice/help/$hApp/?lang=$lang"] : null,
+        $hArticle ? ['@type' => 'ListItem', 'position' => 4, 'name' => $hArticle['title'], 'item' => "$site/savoffice/help/$hApp/$hArt/?lang=$lang"] : null]))]]
     : ($logos
     ? [['@type' => 'WebPage', 'url' => "$site/savoffice/logos/?lang=$lang", 'name' => ($it ? 'Uso del nome e dei loghi' : 'Using the name and logos') . ' — SavOffice', 'inLanguage' => $lang]]
     : ($status
@@ -146,8 +166,12 @@ $graph = $help
     <link rel="stylesheet" href="<?= $v('sav.css') ?>">
     <script src="<?= $v('sav.js') ?>" data-flag-base="/assets/sav/flags/1.0.0/" defer></script>
     <script src="/savoffice/page.js?v=<?= @filemtime(__DIR__ . '/page.js') ?>" defer></script>
-<?php if ($logos || $help): ?>
+<?php if ($logos): ?>
     <link rel="stylesheet" href="/savoffice/logos.css?v=<?= @filemtime(__DIR__ . '/logos.css') ?>">
+<?php endif; ?>
+<?php if ($help): ?>
+    <link rel="stylesheet" href="/savoffice/help/help.css?v=<?= @filemtime(__DIR__ . '/help/help.css') ?>">
+    <script src="/savoffice/help/help.js?v=<?= @filemtime(__DIR__ . '/help/help.js') ?>" defer></script>
 <?php endif; ?>
 <?php if ($status): ?>
     <script src="/savoffice/status.js?v=<?= @filemtime(__DIR__ . '/status.js') ?>" defer></script>
@@ -593,6 +617,7 @@ $graph = $help
             <a class="sec" href="<?= $sub ? '/savoffice/' . ($q !== '' ? '?lang=' . $lang : '') : '' ?>#apps"><?= $L('Le app', 'The apps') ?></a>
             <a class="sec" href="<?= $sub ? '/savoffice/' . ($q !== '' ? '?lang=' . $lang : '') : '' ?>#together"><?= $L('Insieme', 'Together') ?></a>
             <a class="sec" href="<?= $sub ? '/savoffice/' . ($q !== '' ? '?lang=' . $lang : '') : '' ?>#privacy">Privacy</a>
+            <a href="/savoffice/help/<?= $q !== '' ? '?lang=' . $lang : '' ?>"<?= $help ? ' aria-current="page"' : '' ?>><?= $L('Guida', 'Help') ?></a>
             <span class="lang"><a href="?lang=it" hreflang="it" <?= $it ? 'aria-current="true"' : '' ?>>IT</a><a href="?lang=en" hreflang="en" <?= $it ? '' : 'aria-current="true"' ?>>EN</a></span>
         </nav>
     </div>
@@ -937,6 +962,7 @@ $graph = $help
 <footer>
     <div class="wrap">
         <a href="https://www.illerom.eu/<?= $lang ?>/">Illerom</a>
+        <a href="/savoffice/help/<?= $q !== '' ? '?lang=' . $lang : '' ?>"<?= $help ? ' aria-current="page"' : '' ?>><?= $L('Guida', 'Help') ?></a>
         <a href="/savoffice/status/<?= $q !== '' ? '?lang=' . $lang : '' ?>"<?= $status ? ' aria-current="page"' : '' ?>><?= $L('Stato dei servizi', 'Service status') ?></a>
         <a href="/savoffice/logos/<?= $q !== '' ? '?lang=' . $lang : '' ?>"<?= $logos ? ' aria-current="page"' : '' ?>><?= $L('Loghi', 'Logos') ?></a>
         <a href="https://github.com/Sav22999/illerom"><?= $L('Codice', 'Code') ?></a>

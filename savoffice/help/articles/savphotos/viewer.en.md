@@ -1,0 +1,50 @@
+---
+title: Look at photos and videos
+summary: The full-screen viewer: move between photos, zoom, the buttons under the photo, the ⋮ menu, videos, HEIC and RAW.
+category: features
+order: 10
+keywords: viewer, preview, full screen, zoom, swipe, browse, videos, HEIC, RAW, slideshow
+---
+
+Press a photo or a video to open it large. At the top you read when it was taken.
+
+![A photo open](img:savphotos/viewer "The viewer, with the buttons under the photo")
+
+## Move from one photo to another
+
+- Press [[previous]] and [[next]] on the sides, or the [[key:Left]] and [[key:Right]] keys.
+- On a phone swipe left or right.
+- At the end, SavPhotos loads the next photos by itself.
+
+To close, press [[close]], [[key:Esc]] or the Back button of the browser or the phone.
+
+## Zoom
+
+- Double click, or double tap, on the spot to zoom in; once more to go back.
+- Ctrl + mouse wheel, or two fingers on a phone.
+- When zoomed in, drag the photo to move around. [[key:Esc]] brings it back to the normal size.
+
+## The buttons under the photo
+
+Under the photo there is the name, the size of the file and, for videos, the length. Then:
+
+[[bar:star,edit,tag,details,download,to-trash,more]]
+
+- [[star]]: the star of the [favourites](help:savphotos/favourites).
+- [[edit]]: opens the [editor](help:savphotos/edit-photo), for the photos that can be edited.
+- [[icon:tag|Names]]: shows or hides the names on the faces (it appears when there are people in the photo; see [Fix the faces in your photos](help:savphotos/fix-faces)).
+- [[details]]: the [details](help:savphotos/details) under the photo: date, camera, place, people, albums…
+- [[download]]: downloads the original file.
+- [[to-trash]]: moves it to the SavDrive trash (see [Delete and recover photos](help:savphotos/trash)).
+- [[more]]: [[icon:user-plus|Add a person]], [[icon:scan-face|Look again for people]], [[icon:album|Add to an album]], [[icon:lock|Move to Vault album…]], [[icon:hard-drive|Show in SavDrive]] and, in an album, [[icon:image|Use as cover]] and [[icon:minus-circle|Remove from the album]].
+
+The **right click** on the photo (on a phone, the long press) offers the same actions, plus [[previous]], [[next]] and [[new-tab]].
+
+## Videos, HEIC and RAW
+
+- **Videos** play in the viewer, with their own controls.
+- **HEIC** and **TIFF** photos the browser cannot show are converted on the fly in the browser itself.
+- **RAW** files are shown through the JPEG inside them; [[download]] downloads the RAW as it is.
+- If a format cannot be shown, you read **This browser cannot show this format.** with **Download the original**.
+
+The keys of the viewer are in [SavPhotos keyboard shortcuts](help:savphotos/keyboard-shortcuts).

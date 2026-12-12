@@ -1,0 +1,48 @@
+---
+title: The menus of a file and the right click
+summary: Everything you can do with a file or folder, from its ⋮ menu, the right click or a long press.
+category: interface
+order: 30
+keywords: menu, right click, context menu, long press, three dots, more, actions, options
+---
+
+Every file and folder has a [[more]] button on its card or row. The right click on it (a long press on phones) opens the same menu. The menu shows only what you can do: on something shared with you, only what your level allows.
+
+![The menu of a file](img:savdrive/file-menu "The ⋮ menu of a file")
+
+## The menu of a file or folder
+
+In this order:
+
+- **Open** a folder; [[preview]] a file; [[icon:external-link|Open in SavDocuments]] (or another app) for the files of SavOffice; [[icon:external-link|View or edit in SavPdfs]] for a PDF.
+- **Show in its folder**, in Recent, Starred and the search results.
+- [[rename]], [[icon:palette|Colour]] (folders), [[star]] or **Remove from starred**.
+- [[move]], [[copy]], [[cut]], **Paste here** (on a folder, after a copy or a cut), [[icon:copy-plus|Duplicate]] (files).
+- [[icon:user-plus|Share with people]] (or **Manage people and levels**), [[icon:link|Share with a link]] (or **Manage the link**), [[icon:send|Temporary link]], [[comments]].
+- [[download]] (a folder: **Download (ZIP)**), [[icon:info|Information]].
+- [[to-trash]], last.
+
+In the trash the menu has only [[restore]] and [[delete-forever]].
+
+## Many chosen things
+
+When more than one thing is chosen, the right click on one of them works on all of them: [[copy]], [[cut]], [[icon:copy-plus|Duplicate]], [[move]], [[star]], [[icon:send|Temporary link]], [[download]], [[to-trash]] and [[clear-selection]]. See [Choose many files at once](help:savdrive/select).
+
+## The empty part of a folder
+
+The right click on an empty spot of the page offers:
+
+- **Paste** (when something was copied or cut), [[new-folder]], [[upload]], [[upload-folder]];
+- the files of **SavOffice** (Document, Spreadsheet, Presentation…);
+- [[select-all]];
+- **View** (Cards, List) and **Sort by** (Name, Last modified, Size);
+- [[refresh]].
+
+In the trash it also offers [[empty-trash]].
+
+## Elsewhere
+
+- On a step of the path at the top: **Open**, and on your folders [[new-folder]] and the uploads.
+- On **Space** in the side menu: [[trash]] and the space in Settings.
+- On a place of the side menu: open it, pin it or move it (see [The places of the side menu](help:savdrive/places)).
+- In the preview of a file: open it in its app, [[download]], [[previous]], [[next]], [[to-trash]], [[close]].

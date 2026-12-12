@@ -1,18 +1,19 @@
 /* SavOffice admin portal (index.php, admin.js): the colours, radii and shadows of SavComponents (sav.css). */
-body { margin: 0; min-height: 100vh; }
+/* the look of SavOffice (savoffice/index.php): Inter, the typeface of its name and logos, and its violet as the primary */
+@font-face { font-family: Inter; src: url('/assets/fonts/inter-latin-wght-normal.woff2') format('woff2'); font-weight: 100 900; font-display: swap; unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+2000-206F, U+20AC, U+2122, U+2190-2199, U+2212, U+2215; }
+@font-face { font-family: Inter; src: url('/assets/fonts/inter-latin-ext-wght-normal.woff2') format('woff2'); font-weight: 100 900; font-display: swap; unicode-range: U+0100-024F, U+1E00-1EFF, U+20A0-20AB, U+20AD-20CF, U+2C60-2C7F, U+A720-A7FF; }
+:root { --sav-color-primary: #6066ef; --sav-color-on-primary: #fff; --sav-font: Inter, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+body { margin: 0; min-height: 100vh; font-family: var(--sav-font); -webkit-font-smoothing: antialiased; }
 .awrap { width: min(1100px, 100% - 2rem); margin-inline: auto; }
-.atop { position: sticky; top: 0; z-index: 10; background: color-mix(in srgb, var(--sav-color-bg) 88%, transparent); backdrop-filter: blur(10px); border-bottom: 1px solid var(--sav-color-border); }
-.atop .awrap { display: flex; align-items: center; gap: .8rem; min-height: 3.6rem; }
 .brand { display: inline-flex; align-items: center; gap: .5rem; color: inherit; text-decoration: none; font-size: 1.15rem; }
 .brand .sav { font-weight: 400; }
-.crumb { color: var(--sav-color-text-muted); padding-left: .8rem; border-left: 1px solid var(--sav-color-border); }
-.who { margin-left: auto; display: flex; align-items: center; min-width: 0; }
+.crumb { color: var(--sav-color-text); font-weight: 650; padding-left: .8rem; border-left: 1px solid var(--sav-color-border); }
+.who { display: flex; align-items: center; min-width: 0; }
 .who .wtrig { display: flex; align-items: center; gap: .5rem; max-width: 16rem; }
 .wwho { display: grid; padding: 0 .8rem .5rem; font-size: .9rem; overflow-wrap: anywhere; }
 .wwho span { color: var(--sav-color-text-muted); }
 .who .wmail { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: .85rem; }
 .alang { display: flex; gap: .2rem; }
-.atop .awrap > .alang:only-of-type { margin-left: 0; }
 @media (max-width: 560px) { .wwho { display: grid; padding: 0 .8rem .5rem; font-size: .9rem; overflow-wrap: anywhere; }
 .wwho span { color: var(--sav-color-text-muted); }
 .who .wmail { display: none; } .atop .crumb { display: none; } }
@@ -45,6 +46,9 @@ code { font: .85em/1.4 ui-monospace, SFMono-Regular, Menlo, monospace; overflow-
 .gate .gact { display: flex; flex-wrap: wrap; gap: .6rem; margin-top: .25rem; }
 
 .stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: .8rem; }
+/* every card of a row as tall as the tallest (one with a line under the value, as Space of the backups) */
+.stats sav-stat { height: 100%; }
+.stats sav-stat::part(base) { height: 100%; box-sizing: border-box; align-content: start; }
 .stats sav-stat::part(value) { font-size: clamp(1.15rem, 2.2vw, 1.45rem); line-height: 1.25; overflow-wrap: anywhere; }
 
 .going sav-progress-bar, .job sav-progress-bar { display: block; margin: .3rem 0 .2rem; }
@@ -105,14 +109,22 @@ code { font: .85em/1.4 ui-monospace, SFMono-Regular, Menlo, monospace; overflow-
 pre.line { margin: .4rem 0 0; padding: .4rem .6rem; background: var(--sav-color-surface-2); border-radius: var(--sav-radius); white-space: pre-wrap; overflow-wrap: anywhere; font-size: .8rem; }
 .mact { display: flex; flex-wrap: wrap; gap: .5rem; margin-top: .4rem; }
 .actwrap .ahelp { margin: .45rem 0 0; max-width: 70ch; }
-.chkwhat { border: 1px solid var(--sav-border, rgba(127,127,127,.25)); border-radius: var(--sav-radius, .75rem); padding: .6rem .9rem; }
-.chkwhat summary { cursor: pointer; display: flex; align-items: center; gap: .45rem; font-weight: 600; list-style: none; }
-.chkwhat summary::-webkit-details-marker { display: none; }
-.chkwhat summary::after { content: '▾'; margin-left: auto; opacity: .6; transition: transform .15s; }
-.chkwhat[open] summary::after { transform: rotate(180deg); }
-.chkwhat summary svg { width: 1rem; height: 1rem; }
-.chkwhat p, .chkwhat ol { margin: .6rem 0 0; max-width: 75ch; }
+
+/* the head drawn by header.js: the language (sav-language-choice) and the avatar of the account */
+.alangc { flex: none; max-width: 11rem; }
+/* on a phone the language is in the folded menu of the header (header.js) */
+@media (max-width: 560px) { .alangc { max-width: none; margin: .4rem 0; } }
+.who sav-dropdown { display: flex; }
+
+/* the head is sav-header (index.php, help/index.php): logo with "Admin", the sections as its links, language and account as actions */
+sav-header.atop { position: sticky; top: 0; z-index: 10; --padding: max(1rem, (100% - 1100px) / 2); }
+sav-header .brand { display: inline-flex; align-items: center; gap: .5rem; color: inherit; text-decoration: none; font-size: 1.15rem; white-space: nowrap; }
+sav-header .brand .crumb { font-size: 1rem; }
+sav-header .who { margin-left: 0; }
+@media (max-width: 560px) { sav-header .brand .bname { display: none; } sav-header .brand .crumb { display: inline; padding-left: 0; border-left: 0; } }
+.chkwhat p, .chkwhat ol { margin: 0 0 .6rem; max-width: 75ch; line-height: 1.55; }
 .chkwhat ol { padding-left: 1.3rem; display: grid; gap: .3rem; }
+.chkwhat p:last-child { margin-bottom: 0; }
 
 /* the dates of the backups: sections of sav-accordion (admin.js setDetails) */
 sav-accordion.sets { --gap: .8rem; }

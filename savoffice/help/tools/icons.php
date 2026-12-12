@@ -1,0 +1,27 @@
+<?php
+/**
+ * SavOffice help — collects the icons of every app of the suite (<app>/assets/icons.js, Lucide plus a few drawn in its
+ * style) into ../icons.json, so the guides draw exactly the icons the apps show. The first app that has a name wins:
+ * the suite uses one drawing per name. Run it after an app gets new icons:  php savoffice/help/tools/icons.php
+ */
+declare(strict_types=1);
+
+$root = dirname(__DIR__, 3);
+require $root . '/identity/suite.php';
+$out = [];
+foreach (array_merge(SUITE_APPS, ['savoffice']) as $app) {
+    $file = "$root/$app/assets/icons.js";
+    if (!is_file($file)) continue;
+    $js = (string)file_get_contents($file);
+    // "name": "<path …/>",  or  'name': '…'
+    preg_match_all('/^\s*["\']?([a-z0-9][a-z0-9-]*)["\']?\s*:\s*(["\'])(.*?)(?<!\\\\)\2\s*,?\s*$/m', $js, $m, PREG_SET_ORDER);
+    foreach ($m as [, $name, $q, $svg]) {
+        if (isset($out[$name])) continue;
+        $svg = stripcslashes($svg);
+        if (strpos($svg, '<') === false) continue;
+        $out[$name] = $svg;
+    }
+}
+ksort($out);
+file_put_contents(dirname(__DIR__) . '/icons.json', json_encode($out, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE) . "\n");
+echo count($out), " icons\n";

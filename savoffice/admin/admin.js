@@ -3,6 +3,7 @@
  * that moves one step per request, as long as this page is open (it goes on by itself after a reload).
  */
 import { duration, eta } from '/assets/savoffice/eta.js';
+import { profile } from '/savoffice/admin/header.js';
 
 const IT = document.documentElement.lang === 'it';
 const main = document.getElementById('main');
@@ -220,8 +221,8 @@ const S = {
   h_maint_on: ['Maintenance on', 'Manutenzione attivata'],
   h_maint_off: ['Maintenance off', 'Manutenzione disattivata'],
   by: ['by {w}', 'da {w}'],
-};
   by_auto: ['by itself', 'in automatico'],
+};
 const t = (k, v = {}) => String(S[k]?.[IT ? 1 : 0] ?? k).replace(/\{(\w+)\}/g, (_, x) => (v[x] ?? ''));
 
 /** What the server says went wrong with a backup (in English), in the language of the page. */
@@ -345,20 +346,9 @@ let wasOn = false; // the maintenance was on at the last look (to say when it is
 let ended = false; // it ended by itself since then
 let probe = null; // what a visitor gets now: 'on' (the maintenance page), 'open' (the site), null (not asked)
 
-/** Who is signed in, top right: the address and Sign out (the session of the suite, as in SavDrive). */
+/** Who is signed in, top right: the avatar of the apps and its menu, with Sign out (header.js, as in the other pages). */
 function drawWho(email, name) {
-  const box = document.getElementById('who');
-  if (!box) return;
-  if (!email) { box.replaceChildren(); return; }
-  const trig = h('sav-button.wtrig', { slot: 'trigger', appearance: 'ghost', size: 'sm', caret: true, title: t('signed_as', { w: email }), label: t('account') },
-    h('sav-avatar', { slot: 'prefix', label: name || email, initials: (name || email).slice(0, 1).toUpperCase(), size: 'sm' }), h('span.wmail', email));
-  const menu = h('sav-dropdown', { placement: 'bottom-end', 'sheet-on-mobile': true, label: t('account') }, trig,
-    h('sav-menu-label', t('signed_in')),
-    h('div.wwho', name ? h('b', name) : null, h('span', email)),
-    h('sav-divider'),
-    h('sav-menu-item', { value: 'out' }, h('span', { slot: 'prefix', html: svg('log-out', 16) }), t('sign_out')));
-  menu.addEventListener('sav-select', (e) => { if (e.detail?.value === 'out') signOut(); });
-  box.replaceChildren(menu);
+  profile(email ? { email, name } : null, signOut);
 }
 
 async function signOut() {
@@ -589,8 +579,6 @@ function actions(d) {
     h('sav-button', { variant: 'primary', icon: 'database-backup', loading: busy || null, disabled: busy || jobOn || null, onclick: () => backupNow(full.checked) }, t('backup_now')),
     d.config.files ? full : null,
     h('span.grow'),
-  let made = false;
-  const since = Math.floor(Date.now() / 1000) - 60;
     all.length ? h('sav-button', { appearance: 'outline', icon: 'file-search', title: t('verify_all_tip'), disabled: jobOn || busy || null, onclick: () => startVerify(all) }, t('verify_all')) : null,
     h('sav-button', { appearance: 'ghost', icon: 'refresh-cw', onclick: refresh }, t('refresh'))), d.config.files ? help : null);
 }
@@ -601,6 +589,8 @@ async function backupNow(full) {
   backupPace = null;
   draw();
   let first = true;
+  let made = false;
+  const since = Math.floor(Date.now() / 1000) - 60;
   try {
     while (true) {
       const r = await api('backup.step', { force: first, full: first && full });
@@ -766,18 +756,22 @@ function checkTag(c) {
 let chkWhatOpen = false; // the explanation of the check stays open across redraws
 
 function listCard(d) {
-  const what = h('details.chkwhat', { open: chkWhatOpen || null, ontoggle: () => { chkWhatOpen = what.open; } },
-    h('summary', icon('file-search'), t('chk_what_t')),
+  // the explanation of the check: a section of sav-accordion (SavComponents), closed until asked
+  const det = h('sav-details', { summary: t('chk_what_t'), open: chkWhatOpen || null },
+    h('span', { slot: 'prefix', html: svg('file-search', 18) }),
     h('p', t('chk_what')),
     h('ol', ['chk_what_1', 'chk_what_2', 'chk_what_3'].map((k) => h('li', t(k)))),
     h('p.muted', t('chk_what_4')));
-  const sets = h('sav-accordion.sets');
+  det.addEventListener('sav-show', () => { chkWhatOpen = true; });
+  det.addEventListener('sav-hide', () => { chkWhatOpen = false; });
+  const what = h('sav-accordion.chkwhat', det);
   const box = h('section.list', h('h2', t('list_t')), what);
   if (!d.backups.length) {
     box.append(h('p.muted', t('list_none')));
     return box;
   }
   const jobOn = !!(d.job && !d.job.over) || busy;
+  const sets = h('sav-accordion.sets');
   const fullAt = {};
   for (const b of d.backups) if (b.files?.kind === 'full') fullAt[b.stamp] = b.at;
   for (const b of d.backups) {
@@ -804,10 +798,16 @@ function listCard(d) {
           !f.chain ? h('small.bad', t('no_chain')) : null,
           f.check && !f.check.ok ? h('small.bad', say(f.check.error)) : null),
         checkTag(f.check),
-  box.append(sets);
         h('div.btns',
           h('sav-button', { size: 'sm', appearance: 'outline', icon: 'file-search', title: t('verify_tip'), disabled: jobOn || null, onclick: () => startVerify([f.file]) }, t('verify')),
           h('sav-button', { size: 'sm', appearance: 'outline', variant: 'danger', icon: 'rotate-ccw', disabled: jobOn || !f.chain || null, onclick: () => restoreDialog(b, { what: 'files', x: f }) }, t('restore_files')))));
+    }
+    sets.append(setDetails(b, rows, b === d.backups[0]));
+  }
+  box.append(sets);
+  return box;
+}
+
 const setOpen = {}; // stamp => open, kept across redraws (the newest is open until closed)
 
 /** A date of backups as a section of sav-accordion: in its head the date, what it holds and how its checks went. */
@@ -828,12 +828,6 @@ function setDetails(b, rows, newest) {
   det.addEventListener('sav-show', () => { setOpen[b.stamp] = true; });
   det.addEventListener('sav-hide', () => { setOpen[b.stamp] = false; });
   return det;
-}
-
-    }
-    sets.append(setDetails(b, rows, b === d.backups[0]));
-  }
-  return box;
 }
 
 // ---------------------------------------------------------------- the job (check, restore)

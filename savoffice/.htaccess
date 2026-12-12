@@ -1,8 +1,17 @@
-# /savoffice/<app>/ is the page of one app of the suite (index.php?app=<app>); everything else is served as it is
+# /savoffice/<app>/ is the page of one app of the suite (index.php?app=<app>); /savoffice/help/<app>/ and
+# /savoffice/help/<app>/<slug>/ are the guide (index.php?page=help…, help.php); everything else is served as it is
 <IfModule mod_rewrite.c>
     RewriteEngine On
     RewriteRule ^(sav[a-z]+)$ https://%{HTTP_HOST}/savoffice/$1/ [L,R=301]
+    RewriteRule ^help/(sav[a-z]+)$ https://%{HTTP_HOST}/savoffice/help/$1/ [L,R=301]
+    RewriteRule ^help/(sav[a-z]+)/([a-z0-9-]+)$ https://%{HTTP_HOST}/savoffice/help/$1/$2/ [L,R=301]
     RewriteCond %{REQUEST_FILENAME} !-f
     RewriteCond %{REQUEST_FILENAME} !-d
     RewriteRule ^(sav[a-z]+)/$ index.php?app=$1 [QSA,L]
+    RewriteCond %{REQUEST_FILENAME} !-f
+    RewriteCond %{REQUEST_FILENAME} !-d
+    RewriteRule ^help/(sav[a-z]+)/$ index.php?page=help&happ=$1 [QSA,L]
+    RewriteCond %{REQUEST_FILENAME} !-f
+    RewriteCond %{REQUEST_FILENAME} !-d
+    RewriteRule ^help/(sav[a-z]+)/([a-z0-9-]+)/$ index.php?page=help&happ=$1&art=$2 [QSA,L]
 </IfModule>
