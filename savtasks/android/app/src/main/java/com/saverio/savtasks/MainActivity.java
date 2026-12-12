@@ -185,6 +185,8 @@ public class MainActivity extends Activity {
             if (fileCallback != null) fileCallback.onReceiveValue(null);
             fileCallback = callback;
             Intent i = params.createIntent();
+            // the page asked for several files (<input multiple>): the picker lets more than one be chosen
+            if (params.getMode() == FileChooserParams.MODE_OPEN_MULTIPLE) i.putExtra(Intent.EXTRA_ALLOW_MULTIPLE, true);
             // own extensions have no type of their own on Android: every file can be chosen, the page checks it
             for (String t : params.getAcceptTypes()) if (t.contains(".savtas")) i.setType("*/*").removeExtra(Intent.EXTRA_MIME_TYPES);
             try {
@@ -234,11 +236,22 @@ public class MainActivity extends Activity {
         }
     }
 
+    /** The files chosen: several when the page asked for several (they arrive as ClipData, which parseResult ignores). */
+    private static Uri[] chosen(int resultCode, Intent data) {
+        if (resultCode == RESULT_OK && data != null && data.getClipData() != null && data.getClipData().getItemCount() > 0) {
+            android.content.ClipData clip = data.getClipData();
+            Uri[] out = new Uri[clip.getItemCount()];
+            for (int i = 0; i < out.length; i++) out[i] = clip.getItemAt(i).getUri();
+            return out;
+        }
+        return WebChromeClient.FileChooserParams.parseResult(resultCode, data);
+    }
+
     @Override
     protected void onActivityResult(int requestCode, int resultCode, Intent data) {
         super.onActivityResult(requestCode, resultCode, data);
         if (requestCode == REQ_FILE && fileCallback != null) {
-            fileCallback.onReceiveValue(WebChromeClient.FileChooserParams.parseResult(resultCode, data));
+            fileCallback.onReceiveValue(chosen(resultCode, data));
             fileCallback = null;
         } else if (requestCode == REQ_SAVE) {
             ByteArrayOutputStream bytes = saveData;
