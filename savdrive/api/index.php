@@ -24,6 +24,7 @@
  */
 
 declare(strict_types=1);
+require_once dirname(__DIR__, 2) . '/include/maintenance-gate.php'; // SavOffice in maintenance: its page, before anything else
 
 require __DIR__ . '/../lib/bootstrap.php';
 
@@ -394,6 +395,7 @@ function identity_lang(): string
 
 identity_setup([
     'name' => 'SavDrive', 'cookie' => 'savdrive', 'lang' => fn() => identity_lang(),
+    'pages' => ['admin' => '../savoffice/admin/'], // SavAccount back to the admin portal of SavOffice, when it signed in there
     'fail' => function (string $code, int $http): void {
         fail($code, $http);
     },

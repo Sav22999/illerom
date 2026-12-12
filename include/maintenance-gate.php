@@ -9,27 +9,60 @@
  *
  * It runs before every PHP script (auto_prepend_file, written in /.user.ini by cron/maintenance.php?action=install),
  * so it is self-contained: no function, constant or global of its own. Without /.maintenance it costs one file check.
- * cron/maintenance.php (on, off, status) and cron/backup.php always pass: they check their own key. The command line
+ * cron/maintenance.php (on, off, status) and cron/backup.php always pass: they check their own key; so do the admin
+ * portal of the backups (/savoffice/admin/, savdrive/api/backups.php: its masters only). The command line
  * (the cron jobs run by PHP) always passes.
  *
- * /.maintenance may be empty, or JSON: {"until": "2026-12-13 10:00", "note": {"it": "…", "en": "…"}} (time of Rome); see
+ * /.maintenance may be empty, or JSON: {"until": "2026-12-13 10:00", "note": {"it": "…", "en": "…"}} (time of Rome): at
+ * "until" the maintenance is over by itself (the file is deleted at the first request after it). With "paths" (the
+ * admin portal of SavOffice writes "scope": "savoffice", "paths": ["savoffice", "savbooks", …]) only the addresses in
+ * those top folders wait, and the rest of the site stays open; without it, the whole site. See
  * /.maintenance-sample. Every 503 carries X-Maintenance: on, so the apps of SavOffice (assets/savoffice/savoffice.js) can
  * tell it from any other error and cover their page with a notice, also when they open from the cache as installed apps.
  */
 
+// once per request: loaded by every page and API of SavOffice (require_once, first line), and by auto_prepend_file
+// where /.user.ini sets it (cron/maintenance.php?action=install, for the whole site)
+if (defined('ILLEROM_MAINTENANCE_GATE')) return;
+define('ILLEROM_MAINTENANCE_GATE', true);
+
 (static function (): void {
     if (PHP_SAPI === 'cli') return;
     $root = dirname(__DIR__);
-    if (!is_file($root . '/.maintenance')) return;
+    // MAINTENANCE_FILE: another place for the flag (a local test copy of the site, never the folder of the site itself)
+    $flag = getenv('MAINTENANCE_FILE') ?: $root . '/.maintenance';
+    if (!is_file($flag)) return;
 
     $path = (string)(parse_url((string)($_SERVER['REQUEST_URI'] ?? '/'), PHP_URL_PATH) ?: '/');
-    if (preg_match('#^/cron/(maintenance|backup)\.php$#', $path)) return;
     // the built-in server of PHP (locally) passes the static files through PHP too; Apache serves them without it
     if (PHP_SAPI === 'cli-server' && substr($path, -4) !== '.php' && is_file($root . $path)) return;
 
-    $info = json_decode((string)@file_get_contents($root . '/.maintenance'), true);
+    $raw = (string)@file_get_contents($flag);
+    $info = json_decode($raw, true);
     if (!is_array($info)) $info = [];
-    $cron = is_file($root . '/cron/credentials.php') ? (static function (string $f) { return require $f; })($root . '/cron/credentials.php') : [];
+    // a maintenance with an end ("until") is over at that time: the site opens again by itself
+    if (!empty($info['until']) && is_string($info['until'])) {
+        try {
+            $end = new DateTime($info['until'], new DateTimeZone('Europe/Rome'));
+        } catch (Exception $e) {
+            $end = null;
+        }
+        if ($end && $end->getTimestamp() <= time()) {
+            @unlink($flag);
+            return;
+        }
+    }
+    // a maintenance of a part of the site (the admin portal of SavOffice writes "paths": ["savoffice", "savdrive", …]):
+    // only the addresses in those folders wait, the rest of the site stays open
+    if (isset($info['paths']) && is_array($info['paths'])) {
+        $top = strtolower((string)strtok(ltrim($path, '/'), '/'));
+        if ($top === '' || !in_array($top, array_map('strval', $info['paths']), true)) return;
+    }
+    // signing in to SavOffice (the API of SavDrive, where its session lives): the admin portal signs in through it during
+    // the maintenance; everything else of SavOffice still waits, so an account that is not an administrator gets nothing
+    if (preg_match('#^/savdrive/api/(index\.php)?$#', $path) && in_array($_GET['r'] ?? '', ['auth.config', 'auth.me', 'auth.login', 'auth.logout', 'auth.sav.start', 'auth.sav.callback'], true)) return;
+    $credFile = getenv('CRON_CREDENTIALS') ?: $root . '/cron/credentials.php'; // another file: a test copy of the site
+    $cron = is_file($credFile) ? (static function (string $f) { return require $f; })($credFile) : [];
     $key = is_array($cron) ? (string)($cron['maintenance_key'] ?? '') : '';
     $https = (!empty($_SERVER['HTTPS']) && strtolower((string)$_SERVER['HTTPS']) !== 'off') || strtolower((string)($_SERVER['HTTP_X_FORWARDED_PROTO'] ?? '')) === 'https';
     $cookie = 'illerom_maintenance';
@@ -48,6 +81,10 @@
             exit;
         }
     }
+
+    // (after ?maintenance=…, which works on them too) they check who asks by themselves: the scripts by their key, the backups of the admin portal by its masters (a
+    // restore runs with the site in maintenance)
+    if (preg_match('#^/(cron/(maintenance|backup)\.php|savdrive/api/backups\.php|savoffice/admin/(index\.php)?)$#', $path)) return;
 
     // the language of the address (/it/…, ?lang=it), otherwise the one the browser prefers
     $lang = preg_match('#^/(it|en)/#', $path, $m) ? $m[1] : (in_array($_GET['lang'] ?? '', ['it', 'en'], true) ? $_GET['lang'] : '');
@@ -91,9 +128,10 @@
         }
     }
     $note = is_array($info['note'] ?? null) ? (string)($info['note'][$lang] ?? $info['note']['en'] ?? '') : (string)($info['note'] ?? '');
+    $office = ($info['scope'] ?? '') === 'savoffice';
     $t = $lang === 'it'
-        ? ['title' => 'Manutenzione in corso', 'lede' => 'Stiamo facendo dei lavori sul sito. Torna tra poco: i tuoi dati sono al sicuro.', 'until' => 'Dovrebbe finire entro le %s.', 'retry' => 'Riprova']
-        : ['title' => 'Maintenance in progress', 'lede' => 'We are working on the site. Please come back shortly: your data is safe.', 'until' => 'It should be over by %s.', 'retry' => 'Try again'];
+        ? ['title' => 'Manutenzione in corso', 'lede' => $office ? 'Stiamo facendo dei lavori su SavOffice. Torna tra poco: i tuoi dati sono al sicuro.' : 'Stiamo facendo dei lavori sul sito. Torna tra poco: i tuoi dati sono al sicuro.', 'until' => 'Dovrebbe finire entro le %s.', 'retry' => 'Riprova', 'auto' => 'La pagina si riapre da sola quando i lavori sono finiti.']
+        : ['title' => 'Maintenance in progress', 'lede' => $office ? 'We are working on SavOffice. Please come back shortly: your data is safe.' : 'We are working on the site. Please come back shortly: your data is safe.', 'until' => 'It should be over by %s.', 'retry' => 'Try again', 'auto' => 'The page opens again by itself when the work is over.'];
     $when = '';
     if ($until) {
         $months = $lang === 'it' ? ['gennaio', 'febbraio', 'marzo', 'aprile', 'maggio', 'giugno', 'luglio', 'agosto', 'settembre', 'ottobre', 'novembre', 'dicembre'] : ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
@@ -106,6 +144,7 @@
     header('Cache-Control: no-store');
     header('X-Robots-Tag: noindex');
     header('X-Maintenance: on');
+    header('X-Maintenance-Rev: ' . substr(hash('sha256', $raw), 0, 12)); // another end or message: the open pages show it
     if (!$page) {
         header('Content-Type: application/json; charset=utf-8');
         // note: as written in /.maintenance (a text, or {"it", "en"}), for the apps that show it in their own language
@@ -116,7 +155,54 @@
     }
     header('Content-Type: text/html; charset=utf-8');
     $e = static function (string $s): string { return htmlspecialchars($s, ENT_QUOTES, 'UTF-8'); };
+    if ($office):
+    // SavOffice: its own look (SavComponents in the Soft style, as SavOffice and its admin portal), not the one of the
+    // portal of the site
     ?>
+<!doctype html>
+<html lang="<?= $lang ?>" class="sav-theme-auto">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+    <title><?= $e($t['title']) ?> · SavOffice</title>
+    <meta name="robots" content="noindex">
+    <meta name="theme-color" content="#f4f1f7" media="(prefers-color-scheme: light)">
+    <meta name="theme-color" content="#170f1c" media="(prefers-color-scheme: dark)">
+    <link rel="icon" href="/savoffice/icons/favicon.svg" type="image/svg+xml">
+    <script src="/assets/theme.js"></script>
+    <link rel="stylesheet" href="/assets/sav/sav.css">
+    <script src="/assets/sav/sav.js" defer></script>
+    <style>
+        body { margin: 0; }
+        .so { min-height: 100vh; min-height: 100dvh; display: grid; place-items: center; padding: 1.5rem; box-sizing: border-box; }
+        .so-card { width: min(32rem, 100%); }
+        .so-in { display: grid; gap: .9rem; padding: .4rem; }
+        .so-brand { display: inline-flex; align-items: center; gap: .5rem; font-size: 1.15rem; color: inherit; text-decoration: none; }
+        .so-brand img { width: 28px; height: 28px; }
+        .so h1 { margin: .4rem 0 0; font-size: 1.7rem; line-height: 1.2; }
+        .so p { margin: 0; line-height: 1.55; }
+        .so .lede { color: var(--sav-color-text-muted); font-size: var(--sav-font-size-lg); }
+        .so-until { display: flex; gap: .55rem; align-items: flex-start; font-weight: 600; }
+        .so-until svg { flex: none; margin-top: .15rem; color: var(--sav-color-warning, #b7791f); }
+        .so-act { margin-top: .3rem; }
+        .so small { color: var(--sav-color-text-muted); font-size: var(--sav-font-size-sm); }
+    </style>
+</head>
+<body class="sav-base">
+<main class="so">
+    <sav-card class="so-card">
+        <div class="so-in">
+            <span class="so-brand"><img src="/savoffice/icons/favicon.svg" alt="" width="28" height="28"><span>Sav<b>Office</b></span></span>
+            <h1><?= $e($t['title']) ?></h1>
+            <p class="lede"><?= $e($t['lede']) ?></p>
+            <?php if ($when !== ''): ?><p class="so-until"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="6" width="20" height="8" rx="1"/><path d="M17 14v7"/><path d="M7 14v7"/><path d="M17 3v3"/><path d="M7 3v3"/><path d="M10 14 2.3 6.3"/><path d="m14 6 7.7 7.7"/><path d="m8 6 8 8"/></svg><span><?= $e($when) ?></span></p><?php endif; ?>
+            <?php if ($note !== ''): ?><p><?= $e($note) ?></p><?php endif; ?>
+            <div class="so-act"><sav-button variant="primary" onclick="location.reload()"><?= $e($t['retry']) ?></sav-button></div>
+            <small><?= $e($t['auto']) ?></small>
+        </div>
+    </sav-card>
+</main>
+<?php else: ?>
 <!doctype html>
 <html lang="<?= $lang ?>" class="sav-theme-auto sav-style-tilt">
 <head>
@@ -148,8 +234,30 @@
         <?php if ($when !== ''): ?><p><?= $e($when) ?></p><?php endif; ?>
         <?php if ($note !== ''): ?><p><?= $e($note) ?></p><?php endif; ?>
         <p><button class="more" type="button" onclick="location.reload()"><?= $e($t['retry']) ?> →</button></p>
+        <p class="muted"><small><?= $e($t['auto']) ?></small></p>
     </section>
 </main>
+<?php endif; ?>
+<script>
+// back by itself: asked every 30 s, right after the time it should end and when the tab is looked at again; the page
+// opens as soon as it no longer answers with the maintenance (a passing 502 of the hosting is not the end), and shows
+// the new time when the maintenance gets another end or message (X-Maintenance-Rev)
+(function () {
+    var end = <?= $until ? (int)$until->getTimestamp() * 1000 : 'NaN' ?>, rev = '<?= substr(hash('sha256', $raw), 0, 12) ?>', busy = false;
+    function check() {
+        if (busy || !window.fetch) return;
+        busy = true;
+        fetch(location.href, { method: 'HEAD', cache: 'no-store', credentials: 'same-origin' }).then(function (r) {
+            busy = false;
+            var on = r.headers.get('X-Maintenance') === 'on';
+            if ((!on && r.status < 500) || (on && r.headers.get('X-Maintenance-Rev') && r.headers.get('X-Maintenance-Rev') !== rev)) location.reload();
+        }, function () { busy = false; });
+    }
+    setInterval(check, 30000);
+    if (end > Date.now()) setTimeout(check, Math.min(end - Date.now() + 2000, 2147483000));
+    document.addEventListener('visibilitychange', function () { if (document.visibilityState === 'visible') check(); });
+})();
+</script>
 </body>
 </html>
 <?php

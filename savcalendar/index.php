@@ -2,6 +2,7 @@
 /** SavCalendar — entry point: the app, all in assets/app.js. API: api/. Feed for other calendars: feed/. */
 
 declare(strict_types=1);
+require_once dirname(__DIR__) . '/include/maintenance-gate.php'; // SavOffice in maintenance: its page, before anything else
 
 header('X-Content-Type-Options: nosniff');
 header('Referrer-Policy: strict-origin-when-cross-origin');

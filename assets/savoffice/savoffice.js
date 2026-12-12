@@ -2507,8 +2507,9 @@ body:has([data-so-palette]) savoffice-apps > .so-cmd { display: none; }
  * Maintenance (include/maintenance-gate.php): while the site is under maintenance every page and API answers 503 with the
  * header X-Maintenance: on. An installed app (or SavOffice for Mac) opens from the shell kept by its service worker, so it
  * would only see its calls fail with an error it does not know. Here, for every app of the suite at once, the first such
- * answer covers the page with a notice in the language of the page (until when, the note of /.maintenance), which tries
- * again by itself every minute and reloads the app when the site is back. People with the key never get a 503.
+ * answer covers the page with a notice in the language of the page (until when, the note of /.maintenance), which asks
+ * again by itself (every 30 seconds, and right at the time it should end) and reloads the app when the site is back.
+ * People with the key never get a 503.
  */
 (() => {
   if (!window.fetch || window.SavOffice?.maintenance) return;
@@ -2522,11 +2523,12 @@ body:has([data-so-palette]) savoffice-apps > .so-cmd { display: none; }
   };
   const w = (k) => W[k][it() ? 0 : 1];
   const native = window.fetch.bind(window);
-  let box = null, timer = 0;
+  let box = null, timer = 0, endTimer = 0, rev = '';
   const isMaintenance = (r) => r && r.status === 503 && r.headers.get('X-Maintenance') === 'on';
 
-  function show(info) {
+  function show(info, r) {
     if (box) return;
+    rev = (r && r.headers.get('X-Maintenance-Rev')) || rev;
     const note = info && info.note ? (typeof info.note === 'string' ? info.note : info.note[it() ? 'it' : 'en'] || info.note.en || info.note.it || '') : '';
     let until = '';
     if (info && info.until) {
@@ -2562,15 +2564,31 @@ body:has([data-so-palette]) savoffice-apps > .so-cmd { display: none; }
     box.append(card);
     (document.body || document.documentElement).append(box);
     again.focus?.();
-    // back by itself: the page of the app answers again (not a 503 of maintenance) -> the app opens again
-    timer = setInterval(() => {
-      native(location.href, { method: 'HEAD', cache: 'no-store', credentials: 'same-origin' }).then((r) => { if (!isMaintenance(r)) { clearInterval(timer); location.reload(); } }).catch(() => {});
-    }, 60000);
+    // back by itself: the page of the app answers again (not a 503 of maintenance) -> the app opens again. Asked every
+    // 30 s, right after the time it should end, and when the page is looked at again (a tab left open overnight)
+    // another end or message (X-Maintenance-Rev changes): the notice is drawn again with it
+    const end = info && info.until ? new Date(info.until).getTime() : NaN;
+    clearInterval(timer);
+    clearTimeout(endTimer);
+    timer = setInterval(check, 30000);
+    if (end > Date.now()) endTimer = setTimeout(check, Math.min(end - Date.now() + 2000, 2147483000));
   }
+  function check() {
+    if (!box) return;
+    native(location.href, { method: 'HEAD', cache: 'no-store', credentials: 'same-origin' }).then((r) => {
+      if (!isMaintenance(r)) { if (r.status < 500) { clearInterval(timer); location.reload(); } return; } // a passing 502 is not the end
+      const now = r.headers.get('X-Maintenance-Rev');
+      if (!now || now === rev) return;
+      // the address as JSON (not text/html): the gate answers with its details, until and note
+      native(location.href, { cache: 'no-store', credentials: 'same-origin', headers: { Accept: 'application/json' } })
+        .then((j) => j.json().then((info) => { box.remove(); box = null; rev = now; show(info, j); })).catch(() => {});
+    }).catch(() => {});
+  }
+  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') check(); });
 
   window.fetch = function (...args) {
     return native(...args).then((r) => {
-      if (isMaintenance(r) && !box) r.clone().json().then(show, () => show(null));
+      if (isMaintenance(r) && !box) r.clone().json().then((info) => show(info, r), () => show(null, r));
       return r;
     });
   };

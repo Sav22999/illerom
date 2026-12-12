@@ -19,6 +19,7 @@
  */
 
 declare(strict_types=1);
+require_once dirname(__DIR__, 2) . '/include/maintenance-gate.php'; // SavOffice in maintenance: its page, before anything else
 
 require __DIR__ . '/../lib/bootstrap.php';
 require __DIR__ . '/../lib/newsletters.php';

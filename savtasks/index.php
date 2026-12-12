@@ -2,6 +2,7 @@
 /** SavTasks — entry point: the app, all in assets/app.js. API: api/. Reminders by email: ../cron/savtasks-reminders.php. */
 
 declare(strict_types=1);
+require_once dirname(__DIR__) . '/include/maintenance-gate.php'; // SavOffice in maintenance: its page, before anything else
 
 // every module of assets/ gets its version (the time of its last change) through an import map: after an update the
 // browser never keeps an old copy of a module imported by another one (only the address of app.js carries ?v= itself)

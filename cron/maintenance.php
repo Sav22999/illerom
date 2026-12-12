@@ -14,8 +14,10 @@
  * make a backup before the work.
  *
  * "install" writes, in /.user.ini, auto_prepend_file with the real path of the gate on this server (PHP as FastCGI or
- * FPM reads it, within 5 minutes). The status says whether the gate is really running; if not (PHP as an Apache module),
- * it gives the line to put in /.htaccess instead. /.user.ini is of this server only: never in git.
+ * FPM reads it, within 5 minutes). The pages and APIs of SavOffice load the gate by themselves (their first line), so the
+ * maintenance of SavOffice works without it; install is for the rest of the site. The status says whether the gate is
+ * really running; if not (PHP as an Apache module), it gives the line to put in /.htaccess instead. /.user.ini is of
+ * this server only: never in git.
  */
 
 declare(strict_types=1);
@@ -49,7 +51,7 @@ $arg = static function (string $name) use ($cli): string {
 $action = $cli ? (string)($argv[1] ?? 'status') : ($arg('action') ?: 'status');
 
 $root = dirname(__DIR__);
-$flag = $root . '/.maintenance';
+$flag = getenv('MAINTENANCE_FILE') ?: $root . '/.maintenance'; // another place: a local test copy (as the gate)
 $gate = realpath($root . '/include/maintenance-gate.php') ?: $root . '/include/maintenance-gate.php';
 $ini = $root . '/.user.ini';
 

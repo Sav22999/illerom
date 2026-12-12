@@ -148,20 +148,37 @@ browser shows the reminder at its exact time anyway.
 
 ## Backups
 
-`backup.php` backs up the whole site, encrypted, and keeps the last 7 backups. It is one of the
-[SavOffice Checks](#savoffice-checks): nothing else to schedule.
+`backup.php` backs up SavOffice, encrypted: the databases and the files of its apps (`SUITE_APPS` in
+`identity/suite.php`), not the games or the other projects of the site. It is one of the [SavOffice Checks](#savoffice-checks): nothing else
+to schedule. The code is in `backup-lib.php` (the backups) and `backup-restore.php` (checking and restoring, for the
+[admin portal](#the-admin-portal)).
 
-- **Databases:** every database named in the `credentials.php` of the projects, once each (the same database used by
-  several apps is dumped once): `db-<database>-<date>.sql.gz.enc`, SQL compressed with gzip.
+- **Databases:** every database named in the `credentials.php` of the apps of SavOffice, once each (the same database
+  used by several apps is dumped once): `db-<database>-<date>.sql.gz.enc`, SQL compressed with gzip. Every day; the last
+  `backup_keep` (7) are kept.
 - **Files:** the storage folder of SavDrive, which holds the files of every app of SavOffice (`apps/` inside it), plus
-  whatever is still in the old `storage/` folders of the apps: `files-<date>.tar.enc`, a tar.
-- **When:** every day from `backup_hour` (03:00, Rome time). Each run works for `backup_seconds` at most (200) and the
-  next run goes on where it stopped, so a large storage folder takes a few runs (every 30 minutes). Until complete a
-  backup is a `.part` file; a new backup deletes the oldest ones only once it is complete.
-- **Space:** each files backup is a full copy of the storage folder. Before starting it checks the free space and, if
-  needed, deletes the oldest copy first; with no room it skips the files and says so (`"error"`, HTTP 500).
-- **Now:** `…/cron/backup.php?key=YOUR_KEY&force=1` (or `php backup.php --force`) starts one at once, for example before
-  maintenance work; call it again until `"phase": "idle"`.
+  whatever is still in the old `storage/` folders of the apps, as a tar:
+  - a **full copy** (`files-<date>.tar.enc`) every `backup_full_days` (7);
+  - on the other days an **incremental** one (`files-<date>.inc.tar.enc`): only the files new or changed since the
+    backup before it (size or time), so a night with few changes is short and small.
+  - A full copy and its incrementals are a **chain**: restoring a day needs the full copy and every incremental up to
+    that day. The last `backup_full_keep` (2) chains are kept; an older chain goes only once a newer full copy is
+    complete.
+  - Each tar starts with `.backup/manifest.tsv`, the list of every file of the storage at that moment (name, size,
+    time, and whether this tar holds it): it is what a restore uses to know what a day looked like, deleted files
+    included. A file deleted while the backup ran is listed in `.backup/gone.tsv` at the end.
+- **When:** from `backup_hour` (03:00, Rome time) to `backup_until` (07:00). Each run works for `backup_seconds` at most
+  (200) and the next run goes on where it stopped; what is not done by `backup_until` waits for the next night (`null`:
+  no end). Until complete a backup is a `.part` file.
+- **Speed:** at most `backup_mbps` MB/s read and written (20; `0`: no limit), with short pauses, so the site stays fast
+  while it runs.
+- **Space:** before a files backup it checks the free space and, if needed, deletes the oldest chain first; with no room
+  it skips the files and says so (`"error"`, HTTP 500).
+- **Fingerprints:** the SHA-256 of every backup is noted while it is written (`.work/sums.json`); a check reads the
+  backup again and compares, so a damaged copy is found before it is needed.
+- **Now:** `…/cron/backup.php?key=YOUR_KEY&force=1` (or `php backup.php --force`) starts one at once, also outside the
+  hours, for example before maintenance work (`&full=1` / `--full`: a full copy of the files); call it again until
+  it says nothing is in progress. The admin portal does the same with one button.
 
 In `cron/credentials.php` (see `credentials-sample.php`):
 
@@ -169,20 +186,53 @@ In `cron/credentials.php` (see `credentials-sample.php`):
 |-----|-|
 | `backup_password` | **Required**, at least 16 characters: it encrypts every backup. Keep a copy in a password manager: without it nobody can open the backups |
 | `backup_dir` | Where they go. Default `cron/backups/` (blocked from the browser); better a folder outside the site, if the hosting has one |
-| `backup_keep` | How many of each kind (7) |
+| `backup_keep` | Database backups kept (7) |
 | `backup_files` | `false`: only the databases |
-| `backup_hour`, `backup_seconds` | When it starts (3), how long each run works (200) |
+| `backup_full_days`, `backup_full_keep` | A full copy of the files every so many days (7); chains kept (2) |
+| `backup_hour`, `backup_until` | From (3) and to (7) which hour, Rome time; `backup_until => null`: no end |
+| `backup_seconds`, `backup_mbps` | How long each run works (200), the top speed in MB/s (20, `0` = no limit) |
+| `backup_db_files` | Optional: the `credentials.php` files to read the databases from (paths from the site root), instead of those of the apps of SavOffice |
 
-**Opening a backup** (any computer with OpenSSL, macOS and Linux included; the password is asked):
+For a local test copy of the site: the environment variable `CRON_CREDENTIALS` names another file in place of
+`cron/credentials.php`, and `MAINTENANCE_FILE` another place for the flag in place of `/.maintenance` (the gate reads
+both). Never let a test write `/.maintenance` or `/.user.ini` into a folder that is copied to the server: a
+`.user.ini` with the path of another computer breaks every PHP page of the site.
+
+### The admin portal
+
+`/savoffice/admin/` (only for the `master_emails` of SavDrive, signed in to SavOffice; it asks
+`savdrive/api/backups.php`) shows the backups and what the nightly job is doing, and:
+
+- **Back up now**, optionally with a full copy of the files.
+- **Check** one backup or all of them: each is decrypted and read to the end (the SQL to its last line, the tar to its
+  last file) and its fingerprint compared. The result stays next to the backup until the file changes.
+- **Restore** a database (optionally after a backup of it as it is now, to go back) or the files of a day:
+  *repair* writes only the files missing or different from that day, *all* writes every file again. Files created
+  after that day are left where they are. While a restore runs **the site is in maintenance**, by itself: it opens
+  again when the restore ends well. If it stops or fails, the site stays in maintenance (the page says so) until it is
+  switched off there, after checking the data.
+- **Maintenance of SavOffice only:** `/savoffice/` and the folders of its apps wait, the portal and the games stay
+  open. On and off, with an optional end time (it opens again by itself at that time) and a message; while it runs its
+  end can be moved (longer, shorter, none) or its message changed, and the pages of maintenance already open show the
+  new time by themselves (the gate sends `X-Maintenance-Rev`, which changes with the file). The page asks a
+  page and an API as a visitor would (no cookie) and says whether visitors really see the maintenance; it checks
+  again by itself, and says when the maintenance is over.
+
+The steps run from the open page, a little at a time (the hosting stops long requests): closing the page pauses a
+check or a restore, opening it again resumes it.
+
+**Opening a backup by hand** (any computer with OpenSSL, macOS and Linux included; the password is asked):
 
 ```bash
 openssl enc -d -aes-256-cbc -pbkdf2 -iter 200000 -md sha256 -in db-NAME-DATE.sql.gz.enc | gunzip > db.sql
 openssl enc -d -aes-256-cbc -pbkdf2 -iter 200000 -md sha256 -in files-DATE.tar.enc | tar -x
 ```
 
-**Restoring:** `mysql -u USER -p DATABASE < db.sql` (or Import in phpMyAdmin) recreates every table of that database.
-Then put `storage/` back as the storage folder of SavDrive (and `old-storage/<app>/` back into `<app>/storage/`, if
-present).
+**Restoring by hand:** `mysql -u USER -p DATABASE < db.sql` (or Import in phpMyAdmin) recreates every table of that
+database. For the files, extract the full copy and then each incremental of its chain in order, up to the day wanted;
+then put `storage/` back as the storage folder of SavDrive (and `old-storage/<app>/` back into `<app>/storage/`, if
+present). Files deleted before that day are still there: `.backup/manifest.tsv` of the last tar lists the ones that
+belong.
 
 **Off the server:** these copies protect from mistakes and bugs, not from the loss of the server: download them
 regularly (by FTP, from `backup_dir`) to another place. They are encrypted, so any place will do.
@@ -199,17 +249,26 @@ While the file `/.maintenance` exists, every page, API and app of the site answe
    `false`, PHP runs as an Apache module: add the `htaccess_line` it gives to `/.htaccess`.
 2. **On:** `…/cron/maintenance.php?key=YOUR_KEY&action=on` (optional `&until=2026-12-13 10:00`, `&note_it=…`,
    `&note_en=…`), or by FTP: copy `cron/maintenance-sample.json` to the root of the site as `.maintenance`, then edit
-   or remove `until` (time of Rome) and `note`. An empty `.maintenance` works too (no time, no note).
+   or remove `until` (time of Rome) and `note`. An empty `.maintenance` works too (no time, no note). Or from the
+   [admin portal](#the-admin-portal). At `until` the maintenance is over by itself.
 3. **See the site anyway:** open any page with `?maintenance=YOUR_MAINTENANCE_KEY` once: a cookie (7 days) lets that
    browser in, with a badge at the bottom; tap the badge (or `?maintenance=off`) to leave.
 4. **Off:** `…/cron/maintenance.php?key=YOUR_KEY&action=off`, or delete `/.maintenance`.
 
-One `/.maintenance` stops the whole site at once: the portal, the games and every app of SavOffice. The apps opened from
+**Only a part:** with `"paths": ["savoffice", "savdrive", …]` in `/.maintenance` only those top folders wait. The admin
+portal of SavOffice writes it so (`"scope": "savoffice"`, `/savoffice/` and every app of the suite); `maintenance.php`
+and a file written by hand stop the whole site.
+
+**SavOffice needs no setup:** every page and API of SavOffice (`/savoffice/` and each app's `index.php`, `api/`,
+`dav/`…) loads the gate on its first line, so its maintenance works at once, on any server, with no `/.user.ini`.
+Step 1 is only for a maintenance of the whole site. A new entry point of an app gets the same first line.
+
+A whole-site `/.maintenance` stops everything at once: the portal, the games and every app of SavOffice. The apps opened from
 their cache (installed apps, SavOffice for Mac) get a 503 with `X-Maintenance: on` from their API, and
 `assets/savoffice/savoffice.js` covers them with the same notice (until when, the note), which tries again every minute
 and reopens the app when the site is back.
 
-`maintenance.php` and `backup.php` always work, also during maintenance; the other cron jobs called by URL wait (from
+`maintenance.php`, `backup.php` and the admin portal of the backups always work, also during maintenance; the other cron jobs called by URL wait (from
 the command line they still run). From the command
 line: `php maintenance.php status|on|off|install [--until="…"]`. `/.maintenance` and `/.user.ini` belong to the server
 only and are never in git.
