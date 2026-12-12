@@ -192,18 +192,10 @@ sav-infinite-scroll:has(.gskel)::part(footer) { display: none; } /* the skeleton
 .ichips { display: flex; flex-wrap: wrap; gap: .35rem; margin-top: .2rem; } .ichip { padding: .1rem .6rem; border-radius: 99px; background: var(--sav-color-surface-2); color: inherit; text-decoration: none; font-size: .8rem !important; }
 
 /* the panel of the backup: the one of the uploads of SavDrive */
-.upanel { position: fixed; right: max(1rem, env(safe-area-inset-right)); bottom: max(1rem, env(safe-area-inset-bottom)); z-index: 60; width: min(24rem, calc(100vw - 2rem)); --sav-card-padding: .8rem .9rem; }
-.uhead { display: flex; align-items: center; gap: .5rem; margin-bottom: .4rem; }
-.upanel.collapsed > :not(.uhead):not(.utime) { display: none; } .upanel.collapsed .uhead { margin-bottom: 0; }
-.usum { display: block; margin: .35rem 0 .2rem; font-size: .8rem; color: var(--sav-color-text-muted); } .ukeep { display: block; margin-top: .45rem; font-size: .76rem; }
-.ulist { display: grid; gap: .5rem; max-height: 40vh; overflow: auto; margin-top: .5rem; }
-.urow { display: flex; align-items: center; gap: .6rem; } .uic { display: grid; color: var(--sav-color-text-muted); font-size: 1.1rem; } .urow[data-state=error] .uic, .uerr { color: var(--sav-color-danger); }
-.uinfo { flex: 1; min-width: 0; display: grid; gap: .2rem; } .uname { font-size: .86rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .uinfo small { font-size: .76rem; }
-.upact { margin-top: .6rem; }
-.uwait { display: flex; align-items: center; gap: .3rem; margin-top: .4rem; font-size: .8rem; color: var(--sav-color-warning, var(--sav-color-text)); }
-.umade { margin-top: .6rem; } .urow[data-state=done] .uic { color: var(--sav-color-success); }
-.uskip { display: flex; align-items: center; gap: .4rem; margin-top: .5rem; } .uskip small { flex: 1; min-width: 0; display: flex; align-items: center; gap: .3rem; color: var(--sav-color-warning, var(--sav-color-text-muted)); }
-.uskiplist { margin: .3rem 0 0; padding: 0 0 0 1.1rem; max-height: 9rem; overflow: auto; font-size: .78rem; color: var(--sav-color-text-muted); overflow-wrap: anywhere; }
+/* the panel of the uploads: ../../assets/savoffice/uppanel.css (shared with SavDrive) */
+/* before the backup, the photos already there (as SavDrive asks before an upload) */
+.clashdlg .cbox { display: grid; gap: .5rem; margin-top: .9rem; } .clashdlg .chead { margin: 0; }
+.clashdlg .clist { margin: 0; padding: 0 0 0 1.1rem; font-size: .84rem; color: var(--sav-color-text-muted); } .clashdlg .clist li { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
 /* administration, settings, what's new */
 .ah { font-size: 1.5rem; letter-spacing: -.025em; margin: .3rem 0 1rem; } .amain2 .acard { display: block; margin: 1rem 0; max-width: 46rem; } .acard h2 { font-size: 1.05rem; }
@@ -251,7 +243,6 @@ sav-infinite-scroll:has(.gskel)::part(footer) { display: none; } /* the skeleton
   .urow2 { grid-template-columns: auto minmax(0, 1fr); } .ustate { grid-column: 2; flex-direction: row; flex-wrap: wrap; }
   .credit .langs { margin-left: 0; }
 }
-.upanel .utime { display: block; font-size: .78rem; font-variant-numeric: tabular-nums; }
 
 /* ---- v1.2: the kind of file, the panel of details (as in SavDrive), maps, places, people, duplicates */
 .tbadge { position: absolute; left: .4rem; top: .4rem; padding: .05rem .38rem; border-radius: 6px; background: rgb(0 0 0 / .55); color: #fff; font-size: .62rem; font-weight: 700; letter-spacing: .03em; line-height: 1.5; pointer-events: none; transition: transform .12s; }
@@ -445,8 +436,6 @@ button.cglobe:focus-visible { outline: 2px solid var(--sav-color-primary); outli
 .umrow:last-child { border-bottom: 0; } .umrow img, .umnoface { width: 40px; height: 40px; border-radius: 50%; object-fit: cover; display: grid; place-items: center; background: var(--sav-color-surface-muted, #eee); }
 .umtext { display: grid; min-width: 0; } .umtext small { color: var(--sav-color-text-muted); font-size: .8rem; }
 .orow.osub { padding-left: 2.6rem; } .orow.osub[hidden] { display: none; }
-.uprep { display: grid; grid-template-columns: auto 1fr; gap: .5rem; align-items: start; margin-top: .5rem; padding: .55rem .7rem; border-radius: 10px; background: var(--sav-color-surface-muted, rgba(0,0,0,.04)); color: var(--sav-color-text-muted); }
-.uprep sav-icon { margin-top: .15rem; } .uprep small { font-size: .8rem; line-height: 1.4; } .uprep b { color: var(--sav-color-text); font-weight: 600; }
 .dnone { padding: 1rem 0; }
 /* People: choosing many (the circle as on the albums: on hover, always while choosing and on touch screens) */
 .pwrap { position: relative; }

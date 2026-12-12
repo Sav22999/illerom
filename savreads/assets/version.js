@@ -1,7 +1,12 @@
 /** The version of SavReads (in the footer) and what changed in each one (the page #/changelog). Newest first. */
-export const VERSION = '1.1.14';
+export const VERSION = '1.1.15';
 
 export const CHANGES = [
+  {
+    v: '1.1.15', date: '2026-12-12', items: [
+      ['The bar of the page that stays on top while you scroll has rounded corners also at the top', 'La barra della pagina che resta in alto mentre scorri ha gli angoli arrotondati anche in alto'],
+    ],
+  },
   {
     v: '1.1.14', date: '2026-12-12', items: [
       ['Icons: the same drawing in every SavOffice app (some apps drew the account, the look, the trash and other common icons in another way)', 'Icone: lo stesso disegno in tutte le app di SavOffice (alcune app disegnavano l’account, l’aspetto, il cestino e altre icone comuni in un altro modo)'],

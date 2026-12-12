@@ -1,6 +1,16 @@
 /** The version of SavPhotos (in the footer) and what changed in each one (the page #/changelog). Newest first. */
-export const VERSION = '1.2.15';
+export const VERSION = '1.2.16';
 export const CHANGES = [
+  {
+    v: '1.2.16', date: '2026-12-12', items: [
+      ['Backup: photos already in SavPhotos are asked about once: skip them, keep both or replace them (before, they were always skipped)', 'Backup: per le foto già in SavPhotos viene chiesto una volta sola cosa fare: saltarle, mantenere entrambe o sostituirle (prima venivano sempre saltate)'],
+      ['The panel of the backup is the same as the one of SavDrive: every file with its state, and the list no longer jumps back to the top while you scroll it', 'Il pannello del backup è lo stesso di SavDrive: ogni file con il suo stato, e l’elenco non torna più in cima mentre lo scorri'],
+      ['The note under the backup says what is done in your browser (faces, animals, kinds of photo) and what by the server, following Settings › Where faces are recognised', 'La nota sotto il backup dice cosa avviene nel tuo browser (volti, animali, tipologie di foto) e cosa sul server, secondo Impostazioni › Dove vengono riconosciuti i volti'],
+      ['The time left is said in days, weeks or months when it is more than 48 hours', 'Il tempo rimanente è indicato in giorni, settimane o mesi quando supera le 48 ore'],
+      ['The bar of the page that stays on top while you scroll has rounded corners also at the top', 'La barra della pagina che resta in alto mentre scorri ha gli angoli arrotondati anche in alto'],
+      ['The backup sends as many photos at the same time as the admins chose in SavDrive (Admin › Settings › Uploads, 2 at the start)', 'Il backup invia contemporaneamente tante foto quante ne hanno scelte gli admin in SavDrive (Admin › Impostazioni › Caricamenti, 2 all’inizio)'],
+    ],
+  },
   {
     v: '1.2.15', date: '2026-12-12', items: [
       ['People, Animals and Kinds say about how long the search still needs, from the pace of the last minutes (it starts again after a pause, and while SavPhotos is in the background)', 'Persone, Animali e Tipologie dicono circa quanto manca alla fine della ricerca, in base al ritmo degli ultimi minuti (riparte dopo una pausa e quando SavPhotos è in secondo piano)'],

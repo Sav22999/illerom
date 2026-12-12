@@ -11,30 +11,38 @@ import { getLang } from './i18n.js';
 export const S = { user: null, csrf: '', config: {} };
 
 // a steady pace, always under what the hosting takes as an attack (it does not say its limit): at most 2 requests at
-// once, starting at least 0.35 s apart, and never more than 100 in a minute. One number to change if it is too strict.
+// once (or as many as the files uploaded together, chosen in Admin › Settings), starting at least 0.35 s apart, and never
+// more than 100 in a minute. One number to change if it is too strict.
 const MAX = 2, GAP = 350, PER_MINUTE = 100;
-const queue = { hi: [], lo: [] }, starts = [];
+/** With more files uploaded at the same time (Admin › Settings, upParallel of auth.config) as many requests at once: each file keeps one going. */
+const maxNow = () => { const n = Math.round(Number(S.config?.upParallel)); return Math.max(MAX, n >= 1 && n <= 10 ? n : 0); };
+const queue = { top: [], hi: [], lo: [] }, starts = [];
 let running = 0, gap = GAP, lastStart = 0, pauseUntil = 0, timer = 0, extra = 0;
 /** One more request at a time for each upload that went into an extra slot (as many as they are; PER_MINUTE and the pauses still hold) (../../assets/savoffice/slots.js): the file that takes long does not hold one of the MAX. */
 export const setExtraRequests = (n) => { extra = Math.max(0, n | 0); pump(); };
 function pump() {
   clearTimeout(timer);
   timer = 0;
-  while (running < MAX + extra && (queue.hi.length || queue.lo.length)) {
+  while (running < maxNow() + extra && (queue.top.length || queue.hi.length || queue.lo.length)) {
     const now = Date.now();
     while (starts.length && starts[0] < now - 60000) starts.shift();
     // the next request waits for: a pause asked by the hosting, the distance from the last one, the budget of the minute
     const wait = Math.max(pauseUntil - now, lastStart + gap - now, starts.length >= PER_MINUTE ? starts[0] + 60000 - now : 0);
     if (wait > 0) { timer = setTimeout(pump, wait); return; }
-    const go = queue.hi.shift() || queue.lo.shift();
+    const go = queue.top.shift() || queue.hi.shift() || queue.lo.shift();
     running++;
     lastStart = now;
     starts.push(now);
     go();
   }
 }
-/** fetch, paced. lo: after the API and the uploads (previews). A 429 is waited out and sent again. */
-export function request(url, opts = {}, { lo = false, tries = 10 } = {}) {
+/**
+ * fetch, paced. lo: after the API and the uploads (previews). top: before the pieces of the files already travelling (what
+ * a new upload asks before its files start: what is already there, its folders), so it is not left waiting behind them.
+ * A 429 is waited out and sent again.
+ */
+export function request(url, opts = {}, { lo = false, top = false, tries = 10 } = {}) {
+  const lane = top ? queue.top : lo ? queue.lo : queue.hi;
   return new Promise((resolve, reject) => {
     let n = 0;
     const go = () => {
@@ -46,7 +54,7 @@ export function request(url, opts = {}, { lo = false, tries = 10 } = {}) {
           pauseUntil = Math.max(pauseUntil, Date.now() + (Number.isFinite(ra) && ra > 0 ? ra * 1000 : Math.min(60000, 5000 * 2 ** Math.min(n - 1, 4))));
           gap = Math.min(1500, gap * 2);
           if (n >= tries || opts.signal?.aborted) { pump(); reject(Object.assign(new Error('rate_limited'), { code: 'rate_limited' })); return; }
-          (lo ? queue.lo : queue.hi).unshift(go);
+          lane.unshift(go);
           pump();
           return;
         }
@@ -55,7 +63,7 @@ export function request(url, opts = {}, { lo = false, tries = 10 } = {}) {
         resolve(res);
       }, (err) => { running--; pump(); reject(err); });
     };
-    (lo ? queue.lo : queue.hi).push(go);
+    lane.push(go);
     pump();
   });
 }
@@ -187,13 +195,14 @@ const tabs = 'BroadcastChannel' in self ? new BroadcastChannel('savdrive-changes
 /** fn(route) at each change made in another tab of SavDrive; returns how to stop listening. */
 export const onOtherTab = (fn) => { if (!tabs) return () => {}; const l = (e) => fn(e.data); tabs.addEventListener('message', l); return () => tabs.removeEventListener('message', l); };
 
-export async function api(r, body, query = {}) {
+/** pace: { top } to go before the pieces of the files travelling (see request). */
+export async function api(r, body, query = {}, pace = {}) {
   const q = Object.entries(query).filter(([, v]) => v !== undefined && v !== null).map(([k, v]) => `&${k}=${encodeURIComponent(v)}`).join('');
   const headers = { 'X-Lang': getLang() };
   if (body) { headers['Content-Type'] = 'application/json'; headers['X-CSRF-Token'] = S.csrf; }
   let res, d;
   try {
-    res = await request(`api/?r=${r}${q}`, { method: body ? 'POST' : 'GET', headers, body: body ? JSON.stringify(body) : undefined, cache: 'no-store' });
+    res = await request(`api/?r=${r}${q}`, { method: body ? 'POST' : 'GET', headers, body: body ? JSON.stringify(body) : undefined, cache: 'no-store' }, { top: !!pace.top });
   } catch (e) {
     if (e.code) throw e;
     throw Object.assign(new Error('network'), { code: 'network' });

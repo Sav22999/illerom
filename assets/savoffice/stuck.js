@@ -8,7 +8,7 @@
  * DOM only, its own style.
  */
 
-const CSS = `.so-stuck{box-shadow:var(--sav-shadow);border-radius:0 0 14px 14px;background:color-mix(in oklab,var(--sav-color-bg) 97%,transparent)!important;transition:box-shadow .15s ease}
+const CSS = `.so-stuck{box-shadow:var(--sav-shadow);border-radius:14px;background:color-mix(in oklab,var(--sav-color-bg) 97%,transparent)!important;transition:box-shadow .15s ease}
 .so-stuck .selbar{box-shadow:none}`;
 const sels = new Set();
 let queued = false;

@@ -4,12 +4,12 @@
  *
  * Accounts:     auth.config, auth.me, auth.register, auth.login (and the routes of ../identity/identity.php), auth.resend, auth.verify, auth.logout,
  *               auth.password, auth.forgot, auth.reset, auth.prefs, auth.profile, auth.export, auth.delete
- * Drive:        drive.list, drive.folders, office.get (what an app of SavOffice keeps, listed), folder.create, node.rename, node.move, node.copy, node.star, node.opened, node.color,
+ * Drive:        drive.list, drive.folders, office.get (what an app of SavOffice keeps, listed), folder.create, folder.batch (many at once), node.rename, node.move, node.copy, node.star, node.opened, node.color,
  *               node.trash, node.restore, node.delete, trash.empty, node.share
  * Check:        drive.check (the files of the account that are missing or damaged on the server, a step at a time: lib/check.php)
  * Files:        file.get (GET: the file itself; inline=1 shows it in the page when it is safe), folder.zip (a folder as a ZIP), file.thumb, file.thumbs, file.heads (what the cards show of many files), file.part (a picture inside a file of SavOffice), node.info, upload.start
  *               (conflict: rename keeps both when the name is taken, otherwise 409 name_taken),
- *               upload.chunk (the piece is the body), upload.cancel
+ *               upload.chunk (the piece is the body), upload.cancel, upload.check (which folders and files of an upload are already there)
  * People:       people.get, people.set (levels by folder, inherited below, with exceptions: lib/access.php), drive.list?in=withme
  * Comments:     comment.list, comment.add, comment.delete
  * Shared links: pub.info, pub.get, pub.thumbs, pub.zip (anyone with the link: a file, or a folder to browse read-only)
@@ -419,7 +419,7 @@ switch ($r) {
     // ================================================================ accounts
 
     case 'auth.config':
-        send_json(['ok' => true, 'installed' => true, 'savAccount' => sav_enabled(), 'mailReady' => mail_settings() !== null, 'chunk' => CHUNK_BYTES, 'space' => default_quota()]); // space: what a new account gets, shown on the first page
+        send_json(['ok' => true, 'installed' => true, 'savAccount' => sav_enabled(), 'mailReady' => mail_settings() !== null, 'chunk' => CHUNK_BYTES, 'space' => default_quota(), 'upParallel' => up_parallel()]); // space: what a new account gets, shown on the first page
 
     case 'auth.me':
         only('GET');
@@ -815,6 +815,100 @@ switch ($r) {
         db()->prepare('INSERT INTO ' . t('nodes') . " (uid, user_id, parent_id, kind, name, created_by, created_at, updated_at) VALUES (?,?,?,'folder',?,?,?,?)")
             ->execute([$uid, $owner, $pid, free_name($owner, $pid, $name), $u['id'], now_utc(), now_utc()]);
         send_json(['ok' => true, 'item' => out_node(node_by_uid($uid), ['size' => 0, 'count' => 0])]);
+
+    case 'folder.batch':
+        // Many folders in one request (the folders of an upload, a level at a time): items [{parent, name, reuse}], at most
+        // 50; parent null is My drive. reuse: a folder with that name already there is used as it is; otherwise a new one,
+        // with " (2)" when the name is taken. Answers, in the same order, {id, name, reused} or {error}.
+        $u = writer();
+        $items = body()['items'] ?? null;
+        if (!is_array($items) || !$items || count($items) > 50) fail('bad_request', 422);
+        $out = [];
+        $parents = [];
+        foreach ($items as $it) {
+            $name = clean_name(is_array($it) ? ($it['name'] ?? '') : '');
+            if ($name === '') { $out[] = ['error' => 'name_required']; continue; }
+            $key = (string)($it['parent'] ?? '');
+            if (!array_key_exists($key, $parents)) $parents[$key] = reach_folder($u, $key === '' ? null : $key, 'add');
+            $parent = $parents[$key];
+            $owner = $parent ? (int)$parent['user_id'] : (int)$u['id'];
+            if ($parent && count(node_path($parent)) >= MAX_DEPTH) { $out[] = ['error' => 'too_deep']; continue; }
+            if (count_nodes($owner) >= MAX_NODES) { $out[] = ['error' => 'too_many']; continue; }
+            $pid = $parent ? (int)$parent['id'] : null;
+            if (!empty($it['reuse'])) {
+                $st = db()->prepare('SELECT uid, name FROM ' . t('nodes') . ' WHERE user_id = ? AND parent_id ' . ($pid === null ? 'IS NULL' : '= ' . $pid) . " AND kind = 'folder' AND trashed_at IS NULL AND LOWER(name) = LOWER(?) LIMIT 1");
+                $st->execute([$owner, $name]);
+                if ($same = $st->fetch()) { $out[] = ['id' => $same['uid'], 'name' => $same['name'], 'reused' => true]; continue; }
+            }
+            $uid = new_uid();
+            $final = free_name($owner, $pid, $name);
+            db()->prepare('INSERT INTO ' . t('nodes') . " (uid, user_id, parent_id, kind, name, created_by, created_at, updated_at) VALUES (?,?,?,'folder',?,?,?,?)")
+                ->execute([$uid, $owner, $pid, $final, $u['id'], now_utc(), now_utc()]);
+            $out[] = ['id' => $uid, 'name' => $final, 'reused' => false];
+        }
+        send_json(['ok' => true, 'items' => $out]);
+
+    case 'upload.check':
+        // Before an upload: which of its folders and files are already there, so the app can ask once what to do with them.
+        // folder: where it goes (null: My drive); dirs: the paths of its folders ("Holidays", "Holidays/2026"); files: the
+        // paths of its files ("a.txt", "Holidays/2026/b.jpg"). Answers {dirs: {path: id}, files: {path: id}} for those that
+        // exist (names compared without case, as the drive does). addOnly: a folder shared with "Add only", where nothing is
+        // replaced and a name taken gets " (2)" by itself: nothing to ask.
+        $u = writer();
+        $b = body();
+        $dirs = is_array($b['dirs'] ?? null) ? array_values(array_filter($b['dirs'], 'is_string')) : [];
+        $files = is_array($b['files'] ?? null) ? array_values(array_filter($b['files'], 'is_string')) : [];
+        if (count($dirs) > 5000 || count($files) > 10000) fail('bad_request', 422);
+        $parent = reach_folder($u, $b['folder'] ?? null, 'add');
+        if ($parent && level(node_role($u, $parent)) < level('write')) send_json(['ok' => true, 'addOnly' => true, 'dirs' => (object)[], 'files' => (object)[]]);
+        $owner = $parent ? (int)$parent['user_id'] : (int)$u['id'];
+        // what is inside a folder, by lower-case name and kind (asked once for each folder reached)
+        $kids = function (?int $pid) use ($owner): array {
+            static $memo = [];
+            $k = $pid === null ? 'root' : (string)$pid;
+            if (isset($memo[$k])) return $memo[$k];
+            $st = db()->prepare('SELECT id, uid, kind, name FROM ' . t('nodes') . ' WHERE user_id = ? AND parent_id ' . ($pid === null ? 'IS NULL' : '= ' . $pid) . ' AND trashed_at IS NULL');
+            $st->execute([$owner]);
+            $m = ['folder' => [], 'file' => []];
+            foreach ($st->fetchAll() as $r) $m[$r['kind'] === 'folder' ? 'folder' : 'file'][mb_strtolower((string)$r['name'])] = ['id' => (int)$r['id'], 'uid' => $r['uid']];
+            return $memo[$k] = $m;
+        };
+        $split = fn(string $p) => array_values(array_filter(array_map('clean_name', explode('/', $p)), fn($x) => $x !== ''));
+        // the folder of a path, walked from where the upload goes; false when a step is not there
+        $at = [];
+        $resolve = function (array $parts) use (&$at, $kids, $parent) {
+            $path = '';
+            $id = $parent ? (int)$parent['id'] : null;
+            foreach ($parts as $p) {
+                $next = $path === '' ? mb_strtolower($p) : $path . '/' . mb_strtolower($p);
+                if (!array_key_exists($next, $at)) { $hit = $kids($id)['folder'][mb_strtolower($p)] ?? null; $at[$next] = $hit ? $hit['id'] : false; }
+                $id = $at[$next];
+                if ($id === false) return false;
+                $path = $next;
+            }
+            return $id;
+        };
+        $outDirs = [];
+        foreach ($dirs as $d) {
+            $parts = $split($d);
+            if (!$parts || count($parts) > MAX_DEPTH) continue;
+            $last = array_pop($parts);
+            $pid = $resolve($parts);
+            if ($pid === false) continue;
+            $hit = $kids($pid)['folder'][mb_strtolower($last)] ?? null;
+            if ($hit) $outDirs[$d] = $hit['uid'];
+        }
+        $outFiles = [];
+        foreach ($files as $f) {
+            $parts = $split($f);
+            if (!$parts || count($parts) > MAX_DEPTH + 1) continue;
+            $last = array_pop($parts);
+            $pid = $resolve($parts);
+            if ($pid === false) continue;
+            $hit = $kids($pid)['file'][mb_strtolower($last)] ?? null;
+            if ($hit) $outFiles[$f] = $hit['uid'];
+        }
+        send_json(['ok' => true, 'addOnly' => false, 'dirs' => (object)$outDirs, 'files' => (object)$outFiles]);
 
     case 'node.rename':
         $u = writer();
@@ -1711,11 +1805,11 @@ switch ($r) {
             'given' => $n('SELECT COALESCE(SUM(COALESCE(q.quota, ' . default_quota() . ')),0) FROM ' . t('users') . ' u LEFT JOIN ' . t('quotas') . ' q ON q.email = u.email WHERE u.activated = 1 AND (q.quota IS NULL OR q.quota < ' . UNLIMITED . ')'),
             'unlimited' => $n('SELECT COUNT(*) FROM ' . t('quotas') . ' WHERE quota >= ' . UNLIMITED),
             'reports' => mod_open_count(),
-            'defaultQuota' => default_quota(), 'defaultActive' => default_active(), 'vaultPercent' => vault_percent(), 'disk' => @disk_free_space(storage_dir()) ?: null]);
+            'defaultQuota' => default_quota(), 'defaultActive' => default_active(), 'vaultPercent' => vault_percent(), 'upParallel' => up_parallel(), 'disk' => @disk_free_space(storage_dir()) ?: null]);
 
     case 'master.settings':
-        // The space of the accounts without one of their own, the share of it their Vault can use, and whether new accounts
-        // are activated at once
+        // The space of the accounts without one of their own, the share of it their Vault can use, whether new accounts
+        // are activated at once, and how many files an upload sends at the same time (SavDrive and SavPhotos)
         $u = require_master();
         only('POST');
         require_csrf($u);
@@ -1732,8 +1826,13 @@ switch ($r) {
             if ($p < 1 || $p > 100) fail('bad_percent', 422);
             set_setting('vault_percent', (string)$p);
         }
+        if (isset($b['upParallel'])) {
+            $n = (int)$b['upParallel'];
+            if ($n < 1 || $n > 10) fail('bad_parallel', 422);
+            set_setting('up_parallel', (string)$n);
+        }
         if (isset($b['defaultActive'])) set_setting('default_active', !empty($b['defaultActive']) ? '1' : '0');
-        send_json(['ok' => true, 'defaultQuota' => default_quota(), 'defaultActive' => default_active(), 'vaultPercent' => vault_percent()]);
+        send_json(['ok' => true, 'defaultQuota' => default_quota(), 'defaultActive' => default_active(), 'vaultPercent' => vault_percent(), 'upParallel' => up_parallel()]);
 
     case 'master.users':
         // ?q= name or email · ?show=waiting|active|all

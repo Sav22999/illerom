@@ -9,12 +9,14 @@
  * those already in the drive; uploading it again fills the same album. What is not a photo or a video is skipped and
  * listed at the end.
  */
-import { btn, bytes, errText, h, icon, iconBtn, put, toast } from './ui.js';
+import { btn, bytes, dialog, errText, h, icon, iconBtn, toast } from './ui.js';
+import { prefs } from './account.js';
 import { t } from './i18n.js';
 import { S, api, setExtraRequests, toBase64, upload, uploadOne, waitLeft } from './store.js';
 import { slots } from '../../assets/savoffice/slots.js';
 import { canDecode, decodePicture } from '../../assets/savoffice/decode.js';
 import { duration, eta } from '../../assets/savoffice/eta.js';
+import { upPanel } from '../../assets/savoffice/uppanel.js';
 
 const VIDEO = /\.(mp4|mov|m4v|3gp|webm|mkv|avi)$/i;
 // also the RAW of cameras (shown by the JPEG inside them; a JPEG + RAW of the same name is one photo)
@@ -80,8 +82,10 @@ async function run(j) {
   wake(true);
   addEventListener('beforeunload', guard);
   try {
-    // 2 files at a time; one that takes long goes on in an extra slot (../../assets/savoffice/slots.js)
-    j.pool = slots({ take: () => take(j), work: (e) => sendEntry(j, e), normal: 2, onExtra: setExtraRequests, progress: (e) => [e.sent, e.file.size] });
+    // as many files at a time as the admins chose (Admin › Settings of SavDrive, 1–10, 2 at the start: auth.config); one
+    // that takes long goes on in an extra slot (../../assets/savoffice/slots.js)
+    const par = Math.round(Number(S.config?.upParallel));
+    j.pool = slots({ take: () => take(j), work: (e) => sendEntry(j, e), normal: par >= 1 && par <= 10 ? par : 2, onExtra: setExtraRequests, progress: (e) => [e.sent, e.file.size] });
     await j.pool.done;
     // how many photos of each folder went into its album; an album made now that got nothing (all failed) goes away
     for (const m of j.made) m.n = j.list.filter((e) => e.id && e.albumId === m.id).length;
@@ -97,7 +101,7 @@ async function run(j) {
     draw();
     const n = count(j);
     // the new photos are already on the page: only the counts change (or, with photos already there put into an album, the album again)
-    if (n.done || j.made.length) dispatchEvent(new CustomEvent('savphotos-changed', { detail: { live: !j.list.some((e) => e.state === 'skip' && e.albumId) } }));
+    if (n.done || j.made.length) dispatchEvent(new CustomEvent('savphotos-changed', { detail: { live: !j.list.some((e) => (e.state === 'skip' && e.albumId) || (e.replace && e.state === 'done')) } }));
     if (!j.ctrl.signal.aborted || j.quota) {
       const say = [n.fail ? t('up_end_fail', n) : t('up_end', n), ...j.made.filter((a) => !a.err).map((a) => t(a.reused ? 'up_album_more' : 'up_album', { name: a.name, n: a.n })), j.others.length ? t('up_others', { n: j.others.length }) : ''];
       toast(say.filter(Boolean).join(' '), n.fail || j.others.length ? 'warning' : 'success', { duration: 8000 });
@@ -163,7 +167,15 @@ async function checked(j, e) {
         const batch = j.list.filter((x) => !x.checked && x.state === 'wait').slice(0, 40);
         for (const x of batch) { x.hash = await hashOf(x.file); if (j.ctrl.signal.aborted) throw Object.assign(new Error('aborted'), { code: 'aborted' }); }
         const r = await api('photos.check', { items: batch.map((x) => ({ h: x.hash || '', n: x.file.name, s: x.file.size })) });
-        for (const k of r.have) { batch[k].state = 'skip'; batch[k].id = r.ids?.[k] || null; }
+        // already there: asked once what to do with them (the choice holds for those found later in this backup too)
+        if (r.have.length && !j.dup) {
+          j.dup = await askDup(r.have.map((k) => batch[k].file.name));
+          if (!j.dup) { j.ctrl.abort(); throw Object.assign(new Error('aborted'), { code: 'aborted' }); } // Cancel: the backup stops
+        }
+        for (const k of r.have) {
+          const x = batch[k], id = r.ids?.[k] || null;
+          if (j.dup === 'skip' || !id) { x.state = 'skip'; x.id = id; } else if (j.dup === 'replace') x.replace = id; // keep: sent as a new photo
+        }
         // photos already in the drive still go into the album of their folder (or the one they were dropped on), now
         const into = new Map();
         for (const x of batch) if (x.state === 'skip' && x.id && (j.album || x.folder)) { const key = j.album ? '' : x.folder; into.set(key, [...(into.get(key) || []), x]); }
@@ -179,6 +191,25 @@ async function checked(j, e) {
     }
     await asking;
   }
+}
+
+/**
+ * Some photos of the backup are already in SavPhotos (the same content, or the same name and size): skip them (the
+ * default: only what is new travels; those of a folder still go into its album), keep both (sent again as new photos)
+ * or replace them (the new file becomes the content of the one there: its albums and favourite stay). Asked
+ * once, as SavDrive asks before an upload; answers 'skip' | 'keep' | 'replace', or null (Cancel: the backup stops).
+ */
+function askDup(names) {
+  return new Promise((res) => {
+    let out = null;
+    const radio = (v, title, text) => h('sav-radio', { value: v }, h('b', title), h('br'), h('small.muted', text));
+    const choice = h('sav-radio-group', { label: t('dup_q'), value: 'skip' }, radio('skip', t('dup_skip'), t('dup_skip_t')), radio('keep', t('dup_keep'), t('dup_keep_t')), radio('replace', t('dup_replace'), t('dup_replace_t')));
+    const list = h('ul.clist', names.slice(0, 5).map((x) => h('li', { title: x }, x)), names.length > 5 ? h('li.muted', t('dup_more', { n: names.length - 5 })) : null);
+    dialog({ title: t('dup_title'), width: '32rem', cls: 'clashdlg',
+      body: h('div.form', h('p', t('dup_text')), h('div.cbox', h('p.chead', h('b', t('dup_found', { n: names.length }))), list, choice), h('p.muted.small', t('dup_later'))),
+      actions: [{ label: t('cancel') }, { label: t('dup_go'), primary: true, icon: 'upload', run: () => { out = choice.value || 'skip'; } }],
+      onclose: () => res(out) });
+  });
 }
 
 /**
@@ -207,20 +238,20 @@ async function sendOne(j, e) {
   const small = th?.blob && th.blob.size < 650000 ? th.blob : null;
   if (signal.aborted) throw stopped();
   let r;
-  if (f.size > 0 && f.size <= (S.photos?.oneShot || 0)) {
+  if (!e.replace && f.size > 0 && f.size <= (S.photos?.oneShot || 0)) {
     // the file, what the browser knows of it and its small picture in one request: the hosting is asked once per photo
     try { r = await uploadOne(f, folder, meta, small, signal); } catch (x) { if (x.code !== 'too_big') throw x; } // the server takes less than it said: in pieces
   }
   if (!r) {
-    // a big file: in pieces, then its data and its small picture
-    r = await upload(f, folder, { signal, onProgress: (n) => { e.sent = n; draw(); } });
+    // a big file (or one that replaces the photo already there): in pieces, then its data and its small picture
+    r = await upload(f, e.replace ? null : folder, { signal, replace: e.replace || null, onProgress: (n) => { e.sent = n; draw(); } });
     const thumb = small ? await toBase64(small).catch(() => null) : null;
     const a = await api('photos.added', { id: r.item.id, ...meta, thumb }).catch(() => null);
     r.photo = a?.photo;
   }
   e.id = r.item.id;
   // the page shows it at once, in its place by date, while the others are still travelling
-  if (r.photo) dispatchEvent(new CustomEvent('savphotos-photo', { detail: { photo: r.photo, album: e.albumId, total: j.list.length } }));
+  if (r.photo && !e.replace) dispatchEvent(new CustomEvent('savphotos-photo', { detail: { photo: r.photo, album: e.albumId, total: j.list.length } }));
   e.sent = f.size;
   if (r.used !== undefined && S.user) { Object.assign(S.user, { used: r.used, quota: r.quota }); dispatchEvent(new CustomEvent('savoffice-space', { detail: { used: r.used, quota: r.quota } })); }
 }
@@ -387,46 +418,69 @@ const count = (j) => {
   }
   return n;
 };
-let panel = null, frame = 0, upMin = false;
+// the panel of the uploads of every app (../../assets/savoffice/uppanel.js): the same as in SavDrive
+const panel = upPanel({ h, icon, iconBtn, btn, t });
+let frame = 0;
+const MAX_ROWS = 300; // thousands of photos: the panel shows the first ones (what is going on comes first)
 // while the hosting makes us wait, the panel counts the seconds
 addEventListener('savphotos-wait', () => { if (!job?.running) return; draw(); const tick = setInterval(() => { draw(); if (!job?.running || !waitLeft()) clearInterval(tick); }, 1000); });
 function draw() {
   if (frame) return;
   frame = requestAnimationFrame(() => { frame = 0; paint(); });
+  if (document.hidden) { cancelAnimationFrame(frame); frame = 0; paint(); } // a page in the background gets no frames
 }
+// the state of a file in the panel, as SavDrive names them
+const ROW = { send: 'run', wait: 'wait', fail: 'error', stop: 'error', skip: 'skip', done: 'done' };
+const ORDER = { run: 0, wait: 2, error: 3, skip: 4, done: 5 };
+let keyN = 0;
+const keyOf = (e) => (e.key ||= 'p' + ++keyN);
 function paint() {
   const j = job;
   tellDesktop(j);
-  if (!j) { panel?.remove(); panel = null; return; }
-  // the panel of the uploads of SavDrive: a card at the bottom, the total, then the files under way and those that failed
-  if (!panel) { panel = h('sav-card.upanel', { appearance: 'elevated', role: 'status', 'aria-live': 'polite' }); document.body.append(panel); }
-  const n = count(j), pc = n.size ? Math.min(100, (n.sent / n.size) * 100) : 100;
-  const title = j.running ? (j.list.some((e) => !e.checked && e.state === 'wait') && !j.list.some((e) => e.state === 'send') ? t('up_checking') : t('up_running')) : j.quota ? t('up_quota') : j.ctrl.signal.aborted ? t('up_stopped') : t('up_done');
-  const rows = [...j.list.filter((e) => e.state === 'send'), ...j.list.filter((e) => e.state === 'fail')].slice(0, 60); // what is being sent first, then what failed
-  put(panel,
-    h('div.uhead', h('b', title), h('span.grow'), iconBtn(upMin ? 'chevron-up' : 'chevron-down', t(upMin ? 'expand' : 'collapse'), () => { upMin = !upMin; paint(); }), j.running ? btn(t('stop'), { size: 'sm', appearance: 'ghost', onclick: () => j.ctrl.abort() }) : iconBtn('x', t('close'), () => { job = null; paint(); })),
-    h('sav-progress-bar', { value: Math.round(pc), max: 100, variant: n.fail || j.quota ? 'warning' : j.running ? 'primary' : 'success', 'aria-label': title }),
-    // the hosting asked for a pause (too many requests): when it goes on
-    j.running && waitLeft() > 0 ? h('small.uwait', icon('clock'), ' ', t('up_wait', { s: Math.ceil(waitLeft() / 1000) })) : null,
-    h('small.usum', t('up_count', { done: n.done + n.skip, n: n.n }) + (n.skip ? ' · ' + t('up_skip', { n: n.skip }) : '') + (n.fail ? ' · ' + t('up_fail', { n: n.fail }) : '') + (n.stop ? ' · ' + t('up_stop_n', { n: n.stop }) : '')),
+  if (!j) { panel.draw(null); return; }
+  const n = count(j);
+  const checking = j.running && j.list.some((e) => !e.checked && e.state === 'wait') && !j.list.some((e) => e.state === 'send');
+  const title = j.running ? (checking ? t('up_checking') : t('up_running')) : j.quota ? t('up_quota') : j.ctrl.signal.aborted ? t('up_stopped') : t('up_done');
+  const all = [...j.list].sort((a, b) => ORDER[ROW[a.state]] - ORDER[ROW[b.state]]);
+  const sum = t('up_count', { done: n.done + n.skip, n: n.n }) + (n.skip ? ' · ' + t('up_skip', { n: n.skip }) : '') + (n.fail ? ' · ' + t('up_fail', { n: n.fail }) : '') + (n.stop ? ' · ' + t('up_stop_n', { n: n.stop }) : '');
+  const wait = j.running ? Math.ceil(waitLeft() / 1000) : 0;
+  const recog = prefs().recog === 'server' ? 'server' : 'device';
+  panel.draw({
+    title,
     // how long it has been going, and how long it still needs at the speed so far
-    j.running && j.at ? h('small.utime.muted', timing(j, n)) : null,
-    rows.length ? h('div.ulist', rows.map((e) => h('div.urow', { 'data-state': e.state === 'fail' ? 'error' : 'run' },
-      h('span.uic', icon(e.state === 'fail' ? 'alert-circle' : isVideo(e.file) ? 'film' : 'image')),
-      h('div.uinfo', h('span.uname', { title: e.file.name }, e.file.name), e.state === 'fail' ? h('small.uerr', errText(e.err)) : h('sav-progress-bar', { value: e.sent, max: e.file.size || 1, 'aria-label': e.file.name })),
-      // a file being sent can be stopped on its own (the others go on), as in SavDrive
-      e.state === 'send' ? iconBtn('x', t('stop_file'), () => { e.abort.abort(); e.state = 'stop'; draw(); }) : null))) : null,
-    j.running ? h('small.muted.ukeep', t('up_keep', { size: bytes(Math.max(0, n.size - n.sent)) })) : null,
-    // what comes after the upload, where it is done and why it takes time (while sending, and once done)
-    j.running || n.done ? h('div.uprep', icon('info'), h('small', h('b', t('up_prep_h')), ' ', t('up_prep'))) : null,
-    // the albums made from the folders, and what was left out because it is not a photo or a video
-    !j.running && j.made.length ? h('div.ulist.umade', j.made.map((a) => h('div.urow', { 'data-state': a.err ? 'error' : 'done' }, h('span.uic', icon(a.err ? 'alert-circle' : 'album')),
-      h('div.uinfo', h('span.uname', a.name), h('small', a.err ? errText(a.err) : t(a.reused ? 'up_album_more' : 'up_album', { name: a.name, n: a.n }))), a.id ? btn(t('open'), { size: 'sm', appearance: 'ghost', href: '#/album/' + a.id }) : null))) : null,
-    j.others.length ? h('div.uskip', h('small.muted', icon('alert-triangle'), ' ', t('up_others', { n: j.others.length })), btn(j.open ? t('hide') : t('show_which'), { size: 'sm', appearance: 'ghost', onclick: () => { j.open = !j.open; paint(); } })) : null,
-    j.open && j.others.length ? h('ul.uskiplist', j.others.slice(0, 200).map((x) => h('li', x)), j.others.length > 200 ? h('li.muted', '…') : null) : null,
-    !j.running && (fails(j).length && !j.quota || j.quota) ? h('div.prow.upact', fails(j).length && !j.quota ? btn(t('retry_failed'), { size: 'sm', icon: 'refresh-cw', onclick: () => { const items = fails(j).map((e) => ({ file: e.file, folder: e.folder })); job = null; startUpload(items, j.album); } }) : null,
-      j.quota ? btn(t('space_drive'), { size: 'sm', icon: 'hard-drive', href: '../savdrive/#/settings' }) : null) : null);
-  panel.classList.toggle('collapsed', upMin);
+    time: j.running && j.at ? timing(j, n) : null,
+    actions: j.running ? [{ key: 'stop', label: t('stop'), run: () => j.ctrl.abort() }] : [{ key: 'close', icon: 'x', label: t('close'), run: () => { job = null; paint(); } }],
+    bar: { value: Math.round(n.size ? Math.min(100, (n.sent / n.size) * 100) : 100), max: 100, variant: n.fail || j.quota ? 'warning' : j.running ? 'primary' : 'success' },
+    above: [
+      { key: 'sum', sig: sum, render: () => h('small.usum', sum) },
+      // the hosting asked for a pause (too many requests): when it goes on
+      wait > 0 ? { key: 'wait', sig: String(wait), render: () => h('small.uwait', icon('clock'), ' ', t('up_wait', { s: wait })) } : null,
+    ].filter(Boolean),
+    rows: all.slice(0, MAX_ROWS).map((e) => {
+      const state = ROW[e.state];
+      return {
+        key: keyOf(e), name: e.file.name, state, sent: e.sent, size: e.file.size,
+        icon: state === 'done' ? 'check-circle' : state === 'error' ? 'alert-circle' : state === 'skip' ? 'ban' : isVideo(e.file) ? 'film' : 'image',
+        note: e.state === 'fail' ? errText(e.err) : e.state === 'stop' ? t('up_stopped_file') : e.state === 'skip' ? t('up_skipped_file') : e.state === 'done' ? bytes(e.file.size) : null,
+        // a file can be stopped on its own (the others go on), as in SavDrive
+        cancel: e.state === 'send' || e.state === 'wait' ? { label: t('stop_file'), run: () => { e.abort.abort(); e.state = 'stop'; draw(); } } : null,
+      };
+    }),
+    more: all.length > MAX_ROWS ? t('up_more', { n: all.length - MAX_ROWS }) : '',
+    below: [
+      j.running ? { key: 'keep', sig: bytes(Math.max(0, n.size - n.sent)), render: () => h('small.muted.ukeep', t('up_keep', { size: bytes(Math.max(0, n.size - n.sent)) })) } : null,
+      // what comes after the upload, where it is done and why it takes time (while sending, and once done)
+      j.running || n.done ? { key: 'prep', sig: recog, render: () => h('div.unote', icon('info'), h('small', h('b', t('up_prep_h')), ' ', t(recog === 'server' ? 'up_prep_srv' : 'up_prep'))) } : null,
+      // the albums made from the folders
+      !j.running && j.made.length ? { key: 'made', sig: JSON.stringify(j.made.map((a) => [a.id, a.n, !!a.err])), render: () => h('div.ulist.umade', j.made.map((a) => h('div.urow', { 'data-state': a.err ? 'error' : 'done' }, h('span.uic', icon(a.err ? 'alert-circle' : 'album')),
+        h('div.uinfo', h('span.uname', a.name), h('small', a.err ? errText(a.err) : t(a.reused ? 'up_album_more' : 'up_album', { name: a.name, n: a.n }))), a.id ? btn(t('open'), { size: 'sm', appearance: 'ghost', href: '#/album/' + a.id }) : null))) } : null,
+      // what was left out because it is not a photo or a video
+      j.others.length ? { key: 'others', sig: j.others.length + '|' + j.open, render: () => [h('div.uskip', h('small.muted', icon('alert-triangle'), ' ', t('up_others', { n: j.others.length })), btn(j.open ? t('hide') : t('show_which'), { size: 'sm', appearance: 'ghost', onclick: () => { j.open = !j.open; paint(); } })),
+        j.open ? h('ul.uskiplist', j.others.slice(0, 200).map((x) => h('li', x)), j.others.length > 200 ? h('li.muted', '…') : null) : null] } : null,
+      !j.running && ((fails(j).length && !j.quota) || j.quota) ? { key: 'act', sig: `${fails(j).length}|${!!j.quota}`, render: () => h('div.uacts2', fails(j).length && !j.quota ? btn(t('retry_failed'), { size: 'sm', icon: 'refresh-cw', onclick: () => { const items = fails(j).map((e) => ({ file: e.file, folder: e.folder })); job = null; startUpload(items, j.album); } }) : null,
+        j.quota ? btn(t('space_drive'), { size: 'sm', icon: 'hard-drive', href: '../savdrive/#/settings' }) : null) } : null,
+    ].filter(Boolean),
+  });
 }
 const fails = (j) => j.list.filter((e) => e.state === 'fail');
 /** SavOffice for Mac, Windows and Linux: the upload going on, for its icon in the menu bar or tray (nothing on the site). */
@@ -448,7 +502,7 @@ function timing(j, n) {
   parts.push(left != null ? t('up_left', { t: duration(left) }) : n.size > n.sent ? t('up_left_wait') : '');
   return parts.filter(Boolean).join(' · ');
 }
-setInterval(() => { if (job?.running && panel) panel.querySelector('.utime')?.replaceChildren(timing(job, count(job))); }, 1000);
+setInterval(() => { if (job?.running) draw(); }, 1000);
 
 // ---------------------------------------------------------------- the screen stays on, the page is not left by mistake
 

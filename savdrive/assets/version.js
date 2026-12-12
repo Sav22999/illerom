@@ -1,7 +1,19 @@
 /** The version of SavDrive (in the footer) and what changed in each one (the page #/changelog). Newest first. */
-export const VERSION = '1.2.11';
+export const VERSION = '1.2.12';
 
 export const CHANGES = [
+  {
+    v: '1.2.12', date: '2026-12-12', items: [
+      ['Uploads: the panel opens as soon as you choose or drop the files, and shows each step: what is already here is looked at, then each folder is created («Folder created», «Already here») before its files travel', 'Caricamenti: il pannello si apre appena scegli o trascini i file e mostra ogni passaggio: prima il controllo di ciò che c’è già, poi la creazione di ogni cartella («Cartella creata», «Già presente») prima che partano i suoi file'],
+      ['Before anything is uploaded, files and folders already here are asked about once: put the files into the folders there or create new ones next to them; skip, keep both or replace the files', 'Prima di caricare qualcosa, per file e cartelle già presenti viene chiesto una volta sola cosa fare: mettere i file nelle cartelle esistenti o crearne di nuove accanto; saltare, mantenere entrambi o sostituire i file'],
+      ['Files added while others are uploading join the same panel at once, and the folders of a new upload are created without waiting for the files already travelling', 'I file aggiunti mentre altri si stanno caricando entrano subito nello stesso pannello, e le cartelle di un nuovo caricamento vengono create senza aspettare i file già in viaggio'],
+      ['The list of the uploads no longer jumps back to the top while you scroll it, and a bar shows the progress of all the files', 'L’elenco dei caricamenti non torna più in cima mentre lo scorri, e una barra mostra l’avanzamento di tutti i file'],
+      ['The time left is said in days, weeks or months when it is more than 48 hours', 'Il tempo rimanente è indicato in giorni, settimane o mesi quando supera le 48 ore'],
+      ['The panel of the uploads is the same as in SavPhotos', 'Il pannello dei caricamenti è lo stesso di SavPhotos'],
+      ['The bar of the page that stays on top while you scroll has rounded corners also at the top', 'La barra della pagina che resta in alto mentre scorri ha gli angoli arrotondati anche in alto'],
+      ['Admin › Settings › Uploads: how many files are uploaded at the same time, in SavDrive and in the backup of SavPhotos (from 1 to 10, 2 at the start)', 'Admin › Impostazioni › Caricamenti: quanti file vengono caricati contemporaneamente, in SavDrive e nel backup di SavPhotos (da 1 a 10, 2 all’inizio)'],
+    ],
+  },
   {
     v: '1.2.11', date: '2026-12-12', items: [
       ['My drive without files of your own says so («No files yet», with Upload files and New folder) also when the folders of the apps of SavOffice, SavPhotos or SavPdfs are there; before, the page stayed empty below them', 'Il mio drive senza file tuoi lo dice («Ancora nessun file», con Carica file e Nuova cartella) anche quando ci sono le cartelle delle app di SavOffice, SavPhotos o SavPdfs; prima sotto di loro la pagina restava vuota'],

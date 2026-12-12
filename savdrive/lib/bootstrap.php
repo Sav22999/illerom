@@ -29,6 +29,7 @@ const GB = 1073741824;
 const DEFAULT_QUOTA = 500 * 1048576;   // 500 MB, until the admins choose another one
 const MAX_QUOTA = 10240 * GB;          // what an admin can give at most as a number (10 TB)
 const UNLIMITED = PHP_INT_MAX;         // a space without a limit (an admin's choice, by person)
+const DEFAULT_UP_PARALLEL = 2;         // how many files an upload sends at the same time (SavDrive, SavPhotos), until the admins choose another (1–10)
 const DEFAULT_VAULT_PERCENT = 25;      // the share of its space the Vault of an account can use, until the admins choose another
 const CHUNK_BYTES = 4194304;           // a piece of an upload (4 MB: under the usual post_max_size of PHP)
 const MAX_NODES = 50000;               // files and folders of one account
@@ -228,6 +229,13 @@ function vault_percent(): int
 {
     $p = (int)setting('vault_percent', (string)DEFAULT_VAULT_PERCENT);
     return $p >= 1 && $p <= 100 ? $p : DEFAULT_VAULT_PERCENT;
+}
+
+/** How many files an upload of SavDrive and SavPhotos sends at the same time (Admin › Settings): 1 to 10. */
+function up_parallel(): int
+{
+    $n = (int)setting('up_parallel', (string)DEFAULT_UP_PARALLEL);
+    return $n >= 1 && $n <= 10 ? $n : DEFAULT_UP_PARALLEL;
 }
 
 /** Whether a new account can use the app at once, or waits for an admin. */

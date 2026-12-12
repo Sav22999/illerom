@@ -17,8 +17,11 @@ export const S = { user: null, csrf: '', config: {}, photos: null };
 // ------------------------------------------------------------------ the pacer
 
 // a steady pace, always under what the hosting takes as an attack (it does not say its limit): at most 2 requests at
-// once, starting at least 0.35 s apart, and never more than 100 in a minute. One number to change if it is too strict.
+// once (or as many as the files uploaded together, chosen in Admin › Settings), starting at least 0.35 s apart, and never
+// more than 100 in a minute. One number to change if it is too strict.
 const MAX = 2, GAP = 350, PER_MINUTE = 100;
+/** With more files uploaded at the same time (Admin › Settings, upParallel of auth.config) as many requests at once: each file keeps one going. */
+const maxNow = () => { const n = Math.round(Number(S.config?.upParallel)); return Math.max(MAX, n >= 1 && n <= 10 ? n : 0); };
 const queue = { hi: [], lo: [], bg: [] }, starts = [];
 // bg: the work SavPhotos does by itself (faces, animals): one request at a time, only when nothing else waits, so what
 // you look at (the API, the small pictures of the grid) always goes first. fg: the requests of those running now
@@ -31,7 +34,7 @@ export const waitLeft = () => Math.max(0, pauseUntil - Date.now());
 function pump() {
   clearTimeout(timer);
   timer = 0;
-  while (running < MAX + extra && (queue.hi.length || queue.lo.length || (queue.bg.length && running === 0))) {
+  while (running < maxNow() + extra && (queue.hi.length || queue.lo.length || (queue.bg.length && running === 0))) {
     const now = Date.now();
     while (starts.length && starts[0] < now - 60000) starts.shift();
     // the next request waits for: a pause asked by the hosting, the distance from the last one, the budget of the minute

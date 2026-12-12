@@ -7,7 +7,8 @@
  *                      done yet, or nothing done for longer than the window)
  *   e.reset()          forget the pace (after a pause, a while in the background, a change of what is done)
  *
- *   duration(sec)      a length of time, short: "45 s", "3 min 20 s", "1 h 05 min", "30 h 00 min" (the same in Italian and in English)
+ *   duration(sec)      a length of time, short: "45 s", "3 min 20 s", "1 h 05 min", "30 h 00 min"; past 48 hours "3 days 4 h",
+ *                      "5 weeks 2 days", "4 months 1 week", "2 years 3 months" (in the language of the page, en or it)
  *
  * The pace is the one of the last `windowMs` (90 s by default), not the average since the start: a slow start (files being
  * checked first, a model loading) or a change of speed (another network, the faces done and the animals going faster) is
@@ -37,9 +38,23 @@ export function eta({ windowMs = 90000, minMs = 5000, minUnits = 0 } = {}) {
   };
 }
 
-export function duration(sec) {
+// past 48 hours the time is said in days, weeks, months and years, in the language of the page (<html lang>)
+const UNITS = {
+  en: { day: ['day', 'days'], week: ['week', 'weeks'], month: ['month', 'months'], year: ['year', 'years'] },
+  it: { day: ['giorno', 'giorni'], week: ['settimana', 'settimane'], month: ['mese', 'mesi'], year: ['anno', 'anni'] },
+};
+export function duration(sec, lang = globalThis.document?.documentElement?.lang) {
   sec = Math.max(0, Math.round(sec));
   if (sec < 60) return Math.max(1, sec) + ' s';
   if (sec < 3600) return Math.floor(sec / 60) + ' min' + (sec % 60 && sec < 600 ? ' ' + (sec % 60) + ' s' : '');
-  return Math.floor(sec / 3600) + ' h ' + String(Math.floor((sec % 3600) / 60)).padStart(2, '0') + ' min';
+  if (sec < 48 * 3600) return Math.floor(sec / 3600) + ' h ' + String(Math.floor((sec % 3600) / 60)).padStart(2, '0') + ' min';
+  const u = UNITS[String(lang || '').slice(0, 2)] || UNITS.en;
+  const say = (n, k) => `${n} ${u[k][n === 1 ? 0 : 1]}`;
+  const both = (n, k, m, l) => say(n, k) + (m ? ' ' + say(m, l) : '');
+  const days = Math.floor(sec / 86400), hours = Math.floor((sec % 86400) / 3600);
+  if (days < 14) return say(days, 'day') + (hours ? ` ${hours} h` : ''); // "3 days 4 h"
+  if (days < 61) return both(Math.floor(days / 7), 'week', days % 7, 'day'); // "5 weeks 2 days"
+  const months = Math.floor(days / 30.44);
+  if (days < 730) return both(months, 'month', Math.floor((days - months * 30.44) / 7), 'week'); // "4 months 1 week"
+  return both(Math.floor(days / 365.25), 'year', Math.floor((days % 365.25) / 30.44), 'month'); // "2 years 3 months"
 }

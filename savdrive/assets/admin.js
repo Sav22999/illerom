@@ -71,16 +71,22 @@ export async function admin(root, tab) {
     // the Vault: the share of the space of each account it can keep (the accounts with a limit of their own keep it)
     const vpc = h('sav-number-input', { label: t('a_vault_percent'), min: 1, max: 100, step: 1, unit: '%', size: 'md', value: o.vaultPercent });
     const vpresets = h('div.prow.wrap', [10, 25, 50, 75, 100].map((n) => btn(`${n}%`, { size: 'sm', appearance: 'outline', onclick: () => { vpc.value = n; } })));
+    // the uploads of SavDrive and SavPhotos: how many files travel at the same time (1–10)
+    const upn = h('sav-number-input', { label: t('a_up_parallel'), min: 1, max: 10, step: 1, size: 'md', value: o.upParallel ?? 2 });
     const save = btn(t('save'), { variant: 'primary', appearance: 'solid', icon: 'check', onclick: async () => {
-      const b = quota.bytes, p = Number(String(vpc.value).replace(',', '.'));
+      const b = quota.bytes, p = Number(String(vpc.value).replace(',', '.')), n = Number(upn.value);
       if (!Number.isFinite(b) || b < UNITS.MB) throw Object.assign(new Error('bad_quota'), { code: 'bad_quota' });
       if (!Number.isInteger(p) || p < 1 || p > 100) throw Object.assign(new Error('bad_percent'), { code: 'bad_percent' });
-      await api('master.settings', { defaultQuota: b, vaultPercent: p, defaultActive: act.value === 'on' });
+      if (!Number.isInteger(n) || n < 1 || n > 10) throw Object.assign(new Error('bad_parallel'), { code: 'bad_parallel' });
+      const r = await api('master.settings', { defaultQuota: b, vaultPercent: p, upParallel: n, defaultActive: act.value === 'on' });
+      Object.assign(ov, { defaultQuota: r.defaultQuota, vaultPercent: r.vaultPercent, upParallel: r.upParallel, defaultActive: r.defaultActive });
+      if (S.config) S.config.upParallel = r.upParallel; // this page uses it at once
       toast(t('settings_saved'), 'success');
     } });
     put(main, h('h1.ah', t('a_settings')), h('p.muted', t('a_settings_t')),
       h('sav-card.acard', h('div.form', h('h2', t('a_space')), h('div', quota, h('p.muted.small.fhelp', t('a_default_quota_t'))), presets, h('p.muted.small', t('a_space_note')))),
       h('sav-card.acard', h('div.form', h('h2', t('vault')), h('div', vpc, h('p.muted.small.fhelp', t('a_vault_percent_t'))), vpresets, h('p.muted.small', t('a_vault_note')))),
+      h('sav-card.acard', h('div.form', h('h2', t('a_uploads')), h('div', upn, h('p.muted.small.fhelp', t('a_up_parallel_t'))), h('p.muted.small', t('a_up_parallel_note')))),
       h('sav-card.acard', h('div.form', h('h2', t('a_new_accounts')), act, h('p.muted.small', t('a_masters_note')))),
       h('div.prow', save));
     return;

@@ -11,6 +11,7 @@ import { S, api, fileUrl, heicThumb, lazyImg, sendCover, setExtraRequests, thumb
 import { videoCover } from '../../assets/savoffice/cover.js';
 import { canDecode, decodeJpeg } from '../../assets/savoffice/decode.js';
 import { slots } from '../../assets/savoffice/slots.js';
+import { upPanel } from '../../assets/savoffice/uppanel.js';
 import { PLACES, brand, commands, credit, go, placeHref, prefs, setPrefs, userMenu } from './account.js';
 import { APPS, KINDS, NAMES, appOf, blankFile, openInApp } from './office.js';
 import { APP_PREVIEW, OFFICE_PREVIEW, contentView, isArchive, lazyApp, lazyFill } from './preview.js';
@@ -65,13 +66,18 @@ export function kindOf(it) {
 const appIcon = (app, size = 40) => h('img', { src: `../${app}/icons/favicon.svg`, alt: '', width: size, height: size, class: 'appic' });
 const FOLDER_COLORS = ['', '#0a6fb0', '#13a079', '#c45a0c', '#c93a2f', '#86329e', '#c2307a', '#b7791f', '#55646f'];
 
-// ------------------------------------------------------------------ uploads: two at a time, in a panel at the bottom
+// ------------------------------------------------------------------ uploads: two at a time, in the panel of the uploads (../../assets/savoffice/uppanel.js)
 
+/** The files: {key, file, folder, name, size, sent, state: wait | run | done | error | skip, abort, opts, send, after, top} */
 const queue = [];
+/** What an upload does before its files travel, a row each: looking at what is already there, making its folders. */
+const preps = [];
+let keyN = 0;
 /** How many uploaded files the folder waits for before showing them: one by one up to 30, then 5, 10 or 25 at a time; LIVE_WAIT at most. */
 const liveBatch = (total) => (total <= 30 ? 1 : total <= 100 ? 5 : total <= 500 ? 10 : 25), LIVE_WAIT = 8000;
-let panel = null, running = false, afterUpload = null, sameForAll = null, upMin = false;
-/** A file with this name is already in the folder: replace it, keep both ("Name (2)"), or leave this one out. */
+let running = false, afterUpload = null, sameForAll = null;
+const panel = upPanel({ h, icon, iconBtn, btn, t });
+/** A file with this name is already in the folder (it arrived after the upload looked): replace it, keep both ("Name (2)"), or leave this one out. */
 function askConflict(name) {
   if (sameForAll) return Promise.resolve(sameForAll);
   return new Promise((res) => {
@@ -84,10 +90,15 @@ function askConflict(name) {
 }
 let batchStart = 0;
 const pace = eta({ windowMs: 60000, minMs: 4000 }); // the speed of the last minute (../../assets/savoffice/eta.js)
+const sending = (q) => q.state === 'run' || q.state === 'wait';
+/** The bytes of all the files of the panel (those cancelled, failed or skipped left out), and how many have arrived: the bar on top. */
+function totals() {
+  const live = queue.filter((q) => q.state !== 'error' && q.state !== 'skip');
+  return { max: live.reduce((n, q) => n + q.size, 0) || 1, value: live.reduce((n, q) => n + (q.state === 'done' ? q.size : q.state === 'run' ? q.sent : 0), 0), variant: 'primary' };
+}
 /** How long the uploads have been going and, from the speed of the last minute, how long they still need. */
 function timing() {
-  const live = queue.filter((q) => q.state !== 'error'), total = live.reduce((n, q) => n + q.size, 0);
-  const sent = live.reduce((n, q) => n + (q.state === 'done' ? q.size : q.state === 'run' ? q.sent : 0), 0);
+  const { max: total, value: sent } = totals();
   pace.add(sent);
   const left = pace.left(total - sent), parts = [t('up_elapsed', { t: duration((Date.now() - batchStart) / 1000) })];
   parts.push(left != null ? t('up_left', { t: duration(left) }) : total > sent ? t('up_left_wait') : '');
@@ -98,47 +109,66 @@ let told = false;
 function tellDesktop() {
   const d = window.SavOfficeDesktop;
   if (!d?.uploads) return;
-  const live = queue.filter((q) => q.state === 'run' || q.state === 'wait');
+  const live = queue.filter(sending);
   if (!live.length) { if (told) d.uploads(null); told = false; return; }
-  const all = queue.filter((q) => q.state !== 'error');
+  const all = queue.filter((q) => q.state !== 'error' && q.state !== 'skip');
   d.uploads({ left: live.length, n: all.length, size: all.reduce((n, q) => n + q.size, 0), sent: all.reduce((n, q) => n + (q.state === 'done' ? q.size : q.state === 'run' ? q.sent : 0), 0) });
   told = true;
 }
-setInterval(() => { if (panel && queue.some((q) => q.state === 'run')) panel.querySelector('.utime')?.replaceChildren(timing()); tellDesktop(); }, 1000);
+setInterval(() => { if (queue.some((q) => q.state === 'run')) drawPanel(); else tellDesktop(); }, 1000);
+
+const ORDER = { run: 0, prep: 1, wait: 2, error: 3, skip: 4, done: 5 };
+const MAX_ROWS = 300; // a folder of thousands of files: the panel shows the first ones (what is going on comes first)
+/** The uploads under way (their ctrl stops what they still do before the files travel). */
+const jobs = new Set();
+const cancelOne = (q) => { q.abort.abort(); q.state = 'error'; q.error = t('cancelled'); drawPanel(); };
+function stopAll() {
+  for (const j of jobs) j.ctrl.abort();
+  for (const q of queue) if (sending(q)) { q.abort.abort(); q.state = 'error'; q.error = t('cancelled'); }
+  for (const p of preps) if (p.state === 'prep') { p.state = 'error'; p.note = t('cancelled'); }
+  drawPanel();
+}
+function clearPanel() { queue.length = 0; preps.length = 0; drawPanel(); }
 function drawPanel() {
   tellDesktop();
-  if (!queue.length) { panel?.remove(); panel = null; batchStart = 0; pace.reset(); return; }
-  if (!panel) { panel = h('sav-card.upanel', { appearance: 'elevated' }); document.body.append(panel); }
-  const done = queue.filter((q) => q.state === 'done').length, active = queue.some((q) => q.state === 'wait' || q.state === 'run');
-  // while it uploads: one button stops everything (what is done stays); then the panel can be closed
-  const stopAll = () => { for (const q of queue) if (q.state === 'run' || q.state === 'wait') { q.abort.abort(); q.state = 'error'; q.error = t('cancelled'); } drawPanel(); };
-  if (active && !batchStart) { batchStart = Date.now(); pace.reset(); }
-  if (!active) batchStart = 0;
-  put(panel, h('div.uhead', h('div.utitle', h('b', active ? t('uploading', { n: queue.length - done }) : t('uploaded', { n: done })), active ? h('small.utime.muted', timing()) : null), h('span.grow'),
-    iconBtn(upMin ? 'chevron-up' : 'chevron-down', t(upMin ? 'expand' : 'collapse'), () => { upMin = !upMin; drawPanel(); }),
-    active ? btn(t('cancel_all'), { size: 'sm', appearance: 'ghost', onclick: stopAll }) : iconBtn('x', t('close'), () => { queue.length = 0; drawPanel(); })),
-    // what is still going on at the top (the one being sent, then those waiting), what is over under them
-    h('div.ulist', [...queue].sort((a, b) => ORDER[a.state] - ORDER[b.state]).map((q) => h('div.urow', { 'data-state': q.state },
-      h('span.uic', icon(q.state === 'done' ? 'check-circle' : q.state === 'error' ? 'alert-circle' : kindOf({ name: q.name, mime: q.file?.type || '' }).ic)),
-      h('div.uinfo', h('span.uname', { title: q.name }, q.name), q.state === 'error' ? h('small.uerr', q.error) : q.state === 'done' ? h('small', bytes(q.size)) : h('sav-progress-bar', { value: q.sent, max: q.size || 1, 'aria-label': q.name })),
-      q.state === 'run' || q.state === 'wait' ? iconBtn('x', t('cancel'), () => { q.abort.abort(); q.state = 'error'; q.error = t('cancelled'); drawPanel(); }) : null))));
-  panel.classList.toggle('collapsed', upMin);
+  if (!queue.length && !preps.length) { panel.draw(null); batchStart = 0; pace.reset(); return; }
+  const left = queue.filter(sending).length, done = queue.filter((q) => q.state === 'done').length;
+  const preparing = preps.some((p) => p.state === 'prep');
+  if (left && !batchStart) { batchStart = Date.now(); pace.reset(); }
+  if (!left) batchStart = 0;
+  // what is still going on at the top (the files being sent, the folders being made, then those waiting), what is over under them
+  const all = [...preps, ...queue].sort((a, b) => ORDER[a.state] - ORDER[b.state]);
+  panel.draw({
+    title: left ? t('uploading', { n: left }) : preparing ? t('up_preparing') : t('uploaded', { n: done }),
+    time: left ? timing() : null,
+    bar: left ? totals() : null,
+    // while it uploads: one button stops everything (what is done stays); then the panel can be closed
+    actions: left || preparing ? [{ key: 'stop', label: t('cancel_all'), run: stopAll }] : [{ key: 'close', icon: 'x', label: t('close'), run: clearPanel }],
+    rows: all.slice(0, MAX_ROWS).map((x) => (x.file ? {
+      key: x.key, name: x.name, state: x.state, sent: x.sent, size: x.size,
+      icon: x.state === 'done' ? 'check-circle' : x.state === 'error' ? 'alert-circle' : x.state === 'skip' ? 'ban' : kindOf({ name: x.name, mime: x.file?.type || '' }).ic,
+      note: x.state === 'error' ? x.error : x.state === 'skip' ? x.note || t('conflict_skipped') : x.state === 'done' ? bytes(x.size) + (x.note ? ' · ' + x.note : '') : null,
+      cancel: sending(x) ? { label: t('cancel'), run: () => cancelOne(x) } : null,
+    } : { key: x.key, name: x.name, state: x.state, icon: x.state === 'error' ? 'alert-circle' : x.icon, note: x.note })),
+    more: all.length > MAX_ROWS ? t('up_more', { n: all.length - MAX_ROWS }) : '',
+  });
 }
 // a reload or a closed tab while files are uploading: the browser asks first (what is not sent yet would be lost)
-addEventListener('beforeunload', (e) => { if (queue.some((q) => q.state === 'run' || q.state === 'wait')) { e.preventDefault(); e.returnValue = ''; } });
+addEventListener('beforeunload', (e) => { if (queue.some(sending) || preps.some((p) => p.state === 'prep')) { e.preventDefault(); e.returnValue = ''; } });
 
-const ORDER = { run: 0, wait: 1, error: 2, done: 3 };
 /** Files the systems leave in folders (macOS, Windows): never uploaded. */
 const JUNK = /^(\.DS_Store|Thumbs\.db|desktop\.ini|\._.*|\.localized|\.Spotlight-V100|\.Trashes|\.fseventsd)$/i;
-/** items: [{file, folder, name}] */
+/** items: [{file, folder, name, opts, skip, note}]: they join the files already travelling (in the same panel) */
 function enqueue(items) {
   items = items.filter((x) => !JUNK.test(x.name || x.file.name));
   if (!items.length) return;
-  for (const x of items) queue.push({ ...x, name: x.name || x.file.name, size: x.file.size, sent: 0, state: 'wait', abort: new AbortController() });
+  for (const x of items) queue.push({ ...x, key: 'f' + ++keyN, name: x.name || x.file.name, size: x.file.size, sent: 0, state: x.skip ? 'skip' : 'wait', abort: new AbortController() });
   drawPanel();
+  if (!items.some((x) => !x.skip)) return;
   if (pool && !pool.over) pool.poke(); else run();
 }
-const UP_PARALLEL = 2; // how many files travel at the same time (like SavPhotos); one that takes long goes on in an extra slot (../../assets/savoffice/slots.js)
+/** How many files travel at the same time (like SavPhotos): chosen by the admins (Admin › Settings, 1–10, 2 at the start: auth.config); one that takes long goes on in an extra slot (../../assets/savoffice/slots.js) */
+const upParallel = () => { const n = Math.round(Number(S.config?.upParallel)); return n >= 1 && n <= 10 ? n : 2; };
 let pool = null;
 async function run() {
   if (running) return;
@@ -147,9 +177,8 @@ async function run() {
   const take = () => { const q = queue.find((x) => x.state === 'wait'); if (q) q.state = 'run'; return q || null; };
   const send = async (q) => {
     drawPanel();
-    let last = 0;
     try {
-      const opts = { name: q.name, signal: q.abort.signal, onProgress: (n) => { q.sent = n; if (Date.now() - last > 150) { last = Date.now(); drawPanel(); } } };
+      const opts = { name: q.name, signal: q.abort.signal, onProgress: (n) => { q.sent = n; drawPanel(); }, ...(q.opts || {}) };
       let r;
       // a video: its cover drawn meanwhile from the file on this device (nothing travels for it), sent once it has arrived
       // the small picture of what the server cannot read, made here from the file: a frame of a video, a HEIC, a TIFF
@@ -160,11 +189,13 @@ async function run() {
       try { r = await (q.send || upload)(q.file, q.folder, opts); } catch (e) {
         if (e.code !== 'name_taken') throw e;
         const what = await askConflict(q.name);
-        if (what === 'skip') { q.state = 'error'; q.error = t('conflict_skipped'); drawPanel(); return; }
+        if (what === 'skip') { q.state = 'skip'; drawPanel(); return; }
         r = await upload(q.file, q.folder, what === 'replace' ? { ...opts, replace: e.data.existing } : { ...opts, conflict: 'rename' });
       }
       q.state = 'done';
       q.item = r.item;
+      if (q.opts?.replace) q.note = t('up_replaced');
+      else if (r.item?.name && r.item.name !== q.name) q.note = t('up_named', { name: r.item.name });
       if (cover && r.item?.id) await Promise.race([cover.then((b) => (b ? sendCover(r.item.id, b) : null)).catch(() => {}), new Promise((ok) => setTimeout(ok, 4000))]);
       if (r.used !== undefined) setSpace(r.used, r.quota, r.parts, r.sub);
     } catch (e) {
@@ -174,12 +205,16 @@ async function run() {
     // the file appears in the folder at once (from the answer of the upload, no other request); the whole list once at the end
     if (q.state === 'done') (q.after || afterUpload)?.(q);
   };
-  pool = slots({ take, work: send, normal: UP_PARALLEL, onExtra: setExtraRequests, progress: (q) => [q.sent, q.size] });
-  await pool.done;
+  // files added while the last ones were finishing start in a new round, never left waiting
+  do {
+    pool = slots({ take, work: send, normal: upParallel(), onExtra: setExtraRequests, progress: (q) => [q.sent, q.size] });
+    await pool.done;
+  } while (queue.some((q) => q.state === 'wait'));
   running = false;
   afterUpload?.(null);
   sameForAll = null;
-  if (queue.length && queue.every((q) => q.state === 'done')) setTimeout(() => { if (queue.every((q) => q.state === 'done')) { queue.length = 0; drawPanel(); } }, 4000);
+  const over = () => queue.length && queue.every((q) => q.state === 'done' || q.state === 'skip') && !preps.some((p) => p.state !== 'done') && !jobs.size;
+  if (over()) setTimeout(() => { if (over()) clearPanel(); }, 4000);
 }
 
 /** Files (and folders) dropped from the device: folders are walked, and made again in the drive. */
@@ -194,34 +229,154 @@ async function walkDrop(dt) {
   for (const e of entries) await walk(e, '');
   return out;
 }
-/** Makes the folders of the paths (a/b/c) under `parent` and returns their ids. */
-async function makeFolders(paths, parent) {
+
+/** A row of the panel for a step before the files travel; done(note) / failed(note) when it is over. */
+function prep(ic, name, note) {
+  const p = { key: 'p' + ++keyN, icon: ic, name, note, state: 'prep' };
+  preps.push(p);
+  drawPanel();
+  return p;
+}
+const prepDone = (p, note, state = 'done') => { p.state = state; p.note = note; drawPanel(); };
+const prepGone = (p) => { const i = preps.indexOf(p); if (i >= 0) preps.splice(i, 1); drawPanel(); };
+const cancelled = () => Object.assign(new Error('cancelled'), { code: 'cancelled', silent: true });
+const lastPart = (p) => p.slice(p.lastIndexOf('/') + 1), parentPath = (p) => (p.includes('/') ? p.slice(0, p.lastIndexOf('/')) : '');
+const slices = (a, k) => Array.from({ length: Math.ceil(a.length / k) }, (_, i) => a.slice(i * k, i * k + k));
+/** Every folder of the paths (a/b/c gives a, a/b, a/b/c), the outer ones first. */
+const allDirs = (paths) => {
+  const set = new Set();
+  for (const p of paths) if (p) { const parts = p.split('/').filter(Boolean); for (let i = 1; i <= parts.length; i++) set.add(parts.slice(0, i).join('/')); }
+  return [...set].sort((a, b) => a.split('/').length - b.split('/').length || a.localeCompare(b));
+};
+/** Which of the folders and files of an upload are already where it goes (api upload.check), asked in parts. */
+async function lookUp(folder, dirs, files) {
+  const out = { addOnly: false, dirs: {}, files: {} }, K = 5000;
+  for (let i = 0; i === 0 || i < Math.max(dirs.length, files.length); i += K) {
+    const r = await api('upload.check', { folder: folder || null, dirs: dirs.slice(i, i + K), files: files.slice(i, i + K) }, {}, { top: true });
+    if (r.addOnly) return { addOnly: true, dirs: {}, files: {} };
+    Object.assign(out.dirs, r.dirs || {});
+    Object.assign(out.files, r.files || {});
+  }
+  return out;
+}
+/**
+ * Makes the folders of an upload under `parent`, a level at a time (25 in one request, api folder.batch), each a row of the
+ * panel, and returns their ids by path. there: the folders already there to use as they are (path → id); fresh: the
+ * outer folders are made new next to those with the same name ("Name (2)") instead of being used again.
+ */
+async function makeFolders(dirs, parent, there, fresh, job) {
   const ids = { '': parent };
-  for (const p of [...new Set(paths)].filter(Boolean).sort()) {
-    let cur = '';
-    for (const part of p.split('/')) {
-      const next = cur ? `${cur}/${part}` : part;
-      if (!(next in ids)) ids[next] = (await api('folder.create', { name: part, parent: ids[cur] || null, reuse: true })).item.id; // a folder uploaded again goes into the same one
-      cur = next;
+  const levels = new Map();
+  for (const d of dirs) { const n = d.split('/').length; levels.set(n, [...(levels.get(n) || []), d]); }
+  for (const [, level] of [...levels].sort((a, b) => a[0] - b[0])) {
+    const todo = [];
+    for (const d of level) {
+      if (there[d]) { ids[d] = there[d]; prep('folder', d, t('up_folder_there')).state = 'done'; continue; }
+      todo.push({ d, row: prep('folder', d, t('up_folder_making')) });
+    }
+    for (const part of slices(todo, 25)) {
+      if (job.ctrl.signal.aborted) throw cancelled();
+      let r;
+      try {
+        r = await api('folder.batch', { items: part.map(({ d }) => ({ parent: ids[parentPath(d)] || null, name: lastPart(d), reuse: !(fresh && !d.includes('/')) })) }, {}, { top: true });
+      } catch (e) { for (const { row } of part) prepDone(row, errText(e), 'error'); throw e; }
+      r.items.forEach((it, i) => {
+        const { d, row } = part[i];
+        if (it.error) { prepDone(row, errText({ code: it.error }), 'error'); return; }
+        ids[d] = it.id;
+        prepDone(row, it.reused ? t('up_folder_there') : it.name !== lastPart(d) ? t('up_folder_made_as', { name: it.name }) : t('up_folder_made'));
+      });
+      // a folder that could not be made: nothing goes on (its files would end up in the wrong place)
+      const bad = r.items.find((it) => it.error);
+      if (bad) throw Object.assign(new Error(bad.error), { code: bad.error, silent: true });
     }
   }
   return ids;
 }
+/**
+ * Some of what is uploaded is already there: asked once, before anything travels. dirs: the outer folders already there;
+ * clash(merge): the files already there (with merge false only those outside the folders, the others go into new ones).
+ * Answers {merge, files: replace | keep | skip}, or null (Cancel: nothing is uploaded).
+ */
+function askPlan(dirs, clash) {
+  return new Promise((res) => {
+    let out = null;
+    const names = (list) => h('ul.clist', list.slice(0, 5).map((x) => h('li', { title: x }, x)), list.length > 5 ? h('li.muted', t('clash_more', { n: list.length - 5 })) : null);
+    const radio = (v, title, text) => h('sav-radio', { value: v }, h('b', title), h('br'), h('small.muted', text));
+    const dirChoice = dirs.length ? h('sav-radio-group', { label: t('clash_dirs_q'), value: 'merge' }, radio('merge', t('clash_merge'), t('clash_merge_t')), radio('new', t('clash_newdir'), t('clash_newdir_t', { name: dirs[0] }))) : null;
+    const fileChoice = h('sav-radio-group', { label: t('clash_files_q'), value: 'skip' }, radio('skip', t('clash_skip'), t('clash_skip_t')), radio('keep', t('conflict_keep'), t('clash_keep_t')), radio('replace', t('conflict_replace'), t('clash_replace_t')));
+    const fileHead = h('p.chead'), fileList = h('div'), fileBox = h('div.cbox', fileHead, fileList, fileChoice);
+    const merge = () => !dirChoice || dirChoice.value !== 'new';
+    // the files already there depend on the choice for the folders: into new folders, only those outside them are
+    const files = () => {
+      const list = clash(merge());
+      fileBox.hidden = !list.length;
+      fileHead.replaceChildren(h('b', t('clash_files', { n: list.length })));
+      put(fileList, names(list));
+      return list;
+    };
+    dirChoice?.addEventListener('sav-change', files);
+    dirChoice?.addEventListener('change', files);
+    files();
+    dialog({ title: t('clash_title'), width: '32rem', cls: 'clashdlg',
+      body: h('div.form', h('p', t('clash_text')), dirs.length ? h('div.cbox', h('p.chead', h('b', t('clash_dirs', { n: dirs.length }))), names(dirs), dirChoice) : null, fileBox),
+      actions: [{ label: t('cancel') }, { label: t('clash_go'), primary: true, icon: 'upload', run: () => { out = { merge: merge(), files: fileChoice.value || 'skip' }; } }],
+      onclose: () => res(out) });
+  });
+}
+/**
+ * An upload from the device (chosen, dropped, pasted): the panel opens at once; first what is already there is looked for
+ * (and asked about once), then the folders are made, each shown, and the files join the queue.
+ * list: [{file, path}] (path: the folders inside the upload that hold the file, "Holidays/2026")
+ */
 async function uploadAll(list, folder) {
   // the files the systems leave in folders, and the folders of them (__MACOSX), stay out: no empty folder made for them
   list = list.filter((x) => !JUNK.test(x.file.name) && !/(^|\/)(__MACOSX|\.Spotlight-V100|\.Trashes|\.fseventsd)(\/|$)/.test(x.path || ''));
   if (!list.length) return;
+  const job = { ctrl: new AbortController() };
+  jobs.add(job);
+  const look = prep('file-search', t('up_look'), t('up_look_t', { n: list.length }));
+  const stop = () => { if (job.ctrl.signal.aborted) throw cancelled(); };
   try {
-    const ids = await makeFolders(list.map((x) => x.path), folder);
-    if (list.some((x) => x.path)) afterUpload?.(null); // the folders just made show up before their files travel
+    const fileKey = (x) => (x.path ? x.path + '/' : '') + x.file.name;
+    const dirs = allDirs(list.map((x) => x.path || ''));
+    const found = await lookUp(folder, dirs, list.map(fileKey));
+    stop();
+    const topThere = dirs.filter((d) => !d.includes('/') && found.dirs[d]);
+    const clash = (merge) => list.filter((x) => found.files[fileKey(x)] && (merge || !x.path)).map(fileKey);
+    let plan = { merge: true, files: 'skip' };
+    if (!found.addOnly && (topThere.length || clash(true).length)) {
+      // the panel stays while the question is open, saying what it waits for
+      look.note = t('up_look_ask');
+      drawPanel();
+      plan = await askPlan(topThere, clash);
+      stop();
+      if (!plan) { prepDone(look, t('cancelled'), 'error'); return; } // Cancel: nothing travels
+    }
+    prepGone(look);
+    const ids = await makeFolders(dirs, folder, plan.merge ? found.dirs : {}, !plan.merge, job);
+    stop();
+    if (dirs.length) afterUpload?.(null); // the folders just made show up before their files travel
     // top: the folder dropped (or chosen) that holds the file, as a card of the folder that is open: its count grows live
     // a file with no path (pasted with ⌘/Ctrl+V, a screenshot, a text) goes into the folder given, like the others at its top
-    enqueue(list.map((x) => ({ file: x.file, folder: ids[x.path || ''] || null, top: x.path ? ids[x.path.split('/')[0]] || null : null })));
-  } catch (e) { fail(e); }
+    enqueue(list.map((x) => {
+      const base = { file: x.file, folder: ids[x.path || ''] || null, top: x.path ? ids[x.path.split('/')[0]] || null : null };
+      const had = (plan.merge || !x.path) && found.files[fileKey(x)];
+      if (!had) return base;
+      if (plan.files === 'skip') return { ...base, skip: true, note: t('up_skip_there') };
+      return { ...base, opts: plan.files === 'replace' ? { replace: had } : { conflict: 'rename' } };
+    }));
+  } catch (e) {
+    if (look.state === 'prep') prepDone(look, e.code === 'cancelled' ? t('cancelled') : errText(e), 'error');
+    if (e.code !== 'cancelled') fail(e);
+  } finally {
+    jobs.delete(job);
+    drawPanel();
+  }
 }
 // the Vault (vault.js) sends its files through the same panel, with its own q.send and q.after
 export { duration };
-export { enqueue as queueUploads, walkDrop, pick as pickFiles, setSpace as showSpace };
+export { enqueue as queueUploads, uploadAll as uploadItems, walkDrop, pick as pickFiles, setSpace as showSpace };
 const pick = (o = {}) => new Promise((res) => {
   const i = h('input', { type: 'file', multiple: true, webkitdirectory: o.dir || null });
   i.addEventListener('change', () => res([...i.files]));

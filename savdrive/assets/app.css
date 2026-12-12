@@ -175,11 +175,9 @@ button.lnk { border: 0; background: none; padding: .15rem; border-radius: 6px; }
 .offb img { border-radius: 9px; flex: none; } .offb span { display: grid; line-height: 1.25; min-width: 0; } .offb b { font-weight: 600; font-size: .9rem; } .offb small { color: var(--sav-color-text-muted); font-size: .74rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .kindhead { display: flex; align-items: center; gap: .8rem; } .kindhead img { border-radius: 11px; } .kindhead > div { display: grid; }
 /* uploads */
-.upanel { position: fixed; right: max(1rem, env(safe-area-inset-right)); bottom: max(1rem, env(safe-area-inset-bottom)); z-index: 60; width: min(24rem, calc(100vw - 2rem)); --sav-card-padding: .8rem .9rem; }
-.uhead { display: flex; align-items: center; gap: .5rem; margin-bottom: .4rem; } .ulist { display: grid; gap: .5rem; max-height: 40vh; overflow: auto; }
-.upanel.collapsed > :not(.uhead) { display: none; } .upanel.collapsed .uhead { margin-bottom: 0; }
-.urow { display: flex; align-items: center; gap: .6rem; } .uic { display: grid; color: var(--sav-color-text-muted); font-size: 1.1rem; } .urow[data-state=done] .uic { color: var(--sav-color-success); } .urow[data-state=error] .uic, .uerr { color: var(--sav-color-danger); }
-.uinfo { flex: 1; min-width: 0; display: grid; gap: .2rem; } .uname { font-size: .86rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .uinfo small { font-size: .76rem; color: var(--sav-color-text-muted); }
+/* the panel of the uploads: ../../assets/savoffice/uppanel.css (shared with SavPhotos); before an upload, what is already there */
+.clashdlg .cbox { display: grid; gap: .5rem; margin-top: .9rem; } .clashdlg .chead { margin: 0; }
+.clashdlg .clist { margin: 0; padding: 0 0 0 1.1rem; font-size: .84rem; color: var(--sav-color-text-muted); } .clashdlg .clist li { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 /* moving, colours, sharing */
 .mbox { max-height: 50vh; overflow: auto; border: 1px solid var(--sav-color-border); border-radius: 12px; padding: .3rem; } .mtree { display: block; } .mfi { color: var(--fc); display: inline-grid; }
 .swatches { display: grid; grid-template-columns: repeat(3, 1fr); gap: .6rem; } .swatch { display: grid; place-items: center; height: 3.4rem; border-radius: 12px; border: 2px solid transparent; background: color-mix(in oklab, var(--fc) 14%, transparent); color: var(--fc); font-size: 1.5rem; cursor: pointer; } .swatch[aria-pressed=true] { border-color: var(--fc); } .swatch:focus-visible { outline: 2px solid var(--sav-color-focus); }
@@ -360,7 +358,6 @@ summary.ar { list-style: none; cursor: pointer; border-radius: 0; } summary.ar::
 /* a space: a number and its unit, side by side and of the same height */
 .sizef { display: flex; align-items: flex-end; gap: .5rem; } .sizef .unitsel { width: 6.5rem; flex: none; } .fhelp { margin: .35rem 0 0; }
 /* the upload panel: how long it has taken and how long it still needs */
-.upanel .utitle { display: grid; gap: .1rem; min-width: 0; } .upanel .utime { font-size: .78rem; font-variant-numeric: tabular-nums; }
 /* the Vault (vault.js): encrypted in the browser */
 .vwrap { display: grid; justify-items: center; padding: .4rem 0 2rem; }
 .vlcard { width: min(40rem, 100%); } .vlcard.vsmall { width: min(31rem, 100%); }
@@ -417,7 +414,7 @@ summary.ar { list-style: none; cursor: pointer; border-radius: 0; } summary.ar::
 .tlock { justify-items: center; text-align: center; } .tlock h1 { font-size: 1.35rem; margin: 0; } .tlock p { margin: 0; } .tlock sav-password, .tlock sav-button { width: 100%; }
 /* phones and tablets: the places in the bar at the bottom (SavOffice.bottomNav); the row of places at the top is left out */
 @media (max-width: 900px) {
-  .hside > sav-menu.dnav { display: none; } .upanel { bottom: calc(4.8rem + env(safe-area-inset-bottom)); }
+  .hside > sav-menu.dnav { display: none; }
 }
 /* the link as a QR code (share dialog) */
 .qrwrap { display: grid; gap: .7rem; justify-items: start; } .qrbox { display: grid; grid-template-columns: 9.5rem minmax(0, 1fr); gap: 1rem; align-items: center; width: 100%; } .qrbox[hidden] { display: none; } .qrbox .stack { justify-items: start; }
