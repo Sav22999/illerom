@@ -10,7 +10,7 @@ const W = {
     cloud: 'SavDrive', cloud_t: '{u} of {q} used', cloud_unl: '{u} used', cloud_full: 'Almost out of space', upd1: '1 update ready', updn: '{n} updates ready', settings: 'Settings' },
 };
 const ALL = { search: true, apps: true, cloud: false, uploads: true, updates: true };
-let S = { lang: 'en', apps: [], uploads: [], opts: ALL, cloud: null, updates: 0 }, query = '';
+let S = { lang: 'en', apps: [], uploads: [], opts: ALL, cloud: null, updates: 0, max: 600 }, query = '';
 const O = () => ({ ...ALL, ...(S.opts || {}) });
 const t = (k, v = {}) => (W[S.lang] || W.en)[k].replace(/\{(\w+)\}/g, (m, x) => v[x] ?? m);
 function h(sel, attrs, ...kids) {
@@ -92,7 +92,19 @@ function draw() {
   drawUps(); drawGrid();
 }
 let fitting = 0;
-function fit() { cancelAnimationFrame(fitting); fitting = requestAnimationFrame(() => window.savtray.size(Math.ceil(root.getBoundingClientRect().height))); }
+/** The panel as tall as what it shows, up to S.max (the screen): beyond it the grid of the apps scrolls in the space left,
+ * at least about two rows, and the bottom bar (Open SavOffice, Quit) stays inside the window. */
+function fit() {
+  cancelAnimationFrame(fitting);
+  fitting = requestAnimationFrame(() => {
+    const max = S.max || 600, inGrid = root.contains(grid);
+    const rest = root.getBoundingClientRect().height - (inGrid ? grid.getBoundingClientRect().height : 0);
+    const full = rest + (inGrid ? grid.scrollHeight : 0);
+    const cap = inGrid && full > max ? Math.max(200, Math.floor(max - rest)) + 'px' : '';
+    if (grid.style.maxHeight !== cap) grid.style.maxHeight = cap;
+    window.savtray.size(Math.ceil(Math.min(full, Math.max(max, rest + (cap ? parseFloat(cap) : 0)))));
+  });
+}
 new ResizeObserver(fit).observe(root);
 
 if (navigator.userAgent.includes('Mac')) document.documentElement.classList.add('mac');

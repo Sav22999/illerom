@@ -58,8 +58,17 @@ const pc = (u) => (u.size ? Math.min(99, Math.floor((u.sent / u.size) * 100)) : 
 const nameOf = (slug) => deps.apps(true).find((a) => a.slug === slug)?.name || slug;
 const upText = (u) => t('left', { app: nameOf(u.slug), left: u.left, n: u.n, pc: pc(u) });
 
-/** What the panel shows. */
+/** The tallest the panel can be: the screen of the icon, less a margin, and never more than MAX_H. */
+const MAX_H = 720, MIN_H = 160;
+function maxHeight() {
+  const b = tray?.getBounds(), known = b && b.width > 0 && b.height > 0;
+  const at = known ? { x: b.x + b.width / 2, y: b.y + b.height / 2 } : screen.getCursorScreenPoint();
+  return Math.max(MIN_H, Math.min(MAX_H, screen.getDisplayNearestPoint(at).workArea.height - 24));
+}
+
+/** What the panel shows; max: its tallest, so that the grid of the apps scrolls in what is left and the bottom stays in. */
 const state = () => ({
+  max: maxHeight(),
   lang: lang(),
   apps: deps.apps(),
   uploads: busy.map((u) => ({ ...u, name: nameOf(u.slug), pc: pc(u) })),
@@ -193,7 +202,7 @@ function init(d) {
   ipcMain.handle('tray-quit', () => app.quit());
   ipcMain.handle('tray-size', (e, h) => {
     if (!panel || panel.isDestroyed()) return;
-    const want = Math.max(160, Math.min(600, Math.round(+h || 0)));
+    const want = Math.max(MIN_H, Math.min(maxHeight(), Math.round(+h || 0)));
     if (panel.getSize()[1] !== want) { panel.setSize(400, want); if (panel.isVisible()) place(); }
   });
   // automatic on Windows and Linux: the white or black icon again when the theme of the system changes
