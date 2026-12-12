@@ -1,7 +1,13 @@
 /** The version of SavDrive (in the footer) and what changed in each one (the page #/changelog). Newest first. */
-export const VERSION = '1.2.8';
+export const VERSION = '1.2.9';
 
 export const CHANGES = [
+  {
+    v: '1.2.9', date: '2026-12-12', items: [
+      ['Settings › Space › Check the files: looks for files that are missing or damaged on the server (gone, cut half-way, not beginning as a file of their kind). «Thorough» also reads every file whole and finds those whose content changed by itself. For each one: show it in its folder, replace it with a copy from your device (it keeps name, folder, links and people) or move it to the trash. The files of the Vault are counted too', 'Impostazioni › Spazio › Verifica i file: cerca i file mancanti o danneggiati sul server (spariti, interrotti a metà, che non iniziano come un file del loro tipo). «Approfondita» legge anche ogni file per intero e trova quelli il cui contenuto è cambiato da solo. Per ciascuno: mostralo nella sua cartella, sostituiscilo con una copia dal tuo dispositivo (mantiene nome, cartella, link e persone) o spostalo nel cestino. Vengono contati anche i file del Vault'],
+      ['Uploads: the time left is worked out from the speed of the last minute, so it follows a faster or slower connection', 'Caricamenti: il tempo rimanente viene calcolato dalla velocità dell’ultimo minuto, così segue una connessione che diventa più veloce o più lenta'],
+    ],
+  },
   {
     v: '1.2.8', date: '2026-12-12', items: [
       ['Icons: the same drawing in every SavOffice app (some apps drew the account, the look, the trash and other common icons in another way)', 'Icone: lo stesso disegno in tutte le app di SavOffice (alcune app disegnavano l’account, l’aspetto, il cestino e altre icone comuni in un altro modo)'],

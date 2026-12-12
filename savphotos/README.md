@@ -67,7 +67,11 @@ SavPhotos has no accounts, files, space or database of its own: they are the one
 - **Backup**: files go into My drive › SavPhotos › `<year taken>` (made when missing), two at a time, in pieces (the
   uploads of SavDrive). Before sending, `photos.check` says which are already there: the same SHA-256 (files up to 64 MB:
   the browser reads them whole) or a photo or video with the same name and size anywhere in the drive. So choosing the whole
-  camera roll again sends only what is new.
+  camera roll again sends only what is new. The panel says how long it has been going and about how long it still needs.
+- **How long it still needs**: the backup, People, Animals, Kinds, the dates being read and Duplicates being prepared say
+  about how long is left, from the pace of the last minutes (`../assets/savoffice/eta.js`, shared with SavDrive; for the
+  recognitions `share.js` `pace`/`leftText`: each photo finished counts, so the share of the device among faces, animals
+  and kinds is in it). A pause, the page in the background or a recognition that stops looking start the pace again.
 - **A folder becomes an album**: New › A folder (computers) or a folder dropped on the page: its photos and videos (also
   those in its subfolders and those already in the drive, which `photos.check` names) go into an album with the name of
   the folder (`photos.album.create` with `reuse`: uploading the folder again fills the same album). Every other file is

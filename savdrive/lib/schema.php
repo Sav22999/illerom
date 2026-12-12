@@ -27,6 +27,8 @@
  *              limit of downloads, notice to the owner at each download and message; ready = 0 while its files upload
  * temp_items   what a temporary link gives: a file or folder of the drive (node_id, it stays when the link ends) or a
  *              file uploaded only for the link (bkey, under <storage>/<user_id>/, deleted with the link, counted in the space)
+ * checks       the fingerprint (SHA-256) of each file read by the thorough check of the files, with the size and the date
+ *              it had on the disk then; made by lib/check.php the first time it is needed, goes with its node
  * dav_keys     the passwords of WebDAV (dav/index.php: SavDrive as a drive of Finder, Windows or another app): one per
  *              device, made in the settings and shown once; only a SHA-256 of it is kept (it is random, never chosen)
  * dav_junk     what Finder and other WebDAV clients write next to the files only for themselves (._name, .DS_Store,

@@ -15,6 +15,7 @@ import { addToAlbum, again, albumMenu, didAdd, shareAlbum } from './albums.js';
 import { did, historyDialog, HISTORY_ICON, undoText } from '../../assets/savoffice/undo.js';
 import { memTitle, memoriesStrip, togetherName } from './memories.js';
 import { assignFaces } from './match.js';
+import { leftText, pace } from './share.js';
 
 const TITLES = { all: 'photos', fav: 'favorites', video: 'videos', area: 'area_photos' };
 const PLACE = { together: 'memories', cat: 'cats', animal: 'animals', memory: 'memories', all: 'photos', fav: 'favorites', video: 'videos', album: 'albums', pick: 'albums', search: '', person: 'people', place: 'locations', area: 'locations' };
@@ -104,7 +105,9 @@ export async function library(root, mode, arg) {
   async function scan(left) {
     if (scanning) return;
     scanning = true;
-    const say = (n) => put(note, h('sav-alert', { variant: 'neutral' }, h('sav-spinner', { slot: 'icon' }), t('scanning', { n })));
+    // with about how long it still needs (the files read in the last minutes)
+    const p = pace({ minMs: 8000, minUnits: 1 }), from = left;
+    const say = (n) => { p.add(from - n); const togo = leftText(p, n); put(note, h('sav-alert', { variant: 'neutral' }, h('sav-spinner', { slot: 'icon' }), t('scanning', { n }), togo ? ' ' + togo : null)); };
     say(left);
     try {
       // stops when a round reads nothing (the server keeps a file it cannot read aside, but never ask it in a loop)

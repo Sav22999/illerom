@@ -29,7 +29,14 @@ export function settingsScreen(root, want = '') {
     const pc = u.quota ? Math.min(100, (u.used / u.quota) * 100) : 0;
     return section(t('space'), t('space_t'),
       h('div.orow', h('div.orow-t', h('b', unlimited(u.quota) ? t('space_used_unl', { used: bytes(u.used) }) + ' · ' + t('unlimited').toLowerCase() : t('space_used', { used: bytes(u.used), quota: bytes(u.quota) })), unlimited(u.quota) ? null : h('sav-progress-bar', { value: Math.max(pc, u.used ? 1 : 0), max: 100, 'aria-label': t('space') }), Object.keys(u.parts || {}).length ? h('ul.qparts', spaceParts(u.parts, u.sub)) : null, h('small', t('space_more')))),
-      row(t('trash'), t('space_trash'), small(t('trash'), { icon: 'trash', onclick: () => go('#/trash') })));
+      row(t('trash'), t('space_trash'), small(t('trash'), { icon: 'trash', onclick: () => go('#/trash') })),
+      // which files are missing or damaged on the server (assets/check.js); under it, when it was last done and what it found
+      (() => {
+        const last = h('small.chklast');
+        const show = () => import('./check.js').then((m) => { last.textContent = m.lastCheckText(); }).catch(() => {});
+        show();
+        return row(t('chk_row'), h('span', t('chk_row_t'), ' ', last), small(t('chk_open'), { icon: 'file-search', onclick: () => import('./check.js').then((m) => m.checkDialog(show)).catch(fail) }));
+      })());
   };
 
   const drive = () => section(t('g_drive'), null,

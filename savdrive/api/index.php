@@ -6,6 +6,7 @@
  *               auth.password, auth.forgot, auth.reset, auth.prefs, auth.profile, auth.export, auth.delete
  * Drive:        drive.list, drive.folders, office.get (what an app of SavOffice keeps, listed), folder.create, node.rename, node.move, node.copy, node.star, node.opened, node.color,
  *               node.trash, node.restore, node.delete, trash.empty, node.share
+ * Check:        drive.check (the files of the account that are missing or damaged on the server, a step at a time: lib/check.php)
  * Files:        file.get (GET: the file itself; inline=1 shows it in the page when it is safe), folder.zip (a folder as a ZIP), file.thumb, file.thumbs, file.heads (what the cards show of many files), file.part (a picture inside a file of SavOffice), node.info, upload.start
  *               (conflict: rename keeps both when the name is taken, otherwise 409 name_taken),
  *               upload.chunk (the piece is the body), upload.cancel
@@ -963,6 +964,14 @@ switch ($r) {
         $st->execute([$u['id']]);
         delete_nodes_forever((int)$u['id'], $st->fetchAll(PDO::FETCH_COLUMN));
         send_json(['ok' => true] + drive_space($u));
+
+    case 'drive.check':
+        // {from, deep}: one step of the check of the files of this account (lib/check.php): which are missing or damaged on
+        // the server. Called again with next until it is null.
+        $u = writer();
+        require_once __DIR__ . '/../lib/check.php';
+        $b = body();
+        send_json(drive_check($u, max(0, (int)($b['from'] ?? 0)), !empty($b['deep'])));
 
     case 'node.share':
         // A link anyone can open to see or download a file, or to browse a folder (read only) and download what is in it;

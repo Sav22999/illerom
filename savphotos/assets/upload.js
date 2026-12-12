@@ -14,6 +14,7 @@ import { t } from './i18n.js';
 import { S, api, setExtraRequests, toBase64, upload, uploadOne, waitLeft } from './store.js';
 import { slots } from '../../assets/savoffice/slots.js';
 import { canDecode, decodePicture } from '../../assets/savoffice/decode.js';
+import { duration, eta } from '../../assets/savoffice/eta.js';
 
 const VIDEO = /\.(mp4|mov|m4v|3gp|webm|mkv|avi)$/i;
 // also the RAW of cameras (shown by the JPEG inside them; a JPEG + RAW of the same name is one photo)
@@ -438,17 +439,14 @@ function tellDesktop(j) {
   d.uploads({ left: Math.max(1, n.n - n.done - n.skip - n.fail - n.stop), n: n.n, sent: n.sent, size: n.size });
   told = true;
 }
-/** A length of time, short: "45 s", "3 min 20 s", "1 h 05 min". */
-function duration(sec) {
-  sec = Math.max(0, Math.round(sec));
-  if (sec < 60) return sec + ' s';
-  if (sec < 3600) return Math.floor(sec / 60) + ' min' + (sec % 60 && sec < 600 ? ' ' + (sec % 60) + ' s' : '');
-  return Math.floor(sec / 3600) + ' h ' + String(Math.floor((sec % 3600) / 60)).padStart(2, '0') + ' min';
-}
+/** How long it has been going and, from the speed of the last minute (../../assets/savoffice/eta.js), how long it still needs. */
 function timing(j, n) {
-  const secs = (Date.now() - j.at) / 1000, parts = [t('up_elapsed', { t: duration(secs) })];
-  if (secs > 3 && n.sent > 0 && n.size > n.sent) parts.push(t('up_left', { t: duration(((n.size - n.sent) / n.sent) * secs) }));
-  return parts.join(' · ');
+  j.pace ||= eta({ windowMs: 60000, minMs: 4000 });
+  j.pace.add(n.sent);
+  const left = j.pace.left(n.size - n.sent), parts = [t('up_elapsed', { t: duration((Date.now() - j.at) / 1000) })];
+  // nothing is sent while the files are checked (what is already in the drive): no estimate until the first bytes travel
+  parts.push(left != null ? t('up_left', { t: duration(left) }) : n.size > n.sent ? t('up_left_wait') : '');
+  return parts.filter(Boolean).join(' · ');
 }
 setInterval(() => { if (job?.running && panel) panel.querySelector('.utime')?.replaceChildren(timing(job, count(job))); }, 1000);
 

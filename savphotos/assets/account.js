@@ -109,8 +109,10 @@ export function commands(...groups) {
 const places = () => [['photos', 'images', '#/'], prefs().faces !== false ? ['people', 'smile', '#/people'] : null, ['locations', 'map', '#/places'], ['albums', 'album', '#/albums'], prefs().animals !== false ? ['animals', 'paw-print', '#/animals'] : null, prefs().cats !== false ? ['cats', 'shapes', '#/cats'] : null,
   prefs().memories !== false ? ['memories', 'heart', '#/memories'] : null, ['favorites', 'star', '#/favorites'], ['videos', 'film', '#/videos'], prefs().dupes !== false ? ['duplicates', 'copy', '#/duplicates'] : null].filter(Boolean);
 /** The places as sections of the home: which are pinned and in which order is chosen in Settings › Look (SavOffice.home,
- *  ../../assets/savoffice/savoffice.js); the others are under «More sections». Photos is always pinned. */
-export const homeDefs = () => places().map(([id, ic, href]) => ({ id, icon: ic, href, label: t(id), keep: id === 'photos' || null }));
+ *  ../../assets/savoffice/savoffice.js); the others are under «More sections». Photos is always pinned; People, Animals,
+ *  Kinds and Duplicates are under «More sections» until the person pins them (OFF). */
+const OFF = ['people', 'animals', 'cats', 'duplicates'];
+export const homeDefs = () => places().map(([id, ic, href]) => ({ id, icon: ic, href, label: t(id), keep: id === 'photos' || null, off: OFF.includes(id) || null }));
 // the sections pinned, or their order, chosen again (here, in another tab, from the account): the frame on screen draws them again
 let homeAgain = null;
 addEventListener('savoffice-home', (e) => { if (e.detail?.app === 'savphotos') homeAgain?.(); });

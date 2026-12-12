@@ -25,9 +25,11 @@ SavOffice opened in their app. <https://www.illerom.eu/savdrive/>
 | `lib/archive.php`            | What is inside ZIP, TAR, TAR.GZ and RAR archives, read from their index (plain PHP)   |
 | `lib/vault.php`              | The Vault: encrypted folders and files it cannot read (`api/?r=vault.*`)              |
 | `lib/temp.php`               | Temporary links ("File temporaneo"): expiry, password, downloads, cleanup             |
+| `lib/check.php`              | Checking the files of an account: missing, unreadable, another size, damaged, changed by itself (`drive.check`) |
 | `dav/index.php`              | WebDAV (RFC 4918): My drive as a drive of the computer (Finder, File Explorer, Linux); a password per device (`dav_keys`), the clutter of the systems kept apart (`dav_junk`)|
 | `assets/drive.js`            | The drive: side menu (a bottom bar on phones), folders, cards and rows, selection, uploads, moving, previews |
 | `assets/temp.js`             | Temporary files: the dialog that makes a link, the place Temporary, the page `#/t/<token>` |
+| `assets/check.js`            | Settings › Space › Check the files: the dialog of the check, with the time left and what to do with each file |
 | `assets/admin.js`            | The panel of the master admins                                                        |
 | `assets/vault.js`            | The Vault: PIN, keys and encryption in the browser (Web Crypto), its screen           |
 | `assets/vaultcore.js`        | The core of the Vault (keys, encryption, listing, files), shared with the Vault albums of SavPhotos|
@@ -123,6 +125,15 @@ SavOffice opened in their app. <https://www.illerom.eu/savdrive/>
   `render.js`, the formula engine of SavSpreadsheets), inside a shadow root with that app's stylesheets. Which kinds
   of files show a preview is chosen in Settings → Drive (`prefs.previews`). A 429 that still comes is waited out and the
   request sent again.
+- **Checking the files** (Settings › Space, `assets/check.js`, `lib/check.php`): `drive.check {from, deep}` looks at the
+  files of the account (the trash too) from the id `from` on, for about 2.5 s (4 s or 512 MB when thorough), and answers
+  `next` to go on from. A file is *missing* (not on the disk), *unreadable*, of another *size* than the one saved, or
+  *damaged* (a photo, video, music, PDF, ZIP or Office file whose first bytes are of no known kind: a PNG called .jpg is
+  fine). Thorough: each file is also hashed (SHA-256) and kept in `checks` with its size and its date on the disk; a later
+  thorough check with the same size and date but another hash says it *changed* by itself. At the end, the files of the
+  Vault are only counted (their names are encrypted). The dialog shows the time left (`../assets/savoffice/eta.js`) and,
+  for each file: its folder, a copy from the device in its place (`upload.start` with `replace`), the trash. Nothing is
+  changed by the check itself; `prefs.lastCheck` keeps when it was done and what it found.
 - **Files sent**: only safe types are shown inline (pictures, PDF, video, audio, plain text); everything else is a
   download, always with `nosniff` and a CSP sandbox.
 

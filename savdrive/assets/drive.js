@@ -6,6 +6,7 @@
 import { qr } from './qr.js';
 import { ask, btn, renameDialog, bytes, confirm, copyText, ctxAt, dialog, drop, empty, errText, face, fail, h, icon, iconBtn, item, menuAt, mobile, primary, put, segmented, select, toast } from './ui.js';
 import { getLang, has, t, when } from './i18n.js';
+import { eta, duration } from '../../assets/savoffice/eta.js';
 import { S, api, fileUrl, heicThumb, lazyImg, sendCover, setExtraRequests, thumbFor, thumbUrl, upload, onOtherTab } from './store.js';
 import { videoCover } from '../../assets/savoffice/cover.js';
 import { canDecode, decodeJpeg } from '../../assets/savoffice/decode.js';
@@ -81,21 +82,16 @@ function askConflict(name) {
       onclose: () => { if (all.checked) sameForAll = pick; res(pick); } });
   });
 }
-/** A length of time, short: "45 s", "3 min 20 s", "1 h 05 min". */
-export function duration(sec) {
-  sec = Math.max(0, Math.round(sec));
-  if (sec < 60) return sec + ' s';
-  if (sec < 3600) return Math.floor(sec / 60) + ' min' + (sec % 60 && sec < 600 ? ' ' + (sec % 60) + ' s' : '');
-  return Math.floor(sec / 3600) + ' h ' + String(Math.floor((sec % 3600) / 60)).padStart(2, '0') + ' min';
-}
 let batchStart = 0;
-/** How long the uploads have been going and, from the speed so far, how long they still need ("" at the start). */
+const pace = eta({ windowMs: 60000, minMs: 4000 }); // the speed of the last minute (../../assets/savoffice/eta.js)
+/** How long the uploads have been going and, from the speed of the last minute, how long they still need. */
 function timing() {
   const live = queue.filter((q) => q.state !== 'error'), total = live.reduce((n, q) => n + q.size, 0);
-  const sent = live.reduce((n, q) => n + (q.state === 'done' ? q.size : q.state === 'run' ? q.sent : 0), 0), secs = (Date.now() - batchStart) / 1000;
-  const parts = [t('up_elapsed', { t: duration(secs) })];
-  if (secs > 3 && sent > 0 && total > sent) parts.push(t('up_left', { t: duration(((total - sent) / sent) * secs) }));
-  return parts.join(' · ');
+  const sent = live.reduce((n, q) => n + (q.state === 'done' ? q.size : q.state === 'run' ? q.sent : 0), 0);
+  pace.add(sent);
+  const left = pace.left(total - sent), parts = [t('up_elapsed', { t: duration((Date.now() - batchStart) / 1000) })];
+  parts.push(left != null ? t('up_left', { t: duration(left) }) : total > sent ? t('up_left_wait') : '');
+  return parts.filter(Boolean).join(' · ');
 }
 /** SavOffice for Mac, Windows and Linux: the uploads going on, for its icon in the menu bar or tray (nothing on the site). */
 let told = false;
@@ -111,12 +107,12 @@ function tellDesktop() {
 setInterval(() => { if (panel && queue.some((q) => q.state === 'run')) panel.querySelector('.utime')?.replaceChildren(timing()); tellDesktop(); }, 1000);
 function drawPanel() {
   tellDesktop();
-  if (!queue.length) { panel?.remove(); panel = null; batchStart = 0; return; }
+  if (!queue.length) { panel?.remove(); panel = null; batchStart = 0; pace.reset(); return; }
   if (!panel) { panel = h('sav-card.upanel', { appearance: 'elevated' }); document.body.append(panel); }
   const done = queue.filter((q) => q.state === 'done').length, active = queue.some((q) => q.state === 'wait' || q.state === 'run');
   // while it uploads: one button stops everything (what is done stays); then the panel can be closed
   const stopAll = () => { for (const q of queue) if (q.state === 'run' || q.state === 'wait') { q.abort.abort(); q.state = 'error'; q.error = t('cancelled'); } drawPanel(); };
-  if (active && !batchStart) batchStart = Date.now();
+  if (active && !batchStart) { batchStart = Date.now(); pace.reset(); }
   if (!active) batchStart = 0;
   put(panel, h('div.uhead', h('div.utitle', h('b', active ? t('uploading', { n: queue.length - done }) : t('uploaded', { n: done })), active ? h('small.utime.muted', timing()) : null), h('span.grow'),
     iconBtn(upMin ? 'chevron-up' : 'chevron-down', t(upMin ? 'expand' : 'collapse'), () => { upMin = !upMin; drawPanel(); }),
@@ -224,6 +220,7 @@ async function uploadAll(list, folder) {
   } catch (e) { fail(e); }
 }
 // the Vault (vault.js) sends its files through the same panel, with its own q.send and q.after
+export { duration };
 export { enqueue as queueUploads, walkDrop, pick as pickFiles, setSpace as showSpace };
 const pick = (o = {}) => new Promise((res) => {
   const i = h('input', { type: 'file', multiple: true, webkitdirectory: o.dir || null });

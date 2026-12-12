@@ -15,11 +15,14 @@
  *   shareStats(): the time each one used so far (ms)
  *   reshare(): the settings changed: who may work now. A 'savphotos-share' event whenever the state of one may have changed
  *   scanNote(what, left, text, help): the note on top of People, Animals and Kinds while photos are left: looking (with
- *     Pause), paused (with Resume) or waiting for the faces
+ *     Pause, and about how long it still needs), paused (with Resume) or waiting for the faces
+ *   pace(opts) / leftText(p, left): an estimate of the time left (../../assets/savoffice/eta.js), as a sentence ('' when it
+ *     cannot tell yet); also used while the dates are read (library.js) and the photos prepared for Duplicates (dupes.js)
  */
 import { prefs, setPrefs } from './account.js';
 import { btn, h, icon } from './ui.js';
 import { getLang, t } from './i18n.js';
+import { duration, eta } from '../../assets/savoffice/eta.js';
 
 export const SCANS = ['faces', 'animals', 'cats'];
 const WEIGHT = { faces: 2, animals: 1, cats: 1 };
@@ -89,7 +92,7 @@ export const shareStats = () => ({ ...spent });
 
 export function scanning(what, on) {
   if (on === looking.has(what)) return;
-  if (on) looking.add(what); else looking.delete(what);
+  if (on) looking.add(what); else { looking.delete(what); paces[what].reset(); }
   reshare();
 }
 
@@ -106,12 +109,25 @@ export async function setPaused(what, on) {
   await p;
 }
 
+// the pace of each recognition: the photos it finished in the last 3 minutes of real time, so its share of the device
+// (the others working too) is in it. Each 'savphotos-<what>' event without done is one photo finished.
+export const pace = (o) => eta({ windowMs: 180000, minMs: 20000, minUnits: 3, ...o });
+export const leftText = (p, left) => { const s = p.left(left); return s == null ? '' : t('scan_eta', { t: duration(s) }); };
+const paces = Object.fromEntries(SCANS.map((k) => [k, pace()]));
+const finished = { faces: 0, animals: 0, cats: 0 };
+for (const k of SCANS) addEventListener('savphotos-' + k, (e) => { if (!e.detail?.done) paces[k].add(++finished[k]); });
+// in the background the browser slows the page down (or stops it): the pace starts again when it comes back
+document.addEventListener('visibilitychange', () => { if (document.hidden) for (const k of SCANS) paces[k].reset(); });
+
 export function scanNote(what, left, text, help) {
   if (!left) return null;
   const n = left.toLocaleString(getLang()), state = scanState(what);
   const one = left === 1 ? '_1' : '';
   const toggle = (on) => btn(t(on ? 'scan_pause' : 'scan_resume'), { size: 'sm', appearance: on ? 'ghost' : 'outline', icon: on ? 'pause' : 'play', onclick: () => setPaused(what, on) });
+  if (state) paces[what].reset(); // paused or waiting: the time it stands still is not its pace
   if (state === 'paused') return h('sav-alert.scannote', { variant: 'neutral' }, icon('pause', { slot: 'icon' }), h('span', t('scan_paused' + one, { n })), ' ', toggle(false));
   if (state === 'waiting') return h('sav-alert.scannote', { variant: 'neutral' }, icon('clock', { slot: 'icon' }), h('span', t('scan_waiting' + one, { n })), ' ', toggle(true));
-  return h('sav-alert.scannote', { variant: 'neutral' }, h('sav-spinner', { slot: 'icon' }), h('b', text), help ? h('small.muted', ' ' + help) : null, ' ', toggle(true));
+  // about how long it still needs, once it has looked at a few photos (only while it is looking: not while it rests)
+  const togo = looking.has(what) ? leftText(paces[what], left) || t('scan_eta_wait') : '';
+  return h('sav-alert.scannote', { variant: 'neutral' }, h('sav-spinner', { slot: 'icon' }), h('b', text), togo ? h('span.scaneta', ' ' + togo) : null, help ? h('small.muted', ' ' + help) : null, ' ', toggle(true));
 }

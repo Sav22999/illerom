@@ -1,6 +1,14 @@
 /** The version of SavPhotos (in the footer) and what changed in each one (the page #/changelog). Newest first. */
-export const VERSION = '1.2.14';
+export const VERSION = '1.2.15';
 export const CHANGES = [
+  {
+    v: '1.2.15', date: '2026-12-12', items: [
+      ['People, Animals and Kinds say about how long the search still needs, from the pace of the last minutes (it starts again after a pause, and while SavPhotos is in the background)', 'Persone, Animali e Tipologie dicono circa quanto manca alla fine della ricerca, in base al ritmo degli ultimi minuti (riparte dopo una pausa e quando SavPhotos è in secondo piano)'],
+      ['Also the reading of the dates taken and the preparing of the photos for Duplicates say about how long they still need', 'Anche la lettura delle date di scatto e la preparazione delle foto per i Duplicati dicono circa quanto manca'],
+      ['Backup: the time left is worked out from the speed of the last minute, and stays visible when the panel is collapsed', 'Backup: il tempo rimanente viene calcolato dalla velocità dell’ultimo minuto e resta visibile anche con il pannello ridotto'],
+      ['Side menu: People, Animals, Kinds and Duplicates are under «More sections» unless you pin them (right click on one, or Settings › Look)', 'Menu laterale: Persone, Animali, Tipologie e Duplicati sono in «Altre sezioni» finché non li fissi (clic destro su una sezione, oppure Impostazioni › Aspetto)'],
+    ],
+  },
   {
     v: '1.2.14', date: '2026-12-12', items: [
       ['Icons: the same drawing in every SavOffice app (some apps drew the account, the look, the trash and other common icons in another way)', 'Icone: lo stesso disegno in tutte le app di SavOffice (alcune app disegnavano l’account, l’aspetto, il cestino e altre icone comuni in un altro modo)'],

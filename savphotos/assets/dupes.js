@@ -15,6 +15,7 @@ import { takenLabel, typeLabel } from './grid.js';
 import { did } from '../../assets/savoffice/undo.js';
 import { again } from './albums.js';
 import { bandSelect } from './band.js';
+import { leftText, pace } from './share.js';
 import { refreshSpace } from './library.js';
 
 const RULES = ['size', 'pixels', 'oldest', 'newest'];
@@ -50,10 +51,12 @@ export async function dupesPage(root) {
     const still = () => !gone && me === run;
     try {
       let fresh = await api('photos.dupes', undefined, { quick: 1 });
+      const p = pace({ minMs: 8000, minUnits: 1 }), from = fresh.left || 0; // about how long the preparing still needs
       while (still()) {
         data = { ...fresh, groups: inPlace(data?.groups, fresh.groups) };
         if (!(fresh.left > 0)) break;
-        busy(t(fresh.left === 1 ? 'dupes_scanning_1' : 'dupes_scanning', { n: fresh.left.toLocaleString(getLang()) }));
+        p.add(Math.max(0, from - fresh.left));
+        busy(t(fresh.left === 1 ? 'dupes_scanning_1' : 'dupes_scanning', { n: fresh.left.toLocaleString(getLang()) }) + (leftText(p, fresh.left) ? ' ' + leftText(p, fresh.left) : ''));
         draw();
         await api('photos.dupes.scan', {});
         if (!still()) return;
