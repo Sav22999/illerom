@@ -11,14 +11,26 @@ let me = null;
 /** The account of SavDrive in this browser, when it can use the drive: {csrf}, or null. */
 export const driveMe = (fresh) => ((fresh || !me) ? (me = fetch(api('auth.me'), { credentials: 'same-origin', cache: 'no-store' }).then((r) => r.json()).then((d) => (d.user?.activated ? d : null)).catch(() => null)) : me);
 
-async function post(r, body) {
+/** A POST to SavDrive (a Blob goes as it is: a piece of an upload). query: more of the address; signal: to stop it. */
+export async function drivePost(r, body, { query = '', signal } = {}) {
   const d = await driveMe();
   if (!d) throw Object.assign(new Error('no_drive'), { code: 'no_drive' });
-  const res = await fetch(api(r), { method: 'POST', credentials: 'same-origin', cache: 'no-store', headers: { 'Content-Type': 'application/json', 'X-CSRF-Token': d.csrf }, body: JSON.stringify(body) });
+  const raw = body instanceof Blob;
+  let res;
+  try {
+    res = await fetch(api(r) + query, { method: 'POST', credentials: 'same-origin', cache: 'no-store', signal, headers: { 'Content-Type': raw ? 'application/octet-stream' : 'application/json', 'X-CSRF-Token': d.csrf }, body: raw ? body : JSON.stringify(body) });
+  } catch (e) {
+    if (signal?.aborted) throw Object.assign(new Error('aborted'), { code: 'aborted', silent: true });
+    throw Object.assign(new Error('network'), { code: 'network' });
+  }
   const x = await res.json().catch(() => ({ ok: false, error: 'server' }));
-  if (!res.ok || x.ok === false) throw Object.assign(new Error(x.error || 'server'), { code: x.error || 'server' });
+  if ((!res.ok && x.error !== 'offset') || (x.ok === false && x.error !== 'offset')) throw Object.assign(new Error(x.error || 'server'), { code: x.error || 'server', data: x });
   return x;
 }
+const post = (r, body) => drivePost(r, body);
+/** What SavDrive tells every app (auth.config): how many files an upload sends at the same time (Admin of SavDrive). */
+let cfg = null;
+export const driveConfig = () => (cfg ||= fetch(api('auth.config'), { credentials: 'same-origin', cache: 'no-store' }).then((r) => r.json()).catch(() => ({})));
 
 export const driveRename = (id, name) => post('node.rename', { id, name });
 export const driveTrash = (id) => post('node.trash', { ids: [id] });

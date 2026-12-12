@@ -8,7 +8,7 @@ import { h, icon, item, put } from './ui.js';
 import { getLang, t } from './i18n.js';
 import { S } from './store.js';
 import { appsButton, brand, credit, go, langButton, userMenu } from './account.js';
-import { fromImages, newBlank, openDevice, openDrive } from './files.js';
+import { fromImages, newBlank, openDevice, openDrive, openFolder } from './files.js';
 
 const PLACES = [['mine', 'layout-grid', 'nav_mine', '#/'], ['recent', 'clock', 'nav_recent', '#/recent'], ['starred', 'star', 'nav_starred', '#/starred'], ['bookmarks', 'bookmark', 'nav_bookmarks', '#/bookmarks'], ['trash', 'trash', 'nav_trash', '#/trash']];
 /** The places of the side, in their own order (to: the address): which are pinned and in which order is chosen in Settings
@@ -34,9 +34,9 @@ function searchBox() {
 export function newMenu() {
   const trig = h('sav-button', { variant: 'primary', appearance: 'solid', icon: 'plus', size: 'lg', block: true, slot: 'trigger', class: 'newb' }, t('new'));
   const d = h('sav-dropdown.newd', { placement: 'bottom-start', 'sheet-on-mobile': true, label: t('new') }, trig,
-    item('device', 'file-up', t('open_device')), item('drive', 'hard-drive', t('open_drive')), h('sav-divider'),
+    item('device', 'file-up', t('open_device')), item('folder', 'folder-up', t('open_folder')), item('drive', 'hard-drive', t('open_drive')), h('sav-divider'),
     item('blank', 'file-plus', t('new_blank')), item('images', 'images', t('new_images')));
-  d.addEventListener('sav-select', (e) => { const v = String(e.detail.value); setTimeout(() => { const r = v === 'device' ? openDevice() : v === 'drive' ? openDrive() : v === 'blank' ? newBlank() : fromImages(); r?.catch?.(() => {}); }, 20); });
+  d.addEventListener('sav-select', (e) => { const v = String(e.detail.value); setTimeout(() => { const r = v === 'device' ? openDevice() : v === 'folder' ? openFolder() : v === 'drive' ? openDrive() : v === 'blank' ? newBlank() : fromImages(); r?.catch?.(() => {}); }, 20); });
   return d;
 }
 

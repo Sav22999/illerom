@@ -12,7 +12,7 @@ import { registerIcons } from './icons.js';
 import { getLang, setLang, t } from './i18n.js';
 import { S, api, setCounts } from './store.js';
 import { commands, applyTheme, go, land, reset, setUser, unverified, verify } from './account.js';
-import { isPdf, openDevice, openFile } from './files.js';
+import { droppedFiles, isPdf, openDevice, openFile, openMany } from './files.js';
 
 const root = document.getElementById('app');
 let leave = null, turn = 0, pending = null, here = location.hash, booted = false;
@@ -105,8 +105,14 @@ function dragAnywhere() {
     const list = [...(e.dataTransfer?.files || [])];
     const ed = document.querySelector('.viewer.editing');
     if (ed?.takeFiles) { ed.takeFiles(list); return; }
-    const f = list.find(isPdf);
-    if (f) openFile(f).catch(() => {}); else if (list.length) toast(t('err_not_pdf'), 'danger');
+    // one PDF opens; more, or folders, go into SavDrive and the account together, in the panel of the uploads
+    const walked = droppedFiles(e.dataTransfer);
+    walked.then((all) => {
+      if (all.length > 1 || all.some((x) => x.path)) return openMany(all);
+      const f = all.map((x) => x.file).find(isPdf);
+      if (f) return openFile(f);
+      if (all.length) toast(t('err_not_pdf'), 'danger');
+    }).catch(() => {});
   });
 }
 

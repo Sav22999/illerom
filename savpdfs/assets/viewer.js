@@ -1061,7 +1061,8 @@ export async function viewerScreen(root, id) {
     // on another device
     const tell = (id) => { if (!id || id === V.file.driveId) return; V.file.driveId = id; api('pdf.update', { id: V.file.id, driveId: id }).catch(() => {}); };
     tell(linkedDriveId(V.file.key));
-    if (!V.file.driveId && prefs().autoDrive !== false) window.SavOffice.keepInDrive?.({ folder: 'SavPdfs' }).then((it) => tell(it?.id)).catch(() => {});
+    // a PDF with its name already in SavPdfs: asked first (replace, keep both, not kept); its upload in the panel (upload.js)
+    if (!V.file.driveId && prefs().autoDrive !== false) import('./upload.js').then((m) => window.SavOffice.keepInDrive?.(m.keepHooks())).then((it) => tell(it?.id)).catch(() => {});
   }
   commands([t('tl_title'), TOOLS.filter(([id]) => id !== 'images').map(([id, ic, name]) => [ic, t(name), () => runTool(id, curPdf).catch(fail)])], [V.name, [['search', t('find'), () => openFind(), 'Mod+F'], ['bookmark', t('bookmark_page'), () => toggleBookmark(), 'Mod+D'], ['pencil', t('edit'), () => startEdit()], ['download', t('download'), () => saveOut()], ['share-2', t('share'), () => share()], ['printer', t('print'), () => printDoc(), 'Mod+P'], ['file-text', t('page_text'), () => pageTextDialog()], ['list-ordered', t('go_page'), () => goDialog()], ['moon', t('dark_pages'), () => { nightOver.dark = !(nightOver.dark ?? nightNow().dark); applyNight(); }], ['sun-moon', t('night_light'), () => { nightOver.warm = !(nightOver.warm ?? nightNow().warm); applyNight(); }], canFull ? ['maximize', t('full_screen'), toggleFull, 'F'] : null, ['info', t('properties'), () => info()]]]);
   const beforeUnload = (e) => { if (V.dirty) { e.preventDefault(); e.returnValue = ''; } };

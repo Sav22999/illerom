@@ -22,7 +22,8 @@
  */
 const CSS_URL = new URL('./uppanel.css', import.meta.url).href;
 let styled = false;
-function style() {
+/** The look of the panel and of the question before an upload (upask.js): loaded once. */
+export function panelStyle() {
   if (styled || document.querySelector(`link[href="${CSS_URL}"]`)) { styled = true; return; }
   styled = true;
   document.head.append(Object.assign(document.createElement('link'), { rel: 'stylesheet', href: CSS_URL }));
@@ -35,7 +36,7 @@ export function upPanel({ h, icon, iconBtn, btn, t }) {
   const runs = new Map(); // key of an action → what it does now (the buttons call the latest)
 
   function build() {
-    style();
+    panelStyle();
     titleB = h('b');
     timeS = h('small.utime.muted');
     actBox = h('span.uacts');

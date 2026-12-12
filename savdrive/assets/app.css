@@ -175,9 +175,7 @@ button.lnk { border: 0; background: none; padding: .15rem; border-radius: 6px; }
 .offb img { border-radius: 9px; flex: none; } .offb span { display: grid; line-height: 1.25; min-width: 0; } .offb b { font-weight: 600; font-size: .9rem; } .offb small { color: var(--sav-color-text-muted); font-size: .74rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .kindhead { display: flex; align-items: center; gap: .8rem; } .kindhead img { border-radius: 11px; } .kindhead > div { display: grid; }
 /* uploads */
-/* the panel of the uploads: ../../assets/savoffice/uppanel.css (shared with SavPhotos); before an upload, what is already there */
-.clashdlg .cbox { display: grid; gap: .5rem; margin-top: .9rem; } .clashdlg .chead { margin: 0; }
-.clashdlg .clist { margin: 0; padding: 0 0 0 1.1rem; font-size: .84rem; color: var(--sav-color-text-muted); } .clashdlg .clist li { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* the panel of the uploads and the question before one: ../../assets/savoffice/uppanel.css (shared) */
 /* moving, colours, sharing */
 .mbox { max-height: 50vh; overflow: auto; border: 1px solid var(--sav-color-border); border-radius: 12px; padding: .3rem; } .mtree { display: block; } .mfi { color: var(--fc); display: inline-grid; }
 .swatches { display: grid; grid-template-columns: repeat(3, 1fr); gap: .6rem; } .swatch { display: grid; place-items: center; height: 3.4rem; border-radius: 12px; border: 2px solid transparent; background: color-mix(in oklab, var(--fc) 14%, transparent); color: var(--fc); font-size: 1.5rem; cursor: pointer; } .swatch[aria-pressed=true] { border-color: var(--fc); } .swatch:focus-visible { outline: 2px solid var(--sav-color-focus); }

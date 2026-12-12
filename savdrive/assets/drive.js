@@ -12,6 +12,7 @@ import { videoCover } from '../../assets/savoffice/cover.js';
 import { canDecode, decodeJpeg } from '../../assets/savoffice/decode.js';
 import { slots } from '../../assets/savoffice/slots.js';
 import { upPanel } from '../../assets/savoffice/uppanel.js';
+import { askClash } from '../../assets/savoffice/upask.js';
 import { PLACES, brand, commands, credit, go, placeHref, prefs, setPrefs, userMenu } from './account.js';
 import { APPS, KINDS, NAMES, appOf, blankFile, openInApp } from './office.js';
 import { APP_PREVIEW, OFFICE_PREVIEW, contentView, isArchive, lazyApp, lazyFill } from './preview.js';
@@ -299,30 +300,7 @@ async function makeFolders(dirs, parent, there, fresh, job) {
  * Answers {merge, files: replace | keep | skip}, or null (Cancel: nothing is uploaded).
  */
 function askPlan(dirs, clash, { vault = false } = {}) {
-  return new Promise((res) => {
-    let out = null;
-    const names = (list) => h('ul.clist', list.slice(0, 5).map((x) => h('li', { title: x }, x)), list.length > 5 ? h('li.muted', t('clash_more', { n: list.length - 5 })) : null);
-    const radio = (v, title, text) => h('sav-radio', { value: v }, h('b', title), h('br'), h('small.muted', text));
-    const dirChoice = dirs.length ? h('sav-radio-group', { label: t('clash_dirs_q'), value: 'merge' }, radio('merge', t('clash_merge'), t('clash_merge_t')), radio('new', t('clash_newdir'), t('clash_newdir_t', { name: dirs[0] }))) : null;
-    const fileChoice = h('sav-radio-group', { label: t('clash_files_q'), value: 'skip' }, radio('skip', t('clash_skip'), t('clash_skip_t')), radio('keep', t('conflict_keep'), t('clash_keep_t')), radio('replace', t('conflict_replace'), t(vault ? 'clash_replace_vault_t' : 'clash_replace_t')));
-    const fileHead = h('p.chead'), fileList = h('div'), fileBox = h('div.cbox', fileHead, fileList, fileChoice);
-    const merge = () => !dirChoice || dirChoice.value !== 'new';
-    // the files already there depend on the choice for the folders: into new folders, only those outside them are
-    const files = () => {
-      const list = clash(merge());
-      fileBox.hidden = !list.length;
-      fileHead.replaceChildren(h('b', t('clash_files', { n: list.length })));
-      put(fileList, names(list));
-      return list;
-    };
-    dirChoice?.addEventListener('sav-change', files);
-    dirChoice?.addEventListener('change', files);
-    files();
-    dialog({ title: t('clash_title'), width: '32rem', cls: 'clashdlg',
-      body: h('div.form', h('p', t('clash_text')), dirs.length ? h('div.cbox', h('p.chead', h('b', t('clash_dirs', { n: dirs.length }))), names(dirs), dirChoice) : null, fileBox),
-      actions: [{ label: t('cancel') }, { label: t('clash_go'), primary: true, icon: 'upload', run: () => { out = { merge: merge(), files: fileChoice.value || 'skip' }; } }],
-      onclose: () => res(out) });
-  });
+  return askClash({ h, put, dialog, t }, dirs, clash, vault ? { replaceT: 'clash_replace_vault_t' } : {});
 }
 /**
  * An upload from the device (chosen, dropped, pasted): the panel opens at once; first what is already there is looked for

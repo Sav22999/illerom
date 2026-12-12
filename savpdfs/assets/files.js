@@ -24,10 +24,10 @@ export function download(blob, name) {
   setTimeout(() => URL.revokeObjectURL(a.href), 60000);
 }
 
-/** The picker of the device: gives back the files chosen ([] when closed). */
-export function pickFiles(accept = '.pdf,application/pdf', multiple = false) {
+/** The picker of the device: gives back the files chosen ([] when closed). dir: a whole folder (its files, with their paths). */
+export function pickFiles(accept = '.pdf,application/pdf', multiple = false, dir = false) {
   return new Promise((res) => {
-    const i = h('input', { type: 'file', accept, multiple: multiple || null, style: 'position:fixed;left:-9999px' });
+    const i = h('input', { type: 'file', accept: dir ? null : accept, multiple: multiple || dir || null, webkitdirectory: dir || null, style: 'position:fixed;left:-9999px' });
     let done = false;
     const end = (list) => { if (done) return; done = true; i.remove(); res(list); };
     i.addEventListener('change', () => end([...(i.files || [])]));
@@ -111,9 +111,30 @@ export async function openFile(file, { from = 'device', driveId = null } = {}) {
   } finally { unToast(busy); }
 }
 
+/** PDFs from the device: one opens; more go into SavDrive and the account together (upload.js), in the panel of the uploads. */
 export async function openDevice() {
-  const [f] = await pickFiles('.pdf,.savpdf,application/pdf');
-  if (f) await openFile(f);
+  const fs = await pickFiles('.pdf,.savpdf,application/pdf', true);
+  if (fs.length === 1) await openFile(fs[0]);
+  else if (fs.length) await openMany(fs.map((file) => ({ file, path: '' })));
+}
+/** A folder of the device: its PDFs (also in the folders inside it) go into SavDrive, its folders made again in SavPdfs. */
+export async function openFolder() {
+  const fs = await pickFiles('', true, true);
+  if (fs.length) await openMany(fs.map((file) => ({ file, path: (file.webkitRelativePath || '').split('/').slice(0, -1).join('/') })));
+}
+export const openMany = (list) => import('./upload.js').then((m) => m.importPdfs(list));
+/** Files and folders dropped: [{file, path}] (read during the drop: the browser empties it right after). */
+export async function droppedFiles(dt) {
+  const entries = [...(dt?.items || [])].map((i) => i.webkitGetAsEntry?.()).filter(Boolean);
+  if (!entries.length) return [...(dt?.files || [])].map((file) => ({ file, path: '' }));
+  const out = [];
+  const readAll = (d) => new Promise((ok) => { const r = d.createReader(), all = []; const more = () => r.readEntries((l) => { if (!l.length) return ok(all); all.push(...l); more(); }, () => ok(all)); more(); });
+  const walk = async (e, path) => {
+    if (e.isFile) out.push({ file: await new Promise((ok, no) => e.file(ok, no)), path });
+    else if (e.isDirectory) for (const c of await readAll(e)) await walk(c, path ? `${path}/${e.name}` : e.name);
+  };
+  for (const e of entries) await walk(e, '');
+  return out;
 }
 
 export async function openDrive() {

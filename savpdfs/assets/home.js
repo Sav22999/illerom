@@ -13,7 +13,7 @@ import { day, getLang, t, when } from './i18n.js';
 import { S, api, setCounts, thumbUrl } from './store.js';
 import { commands, go, prefs, setPrefs } from './account.js';
 import { frame } from './shell.js';
-import { bytesOf, download, fromImages, newBlank, openDevice, openDrive, pdfName } from './files.js';
+import { bytesOf, download, fromImages, newBlank, openDevice, openDrive, openFolder, pdfName } from './files.js';
 import { driveRename, driveRestore, driveTrash, linkedDriveId, showInDrive } from './drive.js';
 import { TOOLS, runTool, toolsRow } from './tools.js';
 
@@ -149,7 +149,7 @@ export async function filesScreen(root, view = 'mine') {
     else if (view === 'starred') body.push(empty('star', t('no_starred'), t('no_starred_t')));
     else body.push(empty('file-text', t('empty_pdfs'), t('empty_pdfs_t'), h('div.prow.wrap.center', primary(t('open_file'), { icon: 'file-up', onclick: () => openDevice() }), window.SavOffice?.pickDrive ? btn(t('open_drive'), { icon: 'hard-drive', onclick: () => openDrive() }) : null, btn(t('new_blank'), { icon: 'file-plus', appearance: 'ghost', onclick: () => newBlank() }))));
     put(main, head, body);
-    commands([t('new'), [['file-up', t('open_device'), () => openDevice()], window.SavOffice?.pickDrive ? ['hard-drive', t('open_drive'), () => openDrive()] : null, ['file-plus', t('new_blank'), () => newBlank()], ['images', t('new_images'), () => fromImages()]]],
+    commands([t('new'), [['file-up', t('open_device'), () => openDevice()], ['folder-up', t('open_folder'), () => openFolder()], window.SavOffice?.pickDrive ? ['hard-drive', t('open_drive'), () => openDrive()] : null, ['file-plus', t('new_blank'), () => newBlank()], ['images', t('new_images'), () => fromImages()]]],
       [t('tl_title'), TOOLS.map(([id, ic, name]) => [ic, t(name), () => runTool(id)?.catch?.(fail)])],
       [t('home'), [...Object.keys(VIEWS).map((v) => [VIEWS[v][1], t(VIEWS[v][0]), v === 'mine' ? '#/' : '#/' + v]), ['bookmark', t('nav_bookmarks'), '#/bookmarks']]],
       [t('nav_mine'), files.filter((f) => !f.trashed).slice(0, 80).map((f) => ['file-text', f.name, () => go('#/v/' + f.id)])]);
@@ -157,9 +157,12 @@ export async function filesScreen(root, view = 'mine') {
   // the search of the bar filters the list
   const onSearch = () => { if (!main.isConnected) { removeEventListener('pdf-search', onSearch); return; } term = (S.homeQ || '').trim().toLocaleLowerCase(); draw(); };
   addEventListener('pdf-search', onSearch);
+  // PDFs added together (upload.js): the list again, with them
+  const onImported = () => { if (!main.isConnected) { removeEventListener('savpdfs-imported', onImported); return; } reload().catch(() => {}); };
+  addEventListener('savpdfs-imported', onImported);
   term = term.trim().toLocaleLowerCase();
   draw();
-  return () => removeEventListener('pdf-search', onSearch);
+  return () => { removeEventListener('pdf-search', onSearch); removeEventListener('savpdfs-imported', onImported); };
 }
 
 /** Every bookmark, grouped by file: a press opens the file at that page. */

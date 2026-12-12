@@ -16,7 +16,7 @@ import { S, api, setExtraRequests, toBase64, upload, uploadOne, waitLeft } from 
 import { slots } from '../../assets/savoffice/slots.js';
 import { canDecode, decodePicture } from '../../assets/savoffice/decode.js';
 import { duration, eta } from '../../assets/savoffice/eta.js';
-import { upPanel } from '../../assets/savoffice/uppanel.js';
+import { panelStyle, upPanel } from '../../assets/savoffice/uppanel.js';
 
 const VIDEO = /\.(mp4|mov|m4v|3gp|webm|mkv|avi)$/i;
 // also the RAW of cameras (shown by the JPEG inside them; a JPEG + RAW of the same name is one photo)
@@ -200,6 +200,7 @@ async function checked(j, e) {
  * once, as SavDrive asks before an upload; answers 'skip' | 'keep' | 'replace', or null (Cancel: the backup stops).
  */
 function askDup(names) {
+  panelStyle(); // the look of the question (../../assets/savoffice/uppanel.css)
   return new Promise((res) => {
     let out = null;
     const radio = (v, title, text) => h('sav-radio', { value: v }, h('b', title), h('br'), h('small.muted', text));

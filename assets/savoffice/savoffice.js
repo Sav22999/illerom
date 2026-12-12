@@ -688,16 +688,25 @@ body:has([data-so-palette]) savoffice-apps > .so-cmd { display: none; }
     return d;
   }
   /** One file into SavDrive, in pieces; replace: the id of the file it becomes the new content of. */
-  async function send(blob, name, replace, csrf, folder = null) {
+  // onProgress(bytes sent), signal: for the panel of the uploads of the app (keepInDrive)
+  async function send(blob, name, replace, csrf, folder = null, { onProgress, signal } = {}) {
     const st = await post('upload.start', { name, size: blob.size, mime: blob.type, folder: folder || null, replace: replace || null, conflict: 'rename' }, csrf); // a copy never stops on a name already there
-    if (st.done) return st;
+    if (st.done) { onProgress?.(blob.size); return st; }
     let off = 0;
-    for (;;) {
-      const d = await post('upload.chunk', blob.slice(off, off + (st.chunk || 4194304)), csrf, `&id=${st.upload}&offset=${off}`);
-      if (d.done) return d;
-      off = d.received;
-    }
+    try {
+      for (;;) {
+        if (signal?.aborted) throw Object.assign(new Error('aborted'), { code: 'aborted', silent: true });
+        const d = await post('upload.chunk', blob.slice(off, off + (st.chunk || 4194304)), csrf, `&id=${st.upload}&offset=${off}`);
+        if (d.done) { onProgress?.(blob.size); return d; }
+        off = d.received;
+        onProgress?.(off);
+      }
+    } catch (e) { if (signal?.aborted) post('upload.cancel', { id: st.upload }, csrf).catch(() => {}); throw e; }
   }
+  /** The documents whose keeping in SavDrive the person declined (a file with the same name was there): not asked again. */
+  const DECLINED = 'savoffice-drive-declined';
+  const declined = () => { try { return JSON.parse(localStorage.getItem(DECLINED) || '{}') || {}; } catch { return {}; } };
+  const setDeclined = (key, on) => { try { const all = declined(); if (on) all[key] = 1; else delete all[key]; localStorage.setItem(DECLINED, JSON.stringify(all)); } catch { /* private mode */ } };
   /**
    * Saves the open document into SavDrive: over the file it is linked to, or as a new file. auto: the saving done on its
    * own for a linked document (every little while, when the tab is left, when the editor closes): silent, and only when
@@ -720,6 +729,7 @@ body:has([data-so-palette]) savoffice-apps > .so-cmd { display: none; }
       const h = await fileHash(blob);
       if (auto && h && link.h === h) { try { cur.saved?.(); } catch { /* the editor's */ } return true; } // nothing changed since the last time: SavDrive has this version already
       let r;
+      if (!auto) setDeclined(key, false); // saved by hand: kept from now on
       try { r = await send(blob, name, link?.id, d.csrf); } catch (e) {
         if (!link || !['not_found', 'in_trash'].includes(e.code)) throw e;
         if (auto) { setLink(key, null); return false; } // the file of the drive is gone: no new one without asking
@@ -739,26 +749,45 @@ body:has([data-so-palette]) savoffice-apps > .so-cmd { display: none; }
    * A document opened from the device kept in SavDrive at once, in a folder of the app (made the first time, then the same
    * one), and linked to it: from then on it saves there on its own. Silent when SavDrive is not reachable or this account
    * cannot use it (nothing is asked); nothing when the document is already linked. Returns the file of SavDrive, or null.
+   * ask(name): a file with the same name is already in that folder: the app asks what to do ('replace' | 'keep' | 'skip';
+   * skip: not kept, and not asked again for this document). progress: { start({name, size, cancel}), sent(n), end(ok,
+   * error, item) } for the panel of the uploads of the app (../../assets/savoffice/uppanel.js); its cancel stops the upload.
    */
-  async function keepInDrive({ folder } = {}) {
+  async function keepInDrive({ folder, ask, progress } = {}) {
     const cur = exp;
     if (!cur || busy) return null;
     const key = appId + ':' + cur.key;
-    if (links()[key]) return null;
+    if (links()[key] || declined()[key]) return null;
     const d = await driveMe(false);
     if (!d || exp !== cur) return null;
     busy = true;
+    let shown = false;
     try {
       let fid = null;
       if (folder) { const f = await post('folder.create', { name: folder, parent: null, reuse: true }, d.csrf); fid = f.item?.id || null; }
       const { blob, name } = await cur.make();
-      const h = await fileHash(blob), r = await send(blob, name, null, d.csrf, fid);
+      let replace = null;
+      if (ask) {
+        const c = await post('upload.check', { folder: fid, dirs: [], files: [name] }, d.csrf).catch(() => null);
+        const there = c && !c.addOnly && c.files?.[name];
+        if (there) {
+          const what = await ask(name);
+          if (!what) return null; // closed: asked again the next time
+          if (what === 'skip') { setDeclined(key, true); return null; }
+          if (what === 'replace') replace = there;
+        }
+      }
+      const stop = new AbortController();
+      if (progress) { progress.start({ name, size: blob.size, cancel: () => stop.abort() }); shown = true; }
+      const h = await fileHash(blob), r = await send(blob, name, replace, d.csrf, fid, { onProgress: progress ? (n) => progress.sent(n) : null, signal: stop.signal });
+      if (shown) progress.end(true, null, r.item);
       setLink(key, { id: r.item.id, name: r.item.name, href: here(), h });
       try { cur.saved?.(); } catch { /* the editor's */ }
       const l = it();
       say((l ? 'Salvato in SavDrive' : 'Saved in SavDrive') + (folder ? (l ? ', nella cartella ' : ', in the folder ') + folder : '') + (l ? ': le modifiche ci tornano da sole.' : ': your changes go back there on their own.'), 'neutral');
       return r.item;
     } catch (e) {
+      if (shown) progress.end(false, e);
       if (e.code === 'quota') say(it() ? 'Non c’è abbastanza spazio in SavDrive.' : 'There is not enough space in SavDrive.', 'warning');
       return null;
     } finally { busy = false; paintAll(); }

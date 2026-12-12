@@ -1,7 +1,14 @@
 /** The version of SavPdfs (in the footer) and what changed in each one (the page #/changelog). Newest first. */
-export const VERSION = '1.0.10';
+export const VERSION = '1.0.11';
 
 export const CHANGES = [
+  {
+    v: '1.0.11', date: '2026-12-12', items: [
+      ['Open many PDFs at once, or a whole folder of them (New › Open a folder of PDFs, or drag them onto the page): they go into SavDrive, in the folder SavPdfs with their folders, and into your PDFs, with a panel that shows each one travelling', 'Apri molti PDF insieme, o un’intera cartella (Nuovo › Apri una cartella di PDF, oppure trascinali sulla pagina): vanno in SavDrive, nella cartella SavPdfs con le loro cartelle, e tra i tuoi PDF, con un pannello che mostra ciascuno in caricamento'],
+      ['Before they are uploaded, PDFs and folders already in SavDrive are asked about once: skip, keep both or replace (as in SavDrive)', 'Prima del caricamento, per PDF e cartelle già in SavDrive viene chiesto una volta sola cosa fare: saltare, mantenere entrambi o sostituire (come in SavDrive)'],
+      ['A PDF opened from the device with the name of one already in SavDrive is no longer saved there as a copy without asking: you choose whether to replace it, keep both or not keep it in SavDrive. Its upload shows in the same panel', 'Un PDF aperto dal dispositivo con il nome di uno già in SavDrive non viene più salvato lì come copia senza chiedere: scegli se sostituirlo, mantenere entrambi o non conservarlo in SavDrive. Il suo caricamento compare nello stesso pannello'],
+    ],
+  },
   {
     v: '1.0.10', date: '2026-12-12', items: [
       ['Icons: the same drawing in every SavOffice app (some apps drew the account, the look, the trash and other common icons in another way)', 'Icone: lo stesso disegno in tutte le app di SavOffice (alcune app disegnavano l’account, l’aspetto, il cestino e altre icone comuni in un altro modo)'],

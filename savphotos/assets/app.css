@@ -193,9 +193,6 @@ sav-infinite-scroll:has(.gskel)::part(footer) { display: none; } /* the skeleton
 
 /* the panel of the backup: the one of the uploads of SavDrive */
 /* the panel of the uploads: ../../assets/savoffice/uppanel.css (shared with SavDrive) */
-/* before the backup, the photos already there (as SavDrive asks before an upload) */
-.clashdlg .cbox { display: grid; gap: .5rem; margin-top: .9rem; } .clashdlg .chead { margin: 0; }
-.clashdlg .clist { margin: 0; padding: 0 0 0 1.1rem; font-size: .84rem; color: var(--sav-color-text-muted); } .clashdlg .clist li { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
 /* administration, settings, what's new */
 .ah { font-size: 1.5rem; letter-spacing: -.025em; margin: .3rem 0 1rem; } .amain2 .acard { display: block; margin: 1rem 0; max-width: 46rem; } .acard h2 { font-size: 1.05rem; }
