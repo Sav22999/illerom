@@ -6,8 +6,9 @@
  * Every day from backup_hour (03:00, Rome time) a new backup starts: the databases, then the files (a full copy every
  * backup_full_days, otherwise only the files new or changed). It works for at most backup_seconds per call, no faster
  * than backup_mbps, and only until backup_until (07:00): what is left goes on the next night. It is one of the jobs of
- * savoffice-checks.php (every 30 minutes): nothing else to schedule. The admin portal (/savoffice/admin/) shows them,
- * checks them and restores them.
+ * savoffice-checks.php (every 30 minutes): nothing else to schedule. Then, in the same hours, every backup not checked
+ * yet is checked by itself (once: decrypted and read to its end, as Check in the portal does). The admin portal
+ * (/savoffice/admin/) shows them, checks them and restores them.
  *
  *   URL:          https://www.illerom.eu/cron/backup.php?key=SECRET_KEY  (&force=1: start a new backup now, at any hour;
  *                 &full=1: with a full copy of the files)
@@ -22,6 +23,7 @@
 declare(strict_types=1);
 
 require_once __DIR__ . '/backup-lib.php';
+require_once __DIR__ . '/backup-restore.php'; // auto_check: every new backup is checked by itself
 
 header('Content-Type: application/json');
 header('X-Robots-Tag: noindex, nofollow');
@@ -61,7 +63,7 @@ $lock = backup_lock($work);
 if (!$lock) finish_backup(200, ['ok' => true, 'skipped' => 'still running']);
 
 try {
-    $r = backup_run($cfg, $work, $force, $full);
+    $r = backup_run($cfg, $work, $force, $full, true);
 } catch (Throwable $e) {
     error_log('Backup failed: ' . $e->getMessage());
     finish_backup(500, ['ok' => false, 'error' => $e->getMessage()]);

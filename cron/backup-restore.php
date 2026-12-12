@@ -5,7 +5,8 @@
  *
  *   - verify:  every backup asked is decrypted and read to its end: a database backup must decompress and reach its
  *              last line, a files backup must be a whole tar with every file of its manifest. The result is kept
- *              (.work/verified.json) and shown next to the backup.
+ *              (.work/verified.json) and shown next to the backup. auto_check() does the same by itself, once for
+ *              every backup, after the nightly backup.
  *   - restore: a database (first, if asked, a backup of it as it is now; then the SQL of the backup, table by table) or
  *              the files of a day (every file of its manifest, from the backup of the chain that holds that version;
  *              "repair": only the files missing or different on the disk, "all": every file written again). Files
@@ -186,13 +187,17 @@ function verify_result(array $cfg, string $work, array &$job, bool $ok, ?string 
     $v = load_json("$work/verified.json", []);
     $path = $cfg['dir'] . '/' . $file;
     clearstatcache(true, $path);
-    $v[$file] = ['at' => time(), 'ok' => $ok, 'error' => $error, 'info' => $info, 'size' => (int)@filesize($path), 'mtime' => (int)@filemtime($path)];
+    $v[$file] = ['at' => time(), 'ok' => $ok, 'error' => $error, 'info' => $info, 'size' => (int)@filesize($path), 'mtime' => (int)@filemtime($path)] + (!empty($job['auto']) ? ['auto' => true] : []);
     save_json("$work/verified.json", $v);
     $job['result'][] = ['file' => $file, 'ok' => $ok, 'error' => $error];
     $job['done'] = ($job['done_files'] ?? 0) + (int)@filesize($cfg['dir'] . '/' . $file);
     $job['done_files'] = $job['done'];
     $job['i']++;
     unset($job['cur']);
+    if (!empty($job['auto'])) { // an automatic check (auto_check): one file, no job of the portal
+        if ($job['i'] >= count($job['files'])) { $job['over'] = true; $job['ok'] = $ok; }
+        return;
+    }
     if ($job['i'] >= count($job['files'])) {
         $bad = count(array_filter($job['result'], fn($r) => !$r['ok']));
         backup_log($work, 'verified', ['files' => count($job['files']), 'bad' => $bad, 'by' => $job['by'] ?? '']);
@@ -285,6 +290,47 @@ function verify_step(array $cfg, string $work, array &$job): void
             else verify_result($cfg, $work, $job, true, null, $info);
         }
     }
+}
+
+/**
+ * The automatic check: every backup is checked once by itself, the newest first, after the nightly backup and in its
+ * hours (backup.php calls it with the lock and the time left). The one in progress is kept in .work/autocheck.json, so a
+ * big one goes on at the next call. The result is the same as a check from the portal (verified.json, marked auto); one
+ * line in the history per call that checked something. Answers {checked, bad, left}.
+ */
+function auto_check(array $cfg, string $work): array
+{
+    $done = ['checked' => 0, 'bad' => 0, 'left' => 0];
+    $state = load_json("$work/autocheck.json", []);
+    while (!out_of_time()) {
+        $v = verified($cfg, $work);
+        $have = list_backups($cfg['dir']);
+        $todo = [];
+        foreach ($have['db'] as $stamp => $files) foreach (array_keys($files) as $f) $todo[$f] = (string)$stamp;
+        foreach ($have['files'] as $stamp => $b) $todo[$b['file']] = (string)$stamp;
+        $todo = array_filter($todo, fn($f) => !isset($v[$f]), ARRAY_FILTER_USE_KEY);
+        arsort($todo); // the newest first: the one most likely to be restored
+        if (!$todo) { $state = []; break; }
+        $file = isset($state['file'], $todo[$state['file']]) ? $state['file'] : (string)array_key_first($todo);
+        $job = ['auto' => true, 'by' => 'auto', 'files' => [$file], 'i' => 0, 'done' => 0, 'done_files' => 0, 'result' => [],
+            'cur' => ($state['file'] ?? '') === $file ? ($state['cur'] ?? null) : null];
+        try {
+            verify_step($cfg, $work, $job);
+        } catch (Throwable $e) {
+            verify_result($cfg, $work, $job, false, $e->getMessage());
+        }
+        if (empty($job['over'])) { $state = ['file' => $file, 'cur' => $job['cur'] ?? null]; break; }
+        $state = [];
+        $done['checked']++;
+        if (empty($job['ok'])) $done['bad']++;
+    }
+    save_json("$work/autocheck.json", $state);
+    $v = verified($cfg, $work);
+    $have = list_backups($cfg['dir']);
+    foreach ($have['db'] as $files) foreach (array_keys($files) as $f) if (!isset($v[$f])) $done['left']++;
+    foreach ($have['files'] as $b) if (!isset($v[$b['file']])) $done['left']++;
+    if ($done['checked']) backup_log($work, 'verified', ['files' => $done['checked'], 'bad' => $done['bad'], 'by' => 'auto']);
+    return $done;
 }
 
 /**

@@ -129,7 +129,19 @@ const S = {
   files_1: ['1 file', '1 file'],
   files_of_all: ['{n} of {all} files', '{n} di {all} file'],
   no_chain: ['its full copy is missing: it cannot be restored', 'manca la sua copia completa: non si può ripristinare'],
-  chk_never: ['Not checked', 'Mai verificato'],
+  chk_never: ['To check', 'Da verificare'],
+  chk_never_tip: ['Not checked yet: it is checked by itself in the hours of the backups ({a}:00–{b}:00), or now with Check.', 'Non ancora verificato: si verifica da solo nelle ore dei backup ({a}:00–{b}:00), oppure adesso con «Verifica».'],
+  chk_never_tip_any: ['Not checked yet: it is checked by itself after the next backup, or now with Check.', 'Non ancora verificato: si verifica da solo dopo il prossimo backup, oppure adesso con «Verifica».'],
+  chk_auto: ['checked by itself', 'verificato in automatico'],
+  set_ok: ['all checked', 'tutti verificati'],
+  set_some: ['{n} of {all} checked', '{n} di {all} verificati'],
+  set_none: ['to check', 'da verificare'],
+  set_bad_1: ['1 damaged', '1 danneggiato'],
+  set_bad: ['{n} damaged', '{n} danneggiati'],
+  set_dbs_1: ['1 database', '1 database'],
+  set_dbs: ['{n} databases', '{n} database'],
+  set_holds_files: ['files', 'file'],
+  verify_new: ['Now the new backup is checked.', 'Ora verifico il nuovo backup.'],
   chk_ok: ['Checked {d}', 'Verificato {d}'],
   chk_bad: ['Damaged', 'Danneggiato'],
   db_unknown: ['this database is no longer on the site', 'questo database non è più nel sito'],
@@ -209,6 +221,7 @@ const S = {
   h_maint_off: ['Maintenance off', 'Manutenzione disattivata'],
   by: ['by {w}', 'da {w}'],
 };
+  by_auto: ['by itself', 'in automatico'],
 const t = (k, v = {}) => String(S[k]?.[IT ? 1 : 0] ?? k).replace(/\{(\w+)\}/g, (_, x) => (v[x] ?? ''));
 
 /** What the server says went wrong with a backup (in English), in the language of the page. */
@@ -576,6 +589,8 @@ function actions(d) {
     h('sav-button', { variant: 'primary', icon: 'database-backup', loading: busy || null, disabled: busy || jobOn || null, onclick: () => backupNow(full.checked) }, t('backup_now')),
     d.config.files ? full : null,
     h('span.grow'),
+  let made = false;
+  const since = Math.floor(Date.now() / 1000) - 60;
     all.length ? h('sav-button', { appearance: 'outline', icon: 'file-search', title: t('verify_all_tip'), disabled: jobOn || busy || null, onclick: () => startVerify(all) }, t('verify_all')) : null,
     h('sav-button', { appearance: 'ghost', icon: 'refresh-cw', onclick: refresh }, t('refresh'))), d.config.files ? help : null);
 }
@@ -595,13 +610,23 @@ async function backupNow(full) {
       first = false;
       data = await api('status');
       draw();
-      if (!r.going) { toast(t('backup_done'), 'success'); break; }
+      if (!r.going) { toast(t('backup_done'), 'success'); made = true; break; }
     }
   } catch (e) {
     toast(t('error', { e: e.message }), 'danger');
   } finally {
     busy = false;
-    refresh();
+    await refresh();
+  }
+  // what it made is checked at once, here (the ones left are checked by themselves at night)
+  if (made && data && !(data.job && !data.job.over)) {
+    const files = [];
+    for (const b of data.backups) {
+      if (b.at < since) continue;
+      for (const x of b.dbs) if (!x.check) files.push(x.file);
+      if (b.files && !b.files.check) files.push(b.files.file);
+    }
+    if (files.length) { toast(t('verify_new')); startVerify(files); }
   }
 }
 
@@ -725,10 +750,14 @@ async function changeMaint(until, note) {
 // ---------------------------------------------------------------- the list of the backups
 
 function checkTag(c) {
-  if (!c) return h('sav-tag', { size: 'sm', variant: 'neutral' }, t('chk_never'));
+  if (!c) {
+    const k = data?.config || {};
+    const tip = k.until == null ? t('chk_never_tip_any') : t('chk_never_tip', { a: k.hour, b: k.until });
+    return h('sav-tag', { size: 'sm', variant: 'neutral', title: tip }, t('chk_never'));
+  }
   if (c.ok) {
     const i = c.info || {};
-    const tip = i.tables != null ? t('chk_info_db', { n: num(i.tables) }) : i.files != null ? t('chk_info_files', { n: num(i.files) }) : null;
+    const tip = [i.tables != null ? t('chk_info_db', { n: num(i.tables) }) : i.files != null ? t('chk_info_files', { n: num(i.files) }) : null, c.auto ? t('chk_auto') : null].filter(Boolean).join(' · ') || null;
     return h('sav-tag', { size: 'sm', variant: 'success', title: tip }, t('chk_ok', { d: when(c.at) }));
   }
   return h('sav-tag', { size: 'sm', variant: 'danger', title: say(c.error) }, t('chk_bad'));
@@ -742,6 +771,7 @@ function listCard(d) {
     h('p', t('chk_what')),
     h('ol', ['chk_what_1', 'chk_what_2', 'chk_what_3'].map((k) => h('li', t(k)))),
     h('p.muted', t('chk_what_4')));
+  const sets = h('sav-accordion.sets');
   const box = h('section.list', h('h2', t('list_t')), what);
   if (!d.backups.length) {
     box.append(h('p.muted', t('list_none')));
@@ -774,11 +804,34 @@ function listCard(d) {
           !f.chain ? h('small.bad', t('no_chain')) : null,
           f.check && !f.check.ok ? h('small.bad', say(f.check.error)) : null),
         checkTag(f.check),
+  box.append(sets);
         h('div.btns',
           h('sav-button', { size: 'sm', appearance: 'outline', icon: 'file-search', title: t('verify_tip'), disabled: jobOn || null, onclick: () => startVerify([f.file]) }, t('verify')),
           h('sav-button', { size: 'sm', appearance: 'outline', variant: 'danger', icon: 'rotate-ccw', disabled: jobOn || !f.chain || null, onclick: () => restoreDialog(b, { what: 'files', x: f }) }, t('restore_files')))));
+const setOpen = {}; // stamp => open, kept across redraws (the newest is open until closed)
+
+/** A date of backups as a section of sav-accordion: in its head the date, what it holds and how its checks went. */
+function setDetails(b, rows, newest) {
+  const items = [...b.dbs.map((x) => x.check), ...(b.files ? [b.files.check] : [])];
+  const ok = items.filter((c) => c?.ok).length, bad = items.filter((c) => c && !c.ok).length;
+  const holds = [t(b.dbs.length === 1 ? 'set_dbs_1' : 'set_dbs', { n: num(b.dbs.length) }), b.files ? t('set_holds_files') : null].filter(Boolean).join(' · ');
+  const state = bad ? h('sav-tag', { size: 'sm', variant: 'danger' }, t(bad === 1 ? 'set_bad_1' : 'set_bad', { n: num(bad) }))
+    : ok === items.length ? h('sav-tag', { size: 'sm', variant: 'success' }, t('set_ok'))
+    : h('sav-tag', { size: 'sm', variant: 'neutral' }, ok ? t('set_some', { n: num(ok), all: num(items.length) }) : t('set_none'));
+  const open = b.stamp in setOpen ? setOpen[b.stamp] : newest || bad > 0;
+  const det = h('sav-details.bset', { open: open || null },
+    h('div.ssum', { slot: 'summary' },
+      h('span.sdate', longDate(b.at)),
+      h('span.smeta', h('small.muted', holds), state,
+        b.files ? h('sav-tag', { size: 'sm', variant: b.files.kind === 'inc' ? 'neutral' : 'primary', pill: true }, b.files.kind === 'inc' ? t('inc') : t('full')) : null)),
+    rows);
+  det.addEventListener('sav-show', () => { setOpen[b.stamp] = true; });
+  det.addEventListener('sav-hide', () => { setOpen[b.stamp] = false; });
+  return det;
+}
+
     }
-    box.append(h('article.set', h('header', h('h3', longDate(b.at)), b.files ? h('sav-tag', { size: 'sm', variant: b.files.kind === 'inc' ? 'neutral' : 'primary', pill: true }, b.files.kind === 'inc' ? t('inc') : t('full')) : null), rows));
+    sets.append(setDetails(b, rows, b === d.backups[0]));
   }
   return box;
 }
@@ -993,7 +1046,7 @@ function historyLine(e) {
   else if (/_failed$/.test(e.what)) text = t('h_failed', { k: e.what.replace(/_failed$/, ''), e: say(e.error) });
   else if (/_stopped$/.test(e.what)) text = t('h_stopped', { k: e.what.replace(/_stopped$/, '') });
   else text = e.what;
-  return h('li', h('time', when(e.at)), h('span', text, e.by ? h('small.muted', ' · ' + t('by', { w: e.by })) : null));
+  return h('li', h('time', when(e.at)), h('span', text, e.by ? h('small.muted', ' · ' + (e.by === 'auto' ? t('by_auto') : t('by', { w: e.by }))) : null));
 }
 
 function historyCard(d) {

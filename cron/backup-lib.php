@@ -969,8 +969,9 @@ function rotate_files(array $cfg, int $keep, string $work): int
  * One call of the backups: starts the backup of the day when it is due (or $force), goes on with the one in progress
  * while inside the hours (backup_hour to backup_until; a forced one at any hour). The databases first, then the files.
  * The caller has the lock and has set the deadline. Answers what it did, for the JSON of backup.php and the portal.
+ * $check: then the backups not checked yet are checked (auto_check, backup-restore.php) in the time left.
  */
-function backup_run(array $cfg, string $work, bool $force = false, bool $full = false): array
+function backup_run(array $cfg, string $work, bool $force = false, bool $full = false, bool $check = false): array
 {
     $s = load_state($work);
     $save = static function (array $x) use ($work, &$s, &$which): void {
@@ -1054,6 +1055,8 @@ function backup_run(array $cfg, string $work, bool $force = false, bool $full = 
         throw $e;
     }
     $waiting = ($s['db'] || $s['files']) && !$inside;
+    // with the backup done and time left, the backups not checked yet are checked by themselves (backup.php)
+    if ($check && !$s['db'] && !$s['files'] && $inside && !out_of_time() && function_exists('auto_check')) $out['check'] = auto_check($cfg, $work);
     return $out + ['phase' => $waiting ? 'waiting' : 'idle', 'waiting_until' => $waiting ? date('Y-m-d H:i', backup_due($cfg) + 86400) : null];
 }
 

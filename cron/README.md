@@ -176,6 +176,9 @@ to schedule. The code is in `backup-lib.php` (the backups) and `backup-restore.p
   it skips the files and says so (`"error"`, HTTP 500).
 - **Fingerprints:** the SHA-256 of every backup is noted while it is written (`.work/sums.json`); a check reads the
   backup again and compares, so a damaged copy is found before it is needed.
+- **Checked by itself:** once the backup of the night is done, the same calls go on checking, in the same hours, every
+  backup not checked yet (the newest first, as **Check** in the portal does; a big one goes on at the next call,
+  `.work/autocheck.json`). Each backup is checked once; the portal shows the result, marked *checked by itself*.
 - **Now:** `…/cron/backup.php?key=YOUR_KEY&force=1` (or `php backup.php --force`) starts one at once, also outside the
   hours, for example before maintenance work (`&full=1` / `--full`: a full copy of the files); call it again until
   it says nothing is in progress. The admin portal does the same with one button.
@@ -203,7 +206,7 @@ both). Never let a test write `/.maintenance` or `/.user.ini` into a folder that
 `/savoffice/admin/` (only for the `master_emails` of SavDrive, signed in to SavOffice; it asks
 `savdrive/api/backups.php`) shows the backups and what the nightly job is doing, and:
 
-- **Back up now**, optionally with a full copy of the files.
+- **Back up now**, optionally with a full copy of the files; what it made is checked right after, on the same page.
 - **Check** one backup or all of them: each is decrypted and read to the end (the SQL to its last line, the tar to its
   last file) and its fingerprint compared. The result stays next to the backup until the file changes.
 - **Restore** a database (optionally after a backup of it as it is now, to go back) or the files of a day:
