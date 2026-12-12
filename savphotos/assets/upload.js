@@ -495,7 +495,9 @@ function draw() {
 }
 // the state of a file in the panel, as SavDrive names them
 const ROW = { send: 'run', wait: 'wait', fail: 'error', stop: 'error', skip: 'skip', done: 'done' };
-const ORDER = { run: 0, wait: 2, error: 3, skip: 4, done: 5 };
+const ORDER = { run: 0, prep: 1, wait: 2, error: 3, skip: 4, done: 5 };
+/** How many rows there would be (the steps shown while it runs, and the files). */
+const rowsTotal = (j, all) => (j.running ? j.preps.length : 0) + all.length;
 let keyN = 0;
 const keyOf = (e) => (e.key ||= 'p' + ++keyN);
 function paint() {
@@ -521,7 +523,8 @@ function paint() {
       wait > 0 ? { key: 'wait', sig: String(wait), render: () => h('small.uwait', icon('clock'), ' ', t('up_wait', { s: wait })) } : null,
     ].filter(Boolean),
     // while it runs, the steps before the photos travel (what is there, the albums: as SavDrive shows its folders), then the photos
-    rows: [...(j.running ? [...j.preps].sort((a, b) => (a.state === 'prep' ? 0 : 1) - (b.state === 'prep' ? 0 : 1)).map((p) => ({ key: p.key, name: p.name, state: p.state, icon: p.state === 'error' ? 'alert-circle' : p.icon, note: p.note })) : []), ...all.slice(0, MAX_ROWS).map((e) => {
+    // sorted together by state, as SavDrive does: an album made goes down with the photos already sent
+    rows: [...(j.running ? j.preps.map((p) => ({ key: p.key, name: p.name, state: p.state, icon: p.state === 'error' ? 'alert-circle' : p.icon, note: p.note })) : []), ...all.slice(0, MAX_ROWS).map((e) => {
       const state = ROW[e.state];
       return {
         key: keyOf(e), name: e.file.name, state, sent: e.sent, size: e.file.size,
@@ -530,8 +533,8 @@ function paint() {
         // a file can be stopped on its own (the others go on), as in SavDrive
         cancel: e.state === 'send' || e.state === 'wait' ? { label: t('stop_file'), run: () => { e.abort.abort(); e.state = 'stop'; draw(); } } : null,
       };
-    })],
-    more: all.length > MAX_ROWS ? t('up_more', { n: all.length - MAX_ROWS }) : '',
+    })].sort((a, b) => ORDER[a.state] - ORDER[b.state]).slice(0, MAX_ROWS),
+    more: rowsTotal(j, all) > MAX_ROWS ? t('up_more', { n: rowsTotal(j, all) - MAX_ROWS }) : '',
     below: [
       j.running ? { key: 'keep', sig: bytes(Math.max(0, n.size - n.sent)), render: () => h('small.muted.ukeep', t('up_keep', { size: bytes(Math.max(0, n.size - n.sent)) })) } : null,
       // what comes after the upload, where it is done and why it takes time (while sending, and once done)

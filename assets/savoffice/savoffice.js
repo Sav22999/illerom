@@ -728,9 +728,19 @@ body:has([data-so-palette]) savoffice-apps > .so-cmd { display: none; }
       const { blob, name } = await cur.make();
       const h = await fileHash(blob);
       if (auto && h && link.h === h) { try { cur.saved?.(); } catch { /* the editor's */ } return true; } // nothing changed since the last time: SavDrive has this version already
-      let r;
+      let r, over = null;
       if (!auto) setDeclined(key, false); // saved by hand: kept from now on
-      try { r = await send(blob, name, link?.id, d.csrf); } catch (e) {
+      // a copy saved by hand into My drive, where a file has the same name: asked first (replace it or keep both), as every
+      // upload of SavOffice asks (../../assets/savoffice/upask.js); Cancel saves nothing
+      if (!link) {
+        const there = (await post('upload.check', { folder: null, dirs: [], files: [name] }, d.csrf).catch(() => null))?.files?.[name];
+        if (there) {
+          const what = await askCopy(name);
+          if (!what) return false;
+          if (what === 'replace') over = there;
+        }
+      }
+      try { r = await send(blob, name, link?.id || over, d.csrf); } catch (e) {
         if (!link || !['not_found', 'in_trash'].includes(e.code)) throw e;
         if (auto) { setLink(key, null); return false; } // the file of the drive is gone: no new one without asking
         r = await send(blob, name, null, d.csrf); // the file of the drive is gone (or in the trash): a new one
@@ -745,6 +755,44 @@ body:has([data-so-palette]) savoffice-apps > .so-cmd { display: none; }
     } finally { busy = false; paintAll(); }
   }
   const here = () => location.pathname + location.search + location.hash;
+  /** The words of the question before a copy goes over a file with the same name (the keys of upask.js). */
+  const COPY_W = {
+    clash_title_one: ['A file with this name is already in SavDrive', 'In SavDrive c’è già un file con questo nome'],
+    clash_text_one: ['The copy goes into My drive, where a file with the same name is already there.', 'La copia va in Il mio drive, dove c’è già un file con lo stesso nome.'],
+    clash_file_q: ['This file', 'Questo file'],
+    conflict_keep: ['Keep both', 'Mantieni entrambi'], clash_keep_t: ['The copy gets a number, for example “{name}”', 'La copia riceve un numero, per esempio «{name}»'],
+    conflict_replace: ['Replace', 'Sostituisci'], clash_replace_t: ['The copy takes the place of the file there; its name, its star and its links stay', 'La copia prende il posto del file presente; nome, stella e link restano'],
+    cancel: ['Cancel', 'Annulla'], clash_go: ['Save', 'Salva'],
+  };
+  /** Asks what to do with a copy whose name is already in My drive: 'replace' | 'keep', or null (Cancel). */
+  async function askCopy(name) {
+    const { askClash } = await import(new URL('assets/savoffice/upask.js', root()).href);
+    const dot = name.lastIndexOf('.'), num = dot > 0 ? name.slice(0, dot) + ' (2)' + name.slice(dot) : name + ' (2)';
+    const t = (k) => (COPY_W[k] ? COPY_W[k][it() ? 1 : 0] : k).replace('{name}', num);
+    // the small helpers upask.js expects from an app (an element "tag.class" with its attributes and children; a dialog)
+    const h = (sel, ...kids) => {
+      const [tag, ...cls] = sel.split('.');
+      const props = kids[0] && typeof kids[0] === 'object' && !(kids[0] instanceof Node) && !Array.isArray(kids[0]) ? kids.shift() : {};
+      const e = document.createElement(tag);
+      if (cls.length) e.className = cls.join(' ');
+      for (const [k, v] of Object.entries(props)) { if (v == null || v === false) continue; e.setAttribute(k, v === true ? '' : v); if (k === 'value') e.value = v; }
+      e.append(...kids.flat(Infinity).filter((x) => x != null && x !== false));
+      return e;
+    };
+    const put = (box, ...kids) => box.replaceChildren(...kids.flat(Infinity).filter((x) => x != null && x !== false));
+    const dialog = ({ title, body, actions, width, cls, onclose }) => {
+      const d = h('sav-dialog' + (cls ? '.' + cls : ''), { label: title, style: `--width:min(${width}, calc(100vw - 2rem))`, 'sheet-on-mobile': true }, body);
+      for (const a of actions) {
+        const b = h('sav-button', { slot: 'footer', variant: a.primary ? 'primary' : 'neutral', appearance: a.primary ? 'solid' : 'outline' }, a.label);
+        b.addEventListener('click', () => { a.run?.(); d.hide(); });
+        d.append(b);
+      }
+      d.addEventListener('sav-after-hide', (e) => { if (e.target !== d) return; d.remove(); onclose?.(); });
+      document.body.append(d);
+      customElements.whenDefined('sav-dialog').then(() => d.show());
+    };
+    return (await askClash({ h, put, dialog, t }, [], () => [name], { single: true, only: ['keep', 'replace'] }))?.files || null;
+  }
   /**
    * A document opened from the device kept in SavDrive at once, in a folder of the app (made the first time, then the same
    * one), and linked to it: from then on it saves there on its own. Silent when SavDrive is not reachable or this account

@@ -224,6 +224,14 @@ const T = {
   imp_savrea: ['A .savrea file', 'Un file .savrea'], imp_savrea_t: ['The library of SavReads, with text, highlights, notes and feeds.', 'La libreria di SavReads, con testo, evidenziazioni, note e feed.'],
   exp_savrea: ['Export .savrea', 'Esporta .savrea'], exp_savrea_t: ['Everything in one file: articles with their text, highlights, notes, tags, feeds. It opens from SavDrive too.', 'Tutto in un file: articoli con il loro testo, evidenziazioni, note, tag, feed. Si apre anche da SavDrive.'],
   choose_file: ['Choose the file', 'Scegli il file'], imported_n: ['{n} articles added ({s} were already here): their text is being read from the sites.', '{n} articoli aggiunti ({s} c’erano già): il loro testo viene letto dai siti.'],
+  // before an import, the articles already here (actions.js, ../../assets/savoffice/upask.js)
+  clash_title: ['Some articles are already in SavReads', 'Alcuni articoli sono già in SavReads'],
+  clash_text: ['The file has articles with the same address as some in your library. Choose what to do with them before the import.', 'Il file contiene articoli con lo stesso indirizzo di alcuni della tua libreria. Scegli cosa farne prima dell’importazione.'],
+  clash_files: ['Articles already here: {n}', 'Articoli già presenti: {n}'], clash_files_q: ['These articles', 'Questi articoli'],
+  clash_skip: ['Skip them', 'Saltali'], clash_skip_t: ['Only the new ones are added; those here stay as they are', 'Vengono aggiunti solo i nuovi; quelli presenti restano come sono'],
+  conflict_replace: ['Update them', 'Aggiornali'], clash_replace_t: ['They take what the file says: text, tags, note, highlights, read and starred', 'Prendono ciò che dice il file: testo, etichette, nota, evidenziazioni, letto e preferito'],
+  clash_replace_list_t: ['They take what the file says: tags, read and starred', 'Prendono ciò che dice il file: etichette, letto e preferito'],
+  clash_more: ['and {n} more', 'e altri {n}'], clash_go: ['Import', 'Importa'], imported_upd: ['{n} updated.', '{n} aggiornati.'],
   imported_savrea: ['{n} articles added ({s} were already here), {f} feeds.', '{n} articoli aggiunti ({s} c’erano già), {f} feed.'], import_reading: ['Reading the file…', 'Leggo il file…'],
   open_drive: ['Opened from SavDrive', 'Aperto da SavDrive'],
 };

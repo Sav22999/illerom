@@ -1,7 +1,12 @@
 /** The version of SavPdfs (in the footer) and what changed in each one (the page #/changelog). Newest first. */
-export const VERSION = '1.0.11';
+export const VERSION = '1.0.12';
 
 export const CHANGES = [
+  {
+    v: '1.0.12', date: '2026-12-12', items: [
+      ['“Save a copy in SavDrive”: when a file with the same name is already in My drive, you are asked whether to replace it or keep both (before, a numbered copy was always made)', '«Salva una copia in SavDrive»: se in Il mio drive c’è già un file con lo stesso nome, ti viene chiesto se sostituirlo o mantenere entrambi (prima veniva sempre creata una copia numerata)'],
+    ],
+  },
   {
     v: '1.0.11', date: '2026-12-12', items: [
       ['Open many PDFs at once, or a whole folder of them (New › Open a folder of PDFs, or drag them onto the page): they go into SavDrive, in the folder SavPdfs with their folders, and into your PDFs, with a panel that shows each one travelling', 'Apri molti PDF insieme, o un’intera cartella (Nuovo › Apri una cartella di PDF, oppure trascinali sulla pagina): vanno in SavDrive, nella cartella SavPdfs con le loro cartelle, e tra i tuoi PDF, con un pannello che mostra ciascuno in caricamento'],

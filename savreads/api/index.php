@@ -1065,38 +1065,74 @@ switch ($r) {
 
     case 'rd.import':
         // kind: pocket (its CSV, or its old HTML export) | instapaper (CSV) | savrea (a file of SavReads). The articles come
-        // in at once with what the file knows of them; their text is read afterwards (rd.fetch_pending, tools/refresh.php)
+        // in at once with what the file knows of them; their text is read afterwards (rd.fetch_pending, tools/refresh.php).
+        // existing: what to do with the articles already in the library (the same address): skip (the default) | replace
+        // (they take what the file says of them: text, tags, note, highlights, read, starred) | ask (nothing is written when
+        // some are there: the answer says which, {ask, names}, and the app asks before sending the file again)
         $u = writer();
         $b = body();
         $kind = (string)($b['kind'] ?? '');
         $data = (string)($b['data'] ?? '');
+        $existing = in_array($b['existing'] ?? '', ['replace', 'ask'], true) ? $b['existing'] : 'skip';
         if ($data === '' || strlen($data) > 40000000) fail('import_invalid', 422);
-        $added = $skipped = $feeds = 0;
-        $known = array_flip(q('SELECT url_hash FROM ' . t('rd_articles') . ' WHERE user_id = ?', [$u['id']])->fetchAll(PDO::FETCH_COLUMN));
+        $added = $skipped = $feeds = $updated = 0;
+        $known = q('SELECT url_hash, id FROM ' . t('rd_articles') . ' WHERE user_id = ?', [$u['id']])->fetchAll(PDO::FETCH_KEY_PAIR);
         $count = count($known);
-        db()->beginTransaction();
+        // the articles of the file, read once: [url, the article of the file]
         if ($kind === 'savrea') {
             $j = json_decode($data, true);
             if (!is_array($j) || ($j['format'] ?? '') !== 'savrea' || !is_array($j['articles'] ?? null)) fail('import_invalid', 422);
-            foreach ($j['articles'] as $a) {
-                if (!is_array($a)) continue;
-                $url = net_clean_url((string)($a['url'] ?? ''));
-                if ($url === '' || isset($known[article_hash($url)])) { $skipped++; continue; }
-                if ($count + $added >= MAX_ARTICLES) break;
+            $list = [];
+            foreach ($j['articles'] as $a) if (is_array($a)) $list[] = [net_clean_url((string)($a['url'] ?? '')), $a];
+        } elseif (in_array($kind, ['pocket', 'instapaper'], true)) {
+            $list = array_map(fn($a) => [$a['url'], $a], parse_import($kind, $data));
+            if (!$list) fail('import_invalid', 422);
+        } else fail('import_invalid', 422);
+        if ($existing === 'ask') {
+            $names = [];
+            foreach ($list as [$url, $a]) if ($url !== '' && isset($known[article_hash($url)])) $names[] = plain((string)($a['title'] ?? ''), 200) ?: $url;
+            if ($names) send_json(['ok' => true, 'ask' => true, 'names' => array_slice(array_values(array_unique($names)), 0, 10000)]);
+        }
+        // an article already there taking what the file says of it (replace)
+        $refresh = function (int $id, array $f) use ($u) {
+            $set = ['archived = ?', 'starred = ?', 'tags = ?', 'archived_at = IF(?, COALESCE(archived_at, ?), NULL)', 'updated_at = ?'];
+            $now = now_utc();
+            $arg = [!empty($f['archived']) ? 1 : 0, !empty($f['starred']) ? 1 : 0, tags_col($f['tags'] ?? []), !empty($f['archived']) ? 1 : 0, $now, $now];
+            foreach (['title' => 400, 'author' => 300, 'site' => 200, 'lang' => 16, 'image' => 2048, 'excerpt' => 500] as $k => $max) if (($f[$k] ?? '') !== '') { array_unshift($set, "$k = ?"); array_unshift($arg, mb_substr((string)$f[$k], 0, $max)); }
+            if (($f['content'] ?? '') !== '') { array_unshift($set, 'content = ?', 'words = ?', "status = 'ready'", "error = ''"); array_unshift($arg, $f['content'], (int)$f['words']); }
+            if (array_key_exists('progress', $f)) { array_unshift($set, 'progress = ?'); array_unshift($arg, max(0, min(1, (float)$f['progress']))); }
+            if (($f['note'] ?? null) !== null) { array_unshift($set, 'note = ?'); array_unshift($arg, $f['note']); }
+            $arg[] = $id;
+            $arg[] = $u['id'];
+            q('UPDATE ' . t('rd_articles') . ' SET ' . implode(', ', $set) . ' WHERE id = ? AND user_id = ?', $arg);
+        };
+        db()->beginTransaction();
+        if ($kind === 'savrea') {
+            foreach ($list as [$url, $a]) {
+                if ($url === '') { $skipped++; continue; }
+                $old = $known[article_hash($url)] ?? null;
+                if ($old && $existing !== 'replace') { $skipped++; continue; }
+                if (!$old && $count + $added >= MAX_ARTICLES) break;
                 // the text of a file is cleaned again: a file can be written by anyone
                 $content = rd_clean((string)($a['content'] ?? ''), $url);
                 $x = ['title' => plain((string)($a['title'] ?? ''), 400), 'author' => plain((string)($a['author'] ?? ''), 300), 'site' => plain((string)($a['site'] ?? ''), 200), 'lang' => substr(preg_replace('/[^A-Za-z-]/', '', (string)($a['lang'] ?? '')) ?? '', 0, 16),
                     'image' => safe_url((string)($a['image'] ?? '')), 'excerpt' => plain((string)($a['excerpt'] ?? ''), 500), 'content' => $content, 'words' => rd_words($content), 'published' => parse_date((string)($a['published'] ?? ''))];
-                $id = insert_article($u['id'], $url, $x, ['added' => parse_date((string)($a['added'] ?? '')) ?: now_utc(), 'archived' => !empty($a['archived']), 'starred' => !empty($a['starred']), 'progress' => (float)($a['progress'] ?? 0),
-                    'tags' => clean_tags($a['tags'] ?? []), 'note' => is_string($a['note'] ?? null) && $a['note'] !== '' ? mb_substr($a['note'], 0, 20000) : null, 'source' => 'savrea', 'status' => $content !== '' ? 'ready' : 'pending']);
+                $more = ['added' => parse_date((string)($a['added'] ?? '')) ?: now_utc(), 'archived' => !empty($a['archived']), 'starred' => !empty($a['starred']), 'progress' => (float)($a['progress'] ?? 0),
+                    'tags' => clean_tags($a['tags'] ?? []), 'note' => is_string($a['note'] ?? null) && $a['note'] !== '' ? mb_substr($a['note'], 0, 20000) : null, 'source' => 'savrea', 'status' => $content !== '' ? 'ready' : 'pending'];
+                if ($old) {
+                    // replaced: what the file says, and its highlights instead of those there
+                    $refresh((int)$old, $x + $more);
+                    $id = (int)$old;
+                    q('DELETE FROM ' . t('rd_highlights') . ' WHERE user_id = ? AND article_id = ?', [$u['id'], $id]);
+                } else $id = insert_article($u['id'], $url, $x, $more);
                 foreach (array_slice(is_array($a['highlights'] ?? null) ? $a['highlights'] : [], 0, MAX_HIGHLIGHTS) as $h) {
                     if (!is_array($h) || trim((string)($h['quote'] ?? '')) === '') continue;
                     q('INSERT INTO ' . t('rd_highlights') . ' (user_id, article_id, quote, prefix, suffix, start, color, note, created_at, updated_at) VALUES (?,?,?,?,?,?,?,?,?,?)',
                         [$u['id'], $id, mb_substr((string)$h['quote'], 0, 8000), mb_substr((string)($h['prefix'] ?? ''), -80), mb_substr((string)($h['suffix'] ?? ''), 0, 80), max(0, (int)($h['start'] ?? 0)),
                             in_array($h['color'] ?? '', HL_COLORS, true) ? $h['color'] : 'yellow', is_string($h['note'] ?? null) && $h['note'] !== '' ? mb_substr($h['note'], 0, 8000) : null, parse_date((string)($h['created'] ?? '')) ?: now_utc(), now_utc()]);
                 }
-                $known[article_hash($url)] = 1;
-                $added++;
+                if ($old) $updated++;
+                else { $known[article_hash($url)] = $id; $added++; }
             }
             foreach (is_array($j['feeds'] ?? null) ? array_slice($j['feeds'], 0, MAX_SUBS) : [] as $fd) {
                 $fu = net_clean_url((string)($fd['url'] ?? ''));
@@ -1104,21 +1140,24 @@ switch ($r) {
                 $f = rd_feed_for_url($fu);
                 if (subscribe($u['id'], (int)$f['id'], clean_folder($fd['folder'] ?? ''), plain((string)($fd['title'] ?? ''), 300) === $f['title'] ? '' : '')) $feeds++;
             }
-        } elseif (in_array($kind, ['pocket', 'instapaper'], true)) {
-            $list = parse_import($kind, $data);
-            if (!$list) fail('import_invalid', 422);
-            foreach ($list as $a) {
+        } else {
+            foreach ($list as [, $a]) {
                 $h = article_hash($a['url']);
-                if (isset($known[$h])) { $skipped++; continue; }
+                if (isset($known[$h])) {
+                    // replaced: read, starred, tags and note as in the file (its text stays: the file has none)
+                    if ($existing === 'replace') { $refresh((int)$known[$h], ['archived' => $a['archived'], 'starred' => $a['starred'], 'tags' => $a['tags'], 'note' => $a['note'] ?? null]); $updated++; }
+                    else $skipped++;
+                    continue;
+                }
                 if ($count + $added >= MAX_ARTICLES) break;
                 insert_article($u['id'], $a['url'], ['title' => $a['title'], 'site' => preg_replace('/^www\./', '', (string)parse_url($a['url'], PHP_URL_HOST))],
                     ['added' => $a['added'], 'archived' => $a['archived'], 'starred' => $a['starred'], 'tags' => $a['tags'], 'note' => $a['note'] ?? null, 'source' => $kind, 'status' => 'pending']);
                 $known[$h] = 1;
                 $added++;
             }
-        } else fail('import_invalid', 422);
+        }
         db()->commit();
-        send_json(['ok' => true, 'added' => $added, 'skipped' => $skipped, 'feeds' => $feeds, 'counts' => counts_of($u['id']), 'subs' => subs_of($u['id'])]);
+        send_json(['ok' => true, 'added' => $added, 'skipped' => $skipped, 'updated' => $updated, 'feeds' => $feeds, 'counts' => counts_of($u['id']), 'subs' => subs_of($u['id'])]);
 
     case 'rd.export':
         // The library as a .savrea file: articles with their text, highlights, tags and the feeds followed

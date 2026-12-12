@@ -3,7 +3,8 @@
  * from SavDrive), follow a feed, import a list from Pocket, Instapaper, OPML or .savrea; the texts still to be read after an
  * import; and the two sister apps an article can go to (SavTasks, SavNotes).
  */
-import { btn, confirm, dialog, errText, fail, h, select, toast } from './ui.js';
+import { btn, confirm, dialog, errText, fail, h, put, select, toast } from './ui.js';
+import { askClash } from '../../assets/savoffice/upask.js';
 import { getLang, t } from './i18n.js';
 import { S, api, setCounts } from './store.js';
 import { go } from './account.js';
@@ -71,9 +72,17 @@ export async function importFile(kind, file) {
     return r;
   }
   toast(t('import_reading'), 'neutral', { duration: 2500 });
-  const r = await api('rd.import', { kind, data });
+  // the articles already in the library are asked about first, with the question of every upload of SavOffice
+  // (../../assets/savoffice/upask.js): skip them or update them with what the file says (one article per address: no copy)
+  let r = await api('rd.import', { kind, data, existing: 'ask' });
+  if (r.ask) {
+    const plan = await askClash({ h, put, dialog, t }, [], () => r.names, { only: ['skip', 'replace'], replaceT: kind === 'savrea' ? 'clash_replace_t' : 'clash_replace_list_t' });
+    if (!plan) return null; // Cancel: nothing is imported
+    r = await api('rd.import', { kind, data, existing: plan.files });
+  }
   setCounts(r);
-  toast(kind === 'savrea' ? t('imported_savrea', { n: r.added, s: r.skipped, f: r.feeds }) : t('imported_n', { n: r.added, s: r.skipped }), 'success', { duration: 7000 });
+  const upd = r.updated ? ' ' + t('imported_upd', { n: r.updated }) : '';
+  toast((kind === 'savrea' ? t('imported_savrea', { n: r.added, s: r.skipped, f: r.feeds }) : t('imported_n', { n: r.added, s: r.skipped })) + upd, 'success', { duration: 7000 });
   dispatchEvent(new CustomEvent('rd-saved'));
   readPending();
   if (r.feeds) refreshFeeds(true);
