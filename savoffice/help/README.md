@@ -61,7 +61,7 @@ Markdown, with a few additions:
 | `[[menu:Settings > Look > Theme]]` | a path through menus or tabs |
 | `[[bar:undo,redo,\|,bold,*italic,underline]]` | a small drawing of a toolbar with those buttons; `*` marks the one to press, `\|` a separator; `icon:name` for others |
 | `![What it shows](shot:savdocuments/d1.jpg "Caption")` | a screenshot from the page of the app (`assets/projects/<app>/`: `1.jpg` `2.jpg` phone, `t1.jpg` `t2.jpg` tablet, `d1.jpg` `d2.jpg` computer) |
-| `![What it shows](img:savdocuments/share-dialog "Caption")` | a screenshot taken for the guides (`img/<app>/<name>.png` or `.jpg`, or uploaded in the admin area with that name) |
+| `![What it shows](img:savdocuments/share-dialog "Caption")` | a screenshot taken for the guides (`img/<app>/<name>.it.webp` and `<name>.en.webp`, one per language; or `<name>.png`/`.jpg`/`.webp` for both, or uploaded in the admin area with that name) |
 
 ## The icon set
 
@@ -76,6 +76,11 @@ Real screenshots make a guide easier to follow. Use the screenshots of the app's
 article explains. For a screen they do not show, write `![…](img:<app>/<name> "…")` and add the name to
 `articles/<app>/_shots.md`, one line each: `- name: what to show, and how to reach it in the app`. Until a picture with
 that name exists, the public page leaves it out and the admin area lists it as missing, ready to upload.
+
+Each picture is taken twice, with the app in Italian and in English: `img/<app>/<name>.it.webp` and
+`img/<app>/<name>.en.webp`. The page of each language uses its own (`help_image_url` tries `<name>.<lang>` first, then
+`<name>` alone), so a picture made once for both languages still works. The demo data in them is made up (example.test
+addresses, invented names, pictures drawn on purpose): never a real account, person or file.
 
 ## Writing
 

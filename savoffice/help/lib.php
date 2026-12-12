@@ -370,9 +370,11 @@ function help_image_url(string $src, array &$ctx): ?string
         return is_file($f) ? "/assets/projects/$m[1]/$m[2]?v=" . filemtime($f) : null;
     }
     if (preg_match('~^img:([a-z]+)/([a-z0-9][a-z0-9-]*)$~', $src, $m)) {
-        foreach (['png', 'jpg', 'webp'] as $ext) {
-            $f = HELP_DIR . "/img/$m[1]/$m[2].$ext";
-            if (is_file($f)) return "/savoffice/help/img/$m[1]/$m[2].$ext?v=" . filemtime($f);
+        // the picture in the language of the article (name.it.png, name.en.png: the app in that language), else one for both
+        $lang = ($ctx['lang'] ?? 'en') === 'it' ? 'it' : 'en';
+        foreach (["$m[2].$lang", $m[2]] as $base) foreach (['png', 'jpg', 'webp'] as $ext) {
+            $f = HELP_DIR . "/img/$m[1]/$base.$ext";
+            if (is_file($f)) return "/savoffice/help/img/$m[1]/$base.$ext?v=" . filemtime($f);
         }
         $up = help_uploads();
         if (isset($up["$m[1]/$m[2]"])) return '/savoffice/help/api/?r=img&n=' . rawurlencode("$m[1]/$m[2]") . '&v=' . $up["$m[1]/$m[2]"];

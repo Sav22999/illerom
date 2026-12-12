@@ -293,7 +293,8 @@ switch ($r) {
             $have[$x['name']] = ['name' => $x['name'], 'width' => (int)$x['width'], 'height' => (int)$x['height'], 'bytes' => (int)$x['bytes'], 'url' => '/savoffice/help/api/?r=img&n=' . rawurlencode($x['name']) . '&v=' . $x['t'], 'in' => 'db'];
         $want = wanted();
         $files = [];
-        foreach (glob(HELP_DIR . '/img/*/*.{png,jpg,webp}', GLOB_BRACE) ?: [] as $f) $files[basename(dirname($f)) . '/' . pathinfo($f, PATHINFO_FILENAME)] = '/savoffice/help/img/' . basename(dirname($f)) . '/' . basename($f) . '?v=' . filemtime($f);
+        // name.it.png and name.en.png are the two languages of one picture: listed once, under its name
+        foreach (glob(HELP_DIR . '/img/*/*.{png,jpg,webp}', GLOB_BRACE) ?: [] as $f) $files[basename(dirname($f)) . '/' . preg_replace('/\.(it|en)$/', '', pathinfo($f, PATHINFO_FILENAME))] ??= '/savoffice/help/img/' . basename(dirname($f)) . '/' . basename($f) . '?v=' . filemtime($f);
         $missing = [];
         foreach ($want as $n => $w) if (!isset($have[$n]) && !isset($files[$n])) $missing[] = ['name' => $n] + $w;
         $list = array_values($have);
