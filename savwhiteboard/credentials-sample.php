@@ -11,7 +11,7 @@
 // $savaccount_client_id = "";
 // $savaccount_client_secret = "";
 
-// Pictures (as in SavPresentations): where the files are kept (default: savwhiteboard/storage, blocked by .htaccess),
+// Pictures (as in SavPresentations): where the files are kept (default: <storage of SavDrive>/apps/savwhiteboard, see ../identity/storage.php),
 // the space of each account, the name the server gives itself to the portals, and the keys of Pexels and Pixabay
 // (optional: without them the search uses Openverse and Wikimedia Commons)
 // $storage_dir = '';

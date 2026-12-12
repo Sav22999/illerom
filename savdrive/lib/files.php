@@ -4,6 +4,8 @@
  *
  * A file is stored as <storage>/<user id>/<bkey> (32 random hex digits, no extension: nothing on disk can be run or
  * guessed). The folder should be outside the web root; inside it, storage/.htaccess refuses every request anyway.
+ * <storage>/apps/<app> holds the files of the other apps of SavOffice (../identity/storage.php): SavDrive only ever
+ * touches the folders named with a number.
  */
 
 declare(strict_types=1);

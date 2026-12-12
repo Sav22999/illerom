@@ -16,7 +16,8 @@ const PHOTO_SIDE = 2000;
 
 function photo_path(string $pid): string
 {
-    return config_value('storage') . '/' . substr($pid, 0, 2) . '/' . $pid . '.jpg';
+    // in the storage folder of SavDrive (../identity/storage.php); a photo still in savsplits/storage moves there now
+    return suite_storage_file((string)config_value('storage'), (string)config_value('storage_legacy', ''), substr($pid, 0, 2) . '/' . $pid . '.jpg');
 }
 
 function valid_pid($v): string

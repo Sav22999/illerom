@@ -44,7 +44,7 @@ The same account as **SavSchedules** and **SavCalendar**. <https://www.illerom.e
 - **Trash**: 30 days, then `cron/cleanup.php` (with the clean-up of SavSchedules) deletes the board.
 - **Pictures**, as in SavPresentations (`lib/media.php` is its copy without videos: keep them in step): 15 MB each at most,
   re-encoded with GD and shrunk to 2400 px (the place of a photo and other metadata are lost on purpose), kept as files in
-  `storage/` (or `$storage_dir`), never reachable from the browser, served by their random id; 500 MB per account
+  the storage folder of SavDrive, `apps/savwhiteboard/` (or `$storage_dir`; see `../identity/storage.php`), never reachable from the browser, served by their random id; 500 MB per account
   (`$quota_mb`). The search (Openverse and Wikimedia Commons; Pexels and Pixabay with `$pexels_key`/`$pixabay_key`) goes
   through the server, which keeps results 12 hours (`sch_wb_cache`); an import only takes what a search found. Pictures that
   ask for a credit get their source written under them. PHP needs GD and `post_max_size`/`upload_max_filesize` of 16 MB.

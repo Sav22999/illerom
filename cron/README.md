@@ -16,6 +16,9 @@
   Temporary links that are over (expired, out of downloads, revoked) end with the files uploaded only for them, deleted
   from the disk; the files of the drive they pointed to stay. SavDrive also does this by itself whenever such a link, or
   the list or space of its owner, is reached; scheduling `cleanup.php` hourly makes the deletion of unreached links tighter.
+- **Files of SavOffice:** SavPresentations, SavWhiteboard and SavSplits keep their files in the storage folder of
+  SavDrive (`apps/<app>/`, see `identity/storage.php`); what is still in their old `storage/` folders is moved there
+  (`storage_moved` in the answer). SavPresentations also deletes its pictures left without an account.
 - **SavDocuments and SavBooks:** also delete documents (books) left in the trash for 30 days, accounts never confirmed
   within 7 days and expired links. SavBooks without its own `credentials.php` uses the database of SavDocuments with its
   `sb_` tables.
@@ -42,7 +45,8 @@ reminders to all pending players.
 2. Schedule the cleanup job every day at 00:00 using either:
     - **URL:** `https://www.illerom.eu/cron/cleanup.php?key=YOUR_KEY`
     - **Command line:** `php /path/to/site/cron/cleanup.php` (no key required)
-3. Schedule the checks of SavOffice every 30 minutes (`0,30 * * * *`), see [SavOffice Checks](#savoffice-checks):
+3. Schedule the checks of SavOffice every 30 minutes (`0,30 * * * *`), see [SavOffice Checks](#savoffice-checks); they
+   also make the [backups](#backups), once `backup_password` is set:
     - **URL:** `https://www.illerom.eu/cron/savoffice-checks.php?key=YOUR_KEY`
     - **Command line:** `php /path/to/site/cron/savoffice-checks.php` (no key required)
 
@@ -78,6 +82,7 @@ fails or is missing does not stop the others. A run still going makes the next o
 | `savnewsletters-schedule.php` | SavNewsletters: newsletters whose slot has come, the sending queue |
 | `savnewsletters-reminders.php` | SavNewsletters: proposals waiting for approval near their slot |
 | `savtasks-reminders.php` | SavTasks: the reminders of the tasks by email |
+| `backup.php` | The [backups](#backups): once a day, a little at each run until complete |
 
 A new app with something to check every 30 minutes: one more line in `JOBS` at the top of the script. Each script still
 works alone (same URL and key, or command line). Do not schedule them on their own as well as `savoffice-checks.php`.
@@ -140,3 +145,65 @@ browser shows the reminder at its exact time anyway.
 - **URL:** `https://www.illerom.eu/cron/savtasks-reminders.php?key=YOUR_KEY` (same key)
 - **Command line:** `php /path/to/site/cron/savtasks-reminders.php` (no key required)
 - **Response:** `{"ok": true, "accounts": 2, "sent": 2, "skipped": 0}`
+
+## Backups
+
+`backup.php` backs up the whole site, encrypted, and keeps the last 7 backups. It is one of the
+[SavOffice Checks](#savoffice-checks): nothing else to schedule.
+
+- **Databases:** every database named in the `credentials.php` of the projects, once each (the same database used by
+  several apps is dumped once): `db-<database>-<date>.sql.gz.enc`, SQL compressed with gzip.
+- **Files:** the storage folder of SavDrive, which holds the files of every app of SavOffice (`apps/` inside it), plus
+  whatever is still in the old `storage/` folders of the apps: `files-<date>.tar.enc`, a tar.
+- **When:** every day from `backup_hour` (03:00, Rome time). Each run works for `backup_seconds` at most (200) and the
+  next run goes on where it stopped, so a large storage folder takes a few runs (every 30 minutes). Until complete a
+  backup is a `.part` file; a new backup deletes the oldest ones only once it is complete.
+- **Space:** each files backup is a full copy of the storage folder. Before starting it checks the free space and, if
+  needed, deletes the oldest copy first; with no room it skips the files and says so (`"error"`, HTTP 500).
+- **Now:** `…/cron/backup.php?key=YOUR_KEY&force=1` (or `php backup.php --force`) starts one at once, for example before
+  maintenance work; call it again until `"phase": "idle"`.
+
+In `cron/credentials.php` (see `credentials-sample.php`):
+
+| Key | |
+|-----|-|
+| `backup_password` | **Required**, at least 16 characters: it encrypts every backup. Keep a copy in a password manager: without it nobody can open the backups |
+| `backup_dir` | Where they go. Default `cron/backups/` (blocked from the browser); better a folder outside the site, if the hosting has one |
+| `backup_keep` | How many of each kind (7) |
+| `backup_files` | `false`: only the databases |
+| `backup_hour`, `backup_seconds` | When it starts (3), how long each run works (200) |
+
+**Opening a backup** (any computer with OpenSSL, macOS and Linux included; the password is asked):
+
+```bash
+openssl enc -d -aes-256-cbc -pbkdf2 -iter 200000 -md sha256 -in db-NAME-DATE.sql.gz.enc | gunzip > db.sql
+openssl enc -d -aes-256-cbc -pbkdf2 -iter 200000 -md sha256 -in files-DATE.tar.enc | tar -x
+```
+
+**Restoring:** `mysql -u USER -p DATABASE < db.sql` (or Import in phpMyAdmin) recreates every table of that database.
+Then put `storage/` back as the storage folder of SavDrive (and `old-storage/<app>/` back into `<app>/storage/`, if
+present).
+
+**Off the server:** these copies protect from mistakes and bugs, not from the loss of the server: download them
+regularly (by FTP, from `backup_dir`) to another place. They are encrypted, so any place will do.
+
+## Maintenance
+
+While the file `/.maintenance` exists, every page, API and app of the site answers "maintenance in progress" (HTTP
+503: a page for browsers, `{"error": "maintenance"}` for apps), except for whoever has the key.
+
+1. **Once:** set `maintenance_key` (16+ characters) in `cron/credentials.php`, then open
+   `…/cron/maintenance.php?key=YOUR_KEY&action=install`. It writes `/.user.ini` with the path of
+   `include/maintenance-gate.php` on this server, so the gate runs before every PHP script (within 5 minutes). Open
+   `…/cron/maintenance.php?key=YOUR_KEY` after a few minutes: `"gate_running": true` means it works. If it stays
+   `false`, PHP runs as an Apache module: add the `htaccess_line` it gives to `/.htaccess`.
+2. **On:** `…/cron/maintenance.php?key=YOUR_KEY&action=on` (optional `&until=2026-12-13 10:00`, `&note_it=…`,
+   `&note_en=…`), or create `/.maintenance` by FTP.
+3. **See the site anyway:** open any page with `?maintenance=YOUR_MAINTENANCE_KEY` once: a cookie (7 days) lets that
+   browser in, with a badge at the bottom; tap the badge (or `?maintenance=off`) to leave.
+4. **Off:** `…/cron/maintenance.php?key=YOUR_KEY&action=off`, or delete `/.maintenance`.
+
+`maintenance.php` and `backup.php` always work, also during maintenance; the other cron jobs called by URL wait (from
+the command line they still run). From the command
+line: `php maintenance.php status|on|off|install [--until="…"]`. `/.maintenance` and `/.user.ini` belong to the server
+only and are never in git.

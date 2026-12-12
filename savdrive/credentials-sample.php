@@ -16,6 +16,7 @@ $table_prefix = "dr_";
 
 // Where the files are kept: a folder the web server can write, better OUTSIDE the web root (e.g. /home/site/savdrive-files).
 // Empty = savdrive/storage/ (its .htaccess refuses every request, but a folder outside the site is safer).
+// SavPresentations, SavWhiteboard and SavSplits keep their files here too, in apps/<app> (../identity/storage.php).
 $storage_dir = "";
 
 // Master admins (account emails, once confirmed): from the admin panel of the app they choose the space of every account

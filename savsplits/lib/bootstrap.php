@@ -13,6 +13,7 @@
 declare(strict_types=1);
 
 require_once dirname(__DIR__, 2) . '/identity/suite.php'; // one account for all the apps of SavOffice
+require_once dirname(__DIR__, 2) . '/identity/storage.php'; // the files are kept in the storage folder of SavDrive
 
 const APP_NAME = 'SavSplits';
 const AUTH_COOKIE = SUITE_COOKIE; // the session of the whole suite (../identity/suite.php)
@@ -71,8 +72,9 @@ function credentials(): ?array
         'savaccount_client_secret' => trim((string)$savaccount_client_secret),
         'mail' => $mail_config === false ? false : (is_array($mail_config) ? $mail_config : null),
         'master_emails' => array_values(array_filter(array_map(fn($e) => mb_strtolower(trim((string)$e)), (array)$master_emails))),
-        // where the photos of the expenses are kept (best outside the web root; savsplits/storage/ is blocked anyway)
-        'storage' => rtrim((string)$split_storage_dir, '/') ?: dirname(__DIR__) . '/storage',
+        // where the photos of the expenses are kept: in <storage of SavDrive>/apps/savsplits unless $split_storage_dir chose a folder
+        'storage' => suite_storage_app('savsplits', (string)$split_storage_dir),
+        'storage_legacy' => suite_storage_legacy('savsplits', (string)$split_storage_dir), // savsplits/storage, still being emptied
     ];
 }
 

@@ -12,5 +12,5 @@
 // $savaccount_client_secret = "";
 
 // $mail_config = null;   // SMTP, as in SavSchedules (only the emails of the account)
-// $split_storage_dir = "";   // where the photos of the expenses are kept (default: savsplits/storage, blocked from the browser); best outside the web root
+// $split_storage_dir = "";   // where the photos of the expenses are kept (default: <storage of SavDrive>/apps/savsplits, see ../identity/storage.php)
 // $debug = false;

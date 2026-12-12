@@ -15,7 +15,8 @@ const MAX_SIDE = 2400;
 
 function media_path(string $id): string
 {
-    return config_value('storage') . '/' . substr($id, 0, 2) . '/' . $id . '.bin';
+    // in the storage folder of SavDrive (../identity/storage.php); a file still in savpresentations/storage moves there now
+    return suite_storage_file((string)config_value('storage'), (string)config_value('storage_legacy', ''), substr($id, 0, 2) . '/' . $id . '.bin');
 }
 
 function media_used(int $userId): int
@@ -416,7 +417,7 @@ function search_item(string $key, int $n): ?array
 /** Kept as files next to the pictures (storage/fonts), served by id to whoever opens a presentation that uses them. */
 function font_path(string $id): string
 {
-    return config_value('storage') . '/fonts/' . $id . '.bin';
+    return suite_storage_file((string)config_value('storage'), (string)config_value('storage_legacy', ''), 'fonts/' . $id . '.bin');
 }
 
 function serve_font(string $id): void

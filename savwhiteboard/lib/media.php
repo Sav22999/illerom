@@ -15,7 +15,8 @@ const MAX_SIDE = 2400;
 
 function media_path(string $id): string
 {
-    return config_value('storage') . '/' . substr($id, 0, 2) . '/' . $id . '.bin';
+    // in the storage folder of SavDrive (../identity/storage.php); a file still in savwhiteboard/storage moves there now
+    return suite_storage_file((string)config_value('storage'), (string)config_value('storage_legacy', ''), substr($id, 0, 2) . '/' . $id . '.bin');
 }
 
 function media_used(int $userId): int

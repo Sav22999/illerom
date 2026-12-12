@@ -13,6 +13,7 @@
 declare(strict_types=1);
 
 require_once dirname(__DIR__, 2) . '/identity/suite.php'; // one account for all the apps of SavOffice
+require_once dirname(__DIR__, 2) . '/identity/storage.php'; // the files are kept in the storage folder of SavDrive
 
 const APP_NAME = 'SavWhiteboard';
 const AUTH_COOKIE = SUITE_COOKIE; // the session of the whole suite (../identity/suite.php)
@@ -73,7 +74,9 @@ function credentials(): ?array
         'savaccount_client_secret' => trim((string)$savaccount_client_secret),
         'mail' => $mail_config === false ? false : (is_array($mail_config) ? $mail_config : null),
         'master_emails' => array_values(array_filter(array_map(fn($e) => mb_strtolower(trim((string)$e)), (array)$master_emails))),
-        'storage' => rtrim((string)$storage_dir, '/') ?: dirname(__DIR__) . '/storage',
+        // pictures: in <storage of SavDrive>/apps/savwhiteboard unless savwhiteboard/credentials.php chose a folder
+        'storage' => suite_storage_app('savwhiteboard', (string)$storage_dir),
+        'storage_legacy' => suite_storage_legacy('savwhiteboard', (string)$storage_dir), // savwhiteboard/storage, still being emptied
         'quota' => max(10, (int)$quota_mb) * 1048576,
         'user_agent' => trim((string)$http_user_agent) ?: 'SavWhiteboard/1.0 (+https://www.illerom.eu/savwhiteboard/)',
         'pexels_key' => trim((string)$pexels_key),

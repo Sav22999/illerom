@@ -34,7 +34,7 @@ $pixabay_key = "";
 // How the server introduces itself to the portals above (Wikimedia asks for a name and a contact page)
 $http_user_agent = "";
 
-// Pictures and videos: total space of each person in MB (a single picture: 15 MB at most, a video: 150 MB), and the folder ("" = storage/ here; better outside the site, if the hosting allows it)
+// Pictures and videos: total space of each person in MB (a single picture: 15 MB at most, a video: 150 MB), and the folder ("" = <storage of SavDrive>/apps/savpresentations, see ../identity/storage.php: one folder, one backup)
 $quota_mb = 500;
 $storage_dir = "";
 

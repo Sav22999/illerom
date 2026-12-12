@@ -21,6 +21,7 @@ const JOBS = [
     'savnewsletters-schedule.php',  // SavNewsletters: newsletters whose slot has come, the sending queue
     'savnewsletters-reminders.php', // SavNewsletters: proposals waiting for approval near their slot
     'savtasks-reminders.php',       // SavTasks: the reminders of the tasks by email
+    'backup.php',                   // the backups: once a day (backup_hour), a little at each call until complete
 ];
 const JOB_TIMEOUT = 300;            // seconds for each script (the sending of newsletters takes up to about 4 minutes)
 

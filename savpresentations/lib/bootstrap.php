@@ -10,6 +10,7 @@
 declare(strict_types=1);
 
 require_once dirname(__DIR__, 2) . '/identity/suite.php'; // one account for all the apps of SavOffice
+require_once dirname(__DIR__, 2) . '/identity/storage.php'; // the files are kept in the storage folder of SavDrive
 
 const APP_NAME = 'SavPresentations';
 const AUTH_COOKIE = SUITE_COOKIE; // the session of the whole suite (../identity/suite.php)
@@ -68,7 +69,9 @@ function credentials(): ?array
         'pexels_key' => trim((string)$pexels_key),
         'pixabay_key' => trim((string)$pixabay_key),
         'quota' => max(10, (int)$quota_mb) * 1048576,
-        'storage' => rtrim((string)$storage_dir, '/') ?: dirname(__DIR__) . '/storage',
+        // pictures, videos and fonts: in <storage of SavDrive>/apps/savpresentations unless credentials.php chose a folder
+        'storage' => suite_storage_app('savpresentations', (string)$storage_dir),
+        'storage_legacy' => suite_storage_legacy('savpresentations', (string)$storage_dir), // savpresentations/storage, still being emptied
         'user_agent' => trim((string)$http_user_agent) ?: 'presentation-editor/1.0',
     ];
 }

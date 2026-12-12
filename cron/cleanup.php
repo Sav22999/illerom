@@ -12,12 +12,15 @@
  * its privacy notice promises), expired links and who was present in a document.
  * SavPresentations also deletes what its privacy notice promises: the trash after TRASH_DAYS, the accounts never confirmed,
  * the log of the live changes after 2 days, reports and admin log after 2 years, expired links.
+ * SavPresentations, SavWhiteboard and SavSplits: the files still in their old storage folders move to the storage folder
+ * of SavDrive (../identity/storage.php), where they are kept now.
  *
  * URL:          https://www.illerom.eu/cron/cleanup.php?key=SECRET_KEY
  * Command line: php cleanup.php (no key needed)
  */
 
 require_once __DIR__ . '/../identity/suite.php'; // the accounts of the suite of SavOffice
+require_once __DIR__ . '/../identity/storage.php'; // the files of SavOffice, in the storage folder of SavDrive
 
 const ROOM_RETENTION_HOURS = 24;
 const GAMES = ['c4' => 'connect-four', 'chess' => 'chess', 'fg' => 'faceguess', 'sb' => 'sea-battle', 'pm' => 'prism-mine']; // table prefix => project
@@ -100,10 +103,12 @@ function cleanApp($project, $defaultPrefix)
         $result['trash'] = $db->exec("DELETE FROM `{$prefix}decks` WHERE status = 'trashed' AND trashed_at < UTC_TIMESTAMP() - INTERVAL " . TRASH_DAYS . " DAY");
         $result['links'] = $db->exec("DELETE FROM `{$prefix}links` WHERE expires_at < UTC_TIMESTAMP() - INTERVAL 30 DAY");
         // pictures and videos of accounts deleted from another app of the suite: their rows went with the account, the files stay
-        // on disk (<storage>/<2 letters>/<id>.bin): those older than a day with no row in media go
-        $media = rtrim((string)($storage_dir ?? '') ?: __DIR__ . '/../savpresentations/storage', '/\\');
+        // on disk (<storage>/<2 letters>/<id>.bin): those older than a day with no row in media go. The storage is the one of
+        // SavDrive (<its storage>/apps/savpresentations, ../identity/storage.php) unless credentials.php chose a folder
+        $media = suite_storage_app('savpresentations', (string)($storage_dir ?? ''));
+        $result['storage_moved'] = suite_storage_migrate(suite_storage_legacy('savpresentations', (string)($storage_dir ?? '')), $media);
         $gone = 0;
-        foreach (glob($media . '/*/*.bin') ?: [] as $f) {
+        foreach (glob($media . '/[0-9a-f][0-9a-f]/*.bin') ?: [] as $f) { // never storage/fonts: the fonts have a table of their own
             $id = basename($f, '.bin');
             if (!preg_match('/^[a-f0-9]{16,64}$/', $id) || @filemtime($f) > time() - 86400) continue;
             $st = $db->prepare("SELECT 1 FROM `{$prefix}media` WHERE id = ?");
@@ -220,6 +225,33 @@ foreach (array_keys(APPS) as $project) {
     }
 }
 
+// SavWhiteboard and SavSplits keep their files in the storage folder of SavDrive too (../identity/storage.php): what is
+// still in their old folders moves there (SavPresentations does it above, with its own clean-up). The folder their
+// credentials may choose is read as their bootstraps read it, inside a function of its own.
+function moveOldStorage(string $app, array $files, string $var): array
+{
+    $explicit = (static function (array $__files, string $__var): string {
+        foreach ($__files as $__f) if (is_file($__f)) require $__f;
+        return (string)($$__var ?? '');
+    })($files, $var);
+    return suite_storage_migrate(suite_storage_legacy($app, $explicit), suite_storage_app($app, $explicit));
+}
+
+$moved = [];
+foreach ([
+    'savwhiteboard' => [[__DIR__ . '/../savwhiteboard/credentials.php'], 'storage_dir'], // never the folder of SavSchedules
+    'savsplits' => [[__DIR__ . '/../savschedules/credentials.php', __DIR__ . '/../savsplits/credentials.php'], 'split_storage_dir'],
+] as $app => [$files, $var]) {
+    try {
+        $moved[$app] = moveOldStorage($app, $files, $var);
+        if ($moved[$app]['failed']) $failed = true;
+    } catch (Throwable $e) {
+        error_log("Storage move of $app failed: " . $e->getMessage());
+        $moved[$app] = 'failed';
+        $failed = true;
+    }
+}
+
 // The games share one database: any of their connections reaches all the tables
 require __DIR__ . '/../connect-four/api/db.php';
 
@@ -236,4 +268,4 @@ foreach (GAMES as $prefix => $game) {
     }
 }
 
-finish($failed ? 500 : 200, ['ok' => !$failed, 'deleted_rooms' => $deleted, 'deleted_expired' => $expired]);
+finish($failed ? 500 : 200, ['ok' => !$failed, 'deleted_rooms' => $deleted, 'deleted_expired' => $expired, 'storage_moved' => $moved]);
