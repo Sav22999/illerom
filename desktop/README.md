@@ -192,6 +192,10 @@ macOS does not question them.
   7. the style changes;
   8. it closes and the Toolbox sees it.
 
+  With the tab bar of SavOffice (Windows and Linux) there is also step **4b**, a second tab, with real clicks on the bar:
+  the + opens it, a click on the first tab brings that one back, the × of the second closes it (picture
+  `4b-two-tabs-window.png`); with the tabs of macOS it is skipped.
+
   It writes `summary.md`, `results.json` and a picture of every step.
   With the tab bar of SavOffice (Windows and Linux) the pictures of steps 4 and 7 also come as the whole window
   (`4-app-window.png`, `7-glass-window.png`): the bar is a page of its own, so the test puts the two pictures together.

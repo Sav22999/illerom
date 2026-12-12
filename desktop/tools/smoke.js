@@ -6,6 +6,8 @@
  *   1 the Toolbox opens  2 SavDocuments installs  3 its entry exists (Start menu, .desktop, app)  4 it opens as an app of
  *   its own, served by the installed files  5 the Toolbox sees it open  6 it works offline  7 the style changes
  *   8 when it closes the Toolbox sees it
+ *   4b (with the tab bar of SavOffice: Windows and Linux) a second tab: the + of the bar opens it, a click on the first tab
+ *   brings that one back, the × of the second closes it — real clicks on the bar
  * With the tab bar of SavOffice (Windows and Linux; common.js, custom tabs) the pictures of the app also come as the whole
  * window (<step>-window.png): the bar, a page of its own, above the page of the app.
  *   node tools/smoke.js --exe <SavOffice executable> [--out <folder>]
@@ -52,8 +54,10 @@ async function target(port, match, ms = 60000) {
   }
   throw new Error(`no page "${match}" on port ${port} after ${ms / 1000}s`);
 }
-async function page(port, match, ms) {
-  const t = await target(port, match, ms);
+async function list(port) { try { return await (await fetch(`http://127.0.0.1:${port}/json`)).json(); } catch { return []; } }
+async function page(port, match, ms, want) {
+  const t = want ? (await list(port)).find((x) => x.id === want) : await target(port, match, ms);
+  if (!t) throw new Error(`no page ${want} on port ${port}`);
   const ws = new WebSocket(t.webSocketDebuggerUrl);
   await new Promise((r, j) => { ws.onopen = r; ws.onerror = j; });
   let id = 0;
@@ -61,6 +65,8 @@ async function page(port, match, ms) {
   ws.onmessage = (m) => { const d = JSON.parse(m.data); if (wait.has(d.id)) { wait.get(d.id)(d); wait.delete(d.id); } };
   const send = (method, params = {}) => new Promise((r) => { const i = ++id; wait.set(i, r); ws.send(JSON.stringify({ id: i, method, params })); });
   return {
+    id: t.id,
+    send,
     async eval(expression) {
       const r = await send('Runtime.evaluate', { expression, awaitPromise: true, returnByValue: true });
       if (r.result?.exceptionDetails) throw new Error(r.result.exceptionDetails.exception?.description || 'error in the page');
@@ -83,6 +89,14 @@ async function until(fn, ms, what) {
  * as big as the window, with the page of the app under its top; the two pictures are put together in the page of the Toolbox
  * (a canvas: Node has nothing to draw with). Returns the tabs of the bar, or null without a bar (the tabs of macOS, tabs off).
  */
+/** A real click (pointer down and up) in the middle of the element matched by sel (the i-th one), in the page p. */
+async function click(p, sel, i = 0) {
+  const at = await p.eval(`(() => { const el = document.querySelectorAll(${JSON.stringify(sel)})[${i}]; if (!el) return null; const b = el.getBoundingClientRect(); return { x: b.left + b.width / 2, y: b.top + b.height / 2 }; })()`);
+  if (!at) throw new Error(`nothing to click: ${sel} [${i}]`);
+  await p.send('Input.dispatchMouseEvent', { type: 'mouseMoved', x: at.x, y: at.y });
+  for (const type of ['mousePressed', 'mouseReleased']) await p.send('Input.dispatchMouseEvent', { type, x: at.x, y: at.y, button: 'left', buttons: type === 'mousePressed' ? 1 : 0, clickCount: 1 });
+}
+
 async function windowShot(port, ap, tb, name) {
   let bar;
   try { bar = await page(port, 'tabs/index.html', 2000); } catch { return null; }
@@ -173,6 +187,30 @@ function entryOf(slug) {
       return info;
     });
     if (opened) {
+      await step('4b · a second tab', async () => {
+        let bar;
+        try { bar = await page(port, 'tabs/index.html', 2000); } catch { return 'skipped: no tab bar of SavOffice (the tabs of macOS, or tabs off)'; }
+        let two = null;
+        try {
+          const tabs = () => bar.eval("[...document.querySelectorAll('.tab')].map((t) => ({ title: t.title, active: t.getAttribute('aria-selected') === 'true', loading: t.classList.contains('loading') }))");
+          // the + of the bar: a new tab with the start page of the app, in front
+          await click(bar, '.add');
+          const opened = await until(async () => { const t = await tabs(); return t.length === 2 && t[1].active && !t[1].loading && t; }, 30000, 'a second tab, loaded and in front');
+          const pages = (await list(port)).filter((x) => x.type === 'page' && x.url.includes(`/${APP}/`));
+          if (pages.length !== 2) throw new Error(`${pages.length} pages of ${APP} instead of 2`);
+          two = await page(port, `/${APP}/`, 5000, pages.find((x) => x.id !== ap.id)?.id);
+          await until(() => two.eval("document.readyState === 'complete' && document.visibilityState === 'visible'"), 30000, 'the second tab shows');
+          await sleep(1500);
+          await windowShot(port, two, tb, '4b-two-tabs-window.png');
+          // a click on the first tab brings it back in front
+          await click(bar, '.tab', 0);
+          await until(async () => (await tabs())[0].active && (await ap.eval('document.visibilityState')) === 'visible', 10000, 'the first tab back in front');
+          // the × of the second tab closes it; the first stays
+          await click(bar, '.tab .x', 1);
+          await until(async () => (await tabs()).length === 1 && (await list(port)).filter((x) => x.type === 'page' && x.url.includes(`/${APP}/`)).length === 1, 15000, 'the second tab closed');
+          return { opened: opened.map((t) => t.title), switched: true, closed: true };
+        } finally { two?.close(); bar.close(); }
+      });
       await step('5 · the Toolbox sees it open', async () => until(() => tb.eval(`window.savoffice.state().then((s) => s.apps.find((a) => a.slug === '${APP}').open)`), 20000, 'open'));
       await step('6 · it works offline', async () => {
         fs.writeFileSync(path.join(HOME, 'offline-test'), '1');
