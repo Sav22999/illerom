@@ -1326,30 +1326,23 @@ export async function home(root, a, b, c) {
         if (before !== undefined) did(role === null ? t('h_people_off', { who: email, name: x.name }) : t('h_people', { who: email, level: L.name(role), name: x.name }),
           async () => { const b = await api('people.set', { id: x.id, email, role: before, notify: false }); if (box.isConnected) drawPeople(b.people); reload(); }, { icon: 'user-plus' });
         reload();
+        return true;
       } catch (e) { fail(e); }
     };
-    const email = h('sav-input', { type: 'email', placeholder: t('people_email'), 'aria-label': t('people_email'), class: 'grow' });
-    let newRole = 'read';
-    const addRole = roleSel('read', (v) => { newRole = v || 'read'; }, null, 'md'); // the height of the email field next to it
-    // the email (or not) and, on a schedule, from a time and/or until a time (../../assets/savoffice/levels.js)
-    const inv = L.invite();
-    const add = btn(t('add'), { icon: 'plus', variant: 'primary', appearance: 'solid', onclick: async () => {
-      const v = email.value.trim();
-      if (!v) return;
-      const w = inv.value();
-      if (!w) return;
-      await set(v, newRole, w.notify, null, { starts: w.starts, ends: w.ends });
-      if (w.starts) toast(L.word('sch_done'), 'success');
-      email.value = '';
-      inv.reset();
-    } });
+    // «People»: the email, the permission and «Share», the email to the person (or not) and the schedule, as in every app
+    const form = L.people(async (v) => {
+      const done = await set(v.email, v.role, v.notify, null, { starts: v.starts, ends: v.ends });
+      if (done) toast(L.added(v), 'success');
+      return done;
+    }, { select: roleSel('read', () => {}, null, 'md') }); // the height of the email field next to it
     // who waits for the start of their level (p.plan): another level, or they no longer get it
     const setPlan = async (p, role) => {
       try {
         const r = await api('people.set', { id: x.id, plan: p.plan, role });
         drawPeople(r.people);
         const soon = (iso) => (iso && new Date(iso) > new Date() ? iso : '');
-        if (role === null) did(t('h_people_off', { who: p.email, name: x.name }), async () => {
+        // who had it until an end now past: nothing to give back
+        if (role === null && !p.expired) did(t('h_people_off', { who: p.email, name: x.name }), async () => {
           const b = await api('people.set', { id: x.id, email: p.email, role: p.role, notify: p.notify, starts: soon(p.starts), ends: soon(p.ends) });
           if (box.isConnected) drawPeople(b.people);
           reload();
@@ -1360,11 +1353,10 @@ export async function home(root, a, b, c) {
     const span = (p) => (p.here && p.role !== 'none' ? L.window(p, async (w) => {
       try { const r = await api('people.window', { id: x.id, ...(p.plan ? { plan: p.plan } : { email: p.email }), ...w }); drawPeople(r.people); reload(); toast(t('settings_saved'), 'success'); } catch (e) { fail(e); throw e; }
     }) : null);
-    email.addEventListener('keydown', (e) => { if (e.key === 'Enter') add.click(); });
     const drawPeople = (people) => {
       const rows = people.map((p) => {
         if (p.plan) {
-          return h('div.prow2', face(p.name || p.email, null, 34), h('div.pwho', h('b', p.name || p.email), p.name ? h('small', p.email) : null, h('div', L.waiting()), span(p)),
+          return h('div.prow2', face(p.name || p.email, null, 34), h('div.pwho', h('b', p.name || p.email, L.waiting(p)), p.name ? h('small', p.email) : null, span(p)),
             L.select(p.role, (v) => setPlan(p, v), { size: 'sm', class: 'lvsel', 'aria-label': t('level') }),
             iconBtn('x', t('people_remove'), async () => {
               if (!(await confirm(t('people_remove'), t(x.kind === 'folder' ? 'people_remove_folder_t' : 'people_remove_t', { who: p.name || p.email, name: x.name }), t('people_remove')))) return;
@@ -1383,10 +1375,10 @@ export async function home(root, a, b, c) {
           h('small.muted', p.here ? (p.above ? t('people_here_above', { role: L.name(p.above.role), name: p.above.name }) : t('people_here')) : t('people_from', { name: p.from?.name || '' })), span(p)),
           roleSel(p.here ? p.role : '', (v) => set(p.email, v === '' ? null : v, false, before, p.ends && new Date(p.ends) > new Date() && v !== 'none' ? { ends: p.ends } : {}), above), off);
       });
-      put(box, h('p.muted.small', t(x.kind === 'folder' ? 'people_folder_t' : 'people_file_t')), h('div.padd', email, addRole), inv.el, h('div.prow', h('span.grow'), add),
-        h('h3.ph', t('people_with')), rows.length ? h('div.plist2', rows) : h('p.muted', t('people_none')), L.help());
+      put(box, h('p.muted.small', t(x.kind === 'folder' ? 'people_folder_t' : 'people_file_t')), form.el,
+        rows.length ? h('div.plist2', rows) : h('p.muted', t('people_none')), L.help());
     };
-    dialog({ title: t(x.people || x.peopleUp ? 'people_manage' : 'people') + ': ' + x.name, width: '36rem', body: box, actions: [{ label: t('done'), primary: true }] });
+    dialog({ title: L.title(x.name, x.people || x.peopleUp ? 1 : 0), width: '38rem', body: box, actions: [{ label: t('done'), primary: true }] });
     put(box, h('sav-spinner'));
     api('people.get', undefined, { id: x.id }).then((r) => drawPeople(r.people)).catch(fail);
   }

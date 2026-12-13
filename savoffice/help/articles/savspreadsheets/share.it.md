@@ -16,7 +16,7 @@ Solo il proprietario condivide un foglio di calcolo. Premi [[share]] in alto a d
 
 1. In **Persone** scrivi l’**Indirizzo email**.
 2. Scegli il permesso: **Sola lettura**, **Commento** o **Scrittura**.
-3. Lascia **Invia un’email alla persona** se vuoi che riceva un messaggio, e premi **Invita**.
+3. Lascia **Invia un’email alla persona** se vuoi che riceva un messaggio, e premi [[share]].
 
 **Programma l’accesso** dà l’accesso solo da un giorno e un’ora e/o fino a un giorno e un’ora, a scaglioni di mezz’ora; l’email, se scelta, parte quando l’accesso inizia. Vedi [L’email e l’accesso programmato](help:savoffice/share-basics).
 

@@ -373,7 +373,7 @@ function shares_of(int $calId): array
     $out = array_map(fn($s) => ['id' => (int)$s['id'], 'email' => $s['email'], 'name' => $s['uname'] ?? null, 'role' => $s['role'], 'accepted' => iso($s['accepted_at']), 'invited' => iso($s['invited_at']), 'ends' => iso($s['ends_at'])],
         q('SELECT s.*, u.name uname FROM ' . t('cal_shares') . ' s LEFT JOIN ' . t('users') . ' u ON u.id = s.user_id WHERE s.calendar_id = ? ORDER BY s.id', [$calId])->fetchAll());
     foreach (share_plans_of(t('cal_share_plans'), (string)$calId) as $p) {
-        $out[] = ['id' => $p['id'], 'plan' => true, 'scheduled' => true, 'email' => $p['email'], 'name' => q('SELECT name FROM ' . t('users') . ' WHERE email = ?', [$p['email']])->fetchColumn() ?: null,
+        $out[] = ['id' => $p['id'], 'plan' => true, 'scheduled' => !$p['ended'], 'expired' => $p['ended'] !== null, 'email' => $p['email'], 'name' => q('SELECT name FROM ' . t('users') . ' WHERE email = ?', [$p['email']])->fetchColumn() ?: null,
             'role' => $p['role'], 'accepted' => null, 'invited' => null, 'starts' => $p['starts'], 'ends' => $p['ends'], 'notify' => $p['notify']];
     }
     return $out;
@@ -413,7 +413,9 @@ function grant_cal_planned(array $p): void
 /** What has come of the sharing on a schedule: at the start of every request (API, CalDAV, feeds) and from cron. */
 function share_tick(): array
 {
-    return share_plans_tick(t('cal_share_plans'), t('cal_shares'), 'grant_cal_planned');
+    // who reaches the end of their share is kept as «Expired» (the owner sees them, can give it back or take them off)
+    return share_plans_tick(t('cal_share_plans'), t('cal_shares'), 'grant_cal_planned', null,
+        fn(array $r) => ['item' => (string)$r['calendar_id'], 'email' => (string)$r['email'], 'role' => (string)$r['role']]);
 }
 
 function share_mail(array $cal, array $owner, array $s): void

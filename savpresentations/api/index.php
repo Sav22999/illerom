@@ -676,7 +676,7 @@ switch ($r) {
         foreach (share_plans_of(t('share_plans'), (string)$d['id']) as $p) {
             $who = user_by_email($p['email']);
             $known = $who && !empty($who['email_verified_at']);
-            $plans[] = ['plan' => $p['id'], 'scheduled' => true, 'email' => $p['email'], 'name' => $known ? $who['name'] : null, 'color' => $known ? user_color((int)$who['id']) : null, 'role' => $p['role'],
+            $plans[] = ['plan' => $p['id'], 'scheduled' => !$p['ended'], 'expired' => $p['ended'] !== null, 'email' => $p['email'], 'name' => $known ? $who['name'] : null, 'color' => $known ? user_color((int)$who['id']) : null, 'role' => $p['role'],
                 'until' => $p['role'] === 'editor' && !empty($p['extra']['until']) ? iso($p['extra']['until']) : null, 'ended' => false, 'starts' => $p['starts'], 'ends' => $p['ends'], 'notify' => $p['notify']];
         }
         $st = db()->prepare('SELECT l.id, l.role, l.label, l.created_at, l.expires_at, l.used_at, u.name FROM ' . t('links') . ' l LEFT JOIN ' . t('users') . ' u ON u.id = l.used_by WHERE l.deck_id = ? ORDER BY l.id DESC LIMIT 50');

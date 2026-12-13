@@ -20,9 +20,13 @@
  *   L.select(value, (v) => …, {size: 'md', class: 'rolesel'})   a sav-select: each option with its icon and its words
  *   L.help()                                         «What each permission allows», folded
  *   L.until({role, until, ended}, async (iso | '') => …)          «Writes until…», only for a role that writes
+ *   L.title('Report', n)                             «Share “Report”» / «Manage sharing of “Report”»: the title of the window
+ *   L.people(async ({email, role, notify, starts, ends}) => …)   «People»: email, permission, «Share», the email and the schedule
+ *   L.owner()                                        «Owner», at the end of the owner's row
+ *   L.added({email, starts})                         the words of the toast once added: «Shared with…» / «Access scheduled»
  *   const inv = L.invite(); … inv.el … inv.value() → {notify, starts, ends} | null      the email and the schedule of a new person
  *   L.window({starts, ends, scheduled, notify}, async ({starts, ends}) => …)            «Access from… until…» under a person
- *   L.waiting()                                      «Scheduled», next to who waits for the start of their access
+ *   L.waiting(p)                                     «Scheduled» (who waits for the start) or «Expired» (who had it), next to the name
  *   if (!(await confirmRemove('Bob', 'Report'))) return;      «Remove access» asked first, the same words everywhere
  */
 const IT = () => (document.documentElement.lang || navigator.language || 'en').startsWith('it');
@@ -67,6 +71,10 @@ const T = {
   rm_title: ['Remove access', 'Togli l’accesso'], rm_text: ['{who} will no longer reach «{what}».', '{who} non potrà più raggiungere «{what}».'], rm_text_any: ['{who} will no longer reach it.', '{who} non potrà più raggiungerlo.'],
   rm_link: ['Remove this link', 'Elimina questo link'], rm_link_text: ['Who has it can no longer open «{what}» with it.', 'Chi lo ha non potrà più aprire «{what}» con questo link.'],
   manage: ['Manage sharing', 'Gestisci la condivisione'], share: ['Share', 'Condividi'],
+  share_of: ['Share “{name}”', 'Condividi “{name}”'], manage_of: ['Manage sharing of “{name}”', 'Gestisci la condivisione di “{name}”'],
+  people: ['People', 'Persone'], email: ['Email address', 'Indirizzo email'], perm: ['Permission', 'Permesso'], done: ['Done', 'Fatto'],
+  bad_email: ['Write the email address of the person.', 'Scrivi l’indirizzo email della persona.'],
+  shared: ['Shared with {who}', 'Condiviso con {who}'],
   until_when: ['Writes until', 'Scrive fino al'], until_bad: ['Choose a time to come.', 'Scegli un momento futuro.'], save: ['Save', 'Salva'], cancel: ['Cancel', 'Annulla'],
   // the email of the sharing, and the access on a schedule (from a time, until a time)
   notify: ['Send them an email', 'Invia un’email alla persona'], notify_at: ['Send them an email when the access starts', 'Invia un’email alla persona quando inizia l’accesso'],
@@ -76,6 +84,7 @@ const T = {
   sch_bad: ['Choose a start or an end to come; the end after the start.', 'Scegli un inizio o una fine futuri; la fine dopo l’inizio.'],
   sch_starts: ['Access from {date}', 'Accesso dal {date}'], sch_ends: ['Access until {date}', 'Accesso fino al {date}'], sch_both: ['Access from {from} until {to}', 'Accesso dal {from} al {to}'],
   sch_always: ['Access with no end', 'Accesso senza scadenza'], sch_wait: ['Scheduled', 'Programmato'], sch_mail: ['email at the start', 'email all’inizio'],
+  sch_expired: ['Expired', 'Scaduto'], sch_ended: ['Access ended on {date}', 'Accesso finito il {date}'],
   sch_started: ['Started: the access is already on.', 'Iniziato: l’accesso è già attivo.'], sch_time: ['Time', 'Ora'],
   sch_done: ['Access scheduled', 'Accesso programmato'], sch_already: ['This person already has access: change the end of their access, or remove them first.', 'Questa persona ha già accesso: cambia la fine del suo accesso, oppure toglila prima.'],
   sch_bad_window: ['Choose a start or an end to come, within five years; the end after the start.', 'Scegli un inizio o una fine futuri, entro cinque anni; la fine dopo l’inizio.'],
@@ -99,19 +108,23 @@ const CSS = `.so-lv-help{margin-top:.6rem}.so-lv-note{margin:.7rem 0 0;font-size
 .so-lv-help li sav-icon{margin-top:.1rem;color:var(--sav-color-text-muted,#667)}.so-lv-help li small{display:block;color:var(--sav-color-text-muted,#667);font-size:.8rem}
 .so-lv-until{all:unset;box-sizing:border-box;display:inline-flex;align-items:center;gap:.3rem;margin-top:.15rem;font-size:.76rem;color:var(--sav-color-text-muted,#667);cursor:pointer;border-radius:.35rem;padding:.05rem .25rem;margin-left:-.25rem}
 .so-lv-until:hover,.so-lv-until:focus-visible{background:var(--sav-color-surface-2,#eef);color:var(--sav-color-text,#223)}.so-lv-until:focus-visible{outline:2px solid var(--sav-color-primary,#36c)}
-.so-lv-until.set{color:var(--sav-color-primary,#36c)}.so-lv-until.ended{color:var(--sav-color-warning-text,#a15c00)}.so-lv-until sav-icon{font-size:.85rem}
-@media (max-width:640px){.person:has(> .pinfo .so-lv-until){flex-wrap:wrap;row-gap:.3rem}.person:has(> .pinfo .so-lv-until) > .pinfo{flex:1 1 calc(100% - 3.5rem)}
-.person:has(> .pinfo .so-lv-until) > sav-select{flex:1;margin-left:calc(34px + .7rem)}}
+.so-lv-until.set{color:var(--sav-color-primary,#36c)}.so-lv-until.ended{color:var(--sav-color-warning-text,#a15c00)}.so-lv-until sav-icon{font-size:.85rem;flex:none;width:1em;height:1em;align-self:flex-start;margin-top:.12em}
+@media (max-width:640px){:is(.person:has(> .pinfo .so-lv-until),.prow:has(> .grow .so-lv-until)){flex-wrap:wrap;row-gap:.3rem}
+:is(.person:has(> .pinfo .so-lv-until) > .pinfo,.prow:has(> .grow .so-lv-until) > .grow){flex:1 1 calc(100% - 3.5rem)}
+:is(.person:has(> .pinfo .so-lv-until),.prow:has(> .grow .so-lv-until)) > sav-select{flex:1;margin-left:calc(34px + .7rem)}}
 .so-lv-dlg .so-lv-stack{display:grid;gap:.8rem;grid-template-columns:minmax(0,1fr)}.so-lv-dlg p{margin:0;color:var(--sav-color-text-muted,#667);font-size:.88rem}
 .so-lv-dlg sav-radio-group{flex-wrap:wrap}.so-lv-dlg .so-lv-err{color:var(--sav-color-danger,#c22);font-size:.82rem}
 .so-lv-mail{display:flex;flex-wrap:wrap;gap:.35rem 1.2rem;align-items:center;margin-top:.55rem}
-.so-lv-sch{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.6rem;margin-top:.55rem}.so-lv-sch[hidden]{display:none}
+.so-lv-sch{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,16rem),1fr));gap:.6rem;margin-top:.55rem}.so-lv-sch[hidden]{display:none}
 .so-lv-when{display:grid;grid-template-columns:minmax(0,1fr) 6rem;gap:.4rem;align-items:end}
 .so-lv-sch .so-lv-err{grid-column:1/-1;color:var(--sav-color-danger,#c22);font-size:.82rem}
-@media (max-width:520px){.so-lv-sch{grid-template-columns:minmax(0,1fr)}}
-.so-lv-until.wait{color:var(--sav-color-info-text,var(--sav-color-primary,#36c))}
-.so-lv-badge{display:inline-flex;align-items:center;gap:.25rem;font-size:.72rem;font-weight:600;padding:.05rem .4rem;border-radius:999px;background:var(--sav-color-surface-2,#eef);color:var(--sav-color-primary,#36c);vertical-align:middle;margin-left:.35rem}.so-lv-badge:first-child{margin-left:0}
-.so-lv-badge sav-icon{font-size:.8rem}`;
+.so-lv-until.wait{color:#1f73d2}.so-lv-until.expired{color:#d33a3a}
+.so-lv-badge{display:inline-flex;align-items:center;gap:.25rem;font-size:.72rem;font-weight:600;padding:.05rem .4rem;border-radius:999px;background:rgba(31,115,210,.13);color:#1f73d2;vertical-align:middle;margin-left:.35rem}.so-lv-badge.expired{background:rgba(211,58,58,.12);color:#d33a3a}b:has(> .so-lv-badge){white-space:normal;overflow:visible;overflow-wrap:anywhere}.so-lv-badge:first-child{margin-left:0}
+.so-lv-badge sav-icon{font-size:.8rem}
+.so-lv-people{display:block;margin:0}.so-lv-people>h3.so-lv-h{margin:0 0 .5rem;font-size:1rem;font-weight:600;color:var(--sav-color-text,#223)}
+.so-lv-add{display:flex;flex-wrap:wrap;gap:.5rem;align-items:center}.so-lv-add>.so-lv-email{flex:1 1 14rem;min-width:0}.so-lv-add>sav-select{flex:0 1 12rem;min-width:0}.so-lv-add>sav-button{flex:none}
+.so-lv-people>.so-lv-err{margin-top:.35rem;color:var(--sav-color-danger,#c22);font-size:.82rem}.so-lv-owner{color:var(--sav-color-text-muted,#667);font-size:.88rem;white-space:nowrap}
+@media (max-width:520px){.so-lv-add>.so-lv-email{flex-basis:100%}.so-lv-add>sav-select{flex:1 1 auto}}`;
 
 const el = (tag, attrs = {}, ...kids) => {
   // el('b', 'text') and el('div', node): no attributes, only what goes inside
@@ -254,6 +267,43 @@ export function shareLevels(map = DOC_LEVELS, o = {}) {
      * (from a time, until a time; each can stay empty: now, no end). {el, value(), reset()}: value() is
      * {notify, starts, ends} (ISO or ''), or null when the times do not hold (it says why under them).
      */
+    /**
+     * The title of every sharing window: «Share “name”», or «Manage sharing of “name”» once it is shared with somebody
+     * (n: how many). Without a name: «Share» / «Manage sharing».
+     */
+    title: (name, n = 0) => (name ? tx(n > 0 ? 'manage_of' : 'share_of', { name }) : tx(n > 0 ? 'manage' : 'share')),
+    /** The words once a person is added: «Shared with …», or «Access scheduled» when it starts later. */
+    added: (v) => (v.starts ? tx('sch_done') : tx('shared', { who: v.email })),
+    /** «Owner», at the end of the row of who owns it. */
+    owner: () => el('span', { class: 'so-lv-owner' }, NAMES.owner[IT() ? 1 : 0]),
+    /**
+     * The top of every sharing window, the same in each app: «People», the email address, the permission and «Share»
+     * (the icon of sharing), then «Send them an email» and «Schedule the access» (L.invite). add: async ({email, role,
+     * notify, starts, ends}) => something true once added (the form is then emptied). o.role: the permission chosen at
+     * first; o.select: the app's own sav-select of the permissions (else L.select). {el, focus()}.
+     */
+    people(add, o = {}) {
+      const mail = el('sav-input', { type: 'email', inputmode: 'email', placeholder: tx('email'), 'aria-label': tx('email'), class: 'so-lv-email', autocomplete: 'off' });
+      const sel = o.select || L.select(o.role || Object.keys(map)[0], null, { size: 'md', class: 'rolesel', 'aria-label': tx('perm') });
+      const inv = L.invite();
+      const err = el('div', { class: 'so-lv-err', hidden: true, role: 'alert' }, tx('bad_email'));
+      const go = el('sav-button', { variant: 'primary', appearance: 'solid', size: 'md', icon: 'user-plus' }, tx('share'));
+      const send = async () => {
+        if (go.loading) return;
+        const email = String(mail.value || '').trim();
+        if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) { err.hidden = false; mail.focus(); return; }
+        const w = inv.value();
+        if (!w) return;
+        go.loading = true;
+        try { if (await add({ email, role: sel.value, ...w })) { mail.value = ''; inv.reset(); } } catch { /* the app says what went wrong */ } finally { go.loading = false; }
+      };
+      mail.addEventListener('input', () => { err.hidden = true; });
+      // Enter adds; the keys stay in the window (an editor behind it has its own shortcuts)
+      mail.addEventListener('keydown', (e) => { e.stopPropagation(); if (e.key === 'Enter') { e.preventDefault(); send(); } });
+      go.addEventListener('click', send);
+      const box = el('section', { class: 'so-lv-people' }, el('h3', { class: 'so-lv-h' }, tx('people')), el('div', { class: 'so-lv-add' }, mail, sel, go), err, inv.el);
+      return { el: box, focus: () => mail.focus() };
+    },
     invite(o = {}) {
       const notify = el('sav-checkbox', { checked: o.notify === false ? null : true }, tx('notify'));
       const plan = el('sav-checkbox', {}, tx('sch'));
@@ -283,20 +333,28 @@ export function shareLevels(map = DOC_LEVELS, o = {}) {
      * ends}) => …). p: {starts, ends, scheduled, notify}. readonly: only words, and nothing when there is no window.
      */
     window(p, save, x = {}) {
-      const label = p.scheduled ? (p.ends ? tx('sch_both', { from: shortDate(p.starts), to: shortDate(p.ends) }) : tx('sch_starts', { date: shortDate(p.starts) }))
+      const label = p.expired ? tx('sch_ended', { date: shortDate(p.ends) })
+        : p.scheduled ? (p.ends ? tx('sch_both', { from: shortDate(p.starts), to: shortDate(p.ends) }) : tx('sch_starts', { date: shortDate(p.starts) }))
         : p.ends ? tx('sch_ends', { date: shortDate(p.ends) }) : tx('sch_always');
       if (x.readonly && !p.scheduled && !p.ends) return null;
-      const b = el(x.readonly ? 'span' : 'button', { type: x.readonly ? null : 'button', class: 'so-lv-until' + (p.scheduled ? ' wait' : p.ends ? ' set' : ''), title: tx('sch_text') },
+      const b = el(x.readonly ? 'span' : 'button', { type: x.readonly ? null : 'button', class: 'so-lv-until' + (p.expired ? ' expired' : p.scheduled ? ' wait' : p.ends ? ' set' : ''), title: tx('sch_text') },
         icon('so-lv-schedule'), el('span', label + (p.scheduled && p.notify ? ' · ' + tx('sch_mail') : '')));
       if (!x.readonly) b.addEventListener('click', (e) => { e.stopPropagation(); L.windowDialog(p, save); });
       return b;
     },
-    /** «Scheduled», next to the name of who is waiting for the start of their access. */
-    waiting: () => el('span', { class: 'so-lv-badge' }, icon('so-lv-schedule'), tx('sch_wait')),
-    /** The window that changes when an access starts and ends; for an access already on, only its end. */
+    /**
+     * Next to the name: «Scheduled» (blue, in every app) for who waits for the start of their access, «Expired» (red) for
+     * who had it until an end now past; nothing for the others. p: the person (p.plan, p.expired).
+     */
+    waiting: (p = { plan: true }) => (!p || !p.plan ? null : p.expired ? el('span', { class: 'so-lv-badge expired' }, icon('so-lv-schedule'), tx('sch_expired'))
+      : el('span', { class: 'so-lv-badge' }, icon('so-lv-schedule'), tx('sch_wait'))),
+    /**
+     * The window that changes when an access starts and ends; for an access already on, only its end; for one that
+     * ended (p.expired), new times from empty: «Now» gives it back at once.
+     */
     windowDialog(p, save) {
-      const started = !p.scheduled;
-      const from = picker('sch_from', 'sch_now', p.starts), to = picker('sch_to', 'sch_never', p.ends);
+      const started = !p.scheduled && !p.expired;
+      const from = picker('sch_from', 'sch_now', p.expired ? null : p.starts), to = picker('sch_to', 'sch_never', p.expired ? null : p.ends);
       const err = el('div', { class: 'so-lv-err', hidden: true, role: 'alert' }, tx('sch_bad'));
       const d = el('sav-dialog', { class: 'so-lv-dlg', label: tx('sch_title'), style: '--width:min(32rem, calc(100vw - 2rem))', 'sheet-on-mobile': true },
         el('div', { class: 'so-lv-stack' }, el('p', tx('sch_text')), started ? el('p', tx('sch_started')) : null, el('div', { class: 'so-lv-sch' }, started ? null : from, to), err));

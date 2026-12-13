@@ -11,10 +11,10 @@ Puoi dare ad altre persone, tramite la loro email, un livello su un file o una c
 ## Condividere
 
 1. Apri il menu [[more]] del file o della cartella e scegli [[icon:user-plus|Condividi con persone]] (oppure toccalo nella barra, con un elemento scelto).
-2. Scrivi l’email in **Email di una persona**.
+2. Sotto **Persone** scrivi l’**Indirizzo email**.
 3. Scegli il livello lì accanto (all’inizio **Sola lettura**).
 4. Lascia scelto **Invia un’email alla persona** per mandarle un messaggio, oppure toglilo.
-5. Tocca [[add]] (o premi [[key:Enter]]), poi [[done]].
+5. Tocca [[share]] (o premi [[key:Enter]]), poi [[done]].
 
 ![Condividere con persone](img:savdrive/share-people "La finestra Condividi con persone")
 
@@ -56,7 +56,7 @@ Ogni modifica si può annullare da **Azioni recenti**.
 ## Vedere cosa è condiviso
 
 - Un piccolo segno [[icon:users]] sulla scheda o sulla riga dice che è condiviso con persone; toccalo per aprire la finestra.
-- Il percorso di una cartella condivisa finisce con un pulsante con il numero di persone: apre **Gestisci persone e livelli**.
+- Il percorso di una cartella condivisa finisce con un pulsante con il numero di persone: apre la finestra **Gestisci la condivisione**.
 - Il [pannello dei dettagli](help:savdrive/details-panel) elenca **Persone** e **Condiviso da una cartella sopra**.
 
 Se scrivi il tuo stesso indirizzo, SavDrive risponde **Questo è il tuo indirizzo.**

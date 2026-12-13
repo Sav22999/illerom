@@ -21,7 +21,7 @@ Quando qualcuno ha accesso la finestra si chiama **Gestisci la condivisione**. L
 
 1. In **Persone** scrivi l’**Indirizzo email**.
 2. Scegli il permesso: **Sola lettura**, **Commento** o **Scrittura**.
-3. Lascia scelto **Invia un’email alla persona** per farglielo sapere, poi premi **Invita**.
+3. Lascia scelto **Invia un’email alla persona** per farglielo sapere, poi premi [[share]].
 
 **Programma l’accesso** dà l’accesso solo da un giorno e un’ora e/o fino a un giorno e un’ora, a scaglioni di mezz’ora; l’email, se scelta, parte quando l’accesso inizia. Vedi [L’email e l’accesso programmato](help:savoffice/share-basics).
 

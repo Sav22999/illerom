@@ -15,7 +15,7 @@ You can share a calendar of your own with other people by email, so they see it 
 1. In the side panel press [[more]] next to the calendar, then [[share]] (**Share with people**).
 2. Write the **Email address**.
 3. In **What they can do** choose **Read only** or **Write**.
-4. Press **Share**: they get an email (*Invitation sent*), if you leave **Send them an email** ticked; without it, the invitation waits in their SavCalendar.
+4. Press [[share]]: if you leave **Send them an email** ticked they get an email; without it, the invitation waits in their SavCalendar.
 
 ![Sharing a calendar](img:savcalendar/share-calendar "The window Share: the people and what each one can do")
 

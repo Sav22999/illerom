@@ -15,7 +15,7 @@ Only the owner shares a document. Press [[share]] at the top right of the editor
 1. Under **People**, write the **Email address**.
 2. Choose the permission: **Read only**, **Comment** or **Write**.
 3. Leave **Send them an email** ticked to tell them.
-4. Press **Invite**.
+4. Press [[share]].
 
 The person finds the document in **Shared with me**. Someone who has no account yet is listed with **No account yet**: the document is there when they create one with that address. **What each permission allows** explains the permissions.
 

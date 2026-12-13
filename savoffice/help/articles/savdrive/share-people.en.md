@@ -11,10 +11,10 @@ You can give other people, by their email, a level on a file or a folder. They d
 ## Share
 
 1. Open the [[more]] menu of the file or folder and choose [[icon:user-plus|Share with people]] (or press it in the bar, with one thing chosen).
-2. Type the email in **Email of a person**.
+2. Under **People**, type the **Email address**.
 3. Choose the level next to it (**Read only** at the start).
 4. Leave **Send them an email** ticked to send them a message, or untick it.
-5. Press [[add]] (or [[key:Enter]]), then [[done]].
+5. Press [[share]] (or [[key:Enter]]), then [[done]].
 
 ![Share with people](img:savdrive/share-people "The window Share with people")
 
@@ -56,7 +56,7 @@ Every change can be undone from **Recent actions**.
 ## See what is shared
 
 - A small [[icon:users]] mark on the card or row says it is shared with people; press it to open the window.
-- The path of a shared folder ends with a button with the number of people: it opens **Manage people and levels**.
+- The path of a shared folder ends with a button with the number of people: it opens the window **Manage sharing**.
 - The [details panel](help:savdrive/details-panel) lists **People** and **Shared from a folder above**.
 
 If you type your own address, SavDrive answers **This is your own address.**

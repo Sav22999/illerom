@@ -238,7 +238,9 @@ function grant_planned(array $p): void
 /** What has come of the access on a schedule: at the start of every request (API, WebDAV) and from cron. */
 function share_tick(): array
 {
-    return share_plans_tick(t('share_plans'), t('shares'), 'grant_planned');
+    // who reaches the end of their level is kept as «Expired» (the owner sees them, can give it back or take them off)
+    return share_plans_tick(t('share_plans'), t('shares'), 'grant_planned', null,
+        fn(array $r) => ['item' => (string)$r['node_id'], 'email' => (string)$r['email'], 'role' => (string)$r['role']]);
 }
 
 /** Who waits for the start of a level on this file or folder, for its owner (after node_people). */
@@ -249,7 +251,7 @@ function node_plans(array $n): array
         $st = db()->prepare('SELECT name FROM ' . t('users') . ' WHERE email = ?');
         $st->execute([$p['email']]);
         $out[] = ['email' => $p['email'], 'name' => $st->fetchColumn() ?: null, 'role' => $p['role'], 'here' => true, 'from' => null, 'above' => null,
-            'plan' => $p['id'], 'scheduled' => true, 'starts' => $p['starts'], 'ends' => $p['ends'], 'notify' => $p['notify']];
+            'plan' => $p['id'], 'scheduled' => !$p['ended'], 'expired' => $p['ended'] !== null, 'starts' => $p['starts'], 'ends' => $p['ends'], 'notify' => $p['notify']];
     }
     return $out;
 }

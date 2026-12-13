@@ -14,9 +14,9 @@ Chi ha accesso lo decide il proprietario. Chi può scrivere vede la finestra, ma
 
 ## Invitare delle persone
 
-1. Scrivi l’**Email di una persona**.
+1. Sotto **Persone** scrivi l’**Indirizzo email**.
 2. Scegli il permesso: **Sola lettura**, **Commento** o **Scrittura**.
-3. Lascia **Invia un’email alla persona** per mandarle un messaggio, e premi [[share]] **Invita**.
+3. Lascia **Invia un’email alla persona** per mandarle un messaggio, e premi [[share]].
 
 **Programma l’accesso** dà l’accesso solo da un giorno e un’ora e/o fino a un giorno e un’ora, a scaglioni di mezz’ora; l’email, se scelta, parte quando l’accesso inizia. Vedi [L’email e l’accesso programmato](help:savoffice/share-basics).
 

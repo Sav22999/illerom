@@ -8,7 +8,9 @@
  * Each app keeps, next to its own table of people (its "shares"):
  *   - on that table, `ends_at` DATETIME NULL: once past, the person is taken off (as if the owner removed them);
  *   - a table of plans: the people whose access has not started yet. They are not in the shares at all, so nothing of
- *     the app (opening, lists of what is shared with me, searches) can let them in before their time.
+ *     the app (opening, lists of what is shared with me, searches) can let them in before their time. The people whose
+ *     access ended stay there too (ended_at set: «Expired» in the window of sharing, never granted again by itself),
+ *     so the owner sees who had it and can give it back with new times, or take them off the list.
  * share_plans_tick() moves the plans whose time has come into the shares, with the grant of the app (the same as
  * sharing at once, email included), and takes off the people whose end has come. It runs at the start of every request
  * of the API of the app (two reads on an index, the work only when something is due) and every 30 minutes from
@@ -38,9 +40,12 @@ function share_plans_install(PDO $pdo, string $plans, string $shares, ?string $e
         `ends_at` DATETIME NULL,
         `created_by` INT UNSIGNED NULL,
         `created_at` DATETIME NOT NULL,
+        `ended_at` DATETIME NULL,
         UNIQUE KEY `uq_item_email` (`item`, `email`),
         KEY `ix_starts` (`starts_at`)
     ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci");
+    // the people whose access ended (an app installed before them)
+    if (!$pdo->query("SHOW COLUMNS FROM `$plans` LIKE 'ended_at'")->fetch()) $pdo->exec("ALTER TABLE `$plans` ADD COLUMN `ended_at` DATETIME NULL");
     if (!$pdo->query("SHOW COLUMNS FROM `$shares` LIKE 'ends_at'")->fetch()) {
         $pdo->exec("ALTER TABLE `$shares` ADD COLUMN `ends_at` DATETIME NULL" . ($endsAfter ? " AFTER `$endsAfter`" : '') . ', ADD KEY `ix_ends` (`ends_at`)');
     }
@@ -68,21 +73,21 @@ function share_window(array $b): array
     return [$s === null ? null : gmdate('Y-m-d H:i:s', $s), $e === null ? null : gmdate('Y-m-d H:i:s', $e)];
 }
 
-/** A plan for a person (one per item and address: a new one replaces it). */
+/** A plan for a person (one per item and address: a new one replaces it, also the record of an access that ended). */
 function share_plan_put(string $plans, string $item, string $email, string $role, ?array $extra, bool $notify, string $starts, ?string $ends, ?int $by): void
 {
     db()->prepare("INSERT INTO $plans (item, email, role, extra, notify, starts_at, ends_at, created_by, created_at) VALUES (?,?,?,?,?,?,?,?,?)
-        ON DUPLICATE KEY UPDATE role = VALUES(role), extra = VALUES(extra), notify = VALUES(notify), starts_at = VALUES(starts_at), ends_at = VALUES(ends_at), created_by = VALUES(created_by)")
+        ON DUPLICATE KEY UPDATE role = VALUES(role), extra = VALUES(extra), notify = VALUES(notify), starts_at = VALUES(starts_at), ends_at = VALUES(ends_at), created_by = VALUES(created_by), ended_at = NULL")
         ->execute([$item, $email, $role, $extra ? json_encode($extra) : null, $notify ? 1 : 0, $starts, $ends, $by, now_utc()]);
 }
 
-/** The plans of an item, for the window of sharing of the owner: [{id, email, role, extra, notify, starts, ends}]. */
+/** The plans of an item, for the window of sharing of the owner: [{id, email, role, extra, notify, starts, ends, ended}] (ended: an access that ended, or null). */
 function share_plans_of(string $plans, string $item): array
 {
     $st = db()->prepare("SELECT * FROM $plans WHERE item = ? ORDER BY starts_at, id");
     $st->execute([$item]);
     return array_map(fn($p) => ['id' => (int)$p['id'], 'email' => (string)$p['email'], 'role' => (string)$p['role'], 'extra' => json_decode((string)$p['extra'], true) ?: [],
-        'notify' => (bool)$p['notify'], 'starts' => iso($p['starts_at']), 'ends' => iso($p['ends_at'])], $st->fetchAll());
+        'notify' => (bool)$p['notify'], 'starts' => iso($p['starts_at']), 'ends' => iso($p['ends_at']), 'ended' => iso($p['ended_at'] ?? null)], $st->fetchAll());
 }
 
 /** One plan of an item, or null. */
@@ -133,7 +138,7 @@ function share_plan_window(string $plans, string $item, int $id, ?string $starts
         if ($del->rowCount() === 1) $grant(share_plan_row($p));
         return true;
     }
-    db()->prepare("UPDATE $plans SET starts_at = ?, ends_at = ? WHERE id = ?")->execute([$starts, $ends, $id]);
+    db()->prepare("UPDATE $plans SET starts_at = ?, ends_at = ?, ended_at = NULL WHERE id = ?")->execute([$starts, $ends, $id]);
     return false;
 }
 
@@ -162,13 +167,37 @@ function share_ends_line(?string $endsUtc, string $lang): string
 }
 
 /**
+ * The record of an access that ended ($a: item, email, role), «Expired» in the window of the owner. Never over a plan
+ * still to come of the same person.
+ */
+function share_plan_expire(string $plans, array $a, string $endedAt): void
+{
+    $email = strtolower(trim((string)($a['email'] ?? '')));
+    if ($email === '' || ($a['item'] ?? '') === '') return;
+    db()->prepare("INSERT IGNORE INTO $plans (item, email, role, extra, notify, starts_at, ends_at, created_by, created_at, ended_at) VALUES (?,?,?,NULL,0,?,?,NULL,?,?)")
+        ->execute([(string)$a['item'], $email, (string)$a['role'], $endedAt, $endedAt, now_utc(), $endedAt]);
+    db()->prepare("UPDATE $plans SET role = ?, extra = NULL, notify = 0, starts_at = ?, ends_at = ?, ended_at = ? WHERE item = ? AND email = ? AND ended_at IS NOT NULL")
+        ->execute([(string)$a['role'], $endedAt, $endedAt, $endedAt, (string)$a['item'], $email]);
+}
+
+/** The address of an account, for a row of people kept by account (user_id) only. */
+function share_email_of(?int $userId): ?string
+{
+    if (!$userId) return null;
+    $st = db()->prepare('SELECT email FROM ' . t('users') . ' WHERE id = ?');
+    $st->execute([$userId]);
+    return ($e = $st->fetchColumn()) ? (string)$e : null;
+}
+
+/**
  * What has come: the plans whose start has come become people (with $grant, once each even with requests at the same
- * time), the people whose end has come are taken off ($revoke($row, $table), default a delete by `id`). $shares: the
- * table of the people, or several (an app with members and invitations by address).
+ * time), the people whose end has come are taken off ($revoke($row, $table), default a delete by `id`; false when
+ * another request took them off first) and, with $expired($row, $table) → {item, email, role}, kept as «Expired».
+ * $shares: the table of the people, or several (an app with members and invitations by address).
  * Once per request. Returns [granted, ended]. A grant that throws is logged and dropped, so one bad plan never blocks
  * the others or the request.
  */
-function share_plans_tick(string $plans, string|array $shares, callable $grant, ?callable $revoke = null, int $max = 100): array
+function share_plans_tick(string $plans, string|array $shares, callable $grant, ?callable $revoke = null, ?callable $expired = null, int $max = 100): array
 {
     static $done = [];
     if (isset($done[$plans])) return [0, 0];
@@ -176,7 +205,7 @@ function share_plans_tick(string $plans, string|array $shares, callable $grant, 
     $now = now_utc();
     $granted = $ended = 0;
     try {
-        $st = db()->prepare("SELECT * FROM $plans WHERE starts_at <= ? ORDER BY starts_at, id LIMIT $max");
+        $st = db()->prepare("SELECT * FROM $plans WHERE ended_at IS NULL AND starts_at <= ? ORDER BY starts_at, id LIMIT $max");
         $st->execute([$now]);
         $due = $st->fetchAll();
         foreach ($due as $p) {
@@ -194,9 +223,15 @@ function share_plans_tick(string $plans, string|array $shares, callable $grant, 
             $st = db()->prepare("SELECT * FROM $table WHERE ends_at IS NOT NULL AND ends_at <= ? LIMIT $max");
             $st->execute([$now]);
             foreach ($st->fetchAll() as $row) {
-                if ($revoke) $revoke($row, $table);
-                else db()->prepare("DELETE FROM $table WHERE id = ? AND ends_at IS NOT NULL AND ends_at <= ?")->execute([$row['id'], $now]);
+                if ($revoke) $gone = $revoke($row, $table) !== false;
+                else {
+                    $del = db()->prepare("DELETE FROM $table WHERE id = ? AND ends_at IS NOT NULL AND ends_at <= ?");
+                    $del->execute([$row['id'], $now]);
+                    $gone = $del->rowCount() > 0;
+                }
+                if (!$gone) continue;
                 $ended++;
+                if ($expired && ($a = $expired($row, $table))) share_plan_expire($plans, $a, (string)$row['ends_at']);
             }
         }
     } catch (PDOException $e) {

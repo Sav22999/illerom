@@ -15,7 +15,7 @@ Solo il proprietario condivide un documento. Premi [[share]] in alto a destra ne
 1. Sotto **Persone** scrivi l’**Indirizzo email**.
 2. Scegli il permesso: **Sola lettura**, **Commento** o **Scrittura**.
 3. Lascia scelto **Invia un’email alla persona** per avvisarla.
-4. Premi **Invita**.
+4. Premi [[share]].
 
 La persona trova il documento in **Condivisi con me**. Chi non ha ancora un account compare con **Ancora senza account**: il documento è lì quando ne crea uno con quell’indirizzo. **Cosa permette ogni permesso** spiega i permessi.
 

@@ -221,7 +221,7 @@ function board_people(array $b): array
     // who waits for the start of their share (plan)
     foreach (share_plans_of(t('wb_share_plans'), (string)$b['id']) as $p) {
         $who = q('SELECT name FROM ' . t('users') . ' WHERE email = ?', [$p['email']])->fetch();
-        $out[] = ['id' => 0, 'plan' => $p['id'], 'scheduled' => true, 'name' => $who ? $who['name'] : $p['email'], 'email' => $p['email'], 'role' => $p['role'] === 'viewer' ? 'viewer' : 'editor',
+        $out[] = ['id' => 0, 'plan' => $p['id'], 'scheduled' => !$p['ended'], 'expired' => $p['ended'] !== null, 'name' => $who ? $who['name'] : $p['email'], 'email' => $p['email'], 'role' => $p['role'] === 'viewer' ? 'viewer' : 'editor',
             'starts' => $p['starts'], 'ends' => $p['ends'], 'notify' => $p['notify']];
     }
     return $out;
@@ -264,16 +264,20 @@ function grant_board_planned(array $p): void
 }
 
 /** Whose end has come goes, as when the owner removes them (also from who is on the board now). */
-function revoke_board_ended(array $row): void
+function revoke_board_ended(array $row): bool
 {
     $st = q('DELETE FROM ' . t('wb_shares') . ' WHERE board_id = ? AND user_id = ? AND ends_at IS NOT NULL AND ends_at <= ?', [$row['board_id'], $row['user_id'], now_utc()]);
-    if ($st->rowCount()) q('DELETE FROM ' . t('wb_here') . ' WHERE board_id = ? AND user_id = ?', [$row['board_id'], $row['user_id']]);
+    if (!$st->rowCount()) return false;
+    q('DELETE FROM ' . t('wb_here') . ' WHERE board_id = ? AND user_id = ?', [$row['board_id'], $row['user_id']]);
+    return true;
 }
 
 /** What has come of the sharing on a schedule: at the start of every request and from cron. */
 function share_tick(): array
 {
-    return share_plans_tick(t('wb_share_plans'), t('wb_shares'), 'grant_board_planned', 'revoke_board_ended');
+    // who reaches the end of their share is kept as «Expired» (the owner sees them, can give it back or take them off)
+    return share_plans_tick(t('wb_share_plans'), t('wb_shares'), 'grant_board_planned', 'revoke_board_ended',
+        fn(array $r) => ['item' => (string)$r['board_id'], 'email' => share_email_of((int)$r['user_id']), 'role' => (string)$r['role']]);
 }
 
 /** The boards shared with this person (not in the bin of their owner), for the home: whose they are and what they may do. */

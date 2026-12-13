@@ -496,19 +496,23 @@ function grant_planned(array $p): void
 }
 
 /** Whose end has come goes, with their permissions on single pages (as when the owner removes them). */
-function revoke_ended(array $row, string $table): void
+function revoke_ended(array $row, string $table): bool
 {
     $member = $table === t('members');
     $who = $member ? (int)$row['user_id'] : (string)$row['email'];
     $st = db()->prepare("DELETE FROM $table WHERE deck_id = ? AND " . ($member ? 'user_id' : 'email') . ' = ? AND ends_at IS NOT NULL AND ends_at <= ?');
     $st->execute([$row['deck_id'], $who, now_utc()]);
-    if ($st->rowCount()) db()->prepare('DELETE FROM ' . t('page_rules') . ' WHERE deck_id = ? AND who = ?')->execute([$row['deck_id'], ($member ? 'u:' : 'e:') . $who]);
+    if (!$st->rowCount()) return false;
+    db()->prepare('DELETE FROM ' . t('page_rules') . ' WHERE deck_id = ? AND who = ?')->execute([$row['deck_id'], ($member ? 'u:' : 'e:') . $who]);
+    return true;
 }
 
 /** What has come of the access on a schedule: at the start of every request and from cron. */
 function share_tick(): array
 {
-    return share_plans_tick(t('share_plans'), [t('members'), t('invites')], 'grant_planned', 'revoke_ended');
+    // who reaches the end of their access is kept as «Expired» (the owner sees them, can give it back or take them off)
+    return share_plans_tick(t('share_plans'), [t('members'), t('invites')], 'grant_planned', 'revoke_ended',
+        fn(array $r, string $table) => ['item' => (string)$r['deck_id'], 'email' => $table === t('members') ? share_email_of((int)$r['user_id']) : (string)$r['email'], 'role' => (string)$r['role']]);
 }
 
 // ---------------------------------------------------------------- versions

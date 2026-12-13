@@ -14,9 +14,9 @@ Who has access is decided by the owner. Who can write sees the window, but reads
 
 ## Invite people
 
-1. Write the **Email of a person**.
+1. Under **People**, write the **Email address**.
 2. Choose the permission: **Read only**, **Comment** or **Write**.
-3. Leave **Send them an email** ticked to send them a message, and press [[share]] **Invite**.
+3. Leave **Send them an email** ticked to send them a message, and press [[share]].
 
 **Schedule the access** gives the access only from a day and time and/or until a day and time, on the half hour; the email, if chosen, leaves when the access starts. See [The email and the access on a schedule](help:savoffice/share-basics).
 

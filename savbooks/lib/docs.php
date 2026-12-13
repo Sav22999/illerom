@@ -330,7 +330,9 @@ function grant_planned(array $p): void
 /** What has come of the access on a schedule (../../identity/share-plans.php): at the start of every request and from cron. */
 function share_tick(): array
 {
-    return share_plans_tick(t('share_plans'), t('shares'), 'grant_planned');
+    // who reaches the end of their access is kept as «Expired» (the owner sees them, can give it back or take them off)
+    return share_plans_tick(t('share_plans'), t('shares'), 'grant_planned', null,
+        fn(array $r) => ['item' => (string)$r['doc_id'], 'email' => $r['email'] ?: share_email_of($r['user_id'] !== null ? (int)$r['user_id'] : null), 'role' => (string)$r['role']]);
 }
 
 /** Shares and invitations sent to an address become those of the account that confirms it. */

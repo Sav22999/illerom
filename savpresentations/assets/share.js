@@ -10,8 +10,8 @@ const L = shareLevels(DOC_LEVELS);
 const roleSelect = (value, onchange, attrs) => L.select(value, onchange, {class: 'rolesel', 'aria-label': t('general_access'), ...attrs});
 export const deckUrl = (uid) => new URL('?d=' + uid, location.origin + location.pathname).href;
 
-/** How many it is shared with (people, invitations, anyone with the link, single-use links still to be used): «Share» or «Manage sharing». */
-export const sharedCount = (s) => s.members.length + s.invites.length + (s.access === 'link' ? 1 : 0) + s.links.filter((l) => !l.used && new Date(l.expires) > new Date()).length;
+/** How many it is shared with (people, invitations, who has it on a schedule, anyone with the link, single-use links still to be used): «Share» or «Manage sharing». */
+export const sharedCount = (s) => s.members.length + s.invites.length + (s.plans || []).length + (s.access === 'link' ? 1 : 0) + s.links.filter((l) => !l.used && new Date(l.expires) > new Date()).length;
 
 /**
  * ed: the editor, when opened from there (what viewers can do, permissions of single pages). As in SavDocuments: people
@@ -20,7 +20,7 @@ export const sharedCount = (s) => s.members.length + s.invites.length + (s.acces
  */
 export async function shareDialog(uid, title, ed = null, o = {}) {
     const body = h('div.share', h('div.center', h('sav-spinner')));
-    const head = (n) => t(n > 0 ? 'share_manage_title' : 'share_title', {title});
+    const head = (n) => L.title(title, n); // the same words in every app
     let dlg = null;
     const p = dialog(head(o.shared ?? ed?.shared ?? 0), body, [[t('done'), true]], {width: '38rem', class: 'sharedlg', ref: (d) => (dlg = d)});
     const run = (action, data, msg) => api(action, {d: uid, ...data}).then(async (r) => { if (msg) ok(msg); await load(); return r; }).catch(oops);
@@ -32,26 +32,17 @@ export async function shareDialog(uid, title, ed = null, o = {}) {
         dlg?.setAttribute('label', head(n));
         ed?.onShare?.(n);
         o.onShare?.(n);
-        // people: invite, then everyone with their own permission
-        const email = h('sav-input', {type: 'email', placeholder: t('invite_email'), inputmode: 'email', class: 'grow', 'aria-label': t('invite_email')});
-        const role = roleSelect('viewer', null, {size: 'md'}), inv = L.invite();
-        // the email (or not) and, on a schedule, from a time and/or until a time (the email then leaves at the start)
-        const invite = async () => {
-            if (!email.value.trim()) return email.focus();
-            const w = inv.value();
-            if (!w) return;
-            await run('share.invite', {email: email.value, role: role.value, ...w}, w.starts ? L.word('sch_done') : t('invited'));
-        };
-        email.addEventListener('keydown', (e) => { if (e.key === 'Enter') invite(); });
+        // «People»: the email, the permission and «Share», the email to the person (or not) and the schedule, as in every app
+        const form = L.people(async (v) => { const r = await run('share.invite', v, L.added(v)); return r; }, {select: roleSelect('viewer', null, {size: 'md'})});
         // who can write can do it until a time: then they only look (writing for a time)
         // who: a member (user), an invitation by address (email) or who waits for the start of their access (plan)
         const by = (m, pend) => (m.plan ? {plan: m.plan} : pend ? {email: m.email} : {user: m.id});
         const until = (m, pend) => m.owner ? null : L.until(m, async (iso) => { const r = await run('share.until', {...by(m, pend), until: iso}, t('saved')); if (!r) throw new Error('until'); }, {readonly: !owner});
         const span = (m, pend) => m.owner ? null : L.window(m, async (w) => { const r = await run('share.window', {...by(m, pend), ...w}, t('saved')); if (!r) throw new Error('window'); }, {readonly: !owner});
         const person = (m, pend) => h('div.person', h('sav-avatar', {'auto-text': true, label: m.name || m.email, style: `--size:34px;background:${m.color || '#8a93ab'};color:#fff;border-radius:50%`}),
-            h('div.pinfo', h('b', m.name || m.email, m.plan ? L.waiting() : null), h('small', pend && !m.plan ? t('pending_invite') : m.email), span(m, pend), until(m, pend)),
-            m.owner ? h('sav-badge', {appearance: 'soft', variant: 'primary'}, L.name('owner')) : owner ? roleSelect(m.role, (v) => run('share.role', {...by(m, pend), role: v}, t('saved'))) : h('span.muted', L.name(m.role)),
-            owner && !m.owner && iconBtn('x', t('remove'), () => remove(m, pend), {size: 'sm'}));
+            h('div.pinfo', h('b', m.name || m.email, L.waiting(m)), h('small', pend && !m.plan ? t('pending_invite') : m.email), span(m, pend), m.expired ? null : until(m, pend)),
+            m.owner ? L.owner() : owner ? roleSelect(m.role, (v) => run('share.role', {...by(m, pend), role: v}, t('saved'))) : h('span.muted', L.name(m.role)),
+            owner && !m.owner && iconBtn('x', L.word('rm_title'), () => remove(m, pend), {size: 'sm'}));
         // taken away only once asked; then it can be given back: the same permission (and end of the writing), its
         // permissions on single pages, no new email
         const remove = async (m, pend) => {
@@ -60,6 +51,7 @@ export async function shareDialog(uid, title, ed = null, o = {}) {
             let rules = [];
             try { rules = m.plan ? [] : (await get('page.rules', {d: uid})).rules.filter((r) => r.who === who); } catch { /* they go away with the person */ }
             if (!(await run('share.remove', whom))) return;
+            if (m.expired) return; // who had it until an end now past: nothing to give back
             const soon = (iso) => (iso && new Date(iso) > new Date() ? iso : '');
             did(t('u_share_off', {who: m.name || m.email, title}), async () => {
                 // who waited waits again (with the email at the start, if chosen); who was in keeps the end of the access still to come
@@ -90,8 +82,7 @@ export async function shareDialog(uid, title, ed = null, o = {}) {
         const sep = () => h('sav-divider');
         // what is missing (no editor open, not the owner) leaves nothing, not the words «undefined» or «null»
         body.replaceChildren(...[
-            owner ? h('div.row.inv', email, role, btn(t('invite'), invite, {icon: 'user-plus'})) : h('sav-alert', t('share_owner_only')),
-            owner && inv.el,
+            owner ? form.el : h('sav-alert', t('share_owner_only')),
             h('div.people', person({...s.owner, owner: 1}), ...s.members.map((m) => person(m)), ...s.invites.map((m) => person(m, true)), ...(s.plans || []).map((m) => person(m, true))),
             L.help(),
             sep(),

@@ -1,8 +1,8 @@
 /** Sharing a document (as in SavPresentations: people, general access, what viewers can do, single-use links), and reporting one. */
-import { btn, copyText, dialog, errText, face, fail, h, icon, iconBtn, primary, put, select, toast } from './ui.js';
+import { btn, copyText, dialog, errText, face, fail, h, icon, iconBtn, put, select, toast } from './ui.js';
 import { t, when } from './i18n.js';
 import { api } from './store.js';
-import { confirmRemove, shareLabel, shareLevels, DOC_LEVELS } from '../../assets/savoffice/levels.js';
+import { confirmRemove, shareLevels, DOC_LEVELS } from '../../assets/savoffice/levels.js';
 import { did } from '../../assets/savoffice/undo.js';
 
 // the permissions of SavOffice (the ones of SavDrive): the same names and words in every app, each with what it allows
@@ -17,7 +17,7 @@ export const sharedCount = (d) => (d.people?.length || 0) + (d.visibility === 'l
 export async function shareDialog(W) {
   const { pid } = W, title = W.title || W.doc?.title || '';
   const body = h('div.share', h('div.wait', h('sav-spinner')));
-  const head = (n) => (n > 0 ? (title ? t('sh_manage_of', { title }) : shareLabel(n)) : title ? t('sh_title_of', { title }) : t('sh_title'));
+  const head = (n) => L.title(title, n); // the same words in every app
   const dlg = dialog({ title: head(W.shared || 0), width: '38rem', cls: 'sharedlg', body, actions: [{ label: t('done'), primary: true }] });
   const link = `${location.origin}${location.pathname}#/d/${pid}`, md = { size: 'md' };
   let fresh = null;
@@ -28,27 +28,20 @@ export async function shareDialog(W) {
     dlg.setAttribute('label', head(n));
     W.onShare?.(n);
     // people
-    const mail = h('sav-input', { type: 'email', inputmode: 'email', placeholder: t('sh_add'), 'aria-label': t('sh_add'), class: 'grow' }), role = roleSel('viewer', null, md), inv = L.invite();
-    // the email (or not) and, on a schedule, from a time and/or until a time (the email then leaves at the start)
-    const add = async () => {
-      if (!mail.value.trim()) return mail.focus();
-      const w = inv.value();
-      if (!w) return;
-      const r = await call('share.add', { email: mail.value.trim(), role: role.value, ...w });
-      if (r) toast(w.starts ? L.word('sch_done') : t('invited'), 'success');
-    };
-    mail.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); e.stopPropagation(); add(); } });
+    // «People»: the email, the permission and «Share», the email to the person (or not) and the schedule, as in every app
+    const form = L.people(async (v) => { const r = await call('share.add', v); if (r) toast(L.added(v), 'success'); return r; }, { select: roleSel('viewer', null, md) });
     // who can write can do it until a time: then they only read (writing for a time)
     const until = (p) => L.until(p, async (iso) => { const r = await call('share.until', { id: p.id, plan: p.plan, until: iso }); if (!r) throw new Error('until'); toast(t('settings_saved'), 'success'); });
     // when the access starts (for who waits: p.plan) and ends
     const span = (p) => L.window(p, async (w) => { const r = await call('share.window', { id: p.id, plan: p.plan, ...w }); if (!r) throw new Error('window'); toast(t('settings_saved'), 'success'); });
-    const person = (p, owner) => h('div.person', face(p.name || p.email, null, 34), h('div.pinfo', h('b', p.name || p.email, p.plan ? L.waiting() : null), h('small', p.pending ? t('pending') : p.email), owner ? null : span(p), owner ? null : until(p)),
-      owner ? h('span.muted', L.name('owner')) : roleSel(p.role, (v) => call('share.role', { id: p.id, plan: p.plan, role: v }).then(() => toast(t('settings_saved'), 'success'))),
-      owner ? null : iconBtn('x', t('remove'), () => remove(p)));
+    const person = (p, owner) => h('div.person', face(p.name || p.email, null, 34), h('div.pinfo', h('b', p.name || p.email, L.waiting(p)), h('small', p.pending ? t('pending') : p.email), owner ? null : span(p), owner || p.expired ? null : until(p)),
+      owner ? L.owner() : roleSel(p.role, (v) => call('share.role', { id: p.id, plan: p.plan, role: v }).then(() => toast(t('settings_saved'), 'success'))),
+      owner ? null : iconBtn('x', L.word('rm_title'), () => remove(p)));
     // taken away only once asked; then it can be given back (the same permission, no new email)
     const remove = async (p) => {
       if (!(await confirmRemove(p.name || p.email, title))) return;
       if (!(await call('share.remove', { id: p.id, plan: p.plan }))) return;
+      if (p.expired) return; // who had it until an end now past: nothing to give back
       const soon = (iso) => (iso && new Date(iso) > new Date() ? iso : '');
       did(t('u_share_off', { who: p.name || p.email, title }), async () => {
         // who waited waits again (with the email at the start, if chosen); who was in keeps the end of the access still to come
@@ -78,7 +71,7 @@ export async function shareDialog(W) {
     };
 
     put(body,
-      h('section', h('h3', t('sh_people')), h('div.prow.inv', mail, role, primary(t('sh_invite'), { onclick: add })), inv.el),
+      form.el,
       h('div.plist', person(d.owner, true), d.people.map((p) => person(p))),
       L.help(),
       h('section', h('h3', t('sh_general')), access, d.visibility === 'link' ? h('div.prow.lr', h('span', t('sh_anyone')), linkRole) : null, h('div.linkrow', h('code', link), btn(t('copy_link'), { icon: 'link', size: 'sm', appearance: 'outline', onclick: () => copyText(link, t('link_copied')) }))),

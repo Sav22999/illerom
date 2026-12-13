@@ -241,7 +241,7 @@ function out_share(array $d): array
     foreach (share_plans_of(t('share_plans'), (string)$d['id']) as $p) {
         $st = db()->prepare('SELECT name FROM ' . t('users') . ' WHERE email = ? AND email_verified_at IS NOT NULL');
         $st->execute([$p['email']]);
-        $people[] = ['id' => $p['id'], 'plan' => true, 'scheduled' => true, 'email' => $p['email'], 'name' => $st->fetchColumn() ?: null, 'role' => $p['role'], 'pending' => false,
+        $people[] = ['id' => $p['id'], 'plan' => true, 'scheduled' => !$p['ended'], 'expired' => $p['ended'] !== null, 'email' => $p['email'], 'name' => $st->fetchColumn() ?: null, 'role' => $p['role'], 'pending' => false,
             'until' => $p['role'] === 'editor' ? ($p['extra']['until'] ?? null ? iso($p['extra']['until']) : null) : null, 'ended' => false, 'starts' => $p['starts'], 'ends' => $p['ends'], 'notify' => $p['notify']];
     }
     $o = user_row((int)$d['owner_id']);

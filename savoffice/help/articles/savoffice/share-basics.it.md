@@ -27,7 +27,7 @@ Sotto l’email e il livello ci sono due caselle, uguali in tutte le app che con
 - **Invia un’email alla persona**: lasciala scelta per avvisarla, toglila per condividere in silenzio.
 - **Programma l’accesso**: compaiono **Dal** e **Fino al**, ognuno con un giorno e un’ora a scaglioni di mezz’ora. Lascia vuoto **Dal** (*Subito*) per dare l’accesso ora, vuoto **Fino al** (*Senza fine*) perché non scada.
 
-Con un inizio futuro la persona compare con **Programmato**: fino a quel momento non le è condiviso affatto, non lo vede nemmeno in **Condivisi con me**. All’inizio riceve l’accesso e, se l’hai scelta, l’email (*Invia un’email alla persona quando inizia l’accesso*). Alla fine perde l’accesso, come se l’avessi tolta tu; l’email dice fino a quando dura.
+Con un inizio futuro la persona compare con **Programmato**: fino a quel momento non le è condiviso affatto, non lo vede nemmeno in **Condivisi con me**. All’inizio riceve l’accesso e, se l’hai scelta, l’email (*Invia un’email alla persona quando inizia l’accesso*). Alla fine perde l’accesso, come se l’avessi tolta tu; l’email dice fino a quando dura. Resta però nell’elenco con **Scaduto**, in rosso: premi **Accesso finito il…** sotto il suo nome per ridarle l’accesso con nuovi orari, oppure toglila con [[remove]].
 
 Sotto il nome di ogni persona, **Accesso senza scadenza**, **Accesso fino al…** o **Accesso dal… al…**: premilo per cambiare gli orari. Per chi aspetta l’inizio puoi spostare anche **Dal** (vuoto: l’accesso parte subito); per chi è già dentro solo **Fino al**. Chi ha già accesso non si può programmare di nuovo: cambia la fine del suo accesso, oppure toglilo prima.
 
