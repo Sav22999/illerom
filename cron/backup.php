@@ -7,8 +7,9 @@
  * backup_full_days, otherwise only the files new or changed). It works for at most backup_seconds per call, then asks
  * for the next call at once (backup_chain), no faster than backup_mbps, and only until backup_until (02:00, an hour
  * before the next one): what is left goes on the next night. It is one of the jobs of savoffice-checks.php (every 30
- * minutes, which also takes it up again if a call is lost): nothing else to schedule. Then, in the same hours, every backup not checked
- * yet is checked by itself (once: decrypted and read to its end, as Check in the portal does). The admin portal
+ * minutes, which also takes it up again if a call is lost): nothing else to schedule. Once a backup is complete, what it
+ * made is checked at once by itself, call after call (once: decrypted and read to its end, as Check in the portal does);
+ * the older backups not checked yet are checked in the same hours. The admin portal
  * (/savoffice/admin/) shows them, checks them and restores them.
  *
  *   URL:          https://www.illerom.eu/cron/backup.php?key=SECRET_KEY  (&force=1: start a new backup now, at any hour;
@@ -72,9 +73,9 @@ try {
     finish_backup(500, ['ok' => false, 'error' => $e->getMessage()]);
 }
 if (isset($r['skipped'])) finish_backup(200, $r);
-if (($r['phase'] ?? '') === 'db' || ($r['phase'] ?? '') === 'files') {
+if (in_array($r['phase'] ?? '', ['db', 'files', 'checking'], true)) {
     flock($lock, LOCK_UN); // the next call can take it at once
-    backup_chain($cfg, $work, $chain); // it goes on at once, not at the next run of the cron
+    backup_chain($cfg, $work, $chain); // it (or the check of what it made) goes on at once, not at the next run of the cron
     finish_backup(200, $r);
 }
 

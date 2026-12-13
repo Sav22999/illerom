@@ -147,7 +147,7 @@ const S = {
   files_of_all: ['{n} of {all} files', '{n} di {all} file'],
   no_chain: ['its full copy is missing: it cannot be restored', 'manca la sua copia completa: non si può ripristinare'],
   chk_never: ['To check', 'Da verificare'],
-  chk_never_tip: ['Not checked yet: it is checked by itself in the hours of the backups ({a}:00–{b}:00), or now with Check.', 'Non ancora verificato: si verifica da solo nelle ore dei backup ({a}:00–{b}:00), oppure adesso con «Verifica».'],
+  chk_never_tip: ['Not checked yet: it is checked by itself after the backup in progress, or in the hours of the backups ({a}:00–{b}:00), or now with Check.', 'Non ancora verificato: si verifica da solo dopo il backup in corso, o nelle ore dei backup ({a}:00–{b}:00), oppure adesso con «Verifica».'],
   chk_never_tip_any: ['Not checked yet: it is checked by itself after the next backup, or now with Check.', 'Non ancora verificato: si verifica da solo dopo il prossimo backup, oppure adesso con «Verifica».'],
   chk_auto: ['checked by itself', 'verificato in automatico'],
   set_ok: ['all checked', 'tutti verificati'],
@@ -167,7 +167,14 @@ const S = {
   end_db: ['Not saved: the backup was {why} before it.', 'Non salvato: il backup è stato {why} prima.'],
   end_files: ['Incomplete, it cannot be checked or restored: the backup was {why} at {b} of {ob}.', 'Incompleto, non si può verificare né ripristinare: il backup è stato {why} a {b} di {ob}.'],
   end_files_list: ['Not saved: the backup was {why} while it listed the files.', 'Non salvato: il backup è stato {why} mentre elencava i file.'],
-  verify_new: ['Now the new backup is checked.', 'Ora verifico il nuovo backup.'],
+  verify_new: ['Now what it made is checked by itself: you can close the page.', 'Ora si verifica da solo ciò che ha fatto: puoi chiudere la pagina.'],
+  ac_t: ['Checking the new backup', 'Verifica del nuovo backup'],
+  ac_file: ['Checking {w}', 'Verifico {w}'],
+  ac_left_1: ['1 to check', '1 da verificare'],
+  ac_left: ['{n} to check', '{n} da verificare'],
+  ac_leave: ['Each backup is checked by itself as soon as it is complete, as Check does: you can close the page.', 'Ogni backup si verifica da solo appena è completo, come fa «Verifica»: puoi chiudere la pagina.'],
+  chk_now: ['Checking…', 'In verifica…'],
+  set_checking: ['checking', 'in verifica'],
   chk_ok: ['Checked {d}', 'Verificato {d}'],
   chk_bad: ['Damaged', 'Danneggiato'],
   db_unknown: ['this database is no longer on the site', 'questo database non è più nel sito'],
@@ -430,7 +437,7 @@ async function load() {
   clearTimeout(poll);
   const going = data.state?.db || data.state?.files;
   if (!going) stopping = false; // a stop asked from here is done
-  let next = going && !busy ? (data.state.paused ? 60000 : 10000) : 0; // a backup moves by itself on the server (backup_chain): what it did
+  let next = going && !busy ? (data.state.paused ? 60000 : 10000) : data.state?.checking ? 10000 : 0; // a backup (or the check of what it made) moves by itself on the server (backup_chain): what it did
   const m = data.maintenance;
   if (m?.on) { // its end (its time, or the end of a restore run elsewhere) shows by itself
     const atEnd = m.until ? Math.max(2000, m.until * 1000 - Date.now() + 1500) : 60000;
@@ -548,7 +555,7 @@ function draw() {
   app.append(summary(d));
   const job = jobCard(d.job);
   if (job) app.append(job);
-  const going = goingCard(d);
+  const going = goingCard(d) || checkingCard(d);
   if (going) app.append(going);
   app.append(actions(d));
   app.append(listCard(d));
@@ -609,6 +616,39 @@ function goingCard(d) {
       h('sav-button', { size: 'sm', appearance: 'outline', variant: 'danger', loading: stopping || null, disabled: pausing || null, onclick: stopDialog }, t('job_stop'))));
 }
 
+/** What a backup file is, for a line: the database or the files, and its day. */
+function fileLabel(d, file) {
+  for (const b of d.backups) {
+    const x = b.dbs.find((y) => y.file === file);
+    if (x) return x.name + ' · ' + shortDate(b.at);
+    if (b.files?.file === file) return t('st_files') + ' · ' + t(b.files.kind === 'inc' ? 'inc' : 'full') + ' · ' + shortDate(b.at);
+  }
+  return null;
+}
+
+let checkPace = null;
+/** The check by itself of the backups just made (auto_check on the server, call after call): how far it is. */
+function checkingCard(d) {
+  const c = d.state.checking;
+  if (!c || (d.job && !d.job.over)) { checkPace = null; return null; }
+  const lines = [];
+  const what = c.file ? fileLabel(d, c.file) : null;
+  if (what) lines.push(t('ac_file', { w: what }));
+  lines.push(t(c.left === 1 ? 'ac_left_1' : 'ac_left', { n: num(c.left) }));
+  const pct = c.size ? Math.min(100, Math.round((c.done / c.size) * 100)) : null;
+  if (c.size) {
+    if (checkPace?.file !== c.file) checkPace = Object.assign(eta({ windowMs: 600000, minMs: 30000 }), { file: c.file });
+    checkPace.add(c.done);
+    const left = checkPace.left(c.size - c.done);
+    if (left != null) lines.push(t('going_left', { t: duration(left) }));
+  }
+  return h('sav-card.going', {},
+    h('h2', t('ac_t')),
+    h('sav-progress-bar', { value: pct ?? 0, indeterminate: pct == null || null }),
+    h('p.muted', lines.join(' · ')),
+    h('p.muted', t('ac_leave')));
+}
+
 // ---------------------------------------------------------------- actions
 
 function actions(d) {
@@ -643,7 +683,6 @@ async function backupNow(full) {
   draw();
   let first = true;
   let made = false;
-  const since = Math.floor(Date.now() / 1000) - 60;
   try {
     while (true) {
       const r = await api('backup.step', { force: first, full: first && full });
@@ -669,16 +708,8 @@ async function backupNow(full) {
     busy = false;
     await refresh();
   }
-  // what it made is checked at once, here (the ones left are checked by themselves at night)
-  if (made && data && !(data.job && !data.job.over)) {
-    const files = [];
-    for (const b of data.backups) {
-      if (b.at < since) continue;
-      for (const x of b.dbs) if (!x.check) files.push(x.file);
-      if (b.files && !b.files.check) files.push(b.files.file);
-    }
-    if (files.length) { toast(t('verify_new')); startVerify(files); }
-  }
+  // what it made is checked at once by itself on the server (auto_check), also with this page closed
+  if (made && data?.state?.checking) toast(t('verify_new'));
 }
 
 /** Pause the backup in progress (on) or let it go on (off): nothing is lost. */
@@ -841,7 +872,8 @@ async function changeMaint(until, note) {
 
 // ---------------------------------------------------------------- the list of the backups
 
-function checkTag(c) {
+function checkTag(c, file) {
+  if (!c && file && data?.state?.checking?.file === file) return h('sav-tag', { size: 'sm', variant: 'primary', title: t('ac_leave') }, t('chk_now'));
   if (!c) {
     const k = data?.config || {};
     const tip = k.until == null ? t('chk_never_tip_any') : t('chk_never_tip', { a: k.hour, b: k.until });
@@ -883,7 +915,7 @@ function listCard(d) {
         icon('database'),
         h('div.what', h('b', x.name), h('small.muted', size(x.bytes), x.db ? '' : ' · ' + t('db_unknown')),
           x.check && !x.check.ok ? h('small.bad', say(x.check.error)) : null),
-        checkTag(x.check),
+        checkTag(x.check, x.file),
         h('div.btns',
           h('sav-button', { size: 'sm', appearance: 'outline', icon: 'file-search', title: t('verify_tip'), disabled: jobOn || null, onclick: () => startVerify([x.file]) }, t('verify')),
           h('sav-button', { size: 'sm', appearance: 'outline', variant: 'danger', icon: 'rotate-ccw', disabled: jobOn || !x.db || null, onclick: () => restoreDialog(b, { what: 'db', x }) }, t('restore')))));
@@ -899,7 +931,7 @@ function listCard(d) {
         h('div.what', h('b', t('st_files'), ' · ', kind), h('small.muted', detail.join(' · ')),
           !f.chain ? h('small.bad', t('no_chain')) : null,
           f.check && !f.check.ok ? h('small.bad', say(f.check.error)) : null),
-        checkTag(f.check),
+        checkTag(f.check, f.file),
         h('div.btns',
           h('sav-button', { size: 'sm', appearance: 'outline', icon: 'file-search', title: t('verify_tip'), disabled: jobOn || null, onclick: () => startVerify([f.file]) }, t('verify')),
           h('sav-button', { size: 'sm', appearance: 'outline', variant: 'danger', icon: 'rotate-ccw', disabled: jobOn || !f.chain || null, onclick: () => restoreDialog(b, { what: 'files', x: f }) }, t('restore_files')))));
@@ -935,8 +967,11 @@ function setDetails(b, rows, newest, going) {
   const items = [...b.dbs.map((x) => x.check), ...(b.files ? [b.files.check] : [])];
   const ok = items.filter((c) => c?.ok).length, bad = items.filter((c) => c && !c.ok).length;
   const holds = [b.dbs.length ? t(b.dbs.length === 1 ? 'set_dbs_1' : 'set_dbs', { n: num(b.dbs.length) }) : null, b.files ? t('set_holds_files') : null].filter(Boolean).join(' · ');
+  const at = data?.state?.checking?.file;
+  const checking = at && (b.dbs.some((x) => x.file === at) || b.files?.file === at);
   const state = !items.length ? null : bad ? h('sav-tag', { size: 'sm', variant: 'danger' }, t(bad === 1 ? 'set_bad_1' : 'set_bad', { n: num(bad) }))
     : ok === items.length ? h('sav-tag', { size: 'sm', variant: 'success' }, t('set_ok'))
+    : checking ? h('sav-tag', { size: 'sm', variant: 'primary' }, t('set_checking'))
     : h('sav-tag', { size: 'sm', variant: 'neutral' }, ok ? t('set_some', { n: num(ok), all: num(items.length) }) : t('set_none'));
   const open = b.stamp in setOpen ? setOpen[b.stamp] : newest || bad > 0;
   const endAt = b.ended ? b.ended.at : b.end; // one that did not end: when it was stopped

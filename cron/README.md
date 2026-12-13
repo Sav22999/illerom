@@ -177,9 +177,11 @@ to schedule. The code is in `backup-lib.php` (the backups) and `backup-restore.p
   it skips the files and says so (`"error"`, HTTP 500).
 - **Fingerprints:** the SHA-256 of every backup is noted while it is written (`.work/sums.json`); a check reads the
   backup again and compares, so a damaged copy is found before it is needed.
-- **Checked by itself:** once the backup of the night is done, the same calls go on checking, in the same hours, every
-  backup not checked yet (the newest first, as **Check** in the portal does; a big one goes on at the next call,
-  `.work/autocheck.json`). Each backup is checked once; the portal shows the result, marked *checked by itself*.
+- **Checked by itself:** as soon as a backup is complete (the nightly one or one made by hand, at any hour), what it
+  made is checked at once, call after call as the backup itself (`.work/checknow.json`, the newest first, as **Check**
+  in the portal does; a big one goes on at the next call, `.work/autocheck.json`), until every backup is checked. The
+  older backups not checked yet are checked too, in the hours of the backups. Each backup is checked once; the portal
+  shows the check in progress and the result, marked *checked by itself*.
 - **Now:** `…/cron/backup.php?key=YOUR_KEY&force=1` (or `php backup.php --force`) starts one at once, also outside the
   hours, for example before maintenance work (`&full=1` / `--full`: a full copy of the files); as every backup in progress, it calls
   `backup.php` again by itself (`&chain=N`, with the address of the site of the last call through the web, in
@@ -209,8 +211,8 @@ both). Never let a test write `/.maintenance` or `/.user.ini` into a folder that
 `/savoffice/admin/` (only for the `master_emails` of SavDrive, signed in to SavOffice; it asks
 `savdrive/api/backups.php`) shows the backups and what the nightly job is doing, and:
 
-- **Back up now**, optionally with a full copy of the files; what it made is checked right after, on the same page. The
-  page may be closed meanwhile: the backup goes on on the server by itself (then it is checked at night).
+- **Back up now**, optionally with a full copy of the files; what it made is checked right after, by itself. The page
+  may be closed meanwhile: the backup and then its check go on on the server by itself.
 - **Pause** the backup in progress (the nightly one too) and **Resume** it from where it was (`.work/paused.json`:
   while it is there nobody works on it). At `backup_hour` a paused backup is discarded and the new one starts in its
   place; one in progress (not paused) goes on instead, and no new one starts next to it.

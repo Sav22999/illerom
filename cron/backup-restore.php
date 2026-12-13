@@ -6,7 +6,7 @@
  *   - verify:  every backup asked is decrypted and read to its end: a database backup must decompress and reach its
  *              last line, a files backup must be a whole tar with every file of its manifest. The result is kept
  *              (.work/verified.json) and shown next to the backup. auto_check() does the same by itself, once for
- *              every backup, after the nightly backup.
+ *              every backup: at once when a backup is complete, the older ones in the hours of the backups.
  *   - restore: a database (first, if asked, a backup of it as it is now; then the SQL of the backup, table by table) or
  *              the files of a day (every file of its manifest, from the backup of the chain that holds that version;
  *              "repair": only the files missing or different on the disk, "all": every file written again). Files
@@ -293,9 +293,10 @@ function verify_step(array $cfg, string $work, array &$job): void
 }
 
 /**
- * The automatic check: every backup is checked once by itself, the newest first, after the nightly backup and in its
- * hours (backup.php calls it with the lock and the time left). The one in progress is kept in .work/autocheck.json, so a
- * big one goes on at the next call. The result is the same as a check from the portal (verified.json, marked auto); one
+ * The automatic check: every backup is checked once by itself, the newest first: at once when a backup is complete (at
+ * any hour, call after call: backup_check_file, backup_chain), the older ones in the hours of the backups (backup_run
+ * calls it with the lock and the time left). The one in progress is kept in .work/autocheck.json (with how far it is,
+ * for the portal), so a big one goes on at the next call. The result is the same as a check from the portal (verified.json, marked auto); one
  * line in the history per call that checked something. Answers {checked, bad, left}.
  */
 function auto_check(array $cfg, string $work): array
@@ -319,7 +320,7 @@ function auto_check(array $cfg, string $work): array
         } catch (Throwable $e) {
             verify_result($cfg, $work, $job, false, $e->getMessage());
         }
-        if (empty($job['over'])) { $state = ['file' => $file, 'cur' => $job['cur'] ?? null]; break; }
+        if (empty($job['over'])) { $state = ['file' => $file, 'cur' => $job['cur'] ?? null, 'done' => (int)$job['done'], 'size' => (int)@filesize($cfg['dir'] . "/$file")]; break; }
         $state = [];
         $done['checked']++;
         if (empty($job['ok'])) $done['bad']++;

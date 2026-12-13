@@ -4,7 +4,8 @@
  * Here because the session of the suite reaches the paths of its apps; the work is in ../../cron/backup-lib.php and
  * backup-restore.php.  backups.php?r=<action>
  *
- *   GET  status         settings, the backup in progress, every backup there is (with its check), the history, the job
+ *   GET  status         settings, the backup in progress (or the check by itself of what it made), every backup there
+ *                       is (with its check), the history, the job
  *   POST backup.step    {force, full}: a step of a backup made now (force on the first call only; refused while
  *                       another one is in progress)
  *   POST backup.stop    stops the backup in progress (its unfinished files are deleted)
@@ -137,12 +138,22 @@ switch ($r) {
             if (!$p) return null;
             return array_intersect_key($p, array_flip(['stamp', 'since', 'moved', 'forced', 'kind', 'd', 'files_done', 'files_total', 'bytes_done', 'bytes_total', 'phase'])) + (isset($p['dbs']) ? ['of' => count($p['dbs'])] : []);
         };
+        // the check by itself of the backups just made (backup_check_file): the one at work, how far, how many are left
+        $checking = null;
+        if (!$s['db'] && !$s['files'] && is_file(backup_check_file($work))) {
+            $ac = load_json("$work/autocheck.json", []);
+            $left = 0;
+            foreach ($have['db'] as $files) foreach (array_keys($files) as $f) if (!isset($v[$f])) $left++;
+            foreach ($have['files'] as $b) if (!isset($v[$b['file']])) $left++;
+            if ($left) $checking = ['file' => $ac['file'] ?? null, 'done' => (int)($ac['done'] ?? 0), 'size' => (int)($ac['size'] ?? 0), 'left' => $left];
+        }
         $free = @disk_free_space($cfg['dir']);
         send_json(['ok' => true, 'csrf' => $u['csrf_token'] ?? null, 'me' => $me, 'name' => (string)($u['name'] ?? ''), 'now' => time(),
             'config' => public_config($cfg), 'maintenance' => maint_state($cfg),
             'state' => ['db' => $progress($s['db']), 'files' => $progress($s['files']), 'last_db' => $s['last_db'], 'last_files' => $s['last_files'],
                 'error' => $s['error'] ?? null, 'inside' => backup_in_window($cfg), 'next' => backup_next($cfg, $s),
-                'paused' => ($s['db'] || $s['files']) && is_file(backup_pause_file($work)) ? load_json(backup_pause_file($work), []) + ['at' => 0] : null],
+                'paused' => ($s['db'] || $s['files']) && is_file(backup_pause_file($work)) ? load_json(backup_pause_file($work), []) + ['at' => 0] : null,
+                'checking' => $checking],
             'backups' => $list, 'disk' => ['free' => $free === false ? null : (int)$free, 'total' => ($t = @disk_total_space($cfg['dir'])) === false ? null : (int)$t,
                 'db' => array_sum(array_map('array_sum', $have['db'])), 'files' => array_sum(array_column($have['files'], 'bytes'))],
             'history' => array_slice(load_json("$work/history.json", []), 0, 30), 'job' => job_public(job_load($work))]);
@@ -157,10 +168,8 @@ switch ($r) {
         $res = backup_run($cfg, $work, !empty($b['force']), !empty($b['full']));
         $s = load_state($work);
         $going = (bool)($s['db'] || $s['files']);
-        if ($going) {
-            flock($lock, LOCK_UN);
-            backup_chain($cfg, $work); // it goes on on the server too, also once this page is closed
-        }
+        flock($lock, LOCK_UN);
+        backup_chain($cfg, $work); // it (or the check of what it made) goes on on the server too, also once this page is closed
         send_json(['ok' => !empty($res['ok']), 'run' => $res, 'going' => $going, 'paused' => $going && is_file(backup_pause_file($work))]);
 
     case 'backup.stop':

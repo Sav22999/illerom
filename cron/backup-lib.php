@@ -117,16 +117,21 @@ function backup_site(string $work): string
  * A backup in progress goes on by itself, without waiting for the cron or the page that started it: once a call has
  * let go of the lock, while that backup is not complete, it asks cron/backup.php for the next call and does not wait
  * for it (the next call works on by itself, ignore_user_abort). The nightly one only inside its hours (backup_in_window:
- * outside them it waits for the next night), one started by hand at any hour. $n: how many calls in a row so far, a
- * bound against a backup that never ends. When the request does not get through, the cron (every 30 minutes) goes on
- * and asks again.
+ * outside them it waits for the next night), one started by hand at any hour. Once it is complete, the check of what it
+ * made (backup_check_file, auto_check) goes on the same way, at any hour, until every backup made is checked. $n: how
+ * many calls in a row so far, a bound against a backup that never ends. When the request does not get through, the
+ * cron (every 30 minutes) goes on and asks again.
  */
 function backup_chain(array $cfg, string $work, int $n = 0): void
 {
     if ($n >= 1000 || !function_exists('curl_init')) return;
     $s = load_state($work);
-    if ((!$s['db'] && !$s['files']) || is_file(backup_pause_file($work))) return;
-    if (empty($s['db']['forced']) && empty($s['files']['forced']) && !backup_in_window($cfg)) return;
+    if ($s['db'] || $s['files']) {
+        if (is_file(backup_pause_file($work))) return;
+        if (empty($s['db']['forced']) && empty($s['files']['forced']) && !backup_in_window($cfg)) return;
+    } elseif (!is_file(backup_check_file($work))) {
+        return; // nothing in progress, nothing made to check
+    }
     $key = (string)($cfg['cron']['cron_key'] ?? '');
     $site = backup_site($work);
     if (strlen($key) < 32 || $site === '') return;
@@ -170,6 +175,15 @@ function out_of_time(): bool
 function backup_pause_file(string $work): string
 {
     return "$work/paused.json";
+}
+
+/**
+ * Set when a backup is complete: what it made is checked at once by itself (auto_check, the newest first), at any hour,
+ * call after call (backup_chain), and the flag goes when no backup is left to check.
+ */
+function backup_check_file(string $work): string
+{
+    return "$work/checknow.json";
 }
 
 /** Where "stop the backup in progress" is asked (backup.stop in the portal): the call at work sees it and stops. */
@@ -1098,7 +1112,8 @@ function rotate_files(array $cfg, int $keep, string $work): int
  * One call of the backups: starts the backup of the day when it is due (or $force), goes on with the one in progress
  * while inside the hours (backup_hour to backup_until; a forced one at any hour). The databases first, then the files.
  * The caller has the lock and has set the deadline. Answers what it did, for the JSON of backup.php and the portal.
- * $check: then the backups not checked yet are checked (auto_check, backup-restore.php) in the time left.
+ * Then, with no backup in progress, the backups just made are checked (auto_check, backup-restore.php) in the time left,
+ * and with $check (backup.php) the older ones not checked yet too, inside the hours.
  */
 function backup_run(array $cfg, string $work, bool $force = false, bool $full = false, bool $check = false): array
 {
@@ -1173,6 +1188,7 @@ function backup_run(array $cfg, string $work, bool $force = false, bool $full = 
             $s['rotated_db'] = rotate_db($cfg);
             save_state($work, $s);
             backup_log($work, 'db', ['made' => $made, 'seconds' => $took]);
+            backup_check_soon($work);
         }
         if ($s['files'] && !$paused && ($inside || !empty($s['files']['forced']))) {
             $which = 'files';
@@ -1199,6 +1215,7 @@ function backup_run(array $cfg, string $work, bool $force = false, bool $full = 
             save_state($work, $s);
             backup_meta_set($work, $f['out'], ['kind' => $f['kind'], 'files' => $f['files_total'] - (int)($f['gone'] ?? 0), 'bytes' => $f['bytes_total'], 'files_all' => $f['files_all'], 'bytes_all' => $f['bytes_all'], 'seconds' => time() - (int)$f['since']]);
             backup_log($work, 'files', ['made' => [$f['out']], 'kind' => $f['kind'], 'files' => $f['files_total'], 'bytes' => $f['bytes_total'], 'seconds' => time() - (int)$f['since']]);
+            backup_check_soon($work);
         }
     } catch (Throwable $e) {
         $s = load_state($work);
@@ -1208,10 +1225,26 @@ function backup_run(array $cfg, string $work, bool $force = false, bool $full = 
         throw $e;
     }
     $waiting = ($s['db'] || $s['files']) && !$inside;
-    // with the backup done and time left, the backups not checked yet are checked by themselves (backup.php)
-    if ($check && !$s['db'] && !$s['files'] && $inside && !out_of_time() && function_exists('auto_check')) $out['check'] = auto_check($cfg, $work);
+    // with no backup in progress, the backups not checked yet are checked by themselves in the time left: at once and
+    // at any hour the ones just made (backup_check_file), the older ones in the hours of the backups (backup.php)
+    $soon = is_file(backup_check_file($work));
+    if (!$s['db'] && !$s['files'] && ($soon || ($check && $inside)) && !out_of_time() && function_exists('auto_check')) {
+        $out['check'] = auto_check($cfg, $work);
+        if ($out['check']['left'] === 0) @unlink(backup_check_file($work));
+    }
     if ($paused) return $out + ['phase' => 'paused'];
+    if (!$s['db'] && !$s['files'] && is_file(backup_check_file($work))) return $out + ['phase' => 'checking'];
     return $out + ['phase' => $waiting ? 'waiting' : 'idle', 'waiting_until' => $waiting ? date('Y-m-d H:i', backup_due($cfg) + 86400) : null];
+}
+
+/** A backup is complete: what it made is checked at once (backup_check_file). */
+function backup_check_soon(string $work): void
+{
+    try {
+        save_json(backup_check_file($work), ['at' => time()]);
+    } catch (Throwable $e) {
+        error_log('Backup: the check flag cannot be written');
+    }
 }
 
 /** What each finished files backup holds (files, bytes, and all the files there were), kept when it is made. */
