@@ -139,7 +139,7 @@ export function settingsScreen(root, want = '') {
           h('div.orow', h('div.orow-t', h('b', t('dav_passwords')), h('small', t('dav_passwords_t'))), h('div.orow-c', btn(t('dav_new'), { size: 'sm', appearance: 'outline', icon: 'plus', onclick: create }))),
           keys)),
         h('sav-details.davhow', { summary: t('dav_how'), appearance: 'plain' }, h('ul.davsteps', ['mac', 'win', 'linux', 'phone'].map((k) => h('li', h('b', t('dav_how_' + k + '_n')), ' ', t('dav_how_' + k)))),
-          h('p', h('a', { href: '../savoffice/help/savdrive-webdav/', target: '_blank', rel: 'noopener' }, t('dav_guide')))),
+          h('p', h('a', { href: '../savoffice/help/savdrive/webdav/', target: '_blank', rel: 'noopener' }, t('dav_guide')))),
         h('p.muted.small', icon('info'), ' ', t('dav_note')));
     }
     fetch('api/?r=dav.list', { credentials: 'same-origin' }).then((r) => r.json()).then((r) => {
