@@ -1,3 +1,4 @@
+// Written by savoffice/mobile/android/generate.mjs: do not edit by hand.
 pluginManagement {
     repositories {
         google()
@@ -14,3 +15,6 @@ dependencyResolutionManagement {
 }
 rootProject.name = "SavSpreadsheets"
 include(":app")
+// what the apps of SavOffice have in common (../core)
+include(":core")
+project(":core").projectDir = file("../core")

@@ -1,12 +1,14 @@
+// Written by savoffice/mobile/android/generate.mjs: do not edit by hand.
 import java.util.Properties
 
 plugins {
     id("com.android.application")
 }
 
-// Signing data for the release build: keystore.properties (git-ignored, see keystore.properties.sample)
+// Signing data for the release build: the file given with -Pkeystore=<path> (build.sh and GitHub Actions write it in a
+// temporary folder, never in the repository), or keystore.properties (git-ignored, see keystore.properties.sample)
 val keystoreProps = Properties().apply {
-    val f = rootProject.file("keystore.properties")
+    val f = providers.gradleProperty("keystore").orNull?.let { file(it) } ?: rootProject.file("keystore.properties")
     if (f.exists()) f.inputStream().use { load(it) }
 }
 
@@ -19,8 +21,8 @@ android {
         applicationId = "com.saverio.savspreadsheets"
         minSdk = 24
         targetSdk = 36
-        versionCode = 2
-        versionName = "1.0.1"
+        versionCode = 3
+        versionName = "1.1.0"
     }
 
     signingConfigs {
@@ -47,3 +49,6 @@ android {
     }
 }
 
+dependencies {
+    implementation(project(":core"))
+}

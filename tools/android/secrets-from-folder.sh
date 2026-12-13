@@ -14,6 +14,10 @@ cd "$(dirname "$0")/../.."
 command -v gh > /dev/null || { echo "gh is missing (brew install gh, then gh auth login)"; exit 1; }
 command -v keytool > /dev/null || { echo "keytool is missing (install a JDK)"; exit 1; }
 REPO=$(gh repo view --json nameWithOwner -q .nameWithOwner)
+# SECRETS_ENV=<environment>: the secrets go to that environment of the repository instead (SavOffice: savoffice-android,
+# whose secrets only the jobs of main can read; the repository itself holds at most 100 secrets)
+WHERE=(--repo "$REPO")
+[ -n "${SECRETS_ENV:-}" ] && WHERE+=(--env "$SECRETS_ENV")
 
 # app folder in this repository → its subfolder in the keys folder
 folder() {
@@ -21,7 +25,10 @@ folder() {
     chess) echo Chess ;; sudoku) echo Sudoku ;; prism-mine) echo "Prism Mine" ;; letterhop) echo LetterHop ;;
     sea-battle) echo "Sea Battle" ;; connect-four) echo "Connect Four" ;; faceguess) echo FaceGuess ;;
     thinkhop) echo ThinkHop ;; foodtrack) echo FoodTrack ;; giftwise) echo Giftwise ;; forkville) echo Forkville ;;
-    fucina) echo Fucina ;; mycurriculum) echo MyCurriculum ;; *) echo "" ;;
+    fucina) echo Fucina ;; mycurriculum) echo MyCurriculum ;;
+    # the apps of SavOffice (savoffice/mobile/android): the name of the app
+    sav*) grep -o '<string name="app_name"[^>]*>[^<]*' "savoffice/mobile/android/$1/app/src/main/res/values/strings.xml" 2>/dev/null | sed 's/.*>//' ;;
+    *) echo "" ;;
   esac
 }
 # value after "<label>:" in the .txt (first match, spaces around trimmed)
@@ -46,12 +53,12 @@ for app in "$@"; do
     echo "✗ $app: keytool refuses the password or the alias of $(basename "$jks")"; continue
   fi
   P=$(echo "$app" | tr 'a-z-' 'A-Z_')
-  base64 -i "$jks" | gh secret set "${P}_KEYSTORE_BASE64" --repo "$REPO"
-  printf %s "$store" | gh secret set "${P}_KEYSTORE_PASSWORD" --repo "$REPO"
-  printf %s "$alias" | gh secret set "${P}_KEY_ALIAS" --repo "$REPO"
-  printf %s "$key" | gh secret set "${P}_KEY_PASSWORD" --repo "$REPO"
-  if [ -f "$app/android/app/google-services.json" ]; then
-    base64 -i "$app/android/app/google-services.json" | gh secret set "${P}_GOOGLE_SERVICES_JSON" --repo "$REPO"
+  base64 -i "$jks" | gh secret set "${P}_KEYSTORE_BASE64" "${WHERE[@]}"
+  printf %s "$store" | gh secret set "${P}_KEYSTORE_PASSWORD" "${WHERE[@]}"
+  printf %s "$alias" | gh secret set "${P}_KEY_ALIAS" "${WHERE[@]}"
+  printf %s "$key" | gh secret set "${P}_KEY_PASSWORD" "${WHERE[@]}"
+  if [ -f "$app/android/app/google-services.json" ]; then  # (the apps of SavOffice have none)
+    base64 -i "$app/android/app/google-services.json" | gh secret set "${P}_GOOGLE_SERVICES_JSON" "${WHERE[@]}"
   fi
   echo "✓ $app: ${P}_KEYSTORE_BASE64, _KEYSTORE_PASSWORD, _KEY_ALIAS, _KEY_PASSWORD"
   ok=$((ok + 1))

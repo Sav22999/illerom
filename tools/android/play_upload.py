@@ -4,8 +4,10 @@ Uploads a signed .aab to Google Play Console as a DRAFT release (nothing is sent
 Used by .github/workflows/android-release.yml. Needs the environment variable PLAY_SERVICE_ACCOUNT_JSON (the JSON key of
 a Google Cloud service account invited to Play Console with release permission on the app) and the official Google
 libraries (pip install google-api-python-client google-auth).
-The package name comes from <app>/android/app/build.gradle.kts, the release notes (en-GB, it-IT) from the newest entry of
-<app>/releases.js, cut to the 500 characters Play allows.
+The package name comes from <app>/android/app/build.gradle.kts (for the apps of SavOffice:
+savoffice/mobile/android/<app>/app/build.gradle.kts), the release notes (en-GB, it-IT) from the newest entry of
+<app>/releases.js (SavOffice: savoffice/mobile/android/releases.js, the same for the whole suite), cut to the 500
+characters Play allows.
     python3 tools/android/play_upload.py <app folder> --notes      prints the notes only (no upload, no key needed)
     python3 tools/android/play_upload.py <app folder> --markdown   the full notes in Markdown, for the GitHub release
 """
@@ -20,8 +22,17 @@ LANGS = {'en-GB': 'en', 'it-IT': 'it'}
 LIMIT = 500
 
 
+SAVOFFICE = os.path.join(ROOT, 'savoffice', 'mobile', 'android')
+
+
+def project(app):
+    """The Android project of an app: savoffice/mobile/android/<app> for the apps of SavOffice, <app>/android otherwise."""
+    suite = os.path.join(SAVOFFICE, app)
+    return suite if os.path.exists(os.path.join(suite, 'app', 'build.gradle.kts')) else os.path.join(ROOT, app, 'android')
+
+
 def package(app):
-    s = open(os.path.join(ROOT, app, 'android', 'app', 'build.gradle.kts'), encoding='utf-8').read()
+    s = open(os.path.join(project(app), 'app', 'build.gradle.kts'), encoding='utf-8').read()
     m = re.search(r'applicationId\s*=\s*"([^"]+)"', s)
     if not m:
         raise SystemExit(f'{app}: no applicationId in build.gradle.kts')
@@ -29,13 +40,15 @@ def package(app):
 
 
 def version_code(app):
-    s = open(os.path.join(ROOT, app, 'android', 'app', 'build.gradle.kts'), encoding='utf-8').read()
+    s = open(os.path.join(project(app), 'app', 'build.gradle.kts'), encoding='utf-8').read()
     return int(re.search(r'versionCode\s*=\s*(\d+)', s).group(1))
 
 
 def newest(app):
     """The newest entry of <app>/releases.js ({version, notes: {en: [...], it: [...]}}), or None."""
     path = os.path.join(ROOT, app, 'releases.js')
+    if project(app).startswith(SAVOFFICE):
+        path = os.path.join(SAVOFFICE, 'releases.js')
     if not os.path.exists(path):
         return None
     # releases.js is either "const RELEASES = [...]" or "window.XReleases = [...]": run it in an empty sandbox

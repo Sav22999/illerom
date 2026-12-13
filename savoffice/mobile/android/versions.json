@@ -1,0 +1,22 @@
+{
+ "savbooks": { "code": 1, "name": "1.1.0" },
+ "savcalendar": { "code": 3, "name": "1.1.0" },
+ "savcontacts": { "code": 1, "name": "1.1.0" },
+ "savdiagrams": { "code": 1, "name": "1.1.0" },
+ "savdocuments": { "code": 3, "name": "1.1.0" },
+ "savdrive": { "code": 1, "name": "1.1.0" },
+ "savforms": { "code": 1, "name": "1.1.0" },
+ "savmail": { "code": 1, "name": "1.1.0" },
+ "savnewsletters": { "code": 3, "name": "1.1.0" },
+ "savnotes": { "code": 1, "name": "1.1.0" },
+ "savpdfs": { "code": 1, "name": "1.1.0" },
+ "savphotos": { "code": 1, "name": "1.1.0" },
+ "savpodcasts": { "code": 1, "name": "1.1.0" },
+ "savpresentations": { "code": 3, "name": "1.1.0" },
+ "savreads": { "code": 1, "name": "1.1.0" },
+ "savschedules": { "code": 3, "name": "1.1.0" },
+ "savsplits": { "code": 1, "name": "1.1.0" },
+ "savspreadsheets": { "code": 3, "name": "1.1.0" },
+ "savtasks": { "code": 3, "name": "1.1.0" },
+ "savwhiteboard": { "code": 3, "name": "1.1.0" }
+}

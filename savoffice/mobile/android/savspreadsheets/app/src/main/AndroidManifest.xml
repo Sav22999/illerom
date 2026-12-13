@@ -1,4 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
+<!-- Written by savoffice/mobile/android/generate.mjs: do not edit by hand. SavSpreadsheets. -->
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
 
     <uses-permission android:name="android.permission.INTERNET"/>
@@ -6,20 +7,21 @@
     <application
             android:allowBackup="true"
             android:icon="@mipmap/ic_launcher"
-            android:roundIcon="@mipmap/ic_launcher"
+            android:roundIcon="@mipmap/ic_launcher_round"
             android:label="@string/app_name"
             android:supportsRtl="true"
             android:hardwareAccelerated="true"
             android:enableOnBackInvokedCallback="true"
-            android:theme="@style/Theme.SavSpreadsheets">
+            android:resizeableActivity="true"
+            android:theme="@style/Theme.App">
 
-        <!-- The web app in a full-screen WebView (see MainActivity). Offline it opens from the copy of its service worker,
-             and the workbooks kept on the device (IndexedDB of the WebView) -->
+        <!-- The web app in a full-screen WebView (savoffice/mobile/android/core: SavOfficeActivity), on phones and tablets.
+             Offline it opens from the copy of its service worker. -->
         <activity
                 android:name=".MainActivity"
                 android:exported="true"
                 android:launchMode="singleTask"
-                android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboard|keyboardHidden|navigation|uiMode"
+                android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboard|keyboardHidden|navigation|uiMode|density"
                 android:windowSoftInputMode="adjustResize">
 
             <intent-filter>
@@ -27,32 +29,53 @@
                 <category android:name="android.intent.category.LAUNCHER"/>
             </intent-filter>
 
-            <!-- Links to workbooks open in the app. Verified through https://www.illerom.eu/.well-known/assetlinks.json -->
+            <!-- Its pages: from the other apps of SavOffice, and links (verified through https://www.illerom.eu/.well-known/assetlinks.json) -->
             <intent-filter android:autoVerify="true">
                 <action android:name="android.intent.action.VIEW"/>
                 <category android:name="android.intent.category.DEFAULT"/>
                 <category android:name="android.intent.category.BROWSABLE"/>
-                <data android:scheme="https" android:host="@string/host_name" android:pathPrefix="/savspreadsheets/"/>
+                <data android:scheme="https" android:host="www.illerom.eu" android:pathPrefix="/savspreadsheets/"/>
             </intent-filter>
 
-            <!-- .savspr, .xlsx, .ods and .csv files -->
+            <!-- "Open with": .savspr, .xlsx, .xls, .ods, .csv, .xlsm, .tsv -->
             <intent-filter>
                 <action android:name="android.intent.action.VIEW"/>
                 <category android:name="android.intent.category.DEFAULT"/>
                 <data android:scheme="content" android:mimeType="application/vnd.savspreadsheets.workbook+zip"/>
                 <data android:scheme="content" android:mimeType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"/>
+                <data android:scheme="content" android:mimeType="application/vnd.ms-excel"/>
                 <data android:scheme="content" android:mimeType="application/vnd.oasis.opendocument.spreadsheet"/>
                 <data android:scheme="content" android:mimeType="text/csv"/>
                 <data android:scheme="content" android:mimeType="text/comma-separated-values"/>
+                <data android:scheme="content" android:mimeType="application/vnd.ms-excel.sheet.macroEnabled.12"/>
                 <data android:scheme="content" android:mimeType="text/tab-separated-values"/>
             </intent-filter>
             <intent-filter>
                 <action android:name="android.intent.action.VIEW"/>
                 <category android:name="android.intent.category.DEFAULT"/>
-                <data android:scheme="content" android:host="*" android:mimeType="application/octet-stream"
-                      android:pathPattern=".*\\.savspr"/>
-                <data android:scheme="content" android:host="*" android:mimeType="application/zip"
-                      android:pathPattern=".*\\.savspr"/>
+                <data android:scheme="content"/>
+                <data android:host="*"/>
+                <data android:mimeType="application/octet-stream"/>
+                <data android:mimeType="application/zip"/>
+                <data android:mimeType="application/x-zip-compressed"/>
+                <data android:mimeType="application/json"/>
+                <data android:pathPattern=".*\\.savspr"/>
+                <data android:pathPattern=".*\\..*\\.savspr"/>
+                <data android:pathPattern=".*\\..*\\..*\\.savspr"/>
+            </intent-filter>
+            <!-- "Share" a file with the app -->
+            <intent-filter>
+                <action android:name="android.intent.action.SEND"/>
+                <action android:name="android.intent.action.SEND_MULTIPLE"/>
+                <category android:name="android.intent.category.DEFAULT"/>
+                <data android:mimeType="application/vnd.savspreadsheets.workbook+zip"/>
+                <data android:mimeType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"/>
+                <data android:mimeType="application/vnd.ms-excel"/>
+                <data android:mimeType="application/vnd.oasis.opendocument.spreadsheet"/>
+                <data android:mimeType="text/csv"/>
+                <data android:mimeType="text/comma-separated-values"/>
+                <data android:mimeType="application/vnd.ms-excel.sheet.macroEnabled.12"/>
+                <data android:mimeType="text/tab-separated-values"/>
             </intent-filter>
         </activity>
     </application>

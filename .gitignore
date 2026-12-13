@@ -53,3 +53,14 @@ android/keystore.properties
 *.aab
 # Firebase config (API key): kept only on the computer that builds the apps
 /*/android/app/google-services.json
+
+# SavOffice for Android (savoffice/mobile/android): builds, the SDK path, keys never kept here
+/savoffice/mobile/android/*/keystore.properties
+/savoffice/mobile/android/*/local.properties
+/savoffice/mobile/android/*/.gradle/
+/savoffice/mobile/android/*/.idea/
+/savoffice/mobile/android/*/build/
+/savoffice/mobile/android/*/app/build/
+/savoffice/mobile/android/out/
+/savoffice/mobile/android/**/*.jks
+/savoffice/mobile/android/**/*.keystore

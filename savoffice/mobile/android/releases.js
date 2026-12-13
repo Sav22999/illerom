@@ -1,0 +1,26 @@
+/*
+ * SavOffice for Android — what is new, newest first, for Google Play and the GitHub releases (tools/android/play_upload.py
+ * reads the first entry: the same notes for every app of the suite). Add an entry with every release.
+ */
+const RELEASES = [
+  {
+    version: '1.1.0',
+    date: '2026-12-13',
+    notes: {
+      en: [
+        'Every app of SavOffice is on Android, on phones and tablets',
+        'The apps talk to each other: a link to another installed app opens it, and the SavOffice button lists them',
+        'Sign in once: the other apps of the suite are signed in too',
+        'Open your files with the app: .sav formats, Word, Excel, PowerPoint, PDF, calendars and contacts',
+        'Save, print (also as PDF) and share from every app; works offline',
+      ],
+      it: [
+        'Tutte le app di SavOffice sono su Android, su telefono e tablet',
+        'Le app si parlano: un link a un’altra app installata la apre, e il pulsante SavOffice le elenca',
+        'Accedi una volta sola: anche le altre app della suite sono dentro',
+        'Apri i tuoi file con l’app: formati .sav, Word, Excel, PowerPoint, PDF, calendari e contatti',
+        'Salva, stampa (anche in PDF) e condividi da ogni app; funziona anche offline',
+      ],
+    },
+  },
+];
