@@ -112,9 +112,10 @@ export async function startUpload(items, album = null) {
       stop();
       const there = byName.get(low(f));
       if (there && (!plan || plan.merge)) {
-        prepDone(prep(j, 'album', f, ''), t('up_album_there'));
+        const row = prep(j, 'album', f, '');
+        prepDone(row, t('up_album_there'));
         albums[f] = Promise.resolve(there);
-        if (!j.made.some((m) => m.id === there.id)) j.made.push({ id: there.id, name: there.name, reused: true, n: 0 });
+        if (!j.made.some((m) => m.id === there.id)) j.made.push({ id: there.id, name: there.name, reused: true, n: 0, key: row.key });
         continue;
       }
       let name = f;
@@ -122,7 +123,7 @@ export async function startUpload(items, album = null) {
       const row = prep(j, 'album', f, t('up_album_making'));
       try {
         const r = await api('photos.album.create', { name, reuse: !there });
-        j.made.push({ id: r.album.id, name: r.album.name, reused: !!r.reused, n: 0 });
+        j.made.push({ id: r.album.id, name: r.album.name, reused: !!r.reused, n: 0, key: row.key });
         dispatchEvent(new CustomEvent('savphotos-album', { detail: { album: r.album } }));
         albums[f] = Promise.resolve(r.album);
         byName.set(low(r.album.name), r.album);
@@ -496,8 +497,6 @@ function draw() {
 // the state of a file in the panel, as SavDrive names them
 const ROW = { send: 'run', wait: 'wait', fail: 'error', stop: 'error', skip: 'skip', done: 'done' };
 const ORDER = { run: 0, prep: 1, wait: 2, error: 3, skip: 4, done: 5 };
-/** How many rows there would be (the steps shown while it runs, and the files). */
-const rowsTotal = (j, all) => (j.running ? j.preps.length : 0) + all.length;
 let keyN = 0;
 const keyOf = (e) => (e.key ||= 'p' + ++keyN);
 function paint() {
@@ -522,9 +521,10 @@ function paint() {
       // the hosting asked for a pause (too many requests): when it goes on
       wait > 0 ? { key: 'wait', sig: String(wait), render: () => h('small.uwait', icon('clock'), ' ', t('up_wait', { s: wait })) } : null,
     ].filter(Boolean),
-    // while it runs, the steps before the photos travel (what is there, the albums: as SavDrive shows its folders), then the photos
-    // sorted together by state, as SavDrive does: an album made goes down with the photos already sent
-    rows: [...(j.running ? j.preps.map((p) => ({ key: p.key, name: p.name, state: p.state, icon: p.state === 'error' ? 'alert-circle' : p.icon, note: p.note })) : []), ...all.slice(0, MAX_ROWS).map((e) => {
+    // the steps before the photos travel (what is there, the albums: as SavDrive shows its folders), then the photos, sorted
+    // together by state, as SavDrive does: an album made goes down with the photos already sent. Once done, each album stays in
+    // the same list (the same row) with how many photos went into it and Open; the steps and albums are never left out
+    rows: [...steps(j), ...all.slice(0, MAX_ROWS).map((e) => {
       const state = ROW[e.state];
       return {
         key: keyOf(e), name: e.file.name, state, sent: e.sent, size: e.file.size,
@@ -533,15 +533,12 @@ function paint() {
         // a file can be stopped on its own (the others go on), as in SavDrive
         cancel: e.state === 'send' || e.state === 'wait' ? { label: t('stop_file'), run: () => { e.abort.abort(); e.state = 'stop'; draw(); } } : null,
       };
-    })].sort((a, b) => ORDER[a.state] - ORDER[b.state]).slice(0, MAX_ROWS),
-    more: rowsTotal(j, all) > MAX_ROWS ? t('up_more', { n: rowsTotal(j, all) - MAX_ROWS }) : '',
+    })].sort((a, b) => ORDER[a.state] - ORDER[b.state]),
+    more: all.length > MAX_ROWS ? t('up_more', { n: all.length - MAX_ROWS }) : '',
     below: [
       j.running ? { key: 'keep', sig: bytes(Math.max(0, n.size - n.sent)), render: () => h('small.muted.ukeep', t('up_keep', { size: bytes(Math.max(0, n.size - n.sent)) })) } : null,
       // what comes after the upload, where it is done and why it takes time (while sending, and once done)
       j.running || n.done ? { key: 'prep', sig: recog, render: () => h('div.unote', icon('info'), h('small', h('b', t('up_prep_h')), ' ', t(recog === 'server' ? 'up_prep_srv' : 'up_prep'))) } : null,
-      // the albums made from the folders
-      !j.running && j.made.length ? { key: 'made', sig: JSON.stringify(j.made.map((a) => [a.id, a.n, !!a.err])), render: () => h('div.ulist.umade', j.made.map((a) => h('div.urow', { 'data-state': a.err ? 'error' : 'done' }, h('span.uic', icon(a.err ? 'alert-circle' : 'album')),
-        h('div.uinfo', h('span.uname', a.name), h('small', a.err ? errText(a.err) : t(a.reused ? 'up_album_more' : 'up_album', { name: a.name, n: a.n }))), a.id ? btn(t('open'), { size: 'sm', appearance: 'ghost', href: '#/album/' + a.id }) : null))) } : null,
       // what was left out because it is not a photo or a video
       j.others.length ? { key: 'others', sig: j.others.length + '|' + j.open, render: () => [h('div.uskip', h('small.muted', icon('alert-triangle'), ' ', t('up_others', { n: j.others.length })), btn(j.open ? t('hide') : t('show_which'), { size: 'sm', appearance: 'ghost', onclick: () => { j.open = !j.open; paint(); } })),
         j.open ? h('ul.uskiplist', j.others.slice(0, 200).map((x) => h('li', x)), j.others.length > 200 ? h('li.muted', '…') : null) : null] } : null,
@@ -551,6 +548,16 @@ function paint() {
   });
 }
 const fails = (j) => j.list.filter((e) => e.state === 'fail');
+/** The rows before the photos: the steps while it runs; once done, the albums of the folders (and a step that went wrong). */
+function steps(j) {
+  const step = (p) => ({ key: p.key, name: p.name, state: p.state, icon: p.state === 'error' ? 'alert-circle' : p.icon, note: p.note });
+  if (j.running) return j.preps.map(step);
+  return [...j.preps.filter((p) => p.state === 'error').map(step), ...j.made.map((a) => ({
+    key: a.key || 'a' + a.id, name: a.name, state: a.err ? 'error' : 'done', icon: a.err ? 'alert-circle' : 'album',
+    note: a.err ? errText(a.err) : t(a.reused ? 'up_album_row_more' : 'up_album_row', { n: a.n }),
+    act: a.id ? { label: t('open'), href: '#/album/' + a.id } : null,
+  }))];
+}
 /** SavOffice for Mac, Windows and Linux: the upload going on, for its icon in the menu bar or tray (nothing on the site). */
 let told = false;
 function tellDesktop(j) {

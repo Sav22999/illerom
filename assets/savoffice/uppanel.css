@@ -1,5 +1,5 @@
 /* SavOffice — the panel of the uploads (uppanel.js), the same in SavDrive, SavPhotos and SavPdfs. */
-.upanel { position: fixed; right: max(1rem, env(safe-area-inset-right)); bottom: max(1rem, env(safe-area-inset-bottom)); z-index: 60; width: min(24rem, calc(100vw - 2rem)); --sav-card-padding: .8rem .9rem; }
+.upanel { position: fixed; right: max(1rem, env(safe-area-inset-right)); bottom: max(1rem, env(safe-area-inset-bottom)); z-index: 60; width: min(24rem, calc(100vw - 2rem)); max-height: calc(100dvh - 2rem - env(safe-area-inset-bottom)); overflow: auto; overscroll-behavior: contain; --sav-card-padding: .8rem .9rem; }
 .upanel [hidden] { display: none !important; }
 .upanel .uhead { display: flex; align-items: center; gap: .5rem; }
 .upanel .utitle { display: grid; gap: .1rem; min-width: 0; }

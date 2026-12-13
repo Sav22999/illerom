@@ -1,6 +1,12 @@
 /** The version of SavPhotos (in the footer) and what changed in each one (the page #/changelog). Newest first. */
-export const VERSION = '1.2.18';
+export const VERSION = '1.2.19';
 export const CHANGES = [
+  {
+    v: '1.2.19', date: '2026-12-13', items: [
+      ['Backup panel: once the backup is done, the albums of the folders stay in the list with the photos (each with how many photos went into it, and Open) instead of a second list under the notes', 'Pannello del backup: a backup finito, gli album delle cartelle restano nella lista insieme alle foto (ciascuno con quante foto vi sono finite, e Apri) invece che in una seconda lista sotto le note'],
+      ['The panel never gets taller than the window, so its title and Close are always visible', 'Il pannello non diventa mai più alto della finestra, così il titolo e Chiudi restano sempre visibili'],
+    ],
+  },
   {
     v: '1.2.18', date: '2026-12-12', items: [
       ['Backup panel: an album once created goes down with the photos already sent, instead of staying at the top; with many albums the rows are limited as for the photos', 'Pannello del backup: un album appena creato scende insieme alle foto già inviate, invece di restare in alto; con molti album le righe sono limitate come per le foto'],

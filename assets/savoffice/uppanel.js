@@ -14,9 +14,10 @@
  *   actions: [{ key, label, icon?, run }],         // buttons in the head: with icon only an icon button
  *   bar?: { value, max, variant },                 // a bar for the whole upload
  *   above: [{ key, sig, render }], below: […],     // lines over and under the list: made again only when sig changes
- *   rows: [{ key, icon, name, state, sent?, size?, note?, noteCls?, cancel?: { label, run } }],
+ *   rows: [{ key, icon, name, state, sent?, size?, note?, noteCls?, cancel?: { label, run }, act?: { label, href?, run? } }],
  *                                                  // state: run | wait | prep | done | error | skip; a bar while
- *                                                  // run/wait/prep without a note, otherwise the note
+ *                                                  // run/wait/prep without a note, otherwise the note; act: a small
+ *                                                  // button at the end of the row (Open an album made)
  *   more?: string,                                 // a line under the list (rows left out)
  * }
  */
@@ -95,6 +96,14 @@ export function upPanel({ h, icon, iconBtn, btn, t }) {
     const btnNow = n.querySelector(':scope > .ux');
     if (r.cancel && !btnNow) { const b = iconBtn('x', r.cancel.label, () => n._cancel?.()); b.classList.add('ux'); n.append(b); }
     else if (!r.cancel && btnNow) btnNow.remove();
+    // a button of its own (Open), made again only when it is another one
+    n._act = r.act?.run || null;
+    const actSig = r.act ? r.act.label + '|' + (r.act.href || '') : '';
+    let actNow = n.querySelector(':scope > .uact');
+    if ((actNow?._sig || '') !== actSig) {
+      actNow?.remove();
+      if (r.act) { actNow = btn(r.act.label, { size: 'sm', appearance: 'ghost', href: r.act.href, onclick: r.act.href ? undefined : () => n._act?.() }); actNow.classList.add('uact'); actNow._sig = actSig; n.append(actNow); }
+    }
     return n;
   }
 
