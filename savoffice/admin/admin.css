@@ -66,7 +66,7 @@ code { font: .85em/1.4 ui-monospace, SFMono-Regular, Menlo, monospace; overflow-
 .stats sav-stat::part(value) { font-size: clamp(1.15rem, 2.2vw, 1.45rem); line-height: 1.25; overflow-wrap: anywhere; white-space: pre-line; } /* the day, then the time on a line of its own */
 
 .going sav-progress-bar, .job sav-progress-bar { display: block; margin: .3rem 0 .2rem; }
-.job .btns, .actions { display: flex; flex-wrap: wrap; gap: .6rem; align-items: center; }
+.job .btns, .going .btns, .actions { display: flex; flex-wrap: wrap; gap: .6rem; align-items: center; }
 .job .btns, .going .btns { margin-top: .9rem; }
 .job sav-alert { margin-top: .6rem; display: block; }
 .actions .grow { flex: 1; }
