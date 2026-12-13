@@ -111,7 +111,12 @@ switch ($r) {
         foreach ($have['files'] as $stamp => $b) $sets[$stamp]['files'] = $b + ['check' => $v[$b['file']] ?? null, 'meta' => $meta[$b['file']] ?? null];
         krsort($sets);
         $list = [];
-        foreach ($sets as $stamp => $x) $list[] = ['stamp' => $stamp, 'at' => stamp_time((string)$stamp), 'dbs' => $x['dbs'] ?? [], 'files' => $x['files'] ?? null];
+        foreach ($sets as $stamp => $x) {
+            // when it ended: the last of its files written (each one is renamed into place once complete)
+            $end = 0;
+            foreach ([...array_column($x['dbs'] ?? [], 'file'), ...(isset($x['files']) ? [$x['files']['file']] : [])] as $f) $end = max($end, (int)@filemtime($cfg['dir'] . "/$f"));
+            $list[] = ['stamp' => $stamp, 'at' => stamp_time((string)$stamp), 'end' => $end ?: null, 'dbs' => $x['dbs'] ?? [], 'files' => $x['files'] ?? null];
+        }
         // the database names in the backups map back to the databases of today (for the restore)
         $names = [];
         foreach (find_databases() as $db) $names[db_file_name($db['name'])] = $db['name'];

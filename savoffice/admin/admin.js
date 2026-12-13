@@ -49,6 +49,9 @@ const S = {
   today_at: ['today at {t}', 'oggi alle {t}'],
   yesterday_at: ['yesterday at {t}', 'ieri alle {t}'],
   tomorrow_at: ['tomorrow at {t}', 'domani alle {t}'],
+  today: ['Today', 'Oggi'],
+  yesterday: ['Yesterday', 'Ieri'],
+  tomorrow: ['Tomorrow', 'Domani'],
   // maintenance
   maint_on: ['SavOffice is in maintenance: its page and its apps are seen only by the administrators with the key (and this page); the rest of the site is open.', 'SavOffice è in manutenzione: la sua pagina e le sue app le vedono solo gli amministratori con la chiave (e questa pagina); il resto del sito è aperto.'],
   maint_on_site: ['The whole site is in maintenance (switched on outside this page: cron/maintenance.php or the file /.maintenance by FTP).', 'Tutto il sito è in manutenzione (attivata fuori da questa pagina: cron/maintenance.php o il file /.maintenance via FTP).'],
@@ -142,6 +145,7 @@ const S = {
   set_dbs_1: ['1 database', '1 database'],
   set_dbs: ['{n} databases', '{n} database'],
   set_holds_files: ['files', 'file'],
+  set_going: ['in progress', 'in corso'],
   verify_new: ['Now the new backup is checked.', 'Ora verifico il nuovo backup.'],
   chk_ok: ['Checked {d}', 'Verificato {d}'],
   chk_bad: ['Damaged', 'Danneggiato'],
@@ -309,6 +313,16 @@ function when(sec) {
   if (k === dayKey(new Date(now - day))) return t('yesterday_at', { t: time(sec) });
   if (k === dayKey(new Date(+now + day))) return t('tomorrow_at', { t: time(sec) });
   return shortDate(sec);
+}
+const dayMonth = (sec) => new Intl.DateTimeFormat(IT ? 'it' : 'en', { ...TZ, day: 'numeric', month: 'long' }).format(new Date(sec * 1000));
+const cap = (s) => s.charAt(0).toUpperCase() + s.slice(1);
+/** when() for the summary cards: the day ("Yesterday", or the date) and, on a line of its own, the time. */
+function whenLines(sec) {
+  if (!sec) return cap(t('never'));
+  const d = new Date(sec * 1000), now = new Date(), day = 86400000;
+  const k = dayKey(d);
+  const name = k === dayKey(now) ? t('today') : k === dayKey(new Date(now - day)) ? t('yesterday') : k === dayKey(new Date(+now + day)) ? t('tomorrow') : cap(dayMonth(sec));
+  return `${name}\n${time(sec)}`;
 }
 const hh = (n) => String(n).padStart(2, '0') + ':00';
 
@@ -517,10 +531,10 @@ function draw() {
 
 function summary(d) {
   const s = d.state;
-  const nextTxt = s.db || s.files ? t('going_t') : s.next <= d.now + 60 ? t('now_due') : when(s.next);
+  const nextTxt = s.db || s.files ? t('going_t') : s.next <= d.now + 60 ? cap(t('now_due')) : whenLines(s.next);
   return h('div.stats',
-    h('sav-stat', { label: t('st_db'), value: when(s.last_db), icon: 'database' }),
-    h('sav-stat', { label: t('st_files'), value: d.config.files ? when(s.last_files) : '—', icon: 'archive' }),
+    h('sav-stat', { label: t('st_db'), value: whenLines(s.last_db), icon: 'database' }),
+    h('sav-stat', { label: t('st_files'), value: d.config.files ? whenLines(s.last_files) : '—', icon: 'archive' }),
     h('sav-stat', { label: t('st_next'), value: nextTxt, icon: 'clock' }),
     h('sav-stat', { label: t('st_space'), value: size(d.disk.db + d.disk.files), caption: d.disk.free != null ? t('free_of', { f: size(d.disk.free) }) : '', icon: 'layers' }));
 }
@@ -802,7 +816,7 @@ function listCard(d) {
           h('sav-button', { size: 'sm', appearance: 'outline', icon: 'file-search', title: t('verify_tip'), disabled: jobOn || null, onclick: () => startVerify([f.file]) }, t('verify')),
           h('sav-button', { size: 'sm', appearance: 'outline', variant: 'danger', icon: 'rotate-ccw', disabled: jobOn || !f.chain || null, onclick: () => restoreDialog(b, { what: 'files', x: f }) }, t('restore_files')))));
     }
-    sets.append(setDetails(b, rows, b === d.backups[0]));
+    sets.append(setDetails(b, rows, b === d.backups[0], [d.state.db, d.state.files].some((p) => p?.stamp === b.stamp)));
   }
   box.append(sets);
   return box;
@@ -810,8 +824,8 @@ function listCard(d) {
 
 const setOpen = {}; // stamp => open, kept across redraws (the newest is open until closed)
 
-/** A date of backups as a section of sav-accordion: in its head the date, what it holds and how its checks went. */
-function setDetails(b, rows, newest) {
+/** A date of backups as a section of sav-accordion: in its head when it started and ended, what it holds and how its checks went. */
+function setDetails(b, rows, newest, going) {
   const items = [...b.dbs.map((x) => x.check), ...(b.files ? [b.files.check] : [])];
   const ok = items.filter((c) => c?.ok).length, bad = items.filter((c) => c && !c.ok).length;
   const holds = [t(b.dbs.length === 1 ? 'set_dbs_1' : 'set_dbs', { n: num(b.dbs.length) }), b.files ? t('set_holds_files') : null].filter(Boolean).join(' · ');
@@ -821,7 +835,7 @@ function setDetails(b, rows, newest) {
   const open = b.stamp in setOpen ? setOpen[b.stamp] : newest || bad > 0;
   const det = h('sav-details.bset', { open: open || null },
     h('div.ssum', { slot: 'summary' },
-      h('span.sdate', longDate(b.at)),
+      h('span.sdate', longDate(b.at), going || b.end ? h('span.send', ' – ', going ? t('set_going') : dayKey(new Date(b.end * 1000)) === dayKey(new Date(b.at * 1000)) ? time(b.end) : shortDate(b.end)) : null),
       h('span.smeta', h('small.muted', holds), state,
         b.files ? h('sav-tag', { size: 'sm', variant: b.files.kind === 'inc' ? 'neutral' : 'primary', pill: true }, b.files.kind === 'inc' ? t('inc') : t('full')) : null)),
     rows);

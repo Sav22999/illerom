@@ -63,7 +63,7 @@ code { font: .85em/1.4 ui-monospace, SFMono-Regular, Menlo, monospace; overflow-
 /* every card of a row as tall as the tallest (one with a line under the value, as Space of the backups) */
 .stats sav-stat { height: 100%; }
 .stats sav-stat::part(base) { height: 100%; box-sizing: border-box; align-content: start; }
-.stats sav-stat::part(value) { font-size: clamp(1.15rem, 2.2vw, 1.45rem); line-height: 1.25; overflow-wrap: anywhere; }
+.stats sav-stat::part(value) { font-size: clamp(1.15rem, 2.2vw, 1.45rem); line-height: 1.25; overflow-wrap: anywhere; white-space: pre-line; } /* the day, then the time on a line of its own */
 
 .going sav-progress-bar, .job sav-progress-bar { display: block; margin: .3rem 0 .2rem; }
 .job .btns, .actions { display: flex; flex-wrap: wrap; gap: .6rem; align-items: center; }
@@ -147,5 +147,6 @@ sav-details.bset::part(summary) { min-width: 0; }
 .ssum { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .35rem .8rem; }
 .ssum .sdate { font-size: .98rem; }
 .ssum .sdate::first-letter { text-transform: uppercase; }
+.ssum .send { color: var(--sav-color-text-muted); font-weight: 400; white-space: nowrap; }
 .ssum .smeta { display: flex; flex-wrap: wrap; align-items: center; gap: .4rem; font-weight: 400; }
 sav-details.bset .row:first-child { border-top: 1px solid var(--sav-color-border); }
