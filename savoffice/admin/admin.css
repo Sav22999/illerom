@@ -150,3 +150,4 @@ sav-details.bset::part(summary) { min-width: 0; }
 .ssum .send { color: var(--sav-color-text-muted); font-weight: 400; white-space: nowrap; }
 .ssum .smeta { display: flex; flex-wrap: wrap; align-items: center; gap: .4rem; font-weight: 400; }
 sav-details.bset .row:first-child { border-top: 1px solid var(--sav-color-border); }
+.row.off .what, .row.off > :first-child { opacity: .55; } /* a part of a backup that did not end: shown, not usable */

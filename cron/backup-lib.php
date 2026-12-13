@@ -125,7 +125,7 @@ function backup_chain(array $cfg, string $work, int $n = 0): void
 {
     if ($n >= 1000 || !function_exists('curl_init')) return;
     $s = load_state($work);
-    if (!$s['db'] && !$s['files']) return;
+    if ((!$s['db'] && !$s['files']) || is_file(backup_pause_file($work))) return;
     if (empty($s['db']['forced']) && empty($s['files']['forced']) && !backup_in_window($cfg)) return;
     $key = (string)($cfg['cron']['cron_key'] ?? '');
     $site = backup_site($work);
@@ -143,24 +143,73 @@ function backup_deadline(float $seconds): void
     $GLOBALS['BACKUP_PACE'] = null;
 }
 
-/** Out of time, or asked to stop (backup_stop_file, looked at once a second): the call ends at its next step. */
+/**
+ * Out of time, or asked to stop or to pause (backup_stop_file, backup_pause_file, looked at once a second): the call
+ * ends at its next step.
+ */
 function out_of_time(): bool
 {
     static $seen = 0.0, $asked = false;
     if (microtime(true) > (float)($GLOBALS['BACKUP_DEADLINE'] ?? INF)) return true;
-    $f = $GLOBALS['BACKUP_STOP_FILE'] ?? null;
-    if ($f !== null && !$asked && microtime(true) - $seen > 1) {
+    $files = $GLOBALS['BACKUP_HALT_FILES'] ?? [];
+    if ($files && !$asked && microtime(true) - $seen > 1) {
         $seen = microtime(true);
-        clearstatcache(true, $f);
-        $asked = is_file($f);
+        foreach ($files as $f) {
+            clearstatcache(true, $f);
+            if (is_file($f)) $asked = true;
+        }
     }
     return $asked;
+}
+
+/**
+ * Where the pause of the backup in progress is kept (backup.pause in the portal; {by, at}): while it is there nobody
+ * works on that backup, until backup.resume takes it away. At the hour of the next backup a paused one is discarded
+ * and the new one starts (backup_run).
+ */
+function backup_pause_file(string $work): string
+{
+    return "$work/paused.json";
 }
 
 /** Where "stop the backup in progress" is asked (backup.stop in the portal): the call at work sees it and stops. */
 function backup_stop_file(string $work): string
 {
     return "$work/stop.json";
+}
+
+/**
+ * A backup that did not end (why: stopped, discarded when paused at the hour of the next one, abandoned when it no
+ * longer moved), kept in .work/ended.json for the list of the portal: what of it is missing (the databases not saved,
+ * how far the files got). The last 10, of the last 30 days. $s: the state with the parts that did not end.
+ */
+function backup_note_ended(string $work, array $s, string $why, string $by = ''): void
+{
+    $notes = load_json("$work/ended.json", []);
+    foreach (['db', 'files'] as $k) {
+        $p = $s[$k] ?? null;
+        $st = (string)($p['stamp'] ?? '');
+        if (!$p || $st === '') continue;
+        $i = null;
+        foreach ($notes as $j => $n) if (($n['stamp'] ?? '') === $st) $i = $j;
+        if ($i === null) $notes[] = ['stamp' => $st];
+        $i ??= array_key_last($notes);
+        $notes[$i] = ['why' => $why, 'at' => time(), 'by' => $by] + $notes[$i]; // the last word on that backup
+        if ($k === 'db') {
+            $done = (array)($p['done'] ?? []);
+            $left = array_filter((array)($p['dbs'] ?? []), fn($d) => !in_array($d['out'] ?? '', $done, true));
+            $notes[$i]['db'] = ['missing' => array_values(array_map(fn($d) => db_file_name((string)($d['name'] ?? '')), $left)), 'of' => count((array)($p['dbs'] ?? []))];
+        } else {
+            $notes[$i]['files'] = array_intersect_key($p, array_flip(['kind', 'files_done', 'files_total', 'bytes_done', 'bytes_total']))
+                + ['kind' => !empty($p['full']) ? 'full' : null];
+        }
+    }
+    $notes = array_slice(array_values(array_filter($notes, fn($n) => time() - (int)($n['at'] ?? 0) < 30 * 86400)), -10);
+    try {
+        save_json("$work/ended.json", $notes);
+    } catch (Throwable $e) {
+        error_log('Backup: the list of the backups that did not end cannot be written');
+    }
 }
 
 /**
@@ -171,11 +220,13 @@ function backup_stop(array $cfg, string $work, string $by = ''): bool
 {
     $asked = load_json(backup_stop_file($work), []);
     @unlink(backup_stop_file($work));
+    @unlink(backup_pause_file($work));
     $s = load_state($work);
     if (!$s['db'] && !$s['files']) return false;
     $stamps = [];
     foreach (['db', 'files'] as $k) if ($s[$k]) $stamps[$k] = (string)($s[$k]['stamp'] ?? '?');
     foreach (glob($cfg['dir'] . '/*.part') ?: [] as $f) foreach ($stamps as $st) if (strpos(basename($f), $st) !== false) @unlink($f);
+    backup_note_ended($work, $s, 'stopped', $by !== '' ? $by : (string)($asked['by'] ?? ''));
     $s['db'] = $s['files'] = null;
     save_state($work, $s);
     backup_log($work, 'stopped', ['kinds' => array_keys($stamps), 'stamp' => $stamps['files'] ?? $stamps['db'], 'by' => $by !== '' ? $by : (string)($asked['by'] ?? '')]);
@@ -1058,7 +1109,7 @@ function backup_run(array $cfg, string $work, bool $force = false, bool $full = 
     };
     $job = load_json("$work/job.json", []);
     if ($job && empty($job['over']) && time() - (int)($job['seen'] ?? 0) < 3600) return ['ok' => true, 'skipped' => 'a check or a restore is in progress'];
-    $GLOBALS['BACKUP_STOP_FILE'] = backup_stop_file($work);
+    $GLOBALS['BACKUP_HALT_FILES'] = [backup_stop_file($work), backup_pause_file($work)];
     if (is_file(backup_stop_file($work))) { // asked while another call had the lock: stopped now
         backup_stop($cfg, $work);
         return ['ok' => true, 'stopped' => true];
@@ -1067,23 +1118,42 @@ function backup_run(array $cfg, string $work, bool $force = false, bool $full = 
     $now = time();
     $due = backup_due($cfg, $now);
     $inside = backup_in_window($cfg, $now);
+    $paused = is_file(backup_pause_file($work));
+    if ($paused && !$s['db'] && !$s['files']) { // nothing left to pause
+        @unlink(backup_pause_file($work));
+        $paused = false;
+    }
+    // a paused backup is discarded at the hour of the next one, which starts in its place
+    if ($paused && $inside && ($s['last_db'] < $due || ($cfg['files'] && $s['last_files'] < $due))) {
+        $stamps = [];
+        foreach (['db', 'files'] as $k) if ($s[$k]) $stamps[] = (string)($s[$k]['stamp'] ?? '?');
+        foreach (glob($cfg['dir'] . '/*.part') ?: [] as $f) foreach ($stamps as $st) if (strpos(basename($f), $st) !== false) @unlink($f);
+        backup_log($work, 'discarded', ['stamp' => $stamps[0] ?? '']);
+        backup_note_ended($work, $s, 'discarded');
+        $s['db'] = $s['files'] = null;
+        save_state($work, $s);
+        @unlink(backup_pause_file($work));
+        $paused = false;
+    }
     // a backup that has not moved for a week (a folder that cannot be read…) is given up
     foreach (['db', 'files'] as $k) {
         if ($s[$k] && $now - (int)($s[$k]['moved'] ?? $s[$k]['since']) > 7 * 86400) {
             foreach (glob($cfg['dir'] . '/*.part') ?: [] as $f) if (strpos($f, (string)($s[$k]['stamp'] ?? '?')) !== false) @unlink($f);
             backup_log($work, 'abandoned', ['kind' => $k, 'stamp' => $s[$k]['stamp'] ?? '']);
+            backup_note_ended($work, [$k => $s[$k]], 'abandoned');
             $s[$k] = null;
         }
     }
     $started = false;
     $stamp = date('Y-m-d-Hi', $now);
-    if (!$s['db'] && ($force || ($inside && $s['last_db'] < $due))) {
+    $idle = !$s['db'] && !$s['files']; // one at a time: while one is in progress (paused too) it goes on, no new one
+    if ($idle && ($force || ($inside && $s['last_db'] < $due))) {
         foreach (glob($cfg['dir'] . '/db-*.part') ?: [] as $f) @unlink($f);
         $s['db'] = backup_databases_start($stamp) + ['forced' => $force];
         $s['last_db'] = $now;
         $started = true;
     }
-    if ($cfg['files'] && !$s['files'] && ($force || ($inside && $s['last_files'] < $due))) {
+    if ($cfg['files'] && $idle && ($force || ($inside && $s['last_files'] < $due))) {
         $s['files'] = ['stamp' => $stamp, 'since' => $now, 'phase' => 'list', 'forced' => $force, 'full' => $full];
         $s['last_files'] = $now;
         $started = true;
@@ -1093,7 +1163,7 @@ function backup_run(array $cfg, string $work, bool $force = false, bool $full = 
 
     $out = ['ok' => true, 'started' => $started];
     try {
-        if ($s['db'] && ($inside || !empty($s['db']['forced']))) {
+        if ($s['db'] && !$paused && ($inside || !empty($s['db']['forced']))) {
             $which = 'db';
             $s['db']['moved'] = time();
             if (!backup_databases($s['db'], $cfg, $save)) return $out + ['phase' => 'db', 'database' => $s['db']['d'] + 1, 'of' => count($s['db']['dbs'])];
@@ -1104,7 +1174,7 @@ function backup_run(array $cfg, string $work, bool $force = false, bool $full = 
             save_state($work, $s);
             backup_log($work, 'db', ['made' => $made, 'seconds' => $took]);
         }
-        if ($s['files'] && ($inside || !empty($s['files']['forced']))) {
+        if ($s['files'] && !$paused && ($inside || !empty($s['files']['forced']))) {
             $which = 'files';
             if (($s['files']['phase'] ?? '') === 'list') {
                 $x = backup_files_start($cfg, $work, $s['files']['stamp'], !empty($s['files']['full']));
@@ -1140,6 +1210,7 @@ function backup_run(array $cfg, string $work, bool $force = false, bool $full = 
     $waiting = ($s['db'] || $s['files']) && !$inside;
     // with the backup done and time left, the backups not checked yet are checked by themselves (backup.php)
     if ($check && !$s['db'] && !$s['files'] && $inside && !out_of_time() && function_exists('auto_check')) $out['check'] = auto_check($cfg, $work);
+    if ($paused) return $out + ['phase' => 'paused'];
     return $out + ['phase' => $waiting ? 'waiting' : 'idle', 'waiting_until' => $waiting ? date('Y-m-d H:i', backup_due($cfg) + 86400) : null];
 }
 

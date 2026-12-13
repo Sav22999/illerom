@@ -8,6 +8,9 @@
  *   POST backup.step    {force, full}: a step of a backup made now (force on the first call only; refused while
  *                       another one is in progress)
  *   POST backup.stop    stops the backup in progress (its unfinished files are deleted)
+ *   POST backup.pause   pauses the backup in progress: nobody works on it until backup.resume (at the hour of the
+ *                       next backup a paused one is discarded and the new one starts)
+ *   POST backup.resume  it goes on from where it was
  *   POST verify.start   {files: [...]}: checks these backups (a job)
  *   POST restore.start  {stamp, what: db, db, safety} | {stamp, what: files, mode: repair|all}: a job (the site is in
  *                       maintenance until it ends)
@@ -112,13 +115,19 @@ switch ($r) {
             }
         }
         foreach ($have['files'] as $stamp => $b) $sets[$stamp]['files'] = $b + ['check' => $v[$b['file']] ?? null, 'meta' => $meta[$b['file']] ?? null];
+        // the backups that did not end (stopped, discarded, abandoned): listed too, with what of them is missing
+        $ended = [];
+        foreach (load_json("$work/ended.json", []) as $n) if (is_array($n) && !empty($n['stamp'])) {
+            $ended[(string)$n['stamp']] = $n;
+            $sets[(string)$n['stamp']] ??= [];
+        }
         krsort($sets);
         $list = [];
         foreach ($sets as $stamp => $x) {
             // when it ended: the last of its files written (each one is renamed into place once complete)
             $end = 0;
             foreach ([...array_column($x['dbs'] ?? [], 'file'), ...(isset($x['files']) ? [$x['files']['file']] : [])] as $f) $end = max($end, (int)@filemtime($cfg['dir'] . "/$f"));
-            $list[] = ['stamp' => $stamp, 'at' => stamp_time((string)$stamp), 'end' => $end ?: null, 'dbs' => $x['dbs'] ?? [], 'files' => $x['files'] ?? null];
+            $list[] = ['stamp' => $stamp, 'at' => stamp_time((string)$stamp), 'end' => $end ?: null, 'dbs' => $x['dbs'] ?? [], 'files' => $x['files'] ?? null, 'ended' => $ended[(string)$stamp] ?? null];
         }
         // the database names in the backups map back to the databases of today (for the restore)
         $names = [];
@@ -132,7 +141,8 @@ switch ($r) {
         send_json(['ok' => true, 'csrf' => $u['csrf_token'] ?? null, 'me' => $me, 'name' => (string)($u['name'] ?? ''), 'now' => time(),
             'config' => public_config($cfg), 'maintenance' => maint_state($cfg),
             'state' => ['db' => $progress($s['db']), 'files' => $progress($s['files']), 'last_db' => $s['last_db'], 'last_files' => $s['last_files'],
-                'error' => $s['error'] ?? null, 'inside' => backup_in_window($cfg), 'next' => backup_next($cfg, $s)],
+                'error' => $s['error'] ?? null, 'inside' => backup_in_window($cfg), 'next' => backup_next($cfg, $s),
+                'paused' => ($s['db'] || $s['files']) && is_file(backup_pause_file($work)) ? load_json(backup_pause_file($work), []) + ['at' => 0] : null],
             'backups' => $list, 'disk' => ['free' => $free === false ? null : (int)$free, 'total' => ($t = @disk_total_space($cfg['dir'])) === false ? null : (int)$t,
                 'db' => array_sum(array_map('array_sum', $have['db'])), 'files' => array_sum(array_column($have['files'], 'bytes'))],
             'history' => array_slice(load_json("$work/history.json", []), 0, 30), 'job' => job_public(job_load($work))]);
@@ -151,7 +161,7 @@ switch ($r) {
             flock($lock, LOCK_UN);
             backup_chain($cfg, $work); // it goes on on the server too, also once this page is closed
         }
-        send_json(['ok' => !empty($res['ok']), 'run' => $res, 'going' => $going]);
+        send_json(['ok' => !empty($res['ok']), 'run' => $res, 'going' => $going, 'paused' => $going && is_file(backup_pause_file($work))]);
 
     case 'backup.stop':
         step_time(40);
@@ -159,6 +169,23 @@ switch ($r) {
         $lock = backup_lock($work, 30);
         if (!$lock) send_json(['ok' => true, 'stopped' => false]); // it is stopped by the next call
         send_json(['ok' => true, 'stopped' => backup_stop($cfg, $work, $me)]);
+
+    case 'backup.pause':
+        $s = load_state($work);
+        if (!$s['db'] && !$s['files']) send_json(['ok' => true, 'paused' => false]);
+        if (!is_file(backup_pause_file($work))) {
+            save_json(backup_pause_file($work), ['by' => $me, 'at' => time()]); // the call at work, if any, stops at its next step
+            backup_log($work, 'paused', ['by' => $me]);
+        }
+        send_json(['ok' => true, 'paused' => true]);
+
+    case 'backup.resume':
+        if (is_file(backup_pause_file($work))) {
+            @unlink(backup_pause_file($work));
+            backup_log($work, 'resumed', ['by' => $me]);
+        }
+        backup_chain($cfg, $work); // it moves again at once (the nightly one inside its hours)
+        send_json(['ok' => true]);
 
     case 'verify.start':
         $b = body_json();

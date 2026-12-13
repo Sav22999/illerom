@@ -211,8 +211,14 @@ both). Never let a test write `/.maintenance` or `/.user.ini` into a folder that
 
 - **Back up now**, optionally with a full copy of the files; what it made is checked right after, on the same page. The
   page may be closed meanwhile: the backup goes on on the server by itself (then it is checked at night).
-- **Stop** the backup in progress (the nightly one too), after a confirmation: what it saved so far is deleted
-  (`.work/stop.json` asks the call at work to stop at its next step). While one runs, **Back up now** is off.
+- **Pause** the backup in progress (the nightly one too) and **Resume** it from where it was (`.work/paused.json`:
+  while it is there nobody works on it). At `backup_hour` a paused backup is discarded and the new one starts in its
+  place; one in progress (not paused) goes on instead, and no new one starts next to it.
+- **Stop** the backup in progress, after a confirmation (`.work/stop.json` asks the call at work to stop at its next
+  step): what it did not finish is deleted, what it saved completely stays. While one runs, **Back up now** is off.
+- A backup that did not end (stopped, discarded when paused, given up after a week without moving) stays in the list,
+  marked so (`.work/ended.json`, the last 10 of 30 days): the databases it did not save and its incomplete files are
+  shown greyed out, with why, and cannot be checked or restored.
 - **Check** one backup or all of them: each is decrypted and read to the end (the SQL to its last line, the tar to its
   last file) and its fingerprint compared. The result stays next to the backup until the file changes.
 - **Restore** a database (optionally after a backup of it as it is now, to go back) or the files of a day:
