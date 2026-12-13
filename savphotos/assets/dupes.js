@@ -9,7 +9,7 @@
  */
 import { btn, bytes, confirm, dialog, dropBtn, empty, errText, h, icon, iconBtn, put, select, toast } from './ui.js';
 import { getLang, t } from './i18n.js';
-import { api, fileUrl, previewUrl, thumbFor } from './store.js';
+import { api, openTab, thumbFor } from './store.js';
 import { commands, frame, go, pageMenu, prefs, setPrefs } from './account.js';
 import { takenLabel, typeLabel } from './grid.js';
 import { did } from '../../assets/savoffice/undo.js';
@@ -152,7 +152,7 @@ export async function dupesPage(root) {
       w.soMenu = () => [
         on ? null : ['check', t('keep_this'), () => { keep.set(g.items[0].id, x.id); draw(); }],
         g.items.length > 2 ? ['circle-slash', t('not_a_copy'), () => notCopy(g, x)] : null,
-        ['app-window', t(x.video ? 'open_video_tab' : 'open_photo_tab'), () => window.open(x.fmt === 'raw' ? previewUrl(x.id) : fileUrl(x.id, true), '_blank', 'noopener')],
+        ['app-window', t(x.video ? 'open_video_tab' : 'open_photo_tab'), () => openTab(x.id)],
         '-', ...groupMenu(g)];
       return w;
     };

@@ -1,6 +1,11 @@
 /** The version of SavPhotos (in the footer) and what changed in each one (the page #/changelog). Newest first. */
-export const VERSION = '1.2.19';
+export const VERSION = '1.2.20';
 export const CHANGES = [
+  {
+    v: '1.2.20', date: '2026-12-13', items: [
+      ['Open the photo in a new tab (right click on a photo, in the viewer and in Duplicates) opens SavPhotos in a new tab with that photo in the viewer, as a click on it does, instead of the file alone (which some browsers and the installed app downloaded)', 'Apri la foto in una nuova scheda (tasto destro su una foto, nel visore e in Duplicati) apre SavPhotos in una nuova scheda con quella foto nel visore, come un clic su di essa, invece del file da solo (che alcuni browser e l’app installata scaricavano)'],
+    ],
+  },
   {
     v: '1.2.19', date: '2026-12-13', items: [
       ['Backup panel: once the backup is done, the albums of the folders stay in the list with the photos (each with how many photos went into it, and Open) instead of a second list under the notes', 'Pannello del backup: a backup finito, gli album delle cartelle restano nella lista insieme alle foto (ciascuno con quante foto vi sono finite, e Apri) invece che in una seconda lista sotto le note'],

@@ -6,7 +6,7 @@
 import { bytes, btn, clock, dialog, drop, fail, h, icon, iconBtn, put, toast } from './ui.js';
 import { prefs } from './account.js';
 import { t } from './i18n.js';
-import { api, driveUrl, fileUrl, previewUrl, pubFileUrl, sendThumb, thumbFor } from './store.js';
+import { api, driveUrl, fileUrl, openTab, previewUrl, pubFileUrl, sendThumb, thumbFor } from './store.js';
 import { takenLabel } from './grid.js';
 import { canDecode, decodeJpeg } from '../../assets/savoffice/decode.js';
 import { detailsList } from './details.js';
@@ -123,7 +123,8 @@ export function openViewer({ items, index, more, actions = {}, pub = null, perso
       i > 0 ? ['chevron-left', t('previous'), () => step(-1)] : null,
       i < items.length - 1 || more ? ['chevron-right', t('next'), () => step(1)] : null,
       '-',
-      ['app-window', t(x.video ? 'open_video_tab' : 'open_photo_tab'), () => window.open(full(x), '_blank', 'noopener')],
+      // in SavPhotos, a new tab of it with this photo in the viewer; in an album shared by a link, the file itself
+      ['app-window', t(x.video ? 'open_video_tab' : 'open_photo_tab'), () => (pub ? window.open(full(x), '_blank', 'noopener') : openTab(x.id))],
       !pub ? ['hard-drive', t('show_in_drive'), async () => { const it = await api('photos.item', undefined, { id: x.id }); location.href = driveUrl(it.item.folder ? '#/f/' + it.item.folder : '#/'); }] : null,
       '-',
       !pub && canEdit(x) ? ['sliders-horizontal', t('ed_btn'), () => openEditor(x)] : null,

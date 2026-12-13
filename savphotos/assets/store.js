@@ -118,6 +118,8 @@ export const fileUrl = (id, inline = false) => `${API}?r=file.get&id=${encodeURI
 export const thumbUrl = (x) => `${API}?r=photos.thumb&id=${encodeURIComponent(x.id)}&v=${encodeURIComponent(x.v || '')}`;
 /** The same for a photo of an album shared with a link. */
 export const pubThumbUrl = (tok, x) => `${API}?r=photos.pub.thumb&t=${tok}&id=${encodeURIComponent(x.id)}&v=${encodeURIComponent(x.v || '')}`;
+/** A photo or a video in a new tab: SavPhotos there, with it open in the viewer (#/photo/<id>), as a click on it would. */
+export const openTab = (id) => window.open('#/photo/' + encodeURIComponent(id), '_blank', 'noopener');
 /** A RAW file of a camera, shown by the JPEG it carries inside. */
 export const previewUrl = (id) => `${API}?r=photos.preview&id=${encodeURIComponent(id)}`;
 export const faceUrl = (id) => `${API}?r=photos.face.crop&id=${id}`;

@@ -87,6 +87,7 @@ async function route() {
     else if (a === 'favorites') x = await library(root, 'fav');
     else if (a === 'videos') x = await library(root, 'video');
     else if (a === 'search' && b) x = await library(root, 'search', location.hash.slice('#/search/'.length));
+    else if (a === 'photo' && b) x = await library(root, 'all', null, { open: decodeURIComponent(b) });
     else x = await library(root, 'all');
     if (n === turn) leave = x; else x?.();
   } catch (e) {

@@ -6,7 +6,7 @@
  */
 import { btn, bytes, confirm, dialog, drop, dropBtn, empty, errText, fail, h, icon, iconBtn, mobile, primary, put, segmented, toast } from './ui.js';
 import { getLang, learntText, t } from './i18n.js';
-import { LIVE_WAIT, S, api, driveUrl, fileUrl, liveBatch, previewUrl, thumbFor, whenQuiet } from './store.js';
+import { LIVE_WAIT, S, api, driveUrl, liveBatch, openTab, thumbFor, whenQuiet } from './store.js';
 import { commands, frame, go, pageMenu, prefs, setPrefs, swap } from './account.js';
 import { makeGrid, monthLabel, typeKey, typeLabel } from './grid.js';
 import { allDetails, detailsRows, placeName, selectionRows } from './details.js';
@@ -26,7 +26,7 @@ const countryName = (cc) => { try { return new Intl.DisplayNames([getLang()], { 
 /** The label of its kind at the top of a tile, for the kinds chosen in the settings (all of them unless changed) */
 const badgeOf = (x) => { const b = prefs().badges; return !Array.isArray(b) || b.includes(typeKey(x)) ? typeLabel(x) : null; };
 
-export async function library(root, mode, arg) {
+export async function library(root, mode, arg, { open = '' } = {}) {
   let album = null, person = null, q = mode === 'search' ? decodeURIComponent(arg || '') : '';
   const notFound = () => Object.assign(new Error('not_found'), { code: 'not_found' });
   if (mode === 'album' || mode === 'pick') {
@@ -360,12 +360,11 @@ export async function library(root, mode, arg) {
     const x = grid.items[i];
     if (!x) return null;
     const many = sel.has(x.id) && sel.size > 1, list = many ? chosen() : [x], allFav = list.every((y) => y.star);
-    const raw = x.fmt === 'raw';
     // in the usual order: open, change, move, download, and the trash last
     return [
       many ? { head: t('n_chosen', { n: list.length }) } : null,
       many ? null : ['folder-open', t(x.video ? 'open_video' : 'open_photo'), () => view(i)],
-      many ? null : ['app-window', t(x.video ? 'open_video_tab' : 'open_photo_tab'), () => window.open(raw ? previewUrl(x.id) : fileUrl(x.id, true), '_blank', 'noopener')],
+      many ? null : ['app-window', t(x.video ? 'open_video_tab' : 'open_photo_tab'), () => openTab(x.id)],
       many ? null : ['hard-drive', t('show_in_drive'), async () => { const it = await getItem(x); location.href = driveUrl(it.folder ? '#/f/' + it.folder : '#/'); }],
       many ? null : '-',
       [allFav ? 'star-off' : 'star', allFav ? t('unfav') : t('fav'), () => star(list, !allFav)],
@@ -402,12 +401,13 @@ export async function library(root, mode, arg) {
 
   // ---------------------------------------------------------------- the viewer
   let facesDirty = false;
-  function view(i, startAdd = false) {
+  // list: the photos to go through (one photo not among those loaded, #/photo/<id>); else those of the page, more as needed
+  function view(i, startAdd = false, list = null) {
     openViewer({
-      items: grid.items, index: i, startAdd, person: mode === 'person' && person ? person.id : null,
+      items: list || grid.items, index: i, startAdd, person: mode === 'person' && person ? person.id : null,
       // names changed from the tags: the page is read again once the viewer is closed
       onclose: () => { if (facesDirty) { facesDirty = false; again(); } },
-      more: async () => {
+      more: list ? null : async () => {
         if (!next) return false;
         const r = await api('photos.list', undefined, { ...query(), cursor: next });
         grid.append(r.items); next = r.next;
@@ -549,6 +549,19 @@ export async function library(root, mode, arg) {
 
   drawHead();
   firstPage.then(() => { if (!gone) loadSummary(); });
+  // #/photo/<id> (Open the photo in a new tab): the photos, with that one open in the viewer, as a click on it would. Among
+  // the photos loaded: with the others around it; else on its own. The address becomes the one of the photos first (no event,
+  // the page is already this one): closing the viewer (a step back in the history) then leaves the photos, not this photo
+  if (open) firstPage.then(async () => {
+    if (gone) return;
+    if (/^#\/photo\//.test(location.hash)) history.replaceState(null, '', '#/');
+    const i = grid.items.findIndex((y) => y.id === open);
+    if (i >= 0) return view(i);
+    const it = (await api('photos.item', undefined, { id: open }).catch(() => null))?.item;
+    if (!it || it.trashed || gone) { if (!gone) toast(t('err_load'), 'danger'); return; }
+    const video = /^video\//.test(it.mime || ''), fmt = it.raw ? 'raw' : video ? 'video' : { 'image/jpeg': 'jpeg', 'image/png': 'png', 'image/gif': 'gif', 'image/heic': 'heic', 'image/heif': 'heic', 'image/webp': 'webp' }[it.mime] || 'other';
+    view(0, false, [{ id: it.id, name: it.name, mime: it.mime, size: it.size, t: it.taken, ...(it.w ? { w: it.w, h: it.h } : {}), ...(it.d != null ? { d: it.d } : {}), ...(video ? { video: true } : {}), ...(it.star ? { star: true } : {}), fmt, ext: (it.name.match(/\.([^.]+)$/)?.[1] || '').toUpperCase() }]);
+  });
   return () => { gone = true; stopContacts?.(); clearTimeout(freshTimer); removeEventListener('savphotos-photo', arrived); removeEventListener('savphotos-changed', changed); removeEventListener('savphotos-people', peopleChanged); removeEventListener('keydown', keys); };
 }
 
