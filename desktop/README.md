@@ -161,6 +161,8 @@ macOS does not question them.
   The file is opened (imported); saving goes through the app (Download, SavDrive), not back into the same file.
 - **Tabs** (Settings › On this Mac, `settings.tabs`, on by default): every file given by the system opens in a new tab
   (the page opened at the start takes the first one), and so does a link to the same app opened in a new window.
+  A tab or window says only what is open ("Holidays.savdoc", not "Holidays.savdoc – SavDocuments": the app is implied;
+  `shortTitle`); the start page keeps the name of the app.
   ⌘T / Ctrl+T opens a tab, ⌘W / Ctrl+W closes it, Ctrl+Tab and Ctrl+Shift+Tab move between them. The tab bar of
   SavOffice (`custom`, the default; on macOS in the title bar) can also reorder tabs by dragging, move one to a new
   window (dragging it down, or its menu) and close the others. On macOS `tabsLook` can choose the tabs of the system

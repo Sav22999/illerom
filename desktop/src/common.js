@@ -24,6 +24,13 @@ const W = {
 };
 const t = (k, v = {}) => W[lang()][k].replace(/\{(\w+)\}/g, (m, x) => v[x] ?? m);
 const nameOf = (slug) => catalog.find((a) => a.slug === slug)?.name || slug;
+// the title of a page in a tab or a window of its own app: "Holidays.savdoc – SavDocuments" is "Holidays.savdoc" (the app
+// is the window); the start page ("SavDocuments") keeps the name
+const shortTitle = (title, slug) => {
+  const name = nameOf(slug).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  const m = String(title || '').match(new RegExp(`^(.*\\S)\\s+[–—·|-]\\s+${name}$`));
+  return m ? m[1] : title;
+};
 const isGoogle = (u) => /(^|\.)google\.com$|(^|\.)gstatic\.com$/.test(u.hostname);
 // an address of an API of the suite (../savdrive/api/?r=file.get…: a photo, a PDF, a video): a file, not a page of the app
 // in its path. Opened from an app, it is shown there (a photo of SavPhotos in a tab of SavPhotos), never sent to SavDrive
@@ -152,8 +159,10 @@ function makeWindows({ store, openOther }) {
       }
     });
     wc.on('page-title-updated', (e, title) => {
-      p.title = title;
-      if (p.host && p.host.active === p && !p.win.isDestroyed()) p.win.setTitle(title);
+      p.title = shortTitle(title, p.slug);
+      // a window of its own (the tabs of macOS show its title): the short title, not the one of the page
+      if (!p.host) { e.preventDefault(); if (!p.win.isDestroyed()) p.win.setTitle(p.title || nameOf(p.slug)); }
+      if (p.host && p.host.active === p && !p.win.isDestroyed()) p.win.setTitle(p.title);
       if (p.host) draw(p.host);
     });
     wc.on('did-start-loading', () => { if (p.host) draw(p.host); });
