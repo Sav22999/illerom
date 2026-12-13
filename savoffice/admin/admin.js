@@ -412,8 +412,7 @@ async function load() {
   clearTimeout(poll);
   const going = data.state?.db || data.state?.files;
   if (!going) stopping = false; // a stop asked from here is done
-  const byHand = data.state?.db?.forced || data.state?.files?.forced;
-  let next = going && !busy ? (byHand ? 5000 : 30000) : 0; // a backup moves by itself (one started by hand, quickly): what it did
+  let next = going && !busy ? 10000 : 0; // a backup moves by itself on the server (backup_chain): what it did
   const m = data.maintenance;
   if (m?.on) { // its end (its time, or the end of a restore run elsewhere) shows by itself
     const atEnd = m.until ? Math.max(2000, m.until * 1000 - Date.now() + 1500) : 60000;
@@ -581,7 +580,7 @@ function goingCard(d) {
     h('sav-progress-bar', { value: Math.round((value / Math.max(1, of)) * 100) }),
     h('p.muted', lines.join(' · ')),
     waiting ? h('p.muted', t('going_wait', { at: when(s.next) })) : null,
-    busy || forced ? h('p.muted', t('going_leave')) : null, // one started by hand calls itself on the server (backup_chain)
+    busy || forced ? h('p.muted', t('going_leave')) : null, // one started by hand calls itself on the server (backup_chain), at any hour
     h('div.btns', h('sav-button', { size: 'sm', appearance: 'outline', variant: 'danger', loading: stopping || null, onclick: stopDialog }, t('job_stop'))));
 }
 

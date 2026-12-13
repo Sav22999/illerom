@@ -167,8 +167,9 @@ to schedule. The code is in `backup-lib.php` (the backups) and `backup-restore.p
   - Each tar starts with `.backup/manifest.tsv`, the list of every file of the storage at that moment (name, size,
     time, and whether this tar holds it): it is what a restore uses to know what a day looked like, deleted files
     included. A file deleted while the backup ran is listed in `.backup/gone.tsv` at the end.
-- **When:** from `backup_hour` (03:00, Rome time) to `backup_until` (02:00 the next day, an hour before the next one). Each run works for `backup_seconds` at most
-  (200) and the next run goes on where it stopped; what is not done by `backup_until` waits for the next night (`null`:
+- **When:** from `backup_hour` (03:00, Rome time) to `backup_until` (02:00 the next day, an hour before the next one). Each call works for `backup_seconds` at most
+  (200), then asks for the next call at once (it calls `backup.php` itself, `&chain=N`), which goes on where it
+  stopped; the cron every 30 minutes takes it up again if a call is lost. What is not done by `backup_until` waits for the next night (`null`:
   no end). Until complete a backup is a `.part` file.
 - **Speed:** at most `backup_mbps` MB/s read and written (20; `0`: no limit), with short pauses, so the site stays fast
   while it runs.
@@ -180,7 +181,7 @@ to schedule. The code is in `backup-lib.php` (the backups) and `backup-restore.p
   backup not checked yet (the newest first, as **Check** in the portal does; a big one goes on at the next call,
   `.work/autocheck.json`). Each backup is checked once; the portal shows the result, marked *checked by itself*.
 - **Now:** `…/cron/backup.php?key=YOUR_KEY&force=1` (or `php backup.php --force`) starts one at once, also outside the
-  hours, for example before maintenance work (`&full=1` / `--full`: a full copy of the files); a backup started so calls
+  hours, for example before maintenance work (`&full=1` / `--full`: a full copy of the files); as every backup in progress, it calls
   `backup.php` again by itself (`&chain=N`, with the address of the site of the last call through the web, in
   `.work/site.json`) until it is complete, so it needs no one to call it again; the cron goes on with it if a call
   does not get through. The admin portal does the same with one button, and the page can be closed meanwhile.

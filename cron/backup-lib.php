@@ -114,16 +114,19 @@ function backup_site(string $work): string
 }
 
 /**
- * A backup started by hand goes on without the page that started it: once a call has let go of the lock, while that
- * backup is not complete, it asks cron/backup.php for the next call and does not wait for it (the next call works on
- * by itself, ignore_user_abort). $n: how many calls in a row so far, a bound against a backup that never ends. When
- * the request does not get through, the cron (every 30 minutes) goes on and asks again.
+ * A backup in progress goes on by itself, without waiting for the cron or the page that started it: once a call has
+ * let go of the lock, while that backup is not complete, it asks cron/backup.php for the next call and does not wait
+ * for it (the next call works on by itself, ignore_user_abort). The nightly one only inside its hours (backup_in_window:
+ * outside them it waits for the next night), one started by hand at any hour. $n: how many calls in a row so far, a
+ * bound against a backup that never ends. When the request does not get through, the cron (every 30 minutes) goes on
+ * and asks again.
  */
 function backup_chain(array $cfg, string $work, int $n = 0): void
 {
     if ($n >= 1000 || !function_exists('curl_init')) return;
     $s = load_state($work);
-    if (empty($s['db']['forced']) && empty($s['files']['forced'])) return;
+    if (!$s['db'] && !$s['files']) return;
+    if (empty($s['db']['forced']) && empty($s['files']['forced']) && !backup_in_window($cfg)) return;
     $key = (string)($cfg['cron']['cron_key'] ?? '');
     $site = backup_site($work);
     if (strlen($key) < 32 || $site === '') return;

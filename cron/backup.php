@@ -4,14 +4,15 @@
  * backup-lib.php, which holds how they are made.
  *
  * Every day from backup_hour (03:00, Rome time) a new backup starts: the databases, then the files (a full copy every
- * backup_full_days, otherwise only the files new or changed). It works for at most backup_seconds per call, no faster
- * than backup_mbps, and only until backup_until (02:00, an hour before the next one): what is left goes on the next night. It is one of the jobs of
- * savoffice-checks.php (every 30 minutes): nothing else to schedule. Then, in the same hours, every backup not checked
+ * backup_full_days, otherwise only the files new or changed). It works for at most backup_seconds per call, then asks
+ * for the next call at once (backup_chain), no faster than backup_mbps, and only until backup_until (02:00, an hour
+ * before the next one): what is left goes on the next night. It is one of the jobs of savoffice-checks.php (every 30
+ * minutes, which also takes it up again if a call is lost): nothing else to schedule. Then, in the same hours, every backup not checked
  * yet is checked by itself (once: decrypted and read to its end, as Check in the portal does). The admin portal
  * (/savoffice/admin/) shows them, checks them and restores them.
  *
  *   URL:          https://www.illerom.eu/cron/backup.php?key=SECRET_KEY  (&force=1: start a new backup now, at any hour;
- *                 &full=1: with a full copy of the files; a backup started so calls itself again, &chain=N, until it
+ *                 &full=1: with a full copy of the files; a backup in progress calls itself again, &chain=N, until it
  *                 is complete: see backup_chain)
  *   Command line: php backup.php [--force] [--full]
  *
@@ -47,7 +48,7 @@ if ($problem = backup_problem($cfg)) finish_backup(503, ['error' => $problem]);
 $cli = PHP_SAPI === 'cli';
 $force = $cli ? in_array('--force', $argv ?? [], true) : !empty($_GET['force']);
 $full = $cli ? in_array('--full', $argv ?? [], true) : !empty($_GET['full']);
-$chain = $cli ? 0 : max(0, (int)($_GET['chain'] ?? 0)); // the call in a row of a backup started by hand (backup_chain)
+$chain = $cli ? 0 : max(0, (int)($_GET['chain'] ?? 0)); // the call in a row of a backup in progress (backup_chain)
 
 @set_time_limit(0);
 ignore_user_abort(true);
@@ -73,7 +74,7 @@ try {
 if (isset($r['skipped'])) finish_backup(200, $r);
 if (($r['phase'] ?? '') === 'db' || ($r['phase'] ?? '') === 'files') {
     flock($lock, LOCK_UN); // the next call can take it at once
-    backup_chain($cfg, $work, $chain); // one started by hand goes on at once, not at the next run of the cron
+    backup_chain($cfg, $work, $chain); // it goes on at once, not at the next run of the cron
     finish_backup(200, $r);
 }
 

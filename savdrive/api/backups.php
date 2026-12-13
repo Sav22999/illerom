@@ -99,6 +99,7 @@ function body_json(): array
 
 switch ($r) {
     case 'status':
+        backup_site($work); // the address of the site, for the calls a backup makes to itself (the cron may have none)
         $s = load_state($work);
         $have = list_backups($cfg['dir']);
         $v = verified($cfg, $work);
