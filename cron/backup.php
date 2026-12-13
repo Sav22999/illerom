@@ -11,7 +11,8 @@
  * (/savoffice/admin/) shows them, checks them and restores them.
  *
  *   URL:          https://www.illerom.eu/cron/backup.php?key=SECRET_KEY  (&force=1: start a new backup now, at any hour;
- *                 &full=1: with a full copy of the files)
+ *                 &full=1: with a full copy of the files; a backup started so calls itself again, &chain=N, until it
+ *                 is complete: see backup_chain)
  *   Command line: php backup.php [--force] [--full]
  *
  * cron/credentials.php: backup_password (required, at least 16 characters: without it nothing is backed up; lose it and
@@ -46,6 +47,7 @@ if ($problem = backup_problem($cfg)) finish_backup(503, ['error' => $problem]);
 $cli = PHP_SAPI === 'cli';
 $force = $cli ? in_array('--force', $argv ?? [], true) : !empty($_GET['force']);
 $full = $cli ? in_array('--full', $argv ?? [], true) : !empty($_GET['full']);
+$chain = $cli ? 0 : max(0, (int)($_GET['chain'] ?? 0)); // the call in a row of a backup started by hand (backup_chain)
 
 @set_time_limit(0);
 ignore_user_abort(true);
@@ -68,7 +70,12 @@ try {
     error_log('Backup failed: ' . $e->getMessage());
     finish_backup(500, ['ok' => false, 'error' => $e->getMessage()]);
 }
-if (isset($r['skipped']) || ($r['phase'] ?? '') === 'db' || ($r['phase'] ?? '') === 'files') finish_backup(200, $r);
+if (isset($r['skipped'])) finish_backup(200, $r);
+if (($r['phase'] ?? '') === 'db' || ($r['phase'] ?? '') === 'files') {
+    flock($lock, LOCK_UN); // the next call can take it at once
+    backup_chain($cfg, $work, $chain); // one started by hand goes on at once, not at the next run of the cron
+    finish_backup(200, $r);
+}
 
 $s = load_state($work);
 $have = list_backups($cfg['dir']);

@@ -180,8 +180,10 @@ to schedule. The code is in `backup-lib.php` (the backups) and `backup-restore.p
   backup not checked yet (the newest first, as **Check** in the portal does; a big one goes on at the next call,
   `.work/autocheck.json`). Each backup is checked once; the portal shows the result, marked *checked by itself*.
 - **Now:** `…/cron/backup.php?key=YOUR_KEY&force=1` (or `php backup.php --force`) starts one at once, also outside the
-  hours, for example before maintenance work (`&full=1` / `--full`: a full copy of the files); call it again until
-  it says nothing is in progress. The admin portal does the same with one button.
+  hours, for example before maintenance work (`&full=1` / `--full`: a full copy of the files); a backup started so calls
+  `backup.php` again by itself (`&chain=N`, with the address of the site of the last call through the web, in
+  `.work/site.json`) until it is complete, so it needs no one to call it again; the cron goes on with it if a call
+  does not get through. The admin portal does the same with one button, and the page can be closed meanwhile.
 
 In `cron/credentials.php` (see `credentials-sample.php`):
 
@@ -206,7 +208,10 @@ both). Never let a test write `/.maintenance` or `/.user.ini` into a folder that
 `/savoffice/admin/` (only for the `master_emails` of SavDrive, signed in to SavOffice; it asks
 `savdrive/api/backups.php`) shows the backups and what the nightly job is doing, and:
 
-- **Back up now**, optionally with a full copy of the files; what it made is checked right after, on the same page.
+- **Back up now**, optionally with a full copy of the files; what it made is checked right after, on the same page. The
+  page may be closed meanwhile: the backup goes on on the server by itself (then it is checked at night).
+- **Stop** the backup in progress (the nightly one too), after a confirmation: what it saved so far is deleted
+  (`.work/stop.json` asks the call at work to stop at its next step). While one runs, **Back up now** is off.
 - **Check** one backup or all of them: each is decrypted and read to the end (the SQL to its last line, the tar to its
   last file) and its fingerprint compared. The result stays next to the backup until the file changes.
 - **Restore** a database (optionally after a backup of it as it is now, to go back) or the files of a day:

@@ -98,6 +98,7 @@ const S = {
   going_files: ['Files ({kind}): {n} of {of} · {b} of {ob}', 'File ({kind}): {n} di {of} · {b} di {ob}'],
   going_list: ['Listing the files…', 'Elenco dei file…'],
   going_wait: ['Paused outside the hours of the backups: it goes on {at}.', 'In pausa fuori dall’orario dei backup: riprende {at}.'],
+  going_leave: ['You can close the page: the backup goes on by itself.', 'Puoi chiudere la pagina: il backup continua da solo.'],
   going_left: ['about {t} left', 'circa {t} alla fine'],
   // actions
   backup_now: ['Back up now', 'Fai un backup adesso'],
@@ -108,6 +109,12 @@ const S = {
   bk_auto: ['Without the tick a full copy is made by itself every {n} days.', 'Senza spunta, una copia completa si fa da sola ogni {n} giorni.'],
   backup_started: ['The backup started.', 'Il backup è partito.'],
   backup_done: ['The backup is complete.', 'Il backup è completo.'],
+  backup_going: ['A backup is already in progress.', 'C’è già un backup in corso.'],
+  bs_t: ['Stop the backup in progress?', 'Interrompere il backup in corso?'],
+  bs_p: ['What it has saved so far is deleted. The backups already complete stay as they are; a new one starts at the usual hour, or with Back up now.', 'Quello che ha salvato finora viene eliminato. I backup già completi restano come sono; uno nuovo parte all’orario solito, oppure con Fai un backup adesso.'],
+  bs_go: ['Stop the backup', 'Interrompi il backup'],
+  bs_done: ['The backup was stopped.', 'Il backup è stato interrotto.'],
+  bs_later: ['The backup stops within a few minutes.', 'Il backup si ferma entro pochi minuti.'],
   backup_busy: ['A backup is already in progress.', 'C’è già un backup in corso.'],
   verify_all: ['Check them all', 'Verificali tutti'],
   verify: ['Check', 'Verifica'],
@@ -211,6 +218,7 @@ const S = {
   h_files: ['Files backed up ({kind}): {n} files, {b}, in {t}', 'Backup dei file ({kind}): {n} file, {b}, in {t}'],
   h_error: ['Backup stopped: {e}', 'Backup fermato: {e}'],
   h_abandoned: ['A backup that no longer moved was given up', 'Un backup fermo da giorni è stato abbandonato'],
+  h_bk_stopped: ['Backup stopped', 'Backup interrotto'],
   h_verified: ['{n} backups checked, {bad} damaged', '{n} backup verificati, {bad} danneggiati'],
   h_verified_1: ['1 backup checked: {ok}', '1 backup verificato: {ok}'],
   h_ok: ['fine', 'a posto'],
@@ -352,6 +360,7 @@ async function api(r, body) {
 
 let data = null;
 let busy = false; // a backup now, from this page
+let stopping = false; // its stop was asked from this page: the steps of this page end
 let looping = false; // the steps of a job, from this page
 let pace = null;
 let dismissed = sessionStorage.getItem('so-backup-dismissed') || '';
@@ -402,7 +411,9 @@ async function load() {
   }
   clearTimeout(poll);
   const going = data.state?.db || data.state?.files;
-  let next = going && !busy ? 30000 : 0; // the nightly backup moves by itself: what it did
+  if (!going) stopping = false; // a stop asked from here is done
+  const byHand = data.state?.db?.forced || data.state?.files?.forced;
+  let next = going && !busy ? (byHand ? 5000 : 30000) : 0; // a backup moves by itself (one started by hand, quickly): what it did
   const m = data.maintenance;
   if (m?.on) { // its end (its time, or the end of a restore run elsewhere) shows by itself
     const atEnd = m.until ? Math.max(2000, m.until * 1000 - Date.now() + 1500) : 60000;
@@ -569,7 +580,9 @@ function goingCard(d) {
     h('h2', t('going_t')),
     h('sav-progress-bar', { value: Math.round((value / Math.max(1, of)) * 100) }),
     h('p.muted', lines.join(' · ')),
-    waiting ? h('p.muted', t('going_wait', { at: when(s.next) })) : null);
+    waiting ? h('p.muted', t('going_wait', { at: when(s.next) })) : null,
+    busy || forced ? h('p.muted', t('going_leave')) : null, // one started by hand calls itself on the server (backup_chain)
+    h('div.btns', h('sav-button', { size: 'sm', appearance: 'outline', variant: 'danger', loading: stopping || null, onclick: stopDialog }, t('job_stop'))));
 }
 
 // ---------------------------------------------------------------- actions
@@ -589,8 +602,9 @@ function actions(d) {
     if (b.files) all.push(b.files.file);
   }
   const jobOn = d.job && !d.job.over;
+  const going = !!(d.state.db || d.state.files); // one at a time: while one runs (the nightly one too) only its Stop
   return h('div.actwrap', h('div.actions',
-    h('sav-button', { variant: 'primary', icon: 'database-backup', loading: busy || null, disabled: busy || jobOn || null, onclick: () => backupNow(full.checked) }, t('backup_now')),
+    h('sav-button', { variant: 'primary', icon: 'database-backup', loading: busy || null, disabled: busy || jobOn || going || null, title: going && !busy ? t('backup_going') : null, onclick: () => backupNow(full.checked) }, t('backup_now')),
     d.config.files ? full : null,
     h('span.grow'),
     all.length ? h('sav-button', { appearance: 'outline', icon: 'file-search', title: t('verify_all_tip'), disabled: jobOn || busy || null, onclick: () => startVerify(all) }, t('verify_all')) : null,
@@ -600,6 +614,7 @@ function actions(d) {
 async function backupNow(full) {
   if (busy) return;
   busy = true;
+  stopping = false;
   backupPace = null;
   draw();
   let first = true;
@@ -608,7 +623,14 @@ async function backupNow(full) {
   try {
     while (true) {
       const r = await api('backup.step', { force: first, full: first && full });
-      if (r.busy) { await sleep(3000); continue; }
+      if (stopping || r.run?.stopped) break; // stopped (stopDialog says so)
+      if (r.busy) { // the server is making a step by itself (backup_chain): what it did, then again
+        await sleep(3000);
+        data = await api('status');
+        draw();
+        if (!first && !(data.state?.db || data.state?.files)) { toast(t('backup_done'), 'success'); made = true; break; }
+        continue;
+      }
       if (r.run?.skipped) { toast(t('job_busy'), 'warning'); break; }
       if (first) toast(t('backup_started'));
       first = false;
@@ -617,7 +639,7 @@ async function backupNow(full) {
       if (!r.going) { toast(t('backup_done'), 'success'); made = true; break; }
     }
   } catch (e) {
-    toast(t('error', { e: e.message }), 'danger');
+    toast(e.code === 'going' ? t('backup_going') : t('error', { e: e.message }), 'danger');
   } finally {
     busy = false;
     await refresh();
@@ -632,6 +654,32 @@ async function backupNow(full) {
     }
     if (files.length) { toast(t('verify_new')); startVerify(files); }
   }
+}
+
+/** Stop the backup in progress, after asking: what it saved so far goes. */
+function stopDialog() {
+  const go = h('sav-button', { slot: 'footer', variant: 'danger' }, t('bs_go'));
+  const dlg = h('sav-dialog', { label: t('bs_t') },
+    h('div.rd', h('sav-alert', { variant: 'warning', open: true }, t('bs_p'))),
+    h('sav-button', { slot: 'footer', appearance: 'outline', 'data-sav-close': true }, t('cancel')), go);
+  dlg.addEventListener('sav-hide', () => dlg.remove());
+  go.addEventListener('click', async () => {
+    go.loading = true;
+    stopping = true;
+    draw();
+    try {
+      const r = await api('backup.stop', {});
+      toast(t(r.stopped === false ? 'bs_later' : 'bs_done'), r.stopped === false ? 'neutral' : 'success');
+      dlg.open = false;
+    } catch (e) {
+      stopping = false;
+      go.loading = false;
+      toast(t('error', { e: e.message }), 'danger');
+    }
+    await refresh();
+  });
+  document.body.append(dlg);
+  requestAnimationFrame(() => { dlg.open = true; });
 }
 
 const shortTime = (sec) => new Intl.DateTimeFormat(IT ? 'it' : 'en', { ...TZ, hour: '2-digit', minute: '2-digit' }).format(new Date(sec * 1000));
@@ -1041,7 +1089,7 @@ function settingsCard(d) {
 }
 
 function historyLine(e) {
-  const k = { db: 'h_db', files: 'h_files', error: 'h_error', abandoned: 'h_abandoned', verified: 'h_verified', restore_started: 'h_restore_started', maintenance_on: 'h_maint_on', maintenance_off: 'h_maint_off' }[e.what];
+  const k = { db: 'h_db', files: 'h_files', error: 'h_error', abandoned: 'h_abandoned', stopped: 'h_bk_stopped', verified: 'h_verified', restore_started: 'h_restore_started', maintenance_on: 'h_maint_on', maintenance_off: 'h_maint_off' }[e.what];
   const v = { n: num(e.made?.length ?? e.files), t: duration(e.seconds || 0), kind: t(e.kind === 'inc' ? 'inc' : 'full'), b: size(e.bytes), e: say(e.error), bad: num(e.bad), db: e.db, d: e.stamp ? shortDate(stampTime(e.stamp)) : '' };
   if (e.what === 'files') v.n = num(e.files);
   let text;

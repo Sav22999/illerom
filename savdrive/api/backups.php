@@ -5,7 +5,9 @@
  * backup-restore.php.  backups.php?r=<action>
  *
  *   GET  status         settings, the backup in progress, every backup there is (with its check), the history, the job
- *   POST backup.step    {force, full}: a step of a backup made now (force on the first call only)
+ *   POST backup.step    {force, full}: a step of a backup made now (force on the first call only; refused while
+ *                       another one is in progress)
+ *   POST backup.stop    stops the backup in progress (its unfinished files are deleted)
  *   POST verify.start   {files: [...]}: checks these backups (a job)
  *   POST restore.start  {stamp, what: db, db, safety} | {stamp, what: files, mode: repair|all}: a job (the site is in
  *                       maintenance until it ends)
@@ -139,9 +141,23 @@ switch ($r) {
         step_time(20);
         $lock = backup_lock($work, 5);
         if (!$lock) send_json(['ok' => true, 'busy' => true]);
+        $s = load_state($work);
+        if (!empty($b['force']) && ($s['db'] || $s['files'])) send_json(['ok' => false, 'error' => 'going']); // one at a time: not a second next to it
         $res = backup_run($cfg, $work, !empty($b['force']), !empty($b['full']));
         $s = load_state($work);
-        send_json(['ok' => !empty($res['ok']), 'run' => $res, 'going' => (bool)($s['db'] || $s['files'])]);
+        $going = (bool)($s['db'] || $s['files']);
+        if ($going) {
+            flock($lock, LOCK_UN);
+            backup_chain($cfg, $work); // it goes on on the server too, also once this page is closed
+        }
+        send_json(['ok' => !empty($res['ok']), 'run' => $res, 'going' => $going]);
+
+    case 'backup.stop':
+        step_time(40);
+        save_json(backup_stop_file($work), ['by' => $me, 'at' => time()]); // the call at work, if any, stops at its next step
+        $lock = backup_lock($work, 30);
+        if (!$lock) send_json(['ok' => true, 'stopped' => false]); // it is stopped by the next call
+        send_json(['ok' => true, 'stopped' => backup_stop($cfg, $work, $me)]);
 
     case 'verify.start':
         $b = body_json();

@@ -92,6 +92,47 @@ function backup_lock(string $work, int $wait = 0)
     return null;
 }
 
+/**
+ * The address of the site (https://host), for the calls a backup makes to itself: the one of this request when it came
+ * through the web (kept in .work/site.json), else the last one kept (the cron may run from the command line). '' if none.
+ */
+function backup_site(string $work): string
+{
+    $host = PHP_SAPI === 'cli' ? '' : strtolower((string)($_SERVER['HTTP_HOST'] ?? ''));
+    if ($host !== '' && preg_match('/^[a-z0-9.-]+(:\d+)?$/', $host)) {
+        $https = (!empty($_SERVER['HTTPS']) && strtolower((string)$_SERVER['HTTPS']) !== 'off') || strtolower((string)($_SERVER['HTTP_X_FORWARDED_PROTO'] ?? '')) === 'https';
+        $site = ($https ? 'https://' : 'http://') . $host;
+        if ((load_json("$work/site.json", [])['url'] ?? '') !== $site) {
+            try {
+                save_json("$work/site.json", ['url' => $site]);
+            } catch (Throwable $e) {
+            }
+        }
+        return $site;
+    }
+    return (string)(load_json("$work/site.json", [])['url'] ?? '');
+}
+
+/**
+ * A backup started by hand goes on without the page that started it: once a call has let go of the lock, while that
+ * backup is not complete, it asks cron/backup.php for the next call and does not wait for it (the next call works on
+ * by itself, ignore_user_abort). $n: how many calls in a row so far, a bound against a backup that never ends. When
+ * the request does not get through, the cron (every 30 minutes) goes on and asks again.
+ */
+function backup_chain(array $cfg, string $work, int $n = 0): void
+{
+    if ($n >= 1000 || !function_exists('curl_init')) return;
+    $s = load_state($work);
+    if (empty($s['db']['forced']) && empty($s['files']['forced'])) return;
+    $key = (string)($cfg['cron']['cron_key'] ?? '');
+    $site = backup_site($work);
+    if (strlen($key) < 32 || $site === '') return;
+    $ch = curl_init($site . '/cron/backup.php?key=' . rawurlencode($key) . '&chain=' . ($n + 1));
+    curl_setopt_array($ch, [CURLOPT_RETURNTRANSFER => true, CURLOPT_CONNECTTIMEOUT_MS => 2000, CURLOPT_TIMEOUT_MS => 2500,
+        CURLOPT_NOSIGNAL => true, CURLOPT_USERAGENT => 'SavOffice backup']);
+    @curl_exec($ch); // the answer comes when that call ends: only sent, never awaited
+}
+
 /** The time this call may still work (set by whoever starts it). */
 function backup_deadline(float $seconds): void
 {
@@ -99,9 +140,43 @@ function backup_deadline(float $seconds): void
     $GLOBALS['BACKUP_PACE'] = null;
 }
 
+/** Out of time, or asked to stop (backup_stop_file, looked at once a second): the call ends at its next step. */
 function out_of_time(): bool
 {
-    return microtime(true) > (float)($GLOBALS['BACKUP_DEADLINE'] ?? INF);
+    static $seen = 0.0, $asked = false;
+    if (microtime(true) > (float)($GLOBALS['BACKUP_DEADLINE'] ?? INF)) return true;
+    $f = $GLOBALS['BACKUP_STOP_FILE'] ?? null;
+    if ($f !== null && !$asked && microtime(true) - $seen > 1) {
+        $seen = microtime(true);
+        clearstatcache(true, $f);
+        $asked = is_file($f);
+    }
+    return $asked;
+}
+
+/** Where "stop the backup in progress" is asked (backup.stop in the portal): the call at work sees it and stops. */
+function backup_stop_file(string $work): string
+{
+    return "$work/stop.json";
+}
+
+/**
+ * Stops the backup in progress: its unfinished files deleted, its state emptied (the next one starts at its hour), a
+ * line in the history. The caller has the lock. False when nothing was in progress.
+ */
+function backup_stop(array $cfg, string $work, string $by = ''): bool
+{
+    $asked = load_json(backup_stop_file($work), []);
+    @unlink(backup_stop_file($work));
+    $s = load_state($work);
+    if (!$s['db'] && !$s['files']) return false;
+    $stamps = [];
+    foreach (['db', 'files'] as $k) if ($s[$k]) $stamps[$k] = (string)($s[$k]['stamp'] ?? '?');
+    foreach (glob($cfg['dir'] . '/*.part') ?: [] as $f) foreach ($stamps as $st) if (strpos(basename($f), $st) !== false) @unlink($f);
+    $s['db'] = $s['files'] = null;
+    save_state($work, $s);
+    backup_log($work, 'stopped', ['kinds' => array_keys($stamps), 'stamp' => $stamps['files'] ?? $stamps['db'], 'by' => $by !== '' ? $by : (string)($asked['by'] ?? '')]);
+    return true;
 }
 
 /**
@@ -980,6 +1055,11 @@ function backup_run(array $cfg, string $work, bool $force = false, bool $full = 
     };
     $job = load_json("$work/job.json", []);
     if ($job && empty($job['over']) && time() - (int)($job['seen'] ?? 0) < 3600) return ['ok' => true, 'skipped' => 'a check or a restore is in progress'];
+    $GLOBALS['BACKUP_STOP_FILE'] = backup_stop_file($work);
+    if (is_file(backup_stop_file($work))) { // asked while another call had the lock: stopped now
+        backup_stop($cfg, $work);
+        return ['ok' => true, 'stopped' => true];
+    }
 
     $now = time();
     $due = backup_due($cfg, $now);
