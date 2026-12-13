@@ -49,8 +49,9 @@ for (const app of catalog) {
     const lines = [
       d.lead,
       '',
-      ...d.feat.map(([t, x]) => `• ${t}: ${(/^[A-Z][a-z]/.test(x) && !/^(SavOffice|Sav[A-Z]|PDF|Word|Excel|Google|Android|iPhone)/.test(x) ? x[0].toLowerCase() + x.slice(1) : x).replace(/\.$/, '')}`),
-      ...(det.files?.length ? [`• ${w.files}: ${det.files.join(', ')}`] : []),
+      // A feature without a title is written as its text alone; after a title the text starts in lower case, names excepted.
+      ...d.feat.map(([t, x]) => !t ? `• ${x.replace(/\.$/, '')}` : `• ${t}: ${((lang === 'it' ? /^([A-Z][a-z]|[AI] )/ : /^[A-Z][a-z]/).test(x) && !/^(SavOffice|Sav[A-Z]|PDF|Word|Excel|Google|Gmail|Android|iPhone)/.test(x) ? x[0].toLowerCase() + x.slice(1) : x).replace(/\.$/, '')}`),
+      ...(det.files?.length ? [`• ${w.files}: ${det.files.map(f => ({ 'Ogni file': ['any file', 'ogni file'], 'Allegati': ['attachments', 'allegati'] })[f]?.[lang === 'en' ? 0 : 1] ?? f).join(', ')}`] : []),
       ...(!/^(no|nessun)/i.test(d.offline || '') ? [`• ${w.offline}`] : []),
       `• ${w.suite(catalog.length)}`,
       `• ${w.devices}`,
