@@ -25,6 +25,8 @@
 
 declare(strict_types=1);
 
+require_once dirname(__DIR__, 2) . '/identity/share-plans.php'; // the sharing on a schedule (share_plans_install)
+
 function cal_schema_statements(string $p): array
 {
     $e = 'ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci';
@@ -149,5 +151,7 @@ function install_cal_schema(PDO $pdo, string $prefix): void
     // version 3 (guests and shared calendars)
     $has = $pdo->query("SHOW COLUMNS FROM `{$prefix}cal_events` LIKE 'sequence'")->fetch();
     if (!$has) $pdo->exec("ALTER TABLE `{$prefix}cal_events` ADD COLUMN `sequence` INT UNSIGNED NOT NULL DEFAULT 0 AFTER `alarms`");
+    // version 4 (sharing on a schedule): who waits for their start, and the end of a share (../../identity/share-plans.php)
+    share_plans_install($pdo, $prefix . 'cal_share_plans', $prefix . 'cal_shares', 'role');
     $pdo->prepare("INSERT INTO `{$prefix}meta` (k, v) VALUES ('cal_schema_version', ?) ON DUPLICATE KEY UPDATE v = VALUES(v)")->execute([(string)CAL_SCHEMA_VERSION]);
 }

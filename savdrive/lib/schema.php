@@ -43,6 +43,8 @@
 
 declare(strict_types=1);
 
+require_once dirname(__DIR__, 2) . '/identity/share-plans.php'; // the access on a schedule (share_plans_install)
+
 function schema_statements(string $p): array
 {
     $e = 'ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci';
@@ -277,5 +279,7 @@ function install_schema(PDO $pdo, string $prefix): void
     // a folder link that also lets people add files and folders (Add only, without an account); who added it, as they said
     if (!$pdo->query("SHOW COLUMNS FROM `{$prefix}nodes` LIKE 'link_add'")->fetch()) $pdo->exec("ALTER TABLE `{$prefix}nodes` ADD COLUMN `link_add` TINYINT(1) NOT NULL DEFAULT 0 AFTER `share_token`");
     if (!$pdo->query("SHOW COLUMNS FROM `{$prefix}nodes` LIKE 'link_by'")->fetch()) $pdo->exec("ALTER TABLE `{$prefix}nodes` ADD COLUMN `link_by` VARCHAR(80) NULL AFTER `created_by`");
+    // people on a schedule: who waits for the start of their level, and the end of a level (../../identity/share-plans.php)
+    share_plans_install($pdo, $prefix . 'share_plans', $prefix . 'shares', 'role');
     $pdo->prepare("INSERT INTO `{$prefix}meta` (k, v) VALUES ('schema_version', ?) ON DUPLICATE KEY UPDATE v = VALUES(v)")->execute([(string)SCHEMA_VERSION]);
 }

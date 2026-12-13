@@ -26,6 +26,8 @@ If the address has no account, **No SavOffice account with this email** shows. O
 
 Once it is shared, the button becomes **Manage sharing**.
 
+**Send them an email** tells them, with a button that opens the board. **Schedule the access** gives the access only from a day and time and/or until a day and time, on the half hour; the email, if chosen, leaves when the access starts. See [The email and the access on a schedule](help:savoffice/share-basics).
+
 ## Work together
 
 - The faces of whoever is **on the board now** show in the title bar.

@@ -81,6 +81,9 @@ const MAIL_TEXT = [
         'mine_keep' => 'Keep this email: the button opens your answer, so you can change or withdraw it.', 'mine_button' => 'Open my answer',
         'final_subject' => '“{title}”: the date is set', 'final_title' => 'The date is set', 'final_body' => '{by} chose the date of “{title}”:',
         'final_button' => 'Open the schedule',
+        'share_subject' => '{by} shared the board “{title}” with you', 'share_title' => 'A board for you',
+        'share_body' => '{by} shared the board “{title}” with you. You can: {role}.', 'share_button' => 'Open the board',
+        'role_viewer' => 'look at it', 'role_editor' => 'write and draw on it',
     ],
     'it' => [
         'footer' => 'Email automatica inviata da SavWhiteboard. Non rispondere a questo messaggio.',
@@ -100,6 +103,9 @@ const MAIL_TEXT = [
         'mine_keep' => 'Conserva questa email: il pulsante apre la tua risposta, così puoi cambiarla o ritirarla.', 'mine_button' => 'Apri la mia risposta',
         'final_subject' => '«{title}»: la data è decisa', 'final_title' => 'La data è decisa', 'final_body' => '{by} ha scelto la data di «{title}»:',
         'final_button' => 'Apri la pianificazione',
+        'share_subject' => '{by} ha condiviso con te la lavagna «{title}»', 'share_title' => 'Una lavagna per te',
+        'share_body' => '{by} ha condiviso con te la lavagna «{title}». Puoi: {role}.', 'share_button' => 'Apri la lavagna',
+        'role_viewer' => 'guardarla', 'role_editor' => 'scriverci e disegnarci',
     ],
 ];
 

@@ -12,13 +12,24 @@ Quasi tutte le app di SavOffice si condividono allo stesso modo. Ogni app ha poi
 
 1. Apri il documento, il calendario o la cartella e premi [[share]].
 2. Scrivi l’email della persona e scegli il suo livello (per esempio solo lettura, commento o modifica).
-3. Conferma: la persona riceve un’email, se l’app lo prevede.
+3. Conferma: la persona riceve un’email, se la lasci scelta (vedi sotto).
 
 Chi riceve la condivisione non ha bisogno di avere già un account: quando lo crea con quell’email, trova tutto in **Condivisi con me**.
 
 ![Condividere con le persone](img:savoffice/share "La finestra di condivisione di un’app, con le persone e il loro livello")
 
 Il livello si cambia o si toglie nella stessa finestra. Solo il proprietario gestisce le persone e i link.
+
+## L’email e l’accesso programmato
+
+Sotto l’email e il livello ci sono due caselle, uguali in tutte le app che condividono con le persone (SavDocuments, SavSpreadsheets, SavPresentations, SavBooks, SavDrive, SavCalendar, SavWhiteboard):
+
+- **Invia un’email alla persona**: lasciala scelta per avvisarla, toglila per condividere in silenzio.
+- **Programma l’accesso**: compaiono **Dal** e **Fino al**, ognuno con un giorno e un’ora a scaglioni di mezz’ora. Lascia vuoto **Dal** (*Subito*) per dare l’accesso ora, vuoto **Fino al** (*Senza fine*) perché non scada.
+
+Con un inizio futuro la persona compare con **Programmato**: fino a quel momento non le è condiviso affatto, non lo vede nemmeno in **Condivisi con me**. All’inizio riceve l’accesso e, se l’hai scelta, l’email (*Invia un’email alla persona quando inizia l’accesso*). Alla fine perde l’accesso, come se l’avessi tolta tu; l’email dice fino a quando dura.
+
+Sotto il nome di ogni persona, **Accesso senza scadenza**, **Accesso fino al…** o **Accesso dal… al…**: premilo per cambiare gli orari. Per chi aspetta l’inizio puoi spostare anche **Dal** (vuoto: l’accesso parte subito); per chi è già dentro solo **Fino al**. Chi ha già accesso non si può programmare di nuovo: cambia la fine del suo accesso, oppure toglilo prima.
 
 ## Con un link
 

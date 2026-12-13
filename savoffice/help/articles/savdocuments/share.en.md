@@ -14,7 +14,7 @@ Only the owner shares a document. Press [[share]] at the top right of the editor
 
 1. Under **People**, write the **Email address**.
 2. Choose the permission: **Read only**, **Comment** or **Write**.
-3. Leave **Send them an email** on to tell them.
+3. Leave **Send them an email** ticked to tell them.
 4. Press **Invite**.
 
 The person finds the document in **Shared with me**. Someone who has no account yet is listed with **No account yet**: the document is there when they create one with that address. **What each permission allows** explains the permissions.
@@ -28,6 +28,10 @@ The person finds the document in **Shared with me**. Someone who has no account 
 
 - Change the permission of a person from the list next to their name.
 - [[remove]] takes them away (it asks first, and you can take it back from **Recent actions**).
+
+### Access on a schedule
+
+**Schedule the access** gives the access only from a day and time and/or until a day and time, on the half hour; the email, if chosen, leaves when the access starts. See [The email and the access on a schedule](help:savoffice/share-basics).
 
 ### Writing for a time
 

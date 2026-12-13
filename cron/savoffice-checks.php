@@ -12,7 +12,8 @@
  *                 under the built-in server of PHP (php -S, one request at a time: it could not answer itself) each
  *                 script runs with the PHP binary instead
  *
- * A new app with something to check every 30 minutes: one more line in JOBS.
+ * A new app with something to check every 30 minutes: one more line in JOBS. A line can carry its own query
+ * (script.php?app=x): by URL it is added to the address, from the command line it becomes --app=x.
  */
 
 declare(strict_types=1);
@@ -21,6 +22,14 @@ const JOBS = [
     'savnewsletters-schedule.php',  // SavNewsletters: newsletters whose slot has come, the sending queue
     'savnewsletters-reminders.php', // SavNewsletters: proposals waiting for approval near their slot
     'savtasks-reminders.php',       // SavTasks: the reminders of the tasks by email
+    // sharing on a schedule: who gets access now (with its email) and whose access ends, app by app
+    'savoffice-shares.php?app=savdocuments',
+    'savoffice-shares.php?app=savbooks',
+    'savoffice-shares.php?app=savspreadsheets',
+    'savoffice-shares.php?app=savpresentations',
+    'savoffice-shares.php?app=savdrive',
+    'savoffice-shares.php?app=savcalendar',
+    'savoffice-shares.php?app=savwhiteboard',
     'backup.php',                   // the backups: once a day (backup_hour), a little at each call until complete
 ];
 const JOB_TIMEOUT = 300;            // seconds for each script (the sending of newsletters takes up to about 4 minutes)
@@ -51,9 +60,10 @@ $lock = fopen(sys_get_temp_dir() . '/savoffice-checks.lock', 'c');
 if (!$lock || !flock($lock, LOCK_EX | LOCK_NB)) finish_savoffice_checks(200, ['ok' => true, 'skipped' => 'still running', 'utc' => gmdate('Y-m-d H:i')]);
 
 /** A script from the command line, with the same PHP: [exit code, output]. */
-function run_cli(string $file): array
+function run_cli(string $file, string $query = ''): array
 {
-    $p = proc_open([PHP_BINARY, $file], [1 => ['pipe', 'w'], 2 => ['pipe', 'w']], $pipes, __DIR__);
+    parse_str($query, $args);
+    $p = proc_open(array_merge([PHP_BINARY, $file], array_map(fn($k, $v) => '--' . $k . '=' . $v, array_keys($args), array_values($args))), [1 => ['pipe', 'w'], 2 => ['pipe', 'w']], $pipes, __DIR__);
     if (!is_resource($p)) return [-1, 'cannot start'];
     stream_set_blocking($pipes[1], false);
     stream_set_blocking($pipes[2], false);
@@ -79,11 +89,11 @@ function run_cli(string $file): array
 }
 
 /** A script by its URL on this site, with the key: [HTTP status (0 = no answer), body]. */
-function run_url(string $name, string $key): array
+function run_url(string $name, string $key, string $query = ''): array
 {
     $https = (!empty($_SERVER['HTTPS']) && strtolower((string)$_SERVER['HTTPS']) !== 'off') || strtolower((string)($_SERVER['HTTP_X_FORWARDED_PROTO'] ?? '')) === 'https';
     $host = preg_replace('/[^a-z0-9.:-]/i', '', (string)($_SERVER['HTTP_HOST'] ?? 'localhost'));
-    $url = ($https ? 'https://' : 'http://') . $host . rtrim(dirname((string)$_SERVER['SCRIPT_NAME']), '/') . '/' . $name . '?key=' . rawurlencode($key);
+    $url = ($https ? 'https://' : 'http://') . $host . rtrim(dirname((string)$_SERVER['SCRIPT_NAME']), '/') . '/' . $name . '?key=' . rawurlencode($key) . ($query !== '' ? '&' . $query : '');
     if (function_exists('curl_init')) {
         $ch = curl_init($url);
         curl_setopt_array($ch, [CURLOPT_RETURNTRANSFER => true, CURLOPT_TIMEOUT => JOB_TIMEOUT, CURLOPT_CONNECTTIMEOUT => 10, CURLOPT_USERAGENT => 'SavOffice checks']);
@@ -102,16 +112,18 @@ function run_url(string $name, string $key): array
 $viaCli = PHP_SAPI === 'cli' || PHP_SAPI === 'cli-server';
 $jobs = [];
 $ok = true;
-foreach (JOBS as $name) {
+foreach (JOBS as $line) {
+    [$name, $query] = array_pad(explode('?', $line, 2), 2, '');
     $file = __DIR__ . '/' . $name;
-    $job = basename($name, '.php');
+    parse_str($query, $qa);
+    $job = basename($name, '.php') . ($qa ? '-' . implode('-', $qa) : ''); // savoffice-shares-savdocuments
     if (!is_file($file)) {
         $jobs[$job] = ['ok' => true, 'skipped' => 'not installed'];
         continue;
     }
     $t = microtime(true);
     try {
-        [$code, $out] = $viaCli ? run_cli($file) : run_url($name, $key);
+        [$code, $out] = $viaCli ? run_cli($file, $query) : run_url($name, $key, $query);
         $good = $viaCli ? $code === 0 : $code === 200;
     } catch (Throwable $e) {
         [$code, $out, $good] = [-1, $e->getMessage(), false];

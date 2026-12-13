@@ -14,7 +14,7 @@ Solo il proprietario condivide un documento. Premi [[share]] in alto a destra ne
 
 1. Sotto **Persone** scrivi l’**Indirizzo email**.
 2. Scegli il permesso: **Sola lettura**, **Commento** o **Scrittura**.
-3. Lascia attivo **Avvisa con un’email** per avvisarla.
+3. Lascia scelto **Invia un’email alla persona** per avvisarla.
 4. Premi **Invita**.
 
 La persona trova il documento in **Condivisi con me**. Chi non ha ancora un account compare con **Ancora senza account**: il documento è lì quando ne crea uno con quell’indirizzo. **Cosa permette ogni permesso** spiega i permessi.
@@ -28,6 +28,10 @@ La persona trova il documento in **Condivisi con me**. Chi non ha ancora un acco
 
 - Cambia il permesso di una persona dall’elenco accanto al suo nome.
 - [[remove]] la toglie (prima chiede conferma, e puoi annullare da **Azioni recenti**).
+
+### Accesso programmato
+
+**Programma l’accesso** dà l’accesso solo da un giorno e un’ora e/o fino a un giorno e un’ora, a scaglioni di mezz’ora; l’email, se scelta, parte quando l’accesso inizia. Vedi [L’email e l’accesso programmato](help:savoffice/share-basics).
 
 ### Scrittura a tempo
 

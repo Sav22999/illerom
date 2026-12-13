@@ -12,13 +12,24 @@ Almost every SavOffice app shares in the same way. Each app then has its own det
 
 1. Open the document, calendar or folder and press [[share]].
 2. Type the person’s email and choose their level (for example read only, comment or edit).
-3. Confirm: the person gets an email, where the app sends one.
+3. Confirm: the person gets an email, if you leave it ticked (see below).
 
 Whoever receives the share does not need an account yet: when they create one with that email, they find everything in **Shared with me**.
 
 ![Share with people](img:savoffice/share "An app’s sharing window, with the people and their level")
 
 The level is changed or taken away in the same window. Only the owner manages people and links.
+
+## The email and the access on a schedule
+
+Under the email and the level there are two boxes, the same in every app that shares with people (SavDocuments, SavSpreadsheets, SavPresentations, SavBooks, SavDrive, SavCalendar, SavWhiteboard):
+
+- **Send them an email**: leave it ticked to tell them, untick it to share quietly.
+- **Schedule the access**: **From** and **Until** appear, each with a day and a time on the half hour. Leave **From** empty (*Now*) to give the access now, **Until** empty (*No end*) so that it never ends.
+
+With a start to come the person shows **Scheduled**: until then it is not shared with them at all, they do not even see it in **Shared with me**. At the start they get the access and, if you chose it, the email (*Send them an email when the access starts*). At the end they lose the access, as if you removed them; the email says until when it lasts.
+
+Under the name of each person, **Access with no end**, **Access until…** or **Access from… until…**: press it to change the times. For who waits for the start you can move **From** too (empty: the access starts now); for who is already in only **Until**. Someone who already has access cannot be scheduled again: change the end of their access, or remove them first.
 
 ## With a link
 

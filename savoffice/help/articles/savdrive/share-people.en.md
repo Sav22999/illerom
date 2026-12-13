@@ -13,10 +13,12 @@ You can give other people, by their email, a level on a file or a folder. They d
 1. Open the [[more]] menu of the file or folder and choose [[icon:user-plus|Share with people]] (or press it in the bar, with one thing chosen).
 2. Type the email in **Email of a person**.
 3. Choose the level next to it (**Read only** at the start).
-4. Leave **Tell them by email** on to send them a message, or turn it off.
+4. Leave **Send them an email** ticked to send them a message, or untick it.
 5. Press [[add]] (or [[key:Enter]]), then [[done]].
 
 ![Share with people](img:savdrive/share-people "The window Share with people")
+
+**Schedule the access** gives the access only from a day and time and/or until a day and time, on the half hour; the email, if chosen, leaves when the access starts. See [The email and the access on a schedule](help:savoffice/share-basics).
 
 ## The levels
 

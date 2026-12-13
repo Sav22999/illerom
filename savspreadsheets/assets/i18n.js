@@ -367,6 +367,8 @@ const T = {
   err_rate_limited: ["Too many attempts. Wait a few minutes.", "Troppi tentativi. Aspetta qualche minuto."],
   err_server: ["Something went wrong. Try again.", "Qualcosa non ha funzionato. Riprova."],
   err_bad_until: ['Choose a time to come, within five years.', 'Scegli un momento futuro, entro cinque anni.'],
+  err_bad_window: ['Choose a start or an end to come, within five years; the end after the start.', 'Scegli un inizio o una fine futuri, entro cinque anni; la fine dopo l’inizio.'],
+  err_already_shared: ['This person already has access: change the end of their access, or remove them first.', 'Questa persona ha già accesso: cambia la fine del suo accesso, oppure toglila prima.'],
   err_share_self: ["You already own this spreadsheet.", "Il foglio di calcolo è già tuo."],
   err_storage: ["This browser does not allow saving spreadsheets.", "Questo browser non permette di salvare fogli di calcolo."],
   err_terms_required: ["Accept the terms to continue.", "Accetta i termini per continuare."],

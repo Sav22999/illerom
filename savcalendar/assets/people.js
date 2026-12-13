@@ -72,22 +72,30 @@ export async function shareDialog(c, onchange) {
   const me = S.user || {};
   function draw(shares) {
     const mail = h('sav-input', { type: 'email', inputmode: 'email', placeholder: t('share_add'), 'aria-label': t('share_add'), class: 'grow' });
-    const role = L.select('view', null, { size: 'md', 'aria-label': t('share_role'), class: 'rolesel' });
+    const role = L.select('view', null, { size: 'md', 'aria-label': t('share_role'), class: 'rolesel' }), inv = L.invite();
+    // the email of the invitation (or not: it waits in their SavCalendar) and, on a schedule, from a time and/or until a
+    // time (the invitation and its email come at the start)
     const add = async () => {
       const v = String(mail.value || '').trim();
       if (!EMAIL.test(v)) { mail.focus(); return toast(t('err_bad_email'), 'danger'); }
-      if (await call('cal.share.add', { id: c.id, email: v, role: role.value })) toast(t('share_sent'), 'success');
+      const w = inv.value();
+      if (!w) return;
+      if (await call('cal.share.add', { id: c.id, email: v, role: role.value, ...w })) toast(w.starts ? L.word('sch_done') : w.notify ? t('share_sent') : t('saved'), 'success');
     };
     mail.addEventListener('keydown', (e) => { e.stopPropagation(); if (e.key === 'Enter') { e.preventDefault(); add(); } });
+    // who: a share already made (share) or who waits for the start of theirs (plan)
+    const who = (p) => (p.plan ? { id: c.id, plan: p.id } : { share: p.id });
+    // when the share starts (for who waits) and ends
+    const span = (p) => L.window(p, async (w) => { const d = await call('cal.share.window', { id: c.id, ...who(p), ...w }); if (!d) throw new Error('window'); toast(t('saved'), 'success'); });
     const person = (p) => h('div.person', face(p.name || p.email, null, 34),
-      h('div.pinfo', h('b', p.name || p.email), h('small', p.accepted ? (p.name ? p.email : t('share_accepted')) : t('share_pending'))),
-      L.select(p.role, (v) => call('cal.share.role', { share: p.id, role: v }).then((d) => d && toast(t('saved'), 'success')), { 'aria-label': t('share_role'), class: 'rolesel' }),
-      p.accepted ? null : rowBtn('send', t('share_resend'), () => call('cal.share.add', { id: c.id, email: p.email, role: p.role, resend: true }).then((d) => d && toast(t('share_sent'), 'success'))),
+      h('div.pinfo', h('b', p.name || p.email, p.plan ? L.waiting() : null), h('small', p.plan ? p.email : p.accepted ? (p.name ? p.email : t('share_accepted')) : t('share_pending')), span(p)),
+      L.select(p.role, (v) => call('cal.share.role', { ...who(p), role: v }).then((d) => d && toast(t('saved'), 'success')), { 'aria-label': t('share_role'), class: 'rolesel' }),
+      p.accepted || p.plan ? null : rowBtn('send', t('share_resend'), () => call('cal.share.add', { id: c.id, email: p.email, role: p.role, resend: true }).then((d) => d && toast(t('share_sent'), 'success'))),
       // asked first with the window of SavOffice (the same in every app). Not undoable: adding them again sends a new invitation to accept
-      rowBtn('x', t('share_stop'), async () => { if (await confirmRemove(p.name || p.email, c.name)) call('cal.share.remove', { share: p.id }); }));
+      rowBtn('x', t('share_stop'), async () => { if (await confirmRemove(p.name || p.email, c.name)) call('cal.share.remove', who(p)); }));
     put(body,
       h('p.muted', t('share_t')),
-      h('section', h('h3', t('share_people')), h('div.prow.inv', mail, role, primary(t('share_invite'), { icon: 'send', onclick: add }))),
+      h('section', h('h3', t('share_people')), h('div.prow.inv', mail, role, primary(t('share_invite'), { icon: 'send', onclick: add })), inv.el),
       h('div.plist', h('div.person', face(me.name || me.email || '?', null, 34), h('div.pinfo', h('b', me.name || me.email), h('small', me.email || '')), h('span.muted', L.name('owner'))), shares.map(person)),
       L.help(),
       h('sav-alert', { variant: 'neutral', appearance: 'soft' }, icon('info', { slot: 'icon' }), t('share_how')));

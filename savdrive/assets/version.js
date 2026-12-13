@@ -1,7 +1,12 @@
 /** The version of SavDrive (in the footer) and what changed in each one (the page #/changelog). Newest first. */
-export const VERSION = '1.2.14';
+export const VERSION = '1.2.15';
 
 export const CHANGES = [
+  {
+    v: '1.2.15', date: '2026-12-13', items: [
+      ['People and levels (a file or a folder shared with a person): choose whether to send them an email, and schedule the access — from a day and time and/or until a day and time, on the half hour. Before the start it is not shared with them at all and the email, if chosen, leaves only when the access starts; at the end they lose it. The times can be changed under the name of each person', 'Persone e livelli (un file o una cartella condivisi con una persona): scegli se inviarle un’email e programma l’accesso, da un giorno e un’ora e/o fino a un giorno e un’ora, a scaglioni di mezz’ora. Prima dell’inizio non le è condiviso affatto e l’email, se scelta, parte solo quando l’accesso inizia; alla fine lo perde. Gli orari si cambiano sotto il nome di ogni persona'],
+    ],
+  },
   {
     v: '1.2.14', date: '2026-12-13', items: [
       ['Upload panel: it never gets taller than the window, so its title and Close are always visible', 'Pannello dei caricamenti: non diventa mai più alto della finestra, così il titolo e Chiudi restano sempre visibili'],

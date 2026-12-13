@@ -507,6 +507,8 @@ const T = {
     err_image_quota: ['The space for images is full.', 'Lo spazio per le immagini è pieno.'],
     err_image_fetch: ['The image could not be downloaded.', 'Non è stato possibile scaricare l’immagine.'],
     err_bad_until: ['Choose a time to come, within five years.', 'Scegli un momento futuro, entro cinque anni.'],
+    err_bad_window: ['Choose a start or an end to come, within five years; the end after the start.', 'Scegli un inizio o una fine futuri, entro cinque anni; la fine dopo l’inizio.'],
+    err_already_shared: ['This person already has access: change the end of their access, or remove them first.', 'Questa persona ha già accesso: cambia la fine del suo accesso, oppure toglila prima.'],
     err_share_self: ['You already own this document.', 'Il documento è già tuo.'],
     err_text_required: ['Write something first.', 'Prima scrivi qualcosa.'],
     err_too_many_people: ['Too many people on this document.', 'Troppe persone su questo documento.'],

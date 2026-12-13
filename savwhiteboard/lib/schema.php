@@ -16,6 +16,8 @@
 
 declare(strict_types=1);
 
+require_once dirname(__DIR__, 2) . '/identity/share-plans.php'; // the sharing on a schedule (share_plans_install)
+
 function wb_schema_statements(string $p): array
 {
     $e = 'ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci';
@@ -105,5 +107,7 @@ function wb_schema_statements(string $p): array
 function install_wb_schema(PDO $pdo, string $prefix): void
 {
     foreach (wb_schema_statements($prefix) as $sql) $pdo->exec($sql);
+    // 6: sharing on a schedule: who waits for their start, and the end of a share (../../identity/share-plans.php)
+    share_plans_install($pdo, $prefix . 'wb_share_plans', $prefix . 'wb_shares', 'role');
     $pdo->prepare("INSERT INTO `{$prefix}meta` (k, v) VALUES ('wb_schema_version', ?) ON DUPLICATE KEY UPDATE v = VALUES(v)")->execute([(string)WB_SCHEMA_VERSION]);
 }

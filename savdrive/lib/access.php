@@ -177,7 +177,7 @@ function node_people(array $n): array
     $chain = array_reverse(node_path($n)); // this node first, then up to My drive
     $out = [];
     foreach ($chain as $i => $c) {
-        $st = db()->prepare('SELECT s.email, s.role, u.name FROM ' . t('shares') . ' s LEFT JOIN ' . t('users') . ' u ON u.email = s.email WHERE s.node_id = ? ORDER BY s.id');
+        $st = db()->prepare('SELECT s.email, s.role, s.ends_at, u.name FROM ' . t('shares') . ' s LEFT JOIN ' . t('users') . ' u ON u.email = s.email WHERE s.node_id = ? ORDER BY s.id');
         $st->execute([$c['id']]);
         foreach ($st->fetchAll() as $r) {
             if (isset($out[$r['email']])) {
@@ -185,8 +185,71 @@ function node_people(array $n): array
                 if ($out[$r['email']]['here'] && $out[$r['email']]['above'] === null) $out[$r['email']]['above'] = ['role' => $r['role'], 'id' => $c['uid'], 'name' => $c['name']];
                 continue;
             }
-            $out[$r['email']] = ['email' => $r['email'], 'name' => $r['name'], 'role' => $r['role'], 'here' => $i === 0, 'from' => $i === 0 ? null : ['id' => $c['uid'], 'name' => $c['name']], 'above' => null];
+            // ends: the end of the access (of a level set here)
+            $out[$r['email']] = ['email' => $r['email'], 'name' => $r['name'], 'role' => $r['role'], 'here' => $i === 0, 'from' => $i === 0 ? null : ['id' => $c['uid'], 'name' => $c['name']], 'above' => null,
+                'ends' => $i === 0 ? iso($r['ends_at']) : null];
         }
     }
-    return array_values($out);
+    // who waits for the start of a level here
+    return array_merge(array_values($out), node_plans($n));
+}
+
+// ---------------------------------------------------------------- people on a schedule (../../identity/share-plans.php)
+
+require_once dirname(__DIR__, 2) . '/identity/share-plans.php';
+
+/**
+ * A person gets a level here now: the sharing of the window, and the start of an access on a schedule. $ends: the end of
+ * the access (then the level here goes, as if the owner took it away). The email only to who could not reach it before.
+ */
+function grant_people(array $n, array $by, string $email, string $role, ?string $ends, bool $notify): void
+{
+    $had = node_role(['id' => 0, 'email' => $email], $n);
+    db()->prepare('INSERT INTO ' . t('shares') . ' (node_id, email, role, ends_at, created_by, created_at) VALUES (?,?,?,?,?,?) ON DUPLICATE KEY UPDATE role = VALUES(role), ends_at = VALUES(ends_at)')->execute([$n['id'], $email, $role, $ends, $by['id'], now_utc()]);
+    share_plan_drop_email(t('share_plans'), (string)$n['id'], $email);
+    // an email to who gets in (not for a change of level or an exclusion)
+    if ($notify && $role !== 'none' && $had === null && mail_settings() && !too_many_attempts('share_mail', 60, 60)) {
+        record_attempt('share_mail');
+        $st = db()->prepare('SELECT name, ui_lang FROM ' . t('users') . ' WHERE email = ?');
+        $st->execute([$email]);
+        $to = $st->fetch() ?: ['name' => '', 'ui_lang' => (string)($by['ui_lang'] ?? 'en')];
+        $L = in_array($to['ui_lang'], LANGS, true) ? $to['ui_lang'] : 'en';
+        $T = mail_t($L);
+        send_notice($email, (string)$to['name'], $L, fill($T['dshare_subject'], ['by' => $by['name'], 'name' => $n['name']]), $T['dshare_title'],
+            [$to['name'] ? fill($T['hello'], ['name' => $to['name']]) : $T['hello_plain'], fill($T['dshare_body'], ['by' => $by['name'], 'name' => $n['name'], 'role' => $T['levels'][$role] ?? $role]), share_ends_line($ends, $L), $T['dshare_signup']],
+            app_url() . '#/' . ($n['kind'] === 'folder' ? 'f/' . $n['uid'] : 'withme'), $T['dshare_button']);
+    }
+}
+
+/** The plan of a person whose start has come: the level, as if given now (nothing when the file or folder is gone or in the trash). */
+function grant_planned(array $p): void
+{
+    $st = db()->prepare('SELECT * FROM ' . t('nodes') . ' WHERE id = ?');
+    $st->execute([(int)$p['item']]);
+    $n = $st->fetch();
+    if (!$n || $n['trashed_at']) return;
+    $st = db()->prepare('SELECT * FROM ' . t('users') . ' WHERE id = ?');
+    $st->execute([$n['user_id']]);
+    $by = $st->fetch();
+    if (!$by || $by['status'] !== 'active' || mb_strtolower((string)$by['email']) === $p['email']) return;
+    grant_people($n, $by, $p['email'], $p['role'], $p['ends'], $p['notify']);
+}
+
+/** What has come of the access on a schedule: at the start of every request (API, WebDAV) and from cron. */
+function share_tick(): array
+{
+    return share_plans_tick(t('share_plans'), t('shares'), 'grant_planned');
+}
+
+/** Who waits for the start of a level on this file or folder, for its owner (after node_people). */
+function node_plans(array $n): array
+{
+    $out = [];
+    foreach (share_plans_of(t('share_plans'), (string)$n['id']) as $p) {
+        $st = db()->prepare('SELECT name FROM ' . t('users') . ' WHERE email = ?');
+        $st->execute([$p['email']]);
+        $out[] = ['email' => $p['email'], 'name' => $st->fetchColumn() ?: null, 'role' => $p['role'], 'here' => true, 'from' => null, 'above' => null,
+            'plan' => $p['id'], 'scheduled' => true, 'starts' => $p['starts'], 'ends' => $p['ends'], 'notify' => $p['notify']];
+    }
+    return $out;
 }

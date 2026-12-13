@@ -1,7 +1,13 @@
 /** The version of SavCalendar (in the footer) and what changed in each one (the page #/changelog). Newest first. */
-export const VERSION = '1.5.10';
+export const VERSION = '1.5.11';
 
 export const CHANGES = [
+  {
+    v: '1.5.11', date: '2026-12-13', items: [
+      ['Sharing with a person: choose whether to send them an email, and schedule the access — from a day and time and/or until a day and time, on the half hour. Before the start it is not shared with them at all and the email, if chosen, leaves only when the access starts; at the end they lose it. The times can be changed under the name of each person', 'Condivisione con una persona: scegli se inviarle un’email e programma l’accesso, da un giorno e un’ora e/o fino a un giorno e un’ora, a scaglioni di mezz’ora. Prima dell’inizio non le è condiviso affatto e l’email, se scelta, parte solo quando l’accesso inizia; alla fine lo perde. Gli orari si cambiano sotto il nome di ogni persona'],
+      ['Sharing a calendar: the email of the invitation can be left out (the invitation then waits in their SavCalendar); a calendar shared until a time also stops its subscription link at the end', 'Condivisione di un calendario: l’email dell’invito si può non inviare (l’invito aspetta allora nel loro SavCalendar); un calendario condiviso fino a un momento ferma alla fine anche il link di iscrizione'],
+    ],
+  },
   {
     v: '1.5.10', date: '2026-12-12', items: [
       ['Icons: the same drawing in every SavOffice app (some apps drew the account, the look, the trash and other common icons in another way)', 'Icone: lo stesso disegno in tutte le app di SavOffice (alcune app disegnavano l’account, l’aspetto, il cestino e altre icone comuni in un altro modo)'],

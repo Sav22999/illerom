@@ -20,6 +20,9 @@
  *   L.select(value, (v) => …, {size: 'md', class: 'rolesel'})   a sav-select: each option with its icon and its words
  *   L.help()                                         «What each permission allows», folded
  *   L.until({role, until, ended}, async (iso | '') => …)          «Writes until…», only for a role that writes
+ *   const inv = L.invite(); … inv.el … inv.value() → {notify, starts, ends} | null      the email and the schedule of a new person
+ *   L.window({starts, ends, scheduled, notify}, async ({starts, ends}) => …)            «Access from… until…» under a person
+ *   L.waiting()                                      «Scheduled», next to who waits for the start of their access
  *   if (!(await confirmRemove('Bob', 'Report'))) return;      «Remove access» asked first, the same words everywhere
  */
 const IT = () => (document.documentElement.lang || navigator.language || 'en').startsWith('it');
@@ -65,6 +68,17 @@ const T = {
   rm_link: ['Remove this link', 'Elimina questo link'], rm_link_text: ['Who has it can no longer open «{what}» with it.', 'Chi lo ha non potrà più aprire «{what}» con questo link.'],
   manage: ['Manage sharing', 'Gestisci la condivisione'], share: ['Share', 'Condividi'],
   until_when: ['Writes until', 'Scrive fino al'], until_bad: ['Choose a time to come.', 'Scegli un momento futuro.'], save: ['Save', 'Salva'], cancel: ['Cancel', 'Annulla'],
+  // the email of the sharing, and the access on a schedule (from a time, until a time)
+  notify: ['Send them an email', 'Invia un’email alla persona'], notify_at: ['Send them an email when the access starts', 'Invia un’email alla persona quando inizia l’accesso'],
+  sch: ['Schedule the access', 'Programma l’accesso'], sch_title: ['Access on a schedule', 'Accesso programmato'],
+  sch_text: ['The person gets the access only from the start, and loses it at the end: before and after, it is not shared with them at all. The email, if chosen, leaves when the access starts.', 'La persona riceve l’accesso solo dall’inizio e lo perde alla fine: prima e dopo non le è condiviso affatto. L’email, se scelta, parte quando inizia l’accesso.'],
+  sch_from: ['From', 'Dal'], sch_to: ['Until', 'Fino al'], sch_now: ['Now', 'Subito'], sch_never: ['No end', 'Senza fine'],
+  sch_bad: ['Choose a start or an end to come; the end after the start.', 'Scegli un inizio o una fine futuri; la fine dopo l’inizio.'],
+  sch_starts: ['Access from {date}', 'Accesso dal {date}'], sch_ends: ['Access until {date}', 'Accesso fino al {date}'], sch_both: ['Access from {from} until {to}', 'Accesso dal {from} al {to}'],
+  sch_always: ['Access with no end', 'Accesso senza scadenza'], sch_wait: ['Scheduled', 'Programmato'], sch_mail: ['email at the start', 'email all’inizio'],
+  sch_started: ['Started: the access is already on.', 'Iniziato: l’accesso è già attivo.'], sch_time: ['Time', 'Ora'],
+  sch_done: ['Access scheduled', 'Accesso programmato'], sch_already: ['This person already has access: change the end of their access, or remove them first.', 'Questa persona ha già accesso: cambia la fine del suo accesso, oppure toglila prima.'],
+  sch_bad_window: ['Choose a start or an end to come, within five years; the end after the start.', 'Scegli un inizio o una fine futuri, entro cinque anni; la fine dopo l’inizio.'],
 };
 const ICONS = {
   'so-lv-none': '<circle cx="12" cy="12" r="10"/><path d="m4.9 4.9 14.2 14.2"/>',
@@ -78,6 +92,7 @@ const ICONS = {
   'so-lv-owner': '<path d="M11.562 3.266a.5.5 0 0 1 .876 0L15.39 8.87a1 1 0 0 0 1.516.294L21.183 5.5a.5.5 0 0 1 .798.519l-2.834 10.246a1 1 0 0 1-.956.734H5.81a1 1 0 0 1-.957-.734L2.02 6.02a.5.5 0 0 1 .798-.519l4.276 3.664a1 1 0 0 0 1.516-.294z"/><path d="M5 21h14"/>',
   'so-lv-inherit': '<path d="M14 9 9 4 4 9"/><path d="M20 20h-7a4 4 0 0 1-4-4V4"/>',
   'so-lv-timer': '<line x1="10" x2="14" y1="2" y2="2"/><line x1="12" x2="15" y1="14" y2="11"/><circle cx="12" cy="14" r="8"/>',
+  'so-lv-schedule': '<path d="M16 14v2.2l1.6 1"/><path d="M16 2v4"/><path d="M21 7.5V6a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h3.5"/><path d="M3 10h5"/><path d="M8 2v4"/><circle cx="16" cy="16" r="6"/>',
 };
 const CSS = `.so-lv-help{margin-top:.6rem}.so-lv-note{margin:.7rem 0 0;font-size:.82rem;color:var(--sav-color-text-muted)}.so-lv-help ul{list-style:none;margin:.2rem 0 0;padding:0;display:grid;gap:.55rem}
 .so-lv-help li{display:grid;grid-template-columns:1.25rem minmax(0,1fr);gap:.55rem;align-items:start;font-size:.86rem;line-height:1.35}
@@ -88,7 +103,15 @@ const CSS = `.so-lv-help{margin-top:.6rem}.so-lv-note{margin:.7rem 0 0;font-size
 @media (max-width:640px){.person:has(> .pinfo .so-lv-until){flex-wrap:wrap;row-gap:.3rem}.person:has(> .pinfo .so-lv-until) > .pinfo{flex:1 1 calc(100% - 3.5rem)}
 .person:has(> .pinfo .so-lv-until) > sav-select{flex:1;margin-left:calc(34px + .7rem)}}
 .so-lv-dlg .so-lv-stack{display:grid;gap:.8rem;grid-template-columns:minmax(0,1fr)}.so-lv-dlg p{margin:0;color:var(--sav-color-text-muted,#667);font-size:.88rem}
-.so-lv-dlg sav-radio-group{flex-wrap:wrap}.so-lv-dlg .so-lv-err{color:var(--sav-color-danger,#c22);font-size:.82rem}`;
+.so-lv-dlg sav-radio-group{flex-wrap:wrap}.so-lv-dlg .so-lv-err{color:var(--sav-color-danger,#c22);font-size:.82rem}
+.so-lv-mail{display:flex;flex-wrap:wrap;gap:.35rem 1.2rem;align-items:center;margin-top:.55rem}
+.so-lv-sch{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.6rem;margin-top:.55rem}.so-lv-sch[hidden]{display:none}
+.so-lv-when{display:grid;grid-template-columns:minmax(0,1fr) 6rem;gap:.4rem;align-items:end}
+.so-lv-sch .so-lv-err{grid-column:1/-1;color:var(--sav-color-danger,#c22);font-size:.82rem}
+@media (max-width:520px){.so-lv-sch{grid-template-columns:minmax(0,1fr)}}
+.so-lv-until.wait{color:var(--sav-color-info-text,var(--sav-color-primary,#36c))}
+.so-lv-badge{display:inline-flex;align-items:center;gap:.25rem;font-size:.72rem;font-weight:600;padding:.05rem .4rem;border-radius:999px;background:var(--sav-color-surface-2,#eef);color:var(--sav-color-primary,#36c);vertical-align:middle;margin-left:.35rem}.so-lv-badge:first-child{margin-left:0}
+.so-lv-badge sav-icon{font-size:.8rem}`;
 
 const el = (tag, attrs = {}, ...kids) => {
   // el('b', 'text') and el('div', node): no attributes, only what goes inside
@@ -112,6 +135,8 @@ function setup() {
 const pad = (n) => String(n).padStart(2, '0');
 const localInput = (d) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
 const fullDate = (iso) => new Date(iso).toLocaleString(IT() ? 'it' : 'en', { weekday: 'short', day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit' });
+// «15 dic, 23:37» (with the year when it is another one): the window of an access, where two dates go on one line
+const shortDate = (iso) => { const d = new Date(iso); return d.toLocaleString(IT() ? 'it' : 'en', { day: 'numeric', month: 'short', year: d.getFullYear() !== new Date().getFullYear() ? 'numeric' : undefined, hour: '2-digit', minute: '2-digit' }); };
 
 const word = (k, vars = {}) => T[k][IT() ? 1 : 0].replace(/\{(\w+)\}/g, (_, x) => vars[x] ?? '');
 /**
@@ -151,6 +176,8 @@ export function shareLevels(map = DOC_LEVELS, o = {}) {
   const roles = Object.keys(map);
   const L = {
     level,
+    /** The shared words of sharing on a schedule, for the messages of the app: sch_done, sch_already, sch_bad_window. */
+    word: tx,
     /** Does this role change things (then writing can have an end)? */
     writes: (role) => LEVELS.indexOf(level(role)) >= LEVELS.indexOf('write'),
     name: (role) => NAMES[level(role)][IT() ? 1 : 0],
@@ -222,6 +249,113 @@ export function shareLevels(map = DOC_LEVELS, o = {}) {
       customElements.whenDefined('sav-dialog').then(() => d.show());
       return d;
     },
+    /**
+     * Under the address and the permission of the form that adds a person: «Send them an email» and «Schedule the access»
+     * (from a time, until a time; each can stay empty: now, no end). {el, value(), reset()}: value() is
+     * {notify, starts, ends} (ISO or ''), or null when the times do not hold (it says why under them).
+     */
+    invite(o = {}) {
+      const notify = el('sav-checkbox', { checked: o.notify === false ? null : true }, tx('notify'));
+      const plan = el('sav-checkbox', {}, tx('sch'));
+      const from = picker('sch_from', 'sch_now'), to = picker('sch_to', 'sch_never');
+      const err = el('div', { class: 'so-lv-err', hidden: true, role: 'alert' }, tx('sch_bad'));
+      const box = el('div', { class: 'so-lv-sch', hidden: true }, from, to, err);
+      // with a start to come the email leaves only then: the words say it
+      const words = () => { notify.textContent = tx(plan.checked && from.value ? 'notify_at' : 'notify'); err.hidden = true; };
+      plan.addEventListener('change', () => { box.hidden = !plan.checked; words(); });
+      from.addEventListener('so-change', words);
+      to.addEventListener('so-change', words);
+      const wrap = el('div', { class: 'so-lv-invite' }, el('div', { class: 'so-lv-mail' }, notify, plan), box);
+      return {
+        el: wrap,
+        value() {
+          if (!plan.checked) return { notify: !!notify.checked, starts: '', ends: '' };
+          const w = times(from, to, true);
+          if (!w) { err.hidden = false; return null; }
+          return { notify: !!notify.checked, ...w };
+        },
+        reset() { plan.checked = false; from.value = ''; to.value = ''; box.hidden = true; words(); },
+      };
+    },
+    /**
+     * The window of the access under the name of a person: «Access with no end» / «Access until…» and, for who is waiting
+     * for the start (p.scheduled), «Access from… until…»; a press opens the window to change it (save: async ({starts,
+     * ends}) => …). p: {starts, ends, scheduled, notify}. readonly: only words, and nothing when there is no window.
+     */
+    window(p, save, x = {}) {
+      const label = p.scheduled ? (p.ends ? tx('sch_both', { from: shortDate(p.starts), to: shortDate(p.ends) }) : tx('sch_starts', { date: shortDate(p.starts) }))
+        : p.ends ? tx('sch_ends', { date: shortDate(p.ends) }) : tx('sch_always');
+      if (x.readonly && !p.scheduled && !p.ends) return null;
+      const b = el(x.readonly ? 'span' : 'button', { type: x.readonly ? null : 'button', class: 'so-lv-until' + (p.scheduled ? ' wait' : p.ends ? ' set' : ''), title: tx('sch_text') },
+        icon('so-lv-schedule'), el('span', label + (p.scheduled && p.notify ? ' · ' + tx('sch_mail') : '')));
+      if (!x.readonly) b.addEventListener('click', (e) => { e.stopPropagation(); L.windowDialog(p, save); });
+      return b;
+    },
+    /** «Scheduled», next to the name of who is waiting for the start of their access. */
+    waiting: () => el('span', { class: 'so-lv-badge' }, icon('so-lv-schedule'), tx('sch_wait')),
+    /** The window that changes when an access starts and ends; for an access already on, only its end. */
+    windowDialog(p, save) {
+      const started = !p.scheduled;
+      const from = picker('sch_from', 'sch_now', p.starts), to = picker('sch_to', 'sch_never', p.ends);
+      const err = el('div', { class: 'so-lv-err', hidden: true, role: 'alert' }, tx('sch_bad'));
+      const d = el('sav-dialog', { class: 'so-lv-dlg', label: tx('sch_title'), style: '--width:min(32rem, calc(100vw - 2rem))', 'sheet-on-mobile': true },
+        el('div', { class: 'so-lv-stack' }, el('p', tx('sch_text')), started ? el('p', tx('sch_started')) : null, el('div', { class: 'so-lv-sch' }, started ? null : from, to), err));
+      const ok = el('sav-button', { variant: 'primary', slot: 'footer' }, tx('save')), no = el('sav-button', { appearance: 'outline', variant: 'neutral', slot: 'footer' }, tx('cancel'));
+      no.addEventListener('click', () => d.hide());
+      ok.addEventListener('click', async () => {
+        const w = times(started ? null : from, to, false);
+        if (!w) { err.hidden = false; return; }
+        ok.loading = true;
+        try { await save(w); d.hide(); } catch { /* the app says what went wrong */ } finally { ok.loading = false; }
+      });
+      d.append(no, ok);
+      d.addEventListener('sav-after-hide', (e) => { if (e.target === d) d.remove(); });
+      document.body.append(d);
+      customElements.whenDefined('sav-dialog').then(() => d.show());
+      return d;
+    },
   };
   return L;
+}
+
+/** A day and time to choose (empty allowed: its placeholder says what empty means), in the zone of this device. */
+/**
+ * A day and a time on the half hour (as the slots of SavNewsletters: the job of the server runs at :00 and :30, so the
+ * emails leave on time): the day can stay empty (its placeholder says what empty means: now, no end). The element
+ * has value ('YYYY-MM-DDTHH:MM' in the zone of this device, or '') and tells a change with 'so-change'.
+ */
+function picker(label, empty, iso) {
+  const at = iso ? new Date(iso) : null;
+  if (at) at.setMinutes(Math.round(at.getMinutes() / 30) * 30, 0, 0); // a time from before the half hours: the nearest one
+  const today = localInput(new Date()).slice(0, 10);
+  const day = el('sav-date-picker', { label: word(label), placeholder: word(empty), value: at ? localInput(at).slice(0, 10) : null, min: today, clearable: true, 'sheet-on-mobile': true, size: 'sm' });
+  // the next half hour, when nothing is chosen yet
+  const next = new Date(Date.now() + 30 * 60000);
+  next.setMinutes(next.getMinutes() < 30 ? 30 : 60, 0, 0);
+  const slots = Array.from({ length: 48 }, (_, i) => `${pad(Math.floor(i / 2))}:${i % 2 ? '30' : '00'}`);
+  const time = el('sav-select', { size: 'sm', 'sheet-on-mobile': true, value: localInput(at || next).slice(11, 16), 'aria-label': word('sch_time'), disabled: at ? null : true },
+    ...slots.map((x) => el('option', { value: x }, x)));
+  const box = el('div', { class: 'so-lv-when' }, day, time);
+  const tell = () => { time.disabled = !day.value; box.dispatchEvent(new CustomEvent('so-change')); };
+  day.addEventListener('change', tell);
+  time.addEventListener('change', tell);
+  Object.defineProperty(box, 'value', {
+    get: () => (day.value ? `${String(day.value).slice(0, 10)}T${time.value || '00:00'}` : ''),
+    set: (v) => { day.value = v ? String(v).slice(0, 10) : ''; if (v && String(v).length >= 16) time.value = String(v).slice(11, 16); time.disabled = !v; },
+  });
+  return box;
+}
+
+/**
+ * {starts, ends} (ISO or '') of two pickers, or null when they do not hold: a start to come (or empty: now), an end after
+ * the start and after now. need: at least one of them (scheduling with both empty is no schedule).
+ */
+function times(from, to, need) {
+  const at = (p) => (p && p.value ? new Date(String(p.value)) : null);
+  const s = at(from), e = at(to), now = Date.now();
+  if ((s && Number.isNaN(+s)) || (e && Number.isNaN(+e))) return null;
+  if (need && !s && !e) return null;
+  if (s && +s < now - 60000) return null;
+  if (e && +e < Math.max(now, s ? +s : 0) + 60000) return null;
+  return { starts: s && +s > now + 60000 ? s.toISOString() : '', ends: e ? e.toISOString() : '' };
 }

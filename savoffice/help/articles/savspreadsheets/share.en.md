@@ -16,7 +16,9 @@ Only the owner shares a spreadsheet. Press [[share]] at the top right of the spr
 
 1. In **People** write the **Email address**.
 2. Choose the permission: **Read only**, **Comment** or **Write**.
-3. Leave **Send them an email** on if they should get a message, and press **Invite**.
+3. Leave **Send them an email** ticked if they should get a message, and press **Invite**.
+
+**Schedule the access** gives the access only from a day and time and/or until a day and time, on the half hour; the email, if chosen, leaves when the access starts. See [The email and the access on a schedule](help:savoffice/share-basics).
 
 Below you see who has access: you can change each person’s permission, give writing only until a set time (then they go back to read only), or take access away with [[remove]] (it can be undone). **What each permission allows** explains the differences. Who has no account yet shows as **No account yet**.
 

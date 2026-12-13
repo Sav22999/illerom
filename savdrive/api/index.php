@@ -274,6 +274,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && stripos($ctype, 'application/json')
     && !($r === 'photos.upload' && stripos($ctype, 'multipart/form-data') === 0)) fail('bad_request', 415); // SavPhotos sends a photo, its data and its small picture in one request
 remember_app_url();
 if (random_int(1, 60) === 1) { purge_old(); vault_resets_due(); temp_purge(); } // temporary links that are over (lib/temp.php)
+share_tick(); // people on a schedule: whose start has come get in, whose end has come go (lib/access.php)
 
 function only(string $method): void
 {
@@ -1509,36 +1510,51 @@ switch ($r) {
         send_json(['ok' => true, 'people' => node_people($n)]);
 
     case 'people.set':
-        // {id, email, role | null, notify}: a level here for a person (none = excluded here and below); null = as from above
+        // {id, email, role | null, notify, starts, ends}: a level here for a person (none = excluded here and below); null =
+        // as from above. On a schedule: from a time (the person waits, the email leaves at the start) and/or until a time.
+        // {id, plan, role | null}: another level for who waits, or (null) they no longer get it
         $u = writer();
         $b = body();
         $n = reach_node($u, $b['id'] ?? '', 'owner');
         if ($n['trashed_at']) fail('in_trash', 409);
+        $role = $b['role'] ?? null;
+        if ($role !== null && !in_array($role, SHARE_ROLES, true)) fail('bad_request', 422);
+        if (isset($b['plan'])) {
+            if ($role === null) share_plan_remove(t('share_plans'), (string)$n['id'], (int)$b['plan']);
+            elseif ($role !== 'none') share_plan_role(t('share_plans'), (string)$n['id'], (int)$b['plan'], $role);
+            send_json(['ok' => true, 'people' => node_people($n)]);
+        }
         $email = mb_strtolower(s($b, 'email', 190));
         valid_email($email);
         if ($email === mb_strtolower((string)$u['email'])) fail('share_self', 422);
-        $role = $b['role'] ?? null;
-        if ($role !== null && !in_array($role, SHARE_ROLES, true)) fail('bad_request', 422);
+        // an exclusion (No access) has no schedule
+        [$starts, $ends] = $role === null || $role === 'none' ? [null, null] : share_window($b);
         if ($role === null) db()->prepare('DELETE FROM ' . t('shares') . ' WHERE node_id = ? AND email = ?')->execute([$n['id'], $email]);
         else {
-            $st = db()->prepare('SELECT COUNT(*) FROM ' . t('shares') . ' WHERE node_id = ?');
-            $st->execute([$n['id']]);
+            $st = db()->prepare('SELECT (SELECT COUNT(*) FROM ' . t('shares') . ' WHERE node_id = ?) + (SELECT COUNT(*) FROM ' . t('share_plans') . ' WHERE item = ?)');
+            $st->execute([$n['id'], (string)$n['id']]);
             if ((int)$st->fetchColumn() >= 200) fail('too_many', 422);
-            $had = node_role(['id' => 0, 'email' => $email], $n);
-            db()->prepare('INSERT INTO ' . t('shares') . ' (node_id, email, role, created_by, created_at) VALUES (?,?,?,?,?) ON DUPLICATE KEY UPDATE role = VALUES(role)')->execute([$n['id'], $email, $role, $u['id'], now_utc()]);
-            // an email to who gets in (not for a change of level or an exclusion)
-            if (!empty($b['notify']) && $role !== 'none' && $had === null && mail_settings() && !too_many_attempts('share_mail', 60, 60)) {
-                record_attempt('share_mail');
-                $st = db()->prepare('SELECT name, ui_lang FROM ' . t('users') . ' WHERE email = ?');
-                $st->execute([$email]);
-                $to = $st->fetch() ?: ['name' => '', 'ui_lang' => (string)($u['ui_lang'] ?? 'en')];
-                $L = in_array($to['ui_lang'], LANGS, true) ? $to['ui_lang'] : 'en';
-                $T = mail_t($L);
-                send_notice($email, (string)$to['name'], $L, fill($T['dshare_subject'], ['by' => $u['name'], 'name' => $n['name']]), $T['dshare_title'],
-                    [$to['name'] ? fill($T['hello'], ['name' => $to['name']]) : $T['hello_plain'], fill($T['dshare_body'], ['by' => $u['name'], 'name' => $n['name'], 'role' => $T['levels'][$role] ?? $role]), $T['dshare_signup']],
-                    app_url() . '#/' . ($n['kind'] === 'folder' ? 'f/' . $n['uid'] : 'withme'), $T['dshare_button']);
+            if ($starts !== null) {
+                // a level set here stays as it is until the start would come: change its end, or take it away first
+                $st = db()->prepare('SELECT 1 FROM ' . t('shares') . ' WHERE node_id = ? AND email = ?');
+                $st->execute([$n['id'], $email]);
+                if ($st->fetchColumn()) fail('already_shared', 409);
+                share_plan_put(t('share_plans'), (string)$n['id'], $email, $role, null, !empty($b['notify']), $starts, $ends, (int)$u['id']);
+            } else {
+                grant_people($n, $u, $email, $role, $ends, !empty($b['notify']));
             }
         }
+        send_json(['ok' => true, 'people' => node_people($n)]);
+
+    case 'people.window':
+        // {id, email | plan, starts, ends}: when the level of a person starts (who waits: a start now gives it at once,
+        // email included if chosen) and ends (a level set here: only its end, '' = no end)
+        $u = writer();
+        $b = body();
+        $n = reach_node($u, $b['id'] ?? '', 'owner');
+        [$starts, $ends] = share_window($b);
+        if (isset($b['plan'])) share_plan_window(t('share_plans'), (string)$n['id'], (int)$b['plan'], $starts, $ends, 'grant_planned');
+        else db()->prepare('UPDATE ' . t('shares') . " SET ends_at = ? WHERE node_id = ? AND email = ? AND role <> 'none'")->execute([$ends, $n['id'], mb_strtolower(s($b, 'email', 190))]);
         send_json(['ok' => true, 'people' => node_people($n)]);
 
     // ================================================================ comments (who can at least comment)

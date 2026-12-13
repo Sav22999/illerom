@@ -74,6 +74,7 @@ $method = strtoupper((string)($_SERVER['REQUEST_METHOD'] ?? 'GET'));
 
 if ($method === 'OPTIONS') plain(200, '', ['DAV' => DAV_HEADER, 'Allow' => DAV_ALLOW, 'Content-Length' => '0']);
 if (!credentials()) plain(503, 'Not installed');
+share_tick(); // calendars shared on a schedule: whose start has come appear, whose end has come go (lib/people.php)
 ensure_schema();
 
 // ---------------------------------------------------------------- signing in: the email and a password of a device

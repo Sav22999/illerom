@@ -26,6 +26,8 @@ Se l’indirizzo non ha un account compare **Nessun account SavOffice con questa
 
 Una volta condivisa, il pulsante diventa **Gestisci la condivisione**.
 
+**Invia un’email alla persona** la avvisa con un pulsante che apre la lavagna. **Programma l’accesso** dà l’accesso solo da un giorno e un’ora e/o fino a un giorno e un’ora, a scaglioni di mezz’ora; l’email, se scelta, parte quando l’accesso inizia. Vedi [L’email e l’accesso programmato](help:savoffice/share-basics).
+
 ## Lavorare insieme
 
 - I volti di chi è **sulla lavagna ora** compaiono nella barra del titolo.

@@ -1092,20 +1092,31 @@ export async function boardScreen(root, id) {
     if (isGuest) return needAccount(t('guest_share'));
     if (role !== 'owner') return;
     const email = h('sav-input', { type: 'email', label: t('share_email'), placeholder: 'nome@esempio.it', size: 'sm' }), roleSel = L.select('editor', null, { label: t('share_role') });
+    // the email to the person (or not) and, on a schedule, from a time and/or until a time (the email then leaves at the start)
+    const inv = L.invite();
+    // who: a person already in (user) or who waits for the start of their share (plan)
+    const who = (p) => (p.plan ? { plan: p.plan } : { user: p.id });
+    const span = (p) => (p.role === 'owner' ? null : L.window(p, async (w) => {
+      try { people = (await api('wb.share.window', { id: B.id, ...who(p), ...w })).people; toast(t('share_done'), 'success'); draw(); } catch (e) { toast(t(e.code === 'bad_window' ? 'err_bad_window' : 'err_server'), 'warning'); throw e; }
+    }));
+    const soon = (iso) => (iso && new Date(iso) > new Date() ? iso : '');
     email.addEventListener('keydown', (e) => e.stopPropagation());
     const list = h('div.people');
     // the permissions of SavOffice (the ones of SavDrive), each with what it allows; the permission of a person changes here too
-    const draw = () => { shareTip(); return put(list, people.map((p) => h('div.prow', face(p.name, null, 30), h('div.grow', h('b', p.name), h('small.muted', p.email)), p.role === 'owner' ? h('small.muted', L.name('owner'))
-      : [L.select(p.role === 'viewer' ? 'viewer' : 'editor', async (v) => { try { people = (await api('wb.share', { id: B.id, email: p.email, role: v })).people; toast(t('share_done'), 'success'); } catch { toast(t('err_server'), 'warning'); } draw(); }, { 'aria-label': t('share_role') }), iconBtn('x', t('share_remove'), async () => {
-        // asked first (the same window in every app), then it can be undone: the same person back with the same permission (no email is sent)
+    const draw = () => { shareTip(); return put(list, people.map((p) => h('div.prow', face(p.name, null, 30), h('div.grow', h('b', p.name, p.plan ? L.waiting() : null), h('small.muted', p.email), span(p)), p.role === 'owner' ? h('small.muted', L.name('owner'))
+      : [L.select(p.role === 'viewer' ? 'viewer' : 'editor', async (v) => { try { people = (await api('wb.share', { id: B.id, ...(p.plan ? { plan: p.plan } : { email: p.email }), role: v })).people; toast(t('share_done'), 'success'); } catch { toast(t('err_server'), 'warning'); } draw(); }, { 'aria-label': t('share_role') }), iconBtn('x', t('share_remove'), async () => {
+        // asked first (the same window in every app), then it can be undone: the same person back with the same permission
+        // (no email is sent; who waited waits again, with the email at the start if it was chosen) and the same end
         if (!(await confirmRemove(p.name || p.email, title))) return;
-        people = (await api('wb.share', { id: B.id, user: p.id, remove: true })).people; draw();
+        people = (await api('wb.share', { id: B.id, ...who(p), remove: true })).people; draw();
         undoSetup({ toast, fail });
-        did(t('h_share_off', { who: p.name || p.email, name: title }), async () => { people = (await api('wb.share', { id: B.id, email: p.email, role: p.role === 'viewer' ? 'viewer' : 'editor' })).people; if (list.isConnected) draw(); else shareTip(); }, { variant: 'neutral', icon: 'user' });
+        did(t('h_share_off', { who: p.name || p.email, name: title }), async () => { people = (await api('wb.share', { id: B.id, email: p.email, role: p.role === 'viewer' ? 'viewer' : 'editor', notify: !!(p.plan && p.notify), starts: p.plan ? soon(p.starts) : '', ends: soon(p.ends) })).people; if (list.isConnected) draw(); else shareTip(); }, { variant: 'neutral', icon: 'user' });
       })]))); };
     draw();
-    dialog({ title: t('share_board'), width: '32rem', body: h('div.form', h('p.muted', t('share_t')), list, h('div.grid2', email, roleSel), L.help()), actions: [{ label: t('close') }, { label: t('share_add'), primary: true, run: async () => {
-      try { people = (await api('wb.share', { id: B.id, email: email.value.trim(), role: roleSel.value })).people; email.value = ''; draw(); toast(t('share_done'), 'success'); } catch (e) { toast(t(e.code === 'no_account' ? 'share_no_account' : e.code === 'share_self' ? 'share_self' : 'error'), 'warning'); }
+    dialog({ title: t('share_board'), width: '32rem', body: h('div.form', h('p.muted', t('share_t')), list, h('div.grid2', email, roleSel), inv.el, L.help()), actions: [{ label: t('close') }, { label: t('share_add'), primary: true, run: async () => {
+      const w = inv.value();
+      if (!w) return false;
+      try { people = (await api('wb.share', { id: B.id, email: email.value.trim(), role: roleSel.value, ...w })).people; email.value = ''; inv.reset(); draw(); toast(w.starts ? L.word('sch_done') : t('share_done'), 'success'); } catch (e) { toast(t(e.code === 'no_account' ? 'share_no_account' : e.code === 'share_self' ? 'share_self' : e.code === 'bad_window' ? 'err_bad_window' : e.code === 'already_shared' ? 'err_already_shared' : 'error'), 'warning'); }
       return false; } }] });
   }
   const T2 = { undo: undoB, redo: redoB, look: h('span.lookw', lookPop), download: downloadB, share: shareB };

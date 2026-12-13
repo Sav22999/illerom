@@ -6,7 +6,7 @@
  *               (and the routes of ../identity/identity.php), auth.resend, auth.verify, auth.logout, auth.password, auth.forgot,
  *               auth.reset, auth.profile, auth.export, auth.delete
  * Boards:       wb.init, wb.prefs, wb.get, wb.create, wb.save, wb.duplicate, wb.star, wb.trash, wb.restore, wb.delete, wb.empty_trash,
- *               wb.share.list, wb.share (owner: who else may edit or look at a board), wb.poll (news of a board open: its version, who is on it)
+ *               wb.share.list, wb.share, wb.share.window (owner: who else may edit or look at a board, from and until when), wb.poll (news of a board open: its version, who is on it)
  * Pictures:     media (public by its random id), media.upload, media.list, media.delete, search, search.thumb, media.import
  *
  * Every POST of a signed-in user needs the X-CSRF-Token header (given at sign-in).
@@ -36,6 +36,8 @@ if (!credentials()) fail('not_installed', 503);
 if ($_SERVER['REQUEST_METHOD'] === 'POST' && $r !== 'media.upload' && stripos((string)($_SERVER['CONTENT_TYPE'] ?? ''), 'application/json') !== 0) fail('bad_request', 415);
 if ($r === 'media') serve_media((string)($_GET['id'] ?? ''));
 remember_app_url();
+// boards shared on a schedule: whose start has come get in, whose end has come go (lib/boards.php)
+share_tick();
 
 function only(string $method): void
 {
@@ -350,11 +352,18 @@ switch ($r) {
         send_json(['ok' => true, 'people' => board_people($b)]);
 
     case 'wb.share':
-        // {id, email, role}: the board shared with an account of SavOffice (role: editor | viewer), or its role changed;
-        // {id, user, remove: true}: no longer shared with them. Only its owner.
+        // {id, email, role, notify, starts, ends}: the board shared with an account of SavOffice (role: editor | viewer),
+        // or its role changed; notify: an email to them; on a schedule from a time (they wait, the email leaves at the start)
+        // and/or until a time. {id, user, remove: true}: no longer shared with them. {id, plan, role | remove}: who waits
+        // for the start. Only its owner.
         $u = writer();
         $b = body();
         $row = own_board($u, $b['id'] ?? '');
+        if (isset($b['plan'])) {
+            if (!empty($b['remove'])) share_plan_remove(t('wb_share_plans'), (string)$row['id'], (int)$b['plan']);
+            else share_plan_role(t('wb_share_plans'), (string)$row['id'], (int)$b['plan'], ($b['role'] ?? '') === 'viewer' ? 'viewer' : 'editor');
+            send_json(['ok' => true, 'people' => board_people($row)]);
+        }
         if (!empty($b['remove'])) {
             q('DELETE FROM ' . t('wb_shares') . ' WHERE board_id = ? AND user_id = ?', [$row['id'], (int)($b['user'] ?? 0)]);
             q('DELETE FROM ' . t('wb_here') . ' WHERE board_id = ? AND user_id = ?', [$row['id'], (int)($b['user'] ?? 0)]);
@@ -364,9 +373,29 @@ switch ($r) {
             $p = $email !== '' ? q('SELECT id FROM ' . t('users') . " WHERE email = ? AND status = 'active'", [$email])->fetch() : null;
             if (!$p) fail('no_account', 404);
             if ((int)$p['id'] === (int)$u['id']) fail('share_self', 422);
-            if ((int)q('SELECT COUNT(*) FROM ' . t('wb_shares') . ' WHERE board_id = ?', [$row['id']])->fetchColumn() >= 50) fail('too_many', 422);
-            q('INSERT INTO ' . t('wb_shares') . ' (board_id, user_id, role, created_at) VALUES (?, ?, ?, ?) ON DUPLICATE KEY UPDATE role = VALUES(role)', [$row['id'], $p['id'], $role, now_utc()]);
+            [$starts, $ends] = share_window($b);
+            $have = q('SELECT ends_at FROM ' . t('wb_shares') . ' WHERE board_id = ? AND user_id = ?', [$row['id'], $p['id']])->fetch();
+            if (!$have && (int)q('SELECT COUNT(*) FROM ' . t('wb_shares') . ' WHERE board_id = ?', [$row['id']])->fetchColumn() + count(share_plans_of(t('wb_share_plans'), (string)$row['id'])) >= 50) fail('too_many', 422);
+            if ($starts !== null) {
+                // who already has it keeps it as it is: their end can be changed, a start to come would take it away now
+                if ($have) fail('already_shared', 409);
+                share_plan_put(t('wb_share_plans'), (string)$row['id'], $email, $role, null, !empty($b['notify']), $starts, $ends, (int)$u['id']);
+            } else {
+                // a change of permission only (no ends sent) keeps the end the person had
+                grant_board($row, $u, $email, $role, array_key_exists('ends', $b) ? $ends : ($have['ends_at'] ?? null), !empty($b['notify']));
+            }
         }
+        send_json(['ok' => true, 'people' => board_people($row)]);
+
+    case 'wb.share.window':
+        // {id, user | plan, starts, ends}: when a share starts (who waits: a start now shares at once, the email too if
+        // chosen) and ends (a share already made: only its end, '' = no end)
+        $u = writer();
+        $b = body();
+        $row = own_board($u, $b['id'] ?? '');
+        [$starts, $ends] = share_window($b);
+        if (isset($b['plan'])) share_plan_window(t('wb_share_plans'), (string)$row['id'], (int)$b['plan'], $starts, $ends, 'grant_board_planned');
+        else q('UPDATE ' . t('wb_shares') . ' SET ends_at = ? WHERE board_id = ? AND user_id = ?', [$ends, $row['id'], (int)($b['user'] ?? 0)]);
         send_json(['ok' => true, 'people' => board_people($row)]);
 
     case 'wb.poll':

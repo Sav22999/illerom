@@ -14,7 +14,7 @@ require_once dirname(__DIR__, 2) . '/identity/storage.php'; // the files are kep
 
 const APP_NAME = 'SavPresentations';
 const AUTH_COOKIE = SUITE_COOKIE; // the session of the whole suite (../identity/suite.php)
-const SCHEMA_VERSION = 7; // 2: versions, 3: page_rules, 4: videos (media.poster), 5: typefaces from file · 6: the accounts of the suite (../identity/suite.php) · 7: members/invites.write_until (writing for a time)
+const SCHEMA_VERSION = 8; // 2: versions, 3: page_rules, 4: videos (media.poster), 5: typefaces from file · 6: the accounts of the suite (../identity/suite.php) · 7: members/invites.write_until (writing for a time) · 8: share_plans, members/invites.ends_at (access on a schedule)
 const LANGS = ['en', 'it'];
 // What a person can do on a presentation, from the weakest: each role can do everything the ones before it can
 const ROLES = ['viewer', 'commenter', 'editor', 'owner'];

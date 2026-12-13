@@ -82,9 +82,11 @@ fails or is missing does not stop the others. A run still going makes the next o
 | `savnewsletters-schedule.php` | SavNewsletters: newsletters whose slot has come, the sending queue |
 | `savnewsletters-reminders.php` | SavNewsletters: proposals waiting for approval near their slot |
 | `savtasks-reminders.php` | SavTasks: the reminders of the tasks by email |
+| `savoffice-shares.php?app=…` | [Sharing on a schedule](#sharing-on-a-schedule): who gets access now (with the email) and whose access ends, once for each app that shares with people |
 | `backup.php` | The [backups](#backups): once a day, a little at each run until complete |
 
-A new app with something to check every 30 minutes: one more line in `JOBS` at the top of the script. Each script still
+A new app with something to check every 30 minutes: one more line in `JOBS` at the top of the script. A line can carry a
+query (`savoffice-shares.php?app=savdrive`): added to the address by URL, given as `--app=savdrive` from the command line. Each script still
 works alone (same URL and key, or command line). Do not schedule them on their own as well as `savoffice-checks.php`.
 
 - **URL:** `https://www.illerom.eu/cron/savoffice-checks.php?key=YOUR_KEY` (same key; each script may take up to 5
@@ -145,6 +147,24 @@ browser shows the reminder at its exact time anyway.
 - **URL:** `https://www.illerom.eu/cron/savtasks-reminders.php?key=YOUR_KEY` (same key)
 - **Command line:** `php /path/to/site/cron/savtasks-reminders.php` (no key required)
 - **Response:** `{"ok": true, "accounts": 2, "sent": 2, "skipped": 0}`
+
+## Sharing on a schedule
+
+In the apps that share with people (SavDocuments, SavBooks, SavSpreadsheets, SavPresentations, SavDrive, SavCalendar,
+SavWhiteboard) the owner can choose whether the person gets an email, and give the access from a time and/or until a
+time, on the half hour. The shared code is `identity/share-plans.php`: the people still waiting for their start are in a
+table of plans of each app (`share_plans`, `sch_cal_share_plans`, `sch_wb_share_plans`), not among the people, so nothing
+lets them in early; the people of each app have `ends_at`.
+
+Each app moves the plans whose start has come into its people (with the email, if chosen) and takes off the people whose
+end has come **at the start of every request of its API** (also CalDAV and the calendar feeds), so the access opens and
+closes on time whenever someone uses the app. `savoffice-shares.php` does the same every 30 minutes through
+`savoffice-checks.php`, one app per run, for the emails of the times nobody opens the app: since the times are on the half
+hour, they leave on time.
+
+- **URL:** `https://www.illerom.eu/cron/savoffice-shares.php?key=YOUR_KEY&app=savdocuments` (same key)
+- **Command line:** `php /path/to/site/cron/savoffice-shares.php --app=savdocuments` (no key required)
+- **Response:** `{"ok": true, "app": "savdocuments", "started": 1, "ended": 0, "utc": "2026-12-13 18:30"}`
 
 ## Backups
 

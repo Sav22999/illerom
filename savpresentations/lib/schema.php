@@ -24,6 +24,8 @@
 
 declare(strict_types=1);
 
+require_once dirname(__DIR__, 2) . '/identity/share-plans.php'; // the access on a schedule (share_plans_install)
+
 function schema_statements(string $p): array
 {
     $e = 'ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci';
@@ -250,6 +252,8 @@ function install_schema(PDO $pdo, string $prefix): void
     // columns added after the first version
     // writing for a time: after write_until an editor can only look (lib/decks.php, write_role)
     foreach (['members', 'invites'] as $tb) if (!$pdo->query("SHOW COLUMNS FROM `{$prefix}$tb` LIKE 'write_until'")->fetch()) $pdo->exec("ALTER TABLE `{$prefix}$tb` ADD COLUMN `write_until` DATETIME NULL AFTER `role`");
+    // access on a schedule: who waits for their start, and the end of an access (../../identity/share-plans.php)
+    foreach (['members', 'invites'] as $tb) share_plans_install($pdo, $prefix . 'share_plans', $prefix . $tb, 'write_until');
     if (!$pdo->query("SHOW COLUMNS FROM `{$prefix}media` LIKE 'poster'")->fetch()) $pdo->exec("ALTER TABLE `{$prefix}media` ADD `poster` CHAR(32) CHARACTER SET ascii COLLATE ascii_bin NOT NULL DEFAULT '' AFTER `credit`");
     $pdo->prepare("INSERT INTO `{$prefix}meta` (k, v) VALUES ('schema_version', ?) ON DUPLICATE KEY UPDATE v = VALUES(v)")
         ->execute([(string)SCHEMA_VERSION]);

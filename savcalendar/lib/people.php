@@ -369,8 +369,51 @@ function calendar_access(array $u, $cid): ?array
 /** The people a calendar is shared with, for its owner. */
 function shares_of(int $calId): array
 {
-    return array_map(fn($s) => ['id' => (int)$s['id'], 'email' => $s['email'], 'name' => $s['uname'] ?? null, 'role' => $s['role'], 'accepted' => iso($s['accepted_at']), 'invited' => iso($s['invited_at'])],
+    // ends: the end of the share; after them, who waits for the start of theirs (plan)
+    $out = array_map(fn($s) => ['id' => (int)$s['id'], 'email' => $s['email'], 'name' => $s['uname'] ?? null, 'role' => $s['role'], 'accepted' => iso($s['accepted_at']), 'invited' => iso($s['invited_at']), 'ends' => iso($s['ends_at'])],
         q('SELECT s.*, u.name uname FROM ' . t('cal_shares') . ' s LEFT JOIN ' . t('users') . ' u ON u.id = s.user_id WHERE s.calendar_id = ? ORDER BY s.id', [$calId])->fetchAll());
+    foreach (share_plans_of(t('cal_share_plans'), (string)$calId) as $p) {
+        $out[] = ['id' => $p['id'], 'plan' => true, 'scheduled' => true, 'email' => $p['email'], 'name' => q('SELECT name FROM ' . t('users') . ' WHERE email = ?', [$p['email']])->fetchColumn() ?: null,
+            'role' => $p['role'], 'accepted' => null, 'invited' => null, 'starts' => $p['starts'], 'ends' => $p['ends'], 'notify' => $p['notify']];
+    }
+    return $out;
+}
+
+// ------------------------------------------------------------------ sharing on a schedule (../../identity/share-plans.php)
+
+require_once dirname(__DIR__, 2) . '/identity/share-plans.php';
+
+/**
+ * A calendar shared with a person now: the sharing of the window, and the start of a share on a schedule. An address
+ * already there takes the new right and end; a new one gets the invitation to accept (by email when $notify, otherwise
+ * it waits in their SavCalendar). $ends: the end of the share (then it goes, link and feed too).
+ */
+function grant_cal_share(array $c, string $email, string $role, ?string $ends, bool $notify): void
+{
+    $have = q('SELECT * FROM ' . t('cal_shares') . ' WHERE calendar_id = ? AND email = ?', [$c['id'], $email])->fetch();
+    if ($have) q('UPDATE ' . t('cal_shares') . ' SET role = ?, ends_at = ? WHERE id = ?', [$role, $ends, $have['id']]);
+    else {
+        $token = new_token();
+        q('INSERT INTO ' . t('cal_shares') . ' (calendar_id, email, role, token, invited_at, ends_at) VALUES (?,?,?,?,?,?)', [$c['id'], $email, $role, $token, now_utc(), $ends]);
+        if ($notify) share_mail($c, owner_of($c), ['email' => $email, 'role' => $role, 'token' => $token, 'ends' => $ends]);
+    }
+    share_plan_drop_email(t('cal_share_plans'), (string)$c['id'], $email);
+}
+
+/** The plan of a person whose start has come: the share, as if made now (nothing when the calendar is gone). */
+function grant_cal_planned(array $p): void
+{
+    $c = q('SELECT * FROM ' . t('cal_calendars') . ' WHERE id = ?', [(int)$p['item']])->fetch();
+    if (!$c || $c['kind'] !== 'local') return;
+    $o = q('SELECT status, email FROM ' . t('users') . ' WHERE id = ?', [$c['user_id']])->fetch();
+    if (!$o || $o['status'] !== 'active' || strtolower((string)$o['email']) === $p['email']) return;
+    grant_cal_share($c, $p['email'], $p['role'] === 'edit' ? 'edit' : 'view', $p['ends'], $p['notify']);
+}
+
+/** What has come of the sharing on a schedule: at the start of every request (API, CalDAV, feeds) and from cron. */
+function share_tick(): array
+{
+    return share_plans_tick(t('cal_share_plans'), t('cal_shares'), 'grant_cal_planned');
 }
 
 function share_mail(array $cal, array $owner, array $s): void
@@ -379,7 +422,7 @@ function share_mail(array $cal, array $owner, array $s): void
     $T = people_t($lang);
     $vars = ['name' => $owner['name'] ?: $owner['email'], 'email' => $owner['email'], 'cal' => $cal['name'], 'url' => feed_url($s['token'])];
     $url = app_url() . '#/share/' . $s['token'];
-    $paras = [fill($T[$s['role'] === 'edit' ? 'sh_edit' : 'sh_view'], $vars), $T['sh_account']];
+    $paras = array_values(array_filter([fill($T[$s['role'] === 'edit' ? 'sh_edit' : 'sh_view'], $vars), share_ends_line($s['ends'] ?? null, $lang), $T['sh_account']]));
     $blocks = array_map(fn($p) => p_html($p), $paras);
     $blocks[] = '<div style="padding:6px 0 16px">' . mail_button($url, $T['sh_button']) . '</div>';
     $blocks[] = p_html(fill($T['sh_feed'], $vars), 'margin:0;font-size:13px;color:#79595A;word-break:break-all');

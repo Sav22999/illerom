@@ -8,7 +8,8 @@
  * folders     folders of an account (they only order its own documents)
  * documents   doc: JSON {settings, blocks: [{id, h, v}]}; rev grows by one at every change
  * ops         the last changes of each document, read by the people who have it open
- * shares      people with access: an account, or an address that has no account yet
+ * shares      people with access: an account, or an address that has no account yet; ends_at: the end of the access
+ * share_plans people whose access starts later (../../identity/share-plans.php): they become shares at their start
  * invites     single-use links: the first signed-in person who opens one gets access
  * visits      when an account last opened a document, and whether it starred it
  * comments    comments and personal notes (private = 1: only its author sees it)
@@ -202,5 +203,7 @@ function install_schema(PDO $pdo, string $prefix): void
     if (!$pdo->query("SHOW COLUMNS FROM `{$prefix}documents` LIKE 'preview'")->fetch()) $pdo->exec("ALTER TABLE `{$prefix}documents` ADD COLUMN `preview` TEXT NULL AFTER `doc`");
     // writing for a time: after write_until an editor can only read (lib/docs.php, write_role)
     if (!$pdo->query("SHOW COLUMNS FROM `{$prefix}shares` LIKE 'write_until'")->fetch()) $pdo->exec("ALTER TABLE `{$prefix}shares` ADD COLUMN `write_until` DATETIME NULL AFTER `role`");
+    // access on a schedule: the people still waiting for their start, and the end of an access (../../identity/share-plans.php)
+    share_plans_install($pdo, $prefix . 'share_plans', $prefix . 'shares', 'write_until');
     $pdo->prepare("INSERT INTO `{$prefix}meta` (k, v) VALUES ('schema_version', ?) ON DUPLICATE KEY UPDATE v = VALUES(v)")->execute([(string)SCHEMA_VERSION]);
 }

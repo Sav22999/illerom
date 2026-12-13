@@ -216,9 +216,64 @@ function board_people(array $b): array
     $out = [];
     $o = q('SELECT id, name, email FROM ' . t('users') . ' WHERE id = ?', [$b['user_id']])->fetch();
     if ($o) $out[] = ['id' => (int)$o['id'], 'name' => $o['name'], 'email' => $o['email'], 'role' => 'owner'];
-    foreach (q('SELECT u.id, u.name, u.email, s.role FROM ' . t('wb_shares') . ' s JOIN ' . t('users') . ' u ON u.id = s.user_id WHERE s.board_id = ? ORDER BY s.created_at', [$b['id']])->fetchAll() as $p)
-        $out[] = ['id' => (int)$p['id'], 'name' => $p['name'], 'email' => $p['email'], 'role' => $p['role'] === 'viewer' ? 'viewer' : 'editor'];
+    foreach (q('SELECT u.id, u.name, u.email, s.role, s.ends_at FROM ' . t('wb_shares') . ' s JOIN ' . t('users') . ' u ON u.id = s.user_id WHERE s.board_id = ? ORDER BY s.created_at', [$b['id']])->fetchAll() as $p)
+        $out[] = ['id' => (int)$p['id'], 'name' => $p['name'], 'email' => $p['email'], 'role' => $p['role'] === 'viewer' ? 'viewer' : 'editor', 'ends' => iso($p['ends_at'])];
+    // who waits for the start of their share (plan)
+    foreach (share_plans_of(t('wb_share_plans'), (string)$b['id']) as $p) {
+        $who = q('SELECT name FROM ' . t('users') . ' WHERE email = ?', [$p['email']])->fetch();
+        $out[] = ['id' => 0, 'plan' => $p['id'], 'scheduled' => true, 'name' => $who ? $who['name'] : $p['email'], 'email' => $p['email'], 'role' => $p['role'] === 'viewer' ? 'viewer' : 'editor',
+            'starts' => $p['starts'], 'ends' => $p['ends'], 'notify' => $p['notify']];
+    }
     return $out;
+}
+
+// ---------------------------------------------------------------- sharing on a schedule (../../identity/share-plans.php)
+
+require_once dirname(__DIR__, 2) . '/identity/share-plans.php';
+
+/**
+ * A board shared with an account now: the sharing of the window, and the start of a share on a schedule. $ends: the end
+ * of the share (then it goes). $notify: an email to them, only when the board is new for them. False when the address
+ * has no active account (any more).
+ */
+function grant_board(array $board, array $by, string $email, string $role, ?string $ends, bool $notify): bool
+{
+    $p = q('SELECT id, name, ui_lang FROM ' . t('users') . " WHERE email = ? AND status = 'active'", [$email])->fetch();
+    if (!$p || (int)$p['id'] === (int)$board['user_id']) return false;
+    $had = q('SELECT 1 FROM ' . t('wb_shares') . ' WHERE board_id = ? AND user_id = ?', [$board['id'], $p['id']])->fetchColumn();
+    q('INSERT INTO ' . t('wb_shares') . ' (board_id, user_id, role, ends_at, created_at) VALUES (?, ?, ?, ?, ?) ON DUPLICATE KEY UPDATE role = VALUES(role), ends_at = VALUES(ends_at)', [$board['id'], $p['id'], $role, $ends, now_utc()]);
+    share_plan_drop_email(t('wb_share_plans'), (string)$board['id'], $email);
+    if ($notify && !$had) {
+        $lang = (string)($p['ui_lang'] ?: 'en');
+        $T = mail_t($lang);
+        $vars = ['by' => $by['name'], 'title' => $board['title'] ?: 'SavWhiteboard', 'role' => $T['role_' . $role]];
+        send_notice($email, (string)$p['name'], $lang, fill($T['share_subject'], $vars), $T['share_title'],
+            [fill($T['hello'], ['name' => $p['name']]), fill($T['share_body'], $vars), share_ends_line($ends, $lang)], app_url() . '#/b/' . $board['bid'], $T['share_button']);
+    }
+    return true;
+}
+
+/** The plan of a person whose start has come: the share, as if made now (nothing when the board is gone or in the bin). */
+function grant_board_planned(array $p): void
+{
+    $b = q('SELECT * FROM ' . t('wb_boards') . ' WHERE id = ?', [(int)$p['item']])->fetch();
+    if (!$b || $b['trashed_at']) return;
+    $by = q('SELECT * FROM ' . t('users') . ' WHERE id = ?', [$b['user_id']])->fetch();
+    if (!$by || $by['status'] !== 'active') return;
+    grant_board($b, $by, $p['email'], $p['role'] === 'viewer' ? 'viewer' : 'editor', $p['ends'], $p['notify']);
+}
+
+/** Whose end has come goes, as when the owner removes them (also from who is on the board now). */
+function revoke_board_ended(array $row): void
+{
+    $st = q('DELETE FROM ' . t('wb_shares') . ' WHERE board_id = ? AND user_id = ? AND ends_at IS NOT NULL AND ends_at <= ?', [$row['board_id'], $row['user_id'], now_utc()]);
+    if ($st->rowCount()) q('DELETE FROM ' . t('wb_here') . ' WHERE board_id = ? AND user_id = ?', [$row['board_id'], $row['user_id']]);
+}
+
+/** What has come of the sharing on a schedule: at the start of every request and from cron. */
+function share_tick(): array
+{
+    return share_plans_tick(t('wb_share_plans'), t('wb_shares'), 'grant_board_planned', 'revoke_board_ended');
 }
 
 /** The boards shared with this person (not in the bin of their owner), for the home: whose they are and what they may do. */

@@ -1042,6 +1042,8 @@ err_search_expired|Search again, please|Ripeti la ricerca
 err_search_failed|The portal does not answer: try another one|Il portale non risponde: provane un altro
 err_server|Something went wrong|Qualcosa è andato storto
 err_bad_until|Choose a time to come, within five years.|Scegli un momento futuro, entro cinque anni.
+err_bad_window|Choose a start or an end to come, within five years; the end after the start.|Scegli un inizio o una fine futuri, entro cinque anni; la fine dopo l’inizio.
+err_already_shared|This person already has access: change the end of their access, or remove them first.|Questa persona ha già accesso: cambia la fine del suo accesso, oppure toglila prima.
 err_share_self|This is the owner already|È già il proprietario
 err_slide_too_big|This slide has too much content|Questa slide ha troppo contenuto
 err_terms_required|Accept the terms to continue|Accetta i termini per continuare

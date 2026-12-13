@@ -28,21 +28,32 @@ export async function shareDialog(W) {
     dlg.setAttribute('label', head(n));
     W.onShare?.(n);
     // people
-    const mail = h('sav-input', { type: 'email', inputmode: 'email', placeholder: t('sh_add'), 'aria-label': t('sh_add'), class: 'grow' }), role = roleSel('viewer', null, md), notify = h('sav-checkbox', { checked: true }, t('sh_notify'));
-    const add = async () => { if (!mail.value.trim()) return mail.focus(); const r = await call('share.add', { email: mail.value.trim(), role: role.value, notify: notify.checked }); if (r) toast(t('invited'), 'success'); };
+    const mail = h('sav-input', { type: 'email', inputmode: 'email', placeholder: t('sh_add'), 'aria-label': t('sh_add'), class: 'grow' }), role = roleSel('viewer', null, md), inv = L.invite();
+    // the email (or not) and, on a schedule, from a time and/or until a time (the email then leaves at the start)
+    const add = async () => {
+      if (!mail.value.trim()) return mail.focus();
+      const w = inv.value();
+      if (!w) return;
+      const r = await call('share.add', { email: mail.value.trim(), role: role.value, ...w });
+      if (r) toast(w.starts ? L.word('sch_done') : t('invited'), 'success');
+    };
     mail.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); e.stopPropagation(); add(); } });
     // who can write can do it until a time: then they only read (writing for a time)
-    const until = (p) => L.until(p, async (iso) => { const r = await call('share.until', { id: p.id, until: iso }); if (!r) throw new Error('until'); toast(t('settings_saved'), 'success'); });
-    const person = (p, owner) => h('div.person', face(p.name || p.email, null, 34), h('div.pinfo', h('b', p.name || p.email), h('small', p.pending ? t('pending') : p.email), owner ? null : until(p)),
-      owner ? h('span.muted', L.name('owner')) : roleSel(p.role, (v) => call('share.role', { id: p.id, role: v }).then(() => toast(t('settings_saved'), 'success'))),
+    const until = (p) => L.until(p, async (iso) => { const r = await call('share.until', { id: p.id, plan: p.plan, until: iso }); if (!r) throw new Error('until'); toast(t('settings_saved'), 'success'); });
+    // when the access starts (for who waits: p.plan) and ends
+    const span = (p) => L.window(p, async (w) => { const r = await call('share.window', { id: p.id, plan: p.plan, ...w }); if (!r) throw new Error('window'); toast(t('settings_saved'), 'success'); });
+    const person = (p, owner) => h('div.person', face(p.name || p.email, null, 34), h('div.pinfo', h('b', p.name || p.email, p.plan ? L.waiting() : null), h('small', p.pending ? t('pending') : p.email), owner ? null : span(p), owner ? null : until(p)),
+      owner ? h('span.muted', L.name('owner')) : roleSel(p.role, (v) => call('share.role', { id: p.id, plan: p.plan, role: v }).then(() => toast(t('settings_saved'), 'success'))),
       owner ? null : iconBtn('x', t('remove'), () => remove(p)));
     // taken away only once asked; then it can be given back (the same permission, no new email)
     const remove = async (p) => {
       if (!(await confirmRemove(p.name || p.email, title))) return;
-      if (!(await call('share.remove', { id: p.id }))) return;
+      if (!(await call('share.remove', { id: p.id, plan: p.plan }))) return;
+      const soon = (iso) => (iso && new Date(iso) > new Date() ? iso : '');
       did(t('u_share_off', { who: p.name || p.email, title }), async () => {
+        // who waited waits again (with the email at the start, if chosen); who was in keeps the end of the access still to come
         const live = p.role === 'editor' && !p.ended && p.until && new Date(p.until) > new Date();
-        const r = await api('share.add', { doc: pid, email: p.email, role: p.ended ? 'viewer' : p.role, until: live ? p.until : '', notify: false });
+        const r = await api('share.add', { doc: pid, email: p.email, role: p.ended ? 'viewer' : p.role, until: live ? p.until : '', notify: !!(p.plan && p.notify), starts: p.plan ? soon(p.starts) : '', ends: soon(p.ends) });
         if (body.isConnected) draw(r);
       }, { variant: 'neutral', icon: 'user' });
     };
@@ -67,7 +78,7 @@ export async function shareDialog(W) {
     };
 
     put(body,
-      h('section', h('h3', t('sh_people')), h('div.prow.inv', mail, role, primary(t('sh_invite'), { onclick: add })), notify),
+      h('section', h('h3', t('sh_people')), h('div.prow.inv', mail, role, primary(t('sh_invite'), { onclick: add })), inv.el),
       h('div.plist', person(d.owner, true), d.people.map((p) => person(p))),
       L.help(),
       h('section', h('h3', t('sh_general')), access, d.visibility === 'link' ? h('div.prow.lr', h('span', t('sh_anyone')), linkRole) : null, h('div.linkrow', h('code', link), btn(t('copy_link'), { icon: 'link', size: 'sm', appearance: 'outline', onclick: () => copyText(link, t('link_copied')) }))),

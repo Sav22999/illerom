@@ -11,6 +11,7 @@
 declare(strict_types=1);
 
 require_once __DIR__ . '/clean.php';
+require_once dirname(__DIR__, 2) . '/identity/share-plans.php';
 
 const PRESENCE_SECONDS = 25;
 
@@ -425,18 +426,18 @@ function card_slide(string $raw, string $role)
 function accept_invites(array $u): void
 {
     if (empty($u['email_verified_at'])) return;
-    $st = db()->prepare('SELECT deck_id, role, write_until FROM ' . t('invites') . ' WHERE email = ?');
+    $st = db()->prepare('SELECT deck_id, role, write_until, ends_at FROM ' . t('invites') . ' WHERE email = ?');
     $st->execute([mb_strtolower((string)$u['email'])]);
     foreach ($st->fetchAll() as $i) {
-        add_member((int)$i['deck_id'], (int)$u['id'], $i['role'], $i['write_until']);
+        add_member((int)$i['deck_id'], (int)$u['id'], $i['role'], $i['write_until'], $i['ends_at']);
         // the rules set on the pages while they had no account
         db()->prepare('UPDATE IGNORE ' . t('page_rules') . ' SET who = ? WHERE deck_id = ? AND who = ?')->execute(['u:' . (int)$u['id'], $i['deck_id'], 'e:' . mb_strtolower((string)$u['email'])]);
     }
     db()->prepare('DELETE FROM ' . t('invites') . ' WHERE email = ?')->execute([mb_strtolower((string)$u['email'])]);
 }
 
-/** Adds someone, never lowering the role they already have (a higher one takes its end of the writing, or none). */
-function add_member(int $deckId, int $userId, string $role, ?string $until = null): void
+/** Adds someone, never lowering the role they already have (a higher one takes its end of the writing, or none, and its end of the access). */
+function add_member(int $deckId, int $userId, string $role, ?string $until = null, ?string $ends = null): void
 {
     $st = db()->prepare('SELECT owner_id FROM ' . t('decks') . ' WHERE id = ?');
     $st->execute([$deckId]);
@@ -445,7 +446,69 @@ function add_member(int $deckId, int $userId, string $role, ?string $until = nul
     $st->execute([$deckId, $userId]);
     $old = (string)$st->fetchColumn();
     if ($old !== '' && role_rank($old) >= role_rank($role)) return;
-    db()->prepare('INSERT INTO ' . t('members') . ' (deck_id, user_id, role, write_until, created_at) VALUES (?,?,?,?,?) ON DUPLICATE KEY UPDATE role = VALUES(role), write_until = VALUES(write_until)')->execute([$deckId, $userId, $role, $until, now_utc()]);
+    db()->prepare('INSERT INTO ' . t('members') . ' (deck_id, user_id, role, write_until, ends_at, created_at) VALUES (?,?,?,?,?,?) ON DUPLICATE KEY UPDATE role = VALUES(role), write_until = VALUES(write_until), ends_at = VALUES(ends_at)')->execute([$deckId, $userId, $role, $until, $ends, now_utc()]);
+}
+
+// ---------------------------------------------------------------- people on a schedule (../../identity/share-plans.php)
+
+/**
+ * A person gets access to a presentation now: an account becomes a member, an address an invitation. $until: the end of
+ * the writing, $ends: the end of the access, $notify: the email (unless they turned it off). True when it is an invitation.
+ */
+function grant_share(array $d, array $by, string $email, string $role, ?string $until, ?string $ends, bool $notify): bool
+{
+    $st = db()->prepare('SELECT * FROM ' . t('users') . ' WHERE email = ?');
+    $st->execute([$email]);
+    $row = $st->fetch() ?: null;
+    $known = $row && !empty($row['email_verified_at']);
+    if ($known) {
+        if ((int)$row['id'] === (int)$d['owner_id']) return false; // the owner (the API says so before)
+        db()->prepare('INSERT INTO ' . t('members') . ' (deck_id, user_id, role, write_until, ends_at, created_at) VALUES (?,?,?,?,?,?) ON DUPLICATE KEY UPDATE role = VALUES(role), write_until = VALUES(write_until), ends_at = VALUES(ends_at)')->execute([$d['id'], $row['id'], $role, $until, $ends, now_utc()]);
+    } else {
+        db()->prepare('INSERT INTO ' . t('invites') . ' (deck_id, email, role, write_until, ends_at, created_at) VALUES (?,?,?,?,?,?) ON DUPLICATE KEY UPDATE role = VALUES(role), write_until = VALUES(write_until), ends_at = VALUES(ends_at)')->execute([$d['id'], $email, $role, $until, $ends, now_utc()]);
+    }
+    share_plan_drop_email(t('share_plans'), (string)$d['id'], $email);
+    $set = $known ? (json_decode((string)($row['settings'] ?? ''), true) ?: []) : [];
+    if ($notify && ($set['mailShare'] ?? true) && (!$known || $row['status'] === 'active')) {
+        $lang = $known ? $row['ui_lang'] : $by['ui_lang'];
+        $T = mail_t($lang);
+        $v = ['by' => $by['name'] . ' (' . $by['email'] . ')', 'title' => $d['title'], 'role' => $T['role_' . $role]];
+        send_notice($email, $known ? $row['name'] : '', $lang, fill($T['share_subject'], ['by' => $by['name'], 'title' => $d['title']]), $T['share_title'],
+            [fill($T['share_body'], $v), share_ends_line($ends, $lang), $known ? '' : $T['share_signup'], $T['share_warn']], app_url() . '?d=' . $d['uid'], $T['share_button']);
+    }
+    return !$known;
+}
+
+/** The plan of a person whose start has come: the access, as if shared now (nothing when the presentation is gone). */
+function grant_planned(array $p): void
+{
+    $st = db()->prepare('SELECT d.*, u.status AS owner_status FROM ' . t('decks') . ' d JOIN ' . t('users') . ' u ON u.id = d.owner_id WHERE d.id = ?');
+    $st->execute([(int)$p['item']]);
+    $d = $st->fetch();
+    if (!$d || $d['owner_status'] !== 'active') return;
+    $st = db()->prepare('SELECT * FROM ' . t('users') . ' WHERE id = ?');
+    $st->execute([$d['owner_id']]);
+    $by = $st->fetch();
+    $until = $p['role'] === 'editor' && !empty($p['extra']['until']) ? (string)$p['extra']['until'] : null;
+    // writing for a time already over at the start: the person only looks
+    $role = $until !== null && $until <= now_utc() ? 'viewer' : $p['role'];
+    grant_share($d, $by, $p['email'], $role, $role === 'editor' ? $until : null, $p['ends'], $p['notify']);
+}
+
+/** Whose end has come goes, with their permissions on single pages (as when the owner removes them). */
+function revoke_ended(array $row, string $table): void
+{
+    $member = $table === t('members');
+    $who = $member ? (int)$row['user_id'] : (string)$row['email'];
+    $st = db()->prepare("DELETE FROM $table WHERE deck_id = ? AND " . ($member ? 'user_id' : 'email') . ' = ? AND ends_at IS NOT NULL AND ends_at <= ?');
+    $st->execute([$row['deck_id'], $who, now_utc()]);
+    if ($st->rowCount()) db()->prepare('DELETE FROM ' . t('page_rules') . ' WHERE deck_id = ? AND who = ?')->execute([$row['deck_id'], ($member ? 'u:' : 'e:') . $who]);
+}
+
+/** What has come of the access on a schedule: at the start of every request and from cron. */
+function share_tick(): array
+{
+    return share_plans_tick(t('share_plans'), [t('members'), t('invites')], 'grant_planned', 'revoke_ended');
 }
 
 // ---------------------------------------------------------------- versions

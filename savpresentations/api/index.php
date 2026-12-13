@@ -5,7 +5,8 @@
  * Accounts:      auth.config, me, register, login, resend, verify, forgot, reset, logout, password, profile, settings, export, delete
  * Home:          home.list, folder.create|rename|delete, deck.create|get|sync|move|trash|restore|purge|duplicate|template
  * Pages:         page.rules, page.rule (permissions of single people on single pages)
- * Sharing:       share.get, share.access, share.invite, share.role, share.remove, share.link, share.unlink, share.accept, deck.leave
+ * Sharing:       share.get, share.access, share.invite, share.role, share.until, share.window, share.remove, share.link, share.unlink, share.accept, deck.leave
+ *                (a person can get access from a time and/or until a time: share.invite {starts, ends}, share.window; {plan: id} = still waiting)
  * Versions:      version.list|get|save|restore
  * Comments:      comment.list|add|edit|resolve|delete        Personal notes: note.list|save|delete
  * Pictures:      media (public by id), media.upload, media.video.begin|piece|end|drop, media.list, media.delete, media.import, media.poster, search, search.thumb
@@ -36,6 +37,8 @@ if ($r === 'media') serve_media((string)($_GET['id'] ?? ''));
 if ($r === 'font') serve_font((string)($_GET['id'] ?? ''));
 if ($_SERVER['REQUEST_METHOD'] === 'POST' && !in_array($r, ['media.upload', 'media.video.piece', 'font.upload'], true) && stripos((string)($_SERVER['CONTENT_TYPE'] ?? ''), 'application/json') !== 0) fail('bad_request', 415);
 remember_app_url();
+// access on a schedule: the people whose start has come get in, those whose end has come go (../../identity/share-plans.php)
+share_tick();
 
 function only(string $method): void
 {
@@ -660,18 +663,27 @@ switch ($r) {
         $u = reader();
         [$d, $role] = require_deck($u, (string)($_GET['d'] ?? ''), 'editor');
         // until: the end of the writing (only for who can write); ended: it is past, they now only look
-        $end = fn($p) => ['until' => $p['role'] === 'editor' ? iso($p['write_until']) : null, 'ended' => write_role((string)$p['role'], $p['write_until']) !== $p['role']];
-        $st = db()->prepare('SELECT u.id, u.name, u.email, m.role, m.write_until FROM ' . t('members') . ' m JOIN ' . t('users') . ' u ON u.id = m.user_id WHERE m.deck_id = ? ORDER BY u.name');
+        // ends: the end of the access
+        $end = fn($p) => ['until' => $p['role'] === 'editor' ? iso($p['write_until']) : null, 'ended' => write_role((string)$p['role'], $p['write_until']) !== $p['role'], 'ends' => iso($p['ends_at'])];
+        $st = db()->prepare('SELECT u.id, u.name, u.email, m.role, m.write_until, m.ends_at FROM ' . t('members') . ' m JOIN ' . t('users') . ' u ON u.id = m.user_id WHERE m.deck_id = ? ORDER BY u.name');
         $st->execute([$d['id']]);
         $members = array_map(fn($m) => ['id' => (int)$m['id'], 'name' => $m['name'], 'email' => $m['email'], 'role' => $m['role'], 'color' => user_color((int)$m['id'])] + $end($m), $st->fetchAll());
-        $st = db()->prepare('SELECT email, role, write_until FROM ' . t('invites') . ' WHERE deck_id = ? ORDER BY email');
+        $st = db()->prepare('SELECT email, role, write_until, ends_at FROM ' . t('invites') . ' WHERE deck_id = ? ORDER BY email');
         $st->execute([$d['id']]);
         $invites = array_map(fn($i) => ['email' => $i['email'], 'role' => $i['role']] + $end($i), $st->fetchAll());
+        // who waits for the start of their access
+        $plans = [];
+        foreach (share_plans_of(t('share_plans'), (string)$d['id']) as $p) {
+            $who = user_by_email($p['email']);
+            $known = $who && !empty($who['email_verified_at']);
+            $plans[] = ['plan' => $p['id'], 'scheduled' => true, 'email' => $p['email'], 'name' => $known ? $who['name'] : null, 'color' => $known ? user_color((int)$who['id']) : null, 'role' => $p['role'],
+                'until' => $p['role'] === 'editor' && !empty($p['extra']['until']) ? iso($p['extra']['until']) : null, 'ended' => false, 'starts' => $p['starts'], 'ends' => $p['ends'], 'notify' => $p['notify']];
+        }
         $st = db()->prepare('SELECT l.id, l.role, l.label, l.created_at, l.expires_at, l.used_at, u.name FROM ' . t('links') . ' l LEFT JOIN ' . t('users') . ' u ON u.id = l.used_by WHERE l.deck_id = ? ORDER BY l.id DESC LIMIT 50');
         $st->execute([$d['id']]);
         $links = array_map(fn($l) => ['id' => (int)$l['id'], 'role' => $l['role'], 'label' => $l['label'], 'created' => iso($l['created_at']), 'expires' => iso($l['expires_at']), 'used' => iso($l['used_at']), 'by' => $l['name']], $st->fetchAll());
         $o = user_row((int)$d['owner_id']);
-        send_json(['ok' => true, 'role' => $role, 'access' => $d['access'], 'linkRole' => $d['link_role'], 'owner' => ['id' => (int)$o['id'], 'name' => $o['name'], 'email' => $o['email'], 'color' => user_color((int)$o['id'])], 'members' => $members, 'invites' => $invites, 'links' => $links]);
+        send_json(['ok' => true, 'role' => $role, 'access' => $d['access'], 'linkRole' => $d['link_role'], 'owner' => ['id' => (int)$o['id'], 'name' => $o['name'], 'email' => $o['email'], 'color' => user_color((int)$o['id'])], 'members' => $members, 'invites' => $invites, 'plans' => $plans, 'links' => $links]);
 
     case 'share.access':
         $u = writer();
@@ -689,34 +701,54 @@ switch ($r) {
         $email = mb_strtolower(s($b, 'email', 190));
         valid_email($email);
         $role = share_role($b);
+        $until = $role === 'editor' ? clean_until($b['until'] ?? '') : null; // writing for a time (giving back a person removed)
+        // on a schedule: from a time (then the person waits, and the email leaves at the start) and/or until a time
+        [$starts, $ends] = share_window($b);
         if ($email === mb_strtolower((string)$u['email'])) fail('share_self', 422);
         record_attempt('invite');
         $row = user_by_email($email);
-        $known = $row && !empty($row['email_verified_at']);
-        if ($known) {
-            if ((int)$row['id'] === (int)$d['owner_id']) fail('share_self', 422);
-            db()->prepare('INSERT INTO ' . t('members') . ' (deck_id, user_id, role, created_at) VALUES (?,?,?,?) ON DUPLICATE KEY UPDATE role = VALUES(role), write_until = NULL')->execute([$d['id'], $row['id'], $role, now_utc()]);
-        } else {
-            db()->prepare('INSERT INTO ' . t('invites') . ' (deck_id, email, role, created_at) VALUES (?,?,?,?) ON DUPLICATE KEY UPDATE role = VALUES(role), write_until = NULL')->execute([$d['id'], $email, $role, now_utc()]);
+        if ($row && !empty($row['email_verified_at']) && (int)$row['id'] === (int)$d['owner_id']) fail('share_self', 422);
+        if ($starts !== null) {
+            // who already has access keeps it as it is: their end can be changed, a start to come would take it away now
+            $st = db()->prepare('SELECT (SELECT COUNT(*) FROM ' . t('members') . ' WHERE deck_id = ? AND user_id = ?) + (SELECT COUNT(*) FROM ' . t('invites') . ' WHERE deck_id = ? AND email = ?)');
+            $st->execute([$d['id'], $row ? $row['id'] : 0, $d['id'], $email]);
+            if ((int)$st->fetchColumn() > 0) fail('already_shared', 409);
+            share_plan_put(t('share_plans'), (string)$d['id'], $email, $role, $until ? ['until' => $until] : null, !empty($b['notify']), $starts, $ends, (int)$u['id']);
+            send_json(['ok' => true, 'scheduled' => true]);
         }
-        $set = $known ? (json_decode((string)$row['settings'], true) ?: []) : [];
-        if (!empty($b['notify']) && ($set['mailShare'] ?? true) && (!$known || $row['status'] === 'active')) {
-            $lang = $known ? $row['ui_lang'] : $u['ui_lang'];
-            $T = mail_t($lang);
-            $v = ['by' => $u['name'] . ' (' . $u['email'] . ')', 'title' => $d['title'], 'role' => $T['role_' . $role]];
-            send_notice($email, $known ? $row['name'] : '', $lang, fill($T['share_subject'], ['by' => $u['name'], 'title' => $d['title']]), $T['share_title'], [fill($T['share_body'], $v), $known ? '' : $T['share_signup'], $T['share_warn']], app_url() . '?d=' . $d['uid'], $T['share_button']);
-        }
-        send_json(['ok' => true, 'pending' => !$known]);
+        send_json(['ok' => true, 'pending' => grant_share($d, $u, $email, $role, $until, $ends, !empty($b['notify']))]);
 
     case 'share.until':
         // Writing for a time: the end of the writing of a person who can write ('' = no end)
         $u = writer();
         $b = body();
         [$d] = require_deck($u, (string)($b['d'] ?? ''), 'owner');
+        $until = clean_until($b['until'] ?? '');
+        if (isset($b['plan'])) {
+            $p = share_plan_get(t('share_plans'), (string)$d['id'], (int)$b['plan']);
+            if ($p && $p['role'] === 'editor') share_plan_role(t('share_plans'), (string)$d['id'], (int)$p['id'], 'editor', $until ? ['until' => $until] : []);
+            send_json(['ok' => true]);
+        }
         $byEmail = isset($b['email']);
         $table = t($byEmail ? 'invites' : 'members');
         $col = $byEmail ? 'email' : 'user_id';
-        db()->prepare("UPDATE $table SET write_until = ? WHERE deck_id = ? AND $col = ? AND role = 'editor'")->execute([clean_until($b['until'] ?? ''), $d['id'], $byEmail ? mb_strtolower(s($b, 'email', 190)) : (int)($b['user'] ?? 0)]);
+        db()->prepare("UPDATE $table SET write_until = ? WHERE deck_id = ? AND $col = ? AND role = 'editor'")->execute([$until, $d['id'], $byEmail ? mb_strtolower(s($b, 'email', 190)) : (int)($b['user'] ?? 0)]);
+        send_json(['ok' => true]);
+
+    case 'share.window':
+        // Access on a schedule: {user | email | plan, starts, ends}. For who waits (plan), a start now gives the access at
+        // once (email included, if chosen); for who is in, only the end ('' = no end)
+        $u = writer();
+        $b = body();
+        [$d] = require_deck($u, (string)($b['d'] ?? ''), 'owner');
+        [$starts, $ends] = share_window($b);
+        if (isset($b['plan'])) share_plan_window(t('share_plans'), (string)$d['id'], (int)$b['plan'], $starts, $ends, 'grant_planned');
+        else {
+            $byEmail = isset($b['email']);
+            $table = t($byEmail ? 'invites' : 'members');
+            $col = $byEmail ? 'email' : 'user_id';
+            db()->prepare("UPDATE $table SET ends_at = ? WHERE deck_id = ? AND $col = ?")->execute([$ends, $d['id'], $byEmail ? mb_strtolower(s($b, 'email', 190)) : (int)($b['user'] ?? 0)]);
+        }
         send_json(['ok' => true]);
 
     case 'share.role':
@@ -724,6 +756,12 @@ switch ($r) {
         $u = writer();
         $b = body();
         [$d] = require_deck($u, (string)($b['d'] ?? ''), 'owner');
+        if (isset($b['plan'])) {
+            // who waits for the start of their access
+            if ($r === 'share.role') share_plan_role(t('share_plans'), (string)$d['id'], (int)$b['plan'], share_role($b), []);
+            else share_plan_remove(t('share_plans'), (string)$d['id'], (int)$b['plan']);
+            send_json(['ok' => true]);
+        }
         $byEmail = isset($b['email']);
         $who = [$byEmail ? mb_strtolower(s($b, 'email', 190)) : (int)($b['user'] ?? 0)];
         $table = t($byEmail ? 'invites' : 'members');

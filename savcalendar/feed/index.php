@@ -29,6 +29,7 @@ function gone(int $code, string $text): void
 }
 
 if (!credentials()) gone(503, 'Not installed');
+share_tick(); // a calendar shared until a time: once over, its feed stops too (lib/people.php)
 $token = (string)($_GET['t'] ?? '');
 if (!preg_match('/^[a-f0-9]{32}$/', $token)) gone(404, 'Not found');
 if (too_many_attempts('feed_miss', 30, 10)) gone(429, 'Too many requests');

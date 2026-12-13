@@ -147,6 +147,8 @@ const T = {
   err_comment_empty: ['Write something first.', 'Prima scrivi qualcosa.'],
   err_move_owner: ['Things can only move inside the drive of their owner.', 'Le cose si possono spostare solo dentro il drive di chi le possiede.'],
   err_share_self: ['This is your own address.', 'Questo è il tuo indirizzo.'],
+  err_bad_window: ['Choose a start or an end to come, within five years; the end after the start.', 'Scegli un inizio o una fine futuri, entro cinque anni; la fine dopo l’inizio.'],
+  err_already_shared: ['This person already has a level here: change the end of their access, or remove them first.', 'Questa persona ha già un livello qui: cambia la fine del suo accesso, oppure toglila prima.'],
   delete: ['Delete', 'Elimina'],
   someone: ['Someone', 'Qualcuno'],
   no_comments: ['No comments yet.', 'Ancora nessun commento.'],

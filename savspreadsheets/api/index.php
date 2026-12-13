@@ -6,7 +6,8 @@
  *               auth.password, auth.forgot, auth.reset, auth.prefs, auth.profile, auth.export, auth.delete
  * Home:         doc.list, doc.previews, folder.create, folder.rename, folder.delete
  * Workbooks:    doc.create, doc.get, doc.sync, doc.duplicate, doc.move, doc.star, doc.trash, doc.restore, doc.delete, doc.empty_trash, doc.leave
- * Sharing:      share.get, share.visibility, share.add, share.role, share.remove, invite.create, invite.remove, invite.accept
+ * Sharing:      share.get, share.visibility, share.add, share.role, share.until, share.window, share.remove, invite.create, invite.remove, invite.accept
+ *               (a person can get access from a time and/or until a time: share.add {starts, ends}, share.window; plan: true = still waiting)
  * Comments:     comment.list, comment.add, comment.resolve, comment.delete  (private = personal notes; block = the cell, "<sheet>!A1")
  * Versions:     version.list, version.get, version.save, version.restore
  * Abuse:        report.add
@@ -38,6 +39,8 @@ if (!credentials()) fail('not_installed', 503);
 // POST is JSON: a form of another site cannot send it
 if ($_SERVER['REQUEST_METHOD'] === 'POST' && stripos((string)($_SERVER['CONTENT_TYPE'] ?? ''), 'application/json') !== 0) fail('bad_request', 415);
 remember_app_url();
+// access on a schedule: the people whose start has come get in, those whose end has come go (../../identity/share-plans.php)
+share_tick();
 
 function only(string $method): void
 {
@@ -178,11 +181,18 @@ function share_role($v): string
 
 function out_share(array $d): array
 {
-    $st = db()->prepare('SELECT s.id, s.email, s.role, s.write_until, s.user_id, u.name FROM ' . t('shares') . ' s LEFT JOIN ' . t('users') . ' u ON u.id = s.user_id WHERE s.doc_id = ? ORDER BY s.id');
+    $st = db()->prepare('SELECT s.id, s.email, s.role, s.write_until, s.ends_at, s.user_id, u.name FROM ' . t('shares') . ' s LEFT JOIN ' . t('users') . ' u ON u.id = s.user_id WHERE s.doc_id = ? ORDER BY s.id');
     $st->execute([$d['id']]);
-    // until: the end of the writing (only for who can write); ended: it is past, they now only read
+    // until: the end of the writing (only for who can write); ended: it is past, they now only read; ends: the end of the access
     $people = array_map(fn($p) => ['id' => (int)$p['id'], 'email' => $p['email'], 'name' => $p['name'], 'role' => $p['role'], 'pending' => $p['user_id'] === null,
-        'until' => $p['role'] === 'editor' ? iso($p['write_until']) : null, 'ended' => write_role((string)$p['role'], $p['write_until']) !== $p['role']], $st->fetchAll());
+        'until' => $p['role'] === 'editor' ? iso($p['write_until']) : null, 'ended' => write_role((string)$p['role'], $p['write_until']) !== $p['role'], 'ends' => iso($p['ends_at'])], $st->fetchAll());
+    // who waits for the start of their access (plan: true), after them
+    foreach (share_plans_of(t('share_plans'), (string)$d['id']) as $p) {
+        $st = db()->prepare('SELECT name FROM ' . t('users') . ' WHERE email = ? AND email_verified_at IS NOT NULL');
+        $st->execute([$p['email']]);
+        $people[] = ['id' => $p['id'], 'plan' => true, 'scheduled' => true, 'email' => $p['email'], 'name' => $st->fetchColumn() ?: null, 'role' => $p['role'], 'pending' => false,
+            'until' => $p['role'] === 'editor' ? ($p['extra']['until'] ?? null ? iso($p['extra']['until']) : null) : null, 'ended' => false, 'starts' => $p['starts'], 'ends' => $p['ends'], 'notify' => $p['notify']];
+    }
     $o = user_row((int)$d['owner_id']);
     $st = db()->prepare('SELECT i.id, i.role, i.label, i.expires_at, i.used_at, u.name FROM ' . t('invites') . ' i LEFT JOIN ' . t('users') . ' u ON u.id = i.used_by WHERE i.doc_id = ? ORDER BY i.id DESC LIMIT 50');
     $st->execute([$d['id']]);
@@ -698,26 +708,21 @@ switch ($r) {
         valid_email($email);
         $role = share_role($b['role'] ?? '');
         $until = $role === 'editor' ? clean_until($b['until'] ?? '') : null;
+        // on a schedule: from a time (then the person waits, and the email leaves at the start) and/or until a time
+        [$starts, $ends] = share_window($b);
         if ($email === mb_strtolower((string)$u['email'])) fail('share_self', 422);
-        $st = db()->prepare('SELECT COUNT(*) FROM ' . t('shares') . ' WHERE doc_id = ?');
-        $st->execute([$d['id']]);
+        $st = db()->prepare('SELECT (SELECT COUNT(*) FROM ' . t('shares') . ' WHERE doc_id = ?) + (SELECT COUNT(*) FROM ' . t('share_plans') . ' WHERE item = ?)');
+        $st->execute([$d['id'], (string)$d['id']]);
         if ((int)$st->fetchColumn() >= 200) fail('too_many_people', 422);
         record_attempt('share');
-        $st = db()->prepare('SELECT id, name, ui_lang FROM ' . t('users') . ' WHERE email = ? AND email_verified_at IS NOT NULL');
-        $st->execute([$email]);
-        $row = $st->fetch() ?: null;
-        $st = db()->prepare('SELECT 1 FROM ' . t('shares') . ' WHERE doc_id = ? AND email = ?');
-        $st->execute([$d['id'], $email]);
-        $new = !$st->fetchColumn();
-        db()->prepare('INSERT INTO ' . t('shares') . ' (doc_id, user_id, email, role, write_until, created_at) VALUES (?,?,?,?,?,?) ON DUPLICATE KEY UPDATE role = VALUES(role), write_until = VALUES(write_until), user_id = COALESCE(user_id, VALUES(user_id))')
-            ->execute([$d['id'], $row ? $row['id'] : null, $email, $role, $until, now_utc()]);
-        // who already has an account may have asked not to be told by email (settings)
-        if ($new && !empty($b['notify']) && !($row && (prefs_of((int)$row['id'])['mailShare'] ?? true) === false)) {
-            $lang = $row ? (string)$row['ui_lang'] : (string)$u['ui_lang'];
-            $T = mail_t($lang);
-            $vars = ['by' => $u['name'], 'title' => $d['title'], 'role' => $T['roles'][$role]];
-            send_notice($email, $row ? (string)$row['name'] : '', $lang, fill($T['share_subject'], $vars), $T['share_title'],
-                [$row ? fill($T['hello'], ['name' => $row['name']]) : $T['hello_plain'], fill($T['share_body'], $vars), $row ? '' : $T['share_signup']], app_url() . '#/d/' . $d['pid'], $T['share_button']);
+        if ($starts !== null) {
+            // who already has access keeps it as it is: their end can be changed, a start to come would take it away now
+            $st = db()->prepare('SELECT 1 FROM ' . t('shares') . ' WHERE doc_id = ? AND email = ?');
+            $st->execute([$d['id'], $email]);
+            if ($st->fetchColumn()) fail('already_shared', 409);
+            share_plan_put(t('share_plans'), (string)$d['id'], $email, $role, $until ? ['until' => $until] : null, !empty($b['notify']), $starts, $ends, (int)$u['id']);
+        } else {
+            grant_share($d, $u, $email, $role, $until, $ends, !empty($b['notify']));
         }
         send_json(out_share($d));
 
@@ -725,20 +730,39 @@ switch ($r) {
         $u = writer();
         [$d] = require_doc($u, pid(), 'owner');
         // another permission: an end of the writing set before no longer holds
-        db()->prepare('UPDATE ' . t('shares') . ' SET role = ?, write_until = NULL WHERE id = ? AND doc_id = ?')->execute([share_role(body()['role'] ?? ''), (int)(body()['id'] ?? 0), $d['id']]);
+        if (!empty(body()['plan'])) share_plan_role(t('share_plans'), (string)$d['id'], (int)(body()['id'] ?? 0), share_role(body()['role'] ?? ''), []);
+        else db()->prepare('UPDATE ' . t('shares') . ' SET role = ?, write_until = NULL WHERE id = ? AND doc_id = ?')->execute([share_role(body()['role'] ?? ''), (int)(body()['id'] ?? 0), $d['id']]);
         send_json(out_share($d));
 
     case 'share.until':
         // Writing for a time: the end of the writing of a person who can write ('' = no end)
         $u = writer();
         [$d] = require_doc($u, pid(), 'owner');
-        db()->prepare('UPDATE ' . t('shares') . ' SET write_until = ? WHERE id = ? AND doc_id = ? AND role = \'editor\'')->execute([clean_until(body()['until'] ?? ''), (int)(body()['id'] ?? 0), $d['id']]);
+        $until = clean_until(body()['until'] ?? '');
+        if (!empty(body()['plan'])) {
+            $p = share_plan_get(t('share_plans'), (string)$d['id'], (int)(body()['id'] ?? 0));
+            if ($p && $p['role'] === 'editor') share_plan_role(t('share_plans'), (string)$d['id'], (int)$p['id'], 'editor', $until ? ['until' => $until] : []);
+        } else {
+            db()->prepare('UPDATE ' . t('shares') . ' SET write_until = ? WHERE id = ? AND doc_id = ? AND role = \'editor\'')->execute([$until, (int)(body()['id'] ?? 0), $d['id']]);
+        }
+        send_json(out_share($d));
+
+    case 'share.window':
+        // Access on a schedule: {id, plan, starts, ends}. For who waits, a start now gives the access at once (email
+        // included, if chosen); for who is in, only the end ('' = no end)
+        $u = writer();
+        [$d] = require_doc($u, pid(), 'owner');
+        [$starts, $ends] = share_window(body());
+        $id = (int)(body()['id'] ?? 0);
+        if (!empty(body()['plan'])) share_plan_window(t('share_plans'), (string)$d['id'], $id, $starts, $ends, 'grant_planned');
+        else db()->prepare('UPDATE ' . t('shares') . ' SET ends_at = ? WHERE id = ? AND doc_id = ?')->execute([$ends, $id, $d['id']]);
         send_json(out_share($d));
 
     case 'share.remove':
         $u = writer();
         [$d] = require_doc($u, pid(), 'owner');
-        db()->prepare('DELETE FROM ' . t('shares') . ' WHERE id = ? AND doc_id = ?')->execute([(int)(body()['id'] ?? 0), $d['id']]);
+        if (!empty(body()['plan'])) share_plan_remove(t('share_plans'), (string)$d['id'], (int)(body()['id'] ?? 0));
+        else db()->prepare('DELETE FROM ' . t('shares') . ' WHERE id = ? AND doc_id = ?')->execute([(int)(body()['id'] ?? 0), $d['id']]);
         send_json(out_share($d));
 
     case 'invite.create':

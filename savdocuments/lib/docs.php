@@ -4,6 +4,7 @@
 declare(strict_types=1);
 
 require_once __DIR__ . '/clean.php';
+require_once dirname(__DIR__, 2) . '/identity/share-plans.php';
 
 function role_rank(string $r): int
 {
@@ -280,6 +281,54 @@ function keep_version(array $d, int $uid, string $name = ''): void
     $st = db()->prepare('SELECT id FROM ' . t('versions') . ' WHERE doc_id = ? ORDER BY (name <> \'\') DESC, id DESC LIMIT 1000 OFFSET ' . KEEP_VERSIONS);
     $st->execute([$d['id']]);
     foreach ($st->fetchAll(PDO::FETCH_COLUMN) as $id) db()->prepare('DELETE FROM ' . t('versions') . ' WHERE id = ?')->execute([$id]);
+}
+
+/**
+ * A person gets access to a document now: the sharing of the window, and the start of an access on a schedule. $until:
+ * the end of the writing (editors), $ends: the end of the access. $notify: the email (unless they turned it off).
+ */
+function grant_share(array $d, array $by, string $email, string $role, ?string $until, ?string $ends, bool $notify): void
+{
+    $st = db()->prepare('SELECT id, name, ui_lang FROM ' . t('users') . ' WHERE email = ? AND email_verified_at IS NOT NULL');
+    $st->execute([$email]);
+    $row = $st->fetch() ?: null;
+    $st = db()->prepare('SELECT 1 FROM ' . t('shares') . ' WHERE doc_id = ? AND email = ?');
+    $st->execute([$d['id'], $email]);
+    $new = !$st->fetchColumn();
+    db()->prepare('INSERT INTO ' . t('shares') . ' (doc_id, user_id, email, role, write_until, ends_at, created_at) VALUES (?,?,?,?,?,?,?) ON DUPLICATE KEY UPDATE role = VALUES(role), write_until = VALUES(write_until), ends_at = VALUES(ends_at), user_id = COALESCE(user_id, VALUES(user_id))')
+        ->execute([$d['id'], $row ? $row['id'] : null, $email, $role, $until, $ends, now_utc()]);
+    share_plan_drop_email(t('share_plans'), (string)$d['id'], $email);
+    // who already has an account may have asked not to be told by email (settings)
+    if ($new && $notify && !($row && (prefs_of((int)$row['id'])['mailShare'] ?? true) === false)) {
+        $lang = $row ? (string)$row['ui_lang'] : (string)$by['ui_lang'];
+        $T = mail_t($lang);
+        $vars = ['by' => $by['name'], 'title' => $d['title'], 'role' => $T['roles'][$role]];
+        send_notice($email, $row ? (string)$row['name'] : '', $lang, fill($T['share_subject'], $vars), $T['share_title'],
+            [$row ? fill($T['hello'], ['name' => $row['name']]) : $T['hello_plain'], fill($T['share_body'], $vars), share_ends_line($ends, $lang), $row ? '' : $T['share_signup']], app_url() . '#/d/' . $d['pid'], $T['share_button']);
+    }
+}
+
+/** The plan of a person whose start has come: the access, as if shared now (nothing when the document is gone). */
+function grant_planned(array $p): void
+{
+    $st = db()->prepare('SELECT * FROM ' . t('documents') . ' WHERE id = ?');
+    $st->execute([(int)$p['item']]);
+    $d = $st->fetch();
+    if (!$d || $d['deleted_at'] || $d['status'] !== 'active') return;
+    $st = db()->prepare('SELECT * FROM ' . t('users') . ' WHERE id = ?');
+    $st->execute([$d['owner_id']]);
+    $by = $st->fetch();
+    if (!$by || $by['status'] !== 'active') return;
+    $until = $p['role'] === 'editor' && !empty($p['extra']['until']) ? (string)$p['extra']['until'] : null;
+    // writing for a time already over at the start: the person only reads
+    $role = $until !== null && $until <= now_utc() ? 'viewer' : $p['role'];
+    grant_share($d, $by, $p['email'], $role, $role === 'editor' ? $until : null, $p['ends'], $p['notify']);
+}
+
+/** What has come of the access on a schedule (../../identity/share-plans.php): at the start of every request and from cron. */
+function share_tick(): array
+{
+    return share_plans_tick(t('share_plans'), t('shares'), 'grant_planned');
 }
 
 /** Shares and invitations sent to an address become those of the account that confirms it. */

@@ -8,7 +8,8 @@
  * Calendar:     cal.init, cal.prefs, cal.events, cal.cal.save, cal.cal.delete, cal.cal.order, cal.cal.export, cal.cal.ics, cal.subscribe, cal.refresh, cal.import,
  *               cal.feed, cal.event.save, cal.event.delete, cal.event.get, cal.search, cal.sch.create
  * Devices:      cal.dav, cal.dav.password, cal.dav.revoke (the passwords of the devices that sync through dav/, CalDAV)
- * People:       cal.share.list, cal.share.add, cal.share.role, cal.share.remove (a calendar shared by email, by its owner),
+ * People:       cal.share.list, cal.share.add, cal.share.role, cal.share.window, cal.share.remove (a calendar shared by email, by its
+ *               owner; on a schedule: cal.share.add {starts, ends, notify}, {plan: true} = who waits for the start),
  *               cal.share.peek, cal.share.accept, cal.share.decline (the person it is shared with); the guests of an event
  *               travel with cal.event.save (guests: [{email, name}]) and answer on ../invite/<token>
  * Feed:         ../feed/<token>.ics (no account: the private link is the key)
@@ -41,6 +42,8 @@ if (!credentials()) fail('not_installed', 503);
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST' && stripos((string)($_SERVER['CONTENT_TYPE'] ?? ''), 'application/json') !== 0) fail('bad_request', 415);
 remember_app_url();
+// calendars shared on a schedule: whose start has come get the invitation, whose end has come lose it (lib/people.php)
+share_tick();
 
 function only(string $method): void
 {
@@ -666,7 +669,9 @@ switch ($r) {
 
     case 'cal.share.add':
         // A calendar of one's own shared with a person by email (view or edit): they get an email with the link to accept
-        // it. The same address again: its right changes (no new email, unless resend)
+        // it (notify: false = no email, the invitation waits in their SavCalendar). The same address again: its right
+        // changes (no new email, unless resend). On a schedule: from a time (starts: the invitation and its email come
+        // then) and/or until a time (ends: then the share goes)
         $u = writer();
         $b = body();
         $c = calendar_of($u, $b['id'] ?? '');
@@ -675,21 +680,39 @@ switch ($r) {
         if ($email === '') fail('bad_email', 422);
         if ($email === strtolower((string)$u['email'])) fail('own_email', 422);
         $role = ($b['role'] ?? '') === 'edit' ? 'edit' : 'view';
+        $notify = !array_key_exists('notify', $b) || !empty($b['notify']);
+        [$starts, $ends] = share_window($b);
         $have = q('SELECT * FROM ' . t('cal_shares') . ' WHERE calendar_id = ? AND email = ?', [$c['id'], $email])->fetch();
-        if ($have) {
-            q('UPDATE ' . t('cal_shares') . ' SET role = ? WHERE id = ?', [$role, $have['id']]);
+        if ($starts !== null) {
+            // who already has it keeps it as it is: their end can be changed, a start to come would take it away now
+            if ($have) fail('already_shared', 409);
+            if ((int)q('SELECT COUNT(*) FROM ' . t('cal_shares') . ' WHERE calendar_id = ?', [$c['id']])->fetchColumn() + count(share_plans_of(t('cal_share_plans'), (string)$c['id'])) >= MAX_SHARES) fail('too_many_shares', 422);
+            if ($notify && invites_today((int)$u['id']) >= MAX_INVITES_DAY) fail('too_many_invites', 429);
+            share_plan_put(t('cal_share_plans'), (string)$c['id'], $email, $role, null, $notify, $starts, $ends, (int)$u['id']);
+        } elseif ($have) {
+            q('UPDATE ' . t('cal_shares') . ' SET role = ?' . (array_key_exists('ends', $b) ? ', ends_at = ?' : '') . ' WHERE id = ?', array_key_exists('ends', $b) ? [$role, $ends, $have['id']] : [$role, $have['id']]);
             if (!empty($b['resend']) && !$have['accepted_at']) {
                 if (invites_today((int)$u['id']) >= MAX_INVITES_DAY) fail('too_many_invites', 429);
                 q('UPDATE ' . t('cal_shares') . ' SET invited_at = ? WHERE id = ?', [now_utc(), $have['id']]);
-                share_mail($c, owner_of($c), ['email' => $email, 'role' => $role, 'token' => $have['token']]);
+                share_mail($c, owner_of($c), ['email' => $email, 'role' => $role, 'token' => $have['token'], 'ends' => $have['ends_at'] ?? null]);
             }
         } else {
             if ((int)q('SELECT COUNT(*) FROM ' . t('cal_shares') . ' WHERE calendar_id = ?', [$c['id']])->fetchColumn() >= MAX_SHARES) fail('too_many_shares', 422);
-            if (invites_today((int)$u['id']) >= MAX_INVITES_DAY) fail('too_many_invites', 429);
-            $token = new_token();
-            q('INSERT INTO ' . t('cal_shares') . ' (calendar_id, email, role, token, invited_at) VALUES (?,?,?,?,?)', [$c['id'], $email, $role, $token, now_utc()]);
-            share_mail($c, owner_of($c), ['email' => $email, 'role' => $role, 'token' => $token]);
+            if ($notify && invites_today((int)$u['id']) >= MAX_INVITES_DAY) fail('too_many_invites', 429);
+            grant_cal_share($c, $email, $role, $ends, $notify);
         }
+        send_json(['ok' => true, 'shares' => shares_of((int)$c['id'])]);
+
+    case 'cal.share.window':
+        // When a share starts and ends: {id (calendar), share | plan, starts, ends}. For who waits (plan), a start now
+        // makes the share at once (the email too, if chosen); for a share already made, only its end ('' = no end)
+        $u = writer();
+        $b = body();
+        $c = calendar_of($u, $b['id'] ?? '');
+        if (!$c || $c['kind'] !== 'local') fail('not_found', 404);
+        [$starts, $ends] = share_window($b);
+        if (isset($b['plan'])) share_plan_window(t('cal_share_plans'), (string)$c['id'], (int)$b['plan'], $starts, $ends, 'grant_cal_planned');
+        else q('UPDATE ' . t('cal_shares') . ' SET ends_at = ? WHERE id = ? AND calendar_id = ?', [$ends, (int)($b['share'] ?? 0), $c['id']]);
         send_json(['ok' => true, 'shares' => shares_of((int)$c['id'])]);
 
     case 'cal.share.role':
@@ -697,6 +720,14 @@ switch ($r) {
         // The owner changes what a person may do, or stops sharing with them (their link stops working at once)
         $u = writer();
         $b = body();
+        if (isset($b['plan'])) {
+            // who waits for the start of their share: another right, or it will not come
+            $c = calendar_of($u, $b['id'] ?? '');
+            if (!$c || $c['kind'] !== 'local') fail('not_found', 404);
+            if ($r === 'cal.share.remove') share_plan_remove(t('cal_share_plans'), (string)$c['id'], (int)$b['plan']);
+            else share_plan_role(t('cal_share_plans'), (string)$c['id'], (int)$b['plan'], ($b['role'] ?? '') === 'edit' ? 'edit' : 'view');
+            send_json(['ok' => true, 'shares' => shares_of((int)$c['id'])]);
+        }
         $sh = q('SELECT s.*, c.cid FROM ' . t('cal_shares') . ' s JOIN ' . t('cal_calendars') . ' c ON c.id = s.calendar_id WHERE s.id = ? AND c.user_id = ?', [(int)($b['share'] ?? 0), $u['id']])->fetch();
         if (!$sh) fail('not_found', 404);
         if ($r === 'cal.share.remove') q('DELETE FROM ' . t('cal_shares') . ' WHERE id = ?', [$sh['id']]);

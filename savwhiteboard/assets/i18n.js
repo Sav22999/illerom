@@ -15,6 +15,8 @@ const T = {
   share_remove: ["Remove","Rimuovi"],
   share_done: ["Shared","Condivisa"],
   share_no_account: ["No SavOffice account with this email","Nessun account SavOffice con questa email"],
+  err_bad_window: ["Choose a start or an end to come, within five years; the end after the start.","Scegli un inizio o una fine futuri, entro cinque anni; la fine dopo l’inizio."],
+  err_already_shared: ["This board is already shared with this person: change the end of the share, or remove them first.","Questa lavagna è già condivisa con questa persona: cambia la fine della condivisione, oppure toglila prima."],
   share_self: ["That is you","Sei tu"],
   shared_with_me: ["Shared with me","Condivise con me"],
   shared_by_edit: ["From {n} · you can edit","Di {n} · puoi modificare"],

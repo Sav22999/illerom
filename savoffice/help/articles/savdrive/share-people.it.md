@@ -13,10 +13,12 @@ Puoi dare ad altre persone, tramite la loro email, un livello su un file o una c
 1. Apri il menu [[more]] del file o della cartella e scegli [[icon:user-plus|Condividi con persone]] (oppure toccalo nella barra, con un elemento scelto).
 2. Scrivi l’email in **Email di una persona**.
 3. Scegli il livello lì accanto (all’inizio **Sola lettura**).
-4. Lascia acceso **Avvisa per email** per mandare loro un messaggio, oppure spegnilo.
+4. Lascia scelto **Invia un’email alla persona** per mandarle un messaggio, oppure toglilo.
 5. Tocca [[add]] (o premi [[key:Enter]]), poi [[done]].
 
 ![Condividere con persone](img:savdrive/share-people "La finestra Condividi con persone")
+
+**Programma l’accesso** dà l’accesso solo da un giorno e un’ora e/o fino a un giorno e un’ora, a scaglioni di mezz’ora; l’email, se scelta, parte quando l’accesso inizia. Vedi [L’email e l’accesso programmato](help:savoffice/share-basics).
 
 ## I livelli
 

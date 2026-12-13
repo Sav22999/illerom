@@ -15,12 +15,14 @@ You can share a calendar of your own with other people by email, so they see it 
 1. In the side panel press [[more]] next to the calendar, then [[share]] (**Share with people**).
 2. Write the **Email address**.
 3. In **What they can do** choose **Read only** or **Write**.
-4. Press **Share**: they get an email (*Invitation sent*).
+4. Press **Share**: they get an email (*Invitation sent*), if you leave **Send them an email** ticked; without it, the invitation waits in their SavCalendar.
 
 ![Sharing a calendar](img:savcalendar/share-calendar "The window Share: the people and what each one can do")
 
 The people with an account of SavCalendar see the calendar next to theirs (and change its events, if you let them).
 Without an account they can still subscribe to it from Google, Outlook or Apple with the link of the email, read-only.
+
+**Schedule the access** gives the access only from a day and time and/or until a day and time, on the half hour; the email, if chosen, leaves when the access starts. See [The email and the access on a schedule](help:savoffice/share-basics).
 
 ## Manage the people
 
