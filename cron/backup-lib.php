@@ -42,7 +42,7 @@ function backup_config(): array
     $cron = is_file($file) ? (static fn(string $f) => require $f)($file) : [];
     if (!is_array($cron)) $cron = [];
     $hour = max(0, min(23, (int)($cron['backup_hour'] ?? 3)));
-    $until = is_array($cron) && array_key_exists('backup_until', $cron) ? $cron['backup_until'] : 7; // null: no end (?? would not tell)
+    $until = is_array($cron) && array_key_exists('backup_until', $cron) ? $cron['backup_until'] : 2; // null: no end (?? would not tell)
     $until = $until === null || $until === false || (int)$until < 0 || (int)$until > 23 || (int)$until === $hour ? null : (int)$until;
     return $c = [
         'cron' => $cron,

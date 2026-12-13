@@ -15,7 +15,7 @@ return [
     // 'backup_full_days' => 7,              // a full copy of the files every so many days, incrementals between them
     // 'backup_full_keep' => 2,              // full copies kept, each with its incrementals
     // 'backup_hour' => 3,                   // from this hour (Europe/Rome) the backup of the day starts...
-    // 'backup_until' => 7,                  // ...and stops at this one, to go on the next night (null: no end)
+    // 'backup_until' => 2,                  // ...and stops at this one, to go on the next night (null: no end)
     // 'backup_seconds' => 200,              // work per call at most (the hosting stops longer requests)
     // 'backup_mbps' => 20,                  // top speed in MB/s, so the site stays fast (0: no limit)
     // 'backup_db_files' => ['savdrive/credentials.php'], // only these databases (default: every */credentials.php)

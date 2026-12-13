@@ -5,7 +5,7 @@
  *
  * Every day from backup_hour (03:00, Rome time) a new backup starts: the databases, then the files (a full copy every
  * backup_full_days, otherwise only the files new or changed). It works for at most backup_seconds per call, no faster
- * than backup_mbps, and only until backup_until (07:00): what is left goes on the next night. It is one of the jobs of
+ * than backup_mbps, and only until backup_until (02:00, an hour before the next one): what is left goes on the next night. It is one of the jobs of
  * savoffice-checks.php (every 30 minutes): nothing else to schedule. Then, in the same hours, every backup not checked
  * yet is checked by itself (once: decrypted and read to its end, as Check in the portal does). The admin portal
  * (/savoffice/admin/) shows them, checks them and restores them.
@@ -17,7 +17,7 @@
  * cron/credentials.php: backup_password (required, at least 16 characters: without it nothing is backed up; lose it and
  * the backups cannot be opened), backup_dir (default cron/backups/; better a folder outside the site), backup_keep (7
  * database backups), backup_files (true: the files too), backup_full_days (7), backup_full_keep (2 chains),
- * backup_hour (3), backup_until (7; null: no limit), backup_seconds (200), backup_mbps (20; 0: no limit).
+ * backup_hour (3), backup_until (2; null: no limit), backup_seconds (200), backup_mbps (20; 0: no limit).
  */
 
 declare(strict_types=1);

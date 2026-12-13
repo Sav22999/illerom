@@ -167,7 +167,7 @@ to schedule. The code is in `backup-lib.php` (the backups) and `backup-restore.p
   - Each tar starts with `.backup/manifest.tsv`, the list of every file of the storage at that moment (name, size,
     time, and whether this tar holds it): it is what a restore uses to know what a day looked like, deleted files
     included. A file deleted while the backup ran is listed in `.backup/gone.tsv` at the end.
-- **When:** from `backup_hour` (03:00, Rome time) to `backup_until` (07:00). Each run works for `backup_seconds` at most
+- **When:** from `backup_hour` (03:00, Rome time) to `backup_until` (02:00 the next day, an hour before the next one). Each run works for `backup_seconds` at most
   (200) and the next run goes on where it stopped; what is not done by `backup_until` waits for the next night (`null`:
   no end). Until complete a backup is a `.part` file.
 - **Speed:** at most `backup_mbps` MB/s read and written (20; `0`: no limit), with short pauses, so the site stays fast
@@ -192,7 +192,7 @@ In `cron/credentials.php` (see `credentials-sample.php`):
 | `backup_keep` | Database backups kept (7) |
 | `backup_files` | `false`: only the databases |
 | `backup_full_days`, `backup_full_keep` | A full copy of the files every so many days (7); chains kept (2) |
-| `backup_hour`, `backup_until` | From (3) and to (7) which hour, Rome time; `backup_until => null`: no end |
+| `backup_hour`, `backup_until` | From (3) and to (2) which hour, Rome time; `backup_until => null`: no end |
 | `backup_seconds`, `backup_mbps` | How long each run works (200), the top speed in MB/s (20, `0` = no limit) |
 | `backup_db_files` | Optional: the `credentials.php` files to read the databases from (paths from the site root), instead of those of the apps of SavOffice |
 
