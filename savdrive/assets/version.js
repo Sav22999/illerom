@@ -1,7 +1,12 @@
 /** The version of SavDrive (in the footer) and what changed in each one (the page #/changelog). Newest first. */
-export const VERSION = '1.2.13';
+export const VERSION = '1.2.14';
 
 export const CHANGES = [
+  {
+    v: '1.2.14', date: '2026-12-13', items: [
+      ['Upload panel: it never gets taller than the window, so its title and Close are always visible', 'Pannello dei caricamenti: non diventa mai più alto della finestra, così il titolo e Chiudi restano sempre visibili'],
+    ],
+  },
   {
     v: '1.2.13', date: '2026-12-12', items: [
       ['Vault: uploads follow the same steps as the drive: each folder created is shown in the panel, and files and folders already in the Vault are asked about once (put the files into them or create new folders; skip, keep both or replace). Before, a file uploaded again was simply added a second time', 'Vault: i caricamenti seguono gli stessi passaggi del drive: ogni cartella creata compare nel pannello, e per file e cartelle già nel Vault viene chiesto una volta sola cosa fare (metterci i file o creare nuove cartelle; saltare, mantenere entrambi o sostituire). Prima un file caricato di nuovo veniva semplicemente aggiunto una seconda volta'],

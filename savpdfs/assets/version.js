@@ -1,7 +1,12 @@
 /** The version of SavPdfs (in the footer) and what changed in each one (the page #/changelog). Newest first. */
-export const VERSION = '1.0.13';
+export const VERSION = '1.0.14';
 
 export const CHANGES = [
+  {
+    v: '1.0.14', date: '2026-12-13', items: [
+      ['Upload panel: it never gets taller than the window, so its title and Close are always visible', 'Pannello dei caricamenti: non diventa mai più alto della finestra, così il titolo e Chiudi restano sempre visibili'],
+    ],
+  },
   {
     v: '1.0.13', date: '2026-12-12', items: [
       ['SavOffice for Mac, Windows and Linux: the PDFs being uploaded to SavDrive show in the icon of the menu bar or tray, as the uploads of SavDrive and SavPhotos', 'SavOffice per Mac, Windows e Linux: i PDF in caricamento in SavDrive compaiono nell’icona della barra dei menu o dell’area di notifica, come i caricamenti di SavDrive e SavPhotos'],
