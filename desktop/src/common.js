@@ -25,6 +25,9 @@ const W = {
 const t = (k, v = {}) => W[lang()][k].replace(/\{(\w+)\}/g, (m, x) => v[x] ?? m);
 const nameOf = (slug) => catalog.find((a) => a.slug === slug)?.name || slug;
 const isGoogle = (u) => /(^|\.)google\.com$|(^|\.)gstatic\.com$/.test(u.hostname);
+// an address of an API of the suite (../savdrive/api/?r=file.get…: a photo, a PDF, a video): a file, not a page of the app
+// in its path. Opened from an app, it is shown there (a photo of SavPhotos in a tab of SavPhotos), never sent to SavDrive
+const isFile = (u) => u.pathname.includes('/api/');
 /** SavAccount: signing in with it goes there and comes back to the app, in the same window */
 const isSavAccount = (u) => /(^|\.)savaccount\.eu$/.test(u.hostname);
 
@@ -96,7 +99,8 @@ function makeWindows({ store, openOther }) {
   let quitting = false;
   app.on('before-quit', () => { quitting = true; });
 
-  const slugOfPage = (wc) => { try { return slugOf(new URL(wc.getURL()).pathname); } catch { return ''; } };
+  // the app a page belongs to, from its address; a file of an API shown in it (isFile) keeps the app it was opened in
+  const slugOfPage = (wc) => { try { const u = new URL(wc.getURL()); return isFile(u) ? '' : slugOf(u.pathname); } catch { return ''; } };
   const live = (p) => p && !p.wc.isDestroyed() && !p.win.isDestroyed();
   const allPages = () => [...pages.values()].filter(live);
   const pagesOf = (slug) => allPages().filter((p) => p.slug === slug);
@@ -419,8 +423,10 @@ function makeWindows({ store, openOther }) {
       try { u = new URL(url); } catch { return { action: 'deny' }; }
       if (url === 'about:blank' || u.protocol === 'blob:') return { action: 'allow' };
       if (u.origin === ORIGIN && SLUGS.has(slugOf(u.pathname))) {
-        const to = slugOf(u.pathname);
-        if (!openOther(to, url)) openApp(to, url, { from: windowOf(wc) });
+        const to = slugOf(u.pathname), mine = pages.get(wc.id)?.slug || slugOfPage(wc);
+        // a file (a photo opened in a new tab): a new tab of the app it was opened from
+        if (isFile(u) && SLUGS.has(mine)) openApp(mine, url, { from: windowOf(wc) });
+        else if (!openOther(to, url)) openApp(to, url, { from: windowOf(wc) });
         return { action: 'deny' };
       }
       if (isSavAccount(u)) { openProvider(url, wc, windowOf(wc)); return { action: 'deny' }; }
@@ -435,7 +441,7 @@ function makeWindows({ store, openOther }) {
         // another app of the suite (SavDrive opening a document in SavDocuments): installed, in its own window or app;
         // not installed, here, from the network
         const to = slugOf(u.pathname), from = pages.get(wc.id)?.slug;
-        if (from && to !== from && openOther(to, url)) e.preventDefault();
+        if (from && to !== from && !isFile(u) && openOther(to, url)) e.preventDefault();
         return;
       }
       if (isSavAccount(u)) { e.preventDefault(); openProvider(url, wc, windowOf(wc)); return; } // in its own session (openProvider)

@@ -149,6 +149,8 @@ macOS does not question them.
 - **Other apps of the suite**: a link to an installed app opens that app (`open -b eu.illerom.savoffice.app.<slug>`; with an
   address, `--savoffice-url=`, given to an app already open through its single-instance lock); in the SavOffice button
   (`../assets/savoffice/savoffice.js`) the grid lists only the installed apps, and "All the apps" opens the Toolbox.
+  An address of an API (`/<slug>/api/…`: a photo, a PDF or a video of SavDrive) is a file, not a page of that app: opened
+  in a new tab or window (SavPhotos › Open the photo in a new tab), it stays in the app it was opened from (`isFile`).
 - **Files of the Mac** ("Open With"): each app of its own declares in its Info.plist the files of the `file_handlers` of its
   manifest (`bundles.js`, read from the installed manifest by `toolbox.js`, made again when they change). Its own format
   (`.sav` + three letters: `.savdoc`, `.savspr`…) it **owns**: exported type `eu.illerom.savoffice.<ext>`, a double click
