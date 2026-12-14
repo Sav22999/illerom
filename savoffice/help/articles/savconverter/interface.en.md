@@ -8,7 +8,7 @@ keywords: interface, side menu, new, sections, bottom bar, shortcuts, keyboard, 
 
 With your account SavConverter has the same shape as the other SavOffice apps: the bar at the top, the side menu on the left and the page in the middle.
 
-![The empty Convert page](img:savconverter/convert-empty "The empty Convert page: the space to drop files and the cards of the kinds of files")
+![The empty Convert page](img:savconverter/convert-empty "The Convert page: the tools at the top, then the recent ones and the space to drop files")
 
 ## The bar at the top
 
@@ -19,20 +19,22 @@ With your account SavConverter has the same shape as the other SavOffice apps: t
 ## The side menu
 
 - [[new]], at the top: **Choose from the device**, **Choose a folder** (everything in it that SavConverter can convert goes in) and **Choose from SavDrive**.
-- The sections: [[convert]] is the list of the files to convert; [[icon:history|History]] every past conversion; **Documents**, **Pictures**, **Videos** and **Audio** the history of one kind only. Next to them, how many conversions there are.
+- The sections: [[convert]] is the list of the files to convert; [[recent]] the latest conversions, the newest first; [[icon:history|History]] every past conversion; **Documents**, **Pictures**, **Videos** and **Audio** the history of one kind only. Next to them, how many conversions there are.
 - At the bottom, the space of SavOffice, shared with SavDrive: the results you save in SavDrive count there ([Your SavOffice space](help:savoffice/storage-space)).
 
 Which sections stay pinned and in which order is chosen in [[menu:Settings > Look > Sections of the home]] ([The sections of the home](help:savoffice/home-sections)).
 
 ## The Convert page
 
-When the list is empty, the page shows:
+At the top, as in SavPdfs, there are the **Tools**, the most usual conversions: **HEIC to JPG**, **Pictures to PDF** (joined into one PDF), **Word to PDF**, **PDF to Word**, **Slides to PDF**, **Video to GIF**, **Audio of a video** and **Audio to MP3**. Press one: choose the files, which go into the list already with that format. On a phone the tools are on one row that scrolls sideways. **All tools**, at the top right, opens the page with all of them, each with what it does: **PDF to pictures**, **Text from a photo**, **Spreadsheets to PDF**, **CSV to Excel**, **Video to MP4**, **Subtitles to VTT**, **Contacts to CSV** and **Calendar to CSV** are there too.
 
-- the **Drop files here, or choose them** space;
-- **What do you want to convert?**: a card for each kind of file (**Documents**, **PDF**, **Presentations**, **Spreadsheets**, **Pictures**, **Video**, **Audio**, **Subtitles**, **Drawings and notes**, **Contacts, calendars and tasks**), with its formats. Press a card to choose only files of that kind;
+Under the tools, when the list is empty, the page shows:
+
+- **Recent**: the latest conversions, with **All the recent ones** to see more;
+- **Open files**, with the **Drop files here, or choose them** space;
 - a note about the engine for video and audio (until it is on the device) and one about privacy.
 
-With files in the list, **Add files**, **From SavDrive** and **Clear the list** appear at the top, and above the list the bar with **All to…**, **Where the results go** and [[convert]]. How to use them is in [Convert many files at once](help:savconverter/convert-files).
+**Add files** and **From SavDrive** are always at the top; with files in the list **Clear the list** appears too, and under the tools, in place of the recent ones, there are the list and the bar with **All to…**, **Where the results go** and [[convert]]. How to use them is in [Convert many files at once](help:savconverter/convert-files).
 
 > [!tip]
 > You can drop files and folders onto any page of the app: **Drop the files to convert them** shows up and the files go into the list of Convert.

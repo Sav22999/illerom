@@ -8,7 +8,7 @@ keywords: interface, side menu, new, sections, bottom bar, shortcuts, keyboard, 
 
 With your account SavCompresser has the same shape as the other SavOffice apps: the bar at the top, the side menu on the left and the page in the middle.
 
-![The empty Compress page](img:savcompresser/compress-empty "The empty Compress page: the space to drop files, the cards of the kinds of files and the four levels")
+![The empty Compress page](img:savcompresser/compress-empty "The Compress page: the tools at the top, then the recent ones and the space to drop files")
 
 ## The bar at the top
 
@@ -19,21 +19,28 @@ With your account SavCompresser has the same shape as the other SavOffice apps: 
 ## The side menu
 
 - [[new]], at the top: **Choose from the device**, **Choose a folder** (everything in it that SavCompresser can make smaller goes in) and **Choose from SavDrive**.
-- The sections: [[compress]] is the list of the files to compress; [[icon:history|History]] every past compression; **PDFs**, **Pictures**, **Videos**, **Audio** and **Documents** the history of one kind only. Next to them, how many compressions there are.
+- The sections: [[compress]] is the list of the files to compress; [[recent]] the latest compressions, the newest first; [[icon:history|History]] every past compression; **PDFs**, **Pictures**, **Videos**, **Audio** and **Documents** the history of one kind only. Next to them, how many compressions there are.
 - At the bottom, the space of SavOffice, shared with SavDrive: the results you save in SavDrive count there ([Your SavOffice space](help:savoffice/storage-space)).
 
 Which sections stay pinned and in which order is chosen in [[menu:Settings > Look > Sections of the home]] ([The sections of the home](help:savoffice/home-sections)). **Compress** always stays.
 
 ## The Compress page
 
-When the list is empty, the page shows:
+At the top, as in SavPdfs, there are the **Tools**: press one to choose the files.
 
-- the **Drop files here, or choose them** space;
-- **What can be made smaller**: a card for each kind of file (**PDF**, **Pictures**, **Videos**, **Audio**, **Documents**), with its formats. Press a card to choose only files of that kind;
+- **PDF**, **Pictures**, **Videos**, **Audio** and **Documents**: only files of that kind can be chosen.
+- **No quality lost**, **For email** and **As light as possible**: any file, which goes into the list already at Original, Medium or Low quality.
+
+On a phone the tools are on one row that scrolls sideways. **All tools**, at the top right, opens the page with all of them, each with what it does: **A whole folder** and **From SavDrive** are there too.
+
+Under the tools, when the list is empty, the page shows:
+
+- **Recent**: the latest compressions, with **All the recent ones** to see more;
+- **Open files**, with the **Drop files here, or choose them** space;
 - the four levels, from **Original quality** to **Low quality**, each with a line that says what it does ([The quality levels](help:savcompresser/levels));
 - a note about the engine for videos, audio and GIFs (until it is on the device) and one about privacy.
 
-With files in the list, **Add files**, **From SavDrive** and **Clear the list** appear at the top, and above the list the bar with **Quality for all**, **Results** and [[compress]]. How to use them is in [Compress many files at once](help:savcompresser/compress-files).
+**Add files** and **From SavDrive** are always at the top; with files in the list **Clear the list** appears too, and under the tools, in place of the recent ones, there are the list and the bar with **Quality for all**, **Results** and [[compress]]. How to use them is in [Compress many files at once](help:savcompresser/compress-files).
 
 > [!tip]
 > You can drop files and folders onto any page of the app: **Drop the files to make them smaller** shows up and the files go into the list of Compress.

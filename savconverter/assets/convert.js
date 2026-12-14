@@ -1,6 +1,7 @@
 /**
  * SavConverter — the page of the converter (#/): the files to convert, each with the format it becomes, and what happens
- * to them. Empty, it shows where files come from and what can be converted.
+ * to them. As the home of SavPdfs: «Tools» at the top (the usual conversions: HEIC → JPG, Word → PDF, a video → GIF…),
+ * under them the list when it has files, otherwise the latest conversions («Recent») and where files come from.
  *
  * A row: the file (its kind and format), «→», the format of the result (grouped as the menu of targets of formats.js),
  * the options of that conversion, then its state: waiting, the bar while it converts, the result (size, time, Download,
@@ -10,8 +11,10 @@
  */
 import { btn, dialog, empty, h, icon, iconBtn, primary, put, select, toast, K, errText, mobile } from './ui.js';
 import { t, has } from './i18n.js';
-import { S, bytes, took } from './store.js';
+import { S, api, bytes, took } from './store.js';
 import { commands, prefs, setPrefs } from './account.js';
+import { jobRow } from './history.js';
+import { toolsRow } from './tools.js';
 import { frame, head } from './shell.js';
 import { APP_NAME, APP_OF, FORMATS, MERGE_TO, labelOf, nameOf, readable, tagOf, targets } from './formats.js';
 import { changed, enqueue, pickDevice, pickDrive } from './files.js';
@@ -50,32 +53,28 @@ export async function convertScreen(root) {
   document.title = t('nav_convert') + ' – SavConverter';
   const rows = new Map();
 
-  // ---------------------------------------------------------------- empty: where files come from, what can be converted
+  // the tools, as the ones of SavPdfs (tools.js)
+  const tools = toolsRow();
+
+  // ---------------------------------------------------------------- empty: the latest conversions, where files come from
   const zone = h('sav-dropzone.czone', { multiple: true, label: t('drop_label'), help: t('drop_help') });
   zone.addEventListener('change', (e) => { const f = [...(e.detail?.files || zone.files || [])]; zone.clear?.(); enqueue(f); });
-  const KINDS = [
-    ['k_docs', 'file-text', ['docx', 'odt', 'doc', 'rtf', 'md', 'html', 'txt', 'epub', 'savdoc', 'savboo']],
-    ['k_pdf', 'file-type', ['pdf']],
-    ['k_slides', 'presentation', ['pptx', 'ppt', 'odp', 'savpre']],
-    ['k_sheets', 'table', ['xlsx', 'xls', 'ods', 'csv', 'tsv', 'savspr', 'json']],
-    ['k_images', 'image', readable('image')],
-    ['k_video', 'film', readable('video')],
-    ['k_audio', 'audio-lines', readable('audio')],
-    ['k_subs', 'captions', ['srt', 'vtt', 'ass', 'sbv']],
-    ['k_drawings', 'pen-tool', ['savwhi', 'savdia', 'drawio', 'savnot']],
-    ['k_organise', 'contact', ['vcf', 'savcon', 'ics', 'savcal', 'savtas']],
-  ];
-  const pickKind = (fmts) => {
-    const i = Object.assign(document.createElement('input'), { type: 'file', multiple: true, accept: fmts.flatMap((f) => FORMATS[f].ext.map((e) => '.' + e)).join(',') });
-    i.addEventListener('change', () => enqueue([...(i.files || [])]), { once: true });
-    i.click();
-  };
-  const kinds = h('div.kinds', KINDS.map(([k, ic, fmts]) => h('sav-card.kcard', { interactive: true, role: 'button', tabindex: 0, onclick: () => pickKind(fmts), onkeydown: (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); pickKind(fmts); } } },
-    h('div.khead', h('span.kic', icon(ic)), h('b', t(k))), h('p.muted.small', t(k + '_t')),
-    fmts.every((f) => readBlock(f)) ? h('small.jwarn.knb', icon('circle-alert'), ' ', t('nb_' + readBlock(fmts[0]))) : null, h('div.ktags', fmts.slice(0, 9).map((f) => h('span.tag', tagOf(f))), fmts.length > 9 ? h('span.tag.more', '+' + (fmts.length - 9)) : null))));
   const engineNote = h('sav-alert.enote', { variant: 'neutral', appearance: 'soft' }, h('sav-icon', { name: 'cpu', slot: 'icon' }), t('engine_note'));
   import('./engines/media.js').then(async (m) => { if (await m.engineReady()) engineNote.remove(); }).catch(() => {});
-  const emptyBox = h('div.cempty', zone, h('h2', t('what_convert')), kinds, engineNote, h('p.muted.small.privacy', icon('shield'), ' ', t('privacy_note')));
+  // «Recent»: the last conversions of the account (the history), with «All the history»
+  const recent = h('div.recent', { hidden: true });
+  let recentAt = 0;
+  const drawRecent = async () => {
+    if (!S.user || Date.now() - recentAt < 3000) return;
+    recentAt = Date.now();
+    try {
+      const r = await api('cv.jobs', undefined, { kind: 'all' });
+      const list = (r.jobs || []).slice(0, mobile() ? 3 : 5);
+      recent.hidden = !list.length;
+      put(recent, h('div.rhead', h('h2.hsub', t('recent')), btn(t('all_recent'), { size: 'sm', appearance: 'ghost', 'icon-end': 'arrow-right', href: '#/recent' })), h('div.hlist', list.map((j) => jobRow(j, null, { day: true }))));
+    } catch { recent.hidden = true; }
+  };
+  const emptyBox = h('div.cempty', recent, h('h2.hsub', t('open_files')), zone, engineNote, h('p.muted.small.privacy', icon('shield'), ' ', t('privacy_note')));
 
   // ---------------------------------------------------------------- the list
   // a guest only downloads (the attribute too: the group reads it again when it enters the page)
@@ -100,7 +99,7 @@ export async function convertScreen(root) {
   const driveBtn = btn(h('span.lbl', t('from_drive')), { icon: 'hard-drive', size: 'sm', label: t('from_drive'), onclick: () => pickDrive() });
   const listBox = h('div.cfull', bar, list);
   const title = head(t('nav_convert'), addBtn, driveBtn, clearBtn);
-  put(main, title, emptyBox, listBox);
+  put(main, title, tools, emptyBox, listBox);
 
   const convertAll = () => {
     const todo = S.queue.filter((j) => j.to && ['ready', 'error', 'cancelled'].includes(j.state));
@@ -127,6 +126,7 @@ export async function convertScreen(root) {
     const ready = S.queue.filter((j) => ['ready', 'error', 'cancelled'].includes(j.state) && j.to);
     // the switch appears when at least two pictures become the same format that can hold them all
     const joins = S.queue.filter(joinable);
+    mergeSw.checked = !!S.merge; // a tool can turn it on («Pictures to PDF»)
     mergeSw.hidden = !MERGE_TO.some((to) => joins.filter((j) => j.to === to).length > 1);
     if (ready.length < 2) { put(allBox); return; }
     let common = null;
@@ -202,7 +202,7 @@ export async function convertScreen(root) {
     emptyBox.hidden = !!S.queue.length;
     listBox.hidden = !S.queue.length;
     clearBtn.hidden = !S.queue.some((j) => j.state !== 'running' && j.state !== 'waiting');
-    driveBtn.hidden = addBtn.hidden = !S.queue.length;
+    if (!S.queue.length) drawRecent();
     const keepIds = new Set(shown.map((j) => j.id));
     for (const [id, r] of rows) if (!keepIds.has(id)) { r.el.remove(); rows.delete(id); }
     const els = shown.map((j) => { let r = rows.get(j.id); if (!r) rows.set(j.id, r = rowOf(j)); else r.draw(); return r.el; });

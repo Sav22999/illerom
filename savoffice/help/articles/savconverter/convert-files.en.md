@@ -14,7 +14,7 @@ On the [[convert]] page each file is a row: the file, an arrow and the format it
 
 - **Drag them** anywhere onto the page: **Drop the files to convert them** shows up. Folders work too: the files inside them go in.
 - Press [[new]] › **Choose from the device**, **Choose a folder** or **Choose from SavDrive**, or [[key:Mod+O]].
-- On the empty page press a card of **What do you want to convert?**: only files of that kind can be chosen.
+- Press one of the **Tools** at the top (**HEIC to JPG**, **Word to PDF**, **Video to GIF**…): only the files it takes can be chosen, and they go into the list already with that format.
 - With files already in the list, use **Add files** and **From SavDrive** at the top.
 - From SavDrive, SavPhotos and SavPdfs, with [[convert-savconverter]] ([SavConverter and the other apps](help:savconverter/other-apps)).
 

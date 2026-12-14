@@ -1,6 +1,7 @@
 /**
  * SavCompresser — the page of the compressor (#/): the files to make smaller, each with its quality level, and what
- * happens to them. Empty, it shows where files come from and what can be compressed.
+ * happens to them. As the home of SavPdfs: «Tools» at the top (a kind of file, or a goal: no loss, for email, the
+ * smallest), under them the list when it has files, otherwise the latest compressions («Recent») and where files come from.
  *
  * A row: the file (its kind, format and size), its level (Original, High, Medium, Low quality), the format it becomes when
  * that changes (WAV → MP3, BMP → PNG…), then its state: waiting, the bar while it compresses, the result (old size → new
@@ -9,12 +10,14 @@
  * Above the list: one level for all of them (with what it means), where the results go (download, SavDrive, both) and
  * «Compress». The compressions run in runner.js and go on while the person moves around the app.
  */
-import { btn, dialog, empty, h, icon, iconBtn, primary, put, toast, errText } from './ui.js';
+import { btn, dialog, empty, h, icon, iconBtn, primary, put, toast, errText, mobile } from './ui.js';
 import { t, has } from './i18n.js';
-import { S, bytes, took } from './store.js';
+import { S, api, bytes, took } from './store.js';
 import { commands, prefs, setPrefs } from './account.js';
+import { jobRow } from './history.js';
+import { toolsRow } from './tools.js';
 import { frame, head } from './shell.js';
-import { FORMATS, LEVELS, formatsOfKind, labelOf, outOf, tagOf } from './formats.js';
+import { FORMATS, LEVELS, labelOf, outOf, tagOf } from './formats.js';
 import { changed, enqueue, pickDevice, pickDrive } from './files.js';
 import { busy, keep, start, stop } from './runner.js';
 
@@ -38,22 +41,30 @@ export async function compressScreen(root) {
   document.title = t('nav_compress') + ' – SavCompresser';
   const rows = new Map();
 
-  // ---------------------------------------------------------------- empty: where files come from, what can be compressed
+  // the tools, as the ones of SavPdfs (tools.js)
+  const tools = toolsRow();
+
+  // ---------------------------------------------------------------- empty: the latest compressions, where files come from
   const zone = h('sav-dropzone.czone', { multiple: true, label: t('drop_label'), help: t('drop_help') });
   zone.addEventListener('change', (e) => { const f = [...(e.detail?.files || zone.files || [])]; zone.clear?.(); enqueue(f); });
-  const KINDS = [['k_pdf', 'file-type', formatsOfKind('pdf')], ['k_images', 'image', formatsOfKind('image')], ['k_video', 'film', formatsOfKind('video')], ['k_audio', 'audio-lines', formatsOfKind('audio')], ['k_docs', 'file-text', formatsOfKind('document')]];
-  const pickKind = (fmts) => {
-    const i = Object.assign(document.createElement('input'), { type: 'file', multiple: true, accept: fmts.flatMap((f) => FORMATS[f].ext.map((e) => '.' + e)).join(',') });
-    i.addEventListener('change', () => enqueue([...(i.files || [])]), { once: true });
-    i.click();
-  };
-  const kinds = h('div.kinds', KINDS.map(([k, ic, fmts]) => h('sav-card.kcard', { interactive: true, role: 'button', tabindex: 0, onclick: () => pickKind(fmts), onkeydown: (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); pickKind(fmts); } } },
-    h('div.khead', h('span.kic', icon(ic)), h('b', t(k))), h('p.muted.small', t(k + '_t')), h('div.ktags', fmts.slice(0, 8).map((f) => h('span.tag', tagOf(f))), fmts.length > 8 ? h('span.tag.more', '+' + (fmts.length - 8)) : null))));
   // the four levels, explained once
   const levels = h('div.levels', LEVELS.map((l, i) => h('div.lvl', { 'data-level': l }, h('span.lbar', Array.from({ length: 4 }, (_, k) => h('i', { class: k < 4 - i ? 'on' : '' }))), h('div', h('b', t('lv_' + l)), h('small.muted', t('lv_' + l + '_t'))))));
   const engineNote = h('sav-alert.enote', { variant: 'neutral', appearance: 'soft' }, h('sav-icon', { name: 'cpu', slot: 'icon' }), t('engine_note'));
   import('./engines/media.js').then(async (m) => { if (await m.engineReady()) engineNote.remove(); }).catch(() => {});
-  const emptyBox = h('div.cempty', zone, h('h2', t('what_compress')), kinds, levels, engineNote, h('p.muted.small.privacy', icon('shield'), ' ', t('privacy_note')));
+  // «Recent»: the last compressions of the account (the history), with «All the history»
+  const recent = h('div.recent', { hidden: true });
+  let recentAt = 0;
+  const drawRecent = async () => {
+    if (!S.user || Date.now() - recentAt < 3000) return;
+    recentAt = Date.now();
+    try {
+      const r = await api('cp.jobs', undefined, { kind: 'all' });
+      const list = (r.jobs || []).slice(0, mobile() ? 3 : 5);
+      recent.hidden = !list.length;
+      put(recent, h('div.rhead', h('h2.hsub', t('recent')), btn(t('all_recent'), { size: 'sm', appearance: 'ghost', 'icon-end': 'arrow-right', href: '#/recent' })), h('div.hlist', list.map((j) => jobRow(j, null, { day: true }))));
+    } catch { recent.hidden = true; }
+  };
+  const emptyBox = h('div.cempty', recent, h('h2.hsub', t('open_files')), zone, levels, engineNote, h('p.muted.small.privacy', icon('shield'), ' ', t('privacy_note')));
 
   // ---------------------------------------------------------------- the list
   // a guest only downloads (the attribute too: the group reads it again when it enters the page)
@@ -87,7 +98,7 @@ export async function compressScreen(root) {
   const addBtn = btn(h('span.lbl', t('add_files')), { icon: 'file-up', size: 'sm', label: t('add_files'), onclick: () => pickDevice() });
   const driveBtn = btn(h('span.lbl', t('from_drive')), { icon: 'hard-drive', size: 'sm', label: t('from_drive'), onclick: () => pickDrive() });
   const listBox = h('div.cfull', bar, totals, list);
-  put(main, head(t('nav_compress'), addBtn, driveBtn, clearBtn), emptyBox, listBox);
+  put(main, head(t('nav_compress'), addBtn, driveBtn, clearBtn), tools, emptyBox, listBox);
 
   const compressAll = () => {
     const todo = S.queue.filter((j) => ['ready', 'error', 'cancelled'].includes(j.state));
@@ -173,7 +184,7 @@ export async function compressScreen(root) {
     emptyBox.hidden = !!S.queue.length;
     listBox.hidden = !S.queue.length;
     clearBtn.hidden = !S.queue.some((j) => j.state !== 'running' && j.state !== 'waiting');
-    driveBtn.hidden = addBtn.hidden = !S.queue.length;
+    if (!S.queue.length) drawRecent();
     const keepIds = new Set(shown.map((j) => j.id));
     for (const [id, r] of rows) if (!keepIds.has(id)) { r.el.remove(); rows.delete(id); }
     const els = shown.map((j) => { let r = rows.get(j.id); if (!r) rows.set(j.id, r = rowOf(j)); else r.draw(); return r.el; });

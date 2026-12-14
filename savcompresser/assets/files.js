@@ -24,7 +24,7 @@ export const defaultLevel = () => (LEVELS.includes(prefs().level) ? prefs().leve
 export const changed = () => dispatchEvent(new CustomEvent('cp-queue'));
 
 /** Files into the list of the compressor (and its page on screen). */
-export function enqueue(files, { open = true } = {}) {
+export function enqueue(files, { open = true, level = '' } = {}) {
   const list = [...files].filter((f) => f && !JUNK.test(f.name || ''));
   if (!list.length) return [];
   const room = MAX_QUEUE - S.queue.length;
@@ -32,7 +32,7 @@ export function enqueue(files, { open = true } = {}) {
   if (list.length > room) toast(t('q_full', { n: MAX_QUEUE }), 'warning');
   const jobs = list.slice(0, room).map((file) => {
     const from = formatOf(file), ok = !!FORMATS[from];
-    return { id: 'j' + ++seq, file, name: file.name || 'file', size: file.size, from, kind: kindOf(from), level: defaultLevel(), state: ok ? 'ready' : 'unsupported', progress: 0, stage: '', result: null, error: null };
+    return { id: 'j' + ++seq, file, name: file.name || 'file', size: file.size, from, kind: kindOf(from), level: LEVELS.includes(level) ? level : defaultLevel(), state: ok ? 'ready' : 'unsupported', progress: 0, stage: '', result: null, error: null };
   });
   S.queue.push(...jobs);
   const bad = jobs.filter((j) => j.state === 'unsupported').length;

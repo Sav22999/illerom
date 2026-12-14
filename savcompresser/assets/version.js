@@ -1,7 +1,14 @@
 /** The version of SavCompresser (in the footer) and what changed in each one (the page #/changelog). Newest first. */
-export const VERSION = '1.0.0';
+export const VERSION = '1.0.1';
 
 export const CHANGES = [
+  {
+    v: '1.0.1', date: '2026-12-14', items: [
+      ['The home as the one of SavPdfs: «Tools» at the top (PDF, pictures, videos, audio, documents, and «No quality lost», «For email», «As light as possible», which add the files already at their level; «All tools» shows them all, with a whole folder and SavDrive), then the latest compressions and where files come from; on a phone the tools are one row that scrolls', 'La home come quella di SavPdfs: in alto gli «Strumenti» (PDF, immagini, video, audio, documenti, e «Qualità intatta», «Per l’email», «Il più leggero possibile», che aggiungono i file già con il loro livello; «Tutti gli strumenti» li mostra tutti, con una cartella intera e SavDrive), poi le ultime compressioni e da dove arrivano i file; sul telefono gli strumenti sono una riga che scorre'],
+      ['«Recent» in the side menu, as in the other apps: your latest compressions, the newest first', '«Recenti» nel menu laterale, come nelle altre app: le tue ultime compressioni, dalla più recente'],
+      ['The history and the total work on every database server (the tables could not be made on the older ones)', 'La cronologia e il totale funzionano su ogni server di database (sui più vecchi le tabelle non si potevano creare)'],
+    ],
+  },
   {
     v: '1.0.0', date: '2026-12-14', items: [
       ['SavCompresser is one of the apps of SavOffice, open to everyone: on the page of SavOffice, in the apps grid, in the Help, in SavOffice for computers and on Android; with an account or without one', 'SavCompresser è una delle app di SavOffice, aperta a tutti: nella pagina di SavOffice, nella griglia delle app, nella Guida, in SavOffice per computer e su Android; con un account o senza'],

@@ -10,7 +10,7 @@ import { S } from './store.js';
 import { appsButton, brand, credit, go, langButton, userMenu } from './account.js';
 import { pickDevice, pickDrive, pickFolder } from './files.js';
 
-const PLACES = [['compress', 'shrink', 'nav_compress', '#/'], ['history', 'history', 'nav_history', '#/history'], ['pdf', 'file-type', 'nav_pdfs', '#/history/pdf'], ['image', 'image', 'nav_images', '#/history/image'], ['video', 'film', 'nav_videos', '#/history/video'], ['audio', 'audio-lines', 'nav_audio', '#/history/audio'], ['document', 'file-text', 'nav_documents', '#/history/document']];
+const PLACES = [['compress', 'shrink', 'nav_compress', '#/'], ['recent', 'clock', 'nav_recent', '#/recent'], ['history', 'history', 'nav_history', '#/history'], ['pdf', 'file-type', 'nav_pdfs', '#/history/pdf'], ['image', 'image', 'nav_images', '#/history/image'], ['video', 'film', 'nav_videos', '#/history/video'], ['audio', 'audio-lines', 'nav_audio', '#/history/audio'], ['document', 'file-text', 'nav_documents', '#/history/document']];
 /** The places of the side, in their own order: which are pinned and in which order is chosen in Settings (SavOffice.home). */
 export const sections = () => PLACES.map(([id, ic, k, to]) => ({ id, icon: ic, label: t(k), to, keep: id === 'compress' || null }));
 let offHome = null; // the listener of the frame on screen (savoffice-home): one at a time

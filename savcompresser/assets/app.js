@@ -117,6 +117,8 @@ async function route() {
     if (n !== turn) return;
     flush();
     if (a === 'settings') { const { settingsScreen } = await import('./options.js'); return settingsScreen(root, b); }
+    if (a === 'tools') { const { toolsScreen } = await import('./tools.js'); toolsScreen(root); return; }
+    if (a === 'recent') { const { historyScreen } = await import('./history.js'); const x = await historyScreen(root, 'recent'); if (n === turn) leave = x; else x?.(); return; }
     if (a === 'history') { const { historyScreen } = await import('./history.js'); const x = await historyScreen(root, b || 'all'); if (n === turn) leave = x; else x?.(); return; }
     const { compressScreen } = await import('./compress.js');
     const x = await compressScreen(root);

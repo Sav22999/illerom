@@ -8,7 +8,7 @@ keywords: interfaccia, menu laterale, nuovo, sezioni, barra in basso, scorciatoi
 
 Con il tuo account SavConverter ha la stessa forma delle altre app di SavOffice: la barra in alto, il menu laterale a sinistra e la pagina al centro.
 
-![La pagina Converti vuota](img:savconverter/convert-empty "La pagina Converti vuota: lo spazio per trascinare i file e le schede dei tipi di file")
+![La pagina Converti vuota](img:savconverter/convert-empty "La pagina Converti: gli strumenti in alto, poi i recenti e lo spazio per trascinare i file")
 
 ## La barra in alto
 
@@ -19,20 +19,22 @@ Con il tuo account SavConverter ha la stessa forma delle altre app di SavOffice:
 ## Il menu laterale
 
 - [[new]], in cima: **Scegli dal dispositivo**, **Scegli una cartella** (entra tutto ciò che contiene e che SavConverter sa convertire) e **Scegli da SavDrive**.
-- Le sezioni: [[convert]] è l’elenco dei file da convertire; [[icon:history|Cronologia]] tutte le conversioni passate; **Documenti**, **Immagini**, **Video** e **Audio** la cronologia di un solo tipo. Accanto, quante conversioni ci sono.
+- Le sezioni: [[convert]] è l’elenco dei file da convertire; [[recent]] le ultime conversioni, dalla più recente; [[icon:history|Cronologia]] tutte le conversioni passate; **Documenti**, **Immagini**, **Video** e **Audio** la cronologia di un solo tipo. Accanto, quante conversioni ci sono.
 - In fondo, lo spazio di SavOffice, condiviso con SavDrive: lì contano i risultati che salvi in SavDrive ([Lo spazio di SavOffice](help:savoffice/storage-space)).
 
 Quali sezioni restano fisse e in che ordine lo scegli in [[menu:Impostazioni > Aspetto > Sezioni della home]] ([Le sezioni della home](help:savoffice/home-sections)).
 
 ## La pagina Converti
 
-Quando l’elenco è vuoto, la pagina mostra:
+In alto, come in SavPdfs, ci sono gli **Strumenti**, le conversioni più comuni: **HEIC in JPG**, **Immagini in PDF** (unite in un solo PDF), **Word in PDF**, **PDF in Word**, **Slide in PDF**, **Video in GIF**, **Audio di un video** e **Audio in MP3**. Premine uno: scegli i file, che entrano nell’elenco già con quel formato. Su un telefono gli strumenti stanno su una riga che scorre di lato. **Tutti gli strumenti**, in alto a destra, apre la pagina con tutti, ognuno con cosa fa: lì ci sono anche **PDF in immagini**, **Testo da una foto**, **Fogli di calcolo in PDF**, **CSV in Excel**, **Video in MP4**, **Sottotitoli in VTT**, **Contatti in CSV** e **Calendario in CSV**.
 
-- lo spazio **Trascina qui i file, oppure sceglili**;
-- **Cosa vuoi convertire?**: una scheda per ogni tipo di file (**Documenti**, **PDF**, **Presentazioni**, **Fogli di calcolo**, **Immagini**, **Video**, **Audio**, **Sottotitoli**, **Disegni e appunti**, **Contatti, calendari e attività**), con i suoi formati. Premi una scheda per scegliere solo file di quel tipo;
+Sotto gli strumenti, quando l’elenco è vuoto, la pagina mostra:
+
+- **Recenti**: le ultime conversioni, con **Tutti i recenti** per vederne di più;
+- **Apri dei file**, con lo spazio **Trascina qui i file, oppure sceglili**;
 - una nota sul motore di video e audio (finché non è sul dispositivo) e una sulla privacy.
 
-Con dei file nell’elenco compaiono in alto **Aggiungi file**, **Da SavDrive** e **Svuota l’elenco**, e sopra l’elenco la barra con **Tutti in…**, **Dove vanno i risultati** e [[convert]]. Come si usa è spiegato in [Convertire più file insieme](help:savconverter/convert-files).
+In alto ci sono sempre **Aggiungi file** e **Da SavDrive**; con dei file nell’elenco compare anche **Svuota l’elenco**, e sotto gli strumenti, al posto dei recenti, ci sono l’elenco e la barra con **Tutti in…**, **Dove vanno i risultati** e [[convert]]. Come si usa è spiegato in [Convertire più file insieme](help:savconverter/convert-files).
 
 > [!tip]
 > Puoi trascinare file e cartelle in qualsiasi pagina dell’app: compare **Rilascia i file per convertirli** e i file entrano nell’elenco di Converti.

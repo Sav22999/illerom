@@ -8,7 +8,7 @@ keywords: interfaccia, menu laterale, nuovo, sezioni, barra in basso, scorciatoi
 
 Con il tuo account SavCompresser ha la stessa forma delle altre app di SavOffice: la barra in alto, il menu laterale a sinistra e la pagina al centro.
 
-![La pagina Comprimi vuota](img:savcompresser/compress-empty "La pagina Comprimi vuota: lo spazio per trascinare i file, le schede dei tipi di file e i quattro livelli")
+![La pagina Comprimi vuota](img:savcompresser/compress-empty "La pagina Comprimi: gli strumenti in alto, poi i recenti e lo spazio per trascinare i file")
 
 ## La barra in alto
 
@@ -19,21 +19,28 @@ Con il tuo account SavCompresser ha la stessa forma delle altre app di SavOffice
 ## Il menu laterale
 
 - [[new]], in cima: **Scegli dal dispositivo**, **Scegli una cartella** (entra tutto ciò che contiene e che SavCompresser sa ridurre) e **Scegli da SavDrive**.
-- Le sezioni: [[compress]] è l’elenco dei file da comprimere; [[icon:history|Cronologia]] tutte le compressioni passate; **PDF**, **Immagini**, **Video**, **Audio** e **Documenti** la cronologia di un solo tipo. Accanto, quante compressioni ci sono.
+- Le sezioni: [[compress]] è l’elenco dei file da comprimere; [[recent]] le ultime compressioni, dalla più recente; [[icon:history|Cronologia]] tutte le compressioni passate; **PDF**, **Immagini**, **Video**, **Audio** e **Documenti** la cronologia di un solo tipo. Accanto, quante compressioni ci sono.
 - In fondo, lo spazio di SavOffice, condiviso con SavDrive: lì contano i risultati che salvi in SavDrive ([Lo spazio di SavOffice](help:savoffice/storage-space)).
 
 Quali sezioni restano fisse e in che ordine lo scegli in [[menu:Impostazioni > Aspetto > Sezioni della home]] ([Le sezioni della home](help:savoffice/home-sections)). **Comprimi** resta sempre.
 
 ## La pagina Comprimi
 
-Quando l’elenco è vuoto, la pagina mostra:
+In alto, come in SavPdfs, ci sono gli **Strumenti**: premine uno per scegliere i file.
 
-- lo spazio **Trascina qui i file, oppure sceglili**;
-- **Cosa si può ridurre**: una scheda per ogni tipo di file (**PDF**, **Immagini**, **Video**, **Audio**, **Documenti**), con i suoi formati. Premi una scheda per scegliere solo file di quel tipo;
+- **PDF**, **Immagini**, **Video**, **Audio** e **Documenti**: si possono scegliere solo i file di quel tipo.
+- **Qualità intatta**, **Per l’email** e **Il più leggero possibile**: qualsiasi file, che entra nell’elenco già con qualità originale, media o bassa.
+
+Su un telefono gli strumenti stanno su una riga che scorre di lato. **Tutti gli strumenti**, in alto a destra, apre la pagina con tutti, ognuno con cosa fa: lì ci sono anche **Una cartella intera** e **Da SavDrive**.
+
+Sotto gli strumenti, quando l’elenco è vuoto, la pagina mostra:
+
+- **Recenti**: le ultime compressioni, con **Tutti i recenti** per vederne di più;
+- **Apri dei file**, con lo spazio **Trascina qui i file, oppure sceglili**;
 - i quattro livelli, da **Qualità originale** a **Bassa qualità**, ognuno con una riga che dice cosa fa ([I livelli di qualità](help:savcompresser/levels));
 - una nota sul motore di video, audio e GIF (finché non è sul dispositivo) e una sulla privacy.
 
-Con dei file nell’elenco compaiono in alto **Aggiungi file**, **Da SavDrive** e **Svuota l’elenco**, e sopra l’elenco la barra con **Qualità per tutti**, **Risultati** e [[compress]]. Come si usa è spiegato in [Comprimere più file insieme](help:savcompresser/compress-files).
+In alto ci sono sempre **Aggiungi file** e **Da SavDrive**; con dei file nell’elenco compare anche **Svuota l’elenco**, e sotto gli strumenti, al posto dei recenti, ci sono l’elenco e la barra con **Qualità per tutti**, **Risultati** e [[compress]]. Come si usa è spiegato in [Comprimere più file insieme](help:savcompresser/compress-files).
 
 > [!tip]
 > Puoi trascinare file e cartelle in qualsiasi pagina dell’app: compare **Rilascia i file per ridurli** e i file entrano nell’elenco di Comprimi.

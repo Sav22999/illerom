@@ -14,7 +14,7 @@ Nella pagina [[compress]] ogni file è una riga: il file con la sua dimensione, 
 
 - **Trascinali** in qualsiasi punto della pagina: compare **Rilascia i file per ridurli**. Vale anche per le cartelle: entrano i file che contengono.
 - Premi [[new]] › **Scegli dal dispositivo**, **Scegli una cartella** o **Scegli da SavDrive**, oppure [[key:Mod+O]].
-- Nella pagina vuota premi una scheda di **Cosa si può ridurre**: si possono scegliere solo i file di quel tipo.
+- Premi uno degli **Strumenti** in alto: **PDF**, **Immagini**, **Video**, **Audio** o **Documenti** fanno scegliere solo i file di quel tipo; **Qualità intatta**, **Per l’email** e **Il più leggero possibile** qualsiasi file, già con il suo livello.
 - Con l’elenco già pieno, usa **Aggiungi file** e **Da SavDrive** in alto.
 - Da SavDrive e SavPhotos, con [[compress-savcompresser]] ([SavCompresser e le altre app](help:savcompresser/other-apps)).
 

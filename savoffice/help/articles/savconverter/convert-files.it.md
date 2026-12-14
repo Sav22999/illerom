@@ -14,7 +14,7 @@ Nella pagina [[convert]] ogni file è una riga: il file, una freccia e il format
 
 - **Trascinali** in qualsiasi punto della pagina: compare **Rilascia i file per convertirli**. Vale anche per le cartelle: entrano i file che contengono.
 - Premi [[new]] › **Scegli dal dispositivo**, **Scegli una cartella** o **Scegli da SavDrive**, oppure [[key:Mod+O]].
-- Nella pagina vuota premi una scheda di **Cosa vuoi convertire?**: si possono scegliere solo i file di quel tipo.
+- Premi uno degli **Strumenti** in alto (**HEIC in JPG**, **Word in PDF**, **Video in GIF**…): si scelgono solo i file che fanno al caso suo, ed entrano nell’elenco già con quel formato.
 - Con l’elenco già pieno, usa **Aggiungi file** e **Da SavDrive** in alto.
 - Da SavDrive, SavPhotos e SavPdfs, con [[convert-savconverter]] ([SavConverter e le altre app](help:savconverter/other-apps)).
 

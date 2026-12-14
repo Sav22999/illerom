@@ -49,16 +49,18 @@ function cp_schema_statements(string $p): array
             KEY `ix_user` (`user_id`, `created_at`),
             CONSTRAINT `fk_{$p}cpj_user` FOREIGN KEY (`user_id`) REFERENCES `{$p}users` (`id`) ON DELETE CASCADE
         ) $e",
-        // version 2: the running total, on the tables made by version 1
-        "ALTER TABLE `{$p}cp_profiles` ADD COLUMN IF NOT EXISTS `total_files` INT UNSIGNED NOT NULL DEFAULT 0 AFTER `prefs`,
-            ADD COLUMN IF NOT EXISTS `total_in` BIGINT UNSIGNED NOT NULL DEFAULT 0 AFTER `total_files`,
-            ADD COLUMN IF NOT EXISTS `total_out` BIGINT UNSIGNED NOT NULL DEFAULT 0 AFTER `total_in`,
-            ADD COLUMN IF NOT EXISTS `total_since` DATETIME NULL AFTER `total_out`",
     ];
 }
 
 function install_cp_schema(PDO $pdo, string $prefix): void
 {
     foreach (cp_schema_statements($prefix) as $sql) $pdo->exec($sql);
+    // version 2: the running total, on the tables made by version 1, added only when missing (MySQL 5.7 has no
+    // ADD COLUMN IF NOT EXISTS: the whole install failed there, and the API kept going without its tables)
+    $has = $pdo->query("SHOW COLUMNS FROM `{$prefix}cp_profiles` LIKE 'total_files'")->fetch();
+    if (!$has) $pdo->exec("ALTER TABLE `{$prefix}cp_profiles` ADD COLUMN `total_files` INT UNSIGNED NOT NULL DEFAULT 0 AFTER `prefs`,
+        ADD COLUMN `total_in` BIGINT UNSIGNED NOT NULL DEFAULT 0 AFTER `total_files`,
+        ADD COLUMN `total_out` BIGINT UNSIGNED NOT NULL DEFAULT 0 AFTER `total_in`,
+        ADD COLUMN `total_since` DATETIME NULL AFTER `total_out`");
     $pdo->prepare("INSERT INTO `{$prefix}meta` (k, v) VALUES ('cp_schema_version', ?) ON DUPLICATE KEY UPDATE v = VALUES(v)")->execute([(string)CP_SCHEMA_VERSION]);
 }

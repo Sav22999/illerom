@@ -35,15 +35,16 @@ export function defaultTarget(from) {
 
 export const changed = () => dispatchEvent(new CustomEvent('cv-queue'));
 
-/** Files into the list of the converter (and the page of the converter on screen). */
-export function enqueue(files, { open = true } = {}) {
+/** Files into the list of the converter (and the page of the converter on screen). to: the format they become, when
+ * they can (a tool of the home: HEIC → JPG, Word → PDF…); the others get their usual one. */
+export function enqueue(files, { open = true, to: want = '' } = {}) {
   const list = [...files].filter((f) => f && !JUNK.test(f.name || ''));
   if (!list.length) return [];
   const room = MAX_QUEUE - S.queue.length;
   if (room <= 0) { toast(t('q_full', { n: MAX_QUEUE }), 'warning'); return []; }
   if (list.length > room) toast(t('q_full', { n: MAX_QUEUE }), 'warning');
   const jobs = list.slice(0, room).map((file) => {
-    const from = formatOf(file), all = targets(from), to = all.length ? defaultTarget(from) : '';
+    const from = formatOf(file), all = targets(from), to = all.length ? (want && all.some((x) => x.to === want) && !blockOf(from, want) ? want : defaultTarget(from)) : '';
     // why: this browser cannot read it, or cannot make any of its formats (the file stays in the list, with the reason)
     const why = all.length && (readBlock(from) || (!to && blockOf(from, all[0].to))) || '';
     return { id: 'j' + ++seq, file, name: file.name || 'file', size: file.size, from, kind: kindOf(from), to: why ? '' : to, opt: {}, state: to && !why ? 'ready' : 'unsupported', why, progress: 0, stage: '', result: null, error: null };

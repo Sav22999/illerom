@@ -15,7 +15,7 @@ import { FORMATS, tagOf } from './formats.js';
 import { showInDrive } from './drive.js';
 
 const KIND_ICON = { pdf: 'file-type', image: 'image', video: 'film', audio: 'audio-lines', document: 'file-text' };
-const TITLE = { all: 'nav_history', pdf: 'nav_pdfs', image: 'nav_images', video: 'nav_videos', audio: 'nav_audio', document: 'nav_documents' };
+const TITLE = { recent: 'nav_recent', all: 'nav_history', pdf: 'nav_pdfs', image: 'nav_images', video: 'nav_videos', audio: 'nav_audio', document: 'nav_documents' };
 const APP_OF = { pdf: 'savpdfs', docx: 'savdocuments', odt: 'savdocuments', epub: 'savbooks', pptx: 'savpresentations', odp: 'savpresentations', xlsx: 'savspreadsheets', ods: 'savspreadsheets' };
 const APP_NAME = { savpdfs: 'SavPdfs', savdocuments: 'SavDocuments', savbooks: 'SavBooks', savpresentations: 'SavPresentations', savspreadsheets: 'SavSpreadsheets' };
 const pct = (a, b) => (a > 0 ? Math.max(0, Math.round((1 - b / a) * 100)) : 0);
@@ -27,10 +27,44 @@ function dayLabel(iso) {
   if (dayOf(iso) === dayOf(y.toISOString())) return t('yesterday');
   return d.toLocaleDateString(getLang(), { weekday: 'long', day: 'numeric', month: 'long', year: d.getFullYear() === now.getFullYear() ? undefined : 'numeric' });
 }
+/** How many results «Recent» shows. */
+const RECENT = 30;
 const timeOf = (iso) => new Date(iso).toLocaleTimeString(getLang(), { hour: '2-digit', minute: '2-digit' });
+
+/** The menu of a compression of the history (its right click): where its result is, the app that opens it, out of the list. */
+function jobActions(j, remove) {
+  const app = APP_OF[j.out.fmt];
+  return [
+    j.driveId ? ['folder-open', t('show_drive'), () => showInDrive(j.driveId)] : null,
+    j.driveId && app ? ['external-link', t('open_in', { app: APP_NAME[app] }), () => window.open(`../${app}/?savdrive=${encodeURIComponent(j.driveId)}`, '_blank', 'noopener')] : null,
+    ['shrink', t('compress_again'), () => go('#/')],
+    remove ? '-' : null,
+    remove ? ['trash', t('remove_history'), () => remove(j)] : null,
+  ];
+}
+
+/**
+ * A compression as a line (the history, and «Recent» on the home): the result and the file it came from, the level, how
+ * much smaller, when (day: with its day, on the home), where it went, and its buttons. remove: how it leaves the list (none on the home).
+ */
+export function jobRow(j, remove, { day = false } = {}) {
+  const app = APP_OF[j.out.fmt], where = j.dest === 'both' ? ['download', 'hard-drive'] : j.dest === 'drive' ? ['hard-drive'] : ['download'];
+  const el = h('div.hrow', { tabindex: 0 },
+    h('span.jic', { 'data-kind': j.kind }, icon(KIND_ICON[j.kind] || 'file'), h('span.jtag', tagOf(j.out.fmt || '?'))),
+    h('div.hname', h('b', { title: j.out.name }, j.out.name), h('small.muted', { title: j.src.name }, j.kept ? `${bytes(j.src.size)} · ${t('kept_original')}` : `${bytes(j.src.size)} → ${bytes(j.out.size)}`)),
+    h('span.htags', h('span.tag', t('lv_' + (j.level || 'medium') + '_s')), j.kept ? h('sav-badge', { variant: 'neutral', appearance: 'soft', pill: true }, '0%') : h('sav-badge', { variant: 'success', appearance: 'soft', pill: true }, '−' + pct(j.src.size, j.out.size) + '%')),
+    h('small.muted.hwhen', day ? dayLabel(j.created) + ' · ' : '', timeOf(j.created), j.ms ? ' · ' + took(j.ms) : ''),
+    h('span.hwhere', { title: t('where_' + (j.dest === 'both' ? 'both' : j.dest === 'drive' ? 'drive' : 'download')) }, where.map((w) => icon(w))),
+    h('div.hacts', j.driveId ? iconBtn('folder-open', t('show_drive'), () => showInDrive(j.driveId)) : null, j.driveId && app ? iconBtn('external-link', t('open_in', { app: APP_NAME[app] }), () => window.open(`../${app}/?savdrive=${encodeURIComponent(j.driveId)}`, '_blank', 'noopener')) : null,
+      remove ? iconBtn('trash', t('remove_history'), () => remove(j)) : null));
+  el.addEventListener('contextmenu', (e) => { e.preventDefault(); menuAt(e.clientX, e.clientY, jobActions(j, remove), { label: j.out.name }); });
+  return el;
+}
 
 export async function historyScreen(root, kind = 'all') {
   if (!TITLE[kind]) kind = 'all';
+  // recent: the latest results, the newest first, each with its day (as «Recent» in SavPdfs); the rest: the history by day
+  const recent = kind === 'recent';
   const main = frame(root, kind === 'all' ? 'history' : kind);
   document.title = t(TITLE[kind]) + ' – SavCompresser';
   const list = h('div.hlist', h('div.wait.small', h('sav-spinner')));
@@ -39,36 +73,14 @@ export async function historyScreen(root, kind = 'all') {
     try { setCounts(await api('cp.jobs.clear', {})); jobs = []; draw(); toast(t('history_cleared'), 'success'); } catch (e) { fail(e); }
   } });
   const sums = h('div.htotals', { hidden: true });
-  put(main, head(t(TITLE[kind]), clearBtn), h('p.muted.hnote', t('history_note')), kind === 'all' ? sums : null, list);
+  put(main, head(t(TITLE[kind]), recent ? null : clearBtn), h('p.muted.hnote', t(recent ? 'recent_note' : 'history_note')), kind === 'all' ? sums : null, list);
   let jobs = [];
-  try { const r = await api('cp.jobs', undefined, { kind }); jobs = r.jobs || []; setCounts(r); } catch (e) { if (!main.isConnected) return () => {}; throw e; }
+  try { const r = await api('cp.jobs', undefined, { kind: recent ? 'all' : kind }); jobs = (r.jobs || []).slice(0, recent ? RECENT : undefined); setCounts(r); } catch (e) { if (!main.isConnected) return () => {}; throw e; }
 
   const remove = async (j) => {
     try { setCounts(await api('cp.job.remove', { ids: [j.id] })); jobs = jobs.filter((x) => x.id !== j.id); draw(); toast(t('removed_history'), 'neutral'); } catch (e) { fail(e); }
   };
-  const actions = (j) => {
-    const app = APP_OF[j.out.fmt];
-    return [
-      j.driveId ? ['folder-open', t('show_drive'), () => showInDrive(j.driveId)] : null,
-      j.driveId && app ? ['external-link', t('open_in', { app: APP_NAME[app] }), () => window.open(`../${app}/?savdrive=${encodeURIComponent(j.driveId)}`, '_blank', 'noopener')] : null,
-      ['shrink', t('compress_again'), () => go('#/')],
-      '-',
-      ['trash', t('remove_history'), () => remove(j)],
-    ];
-  };
-  const rowOf = (j) => {
-    const app = APP_OF[j.out.fmt], where = j.dest === 'both' ? ['download', 'hard-drive'] : j.dest === 'drive' ? ['hard-drive'] : ['download'];
-    const el = h('div.hrow', { tabindex: 0 },
-      h('span.jic', { 'data-kind': j.kind }, icon(KIND_ICON[j.kind] || 'file'), h('span.jtag', tagOf(j.out.fmt || '?'))),
-      h('div.hname', h('b', { title: j.out.name }, j.out.name), h('small.muted', { title: j.src.name }, j.kept ? `${bytes(j.src.size)} · ${t('kept_original')}` : `${bytes(j.src.size)} → ${bytes(j.out.size)}`)),
-      h('span.htags', h('span.tag', t('lv_' + (j.level || 'medium') + '_s')), j.kept ? h('sav-badge', { variant: 'neutral', appearance: 'soft', pill: true }, '0%') : h('sav-badge', { variant: 'success', appearance: 'soft', pill: true }, '−' + pct(j.src.size, j.out.size) + '%')),
-      h('small.muted.hwhen', timeOf(j.created), j.ms ? ' · ' + took(j.ms) : ''),
-      h('span.hwhere', { title: t('where_' + (j.dest === 'both' ? 'both' : j.dest === 'drive' ? 'drive' : 'download')) }, where.map((w) => icon(w))),
-      h('div.hacts', j.driveId ? iconBtn('folder-open', t('show_drive'), () => showInDrive(j.driveId)) : null, j.driveId && app ? iconBtn('external-link', t('open_in', { app: APP_NAME[app] }), () => window.open(`../${app}/?savdrive=${encodeURIComponent(j.driveId)}`, '_blank', 'noopener')) : null,
-        iconBtn('trash', t('remove_history'), () => remove(j))));
-    el.addEventListener('contextmenu', (e) => { e.preventDefault(); menuAt(e.clientX, e.clientY, actions(j), { label: j.out.name }); });
-    return el;
-  };
+  const rowOf = (j) => jobRow(j, remove);
   // the running total: shown once something came out smaller
   const drawSums = () => {
     const x = S.totals;
@@ -90,6 +102,7 @@ export async function historyScreen(root, kind = 'all') {
     if (!shown.length) { put(list, empty('search', t('no_match'), '')); return; }
     const out = [];
     let day = '';
+    if (recent) { put(list, shown.map((j) => jobRow(j, remove, { day: true })), jobs.length >= RECENT ? h('div.prow.center.hmore', btn(t('all_history'), { appearance: 'ghost', 'icon-end': 'arrow-right', href: '#/history' })) : null); return; }
     for (const j of shown) { const d = dayOf(j.created); if (d !== day) { day = d; out.push(h('h2.hday', dayLabel(j.created))); } out.push(rowOf(j)); }
     put(list, out);
   };
