@@ -16,6 +16,8 @@ Alcune app di SavOffice si possono usare come **ospite**, senza account: SavDocu
 
 In SavConverter, come ospite, converti i file del dispositivo e scarichi i risultati ([Usare SavConverter senza account](help:savconverter/without-account)). In SavCompresser, come ospite, riduci i file del dispositivo e scarichi i risultati ([Usare SavCompresser senza account](help:savcompresser/without-account)).
 
+SavAuthenticator invece si usa solo con un account: i codici della verifica in due passaggi vivono nel tuo account, cifrati con il Vault di SavDrive ([Primi passi con SavAuthenticator](help:savauthenticator/getting-started)).
+
 Una barra discreta dice **Ospite: le modifiche non vengono salvate**. Niente viene salvato da solo e niente va in SavDrive: se chiudi la pagina con delle modifiche, l’app ti ricorda di scaricare prima il file.
 
 ![La barra dell’ospite](img:savoffice/guest-bar "La barra Stai usando l’app come ospite, con Crea un account gratuito")

@@ -1,7 +1,12 @@
 /** The version of SavDrive (in the footer) and what changed in each one (the page #/changelog). Newest first. */
-export const VERSION = '1.2.18';
+export const VERSION = '1.2.19';
 
 export const CHANGES = [
+  {
+    v: '1.2.19', date: '2026-12-14', items: [
+      ['Resetting the Vault says that the codes of SavAuthenticator, encrypted with the same Vault, can no longer be opened after it', 'Il ripristino del Vault dice che i codici di SavAuthenticator, cifrati con lo stesso Vault, dopo non si potranno più aprire'],
+    ],
+  },
   {
     v: '1.2.18', date: '2026-12-14', items: [
       ['«Compress with SavCompresser…» in the menu of a file, of several selected files and of the preview: SavCompresser opens with them, to make PDFs, photos, videos and documents lighter at the quality you choose', '«Comprimi con SavCompresser…» nel menu di un file, di più file selezionati e dell’anteprima: SavCompresser si apre con quei file, per rendere più leggeri PDF, foto, video e documenti con la qualità che scegli'],

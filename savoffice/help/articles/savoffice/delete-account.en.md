@@ -28,6 +28,9 @@ You are signed out of every app at once, and the copies kept in the browser for 
 - What you had shared is no longer visible to anyone.
 - You can create an account with the same email again, but it starts empty.
 
+> [!warning]
+> If you use SavAuthenticator, your codes of two-step verification go too. Before deleting the account, turn off two-step verification on those sites or move the codes elsewhere: without them you could be shut out of your accounts ([Backup and restore](help:savauthenticator/backup)).
+
 > [!note]
 > If you sign in only with SavAccount no password is needed. Your SavAccount stays: it is managed on [SavAccount](https://www.savaccount.eu/).
 

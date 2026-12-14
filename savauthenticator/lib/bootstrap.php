@@ -7,9 +7,8 @@
  * account) is encrypted in the browser with a key that comes from the Vault of SavDrive (the same PIN): this server keeps
  * blocks it cannot read, and how many there are.
  *
- * An app of SavOffice still in experiment: not yet one of SUITE_APPS (../identity/suite.php), only in SUITE_COOKIE_ALSO,
- * so it shares the session of the suite without being listed anywhere. EXPERIMENT_MASTERS_ONLY keeps it to the master
- * admins of the platform (is_master(): the emails listed in credentials.php); false opens it to every account.
+ * One of SUITE_APPS (../identity/suite.php). EXPERIMENT_MASTERS_ONLY, false now, would keep it to the master admins of
+ * the platform (is_master(): the emails listed in credentials.php).
  * Compatible with PHP 7.4+ and MySQL 5.7+ / MariaDB 10.3+.
  *
  * Errors are sent as codes: the app translates them (see err_* in assets/i18n.js).
@@ -23,7 +22,7 @@ require_once dirname(__DIR__, 2) . '/identity/suite.php'; // one account for all
 
 const APP_NAME = 'SavAuthenticator';
 const AUTH_COOKIE = SUITE_COOKIE; // the session of the whole suite (../identity/suite.php)
-// every app of SavOffice shares the session (../identity/suite.php); SavAuthenticator is in SUITE_COOKIE_ALSO for now, and its
+// every app of SavOffice shares the session (../identity/suite.php), and its
 // own folder is always among the paths it sets itself (shared_paths) too
 const SHARED_APPS = SUITE_APPS;
 const OWN_FOLDER = 'savauthenticator';
@@ -33,7 +32,7 @@ const LANGS = ['en', 'it'];
 const MAX_ITEMS = 1000;                // codes of one account (the trash included)
 const ITEM_MAX = 6000;                 // characters of one encrypted code (base64)
 const TRASH_DAYS = 30;                 // a code in the trash is deleted for good after this
-const EXPERIMENT_MASTERS_ONLY = true;  // true: only the master admins may use it (au.* routes; the app says so), while it is an experiment
+const EXPERIMENT_MASTERS_ONLY = false; // true: only the master admins may use it (au.* routes; the app says so), while an app is an experiment
 
 
 // ---------- Configuration ----------

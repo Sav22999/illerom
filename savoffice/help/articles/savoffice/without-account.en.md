@@ -16,6 +16,8 @@ Some SavOffice apps can be used as a **guest**, without an account: SavDocuments
 
 In SavConverter, a guest converts the files of the device and downloads the results ([Use SavConverter without an account](help:savconverter/without-account)). In SavCompresser, a guest makes the files of the device smaller and downloads the results ([Use SavCompresser without an account](help:savcompresser/without-account)).
 
+SavAuthenticator, instead, is used only with an account: the codes of two-step verification live in your account, encrypted with the SavDrive Vault ([Get started with SavAuthenticator](help:savauthenticator/getting-started)).
+
 A discreet bar says **Guest: changes are not saved**. Nothing is saved by itself and nothing goes to SavDrive: if you close the page with changes, the app reminds you to download the file first.
 
 ![The guest bar](img:savoffice/guest-bar "The bar You are using the app as a guest, with Create a free account")

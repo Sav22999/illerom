@@ -1,5 +1,179 @@
 /* Written by tools/catalog.php from the data of the site: do not edit by hand. */
 window.SAVOFFICE_DETAILS = {
+    "savauthenticator": {
+        "page": "https://www.illerom.eu/savoffice/savauthenticator/",
+        "url": "https://www.illerom.eu/savauthenticator/",
+        "privacy": "https://www.illerom.eu/savauthenticator/privacy.html",
+        "status": "https://www.illerom.eu/%s/status/#savauthenticator",
+        "source": "https://github.com/Sav22999/illerom/tree/main/savauthenticator",
+        "level": 3,
+        "files": [
+            "otpauth://",
+            "QR",
+            "Google Authenticator",
+            "Aegis",
+            "2FAS",
+            "Bitwarden",
+            "PDF",
+            "JSON"
+        ],
+        "it": {
+            "lead": "I codici della verifica in due passaggi di ogni sito, anche fuori da SavOffice, sincronizzati con il tuo account e cifrati nel browser con il PIN del Vault di SavDrive: il server non vede mai un codice. Li aggiungi inquadrando il codice QR o li porti da un’altra app, anche da un PDF.",
+            "feat": [
+                [
+                    "Cifrati con il Vault",
+                    "Ogni codice è cifrato nel tuo browser con il PIN del Vault di SavDrive: il server non vede mai un codice, un nome o una chiave."
+                ],
+                [
+                    "Da ogni altra app",
+                    "Google Authenticator, Aegis, 2FAS, Bitwarden, andOTP, i link otpauth:// e perfino i resoconti in PDF: i codici entrano in un minuto, senza doppioni."
+                ],
+                [
+                    "Un tocco e copiato",
+                    "Il codice si copia premendolo; negli ultimi secondi c’è già il successivo, e l’orologio si corregge con quello del server."
+                ],
+                [
+                    "In ordine come vuoi",
+                    "Trascina i codici dove vuoi, o mettili per nome, per data o per uso: l’ordine ti segue su ogni dispositivo."
+                ],
+                [
+                    "Anche offline",
+                    "Una volta aperti, i codici funzionano senza connessione, e un backup cifrato con la tua password li porta ovunque."
+                ]
+            ],
+            "extra": "I codici di verifica di ogni sito, anche fuori da SavOffice, cifrati nel tuo browser con il PIN del Vault: il server non vede mai un codice. Li porti da Google Authenticator, Aegis, 2FAS o da un PDF in un minuto.",
+            "works": [
+                [
+                    "savdrive",
+                    "I codici sono cifrati con la chiave del Vault di SavDrive: lo stesso PIN e la stessa password di recupero, e nemmeno il server li può leggere.",
+                    [
+                        "I codici si aprono con il PIN del Vault di SavDrive, o con la sua password di recupero",
+                        "Il PIN si cambia nel Vault di SavDrive, e i codici seguono"
+                    ]
+                ]
+            ],
+            "all": [
+                [
+                    "Codici",
+                    [
+                        "TOTP a 6, 7 o 8 cifre con SHA-1, SHA-256 o SHA-512, HOTP a contatore e Steam Guard",
+                        "Un tocco copia il codice; il cerchio dice i secondi che restano, e negli ultimi c’è già il successivo",
+                        "Codici nascosti finché non li premi, se vuoi",
+                        "Preferiti, ricerca, cestino per 30 giorni",
+                        "Ordine a mano trascinando, per nome A–Z e Z–A, per data o per uso, uguale su ogni dispositivo"
+                    ]
+                ],
+                [
+                    "Aggiungere",
+                    [
+                        "Inquadrando il codice QR con la fotocamera, da un’immagine o da un PDF, o scrivendo la chiave",
+                        "Da Google Authenticator (i codici QR di «Trasferisci account»), Aegis, 2FAS, Bitwarden, andOTP e link otpauth://",
+                        "Dai resoconti in PDF di altre app, come quello di Step Two, o dalle stampe con i codici QR",
+                        "Un elenco da spuntare prima di aggiungere, con i codici che hai già segnati"
+                    ]
+                ],
+                [
+                    "Sicurezza",
+                    [
+                        "Cifrati nel browser con la chiave del Vault di SavDrive: il server tiene solo dati che non può leggere",
+                        "Ogni modifica chiede la prova del Vault aperto: una sessione rubata non basta per cambiare o cancellare i codici",
+                        "Il Vault si blocca da solo dopo i minuti che scegli"
+                    ]
+                ],
+                [
+                    "Backup e passaggi",
+                    [
+                        "Un file di backup cifrato con una password tua, da riaprire qui",
+                        "Il codice QR di un codice, o i link otpauth://, per portarlo in un’altra app",
+                        "Offline dopo la prima apertura, con l’orologio corretto con quello del server"
+                    ]
+                ]
+            ],
+            "level": "Stabile",
+            "level_t": "Fa quello che promette e cambia poco.",
+            "account": "Serve per usarla",
+            "offline": "Sì, dopo la prima visita",
+            "langs": "Inglese, italiano"
+        },
+        "en": {
+            "lead": "The two-step verification codes of every site, outside SavOffice too, synced with your account and encrypted in the browser with the PIN of the SavDrive Vault: the server never sees a code. Add them by scanning the QR code or bring them from another app, even from a PDF.",
+            "feat": [
+                [
+                    "Encrypted with the Vault",
+                    "Every code is encrypted in your browser with the PIN of the SavDrive Vault: the server never sees a code, a name or a key."
+                ],
+                [
+                    "From any other app",
+                    "Google Authenticator, Aegis, 2FAS, Bitwarden, andOTP, otpauth:// links and even PDF reports: the codes come in within a minute, without duplicates."
+                ],
+                [
+                    "One press, copied",
+                    "Press a code to copy it; in the last seconds the next one is already there, and the clock is corrected with the server’s."
+                ],
+                [
+                    "In the order you want",
+                    "Drag the codes where you want, or sort them by name, by date or by use: the order follows you on every device."
+                ],
+                [
+                    "Offline too",
+                    "Once opened, the codes work without a connection, and a backup encrypted with your password takes them anywhere."
+                ]
+            ],
+            "extra": "The verification codes of every site, outside SavOffice too, encrypted in your browser with the PIN of the Vault: the server never sees a code. Bring them from Google Authenticator, Aegis, 2FAS or a PDF in a minute.",
+            "works": [
+                [
+                    "savdrive",
+                    "The codes are encrypted with the key of the SavDrive Vault: the same PIN and the same recovery password, and not even the server can read them.",
+                    [
+                        "The codes open with the PIN of the SavDrive Vault, or with its recovery password",
+                        "The PIN is changed in the SavDrive Vault, and the codes follow"
+                    ]
+                ]
+            ],
+            "all": [
+                [
+                    "Codes",
+                    [
+                        "TOTP of 6, 7 or 8 digits with SHA-1, SHA-256 or SHA-512, counter-based HOTP and Steam Guard",
+                        "One press copies the code; the ring shows the seconds left, and in the last ones the next code is there",
+                        "Codes hidden until you press them, if you want",
+                        "Favourites, search, a trash kept 30 days",
+                        "Order by hand by dragging, by name A–Z and Z–A, by date or by use, the same on every device"
+                    ]
+                ],
+                [
+                    "Adding",
+                    [
+                        "By scanning the QR code with the camera, from a picture or a PDF, or by typing the key",
+                        "From Google Authenticator (the QR codes of “Transfer accounts”), Aegis, 2FAS, Bitwarden, andOTP and otpauth:// links",
+                        "From the PDF reports of other apps, such as Step Two’s, or from printouts with QR codes",
+                        "A list to tick before adding, with the codes you already have marked"
+                    ]
+                ],
+                [
+                    "Security",
+                    [
+                        "Encrypted in the browser with the key of the SavDrive Vault: the server keeps only data it cannot read",
+                        "Every change needs the proof of the open Vault: a stolen session is not enough to change or delete the codes",
+                        "The Vault locks itself after the minutes you choose"
+                    ]
+                ],
+                [
+                    "Backups and moves",
+                    [
+                        "A backup file encrypted with a password of your own, to open here again",
+                        "The QR code of a code, or the otpauth:// links, to take it to another app",
+                        "Offline after the first opening, with the clock corrected with the server’s"
+                    ]
+                ]
+            ],
+            "level": "Stable",
+            "level_t": "It does what it promises and changes little.",
+            "account": "Needed to use it",
+            "offline": "Yes, after the first visit",
+            "langs": "English, Italian"
+        }
+    },
     "savbooks": {
         "page": "https://www.illerom.eu/savoffice/savbooks/",
         "url": "https://www.illerom.eu/savbooks/",
@@ -2022,6 +2196,13 @@ window.SAVOFFICE_DETAILS = {
             "extra": "Ogni account ha 500 MB, e i documenti, i fogli di calcolo e le presentazioni di SavOffice nascono qui e si aprono nella loro app con un tocco. E per i file grandi, un link temporaneo che scade da solo, anche con password.",
             "works": [
                 [
+                    "savauthenticator",
+                    "Il Vault del drive custodisce anche i codici di verifica di SavAuthenticator: stesso PIN, e nemmeno il server li legge.",
+                    [
+                        "Il Vault custodisce anche i codici di verifica di SavAuthenticator: stesso PIN, stessa password di recupero"
+                    ]
+                ],
+                [
                     "savdocuments",
                     "Nuovi documenti creati nel drive, aperti in SavDocuments con un tocco.",
                     [
@@ -2226,6 +2407,13 @@ window.SAVOFFICE_DETAILS = {
             ],
             "extra": "Every account has 500 MB, and the documents, spreadsheets and presentations of SavOffice are born here and open in their app with one press. And for big files, a temporary link that expires by itself, with a password too.",
             "works": [
+                [
+                    "savauthenticator",
+                    "The Vault of the drive also keeps the verification codes of SavAuthenticator: the same PIN, and not even the server reads them.",
+                    [
+                        "The Vault also keeps the verification codes of SavAuthenticator: the same PIN, the same recovery password"
+                    ]
+                ],
                 [
                     "savdocuments",
                     "New documents created in the drive, opened in SavDocuments with one press.",

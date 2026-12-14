@@ -16,7 +16,7 @@ import { ADD, addButtons, editor, qrDialog } from './add.js';
 
 /** The orders of the list: by hand, by name both ways, by when added both ways, most used first. */
 export const SORTS = ['manual', 'az', 'za', 'new', 'old', 'used'];
-const SORT_ICON = { manual: 'grip-vertical', az: 'arrow-down-a-z', za: 'arrow-up-a-z', new: 'clock-arrow-down', old: 'clock-arrow-up', used: 'flame' };
+const SORT_ICON = { manual: 'grip-vertical', az: 'arrow-down-a-z', za: 'arrow-down-z-a', new: 'clock-arrow-down', old: 'clock-arrow-up', used: 'flame' };
 /** The order chosen (the names of the first version: name, added). */
 export const sortOf = (pr) => ({ name: 'az', added: 'new' }[pr.sort] || (SORTS.includes(pr.sort) ? pr.sort : 'az'));
 
@@ -78,17 +78,25 @@ export async function codesScreen(root, place = 'codes') {
     const x = card.x;
     card.reveal();
     const code = await codeAt(x.code, now());
-    try { await navigator.clipboard.writeText(code); toast(t('code_copied', { name: nameOf(x.code) }), 'success', { icon: 'copy' }); } catch { toast(pretty(code), 'neutral'); }
+    try { await navigator.clipboard.writeText(code); } catch { toast(pretty(code), 'neutral'); return; }
+    toast(t('code_copied', { name: nameOf(x.code) }), 'success', { icon: 'copy' });
     markUsed(x.uid);
-    card.el.classList.add('flash');
-    setTimeout(() => card.el.classList.remove('flash'), 500);
+    // on the card itself too: a ring that follows its corners, and «Copied» in the place of the code for a moment (over
+    // it, in the same room: the cards keep their size)
+    const el = card.el, num = el.querySelector('.cnum');
+    el.classList.remove('flash'); void el.offsetWidth; el.classList.add('flash');
+    clearTimeout(el._copied);
+    let tag = num?.querySelector('.ccopied');
+    if (num && !tag) { tag = h('span.ccopied', { role: 'status' }, h('sav-icon', { name: 'check', 'aria-hidden': 'true' }), t('copied')); num.append(tag); }
+    num?.classList.add('copied');
+    el._copied = setTimeout(() => { el.classList.remove('flash'); num?.classList.remove('copied'); setTimeout(() => { if (!num?.classList.contains('copied')) tag?.remove(); }, 250); }, 1400);
   }
 
   /** One card: its code, its ring, its menu. */
   function card(x) {
     if (x.bad) {
       return { x, el: h('sav-card.code.bad', { appearance: 'outlined' }, h('div.cin', h('span.cav', '!'), h('div.cmeta', h('b', t('bad_code')), h('small', t('bad_code_t'))),
-        drop(h('sav-button', { icon: 'ellipsis-vertical', label: t('more'), appearance: 'ghost', variant: 'neutral', square: true, size: 'sm' }), [['trash-2', t('delete'), () => toTrash([x])]], { placement: 'bottom-end' }))), tick() {}, reveal() {} };
+        drop(h('sav-button', { icon: 'ellipsis-vertical', label: t('more'), appearance: 'ghost', variant: 'neutral', square: true, size: 'sm' }), [['trash', t('delete'), () => toTrash([x])]], { placement: 'bottom-end' }))), tick() {}, reveal() {} };
     }
     const c = x.code, hidden = () => !!p().hide && place !== 'trash';
     const val = h('span.cval'), next = h('small.cnext', { hidden: true }), ring = h('sav-progress-ring.cring', { value: 100, label: t('ring_left') }, h('span.csec'));
@@ -96,7 +104,7 @@ export async function codesScreen(root, place = 'codes') {
     let shownStep = -1, open = 0, nextStep = -1;
     const menu = () => (x.trashed
       ? [['rotate-ccw', t('restore'), () => restore([x])], '-', ['trash-2', t('delete_forever'), () => forever([x]), { danger: true }]]
-      : [['copy', t('copy_code'), () => copy(self)], ['pencil', t('edit'), () => editor(x)], [c.fav ? 'star-off' : 'star', t(c.fav ? 'unstar' : 'star_add'), () => star(x)], ['qr-code', t('show_qr'), () => qrDialog(x)], '-', ['trash-2', t('delete'), () => toTrash([x])]]);
+      : [['copy', t('copy_code'), () => copy(self)], ['pencil', t('edit'), () => editor(x)], [c.fav ? 'star-off' : 'star', t(c.fav ? 'unstar' : 'star_add'), () => star(x)], ['qr-code', t('show_qr'), () => qrDialog(x)], '-', ['trash', t('delete'), () => toTrash([x])]]);
     const more = drop(h('sav-button', { icon: 'ellipsis-vertical', label: t('more'), appearance: 'ghost', variant: 'neutral', square: true, size: 'sm', class: 'cmore' }), menu, { placement: 'bottom-end', label: nameOf(c) });
     more.addEventListener('click', (e) => e.stopPropagation());
     const hotpBtn = c.type === 'hotp' && !x.trashed ? iconBtn('refresh-cw', t('hotp_next'), async () => { try { await putCode({ ...c, counter: c.counter + 1 }, x); toast(t('hotp_done'), 'success'); } catch (e) { fail(e); } }, { class: 'chotp' }) : null;

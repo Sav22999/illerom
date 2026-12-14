@@ -94,8 +94,10 @@ sav-empty-state .prow { margin-top: .6rem; }
 .codes { display: grid; grid-template-columns: repeat(auto-fill, minmax(19rem, 1fr)); gap: .8rem; }
 /* by hand: the handle at the left edge of each card, the card keeps its press to copy */
 .codes.manual > .code { position: relative; --sav-card-padding: .8rem .6rem .8rem 1.5rem; }
-.codes.manual > .code > [data-sav-grip] { position: absolute; inset-block: 0; inset-inline-start: 0; width: 1.4rem; margin: 0 !important; padding: 0 !important; cursor: grab !important; border-radius: var(--sav-radius-md, .6rem) 0 0 var(--sav-radius-md, .6rem); opacity: .55; transition: opacity .15s, background .15s; }
-.codes.manual > .code:hover > [data-sav-grip], .codes.manual > .code > [data-sav-grip]:hover { opacity: 1; background: var(--sav-color-surface-2); }
+.codes.manual > .code > [data-sav-grip] { position: absolute; inset-block: 0; inset-inline-start: 0; width: 1.4rem; margin: 0 !important; padding: 0 !important; cursor: grab !important; opacity: .5; transition: opacity .15s, color .15s; }
+.codes.manual > .code:hover > [data-sav-grip], .codes.manual > .code[data-sav-dragging] > [data-sav-grip] { opacity: 1; color: var(--sav-color-primary) !important; }
+/* the card being dragged is solid: the one under it never shows through */
+.codes.manual > .code[data-sav-dragging] { opacity: 1; background: var(--sav-color-surface, #fff); border-color: color-mix(in oklab, var(--sav-color-primary) 45%, var(--sav-color-border)); }
 .code { --sav-card-padding: .8rem .6rem .8rem .9rem; display: block; cursor: pointer; transition: border-color .15s, box-shadow .15s; min-width: 0; }
 .cin { display: grid; grid-template-columns: 2.6rem minmax(0, 1fr) auto auto; grid-template-areas: "av meta ring more" "av num ring more"; column-gap: .75rem; row-gap: .05rem; align-items: center; min-width: 0; }
 .cin > .cav { grid-area: av; align-self: start; margin-top: .15rem; } .cin > .cmeta { grid-area: meta; } .cin > .cnum { grid-area: num; } .cin > .cring, .cin > .chotp, .cin > .ctrash { grid-area: ring; } .cin > sav-dropdown { grid-area: more; }
@@ -112,9 +114,19 @@ sav-empty-state .prow { margin-top: .6rem; }
 .ctrash { color: var(--sav-color-text-muted); font-size: .78rem; text-align: right; white-space: nowrap; }
 .code[data-uid]:has(.ctrash) { cursor: default; }
 .code:hover { border-color: color-mix(in oklab, var(--sav-color-primary) 35%, var(--sav-color-border)); }
-.code.flash { animation: flash .5s ease-out; }
-@keyframes flash { 0% { box-shadow: 0 0 0 0 color-mix(in oklab, var(--sav-color-primary) 45%, transparent); } 100% { box-shadow: 0 0 0 10px transparent; } }
-@media (prefers-reduced-motion: reduce) { .code.flash { animation: none; } }
+/* the card has the corners of its inside, so the rings of «copied» and of dragging follow them */
+.code { border-radius: var(--sav-radius-lg, 1rem); }
+.code.flash { animation: flash .6s ease-out; }
+@keyframes flash { 0% { box-shadow: 0 0 0 0 color-mix(in oklab, var(--sav-color-success, var(--sav-color-primary)) 55%, transparent); } 100% { box-shadow: 0 0 0 8px transparent; } }
+.cnum { position: relative; }
+.ccopied { position: absolute; inset-inline-start: 0; top: 0; height: 2.05rem; display: inline-flex; align-items: center; gap: .35rem; font: 650 1.2rem/1 var(--sav-font); white-space: nowrap;
+  color: var(--sav-color-success, #1a7f4b); opacity: 0; pointer-events: none; transition: opacity .2s; }
+.ccopied sav-icon { font-size: 1.1em; }
+.cval, .cnext { transition: opacity .2s; }
+.cnum.copied .cval, .cnum.copied .cnext { opacity: 0; }
+.cnum.copied .ccopied { opacity: 1; animation: copied-in .18s ease-out; }
+@keyframes copied-in { from { opacity: 0; transform: translateY(2px) scale(.96); } }
+@media (prefers-reduced-motion: reduce) { .code.flash, .ccopied { animation: none; } }
 .cnote { margin-bottom: .8rem; max-width: 72rem; } .tnote { margin: -.3rem 0 .8rem; }
 .first { display: grid; gap: 1rem; justify-items: center; padding: 1.5rem 0 1rem; max-width: 46rem; margin: 0 auto; }
 .addb { display: flex; flex-wrap: wrap; justify-content: center; gap: .6rem; }

@@ -4,6 +4,22 @@
  */
 const RELEASES = [
   {
+    version: '1.1.3',
+    date: '2026-12-14',
+    notes: {
+      en: [
+        'New in the suite: SavAuthenticator, the two-step verification codes of any site, synced with your account and encrypted end to end with the SavDrive Vault',
+        'SavAuthenticator scans QR codes with the camera: Android asks you the first time, and no other app of the suite uses it',
+        'The SavOffice button lists SavAuthenticator, and the sign-in is shared with it too',
+      ],
+      it: [
+        'Nuova nella suite: SavAuthenticator, i codici della verifica in due passaggi di qualsiasi sito, sincronizzati con il tuo account e cifrati end to end con il Vault di SavDrive',
+        'SavAuthenticator legge i codici QR con la fotocamera: Android te lo chiede la prima volta, e nessun’altra app della suite la usa',
+        'Il pulsante SavOffice elenca SavAuthenticator, e l’accesso è condiviso anche con lui',
+      ],
+    },
+  },
+  {
     version: '1.1.2',
     date: '2026-12-14',
     notes: {

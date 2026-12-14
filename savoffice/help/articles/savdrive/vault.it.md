@@ -3,7 +3,7 @@ title: Il Vault: file che solo tu puoi aprire
 summary: Crea il Vault, aprilo con il suo PIN, mettici dei file, bloccalo e cambia le sue impostazioni.
 category: features
 order: 40
-keywords: vault, cifrato, cifratura, crittografia, privato, PIN, cassaforte, sicuro, end-to-end, bloccare, sbloccare, password
+keywords: vault, cifrato, cifratura, crittografia, privato, PIN, cassaforte, sicuro, end-to-end, bloccare, sbloccare, password, savauthenticator, codici di verifica
 ---
 
 Il Vault è un posto di SavDrive in cui i file **e i loro nomi** vengono cifrati nel tuo browser prima di uscirne (AES-256): il server conserva solo dati che non può leggere, e né il server né i suoi amministratori possono aprirlo. Si apre con un PIN di 6 o 8 cifre che conosci solo tu.
@@ -53,7 +53,14 @@ Il pulsante [[settings]] nella testata del Vault aperto, **Impostazioni del Vaul
 - **Nuova password di ripristino**: ne crea una nuova, mostrata una volta; quella vecchia smette di funzionare.
 - **Se non ricordato, blocca dopo**: 5, 10, 30 o 60 minuti di inattività (10 all’inizio).
 - **Come funziona il Vault**: cosa viene cifrato e cosa può vedere il server.
-- **Elimina il Vault**: lo elimina subito con tutto ciò che contiene, dopo il PIN, la password del tuo account e una conferma. Poi puoi crearne uno nuovo.
+- **Elimina il Vault**: lo elimina subito con tutto ciò che contiene, dopo il PIN, la password del tuo account e una conferma. Poi puoi crearne uno nuovo. I codici di SavAuthenticator, cifrati con lui, non li può più aprire nessuno: vedi qui sotto.
+
+## Il Vault in SavPhotos e SavAuthenticator
+
+Lo stesso Vault, con lo stesso PIN e la stessa password di ripristino, custodisce anche gli [album nel Vault di SavPhotos](help:savphotos/vault) e i codici della verifica in due passaggi di [SavAuthenticator](help:savauthenticator/vault-pin), cifrati con una chiave che viene dal Vault. Quando qui cambi il PIN o crei una nuova password di ripristino, seguono da soli.
+
+> [!warning]
+> Se elimini il Vault, o lo ripristini, la chiave dei codici di SavAuthenticator se ne va con lui: quei codici non li può più aprire nessuno, nemmeno gli amministratori, e potresti restare chiuso fuori dai siti che proteggono. Prima crea un backup cifrato in SavAuthenticator ([Backup e ripristino](help:savauthenticator/backup)) e tieni i codici di riserva dei siti.
 
 ## Cosa può vedere il server
 

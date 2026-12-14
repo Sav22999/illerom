@@ -209,4 +209,18 @@ return [
     'bookmark' => ['bookmark-plus', 'Save for later', 'Salva per dopo'],
     'vote' => ['vote', 'Poll', 'Sondaggio'],
     'qr-scan' => ['scan', 'Scan', 'Scansiona'],
+
+    // codes of two-step verification (SavAuthenticator) and the Vault
+    'scan-qr-code' => ['scan-qr-code', 'Scan a QR code', 'Inquadra un codice QR'],
+    'from-picture' => ['image', 'From a picture or PDF', 'Da un’immagine o PDF'],
+    'type-key' => ['keyboard', 'Type the key', 'Inserisci la chiave'],
+    'import-app' => ['file-input', 'Import from another app', 'Importa da un’altra app'],
+    'copy-code' => ['copy', 'Copy the code', 'Copia il codice'],
+    'next-code' => ['refresh-cw', 'Next code', 'Codice successivo'],
+    'show-qr' => ['qr-code', 'Show the QR code', 'Mostra il codice QR'],
+    'favourite' => ['star', 'Add to favourites', 'Aggiungi ai preferiti'],
+    'unfavourite' => ['star-off', 'Remove from favourites', 'Togli dai preferiti'],
+    'order' => ['arrow-up-down', 'Order', 'Ordine'],
+    'lock-vault' => ['lock', 'Lock', 'Blocca'],
+    'unlock' => ['lock-open', 'Unlock', 'Sblocca'],
 ];

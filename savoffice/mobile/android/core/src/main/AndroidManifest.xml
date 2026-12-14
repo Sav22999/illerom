@@ -6,6 +6,7 @@
 
     <!-- The other apps of the suite: whether they are installed, to open them and to share the sign-in with them -->
     <queries>
+        <package android:name="com.saverio.savauthenticator"/>
         <package android:name="com.saverio.savbooks"/>
         <package android:name="com.saverio.savcalendar"/>
         <package android:name="com.saverio.savcompresser"/>

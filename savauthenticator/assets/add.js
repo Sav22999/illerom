@@ -26,7 +26,7 @@ async function ready() {
   dispatchEvent(new CustomEvent('au-lock')); // the page says why (no Vault, SavDrive not active…)
   return false;
 }
-const kept = () => [...S.items.values()].filter((x) => !x.trashed && x.code).map((x) => x.code);
+const kept = () => [...S.items.values()].filter((x) => x.code).map((x) => x.code); // the trash too: a code there is restored, not added twice
 
 /** What a QR code, a link or a text holds: {codes, skipped, encrypted, batch}. */
 function parse(text) {

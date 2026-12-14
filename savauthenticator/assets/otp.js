@@ -239,9 +239,20 @@ function fromJson(j, res) {
   if (list) {
     for (const e of list) {
       if (typeof e === 'string') { const x = fromUri(e); if (x) res.codes.push(x); else res.skipped++; continue; }
-      if (e?.uri || e?.url) { const x = fromUri(e.uri || e.url); if (x) { res.codes.push(x); continue; } }
+      const link = e?.uri || e?.url || e?.content?.uri; // Proton Authenticator: {entries: [{content: {uri}, note}]}
+      if (link) { const x = fromUri(link); if (x) { if (e.note && !x.note) x.note = String(e.note).slice(0, 1000); res.codes.push(x); continue; } }
       add({ type: String(e?.type || 'totp').toLowerCase(), secret: e?.secret, issuer: e?.issuer, account: e?.label || e?.account || e?.name || '', algo: e?.algorithm || e?.algo, digits: e?.digits, period: e?.period, counter: e?.counter });
     }
+  }
+  // any other app: the links otpauth:// wherever they are in the file
+  if (!res.codes.length && !res.skipped) {
+    const seen = new Set();
+    const walk = (v, depth) => {
+      if (depth > 8 || v == null) return;
+      if (typeof v === 'string') { if (/^(otpauth|steam):\/\//i.test(v.trim()) && !seen.has(v)) { seen.add(v); const x = fromUri(v.trim()); if (x) res.codes.push(x); else res.skipped++; } return; }
+      if (typeof v === 'object') for (const k of Object.keys(v)) walk(v[k], depth + 1);
+    };
+    walk(j, 0);
   }
   return res;
 }

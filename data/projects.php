@@ -105,6 +105,16 @@ return [
             'Make PDFs, photos, videos, audio and Office documents smaller at the quality you choose, right in the browser: the files are not uploaded anywhere. For each file you see how much smaller it got, and if it does not shrink the original stays. It works without an account too. Part of SavOffice.',
             ['Four levels, the same for every kind of file: original quality (nothing lost), high, medium and low', 'PDFs with their pictures written again, JPEG, PNG, WebP, AVIF and HEIC photos, videos and audio with the engine of SavConverter, Word, Excel, PowerPoint and EPUB', 'The size before and after and the space saved, file by file and in total', 'Many files at once, from the device, a folder or SavDrive; the results downloaded or saved in SavDrive']],
     ],
+    'savauthenticator' => [
+        'name' => 'SavAuthenticator', 'suite' => 'savoffice', 'cat' => 'work', 'level' => 3, 'account' => 'required', 'offline' => true, 'play' => '',
+        'url' => '/savauthenticator/', 'source' => 'savauthenticator', 'privacy' => 'privacy.html', 'langs' => $two, 'shots' => 1, 'tablet' => 1, 'desk' => 1,
+        'it' => ['I tuoi codici di verifica, al sicuro.',
+            'I codici della verifica in due passaggi di ogni sito, anche fuori da SavOffice, sincronizzati con il tuo account e cifrati nel browser con il PIN del Vault di SavDrive: il server non vede mai un codice. Li aggiungi inquadrando il codice QR o li porti da un’altra app, anche da un PDF. Fa parte di SavOffice.',
+            ['Codici TOTP, HOTP e Steam: un tocco li copia, e negli ultimi secondi c’è già il successivo', 'Importa da Google Authenticator, Aegis, 2FAS, Bitwarden, andOTP, link otpauth:// e resoconti in PDF', 'Cifrati con il Vault di SavDrive: stesso PIN, e una sessione rubata non basta per cambiarli', 'Ordine a mano o per nome, data e uso, preferiti, offline e backup cifrato con la tua password']],
+        'en' => ['Your verification codes, safe.',
+            'The two-step verification codes of every site, outside SavOffice too, synced with your account and encrypted in the browser with the PIN of the SavDrive Vault: the server never sees a code. Add them by scanning the QR code or bring them from another app, even from a PDF. Part of SavOffice.',
+            ['TOTP, HOTP and Steam codes: one press copies them, and in the last seconds the next one is there', 'Import from Google Authenticator, Aegis, 2FAS, Bitwarden, andOTP, otpauth:// links and PDF reports', 'Encrypted with the SavDrive Vault: the same PIN, and a stolen session is not enough to change them', 'Order by hand or by name, date and use, favourites, offline and a backup encrypted with your password']],
+    ],
     'savschedules' => [
         'name' => 'SavSchedules', 'suite' => 'savoffice', 'cat' => 'work', 'level' => 3, 'account' => 'required', 'offline' => false, 'play' => '',
         'url' => '/savschedules/', 'source' => 'savschedules', 'privacy' => 'privacy.html', 'langs' => $two, 'shots' => 2, 'tablet' => 2, 'desk' => 2,

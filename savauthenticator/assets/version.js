@@ -1,11 +1,21 @@
 /** The version of SavAuthenticator (in the footer) and what changed in each one (the page #/changelog). Newest first. */
-export const VERSION = '0.1.0';
+export const VERSION = '1.0.0';
 
 export const CHANGES = [
   {
+    v: '1.0.0', date: '2026-12-14', items: [
+      ['SavAuthenticator joins SavOffice: open to every account, in the apps of the suite, with its guides and its app for Android and for the computer', 'SavAuthenticator entra in SavOffice: aperta a ogni account, tra le app della suite, con le sue guide e la sua app per Android e per il computer'],
+      ['A code you copy says «Copied» in its own place for a moment, without moving the other cards; its card lights up along its own corners', 'Un codice copiato dice «Copiato» al suo posto per un momento, senza spostare le altre schede; la sua scheda si illumina lungo i suoi angoli'],
+      ['The code dragged by hand stays solid, without the one under it showing through', 'Il codice trascinato a mano resta pieno, senza che quello sotto si veda attraverso'],
+      ['Import from Proton Authenticator, and from any file that holds links otpauth://', 'Importa da Proton Authenticator, e da ogni file che contiene link otpauth://'],
+      ['A code in the trash counts as one you have: it is restored, not added twice', 'Un codice nel cestino conta come uno che hai: si ripristina, non si aggiunge due volte'],
+      ['The same icons and words as the other apps: Delete, Name Z–A, the recovery password of the Vault', 'Le stesse icone e parole delle altre app: Elimina, Nome Z–A, la password di ripristino del Vault'],
+    ],
+  },
+  {
     v: '0.1.0', date: '2026-12-14', items: [
       ['First version, an experiment for the admins of SavOffice: the codes of two-step verification of any site, in your account and on every device', 'Prima versione, sperimentale per gli amministratori di SavOffice: i codici della verifica in due passaggi di qualsiasi sito, nel tuo account e su ogni dispositivo'],
-      ['Encrypted end to end with the Vault of SavDrive (the same PIN and recovery password): the server keeps only what it cannot read, and every change needs the key of the Vault', 'Cifrati end to end con il Vault di SavDrive (lo stesso PIN e la stessa password di recupero): il server conserva solo ciò che non può leggere, e ogni modifica ha bisogno della chiave del Vault'],
+      ['Encrypted end to end with the Vault of SavDrive (the same PIN and recovery password): the server keeps only what it cannot read, and every change needs the key of the Vault', 'Cifrati end to end con il Vault di SavDrive (lo stesso PIN e la stessa password di ripristino): il server conserva solo ciò che non può leggere, e ogni modifica ha bisogno della chiave del Vault'],
       ['Codes by time (TOTP) and by counter (HOTP), at 6, 7 or 8 digits, SHA-1, SHA-256 or SHA-512, and the codes of Steam Guard; a press copies a code, a ring shows how long it lasts', 'Codici a tempo (TOTP) e a contatore (HOTP), a 6, 7 o 8 cifre, SHA-1, SHA-256 o SHA-512, e i codici di Steam Guard; un tocco copia un codice, un anello mostra quanto dura'],
       ['New codes from the camera, from a picture or a screenshot, or with the key typed by hand', 'Nuovi codici dalla fotocamera, da un’immagine o uno screenshot, o con la chiave scritta a mano'],
       ['Import from Google Authenticator (the QR codes of «Transfer accounts»), Aegis, 2FAS, Bitwarden, andOTP, lists of links otpauth:// and PDF reports (as the one of Step Two) or printouts with QR codes; codes already there are not added twice', 'Importa da Google Authenticator (i codici QR di «Trasferisci account»), Aegis, 2FAS, Bitwarden, andOTP, elenchi di link otpauth:// e resoconti in PDF (come quello di Step Two) o stampe con codici QR; i codici già presenti non vengono aggiunti due volte'],

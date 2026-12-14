@@ -38,6 +38,11 @@ const EXTRA = {
   savspreadsheets: [['xlsm', 'application/vnd.ms-excel.sheet.macroEnabled.12'], ['tsv', 'text/tab-separated-values']],
   savpodcasts: [['opml', 'text/x-opml']],
 };
+/**
+ * The apps whose page uses the camera (getUserMedia: SavAuthenticator reads QR codes with it). Only they declare it: Android
+ * asks the person the first time the page wants it, and SavOfficeActivity gives it to the pages of the site alone.
+ */
+const CAMERA = new Set(['savauthenticator']);
 /** Other names Android gives the same types. */
 const ALIASES = { 'text/csv': ['text/comma-separated-values'], 'text/vcard': ['text/x-vcard'], 'text/calendar': ['text/x-vcalendar'], 'text/x-opml': ['application/xml', 'text/xml'] };
 /** The formats of the suite are ZIP or JSON files: Android often only says "some bytes". */
@@ -294,7 +299,13 @@ public class MainActivity extends SavOfficeActivity {
   write(path.join(dir, 'app/src/main/AndroidManifest.xml'), `${xmlHead(name + '.')}<manifest xmlns:android="http://schemas.android.com/apk/res/android">
 
     <uses-permission android:name="android.permission.INTERNET"/>
-
+${CAMERA.has(slug) ? `
+    <!-- The camera, only for the page (getUserMedia), only for https://${HOST}: SavOfficeActivity asks Android for it the
+         first time the page wants it. Not needed to install the app (tablets and Chromebooks without a camera). -->
+    <uses-permission android:name="android.permission.CAMERA"/>
+    <uses-feature android:name="android.hardware.camera" android:required="false"/>
+    <uses-feature android:name="android.hardware.camera.autofocus" android:required="false"/>
+` : ''}
     <application
             android:allowBackup="true"
             android:icon="@mipmap/ic_launcher"

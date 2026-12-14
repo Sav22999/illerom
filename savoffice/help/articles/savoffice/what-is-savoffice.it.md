@@ -1,9 +1,9 @@
 ---
 title: Cos’è SavOffice
-summary: Ventidue app gratuite e open source che lavorano insieme, con un solo account, senza pubblicità e con i dati nell’Unione europea.
+summary: Ventitré app gratuite e open source che lavorano insieme, con un solo account, senza pubblicità e con i dati nell’Unione europea.
 category: start
 order: 10
-keywords: savoffice, suite, ufficio, app, gratis, open source, alternativa, google workspace, microsoft 365, office, convertitore, compressore
+keywords: savoffice, suite, ufficio, app, gratis, open source, alternativa, google workspace, microsoft 365, office, convertitore, compressore, autenticatore, verifica in due passaggi
 ---
 
 SavOffice è un ufficio completo fatto di app separate che lavorano insieme: documenti, fogli di calcolo, presentazioni, file, foto, calendario, attività, posta e molto altro. Si aprono nel browser di computer, tablet e telefono, senza installare nulla, e si possono installare come app.
@@ -20,6 +20,7 @@ SavOffice è un ufficio completo fatto di app separate che lavorano insieme: doc
 | Comunicare | SavMail, SavNewsletters, SavForms |
 | Disegnare e pensare | SavWhiteboard, SavDiagrams, SavNotes |
 | Leggere e ascoltare | SavReads, SavPodcasts |
+| Proteggere i tuoi account | SavAuthenticator |
 
 Ognuna fa bene il suo lavoro, ma il bello arriva quando le usi insieme: la data scelta in un sondaggio di SavSchedules, la scadenza di un’attività o di un modulo compaiono da sole in SavCalendar; i documenti, i fogli e le presentazioni nascono e restano in SavDrive.
 

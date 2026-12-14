@@ -896,6 +896,7 @@ const T = {
   vault_lost_1: ['We send you an email now and another a few days before the end.', 'Ti mandiamo un’email ora e un’altra qualche giorno prima della fine.'],
   vault_lost_2: ['Until {date} you can stop it: press “Stop the reset”, or simply open the Vault with the PIN or the recovery password if you remember them.', 'Fino al {date} puoi annullarlo: premi «Annulla il ripristino», oppure apri semplicemente il Vault con il PIN o la password di ripristino se te li ricordi.'],
   vault_lost_3: ['After that, everything in the Vault is deleted for ever and you can make a new Vault.', 'Dopo, tutto il contenuto del Vault viene eliminato per sempre e potrai creare un nuovo Vault.'],
+  vault_lost_4: ['The codes of SavAuthenticator are encrypted with this Vault too: after the reset they can no longer be opened, so keep the backup codes of your sites.', 'Anche i codici di SavAuthenticator sono cifrati con questo Vault: dopo il ripristino non si potranno più aprire, quindi tieni da parte i codici di riserva dei tuoi siti.'],
   vault_lost_sure: ['Delete the content of the Vault on {date}, unless I stop it', 'Elimina il contenuto del Vault il {date}, se non lo annullo'],
   vault_lost_go: ['Start the reset', 'Avvia il ripristino'],
   vault_reset_on: ['Reset under way', 'Ripristino in corso'],

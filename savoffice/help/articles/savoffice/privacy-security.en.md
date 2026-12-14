@@ -30,6 +30,7 @@ To work [without a connection](help:savoffice/offline) the apps keep in the brow
 
 - SavMail never writes mail on devices, and the passwords of the mailboxes stay encrypted.
 - SavDocuments, SavSpreadsheets, SavPresentations and SavBooks keep their own copies to work offline.
+- SavAuthenticator keeps the codes of two-step verification only encrypted, on the device as on the server: they open in the browser with the PIN of the SavDrive Vault ([Privacy and security in SavAuthenticator](help:savauthenticator/privacy)).
 
 > [!tip]
 > On a shared computer, remember to press [[sign-out]] when you are done.

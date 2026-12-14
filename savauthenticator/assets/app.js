@@ -8,8 +8,8 @@
  * guest. Without a connection the codes still work: the service worker keeps the last answers (encrypted as they are), and
  * the clock of the server is remembered (store.js now()).
  *
- * For now an experiment of SavOffice: EXPERIMENT_MASTERS_ONLY in lib/bootstrap.php (told to the app by auth.config as
- * mastersOnly) keeps it to the master admins; the others see account.js adminOnly.
+ * EXPERIMENT_MASTERS_ONLY in lib/bootstrap.php (told to the app by auth.config as mastersOnly), when on, keeps it to the
+ * master admins; the others then see account.js adminOnly.
  */
 import { btn, empty, errText, h, primary, put, toast } from './ui.js';
 import { registerIcons } from './icons.js';

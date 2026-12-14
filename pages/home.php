@@ -13,8 +13,8 @@ foreach ($projects as $s => $p) {
         'name' => 'SavOffice', 'cat' => 'work', 'level' => 3, 'account' => 'required',
         'offline' => false, 'play' => '', // only some of the apps work offline: their own pages say which
         'url' => '/savoffice/' . ($lang === 'it' ? '?lang=it' : '?lang=en'), 'page' => '/savoffice/?lang=' . $lang, 'apps' => array_keys($suite),
-        'it' => ['Un ufficio libero, aperto, tuo: ' . count($suite) . ' app che lavorano insieme.', 'File, foto, documenti, PDF, fogli di calcolo, libri, presentazioni, calendario, sondaggi, attività, moduli, lavagna, quaderni, posta, contatti, podcast, spese condivise, newsletter, conversione e compressione dei file. ' . implode(' ', $members), [$words('it')]],
-        'en' => ['A free, open office of your own: ' . count($suite) . ' apps that work together.', 'Files, photos, documents, PDFs, spreadsheets, books, presentations, calendar, polls, tasks, forms, whiteboard, notebooks, email, contacts, podcasts, shared expenses, newsletters, file conversion and compression. ' . implode(' ', $members), [$words('en')]],
+        'it' => ['Un ufficio libero, aperto, tuo: ' . count($suite) . ' app che lavorano insieme.', 'File, foto, documenti, PDF, fogli di calcolo, libri, presentazioni, calendario, sondaggi, attività, moduli, lavagna, quaderni, posta, contatti, podcast, spese condivise, newsletter, conversione e compressione dei file, codici di verifica. ' . implode(' ', $members), [$words('it')]],
+        'en' => ['A free, open office of your own: ' . count($suite) . ' apps that work together.', 'Files, photos, documents, PDFs, spreadsheets, books, presentations, calendar, polls, tasks, forms, whiteboard, notebooks, email, contacts, podcasts, shared expenses, newsletters, file conversion and compression, verification codes. ' . implode(' ', $members), [$words('en')]],
     ];
 }
 $projects = $home;

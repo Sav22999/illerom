@@ -28,6 +28,9 @@ Esci subito da tutte le app, e le copie tenute nel browser per l’uso offline v
 - Quello che avevi condiviso non è più visibile a nessuno.
 - Puoi creare di nuovo un account con la stessa email, ma partirà vuoto.
 
+> [!warning]
+> Se usi SavAuthenticator, se ne vanno anche i tuoi codici della verifica in due passaggi. Prima di eliminare l’account, disattiva la verifica in due passaggi su quei siti o sposta i codici altrove: senza potresti restare chiuso fuori dai tuoi account ([Backup e ripristino](help:savauthenticator/backup)).
+
 > [!note]
 > Se entri solo con SavAccount non serve una password. L’account di SavAccount resta: si gestisce su [SavAccount](https://www.savaccount.eu/).
 

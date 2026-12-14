@@ -1,5 +1,22 @@
 [
     {
+        "slug": "savauthenticator",
+        "name": "SavAuthenticator",
+        "color": "#0e6f86",
+        "offline": "read",
+        "invite": false,
+        "it": {
+            "short": "Codici di verifica",
+            "tag": "I tuoi codici di verifica, al sicuro.",
+            "more": "I codici di verifica di ogni sito, anche fuori da SavOffice, cifrati nel tuo browser con il PIN del Vault: il server non vede mai un codice. Li porti da Google Authenticator, Aegis, 2FAS o da un PDF in un minuto."
+        },
+        "en": {
+            "short": "Verification codes",
+            "tag": "Your verification codes, safe.",
+            "more": "The verification codes of every site, outside SavOffice too, encrypted in your browser with the PIN of the Vault: the server never sees a code. Bring them from Google Authenticator, Aegis, 2FAS or a PDF in a minute."
+        }
+    },
+    {
         "slug": "savbooks",
         "name": "SavBooks",
         "color": "#2d5084",

@@ -268,7 +268,7 @@ export async function vaultHome({ page, hbody, head, body, main, newSlot, folder
   function forgetAll() {
     const days = st.resetDays || 30, due = longDate(new Date(Date.now() + days * 86400000).toISOString());
     const pw = S.user.hasPassword ? pwInput(t('vault_account_pw')) : null, sure = h('sav-checkbox', {}, t('vault_lost_sure', { date: due }));
-    dialog({ title: t('vault_lost_title'), width: '32rem', body: h('div.form', h('p', t('vault_lost_t', { days })), h('ul.vsteps', ['vault_lost_1', 'vault_lost_2', 'vault_lost_3'].map((k) => h('li', t(k, { days, date: due })))), pw, sure),
+    dialog({ title: t('vault_lost_title'), width: '32rem', body: h('div.form', h('p', t('vault_lost_t', { days })), h('ul.vsteps', ['vault_lost_1', 'vault_lost_2', 'vault_lost_3', 'vault_lost_4'].map((k) => h('li', t(k, { days, date: due })))), pw, sure),
       actions: [{ label: t('cancel') }, { label: t('vault_lost_go'), danger: true, run: async () => {
         if (!sure.checked) throw no('vault_lost_confirm');
         const r = await vapi('vault.forget', { password: pw?.value || '' });

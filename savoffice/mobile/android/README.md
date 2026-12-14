@@ -1,6 +1,6 @@
 # SavOffice for Android
 
-The 22 apps of SavOffice as Android apps, for phones and tablets: each one is an app of its own (`com.saverio.<app>`,
+The 23 apps of SavOffice as Android apps, for phones and tablets: each one is an app of its own (`com.saverio.<app>`,
 its name, its icon), with its web app (`https://www.illerom.eu/<app>/`) in a full-screen WebView.
 
 | Path | What |
@@ -34,6 +34,10 @@ its name, its icon), with its web app (`https://www.illerom.eu/<app>/`) in a ful
   `/__savoffice/file/<token>`, which the app answers itself from the file (never the network).
 - **Saving**: a file made by the page (`<a download>` of a `blob:` or `data:`, or the `<Name>Android.saveFile` the apps
   already call) and a download of the site: Android asks where to keep it.
+- **The camera**: only the apps that need it (`CAMERA` in `generate.mjs`: SavAuthenticator, for QR codes) declare
+  `android.permission.CAMERA` (not required to install them). When the page calls `getUserMedia`, `SavOfficeActivity`
+  asks Android the first time and gives the page the camera alone (never the microphone), only for `https://www.illerom.eu`;
+  every other app, and every other request of a page, is refused as before.
 - **Printing** (`window.print()`: a printer or *Save as PDF*), **sharing** (`navigator.share`: the share sheet), full-screen
   videos, the back gesture, edge to edge with the system bars and the keyboard, light and dark.
 - The user agent ends with `<Name>App/Android SavOffice/Android SavAccount` (what `assets/getapp.js` and the `files.js` of
@@ -62,7 +66,7 @@ that the copies from Google Play share the sign-in too.
 
 ## Publish
 
-`.github/workflows/savoffice-android.yml`: at every push to main that touches this folder it builds the 22 apps and
+`.github/workflows/savoffice-android.yml`: at every push to main that touches this folder it builds the 23 apps and
 publishes `savoffice-android-<app>-v<version>` on GitHub (the signed APK) for every version not published yet; by hand
 it can also send the AABs to Play Console as drafts (`PLAY_SERVICE_ACCOUNT_JSON`). So: raise the version in
 `versions.json`, `node generate.mjs`, add the notes to `releases.js`, push.
@@ -74,4 +78,5 @@ it can also send the AABs to Play Console as drafts (`PLAY_SERVICE_ACCOUNT_JSON`
 
 On an emulator (phone and tablet) with the debug builds installed: every app opens; the SavOffice button and a link open
 another app; a session cookie and signing out reach the other apps; "Open with" gives a file to the page, on a cold start
-and with the app open; Android offers each app for its files (`test/files/` are the samples).
+and with the app open; Android offers each app for its files (`test/files/` are the samples); only SavAuthenticator asks for the camera, and its
+page gets it once allowed.
