@@ -10,7 +10,8 @@
  * It runs before every PHP script (auto_prepend_file, written in /.user.ini by cron/maintenance.php?action=install),
  * so it is self-contained: no function, constant or global of its own. Without /.maintenance it costs one file check.
  * cron/maintenance.php (on, off, status) and cron/backup.php always pass: they check their own key; so do the admin
- * portal of the backups (/savoffice/admin/, savdrive/api/backups.php: its masters only). The command line
+ * portal of the backups (/savoffice/admin/, savdrive/api/backups.php: its masters only) and its accounts (/savoffice/admin/users/,
+ * savdrive/api/users.php: the same). The command line
  * (the cron jobs run by PHP) always passes.
  *
  * /.maintenance may be empty, or JSON: {"until": "2026-12-13 10:00", "note": {"it": "…", "en": "…"}} (time of Rome): at
@@ -84,7 +85,7 @@ define('ILLEROM_MAINTENANCE_GATE', true);
 
     // (after ?maintenance=…, which works on them too) they check who asks by themselves: the scripts by their key, the backups of the admin portal by its masters (a
     // restore runs with the site in maintenance)
-    if (preg_match('#^/(cron/(maintenance|backup)\.php|savdrive/api/backups\.php|savoffice/admin/((help/)?index\.php)?|savoffice/admin/help/)$#', $path)) return;
+    if (preg_match('#^/(cron/(maintenance|backup)\.php|savdrive/api/(backups|users)\.php|savoffice/admin/(((help|users)/)?index\.php)?|savoffice/admin/(help|users)/)$#', $path)) return;
     // the guide in the admin portal (/savoffice/admin/help/): its API answers the administrators only (help/api/index.php)
     if (preg_match('#^/savoffice/help/api/(index\.php)?$#', $path) && preg_match('/^(me|img|admin\.[a-z.]+)$/', (string)($_GET['r'] ?? ''))) return;
 

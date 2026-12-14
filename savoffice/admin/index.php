@@ -45,6 +45,7 @@ $v = fn(string $path): string => $path . '?v=' . @filemtime($root . $path);
 <sav-header class="atop" sticky label="<?= $it ? 'Amministrazione' : 'Admin' ?>">
     <a slot="logo" class="brand" href="/savoffice/<?= $it ? '?lang=it' : '' ?>"><img src="/savoffice/icons/favicon.svg" alt="" width="28" height="28"><span class="bname"><span class="sav">Sav</span><b>Office</b></span><span class="crumb"><?= $it ? 'Amministrazione' : 'Admin' ?></span></a>
     <a href="/savoffice/admin/<?= $it ? '?lang=it' : '' ?>" aria-current="page"><?= $it ? 'Backup' : 'Backups' ?></a>
+    <a href="/savoffice/admin/users/<?= $it ? '?lang=it' : '' ?>"><?= $it ? 'Utenti' : 'Users' ?></a>
     <a href="/savoffice/admin/help/<?= $it ? '?lang=it' : '' ?>"><?= $it ? 'Guida' : 'Help' ?></a>
     <nav slot="actions" class="alang" aria-label="<?= $it ? 'Lingua' : 'Language' ?>"><a href="?lang=it" hreflang="it"<?= $it ? ' aria-current="true"' : '' ?>>IT</a><a href="?lang=en" hreflang="en"<?= $it ? '' : ' aria-current="true"' ?>>EN</a></nav>
     <span slot="actions" id="who" class="who"></span>

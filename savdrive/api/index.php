@@ -396,7 +396,7 @@ function identity_lang(): string
 
 identity_setup([
     'name' => 'SavDrive', 'cookie' => 'savdrive', 'lang' => fn() => identity_lang(),
-    'pages' => ['admin' => '../savoffice/admin/'], // SavAccount back to the admin portal of SavOffice, when it signed in there
+    'pages' => ['admin' => '../savoffice/admin/', 'admin_users' => '../savoffice/admin/users/'], // SavAccount back to the admin portal of SavOffice (the backups, the accounts), when it signed in there
     'fail' => function (string $code, int $http): void {
         fail($code, $http);
     },
