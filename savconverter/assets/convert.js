@@ -173,7 +173,7 @@ export async function convertScreen(root) {
       const opts = !unsup && !run && !wait && !done && hasOptions(j) ? iconBtn('sliders-horizontal', t('options'), () => optionsDialog(j, r)) : null;
       const remove = run ? iconBtn('square', t('stop'), () => stop(j)) : wait ? iconBtn('x', t('stop'), () => stop(j)) : iconBtn('x', t('remove'), () => { S.queue = S.queue.filter((x) => x !== j); changed(); });
       let state = null;
-      if (run) state = h('div.jstate', h('sav-progress-bar', { value: Math.round((j.progress || 0) * 100), indeterminate: !j.progress || j.stage === 'engine' && !j.load ? true : null, style: '--height:6px', label: stageText(j) }), h('small.muted', stageText(j)));
+      if (run) state = h('div.jstate', h('sav-progress-bar', { value: Math.round((j.progress || 0) * 100), indeterminate: !j.progress || j.stage === 'engine' && !j.load ? true : null, style: '--height:6px', label: stageText(j) })); // the bar says what happens (its label), once
       else if (wait) state = h('div.jstate', h('small.muted', icon('clock'), ' ', t('st_waiting')));
       else if (done) {
         const app = APP_OF[j.result.ext];

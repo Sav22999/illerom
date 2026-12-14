@@ -1,7 +1,12 @@
 /** The version of SavConverter (in the footer) and what changed in each one (the page #/changelog). Newest first. */
-export const VERSION = '1.0.2';
+export const VERSION = '1.0.3';
 
 export const CHANGES = [
+  {
+    v: '1.0.3', date: '2026-12-14', items: [
+      ['A file being converted says what is happening once, on its bar, no longer twice', 'Un file in conversione dice cosa sta succedendo una volta sola, sulla sua barra, non più due'],
+    ],
+  },
   {
     v: '1.0.2', date: '2026-12-14', items: [
       ['The home as the one of SavPdfs: «Tools» at the top with the usual conversions (HEIC to JPG, pictures to one PDF, Word to PDF, PDF to Word, slides to PDF, video to GIF, the audio of a video, audio to MP3), which add the files already with that format; «All tools» shows sixteen of them, with PDF to pictures, text from a photo, CSV to Excel and more; then the latest conversions and where files come from; on a phone the tools are one row that scrolls', 'La home come quella di SavPdfs: in alto gli «Strumenti» con le conversioni più comuni (HEIC in JPG, immagini in un PDF, Word in PDF, PDF in Word, presentazioni in PDF, video in GIF, l’audio di un video, audio in MP3), che aggiungono i file già con quel formato; «Tutti gli strumenti» ne mostra sedici, con PDF in immagini, testo da una foto, CSV in Excel e altri; poi le ultime conversioni e da dove arrivano i file; sul telefono gli strumenti sono una riga che scorre'],
