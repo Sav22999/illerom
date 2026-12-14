@@ -111,7 +111,7 @@ if (APPS.length > 1) {
 
 // ---------------------------------------------------------------- 4. files opened with the app
 const SAMPLES = path.join(HERE, 'files');
-const FILES = { savconverter: ['sample.md', 'text/markdown'], savpdfs: ['sample.pdf', 'application/pdf'], savspreadsheets: ['sample.csv', 'text/csv'], savcalendar: ['sample.ics', 'text/calendar'], savcontacts: ['sample.vcf', 'text/x-vcard'], savnotes: ['sample.savnot', 'application/octet-stream'], savdocuments: ['sample.md', 'text/markdown'] };
+const FILES = { savconverter: ['sample.md', 'text/markdown'], savcompresser: ['sample.pdf', 'application/pdf'], savpdfs: ['sample.pdf', 'application/pdf'], savspreadsheets: ['sample.csv', 'text/csv'], savcalendar: ['sample.ics', 'text/calendar'], savcontacts: ['sample.vcf', 'text/x-vcard'], savnotes: ['sample.savnot', 'application/octet-stream'], savdocuments: ['sample.md', 'text/markdown'] };
 function mediaUri(file) {
   adb('push', path.join(SAMPLES, file), `/sdcard/Download/${file}`);
   for (let i = 0; i < 10; i++) {
@@ -151,13 +151,14 @@ for (const [s, [file, mime]] of Object.entries(FILES)) {
 
 // ---------------------------------------------------------------- 5. Android offers each app for its files
 const handlers = (ext, mime) => adb('shell', `cmd package query-activities --brief -a android.intent.action.VIEW -d 'content://com.android.externalstorage.documents/document/primary%3ADownload%2Fx.${ext}' -t '${mime}'`).match(/com\.saverio\.sav[a-z]+/g) || [];
-// SavConverter reads every one of these too (and pictures, videos, sounds…), so it is offered for all of them
+// SavConverter reads every one of these too (and pictures, videos, sounds…), so it is offered for all of them; SavCompresser
+// for PDFs, Office files, EPUB and pictures
 const EXPECT = [
   ['savnot', 'application/octet-stream', ['savnotes', 'savconverter']], ['savdoc', 'application/octet-stream', ['savdocuments', 'savbooks', 'savconverter']], ['savspr', 'application/zip', ['savspreadsheets', 'savconverter']],
-  ['savcon', 'application/json', ['savcontacts', 'savconverter']], ['pdf', 'application/pdf', ['savpdfs', 'savconverter']], ['docx', 'application/vnd.openxmlformats-officedocument.wordprocessingml.document', ['savdocuments', 'savbooks', 'savconverter']],
-  ['xlsx', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', ['savspreadsheets', 'savconverter']], ['pptx', 'application/vnd.openxmlformats-officedocument.presentationml.presentation', ['savpresentations', 'savconverter']],
-  ['csv', 'text/comma-separated-values', ['savspreadsheets', 'savconverter']], ['ics', 'text/calendar', ['savcalendar', 'savconverter']], ['vcf', 'text/x-vcard', ['savcontacts', 'savconverter']], ['epub', 'application/epub+zip', ['savbooks', 'savconverter']],
-  ['drawio', 'application/vnd.jgraph.mxfile', ['savdiagrams', 'savconverter']], ['jpg', 'image/jpeg', ['savconverter']],
+  ['savcon', 'application/json', ['savcontacts', 'savconverter']], ['pdf', 'application/pdf', ['savpdfs', 'savconverter', 'savcompresser']], ['docx', 'application/vnd.openxmlformats-officedocument.wordprocessingml.document', ['savdocuments', 'savbooks', 'savconverter', 'savcompresser']],
+  ['xlsx', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', ['savspreadsheets', 'savconverter', 'savcompresser']], ['pptx', 'application/vnd.openxmlformats-officedocument.presentationml.presentation', ['savpresentations', 'savconverter', 'savcompresser']],
+  ['csv', 'text/comma-separated-values', ['savspreadsheets', 'savconverter']], ['ics', 'text/calendar', ['savcalendar', 'savconverter']], ['vcf', 'text/x-vcard', ['savcontacts', 'savconverter']], ['epub', 'application/epub+zip', ['savbooks', 'savconverter', 'savcompresser']],
+  ['drawio', 'application/vnd.jgraph.mxfile', ['savdiagrams', 'savconverter']], ['jpg', 'image/jpeg', ['savconverter', 'savcompresser']],
 ];
 for (const [ext, mime, want] of EXPECT) {
   const got = [...new Set(handlers(ext, mime).map((x) => x.replace('com.saverio.', '')))].sort();

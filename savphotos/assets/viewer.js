@@ -103,6 +103,7 @@ export function openViewer({ items, index, more, actions = {}, pub = null, perso
       a.remove ? ['minus-circle', t('remove_from_album'), async () => { if (await a.remove(x)) gone(x); }] : null,
       ['hard-drive', t('show_in_drive'), async () => { const it = await api('photos.item', undefined, { id: x.id }); location.href = driveUrl(it.item.folder ? '#/f/' + it.item.folder : '#/'); }],
       window.SavOffice?.convertible?.(x.name) ? ['arrow-right-left', t('cv_with'), () => window.SavOffice.convertDrive([x.id])] : null,
+      window.SavOffice?.compressible?.(x.name) ? ['shrink', t('cp_with'), () => window.SavOffice.compressDrive([x.id])] : null,
     ], { placement: 'top-end', label: x.name }) : null;
     put(bar, h('small.muted.pvmeta', [x.name, bytes(x.size), x.d ? clock(x.d) : ''].filter(Boolean).join(' · ')), h('span.grow'),
       fav,
@@ -129,6 +130,8 @@ export function openViewer({ items, index, more, actions = {}, pub = null, perso
       !pub ? ['hard-drive', t('show_in_drive'), async () => { const it = await api('photos.item', undefined, { id: x.id }); location.href = driveUrl(it.item.folder ? '#/f/' + it.item.folder : '#/'); }] : null,
       // into another format (JPG, PNG, PDF, a GIF from a video…): SavConverter, in a new tab, reads it from SavDrive
       !pub && window.SavOffice?.convertible?.(x.name) ? ['arrow-right-left', t('cv_with'), () => window.SavOffice.convertDrive([x.id])] : null,
+      // lighter, at the quality chosen there: SavCompresser, in a new tab, reads it from SavDrive
+      !pub && window.SavOffice?.compressible?.(x.name) ? ['shrink', t('cp_with'), () => window.SavOffice.compressDrive([x.id])] : null,
       '-',
       !pub && canEdit(x) ? ['sliders-horizontal', t('ed_btn'), () => openEditor(x)] : null,
       !pub && a.star ? [x.star ? 'star-off' : 'star', t(x.star ? 'unfav' : 'fav'), async () => { const on = !x.star; await a.star(x, on); drawBar(x); }] : null,

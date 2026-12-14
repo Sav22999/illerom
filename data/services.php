@@ -30,6 +30,7 @@ return [
     'savreads' => ['app' => ['sch_', 'Articoli e feed', 'Articles and feeds', ['savschedules', 'rd_schema_version', 'RD_SCHEMA_VERSION']]],
     'savpdfs' => ['app' => ['sch_', 'PDF recenti e segnalibri', 'Recent PDFs and bookmarks', ['savschedules', 'pdf_schema_version', 'PDF_SCHEMA_VERSION']]],
     'savconverter' => ['app' => ['sch_', 'Cronologia delle conversioni', 'History of the conversions', ['savschedules', 'cv_schema_version', 'CV_SCHEMA_VERSION']]],
+    'savcompresser' => ['app' => ['sch_', 'Cronologia delle compressioni', 'History of the compressions', ['savschedules', 'cp_schema_version', 'CP_SCHEMA_VERSION']]],
     // SavPhotos keeps its tables in the database of SavDrive (savdrive/lib/photos.php)
     'savphotos' => ['app' => ['dr_', 'Foto e album', 'Photos and albums', ['savdrive', 'photos_schema', 'PHOTOS_SCHEMA']]],
     'thinkhop' => ['app' => ['th_', 'Account e classifiche', 'Accounts and rankings']],

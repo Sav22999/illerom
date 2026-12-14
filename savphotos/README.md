@@ -138,6 +138,9 @@ SavPhotos has no accounts, files, space or database of its own: they are the one
   in Cache Storage). Trimming copies the streams (fast, nothing lost); the volume writes only the sound again; the light
   writes the whole video again (H.264, slow). Nothing is sent to a server to be worked on: the app only gives the file
   and takes the result (a copy next to the original, or over it, with its date, size and small picture).
+- **Convert with SavConverter, Compress with SavCompresser**: in the menu of the viewer and in the bar of the chosen
+  photos, for what each app reads (`SavOffice.convertible`, `SavOffice.compressible`); `SavOffice.convertDrive` and
+  `compressDrive` open the other app in a new tab with the ids of SavDrive (`?savdrive=<id>`, or `?drive=<id>,<id>…`).
 
 ## Limiting it again
 

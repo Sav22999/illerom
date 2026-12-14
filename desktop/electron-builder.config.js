@@ -16,9 +16,9 @@ const owner = (slug) => 'sav' + slug.slice(3, 6);
 const seen = new Set();
 const associations = [];
 // own formats first (each by its own app), then the common ones once (SavOffice decides which app opens them). SavConverter
-// reads almost any file (pictures, videos, music…): SavOffice is not registered for those because of it, so the double
-// click on a photo or a song stays with the app of the system; it opens them from "Open with" and from its own page.
-const OFFER_ONLY = new Set(['savconverter']);
+// and SavCompresser read almost any file (pictures, videos, music…): SavOffice is not registered for those because of them,
+// so the double click on a photo or a song stays with the app of the system; they open them from their own page.
+const OFFER_ONLY = new Set(['savconverter', 'savcompresser']);
 for (const own of [true, false]) {
   for (const [slug, list] of Object.entries(filetypes)) {
     if (OFFER_ONLY.has(slug)) continue;

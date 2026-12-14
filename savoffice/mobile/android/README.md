@@ -1,6 +1,6 @@
 # SavOffice for Android
 
-The 21 apps of SavOffice as Android apps, for phones and tablets: each one is an app of its own (`com.saverio.<app>`,
+The 22 apps of SavOffice as Android apps, for phones and tablets: each one is an app of its own (`com.saverio.<app>`,
 its name, its icon), with its web app (`https://www.illerom.eu/<app>/`) in a full-screen WebView.
 
 | Path | What |
@@ -62,7 +62,7 @@ that the copies from Google Play share the sign-in too.
 
 ## Publish
 
-`.github/workflows/savoffice-android.yml`: at every push to main that touches this folder it builds the 21 apps and
+`.github/workflows/savoffice-android.yml`: at every push to main that touches this folder it builds the 22 apps and
 publishes `savoffice-android-<app>-v<version>` on GitHub (the signed APK) for every version not published yet; by hand
 it can also send the AABs to Play Console as drafts (`PLAY_SERVICE_ACCOUNT_JSON`). So: raise the version in
 `versions.json`, `node generate.mjs`, add the notes to `releases.js`, push.

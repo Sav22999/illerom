@@ -8,6 +8,7 @@
     <queries>
         <package android:name="com.saverio.savbooks"/>
         <package android:name="com.saverio.savcalendar"/>
+        <package android:name="com.saverio.savcompresser"/>
         <package android:name="com.saverio.savcontacts"/>
         <package android:name="com.saverio.savconverter"/>
         <package android:name="com.saverio.savdiagrams"/>

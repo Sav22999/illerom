@@ -1,7 +1,12 @@
 /** The version of SavConverter (in the footer) and what changed in each one (the page #/changelog). Newest first. */
-export const VERSION = '1.0.0';
+export const VERSION = '1.0.1';
 
 export const CHANGES = [
+  {
+    v: '1.0.1', date: '2026-12-14', items: [
+      ['A file sent from SavDrive («Convert with SavConverter…») shows while it arrives: a card at the top with its name and a bar with how much has been loaded, also for several files at once', 'Un file mandato da SavDrive («Converti con SavConverter…») si vede mentre arriva: una scheda in alto con il suo nome e una barra con quanto è stato caricato, anche per più file insieme'],
+    ],
+  },
   {
     v: '1.0.0', date: '2026-12-14', items: [
       ['SavConverter is one of the apps of SavOffice, open to everyone: on the page of SavOffice, in the apps grid, in the Help, in SavOffice for computers and on Android; with an account or without one', 'SavConverter è una delle app di SavOffice, aperta a tutti: nella pagina di SavOffice, nella griglia delle app, nella Guida, in SavOffice per computer e su Android; con un account o senza'],

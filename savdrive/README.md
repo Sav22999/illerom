@@ -181,6 +181,9 @@ SavOffice opened in their app. <https://www.illerom.eu/savdrive/>
   selection) and of the preview, for what SavConverter reads (`SavOffice.convertible`). `SavOffice.convertDrive` opens
   `../savconverter/?savdrive=<id>` for one file or `?drive=<id>,<id>…` for several (at most 100): SavConverter reads them
   from `file.get` with the session of the suite, and saves its results back here (folder `SavConverter`) if asked.
+- **Compress with SavCompresser**: in the same three menus, for what SavCompresser makes smaller
+  (`SavOffice.compressible`). `SavOffice.compressDrive` opens `../savcompresser/?savdrive=<id>` or `?drive=<id>,<id>…`
+  (at most 100), in the same way; the smaller files can be saved back here (folder `SavCompresser`).
 
 ## Versions
 

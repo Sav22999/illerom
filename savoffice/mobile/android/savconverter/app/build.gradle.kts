@@ -21,8 +21,8 @@ android {
         applicationId = "com.saverio.savconverter"
         minSdk = 24
         targetSdk = 36
-        versionCode = 1
-        versionName = "1.1.1"
+        versionCode = 2
+        versionName = "1.1.2"
     }
 
     signingConfigs {

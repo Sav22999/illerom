@@ -47,4 +47,4 @@ In cima a Il mio drive, sotto **App di SavOffice**, c’è una cartella per ogni
 - Questi elementi sono conservati nella loro app: in SavDrive non si possono spostare, condividere, rinominare né eliminare. Il loro segno dice **Salvato nell’app**, e **Apri SavDocuments** (o l’app) apre l’app stessa.
 - Anche la ricerca del drive li trova.
 
-Le cartelle di **SavPhotos** e **SavPdfs** sono diverse: sono vere cartelle del tuo drive, in cui quelle app tengono i loro file.
+Le cartelle di **SavPhotos**, **SavPdfs**, **SavConverter** e **SavCompresser** sono diverse: sono vere cartelle del tuo drive, in cui quelle app tengono i loro file (SavConverter e SavCompresser, i risultati salvati in SavDrive). Stanno anche loro tra le app, con la loro icona, e il loro menu ha **Apri in…** l’app.

@@ -47,4 +47,4 @@ At the top of My drive, under **SavOffice apps**, there is a folder for each app
 - These items are kept in their app: in SavDrive they cannot be moved, shared, renamed or deleted. Their badge says **Kept in the app**, and **Open SavDocuments** (or the app) opens the app itself.
 - The search of the drive finds them too.
 
-The folders of **SavPhotos** and **SavPdfs** are different: they are real folders of your drive, where those apps keep their files.
+The folders of **SavPhotos**, **SavPdfs**, **SavConverter** and **SavCompresser** are different: they are real folders of your drive, where those apps keep their files (SavConverter and SavCompresser, the results saved in SavDrive). They are among the apps too, with their icon, and their menu has **Open in…** the app.

@@ -156,6 +156,7 @@ const T = {
   download_original: ['Download the original', 'Scarica l’originale'],
   show_in_drive: ['Show in SavDrive', 'Mostra in SavDrive'],
   cv_with: ['Convert with SavConverter…', 'Converti con SavConverter…'],
+  cp_with: ['Compress with SavCompresser…', 'Comprimi con SavCompresser…'],
   open_map: ['Open the map', 'Apri la mappa'],
   in_albums: ['In the albums', 'Negli album'],
   taken_modified: ['date of the file on the device', 'data del file sul dispositivo'],

@@ -34,6 +34,23 @@
         }
     },
     {
+        "slug": "savcompresser",
+        "name": "SavCompresser",
+        "color": "#5b34c9",
+        "offline": "edit",
+        "invite": false,
+        "it": {
+            "short": "Comprimi i file",
+            "tag": "Ogni file, più leggero.",
+            "more": "Quattro livelli, gli stessi per ogni tipo di file, e per ognuno vedi quanto è diventato più piccolo; se un file non si riduce, resta l’originale. Tutto avviene nel browser, anche i video."
+        },
+        "en": {
+            "short": "Compress files",
+            "tag": "Every file, lighter.",
+            "more": "Four levels, the same for every kind of file, and for each one you see how much smaller it got; if a file does not shrink, the original stays. Everything happens in the browser, videos too."
+        }
+    },
+    {
         "slug": "savcontacts",
         "name": "SavContacts",
         "color": "#9c3d0a",

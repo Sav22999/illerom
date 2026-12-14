@@ -29,7 +29,7 @@ La scheda di una cartella mostra quanti elementi contiene e quanto pesa, e un pa
 Quando cambi l’estensione di un file (per esempio da .jpg a .png, o la togli), SavDrive ti avvisa: il file potrebbe non aprirsi più con le app che lo leggono.
 
 > [!note]
-> Le cartelle di SavPhotos e SavPdfs in Il mio drive tengono il loro nome e il loro posto: le loro app ci trovano i propri file.
+> Le cartelle di SavPhotos, SavPdfs, SavConverter e SavCompresser in Il mio drive tengono il loro nome e il loro posto: le loro app ci trovano i propri file.
 
 ## Dare un colore a una cartella
 

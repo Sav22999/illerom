@@ -501,6 +501,288 @@ window.SAVOFFICE_DETAILS = {
             "langs": "English, Italian"
         }
     },
+    "savcompresser": {
+        "page": "https://www.illerom.eu/savoffice/savcompresser/",
+        "url": "https://www.illerom.eu/savcompresser/",
+        "privacy": "https://www.illerom.eu/savcompresser/privacy.html",
+        "status": "https://www.illerom.eu/%s/status/#savcompresser",
+        "source": "https://github.com/Sav22999/illerom/tree/main/savcompresser",
+        "level": 3,
+        "files": [
+            "PDF",
+            "JPEG",
+            "PNG",
+            "HEIC",
+            "MP4",
+            "MP3",
+            ".docx",
+            ".pptx",
+            ".xlsx",
+            "EPUB"
+        ],
+        "it": {
+            "lead": "Riduci PDF, foto, video, audio e documenti Office con la qualità che scegli, direttamente nel browser: i file non vengono caricati da nessuna parte. Per ogni file vedi quanto è diventato più piccolo, e se non si riduce resta l’originale. Si usa anche senza account.",
+            "feat": [
+                [
+                    "Quattro livelli",
+                    "Qualità originale, alta, media o bassa: gli stessi per PDF, foto, video, audio e documenti."
+                ],
+                [
+                    "Prima e dopo",
+                    "Per ogni file la dimensione di prima e di dopo e quanto è più piccolo; se non si riduce, resta l’originale."
+                ],
+                [
+                    "Nel tuo browser",
+                    "I file non vengono caricati per essere compressi: tutto succede sul dispositivo, anche i video."
+                ],
+                [
+                    "Molti file, un clic",
+                    "Una cartella intera o una selezione di SavDrive; i risultati scaricati o salvati in SavDrive, e il totale di quanto hai compresso."
+                ],
+                [
+                    "Anche senza account",
+                    "Apri, comprimi e scarica: niente viene conservato."
+                ]
+            ],
+            "extra": "Quattro livelli, gli stessi per ogni tipo di file, e per ognuno vedi quanto è diventato più piccolo; se un file non si riduce, resta l’originale. Tutto avviene nel browser, anche i video.",
+            "works": [
+                [
+                    "savdrive",
+                    "Dal menu di un file di SavDrive, o di più file selezionati, «Comprimi con SavCompresser»; i risultati si salvano nella cartella SavCompresser.",
+                    [
+                        "«Comprimi con SavCompresser» nel menu di un file, o di più file selezionati, li apre qui",
+                        "I risultati salvati in SavDrive, nella cartella SavCompresser"
+                    ]
+                ],
+                [
+                    "savphotos",
+                    "Una foto o un video di SavPhotos diventa più leggero, dal menu del visualizzatore o dalla barra delle foto scelte.",
+                    [
+                        "«Comprimi con SavCompresser» nel menu di una foto o di un video, o per quelli scelti"
+                    ]
+                ],
+                [
+                    "savconverter",
+                    "Lo stesso motore di SavConverter per video, audio e GIF, scaricato una volta per tutte e due le app.",
+                    [
+                        "Il motore di SavConverter per video, audio e GIF, scaricato una volta per tutte e due"
+                    ]
+                ],
+                [
+                    "savpdfs",
+                    "Un PDF ridotto si apre in SavPdfs con un tocco, da leggere, firmare o modificare.",
+                    [
+                        "Un PDF ridotto si apre in SavPdfs"
+                    ]
+                ],
+                [
+                    "savdocuments",
+                    "Word e OpenDocument più leggeri, con le immagini ridotte; il risultato si apre in SavDocuments.",
+                    [
+                        "Word e OpenDocument con le immagini ridotte; il risultato si apre in SavDocuments"
+                    ]
+                ],
+                [
+                    "savpresentations",
+                    "PowerPoint e OpenDocument con le immagini ridotte, da aprire in SavPresentations.",
+                    [
+                        "PowerPoint e OpenDocument con le immagini ridotte, da aprire in SavPresentations"
+                    ]
+                ],
+                [
+                    "savspreadsheets",
+                    "Excel e OpenDocument con le immagini ridotte, da aprire in SavSpreadsheets.",
+                    [
+                        "Excel e OpenDocument con le immagini ridotte, da aprire in SavSpreadsheets"
+                    ]
+                ],
+                [
+                    "savbooks",
+                    "Un EPUB più leggero, con le immagini ridotte, si apre in SavBooks.",
+                    [
+                        "Un EPUB con le immagini ridotte si apre in SavBooks"
+                    ]
+                ]
+            ],
+            "all": [
+                [
+                    "PDF",
+                    [
+                        "Le immagini all’interno riscritte più leggere, le parti inutilizzate e le miniature rimosse",
+                        "Il testo, i link e i moduli restano come erano"
+                    ]
+                ],
+                [
+                    "Immagini",
+                    [
+                        "JPEG, WebP e AVIF a una qualità più bassa, PNG con una tavolozza di colori",
+                        "HEIC, BMP, TIFF e GIF; alla qualità originale vanno via solo i metadati",
+                        "Ai livelli più bassi anche una dimensione più piccola"
+                    ]
+                ],
+                [
+                    "Video e audio",
+                    [
+                        "MP4, MOV, MKV, WebM e altri formati, fino a 1080p o 720p ai livelli più bassi",
+                        "MP3, AAC, Ogg, Opus; WAV, AIFF e FLAC senza perdite in FLAC, o in MP3",
+                        "Il motore di SavConverter, scaricato una volta per tutte e due le app"
+                    ]
+                ],
+                [
+                    "Documenti",
+                    [
+                        "Word, Excel, PowerPoint, OpenDocument ed EPUB con le loro immagini ridotte"
+                    ]
+                ],
+                [
+                    "Come lavora",
+                    [
+                        "Molti file insieme, dal dispositivo, da una cartella o da SavDrive",
+                        "Per ogni file la dimensione prima e dopo; se non si riduce, resta l’originale",
+                        "Risultati scaricati, salvati in SavDrive o aperti nell’app di SavOffice che li legge",
+                        "La cronologia delle compressioni e il totale compresso nell’account",
+                        "Senza account: solo da scaricare, niente conservato"
+                    ]
+                ]
+            ],
+            "level": "Stabile",
+            "level_t": "Fa quello che promette e cambia poco.",
+            "account": "Facoltativo",
+            "offline": "Sì, dopo la prima visita",
+            "langs": "Inglese, italiano"
+        },
+        "en": {
+            "lead": "Make PDFs, photos, videos, audio and Office documents smaller at the quality you choose, right in the browser: the files are not uploaded anywhere. For each file you see how much smaller it got, and if it does not shrink the original stays. It works without an account too.",
+            "feat": [
+                [
+                    "Four levels",
+                    "Original, high, medium or low quality: the same for PDFs, photos, videos, audio and documents."
+                ],
+                [
+                    "Before and after",
+                    "For each file the size before and after and how much smaller it is; if it does not shrink, the original stays."
+                ],
+                [
+                    "In your browser",
+                    "The files are not uploaded to be compressed: everything happens on the device, videos too."
+                ],
+                [
+                    "Many files, one click",
+                    "A whole folder or a selection from SavDrive; the results downloaded or saved in SavDrive, and the total of what you have compressed."
+                ],
+                [
+                    "Without an account too",
+                    "Open, compress and download: nothing is kept."
+                ]
+            ],
+            "extra": "Four levels, the same for every kind of file, and for each one you see how much smaller it got; if a file does not shrink, the original stays. Everything happens in the browser, videos too.",
+            "works": [
+                [
+                    "savdrive",
+                    "From the menu of a SavDrive file, or of several selected files, «Compress with SavCompresser»; the results are saved in the SavCompresser folder.",
+                    [
+                        "«Compress with SavCompresser» in the menu of a file, or of several selected files, opens them here",
+                        "The results saved in SavDrive, in the SavCompresser folder"
+                    ]
+                ],
+                [
+                    "savphotos",
+                    "A SavPhotos photo or video gets lighter, from the menu of the viewer or the bar of the chosen photos.",
+                    [
+                        "«Compress with SavCompresser» in the menu of a photo or a video, or for the chosen ones"
+                    ]
+                ],
+                [
+                    "savconverter",
+                    "The same engine as SavConverter for videos, audio and GIFs, downloaded once for both apps.",
+                    [
+                        "The engine of SavConverter for videos, audio and GIFs, downloaded once for both"
+                    ]
+                ],
+                [
+                    "savpdfs",
+                    "A smaller PDF opens in SavPdfs with one press, to read, sign or edit.",
+                    [
+                        "A smaller PDF opens in SavPdfs"
+                    ]
+                ],
+                [
+                    "savdocuments",
+                    "Lighter Word and OpenDocument files, with their pictures made smaller; the result opens in SavDocuments.",
+                    [
+                        "Word and OpenDocument with their pictures made smaller; the result opens in SavDocuments"
+                    ]
+                ],
+                [
+                    "savpresentations",
+                    "PowerPoint and OpenDocument with their pictures made smaller, to open in SavPresentations.",
+                    [
+                        "PowerPoint and OpenDocument with their pictures made smaller, to open in SavPresentations"
+                    ]
+                ],
+                [
+                    "savspreadsheets",
+                    "Excel and OpenDocument with their pictures made smaller, to open in SavSpreadsheets.",
+                    [
+                        "Excel and OpenDocument with their pictures made smaller, to open in SavSpreadsheets"
+                    ]
+                ],
+                [
+                    "savbooks",
+                    "A lighter EPUB, with its pictures made smaller, opens in SavBooks.",
+                    [
+                        "An EPUB with its pictures made smaller opens in SavBooks"
+                    ]
+                ]
+            ],
+            "all": [
+                [
+                    "PDFs",
+                    [
+                        "The pictures inside written again lighter, the unused parts and the thumbnails removed",
+                        "The text, the links and the forms stay as they were"
+                    ]
+                ],
+                [
+                    "Pictures",
+                    [
+                        "JPEG, WebP and AVIF at a lower quality, PNG with a palette of colours",
+                        "HEIC, BMP, TIFF and GIF; at the original quality only the metadata goes",
+                        "At the lower levels a smaller size too"
+                    ]
+                ],
+                [
+                    "Videos and audio",
+                    [
+                        "MP4, MOV, MKV, WebM and other formats, down to 1080p or 720p at the lower levels",
+                        "MP3, AAC, Ogg, Opus; WAV, AIFF and FLAC losslessly into FLAC, or into MP3",
+                        "The engine of SavConverter, downloaded once for both apps"
+                    ]
+                ],
+                [
+                    "Documents",
+                    [
+                        "Word, Excel, PowerPoint, OpenDocument and EPUB with their pictures made smaller"
+                    ]
+                ],
+                [
+                    "How it works",
+                    [
+                        "Many files at once, from the device, a folder or SavDrive",
+                        "For each file the size before and after; if it does not shrink, the original stays",
+                        "Results downloaded, saved in SavDrive or opened in the SavOffice app that reads them",
+                        "The history of the compressions and the total compressed in the account",
+                        "Without an account: download only, nothing kept"
+                    ]
+                ]
+            ],
+            "level": "Stable",
+            "level_t": "It does what it promises and changes little.",
+            "account": "Optional",
+            "offline": "Yes, after the first visit",
+            "langs": "English, Italian"
+        }
+    },
     "savcontacts": {
         "page": "https://www.illerom.eu/savoffice/savcontacts/",
         "url": "https://www.illerom.eu/savcontacts/",
@@ -841,6 +1123,13 @@ window.SAVOFFICE_DETAILS = {
                     [
                         "iCalendar, CSV e .savcal"
                     ]
+                ],
+                [
+                    "savcompresser",
+                    "Lo stesso motore per video e audio, scaricato una volta per tutte e due: un file convertito qui si riduce poi in SavCompresser.",
+                    [
+                        "Lo stesso motore per video e audio, scaricato una volta per tutte e due le app"
+                    ]
                 ]
             ],
             "all": [
@@ -1013,6 +1302,13 @@ window.SAVOFFICE_DETAILS = {
                     "iCalendar, CSV and .savcal, read and written as SavCalendar does.",
                     [
                         "iCalendar, CSV and .savcal"
+                    ]
+                ],
+                [
+                    "savcompresser",
+                    "The same engine for videos and audio, downloaded once for both: a file converted here is then made smaller in SavCompresser.",
+                    [
+                        "The same engine for videos and audio, downloaded once for both apps"
                     ]
                 ]
             ],
@@ -1800,6 +2096,13 @@ window.SAVOFFICE_DETAILS = {
                     [
                         "«Converti con SavConverter» nel menu di un file, o di più file selezionati"
                     ]
+                ],
+                [
+                    "savcompresser",
+                    "Dal menu di un file, o di più file insieme, «Comprimi con SavCompresser»: PDF, foto, video e documenti più leggeri, che occupano meno spazio.",
+                    [
+                        "«Comprimi con SavCompresser» nel menu di un file, o di più file selezionati"
+                    ]
                 ]
             ],
             "all": [
@@ -1997,6 +2300,13 @@ window.SAVOFFICE_DETAILS = {
                     "From the menu of a file, or of several at once, «Convert with SavConverter»: a HEIC becomes JPG, a video a GIF, a Word file a PDF.",
                     [
                         "«Convert with SavConverter» in the menu of a file, or of several selected files"
+                    ]
+                ],
+                [
+                    "savcompresser",
+                    "From the menu of a file, or of several at once, «Compress with SavCompresser»: lighter PDFs, photos, videos and documents, which take less space.",
+                    [
+                        "«Compress with SavCompresser» in the menu of a file, or of several selected files"
                     ]
                 ]
             ],
@@ -3030,6 +3340,13 @@ window.SAVOFFICE_DETAILS = {
                     [
                         "Lo strumento «Converti con SavConverter»: Word, testo, immagini o PDF ricercabile"
                     ]
+                ],
+                [
+                    "savcompresser",
+                    "Un PDF ridotto in SavCompresser, con quattro livelli di qualità, si apre qui con un tocco.",
+                    [
+                        "Un PDF ridotto in SavCompresser si apre qui con un tocco"
+                    ]
                 ]
             ],
             "all": [],
@@ -3125,6 +3442,13 @@ window.SAVOFFICE_DETAILS = {
                     "The «Convert with SavConverter» tool turns the PDF into Word, text or pictures, or makes it searchable.",
                     [
                         "The «Convert with SavConverter» tool: Word, text, pictures or a searchable PDF"
+                    ]
+                ],
+                [
+                    "savcompresser",
+                    "A PDF made smaller in SavCompresser, at one of four quality levels, opens here with one press.",
+                    [
+                        "A PDF made smaller in SavCompresser opens here with one press"
                     ]
                 ]
             ],
@@ -3270,6 +3594,13 @@ window.SAVOFFICE_DETAILS = {
                     "Dal menu di una foto o di un video, «Converti con SavConverter»: in JPG, PNG, PDF o in una GIF animata.",
                     [
                         "«Converti con SavConverter» nel menu del visualizzatore: JPG, PNG, PDF, GIF animata…"
+                    ]
+                ],
+                [
+                    "savcompresser",
+                    "Dal menu di una foto o di un video, o dalla barra di quelli scelti, «Comprimi con SavCompresser»: lo stesso scatto, più leggero.",
+                    [
+                        "«Comprimi con SavCompresser» nel menu del visualizzatore e nella barra delle foto scelte"
                     ]
                 ]
             ],
@@ -3431,6 +3762,13 @@ window.SAVOFFICE_DETAILS = {
                     "From the menu of a photo or a video, «Convert with SavConverter»: into JPG, PNG, PDF or an animated GIF.",
                     [
                         "«Convert with SavConverter» in the menu of the viewer: JPG, PNG, PDF, animated GIF…"
+                    ]
+                ],
+                [
+                    "savcompresser",
+                    "From the menu of a photo or a video, or the bar of the chosen ones, «Compress with SavCompresser»: the same shot, lighter.",
+                    [
+                        "«Compress with SavCompresser» in the menu of the viewer and in the bar of the chosen photos"
                     ]
                 ]
             ],

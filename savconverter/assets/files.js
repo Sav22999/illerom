@@ -88,18 +88,23 @@ export async function fromDriveIds(consumer) {
   u.searchParams.delete('drive');
   history.replaceState(history.state, '', u.pathname + u.search + u.hash); // a reload does not take them twice
   if (!ids.length) return;
-  if (ids.length > 3) toast(t('drive_opening', { n: ids.length }), 'neutral');
+  // the card of SavOffice at the top of the page: which file is coming and how much of it has arrived (big videos take a while)
+  const panel = window.SavOffice?.loadPanel?.();
   const files = [];
   let bad = 0;
-  for (const id of ids) {
+  for (const [index, id] of ids.entries()) {
     try {
+      panel?.set({ index, count: ids.length, name: '', got: 0, total: 0 });
       const r = await fetch('../savdrive/api/?r=file.get&open=1&id=' + id, { credentials: 'same-origin', cache: 'no-store' });
       if (!r.ok) throw new Error('drive');
       const name = decodeURIComponent((/filename\*=UTF-8''([^;]+)/.exec(r.headers.get('Content-Disposition') || '') || [])[1] || 'file');
-      const f = new File([await r.blob()], name, { type: r.headers.get('Content-Type') || '' });
+      panel?.set({ name });
+      const blob = window.SavOffice?.readBody ? await window.SavOffice.readBody(r, (got, total) => panel?.set({ got, total })) : await r.blob();
+      const f = new File([blob], name, { type: r.headers.get('Content-Type') || '' });
       files.push({ kind: 'file', name, getFile: async () => f });
     } catch { bad++; }
   }
+  panel?.close();
   if (bad) toast(t('drive_missing', { n: bad }), files.length ? 'warning' : 'danger');
   if (files.length) consumer({ files });
 }

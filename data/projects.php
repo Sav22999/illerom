@@ -95,6 +95,16 @@ return [
             'Convert documents, PDFs, presentations, spreadsheets, pictures, videos, audio, subtitles, contacts and calendars from one format to another, right in the browser: the files are not uploaded anywhere. It also reads the text of scans and photos, turns videos into animated GIFs and works without an account too. Part of SavOffice.',
             ['Documents, PDFs, presentations and spreadsheets with the converters of SavDocuments, SavPresentations and SavSpreadsheets: Word, OpenDocument, ePub, Markdown, Excel, CSV, PowerPoint', 'Pictures (HEIC too), videos and audio: animated GIF and WebP from a video, choosing from which second and for how long; frames, subtitles, the sound alone', 'The text of scans and photos (OCR) in a document or a searchable PDF; vCard and CSV contacts, iCalendar calendars; the files of SavWhiteboard, SavDiagrams, SavNotes and SavTasks', 'Many files at once, from the device, a folder or SavDrive; the results downloaded or saved in SavDrive']],
     ],
+    'savcompresser' => [
+        'name' => 'SavCompresser', 'suite' => 'savoffice', 'cat' => 'work', 'level' => 3, 'account' => 'optional', 'offline' => true, 'play' => '',
+        'url' => '/savcompresser/', 'source' => 'savcompresser', 'privacy' => 'privacy.html', 'langs' => $two, 'shots' => 1, 'tablet' => 1, 'desk' => 1,
+        'it' => ['Ogni file, più leggero.',
+            'Riduci PDF, foto, video, audio e documenti Office con la qualità che scegli, direttamente nel browser: i file non vengono caricati da nessuna parte. Per ogni file vedi quanto è diventato più piccolo, e se non si riduce resta l’originale. Si usa anche senza account. Fa parte di SavOffice.',
+            ['Quattro livelli, gli stessi per ogni tipo di file: qualità originale (non si perde nulla), alta, media e bassa', 'PDF con le immagini riscritte, foto JPEG, PNG, WebP, AVIF e HEIC, video e audio con il motore di SavConverter, Word, Excel, PowerPoint ed EPUB', 'La dimensione prima e dopo e lo spazio risparmiato, file per file e in totale', 'Molti file insieme, dal dispositivo, da una cartella o da SavDrive; i risultati scaricati o salvati in SavDrive']],
+        'en' => ['Every file, lighter.',
+            'Make PDFs, photos, videos, audio and Office documents smaller at the quality you choose, right in the browser: the files are not uploaded anywhere. For each file you see how much smaller it got, and if it does not shrink the original stays. It works without an account too. Part of SavOffice.',
+            ['Four levels, the same for every kind of file: original quality (nothing lost), high, medium and low', 'PDFs with their pictures written again, JPEG, PNG, WebP, AVIF and HEIC photos, videos and audio with the engine of SavConverter, Word, Excel, PowerPoint and EPUB', 'The size before and after and the space saved, file by file and in total', 'Many files at once, from the device, a folder or SavDrive; the results downloaded or saved in SavDrive']],
+    ],
     'savschedules' => [
         'name' => 'SavSchedules', 'suite' => 'savoffice', 'cat' => 'work', 'level' => 3, 'account' => 'required', 'offline' => false, 'play' => '',
         'url' => '/savschedules/', 'source' => 'savschedules', 'privacy' => 'privacy.html', 'langs' => $two, 'shots' => 2, 'tablet' => 2, 'desk' => 2,

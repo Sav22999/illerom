@@ -6,7 +6,7 @@ order: 30
 keywords: ospite, senza account, senza registrazione, prova, guest, anonimo
 ---
 
-Alcune app di SavOffice si possono usare come **ospite**, senza account: SavDocuments, SavSpreadsheets, SavPresentations, SavBooks, SavPdfs, SavDiagrams, SavWhiteboard, SavNotes, SavPodcasts e SavConverter.
+Alcune app di SavOffice si possono usare come **ospite**, senza account: SavDocuments, SavSpreadsheets, SavPresentations, SavBooks, SavPdfs, SavDiagrams, SavWhiteboard, SavNotes, SavPodcasts, SavConverter e SavCompresser.
 
 ## Cosa puoi fare come ospite
 
@@ -14,7 +14,7 @@ Alcune app di SavOffice si possono usare come **ospite**, senza account: SavDocu
 - modificarlo;
 - scaricarlo con [[download]].
 
-In SavConverter, come ospite, converti i file del dispositivo e scarichi i risultati ([Usare SavConverter senza account](help:savconverter/without-account)).
+In SavConverter, come ospite, converti i file del dispositivo e scarichi i risultati ([Usare SavConverter senza account](help:savconverter/without-account)). In SavCompresser, come ospite, riduci i file del dispositivo e scarichi i risultati ([Usare SavCompresser senza account](help:savcompresser/without-account)).
 
 Una barra discreta dice **Ospite: le modifiche non vengono salvate**. Niente viene salvato da solo e niente va in SavDrive: se chiudi la pagina con delle modifiche, l’app ti ricorda di scaricare prima il file.
 

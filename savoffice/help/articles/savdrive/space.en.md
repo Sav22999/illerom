@@ -19,7 +19,7 @@ amount.
 
 ![The space in the side menu](shot:savdrive/d1.jpg "Under the places, the space bar and how much each app takes")
 
-SavPhotos and SavPdfs keep their files in SavDrive, in their folder of My drive: they show indented under SavDrive and
+SavPhotos, SavPdfs, SavConverter and SavCompresser keep their files in SavDrive, in their folder of My drive: they show indented under SavDrive and
 are **already counted** there.
 
 If your account has no limit, you only see *X used · unlimited*.

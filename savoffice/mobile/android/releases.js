@@ -4,6 +4,22 @@
  */
 const RELEASES = [
   {
+    version: '1.1.2',
+    date: '2026-12-14',
+    notes: {
+      en: [
+        'New in the suite: SavCompresser, to make PDFs, photos, videos, audio and documents smaller right on the device, at the quality you choose',
+        'The SavOffice button lists SavCompresser, and the sign-in is shared with it too',
+        '«Compress with SavCompresser» in SavDrive and SavPhotos',
+      ],
+      it: [
+        'Nuova nella suite: SavCompresser, per ridurre PDF, foto, video, audio e documenti direttamente sul dispositivo, con la qualità che scegli',
+        'Il pulsante SavOffice elenca SavCompresser, e l’accesso è condiviso anche con lui',
+        '«Comprimi con SavCompresser» in SavDrive e SavPhotos',
+      ],
+    },
+  },
+  {
     version: '1.1.1',
     date: '2026-12-14',
     notes: {

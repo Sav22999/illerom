@@ -19,7 +19,7 @@ un’altra misura.
 
 ![Lo spazio nel menu laterale](shot:savdrive/d1.jpg "Sotto i posti, la barra dello spazio e quanto occupa ogni app")
 
-SavPhotos e SavPdfs tengono i loro file in SavDrive, nella loro cartella di Il mio drive: compaiono rientrati sotto
+SavPhotos, SavPdfs, SavConverter e SavCompresser tengono i loro file in SavDrive, nella loro cartella di Il mio drive: compaiono rientrati sotto
 SavDrive e sono **già contati** lì.
 
 Se il tuo account non ha limiti, vedi solo *X usati · illimitato*.

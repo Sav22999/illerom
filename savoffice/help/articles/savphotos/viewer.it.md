@@ -3,7 +3,7 @@ title: Guardare foto e video
 summary: Il visualizzatore a tutto schermo: scorrere, ingrandire, i pulsanti sotto la foto, il menu ⋮, i video, HEIC e RAW.
 category: features
 order: 10
-keywords: visualizzatore, anteprima, schermo intero, zoom, ingrandire, scorrere, video, HEIC, RAW, slideshow, convertire, savconverter
+keywords: visualizzatore, anteprima, schermo intero, zoom, ingrandire, scorrere, video, HEIC, RAW, slideshow, convertire, savconverter, comprimere, savcompresser
 ---
 
 Premi una foto o un video per aprirlo grande. In alto leggi quando è stato scattato.
@@ -38,7 +38,7 @@ Sotto la foto c’è il nome, la dimensione del file e, per i video, la durata. 
 - [[to-trash]]: la sposta nel cestino di SavDrive (vedi [Eliminare e recuperare foto](help:savphotos/trash)).
 - [[more]]: [[icon:user-plus|Aggiungi una persona]], [[icon:scan-face|Cerca di nuovo le persone]], [[icon:album|Aggiungi a un album]], [[icon:lock|Sposta in un album del Vault…]], [[icon:hard-drive|Mostra in SavDrive]] e, in un album, [[icon:image|Usa come copertina]] e [[icon:minus-circle|Togli dall’album]].
 
-Nel menu [[more]] c’è anche [[convert-savconverter]]: la foto o il video si aprono in SavConverter, per diventare JPG, PNG, PDF, una GIF animata o un altro formato ([SavConverter e le altre app](help:savconverter/other-apps)).
+Nel menu [[more]] c’è anche [[convert-savconverter]]: la foto o il video si aprono in SavConverter, per diventare JPG, PNG, PDF, una GIF animata o un altro formato ([SavConverter e le altre app](help:savconverter/other-apps)). C’è anche [[compress-savcompresser]]: la foto o il video si aprono in SavCompresser, per diventare più leggeri con la qualità che scegli ([SavCompresser e le altre app](help:savcompresser/other-apps)).
 
 Il **clic destro** sulla foto (sul telefono, la pressione prolungata) offre le stesse azioni, più [[previous]], [[next]] e [[new-tab]].
 

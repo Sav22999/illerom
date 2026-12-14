@@ -67,11 +67,12 @@ async function boot() {
   const next = sessionStorage.getItem('savconverter-next');
   if (S.user?.verified && next) { sessionStorage.removeItem('savconverter-next'); if (/^(#\/?(signin|signup|welcome)?)?$/.test(location.hash)) history.replaceState(null, '', next); }
   window.launchQueue?.setConsumer(take);
-  window.SavOffice?.fromDrive?.(take);
-  fromDriveIds(take); // several files of SavDrive at once (?drive=…)
   addEventListener('hashchange', route);
   dragAnywhere();
   await route();
+  // the files of SavDrive once the page is drawn (a big one takes a while: the card of SavOffice.loadPanel shows it coming)
+  window.SavOffice?.fromDrive?.(take);
+  fromDriveIds(take); // several files of SavDrive at once (?drive=…)
   if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost')) navigator.serviceWorker.register('sw.js').catch(() => {});
   addEventListener('beforeinstallprompt', (e) => { e.preventDefault(); window.__savconverterInstall = e; });
   navigator.serviceWorker?.addEventListener('message', (e) => { if (e.data?.savoffice === 'offline') S.offline = true; });

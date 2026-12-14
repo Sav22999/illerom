@@ -530,16 +530,19 @@ function space_parts(int $uid): array
     return array_filter(['savdrive' => (int)$st->fetchColumn() + vault_bytes($uid) + temp_used($uid)] + other_apps($uid));
 }
 
+/** The apps that keep their files in a folder of My drive named after them (besides SavPhotos: lib/photos.php). */
+const APP_FOLDERS = ['savpdfs' => 'SavPdfs', 'savconverter' => 'SavConverter', 'savcompresser' => 'SavCompresser'];
+
 /**
  * The part of SavDrive's files that belongs to an app that keeps its files there: what is in its folder of My drive
  * ("SavPhotos": the photos sent from SavPhotos and the ones added to its albums; "SavPdfs": the PDFs opened from the
- * device), in the trash too, as SavDrive counts them. ['savphotos' => bytes, 'savpdfs' => bytes] (only what is not zero):
- * already inside 'savdrive' of space_parts(), shown under it.
+ * device; "SavConverter", "SavCompresser": their results), in the trash too, as SavDrive counts them.
+ * ['savphotos' => bytes, 'savpdfs' => bytes…] (only what is not zero): already inside 'savdrive' of space_parts(), shown under it.
  */
 function space_sub(int $uid): array
 {
     $out = [];
-    foreach (['savphotos' => 'SavPhotos', 'savpdfs' => 'SavPdfs'] as $app => $name) {
+    foreach (['savphotos' => 'SavPhotos'] + APP_FOLDERS as $app => $name) {
         $st = db()->prepare('WITH RECURSIVE f (id) AS (SELECT id FROM ' . t('nodes') . " WHERE user_id = ? AND parent_id IS NULL AND kind = 'folder' AND trashed_at IS NULL AND LOWER(name) = LOWER(?)
             UNION SELECT n.id FROM " . t('nodes') . " n JOIN f ON n.parent_id = f.id WHERE n.kind = 'folder')
             SELECT COALESCE(SUM(n.size),0) FROM " . t('nodes') . " n JOIN f ON n.parent_id = f.id WHERE n.kind = 'file'");

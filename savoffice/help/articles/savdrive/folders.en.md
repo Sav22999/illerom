@@ -29,7 +29,7 @@ A folder card shows how many items it holds and how big it is, and a couple of t
 When you change the extension of a file (for example from .jpg to .png, or you take it away), SavDrive warns you: the file may no longer open with the apps that read it.
 
 > [!note]
-> The folders of SavPhotos and SavPdfs in My drive keep their name and place: their apps find their files there.
+> The folders of SavPhotos, SavPdfs, SavConverter and SavCompresser in My drive keep their name and place: their apps find their files there.
 
 ## Give a folder a colour
 

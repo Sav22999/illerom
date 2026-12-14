@@ -373,8 +373,8 @@ const pick = (o = {}) => new Promise((res) => {
 
 let spaceBox = null;
 /** The space of the whole of SavOffice (one for each person): the bar, and what each app keeps, largest first. */
-// sub: the apps that keep their files in SavDrive (SavPhotos, SavPdfs), shown under it: their bytes are already in SavDrive's
-const APP_NAMES = { savdrive: 'SavDrive', savphotos: 'SavPhotos', savpdfs: 'SavPdfs' };
+// sub: the apps that keep their files in SavDrive (SavPhotos, SavPdfs, SavConverter, SavCompresser), shown under it: their bytes are already in SavDrive's
+const APP_NAMES = { savdrive: 'SavDrive', savphotos: 'SavPhotos', savpdfs: 'SavPdfs', savconverter: 'SavConverter', savcompresser: 'SavCompresser' };
 const partRow = (app, b, cls = 'li') => h(cls, h('img', { src: `../${app}/icons/favicon.svg`, alt: '', width: 16, height: 16 }), h('span', NAMES[app] || APP_NAMES[app] || app), h('b', bytes(b)));
 export const spaceParts = (parts, sub) => Object.entries(parts || {}).filter(([, b]) => b > 0).sort((a, b) => b[1] - a[1]).flatMap(([app, b]) => {
   const inner = app === 'savdrive' ? Object.entries(sub || {}).filter(([, x]) => x > 0).sort((x, y) => y[1] - x[1]) : [];
@@ -646,6 +646,7 @@ export async function home(root, a, b, c) {
         all('move') ? ['folder-input', t('move'), () => moveDialog(ids)] : null, all('owner') ? [allStar ? 'star-off' : 'star', t(allStar ? 'unstar' : 'star'), () => star(ids, !allStar)] : null,
         all('owner') && !chosen.some((x) => x.special) ? ['send', t('temp_link'), () => tempLinkOf(chosen)] : null, all('read') ? ['download', t('download'), () => downloadAll(chosen)] : null,
         chosen.every((x) => x.kind === 'file' && can(x, 'read') && !x.special && convertible(x)) ? ['arrow-right-left', t('cv_with'), () => convertWith(chosen)] : null,
+        chosen.every((x) => x.kind === 'file' && can(x, 'read') && !x.special && compressible(x)) ? ['shrink', t('cp_with'), () => compressWith(chosen)] : null,
         all('delete') ? '-' : null, all('delete') ? ['trash', t('to_trash'), () => trash(ids), { danger: true }] : null]),
     '-', ['x', t('clear_sel'), () => { sel.clear(); draw(); }]];
   };
@@ -793,6 +794,7 @@ export async function home(root, a, b, c) {
         where === 'trash' ? [btn(t('restore'), { icon: 'rotate-ccw', size: 'sm', onclick: () => restore([...sel]) }), btn(t('delete_forever'), { icon: 'trash-2', size: 'sm', variant: 'danger', onclick: () => destroy([...sel]) })]
           : [chosen.every((x) => can(x, 'read')) ? iconBtn('download', chosen.length > 1 ? t('download_n', { n: chosen.length }) : t('download'), () => downloadAll(chosen)) : null,
             chosen.every((x) => x.kind === 'file' && can(x, 'read') && !x.special && convertible(x)) ? iconBtn('arrow-right-left', t('cv_with'), () => convertWith(chosen)) : null,
+            chosen.every((x) => x.kind === 'file' && can(x, 'read') && !x.special && compressible(x)) ? iconBtn('shrink', t('cp_with'), () => compressWith(chosen)) : null,
             one && can(one, 'owner') ? iconBtn('user-plus', t(one.people || one.peopleUp ? 'people_manage' : 'people'), () => peopleDialog(one)) : null,
             one && can(one, 'owner') && !one.special ? iconBtn('link', t(one.shared ? 'link_manage' : 'share_link'), () => shareDialog(one)) : null,
             chosen.every((x) => can(x, 'move')) ? iconBtn('folder-input', t('move'), () => moveDialog([...sel])) : null,
@@ -818,7 +820,7 @@ export async function home(root, a, b, c) {
       put(body, where === 'trash' ? null : officeRow(), h('div.dempty', emptyState()));
       return;
     }
-    // only the folders of the apps (SavPhotos, SavPdfs, the documents of SavOffice): the empty state below them all the same
+    // only the folders of the apps (SavPhotos, SavPdfs, SavConverter, SavCompresser, the documents of SavOffice): the empty state below them all the same
     const none = !folders.length && !files.length ? h('div.dempty', emptyState()) : null;
     const note = where === 'trash' ? h('sav-alert.tnote', { variant: 'neutral' }, t('trash_note')) : null;
     if (view() === 'list') {
@@ -834,7 +836,7 @@ export async function home(root, a, b, c) {
   }
 
   /**
-   * The section of the apps (SavOffice, and the folders of SavPhotos and SavPdfs): it folds away with its head (a button
+   * The section of the apps (SavOffice, and the folders of SavPhotos, SavPdfs, SavConverter and SavCompresser): it folds away with its head (a button
    * with aria-expanded, from sav-details), and stays as it was left (the settings of the app: foldApps).
    */
   function appsFold(content, summary = t('office_apps'), key = 'foldApps') {
@@ -1115,10 +1117,10 @@ export async function home(root, a, b, c) {
     // in the usual order: open, change, copy and move, share, download, and the trash last
     return [
       x.kind === 'folder' ? ['folder-open', t('open'), () => go('#/f/' + x.id)] : app ? ['external-link', t('open_in', { app: NAMES[app] }), () => openApp(x)] : ['eye', t('preview'), () => preview(x)],
-      x.special === 'savphotos' ? ['external-link', t('open_in', { app: 'SavPhotos' }), () => window.open('../savphotos/', '_blank', 'noopener')] : null,
-      x.special === 'savpdfs' ? ['external-link', t('open_in', { app: 'SavPdfs' }), () => window.open('../savpdfs/', '_blank', 'noopener')] : null,
+      x.special ? ['external-link', t('open_in', { app: APP_NAMES[x.special] || x.special }), () => window.open(`../${x.special}/`, '_blank', 'noopener')] : null, // the folder of an app: SavPhotos, SavPdfs, SavConverter, SavCompresser
       x.kind === 'file' && !app && ext(x.name) === 'pdf' ? ['external-link', t('pdf_open'), () => openPdf(x)] : null, // read and edited there
       x.kind === 'file' && can(x, 'read') && !x.special && convertible(x) ? ['arrow-right-left', t('cv_with'), () => convertWith([x])] : null, // another format, in SavConverter
+      x.kind === 'file' && can(x, 'read') && !x.special && compressible(x) ? ['shrink', t('cp_with'), () => compressWith([x])] : null, // smaller, in SavCompresser
       x.kind === 'file' && app ? ['eye', t('preview'), () => preview(x)] : null,
       x.parent && (data.q || (VIEWS[where] && where !== 'withme')) ? ['folder', t('show_in_folder'), () => go(x.parent.id ? '#/f/' + x.parent.id : '#/')] : null,
       '-',
@@ -1157,6 +1159,9 @@ export async function home(root, a, b, c) {
   // «Convert with SavConverter»: what it reads (SavOffice.convertible), opened there in a new tab (at most 100 files)
   const convertible = (x) => !!window.SavOffice?.convertible?.(x.name);
   const convertWith = (xs) => { xs.forEach(opened); window.SavOffice?.convertDrive?.(xs.map((x) => x.id)); };
+  // «Compress with SavCompresser»: what it makes smaller (SavOffice.compressible), opened there in a new tab (at most 100 files)
+  const compressible = (x) => !!window.SavOffice?.compressible?.(x.name);
+  const compressWith = (xs) => { xs.forEach(opened); window.SavOffice?.compressDrive?.(xs.map((x) => x.id)); };
   function open(x) {
     // what an app keeps: its folders open here, its items in the app (a new tab, as the files of SavOffice)
     if (x.office) {
@@ -1619,7 +1624,7 @@ export async function home(root, a, b, c) {
       if (!stage.contains(e.target) && !info.contains(e.target)) return;
       e.preventDefault();
       const f = files[i] || x, app = f.app || appOf(f.name);
-      ctxAt(e.clientX, e.clientY, [app && where !== 'trash' ? ['external-link', t('open_in', { app: NAMES[app] }), () => openApp(f)] : null, !app && where !== 'trash' && ext(f.name) === 'pdf' ? ['external-link', t('pdf_open'), () => openPdf(f)] : null, where !== 'trash' && can(f, 'read') && convertible(f) ? ['arrow-right-left', t('cv_with'), () => convertWith([f])] : null, ['download', t('download'), () => download(f)],
+      ctxAt(e.clientX, e.clientY, [app && where !== 'trash' ? ['external-link', t('open_in', { app: NAMES[app] }), () => openApp(f)] : null, !app && where !== 'trash' && ext(f.name) === 'pdf' ? ['external-link', t('pdf_open'), () => openPdf(f)] : null, where !== 'trash' && can(f, 'read') && convertible(f) ? ['arrow-right-left', t('cv_with'), () => convertWith([f])] : null, where !== 'trash' && can(f, 'read') && compressible(f) ? ['shrink', t('cp_with'), () => compressWith([f])] : null, ['download', t('download'), () => download(f)],
         files.length > 1 ? '-' : null, files.length > 1 ? ['chevron-left', t('previous'), () => nav(-1)] : null, files.length > 1 ? ['chevron-right', t('next'), () => nav(1)] : null,
         can(f, 'delete') && where !== 'trash' ? '-' : null, can(f, 'delete') && where !== 'trash' ? ['trash', t('to_trash'), () => { d.hide(); trash([f.id]); }, { danger: true }] : null, '-', ['x', t('close'), () => d.hide()]], { label: f.name });
     });

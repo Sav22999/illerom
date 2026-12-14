@@ -481,7 +481,6 @@ const T = {
   nb_files: ['These files cannot be converted in this browser', 'Questi file non si possono convertire in questo browser'],
   nb_skipped: ['Not started: {n} not possible in this browser', 'Non avviate: {n} non possibili in questo browser'],
   err_nb_ocr: ['This PDF has no text, and this browser cannot run the text recognition (OCR) to read it.', 'Questo PDF non ha testo, e questo browser non può avviare il riconoscimento del testo (OCR) per leggerlo.'],
-  drive_opening: ['Opening {n} files of SavDrive…', 'Apro {n} file di SavDrive…'],
   drive_missing: ['{n} files of SavDrive did not open: sign in to SavDrive and try again', '{n} file di SavDrive non si sono aperti: accedi a SavDrive e riprova'],
 };
 let lang = (() => { try { return localStorage.getItem('savconverter-lang'); } catch { return null; } })() || (navigator.language.startsWith('it') ? 'it' : 'en');

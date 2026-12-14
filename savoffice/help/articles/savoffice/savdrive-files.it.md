@@ -3,7 +3,7 @@ title: I file di SavDrive nelle app
 summary: Apri un file di SavDrive nella sua app, lavora su un documento che si salva da solo nel drive, salvane una copia in SavDrive e passa un PDF a SavPdfs.
 category: features
 order: 20
-keywords: savdrive, salva in savdrive, cloud, collegato, salvataggio automatico, apri da savdrive, pdf, savpdfs, savconverter, convertire
+keywords: savdrive, salva in savdrive, cloud, collegato, salvataggio automatico, apri da savdrive, pdf, savpdfs, savconverter, convertire, savcompresser, comprimere
 ---
 
 SavDrive tiene i tuoi file, e le altre app ci lavorano sopra direttamente: non serve scaricare e ricaricare niente.
@@ -36,6 +36,10 @@ Il file va in **Il mio drive**; l’app dice **Salvato in SavDrive** e da lì in
 ## Convertire un file di SavDrive
 
 Nel menu di un file di SavDrive, o di più file scelti, [[convert-savconverter]] apre SavConverter con quei file: diventano un altro formato (un DOCX in PDF, una foto HEIC in JPG, un video in GIF…) e i risultati possono tornare in SavDrive, nella cartella **SavConverter** ([SavConverter e le altre app](help:savconverter/other-apps)).
+
+## Comprimere un file di SavDrive
+
+Negli stessi menu, [[compress-savcompresser]] apre SavCompresser con quei file: diventano più leggeri con la qualità che scegli (un PDF scansionato, le foto di un viaggio, un video del telefono…) e i risultati possono tornare in SavDrive, nella cartella **SavCompresser**. Gli originali restano come sono ([SavCompresser e le altre app](help:savcompresser/other-apps)).
 
 ## Un PDF in SavPdfs
 

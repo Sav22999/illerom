@@ -6,7 +6,7 @@ order: 30
 keywords: guest, no account, without signing up, try, anonymous
 ---
 
-Some SavOffice apps can be used as a **guest**, without an account: SavDocuments, SavSpreadsheets, SavPresentations, SavBooks, SavPdfs, SavDiagrams, SavWhiteboard, SavNotes, SavPodcasts and SavConverter.
+Some SavOffice apps can be used as a **guest**, without an account: SavDocuments, SavSpreadsheets, SavPresentations, SavBooks, SavPdfs, SavDiagrams, SavWhiteboard, SavNotes, SavPodcasts, SavConverter and SavCompresser.
 
 ## What you can do as a guest
 
@@ -14,7 +14,7 @@ Some SavOffice apps can be used as a **guest**, without an account: SavDocuments
 - change it;
 - download it with [[download]].
 
-In SavConverter, a guest converts the files of the device and downloads the results ([Use SavConverter without an account](help:savconverter/without-account)).
+In SavConverter, a guest converts the files of the device and downloads the results ([Use SavConverter without an account](help:savconverter/without-account)). In SavCompresser, a guest makes the files of the device smaller and downloads the results ([Use SavCompresser without an account](help:savcompresser/without-account)).
 
 A discreet bar says **Guest: changes are not saved**. Nothing is saved by itself and nothing goes to SavDrive: if you close the page with changes, the app reminds you to download the file first.
 

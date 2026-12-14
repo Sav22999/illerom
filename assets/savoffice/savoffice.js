@@ -78,6 +78,7 @@
   const APPS = [
     ['savbooks', 'SavBooks', 'Libri ed e-book', 'Books and e-books'],
     ['savcalendar', 'SavCalendar', 'Calendario', 'Calendar'],
+    ['savcompresser', 'SavCompresser', 'Comprimi i file', 'Compress files'],
     ['savcontacts', 'SavContacts', 'Contatti', 'Contacts'],
     ['savconverter', 'SavConverter', 'Converti i file', 'Convert files'],
     ['savdiagrams', 'SavDiagrams', 'Diagrammi', 'Diagrams'],
@@ -604,6 +605,60 @@ body:has([data-so-palette]) savoffice-apps > .so-cmd { display: none; }
   // the same list for the search of actions below
   window.SavOffice = Object.assign(window.SavOffice || {}, { apps: APPS, appsOrdered });
 
+  // ---------------------------------------------------------------- loading a file into the app, with its bar
+  /*
+   * SavOffice.loadPanel(): the card at the top of the page that says a file is coming into the app (a file of SavDrive opened
+   * here, or several sent by «Convert with…» / «Compress with…»), with a bar and how much has arrived. It shows only after a
+   * moment, so a small file does not flash it.
+   *   const p = SavOffice.loadPanel();  p.set({ name, got, total, index, count });  p.close()
+   * SavOffice.readBody(response, onProgress(got, total)) -> Blob: a fetch answer read piece by piece (total: Content-Length).
+   */
+  const LOAD_CSS = `.so-load{position:fixed;left:50%;top:calc(14px + env(safe-area-inset-top));transform:translateX(-50%);z-index:950;box-sizing:border-box;width:min(26rem,calc(100vw - 1.5rem));display:grid;gap:.45rem;padding:.75rem .95rem .8rem;border:1px solid var(--sav-color-border,rgba(128,128,128,.3));border-radius:14px;background:color-mix(in srgb,var(--sav-color-surface,#fff) 94%,transparent);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);box-shadow:0 10px 30px rgb(0 0 0 / .18);font-size:.86rem;animation:so-load-in .18s ease-out}
+.so-load b{display:block;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:var(--sav-color-text)}.so-load small{color:var(--sav-color-text-muted);font-variant-numeric:tabular-nums}
+@keyframes so-load-in{from{opacity:0;transform:translate(-50%,-6px)}}@media (prefers-reduced-motion:reduce){.so-load{animation:none}}`;
+  const mb = (n) => { const u = ['B', 'KB', 'MB', 'GB']; let i = 0; n = +n || 0; while (n >= 1024 && i < u.length - 1) { n /= 1024; i++; } const x = (i ? n.toFixed(n < 10 ? 1 : 0) : String(Math.round(n))) + ' ' + u[i]; return it() ? x.replace('.', ',') : x; };
+  function loadPanel() {
+    let card = null, bar = null, title = null, line = null, last = {}, gone = false;
+    const make = () => {
+      if (gone || card) return;
+      if (!document.getElementById('so-load-css')) document.head.append(el('style', { id: 'so-load-css' }, LOAD_CSS));
+      title = el('b'); line = el('small');
+      bar = el('sav-progress-bar', { indeterminate: '', style: '--height:6px', 'aria-label': it() ? 'Caricamento del file' : 'Loading the file' }); // the title says it: no label shown
+      card = el('div', { class: 'so-load', role: 'status', 'aria-live': 'polite' }, title, bar, line);
+      document.body.append(card);
+      draw();
+    };
+    const draw = () => {
+      if (!card) return;
+      const { name = '', got = 0, total = 0, index = 0, count = 1 } = last;
+      title.textContent = count > 1 ? (it() ? `Apro ${count} file da SavDrive…` : `Opening ${count} files from SavDrive…`) : (it() ? `Apro «${name || 'il file'}» da SavDrive…` : `Opening “${name || 'the file'}” from SavDrive…`);
+      const sure = total > 0 && got <= total;
+      if (sure) { bar.removeAttribute('indeterminate'); bar.setAttribute('value', String(Math.round((got / total) * 100))); } else bar.setAttribute('indeterminate', '');
+      const amount = sure ? (it() ? `${mb(got)} di ${mb(total)}` : `${mb(got)} of ${mb(total)}`) : got ? mb(got) : (it() ? 'Un momento…' : 'One moment…');
+      line.textContent = count > 1 ? `${it() ? 'File' : 'File'} ${index + 1}/${count}${name ? ' · ' + name : ''} · ${amount}` : amount;
+    };
+    const timer = setTimeout(make, 350);
+    return {
+      set(x) { last = { ...last, ...x }; draw(); },
+      close() { gone = true; clearTimeout(timer); card?.remove(); card = null; },
+    };
+  }
+  async function readBody(r, on) {
+    const total = +(r.headers.get('Content-Length') || 0), type = r.headers.get('Content-Type') || '';
+    if (!r.body?.getReader) return r.blob();
+    const reader = r.body.getReader(), parts = [];
+    let got = 0;
+    for (;;) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      parts.push(value);
+      got += value.length;
+      on?.(got, total);
+    }
+    return new Blob(parts, { type });
+  }
+  window.SavOffice = Object.assign(window.SavOffice || {}, { loadPanel, readBody });
+
   // ---------------------------------------------------------------- files of SavDrive opened in an app
   const params = new URLSearchParams(location.search);
   const driveId = params.get('savdrive');
@@ -612,13 +667,18 @@ body:has([data-so-palette]) savoffice-apps > .so-cmd { display: none; }
     history.replaceState(history.state, '', location.pathname + (params.size ? '?' + params : '') + location.hash);
   }
   let drive = null;
-  const driveFile = () => (drive ||= !/^[A-Za-z0-9]{16}$/.test(driveId || '') ? Promise.resolve(null) : fetch(new URL('savdrive/api/?r=file.get&open=1&id=' + driveId, root()), { credentials: 'same-origin', cache: 'no-store' })
+  // a big file takes a while: the card at the top says it is coming, with its bar (loadPanel)
+  let panel = null;
+  const driveFile = () => (drive ||= !/^[A-Za-z0-9]{16}$/.test(driveId || '') ? Promise.resolve(null) : (panel = loadPanel(), fetch(new URL('savdrive/api/?r=file.get&open=1&id=' + driveId, root()), { credentials: 'same-origin', cache: 'no-store' }))
     .then(async (r) => {
       if (!r.ok) throw new Error('not found');
       const name = decodeURIComponent((/filename\*=UTF-8''([^;]+)/.exec(r.headers.get('Content-Disposition') || '') || [])[1] || 'file');
-      return new File([await r.blob()], name, { type: r.headers.get('Content-Type') || '' });
+      panel.set({ name, total: +(r.headers.get('Content-Length') || 0) });
+      const blob = await readBody(r, (got, total) => panel.set({ got, total }));
+      panel.close();
+      return new File([blob], name, { type: r.headers.get('Content-Type') || '' });
     })
-    .catch(() => { window.Sav?.toast?.(it() ? 'Il file di SavDrive non si è aperto: accedi a SavDrive e riprova.' : 'The SavDrive file did not open: sign in to SavDrive and try again.', { variant: 'danger', placement: 'bottom-start' }); return null; }));
+    .catch(() => { panel?.close(); window.Sav?.toast?.(it() ? 'Il file di SavDrive non si è aperto: accedi a SavDrive e riprova.' : 'The SavDrive file did not open: sign in to SavDrive and try again.', { variant: 'danger', placement: 'bottom-start' }); return null; }));
   window.SavOffice = Object.assign(window.SavOffice || {}, {
     // a file opened again: the document it became the first time, if the file has not changed since (otherwise a new copy)
     fromDrive(consumer) {
@@ -1188,7 +1248,7 @@ body:has([data-so-palette]) savoffice-apps > .so-cmd { display: none; }
   const installedNow = () => (DESK ? (typeof DESK.installedNow === 'function' ? DESK.installedNow() : DESK.installed) || [] : []);
   const reachable = (id) => (DESK ? installedNow().includes(id) : !STANDALONE);
   const it = () => (document.documentElement.lang || navigator.language || 'en').startsWith('it');
-  const APPS = [['savbooks', 'SavBooks', 'Libri ed e-book', 'Books and e-books'], ['savcalendar', 'SavCalendar', 'Calendario', 'Calendar'], ['savcontacts', 'SavContacts', 'Contatti', 'Contacts'], ['savconverter', 'SavConverter', 'Converti i file', 'Convert files'], ['savdiagrams', 'SavDiagrams', 'Diagrammi', 'Diagrams'], ['savdocuments', 'SavDocuments', 'Documenti', 'Documents'], ['savdrive', 'SavDrive', 'File e cartelle', 'Files and folders'],
+  const APPS = [['savbooks', 'SavBooks', 'Libri ed e-book', 'Books and e-books'], ['savcalendar', 'SavCalendar', 'Calendario', 'Calendar'], ['savcompresser', 'SavCompresser', 'Comprimi i file', 'Compress files'], ['savcontacts', 'SavContacts', 'Contatti', 'Contacts'], ['savconverter', 'SavConverter', 'Converti i file', 'Convert files'], ['savdiagrams', 'SavDiagrams', 'Diagrammi', 'Diagrams'], ['savdocuments', 'SavDocuments', 'Documenti', 'Documents'], ['savdrive', 'SavDrive', 'File e cartelle', 'Files and folders'],
     ['savforms', 'SavForms', 'Moduli e sondaggi', 'Forms and surveys'], ['savmail', 'SavMail', 'Posta', 'Email'], ['savnewsletters', 'SavNewsletters', 'Newsletter', 'Newsletters'], ['savnotes', 'SavNotes', 'Quaderni', 'Notebooks'],
     ['savpdfs', 'SavPdfs', 'PDF', 'PDFs'], ['savphotos', 'SavPhotos', 'Foto e video', 'Photos and videos'], ['savpodcasts', 'SavPodcasts', 'Podcast', 'Podcasts'], ['savpresentations', 'SavPresentations', 'Presentazioni', 'Presentations'],
     ['savreads', 'SavReads', 'Da leggere e feed', 'Read later and feeds'], ['savschedules', 'SavSchedules', 'Sondaggi e posti', 'Polls and slots'], ['savsplits', 'SavSplits', 'Spese condivise', 'Shared expenses'], ['savspreadsheets', 'SavSpreadsheets', 'Fogli di calcolo', 'Spreadsheets'], ['savtasks', 'SavTasks', 'Attività', 'Tasks'], ['savwhiteboard', 'SavWhiteboard', 'Lavagna', 'Whiteboard']];
@@ -2519,6 +2579,29 @@ body:has([data-so-palette]) savoffice-apps > .so-cmd { display: none; }
   }
   const convertFile = (blob, name) => window.SavOffice?.handTo?.('savconverter', blob, name);
   window.SavOffice = Object.assign(window.SavOffice || {}, { convertible, convertDrive, convertFile });
+})();
+
+/*
+ * SavOffice.compress — «Compress with SavCompresser», the same in every app that has files (SavDrive, SavPhotos):
+ *   SavOffice.compressible(name) -> bool      SavCompresser makes a file with that name (its extension) smaller
+ *   SavOffice.compressDrive(ids)              files of SavDrive: ../savcompresser/?savdrive=<id> (one, through
+ *                                             SavOffice.fromDrive) or ?drive=<id>,<id>… (several, at most 100)
+ *   SavOffice.compressFile(blob, name)        a file the app holds (SavOffice.handTo)
+ * The icon of the function is shrink (the «Compress» of SavCompresser), its words «Comprimi con SavCompresser».
+ */
+(() => {
+  // what SavCompresser reads (savcompresser/assets/formats.js, the extensions of every format it makes smaller)
+  const EXT = new Set('pdf jpg jpeg jfif jpe png webp avif heic heif gif bmp tiff tif mp4 m4v mov qt mkv webm avi wmv asf flv 3gp 3g2 mpeg mpg vob ts mts m2ts ogv mp3 m4a aac ogg oga opus flac wav wave aiff aif aifc wma amr weba caf docx docm xlsx xlsm pptx pptm odt ods odp epub'.split(' '));
+  const compressible = (name) => EXT.has((/\.([a-z0-9]+)$/i.exec(String(name || '')) || [])[1]?.toLowerCase());
+  const page = (q) => new URL(`../savcompresser/${q}`, location.href.split('#')[0]).href;
+  function compressDrive(ids) {
+    const list = [...new Set((ids || []).filter((x) => /^[A-Za-z0-9]{16}$/.test(x)))].slice(0, 100);
+    if (!list.length) return false;
+    window.open(page(list.length === 1 ? `?savdrive=${list[0]}` : `?drive=${list.join(',')}`), '_blank', 'noopener');
+    return true;
+  }
+  const compressFile = (blob, name) => window.SavOffice?.handTo?.('savcompresser', blob, name);
+  window.SavOffice = Object.assign(window.SavOffice || {}, { compressible, compressDrive, compressFile });
 })();
 
 /*

@@ -1,7 +1,13 @@
 /** The version of SavDrive (in the footer) and what changed in each one (the page #/changelog). Newest first. */
-export const VERSION = '1.2.17';
+export const VERSION = '1.2.18';
 
 export const CHANGES = [
+  {
+    v: '1.2.18', date: '2026-12-14', items: [
+      ['«Compress with SavCompresser…» in the menu of a file, of several selected files and of the preview: SavCompresser opens with them, to make PDFs, photos, videos and documents lighter at the quality you choose', '«Comprimi con SavCompresser…» nel menu di un file, di più file selezionati e dell’anteprima: SavCompresser si apre con quei file, per rendere più leggeri PDF, foto, video e documenti con la qualità che scegli'],
+      ['The folders SavConverter and SavCompresser in My drive, where those apps save their results, are app folders like the ones of SavPhotos and SavPdfs: with their icon among the apps, their name and place kept, «Open in…» the app, and their space shown under SavDrive', 'Le cartelle SavConverter e SavCompresser in Il mio drive, dove quelle app salvano i risultati, sono cartelle delle app come quelle di SavPhotos e SavPdfs: con la loro icona tra le app, nome e posto che restano, «Apri in…» l’app, e il loro spazio mostrato sotto SavDrive'],
+    ],
+  },
   {
     v: '1.2.17', date: '2026-12-14', items: [
       ['«Convert with SavConverter…» in the menu of a file, of several selected files and of the preview: SavConverter opens with them, to turn them into another format (a HEIC into JPG, a video into a GIF, a Word file into PDF…)', '«Converti con SavConverter…» nel menu di un file, di più file selezionati e dell’anteprima: SavConverter si apre con quei file, per trasformarli in un altro formato (un HEIC in JPG, un video in GIF, un Word in PDF…)'],

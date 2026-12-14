@@ -1,6 +1,11 @@
 /** The version of SavPhotos (in the footer) and what changed in each one (the page #/changelog). Newest first. */
-export const VERSION = '1.2.21';
+export const VERSION = '1.2.22';
 export const CHANGES = [
+  {
+    v: '1.2.22', date: '2026-12-14', items: [
+      ['«Compress with SavCompresser…» in the menu of a photo or a video and in the bar of the chosen ones: SavCompresser opens with them, to make them lighter at the quality you choose', '«Comprimi con SavCompresser…» nel menu di una foto o di un video e nella barra di quelli scelti: SavCompresser si apre con quei file, per renderli più leggeri con la qualità che scegli'],
+    ],
+  },
   {
     v: '1.2.21', date: '2026-12-14', items: [
       ['«Convert with SavConverter…» in the menu of a photo or a video and in the bar of the chosen ones: SavConverter opens with them, to make a JPG, a PNG, a PDF or an animated GIF', '«Converti con SavConverter…» nel menu di una foto o di un video e nella barra di quelli scelti: SavConverter si apre con quei file, per farne un JPG, un PNG, un PDF o una GIF animata'],

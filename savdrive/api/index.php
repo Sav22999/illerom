@@ -753,9 +753,10 @@ switch ($r) {
             $can = false;
             try { $can = photo_allowed($u); } catch (Throwable $e) { /* SavPhotos not installed yet */ }
             if ($can) foreach ($items as $i => $x) if ($x['kind'] === 'folder' && mb_strtolower($x['name']) === mb_strtolower(PHOTO_ROOT) && ($x['role'] ?? 'owner') === 'owner') { $items[$i]['special'] = 'savphotos'; break; }
-            // the folder of SavPdfs ("SavPdfs" in My drive, where it keeps the PDFs opened there: keepInDrive of
-            // ../assets/savoffice/savoffice.js) is the folder of that app too: its name and place stay, SavPdfs finds it so
-            foreach ($items as $i => $x) if ($x['kind'] === 'folder' && mb_strtolower($x['name']) === 'savpdfs' && ($x['role'] ?? 'owner') === 'owner' && empty($x['special'])) { $items[$i]['special'] = 'savpdfs'; break; }
+            // the folders of the apps that keep their files in My drive, each one the folder of its app too (its name and
+            // place stay, the app finds it so): "SavPdfs" (the PDFs opened there: keepInDrive of
+            // ../assets/savoffice/savoffice.js), "SavConverter" and "SavCompresser" (the results saved in SavDrive)
+            foreach (APP_FOLDERS as $app => $name) foreach ($items as $i => $x) if ($x['kind'] === 'folder' && mb_strtolower($x['name']) === mb_strtolower($name) && ($x['role'] ?? 'owner') === 'owner' && empty($x['special'])) { $items[$i]['special'] = $app; break; }
         }
         // the folder open, when it is yours: who reaches it, here or from a folder above (the chip in the head of the page)
         $here = null;
