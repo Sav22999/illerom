@@ -35,7 +35,7 @@ The head of the folder turns into a bar that says how many are chosen, with the 
 
 The buttons appear only when your level allows them on all the chosen things. In the trash the bar has [[restore]] and [[delete-forever]].
 
-The right click on one of the chosen things opens a menu for all of them, with [[copy]], [[cut]] and [[icon:copy-plus|Duplicate]] too.
+The right click on one of the chosen things opens a menu for all of them, with [[copy]], [[cut]] and [[icon:copy-plus|Duplicate]] too and, for the files SavConverter can read, [[convert-savconverter]]: up to 100 files go to SavConverter together ([SavConverter and the other apps](help:savconverter/other-apps)).
 
 ## Let them go
 

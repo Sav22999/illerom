@@ -177,6 +177,10 @@ SavOffice opened in their app. <https://www.illerom.eu/savdrive/>
   in Cache Storage). Trimming copies the streams (fast, nothing lost); the volume writes only the sound again; the light
   writes the whole video again (H.264, slow). Nothing is sent to a server to be worked on: the app only gives the file
   and takes the result (a copy next to the file, or over it; a video with its cover).
+- **Convert with SavConverter**: in the menu of a file, of several chosen files (the right button and the bar of the
+  selection) and of the preview, for what SavConverter reads (`SavOffice.convertible`). `SavOffice.convertDrive` opens
+  `../savconverter/?savdrive=<id>` for one file or `?drive=<id>,<id>…` for several (at most 100): SavConverter reads them
+  from `file.get` with the session of the suite, and saves its results back here (folder `SavConverter`) if asked.
 
 ## Versions
 

@@ -64,7 +64,7 @@ The tools work on a PDF of yours or one of the device, all in this browser. What
 - **Scan to PDF**: photograph paper pages with the camera; they are straightened and cleaned, then press **Make the PDF**.
 - **Pictures to PDF**: photos and pictures as the pages of a PDF (like [[new]] → **PDF from pictures**, see [Open a PDF or make a new one](help:savpdfs/open-and-new)).
 
-The tools that turn the PDF into pictures, text or files of the other apps are in [Convert a PDF](help:savpdfs/convert).
+The tools that turn the PDF into pictures, text or files of the other apps are in [Convert a PDF](help:savpdfs/convert); for other formats, and the text of scans, there is [[convert-savconverter]].
 
 > [!note]
 > Without an account the tools work on the PDFs of the device and what they make opens here: download it, nothing is saved.

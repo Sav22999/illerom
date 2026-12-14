@@ -29,9 +29,10 @@ export const TOOLS = [
   ['numbers', 'list-ordered', 'tl_numbers', 'tl_numbers_t'], ['watermark', 'stamp', 'tl_watermark', 'tl_watermark_t'], ['crop', 'crop', 'tl_crop', 'tl_crop_t'],
   ['resize', 'scaling', 'tl_resize', 'tl_resize_t'], ['nup', 'layout-grid', 'tl_nup', 'tl_nup_t'], ['flatten', 'layers', 'tl_flatten', 'tl_flatten_t'],
   ['repair', 'wrench', 'tl_repair', 'tl_repair_t'], ['props', 'info', 'tl_props', 'tl_props_t'], ['totext', 'file-type', 'tl_totext', 'tl_totext_t'],
-  // into the other apps of SavOffice (the last one: an experiment, the tables may come out wrong)
+  // into the other apps of SavOffice (SavSpreadsheets: an experiment, the tables may come out wrong); SavConverter for every other format
   ['tonotes', 'notebook-pen', 'tl_tonotes', 'tl_tonotes_t', 'savnotes'], ['toslides', 'presentation', 'tl_toslides', 'tl_toslides_t', 'savpresentations'], ['tobooks', 'book-open', 'tl_tobooks', 'tl_tobooks_t', 'savbooks'],
   ['toboard', 'presentation', 'tl_toboard', 'tl_toboard_t', 'savwhiteboard'], ['tosheets', 'table', 'tl_tosheets', 'tl_tosheets_t', 'savspreadsheets'],
+  ['toconv', 'arrow-right-left', 'tl_toconv', 'tl_toconv_t', 'savconverter'],
 ];
 /** The PDF open in the viewer, while a tool started from it runs (runTool). */
 let CUR = null;
@@ -592,7 +593,14 @@ async function toSheets() {
   await hand('savspreadsheets', new Blob(['﻿' + csv], { type: 'text/csv' }), `${base(p.name)}.csv`);
 }
 
-const RUN = { tonotes: toNotes, toslides: toSlides, tobooks: toBooks, toboard: toBoard, tosheets: toSheets, scan, merge, compress, split, images: () => fromImages(), toimages: toImages, todocs: toDocs, numbers, watermark, totext: toText,
+/** Into SavConverter (SavOffice.handTo): the PDF as it is, to make it Word, text, pictures, a PDF to search… there. */
+async function toConv() {
+  const [p] = await one(t('tl_toconv'));
+  if (!p) return;
+  await hand('savconverter', new Blob([p.bytes], { type: 'application/pdf' }), pdfName(p.name));
+}
+
+const RUN = { toconv: toConv, tonotes: toNotes, toslides: toSlides, tobooks: toBooks, toboard: toBoard, tosheets: toSheets, scan, merge, compress, split, images: () => fromImages(), toimages: toImages, todocs: toDocs, numbers, watermark, totext: toText,
   rotate, remove: removePages, extract, crop, resize, nup, flatten, repair, props, organize: () => inEditor('organize'), edit: () => inEditor('edit'), sign: () => inEditor('sign') };
 /** A tool; cur: the open PDF (a function that gives {name, bytes, id, edit}) or nothing. */
 export async function runTool(id, cur) {

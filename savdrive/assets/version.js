@@ -4,6 +4,7 @@ export const VERSION = '1.2.17';
 export const CHANGES = [
   {
     v: '1.2.17', date: '2026-12-14', items: [
+      ['«Convert with SavConverter…» in the menu of a file, of several selected files and of the preview: SavConverter opens with them, to turn them into another format (a HEIC into JPG, a video into a GIF, a Word file into PDF…)', '«Converti con SavConverter…» nel menu di un file, di più file selezionati e dell’anteprima: SavConverter si apre con quei file, per trasformarli in un altro formato (un HEIC in JPG, un video in GIF, un Word in PDF…)'],
       ['Edit a picture from its preview or its menu, with the editor of SavPhotos: light and colours, filters, crop, rotate, straighten, drawing and words. Saved as a copy next to the file, or over it', 'Modifica un’immagine dalla sua anteprima o dal suo menu, con l’editor di SavPhotos: luce e colori, filtri, ritaglio, rotazione, raddrizzamento, disegno e testo. Salvata come copia accanto al file, oppure al suo posto'],
       ['Edit a video too: cut off the beginning and the end, change the volume or remove the sound, adjust the light. Everything happens in the browser: trimming is quick, changing the light takes longer', 'Modifica anche un video: taglia l’inizio e la fine, cambia il volume o togli l’audio, regola la luce. Tutto avviene nel browser: accorciare è veloce, cambiare la luce richiede più tempo'],
     ],

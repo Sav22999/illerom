@@ -1,7 +1,12 @@
 /** The version of SavPdfs (in the footer) and what changed in each one (the page #/changelog). Newest first. */
-export const VERSION = '1.0.14';
+export const VERSION = '1.0.15';
 
 export const CHANGES = [
+  {
+    v: '1.0.15', date: '2026-12-14', items: [
+      ['New tool «Convert with SavConverter»: the PDF opens in SavConverter, to turn it into Word, text, pictures or a PDF whose text you can search', 'Nuovo strumento «Converti con SavConverter»: il PDF si apre in SavConverter, per trasformarlo in Word, testo, immagini o in un PDF in cui cercare il testo'],
+    ],
+  },
   {
     v: '1.0.14', date: '2026-12-13', items: [
       ['Upload panel: it never gets taller than the window, so its title and Close are always visible', 'Pannello dei caricamenti: non diventa mai più alto della finestra, così il titolo e Chiudi restano sempre visibili'],

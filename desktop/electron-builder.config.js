@@ -15,9 +15,13 @@ try { filetypes = require('./src/filetypes.json'); } catch { /* tools/prepare.js
 const owner = (slug) => 'sav' + slug.slice(3, 6);
 const seen = new Set();
 const associations = [];
-// own formats first (each by its own app), then the common ones once (SavOffice decides which app opens them)
+// own formats first (each by its own app), then the common ones once (SavOffice decides which app opens them). SavConverter
+// reads almost any file (pictures, videos, music…): SavOffice is not registered for those because of it, so the double
+// click on a photo or a song stays with the app of the system; it opens them from "Open with" and from its own page.
+const OFFER_ONLY = new Set(['savconverter']);
 for (const own of [true, false]) {
   for (const [slug, list] of Object.entries(filetypes)) {
+    if (OFFER_ONLY.has(slug)) continue;
     for (const { ext, mime } of list) {
       if ((ext === owner(slug)) !== own || seen.has(ext)) continue;
       seen.add(ext);

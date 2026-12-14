@@ -9,6 +9,7 @@
         <package android:name="com.saverio.savbooks"/>
         <package android:name="com.saverio.savcalendar"/>
         <package android:name="com.saverio.savcontacts"/>
+        <package android:name="com.saverio.savconverter"/>
         <package android:name="com.saverio.savdiagrams"/>
         <package android:name="com.saverio.savdocuments"/>
         <package android:name="com.saverio.savdrive"/>

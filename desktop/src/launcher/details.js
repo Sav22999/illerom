@@ -91,6 +91,13 @@ window.SAVOFFICE_DETAILS = {
                     [
                         "Il PDF esportato si apre in SavPdfs, da firmare, unire o modificare"
                     ]
+                ],
+                [
+                    "savconverter",
+                    "Un libro .savboo diventa ePub, Word o PDF in SavConverter, e un ePub diventa un libro.",
+                    [
+                        "Un libro .savboo diventa ePub, Word o PDF in SavConverter, e un ePub diventa un libro"
+                    ]
                 ]
             ],
             "all": [
@@ -208,6 +215,13 @@ window.SAVOFFICE_DETAILS = {
                     [
                         "The exported PDF opens in SavPdfs, to sign, merge or edit"
                     ]
+                ],
+                [
+                    "savconverter",
+                    "A .savboo book becomes ePub, Word or PDF in SavConverter, and an ePub becomes a book.",
+                    [
+                        "A .savboo book becomes ePub, Word or PDF in SavConverter, and an ePub becomes a book"
+                    ]
                 ]
             ],
             "all": [
@@ -323,6 +337,13 @@ window.SAVOFFICE_DETAILS = {
                     [
                         "I compleanni dei contatti, con gli anni che compiono"
                     ]
+                ],
+                [
+                    "savconverter",
+                    "iCalendar, CSV e .savcal convertiti l’uno nell’altro in SavConverter, come li legge SavCalendar.",
+                    [
+                        "iCalendar, CSV e .savcal convertiti l’uno nell’altro in SavConverter, come li legge SavCalendar"
+                    ]
                 ]
             ],
             "all": [
@@ -428,6 +449,13 @@ window.SAVOFFICE_DETAILS = {
                     [
                         "The birthdays of your contacts, with the age they turn"
                     ]
+                ],
+                [
+                    "savconverter",
+                    "iCalendar, CSV and .savcal converted into each other in SavConverter, as SavCalendar reads them.",
+                    [
+                        "iCalendar, CSV and .savcal converted into each other in SavConverter, as SavCalendar reads them"
+                    ]
                 ]
             ],
             "all": [
@@ -532,6 +560,13 @@ window.SAVOFFICE_DETAILS = {
                     [
                         "I compleanni dei contatti compaiono nel calendario, con gli anni che compiono"
                     ]
+                ],
+                [
+                    "savconverter",
+                    "vCard, CSV di Google e Outlook e .savcon convertiti l’uno nell’altro in SavConverter, come li legge SavContacts.",
+                    [
+                        "vCard, CSV di Google e Outlook e .savcon convertiti l’uno nell’altro in SavConverter, come li legge SavContacts"
+                    ]
                 ]
             ],
             "all": [
@@ -619,6 +654,13 @@ window.SAVOFFICE_DETAILS = {
                     [
                         "The birthdays of the contacts show in the calendar, with the age they turn"
                     ]
+                ],
+                [
+                    "savconverter",
+                    "vCard, Google and Outlook CSV and .savcon converted into each other in SavConverter, as SavContacts reads them.",
+                    [
+                        "vCard, Google and Outlook CSV and .savcon converted into each other in SavConverter, as SavContacts reads them"
+                    ]
                 ]
             ],
             "all": [
@@ -656,6 +698,373 @@ window.SAVOFFICE_DETAILS = {
             "level": "Stable",
             "level_t": "It does what it promises and changes little.",
             "account": "Needed to use it",
+            "offline": "Yes, after the first visit",
+            "langs": "English, Italian"
+        }
+    },
+    "savconverter": {
+        "page": "https://www.illerom.eu/savoffice/savconverter/",
+        "url": "https://www.illerom.eu/savconverter/",
+        "privacy": "https://www.illerom.eu/savconverter/privacy.html",
+        "status": "https://www.illerom.eu/%s/status/#savconverter",
+        "source": "https://github.com/Sav22999/illerom/tree/main/savconverter",
+        "level": 3,
+        "files": [
+            "PDF",
+            ".docx",
+            ".xlsx",
+            ".pptx",
+            "HEIC",
+            "MP4",
+            "GIF",
+            "SRT",
+            "vCard",
+            ".ics",
+            ".savdoc"
+        ],
+        "it": {
+            "lead": "Converti documenti, PDF, presentazioni, fogli di calcolo, immagini, video, audio, sottotitoli, contatti e calendari da un formato all’altro, direttamente nel browser: i file non vengono caricati da nessuna parte. Legge anche il testo di scansioni e foto, trasforma i video in GIF animate e si usa anche senza account.",
+            "feat": [
+                [
+                    "Nel tuo browser",
+                    "I file non vengono caricati per essere convertiti: tutto succede sul dispositivo, anche i video e il riconoscimento del testo."
+                ],
+                [
+                    "Le scansioni diventano testo",
+                    "Un PDF scansionato o una foto diventano un documento Word da modificare, o un PDF in cui cercare e copiare."
+                ],
+                [
+                    "GIF da un video",
+                    "Scegli da che secondo e per quanto: il video diventa una GIF o un WebP animato."
+                ],
+                [
+                    "Molti file, un clic",
+                    "Una cartella intera o una selezione di SavDrive, ognuno nel suo formato; oppure le immagini unite in un PDF o in un video."
+                ],
+                [
+                    "Anche senza account",
+                    "Apri, converti e scarica: niente viene conservato."
+                ]
+            ],
+            "extra": "Tutto avviene nel browser, senza caricare i file da nessuna parte: un PDF scansionato diventa un documento da modificare, un video una GIF animata, cento foto HEIC dei JPG.",
+            "works": [
+                [
+                    "savdrive",
+                    "Dal menu di un file di SavDrive, o di più file selezionati, «Converti con SavConverter»; i risultati si salvano nella cartella SavConverter.",
+                    [
+                        "«Converti con SavConverter» nel menu di un file, o di più file selezionati, li apre qui",
+                        "I risultati salvati in SavDrive, nella cartella SavConverter"
+                    ]
+                ],
+                [
+                    "savphotos",
+                    "Una foto o un video di SavPhotos diventa JPG, PNG, PDF, una GIF animata o un altro formato, dal menu del visualizzatore.",
+                    [
+                        "«Converti con SavConverter» nel menu di una foto o di un video"
+                    ]
+                ],
+                [
+                    "savpdfs",
+                    "Dagli strumenti di SavPdfs un PDF arriva qui e diventa Word, testo, immagini o un PDF in cui cercare; un PDF fatto qui si apre in SavPdfs.",
+                    [
+                        "Lo strumento «Converti con SavConverter» manda qui il PDF aperto",
+                        "Un PDF fatto qui si apre in SavPdfs"
+                    ]
+                ],
+                [
+                    "savdocuments",
+                    "Gli stessi convertitori di SavDocuments: Word, OpenDocument, RTF, Markdown, HTML ed ePub, da e verso .savdoc; il risultato si apre in SavDocuments.",
+                    [
+                        "I convertitori di SavDocuments: Word, OpenDocument, RTF, Markdown, HTML, ePub e .savdoc",
+                        "Il risultato si apre in SavDocuments"
+                    ]
+                ],
+                [
+                    "savspreadsheets",
+                    "Excel, OpenDocument, CSV, TSV e JSON letti e scritti come fa SavSpreadsheets, da e verso .savspr.",
+                    [
+                        "Excel, OpenDocument, CSV, TSV, JSON e .savspr come li legge SavSpreadsheets"
+                    ]
+                ],
+                [
+                    "savpresentations",
+                    "PowerPoint e OpenDocument con gli importatori di SavPresentations, da e verso .savpre; le slide anche come PDF o immagini.",
+                    [
+                        "PowerPoint, OpenDocument e .savpre con gli importatori di SavPresentations"
+                    ]
+                ],
+                [
+                    "savbooks",
+                    "Un documento o un ePub diventa un libro .savboo, e un libro diventa ePub, Word o PDF.",
+                    [
+                        "Libri .savboo da e verso ePub, Word e PDF"
+                    ]
+                ],
+                [
+                    "savwhiteboard",
+                    "Una lavagna diventa PNG, SVG o PDF, oppure un diagramma di SavDiagrams.",
+                    [
+                        "Una lavagna in PNG, SVG, PDF o diagramma"
+                    ]
+                ],
+                [
+                    "savdiagrams",
+                    "Un diagramma, o un file draw.io, diventa PNG, SVG o PDF; un file draw.io diventa un diagramma .savdia.",
+                    [
+                        "Diagrammi e file draw.io in PNG, SVG e PDF; draw.io in .savdia"
+                    ]
+                ],
+                [
+                    "savnotes",
+                    "Un quaderno diventa PDF o immagini delle pagine; un PDF diventa un quaderno su cui scrivere.",
+                    [
+                        "Un quaderno in PDF o immagini; un PDF in quaderno"
+                    ]
+                ],
+                [
+                    "savtasks",
+                    "Una lista diventa CSV, Markdown o testo, e un elenco puntato diventa una lista .savtas.",
+                    [
+                        "Una lista in CSV, Markdown o testo; un elenco puntato in lista"
+                    ]
+                ],
+                [
+                    "savcontacts",
+                    "vCard, CSV di Google e Outlook e .savcon, letti e scritti come fa SavContacts.",
+                    [
+                        "vCard, CSV di Google e Outlook e .savcon"
+                    ]
+                ],
+                [
+                    "savcalendar",
+                    "iCalendar, CSV e .savcal, letti e scritti come fa SavCalendar.",
+                    [
+                        "iCalendar, CSV e .savcal"
+                    ]
+                ]
+            ],
+            "all": [
+                [
+                    "Documenti e PDF",
+                    [
+                        "Word, OpenDocument, RTF, Markdown, HTML, testo, ePub, FB2, .savdoc e .savboo",
+                        "Presentazioni PowerPoint, OpenDocument e .savpre; fogli Excel, OpenDocument, CSV, TSV, JSON e .savspr",
+                        "PDF in documenti, presentazioni, immagini delle pagine, fumetti CBZ, quaderni e lavagne"
+                    ]
+                ],
+                [
+                    "Immagini, video e audio",
+                    [
+                        "PNG, JPG, WebP, AVIF, GIF, BMP, TIFF, ICO, SVG e HEIC, con qualità, dimensione e sfondo",
+                        "Video e audio in più di venti formati; solo l’audio di un video; un audio come video",
+                        "GIF e WebP animati da un video, da che secondo e per quanto; fotogrammi e sottotitoli",
+                        "Più immagini unite in un PDF, in una presentazione di foto o in un’animazione"
+                    ]
+                ],
+                [
+                    "Testo di scansioni e foto",
+                    [
+                        "PDF scansionati e foto in Word, OpenDocument, Markdown o testo",
+                        "PDF con il testo che si può cercare e copiare",
+                        "Italiano e inglese, sul dispositivo"
+                    ]
+                ],
+                [
+                    "Altri file",
+                    [
+                        "Sottotitoli SRT, WebVTT, ASS e SBV",
+                        "Contatti vCard e CSV, calendari iCalendar e CSV",
+                        "Lavagne, diagrammi e file draw.io, quaderni e liste di SavOffice",
+                        "ZIP e CBZ di immagini in PDF"
+                    ]
+                ],
+                [
+                    "Come lavora",
+                    [
+                        "Molti file insieme, dal dispositivo, da una cartella o da SavDrive",
+                        "Risultati scaricati, salvati in SavDrive o aperti nell’app di SavOffice che li legge",
+                        "La cronologia delle conversioni nell’account",
+                        "Dice prima di partire cosa il browser non sa convertire",
+                        "Senza account: solo da scaricare, niente conservato"
+                    ]
+                ]
+            ],
+            "level": "Stabile",
+            "level_t": "Fa quello che promette e cambia poco.",
+            "account": "Facoltativo",
+            "offline": "Sì, dopo la prima visita",
+            "langs": "Inglese, italiano"
+        },
+        "en": {
+            "lead": "Convert documents, PDFs, presentations, spreadsheets, pictures, videos, audio, subtitles, contacts and calendars from one format to another, right in the browser: the files are not uploaded anywhere. It also reads the text of scans and photos, turns videos into animated GIFs and works without an account too.",
+            "feat": [
+                [
+                    "In your browser",
+                    "The files are not uploaded to be converted: everything happens on the device, videos and text recognition too."
+                ],
+                [
+                    "Scans become text",
+                    "A scanned PDF or a photo becomes a Word document to edit, or a PDF you can search and copy."
+                ],
+                [
+                    "GIFs from a video",
+                    "Choose from which second and for how long: the video becomes an animated GIF or WebP."
+                ],
+                [
+                    "Many files, one click",
+                    "A whole folder or a selection from SavDrive, each in its own format; or the pictures joined in one PDF or video."
+                ],
+                [
+                    "Without an account too",
+                    "Open, convert and download: nothing is kept."
+                ]
+            ],
+            "extra": "Everything happens in the browser, without uploading the files anywhere: a scanned PDF becomes a document to edit, a video an animated GIF, a hundred HEIC photos JPGs.",
+            "works": [
+                [
+                    "savdrive",
+                    "From the menu of a SavDrive file, or of several selected files, «Convert with SavConverter»; the results are saved in the SavConverter folder.",
+                    [
+                        "«Convert with SavConverter» in the menu of a file, or of several selected files, opens them here",
+                        "The results saved in SavDrive, in the SavConverter folder"
+                    ]
+                ],
+                [
+                    "savphotos",
+                    "A SavPhotos photo or video becomes JPG, PNG, PDF, an animated GIF or another format, from the menu of the viewer.",
+                    [
+                        "«Convert with SavConverter» in the menu of a photo or a video"
+                    ]
+                ],
+                [
+                    "savpdfs",
+                    "From the tools of SavPdfs a PDF comes here and becomes Word, text, pictures or a PDF you can search; a PDF made here opens in SavPdfs.",
+                    [
+                        "The «Convert with SavConverter» tool sends the open PDF here",
+                        "A PDF made here opens in SavPdfs"
+                    ]
+                ],
+                [
+                    "savdocuments",
+                    "The same converters as SavDocuments: Word, OpenDocument, RTF, Markdown, HTML and ePub, to and from .savdoc; the result opens in SavDocuments.",
+                    [
+                        "The converters of SavDocuments: Word, OpenDocument, RTF, Markdown, HTML, ePub and .savdoc",
+                        "The result opens in SavDocuments"
+                    ]
+                ],
+                [
+                    "savspreadsheets",
+                    "Excel, OpenDocument, CSV, TSV and JSON read and written as SavSpreadsheets does, to and from .savspr.",
+                    [
+                        "Excel, OpenDocument, CSV, TSV, JSON and .savspr as SavSpreadsheets reads them"
+                    ]
+                ],
+                [
+                    "savpresentations",
+                    "PowerPoint and OpenDocument with the importers of SavPresentations, to and from .savpre; the slides as PDF or pictures too.",
+                    [
+                        "PowerPoint, OpenDocument and .savpre with the importers of SavPresentations"
+                    ]
+                ],
+                [
+                    "savbooks",
+                    "A document or an ePub becomes a .savboo book, and a book becomes ePub, Word or PDF.",
+                    [
+                        ".savboo books to and from ePub, Word and PDF"
+                    ]
+                ],
+                [
+                    "savwhiteboard",
+                    "A board becomes PNG, SVG or PDF, or a SavDiagrams diagram.",
+                    [
+                        "A board into PNG, SVG, PDF or a diagram"
+                    ]
+                ],
+                [
+                    "savdiagrams",
+                    "A diagram, or a draw.io file, becomes PNG, SVG or PDF; a draw.io file becomes a .savdia diagram.",
+                    [
+                        "Diagrams and draw.io files into PNG, SVG and PDF; draw.io into .savdia"
+                    ]
+                ],
+                [
+                    "savnotes",
+                    "A notebook becomes PDF or pictures of its pages; a PDF becomes a notebook to write on.",
+                    [
+                        "A notebook into PDF or pictures; a PDF into a notebook"
+                    ]
+                ],
+                [
+                    "savtasks",
+                    "A list becomes CSV, Markdown or text, and a bulleted list becomes a .savtas list.",
+                    [
+                        "A list into CSV, Markdown or text; a bulleted list into a list"
+                    ]
+                ],
+                [
+                    "savcontacts",
+                    "vCard, Google and Outlook CSV and .savcon, read and written as SavContacts does.",
+                    [
+                        "vCard, Google and Outlook CSV and .savcon"
+                    ]
+                ],
+                [
+                    "savcalendar",
+                    "iCalendar, CSV and .savcal, read and written as SavCalendar does.",
+                    [
+                        "iCalendar, CSV and .savcal"
+                    ]
+                ]
+            ],
+            "all": [
+                [
+                    "Documents and PDFs",
+                    [
+                        "Word, OpenDocument, RTF, Markdown, HTML, text, ePub, FB2, .savdoc and .savboo",
+                        "PowerPoint, OpenDocument and .savpre presentations; Excel, OpenDocument, CSV, TSV, JSON and .savspr sheets",
+                        "PDF into documents, presentations, pictures of the pages, CBZ comic books, notebooks and boards"
+                    ]
+                ],
+                [
+                    "Pictures, videos and audio",
+                    [
+                        "PNG, JPG, WebP, AVIF, GIF, BMP, TIFF, ICO, SVG and HEIC, with quality, size and background",
+                        "Videos and audio in more than twenty formats; the sound of a video alone; a sound as a video",
+                        "Animated GIF and WebP from a video, from which second and for how long; frames and subtitles",
+                        "Several pictures joined in one PDF, a slideshow or an animation"
+                    ]
+                ],
+                [
+                    "Text of scans and photos",
+                    [
+                        "Scanned PDFs and photos into Word, OpenDocument, Markdown or text",
+                        "PDFs with text you can search and copy",
+                        "Italian and English, on the device"
+                    ]
+                ],
+                [
+                    "Other files",
+                    [
+                        "SRT, WebVTT, ASS and SBV subtitles",
+                        "vCard and CSV contacts, iCalendar and CSV calendars",
+                        "SavOffice boards, diagrams and draw.io files, notebooks and lists",
+                        "ZIP and CBZ of pictures into PDF"
+                    ]
+                ],
+                [
+                    "How it works",
+                    [
+                        "Many files at once, from the device, a folder or SavDrive",
+                        "Results downloaded, saved in SavDrive or opened in the SavOffice app that reads them",
+                        "The history of the conversions in the account",
+                        "Says before starting what the browser cannot convert",
+                        "Without an account: download only, nothing kept"
+                    ]
+                ]
+            ],
+            "level": "Stable",
+            "level_t": "It does what it promises and changes little.",
+            "account": "Optional",
             "offline": "Yes, after the first visit",
             "langs": "English, Italian"
         }
@@ -774,6 +1183,13 @@ window.SAVOFFICE_DETAILS = {
                     "Un diagramma del drive si apre qui e si risalva con un tocco.",
                     [
                         "Un diagramma del drive si apre qui e si risalva con un tocco"
+                    ]
+                ],
+                [
+                    "savconverter",
+                    "Un diagramma .savdia o un file draw.io diventa PNG, SVG o PDF in SavConverter.",
+                    [
+                        "Un diagramma .savdia o un file draw.io diventa PNG, SVG o PDF in SavConverter"
                     ]
                 ]
             ],
@@ -916,6 +1332,13 @@ window.SAVOFFICE_DETAILS = {
                     "A diagram of the drive opens here and is saved back with one press.",
                     [
                         "A diagram of the drive opens here and is saved back with one press"
+                    ]
+                ],
+                [
+                    "savconverter",
+                    "A .savdia diagram or a draw.io file becomes PNG, SVG or PDF in SavConverter.",
+                    [
+                        "A .savdia diagram or a draw.io file becomes PNG, SVG or PDF in SavConverter"
                     ]
                 ]
             ],
@@ -1063,6 +1486,13 @@ window.SAVOFFICE_DETAILS = {
                     [
                         "Il PDF esportato si apre in SavPdfs, da firmare, unire o modificare"
                     ]
+                ],
+                [
+                    "savconverter",
+                    "I documenti .savdoc, Word e OpenDocument diventano PDF, ePub o Markdown in SavConverter, con gli stessi convertitori di qui.",
+                    [
+                        "I documenti .savdoc, Word e OpenDocument diventano PDF, ePub o Markdown in SavConverter, con gli stessi convertitori di qui"
+                    ]
                 ]
             ],
             "all": [
@@ -1195,6 +1625,13 @@ window.SAVOFFICE_DETAILS = {
                     "The exported PDF opens in SavPdfs, to sign, merge or edit.",
                     [
                         "The exported PDF opens in SavPdfs, to sign, merge or edit"
+                    ]
+                ],
+                [
+                    "savconverter",
+                    ".savdoc, Word and OpenDocument documents become PDF, ePub or Markdown in SavConverter, with the same converters as here.",
+                    [
+                        ".savdoc, Word and OpenDocument documents become PDF, ePub or Markdown in SavConverter, with the same converters as here"
                     ]
                 ]
             ],
@@ -1355,6 +1792,13 @@ window.SAVOFFICE_DETAILS = {
                     "Nuovi diagrammi creati nel drive, aperti in SavDiagrams e risalvati qui.",
                     [
                         "Nuovi diagrammi creati nel drive, aperti in SavDiagrams e risalvati qui"
+                    ]
+                ],
+                [
+                    "savconverter",
+                    "Dal menu di un file, o di più file insieme, «Converti con SavConverter»: un HEIC diventa JPG, un video una GIF, un Word un PDF.",
+                    [
+                        "«Converti con SavConverter» nel menu di un file, o di più file selezionati"
                     ]
                 ]
             ],
@@ -1546,6 +1990,13 @@ window.SAVOFFICE_DETAILS = {
                     "New diagrams created in the drive, opened in SavDiagrams and saved back here.",
                     [
                         "New diagrams created in the drive, opened in SavDiagrams and saved back here"
+                    ]
+                ],
+                [
+                    "savconverter",
+                    "From the menu of a file, or of several at once, «Convert with SavConverter»: a HEIC becomes JPG, a video a GIF, a Word file a PDF.",
+                    [
+                        "«Convert with SavConverter» in the menu of a file, or of several selected files"
                     ]
                 ]
             ],
@@ -2324,6 +2775,13 @@ window.SAVOFFICE_DETAILS = {
                     [
                         "Un grafico di SavSpreadsheets come immagine, dalla finestra «Inserisci media»"
                     ]
+                ],
+                [
+                    "savconverter",
+                    "Un quaderno .savnot diventa PDF o immagini in SavConverter, e un PDF diventa un quaderno.",
+                    [
+                        "Un quaderno .savnot diventa PDF o immagini in SavConverter, e un PDF diventa un quaderno"
+                    ]
                 ]
             ],
             "all": [
@@ -2425,6 +2883,13 @@ window.SAVOFFICE_DETAILS = {
                     "A SavSpreadsheets chart as a picture, from the Insert media window.",
                     [
                         "A SavSpreadsheets chart as a picture, from the Insert media window"
+                    ]
+                ],
+                [
+                    "savconverter",
+                    "A .savnot notebook becomes PDF or pictures in SavConverter, and a PDF becomes a notebook.",
+                    [
+                        "A .savnot notebook becomes PDF or pictures in SavConverter, and a PDF becomes a notebook"
                     ]
                 ]
             ],
@@ -2558,6 +3023,13 @@ window.SAVOFFICE_DETAILS = {
                     [
                         "Converti in SavBooks: il testo come libro, i titoli come capitoli"
                     ]
+                ],
+                [
+                    "savconverter",
+                    "Lo strumento «Converti con SavConverter» porta il PDF in Word, testo o immagini, o lo rende ricercabile.",
+                    [
+                        "Lo strumento «Converti con SavConverter»: Word, testo, immagini o PDF ricercabile"
+                    ]
                 ]
             ],
             "all": [],
@@ -2646,6 +3118,13 @@ window.SAVOFFICE_DETAILS = {
                     "Convert to SavBooks: the text as a book, its titles as chapters.",
                     [
                         "Convert to SavBooks: the text as a book, its titles as chapters"
+                    ]
+                ],
+                [
+                    "savconverter",
+                    "The «Convert with SavConverter» tool turns the PDF into Word, text or pictures, or makes it searchable.",
+                    [
+                        "The «Convert with SavConverter» tool: Word, text, pictures or a searchable PDF"
                     ]
                 ]
             ],
@@ -2784,6 +3263,13 @@ window.SAVOFFICE_DETAILS = {
                     [
                         "Nella finestra «Inserisci media», scheda SavPhotos: le tue foto, i preferiti e gli album, con la ricerca per nome",
                         "Entrano come copia: la foto resta in SavPhotos; HEIC e TIFF arrivano come JPEG"
+                    ]
+                ],
+                [
+                    "savconverter",
+                    "Dal menu di una foto o di un video, «Converti con SavConverter»: in JPG, PNG, PDF o in una GIF animata.",
+                    [
+                        "«Converti con SavConverter» nel menu del visualizzatore: JPG, PNG, PDF, GIF animata…"
                     ]
                 ]
             ],
@@ -2938,6 +3424,13 @@ window.SAVOFFICE_DETAILS = {
                     [
                         "In the Insert media window, SavPhotos tab: your photos, favourites and albums, with a search by name",
                         "They go in as a copy: the photo stays in SavPhotos; HEIC and TIFF arrive as JPEG"
+                    ]
+                ],
+                [
+                    "savconverter",
+                    "From the menu of a photo or a video, «Convert with SavConverter»: into JPG, PNG, PDF or an animated GIF.",
+                    [
+                        "«Convert with SavConverter» in the menu of the viewer: JPG, PNG, PDF, animated GIF…"
                     ]
                 ]
             ],
@@ -3219,6 +3712,13 @@ window.SAVOFFICE_DETAILS = {
                     [
                         "Il PDF esportato si apre in SavPdfs, da firmare, unire o modificare"
                     ]
+                ],
+                [
+                    "savconverter",
+                    "Le presentazioni .savpre e PowerPoint diventano PDF, OpenDocument o immagini delle slide in SavConverter.",
+                    [
+                        "Le presentazioni .savpre e PowerPoint diventano PDF, OpenDocument o immagini delle slide in SavConverter"
+                    ]
                 ]
             ],
             "all": [
@@ -3334,6 +3834,13 @@ window.SAVOFFICE_DETAILS = {
                     "The exported PDF opens in SavPdfs, to sign, merge or edit.",
                     [
                         "The exported PDF opens in SavPdfs, to sign, merge or edit"
+                    ]
+                ],
+                [
+                    "savconverter",
+                    ".savpre and PowerPoint presentations become PDF, OpenDocument or pictures of the slides in SavConverter.",
+                    [
+                        ".savpre and PowerPoint presentations become PDF, OpenDocument or pictures of the slides in SavConverter"
                     ]
                 ]
             ],
@@ -4010,6 +4517,13 @@ window.SAVOFFICE_DETAILS = {
                     [
                         "Un grafico entra in SavPdfs come immagine, dalla finestra «Inserisci media»"
                     ]
+                ],
+                [
+                    "savconverter",
+                    "I fogli .savspr, Excel e CSV diventano JSON, ODS o altri formati in SavConverter, letti come qui.",
+                    [
+                        "I fogli .savspr, Excel e CSV diventano JSON, ODS o altri formati in SavConverter, letti come qui"
+                    ]
                 ]
             ],
             "all": [
@@ -4154,6 +4668,13 @@ window.SAVOFFICE_DETAILS = {
                     [
                         "A chart goes into SavPdfs as a picture, from the Insert media window"
                     ]
+                ],
+                [
+                    "savconverter",
+                    ".savspr, Excel and CSV sheets become JSON, ODS or other formats in SavConverter, read as here.",
+                    [
+                        ".savspr, Excel and CSV sheets become JSON, ODS or other formats in SavConverter, read as here"
+                    ]
                 ]
             ],
             "all": [
@@ -4255,6 +4776,13 @@ window.SAVOFFICE_DETAILS = {
                     [
                         "Il tempo tracciato, con ore e importi, si apre come foglio di calcolo"
                     ]
+                ],
+                [
+                    "savconverter",
+                    "Una lista .savtas diventa CSV, Markdown o testo in SavConverter, e un elenco puntato una lista.",
+                    [
+                        "Una lista .savtas diventa CSV, Markdown o testo in SavConverter, e un elenco puntato una lista"
+                    ]
                 ]
             ],
             "all": [
@@ -4340,6 +4868,13 @@ window.SAVOFFICE_DETAILS = {
                     "The time tracked, with hours and amounts, opens as a spreadsheet.",
                     [
                         "The time tracked, with hours and amounts, opens as a spreadsheet"
+                    ]
+                ],
+                [
+                    "savconverter",
+                    "A .savtas list becomes CSV, Markdown or text in SavConverter, and a bulleted list a list.",
+                    [
+                        "A .savtas list becomes CSV, Markdown or text in SavConverter, and a bulleted list a list"
                     ]
                 ]
             ],
@@ -4494,6 +5029,13 @@ window.SAVOFFICE_DETAILS = {
                     [
                         "Una lavagna entra in SavPdfs dalla finestra «Inserisci media», come immagine"
                     ]
+                ],
+                [
+                    "savconverter",
+                    "Una lavagna .savwhi diventa PNG, SVG, PDF o un diagramma in SavConverter.",
+                    [
+                        "Una lavagna .savwhi diventa PNG, SVG, PDF o un diagramma in SavConverter"
+                    ]
                 ]
             ],
             "all": [
@@ -4632,6 +5174,13 @@ window.SAVOFFICE_DETAILS = {
                     "A board goes into SavPdfs from the Insert media window, as a picture.",
                     [
                         "A board goes into SavPdfs from the Insert media window, as a picture"
+                    ]
+                ],
+                [
+                    "savconverter",
+                    "A .savwhi board becomes PNG, SVG, PDF or a diagram in SavConverter.",
+                    [
+                        "A .savwhi board becomes PNG, SVG, PDF or a diagram in SavConverter"
                     ]
                 ]
             ],

@@ -470,6 +470,7 @@ const T = {
   open_after: ['Open it in {app}', 'Aprilo in {app}'],
   open_in: ['Open in {app}', 'Apri in {app}'],
   pdf_open: ['View or edit in SavPdfs', 'Visualizza o modifica in SavPdfs'],
+  cv_with: ['Convert with SavConverter…', 'Converti con SavConverter…'],
   created: ['Created: {name}', 'Creato: {name}'],
   pv_app: ['A file of {app}: open it in its app to see and change it.', 'Un file di {app}: aprilo nella sua app per vederlo e modificarlo.'],
   pv_none: ['This kind of file cannot be shown here: download it to open it.', 'Questo tipo di file non si può mostrare qui: scaricalo per aprirlo.'],

@@ -79,6 +79,7 @@
     ['savbooks', 'SavBooks', 'Libri ed e-book', 'Books and e-books'],
     ['savcalendar', 'SavCalendar', 'Calendario', 'Calendar'],
     ['savcontacts', 'SavContacts', 'Contatti', 'Contacts'],
+    ['savconverter', 'SavConverter', 'Converti i file', 'Convert files'],
     ['savdiagrams', 'SavDiagrams', 'Diagrammi', 'Diagrams'],
     ['savdocuments', 'SavDocuments', 'Documenti', 'Documents'],
     ['savdrive', 'SavDrive', 'File e cartelle', 'Files and folders'],
@@ -1187,7 +1188,7 @@ body:has([data-so-palette]) savoffice-apps > .so-cmd { display: none; }
   const installedNow = () => (DESK ? (typeof DESK.installedNow === 'function' ? DESK.installedNow() : DESK.installed) || [] : []);
   const reachable = (id) => (DESK ? installedNow().includes(id) : !STANDALONE);
   const it = () => (document.documentElement.lang || navigator.language || 'en').startsWith('it');
-  const APPS = [['savbooks', 'SavBooks', 'Libri ed e-book', 'Books and e-books'], ['savcalendar', 'SavCalendar', 'Calendario', 'Calendar'], ['savcontacts', 'SavContacts', 'Contatti', 'Contacts'], ['savdiagrams', 'SavDiagrams', 'Diagrammi', 'Diagrams'], ['savdocuments', 'SavDocuments', 'Documenti', 'Documents'], ['savdrive', 'SavDrive', 'File e cartelle', 'Files and folders'],
+  const APPS = [['savbooks', 'SavBooks', 'Libri ed e-book', 'Books and e-books'], ['savcalendar', 'SavCalendar', 'Calendario', 'Calendar'], ['savcontacts', 'SavContacts', 'Contatti', 'Contacts'], ['savconverter', 'SavConverter', 'Converti i file', 'Convert files'], ['savdiagrams', 'SavDiagrams', 'Diagrammi', 'Diagrams'], ['savdocuments', 'SavDocuments', 'Documenti', 'Documents'], ['savdrive', 'SavDrive', 'File e cartelle', 'Files and folders'],
     ['savforms', 'SavForms', 'Moduli e sondaggi', 'Forms and surveys'], ['savmail', 'SavMail', 'Posta', 'Email'], ['savnewsletters', 'SavNewsletters', 'Newsletter', 'Newsletters'], ['savnotes', 'SavNotes', 'Quaderni', 'Notebooks'],
     ['savpdfs', 'SavPdfs', 'PDF', 'PDFs'], ['savphotos', 'SavPhotos', 'Foto e video', 'Photos and videos'], ['savpodcasts', 'SavPodcasts', 'Podcast', 'Podcasts'], ['savpresentations', 'SavPresentations', 'Presentazioni', 'Presentations'],
     ['savreads', 'SavReads', 'Da leggere e feed', 'Read later and feeds'], ['savschedules', 'SavSchedules', 'Sondaggi e posti', 'Polls and slots'], ['savsplits', 'SavSplits', 'Spese condivise', 'Shared expenses'], ['savspreadsheets', 'SavSpreadsheets', 'Fogli di calcolo', 'Spreadsheets'], ['savtasks', 'SavTasks', 'Attività', 'Tasks'], ['savwhiteboard', 'SavWhiteboard', 'Lavagna', 'Whiteboard']];
@@ -2498,6 +2499,29 @@ body:has([data-so-palette]) savoffice-apps > .so-cmd { display: none; }
 })();
 
 /*
+ * SavOffice.convert — «Convert with SavConverter», the same in every app that has files (SavDrive, SavPhotos, SavPdfs):
+ *   SavOffice.convertible(name) -> bool       SavConverter reads a file with that name (its extension)
+ *   SavOffice.convertDrive(ids)               files of SavDrive: ../savconverter/?savdrive=<id> (one, through
+ *                                             SavOffice.fromDrive) or ?drive=<id>,<id>… (several, at most 100)
+ *   SavOffice.convertFile(blob, name)         a file the app holds (SavOffice.handTo)
+ * The icon of the function is arrow-right-left (the «Convert» of SavConverter), its words «Converti con SavConverter».
+ */
+(() => {
+  // what SavConverter reads (savconverter/assets/formats.js, the extensions of every format it reads)
+  const EXT = new Set('pdf docx doc odt rtf savdoc md markdown html htm txt epub fb2 savboo pptx ppt odp savpre xlsx xlsm xls ods csv tsv savspr json jsonl savwhi savdia drawio savnot savtas vcf vcard savcon ics ical ifb savcal srt vtt ass ssa sbv png jpg jpeg jfif webp avif gif bmp ico tiff tif svg heic heif zip cbz mp4 m4v webm mov qt mkv avi wmv asf flv 3gp 3g2 mpeg mpg vob ts mts m2ts ogv mp3 wav m4a aac ogg oga opus flac aiff aif aifc wma amr weba caf'.split(' '));
+  const convertible = (name) => EXT.has((/\.([a-z0-9]+)$/i.exec(String(name || '')) || [])[1]?.toLowerCase());
+  const page = (q) => new URL(`../savconverter/${q}`, location.href.split('#')[0]).href;
+  function convertDrive(ids) {
+    const list = [...new Set((ids || []).filter((x) => /^[A-Za-z0-9]{16}$/.test(x)))].slice(0, 100);
+    if (!list.length) return false;
+    window.open(page(list.length === 1 ? `?savdrive=${list[0]}` : `?drive=${list.join(',')}`), '_blank', 'noopener');
+    return true;
+  }
+  const convertFile = (blob, name) => window.SavOffice?.handTo?.('savconverter', blob, name);
+  window.SavOffice = Object.assign(window.SavOffice || {}, { convertible, convertDrive, convertFile });
+})();
+
+/*
  * SavOffice.guest — every app of the suite (but SavDrive and SavPhotos) can be used without an account: as a guest a file
  * is only opened (from the device, or made new), changed and downloaded; nothing is saved by itself and nothing goes to
  * SavDrive. A discreet bar says so and invites to make an account; a feature that needs one (save in SavDrive, share,
@@ -2532,7 +2556,8 @@ body:has([data-so-palette]) savoffice-apps > .so-cmd { display: none; }
   const KEY = 'savoffice-guest-import', HIDE = 'savoffice-guest-bar', KEEP = 30 * 60e3;
   const CSS = `.so-guest{position:fixed;left:50%;bottom:calc(14px + env(safe-area-inset-bottom));transform:translateX(-50%);z-index:900;display:flex;align-items:center;gap:.6rem;max-width:min(52rem,calc(100vw - 1.5rem));padding:.3rem .35rem .3rem .9rem;font-size:.8rem;border:1px solid var(--sav-color-border,rgba(128,128,128,.3));border-radius:999px;background:color-mix(in srgb,var(--sav-color-surface,#fff) 92%,transparent);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);box-shadow:0 8px 28px rgb(0 0 0 / .18);font-size:.84rem}
 .so-guest>span{flex:1;min-width:0;color:var(--sav-color-text-muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.so-guest>span b{color:var(--sav-color-text);font-weight:600}.so-guest .so-g-short{display:none}
-@media (max-width:700px){.so-guest{bottom:calc(76px + env(safe-area-inset-bottom));border-radius:14px}.so-guest .so-g-long{display:none}.so-guest .so-g-short{display:inline}}`;
+@media (max-width:700px){.so-guest{bottom:calc(76px + env(safe-area-inset-bottom));border-radius:14px}.so-guest .so-g-long{display:none}.so-guest .so-g-short{display:inline}}
+@media (max-width:640px){.so-guest{flex-wrap:wrap;row-gap:.4rem;column-gap:.5rem;box-sizing:border-box;width:min(52rem,calc(100vw - 1.5rem));padding:.45rem .4rem .4rem .85rem}.so-guest>span{flex:1 1 calc(100% - 3rem);white-space:normal;line-height:1.35}.so-guest>.so-g-x{order:1;align-self:flex-start}.so-guest>sav-button:not(.so-g-x){order:2;flex:1 1 auto}}`;
   const el = (tag, props = {}, ...kids) => { const e = document.createElement(tag); for (const [k, v] of Object.entries(props)) { if (v == null || v === false) continue; if (k === 'class') e.className = v; else if (k.startsWith('on')) e.addEventListener(k.slice(2), v); else e.setAttribute(k, v === true ? '' : v); } e.append(...kids.flat().filter((x) => x != null && x !== false)); return e; };
   let cur = null, bar = null;
   const hidden = () => { try { return sessionStorage.getItem(HIDE) === (cur?.app || ''); } catch { return false; } };
@@ -2554,7 +2579,7 @@ body:has([data-so-palette]) savoffice-apps > .so-cmd { display: none; }
     if (!cur || hidden()) return;
     if (!document.getElementById('so-guest-css')) document.head.append(el('style', { id: 'so-guest-css' }, CSS));
     const b = (label, o, run) => { const x = el('sav-button', { size: 'sm', ...o }, label); x.addEventListener('click', run); return x; };
-    const close = el('sav-button', { size: 'sm', appearance: 'ghost', variant: 'neutral', square: '', icon: 'x', label: w('close'), title: w('close') });
+    const close = el('sav-button', { class: 'so-g-x', size: 'sm', appearance: 'ghost', variant: 'neutral', square: '', icon: 'x', label: w('close'), title: w('close') });
     close.addEventListener('click', () => { try { sessionStorage.setItem(HIDE, cur.app); } catch { /* private mode */ } bar?.remove(); bar = null; });
     bar = el('div', { class: 'so-guest', role: 'status', title: w('bar_t') }, el('span', {}, el('span', { class: 'so-g-long' }, w('bar', { app: cur.app })), el('b', { class: 'so-g-short' }, w('bar_short'))),
       b(w('make'), { variant: 'primary', appearance: 'solid' }, () => go('up')), b(w('signin'), { appearance: 'outline', variant: 'neutral' }, () => go('in')), close);

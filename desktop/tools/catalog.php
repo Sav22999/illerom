@@ -14,7 +14,7 @@ $lang = 'it';
 $projects = require $root . '/data/projects.php';
 $_SERVER['SCRIPT_FILENAME'] = __FILE__;
 require $root . '/savoffice/data.php';
-$offline = ['savdocuments' => 'edit', 'savspreadsheets' => 'edit', 'savpresentations' => 'edit', 'savbooks' => 'edit',
+$offline = ['savdocuments' => 'edit', 'savspreadsheets' => 'edit', 'savpresentations' => 'edit', 'savbooks' => 'edit', 'savconverter' => 'edit', // it converts on the device, its engines kept once downloaded
     'savcalendar' => 'queue', 'savtasks' => 'queue', 'savnotes' => 'queue', 'savwhiteboard' => 'queue', 'savdiagrams' => 'queue', 'savsplits' => 'queue',
     'savmail' => 'online'];
 $out = [];

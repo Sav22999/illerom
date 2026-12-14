@@ -3,7 +3,7 @@ title: Convertire un PDF
 summary: Trasformare un PDF in immagini, in testo o in un file di SavDocuments, SavNotes, SavPresentations, SavBooks, SavWhiteboard e SavSpreadsheets.
 category: files
 order: 20
-keywords: convertire, pdf in word, pdf in immagini, pdf in jpg, pdf in png, estrarre testo, pdf in excel, esportare
+keywords: convertire, pdf in word, pdf in immagini, pdf in jpg, pdf in png, estrarre testo, pdf in excel, esportare, savconverter, ocr, pdf ricercabile
 ---
 
 Questi strumenti sono con gli altri [strumenti PDF](help:savpdfs/pdf-tools): nella home (**Tutti gli strumenti**) o, con un PDF aperto, in [[more]] → **Strumenti…**.
@@ -36,6 +36,10 @@ Ogni strumento crea un nuovo file e lo apre nell’altra app:
 
 ## Se il PDF non ha testo
 
-Gli strumenti che prendono il testo dicono **Questo PDF non ha testo da prendere (forse è una scansione).** quando le pagine sono immagini. In quel caso usa **PDF in immagini**, oppure **Converti in SavNotes**, **Converti in SavPresentations** o **Converti in SavWhiteboard**, che usano le pagine come immagini.
+Gli strumenti che prendono il testo dicono **Questo PDF non ha testo da prendere (forse è una scansione).** quando le pagine sono immagini. In quel caso usa **PDF in immagini**, oppure **Converti in SavNotes**, **Converti in SavPresentations** o **Converti in SavWhiteboard**, che usano le pagine come immagini. Per avere il testo di una scansione usa [[convert-savconverter]] (qui sotto): SavConverter lo legge con l’OCR.
+
+## Altri formati con SavConverter
+
+Negli strumenti c’è anche [[convert-savconverter]]: il PDF si apre in SavConverter, che lo trasforma in Word, OpenDocument, EPUB, Markdown o testo (anche una scansione, leggendo il testo con l’OCR), in un **PDF con testo ricercabile**, in immagini delle pagine, in un fumetto CBZ o, in via sperimentale, in un foglio di calcolo. Vedi [Documenti, PDF, presentazioni e fogli di calcolo](help:savconverter/documents-pdf) e [Scansioni e foto: leggere il testo (OCR)](help:savconverter/scans-ocr).
 
 Per salvare il PDF così com’è vedi [Salvare, scaricare e stampare](help:savpdfs/save-and-print).

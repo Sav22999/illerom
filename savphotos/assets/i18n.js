@@ -155,6 +155,7 @@ const T = {
   no_preview: ['This browser cannot show this format.', 'Questo browser non sa mostrare questo formato.'],
   download_original: ['Download the original', 'Scarica l’originale'],
   show_in_drive: ['Show in SavDrive', 'Mostra in SavDrive'],
+  cv_with: ['Convert with SavConverter…', 'Converti con SavConverter…'],
   open_map: ['Open the map', 'Apri la mappa'],
   in_albums: ['In the albums', 'Negli album'],
   taken_modified: ['date of the file on the device', 'data del file sul dispositivo'],

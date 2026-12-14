@@ -3,7 +3,7 @@ title: Look at photos and videos
 summary: The full-screen viewer: move between photos, zoom, the buttons under the photo, the ⋮ menu, videos, HEIC and RAW.
 category: features
 order: 10
-keywords: viewer, preview, full screen, zoom, swipe, browse, videos, HEIC, RAW, slideshow
+keywords: viewer, preview, full screen, zoom, swipe, browse, videos, HEIC, RAW, slideshow, convert, savconverter
 ---
 
 Press a photo or a video to open it large. At the top you read when it was taken.
@@ -37,6 +37,8 @@ Under the photo there is the name, the size of the file and, for videos, the len
 - [[download]]: downloads the original file.
 - [[to-trash]]: moves it to the SavDrive trash (see [Delete and recover photos](help:savphotos/trash)).
 - [[more]]: [[icon:user-plus|Add a person]], [[icon:scan-face|Look again for people]], [[icon:album|Add to an album]], [[icon:lock|Move to Vault album…]], [[icon:hard-drive|Show in SavDrive]] and, in an album, [[icon:image|Use as cover]] and [[icon:minus-circle|Remove from the album]].
+
+The [[more]] menu also has [[convert-savconverter]]: the photo or video opens in SavConverter, to become JPG, PNG, PDF, an animated GIF or another format ([SavConverter and the other apps](help:savconverter/other-apps)).
 
 The **right click** on the photo (on a phone, the long press) offers the same actions, plus [[previous]], [[next]] and [[new-tab]].
 

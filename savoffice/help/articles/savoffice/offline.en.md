@@ -15,6 +15,7 @@ SavOffice apps remember what you saw last time and open without a connection too
 | **Create and edit everything** | SavDocuments, SavSpreadsheets, SavPresentations, SavBooks |
 | **Changes wait for the network** | SavCalendar, SavTasks, SavNotes, SavDiagrams, SavWhiteboard, SavSplits |
 | **Read what was already open** | SavDrive, SavPhotos, SavPdfs, SavContacts, SavForms, SavSchedules, SavNewsletters, SavReads, SavPodcasts |
+| **Convert in the browser** | SavConverter: files are converted offline too, once the engines for video, audio and OCR are downloaded; SavDrive waits for the network |
 | **Online only** | SavMail: mail is never written on devices |
 
 ## The message at the bottom

@@ -4,6 +4,22 @@
  */
 const RELEASES = [
   {
+    version: '1.1.1',
+    date: '2026-12-14',
+    notes: {
+      en: [
+        'New in the suite: SavConverter, to convert documents, PDFs, pictures, videos and more right on the device',
+        'The SavOffice button lists SavConverter, and the sign-in is shared with it too',
+        '«Convert with SavConverter» in SavDrive, SavPhotos and SavPdfs',
+      ],
+      it: [
+        'Nuova nella suite: SavConverter, per convertire documenti, PDF, immagini, video e altro direttamente sul dispositivo',
+        'Il pulsante SavOffice elenca SavConverter, e l’accesso è condiviso anche con lui',
+        '«Converti con SavConverter» in SavDrive, SavPhotos e SavPdfs',
+      ],
+    },
+  },
+  {
     version: '1.1.0',
     date: '2026-12-13',
     notes: {

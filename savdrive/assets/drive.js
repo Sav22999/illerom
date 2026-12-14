@@ -645,6 +645,7 @@ export async function home(root, a, b, c) {
         chosen.every((x) => x.kind === 'file' && can(x, 'write')) ? ['copy-plus', t('duplicate'), () => chosen.reduce((p, x) => p.then(() => copy(x)), Promise.resolve())] : null,
         all('move') ? ['folder-input', t('move'), () => moveDialog(ids)] : null, all('owner') ? [allStar ? 'star-off' : 'star', t(allStar ? 'unstar' : 'star'), () => star(ids, !allStar)] : null,
         all('owner') && !chosen.some((x) => x.special) ? ['send', t('temp_link'), () => tempLinkOf(chosen)] : null, all('read') ? ['download', t('download'), () => downloadAll(chosen)] : null,
+        chosen.every((x) => x.kind === 'file' && can(x, 'read') && !x.special && convertible(x)) ? ['arrow-right-left', t('cv_with'), () => convertWith(chosen)] : null,
         all('delete') ? '-' : null, all('delete') ? ['trash', t('to_trash'), () => trash(ids), { danger: true }] : null]),
     '-', ['x', t('clear_sel'), () => { sel.clear(); draw(); }]];
   };
@@ -791,6 +792,7 @@ export async function home(root, a, b, c) {
       put(head, h('div.selbar', iconBtn('x', t('clear_sel'), () => { sel.clear(); draw(); }), h('b', t('n_selected', { n: sel.size })), h('span.grow'), infoBtn(),
         where === 'trash' ? [btn(t('restore'), { icon: 'rotate-ccw', size: 'sm', onclick: () => restore([...sel]) }), btn(t('delete_forever'), { icon: 'trash-2', size: 'sm', variant: 'danger', onclick: () => destroy([...sel]) })]
           : [chosen.every((x) => can(x, 'read')) ? iconBtn('download', chosen.length > 1 ? t('download_n', { n: chosen.length }) : t('download'), () => downloadAll(chosen)) : null,
+            chosen.every((x) => x.kind === 'file' && can(x, 'read') && !x.special && convertible(x)) ? iconBtn('arrow-right-left', t('cv_with'), () => convertWith(chosen)) : null,
             one && can(one, 'owner') ? iconBtn('user-plus', t(one.people || one.peopleUp ? 'people_manage' : 'people'), () => peopleDialog(one)) : null,
             one && can(one, 'owner') && !one.special ? iconBtn('link', t(one.shared ? 'link_manage' : 'share_link'), () => shareDialog(one)) : null,
             chosen.every((x) => can(x, 'move')) ? iconBtn('folder-input', t('move'), () => moveDialog([...sel])) : null,
@@ -1116,6 +1118,7 @@ export async function home(root, a, b, c) {
       x.special === 'savphotos' ? ['external-link', t('open_in', { app: 'SavPhotos' }), () => window.open('../savphotos/', '_blank', 'noopener')] : null,
       x.special === 'savpdfs' ? ['external-link', t('open_in', { app: 'SavPdfs' }), () => window.open('../savpdfs/', '_blank', 'noopener')] : null,
       x.kind === 'file' && !app && ext(x.name) === 'pdf' ? ['external-link', t('pdf_open'), () => openPdf(x)] : null, // read and edited there
+      x.kind === 'file' && can(x, 'read') && !x.special && convertible(x) ? ['arrow-right-left', t('cv_with'), () => convertWith([x])] : null, // another format, in SavConverter
       x.kind === 'file' && app ? ['eye', t('preview'), () => preview(x)] : null,
       x.parent && (data.q || (VIEWS[where] && where !== 'withme')) ? ['folder', t('show_in_folder'), () => go(x.parent.id ? '#/f/' + x.parent.id : '#/')] : null,
       '-',
@@ -1151,6 +1154,9 @@ export async function home(root, a, b, c) {
   const opened = (x) => { if (where === 'trash' || x.kind !== 'file' || !can(x, 'owner')) return; x.opened = new Date().toISOString(); api('node.opened', { id: x.id }).catch(() => {}); };
   const openApp = (x) => { opened(x); openInApp(x); };
   const openPdf = (x) => { opened(x); window.open(`../savpdfs/?savdrive=${encodeURIComponent(x.id)}`, '_blank', 'noopener'); };
+  // «Convert with SavConverter»: what it reads (SavOffice.convertible), opened there in a new tab (at most 100 files)
+  const convertible = (x) => !!window.SavOffice?.convertible?.(x.name);
+  const convertWith = (xs) => { xs.forEach(opened); window.SavOffice?.convertDrive?.(xs.map((x) => x.id)); };
   function open(x) {
     // what an app keeps: its folders open here, its items in the app (a new tab, as the files of SavOffice)
     if (x.office) {
@@ -1613,7 +1619,7 @@ export async function home(root, a, b, c) {
       if (!stage.contains(e.target) && !info.contains(e.target)) return;
       e.preventDefault();
       const f = files[i] || x, app = f.app || appOf(f.name);
-      ctxAt(e.clientX, e.clientY, [app && where !== 'trash' ? ['external-link', t('open_in', { app: NAMES[app] }), () => openApp(f)] : null, !app && where !== 'trash' && ext(f.name) === 'pdf' ? ['external-link', t('pdf_open'), () => openPdf(f)] : null, ['download', t('download'), () => download(f)],
+      ctxAt(e.clientX, e.clientY, [app && where !== 'trash' ? ['external-link', t('open_in', { app: NAMES[app] }), () => openApp(f)] : null, !app && where !== 'trash' && ext(f.name) === 'pdf' ? ['external-link', t('pdf_open'), () => openPdf(f)] : null, where !== 'trash' && can(f, 'read') && convertible(f) ? ['arrow-right-left', t('cv_with'), () => convertWith([f])] : null, ['download', t('download'), () => download(f)],
         files.length > 1 ? '-' : null, files.length > 1 ? ['chevron-left', t('previous'), () => nav(-1)] : null, files.length > 1 ? ['chevron-right', t('next'), () => nav(1)] : null,
         can(f, 'delete') && where !== 'trash' ? '-' : null, can(f, 'delete') && where !== 'trash' ? ['trash', t('to_trash'), () => { d.hide(); trash([f.id]); }, { danger: true }] : null, '-', ['x', t('close'), () => d.hide()]], { label: f.name });
     });

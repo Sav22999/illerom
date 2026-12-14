@@ -3,7 +3,7 @@ title: I menu di un file e il clic destro
 summary: Tutto ciò che puoi fare con un file o una cartella, dal suo menu ⋮, con il clic destro o una pressione prolungata.
 category: interface
 order: 30
-keywords: menu, clic destro, menu contestuale, pressione prolungata, tre puntini, altro, azioni, opzioni
+keywords: menu, clic destro, menu contestuale, pressione prolungata, tre puntini, altro, azioni, opzioni, convertire, savconverter
 ---
 
 Ogni file e cartella ha un pulsante [[more]] sulla sua scheda o riga. Il clic destro (una pressione prolungata sui telefoni) apre lo stesso menu. Il menu mostra solo ciò che puoi fare: su qualcosa condiviso con te, solo ciò che il tuo livello consente.
@@ -22,11 +22,13 @@ In quest’ordine:
 - [[download]] (una cartella: **Scarica (ZIP)**), [[icon:info|Informazioni]].
 - [[to-trash]], per ultimo.
 
+Per i file che SavConverter sa leggere (documenti, PDF, immagini, video, audio…) il menu ha anche [[convert-savconverter]]: SavConverter si apre in una nuova scheda con quel file, da trasformare in un altro formato ([SavConverter e le altre app](help:savconverter/other-apps)).
+
 Nel cestino il menu ha solo [[restore]] ed [[delete-forever]].
 
 ## Più elementi scelti
 
-Quando sono scelti più elementi, il clic destro su uno di loro vale per tutti: [[copy]], [[cut]], [[icon:copy-plus|Duplica]], [[icon:folder-input|Sposta]], [[icon:star|Aggiungi agli speciali]], [[icon:send|Link temporaneo]], [[download]], [[to-trash]] e [[clear-selection]]. Vedi [Scegliere più file insieme](help:savdrive/select).
+Quando sono scelti più elementi, il clic destro su uno di loro vale per tutti: [[copy]], [[cut]], [[icon:copy-plus|Duplica]], [[icon:folder-input|Sposta]], [[icon:star|Aggiungi agli speciali]], [[icon:send|Link temporaneo]], [[download]], [[to-trash]] e [[clear-selection]]; per i file che SavConverter sa leggere, anche [[convert-savconverter]], che li porta tutti in SavConverter. Vedi [Scegliere più file insieme](help:savdrive/select).
 
 ## La parte vuota di una cartella
 

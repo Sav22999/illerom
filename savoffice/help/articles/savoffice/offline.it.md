@@ -15,6 +15,7 @@ Le app di SavOffice ricordano quello che hai visto l’ultima volta e si aprono 
 | **Si crea e si modifica tutto** | SavDocuments, SavSpreadsheets, SavPresentations, SavBooks |
 | **Le modifiche aspettano la rete** | SavCalendar, SavTasks, SavNotes, SavDiagrams, SavWhiteboard, SavSplits |
 | **Si legge quello già aperto** | SavDrive, SavPhotos, SavPdfs, SavContacts, SavForms, SavSchedules, SavNewsletters, SavReads, SavPodcasts |
+| **Si converte nel browser** | SavConverter: i file si convertono anche offline, una volta scaricati i motori di video, audio e OCR; SavDrive aspetta la rete |
 | **Solo online** | SavMail: la posta non viene mai salvata sui dispositivi |
 
 ## Il messaggio in basso

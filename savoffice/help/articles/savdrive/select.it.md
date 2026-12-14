@@ -35,7 +35,7 @@ La testata della cartella diventa una barra che dice quanti elementi sono scelti
 
 I pulsanti compaiono solo quando il tuo livello li consente su tutti gli elementi scelti. Nel cestino la barra ha [[restore]] ed [[delete-forever]].
 
-Il clic destro su uno degli elementi scelti apre un menu per tutti, anche con [[copy]], [[cut]] e [[icon:copy-plus|Duplica]].
+Il clic destro su uno degli elementi scelti apre un menu per tutti, anche con [[copy]], [[cut]] e [[icon:copy-plus|Duplica]] e, per i file che SavConverter sa leggere, [[convert-savconverter]]: fino a 100 file arrivano insieme in SavConverter ([SavConverter e le altre app](help:savconverter/other-apps)).
 
 ## Togliere la scelta
 

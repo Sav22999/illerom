@@ -724,7 +724,7 @@ $graph = $help
         $groups = [
             'time' => ['Organizzare', 'Organise', 'Il tempo, le cose da fare, le persone e i conti in comune.', 'Time, things to do, people and shared bills.', ['savcalendar', 'savcontacts', 'savschedules', 'savsplits', 'savtasks']],
             'make' => ['Creare', 'Create', 'Libri, diagrammi, una lavagna senza bordi e quaderni a mano.', 'Books, diagrams, a board without edges and handwritten notebooks.', ['savbooks', 'savdiagrams', 'savnotes', 'savwhiteboard']],
-            'files' => ['File e media', 'Files and media', 'I PDF, le foto, i podcast e gli articoli da leggere, accanto ai tuoi file.', 'PDFs, photos, podcasts and articles to read, next to your files.', ['savpdfs', 'savphotos', 'savpodcasts', 'savreads']],
+            'files' => ['File e media', 'Files and media', 'I PDF, le foto, i podcast, gli articoli da leggere e i file da convertire, accanto ai tuoi file.', 'PDFs, photos, podcasts, articles to read and files to convert, next to your files.', ['savconverter', 'savpdfs', 'savphotos', 'savpodcasts', 'savreads']],
             'talk' => ['Comunicare', 'Communicate', 'La posta, le newsletter e i moduli per raccogliere risposte.', 'Email, newsletters and forms to collect answers.', ['savforms', 'savmail', 'savnewsletters']],
         ];
         // an app added to data.php and not to a group still shows, in "Create"

@@ -64,7 +64,7 @@ Gli strumenti lavorano su un tuo PDF o su uno del dispositivo, tutto in questo b
 - **Scansiona in PDF**: fotografa le pagine di carta con la fotocamera; vengono raddrizzate e ripulite, poi premi **Crea il PDF**.
 - **Immagini in PDF**: foto e immagini come pagine di un PDF (come [[new]] → **PDF da immagini**, vedi [Aprire un PDF o crearne uno nuovo](help:savpdfs/open-and-new)).
 
-Gli strumenti che trasformano il PDF in immagini, testo o file delle altre app sono in [Convertire un PDF](help:savpdfs/convert).
+Gli strumenti che trasformano il PDF in immagini, testo o file delle altre app sono in [Convertire un PDF](help:savpdfs/convert); per gli altri formati, e per il testo delle scansioni, c’è [[convert-savconverter]].
 
 > [!note]
 > Senza account gli strumenti lavorano sui PDF del dispositivo e quello che creano si apre qui: scaricalo, niente viene salvato.

@@ -448,7 +448,8 @@ function buildMenu() {
 /*
  * Windows and Linux: what macOS gives through events comes as arguments of SavOffice — the files registered by the
  * installer (a double click, "Open with") and the savoffice:// addresses (the browser after SavAccount). A file goes to
- * the installed app that opens it (its own format first): to its app of its own.
+ * the installed app that opens it (its own format first): to its app of its own. SavConverter, which reads almost
+ * everything, only when no other installed app opens it.
  */
 async function openArguments(argv) {
   const url = argv.find((a) => a.startsWith('savoffice://'));
@@ -458,11 +459,15 @@ async function openArguments(argv) {
   if (!files.length) return false;
   for (const file of files) {
     const ext = path.extname(file).slice(1).toLowerCase();
-    let to = null;
+    let to = null, last = null;
     for (const slug of installedSlugs()) {
       const types = await typesOf(slug);
-      if (types.some((x) => x.ext === ext)) { to = slug; if (bundles.ownExt(slug) === ext) break; }
+      if (!types.some((x) => x.ext === ext)) continue;
+      if (slug === 'savconverter') { last = slug; continue; }
+      to = slug;
+      if (bundles.ownExt(slug) === ext) break;
     }
+    to = to || last;
     if (!to) { showLauncher(); continue; }
     if (separate()) await bundles.openFiles(to, [file]); else open(to);
   }

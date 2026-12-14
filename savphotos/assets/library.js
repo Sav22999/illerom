@@ -156,6 +156,7 @@ export async function library(root, mode, arg, { open = '' } = {}) {
         iconBtn('lock', t('va_move_to'), () => toVault(list)),
         iconBtn(allFav ? 'star-off' : 'star', allFav ? t('unfav') : t('fav'), () => star(list, !allFav)),
         list.length === 1 ? iconBtn('download', t('download'), () => download(list[0])) : null,
+        list.length && list.every((x) => window.SavOffice?.convertible?.(x.name)) ? iconBtn('arrow-right-left', t('cv_with'), () => window.SavOffice.convertDrive(list.map((x) => x.id))) : null,
         mode === 'album' && list.length === 1 ? iconBtn('image', t('set_cover'), () => setCover(list[0])) : null,
         mode === 'album' ? iconBtn('minus-circle', t('remove_from_album'), () => removeFromAlbum(list)) : null,
         mode === 'animal' ? iconBtn('x-circle', t('not_animal', { kind: t('an_' + arg) }), () => notAnimal(list)) : null,

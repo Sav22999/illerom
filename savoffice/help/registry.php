@@ -62,6 +62,9 @@ return [
     'drive' => ['hard-drive', 'SavDrive', 'SavDrive'],
     'my-drive' => ['hard-drive', 'My drive', 'Il mio drive'],
     'zip' => ['download', 'Download as ZIP', 'Scarica come ZIP'],
+    'convert' => ['arrow-right-left', 'Convert', 'Converti'],
+    'convert-savconverter' => ['arrow-right-left', 'Convert with SavConverter', 'Converti con SavConverter'],
+    'options' => ['sliders-horizontal', 'Options', 'Opzioni'],
     'tag' => ['tag', 'Labels', 'Etichette'],
     'templates' => ['layout-template', 'Templates', 'Modelli'],
 

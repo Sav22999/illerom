@@ -51,6 +51,23 @@
         }
     },
     {
+        "slug": "savconverter",
+        "name": "SavConverter",
+        "color": "#0b7d47",
+        "offline": "edit",
+        "invite": false,
+        "it": {
+            "short": "Converti i file",
+            "tag": "Ogni file, nel formato che ti serve.",
+            "more": "Tutto avviene nel browser, senza caricare i file da nessuna parte: un PDF scansionato diventa un documento da modificare, un video una GIF animata, cento foto HEIC dei JPG."
+        },
+        "en": {
+            "short": "Convert files",
+            "tag": "Every file, in the format you need.",
+            "more": "Everything happens in the browser, without uploading the files anywhere: a scanned PDF becomes a document to edit, a video an animated GIF, a hundred HEIC photos JPGs."
+        }
+    },
+    {
         "slug": "savdiagrams",
         "name": "SavDiagrams",
         "color": "#3a3e45",
