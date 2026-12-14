@@ -67,7 +67,7 @@ export function profile(who, onSignOut) {
   if (!box) return;
   if (!who || !(who.email || who.name)) { box.replaceChildren(); return; }
   const name = who.name || who.email;
-  const av = h('sav-avatar', { slot: 'trigger', button: true, label: name, title: `${t('signed_in')} ${name}`, style: `--size:34px;--sav-avatar-size:34px;background:hsl(${hue(name)} 48% 38%);color:#fff;border-radius:50%` });
+  const av = h('sav-avatar', { slot: 'trigger', button: true, label: name, title: `${t('signed_in')} ${name}`, 'auto-text': true, style: `--size:34px;--sav-avatar-size:34px;background:hsl(${hue(name)} 48% 38%);--text-color:#fff;border-radius:50%` });
   // the picture of SavAccount, once it has really loaded (otherwise the initials stay)
   if (who.picture) { const im = new Image(); im.onload = () => av.setAttribute('image', who.picture); im.src = who.picture; }
   const menu = h('sav-dropdown', { placement: 'bottom-end', 'sheet-on-mobile': true, label: t('account') }, av,

@@ -268,7 +268,7 @@ function ago(sec) {
 const hue = (n) => [...(n || '')].reduce((a, c) => (a * 31 + c.codePointAt(0)) % 360, 7);
 function avatar(u, px = 38) {
   const name = u.name || u.email;
-  const av = h('sav-avatar', { label: name, style: `--size:${px}px;--sav-avatar-size:${px}px;background:hsl(${hue(name)} 48% 38%);color:#fff;border-radius:50%;flex:none` });
+  const av = h('sav-avatar', { label: name, 'auto-text': true, style: `--size:${px}px;--sav-avatar-size:${px}px;background:hsl(${hue(name)} 48% 38%);--text-color:#fff;border-radius:50%;flex:none` });
   if (u.picture) { const im = new Image(); im.onload = () => av.setAttribute('image', u.picture); im.src = u.picture; }
   return av;
 }
