@@ -27,6 +27,7 @@ About archives: archives with a password show the names when they can; the list 
 ## The buttons at the bottom
 
 - [[icon:external-link|Open in …]] for SavOffice files, [[icon:external-link|View or edit in SavPdfs]] for a PDF;
+- [[icon:sliders-horizontal|Edit]] for the pictures and videos you can change (see [Edit pictures and videos](help:savdrive/edit-media));
 - [[download]];
 - [[to-trash]] (when your level allows it);
 - [[more]]: the same menu as on the card.

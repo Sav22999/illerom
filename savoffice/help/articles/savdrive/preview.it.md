@@ -27,6 +27,7 @@ Sugli archivi: quelli protetti da password mostrano i nomi quando possono; l’e
 ## I pulsanti in basso
 
 - [[icon:external-link|Apri in …]] per i file di SavOffice, [[icon:external-link|Visualizza o modifica in SavPdfs]] per un PDF;
+- [[icon:sliders-horizontal|Modifica]] per le immagini e i video che puoi cambiare (vedi [Modificare immagini e video](help:savdrive/edit-media));
 - [[download]];
 - [[to-trash]] (quando il tuo livello lo consente);
 - [[more]]: lo stesso menu della scheda.

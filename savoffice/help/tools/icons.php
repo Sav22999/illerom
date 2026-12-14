@@ -2,15 +2,17 @@
 /**
  * SavOffice help — collects the icons of every app of the suite (<app>/assets/icons.js, Lucide plus a few drawn in its
  * style) into ../icons.json, so the guides draw exactly the icons the apps show. The first app that has a name wins:
- * the suite uses one drawing per name. Run it after an app gets new icons:  php savoffice/help/tools/icons.php
+ * the suite uses one drawing per name. The sets the apps share come last (the editors of pictures and videos, under
+ * their own so-e-… names). Run it after an app gets new icons:  php savoffice/help/tools/icons.php
  */
 declare(strict_types=1);
 
 $root = dirname(__DIR__, 3);
 require $root . '/identity/suite.php';
 $out = [];
-foreach (array_merge(SUITE_APPS, ['savoffice']) as $app) {
-    $file = "$root/$app/assets/icons.js";
+$files = array_map(fn($app) => "$root/$app/assets/icons.js", array_merge(SUITE_APPS, ['savoffice']));
+$files[] = "$root/assets/savoffice/editicons.js";
+foreach ($files as $file) {
     if (!is_file($file)) continue;
     $js = (string)file_get_contents($file);
     // "name": "<path …/>",  or  'name': '…'

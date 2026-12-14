@@ -28,10 +28,10 @@ Per chiudere premi [[close]], [[key:Esc]] o il tasto Indietro del browser o del 
 
 Sotto la foto c’è il nome, la dimensione del file e, per i video, la durata. Poi:
 
-[[bar:star,edit,tag,details,download,to-trash,more]]
+[[bar:star,icon:sliders-horizontal,tag,details,download,to-trash,more]]
 
 - [[star]]: la stella dei [preferiti](help:savphotos/favourites).
-- [[edit]]: apre l’[editor](help:savphotos/edit-photo), per le foto che si possono modificare.
+- [[icon:sliders-horizontal|Modifica]]: apre l’editor, per le [foto](help:savphotos/edit-photo) e i [video](help:savphotos/edit-video) che si possono modificare.
 - [[icon:tag|Nomi]]: mostra o nasconde i nomi sui volti (compare quando nella foto ci sono persone; vedi [Correggere i volti nelle foto](help:savphotos/fix-faces)).
 - [[details]]: i [dettagli](help:savphotos/details) sotto la foto: data, fotocamera, luogo, persone, album…
 - [[download]]: scarica il file originale.
