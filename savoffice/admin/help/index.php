@@ -15,14 +15,18 @@ if ($lang === '') foreach (explode(',', strtolower((string)($_SERVER['HTTP_ACCEP
 if ($lang === '') $lang = 'en';
 $it = $lang === 'it';
 
+$root = dirname(__DIR__, 3);
+require dirname(__DIR__) . '/modules.php';
+[$importMap, $mapSrc] = admin_modules($root);
+
 header('Content-Type: text/html; charset=utf-8');
 header('Cache-Control: no-store');
 header('X-Robots-Tag: noindex, nofollow');
 header('Referrer-Policy: same-origin');
 header('X-Content-Type-Options: nosniff');
-header("Content-Security-Policy: default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: https://savcomponents.com https://www.savcomponents.com blob:; object-src 'none'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'");
+// the pictures of SavAccount (savaccount.eu) for the avatar; the import map of the shared modules (../modules.php)
+header("Content-Security-Policy: default-src 'self'; script-src 'self' $mapSrc; style-src 'self' 'unsafe-inline'; img-src 'self' data: https://savcomponents.com https://www.savcomponents.com https://savaccount.eu https://www.savaccount.eu blob:; object-src 'none'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'");
 
-$root = dirname(__DIR__, 3);
 $v = fn(string $path): string => $path . '?v=' . @filemtime($root . $path);
 ?><!doctype html>
 <html lang="<?= $lang ?>" class="sav-theme-auto">
@@ -40,6 +44,7 @@ $v = fn(string $path): string => $path . '?v=' . @filemtime($root . $path);
     <link rel="stylesheet" href="<?= $v('/savoffice/help/help.css') ?>">
     <link rel="stylesheet" href="<?= $v('/savoffice/admin/help/help.css') ?>">
     <script src="<?= $v('/assets/sav/sav.js') ?>" defer></script>
+    <?= $importMap ?>
     <script type="module" src="<?= $v('/savoffice/admin/help/help.js') ?>"></script>
 </head>
 <body class="sav-base">

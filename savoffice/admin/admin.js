@@ -4,6 +4,7 @@
  */
 import { duration, eta } from '/assets/savoffice/eta.js';
 import { profile } from '/savoffice/admin/header.js';
+import { signInForm, backFromSavAccount } from '/savoffice/admin/signin.js';
 
 const IT = document.documentElement.lang === 'it';
 const main = document.getElementById('main');
@@ -15,22 +16,8 @@ const API = main.dataset.api;
 const S = {
   signin_t: ['Sign in as an administrator', 'Accedi come amministratore'],
   signin_p: ['The backups are for the administrators of SavOffice (the master_emails of SavDrive). Sign in with your SavOffice account: it works during the maintenance too.', 'I backup sono per gli amministratori di SavOffice (i master_emails di SavDrive). Accedi con il tuo account di SavOffice: funziona anche durante la manutenzione.'],
-  si_email: ['Email', 'Email'],
-  si_password: ['Password', 'Password'],
-  si_go: ['Sign in', 'Accedi'],
-  si_sav: ['Sign in with SavAccount', 'Accedi con SavAccount'],
-  si_or: ['or', 'oppure'],
-  si_bad: ['Wrong email or password.', 'Email o password sbagliate.'],
-  si_many: ['Too many attempts: try again in 15 minutes.', 'Troppi tentativi: riprova tra 15 minuti.'],
-  si_disabled: ['This account is disabled.', 'Questo account è disattivato.'],
-  si_sav_back: ['SavAccount did not sign in to an account of SavOffice ({r}): sign in to SavDrive once to link it, then come back.', 'SavAccount non ha aperto un account di SavOffice ({r}): accedi una volta a SavDrive per collegarlo, poi torna qui.'],
-  signin: ['Sign in to SavDrive', 'Accedi a SavDrive'],
   forbidden_t: ['This account is not an administrator', 'Questo account non è un amministratore'],
   forbidden_p: ['Sign in with an account listed in master_emails of SavDrive.', 'Accedi con un account elencato in master_emails di SavDrive.'],
-  signed_as: ['Signed in as {w}', 'Collegato come {w}'],
-  signed_in: ['Signed in as', 'Collegato come'],
-  sign_out: ['Sign out', 'Esci'],
-  account: ['Account', 'Account'],
   switch: ['Use another account', 'Usa un altro account'],
   noinstall: ['SavDrive is not configured on this server.', 'SavDrive non è configurato su questo server.'],
   problem_t: ['The backups cannot run', 'I backup non possono partire'],
@@ -395,8 +382,8 @@ let ended = false; // it ended by itself since then
 let probe = null; // what a visitor gets now: 'on' (the maintenance page), 'open' (the site), null (not asked)
 
 /** Who is signed in, top right: the avatar of the apps and its menu, with Sign out (header.js, as in the other pages). */
-function drawWho(email, name) {
-  profile(email ? { email, name } : null, signOut);
+function drawWho(email, name, picture) {
+  profile(email ? { email, name, picture } : null, signOut);
 }
 
 async function signOut() {
@@ -427,7 +414,7 @@ async function load() {
     if (wasOn && !on) { ended = true; toast(t('maint_ended'), 'success'); } // over by itself (its time, the end of a restore)
     wasOn = on;
     probe = on ? await probeVisitors() : null;
-    drawWho(data.me, data.name);
+    drawWho(data.me, data.name, data.picture);
     draw();
   } catch (e) {
     if (e.status === 403 && e.data?.me) { csrf = e.data.csrf || csrf; drawWho(e.data.me, ''); } else if (e.status === 401) drawWho('');
@@ -447,71 +434,8 @@ async function load() {
   if (data.job && !data.job.over && !looping) runJob();
 }
 
-/**
- * Signing in here (the API of SavDrive, where the session of SavOffice lives; its sign-in passes the maintenance gate),
- * so the portal opens also while SavOffice is in maintenance. SavAccount comes back to this page (?sav=…).
- */
-function signInForm() {
-  const email = h('sav-input', { type: 'email', label: t('si_email'), autocomplete: 'username', required: true });
-  const pw = h('sav-input', { type: 'password', label: t('si_password'), autocomplete: 'current-password', 'password-toggle': true, required: true });
-  const go = h('sav-button', { variant: 'primary', icon: 'log-in' }, t('si_go')); // not type=submit: Enter and the click send it once
-  const err = h('div.gerr', { role: 'alert' });
-  const form = h('form.gform', { novalidate: true }, email, pw, err, h('div.gact', go));
-  form.addEventListener('submit', async (ev) => {
-    ev.preventDefault();
-    if (go.loading) return; // sent already
-    err.textContent = '';
-    if (!email.value || !pw.value) { err.textContent = t('si_bad'); return; }
-    go.loading = true;
-    try {
-      const res = await fetch('/savdrive/api/?r=auth.login', { method: 'POST', credentials: 'same-origin', cache: 'no-store', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ email: email.value, password: pw.value }) });
-      const j = await res.json().catch(() => null);
-      if (!res.ok || !j?.ok) {
-        err.textContent = j?.error === 'rate_limited' ? t('si_many') : j?.error === 'disabled' ? t('si_disabled') : j?.error === 'bad_credentials' ? t('si_bad') : t('error', { e: say(j?.error || 'HTTP ' + res.status) });
-        go.loading = false;
-        return;
-      }
-      pw.value = '';
-      refresh();
-    } catch (e2) {
-      err.textContent = t('error', { e: say(e2.message) });
-      go.loading = false;
-    }
-  });
-  // Enter in a field submits by itself (sav-input does it); the button, which is not a submit button, here
-  go.addEventListener('click', () => { form.requestSubmit ? form.requestSubmit() : form.dispatchEvent(new Event('submit', { cancelable: true })); });
-  const box = h('div.gsign', form);
-  // SavAccount, when SavDrive offers it
-  fetch('/savdrive/api/?r=auth.config', { credentials: 'same-origin', cache: 'no-store' }).then((r) => r.json()).then((c) => {
-    if (!c?.savAccount) return;
-    const sav = h('sav-button', { appearance: 'outline', icon: 'log-in' }, t('si_sav'));
-    sav.addEventListener('click', async () => {
-      sav.loading = true;
-      try {
-        const r = await fetch('/savdrive/api/?r=auth.sav.start', { method: 'POST', credentials: 'same-origin', cache: 'no-store', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ mode: 'login', page: 'admin' }) });
-        const j = await r.json();
-        if (j?.url) { location.href = j.url; return; }
-        throw new Error(j?.error || 'HTTP ' + r.status);
-      } catch (e3) {
-        toast(t('error', { e: say(e3.message) }), 'danger');
-        sav.loading = false;
-      }
-    });
-    box.append(h('div.gor', h('span', t('si_or'))), h('div.gact', sav));
-  }).catch(() => {});
-  return box;
-}
-
-// back from SavAccount: ?sav=in signed in; anything else says why not (then the address is cleaned)
-{
-  const back = new URLSearchParams(location.search).get('sav');
-  if (back) {
-    if (back !== 'in') setTimeout(() => toast(t('si_sav_back', { r: back }), 'warning'), 600);
-    const u = new URL(location.href);
-    u.searchParams.delete('sav');
-    history.replaceState(null, '', u.pathname + u.search + u.hash);
-  }
-}
+// back from SavAccount (signin.js): ?sav=in signed in; anything else says why not (then the address is cleaned)
+backFromSavAccount();
 
 function drawError(e) {
   app.replaceChildren();
@@ -520,7 +444,7 @@ function drawError(e) {
     app.append(h('sav-card.gate', {}, h('div.gin',
       h('h2', t(no ? 'forbidden_t' : 'signin_t')),
       h('p', t(no ? 'forbidden_p' : 'signin_p')),
-      no ? h('div.gact', h('sav-button', { variant: 'primary', icon: 'log-out', onclick: signOut }, t('switch'))) : signInForm())));
+      no ? h('div.gact', h('sav-button', { variant: 'primary', icon: 'log-out', onclick: signOut }, t('switch'))) : signInForm({ onDone: refresh, page: 'admin' }))));
     return;
   }
   app.append(h('sav-alert', { variant: 'danger', open: true }, e.code === 'not_installed' ? t('noinstall') : t('error', { e: e.message }),

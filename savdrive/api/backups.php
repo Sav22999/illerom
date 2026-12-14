@@ -32,6 +32,7 @@ declare(strict_types=1);
 require __DIR__ . '/../lib/bootstrap.php';
 require_once dirname(__DIR__, 2) . '/cron/backup-lib.php';
 require_once dirname(__DIR__, 2) . '/cron/backup-restore.php';
+require_once dirname(__DIR__, 2) . '/identity/identity.php'; // ident_picture(): the picture of SavAccount, for the avatar of the page
 
 header('X-Robots-Tag: noindex');
 @ini_set('display_errors', '0');
@@ -148,7 +149,7 @@ switch ($r) {
             if ($left) $checking = ['file' => $ac['file'] ?? null, 'done' => (int)($ac['done'] ?? 0), 'size' => (int)($ac['size'] ?? 0), 'left' => $left];
         }
         $free = @disk_free_space($cfg['dir']);
-        send_json(['ok' => true, 'csrf' => $u['csrf_token'] ?? null, 'me' => $me, 'name' => (string)($u['name'] ?? ''), 'now' => time(),
+        send_json(['ok' => true, 'csrf' => $u['csrf_token'] ?? null, 'me' => $me, 'name' => (string)($u['name'] ?? ''), 'picture' => isset($u) ? ident_picture($u) : null, 'now' => time(),
             'config' => public_config($cfg), 'maintenance' => maint_state($cfg),
             'state' => ['db' => $progress($s['db']), 'files' => $progress($s['files']), 'last_db' => $s['last_db'], 'last_files' => $s['last_files'],
                 'error' => $s['error'] ?? null, 'inside' => backup_in_window($cfg), 'next' => backup_next($cfg, $s),
