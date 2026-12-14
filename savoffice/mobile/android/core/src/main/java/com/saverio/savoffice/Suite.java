@@ -24,7 +24,8 @@ public final class Suite {
     private static final String[][] TYPES = {{"savboo", "application/vnd.savbooks.book+zip"}, {"savdoc", "application/vnd.savdocuments.document+zip"}, {"savcal", "application/vnd.savcalendar.calendar+zip"}, {"savcon", "application/vnd.savcontacts.contacts+json"}, {"savpre", "application/vnd.savpresentations"}, {"savspr", "application/vnd.savspreadsheets.workbook+zip"}, {"savwhi", "application/vnd.savwhiteboard.board+zip"}, {"savdia", "application/vnd.savdiagrams.diagram+zip"}, {"savnot", "application/vnd.savnotes.notebook+zip"}, {"savtas", "application/vnd.savtasks.list+zip"}, {"savfor", "application/vnd.savforms.form+zip"}, {"savnew", "application/vnd.savnewsletters.newsletter+zip"}, {"savpdf", "application/vnd.savpdfs.document+zip"}, {"savrea", "application/vnd.savreads.library+json"}, {"savsch", "application/vnd.savschedules.schedule+zip"}, {"savspl", "application/vnd.savsplits.group+json"}};
 
     /** The keys of the suite (savoffice/mobile/android/certificates.txt): SHA-256 of the signing certificates. */
-    private static final String[] TRUSTED = {"8f05972260112937ee2dff1bf045398967b2885dd372d7896f3bb36b040c88e3",
+    private static final String[] TRUSTED = {"778dcc21a2b9aa9ef3d27b8ec9eb16fd49c88cf6931dd0bfbee8547131a9d68e",
+            "8f05972260112937ee2dff1bf045398967b2885dd372d7896f3bb36b040c88e3",
             "f5e4275bc9ff02a0540de09b26b39927c148b53a09837a7ae211dbda857543ee",
             "dd6459fafe6a8be51d65e8e5d02a7e7470e11b892377415719eb90cee127d81c",
             "9a1b70825ab2abebb7f0b61c6ab002ef529df2bd5856ddd9c784d85f5be3a88e",

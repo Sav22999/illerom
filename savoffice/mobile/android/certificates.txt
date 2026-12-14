@@ -2,6 +2,7 @@
 # An app shares the sign-in only with an app of the suite signed by one of these (core: SessionProvider).
 # upload: our keys (tools/android/savoffice-keys.sh), for the APKs of GitHub; play: Google's app signing key of each app
 # (Play Console › Test and release › App integrity › App signing), for the copies installed from Google Play.
+77:8D:CC:21:A2:B9:AA:9E:F3:D2:7B:8E:C9:EB:16:FD:49:C8:8C:F6:93:1D:D0:BF:BE:E8:54:71:31:A9:D6:8E savauthenticator upload
 8F:05:97:22:60:11:29:37:EE:2D:FF:1B:F0:45:39:89:67:B2:88:5D:D3:72:D7:89:6F:3B:B3:6B:04:0C:88:E3 savbooks upload
 F5:E4:27:5B:C9:FF:02:A0:54:0D:E0:9B:26:B3:99:27:C1:48:B5:3A:09:83:7A:7A:E2:11:DB:DA:85:75:43:EE savcalendar upload
 DD:64:59:FA:FE:6A:8B:E5:1D:65:E8:E5:D0:2A:7E:74:70:E1:1B:89:23:77:41:57:19:EB:90:CE:E1:27:D8:1C savcompresser upload
