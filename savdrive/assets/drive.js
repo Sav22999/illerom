@@ -1120,6 +1120,7 @@ export async function home(root, a, b, c) {
       x.parent && (data.q || (VIEWS[where] && where !== 'withme')) ? ['folder', t('show_in_folder'), () => go(x.parent.id ? '#/f/' + x.parent.id : '#/')] : null,
       '-',
       can(x, 'write') && !x.special ? ['pencil', t('rename'), () => rename(x)] : null, // the folders of SavPhotos and SavPdfs keep their name and place: their apps find them so
+      canEditMedia(x) ? ['sliders-horizontal', t(kindOf(x).k === 'video' ? 'edit_video' : 'edit_image'), () => editMedia(x)] : null,
       x.kind === 'folder' && can(x, 'write') ? ['palette', t('color'), () => colorDialog(x)] : null,
       owner ? [x.starred ? 'star-off' : 'star', t(x.starred ? 'unstar' : 'star'), () => star([x.id], !x.starred)] : null,
       '-',
@@ -1226,6 +1227,43 @@ export async function home(root, a, b, c) {
     const name = await renameDialog(t('rename'), x.name, { file: x.kind === 'file' });
     if (!name || name === x.name) return;
     try { await api('node.rename', { id: x.id, name }); did(t('h_rename', { from: x.name, name }), async () => { await api('node.rename', { id: x.id, name: x.name }); reload(); }, { icon: 'pencil' }); reload(); } catch (e) { fail(e); }
+  }
+  /** Pictures the browser reads and writes back (not HEIC, TIFF, GIF, SVG) and videos, of someone who can change them. */
+  const canEditMedia = (x) => x?.kind === 'file' && !x.office && can(x, 'write') && (kindOf(x).k === 'video' || (/^image\/(jpeg|png|webp|avif|bmp)$/.test(x.mime || '') && x.size < 40e6));
+  /**
+   * A picture or a video changed with the editors of SavOffice (../../assets/savoffice/photoedit.js and videoedit.js, the
+   * same as in SavPhotos): saved over the file, or as a copy next to it. over: the preview it was opened from (closed when
+   * the file itself changes: it would show the old one).
+   */
+  async function editMedia(x, over = null) {
+    const video = kindOf(x).k === 'video';
+    for (const v of document.querySelectorAll('sav-dialog.pv sav-video, sav-dialog.pv video')) v.pause?.();
+    const open = (signal) => fetch(fileUrl(x.id, true), { credentials: 'same-origin', cache: 'no-store', signal: signal || undefined });
+    const save = async (r) => {
+      const sent = { signal: r.signal, onProgress: (n) => r.onProgress?.(n, r.blob.size) };
+      const file = (name) => new File([r.blob], name, { type: r.blob.type, lastModified: Date.now() });
+      let u;
+      if (r.replace) u = await upload(file(x.name), null, { ...sent, replace: x.id });
+      else {
+        // next to the original; where the page does not know its folder (Recent, a search): a copy of it made by the
+        // server, right there, which the edited file then becomes
+        const to = fromOf([x.id])[0];
+        if (to !== undefined) u = await upload(file(r.name), to, { ...sent, conflict: 'rename' });
+        else {
+          const c = await api('node.copy', { id: x.id });
+          try { u = await upload(file(c.item.name), null, { ...sent, replace: c.item.id }); } catch (e) { api('node.trash', { ids: [c.item.id] }).catch(() => {}); throw e; }
+        }
+      }
+      if (u?.used !== undefined) setSpace(u.used, u.quota, u.parts, u.sub);
+      const id = u?.item?.id || x.id;
+      if (video && r.cover) await sendCover(id, r.cover).catch(() => {}); // the frame its card shows
+      if (r.replace) over?.hide();
+      reload();
+    };
+    try {
+      if (video) (await import('../../assets/savoffice/videoedit.js')).editVideo({ name: x.name, mime: x.mime, size: x.size || 0, src: fileUrl(x.id, true), open, save, errText });
+      else (await import('../../assets/savoffice/photoedit.js')).editImage({ name: x.name, mime: x.mime, open, save, errText });
+    } catch (e) { fail(e); }
   }
   async function copy(x) {
     try { const r = await api('node.copy', { id: x.id }); setSpace(r.used, r.quota, r.parts, r.sub); did(t('copied_as', { name: r.item.name }), async () => { await api('node.trash', { ids: [r.item.id] }); reload(); }, { icon: 'copy-plus' }); reload(); } catch (e) { fail(e); }
@@ -1521,6 +1559,7 @@ export async function home(root, a, b, c) {
       put(info, h('small.muted', `${bytes(f.size)} · ${t('modified')} ${when(f.updated)}`), h('span.grow'),
         app && where !== 'trash' ? primary(t('open_in', { app: NAMES[app] }), { size: 'sm', icon: 'external-link', onclick: () => openApp(f) }) : null,
         !app && where !== 'trash' && ext(f.name) === 'pdf' ? primary(t('pdf_open'), { size: 'sm', icon: 'external-link', onclick: () => openPdf(f) }) : null,
+        where !== 'trash' && canEditMedia(f) ? btn(h('span.lbl', t('edit_media')), { size: 'sm', icon: 'sliders-horizontal', label: t(k.k === 'video' ? 'edit_video' : 'edit_image'), onclick: () => editMedia(f, d) }) : null,
         btn(t('download'), { size: 'sm', icon: 'download', onclick: () => download(f) }),
         can(f, 'delete') && where !== 'trash' ? btn(t('to_trash'), { size: 'sm', icon: 'trash', variant: 'danger', appearance: 'outline', onclick: () => { d.hide(); trash([f.id]); } }) : null, moreB);
       if (k.k === 'image') {

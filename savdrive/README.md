@@ -169,6 +169,14 @@ SavOffice opened in their app. <https://www.illerom.eu/savdrive/>
   `photos.*` in `lib/photos.php`, its tables `photo_users`, `photo_meta`, `albums`, `album_items` (made there). It signs in
   here: `sessionStorage` `savdrive-next = ../savphotos/…` sends the person back after the sign-in (`assets/app.js`,
   `assets/account.js`). See `../savphotos/README.md`.
+- **Editing pictures and videos**: `editMedia` in `assets/drive.js` (the preview and the menu of a file) opens the editors of SavOffice, the same in SavPhotos and SavDrive
+  (`../assets/savoffice/photoedit.js` and `videoedit.js`, on `editkit.js` and `editicons.js`). A picture: light and
+  colours, filters, crop, rotate, straighten, drawing and words, all on a canvas. A video: the beginning and the end cut
+  off, the volume, the light, by FFmpeg in the browser (`../assets/savoffice/ffmpeg.js`, which loads the engine that
+  **SavConverter** keeps in `../savconverter/vendor/ffmpeg/`, 32 MB, GPL-2.0-or-later, downloaded the first time and kept
+  in Cache Storage). Trimming copies the streams (fast, nothing lost); the volume writes only the sound again; the light
+  writes the whole video again (H.264, slow). Nothing is sent to a server to be worked on: the app only gives the file
+  and takes the result (a copy next to the file, or over it; a video with its cover).
 
 ## Versions
 

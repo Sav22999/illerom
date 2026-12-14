@@ -130,6 +130,14 @@ SavPhotos has no accounts, files, space or database of its own: they are the one
   default), and the default (`#/admin/settings`, meta `photos_default`, **off** at the start). The account must also be
   activated in SavDrive. An account that gets SavPhotos is told by email (when the email of SavDrive is set up).
 - **Space**: photos are files of SavDrive and count in the one space of SavOffice.
+- **Editing pictures and videos**: `assets/edit.js` opens the editors of SavOffice, the same in SavPhotos and SavDrive
+  (`../assets/savoffice/photoedit.js` and `videoedit.js`, on `editkit.js` and `editicons.js`). A picture: light and
+  colours, filters, crop, rotate, straighten, drawing and words, all on a canvas. A video: the beginning and the end cut
+  off, the volume, the light, by FFmpeg in the browser (`../assets/savoffice/ffmpeg.js`, which loads the engine that
+  **SavConverter** keeps in `../savconverter/vendor/ffmpeg/`, 32 MB, GPL-2.0-or-later, downloaded the first time and kept
+  in Cache Storage). Trimming copies the streams (fast, nothing lost); the volume writes only the sound again; the light
+  writes the whole video again (H.264, slow). Nothing is sent to a server to be worked on: the app only gives the file
+  and takes the result (a copy next to the original, or over it, with its date, size and small picture).
 
 ## Limiting it again
 

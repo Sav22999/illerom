@@ -476,23 +476,6 @@ button.cglobe:focus-visible { outline: 2px solid var(--sav-color-primary); outli
 .vring.on { opacity: 1; }
 @media (max-width: 600px) { .vtag { font-size: .72rem; padding: .18rem .5rem; } }
 
-/* The photo editor (edit.js): the picture, the tabs, the tools */
-.eddlg { --width: min(60rem, calc(100vw - 2rem)); }
-.edstage { position: relative; display: grid; place-items: center; min-height: 14rem; height: clamp(14rem, calc(100dvh - 24rem), 34rem); background: var(--sav-color-surface-2); border-radius: 14px; overflow: hidden; padding: .8rem; }
-.edpic { position: relative; max-width: 100%; max-height: 100%; display: inline-block; line-height: 0; touch-action: none; }
-.edcanvas { max-width: 100%; max-height: calc(clamp(14rem, calc(100dvh - 24rem), 34rem) - 1.6rem); display: block; }
-.edcrop { position: absolute; box-shadow: 0 0 0 9999px rgb(0 0 0 / .5); outline: 2px solid #fff; cursor: move; touch-action: none; background-image: linear-gradient(rgb(255 255 255 / .35) 1px, transparent 1px), linear-gradient(90deg, rgb(255 255 255 / .35) 1px, transparent 1px); background-size: 33.333% 33.333%; background-position: -1px -1px; }
-.edh { position: absolute; width: 1.4rem; height: 1.4rem; border: 3px solid #fff; touch-action: none; }
-.edh.nw { left: -4px; top: -4px; border-right: 0; border-bottom: 0; cursor: nwse-resize; } .edh.ne { right: -4px; top: -4px; border-left: 0; border-bottom: 0; cursor: nesw-resize; }
-.edh.sw { left: -4px; bottom: -4px; border-right: 0; border-top: 0; cursor: nesw-resize; } .edh.se { right: -4px; bottom: -4px; border-left: 0; border-top: 0; cursor: nwse-resize; }
-.edtabs { display: flex; align-items: center; gap: .3rem; margin: .7rem 0 .4rem; flex-wrap: wrap; }
-.edsliders { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .4rem 1.4rem; }
-.edrow { display: grid; grid-template-columns: 1.2rem minmax(0, 1fr); align-items: center; gap: .6rem; color: var(--sav-color-text-muted); }
-.edcroptools { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .6rem; }
-.edratios { gap: .35rem; }
-.edspin { position: absolute; }
-@media (max-width: 600px) { .edsliders { grid-template-columns: minmax(0, 1fr); } .edstage { height: clamp(11rem, 34dvh, 22rem); } .edcanvas { max-height: calc(clamp(11rem, 34dvh, 22rem) - 1.6rem); } }
-
 /* A memory: "Don't show again" on its card (on hover with a mouse, always on touch screens); the list in the settings */
 .mcard .mmore { position: absolute; top: .45rem; right: .45rem; opacity: 0; transition: opacity .15s; }
 .mcard .mmore::part(base), .mcard .mmore sav-button::part(base) { background: rgba(0,0,0,.45); color: #fff; border-radius: 50%; }

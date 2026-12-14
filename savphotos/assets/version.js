@@ -1,6 +1,14 @@
 /** The version of SavPhotos (in the footer) and what changed in each one (the page #/changelog). Newest first. */
-export const VERSION = '1.2.20';
+export const VERSION = '1.2.21';
 export const CHANGES = [
+  {
+    v: '1.2.21', date: '2026-12-14', items: [
+      ['Editing a photo: more to adjust (highlights, shadows, tint, sharpness, vignette), ready-made filters (vivid, warm, cool, faded, black and white, noir, sepia), straighten by a few degrees and flip upside down', 'Modifica di una foto: più regolazioni (luci, ombre, tinta, nitidezza, vignettatura), filtri pronti (vivido, caldo, freddo, sbiadito, bianco e nero, noir, seppia), raddrizzamento di qualche grado e capovolgimento'],
+      ['Draw on a photo with a pen or a highlighter and write on it, in the colour and size you choose', 'Disegna su una foto con la penna o l’evidenziatore e scrivici sopra, nel colore e nella dimensione che scegli'],
+      ['Videos can be edited too: cut off the beginning and the end, raise or lower the volume or remove the sound, adjust brightness, contrast and saturation. Everything happens in the browser: trimming and the volume are quick, changing the light writes the whole video again and takes longer', 'Si possono modificare anche i video: taglia l’inizio e la fine, alza o abbassa il volume o togli l’audio, regola luminosità, contrasto e saturazione. Tutto avviene nel browser: accorciare e cambiare il volume è veloce, cambiare la luce riscrive tutto il video e richiede più tempo'],
+      ['The same editor is now in SavDrive, for the pictures and videos kept there', 'Lo stesso editor ora è anche in SavDrive, per le immagini e i video che tieni lì'],
+    ],
+  },
   {
     v: '1.2.20', date: '2026-12-13', items: [
       ['Open the photo in a new tab (right click on a photo, in the viewer and in Duplicates) opens SavPhotos in a new tab with that photo in the viewer, as a click on it does, instead of the file alone (which some browsers and the installed app downloaded)', 'Apri la foto in una nuova scheda (tasto destro su una foto, nel visore e in Duplicati) apre SavPhotos in una nuova scheda con quella foto nel visore, come un clic su di essa, invece del file da solo (che alcuni browser e l’app installata scaricavano)'],

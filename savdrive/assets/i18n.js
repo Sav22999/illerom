@@ -361,6 +361,7 @@ const T = {
   preview: ['Preview', 'Anteprima'],
   download: ['Download', 'Scarica'],
   rename: ['Rename', 'Rinomina'],
+  edit_media: ['Edit', 'Modifica'], edit_image: ['Edit the picture', 'Modifica l’immagine'], edit_video: ['Edit the video', 'Modifica il video'],
   extension: ['Extension', 'Estensione'],
   ext_changed: ['The extension goes from «.{from}» to «.{ext}»: the file may no longer open with the apps that read it.', 'L’estensione passa da «.{from}» a «.{ext}»: il file potrebbe non aprirsi più con le app che lo leggono.'],
   ext_gone: ['Without the extension «.{ext}» the file may no longer open with the apps that read it.', 'Senza l’estensione «.{ext}» il file potrebbe non aprirsi più con le app che lo leggono.'],

@@ -330,6 +330,7 @@ export function openViewer({ items, index, more, actions = {}, pub = null, perso
   /** the editor over the viewer; saved over the original: the page is read again (new content, new small picture) */
   async function openEditor(x) {
     const { editPhoto } = await import('./edit.js');
+    for (const v of stage.querySelectorAll('sav-video, video')) v.pause?.(); // a video goes on in its editor, not behind it
     editPhoto(x, { saved: ({ replaced }) => { if (replaced) { d.hide(); setTimeout(() => dispatchEvent(new CustomEvent('savphotos-changed', { detail: {} })), 300); } } });
   }
 

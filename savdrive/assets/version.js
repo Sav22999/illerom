@@ -1,7 +1,13 @@
 /** The version of SavDrive (in the footer) and what changed in each one (the page #/changelog). Newest first. */
-export const VERSION = '1.2.16';
+export const VERSION = '1.2.17';
 
 export const CHANGES = [
+  {
+    v: '1.2.17', date: '2026-12-14', items: [
+      ['Edit a picture from its preview or its menu, with the editor of SavPhotos: light and colours, filters, crop, rotate, straighten, drawing and words. Saved as a copy next to the file, or over it', 'Modifica un’immagine dalla sua anteprima o dal suo menu, con l’editor di SavPhotos: luce e colori, filtri, ritaglio, rotazione, raddrizzamento, disegno e testo. Salvata come copia accanto al file, oppure al suo posto'],
+      ['Edit a video too: cut off the beginning and the end, change the volume or remove the sound, adjust the light. Everything happens in the browser: trimming is quick, changing the light takes longer', 'Modifica anche un video: taglia l’inizio e la fine, cambia il volume o togli l’audio, regola la luce. Tutto avviene nel browser: accorciare è veloce, cambiare la luce richiede più tempo'],
+    ],
+  },
   {
     v: '1.2.16', date: '2026-12-14', items: [
       ['Sharing window: the same in every app of SavOffice — «People», «Email address», the permission and «Share» with its icon, then the people with the owner first, and «Done»', 'Finestra di condivisione: uguale in tutte le app di SavOffice — «Persone», «Indirizzo email», il permesso e «Condividi» con la sua icona, poi le persone con il proprietario per primo, e «Fatto»'],
