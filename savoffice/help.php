@@ -13,13 +13,15 @@ if (realpath($_SERVER['SCRIPT_FILENAME'] ?? '') === __FILE__) { http_response_co
 $keep = $q !== '' ? '?lang=' . $lang : '';
 $hk = fn(string $a = '', string $s = ''): string => help_url($a, $s) . $keep;
 $colour = fn(string $a): string => $a === HELP_SUITE ? '#6066ef' : ($apps[$a][0] ?? '#6066ef');
-$appIcon = fn(string $a, int $s = 40): string => '<img src="/' . ($a === HELP_SUITE ? 'savoffice' : $a) . '/icons/favicon.svg" alt="" width="' . $s . '" height="' . $s . '">';
+$appIcon = fn(string $a, int $s = 40): string => '<img src="/' . ($a === HELP_SUITE || $a === HELP_ADMIN ? 'savoffice' : $a) . '/icons/favicon.svg" alt="" width="' . $s . '" height="' . $s . '">';
 // the name as the logos page writes it next to an icon: "Sav" regular, the rest in bold, joined (one element, so that a
 // component that spaces its children, like sav-breadcrumb-item, does not split it)
-$appName = fn(string $a): string => '<span class="an"><span class="sav">Sav</span><b>' . $h(substr(help_app_name($a, $projects), 3)) . '</b></span>';
+$appName = fn(string $a): string => $a === HELP_ADMIN ? '<span class="an"><b>' . $h(help_app_name($a, null, $lang)) . '</b></span>'
+    : '<span class="an"><span class="sav">Sav</span><b>' . $h(substr(help_app_name($a, $projects), 3)) . '</b></span>';
 $catName = fn(string $c): string => $h(HELP_CATEGORIES[$c][$it ? 1 : 0] ?? $c);
 $count = fn(string $a): int => count(help_all()[$a] ?? []);
-$tagline = fn(string $a): string => $a === HELP_SUITE ? $L('Account, installazione, impostazioni e tutto ciò che le app hanno in comune', 'Account, installing, settings and everything the apps share') : $h($projects[$a][$lang][0] ?? '');
+$tagline = fn(string $a): string => $a === HELP_SUITE ? $L('Account, installazione, impostazioni e tutto ciò che le app hanno in comune', 'Account, installing, settings and everything the apps share')
+    : ($a === HELP_ADMIN ? $L('Il portale di amministrazione: utenti, backup e guida. Lo vedono solo gli amministratori.', 'The admin portal: users, backups and the guide. Only the administrators see it.') : $h($projects[$a][$lang][0] ?? ''));
 /** The search box: the whole guide, or one app. */
 $searchBox = function (string $scope = '') use ($L, $h, $hQ, $lang, $q, $it, $projects): string {
     $ph = $scope === '' ? $L('Cerca nella guida: «condividere», «tema scuro», «esportare in PDF»…', 'Search the guide: “share”, “dark theme”, “export to PDF”…')
@@ -144,6 +146,9 @@ $home = [$L('Guida', 'Help'), $hk()];
                     <h2 id="hnear-h"><?= $catName($a['category']) ?></h2>
                     <ul><?php foreach ($siblings as $s): ?><li><a href="<?= $h($hk($s['app'], $s['slug'])) ?>"<?= $s['slug'] === $a['slug'] ? ' aria-current="page"' : '' ?>><?= $h($s['title']) ?></a></li><?php endforeach; ?></ul>
                 </nav>
+                <?php endif; ?>
+                <?php if ($a['app'] === HELP_ADMIN): ?>
+                <sav-button class="hopen" href="/savoffice/admin/<?= $it ? '?lang=it' : '' ?>" variant="neutral" appearance="outline" size="sm"><sav-icon slot="prefix" name="external-link"></sav-icon><?= $L('Apri l’amministrazione', 'Open the admin portal') ?></sav-button>
                 <?php endif; ?>
                 <?php if ($a['app'] !== HELP_SUITE && isset($projects[$a['app']])): ?>
                 <sav-button class="hopen" href="<?= $h($projects[$a['app']]['url']) ?>" target="_blank" variant="neutral" appearance="outline" size="sm"><sav-icon slot="prefix" name="external-link"></sav-icon><?= $L('Apri', 'Open') ?> <?= $h($projects[$a['app']]['name']) ?></sav-button>

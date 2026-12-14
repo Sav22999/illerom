@@ -11,7 +11,7 @@ putenv('SAVOFFICE_CREDENTIALS=/nonexistent'); // only the files: never the datab
 require dirname(__DIR__) . '/lib.php';
 
 $only = $argv[1] ?? '';
-$apps = help_apps();
+$apps = help_apps(true); // the section of the administrators too
 $files = help_file_articles();
 $problems = 0;
 $say = function (string $where, string $what) use (&$problems) { $problems++; echo "  $where: $what\n"; };

@@ -133,9 +133,9 @@ switch ($r) {
         $keep = isset($_SERVER['HTTP_REFERER']) && str_contains((string)$_SERVER['HTTP_REFERER'], 'lang=') ? '?lang=' . $lang : '';
         header('Cache-Control: public, max-age=60');
         out(['ok' => true, 'total' => count($found), 'results' => array_map(fn($x) => [
-            'app' => $x[0]['app'], 'appName' => help_app_name($x[0]['app']), 'slug' => $x[0]['slug'], 'title' => $x[0]['title'],
+            'app' => $x[0]['app'], 'appName' => help_app_name($x[0]['app'], null, $lang), 'slug' => $x[0]['slug'], 'title' => $x[0]['title'],
             'category' => HELP_CATEGORIES[$x[0]['category']][$lang === 'it' ? 1 : 0], 'snippet' => $x[2],
-            'url' => help_url($x[0]['app'], $x[0]['slug']) . $keep, 'icon' => '/' . ($x[0]['app'] === HELP_SUITE ? 'savoffice' : $x[0]['app']) . '/icons/favicon.svg',
+            'url' => help_url($x[0]['app'], $x[0]['slug']) . $keep, 'icon' => '/' . ($x[0]['app'] === HELP_SUITE || $x[0]['app'] === HELP_ADMIN ? 'savoffice' : $x[0]['app']) . '/icons/favicon.svg',
         ], array_slice($found, 0, 8))]);
 
     case 'rate':

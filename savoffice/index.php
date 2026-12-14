@@ -57,12 +57,14 @@ if ($help) {
     $hArt = $hApp !== '' && preg_match('/^[a-z0-9][a-z0-9-]{0,79}$/', (string)($_GET['art'] ?? '')) ? (string)$_GET['art'] : '';
     $hQ = trim(mb_substr((string)($_GET['q'] ?? ''), 0, 120));
     if ($hArt !== '') $hArticle = help_get($hApp, $hArt, $lang);
+    // the section of the administrators (help_apps() has it only for them): never kept by a cache, never in a search engine
+    if ($hApp === HELP_ADMIN) { header('Cache-Control: private, no-store'); header('X-Robots-Tag: noindex, nofollow'); }
     if (($hArt !== '' && !$hArticle) || (($_GET['happ'] ?? '') !== '' && $hApp === '')) {
         http_response_code(404);
         $hArt = '';
     }
 }
-$helpTitle = !$help ? '' : ($hQ !== '' ? ($it ? 'Cerca: ' : 'Search: ') . $hQ : ($hArticle ? $hArticle['title'] . ($hApp === HELP_SUITE ? '' : ' · ' . help_app_name($hApp, $projects)) : ($hApp !== '' ? ($it ? 'Guida di ' : 'Guide to ') . help_app_name($hApp, $projects) : ($it ? 'Guida' : 'Help'))));
+$helpTitle = !$help ? '' : ($hQ !== '' ? ($it ? 'Cerca: ' : 'Search: ') . $hQ : ($hArticle ? $hArticle['title'] . ($hApp === HELP_SUITE ? '' : ' · ' . help_app_name($hApp, $projects, $lang)) : ($hApp !== '' ? ($it ? 'Guida di ' : 'Guide to ') . help_app_name($hApp, $projects, $lang) : ($it ? 'Guida' : 'Help'))));
 $helpDesc = !$help ? '' : ($hArticle && $hArticle['summary'] !== '' ? $hArticle['summary'] : ($hApp !== '' ? ($it ? 'Come si usa ' . help_app_name($hApp, $projects) . ', passo per passo: interfaccia, funzioni, personalizzazione e domande.' : 'How to use ' . help_app_name($hApp, $projects) . ', step by step: interface, features, customisation and questions.') : ($it ? 'La guida di SavOffice: ogni app passo per passo, con una ricerca su tutti gli articoli.' : 'The guide to SavOffice: every app step by step, with a search across every article.')));
 $sub = $app !== '' || $status || $logos || $help; // a page inside the suite: the links of the header lead back to the page of the suite
 $pageUrl = 'https://www.illerom.eu/savoffice/' . ($app ? "$app/" : ($status ? 'status/' : ($logos ? 'logos/' : ($help ? 'help/' . ($hApp ? "$hApp/" . ($hArticle ? "$hArt/" : '') : '') : ''))));

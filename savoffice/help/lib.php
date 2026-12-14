@@ -17,6 +17,8 @@ if (defined('HELP_DIR')) return;
 const HELP_DIR = __DIR__;
 const HELP_LANGS = ['it', 'en'];
 const HELP_SUITE = 'savoffice';
+/** The section of the administrators (articles/admin/): the admin portal. Only the administrators of the guide see it. */
+const HELP_ADMIN = 'admin';
 /** The categories, in the order of the page of an app: [English, Italian, icon]. */
 const HELP_CATEGORIES = [
     'start' => ['Getting started', 'Primi passi', 'rocket'],
@@ -34,22 +36,33 @@ const HELP_CATEGORIES = [
 
 // ---------------------------------------------------------------- the apps
 
-/** The sections of the guide: the suite first, then the apps of the suite. [slug => name] (the colours are in ../data.php) */
-function help_apps(): array
+/**
+ * The sections of the guide: the suite first, then the apps of the suite, and last the one of the administrators when
+ * who asks is one of them ($all: always, for the tools). [slug => name] (the colours are in ../data.php)
+ */
+function help_apps(bool $all = false): array
 {
     static $list = null;
-    if ($list !== null) return $list;
-    require_once dirname(HELP_DIR, 2) . '/identity/suite.php';
-    $names = ['savpdfs' => 'SavPDFs'];
-    $list = [HELP_SUITE => 'SavOffice'];
-    foreach (SUITE_APPS as $a) $list[$a] = $names[$a] ?? 'Sav' . ucfirst(substr($a, 3));
-    return $list;
+    if ($list === null) {
+        require_once dirname(HELP_DIR, 2) . '/identity/suite.php';
+        $names = ['savpdfs' => 'SavPDFs'];
+        $list = [HELP_SUITE => 'SavOffice'];
+        foreach (SUITE_APPS as $a) $list[$a] = $names[$a] ?? 'Sav' . ucfirst(substr($a, 3));
+    }
+    return $all || help_admin_ok() ? $list + [HELP_ADMIN => 'Admin'] : $list;
+}
+
+/** Whether who asks is an administrator of the guide (signed in to SavOffice): the section of the administrators is theirs. */
+function help_admin_ok(): bool
+{
+    return !empty(help_user()['admin']);
 }
 
 /** The name of an app as the apps write it (SavDocuments, SavPDFs…): from the projects when they are loaded. */
-function help_app_name(string $app, ?array $projects = null): string
+function help_app_name(string $app, ?array $projects = null, string $lang = 'en'): string
 {
     if ($app === HELP_SUITE) return 'SavOffice';
+    if ($app === HELP_ADMIN) return $lang === 'it' ? 'Amministrazione' : 'Admin';
     if ($projects && isset($projects[$app]['name'])) return (string)$projects[$app]['name'];
     return help_apps()[$app] ?? $app;
 }
@@ -121,6 +134,7 @@ function help_all(bool $admin = false): array
             }
             if (!$all[$app]) unset($all[$app]);
         }
+        if (!help_admin_ok()) unset($all[HELP_ADMIN]); // the section of the administrators: theirs only
     }
     return $cache[$admin] = $all;
 }

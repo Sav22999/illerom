@@ -196,9 +196,10 @@ const num = (n, d = 0) => new Intl.NumberFormat(IT ? 'it' : 'en', { minimumFract
 /** A UTC time of the database ("2026-12-12 10:00:00") in the time of Rome. */
 const date = (s) => (s ? new Intl.DateTimeFormat(IT ? 'it' : 'en', { timeZone: 'Europe/Rome', day: 'numeric', month: 'long', year: 'numeric', hour: '2-digit', minute: '2-digit' }).format(new Date(String(s).replace(' ', 'T') + 'Z')) : '');
 const icon = (name) => h('sav-icon', { name });
-const appIcon = (a, size = 24) => h('img', { src: `/${a}/icons/favicon.svg`, alt: '', width: size, height: size });
+// the section of the administrators (admin) has the icon of SavOffice and its own name
+const appIcon = (a, size = 24) => h('img', { src: `/${a === 'admin' ? 'savoffice' : a}/icons/favicon.svg`, alt: '', width: size, height: size });
 /** The name of an app as the logos page wants it next to its icon: "Sav" regular, the rest in bold. */
-const appName = (a) => { const n = state.apps.find((x) => x.slug === a)?.name || a; return h('span.an', h('span.sav', 'Sav'), h('b', n.replace(/^Sav/, ''))); };
+const appName = (a) => { if (a === 'admin') return h('span.an', h('b', IT ? 'Amministrazione' : 'Admin')); const n = state.apps.find((x) => x.slug === a)?.name || a; return h('span.an', h('span.sav', 'Sav'), h('b', n.replace(/^Sav/, ''))); };
 const plainName = (a) => state.apps.find((x) => x.slug === a)?.name || a;
 const catName = (c) => { const x = state.cats.find((y) => y.key === c); return x ? x[IT ? 'it' : 'en'] : c; };
 const guideUrl = (a, s, lang) => `/savoffice/help/${a}/${s}/?lang=${lang}`;
