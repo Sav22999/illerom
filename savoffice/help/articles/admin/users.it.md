@@ -1,7 +1,7 @@
 ---
 title: Gestire gli utenti
 summary: La sezione Utenti dell’amministrazione: cercare un account, vederne spazio e attività, cambiarne lo spazio e il Vault, confermarlo, bloccarlo o eliminarlo.
-category: account
+category: features
 order: 10
 keywords: utenti, account, amministratore, admin, spazio, quota, vault, bloccare, sbloccare, eliminare, confermare email, disconnettere, sessioni, impostazioni savdrive
 ---

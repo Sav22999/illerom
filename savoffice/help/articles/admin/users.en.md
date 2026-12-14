@@ -1,7 +1,7 @@
 ---
 title: Manage the users
 summary: The Users section of the admin portal: find an account, see its space and activity, change its space and Vault, confirm it, block it or delete it.
-category: account
+category: features
 order: 10
 keywords: users, accounts, administrator, admin, space, quota, vault, block, unblock, delete, confirm email, sign out, sessions, savdrive settings
 ---
