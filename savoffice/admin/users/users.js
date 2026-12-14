@@ -88,8 +88,40 @@ const S = {
   q_default: ['The default one ({s})', 'Quello predefinito ({s})'],
   q_own: ['Its own', 'Uno suo'],
   q_unlimited: ['Unlimited', 'Illimitato'],
-  q_gb: ['Space (GB)', 'Spazio (GB)'],
+  q_size: ['Space', 'Spazio'],
   q_saved: ['The space is saved.', 'Lo spazio è salvato.'],
+  q_add: ['Add', 'Aggiungi'],
+  q_add_h: ['Each button adds to the space in the field: then save.', 'Ogni pulsante aggiunge allo spazio nel campo: poi salva.'],
+  unit: ['Unit', 'Unità'],
+  v_t: ['Vault', 'Vault'],
+  v_line: ['{a} of {b}', '{a} di {b}'],
+  v_line_whole: ['{a} · as much as the whole space', '{a} · quanto tutto lo spazio'],
+  v_label: ['Most the Vault can keep', 'Massimo nel Vault'],
+  v_share: ['The share of everybody: {p}% of its space ({s})', 'La parte di tutti: il {p}% del suo spazio ({s})'],
+  v_share_unl: ['The share of everybody: {p}% of its space (unlimited)', 'La parte di tutti: il {p}% del suo spazio (illimitato)'],
+  v_own: ['A limit of its own', 'Un limite suo'],
+  v_whole: ['As much as the whole space', 'Quanto tutto lo spazio'],
+  v_size: ['Limit', 'Limite'],
+  v_saved: ['The limit of the Vault is saved.', 'Il limite del Vault è salvato.'],
+  v_p: ['The Vault is encrypted in the browser: what it keeps counts in the space too, and it never goes beyond the space.', 'Il Vault è cifrato nel browser: ciò che contiene conta anche nello spazio, e non va mai oltre lo spazio.'],
+  // the settings of SavDrive for everybody
+  set_t: ['Settings of SavDrive', 'Impostazioni di SavDrive'],
+  set_p: ['For every account without a choice of its own.', 'Per ogni account senza una scelta sua.'],
+  set_space: ['Default space', 'Spazio predefinito'],
+  set_space_h: ['The space of the whole suite of every account without one of its own.', 'Lo spazio di tutta la suite di ogni account senza uno spazio suo.'],
+  set_vault: ['Share of the space for the Vault (%)', 'Parte dello spazio per il Vault (%)'],
+  set_vault_h: ['The Vault of each account without a limit of its own keeps at most this share of its space (100% = all of it).', 'Il Vault di ogni account senza un limite suo contiene al massimo questa parte del suo spazio (100% = tutto).'],
+  set_up: ['Files uploaded at the same time', 'File caricati contemporaneamente'],
+  set_up_h: ['From 1 to 10, in SavDrive and in the backup of SavPhotos. More can be faster, but they ask more of the server.', 'Da 1 a 10, in SavDrive e nel backup di SavPhotos. Di più può essere più veloce, ma chiede di più al server.'],
+  set_active: ['New accounts can use SavDrive and SavPhotos at once', 'I nuovi account possono usare subito SavDrive e SavPhotos'],
+  set_active_h: ['Off: they wait until an administrator activates them here.', 'Spento: aspettano che un amministratore li attivi da qui.'],
+  set_saved: ['The settings are saved.', 'Le impostazioni sono salvate.'],
+  set_bad_pc: ['Write a share from 1 to 100.', 'Scrivi una parte da 1 a 100.'],
+  set_bad_up: ['Write a number from 1 to 10.', 'Scrivi un numero da 1 a 10.'],
+  set_given: ['Space given in all: {g}', 'Spazio assegnato in tutto: {g}'],
+  set_unl: ['{n} with unlimited space', '{n} con spazio illimitato'],
+  set_stored: ['Kept now: {s}', 'Occupato ora: {s}'],
+  set_free: ['{f} free on the disk', '{f} liberi sul disco'],
   q_bad: ['Write a space between 1 MB and 10 TB.', 'Scrivi uno spazio tra 1 MB e 10 TB.'],
   drive_t: ['SavDrive and SavPhotos', 'SavDrive e SavPhotos'],
   drive_on: ['It can use SavDrive and SavPhotos', 'Può usare SavDrive e SavPhotos'],
@@ -144,6 +176,14 @@ const S = {
   h_user_verify: ['{t}: address marked as confirmed', '{t}: indirizzo segnato come confermato'],
   h_user_resend: ['{t}: confirmation email sent again', '{t}: email di conferma inviata di nuovo'],
   h_user_quota: ['{t}: space set to {n}', '{t}: spazio impostato a {n}'],
+  h_user_vault: ['{t}: Vault limit set to {n}', '{t}: limite del Vault impostato a {n}'],
+  h_drive_settings: ['Settings of SavDrive changed: {n}', 'Impostazioni di SavDrive cambiate: {n}'],
+  hs_space: ['default space {v}', 'spazio predefinito {v}'],
+  hs_vault: ['Vault {v}%', 'Vault {v}%'],
+  hs_uploads: ['{v} uploads at once', '{v} caricamenti insieme'],
+  hs_active_1: ['new accounts active at once', 'nuovi account attivi subito'],
+  hs_active_0: ['new accounts wait for an administrator', 'nuovi account in attesa di un amministratore'],
+  v_share_w: ['the share of everybody', 'la parte di tutti'],
   h_user_activate: ['{t}: SavDrive activated', '{t}: SavDrive attivato'],
   h_user_deactivate: ['{t}: SavDrive deactivated', '{t}: SavDrive disattivato'],
   h_user_delete: ['{t} deleted', '{t} eliminato'],
@@ -154,6 +194,8 @@ const S = {
   e_not_found: ['This account no longer exists.', 'Questo account non esiste più.'],
   e_confirm: ['The address typed is not the one of the account.', 'L’indirizzo scritto non è quello dell’account.'],
   e_bad_quota: ['Write a space between 1 MB and 10 TB.', 'Scrivi uno spazio tra 1 MB e 10 TB.'],
+  e_bad_percent: ['Write a share from 1 to 100.', 'Scrivi una parte da 1 a 100.'],
+  e_bad_parallel: ['Write a number from 1 to 10.', 'Scrivi un numero da 1 a 10.'],
   e_csrf: ['The session changed: reload the page.', 'La sessione è cambiata: ricarica la pagina.'],
   e_no_mail: ['Email is not set up on this server: confirm the address by hand.', 'L’email non è configurata su questo server: conferma l’indirizzo a mano.'],
   e_too_soon: ['An email was sent less than 2 minutes ago: wait a little before sending another.', 'Un’email è partita meno di 2 minuti fa: aspetta un poco prima di inviarne un’altra.'],
@@ -330,7 +372,7 @@ function draw() {
   fill(app, stats, draw.filters,
     h('section.set.users', h('header', h('h3', t('st_total')), countEl), listBox),
     data.more ? h('sav-alert', { variant: 'neutral', open: true }, t('capped')) : null,
-    historyCard(data.audit));
+    h('div.cols', settingsCard(), historyCard(data.audit)));
   drawList();
 }
 
@@ -483,6 +525,13 @@ function fillDetail(u) {
     quotaForm(u),
     h('p.muted', t('space_p')));
 
+  // the Vault: what it keeps and the most it can keep
+  const vault = h('section.usec',
+    h('h3', t('v_t')),
+    vaultLine(u),
+    vaultForm(u),
+    h('p.muted', t('v_p')));
+
   // SavDrive and SavPhotos open for the account, or not
   let drive = null;
   if (u.master) drive = h('section.usec', h('h3', t('drive_t')), h('p.muted', t('drive_master')));
@@ -517,19 +566,47 @@ function fillDetail(u) {
 
   fill(body,
     h('div.uhead', avatar(u, 56), h('div', h('div.uname', h('b', u.name || u.email), badges(u)), h('small.muted', u.email))),
-    blockInfo, dl, space, drive, acts, hist);
+    blockInfo, dl, space, vault, drive, acts, hist);
 }
 
-/** The space of the account: the default one, one of its own (in GB), or unlimited. */
+const UNITS = { MB: 1048576, GB: 1073741824, TB: 1099511627776 };
+/** The unit a space reads best in: TB from 1 TB (when round), GB from 1 GB, otherwise MB. */
+const unitOf = (b) => (b >= UNITS.TB && b % (UNITS.TB / 100) === 0 ? 'TB' : b >= UNITS.GB ? 'GB' : 'MB');
+/** A space typed as a number and a unit (MB, GB, TB), side by side. .bytes reads and writes it in bytes. */
+function sizeField(label, value) {
+  const n = h('sav-number-input', { label, min: '0', step: '1' });
+  const u = h('sav-select', { label: t('unit'), value: unitOf(value) }, Object.keys(UNITS).map((k) => h('option', { value: k }, k)));
+  let unit = unitOf(value);
+  u.addEventListener('change', () => { const b = f.bytes; unit = u.value; n.value = String(Math.round((b / UNITS[unit]) * 100) / 100); }); // the same space in the new unit
+  const f = h('div.sizef', n, u);
+  Object.defineProperty(f, 'bytes', {
+    get: () => { const v = parseFloat(String(n.value).replace(',', '.')); return Number.isFinite(v) ? Math.round(v * UNITS[unit]) : NaN; },
+    set: (b) => { unit = unitOf(b); u.value = unit; n.value = String(Math.round((b / UNITS[unit]) * 100) / 100); },
+  });
+  f.bytes = value;
+  return f;
+}
+
+/** Buttons that add to the space of a field (+1 GB, +5 GB…); onAdd runs first (to choose "its own"). */
+function increments(field, onAdd, steps = [[1, 'GB'], [5, 'GB'], [10, 'GB'], [50, 'GB'], [100, 'GB']]) {
+  return h('div.uinc', { role: 'group', 'aria-label': t('q_add') }, steps.map(([n, k]) => h('sav-button', { size: 'sm', appearance: 'outline', onclick: () => {
+    onAdd?.();
+    const b = Number.isFinite(field.bytes) ? field.bytes : 0;
+    field.bytes = Math.min(data.maxQuota, b + n * UNITS[k]);
+  } }, `+${n} ${k}`)));
+}
+
+/** The space of the account: the default one, one of its own (with buttons to add to it), or unlimited. */
 function quotaForm(u) {
   const mode = u.unlimited ? 'unlimited' : u.ownQuota ? 'own' : 'default';
   const radios = h('sav-radio-group', { label: t('q_label'), value: mode },
     h('sav-radio', { value: 'default' }, t('q_default', { s: size(data.defaultQuota) })),
     h('sav-radio', { value: 'own' }, t('q_own')),
     h('sav-radio', { value: 'unlimited' }, t('q_unlimited')));
-  const gb = h('sav-number-input', { label: t('q_gb'), min: '0.001', max: '10240', step: '0.5', value: String(u.ownQuota && !u.unlimited ? +(u.quota / 1073741824).toFixed(3) : +(data.defaultQuota / 1073741824).toFixed(3)) });
+  const field = sizeField(t('q_size'), u.unlimited ? data.defaultQuota : u.quota);
+  const own = h('div.uown', field, increments(field, () => { radios.value = 'own'; sync(); }), h('small.muted', t('q_add_h')));
   const go = h('sav-button', { size: 'sm', variant: 'primary' }, t('save'));
-  const sync = () => { gb.hidden = radios.value !== 'own'; };
+  function sync() { own.hidden = radios.value !== 'own'; }
   radios.addEventListener('change', sync);
   sync();
   go.addEventListener('click', async () => {
@@ -537,13 +614,79 @@ function quotaForm(u) {
     const body = { id: u.id };
     if (m === 'unlimited') body.unlimited = true;
     else if (m === 'own') {
-      const bytes = Math.round(parseFloat(String(gb.value).replace(',', '.')) * 1073741824);
-      if (!(bytes >= 1048576 && bytes <= data.maxQuota)) { toast(t('q_bad'), 'warning'); return; }
+      const bytes = field.bytes;
+      if (!(bytes >= UNITS.MB && bytes <= data.maxQuota)) { toast(t('q_bad'), 'warning'); return; }
       body.quota = bytes;
     } else body.quota = null;
     await run('quota', body, () => t('q_saved'), go);
   });
-  return h('div.uquota', radios, gb, h('div', go));
+  return h('div.uquota', radios, own, h('div', go));
+}
+
+/** What the Vault keeps, of the most it can keep. */
+function vaultLine(u) {
+  const pc = u.vaultUnlimited || !u.vaultQuota ? 0 : Math.min(100, Math.round((u.vaultUsed / u.vaultQuota) * 100));
+  return h('div.uspace',
+    h('small', u.vaultUnlimited ? t(u.vaultWhole ? 'v_line_whole' : 'of_unl', { a: size(u.vaultUsed) }) : t('v_line', { a: size(u.vaultUsed), b: size(u.vaultQuota) })),
+    u.vaultUnlimited ? null : h('sav-progress-bar', { value: pc, variant: pc >= 90 ? 'danger' : pc >= 75 ? 'warning' : null, 'aria-label': `${pc}%` }));
+}
+
+/** The limit of the Vault: the share of everybody, one of its own (with buttons to add to it), or the whole space. */
+function vaultForm(u) {
+  const pcv = data.drive?.vaultPercent ?? 25;
+  const share = u.unlimited ? null : Math.floor((u.quota * pcv) / 100);
+  const mode = u.vaultWhole ? 'whole' : u.ownVault ? 'own' : 'share';
+  const radios = h('sav-radio-group', { label: t('v_label'), value: mode },
+    h('sav-radio', { value: 'share' }, share === null ? t('v_share_unl', { p: pcv }) : t('v_share', { p: pcv, s: size(share) })),
+    h('sav-radio', { value: 'own' }, t('v_own')),
+    h('sav-radio', { value: 'whole' }, t('v_whole')));
+  const field = sizeField(t('v_size'), u.ownVault && !u.vaultWhole ? u.vaultQuota : share ?? data.defaultQuota);
+  const own = h('div.uown', field, increments(field, () => { radios.value = 'own'; sync(); }, [[500, 'MB'], [1, 'GB'], [5, 'GB'], [10, 'GB'], [50, 'GB']]), h('small.muted', t('q_add_h')));
+  const go = h('sav-button', { size: 'sm', variant: 'primary' }, t('save'));
+  function sync() { own.hidden = radios.value !== 'own'; }
+  radios.addEventListener('change', sync);
+  sync();
+  go.addEventListener('click', async () => {
+    const m = radios.value;
+    const body = { id: u.id };
+    if (m === 'whole') body.whole = true;
+    else if (m === 'own') {
+      const bytes = field.bytes;
+      if (!(bytes >= UNITS.MB && bytes <= data.maxQuota)) { toast(t('q_bad'), 'warning'); return; }
+      body.quota = bytes;
+    } else body.quota = null;
+    await run('vault', body, () => t('v_saved'), go);
+  });
+  return h('div.uquota', radios, own, h('div', go));
+}
+
+/** The settings of SavDrive for everybody, and how the space of the server is used. */
+function settingsCard() {
+  const d = data.drive;
+  if (!d) return null;
+  const space = sizeField(t('set_space'), d.defaultQuota);
+  const presets = h('div.uinc', [[500, 'MB'], [1, 'GB'], [2, 'GB'], [5, 'GB'], [10, 'GB'], [50, 'GB'], [100, 'GB']].map(([n, k]) => h('sav-button', { size: 'sm', appearance: 'outline', onclick: () => { space.bytes = n * UNITS[k]; } }, `${n} ${k}`)));
+  const vpc = h('sav-number-input', { label: t('set_vault'), min: '1', max: '100', step: '1', value: String(d.vaultPercent) });
+  const vpresets = h('div.uinc', [10, 25, 50, 75, 100].map((n) => h('sav-button', { size: 'sm', appearance: 'outline', onclick: () => { vpc.value = String(n); } }, `${n}%`)));
+  const up = h('sav-number-input', { label: t('set_up'), min: '1', max: '10', step: '1', value: String(d.upParallel) });
+  const act = h('sav-switch', { checked: d.defaultActive || null }, t('set_active'));
+  const go = h('sav-button', { variant: 'primary', size: 'sm' }, t('save'));
+  go.addEventListener('click', async () => {
+    const b = space.bytes, p = Number(String(vpc.value).replace(',', '.')), n = Number(up.value);
+    if (!(b >= UNITS.MB && b <= data.maxQuota)) { toast(t('q_bad'), 'warning'); return; }
+    if (!Number.isInteger(p) || p < 1 || p > 100) { toast(t('set_bad_pc'), 'warning'); return; }
+    if (!Number.isInteger(n) || n < 1 || n > 10) { toast(t('set_bad_up'), 'warning'); return; }
+    await run('settings', { defaultQuota: b, vaultPercent: p, upParallel: n, defaultActive: !!act.checked }, () => t('set_saved'), go);
+  });
+  const facts = [t('set_given', { g: size(d.given) }), d.unlimitedN ? t('set_unl', { n: num(d.unlimitedN) }) : null, t('set_stored', { s: size(d.stored) }), d.free != null ? t('set_free', { f: size(d.free) }) : null].filter(Boolean);
+  return h('sav-card.uset', {},
+    h('h2', t('set_t')), h('p.muted', t('set_p')),
+    h('div.ufield', space, presets, h('small.muted', t('set_space_h'))),
+    h('div.ufield', vpc, vpresets, h('small.muted', t('set_vault_h'))),
+    h('div.ufield', up, h('small.muted', t('set_up_h'))),
+    h('div.ufield', act, h('small.muted', t('set_active_h'))),
+    h('div', go),
+    h('p.muted.ufacts', facts.join(' · ')));
 }
 
 // ---------------------------------------------------------------- block, delete
@@ -587,6 +730,14 @@ function historyLine(a, withTarget) {
   const who = withTarget ? a.target : '';
   let n = a.note || '';
   if (a.action === 'user_quota') n = n === 'default' ? t('q_default_w') : n === 'unlimited' ? t('unlimited') : size(+n);
+  if (a.action === 'user_vault') n = n === 'default' ? t('v_share_w') : n === 'whole' ? t('v_whole').toLowerCase() : size(+n);
+  if (a.action === 'drive_settings') {
+    n = n.split(', ').map((x) => {
+      const [k, v] = x.split(' ');
+      return k === 'space' ? t('hs_space', { v: size(+v) }) : k === 'vault' ? t('hs_vault', { v }) : k === 'uploads' ? t('hs_uploads', { v }) : k === 'active' ? t('hs_active_' + (v === '1' ? 1 : 0)) : x;
+    }).join(', ');
+    return t('h_drive_settings', { n });
+  }
   if (a.action === 'block') n = t('r_' + (n.split(':')[0] || 'other')) + (n.includes(':') ? ':' + n.slice(n.indexOf(':') + 1) : '');
   const text = t('h_' + a.action, { t: who, n }).replace(/^:\s*/, '').replace(/^\s+/, '');
   return withTarget ? text : text.charAt(0).toUpperCase() + text.slice(1); // an address stays as it is written

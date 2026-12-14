@@ -42,8 +42,19 @@ sav-dialog.udlg { --width: min(40rem, 100vw - 2rem); }
 .uparts li { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: .55rem; font-size: .95rem; }
 .uparts img { display: block; }
 .uquota { display: grid; gap: .7rem; padding: .8rem; border-radius: var(--sav-radius); background: var(--sav-color-surface-2); }
-.uquota sav-number-input { max-width: 14rem; }
-.uquota sav-number-input[hidden] { display: none; }
+.uown { display: grid; gap: .55rem; }
+.uown[hidden] { display: none; }
+/* a space: the number and its unit side by side (sizeField in users.js) */
+.sizef { display: grid; grid-template-columns: minmax(0, 12rem) 6.5rem; gap: .5rem; align-items: end; }
+/* the buttons that add to a space, the presets of the settings */
+.uinc { display: flex; flex-wrap: wrap; gap: .4rem; }
+
+/* the settings of SavDrive, next to the history (.cols of admin.css) */
+.uset::part(body) { display: grid; gap: 1rem; }
+.uset h2, .uset > p { margin: 0; }
+.ufield { display: grid; gap: .5rem; }
+.ufield sav-number-input { max-width: 20rem; }
+.ufacts { padding-top: .8rem; border-top: 1px solid var(--sav-color-border); }
 .uacts { display: flex; flex-wrap: wrap; gap: .5rem; }
 .uhist { list-style: none; margin: 0; padding: 0; display: grid; gap: .55rem; font-size: var(--sav-font-size-sm); }
 .uhist li { display: grid; grid-template-columns: 7.5rem minmax(0, 1fr); gap: .6rem; }
@@ -82,5 +93,6 @@ sav-dialog.udlg { --width: min(40rem, 100vw - 2rem); }
   .udl { grid-template-columns: minmax(0, 1fr); gap: .05rem; }
   .udl dd { margin-bottom: .45rem; }
   .uacts sav-button { flex: 1 1 100%; }
+  .sizef { grid-template-columns: minmax(0, 1fr) 6rem; }
   .uhist li { grid-template-columns: minmax(0, 1fr); gap: 0; }
 }

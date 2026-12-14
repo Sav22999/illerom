@@ -14,6 +14,10 @@
  *   POST resend      {id}: a new email with the link to confirm the address (the older link stops working); at most one
  *                    every 2 minutes for the same account
  *   POST quota       {id, quota | unlimited}: the space of the whole suite, in bytes, or null = the default one
+ *   POST vault       {id, quota | whole}: the most the Vault of the account can keep, in bytes (never more than its space),
+ *                    the whole space, or null = the share of the space of everybody (settings)
+ *   POST settings    {defaultQuota, vaultPercent, upParallel, defaultActive}: the settings of SavDrive for everybody, as
+ *                    master.settings of SavDrive (any of them)
  *   POST activate    {id, on}: SavDrive and SavPhotos open (or not) for the account; the activation is told by email
  *   POST delete      {id, email}: the account, everything it has in the apps of the database and its files, for ever
  *                    (never a master, never oneself; email: the address typed again, as a confirmation)
@@ -48,7 +52,7 @@ if (!is_master($me)) send_json(['ok' => false, 'error' => 'forbidden', 'me' => (
 if ($post) require_csrf($me);
 
 /** The actions of the masters on the accounts, as the audit log keeps them (block and unblock: moderation.php). */
-const USER_AUDIT = ['block', 'unblock', 'user_signout', 'user_verify', 'user_resend', 'user_quota', 'user_activate', 'user_deactivate', 'user_delete'];
+const USER_AUDIT = ['block', 'unblock', 'user_signout', 'user_verify', 'user_resend', 'user_quota', 'user_vault', 'drive_settings', 'user_activate', 'user_deactivate', 'user_delete'];
 
 function body_json(): array
 {
@@ -119,6 +123,7 @@ switch ($r) {
                 (SELECT COALESCE(SUM(x.size),0) FROM " . t('nodes') . " x WHERE x.user_id = u.id AND x.kind = 'file')
                   + (SELECT COALESCE(SUM(v.size),0) FROM " . t('vault_nodes') . " v WHERE v.user_id = u.id AND v.kind = 'file' AND v.bkey IS NOT NULL)
                   + (SELECT COALESCE(SUM(i.size),0) FROM " . t('temp_items') . " i WHERE i.user_id = u.id AND i.bkey IS NOT NULL) drive,
+                (SELECT COALESCE(SUM(v.size),0) FROM " . t('vault_nodes') . " v WHERE v.user_id = u.id AND v.kind = 'file' AND v.bkey IS NOT NULL) vused,
                 (SELECT COUNT(*) FROM " . t('nodes') . " x WHERE x.user_id = u.id AND x.kind = 'file') files
             FROM $U u WHERE (u.name LIKE ? OR u.email LIKE ?)$extra ORDER BY u.id DESC LIMIT 1001");
         $st->execute($args);
@@ -129,18 +134,28 @@ switch ($r) {
         $other = [];
         foreach (db()->query('SELECT email, app, bytes FROM ' . t('usage') . " WHERE bytes > 0 AND app <> 'savdrive'")->fetchAll() as $g) $other[mb_strtolower($g['email'])][$g['app']] = (int)$g['bytes'];
         $quotas = array_map('intval', array_column(db()->query('SELECT email, quota FROM ' . t('quotas'))->fetchAll(), 'quota', 'email'));
+        $vaults = [];
+        try {
+            $vaults = array_map('intval', array_column(db()->query('SELECT email, quota FROM ' . t('vault_quotas'))->fetchAll(), 'quota', 'email'));
+        } catch (PDOException $e) {
+            // before the tables of version 17
+        }
         $def = default_quota();
-        $users = array_map(function ($x) use ($other, $quotas, $def) {
+        $users = array_map(function ($x) use ($other, $quotas, $vaults, $def) {
             $e = mb_strtolower((string)$x['email']);
             $parts = array_filter(['savdrive' => (int)$x['drive']] + ($other[$e] ?? []));
             arsort($parts);
             $space = $quotas[$e] ?? $def;
+            $vq = vault_limit($space, $vaults[$e] ?? null);
             return ['id' => (int)$x['id'], 'name' => (string)$x['name'], 'email' => (string)$x['email'], 'verified' => !empty($x['email_verified_at']),
                 'status' => (string)$x['status'], 'reason' => (string)($x['block_reason'] ?? ''), 'note' => (string)($x['block_note'] ?? ''), 'blockedAt' => secs($x['blocked_at'] ?? null),
                 'master' => is_master($x), 'activated' => is_activated($x), 'waiting' => isset($x['activated']) && $x['activated'] !== null && !(int)$x['activated'] && !is_master($x),
                 'password' => (string)($x['password_hash'] ?? '') !== '', 'savAccount' => !empty($x['sav_sub']), 'google' => !empty($x['google_sub']), 'picture' => ident_picture($x), 'lang' => (string)($x['ui_lang'] ?? ''),
                 'created' => secs($x['created_at']), 'login' => secs($x['last_login_at']), 'seen' => secs($x['seen']), 'sessions' => (int)$x['sessions'],
-                'used' => array_sum($parts), 'parts' => (object)$parts, 'files' => (int)$x['files'], 'quota' => $space, 'unlimited' => is_unlimited($space), 'ownQuota' => isset($quotas[$e])];
+                'used' => array_sum($parts), 'parts' => (object)$parts, 'files' => (int)$x['files'], 'quota' => $space, 'unlimited' => is_unlimited($space), 'ownQuota' => isset($quotas[$e]),
+                // the Vault: what it keeps, the most it can keep, and its limit of its own (null = the share of everybody;
+                // vaultWhole = the whole space)
+                'vaultUsed' => (int)$x['vused'], 'vaultQuota' => $vq, 'vaultUnlimited' => is_unlimited($vq), 'ownVault' => isset($vaults[$e]), 'vaultWhole' => isset($vaults[$e]) && is_unlimited($vaults[$e])];
         }, $rows);
 
         // what the masters did to the accounts (the newest first), with the name of who did it
@@ -153,7 +168,15 @@ switch ($r) {
         } catch (PDOException $e) {
             // the audit log comes with version 10 of the tables
         }
-        send_json(['ok' => true, 'csrf' => $me['csrf_token'] ?? null, 'me' => (string)$me['email'], 'meId' => (int)$me['id'], 'name' => (string)$me['name'], 'picture' => ident_picture($me),
+        // the settings of SavDrive for everybody, and how the space of the server is used
+        $free = @disk_free_space(storage_dir());
+        $drive = ['defaultQuota' => $def, 'vaultPercent' => vault_percent(), 'upParallel' => up_parallel(), 'defaultActive' => default_active(),
+            'stored' => $n('SELECT COALESCE(SUM(size),0) FROM ' . t('nodes') . " WHERE kind = 'file'") + $n('SELECT COALESCE(SUM(size),0) FROM ' . t('vault_nodes') . " WHERE kind = 'file' AND bkey IS NOT NULL")
+                + $n('SELECT COALESCE(SUM(size),0) FROM ' . t('temp_items') . ' WHERE bkey IS NOT NULL') + $n('SELECT COALESCE(SUM(bytes),0) FROM ' . t('usage') . " WHERE app <> 'savdrive'"),
+            'given' => $n("SELECT COALESCE(SUM(COALESCE(q.quota, $def)),0) FROM $U u LEFT JOIN " . t('quotas') . ' q ON q.email = u.email WHERE (q.quota IS NULL OR q.quota < ' . UNLIMITED . ')'),
+            'unlimitedN' => $n('SELECT COUNT(*) FROM ' . t('quotas') . ' WHERE quota >= ' . UNLIMITED),
+            'free' => $free === false ? null : (int)$free];
+        send_json(['ok' => true, 'csrf' => $me['csrf_token'] ?? null, 'drive' => $drive, 'me' => (string)$me['email'], 'meId' => (int)$me['id'], 'name' => (string)$me['name'], 'picture' => ident_picture($me),
             'now' => time(), 'stats' => $stats, 'defaultQuota' => $def, 'maxQuota' => MAX_QUOTA, 'reasons' => MOD_BLOCK_REASONS, 'more' => $more, 'users' => $users, 'audit' => $audit]);
 
     case 'block':
@@ -215,6 +238,55 @@ switch ($r) {
         $now = email_quota($email) ?? default_quota();
         mod_audit($me, 'user_quota', (string)$x['email'], $q === null ? 'default' : (is_unlimited($q) ? 'unlimited' : (string)$q));
         send_json(['ok' => true, 'quota' => $now, 'unlimited' => is_unlimited($now), 'ownQuota' => $q !== null]);
+
+    case 'vault':
+        // the most the Vault of the account can keep (by email, as SavDrive keeps it): bytes of its own, the whole space,
+        // or null = the share of the space of everybody
+        $x = target();
+        $email = mb_strtolower((string)$x['email']);
+        $b = body_json();
+        $q = !empty($b['whole']) ? UNLIMITED : ($b['quota'] ?? null);
+        if ($q !== null) {
+            $q = (int)$q;
+            if ($q < 1048576 || ($q > MAX_QUOTA && $q !== UNLIMITED)) fail('bad_quota', 422);
+            db()->prepare('INSERT INTO ' . t('vault_quotas') . ' (email, quota, updated_at) VALUES (?,?,?) ON DUPLICATE KEY UPDATE quota = VALUES(quota), updated_at = VALUES(updated_at)')->execute([$email, $q, now_utc()]);
+        } else db()->prepare('DELETE FROM ' . t('vault_quotas') . ' WHERE email = ?')->execute([$email]);
+        mod_audit($me, 'user_vault', (string)$x['email'], $q === null ? 'default' : (is_unlimited($q) ? 'whole' : (string)$q));
+        $now = vault_limit(email_quota($email) ?? default_quota(), email_vault_quota($email));
+        send_json(['ok' => true, 'vaultQuota' => $now, 'vaultUnlimited' => is_unlimited($now)]);
+
+    case 'settings':
+        // as master.settings of SavDrive: the space of the accounts without one of their own, the share of it their Vault
+        // can use, how many files an upload sends at the same time, whether new accounts can use SavDrive at once
+        $b = body_json();
+        $said = [];
+        if (isset($b['defaultQuota'])) {
+            $q = (int)$b['defaultQuota'];
+            if ($q < 1048576 || $q > MAX_QUOTA) fail('bad_quota', 422);
+            if ($q !== default_quota()) $said[] = 'space ' . $q;
+            set_setting('default_quota', (string)$q);
+            if (!function_exists('savspace_default_forget')) require_once dirname(__DIR__) . '/lib/space.php';
+            savspace_default_forget(); // the first page of SavDrive and Illerom show the new space at once
+        }
+        if (isset($b['vaultPercent'])) {
+            $p = (int)$b['vaultPercent'];
+            if ($p < 1 || $p > 100) fail('bad_percent', 422);
+            if ($p !== vault_percent()) $said[] = 'vault ' . $p;
+            set_setting('vault_percent', (string)$p);
+        }
+        if (isset($b['upParallel'])) {
+            $p = (int)$b['upParallel'];
+            if ($p < 1 || $p > 10) fail('bad_parallel', 422);
+            if ($p !== up_parallel()) $said[] = 'uploads ' . $p;
+            set_setting('up_parallel', (string)$p);
+        }
+        if (isset($b['defaultActive'])) {
+            $on = !empty($b['defaultActive']);
+            if ($on !== default_active()) $said[] = 'active ' . ($on ? 1 : 0);
+            set_setting('default_active', $on ? '1' : '0');
+        }
+        if ($said) mod_audit($me, 'drive_settings', 'SavDrive', implode(', ', $said));
+        send_json(['ok' => true]);
 
     case 'activate':
         // as master.activate of SavDrive: activated (told by email) or not (signed out everywhere)
