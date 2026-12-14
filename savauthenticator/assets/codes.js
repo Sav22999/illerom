@@ -99,7 +99,7 @@ export async function codesScreen(root, place = 'codes') {
         drop(h('sav-button', { icon: 'ellipsis-vertical', label: t('more'), appearance: 'ghost', variant: 'neutral', square: true, size: 'sm' }), [['trash', t('delete'), () => toTrash([x])]], { placement: 'bottom-end' }))), tick() {}, reveal() {} };
     }
     const c = x.code, hidden = () => !!p().hide && place !== 'trash';
-    const val = h('span.cval'), next = h('small.cnext', { hidden: true }), ring = h('sav-progress-ring.cring', { value: 100, label: t('ring_left') }, h('span.csec'));
+    const val = h('span.cval', { class: c.type !== 'steam' && c.digits > 6 ? 'cval long' : 'cval' }), next = h('small.cnext', { hidden: true }), ring = h('sav-progress-ring.cring', { value: 100, label: t('ring_left') }, h('span.csec'));
     const sec = ring.firstChild;
     let shownStep = -1, open = 0, nextStep = -1;
     const menu = () => (x.trashed
@@ -129,7 +129,7 @@ export async function codesScreen(root, place = 'codes') {
           sec.textContent = String(Math.ceil(l));
           ring.variant = l <= 5 ? 'danger' : l <= 10 ? 'warning' : 'primary';
           // the next code in the last seconds (Settings › Codes), so a code about to change is not typed in vain
-          const showNext = !!p().next && l <= 8 && !conceal;
+          const showNext = p().next !== false && l <= 8 && !conceal; // on unless turned off (the default of Settings › Codes)
           next.hidden = !showNext;
           if (showNext && nextStep !== st + 1) { nextStep = st + 1; next.textContent = t('next_code', { code: pretty(await codeAt({ ...c }, ms + l * 1000 + 50)) }); }
         }

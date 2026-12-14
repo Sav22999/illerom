@@ -1,7 +1,13 @@
 /** The version of SavAuthenticator (in the footer) and what changed in each one (the page #/changelog). Newest first. */
-export const VERSION = '1.0.0';
+export const VERSION = '1.0.1';
 
 export const CHANGES = [
+  {
+    v: '1.0.1', date: '2026-12-14', items: [
+      ['Codes of 8 digits fit in their card, without running under the ring of the seconds', 'I codici di 8 cifre stanno nella loro scheda, senza finire sotto l’anello dei secondi'],
+      ['The next code shows in the last seconds from the start, as Settings › Codes says', 'Il codice successivo compare negli ultimi secondi fin dall’inizio, come dicono le Impostazioni › Codici'],
+    ],
+  },
   {
     v: '1.0.0', date: '2026-12-14', items: [
       ['SavAuthenticator joins SavOffice: open to every account, in the apps of the suite, with its guides and its app for Android and for the computer', 'SavAuthenticator entra in SavOffice: aperta a ogni account, tra le app della suite, con le sue guide e la sua app per Android e per il computer'],
