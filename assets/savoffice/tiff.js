@@ -43,6 +43,9 @@ async function decode(blob, side) {
   const size = (d) => (d.t256?.[0] || 0) * (d.t257?.[0] || 0);
   const ifd = ifds.reduce((a, d) => (size(d) > size(a) ? d : a), ifds[0]);
   if (!ifd || !size(ifd) || size(ifd) > MAX_PIXELS) throw bad();
+  // Deflate written with the old code 32946 (ffmpeg, libtiff before 3.4, some scanners) is the same zlib data as code 8,
+  // but UTIF.js 3.1.0 knows only 8: without this the picture stays empty (all black)
+  if (ifd.t259?.[0] === 32946) ifd.t259 = [8];
   // JPEG inside, marked as RGB (Pillow, some editors) and without the Adobe mark that says so: its JPEG reader (pdf.js)
   // would turn its colours from YCbCr as if they were (they come out green). Its colorTransform set to 0 (kept in B in
   // this build of UTIF.js 3.1.0) says not to, for this picture only
