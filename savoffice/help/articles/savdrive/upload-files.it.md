@@ -19,7 +19,7 @@ Le stesse scelte sono nel menu del clic destro su un punto vuoto della cartella,
 
 ## Trascinarli dentro
 
-Trascina file o cartelle dal computer e rilasciali in un punto qualsiasi della pagina: vanno nella cartella aperta. Rilasciali sulla scheda di una cartella per metterli lì dentro. Le cartelle trascinate vengono ricreate in SavDrive, con le loro sottocartelle.
+Trascina file o cartelle dal computer e rilasciali in un punto qualsiasi della pagina: vanno nella cartella aperta. Rilasciali sulla scheda di una cartella per metterli lì dentro. Mentre trascini, il riquadro sulla pagina dice il nome della cartella in cui andranno. Le cartelle trascinate vengono ricreate in SavDrive, con le loro sottocartelle.
 
 > [!note]
 > I file che i computer lasciano nelle cartelle per sé (come .DS_Store, Thumbs.db, desktop.ini) non vengono mai caricati.

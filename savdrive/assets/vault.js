@@ -591,12 +591,12 @@ export async function vaultHome({ page, hbody, head, body, main, newSlot, folder
 
   // ---------------------------------------------------------------- the page: files dropped in, keys, the right button
 
-  const onDragOver = (e) => { if (dragging || !V.K || !e.dataTransfer.types.includes('Files')) return; e.preventDefault(); main.classList.add('dropping'); };
-  const onDragLeave = (e) => { if (!hbody.contains(e.relatedTarget)) main.classList.remove('dropping'); };
-  const onDrop = async (e) => { main.classList.remove('dropping'); if (dragging || !V.K || !e.dataTransfer.types.includes('Files')) return; e.preventDefault(); const c = e.target.closest?.('[data-id]'), x = c && nodes.get(c.dataset.id); uploadList(await walkDrop(e.dataTransfer), x?.kind === 'folder' ? x.id : folder); };
-  hbody.addEventListener('dragover', onDragOver);
-  hbody.addEventListener('dragleave', onDragLeave);
-  hbody.addEventListener('drop', onDrop);
+  const folderAt = (e) => { const c = e.target.closest?.('[data-id]'), x = c && nodes.get(c.dataset.id); return x?.kind === 'folder' ? { node: c, name: x.name, id: x.id } : null; };
+  const stopDrop = window.SavOffice?.dropOpen?.({ icon: 'upload',
+    when: () => hbody.isConnected && !dragging && !!V.K, note: () => t('vault_drop_note'), fail,
+    into: (e) => folderAt(e) || { name: pathOf(folder).pop()?.name || t('vault') },
+    drop: async (e) => { const to = folderAt(e)?.id ?? folder; uploadList(await walkDrop(e.dataTransfer), to); },
+  });
   const onKey = (e) => {
     if (!V.K || e.target.closest?.('sav-input, input, textarea, sav-dialog, sav-password')) return;
     if ((e.key === 'Delete' || e.key === 'Backspace') && sel.size) { e.preventDefault(); destroy([...sel]); }
@@ -632,7 +632,7 @@ export async function vaultHome({ page, hbody, head, body, main, newSlot, folder
     if (V.K) await loadAll();
   } catch (e) {
     put(body, empty('cloud-off', errText(e), '', btn(t('retry'), { onclick: () => go('#/vault') })));
-    return () => { alive = false; onLock.delete(redraw); };
+    return () => { alive = false; stopDrop?.(); onLock.delete(redraw); };
   }
   document.title = t('vault') + ' – SavDrive';
   redraw();
@@ -642,9 +642,7 @@ export async function vaultHome({ page, hbody, head, body, main, newSlot, folder
     // the PIN is asked every time the Vault is opened again, unless it was remembered; going into one of its folders keeps it open
     setTimeout(() => { if (V.K && !V.rememberUntil && !location.hash.startsWith('#/vault')) lock(); }, 0);
     clearTimeout(redrawSoon);
-    hbody.removeEventListener('dragover', onDragOver);
-    hbody.removeEventListener('dragleave', onDragLeave);
-    hbody.removeEventListener('drop', onDrop);
+    stopDrop?.();
     removeEventListener('keydown', onKey);
     page.removeEventListener('contextmenu', onMenu);
   };

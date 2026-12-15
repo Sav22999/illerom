@@ -1,7 +1,12 @@
 /** The version of SavDrive (in the footer) and what changed in each one (the page #/changelog). Newest first. */
-export const VERSION = '1.2.19';
+export const VERSION = '1.2.20';
 
 export const CHANGES = [
+  {
+    v: '1.2.20', date: '2026-12-15', items: [
+      ['Files dragged from your device show the same panel as in the other SavOffice apps, with the name of the folder they go into; over the card of a folder it says that folder, and over an open Vault or Temporary it says so', 'I file trascinati dal dispositivo mostrano lo stesso riquadro delle altre app di SavOffice, con il nome della cartella in cui vanno; sopra la scheda di una cartella dice quella cartella, e nel Vault aperto o in Temporanei dice dove finiscono'],
+    ],
+  },
   {
     v: '1.2.19', date: '2026-12-14', items: [
       ['Resetting the Vault says that the codes of SavAuthenticator, encrypted with the same Vault, can no longer be opened after it', 'Il ripristino del Vault dice che i codici di SavAuthenticator, cifrati con lo stesso Vault, dopo non si potranno più aprire'],

@@ -70,7 +70,6 @@ sav-menu-item.over, sav-breadcrumb-item.over { outline: 2px dashed var(--sav-col
 /* nothing of the drive is selected as text by a drag; the rectangle that chooses files and folders */
 .drive .hbody, .drive .htop .brand { user-select: none; -webkit-user-select: none; }
 .band { position: fixed; z-index: 40; pointer-events: none; border: 1px solid var(--sav-color-primary); background: color-mix(in oklab, var(--sav-color-primary) 14%, transparent); border-radius: 4px; }
-.dmain.dropping { outline: 2px dashed var(--sav-color-primary); outline-offset: 6px; background: color-mix(in oklab, var(--sav-color-primary) 5%, transparent); }
 .dhead { display: flex; align-items: center; gap: .5rem; min-height: 3rem; margin-bottom: .8rem; flex-wrap: wrap; } .dhead h1 { font-size: 1.45rem; letter-spacing: -.025em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
 /* the head of the page (where you are, sort, view; the selection bar when files are chosen) sticks below the top bar, so it stays in view far down the page (as in SavPhotos) */
 .dhead { position: sticky; top: 4.4rem; z-index: 15; padding: .3rem .5rem; margin-inline: -.5rem; margin-top: -.3rem; background: color-mix(in oklab, var(--sav-color-bg) 92%, transparent); backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px); }
@@ -443,7 +442,6 @@ summary.ar { list-style: none; cursor: pointer; border-radius: 0; } summary.ar::
 /* a folder link that lets people add (Add only): the line with its buttons, and the page while files are dragged on it */
 .pubadd { display: flex; align-items: center; flex-wrap: wrap; gap: .5rem; margin: .6rem 0 .9rem; padding: .6rem .8rem; border-radius: 12px; background: color-mix(in srgb, var(--sav-color-primary) 8%, transparent); }
 .pubaddt { display: inline-flex; align-items: center; gap: .4rem; flex: 1 1 16rem; }
-.pubf.dropping .pubm { outline: 2px dashed var(--sav-color-primary); outline-offset: 6px; border-radius: 14px; }
 .addnote { display: block; margin-top: .3rem; }
 @media (max-width: 640px) { .pubaddt { flex-basis: 100%; } .pubadd .grow { display: none; } }
 

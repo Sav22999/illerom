@@ -31,8 +31,8 @@ async function boot() {
   // signed in with SavAccount (the page was left and came back): on to the document that was asked for
   const next = sessionStorage.getItem('savspreadsheets-next');
   if (S.user?.verified && next) { sessionStorage.removeItem('savspreadsheets-next'); if (/^(#\/?(signin|signup|welcome)?)?$/.test(location.hash)) history.replaceState(null, '', next); }
-  // a file dropped anywhere on the home opens (SavOffice.dropOpen)
-  window.SavOffice?.dropOpen?.({ accept: ACCEPT, fail, when: () => (!S.user || S.user.verified) && !/^#\/(d|settings|admin|changelog|verify|reset|invite|signin|signup)\b/.test(location.hash),
+  // a file dropped anywhere on the home, or on an open workbook, opens as a workbook of its own (SavOffice.dropOpen)
+  window.SavOffice?.dropOpen?.({ accept: ACCEPT, fail, when: () => (!S.user || S.user.verified) && !/^#\/(settings|admin|changelog|verify|reset|invite|signin|signup)\b/.test(location.hash),
     open: ([f]) => openFile(f, (S.user && +(location.hash.match(/^#\/f\/(\d+)/)?.[1] || 0)) || undefined) }); // into the folder on show
   addEventListener('hashchange', route);
   // the workbooks of a guest visit live only while the page is open (SavOffice.guest)

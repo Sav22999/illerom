@@ -2721,6 +2721,13 @@ body:has([data-so-palette]) savoffice-apps > .so-cmd { display: none; }
  *     when      () -> bool: the page shown takes files now (the home, not an editor, which has its own drop)
  *     fail      (error) told when open does not work
  *     add       true when the file is added to what is there already (contacts, calendars…), not opened by itself
+ * The apps that take whatever is dropped (SavDrive, SavPhotos, SavConverter…) give drop in place of open:
+ *     drop      (event) the files and folders as they come, to read at once (the browser empties them after the event)
+ *     into      (event) -> {name, node} | null: where they go, said in the veil while the file moves; node: the card under it
+ *     title     words of its own in place of «Drop the files to upload them»; note: the small line under them (a function gets what into gave; without it,
+ *               the kinds of accept, which can be a function as these two); icon: the one of what will happen
+ *     dialog    the sav-dialog that takes the files (an email being written): with any other open, nothing is taken
+ * It returns a function that ends it (a page that is left; nothing happens when another page has taken its place).
  */
 (() => {
   if (window.SavOffice?.dropOpen) return;
@@ -2731,40 +2738,62 @@ body:has([data-so-palette]) savoffice-apps > .so-cmd { display: none; }
     bad: ['“{name}” cannot be opened here. Files accepted: {kinds}', '«{name}» non si può aprire qui. File accettati: {kinds}'],
     one: ['One file at a time: only “{name}” was taken', 'Un file alla volta: è stato preso solo «{name}»'],
     images: ['pictures', 'immagini'],
+    up: ['Drop the files to upload them', 'Rilascia i file per caricarli'],
+    into: ['Drop the files to upload them to “{name}”', 'Rilascia i file per caricarli in «{name}»'],
   };
   const w = (k, v = {}) => W[k][it() ? 1 : 0].replace(/\{(\w+)\}/g, (m, x) => v[x] ?? m);
-  const CSS = `.so-drop{position:fixed;inset:0;z-index:890;display:grid;place-items:center;padding:1rem;box-sizing:border-box;background:color-mix(in oklab,var(--sav-color-primary) 16%,rgb(0 0 0 / .25));pointer-events:none}.so-drop[hidden]{display:none}
+  const CSS = `.so-drop{position:fixed;inset:0;width:auto;height:auto;margin:0;border:0;overflow:hidden;z-index:890;display:grid;place-items:center;padding:1rem;box-sizing:border-box;background:color-mix(in oklab,var(--sav-color-primary) 16%,rgb(0 0 0 / .25));pointer-events:none}.so-drop[hidden]{display:none}
 .so-drop>div{display:grid;justify-items:center;gap:.6rem;max-width:26rem;padding:2rem 2.4rem;border-radius:22px;background:var(--sav-color-surface);color:var(--sav-color-text);border:2px dashed var(--sav-color-primary);box-shadow:0 18px 50px rgb(0 0 0 / .22);font-size:1.05rem;text-align:center}
-.so-drop sav-icon{font-size:2.2rem;color:var(--sav-color-primary)}.so-drop small{font-size:.8rem;line-height:1.5;color:var(--sav-color-text-muted)}`;
+.so-drop sav-icon{font-size:2.2rem;color:var(--sav-color-primary)}.so-drop small{font-size:.8rem;line-height:1.5;color:var(--sav-color-text-muted)}.so-drop b{max-width:100%;overflow-wrap:anywhere}
+.so-drop.low{place-items:end center;padding-bottom:calc(1.5rem + env(safe-area-inset-bottom))}.so-drop-on{outline:3px solid var(--sav-color-primary)!important;outline-offset:3px;border-radius:12px}`;
   // the icon of «Open a file» (Lucide, ISC licence), so it is there whatever icons the app carries
   const ICON = '<path d="M6 22a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h8a2.4 2.4 0 0 1 1.704.706l3.588 3.588A2.4 2.4 0 0 1 20 8v12a2 2 0 0 1-2 2z"/><path d="M14 2v5a1 1 0 0 0 1 1h5"/><path d="M12 12v6"/><path d="m15 15-3-3-3 3"/>';
-  let cur = null, veil = null, depth = 0, timer = 0, inside = false;
+  let cur = null, on = false, veil = null, depth = 0, timer = 0, inside = false, node = null, said = '';
 
-  const parts = () => String(cur.accept || '').toLowerCase().split(',').map((x) => x.trim()).filter(Boolean);
+  const val = (x, to) => (typeof x === 'function' ? x(to) : x) || '';
+  const parts = () => String(val(cur.accept)).toLowerCase().split(',').map((x) => x.trim()).filter(Boolean);
   const exts = () => parts().filter((x) => x[0] === '.');
   const kinds = () => [...exts().map((x) => x.slice(1).toUpperCase()), parts().includes('image/*') ? w('images') : null].filter(Boolean).join(', ');
   const fits = (f) => { const n = (f.name || '').toLowerCase(); return exts().some((x) => n.endsWith(x)) || (parts().includes('image/*') && /^image\//.test(f.type)); };
   // a picture or a link of the page itself being dragged is not a file of the device (some browsers call it one)
   const files = (e) => !inside && [...(e.dataTransfer?.types || [])].includes('Files');
-  const off = () => { depth = 0; clearTimeout(timer); if (veil) veil.hidden = true; };
+  const mark = (n) => { if (n === node) return; node?.classList.remove('so-drop-on'); node = n; node?.classList.add('so-drop-on'); };
+  const off = () => { depth = 0; clearTimeout(timer); mark(null); if (veil) { veil.hidden = true; try { veil.hidePopover(); } catch { /* not a popover */ } } };
   const el = (tag, props = {}, ...kids) => { const n = document.createElement(tag); for (const [k, v] of Object.entries(props)) n.setAttribute(k, v); n.append(...kids); return n; };
 
-  function show() {
+  function show(e) {
     if (!document.getElementById('so-drop-css')) document.head.append(el('style', { id: 'so-drop-css' }, CSS));
     window.Sav?.registerIcon?.('so-file-up', ICON);
-    if (!veil) { veil = el('div', { class: 'so-drop', role: 'status' }); document.body.append(veil); }
-    veil.replaceChildren(el('div', {}, el('sav-icon', { name: 'so-file-up' }), el('b', {}, w(cur.add ? 'add' : 'open')), el('small', {}, kinds())));
-    veil.hidden = false;
+    if (!veil) { veil = el('div', { class: 'so-drop', role: 'status', popover: 'manual', hidden: '' }) /* a popover: above the dialogs too */; document.body.append(veil); }
+    const to = cur.into?.(e) || null;
+    const title = cur.drop ? (to?.name ? w('into', { name: to.name }) : val(cur.title) || w('up')) : w(cur.add ? 'add' : 'open'), note = val(cur.note, to) || kinds();
+    // drawn again only when the words change: this runs all the time the file moves
+    if (veil.hidden || said !== title + note + cur.icon) {
+      said = title + note + cur.icon;
+      veil.replaceChildren(el('div', {}, el('sav-icon', { name: cur.icon || 'so-file-up' }), el('b', {}, title), ...(note ? [el('small', {}, note)] : [])));
+      veil.hidden = false;
+      try { if (!veil.matches(':popover-open')) veil.showPopover(); } catch { /* an older browser: above the page, under a dialog */ }
+    }
+    if (to?.node === node) return;
+    mark(to?.node || null);
+    // the words never cover the card the file is over: they go to the bottom of the page while it is in the middle
+    const r = node?.getBoundingClientRect(), b = veil.firstChild.getBoundingClientRect(), top = (innerHeight - b.height) / 2;
+    veil.classList.toggle('low', !!r && r.right > b.left && r.left < b.right && r.bottom > top && r.top < top + b.height);
   }
   function start() {
-    addEventListener('dragstart', () => { inside = true; });
-    addEventListener('dragend', () => { inside = false; });
-    const takes = (e) => files(e) && !e.defaultPrevented && !document.querySelector('sav-dialog[open]') && (!cur.when || cur.when());
-    addEventListener('dragenter', (e) => { if (!takes(e)) return; depth++; if (!veil || veil.hidden) show(); });
+    // (dragend never comes when what was dragged has left the page meanwhile: the pointer moving again says it is over)
+    const over = () => { inside = false; };
+    addEventListener('dragstart', () => { inside = true; addEventListener('pointermove', over, { once: true, capture: true }); }, true);
+    addEventListener('dragend', over, true);
+    // a drop zone on the page (SavPdfs, SavConverter…) takes the event for itself: the veil stays, the zone takes the files
+    const zone = (e) => e.composedPath().some((x) => x.localName === 'sav-dropzone');
+    const free = () => { const d = [...document.querySelectorAll('sav-dialog[open]')]; return cur.dialog ? d.every((x) => x === cur.dialog) && d.length : !d.length; };
+    const takes = (e) => cur && files(e) && (!e.defaultPrevented || zone(e)) && free() && (!cur.when || cur.when());
+    addEventListener('dragenter', (e) => { if (!takes(e)) return; depth++; if (!veil || veil.hidden) show(e); });
     addEventListener('dragleave', (e) => { if (files(e) && --depth <= 0) off(); });
     addEventListener('dragover', (e) => {
       if (!takes(e)) return;
-      if (!veil || veil.hidden) show();
+      if (!veil || veil.hidden || cur.into) show(e);
       e.preventDefault();
       e.dataTransfer.dropEffect = 'copy';
       // it goes on while the file is over the page: when it stops without a word (the page drawn again under it), the veil leaves
@@ -2773,18 +2802,21 @@ body:has([data-so-palette]) savoffice-apps > .so-cmd { display: none; }
     });
     addEventListener('drop', (e) => {
       inside = false;
-      if (!veil || veil.hidden) return;
+      if (!cur || !veil || veil.hidden) return;
       e.preventDefault();
       off();
+      if (zone(e)) return;
+      const failed = (x) => { if (cur?.fail) cur.fail(x); else console.error(x); };
+      if (cur.drop) { try { Promise.resolve(cur.drop(e)).catch(failed); } catch (x) { failed(x); } return; }
       const all = [...(e.dataTransfer?.files || [])], good = all.filter(fits);
       if (!all.length) return;
       const say = (msg, variant) => window.Sav?.toast?.(msg, { variant, placement: 'bottom-start', duration: 6000 });
       if (!good.length) return void say(w('bad', { name: all[0].name, kinds: kinds() }), 'danger');
       if (!cur.multiple && all.length > 1) say(w('one', { name: good[0].name }), 'neutral');
-      Promise.resolve().then(() => cur.open(cur.multiple ? good : [good[0]])).catch((x) => { if (cur.fail) cur.fail(x); else console.error(x); });
+      Promise.resolve().then(() => cur.open(cur.multiple ? good : [good[0]])).catch(failed);
     });
   }
-  function dropOpen(o) { const first = !cur; cur = o; if (first) start(); }
+  function dropOpen(o) { off(); cur = o; if (!on) { on = true; start(); } return () => { if (cur === o) { off(); cur = null; } }; }
   window.SavOffice = Object.assign(window.SavOffice || {}, { dropOpen });
 })();
 

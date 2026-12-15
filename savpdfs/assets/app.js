@@ -87,32 +87,23 @@ function openPending() {
   if (p?.file) openFile(p.file, { from: p.driveId ? 'drive' : 'device', driveId: p.driveId }).catch(() => {});
 }
 
-/** A PDF dragged anywhere on the page opens (in the edit mode, the editor takes it: its pages are inserted). */
+/** A PDF dragged anywhere on the page opens (in the edit mode, the editor takes it: its pages are inserted), with the veil of every app. */
 function dragAnywhere() {
-  const veil = h('div.dropveil', { hidden: true }, h('div', h('sav-icon', { name: 'file-up' }), h('b', t('drop_anywhere'))));
-  document.body.append(veil);
-  let depth = 0;
-  const files = (e) => [...(e.dataTransfer?.types || [])].includes('Files');
-  const off = () => { depth = 0; veil.hidden = true; };
-  addEventListener('dragenter', (e) => { if (!files(e) || (S.user && !S.user.verified) /* a guest too: only for this visit */ || e.defaultPrevented || document.querySelector('sav-dialog[open]')) return; depth++; veil.querySelector('b').textContent = t(document.querySelector('.viewer.editing') ? 'drop_insert' : 'drop_anywhere'); veil.hidden = false; });
-  addEventListener('dragleave', (e) => { if (!files(e)) return; if (--depth <= 0) off(); });
-  addEventListener('dragover', (e) => { if (files(e) && !veil.hidden) { e.preventDefault(); e.dataTransfer.dropEffect = 'copy'; } });
-  addEventListener('drop', (e) => {
-    if (veil.hidden) return;
-    e.preventDefault();
-    off();
-    if (e.composedPath().some((x) => x.localName === 'sav-dropzone')) return; // the drop zone of the page takes it
-    const list = [...(e.dataTransfer?.files || [])];
-    const ed = document.querySelector('.viewer.editing');
-    if (ed?.takeFiles) { ed.takeFiles(list); return; }
-    // one PDF opens; more, or folders, go into SavDrive and the account together, in the panel of the uploads
-    const walked = droppedFiles(e.dataTransfer);
-    walked.then((all) => {
-      if (all.length > 1 || all.some((x) => x.path)) return openMany(all);
-      const f = all.map((x) => x.file).find(isPdf);
-      if (f) return openFile(f);
-      if (all.length) toast(t('err_not_pdf'), 'danger');
-    }).catch(() => {});
+  const editing = () => document.querySelector('.viewer.editing');
+  window.SavOffice?.dropOpen?.({
+    when: () => !S.user || S.user.verified, // a guest too: only for this visit
+    accept: () => (editing() ? '.pdf,image/*' : '.pdf,.savpdf'), title: () => t(editing() ? 'drop_insert' : 'drop_anywhere'),
+    drop: (e) => {
+      const ed = editing();
+      if (ed?.takeFiles) return ed.takeFiles([...(e.dataTransfer?.files || [])]);
+      // one PDF opens; more, or folders, go into SavDrive and the account together, in the panel of the uploads
+      return droppedFiles(e.dataTransfer).then((all) => {
+        if (all.length > 1 || all.some((x) => x.path)) return openMany(all);
+        const f = all.map((x) => x.file).find(isPdf);
+        if (f) return openFile(f);
+        if (all.length) toast(t('err_not_pdf'), 'danger');
+      }).catch(() => {});
+    },
   });
 }
 

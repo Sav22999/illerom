@@ -215,10 +215,7 @@ async function folderPage(tok, info) {
   document.title = f.name + ' – SavDrive';
   if (sendTo) {
     const page = root.querySelector('.pubf');
-    const files = (e) => [...(e.dataTransfer?.items || [])].some((i) => i.kind === 'file');
-    page.addEventListener('dragover', (e) => { if (!files(e)) return; e.preventDefault(); page.classList.add('dropping'); });
-    page.addEventListener('dragleave', (e) => { if (!page.contains(e.relatedTarget)) page.classList.remove('dropping'); });
-    page.addEventListener('drop', (e) => { if (!files(e)) return; e.preventDefault(); page.classList.remove('dropping'); const fs = [...e.dataTransfer.files].filter((x) => x.size || x.type); if (fs.length) sendTo(fs); });
+    window.SavOffice?.dropOpen?.({ icon: 'upload', when: () => page.isConnected, title: t('pub_drop'), drop: (e) => { const fs = [...e.dataTransfer.files].filter((x) => x.size || x.type); if (fs.length) sendTo(fs); } });
   }
   if (f.until) untilWatch(tok, f.until, untilLeft, sub);
   else if (f.revocable) watchShare(tok, (r) => (r.embargo ? (embargoPage(tok, r.embargo, sub), true) : false));

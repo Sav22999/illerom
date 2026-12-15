@@ -1,7 +1,12 @@
 /** The version of SavMail (in the footer) and what changed in each one (the page #/changelog). Newest first. */
-export const VERSION = '0.10.15';
+export const VERSION = '0.10.16';
 
 export const CHANGES = [
+  {
+    v: '0.10.16', date: '2026-12-15', items: [
+      ['While you write a message, drop the files anywhere on the page to attach them, with the same panel as in the other SavOffice apps', 'Mentre scrivi un messaggio, rilascia i file in qualsiasi punto della pagina per allegarli, con lo stesso riquadro delle altre app di SavOffice'],
+    ],
+  },
   {
     v: '0.10.15', date: '2026-12-12', items: [
       ['Icons: the same drawing in every SavOffice app (some apps drew the account, the look, the trash and other common icons in another way)', 'Icone: lo stesso disegno in tutte le app di SavOffice (alcune app disegnavano l’account, l’aspetto, il cestino e altre icone comuni in un altro modo)'],

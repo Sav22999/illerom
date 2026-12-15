@@ -329,7 +329,6 @@ export async function openSheet(root, pid, opt = {}) {
       autofit: (axis, list) => autofit(axis, list),
       fill: (from, to) => doFill(from, to),
       scroll: () => { const v = grid.view; if (v && v.r2 > grid.nr - 30 && grid.nr < MAX_ROWS) { more.r += 500; grid.refresh(); } if (v && v.c2 > grid.nc - 3 && grid.nc < MAX_COLS) { more.c += 10; grid.refresh(); } drawCharts(); },
-      drop: (files) => import('./actions.js').then((a) => a.openFile(files[0])),
       unhide: (axis, i) => editable && unhide(axis, i),
       pick: (hh) => pickable() && !hh.head ? (pickAt(hh, hh), true) : false,
       pickMove: (a, b) => pickAt(a, b),

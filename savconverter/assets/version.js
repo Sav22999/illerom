@@ -1,7 +1,12 @@
 /** The version of SavConverter (in the footer) and what changed in each one (the page #/changelog). Newest first. */
-export const VERSION = '1.0.3';
+export const VERSION = '1.0.4';
 
 export const CHANGES = [
+  {
+    v: '1.0.4', date: '2026-12-15', items: [
+      ['Files dragged onto the page show the same panel as in the other SavOffice apps, with the kinds of file you can drop', 'I file trascinati nella pagina mostrano lo stesso riquadro delle altre app di SavOffice, con i tipi di file che puoi rilasciare'],
+    ],
+  },
   {
     v: '1.0.3', date: '2026-12-14', items: [
       ['A file being converted says what is happening once, on its bar, no longer twice', 'Un file in conversione dice cosa sta succedendo una volta sola, sulla sua barra, non più due'],

@@ -1,7 +1,12 @@
 /** The version of SavPdfs (in the footer) and what changed in each one (the page #/changelog). Newest first. */
-export const VERSION = '1.0.15';
+export const VERSION = '1.0.16';
 
 export const CHANGES = [
+  {
+    v: '1.0.16', date: '2026-12-15', items: [
+      ['A PDF dragged onto the page shows the same panel as in the other SavOffice apps, with the kinds of file you can drop', 'Un PDF trascinato nella pagina mostra lo stesso riquadro delle altre app di SavOffice, con i tipi di file che puoi rilasciare'],
+    ],
+  },
   {
     v: '1.0.15', date: '2026-12-14', items: [
       ['New tool «Convert with SavConverter»: the PDF opens in SavConverter, to turn it into Word, text, pictures or a PDF whose text you can search', 'Nuovo strumento «Converti con SavConverter»: il PDF si apre in SavConverter, per trasformarlo in Word, testo, immagini o in un PDF in cui cercare il testo'],

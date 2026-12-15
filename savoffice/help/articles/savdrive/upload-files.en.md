@@ -19,7 +19,7 @@ The same choices are in the right-click menu of an empty spot of the folder, and
 
 ## Drag them in
 
-Drag files or folders from your computer and drop them anywhere on the page: they go into the folder that is open. Drop them on the card of a folder to put them inside it. Dropped folders are made again in SavDrive, with their subfolders.
+Drag files or folders from your computer and drop them anywhere on the page: they go into the folder that is open. Drop them on the card of a folder to put them inside it. While you drag, the panel on the page says the name of the folder they will go into. Dropped folders are made again in SavDrive, with their subfolders.
 
 > [!note]
 > The files that computers leave in folders for themselves (such as .DS_Store, Thumbs.db, desktop.ini) are never uploaded.

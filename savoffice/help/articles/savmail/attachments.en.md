@@ -11,7 +11,7 @@ keywords: attachments, attach, files, PDF, photos, download, preview, 20 MB, pap
 1. In the writing window press [[attach]] (the paperclip, at the end of the bar).
 2. Choose one or more files.
 
-You can also drag files onto the text of the message. Attached files show under the text with their name and size; [[remove]] takes one away.
+You can also drag files anywhere onto the page while you write: **Drop the files to attach them** shows up, let go and they are attached. Attached files show under the text with their name and size; [[remove]] takes one away.
 
 Attachments can weigh **20 MB in all**: above that, a red notice says so and the message does not leave until you remove some.
 

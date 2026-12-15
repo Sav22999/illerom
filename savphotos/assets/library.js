@@ -431,21 +431,18 @@ export async function library(root, mode, arg, { open = '' } = {}) {
   }
 
   // ---------------------------------------------------------------- files dropped on the page are uploaded (as in SavDrive)
-  const over = (e) => { if (mode === 'pick' || ![...(e.dataTransfer?.types || [])].includes('Files')) return; e.preventDefault(); main.classList.add('dropping'); };
-  const out = (e) => { if (!hbody.contains(e.relatedTarget)) main.classList.remove('dropping'); };
-  const dropped = async (e) => {
-    main.classList.remove('dropping');
-    if (mode === 'pick' || !e.dataTransfer?.files?.length) return;
-    e.preventDefault();
-    // what was dropped is read at once (the browser empties it after the event); folders dropped become albums with
-    // their names (as with New › A folder); on an album, everything goes into it
-    const snap = { entries: [...(e.dataTransfer.items || [])].map((x) => x.webkitGetAsEntry?.()).filter(Boolean), files: [...e.dataTransfer.files] };
-    const { fromDrop, startUpload } = await import('./upload.js');
-    startUpload(await fromDrop(snap), album);
-  };
-  hbody.addEventListener('dragover', over);
-  hbody.addEventListener('dragleave', out);
-  hbody.addEventListener('drop', dropped);
+  // (the veil of every app: SavOffice.dropOpen)
+  const stopDrop = window.SavOffice?.dropOpen?.({ icon: 'upload',
+    when: () => hbody.isConnected && mode !== 'pick', note: () => t(album ? 'upload_files' : 'drop_note'), fail,
+    into: () => (album ? { name: album.name } : null),
+    drop: async (e) => {
+      // what was dropped is read at once (the browser empties it after the event); folders dropped become albums with
+      // their names (as with New › A folder); on an album, everything goes into it
+      const snap = { entries: [...(e.dataTransfer.items || [])].map((x) => x.webkitGetAsEntry?.()).filter(Boolean), files: [...e.dataTransfer.files] };
+      const { fromDrop, startUpload } = await import('./upload.js');
+      startUpload(await fromDrop(snap), album);
+    },
+  });
   // photos just uploaded appear at once, in their place by date (a few at a time, so a long backup does not redraw for
   // each one); at the end of the upload only the counts are read again
   let fresh = [], freshTimer = 0;
@@ -564,7 +561,7 @@ export async function library(root, mode, arg, { open = '' } = {}) {
     const video = /^video\//.test(it.mime || ''), fmt = it.raw ? 'raw' : video ? 'video' : { 'image/jpeg': 'jpeg', 'image/png': 'png', 'image/gif': 'gif', 'image/heic': 'heic', 'image/heif': 'heic', 'image/webp': 'webp' }[it.mime] || 'other';
     view(0, false, [{ id: it.id, name: it.name, mime: it.mime, size: it.size, t: it.taken, ...(it.w ? { w: it.w, h: it.h } : {}), ...(it.d != null ? { d: it.d } : {}), ...(video ? { video: true } : {}), ...(it.star ? { star: true } : {}), fmt, ext: (it.name.match(/\.([^.]+)$/)?.[1] || '').toUpperCase() }]);
   });
-  return () => { gone = true; stopContacts?.(); clearTimeout(freshTimer); removeEventListener('savphotos-photo', arrived); removeEventListener('savphotos-changed', changed); removeEventListener('savphotos-people', peopleChanged); removeEventListener('keydown', keys); };
+  return () => { gone = true; stopDrop?.(); stopContacts?.(); clearTimeout(freshTimer); removeEventListener('savphotos-photo', arrived); removeEventListener('savphotos-changed', changed); removeEventListener('savphotos-people', peopleChanged); removeEventListener('keydown', keys); };
 }
 
 /** The space in the side menu, after something went to the trash or arrived. */

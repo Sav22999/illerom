@@ -73,23 +73,9 @@ async function boot() {
   navigator.serviceWorker?.addEventListener('message', (e) => { if (e.data?.savoffice === 'offline') S.offline = true; });
 }
 
-/** Files dragged anywhere on the page go into the list of the compressor (folders walked). */
+/** Files dragged anywhere on the page go into the list of the compressor (folders walked), with the veil of every app. */
 function dragAnywhere() {
-  const veil = h('div.dropveil', { hidden: true }, h('div', h('sav-icon', { name: 'file-up' }), h('b', t('drop_anywhere'))));
-  document.body.append(veil);
-  let depth = 0;
-  const files = (e) => [...(e.dataTransfer?.types || [])].includes('Files');
-  const off = () => { depth = 0; veil.hidden = true; };
-  addEventListener('dragenter', (e) => { if (!files(e) || !canUse() || e.defaultPrevented || document.querySelector('sav-dialog[open]')) return; depth++; veil.querySelector('b').textContent = t('drop_anywhere'); veil.hidden = false; });
-  addEventListener('dragleave', (e) => { if (!files(e)) return; if (--depth <= 0) off(); });
-  addEventListener('dragover', (e) => { if (files(e) && !veil.hidden) { e.preventDefault(); e.dataTransfer.dropEffect = 'copy'; } });
-  addEventListener('drop', (e) => {
-    if (veil.hidden) return;
-    e.preventDefault();
-    off();
-    if (e.composedPath().some((x) => x.localName === 'sav-dropzone')) return; // the drop zone of the page takes it
-    droppedFiles(e.dataTransfer).then((all) => enqueue(all)).catch(() => {});
-  });
+  window.SavOffice?.dropOpen?.({ when: canUse, title: () => t('drop_anywhere'), note: () => t('drop_help'), drop: (e) => droppedFiles(e.dataTransfer).then((all) => enqueue(all)).catch(() => {}) });
 }
 
 async function route() {

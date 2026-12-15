@@ -21,7 +21,7 @@ export class Grid {
    * o: {colW(c), rowH(r), colHidden(c), rowHidden(r), freeze() → {r, c}, size() → {r, c} (how many to offer),
    *     cell(r, c) → {text, css, cls, wrap, align, merge: {r2, c2} | 'covered', empty, bd: css} | null,
    *     on: {select(sel, how), dblclick(r, c), menu(x, y, hit), resizeCol(list, w), resizeRow(list, h), autofit(axis, i),
-   *          fill(from, to), scroll(), drop(files)}, editable }
+   *          fill(from, to), scroll()}, editable }
    */
   constructor(host, o) {
     this.o = o;
@@ -316,8 +316,6 @@ export class Grid {
       }
       this.o.on.menu(e.clientX, e.clientY, h);
     });
-    w.addEventListener('dragover', (e) => { if (e.dataTransfer?.types.includes('Files')) e.preventDefault(); });
-    w.addEventListener('drop', (e) => { if (e.dataTransfer?.files?.length) { e.preventDefault(); this.o.on.drop?.([...e.dataTransfer.files]); } });
   }
   prevShown(axis, i) { while (i > 1 && (axis === 'c' ? this.o.colHidden(i) : this.o.rowHidden(i))) i--; return i; }
   /** The headers chosen together with i (resizing one of several selected columns resizes them all). */

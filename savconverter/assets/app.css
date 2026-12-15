@@ -95,8 +95,6 @@ sav-dialog h3 { font-size: .98rem; } .dlg-err { margin-top: .8rem; } .segm.wide 
 .more { margin-top: 1rem; display: flex; justify-content: center; }
 .tact { margin-left: .3rem; }
 sav-empty-state .prow { margin-top: .6rem; }
-.dropveil { position: fixed; inset: 0; z-index: 80; display: grid; place-items: center; background: color-mix(in oklab, var(--sav-color-primary) 16%, rgb(0 0 0 / .25)); pointer-events: none; }
-.dropveil > div { display: grid; justify-items: center; gap: .6rem; padding: 2rem 2.4rem; border-radius: 22px; background: var(--sav-color-surface); border: 2px dashed var(--sav-color-primary); box-shadow: var(--shadow); font-size: 1.05rem; } .dropveil sav-icon { font-size: 2.4rem; color: var(--sav-color-primary); }
 
 
 /* ------------------------------------------------------------------ converting: the drop zone and the kinds of files */

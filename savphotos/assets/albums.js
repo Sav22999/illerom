@@ -299,31 +299,18 @@ export async function albumList(root) {
 
   // ---------------------------------------------------------------- files dropped, as on the page of the photos
   // on the page: uploaded, a folder becomes an album with its name; on the card of an album: everything goes into it
-  const hbody = root.querySelector('.hbody') || main;
-  const isFiles = (e) => [...(e.dataTransfer?.types || [])].includes('Files');
-  let target = null;
-  const mark = (c) => { if (c === target) return; target?.classList.remove('dropin'); target = c; target?.classList.add('dropin'); };
-  const over = (e) => {
-    if (!isFiles(e)) return;
-    e.preventDefault();
-    const c = e.target.closest?.('.albc[data-id]');
-    mark(c && cards.get(c.dataset.id) === c ? c : null);
-    main.classList.toggle('dropping', !target);
-  };
-  const out = (e) => { if (!hbody.contains(e.relatedTarget)) { main.classList.remove('dropping'); mark(null); } };
-  const dropped = async (e) => {
-    const into = target ? list.find((a) => a.id === target.dataset.id) : null;
-    main.classList.remove('dropping'); mark(null);
-    if (!e.dataTransfer?.files?.length) return;
-    e.preventDefault();
-    // read at once: the browser empties what was dropped right after the event
-    const snap = { entries: [...(e.dataTransfer.items || [])].map((x) => x.webkitGetAsEntry?.()).filter(Boolean), files: [...e.dataTransfer.files] };
-    const { fromDrop, startUpload } = await import('./upload.js');
-    startUpload(await fromDrop(snap), into || null);
-  };
-  hbody.addEventListener('dragover', over);
-  hbody.addEventListener('dragleave', out);
-  hbody.addEventListener('drop', dropped);
+  // (the veil of every app, which says the album: SavOffice.dropOpen)
+  const albumAt = (e) => { const c = e.target.closest?.('.albc[data-id]'), a = c && cards.get(c.dataset.id) === c && list.find((x) => x.id === c.dataset.id); return a ? { node: c, name: a.name, album: a } : null; };
+  const stopDrop = window.SavOffice?.dropOpen?.({ icon: 'upload',
+    when: () => main.isConnected, note: (to) => t(to ? 'upload_files' : 'drop_note'), fail, into: albumAt,
+    drop: async (e) => {
+      const into = albumAt(e)?.album || null;
+      // read at once: the browser empties what was dropped right after the event
+      const snap = { entries: [...(e.dataTransfer.items || [])].map((x) => x.webkitGetAsEntry?.()).filter(Boolean), files: [...e.dataTransfer.files] };
+      const { fromDrop, startUpload } = await import('./upload.js');
+      startUpload(await fromDrop(snap), into);
+    },
+  });
 
   // while photos are uploaded: the album of a folder shows up at once, and its count and cover follow each photo that
   // goes in (drawn again a few at a time)
@@ -365,7 +352,7 @@ export async function albumList(root) {
   drawHead();
   list = (await api('photos.albums')).albums;
   draw();
-  return () => { vs.stop(); leaveVault(); clearTimeout(later); removeEventListener('keydown', keys); removeEventListener('savphotos-album', onAlbum); removeEventListener('savphotos-photo', onPhoto); removeEventListener('savphotos-changed', onEnd); hbody.removeEventListener('dragover', over); hbody.removeEventListener('dragleave', out); hbody.removeEventListener('drop', dropped); };
+  return () => { vs.stop(); leaveVault(); clearTimeout(later); removeEventListener('keydown', keys); removeEventListener('savphotos-album', onAlbum); removeEventListener('savphotos-photo', onPhoto); removeEventListener('savphotos-changed', onEnd); stopDrop?.(); };
 }
 
 /** Adds photos (ids) to an album chosen in a list, or to a new one. */
@@ -493,10 +480,8 @@ export async function publicAlbum(root, tok) {
   // files dropped on the page are added too, when the owner allows it
   if (r.album.canAdd) {
     const page = root.querySelector('.pubp');
-    page.addEventListener('dragover', (e) => { if (!e.dataTransfer.types.includes('Files')) return; e.preventDefault(); page.classList.add('dropping'); });
-    page.addEventListener('dragleave', (e) => { if (!page.contains(e.relatedTarget)) page.classList.remove('dropping'); });
-    page.addEventListener('drop', (e) => { if (!e.dataTransfer.files.length) return; e.preventDefault(); page.classList.remove('dropping'); sendToAlbum(tok, [...e.dataTransfer.files], again); });
+    window.SavOffice?.dropOpen?.({ icon: 'upload', when: () => page.isConnected, fail, into: () => ({ name: r.album.name }), note: t('upload_files'), drop: (e) => sendToAlbum(tok, [...e.dataTransfer.files], again) });
   }
-  if (!next) feed.done(false);
+  if (!next && feed.isConnected) feed.done(false); // (an empty album has no list on the page)
   document.title = r.album.name + ' – SavPhotos';
 }

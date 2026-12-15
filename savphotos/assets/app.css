@@ -68,8 +68,6 @@ sav-menu-item:focus-visible, sav-radio:focus-visible { outline: none; }
 /* as in SavDrive, the page reaches down to the footer: files can be dropped (and a rectangle drawn) anywhere, also when it is empty */
 .photos .hbody { align-content: stretch; } .photos .dmain { display: flex; flex-direction: column; } .photos .dmain > sav-infinite-scroll { flex: 1; }
 .photos .dmain:has(.dempty) > sav-infinite-scroll { display: grid; align-content: center; }
-.dmain.dropping { outline: 2px dashed var(--sav-color-primary); outline-offset: 6px; background: color-mix(in oklab, var(--sav-color-primary) 5%, transparent); }
-.albc.dropin { outline: 2px dashed var(--sav-color-primary); outline-offset: 3px; background: color-mix(in oklab, var(--sav-color-primary) 10%, transparent); }
 .photos .hbody, .photos .htop .brand { -webkit-user-select: none; user-select: none; }
 /* the rectangle that chooses photos (as in SavDrive), drawn in the page so it follows the scroll */
 .band { position: absolute; z-index: 40; pointer-events: none; border: 1px solid var(--sav-color-primary); background: color-mix(in oklab, var(--sav-color-primary) 14%, transparent); border-radius: 4px; }
@@ -162,7 +160,6 @@ sav-infinite-scroll:has(.gskel)::part(footer) { display: none; } /* the skeleton
 .newa { align-items: flex-end; gap: .5rem; }
 .linkrow sav-input { min-width: 0; }
 .pubaddt { margin: -.2rem 0 .8rem; }
-.pubp.dropping .pubm { outline: 2px dashed var(--sav-color-primary); outline-offset: -6px; border-radius: 12px; }
 .addnote { margin-top: -.3rem; }
 .pub-errs { margin: 0; padding-left: 1.1rem; font-size: .85rem; color: var(--sav-color-danger-text, var(--sav-color-danger)); }
 .pubm { width: 100%; max-width: 1500px; margin: 0 auto; padding: .4rem clamp(.8rem, 3vw, 2rem) 2rem; flex: 1; }

@@ -263,6 +263,7 @@ const T = {
   upload: ['Upload', 'Carica'],
   upload_files: ['Photos and videos', 'Foto e video'], ctx_upload: ['Upload photos and videos', 'Carica foto e video'],
   upload_folder: ['A folder (it becomes an album)', 'Una cartella (diventa un album)'],
+  drop_note: ['Photos and videos; a folder becomes an album', 'Foto e video; una cartella diventa un album'],
   no_media: ['None of these is a photo or a video.', 'Nessuno di questi è una foto o un video.'],
   up_checking: ['Looking at what is already there…', 'Controllo cosa c’è già…'],
   up_running: ['Backup under way', 'Backup in corso'],

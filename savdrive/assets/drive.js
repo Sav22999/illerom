@@ -535,17 +535,22 @@ export async function home(root, a, b, c) {
     return () => { stop?.(); spaceBox = null; removeEventListener('savoffice-home', onHome); };
   }
 
-  // files dropped from the device anywhere on the page body (side menu, folder, empty space down to the bottom): into
-  // the folder that is open, or the folder card under them
-  hbody.addEventListener('dragover', (e) => { if (dragging || !e.dataTransfer.types.includes('Files') || where === 'trash' || (!writable() && !VIEWS[where])) return; e.preventDefault(); main.classList.add('dropping'); });
-  hbody.addEventListener('dragleave', (e) => { if (!hbody.contains(e.relatedTarget)) main.classList.remove('dropping'); });
-  hbody.addEventListener('drop', async (e) => {
-    main.classList.remove('dropping');
-    if (dragging || !e.dataTransfer.types.includes('Files') || where === 'trash') return;
-    e.preventDefault();
-    if (where === 'temp') return newTemp([...(e.dataTransfer.files || [])]); // dropped on "Temporary": files of a new temporary link
-    const card = e.target.closest?.('[data-folder]');
-    uploadAll(await walkDrop(e.dataTransfer), card ? card.dataset.folder : here());
+  // files and folders dropped from the device anywhere on the page: into the folder that is open, or the folder card under
+  // them (the veil of every app says which one: SavOffice.dropOpen)
+  // (the cards of the apps of SavOffice are not folders to upload into)
+  const folderAt = (e) => { const n = e.target.closest?.('[data-folder]'), x = n && data.items.find((y) => y.kind === 'folder' && y.id === n.dataset.folder); return x ? { node: n, name: x.name, id: x.id } : null; };
+  const stopDrop = window.SavOffice?.dropOpen?.({ icon: 'upload',
+    when: () => hbody.isConnected && !dragging && where !== 'trash' && (writable() || !!VIEWS[where]),
+    title: () => (where === 'temp' ? t('temp_drop_page') : ''), note: () => t(where === 'temp' ? 'temp_drop_help' : 'up_drop_note'), fail,
+    into: (e) => {
+      if (where === 'temp') return null;
+      return folderAt(e) || { name: here() ? data.path?.at(-1)?.name : t('my_drive') };
+    },
+    drop: async (e) => {
+      if (where === 'temp') return newTemp([...(e.dataTransfer.files || [])]); // dropped on "Temporary": files of a new temporary link
+      const to = folderAt(e)?.id ?? here();
+      uploadAll(await walkDrop(e.dataTransfer), to);
+    },
   });
   // Ctrl/⌘+V on the folder: a copied file (or a screenshot) is uploaded; copied text becomes a .txt. Into the open folder,
   // or a new temporary link when on "Temporary". A paste into a field, a dialog or an editable area is left alone.
@@ -1644,5 +1649,5 @@ export async function home(root, a, b, c) {
   const onBack = () => { if (!document.hidden) recentAgain(); };
   addEventListener('visibilitychange', onBack); addEventListener('focus', onBack);
   const liveIv = setInterval(() => { if (!document.hidden) recentAgain(); }, 15000);
-  return () => { alive = false; removeEventListener('savoffice-home', onHome); clearTimeout(liveT); clearInterval(liveIv); stopTabs(); removeEventListener('visibilitychange', onBack); removeEventListener('focus', onBack); afterUpload = null; spaceBox = null; removeEventListener('keydown', onKey); removeEventListener('paste', onPaste); removeEventListener('copy', onCopy); removeEventListener('cut', onCopy); page.removeEventListener('contextmenu', onMenu); document.querySelector('.ctxm')?.remove(); };
+  return () => { alive = false; stopDrop?.(); removeEventListener('savoffice-home', onHome); clearTimeout(liveT); clearInterval(liveIv); stopTabs(); removeEventListener('visibilitychange', onBack); removeEventListener('focus', onBack); afterUpload = null; spaceBox = null; removeEventListener('keydown', onKey); removeEventListener('paste', onPaste); removeEventListener('copy', onCopy); removeEventListener('cut', onCopy); page.removeEventListener('contextmenu', onMenu); document.querySelector('.ctxm')?.remove(); };
 }

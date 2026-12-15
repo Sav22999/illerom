@@ -1,6 +1,12 @@
 /** The version of SavPhotos (in the footer) and what changed in each one (the page #/changelog). Newest first. */
-export const VERSION = '1.2.22';
+export const VERSION = '1.2.23';
 export const CHANGES = [
+  {
+    v: '1.2.23', date: '2026-12-15', items: [
+      ['Photos dragged from your device show the same panel as in the other SavOffice apps; on an album, or over its card, it says the name of the album', 'Le foto trascinate dal dispositivo mostrano lo stesso riquadro delle altre app di SavOffice; in un album, o sopra la sua scheda, dice il nome dell’album'],
+      ['Fixed: the link of an empty album that others can add to showed an error instead of the album', 'Risolto: il link di un album vuoto a cui gli altri possono aggiungere mostrava un errore invece dell’album'],
+    ],
+  },
   {
     v: '1.2.22', date: '2026-12-14', items: [
       ['«Compress with SavCompresser…» in the menu of a photo or a video and in the bar of the chosen ones: SavCompresser opens with them, to make them lighter at the quality you choose', '«Comprimi con SavCompresser…» nel menu di una foto o di un video e nella barra di quelli scelti: SavCompresser si apre con quei file, per renderli più leggeri con la qualità che scegli'],

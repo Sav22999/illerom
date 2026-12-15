@@ -11,7 +11,7 @@ keywords: allegati, allegare, file, PDF, foto, scaricare, anteprima, 20 MB, graf
 1. Nella finestra di scrittura premi [[attach]] (la graffetta, alla fine della barra).
 2. Scegli uno o più file.
 
-Puoi anche trascinare i file sul testo del messaggio. I file allegati compaiono sotto il testo con nome e dimensione; [[remove]] ne toglie uno.
+Puoi anche trascinare i file in un punto qualsiasi della pagina mentre scrivi: compare **Rilascia i file per allegarli**, lascia e sono allegati. I file allegati compaiono sotto il testo con nome e dimensione; [[remove]] ne toglie uno.
 
 Gli allegati possono pesare **20 MB in tutto**: oltre, un avviso rosso lo dice e il messaggio non parte finché non ne togli qualcuno.
 

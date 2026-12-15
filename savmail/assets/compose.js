@@ -137,9 +137,6 @@ export function composeDialog(o) {
   };
   const size = (n) => n < 1048576 ? Math.max(1, Math.round(n / 1024)) + ' KB' : (n / 1048576).toFixed(1) + ' MB';
   const pickFiles = () => { const i = h('input', { type: 'file', multiple: true }); i.addEventListener('change', () => { files.push(...i.files); dirty = true; drawAtts(); }); i.click(); };
-  ed.addEventListener('dragover', (e) => { if (e.dataTransfer?.types?.includes('Files')) { e.preventDefault(); ed.classList.add('drop'); } });
-  ed.addEventListener('dragleave', () => ed.classList.remove('drop'));
-  ed.addEventListener('drop', (e) => { if (!e.dataTransfer?.files?.length) return; e.preventDefault(); ed.classList.remove('drop'); files.push(...e.dataTransfer.files); dirty = true; drawAtts(); });
   drawAtts();
 
   // ---------------------------------------------------------------- sending and drafts
@@ -205,11 +202,14 @@ export function composeDialog(o) {
     h('div.cform', S.accounts.length > 1 ? fromSel : null, h('div.crow', toF, ccBtn), ccF, bccF, subj, bar, ed, attList, err),
     discard, draftBtn, sendBtn);
   document.body.append(d);
+  // files dropped anywhere while the message is being written are attached (the veil of every app: SavOffice.dropOpen)
+  const stopDrop = window.SavOffice?.dropOpen?.({ icon: 'paperclip', dialog: d, when: () => d.isConnected, title: t('drop_attach'), note: t('drop_attach_t'), drop: (e) => { files.push(...[...e.dataTransfer.files].filter((f) => f.size || f.type)); dirty = true; drawAtts(); } });
   const timer = setInterval(() => { if (dirty && !sent && !sendBtn.loading) saveDraft(true); }, 30000);
   d.addEventListener('sav-request-close', (e) => { if (dirty && !sent && e.detail?.source === 'overlay') e.preventDefault(); });
   d.addEventListener('sav-after-hide', (e) => {
     if (e.target !== d) return;
     clearInterval(timer);
+    stopDrop?.();
     // closed without sending: what was written stays as a draft
     if (dirty && !sent) saveDraft(true).then(() => toast(t('draft_kept'), 'neutral'));
     d.remove();
