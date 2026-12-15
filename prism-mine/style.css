@@ -1508,7 +1508,8 @@ input[type="text"]:focus {
     bottom: calc(80px + env(safe-area-inset-bottom));
     z-index: 80;
     transform: translate(-50%, 20px);
-    max-width: calc(100% - 32px);
+    width: max-content;
+    max-width: min(520px, calc(100% - 32px));
     padding: 10px 16px;
     border-radius: 12px;
     background: var(--text);
@@ -1830,6 +1831,14 @@ input[type="text"]:focus {
     animation: pulse 1.2s ease-out 2;
 }
 
+/* After a wrong answer: the entrance that does not agree with the sketch, until the sketch changes */
+.port.flagged .port-tile {
+    stroke: var(--bad);
+    stroke-width: 1.2;
+    stroke-dasharray: none;
+    animation: pulse 1.2s ease-in-out infinite;
+}
+
 @keyframes pulse {
     50% {
         opacity: 0.55;
@@ -1952,6 +1961,12 @@ input[type="text"]:focus {
     margin-inline-end: 5px;
 }
 
+.log-gift {
+    color: var(--accent);
+    font-style: normal;
+    font-weight: 700;
+}
+
 .log-check {
     font-weight: 900;
 }
@@ -2029,6 +2044,7 @@ input[type="text"]:focus {
 }
 
 .mix-swatch {
+    flex: none;
     width: 18px;
     height: 18px;
     border-radius: 5px;

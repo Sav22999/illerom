@@ -1,6 +1,6 @@
 <?php
 $description = 'Prism Mine: a free deduction game. Send beams of light into a dark mine, watch where they come out and in which colour, and work out where the gems are hidden. Solo, daily mine and online duels. No sign-up.';
-$v = '1.7.0.1';
+$v = '1.8.0.5';
 require dirname(__DIR__) . '/gamekit/boot.php';
 $icon = fn($d, $size = 18, $sw = 2.2) => '<svg viewBox="0 0 24 24" width="' . $size . '" height="' . $size . '" fill="none" stroke="currentColor" stroke-width="' . $sw . '" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' . $d . '</svg>';
 $ICON_CLOSE = $icon('<path d="M6 6l12 12M18 6L6 18"/>', 20, 2.4);
@@ -157,13 +157,13 @@ $levelChips = function ($name, $default) {
                     </li>
                     <li><span class="howto-num">2</span>
                         <div><strong data-i18n="howto2_title">Sketch the mine</strong>
-                            <p data-i18n="howto2_text">You know which gems are hidden. Place them on your sketch: it
+                            <p data-i18n="howto2_text">You know which gems are hidden. Place them on your sketch: on Easy it
                                 tells you which beams it already explains.</p></div>
                     </li>
                     <li><span class="howto-num">3</span>
                         <div><strong data-i18n="howto3_title">Give your answer</strong>
-                            <p data-i18n="howto3_text">When your sketch explains everything, submit it. Fewer beams,
-                                better score.</p></div>
+                            <p data-i18n="howto3_text">When only one layout can explain all your beams, submit
+                                it: numbers you have not tried count too. Fewer beams, better score.</p></div>
                     </li>
                 </ol>
             </section>
@@ -504,6 +504,19 @@ $levelChips = function ($name, $default) {
                                 data-i18n="opt_paths_hint">Point at a number to see where a beam would go through your sketch</small></span><input
                             type="checkbox" class="switch" id="opt-paths"></label>
             </div>
+        </div>
+    </div>
+
+    <div id="news-overlay" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="news-title">
+        <div class="modal-content">
+            <button type="button" class="modal-close" data-close data-i18n-title="close"><?= $ICON_CLOSE ?></button>
+            <h3 id="news-title" data-i18n="news_title">New in this version</h3>
+            <div class="release">
+                <ul id="news-list"></ul>
+            </div>
+            <button type="button" class="btn btn-secondary btn-block" data-open-rules data-i18n="rules_title">Game rules
+            </button>
+            <button type="button" class="btn btn-primary btn-block" data-close data-i18n="got_it">Got it!</button>
         </div>
     </div>
 

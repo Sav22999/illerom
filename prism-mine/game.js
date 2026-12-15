@@ -42,6 +42,21 @@ const KIT_STUB = {
 
 const prefs = {sound: true, check: true, paths: true};
 
+// The harder the mine, the less the game helps (what the settings switch on can only be less than this):
+// mix = the colours picked up by a beam are named one by one, otherwise only the final colour is ("purple");
+// check = the sketch marks every beam ('beams'), only counts the ones it explains ('count') or says nothing (null);
+// paths = the path of a beam through the sketch; reveals = how many gems can be revealed (never the last one).
+// One row per difficulty of GameKit, from Very easy (0) to Nightmare (6); the classic levels use 1, 2 and 3 (KIT_TIER).
+const AIDS = [
+    {mix: true, check: 'beams', paths: true, reveals: 9},
+    {mix: true, check: 'beams', paths: true, reveals: 9},
+    {mix: false, check: 'count', paths: true, reveals: 2},
+    {mix: false, check: null, paths: false, reveals: 1},
+    {mix: false, check: null, paths: false, reveals: 1},
+    {mix: false, check: null, paths: false, reveals: 0},
+    {mix: false, check: null, paths: false, reveals: 0},
+];
+
 // Colours of the gems and of the light that comes out
 const GEM_FILL = {R: '#E5484D', Y: '#F5C542', B: '#3E7BFA', W: '#F4F1EA', C: 'rgba(220, 240, 255, 0.28)', K: '#1C1917'};
 const MIX = {
@@ -104,6 +119,8 @@ const todayKey = () => new Date().toISOString().slice(0, 10);
 const elapsedOf = (s) => Math.max(0, Math.round((Date.now() - s.t0) / 1000));
 
 const colorWords = (mix) => mix === '' ? t('color_none') : mix.split('').map(c => t('color_' + c)).join(' + ');
+// The colour that comes out, without saying which colours made it
+const finalColor = (mix) => mix.length < 2 ? colorWords(mix) : t('mix_' + mix);
 const gemName = (gem) => t('gem_' + gem.shape) + ' · ' + t('color_' + gem.color);
 
 // --- Sounds ---
@@ -136,8 +153,8 @@ function playSound(kind, colors = '') {
         if (!audioCtx) return;
         if (kind === 'beam') {
             tone(880, 1320, 0.12, 0.08, 0, 'triangle');
-            // One chime per colour picked up
-            colors.split('').forEach((c, i) => tone({R: 523, Y: 659, B: 784, W: 1047}[c], {
+            // One chime per colour picked up, or a single one where the level does not tell the colours apart
+            (aids().mix ? colors : colors && 'Y').split('').forEach((c, i) => tone({R: 523, Y: 659, B: 784, W: 1047}[c], {
                 R: 523,
                 Y: 659,
                 B: 784,
@@ -166,6 +183,7 @@ function showScreen(id) {
 function showModal(id, visible) {
     const el = $(id);
     if (el) el.classList.toggle('hidden', !visible);
+    if (id === 'news-overlay' && !visible) storageSet('pm_news_seen', NEWS_VERSION); // however it was closed
 }
 
 let toastTimer = null;
@@ -175,7 +193,7 @@ function showToast(msg) {
     toast.textContent = msg;
     toast.classList.add('visible');
     clearTimeout(toastTimer);
-    toastTimer = setTimeout(() => toast.classList.remove('visible'), 2800);
+    toastTimer = setTimeout(() => toast.classList.remove('visible'), Math.max(2800, msg.length * 55)); // a long one stays longer
 }
 
 function showError(code) {
@@ -299,6 +317,16 @@ const theirProbes = () => session.probes.filter(pr => pr.s !== session.mySlot);
 const placingMine = () => session.mode === 'online' && session.status === 'placing';
 const viewingMine = () => session.mode === 'online' && session.view === 'mine' && (session.status === 'playing' || session.status === 'finished');
 
+// The help of the game being played. The example always has all of it; a duel goes by the level of the room
+function aids(s = session) {
+    if (!s || s.mode === 'example') return AIDS[0];
+    const tier = s.mode !== 'online' && s.kit ? s.kit.tier : KIT_TIER[s.level];
+    return AIDS[tier] || AIDS[KIT_TIER.medium];
+}
+
+// Gems that can still be revealed
+const revealsLeft = (s) => Math.min(aids(s).reveals, s.gems.length - 1) - s.draft.locked.size;
+
 const usedPorts = () => {
     const used = new Set();
     myProbes().forEach(pr => {
@@ -338,8 +366,11 @@ function isMyTurn() {
     return s.turn === s.mySlot && !s.inFlight;
 }
 
+// The beams the player sent: the ones given after a wrong answer (gift) cost nothing
+const sentBeams = (s) => s.probes.filter(pr => pr.s === s.mySlot && !pr.gift);
+
 function scoreOf(s) {
-    return s.probes.filter(pr => pr.s === s.mySlot).length + PENALTY * (s.wrong + s.hints);
+    return sentBeams(s).length + PENALTY * (s.wrong + s.hints);
 }
 
 function nameOf(slot) {
@@ -412,7 +443,7 @@ function renderBoard() {
 
     // Ports: a used one shows the colour that came out (own mine: the beams the opponent sent into it)
     const used = new Map();
-    const check = prefs.check && !over && !ownView ? sketchCheck() : null;
+    const check = prefs.check && aids().check === 'beams' && !over && !ownView ? sketchCheck() : null;
     const shown = new Set(placingMine() ? [] : ownView ? theirProbes() : myProbes());
     s.probes.forEach((pr, n) => {
         if (!shown.has(pr)) return;
@@ -442,6 +473,7 @@ function renderBoard() {
             if (info.ok === false) g.classList.add('bad');
             label += ', ' + probeText(info.pr);
             if (s.lastProbe === info.n) g.classList.add('last');
+            if (s.flagged === info.n && !over) g.classList.add('flagged');
         }
         const text = svg('text', {x, y: y + 1.35, class: 'port-num'});
         text.textContent = info && info.pr.exit === null ? '✕' : String(p + 1);
@@ -452,9 +484,11 @@ function renderBoard() {
 }
 
 function probeText(pr) {
+    // Once the game is over the colours of the mix are told at every level
+    const colors = aids().mix || session.status === 'finished' ? colorWords(pr.colors) : finalColor(pr.colors);
     if (pr.exit === null) return t('beam_absorbed', {from: pr.p + 1});
-    if (pr.exit === pr.p) return t('beam_back', {from: pr.p + 1, colors: colorWords(pr.colors)});
-    return t('beam_out', {from: pr.p + 1, to: pr.exit + 1, colors: colorWords(pr.colors)});
+    if (pr.exit === pr.p) return t('beam_back', {from: pr.p + 1, colors});
+    return t('beam_out', {from: pr.p + 1, to: pr.exit + 1, colors});
 }
 
 // Draws where a beam from port p would go through the sketch
@@ -465,6 +499,7 @@ function showPath(p) {
     if (!layer) return;
     layer.innerHTML = '';
     if (!prefs.paths || s.status === 'finished' || placingMine()) return;
+    if (!aids().paths && !viewingMine()) return; // the own mine of a duel is no secret
     drawPath(layer, p, viewingMine() ? s.myMine : draftGems().filter(Boolean));
 }
 
@@ -489,7 +524,7 @@ function renderTray() {
     $('tray').innerHTML = s.gems.map((g, i) => `<li><button type="button" class="tray-gem ${d.placed[i] ? 'placed' : ''} ${d.selected === i || d.active === i ? 'selected' : ''} ${d.locked.has(i) ? 'locked' : ''}" data-i="${i}" ${over || d.locked.has(i) ? 'disabled' : ''} title="${escapeHtml(gemName(g))}" aria-label="${escapeHtml(gemName(g))}">${shapeIcon(g.shape, g.color)}</button></li>`).join('');
     $('tray').classList.toggle('hidden', viewingMine() || (placingMine() && !!s.myMine));
     $('place-tip').classList.toggle('hidden', !editable() || (s.mode !== 'online' && myProbes().length > 3 && !placingMine()));
-    const check = prefs.check ? sketchCheck() : null;
+    const check = prefs.check && aids().check ? sketchCheck() : null;
     let status = '';
     if (placingMine()) status = s.myMine ? t('waiting_hide', {name: nameOf(other(s.mySlot))}) : t('hide_hint');
     else if (viewingMine()) status = t('mine_view_note', {name: nameOf(other(s.mySlot))});
@@ -498,7 +533,7 @@ function renderTray() {
         else if (check) {
             const mine = check.filter(x => x !== null);
             status = t('sketch_explains', {n: mine.filter(Boolean).length, total: mine.length});
-        }
+        } else if (!aids().check) status = t('sketch_unchecked');
     }
     $('sketch-status').textContent = status;
 }
@@ -520,12 +555,12 @@ function renderStatus() {
         });
     } else if (s.mode === 'example') {
         $('name-me').textContent = t('example_title');
-        $('sub-me').textContent = t('score_now', {beams: s.probes.length, score: scoreOf(s)});
+        $('sub-me').textContent = t('score_now', {beams: sentBeams(s).length, score: scoreOf(s)});
         $('miner-me').classList.remove('active-turn');
     } else {
         // Survival: the wrong answers so far (the third one ends the run)
         const strikes = s.kit && s.kit.mode === 'survival' && s.wrong ? ' · ' + '✕'.repeat(s.wrong) : '';
-        $('sub-me').textContent = t('score_now', {beams: s.probes.length, score: scoreOf(s)}) + strikes;
+        $('sub-me').textContent = t('score_now', {beams: sentBeams(s).length, score: scoreOf(s)}) + strikes;
         $('miner-me').classList.remove('active-turn');
     }
     renderClocks();
@@ -581,7 +616,7 @@ function renderClocks() {
 
 function renderLog() {
     const s = session;
-    const check = prefs.check && s.status !== 'finished' ? sketchCheck() : null;
+    const check = prefs.check && aids().check === 'beams' && s.status !== 'finished' ? sketchCheck() : null;
     const items = [];
     let gi = 0;
     // Beams and answers in the order they happened
@@ -591,7 +626,7 @@ function renderLog() {
             const sw = pr.exit === null ? '#0D0B0A' : MIX[pr.colors];
             const who = s.mode === 'online' ? `<span class="log-who">${escapeHtml(nameOf(pr.s))}${pr.s !== s.mySlot ? ' ' + escapeHtml(t('log_in_your_mine')) : ''}</span>` : '';
             const mark = check && check[h.i] !== null ? `<span class="log-check ${check[h.i] ? 'ok' : 'bad'}" aria-label="${escapeHtml(t(check[h.i] ? 'sketch_ok' : 'sketch_bad'))}">${check[h.i] ? '✓' : '✗'}</span>` : '';
-            items.push(`<li class="log-item"><span class="log-n">${h.i + 1}</span><span class="log-swatch" style="background:${sw}"></span><span class="log-text">${who}${escapeHtml(probeText(pr))}</span>${mark}</li>`);
+            items.push(`<li class="log-item"><span class="log-n">${h.i + 1}</span><span class="log-swatch" style="background:${sw}"></span><span class="log-text">${who}${escapeHtml(probeText(pr))}${pr.gift ? ` <em class="log-gift">${escapeHtml(t('log_gift'))}</em>` : ''}</span>${mark}</li>`);
         } else if (h.t === 'x') {
             items.push(`<li class="log-item answer bad"><span class="log-text">${escapeHtml(t('log_timeout', {name: nameOf(h.s)}))}</span></li>`);
         } else {
@@ -622,8 +657,8 @@ function renderActions() {
     }
     const placing = placingMine();
     const placed = placing && !!s.myMine;
-    $('btn-hint').classList.toggle('hidden', online || over);
-    $('btn-hint').disabled = s.draft.locked.size >= s.gems.length - 1;
+    $('btn-hint').classList.toggle('hidden', online || over || !aids().reveals);
+    $('btn-hint').disabled = revealsLeft(s) <= 0;
     const cost = online ? 0 : K.tipCost('reveal'); // coins, with an account of GameKit
     $('hint-cost').textContent = cost ? String(cost) : '';
     $('hint-cost').classList.toggle('hidden', !cost);
@@ -703,6 +738,7 @@ function editable() {
 }
 
 function sketchChanged() {
+    session.flagged = null;
     saveLocalGame();
     renderAll();
 }
@@ -977,6 +1013,7 @@ function addProbe(pr, quiet = false) {
     s.probes.push(pr);
     s.history.push({t: 'p', i: s.probes.length - 1});
     s.lastProbe = s.probes.length - 1;
+    s.flagged = null;
     if (!quiet) {
         playSound(pr.exit === null ? 'absorbed' : 'beam', pr.colors);
         // In a duel the opponent's beams went into the own mine
@@ -1001,6 +1038,43 @@ async function confirmMine() {
     pollServer();
 }
 
+// What to say after a wrong answer in a duel: a sketch can explain every beam sent and still be wrong, because the answer counts
+// for all the entrances. Where the sketch is not checked the message does not give that away either.
+function duelWrongKey() {
+    const key = 'answer_wrong_duel';
+    if (!prefs.check || !aids().check) return key + '_blind';
+    const check = (sketchCheck() || []).filter(ok => ok !== null); // only the player's own beams
+    return check.length && check.every(Boolean) ? key + '_all' : key;
+}
+
+// A wrong answer of a player alone, where the level checks the sketch: one entrance that does not agree lights up.
+// Better one already tried; when the sketch explains them all, the beam of another entrance comes as a gift.
+// Returns the message.
+function showWrongEntrance() {
+    const s = session;
+    const check = prefs.check && aids().check ? sketchCheck() : null;
+    if (!check) return t('answer_wrong_blind', {n: PENALTY});
+    const pick = (list) => list[Math.floor(Math.random() * list.length)];
+    const missed = s.probes.map((pr, i) => i).filter(i => check[i] === false);
+    if (missed.length) {
+        s.flagged = pick(missed);
+        return t('answer_wrong_port', {n: PENALTY, beam: probeText(s.probes[s.flagged])});
+    }
+    const sketch = draftGems(), sketchMap = P.buildMap(sketch, N), map = P.buildMap(s.hidden, N);
+    const used = usedPorts();
+    const gifts = [];
+    for (let p = 0; p < N * 4; p++) {
+        if (used.has(p)) continue;
+        const real = P.trace(map, s.hidden, p), mine = P.trace(sketchMap, sketch, p);
+        if (real.exit !== mine.exit || real.colors !== mine.colors) gifts.push({s: s.mySlot, p, exit: real.exit, colors: real.colors, gift: true});
+    }
+    if (!gifts.length) return t('answer_wrong_blind', {n: PENALTY});
+    const gift = pick(gifts);
+    addProbe(gift, true);
+    s.flagged = s.probes.length - 1;
+    return t('answer_wrong_gift', {n: PENALTY, beam: probeText(gift)});
+}
+
 async function submitAnswer() {
     const s = session;
     if (placingMine()) return confirmMine();
@@ -1016,7 +1090,7 @@ async function submitAnswer() {
         if (res.error) showError(res.error);
         else if (!res.ok) {
             playSound('wrong');
-            showToast(t('answer_wrong_duel'));
+            showToast(t(duelWrongKey()));
         }
         pollServer();
         return;
@@ -1034,7 +1108,7 @@ async function submitAnswer() {
             return endGame(false, 'strikes');
         }
         playSound('wrong');
-        showToast(t('answer_wrong', {n: PENALTY}));
+        showToast(showWrongEntrance());
         saveLocalGame();
         renderAll();
     }
@@ -1043,7 +1117,7 @@ async function submitAnswer() {
 // Solo: puts one hidden gem in its true place in the sketch, for a penalty
 function revealGem() {
     const s = session;
-    if (!s || s.mode === 'online' || s.status !== 'playing') return;
+    if (!s || s.mode === 'online' || s.status !== 'playing' || revealsLeft(s) <= 0) return;
     openConfirm(t('hint_title'), t('hint_text', {n: PENALTY}), t('hint'), () => {
         if (session !== s || s.status !== 'playing' || !K.tip('reveal')) return; // with an account it costs coins
         const d = s.draft;
@@ -1219,7 +1293,7 @@ function renderLevelNote() {
     $('level-note').textContent = t('level_note_' + level, {
         n: cfg.gems,
         size: cfg.size
-    }) + (best ? ' ' + t('best_score', {score: best}) : '');
+    }) + ' ' + t('level_aids_' + level) + (best ? ' ' + t('best_score', {score: best}) : '');
 }
 
 function enterGameScreen() {
@@ -1664,7 +1738,7 @@ function endGame(won, reason, winnerSlot = 1) {
         const classic = !s.kit || s.kit.classic;
         $('gameover-title').textContent = won ? t('solved_title') : t('gave_up_title');
         $('gameover-text').textContent = won ? t('solved_text', {
-            beams: s.probes.length,
+            beams: sentBeams(s).length,
             wrong: s.wrong,
             hints: s.hints
         }) : t('gave_up_text');
@@ -1685,8 +1759,8 @@ function endGame(won, reason, winnerSlot = 1) {
                 date: s.date,
                 solved: won,
                 score,
-                beams: s.probes.length,
-                squares: squaresOf(s.probes),
+                beams: sentBeams(s).length,
+                squares: squaresOf(sentBeams(s)),
             }));
             if (won) $('btn-share-result').classList.remove('hidden');
             if (!s.counted) $('score-line').textContent = t('daily_not_counted');
@@ -1732,7 +1806,7 @@ function kitExtra(s) {
     line.className = 'kit-extra-line';
     if (s.mode === 'online') line.textContent = `${$('gameover-text').textContent} ${$('score-line').textContent}`;
     else line.textContent = s.status === 'finished' && s.guesses.some(g => g.ok)
-        ? `${t('solved_text', {beams: s.probes.length, wrong: s.wrong, hints: s.hints})} ${t('score_final', {score: scoreOf(s)})}`
+        ? `${t('solved_text', {beams: sentBeams(s).length, wrong: s.wrong, hints: s.hints})} ${t('score_final', {score: scoreOf(s)})}`
         : t('gave_up_text');
     box.append(snap, line);
     if (s.mode === 'online') { // the answer of the opponent to a rematch, kept up to date by renderRematchStatus
@@ -1774,7 +1848,7 @@ async function triggerRematch() {
 
 // The result of the Mine of the day: from the game just finished, or from today's record (the home)
 function shareResult(s = session) {
-    const rec = s && s.mode === 'daily' ? {date: s.date, score: scoreOf(s), beams: s.probes.length, squares: squaresOf(s.probes)} : dailyRecord();
+    const rec = s && s.mode === 'daily' ? {date: s.date, score: scoreOf(s), beams: sentBeams(s).length, squares: squaresOf(sentBeams(s))} : dailyRecord();
     if (!rec || typeof rec.squares !== 'string') return;
     copyText(`Prism Mine ${rec.date}: ${t('share_line', {
         score: rec.score,
@@ -1867,7 +1941,7 @@ function renderRulesModal() {
     const list = (items) => `<ul>${items.map(i => `<li>${i}</li>`).join('')}</ul>`;
     const shapes = P.SHAPE_KEYS.map(k => `<li class="rule-gem">${gemDiagram(k)}<div><strong>${escapeHtml(t('gem_' + k))}</strong><p>${escapeHtml(t('bounce_' + k))}</p></div></li>`).join('');
     const colors = ['R', 'Y', 'B', 'W', 'C', 'K'].map(c => `<li>${shapeIcon('cube', c, 18)}<span>${escapeHtml(t('color_' + c))}</span><small>${escapeHtml(t('color_' + c + '_desc'))}</small></li>`).join('');
-    const mixes = ['RY', 'BR', 'BY', 'BRY', 'RW', 'BW'].map(m => `<li><span class="mix-swatch" style="background:${MIX[m]}"></span><span>${escapeHtml(colorWords(m))}</span></li>`).join('');
+    const mixes = Object.keys(MIX).filter(m => m.length > 1).map(m => `<li><span class="mix-swatch" style="background:${MIX[m]}"></span><span>${escapeHtml(colorWords(m))} = ${escapeHtml(finalColor(m))}</span></li>`).join('');
     $('rules-body').innerHTML = `
         <section><h4>${r.goal_t}</h4><p>${r.goal}</p></section>
         <section><h4>${r.beam_t}</h4><p>${r.beam}</p></section>
@@ -1875,6 +1949,7 @@ function renderRulesModal() {
         <section><h4>${escapeHtml(t('bounce_title'))}</h4><p>${escapeHtml(t('bounce_intro'))}</p><ul class="rule-gems">${shapes}</ul></section>
         <section><h4>${r.colors_t}</h4><p>${r.colors}</p><ul class="rule-colors">${colors}</ul><ul class="rule-mix">${mixes}</ul></section>
         <section><h4>${r.answer_t}</h4><p>${r.answer}</p></section>
+        <section><h4>${r.levels_t}</h4>${list(r.levels)}</section>
         <section><h4>${r.duel_t}</h4>${list(r.duel)}</section>
         <section><h4>${r.tips_t}</h4>${list(r.tips)}</section>
         <section class="rules-credits"><h4>${escapeHtml(t('credits_title'))}</h4><p>${escapeHtml(t('credits_text'))}</p></section>`;
@@ -1886,6 +1961,21 @@ function renderHowToModal() {
     const copy = $('howto-list').cloneNode(true);
     copy.removeAttribute('id');
     target.appendChild(copy);
+}
+
+// "New in this version", once, on the home: only for a version that changes how the game is played. It stays silent
+// as soon as APP_VERSION moves on; to announce another version, put its number here.
+const NEWS_VERSION = '1.8.0';
+
+// returning = the game was opened here before: to a new player nothing has changed
+function showNews(returning) {
+    if (APP_VERSION !== NEWS_VERSION || storageGet('pm_news_seen') === NEWS_VERSION) return;
+    if (!returning) return storageSet('pm_news_seen', NEWS_VERSION);
+    const params = new URLSearchParams(location.search);
+    if (session || params.has('join') || params.has('play')) return; // on the way to a game: next time
+    const notes = RELEASES.find(rel => rel.version === NEWS_VERSION).notes;
+    $('news-list').innerHTML = (notes[currentLang] || notes.en).map(n => `<li>${n}</li>`).join('');
+    showModal('news-overlay', true);
 }
 
 function renderReleasesModal() {
@@ -2033,6 +2123,7 @@ window.onLanguageChanged = function () {
 // ==================== BOOT ====================
 document.addEventListener('DOMContentLoaded', () => {
     K = window.GameKit || KIT_STUB;
+    const returning = storageGet('pm_lang') !== null; // saved by every visit: read before setLanguage
     setLanguage(getInitialLang());
     $('kit-panel').replaceChildren(K.panel()); // who is playing, Levels, Mine of the day, Survival
     $('kit-hud').appendChild(K.hud()); // the coins, on the game screen
@@ -2222,6 +2313,7 @@ document.addEventListener('DOMContentLoaded', () => {
     }));
     $('btn-lang-menu').addEventListener('click', () => showModal('lang-overlay', true));
     document.querySelectorAll('[data-open-rules]').forEach(b => b.addEventListener('click', () => {
+        if (b.closest('#news-overlay')) showModal('news-overlay', false);
         renderRulesModal();
         showModal('rules-overlay', true);
     }));
@@ -2345,6 +2437,7 @@ document.addEventListener('DOMContentLoaded', () => {
         },
     });
     if (play === 'daily') K.showDaily();
+    showNews(returning);
 });
 
 if ('serviceWorker' in navigator) window.addEventListener('load', () => navigator.serviceWorker.register('sw.js').catch(() => {

@@ -46,6 +46,20 @@ games or their publishers. Keep other games' names out of the app title, store l
 
 ## Helpers
 
+The harder the mine, the fewer the helpers (`AIDS` in `game.js`, one row per GameKit difficulty; a duel goes by the level
+of its room). The settings can only switch off what the level allows.
+
+| Difficulty | Colour of a beam | Check my sketch | Beam paths | Gems to reveal |
+|---|---|---|---|---|
+| Very easy, Easy | every colour of the mix | beam by beam | yes | all but one |
+| Medium | final colour only | only how many beams | yes | 2 |
+| Hard, Expert | final colour only | no | no | 1 |
+| Extreme, Nightmare | final colour only | no | no | none |
+
+After a wrong answer in a game played alone, where the sketch is checked (up to Medium), an entrance that disagrees with
+the sketch lights up (`showWrongEntrance`). If every beam sent is explained, the beam of another entrance is added as a
+gift: it is not counted in the beams or in the score.
+
 - **Sketch**: place the known gems on the board as you reason.
 - **Check my sketch**: marks which beams the sketch already explains.
 - **Beam paths**: point at an entrance to see the path a beam would take through the sketch.
