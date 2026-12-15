@@ -1,6 +1,6 @@
 <?php
-$description = 'LetterHop – the free word ladder game: go from one word to another changing one letter at a time. Three levels, five languages, works offline. No sign-up.';
-$v = '1.1.0.2';
+$description = 'LetterHop – the free word ladder game: go from one word to another changing one letter at a time. Three levels, words in seven languages, works offline. No sign-up.';
+$v = '1.2.0.0';
 require dirname(__DIR__) . '/gamekit/boot.php';
 ?>
 <!DOCTYPE html>
@@ -38,7 +38,7 @@ require dirname(__DIR__) . '/gamekit/boot.php';
         "genre": "Word game",
         "operatingSystem": "Any (web browser)",
         "playMode": "SinglePlayer",
-        "inLanguage": ["en", "it", "es", "fr", "de"],
+        "inLanguage": ["en", "it", "es", "fr", "de", "pt", "zh", "ru", "ar"],
         "isAccessibleForFree": true,
         "image": "https://www.illerom.eu/letterhop/og-image.png",
         "author": { "@type": "Person", "name": "Saverio Morelli", "url": "https://www.saveriomorelli.com/" },
@@ -59,7 +59,13 @@ require dirname(__DIR__) . '/gamekit/boot.php';
     <link rel="stylesheet" href="style.css?v=<?= $v ?>">
     <script>try {
             var t = JSON.parse(localStorage.getItem('letterhop.theme'));
-            if (t === 'light' || t === 'dark') document.documentElement.setAttribute('data-theme', t)
+            if (t === 'light' || t === 'dark') document.documentElement.setAttribute('data-theme', t);
+            // Arabic reads right to left from the first paint, before i18n.js runs
+            var l = localStorage.getItem('letterhop.lang') || (navigator.language || '').slice(0, 2).toLowerCase();
+            if (l === 'ar') {
+                document.documentElement.lang = 'ar';
+                document.documentElement.dir = 'rtl'
+            }
         } catch (e) {
         }</script>
 </head>
@@ -73,7 +79,7 @@ require dirname(__DIR__) . '/gamekit/boot.php';
 <script src="releases.js?v=<?= $v ?>" defer></script>
 <script src="engine.js?v=<?= $v ?>" defer></script>
 <script src="game.js?v=<?= $v ?>" defer></script>
-<script src="../assets/getapp.js?v=3" data-app="LetterHop" data-play="com.saverio.letterhop" data-accent="#C2410C" defer></script>
+<script src="../assets/getapp.js?v=4" data-app="LetterHop" data-play="com.saverio.letterhop" data-accent="#C2410C" defer></script>
 <script src="../assets/games.js?v=3" data-current="letterhop" data-home=".home" defer></script>
 </body>
 </html>

@@ -1,5 +1,20 @@
-/* Sudoku — release notes (newest first). Each note is translated in the five languages. */
+/* Sudoku — release notes (newest first). Each note is translated in the nine languages (older ones in five). */
 window.SudokuReleases = [
+    {
+        version: '2.3.0',
+        date: '2026-12-15',
+        notes: {
+            en: ['Sudoku now speaks Portuguese, Chinese, Russian and Arabic too; in Arabic the page reads from right to left, while the grid stays as it is'],
+            it: ['Sudoku ora parla anche portoghese, cinese, russo e arabo; in arabo la pagina si legge da destra a sinistra, mentre la griglia resta com’è'],
+            es: ['Sudoku ahora también habla portugués, chino, ruso y árabe; en árabe la página se lee de derecha a izquierda y la cuadrícula se queda como está'],
+            fr: ['Sudoku parle maintenant aussi portugais, chinois, russe et arabe ; en arabe la page se lit de droite à gauche, et la grille reste telle quelle'],
+            de: ['Sudoku spricht jetzt auch Portugiesisch, Chinesisch, Russisch und Arabisch; auf Arabisch liest sich die Seite von rechts nach links, das Gitter bleibt, wie es ist'],
+            pt: ['O Sudoku agora também fala português, chinês, russo e árabe; em árabe a página é lida da direita para a esquerda, e a grade continua igual'],
+            zh: ['数独现在支持葡萄牙语、中文、俄语和阿拉伯语；阿拉伯语下页面从右向左显示，盘面保持不变'],
+            ru: ['Судоку теперь говорит и на португальском, китайском, русском и арабском; на арабском страница читается справа налево, а сетка остаётся прежней'],
+            ar: ['سودوكو يتحدث الآن البرتغالية والصينية والروسية والعربية أيضًا؛ وبالعربية تُقرأ الصفحة من اليمين إلى اليسار، بينما تبقى الشبكة كما هي'],
+        },
+    },
     {
         version: '2.2.0',
         date: '2026-12-02',

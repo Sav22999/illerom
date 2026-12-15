@@ -254,7 +254,7 @@ svg.i {
 
 .topbar .theme-tabs {
     display: none;
-    margin-right: auto;
+    margin-inline-end: auto;
 }
 
 .theme-tabs button {
@@ -346,7 +346,7 @@ svg.i {
 
 .level {
     position: relative;
-    text-align: left;
+    text-align: start;
     border: 2px solid var(--line);
     background: var(--surface);
     border-radius: 16px;
@@ -403,7 +403,7 @@ svg.i {
     cursor: pointer;
     border: 0;
     width: 100%;
-    text-align: left;
+    text-align: start;
 }
 
 .resume-wrap {
@@ -413,13 +413,13 @@ svg.i {
 
 .resume-wrap .resume-card {
     margin-bottom: 0;
-    padding-right: 54px;
+    padding-inline-end: 54px;
 }
 
 .resume-discard {
     position: absolute;
     top: 50%;
-    right: 8px;
+    inset-inline-end: 8px;
     transform: translateY(-50%);
     width: 38px;
     height: 38px;
@@ -645,7 +645,7 @@ svg.i {
     flex-direction: column;
     gap: 10px;
     margin: 16px 0 20px;
-    text-align: left;
+    text-align: start;
 }
 
 .donate-reason {
@@ -1225,7 +1225,7 @@ svg.i {
 .row-actions {
     display: flex;
     gap: 6px;
-    margin-left: auto;
+    margin-inline-start: auto;
 }
 
 .tip-card .btn {
@@ -1319,7 +1319,7 @@ svg.i {
     padding: 12px;
     border-radius: 12px;
     cursor: pointer;
-    text-align: left;
+    text-align: start;
     font-weight: 700;
 }
 
@@ -1423,7 +1423,7 @@ svg.i {
 
 .release ul {
     margin: 0;
-    padding-left: 18px;
+    padding-inline-start: 18px;
     color: var(--muted);
 }
 
@@ -1639,4 +1639,15 @@ svg.i {
     :root:not([data-theme="light"]) {
         --ga-cta-fg: #2A1204;
     }
+}
+
+/* Arabic (dir="rtl"): the page reads from the right, but the words, the ladder, the chains and the keyboard keep their letters left to right */
+[dir="rtl"] :is(.board, .example, .keyboard, .chain) {
+    direction: ltr;
+}
+
+/* The back arrow of the game bar points the way the page reads, and the switches move their knob from the right */
+[dir="rtl"] .game-bar > .icon-btn:first-child svg.i,
+[dir="rtl"] .switch {
+    transform: scaleX(-1);
 }

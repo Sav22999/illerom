@@ -14,7 +14,7 @@ require_once __DIR__ . '/db.php';
 require_once __DIR__ . '/engine.php';
 
 const ONLINE_WINDOW_SECONDS = 15;
-const LANGS = ['en', 'it', 'es', 'fr', 'de'];
+const LANGS = ['en', 'it', 'es', 'fr', 'de', 'pt', 'zh', 'ru', 'ar'];
 const TIME_CONTROLS = [0, 180, 300, 600];
 const RANDOM_TIME_CONTROL = 300; // 5 minutes per player
 const ABANDON_SECONDS = 60;

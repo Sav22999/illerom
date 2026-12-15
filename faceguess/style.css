@@ -409,7 +409,7 @@ input[type="text"]:focus {
     display: flex;
     flex-direction: column;
     gap: 14px;
-    text-align: left;
+    text-align: start;
 }
 
 .howto-list li {
@@ -470,7 +470,7 @@ input[type="text"]:focus {
 .modal-content.rules-content {
     position: relative;
     max-width: 680px;
-    text-align: left;
+    text-align: start;
     padding: 28px 28px 30px;
 }
 
@@ -506,7 +506,7 @@ input[type="text"]:focus {
 }
 
 .rule-list {
-    padding-left: 18px;
+    padding-inline-start: 18px;
     display: flex;
     flex-direction: column;
     gap: 4px;
@@ -674,7 +674,7 @@ input[type="text"]:focus {
 
 .rule-example figcaption {
     margin: 0 0 10px;
-    text-align: left;
+    text-align: start;
     font-weight: 800;
     color: var(--text);
     font-size: 14px;
@@ -723,7 +723,7 @@ input[type="text"]:focus {
 .modal-content.release-content {
     position: relative;
     max-width: 460px;
-    text-align: left;
+    text-align: start;
 }
 
 .release-content h3 {
@@ -738,12 +738,12 @@ input[type="text"]:focus {
 }
 
 .release {
-    border-left: 2px solid var(--border);
-    padding-left: 14px;
+    border-inline-start: 2px solid var(--border);
+    padding-inline-start: 14px;
 }
 
 .release.current {
-    border-left-color: var(--accent);
+    border-inline-start-color: var(--accent);
 }
 
 .release-head {
@@ -770,7 +770,7 @@ input[type="text"]:focus {
 }
 
 .release ul {
-    padding-left: 18px;
+    padding-inline-start: 18px;
     color: var(--text-muted);
     font-size: 14px;
     line-height: 1.5;
@@ -783,7 +783,7 @@ input[type="text"]:focus {
 .modal-content.donate-content {
     position: relative;
     max-width: 460px;
-    text-align: left;
+    text-align: start;
 }
 
 .donate-content h3 {
@@ -876,11 +876,11 @@ input[type="text"]:focus {
     }
 
     .hero {
-        text-align: left;
+        text-align: start;
     }
 
     .hero .logo-area {
-        text-align: left;
+        text-align: start;
         margin-bottom: 28px;
     }
 
@@ -1034,7 +1034,7 @@ input[type="text"]:focus {
     color: var(--text);
     font-size: 16px;
     font-weight: 700;
-    text-align: left;
+    text-align: start;
     cursor: pointer;
     transition: border-color 0.2s, background 0.2s;
 }
@@ -1058,7 +1058,7 @@ input[type="text"]:focus {
 }
 
 .lang-check {
-    margin-left: auto;
+    margin-inline-start: auto;
     color: var(--accent-light);
     opacity: 0;
 }
@@ -2211,7 +2211,7 @@ input[type="text"]:focus {
 }
 
 .q-entry.final {
-    border-left: 3px solid var(--yellow);
+    border-inline-start: 3px solid var(--yellow);
 }
 
 .q-name {
@@ -2893,7 +2893,7 @@ input[type="text"]:focus {
         width: clamp(320px, 28vw, 400px);
         flex-shrink: 0;
         border-top: none;
-        border-left: 1px solid var(--border);
+        border-inline-start: 1px solid var(--border);
         box-shadow: none;
         padding: 18px 18px calc(18px + var(--safe-bottom));
         display: flex;
@@ -2926,7 +2926,7 @@ input[type="text"]:focus {
         border-radius: 16px;
         color: var(--text);
         cursor: pointer;
-        text-align: left;
+        text-align: start;
         transition: background 0.2s;
     }
 
@@ -3072,7 +3072,7 @@ input[type="text"]:focus {
     }
 
     .answer-head p {
-        text-align: left;
+        text-align: start;
     }
 
     .answer-buttons .btn {
@@ -3446,7 +3446,7 @@ input[type="text"]:focus {
 
     .answer-head p {
         font-size: 14px;
-        text-align: left;
+        text-align: start;
     }
 
     .answer-buttons .btn {
@@ -3659,7 +3659,7 @@ input[type="text"]:focus {
 }
 
 .kit-panel .gk-panel {
-    text-align: left;
+    text-align: start;
 }
 
 .kit-hud:empty {
@@ -3775,7 +3775,7 @@ input[type="text"]:focus {
 .modal-content.question-content {
     position: relative;
     max-width: 560px;
-    text-align: left;
+    text-align: start;
 }
 
 .question-content h3 {
@@ -3816,7 +3816,7 @@ input[type="text"]:focus {
     font-size: 14px;
     font-weight: 700;
     cursor: pointer;
-    text-align: left;
+    text-align: start;
     transition: background 0.2s, border-color 0.2s;
 }
 
@@ -4014,4 +4014,25 @@ input[type="text"]:focus {
     --ga-cta-radius: 12px;
     --ga-cta-weight: 800;
     --ga-cta-shadow: 0 6px 18px color-mix(in srgb, var(--accent) 30%, transparent);
+}
+
+/* Arabic (dir="rtl"): the page reads from the right, but the boards of faces keep their order, so both players see the same layout */
+[dir="rtl"] :is(.game-board, .mini-board, .zoom-stage, .logo-faces) {
+    direction: ltr;
+}
+
+/* Arrows that mean "go on" point the way the text reads */
+[dir="rtl"] :is(.rules-more, #btn-continue, #btn-solo-end, #btn-end-turn) svg {
+    transform: scaleX(-1);
+}
+
+/* Nine languages are too many little buttons next to "Games" on tablets: there the phone's language menu is used */
+@media (max-width: 960px) {
+    .lang-selector {
+        display: none;
+    }
+
+    .lang-toggle {
+        display: inline-flex;
+    }
 }

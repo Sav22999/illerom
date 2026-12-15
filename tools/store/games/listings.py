@@ -36,7 +36,7 @@ YOUR ACCOUNT, IF YOU WANT ONE
 
 FREE AND RESPECTFUL
 • 100% free, no ads, no trackers, no in-app purchases
-• Available in English, Italian, Spanish, French and German
+• Available in English, Italian, Spanish, French, German, Portuguese, Chinese, Russian and Arabic
 • Light and dark theme
 • Made by Saverio Morelli, part of Illerom, a collection of open projects
 """
@@ -66,7 +66,7 @@ IL TUO ACCOUNT, SE LO VUOI
 
 GRATIS E RISPETTOSO
 • 100% gratis, senza pubblicità, senza tracciamenti, senza acquisti in-app
-• Disponibile in italiano, inglese, spagnolo, francese e tedesco
+• Disponibile in italiano, inglese, spagnolo, francese, tedesco, portoghese, cinese, russo e arabo
 • Tema chiaro e scuro
 • Realizzato da Saverio Morelli, parte di Illerom, una raccolta di progetti aperti
 """
@@ -101,8 +101,6 @@ IMPARA GIOCANDO
         daily_what='game against the computer', daily_what_it='la partita del giorno contro il computer',
         round_what='game', round_what_it='una partita', badges=26,
         online_extra=', online or with a code', online_extra_it=', online o con un codice',
-        languages='English, Italian, Spanish, French, German, Portuguese, Chinese, Russian and Arabic',
-        languages_it='italiano, inglese, spagnolo, francese, tedesco, portoghese, cinese, russo e arabo',
         category='Game → Board (alternative: Strategy)', tags='Chess, Board game, Multiplayer, Brain games, Strategy',
         order=['Play your way', 'Real chess', 'Earn your stars', 'Learn the tricks', '300 levels', 'Who made it']),
     'sudoku': dict(
@@ -172,14 +170,14 @@ IMPARA A RAGIONARE
 • Every puzzle has a shortest route made of everyday words
 • Two-step tips: first which letter to change, then the word
 • At the end, see your chain next to the shortest one
-• Five languages with their own dictionaries: English, Italian, Spanish, French and German
+• Seven languages with their own dictionaries: English, Italian, Spanish, French, German, Portuguese and Russian
 • Works offline after the first launch''',
         game_it='''UN GIOCO DI PAROLE PER MENTI CURIOSE
 • Parole di cinque o sei lettere, scale da quattro a otto passaggi
 • Ogni puzzle ha una strada più corta fatta di parole comuni
 • Aiuti in due passi: prima quale lettera cambiare, poi la parola
 • Alla fine, la tua catena accanto alla più corta
-• Cinque lingue con i loro dizionari: italiano, inglese, spagnolo, francese e tedesco
+• Sette lingue con i loro dizionari: italiano, inglese, spagnolo, francese, tedesco, portoghese e russo
 • Funziona offline dopo il primo avvio''',
         daily_what='ladder', daily_what_it='la scala', round_what='ladder', round_what_it='una scala', badges=25,
         online_extra='', online_extra_it='',
@@ -267,9 +265,6 @@ def common(lang, g):
         c = '\n'.join(l for l in c.split('\n') if not (l.startswith('• Daily challenge') or l.startswith('• Sfida del giorno')))
         c = c.replace('LEVELS, DAILY CHALLENGE AND SURVIVAL', 'LEVELS AND SURVIVAL').replace('LIVELLI, SFIDA DEL GIORNO E SOPRAVVIVENZA', 'LIVELLI E SOPRAVVIVENZA')
     c = c.format(daily_what=g['daily_what' + sfx], round_what=g['round_what' + sfx], badges=g['badges'], name=g['name'], online_extra=g['online_extra' + sfx]).strip()
-    if g.get('languages' + sfx):  # a game translated into more than the five usual languages
-        c = c.replace('• Available in English, Italian, Spanish, French and German', '• Available in ' + g['languages'])
-        c = c.replace('• Disponibile in italiano, inglese, spagnolo, francese e tedesco', '• Disponibile in ' + g.get('languages_it', ''))
     return c
 
 

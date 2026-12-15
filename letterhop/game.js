@@ -43,6 +43,24 @@
     const settings = Object.assign({match: true, timer: true}, store.get('settings', {}));
     const saveSettings = () => store.set('settings', settings);
 
+    // ---------- language of the words ----------
+    /** Without a choice the words follow the language of the texts when it has a word list, otherwise English. */
+    const defaultWordLang = () => (E.WORD_LANGS[I.getLang()] ? I.getLang() : 'en');
+
+    /** The language of the words: games, saved games, recent puzzles, daily challenge and Survival all use it. */
+    function wordLang() {
+        const chosen = store.get('wordLang', null);
+        return chosen && E.WORD_LANGS[chosen] ? chosen : defaultWordLang();
+    }
+
+    /** Choosing the default again forgets the choice, so the words follow the texts again. */
+    function setWordLang(l) {
+        if (!E.WORD_LANGS[l]) return;
+        if (l === defaultWordLang()) store.del('wordLang'); else store.set('wordLang', l);
+        E.load(l, VERSION).catch(() => { /* retried when a game starts */
+        });
+    }
+
     // ---------- DOM helpers ----------
     function h(tag, attrs, ...kids) {
         const m = /^([a-z0-9]+)?((?:[.#][\w-]+)*)$/i.exec(tag);
@@ -481,7 +499,7 @@
     }
 
     function startGame(level, len, kit) {
-        withWords(I.getLang(), () => newGame(level, len, kit));
+        withWords(wordLang(), () => newGame(level, len, kit));
     }
 
     function resume(saved) {
@@ -563,7 +581,7 @@
                                 type: 'button',
                                 onclick: () => resume(saved)
                             }, h('img.mini', {src: 'icons/favicon.svg', alt: ''}),
-                            h('div', h('strong', t('continue_game')), h('span', `${up(saved.start)} → ${up(saved.target)} · ${savedLabel(saved)}`))),
+                            h('div', h('strong', t('continue_game')), h('span', `${up(saved.start)} → ${up(saved.target)} · ${savedLabel(saved)}${saved.lang !== wordLang() ? ' · ' + E.WORD_LANGS[saved.lang] : ''}`))),
                         h('button.resume-discard', {
                             type: 'button',
                             title: t('discard_title'),
@@ -638,7 +656,31 @@
                     m.close();
                     screen === 'game' ? renderGame() : showHome();
                 }
-            }, h('span', label), k === I.getLang() ? icon('tick') : null)))]);
+            }, h('span', label), k === I.getLang() ? icon('tick') : null))),
+            // The words can be in another language than the texts (the only choice for the texts without a word list)
+            h('h3', {style: 'margin-top:18px'}, t('word_lang')), wordLangList(() => {
+                m.close();
+                if (screen !== 'game') showHome();
+            })]);
+    }
+
+    /** The languages of the words, by their own names; `picked` runs after a choice. */
+    function wordLangList(picked) {
+        const now = wordLang();
+        return [h('p.muted', t('word_lang_hint')), h('div.menu-list.lang-list', Object.entries(E.WORD_LANGS).map(([k, label]) =>
+            h('button', {
+                type: 'button', lang: k, onclick: () => {
+                    setWordLang(k);
+                    picked();
+                }
+            }, h('span', label), k === now ? icon('tick') : null)))];
+    }
+
+    function showWordLangs(picked) {
+        const m = modal([h('h3', t('word_lang')), wordLangList(() => {
+            m.close();
+            picked();
+        })]);
     }
 
     function themeTabs() {
@@ -910,9 +952,13 @@
                 seg.querySelectorAll('button').forEach(b => b.classList.toggle('sel', b === e.currentTarget));
             }
         }, t('theme_' + k))));
+        // The language of the words: the next game uses it, the one being played keeps its own
+        const words = h('span', {style: 'color:var(--muted)'}, E.WORD_LANGS[wordLang()]);
         modal([h('h3', t('settings')), row('match', t('set_match')), row('timer', t('set_timer')),
             h('div.setting', {style: 'display:block'}, h('div', {style: 'margin-bottom:8px'}, t('theme')), seg),
-            h('div.setting', {onclick: showLanguages}, h('span', t('language')), h('span', {style: 'color:var(--muted)'}, I.LANGS[I.getLang()]))]);
+            h('div.setting', {onclick: showLanguages}, h('span', t('language')), h('span', {style: 'color:var(--muted)'}, I.LANGS[I.getLang()])),
+            h('div.setting', {onclick: () => showWordLangs(() => words.textContent = E.WORD_LANGS[wordLang()])},
+                h('span', t('word_lang'), h('small', {style: 'display:block;color:var(--muted);font-weight:400'}, t('word_lang_hint'))), words)]);
     }
 
     // ---------- keyboard ----------
@@ -926,9 +972,10 @@
         if (e.ctrlKey || e.metaKey || e.altKey) return;
         const k = e.key;
         // Every key the game uses is consumed, so the browser does not react to it too
-        if (/^[a-zA-Z]$/.test(k)) {
+        const typed = E.keyLetter(G.lang, k);
+        if (typed) {
             e.preventDefault();
-            letter(k);
+            letter(typed);
             return;
         }
         if (k === 'Backspace') {
@@ -995,7 +1042,7 @@
         home: showHome,
         survivalText: () => t('survival_text', {n: SURVIVAL_EXTRA}),
     });
-    E.load(I.getLang(), VERSION).catch(() => { /* retried when a game starts */
+    E.load(wordLang(), VERSION).catch(() => { /* retried when a game starts */
     });
 })();
 

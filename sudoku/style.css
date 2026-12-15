@@ -248,7 +248,7 @@ svg.i {
 
 .topbar .theme-tabs {
     display: none;
-    margin-right: auto;
+    margin-inline-end: auto;
 }
 
 .theme-tabs button {
@@ -340,7 +340,7 @@ svg.i {
 
 .level {
     position: relative;
-    text-align: left;
+    text-align: start;
     border: 2px solid var(--line);
     background: var(--surface);
     border-radius: 16px;
@@ -397,7 +397,7 @@ svg.i {
     cursor: pointer;
     border: 0;
     width: 100%;
-    text-align: left;
+    text-align: start;
 }
 
 .resume-wrap {
@@ -407,13 +407,13 @@ svg.i {
 
 .resume-wrap .resume-card {
     margin-bottom: 0;
-    padding-right: 54px;
+    padding-inline-end: 54px;
 }
 
 .resume-discard {
     position: absolute;
     top: 50%;
-    right: 8px;
+    inset-inline-end: 8px;
     transform: translateY(-50%);
     width: 38px;
     height: 38px;
@@ -639,7 +639,7 @@ svg.i {
     flex-direction: column;
     gap: 10px;
     margin: 16px 0 20px;
-    text-align: left;
+    text-align: start;
 }
 
 .donate-reason {
@@ -1232,7 +1232,7 @@ svg.i {
     padding: 12px;
     border-radius: 12px;
     cursor: pointer;
-    text-align: left;
+    text-align: start;
     font-weight: 700;
 }
 
@@ -1336,7 +1336,7 @@ svg.i {
 
 .release ul {
     margin: 0;
-    padding-left: 18px;
+    padding-inline-start: 18px;
     color: var(--muted);
 }
 
@@ -1437,7 +1437,7 @@ svg.i {
 .learn-body { max-width: 640px; margin: 0 auto; padding: 4px 16px calc(28px + env(safe-area-inset-bottom)); }
 .learn-intro { color: var(--muted); margin: 0 0 14px; }
 .learn-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
-.learn-item { display: flex; align-items: center; gap: 12px; width: 100%; padding: 12px 14px; border: 1px solid var(--line); border-radius: var(--r); background: var(--surface); color: var(--text); font: inherit; text-align: left; cursor: pointer; }
+.learn-item { display: flex; align-items: center; gap: 12px; width: 100%; padding: 12px 14px; border: 1px solid var(--line); border-radius: var(--r); background: var(--surface); color: var(--text); font: inherit; text-align: start; cursor: pointer; }
 .learn-item:hover { border-color: var(--primary); }
 .learn-item strong { display: block; }
 .learn-item small { color: var(--muted); }
@@ -1512,4 +1512,17 @@ svg.i {
     :root:not([data-theme="light"]) {
         --ga-cta-fg: #07152F;
     }
+}
+
+/* Arabic (dir="rtl"): the page reads from the right, but the grid, its pencil notes and the number pad keep 1–9 from left to right */
+[dir="rtl"] :is(.board, .notes, .pad) {
+    direction: ltr;
+}
+
+[dir="rtl"] :is(.game-bar, .learn-bar) > .icon-btn:first-child svg.i {
+    transform: scaleX(-1);
+}
+
+[dir="rtl"] .switch {
+    transform: scaleX(-1);
 }

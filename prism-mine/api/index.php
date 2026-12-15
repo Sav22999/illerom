@@ -19,7 +19,7 @@ require_once __DIR__ . '/engine.php';
 // still has one last turn, only for an answer: right is a draw, anything else and the first one wins.
 // The `mine` column only holds the set of gems of the round; p1_mine and p2_mine are the two hidden mines.
 const ONLINE_WINDOW_SECONDS = 15;
-const LANGS = ['en', 'it', 'es', 'fr', 'de'];
+const LANGS = ['en', 'it', 'es', 'fr', 'de', 'pt', 'zh', 'ru', 'ar'];
 const LEVELS = ['easy', 'medium', 'hard'];
 const TIME_CONTROLS = [0, 30, 60, 120]; // seconds per turn; when they run out the turn passes
 const RANDOM_TIME_CONTROL = 60;

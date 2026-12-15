@@ -1,7 +1,22 @@
-const APP_VERSION = '1.4.0';
+const APP_VERSION = '1.5.0';
 
 // Newest first. Each entry lists notes per language; English is the fallback.
 const RELEASES = [
+    {
+        version: '1.5.0',
+        date: '2026-12-15',
+        notes: {
+            en: ['Sea Battle now speaks Portuguese, Chinese, Russian and Arabic too; in Arabic the page reads from right to left, while the grids keep A–J from the left'],
+            it: ['Battaglia Navale ora parla anche portoghese, cinese, russo e arabo; in arabo la pagina si legge da destra a sinistra, mentre le griglie tengono A–J da sinistra'],
+            es: ['Batalla Naval ahora también habla portugués, chino, ruso y árabe; en árabe la página se lee de derecha a izquierda, mientras las cuadrículas mantienen A–J desde la izquierda'],
+            fr: ['La Bataille Navale parle maintenant aussi portugais, chinois, russe et arabe ; en arabe, la page se lit de droite à gauche, tandis que les grilles gardent A–J depuis la gauche'],
+            de: ['Schiffe versenken spricht jetzt auch Portugiesisch, Chinesisch, Russisch und Arabisch; auf Arabisch liest sich die Seite von rechts nach links, die Gitter behalten A–J von links'],
+            pt: ['A Batalha Naval agora também fala português, chinês, russo e árabe; em árabe a página é lida da direita para a esquerda, enquanto as grades mantêm A–J a partir da esquerda'],
+            zh: ['海战棋现在支持葡萄牙语、中文、俄语和阿拉伯语；阿拉伯语下页面从右向左显示，而海域仍从左边开始标 A–J'],
+            ru: ['Морской бой теперь говорит и на португальском, китайском, русском и арабском; на арабском страница читается справа налево, а поля по-прежнему начинаются с A слева'],
+            ar: ['المعركة البحرية تتحدث الآن البرتغالية والصينية والروسية والعربية أيضًا؛ بالعربية تُقرأ الصفحة من اليمين إلى اليسار، بينما تبقى الشبكات من A إلى J بدءًا من اليسار'],
+        },
+    },
     {
         version: '1.4.0',
         date: '2026-12-02',

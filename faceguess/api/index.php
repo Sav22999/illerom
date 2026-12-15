@@ -15,7 +15,7 @@ require_once __DIR__ . '/characters.php';
 const BOARD_SIZE = 24;
 const ONLINE_WINDOW_SECONDS = 15;
 const MODES = ['online', 'inperson'];
-const LANGS = ['en', 'it', 'es', 'fr', 'de'];
+const LANGS = ['en', 'it', 'es', 'fr', 'de', 'pt', 'zh', 'ru', 'ar'];
 
 $action = $_GET['action'] ?? $_POST['action'] ?? '';
 

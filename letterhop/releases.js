@@ -1,5 +1,20 @@
-/* LetterHop — release notes (newest first). Each note is translated in the five languages. */
+/* LetterHop — release notes (newest first). Each note lists its languages; English is the fallback. */
 window.LetterHopReleases = [
+    {
+        version: '1.2.0',
+        date: '2026-12-15',
+        notes: {
+            en: ['LetterHop now speaks Portuguese, Chinese, Russian and Arabic too, with the whole page from right to left in Arabic', 'New word lists in Portuguese and Russian', 'Choose the language of the words in the settings: the interface stays in yours'],
+            it: ['LetterHop ora parla anche portoghese, cinese, russo e arabo, con tutta la pagina da destra a sinistra in arabo', 'Nuovi elenchi di parole in portoghese e russo', 'Scegli la lingua delle parole nelle impostazioni: l’interfaccia resta nella tua'],
+            es: ['LetterHop ahora también habla portugués, chino, ruso y árabe, con toda la página de derecha a izquierda en árabe', 'Nuevas listas de palabras en portugués y ruso', 'Elige el idioma de las palabras en los ajustes: la interfaz sigue en el tuyo'],
+            fr: ['LetterHop parle maintenant aussi portugais, chinois, russe et arabe, avec toute la page de droite à gauche en arabe', 'Nouvelles listes de mots en portugais et en russe', 'Choisis la langue des mots dans les réglages : l’interface reste dans la tienne'],
+            de: ['LetterHop spricht jetzt auch Portugiesisch, Chinesisch, Russisch und Arabisch, auf Arabisch mit der ganzen Seite von rechts nach links', 'Neue Wortlisten auf Portugiesisch und Russisch', 'Wähle die Sprache der Wörter in den Einstellungen: Die Oberfläche bleibt in deiner'],
+            pt: ['O LetterHop agora também fala português, chinês, russo e árabe, com a página inteira da direita para a esquerda em árabe', 'Novas listas de palavras em português e russo', 'Escolha o idioma das palavras nas configurações: a interface continua no seu'],
+            zh: ['LetterHop 现在支持葡萄牙语、中文、俄语和阿拉伯语，阿拉伯语下整个页面从右向左显示', '新增葡萄牙语和俄语单词表', '可以在设置中选择单词的语言，界面仍然使用你的语言'],
+            ru: ['LetterHop теперь говорит и на португальском, китайском, русском и арабском; на арабском вся страница читается справа налево', 'Новые списки слов на португальском и русском', 'Язык слов можно выбрать в настройках, а интерфейс останется на твоём языке'],
+            ar: ['LetterHop يتحدث الآن البرتغالية والصينية والروسية والعربية أيضًا، والصفحة كلها من اليمين إلى اليسار بالعربية', 'قوائم كلمات جديدة بالبرتغالية والروسية', 'اختر لغة الكلمات من الإعدادات، وتبقى الواجهة بلغتك'],
+        },
+    },
     {
         version: '1.1.0',
         date: '2026-12-02',

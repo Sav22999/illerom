@@ -1,6 +1,6 @@
 <?php
 $description = 'Free online Sea Battle (Battaglia Navale): place your fleet and sink your opponent\'s. Play a friend with a room code, a random opponent, on the same device or against the computer. No sign-up.';
-$v = '1.4.0.4';
+$v = '1.5.0.1';
 require dirname(__DIR__) . '/gamekit/boot.php';
 $icon = fn($d, $size = 18, $sw = 2.2) => '<svg viewBox="0 0 24 24" width="' . $size . '" height="' . $size . '" fill="none" stroke="currentColor" stroke-width="' . $sw . '" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' . $d . '</svg>';
 $ICON_CLOSE = $icon('<path d="M6 6l12 12M18 6L6 18"/>', 20, 2.4);
@@ -62,14 +62,14 @@ $bonusSwitch = fn($id) => '<label class="option-row compact"><span><span data-i1
             "@context": "https://schema.org",
             "@type": ["VideoGame", "WebApplication"],
             "name": "Sea Battle",
-            "alternateName": ["Battaglia Navale", "Batalla Naval", "Bataille Navale", "Schiffe versenken"],
+            "alternateName": ["Battaglia Navale", "Batalla Naval", "Bataille Navale", "Schiffe versenken", "Batalha Naval", "海战棋", "Морской бой", "المعركة البحرية"],
             "url": "https://www.illerom.eu/sea-battle/",
             "description": <?= json_encode($description, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES) ?>,
             "applicationCategory": "GameApplication",
             "genre": "Board game",
             "operatingSystem": "Any (web browser)",
             "playMode": ["MultiPlayer", "SinglePlayer"],
-            "inLanguage": ["en", "it", "es", "fr", "de"],
+            "inLanguage": ["en", "it", "es", "fr", "de", "pt", "zh", "ru", "ar"],
             "isAccessibleForFree": true,
             "image": "https://www.illerom.eu/sea-battle/og-image.png",
             "author": {"@type": "Person", "name": "Saverio Morelli", "url": "https://www.saveriomorelli.com/"},
@@ -119,7 +119,7 @@ $bonusSwitch = fn($id) => '<label class="option-row compact"><span><span data-i1
                 <span data-theme-label="dark" data-i18n="theme_dark" hidden>Dark</span>
             </button>
             <div class="lang-selector" id="lang-selector">
-                <?php foreach (['en', 'it', 'es', 'fr', 'de'] as $code): ?>
+                <?php foreach (['en', 'it', 'es', 'fr', 'de', 'pt', 'zh', 'ru', 'ar'] as $code): ?>
                     <button type="button" class="lang-btn" data-lang="<?= $code ?>"><?= strtoupper($code) ?></button>
                 <?php endforeach; ?>
             </div>
@@ -525,7 +525,7 @@ $bonusSwitch = fn($id) => '<label class="option-row compact"><span><span data-i1
             <button type="button" class="modal-close" data-close data-i18n-title="close"><?= $ICON_CLOSE ?></button>
             <h3 data-i18n="language_title">Language</h3>
             <div class="lang-options" role="listbox">
-                <?php foreach (['en' => 'English', 'it' => 'Italiano', 'es' => 'Español', 'fr' => 'Français', 'de' => 'Deutsch'] as $code => $label): ?>
+                <?php foreach (['en' => 'English', 'it' => 'Italiano', 'es' => 'Español', 'fr' => 'Français', 'de' => 'Deutsch', 'pt' => 'Português', 'zh' => '中文', 'ru' => 'Русский', 'ar' => 'العربية'] as $code => $label): ?>
                     <button type="button" class="lang-option" data-lang="<?= $code ?>" lang="<?= $code ?>"><span
                                 class="lang-code"><?= strtoupper($code) ?></span><?= $label ?><span
                                 class="lang-check"><?= $ICON_CHECK ?></span></button>
@@ -659,7 +659,7 @@ $bonusSwitch = fn($id) => '<label class="option-row compact"><span><span data-i1
 <script src="releases.js?v=<?= $v ?>" defer></script>
 <script src="learn.js?v=<?= $v ?>" defer></script>
 <script src="game.js?v=<?= $v ?>" defer></script>
-<script src="../assets/getapp.js?v=3" data-app="Sea Battle" data-play="com.saverio.seabattle" data-accent="#0E7A72" defer></script>
+<script src="../assets/getapp.js?v=4" data-app="Sea Battle" data-play="com.saverio.seabattle" data-accent="#0E7A72" defer></script>
 <script src="../assets/games.js?v=3" data-current="sea-battle" data-home="#screen-lobby.active" defer></script>
 </body>
 </html>

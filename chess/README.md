@@ -12,7 +12,7 @@ Available as a web app and as an Android app for the Google Play Store.
 - **Help and rules**: legal move highlighting, piece guides, and hints.
 - **Customisation**: board themes and piece sets, adjustable game clock, real-time chat.
 - **Auto, Light, or Dark theme**: tabs on desktop, a toggle button on phones (`theme.js`).
-- **Multilingual**: Italian, English, Spanish, French, German.
+- **Multilingual**: Italian, English, Spanish, French, German, Portuguese, Chinese, Russian and Arabic (right to left).
 - **No account, no advertisements**: 100% free.
 
 ## Android App (Google Play)

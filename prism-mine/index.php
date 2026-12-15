@@ -1,6 +1,6 @@
 <?php
 $description = 'Prism Mine: a free deduction game. Send beams of light into a dark mine, watch where they come out and in which colour, and work out where the gems are hidden. Solo, daily mine and online duels. No sign-up.';
-$v = '1.6.0.4';
+$v = '1.7.0.1';
 require dirname(__DIR__) . '/gamekit/boot.php';
 $icon = fn($d, $size = 18, $sw = 2.2) => '<svg viewBox="0 0 24 24" width="' . $size . '" height="' . $size . '" fill="none" stroke="currentColor" stroke-width="' . $sw . '" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' . $d . '</svg>';
 $ICON_CLOSE = $icon('<path d="M6 6l12 12M18 6L6 18"/>', 20, 2.4);
@@ -66,7 +66,7 @@ $levelChips = function ($name, $default) {
             "genre": "Puzzle",
             "operatingSystem": "Any (web browser)",
             "playMode": ["MultiPlayer", "SinglePlayer"],
-            "inLanguage": ["en", "it", "es", "fr", "de"],
+            "inLanguage": ["en", "it", "es", "fr", "de", "pt", "zh", "ru", "ar"],
             "isAccessibleForFree": true,
             "image": "https://www.illerom.eu/prism-mine/og-image.png",
             "author": {"@type": "Person", "name": "Saverio Morelli", "url": "https://www.saveriomorelli.com/"},
@@ -117,7 +117,7 @@ $levelChips = function ($name, $default) {
                 <span data-theme-label="dark" data-i18n="theme_dark" hidden>Dark</span>
             </button>
             <div class="lang-selector">
-                <?php foreach (['en', 'it', 'es', 'fr', 'de'] as $code): ?>
+                <?php foreach (['en', 'it', 'es', 'fr', 'de', 'pt', 'zh', 'ru', 'ar'] as $code): ?>
                     <button type="button" class="lang-btn" data-lang="<?= $code ?>"><?= strtoupper($code) ?></button>
                 <?php endforeach; ?>
             </div>
@@ -461,7 +461,7 @@ $levelChips = function ($name, $default) {
             <button type="button" class="modal-close" data-close data-i18n-title="close"><?= $ICON_CLOSE ?></button>
             <h3 data-i18n="language_title">Language</h3>
             <div class="lang-options">
-                <?php foreach (['en' => 'English', 'it' => 'Italiano', 'es' => 'Español', 'fr' => 'Français', 'de' => 'Deutsch'] as $code => $label): ?>
+                <?php foreach (['en' => 'English', 'it' => 'Italiano', 'es' => 'Español', 'fr' => 'Français', 'de' => 'Deutsch', 'pt' => 'Português', 'zh' => '中文', 'ru' => 'Русский', 'ar' => 'العربية'] as $code => $label): ?>
                     <button type="button" class="lang-option" data-lang="<?= $code ?>" lang="<?= $code ?>"><span
                                 class="lang-code"><?= strtoupper($code) ?></span><?= $label ?><span
                                 class="lang-check"><?= $ICON_CHECK ?></span></button>
@@ -588,7 +588,7 @@ $levelChips = function ($name, $default) {
 <script src="releases.js?v=<?= $v ?>"></script>
 <script src="learn.js?v=<?= $v ?>"></script>
 <script src="game.js?v=<?= $v ?>"></script>
-<script src="../assets/getapp.js?v=3" data-app="Prism Mine" data-play="com.saverio.prismmine" data-accent="#B4660C" defer></script>
+<script src="../assets/getapp.js?v=4" data-app="Prism Mine" data-play="com.saverio.prismmine" data-accent="#B4660C" defer></script>
 <script src="../assets/games.js?v=3" data-current="prism-mine" data-home="#screen-lobby.active" defer></script>
 </body>
 </html>

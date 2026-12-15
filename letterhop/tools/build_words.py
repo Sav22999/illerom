@@ -1,15 +1,19 @@
 """Builds words/<lang>.json from the output of check_words.py.
-   python build_words.py <work dir> <project dir>
+   python build_words.py <work dir> <project dir> [languages...]   (all of them when none is given)
    The minimum of a puzzle is measured on the whole dictionary, so nobody can beat it,
    and at least one solution of that length uses only common words."""
 import collections, json, os, random, sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from filters import load, DROP, LOAN
+from filters import load, lemmas, DROP, LOAN
 
 S, OUT = sys.argv[1], sys.argv[2]
+LANGS = sys.argv[3:] or ['it', 'en', 'es', 'fr', 'de', 'pt', 'ru']
+LEMMA_ENDS = {'ru'}   # languages whose start and end words are dictionary stems only (nominative, infinitive...)
 LENGTHS, LEVELS, PER_LEVEL = (5, 6), (4, 6, 8), 600
 cap = {4: 2, 6: 3, 8: 6}   # how many puzzles may share a start or an end word
 Z_END, Z_PATH = 3.5, 2.8
+# Russian spreads a word's frequency over many case forms: a stem is familiar at a lower figure
+Z_END_LANG = {'ru': 2.7}
 
 def graph(words):
     buckets = collections.defaultdict(list)
@@ -30,8 +34,9 @@ def bfs(g, start):
             if v not in dist: dist[v] = dist[u] + 1; queue.append(v)
     return dist
 
-for lang in ('it', 'en', 'es', 'fr', 'de'):
+for lang in LANGS:
     data, bad, names, proper = load(S, lang)
+    stems = lemmas(S, lang) if lang in LEMMA_ENDS else None
     drop, loan = set(DROP[lang].split()) | bad, set(LOAN[lang].split())
     res = {'words': {}, 'common': {}, 'puzzles': {}}
     for L in LENGTHS:
@@ -47,7 +52,7 @@ for lang in ('it', 'en', 'es', 'fr', 'de'):
         fine = lambda w: w in main and w not in names and w not in proper and w not in loan
         common = sorted((w for w in allw if fine(w) and data[w][1] >= Z_PATH), key=lambda w: -data[w][1])
         cset = set(common)
-        ends = [w for w in common if data[w][1] >= Z_END]
+        ends = [w for w in common if data[w][1] >= Z_END_LANG.get(lang, Z_END) and (stems is None or w in stems)]
         endset = set(ends)
         rest = sorted((w for w in allw if w not in cset), key=lambda w: -data[w][1])
         cg = {w: [v for v in g[w] if v in cset] for w in common}

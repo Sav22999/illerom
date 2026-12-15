@@ -1,6 +1,6 @@
 <?php
 $description = 'Free online Connect Four (Forza Quattro): play a friend with a room code, a random opponent, on the same device or against the computer. Customise disc colors, clock and chat. No sign-up.';
-$v = '1.3.1.2';
+$v = '1.3.1.3';
 require dirname(__DIR__) . '/gamekit/boot.php';
 $icon = fn($d, $size = 18, $sw = 2.2) => '<svg viewBox="0 0 24 24" width="' . $size . '" height="' . $size . '" fill="none" stroke="currentColor" stroke-width="' . $sw . '" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' . $d . '</svg>';
 $ICON_CLOSE = $icon('<path d="M6 6l12 12M18 6L6 18"/>', 20, 2.4);
@@ -75,7 +75,11 @@ $timeChips = function ($name, $default) {
             "it",
             "es",
             "fr",
-            "de"
+            "de",
+            "pt",
+            "zh",
+            "ru",
+            "ar"
         ],
         "isAccessibleForFree": true,
         "image": "https://www.illerom.eu/connect-four/og-image.png",
@@ -136,6 +140,10 @@ $timeChips = function ($name, $default) {
             <button type="button" class="lang-btn" data-lang="es">ES</button>
             <button type="button" class="lang-btn" data-lang="fr">FR</button>
             <button type="button" class="lang-btn" data-lang="de">DE</button>
+            <button type="button" class="lang-btn" data-lang="pt">PT</button>
+            <button type="button" class="lang-btn" data-lang="zh">ZH</button>
+            <button type="button" class="lang-btn" data-lang="ru">RU</button>
+            <button type="button" class="lang-btn" data-lang="ar">AR</button>
         </div>
         <button type="button" class="lang-toggle" id="btn-lang-menu" aria-haspopup="dialog"
                 data-i18n-title="language_title">
@@ -540,7 +548,7 @@ $timeChips = function ($name, $default) {
                     data-i18n-title="close"><?= $ICON_CLOSE ?></button>
             <h3 data-i18n="language_title">Language</h3>
             <div class="lang-options" role="listbox">
-                <?php foreach (['en' => 'English', 'it' => 'Italiano', 'es' => 'Español', 'fr' => 'Français', 'de' => 'Deutsch'] as $code => $label): ?>
+                <?php foreach (['en' => 'English', 'it' => 'Italiano', 'es' => 'Español', 'fr' => 'Français', 'de' => 'Deutsch', 'pt' => 'Português', 'zh' => '中文', 'ru' => 'Русский', 'ar' => 'العربية'] as $code => $label): ?>
                     <button type="button" class="lang-option" data-lang="<?= $code ?>" lang="<?= $code ?>"><span
                                 class="lang-code"><?= strtoupper($code) ?></span><?= $label ?><span
                                 class="lang-check"><?= $ICON_CHECK ?></span></button>
@@ -745,7 +753,7 @@ $timeChips = function ($name, $default) {
 <script src="rules.js?v=<?= $v ?>" defer></script>
 <script src="releases.js?v=<?= $v ?>" defer></script>
 <script src="game.js?v=<?= $v ?>" defer></script>
-<script src="../assets/getapp.js?v=3" data-app="Connect Four" data-play="com.saverio.connectfour" data-accent="#A21CAF" defer></script>
+<script src="../assets/getapp.js?v=4" data-app="Connect Four" data-play="com.saverio.connectfour" data-accent="#A21CAF" defer></script>
 <script src="../assets/games.js?v=3" data-current="connect-four" data-home="#screen-lobby.active" defer></script>
 </body>
 </html>

@@ -13,7 +13,7 @@ Available as a web app and as an Android app for the Google Play Store.
 - **Interactive game board**: flip down suspect cards with a single tap.
 - **Real-time chat**: ask questions and give answers directly in-game.
 - **Auto, Light, or Dark theme**: tabs on desktop, a toggle button on phones (`theme.js`).
-- **Multilingual**: Italian, English, Spanish, French, German.
+- **Multilingual**: Italian, English, Spanish, French, German, Portuguese, Chinese, Russian and Arabic (right to left).
 - **No registration needed, no advertisements**: 100% free (an account is optional).
 
 ## Android App (Google Play)

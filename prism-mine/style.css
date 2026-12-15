@@ -853,7 +853,7 @@ input[type="text"]:focus {
 }
 
 .mode-badge {
-    margin-right: 6px;
+    margin-inline-end: 6px;
     padding: 4px 10px;
     border-radius: 999px;
     background: var(--surface-2);
@@ -884,7 +884,7 @@ input[type="text"]:focus {
 
 .miner.right {
     justify-content: flex-end;
-    text-align: right;
+    text-align: end;
 }
 
 .miner.active-turn {
@@ -1067,7 +1067,8 @@ input[type="text"]:focus {
 
 .log-item {
     position: relative;
-    padding: 5px 8px 5px 20px;
+    padding-block: 5px;
+    padding-inline: 20px 8px;
     border-radius: 8px;
     font-size: 13px;
     color: var(--muted);
@@ -1076,7 +1077,7 @@ input[type="text"]:focus {
 .log-item::before {
     content: '';
     position: absolute;
-    left: 7px;
+    inset-inline-start: 7px;
     top: 50%;
     width: 7px;
     height: 7px;
@@ -1270,13 +1271,13 @@ input[type="text"]:focus {
 
 .modal-content h3 {
     font-size: 20px;
-    padding-right: 36px;
+    padding-inline-end: 36px;
 }
 
 .modal-close {
     position: absolute;
     top: 14px;
-    right: 14px;
+    inset-inline-end: 14px;
     width: 36px;
     height: 36px;
     border-radius: 10px;
@@ -1319,7 +1320,7 @@ input[type="text"]:focus {
 }
 
 .rules-body ul {
-    padding-left: 20px;
+    padding-inline-start: 20px;
     display: flex;
     flex-direction: column;
     gap: 4px;
@@ -1401,7 +1402,7 @@ input[type="text"]:focus {
     padding: 11px 12px;
     border-radius: 12px;
     font-weight: 600;
-    text-align: left;
+    text-align: start;
 }
 
 .lang-option:hover {
@@ -1416,7 +1417,7 @@ input[type="text"]:focus {
 }
 
 .lang-check {
-    margin-left: auto;
+    margin-inline-start: auto;
     color: var(--accent);
     opacity: 0;
 }
@@ -1544,7 +1545,7 @@ input[type="text"]:focus {
 }
 
 .offline-content h3 {
-    padding-right: 0;
+    padding-inline-end: 0;
 }
 
 .offline-clock {
@@ -1948,7 +1949,7 @@ input[type="text"]:focus {
 
 .log-who {
     font-weight: 800;
-    margin-right: 5px;
+    margin-inline-end: 5px;
 }
 
 .log-check {
@@ -2493,7 +2494,7 @@ input[type="text"]:focus {
 
 .kit-hud {
     display: inline-flex;
-    margin-right: 6px;
+    margin-inline-end: 6px;
     font-size: 14px;
 }
 
@@ -2612,7 +2613,7 @@ input[type="text"]:focus {
     border-radius: 14px;
     background: var(--surface);
     color: var(--text);
-    text-align: left;
+    text-align: start;
 }
 
 .lrn-item:hover {
@@ -2817,4 +2818,24 @@ input[type="text"]:focus {
     --ga-cta-radius: 12px;
     --ga-cta-shadow: 0 6px 20px color-mix(in srgb, var(--accent) 22%, transparent);
     --ga-stars: var(--accent);
+}
+
+/* Arabic (dir="rtl"): the page reads from the right, but the mine keeps its numbers and columns where they are */
+[dir="rtl"] :is(.board-wrap, .mine-board, .lrn-stage, .lrn-board) {
+    direction: ltr;
+}
+
+[dir="rtl"] :is(.lrn-back, #btn-continue svg) {
+    transform: scaleX(-1);
+}
+
+/* Nine languages are too many little buttons next to the theme tabs on tablets: there the phone's language menu is used */
+@media (max-width: 960px) {
+    .lang-selector {
+        display: none;
+    }
+
+    .lang-toggle {
+        display: inline-flex;
+    }
 }

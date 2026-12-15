@@ -1,6 +1,6 @@
 <?php
 $description = 'Sudoku – the classic number puzzle, free in the browser. Four difficulty levels, pencil notes, tips that explain the next move, cell check. No sign-up.';
-$v = '2.2.1.2';
+$v = '2.2.1.3';
 require dirname(__DIR__) . '/gamekit/boot.php';
 ?>
 <!DOCTYPE html>
@@ -37,7 +37,7 @@ require dirname(__DIR__) . '/gamekit/boot.php';
         "genre": "Puzzle game",
         "operatingSystem": "Any (web browser)",
         "playMode": "SinglePlayer",
-        "inLanguage": ["en", "it", "es", "fr", "de"],
+        "inLanguage": ["en", "it", "es", "fr", "de", "pt", "zh", "ru", "ar"],
         "isAccessibleForFree": true,
         "image": "https://www.illerom.eu/sudoku/og-image.png",
         "author": { "@type": "Person", "name": "Saverio Morelli", "url": "https://www.saveriomorelli.com/" },
@@ -74,7 +74,7 @@ require dirname(__DIR__) . '/gamekit/boot.php';
 <script src="engine.js?v=<?= $v ?>" defer></script>
 <script src="learn.js?v=<?= $v ?>" defer></script>
 <script src="game.js?v=<?= $v ?>" defer></script>
-<script src="../assets/getapp.js?v=3" data-app="Sudoku" data-play="com.saverio.sudoku" data-accent="#1D4ED8" defer></script>
+<script src="../assets/getapp.js?v=4" data-app="Sudoku" data-play="com.saverio.sudoku" data-accent="#1D4ED8" defer></script>
 <script src="../assets/games.js?v=3" data-current="sudoku" data-home=".home" defer></script>
 </body>
 </html>

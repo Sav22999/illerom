@@ -1,13 +1,13 @@
 # Sudoku — Google Play Store listing
 
-Default language: **English (United Kingdom) – en-GB**. Italian translation below. Written by
+Default language: **English (United Kingdom) – en-GB**. Italian translation below, then es-ES, de-DE, fr-FR, pt-BR, zh-CN, ru-RU, ar. Written by
 `tools/store/games/listings.py` (the limits of Play are checked there); the pictures by `tools/store/games/compose.mjs`.
 
 Store assets:
 
 - App icon: `../play-store-icon-512.png` (512×512, 24-bit PNG without transparency)
-- Feature graphic: `en-GB/feature-graphic-1024x500.png` (1024×500, 24-bit PNG)
-- Phone screenshots: `en-GB/phone-1.png` … `phone-6.png` (1080×1920, 24-bit PNG; the last one says who made the game)
+- Feature graphic: `en-GB/feature-graphic-1024x500.png` (1024×500, 24-bit PNG) (and one per language, in its folder)
+- Phone screenshots: `en-GB/phone-1.png` … `phone-6.png` (1080×1920, 24-bit PNG; the last one says who made the game); it-IT/ and every other language have their own
 
 ---
 
@@ -18,7 +18,7 @@ Store assets:
 **Short description** (max 80):
 `Classic Sudoku: 300 levels, daily grid, lessons, notes and smart tips. No ads.`
 
-**Full description** (max 4000, 2003 used):
+**Full description** (max 4000, 2041 used):
 
 ```
 Exercise your mind with the classic 9×9 number puzzle: relax with an easy grid, climb 300 levels, or learn the techniques that solve the hardest ones.
@@ -56,7 +56,7 @@ YOUR ACCOUNT, IF YOU WANT ONE
 
 FREE AND RESPECTFUL
 • 100% free, no ads, no trackers, no in-app purchases
-• Available in English, Italian, Spanish, French and German
+• Available in English, Italian, Spanish, French, German, Portuguese, Chinese, Russian and Arabic
 • Light and dark theme
 • Made by Saverio Morelli, part of Illerom, a collection of open projects
 ```
@@ -95,7 +95,7 @@ FREE AND RESPECTFUL
 **Descrizione breve**:
 `Sudoku classico: 300 livelli, griglia del giorno, lezioni e note. Gratis.`
 
-**Descrizione completa** (2161 caratteri):
+**Descrizione completa** (2195 caratteri):
 
 ```
 Allena la mente con il classico rompicapo 9×9: rilassati con una griglia facile, sali 300 livelli o impara le tecniche che risolvono le più difficili.
@@ -133,7 +133,385 @@ IL TUO ACCOUNT, SE LO VUOI
 
 GRATIS E RISPETTOSO
 • 100% gratis, senza pubblicità, senza tracciamenti, senza acquisti in-app
-• Disponibile in italiano, inglese, spagnolo, francese e tedesco
+• Disponibile in italiano, inglese, spagnolo, francese, tedesco, portoghese, cinese, russo e arabo
 • Tema chiaro e scuro
 • Realizzato da Saverio Morelli, parte di Illerom, una raccolta di progetti aperti
+```
+
+---
+
+## es-ES
+
+Pictures: `es-ES/phone-1.png` … `phone-6.png`, `es-ES/feature-graphic-1024x500.png`
+
+**App name**: `Sudoku: rompecabezas clásico`
+
+**Short description**:
+`Sudoku clásico: 300 niveles, reto del día, lecciones y pistas. Sin anuncios.`
+
+**Full description** (2261 characters):
+
+```
+Ejercita la mente con el clásico rompecabezas de números 9×9: relájate con una cuadrícula fácil, sube 300 niveles o aprende las técnicas que resuelven las más difíciles.
+
+HERRAMIENTAS INTELIGENTES
+• Notas a lápiz, a mano o automáticas, y tinta para convertir una nota en un número
+• Pistas que explican POR QUÉ una cifra va ahí, no solo dónde
+• Comprueba una celda o toda la cuadrícula, deshaz y resalta las cifras iguales
+• Cronómetro y récords personales para cada dificultad clásica
+
+APRENDE A RESOLVER
+• Aprender: ocho lecciones cortas, de las reglas a las parejas desnudas y los candidatos bloqueados, cada una con un ejercicio sobre una cuadrícula real
+
+NIVELES, RETO DEL DÍA Y SUPERVIVENCIA
+• 300 niveles que nunca se repiten, de Muy fácil a Pesadilla, cada uno un poco más difícil que el anterior
+• Hasta tres estrellas por nivel: juega limpio y rápido para conseguirlas todas
+• Reto del día: la misma cuadrícula para todos, con la clasificación de hoy y tu racha
+• Supervivencia: una cuadrícula tras otra, cada vez más difíciles, hasta que caigas
+• Entrenamiento: elige la dificultad que quieras y practica a tu ritmo
+
+EXPERIENCIA, MONEDAS E INSIGNIAS
+• Gana experiencia y monedas en cada partida y sube diez rangos, de Principiante a Legendario
+• Colecciona 26 insignias dibujadas para Sudoku, por victorias, niveles, rachas y mucho más
+• Gasta tus monedas en pistas y en emblemas, colores y marcos para tu imagen de perfil
+
+AMIGOS
+• Añade amigos por nombre de usuario, compara vuestro progreso y mira quién gana entre vosotros
+• Reta a un amigo a una partida con un toque
+
+TU CUENTA, SI LA QUIERES
+• Juega sin registrarte: la experiencia y las monedas se quedan en tu dispositivo
+• Con una cuenta gratuita (correo, Google o SavAccount) se desbloquean los Niveles y tu progreso te sigue en cada dispositivo
+• Todo lo que hayas ganado sin cuenta viene contigo cuando creas una
+• Los demás jugadores solo ven tu nombre de usuario: nunca tu nombre ni tu correo
+
+GRATIS Y RESPETUOSO
+• 100% gratis, sin anuncios, sin rastreadores, sin compras en la aplicación
+• Disponible en español, inglés, italiano, francés, alemán, portugués, chino, ruso y árabe
+• Tema claro y oscuro
+• Creado por Saverio Morelli, parte de Illerom, una colección de proyectos abiertos
+```
+
+---
+
+## de-DE
+
+Pictures: `de-DE/phone-1.png` … `phone-6.png`, `de-DE/feature-graphic-1024x500.png`
+
+**App name**: `Sudoku: klassisches Rätsel`
+
+**Short description**:
+`Klassisches Sudoku: 300 Level, Tagesaufgabe, Lektionen und Tipps. Ohne Werbung.`
+
+**Full description** (2362 characters):
+
+```
+Trainiere deinen Kopf mit dem klassischen 9×9-Zahlenrätsel: Entspann dich bei einem leichten Gitter, steig 300 Level auf oder lerne die Techniken, die die schwersten lösen.
+
+KLUGE WERKZEUGE
+• Bleistiftnotizen, von Hand oder automatisch, und Tinte, um eine Notiz zur Zahl zu machen
+• Tipps, die erklären, WARUM eine Ziffer dorthin gehört, nicht nur wohin
+• Prüfe eine Zelle oder das ganze Gitter, mach Züge rückgängig und lass gleiche Ziffern hervorheben
+• Timer und persönliche Bestzeiten für jede klassische Schwierigkeit
+
+LÖSEN LERNEN
+• Lernen: acht kurze Lektionen, von den Regeln bis zu nackten Paaren und blockierten Kandidaten, jede mit einer Übung an einem echten Gitter
+
+LEVEL, TAGESAUFGABE UND ÜBERLEBEN
+• 300 Level, die sich nie wiederholen, von Sehr leicht bis Albtraum, jedes ein bisschen schwerer als das vorige
+• Bis zu drei Sterne pro Level: Spiel sauber und schnell, um alle zu holen
+• Tagesaufgabe: dasselbe Gitter für alle, mit der Rangliste von heute und deiner Serie
+• Überleben: ein Gitter nach dem anderen, immer schwerer, bis du fällst
+• Training: Wähle die Schwierigkeit, die du willst, und übe in deinem Tempo
+
+ERFAHRUNG, MÜNZEN UND ABZEICHEN
+• Verdiene mit jedem Spiel Erfahrung und Münzen und steig zehn Ränge auf, von Anfänger bis Legendär
+• Sammle 26 eigens für Sudoku gezeichnete Abzeichen für Siege, Level, Serien und mehr
+• Gib deine Münzen für Tipps und für Embleme, Farben und Rahmen für dein Profilbild aus
+
+FREUNDE
+• Füge Freunde per Benutzername hinzu, vergleiche eure Fortschritte und sieh, wer von euch öfter gewinnt
+• Fordere einen Freund mit einem Fingertipp zu einem Spiel heraus
+
+DEIN KONTO, WENN DU EINS WILLST
+• Spiel ohne Anmeldung: Erfahrung und Münzen bleiben auf deinem Gerät
+• Mit einem kostenlosen Konto (E-Mail, Google oder SavAccount) werden die Level freigeschaltet und dein Fortschritt begleitet dich auf jedem Gerät
+• Alles, was du ohne Konto verdient hast, kommt mit, wenn du eins erstellst
+• Andere Spieler sehen nur deinen Benutzernamen: nie deinen Namen oder deine E-Mail-Adresse
+
+KOSTENLOS UND RESPEKTVOLL
+• 100% kostenlos, ohne Werbung, ohne Tracker, ohne In-App-Käufe
+• Verfügbar auf Deutsch, Englisch, Italienisch, Spanisch, Französisch, Portugiesisch, Chinesisch, Russisch und Arabisch
+• Helles und dunkles Design
+• Entwickelt von Saverio Morelli, Teil von Illerom, einer Sammlung offener Projekte
+```
+
+---
+
+## fr-FR
+
+Pictures: `fr-FR/phone-1.png` … `phone-6.png`, `fr-FR/feature-graphic-1024x500.png`
+
+**App name**: `Sudoku : casse-tête classique`
+
+**Short description**:
+`Sudoku classique : 300 niveaux, défi du jour, leçons et indices. Sans pub.`
+
+**Full description** (2303 characters):
+
+```
+Fais travailler ta tête avec le grand classique des grilles de chiffres 9×9 : détends-toi avec une grille facile, gravis 300 niveaux ou apprends les techniques qui résolvent les plus difficiles.
+
+DES OUTILS MALINS
+• Notes au crayon, à la main ou automatiques, et l’encre pour transformer une note en chiffre
+• Des indices qui expliquent POURQUOI un chiffre va là, pas seulement où
+• Vérifie une case ou toute la grille, annule, et mets en évidence les chiffres identiques
+• Chrono et records personnels pour chaque difficulté classique
+
+APPRENDS À RÉSOUDRE
+• Apprendre : huit courtes leçons, des règles aux paires nues et aux candidats bloqués, chacune avec un exercice sur une vraie grille
+
+NIVEAUX, DÉFI DU JOUR ET SURVIE
+• 300 niveaux qui ne se répètent jamais, de Très facile à Cauchemar, chacun un peu plus difficile que le précédent
+• Jusqu’à trois étoiles par niveau : joue proprement et vite pour toutes les gagner
+• Défi du jour : la même grille pour tous, avec le classement du jour et ta série
+• Survie : une grille après l’autre, de plus en plus difficiles, jusqu’à la chute
+• Entraînement : choisis la difficulté que tu veux et entraîne-toi à ton rythme
+
+EXPÉRIENCE, PIÈCES ET BADGES
+• Gagne de l’expérience et des pièces à chaque partie, et gravis dix rangs, de Débutant à Légendaire
+• Collectionne 26 badges dessinés pour Sudoku : victoires, niveaux, séries et plus encore
+• Dépense tes pièces en indices et en emblèmes, couleurs et cadres pour ton image de profil
+
+AMIS
+• Ajoute des amis par nom d’utilisateur, compare vos progressions et vois qui gagne entre vous
+• Défie un ami en une touche
+
+TON COMPTE, SI TU EN VEUX UN
+• Joue sans t’inscrire : l’expérience et les pièces restent sur ton appareil
+• Avec un compte gratuit (e-mail, Google ou SavAccount), les Niveaux se débloquent et ta progression te suit sur chaque appareil
+• Tout ce que tu as gagné sans compte vient avec toi quand tu en crées un
+• Les autres joueurs ne voient que ton nom d’utilisateur : jamais ton nom ni ton e-mail
+
+GRATUIT ET RESPECTUEUX
+• 100% gratuit, sans pub, sans traceurs, sans achats intégrés
+• Disponible en français, anglais, italien, espagnol, allemand, portugais, chinois, russe et arabe
+• Thème clair et sombre
+• Créé par Saverio Morelli, dans le cadre d’Illerom, une collection de projets ouverts
+```
+
+---
+
+## pt-BR
+
+Pictures: `pt-BR/phone-1.png` … `phone-6.png`, `pt-BR/feature-graphic-1024x500.png`
+
+**App name**: `Sudoku: quebra-cabeça clássico`
+
+**Short description**:
+`Sudoku clássico: 300 níveis, grade diária, lições, notas e dicas. Sem anúncios.`
+
+**Full description** (2181 characters):
+
+```
+Exercite a mente com o clássico quebra-cabeça de números 9×9: relaxe com uma grade fácil, suba 300 níveis ou aprenda as técnicas que resolvem as mais difíceis.
+
+FERRAMENTAS INTELIGENTES
+• Notas a lápis, à mão ou automáticas, e a caneta para transformar uma nota em número
+• Dicas que explicam POR QUE um número vai ali, não só onde
+• Verifique uma célula ou a grade toda, desfaça e destaque os números iguais
+• Cronômetro e recordes pessoais para cada dificuldade clássica
+
+APRENDA A RESOLVER
+• Aprender: oito lições curtas, das regras aos pares nus e candidatos bloqueados, cada uma com um exercício numa grade de verdade
+
+NÍVEIS, DESAFIO DIÁRIO E SOBREVIVÊNCIA
+• 300 níveis que nunca se repetem, de Muito fácil a Pesadelo, cada um um pouco mais difícil que o anterior
+• Até três estrelas por nível: jogue limpo e rápido para ganhar todas
+• Desafio diário: a mesma grade para todos, com o ranking de hoje e seus dias seguidos
+• Sobrevivência: uma grade atrás da outra, cada vez mais difíceis, até você cair
+• Treino: escolha a dificuldade que quiser e treine no seu ritmo
+
+EXPERIÊNCIA, MOEDAS E CONQUISTAS
+• Ganhe experiência e moedas a cada partida e suba dez patentes, de Iniciante a Lenda
+• Colecione 26 conquistas desenhadas para o Sudoku, por vitórias, níveis, sequências e mais
+• Gaste suas moedas em dicas e em emblemas, cores e molduras para a sua imagem de perfil
+
+AMIGOS
+• Adicione amigos pelo nome de usuário, compare o progresso e veja quem ganha entre vocês
+• Desafie um amigo para uma partida com um toque
+
+SUA CONTA, SE VOCÊ QUISER
+• Jogue sem se cadastrar: experiência e moedas ficam no seu aparelho
+• Com uma conta gratuita (e-mail, Google ou SavAccount), os Níveis são desbloqueados e seu progresso te acompanha em todos os aparelhos
+• Tudo o que você ganhou sem conta vai junto quando você cria uma
+• Os outros jogadores só veem seu nome de usuário: nunca seu nome nem seu e-mail
+
+GRÁTIS E RESPEITOSO
+• 100% grátis, sem anúncios, sem rastreadores, sem compras no app
+• Disponível em português, inglês, italiano, espanhol, francês, alemão, chinês, russo e árabe
+• Tema claro e escuro
+• Feito por Saverio Morelli, parte do Illerom, uma coleção de projetos abertos
+```
+
+---
+
+## zh-CN
+
+Pictures: `zh-CN/phone-1.png` … `phone-6.png`, `zh-CN/feature-graphic-1024x500.png`
+
+**App name**: `数独：经典数字谜题`
+
+**Short description**:
+`经典数独：300 个关卡、每日挑战、课程、笔记和会讲原因的提示，无广告。`
+
+**Full description** (777 characters):
+
+```
+用经典的 9×9 数字谜题锻炼大脑：来一道简单题放松一下，挑战 300 个关卡，或者学会解开最难题目的技巧。
+
+聪明的工具
+• 铅笔笔记，可手动也可自动填写，再用落笔把笔记变成正式数字
+• 提示会讲清一个数字为什么填在那里，而不只是告诉你填在哪里
+• 检查单个格子或整个盘面，可以撤销，还能高亮相同数字
+• 计时，并记录每个经典难度的个人最佳
+
+学会解题
+• 学习：八节小课，从基本规则讲到显性数对和区块锁定，每节课最后都有一道真实盘面上的练习
+
+关卡、每日挑战和生存
+• 300 个永不重复的关卡，从“非常简单”到“噩梦”，一关比一关难
+• 每关最多三颗星：解得干净又快，就能全部拿下
+• 每日挑战：所有人同一道题，有今日排行，还有你的连续天数
+• 生存：一盘接一盘，越来越难，直到落败
+• 训练：选择你想要的难度，按自己的节奏练习
+
+经验、金币和徽章
+• 每局都能获得经验和金币，从“新手”一路晋升到“传奇”，共十个段位
+• 收集 26 枚专为数独设计的徽章，涵盖胜利、关卡、连续天数等
+• 用金币购买提示，以及头像的徽记、颜色和头像框
+
+好友
+• 按用户名添加好友，比拼进度，看看你们之间谁赢得多
+• 一键向好友发起挑战
+
+账号，想要再注册
+• 无需注册即可游玩：经验和金币保存在你的设备上
+• 注册免费账号（邮箱、Google 或 SavAccount）即可解锁关卡，进度在所有设备上同步
+• 注册时，你在没有账号时获得的一切都会一起带走
+• 其他玩家只能看到你的用户名，绝不会看到你的名字或邮箱
+
+免费且尊重你
+• 完全免费，没有广告，没有跟踪，没有应用内购买
+• 支持简体中文、英语、意大利语、西班牙语、法语、德语、葡萄牙语、俄语和阿拉伯语
+• 浅色和深色主题
+• 由 Saverio Morelli 制作，属于 Illerom 开放项目合集
+```
+
+---
+
+## ru-RU
+
+Pictures: `ru-RU/phone-1.png` … `phone-6.png`, `ru-RU/feature-graphic-1024x500.png`
+
+**App name**: `Судоку: классика для ума`
+
+**Short description**:
+`Классическое судоку: 300 уровней, задача дня, уроки и подсказки. Без рекламы.`
+
+**Full description** (2151 characters):
+
+```
+Тренируй ум с классической числовой головоломкой 9×9: отдохни за лёгкой сеткой, пройди 300 уровней или изучи приёмы, которые решают самые сложные.
+
+УМНЫЕ ИНСТРУМЕНТЫ
+• Заметки карандашом, вручную или автоматически, и ручка, чтобы превратить заметку в число
+• Подсказки объясняют, ПОЧЕМУ цифра стоит именно там, а не только где
+• Проверяй одну клетку или всю сетку, отменяй ходы и подсвечивай одинаковые цифры
+• Таймер и личные рекорды для каждой классической сложности
+
+НАУЧИСЬ РЕШАТЬ
+• Обучение: восемь коротких уроков, от правил до открытых пар и запертых кандидатов, и в конце каждого — упражнение на настоящей сетке
+
+УРОВНИ, ЗАДАЧА ДНЯ И ВЫЖИВАНИЕ
+• 300 уровней без повторов, от «Очень легко» до «Кошмар», каждый чуть сложнее предыдущего
+• До трёх звёзд за уровень: играй чисто и быстро, чтобы собрать их все
+• Задача дня: одна и та же сетка для всех, с рейтингом дня и твоей серией дней подряд
+• Выживание: сетка за сеткой, всё сложнее и сложнее, пока не сорвёшься
+• Тренировка: выбери нужную сложность и тренируйся в своём темпе
+
+ОПЫТ, МОНЕТЫ И ЗНАЧКИ
+• Получай опыт и монеты за каждую игру и поднимайся по десяти рангам, от «Новичка» до «Легенды»
+• Собирай 26 значков, нарисованных специально для Судоку: за победы, уровни, серии и не только
+• Трать монеты на подсказки, а также на эмблемы, цвета и рамки для своего аватара
+
+ДРУЗЬЯ
+• Добавляй друзей по имени пользователя, сравнивай прогресс и смотри, кто из вас чаще побеждает
+• Вызывай друга на игру в одно касание
+
+АККАУНТ — ПО ЖЕЛАНИЮ
+• Играй без регистрации: опыт и монеты хранятся на твоём устройстве
+• С бесплатным аккаунтом (почта, Google или SavAccount) открываются Уровни, а прогресс доступен на любом устройстве
+• Всё, что ты заработал(а) без аккаунта, перейдёт в него, когда ты его создашь
+• Другие игроки видят только твоё имя пользователя: никогда — твоё имя или почту
+
+БЕСПЛАТНО И ЧЕСТНО
+• 100% бесплатно, без рекламы, без трекеров, без покупок в приложении
+• Доступно на русском, английском, итальянском, испанском, французском, немецком, португальском, китайском и арабском
+• Светлая и тёмная тема
+• Автор — Saverio Morelli, проект входит в Illerom, коллекцию открытых проектов
+```
+
+---
+
+## ar
+
+Pictures: `ar/phone-1.png` … `phone-6.png`, `ar/feature-graphic-1024x500.png`
+
+**App name**: `سودوكو: لغز الأرقام الكلاسيكي`
+
+**Short description**:
+`سودوكو كلاسيكي: 300 مستوى، شبكة يومية، دروس ونصائح ذكية. بلا إعلانات.`
+
+**Full description** (1807 characters):
+
+```
+درّب عقلك مع لغز الأرقام الكلاسيكي 9×9: استرخِ مع شبكة سهلة، أو اصعد 300 مستوى، أو تعلّم التقنيات التي تحل أصعب الشبكات.
+
+أدوات ذكية
+• ملاحظات بالقلم الرصاص، يدويًا أو تلقائيًا، والحبر لتحويل الملاحظة إلى رقم
+• نصائح تشرح لماذا يوضع الرقم هناك، لا أين فقط
+• تحقّق من خانة واحدة أو من الشبكة كلها، وتراجع، وأبرز الأرقام المتطابقة
+• مؤقت وأرقام قياسية شخصية لكل صعوبة كلاسيكية
+
+تعلّم الحل
+• تعلّم: ثمانية دروس قصيرة، من القواعد إلى الأزواج المكشوفة والأرقام المحصورة، وينتهي كل درس بتمرين على شبكة حقيقية
+
+المستويات والتحدي اليومي والبقاء
+• 300 مستوى لا تتكرر أبدًا، من «سهل جدًا» إلى «كابوس»، كل واحد أصعب قليلًا من سابقه
+• حتى ثلاث نجوم في كل مستوى: العب بدقة وسرعة لتنالها كلها
+• التحدي اليومي: الشبكة نفسها للجميع، مع ترتيب اليوم وأيامك المتتالية
+• البقاء: شبكة تلو الأخرى، كل واحدة أصعب، حتى تسقط
+• التدريب: اختر الصعوبة التي تريدها وتدرّب على راحتك
+
+الخبرة والعملات والأوسمة
+• اكسب الخبرة والعملات في كل لعبة، واصعد عشر رتب من «مبتدئ» إلى «أسطورة»
+• اجمع 26 وسامًا مرسومًا خصيصًا لسودوكو، للانتصارات والمستويات والأيام المتتالية وغير ذلك
+• أنفق عملاتك على النصائح وعلى الشعارات والألوان والإطارات لصورة ملفك الشخصي
+
+الأصدقاء
+• أضف أصدقاءك باسم المستخدم، وقارن تقدمكم، واعرف من يفوز بينكم
+• تحدَّ صديقًا في لعبة بنقرة واحدة
+
+حسابك، إن أردته
+• العب دون تسجيل: تبقى الخبرة والعملات على جهازك
+• مع حساب مجاني (البريد الإلكتروني أو Google أو SavAccount) تُفتح المستويات ويرافقك تقدمك على كل جهاز
+• كل ما كسبته بلا حساب ينتقل معك عندما تنشئ حسابًا
+• لا يرى اللاعبون الآخرون إلا اسم المستخدم الخاص بك: لا اسمك ولا بريدك الإلكتروني أبدًا
+
+مجاني ويحترمك
+• مجاني 100%، بلا إعلانات، بلا تتبّع، بلا مشتريات داخل التطبيق
+• متوفر بالعربية والإنجليزية والإيطالية والإسبانية والفرنسية والألمانية والبرتغالية والصينية والروسية
+• مظهر فاتح وداكن
+• من إعداد Saverio Morelli، وهو جزء من Illerom، مجموعة من المشاريع المفتوحة
 ```

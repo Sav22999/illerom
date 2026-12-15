@@ -1,7 +1,22 @@
-const APP_VERSION = '1.8.0';
+const APP_VERSION = '1.9.0';
 
 // Newest first. Each entry lists its notes per language; English is the fallback.
 const RELEASES = [
+    {
+        version: '1.9.0',
+        date: '2026-12-15',
+        notes: {
+            en: ['FaceGuess now speaks Portuguese, Chinese, Russian and Arabic too, with the whole page from right to left in Arabic'],
+            it: ['FaceGuess ora parla anche portoghese, cinese, russo e arabo, con tutta la pagina da destra a sinistra in arabo'],
+            es: ['FaceGuess ahora también habla portugués, chino, ruso y árabe, con toda la página de derecha a izquierda en árabe'],
+            fr: ['FaceGuess parle maintenant aussi portugais, chinois, russe et arabe, avec toute la page de droite à gauche en arabe'],
+            de: ['FaceGuess spricht jetzt auch Portugiesisch, Chinesisch, Russisch und Arabisch, auf Arabisch mit der ganzen Seite von rechts nach links'],
+            pt: ['O FaceGuess agora também fala português, chinês, russo e árabe, com a página inteira da direita para a esquerda em árabe'],
+            zh: ['FaceGuess 现在支持葡萄牙语、中文、俄语和阿拉伯语，阿拉伯语下整个页面从右向左显示'],
+            ru: ['FaceGuess теперь говорит и на португальском, китайском, русском и арабском; на арабском вся страница читается справа налево'],
+            ar: ['FaceGuess يتحدث الآن البرتغالية والصينية والروسية والعربية أيضًا، والصفحة كلها من اليمين إلى اليسار بالعربية'],
+        },
+    },
     {
         version: '1.8.0',
         date: '2026-12-02',

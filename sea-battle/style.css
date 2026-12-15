@@ -920,7 +920,7 @@ input[type="text"]:focus {
 }
 
 .mode-badge {
-    margin-right: 6px;
+    margin-inline-end: 6px;
     padding: 4px 10px;
     border-radius: 999px;
     background: var(--surface-2);
@@ -951,7 +951,7 @@ input[type="text"]:focus {
 
 .captain.right {
     justify-content: flex-end;
-    text-align: right;
+    text-align: end;
 }
 
 .captain.active-turn {
@@ -1372,7 +1372,7 @@ button.cell:disabled {
     border-radius: 12px;
     background: var(--surface);
     border: 1px solid var(--border);
-    text-align: left;
+    text-align: start;
     transition: border-color 0.15s, background 0.15s;
 }
 
@@ -1542,7 +1542,8 @@ button.cell:disabled {
 
 .log-item {
     position: relative;
-    padding: 5px 8px 5px 20px;
+    padding-block: 5px;
+    padding-inline: 20px 8px;
     border-radius: 8px;
     font-size: 13px;
     color: var(--muted);
@@ -1551,7 +1552,7 @@ button.cell:disabled {
 .log-item::before {
     content: '';
     position: absolute;
-    left: 7px;
+    inset-inline-start: 7px;
     top: 50%;
     width: 7px;
     height: 7px;
@@ -1770,13 +1771,13 @@ button.cell:disabled {
 
 .modal-content h3 {
     font-size: 20px;
-    padding-right: 36px;
+    padding-inline-end: 36px;
 }
 
 .modal-close {
     position: absolute;
     top: 14px;
-    right: 14px;
+    inset-inline-end: 14px;
     width: 36px;
     height: 36px;
     border-radius: 10px;
@@ -1819,7 +1820,7 @@ button.cell:disabled {
 }
 
 .rules-body ul {
-    padding-left: 20px;
+    padding-inline-start: 20px;
     display: flex;
     flex-direction: column;
     gap: 4px;
@@ -1901,7 +1902,7 @@ button.cell:disabled {
     padding: 11px 12px;
     border-radius: 12px;
     font-weight: 600;
-    text-align: left;
+    text-align: start;
 }
 
 .lang-option:hover {
@@ -1916,7 +1917,7 @@ button.cell:disabled {
 }
 
 .lang-check {
-    margin-left: auto;
+    margin-inline-start: auto;
     color: var(--accent);
     opacity: 0;
 }
@@ -2274,7 +2275,7 @@ button.cell:disabled {
 }
 
 .offline-content h3 {
-    padding-right: 0;
+    padding-inline-end: 0;
 }
 
 .offline-clock {
@@ -2336,7 +2337,7 @@ button.cell:disabled {
 }
 
 .kit-hud .gk-hud {
-    margin-right: 8px;
+    margin-inline-end: 8px;
     font-size: 14px;
 }
 
@@ -2376,13 +2377,13 @@ button.cell:disabled {
         overflow: hidden;
         text-overflow: ellipsis;
         white-space: nowrap;
-        margin-right: 4px;
+        margin-inline-end: 4px;
         padding: 3px 8px;
         font-size: 11px;
     }
 
     .kit-hud .gk-hud {
-        margin-right: 4px;
+        margin-inline-end: 4px;
         font-size: 13px;
     }
 }
@@ -2405,7 +2406,7 @@ button.cell:disabled {
 .lrn-body { max-width: 620px; margin: 0 auto; padding: 4px 16px calc(28px + env(safe-area-inset-bottom)); }
 .lrn-intro { color: var(--muted); margin: 0 0 14px; line-height: 1.5; }
 .lrn-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
-.lrn-item { display: flex; align-items: center; gap: 12px; width: 100%; padding: 12px 14px; border: 1px solid var(--border); border-radius: 14px; background: var(--surface); color: var(--text); font: inherit; text-align: left; cursor: pointer; }
+.lrn-item { display: flex; align-items: center; gap: 12px; width: 100%; padding: 12px 14px; border: 1px solid var(--border); border-radius: 14px; background: var(--surface); color: var(--text); font: inherit; text-align: start; cursor: pointer; }
 .lrn-item:hover { border-color: var(--accent); }
 .lrn-item strong { display: block; }
 .lrn-item small { color: var(--muted); }
@@ -2473,4 +2474,25 @@ button.cell:disabled {
     --ga-cta-fg: var(--accent-ink);
     --ga-cta-radius: 12px;
     --ga-cta-shadow: 0 6px 20px color-mix(in srgb, var(--accent) 20%, transparent);
+}
+
+/* Arabic (dir="rtl"): the page reads from the right, but a sea keeps column A on the left and row 1 at the top */
+[dir="rtl"] :is(.sea-grid, .dock-hull, .rule-ship, .pip) {
+    direction: ltr;
+}
+
+[dir="rtl"] .lrn-back,
+[dir="rtl"] :is(#btn-continue, #btn-ready) svg {
+    transform: scaleX(-1);
+}
+
+/* Nine languages are too many little buttons next to "Games" on tablets: there the phone's language menu is used */
+@media (max-width: 960px) {
+    .lang-selector {
+        display: none;
+    }
+
+    .lang-toggle {
+        display: inline-flex;
+    }
 }

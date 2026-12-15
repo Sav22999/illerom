@@ -1,6 +1,6 @@
 <?php
 $description = 'FaceGuess – a face-guessing game with brand-new characters every match. Play with a friend online or against the computer: 300 levels, Survival and Training. No sign-up needed.';
-$v = '1.8.1.1';
+$v = '1.8.1.2';
 require dirname(__DIR__) . '/gamekit/boot.php';
 ?>
 <!DOCTYPE html>
@@ -46,7 +46,11 @@ require dirname(__DIR__) . '/gamekit/boot.php';
             "it",
             "es",
             "fr",
-            "de"
+            "de",
+            "pt",
+            "zh",
+            "ru",
+            "ar"
         ],
         "isAccessibleForFree": true,
         "image": "https://www.illerom.eu/faceguess/og-image.png",
@@ -106,6 +110,10 @@ require dirname(__DIR__) . '/gamekit/boot.php';
             <button type="button" class="lang-btn" data-lang="es">ES</button>
             <button type="button" class="lang-btn" data-lang="fr">FR</button>
             <button type="button" class="lang-btn" data-lang="de">DE</button>
+            <button type="button" class="lang-btn" data-lang="pt">PT</button>
+            <button type="button" class="lang-btn" data-lang="zh">ZH</button>
+            <button type="button" class="lang-btn" data-lang="ru">RU</button>
+            <button type="button" class="lang-btn" data-lang="ar">AR</button>
         </div>
         <button type="button" class="lang-toggle" id="btn-lang-menu" aria-haspopup="dialog"
                 data-i18n-title="language_title">
@@ -642,6 +650,30 @@ require dirname(__DIR__) . '/gamekit/boot.php';
                         <path d="M5 12l5 5L20 7"/>
                     </svg>
                 </button>
+                <button type="button" class="lang-option" data-lang="pt" lang="pt"><span class="lang-code">PT</span>Português
+                    <svg class="lang-check" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor"
+                         stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                        <path d="M5 12l5 5L20 7"/>
+                    </svg>
+                </button>
+                <button type="button" class="lang-option" data-lang="zh" lang="zh"><span class="lang-code">ZH</span>中文
+                    <svg class="lang-check" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor"
+                         stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                        <path d="M5 12l5 5L20 7"/>
+                    </svg>
+                </button>
+                <button type="button" class="lang-option" data-lang="ru" lang="ru"><span class="lang-code">RU</span>Русский
+                    <svg class="lang-check" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor"
+                         stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                        <path d="M5 12l5 5L20 7"/>
+                    </svg>
+                </button>
+                <button type="button" class="lang-option" data-lang="ar" lang="ar"><span class="lang-code">AR</span>العربية
+                    <svg class="lang-check" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor"
+                         stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                        <path d="M5 12l5 5L20 7"/>
+                    </svg>
+                </button>
             </div>
         </div>
     </div>
@@ -888,7 +920,7 @@ require dirname(__DIR__) . '/gamekit/boot.php';
 <script src="rules.js?v=<?= $v ?>" defer></script>
 <script src="solo.js?v=<?= $v ?>" defer></script>
 <script src="game.js?v=<?= $v ?>" defer></script>
-<script src="../assets/getapp.js?v=3" data-app="FaceGuess" data-play="com.saverio.faceguess" data-accent="#5B4BD6" defer></script>
+<script src="../assets/getapp.js?v=4" data-app="FaceGuess" data-play="com.saverio.faceguess" data-accent="#5B4BD6" defer></script>
 <script src="../assets/games.js?v=3" data-current="faceguess" data-home="#screen-lobby.active" defer></script>
 </body>
 </html>

@@ -12,7 +12,7 @@ Available as a web app and as an Android app for the Google Play Store.
 - **Disc customisation**: vibrant colour combinations for discs and the grid.
 - **Real-time chat**: send messages during the game.
 - **Auto, Light, or Dark theme**: tabs on desktop, a toggle button on phones (`theme.js`).
-- **Multilingual**: Italian, English, Spanish, French, German.
+- **Multilingual**: Italian, English, Spanish, French, German, Portuguese, Chinese, Russian and Arabic (right to left).
 - **No registration, no advertisements**: 100% free.
 - **Works offline**: the service worker (`sw.js`) launches the game without a network connection for local games on the
   same device or against the computer.

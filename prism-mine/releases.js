@@ -1,7 +1,22 @@
-const APP_VERSION = '1.6.0';
+const APP_VERSION = '1.7.0';
 
 // Newest first. Each entry lists notes per language; English is the fallback.
 const RELEASES = [
+    {
+        version: '1.7.0',
+        date: '2026-12-15',
+        notes: {
+            en: ['Prism Mine now speaks Portuguese, Chinese, Russian and Arabic too, with the whole page from right to left in Arabic while the mine keeps its layout'],
+            it: ['Prism Mine ora parla anche portoghese, cinese, russo e arabo, con tutta la pagina da destra a sinistra in arabo mentre la miniera resta com’è'],
+            es: ['Prism Mine ahora también habla portugués, chino, ruso y árabe, con toda la página de derecha a izquierda en árabe mientras la mina se queda como está'],
+            fr: ['Prism Mine parle maintenant aussi portugais, chinois, russe et arabe, avec toute la page de droite à gauche en arabe, la mine restant telle quelle'],
+            de: ['Prism Mine spricht jetzt auch Portugiesisch, Chinesisch, Russisch und Arabisch, auf Arabisch mit der ganzen Seite von rechts nach links, während die Mine bleibt, wie sie ist'],
+            pt: ['O Prism Mine agora também fala português, chinês, russo e árabe, com a página inteira da direita para a esquerda em árabe, enquanto a mina continua como está'],
+            zh: ['Prism Mine 现在支持葡萄牙语、中文、俄语和阿拉伯语，阿拉伯语下整个页面从右向左显示，矿洞布局保持不变'],
+            ru: ['Prism Mine теперь говорит и на португальском, китайском, русском и арабском; на арабском вся страница читается справа налево, а шахта остаётся как есть'],
+            ar: ['تتحدث Prism Mine الآن البرتغالية والصينية والروسية والعربية أيضًا، والصفحة كلها من اليمين إلى اليسار بالعربية بينما يبقى المنجم كما هو'],
+        },
+    },
     {
         version: '1.6.0',
         date: '2026-12-02',

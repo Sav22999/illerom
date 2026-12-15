@@ -12,7 +12,7 @@ Available as a web app and as an Android app for the Google Play Store.
 - **Light and Dark theme**: adaptive style matching system preferences.
 - **Statistics and timer**: track your personal best records.
 - **100% offline**: no internet connection required to play.
-- **Multilingual**: Italian, English, Spanish, French, German.
+- **Multilingual**: Italian, English, Spanish, French, German, Portuguese, Chinese, Russian and Arabic (right to left).
 - **No account, no advertisements**: completely free.
 
 ## Android App (Google Play)

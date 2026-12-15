@@ -17,7 +17,7 @@ until one fleet is at the bottom of the sea.
 - **Placement timer online**: 2 minutes to deploy, then the fleet is placed at random so nobody is kept waiting.
 - **Clock per shot** (30 s, 1 or 2 minutes; when it runs out the turn passes), **chat, rematch**; an opponent who stays
   disconnected for 2 minutes loses automatically, with a countdown on screen.
-- **Auto, Light or Dark theme** (`theme.js`), **five languages** (en, it, es, fr, de), hull colour and options in
+- **Auto, Light or Dark theme** (`theme.js`), **nine languages** (en, it, es, fr, de, pt, zh, ru, ar), hull colour and options in
   Settings.
 - **Works offline** for local games (`sw.js`), **zero third-party requests** (bundled Inter font, SIL OFL, in `fonts/`).
 - **Ephemeral data**: inactive online rooms are purged nightly by `cron/cleanup.php` (table prefix `sb_`).

@@ -636,7 +636,7 @@ input:-webkit-autofill:focus {
     display: flex;
     flex-direction: column;
     gap: 14px;
-    text-align: left;
+    text-align: start;
 }
 
 .howto-list li {
@@ -699,11 +699,11 @@ input:-webkit-autofill:focus {
     }
 
     .hero {
-        text-align: left;
+        text-align: start;
     }
 
     .hero .logo-area {
-        text-align: left;
+        text-align: start;
         margin-bottom: 28px;
     }
 
@@ -901,7 +901,7 @@ input:-webkit-autofill:focus {
 
 .logo-face.f1 {
     transform: rotate(-8deg);
-    margin-right: -10px;
+    margin-inline-end: -10px;
     animation: bob1 3.2s ease-in-out infinite;
 }
 
@@ -921,7 +921,7 @@ input:-webkit-autofill:focus {
 
 .logo-face.f3 {
     transform: rotate(8deg);
-    margin-left: -10px;
+    margin-inline-start: -10px;
     animation: bob3 3.2s ease-in-out infinite;
     animation-delay: 0.8s;
 }
@@ -1518,7 +1518,7 @@ input:-webkit-autofill:focus {
     align-items: center;
     gap: 8px;
     flex: none;
-    margin-left: 10px;
+    margin-inline-start: 10px;
 }
 
 .mode-badge {
@@ -2134,7 +2134,7 @@ body[data-palette="black_white"] .preview-disc.p2,
     gap: 6px;
     max-height: 180px;
     overflow-y: auto;
-    padding-right: 4px;
+    padding-inline-end: 4px;
 }
 
 .move-item {
@@ -2393,7 +2393,7 @@ body[data-palette="black_white"] .preview-disc.p2,
 .modal-content.donate-content {
     position: relative;
     max-width: 460px;
-    text-align: left;
+    text-align: start;
 }
 
 .donate-content h3 {
@@ -2500,7 +2500,7 @@ body[data-palette="black_white"] .preview-disc.p2,
     color: var(--text);
     font-size: 15px;
     font-weight: 700;
-    text-align: left;
+    text-align: start;
     cursor: pointer;
     transition: all 0.15s;
 }
@@ -2534,7 +2534,7 @@ body[data-palette="black_white"] .preview-disc.p2,
 }
 
 .lang-check {
-    margin-left: auto;
+    margin-inline-start: auto;
     color: var(--accent-light);
     opacity: 0;
 }
@@ -3281,7 +3281,7 @@ h1, h2, h3, .step-title, .btn, .action-btn, .mode-tab, .chip, .turn-indicator,
 
 .game-header-right .gk-hud {
     font-size: 14px;
-    margin-right: 2px;
+    margin-inline-end: 2px;
 }
 
 /* The price of a hint or an undo against the computer, with an account */
@@ -3376,4 +3376,24 @@ h1, h2, h3, .step-title, .btn, .action-btn, .mode-tab, .chip, .turn-indicator,
     --ga-cta-bg: linear-gradient(135deg, var(--accent), var(--accent-dark));
     --ga-cta-radius: var(--radius-sm);
     --ga-cta-shadow: 0 4px 18px var(--accent-glow);
+}
+
+/* Arabic (dir="rtl"): the page reads from the right, but the board keeps column 1 on the left */
+[dir="rtl"] :is(.board-wrap, .c4-board, .column-guides, .c4-mini, .preview-board) {
+    direction: ltr;
+}
+
+[dir="rtl"] :is(.rules-more, #btn-continue) svg {
+    transform: scaleX(-1);
+}
+
+/* Nine languages are too many little buttons next to "Games" on tablets: there the phone's language menu is used */
+@media (max-width: 960px) {
+    .lang-selector {
+        display: none;
+    }
+
+    .lang-toggle {
+        display: inline-flex;
+    }
 }

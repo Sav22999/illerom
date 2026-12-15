@@ -20,11 +20,13 @@ Available as a web app and as an Android app for the Google Play Store.
 
 ## Features
 
-- **Multilingual**: interface and word lists in Italian, English, Spanish, French, German, with QWERTY, AZERTY, or
-  QWERTZ keyboards.
+- **Multilingual**: interface in Italian, English, Spanish, French, German, Portuguese, Chinese, Russian and Arabic;
+  word lists in Italian, English, Spanish, French, German, Brazilian Portuguese and Russian, with QWERTY, AZERTY,
+  QWERTZ or ЙЦУКЕН keyboards. The words follow the interface language when it has a word list (English otherwise);
+  anyone can pick another word language in the settings.
 - **Two-stage hints**: first highlights which letter position to change, then reveals the word.
 - **Automatic game saving**, timer with pause, light and dark themes.
-- **100% offline** after initial load (`sw.js` caches all five language dictionaries). No third-party network requests:
+- **100% offline** after initial load (`sw.js` caches all seven language dictionaries). No third-party network requests:
   fonts are bundled locally in `fonts/`.
 - **No account, no advertisements**.
 
@@ -33,20 +35,29 @@ Available as a web app and as an Android app for the Google Play Store.
 `words/<language>.json` contains:
 
 - `words`: words grouped by length, common words listed first followed by the rest, ordered by frequency. Hints always
-  pick the most familiar word.
+  pick the most familiar word, staying on a shortest route of common words when there is one.
+- `common`: how many of those words, per length, are common.
 - `puzzles`: grouped by length and minimum step count, up to 600 start-finish pairs.
 
-Diacritics and accents are stripped (e.g. CITTÀ → CITTA). Words containing characters such as ñ, ä, ö, ü, ß, œ are
-excluded so the keyboard remains pure A–Z.
+Diacritics and accents are stripped (e.g. CITTÀ → CITTA, AÇÃO → ACAO). Words containing characters such as ñ, ä, ö, ü,
+ß, œ are excluded so the keyboard remains pure A–Z. Russian uses the 32 Cyrillic letters А–Я with Ё written as Е
+(ЁЛКА → ЕЛКА); its start and end words are dictionary base forms only (nominative, infinitive).
 
 To regenerate dictionaries, use the sources in `words/CREDITS.md` and a Python environment with `wordfreq` and `spylls`:
 
-1. `tools/check_words.py <language> <workspace_dir>` filters words accepted by Hunspell.
-2. `tools/build_words.py <workspace_dir> <project_dir>` strips excluded words, constructs the word graph, and selects
-   puzzle pairs.
+1. `tools/check_words.py <language> <workspace_dir>` filters words accepted by Hunspell (Portuguese and Russian also
+   take the dictionary's own stems as candidates).
+2. `tools/build_words.py <workspace_dir> <project_dir> [languages…]` strips excluded words, constructs the word graph,
+   and selects puzzle pairs (all languages when none is given).
+
+The workspace holds the downloads in `dl/`: Hunspell dictionaries in `dl/hun/<language>/`, the LDNOOBW lists as
+`dl/lists/bad-<language>.txt`, plus the candidate lists named in `check_words.py`. Portuguese uses the Brazilian
+VERO dictionary (`pt`) and Russian Alexander Lebedev's (`ru`), both from wooorm/dictionaries.
 
 `tools/filters.py` holds hand-curated word filters: `DROP` (excluded from game), `LOAN` (valid as intermediate steps but
-never as start, goal, or solution), `SAFE` (regular words mistakenly flagged by profanity filters).
+never as start, goal, or solution), `NAMES` (names that are also rare words, treated like `LOAN`), `SAFE` (regular words
+mistakenly flagged by profanity filters), `NOT_NAME` (everyday words that the dictionary also lists as a capitalised
+name).
 `tools/make_icons.py` renders game icons and graphics. The `tools/` folder is blocked from direct browser access.
 
 ## Android App (Google Play)

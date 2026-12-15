@@ -54,7 +54,7 @@ games or their publishers. Keep other games' names out of the app title, store l
 
 - `engine.js` – rules (beam tracing, colours, mine generation, answer check), mirrored by `api/engine.php`
 - `game.js` – controller for all modes; `i18n.js`, `rules.js`, `releases.js` – texts in en, it, es, fr, de
-- `learn.js` – the lessons (texts in the five languages inside)
+- `learn.js` – the lessons (texts in the nine languages inside)
 - `api/index.php` – online duels; `api/setup.php` – creates the tables (prefix `pm_`)
 - Bundled fonts (Fredoka, Nunito, SIL OFL) in `fonts/`; works offline for solo games (`sw.js`)
 

@@ -1,12 +1,12 @@
 /*
  * LetterHop service worker: lets the game open without a connection.
  * Network first, so nothing goes stale: the saved copy is used only when there is no connection.
- * All five dictionaries are saved, so the language can change offline too.
+ * All seven dictionaries are saved, so the language of the words can change offline too.
  */
 'use strict';
 
-const CACHE = 'letterhop-4';
-const FILES = ['./', 'engine.js', 'game.js', 'i18n.js', 'releases.js', 'style.css', '../gamekit/kit.js', '../gamekit/kit-i18n.js', '../gamekit/badges.js', '../gamekit/kit.css', '../identity/identity.js', '../identity/identity.css', 'manifest.webmanifest', 'icons/favicon.svg', 'icons/icon-192.png', 'fonts/fredoka-latin.woff2', 'fonts/fredoka-latin-ext.woff2', 'fonts/nunito-latin.woff2', 'fonts/nunito-latin-ext.woff2', 'words/en.json', 'words/it.json', 'words/es.json', 'words/fr.json', 'words/de.json'];
+const CACHE = 'letterhop-5';
+const FILES = ['./', 'engine.js', 'game.js', 'i18n.js', 'releases.js', 'style.css', '../gamekit/kit.js', '../gamekit/kit-i18n.js', '../gamekit/badges.js', '../gamekit/kit.css', '../identity/identity.js', '../identity/identity.css', 'manifest.webmanifest', 'icons/favicon.svg', 'icons/icon-192.png', 'fonts/fredoka-latin.woff2', 'fonts/fredoka-latin-ext.woff2', 'fonts/nunito-latin.woff2', 'fonts/nunito-latin-ext.woff2', 'words/en.json', 'words/it.json', 'words/es.json', 'words/fr.json', 'words/de.json', 'words/pt.json', 'words/ru.json'];
 
 self.addEventListener('install', event => {
     event.waitUntil(caches.open(CACHE).then(cache => cache.addAll(FILES)).then(() => self.skipWaiting()));

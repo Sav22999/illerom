@@ -10,8 +10,27 @@
         qwerty: ['QWERTYUIOP', 'ASDFGHJKL', 'ZXCVBNM'],
         azerty: ['AZERTYUIOP', 'QSDFGHJKLM', 'WXCVBN'],
         qwertz: ['QWERTZUIOP', 'ASDFGHJKL', 'YXCVBNM'],
+        // Russian ЙЦУКЕН without Ё: the words write ё as е
+        jcuken: ['ЙЦУКЕНГШЩЗХЪ', 'ФЫВАПРОЛДЖЭ', 'ЯЧСМИТЬБЮ'],
     };
-    const keyboardFor = lang => KEYBOARDS[{fr: 'azerty', de: 'qwertz'}[lang] || 'qwerty'];
+    const keyboardFor = lang => KEYBOARDS[{fr: 'azerty', de: 'qwertz', ru: 'jcuken'}[lang] || 'qwerty'];
+
+    /** The languages that have a word list, by their own names: the words can be in another language than the texts. */
+    const WORD_LANGS = {en: 'English', it: 'Italiano', es: 'Español', fr: 'Français', de: 'Deutsch', pt: 'Português', ru: 'Русский'};
+
+    /**
+     * A key typed on a physical keyboard, in the alphabet of the words: accents and cedillas are dropped (é → e, ç → c)
+     * and ё is е, as in the word lists. Null when the letter is not on the game's keyboard for that language.
+     */
+    function keyLetter(lang, key) {
+        if (typeof key !== 'string' || key.length !== 1) return null;
+        let c = key.toUpperCase();
+        // Letters of their own, as in the word lists (tools/check_words.py): not a plain N, A, O or U
+        if ((lang === 'es' && c === 'Ñ') || (lang === 'de' && /[äöüßÄÖÜ]/.test(key))) return null;
+        if (lang === 'ru') c = c.replace('Ё', 'Е');
+        else c = c.normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+        return keyboardFor(lang).some(row => row.includes(c)) ? c : null;
+    }
 
     const dictionaries = {};
 
@@ -30,8 +49,10 @@
                         dict.byLength[len] = {
                             words,
                             rank: new Map(words.map((w, i) => [w, i])),
+                            common: data.common ? data.common[len] : words.length, // the first `common` words are the everyday ones
                             buckets: null,
-                            routes: new Map()
+                            routes: new Map(),
+                            commonRoutes: new Map()
                         };
                     }
                     return dict;
@@ -79,25 +100,27 @@
         return out;
     }
 
-    /** How many changes separate every word from the target. */
-    function distances(group, target) {
-        let dist = group.routes.get(target);
+    /** How many changes separate every word from the target; with `onlyCommon`, through everyday words only. */
+    function distances(group, target, onlyCommon) {
+        const cache = onlyCommon ? group.commonRoutes : group.routes;
+        let dist = cache.get(target);
         if (dist) return dist;
-        dist = new Map([[target, 0]]);
-        let front = [target];
+        const ok = w => !onlyCommon || group.rank.get(w) < group.common;
+        dist = new Map(ok(target) ? [[target, 0]] : []);
+        let front = ok(target) ? [target] : [];
         while (front.length) {
             const next = [];
             for (const u of front) {
                 const d = dist.get(u) + 1;
-                for (const v of neighbours(group, u)) if (!dist.has(v)) {
+                for (const v of neighbours(group, u)) if (!dist.has(v) && ok(v)) {
                     dist.set(v, d);
                     next.push(v);
                 }
             }
             front = next;
         }
-        group.routes.clear();
-        group.routes.set(target, dist);
+        cache.clear();
+        cache.set(target, dist);
         return dist;
     }
 
@@ -110,7 +133,12 @@
         const best = list => list.sort((a, b) => group.rank.get(a) - group.rank.get(b))[0] || null;
         const all = neighbours(group, from);
         const closer = all.filter(w => dist.get(w) === here - 1);
-        return best(closer.filter(w => !used || !used.includes(w))) || best(closer);
+        const fresh = list => list.filter(w => !used || !used.includes(w));
+        // While a shortest route of everyday words exists from here, stay on it: the most familiar next word alone
+        // could lead to a dead end of rare words
+        const common = distances(group, target, true);
+        const easy = common.get(from) === here ? closer.filter(w => common.get(w) === here - 1) : [];
+        return best(fresh(easy)) || best(fresh(closer)) || best(easy) || best(closer);
     }
 
     function route(dict, from, target) {
@@ -164,6 +192,8 @@
 
     window.LetterHopEngine = {
         LEVELS,
+        WORD_LANGS,
+        keyLetter,
         puzzleAt,
         LENGTHS,
         BASE,

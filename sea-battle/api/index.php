@@ -13,7 +13,7 @@ require_once __DIR__ . '/db.php';
 require_once __DIR__ . '/engine.php';
 
 const ONLINE_WINDOW_SECONDS = 15;
-const LANGS = ['en', 'it', 'es', 'fr', 'de'];
+const LANGS = ['en', 'it', 'es', 'fr', 'de', 'pt', 'zh', 'ru', 'ar'];
 const TIME_CONTROLS = [0, 30, 60, 120]; // seconds for every shot; when they run out the turn passes
 const RANDOM_TIME_CONTROL = 60;
 const MAX_SKIPS_PER_POLL = 20;
