@@ -14,7 +14,7 @@ Press [[new]] › [[import-app]] (it is also in [[menu:Settings > Backup]]). In 
 - **paste** `otpauth://` links in **Or paste links otpauth://** and press **Read**;
 - **paste a picture** (for example a screenshot of a QR code) with [[key:Mod+V]] while the window is open.
 
-**From which apps**, at the bottom of the window, reminds you where each app keeps its export.
+**From which apps**, at the bottom of the window, reminds you where each app keeps its export. You can also drop the file or the picture straight onto the page of the codes, without opening the window.
 
 ![Import from another app](img:savauthenticator/import-dialog "The Import from another app window, with the space for the file, the links to paste and From which apps open")
 

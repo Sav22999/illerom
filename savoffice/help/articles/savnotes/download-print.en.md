@@ -31,7 +31,7 @@ Each sheet goes on a page of its own size (A4, A5…), with the paper, the text 
 
 ## Open a .savnot file
 
-1. In the home, press [[open-file]] (at the top right).
+1. In the home, press [[open-file]] (at the top right). You can also drag the file from your device and drop it anywhere on the home.
 2. Choose the `.savnot` file.
 
 The file becomes a **new notebook** in your account (**Notebook opened from the file**): the ones you have do not change.

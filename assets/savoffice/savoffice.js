@@ -2712,6 +2712,83 @@ body:has([data-so-palette]) savoffice-apps > .so-cmd { display: none; }
 })();
 
 /*
+ * SavOffice.dropOpen — on the home of an app, a file dragged from the device and dropped anywhere on the page opens, as
+ * with its «Open a file». While it is over the page a veil says so, with the kinds of file the app reads; another kind is
+ * refused with a message (left alone, the browser would leave the app to show it). Called once, when the app starts:
+ *   SavOffice.dropOpen({ accept, open(files), when, multiple, fail, add })
+ *     accept    the same list as the file picker of the app ('.docx,.odt,image/*'; only extensions and groups count)
+ *     open      given the files (one, unless multiple)
+ *     when      () -> bool: the page shown takes files now (the home, not an editor, which has its own drop)
+ *     fail      (error) told when open does not work
+ *     add       true when the file is added to what is there already (contacts, calendars…), not opened by itself
+ */
+(() => {
+  if (window.SavOffice?.dropOpen) return;
+  const it = () => (document.documentElement.lang || navigator.language || 'en').startsWith('it');
+  const W = {
+    open: ['Drop the file to open it', 'Rilascia il file per aprirlo'],
+    add: ['Drop the file to import it', 'Rilascia il file per importarlo'],
+    bad: ['“{name}” cannot be opened here. Files accepted: {kinds}', '«{name}» non si può aprire qui. File accettati: {kinds}'],
+    one: ['One file at a time: only “{name}” was taken', 'Un file alla volta: è stato preso solo «{name}»'],
+    images: ['pictures', 'immagini'],
+  };
+  const w = (k, v = {}) => W[k][it() ? 1 : 0].replace(/\{(\w+)\}/g, (m, x) => v[x] ?? m);
+  const CSS = `.so-drop{position:fixed;inset:0;z-index:890;display:grid;place-items:center;padding:1rem;box-sizing:border-box;background:color-mix(in oklab,var(--sav-color-primary) 16%,rgb(0 0 0 / .25));pointer-events:none}.so-drop[hidden]{display:none}
+.so-drop>div{display:grid;justify-items:center;gap:.6rem;max-width:26rem;padding:2rem 2.4rem;border-radius:22px;background:var(--sav-color-surface);color:var(--sav-color-text);border:2px dashed var(--sav-color-primary);box-shadow:0 18px 50px rgb(0 0 0 / .22);font-size:1.05rem;text-align:center}
+.so-drop sav-icon{font-size:2.2rem;color:var(--sav-color-primary)}.so-drop small{font-size:.8rem;line-height:1.5;color:var(--sav-color-text-muted)}`;
+  // the icon of «Open a file» (Lucide, ISC licence), so it is there whatever icons the app carries
+  const ICON = '<path d="M6 22a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h8a2.4 2.4 0 0 1 1.704.706l3.588 3.588A2.4 2.4 0 0 1 20 8v12a2 2 0 0 1-2 2z"/><path d="M14 2v5a1 1 0 0 0 1 1h5"/><path d="M12 12v6"/><path d="m15 15-3-3-3 3"/>';
+  let cur = null, veil = null, depth = 0, timer = 0, inside = false;
+
+  const parts = () => String(cur.accept || '').toLowerCase().split(',').map((x) => x.trim()).filter(Boolean);
+  const exts = () => parts().filter((x) => x[0] === '.');
+  const kinds = () => [...exts().map((x) => x.slice(1).toUpperCase()), parts().includes('image/*') ? w('images') : null].filter(Boolean).join(', ');
+  const fits = (f) => { const n = (f.name || '').toLowerCase(); return exts().some((x) => n.endsWith(x)) || (parts().includes('image/*') && /^image\//.test(f.type)); };
+  // a picture or a link of the page itself being dragged is not a file of the device (some browsers call it one)
+  const files = (e) => !inside && [...(e.dataTransfer?.types || [])].includes('Files');
+  const off = () => { depth = 0; clearTimeout(timer); if (veil) veil.hidden = true; };
+  const el = (tag, props = {}, ...kids) => { const n = document.createElement(tag); for (const [k, v] of Object.entries(props)) n.setAttribute(k, v); n.append(...kids); return n; };
+
+  function show() {
+    if (!document.getElementById('so-drop-css')) document.head.append(el('style', { id: 'so-drop-css' }, CSS));
+    window.Sav?.registerIcon?.('so-file-up', ICON);
+    if (!veil) { veil = el('div', { class: 'so-drop', role: 'status' }); document.body.append(veil); }
+    veil.replaceChildren(el('div', {}, el('sav-icon', { name: 'so-file-up' }), el('b', {}, w(cur.add ? 'add' : 'open')), el('small', {}, kinds())));
+    veil.hidden = false;
+  }
+  function start() {
+    addEventListener('dragstart', () => { inside = true; });
+    addEventListener('dragend', () => { inside = false; });
+    const takes = (e) => files(e) && !e.defaultPrevented && !document.querySelector('sav-dialog[open]') && (!cur.when || cur.when());
+    addEventListener('dragenter', (e) => { if (!takes(e)) return; depth++; if (!veil || veil.hidden) show(); });
+    addEventListener('dragleave', (e) => { if (files(e) && --depth <= 0) off(); });
+    addEventListener('dragover', (e) => {
+      if (!takes(e)) return;
+      if (!veil || veil.hidden) show();
+      e.preventDefault();
+      e.dataTransfer.dropEffect = 'copy';
+      // it goes on while the file is over the page: when it stops without a word (the page drawn again under it), the veil leaves
+      clearTimeout(timer);
+      timer = setTimeout(off, 1500);
+    });
+    addEventListener('drop', (e) => {
+      inside = false;
+      if (!veil || veil.hidden) return;
+      e.preventDefault();
+      off();
+      const all = [...(e.dataTransfer?.files || [])], good = all.filter(fits);
+      if (!all.length) return;
+      const say = (msg, variant) => window.Sav?.toast?.(msg, { variant, placement: 'bottom-start', duration: 6000 });
+      if (!good.length) return void say(w('bad', { name: all[0].name, kinds: kinds() }), 'danger');
+      if (!cur.multiple && all.length > 1) say(w('one', { name: good[0].name }), 'neutral');
+      Promise.resolve().then(() => cur.open(cur.multiple ? good : [good[0]])).catch((x) => { if (cur.fail) cur.fail(x); else console.error(x); });
+    });
+  }
+  function dropOpen(o) { const first = !cur; cur = o; if (first) start(); }
+  window.SavOffice = Object.assign(window.SavOffice || {}, { dropOpen });
+})();
+
+/*
  * Maintenance (include/maintenance-gate.php): while the site is under maintenance every page and API answers 503 with the
  * header X-Maintenance: on. An installed app (or SavOffice for Mac) opens from the shell kept by its service worker, so it
  * would only see its calls fail with an error it does not know. Here, for every app of the suite at once, the first such

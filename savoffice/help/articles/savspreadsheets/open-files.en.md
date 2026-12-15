@@ -8,7 +8,7 @@ keywords: open, import, Excel, xlsx, xls, xlsm, LibreOffice, ods, CSV, TSV, txt,
 
 ## Open a file as a new spreadsheet
 
-1. On the home press [[open-file]].
+1. On the home press [[open-file]]. You can also drag the file from your device and drop it anywhere on the home.
 2. Choose the file from the device: **.xlsx**, **.xlsm**, **.xls** (Excel), **.ods** (LibreOffice, Collabora), **.csv**, **.tsv**, **.txt**, or **.savspr** (downloaded from SavSpreadsheets).
 3. It opens as a new spreadsheet, with the name of the file. The original file does not change.
 

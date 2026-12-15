@@ -91,6 +91,12 @@ export async function importFile(kind, file) {
 
 const KIND_OF = (name) => (/\.savrea$/i.test(name) ? 'savrea' : /\.(opml|xml)$/i.test(name) ? 'opml' : /\.html?$/i.test(name) ? 'pocket' : null);
 
+/** A file dropped on the page: its kind from the name; of the two CSV lists, Instapaper's is the one that begins with the address. */
+export async function importDropped(file) {
+  const kind = KIND_OF(file.name) || (/^\W*url\W/i.test(await file.slice(0, 200).text()) ? 'instapaper' : 'pocket');
+  return importFile(kind, file);
+}
+
 export function importDialog() {
   const kind = select(t('import_title'), [['pocket', t('imp_pocket')], ['instapaper', t('imp_instapaper')], ['opml', t('import_opml')], ['savrea', t('imp_savrea')]], 'pocket', (v) => { help.textContent = t({ pocket: 'imp_pocket_t', instapaper: 'imp_instapaper_t', opml: 'import_opml_t', savrea: 'imp_savrea_t' }[v]); }, { size: 'md' });
   const help = h('p.muted.small', t('imp_pocket_t'));

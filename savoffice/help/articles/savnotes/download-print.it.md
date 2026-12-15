@@ -31,7 +31,7 @@ Ogni foglio va su una pagina della sua misura (A4, A5…), con la carta, il test
 
 ## Aprire un file .savnot
 
-1. Nella home premi [[open-file]] **Apri un file** (in alto a destra).
+1. Nella home premi [[open-file]] **Apri un file** (in alto a destra). Puoi anche trascinare il file dal dispositivo e rilasciarlo in qualsiasi punto della home.
 2. Scegli il file `.savnot`.
 
 Il file diventa un **nuovo quaderno** nel tuo account (**Quaderno aperto dal file**): quelli che hai non cambiano.

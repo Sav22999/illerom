@@ -1,5 +1,5 @@
 /** SavSplits — the app: start and addresses. No other module imports this one. */
-import { btn, empty, errText, h, primary, put } from './ui.js';
+import { btn, empty, errText, fail, h, primary, put } from './ui.js';
 import { registerIcons } from './icons.js';
 import { getLang, setLang, t } from './i18n.js';
 import { S, api } from './store.js';
@@ -42,6 +42,9 @@ async function boot() {
   window.Identity?.setup({ name: 'SavSplits', lang: getLang, accent: '#377D00', accept: 'acceptTerms', acceptUrl: () => 'terms.html', body: () => ({ lang: getLang() }) });
   const next = sessionStorage.getItem('savsplits-next');
   if (S.user?.verified && next) { sessionStorage.removeItem('savsplits-next'); if (/^(#\/?(signin|signup|welcome)?)?$/.test(location.hash)) history.replaceState(null, '', next); }
+  // a file dropped anywhere on the home opens (SavOffice.dropOpen)
+  window.SavOffice?.dropOpen?.({ accept: '.savspl', fail, when: () => S.user?.verified && S.prefsLoaded && !/^#\/(g|j|settings|changelog|verify|reset|signin|signup)\b/.test(location.hash),
+    open: ([f]) => import('./files.js').then((m) => m.openFile(f)) });
   addEventListener('hashchange', route);
   // the expenses written offline have left (assets/store.js): the group again from the server, with its balances
   addEventListener('savoffice-synced', () => { if (S.user || S.G) route(); });

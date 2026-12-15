@@ -11,7 +11,7 @@ Il `.savwhi` è il file di SavWhiteboard: contiene la lavagna con le sue immagin
 ## Come nuova lavagna
 
 1. Nella home premi **Apri un file** in alto.
-2. Scegli il file `.savwhi`.
+2. Scegli il file `.savwhi`. Puoi anche trascinare il file dal dispositivo e rilasciarlo in qualsiasi punto della home.
 3. Compare **Lavagna aperta dal file**: la nuova lavagna si apre, con le sue immagini salvate nel tuo account.
 
 Lo stesso succede quando apri un `.savwhi` da SavDrive o, con l’app installata, dai file del dispositivo.

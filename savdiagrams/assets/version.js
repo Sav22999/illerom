@@ -1,7 +1,12 @@
 /** The version of SavDiagrams (in the footer) and what changed in each one (the page #/changelog). Newest first. */
-export const VERSION = '1.2.9';
+export const VERSION = '1.2.10';
 
 export const CHANGES = [
+  {
+    v: '1.2.10', date: '2026-12-15', items: [
+      ['Home: drag a file from your device (SAVDIA, DRAWIO, SAVWHI) and drop it anywhere on the page to open it; also without an account, for this visit only', 'Home: trascina un file dal dispositivo (SAVDIA, DRAWIO, SAVWHI) e rilascialo in qualsiasi punto della pagina per aprirlo; anche senza account, solo per questa visita'],
+    ],
+  },
   {
     v: '1.2.9', date: '2026-12-12', items: [
       ['“Save a copy in SavDrive”: when a file with the same name is already in My drive, you are asked whether to replace it or keep both (before, a numbered copy was always made)', '«Salva una copia in SavDrive»: se in Il mio drive c’è già un file con lo stesso nome, ti viene chiesto se sostituirlo o mantenere entrambi (prima veniva sempre creata una copia numerata)'],

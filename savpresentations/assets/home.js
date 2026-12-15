@@ -576,19 +576,6 @@ export async function homeScreen(app, q) {
         }], [t('move'), () => ({v: +sel.value})]], {width: '26rem'}).then((r) => (r ? r.v : null));
     }
 
-    // a file dropped anywhere opens it
-    const over = (e) => {
-        if (e.dataTransfer?.types.includes('Files')) e.preventDefault();
-    };
-    const dropped = (e) => {
-        const f = e.dataTransfer?.files?.[0];
-        if (f && /\.(savpre|pptx)$/i.test(f.name)) {
-            e.preventDefault();
-            openFile(f, folder);
-        }
-    };
-    addEventListener('dragover', over);
-    addEventListener('drop', dropped);
     main.append(h('div.center', h('sav-spinner')));
     try {
         await load();
@@ -598,8 +585,6 @@ export async function homeScreen(app, q) {
     return {
         leave: () => {
             if (current === me) current = null;
-            removeEventListener('dragover', over);
-            removeEventListener('drop', dropped);
             removeEventListener('online', onLine);
             removeEventListener('savoffice-home', onHome);
         }

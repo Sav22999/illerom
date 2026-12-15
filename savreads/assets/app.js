@@ -6,12 +6,12 @@
  *   ?save=<address>&title= (the bookmarklet, any link) and ?share=1&url=&text=&title= (the share menu of the phone): saved,
  *   then opened. ?savdrive=<id>: a .savrea opened from SavDrive, imported.
  */
-import { btn, empty, errText, h, primary, put, toast } from './ui.js';
+import { btn, empty, errText, fail, h, primary, put, toast } from './ui.js';
 import { registerIcons } from './icons.js';
 import { getLang, setLang, t } from './i18n.js';
 import { S, api, setCounts } from './store.js';
 import { commands, applyTheme, go, land, reset, setUser, unverified, verify } from './account.js';
-import { importFile, readPending, refreshFeeds, savedFromAddress } from './actions.js';
+import { importDropped, importFile, readPending, refreshFeeds, savedFromAddress } from './actions.js';
 import { stuck } from '../../assets/savoffice/stuck.js';
 stuck('.dhead'); // the head of the page, stuck below the top bar: a light shadow while the page scrolls under it
 
@@ -58,6 +58,9 @@ async function boot() {
     window.launchQueue?.setConsumer(take);
     window.SavOffice?.fromDrive?.(take); }
   sessionStorage.removeItem('savreads-inapp');
+  // a file dropped anywhere on the home opens (SavOffice.dropOpen)
+  window.SavOffice?.dropOpen?.({ accept: '.savrea,.opml,.xml,.csv,.html,.htm', add: true, fail, when: () => S.user?.verified && S.prefs && !/^#\/(a|i|settings|changelog|verify|reset|signin|signup)\b/.test(location.hash),
+    open: ([f]) => importDropped(f) });
   addEventListener('hashchange', route);
   await route();
   if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost')) navigator.serviceWorker.register('sw.js').catch(() => {});

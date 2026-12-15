@@ -39,7 +39,7 @@ La home è la prima pagina che vedi: tutte le tue presentazioni, quelle condivis
 - **Ultima modifica** ▾: ordina per **Ultima modifica**, **Più nuove** o **Titolo**.
 - [[view-list]] / [[view-grid]]: schede con la prima slide, o un elenco compatto.
 - [[icon:sparkles|Da un testo]]: una nuova presentazione da una scaletta (vedi [Slide da un testo](help:savpresentations/slides-from-text)).
-- [[open-file]]: apre un file PowerPoint, OpenDocument o .savpre (vedi [Aprire i file](help:savpresentations/open-files)). Puoi anche trascinare un file .pptx o .savpre in un punto qualsiasi della home.
+- [[open-file]]: apre un file PowerPoint, OpenDocument o .savpre (vedi [Aprire i file](help:savpresentations/open-files)). Puoi anche trascinare un file .pptx, .ppt, .odp o .savpre in un punto qualsiasi della home.
 
 In **Le mie presentazioni**, il riquadro **Inizia una presentazione** mostra alcuni modelli: un tocco crea una presentazione da quel modello. Sotto, **Recenti** elenca le tue presentazioni.
 

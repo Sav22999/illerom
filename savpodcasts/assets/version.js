@@ -1,7 +1,12 @@
 /** The version of SavPodcasts (in the footer) and what changed in each one (the page #/changelog). Newest first. */
-export const VERSION = '1.1.12';
+export const VERSION = '1.1.13';
 
 export const CHANGES = [
+  {
+    v: '1.1.13', date: '2026-12-15', items: [
+      ['Drag a file from your device (OPML) and drop it anywhere on the page to import it and follow its podcasts', 'Trascina un file dal dispositivo (OPML) e rilascialo in qualsiasi punto della pagina per importarlo e seguire i suoi podcast'],
+    ],
+  },
   {
     v: '1.1.12', date: '2026-12-12', items: [
       ['Icons: the same drawing in every SavOffice app (some apps drew the account, the look, the trash and other common icons in another way)', 'Icone: lo stesso disegno in tutte le app di SavOffice (alcune app disegnavano l’account, l’aspetto, il cestino e altre icone comuni in un altro modo)'],

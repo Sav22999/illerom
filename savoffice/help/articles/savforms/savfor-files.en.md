@@ -17,7 +17,7 @@ deadline), with its answers when you choose.
 
 ## Open a .savfor file
 
-1. On the home, press [[open-file]] above the list (or [[settings]] → **Your data** → [[open-file]]).
+1. On the home, press [[open-file]] above the list (or [[settings]] → **Your data** → [[open-file]]). You can also drag the file from your device and drop it anywhere on the home.
 2. Choose the file.
 3. If it holds answers, SavForms asks: **The file has 12 answers too. Bring them in?** Press **With the answers** to
    bring them, or **Cancel** to open only the form.

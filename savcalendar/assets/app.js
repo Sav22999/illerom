@@ -1,5 +1,5 @@
 /** SavCalendar — the app: start and addresses. No other module imports this one. */
-import { btn, empty, errText, h, primary, put } from './ui.js';
+import { btn, empty, errText, fail, h, primary, put } from './ui.js';
 import { registerIcons } from './icons.js';
 import { getLang, setLang, t } from './i18n.js';
 import { S, api } from './store.js';
@@ -41,6 +41,9 @@ async function boot() {
   window.Identity?.setup({ name: 'SavCalendar', lang: getLang, accent: '#C93A2F', accept: 'acceptTerms', acceptUrl: () => 'terms.html', body: () => ({ lang: getLang() }) });
   const next = sessionStorage.getItem('savcalendar-next');
   if (S.user?.verified && next) { sessionStorage.removeItem('savcalendar-next'); if (/^(#\/?(signin|signup|welcome)?)?$/.test(location.hash)) history.replaceState(null, '', next); }
+  // a file dropped anywhere on the home opens (SavOffice.dropOpen)
+  window.SavOffice?.dropOpen?.({ accept: '.savcal,.ics,.ical', add: true, fail, when: () => S.user?.verified && S.calendars.length && !/^#\/(share|settings|changelog|verify|reset|signin|signup)\b/.test(location.hash),
+    open: ([f]) => { S.pendingFile = f; dispatchEvent(new HashChangeEvent('hashchange')); } });
   addEventListener('hashchange', route);
   // the changes made offline have left (assets/store.js): the screen again from the server, which has the last word
   addEventListener('savoffice-synced', () => { if (S.user) route(); });

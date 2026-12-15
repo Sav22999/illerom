@@ -30,6 +30,7 @@ Le foto delle spese restano nel gruppo: non sono dentro questi file.
 Un `.savspl` diventa un **nuovo gruppo**, con le stesse persone e spese:
 
 - **Apri un file** in alto nella home, o in fondo alla finestra **Nuovo gruppo**;
+- trascina il file dal dispositivo e rilascialo in qualsiasi punto della home;
 - [[settings]] › **I tuoi dati** › **Apri un file**;
 - un `.savspl` in SavDrive: **Apri in SavSplits**.
 

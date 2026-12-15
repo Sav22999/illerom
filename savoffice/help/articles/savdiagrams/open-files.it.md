@@ -18,7 +18,7 @@ Un file può diventare un **nuovo diagramma** oppure finire **dentro il diagramm
 
 ## Aprire un file come nuovo diagramma
 
-1. Nella home premi [[open-file]] (c’è anche nella pagina **Modelli**).
+1. Nella home premi [[open-file]] (c’è anche nella pagina **Modelli**). Puoi anche trascinare il file dal dispositivo e rilasciarlo in qualsiasi punto della home.
 2. Scegli il file.
 3. Il diagramma si crea e si apre: *Diagramma aperto dal file*. Prende il titolo e l’aspetto del file.
 

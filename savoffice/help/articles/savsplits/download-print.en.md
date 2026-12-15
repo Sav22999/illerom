@@ -30,6 +30,7 @@ The photos of the expenses stay in the group: they are not inside these files.
 A `.savspl` becomes a **new group**, with the same people and expenses:
 
 - **Open a file** at the top of the home, or at the bottom of the **New group** window;
+- drag the file from your device and drop it anywhere on the home;
 - [[settings]] › **Your data** › **Open a file**;
 - a `.savspl` in SavDrive: **Open in SavSplits**.
 

@@ -14,7 +14,7 @@ Premi [[new]] › [[import-app]] (c’è anche in [[menu:Impostazioni > Backup]]
 - **incollare** dei link `otpauth://` in **Oppure incolla dei link otpauth://** e premere **Leggi**;
 - **incollare un’immagine** (per esempio uno screenshot di un codice QR) con [[key:Mod+V]] mentre la finestra è aperta.
 
-**Da quali app**, in fondo alla finestra, ricorda dove ogni app tiene la sua esportazione.
+**Da quali app**, in fondo alla finestra, ricorda dove ogni app tiene la sua esportazione. Puoi anche rilasciare il file o l’immagine direttamente sulla pagina dei codici, senza aprire la finestra.
 
 ![Importa da un’altra app](img:savauthenticator/import-dialog "La finestra Importa da un’altra app, con lo spazio per il file, i link da incollare e Da quali app aperto")
 

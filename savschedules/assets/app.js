@@ -1,5 +1,5 @@
 /** SavSchedules — the app: start and addresses. No other module imports this one. */
-import { btn, empty, errText, h, primary, put } from './ui.js';
+import { btn, empty, errText, fail, h, primary, put } from './ui.js';
 import { registerIcons } from './icons.js';
 import { getLang, setLang, t } from './i18n.js';
 import { S, api } from './store.js';
@@ -23,6 +23,9 @@ async function boot() {
   // signed in with SavAccount (the page was left and came back): on to what was asked for
   const next = sessionStorage.getItem('savschedules-next');
   if (S.user?.verified && next) { sessionStorage.removeItem('savschedules-next'); if (/^(#\/?(signin|signup|welcome)?)?$/.test(location.hash)) history.replaceState(null, '', next); }
+  // a file dropped anywhere on the home opens (SavOffice.dropOpen)
+  window.SavOffice?.dropOpen?.({ accept: '.savsch', fail, when: () => S.user?.verified && S.config?.installed && !/^#\/(s|new|e|r|admin|settings|changelog|verify|reset|signin|signup)\b/.test(location.hash),
+    open: ([f]) => import('./home.js').then((m) => m.importFile(f)) });
   addEventListener('hashchange', route);
   // a .savsch opened from the files of the device
   { const take = async (p) => { const f = p.files?.[0]; if (f && S.user?.verified) { const { importFile } = await import('./home.js'); importFile(await f.getFile()); } };

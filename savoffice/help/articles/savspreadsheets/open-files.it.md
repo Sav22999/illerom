@@ -8,7 +8,7 @@ keywords: apri, importa, Excel, xlsx, xls, xlsm, LibreOffice, ods, CSV, TSV, txt
 
 ## Aprire un file come nuovo foglio di calcolo
 
-1. Nella home premi [[open-file]].
+1. Nella home premi [[open-file]]. Puoi anche trascinare il file dal dispositivo e rilasciarlo in qualsiasi punto della home.
 2. Scegli il file dal dispositivo: **.xlsx**, **.xlsm**, **.xls** (Excel), **.ods** (LibreOffice, Collabora), **.csv**, **.tsv**, **.txt**, o **.savspr** (scaricato da SavSpreadsheets).
 3. Si apre come un nuovo foglio di calcolo, con il nome del file. Il file originale non cambia.
 

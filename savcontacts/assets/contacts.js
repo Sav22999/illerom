@@ -112,12 +112,6 @@ function build(root, view, key) {
       '-', ['tag-plus', t('new_group'), () => groupDialog()]] });
   }
 
-  // files dropped on the page are imported
-  const over = (e) => { if (!e.dataTransfer?.types?.includes('Files')) return; e.preventDefault(); page.classList.add('drop-over'); };
-  page.addEventListener('dragover', over);
-  page.addEventListener('dragleave', (e) => { if (!page.contains(e.relatedTarget)) page.classList.remove('drop-over'); });
-  page.addEventListener('drop', (e) => { page.classList.remove('drop-over'); const f = e.dataTransfer?.files?.[0]; if (!f) return; e.preventDefault(); import('./files.js').then((m) => m.importFile(f)).catch(fail); });
-
   // ---------------------------------------------------------------- what the place holds
   const title = () => ({ all: t('all_contacts'), fav: t('favorites'), birthdays: t('birthdays'), duplicates: t('duplicates'), trash: t('trash') })[view.kind] || group(view.id)?.name || '';
   function base() {

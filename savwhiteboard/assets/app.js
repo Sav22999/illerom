@@ -37,6 +37,9 @@ async function boot() {
   window.Identity?.setup({ name: 'SavWhiteboard', lang: getLang, accent: '#C45A0C', accept: 'acceptTerms', acceptUrl: () => 'terms.html', body: () => ({ lang: getLang() }) });
   const next = sessionStorage.getItem('savwhiteboard-next');
   if (S.user?.verified && next) { sessionStorage.removeItem('savwhiteboard-next'); if (/^(#\/?(signin|signup|welcome)?)?$/.test(location.hash)) history.replaceState(null, '', next); }
+  // a file dropped anywhere on the home opens (SavOffice.dropOpen)
+  window.SavOffice?.dropOpen?.({ accept: '.savwhi', fail, when: () => (!S.user || S.user.verified) && !/^#\/(b|settings|changelog|verify|reset|signin|signup)\b/.test(location.hash),
+    open: ([f]) => take({ files: [{ getFile: async () => f }] }) });
   addEventListener('hashchange', route);
   // a .savwhi opened from the files of the device (installed app): it becomes a new board
   { window.launchQueue?.setConsumer(take);

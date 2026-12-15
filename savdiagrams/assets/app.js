@@ -36,6 +36,9 @@ async function boot() {
   window.Identity?.setup({ name: 'SavDiagrams', lang: getLang, accent: '#3A3E45', accept: 'acceptTerms', acceptUrl: () => 'terms.html', body: () => ({ lang: getLang() }) });
   const next = sessionStorage.getItem('savdiagrams-next');
   if (S.user?.verified && next) { sessionStorage.removeItem('savdiagrams-next'); if (/^(#\/?(signin|signup|welcome)?)?$/.test(location.hash)) history.replaceState(null, '', next); }
+  // a file dropped anywhere on the home opens (SavOffice.dropOpen)
+  window.SavOffice?.dropOpen?.({ accept: '.savdia,.drawio,.xml,.savwhi', fail, when: () => (!S.user || S.user.verified) && !/^#\/(d|from-board|settings|changelog|verify|reset|signin|signup)\b/.test(location.hash),
+    open: ([f]) => take({ files: [{ getFile: async () => f }] }) });
   addEventListener('hashchange', route);
   // a .savdia (or .drawio) opened from the files of the device (installed app): it becomes a new diagram
   { window.launchQueue?.setConsumer(take);

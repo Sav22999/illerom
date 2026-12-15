@@ -530,6 +530,8 @@ async function openFromDevice(file) {
     const wait = () => S.user && S.user.verified ? openFromDevice(file) : setTimeout(wait, 500);
     wait();
 };
+  // a .savnew dropped anywhere on the home opens (SavOffice.dropOpen)
+  window.SavOffice?.dropOpen?.({accept: '.savnew', fail: failToast, when: () => S.user && S.user.verified && /^(#\/?)?$/.test(location.hash), open: ([f]) => openFromDevice(f)});
   window.launchQueue?.setConsumer(take);
   window.SavOffice?.fromDrive?.(take); // a file opened from SavDrive (?savdrive=<id>), given like a file of the device
 }

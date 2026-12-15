@@ -1,7 +1,12 @@
 /** The version of SavCalendar (in the footer) and what changed in each one (the page #/changelog). Newest first. */
-export const VERSION = '1.5.12';
+export const VERSION = '1.5.13';
 
 export const CHANGES = [
+  {
+    v: '1.5.13', date: '2026-12-15', items: [
+      ['Drag a file from your device (SAVCAL, ICS) and drop it anywhere on the page to import it: you choose into which calendar', 'Trascina un file dal dispositivo (SAVCAL, ICS) e rilascialo in qualsiasi punto della pagina per importarlo: scegli tu in quale calendario'],
+    ],
+  },
   {
     v: '1.5.12', date: '2026-12-14', items: [
       ['Sharing window: the same in every app of SavOffice — «People», «Email address», the permission and «Share» with its icon, then the people with the owner first, and «Done»', 'Finestra di condivisione: uguale in tutte le app di SavOffice — «Persone», «Indirizzo email», il permesso e «Condividi» con la sua icona, poi le persone con il proprietario per primo, e «Fatto»'],

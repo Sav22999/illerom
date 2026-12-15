@@ -17,7 +17,7 @@ scadenza), con le sue risposte quando lo scegli.
 
 ## Aprire un file .savfor
 
-1. Nella home, premi [[open-file]] sopra l’elenco (oppure [[settings]] → **I tuoi dati** → [[open-file]]).
+1. Nella home, premi [[open-file]] sopra l’elenco (oppure [[settings]] → **I tuoi dati** → [[open-file]]). Puoi anche trascinare il file dal dispositivo e rilasciarlo in qualsiasi punto della home.
 2. Scegli il file.
 3. Se contiene risposte, SavForms chiede: **Il file contiene anche 12 risposte. Le importo?** Premi **Con le
    risposte** per portarle, oppure **Annulla** per aprire solo il modulo.

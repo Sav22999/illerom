@@ -5,6 +5,7 @@ import { getLang, setLang, t } from './i18n.js';
 import { S, api, local, offline } from './store.js';
 import { applyTheme, commands, go, land, reset, setUser, unverified, verify } from './account.js';
 import { openFile } from './actions.js';
+import { ACCEPT } from './files.js';
 
 const root = document.getElementById('app');
 let writer = null, leave = null, turn = 0;
@@ -30,6 +31,9 @@ async function boot() {
   // signed in with SavAccount (the page was left and came back): on to the document that was asked for
   const next = sessionStorage.getItem('savspreadsheets-next');
   if (S.user?.verified && next) { sessionStorage.removeItem('savspreadsheets-next'); if (/^(#\/?(signin|signup|welcome)?)?$/.test(location.hash)) history.replaceState(null, '', next); }
+  // a file dropped anywhere on the home opens (SavOffice.dropOpen)
+  window.SavOffice?.dropOpen?.({ accept: ACCEPT, fail, when: () => (!S.user || S.user.verified) && !/^#\/(d|settings|admin|changelog|verify|reset|invite|signin|signup)\b/.test(location.hash),
+    open: ([f]) => openFile(f, (S.user && +(location.hash.match(/^#\/f\/(\d+)/)?.[1] || 0)) || undefined) }); // into the folder on show
   addEventListener('hashchange', route);
   // the workbooks of a guest visit live only while the page is open (SavOffice.guest)
   local.purgeGuests().catch(() => {});

@@ -34,7 +34,7 @@ Each event has the title, the description, the place and the link of the schedul
 
 ## Open a .savsch file
 
-1. On the home press [[open-file]] (or, in the [[new]] window, at the bottom).
+1. On the home press [[open-file]] (or, in the [[new]] window, at the bottom). You can also drag the file from your device and drop it anywhere on the home.
 2. Choose the .savsch file.
 
 The file becomes a **new schedule**, which opens in the editor (**Schedule opened from the file**). Answers in the file are not brought in. You can open a .savsch from SavDrive too.

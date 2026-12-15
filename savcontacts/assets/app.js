@@ -1,5 +1,5 @@
 /** SavContacts — the app: start and addresses. No other module imports this one. */
-import { btn, empty, errText, h, primary, put } from './ui.js';
+import { btn, empty, errText, fail, h, primary, put } from './ui.js';
 import { registerIcons } from './icons.js';
 import { getLang, setLang, t } from './i18n.js';
 import { S, api, loadAll } from './store.js';
@@ -32,6 +32,9 @@ async function boot() {
   window.Identity?.setup({ name: 'SavContacts', lang: getLang, accent: '#9C3D0A', accept: 'acceptTerms', acceptUrl: () => 'terms.html', body: () => ({ lang: getLang() }) });
   const next = sessionStorage.getItem('savcontacts-next');
   if (S.user?.verified && next) { sessionStorage.removeItem('savcontacts-next'); if (/^(#\/?(signin|signup|welcome)?)?$/.test(location.hash)) history.replaceState(null, '', next); }
+  // a file dropped anywhere on the home opens (SavOffice.dropOpen)
+  window.SavOffice?.dropOpen?.({ accept: '.vcf,.vcard,.csv,.savcon', add: true, fail, when: () => S.user?.verified && S.ready && !/^#\/(settings|changelog|verify|reset|signin|signup)\b/.test(location.hash),
+    open: ([f]) => import('./files.js').then((m) => m.importFile(f)) });
   addEventListener('hashchange', route);
   // a .vcf, .csv or .savcon opened from the files of the device (installed app) or from SavDrive: its contacts are imported
   const take = async (p) => { const f = p.files?.[0]; if (!f) return; S.pendingFile = await f.getFile(); if (S.user?.verified && S.ready) import('./files.js').then((m) => m.openPending()); };

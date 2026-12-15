@@ -1,7 +1,12 @@
 /** The version of SavContacts (in the footer) and what changed in each one (the page #/changelog). Newest first. */
-export const VERSION = '1.3.8';
+export const VERSION = '1.3.9';
 
 export const CHANGES = [
+  {
+    v: '1.3.9', date: '2026-12-15', items: [
+      ['A file dragged from your device now shows where to drop it and which kinds can be imported', 'Un file trascinato dal dispositivo ora mostra dove rilasciarlo e quali formati si possono importare'],
+    ],
+  },
   {
     v: '1.3.8', date: '2026-12-12', items: [
       ['Icons: the same drawing in every SavOffice app (some apps drew the account, the look, the trash and other common icons in another way)', 'Icone: lo stesso disegno in tutte le app di SavOffice (alcune app disegnavano l’account, l’aspetto, il cestino e altre icone comuni in un altro modo)'],

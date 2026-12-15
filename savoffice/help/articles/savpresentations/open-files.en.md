@@ -11,7 +11,7 @@ A presentation file becomes a new SavPresentations presentation, which you can e
 ## Open a file
 
 - On the home press [[open-file]] above the list and choose the file.
-- Or drag a .pptx or .savpre file anywhere onto the home.
+- Or drag a .pptx, .ppt, .odp or .savpre file anywhere onto the home.
 - From SavDrive: open a .savpre or .pptx file of your drive with SavPresentations.
 - With the [installed app](help:savoffice/install-app) on the computer, a double click on a .savpre or .pptx file opens it here.
 

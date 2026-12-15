@@ -11,7 +11,7 @@
  * EXPERIMENT_MASTERS_ONLY in lib/bootstrap.php (told to the app by auth.config as mastersOnly), when on, keeps it to the
  * master admins; the others then see account.js adminOnly.
  */
-import { btn, empty, errText, h, primary, put, toast } from './ui.js';
+import { btn, empty, errText, fail, h, primary, put, toast } from './ui.js';
 import { registerIcons } from './icons.js';
 import { getLang, setLang, t } from './i18n.js';
 import { S, api, loadRaw } from './store.js';
@@ -48,6 +48,9 @@ async function boot() {
   window.Identity?.setup({ name: 'SavAuthenticator', lang: getLang, accent: '#0E6F86', accept: 'acceptTerms', acceptUrl: () => 'terms.html', body: () => ({ lang: getLang() }) });
   const next = sessionStorage.getItem('savauthenticator-next');
   if (S.user?.verified && next) { sessionStorage.removeItem('savauthenticator-next'); if (/^(#\/?(signin|signup|welcome)?)?$/.test(location.hash)) history.replaceState(null, '', next); }
+  // a file dropped anywhere on the home opens (SavOffice.dropOpen)
+  window.SavOffice?.dropOpen?.({ accept: '.json,.txt,.2fas,.csv,.pdf,image/*', add: true, multiple: true, fail, when: () => S.user?.verified && S.loaded && !shut() && !/^#\/(trash|settings|changelog|verify|reset|signin|signup)\b/.test(location.hash),
+    open: async (files) => (await import('./add.js')).fromDropped(files) });
   addEventListener('hashchange', route);
   await route();
   if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost')) navigator.serviceWorker.register('sw.js').catch(() => {});

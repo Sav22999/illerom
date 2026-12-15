@@ -8,7 +8,7 @@ keywords: open, import, Word, docx, doc, odt, OpenDocument, LibreOffice, rtf, ht
 
 ## Open a file
 
-1. Press [[open-file]] at the top right of the home, or [[open-file]] in the [[more]] menu of a document.
+1. Press [[open-file]] at the top right of the home, or [[open-file]] in the [[more]] menu of a document. You can also drag the file from your device and drop it anywhere on the home.
 2. Choose the file. The message **Opening the file…** appears, then the new document opens.
 
 It is a new document in your account (in the folder you are looking at, if any): the file on your device does not change.

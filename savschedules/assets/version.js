@@ -1,7 +1,12 @@
 /** The version of SavSchedules (in the footer) and what changed in each one (the page #/changelog). Newest first. */
-export const VERSION = '1.5.8';
+export const VERSION = '1.5.9';
 
 export const CHANGES = [
+  {
+    v: '1.5.9', date: '2026-12-15', items: [
+      ['Home: drag a file from your device (SAVSCH) and drop it anywhere on the page to open it', 'Home: trascina un file dal dispositivo (SAVSCH) e rilascialo in qualsiasi punto della pagina per aprirlo'],
+    ],
+  },
   {
     v: '1.5.8', date: '2026-12-12', items: [
       ['Icons: the same drawing in every SavOffice app (some apps drew the account, the look, the trash and other common icons in another way)', 'Icone: lo stesso disegno in tutte le app di SavOffice (alcune app disegnavano l’account, l’aspetto, il cestino e altre icone comuni in un altro modo)'],

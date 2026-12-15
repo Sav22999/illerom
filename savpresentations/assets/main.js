@@ -80,6 +80,20 @@ async function route() {
     return show(import('./home.js'), 'homeScreen', q);
 }
 
+// a file dropped anywhere on the home opens (SavOffice.dropOpen): in the folder on show; on the page of the presentations of
+// this device it stays there; without an account it is a presentation of this visit only
+window.SavOffice?.dropOpen?.({
+    accept: '.savpre,.pptx,.ppt,.odp',
+    when: () => {
+        const q = new URLSearchParams(location.search);
+        return state.config && (!state.user || state.user.verified) && !['verify', 'reset', 'join', 'speaker', 'd', 'l', 'g', 'signin'].some((k) => q.get(k)) && (!q.get('p') || q.get('p') === 'local');
+    },
+    open: async ([f]) => {
+        const q = new URLSearchParams(location.search);
+        return (await import('./files.js')).openFile(f, +(q.get('f') || 0), state.user ? q.get('p') === 'local' : 'guest');
+    },
+});
+
 addEventListener('popstate', () => route().catch(failed));
 document.addEventListener('click', (e) => {
     const a = e.target.closest?.('a[data-go]');

@@ -34,7 +34,7 @@ Ogni evento ha il titolo, la descrizione, il luogo e il link della pianificazion
 
 ## Aprire un file .savsch
 
-1. Nella home premi [[open-file]] (o nella finestra [[new]], in basso).
+1. Nella home premi [[open-file]] (o nella finestra [[new]], in basso). Puoi anche trascinare il file dal dispositivo e rilasciarlo in qualsiasi punto della home.
 2. Scegli il file .savsch.
 
 Il file diventa una **pianificazione nuova**, che si apre nell’editor (**Pianificazione aperta dal file**). Le risposte contenute nel file non vengono importate. Puoi aprire un .savsch anche da SavDrive.

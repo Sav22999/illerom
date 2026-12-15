@@ -11,7 +11,7 @@ The `.savwhi` is the file of SavWhiteboard: it holds the board with its pictures
 ## As a new board
 
 1. In the home press **Open a file** at the top.
-2. Choose the `.savwhi` file.
+2. Choose the `.savwhi` file. You can also drag the file from your device and drop it anywhere on the home.
 3. **Board opened from the file** shows: the new board opens, with its pictures saved in your account.
 
 The same happens when you open a `.savwhi` from SavDrive or, with the installed app, from the files of the device.

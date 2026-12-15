@@ -1,7 +1,12 @@
 /** The version of SavPresentations (in the footer) and what changed in each one (the page ?p=changelog). Newest first. */
-export const VERSION = '1.2.21';
+export const VERSION = '1.2.22';
 
 export const CHANGES = [
+  {
+    v: '1.2.22', date: '2026-12-15', items: [
+      ['Home: a file dragged from your device now shows where to drop it and which kinds can be opened; also PPT and ODP, and without an account too (for this visit only)', 'Home: un file trascinato dal dispositivo ora mostra dove rilasciarlo e quali formati si possono aprire; anche PPT e ODP, e anche senza account (solo per questa visita)'],
+    ],
+  },
   {
     v: '1.2.21', date: '2026-12-14', items: [
       ['Sharing window: the same in every app of SavOffice — «People», «Email address», the permission and «Share» with its icon, then the people with the owner first, and «Done»', 'Finestra di condivisione: uguale in tutte le app di SavOffice — «Persone», «Indirizzo email», il permesso e «Condividi» con la sua icona, poi le persone con il proprietario per primo, e «Fatto»'],

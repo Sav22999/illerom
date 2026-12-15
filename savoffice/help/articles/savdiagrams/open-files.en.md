@@ -18,7 +18,7 @@ A file can become a **new diagram** or go **into the open diagram**.
 
 ## Open a file as a new diagram
 
-1. On the home press [[open-file]] (it is also on the **Templates** page).
+1. On the home press [[open-file]] (it is also on the **Templates** page). You can also drag the file from your device and drop it anywhere on the home.
 2. Choose the file.
 3. The diagram is made and opens: *Diagram opened from the file*. It takes the title and the look of the file.
 

@@ -39,7 +39,7 @@ The home is the first page you see: all your presentations, those shared with yo
 - **Last change** ▾: sorts by **Last change**, **Newest** or **Title**.
 - [[view-list]] / [[view-grid]]: cards with the first slide, or a compact list.
 - [[icon:sparkles|From a text]]: a new presentation from an outline (see [Slides from a text](help:savpresentations/slides-from-text)).
-- [[open-file]]: opens a PowerPoint, OpenDocument or .savpre file (see [Open files](help:savpresentations/open-files)). You can also drop a .pptx or .savpre file anywhere on the home.
+- [[open-file]]: opens a PowerPoint, OpenDocument or .savpre file (see [Open files](help:savpresentations/open-files)). You can also drop a .pptx, .ppt, .odp or .savpre file anywhere on the home.
 
 In **My presentations**, the box **Start a new presentation** shows a few templates: one press creates a presentation from that template. Under it, **Recent** lists your presentations.
 

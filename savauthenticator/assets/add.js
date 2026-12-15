@@ -15,7 +15,7 @@ import { btn, copyText, dialog, fail, h, icon, select, toast, unToast } from './
 import { fromPdf } from './pdfread.js';
 import { t } from './i18n.js';
 import { S } from './store.js';
-import { addCodes, isOpen, putCode, unlock } from './vault.js';
+import { addCodes, isOpen, putCode, unlock, vaultError } from './vault.js';
 import { isBackup, readBackup } from './backup.js';
 import { go } from './account.js';
 
@@ -238,6 +238,18 @@ async function fromFiles(files) {
   if (codes.length || skipped) await review(codes, { skipped, pdf });
   else if (pdf) toast(t('pdf_none'), 'danger');
   else toast(t('imp_none'), 'danger');
+}
+
+/** Files dropped on the page: pictures with QR codes, and the exports of other apps. */
+export async function fromDropped(files) {
+  if (!(await ready())) {
+    const why = { vault_none: 'need_vault', not_activated: 'need_drive', no_crypto: 'no_crypto', network: 'vault_offline' }[vaultError];
+    if (why) toast(t(why) + '. ' + t(why + '_t', { email: S.user?.email || '' }), 'danger', { duration: 9000 });
+    return;
+  }
+  const pics = files.filter((f) => /^image\//.test(f.type)), rest = files.filter((f) => !pics.includes(f));
+  if (pics.length) await fromImages(pics);
+  if (rest.length) await fromFiles(rest);
 }
 
 /** Codes from another app: a file (dropped or chosen), a text pasted (links otpauth://), a picture pasted. */

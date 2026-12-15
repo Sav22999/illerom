@@ -195,7 +195,6 @@ sav-avatar.cav { flex: none; color: #fff; }
 .edgroups { display: flex; flex-wrap: wrap; gap: .35rem; }
 .edmore { justify-self: start; }
 .flabel { font-size: .76rem; color: var(--sav-color-text-muted); display: block; margin-bottom: .2rem; }
-.drop-over .clist { outline: 2px dashed var(--sav-color-primary); outline-offset: -4px; }
 .impres { display: grid; gap: .3rem; }
 
 /* tablets and phones: the rows of SavDrive (search on its own line, "New" and the places in a row that scrolls) */

@@ -23,7 +23,7 @@ You can also do it from SavDocuments: with the document open, [[menu:⋮ > Make 
 
 ## From a file
 
-1. On the home press [[open-file]] (or, with a book open, [[menu:⋮ > Open a file…]]).
+1. On the home press [[open-file]] (or, with a book open, [[menu:⋮ > Open a file…]]). You can also drag the file from your device and drop it anywhere on the home.
 2. Choose the file: `.savboo`, `.savdoc`, `.epub`, `.docx`, `.doc`, `.odt`, `.rtf`, `.fb2`, `.html`, `.md` or `.txt` (60 MB at most).
 3. You read **Opening the file…**: the new book opens.
 

@@ -10,7 +10,7 @@ Pocket closed in 2025: its export comes into SavReads with tags, favourites and 
 
 ## Import a file
 
-1. Press [[icon:plus|New]] › [[icon:file-up|Import]].
+1. Press [[icon:plus|New]] › [[icon:file-up|Import]]. You can also drag the file from your device and drop it anywhere on the page: its kind is recognised by itself.
 2. In **Import** choose where the file comes from: **From Pocket**, **From Instapaper**, **Import OPML** or **A .savrea file**. Underneath you read what comes in.
 3. Press [[icon:file-up|Choose the file]] and pick the file.
 

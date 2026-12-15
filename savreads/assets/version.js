@@ -1,7 +1,12 @@
 /** The version of SavReads (in the footer) and what changed in each one (the page #/changelog). Newest first. */
-export const VERSION = '1.1.16';
+export const VERSION = '1.1.17';
 
 export const CHANGES = [
+  {
+    v: '1.1.17', date: '2026-12-15', items: [
+      ['Drag a file from your device (SAVREA, OPML, or the list of Pocket or Instapaper) and drop it anywhere on the page to import it', 'Trascina un file dal dispositivo (SAVREA, OPML o la lista di Pocket o Instapaper) e rilascialo in qualsiasi punto della pagina per importarlo'],
+    ],
+  },
   {
     v: '1.1.16', date: '2026-12-12', items: [
       ['Importing a .savrea, Pocket or Instapaper file: the articles already in your library are asked about first (skip them, or update them with the tags, notes, highlights and read state of the file), with the same question as the uploads of SavOffice', 'Importando un file .savrea, Pocket o Instapaper: per gli articoli già nella tua libreria ti viene chiesto prima cosa fare (saltarli o aggiornarli con etichette, note, evidenziazioni e stato di lettura del file), con la stessa domanda dei caricamenti di SavOffice'],

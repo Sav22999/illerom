@@ -1,5 +1,5 @@
 /** SavForms — the app: start and addresses. No other module imports this one. */
-import { btn, empty, errText, h, primary, put } from './ui.js';
+import { btn, empty, errText, fail, h, primary, put } from './ui.js';
 import { registerIcons } from './icons.js';
 import { getLang, setLang, t } from './i18n.js';
 import { S, api, loadForms } from './store.js';
@@ -47,6 +47,9 @@ async function boot() {
   window.Identity?.setup({ name: 'SavForms', lang: getLang, accent: '#86329E', accept: 'acceptTerms', acceptUrl: () => 'terms.html', body: () => ({ lang: getLang() }) });
   const next = sessionStorage.getItem('savforms-next');
   if (S.user?.verified && next) { sessionStorage.removeItem('savforms-next'); if (/^(#\/?(signin|signup|welcome)?)?$/.test(location.hash)) history.replaceState(null, '', next); }
+  // a file dropped anywhere on the home opens (SavOffice.dropOpen)
+  window.SavOffice?.dropOpen?.({ accept: '.savfor', fail, when: () => S.user?.verified && S.ready && !/^#\/(e|r|f|s|settings|changelog|verify|reset|signin|signup)\b/.test(location.hash),
+    open: ([f]) => import('./files.js').then((m) => m.openFile(f)) });
   addEventListener('hashchange', route);
   // a .savfor opened from the files of the device (installed app): it becomes a new form
   { const take = async (p) => { const f = p.files?.[0]; if (!f) return; S.pendingFile = await f.getFile(); if (S.user?.verified) { if (S.ready) import('./files.js').then((m) => m.openPending()); else location.hash = '#/'; } };

@@ -8,7 +8,7 @@ keywords: aprire, importare, Word, docx, doc, odt, OpenDocument, LibreOffice, rt
 
 ## Aprire un file
 
-1. Premi [[open-file]] in alto a destra nella home, oppure [[open-file]] nel menu [[more]] di un documento.
+1. Premi [[open-file]] in alto a destra nella home, oppure [[open-file]] nel menu [[more]] di un documento. Puoi anche trascinare il file dal dispositivo e rilasciarlo in qualsiasi punto della home.
 2. Scegli il file. Compare il messaggio **Apertura del file…**, poi si apre il nuovo documento.
 
 È un nuovo documento nel tuo account (nella cartella che stai guardando, se c’è): il file sul dispositivo non cambia.

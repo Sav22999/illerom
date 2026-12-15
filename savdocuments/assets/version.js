@@ -1,7 +1,12 @@
 /** The version of SavDocuments (in the footer) and what changed in each one (the page #/changelog). Newest first. */
-export const VERSION = '1.2.20';
+export const VERSION = '1.2.21';
 
 export const CHANGES = [
+  {
+    v: '1.2.21', date: '2026-12-15', items: [
+      ['Home: drag a file from your device (SAVDOC, DOCX, ODT, RTF, HTML, MD…) and drop it anywhere on the page to open it, in the folder you are in; also without an account, for this visit only', 'Home: trascina un file dal dispositivo (SAVDOC, DOCX, ODT, RTF, HTML, MD…) e rilascialo in qualsiasi punto della pagina per aprirlo, nella cartella in cui ti trovi; anche senza account, solo per questa visita'],
+    ],
+  },
   {
     v: '1.2.20', date: '2026-12-14', items: [
       ['Sharing window: the same in every app of SavOffice — «People», «Email address», the permission and «Share» with its icon, then the people with the owner first, and «Done»', 'Finestra di condivisione: uguale in tutte le app di SavOffice — «Persone», «Indirizzo email», il permesso e «Condividi» con la sua icona, poi le persone con il proprietario per primo, e «Fatto»'],

@@ -36,6 +36,9 @@ async function boot() {
   window.Identity?.setup({ name: 'SavNotes', lang: getLang, accent: '#8C6A3C', accept: 'acceptTerms', acceptUrl: () => 'terms.html', body: () => ({ lang: getLang() }) });
   const next = sessionStorage.getItem('savnotes-next');
   if (S.user?.verified && next) { sessionStorage.removeItem('savnotes-next'); if (/^(#\/?(signin|signup|welcome)?)?$/.test(location.hash)) history.replaceState(null, '', next); }
+  // a file dropped anywhere on the home opens (SavOffice.dropOpen)
+  window.SavOffice?.dropOpen?.({ accept: '.savnot', fail, when: () => (!S.user || S.user.verified) && !/^#\/(n|settings|changelog|verify|reset|signin|signup)\b/.test(location.hash),
+    open: ([f]) => take({ files: [{ getFile: async () => f }] }) });
   addEventListener('hashchange', route);
   // a .savnot opened from the files of the device (installed app): it becomes a new notebook
   { window.launchQueue?.setConsumer(take);

@@ -18,7 +18,7 @@ keywords: esportare, importare, scaricare, file, savtas, csv, markdown, txt, che
 
 ## Aprire un file come nuova lista
 
-1. Nel menu laterale premi [[add]] accanto a **Le mie liste** e scegli [[open-file]] (oppure [[menu:Impostazioni > I tuoi dati > Apri un file]]).
+1. Nel menu laterale premi [[add]] accanto a **Le mie liste** e scegli [[open-file]] (oppure [[menu:Impostazioni > I tuoi dati > Apri un file]]). Puoi anche trascinare il file dal dispositivo e rilasciarlo in qualsiasi punto della pagina.
 2. Scegli un file `.savtas`, `.md` o `.txt`.
 3. Diventa una nuova lista, che si apre: il messaggio dice **«…» aperta: n attività**.
 

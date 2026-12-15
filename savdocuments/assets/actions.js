@@ -36,7 +36,8 @@ export async function guestNew(title) {
     location.hash = '#/d/' + (await keep(await readFile(new File([''], (title || 'Document') + '.txt', {type: 'text/plain'})), {guest: true}));
 }
 
+export const ACCEPT = '.savdoc,.docx,.doc,.odt,.rtf,.html,.htm,.md,.txt';
 export async function importFile(folder) {
-    const [f] = await pickFile('.savdoc,.docx,.doc,.odt,.rtf,.html,.htm,.md,.txt');
+    const [f] = await pickFile(ACCEPT);
     if (f) await openFile(f, folder);
 }

@@ -1,7 +1,12 @@
 /** The version of SavBooks (in the footer) and what changed in each one (the page #/changelog). Newest first. */
-export const VERSION = '1.1.21';
+export const VERSION = '1.1.22';
 
 export const CHANGES = [
+  {
+    v: '1.1.22', date: '2026-12-15', items: [
+      ['Home: drag a file from your device (SAVBOO, EPUB, DOCX, FB2…) and drop it anywhere on the page to open it, in the folder you are in; also without an account, for this visit only', 'Home: trascina un file dal dispositivo (SAVBOO, EPUB, DOCX, FB2…) e rilascialo in qualsiasi punto della pagina per aprirlo, nella cartella in cui ti trovi; anche senza account, solo per questa visita'],
+    ],
+  },
   {
     v: '1.1.21', date: '2026-12-15', items: [
       ['The reader: “Read” opens a book on the whole window, one page or two side by side. Turn the pages with the arrows, a click on the sides, the wheel or a swipe; choose the colour of the page, typeface, size, line spacing and margins', 'Il lettore: «Leggi» apre un libro a tutta finestra, una pagina o due affiancate. Gira le pagine con le frecce, un clic ai lati, la rotella o uno scorrimento; scegli colore della pagina, carattere, dimensione, interlinea e margini'],

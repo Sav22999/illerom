@@ -1,7 +1,12 @@
 /** The version of SavAuthenticator (in the footer) and what changed in each one (the page #/changelog). Newest first. */
-export const VERSION = '1.0.1';
+export const VERSION = '1.0.2';
 
 export const CHANGES = [
+  {
+    v: '1.0.2', date: '2026-12-15', items: [
+      ['Drag a file from your device (the export of another app, a PDF or a picture of the QR code) and drop it anywhere on the page to import it', 'Trascina un file dal dispositivo (l’esportazione di un’altra app, un PDF o un’immagine del codice QR) e rilascialo in qualsiasi punto della pagina per importarlo'],
+    ],
+  },
   {
     v: '1.0.1', date: '2026-12-14', items: [
       ['Codes of 8 digits fit in their card, without running under the ring of the seconds', 'I codici di 8 cifre stanno nella loro scheda, senza finire sotto l’anello dei secondi'],

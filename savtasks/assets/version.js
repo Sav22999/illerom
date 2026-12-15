@@ -1,7 +1,12 @@
 /** The version of SavTasks (in the footer) and what changed in each one (the page #/changelog). Newest first. */
-export const VERSION = '1.4.13';
+export const VERSION = '1.4.14';
 
 export const CHANGES = [
+  {
+    v: '1.4.14', date: '2026-12-15', items: [
+      ['Drag a file from your device (SAVTAS, MD, TXT) and drop it anywhere on the page: it becomes a new list', 'Trascina un file dal dispositivo (SAVTAS, MD, TXT) e rilascialo in qualsiasi punto della pagina: diventa una nuova lista'],
+    ],
+  },
   {
     v: '1.4.13', date: '2026-12-12', items: [
       ['Icons: the same drawing in every SavOffice app (some apps drew the account, the look, the trash and other common icons in another way)', 'Icone: lo stesso disegno in tutte le app di SavOffice (alcune app disegnavano l’account, l’aspetto, il cestino e altre icone comuni in un altro modo)'],

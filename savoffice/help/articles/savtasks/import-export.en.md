@@ -18,7 +18,7 @@ keywords: export, import, download, file, savtas, csv, markdown, txt, checklist,
 
 ## Open a file as a new list
 
-1. In the side menu press [[add]] next to **My lists** and choose [[open-file]] (or [[menu:Settings > Your data > Open a file]]).
+1. In the side menu press [[add]] next to **My lists** and choose [[open-file]] (or [[menu:Settings > Your data > Open a file]]). You can also drag the file from your device and drop it anywhere on the page.
 2. Choose a `.savtas`, `.md` or `.txt` file.
 3. It becomes a new list, which opens: the message says **“…” opened: n tasks**.
 

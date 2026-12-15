@@ -4,7 +4,7 @@
  *   #/settings[/<section>] · #/changelog · #/welcome, #/signin, #/signup, #/verify/<token>, #/reset/<token>
  * The player (assets/player.js) lives in #dock, outside #app: it keeps playing while the pages change.
  */
-import { btn, empty, errText, h, primary, put } from './ui.js';
+import { btn, empty, errText, fail, h, primary, put } from './ui.js';
 import { registerIcons } from './icons.js';
 import { getLang, setLang, t } from './i18n.js';
 import { S, api, keep } from './store.js';
@@ -74,6 +74,9 @@ async function boot() {
   window.Identity?.setup({ name: 'SavPodcasts', lang: getLang, accent: '#3B4B63', accept: 'acceptTerms', acceptUrl: () => 'terms.html', body: () => ({ lang: getLang() }) });
   const next = sessionStorage.getItem('savpodcasts-next');
   if (S.user?.verified && next) { sessionStorage.removeItem('savpodcasts-next'); if (/^(#\/?(signin|signup|welcome)?)?$/.test(location.hash)) history.replaceState(null, '', next); }
+  // a file dropped anywhere on the home opens (SavOffice.dropOpen)
+  window.SavOffice?.dropOpen?.({ accept: '.opml,.xml', add: true, fail, when: () => (S.user ? S.user.verified && S.prefs : G.on) && !/^#\/(p|e|settings|changelog|verify|reset|signin|signup)\b/.test(location.hash),
+    open: async ([f]) => { if (!needAccount(t('import_opml'))) await (await import('./library.js')).importOpmlText(await f.text()); } });
   addEventListener('hashchange', route);
   route();
   if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => {});

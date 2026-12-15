@@ -1,5 +1,5 @@
 /** SavTasks — the app: start and addresses. No other module imports this one. */
-import { btn, empty, errText, h, primary, put } from './ui.js';
+import { btn, empty, errText, fail, h, primary, put } from './ui.js';
 import { registerIcons } from './icons.js';
 import { getLang, setLang, t } from './i18n.js';
 import { S, api, loadAll } from './store.js';
@@ -46,6 +46,9 @@ async function boot() {
   window.Identity?.setup({ name: 'SavTasks', lang: getLang, accent: '#6F4321', accept: 'acceptTerms', acceptUrl: () => 'terms.html', body: () => ({ lang: getLang() }) });
   const next = sessionStorage.getItem('savtasks-next');
   if (S.user?.verified && next) { sessionStorage.removeItem('savtasks-next'); if (/^(#\/?(signin|signup|welcome)?)?$/.test(location.hash)) history.replaceState(null, '', next); }
+  // a file dropped anywhere on the home opens (SavOffice.dropOpen)
+  window.SavOffice?.dropOpen?.({ accept: '.savtas,.md,.txt,.markdown', fail, when: () => S.user?.verified && S.ready && !/^#\/(settings|changelog|verify|reset|signin|signup)\b/.test(location.hash),
+    open: ([f]) => import('./files.js').then((m) => m.importFile(f)) });
   addEventListener('hashchange', route);
   // the changes made offline have left (assets/store.js): everything again from the server, which has the last word
   addEventListener('savoffice-synced', async () => { if (!S.user) return; try { await loadAll(); route(); } catch { /* the next time */ } });
