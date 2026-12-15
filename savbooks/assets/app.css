@@ -262,6 +262,21 @@ sav-tab > * { padding-top: 1rem; }
 .rdev[data-dev=tablet] { padding: 22px; border-radius: 30px; }
 .rfoot { display: flex; align-items: center; justify-content: center; gap: .8rem; } .rnote { text-align: center; margin: 0; }
 @media (max-width: 700px) { .rstage { padding: .6rem 0; } .rdev { transform-origin: top center; } }
+
+/* the reader (reader.js): the page takes the window; its colours are the ones of the page (white, sepia, night) */
+.rd { --page: #fff; position: fixed; inset: 0; display: grid; grid-template: auto minmax(0, 1fr) auto / minmax(0, 1fr); background: var(--page); color: var(--sav-color-text); padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left); overscroll-behavior: none; }
+.rd[data-theme=sepia] { --sav-color-text: #3b2f22; --sav-color-text-muted: #7a6a55; --sav-color-border: #e0d3b8; --sav-color-surface: #fbf5e6; --sav-color-surface-2: #efe4cb; --sav-color-primary: #8a5a24; }
+.rdtop { display: flex; align-items: center; gap: .25rem; padding: .5rem .7rem; } .rdtop, .rdfoot { transition: opacity .2s; }
+.rdtitle { flex: 1; min-width: 0; display: grid; padding: 0 .5rem; line-height: 1.25; } .rdtitle b, .rdtitle small { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .rdtitle b { font-weight: 600; } .rdtitle small { color: var(--sav-color-text-muted); font-size: .8rem; }
+.rdstage { position: relative; display: grid; place-items: center; min-height: 0; overflow: hidden; touch-action: pan-y pinch-zoom; }
+.rdside { position: absolute; inset-block: 0; display: grid; place-items: center; width: 56px; left: 0; z-index: 1; } .rdhost ~ .rdside { left: auto; right: 0; }
+.rdfoot { display: flex; align-items: center; gap: 1rem; padding: .35rem 1.2rem .8rem; } .rdfoot sav-range { flex: 1; min-width: 0; }
+.rdwhere { color: var(--sav-color-text-muted); font-size: .82rem; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.rd.calm .rdtop:not(:focus-within, :hover), .rd.calm .rdfoot:not(:focus-within, :hover) { opacity: 0; }
+.rdtoc .on { font-weight: 600; color: var(--sav-color-primary); } .rdtoc small { color: var(--sav-color-text-muted); font-variant-numeric: tabular-nums; }
+.rdfound mark { background: #ffd54a; color: #1c1c1c; border-radius: 3px; } .rdsize { min-width: 3.2rem; text-align: center; font-variant-numeric: tabular-nums; } .rdnote { white-space: pre-wrap; }
+@media (max-width: 900px) { .rdside { display: none; } .rdtop { padding: .35rem .3rem; } .rdtop .lbl { display: none; } .rdfoot { flex-wrap: wrap; gap: .3rem .8rem; padding: .2rem 1rem .7rem; } .rdfoot sav-range { flex: 1 1 100%; } .rdwhere { margin: 0 auto; } }
+@media (prefers-reduced-motion: reduce) { .rdtop, .rdfoot { transition: none; } }
 /* SavDocuments, next door */
 .sdlist { display: flex; flex-direction: column; gap: .35rem; max-height: min(55vh, 26rem); overflow: auto; margin-top: .6rem; }
 .sditem::part(base) { display: flex; align-items: center; gap: .7rem; text-align: start; } .sditem strong { display: block; font-size: .92rem; } .sditem small { display: block; }

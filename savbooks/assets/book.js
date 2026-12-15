@@ -539,7 +539,7 @@ function checkDialog(W) {
 // ------------------------------------------------------------------ preview as an e-reader
 
 const DEVICES = { phone: [360, 640, 'smartphone'], ereader: [460, 620, 'tablet'], tablet: [640, 860, 'tablet-smartphone'] };
-const THEMES = { light: ['#ffffff', '#1c1c1c'], sepia: ['#f6eedb', '#3b2f22'], night: ['#121212', '#d9d4cc'] };
+export const THEMES = { light: ['#ffffff', '#1c1c1c'], sepia: ['#f6eedb', '#3b2f22'], night: ['#121212', '#d9d4cc'] };
 
 export async function readerDialog(W, startAt) {
   const n0 = toast(t('preparing'), 'neutral', { duration: 0 });

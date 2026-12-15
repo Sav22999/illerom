@@ -90,6 +90,16 @@ function out_meta(array $d, ?string $role, array $extra = []): array
         'visibility' => $d['visibility'], 'linkRole' => $d['link_role'], 'deleted' => iso($d['deleted_at']), 'created' => iso($d['created_at']), 'updated' => iso($d['updated_at'])], $extra);
 }
 
+/** Where a person stopped reading a book (the bookmark of the reader), or null: never read. */
+function read_place(int $docId, ?array $u): ?array
+{
+    if (!$u) return null;
+    $st = db()->prepare('SELECT read_block, read_offset, read_pct, read_at FROM ' . t('visits') . ' WHERE user_id = ? AND doc_id = ? AND read_at IS NOT NULL');
+    $st->execute([$u['id'], $docId]);
+    $v = $st->fetch();
+    return $v ? ['block' => $v['read_block'], 'offset' => (int)$v['read_offset'], 'pct' => (int)$v['read_pct'], 'at' => iso($v['read_at'])] : null;
+}
+
 function clean_title($t): string
 {
     $t = is_string($t) ? trim(preg_replace('/[\x00-\x1F\x7F]+/u', ' ', $t) ?? '') : '';

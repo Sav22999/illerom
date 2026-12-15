@@ -1,7 +1,15 @@
 /** The version of SavBooks (in the footer) and what changed in each one (the page #/changelog). Newest first. */
-export const VERSION = '1.1.20';
+export const VERSION = '1.1.21';
 
 export const CHANGES = [
+  {
+    v: '1.1.21', date: '2026-12-15', items: [
+      ['The reader: “Read” opens a book on the whole window, one page or two side by side. Turn the pages with the arrows, a click on the sides, the wheel or a swipe; choose the colour of the page, typeface, size, line spacing and margins', 'Il lettore: «Leggi» apre un libro a tutta finestra, una pagina o due affiancate. Gira le pagine con le frecce, un clic ai lati, la rotella o uno scorrimento; scegli colore della pagina, carattere, dimensione, interlinea e margini'],
+      ['The bookmark keeps itself and follows your account: the book opens on the same words on every device, also after reading without a connection. The home shows how much you have read', 'Il segnalibro si tiene da solo e segue il tuo account: il libro si riapre sulle stesse parole su ogni dispositivo, anche dopo aver letto senza connessione. La home mostra quanto hai letto'],
+      ['In the reader: contents, search in the whole book, notes read without leaving the page, and “Back to where you were” after a jump', 'Nel lettore: indice, ricerca in tutto il libro, note lette senza lasciare la pagina e «Torna dove eri» dopo un salto'],
+      ['Who can only read a book (also from a link) now finds the reader; the pages to print and the personal notes are in its ⋮ menu', 'Chi può solo leggere un libro (anche da un link) ora trova il lettore; le pagine da stampare e le note personali sono nel suo menu ⋮'],
+    ],
+  },
   {
     v: '1.1.20', date: '2026-12-14', items: [
       ['Sharing window: the same in every app of SavOffice — «People», «Email address», the permission and «Share» with its icon, then the people with the owner first, and «Done»', 'Finestra di condivisione: uguale in tutte le app di SavOffice — «Persone», «Indirizzo email», il permesso e «Condividi» con la sua icona, poi le persone con il proprietario per primo, e «Fatto»'],

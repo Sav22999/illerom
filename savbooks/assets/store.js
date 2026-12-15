@@ -3,7 +3,7 @@ import {getLang} from './i18n.js';
 
 export const S = {user: null, csrf: '', config: {}};
 
-export async function api(r, body, query = {}) {
+export async function api(r, body, query = {}, opt = {}) {
     const q = Object.entries(query).filter(([, v]) => v !== undefined).map(([k, v]) => `&${k}=${encodeURIComponent(v)}`).join('');
     const headers = {'X-Lang': getLang()};
     // started offline: no session key yet, so the first change after the connection comes back asks for one
@@ -22,7 +22,8 @@ export async function api(r, body, query = {}) {
             method: body ? 'POST' : 'GET',
             headers,
             body: body ? JSON.stringify(body) : undefined,
-            cache: 'no-store'
+            cache: 'no-store',
+            keepalive: !!opt.keepalive // sent even when the page is being closed
         });
     } catch {
         throw Object.assign(new Error('network'), {code: 'network'});
@@ -190,6 +191,62 @@ export function localStore(doc) {
         },
     };
 }
+
+/**
+ * Opens a book wherever it lives: the account, the copy kept for working offline, this browser or a guest visit. Both the
+ * writing screen and the reader start from here: {data: {doc, content, comments, read…}, ldoc, store, isGuest, isLocal}.
+ */
+export async function openBook(pid, {review} = {}) {
+    // guest-…: a book of a visit without an account (SavOffice.guest): like a local one, but nothing is saved by itself
+    const isGuest = pid.startsWith('guest-'), isLocal = isGuest || pid.startsWith('local-');
+    if (isLocal && !S.user && !isGuest) throw Object.assign(new Error(), {code: 'doc_signin'});
+    if (isGuest && S.user) throw Object.assign(new Error(), {code: 'doc_not_found'});
+    if (isLocal) {
+        const ldoc = await local.get(pid);
+        if (!ldoc) throw Object.assign(new Error(), {code: isGuest ? 'guest_gone' : 'doc_not_found'}); // a guest book lives only while the page is open
+        const store = localStore(ldoc);
+        await store.warm();
+        return {data: {doc: {id: pid, title: ldoc.title, role: 'owner', mine: true, rev: 0}, content: ldoc.content, comments: [], stamp: ''}, ldoc, store, isGuest, isLocal};
+    }
+    let data;
+    try {
+        data = await api('doc.get', undefined, {doc: pid, review: review ? 1 : undefined});
+        if (!review && S.user) offline.put('doc:' + pid, data);
+    } catch (e) {
+        // without a connection the copy kept in this browser opens, and the changes wait for the network
+        const c = e.code === 'network' && S.user ? await offline.get('doc:' + pid) : null;
+        if (!c) throw e.code === 'network' && S.user ? Object.assign(new Error(), {code: 'offline_missing'}) : e;
+        data = c;
+        S.offline = true;
+    }
+    return {data, ldoc: null, store: remoteStore(pid), isGuest, isLocal};
+}
+
+// ------------------------------------------------------------------ the bookmark of the reader
+
+/**
+ * Where each book was left, kept in this browser (per person, the last 200 books) and, with an account, on the server
+ * (doc.read). {block, offset, pct, at, dirty}: dirty = the server does not have it yet (turned offline, or page closed).
+ */
+export const places = {
+    key: () => 'savbooks-read:' + (S.user?.id || 0),
+    all() { try { return JSON.parse(localStorage.getItem(places.key()) || '{}'); } catch { return {}; } },
+    get: (pid) => places.all()[pid] || null,
+    put(pid, p) {
+        const l = Object.entries({...places.all(), [pid]: p}).sort((a, b) => b[1].at - a[1].at).slice(0, 200);
+        try { localStorage.setItem(places.key(), JSON.stringify(Object.fromEntries(l))); } catch { /* full or private */ }
+    },
+    /** Gives the place to the account; the answer is the newest one it knows (another device may have gone further later). */
+    async push(pid, opt) {
+        const p = places.get(pid);
+        if (!p?.dirty || !S.user?.verified) return p;
+        const {read} = await api('doc.read', {doc: pid, block: p.block, offset: p.offset, pct: p.pct, ago: Math.max(0, Math.round((Date.now() - p.at) / 1000))}, {}, opt);
+        const now = places.get(pid);
+        if (now && now.at === p.at) places.put(pid, {...now, dirty: false});
+        return read;
+    },
+    clear: () => localStorage.removeItem(places.key()),
+};
 
 /** Saves a document read from a file (or from this browser) and returns its address. */
 export async function keep({title, settings, blocks, images = {}}, {folder, guest = false} = {}) {

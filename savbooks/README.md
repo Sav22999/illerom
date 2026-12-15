@@ -1,7 +1,7 @@
 # SavBooks
 
 Books and e-books, from the first chapter to the EPUB: chapters you drag, a cover drawn for you, the book seen as an
-e-reader shows it, a check before publishing. Start from scratch, from a document of SavDocuments (or a `.savdoc`) or from
+e-reader shows it, a check before publishing, a reader on the whole window. Start from scratch, from a document of SavDocuments (or a `.savdoc`) or from
 Word, OpenDocument, EPUB, FB2, Markdown and text. Part of SavOffice. <https://www.illerom.eu/savbooks/>
 
 SavBooks is SavDocuments with a book on top: the same editor, accounts, sharing, comments, versions and offline work
@@ -20,6 +20,7 @@ SavBooks is SavDocuments with a book on top: the same editor, accounts, sharing,
 | Path                                   | What                                                                               |
 |----------------------------------------|------------------------------------------------------------------------------------|
 | `assets/book.js`                       | **The book**: chapters (left panel), the Book panel (details, cover, pages made from the details), the e-reader preview, the check before publishing, EPUB 3, a document → a book (`toBook`), SavDocuments next door |
+| `assets/reader.js`                     | **The reader** (`#/r/<id>`): pages, look, contents, search, bookmark |
 | `api/index.php`                        | JSON API (the actions are listed at its top)                                       |
 | `lib/docs.php`                         | Who can open a document, how changes are applied, versions, free images            |
 | `lib/clean.php`, `assets/clean.js`     | **What a document may contain: the same list in two languages, keep them in step** |
@@ -58,6 +59,12 @@ SavBooks is SavDocuments with a book on top: the same editor, accounts, sharing,
   takes the document and its pictures and makes a new book (`toBook`): title and subtitle at the beginning become the
   details, the written contents go, headings move up a level when there is no chapter, page breaks before chapters.
   The same happens to `.savdoc`, Word, OpenDocument, EPUB, FB2, Markdown and text files.
+- **The reader** (`reader.js`): the parts of `bookParts`, one at a time, in columns as wide as the page (two side by side
+  when there is room). A place is a block and a character in it (`data-b`), never a page number, so it is the same words on
+  every screen; the percentage comes from the length of the parts. Who has only the role viewer is sent here from `#/d/<id>`
+  (`#/d/<id>/pages` is the read-only writing screen, with the personal notes).
+- **Bookmark**: `places` in `store.js` (localStorage, at every page) and `doc.read` (`sb_visits.read_*`, schema 9). The
+  browser sends how many seconds ago the page was turned, so the newest place wins whatever the clock of the device says.
 - **Pages to print** (PDF): a trade paperback (6 × 9 in) by default; Trade, Digest, Pocket and Royal are among the sizes.
 
 ## Install

@@ -11,7 +11,8 @@
  * shares      people with access: an account, or an address that has no account yet; ends_at: the end of the access
  * share_plans people whose access starts later (../../identity/share-plans.php): they become shares at their start
  * invites     single-use links: the first signed-in person who opens one gets access
- * visits      when an account last opened a document, and whether it starred it
+ * visits      when an account last opened a document, whether it starred it, and where it stopped reading (the bookmark of the
+ *             reader: read_block + read_offset, the paragraph and the character; read_pct, 0…10000 of the whole book)
  * comments    comments and personal notes (private = 1: only its author sees it)
  * versions    copies of a document over time
  * images      pictures of a document, served only to who can open it
@@ -114,6 +115,10 @@ function schema_statements(string $p): array
             `doc_id` INT UNSIGNED NOT NULL,
             `opened_at` DATETIME NULL,
             `starred` TINYINT(1) NOT NULL DEFAULT 0,
+            `read_block` VARCHAR(12) NOT NULL DEFAULT '',
+            `read_offset` INT UNSIGNED NOT NULL DEFAULT 0,
+            `read_pct` SMALLINT UNSIGNED NOT NULL DEFAULT 0,
+            `read_at` DATETIME NULL,
             PRIMARY KEY (`user_id`, `doc_id`),
             " . $fk('vis_user', 'user_id', 'users') . ",
             " . $fk('vis_doc', 'doc_id', 'documents') . "
@@ -203,6 +208,8 @@ function install_schema(PDO $pdo, string $prefix): void
     if (!$pdo->query("SHOW COLUMNS FROM `{$prefix}documents` LIKE 'preview'")->fetch()) $pdo->exec("ALTER TABLE `{$prefix}documents` ADD COLUMN `preview` TEXT NULL AFTER `doc`");
     // writing for a time: after write_until an editor can only read (lib/docs.php, write_role)
     if (!$pdo->query("SHOW COLUMNS FROM `{$prefix}shares` LIKE 'write_until'")->fetch()) $pdo->exec("ALTER TABLE `{$prefix}shares` ADD COLUMN `write_until` DATETIME NULL AFTER `role`");
+    // the bookmark of the reader
+    if (!$pdo->query("SHOW COLUMNS FROM `{$prefix}visits` LIKE 'read_at'")->fetch()) $pdo->exec("ALTER TABLE `{$prefix}visits` ADD COLUMN `read_block` VARCHAR(12) NOT NULL DEFAULT '', ADD COLUMN `read_offset` INT UNSIGNED NOT NULL DEFAULT 0, ADD COLUMN `read_pct` SMALLINT UNSIGNED NOT NULL DEFAULT 0, ADD COLUMN `read_at` DATETIME NULL");
     // access on a schedule: the people still waiting for their start, and the end of an access (../../identity/share-plans.php)
     share_plans_install($pdo, $prefix . 'share_plans', $prefix . 'shares', 'write_until');
     $pdo->prepare("INSERT INTO `{$prefix}meta` (k, v) VALUES ('schema_version', ?) ON DUPLICATE KEY UPDATE v = VALUES(v)")->execute([(string)SCHEMA_VERSION]);

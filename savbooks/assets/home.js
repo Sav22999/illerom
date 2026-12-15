@@ -230,7 +230,7 @@ export async function home(root, view = '', arg = '') {
       if (folder?.id === f.id) go('#/'); else reload();
     }, { danger: true }]];
   }
-  const info = (d) => [d.mine === false ? d.owner : null, d.local ? null : when(d.updated), d.words !== null && d.words !== undefined ? `${d.words.toLocaleString(getLang())} ${t(d.words === 1 ? 'word' : 'words')}` : null, d.suspended ? t('suspended') : null, d.away ? t('not_offline') : null].filter(Boolean).join(' · ');
+  const info = (d) => [d.mine === false ? d.owner : null, d.read ? t(d.read >= 9950 ? 'rr_done' : 'rr_at', { n: Math.max(1, Math.round(d.read / 100)) }) : null, d.local ? null : when(d.updated), d.words !== null && d.words !== undefined ? `${d.words.toLocaleString(getLang())} ${t(d.words === 1 ? 'word' : 'words')}` : null, d.suspended ? t('suspended') : null, d.away ? t('not_offline') : null].filter(Boolean).join(' · ');
   const stop = (n) => { n.addEventListener('click', (e) => e.stopPropagation()); n.addEventListener('keydown', (e) => e.stopPropagation()); return n; };
   // the favourite button of SavComponents, the same in SavPresentations and SavSchedules: the star fills when it is on
   const star = (d) => {
@@ -244,6 +244,7 @@ export async function home(root, view = '', arg = '') {
     try { await api('doc.star', { doc: d.id, on }); undoable(t(on ? 'u_star' : 'u_unstar', { name: d.title }), () => api('doc.star', { doc: d.id, on: !on }), { icon: on ? 'star' : 'star-off' }); } catch (x) { d.starred = !on; fail(x); }
     setTimeout(draw, wait);
   }
+  const readB = (d) => (d.deleted || d.away ? null : stop(iconBtn('book-open', t('rr_read'), () => go('#/r/' + d.id))));
   const more = (d) => stop(drop(h('sav-button', { icon: 'ellipsis-vertical', label: t('more'), appearance: 'ghost', variant: 'neutral', size: 'sm', square: true }), () => cardMenu(d), { placement: 'bottom-end', label: d.title }));
   const open = async (d) => {
     if (d.deleted) { if (await confirm(t('in_trash'), t('in_trash_t'), t('restore'), false)) { try { await api('doc.restore', { doc: d.id }); undoable(t('u_restore', { name: d.title }), () => api('doc.trash', { doc: d.id }), { icon: 'rotate-ccw' }); } catch (x) { fail(x); } reload(); } return; }
@@ -251,18 +252,19 @@ export async function home(root, view = '', arg = '') {
   };
   function card(d) {
     const th = h('div.cthumb', thumb(d), d.visibility === 'link' && !d.deleted ? h('sav-icon.cglobe', { name: 'globe', label: t('v_link'), title: t('v_link') }) : null, d.people > 0 ? h('sav-icon.cglobe', { name: 'users', label: t('sh_people'), title: t('sh_people'), class: d.visibility === 'link' ? 'second' : '' }) : null, d.suspended ? h('sav-badge.cbadge', { variant: 'danger' }, t('suspended')) : null);
-    const c = tile(d.title, (e) => { if (!e.target.closest?.('sav-dropdown, .starb')) open(d); }, { class: 'card' + (d.away ? ' away' : ''), draggable: d.mine && !d.deleted && !d.local ? 'true' : null }, th, h('div.cinfo', h('div', h('b', d.title), h('small', info(d))), star(d), more(d)));
+    const c = tile(d.title, (e) => { if (!e.target.closest?.('sav-dropdown, .starb')) open(d); }, { class: 'card' + (d.away ? ' away' : ''), draggable: d.mine && !d.deleted && !d.local ? 'true' : null }, th, h('div.cinfo', h('div', h('b', d.title), h('small', info(d))), star(d), readB(d), more(d)));
     c.addEventListener('dragstart', (e) => { e.dataTransfer.setData('text/sb-doc', d.id); e.dataTransfer.effectAllowed = 'move'; });
     return c;
   }
   function cardMenu(d) {
     // done: what to say (with how to take it back, «Recent actions») once the server has done it
     const act = (r, b, done) => api(r, { doc: d.id, ...b }).then((x) => { done?.(x); return reload(); }).catch(fail);
-    if (d.local) return [['folder-open', t('open'), () => open(d)], S.offline ? null : ['cloud-upload', t('save_account'), () => toAccount(d.id).then(reload)], '-', ['trash-2', t('delete_forever'), async () => { if (await confirm(d.title, t('delete_sure'), t('delete'))) { await local.remove(d.id); undoable(t('u_deleted', { name: d.title }), null, { variant: 'neutral', icon: 'trash-2' }); reload(); } }, { danger: true }]];
+    const reads = ['book-open', t('rr_read'), () => go('#/r/' + d.id)];
+    if (d.local) return [['folder-open', t('open'), () => open(d)], reads, S.offline ? null : ['cloud-upload', t('save_account'), () => toAccount(d.id).then(reload)], '-', ['trash-2', t('delete_forever'), async () => { if (await confirm(d.title, t('delete_sure'), t('delete'))) { await local.remove(d.id); undoable(t('u_deleted', { name: d.title }), null, { variant: 'neutral', icon: 'trash-2' }); reload(); } }, { danger: true }]];
     if (d.deleted) return [['rotate-ccw', t('restore'), () => act('doc.restore', {}, () => undoable(t('u_restore', { name: d.title }), () => api('doc.trash', { doc: d.id }), { icon: 'rotate-ccw' }))],
       ['trash-2', t('delete_forever'), async () => { if (await confirm(t('delete_forever'), t('delete_sure'), t('delete_forever'))) await act('doc.delete', {}, () => undoable(t('u_deleted', { name: d.title }), null, { variant: 'neutral', icon: 'trash-2' })); }, { danger: true }]];
     const isT = (prefs().templates || []).includes(d.id), own = d.mine;
-    return [['folder-open', t('open'), () => open(d)], own ? ['user-plus', shareLabel((d.people || 0) + (d.visibility === 'link' ? 1 : 0)), () => shareDialog({ pid: d.id, title: d.title })] : null, can(d.role, 'editor') ? ['pencil', t('rename'), async () => { const n = await ask(t('rename'), t('rename_doc'), d.title); if (n) await act('doc.rename', { title: n }, () => { if (n !== d.title) undoable(t('u_rename', { from: d.title, name: n }), () => api('doc.rename', { doc: d.id, title: d.title }), { icon: 'pencil' }); }); }] : null, ['copy-plus', t('duplicate'), () => act('doc.duplicate', { title: `${t('copy_of')} ${d.title}`.slice(0, 160) }, (x) => undoable(t('u_copy', { name: x.doc.title }), () => api('doc.trash', { doc: x.doc.id }), { icon: 'copy-plus' }))], own ? ['folder-input', t('move_to'), () => moveDialog(d)] : null,
+    return [d.role === 'viewer' ? null : ['folder-open', t('open'), () => open(d)], reads, own ? ['user-plus', shareLabel((d.people || 0) + (d.visibility === 'link' ? 1 : 0)), () => shareDialog({ pid: d.id, title: d.title })] : null, can(d.role, 'editor') ? ['pencil', t('rename'), async () => { const n = await ask(t('rename'), t('rename_doc'), d.title); if (n) await act('doc.rename', { title: n }, () => { if (n !== d.title) undoable(t('u_rename', { from: d.title, name: n }), () => api('doc.rename', { doc: d.id, title: d.title }), { icon: 'pencil' }); }); }] : null, ['copy-plus', t('duplicate'), () => act('doc.duplicate', { title: `${t('copy_of')} ${d.title}`.slice(0, 160) }, (x) => undoable(t('u_copy', { name: x.doc.title }), () => api('doc.trash', { doc: x.doc.id }), { icon: 'copy-plus' }))], own ? ['folder-input', t('move_to'), () => moveDialog(d)] : null,
       // the star of the card, also from the menu (and the right click)
       d.local ? null : ['star' + (d.starred ? '-off' : ''), t(d.starred ? 'unstar' : 'star'), () => setStar(d, !d.starred)],
       own ? ['layout-template', t(isT ? 'not_template' : 'as_template'), async () => { const l = new Set(prefs().templates || []); if (isT) l.delete(d.id); else l.add(d.id); await setPrefs({ templates: [...l].slice(-30) });

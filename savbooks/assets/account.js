@@ -2,7 +2,7 @@
 import { btn, confirm, dialog, drop, errText, fail, h, icon, primary, put, segmented, select, toast, toggle, face, empty, K } from './ui.js';
 import { getLang, setLang, t } from './i18n.js';
 import { VERSION } from './version.js';
-import { S, api, offline } from './store.js';
+import { S, api, offline, places } from './store.js';
 import { DEFAULTS } from './settings.js';
 import { heroDeck } from './hero.js';
 
@@ -76,6 +76,7 @@ addEventListener('keydown', (e) => {
 export async function signOut() {
   await api('auth.logout', {}).catch(() => {});
   await offline.clear(); // the copies kept for working offline go away with the person
+  places.clear();
   if (window.caches) for (const k of await caches.keys()) if (k.endsWith('-img')) await caches.delete(k);
   offline.rememberUser(null);
   S.user = null; S.csrf = ''; S.offline = false;

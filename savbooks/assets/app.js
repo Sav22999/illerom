@@ -1,9 +1,11 @@
 /** SavBooks — the app: start and addresses. No other module imports this one.
+ *  #/d/<id> opens a book to write it, #/r/<id> to read it (reader.js); who can only read it goes from the first to the second,
+ *  unless the address ends with /pages (the pages to print and the personal notes).
  *  #/from/<id> makes a new book from that document of SavDocuments (the button "Make an e-book" there leads here). */
 import { btn, empty, errText, fail, h, primary, put, toast } from './ui.js';
 import { registerIcons } from './icons.js';
 import { getLang, setLang, t } from './i18n.js';
-import { S, api, keep, local, offline } from './store.js';
+import { S, api, keep, local, offline, openBook } from './store.js';
 import { commands, applyTheme, go, land, reset, setUser, unverified, verify } from './account.js';
 import { openFile } from './actions.js';
 import { undoKeys, undoSetup } from '../../assets/savoffice/undo.js';
@@ -65,10 +67,14 @@ async function route() {
     if (a === 'reset') return reset(root, b);
     if (a === 'invite') return await invite(b);
     if (a === 'from' && b) return await fromDocument(b);
-    if (a === 'd' && b) {
+    if ((a === 'd' || a === 'r') && b) {
       put(root, h('div.wait', h('sav-spinner', { style: 'font-size:2.2rem' })));
-      const { openWriter } = await import('./write.js');
-      const w = await openWriter(root, b, { review: location.hash.endsWith('/review'), onReload: (x) => { writer = x; } });
+      const review = location.hash.endsWith('/review'), got = await openBook(b, { review });
+      if (n !== turn) return;
+      const reads = a === 'r' || (got.data.doc.role === 'viewer' && !got.data.doc.deleted && !review && !location.hash.endsWith('/pages'));
+      if (reads && a === 'd') history.replaceState(null, '', '#/r/' + b);
+      const w = reads ? await (await import('./reader.js')).openReader(root, b, got)
+        : await (await import('./write.js')).openWriter(root, b, { got, review, onReload: (x) => { writer = x; } });
       if (n !== turn) w.close(); else writer = w;
       return;
     }

@@ -5,7 +5,7 @@
  * Accounts:     auth.config, auth.me, auth.register, auth.login (and the routes of ../identity/identity.php), auth.resend, auth.verify, auth.logout,
  *               auth.password, auth.forgot, auth.reset, auth.prefs, auth.profile, auth.export, auth.delete
  * Home:         doc.list, doc.previews, folder.create, folder.rename, folder.delete
- * Documents:    doc.create, doc.get, doc.sync, doc.duplicate, doc.move, doc.star, doc.trash, doc.restore, doc.delete, doc.empty_trash, doc.leave
+ * Documents:    doc.create, doc.get, doc.read (the bookmark of the reader: GET and POST), doc.sync, doc.duplicate, doc.move, doc.star, doc.trash, doc.restore, doc.delete, doc.empty_trash, doc.leave
  * Sharing:      share.get, share.visibility, share.add, share.role, share.until, share.window, share.remove, invite.create, invite.remove, invite.accept
  *               (a person can get access from a time and/or until a time: share.add {starts, ends}, share.window; plan: true = still waiting)
  * Comments:     comment.list, comment.add, comment.resolve, comment.delete  (private = personal notes)
@@ -463,6 +463,7 @@ switch ($r) {
         $out = ['app' => 'SavBooks', 'exported' => gmdate('c'), 'account' => ['name' => $u['name'], 'email' => $u['email'], 'created' => iso($u['created_at']), 'prefs' => json_decode((string)($u['prefs'] ?? '{}'), true)],
             'folders' => array_column($q('SELECT name FROM ' . t('folders') . ' WHERE user_id = ? ORDER BY name', [$u['id']]), 'name'), 'documents' => $docs,
             'comments' => array_map(fn($c) => ['document' => $c['pid'], 'text' => $c['body'], 'private' => (bool)$c['private'], 'at' => iso($c['created_at'])], $q('SELECT d.pid, c.body, c.private, c.created_at FROM ' . t('comments') . ' c JOIN ' . t('documents') . ' d ON d.id = c.doc_id WHERE c.user_id = ? ORDER BY c.id', [$u['id']]))];
+        $out['reading'] = array_map(fn($v) => ['document' => $v['pid'], 'title' => $v['title'], 'percent' => round($v['read_pct'] / 100, 1), 'at' => iso($v['read_at'])], $q('SELECT d.pid, d.title, v.read_pct, v.read_at FROM ' . t('visits') . ' v JOIN ' . t('documents') . ' d ON d.id = v.doc_id WHERE v.user_id = ? AND v.read_at IS NOT NULL ORDER BY v.read_at DESC', [$u['id']]));
         header('Content-Disposition: attachment; filename="savbooks-data.json"');
         send_json($out);
 
@@ -481,7 +482,7 @@ switch ($r) {
         // Everything the home needs: own documents (trash too), shared ones already opened or given by name, folders
         $u = reader();
         claim_shares($u);
-        $cols = 'd.id, d.pid, d.title, d.owner_id, d.folder_id, d.rev, d.words, d.visibility, d.link_role, d.status, d.deleted_at, d.created_at, d.updated_at, v.opened_at, COALESCE(v.starred,0) starred, o.name owner_name';
+        $cols = 'd.id, d.pid, d.title, d.owner_id, d.folder_id, d.rev, d.words, d.visibility, d.link_role, d.status, d.deleted_at, d.created_at, d.updated_at, v.opened_at, COALESCE(v.starred,0) starred, IF(v.read_at IS NULL, NULL, v.read_pct) read_pct, o.name owner_name';
         $st = db()->prepare("SELECT $cols, (SELECT COUNT(*) FROM " . t('shares') . ' s WHERE s.doc_id = d.id) people FROM ' . t('documents') . ' d JOIN ' . t('users') . ' o ON o.id = d.owner_id
             LEFT JOIN ' . t('visits') . ' v ON v.doc_id = d.id AND v.user_id = ? WHERE d.owner_id = ? ORDER BY d.updated_at DESC LIMIT ' . MAX_USER_DOCS);
         $st->execute([$u['id'], $u['id']]);
@@ -493,7 +494,7 @@ switch ($r) {
         $out = [];
         foreach (array_merge($rows, $st->fetchAll()) as $d) {
             $mine = (int)$d['owner_id'] === (int)$u['id'];
-            $out[] = out_meta($d, $mine ? 'owner' : doc_role($d, $u), ['mine' => $mine, 'owner' => $d['owner_name'], 'starred' => (bool)$d['starred'], 'opened' => iso($d['opened_at']), 'people' => (int)$d['people'], 'suspended' => $d['status'] !== 'active']);
+            $out[] = out_meta($d, $mine ? 'owner' : doc_role($d, $u), ['mine' => $mine, 'owner' => $d['owner_name'], 'starred' => (bool)$d['starred'], 'opened' => iso($d['opened_at']), 'read' => $d['read_pct'] === null ? null : (int)$d['read_pct'], 'people' => (int)$d['people'], 'suspended' => $d['status'] !== 'active']);
         }
         $st = db()->prepare('SELECT id, name FROM ' . t('folders') . ' WHERE user_id = ? ORDER BY name');
         $st->execute([$u['id']]);
@@ -563,7 +564,28 @@ switch ($r) {
         $st = db()->prepare('SELECT starred FROM ' . t('visits') . ' WHERE user_id = ? AND doc_id = ?');
         $st->execute([$u ? $u['id'] : 0, $d['id']]);
         send_json(['ok' => true, 'doc' => out_meta($d, $role, ['owner' => names_of([$d['owner_id']])[(int)$d['owner_id']] ?? '', 'mine' => $role === 'owner', 'starred' => (bool)$st->fetchColumn()]),
-            'content' => doc_data($d), 'comments' => out_comments($d, $u), 'stamp' => comments_stamp($d, $u)]);
+            'read' => read_place((int)$d['id'], $u), 'content' => doc_data($d), 'comments' => out_comments($d, $u), 'stamp' => comments_stamp($d, $u)]);
+
+    case 'doc.read':
+        // The bookmark of the reader. GET: where this person stopped. POST {block, offset, pct, ago}: ago = seconds since the
+        // page was turned (offline it can be days), so the newest place wins whatever the clock of the device says.
+        if ($_SERVER['REQUEST_METHOD'] === 'GET') {
+            $u = reader();
+            [$d] = require_doc($u, pid(), 'viewer');
+            send_json(['ok' => true, 'read' => read_place((int)$d['id'], $u)]);
+        }
+        $u = writer();
+        [$d] = require_doc($u, pid(), 'viewer');
+        $b = body();
+        $block = valid_block_id($b['block'] ?? null) ? (string)$b['block'] : '';
+        $at = gmdate('Y-m-d H:i:s', time() - max(0, min(31536000, (int)($b['ago'] ?? 0))));
+        $old = read_place((int)$d['id'], $u);
+        if (!$old || $old['at'] <= iso($at)) {
+            db()->prepare('INSERT INTO ' . t('visits') . ' (user_id, doc_id, read_block, read_offset, read_pct, read_at) VALUES (?,?,?,?,?,?)
+                ON DUPLICATE KEY UPDATE read_block = VALUES(read_block), read_offset = VALUES(read_offset), read_pct = VALUES(read_pct), read_at = VALUES(read_at)')
+                ->execute([$u['id'], $d['id'], $block, max(0, min(MAX_DOC_BYTES, (int)($b['offset'] ?? 0))), max(0, min(10000, (int)($b['pct'] ?? 0))), $at]);
+        }
+        send_json(['ok' => true, 'read' => read_place((int)$d['id'], $u)]);
 
     case 'doc.sync':
         // Sends the own changes (if any) and receives those of the others since `rev`. Polled every few seconds.

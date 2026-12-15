@@ -1,7 +1,7 @@
 /** The writing screen: the text of the book, its chapters on the left, its details (Book panel) on the right. */
 import { ask, btn, colorPop, confirm, copyText, ctxAt, dialog, drop, dropBtn, empty, errText, face, fail, h, icon, iconBtn, INKS, item, K, keepCaret, menuAt, mobile, num, PASTEL, primary, put, select, tile, toast, toggle } from './ui.js';
 import { getLang, t, when } from './i18n.js';
-import { S, api, keep, local, localStore, offline, remoteStore, shrink } from './store.js';
+import { S, api, keep, local, offline, openBook, shrink } from './store.js';
 import { Editor } from './editor.js';
 import { Sync } from './sync.js';
 import { Rulers } from './ruler.js';
@@ -21,30 +21,10 @@ const TYPE_ICONS = { p: 'pilcrow', title: 'type', subtitle: 'case-sensitive', h1
 const SIZES_PT = [8, 9, 10, 10.5, 11, 12, 14, 16, 18, 20, 24, 28, 32, 40, 48, 60, 72];
 
 export async function openWriter(root, pid, opt = {}) {
-  // guest-…: a book of a visit without an account (SavOffice.guest): like a local one, but nothing is saved by itself
-  const isGuest = pid.startsWith('guest-'), isLocal = isGuest || pid.startsWith('local-');
-  let data, ldoc = null, store, guestDirty = false;
-  if (isLocal && !S.user && !isGuest) throw Object.assign(new Error(), { code: 'doc_signin' });
-  if (isGuest && S.user) throw Object.assign(new Error(), { code: 'doc_not_found' });
-  if (isLocal) {
-    ldoc = await local.get(pid);
-    if (!ldoc) throw Object.assign(new Error(), { code: isGuest ? 'guest_gone' : 'doc_not_found' }); // a guest book lives only while the page is open
-    store = localStore(ldoc);
-    await store.warm();
-    data = { doc: { id: pid, title: ldoc.title, role: 'owner', mine: true, rev: 0 }, content: ldoc.content, comments: [], stamp: '' };
-  } else {
-    try {
-      data = await api('doc.get', undefined, { doc: pid, review: opt.review ? 1 : undefined });
-      if (!opt.review && S.user) offline.put('doc:' + pid, data);
-    } catch (e) {
-      // without a connection the copy kept in this browser opens, and the changes wait for the network
-      const c = e.code === 'network' && S.user ? await offline.get('doc:' + pid) : null;
-      if (!c) throw e.code === 'network' && S.user ? Object.assign(new Error(), { code: 'offline_missing' }) : e;
-      data = c;
-      S.offline = true;
-    }
-    store = remoteStore(pid);
-  }
+  // the book, unless who called had to open it first (app.js: who only reads goes to the reader); read again at every reload
+  const { data, ldoc, store, isGuest, isLocal } = opt.got || await openBook(pid, opt);
+  opt.got = null;
+  let guestDirty = false;
   const W = { root, pid, isLocal, store, doc: data.doc, comments: data.comments, tab: '', zoom: 1, lastCaret: null };
   const editable = (W.editable = !data.doc.review && !data.doc.deleted && can(data.doc.role, 'editor') && (isLocal || !!S.user));
   // what the owner lets who only reads (or comments) do
@@ -81,7 +61,8 @@ export async function openWriter(root, pid, opt = {}) {
   const menuB = drop(h('sav-button', { icon: 'ellipsis-vertical', appearance: 'ghost', variant: 'neutral', square: true, label: t('more') }), () => moreItems(), { placement: 'bottom-end', label: data.doc.title });
   // the pieces of the bars that each person may show or not, and in what order (⋮ → Customise the bars, kept with the account)
   const homeA = h('a.ehome', { href: '#/', title: t('home'), 'aria-label': t('home') }, h('img', { src: 'icons/favicon.svg', width: 30, height: 30, alt: '' })), etitle = h('div.etitle', title, status), accountEl = S.user ? userMenu() : h('span.umenu', h('savoffice-apps', { current: 'savbooks' }), mobile() ? null : btn(t('sign_in'), { appearance: 'outline', variant: 'neutral', href: '#/signin' })); // on the right, always: ⋮, the apps of SavOffice, the account
-  const T2 = { undo: editable ? undoB : null, redo: editable ? redoB : null, people, share: shareB, download: mobile() || lim.noDownload ? null : downB, palette: mobile() ? null : ((b) => { b.dataset.soPalette = ''; return b; })(iconBtn('command', t('palette_l'), () => W.palette.show(), { kbd: 'Mod+J', size: 'md' })) /* data-so-palette: the ⌘ next to the apps of SavOffice stays hidden */ };
+  const readB = isGuest || data.doc.deleted ? null : iconBtn('book-open', t('rr_read'), () => toReader(), { size: 'md' });
+  const T2 = { undo: editable ? undoB : null, redo: editable ? redoB : null, people, share: shareB, read: mobile() ? null : readB, download: mobile() || lim.noDownload ? null : downB, palette: mobile() ? null : ((b) => { b.dataset.soPalette = ''; return b; })(iconBtn('command', t('palette_l'), () => W.palette.show(), { kbd: 'Mod+J', size: 'md' })) /* data-so-palette: the ⌘ next to the apps of SavOffice stays hidden */ };
   const top = h('header.etop');
   const note = editable ? null : h('sav-alert.robar', { variant: data.doc.review ? 'warning' : 'neutral', noicon: true }, data.doc.review ? t('a_review_bar') : data.doc.role === 'commenter' ? t('can_comment') : t('read_only'));
   const SB = { side: iconBtn('library', t('chapters'), () => toggleLeft(), { place: 'top' }), pages: pageB, words: wordB, ovr: editable ? ovrB : null, focus: editable ? iconBtn('maximize', t('focus'), () => focusMode(), { place: 'top' }) : null, fit: iconBtn('fullscreen', t('fit'), () => setZoom('fit'), { place: 'top' }), zoom: zoomEl };
@@ -93,8 +74,8 @@ export async function openWriter(root, pid, opt = {}) {
   const barList = (id, def, items, old) => { const l = barPick(id, def, items, old); return BARS ? BARS.layout(l) : l; };
   const barEl = (k, map) => (k === '|' ? h('i.sep.so-sep') : k === '_' ? h('i.bgap') : k === '~' ? h('div.spacer') : map[k]);
   T2.insbar = editable ? ins : null;
-  const TITLE_ITEMS = () => [['undo', 'undo-2', t('undo')], ['redo', 'redo-2', t('redo')], ['insbar', 'square-plus', t('bar_insbar')], ['people', 'users', t('bar_people')], ['share', 'user-plus', t('share')], ['download', 'download', t('download')], ['palette', 'command', t('palette_l')]].filter(([k]) => T2[k]);
-  const TITLE_DEF = ['undo', 'redo', 'insbar', '~', 'people', 'share', 'download', 'palette'];
+  const TITLE_ITEMS = () => [['undo', 'undo-2', t('undo')], ['redo', 'redo-2', t('redo')], ['insbar', 'square-plus', t('bar_insbar')], ['people', 'users', t('bar_people')], ['share', 'user-plus', t('share')], ['read', 'book-open', t('rr_read')], ['download', 'download', t('download')], ['palette', 'command', t('palette_l')]].filter(([k]) => T2[k]);
+  const TITLE_DEF = ['undo', 'redo', 'insbar', '~', 'people', 'share', 'read', 'download', 'palette'];
   /** The title bar: the logo and the title first, ⋮ and the account last (always); between them the list, in its order. */
   function layoutTitle() { put(top, homeA, etitle, barList('title', TITLE_DEF, TITLE_ITEMS()).map((k) => barEl(k, T2)), menuB, accountEl); }
   const STATUS_ITEMS = () => [['side', 'library', t('chapters')], ['pages', 'file', t('bar_pages')], ['words', 'whole-word', t('bar_words')], ['ovr', 'text-cursor-input', t('bar_ovr')], ['focus', 'maximize', t('focus')], ['fit', 'fullscreen', t('fit')], ['zoom', 'zoom-in', t('bar_zoom')]].filter(([k]) => SB[k]);
@@ -888,6 +869,14 @@ export async function openWriter(root, pid, opt = {}) {
     pages.classList.add('pdfwork');
     try { return await (await import('./pdf.js')).toPdf(pages, ed.title, ed.settings); } finally { end(); }
   }
+  /** The reader (reader.js), once what was written is saved: it opens the book again from where it is kept. */
+  async function toReader() {
+    flushSettings();
+    ed.scan();
+    if (saveT) await saveLocal();
+    await W.sync?.flush();
+    location.hash = '#/r/' + pid;
+  }
   W.printDoc = printDoc;
   W.saveAs = (kind) => save(kind).catch(fail);
   /** As a guest: the window that says an account is needed (the book comes with it: SavOffice.guest). */
@@ -922,7 +911,7 @@ export async function openWriter(root, pid, opt = {}) {
     return [...(mobile() && !S.user ? [['log-in', t('sign_in'), () => { location.hash = '#/signin'; }], '-'] : []),
       // the copy in SavDrive (a document linked to a file of the drive has the cloud button instead); phones: undo and redo too (the title bar has no room for them)
       ...((() => { const d = window.SavOffice?.driveItem?.(mobile()); return d ? [['cloud-upload', d.label, d.run], '-'] : []; })()),
-      ...(mobile() && editable ? [['undo-2', t('undo'), () => ed.undo()], ['redo-2', t('redo'), () => ed.undo(true)], '-'] : []), ['replace', t('find'), () => setTab('find', true), { kbd: 'Mod+F' }], editable && !isLocal ? ['history', t('history'), () => setTab('history', true)] : null, ['volume-2', speaking() ? t('stop_reading') : t('read_aloud'), () => speak()], editable ? ['maximize', t('focus'), () => focusMode()] : null, ['tally-5', t('counts'), () => countsDialog()], '-', ['tablet-smartphone', t('bk_preview'), () => readerDialog(W).catch(fail)], ['book-open', t('tab_book'), () => setTab('book', true)], ...dlItems(), lim.noDownload ? null : ['printer', t('print'), () => printDoc(), { kbd: 'Mod+P' }], ['file-up', t('open_'), () => importFile()], !isLocal && S.user && !data.doc.review && !lim.noCopy ? ['copy-plus', t('duplicate'), () => duplicate()] : null, owner && !isLocal ? ['layout-template', t('as_template'), async () => { await setPrefs({ templates: [...new Set([...(prefs().templates || []), pid])].slice(-30) }); toast(t('as_template_done'), 'success'); }] : null, !mobile() && window.SavOffice?.bars ? ['settings-2', window.SavOffice.bars.menuLabel(), () => toolsDialog()] : null, !mobile() && editable && window.SavOffice?.bars?.modeItem ? ((m) => [m.icon, m.label, m.run])(window.SavOffice.bars.modeItem()) : null, ['keyboard', t('shortcuts'), () => shortcuts()], !isLocal ? ['link', t('copy_link'), () => copyText(location.href)] : null, !isLocal && !owner && !data.doc.review ? ['flag', t('report'), () => reportDialog(pid)] : null, owner && !isLocal && !data.doc.deleted ? '-' : null, owner && !isLocal && !data.doc.deleted ? ['trash', t('to_trash'), async () => { await W.sync?.flush(); await api('doc.trash', { doc: pid }); toast(t('moved_trash')); location.hash = '#/'; }, { danger: true }] : null];
+      ...(mobile() && editable ? [['undo-2', t('undo'), () => ed.undo()], ['redo-2', t('redo'), () => ed.undo(true)], '-'] : []), ['replace', t('find'), () => setTab('find', true), { kbd: 'Mod+F' }], editable && !isLocal ? ['history', t('history'), () => setTab('history', true)] : null, ['volume-2', speaking() ? t('stop_reading') : t('read_aloud'), () => speak()], editable ? ['maximize', t('focus'), () => focusMode()] : null, ['tally-5', t('counts'), () => countsDialog()], '-', readB ? ['book-open', t('rr_read'), () => toReader()] : null, ['tablet-smartphone', t('bk_preview'), () => readerDialog(W).catch(fail)], ['book-open', t('tab_book'), () => setTab('book', true)], ...dlItems(), lim.noDownload ? null : ['printer', t('print'), () => printDoc(), { kbd: 'Mod+P' }], ['file-up', t('open_'), () => importFile()], !isLocal && S.user && !data.doc.review && !lim.noCopy ? ['copy-plus', t('duplicate'), () => duplicate()] : null, owner && !isLocal ? ['layout-template', t('as_template'), async () => { await setPrefs({ templates: [...new Set([...(prefs().templates || []), pid])].slice(-30) }); toast(t('as_template_done'), 'success'); }] : null, !mobile() && window.SavOffice?.bars ? ['settings-2', window.SavOffice.bars.menuLabel(), () => toolsDialog()] : null, !mobile() && editable && window.SavOffice?.bars?.modeItem ? ((m) => [m.icon, m.label, m.run])(window.SavOffice.bars.modeItem()) : null, ['keyboard', t('shortcuts'), () => shortcuts()], !isLocal ? ['link', t('copy_link'), () => copyText(location.href)] : null, !isLocal && !owner && !data.doc.review ? ['flag', t('report'), () => reportDialog(pid)] : null, owner && !isLocal && !data.doc.deleted ? '-' : null, owner && !isLocal && !data.doc.deleted ? ['trash', t('to_trash'), async () => { await W.sync?.flush(); await api('doc.trash', { doc: pid }); toast(t('moved_trash')); location.hash = '#/'; }, { danger: true }] : null];
   }
 
   // command palette
@@ -970,7 +959,7 @@ export async function openWriter(root, pid, opt = {}) {
       ...((() => { const d = window.SavOffice?.driveItem?.(true); return d ? [['cloud-upload', d.label, d.run]] : []; })()), '-', !isLocal ? ['history', t('history'), () => setTab('history', true)] : null, !isLocal ? ['link', t('copy_link'), () => copyText(location.href)] : null] },
     { id: 'edit', items: () => [['undo-2', t('undo'), () => ed.undo()], ['redo-2', t('redo'), () => ed.undo(true)], '-', ['scissors', t('cut'), () => rbClip(true)], ['copy', t('copy'), () => rbClip(false)], ['clipboard-paste', t('paste'), () => pasteFromMenu(false, rbBack)], ['clipboard-type', t('paste_plain'), () => pasteFromMenu(true, rbBack)], '-', ['replace', t('find'), () => setTab('find', true)]] },
     { id: 'insert', node: ins }, { id: 'format', node: fmt },
-    { id: 'view', items: () => [['list-tree', t('outline'), () => toggleLeft()], ['maximize', t('focus'), () => focusMode()], '-', ...TABS.map(([k, ic]) => [ic, t('tab_' + k), () => setTab(k, true)])] },
+    { id: 'view', items: () => [['list-tree', t('outline'), () => toggleLeft()], ['maximize', t('focus'), () => focusMode()], readB ? ['book-open', t('rr_read'), () => toReader()] : null, '-', ...TABS.map(([k, ic]) => [ic, t('tab_' + k), () => setTab(k, true)])] },
     { id: 'more', items: () => [['volume-2', speaking() ? t('stop_reading') : t('read_aloud'), () => speak()], ['tally-5', t('counts'), () => countsDialog()], ['keyboard', t('shortcuts'), () => shortcuts()], '-', ['settings-2', window.SavOffice.bars.menuLabel(), () => toolsDialog()], ((m) => [m.icon, m.label, m.run])(window.SavOffice.bars.modeItem())] },
   ] }) : null);
   // the classic and the grouped view have their own buttons (SavOffice.bars.choose): laid out again when the view changes
