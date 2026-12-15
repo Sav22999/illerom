@@ -1,16 +1,21 @@
 /**
  * The store graphics of the games, from the phone screenshots made by ../capture.mjs:
- *   node tools/store/games/compose.mjs <base url> <raw dir> [game …]
- * Writes <game>/android/store/en-GB/: phone-1.png … phone-6.png (1080 × 1920; the last one says who made the game) and
- * feature-graphic-1024x500.png. Texts and colours: store.json; the look: frame.html. The base url serves this
- * repository (frame.html, the fonts and icons of the games), e.g. php -S on a local copy.
+ *   node tools/store/games/compose.mjs <base url> <raw dir> [game …] [--langs=en,it,es,…]
+ * Writes <game>/android/store/<Play language>/ (en-GB, it-IT, es-ES, …): phone-1.png … phone-6.png (1080 × 1920; the
+ * last one says who made the game) and feature-graphic-1024x500.png, from the shots in <raw dir>/<game>/<lang>/.
+ * Texts and colours: store.json (English, and the other languages in "i18n"); the look: frame.html. The base url serves
+ * this repository (frame.html, the fonts and icons of the games), e.g. php -S on a local copy. Without --langs: English.
  */
 import { spawn } from 'node:child_process';
 import { mkdirSync, writeFileSync, readFileSync, rmSync, existsSync } from 'node:fs';
 import { join, dirname } from 'node:path';
 import { tmpdir } from 'node:os';
 
-const [, , BASE, RAW, ...ONLY] = process.argv;
+const [, , BASE, RAW, ...REST] = process.argv;
+const ONLY = REST.filter((a) => !a.startsWith('--'));
+const LANGS = (REST.find((a) => a.startsWith('--langs=')) || '--langs=en').slice(8).split(',');
+/** The language of the game → its language in Play Console. */
+const PLAY = { en: 'en-GB', it: 'it-IT', es: 'es-ES', de: 'de-DE', fr: 'fr-FR', pt: 'pt-BR', zh: 'zh-CN', ru: 'ru-RU', ar: 'ar' };
 const HERE = dirname(new URL(import.meta.url).pathname), ROOT = join(HERE, '..', '..', '..');
 const CHROME = process.env.CHROME || '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome';
 const PORT = 9500 + Math.floor(Math.random() * 200);
@@ -47,15 +52,21 @@ const photo = data(join(HERE, '..', 'saverio.png'));
 for (const [app, a] of Object.entries(conf)) {
   if (ONLY.length && !ONLY.includes(app)) continue;
   const icon = data(join(ROOT, app, 'icons', 'icon-512.png'));
-  const out = join(ROOT, app, 'android', 'store', 'en-GB');
-  let n = 0;
-  for (const [i, sh] of a.shots.entries()) {
-    const img = join(RAW, app, 'en', sh.raw + '.png');
-    if (!existsSync(img)) { console.error('missing', img); continue; }
-    await draw({ kind: 'shot', lang: 'en', colors: a.colors, image: data(img), icon, name: a.name, title: sh.title, sub: sh.sub, seed: i + 1 }, 1080, 1920, join(out, `phone-${++n}.png`));
+  for (const lang of LANGS) {
+    const tr = lang === 'en' ? {} : (a.i18n || {})[lang];
+    if (!tr) { console.error(app, 'has no texts in', lang); continue; }
+    const tx = { tagline: tr.tagline || a.tagline, facts: tr.facts || a.facts, by: tr.by || 'Developed by', under: tr.under || 'Illerom · open projects' };
+    const out = join(ROOT, app, 'android', 'store', PLAY[lang]);
+    let n = 0;
+    for (const [i, sh] of a.shots.entries()) {
+      const img = join(RAW, app, lang, sh.raw + '.png');
+      if (!existsSync(img)) { console.error('missing', img); continue; }
+      const t = (tr.shots || [])[i] || sh;
+      await draw({ kind: 'shot', lang, colors: a.colors, image: data(img), icon, name: a.name, title: t.title, sub: t.sub, seed: i + 1 }, 1080, 1920, join(out, `phone-${++n}.png`));
+    }
+    await draw({ kind: 'credit', lang, colors: a.colors, icon, photo, name: a.name, tagline: tx.tagline, facts: tx.facts, url: a.url, by: tx.by, under: tx.under }, 1080, 1920, join(out, `phone-${++n}.png`));
+    await draw({ kind: 'feature', lang, colors: a.colors, icon, name: a.name, tagline: tx.tagline, image: data(join(RAW, app, lang, a.shots[0].raw + '.png')) }, 1024, 500, join(out, 'feature-graphic-1024x500.png'));
   }
-  await draw({ kind: 'credit', lang: 'en', colors: a.colors, icon, photo, name: a.name, tagline: a.tagline, facts: a.facts, url: a.url, by: 'Developed by', under: 'Illerom · open projects' }, 1080, 1920, join(out, `phone-${++n}.png`));
-  await draw({ kind: 'feature', lang: 'en', colors: a.colors, icon, name: a.name, tagline: a.tagline, image: data(join(RAW, app, 'en', a.shots[0].raw + '.png')) }, 1024, 500, join(out, 'feature-graphic-1024x500.png'));
 }
 ws.close();
 chrome.kill('SIGKILL');

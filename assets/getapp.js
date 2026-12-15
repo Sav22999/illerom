@@ -141,6 +141,10 @@
             es: ['¿Te gusta {app}?', '{app} es gratuita, de código abierto y sin anuncios. Una reseña en Google Play lleva pocos segundos y ayuda a que más personas la descubran.', 'Dejar una reseña', 'Recuérdamelo más tarde', 'No, gracias'],
             fr: ['Tu aimes {app} ?', '{app} est gratuite, open source et sans publicité. Un avis sur Google Play ne prend que quelques secondes et aide d’autres personnes à la découvrir.', 'Laisser un avis', 'Me le rappeler plus tard', 'Non, merci'],
             de: ['Gefällt dir {app}?', '{app} ist kostenlos, Open Source und werbefrei. Eine Bewertung bei Google Play dauert nur ein paar Sekunden und hilft, sie bekannter zu machen.', 'Bewertung schreiben', 'Später erinnern', 'Nein, danke'],
+            pt: ['Está curtindo o {app}?', 'O {app} é gratuito, de código aberto e sem anúncios. Uma avaliação no Google Play leva poucos segundos e ajuda mais pessoas a descobri-lo.', 'Avaliar', 'Lembrar mais tarde', 'Não, obrigado'],
+            zh: ['喜欢 {app} 吗？', '{app} 免费、开源、无广告。在 Google Play 上写个评价只需几秒钟，还能帮助更多人发现它。', '去评价', '稍后提醒我', '不用了，谢谢'],
+            ru: ['Нравится {app}?', '{app} — бесплатное приложение с открытым кодом и без рекламы. Отзыв в Google Play займёт пару секунд и поможет другим его найти.', 'Оставить отзыв', 'Напомнить позже', 'Нет, спасибо'],
+            ar: ['هل يعجبك {app}؟', '{app} مجاني ومفتوح المصدر وبلا إعلانات. تقييم سريع على Google Play يستغرق ثوانيَ قليلة ويساعد المزيد من الناس على اكتشافه.', 'اكتب تقييمًا', 'ذكّرني لاحقًا', 'لا، شكرًا'],
         };
         const [title, text, rate, later, never] = T(TEXT);
         // Never over another dialog of the page (a game, a sign-in…): it waits for a free moment, up to two minutes
@@ -203,6 +207,10 @@
             es: ['Mejor en la app', '{app} para Android: más rápida, a pantalla completa y siempre a mano.', 'Instalar', 'Ahora no'],
             fr: ['Mieux dans l’appli', '{app} pour Android : plus rapide, en plein écran et toujours à portée de main.', 'Installer', 'Pas maintenant'],
             de: ['Besser in der App', '{app} für Android: schneller, im Vollbild und immer zur Hand.', 'Installieren', 'Nicht jetzt'],
+            pt: ['Melhor no app', '{app} para Android: mais rápido, em tela cheia e sempre à mão.', 'Instalar', 'Agora não'],
+            zh: ['用应用更好', '{app} Android 版：更快、全屏、随时可用。', '安装', '以后再说'],
+            ru: ['В приложении удобнее', '{app} для Android: быстрее, на весь экран и всегда под рукой.', 'Установить', 'Не сейчас'],
+            ar: ['أفضل في التطبيق', '{app} لأندرويد: أسرع، بملء الشاشة ودائمًا في متناول يدك.', 'تثبيت', 'ليس الآن'],
         };
         const [title, text, install, later] = T(TEXT);
         soon(() => {
@@ -234,6 +242,10 @@
         es: ['{app} también en tu móvil', 'Escanea el código con la cámara del móvil para descargar gratis la app de Android en Google Play.', 'Abrir Google Play', 'Cerrar'],
         fr: ['{app} aussi sur ton téléphone', 'Scanne le code avec l’appareil photo de ton téléphone pour télécharger gratuitement l’appli Android sur Google Play.', 'Ouvrir Google Play', 'Fermer'],
         de: ['{app} auch auf dem Handy', 'Scanne den Code mit der Handykamera, um die kostenlose Android-App bei Google Play zu laden.', 'Google Play öffnen', 'Schließen'],
+        pt: ['{app} também no celular', 'Aponte a câmera do celular para o código e baixe grátis o app Android no Google Play.', 'Abrir o Google Play', 'Fechar'],
+        zh: ['手机上也能玩 {app}', '用手机相机扫描二维码，即可从 Google Play 免费获取 Android 应用。', '打开 Google Play', '关闭'],
+        ru: ['{app} и на телефоне', 'Наведи камеру телефона на код, чтобы бесплатно скачать приложение для Android из Google Play.', 'Открыть Google Play', 'Закрыть'],
+        ar: ['{app} على هاتفك أيضًا', 'امسح الرمز بكاميرا هاتفك لتحصل على تطبيق أندرويد مجانًا من Google Play.', 'افتح Google Play', 'إغلاق'],
     };
     const [title, text, open, close] = T(TEXT);
     soon(() => {

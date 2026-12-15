@@ -1332,7 +1332,7 @@ window.GameKit = (function () {
     // ---------------------------------------------------------------- start
     /**
      * A game starts the kit with:
-     *   lang()          the language of the game ('en', 'it', 'es', 'fr', 'de')
+     *   lang()          the language of the game ('en', 'it', 'es', 'fr', 'de', 'pt', 'zh', 'ru', 'ar')
      *   play(session)   starts a game: {mode: 'level'|'daily'|'survival'|'training', tier 0…6, diff 0…1, seed, level, round, day}
      *   home()          goes back to the home of the game
      *   onChange()      the account or the progress changed (optional)

@@ -63,6 +63,18 @@ const GK_MAIL = [
     'de' => ['v_subject' => 'Bestätige deine E-Mail für {app}', 'v_title' => 'Ein letzter Schritt', 'v_body' => 'Bestätige, dass diese Adresse dir gehört, um dein {app}-Konto zu nutzen.', 'v_button' => 'E-Mail bestätigen', 'v_expires' => 'Der Link gilt 48 Stunden. Wenn du kein Konto erstellt hast, ignoriere diese E-Mail.',
         'r_subject' => 'Wähle ein neues Passwort für {app}', 'r_title' => 'Neues Passwort', 'r_body' => 'Jemand möchte ein neues Passwort für dein {app}-Konto wählen. Wenn du das warst, öffne den Link.', 'r_button' => 'Neues Passwort wählen', 'r_expires' => 'Der Link gilt eine Stunde. Wenn du das nicht warst, ignoriere diese E-Mail: Es ändert sich nichts.',
         'hello' => 'Hallo {name},', 'footer' => 'Automatische E-Mail von {app}. Bitte antworte nicht auf diese Nachricht.'],
+    'pt' => ['v_subject' => 'Confirme seu e-mail para {app}', 'v_title' => 'Só mais um passo', 'v_body' => 'Confirme que este endereço é seu para começar a usar sua conta {app}.', 'v_button' => 'Confirmar meu e-mail', 'v_expires' => 'O link vale por 48 horas. Se você não criou uma conta, pode ignorar este e-mail.',
+        'r_subject' => 'Escolha uma nova senha para {app}', 'r_title' => 'Nova senha', 'r_body' => 'Alguém pediu para escolher uma nova senha para sua conta {app}. Se foi você, abra o link.', 'r_button' => 'Escolher uma nova senha', 'r_expires' => 'O link vale por uma hora. Se não foi você, ignore este e-mail: nada muda.',
+        'hello' => 'Olá, {name}!', 'footer' => 'E-mail automático enviado por {app}. Por favor, não responda a esta mensagem.'],
+    'zh' => ['v_subject' => '验证你在 {app} 的邮箱', 'v_title' => '最后一步', 'v_body' => '请确认这个地址属于你，即可开始使用你的 {app} 账号。', 'v_button' => '验证我的邮箱', 'v_expires' => '链接 48 小时内有效。如果你没有创建账号，请忽略这封邮件。',
+        'r_subject' => '为 {app} 设置新密码', 'r_title' => '新密码', 'r_body' => '有人请求为你的 {app} 账号设置新密码。如果是你本人，请打开链接。', 'r_button' => '设置新密码', 'r_expires' => '链接一小时内有效。如果不是你本人，请忽略这封邮件：不会有任何变化。',
+        'hello' => '{name}，你好：', 'footer' => '此邮件由 {app} 自动发送，请勿回复。'],
+    'ru' => ['v_subject' => 'Подтверди почту для {app}', 'v_title' => 'Последний шаг', 'v_body' => 'Подтверди, что это твой адрес, чтобы начать пользоваться аккаунтом {app}.', 'v_button' => 'Подтвердить почту', 'v_expires' => 'Ссылка действует 48 часов. Если ты не создавал(а) аккаунт, просто не обращай внимания на это письмо.',
+        'r_subject' => 'Выбери новый пароль для {app}', 'r_title' => 'Новый пароль', 'r_body' => 'Кто-то попросил сменить пароль для твоего аккаунта {app}. Если это был(а) ты, открой ссылку.', 'r_button' => 'Выбрать новый пароль', 'r_expires' => 'Ссылка действует один час. Если это был(а) не ты, не обращай внимания на это письмо: ничего не изменится.',
+        'hello' => 'Привет, {name}!', 'footer' => 'Это автоматическое письмо от {app}. Пожалуйста, не отвечай на него.'],
+    'ar' => ['v_subject' => 'أكّد بريدك الإلكتروني في {app}', 'v_title' => 'خطوة أخيرة', 'v_body' => 'أكّد أن هذا العنوان لك لتبدأ باستخدام حسابك في {app}.', 'v_button' => 'تأكيد بريدي الإلكتروني', 'v_expires' => 'الرابط صالح لمدة 48 ساعة. إذا لم تنشئ حسابًا، يمكنك تجاهل هذه الرسالة.',
+        'r_subject' => 'اختر كلمة مرور جديدة لحسابك في {app}', 'r_title' => 'كلمة مرور جديدة', 'r_body' => 'طلب أحدهم اختيار كلمة مرور جديدة لحسابك في {app}. إذا كنت أنت، فافتح الرابط.', 'r_button' => 'اختر كلمة مرور جديدة', 'r_expires' => 'الرابط صالح لمدة ساعة واحدة. إذا لم تكن أنت، فتجاهل هذه الرسالة: لن يتغير شيء.',
+        'hello' => 'مرحبًا {name}،', 'footer' => 'رسالة تلقائية أرسلها {app}. يُرجى عدم الرد على هذه الرسالة.'],
 ];
 
 function gk_mail_text(string $lang, string $key, string $name = ''): string

@@ -1,7 +1,8 @@
 /**
  * Screenshots of the Sav apps on a phone, for the stores: Chrome headless through the DevTools protocol, no dependencies.
  *   node tools/store/capture.mjs <base url> <out dir> [shots.json]
- * Each shot: {app, lang, name, path, login: {email, password}, setup: "js run in the page before the capture", wait: ms}
+ * Each shot: {app, lang, name, path, login: {email, password}, setup: "js run in the page before the capture", wait: ms,
+ * storage: {key: value} put in localStorage before the page loads}
  * The base url is a local copy with sample data (never the real site: the shots sign in).
  */
 import { spawn } from 'node:child_process';
@@ -70,7 +71,7 @@ for (const sh of shots) {
   await p.s('Page.navigate', { url: origin + '?store=1' });
   await sleep(900);
   // signed out first, then the account of the shot (each app has its own session), in its language
-  await p.evalJs(`localStorage.clear(); for (const k of ['savdocuments-lang','savschedules-lang','sp-lang','mc_lang']) localStorage.setItem(k, ${JSON.stringify(sh.lang)}); await fetch('api/?r=auth.logout', {method: 'POST', headers: {'Content-Type': 'application/json'}, body: '{}'}).catch(() => {}); return 1;`);
+  await p.evalJs(`localStorage.clear(); for (const k of ['savdocuments-lang','savschedules-lang','sp-lang','mc_lang','chess_lang']) localStorage.setItem(k, ${JSON.stringify(sh.lang)}); for (const [k, v] of Object.entries(${JSON.stringify(sh.storage || {})})) localStorage.setItem(k, v); await fetch('api/?r=auth.logout', {method: 'POST', headers: {'Content-Type': 'application/json'}, body: '{}'}).catch(() => {}); return 1;`);
   if (sh.login) await p.evalJs(`await fetch('api/?r=auth.login', {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify(${JSON.stringify(sh.login)})}); return 1;`);
   else await p.s('Network.clearBrowserCookies').catch(() => {});
   await p.s('Page.navigate', { url: origin + (sh.path || '') });

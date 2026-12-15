@@ -6,7 +6,7 @@
 
 declare(strict_types=1);
 
-const GK_LANGS = ['en', 'it', 'es', 'fr', 'de'];
+const GK_LANGS = ['en', 'it', 'es', 'fr', 'de', 'pt', 'zh', 'ru', 'ar'];
 const GK_LEVELS = 300;
 /** The last level of each of the seven difficulties. */
 const GK_LEVEL_TIERS = [40, 85, 130, 180, 230, 270, 300];

@@ -3,7 +3,10 @@ The Google Play listings of the games: writes <game>/android/store/listing.md (e
 and checks the limits of Play (name 30, short description 80, full description 4000 characters).
     python3 tools/store/games/listings.py
 The texts never name other companies' games or trademarks (keywords included).
+The games translated into more languages have their other listings in listings-i18n.json ({game: {Play language: {title,
+short, full}}}): checked here too and added to listing.md, with the folder of their pictures.
 """
+import json
 import os
 
 ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..', '..')
@@ -98,6 +101,8 @@ IMPARA GIOCANDO
         daily_what='game against the computer', daily_what_it='la partita del giorno contro il computer',
         round_what='game', round_what_it='una partita', badges=26,
         online_extra=', online or with a code', online_extra_it=', online o con un codice',
+        languages='English, Italian, Spanish, French, German, Portuguese, Chinese, Russian and Arabic',
+        languages_it='italiano, inglese, spagnolo, francese, tedesco, portoghese, cinese, russo e arabo',
         category='Game → Board (alternative: Strategy)', tags='Chess, Board game, Multiplayer, Brain games, Strategy',
         order=['Play your way', 'Real chess', 'Earn your stars', 'Learn the tricks', '300 levels', 'Who made it']),
     'sudoku': dict(
@@ -261,8 +266,15 @@ def common(lang, g):
     if g['daily_what'] is None:  # FaceGuess has no daily challenge
         c = '\n'.join(l for l in c.split('\n') if not (l.startswith('• Daily challenge') or l.startswith('• Sfida del giorno')))
         c = c.replace('LEVELS, DAILY CHALLENGE AND SURVIVAL', 'LEVELS AND SURVIVAL').replace('LIVELLI, SFIDA DEL GIORNO E SOPRAVVIVENZA', 'LIVELLI E SOPRAVVIVENZA')
-    return c.format(daily_what=g['daily_what' + sfx], round_what=g['round_what' + sfx], badges=g['badges'], name=g['name'], online_extra=g['online_extra' + sfx]).strip()
+    c = c.format(daily_what=g['daily_what' + sfx], round_what=g['round_what' + sfx], badges=g['badges'], name=g['name'], online_extra=g['online_extra' + sfx]).strip()
+    if g.get('languages' + sfx):  # a game translated into more than the five usual languages
+        c = c.replace('• Available in English, Italian, Spanish, French and German', '• Available in ' + g['languages'])
+        c = c.replace('• Disponibile in italiano, inglese, spagnolo, francese e tedesco', '• Disponibile in ' + g.get('languages_it', ''))
+    return c
 
+
+MORE_FILE = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'listings-i18n.json')
+MORE = json.load(open(MORE_FILE, encoding='utf-8')) if os.path.exists(MORE_FILE) else {}
 
 for slug, g in G.items():
     full_en = g['intro'] + '\n\n' + g['game'] + '\n\n' + common('en', g)
@@ -272,14 +284,14 @@ for slug, g in G.items():
     shots = '\n'.join(f'{i + 1}. `phone-{i + 1}.png` — {t}' for i, t in enumerate(g['order']))
     md = f"""# {g['name']} — Google Play Store listing
 
-Default language: **English (United Kingdom) – en-GB**. Italian translation below. Written by
+Default language: **English (United Kingdom) – en-GB**. Italian translation below{', then ' + ', '.join(MORE.get(slug, {})) if MORE.get(slug) else ''}. Written by
 `tools/store/games/listings.py` (the limits of Play are checked there); the pictures by `tools/store/games/compose.mjs`.
 
 Store assets:
 
 - App icon: `../play-store-icon-512.png` (512×512, 24-bit PNG without transparency)
-- Feature graphic: `en-GB/feature-graphic-1024x500.png` (1024×500, 24-bit PNG)
-- Phone screenshots: `en-GB/phone-1.png` … `phone-6.png` (1080×1920, 24-bit PNG; the last one says who made the game)
+- Feature graphic: `en-GB/feature-graphic-1024x500.png` (1024×500, 24-bit PNG){' (and one per language, in its folder)' if MORE.get(slug) else ''}
+- Phone screenshots: `en-GB/phone-1.png` … `phone-6.png` (1080×1920, 24-bit PNG; the last one says who made the game){'; it-IT/ and every other language have their own' if MORE.get(slug) else ''}
 
 ---
 
@@ -331,5 +343,27 @@ Store assets:
 {full_it}
 ```
 """
+    for play, x in MORE.get(slug, {}).items():
+        for label, limit in (('title', 30), ('short', 80), ('full', 4000)):
+            assert len(x[label]) <= limit, f'{slug} {play} {label}: {len(x[label])} > {limit}'
+        md += f"""
+---
+
+## {play}
+
+Pictures: `{play}/phone-1.png` … `phone-6.png`, `{play}/feature-graphic-1024x500.png`
+
+**App name**: `{x['title']}`
+
+**Short description**:
+`{x['short']}`
+
+**Full description** ({len(x['full'])} characters):
+
+```
+{x['full']}
+```
+"""
+        print(f"{slug} {play}: title {len(x['title'])}, short {len(x['short'])}, full {len(x['full'])}")
     open(os.path.join(ROOT, slug, 'android', 'store', 'listing.md'), 'w').write(md)
     print(f"{slug}: title {len(g['title'])}/{len(g['title_it'])}, short {len(g['short'])}/{len(g['short_it'])}, full {len(full_en)}/{len(full_it)}")

@@ -4318,3 +4318,23 @@ body.chat-open .chat-backdrop {
     --ga-cta-radius: 12px;
     --ga-cta-weight: 800;
 }
+
+/* Arabic (dir="rtl"): the page reads from the right, but a chessboard keeps file A on the left */
+[dir="rtl"] :is(.board, .mini-board, .board-preview, .kit-final, .lrn-board) {
+    direction: ltr;
+}
+
+[dir="rtl"] .lrn-back {
+    transform: scaleX(-1);
+}
+
+/* Nine languages are too many little buttons next to "Games" on tablets: there the phone's language menu is used */
+@media (max-width: 960px) {
+    .lang-selector {
+        display: none;
+    }
+
+    .lang-toggle {
+        display: inline-flex;
+    }
+}
