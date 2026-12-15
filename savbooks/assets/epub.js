@@ -73,10 +73,10 @@ function copy(from, to, cx, depth = 0) {
 function attrs(n, el) {
   for (const a of n.attributes) {
     const k = a.name.toLowerCase();
-    if (k === 'style') { const st = styleOf(n.getAttribute('style')); if (st) el.setAttribute('style', st); } else if (k === 'xml:lang') el.setAttribute('lang', a.value); else if (ATTRS.has(k) && !a.namespaceURI) el.setAttribute(k, a.value);
+    if (k === 'style') { const st = styleOf(n.getAttribute('style')); if (st) el.setAttribute('style', st); } else if (k === 'xml:lang') el.setAttribute('lang', a.value); else if ((ATTRS.has(k) || (inlineFree && /^(width|height)$/.test(k))) && !a.namespaceURI) el.setAttribute(k, a.value);
   }
   // the names of the reader are its own
-  if (el.hasAttribute('class')) el.setAttribute('class', el.getAttribute('class').split(/\s+/).filter((c) => c && !/^(v|flow|cv|bk-.*)$/.test(c)).join(' '));
+  if (el.hasAttribute('class')) el.setAttribute('class', el.getAttribute('class').split(/\s+/).filter((c) => c && !/^(v|flow|cv|fx|bk-.*)$/.test(c)).join(' '));
 }
 function link(n, el, cx) {
   const href = (n.getAttribute('href') || n.getAttributeNS(XLINK, 'href') || '').trim();
@@ -99,7 +99,11 @@ function picture(src, alt, cx, doc) {
 /** SVG and MathML: the drawing only. An SVG that just wraps a picture (the usual cover) becomes the picture. */
 function foreign(n, cx, doc) {
   const math = n.namespaceURI === MATH, pics = math ? [] : tags(n, 'image');
-  if (!math && pics.length === 1 && !n.querySelector('path,text,rect,circle,polygon')) return picture(pics[0].getAttributeNS(XLINK, 'href') || pics[0].getAttribute('href'), one(tags(n, 'title')[0]?.textContent), cx, doc);
+  if (!math && pics.length === 1 && !n.querySelector('path,text,rect,circle,polygon')) {
+    const i = picture(pics[0].getAttributeNS(XLINK, 'href') || pics[0].getAttribute('href'), one(tags(n, 'title')[0]?.textContent), cx, doc);
+    if (i && inlineFree) i.setAttribute('style', 'display:block;width:100%;height:100%;object-fit:contain');
+    return i;
+  }
   const go = (x, deep) => {
     const k = x.localName;
     if (deep > 60 || x.namespaceURI !== n.namespaceURI || !(math ? MATH_TAGS.test(k) : SVG_TAGS.has(k)) || k === 'image') return null;
@@ -143,6 +147,7 @@ const scaled = (v) => {
   const px = m ? +m[1] * { px: 1, rem: 16, pt: 4 / 3, pc: 16, in: 96, cm: 96 / 2.54, mm: 96 / 25.4 }[m[2]] : WORDS[v];
   return px === undefined ? v : `calc(${Math.round(px * 100) / 100}px * var(--k))`;
 };
+const family = (v, fonts) => v.split(',').map((x) => { const n = x.trim().replace(/^["']|["']$/g, ''); return fonts[n.toLowerCase()] ? `"${fonts[n.toLowerCase()]}"` : x.trim(); }).join(', ');
 function cleanDecl(st, fonts, page = false) {
   let out = '';
   for (let i = 0; i < st.length; i++) {
@@ -154,18 +159,35 @@ function cleanDecl(st, fonts, page = false) {
     if (p === 'float' && !/^(left|right|none)$/.test(v)) continue;
     if (p === 'display' && /^(flex|grid|inline-flex|inline-grid|contents|fixed)/.test(v)) continue;
     if (p === 'font-size' || (p === 'line-height' && /[a-z]$/.test(v) && !/em$/.test(v))) v = scaled(v);
-    if (p === 'font-family' && fonts) v = v.split(',').map((x) => { const n = x.trim().replace(/^["']|["']$/g, ''); return fonts[n.toLowerCase()] ? `"${fonts[n.toLowerCase()]}"` : x.trim(); }).join(', ');
+    if (p === 'font-family' && fonts) v = family(v, fonts);
+    out += `${p}:${v};`;
+  }
+  return out;
+}
+/**
+ * A page of fixed size places everything by itself, so there its style keeps positions, sizes and layers: it can move only inside
+ * its own page, which cuts what goes out (contain: strict in reader.js), never over the reader.
+ */
+const NO_FREE = /^(cursor|pointer-events|user-select|-webkit-user-select|animation.*|transition.*|backdrop-filter|will-change|contain.*|content-visibility|zoom|view-transition.*|anchor.*|position-.*|--.*)$/;
+function freeDecl(st, fonts) {
+  let out = '';
+  for (let i = 0; i < st.length; i++) {
+    const p = st[i];
+    let v = st.getPropertyValue(p).trim();
+    if (!v || NO_FREE.test(p) || !VALUE_OK(v)) continue;
+    if (p === 'position' && /^(fixed|sticky)$/.test(v)) v = 'absolute';
+    if (p === 'font-family' && fonts) v = family(v, fonts);
     out += `${p}:${v};`;
   }
   return out;
 }
 let probe = null;
 /** The style="" of an element. The probe is never in the page. */
-let inlineFonts = null;
+let inlineFonts = null, inlineFree = false;
 function styleOf(css) {
   probe ||= document.implementation.createHTMLDocument('').createElement('div');
   probe.style.cssText = css || '';
-  return cleanDecl(probe.style, inlineFonts);
+  return (inlineFree ? freeDecl : cleanDecl)(probe.style, inlineFonts);
 }
 /** "a, b:is(c, d)" → ["a", "b:is(c, d)"] */
 function commas(sel) {
@@ -186,17 +208,17 @@ function selector(sel) {
   const x = sel.replace(/(^|[\s>+~(])(html|:root)(?![\w-])/gi, '$1.bk-html').replace(/(^|[\s>+~(])body(?![\w-])/gi, '$1.bk-body');
   return x.startsWith('.bk-html') ? x : '.bk-html ' + x;
 }
-function cleanRules(rules, fonts) {
+function cleanRules(rules, fonts, free) {
   let out = '';
   for (const r of rules) {
     if (r instanceof CSSStyleRule) {
       // "body, p": the page itself and what is in it follow different rules
       const list = commas(r.selectorText).map(selector).filter(Boolean), page = list.filter((x) => /^(\.bk-html\S*|\.bk-html\S*( | > )\.bk-body\S*)$/.test(x)), rest = list.filter((x) => !page.includes(x));
-      for (const [l, isPage] of [[rest, false], [page, true]]) { const d = l.length ? cleanDecl(r.style, fonts, isPage) : ''; if (d) out += `${l.join(',')}{${d}}`; }
+      for (const [l, isPage] of [[rest, false], [page, true]]) { const d = !l.length ? '' : free ? freeDecl(r.style, fonts) : cleanDecl(r.style, fonts, isPage); if (d) out += `${l.join(',')}{${d}}`; }
     } else if (r instanceof CSSMediaRule) {
       const m = r.media.mediaText;
       if (/[{}<;]/.test(m) || /amzn/i.test(m)) continue;
-      const d = cleanRules(r.cssRules, fonts);
+      const d = cleanRules(r.cssRules, fonts, free);
       if (d) out += `@media ${m}{${d}}`;
     }
   }
@@ -205,7 +227,7 @@ function cleanRules(rules, fonts) {
 
 // ------------------------------------------------------------------ the file
 
-/** {title, author, lang, cover (path), parts ({id, kind, title, node}), toc, css(part), fill(node), image(path), fixed, loadFonts(), close()}. Throws file_invalid, epub_drm. */
+/** {title, author, lang, cover (path), parts ({id, kind, title, node}), toc, css(part), fill(node), image(path), fixed, rtl (pages from right to left), loadFonts(), close()}. A part of kind fixed holds one page drawn at its own size or two facing ones (leaves). Throws file_invalid, epub_drm. */
 export async function readEpub(buf) {
   const z = await unzip(buf, { maxFiles: 20000, maxBytes: 400e6 }).catch((e) => { throw e.message === 'zip_too_big' ? bad('file_too_big') : bad('file_invalid'); });
   // names written with other capitals than in the package happen
@@ -248,7 +270,7 @@ export async function readEpub(buf) {
   const fixed = metas.some((m) => /rendition:layout/.test(m.getAttribute('property') || '') && /pre-paginated/.test(m.textContent)) || metas.some((m) => m.getAttribute('name') === 'fixed-layout' && m.getAttribute('content') === 'true');
 
   // the files in reading order; the ones out of it (notes, often) go at the end, so their links work
-  const refs = tags(opf, 'itemref').map((r) => ({ it: items[r.getAttribute('idref')], side: r.getAttribute('linear') === 'no' })).filter((r) => r.it?.path && /x?html|svg|xml/.test(r.it.type));
+  const refs = tags(opf, 'itemref').map((r) => ({ it: items[r.getAttribute('idref')], side: r.getAttribute('linear') === 'no', props: r.getAttribute('properties') || '' })).filter((r) => r.it?.path && /x?html|svg|xml/.test(r.it.type));
   const spine = [...refs.filter((r) => !r.side), ...refs.filter((r) => r.side)].slice(0, 4000);
   if (!spine.length) throw bad('file_invalid');
   const partOf = new Map();
@@ -295,15 +317,23 @@ export async function readEpub(buf) {
   // ------------------------------------------------------------------ parts
 
   const inert = document.implementation.createHTMLDocument(''), parts = [], sources = [];
-  for (const { it } of spine) {
-    const d = page(await read(it.path) || ''), list = [];
+  for (const { it, props } of spine) {
+    const d = page(await read(it.path) || ''), list = [], still = /layout-pre-paginated/.test(props) || (fixed && !/layout-reflowable/.test(props));
     for (const n of [...tags(d, 'link'), ...tags(d, 'style')]) {
       if (n.localName === 'style') { const x = parse(n.textContent, dirOf(it.path)); if (x) list.push(x); } else if (/stylesheet/i.test(n.getAttribute('rel') || '') && !/alternate/i.test(n.getAttribute('rel') || '') && n.getAttribute('href')) list.push(...await sheet(join(dirOf(it.path), unuri(n.getAttribute('href')))));
     }
-    sources.push({ d, list, path: it.path });
+    sources.push({ d, list, path: it.path, props, size: still ? pageSize(d) : null });
+  }
+  /** The size a fixed page is drawn at: its viewport, the box of its drawing, or the one said for the whole book. */
+  function pageSize(d) {
+    const v = tags(d, 'meta').find((m) => m.getAttribute('name') === 'viewport')?.getAttribute('content') || '', box = (d.documentElement.localName === 'svg' ? d.documentElement : tags(d, 'svg')[0])?.getAttribute('viewBox')?.trim().split(/[\s,]+/).map(Number);
+    const all = metas.find((m) => m.getAttribute('name') === 'original-resolution')?.getAttribute('content')?.match(/(\d+)\D+(\d+)/);
+    const [w, hh] = [[v.match(/width\s*=\s*([\d.]+)/i)?.[1], v.match(/height\s*=\s*([\d.]+)/i)?.[1]], box ? [box[2], box[3]] : [], all ? [all[1], all[2]] : []].map((x) => x.map(Number)).find((x) => x[0] >= 50 && x[1] >= 50 && x[0] < 2e4 && x[1] < 2e4) || [];
+    return w ? [w, hh] : null;
   }
   inlineFonts = fonts; // known only now that every style has been read
-  for (const [i, { d, list, path }] of sources.entries()) {
+  for (const [i, { d, list, path, size, props }] of sources.entries()) {
+    inlineFree = !!size;
     const body = d.documentElement.localName === 'svg' ? d : tags(d, 'body')[0] || d.documentElement, html = inert.createElement('div'), leaf = inert.createElement('div');
     copy(body, leaf, { link: linkFrom(path), image: (s) => { const p = /^[a-z][\w+.-]*:/i.test(s) ? '' : find(join(dirOf(path), unuri(s.split('#')[0]))); return MIMES[p.split('.').pop().toLowerCase()] ? p : ''; } });
     nameBlocks(leaf, i);
@@ -315,9 +345,10 @@ export async function readEpub(buf) {
     if (way === 'rtl') html.dir = 'rtl';
     html.append(leaf);
     const words = one(leaf.textContent).length, pics = leaf.querySelectorAll('img,svg').length, heads = leaf.querySelector('h1,h2,h3'), first = toc.find((x) => x.part === i);
-    parts.push({ id: 'p' + i, node: html, words, pics, label: '', list, first: !!first, title: first?.title || '', head: one(heads?.textContent).slice(0, 120), kind: !words && pics === 1 ? 'cover' : 'text' });
+    parts.push({ id: 'p' + i, node: html, words, pics, label: '', list, first: !!first, title: first?.title || '', head: one(heads?.textContent).slice(0, 120), kind: size ? 'fixed' : !words && pics === 1 ? 'cover' : 'text', size, spread: props.match(/spread-(left|right|center)/)?.[1] || '' });
   }
   inlineFonts = null;
+  inlineFree = false;
   if (!parts.some((p) => p.words || p.pics)) throw bad('file_invalid');
   // the name of each part: its entry in the contents, or the chapter it goes on from
   let name = '';
@@ -330,7 +361,36 @@ export async function readEpub(buf) {
 
   const coverItem = Object.values(items).find((x) => x.props.includes('cover-image')) || items[metas.find((m) => m.getAttribute('name') === 'cover')?.getAttribute('content')];
   let cover = coverItem && MIMES[coverItem.path.split('.').pop().toLowerCase()] ? coverItem.path : '';
-  if (!cover && parts[0].kind === 'cover') cover = parts[0].node.querySelector('img')?.dataset.z || '';
+  if (!cover && /^(cover|fixed)$/.test(parts[0].kind)) cover = parts[0].node.querySelector('img')?.dataset.z || '';
+
+  // ------------------------------------------------------------------ facing pages
+
+  // the pages of fixed size go two by two, as in the open book: the first stands alone, unless the book says where each one goes
+  const rtl = tags(opf, 'spine')[0].getAttribute('page-progression-direction') === 'rtl', alone = metas.some((m) => /rendition:spread/.test(m.getAttribute('property') || '') && /none/.test(m.textContent));
+  const before = rtl ? 'right' : 'left', after = rtl ? 'left' : 'right', shown = [], moved = [];
+  let side = after;
+  parts.forEach((p, i) => {
+    if (p.kind !== 'fixed') { moved[i] = shown.push(p) - 1; side = after; return; }
+    const at = p.spread || side, leaf = inert.createElement('div'), frame = inert.createElement('div'), open = shown[shown.length - 1];
+    side = at === before ? after : before;
+    leaf.className = 'fx';
+    leaf.id = 'bk-' + p.id;
+    [leaf.dataset.w, leaf.dataset.h] = p.size;
+    p.node.dataset.p = p.id;
+    frame.append(p.node);
+    leaf.append(frame);
+    if (!alone && at === after && open?.half) {
+      open.node.append(leaf);
+      Object.assign(open, { half: false, leaves: 2, ids: [...open.ids, p.id], pages: [...open.pages, p] });
+      moved[i] = shown.length - 1;
+      return;
+    }
+    const node = inert.createElement('div');
+    node.style.display = 'contents';
+    node.append(leaf);
+    moved[i] = shown.push({ id: p.id, ids: [p.id], pages: [p], leaves: 1, half: at === before, kind: 'fixed', node, title: p.title, label: '', head: p.head }) - 1;
+  });
+  const index = (toc.length ? toc : parts.filter((p) => p.head).map((p) => ({ title: p.head, depth: 0, part: +p.id.slice(1), id: '' }))).map((x) => ({ ...x, part: moved[x.part], id: x.id || (parts[x.part].kind === 'fixed' ? 'bk-' + parts[x.part].id : '') }));
 
   // ------------------------------------------------------------------ pictures and typefaces, when they are needed
 
@@ -338,10 +398,13 @@ export async function readEpub(buf) {
   const blobOf = async (path) => { const f = find(path), type = MIMES[f.split('.').pop().toLowerCase()]; return f && type ? new Blob([await z.get(f)()], { type }) : null; };
   const image = (path) => { if (!urls.has(path)) urls.set(path, blobOf(path).then((b) => (b ? URL.createObjectURL(b) : '')).catch(() => '')); return urls.get(path); };
   return {
-    title, author, lang, cover, parts, fixed, image: blobOf,
-    toc: toc.length ? toc : parts.filter((p) => p.head).map((p) => ({ title: p.head, depth: 0, part: +p.id.slice(1), id: '' })),
+    title, author, lang, cover, parts: shown, fixed, rtl, image: blobOf,
+    toc: index,
     /** The style of a part, for the layer of the book. */
-    css: (p) => (p.css ??= [...new Set(p.list)].map((x) => cleanRules(x.s.cssRules, fonts)).join('\n')),
+    css: (p) => (p.css ??= (p.pages || [p]).map((q) => {
+      const x = [...new Set(q.list)].map((y) => cleanRules(y.s.cssRules, fonts, !!q.size)).join('\n');
+      return q.size ? x.replaceAll('.bk-html', `.bk-html[data-p="${q.id}"]`) : x; // two facing pages: each one its own style
+    }).join('\n')),
     /** Gives their address to the pictures of a part that is on screen. */
     fill: (node) => { for (const i of node.querySelectorAll('img[data-z]')) image(i.dataset.z).then((u) => { if (u) i.src = u; else i.dispatchEvent(new Event('error')); }); },
     /** The typefaces inside the book, at most 40. */

@@ -778,8 +778,19 @@ export async function openWriter(root, pid, opt = {}) {
     setTab(priv ? 'notes' : 'comments', true);
     setTimeout(() => W.pbody.querySelector('sav-textarea')?.focus(), 80);
   }
+  /** What was highlighted in the reader (marks.js), under the personal notes: the words, the note, a way to them and to delete it. */
+  async function drawMarks(box) {
+    const { COLORS } = await import('./marks.js'), got = await api('mark.list', undefined, { doc: pid }).catch(() => null);
+    if (!got?.marks.length || !box.isConnected) return;
+    put(box, h('h3', t('mk_reader')), h('div.mklist', got.marks.map((m) => {
+      const b = document.getElementById('b-' + m.from[0]), show = () => { b.scrollIntoView({ behavior: 'smooth', block: 'center' }); b.animate([{ background: '#fbe6dd' }, { background: 'transparent' }], 1400); };
+      return h('div.mkcard', { style: `--c:rgb(${COLORS[m.color]})` }, h('div.mkbody', b ? { role: 'button', tabindex: 0, onclick: show, onkeydown: (e) => { if (e.key === 'Enter') show(); } } : null, h('span.mktext', m.quote), m.note ? h('span.mknote', icon('sticky-note'), m.note) : null, h('small', b ? when(m.created) : t('c_gone'))),
+        iconBtn('trash', t('delete'), async () => { if (m.note && !await confirm(t('mk_remove'), t('mk_remove_t'), t('delete'))) return; await api('mark.save', { doc: pid, marks: [{ id: m.id, gone: 1, ago: 0 }] }); drawMarks(box).then(() => { if (got.marks.length === 1) put(box); }); }));
+    })));
+  }
   function drawNotes(name) {
-    const body = W.pbody, priv = name === 'notes';
+    const body = W.pbody, priv = name === 'notes', fromReader = priv && !isLocal ? h('div.stack') : null;
+    if (fromReader && S.user) setTimeout(() => drawMarks(fromReader).catch(() => {}));
     if (!S.user) return put(body, empty(priv ? 'sticky-note' : 'message-square-text', t('c_signin_h'), t('c_signin'), primary(t('sign_in'), { href: '#/signin' })));
     const mayAdd = W.canComment && (priv || can(W.doc.role, 'commenter')), roots = W.comments.filter((c) => !c.parent && c.private === priv && (showDone || !c.resolved)), ta = h('sav-textarea', { placeholder: t(priv ? 'n_new' : 'c_new'), rows: 3, maxlength: 4000, size: 'sm' });
     const send = async () => { const v = ta.value.trim(); if (!v) return; const r = await api('comment.add', { doc: pid, body: v, private: priv, ...(W.draft || {}) }); W.draft = null; setComments(r); drawNotes(name); };
@@ -798,7 +809,7 @@ export async function openWriter(root, pid, opt = {}) {
       box.addEventListener('keydown', (e) => { e.stopPropagation(); if (e.key === 'Enter' && box.value.trim()) api('comment.add', { doc: pid, parent: c.id, body: box.value.trim() }).then(setComments).catch(fail); });
       return Object.assign(h('sav-card.comment' + (c.resolved ? '.done' : ''), h('div.stack', inner, reply.map(one), !c.private && can(W.doc.role, 'commenter') && W.canComment ? box : null)), { soMenu: items });
     };
-    return put(body, mayAdd ? h('div.form', W.draft?.quote ? h('sav-alert', { variant: 'primary', noicon: true }, '“' + W.draft.quote + '”') : null, ta, h('div.prow', h('span.grow'), primary(t(priv ? 'n_add' : 'c_send'), { size: 'sm', onclick: send }))) : null, roots.length ? h('div.stack.clist', roots.map(one)) : empty(priv ? 'sticky-note' : 'message-square-text', t(priv ? 'n_none' : 'c_none'), t(priv ? 'n_none_t' : 'c_none_t')), !priv && W.comments.some((c) => c.resolved) ? toggle(t('c_resolved'), showDone, (v) => { showDone = v; drawNotes(name); }) : null);
+    return put(body, mayAdd ? h('div.form', W.draft?.quote ? h('sav-alert', { variant: 'primary', noicon: true }, '“' + W.draft.quote + '”') : null, ta, h('div.prow', h('span.grow'), primary(t(priv ? 'n_add' : 'c_send'), { size: 'sm', onclick: send }))) : null, roots.length ? h('div.stack.clist', roots.map(one)) : empty(priv ? 'sticky-note' : 'message-square-text', t(priv ? 'n_none' : 'c_none'), t(priv ? 'n_none_t' : 'c_none_t')), !priv && W.comments.some((c) => c.resolved) ? toggle(t('c_resolved'), showDone, (v) => { showDone = v; drawNotes(name); }) : null, fromReader);
   }
 
   // ------------------------------------------------------------------ files, print, menu

@@ -36,6 +36,8 @@ Se nel frattempo il passaggio è stato cancellato, il commento dice **Questo tes
 
 Le note restano private, anche sui libri degli altri; si possono eliminare, non risolvere.
 
+Sotto trovi **Dal lettore**: le parole che hai evidenziato leggendo il libro, con le loro note (vedi [Leggere i libri e gli e-book](help:savbooks/read-books)).
+
 ## Chi può commentare
 
 | Permesso | Commenti | Le mie note |

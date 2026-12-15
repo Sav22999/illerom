@@ -115,6 +115,63 @@ function sent_place(array $b): array
         gmdate('Y-m-d H:i:s', time() - max(0, min(31536000, (int)($b['ago'] ?? 0))))];
 }
 
+// ---------- Highlights and notes of the reader: only for who writes them
+
+const MARK_COLORS = ['yellow', 'green', 'blue', 'pink'];
+
+/** The book a request on the marks speaks of: [column, id]. A document this person can read, or an e-book of their shelf. */
+function marks_book(array $u, bool $epub): array
+{
+    if ($epub) return ['epub_id', (int)own_epub($u, pid())['id']];
+    [$d] = require_doc($u, pid(), 'viewer');
+    return ['doc_id', (int)$d['id']];
+}
+
+function mark_list(array $u, string $col, int $id): array
+{
+    $st = db()->prepare('SELECT * FROM ' . t('marks') . " WHERE user_id = ? AND $col = ? ORDER BY id");
+    $st->execute([$u['id'], $id]);
+    return array_map(fn($m) => ['id' => $m['mid'], 'color' => $m['color'], 'from' => [$m['from_block'], (int)$m['from_offset']], 'to' => [$m['to_block'], (int)$m['to_offset']], 'quote' => $m['quote'],
+        'note' => (string)$m['note'], 'created' => iso($m['created_at']), 'updated' => iso($m['updated_at'])], $st->fetchAll());
+}
+
+/**
+ * Keeps the marks a device sends: [{id, color, from, to, quote, note, ago}] or [{id, gone, ago}]. `ago` = seconds since the
+ * change (as the bookmark), so the newest change of each mark wins; one that cannot be read is skipped, the others are kept.
+ */
+function save_marks(array $u, string $col, int $id, array $list): void
+{
+    $find = db()->prepare('SELECT id, doc_id, epub_id, updated_at FROM ' . t('marks') . ' WHERE user_id = ? AND mid = ?');
+    $count = function (string $more, array $p) use ($u): int { $st = db()->prepare('SELECT COUNT(*) FROM ' . t('marks') . ' WHERE user_id = ?' . $more); $st->execute([$u['id'], ...$p]); return (int)$st->fetchColumn(); };
+    $here = $count(" AND $col = ?", [$id]);
+    $all = $count('', []);
+    foreach (array_slice($list, 0, 200) as $m) {
+        $mid = is_array($m) && is_string($m['id'] ?? null) ? $m['id'] : '';
+        if (!preg_match('/^[a-f0-9]{16}$/', $mid)) continue;
+        $at = gmdate('Y-m-d H:i:s', time() - max(0, min(31536000, (int)($m['ago'] ?? 0))));
+        $find->execute([$u['id'], $mid]);
+        $old = $find->fetch();
+        if ($old && ((int)$old[$col] !== $id || $old['updated_at'] > $at)) continue;
+        if (!empty($m['gone'])) {
+            if ($old) { db()->prepare('DELETE FROM ' . t('marks') . ' WHERE id = ?')->execute([$old['id']]); $here--; $all--; }
+            continue;
+        }
+        $place = fn($x) => is_array($x) && valid_block_id($x[0] ?? null) ? [(string)$x[0], max(0, min(MAX_DOC_BYTES, (int)($x[1] ?? 0)))] : null;
+        [$from, $to] = [$place($m['from'] ?? null), $place($m['to'] ?? null)];
+        $quote = s($m, 'quote', 1000);
+        if (!$from || !$to || $quote === '') continue;
+        $v = [in_array($m['color'] ?? '', MARK_COLORS, true) ? $m['color'] : MARK_COLORS[0], ...$from, ...$to, $quote, s($m, 'note', 4000), $at];
+        if ($old) {
+            db()->prepare('UPDATE ' . t('marks') . ' SET color = ?, from_block = ?, from_offset = ?, to_block = ?, to_offset = ?, quote = ?, note = ?, updated_at = ? WHERE id = ?')->execute([...$v, $old['id']]);
+        } else {
+            if ($here >= MAX_BOOK_MARKS || $all >= MAX_USER_MARKS) fail('too_many_marks', 409);
+            db()->prepare('INSERT INTO ' . t('marks') . " (color, from_block, from_offset, to_block, to_offset, quote, note, updated_at, created_at, user_id, $col, mid) VALUES (?,?,?,?,?,?,?,?,?,?,?,?)")->execute([...$v, $at, $u['id'], $id, $mid]);
+            $here++;
+            $all++;
+        }
+    }
+}
+
 // ---------- The shelf «To read»: e-books kept as they are, only for who added them
 
 /** An e-book of this person (never of anybody else: there is no sharing), or 404. */

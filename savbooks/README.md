@@ -21,6 +21,7 @@ SavBooks is SavDocuments with a book on top: the same editor, accounts, sharing,
 |----------------------------------------|------------------------------------------------------------------------------------|
 | `assets/book.js`                       | **The book**: chapters (left panel), the Book panel (details, cover, pages made from the details), the e-reader preview, the check before publishing, EPUB 3, a document → a book (`toBook`), SavDocuments next door |
 | `assets/reader.js`                     | **The reader** (`#/r/<id>`, `#/e/<id>`): pages, look, contents, search, bookmark |
+| `assets/marks.js`                      | **Highlights and notes of the reader**: kept, sent, found again, drawn, listed |
 | `assets/shelf.js`, `epub.js`           | **The shelf “To read”**: EPUBs of other people, kept as they are; an EPUB → pages safe to show |
 | `api/index.php`                        | JSON API (the actions are listed at its top)                                       |
 | `lib/docs.php`                         | Who can open a document, how changes are applied, versions, free images            |
@@ -66,6 +67,14 @@ SavBooks is SavDocuments with a book on top: the same editor, accounts, sharing,
   (`#/d/<id>/pages` is the read-only writing screen, with the personal notes).
 - **Bookmark**: `places` in `store.js` (localStorage, at every page) and `doc.read` (`sb_visits.read_*`, schema 9). The
   browser sends how many seconds ago the page was turned, so the newest place wins whatever the clock of the device says.
+- **Highlights and notes** (`marks.js`, `mark.list` and `mark.save`, table `sb_marks`, schema 11): a mark is tied to a block
+  and its letters, as the bookmark, with the words it covers: when the text of a book changed, `settle` looks for them again.
+  Changes wait in localStorage until the account has them, and the newest change of each mark wins. They are drawn with the
+  CSS Custom Highlight API (Chrome 105, Safari 17.2, Firefox 140): an older browser lists them without colouring the page.
+- **Right to left** (`page-progression-direction` of an EPUB): the flow has `dir="rtl"` and every measure is taken from its right
+  side (`rects` in `reader.js`), so places, percentages and highlights do not know about it.
+- **Fixed layout**: a page with a size of its own is a part of kind `fixed`, joined to the facing one at the end of `readEpub`.
+  Its style keeps positions and layers (`freeDecl`), closed in its page by `contain: strict`.
 - **The shelf “To read”** (`shelf.js`, `epub.*` of the API, tables `sb_epubs` and `sb_epub_parts`, schema 10): the original
   file, in pieces of 1 MB, checked by size and SHA-256 at the end; only for who added it, with no way to share it. It counts
   in the space of SavOffice. Uploads left half-way are deleted after a day (`../cron/cleanup.php`).

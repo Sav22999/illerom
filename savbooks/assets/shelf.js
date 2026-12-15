@@ -11,6 +11,7 @@ import { go } from './account.js';
 import { pickFile } from './actions.js';
 import { EPUB_MAX, epubThumb, readEpub } from './epub.js';
 import { BOOK, drawCover } from './book.js';
+import { waiting } from './marks.js';
 import { DEFAULTS } from './settings.js';
 import { download, fileName, readFile } from './files.js';
 
@@ -61,7 +62,7 @@ async function send(file, step) {
   if (file.size > EPUB_MAX) throw err('file_too_big');
   const buf = await file.arrayBuffer(), book = await readEpub(buf), title = (book.title || file.name.replace(/\.epub$/i, '')).slice(0, 200);
   try {
-    if (!S.user) { const id = 'guest-' + hex(crypto.getRandomValues(new Uint8Array(8))); guests.set(id, file); return { id, title, fixed: book.fixed }; }
+    if (!S.user) { const id = 'guest-' + hex(crypto.getRandomValues(new Uint8Array(8))); guests.set(id, file); return { id, title }; }
     const cover = await epubThumb(book, async () => { const bk = { ...BOOK, author: book.author }; return drawCover(document.createElement('canvas'), { title, sub: '', author: book.author, series: '', seriesNo: '' }, bk, { ...DEFAULTS, book: bk }, null, 0.2); }).catch(() => '');
     const hash = hex(new Uint8Array(await crypto.subtle.digest('SHA-256', buf))), r = await api('epub.start', { title, author: book.author.slice(0, 200), bytes: file.size, hash, cover });
     if (!r.same) {
@@ -78,7 +79,7 @@ async function send(file, step) {
       await api('epub.done', { doc: r.id });
     }
     await store(r.id, new Blob([buf], { type: 'application/epub+zip' })).catch(() => {});
-    return { id: r.id, title, same: r.same, fixed: book.fixed };
+    return { id: r.id, title, same: r.same };
   } finally { book.close(); }
 }
 
@@ -93,7 +94,6 @@ export async function addEpubs(files) {
     }
   } finally { note?.remove(); }
   if (!done.length) return;
-  if (done.some((x) => x.fixed)) toast(t('ep_fixed'), 'warning', { duration: 9000 });
   if (files.length === 1) { if (done[0].same) toast(t('ep_same'), 'neutral'); go('#/e/' + done[0].id); } else { toast(t('ep_added', { n: done.length }), 'success'); go('#/reading'); }
 }
 export async function pickEpubs() { const l = await pickFile('.epub,application/epub+zip', true); if (l.length) await addEpubs(l); }
@@ -132,6 +132,7 @@ export function epubCard(e, { reload, more }) {
       await api('epub.delete', { doc: e.id });
       await offline.drop('epub:' + e.id);
       places.drop(e.id);
+      waiting.drop(e.id);
       toast(t('ep_removed', { name: e.title }), 'neutral');
       reload();
     }, { danger: true }]];

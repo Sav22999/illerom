@@ -34,6 +34,10 @@ async function boot() {
     if (e.code !== 'network') console.error(e);
   }
   addEventListener('online', back);
+  // highlights and notes of the reader written without a connection
+  const marks = () => { if (S.user?.verified && !S.offline && localStorage.getItem('savbooks-marks:' + S.user.id)) import('./marks.js').then((m) => m.waiting.flush()).catch(() => {}); };
+  addEventListener('online', () => setTimeout(marks, 1500));
+  marks();
   addEventListener('offline', () => { S.offline = true; document.documentElement.classList.add('is-offline'); });
   document.documentElement.classList.toggle('is-offline', !!S.offline);
   window.Identity?.setup({ name: 'SavBooks', lang: getLang, accent: '#2D5084', accept: 'acceptTerms', acceptUrl: () => 'terms.html', body: () => ({ lang: getLang() }) });

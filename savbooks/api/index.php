@@ -10,6 +10,7 @@
  *               (e-books of other people, kept as they are, only for who added them; their list comes with doc.list)
  * Sharing:      share.get, share.visibility, share.add, share.role, share.until, share.window, share.remove, invite.create, invite.remove, invite.accept
  *               (a person can get access from a time and/or until a time: share.add {starts, ends}, share.window; plan: true = still waiting)
+ * Reader:       mark.list (GET), mark.save  (highlights and notes: on a document, or with `epub` on an e-book of the shelf)
  * Comments:     comment.list, comment.add, comment.resolve, comment.delete  (private = personal notes)
  * Versions:     version.list, version.get, version.save, version.restore
  * Images:       img (GET), img.upload, img.search, img.import, img.mine, img.copy
@@ -468,6 +469,7 @@ switch ($r) {
             'folders' => array_column($q('SELECT name FROM ' . t('folders') . ' WHERE user_id = ? ORDER BY name', [$u['id']]), 'name'), 'documents' => $docs,
             'comments' => array_map(fn($c) => ['document' => $c['pid'], 'text' => $c['body'], 'private' => (bool)$c['private'], 'at' => iso($c['created_at'])], $q('SELECT d.pid, c.body, c.private, c.created_at FROM ' . t('comments') . ' c JOIN ' . t('documents') . ' d ON d.id = c.doc_id WHERE c.user_id = ? ORDER BY c.id', [$u['id']]))];
         $out['reading'] = array_map(fn($v) => ['document' => $v['pid'], 'title' => $v['title'], 'percent' => round($v['read_pct'] / 100, 1), 'at' => iso($v['read_at'])], $q('SELECT d.pid, d.title, v.read_pct, v.read_at FROM ' . t('visits') . ' v JOIN ' . t('documents') . ' d ON d.id = v.doc_id WHERE v.user_id = ? AND v.read_at IS NOT NULL ORDER BY v.read_at DESC', [$u['id']]));
+        $out['highlights'] = array_map(fn($m) => ['book' => $m['book'], 'text' => $m['quote'], 'note' => (string)$m['note'], 'color' => $m['color'], 'at' => iso($m['created_at'])], $q('SELECT COALESCE(d.title, e.title) book, m.quote, m.note, m.color, m.created_at FROM ' . t('marks') . ' m LEFT JOIN ' . t('documents') . ' d ON d.id = m.doc_id LEFT JOIN ' . t('epubs') . ' e ON e.id = m.epub_id WHERE m.user_id = ? ORDER BY m.id', [$u['id']]));
         $out['to_read'] = array_map(fn($e) => ['title' => $e['title'], 'author' => $e['author'], 'bytes' => $e['bytes'], 'added' => $e['created'], 'percent' => $e['read'] ? round($e['read']['pct'] / 100, 1) : 0], epub_list($u)); // the files: «Download» on the shelf
         header('Content-Disposition: attachment; filename="savbooks-data.json"');
         send_json($out);
@@ -804,6 +806,21 @@ switch ($r) {
         $e = own_epub($u, pid());
         db()->prepare('DELETE FROM ' . t('epubs') . ' WHERE id = ?')->execute([$e['id']]);
         send_json(['ok' => true]);
+
+    // ================================================================ highlights and notes of the reader
+
+    case 'mark.list':
+        only('GET');
+        $u = reader();
+        send_json(['ok' => true, 'marks' => mark_list($u, ...marks_book($u, !empty($_GET['epub'])))]);
+
+    case 'mark.save':
+        // The changes of a device; the answer is the whole list, so the device also learns what the others did
+        $u = writer();
+        $b = body();
+        $on = marks_book($u, !empty($b['epub']));
+        save_marks($u, $on[0], $on[1], is_array($b['marks'] ?? null) ? $b['marks'] : []);
+        send_json(['ok' => true, 'marks' => mark_list($u, ...$on)]);
 
     // ================================================================ sharing (only the owner)
 

@@ -14,7 +14,7 @@ require_once dirname(__DIR__, 2) . '/identity/suite.php'; // one account for all
 
 const APP_NAME = 'SavBooks';
 const AUTH_COOKIE = SUITE_COOKIE; // the session of the whole suite (../identity/suite.php)
-const SCHEMA_VERSION = 10; // 2: documents.preview · 3: names and history of single-use links · 4: typefaces from file (the same steps as SavDocuments) · 5: the accounts of the suite (../identity/suite.php), settings in profiles · 6: shares.write_until (writing for a time) · 7: share_plans, shares.ends_at (access on a schedule) · 8: share_plans.ended_at (who had access, «Expired») · 9: visits.read_* (where each person stopped reading) · 10: epubs, epub_parts (the shelf «To read»)
+const SCHEMA_VERSION = 11; // 2: documents.preview · 3: names and history of single-use links · 4: typefaces from file (the same steps as SavDocuments) · 5: the accounts of the suite (../identity/suite.php), settings in profiles · 6: shares.write_until (writing for a time) · 7: share_plans, shares.ends_at (access on a schedule) · 8: share_plans.ended_at (who had access, «Expired») · 9: visits.read_* (where each person stopped reading) · 10: epubs, epub_parts (the shelf «To read») · 11: marks (highlights and notes of the reader)
 const LANGS = ['en', 'it'];
 // What a person can do with a document, from the weakest: each role can do everything the ones before it can
 const ROLES = ['viewer', 'commenter', 'editor', 'owner'];
@@ -28,6 +28,8 @@ const MAX_USER_DOCS = 2000;
 const MAX_EPUB_BYTES = 60000000;        // one e-book of the shelf «To read»
 const EPUB_PART_BYTES = 1000000;        // it travels and is kept in pieces of this size
 const MAX_USER_EPUBS = 500;
+const MAX_BOOK_MARKS = 3000;            // highlights and notes of one person on one book
+const MAX_USER_MARKS = 20000;
 const KEEP_OPS = 600;                 // edits kept for the people who are online; older ones reload the document
 const KEEP_VERSIONS = 40;
 

@@ -36,6 +36,8 @@ If the passage was deleted meanwhile, the comment says **This text is no longer 
 
 Notes stay private, even on books of others; they can be deleted, not resolved.
 
+Below them you find **From the reader**: the words you highlighted while reading the book, with their notes (see [Read books and e-books](help:savbooks/read-books)).
+
 ## Who can comment
 
 | Permission | Comments | My notes |

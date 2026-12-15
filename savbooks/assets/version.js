@@ -1,7 +1,15 @@
 /** The version of SavBooks (in the footer) and what changed in each one (the page #/changelog). Newest first. */
-export const VERSION = '1.1.23';
+export const VERSION = '1.1.24';
 
 export const CHANGES = [
+  {
+    v: '1.1.24', date: '2026-12-15', items: [
+      ['Highlights and notes in the reader: select some words, choose one of four colours or write a note. “Highlights and notes” lists them in the order of the book, filters them and exports them as text', 'Evidenziazioni e note nel lettore: seleziona delle parole, scegli uno dei quattro colori o scrivi una nota. «Evidenziazioni e note» le elenca nell’ordine del libro, le filtra e le esporta come testo'],
+      ['Only you see them and they follow your account, also when written without a connection. In your own books they stay on their words when the text changes, and the editor shows them in “My notes”', 'Le vedi solo tu e seguono il tuo account, anche se scritte senza connessione. Nei tuoi libri restano sulle loro parole quando il testo cambia, e l’editor le mostra in «Le mie note»'],
+      ['E-books that read from right to left (Arabic, Hebrew, manga) turn their pages the right way', 'Gli e-book che si leggono da destra a sinistra (arabo, ebraico, manga) girano le pagine nel verso giusto'],
+      ['Comics and picture books with a fixed layout are shown as they were drawn, two facing pages together where there is room', 'Fumetti e albi illustrati a impaginazione fissa si vedono come sono stati disegnati, con le due pagine affiancate dove c’è spazio'],
+    ],
+  },
   {
     v: '1.1.23', date: '2026-12-15', items: [
       ['“To read”, a shelf for the e-books of others: add your EPUB files (without DRM, up to 60 MB) and read them in the reader as they were made, with their typefaces, pictures, contents and notes', '«Da leggere», uno scaffale per gli e-book degli altri: aggiungi i tuoi file EPUB (senza DRM, fino a 60 MB) e leggili nel lettore così come sono stati fatti, con i loro caratteri, immagini, indice e note'],

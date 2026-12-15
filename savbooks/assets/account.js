@@ -74,9 +74,12 @@ addEventListener('keydown', (e) => {
   showShortcuts();
 });
 export async function signOut() {
+  const { waiting } = await import('./marks.js');
+  await waiting.flush(); // highlights and notes not sent yet
   await api('auth.logout', {}).catch(() => {});
   await offline.clear(); // the copies kept for working offline go away with the person
   places.clear();
+  waiting.clear();
   if (window.caches) for (const k of await caches.keys()) if (k.endsWith('-img')) await caches.delete(k);
   offline.rememberUser(null);
   S.user = null; S.csrf = ''; S.offline = false;

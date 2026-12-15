@@ -16,6 +16,7 @@
  * epubs       the shelf «To read»: e-books of other people, kept as they are for one account only (never shared), with their
  *             bookmark (read_*); ready = 0 while the pieces are still arriving
  * epub_parts  the file of each one, in pieces (EPUB_PART_BYTES)
+ * marks       highlights and notes of the reader, on a document (doc_id) or on an e-book of the shelf (epub_id): only their author sees them
  * comments    comments and personal notes (private = 1: only its author sees it)
  * versions    copies of a document over time
  * images      pictures of a document, served only to who can open it
@@ -151,6 +152,26 @@ function schema_statements(string $p): array
             `data` MEDIUMBLOB NOT NULL,
             PRIMARY KEY (`epub_id`, `n`),
             " . $fk('epp_epub', 'epub_id', 'epubs') . "
+        ) $e",
+        "CREATE TABLE IF NOT EXISTS `{$p}marks` (
+            `id` INT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY,
+            `user_id` INT UNSIGNED NOT NULL,
+            `doc_id` INT UNSIGNED NULL,
+            `epub_id` INT UNSIGNED NULL,
+            `mid` CHAR(16) NOT NULL,
+            `color` VARCHAR(8) NOT NULL,
+            `from_block` VARCHAR(12) NOT NULL,
+            `from_offset` INT UNSIGNED NOT NULL,
+            `to_block` VARCHAR(12) NOT NULL,
+            `to_offset` INT UNSIGNED NOT NULL,
+            `quote` VARCHAR(1000) NOT NULL,
+            `note` TEXT NULL,
+            `created_at` DATETIME NOT NULL,
+            `updated_at` DATETIME NOT NULL,
+            UNIQUE KEY `uq_mark` (`user_id`, `mid`),
+            " . $fk('mar_user', 'user_id', 'users') . ",
+            " . $fk('mar_doc', 'doc_id', 'documents') . ",
+            " . $fk('mar_epub', 'epub_id', 'epubs') . "
         ) $e",
         "CREATE TABLE IF NOT EXISTS `{$p}comments` (
             `id` INT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY,
