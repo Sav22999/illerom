@@ -488,7 +488,7 @@ function render_email(array $doc, array $group, array $ctx): array
     $font = FONTS[$th['font']];
     $muted = mix($th['text'], $th['bg'], .45);
     $unsub = $ctx['unsubscribe'] ?? '#';
-    $logo = app_url() . 'icons/icon-64.png';
+    $logo = app_url() . 'icons/icon-64.png?v=' . @filemtime(dirname(__DIR__) . '/icons/icon-64.png'); // also shown in the browser (preview), so a web address, versioned: mail clients keep images by address
     $footer = '<tr><td style="padding:22px 24px 8px;text-align:center;font-size:12px;line-height:1.6;color:' . $muted . '">'
         . e(fill($P['footer_why'], ['group' => $group['name']])) . '<br>'
         . '<a href="' . e($unsub) . '" style="color:' . $muted . ';text-decoration:underline">' . e($P['footer_unsub']) . '</a>'

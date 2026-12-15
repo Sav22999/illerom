@@ -447,3 +447,120 @@ function suite_handoff_page(string $state, string $link = ''): void
         . '<body><main><img src="/savoffice/icons/favicon.svg" alt=""><h1>' . $texts[0] . '</h1><p>' . $texts[1] . '</p>' . $main . $again . '</main></body></html>';
     exit;
 }
+
+// ---------------------------------------------------------------- emails of the account
+
+/**
+ * The account belongs to SavOffice, not to the app it was made in: the emails that confirm the address and reset the
+ * password say SavOffice, with its name and icon, whatever app sent them. Each app only builds the link (its own page reads
+ * the token) and puts the message in its queue: [$subject, $html, $text] = suite_account_mail(…); queue_mail(…).
+ */
+const SUITE_MAIL_TEXT = [
+    'en' => [
+        'footer' => 'Automatic email sent by SavOffice. Please do not reply to this message.',
+        'hello' => 'Hi {name},', 'hello_plain' => 'Hi,',
+        'verify_subject' => 'Confirm your email for SavOffice', 'verify_title' => 'Welcome to SavOffice',
+        'verify_body' => 'Confirm that this address is yours: one account opens every app of SavOffice.', 'verify_button' => 'Confirm my email',
+        'verify_expires' => 'The link works for 48 hours. If you didn’t create an account, you can ignore this email.',
+        'reset_subject' => 'A new password for SavOffice', 'reset_title' => 'Choose a new password',
+        'reset_body' => 'Use this link to choose a new password. It is the password of every app of SavOffice.', 'reset_button' => 'Choose a password',
+        'reset_expires' => 'The link works for 2 hours and only once. If you didn’t ask for it, ignore this email: your password stays the same.',
+    ],
+    'it' => [
+        'footer' => 'Email automatica inviata da SavOffice. Non rispondere a questo messaggio.',
+        'hello' => 'Ciao {name},', 'hello_plain' => 'Ciao,',
+        'verify_subject' => 'Conferma la tua email per SavOffice', 'verify_title' => 'Ecco il tuo account SavOffice',
+        'verify_body' => 'Conferma che questo indirizzo è tuo: con un solo account usi tutte le app di SavOffice.', 'verify_button' => 'Conferma la mia email',
+        'verify_expires' => 'Il link vale 48 ore. Se non hai creato un account, puoi ignorare questa email.',
+        'reset_subject' => 'Una nuova password per SavOffice', 'reset_title' => 'Scegli una nuova password',
+        'reset_body' => 'Usa questo link per scegliere una nuova password: è la password di tutte le app di SavOffice.', 'reset_button' => 'Scegli la password',
+        'reset_expires' => 'Il link vale 2 ore e si usa una volta sola. Se non l’hai chiesto tu, ignora questa email: la password resta la stessa.',
+    ],
+];
+
+/**
+ * The icons of the emails travel inside them, as inline parts (multipart/related, cid:), never loaded from the site: Gmail
+ * and the other clients keep a picture by its address, so a redrawn icon would never reach the mailboxes, and many of them
+ * hide pictures from the web until asked. A layout writes <img src="<?= suite_mail_logo('savdocuments') ?>">; the SMTP
+ * client of each app passes the message through suite_mail_related(), which adds the parts its HTML asks for.
+ */
+const SUITE_MAIL_LOGO_PX = 72; // twice the 36 px of the layouts, for sharp screens
+
+/** The src of the icon of an app of the suite (its folder: 'savdocuments'), or of SavOffice ('savoffice'), in an email. */
+function suite_mail_logo(string $folder): string
+{
+    return 'cid:logo.' . $folder . '@savoffice';
+}
+
+/** The icon of an app, as a small PNG for an email (its icons/icon-192.png, reduced when GD is there); null if missing. */
+function suite_mail_logo_png(string $folder): ?string
+{
+    static $cache = [];
+    if (array_key_exists($folder, $cache)) return $cache[$folder];
+    $file = dirname(__DIR__) . '/' . $folder . '/icons/icon-192.png';
+    if (($folder !== 'savoffice' && !in_array($folder, SUITE_APPS, true)) || !is_file($file)) return $cache[$folder] = null;
+    $png = (string)file_get_contents($file);
+    if (function_exists('imagecreatefromstring') && ($src = @imagecreatefromstring($png))) {
+        $n = SUITE_MAIL_LOGO_PX;
+        $dst = imagecreatetruecolor($n, $n);
+        imagealphablending($dst, false);
+        imagesavealpha($dst, true);
+        imagefill($dst, 0, 0, imagecolorallocatealpha($dst, 0, 0, 0, 127));
+        imagecopyresampled($dst, $src, 0, 0, 0, 0, $n, $n, imagesx($src), imagesy($src));
+        ob_start();
+        imagepng($dst, null, 9);
+        $small = (string)ob_get_clean();
+        if ($small !== '') $png = $small;
+    }
+    return $cache[$folder] = $png;
+}
+
+/**
+ * The body of a message ready for SMTP. $altType and $altBody are its multipart/alternative (text, HTML…), closing boundary
+ * included. When the HTML shows icons of suite_mail_logo(), the result is a multipart/related that carries them after the
+ * alternative; otherwise the alternative stays as it is. Returns [the value of Content-Type, the body].
+ */
+function suite_mail_related(string $altType, string $altBody, string $html): array
+{
+    preg_match_all('/cid:logo\.([a-z]+)@savoffice/', $html, $m);
+    $parts = [];
+    foreach (array_unique($m[1]) as $folder) {
+        $png = suite_mail_logo_png($folder);
+        if ($png === null) continue;
+        $parts[] = "Content-Type: image/png; name=\"$folder.png\"\r\nContent-Transfer-Encoding: base64\r\n"
+            . "Content-ID: <logo.$folder@savoffice>\r\nContent-Disposition: inline; filename=\"$folder.png\"\r\n\r\n"
+            . rtrim(chunk_split(base64_encode($png), 76, "\r\n")) . "\r\n";
+    }
+    if (!$parts) return [$altType, $altBody];
+    $r = 'rel-' . bin2hex(random_bytes(12));
+    $body = '--' . $r . "\r\nContent-Type: " . $altType . "\r\n\r\n" . $altBody;
+    foreach ($parts as $p) $body .= '--' . $r . "\r\n" . $p;
+    return ['multipart/related; type="multipart/alternative"; boundary="' . $r . '"', $body . '--' . $r . "--\r\n"];
+}
+
+/** An email of the account ('verify' or 'reset'): [subject, html, text]. */
+function suite_account_mail(string $lang, string $purpose, string $name, string $url): array
+{
+    $T = SUITE_MAIL_TEXT[$lang] ?? SUITE_MAIL_TEXT['en'];
+    $lang = isset(SUITE_MAIL_TEXT[$lang]) ? $lang : 'en';
+    $h = fn(string $s): string => htmlspecialchars($s, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
+    $name = trim($name);
+    $paragraphs = [$name !== '' ? str_replace('{name}', $name, $T['hello']) : $T['hello_plain'], $T[$purpose . '_body'], $T[$purpose . '_expires']];
+    $title = $T[$purpose . '_title'];
+    $logo = suite_mail_logo('savoffice');
+    // the colours of the pages of SavOffice (savoffice/index.php): warm grey, near-black text, the main button in the colour of the text
+    $html = '<!DOCTYPE html><html lang="' . $h($lang) . '"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>' . $h($title) . '</title></head>'
+        . '<body style="margin:0;padding:0;background:#f6f5f3;font-family:-apple-system,BlinkMacSystemFont,\'Segoe UI\',Roboto,Helvetica,Arial,sans-serif;color:#1d1d22">'
+        . '<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#f6f5f3"><tr><td align="center" style="padding:32px 16px">'
+        . '<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:560px">'
+        . '<tr><td style="padding:0 4px 18px"><img src="' . $h($logo) . '" width="36" height="36" alt="SavOffice" style="vertical-align:middle"> '
+        . '<span style="font-size:19px;font-weight:400;vertical-align:middle;letter-spacing:-.02em">Sav<b style="font-weight:700">Office</b></span></td></tr>'
+        . '<tr><td style="background:#ffffff;border-radius:18px;padding:28px 28px 26px;border:1px solid #e4e2de;font-size:15px;line-height:1.55">'
+        . '<h1 style="margin:0 0 16px;font-size:22px;line-height:1.25;letter-spacing:-.02em">' . $h($title) . '</h1>'
+        . implode('', array_map(fn($p) => '<p style="margin:0 0 14px">' . $h($p) . '</p>', $paragraphs))
+        . '<div style="padding-top:6px"><table role="presentation" cellpadding="0" cellspacing="0"><tr><td style="border-radius:999px;background:#1d1d22">'
+        . '<a href="' . $h($url) . '" style="display:inline-block;padding:12px 26px;color:#ffffff;text-decoration:none;font-weight:700;font-size:15px">' . $h($T[$purpose . '_button']) . '</a></td></tr></table></div>'
+        . '</td></tr><tr><td style="padding:16px 4px 0;font-size:12px;color:#5e5e68">' . $h($T['footer']) . '</td></tr>'
+        . '</table></td></tr></table></body></html>';
+    return [$T[$purpose . '_subject'], $html, implode("\n\n", $paragraphs) . "\n\n" . $url];
+}

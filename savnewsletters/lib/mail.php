@@ -68,9 +68,6 @@ const VERIFY_HOURS = 48;
 const MAIL_TEXT = [
     'en' => [
         'footer' => 'Automatic email sent by SavNewsletters. Please do not reply to this message.',
-        'verify_subject' => 'Confirm your email for SavNewsletters', 'verify_title' => 'Welcome to SavNewsletters',
-        'verify_body' => 'Confirm that this address is yours to start creating newsletters.', 'verify_button' => 'Confirm my email',
-        'verify_expires' => 'The link works for 48 hours. If you didn’t create an account, you can ignore this email.',
         'hello' => 'Hi {name},',
         'invite_subject' => 'You have been added to {group} on SavNewsletters', 'invite_title' => 'A new group for you',
         'invite_body' => '{by} added you to the group “{group}” with the role {role}.', 'invite_signup' => 'Create your account with this email address to join it.',
@@ -92,9 +89,6 @@ const MAIL_TEXT = [
     ],
     'it' => [
         'footer' => 'Email automatica inviata da SavNewsletters. Non rispondere a questo messaggio.',
-        'verify_subject' => 'Conferma la tua email per SavNewsletters', 'verify_title' => 'Benvenuto su SavNewsletters',
-        'verify_body' => 'Conferma che questo indirizzo è tuo per iniziare a creare newsletter.', 'verify_button' => 'Conferma la mia email',
-        'verify_expires' => 'Il link vale 48 ore. Se non hai creato un account, puoi ignorare questa email.',
         'hello' => 'Ciao {name},',
         'invite_subject' => 'Sei stato aggiunto a {group} su SavNewsletters', 'invite_title' => 'Un nuovo gruppo per te',
         'invite_body' => '{by} ti ha aggiunto al gruppo «{group}» con il ruolo {role}.', 'invite_signup' => 'Crea il tuo account con questo indirizzo email per entrare.',
@@ -137,7 +131,7 @@ function mail_button(string $url, string $label, string $color = '#C2307A'): str
 function mail_layout(string $lang, string $title, array $blocks, string $footer = ''): string
 {
     $T = mail_t($lang);
-    $logo = app_url() . 'icons/icon-192.png';
+    $logo = suite_mail_logo(basename(dirname(__DIR__))); // inside the email, never loaded from the site (../../identity/suite.php)
     return '<!DOCTYPE html><html lang="' . e($lang) . '"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>' . e($title) . '</title></head>'
         . '<body style="margin:0;padding:0;background:#F9F4F7;font-family:-apple-system,BlinkMacSystemFont,\'Segoe UI\',Roboto,Helvetica,Arial,sans-serif;color:#22141B">'
         . '<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#F9F4F7"><tr><td align="center" style="padding:32px 16px">'
@@ -172,14 +166,14 @@ function send_verification(array $user, string $lang): void
     db()->prepare('DELETE FROM ' . t('email_tokens') . ' WHERE user_id = ?')->execute([$user['id']]);
     db()->prepare('INSERT INTO ' . t('email_tokens') . ' (token_hash, user_id, created_at, expires_at) VALUES (?,?,?,?)')
         ->execute([hash('sha256', $token), $user['id'], now_utc(), gmdate('Y-m-d H:i:s', time() + VERIFY_HOURS * 3600)]);
-    $T = mail_t($lang);
     $url = app_url() . '?verify=' . $token;
     if (!mail_settings()) {
         error_log(config_value('debug', false) ? 'SavNewsletters verification link for user #' . $user['id'] . ': ' . $url : 'SavNewsletters: email is not configured, accounts cannot be confirmed');
         return;
     }
-    send_notice((string)$user['email'], (string)$user['name'], $lang, $T['verify_subject'], $T['verify_title'],
-        [fill($T['hello'], ['name' => $user['name']]), $T['verify_body'], $T['verify_expires']], $url, $T['verify_button']);
+    // the account is SavOffice's, not this app's: its name and icon (../../identity/suite.php)
+    [$subject, $html, $text] = suite_account_mail($lang, 'verify', (string)$user['name'], $url);
+    queue_mail((string)$user['email'], (string)$user['name'], $subject, $html, $text);
 }
 
 // ---------------------------------------------------------------- group sender (SMTP of each group)
@@ -334,11 +328,13 @@ final class OnSmtp
         ];
         if (!empty($this->c['reply_to']) && filter_var($this->c['reply_to'], FILTER_VALIDATE_EMAIL)) $h[] = 'Reply-To: ' . self::addr((string)$this->c['reply_to']);
         foreach ($extra as $line) $h[] = str_replace(["\r", "\n"], '', (string)$line);
-        $h[] = 'Content-Type: multipart/alternative; boundary="' . $b . '"';
         $part = fn(string $type, string $body) => '--' . $b . "\r\nContent-Type: " . $type . "; charset=UTF-8\r\nContent-Transfer-Encoding: base64\r\n\r\n"
             . rtrim(chunk_split(base64_encode($body), 76, "\r\n")) . "\r\n";
         // Base64 lines never start with a dot: no dot-stuffing needed
-        $this->cmd(implode("\r\n", $h) . "\r\n\r\n" . $part('text/plain', $text) . $part('text/html', $html) . '--' . $b . "--\r\n.", 250, 'message refused');
+        // the icons the HTML shows travel inside the message, as inline parts (../../identity/suite.php)
+        [$type, $body] = suite_mail_related('multipart/alternative; boundary="' . $b . '"', $part('text/plain', $text) . $part('text/html', $html) . '--' . $b . "--\r\n", $html);
+        $h[] = 'Content-Type: ' . $type;
+        $this->cmd(implode("\r\n", $h) . "\r\n\r\n" . $body . ".", 250, 'message refused');
     }
 
     private static function addr(string $email, string $name = ''): string

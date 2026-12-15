@@ -66,22 +66,10 @@ const RESET_HOURS = 2;
 const MAIL_TEXT = [
     'en' => [
         'footer' => 'Automatic email sent by SavSplits. Please do not reply to this message.',
-        'verify_subject' => 'Confirm your email for SavSplits', 'verify_title' => 'Welcome to SavSplits and SavOffice',
-        'verify_body' => 'Confirm that this address is yours to start sharing expenses.', 'verify_button' => 'Confirm my email',
-        'verify_expires' => 'The link works for 48 hours. If you didn’t create an account, you can ignore this email.',
-        'reset_subject' => 'A new password for SavSplits and SavOffice', 'reset_title' => 'Choose a new password',
-        'reset_body' => 'Use this link to choose a new password.', 'reset_button' => 'Choose a password',
-        'reset_expires' => 'The link works for 2 hours and only once. If you didn’t ask for it, ignore this email: your password stays the same.',
         'hello' => 'Hi {name},', 'hello_plain' => 'Hi,',
     ],
     'it' => [
         'footer' => 'Email automatica inviata da SavSplits. Non rispondere a questo messaggio.',
-        'verify_subject' => 'Conferma la tua email per SavSplits', 'verify_title' => 'Ecco il tuo account di SavSplits e SavOffice',
-        'verify_body' => 'Conferma che questo indirizzo è tuo per iniziare a dividere le spese.', 'verify_button' => 'Conferma la mia email',
-        'verify_expires' => 'Il link vale 48 ore. Se non hai creato un account, puoi ignorare questa email.',
-        'reset_subject' => 'Una nuova password per SavSplits e SavOffice', 'reset_title' => 'Scegli una nuova password',
-        'reset_body' => 'Usa questo link per scegliere una nuova password.', 'reset_button' => 'Scegli la password',
-        'reset_expires' => 'Il link vale 2 ore e si usa una volta sola. Se non l’hai chiesto tu, ignora questa email: la password resta la stessa.',
         'hello' => 'Ciao {name},', 'hello_plain' => 'Ciao,',
     ],
 ];
@@ -107,7 +95,7 @@ function mail_button(string $url, string $label, string $color = '#377D00'): str
 function mail_layout(string $lang, string $title, array $blocks, string $footer = ''): string
 {
     $T = mail_t($lang);
-    $logo = app_url() . 'icons/icon-192.png';
+    $logo = suite_mail_logo(basename(dirname(__DIR__))); // inside the email, never loaded from the site (../../identity/suite.php)
     return '<!DOCTYPE html><html lang="' . e($lang) . '"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>' . e($title) . '</title></head>'
         . '<body style="margin:0;padding:0;background:#F3F8F2;font-family:-apple-system,BlinkMacSystemFont,\'Segoe UI\',Roboto,Helvetica,Arial,sans-serif;color:#102608">'
         . '<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#F3F8F2"><tr><td align="center" style="padding:32px 16px">'
@@ -143,14 +131,14 @@ function send_account_link(array $user, string $lang, string $purpose): void
     db()->prepare('DELETE FROM ' . t('email_tokens') . ' WHERE user_id = ? AND purpose = ?')->execute([$user['id'], $purpose]);
     db()->prepare('INSERT INTO ' . t('email_tokens') . ' (token_hash, user_id, purpose, created_at, expires_at) VALUES (?,?,?,?,?)')
         ->execute([hash('sha256', $token), $user['id'], $purpose, now_utc(), gmdate('Y-m-d H:i:s', time() + $hours * 3600)]);
-    $T = mail_t($lang);
     $url = app_url() . '#/' . $purpose . '/' . $token;
     if (!mail_settings()) {
         error_log(config_value('debug', false) ? "SavSplits $purpose link for user #" . $user['id'] . ': ' . $url : 'SavSplits: email is not configured');
         return;
     }
-    send_notice((string)$user['email'], (string)$user['name'], $lang, $T[$purpose . '_subject'], $T[$purpose . '_title'],
-        [fill($T['hello'], ['name' => $user['name']]), $T[$purpose . '_body'], $T[$purpose . '_expires']], $url, $T[$purpose . '_button']);
+    // the account is SavOffice's, not this app's: its name and icon (../../identity/suite.php)
+    [$subject, $html, $text] = suite_account_mail($lang, $purpose, (string)$user['name'], $url);
+    queue_mail((string)$user['email'], (string)$user['name'], $subject, $html, $text);
 }
 
 /**
@@ -273,11 +261,13 @@ final class SdSmtp
         ];
         if (!empty($this->c['reply_to']) && filter_var($this->c['reply_to'], FILTER_VALIDATE_EMAIL)) $h[] = 'Reply-To: ' . self::addr((string)$this->c['reply_to']);
         foreach ($extra as $line) $h[] = str_replace(["\r", "\n"], '', (string)$line);
-        $h[] = 'Content-Type: multipart/alternative; boundary="' . $b . '"';
         $part = fn(string $type, string $body) => '--' . $b . "\r\nContent-Type: " . $type . "; charset=UTF-8\r\nContent-Transfer-Encoding: base64\r\n\r\n"
             . rtrim(chunk_split(base64_encode($body), 76, "\r\n")) . "\r\n";
         // Base64 lines never start with a dot: no dot-stuffing needed
-        $this->cmd(implode("\r\n", $h) . "\r\n\r\n" . $part('text/plain', $text) . $part('text/html', $html) . '--' . $b . "--\r\n.", 250, 'message refused');
+        // the icons the HTML shows travel inside the message, as inline parts (../../identity/suite.php)
+        [$type, $body] = suite_mail_related('multipart/alternative; boundary="' . $b . '"', $part('text/plain', $text) . $part('text/html', $html) . '--' . $b . "--\r\n", $html);
+        $h[] = 'Content-Type: ' . $type;
+        $this->cmd(implode("\r\n", $h) . "\r\n\r\n" . $body . ".", 250, 'message refused');
     }
 
     private static function addr(string $email, string $name = ''): string
