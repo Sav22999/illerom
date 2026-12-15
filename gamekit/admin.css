@@ -25,7 +25,7 @@ a { color: var(--accent); }
 .muted { color: var(--muted); }
 .error { color: var(--bad); font-weight: 700; }
 .stats { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 12px; }
-.stat { background: var(--surface); border: 1px solid var(--line); border-radius: 14px; padding: 12px 14px; display: grid; gap: 2px; }
+.stat { background: var(--surface); border: 1px solid var(--line); border-radius: 14px; padding: 12px 14px; display: grid; gap: 2px; align-content: start; }
 .stat span { color: var(--muted); font-size: .82rem; font-weight: 600; }
 .stat strong { font-size: 1.5rem; font-variant-numeric: tabular-nums; }
 .stat small { color: var(--muted); }
@@ -74,3 +74,17 @@ input:focus, select:focus { outline: none; border-color: var(--accent); }
 
 .form { max-width: 420px; }
 .form input { width: 100%; }
+
+/* Guests beside the registered players: the same bar, a lighter piece */
+.bar i { border-radius: 2px; min-height: 0; }
+.bar i:first-child { border-radius: 6px 6px 2px 2px; }
+.bar { gap: 2px; }
+.bar i.guest, .key.guest { background: color-mix(in srgb, var(--accent) 35%, var(--surface)); }
+.legend { display: flex; align-items: center; gap: 6px; margin: 10px 0 0; color: var(--muted); font-size: .85rem; }
+.key { width: 12px; height: 12px; border-radius: 3px; background: var(--accent); }
+.key.guest { margin-left: 10px; }
+.note { margin: 0; font-size: .88rem; }
+.split th:not(:first-child), .split td:not(:first-child) { text-align: right; font-variant-numeric: tabular-nums; }
+.split td:not(:first-child) { font-weight: 700; }
+td .tag.via-app, td .tag.via-web { margin: 0 6px 0 0; }
+.tag.via-web { color: var(--muted); }

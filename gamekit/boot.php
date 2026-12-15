@@ -9,7 +9,7 @@ declare(strict_types=1);
 
 require_once __DIR__ . '/rules.php';
 
-const GK_VERSION = '1.0.2';
+const GK_VERSION = '1.0.3';
 
 function gamekit_config(string $dir): array
 {

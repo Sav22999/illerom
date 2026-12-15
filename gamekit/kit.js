@@ -5,6 +5,7 @@
  * An account is optional. Without one, experience and coins are kept on the device; with one they are kept by the
  * server too (so they are the same on every device), the Levels open, and badges, friends and the shop appear.
  * What was earned without an account goes into the account the first time one signs in.
+ * The games of who has no account are also counted by the server, as anonymous totals of the day (countGuests).
  *
  * A game talks to it through GameKit.start({...}): see the list at the bottom. The numbers of the rules (levels,
  * ranks, rewards) come from the server (window.GAMEKIT.rules, written by gamekit/boot.php from rules.php), so the
@@ -426,6 +427,43 @@ window.GameKit = (function () {
         return syncing;
     }
 
+    let counting = false;
+
+    /**
+     * The games finished without an account, for the totals of the administrators: mode, outcome, length and day, with no
+     * name and no identifier. So that a device is counted once, it says itself which days are new and how many days
+     * it had not played (0 = never before, 14 = 14 or more); nothing else about it leaves.
+     */
+    async function countGuests() {
+        if (counting || signedIn() || !config.accounts || navigator.onLine === false) return;
+        const all = log(), games = all.filter(g => g.toCount).slice(0, 40);
+        if (!games.length) return;
+        counting = true;
+        try {
+            const played = [...new Set(games.map(g => g.day))].sort(), days = [];
+            // Who already played before this count existed is not new: the games kept on the device tell
+            let last = store.get('counted', null) || all.filter(g => !g.toCount && g.day < played[0]).map(g => g.day).sort().pop() || null;
+            for (const day of played) {
+                if (last && day <= last) continue;
+                days.push({day, gap: last ? Math.min(14, Math.round((Date.parse(day) - Date.parse(last)) / 864e5)) : 0});
+                last = day;
+            }
+            await api('guest.count', {games: games.map(g => ({mode: g.mode, outcome: g.outcome, seconds: g.seconds, day: g.day})), days});
+            const sent = new Set(games.map(g => g.uid));
+            store.set('counted', last);
+            store.set('log', log().map(g => {
+                if (!sent.has(g.uid)) return g;
+                const {toCount, ...rest} = g;
+                return Object.assign(rest, {counted: 1}); // if an account is made later, it is not counted again
+            }));
+        } catch (e) {
+            return; // offline or busy: with the next game, or the next time the game is opened
+        } finally {
+            counting = false;
+        }
+        if (log().some(g => g.toCount)) countGuests();
+    }
+
     function setUser(u, p) {
         user = u;
         if (p) profile = p;
@@ -583,10 +621,12 @@ window.GameKit = (function () {
         const full = Object.assign({uid: uid(), level: 0, tier: 0, score: 0, seconds: 0, hints: 0, mistakes: 0, day: today()}, g);
         full.seconds = Math.round(full.seconds);
         Object.assign(full, estimate(full, before));
+        if (!signedIn()) full.toCount = 1;
         store.set('log', log().concat(full).slice(-1400));
         const after = view();
         changed();
         const done = signedIn() && navigator.onLine !== false ? sync() : Promise.resolve(false);
+        countGuests();
         return {g: full, before, after, done};
     }
 
@@ -1373,9 +1413,12 @@ window.GameKit = (function () {
             if (log().length || spends().length) await sync();
             showFreshBadges();
             pollInvites();
-        }
+        } else countGuests();
         setInterval(pollInvites, 20000);
-        window.addEventListener('online', () => sync());
+        window.addEventListener('online', () => {
+            sync();
+            countGuests();
+        });
         document.addEventListener('visibilitychange', () => {
             if (document.visibilityState === 'visible') pollInvites();
         });

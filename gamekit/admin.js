@@ -41,6 +41,9 @@
     const num = n => Number(n || 0).toLocaleString(IT ? 'it-IT' : 'en-GB');
     const when = s => (s ? new Date(String(s).replace(' ', 'T') + 'Z').toLocaleString(IT ? 'it-IT' : 'en-GB', {dateStyle: 'medium', timeStyle: 'short'}) : '—');
     const time = s => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
+    const VIA = {app: L('App', 'App'), web: L('Sito', 'Site')};
+    /** Where an account plays: the Android app, the site or both (with the last time of each one). */
+    const viaTags = p => (p.app || p.web ? ['app', 'web'].filter(v => p[v]).map(v => h('span.tag.via-' + v, {title: L('Ultima volta: ', 'Last time: ') + when(p[v])}, VIA[v])) : '—');
     let csrf = '';
 
     async function api(route, body, query) {
@@ -114,40 +117,53 @@
     async function overview() {
         const d = await api('admin.overview');
         const s = d.stats;
-        const max = Math.max(1, ...d.days.map(x => x.games));
+        const max = Math.max(1, ...d.days.map(x => x.games + x.guestGames));
+        // [with an account, without]: the total, and under it who they are
+        const both = (label, [mine, guests]) => card(label, num(mine + guests), L(`${num(mine)} registrati · ${num(guests)} ospiti`, `${num(mine)} registered · ${num(guests)} guests`));
+        const split = (head, rows) => h('table.split', h('tr', [head, L('Registrati', 'Registered'), L('Ospiti', 'Guests')].map(x => h('th', x))), rows.map(r => h('tr', r.map((x, i) => h('td', i ? num(x) : x)))));
         show(
-            h('div.stats', card(L('Giocatori', 'Players'), num(s.players), L(`${num(s.new7)} nuovi in 7 giorni`, `${num(s.new7)} new in 7 days`)),
-                card(L('Attivi oggi', 'Active today'), num(s.active1), L(`${num(s.active7)} in 7 giorni`, `${num(s.active7)} in 7 days`)),
-                card(L('Partite oggi', 'Games today'), num(s.games1), L(`${num(s.games7)} in 7 giorni`, `${num(s.games7)} in 7 days`)),
-                s.daily !== null ? card(L('Sfida di oggi', 'Today’s challenge'), num(s.daily), L('vinta da', 'won by')) : null,
+            h('div.stats', card(L('Giocatori registrati', 'Registered players'), num(s.players), L(`${num(s.new7)} nuovi in 7 giorni`, `${num(s.new7)} new in 7 days`)),
+                both(L('Attivi oggi', 'Active today'), s.active1), both(L('Attivi in 7 giorni', 'Active in 7 days'), s.active7),
+                both(L('Partite oggi', 'Games today'), s.games1), both(L('Partite in 7 giorni', 'Games in 7 days'), s.games7),
+                card(L('Ospiti nuovi', 'New guests'), num(s.guestsNew7), L('in 7 giorni', 'in 7 days')),
+                s.daily !== null ? both(L('Sfida di oggi vinta da', 'Today’s challenge won by'), s.daily) : null,
                 card(L('Monete in giro', 'Coins held'), num(s.coins)), card(L('Amicizie', 'Friendships'), num(s.friendships)),
                 card(L('Da confermare', 'Unconfirmed'), num(s.unverified), L(`${num(s.disabled)} disattivati`, `${num(s.disabled)} disabled`))),
-            h('section.box', h('h2', L('Ultimi 14 giorni', 'Last 14 days')), d.days.length ? h('div.bars', d.days.map(x => h('div.bar', {title: `${x.day}: ${x.games} · ${x.players}`},
-                h('i', {style: `height:${Math.round(x.games * 100 / max)}%`}), h('small', x.day.slice(8))))) : h('p.muted', L('Ancora nessuna partita.', 'No games yet.'))),
+            h('p.muted.note', L('Gli ospiti giocano senza account: se ne contano i dispositivi e le partite finite, in forma anonima', 'Guests play without an account: their devices and finished games are counted, anonymously'),
+                s.guestsSince ? L(`, dal ${s.guestsSince.split('-').reverse().join('/')}.`, `, since ${s.guestsSince.split('-').reverse().join('/')}.`) : L('. Ancora nessuno.', '. None yet.'), L(' I giorni sono UTC.', ' Days are UTC.')),
+            h('section.box', h('h2', L('Partite negli ultimi 14 giorni', 'Games in the last 14 days')), d.days.some(x => x.games + x.guestGames) ? [
+                h('div.bars', d.days.map(x => h('div.bar', {title: L(`${x.day}\nRegistrati: ${x.games} partite, ${x.players} giocatori\nOspiti: ${x.guestGames} partite, ${x.guests} dispositivi`, `${x.day}\nRegistered: ${x.games} games, ${x.players} players\nGuests: ${x.guestGames} games, ${x.guests} devices`)},
+                    h('i.guest', {style: `height:${Math.round(x.guestGames * 100 / max)}%`}), h('i', {style: `height:${Math.round(x.games * 100 / max)}%`}), h('small', x.day.slice(8))))),
+                h('p.legend', h('span.key'), L('Registrati', 'Registered'), h('span.key.guest'), L('Ospiti', 'Guests'))] : h('p.muted', L('Ancora nessuna partita.', 'No games yet.'))),
             h('div.two',
-                h('section.box', h('h2', L('Partite per modalità (7 giorni)', 'Games by mode (7 days)')), h('ul.list', Object.entries(d.modes).map(([m, n]) => h('li', h('span', MODES[m] || m), h('b', num(n)))))),
-                h('section.box', h('h2', L('Giocatori per difficoltà raggiunta', 'Players by difficulty reached')), h('ul.list', d.tiers.map((n, i) => h('li', h('span', TIERS[i]), h('b', num(n))))))),
+                h('section.box', h('h2', L('App o sito (7 giorni)', 'App or site (7 days)')), split('', ['app', 'web'].flatMap(v => [
+                    [L('Giocatori · ', 'Players · ') + VIA[v], d.via[v].players, d.via[v].guests], [L('Partite · ', 'Games · ') + VIA[v], d.via[v].games, d.via[v].guestGames]]))),
+                h('section.box', h('h2', L('Partite per modalità (7 giorni)', 'Games by mode (7 days)')), Object.keys(d.modes).length ? split(L('Modalità', 'Mode'), Object.entries(d.modes).sort((a, b) => b[1][0] + b[1][1] - a[1][0] - a[1][1]).map(([m, [a, b]]) => [MODES[m] || m, a, b])) : h('p.muted', L('Ancora nessuna partita.', 'No games yet.'))),
+                h('section.box', h('h2', L('Registrati per difficoltà raggiunta', 'Registered players by difficulty reached')), h('ul.list', d.tiers.map((n, i) => h('li', h('span', TIERS[i]), h('b', num(n))))))),
             d.board.length ? h('section.box', h('h2', L('Classifica della sfida di oggi', 'Today’s challenge ranking')), h('p.muted', L('Un tempo poco credibile? Apri il giocatore e annulla la partita.', 'An unbelievable time? Open the player and void the game.')),
                 h('table', h('tr', ['#', 'Username', '★', L('Tempo', 'Time'), L('Aiuti', 'Tips'), L('Errori', 'Mistakes')].map(x => h('th', x))),
                     d.board.map((x, i) => h('tr', h('td', i + 1), h('td', h('a', {href: '#', onclick: e => (e.preventDefault(), go('player', x.id))}, x.username || '#' + x.id)), h('td', x.stars), h('td', time(x.seconds)), h('td', x.hints), h('td', x.mistakes))))) : null);
     }
 
     async function players(state) {
-        state = state || {q: '', page: 0, sort: 'new'};
+        state = state || {q: '', page: 0, sort: 'new', via: ''};
         const q = h('input', {type: 'search', value: state.q, placeholder: L('Username, nome, email o numero', 'Username, name, email or number'), 'aria-label': L('Cerca', 'Search')});
         const sort = h('select', {'aria-label': L('Ordina', 'Sort')}, [['new', L('Più recenti', 'Newest')], ['login', L('Ultimo accesso', 'Last sign-in')], ['xp', 'XP'], ['level', L('Livello', 'Level')], ['games', L('Partite', 'Games')]]
             .map(([v, l]) => h('option', {value: v, selected: v === state.sort}, l)));
-        const run = () => players({q: q.value.trim(), page: 0, sort: sort.value});
+        const via = h('select', {'aria-label': L('App o sito', 'App or site')}, [['', L('App e sito', 'App and site')], ['app', L('Usano l’app', 'Use the app')], ['web', L('Usano il sito', 'Use the site')]]
+            .map(([v, l]) => h('option', {value: v, selected: v === state.via}, l)));
+        const run = () => players({q: q.value.trim(), page: 0, sort: sort.value, via: via.value});
         q.addEventListener('keydown', e => e.key === 'Enter' && run());
         sort.addEventListener('change', run);
+        via.addEventListener('change', run);
         const d = await api('admin.players', null, state);
         const pages = Math.ceil(d.total / 50);
-        show(h('div.toolbar', q, sort, h('button.btn.primary', {type: 'button', onclick: run}, L('Cerca', 'Search'))),
-            h('p.muted', L(`${num(d.total)} giocatori`, `${num(d.total)} players`)),
-            h('div.scroll', h('table.players', h('tr', ['Username', L('Nome', 'Name'), 'Email', L('Grado', 'Rank'), L('Livello', 'Level'), L('Monete', 'Coins'), L('Ultimo accesso', 'Last sign-in'), ''].map(x => h('th', x))),
+        show(h('div.toolbar', q, sort, via, h('button.btn.primary', {type: 'button', onclick: run}, L('Cerca', 'Search'))),
+            h('p.muted', L(`${num(d.total)} giocatori registrati`, `${num(d.total)} registered players`)),
+            h('div.scroll', h('table.players', h('tr', ['Username', L('Nome', 'Name'), 'Email', L('Grado', 'Rank'), L('Livello', 'Level'), L('Monete', 'Coins'), L('Gioca da', 'Plays on'), L('Ultimo accesso', 'Last sign-in'), ''].map(x => h('th', x))),
                 d.players.map(p => h('tr' + (p.status === 'disabled' ? '.off' : ''), {onclick: () => go('player', p.id)},
                     h('td', h('strong', p.username || '—'), p.admin ? h('span.tag', 'admin') : null), h('td', p.name), h('td.email', p.email, p.verified ? null : h('span.tag.warn', L('da confermare', 'unconfirmed'))),
-                    h('td', RANKS[p.rank] + ' · ' + num(p.xp)), h('td', p.level), h('td', num(p.coins)), h('td', when(p.lastLogin)), h('td', p.status === 'disabled' ? h('span.tag.bad', L('disattivato', 'disabled')) : ''))))),
+                    h('td', RANKS[p.rank] + ' · ' + num(p.xp)), h('td', p.level), h('td', num(p.coins)), h('td', viaTags(p)), h('td', when(p.lastLogin)), h('td', p.status === 'disabled' ? h('span.tag.bad', L('disattivato', 'disabled')) : ''))))),
             pages > 1 ? h('div.pager', h('button.btn.ghost', {type: 'button', disabled: state.page === 0, onclick: () => players(Object.assign({}, state, {page: state.page - 1}))}, '‹'),
                 h('span', `${state.page + 1} / ${pages}`), h('button.btn.ghost', {type: 'button', disabled: state.page >= pages - 1, onclick: () => players(Object.assign({}, state, {page: state.page + 1}))}, '›')) : null);
     }
@@ -202,7 +218,8 @@
             h('section.box.head', h('div', h('h2', p.username || '—', p.admin ? h('span.tag', 'admin') : null, p.status === 'disabled' ? h('span.tag.bad', L('disattivato', 'disabled')) : null),
                 h('p', p.name, ' · ', p.email, ' ', p.verified ? h('span.tag.ok', L('confermata', 'confirmed')) : h('span.tag.warn', L('da confermare', 'unconfirmed'))),
                 h('p.muted', L('Accesso con: ', 'Signs in with: '), [p.password ? L('password', 'password') : null, p.google ? 'Google' : null, p.sav ? 'SavAccount' : null].filter(Boolean).join(', ') || '—',
-                    ' · ', L(`iscritto ${when(p.created)}, ultimo accesso ${when(p.lastLogin)}, sessioni aperte ${d.sessions}`, `joined ${when(p.created)}, last sign-in ${when(p.lastLogin)}, open sessions ${d.sessions}`))),
+                    ' · ', L(`iscritto ${when(p.created)}, ultimo accesso ${when(p.lastLogin)}, sessioni aperte ${d.sessions}`, `joined ${when(p.created)}, last sign-in ${when(p.lastLogin)}, open sessions ${d.sessions}`)),
+                h('p.muted', L('Gioca da: ', 'Plays on: '), p.app || p.web ? [p.app ? L(`app Android (ultima volta ${when(p.app)})`, `Android app (last time ${when(p.app)})`) : null, p.web ? L(`sito web (ultima volta ${when(p.web)})`, `website (last time ${when(p.web)})`) : null].filter(Boolean).join(', ') : L('non ancora noto', 'not known yet'))),
                 h('div.actions', act(L('Monete / XP', 'Coins / XP'), adjust), act(p.status === 'disabled' ? L('Riattiva', 'Enable') : L('Disattiva', 'Disable'), status, p.status !== 'disabled'),
                     act(L('Disconnetti ovunque', 'Sign out everywhere'), async () => {
                         await api('admin.player.sessions', {id}).catch(e => toast(e.message, true));
@@ -220,9 +237,10 @@
             h('div.stats', card('XP', num(p.xp), RANKS[p.rank]), card(L('Monete', 'Coins'), num(p.coins)), card(L('Livello', 'Level'), `${p.level} / 300`, `${pr.stars3} ★★★`),
                 card(L('Sopravvivenza', 'Survival'), p.survival), card(L('Partite', 'Games'), num(p.games), L(`${num(p.wins)} vinte`, `${num(p.wins)} won`)), card(L('Serie del giorno', 'Daily streak'), pr.daily.streak, L(`record ${pr.daily.best}`, `best ${pr.daily.best}`)),
                 card(L('Amici', 'Friends'), d.friends.length, L(`seguito da ${d.followers}`, `followed by ${d.followers}`)), card('Badge', Object.keys(pr.badges).length)),
-            h('section.box', h('h2', L('Ultime partite', 'Last games')), d.games.length ? h('div.scroll', h('table', h('tr', [L('Quando', 'When'), L('Modalità', 'Mode'), L('Difficoltà', 'Difficulty'), L('Esito', 'Outcome'), L('Tempo', 'Time'), L('Aiuti', 'Tips'), L('Errori', 'Mistakes'), 'XP', L('Monete', 'Coins'), ''].map(x => h('th', x))),
+            h('section.box', h('h2', L('Ultime partite', 'Last games')), d.games.length ? h('div.scroll', h('table', h('tr', [L('Quando', 'When'), L('Modalità', 'Mode'), L('Difficoltà', 'Difficulty'), L('Esito', 'Outcome'), L('Tempo', 'Time'), L('Aiuti', 'Tips'), L('Errori', 'Mistakes'), 'XP', L('Monete', 'Coins'), L('Da', 'From'), ''].map(x => h('th', x))),
                 d.games.map(g => h('tr' + (g.xp + g.coins === 0 ? '.dim' : ''), h('td', when(g.at)), h('td', (MODES[g.mode] || g.mode) + (g.level ? ' ' + g.level : '') + (g.mode === 'survival' ? ` · ${g.score}` : '') + (g.opp ? ' · ' + g.opp : '')),
                     h('td', TIERS[g.tier] || ''), h('td', OUT[g.outcome] + (g.stars ? ' ' + '★'.repeat(g.stars) : '')), h('td', time(g.seconds)), h('td', g.hints), h('td', g.mistakes), h('td', g.xp), h('td', g.coins),
+                    h('td', g.guest ? L('prima dell’account', 'before the account') : VIA[g.via] || '—'),
                     h('td', g.xp + g.coins > 0 ? h('button.btn.ghost.sm', {type: 'button', onclick: () => voidGame(g)}, L('Annulla', 'Void')) : ''))))) : h('p.muted', L('Nessuna partita.', 'No games.'))),
             h('div.two',
                 h('section.box', h('h2', L('Amici', 'Friends')), d.friends.length ? h('p', d.friends.join(', ')) : h('p.muted', '—'),

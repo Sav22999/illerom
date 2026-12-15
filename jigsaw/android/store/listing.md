@@ -65,6 +65,7 @@ MADE TO BE LIGHT
 ### Data safety (Play Console → App content → Data safety)
 
 - Without an account: no data collected. The current puzzle, the puzzles done and the settings stay on the device.
+- Games finished without an account only add to anonymous totals of the day (mode, outcome, length, app or website): nothing that identifies a user or device is kept.
 - With the optional account (email and password, SavAccount or Google): name, username, email address and the
   progress in the game (levels, results, coins, badges, friends) are kept on the server to give them back on every
   device. Not shared with third parties, not used for advertising; the account and its data can be deleted from the

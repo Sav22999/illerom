@@ -77,6 +77,7 @@ FREE AND RESPECTFUL
 ### Data safety (Play Console → App content → Data safety)
 
 - Without an account nothing personal is collected.
+- Games finished without an account only add to anonymous totals of the day (mode, outcome, length, app or website): nothing that identifies a user or device is kept.
 - With the optional account: **Personal info → Email address, Name, User IDs** (the public username, and the identifier of
   Google or SavAccount when used to sign in); **App activity → In-app actions / Other user-generated content** (finished
   games, progress, badges, friends, coins spent). Purpose: **App functionality** and **Account management**. Not shared

@@ -7,8 +7,8 @@
  * confirmed (by the link of the email, or by signing in with Google or SavAccount, which confirm it). Without the
  * confirmation anybody could register that address and be an administrator.
  *
- *   GET  admin.overview                    numbers of the game, the daily challenge of today
- *   GET  admin.players  ?q=&page=&sort=    the accounts (search by username, name or email)
+ *   GET  admin.overview                    numbers of the game (accounts and guests), the daily challenge of today
+ *   GET  admin.players  ?q=&page=&sort=&via=   the accounts (search by username, name or email; via: app or web)
  *   GET  admin.player   ?id=               one account: progress, last games, badges, friends, what the admins did
  *   POST admin.player.update  {id, status?, coins?, xp?, note}   disable/enable, add or take coins and experience
  *   POST admin.player.sessions {id}        signs the account out everywhere
@@ -63,6 +63,7 @@ function gk_admin_row(array $x): array
         'xp' => (int)$x['xp'], 'rank' => gk_rank((int)$x['xp']), 'coins' => max(0, (int)$x['coins_in'] - (int)$x['coins_out']),
         'level' => (int)$x['max_level'], 'survival' => (int)$x['survival_best'], 'games' => (int)$x['games'], 'wins' => (int)$x['wins'],
         'streak' => (int)$x['daily_streak'], 'created' => $x['created_at'], 'lastLogin' => $x['last_login_at'],
+        'app' => $x['app_at'] ?? null, 'web' => $x['web_at'] ?? null, // the last time it used the Android app, and the site
     ];
 }
 
@@ -146,29 +147,58 @@ function gk_admin_route(string $r): void
         case 'admin.overview':
             gk_admin(false);
             $n = fn(string $sql, array $a = []) => (int)q($sql, $a)->fetchColumn();
-            $day = gmdate('Y-m-d H:i:s', time() - 86400);
-            $week = gmdate('Y-m-d H:i:s', time() - 7 * 86400);
-            $modes = q('SELECT mode, COUNT(*) AS n FROM ' . t('results') . ' WHERE played_at > ? GROUP BY mode', [$week])->fetchAll();
+            // Days are UTC days, as everywhere in the games: today, and the 7 and 14 days that end today
+            $today = gmdate('Y-m-d');
+            $week = gmdate('Y-m-d', time() - 6 * 86400);
+            $from = gmdate('Y-m-d', time() - 13 * 86400);
             $levels = q('SELECT max_level FROM ' . t('users') . " WHERE status = 'active' AND max_level > 0")->fetchAll(PDO::FETCH_COLUMN);
             $by = array_fill(0, 7, 0);
             foreach ($levels as $l) $by[gk_level_tier((int)$l)]++;
-            $days = q('SELECT DATE(played_at) AS d, COUNT(*) AS n, COUNT(DISTINCT user_id) AS p FROM ' . t('results') . ' WHERE played_at > ? GROUP BY DATE(played_at) ORDER BY d', [gmdate('Y-m-d', time() - 13 * 86400)])->fetchAll();
+
+            // With an account: from the games kept for each one. Those played before signing in are among the guests' (guest = 1)
+            $mine = fn(string $what, string $since) => $n("SELECT $what FROM " . t('results') . ' WHERE guest = 0 AND played_at >= ?', [$since]);
+            // Guests: from the totals by day. A device is counted once in a period: on the first of its days in it, the one
+            // whose distance from the day before goes back beyond the start (or that has no day before)
+            $devices = fn(string $since, string $and = '') => $n('SELECT COALESCE(SUM(devices), 0) FROM ' . t('guest_devices') . " WHERE day >= ? AND (gap = 0 OR gap > DATEDIFF(day, ?)) $and", [$since, $since]);
+            $guests = fn(string $what, string $since, string $and = '') => $n("SELECT COALESCE(SUM($what), 0) FROM " . t('guest_games') . " WHERE day >= ? $and", [$since]);
+
+            $days = [];
+            for ($i = 13; $i >= 0; $i--) $days[gmdate('Y-m-d', time() - $i * 86400)] = ['games' => 0, 'players' => 0, 'guestGames' => 0, 'guests' => 0];
+            foreach (q('SELECT DATE(played_at) AS d, COUNT(*) AS n, COUNT(DISTINCT user_id) AS p FROM ' . t('results') . ' WHERE guest = 0 AND played_at >= ? GROUP BY DATE(played_at)', [$from]) as $x) {
+                if (isset($days[$x['d']])) $days[$x['d']] = ['games' => (int)$x['n'], 'players' => (int)$x['p']] + $days[$x['d']];
+            }
+            foreach (q('SELECT day, SUM(games) AS n FROM ' . t('guest_games') . ' WHERE day >= ? GROUP BY day', [$from]) as $x) if (isset($days[$x['day']])) $days[$x['day']]['guestGames'] = (int)$x['n'];
+            foreach (q('SELECT day, SUM(devices) AS n FROM ' . t('guest_devices') . ' WHERE day >= ? GROUP BY day', [$from]) as $x) if (isset($days[$x['day']])) $days[$x['day']]['guests'] = (int)$x['n'];
+
+            $modes = [];
+            foreach (q('SELECT mode, COUNT(*) AS n FROM ' . t('results') . ' WHERE guest = 0 AND played_at >= ? GROUP BY mode', [$week]) as $x) $modes[$x['mode']] = [(int)$x['n'], 0];
+            foreach (q('SELECT mode, SUM(games) AS n FROM ' . t('guest_games') . ' WHERE day >= ? GROUP BY mode', [$week]) as $x) $modes[$x['mode']] = [$modes[$x['mode']][0] ?? 0, (int)$x['n']];
+
+            // The app or the site, in the 7 days. The games kept before this was written down have neither
+            $via = [];
+            foreach (['app', 'web'] as $v) {
+                $u = q('SELECT COUNT(*) AS n, COUNT(DISTINCT user_id) AS p FROM ' . t('results') . ' WHERE guest = 0 AND played_at >= ? AND via = ?', [$week, $v])->fetch();
+                $via[$v] = ['players' => (int)$u['p'], 'games' => (int)$u['n'], 'guests' => $devices($week, "AND via = '$v'"), 'guestGames' => $guests('games', $week, "AND via = '$v'")];
+            }
+
             send_json(['ok' => true, 'game' => (string)gk('name'), 'stats' => [
                 'players' => $n('SELECT COUNT(*) FROM ' . t('users')),
                 'disabled' => $n('SELECT COUNT(*) FROM ' . t('users') . " WHERE status = 'disabled'"),
                 'unverified' => $n('SELECT COUNT(*) FROM ' . t('users') . ' WHERE email_verified_at IS NULL'),
-                'new7' => $n('SELECT COUNT(*) FROM ' . t('users') . ' WHERE created_at > ?', [$week]),
-                'active1' => $n('SELECT COUNT(DISTINCT user_id) FROM ' . t('results') . ' WHERE played_at > ?', [$day]),
-                'active7' => $n('SELECT COUNT(DISTINCT user_id) FROM ' . t('results') . ' WHERE played_at > ?', [$week]),
-                'games1' => $n('SELECT COUNT(*) FROM ' . t('results') . ' WHERE played_at > ?', [$day]),
-                'games7' => $n('SELECT COUNT(*) FROM ' . t('results') . ' WHERE played_at > ?', [$week]),
-                'daily' => gk('daily') ? $n('SELECT COUNT(*) FROM ' . t('results') . " WHERE mode = 'daily' AND day = ? AND outcome = 'win'", [gmdate('Y-m-d')]) : null,
+                'new7' => $n('SELECT COUNT(*) FROM ' . t('users') . ' WHERE created_at >= ?', [$week]),
+                'active1' => [$mine('COUNT(DISTINCT user_id)', $today), $devices($today)],
+                'active7' => [$mine('COUNT(DISTINCT user_id)', $week), $devices($week)],
+                'games1' => [$mine('COUNT(*)', $today), $guests('games', $today)],
+                'games7' => [$mine('COUNT(*)', $week), $guests('games', $week)],
+                'guestsNew7' => $n('SELECT COALESCE(SUM(devices), 0) FROM ' . t('guest_devices') . ' WHERE day >= ? AND gap = 0', [$week]),
+                'guestsSince' => q('SELECT MIN(day) FROM ' . t('guest_games'))->fetchColumn() ?: null,
+                'daily' => gk('daily') ? [$n('SELECT COUNT(*) FROM ' . t('results') . " WHERE mode = 'daily' AND day = ? AND outcome = 'win' AND guest = 0", [$today]), $guests('wins', $today, "AND mode = 'daily'")] : null,
                 'coins' => $n('SELECT COALESCE(SUM(coins_in - coins_out), 0) FROM ' . t('users')),
                 'friendships' => $n('SELECT COUNT(*) FROM ' . t('friends')),
-            ], 'modes' => array_column($modes, 'n', 'mode'), 'tiers' => $by, 'days' => array_map(fn($x) => ['day' => $x['d'], 'games' => (int)$x['n'], 'players' => (int)$x['p']], $days),
+            ], 'modes' => (object)$modes, 'via' => $via, 'tiers' => $by, 'days' => array_map(fn($d, $x) => ['day' => $d] + $x, array_keys($days), $days),
                 'board' => gk('daily') ? array_map(fn($x) => ['id' => (int)$x['id'], 'uid' => $x['uid'], 'username' => $x['username'], 'stars' => (int)$x['stars'], 'seconds' => (int)$x['seconds'], 'hints' => (int)$x['hints'], 'mistakes' => (int)$x['mistakes']],
                     q('SELECT u.id, u.username, r.uid, r.stars, r.seconds, r.hints, r.mistakes FROM ' . t('results') . ' r JOIN ' . t('users') . " u ON u.id = r.user_id
-                        WHERE r.mode = 'daily' AND r.day = ? AND r.outcome = 'win' AND r.xp > 0 ORDER BY r.stars DESC, r.seconds LIMIT 20", [gmdate('Y-m-d')])->fetchAll()) : []]);
+                        WHERE r.mode = 'daily' AND r.day = ? AND r.outcome = 'win' AND r.xp > 0 ORDER BY r.stars DESC, r.seconds LIMIT 20", [$today])->fetchAll()) : []]);
 
         case 'admin.players':
             gk_admin(false);
@@ -187,6 +217,8 @@ function gk_admin_route(string $r): void
                     $args[] = (int)$term;
                 }
             }
+            $via = (string)($_GET['via'] ?? '');
+            if ($via === 'app' || $via === 'web') $where .= " AND {$via}_at IS NOT NULL";
             $total = (int)q('SELECT COUNT(*) FROM ' . t('users') . " WHERE $where", $args)->fetchColumn();
             $rows = q('SELECT * FROM ' . t('users') . " WHERE $where ORDER BY $order, id DESC LIMIT 50 OFFSET " . ($page * 50), $args)->fetchAll();
             send_json(['ok' => true, 'total' => $total, 'page' => $page, 'players' => array_map('gk_admin_row', $rows)]);
@@ -195,12 +227,12 @@ function gk_admin_route(string $r): void
             gk_admin(false);
             $row = gk_admin_target($_GET);
             $uid = (int)$row['id'];
-            $games = q('SELECT r.uid, r.mode, r.level, r.tier, r.outcome, r.stars, r.score, r.seconds, r.hints, r.mistakes, r.xp, r.coins, r.day, r.played_at, o.username AS opp FROM ' . t('results') . ' r
+            $games = q('SELECT r.uid, r.mode, r.level, r.tier, r.outcome, r.stars, r.score, r.seconds, r.hints, r.mistakes, r.xp, r.coins, r.day, r.played_at, r.via, r.guest, o.username AS opp FROM ' . t('results') . ' r
                 LEFT JOIN ' . t('users') . ' o ON o.id = r.opp_id WHERE r.user_id = ? ORDER BY r.played_at DESC LIMIT 100', [$uid])->fetchAll();
             send_json(['ok' => true, 'player' => gk_admin_row($row), 'profile' => gk_profile($row),
                 'games' => array_map(fn($g) => ['uid' => $g['uid'], 'mode' => $g['mode'], 'level' => (int)$g['level'], 'tier' => (int)$g['tier'], 'outcome' => $g['outcome'], 'stars' => (int)$g['stars'],
                     'score' => (int)$g['score'], 'seconds' => (int)$g['seconds'], 'hints' => (int)$g['hints'], 'mistakes' => (int)$g['mistakes'], 'xp' => (int)$g['xp'], 'coins' => (int)$g['coins'],
-                    'day' => $g['day'], 'at' => $g['played_at'], 'opp' => $g['opp']], $games),
+                    'day' => $g['day'], 'at' => $g['played_at'], 'via' => $g['via'], 'guest' => (bool)$g['guest'], 'opp' => $g['opp']], $games),
                 'spends' => q('SELECT kind, ref, coins, created_at FROM ' . t('spends') . ' WHERE user_id = ? ORDER BY created_at DESC LIMIT 50', [$uid])->fetchAll(),
                 'friends' => array_column(q('SELECT u.username FROM ' . t('friends') . ' f JOIN ' . t('users') . ' u ON u.id = f.friend_id WHERE f.user_id = ? ORDER BY u.username', [$uid])->fetchAll(), 'username'),
                 'followers' => (int)q('SELECT COUNT(*) FROM ' . t('friends') . ' WHERE friend_id = ?', [$uid])->fetchColumn(),

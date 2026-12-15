@@ -21,7 +21,7 @@
 
 declare(strict_types=1);
 
-const GK_SCHEMA = 4;
+const GK_SCHEMA = 5;
 const GK_MAX_FRIENDS = 200;
 const GK_VERIFY_HOURS = 48;
 const GK_RESET_MINUTES = 60;
@@ -132,6 +132,12 @@ function is_https(): bool
 function client_ip(): string
 {
     return substr((string)($_SERVER['REMOTE_ADDR'] ?? '0.0.0.0'), 0, 45);
+}
+
+/** Where the request comes from: 'app' (the Android app adds "<Game>App/Android" to its user agent) or 'web' (the site). */
+function client_via(): string
+{
+    return preg_match('#App/Android#', (string)($_SERVER['HTTP_USER_AGENT'] ?? '')) ? 'app' : 'web';
 }
 
 /** Folder of the game (e.g. "/sudoku/"), used as the cookie path. */
@@ -338,11 +344,36 @@ function gk_schema(PDO $pdo, ?string $prefix = null): void
             `room` VARCHAR(12) CHARACTER SET ascii NOT NULL, `user_id` INT UNSIGNED NOT NULL, `seen_at` DATETIME NOT NULL,
             PRIMARY KEY (`room`, `user_id`), KEY `ix_seen` (`seen_at`), " . sprintf($user, 'pre_user', 'user_id') . "
         ) $e",
+        // Who plays without an account: only totals by day, nothing about the single player or device (see gk_count_guests)
+        "CREATE TABLE IF NOT EXISTS `{$p}guest_games` (
+            `day` DATE NOT NULL, `via` VARCHAR(3) CHARACTER SET ascii NOT NULL, `mode` VARCHAR(10) CHARACTER SET ascii NOT NULL,
+            `games` INT UNSIGNED NOT NULL DEFAULT 0, `wins` INT UNSIGNED NOT NULL DEFAULT 0, `seconds` INT UNSIGNED NOT NULL DEFAULT 0,
+            PRIMARY KEY (`day`, `via`, `mode`)
+        ) $e",
+        "CREATE TABLE IF NOT EXISTS `{$p}guest_devices` (
+            `day` DATE NOT NULL, `via` VARCHAR(3) CHARACTER SET ascii NOT NULL,
+            `gap` TINYINT UNSIGNED NOT NULL COMMENT 'days since the device had last played (0 = first time, 14 = 14 or more)',
+            `devices` INT UNSIGNED NOT NULL DEFAULT 0,
+            PRIMARY KEY (`day`, `via`, `gap`)
+        ) $e",
     ] as $sql) $pdo->exec($sql);
     // 2: the name and password of the registration travel with its link
     $cols = $pdo->query("SHOW COLUMNS FROM `{$p}email_tokens`")->fetchAll(PDO::FETCH_COLUMN);
     if (!in_array('password_hash', $cols, true)) $pdo->exec("ALTER TABLE `{$p}email_tokens` ADD COLUMN `name` VARCHAR(80) NULL AFTER `kind`, ADD COLUMN `password_hash` VARCHAR(255) NULL AFTER `name`");
     if (!in_array('username', $cols, true)) $pdo->exec("ALTER TABLE `{$p}email_tokens` ADD COLUMN `username` VARCHAR(20) NULL AFTER `name`");
+    // 5: the app or the site, for accounts and games; games already counted as a guest's
+    foreach (['users' => ['web_at' => 'DATETIME NULL', 'app_at' => 'DATETIME NULL'],
+                 'results' => ['via' => 'VARCHAR(3) CHARACTER SET ascii NULL', 'guest' => 'TINYINT UNSIGNED NOT NULL DEFAULT 0']] as $table => $columns) {
+        $cols = $pdo->query("SHOW COLUMNS FROM `{$p}$table`")->fetchAll(PDO::FETCH_COLUMN);
+        foreach ($columns as $col => $type) {
+            if (in_array($col, $cols, true)) continue;
+            try {
+                $pdo->exec("ALTER TABLE `{$p}$table` ADD COLUMN `$col` $type");
+            } catch (PDOException $x) {
+                if ((int)($x->errorInfo[1] ?? 0) !== 1060) throw $x; // another request has just added it
+            }
+        }
+    }
     $pdo->prepare("INSERT INTO `{$p}meta` (k, v) VALUES ('schema_version', ?) ON DUPLICATE KEY UPDATE v = VALUES(v)")->execute([(string)GK_SCHEMA]);
 }
 
@@ -389,6 +420,8 @@ function current_user(): ?array
     if (strtotime($u['token_seen'] . ' UTC') < time() - 300) q('UPDATE ' . t('auth_tokens') . ' SET last_seen_at = ? WHERE token_hash = ?', [now_utc(), $u['token_hash']]);
     unset($u['token_hash'], $u['token_seen']);
     $u['id'] = (int)$u['id'];
+    $seen = client_via() . '_at'; // web_at or app_at: the last time the account used the site or the app
+    if (empty($u[$seen]) || strtotime($u[$seen] . ' UTC') < time() - 300) q('UPDATE ' . t('users') . " SET `$seen` = ? WHERE id = ?", [now_utc(), $u['id']]);
     return $cached = $u;
 }
 
@@ -621,6 +654,7 @@ function gk_clean_result(array $g): ?array
         'uid' => $uid, 'mode' => $mode, 'level' => in_array($mode, ['level', 'learn'], true) ? $level : 0, 'tier' => $int('tier', 6), 'outcome' => $outcome,
         'score' => $mode === 'survival' ? $int('score', 200) : 0, 'seconds' => $int('seconds', 86400), 'hints' => $int('hints', 999), 'mistakes' => $int('mistakes', 999),
         'day' => $day, 'opp' => preg_match('/^[A-Za-z0-9_]{3,20}$/', $opp) ? $opp : '', 'room' => preg_match('/^[A-Za-z0-9]{4,12}$/', (string)($g['room'] ?? '')) ? (string)$g['room'] : '',
+        'guest' => !empty($g['counted']) ? 1 : 0, // played before signing in and already in the totals of the guests
     ];
 }
 
@@ -725,8 +759,8 @@ function gk_apply_result(int $uid, array $c): void
             $set[] = 'wins = wins + 1';
             if ($c['hints'] === 0 && $c['mistakes'] === 0 && $c['mode'] !== 'online') $set[] = 'flawless = flawless + 1';
         }
-        q('INSERT INTO ' . t('results') . ' (user_id, uid, mode, level, tier, outcome, stars, score, seconds, hints, mistakes, xp, coins, opp_id, day, played_at) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)',
-            [$uid, $c['uid'], $c['mode'], $c['level'], $tier, $c['outcome'], $stars, $c['score'], $c['seconds'], $c['hints'], $c['mistakes'], $xp, $coins, $oppId, $c['day'], now_utc()]);
+        q('INSERT INTO ' . t('results') . ' (user_id, uid, mode, level, tier, outcome, stars, score, seconds, hints, mistakes, xp, coins, opp_id, day, played_at, via, guest) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)',
+            [$uid, $c['uid'], $c['mode'], $c['level'], $tier, $c['outcome'], $stars, $c['score'], $c['seconds'], $c['hints'], $c['mistakes'], $xp, $coins, $oppId, $c['day'], now_utc(), client_via(), $c['guest']]);
         $set[] = 'xp = xp + ' . (int)$xp;
         $set[] = 'coins_in = coins_in + ' . (int)$coins;
         q('UPDATE ' . t('users') . ' SET ' . implode(', ', $set) . ' WHERE id = ?', array_merge($args, [$uid]));
@@ -734,6 +768,55 @@ function gk_apply_result(int $uid, array $c): void
     } catch (Throwable $e) {
         if ($pdo->inTransaction()) $pdo->rollBack();
         throw $e;
+    }
+}
+
+/**
+ * The games of who plays without an account, added to the totals of their day. Nothing tells one player or device from
+ * another: the device itself says which of its days are new and how long it had not played (0 = never before), which is
+ * enough to know how many different devices played in a period. The address is only used against abuse, as a code
+ * that cannot be turned back and whose key changes every day; it goes with the other attempts, within 48 hours.
+ */
+function gk_count_guests(array $b): void
+{
+    $today = gmdate('Y-m-d');
+    $salt = (string)q('SELECT v FROM ' . t('meta') . " WHERE k = 'guest_salt'")->fetchColumn();
+    if (strpos($salt, $today . ':') !== 0) {
+        $salt = $today . ':' . bin2hex(random_bytes(16));
+        q('INSERT INTO ' . t('meta') . " (k, v) VALUES ('guest_salt', ?) ON DUPLICATE KEY UPDATE v = IF(v LIKE ?, v, VALUES(v))", [$salt, $today . ':%']);
+        $salt = (string)q('SELECT v FROM ' . t('meta') . " WHERE k = 'guest_salt'")->fetchColumn();
+    }
+    $who = substr(hash_hmac('sha256', client_ip(), $salt), 0, 40);
+    q('DELETE FROM ' . t('attempts') . ' WHERE created_at < ?', [gmdate('Y-m-d H:i:s', time() - 48 * 3600)]);
+    if ((int)q('SELECT COUNT(*) FROM ' . t('attempts') . " WHERE kind = 'guest' AND ip = ? AND created_at > ?", [$who, gmdate('Y-m-d H:i:s', time() - 3600)])->fetchColumn() >= 120) fail('rate_limited', 429);
+    q('INSERT INTO ' . t('attempts') . " (kind, ip, created_at) VALUES ('guest', ?, ?)", [$who, now_utc()]);
+
+    // A day of the last month, never one still to come
+    $day = function ($v) use ($today): ?string {
+        $v = (string)$v;
+        if (!preg_match('/^\d{4}-\d{2}-\d{2}$/', $v) || $v < gmdate('Y-m-d', time() - 31 * 86400)) return null;
+        return $v > $today ? $today : $v;
+    };
+    $via = client_via();
+    $sum = [];
+    foreach (array_slice((array)($b['games'] ?? []), 0, 40) as $g) {
+        if (!is_array($g) || !($d = $day($g['day'] ?? ''))) continue;
+        $mode = (string)($g['mode'] ?? '');
+        if (!in_array($mode, GK_MODES, true) || !in_array($g['outcome'] ?? '', ['win', 'loss', 'draw'], true)) continue;
+        $x = $sum[$d][$mode] ?? [0, 0, 0];
+        $sum[$d][$mode] = [$x[0] + 1, $x[1] + ($g['outcome'] === 'win' ? 1 : 0), $x[2] + max(0, min(86400, (int)($g['seconds'] ?? 0)))];
+    }
+    foreach ($sum as $d => $modes) {
+        foreach ($modes as $mode => [$games, $wins, $seconds]) {
+            q('INSERT INTO ' . t('guest_games') . ' (day, via, mode, games, wins, seconds) VALUES (?,?,?,?,?,?)
+                ON DUPLICATE KEY UPDATE games = games + VALUES(games), wins = wins + VALUES(wins), seconds = seconds + VALUES(seconds)', [$d, $via, $mode, $games, $wins, $seconds]);
+        }
+    }
+    $seen = [];
+    foreach (array_slice((array)($b['days'] ?? []), 0, 32) as $x) {
+        if (!is_array($x) || !($d = $day($x['day'] ?? '')) || isset($seen[$d]) || !isset($sum[$d])) continue; // a day counts only with its games
+        $seen[$d] = true;
+        q('INSERT INTO ' . t('guest_devices') . ' (day, via, gap, devices) VALUES (?,?,?,1) ON DUPLICATE KEY UPDATE devices = devices + 1', [$d, $via, max(0, min(14, (int)($x['gap'] ?? 0)))]);
     }
 }
 
@@ -1029,6 +1112,12 @@ function gamekit_run(string $dir): void
             }
             $new = gk_award_badges($uid);
             send_json(['ok' => true, 'profile' => gk_profile(user_row($uid)), 'newBadges' => $new, 'refused' => $refused]);
+
+        case 'guest.count':
+            only('POST');
+            if (!in_array($_SERVER['HTTP_SEC_FETCH_SITE'] ?? 'same-origin', ['same-origin', 'none'], true)) fail('bad_request', 403);
+            gk_count_guests(body());
+            send_json(['ok' => true]);
 
         case 'avatar.set':
             $u = writer();
