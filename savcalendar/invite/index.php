@@ -47,7 +47,7 @@ function page(string $lang, string $title, string $body, int $code = 200): void
     $sav = '../../assets/sav/';
     echo '<!doctype html><html lang="' . $lang . '"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">'
         . '<title>' . e($title) . ' · SavCalendar</title><meta name="robots" content="noindex"><meta name="theme-color" content="#c93a2f">'
-        . '<link rel="icon" href="' . $root . 'icons/favicon.svg" type="image/svg+xml"><link rel="stylesheet" href="' . $sav . 'sav.css">'
+        . '<link rel="icon" href="' . $root . 'icons/favicon.ico" sizes="32x32"><link rel="icon" href="' . $root . 'icons/favicon.svg" type="image/svg+xml"><link rel="stylesheet" href="' . $sav . 'sav.css">'
         . '<style>body{margin:0;background:var(--sav-surface-2,#fbf1ef);font-family:var(--sav-font,system-ui,sans-serif);color:var(--sav-text,#2b1614)}'
         . 'main{max-width:34rem;margin:0 auto;padding:2rem 1rem 3rem}header{display:flex;align-items:center;gap:.6rem;margin:0 0 1.2rem;font-weight:800;font-size:1.15rem}'
         . 'header img{width:32px;height:32px;border-radius:8px}h1{font-size:1.5rem;line-height:1.25;margin:0 0 .3rem;letter-spacing:-.02em}'

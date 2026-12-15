@@ -25,6 +25,7 @@ $v = static fn(string $f): string => $f . '?v=' . (@filemtime(__DIR__ . '/' . $f
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <meta name="robots" content="noindex">
     <title>SavOffice</title>
+    <link rel="icon" href="icons/favicon.ico" sizes="32x32">
     <link rel="icon" href="icons/favicon.svg" type="image/svg+xml">
     <link rel="stylesheet" href="<?= $v('../identity/identity.css') ?>">
     <style>

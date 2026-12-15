@@ -47,7 +47,7 @@ function page_open(?array $g, string $lang, string $title, bool $embed, ?array $
     $v = '?v=5';
     echo '<!doctype html><html lang="' . e($lang) . '" data-theme="' . e($theme) . '" data-style="' . e($style) . '"' . ($override ? ' data-preview="1"' : '') . ($embed ? ' data-embed="1"' : '') . '><head><meta charset="utf-8">'
         . '<meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex">'
-        . '<title>' . e($title) . '</title><link rel="icon" href="icons/favicon.svg" type="image/svg+xml">'
+        . '<title>' . e($title) . '</title><link rel="icon" href="icons/favicon.ico" sizes="32x32"><link rel="icon" href="icons/favicon.svg" type="image/svg+xml">'
         . '<link rel="stylesheet" href="assets/public.css' . $v . '">'
         . '<style>:root{--accent:' . e($accent) . ';--on-accent:' . e($ink) . ';--btn-radius:' . $radius . '}' . page_font_css($p['font'] ?? 'inter') . '</style>'
         . '</head><body><main class="pub"><div class="pub-card">';

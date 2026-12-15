@@ -20,6 +20,7 @@ $space = savspace_size(savspace_default()); // the space of a new account, as th
     <meta name="description" content="A free, open drive for your files: <?= $space ?> for each account, folders, previews, links to share and the files of SavOffice.">
     <meta name="theme-color" content="#0a6fb0">
     <meta name="referrer" content="strict-origin-when-cross-origin">
+    <link rel="icon" href="icons/favicon.ico" sizes="32x32">
     <link rel="icon" href="icons/favicon.svg" type="image/svg+xml">
     <link rel="icon" href="icons/favicon-32.png" sizes="32x32" type="image/png">
     <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">

@@ -20,6 +20,7 @@ $v = static fn(string $f): string => $f . '?v=' . (@filemtime(__DIR__ . '/' . $f
           content="A free, open word processor: real pages, tables, images, Word files and people writing together.">
     <meta name="theme-color" content="#4743d0">
     <meta name="referrer" content="strict-origin-when-cross-origin">
+    <link rel="icon" href="icons/favicon.ico" sizes="32x32">
     <link rel="icon" href="icons/favicon.svg" type="image/svg+xml">
     <link rel="icon" href="icons/favicon-32.png" sizes="32x32" type="image/png">
     <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">

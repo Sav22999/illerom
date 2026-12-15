@@ -37,6 +37,7 @@ $v = fn(string $path): string => $path . '?v=' . @filemtime($root . $path);
     <meta name="robots" content="noindex, nofollow">
     <meta name="theme-color" content="#f4f1f7" media="(prefers-color-scheme: light)">
     <meta name="theme-color" content="#170f1c" media="(prefers-color-scheme: dark)">
+    <link rel="icon" href="/savoffice/icons/favicon.ico" sizes="32x32">
     <link rel="icon" href="/savoffice/icons/favicon.svg" type="image/svg+xml">
     <script src="<?= $v('/assets/theme.js') ?>"></script>
     <link rel="stylesheet" href="<?= $v('/assets/sav/sav.css') ?>">

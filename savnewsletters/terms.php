@@ -60,7 +60,7 @@ $T = [
 ][$lang];
 
 echo '<!doctype html><html lang="' . $lang . '" data-theme="auto"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">'
-    . '<title>' . e($T['title']) . '</title><link rel="icon" href="icons/favicon.svg" type="image/svg+xml"><link rel="stylesheet" href="assets/public.css?v=1"></head><body><main class="doc">'
+    . '<title>' . e($T['title']) . '</title><link rel="icon" href="icons/favicon.ico" sizes="32x32"><link rel="icon" href="icons/favicon.svg" type="image/svg+xml"><link rel="stylesheet" href="assets/public.css?v=1"></head><body><main class="doc">'
     . '<nav class="lang-switch"><a href="?lang=en"' . ($lang === 'en' ? ' class="on"' : '') . '>English</a><a href="?lang=it"' . ($lang === 'it' ? ' class="on"' : '') . '>Italiano</a></nav>'
     . '<h1>' . e($T['title']) . '</h1><p style="color:var(--soft)">' . e($T['updated']) . '</p>'
     . '<p style="padding:.8rem 1rem;border-left:4px solid #ffd166;border-radius:6px;background:var(--card,rgba(127,127,127,.08))">' . $T['legal'] . '</p>'; // only the Italian text is legally binding

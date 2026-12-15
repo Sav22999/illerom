@@ -26,6 +26,7 @@ $v = static fn(string $f): string => $f . '?v=' . (@filemtime(__DIR__ . '/' . $f
     <meta property="og:title" content="SavReads">
     <meta property="og:description" content="Read later, in peace. Your articles and your feeds, clean and private. Part of SavOffice.">
     <meta property="og:image" content="icons/icon-512.png">
+    <link rel="icon" href="icons/favicon.ico" sizes="32x32">
     <link rel="icon" href="icons/favicon.svg" type="image/svg+xml">
     <link rel="icon" href="icons/favicon-32.png" sizes="32x32" type="image/png">
     <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">

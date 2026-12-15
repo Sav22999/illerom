@@ -26,6 +26,7 @@ $office = is_file(__DIR__ . '/../assets/savoffice/savoffice.js');
     <meta property="og:title" content="SavNewsletters">
     <meta property="og:description" content="Newsletters your team writes, approves and sends together.">
     <meta property="og:image" content="icons/icon-512.png">
+    <link rel="icon" href="icons/favicon.ico" sizes="32x32">
     <link rel="icon" href="icons/favicon.svg" type="image/svg+xml">
     <link rel="icon" href="icons/favicon-32.png" sizes="32x32" type="image/png">
     <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">

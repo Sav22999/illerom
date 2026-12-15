@@ -20,6 +20,7 @@ $v = static fn(string $f): string => $f . '?v=' . (@filemtime(__DIR__ . '/' . $f
           content="A free, open spreadsheet: formulas, charts, Excel and OpenDocument files, people working together. Part of SavOffice.">
     <meta name="theme-color" content="#007e74">
     <meta name="referrer" content="strict-origin-when-cross-origin">
+    <link rel="icon" href="icons/favicon.ico" sizes="32x32">
     <link rel="icon" href="icons/favicon.svg" type="image/svg+xml">
     <link rel="icon" href="icons/favicon-32.png" sizes="32x32" type="image/png">
     <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">

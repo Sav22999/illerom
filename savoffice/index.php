@@ -106,6 +106,7 @@ $statusBar = '<span class="sb" aria-hidden="true"><span>9:41</span><svg viewBox=
     <link rel="alternate" hreflang="it" href="<?= $pageUrl ?>?lang=it">
     <link rel="alternate" hreflang="en" href="<?= $pageUrl ?>?lang=en">
     <link rel="alternate" hreflang="x-default" href="<?= $pageUrl ?>">
+    <link rel="icon" href="<?= $app ? "/$app/icons/favicon.ico" : '/savoffice/icons/favicon.ico' ?>" sizes="32x32">
     <link rel="icon" href="<?= $app ? "/$app/icons/favicon.svg" : '/savoffice/icons/favicon.svg' ?>" type="image/svg+xml">
     <link rel="icon" href="/savoffice/icons/favicon-32.png" sizes="32x32" type="image/png">
     <link rel="apple-touch-icon" href="/savoffice/icons/apple-touch-icon.png">
