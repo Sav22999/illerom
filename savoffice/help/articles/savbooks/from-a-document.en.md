@@ -25,7 +25,8 @@ You can also do it from SavDocuments: with the document open, [[menu:⋮ > Make 
 
 1. On the home press [[open-file]] (or, with a book open, [[menu:⋮ > Open a file…]]). You can also drag the file from your device and drop it anywhere on the home.
 2. Choose the file: `.savboo`, `.savdoc`, `.epub`, `.docx`, `.doc`, `.odt`, `.rtf`, `.fb2`, `.html`, `.md` or `.txt` (60 MB at most).
-3. You read **Opening the file…**: the new book opens.
+3. If the file is an EPUB, choose **Make a book to edit** (with **Read it** it stays as it is: see [Read books and e-books](help:savbooks/read-books)).
+4. You read **Opening the file…**: the new book opens.
 
 A `.savboo` file is already a book and opens as it is. An EPUB or an FB2 also bring the details of the book (author, description, keywords, date…) and the cover, which becomes **Your picture**.
 

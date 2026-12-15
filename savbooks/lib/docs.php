@@ -90,14 +90,66 @@ function out_meta(array $d, ?string $role, array $extra = []): array
         'visibility' => $d['visibility'], 'linkRole' => $d['link_role'], 'deleted' => iso($d['deleted_at']), 'created' => iso($d['created_at']), 'updated' => iso($d['updated_at'])], $extra);
 }
 
-/** Where a person stopped reading a book (the bookmark of the reader), or null: never read. */
+/** The bookmark of a row with the columns read_* (visits, epubs), or null: never read. */
+function out_place(?array $v): ?array
+{
+    return $v && $v['read_at'] !== null ? ['block' => $v['read_block'], 'offset' => (int)$v['read_offset'], 'pct' => (int)$v['read_pct'], 'at' => iso($v['read_at'])] : null;
+}
+
+/** Where a person stopped reading a book (the bookmark of the reader), or null. */
 function read_place(int $docId, ?array $u): ?array
 {
     if (!$u) return null;
-    $st = db()->prepare('SELECT read_block, read_offset, read_pct, read_at FROM ' . t('visits') . ' WHERE user_id = ? AND doc_id = ? AND read_at IS NOT NULL');
+    $st = db()->prepare('SELECT read_block, read_offset, read_pct, read_at FROM ' . t('visits') . ' WHERE user_id = ? AND doc_id = ?');
     $st->execute([$u['id'], $docId]);
-    $v = $st->fetch();
-    return $v ? ['block' => $v['read_block'], 'offset' => (int)$v['read_offset'], 'pct' => (int)$v['read_pct'], 'at' => iso($v['read_at'])] : null;
+    return out_place($st->fetch() ?: null);
+}
+
+/**
+ * The place sent by the reader: [block, offset, pct, at]. `ago` = seconds since the page was turned (offline it can be
+ * days), so the newest place wins whatever the clock of the device says.
+ */
+function sent_place(array $b): array
+{
+    return [valid_block_id($b['block'] ?? null) ? (string)$b['block'] : '', max(0, min(MAX_DOC_BYTES, (int)($b['offset'] ?? 0))), max(0, min(10000, (int)($b['pct'] ?? 0))),
+        gmdate('Y-m-d H:i:s', time() - max(0, min(31536000, (int)($b['ago'] ?? 0))))];
+}
+
+// ---------- The shelf «To read»: e-books kept as they are, only for who added them
+
+/** An e-book of this person (never of anybody else: there is no sharing), or 404. */
+function own_epub(array $u, string $pid, bool $ready = true): array
+{
+    $st = db()->prepare('SELECT id, pid, title, author, bytes, hash, ready, cover IS NOT NULL has_cover, read_block, read_offset, read_pct, read_at, created_at FROM ' . t('epubs') . ' WHERE pid = ? AND user_id = ?');
+    $st->execute([$pid, $u['id']]);
+    $e = $st->fetch();
+    if (!$e || (bool)$e['ready'] !== $ready) fail('epub_not_found', 404);
+    return $e;
+}
+
+/** Gives the file piece by piece, so it is never whole in the memory; a piece missing: the file is not valid. */
+function epub_pieces(int $id, int $bytes, callable $each): void
+{
+    $st = db()->prepare('SELECT data FROM ' . t('epub_parts') . ' WHERE epub_id = ? AND n = ?');
+    for ($n = 0; $n * EPUB_PART_BYTES < $bytes; $n++) {
+        $st->execute([$id, $n]);
+        $x = $st->fetchColumn();
+        $st->closeCursor();
+        if ($x === false) fail('file_invalid', 422);
+        $each((string)$x);
+    }
+}
+
+function out_epub(array $e): array
+{
+    return ['id' => $e['pid'], 'title' => $e['title'], 'author' => $e['author'], 'bytes' => (int)$e['bytes'], 'cover' => (bool)$e['has_cover'], 'created' => iso($e['created_at']), 'read' => out_place($e)];
+}
+
+function epub_list(array $u): array
+{
+    $st = db()->prepare('SELECT pid, title, author, bytes, cover IS NOT NULL has_cover, read_block, read_offset, read_pct, read_at, created_at FROM ' . t('epubs') . ' WHERE user_id = ? AND ready = 1 ORDER BY COALESCE(read_at, created_at) DESC, id DESC');
+    $st->execute([$u['id']]);
+    return array_map('out_epub', $st->fetchAll());
 }
 
 function clean_title($t): string

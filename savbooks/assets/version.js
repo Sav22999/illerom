@@ -1,7 +1,14 @@
 /** The version of SavBooks (in the footer) and what changed in each one (the page #/changelog). Newest first. */
-export const VERSION = '1.1.22';
+export const VERSION = '1.1.23';
 
 export const CHANGES = [
+  {
+    v: '1.1.23', date: '2026-12-15', items: [
+      ['“To read”, a shelf for the e-books of others: add your EPUB files (without DRM, up to 60 MB) and read them in the reader as they were made, with their typefaces, pictures, contents and notes', '«Da leggere», uno scaffale per gli e-book degli altri: aggiungi i tuoi file EPUB (senza DRM, fino a 60 MB) e leggili nel lettore così come sono stati fatti, con i loro caratteri, immagini, indice e note'],
+      ['Only you see them. The bookmark follows your account, and the last 12 can be read without a connection too', 'Li vedi solo tu. Il segnalibro segue il tuo account, e gli ultimi 12 si leggono anche senza connessione'],
+      ['Opening an EPUB, SavBooks asks whether to read it as it is or to make a book to edit; without an account you can read it for this visit only', 'Aprendo un EPUB, SavBooks chiede se leggerlo così com’è o farne un libro da modificare; senza account puoi leggerlo solo per questa visita'],
+    ],
+  },
   {
     v: '1.1.22', date: '2026-12-15', items: [
       ['Home: drag a file from your device (SAVBOO, EPUB, DOCX, FB2…) and drop it anywhere on the page to open it, in the folder you are in; also without an account, for this visit only', 'Home: trascina un file dal dispositivo (SAVBOO, EPUB, DOCX, FB2…) e rilascialo in qualsiasi punto della pagina per aprirlo, nella cartella in cui ti trovi; anche senza account, solo per questa visita'],

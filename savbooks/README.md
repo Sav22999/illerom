@@ -20,7 +20,8 @@ SavBooks is SavDocuments with a book on top: the same editor, accounts, sharing,
 | Path                                   | What                                                                               |
 |----------------------------------------|------------------------------------------------------------------------------------|
 | `assets/book.js`                       | **The book**: chapters (left panel), the Book panel (details, cover, pages made from the details), the e-reader preview, the check before publishing, EPUB 3, a document → a book (`toBook`), SavDocuments next door |
-| `assets/reader.js`                     | **The reader** (`#/r/<id>`): pages, look, contents, search, bookmark |
+| `assets/reader.js`                     | **The reader** (`#/r/<id>`, `#/e/<id>`): pages, look, contents, search, bookmark |
+| `assets/shelf.js`, `epub.js`           | **The shelf “To read”**: EPUBs of other people, kept as they are; an EPUB → pages safe to show |
 | `api/index.php`                        | JSON API (the actions are listed at its top)                                       |
 | `lib/docs.php`                         | Who can open a document, how changes are applied, versions, free images            |
 | `lib/clean.php`, `assets/clean.js`     | **What a document may contain: the same list in two languages, keep them in step** |
@@ -65,6 +66,12 @@ SavBooks is SavDocuments with a book on top: the same editor, accounts, sharing,
   (`#/d/<id>/pages` is the read-only writing screen, with the personal notes).
 - **Bookmark**: `places` in `store.js` (localStorage, at every page) and `doc.read` (`sb_visits.read_*`, schema 9). The
   browser sends how many seconds ago the page was turned, so the newest place wins whatever the clock of the device says.
+- **The shelf “To read”** (`shelf.js`, `epub.*` of the API, tables `sb_epubs` and `sb_epub_parts`, schema 10): the original
+  file, in pieces of 1 MB, checked by size and SHA-256 at the end; only for who added it, with no way to share it. It counts
+  in the space of SavOffice. Uploads left half-way are deleted after a day (`../cron/cleanup.php`).
+- **An EPUB is not trusted** (`epub.js`): its pages are copied element by element from a list of what is allowed (no
+  scripts, handlers, forms, frames, addresses outside the file), its style is written again rule by rule, always under
+  `.bk-html` and in `@layer book`, so the rules of the reader win. DRM is refused. Change these lists with care.
 - **Pages to print** (PDF): a trade paperback (6 × 9 in) by default; Trade, Digest, Pocket and Royal are among the sizes.
 
 ## Install

@@ -13,6 +13,9 @@
  * invites     single-use links: the first signed-in person who opens one gets access
  * visits      when an account last opened a document, whether it starred it, and where it stopped reading (the bookmark of the
  *             reader: read_block + read_offset, the paragraph and the character; read_pct, 0…10000 of the whole book)
+ * epubs       the shelf «To read»: e-books of other people, kept as they are for one account only (never shared), with their
+ *             bookmark (read_*); ready = 0 while the pieces are still arriving
+ * epub_parts  the file of each one, in pieces (EPUB_PART_BYTES)
  * comments    comments and personal notes (private = 1: only its author sees it)
  * versions    copies of a document over time
  * images      pictures of a document, served only to who can open it
@@ -122,6 +125,32 @@ function schema_statements(string $p): array
             PRIMARY KEY (`user_id`, `doc_id`),
             " . $fk('vis_user', 'user_id', 'users') . ",
             " . $fk('vis_doc', 'doc_id', 'documents') . "
+        ) $e",
+        "CREATE TABLE IF NOT EXISTS `{$p}epubs` (
+            `id` INT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY,
+            `pid` CHAR(20) NOT NULL,
+            `user_id` INT UNSIGNED NOT NULL,
+            `title` VARCHAR(200) NOT NULL,
+            `author` VARCHAR(200) NOT NULL DEFAULT '',
+            `bytes` INT UNSIGNED NOT NULL,
+            `hash` CHAR(64) NOT NULL,
+            `cover` MEDIUMBLOB NULL,
+            `ready` TINYINT(1) NOT NULL DEFAULT 0,
+            `read_block` VARCHAR(12) NOT NULL DEFAULT '',
+            `read_offset` INT UNSIGNED NOT NULL DEFAULT 0,
+            `read_pct` SMALLINT UNSIGNED NOT NULL DEFAULT 0,
+            `read_at` DATETIME NULL,
+            `created_at` DATETIME NOT NULL,
+            UNIQUE KEY `uq_pid` (`pid`),
+            KEY `ix_user` (`user_id`, `ready`),
+            " . $fk('epu_user', 'user_id', 'users') . "
+        ) $e",
+        "CREATE TABLE IF NOT EXISTS `{$p}epub_parts` (
+            `epub_id` INT UNSIGNED NOT NULL,
+            `n` SMALLINT UNSIGNED NOT NULL,
+            `data` MEDIUMBLOB NOT NULL,
+            PRIMARY KEY (`epub_id`, `n`),
+            " . $fk('epp_epub', 'epub_id', 'epubs') . "
         ) $e",
         "CREATE TABLE IF NOT EXISTS `{$p}comments` (
             `id` INT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY,

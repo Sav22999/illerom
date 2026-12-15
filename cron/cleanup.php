@@ -97,6 +97,8 @@ function cleanApp($project, $defaultPrefix)
         $result['links'] = $db->exec("DELETE FROM `{$prefix}invites` WHERE expires_at < UTC_TIMESTAMP()");
         if ($db->query("SHOW TABLES LIKE " . $db->quote(addcslashes($prefix, '_%') . 'identity'))->fetchColumn()) $result['sign_in_requests'] = $db->exec("DELETE FROM `{$prefix}identity` WHERE expires_at < UTC_TIMESTAMP()"); // made at the first SavAccount or Google sign-in
         $db->exec("DELETE FROM `{$prefix}presence` WHERE seen_at < UTC_TIMESTAMP() - INTERVAL 1 HOUR");
+        // e-books of the shelf «To read» whose upload stopped halfway
+        if ($project === 'savbooks' && $db->query("SHOW TABLES LIKE " . $db->quote(addcslashes($prefix, '_%') . 'epubs'))->fetchColumn()) $result['half_epubs'] = $db->exec("DELETE FROM `{$prefix}epubs` WHERE ready = 0 AND created_at < UTC_TIMESTAMP() - INTERVAL 1 DAY");
     }
     if ($project === 'savpresentations') {
         // as its privacy notice promises: trash 30 days, accounts never confirmed 7, live changes 2, reports and log 2 years

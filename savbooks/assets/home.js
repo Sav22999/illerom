@@ -10,6 +10,7 @@ import { importFile } from './actions.js';
 import { reportDialog, shareDialog } from './share.js';
 import { can } from './actions.js';
 import { did, historyDialog, HISTORY_ICON, undoText } from '../../assets/savoffice/undo.js';
+import { addBtn, epubCard, onDevice, shelfNote } from './shelf.js';
 import { shareLabel } from '../../assets/savoffice/levels.js';
 import { download, fileName, imageIds, toHtml, toMarkdown, toSavboo, toText } from './files.js';
 import { coverThumb, fetchSavDocument, savDocumentsDialog, toBookEpub } from './book.js';
@@ -59,7 +60,7 @@ export function newDialog(folders, folder, start = 'blank', mine = []) {
 }
 
 /** The sections of the home, in their own order (v: the address, #/<v>); Recent is not pinned at first (SavOffice.home). */
-export const sections = () => [['mine', '', 'my_docs', 'layout-grid'], ['recent', 'recent', 'recent', 'clock'], ['starred', 'starred', 'starred', 'star'], ['shared', 'shared', 'shared', 'users'], ['templates', 'templates', 'templates', 'layout-template'], ['trash', 'trash', 'trash', 'trash']]
+export const sections = () => [['mine', '', 'my_docs', 'layout-grid'], ['recent', 'recent', 'recent', 'clock'], ['starred', 'starred', 'starred', 'star'], ['shared', 'shared', 'shared', 'users'], ['reading', 'reading', 'ep_shelf', 'book-open'], ['templates', 'templates', 'templates', 'layout-template'], ['trash', 'trash', 'trash', 'trash']]
   .map(([id, v, k, icon]) => ({ id, v, icon, label: t(k), keep: id === 'mine' || null, off: id === 'recent' || null }));
 
 // undo (../../assets/savoffice/undo.js): what is done on the list goes in «Recent actions»; once taken back, the list on
@@ -68,7 +69,7 @@ let current = null;
 const undoable = (label, undo, o = {}) => did(label, undo && (async () => { await undo(); await current?.(); }), o);
 
 export async function home(root, view = '', arg = '') {
-  const docs = [], folders = [], previews = new Map(), space = { used: 0, quota: 0 };
+  const docs = [], folders = [], epubs = [], previews = new Map(), space = { used: 0, quota: 0 };
   const main = h('main.hmain'), side = h('nav.hside', { 'aria-label': t('home') });
   let mode = prefs().view || 'grid', sort = prefs().sort || 'updated', term = '', locals = [];
   const q = h('sav-input', { type: 'search', placeholder: t('search_docs'), 'aria-label': t('search'), clearable: true, pill: true }, icon('search', { slot: 'prefix' }));
@@ -92,8 +93,9 @@ export async function home(root, view = '', arg = '') {
     }
     docs.splice(0, docs.length, ...d.docs);
     folders.splice(0, folders.length, ...d.folders);
+    epubs.splice(0, epubs.length, ...(d.epubs || []));
     Object.assign(space, { used: d.used || 0, quota: d.quota || 0, unlimited: !!d.unlimited }); // the space of SavOffice (SavDrive); unlimited = no limit
-    if (S.offline) { const have = new Set(await offline.docs()); for (const x of docs) x.away = !have.has(x.id); }
+    if (S.offline) { const have = new Set(await offline.docs()); for (const x of docs) x.away = !have.has(x.id); const on = await onDevice(); for (const x of epubs) x.away = !on.has(x.id); }
   }
   const reload = async () => { await load(); draw(); };
   current = reload;
@@ -109,7 +111,7 @@ export async function home(root, view = '', arg = '') {
   addEventListener('online', onLine);
 
   const byOpened = (a, b) => ((a.opened || a.updated) < (b.opened || b.updated) ? 1 : -1);
-  const V = { '': ['my_docs', 'layout-grid', () => docs.filter((d) => d.mine && !d.deleted)], recent: ['recent', 'clock', () => docs.filter((d) => !d.deleted).sort(byOpened).slice(0, 50)], starred: ['starred', 'star', () => docs.filter((d) => d.starred && !d.deleted)], shared: ['shared', 'users', () => docs.filter((d) => !d.mine)], templates: ['templates', 'layout-template', () => []], trash: ['trash', 'trash', () => docs.filter((d) => d.mine && d.deleted)] };
+  const V = { '': ['my_docs', 'layout-grid', () => docs.filter((d) => d.mine && !d.deleted)], recent: ['recent', 'clock', () => docs.filter((d) => !d.deleted).sort(byOpened).slice(0, 50)], starred: ['starred', 'star', () => docs.filter((d) => d.starred && !d.deleted)], shared: ['shared', 'users', () => docs.filter((d) => !d.mine)], reading: ['ep_shelf', 'book-open', () => []], templates: ['templates', 'layout-template', () => []], trash: ['trash', 'trash', () => docs.filter((d) => d.mine && d.deleted)] };
   const folder = view === 'f' ? folders.find((f) => f.id === +arg) : null;
   if (view !== 'f' && !V[view]) view = '';
   // the sections of the home: which are pinned and in which order is chosen in Settings (SavOffice.home,
@@ -149,7 +151,7 @@ export async function home(root, view = '', arg = '') {
 
   function drawSide() {
     const it = (v, n) => { const x = item(v, V[v][1], t(V[v][0])); x.toggleAttribute('current', view === v && !folder); if (n) x.append(h('sav-badge', { slot: 'suffix', appearance: 'soft', variant: 'neutral', pill: true }, String(n))); return x; };
-    const count = { starred: docs.filter((d) => d.starred && !d.deleted).length, shared: docs.filter((d) => !d.mine).length, trash: docs.filter((d) => d.mine && d.deleted).length };
+    const count = { starred: docs.filter((d) => d.starred && !d.deleted).length, shared: docs.filter((d) => !d.mine).length, reading: epubs.length, trash: docs.filter((d) => d.mine && d.deleted).length };
     const make = (d) => it(d.v, count[d.v]);
     const menu = h('sav-menu', { label: t('home'), selectable: true }, HOME ? HOME.menu('savbooks', defs, make, folder ? null : view || 'mine') : defs.map(make));
     menu.addEventListener('sav-select', (e) => { if (e.detail.value != null) go('#/' + e.detail.value); });
@@ -186,7 +188,8 @@ export async function home(root, view = '', arg = '') {
     // the search of actions (⌘J / Ctrl+J): a new book (from a template, SavDocuments or a file), the views and folders, the books to open
     commands([t('new_l'), [['plus', t('new_doc'), () => newDialog(folders, folder?.id, 'blank', mineTpl())], ['file-input', t('from_sd'), () => fromSavDocuments(folder?.id), null, t('from_sd_t')], ['file-up', t('open_file'), () => importFile(folder?.id), null, t('open_book_t')], ...Object.keys(TEMPLATES).map((id) => ['book', tplName(id), () => newDialog(folders, folder?.id, id, mineTpl()), null, catName(TEMPLATES[id].cat)])]],
       [t('home'), [...Object.keys(V).map((v) => [V[v][1], t(V[v][0]), '#/' + v]), ...folders.map((f) => ['folder', f.name, '#/f/' + f.id, null, t('folders')])]],
-      [t('recent'), docs.filter((d) => !d.deleted).sort(SORT.opened).slice(0, 80).map((d) => ['book-open', d.title, () => go('#/d/' + d.id), null, d.mine ? '' : d.owner || ''])]);
+      [t('recent'), docs.filter((d) => !d.deleted).sort(SORT.opened).slice(0, 80).map((d) => ['book-open', d.title, () => go('#/d/' + d.id), null, d.mine ? '' : d.owner || ''])],
+      epubs.length ? [t('ep_shelf'), epubs.slice(0, 80).map((e) => ['book-open', e.title, () => go('#/e/' + e.id), null, e.author])] : null);
     let list = term ? docs.filter((d) => !d.deleted && (d.title + ' ' + (d.owner || '')).toLowerCase().includes(term)) : folder ? docs.filter((d) => d.mine && !d.deleted && d.folder === folder.id) : V[view][2]();
     if (view !== 'recent' || term || folder) list = [...list].sort(SORT[sort] || SORT.updated);
     const title = term ? t('search') : folder ? folder.name : t(V[view][0]);
@@ -194,20 +197,25 @@ export async function home(root, view = '', arg = '') {
     const viewBtn = iconBtn(mode === 'grid' ? 'list' : 'layout-grid', t(mode === 'grid' ? 'view_list' : 'view_grid'), () => { mode = mode === 'grid' ? 'list' : 'grid'; setPrefs({ view: mode }).catch(() => {}); draw(); });
     const head = h('div.hhead', h('h1', title), folder ? folderMenu(folder) : null, h('div.spacer'),
       iconBtn(HISTORY_ICON, undoText('history'), () => historyDialog()),
-      view === 'templates' && !term ? null : [view === 'recent' && !folder ? null : sortMenu, viewBtn],
+      view === 'templates' && !term ? null : [(view === 'recent' || view === 'reading') && !folder ? null : sortMenu, viewBtn],
       view === 'trash' && !term ? (list.length ? btn(t('empty_trash'), { icon: 'trash-2', size: 'sm', variant: 'danger', appearance: 'outline', onclick: async () => { if (!(await confirm(t('empty_trash'), t('empty_trash_t', { n: list.length }), t('delete_forever')))) return; try { const r = await api('doc.empty_trash', {}); undoable(t('u_emptied', { n: r.deleted ?? list.length }), null, { variant: 'neutral', icon: 'trash-2' }); } catch (e) { fail(e); } reload(); } }) : null)
+        : view === 'reading' && !term ? (epubs.length ? addBtn() : null)
         : [btn(t('from_sd'), { size: 'sm', icon: 'file-input', appearance: 'outline', variant: 'neutral', onclick: () => fromSavDocuments(folder?.id), title: t('from_sd_t') }), btn(t('open_file'), { size: 'sm', icon: 'file-up', appearance: 'outline', variant: 'neutral', onclick: () => importFile(folder?.id), title: t('open_book_t') })]);
     const body = [];
     if (S.offline) body.push(h('sav-alert.offbar', { variant: 'warning', heading: t('offline_on') }, t('offline_on_t')));
     if (locals.length && !term && view === '') body.push(h('section', h('h2', t(S.offline ? 'waiting_net' : 'on_device')), S.offline ? null : h('p.muted.small.tnote', t('on_device_t')), h('div.grid', locals.map((l) => card({ id: l.id, title: l.title, local: true, mine: true, updated: new Date(l.updated).toISOString(), words: null, pv: { settings: l.content.settings, blocks: l.content.blocks.map((b) => b.h) } })))));
+    const found = term ? epubs.filter((e) => (e.title + ' ' + e.author).toLowerCase().includes(term)) : epubs, shelf = (l) => h(mode === 'grid' ? 'div.grid' : 'div.rows', l.map((e) => epubCard(e, { reload, more: (items, label) => stop(drop(h('sav-button', { icon: 'ellipsis-vertical', label: t('more'), appearance: 'ghost', variant: 'neutral', size: 'sm', square: true }), items, { placement: 'bottom-end', label })) })));
     if (view === 'templates' && !term) body.push(...templates());
+    else if (view === 'reading' && !term) body.push(...(epubs.length ? [shelfNote(epubs.length, epubs.reduce((a, e) => a + e.bytes, 0)), shelf(epubs)] : [empty('book-open', t('ep_none'), t('ep_shelf_t'), addBtn({ big: true }))]));
     else {
       if (view === '' && !term && !folder) body.push(h('sav-card.quick', { appearance: 'elevated' }, h('div.qhead', h('h2', t('start_doc')), h('div.prow', btn(t('from_sd'), { size: 'sm', appearance: 'ghost', icon: 'file-input', onclick: () => fromSavDocuments() }), btn(t('all_templates'), { size: 'sm', appearance: 'ghost', 'icon-end': 'arrow-right', onclick: () => go('#/templates') }))), h('div.qrow', QUICK.slice(0, mobile() ? 6 : 8).map((k) => tplCard(k, (e) => { const c = e.currentTarget; if (c.dataset.busy) return; c.dataset.busy = 1; create(k).catch((x) => { delete c.dataset.busy; fail(x); }); })))));
       if (view === '' && !term && !folder && list.length) body.push(h('h2', t('recent')));
       if (view === 'trash' && !term) body.push(h('p.muted.small.tnote', t('trash_note')));
       if (list.length) body.push(h(mode === 'grid' ? 'div.grid' : 'div.rows', list.map(card)));
+      else if (term && found.length) { /* only on the shelf, below */ }
       else if (view === 'recent' && !term && !folder) body.push(empty('clock', t('empty_opened'), t('empty_opened_t')));
       else body.push(empty(view === 'trash' && !term ? 'trash' : view === 'shared' ? 'users' : 'file-text', t(term ? 'empty_search' : view === 'trash' ? 'trash_is_empty' : view === 'shared' ? 'empty_shared' : 'empty_docs'), term || view === 'trash' || view === 'shared' ? '' : t('empty_docs_text'), view === 'trash' || view === 'shared' || term ? null : primary(t('new_l'), { icon: 'plus', onclick: () => newDialog(folders, folder?.id, 'blank', mineTpl()) })));
+      if (term && found.length) body.push(h('h2', t('ep_shelf')), shelf(found));
     }
     put(main, head, body);
   }

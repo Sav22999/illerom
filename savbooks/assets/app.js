@@ -1,6 +1,7 @@
 /** SavBooks — the app: start and addresses. No other module imports this one.
  *  #/d/<id> opens a book to write it, #/r/<id> to read it (reader.js); who can only read it goes from the first to the second,
  *  unless the address ends with /pages (the pages to print and the personal notes).
+ *  #/e/<id> reads an EPUB of somebody else (the shelf «To read», shelf.js).
  *  #/from/<id> makes a new book from that document of SavDocuments (the button "Make an e-book" there leads here). */
 import { btn, empty, errText, fail, h, primary, put, toast } from './ui.js';
 import { registerIcons } from './icons.js';
@@ -40,7 +41,7 @@ async function boot() {
   const next = sessionStorage.getItem('savbooks-next');
   if (S.user?.verified && next) { sessionStorage.removeItem('savbooks-next'); if (/^(#\/?(signin|signup|welcome)?)?$/.test(location.hash)) history.replaceState(null, '', next); }
   // a file dropped anywhere on the home opens (SavOffice.dropOpen)
-  window.SavOffice?.dropOpen?.({ accept: ACCEPT, fail, when: () => (!S.user || S.user.verified) && !/^#\/(d|r|from|settings|admin|changelog|verify|reset|invite|signin|signup)\b/.test(location.hash),
+  window.SavOffice?.dropOpen?.({ accept: ACCEPT, fail, when: () => (!S.user || S.user.verified) && !/^#\/(d|r|e|from|settings|admin|changelog|verify|reset|invite|signin|signup)\b/.test(location.hash),
     open: ([f]) => openFile(f, (S.user && +(location.hash.match(/^#\/f\/(\d+)/)?.[1] || 0)) || undefined) }); // into the folder on show
   addEventListener('hashchange', route);
   // the books of a guest visit live only while the page is open (SavOffice.guest)
@@ -77,8 +78,17 @@ async function route() {
       if (n !== turn) return;
       const reads = a === 'r' || (got.data.doc.role === 'viewer' && !got.data.doc.deleted && !review && !location.hash.endsWith('/pages'));
       if (reads && a === 'd') history.replaceState(null, '', '#/r/' + b);
-      const w = reads ? await (await import('./reader.js')).openReader(root, b, got)
+      const w = reads ? await import('./reader.js').then(async (m) => m.openReader(root, b, await m.ownBook(b, got)))
         : await (await import('./write.js')).openWriter(root, b, { got, review, onReload: (x) => { writer = x; } });
+      if (n !== turn) w.close(); else writer = w;
+      return;
+    }
+    if (a === 'e' && b) {
+      if (!S.user && !b.startsWith('guest-')) { sessionStorage.setItem('savbooks-next', location.hash); return await landing('signin'); }
+      put(root, h('div.wait', h('sav-spinner', { style: 'font-size:2.2rem' })));
+      const [m, got] = await Promise.all([import('./reader.js'), import('./shelf.js').then((x) => x.openEpub(b))]);
+      if (n !== turn) return void got.book.close();
+      const w = await m.openReader(root, b, await m.shelfBook(b, got));
       if (n !== turn) w.close(); else writer = w;
       return;
     }

@@ -25,7 +25,8 @@ Puoi farlo anche da SavDocuments: con il documento aperto, [[menu:⋮ > Crea un 
 
 1. Nella home premi [[open-file]] (o, con un libro aperto, [[menu:⋮ > Apri un file…]]). Puoi anche trascinare il file dal dispositivo e rilasciarlo in qualsiasi punto della home.
 2. Scegli il file: `.savboo`, `.savdoc`, `.epub`, `.docx`, `.doc`, `.odt`, `.rtf`, `.fb2`, `.html`, `.md` o `.txt` (al massimo 60 MB).
-3. Leggi **Apertura del file…**: il libro nuovo si apre.
+3. Se il file è un EPUB, scegli **Fanne un libro da modificare** (con **Leggilo** resta com’è: vedi [Leggere i libri e gli e-book](help:savbooks/read-books)).
+4. Leggi **Apertura del file…**: il libro nuovo si apre.
 
 Un file `.savboo` è già un libro e si apre com’è. Un EPUB o un FB2 portano con sé anche i dati del libro (autore, descrizione, parole chiave, data…) e la copertina, che diventa **Tua immagine**.
 

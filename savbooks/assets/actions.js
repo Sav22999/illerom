@@ -14,7 +14,13 @@ export const pickFile = (accept, multiple) => new Promise((res) => {
     i.click();
 });
 
+/** Opens a file. An EPUB can also be read as it is (the shelf «To read», shelf.js): it is asked, unless the shelf is open. */
 export async function openFile(file, folder) {
+    if (/\.epub$/i.test(file.name)) {
+        const shelf = await import('./shelf.js'), what = location.hash === '#/reading' ? 'read' : await shelf.askEpub(file.name);
+        if (what === 'read') await shelf.addEpubs([file]).catch(fail);
+        if (what !== 'write') return;
+    }
     const note = toast(t('importing'), 'neutral', {duration: 0});
     try {
         location.hash = '#/d/' + (await keep(await readFile(file), {folder, guest: !S.user})); // without an account: a book of this visit only

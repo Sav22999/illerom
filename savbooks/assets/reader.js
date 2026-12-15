@@ -1,6 +1,8 @@
 /**
- * The reader: a book on the whole window, page by page (#/r/<id>). Who can only read a book comes here by itself; who writes
- * it comes from «Read». The pages are the parts of the book (bookParts in book.js), the same of the preview and of the EPUB.
+ * The reader: a book on the whole window, page by page. It reads two kinds of books, each made ready by its own function:
+ *   ownBook    #/r/<id>: a book of SavBooks. Who can only read it comes here by itself; who writes it comes from «Read». The
+ *              pages are the parts of the book (bookParts in book.js), the same of the preview and of the EPUB.
+ *   shelfBook  #/e/<id>: an EPUB of somebody else, from the shelf «To read» (shelf.js), as it is (readEpub in epub.js).
  *
  *   pages      one part at a time (cover, title page, a chapter…) flows in columns as wide as the page, one or two side by
  *              side; turning a page moves the flow. Everything is measured in columns, so it does not depend on the device.
@@ -29,25 +31,66 @@ const read = (k, d) => { try { return JSON.parse(localStorage.getItem(k)) ?? d; 
 const store = (k, v) => { try { localStorage.setItem(k, v); } catch { /* private mode */ } };
 const dark = () => { const c = document.documentElement.classList; return c.contains('sav-theme-dark') || (!c.contains('sav-theme-light') && matchMedia('(prefers-color-scheme: dark)').matches); };
 
-/** got: what openBook (store.js) answered. Returns {close}, as the writing screen. */
-export async function openReader(root, pid, got) {
-  const { data, store: files, isLocal } = got, s = data.content.settings, title = data.doc.title;
+/**
+ * The rules for a book that comes from outside, over its own style (which is in a layer, so these always win): sizes that fit the
+ * page, the typeface and the line spacing chosen, its colours only on the white page.
+ */
+const outside = (theme, look, H, pad, fs) => `.flow{--k:${fs / 16}}.bk-body{margin:0;padding:0}.flow pre{white-space:pre-wrap;overflow-wrap:anywhere}.flow table{max-width:100%}.flow a{color:${theme === 'night' ? '#9cc3f0' : '#2d5084'}}
+.flow img{height:auto}.cover .bk-body,.cover .bk-body *{margin:0!important;padding:0!important;text-align:center!important;text-indent:0!important}.cover img,.cover svg{max-height:${H - 2 * pad}px!important;width:auto;display:block;margin:0 auto!important}
+${look.face ? '.flow .bk-html,.flow .bk-html :not(pre,code,kbd,samp,tt,math,math *){font-family:inherit!important}' : ''}
+${look.line ? '.flow .bk-html :is(p,li,div,dd,dt,blockquote){line-height:inherit!important}' : ''}
+${theme === 'light' ? '' : '.flow .bk-html :not(a,a *,svg *,mark){color:inherit!important;background-color:transparent!important}.flow .bk-html mark{color:#1c1c1c!important}'}`;
+
+/** A part as elements, apart from the page: {body} as text (own books) or {node} (EPUB). */
+const dom = (p) => p.node || new DOMParser().parseFromString(p.body, 'text/html').body;
+
+/** A book of SavBooks for the reader. got: what openBook (store.js) answered. */
+export async function ownBook(pid, got) {
+  const { data, store: files, isLocal } = got, s = data.content.settings, title = data.doc.title, src = (id) => files.imageUrl(id);
   const editor = can(data.doc.role, 'editor') && !data.doc.deleted && (isLocal || !!S.user);
-  const src = (id) => files.imageUrl(id);
   useFonts(s);
   // every paragraph carries the id of its block: the bookmark and the search are written with it
   const blocks = data.content.blocks.map((b) => (/^[\w-]{1,24}$/.test(b.id) && !/^<div class="(toc|pb)"/.test(b.h) ? { ...b, h: b.h.replace(/^<\w+/, `$& data-b="${b.id}"`) } : b));
-  const { parts, meta, bk } = bookParts({ title, settings: s, blocks }, src), css = bookCss(s, bk);
-  const cover = await coverCanvas(meta, bk, s, bk.cover ? src(bk.cover) : '', 0.6);
+  const { parts, meta, bk } = bookParts({ title, settings: s, blocks }, src), css = bookCss(s, bk).replace(/body\{/g, '.flow{');
+  async function epub() {
+    const b = { title, settings: s, blocks: data.content.blocks, images: {} };
+    for (const id of imageIds(b.blocks, s)) { const x = await files.imageBlob(id).catch(() => null); if (x) b.images[id] = x; }
+    download(await toBookEpub(b), fileName(title, 'epub'));
+  }
+  return {
+    title, lang: s.lang, parts, css: () => css, cover: await coverCanvas(meta, bk, s, bk.cover ? src(bk.cover) : '', 0.6),
+    read: data.read, route: isLocal ? '' : 'doc.read', still: !!data.doc.review, edit: editor ? '#/d/' + pid : '',
+    epub: editor || !s.noDownload ? epub : null,
+    menu: () => [!editor && !isLocal && S.user ? ['file-text', t('rr_pages'), () => go(`#/d/${pid}/pages`)] : null,
+      isLocal ? null : ['link', t('copy_link'), () => copyText(`${location.origin}${location.pathname}#/d/${pid}`, t('link_copied'))]],
+    report: data.doc.role === 'owner' || isLocal ? null : () => reportDialog(pid),
+  };
+}
+/** An EPUB of the shelf for the reader. got: what openEpub (shelf.js) answered: {epub, blob, book (readEpub), guest}. */
+export async function shelfBook(pid, { epub, blob, book, guest }) {
+  // at most a moment: a typeface that comes later lays the pages out again
+  await Promise.race([book.loadFonts(), new Promise((ok) => setTimeout(ok, 2500))]);
+  return {
+    title: epub.title, lang: book.lang, parts: book.parts, toc: book.toc, outside: true, fill: book.fill, home: '#/reading',
+    css: (p) => `@layer book{${book.css(p)}}`,
+    read: epub.read, route: guest ? '' : 'epub.read', still: guest,
+    epub: () => download(blob, fileName(epub.title, 'epub')),
+    menu: () => [['pencil', t('ep_copy'), () => import('./shelf.js').then((m) => m.copyToWrite(blob, epub.title))]],
+    close: () => book.close(),
+  };
+}
 
+/** book: what ownBook or shelfBook answered. Returns {close}, as the writing screen. */
+export async function openReader(root, pid, book) {
+  const { title, parts } = book;
   // how long each part is, for the percentage: its letters (a picture counts as some lines), the same on every device
   const home = {}; // block → part
   let total = 0;
   parts.forEach((p, i) => {
-    const d = new DOMParser().parseFromString(p.body, 'text/html').body;
+    const d = dom(p);
     p.text = [...d.querySelectorAll('[data-b]')].map((n) => { home[n.dataset.b] = i; return [n.dataset.b, n.textContent]; });
     p.from = total;
-    total += p.len = Math.max(300, d.textContent.length) + 400 * d.querySelectorAll('img,svg').length;
+    total += p.len = Math.max(book.outside ? 60 : 300, d.textContent.length) + 400 * d.querySelectorAll('img,svg').length;
   });
 
   let grow = () => {}; // bigger or smaller text (the window of the look, the keys + and −)
@@ -61,7 +104,7 @@ export async function openReader(root, pid, got) {
   // ------------------------------------------------------------------ frame
 
   const host = h('div.rdhost'), shell = host.attachShadow({ mode: 'open' });
-  const style = document.createElement('style'), view = h('div.v'), flow = h('div.flow', { lang: s.lang || null });
+  const style = document.createElement('style'), view = h('div.v'), flow = h('div.flow', { lang: book.lang || null });
   view.append(flow);
   shell.append(style, view);
   const chapter = h('small'), where = h('span.rdwhere', { 'aria-live': 'polite' });
@@ -70,9 +113,9 @@ export async function openReader(root, pid, got) {
   const backB = btn(t('rr_back'), { icon: 'undo-2', size: 'sm', appearance: 'soft', variant: 'primary', hidden: true, onclick: () => goBack() });
   const stage = h('div.rdstage', h('div.rdside', prevB), host, h('div.rdside', nextB));
   const fullB = document.fullscreenEnabled && !mobile() ? iconBtn('maximize', t('rr_full'), () => full(), { kbd: 'F', size: 'md' }) : null;
-  const top = h('header.rdtop', iconBtn('arrow-left', t('home'), () => go('#/'), { size: 'md' }), h('div.rdtitle', h('b', title), chapter),
+  const top = h('header.rdtop', iconBtn('arrow-left', t('home'), () => go(book.home || '#/'), { size: 'md' }), h('div.rdtitle', h('b', title), chapter),
     iconBtn('list', t('chapters'), () => contents(), { size: 'md' }), iconBtn('search', t('rr_find'), () => finder(), { kbd: 'Mod+F', size: 'md' }), lookPop(), fullB,
-    editor ? btn(h('span.lbl', t('rr_edit')), { icon: 'pencil', label: t('rr_edit'), appearance: 'soft', variant: 'primary', onclick: () => go('#/d/' + pid) }) : null,
+    book.edit ? btn(h('span.lbl', t('rr_edit')), { icon: 'pencil', label: t('rr_edit'), appearance: 'soft', variant: 'primary', onclick: () => go(book.edit) }) : null,
     drop(h('sav-button', { icon: 'ellipsis-vertical', appearance: 'ghost', variant: 'neutral', square: true, label: t('more') }), () => menu(), { placement: 'bottom-end', label: title }));
   const foot = h('footer.rdfoot', backB, slider, where);
   const frame = h('div.rd', top, stage, foot);
@@ -93,19 +136,18 @@ export async function openReader(root, pid, got) {
     frame.style.setProperty('--page', bg);
     host.style.width = W + 'px';
     host.style.height = H + 'px';
-    style.textContent = `${css.replace(/body\{/g, '.flow{')}
-:host{display:block}
+    style.textContent = `${book.css(parts[st.part])}
+:host{display:block}style{display:none!important}
 .v{width:${W}px;height:${H}px;overflow:hidden;position:relative;background:${bg};color:${fg};font-size:${fs}px}
-.flow{box-sizing:border-box;height:${H}px;margin:0 ${m}px;padding:${pad}px 0;column-width:${pw - 2 * m}px;column-gap:${2 * m}px;column-fill:auto;font-size:1em;color:${fg};transition:transform .26s cubic-bezier(.2,.7,.2,1);overflow-wrap:break-word;${look.line ? `line-height:${look.line};` : ''}${look.face ? `font-family:${fontStack(look.face)};` : ''}}
+.flow{box-sizing:border-box;height:${H}px;margin:0 ${m}px;padding:${pad}px 0;column-width:${pw - 2 * m}px;column-gap:${2 * m}px;column-fill:auto;font-size:1em;color:${fg};transition:transform .26s cubic-bezier(.2,.7,.2,1);overflow-wrap:break-word;${look.line ? `line-height:${look.line};` : ''}${look.face || book.outside ? `font-family:${fontStack(look.face || 'Lora')};` : ''}}
 ${look.face ? '.flow h1,.flow h2,.flow h3,.flow h4{font-family:inherit}' : ''}
-.flow section{break-before:auto!important}.flow section>:first-child{margin-top:0}
-.flow .chap-label{padding-top:${Math.round(H * 0.08)}px}
+${book.outside ? outside(theme, look, H, pad, fs) : `.flow section{break-before:auto!important}.flow section>:first-child{margin-top:0}.flow .chap-label{padding-top:${Math.round(H * 0.08)}px}.flow table{font-size:.9em}
+.flow .titlepage{margin-top:${Math.round(H * 0.16)}px}.flow .copy{margin-top:${Math.round(H * 0.3)}px}.flow .dedi{margin-top:${Math.round(H * 0.25)}px}`}
 .flow img,.flow svg,.flow figure>div{max-width:100%;max-height:${Math.round((H - 2 * pad) * 0.86)}px;object-fit:contain}
-.flow p{orphans:2;widows:2}.flow table{font-size:.9em}
-.flow .titlepage{margin-top:${Math.round(H * 0.16)}px}.flow .copy{margin-top:${Math.round(H * 0.3)}px}.flow .dedi{margin-top:${Math.round(H * 0.25)}px}
+.flow p{orphans:2;widows:2}
 .cv{height:100%;display:flex;align-items:center;justify-content:center}.cv canvas{max-width:100%;max-height:${H - 2 * pad}px;box-shadow:0 6px 26px rgb(0 0 0/.28);border-radius:3px}
 a{cursor:pointer}::highlight(sb-read){background:#ffd54a;color:#1c1c1c}
-${theme === 'night' ? `.flow h1,.flow h2,.flow h3,.flow h4,.flow .chap-label,.flow .ctoc .cl,.flow .titlepage .bser{color:inherit}.flow a{color:#9cc3f0}.flow .ctoc a{color:inherit}
+${theme === 'night' && !book.outside ? `.flow h1,.flow h2,.flow h3,.flow h4,.flow .chap-label,.flow .ctoc .cl,.flow .titlepage .bser{color:inherit}.flow a{color:#9cc3f0}.flow .ctoc a{color:inherit}
 .flow td,.flow th{border-color:#555}.flow table.striped tr:nth-child(even) td,.flow pre{background:#222}.flow .callout{background:#1f262e!important}.flow figure svg{background:#fff;border-radius:6px}.flow math{color:inherit}@media screen{.flow [style*="background"]{color:#1c1c1c}}` : ''}
 @media (prefers-reduced-motion:reduce){.flow{transition:none}}`;
   }
@@ -121,6 +163,7 @@ ${theme === 'night' ? `.flow h1,.flow h2,.flow h3,.flow h4,.flow .chap-label,.fl
     st.page = Math.max(0, Math.min(st.pages - 1, st.page));
     flow.style.transform = `translateX(${-st.page * st.W}px)`;
     const p = parts[st.part], pct = percent();
+    flow.classList.toggle('cover', p.kind === 'cover' && !book.cover);
     chapter.textContent = [p.label, p.title].filter(Boolean).join(' · ');
     const left = Math.max(0, st.cols - (st.page + 1) * st.n); // single pages, also when two are side by side
     where.textContent = `${Math.round(pct * 100)}%` + (p.kind === 'chapter' ? ` · ${left ? t(left === 1 ? 'rr_left1' : 'rr_left', { n: left }) : t('rr_last')}` : '');
@@ -142,11 +185,12 @@ ${theme === 'night' ? `.flow h1,.flow h2,.flow h3,.flow h4,.flow .chap-label,.fl
   function openPart(i, to = () => 0) {
     st.part = Math.max(0, Math.min(parts.length - 1, i));
     const p = parts[st.part];
-    if (p.kind === 'cover') { const c = h('div.cv'); c.append(cover); flow.replaceChildren(c); } else flow.innerHTML = p.body;
+    if (p.kind === 'cover' && book.cover) { const c = h('div.cv'); c.append(book.cover); flow.replaceChildren(c); } else if (p.node) flow.replaceChildren(document.importNode(p.node, true)); else flow.innerHTML = p.body;
     stay = to;
     relayout();
-    const imgs = [...flow.querySelectorAll('img')].filter((x) => !x.complete);
+    const imgs = [...flow.querySelectorAll('img')].filter((x) => !x.complete || x.dataset.z);
     for (const x of imgs) for (const ev of ['load', 'error']) x.addEventListener(ev, () => { if (parts[st.part] === p && x.isConnected) relayout(); }, { once: true });
+    book.fill?.(flow); // the pictures of an EPUB take their address now
   }
   const atEnd = () => st.part === parts.length - 1 && st.page === st.pages - 1;
   const percent = () => (atEnd() ? 1 : (parts[st.part].from + parts[st.part].len * st.page / st.pages) / total);
@@ -201,22 +245,22 @@ ${theme === 'night' ? `.flow h1,.flow h2,.flow h3,.flow h4,.flow .chap-label,.fl
 
   // ------------------------------------------------------------------ turning pages, the bookmark
 
-  let pushT = null, known = data.read?.at || '', back = null, turns = 0;
+  let pushT = null, known = book.read?.at || '', back = null, turns = 0;
   /** After each movement of who reads: the words on screen are the ones to stay on, and the bookmark. */
   function settled() {
     const p = place(), k = st.page / st.pages;
     stay = p.block ? () => pageOf(p.block, p.offset) : () => Math.round(k * st.pages);
     CSS.highlights?.delete('sb-read');
-    if (data.doc.review) return;
-    places.put(pid, { ...p, pct: Math.round(percent() * 10000), at: Date.now(), dirty: !isLocal });
+    if (book.still) return;
+    places.put(pid, { ...p, pct: Math.round(percent() * 10000), at: Date.now(), dirty: !!book.route });
     clearTimeout(pushT);
-    if (!isLocal) pushT = setTimeout(push, 1500);
+    if (book.route) pushT = setTimeout(push, 1500);
   }
   async function push(opt) {
     clearTimeout(pushT);
     pushT = null;
-    if (isLocal || !navigator.onLine) return;
-    try { const r = await places.push(pid, opt); if (r?.at && typeof r.at === 'string') known = r.at; } catch { /* it stays in this browser and leaves next time */ }
+    if (!book.route || !navigator.onLine) return;
+    try { const r = await places.push(pid, book.route, opt); if (r?.at && typeof r.at === 'string') known = r.at; } catch { /* it stays in this browser and leaves next time */ }
   }
   const turn = (d) => {
     const to = st.page + d;
@@ -240,9 +284,11 @@ ${theme === 'night' ? `.flow h1,.flow h2,.flow h3,.flow h4,.flow .chap-label,.fl
     return d;
   }
   function contents() {
-    const d = panel(t('chapters'), h('sav-list.rdtoc', { appearance: 'plain' }, parts.map((p, i) => {
-      const r = h('sav-list-item', { button: true, description: p.label || null, class: i === st.part ? 'on' : '', 'aria-current': i === st.part ? 'true' : null }, p.title, h('small', { slot: 'suffix' }, `${Math.round(p.from / total * 100)}%`));
-      r.addEventListener('click', () => { d.hide(); jump(() => openPart(i)); });
+    // the contents of an EPUB are its own (more than one entry for a part, on more levels)
+    const list = book.toc || parts.map((p, i) => ({ title: p.title, label: p.label, part: i, id: '', depth: 0 })), here = list.findLastIndex((x) => x.part < st.part || (x.part === st.part && (!x.id || idPage(x.id) <= st.page)));
+    const d = panel(t('chapters'), h('sav-list.rdtoc', { appearance: 'plain' }, list.map((x, i) => {
+      const r = h('sav-list-item', { button: true, description: x.label || null, class: i === here ? 'on' : '', 'aria-current': i === here ? 'true' : null, style: x.depth ? `padding-inline-start:${x.depth * 1.1}rem` : null }, x.title, i && list[i - 1].part === x.part ? null : h('small', { slot: 'suffix' }, `${Math.round(parts[x.part].from / total * 100)}%`));
+      r.addEventListener('click', () => { d.hide(); jump(() => openPart(x.part, () => (x.id ? idPage(x.id) : 0))); });
       return r;
     })));
     d.addEventListener('sav-after-show', () => d.querySelector('.on')?.scrollIntoView({ block: 'center' }), { once: true });
@@ -284,22 +330,11 @@ ${theme === 'night' ? `.flow h1,.flow h2,.flow h3,.flow h4,.flow .chap-label,.fl
       mobile() ? null : toggle(t('rr_two'), look.two, (v) => set('two', v))));
   }
   function menu() {
-    const own = data.doc.role === 'owner', signed = !isLocal && !!S.user;
-    return [!S.user ? ['log-in', t('sign_in'), () => go('#/signin')] : null,
-      !editor && signed ? ['file-text', t('rr_pages'), () => go(`#/d/${pid}/pages`)] : null,
-      editor || !s.noDownload ? ['download', t('bk_epub'), () => epub()] : null,
-      isLocal ? null : ['link', t('copy_link'), () => copyText(`${location.origin}${location.pathname}#/d/${pid}`, t('link_copied'))],
-      '-', ['undo-2', t('rr_start'), () => jump(() => openPart(0))],
-      own || isLocal ? null : ['flag', t('report'), () => reportDialog(pid)]];
+    return [!S.user ? ['log-in', t('sign_in'), () => go('#/signin')] : null, ...book.menu().filter(Boolean),
+      book.epub ? ['download', t('bk_epub'), () => epub()] : null,
+      '-', ['undo-2', t('rr_start'), () => jump(() => openPart(0))], book.report ? ['flag', t('report'), () => book.report()] : null];
   }
-  async function epub() {
-    const n = toast(t('preparing'), 'neutral', { duration: 0 });
-    try {
-      const b = { title, settings: s, blocks: data.content.blocks, images: {} };
-      for (const id of imageIds(b.blocks, s)) { const x = await files.imageBlob(id).catch(() => null); if (x) b.images[id] = x; }
-      download(await toBookEpub(b), fileName(title, 'epub'));
-    } finally { n.remove(); }
-  }
+  async function epub() { const n = toast(t('preparing'), 'neutral', { duration: 0 }); try { await book.epub(); } finally { n.remove(); } }
   const full = () => (document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen()).catch(() => {});
 
   // ------------------------------------------------------------------ links, clicks, swipes, keys
@@ -310,11 +345,21 @@ ${theme === 'night' ? `.flow h1,.flow h2,.flow h3,.flow h4,.flow .chap-label,.fl
     const i = file ? parts.findIndex((p) => p.id + '.xhtml' === file) : st.part;
     if (i < 0) return undefined;
     // a note is read here, without leaving the page
-    if (/^nota\d+$/.test(id || '') && parts[i].kind === 'notes' && st.part !== i) {
-      const li = new DOMParser().parseFromString(parts[i].body, 'text/html').getElementById(id);
-      if (li) { li.querySelectorAll('a[href*="#rif"]').forEach((x) => x.remove()); return void dialog({ title: `${t('i_note')} ${id.slice(4)}`, width: '30rem', body: h('p.rdnote', li.textContent.trim()), actions: [{ label: t('close') }, { label: t('rr_notes'), run: () => { jump(() => openPart(i, () => idPage(id))); } }] }); }
-    }
+    const note = id && (a.dataset.note || (/^nota\d+$/.test(id) && parts[i].kind === 'notes' && st.part !== i)) ? noteText(parts[i], id) : '';
+    if (note) return void dialog({ title: `${t('i_note')} ${a.textContent.trim().replace(/^[[(]|[\])]$/g, '')}`, width: '30rem', body: h('p.rdnote', note), actions: [{ label: t('close') }, { label: t('rr_notes'), run: () => { jump(() => openPart(i, () => idPage(id))); } }] });
     return jump(() => openPart(i, () => (id ? idPage(id) : 0)));
+  }
+  /** The words of a note, without the links that go back; '' when what is there is not a note (a chapter, say). */
+  function noteText(p, id) {
+    let n = dom(p).querySelector('#' + CSS.escape(id));
+    // often the name is on a small link, or on an empty one, at the beginning of the note
+    if (n && !/^(li|aside|p|div|dd|section|td)$/.test(n.localName)) n = n.closest('li,aside,p,dd,div:not(.bk-body,.bk-html),td');
+    if (!n || n.matches('.bk-body,.bk-html')) return '';
+    if (n.localName === 'p' && n.parentElement?.matches('li,aside,[data-fn]')) n = n.parentElement;
+    const c = n.cloneNode(true);
+    c.querySelectorAll('a').forEach((x) => { if (/^[\W\d]*$/.test(x.textContent)) x.remove(); });
+    const x = [...(c.querySelector('p') ? c.querySelectorAll('p') : [c])].map((y) => y.textContent.replace(/\s+/g, ' ').trim()).filter(Boolean).join('\n');
+    return x.length > 4000 ? '' : x;
   }
   const idPage = (id) => { const el = flow.querySelector('#' + CSS.escape(id)), x = el && rects(el)[0]; return x === undefined || x === null ? 0 : pageAt(x); };
   let down = null, moved = 0, closing = false;
@@ -365,9 +410,9 @@ ${theme === 'night' ? `.flow h1,.flow h2,.flow h3,.flow h4,.flow .chap-label,.fl
   let away = 0;
   const seen = async () => {
     if (document.hidden) { away = Date.now(); if (pushT) push({ keepalive: true }); return; }
-    if (isLocal || !S.user?.verified || Date.now() - away < 60e3) return;
+    if (!book.route || !S.user?.verified || Date.now() - away < 60e3) return;
     try {
-      const { read: r } = await api('doc.read', undefined, { doc: pid });
+      const { read: r } = await api(book.route, undefined, { doc: pid });
       if (r && r.at !== known && !places.get(pid)?.dirty) { known = r.at; jump(() => goTo(r)); toast(t('rr_moved'), 'neutral'); }
     } catch { /* no connection */ }
   };
@@ -377,12 +422,12 @@ ${theme === 'night' ? `.flow h1,.flow h2,.flow h3,.flow h4,.flow .chap-label,.fl
 
   // the bookmark: what this browser has not sent yet goes first, and the account answers with the newest
   let mark = places.get(pid);
-  if (mark?.dirty && S.user?.verified && !S.offline) mark = await places.push(pid).catch(() => mark) || mark;
-  else if (!mark?.dirty && data.read && !S.offline) mark = data.read;
-  mark = mark || data.read;
+  if (mark?.dirty && book.route && S.user?.verified && !S.offline) mark = await places.push(pid, book.route).catch(() => mark) || mark;
+  else if (!mark?.dirty && book.read && !S.offline) mark = book.read;
+  mark = mark || book.read;
   if (typeof mark?.at === 'string') known = mark.at;
   await document.fonts.ready.catch(() => {});
-  if (mark && !data.doc.review) goTo(mark); else openPart(0);
+  if (mark && !book.still) goTo(mark); else openPart(0);
   if (mark?.block) { const p = { ...mark }; stay = () => pageOf(p.block, p.offset); }
   ro.observe(stage);
   // a typeface that arrives later changes the lines
@@ -399,6 +444,7 @@ ${theme === 'night' ? `.flow h1,.flow h2,.flow h3,.flow h4,.flow .chap-label,.fl
       document.removeEventListener('visibilitychange', seen);
       document.fonts.removeEventListener?.('loadingdone', fonts);
       CSS.highlights?.delete('sb-read');
+      book.close?.();
       if (document.fullscreenElement) document.exitFullscreen().catch(() => {});
     },
   };

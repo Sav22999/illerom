@@ -6,6 +6,8 @@
  *               auth.password, auth.forgot, auth.reset, auth.prefs, auth.profile, auth.export, auth.delete
  * Home:         doc.list, doc.previews, folder.create, folder.rename, folder.delete
  * Documents:    doc.create, doc.get, doc.read (the bookmark of the reader: GET and POST), doc.sync, doc.duplicate, doc.move, doc.star, doc.trash, doc.restore, doc.delete, doc.empty_trash, doc.leave
+ * To read:      epub.start, epub.part (a piece of the file is the body), epub.done, epub.get, epub.file (GET), epub.cover (GET), epub.read, epub.delete
+ *               (e-books of other people, kept as they are, only for who added them; their list comes with doc.list)
  * Sharing:      share.get, share.visibility, share.add, share.role, share.until, share.window, share.remove, invite.create, invite.remove, invite.accept
  *               (a person can get access from a time and/or until a time: share.add {starts, ends}, share.window; plan: true = still waiting)
  * Comments:     comment.list, comment.add, comment.resolve, comment.delete  (private = personal notes)
@@ -87,7 +89,7 @@ if ($r === 'img') {
 
 // POST is JSON (a form of another site cannot send it); only a typeface travels as itself, and still needs the X-CSRF-Token header
 $ctype = (string)($_SERVER['CONTENT_TYPE'] ?? '');
-if ($_SERVER['REQUEST_METHOD'] === 'POST' && stripos($ctype, 'application/json') !== 0 && !(($_GET['r'] ?? '') === 'font.upload' && stripos($ctype, 'application/octet-stream') === 0)) fail('bad_request', 415);
+if ($_SERVER['REQUEST_METHOD'] === 'POST' && stripos($ctype, 'application/json') !== 0 && !(in_array($_GET['r'] ?? '', ['font.upload', 'epub.part'], true) && stripos($ctype, 'application/octet-stream') === 0)) fail('bad_request', 415);
 remember_app_url();
 // access on a schedule: the people whose start has come get in, those whose end has come go (../../identity/share-plans.php)
 share_tick();
@@ -110,7 +112,8 @@ function space_bytes(array $u): int
     return $q('SELECT COALESCE(SUM(LENGTH(doc) + COALESCE(LENGTH(preview),0)),0) FROM ' . t('documents') . ' WHERE owner_id = ?')
         + $q('SELECT COALESCE(SUM(LENGTH(v.doc)),0) FROM ' . t('versions') . ' v JOIN ' . t('documents') . ' d ON d.id = v.doc_id WHERE d.owner_id = ?')
         + $q('SELECT COALESCE(SUM(i.bytes),0) FROM ' . t('images') . ' i JOIN ' . t('documents') . ' d ON d.id = i.doc_id WHERE d.owner_id = ?')
-        + $q('SELECT COALESCE(SUM(bytes),0) FROM ' . t('fonts') . ' WHERE user_id = ?');
+        + $q('SELECT COALESCE(SUM(bytes),0) FROM ' . t('fonts') . ' WHERE user_id = ?')
+        + $q('SELECT COALESCE(SUM(bytes + COALESCE(LENGTH(cover),0)),0) FROM ' . t('epubs') . ' WHERE user_id = ?');
 }
 
 /**
@@ -123,6 +126,7 @@ function office_catalog(array $u): array
     $folders = array_map(fn($f) => [(string)$f['id'], $f['name'], null], $all('SELECT id, name FROM ' . t('folders') . ' WHERE user_id = ? ORDER BY name'));
     $items = array_map(fn($d) => [$d['pid'], $d['title'], $d['folder_id'] !== null ? (string)$d['folder_id'] : null, (int)$d['bytes'], $d['updated_at'], '#/d/' . $d['pid']],
         $all('SELECT pid, title, folder_id, LENGTH(doc) + COALESCE(LENGTH(preview),0) bytes, updated_at FROM ' . t('documents') . ' WHERE owner_id = ? AND deleted_at IS NULL ORDER BY updated_at DESC LIMIT 3000'));
+    foreach ($all('SELECT pid, title, bytes, created_at FROM ' . t('epubs') . ' WHERE user_id = ? AND ready = 1 ORDER BY id DESC') as $e) $items[] = [$e['pid'], $e['title'], null, (int)$e['bytes'], $e['created_at'], '#/e/' . $e['pid']];
     return ['folders' => $folders, 'items' => $items];
 }
 
@@ -464,6 +468,7 @@ switch ($r) {
             'folders' => array_column($q('SELECT name FROM ' . t('folders') . ' WHERE user_id = ? ORDER BY name', [$u['id']]), 'name'), 'documents' => $docs,
             'comments' => array_map(fn($c) => ['document' => $c['pid'], 'text' => $c['body'], 'private' => (bool)$c['private'], 'at' => iso($c['created_at'])], $q('SELECT d.pid, c.body, c.private, c.created_at FROM ' . t('comments') . ' c JOIN ' . t('documents') . ' d ON d.id = c.doc_id WHERE c.user_id = ? ORDER BY c.id', [$u['id']]))];
         $out['reading'] = array_map(fn($v) => ['document' => $v['pid'], 'title' => $v['title'], 'percent' => round($v['read_pct'] / 100, 1), 'at' => iso($v['read_at'])], $q('SELECT d.pid, d.title, v.read_pct, v.read_at FROM ' . t('visits') . ' v JOIN ' . t('documents') . ' d ON d.id = v.doc_id WHERE v.user_id = ? AND v.read_at IS NOT NULL ORDER BY v.read_at DESC', [$u['id']]));
+        $out['to_read'] = array_map(fn($e) => ['title' => $e['title'], 'author' => $e['author'], 'bytes' => $e['bytes'], 'added' => $e['created'], 'percent' => $e['read'] ? round($e['read']['pct'] / 100, 1) : 0], epub_list($u)); // the files: «Download» on the shelf
         header('Content-Disposition: attachment; filename="savbooks-data.json"');
         send_json($out);
 
@@ -501,7 +506,7 @@ switch ($r) {
         $folders = array_map(fn($f) => ['id' => (int)$f['id'], 'name' => $f['name']], $st->fetchAll());
         $st = db()->prepare('SELECT COALESCE(SUM(i.bytes),0) FROM ' . t('images') . ' i JOIN ' . t('documents') . ' d ON d.id = i.doc_id WHERE d.owner_id = ?');
         $st->execute([$u['id']]);
-        send_json(['ok' => true, 'docs' => $out, 'folders' => $folders, ] + space_out($u, (int)$st->fetchColumn(), MAX_USER_IMAGE_BYTES));
+        send_json(['ok' => true, 'docs' => $out, 'folders' => $folders, 'epubs' => epub_list($u)] + space_out($u, (int)$st->fetchColumn(), MAX_USER_IMAGE_BYTES));
 
     case 'doc.previews':
         // The beginning of the documents that are being looked at in the home (at most 24 at a time)
@@ -567,8 +572,7 @@ switch ($r) {
             'read' => read_place((int)$d['id'], $u), 'content' => doc_data($d), 'comments' => out_comments($d, $u), 'stamp' => comments_stamp($d, $u)]);
 
     case 'doc.read':
-        // The bookmark of the reader. GET: where this person stopped. POST {block, offset, pct, ago}: ago = seconds since the
-        // page was turned (offline it can be days), so the newest place wins whatever the clock of the device says.
+        // The bookmark of the reader. GET: where this person stopped. POST {block, offset, pct, ago} (sent_place)
         if ($_SERVER['REQUEST_METHOD'] === 'GET') {
             $u = reader();
             [$d] = require_doc($u, pid(), 'viewer');
@@ -576,14 +580,11 @@ switch ($r) {
         }
         $u = writer();
         [$d] = require_doc($u, pid(), 'viewer');
-        $b = body();
-        $block = valid_block_id($b['block'] ?? null) ? (string)$b['block'] : '';
-        $at = gmdate('Y-m-d H:i:s', time() - max(0, min(31536000, (int)($b['ago'] ?? 0))));
+        $p = sent_place(body());
         $old = read_place((int)$d['id'], $u);
-        if (!$old || $old['at'] <= iso($at)) {
+        if (!$old || $old['at'] <= iso($p[3])) {
             db()->prepare('INSERT INTO ' . t('visits') . ' (user_id, doc_id, read_block, read_offset, read_pct, read_at) VALUES (?,?,?,?,?,?)
-                ON DUPLICATE KEY UPDATE read_block = VALUES(read_block), read_offset = VALUES(read_offset), read_pct = VALUES(read_pct), read_at = VALUES(read_at)')
-                ->execute([$u['id'], $d['id'], $block, max(0, min(MAX_DOC_BYTES, (int)($b['offset'] ?? 0))), max(0, min(10000, (int)($b['pct'] ?? 0))), $at]);
+                ON DUPLICATE KEY UPDATE read_block = VALUES(read_block), read_offset = VALUES(read_offset), read_pct = VALUES(read_pct), read_at = VALUES(read_at)')->execute([$u['id'], $d['id'], ...$p]);
         }
         send_json(['ok' => true, 'read' => read_place((int)$d['id'], $u)]);
 
@@ -698,6 +699,110 @@ switch ($r) {
         if (!$d) fail('doc_not_found', 404);
         db()->prepare('DELETE FROM ' . t('shares') . ' WHERE doc_id = ? AND user_id = ?')->execute([$d['id'], $u['id']]);
         db()->prepare('DELETE FROM ' . t('visits') . ' WHERE doc_id = ? AND user_id = ?')->execute([$d['id'], $u['id']]);
+        send_json(['ok' => true]);
+
+    // ================================================================ the shelf «To read»
+
+    case 'epub.start':
+        // Announces a file: its space is checked before anything travels. The same file again: the one already there.
+        $u = writer();
+        if (too_many_attempts('epub', 120, 60)) fail('rate_limited', 429);
+        record_attempt('epub');
+        $b = body();
+        $bytes = (int)($b['bytes'] ?? 0);
+        $hash = (string)($b['hash'] ?? '');
+        if ($bytes < 100 || !preg_match('/^[a-f0-9]{64}$/', $hash)) fail('file_invalid', 422);
+        if ($bytes > MAX_EPUB_BYTES) fail('file_too_big', 413);
+        // uploads left halfway
+        db()->prepare('DELETE FROM ' . t('epubs') . ' WHERE user_id = ? AND ready = 0 AND (hash = ? OR created_at < ?)')->execute([$u['id'], $hash, gmdate('Y-m-d H:i:s', time() - 86400)]);
+        $st = db()->prepare('SELECT pid FROM ' . t('epubs') . ' WHERE user_id = ? AND hash = ? AND ready = 1');
+        $st->execute([$u['id'], $hash]);
+        if ($pid = $st->fetchColumn()) send_json(['ok' => true, 'id' => $pid, 'same' => true]);
+        $st = db()->prepare('SELECT COUNT(*) FROM ' . t('epubs') . ' WHERE user_id = ?');
+        $st->execute([$u['id']]);
+        if ((int)$st->fetchColumn() >= MAX_USER_EPUBS) fail('too_many_epubs', 422);
+        if (!space_allows_id((int)$u['id'], $bytes)) fail('quota', 413);
+        $cover = null;
+        if (preg_match('~^data:image/jpeg;base64,([A-Za-z0-9+/=]+)$~', (string)($b['cover'] ?? ''), $m)) {
+            $cover = base64_decode($m[1], true);
+            if ($cover === false || strlen($cover) > 400000 || strncmp($cover, "\xFF\xD8\xFF", 3) !== 0) $cover = null;
+        }
+        $pid = new_pid();
+        db()->prepare('INSERT INTO ' . t('epubs') . ' (pid, user_id, title, author, bytes, hash, cover, created_at) VALUES (?,?,?,?,?,?,?,?)')
+            ->execute([$pid, $u['id'], s($b, 'title', 200) ?: 'E-book', s($b, 'author', 200), $bytes, $hash, $cover, now_utc()]);
+        send_json(['ok' => true, 'id' => $pid, 'part' => EPUB_PART_BYTES]);
+
+    case 'epub.part':
+        // One piece (the body, not JSON), n from 0; sent again, it takes the place of the one before
+        $u = writer();
+        $e = own_epub($u, (string)($_GET['doc'] ?? ''), false);
+        $n = (int)($_GET['n'] ?? -1);
+        $bin = (string)file_get_contents('php://input', false, null, 0, EPUB_PART_BYTES + 1);
+        if ($n < 0 || $n * EPUB_PART_BYTES >= (int)$e['bytes'] || strlen($bin) !== min(EPUB_PART_BYTES, (int)$e['bytes'] - $n * EPUB_PART_BYTES)) fail('bad_request', 422);
+        if ($n === 0 && strncmp($bin, "PK\x03\x04", 4) !== 0) fail('file_invalid', 422);
+        db()->prepare('REPLACE INTO ' . t('epub_parts') . ' (epub_id, n, data) VALUES (?,?,?)')->execute([$e['id'], $n, $bin]);
+        send_json(['ok' => true]);
+
+    case 'epub.done':
+        // Every piece is there and the file is the one announced
+        $u = writer();
+        $e = own_epub($u, pid(), false);
+        $h = hash_init('sha256');
+        epub_pieces((int)$e['id'], (int)$e['bytes'], fn(string $x) => hash_update($h, $x));
+        if (!hash_equals($e['hash'], hash_final($h))) {
+            db()->prepare('DELETE FROM ' . t('epubs') . ' WHERE id = ?')->execute([$e['id']]);
+            fail('file_invalid', 422);
+        }
+        db()->prepare('UPDATE ' . t('epubs') . ' SET ready = 1 WHERE id = ?')->execute([$e['id']]);
+        send_json(['ok' => true, 'epub' => out_epub(own_epub($u, $e['pid']))]);
+
+    case 'epub.get':
+        $u = reader();
+        send_json(['ok' => true, 'epub' => out_epub(own_epub($u, pid()))]);
+
+    case 'epub.file':
+        $u = reader();
+        $e = own_epub($u, pid());
+        header('Content-Type: application/epub+zip');
+        header('Content-Length: ' . $e['bytes']);
+        header('Content-Disposition: attachment; filename="book.epub"');
+        header('X-Content-Type-Options: nosniff');
+        header('Cache-Control: private, no-store');
+        header("Content-Security-Policy: default-src 'none'; sandbox");
+        while (ob_get_level()) ob_end_clean();
+        epub_pieces((int)$e['id'], (int)$e['bytes'], function (string $x) { echo $x; flush(); });
+        exit;
+
+    case 'epub.cover':
+        $u = reader();
+        $e = own_epub($u, pid());
+        $st = db()->prepare('SELECT cover FROM ' . t('epubs') . ' WHERE id = ?');
+        $st->execute([$e['id']]);
+        $bin = (string)$st->fetchColumn();
+        if ($bin === '') fail('epub_not_found', 404);
+        header('Content-Type: image/jpeg');
+        header('X-Content-Type-Options: nosniff');
+        header('Cache-Control: private, max-age=31536000, immutable');
+        header("Content-Security-Policy: default-src 'none'");
+        echo $bin;
+        exit;
+
+    case 'epub.read':
+        // The bookmark, as doc.read
+        if ($_SERVER['REQUEST_METHOD'] === 'GET') {
+            $u = reader();
+            send_json(['ok' => true, 'read' => out_place(own_epub($u, pid()))]);
+        }
+        $u = writer();
+        $e = own_epub($u, pid());
+        $p = sent_place(body());
+        db()->prepare('UPDATE ' . t('epubs') . ' SET read_block = ?, read_offset = ?, read_pct = ?, read_at = ? WHERE id = ? AND (read_at IS NULL OR read_at <= ?)')->execute([...$p, $e['id'], $p[3]]);
+        send_json(['ok' => true, 'read' => out_place(own_epub($u, $e['pid']))]);
+
+    case 'epub.delete':
+        $u = writer();
+        $e = own_epub($u, pid());
+        db()->prepare('DELETE FROM ' . t('epubs') . ' WHERE id = ?')->execute([$e['id']]);
         send_json(['ok' => true]);
 
     // ================================================================ sharing (only the owner)

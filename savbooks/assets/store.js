@@ -110,6 +110,7 @@ export const offline = {
     on: () => !S.user || (S.user.prefs || {}).offline !== false,
     put: (k, v) => (offline.on() ? tx('cache', 'readwrite', (s) => s.put({...v, at: Date.now()}, offline.key(k))).catch(() => {}) : Promise.resolve()),
     get: (k) => tx('cache', 'readonly', (s) => s.get(offline.key(k))).catch(() => null),
+    drop: (k) => tx('cache', 'readwrite', (s) => s.delete(offline.key(k))).catch(() => {}),
     async keys() { const p = offline.key(''); return ((await tx('cache', 'readonly', (s) => s.getAllKeys()).catch(() => [])) || []).filter((k) => String(k).startsWith(p)); },
     async docs() { return (await offline.keys()).filter((k) => k.includes(':doc:')).map((k) => k.split(':doc:')[1]); },
     async clear(all) { if (all) return tx('cache', 'readwrite', (s) => s.clear()).catch(() => {}); for (const k of await offline.keys()) await tx('cache', 'readwrite', (s) => s.delete(k)).catch(() => {}); },
@@ -226,7 +227,7 @@ export async function openBook(pid, {review} = {}) {
 
 /**
  * Where each book was left, kept in this browser (per person, the last 200 books) and, with an account, on the server
- * (doc.read). {block, offset, pct, at, dirty}: dirty = the server does not have it yet (turned offline, or page closed).
+ * (doc.read; epub.read for the shelf «To read»). {block, offset, pct, at, dirty}: dirty = the server does not have it yet (turned offline, or page closed).
  */
 export const places = {
     key: () => 'savbooks-read:' + (S.user?.id || 0),
@@ -237,14 +238,15 @@ export const places = {
         try { localStorage.setItem(places.key(), JSON.stringify(Object.fromEntries(l))); } catch { /* full or private */ }
     },
     /** Gives the place to the account; the answer is the newest one it knows (another device may have gone further later). */
-    async push(pid, opt) {
+    async push(pid, route, opt) {
         const p = places.get(pid);
         if (!p?.dirty || !S.user?.verified) return p;
-        const {read} = await api('doc.read', {doc: pid, block: p.block, offset: p.offset, pct: p.pct, ago: Math.max(0, Math.round((Date.now() - p.at) / 1000))}, {}, opt);
+        const {read} = await api(route, {doc: pid, block: p.block, offset: p.offset, pct: p.pct, ago: Math.max(0, Math.round((Date.now() - p.at) / 1000))}, {}, opt);
         const now = places.get(pid);
         if (now && now.at === p.at) places.put(pid, {...now, dirty: false});
         return read;
     },
+    drop(pid) { const l = places.all(); delete l[pid]; try { localStorage.setItem(places.key(), JSON.stringify(l)); } catch { /* private mode */ } },
     clear: () => localStorage.removeItem(places.key()),
 };
 

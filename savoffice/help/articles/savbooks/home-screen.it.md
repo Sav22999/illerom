@@ -19,7 +19,7 @@ La home è la pagina che vedi quando apri SavBooks: ogni libro compare con la su
 ## Il menu a sinistra
 
 - [[new]] **Nuovo**: la finestra **Nuovo libro** (vedi [Modelli](help:savbooks/templates)).
-- Le sezioni: [[icon:layout-grid|I miei libri]], [[starred]], [[icon:users|Condivisi con me]], [[templates]], [[trash]]. Anche [[recent]] esiste: all’inizio non è fissata, la trovi in **Altre sezioni**. Quali sezioni fissare e in che ordine lo scegli in [[menu:Impostazioni > Aspetto > Sezioni della home]] (vedi [Le sezioni della home](help:savoffice/home-sections)).
+- Le sezioni: [[icon:layout-grid|I miei libri]], [[starred]], [[icon:users|Condivisi con me]], [[icon:book-open|Da leggere]] (gli [e-book degli altri](help:savbooks/read-books)), [[templates]], [[trash]]. Anche [[recent]] esiste: all’inizio non è fissata, la trovi in **Altre sezioni**. Quali sezioni fissare e in che ordine lo scegli in [[menu:Impostazioni > Aspetto > Sezioni della home]] (vedi [Le sezioni della home](help:savoffice/home-sections)).
 - **Cartelle**, con [[new-folder]] per crearne una (vedi [Organizzare i libri](help:savbooks/organise-books)).
 - **Spazio di SavOffice (condiviso con SavDrive)**: quanto spazio usi.
 

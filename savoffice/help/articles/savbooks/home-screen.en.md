@@ -19,7 +19,7 @@ The home is the page you see when you open SavBooks: every book appears with its
 ## The menu on the left
 
 - [[new]] **New**: the **New book** window (see [Templates](help:savbooks/templates)).
-- The sections: [[icon:layout-grid|My books]], [[starred]], [[icon:users|Shared with me]], [[templates]], [[trash]]. [[recent]] is there too: at first it is not pinned, you find it under **More sections**. Which sections to pin and in which order you choose in [[menu:Settings > Look > Sections of the home]] (see [The sections of the home](help:savoffice/home-sections)).
+- The sections: [[icon:layout-grid|My books]], [[starred]], [[icon:users|Shared with me]], [[icon:book-open|To read]] (the [e-books of others](help:savbooks/read-books)), [[templates]], [[trash]]. [[recent]] is there too: at first it is not pinned, you find it under **More sections**. Which sections to pin and in which order you choose in [[menu:Settings > Look > Sections of the home]] (see [The sections of the home](help:savoffice/home-sections)).
 - **Folders**, with [[new-folder]] to create one (see [Organise your books](help:savbooks/organise-books)).
 - **Space of SavOffice (shared with SavDrive)**: how much space you use.
 
