@@ -1,6 +1,6 @@
 <?php
 $description = 'Free online Connect Four (Forza Quattro): play a friend with a room code, a random opponent, on the same device or against the computer. Customise disc colors, clock and chat. No sign-up.';
-$v = '1.3.1.3';
+$v = '1.3.1.4';
 require dirname(__DIR__) . '/gamekit/boot.php';
 $icon = fn($d, $size = 18, $sw = 2.2) => '<svg viewBox="0 0 24 24" width="' . $size . '" height="' . $size . '" fill="none" stroke="currentColor" stroke-width="' . $sw . '" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' . $d . '</svg>';
 $ICON_CLOSE = $icon('<path d="M6 6l12 12M18 6L6 18"/>', 20, 2.4);
@@ -134,17 +134,6 @@ $timeChips = function ($name, $default) {
             <span data-theme-label="light" data-i18n="theme_light" hidden>Light</span>
             <span data-theme-label="dark" data-i18n="theme_dark" hidden>Dark</span>
         </button>
-        <div class="lang-selector" id="lang-selector">
-            <button type="button" class="lang-btn" data-lang="en">EN</button>
-            <button type="button" class="lang-btn" data-lang="it">IT</button>
-            <button type="button" class="lang-btn" data-lang="es">ES</button>
-            <button type="button" class="lang-btn" data-lang="fr">FR</button>
-            <button type="button" class="lang-btn" data-lang="de">DE</button>
-            <button type="button" class="lang-btn" data-lang="pt">PT</button>
-            <button type="button" class="lang-btn" data-lang="zh">ZH</button>
-            <button type="button" class="lang-btn" data-lang="ru">RU</button>
-            <button type="button" class="lang-btn" data-lang="ar">AR</button>
-        </div>
         <button type="button" class="lang-toggle" id="btn-lang-menu" aria-haspopup="dialog"
                 data-i18n-title="language_title">
             <?= $icon('<circle cx="12" cy="12" r="10"/><path d="M2 12h20M12 2a15 15 0 010 20M12 2a15 15 0 000 20"/>', 18, 2) ?>

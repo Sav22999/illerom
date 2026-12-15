@@ -290,14 +290,6 @@ input[type="text"]:focus {
     margin: auto 0;
 }
 
-.lang-selector {
-    position: absolute;
-    top: calc(16px + var(--safe-top));
-    right: 16px;
-    display: flex;
-    gap: 6px;
-}
-
 .site-footer {
     width: 100%;
     max-width: 640px;
@@ -961,35 +953,9 @@ input[type="text"]:focus {
     color: var(--accent-light);
 }
 
-.lang-btn {
-    width: 34px;
-    height: 34px;
-    border-radius: 50%;
-    border: 1px solid var(--border);
-    background: transparent;
-    color: var(--text-muted);
-    font-size: 11px;
-    font-weight: 800;
-    cursor: pointer;
-    transition: all 0.2s;
-}
-
-.lang-btn:hover {
-    color: var(--text);
-    border-color: var(--accent-light);
-}
-
-@media (pointer: coarse) {
-    .lang-btn {
-        width: 40px;
-        height: 40px;
-        font-size: 12px;
-    }
-}
-
-/* Phones: a single language button that opens a sheet with full language names */
+/* The language: one button that opens the list with the full names (nine are too many for a row) */
 .lang-toggle {
-    display: none;
+    display: inline-flex;
     position: absolute;
     top: calc(14px + var(--safe-top));
     right: 14px;
@@ -1089,12 +1055,6 @@ input[type="text"]:focus {
 
 .brand-mark img {
     border-radius: 8px;
-}
-
-.lang-btn.active {
-    background: var(--accent);
-    color: #fff;
-    border-color: var(--accent);
 }
 
 .logo-area {
@@ -3180,14 +3140,6 @@ input[type="text"]:focus {
         padding-top: calc(64px + var(--safe-top));
     }
 
-    .lang-selector {
-        display: none;
-    }
-
-    .lang-toggle {
-        display: inline-flex;
-    }
-
     .logo-title {
         font-size: 32px;
     }
@@ -4024,15 +3976,4 @@ input[type="text"]:focus {
 /* Arrows that mean "go on" point the way the text reads */
 [dir="rtl"] :is(.rules-more, #btn-continue, #btn-solo-end, #btn-end-turn) svg {
     transform: scaleX(-1);
-}
-
-/* Nine languages are too many little buttons next to "Games" on tablets: there the phone's language menu is used */
-@media (max-width: 960px) {
-    .lang-selector {
-        display: none;
-    }
-
-    .lang-toggle {
-        display: inline-flex;
-    }
 }

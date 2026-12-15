@@ -1783,7 +1783,7 @@ function setLanguage(lang) {
         el.setAttribute('aria-label', el.title);
     });
     document.querySelectorAll('[data-i18n-aria]').forEach(el => el.setAttribute('aria-label', t(el.dataset.i18nAria)));
-    document.querySelectorAll('.lang-btn, .lang-option').forEach(btn => btn.classList.toggle('active', btn.dataset.lang === lang));
+    document.querySelectorAll('.lang-option').forEach(btn => btn.classList.toggle('active', btn.dataset.lang === lang));
     const current = document.getElementById('lang-current');
     if (current) current.textContent = lang.toUpperCase();
     document.title = t('app_title') + (lang === 'en' ? ' (Battaglia Navale)' : '') + ' – Saverio Morelli';

@@ -1677,15 +1677,7 @@ document.addEventListener('DOMContentLoaded', () => {
     $('btn-chat-close').addEventListener('click', closePanel);
     $('chat-backdrop').addEventListener('click', closePanel);
 
-    // Language selection (desktop and mobile)
-    document.querySelectorAll('.lang-btn').forEach(btn => {
-        btn.addEventListener('click', () => {
-            const lang = btn.getAttribute('data-lang');
-            setLanguage(lang);
-        });
-    });
-
-    // Mobile language menu
+    // Language menu
     $('btn-lang-menu').addEventListener('click', () => {
         showModal('lang-overlay', true);
     });

@@ -1866,7 +1866,7 @@ function setLanguage(lang) {
     });
 
     // Update lang selector active states
-    document.querySelectorAll('.lang-btn, .lang-option').forEach(btn => {
+    document.querySelectorAll('.lang-option').forEach(btn => {
         const btnLang = btn.getAttribute('data-lang');
         btn.classList.toggle('active', btnLang === lang);
     });
@@ -1896,12 +1896,6 @@ function t(key, vars = {}) {
 }
 
 function initI18n() {
-    document.querySelectorAll('.lang-btn').forEach(btn => {
-        btn.addEventListener('click', () => {
-            const lang = btn.getAttribute('data-lang');
-            setLanguage(lang);
-        });
-    });
     document.querySelectorAll('.lang-option').forEach(opt => {
         opt.addEventListener('click', () => {
             const lang = opt.getAttribute('data-lang');

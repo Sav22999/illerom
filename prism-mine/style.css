@@ -424,7 +424,7 @@ input[type="text"]:focus {
     margin: 0 auto;
 }
 
-.theme-selector, .lang-selector {
+.theme-selector {
     display: flex;
     gap: 2px;
     padding: 3px;
@@ -433,7 +433,7 @@ input[type="text"]:focus {
     border: 1px solid var(--border);
 }
 
-.theme-tab, .lang-btn {
+.theme-tab {
     padding: 6px 11px;
     border-radius: 8px;
     font-size: 13px;
@@ -441,11 +441,12 @@ input[type="text"]:focus {
     color: var(--muted);
 }
 
-.theme-tab.active, .lang-btn.active {
+.theme-tab.active {
     background: var(--surface-3);
     color: var(--text);
 }
 
+/* The language is always one button that opens the list: nine are too many for a row */
 .theme-toggle, .lang-toggle {
     display: none;
     align-items: center;
@@ -456,6 +457,10 @@ input[type="text"]:focus {
     border: 1px solid var(--border);
     font-size: 13px;
     font-weight: 700;
+}
+
+.lang-toggle {
+    display: inline-flex;
 }
 
 .lobby-container {
@@ -2114,11 +2119,11 @@ input[type="text"]:focus {
         display: none;
     }
 
-    .theme-selector, .lang-selector {
+    .theme-selector {
         display: none;
     }
 
-    .theme-toggle, .lang-toggle {
+    .theme-toggle {
         display: inline-flex;
     }
 
@@ -2843,15 +2848,4 @@ input[type="text"]:focus {
 
 [dir="rtl"] :is(.lrn-back, #btn-continue svg) {
     transform: scaleX(-1);
-}
-
-/* Nine languages are too many little buttons next to the theme tabs on tablets: there the phone's language menu is used */
-@media (max-width: 960px) {
-    .lang-selector {
-        display: none;
-    }
-
-    .lang-toggle {
-        display: inline-flex;
-    }
 }

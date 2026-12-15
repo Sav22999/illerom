@@ -1425,7 +1425,6 @@ function applyTranslations() {
         el.title = t(el.dataset.i18nTitle);
         el.setAttribute('aria-label', el.title);
     });
-    document.querySelectorAll('.lang-btn').forEach(btn => btn.classList.toggle('active', btn.dataset.lang === currentLang));
 }
 
 function setLanguage(lang) {
@@ -1451,6 +1450,5 @@ function initI18n() {
         const nav = (navigator.language || 'en').slice(0, 2).toLowerCase();
         if (SUPPORTED_LANGS.includes(nav)) currentLang = nav;
     }
-    document.querySelectorAll('.lang-btn').forEach(btn => btn.addEventListener('click', () => setLanguage(btn.dataset.lang)));
     applyTranslations();
 }

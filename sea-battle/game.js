@@ -1726,7 +1726,7 @@ document.addEventListener('DOMContentLoaded', () => {
     $('btn-panel-close').addEventListener('click', closePanel);
     $('panel-backdrop').addEventListener('click', closePanel);
 
-    document.querySelectorAll('.lang-btn, .lang-option').forEach(btn => btn.addEventListener('click', () => {
+    document.querySelectorAll('.lang-option').forEach(btn => btn.addEventListener('click', () => {
         setLanguage(btn.dataset.lang);
         showModal('lang-overlay', false);
     }));

@@ -1,6 +1,6 @@
 <?php
 $description = 'FaceGuess – a face-guessing game with brand-new characters every match. Play with a friend online or against the computer: 300 levels, Survival and Training. No sign-up needed.';
-$v = '1.8.1.2';
+$v = '1.8.1.3';
 require dirname(__DIR__) . '/gamekit/boot.php';
 ?>
 <!DOCTYPE html>
@@ -104,17 +104,6 @@ require dirname(__DIR__) . '/gamekit/boot.php';
             <span data-theme-label="light" data-i18n="theme_light" hidden>Light</span>
             <span data-theme-label="dark" data-i18n="theme_dark" hidden>Dark</span>
         </button>
-        <div class="lang-selector" id="lang-selector">
-            <button type="button" class="lang-btn" data-lang="en">EN</button>
-            <button type="button" class="lang-btn" data-lang="it">IT</button>
-            <button type="button" class="lang-btn" data-lang="es">ES</button>
-            <button type="button" class="lang-btn" data-lang="fr">FR</button>
-            <button type="button" class="lang-btn" data-lang="de">DE</button>
-            <button type="button" class="lang-btn" data-lang="pt">PT</button>
-            <button type="button" class="lang-btn" data-lang="zh">ZH</button>
-            <button type="button" class="lang-btn" data-lang="ru">RU</button>
-            <button type="button" class="lang-btn" data-lang="ar">AR</button>
-        </div>
         <button type="button" class="lang-toggle" id="btn-lang-menu" aria-haspopup="dialog"
                 data-i18n-title="language_title">
             <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2"

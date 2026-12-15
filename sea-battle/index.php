@@ -1,6 +1,6 @@
 <?php
 $description = 'Free online Sea Battle (Battaglia Navale): place your fleet and sink your opponent\'s. Play a friend with a room code, a random opponent, on the same device or against the computer. No sign-up.';
-$v = '1.5.0.1';
+$v = '1.5.0.2';
 require dirname(__DIR__) . '/gamekit/boot.php';
 $icon = fn($d, $size = 18, $sw = 2.2) => '<svg viewBox="0 0 24 24" width="' . $size . '" height="' . $size . '" fill="none" stroke="currentColor" stroke-width="' . $sw . '" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' . $d . '</svg>';
 $ICON_CLOSE = $icon('<path d="M6 6l12 12M18 6L6 18"/>', 20, 2.4);
@@ -118,11 +118,6 @@ $bonusSwitch = fn($id) => '<label class="option-row compact"><span><span data-i1
                 <span data-theme-label="light" data-i18n="theme_light" hidden>Light</span>
                 <span data-theme-label="dark" data-i18n="theme_dark" hidden>Dark</span>
             </button>
-            <div class="lang-selector" id="lang-selector">
-                <?php foreach (['en', 'it', 'es', 'fr', 'de', 'pt', 'zh', 'ru', 'ar'] as $code): ?>
-                    <button type="button" class="lang-btn" data-lang="<?= $code ?>"><?= strtoupper($code) ?></button>
-                <?php endforeach; ?>
-            </div>
             <button type="button" class="lang-toggle" id="btn-lang-menu" aria-haspopup="dialog"
                     data-i18n-title="language_title">
                 <?= $icon($ICON_GLOBE, 18, 2) ?>
