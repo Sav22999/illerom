@@ -13,7 +13,7 @@
     'use strict';
     var me = document.currentScript || document.querySelector('script[src*="savnewsletters/widget.js"],script[src*="opennewsletter/widget.js"]');
     if (!me) return;
-    var base = me.src.replace(/widget\.js(\?.*)?$/, '').replace(/\/opennewsletter\/$/, '/savnewsletters/');
+    var base = 'https://www.savoffice.eu/savnewsletters/'; // SavNewsletters moved there: the sites that still load this file get their form from the new address
     var origin = new URL(base).origin;
     var frames = [];
 

@@ -23,15 +23,12 @@ RedirectMatch 404 ^/savcalendar/(lib|tools|tests)(/|$)
   </FilesMatch>
 </IfModule>
 
+# SavOffice moved to www.savoffice.eu (2026-12-15): every address of this folder leads to the same one there.
+# 308 keeps the method and the body: the API, the calendars and contacts of the phones, the one-click unsubscribe.
+# Not sw.js (a service worker cannot be redirected: it takes itself away).
 <IfModule mod_rewrite.c>
   RewriteEngine On
-  # Force HTTPS (the session cookie is marked Secure; calendars that ask webcal:// over http follow it)
-  RewriteCond %{HTTPS} !=on
-  RewriteCond %{HTTP:X-Forwarded-Proto} !=https
-  RewriteRule ^ https://%{HTTP_HOST}%{REQUEST_URI} [L,R=301]
-  # The feed for other calendars: feed/<token>.ics
-  RewriteRule ^feed/([a-f0-9]{32})\.ics$ feed/index.php?t=$1 [L,QSA]
-  # The page of an invitation to an event (and the event as .ics): invite/<token>, invite/<token>.ics
-  RewriteRule ^invite/([a-f0-9]{32})$ invite/index.php?t=$1 [L,QSA]
-  RewriteRule ^invite/([a-f0-9]{32})\.ics$ invite/index.php?t=$1&ics=1 [L,QSA]
+  RewriteRule ^(sw\.js)$ - [L]
+  RewriteCond %{THE_REQUEST} \s(/[^\s?]*)
+  RewriteRule ^ https://www.savoffice.eu%1 [R=308,L,NE]
 </IfModule>

@@ -1,31 +1,33 @@
 /*
- * SavDrive — service worker. The shell is kept so the app opens at once; the files themselves and the API always come
- * from the network (nothing of an account is kept in the browser).
- *   pages, scripts and styles: network first, the kept copy when offline · icons: kept copy first
+ * SavOffice moved to https://www.savoffice.eu. This takes the app kept offline in this browser away, so its pages open there; what was
+ * saved in the browser (IndexedDB, localStorage) is not touched.
  */
-importScripts('../assets/savoffice/offline-sw.js'); // the last answers of the API, for when there is no connection (SavOfficeData)
-const CACHE = 'savdrive-85';
-const SHELL = ['./', 'manifest.webmanifest', 'icons/favicon.svg', 'icons/icon-192.png', '../assets/sav/sav.css', '../assets/sav/sav.js', '../assets/savoffice/savoffice.js', '../assets/savoffice/undo.js', '../assets/savoffice/slots.js', '../assets/savoffice/uppanel.js', '../assets/savoffice/uppanel.css', '../assets/savoffice/upask.js', '../assets/savoffice/eta.js', '../identity/identity.css?v=2', '../identity/identity.js?v=3',
-    ...['account.js', 'admin.js', 'app.css', 'app.js', 'check.js', 'drive.js', 'i18n.js', 'icons.js', 'office.js', 'options.js', 'preview.js', 'pubadd.js', 'store.js', 'temp.js', 'ui.js', 'vault.js', 'vaultcore.js', 'version.js', 'zip.js'].map((f) => 'assets/' + f)];
-
-self.addEventListener('install', (e) => e.waitUntil(caches.open(CACHE).then((c) => Promise.allSettled(SHELL.map((u) => c.add(u)))).then(() => self.skipWaiting())));
-self.addEventListener('activate', (e) => e.waitUntil(caches.keys().then((k) => Promise.all(k.filter((x) => x.startsWith('savdrive-') && x !== CACHE).map((x) => caches.delete(x)))).then(() => self.clients.claim())));
-self.addEventListener('fetch', (e) => {
-  if (self.SavOfficeData?.handle(e)) return; // the API: network first, the kept answer when offline (../assets/savoffice/offline-sw.js)
-    const u = new URL(e.request.url);
-    if (e.request.method !== 'GET' || u.origin !== location.origin || u.pathname.includes('/api/')) return;
-    const keep = (r) => {
-        if (r.ok) {
-            const c = r.clone();
-            caches.open(CACHE).then((x) => x.put(e.request, c));
-        }
-        return r;
+/** Whether this browser has work that never reached the account: the recovery page of the new address is opened then. */
+async function waiting() {
+  const count = (db, store, mine) => new Promise((done) => {
+    const r = indexedDB.open(db);
+    r.onupgradeneeded = () => r.transaction.abort(); // not there: not made now
+    r.onerror = () => done(false);
+    r.onsuccess = () => {
+      const d = r.result, end = (x) => { d.close(); done(x); };
+      if (!d.objectStoreNames.contains(store)) return end(false);
+      const q = d.transaction(store).objectStore(store).getAllKeys();
+      q.onsuccess = () => end(q.result.some((k) => mine(String(k))));
+      q.onerror = () => end(false);
     };
-    if (/\/icons\//.test(u.pathname)) {
-        e.respondWith(caches.match(e.request).then((m) => m || fetch(e.request).then(keep)));
-        return;
-    }
-    // no-cache: the scripts asked again to the server (a 304 when nothing changed), never a copy the browser keeps by its
-    // own (the shared ones of /assets/ were kept a year, so a change there did not arrive: Firefox kept the old ones)
-    e.respondWith((e.request.mode === 'navigate' ? fetch(e.request) : fetch(e.request, { cache: 'no-cache' })).then(keep).catch(() => caches.match(e.request, {ignoreSearch: true}).then((m) => m || (e.request.mode === 'navigate' ? caches.match('./') : Response.error()))));
-});
+  });
+  const local = (k) => k.startsWith('local-'), any = () => true;
+  try {
+    return (await Promise.all([count('savdocuments', 'docs', local), count('savbooks', 'docs', local), count('savspreadsheets', 'docs', local),
+      count('savpresentations', 'decks', any), count('savoffice-offline', 'kept', any)])).includes(true);
+  } catch { return false; }
+}
+self.addEventListener('install', () => self.skipWaiting());
+self.addEventListener('activate', (e) => e.waitUntil((async () => {
+  for (const k of await caches.keys()) if (k.startsWith('savdrive-') || k === 'sodata-savdrive') await caches.delete(k);
+  await self.clients.claim();
+  const open = await self.clients.matchAll({ type: 'window' });
+  await self.registration.unregister();
+  const to = (await waiting()) ? 'https://www.savoffice.eu/recover/' : '';
+  for (const c of open) try { await c.navigate(to || c.url); } catch { /* the next visit goes there by itself */ }
+})()));

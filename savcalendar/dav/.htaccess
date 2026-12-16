@@ -1,16 +1,7 @@
-# SavCalendar — CalDAV: every address under dav/ goes to index.php, with the Authorization header passed on to PHP
-# (under FastCGI/CGI Apache does not hand it over by itself)
-Options -Indexes
-DirectoryIndex index.php
+# SavOffice moved to www.savoffice.eu (2026-12-15): WebDAV, CalDAV and CardDAV answer there (308 keeps the method)
+Options -Indexes -MultiViews
 <IfModule mod_rewrite.c>
   RewriteEngine On
-  RewriteCond %{HTTPS} !=on
-  RewriteCond %{HTTP:X-Forwarded-Proto} !=https
-  RewriteRule ^ https://%{HTTP_HOST}%{REQUEST_URI} [L,R=301]
-  RewriteRule .* - [E=HTTP_AUTHORIZATION:%{HTTP:Authorization}]
-  RewriteCond %{REQUEST_FILENAME} !-f
-  RewriteRule ^ index.php [L]
-</IfModule>
-<IfModule mod_headers.c>
-  Header set Cache-Control "no-store"
+  RewriteCond %{THE_REQUEST} \s(/[^\s?]*)
+  RewriteRule ^ https://www.savoffice.eu%1 [R=308,L,NE]
 </IfModule>
