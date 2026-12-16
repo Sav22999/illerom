@@ -15,13 +15,10 @@ $crumb = fn(array $items) => ['@type' => 'BreadcrumbList', 'itemListElement' => 
 $abs = fn(string $u): string => is_external($u) ? $u : $site['url'] . $u;
 
 if ($page === 'home') {
-    // the list as the home shows it: the apps of SavOffice are one entry, the suite
     $list = [];
     foreach ($projects as $s => $p) {
-        if (isset($p['suite'])) continue;
         $list[] = [$p['name'], $site['url'] . $base . "projects/$s/", $p[$lang][0]];
     }
-    array_unshift($list, ['SavOffice', $site['url'] . '/savoffice/?lang=' . $lang, $t['feat_h']]);
     $graph[] = ['@type' => 'CollectionPage', '@id' => $url . '#page', 'url' => $url, 'name' => $t['home_title'], 'description' => $t['home_desc'], 'inLanguage' => $lang,
         'isPartOf' => ['@id' => $website['@id']], 'primaryImageOfPage' => $site['url'] . "/assets/brand/og-$lang.png",
         'mainEntity' => ['@type' => 'ItemList', 'numberOfItems' => count($list), 'itemListElement' => array_map(fn($i, $x) => ['@type' => 'ListItem', 'position' => $i + 1, 'name' => $x[0], 'url' => $x[1], 'description' => $x[2]], array_keys($list), $list)]];

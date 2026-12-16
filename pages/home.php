@@ -1,28 +1,6 @@
 <?php
-// The apps of SavOffice are one card that leads to the page of the suite (../savoffice/), in the place of the first of
-// them; their own pages stay, reachable from there and from the search of the suite card.
-$suite = array_filter($projects, fn($p) => ($p['suite'] ?? '') === 'savoffice');
-ksort($suite); // alphabetical, as on the page of the suite and in the SavOffice button
-$home = [];
-foreach ($projects as $s => $p) {
-    if (!isset($p['suite'])) { $home[$s] = $p; continue; }
-    if (isset($home['savoffice'])) continue;
-    $members = array_map(fn($x) => $x['name'], $suite);
-    $words = fn(string $l) => implode(' ', array_map(fn($x) => $x[$l][0] . ' ' . implode(' ', $x[$l][2]), $suite));
-    $home['savoffice'] = [
-        'name' => 'SavOffice', 'cat' => 'work', 'level' => 3, 'account' => 'required',
-        'offline' => false, 'play' => '', // only some of the apps work offline: their own pages say which
-        'url' => '/savoffice/' . ($lang === 'it' ? '?lang=it' : '?lang=en'), 'page' => '/savoffice/?lang=' . $lang, 'apps' => array_keys($suite),
-        'it' => ['Un ufficio libero, aperto, tuo: ' . count($suite) . ' app che lavorano insieme.', 'File, foto, documenti, PDF, fogli di calcolo, libri, presentazioni, calendario, sondaggi, attività, moduli, lavagna, quaderni, posta, contatti, podcast, spese condivise, newsletter, conversione e compressione dei file, codici di verifica. ' . implode(' ', $members), [$words('it')]],
-        'en' => ['A free, open office of your own: ' . count($suite) . ' apps that work together.', 'Files, photos, documents, PDFs, spreadsheets, books, presentations, calendar, polls, tasks, forms, whiteboard, notebooks, email, contacts, podcasts, shared expenses, newsletters, file conversion and compression, verification codes. ' . implode(' ', $members), [$words('en')]],
-    ];
-}
-$projects = $home;
-?>
-<?php
 $games = count(array_filter($projects, fn($x) => $x['cat'] === 'games'));
-$stats = [[count($projects), $t['stat_projects']], [$games, $t['stat_games']], [count($suite), $t['stat_apps']], [0, $t['stat_ads']]];
-$q = '?lang=' . $lang;
+$stats = [[count($projects), $t['stat_projects']], [$games, $t['stat_games']], [count(array_filter($projects, fn($x) => $x['play'] !== '')), $t['stat_android']], [0, $t['stat_ads']]];
 ?>
 <section class="hero">
     <div class="wrap hero-in">
@@ -52,23 +30,16 @@ $q = '?lang=' . $lang;
     </div>
 </section>
 
-<?php if ($suite): ?>
-<section class="wrap feat" aria-labelledby="feat-h">
-    <div class="feat-in">
-        <div class="feat-text">
-            <p class="kicker"><?= bars() ?><?= e($t['feat_kicker']) ?></p>
-            <h2 id="feat-h"><?= preg_replace('/^SavOffice/u', '<span class="sav">Sav</span>Office', e($t['feat_h'])) ?></h2>
-            <p><?= e(sprintf($t['feat_p'], count($suite))) ?></p>
-            <sav-button href="/savoffice/<?= $q ?>" variant="primary"><?= e($t['feat_go']) ?></sav-button>
+<section class="wrap moved" aria-labelledby="moved-h">
+    <div class="moved-in">
+        <img src="<?= asset('projects/savoffice.png') ?>" alt="" width="72" height="72">
+        <div class="moved-text">
+            <h2 id="moved-h"><?= preg_replace('/^SavOffice/u', '<span class="sav">Sav</span>Office', e($t['moved_h'])) ?></h2>
+            <p><?= e(sprintf($t['moved_p'], count($site['savoffice_apps']))) ?></p>
         </div>
-        <ul class="feat-apps" aria-label="<?= e($t['feat_apps']) ?>">
-            <?php foreach ($suite as $a => $x): ?>
-                <li><a href="/savoffice/<?= $a ?>/<?= $q ?>" title="<?= e($x[$lang][0]) ?>"><img src="/<?= $a ?>/icons/favicon.svg" alt="" width="56" height="56" loading="lazy"><span><?= pname($x['name']) ?></span></a></li>
-            <?php endforeach; ?>
-        </ul>
+        <sav-button href="<?= e($site['savoffice']) ?>?lang=<?= $lang ?>" variant="primary"><?= e($t['moved_go']) ?></sav-button>
     </div>
 </section>
-<?php endif; ?>
 
 <section class="wrap list" id="projects" aria-labelledby="list-h">
     <div class="list-head">

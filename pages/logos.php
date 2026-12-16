@@ -9,11 +9,10 @@ $logo = function (string $name, string $dir): ?array {
     return [$name, $png, $svg];
 };
 $groups = [
-    [$t['lg_suite'], array_filter(array_map(fn($s) => $logo($projects[$s]['name'], $s), array_keys(array_filter($projects, fn($p) => ($p['suite'] ?? '') === 'savoffice'))))],
-    [$t['lg_projects'], array_filter(array_map(fn($s) => $logo($projects[$s]['name'], $s), array_keys(array_filter($projects, fn($p) => !isset($p['suite'])))))],
+    [$t['lg_projects'], array_filter(array_map(fn($s) => $logo($projects[$s]['name'], $s), array_keys($projects)))],
 ];
 // each group in alphabetical order
-foreach ([0, 1] as $i) usort($groups[$i][1], fn($a, $b) => strcasecmp($a[0], $b[0]));
+foreach (array_keys($groups) as $i) usort($groups[$i][1], fn($a, $b) => strcasecmp($a[0], $b[0]));
 ?>
 <section class="wrap prose">
     <h1><?= e($t['lg_h1']) ?></h1>
@@ -28,7 +27,7 @@ foreach ([0, 1] as $i) usort($groups[$i][1], fn($a, $b) => strcasecmp($a[0], $b[
     <?php endforeach; ?>
     <p><a href="<?= e($site['contact']) ?>"><?= e($t['help_contact']) ?></a> · <a href="<?= $base ?>terms/"><?= e($t['terms_title']) ?></a></p>
     <p class="note"><?= e($t['lg_updated']) ?></p>
-    <p><?= e($t['lg_so']) ?> <a href="/savoffice/logos/?lang=<?= $lang ?>"><?= e($t['lg_so_link']) ?></a>.</p>
+    <p><?= e($t['lg_so']) ?> <a href="<?= e($site['savoffice']) ?>logos/?lang=<?= $lang ?>"><?= e($t['lg_so_link']) ?></a>.</p>
     <?php readfile(ROOT . "/assets/brand/sheet-$lang.html"); // versions, colours, typeface, space, correct and wrong uses of Illerom and SavOffice (made with the brand files) ?>
 </section>
 

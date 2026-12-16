@@ -1,4 +1,4 @@
-<?php /** The common terms of use of the portal, its projects and SavOffice (data/strings.php: terms). */ ?>
+<?php /** The common terms of use of the portal and its projects (data/strings.php: terms). */ ?>
 <section class="wrap prose">
     <h1><?= e($t['terms_h1']) ?></h1>
     <?php foreach ($t['terms'] as [$h, $x]): ?>

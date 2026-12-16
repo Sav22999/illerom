@@ -52,9 +52,9 @@ if (preg_match('#^/(it|en)((?:/projects/[a-z0-9-]+|/about|/privacy|/terms|/statu
     header('Location: /' . $m[1] . $m[2] . '/', true, 301);
     return;
 }
-// the apps of SavOffice have their page inside the page of the suite (savoffice/app.php)
-if (preg_match('#^/(it|en)/projects/([a-z0-9-]+)/$#', $path, $m) && ($projects[$m[2]]['suite'] ?? '') === 'savoffice') {
-    header('Location: /savoffice/' . $m[2] . '/?lang=' . $m[1], true, 301);
+// SavOffice and its apps have a site of their own
+if (preg_match('#^/(it|en)/projects/([a-z0-9-]+)/$#', $path, $m) && ($m[2] === 'savoffice' || in_array($m[2], $site['savoffice_apps'], true))) {
+    header('Location: ' . $site['savoffice'] . ($m[2] === 'savoffice' ? '' : "apps/$m[2]/") . '?lang=' . $m[1], true, 301);
     return;
 }
 if (preg_match('#^/(it|en)/projects/?$#', $path, $m)) {

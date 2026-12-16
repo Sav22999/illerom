@@ -29,10 +29,15 @@ On the server Apache needs `mod_rewrite` (see `.htaccess`).
 | `cron/`                             | Daily clean-up and reminders of the projects                                                                            |
 | `move/`, `assets/move.js`           | Arrival of who comes from saveriomorelli.com: copies once what a project had saved in the browser                       |
 | `assets/sav/`                       | SavComponents 1.3.4 (Tilt style), a local copy of `v/1.3.4/` (same bytes as its `integrity.json`)                       |
-| `desktop/`                          | SavOffice for Mac: the Toolbox (Electron) that installs the apps of SavOffice, keeps them offline and up to date (its README) |
 | `assets/projects/`                  | `<slug>.png` (icon) and `<slug>/1.jpg`… (screenshots)                                                                   |
 | `tools/brand.sh`                    | Redraws the icons and the Open Graph banner                                                                             |
 | `data/typeface.json`, `tools/typeface.py` | Illerom Bars: the letters as bars, and the script that builds `assets/fonts/illerom-bars.ttf` and `.woff`; `/<lang>/typeface/` shows it |
+
+## SavOffice
+
+SavOffice (the folders `sav*`, except `savawards/`, and `savoffice/`, `desktop/`) moved in December 2026 to
+[www.savoffice.eu](https://www.savoffice.eu), with [a repository of its own](https://github.com/Sav22999/savoffice). Here
+`.htaccess` sends its old addresses there: what is left of those folders is not served and not developed any more.
 
 ## Add a project
 

@@ -1,5 +1,5 @@
 <?php
-// how many projects (the apps of SavOffice one by one) are at each level
+// how many projects are at each level
 $perLevel = array_count_values(array_map(fn($p) => (int)$p['level'], $projects));
 $cnt = fn(int $n): string => $n === 1 ? $t['count_one'] : sprintf($t['count_many'], $n);
 ?>

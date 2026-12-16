@@ -19,14 +19,9 @@ $factIcon = ['noaccount' => 'nouser', 'offline' => 'offline', 'android' => 'phon
                 <span class="plevel" title="<?= e($t['level_text'][$p['level']]) ?>"><?= bars($p['level']) ?><?= e($t['levels'][$p['level']]) ?></span>
             </div>
             <div class="pj-body">
-                <p class="pj-kind"><?= e(empty($p['apps']) ? $t['cat_one'][$p['cat']] : 'Suite') ?></p>
-                <h3><a href="<?= e($p['page'] ?? $base . "projects/$s/") ?>"><?= pname($p['name']) ?></a></h3>
+                <p class="pj-kind"><?= e($t['cat_one'][$p['cat']]) ?></p>
+                <h3><a href="<?= e($base . "projects/$s/") ?>"><?= pname($p['name']) ?></a></h3>
                 <p class="pj-tag"><?= e($p[$lang][0]) ?></p>
-                <?php if (!empty($p['apps'])): ?>
-                    <ul class="pj-apps" aria-label="<?= e($p['name']) ?>">
-                        <?php foreach ($p['apps'] as $a): ?><li><img src="/<?= $a ?>/icons/favicon.svg" alt="" width="26" height="26" loading="lazy" title="<?= e('Sav' . ucfirst(substr($a, 3))) ?>"></li><?php endforeach; ?>
-                    </ul>
-                <?php endif; ?>
             </div>
             <div class="pj-foot">
                 <ul class="pj-facts">

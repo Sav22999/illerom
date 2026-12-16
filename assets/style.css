@@ -2304,109 +2304,54 @@ a, button {
 .stat-2, .wn-2 { --c: var(--note-green); --r: -1.1deg; }
 .stat-3, .wn-3 { --c: var(--note-pink); --r: 1.7deg; }
 
-/* featured: SavOffice on a card with a blue note behind */
-.feat {
-    padding-block: clamp(1rem, 3vw, 2rem) clamp(3.5rem, 7vw, 5.5rem);
+/* SavOffice has moved: a note that says where */
+.moved {
+    padding-block: clamp(.5rem, 2vw, 1.25rem) clamp(2.75rem, 6vw, 4.5rem);
 }
 
-.feat-in {
+.moved-in {
     position: relative;
     isolation: isolate;
     display: grid;
-    grid-template-columns: minmax(0, .85fr) minmax(0, 1.15fr);
-    gap: clamp(1.75rem, 4vw, 3.5rem);
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    gap: clamp(1rem, 2.5vw, 2rem);
     align-items: center;
-    padding: clamp(1.5rem, 4vw, 3rem);
+    padding: clamp(1.1rem, 2.5vw, 1.75rem) clamp(1.1rem, 3vw, 2.25rem);
 }
 
-.feat-in::before, .feat-in::after {
+.moved-in::before, .moved-in::after {
     content: "";
     position: absolute;
     inset: 0;
 }
 
-.feat-in::before {
+.moved-in::before {
     z-index: -1;
     background: var(--sav-color-surface);
     border: 1px solid var(--sav-color-border);
     box-shadow: 0 24px 50px -30px rgb(42 20 48 / .5);
 }
 
-.feat-in::after {
+.moved-in::after {
     z-index: -2;
     background: var(--note-blue);
-    rotate: 1.6deg;
-    translate: .4rem .5rem;
+    rotate: .9deg;
+    translate: .3rem .4rem;
 }
 
-.feat h2 {
-    font-size: clamp(1.7rem, 1.2rem + 1.7vw, 2.5rem);
-    margin-bottom: .8rem;
+.moved img {
+    width: clamp(3rem, 2.4rem + 2vw, 4.5rem);
+    height: auto;
 }
 
-.feat-text > p:not(.kicker) {
+.moved h2 {
+    font-size: clamp(1.3rem, 1.05rem + 1vw, 1.8rem);
+    margin-bottom: .3rem;
+}
+
+.moved p {
     color: var(--sav-color-text-muted);
-    max-width: 34em;
-    margin-bottom: 1.5rem;
-}
-
-.feat-apps {
-    display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(6.4rem, 1fr)); /* as many as fit: the suite keeps growing */
-    gap: .4rem;
-}
-
-.feat-apps a {
-    position: relative;
-    isolation: isolate;
-    display: grid;
-    justify-items: center;
-    gap: .4rem;
-    padding: .55rem .2rem .5rem;
-    text-decoration: none;
-    text-align: center;
-    font-size: .74rem;
-    font-weight: 600;
-}
-
-.feat-apps a::before {
-    content: "";
-    position: absolute;
-    inset: 0;
-    z-index: -1;
-    background: var(--sav-color-surface-2);
-    rotate: var(--r, -2deg);
-    transition: rotate .3s var(--sav-easing), background .2s;
-}
-
-.feat-apps li:nth-child(odd) a {
-    --r: 1.8deg;
-}
-
-.feat-apps li:nth-child(3n) a {
-    --r: -1deg;
-}
-
-.feat-apps a:hover::before, .feat-apps a:focus-visible::before {
-    rotate: 0deg;
-    background: color-mix(in oklab, var(--note-yellow) 55%, var(--sav-color-surface));
-}
-
-.feat-apps img {
-    width: 2.5rem;
-    height: 2.5rem;
-    transition: transform .3s var(--sav-easing);
-}
-
-.feat-apps a:hover img {
-    transform: translateY(-3px) rotate(-5deg);
-}
-
-.feat-apps span {
-    max-width: 100%;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
+    max-width: 40em;
 }
 
 /* the list */
@@ -2542,19 +2487,6 @@ a, button {
 }
 
 /* the apps of a suite: little icons side by side, each whole (they used to overlap, which hid half of each) */
-.pj-apps {
-    display: flex;
-    flex-wrap: wrap;
-    gap: .3rem;
-    margin-top: .55rem;
-}
-
-.pj-apps img {
-    display: block;
-    width: 1.3rem;
-    height: 1.3rem;
-}
-
 .pj-foot {
     display: flex;
     align-items: center;
@@ -2718,7 +2650,7 @@ a, button {
 
 .homes-list {
     display: grid;
-    grid-template-columns: repeat(4, minmax(0, 1fr));
+    grid-template-columns: repeat(5, minmax(0, 1fr));
     gap: 1.1rem;
 }
 
@@ -2784,9 +2716,10 @@ a, button {
     }
 }
 
-@media (max-width: 56rem) {
-    .feat-in {
-        grid-template-columns: minmax(0, 1fr);
+/* two per row: the first one takes a row of its own, so none is left alone */
+@media (min-width: 40.01rem) and (max-width: 64rem) {
+    .homes-list li:first-child {
+        grid-column: 1 / -1;
     }
 }
 
@@ -2807,31 +2740,12 @@ a, button {
         padding: .8rem 1rem;
     }
 
-    .feat-in {
-        padding: 1.4rem 1.1rem;
+    .moved-in {
+        grid-template-columns: auto minmax(0, 1fr);
     }
 
-    .feat-apps {
-        grid-template-columns: repeat(5, minmax(0, 1fr));
-        gap: .35rem;
-    }
-
-    .feat-apps a {
-        padding: .65rem .2rem;
-    }
-
-    .feat-apps img {
-        width: 2.3rem;
-        height: 2.3rem;
-    }
-
-    /* the names are still read by screen readers */
-    .feat-apps span {
-        position: absolute;
-        width: 1px;
-        height: 1px;
-        overflow: hidden;
-        clip-path: inset(50%);
+    .moved-in sav-button {
+        grid-column: 1 / -1;
     }
 
     /* a project: the note on the left, the words on the right */

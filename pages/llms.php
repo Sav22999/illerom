@@ -8,10 +8,7 @@ header('Content-Type: text/plain; charset=utf-8');
 header('X-Robots-Tag: noindex'); // for machines that read it, not a page to find in search results
 $t = $strings['en'];
 $u = $site['url'];
-$own = array_filter($projects, fn($p) => !isset($p['suite']));
-$suite = array_filter($projects, fn($p) => ($p['suite'] ?? '') === 'savoffice');
-ksort($suite);
-$page = fn(string $s, array $p): string => isset($p['suite']) ? "$u/savoffice/$s/?lang=en" : "$u/en/projects/$s/";
+$page = fn(string $s, array $p): string => "$u/en/projects/$s/";
 $open = fn(array $p): string => $p['url'] === '' ? '' : (is_external($p['url']) ? $p['url'] : $u . $p['url']);
 $kinds = ['games' => 'Games', 'work' => 'Apps for work', 'home' => 'Apps for the home', 'learn' => 'Apps for studying'];
 
@@ -41,22 +38,18 @@ $item = function (string $s, array $p) use ($full, $t, $page, $open, $site): str
 echo "# Illerom\n\n";
 echo "> Illerom (www.illerom.eu) is the portal of the open projects by Saverio Morelli: games, apps and free alternatives to the usual services, to try right away, even before they are finished. Every project is free, open source, without adverts or third-party tracking, and in Italian and English.\n\n";
 echo "The name is \"Morelli\" read backwards. Each project shows how far along it is with the three bars of the mark: " . implode('; ', array_map(fn($n) => "{$t['levels'][$n]}: " . rtrim($t['level_text'][$n], '.'), [3, 2, 1])) . "\n\n";
-echo "SavOffice is the office suite of Illerom: " . count($suite) . " apps that work together (" . implode(', ', array_map(fn($p) => $p['name'], $suite)) . "), with one account, the same look and the data in the European Union. The bigger projects of the same author (Notefox, Sav PDF Viewer, SavAccount, SavComponents) have their own sites, listed on https://www.saveriomorelli.com/.\n\n";
+echo "The bigger projects of the same author have their own sites: " . implode(', ', array_map(fn($b) => "[$b[0]]($b[1]) ({$b[3]['en']})", $site['big'])) . ". SavOffice was on this site until December 2026: it is now on {$site['savoffice']}, and its old addresses lead there.\n\n";
 
 echo "## Pages\n\n";
 echo "- [Home]($u/en/): all the projects, with search and filters (Italian: $u/it/)\n";
 echo "- [About]($u/en/about/): what Illerom is, the name, the rules, the status of the projects\n";
-echo "- [SavOffice]($u/savoffice/?lang=en): the suite of " . count($suite) . " apps (also at https://savoffice.eu)\n";
 echo "- [Illerom Bars]($u/en/typeface/): the typeface made from the mark, free to download\n";
 echo "- [Status]($u/en/status/): whether the services and their databases are working\n";
 echo "- [Privacy]($u/en/privacy/): the portal sets no cookies and has no analytics\n";
-echo "- [Terms of use]($u/en/terms/): the common terms of the portal, its projects and SavOffice, with how to report illegal content (Digital Services Act); only the Italian text is legally binding\n\n";
+echo "- [Terms of use]($u/en/terms/): the common terms of the portal and its projects, with how to report illegal content (Digital Services Act); only the Italian text is legally binding\n\n";
 
-echo "## SavOffice\n\n";
-foreach ($suite as $s => $p) echo $item($s, $p);
-echo $full ? '' : "\n";
 foreach ($kinds as $k => $title) {
-    $list = array_filter($own, fn($p) => $p['cat'] === $k);
+    $list = array_filter($projects, fn($p) => $p['cat'] === $k);
     if (!$list) continue;
     echo "## $title\n\n";
     foreach ($list as $s => $p) echo $item($s, $p);
