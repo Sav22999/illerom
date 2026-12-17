@@ -1,13 +1,4 @@
 /* Fonts live in the project: no request to third parties (licence in fonts/OFL.txt) */
-/* Stack Sans Notch is the signature of Saverio Morelli: only .credit-name uses it, never the game */
-@font-face {
-    font-family: 'Stack Sans Notch';
-    src: url('fonts/stack-sans-notch.ttf') format('truetype');
-    font-weight: 200 700;
-    font-style: normal;
-    font-display: swap;
-}
-
 @font-face {
     font-family: 'Inter';
     src: url('fonts/inter-latin-ext-wght-normal.woff2') format('woff2');
@@ -469,27 +460,6 @@ svg.i {
     flex-direction: column;
     align-items: flex-start;
     gap: 4px;
-}
-
-.credit {
-    color: var(--muted);
-    text-decoration: none;
-    display: inline-flex;
-    align-items: baseline;
-    gap: 7px;
-    flex-wrap: wrap;
-}
-
-.credit-name {
-    font-family: 'Stack Sans Notch', 'Inter', system-ui, sans-serif;
-    font-size: 1.08rem;
-    color: var(--text);
-    letter-spacing: .01em;
-    transition: color .15s;
-}
-
-.credit:hover .credit-name, .credit:focus-visible .credit-name {
-    color: var(--primary);
 }
 
 .credit-ai {

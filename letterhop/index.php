@@ -56,6 +56,7 @@ require dirname(__DIR__) . '/gamekit/boot.php';
     <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
     <link rel="manifest" href="manifest.webmanifest">
     <?php gamekit_head(); ?>
+    <link rel="stylesheet" href="../assets/brand/credit.css?v=1">
     <link rel="stylesheet" href="style.css?v=<?= $v ?>">
     <script>try {
             var t = JSON.parse(localStorage.getItem('letterhop.theme'));

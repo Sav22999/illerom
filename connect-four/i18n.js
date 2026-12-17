@@ -79,7 +79,7 @@ const translations = {
 
         // Footer & general
         theme_title: 'Theme', theme_auto: 'Auto', theme_light: 'Light', theme_dark: 'Dark',
-        credit_by: 'A project by',
+        credit_by: 'Developed by',
         credit_ai: 'Built with Claude AI',
         release_notes: 'Release notes',
         latest: 'Latest',
@@ -290,7 +290,7 @@ const translations = {
 
         // Footer & general
         theme_title: 'Tema', theme_auto: 'Auto', theme_light: 'Chiaro', theme_dark: 'Scuro',
-        credit_by: 'Un progetto di',
+        credit_by: 'Sviluppato da',
         credit_ai: 'Sviluppato con Claude AI',
         release_notes: 'Note di rilascio',
         latest: 'Ultima',
@@ -487,7 +487,7 @@ const translations = {
         random_color: 'Aleatorio',
         computer: 'Ordenador',
         theme_title: 'Tema', theme_auto: 'Auto', theme_light: 'Claro', theme_dark: 'Oscuro',
-        credit_by: 'Un proyecto de',
+        credit_by: 'Developed by',
         credit_ai: 'Desarrollado con Claude AI',
         release_notes: 'Notas de versión',
         latest: 'Última',
@@ -672,7 +672,7 @@ const translations = {
         random_color: 'Aléatoire',
         computer: 'Ordinateur',
         theme_title: 'Thème', theme_auto: 'Auto', theme_light: 'Clair', theme_dark: 'Sombre',
-        credit_by: 'Un projet de',
+        credit_by: 'Developed by',
         credit_ai: 'Conçu avec Claude AI',
         release_notes: 'Notes de version',
         latest: 'Dernière',
@@ -857,7 +857,7 @@ const translations = {
         random_color: 'Zufällig',
         computer: 'Computer',
         theme_title: 'Design', theme_auto: 'Auto', theme_light: 'Hell', theme_dark: 'Dunkel',
-        credit_by: 'Ein Projekt von',
+        credit_by: 'Developed by',
         credit_ai: 'Erstellt mit Claude AI',
         release_notes: 'Versionshinweise',
         latest: 'Aktuell',
@@ -1054,7 +1054,7 @@ const translations = {
 
         // Footer & general
         theme_title: 'Tema', theme_auto: 'Automático', theme_light: 'Claro', theme_dark: 'Escuro',
-        credit_by: 'Um projeto de',
+        credit_by: 'Developed by',
         credit_ai: 'Feito com Claude AI',
         release_notes: 'Novidades',
         latest: 'Mais recente',
@@ -1264,7 +1264,7 @@ const translations = {
 
         // Footer & general
         theme_title: '主题', theme_auto: '自动', theme_light: '浅色', theme_dark: '深色',
-        credit_by: '项目作者',
+        credit_by: 'Developed by',
         credit_ai: '借助 Claude AI 打造',
         release_notes: '更新日志',
         latest: '最新',
@@ -1474,7 +1474,7 @@ const translations = {
 
         // Footer & general
         theme_title: 'Тема', theme_auto: 'Авто', theme_light: 'Светлая', theme_dark: 'Тёмная',
-        credit_by: 'Проект от',
+        credit_by: 'Developed by',
         credit_ai: 'Сделано с Claude AI',
         release_notes: 'Что нового',
         latest: 'Последняя',
@@ -1684,7 +1684,7 @@ const translations = {
 
         // Footer & general
         theme_title: 'المظهر', theme_auto: 'تلقائي', theme_light: 'فاتح', theme_dark: 'داكن',
-        credit_by: 'مشروع من',
+        credit_by: 'Developed by',
         credit_ai: 'صُنع بمساعدة Claude AI',
         release_notes: 'ملاحظات الإصدار',
         latest: 'الأحدث',

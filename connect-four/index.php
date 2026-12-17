@@ -109,6 +109,7 @@ $timeChips = function ($name, $default) {
     <link rel="preload" href="fonts/fredoka-latin.woff2" as="font" type="font/woff2" crossorigin>
     <link rel="preload" href="fonts/nunito-latin.woff2" as="font" type="font/woff2" crossorigin>
     <?php gamekit_head(); ?>
+    <link rel="stylesheet" href="../assets/brand/credit.css?v=1">
     <link rel="stylesheet" href="style.css?v=<?= $v ?>">
 </head>
 <body data-board="plum" data-v="<?= $v ?>">
@@ -366,9 +367,8 @@ $timeChips = function ($name, $default) {
 
         <footer class="site-footer">
             <div class="credit-block">
-                <a class="credit" href="https://www.saveriomorelli.com/" target="_blank" rel="noopener"><span
-                            data-i18n="credit_by">A project by</span> <span
-                            class="credit-name">Saverio Morelli</span></a>
+                <a class="sm-credit" href="https://www.saveriomorelli.com/" target="_blank" rel="noopener"><span
+                            data-i18n="credit_by">Developed by</span> Saverio Morelli</a>
                 <span class="credit-ai"><svg viewBox="0 0 24 24" width="12" height="12" fill="currentColor"
                                              aria-hidden="true"><path
                                 d="M12 2.5l2.2 6.6 6.8 2.4-6.8 2.4L12 20.5l-2.2-6.6L3 11.5l6.8-2.4z"/></svg><span

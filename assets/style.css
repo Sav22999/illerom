@@ -1386,11 +1386,6 @@ code {
     gap: .7rem;
 }
 
-.foot-who a {
-    font-weight: 600;
-    color: var(--sav-color-text);
-}
-
 .foot-links {
     display: flex;
     flex-wrap: wrap;

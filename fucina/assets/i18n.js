@@ -110,7 +110,7 @@
             'The course counts as finished: the next ones are open.': 'Il corso conta come finito: i successivi sono aperti.',
             'Release notes': 'Note di rilascio',
             'Close': 'Chiudi',
-            'A project by': 'Un progetto di',
+            'Developed by': 'Sviluppato da',
             'Support the project': 'Sostieni il progetto',
             'Donate': 'Dona',
             'Fucina is open source and free. A donation supports the project.': 'Fucina è open source e gratuita. Una donazione è un supporto al progetto.',

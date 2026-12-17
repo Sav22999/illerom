@@ -153,11 +153,11 @@ const LOGO = `<svg aria-hidden="true" viewBox="0 0 64 64"><defs><linearGradient 
 
 function credit() {
     return h('div.credit-block',
-        h('a.credit', {
+        h('a.sm-credit.on-light', {
             href: 'https://www.saveriomorelli.com/',
             target: '_blank',
             rel: 'noopener'
-        }, h('span', t('credit_by')), h('span.credit-name', 'Saverio Morelli')),
+        }, h('span', t('credit_by')), ' Saverio Morelli'),
         h('span.credit-ai', t('credit_ai')));
 }
 

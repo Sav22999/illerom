@@ -3746,47 +3746,9 @@ img.flag.big {
     margin-left: -4px;
 }
 
-/* "Developed with ♥ by Saverio Morelli" (profile): the font of saveriomorelli.com */
-@font-face {
-    font-family: 'Stack Sans Notch';
-    src: url('/assets/fonts/stack-sans-notch.ttf') format('truetype');
-    font-weight: normal;
-    font-style: normal;
-    font-display: swap;
-}
-
-.dev-credit {
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    gap: 6px;
+.made-by {
     margin: 30px auto 8px;
-    padding: 8px 12px;
-    width: fit-content;
-    font-family: 'Stack Sans Notch', 'Inter', sans-serif;
-    font-size: 1rem;
-    color: var(--muted);
-    text-decoration: none;
-    border-radius: 999px;
-    letter-spacing: .01em;
-}
-
-.dev-credit:hover {
-    color: var(--text);
-    background: var(--surface-2);
-}
-
-.dev-credit .dev-name {
-    color: var(--text);
-}
-
-.dev-heart {
-    display: inline-flex;
-    transition: transform .2s;
-}
-
-.dev-credit:hover .dev-heart {
-    transform: scale(1.2);
+    text-align: center;
 }
 
 /* Email check: the only screen of an account that hasn't confirmed its address */

@@ -38,6 +38,7 @@
     <script src="<?= asset('theme.js') ?>"></script>
     <link rel="stylesheet" href="<?= asset('sav/sav.css') ?>">
     <link rel="stylesheet" href="<?= asset('style.css') ?>">
+    <link rel="stylesheet" href="<?= asset('brand/credit.css') ?>">
     <script src="<?= asset('sav/sav.js') ?>" defer></script>
     <script src="<?= asset('app.js') ?>" defer></script>
     <?php if ($page === 'status'): ?>

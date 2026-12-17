@@ -35,7 +35,8 @@ header('Referrer-Policy: strict-origin-when-cross-origin');
     <!-- SavComponents (Soft style, the default): the controls of the app; app.css gives them the colours of MyCurriculum -->
     <link rel="stylesheet" href="../assets/sav/sav.css?v=1.3.5">
     <link rel="stylesheet" href="../identity/identity.css?v=2">
-    <link rel="stylesheet" href="assets/app.css?v=7">
+    <link rel="stylesheet" href="../assets/brand/credit.css?v=1">
+    <link rel="stylesheet" href="assets/app.css?v=8">
     <link rel="stylesheet" href="assets/cv.css?v=3">
 </head>
 <body>

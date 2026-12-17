@@ -507,11 +507,11 @@ function brand() {
 
 function credit() {
     return h('footer.site-foot', h('a', {href: 'privacy.html'}, t('privacy')), ' · ',
-        h('a.credit', {
+        h('a.sm-credit', {
             href: 'https://www.saveriomorelli.com/',
             target: '_blank',
             rel: 'noopener'
-        }, h('span', t('made_by')), h('span.credit-name', 'Saverio Morelli')));
+        }, h('span', t('made_by')), ' Saverio Morelli'));
 }
 
 // ---------------------------------------------------------------- landing and accounts

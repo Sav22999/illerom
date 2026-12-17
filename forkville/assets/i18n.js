@@ -185,7 +185,7 @@ const STRINGS = {
         away_title: 'While you were away',
         away_body: '{n} customers in {m} minutes earned you <b>{c} coins</b>.',
         level_up: 'Level {n}! New items and dishes unlocked.',
-        credit_by: 'Made by',
+        credit_by: 'Developed by',
         credit_ai: 'Built with Claude',
         // Sims-style additions
         cat_lounge: 'Lounge & fun',
@@ -691,7 +691,7 @@ const STRINGS = {
         away_title: 'Mentre eri via',
         away_body: '{n} clienti in {m} minuti ti hanno fatto guadagnare <b>{c} monete</b>.',
         level_up: 'Livello {n}! Nuovi oggetti e piatti sbloccati.',
-        credit_by: 'Creato da',
+        credit_by: 'Sviluppato da',
         credit_ai: 'Realizzato con Claude',
         cat_lounge: 'Relax e svago',
         cat_rug: 'Tappeti',

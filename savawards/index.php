@@ -29,6 +29,7 @@ $it = false; // English only
     <link rel="alternate" type="application/feed+json" title="SavAwards" href="feed.php?format=json">
     <link rel="stylesheet" href="<?= $v('../assets/sav/sav.css') ?>">
     <link rel="stylesheet" href="<?= $v('../identity/identity.css') ?>">
+    <link rel="stylesheet" href="<?= $v('../assets/brand/credit.css') ?>">
     <link rel="stylesheet" href="<?= $v('assets/app.css') ?>">
 </head>
 <body>

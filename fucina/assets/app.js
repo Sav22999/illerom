@@ -2321,11 +2321,11 @@
                     target: '_blank',
                     rel: 'noopener'
                 }, h('span.quick-ic', icon('heart')), h('span.grow', h('strong', t('Donate')), h('span', t('Fucina is open source and free. A donation supports the project.'))), icon('right')),
-                h('div.center', h('a.credit', {
+                h('div.center.made-by', h('a.sm-credit', {
                     href: AUTHOR_URL,
                     target: '_blank',
                     rel: 'noopener'
-                }, h('span', t('A project by')), h('span.credit-name', 'Saverio Morelli'))),
+                }, h('span', t('Developed by')), ' Saverio Morelli')),
                 h('div.center', h('button.version-btn', {type: 'button', onclick: releaseNotes}, 'Fucina ' + VERSION)),
             ]
         };

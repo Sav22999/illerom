@@ -56,6 +56,7 @@ require dirname(__DIR__) . '/gamekit/boot.php';
     <link rel="manifest" href="manifest.webmanifest">
     <link rel="preload" href="fonts/nunito-latin.woff2" as="font" type="font/woff2" crossorigin>
     <?php gamekit_head(); ?>
+    <link rel="stylesheet" href="../assets/brand/credit.css?v=1">
     <link rel="stylesheet" href="style.css?v=<?= $v ?>">
     <script>try {
             var t = JSON.parse(localStorage.getItem('sudoku.theme'));

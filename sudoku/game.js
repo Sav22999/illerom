@@ -592,11 +592,11 @@
             h('footer.footer',
                 // Same credit block as Chess and FaceGuess
                 h('div.credit-block',
-                    h('a.credit', {
+                    h('a.sm-credit', {
                         href: 'https://www.saveriomorelli.com/',
                         target: '_blank',
                         rel: 'noopener'
-                    }, h('span', t('credit_by')), h('span.credit-name', 'Saverio Morelli')),
+                    }, h('span', t('credit_by')), ' Saverio Morelli'),
                     h('span.credit-ai', {html: '<svg viewBox="0 0 24 24" width="12" height="12" fill="currentColor" aria-hidden="true"><path d="M12 2.5l2.2 6.6 6.8 2.4-6.8 2.4L12 20.5l-2.2-6.6L3 11.5l6.8-2.4z"/></svg>'}, h('span', t('credit_ai')))),
                 h('div.footer-actions',
                     h('a.version-btn.privacy-link', {href: 'privacy.html'}, 'Privacy'),

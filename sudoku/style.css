@@ -499,40 +499,11 @@ svg.i {
     flex-wrap: wrap;
 }
 
-@font-face {
-    font-family: 'Stack Sans Notch';
-    src: url('/assets/fonts/stack-sans-notch.ttf') format('truetype');
-    font-weight: normal;
-    font-style: normal;
-    font-display: swap;
-}
-
 .credit-block {
     display: flex;
     flex-direction: column;
     align-items: flex-start;
     gap: 4px;
-}
-
-.credit {
-    color: var(--muted);
-    text-decoration: none;
-    display: inline-flex;
-    align-items: baseline;
-    gap: 7px;
-    flex-wrap: wrap;
-}
-
-.credit-name {
-    font-family: 'Stack Sans Notch', 'Nunito', sans-serif;
-    font-size: 1.08rem;
-    color: var(--text);
-    letter-spacing: .01em;
-    transition: color .15s;
-}
-
-.credit:hover .credit-name, .credit:focus-visible .credit-name {
-    color: var(--primary);
 }
 
 .credit-ai {

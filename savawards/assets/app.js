@@ -85,7 +85,7 @@ function shell() {
     h('div.foot-col', h('strong', t('foot_explore')), h('a', { href: '#/products' }, t('nav_catalogue')), h('a', { href: '#/alternatives' }, t('nav_alternatives')), h('a', { href: '#/awards' }, t('nav_awards')), h('a', { href: '#/certificate' }, t('verify_certificate'))),
     h('div.foot-col', h('strong', t('foot_about')), h('a', { href: '#/methodology' }, t('nav_method')), h('a', { href: '#/independence' }, t('independence')), h('a', { href: 'privacy.html' }, t('privacy')), h('a', { href: 'terms.html' }, t('terms'))),
     h('div.foot-col', h('strong', t('foot_follow')), h('a', { href: `feed.php?lang=${getLang()}` }, icon('rss'), ' RSS'), h('a', { href: `feed.php?format=json&lang=${getLang()}` }, 'JSON Feed'), h('a', { href: 'https://www.illerom.eu/', rel: 'noopener' }, 'Illerom'),
-      h('span', 'by ', h('a', { href: 'https://www.saveriomorelli.com', rel: 'noopener' }, 'Saverio Morelli')))),
+      h('a.sm-credit', { href: 'https://www.saveriomorelli.com/', rel: 'noopener' }, (getLang() === 'it' ? 'Sviluppato da' : 'Developed by') + ' Saverio Morelli'))),
     h('p.foot-legal', t('foot_legal')));
   pub.compareTray();
 }

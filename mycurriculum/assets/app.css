@@ -98,14 +98,6 @@
     font-display: swap;
 }
 
-/* Stack Sans Notch is the signature of Saverio Morelli: only .credit-name uses it, never the app */
-@font-face {
-    font-family: "Stack Sans Notch";
-    src: url("../fonts/stack-sans-notch.ttf") format("truetype");
-    font-weight: 200 700;
-    font-display: swap;
-}
-
 * {
     box-sizing: border-box;
 }
@@ -526,24 +518,6 @@ sav-divider.or {
 
 .site-foot a {
     color: var(--soft);
-}
-
-.credit {
-    color: var(--soft);
-    text-decoration: none;
-    display: inline-flex;
-    align-items: baseline;
-    gap: 6px;
-}
-
-.credit-name {
-    font-family: "Stack Sans Notch", var(--ui);
-    font-size: 1.08em;
-    color: var(--ink);
-}
-
-.credit:hover .credit-name {
-    color: var(--primary);
 }
 
 /* ---------- Editor */

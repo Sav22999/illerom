@@ -54,6 +54,7 @@ $v = '1.8.53.1';
     <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
     <link rel="manifest" href="manifest.webmanifest">
     <link rel="stylesheet" href="../identity/identity.css?v=2">
+    <link rel="stylesheet" href="../assets/brand/credit.css?v=1">
     <link rel="stylesheet" href="style.css?v=<?= $v ?>">
     <script>try {
             var t = JSON.parse(localStorage.getItem('thinkhop.theme'));

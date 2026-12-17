@@ -1,13 +1,4 @@
 /* Forkville — a warm, rounded look: terracotta, cream, olive and berry. System rounded fonts only. */
-/* Stack Sans Notch is the signature of Saverio Morelli: only .credit-name uses it, never the game */
-@font-face {
-    font-family: 'Stack Sans Notch';
-    src: url('fonts/stack-sans-notch.ttf') format('truetype');
-    font-weight: 200 700;
-    font-style: normal;
-    font-display: swap;
-}
-
 :root {
     --bg: #FFF6E9;
     --surface: #FFFFFF;
@@ -403,7 +394,7 @@ input, select {
     border-color: var(--ink);
 }
 
-/* ---------------------------------------------------------------- credit (signature font only here) */
+/* ---------------------------------------------------------------- credit */
 
 .credit-block {
     display: flex;
@@ -411,27 +402,6 @@ input, select {
     align-items: center;
     gap: 4px;
     margin-top: 6px;
-}
-
-.credit {
-    color: var(--muted);
-    text-decoration: none;
-    display: inline-flex;
-    align-items: baseline;
-    gap: 7px;
-    flex-wrap: wrap;
-}
-
-.credit-name {
-    font-family: 'Stack Sans Notch', system-ui, sans-serif;
-    font-size: 1.08rem;
-    color: var(--text);
-    letter-spacing: .01em;
-    transition: color .15s;
-}
-
-.credit:hover .credit-name, .credit:focus-visible .credit-name {
-    color: var(--primary);
 }
 
 .credit-ai {

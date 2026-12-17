@@ -60,7 +60,7 @@ FREE AND RESPECTFUL
 • 100% free, no ads, no trackers, no in-app purchases
 • Available in English, Italian, Spanish, French, German, Portuguese, Chinese, Russian and Arabic
 • Light and dark theme
-• Made by Saverio Morelli, part of Illerom, a collection of open projects
+• Developed by Saverio Morelli, part of Illerom, a collection of open projects
 ```
 
 **Category**: Game → Board (alternative: Strategy) · **Tags** (up to 5): Chess, Board game, Multiplayer, Brain games, Strategy
@@ -140,7 +140,7 @@ GRATIS E RISPETTOSO
 • 100% gratis, senza pubblicità, senza tracciamenti, senza acquisti in-app
 • Disponibile in italiano, inglese, spagnolo, francese, tedesco, portoghese, cinese, russo e arabo
 • Tema chiaro e scuro
-• Realizzato da Saverio Morelli, parte di Illerom, una raccolta di progetti aperti
+• Sviluppato da Saverio Morelli, parte di Illerom, una raccolta di progetti aperti
 ```
 
 ---

@@ -21,14 +21,6 @@
 }
 
 @font-face {
-    font-family: 'Stack Sans Notch';
-    font-style: normal;
-    font-display: swap;
-    font-weight: 200 700;
-    src: url('fonts/stack-sans-notch.ttf') format('truetype');
-}
-
-@font-face {
     font-family: 'Fredoka';
     font-style: normal;
     font-display: swap;
@@ -3429,28 +3421,8 @@ code {
     color: var(--muted);
 }
 
-.credit {
-    display: inline-flex;
-    align-items: baseline;
-    gap: 7px;
-    flex-wrap: wrap;
-    justify-content: center;
+.made-by {
     margin-top: 18px;
-    color: var(--muted);
-    text-decoration: none;
-}
-
-/* The signature of Saverio Morelli, as in his other projects: only this name uses the font */
-.credit-name {
-    font-family: 'Stack Sans Notch', var(--body);
-    font-size: 1.08rem;
-    color: var(--text);
-    letter-spacing: .01em;
-    transition: color .15s;
-}
-
-.credit:hover .credit-name, .credit:focus-visible .credit-name {
-    color: var(--primary);
 }
 
 .version-btn {

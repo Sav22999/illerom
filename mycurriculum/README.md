@@ -17,7 +17,7 @@ web page (`?user=NAME`). An existing CV can be imported from a PDF.
   EB Garamond, Libre Baskerville and Playfair Display in `fonts/<id>/` (static instances from @expo-google-fonts, SIL
   OFL,
   subset to the Latin alphabet without hinting). The PDF loads only the typeface the CV uses.
-- Stack Sans Notch is only for the "Saverio Morelli" credit.
+- The "Developed by Saverio Morelli" credit is the official file of saveriomorelli.com/logos/ (`../assets/brand/credit.css`).
 
 ## Install
 

@@ -26,7 +26,7 @@ function brand() {
 }
 
 function foot() {
-    return `<footer class="site-foot"><a href="./">${esc(t('go_home'))}</a> · <a class="credit" href="https://www.saveriomorelli.com/" target="_blank" rel="noopener"><span>${esc(t('made_by'))}</span><span class="credit-name">Saverio Morelli</span></a></footer>`;
+    return `<footer class="site-foot"><a href="./">${esc(t('go_home'))}</a> · <a class="sm-credit" href="https://www.saveriomorelli.com/" target="_blank" rel="noopener"><span>${esc(t('made_by'))}</span> Saverio Morelli</a></footer>`;
 }
 
 if (!cv) {
