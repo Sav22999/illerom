@@ -1,0 +1,46 @@
+<?php
+/** Shhanta — entry point: the app, all in assets/app.js. API: api/. An invitation is this page with ?j=<code>. */
+
+declare(strict_types=1);
+
+header('X-Content-Type-Options: nosniff');
+header('Referrer-Policy: strict-origin-when-cross-origin');
+header('X-Frame-Options: SAMEORIGIN');
+// Nothing is loaded from other sites, except the SavAccount sign-in button and profile picture
+header("Content-Security-Policy: default-src 'self'; script-src 'self' https://www.savaccount.eu; style-src 'self' 'unsafe-inline'; img-src 'self' data: https://www.savaccount.eu; font-src 'self'; connect-src 'self' https://www.savaccount.eu; object-src 'none'; base-uri 'self'; form-action 'self' https://www.savaccount.eu; frame-ancestors 'self'");
+$v = static fn(string $f): string => $f . '?v=' . (@filemtime(__DIR__ . '/' . $f) ?: 1);
+$it = stripos((string)($_SERVER['HTTP_ACCEPT_LANGUAGE'] ?? 'it'), 'it') === 0;
+$invited = isset($_GET['j']);
+$title = !$invited ? 'Shhanta · Secret Santa' : ($it ? 'Ti hanno invitato a un Secret Santa 🎁' : 'You are invited to a Secret Santa 🎁');
+$text = $it ? 'Secret Santa tra amici: crea un gruppo, manda il link, estrai i nomi. Ognuno vede solo a chi deve fare il regalo.'
+    : 'Secret Santa between friends: create a group, send the link, draw the names. Everyone sees only who they are giving to.';
+if ($invited) header('X-Robots-Tag: noindex');
+?><!doctype html>
+<html lang="<?= $it ? 'it' : 'en' ?>" class="sav-style-tilt">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+    <title><?= $title ?></title>
+    <meta name="description" content="<?= $text ?>">
+    <meta name="theme-color" content="#0f7a50">
+    <meta property="og:title" content="<?= $title ?>">
+    <meta property="og:description" content="<?= $text ?>">
+    <meta property="og:image" content="https://www.illerom.eu/shhanta/icons/icon-512.png">
+    <link rel="icon" href="icons/favicon.svg" type="image/svg+xml">
+    <link rel="icon" href="icons/favicon-32.png" sizes="32x32" type="image/png">
+    <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+    <link rel="manifest" href="manifest.webmanifest">
+    <link rel="stylesheet" href="<?= $v('../assets/sav/sav.css') ?>">
+    <link rel="stylesheet" href="<?= $v('../identity/identity.css') ?>">
+    <link rel="stylesheet" href="<?= $v('assets/app.css') ?>">
+</head>
+<body>
+<a class="skip" href="#main"><?= $it ? 'Vai al contenuto' : 'Skip to content' ?></a>
+<div id="app">
+    <noscript>Shhanta <?= $it ? 'ha bisogno di JavaScript' : 'needs JavaScript' ?>. <a href="privacy.html">Privacy</a> · <a href="terms.html"><?= $it ? 'Termini' : 'Terms' ?></a></noscript>
+</div>
+<script defer src="<?= $v('../assets/sav/sav.js') ?>" data-flag-base="../assets/sav/flags/1.0.0/"></script>
+<script defer src="<?= $v('../identity/identity.js') ?>"></script>
+<script type="module" src="<?= $v('assets/main.js') ?>"></script>
+</body>
+</html>

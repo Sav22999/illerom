@@ -150,6 +150,16 @@ return [
             'Create a list for every occasion. The people who follow you agree on who gives what and talk about it in a chat you never see.',
             ['A list for every occasion', '“I’m getting it”, seen only by the others', 'A chat hidden from the person receiving the gift']],
     ],
+    'shhanta' => [
+        'name' => 'Shhanta', 'cat' => 'home', 'level' => 2, 'account' => 'required', 'offline' => false, 'play' => '',
+        'url' => '/shhanta/', 'source' => 'shhanta', 'privacy' => 'privacy.html', 'langs' => $two, 'shots' => 0,
+        'it' => ['Il Secret Santa, senza bigliettini.',
+            'Crea un gruppo, manda il link agli amici ed estrai i nomi. Ognuno scopre solo a chi deve fare il regalo, e nemmeno chi organizza sa il resto.',
+            ['Un link di invito, con scadenza se la vuoi', 'Budget a persona', 'Estrazione unica: un’email avvisa tutti, senza svelare il nome', 'Niente password: un codice via email']],
+        'en' => ['Secret Santa, without the slips of paper.',
+            'Create a group, send the link to your friends and draw the names. Everyone finds out only who they are giving to, and not even the organiser knows the rest.',
+            ['An invitation link, with a deadline if you want one', 'Budget per person', 'One single draw: an email tells everyone, without revealing the name', 'No passwords: a code by email']],
+    ],
     'sea-battle' => [
         'name' => 'Sea Battle', 'cat' => 'games', 'level' => 3, 'account' => 'optional', 'offline' => true, 'play' => 'com.saverio.seabattle',
         'url' => '/sea-battle/', 'source' => 'sea-battle', 'privacy' => 'privacy.html', 'langs' => $five, 'shots' => 5, 'tablet' => 3, 'desk' => 3,

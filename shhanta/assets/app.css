@@ -1,0 +1,102 @@
+/* Shhanta — on top of SavComponents (Tilt style): the green of the tree, the red and the gold of the parcel.
+   The name of the app and the headings are in Bricolage Grotesque (SIL OFL, assets/fonts/), everything else in the font of the library. */
+@font-face { font-family: 'Bricolage Grotesque'; font-weight: 600 800; font-display: swap; src: url(fonts/bricolage-grotesque-latin-ext.woff2) format('woff2'); unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C4, U+2113, U+2C60-2C7F, U+A720-A7FF; }
+@font-face { font-family: 'Bricolage Grotesque'; font-weight: 600 800; font-display: swap; src: url(fonts/bricolage-grotesque-latin.woff2) format('woff2'); unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD; }
+
+:root {
+  --sav-heading-font: 'Bricolage Grotesque', system-ui, sans-serif;
+  --sav-color-primary: #0f7a50;
+  --sav-color-on-primary: #ffffff;
+  --red: #c4201f;
+  --gold: #ffd66b;
+  --sav-color-bg: #f3f7f4;
+  --sav-color-text: #14241c;
+  --sav-color-text-muted: #51665b;
+  --sav-color-border: #d3e2d9;
+  --max: 1080px;
+  --pad: clamp(16px, 4vw, 40px);
+}
+.sav-theme-dark { --sav-color-primary: #4cc48c; --sav-color-on-primary: #06231a; --sav-color-bg: #101814; --sav-color-surface: #18231d; --sav-color-surface-2: #213028; --sav-color-input-bg: #131d18; --sav-color-text: #e6f0ea; --sav-color-text-muted: #a3b8ad; --sav-color-border: #30433a; }
+@media (prefers-color-scheme: dark) { .sav-theme-auto { --sav-color-primary: #4cc48c; --sav-color-on-primary: #06231a; --sav-color-bg: #101814; --sav-color-surface: #18231d; --sav-color-surface-2: #213028; --sav-color-input-bg: #131d18; --sav-color-text: #e6f0ea; --sav-color-text-muted: #a3b8ad; --sav-color-border: #30433a; } }
+
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+body { margin: 0; min-height: 100dvh; background: var(--sav-color-bg); color: var(--sav-color-text); font-family: var(--sav-font-family, system-ui, -apple-system, 'Segoe UI', sans-serif); line-height: 1.5; -webkit-font-smoothing: antialiased; }
+#app { display: flex; flex-direction: column; min-height: 100dvh; }
+a { color: var(--sav-color-primary); }
+sav-heading { --margin: 0; min-width: 0; overflow-wrap: anywhere; }
+p { margin: 0; }
+.muted { color: var(--sav-color-text-muted); }
+.small, small { font-size: .875rem; }
+.skip { position: absolute; left: -999px; top: 8px; z-index: 100; background: var(--sav-color-primary); color: var(--sav-color-on-primary); padding: 8px 14px; }
+.skip:focus { left: 8px; }
+.row { display: flex; align-items: center; gap: 10px; }
+.wrap { flex-wrap: wrap; }
+.center-row { justify-content: center; }
+.stack { display: grid; gap: 16px; grid-template-columns: minmax(0, 1fr); }
+.stack > sav-divider { margin: 0; --spacing: 0; }
+.stack.big { gap: 24px; align-content: start; }
+.narrow { max-width: 540px; margin: 0 auto; }
+
+/* frame */
+sav-header.top { --padding: max(var(--pad), calc((100vw - var(--max)) / 2 + var(--pad))); --height: 4rem; }
+sav-header .brand { padding: 0; }
+.brand { display: inline-flex; align-items: center; gap: 10px; color: var(--sav-color-text); text-decoration: none; font-family: var(--sav-heading-font); font-weight: 800; font-size: 1.45rem; letter-spacing: -.01em; }
+.hact { display: flex; align-items: center; gap: 4px; }
+sav-header.top::part(actions) { margin-left: auto; }
+.hact sav-avatar { cursor: pointer; margin-left: 6px; }
+main.main { flex: 1; width: 100%; max-width: var(--max); margin: 0 auto; padding: clamp(24px, 4vw, 44px) var(--pad) 64px; outline: none; }
+.page { display: grid; gap: 24px; grid-template-columns: minmax(0, 1fr); }
+.loading { display: grid; place-items: center; min-height: 40vh; }
+.page-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 14px; }
+.foot { border-top: 1px solid var(--sav-color-border); }
+.foot-in { max-width: var(--max); margin: 0 auto; padding: 24px var(--pad) calc(24px + env(safe-area-inset-bottom)); display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 16px 28px; }
+.credit { display: block; width: fit-content; padding-bottom: 12px; } /* the free space of the logo */
+.credit img { display: block; width: 152px; height: auto; max-width: 100%; }
+.credit .on-dark { display: none; }
+.sav-theme-dark .credit .on-light { display: none; }
+.sav-theme-dark .credit .on-dark { display: block; }
+@media (prefers-color-scheme: dark) { .sav-theme-auto .credit .on-light { display: none; } .sav-theme-auto .credit .on-dark { display: block; } }
+.foot-links { display: flex; flex-wrap: wrap; gap: 6px 20px; font-size: .93rem; }
+.foot-links a { color: var(--sav-color-text-muted); text-decoration: none; padding: 6px 0; }
+.foot-links a:hover { color: var(--sav-color-primary); text-decoration: underline; }
+
+/* signed out */
+.hero { display: grid; grid-template-columns: 1.15fr minmax(0, 400px); gap: clamp(28px, 5vw, 64px); align-items: center; padding: 8px 0 20px; }
+.hero > * { min-width: 0; }
+.steps { padding-top: 24px; border-top: 1px solid var(--sav-color-border); }
+.steps sav-list-item::part(base) { padding: .5rem 0; align-items: flex-start; }
+.step-i { display: grid; place-items: center; width: 42px; height: 42px; color: #fff; background: var(--red); transform: rotate(-6deg); font-size: 1.2rem; }
+.step-i sav-icon { transform: rotate(6deg); }
+.steps > :nth-child(2) .step-i { background: #0f7a50; }
+.steps > :nth-child(3) .step-i { background: var(--gold); color: #3b2a00; }
+
+/* groups */
+.page > .facts { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+.facts sav-list-item::part(base) { padding: .25rem 0; align-items: flex-start; }
+.facts sav-list-item { overflow-wrap: anywhere; }
+.facts sav-icon { color: var(--sav-color-primary); font-size: 1.3rem; margin-top: .1em; }
+.cols { display: grid; grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr); gap: 24px; align-items: start; }
+sav-card sav-list-item::part(base) { padding-inline: 0; }
+sav-list-item { overflow-wrap: anywhere; }
+.pact { margin-top: 10px; }
+
+/* the secret: the wrapping of a present, then the name (the picture of a sav-card) */
+.wrapped, .unwrapped { min-height: 230px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; padding: 24px 20px; text-align: center; color: #fff; }
+.wrapped { border: solid var(--gold); border-width: 10px 0; background: repeating-linear-gradient(-45deg, #c4201f 0 22px, #b01a1a 22px 44px); }
+.unwrapped { background: #0c5c3e; animation: open .35s ease-out; }
+.who { font-size: clamp(2rem, 8vw, 3.2rem); font-family: var(--sav-heading-font); line-height: 1.1; letter-spacing: -.01em; color: var(--gold); overflow-wrap: anywhere; max-width: 100%; }
+.secret > sav-button { margin-top: 16px; }
+@keyframes open { from { opacity: 0; transform: scale(.96); } }
+@media (prefers-reduced-motion: reduce) { .unwrapped { animation: none; } }
+
+/* the questions of SavAccount (identity.js): square, like the rest */
+.idl, .idl .idl-b, .idl input { border-radius: 0; }
+
+/* administration */
+.stats { --mobile-columns: 2; }
+.pane { padding-top: 18px; }
+.dlg-err { margin-top: 14px; }
+
+@media (max-width: 860px) { .page > .facts { grid-template-columns: repeat(2, minmax(0, 1fr)); } .hero, .cols { grid-template-columns: minmax(0, 1fr); } }
+@media (max-width: 560px) { .foot-in { flex-direction: column; align-items: flex-start; } }

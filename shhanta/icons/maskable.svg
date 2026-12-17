@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+    <rect width="64" height="64" fill="#ffd05a"/>
+    <g transform="translate(4.500 6.200) scale(.860)">
+        <!-- two eyes in a parcel whose lid is ajar: somebody knows, and says nothing -->
+        <path d="M15 24h34v13H15z" fill="#0a3b2a"/>
+        <path d="M15 36.500h34V53H15z" fill="#d3302b"/>
+        <path d="M28.500 36.500h7V53h-7z" fill="#fff8ec"/>
+        <g fill="#fff8ec"><ellipse cx="26" cy="30.500" rx="4.600" ry="5"/><ellipse cx="38" cy="30.500" rx="4.600" ry="5"/></g>
+        <g fill="#0a3b2a"><circle cx="27.600" cy="31" r="2.300"/><circle cx="39.600" cy="31" r="2.300"/></g>
+        <g transform="rotate(-13 14 24)">
+            <path d="M12 15.500h40v9H12z" fill="#d3302b"/><path d="M28.500 15.500h7v9h-7z" fill="#fff8ec"/>
+            <path d="M32 15.500c-9 0-10-8-5.500-8 3.500 0 5.500 5 5.500 8zm0 0c9 0 10-8 5.500-8-3.500 0-5.500 5-5.500 8z" fill="#0f6b48"/>
+        </g>
+    </g>
+</svg>

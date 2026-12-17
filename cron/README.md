@@ -5,7 +5,7 @@
 - **Games:** Deletes rooms for Connect Four, Chess, FaceGuess, Sea Battle and Prism Mine that have had no changes and no
   connected players for 24 hours, along with players, chat messages, and cards. Run once a day, data remains for at
   most ~48 hours since last activity: this matches the retention stated in privacy policies and store listings.
-- **FoodTrack, Giftwise, Fucina, ThinkHop, Forkville and MyCurriculum:** Cleans up expired
+- **FoodTrack, Giftwise, Fucina, ThinkHop, Forkville, MyCurriculum and Shhanta:** Cleans up expired
   sessions and login attempts older than 2 hours (IP addresses are only used for rate limiting over the past 60 minutes)
   and strips IP/browser data left on sessions from earlier versions. It never alters lists, items, wishes, stats,
   progress, or other user data.

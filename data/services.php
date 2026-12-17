@@ -15,6 +15,7 @@ return [
     'forkville' => ['app' => ['fv_', 'Account e ristoranti', 'Accounts and restaurants']],
     'fucina' => ['app' => ['fc_', 'Account e progressi', 'Accounts and progress']],
     'giftwise' => ['app' => ['gw_', 'Account e liste', 'Accounts and lists']],
+    'shhanta' => ['app' => ['shh_', 'Account e gruppi', 'Accounts and groups']],
     'chess' => ['game' => ['chess_rooms', 'Partite online', 'Online matches']],
     'connect-four' => ['game' => ['c4_rooms', 'Partite online', 'Online matches']],
     'faceguess' => ['game' => ['fg_rooms', 'Partite online', 'Online matches']],
