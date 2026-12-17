@@ -1,7 +1,7 @@
 <?php
 /**
- * Shhanta — outgoing email. Sender: $mail_config in credentials.php (no-reply@illerom.eu); when it is null, the settings of
- * the site (/.mail-config.php). While the password of $mail_config is empty no email leaves, rather than from another address.
+ * Shhanta — outgoing email. Sender: $mail_config in credentials.php; when it is null, the settings of the site
+ * (/.mail-config.php). While the password of $mail_config is empty no email leaves, rather than from another address.
  *
  * Every email goes through the outbox table: written with the change it tells about (same transaction), sent after the
  * answer to the browser, and tried again later when the server says "not now": everyone of a group must be told of its draw

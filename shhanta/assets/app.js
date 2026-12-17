@@ -62,7 +62,10 @@ export function shell() {
   put(footer, h('div.foot-in',
     h('div', h('a.credit', { href: 'https://www.saveriomorelli.com/', rel: 'noopener', target: '_blank', title: 'saveriomorelli.com' },
       h('img.on-light', { src: credit(false), alt: t('made_by') }), h('img.on-dark', { src: credit(true), alt: t('made_by') })),
-      h('sav-label', { appearance: 'plain', variant: 'neutral', case: 'normal' }, icon('sparkles', { slot: 'prefix' }), t('with_ai'))),
+      h('sav-label', { appearance: 'plain', variant: 'neutral', case: 'normal' }, icon('sparkles', { slot: 'prefix' }), t('with_ai')),
+      // the ready files of savcomponents.com/logos, unchanged
+      h('a.with', { href: 'https://www.savcomponents.com/', rel: 'noopener', target: '_blank' }, t('made_with'),
+        h('img.on-light', { src: '../assets/brand/savcomponents-lockup.svg', alt: 'SavComponents' }), h('img.on-dark', { src: '../assets/brand/savcomponents-lockup-dark.svg', alt: 'SavComponents' }))),
     h('nav.foot-links', h('a', { href: 'privacy.html' + (getLang() === 'en' ? '#en' : '') }, t('privacy')), h('a', { href: 'terms.html' + (getLang() === 'en' ? '#en' : '') }, t('terms')), h('a', { href: 'https://www.illerom.eu/' }, 'Illerom')), langChoice()));
 }
 

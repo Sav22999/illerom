@@ -53,10 +53,12 @@ main.main { flex: 1; width: 100%; max-width: var(--max); margin: 0 auto; padding
 .foot-in { max-width: var(--max); margin: 0 auto; padding: 24px var(--pad) calc(24px + env(safe-area-inset-bottom)); display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 16px 28px; }
 .credit { display: block; width: fit-content; padding-bottom: 12px; } /* the free space of the logo */
 .credit img { display: block; width: 152px; height: auto; max-width: 100%; }
-.credit .on-dark { display: none; }
-.sav-theme-dark .credit .on-light { display: none; }
-.sav-theme-dark .credit .on-dark { display: block; }
-@media (prefers-color-scheme: dark) { .sav-theme-auto .credit .on-light { display: none; } .sav-theme-auto .credit .on-dark { display: block; } }
+.with { display: flex; width: fit-content; align-items: center; gap: 8px; margin-top: 10px; color: var(--sav-color-text-muted); font-size: .8rem; text-decoration: none; }
+.with img { display: block; height: 22px; width: auto; }
+.foot .on-dark { display: none; }
+.sav-theme-dark .foot .on-light { display: none; }
+.sav-theme-dark .foot .on-dark { display: block; }
+@media (prefers-color-scheme: dark) { .sav-theme-auto .foot .on-light { display: none; } .sav-theme-auto .foot .on-dark { display: block; } }
 .foot-links { display: flex; flex-wrap: wrap; gap: 6px 20px; font-size: .93rem; }
 .foot-links a { color: var(--sav-color-text-muted); text-decoration: none; padding: 6px 0; }
 .foot-links a:hover { color: var(--sav-color-primary); text-decoration: underline; }

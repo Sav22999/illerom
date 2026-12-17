@@ -2,7 +2,7 @@
 const D = {
   it: {
     menu: 'Menu', loading: 'Caricamento…', language: 'Lingua', my_groups: 'I miei gruppi', my_account: 'Il mio account', admin: 'Amministrazione', sign_out: 'Esci',
-    privacy: 'Privacy', terms: 'Termini', made_by: 'Sviluppato da Saverio Morelli', with_ai: 'Realizzato con l’IA', 
+    privacy: 'Privacy', terms: 'Termini', made_by: 'Sviluppato da Saverio Morelli', with_ai: 'Realizzato con l’IA', made_with: 'Fatto con', 
     hero_title: 'Il Secret Santa, senza bigliettini.', hero_text: 'Crea un gruppo, manda il link agli amici ed estrai i nomi. Ognuno scopre solo a chi deve fare il regalo. Nemmeno chi organizza sa il resto.',
     step1: 'Crea il gruppo', step1_t: 'Scegli un nome, il budget a persona e, se vuoi, entro quando unirsi.', step2: 'Manda il link', step2_t: 'Chi lo apre si unisce in un minuto, senza password.', step3: 'Estrai i nomi', step3_t: 'Una volta sola. Tutti ricevono un’email e scoprono la loro persona.',
     start_title: 'Entra o registrati', start_text: 'Basta la tua email: ti mandiamo un codice, niente password.', email: 'Email', send_code: 'Mandami il codice', or: 'oppure', mail_off: 'Al momento non possiamo inviare email: riprova più tardi.',
@@ -31,7 +31,7 @@ const D = {
   },
   en: {
     menu: 'Menu', loading: 'Loading…', language: 'Language', my_groups: 'My groups', my_account: 'My account', admin: 'Administration', sign_out: 'Sign out',
-    privacy: 'Privacy', terms: 'Terms', made_by: 'Developed by Saverio Morelli', with_ai: 'Built with AI', 
+    privacy: 'Privacy', terms: 'Terms', made_by: 'Developed by Saverio Morelli', with_ai: 'Built with AI', made_with: 'Made with', 
     hero_title: 'Secret Santa, without the slips of paper.', hero_text: 'Create a group, send the link to your friends and draw the names. Everyone finds out only who they are giving to. Not even the organiser knows the rest.',
     step1: 'Create the group', step1_t: 'Choose a name, the budget per person and, if you like, a last day to join.', step2: 'Send the link', step2_t: 'Whoever opens it joins in a minute, with no password.', step3: 'Draw the names', step3_t: 'Once only. Everyone gets an email and finds out who their person is.',
     start_title: 'Sign in or sign up', start_text: 'Your email is enough: we send you a code, no password.', email: 'Email', send_code: 'Send me the code', or: 'or', mail_off: 'We cannot send emails right now: try again later.',
