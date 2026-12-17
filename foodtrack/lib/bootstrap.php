@@ -297,6 +297,7 @@ function current_user(): ?array
     $u['password_hash'] = $u['password_hash'] === '' ? '' : 'x'; // only "has a password?" is kept in memory
     unset($u['token_hash'], $u['token_seen']);
     $u['id'] = (int)$u['id'];
+    if (function_exists('ident_seen')) ident_seen($u); // app or website, and language (../identity/)
     $u['role'] = (int)$u['role'];
     $u['active_household_id'] = $u['active_household_id'] !== null ? (int)$u['active_household_id'] : null;
     return $cached = $u;

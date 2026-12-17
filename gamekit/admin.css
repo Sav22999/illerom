@@ -88,3 +88,4 @@ input:focus, select:focus { outline: none; border-color: var(--accent); }
 .split td:not(:first-child) { font-weight: 700; }
 td .tag.via-app, td .tag.via-web { margin: 0 6px 0 0; }
 .tag.via-web { color: var(--muted); }
+.sub { display: block; }

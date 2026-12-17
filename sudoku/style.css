@@ -1380,15 +1380,63 @@ svg.i {
 .loading {
     display: grid;
     place-items: center;
+    align-content: center;
+    gap: 20px;
     min-height: 60vh;
     color: var(--muted);
     font-weight: 700;
+}
+
+/* The numbers that turn while a puzzle is made */
+.load-grid {
+    display: grid;
+    grid-template-columns: repeat(3, 40px);
+    gap: 2px;
+    padding: 2px;
+    border-radius: 12px;
+    overflow: hidden;
+    background: var(--line-strong);
+}
+
+.load-grid b {
+    position: relative;
+    height: 40px;
+    background: var(--surface);
+}
+
+.load-grid i {
+    position: absolute;
+    inset: 0;
+    display: grid;
+    place-items: center;
+    font-style: normal;
+    font-size: 22px;
+    font-weight: 800;
+    color: var(--entered);
+    opacity: 0;
+    animation: load-digit 1.6s linear infinite;
+    animation-delay: calc(var(--i) * -.07s - var(--k) * .4s);
+}
+
+.load-grid i:nth-child(1) { --k: 3; }
+.load-grid i:nth-child(2) { --k: 2; }
+.load-grid i:nth-child(3) { --k: 1; }
+.load-grid i:nth-child(4) { --k: 0; }
+
+@keyframes load-digit {
+    0% { opacity: 0; transform: translateY(40%); }
+    6%, 21% { opacity: 1; transform: none; }
+    27%, 100% { opacity: 0; transform: translateY(-40%); }
 }
 
 @media (prefers-reduced-motion: reduce) {
     * {
         animation: none !important;
         transition: none !important;
+    }
+
+    .load-grid i:first-child {
+        opacity: 1;
     }
 }
 

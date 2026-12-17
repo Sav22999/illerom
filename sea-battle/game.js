@@ -1056,6 +1056,7 @@ function setupOnlineSession(code, token, slot, isPublic) {
         $('display-code').textContent = code;
     }
     showScreen('waiting');
+    if (K) K.searching(isPublic ? token : null);
     startPolling();
 }
 

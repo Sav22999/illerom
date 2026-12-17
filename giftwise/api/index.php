@@ -390,6 +390,7 @@ identity_setup([
     'after' => fn(int $uid, array $b) => apply_invite($uid, (string)($b['inviteCode'] ?? '')),
     'created' => fn(array $u, string $provider) => mail_account_created($u, $provider),
     'writer' => fn() => writer(),
+    'langs' => LANGS,
 ]);
 identity_route($r);
 
@@ -427,7 +428,7 @@ switch ($r) {
         $row = $st->fetch();
         $hash = password_hash($pw, PASSWORD_DEFAULT);
         if (!$row) {
-            $uid = new_user($name, $email, $hash, null, $username);
+            $uid = ident_signup_mark(new_user($name, $email, $hash, null, $username), 'email');
             apply_invite($uid, (string)($b['inviteCode'] ?? ''));
             send_verification(user_row($uid), $name, $hash); // the welcome follows once the address is confirmed
         } elseif (empty($row['email_verified_at']) && $row['status'] === 'active' && !too_many_attempts('verify_mail', 3, 60)) {
@@ -1057,7 +1058,7 @@ switch ($r) {
         only('GET');
         $me = require_user(false, ROLE_ADMIN);
         ident_schema();
-        $rows = db()->query('SELECT u.id, u.name, u.email, u.username, u.role, u.status, u.must_change_password, u.email_verified_at, u.created_at, u.last_login_at, u.last_seen_at,
+        $rows = db()->query('SELECT u.id, u.name, u.email, u.username, u.role, u.status, u.must_change_password, u.email_verified_at, u.created_at, u.last_login_at, u.last_seen_at, u.signup_via, u.signup_method, u.web_at, u.app_at, u.seen_langs, u.lang,
             (u.google_sub IS NOT NULL) AS google, (u.sav_sub IS NOT NULL) AS savaccount, (u.password_hash <> \'\') AS has_password,
             (SELECT COUNT(*) FROM ' . t('lists') . ' l WHERE l.owner_id = u.id) AS lists,
             (SELECT COUNT(*) FROM ' . t('items') . ' i JOIN ' . t('lists') . ' l2 ON l2.id = i.list_id WHERE l2.owner_id = u.id) AS items,
@@ -1070,6 +1071,7 @@ switch ($r) {
             'verified' => !empty($r['email_verified_at']) || (bool)$r['google'], 'mustChangePassword' => (bool)$r['must_change_password'],
             'createdAt' => $r['created_at'], 'lastLoginAt' => $r['last_login_at'], 'lastSeenAt' => $r['last_seen_at'],
             'google' => (bool)$r['google'], 'savaccount' => (bool)$r['savaccount'], 'hasPassword' => (bool)$r['has_password'],
+            'info' => ident_info($r + ['google_sub' => $r['google'], 'sav_sub' => $r['savaccount'], 'password_hash' => $r['has_password'] ? '1' : '']),
             'lists' => (int)$r['lists'], 'items' => (int)$r['items'], 'following' => (int)$r['following'], 'followers' => (int)$r['followers'],
             'canManage' => can_manage($me, $r), 'isMe' => (int)$r['id'] === $me['id'],
         ], $rows)]);

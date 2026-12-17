@@ -198,6 +198,16 @@ function languageName(lang) {
     return t('lang_' + lang);
 }
 
+// While an opponent is awaited a face made up on the spot changes one feature at a time
+function waitingArt() {
+    const el = $('waiting-art');
+    let now = {face: Solo.randomFace(), part: null};
+    if (K) K.loop(el, 650, (i) => {
+        if (i) now = Solo.changeFace(now.face, now.part);
+        el.innerHTML = renderCharacterSVG(now.face);
+    });
+}
+
 function showWaiting() {
     const isPublic = gameState.isPublic;
     $('waiting-title').textContent = isPublic ? t('searching_title') : t('waiting_title');
@@ -211,6 +221,8 @@ function showWaiting() {
     $('display-code').textContent = gameState.code || '';
     $('waiting-mode-note').textContent = gameState.mode === 'inperson' ? t('waiting_inperson_note') : '';
     showScreen('waiting');
+    waitingArt();
+    if (K) K.searching(isPublic ? gameState.token : null);
 }
 
 function applyModeUI() {

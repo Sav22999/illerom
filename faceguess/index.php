@@ -1,6 +1,6 @@
 <?php
 $description = 'FaceGuess – a face-guessing game with brand-new characters every match. Play with a friend online or against the computer: 300 levels, Survival and Training. No sign-up needed.';
-$v = '1.8.1.3';
+$v = '1.8.1.5';
 require dirname(__DIR__) . '/gamekit/boot.php';
 ?>
 <!DOCTYPE html>
@@ -343,12 +343,7 @@ require dirname(__DIR__) . '/gamekit/boot.php';
         <div class="waiting-container">
             <div class="brand-mark"><img src="icons/favicon.svg" alt="" width="28" height="28"><span>FaceGuess</span>
             </div>
-            <div class="waiting-animation">
-                <div class="pulse-ring"></div>
-                <div class="pulse-ring delay-1"></div>
-                <div class="pulse-ring delay-2"></div>
-                <div class="waiting-dots"><span></span><span></span><span></span></div>
-            </div>
+            <div class="wait-face" id="waiting-art" aria-hidden="true"></div>
             <h2 id="waiting-title"></h2>
             <p class="muted" id="waiting-public-desc"></p>
             <div id="waiting-private">

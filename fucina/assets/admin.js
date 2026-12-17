@@ -595,15 +595,24 @@
 
     // ---------------------------------------------------------------- users, certificates, settings
 
+    // How an account was opened and from where it is used (ident_info() in ../identity/identity.php)
+    const METHODS = {email: 'Email', google: 'Google', savaccount: 'SavAccount'};
+    const viaName = v => (v === 'app' ? 'App' : t('Website'));
+    const openedBy = i => [i.via && viaName(i.via), i.method && (METHODS[i.method] || t('by an administrator')) + (i.guessed ? ' (' + t('deduced') + ')' : '')].filter(Boolean).join(' · ') || '—';
+    const usedOn = i => ['app', 'web'].filter(v => i[v]).map(viaName).join(' + ') || '—';
+    const langsOf = i => (i.langs || []).map(l => l.toUpperCase()).join(', ');
+
     async function viewUsers() {
         const q = inp({placeholder: t('Search by name or email')});
         const holder = h('div');
 
         async function load() {
             const d = await Api.get('admin.users&q=' + encodeURIComponent(q.value));
-            holder.replaceChildren(table([t('Name'), t('Username'), 'Email', t('Role'), t('Grade XP'), t('Sparks'), t('Levels'), t('Certificates'), ''], d.users.map(u => h('tr',
+            holder.replaceChildren(table([t('Name'), t('Username'), 'Email', t('Role'), t('Grade XP'), t('Sparks'), t('Levels'), t('Certificates'), t('Registered'), t('Sign-in'), t('Used on'), ''], d.users.map(u => h('tr',
                 h('td', u.name, +u.status ? '' : u.status === 'disabled' ? chip(t('Disabled'), 'danger') : null), h('td', u.username ? '@' + u.username : '—'), h('td', u.email, u.email_verified_at || +u.role >= 5 ? null : chip(t('To confirm'), 'warn')), h('td', +u.role >= 10 ? t('Master admin') : +u.role >= 5 ? t('Administrator') : t('Learner')),
                 h('td', String(u.xp)), h('td', String(u.points)), h('td', String(u.lessons)), h('td', String(u.certificates)),
+                h('td', UI.fmtDate(u.created_at.slice(0, 10)), h('div.muted.small', openedBy(u.info))), h('td', u.methods.map(m => METHODS[m]).join(', ') || '—'),
+                h('td', usedOn(u.info), langsOf(u.info) ? h('div.muted.small', langsOf(u.info)) : null),
                 h('td.nowrap', iconBtn('history', t('Activity'), () => userActivity(u)), iconBtn('edit', t('Edit'), () => userDialog(u, d.isMaster, load, +u.id === d.me)))))));
         }
 

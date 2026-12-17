@@ -86,7 +86,8 @@ window.GameKit = (function () {
         medal: '<circle cx="12" cy="15" r="6"/><path d="M8.5 9.5L6 3h4l2 4 2-4h4l-2.5 6.5"/><path d="M12 12.5l.9 1.8 2 .3-1.5 1.4.4 2-1.8-1-1.8 1 .4-2-1.5-1.4 2-.3z"/>',
         lock: '<rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 018 0v4"/>',
         star: '<path d="M12 3l2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.9 1-6.1L3.200 9.500l6.100-.900z"/>',
-        coin: '<circle cx="12" cy="12" r="9"/><path d="M12 7v10M9.500 9.500h3.500a1.800 1.800 0 010 3.500h-2a1.800 1.800 0 000 3.500H15"/>',
+        // The coin of Illerom, seen from the side, with the three bars of the logo (forkville/assets/icons.js has it in colour)
+        coin: '<path d="M10 3h3.8c3.9 0 7.2 4 7.2 9s-3.3 9-7.2 9H10"/><ellipse cx="10" cy="12" rx="7" ry="9"/><path stroke-width="1.8" d="M6.08 8.8l2.56 6.4M8.72 8.8l2.56 6.4M11.36 8.8l2.56 6.4"/>',
         bolt: '<path d="M13 2L4 14h7l-1 8 9-12h-7z"/>',
         play: '<path d="M6 4l14 8-14 8z"/>',
         tick: '<path d="M5 12l5 5L20 7"/>',
@@ -1425,6 +1426,79 @@ window.GameKit = (function () {
     }
 
     /**
+     * The little animation of a waiting screen: draw(i) at once and then every `ms`, for as long as `el` is on the page and
+     * shown. One loop per element (asking again changes nothing while it runs); a single picture with reduced motion.
+     */
+    const loops = new WeakSet();
+
+    function loop(el, ms, draw) {
+        if (!el || loops.has(el)) return;
+        let i = 0;
+        draw(i++);
+        if (window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+        loops.add(el);
+        const timer = setInterval(() => {
+            if (!el.isConnected || !el.getClientRects().length) {
+                clearInterval(timer);
+                loops.delete(el);
+            } else if (!document.hidden) draw(i++);
+        }, ms);
+    }
+
+    // ---------------------------------------------------------------- nobody to play with
+
+    const ALONE_AFTER = 30; // seconds of search before saying it
+    let alone = {key: null, timer: 0};
+
+    /**
+     * Called by the waiting screen of a game (#screen-waiting) every time it is drawn: `key` tells one search for a random
+     * opponent from another (the token of the room), null when a friend is awaited. After 30 seconds it says that nobody
+     * is there and offers to share the game, while the search goes on.
+     */
+    function searching(key) {
+        const screen = document.getElementById('screen-waiting');
+        if (!screen) return;
+        let box = screen.querySelector('.gk-alone');
+        if (key !== alone.key) {
+            clearTimeout(alone.timer);
+            if (box) box.remove();
+            box = null;
+            alone = {key, timer: key === null ? 0 : setTimeout(() => {
+                if (screen.classList.contains('active')) drawAlone(screen);
+            }, ALONE_AFTER * 1000)};
+        } else if (box) drawAlone(screen); // drawn again: the language may have changed
+    }
+
+    function drawAlone(screen) {
+        const actions = screen.querySelector('.waiting-actions');
+        let box = screen.querySelector('.gk-alone');
+        if (!box) {
+            box = h('div.gk-alone', {role: 'status'});
+            if (C.accent) box.style.setProperty('--gk-accent', C.accent);
+            actions.parentNode.insertBefore(box, actions);
+        }
+        put(box, h('strong', t('alone_title')), h('p', t('alone_text')), h('button.gk-btn.gk-primary', {type: 'button', onclick: shareGame}, t('alone_share')));
+    }
+
+    /** The system's share sheet where there is one (phones), otherwise the link is copied. */
+    async function shareGame() {
+        const url = location.origin + location.pathname;
+        if (typeof navigator.share === 'function') {
+            try {
+                return await navigator.share({title: C.name, text: t('share_game', {game: C.name}), url});
+            } catch (e) {
+                if (e && e.name === 'AbortError') return;
+            }
+        }
+        try {
+            await navigator.clipboard.writeText(url);
+            toast(t('link_copied'), 'ok');
+        } catch (e) {
+            toast(url);
+        }
+    }
+
+    /**
      * The back button of Android (or Escape of a game): closes the last dialog of the kit. True when the kit had one open
      * (a dialog that must be answered, such as the summary of a game, stays and the press is used up).
      */
@@ -1444,6 +1518,6 @@ window.GameKit = (function () {
             S = s && s.mode ? Object.assign({}, s) : null;
         },
         signedIn, user: () => user, view, tierName, rankName, levelTier, showSignIn, showProfile, showLevels, showDaily, toast,
-        accounts: () => !!config.accounts,
+        accounts: () => !!config.accounts, searching, loop,
     };
 })();

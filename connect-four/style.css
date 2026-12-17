@@ -1265,80 +1265,6 @@ input:-webkit-autofill:focus {
     border-radius: 8px;
 }
 
-.waiting-animation {
-    position: relative;
-    width: 100px;
-    height: 100px;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    margin: 10px 0;
-}
-
-.pulse-ring {
-    position: absolute;
-    inset: 0;
-    border-radius: 50%;
-    border: 2px solid var(--accent);
-    opacity: 0;
-    animation: pulseGlow 2.2s infinite cubic-bezier(0.2, 0, 0.2, 1);
-}
-
-.pulse-ring.delay-1 {
-    animation-delay: 0.7s;
-}
-
-.pulse-ring.delay-2 {
-    animation-delay: 1.4s;
-}
-
-@keyframes pulseGlow {
-    0% {
-        transform: scale(0.4);
-        opacity: 0.8;
-    }
-    50% {
-        opacity: 0.3;
-    }
-    100% {
-        transform: scale(1.3);
-        opacity: 0;
-    }
-}
-
-.waiting-dots {
-    display: flex;
-    gap: 6px;
-    z-index: 1;
-}
-
-.waiting-dots span {
-    width: 14px;
-    height: 14px;
-    border-radius: 50%;
-    background: var(--accent);
-    animation: bounceDot 1.4s infinite ease-in-out both;
-}
-
-.waiting-dots span:nth-child(1) {
-    animation-delay: -0.32s;
-}
-
-.waiting-dots span:nth-child(2) {
-    animation-delay: -0.16s;
-}
-
-@keyframes bounceDot {
-    0%, 80%, 100% {
-        transform: scale(0.6);
-        opacity: 0.5;
-    }
-    40% {
-        transform: scale(1.1);
-        opacity: 1;
-    }
-}
-
 .room-code-display {
     background: var(--bg-surface);
     border: 2px dashed var(--accent);
@@ -3305,3 +3231,16 @@ h1, h2, h3, .step-title, .btn, .action-btn, .mode-tab, .chip, .turn-indicator,
 [dir="rtl"] :is(.rules-more, #btn-continue) svg {
     transform: scaleX(-1);
 }
+
+/* ---------- waiting for an opponent: a small game that plays itself */
+.wait-board { display: grid; grid-template-columns: repeat(4, 24px); gap: 6px; padding: 10px; margin: 10px 0; border-radius: 16px; overflow: hidden; background: var(--board-front); border: 2px solid var(--board-border); }
+.wait-board i { width: 24px; height: 24px; border-radius: 50%; background: rgba(0, 0, 0, .35); }
+.wait-board .p1 { background: var(--disc-p1-color); }
+.wait-board .p2 { background: var(--disc-p2-color); }
+.wait-board [class] { animation: wait-drop .34s cubic-bezier(.5, 0, .8, .6); }
+.wait-board .r1 { --from: -70px; }
+.wait-board .r2 { --from: -100px; }
+.wait-board .r3 { --from: -130px; }
+.wait-board .won { animation: wait-drop .34s cubic-bezier(.5, 0, .8, .6), wait-won .5s ease-in-out .34s 2 alternate; box-shadow: 0 0 0 3px #fff; }
+@keyframes wait-drop { from { transform: translateY(var(--from, -40px)); } }
+@keyframes wait-won { to { transform: scale(1.14); } }

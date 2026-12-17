@@ -316,6 +316,7 @@ function current_user(): ?array
     if (strtotime($u['token_seen'] . ' UTC') < time() - 300) q('UPDATE ' . t('auth_tokens') . ' SET last_seen_at = ? WHERE token_hash = ?', [now_utc(), $u['token_hash']]);
     unset($u['token_hash'], $u['token_seen']);
     $u['id'] = (int)$u['id'];
+    if (function_exists('ident_seen')) ident_seen($u); // app or website, and language (../identity/)
     $u['role'] = (int)$u['role'];
     return $cached = $u;
 }

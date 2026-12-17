@@ -462,6 +462,12 @@ async function categories(root) {
 
 // ------------------------------------------------------------------ people
 
+// how an account was opened and from where it is used (ident_info() in ../identity/identity.php)
+const METHODS = { email: 'Email', google: 'Google', savaccount: 'SavAccount' };
+const viaName = (v) => (v === 'app' ? t('via_app') : t('via_web'));
+const openedBy = (i) => [i.via && viaName(i.via), i.method && (METHODS[i.method] || i.method) + (i.guessed ? ' (' + t('deduced') + ')' : '')].filter(Boolean).join(' · ') || '—';
+const usedOn = (i) => ['app', 'web'].filter((v) => i[v]).map(viaName).join(' + ') || '—';
+
 async function users(root) {
   const [d, prods] = await Promise.all([api('staff.users'), api('staff.products')]);
   const q = h('sav-search', { placeholder: t('search_users'), label: t('search') });
@@ -470,7 +476,7 @@ async function users(root) {
   const draw = () => {
     const s = (q.value || '').toLowerCase();
     put(list, d.users.filter((u) => (u.name + ' ' + u.email).toLowerCase().includes(s)).map((u) => h('div.li', face(u.name, 34),
-      h('div', h('strong', u.name), h('small.muted', u.email)), h('span.grow'),
+      h('div', h('strong', u.name), h('small.muted', u.email), h('small.muted', t('u_opened', { how: openedBy(u.info), day: day(u.created) }) + ' · ' + t('u_used', { where: usedOn(u.info) }))), h('span.grow'),
       !u.verified ? h('sav-tag', { size: 'sm', variant: 'warning', appearance: 'soft' }, t('unverified_short')) : null,
       u.status !== 'active' ? h('sav-tag', { size: 'sm', variant: 'danger', appearance: 'soft' }, t('disabled')) : null,
       roleTag(u.role), u.role === 3 ? h('small.muted', u.scope === 'all' ? t('scope_all') : t('scope_n', { n: u.scope.length })) : null,

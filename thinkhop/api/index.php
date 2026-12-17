@@ -291,6 +291,7 @@ identity_setup([
     'accepted' => fn(array $b) => !empty($b['acceptPrivacy']),
     'create' => fn(array $who, array $b) => new_user($who['name'] ?: explode('@', $who['email'])[0], clean_username($b), $who['email'], '', null),
     'writer' => fn() => writer(),
+    'langs' => LANGS,
 ]);
 identity_route($r);
 
@@ -333,7 +334,7 @@ switch ($r) {
         $row = $st->fetch();
         $hash = password_hash($pw, PASSWORD_DEFAULT);
         // The link carries the name and password of this sign-up: they become the account's only if this link confirms it
-        if (!$row) send_verification(user_row(new_user($name, $username, $email, $hash, null)), mail_lang($b), $name, $hash);
+        if (!$row) send_verification(user_row(ident_signup_mark(new_user($name, $username, $email, $hash, null), 'email')), mail_lang($b), $name, $hash);
         elseif (empty($row['email_verified_at']) && $row['status'] === 'active' && !too_many_attempts('verify_mail', 3, 60)) {
             // Whoever never confirmed the address gets a link again, with the password typed now (not the first sign-up's);
             // whoever did just signs in
@@ -828,9 +829,15 @@ switch ($r) {
     case 'admin.players':
         only('GET');
         $me = require_admin();
-        $players = db()->query('SELECT u.id, u.name, u.username, u.avatar, u.email, u.role, u.status, u.created_at, u.last_login_at, u.google_sub IS NOT NULL AS google, u.email_verified_at IS NOT NULL AS verified,
+        ident_schema();
+        $players = db()->query('SELECT u.id, u.signup_via, u.signup_method, u.web_at, u.app_at, u.seen_langs, u.notify_lang, u.sav_sub IS NOT NULL AS sav_sub, u.google_sub IS NOT NULL AS google_sub, IF(u.password_hash = \'\', \'\', \'1\') AS password_hash, u.name, u.username, u.avatar, u.email, u.role, u.status, u.created_at, u.last_login_at, u.google_sub IS NOT NULL AS google, u.email_verified_at IS NOT NULL AS verified,
             COUNT(g.uid) AS games, GREATEST(0, ' . START_POINTS . ' + COALESCE(SUM(g.score), 0) - COALESCE(SUM(g.spent), 0) - COALESCE((SELECT SUM(price) FROM ' . t('user_items') . ' ui WHERE ui.user_id = u.id), 0) + u.points_adjust) AS points, COALESCE(SUM(g.spent), 0) AS spent, COALESCE(MAX(CASE WHEN g.stars > 0 THEN g.stage END), 0) AS stage
             FROM ' . t('users') . ' u LEFT JOIN ' . t('games') . ' g ON g.user_id = u.id GROUP BY u.id ORDER BY u.created_at DESC LIMIT 1000')->fetchAll();
+        foreach ($players as &$p) {
+            $p['info'] = ident_info($p);
+            unset($p['signup_via'], $p['signup_method'], $p['web_at'], $p['app_at'], $p['seen_langs'], $p['notify_lang'], $p['sav_sub'], $p['google_sub'], $p['password_hash']);
+        }
+        unset($p);
         send_json(['ok' => true, 'players' => $players, 'me' => $me['id']]);
 
     case 'admin.player.update':
@@ -869,7 +876,7 @@ switch ($r) {
         $avSpent = avatar_spent($id);
         send_json(['ok' => true, 'player' => [
             'id' => $id, 'name' => $row['name'], 'username' => $row['username'], 'avatar' => $row['avatar'] ?? null, 'email' => $row['email'], 'status' => $row['status'],
-            'admin' => (int)$row['role'] >= ROLE_ADMIN, 'google' => !empty($row['google_sub']), 'savaccount' => !empty($row['sav_sub']), 'password' => $row['password_hash'] !== '',
+            'admin' => (int)$row['role'] >= ROLE_ADMIN, 'google' => !empty($row['google_sub']), 'savaccount' => !empty($row['sav_sub']), 'password' => $row['password_hash'] !== '', 'info' => ident_info($row),
             'verified' => $row['email_verified_at'], 'ranking' => (int)$row['show_in_ranking'] === 1,
             'createdAt' => $row['created_at'], 'lastLogin' => $row['last_login_at'],
             'devices' => $count('SELECT COUNT(*) AS n FROM ' . t('push_subscriptions') . ' WHERE user_id = ?'),

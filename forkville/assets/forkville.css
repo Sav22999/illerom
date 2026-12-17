@@ -12,6 +12,8 @@
     --olive: #7A8B3A;
     --berry: #B43E5C;
     --gold: #E2B23A;
+    /* the coin of Illerom, as in icons.js */
+    --coin: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' stroke='%238C6612' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M10 2.5h4c4 0 7.5 4.200 7.5 9.5s-3.5 9.5-7.5 9.5h-4z' fill='%23B98A1E'/%3E%3Cellipse cx='10' cy='12' rx='7.5' ry='9.5' fill='%23F2C94C'/%3E%3Cpath d='M5.8 8.6l2.7 6.8M8.65 8.6l2.7 6.8M11.5 8.6l2.7 6.8' fill='none' stroke='%237A5710' stroke-width='1.9'/%3E%3C/svg%3E");
     --wrong: #C0392B;
     --radius: 16px;
     --shadow: 0 10px 30px rgba(59, 36, 24, .16);
@@ -628,11 +630,9 @@ input, select {
 }
 
 .coin {
-    width: 16px;
-    height: 16px;
-    border-radius: 50%;
-    background: radial-gradient(circle at 35% 35%, #FFE58A, var(--gold) 60%, #B98A1E);
-    border: 1.5px solid #8C6612;
+    width: 18px;
+    height: 18px;
+    background: var(--coin) center / contain no-repeat;
     display: inline-block;
     flex: none;
 }
@@ -1020,11 +1020,9 @@ input, select {
 }
 
 .coin-mini {
-    width: 15px;
-    height: 15px;
-    border-radius: 50%;
-    background: radial-gradient(circle at 35% 35%, #FFE58A, var(--gold) 60%, #B98A1E);
-    border: 1.5px solid #8C6612;
+    width: 17px;
+    height: 17px;
+    background: var(--coin) center / contain no-repeat;
     display: inline-block;
 }
 

@@ -409,7 +409,8 @@ function admin_route(string $r): void
         case 'admin.users':
             $me = admin_reader();
             $q = trim((string)($_GET['q'] ?? ''));
-            $sql = 'SELECT u.id, u.name, u.username, u.email, u.email_verified_at, u.role, u.status, u.xp, u.points, u.streak, u.created_at, u.last_seen_at, (SELECT COUNT(*) FROM ' . t('lesson_progress') . ' lp WHERE lp.user_id = u.id) AS lessons,
+            ident_schema();
+            $sql = 'SELECT u.id, u.name, u.username, u.email, u.email_verified_at, u.role, u.status, u.xp, u.points, u.streak, u.created_at, u.last_seen_at, u.signup_via, u.signup_method, u.web_at, u.app_at, u.seen_langs, u.lang, u.google_sub, u.sav_sub, u.password_hash, (SELECT COUNT(*) FROM ' . t('lesson_progress') . ' lp WHERE lp.user_id = u.id) AS lessons,
                 (SELECT COUNT(*) FROM ' . t('certificates') . ' c WHERE c.user_id = u.id) AS certificates FROM ' . t('users') . ' u';
             $params = [];
             if ($q !== '') {
@@ -419,7 +420,13 @@ function admin_route(string $r): void
             }
             $st = db()->prepare($sql . ' ORDER BY u.id DESC LIMIT 100');
             $st->execute($params);
-            send_json(['ok' => true, 'users' => $st->fetchAll(), 'me' => (int)$me['id'], 'isMaster' => (int)$me['role'] >= ROLE_MASTER]);
+            $users = array_map(function (array $u): array {
+                $u['info'] = ident_info($u);
+                $u['methods'] = array_keys(array_filter(['email' => $u['password_hash'] !== '', 'google' => !empty($u['google_sub']), 'savaccount' => !empty($u['sav_sub'])]));
+                unset($u['signup_via'], $u['signup_method'], $u['web_at'], $u['app_at'], $u['seen_langs'], $u['lang'], $u['google_sub'], $u['sav_sub'], $u['password_hash']); // never out of the server
+                return $u;
+            }, $st->fetchAll());
+            send_json(['ok' => true, 'users' => $users, 'me' => (int)$me['id'], 'isMaster' => (int)$me['role'] >= ROLE_MASTER]);
 
         case 'admin.user.save':
             $me = admin_writer();

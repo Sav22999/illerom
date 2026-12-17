@@ -94,7 +94,7 @@ async function api(route, body) {
     const opts = {
         method: body === undefined ? 'GET' : 'POST',
         credentials: 'same-origin',
-        headers: {'X-Instance': INSTANCE}
+        headers: {'X-Instance': INSTANCE, 'X-Lang': getLang()}
     };
     if (body !== undefined) {
         opts.headers['Content-Type'] = 'application/json';
@@ -905,7 +905,7 @@ const ICONS = {
     down: '<path d="M6 9l6 6 6-6"/>',
     door: '<path d="M5 21V4h11v17M3 21h18M13 12h.01M16 6l3 1v13l-3 1"/>',
     walls: '<path d="M3 20h18M4 20V9h6v11M14 20v-6h6v6"/>',
-    coin: '<circle cx="12" cy="12" r="8"/><path d="M12 8v8M9.5 10c0-1 1-2 2.5-2s2.5.8 2.5 2-1 1.6-2.5 2-2.5 1-2.5 2 1 2 2.5 2 2.5-1 2.5-2"/>',
+    coin: '<path d="M10 3h3.8c3.9 0 7.2 4 7.2 9s-3.3 9-7.2 9H10"/><ellipse cx="10" cy="12" rx="7" ry="9"/><path stroke-width="1.8" d="M6.08 8.8l2.56 6.4M8.72 8.8l2.56 6.4M11.36 8.8l2.56 6.4"/>',
 };
 const icon = (name) => h('span.ic', {html: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${ICONS[name]}</svg>`});
 

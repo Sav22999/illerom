@@ -262,6 +262,11 @@
     background: #f5f4f8;
 }
 
+.idl-sav.idl-tilt {
+    border-radius: 0;
+    transform: rotate(-1.2deg);
+}
+
 .idl-sav.idl-dark {
     background: #17151d;
     border-color: #55515f;

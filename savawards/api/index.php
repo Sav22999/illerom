@@ -123,6 +123,7 @@ identity_setup([
     'accepted' => fn(array $b) => !empty($b['acceptTerms']),
     'create' => fn(array $who, array $b) => new_user($who['name'] ?: explode('@', $who['email'])[0], $who['email'], '', ui_lang($b)),
     'writer' => fn() => writer(),
+    'langs' => [], // English only
 ]);
 identity_route($r);
 
@@ -153,7 +154,7 @@ switch ($r) {
         // The same answer whether the address is new or already registered
         $row = q('SELECT * FROM ' . t('users') . ' WHERE email = ?', [$email])->fetch();
         record_attempt('register');
-        if (!$row) send_account_link(user_row(new_user($name, $email, password_hash($pw, PASSWORD_DEFAULT), ui_lang($b))), ui_lang($b), 'verify');
+        if (!$row) send_account_link(user_row(ident_signup_mark(new_user($name, $email, password_hash($pw, PASSWORD_DEFAULT), ui_lang($b)), 'email')), ui_lang($b), 'verify');
         elseif (empty($row['email_verified_at']) && $row['status'] === 'active' && !too_many_attempts('verify_mail', 3, 60)) {
             record_attempt('verify_mail');
             send_account_link($row, ui_lang($b), 'verify');
@@ -822,11 +823,13 @@ switch ($r) {
         $u = staff(ROLE_ADMIN);
         $qq = s($_GET, 'q', 80);
         $like = '%' . str_replace(['%', '_'], ['\%', '\_'], $qq) . '%';
-        $rows = q('SELECT u.id, u.name, u.email, u.role, u.status, u.email_verified_at, u.created_at, u.last_login_at, u.sav_sub, u.mod_all, u.password_hash <> \'\' AS haspw,
+        ident_schema();
+        $rows = q('SELECT u.id, u.name, u.email, u.signup_via, u.signup_method, u.web_at, u.app_at, u.seen_langs, u.role, u.status, u.email_verified_at, u.created_at, u.last_login_at, u.sav_sub, u.mod_all, u.password_hash <> \'\' AS haspw,
                 (SELECT COUNT(*) FROM ' . t('reviews') . ' r WHERE r.user_id = u.id) AS reviews, (SELECT GROUP_CONCAT(product_id) FROM ' . t('mod_scopes') . ' m WHERE m.user_id = u.id) AS scope
             FROM ' . t('users') . ' u WHERE (? = \'\' OR u.name LIKE ? OR u.email LIKE ?) ORDER BY u.role DESC, u.created_at DESC LIMIT 300', [$qq, $like, $like])->fetchAll();
         send_json(['ok' => true, 'me' => $u['id'], 'users' => array_map(fn($x) => ['id' => (int)$x['id'], 'name' => $x['name'], 'email' => $x['email'], 'role' => (int)$x['role'], 'status' => $x['status'],
             'verified' => (bool)$x['email_verified_at'], 'created' => iso($x['created_at']), 'lastLogin' => iso($x['last_login_at']), 'sav' => (bool)$x['sav_sub'], 'password' => (bool)$x['haspw'],
+            'info' => ident_info($x + ['password_hash' => $x['haspw'] ? '1' : '']),
             'reviews' => (int)$x['reviews'], 'scope' => $x['mod_all'] ? 'all' : array_map('intval', csv_list($x['scope']))], $rows)]);
 
     case 'staff.user.save':

@@ -196,6 +196,7 @@ identity_setup([
     'create' => fn(array $who, array $b) => new_user($who['name'] ?: explode('@', $who['email'])[0], $who['email'], '', null),
     'created' => fn(array $u, string $provider) => mail_account_created($u, $provider),
     'writer' => fn() => writer(),
+    'langs' => LANGS,
 ]);
 identity_route($r);
 
@@ -230,7 +231,7 @@ switch ($r) {
         $st->execute([$email]);
         $row = $st->fetch();
         $hash = password_hash($pw, PASSWORD_DEFAULT);
-        if (!$row) send_verification(user_row(new_user($name, $email, $hash, null)), $name, $hash); // the welcome follows once the address is confirmed
+        if (!$row) send_verification(user_row(ident_signup_mark(new_user($name, $email, $hash, null), 'email')), $name, $hash); // the welcome follows once the address is confirmed
         elseif (empty($row['email_verified_at']) && $row['status'] === 'active' && !too_many_attempts('verify_mail', 3, 60)) {
             // Nobody confirmed the address yet: the owner gets a link that carries this registration's name and
             // password, so whoever signed up first with someone else's address does not keep the account

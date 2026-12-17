@@ -153,6 +153,7 @@ window.Identity = (() => {
         api: '', // the API that answers, when the page is not the app itself (the last step of SavOffice: ../savoffice/signin.php)
         next: '', // where to go once an account has been joined or created, instead of loading the page again
         signup: true,
+        shape: 'rounded', // of the SavAccount button: 'rounded', 'straight', or 'tilted' (the one of SavAccount itself)
         body: () => ({})
     };
     const t = (k, v = {}) => ((TEXT[String(cfg.lang()).slice(0, 2)] || TEXT.en)[k] || k).replace(/\{(\w+)\}/g, (m, x) => (x === 'app' ? cfg.name : v[x] ?? m));
@@ -493,13 +494,13 @@ window.Identity = (() => {
         const go = (b) => busy(b, () => start('login')).catch((e) => note(errText(e)));
         const plain = el('button', {
             type: 'button',
-            class: 'idl-sav' + (dark() ? ' idl-dark' : '')
+            class: 'idl-sav' + (dark() ? ' idl-dark' : '') + (cfg.shape === 'tilted' ? ' idl-tilt' : '')
         }, el('img', {src: base + 'savaccount.svg', alt: '', width: 20, height: 20}), t('sav_button'));
         plain.addEventListener('click', () => go(plain));
         const b = el('savaccount-button', {
             class: 'idl-savbtn',
             block: true,
-            shape: 'rounded',
+            ...(cfg.shape === 'tilted' ? {} : {shape: cfg.shape}), // without a shape the button leans
             theme: dark() ? 'dark' : 'light',
             lang
         }, plain);

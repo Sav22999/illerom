@@ -4,6 +4,9 @@ window.GameKitI18n = (function () {
 
     const T = {
         en: {
+            alone_title: 'No players available right now',
+            alone_text: 'We keep looking. Meanwhile, invite a friend or share the game to help more people discover it.',
+            alone_share: 'Share the game', share_game: '{game}: shall we play together?', link_copied: 'Link copied.',
             delete_sign_in: 'Sign in to the account you want to delete: then, in Account, choose “Delete account”.',
             daily_streak_one: '1 day in a row', daily_done_one: 'Done today · 1 in a row', survival_best_one: 'Best: 1 round', rounds_n_one: '1 round', wins_n_one: '1 win', stars_n_one: '1 star',
             admin_sub: 'Players, games and numbers of the game',
@@ -73,6 +76,9 @@ window.GameKitI18n = (function () {
             badge_learn_all: 'Top of the class', badge_learn_all_how: 'Finish every lesson.',
         },
         it: {
+            alone_title: 'Nessun giocatore disponibile adesso',
+            alone_text: 'Continuiamo a cercare. Intanto invita un amico o condividi il gioco per farlo conoscere.',
+            alone_share: 'Condividi il gioco', share_game: '{game}: giochiamo insieme?', link_copied: 'Link copiato.',
             delete_sign_in: 'Accedi all’account che vuoi eliminare: poi, in Account, scegli «Elimina account».',
             daily_streak_one: '1 giorno di fila', daily_done_one: 'Fatta oggi · 1 di fila', survival_best_one: 'Record: 1 round', rounds_n_one: '1 round', wins_n_one: '1 vittoria', stars_n_one: '1 stella',
             admin_sub: 'Giocatori, partite e numeri del gioco',
@@ -142,6 +148,9 @@ window.GameKitI18n = (function () {
             badge_learn_all: 'Primo della classe', badge_learn_all_how: 'Finisci tutte le lezioni.',
         },
         es: {
+            alone_title: 'Ahora no hay jugadores disponibles',
+            alone_text: 'Seguimos buscando. Mientras tanto, invita a un amigo o comparte el juego para darlo a conocer.',
+            alone_share: 'Compartir el juego', share_game: '{game}: ¿jugamos juntos?', link_copied: 'Enlace copiado.',
             delete_sign_in: 'Inicia sesión en la cuenta que quieres eliminar: luego, en Cuenta, elige «Eliminar cuenta».',
             daily_streak_one: '1 día seguido', daily_done_one: 'Hecho hoy · 1 seguido', survival_best_one: 'Récord: 1 ronda', rounds_n_one: '1 ronda', wins_n_one: '1 victoria', stars_n_one: '1 estrella',
             admin_sub: 'Jugadores, partidas y cifras del juego',
@@ -211,6 +220,9 @@ window.GameKitI18n = (function () {
             badge_learn_all: 'El primero de la clase', badge_learn_all_how: 'Termina todas las lecciones.',
         },
         fr: {
+            alone_title: 'Aucun joueur disponible pour le moment',
+            alone_text: 'La recherche continue. En attendant, invitez un ami ou partagez le jeu pour le faire connaître.',
+            alone_share: 'Partager le jeu', share_game: '{game} : on joue ensemble ?', link_copied: 'Lien copié.',
             delete_sign_in: 'Connecte-toi au compte à supprimer : puis, dans Compte, choisis « Supprimer le compte ».',
             daily_streak_one: '1 jour d’affilée', daily_done_one: 'Fait aujourd’hui · 1 d’affilée', survival_best_one: 'Record : 1 manche', rounds_n_one: '1 manche', wins_n_one: '1 victoire', stars_n_one: '1 étoile',
             admin_sub: 'Joueurs, parties et chiffres du jeu',
@@ -280,6 +292,9 @@ window.GameKitI18n = (function () {
             badge_learn_all: 'Premier de la classe', badge_learn_all_how: 'Termine toutes les leçons.',
         },
         de: {
+            alone_title: 'Gerade sind keine Spieler verfügbar',
+            alone_text: 'Wir suchen weiter. Lade inzwischen Freunde ein oder teile das Spiel, um es bekannter zu machen.',
+            alone_share: 'Spiel teilen', share_game: '{game}: Spielen wir zusammen?', link_copied: 'Link kopiert.',
             delete_sign_in: 'Melde dich bei dem Konto an, das du löschen willst: Wähle dann unter Konto „Konto löschen“.',
             daily_streak_one: '1 Tag in Folge', daily_done_one: 'Heute geschafft · 1 in Folge', survival_best_one: 'Rekord: 1 Runde', rounds_n_one: '1 Runde', wins_n_one: '1 Sieg', stars_n_one: '1 Stern',
             admin_sub: 'Spieler, Partien und Zahlen des Spiels',
@@ -349,6 +364,9 @@ window.GameKitI18n = (function () {
             badge_learn_all: 'Klassenbester', badge_learn_all_how: 'Beende alle Lektionen.',
         },
         pt: {
+            alone_title: 'Nenhum jogador disponível agora',
+            alone_text: 'Continuamos à procura. Enquanto isso, convide um amigo ou partilhe o jogo para o dar a conhecer.',
+            alone_share: 'Partilhar o jogo', share_game: '{game}: jogamos juntos?', link_copied: 'Link copiado.',
             delete_sign_in: 'Entre na conta que você quer excluir: depois, em Conta, escolha “Excluir conta”.',
             daily_streak_one: '1 dia seguido', daily_done_one: 'Feito hoje · 1 seguido', survival_best_one: 'Recorde: 1 rodada', rounds_n_one: '1 rodada', wins_n_one: '1 vitória', stars_n_one: '1 estrela',
             admin_sub: 'Jogadores, partidas e números do jogo',
@@ -418,6 +436,9 @@ window.GameKitI18n = (function () {
             badge_learn_all: 'Melhor da turma', badge_learn_all_how: 'Conclua todas as lições.',
         },
         zh: {
+            alone_title: '目前没有可匹配的玩家',
+            alone_text: '我们会继续寻找。您可以先邀请朋友，或分享游戏让更多人知道。',
+            alone_share: '分享游戏', share_game: '{game}：一起玩吗？', link_copied: '链接已复制。',
             delete_sign_in: '请登录你想删除的账号，然后在“账号”中选择“删除账号”。',
             daily_streak_one: '连续 1 天', daily_done_one: '今日已完成 · 连续 1 天', survival_best_one: '最佳：1 轮', rounds_n_one: '1 轮', wins_n_one: '1 胜', stars_n_one: '1 颗星',
             admin_sub: '游戏的玩家、对局和数据',
@@ -487,6 +508,9 @@ window.GameKitI18n = (function () {
             badge_learn_all: '优等生', badge_learn_all_how: '完成所有课程。',
         },
         ru: {
+            alone_title: 'Сейчас нет доступных игроков',
+            alone_text: 'Мы продолжаем искать. А пока пригласите друга или поделитесь игрой, чтобы о ней узнали.',
+            alone_share: 'Поделиться игрой', share_game: '{game}: сыграем вместе?', link_copied: 'Ссылка скопирована.',
             delete_sign_in: 'Войди в аккаунт, который хочешь удалить: затем в разделе «Аккаунт» выбери «Удалить аккаунт».',
             daily_streak_one: '1 день подряд', daily_done_one: 'Пройдено сегодня · подряд: 1', survival_best_one: 'Рекорд: 1 раунд', rounds_n_one: '1 раунд', wins_n_one: '1 победа', stars_n_one: '1 звезда',
             admin_sub: 'Игроки, партии и статистика игры',
@@ -556,6 +580,9 @@ window.GameKitI18n = (function () {
             badge_learn_all: 'Отличник', badge_learn_all_how: 'Пройди все уроки.',
         },
         ar: {
+            alone_title: 'لا يوجد لاعبون متاحون الآن',
+            alone_text: 'نواصل البحث. في هذه الأثناء، ادعُ صديقًا أو شارك اللعبة ليعرفها الآخرون.',
+            alone_share: 'مشاركة اللعبة', share_game: '{game}: هل نلعب معًا؟', link_copied: 'تم نسخ الرابط.',
             delete_sign_in: 'سجّل الدخول إلى الحساب الذي تريد حذفه: ثم اختر «حذف الحساب» في قسم الحساب.',
             daily_streak_one: 'يوم واحد على التوالي', daily_done_one: 'أُنجز اليوم · 1 على التوالي', survival_best_one: 'الأفضل: جولة واحدة', rounds_n_one: 'جولة واحدة', wins_n_one: 'فوز واحد', stars_n_one: 'نجمة واحدة',
             admin_sub: 'اللاعبون والمباريات وأرقام اللعبة',

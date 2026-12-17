@@ -43,7 +43,11 @@
     const time = s => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
     const VIA = {app: L('App', 'App'), web: L('Sito', 'Site')};
     /** Where an account plays: the Android app, the site or both (with the last time of each one). */
-    const viaTags = p => (p.app || p.web ? ['app', 'web'].filter(v => p[v]).map(v => h('span.tag.via-' + v, {title: L('Ultima volta: ', 'Last time: ') + when(p[v])}, VIA[v])) : '—');
+    const viaTags = ({info: i}) => (i.app || i.web ? ['app', 'web'].filter(v => i[v]).map(v => h('span.tag.via-' + v, {title: L('Ultima volta: ', 'Last time: ') + when(i[v])}, VIA[v])) : '—');
+    /** How it was opened, like "App · Google"; accounts older than this have only what their ways of signing in tell. */
+    const METHODS = {email: 'Email', google: 'Google', savaccount: 'SavAccount'};
+    const openedBy = ({info: i}) => [VIA[i.via], i.method && (METHODS[i.method] || i.method) + (i.guessed ? L(' (dedotto)', ' (deduced)') : '')].filter(Boolean).join(' · ') || '—';
+    const langsOf = ({info: i}) => (i.langs || []).map(l => l.toUpperCase()).join(', ') || '—'; // the latest first
     let csrf = '';
 
     async function api(route, body, query) {
@@ -160,10 +164,10 @@
         const pages = Math.ceil(d.total / 50);
         show(h('div.toolbar', q, sort, via, h('button.btn.primary', {type: 'button', onclick: run}, L('Cerca', 'Search'))),
             h('p.muted', L(`${num(d.total)} giocatori registrati`, `${num(d.total)} registered players`)),
-            h('div.scroll', h('table.players', h('tr', ['Username', L('Nome', 'Name'), 'Email', L('Grado', 'Rank'), L('Livello', 'Level'), L('Monete', 'Coins'), L('Gioca da', 'Plays on'), L('Ultimo accesso', 'Last sign-in'), ''].map(x => h('th', x))),
+            h('div.scroll', h('table.players', h('tr', ['Username', L('Nome', 'Name'), 'Email', L('Grado', 'Rank'), L('Livello', 'Level'), L('Monete', 'Coins'), L('Iscritto', 'Joined'), L('Gioca da', 'Plays on'), L('Lingua', 'Language'), L('Ultimo accesso', 'Last sign-in'), ''].map(x => h('th', x))),
                 d.players.map(p => h('tr' + (p.status === 'disabled' ? '.off' : ''), {onclick: () => go('player', p.id)},
                     h('td', h('strong', p.username || '—'), p.admin ? h('span.tag', 'admin') : null), h('td', p.name), h('td.email', p.email, p.verified ? null : h('span.tag.warn', L('da confermare', 'unconfirmed'))),
-                    h('td', RANKS[p.rank] + ' · ' + num(p.xp)), h('td', p.level), h('td', num(p.coins)), h('td', viaTags(p)), h('td', when(p.lastLogin)), h('td', p.status === 'disabled' ? h('span.tag.bad', L('disattivato', 'disabled')) : ''))))),
+                    h('td', RANKS[p.rank] + ' · ' + num(p.xp)), h('td', p.level), h('td', num(p.coins)), h('td', when(p.created), h('small.muted.sub', openedBy(p))), h('td', viaTags(p)), h('td', langsOf(p)), h('td', when(p.lastLogin)), h('td', p.status === 'disabled' ? h('span.tag.bad', L('disattivato', 'disabled')) : ''))))),
             pages > 1 ? h('div.pager', h('button.btn.ghost', {type: 'button', disabled: state.page === 0, onclick: () => players(Object.assign({}, state, {page: state.page - 1}))}, '‹'),
                 h('span', `${state.page + 1} / ${pages}`), h('button.btn.ghost', {type: 'button', disabled: state.page >= pages - 1, onclick: () => players(Object.assign({}, state, {page: state.page + 1}))}, '›')) : null);
     }
@@ -219,7 +223,8 @@
                 h('p', p.name, ' · ', p.email, ' ', p.verified ? h('span.tag.ok', L('confermata', 'confirmed')) : h('span.tag.warn', L('da confermare', 'unconfirmed'))),
                 h('p.muted', L('Accesso con: ', 'Signs in with: '), [p.password ? L('password', 'password') : null, p.google ? 'Google' : null, p.sav ? 'SavAccount' : null].filter(Boolean).join(', ') || '—',
                     ' · ', L(`iscritto ${when(p.created)}, ultimo accesso ${when(p.lastLogin)}, sessioni aperte ${d.sessions}`, `joined ${when(p.created)}, last sign-in ${when(p.lastLogin)}, open sessions ${d.sessions}`)),
-                h('p.muted', L('Gioca da: ', 'Plays on: '), p.app || p.web ? [p.app ? L(`app Android (ultima volta ${when(p.app)})`, `Android app (last time ${when(p.app)})`) : null, p.web ? L(`sito web (ultima volta ${when(p.web)})`, `website (last time ${when(p.web)})`) : null].filter(Boolean).join(', ') : L('non ancora noto', 'not known yet'))),
+                h('p.muted', L('Gioca da: ', 'Plays on: '), p.info.app || p.info.web ? [p.info.app ? L(`app Android (ultima volta ${when(p.info.app)})`, `Android app (last time ${when(p.info.app)})`) : null, p.info.web ? L(`sito web (ultima volta ${when(p.info.web)})`, `website (last time ${when(p.info.web)})`) : null].filter(Boolean).join(', ') : L('non ancora noto', 'not known yet'),
+                    ' · ', L('Iscritto da: ', 'Signed up with: '), openedBy(p), ' · ', L('Lingua: ', 'Language: '), langsOf(p))),
                 h('div.actions', act(L('Monete / XP', 'Coins / XP'), adjust), act(p.status === 'disabled' ? L('Riattiva', 'Enable') : L('Disattiva', 'Disable'), status, p.status !== 'disabled'),
                     act(L('Disconnetti ovunque', 'Sign out everywhere'), async () => {
                         await api('admin.player.sessions', {id}).catch(e => toast(e.message, true));
@@ -241,7 +246,7 @@
                 d.games.map(g => h('tr' + (g.xp + g.coins === 0 ? '.dim' : ''), h('td', when(g.at)), h('td', (MODES[g.mode] || g.mode) + (g.level ? ' ' + g.level : '') + (g.mode === 'survival' ? ` · ${g.score}` : '') + (g.opp ? ' · ' + g.opp : '')),
                     h('td', TIERS[g.tier] || ''), h('td', OUT[g.outcome] + (g.stars ? ' ' + '★'.repeat(g.stars) : '')), h('td', time(g.seconds)), h('td', g.hints), h('td', g.mistakes), h('td', g.xp), h('td', g.coins),
                     h('td', g.guest ? L('prima dell’account', 'before the account') : VIA[g.via] || '—'),
-                    h('td', g.xp + g.coins > 0 ? h('button.btn.ghost.sm', {type: 'button', onclick: () => voidGame(g)}, L('Annulla', 'Void')) : ''))))) : h('p.muted', L('Nessuna partita.', 'No games.'))),
+                    h('td', g.xp + g.coins > 0 ? h('button.btn.ghost.sm', {type: 'button', onclick: () => voidGame(g), title: L('La partita resta nello storico ma non vale più: si tolgono XP e monete, ed esce dalla classifica', 'The game stays in the history but no longer counts: its XP and coins are taken back and it leaves the ranking')}, L('Annulla partita', 'Void game')) : ''))))) : h('p.muted', L('Nessuna partita.', 'No games.'))),
             h('div.two',
                 h('section.box', h('h2', L('Amici', 'Friends')), d.friends.length ? h('p', d.friends.join(', ')) : h('p.muted', '—'),
                     h('h2', L('Monete spese', 'Coins spent')), d.spends.length ? h('ul.list', d.spends.map(x => h('li', h('span', `${x.kind === 'tip' ? L('aiuto', 'tip') : L('negozio', 'shop')}: ${x.ref}`), h('b', '−' + x.coins)))) : h('p.muted', '—')),

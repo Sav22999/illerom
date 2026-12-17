@@ -138,7 +138,8 @@ const UI = {
     medal2: `<path d="M10 2h5l3 9h-5zM22 2h-5l-3 9h5z" fill="${C.red}" ${o('stroke-width="1.2"')}/><circle cx="16" cy="20" r="9" fill="#C9CED4" ${o()}/><text x="16" y="24.5" text-anchor="middle" font-size="12" font-weight="900" fill="${C.ink}" font-family="sans-serif">2</text>`,
     medal3: `<path d="M10 2h5l3 9h-5zM22 2h-5l-3 9h5z" fill="${C.green}" ${o('stroke-width="1.2"')}/><circle cx="16" cy="20" r="9" fill="#D08A4C" ${o()}/><text x="16" y="24.5" text-anchor="middle" font-size="12" font-weight="900" fill="${C.ink}" font-family="sans-serif">3</text>`,
     chef: `<path d="M9 17c-4 0-6-3-5-6s5-4 7-2c1-4 9-4 10 0 2-2 6-1 7 2s-1 6-5 6z" fill="${C.white}" ${o()}/><rect x="9" y="16" width="14" height="6" fill="${C.white}" ${o()}/><circle cx="16" cy="26" r="0" /><path d="M11 25h10" stroke="${C.ink}" stroke-width="1.6"/>`,
-    coin: `<circle cx="16" cy="16" r="12" fill="${C.gold}" ${o()}/><circle cx="16" cy="16" r="8" fill="none" stroke="#B98A1E" stroke-width="1.6"/><text x="16" y="20.5" text-anchor="middle" font-size="11" font-weight="900" fill="#8C6612" font-family="sans-serif">F</text>`,
+    // The coin of Illerom (the same as ../../gamekit/kit.js), seen from the side, with the three bars of the logo
+    coin: `<path d="M13 4h5.5c5.2 0 9.5 5.4 9.5 12s-4.3 12-9.5 12H13z" fill="#B98A1E" ${o()}/><ellipse cx="13" cy="16" rx="9.5" ry="12" fill="${C.gold}" ${o()}/><path d="M7.8 11.7l3.4 8.6M11.3 11.7l3.4 8.6M14.8 11.7l3.4 8.6" fill="none" stroke="#7A5710" stroke-width="2.4" stroke-linecap="round"/>`,
     sun: `<circle cx="16" cy="16" r="6.5" fill="${C.yellow}" ${o()}/>${Array.from({length: 8}, (_, i) => {
         const a = i * Math.PI / 4;
         return `<path d="M${16 + Math.cos(a) * 9.5} ${16 + Math.sin(a) * 9.5}L${16 + Math.cos(a) * 13} ${16 + Math.sin(a) * 13}" stroke="${C.orange}" stroke-width="2.2"/>`;

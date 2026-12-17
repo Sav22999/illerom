@@ -1,6 +1,6 @@
 <?php
 $description = 'Free online Connect Four (Forza Quattro): play a friend with a room code, a random opponent, on the same device or against the computer. Customise disc colors, clock and chat. No sign-up.';
-$v = '1.3.1.4';
+$v = '1.3.1.6';
 require dirname(__DIR__) . '/gamekit/boot.php';
 $icon = fn($d, $size = 18, $sw = 2.2) => '<svg viewBox="0 0 24 24" width="' . $size . '" height="' . $size . '" fill="none" stroke="currentColor" stroke-width="' . $sw . '" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' . $d . '</svg>';
 $ICON_CLOSE = $icon('<path d="M6 6l12 12M18 6L6 18"/>', 20, 2.4);
@@ -393,12 +393,7 @@ $timeChips = function ($name, $default) {
         <div class="waiting-container">
             <div class="brand-mark"><img src="icons/favicon.svg" alt="" width="28" height="28"><span
                         data-i18n="app_title">Connect Four</span></div>
-            <div class="waiting-animation">
-                <div class="pulse-ring"></div>
-                <div class="pulse-ring delay-1"></div>
-                <div class="pulse-ring delay-2"></div>
-                <div class="waiting-dots"><span></span><span></span><span></span></div>
-            </div>
+            <div class="wait-board" id="waiting-art" aria-hidden="true"></div>
             <h2 id="waiting-title"></h2>
             <p class="muted" id="waiting-public-desc"></p>
             <div id="waiting-private">

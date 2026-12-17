@@ -2,7 +2,7 @@
  * GameKit — the look of the account, the modes, the levels, the badges. It takes the colours of the game it is in
  * (--surface, --text, --muted, --line, --primary…, light and dark) and falls back to its own where a game has none.
  */
-.gk-panel, .gk-modal, .gk-toast, .gk-hud {
+.gk-panel, .gk-modal, .gk-toast, .gk-hud, .gk-alone {
     --gk-accent: var(--primary, #2563EB);
     --gk-on-accent: var(--on-primary, #fff);
     --gk-surface: var(--surface, #fff);
@@ -237,3 +237,9 @@ button.gk-badge:hover { background: var(--gk-soft); }
     .gk-modal, .gk-box, .gk-stars .gk-on, .gk-lv.gk-now, .gk-rankup, .gk-fresh .gk-badge-art { animation: none !important; }
     .gk-xp-bar > i { transition: none; }
 }
+
+/* ---------- nobody to play with (waiting screen of the games) */
+.gk-alone { display: grid; justify-items: center; gap: 8px; width: 100%; max-width: 380px; margin: 16px auto; padding: 16px; border: 1px solid color-mix(in srgb, var(--gk-accent) 40%, transparent); border-radius: 16px; background: var(--gk-surface); color: var(--gk-text); text-align: center; animation: gk-alone .3s ease-out; }
+.gk-alone p { margin: 0 0 4px; color: var(--gk-muted); line-height: 1.45; }
+@keyframes gk-alone { from { opacity: 0; transform: translateY(8px); } }
+@media (prefers-reduced-motion: reduce) { .gk-alone { animation: none; } }

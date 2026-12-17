@@ -226,6 +226,7 @@ function current_user(): ?array
     }
     unset($u['token_hash'], $u['token_seen']);
     $u['id'] = (int)$u['id'];
+    if (function_exists('ident_seen')) ident_seen($u); // app or website, and language (../identity/)
     // Accounts listed in $admin_emails (credentials.php) are administrators once their address is confirmed
     if ((int)$u['role'] < ROLE_ADMIN && !empty($u['email_verified_at']) && in_array(mb_strtolower((string)$u['email']), (array)config_value('admin_emails', []), true)) {
         db()->prepare('UPDATE ' . t('users') . ' SET role = ? WHERE id = ?')->execute([ROLE_ADMIN, $u['id']]);

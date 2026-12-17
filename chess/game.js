@@ -346,6 +346,17 @@ async function findRandomMatch() {
     if (!result.matched) showWaiting();
 }
 
+// While an opponent is awaited a piece takes the place of the other, each on a square of the other colour
+const WAIT_PIECES = ['P', 'n', 'B', 'r', 'Q', 'k', 'p', 'N', 'b', 'R', 'q', 'K'];
+
+function waitingArt() {
+    const el = $('waiting-art');
+    if (K) K.loop(el, 700, (i) => {
+        el.classList.toggle('dark', i % 2 === 0);
+        el.innerHTML = PIECE_SVG.html(WAIT_PIECES[i % WAIT_PIECES.length]);
+    });
+}
+
 function showWaiting() {
     const pub = session.isPublic;
     $('waiting-title').textContent = pub ? t('searching_title') : t('waiting_title');
@@ -359,6 +370,8 @@ function showWaiting() {
     const tc = session.server ? session.server.timeControl : radioValue('time-online') * 60;
     $('waiting-time-note').textContent = tc ? t('time_note', {min: tc / 60}) : t('time_none');
     showScreen('waiting');
+    waitingArt();
+    if (K) K.searching(pub ? session.token : null);
 }
 
 function startLocal() {

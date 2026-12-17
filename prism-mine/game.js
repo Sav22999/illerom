@@ -31,6 +31,9 @@ const KIT_STUB = {
     }, panel: () => document.createElement('span'), hud: () => document.createElement('span'), finish: () => false,
     abandon() {
     }, restore() {
+    }, searching() {
+    }, loop(el, ms, draw) {
+        draw(0);
     }, tip: () => true, tipCost: () => 0, back: () => false, tierName: (i) => String(i + 1),
     showDaily: () => showError('network_error'), rng: (seed) => P.seededRandom(String(seed)),
     online: {
@@ -307,6 +310,23 @@ function shapeIcon(shape, color, size = 34) {
         return `${(c + x) * 10},${(r + y) * 10}`;
     }).join(' ')}" fill="${GEM_FILL[color]}"/>`).join('');
     return `<svg class="shape-icon gem-${color}" viewBox="-1 -1 ${w * 10 + 2} ${h * 10 + 2}" width="${size}" height="${size}" aria-hidden="true">${polys}</svg>`;
+}
+
+// While an opponent is awaited a gem turns into the next one
+const WAIT_GEMS = [['diamond', 'B'], ['pyramid', 'R'], ['cube', 'Y'], ['shard', 'W'], ['bridge', 'B'], ['peak', 'R'], ['slab', 'Y'], ['corner', 'W']];
+
+function waitingArt() {
+    const el = $('waiting-art');
+    K.loop(el, 1100, (i) => {
+        const last = el.querySelector('.in');
+        el.querySelectorAll('.out').forEach(x => x.remove());
+        if (last) last.className = 'out';
+        const [shape, color] = WAIT_GEMS[i % WAIT_GEMS.length];
+        const gem = document.createElement('span');
+        gem.className = 'in';
+        gem.innerHTML = shapeIcon(shape, color, 58);
+        el.appendChild(gem);
+    });
 }
 
 // ==================== GAME STATE ====================
@@ -1461,6 +1481,8 @@ function setupOnlineSession(code, token, slot, isPublic) {
         $('display-code').textContent = code;
     }
     showScreen('waiting');
+    waitingArt();
+    if (K) K.searching(isPublic ? token : null);
     clearInterval(pollTimer);
     pollTimer = setInterval(pollServer, POLL_MS);
     pollServer();

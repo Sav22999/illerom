@@ -134,12 +134,6 @@ function client_ip(): string
     return substr((string)($_SERVER['REMOTE_ADDR'] ?? '0.0.0.0'), 0, 45);
 }
 
-/** Where the request comes from: 'app' (the Android app adds "<Game>App/Android" to its user agent) or 'web' (the site). */
-function client_via(): string
-{
-    return preg_match('#App/Android#', (string)($_SERVER['HTTP_USER_AGENT'] ?? '')) ? 'app' : 'web';
-}
-
 /** Folder of the game (e.g. "/sudoku/"), used as the cookie path. */
 function app_base_path(): string
 {
@@ -420,8 +414,7 @@ function current_user(): ?array
     if (strtotime($u['token_seen'] . ' UTC') < time() - 300) q('UPDATE ' . t('auth_tokens') . ' SET last_seen_at = ? WHERE token_hash = ?', [now_utc(), $u['token_hash']]);
     unset($u['token_hash'], $u['token_seen']);
     $u['id'] = (int)$u['id'];
-    $seen = client_via() . '_at'; // web_at or app_at: the last time the account used the site or the app
-    if (empty($u[$seen]) || strtotime($u[$seen] . ' UTC') < time() - 300) q('UPDATE ' . t('users') . " SET `$seen` = ? WHERE id = ?", [now_utc(), $u['id']]);
+    ident_seen($u); // the last time on the app or the website, and the language
     return $cached = $u;
 }
 
@@ -760,7 +753,7 @@ function gk_apply_result(int $uid, array $c): void
             if ($c['hints'] === 0 && $c['mistakes'] === 0 && $c['mode'] !== 'online') $set[] = 'flawless = flawless + 1';
         }
         q('INSERT INTO ' . t('results') . ' (user_id, uid, mode, level, tier, outcome, stars, score, seconds, hints, mistakes, xp, coins, opp_id, day, played_at, via, guest) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)',
-            [$uid, $c['uid'], $c['mode'], $c['level'], $tier, $c['outcome'], $stars, $c['score'], $c['seconds'], $c['hints'], $c['mistakes'], $xp, $coins, $oppId, $c['day'], now_utc(), client_via(), $c['guest']]);
+            [$uid, $c['uid'], $c['mode'], $c['level'], $tier, $c['outcome'], $stars, $c['score'], $c['seconds'], $c['hints'], $c['mistakes'], $xp, $coins, $oppId, $c['day'], now_utc(), ident_via(), $c['guest']]);
         $set[] = 'xp = xp + ' . (int)$xp;
         $set[] = 'coins_in = coins_in + ' . (int)$coins;
         q('UPDATE ' . t('users') . ' SET ' . implode(', ', $set) . ' WHERE id = ?', array_merge($args, [$uid]));
@@ -797,7 +790,7 @@ function gk_count_guests(array $b): void
         if (!preg_match('/^\d{4}-\d{2}-\d{2}$/', $v) || $v < gmdate('Y-m-d', time() - 31 * 86400)) return null;
         return $v > $today ? $today : $v;
     };
-    $via = client_via();
+    $via = ident_via();
     $sum = [];
     foreach (array_slice((array)($b['games'] ?? []), 0, 40) as $g) {
         if (!is_array($g) || !($d = $day($g['day'] ?? ''))) continue;
@@ -916,6 +909,7 @@ function gamekit_run(string $dir): void
         'accepted' => fn(array $b) => !empty($b['acceptPrivacy']),
         'create' => fn(array $who, array $b) => new_user($who['name'] ?: explode('@', $who['email'])[0], clean_username($b), $who['email'], ''),
         'writer' => fn() => writer(),
+        'langs' => GK_LANGS,
     ]);
     identity_route($r);
     if (strpos($r, 'admin.') === 0) gk_admin_route($r);
@@ -949,12 +943,12 @@ function gamekit_run(string $dir): void
             if (!verification_required()) {
                 // No email can be sent, so the address cannot be checked: a new one comes straight in, a known one is refused
                 if ($row) fail('email_taken', 409);
-                signed_in(new_user($name, $username, $email, $hash));
+                signed_in(ident_signup_mark(new_user($name, $username, $email, $hash), 'email'));
             }
             // The same answer whether the address is new or already registered, so nobody can find out who has an account.
             // Each link carries the name and password of its own registration: whoever proves the address by opening it gets
             // those, never the password someone else may have registered the same address with
-            if (!$row) send_verification(user_row(new_user($name, $username, $email, $hash)), mail_lang($b), $name, $hash, $username);
+            if (!$row) send_verification(user_row(ident_signup_mark(new_user($name, $username, $email, $hash), 'email')), mail_lang($b), $name, $hash, $username);
             elseif (empty($row['email_verified_at']) && $row['status'] === 'active' && !too_many_attempts('verify_mail', 3, 60)) {
                 record_attempt('verify_mail');
                 send_verification($row, mail_lang($b), $name, $hash, $username);

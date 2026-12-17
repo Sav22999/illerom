@@ -944,7 +944,40 @@ function setupOnlineSession(code, token, slot, isPublic) {
     }
 
     showScreen('waiting');
+    if (K) waitingArt();
+    if (K) K.searching(isPublic ? token : null);
     startPolling();
+}
+
+// While an opponent is awaited a small game plays itself: a disc at a time until four are in a row, then another one
+const WAIT_GAMES = [[0, 0, 1, 1, 2, 2, 3], [0, 1, 1, 2, 3, 2, 2, 3, 0, 3, 3], [1, 2, 1, 2, 1, 0, 1]];
+
+function waitingArt() {
+    const el = $('waiting-art');
+    let game = -1, move = 0, grid = [];
+    const line = () => {
+        const all = [[0, 5, 10, 15], [3, 6, 9, 12]];
+        for (let i = 0; i < 4; i++) all.push([0, 1, 2, 3].map(j => i * 4 + j), [0, 1, 2, 3].map(j => j * 4 + i));
+        return all.find(l => grid[l[0]] && l.every(x => grid[x] === grid[l[0]]));
+    };
+    K.loop(el, 480, () => {
+        // Over: the four in a row stay in sight for a moment before the board empties
+        if (game < 0 || move > WAIT_GAMES[game].length + 2) {
+            game = (game + 1) % WAIT_GAMES.length;
+            move = 0;
+            grid = Array(16).fill(0);
+            el.replaceChildren(...grid.map(() => document.createElement('i')));
+            return;
+        }
+        const col = WAIT_GAMES[game][move++];
+        if (col === undefined) return;
+        let row = 3;
+        while (grid[row * 4 + col]) row--;
+        const at = row * 4 + col;
+        grid[at] = move % 2 ? 1 : 2;
+        el.children[at].className = `p${grid[at]} r${row}`;
+        (line() || []).forEach(x => el.children[x].classList.add('won'));
+    });
 }
 
 function startPolling() {

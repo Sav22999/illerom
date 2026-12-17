@@ -191,12 +191,6 @@ function dish_key(array $b): string
     return $d;
 }
 
-// The admin panel (admin.html): its own file, loaded only for its routes
-if (strncmp($r, 'admin.', 6) === 0) {
-    require __DIR__ . '/../lib/admin-api.php';
-    admin_route($r);
-}
-
 // ---------- Google and SavAccount: signing in and joining an account that already exists ----------
 
 require dirname(__DIR__, 2) . '/identity/identity.php';
@@ -216,8 +210,15 @@ identity_setup([
     'accepted' => fn(array $b) => !empty($b['acceptPrivacy']),
     'create' => fn(array $who, array $b) => new_user($who['name'] ?: explode('@', $who['email'])[0], clean_username($b), $who['email'], '', null),
     'writer' => fn() => writer(),
+    'langs' => LANGS,
 ]);
 identity_route($r);
+
+// The admin panel (admin.html): its own file, loaded only for its routes, after the identity code it uses
+if (strncmp($r, 'admin.', 6) === 0) {
+    require __DIR__ . '/../lib/admin-api.php';
+    admin_route($r);
+}
 
 switch ($r) {
 
@@ -252,7 +253,7 @@ switch ($r) {
         $row = $st->fetch();
         $hash = password_hash($pw, PASSWORD_DEFAULT);
         // The link carries the name and password of this sign-up: they become the account's only if this link confirms it
-        if (!$row) send_verification(user_row(new_user($name, $username, $email, $hash, null)), mail_lang($b), $name, $hash);
+        if (!$row) send_verification(user_row(ident_signup_mark(new_user($name, $username, $email, $hash, null), 'email')), mail_lang($b), $name, $hash);
         elseif (empty($row['email_verified_at']) && $row['status'] === 'active' && !too_many_attempts('verify_mail', 3, 60)) {
             // Whoever never confirmed the address gets a link again, with the password typed now (not the first sign-up's);
             // whoever did just signs in

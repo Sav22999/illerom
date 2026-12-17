@@ -152,10 +152,38 @@ const Solo = (function () {
             c.earrings = weighted(rnd, P.earrings);
             if (c.hat === 'fedora' && rnd() < 0.5) c.hat = 'none';
         }
-        if (COVERING_HATS.includes(c.hat) && HAIR_NO_HAT.includes(c.hairStyle)) c.hat = 'none';
-        if (c.hat === 'headband' && HAIR_NO_HEADBAND.includes(c.hairStyle)) c.hat = 'none';
+        fitHat(c);
         if (c.hairColor === 'white' && ['mohawk', 'spiky', 'pixie', 'braids'].includes(c.hairStyle)) c.hairColor = 'gray';
         return c;
+    }
+
+    /** A hat the hair cannot go with is taken off. */
+    function fitHat(c) {
+        if (COVERING_HATS.includes(c.hat) && HAIR_NO_HAT.includes(c.hairStyle)) c.hat = 'none';
+        if (c.hat === 'headband' && HAIR_NO_HEADBAND.includes(c.hairStyle)) c.hat = 'none';
+        return c;
+    }
+
+    /** A face at random, for the waiting screen: not from the board of a game. */
+    const randomFace = () => makeFace(Math.random, BASE, Math.random() < 0.5 ? 'male' : 'female', '');
+
+    /** The same face with one feature changed, among those that can be told at a glance (never the same one twice running). */
+    function changeFace(c, last) {
+        const man = c.gender === 'male';
+        const pools = {
+            hairStyle: man ? BASE.maleHair : BASE.femaleHair, hairColor: BASE.hairColor, skinTone: BASE.skinTone, shirtColor: BASE.shirtColor,
+            faceShape: BASE.faceShape, mouth: BASE.mouth, eyebrows: BASE.eyebrows, glasses: even(Object.keys(BASE.glasses)),
+            hat: even(Object.keys(BASE.hat)), [man ? 'facialHair' : 'makeup']: even(Object.keys(man ? BASE.facialHair : BASE.makeup)),
+        };
+        if (c.hairStyle === 'bald') delete pools.hairColor;
+        for (let i = 0; i < 30; i++) {
+            const part = one(Math.random, Object.keys(pools).filter(k => k !== last));
+            const next = Object.assign({}, c, {[part]: one(Math.random, Object.keys(pools[part]).filter(v => v !== c[part]))});
+            fitHat(next);
+            if ((part === 'hat') === (next.hat === c.hat)) continue; // this hair and this hat do not go together
+            return {face: next, part};
+        }
+        return {face: randomFace(), part: null};
     }
 
     /** The board of a seed: {faces, mine, theirs, starter}. Always the same for the same seed and difficulty. */
@@ -571,7 +599,7 @@ const Solo = (function () {
     }
 
     return {
-        init, start, stop, abandon, guess, concede, refresh, active,
+        init, start, stop, abandon, guess, concede, refresh, active, randomFace, changeFace,
         playing: () => !!G,
         // for the tests (node): the parts without the page
         _test: {QUESTIONS, BY_ID, params, makeBoard, signature, consistent, bestQuestions, aiQuestion, aiNarrow, aiWantsGuess},

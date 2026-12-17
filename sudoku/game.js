@@ -518,13 +518,22 @@
     let screen = 'home';
 
     function startGame(level, kit) {
-        app.replaceChildren(h('div.loading', t('generating')));
+        const wait = h('div.loading', h('div.load-grid', {'aria-hidden': 'true'}, loadingDigits()), t('generating'));
+        app.replaceChildren(wait);
+        // A puzzle takes a few milliseconds: the numbers turn for half a second, just long enough to be seen
         setTimeout(() => {
+            if (!wait.isConnected) return; // gone back in the meantime
             newGame(level, kit || {mode: 'training', tier: TIER_OF[level] || 2, classic: true});
             screen = 'game';
             renderGame();
             startTimer();
-        }, 30);
+        }, matchMedia('(prefers-reduced-motion: reduce)').matches ? 30 : 600);
+    }
+
+    /** Nine cells with four numbers each, that take turns (see .load-grid) */
+    function loadingDigits() {
+        const first = [5, 3, 8, 1, 9, 6, 7, 2, 4];
+        return first.map((d, i) => h('b', {style: '--i:' + [0, 5, 2, 7, 3, 8, 4, 1, 6][i]}, [0, 1, 2, 3].map(k => h('i', String((d - 1 + k * 2) % 9 + 1)))));
     }
 
     function showHome() {

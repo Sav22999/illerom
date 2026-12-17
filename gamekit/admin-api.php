@@ -59,11 +59,10 @@ function gk_admin_row(array $x): array
     return [
         'id' => (int)$x['id'], 'username' => $x['username'], 'name' => $x['name'], 'email' => $x['email'], 'avatar' => $x['avatar'],
         'status' => $x['status'], 'verified' => !empty($x['email_verified_at']), 'admin' => gk_is_admin($x),
-        'google' => !empty($x['google_sub']), 'sav' => !empty($x['sav_sub']), 'password' => ($x['password_hash'] ?? '') !== '',
+        'google' => !empty($x['google_sub']), 'sav' => !empty($x['sav_sub']), 'password' => ($x['password_hash'] ?? '') !== '', 'info' => ident_info($x),
         'xp' => (int)$x['xp'], 'rank' => gk_rank((int)$x['xp']), 'coins' => max(0, (int)$x['coins_in'] - (int)$x['coins_out']),
         'level' => (int)$x['max_level'], 'survival' => (int)$x['survival_best'], 'games' => (int)$x['games'], 'wins' => (int)$x['wins'],
         'streak' => (int)$x['daily_streak'], 'created' => $x['created_at'], 'lastLogin' => $x['last_login_at'],
-        'app' => $x['app_at'] ?? null, 'web' => $x['web_at'] ?? null, // the last time it used the Android app, and the site
     ];
 }
 

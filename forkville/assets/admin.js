@@ -58,6 +58,14 @@ const EN = {
     "non nota": "unknown",
     " · nel menù": " · on the menu",
     "creato ": "created ",
+    "Iscritto": "Signed up",
+    "Gioca da": "Plays on",
+    "Iscritto da: ": "Signed up with: ",
+    "Gioca da: ": "Plays on: ",
+    "Lingua: ": "Language: ",
+    "Sito": "Website",
+    "da un amministratore": "by an administrator",
+    "dedotto": "deduced",
     "Chiudi": "Close",
     "Email confermata": "Email confirmed",
     "Conferma email": "Confirm email",
@@ -180,6 +188,13 @@ const EN = {
     "Eliminare per sempre @{u} e il suo ristorante? Scrivi lo username per confermare.": "Delete @{u} and their restaurant forever? Type the username to confirm."
 };
 const T = (it) => (LANG === 'en' ? EN[it] ?? it : it);
+
+// How an account was opened and from where it is used (ident_info() in ../identity/identity.php)
+const METHODS = {email: 'Email', google: 'Google', savaccount: 'SavAccount'};
+const viaName = v => (v === 'app' ? 'App' : T('Sito'));
+const openedBy = i => [i.via && viaName(i.via), i.method && (METHODS[i.method] || T('da un amministratore')) + (i.guessed ? ' (' + T('dedotto') + ')' : '')].filter(Boolean).join(' · ') || '—';
+const usedOn = i => ['app', 'web'].filter(v => i[v]).map(viaName).join(' + ') || '—';
+const langsOf = i => (i.langs || []).map(l => l.toUpperCase()).join(', ');
 const LOCALE = LANG === 'it' ? 'it-IT' : 'en-GB';
 document.documentElement.lang = LANG;
 
@@ -328,10 +343,11 @@ async function players(main) {
         const pages = Math.ceil(d.total / 50);
         put(list,
             h('p.muted', `${fmt(d.total)} ${T('giocatori')}`),
-            h('table.grid.clickable', h('thead', h('tr', ['', 'Username', 'Email', T('Livello'), T('Monete'), T('Ultimo accesso')].map(x => h('th', x)))),
+            h('table.grid.clickable', h('thead', h('tr', ['', 'Username', 'Email', T('Livello'), T('Monete'), T('Iscritto'), T('Gioca da'), T('Ultimo accesso')].map(x => h('th', x)))),
                 h('tbody', d.users.map(u => h('tr', {onclick: () => openUser(u.id, detail)},
                     h('td', badge(u)), h('td', h('b', '@' + u.username), h('div.muted.small', u.name)), h('td.small', u.email),
-                    h('td', u.level ?? '—'), h('td', u.coins == null ? '—' : fmt(u.coins)), h('td.small', when(u.lastLogin)))))),
+                    h('td', u.level ?? '—'), h('td', u.coins == null ? '—' : fmt(u.coins)),
+                    h('td.small', when(u.createdAt), h('div.muted.small', openedBy(u.info))), h('td.small', usedOn(u.info), langsOf(u.info) && h('div.muted.small', langsOf(u.info))), h('td.small', when(u.lastLogin)))))),
             pages > 1 && h('div.row', h('button.btn.btn-small', {
                     disabled: S.users.page === 0,
                     onclick: () => (S.users.page--, load())
@@ -397,7 +413,8 @@ function drawUser(d, box) {
 
     put(box,
         h('div.detail-head', h('div', h('h2', '@' + u.username), h('div.muted', `${u.name} · ${u.email}`), h('div.row.wrap.small', badge(u),
-                u.google && h('span.tag', 'Google'), u.savaccount && h('span.tag', 'SavAccount'), u.password && h('span.tag', 'password'), h('span.muted', T('creato ') + when(u.createdAt)))),
+                u.google && h('span.tag', 'Google'), u.savaccount && h('span.tag', 'SavAccount'), u.password && h('span.tag', 'password'), h('span.muted', T('creato ') + when(u.createdAt))),
+                h('div.muted.small', [T('Iscritto da: ') + openedBy(u.info), T('Gioca da: ') + (['app', 'web'].filter(v => u.info[v]).map(v => `${viaName(v)} (${when(u.info[v])})`).join(', ') || '—'), T('Lingua: ') + (langsOf(u.info) || '—')].join(' · '))),
             h('button.icon-btn', {
                 title: T('Chiudi'),
                 html: icon('ui', 'close'),

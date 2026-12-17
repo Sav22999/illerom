@@ -2304,7 +2304,7 @@ button.cell:disabled {
 }
 
 /* ---------- GameKit (accounts, progress, Levels…: ../gamekit/kit.css) in the colours of Sea Battle */
-.gk-panel, .gk-modal, .gk-toast, .gk-hud {
+.gk-panel, .gk-modal, .gk-toast, .gk-hud, .gk-alone {
     --gk-accent: var(--accent) !important; /* both themes: the panel's own colour comes from kit.json */
     --gk-on-accent: var(--accent-ink);
     --gk-line: var(--border-strong);

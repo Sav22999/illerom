@@ -1579,6 +1579,13 @@
 
     // ================================================================ users
 
+    // How an account was opened and from where it is used (ident_info() in ../identity/identity.php)
+    const METHODS = {email: 'Email', google: 'Google', savaccount: 'SavAccount'};
+    const viaName = v => (v === 'app' ? 'App' : t('Website'));
+    const openedBy = i => [i.via && viaName(i.via), i.method && (METHODS[i.method] || t('by an administrator')) + (i.guessed ? ' (' + t('deduced') + ')' : '')].filter(Boolean).join(' · ') || '—';
+    const usedOn = i => ['app', 'web'].filter(v => i[v]).map(viaName).join(' + ') || '—';
+    const langsOf = i => (i.langs || []).map(l => l.toUpperCase()).join(', ');
+
     const userState = {q: '', role: '', sort: {key: 'role', dir: -1}};
 
     async function vUsers() {
@@ -1614,8 +1621,9 @@
                     key: 'created',
                     label: t('Registered'),
                     sort: u => u.createdAt || '',
-                    render: u => UI.fmtDateTime(u.createdAt).split(' ')[0]
+                    render: u => [UI.fmtDateTime(u.createdAt).split(' ')[0], h('div.sub', openedBy(u.info))]
                 },
+                {key: 'used', label: t('Used on'), sort: u => usedOn(u.info), render: u => [usedOn(u.info), langsOf(u.info) ? h('div.sub', langsOf(u.info)) : null]},
                 {
                     key: 'seen',
                     label: t('Last seen'),

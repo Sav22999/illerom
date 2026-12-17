@@ -530,6 +530,7 @@ identity_setup([
     },
     'created' => fn(array $u, string $provider) => mail_account_created($u, $provider),
     'writer' => fn() => writer(),
+    'langs' => LANGS,
 ]);
 identity_route($route);
 
@@ -603,7 +604,7 @@ switch ($route) {
         }
         db()->prepare('INSERT INTO ' . t('users') . " (name, email, password_hash, role, status, created_at, last_login_at) VALUES (?,?,?,?, 'active', ?, ?)")
             ->execute([$name, $email, $hash, ROLE_USER, now_utc(), now_utc()]);
-        $uid = (int)db()->lastInsertId();
+        $uid = ident_signup_mark((int)db()->lastInsertId(), 'email');
         create_first_household($uid, $name);
         // Optional: join a household right away with an invite code
         $code = strtoupper(preg_replace('/[^A-Za-z0-9]/', '', (string)($b['inviteCode'] ?? '')));
@@ -1456,7 +1457,7 @@ switch ($route) {
         only('GET');
         $me = require_user(ROLE_ADMIN);
         ident_schema();
-        $rows = db()->query('SELECT u.id, u.name, u.email, u.role, u.status, u.must_change_password, u.created_at, u.last_login_at, u.last_seen_at, (u.google_sub IS NOT NULL) AS google, (u.sav_sub IS NOT NULL) AS savaccount, (u.password_hash = \'\') AS no_password,
+        $rows = db()->query('SELECT u.id, u.name, u.email, u.role, u.status, u.must_change_password, u.created_at, u.last_login_at, u.last_seen_at, u.signup_via, u.signup_method, u.web_at, u.app_at, u.seen_langs, (u.google_sub IS NOT NULL) AS google, (u.sav_sub IS NOT NULL) AS savaccount, (u.password_hash = \'\') AS no_password,
             (SELECT COUNT(*) FROM ' . t('household_members') . ' m WHERE m.user_id = u.id) AS households
             FROM ' . t('users') . ' u ORDER BY u.role DESC, u.created_at DESC')->fetchAll();
         send_json(['ok' => true, 'users' => array_map(function ($r) use ($me) {
@@ -1466,6 +1467,7 @@ switch ($route) {
                 'mustChangePassword' => (bool)$r['must_change_password'], 'createdAt' => $r['created_at'],
                 'lastLoginAt' => $r['last_login_at'], 'lastSeenAt' => $r['last_seen_at'], 'households' => (int)$r['households'],
                 'google' => (bool)$r['google'], 'savaccount' => (bool)$r['savaccount'], 'hasPassword' => !$r['no_password'],
+                'info' => ident_info($r + ['google_sub' => $r['google'], 'sav_sub' => $r['savaccount'], 'password_hash' => $r['no_password'] ? '' : '1']),
                 'canManage' => can_manage($me, $r), 'isMe' => (int)$r['id'] === $me['id'],
             ];
         }, $rows)]);
@@ -1518,7 +1520,7 @@ switch ($route) {
         $pw = temp_password();
         db()->prepare('INSERT INTO ' . t('users') . " (name, email, password_hash, role, status, must_change_password, created_at) VALUES (?,?,?,?, 'active', 1, ?)")
             ->execute([$name, $email, password_hash($pw, PASSWORD_DEFAULT), $role, now_utc()]);
-        $uid = (int)db()->lastInsertId();
+        $uid = ident_signup_mark((int)db()->lastInsertId(), 'admin');
         create_first_household($uid, $name);
         send_verification(user_row($uid)); // the person confirms the address; the welcome follows
         send_json(['ok' => true, 'password' => $pw]);

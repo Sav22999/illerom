@@ -159,7 +159,7 @@ const D = {
     tested_guide: 'Required before publishing: people must know where it was tested.',
     criteria_text: 'The parameters every product is scored on. A switched-off criterion no longer counts towards averages (scores are kept).', categories_text: 'The categories of the catalogue. Deleting a category keeps its products, without a category.',
     add: 'Add', new_item: 'New', move_up: 'Move up', move_down: 'Move down', delete_item_q: 'Delete this item?', name: 'Name', description: 'Description', icon: 'Icon', active: 'Active',
-    search_users: 'Name or email', unverified_short: 'Email not confirmed', disabled: 'Disabled', scope_all: 'all products', scope_n: '{n} products',
+    search_users: 'Name or email', unverified_short: 'Email not confirmed', via_app: 'App', via_web: 'Website', deduced: 'deduced', u_opened: 'Signed up {day}: {how}', u_used: 'Used on: {where}', disabled: 'Disabled', scope_all: 'all products', scope_n: '{n} products',
     users_text: 'You can manage members and moderators.', users_text_master: 'You can manage members, moderators and administrators.', role: 'Role',
     scope_all_label: 'Moderator of all products', scope_text: 'A moderator edits and handles requests only for the chosen products, or for all of them.',
     audit_text: 'The latest actions of the staff.', nothing_yet: 'Nothing yet',

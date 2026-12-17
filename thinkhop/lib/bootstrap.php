@@ -207,6 +207,7 @@ function current_user(): ?array
     }
     unset($u['token_hash'], $u['token_seen']);
     $u['id'] = (int)$u['id'];
+    if (function_exists('ident_seen')) ident_seen($u); // app or website, and language (../identity/)
     return $cached = $u;
 }
 

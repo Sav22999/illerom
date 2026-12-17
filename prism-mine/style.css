@@ -2475,7 +2475,7 @@ input[type="text"]:focus {
 
 /* ==================== GameKit (../gamekit/kit.css) ==================== */
 /* The kit takes the colours of the mine, in both themes (its accent from kit.json is the dark one: the theme wins) */
-.gk-panel, .gk-modal, .gk-toast, .gk-hud {
+.gk-panel, .gk-modal, .gk-toast, .gk-hud, .gk-alone {
     --primary: var(--accent);
     --on-primary: var(--accent-ink);
     --line: var(--border-strong);
@@ -2829,3 +2829,11 @@ input[type="text"]:focus {
 [dir="rtl"] :is(.lrn-back, #btn-continue svg) {
     transform: scaleX(-1);
 }
+
+/* ---------- waiting for an opponent: a gem turns into the next one, over the light of the lantern */
+.wait-gems { position: relative; width: 112px; height: 112px; animation: none; background: radial-gradient(circle, color-mix(in srgb, var(--accent) 45%, transparent) 0, transparent 70%); }
+.wait-gems span { position: absolute; inset: 0; display: grid; place-items: center; }
+.wait-gems .in { animation: gem-in .6s cubic-bezier(.3, 1.3, .5, 1); }
+.wait-gems .out { opacity: 0; animation: gem-out .45s ease-in; }
+@keyframes gem-in { from { transform: rotate(-120deg) scale(.2); opacity: 0; } }
+@keyframes gem-out { from { transform: none; opacity: 1; } to { transform: rotate(120deg) scale(.2); opacity: 0; } }

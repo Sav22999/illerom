@@ -44,6 +44,10 @@ const IDENT_TRIES = 5;
  * after     fn(int uid, array body)                    after every sign-in (optional)
  * created   fn(array user, string provider)            after a new account (optional)
  * writer    fn(): array                                the signed-in user of a POST, CSRF checked
+ * langs     the languages of the project ([] when it has one): turns on what the administrators see of each account, how it
+ *           was opened and from where and in which language it is used (ident_info()) (optional)
+ * passwordless  true when the project has no passwords: who has an account can always sign in with a code sent by email, so
+ *           SavAccount can be unlinked even when it is the only way linked (optional)
  * pages     [name => file]                             other pages SavAccount can come back to, like ['admin' => 'admin.html'] (optional)
  */
 function identity_setup(array $cfg): void
@@ -75,6 +79,7 @@ function ident_schema(): void
     static $done = false;
     if ($done) return;
     $done = true;
+    if (ident('langs') !== null) ident_info_schema();
     if (ident_q('SELECT v FROM ' . t('meta') . " WHERE k = 'identity'")->fetchColumn() === '2') return;
     db()->exec('CREATE TABLE IF NOT EXISTS ' . t('identity') . " (
         `id` INT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY,
@@ -106,6 +111,83 @@ function ident_schema(): void
     if (!$col('users', 'sav_picture')) db()->exec('ALTER TABLE ' . t('users') . ' ADD COLUMN `sav_picture` VARCHAR(400) NULL');
     if (!$col('identity', 'picture')) db()->exec('ALTER TABLE ' . t('identity') . " ADD COLUMN `picture` VARCHAR(400) NOT NULL DEFAULT ''");
     ident_q('INSERT INTO ' . t('meta') . " (k, v) VALUES ('identity', '2') ON DUPLICATE KEY UPDATE v = '2'");
+}
+
+// ---------- for the administrators: how an account was opened, and from where and in which languages it is used
+
+/** 'app' (the Android apps add "<Name>App/Android" to their user agent) or 'web'. */
+function ident_via(): string
+{
+    return preg_match('#App/Android#', (string)($_SERVER['HTTP_USER_AGENT'] ?? '')) ? 'app' : 'web';
+}
+
+function ident_info_schema(): void
+{
+    if (ident_q('SELECT v FROM ' . t('meta') . " WHERE k = 'identity_signup'")->fetchColumn() === '2') return;
+    $ascii = 'CHARACTER SET ascii NULL';
+    foreach (['signup_via' => "VARCHAR(3) $ascii", 'signup_method' => "VARCHAR(12) $ascii", 'web_at' => 'DATETIME NULL', 'app_at' => 'DATETIME NULL', 'seen_langs' => "VARCHAR(60) $ascii"] as $col => $type) {
+        if (ident_q('SHOW COLUMNS FROM ' . t('users') . " LIKE '$col'")->fetch()) continue;
+        try {
+            db()->exec('ALTER TABLE ' . t('users') . " ADD COLUMN `$col` $type");
+        } catch (PDOException $e) {
+            if ((int)($e->errorInfo[1] ?? 0) !== 1060) throw $e; // another request has just added it
+        }
+    }
+    ident_q('INSERT INTO ' . t('meta') . " (k, v) VALUES ('identity_signup', '2') ON DUPLICATE KEY UPDATE v = '2'");
+}
+
+/** To be called on a new account: $method is email, google, savaccount or admin (opened by an administrator). Gives the id back. */
+function ident_signup_mark(int $uid, string $method): int
+{
+    if (ident('langs') === null) return $uid;
+    try {
+        ident_schema();
+        ident_q('UPDATE ' . t('users') . ' SET signup_via = ?, signup_method = ? WHERE id = ?', [$method === 'admin' ? null : ident_via(), $method, $uid]);
+        if ($method !== 'admin') ident_seen(ident_user('id = ?', [$uid]) ?? []);
+    } catch (PDOException $e) { // never a reason to lose a sign-up
+        error_log(ident('name') . ' sign-up mark: ' . $e->getMessage());
+    }
+    return $uid;
+}
+
+/**
+ * To be called by current_user() of the project with the row of the account: the last time it used the app or the website
+ * (at most every 5 minutes) and the languages of the interface it used, the latest first.
+ */
+function ident_seen(array $u): void
+{
+    if (ident('langs') === null || empty($u['id'])) return;
+    try {
+        if (!array_key_exists('seen_langs', $u)) { // the columns are not there yet
+            ident_info_schema();
+            return;
+        }
+        $set = [];
+        $at = ident_via() . '_at';
+        if (empty($u[$at]) || strtotime($u[$at] . ' UTC') < time() - 300) $set[$at] = now_utc();
+        $l = strpos((string)($_GET['r'] ?? ''), 'admin.') === 0 ? '' : strtolower((string)($_SERVER['HTTP_X_LANG'] ?? '')); // not the language of the admin area
+        $old = array_filter(explode(',', (string)$u['seen_langs']));
+        if (in_array($l, ident('langs'), true) && ($old[0] ?? '') !== $l) $set['seen_langs'] = implode(',', array_slice(array_unique(array_merge([$l], $old)), 0, 12));
+        if ($set) ident_q('UPDATE ' . t('users') . ' SET ' . implode(', ', array_map(fn($c) => "`$c` = ?", array_keys($set))) . ' WHERE id = ?', [...array_values($set), $u['id']]);
+    } catch (PDOException $e) { // never a reason to fail a request
+        error_log(ident('name') . ' last use: ' . $e->getMessage());
+    }
+}
+
+/**
+ * What the administrators see: {via: app|web|null, method: email|google|savaccount|admin|null, guessed, app, web: last use
+ * or null, langs: the latest first, null when the project has one language}. Accounts opened before this was kept have no
+ * via; their method is the only way of signing in they have (guessed), or nothing if they have more.
+ * $u: the row of the account (the columns of the ways of signing in may be flags).
+ */
+function ident_info(array $u): array
+{
+    $langs = array_values(array_filter(explode(',', (string)(($u['seen_langs'] ?? '') ?: ($u['lang'] ?? $u['notify_lang'] ?? '')))));
+    $out = ['via' => $u['signup_via'] ?? null, 'method' => $u['signup_method'] ?? null, 'guessed' => false,
+        'app' => $u['app_at'] ?? null, 'web' => $u['web_at'] ?? null, 'langs' => count(ident('langs') ?? []) > 1 ? $langs : null];
+    if ($out['method']) return $out;
+    $has = array_keys(array_filter(['email' => ($u['password_hash'] ?? '') !== '', 'google' => !empty($u['google_sub']), 'savaccount' => !empty($u['sav_sub'])]));
+    return count($has) === 1 ? ['method' => $has[0], 'guessed' => true] + $out : $out;
 }
 
 /** The picture of SavAccount of an account, for public_user() of the project: an address of savaccount.eu, or null. */
@@ -207,6 +289,7 @@ function ident_resolve(string $provider, array $who): array
         // nobody ever confirmed this address: it goes to who proves it, without the password someone else may have chosen
         ident_q('UPDATE ' . t('users') . " SET $col = ?, password_hash = '', email_verified_at = ? WHERE id = ? AND $col IS NULL", [$who['sub'], now_utc(), $u['id']]);
         ident_q('DELETE FROM ' . t('auth_tokens') . ' WHERE user_id = ?', [$u['id']]);
+        ident_signup_mark((int)$u['id'], $provider); // it is opened now, by this person
         return ['in', ident_user('id = ?', [$u['id']])];
     }
     return ['link', $u];
@@ -230,7 +313,7 @@ function ident_create(string $provider, array $who, array $body): void
 {
     if (!(ident('accepted'))($body)) send_json(['ok' => false, 'error' => 'needs_signup'] + ident_signup_info($provider, $who));
     if (too_many_attempts('register', 5, 60)) ident_fail('rate_limited', 429);
-    $uid = (ident('create'))($who, $body);
+    $uid = ident_signup_mark((ident('create'))($who, $body), $provider);
     record_attempt('register');
     ident_q('UPDATE ' . t('users') . ' SET ' . IDENT_COLUMNS[$provider] . ' = ?, email_verified_at = COALESCE(email_verified_at, ?) WHERE id = ?', [$who['sub'], now_utc(), $uid]);
     if ($provider === 'savaccount') ident_set_picture($uid, $who['picture'] ?? '');
@@ -301,10 +384,13 @@ function ident_notice(array $u, string $provider, bool $linked): void
     $app = ident('name');
     $p = IDENT_NAMES[$provider];
     $it = (ident('lang'))() === 'it';
+    $pw = !ident('passwordless');
     $subject = $linked ? ($it ? "$p collegato al tuo account $app" : "$p linked to your $app account") : ($it ? "$p scollegato dal tuo account $app" : "$p unlinked from your $app account");
     ident_mail($u, $subject, $linked
-        ? [$it ? "Da ora puoi accedere a $app anche con $p." : "From now on you can also sign in to $app with $p.", $it ? 'Se non sei stato tu, accedi, scollegalo da «Metodi di accesso» e cambia la password.' : 'If it wasn’t you, sign in, unlink it under “Sign-in methods” and change your password.']
-        : [$it ? "Non puoi più accedere a $app con $p." : "You can no longer sign in to $app with $p.", $it ? 'Se non sei stato tu, accedi e cambia la password.' : 'If it wasn’t you, sign in and change your password.']);
+        ? [$it ? "Da ora puoi accedere a $app anche con $p." : "From now on you can also sign in to $app with $p.", $pw ? ($it ? 'Se non sei stato tu, accedi, scollegalo da «Metodi di accesso» e cambia la password.' : 'If it wasn’t you, sign in, unlink it under “Sign-in methods” and change your password.')
+            : ($it ? 'Se non sei stato tu, accedi e scollegalo dalla pagina del tuo account.' : 'If it wasn’t you, sign in and unlink it on your account page.')]
+        : [$it ? "Non puoi più accedere a $app con $p." : "You can no longer sign in to $app with $p.", $pw ? ($it ? 'Se non sei stato tu, accedi e cambia la password.' : 'If it wasn’t you, sign in and change your password.')
+            : ($it ? 'Se non sei stato tu, accedi e collegalo di nuovo dalla pagina del tuo account.' : 'If it wasn’t you, sign in and link it again on your account page.')]);
 }
 
 // ---------- SavAccount (OpenID Connect, code flow with PKCE; the secret never leaves the server)
@@ -562,7 +648,7 @@ function identity_route(string $r): void
             $col = IDENT_COLUMNS[$provider];
             $u = ident_user('id = ?', [$me['id']]);
             $other = $provider === 'google' ? 'sav_sub' : 'google_sub';
-            if (($u['password_hash'] ?? '') === '' && empty($u[$other])) ident_fail('last_method', 422);
+            if (!ident('passwordless') && ($u['password_hash'] ?? '') === '' && empty($u[$other])) ident_fail('last_method', 422);
             if (!empty($u[$col])) {
                 ident_q('UPDATE ' . t('users') . " SET $col = NULL" . ($provider === 'savaccount' ? ', sav_picture = NULL' : '') . ' WHERE id = ?', [$u['id']]);
                 ident_notice($u, $provider, false);

@@ -327,6 +327,13 @@
 
     // ================================================================ users
 
+    // How an account was opened and from where it is used (ident_info() in ../identity/identity.php)
+    const METHODS = {email: 'Email', google: 'Google', savaccount: 'SavAccount'};
+    const viaName = v => (v === 'app' ? 'App' : t('Website'));
+    const openedBy = i => [i.via && viaName(i.via), i.method && (METHODS[i.method] || t('by an administrator')) + (i.guessed ? ' (' + t('deduced') + ')' : '')].filter(Boolean).join(' · ') || '—';
+    const usedOn = i => ['app', 'web'].filter(v => i[v]).map(viaName).join(' + ') || '—';
+    const langsOf = i => (i.langs || []).map(l => l.toUpperCase()).join(', ');
+
     const userState = {q: '', role: '', sort: {key: 'role', dir: -1}};
 
     async function vUsers() {
@@ -357,11 +364,12 @@
                     key: 'login', label: t('Sign-in'),
                     render: u => h('span.flag', h('span' + (u.hasPassword ? '.on' : ''), t('Password')), h('span' + (u.google ? '.on' : ''), 'Google'), h('span' + (u.savaccount ? '.on' : ''), 'SavAccount'))
                 },
+                {key: 'created', label: t('Registered'), sort: u => u.createdAt || '', render: u => [day(u.createdAt), h('div.sub', openedBy(u.info))]},
+                {key: 'used', label: t('Used on'), sort: u => usedOn(u.info), render: u => [usedOn(u.info), langsOf(u.info) ? h('div.sub', langsOf(u.info)) : null]},
                 {key: 'lists', label: t('Lists'), num: true, sort: u => u.lists, render: u => String(u.lists)},
                 {key: 'items', label: t('Wishes'), num: true, sort: u => u.items, render: u => String(u.items)},
                 {key: 'followers', label: t('Followers'), num: true, sort: u => u.followers, render: u => String(u.followers)},
                 {key: 'following', label: t('Following'), num: true, sort: u => u.following, render: u => String(u.following)},
-                {key: 'created', label: t('Registered'), sort: u => u.createdAt || '', render: u => day(u.createdAt)},
                 {key: 'seen', label: t('Last seen'), sort: u => u.lastSeenAt || u.lastLoginAt || '', render: u => UI.fmtDateTime(u.lastSeenAt || u.lastLoginAt)},
                 {key: 'menu', label: '', cls: 'actions', render: u => userMenu(u)},
             ], rows, {

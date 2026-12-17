@@ -122,6 +122,12 @@
         'Followers': 'Lo seguono',
         'Notification devices': 'Dispositivi con notifiche',
         'Signed up': 'Iscritto',
+        'Signed up with': 'Iscritto da',
+        'Plays on': 'Gioca da',
+        'Website': 'Sito',
+        'Language': 'Lingua',
+        'by an administrator': 'da un amministratore',
+        'deduced': 'dedotto',
         'Last sign-in': 'Ultimo accesso',
         'First game': 'Prima partita',
         'Last game': 'Ultima partita',
@@ -696,6 +702,13 @@
     }
 
     // ---------- players ----------
+    // How an account was opened and from where it is used (ident_info() in ../identity/identity.php)
+    const METHODS = {email: 'Email', google: 'Google', savaccount: 'SavAccount'};
+    const viaName = v => (v === 'app' ? 'App' : t('Website'));
+    const openedBy = i => [i.via && viaName(i.via), i.method && (METHODS[i.method] || t('by an administrator')) + (i.guessed ? ' (' + t('deduced') + ')' : '')].filter(Boolean).join(' · ') || '—';
+    const usedOn = i => ['app', 'web'].filter(v => i[v]).map(viaName).join(' + ') || '—';
+    const langsOf = i => (i.langs || []).map(l => l.toUpperCase()).join(', ');
+
     async function playersTab(view) {
         const d = await call('admin.players');
         if (!d) return;
@@ -709,11 +722,12 @@
         const draw = () => {
             const q = search.value.trim().toLowerCase();
             const list = d.players.filter(p => !q || (p.name + ' ' + p.email + ' ' + (p.username || '')).toLowerCase().includes(q));
-            wrap.replaceChildren(table([t('Player'), t('Level'), t('Games'), t('Points'), t('Date'), t('Status'), ''], list.map(p => {
+            wrap.replaceChildren(table([t('Player'), t('Level'), t('Games'), t('Points'), t('Signed up'), t('Plays on'), t('Last sign-in'), t('Status'), ''], list.map(p => {
                 const self = +p.id === +d.me, admin = +p.role >= 9, off = p.status === 'disabled';
                 const av = window.ThinkHopAvatars ? window.ThinkHopAvatars.render(p.avatar, p.name, 'avatar md') : null;
                 return h('tr',
-                    h('td', h('div.player-cell', av, h('div', h('strong', p.username ? '@' + p.username : p.name), h('small.block', `${p.name} · ${p.email}`)))), h('td', String(p.stage)), h('td', num(p.games)), h('td', num(p.points)), h('td', when(p.last_login_at || p.created_at)),
+                    h('td', h('div.player-cell', av, h('div', h('strong', p.username ? '@' + p.username : p.name), h('small.block', `${p.name} · ${p.email}`)))), h('td', String(p.stage)), h('td', num(p.games)), h('td', num(p.points)), h('td', when(p.created_at), h('small.block', openedBy(p.info))),
+                    h('td', usedOn(p.info), langsOf(p.info) ? h('small.block', langsOf(p.info)) : null), h('td', when(p.last_login_at || p.created_at)),
                     h('td', self ? t('You') : (off ? t('Disabled') : (+p.verified ? (admin ? t('Administrator') : t('Active')) : t('Email not confirmed')))),
                     h('td.row-actions', h('button.btn.btn-soft.small', {
                         type: 'button',
@@ -791,7 +805,10 @@
                 tile(t('Games played'), num(s.games)), tile(t('Levels passed'), num(s.levels)), tile(t('Highest level'), num(s.top_level)), tile(t('Daily challenges'), num(s.dailies)),
                 tile(t('Right answers'), share), tile(t('Play time'), clock(s.seconds)), tile(t('Best daily'), num(s.best_daily)), tile(t('Best survival'), num(s.best_survival)),
                 tile(t('Following'), num(p.following)), tile(t('Followers'), num(p.followers)), tile(t('Notification devices'), num(p.devices))),
-            h('dl.player-dates', [['Signed up', p.createdAt], ['Last sign-in', p.lastLogin], ['First game', s.first_game], ['Last game', s.last_game]].map(([k, v]) => [h('dt', t(k)), h('dd', v ? when(v) : t('Never'))])),
+            h('dl.player-dates', [['Signed up', p.createdAt], ['Last sign-in', p.lastLogin], ['First game', s.first_game], ['Last game', s.last_game]].map(([k, v]) => [h('dt', t(k)), h('dd', v ? when(v) : t('Never'))]),
+                h('dt', t('Signed up with')), h('dd', openedBy(p.info)),
+                h('dt', t('Plays on')), h('dd', ['app', 'web'].filter(v => p.info[v]).map(v => `${viaName(v)} (${when(p.info[v])})`).join(', ') || '—'),
+                h('dt', t('Language')), h('dd', langsOf(p.info) || '—')),
             h('form.form.points-form', {
                     onsubmit: async e => {
                         e.preventDefault();
