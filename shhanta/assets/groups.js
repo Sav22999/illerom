@@ -2,7 +2,7 @@
 import { h, put, icon, btn, primary, dialog, ask, empty, toast, go, face, day, money, people, field, title, item, badge } from './ui.js';
 import { t } from './i18n.js';
 import { S, api, invite, readCode, inviteLink } from './store.js';
-import { route } from './app.js';
+import { route, watch } from './app.js';
 
 export const state = (g) => badge(t(g.drawnAt ? 'st_drawn' : g.closed ? 'st_closed' : 'st_open'), g.drawnAt ? 'success' : g.closed ? 'warning' : 'primary');
 const fact = (ic, label, value) => item(value, { description: label, prefix: icon(ic) });
@@ -14,8 +14,26 @@ export const facts = (g) => h('sav-grid.facts', { min: '9rem', gap: '.5rem 1rem'
 
 // ------------------------------------------------------------------ my groups
 
+/** Redraws the page with fresh data only when it changed; check() of app.js calls it while the page is open. */
+const keepFresh = (load, draw, first) => {
+  let last = JSON.stringify(first);
+  watch(async (still) => {
+    const d = await load();
+    const now = JSON.stringify(d);
+    if (!still() || now === last) return;
+    const before = JSON.parse(last);
+    last = now;
+    draw(d, before);
+  });
+};
+
 export async function home(root) {
   const { groups } = await api('groups');
+  homeList(root, groups);
+  keepFresh(async () => (await api('groups')).groups, (gs) => homeList(root, gs), groups);
+}
+
+function homeList(root, groups) {
   const actions = [primary(t('new_group'), { icon: 'plus', onclick: () => { edit(); } }), btn(t('have_code'), { icon: 'key', onclick: () => { withCode(); } })];
   put(root, groups.length ? [h('div.page-head', title(t('my_groups'), 1), h('div.row.wrap', actions)),
     h('sav-list', { appearance: 'card' }, groups.map((g) => item(g.name, { href: '#/g/' + g.id, prefix: icon('gift'), suffix: state(g),
@@ -90,21 +108,34 @@ function edit(g = null) {
 
 export async function group(root, id) {
   const { group: g } = await api('group', null, { id });
+  const view = { shown: false }; // the secret name stays uncovered when the page is redrawn
+  groupPage(root, g, view);
+  keepFresh(async () => (await api('group', null, { id })).group, (now, before) => {
+    if (!now.drawnAt !== !before.drawnAt) toast(t(now.drawnAt ? 'drawn_live' : 'undrawn_live'), now.drawnAt ? 'success' : 'warning');
+    if (now.givesTo !== before.givesTo) view.shown = false;
+    groupPage(root, now, view);
+  }, g);
+}
+
+function groupPage(root, g, view) {
   document.title = g.name + ' · Shhanta';
   const open = !g.drawnAt;
   const act = (route_, body = {}) => api(route_, { id: g.id, ...body });
 
   const leave = () => ask(t('leave_q'), t('leave_text'), t('leave'), async () => { const r = await act('group.leave'); toast(t('left')); if (r.isOwner) route(); else go('#/'); }, { danger: true });
   const remove = () => ask(t('delete_group_q'), t(open ? 'delete_group_text' : 'delete_group_drawn'), t('delete_group'), async () => { await act('group.delete'); toast(t('group_deleted')); go('#/'); }, { danger: true });
+  const undraw = () => dialog({ title: t('undraw_q'), width: '28rem', body: h('p', t('undraw_text')),
+    actions: [{ label: t('keep_draw') }, { label: t('undraw'), danger: true, run: async () => { await act('group.undraw'); toast(t('undrawn')); route(); } }] });
   const kick = (p) => ask(t('remove_q', { name: p.name }), t('remove_text'), t('remove'), async () => { await act('group.kick', { user: p.id }); route(); }, { danger: true });
 
   put(root,
     h('div.page-head', h('div.row.wrap', title(g.name, 1), state(g)),
-      g.isOwner ? h('div.row.wrap', open ? btn(t('edit_group'), { icon: 'edit', size: 'sm', onclick: () => { edit(g); } }) : null, btn(t('delete_group'), { icon: 'trash', size: 'sm', variant: 'danger', onclick: () => { remove(); } })) : null),
+      g.isOwner ? h('div.row.wrap', open ? btn(t('edit_group'), { icon: 'edit', size: 'sm', onclick: () => { edit(g); } })
+        : btn(t('undraw'), { icon: 'rotate-ccw', size: 'sm', onclick: () => { undraw(); } }), btn(t('delete_group'), { icon: 'trash', size: 'sm', variant: 'danger', onclick: () => { remove(); } })) : null),
     facts(g),
     h('div.cols',
       h('div.stack.big',
-        open ? null : g.isMember ? secret(g) : h('sav-card', title(t('not_in_draw'), 2, { subtitle: t('not_in_draw_text') })),
+        open ? null : g.isMember ? secret(g, view) : h('sav-card', title(t('not_in_draw'), 2, { subtitle: t('not_in_draw_text') })),
         open && g.isOwner ? inviting(g) : null,
         open && g.isOwner ? drawing(g) : null,
         open && !g.isOwner ? h('sav-card', title(t('wait_title'), 2, { subtitle: t('wait_text') })) : null),
@@ -135,19 +166,20 @@ function drawing(g) {
 }
 
 /** The name drawn, covered until it is asked for: somebody may be looking at the screen. */
-function secret(g) {
+function secret(g, view) {
   if (g.givesTo === null) return h('sav-card', title(t('secret_title'), 2, { subtitle: t('secret_none') }));
   const card = h('sav-card.secret');
   const face_ = (cls, ...kids) => h('div', { slot: 'media', class: cls }, kids);
-  const cover = () => put(card, face_('wrapped', h('img', { src: 'icons/favicon.svg', width: 96, height: 96, alt: '' })),
-    title(t('secret_title'), 2, { size: 3, subtitle: t('secret_hint') }), primary(t('secret_show'), { icon: 'gift', block: true, size: 'lg', onclick: () => { reveal(); } }));
-  function reveal() {
+  const cover = () => { view.shown = false; put(card, face_('wrapped', h('img', { src: 'icons/favicon.svg', width: 96, height: 96, alt: '' })),
+    title(t('secret_title'), 2, { size: 3, subtitle: t('secret_hint') }), primary(t('secret_show'), { icon: 'gift', block: true, size: 'lg', onclick: () => { reveal(); } })); };
+  function reveal(focus = true) {
+    view.shown = true;
     const name = face_('unwrapped', h('span', t('give_to')), h('strong.who', g.givesTo), g.budget === null ? null : h('span', `${t('budget')}: ${money(g.budget)}`));
     name.setAttribute('role', 'status');
     const hide = btn(t('hide'), { icon: 'eye-off', block: true, size: 'lg', onclick: () => { cover(); } });
     put(card, name, title(t('secret_title'), 2, { size: 3, subtitle: t('shh') }), hide);
-    hide.focus();
+    if (focus) hide.focus();
   }
-  cover();
+  if (view.shown) reveal(false); else cover();
   return card;
 }

@@ -104,6 +104,7 @@ const MAIL_TEXT = [
         'gone_subject' => 'Gruppo eliminato: {group}', 'gone_title' => 'Il gruppo non c’è più', 'gone_body' => 'Il gruppo «{group}» è stato eliminato.', 'gone_drawn' => 'L’estrazione era già stata fatta: non vale più.',
         'kicked_subject' => 'Non sei più nel gruppo {group}', 'kicked_title' => 'Non sei più nel gruppo', 'kicked_body' => 'Chi organizza «{group}» ti ha tolto dai partecipanti.',
         'changed_subject' => 'Cambio di persona: {group}', 'changed_title' => 'C’è un cambio', 'changed_body' => 'La persona a cui dovevi fare il regalo nel gruppo «{group}» ha eliminato il suo account: ora ne hai un’altra. Per tutti gli altri non cambia nulla.', 'changed_button' => 'Scopri a chi fai il regalo',
+        'undrawn_subject' => 'Estrazione annullata: {group}', 'undrawn_title' => 'L’estrazione è stata annullata', 'undrawn_body' => 'Chi organizza «{group}» ha annullato l’estrazione: la persona che ti era toccata non vale più. Quando i nomi saranno estratti di nuovo riceverai un’altra email.', 'undrawn_button' => 'Apri il gruppo',
         'alone_body' => 'La persona a cui dovevi fare il regalo nel gruppo «{group}» ha eliminato il suo account e non c’è più nessun altro nel gruppo.',
         'disabled_subject' => 'Il tuo account Shhanta è stato bloccato', 'disabled_title' => 'Account bloccato', 'disabled_body' => 'Un amministratore ha bloccato il tuo account: non puoi più accedere e non fai più parte dei gruppi senza estrazione.',
         'enabled_subject' => 'Il tuo account Shhanta è di nuovo attivo', 'enabled_title' => 'Account riattivato', 'enabled_body' => 'Un amministratore ha riattivato il tuo account: puoi accedere di nuovo.',
@@ -119,6 +120,7 @@ const MAIL_TEXT = [
         'gone_subject' => 'Group deleted: {group}', 'gone_title' => 'The group is gone', 'gone_body' => 'The group “{group}” has been deleted.', 'gone_drawn' => 'The names had already been drawn: the draw no longer counts.',
         'kicked_subject' => 'You are no longer in {group}', 'kicked_title' => 'You are no longer in the group', 'kicked_body' => 'The organiser of “{group}” removed you from the participants.',
         'changed_subject' => 'A different person: {group}', 'changed_title' => 'There is a change', 'changed_body' => 'The person you were giving to in the group “{group}” deleted their account: you now have someone else. Nothing changes for the others.', 'changed_button' => 'See who you are giving to',
+        'undrawn_subject' => 'Draw cancelled: {group}', 'undrawn_title' => 'The draw has been cancelled', 'undrawn_body' => 'The organiser of “{group}” cancelled the draw: the person you had been given no longer counts. When the names are drawn again you will get another email.', 'undrawn_button' => 'Open the group',
         'alone_body' => 'The person you were giving to in the group “{group}” deleted their account and there is nobody else left in the group.',
         'disabled_subject' => 'Your Shhanta account has been blocked', 'disabled_title' => 'Account blocked', 'disabled_body' => 'An administrator blocked your account: you can no longer sign in, and you have been taken out of the groups whose names are not drawn yet.',
         'enabled_subject' => 'Your Shhanta account is active again', 'enabled_title' => 'Account active again', 'enabled_body' => 'An administrator reactivated your account: you can sign in again.',
@@ -184,7 +186,7 @@ function send_code(string $email, string $code, string $lang): void
     send_notice(['email' => $email, 'name' => '', 'ui_lang' => $lang], fill($T['code_subject'], ['code' => $code]), $T['code_title'], [$T['code_body'], $T['code_ignore']], null, '', $code, CODE_MINUTES);
 }
 
-/** An email about a group: $kind is drawn, gone, kicked or changed. $extra: more keys of MAIL_TEXT to add as paragraphs. */
+/** An email about a group: $kind is drawn, undrawn, gone, kicked or changed. $extra: more keys of MAIL_TEXT to add as paragraphs. */
 function send_group_mail(array $u, array $g, string $kind, array $extra = [], bool $link = false): void
 {
     $T = mail_t((string)$u['ui_lang']);

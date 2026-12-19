@@ -3,9 +3,10 @@
  * Shhanta — the groups: who may join, the draw, and what happens when somebody goes away.
  *
  * The draw puts everyone in one random circle and each person gives to the next one: nobody gets themselves, nobody is left
- * out, and two people never give to each other. It happens once (groups.drawn_at); afterwards nobody can join, leave or be
- * removed. Only deleting an account touches it: whoever was giving to that person takes over the person they were giving to,
- * which closes the circle again and changes nothing for the others.
+ * out, and two people never give to each other. Once it is made (groups.drawn_at) nobody can join, leave or be removed, until
+ * the organiser cancels it: then every pair is wiped and the group is open again, for a new draw. Deleting an account touches
+ * it too: whoever was giving to that person takes over the person they were giving to, which closes the circle again and
+ * changes nothing for the others.
  *
  * members.gives_to leaves the database in two places only: group_out() (to the person themself) and the export of one's data.
  */
@@ -84,6 +85,17 @@ function draw_group(array $g): void
     if ($g['budget_cents'] !== null) $extra[] = 'budget';
     $extra[] = 'drawn_secret';
     foreach ($ids as $uid) send_group_mail(user_row($uid), $g, 'drawn', $extra, true);
+}
+
+/** Cancels the draw: every pair is wiped, the group is open again and its people are told. Inside a transaction, with the group locked. */
+function undraw_group(array $g): void
+{
+    if ($g['drawn_at'] === null) fail('not_drawn', 409);
+    q('UPDATE ' . t('members') . ' SET gives_to = NULL WHERE group_id = ?', [$g['id']]);
+    q('UPDATE ' . t('groups') . ' SET drawn_at = NULL WHERE id = ?', [$g['id']]);
+    foreach (member_ids((int)$g['id']) as $uid) {
+        if ($uid !== (int)$g['owner_id']) send_group_mail(user_row($uid), $g, 'undrawn', ['undrawn_body'], true);
+    }
 }
 
 /** Deletes a group and tells everyone, its creator too. Inside a transaction, with the group locked. */

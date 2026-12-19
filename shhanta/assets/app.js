@@ -6,7 +6,7 @@
  *   #/admin[/users|groups[/<id>]]   master administrator
  * An invitation opens the page with ?j=<code>: the code is kept until the person has joined or said no.
  */
-import { h, put, icon, go, face, fail, loading, notFound, errorBox } from './ui.js';
+import { h, put, icon, go, face, fail, toast, loading, notFound, errorBox } from './ui.js';
 import { t, getLang, setLang } from './i18n.js';
 import { S, api, invite, readCode } from './store.js';
 import * as acc from './account.js';
@@ -74,6 +74,7 @@ export function shell() {
 let turn = 0;
 export async function route() {
   const mine = ++turn;
+  watch(null);
   const [a = '', b = '', c = ''] = location.hash.replace(/^#\/?/, '').split('/').map(decodeURIComponent);
   const box = h('div.page'); // a page that arrives late never covers the one asked for after it
   document.title = 'Shhanta · Secret Santa';
@@ -96,7 +97,46 @@ export async function route() {
   if (mine !== turn) return;
   put(main, box);
   main.focus({ preventScroll: true });
+  later();
 }
+
+// ------------------------------------------------------------------ keeping the page up to date
+
+/**
+ * A page that can change while it is open (a group: people joining, the draw, its cancellation) gives watch() a function
+ * that asks the API again and redraws the page in place only if something changed. It runs every EVERY ms while the tab
+ * is visible, never while a dialog is open, and at once when the tab comes back into view.
+ */
+const EVERY = 12000;
+let watcher = null;
+let timer = 0;
+let busy = false;
+export function watch(f) {
+  watcher = f;
+  clearTimeout(timer);
+}
+function later() {
+  clearTimeout(timer);
+  if (watcher && !document.hidden) timer = setTimeout(check, EVERY);
+}
+async function check() {
+  const f = watcher, mine = turn;
+  if (!f || busy || document.hidden) return;
+  if (document.querySelector('sav-dialog')) { later(); return; }
+  busy = true;
+  try {
+    await f(() => mine === turn && watcher === f);
+  } catch (e) {
+    if (mine === turn && watcher === f) {
+      if (e?.code === 'unauthenticated') { S.user = null; shell(); busy = false; route(); return; }
+      if (e?.code === 'not_found') { watch(null); busy = false; toast(t('group_gone'), 'warning'); go('#/'); return; }
+    } // otherwise (no network, a busy server…) it tries again at the next turn
+  } finally {
+    busy = false;
+  }
+  if (mine === turn && watcher === f) later();
+}
+document.addEventListener('visibilitychange', () => { if (document.hidden) clearTimeout(timer); else check(); });
 
 /** After signing in, or choosing the username. */
 export function signedIn(r) {
@@ -110,6 +150,7 @@ export function signedIn(r) {
 
 const ICONS = { // Lucide, ISC licence (../../savawards/assets/LICENSE-lucide.txt): the ones SavComponents does not have
   coins: '<circle cx="8" cy="8" r="6"/><path d="M18.09 10.37A6 6 0 1 1 10.34 18"/><path d="M7 6h1v4"/><path d="m16.71 13.88.7.71-2.82 2.82"/>',
+  'rotate-ccw': '<path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/>',
 };
 
 async function boot() {

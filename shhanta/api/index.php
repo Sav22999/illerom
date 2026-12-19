@@ -6,7 +6,7 @@
  *            (username, with the terms the first time), auth.lang, auth.logout, auth.export, auth.delete
  *            and SavAccount: ../identity/identity.php
  * Groups:    groups, group, group.invite (public: what a link leads to), group.create, group.save, group.join, group.leave,
- *            group.kick, group.code (a new link), group.draw, group.delete
+ *            group.kick, group.code (a new link), group.draw, group.undraw (cancels the draw), group.delete
  * Admin:     admin.overview, admin.users, admin.user, admin.user.save, admin.user.delete, admin.groups, admin.group,
  *            admin.group.delete          (master administrator; never who gives to whom)
  *
@@ -310,6 +310,11 @@ switch ($r) {
     case 'group.draw':
         $u = writer();
         atomic(fn() => draw_group(own_group((int)(body()['id'] ?? 0), $u)));
+        send_json(['ok' => true]);
+
+    case 'group.undraw': // only who created the group
+        $u = writer();
+        atomic(fn() => undraw_group(own_group((int)(body()['id'] ?? 0), $u, false)));
         send_json(['ok' => true]);
 
     case 'group.delete':

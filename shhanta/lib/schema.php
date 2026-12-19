@@ -55,7 +55,7 @@ function install_schema(PDO $pdo, string $p, int $from): void
             KEY `ix_kind` (`kind`, `ip`, `created_at`), KEY `ix_time` (`created_at`)
         ) $e",
 
-        // drawn_at is set once and for all by the draw
+        // drawn_at is set by the draw, and back to NULL if the organiser cancels it
         "CREATE TABLE IF NOT EXISTS `{$p}groups` (
             `id` INT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY,
             `owner_id` INT UNSIGNED NULL COMMENT 'NULL: the account of the creator was deleted after the draw',

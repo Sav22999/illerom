@@ -6,8 +6,11 @@ Online at <https://www.illerom.eu/shhanta/>.
 - **Accounts** without passwords: a 6-digit code by email, then a username; or SavAccount (`../identity/`).
 - **Groups**: an invitation link with a unique code, an optional budget per person and an optional deadline to join. The
   creator sees the participants, never the pairs.
-- **The draw** (`lib/groups.php`) happens once. It puts everyone in one random circle, so nobody gets themselves. If an
-  account is deleted afterwards, the circle closes again around it and only one person gets a different name.
+- **The draw** (`lib/groups.php`) puts everyone in one random circle, so nobody gets themselves. The creator can cancel it
+  (with a confirmation): every pair is wiped, the group opens again and its people get an email. If an account is deleted
+  after the draw, the circle closes again around it and only one person gets a different name.
+- **No reloading**: an open group (and the list of groups) asks the API again every 12 seconds while the tab is visible,
+  and at once when it comes back into view, and is redrawn only if something changed (`watch()` in `assets/app.js`).
 - **Emails** (`lib/mail.php`) go through an outbox table and are tried again when the mail server is busy. They never
   contain the name that was drawn.
 - **Master administrator** (`$master_emails`): manages every account and every group, without seeing the pairs.
