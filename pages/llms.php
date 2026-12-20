@@ -16,22 +16,11 @@ $kinds = ['games' => 'Games', 'work' => 'Apps for work', 'home' => 'Apps for the
 $item = function (string $s, array $p) use ($full, $t, $page, $open, $site): string {
     [$tag, $desc, $features] = $p['en'];
     if (!$full) return "- [{$p['name']}]({$page($s, $p)}): $tag " . $desc . ($open($p) ? " Open it at {$open($p)}" : '') . "\n";
-    $facts = [
-        'Status' => $t['levels'][$p['level']] . ' (' . $t['level_text'][$p['level']] . ')',
-        'Account' => $t['account'][$p['account']],
-        'Works offline' => $p['offline'] ? 'yes' : 'no',
-        'Languages' => implode(', ', array_map(fn($l) => $t['lang_names'][$l] ?? $l, $p['langs'])),
-        'Android' => $p['play'] ? 'https://play.google.com/store/apps/details?id=' . $p['play'] : 'no',
-        'Price' => 'free, no adverts',
-        'Open it' => $open($p) ?: 'not yet',
-        'Page' => $page($s, $p),
-        'Source code' => source_url($p, $site) ?: 'not published yet',
-        'Privacy' => $open($p) && $p['privacy'] ? $open($p) . $p['privacy'] : '',
-    ];
+    $facts = project_facts($s, $p, $t, $site);
     $o = "### {$p['name']}\n\n$tag $desc\n\n";
     foreach ($features as $f) $o .= "- $f\n";
     $o .= "\n";
-    foreach (array_filter($facts) as $k => $v) $o .= "- $k: $v\n";
+    foreach ($facts as $k => $v) $o .= "- $k: $v\n";
     return $o . "\n";
 };
 

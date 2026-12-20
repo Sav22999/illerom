@@ -83,10 +83,12 @@ $bonusSwitch = fn($id) => '<label class="option-row compact"><span><span data-i1
     <meta name="mobile-web-app-capable" content="yes">
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
     <meta name="apple-mobile-web-app-title" content="Sea Battle">
+    <link rel="icon" href="favicon.ico" sizes="48x48">
     <link rel="icon" href="icons/favicon.svg" type="image/svg+xml">
     <link rel="icon" href="icons/favicon-32.png" sizes="32x32" type="image/png">
     <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
     <link rel="manifest" href="manifest.webmanifest">
+    <link rel="alternate" type="text/markdown" href="llms.txt" title="Sea Battle for language models">
     <link rel="preload" href="fonts/inter-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin>
     <?php gamekit_head(); ?>
     <link rel="stylesheet" href="../assets/brand/credit.css?v=1">

@@ -29,3 +29,22 @@ Allow: /
 Disallow: /*/api/
 
 Sitemap: https://www.illerom.eu/sitemap.xml
+
+# The sitemaps of the projects (tools/project-files.php writes these lines)
+Sitemap: https://www.illerom.eu/chess/sitemap.xml
+Sitemap: https://www.illerom.eu/thinkhop/sitemap.xml
+Sitemap: https://www.illerom.eu/foodtrack/sitemap.xml
+Sitemap: https://www.illerom.eu/sudoku/sitemap.xml
+Sitemap: https://www.illerom.eu/mycurriculum/sitemap.xml
+Sitemap: https://www.illerom.eu/forkville/sitemap.xml
+Sitemap: https://www.illerom.eu/prism-mine/sitemap.xml
+Sitemap: https://www.illerom.eu/savawards/sitemap.xml
+Sitemap: https://www.illerom.eu/fucina/sitemap.xml
+Sitemap: https://www.illerom.eu/connect-four/sitemap.xml
+Sitemap: https://www.illerom.eu/letterhop/sitemap.xml
+Sitemap: https://www.illerom.eu/jigsaw/sitemap.xml
+Sitemap: https://www.illerom.eu/giftwise/sitemap.xml
+Sitemap: https://www.illerom.eu/shhanta/sitemap.xml
+Sitemap: https://www.illerom.eu/sea-battle/sitemap.xml
+Sitemap: https://www.illerom.eu/faceguess/sitemap.xml
+# end of the sitemaps of the projects

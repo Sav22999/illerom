@@ -1,0 +1,37 @@
+# Sudoku
+
+> The classic, with tips that teach. Four difficulty levels, pencil notes that turn into ink with a tap, and tips that explain the logic of the next move. Grids and solutions are generated on your device.
+
+Sudoku is one of the open projects of Illerom (https://www.illerom.eu), by Saverio Morelli: free, without adverts or third-party tracking.
+
+## What it does
+
+- 300 levels, a daily grid and Survival
+- Eight lessons, from the rules to locked candidates
+- Pencil notes and explained tips; an account only if you want one
+
+## Facts
+
+- Status: Stable (It does what it promises and changes little.)
+- Account: Optional
+- Works offline: yes
+- Languages: English, Italian, French, German, Spanish
+- Android: https://play.google.com/store/apps/details?id=com.saverio.sudoku
+- Price: free, no adverts
+- Open it: https://www.illerom.eu/sudoku/
+- Page: https://www.illerom.eu/en/projects/sudoku/
+- Source code: https://github.com/Sav22999/illerom/tree/main/sudoku
+- Privacy: https://www.illerom.eu/sudoku/privacy.html
+
+## Pages
+
+- [Sudoku](https://www.illerom.eu/sudoku/): the app itself
+- [About Sudoku](https://www.illerom.eu/en/projects/sudoku/): its page on Illerom, with screenshots (Italian: https://www.illerom.eu/it/projects/sudoku/)
+- [Privacy](https://www.illerom.eu/sudoku/privacy.html)
+
+## Optional
+
+- [Sitemap](https://www.illerom.eu/sudoku/sitemap.xml)
+- [Illerom](https://www.illerom.eu/llms.txt): the portal and every other project
+- [Source code](https://github.com/Sav22999/illerom/tree/main/sudoku)
+- [Contact](https://www.saveriomorelli.com/contact-me/)

@@ -1,0 +1,37 @@
+# ThinkHop
+
+> A thousand logic levels, each sneakier than the last. Liars and truth-tellers, treasure chests, mini sudoku, absurd reasoning and traps for those who answer too fast. Levels are grouped into worlds and keep getting harder.
+
+ThinkHop is one of the open projects of Illerom (https://www.illerom.eu), by Saverio Morelli: free, without adverts or third-party tracking.
+
+## What it does
+
+- 1,000 levels
+- A daily challenge with a ranking
+- Friends and a username only if you want them
+
+## Facts
+
+- Status: Stable (It does what it promises and changes little.)
+- Account: Optional
+- Works offline: yes
+- Languages: English, Italian, French, German, Spanish
+- Android: https://play.google.com/store/apps/details?id=com.saverio.thinkhop
+- Price: free, no adverts
+- Open it: https://www.illerom.eu/thinkhop/
+- Page: https://www.illerom.eu/en/projects/thinkhop/
+- Source code: https://github.com/Sav22999/illerom/tree/main/thinkhop
+- Privacy: https://www.illerom.eu/thinkhop/privacy.html
+
+## Pages
+
+- [ThinkHop](https://www.illerom.eu/thinkhop/): the app itself
+- [About ThinkHop](https://www.illerom.eu/en/projects/thinkhop/): its page on Illerom, with screenshots (Italian: https://www.illerom.eu/it/projects/thinkhop/)
+- [Privacy](https://www.illerom.eu/thinkhop/privacy.html)
+
+## Optional
+
+- [Sitemap](https://www.illerom.eu/thinkhop/sitemap.xml)
+- [Illerom](https://www.illerom.eu/llms.txt): the portal and every other project
+- [Source code](https://github.com/Sav22999/illerom/tree/main/thinkhop)
+- [Contact](https://www.saveriomorelli.com/contact-me/)

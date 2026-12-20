@@ -1,0 +1,37 @@
+# Jigsaw
+
+> Jigsaw puzzles in themed worlds. The pieces are mixed on the table and can be turned any way you like; they join right or wrong, as on a real table. With an account, ten worlds of 30 levels that get harder and harder.
+
+Jigsaw is one of the open projects of Illerom (https://www.illerom.eu), by Saverio Morelli: free, without adverts or third-party tracking.
+
+## What it does
+
+- From 12 to 154 pieces you can turn freely
+- Ten themed worlds with an account
+- Pictures drawn on your device
+
+## Facts
+
+- Status: In testing (It already works, but it may still change a lot.)
+- Account: Optional
+- Works offline: yes
+- Languages: English, Italian, French, German, Spanish
+- Android: no
+- Price: free, no adverts
+- Open it: https://www.illerom.eu/jigsaw/
+- Page: https://www.illerom.eu/en/projects/jigsaw/
+- Source code: https://github.com/Sav22999/illerom/tree/main/jigsaw
+- Privacy: https://www.illerom.eu/jigsaw/privacy.html
+
+## Pages
+
+- [Jigsaw](https://www.illerom.eu/jigsaw/): the app itself
+- [About Jigsaw](https://www.illerom.eu/en/projects/jigsaw/): its page on Illerom (Italian: https://www.illerom.eu/it/projects/jigsaw/)
+- [Privacy](https://www.illerom.eu/jigsaw/privacy.html)
+
+## Optional
+
+- [Sitemap](https://www.illerom.eu/jigsaw/sitemap.xml)
+- [Illerom](https://www.illerom.eu/llms.txt): the portal and every other project
+- [Source code](https://github.com/Sav22999/illerom/tree/main/jigsaw)
+- [Contact](https://www.saveriomorelli.com/contact-me/)

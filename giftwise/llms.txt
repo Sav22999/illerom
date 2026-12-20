@@ -1,0 +1,37 @@
+# Giftwise
+
+> Wish lists that keep the surprise. Create a list for every occasion. The people who follow you agree on who gives what and talk about it in a chat you never see.
+
+Giftwise is one of the open projects of Illerom (https://www.illerom.eu), by Saverio Morelli: free, without adverts or third-party tracking.
+
+## What it does
+
+- A list for every occasion
+- “I’m getting it”, seen only by the others
+- A chat hidden from the person receiving the gift
+
+## Facts
+
+- Status: Stable (It does what it promises and changes little.)
+- Account: Needed to use it
+- Works offline: no
+- Languages: English, Italian
+- Android: https://play.google.com/store/apps/details?id=com.saverio.giftwise
+- Price: free, no adverts
+- Open it: https://www.illerom.eu/giftwise/
+- Page: https://www.illerom.eu/en/projects/giftwise/
+- Source code: https://github.com/Sav22999/illerom/tree/main/giftwise
+- Privacy: https://www.illerom.eu/giftwise/privacy.html
+
+## Pages
+
+- [Giftwise](https://www.illerom.eu/giftwise/): the app itself
+- [About Giftwise](https://www.illerom.eu/en/projects/giftwise/): its page on Illerom, with screenshots (Italian: https://www.illerom.eu/it/projects/giftwise/)
+- [Privacy](https://www.illerom.eu/giftwise/privacy.html)
+
+## Optional
+
+- [Sitemap](https://www.illerom.eu/giftwise/sitemap.xml)
+- [Illerom](https://www.illerom.eu/llms.txt): the portal and every other project
+- [Source code](https://github.com/Sav22999/illerom/tree/main/giftwise)
+- [Contact](https://www.saveriomorelli.com/contact-me/)

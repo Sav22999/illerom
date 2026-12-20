@@ -1,0 +1,40 @@
+# Shhanta
+
+> Secret Santa, without the slips of paper. Create a group, send the link to your friends and draw the names. Everyone finds out only who they are giving to, and not even the organiser knows the rest.
+
+Shhanta is one of the open projects of Illerom (https://www.illerom.eu), by Saverio Morelli: free, without adverts or third-party tracking.
+
+## What it does
+
+- An invitation link, with a deadline if you want one
+- Budget per person
+- One single draw: an email tells everyone, without revealing the name
+- No passwords: a code by email
+
+## Facts
+
+- Status: In testing (It already works, but it may still change a lot.)
+- Account: Needed to use it
+- Works offline: no
+- Languages: English, Italian
+- Android: no
+- Price: free, no adverts
+- Open it: https://www.illerom.eu/shhanta/
+- Page: https://www.illerom.eu/en/projects/shhanta/
+- Source code: https://github.com/Sav22999/illerom/tree/main/shhanta
+- Privacy: https://www.illerom.eu/shhanta/privacy.html
+- Terms: https://www.illerom.eu/shhanta/terms.html
+
+## Pages
+
+- [Shhanta](https://www.illerom.eu/shhanta/): the app itself
+- [About Shhanta](https://www.illerom.eu/en/projects/shhanta/): its page on Illerom (Italian: https://www.illerom.eu/it/projects/shhanta/)
+- [Privacy](https://www.illerom.eu/shhanta/privacy.html)
+- [Terms of use](https://www.illerom.eu/shhanta/terms.html)
+
+## Optional
+
+- [Sitemap](https://www.illerom.eu/shhanta/sitemap.xml)
+- [Illerom](https://www.illerom.eu/llms.txt): the portal and every other project
+- [Source code](https://github.com/Sav22999/illerom/tree/main/shhanta)
+- [Contact](https://www.saveriomorelli.com/contact-me/)

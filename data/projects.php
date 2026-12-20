@@ -13,6 +13,7 @@
  *   shots      how many screenshots of a phone in assets/projects/<slug>/ (1.jpg, 2.jpg…)
  *   tablet     optional: how many from a tablet (t1.jpg, t2.jpg…, 1180 × 820)
  *   desk       optional: how many from a computer (d1.jpg, d2.jpg…, 1440 × 900)
+ *   accent     the main colour of the app: its error pages (404, 403, 500…) use it
  *   invite     optional: true = for now only for the accounts the administrators turn on (the pages say so, with the
  *              address to ask for it: $site['contact'])
  */
@@ -21,7 +22,7 @@ $two = ['en', 'it'];
 
 return [
     'chess' => [
-        'name' => 'Chess', 'cat' => 'games', 'level' => 3, 'account' => 'optional', 'offline' => true, 'play' => 'com.saverio.chess',
+        'name' => 'Chess', 'accent' => '#1E9E5E', 'cat' => 'games', 'level' => 3, 'account' => 'optional', 'offline' => true, 'play' => 'com.saverio.chess',
         'url' => '/chess/', 'source' => 'chess', 'privacy' => 'privacy.html', 'langs' => $five, 'shots' => 5, 'tablet' => 3, 'desk' => 3,
         'it' => ['Scacchi con un amico, uno sconosciuto o il computer.',
             'Crea una stanza e manda il codice a un amico, cerca un avversario a caso, gioca in due sullo stesso dispositivo o sfida il computer. I suggerimenti spiegano perché una mossa è buona, non solo quale fare.',
@@ -31,7 +32,7 @@ return [
             ['300 levels against the computer, a daily game and Survival', 'Twelve lessons: forks, pins and first mates', 'Rooms with a code, friends and badges; an account only if you want one']],
     ],
     'thinkhop' => [
-        'name' => 'ThinkHop', 'cat' => 'games', 'level' => 3, 'account' => 'optional', 'offline' => true, 'play' => 'com.saverio.thinkhop',
+        'name' => 'ThinkHop', 'accent' => '#5B3FD6', 'cat' => 'games', 'level' => 3, 'account' => 'optional', 'offline' => true, 'play' => 'com.saverio.thinkhop',
         'url' => '/thinkhop/', 'source' => 'thinkhop', 'privacy' => 'privacy.html', 'langs' => $five, 'shots' => 4, 'tablet' => 4, 'desk' => 4,
         'it' => ['Mille livelli di logica, uno più infido dell’altro.',
             'Bugiardi e sinceri, forzieri, mini sudoku, ragionamenti assurdi e trappole per chi risponde di fretta. I livelli sono divisi in mondi e diventano sempre più difficili.',
@@ -41,7 +42,7 @@ return [
             ['1,000 levels', 'A daily challenge with a ranking', 'Friends and a username only if you want them']],
     ],
     'foodtrack' => [
-        'name' => 'FoodTrack', 'cat' => 'home', 'level' => 3, 'account' => 'required', 'offline' => false, 'play' => 'com.saverio.foodtrack',
+        'name' => 'FoodTrack', 'accent' => '#3D8B40', 'cat' => 'home', 'level' => 3, 'account' => 'required', 'offline' => false, 'play' => 'com.saverio.foodtrack',
         'url' => '/foodtrack/', 'source' => 'foodtrack', 'privacy' => 'privacy.html', 'langs' => $two, 'shots' => 4, 'tablet' => 4, 'desk' => 4,
         'it' => ['Cosa c’è in frigo, e per quanto ancora.',
             'Segna quello che hai in frigo, freezer e dispensa: FoodTrack ti avvisa prima che scada. Puoi condividere gli spazi con chi vive con te, così la lista della spesa è una sola per tutti.',
@@ -51,7 +52,7 @@ return [
             ['Alerts before food expires', 'Shared spaces and shopping lists', 'Meal plan and recipes with what you already have']],
     ],
     'sudoku' => [
-        'name' => 'Sudoku', 'cat' => 'games', 'level' => 3, 'account' => 'optional', 'offline' => true, 'play' => 'com.saverio.sudoku',
+        'name' => 'Sudoku', 'accent' => '#2563EB', 'cat' => 'games', 'level' => 3, 'account' => 'optional', 'offline' => true, 'play' => 'com.saverio.sudoku',
         'url' => '/sudoku/', 'source' => 'sudoku', 'privacy' => 'privacy.html', 'langs' => $five, 'shots' => 5, 'tablet' => 3, 'desk' => 3,
         'it' => ['Il classico, con suggerimenti che insegnano.',
             'Quattro difficoltà, note a matita che diventano penna con un tocco e suggerimenti che spiegano la logica della prossima mossa. Schemi e soluzioni si generano sul tuo dispositivo.',
@@ -61,7 +62,7 @@ return [
             ['300 levels, a daily grid and Survival', 'Eight lessons, from the rules to locked candidates', 'Pencil notes and explained tips; an account only if you want one']],
     ],
     'mycurriculum' => [
-        'name' => 'MyCurriculum', 'cat' => 'work', 'level' => 3, 'account' => 'required', 'offline' => false, 'play' => 'com.saverio.mycurriculum',
+        'name' => 'MyCurriculum', 'accent' => '#3D52D5', 'cat' => 'work', 'level' => 3, 'account' => 'required', 'offline' => false, 'play' => 'com.saverio.mycurriculum',
         'url' => '/mycurriculum/', 'source' => 'mycurriculum', 'privacy' => 'privacy.html', 'langs' => $two, 'shots' => 4, 'tablet' => 3, 'desk' => 3,
         'it' => ['Un solo CV, in tutte le lingue che ti servono.',
             'Scrivi il curriculum una volta e tieni una versione per ogni lingua. Ognuna si scarica in PDF con testo selezionabile, oppure si pubblica come pagina web che mostra solo quello che hai deciso tu.',
@@ -71,7 +72,7 @@ return [
             ['Four templates', 'Import the CV you already have from its PDF', 'Choose field by field what is public']],
     ],
     'forkville' => [
-        'name' => 'Forkville', 'cat' => 'games', 'level' => 3, 'account' => 'required', 'offline' => false, 'play' => 'com.saverio.forkville',
+        'name' => 'Forkville', 'accent' => '#D9653B', 'cat' => 'games', 'level' => 3, 'account' => 'required', 'offline' => false, 'play' => 'com.saverio.forkville',
         'url' => '/forkville/', 'source' => 'forkville', 'privacy' => 'privacy.html', 'langs' => $two, 'shots' => 4, 'tablet' => 3, 'desk' => 3,
         'it' => ['Il tuo ristorante in 3D, dall’orto al conto.',
             'Parti da un lotto vuoto, costruisci e arreda il locale, assumi cuochi e camerieri, coltiva gli ingredienti e migliora i piatti. Poi vai a vedere come se la cavano i ristoranti degli amici.',
@@ -81,7 +82,7 @@ return [
             ['Building and furnishing in 3D', 'Staff, garden and recipes', 'Visits to friends and a weekly ranking']],
     ],
     'prism-mine' => [
-        'name' => 'Prism Mine', 'cat' => 'games', 'level' => 3, 'account' => 'optional', 'offline' => true, 'play' => 'com.saverio.prismmine',
+        'name' => 'Prism Mine', 'accent' => '#F2A93B', 'cat' => 'games', 'level' => 3, 'account' => 'optional', 'offline' => true, 'play' => 'com.saverio.prismmine',
         'url' => '/prism-mine/', 'source' => 'prism-mine', 'privacy' => 'privacy.html', 'langs' => $five, 'shots' => 5, 'tablet' => 3, 'desk' => 3,
         'it' => ['Trova le gemme nascoste leggendo la luce.',
             'Spara raggi in una miniera buia, guarda da dove escono e di che colore, e deduci dove sono le gemme. Da solo, con la miniera del giorno o in duello online.',
@@ -91,7 +92,7 @@ return [
             ['300 mines, a daily mine and Survival', 'Nine lessons on bounces, colours and clever beams', 'Online duels, friends and badges; an account only if you want one']],
     ],
     'savawards' => [
-        'name' => 'SavAwards', 'cat' => 'learn', 'level' => 1, 'account' => 'optional', 'offline' => false, 'play' => '',
+        'name' => 'SavAwards', 'accent' => '#1B3AA8', 'cat' => 'learn', 'level' => 1, 'account' => 'optional', 'offline' => false, 'play' => '',
         'url' => '/savawards/', 'source' => 'savawards', 'privacy' => 'privacy.html', 'langs' => ['en'], 'shots' => 0,
         'it' => ['Recensioni indipendenti del software europeo e libero.',
             'Ogni prodotto è provato a mano su dispositivi dichiarati e valutato da 0 a 10 su criteri pubblici: privacy, sicurezza, apertura, sovranità europea e altro. Ogni anno gli awards ai migliori, con certificati che chiunque può verificare. Chi si registra può recensire, commentare, salvare i preferiti e proporre correzioni.',
@@ -101,7 +102,7 @@ return [
             ['Scores by criterion with notes, public history and test devices', 'Alternatives to well-known services and side-by-side comparison of up to 4 products', 'Yearly awards, People’s choice and certificates with a unique code', 'Sign in with email or SavAccount, no Google']],
     ],
     'fucina' => [
-        'name' => 'Fucina', 'cat' => 'learn', 'level' => 3, 'account' => 'required', 'offline' => false, 'play' => 'com.saverio.fucina',
+        'name' => 'Fucina', 'accent' => '#B4235A', 'cat' => 'learn', 'level' => 3, 'account' => 'required', 'offline' => false, 'play' => 'com.saverio.fucina',
         'url' => '/fucina/', 'source' => 'fucina', 'privacy' => 'privacy.html', 'langs' => $two, 'shots' => 4, 'tablet' => 4, 'desk' => 4,
         'it' => ['Imparare a programmare un livello alla volta.',
             'Da HTML, CSS e JavaScript a Python, Java, SQL, Kotlin, Swift e Rust: livelli sempre più difficili, esercizi veloci e piccoli giochi. Le Scintille che guadagni sbloccano i certificati.',
@@ -111,7 +112,7 @@ return [
             ['Courses on the web, languages and databases', 'A daily challenge with a ranking', 'The code you write stays in your browser']],
     ],
     'connect-four' => [
-        'name' => 'Connect Four', 'cat' => 'games', 'level' => 3, 'account' => 'optional', 'offline' => true, 'play' => 'com.saverio.connectfour',
+        'name' => 'Connect Four', 'accent' => '#D946EF', 'cat' => 'games', 'level' => 3, 'account' => 'optional', 'offline' => true, 'play' => 'com.saverio.connectfour',
         'url' => '/connect-four/', 'source' => 'connect-four', 'privacy' => 'privacy.html', 'langs' => $five, 'shots' => 5, 'tablet' => 3, 'desk' => 3,
         'it' => ['Quattro in fila, con i colori che vuoi.',
             'Il classico Forza Quattro: con un amico tramite codice, con un avversario a caso, sullo stesso dispositivo o contro il computer.',
@@ -121,7 +122,7 @@ return [
             ['300 levels against the computer, a daily game and Survival', 'Rooms with a code, random opponents and chat', 'Friends, badges and rankings; an account only if you want one']],
     ],
     'letterhop' => [
-        'name' => 'LetterHop', 'cat' => 'games', 'level' => 3, 'account' => 'optional', 'offline' => true, 'play' => 'com.saverio.letterhop',
+        'name' => 'LetterHop', 'accent' => '#E8590C', 'cat' => 'games', 'level' => 3, 'account' => 'optional', 'offline' => true, 'play' => 'com.saverio.letterhop',
         'url' => '/letterhop/', 'source' => 'letterhop', 'privacy' => 'privacy.html', 'langs' => $five, 'shots' => 5, 'tablet' => 3, 'desk' => 3,
         'it' => ['Da una parola all’altra, una lettera per volta.',
             'Hai una parola di partenza e una di arrivo: cambia una lettera alla volta, e ogni passaggio deve essere una parola vera. Meno parole usi, più punti fai.',
@@ -131,7 +132,7 @@ return [
             ['300 levels, a daily ladder and Survival', 'Five languages with their own dictionaries, offline too', 'Friends, badges and rankings; an account only if you want one']],
     ],
     'jigsaw' => [
-        'name' => 'Jigsaw', 'cat' => 'games', 'level' => 2, 'account' => 'optional', 'offline' => true, 'play' => '',
+        'name' => 'Jigsaw', 'accent' => '#059669', 'cat' => 'games', 'level' => 2, 'account' => 'optional', 'offline' => true, 'play' => '',
         'url' => '/jigsaw/', 'source' => 'jigsaw', 'privacy' => 'privacy.html', 'langs' => $five, 'shots' => 0,
         'it' => ['Puzzle a incastro in mondi a tema.',
             'I pezzi sono mischiati sul tavolo e si possono ruotare come vuoi; si accostano giusti o sbagliati, come su un tavolo vero. Con un account, dieci mondi da 30 livelli sempre più difficili.',
@@ -141,7 +142,7 @@ return [
             ['From 12 to 154 pieces you can turn freely', 'Ten themed worlds with an account', 'Pictures drawn on your device']],
     ],
     'giftwise' => [
-        'name' => 'Giftwise', 'cat' => 'home', 'level' => 3, 'account' => 'required', 'offline' => false, 'play' => 'com.saverio.giftwise',
+        'name' => 'Giftwise', 'accent' => '#B4235A', 'cat' => 'home', 'level' => 3, 'account' => 'required', 'offline' => false, 'play' => 'com.saverio.giftwise',
         'url' => '/giftwise/', 'source' => 'giftwise', 'privacy' => 'privacy.html', 'langs' => $two, 'shots' => 4, 'tablet' => 3, 'desk' => 3,
         'it' => ['Liste dei desideri che non rovinano la sorpresa.',
             'Crea una lista per ogni occasione. Chi ti segue si mette d’accordo su chi regala cosa e ne parla in una chat che tu non vedi mai.',
@@ -151,7 +152,7 @@ return [
             ['A list for every occasion', '“I’m getting it”, seen only by the others', 'A chat hidden from the person receiving the gift']],
     ],
     'shhanta' => [
-        'name' => 'Shhanta', 'cat' => 'home', 'level' => 2, 'account' => 'required', 'offline' => false, 'play' => '',
+        'name' => 'Shhanta', 'accent' => '#0F7A50', 'cat' => 'home', 'level' => 2, 'account' => 'required', 'offline' => false, 'play' => '',
         'url' => '/shhanta/', 'source' => 'shhanta', 'privacy' => 'privacy.html', 'langs' => $two, 'shots' => 0,
         'it' => ['Il Secret Santa, senza bigliettini.',
             'Crea un gruppo, manda il link agli amici ed estrai i nomi. Ognuno scopre solo a chi deve fare il regalo, e nemmeno chi organizza sa il resto.',
@@ -161,7 +162,7 @@ return [
             ['An invitation link, with a deadline if you want one', 'Budget per person', 'One single draw: an email tells everyone, without revealing the name', 'No passwords: a code by email']],
     ],
     'sea-battle' => [
-        'name' => 'Sea Battle', 'cat' => 'games', 'level' => 3, 'account' => 'optional', 'offline' => true, 'play' => 'com.saverio.seabattle',
+        'name' => 'Sea Battle', 'accent' => '#0E8C83', 'cat' => 'games', 'level' => 3, 'account' => 'optional', 'offline' => true, 'play' => 'com.saverio.seabattle',
         'url' => '/sea-battle/', 'source' => 'sea-battle', 'privacy' => 'privacy.html', 'langs' => $five, 'shots' => 5, 'tablet' => 3, 'desk' => 3,
         'it' => ['Nascondi la flotta, affonda l’altra.',
             'La battaglia navale di sempre: online con un amico o uno sconosciuto, sullo stesso dispositivo o contro il computer.',
@@ -171,7 +172,7 @@ return [
             ['300 battles against the computer, a daily battle and Survival', 'Ten tactics lessons: parity, probability, direction', 'Rooms with a code, friends and badges; an account only if you want one']],
     ],
     'faceguess' => [
-        'name' => 'FaceGuess', 'cat' => 'games', 'level' => 3, 'account' => 'optional', 'offline' => false, 'play' => 'com.saverio.faceguess',
+        'name' => 'FaceGuess', 'accent' => '#6C5CE7', 'cat' => 'games', 'level' => 3, 'account' => 'optional', 'offline' => false, 'play' => 'com.saverio.faceguess',
         'url' => '/faceguess/', 'source' => 'faceguess', 'privacy' => 'privacy.html', 'langs' => $five, 'shots' => 5, 'tablet' => 3, 'desk' => 3,
         'it' => ['Chi è? Con facce nuove a ogni partita.',
             'Un gioco di deduzione per due: fai domande da sì o no finché non resta una faccia sola. I personaggi si generano da capo ogni volta.',

@@ -1,0 +1,37 @@
+# Prism Mine
+
+> Find hidden gems by reading the light. Send beams into a dark mine, see where they come out and in which colour, and work out where the gems are. Alone, with the daily mine, or in online duels.
+
+Prism Mine is one of the open projects of Illerom (https://www.illerom.eu), by Saverio Morelli: free, without adverts or third-party tracking.
+
+## What it does
+
+- 300 mines, a daily mine and Survival
+- Nine lessons on bounces, colours and clever beams
+- Online duels, friends and badges; an account only if you want one
+
+## Facts
+
+- Status: Stable (It does what it promises and changes little.)
+- Account: Optional
+- Works offline: yes
+- Languages: English, Italian, French, German, Spanish
+- Android: https://play.google.com/store/apps/details?id=com.saverio.prismmine
+- Price: free, no adverts
+- Open it: https://www.illerom.eu/prism-mine/
+- Page: https://www.illerom.eu/en/projects/prism-mine/
+- Source code: https://github.com/Sav22999/illerom/tree/main/prism-mine
+- Privacy: https://www.illerom.eu/prism-mine/privacy.html
+
+## Pages
+
+- [Prism Mine](https://www.illerom.eu/prism-mine/): the app itself
+- [About Prism Mine](https://www.illerom.eu/en/projects/prism-mine/): its page on Illerom, with screenshots (Italian: https://www.illerom.eu/it/projects/prism-mine/)
+- [Privacy](https://www.illerom.eu/prism-mine/privacy.html)
+
+## Optional
+
+- [Sitemap](https://www.illerom.eu/prism-mine/sitemap.xml)
+- [Illerom](https://www.illerom.eu/llms.txt): the portal and every other project
+- [Source code](https://github.com/Sav22999/illerom/tree/main/prism-mine)
+- [Contact](https://www.saveriomorelli.com/contact-me/)

@@ -1,0 +1,37 @@
+# Fucina
+
+> Learn to code one level at a time. From HTML, CSS and JavaScript to Python, Java, SQL, Kotlin, Swift and Rust: levels that get harder, quick drills and small games. The Sparks you earn unlock certificates.
+
+Fucina is one of the open projects of Illerom (https://www.illerom.eu), by Saverio Morelli: free, without adverts or third-party tracking.
+
+## What it does
+
+- Courses on the web, languages and databases
+- A daily challenge with a ranking
+- The code you write stays in your browser
+
+## Facts
+
+- Status: Stable (It does what it promises and changes little.)
+- Account: Needed to use it
+- Works offline: no
+- Languages: English, Italian
+- Android: https://play.google.com/store/apps/details?id=com.saverio.fucina
+- Price: free, no adverts
+- Open it: https://www.illerom.eu/fucina/
+- Page: https://www.illerom.eu/en/projects/fucina/
+- Source code: https://github.com/Sav22999/illerom/tree/main/fucina
+- Privacy: https://www.illerom.eu/fucina/privacy.html
+
+## Pages
+
+- [Fucina](https://www.illerom.eu/fucina/): the app itself
+- [About Fucina](https://www.illerom.eu/en/projects/fucina/): its page on Illerom, with screenshots (Italian: https://www.illerom.eu/it/projects/fucina/)
+- [Privacy](https://www.illerom.eu/fucina/privacy.html)
+
+## Optional
+
+- [Sitemap](https://www.illerom.eu/fucina/sitemap.xml)
+- [Illerom](https://www.illerom.eu/llms.txt): the portal and every other project
+- [Source code](https://github.com/Sav22999/illerom/tree/main/fucina)
+- [Contact](https://www.saveriomorelli.com/contact-me/)

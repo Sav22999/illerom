@@ -1,4 +1,9 @@
-RewriteEngine On
-RewriteCond %{REQUEST_FILENAME} !-f
-RewriteCond %{REQUEST_FILENAME} !-d
-RewriteRule ^ index.php [L]
+# Every address that is not a file of the game is a 404 of the portal, in the look of the game (include/error.php)
+Options -Indexes
+
+AddType application/manifest+json .webmanifest
+
+<FilesMatch "^db\.php$">
+    Order allow,deny
+    Deny from all
+</FilesMatch>

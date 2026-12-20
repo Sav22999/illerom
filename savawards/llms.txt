@@ -1,0 +1,40 @@
+# SavAwards
+
+> Independent reviews of European and free software. Every product is tried by hand on stated devices and scored from 0 to 10 on public criteria: privacy, security, openness, European sovereignty and more. Every year, awards for the best, with certificates anyone can verify. Members can review, comment, save favourites and propose corrections.
+
+SavAwards is one of the open projects of Illerom (https://www.illerom.eu), by Saverio Morelli: free, without adverts or third-party tracking.
+
+## What it does
+
+- Scores by criterion with notes, public history and test devices
+- Alternatives to well-known services and side-by-side comparison of up to 4 products
+- Yearly awards, People’s choice and certificates with a unique code
+- Sign in with email or SavAccount, no Google
+
+## Facts
+
+- Status: In preparation (The idea is there and somebody is working on it. It cannot be used yet.)
+- Account: Optional
+- Works offline: no
+- Languages: English
+- Android: no
+- Price: free, no adverts
+- Open it: https://www.illerom.eu/savawards/
+- Page: https://www.illerom.eu/en/projects/savawards/
+- Source code: https://github.com/Sav22999/illerom/tree/main/savawards
+- Privacy: https://www.illerom.eu/savawards/privacy.html
+- Terms: https://www.illerom.eu/savawards/terms.html
+
+## Pages
+
+- [SavAwards](https://www.illerom.eu/savawards/): the app itself
+- [About SavAwards](https://www.illerom.eu/en/projects/savawards/): its page on Illerom (Italian: https://www.illerom.eu/it/projects/savawards/)
+- [Privacy](https://www.illerom.eu/savawards/privacy.html)
+- [Terms of use](https://www.illerom.eu/savawards/terms.html)
+
+## Optional
+
+- [Sitemap](https://www.illerom.eu/savawards/sitemap.xml)
+- [Illerom](https://www.illerom.eu/llms.txt): the portal and every other project
+- [Source code](https://github.com/Sav22999/illerom/tree/main/savawards)
+- [Contact](https://www.saveriomorelli.com/contact-me/)

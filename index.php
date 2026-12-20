@@ -18,12 +18,20 @@ $site = require ROOT . '/data/site.php';
 $projects = require ROOT . '/data/projects.php';
 $strings = require ROOT . '/data/strings.php';
 
-if ($path === '/sitemap.xml') {
+// errors: Apache sends each one here (ErrorDocument in .htaccess), and the rewrite sends here a file that is not there in
+// the folder of a project. A project or an API is answered there; for the rest $err_code says what the portal shows
+$err_code = 0;
+if ((int)($_SERVER['REDIRECT_STATUS'] ?? 0) >= 400 || str_starts_with($path, '/api/')
+    || (preg_match('#^/([a-z0-9-]+)/#', $path, $m) && isset($projects[$m[1]]))) {
+    require ROOT . '/include/error.php';
+}
+
+if (!$err_code && $path === '/sitemap.xml') {
     require ROOT . '/pages/sitemap.php';
     return;
 }
 // for language models and AI assistants (llmstxt.org): the portal and every project in Markdown
-if ($path === '/llms.txt' || $path === '/llms-full.txt') {
+if (!$err_code && ($path === '/llms.txt' || $path === '/llms-full.txt')) {
     $full = $path === '/llms-full.txt';
     require ROOT . '/pages/llms.php';
     return;
@@ -40,7 +48,7 @@ function preferred_lang(): string
 }
 
 // without the language: the same page, in the language of the browser
-if (preg_match('#^/((?:projects/[a-z0-9-]+|about|privacy|terms|status|typeface|logos)/?)?$#', $path, $m)) {
+if (!$err_code && preg_match('#^/((?:projects/[a-z0-9-]+|about|privacy|terms|status|typeface|logos)/?)?$#', $path, $m)) {
     $rest = isset($m[1]) ? rtrim($m[1], '/') . '/' : '';
     header('Vary: Accept-Language');
     header('Cache-Control: no-cache');
@@ -48,16 +56,16 @@ if (preg_match('#^/((?:projects/[a-z0-9-]+|about|privacy|terms|status|typeface|l
     return;
 }
 // without the final slash, or the list of projects (which is the home page)
-if (preg_match('#^/(it|en)((?:/projects/[a-z0-9-]+|/about|/privacy|/terms|/status|/typeface|/logos)?)$#', $path, $m)) {
+if (!$err_code && preg_match('#^/(it|en)((?:/projects/[a-z0-9-]+|/about|/privacy|/terms|/status|/typeface|/logos)?)$#', $path, $m)) {
     header('Location: /' . $m[1] . $m[2] . '/', true, 301);
     return;
 }
 // SavOffice and its apps have a site of their own
-if (preg_match('#^/(it|en)/projects/([a-z0-9-]+)/$#', $path, $m) && ($m[2] === 'savoffice' || in_array($m[2], $site['savoffice_apps'], true))) {
+if (!$err_code && preg_match('#^/(it|en)/projects/([a-z0-9-]+)/$#', $path, $m) && ($m[2] === 'savoffice' || in_array($m[2], $site['savoffice_apps'], true))) {
     header('Location: ' . $site['savoffice'] . ($m[2] === 'savoffice' ? '' : "apps/$m[2]/") . '?lang=' . $m[1], true, 301);
     return;
 }
-if (preg_match('#^/(it|en)/projects/?$#', $path, $m)) {
+if (!$err_code && preg_match('#^/(it|en)/projects/?$#', $path, $m)) {
     header('Location: /' . $m[1] . '/', true, 301);
     return;
 }
@@ -66,7 +74,7 @@ $page = 'not-found';
 $lang = preg_match('#^/(it|en)/#', $path, $m) ? $m[1] : preferred_lang();
 $rest = '';
 $slug = '';
-if (preg_match('#^/(it|en)/(?:(about|privacy|terms|status|typeface|logos)/|projects/([a-z0-9-]+)/)?$#', $path, $m)) {
+if (!$err_code && preg_match('#^/(it|en)/(?:(about|privacy|terms|status|typeface|logos)/|projects/([a-z0-9-]+)/)?$#', $path, $m)) {
     $slug = $m[3] ?? '';
     if ($slug !== '') {
         if (isset($projects[$slug])) {
@@ -81,7 +89,9 @@ if (preg_match('#^/(it|en)/(?:(about|privacy|terms|status|typeface|logos)/|proje
 
 $t = $strings[$lang];
 $base = "/$lang/";
-if ($page === 'not-found') http_response_code(404);
+// what the page of an error says: the texts of the portal for a page that is not there, data/errors.php for the rest
+$nf = $err_code && $err_code !== 404 ? err_text($errors[$lang], $err_code) : [$t['nf_h1'], $t['nf_p']];
+if ($page === 'not-found') http_response_code($err_code ?: 404);
 
 [$title, $description] = match ($page) {
     'home' => [$t['home_title'], $t['home_desc']],
@@ -92,7 +102,7 @@ if ($page === 'not-found') http_response_code(404);
     'typeface' => [$t['tf_title'] . ' · Illerom', $t['tf_desc']],
     'logos' => [$t['lg_title'] . ' · Illerom', $t['lg_desc']],
     'project' => [$projects[$slug]['name'] . ' · Illerom', $projects[$slug][$lang][0] . ' ' . $projects[$slug][$lang][1]],
-    default => [$t['nf_title'] . ' · Illerom', $t['nf_p']],
+    default => [($err_code && $err_code !== 404 ? "$err_code · $nf[0]" : $t['nf_title']) . ' · Illerom', $nf[1]],
 };
 
 header('Content-Type: text/html; charset=utf-8');

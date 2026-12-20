@@ -14,6 +14,24 @@ RedirectMatch 404 ^/(data|include|pages|tools)(/|$)
 RedirectMatch 404 ^/[a-z0-9-]+/(android|tools)(/|$)
 RedirectMatch 404 /\.(git|idea)(/|$)
 
+# Errors: index.php answers each one with a page in the look of the project it happens in (include/error.php), or with
+# JSON for the programming interfaces
+ErrorDocument 400 /index.php
+ErrorDocument 401 /index.php
+ErrorDocument 403 /index.php
+ErrorDocument 404 /index.php
+ErrorDocument 405 /index.php
+ErrorDocument 408 /index.php
+ErrorDocument 410 /index.php
+ErrorDocument 413 /index.php
+ErrorDocument 414 /index.php
+ErrorDocument 429 /index.php
+ErrorDocument 500 /index.php
+ErrorDocument 501 /index.php
+ErrorDocument 502 /index.php
+ErrorDocument 503 /index.php
+ErrorDocument 504 /index.php
+
 <IfModule mod_headers.c>
     Header set X-Content-Type-Options "nosniff"
     Header set X-Frame-Options "SAMEORIGIN"
@@ -22,6 +40,8 @@ RedirectMatch 404 /\.(git|idea)(/|$)
 </IfModule>
 <IfModule mod_mime.c>
     AddType application/manifest+json .webmanifest
+    # robots.txt, llms.txt and the sitemaps of the projects are files: say they are UTF-8
+    AddCharset utf-8 .txt .xml
 </IfModule>
 <IfModule mod_deflate.c>
     AddOutputFilterByType DEFLATE text/html text/css text/javascript application/javascript application/json image/svg+xml text/xml application/xml font/ttf application/x-font-ttf

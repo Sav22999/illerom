@@ -1,0 +1,37 @@
+# FoodTrack
+
+> What is in the fridge, and for how long. Note what is in your fridge, freezer and pantry, and FoodTrack warns you before it expires. Share the spaces with the people you live with, so there is one shopping list for everybody.
+
+FoodTrack is one of the open projects of Illerom (https://www.illerom.eu), by Saverio Morelli: free, without adverts or third-party tracking.
+
+## What it does
+
+- Alerts before food expires
+- Shared spaces and shopping lists
+- Meal plan and recipes with what you already have
+
+## Facts
+
+- Status: Stable (It does what it promises and changes little.)
+- Account: Needed to use it
+- Works offline: no
+- Languages: English, Italian
+- Android: https://play.google.com/store/apps/details?id=com.saverio.foodtrack
+- Price: free, no adverts
+- Open it: https://www.illerom.eu/foodtrack/
+- Page: https://www.illerom.eu/en/projects/foodtrack/
+- Source code: https://github.com/Sav22999/illerom/tree/main/foodtrack
+- Privacy: https://www.illerom.eu/foodtrack/privacy.html
+
+## Pages
+
+- [FoodTrack](https://www.illerom.eu/foodtrack/): the app itself
+- [About FoodTrack](https://www.illerom.eu/en/projects/foodtrack/): its page on Illerom, with screenshots (Italian: https://www.illerom.eu/it/projects/foodtrack/)
+- [Privacy](https://www.illerom.eu/foodtrack/privacy.html)
+
+## Optional
+
+- [Sitemap](https://www.illerom.eu/foodtrack/sitemap.xml)
+- [Illerom](https://www.illerom.eu/llms.txt): the portal and every other project
+- [Source code](https://github.com/Sav22999/illerom/tree/main/foodtrack)
+- [Contact](https://www.saveriomorelli.com/contact-me/)

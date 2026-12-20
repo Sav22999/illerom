@@ -49,10 +49,12 @@ $v = '1.8.53.1';
     <meta name="apple-mobile-web-app-capable" content="yes">
     <meta name="mobile-web-app-capable" content="yes">
     <meta name="apple-mobile-web-app-title" content="ThinkHop">
+    <link rel="icon" href="favicon.ico" sizes="48x48">
     <link rel="icon" href="icons/favicon.svg" type="image/svg+xml">
     <link rel="icon" href="icons/favicon-32.png" sizes="32x32" type="image/png">
     <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
     <link rel="manifest" href="manifest.webmanifest">
+    <link rel="alternate" type="text/markdown" href="llms.txt" title="ThinkHop for language models">
     <link rel="stylesheet" href="../identity/identity.css?v=2">
     <link rel="stylesheet" href="../assets/brand/credit.css?v=1">
     <link rel="stylesheet" href="style.css?v=<?= $v ?>">

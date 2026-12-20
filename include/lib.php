@@ -114,3 +114,27 @@ function glyph_svg(array $rects): string
     foreach ($rects as [$x, $y, $rw, $rh]) $b .= sprintf('<rect x="%s" y="%s" width="%s" height="%s"/>', $x, $y, $rw, $rh);
     return '<svg class="glyph" viewBox="-4 -4 ' . ($w + 8) . ' 108" aria-hidden="true"><g transform="matrix(1 0 .5 1 0 0)">' . $b . '</g></svg>';
 }
+
+/**
+ * The facts of a project for language models (llms.txt), in English: status, account, languages, where to open it…
+ * $t is the English part of data/strings.php. Empty facts are left out.
+ */
+function project_facts(string $slug, array $p, array $t, array $site): array
+{
+    $open = $p['url'] === '' ? '' : (is_external($p['url']) ? $p['url'] : $site['url'] . $p['url']);
+    $own = $open !== '' && !is_external($p['url']) ? ROOT . $p['url'] : '';
+    return array_filter([
+        'Status' => $t['levels'][$p['level']] . ' (' . $t['level_text'][$p['level']] . ')',
+        'Account' => $t['account'][$p['account']],
+        'Works offline' => $p['offline'] ? 'yes' : 'no',
+        'Languages' => implode(', ', array_map(fn($l) => $t['lang_names'][$l] ?? $l, $p['langs'])),
+        'Android' => $p['play'] ? 'https://play.google.com/store/apps/details?id=' . $p['play'] : 'no',
+        'Price' => 'free, no adverts',
+        'Open it' => $open ?: 'not yet',
+        'Page' => $site['url'] . "/en/projects/$slug/",
+        'Source code' => source_url($p, $site) ?: 'not published yet',
+        'Privacy' => $open && $p['privacy'] ? $open . $p['privacy'] : '',
+        'Terms' => $own && is_file($own . 'terms.html') ? $open . 'terms.html' : '',
+        'For language models' => $own && is_file($own . 'llms.txt') ? $open . 'llms.txt' : '',
+    ]);
+}

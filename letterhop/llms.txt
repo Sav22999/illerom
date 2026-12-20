@@ -1,0 +1,37 @@
+# LetterHop
+
+> From word to word, one letter at a time. You get a start word and a target word: change one letter at a time, and every step must be a real word. The fewer words you use, the more points you get.
+
+LetterHop is one of the open projects of Illerom (https://www.illerom.eu), by Saverio Morelli: free, without adverts or third-party tracking.
+
+## What it does
+
+- 300 levels, a daily ladder and Survival
+- Five languages with their own dictionaries, offline too
+- Friends, badges and rankings; an account only if you want one
+
+## Facts
+
+- Status: Stable (It does what it promises and changes little.)
+- Account: Optional
+- Works offline: yes
+- Languages: English, Italian, French, German, Spanish
+- Android: https://play.google.com/store/apps/details?id=com.saverio.letterhop
+- Price: free, no adverts
+- Open it: https://www.illerom.eu/letterhop/
+- Page: https://www.illerom.eu/en/projects/letterhop/
+- Source code: https://github.com/Sav22999/illerom/tree/main/letterhop
+- Privacy: https://www.illerom.eu/letterhop/privacy.html
+
+## Pages
+
+- [LetterHop](https://www.illerom.eu/letterhop/): the app itself
+- [About LetterHop](https://www.illerom.eu/en/projects/letterhop/): its page on Illerom, with screenshots (Italian: https://www.illerom.eu/it/projects/letterhop/)
+- [Privacy](https://www.illerom.eu/letterhop/privacy.html)
+
+## Optional
+
+- [Sitemap](https://www.illerom.eu/letterhop/sitemap.xml)
+- [Illerom](https://www.illerom.eu/llms.txt): the portal and every other project
+- [Source code](https://github.com/Sav22999/illerom/tree/main/letterhop)
+- [Contact](https://www.saveriomorelli.com/contact-me/)

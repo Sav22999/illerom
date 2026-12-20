@@ -1,0 +1,37 @@
+# Chess
+
+> Chess with a friend, a stranger or the computer. Create a room and send the code to a friend, look for a random opponent, share one device or play the computer. The tips explain why a move is good, not only which one to play.
+
+Chess is one of the open projects of Illerom (https://www.illerom.eu), by Saverio Morelli: free, without adverts or third-party tracking.
+
+## What it does
+
+- 300 levels against the computer, a daily game and Survival
+- Twelve lessons: forks, pins and first mates
+- Rooms with a code, friends and badges; an account only if you want one
+
+## Facts
+
+- Status: Stable (It does what it promises and changes little.)
+- Account: Optional
+- Works offline: yes
+- Languages: English, Italian, French, German, Spanish
+- Android: https://play.google.com/store/apps/details?id=com.saverio.chess
+- Price: free, no adverts
+- Open it: https://www.illerom.eu/chess/
+- Page: https://www.illerom.eu/en/projects/chess/
+- Source code: https://github.com/Sav22999/illerom/tree/main/chess
+- Privacy: https://www.illerom.eu/chess/privacy.html
+
+## Pages
+
+- [Chess](https://www.illerom.eu/chess/): the app itself
+- [About Chess](https://www.illerom.eu/en/projects/chess/): its page on Illerom, with screenshots (Italian: https://www.illerom.eu/it/projects/chess/)
+- [Privacy](https://www.illerom.eu/chess/privacy.html)
+
+## Optional
+
+- [Sitemap](https://www.illerom.eu/chess/sitemap.xml)
+- [Illerom](https://www.illerom.eu/llms.txt): the portal and every other project
+- [Source code](https://github.com/Sav22999/illerom/tree/main/chess)
+- [Contact](https://www.saveriomorelli.com/contact-me/)

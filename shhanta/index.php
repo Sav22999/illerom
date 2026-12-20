@@ -25,14 +25,26 @@ if ($invited) header('X-Robots-Tag: noindex');
     <meta name="theme-color" content="#0f7a50">
     <meta property="og:title" content="<?= $title ?>">
     <meta property="og:description" content="<?= $text ?>">
-    <meta property="og:image" content="https://www.illerom.eu/shhanta/icons/icon-512.png">
+    <meta property="og:image" content="https://www.illerom.eu/shhanta/og-image.png">
+    <link rel="icon" href="favicon.ico" sizes="48x48">
     <link rel="icon" href="icons/favicon.svg" type="image/svg+xml">
     <link rel="icon" href="icons/favicon-32.png" sizes="32x32" type="image/png">
     <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
     <link rel="manifest" href="manifest.webmanifest">
+    <link rel="alternate" type="text/markdown" href="llms.txt" title="Shhanta for language models">
     <link rel="stylesheet" href="<?= $v('../assets/sav/sav.css') ?>">
     <link rel="stylesheet" href="<?= $v('../identity/identity.css') ?>">
     <link rel="stylesheet" href="<?= $v('assets/app.css') ?>">
+    <?php if (!$invited): ?><link rel="canonical" href="https://www.illerom.eu/shhanta/"><?php endif; ?>
+    <meta property="og:type" content="website">
+    <meta property="og:site_name" content="Illerom">
+    <?php if (!$invited): ?><meta property="og:url" content="https://www.illerom.eu/shhanta/"><?php endif; ?>
+    <meta property="og:image:width" content="1200">
+    <meta property="og:image:height" content="630">
+    <meta property="og:image:alt" content="Shhanta">
+    <meta property="og:locale" content="<?= $it ? 'it_IT' : 'en_US' ?>">
+    <meta name="twitter:card" content="summary_large_image">
+    <script type="application/ld+json">{"@context":"https://schema.org","@type":"WebApplication","name":"Shhanta","url":"https://www.illerom.eu/shhanta/","description":"Secret Santa, without the slips of paper. Create a group, send the link to your friends and draw the names. Everyone finds out only who they are giving to, and not even the organiser knows the rest.","image":"https://www.illerom.eu/shhanta/og-image.png","applicationCategory":"LifestyleApplication","operatingSystem":"Web","inLanguage":["en","it"],"isAccessibleForFree":true,"offers":{"@type":"Offer","price":"0","priceCurrency":"EUR"},"author":{"@type":"Person","name":"Saverio Morelli","url":"https://www.saveriomorelli.com/"},"isPartOf":{"@type":"WebSite","name":"Illerom","url":"https://www.illerom.eu/"},"sameAs":["https://github.com/Sav22999/illerom/tree/main/shhanta"]}</script>
 </head>
 <body>
 <a class="skip" href="#main"><?= $it ? 'Vai al contenuto' : 'Skip to content' ?></a>

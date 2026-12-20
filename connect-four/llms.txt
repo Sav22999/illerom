@@ -1,0 +1,37 @@
+# Connect Four
+
+> Four in a row, in the colours you like. The classic four-in-a-row: with a friend and a code, with a random opponent, on the same device or against the computer.
+
+Connect Four is one of the open projects of Illerom (https://www.illerom.eu), by Saverio Morelli: free, without adverts or third-party tracking.
+
+## What it does
+
+- 300 levels against the computer, a daily game and Survival
+- Rooms with a code, random opponents and chat
+- Friends, badges and rankings; an account only if you want one
+
+## Facts
+
+- Status: Stable (It does what it promises and changes little.)
+- Account: Optional
+- Works offline: yes
+- Languages: English, Italian, French, German, Spanish
+- Android: https://play.google.com/store/apps/details?id=com.saverio.connectfour
+- Price: free, no adverts
+- Open it: https://www.illerom.eu/connect-four/
+- Page: https://www.illerom.eu/en/projects/connect-four/
+- Source code: https://github.com/Sav22999/illerom/tree/main/connect-four
+- Privacy: https://www.illerom.eu/connect-four/privacy.html
+
+## Pages
+
+- [Connect Four](https://www.illerom.eu/connect-four/): the app itself
+- [About Connect Four](https://www.illerom.eu/en/projects/connect-four/): its page on Illerom, with screenshots (Italian: https://www.illerom.eu/it/projects/connect-four/)
+- [Privacy](https://www.illerom.eu/connect-four/privacy.html)
+
+## Optional
+
+- [Sitemap](https://www.illerom.eu/connect-four/sitemap.xml)
+- [Illerom](https://www.illerom.eu/llms.txt): the portal and every other project
+- [Source code](https://github.com/Sav22999/illerom/tree/main/connect-four)
+- [Contact](https://www.saveriomorelli.com/contact-me/)
