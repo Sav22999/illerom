@@ -13,6 +13,8 @@
 
 declare(strict_types=1);
 
+require_once __DIR__ . '/admin-log.php';
+
 const APP_NAME = 'Shhanta';
 const APP_FOLDER = 'shhanta';
 const AUTH_COOKIE = 'shhanta_auth';
@@ -314,6 +316,7 @@ function require_user(bool $noName = false): array
     if (!$u) fail('unauthenticated', 401);
     if ($u['status'] !== 'active') fail('disabled', 403);
     if (!$noName && $u['name'] === null) fail('username_required', 403);
+    admin_log_actor((int)$u['id']); // the log of the administrators, when this is an admin.* route
     return $u;
 }
 

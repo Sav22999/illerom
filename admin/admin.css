@@ -1,697 +1,564 @@
-/* The admin area of Illerom: SavComponents in the Tilt style, with the colours and the mark of the portal. Each card of a
-   project takes its colour (--accent). */
-@font-face {
-    font-family: "Stack Sans Notch";
-    src: url(/assets/fonts/stack-sans-notch.ttf) format("truetype");
-    font-weight: 200 700;
-    font-display: swap;
-}
+/*
+ * The admin area of Illerom: the frame, the type and the components are those of the portal (assets/style.css and
+ * SavComponents in the Tilt style). Here only what the portal does not have.
+ */
 
-@font-face {
-    font-family: Inter;
-    src: url(/assets/fonts/inter-latin-ext-wght-normal.woff2) format("woff2");
-    font-weight: 100 900;
-    font-display: swap;
-    unicode-range: U+0100-024F, U+0259, U+1E00-1EFF, U+2020, U+20A0-20AB, U+20AD-20C0, U+2113, U+2C60-2C7F, U+A720-A7FF;
-}
-
-@font-face {
-    font-family: Inter;
-    src: url(/assets/fonts/inter-latin-wght-normal.woff2) format("woff2");
-    font-weight: 100 900;
-    font-display: swap;
-}
-
-:root.sav-theme-auto {
-    --sav-color-primary: #8a2762;
-    --sav-color-bg: #f4f1f7;
-    --sav-color-surface: #fff;
-    --sav-color-surface-2: #ece6f1;
-    --sav-color-text: #2a1430;
-    --sav-color-text-muted: #6a5873;
-    --sav-color-border: #ddd4e4;
-    --sav-font-family: Inter, system-ui, sans-serif;
-    --display: "Stack Sans Notch", system-ui, sans-serif;
-    --ok: #1e8e4e;
-    --mid: #b7791f;
-    --bad: #c0392b;
-}
-
-@media (prefers-color-scheme: dark) {
-    :root.sav-theme-auto {
-        --sav-color-primary: #ffd94f;
-        --sav-color-bg: #170f1c;
-        --sav-color-surface: #221829;
-        --sav-color-surface-2: #2e2137;
-        --sav-color-text: #f3ecf7;
-        --sav-color-text-muted: #b9a9c3;
-        --sav-color-border: #3d2f47;
-        --ok: #5fd08c;
-        --mid: #f0b75a;
-        --bad: #ff8a7a;
-    }
-}
-
-* {
-    box-sizing: border-box;
-}
-
-[hidden] {
-    display: none !important;
-}
-
-body {
-    margin: 0;
-    min-height: 100vh;
-    font-family: Inter, system-ui, sans-serif;
-    background: var(--sav-color-bg);
-    color: var(--sav-color-text);
-    -webkit-font-smoothing: antialiased;
-}
-
-a {
-    color: inherit;
-}
-
-h1, h2, h3 {
-    font-family: var(--display);
-    line-height: 1.15;
-}
-
-.muted {
-    color: var(--sav-color-text-muted);
-}
-
-.small {
-    font-size: .85rem;
-}
-
-/* ---------------------------------------------------------------- the bar on top */
-
-.top {
-    position: sticky;
-    top: 0;
-    z-index: 5;
-    display: flex;
-    align-items: center;
-    gap: 1rem;
-    padding: max(.7rem, env(safe-area-inset-top)) clamp(1rem, 4vw, 2rem) .7rem;
-    background: color-mix(in oklab, var(--sav-color-bg) 88%, transparent);
-    backdrop-filter: blur(10px);
-    border-bottom: 1px solid var(--sav-color-border);
-}
-
-.brand {
-    display: flex;
-    align-items: center;
-    gap: .55rem;
-    text-decoration: none;
-    font: 700 1.25rem/1 var(--display);
-}
-
-.brand b {
+/* header: "admin" after the name, the email of who is in and the way out */
+.brand-admin {
+    margin-left: -.25rem;
     font-weight: 400;
     color: var(--sav-color-text-muted);
 }
 
-.mark {
-    width: 2.2rem;
-    height: 2.2rem;
-    flex: none;
-}
-
-.mk-back {
-    fill: #84d3ea;
-}
-
-.mk-tile {
-    fill: #ffd94f;
-}
-
-.mk-bars {
-    fill: #7d2359;
-}
-
-.mk-back, .mk-tile {
-    transform-origin: 32px 32px;
-    transition: rotate .35s;
-}
-
-.brand:hover .mk-back {
-    rotate: -14deg;
-}
-
-.brand:hover .mk-tile {
-    rotate: 14deg;
-}
-
-.tabs {
-    display: flex;
-    gap: .25rem;
-    margin-left: 1rem;
-}
-
-.tabs a {
-    padding: .5rem .85rem;
-    border-radius: .6rem;
-    text-decoration: none;
-    font-weight: 600;
-    color: var(--sav-color-text-muted);
-}
-
-.tabs a:hover {
-    background: var(--sav-color-surface-2);
-    color: var(--sav-color-text);
-}
-
-.tabs a[aria-current] {
-    background: var(--sav-color-text);
-    color: var(--sav-color-bg);
-    rotate: -1.5deg;
-}
-
 .who {
-    margin-left: auto;
-    display: flex;
+    display: inline-flex;
     align-items: center;
-    gap: .75rem;
-    font-size: .88rem;
+    gap: .1rem;
+    margin-left: .35rem;
+    font-size: .85rem;
     color: var(--sav-color-text-muted);
-    min-width: 0;
 }
 
-.who span {
+.who #who-email {
+    max-width: 16rem;
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
 }
 
-.lang {
-    font-weight: 700;
-    font-size: .85rem;
-    text-decoration: none;
-    padding: .35rem .5rem;
-    border-radius: .4rem;
-    border: 1px solid var(--sav-color-border);
+.out {
+    position: relative;
+    isolation: isolate;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-height: 2.75rem;
+    padding: 0 .85rem;
+    border: 0;
+    background: none;
+    color: var(--sav-color-text);
+    font: 550 .95rem/1 var(--sav-font);
+    cursor: pointer;
 }
 
-.lang {
+.out::before {
+    content: "";
+    position: absolute;
+    inset: 4px 0;
+    z-index: -1;
+    transition: background .18s, rotate .25s var(--sav-easing);
+}
+
+.out:hover::before {
+    background: var(--sav-color-surface-2);
+    rotate: -2.5deg;
+}
+
+/* without the tabs (signed out) the tools keep to the right */
+.page-admin .nav[hidden] + .tools {
     margin-left: auto;
 }
 
-.who:not([hidden]) + .lang {
-    margin-left: 0;
+/* the body of a page, under its head (.sthead, as on the status page) */
+.adm {
+    padding-bottom: clamp(3.5rem, 7vw, 5.5rem);
 }
 
-/* ---------------------------------------------------------------- the pages */
-
-main {
-    width: min(1240px, 100%);
-    margin: 0 auto;
-    padding: 1.5rem clamp(1rem, 4vw, 2rem) max(3rem, env(safe-area-inset-bottom));
-    outline: none;
-}
-
-.head h1 {
-    margin: .5rem 0 .4rem;
-    font-size: clamp(1.9rem, 1.4rem + 2vw, 2.6rem);
-}
-
-.head p {
-    margin: 0 0 1.4rem;
-    max-width: 60rem;
+.sthead .lede {
+    max-width: 44em;
 }
 
 .loading {
     display: flex;
     align-items: center;
-    gap: .6rem;
+    gap: .75rem;
     color: var(--sav-color-text-muted);
 }
 
-.empty {
-    padding: 2rem;
+sav-alert {
+    display: block;
+    margin-bottom: 1.25rem;
+}
+
+.adm-dlg {
+    line-height: 1.55;
 }
 
 /* signing in */
 .signin {
-    width: min(26rem, 100%);
-    margin: 8vh auto 0;
-    padding: 2rem;
-    background: var(--sav-color-surface);
-    border: 1px solid var(--sav-color-border);
-    border-radius: 1.2rem;
-    box-shadow: .5rem .5rem 0 #ffd94f;
-    rotate: -.6deg;
+    display: block;
+    max-width: 28rem;
+    --sav-card-padding: clamp(1.25rem, 4vw, 1.9rem);
 }
 
-.signin h1 {
-    margin: 0 0 .4rem;
-    font-size: 2rem;
-}
-
-.signin .step {
+.signin .adm-step {
     display: grid;
     gap: 1rem;
-    margin-top: 1.2rem;
 }
 
-.signin .step[hidden] {
-    display: none;
-}
-
-.signin .lede {
-    margin: 0;
+.signin .sent {
+    color: var(--sav-color-text-muted);
     line-height: 1.5;
 }
 
+.msg:empty {
+    display: none;
+}
+
 .link {
-    background: none;
+    justify-self: center;
+    min-height: 2.75rem;
+    padding: 0 .5rem;
     border: 0;
-    padding: 0;
-    font: inherit;
-    font-size: .9rem;
+    background: none;
     color: var(--sav-color-text-muted);
+    font: inherit;
+    font-size: .92rem;
     text-decoration: underline;
+    text-underline-offset: .2em;
     cursor: pointer;
-    justify-self: start;
 }
 
-.msg:not(:empty) {
-    margin-top: 1rem;
+.link:hover {
+    color: var(--sav-color-text);
 }
 
-/* numbers */
-.totals {
-    display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(11rem, 1fr));
-    gap: .8rem;
-    margin-bottom: 1.6rem;
-}
-
-.totals .stat {
-    padding: 1rem 1.1rem;
-    background: var(--sav-color-surface);
-    border: 1px solid var(--sav-color-border);
-    border-radius: 1rem;
-}
-
-.totals .stat:nth-child(odd) {
-    rotate: -.6deg;
-}
-
-.totals .stat:nth-child(even) {
-    rotate: .5deg;
-}
-
-.stat {
+/* SavAccount: the plain button the projects show (identity/identity.css), leaning as Tilt wants */
+.adm-sav .or {
     display: flex;
-    flex-direction: column;
-    gap: .15rem;
-}
-
-.stat b {
-    font: 700 1.7rem/1.1 var(--display);
-}
-
-.stat span {
+    align-items: center;
+    gap: .8rem;
+    margin: 1.35rem 0 1rem;
     font-size: .82rem;
     color: var(--sav-color-text-muted);
 }
 
-.stat small {
-    font-size: .8rem;
+.adm-sav .or::before, .adm-sav .or::after {
+    content: "";
+    flex: 1;
+    border-top: 1px solid var(--sav-color-border);
 }
 
-.stat.bad b {
-    color: var(--bad);
-}
-
-/* the cards of the projects */
-.grid {
-    display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(min(22rem, 100%), 1fr));
-    gap: 1rem;
-}
-
-.card {
-    --sav-color-primary: var(--accent);
-    display: flex;
-    flex-direction: column;
-    padding: 1.1rem 1.2rem 1rem;
-    background: var(--sav-color-surface);
-    border: 1px solid var(--sav-color-border);
-    border-top: .35rem solid var(--accent);
-    border-radius: 1rem;
-}
-
-.card header {
+.sav-btn {
     display: flex;
     align-items: center;
-    gap: .8rem;
+    justify-content: center;
+    gap: .65rem;
+    min-height: 2.9rem;
+    padding: .4rem 1rem;
+    border: 1px solid #d5d2de;
+    background: #fff;
+    color: #1d1b26;
+    font-weight: 600;
+    font-size: .95rem;
+    text-decoration: none;
+    rotate: -1.2deg;
+    transition: rotate .25s var(--sav-easing), background .18s;
 }
 
-.card header img {
-    border-radius: .8rem;
-    rotate: -4deg;
-    flex: none;
+.sav-btn:hover {
+    background: #f5f4f8;
+    rotate: 0deg;
 }
 
-.card header div {
-    flex: 1;
-    min-width: 0;
+.sav-theme-dark .sav-btn {
+    background: #1d1b26;
+    color: #f4f2fa;
+    border-color: #3a3647;
 }
 
-.card h2 {
-    margin: 0;
-    font-size: 1.3rem;
+.sav-theme-dark .sav-btn:hover {
+    background: #282535;
 }
 
-.card h3 {
-    margin: 1rem 0 .45rem;
-    font: 700 .75rem/1 Inter, sans-serif;
-    letter-spacing: .08em;
+@media (prefers-color-scheme: dark) {
+    .sav-theme-auto .sav-btn {
+        background: #1d1b26;
+        color: #f4f2fa;
+        border-color: #3a3647;
+    }
+
+    .sav-theme-auto .sav-btn:hover {
+        background: #282535;
+    }
+}
+
+/* projects: the notes of the home with the totals, then a card each as in the list of projects */
+.adm-stats {
+    margin: 0 0 .9rem;
+}
+
+.adm-statuslink {
+    margin-bottom: 2rem;
+    font-size: .92rem;
+    text-align: right;
+}
+
+.adm-statuslink a {
+    color: var(--sav-color-text-muted);
+}
+
+.adm-grid {
+    grid-template-columns: repeat(auto-fill, minmax(min(100%, 21rem), 1fr));
+}
+
+.adm-grid .pj-top {
+    min-height: 6.6rem;
+}
+
+.adm-state {
+    padding: .3rem .6rem;
+    background: var(--sav-color-surface);
+    color: var(--sav-color-text);
+    font-size: .78rem;
+}
+
+.adm-state .dot {
+    width: .5rem;
+    height: .8rem;
+}
+
+.adm-nums {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: .7rem .9rem;
+    margin: .55rem 0 .3rem;
+}
+
+.adm-nums div {
+    display: flex;
+    flex-direction: column-reverse;
+    gap: .1rem;
+}
+
+.adm-nums dt {
+    font-size: .78rem;
+    color: var(--sav-color-text-muted);
+}
+
+.adm-nums dd {
+    font: 600 1.3rem/1.1 var(--display);
+    font-variant-numeric: tabular-nums;
+}
+
+.adm-label {
+    margin-top: .9rem;
+    font-size: .74rem;
+    font-weight: 650;
+    letter-spacing: .07em;
     text-transform: uppercase;
     color: var(--sav-color-text-muted);
 }
 
-.state {
+.adm-chips, .adm-links {
+    display: flex;
+    flex-wrap: wrap;
+    gap: .4rem .5rem;
+}
+
+.adm-chips sav-badge {
+    font-size: 1.05rem;
+}
+
+.adm-links a {
+    position: relative;
+    z-index: 1;
     display: inline-flex;
     align-items: center;
-    gap: .35rem;
-    font-size: .8rem;
+    min-height: 2.75rem;
+    padding: 0 .1rem;
+    margin-right: .6rem;
+    font-size: .92rem;
+}
+
+.adm-none, .adm-warn {
+    font-size: .92rem;
     color: var(--sav-color-text-muted);
+    line-height: 1.5;
 }
 
-.state::before {
-    content: "";
-    width: .55rem;
-    height: .55rem;
-    border-radius: 50%;
-    background: var(--sav-color-text-muted);
+.adm-warn {
+    margin-top: .4rem;
+    color: var(--sav-color-danger, #c22c40);
 }
 
-.state.up::before {
-    background: var(--ok);
-}
-
-.state.degraded::before {
-    background: var(--mid);
-}
-
-.state.down::before {
-    background: var(--bad);
-}
-
-.card .stats {
-    display: grid;
-    grid-template-columns: repeat(5, 1fr);
-    gap: .4rem;
-    margin-top: 1rem;
-    padding: .7rem 0;
-    border-block: 1px dashed var(--sav-color-border);
-}
-
-.card .stats b {
-    font-size: 1.2rem;
-}
-
-.card .stats span {
-    font-size: .7rem;
-    line-height: 1.2;
-}
-
-.warn {
-    margin: 1rem 0 0;
-    color: var(--bad);
-    font-size: .9rem;
-}
-
-.chips {
-    display: flex;
-    flex-wrap: wrap;
-    gap: .35rem;
-    margin: 0;
-    padding: 0;
-    list-style: none;
-}
-
-.chip {
+.adm-page {
+    position: relative;
+    z-index: 1;
     display: inline-flex;
-    gap: .35rem;
-    align-items: baseline;
-    padding: .25rem .55rem;
-    border-radius: 2rem;
-    background: color-mix(in oklab, var(--accent, #8a2762) 12%, var(--sav-color-surface));
-    font-size: .82rem;
-    max-width: 100%;
-}
-
-.chip span {
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-}
-
-.chip em {
-    font-style: normal;
-    font-size: .72rem;
-    font-weight: 700;
-    opacity: .75;
-}
-
-.chip.missing {
-    background: none;
-    border: 1px dashed var(--sav-color-border);
+    align-items: center;
+    min-height: 2.75rem;
+    font-size: .88rem;
     color: var(--sav-color-text-muted);
 }
 
-.links {
-    display: flex;
-    flex-wrap: wrap;
-    gap: .3rem .9rem;
-    margin: 0;
-    padding: 0;
-    list-style: none;
-    font-size: .9rem;
-}
-
-.links a {
-    font-weight: 600;
-    text-decoration-color: color-mix(in oklab, var(--accent) 55%, transparent);
-    text-underline-offset: 3px;
-}
-
-.card .more {
-    margin: auto 0 0;
-    padding-top: 1rem;
-    font-size: .82rem;
-    color: var(--sav-color-text-muted);
+.adm-grid .pj-foot .go {
+    position: relative;
+    z-index: 1;
 }
 
 /* people */
-.search {
+.adm-search {
     display: flex;
     align-items: flex-end;
-    gap: .7rem;
-    margin-bottom: 1.2rem;
+    gap: .75rem;
+    max-width: 40rem;
 }
 
-.search sav-input {
-    flex: 1;
+.adm-search sav-button {
+    --sav-control-md: 3rem;
 }
 
-.person {
-    margin-bottom: 1rem;
-    padding: 1rem 1.1rem;
-    background: var(--sav-color-surface);
-    border: 1px solid var(--sav-color-border);
-    border-radius: 1rem;
-}
-
-.person h2 {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: baseline;
-    gap: .6rem;
-    margin: 0 0 .6rem;
-    font-size: 1.15rem;
-    word-break: break-all;
-}
-
-.count {
-    font: 600 .78rem Inter, sans-serif;
-    color: var(--sav-color-text-muted);
-}
-
-.accs {
-    margin: 0;
-    padding: 0;
-    list-style: none;
-}
-
-.acc {
-    --sav-color-primary: var(--accent);
-    display: flex;
-    align-items: center;
-    gap: .8rem;
-    padding: .7rem 0;
-    border-top: 1px solid var(--sav-color-border);
-}
-
-.acc img {
-    border-radius: .5rem;
-    flex: none;
-}
-
-.acc.off img {
-    filter: grayscale(1);
-    opacity: .6;
-}
-
-.acc-main {
+.adm-search sav-input {
     flex: 1;
     min-width: 0;
 }
 
-.acc-main p {
-    margin: 0;
+.adm-results {
+    display: grid;
+    gap: 1.25rem;
 }
 
-.acc-main p + p {
-    margin-top: .15rem;
+.adm-results .count {
+    margin: 1.4rem 0 0;
 }
 
-.acc em {
-    margin-left: .45rem;
-    font-style: normal;
-    font-size: .72rem;
-    font-weight: 700;
-    padding: .1rem .4rem;
-    border-radius: .3rem;
-    background: var(--sav-color-surface-2);
+.adm-person {
+    display: block;
+    --sav-card-padding: clamp(1rem, 3vw, 1.5rem);
 }
 
-.acc em.off {
-    color: var(--bad);
-}
-
-.acc em.warn {
-    color: var(--mid);
-}
-
-.acc-act {
+.adm-person h2 {
     display: flex;
     flex-wrap: wrap;
-    align-items: center;
-    justify-content: flex-end;
-    gap: .4rem;
-}
-
-/* log */
-.log {
-    margin: 0;
-    padding: 0;
-    list-style: none;
-    background: var(--sav-color-surface);
-    border: 1px solid var(--sav-color-border);
-    border-radius: 1rem;
-}
-
-.log li {
-    display: grid;
-    grid-template-columns: 8.5rem 1.5rem 1fr;
-    gap: .8rem;
-    align-items: start;
-    padding: .7rem 1rem;
-}
-
-.log li + li {
-    border-top: 1px solid var(--sav-color-border);
-}
-
-.log time {
-    font-size: .82rem;
-    color: var(--sav-color-text-muted);
-    padding-top: .15rem;
-}
-
-.log img {
-    border-radius: .35rem;
-}
-
-.log p {
-    margin: 0;
-    line-height: 1.45;
+    align-items: baseline;
+    gap: .25rem .8rem;
+    font-size: 1.2rem;
     overflow-wrap: anywhere;
 }
 
-.log small {
+.adm-many {
+    font: 500 .85rem/1.2 var(--sav-font);
+    color: var(--sav-color-text-muted);
+}
+
+.adm-accs {
+    display: grid;
+    margin-top: .6rem;
+}
+
+.adm-acc {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    gap: .9rem 1.1rem;
+    align-items: center;
+    padding: 1rem 0;
+}
+
+.adm-acc + .adm-acc {
+    border-top: 1px dashed var(--sav-color-border);
+}
+
+.adm-acc .picon {
+    width: 2.6rem;
+    height: 2.6rem;
+}
+
+.adm-acc.off .picon {
+    filter: grayscale(1);
+    opacity: .6;
+}
+
+.adm-acc-name {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: .3rem .55rem;
+}
+
+.adm-acc-name sav-badge {
+    font-size: 1.05rem;
+}
+
+.adm-acc-facts {
+    margin-top: .25rem;
+    font-size: .85rem;
+    color: var(--sav-color-text-muted);
+}
+
+.adm-acc-act {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: flex-end;
+    align-items: center;
+    gap: .5rem;
+}
+
+.adm-out {
+    display: inline-flex;
+    align-items: center;
+    min-height: 2.75rem;
+    padding: 0 .25rem;
+    font-size: .88rem;
+}
+
+/* log */
+.adm-log {
+    display: grid;
+    max-width: 56rem;
+}
+
+.adm-log li {
+    display: grid;
+    grid-template-columns: 6.5rem auto minmax(0, 1fr);
+    gap: .9rem;
+    align-items: start;
+    padding: .9rem 0;
+}
+
+.adm-log li + li {
+    border-top: 1px dashed var(--sav-color-border);
+}
+
+.adm-log time {
+    padding-top: .2rem;
+    font-size: .85rem;
+    color: var(--sav-color-text-muted);
+    font-variant-numeric: tabular-nums;
+}
+
+.adm-log img, .adm-mark .mark {
     display: block;
+    width: 1.75rem;
+    height: 1.75rem;
+}
+
+.adm-log p {
+    line-height: 1.5;
+    overflow-wrap: anywhere;
+}
+
+.adm-log sav-badge {
+    margin-left: .5rem;
+    font-size: 1rem;
+}
+
+.adm-log small {
+    display: block;
+    margin-top: .15rem;
+    font-size: .8rem;
     color: var(--sav-color-text-muted);
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
 }
 
-.log .via {
-    margin-left: .4rem;
-    font-size: .72rem;
-    font-style: normal;
-    font-weight: 700;
-    color: var(--sav-color-text-muted);
+.adm-log code {
+    padding: .05rem .35rem;
+    background: var(--sav-color-surface-2);
+    font-size: .88em;
 }
 
-.mark-sm {
-    text-align: center;
-}
-
-/* ---------------------------------------------------------------- phones */
-
-@media (max-width: 760px) {
-    .top {
-        flex-wrap: wrap;
-        gap: .6rem;
-    }
-
-    .tabs {
-        order: 3;
-        width: 100%;
-        margin: 0;
-        overflow-x: auto;
-        scrollbar-width: none;
-    }
-
-    .totals {
-        grid-template-columns: 1fr 1fr;
-        gap: .6rem;
-    }
-
+@media (max-width: 56rem) {
     .who #who-email {
         display: none;
     }
+}
 
-    .card .stats {
-        grid-template-columns: repeat(3, 1fr);
+@media (max-width: 40rem) {
+    /* the tabs on a row of their own, under the name and the tools */
+    .page-admin .top-in {
+        flex-wrap: wrap;
+        gap: 0 .25rem;
+        padding-bottom: .15rem;
     }
 
-    .acc {
+    .page-admin .tools {
+        margin-left: auto;
+    }
+
+    .page-admin .nav {
+        order: 3;
+        width: 100%;
+        margin: 0 0 .2rem -.6rem;
+        gap: 0;
+    }
+
+    .page-admin .nav a:first-child {
+        display: inline-flex;
+    }
+
+    .page-admin .nav a {
+        padding: 0 .6rem;
+    }
+
+    .out {
+        padding: 0 .6rem;
+    }
+
+    /* a project keeps its band on top: there is more to read than in the list of the portal */
+    .adm-grid .pj-in {
+        display: flex;
+    }
+
+    .adm-grid .pj-top {
+        flex-direction: row;
+        align-items: flex-start;
+        justify-content: space-between;
+        min-height: 5.4rem;
+        padding: .9rem 1rem .9rem 1.2rem;
+    }
+
+    .adm-grid .pj-icon {
+        width: 3.5rem;
+        height: 3.5rem;
+        margin-top: .2rem;
+    }
+
+    .adm-grid .pj-top .adm-state {
+        gap: .5em;
+        padding: .3rem .6rem;
+        font-size: .78rem;
+    }
+
+    .adm-grid .pj-body {
+        padding: 1rem 1.2rem .2rem;
+    }
+
+    .adm-grid .pj-foot {
+        padding: .6rem 1rem .75rem 1.2rem;
+    }
+
+    .adm-stats {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: .9rem;
+    }
+
+    .adm-statuslink {
+        text-align: left;
+    }
+
+    .adm-acc {
+        grid-template-columns: auto minmax(0, 1fr);
+    }
+
+    .adm-acc-act {
+        grid-column: 1 / -1;
+        justify-content: flex-start;
+    }
+
+    .adm-log li {
+        grid-template-columns: auto minmax(0, 1fr);
+    }
+
+    .adm-log time {
+        grid-column: 1 / -1;
+        padding: 0;
+    }
+
+    .adm-search {
         flex-wrap: wrap;
     }
 
-    .acc-act {
-        width: 100%;
-        justify-content: flex-start;
-        padding-left: 2.8rem;
-    }
-
-    .log li {
-        grid-template-columns: 1.5rem 1fr;
-    }
-
-    .log time {
-        grid-column: 1 / -1;
-    }
-
-    .search {
-        flex-direction: column;
-        align-items: stretch;
+    .adm-search sav-button {
+        flex: 1 1 100%;
     }
 }

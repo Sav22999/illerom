@@ -7,6 +7,7 @@
 declare(strict_types=1);
 
 require_once __DIR__ . '/i18n.php';
+require_once __DIR__ . '/admin-log.php';
 
 const APP_NAME = 'Giftwise';
 const AUTH_COOKIE = 'giftwise_auth';
@@ -323,6 +324,7 @@ function require_user(bool $unverifiedOk = false, int $minRole = ROLE_USER): arr
     if (!$unverifiedOk && !empty($u['must_change_password'])) fail('Before continuing you must choose a new password.', 403, 'must_change_password');
     $u['role'] = (int)($u['role'] ?? ROLE_USER);
     if ($u['role'] < $minRole) fail('You don\'t have permission for this action.', 403, 'forbidden');
+    admin_log_actor((int)$u['id']); // the log of the administrators, when this is an admin.* route
     return $u;
 }
 

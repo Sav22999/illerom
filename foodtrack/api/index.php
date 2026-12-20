@@ -534,6 +534,7 @@ identity_setup([
 ]);
 identity_route($route);
 
+admin_log_watch($route); // what the administrators change goes in their log (lib/admin-log.php)
 switch ($route) {
 
     // ---------- Authentication ----------

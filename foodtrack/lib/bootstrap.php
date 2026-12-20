@@ -7,6 +7,7 @@
 declare(strict_types=1);
 
 require_once __DIR__ . '/i18n.php';
+require_once __DIR__ . '/admin-log.php';
 
 const ROLE_USER = 1;   // normal user: uses the app
 const ROLE_EDITOR = 5;   // content moderator: admin portal limited to recipes and catalog products (no delete)
@@ -366,6 +367,7 @@ function require_user(int $minRole = ROLE_USER, bool $allowPasswordChange = fals
     if (!$unverifiedOk && must_verify($u)) fail('Confirm your email first.', 403, 'email_unverified');
     if ($u['role'] < $minRole) fail('You don\'t have permission for this action.', 403, 'forbidden');
     if (!$allowPasswordChange && !empty($u['must_change_password'])) fail('Before continuing you must choose a new password.', 403, 'must_change_password');
+    admin_log_actor((int)$u['id']); // the log of the administrators, when this is an admin.* route
     return $u;
 }
 

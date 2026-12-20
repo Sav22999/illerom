@@ -8,6 +8,8 @@
  *   POST code     {email}          sends a code to an administrator (the answer is the same for any address)
  *   POST verify   {code}           signs in
  *   POST signout
+ *   GET  sav.start                 goes to SavAccount (only when admin/credentials.php has its service)
+ *   GET  sav.callback              where SavAccount comes back: signs in an administrator, then back to the page (?sav=…)
  *   GET  overview                  every project: accounts, new and active in 7 days, disabled, unconfirmed, its admins
  *   GET  people   ?q=              accounts of every project whose email, name or username contains q
  *   POST account  {project, id, action: disable|enable|signout}   in its own database; also in its log when it has one
@@ -80,7 +82,9 @@ function projects(array $registry): array
     $out = [];
     foreach ($registry as $slug => $p) {
         $c = project_db_settings($slug, $p['prefix']);
+        project_db_problem('');
         $out[$slug] = $p + ['prefix_real' => $c['prefix'] ?? $p['prefix'], 'emails' => $c['admins'] ?? [], 'pdo' => $c ? project_pdo($slug, $p['prefix']) : null, 'configured' => (bool)$c];
+        $out[$slug]['problem'] = $out[$slug]['pdo'] ? '' : project_db_problem();
         $out[$slug]['prefix'] = $out[$slug]['prefix_real'];
     }
     return $out;
@@ -130,7 +134,30 @@ if (!in_array($method, ['GET', 'POST'], true)) fail('method', 405);
 
 switch ($r) {
     case 'me':
-        out(['ok' => true, 'ready' => admin_ready(), 'email' => admin_current()]);
+        out(['ok' => true, 'ready' => admin_ready(), 'email' => admin_current(), 'savaccount' => sav_enabled()]);
+
+    case 'sav.start':
+        if (!sav_enabled()) fail('not_ready', 503);
+        if (admin_attempts('sav:' . client_ip(), 15) >= 20) fail('too_many', 429);
+        admin_attempts('sav:' . client_ip(), 15, true);
+        header('Cache-Control: no-store');
+        header('Location: ' . sav_start($lang), true, 302);
+        exit;
+
+    case 'sav.callback':
+        [$email, $result, $lang] = sav_enabled() ? sav_finish() : [null, 'failed', $lang];
+        if ($email) {
+            admin_sign_in($email);
+            own_log($email, '', 0, '', 'signin.sav');
+        }
+        // back to the page with a link of this site: after a trip to another one the browser would not send the session
+        // (SameSite=Strict) on a redirect, but it does on a page of the site that moves on by itself
+        $to = '/admin/?sav=' . $result . '&lang=' . $lang;
+        header('Content-Type: text/html; charset=utf-8');
+        header('Referrer-Policy: no-referrer');
+        header("Content-Security-Policy: default-src 'none'; frame-ancestors 'none'");
+        echo '<!doctype html><meta charset="utf-8"><meta http-equiv="refresh" content="0;url=' . htmlspecialchars($to, ENT_QUOTES) . '"><title>Illerom</title><a href="' . htmlspecialchars($to, ENT_QUOTES) . '">Illerom · admin</a>';
+        exit;
 
     case 'code':
         if ($method !== 'POST') fail('method', 405);
@@ -190,13 +217,15 @@ switch ($r) {
     case 'overview':
         need_admin();
         $week = gmdate('Y-m-d H:i:s', time() - 7 * 86400);
+        $words = (require ROOT . '/data/strings.php')[$lang];
         $list = [];
         foreach (projects($registry) as $slug => $p) {
             $info = $catalogue[$slug] ?? [];
             $row = ['slug' => $slug, 'name' => $info['name'] ?? $slug, 'accent' => $info['accent'] ?? '#8a2762', 'cat' => $info['cat'] ?? '',
-                'level' => $info['level'] ?? 0, 'url' => $info['url'] ?? "/$slug/", 'panel' => $p['panel'],
+                'kind' => $words['cat_one'][$info['cat'] ?? ''] ?? '', 'level' => $info['level'] ?? 0, 'levelName' => $words['levels'][$info['level'] ?? 0] ?? '',
+                'open' => ($info['cat'] ?? '') === 'games' ? $words['play'] : $words['open'], 'url' => $info['url'] ?? "/$slug/", 'panel' => $p['panel'],
                 'sections' => array_map(fn($x) => ['href' => $p['panel'] . $x[0], 'label' => $x[$lang === 'it' ? 1 : 2]], $p['sections']),
-                'db' => $p['pdo'] ? 'up' : ($p['configured'] ? 'down' : 'missing'), 'stats' => null, 'admins' => []];
+                'db' => $p['pdo'] ? 'up' : ($p['configured'] ? 'down' : 'missing'), 'problem' => $p['problem'], 'stats' => null, 'admins' => []];
             if ($pdo = $p['pdo']) {
                 try {
                     $u = tb($p, 'users');
@@ -228,6 +257,7 @@ switch ($r) {
                 } catch (Throwable $e) {
                     error_log("[admin] overview $slug: " . $e->getMessage());
                     $row['db'] = 'error';
+                    $row['problem'] = $e instanceof PDOException ? (string)($e->errorInfo[0] ?? $e->getCode()) : get_class($e);
                 }
             }
             $list[] = $row;

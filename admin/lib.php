@@ -141,12 +141,21 @@ function project_db_settings(string $slug, string $defaultPrefix): ?array
     $admin_emails = $master_emails = [];
     require $file;
     if (!$localhost_db || !$username_db || !$database_name) return null;
-    $prefix = is_string($table_prefix) && preg_match('/^[A-Za-z0-9_]{0,20}$/', $table_prefix) ? $table_prefix : $defaultPrefix;
+    // an empty prefix means the default one of the project, as GameKit and the apps read it
+    $prefix = is_string($table_prefix) && preg_match('/^[A-Za-z0-9_]{1,20}$/', $table_prefix) ? $table_prefix : $defaultPrefix;
     $host = (string)$localhost_db;
     $port = 3306;
     if (preg_match('/^(.+):(\d+)$/', $host, $m)) [$host, $port] = [$m[1], (int)$m[2]];
     return ['host' => $host, 'port' => $port, 'name' => (string)$database_name, 'user' => (string)$username_db, 'pass' => (string)$password_db,
         'prefix' => $prefix, 'admins' => array_values(array_filter(array_map(fn($e) => mb_strtolower(trim((string)$e)), array_merge((array)$admin_emails, (array)$master_emails))))];
+}
+
+/** Why the last connection failed: the code of the driver (2002, 1045…), never its message. */
+function project_db_problem(?string $set = null): string
+{
+    static $last = '';
+    if ($set !== null) $last = $set;
+    return $last;
 }
 
 /** A connection to the database of a project (kept for the request), or null when it is not configured or down. */
@@ -166,6 +175,88 @@ function project_pdo(string $slug, string $defaultPrefix): ?PDO
         return $memo[$slug] = $pdo;
     } catch (Throwable $e) {
         error_log("[admin] database: " . get_class($e) . ' ' . $e->getMessage());
+        project_db_problem(($e instanceof PDOException ? (string)($e->errorInfo[1] ?? $e->getCode()) : get_class($e)) ?: 'error');
         return $memo[$slug] = null;
     }
+}
+
+// ---------------------------------------------------------------- SavAccount (OpenID Connect, code flow with PKCE)
+
+/**
+ * Signing in with SavAccount, as the projects do (identity/identity.php), with a confidential service of its own on
+ * savaccount.eu ('savaccount_client_id', 'savaccount_client_secret' in admin/credentials.php; empty = no button). The
+ * flow is kept in a signed cookie for 10 minutes, SameSite=Lax because SavAccount comes back from another site. Who may
+ * enter is decided as for the codes: an address in 'admins', confirmed by SavAccount.
+ */
+function sav_issuer(): string
+{
+    return rtrim(getenv('SAVACCOUNT_ISSUER') ?: 'https://www.savaccount.eu', '/');
+}
+
+function sav_enabled(): bool
+{
+    $c = admin_config();
+    return admin_ready() && (string)($c['savaccount_client_id'] ?? '') !== '' && (string)($c['savaccount_client_secret'] ?? '') !== '' && function_exists('curl_init');
+}
+
+function sav_redirect_uri(): string
+{
+    return 'https://' . preg_replace('/[^a-z0-9.:-]/i', '', (string)($_SERVER['HTTP_HOST'] ?? 'www.illerom.eu')) . '/admin/api.php?r=sav.callback';
+}
+
+/** The address of SavAccount to go to; the flow waits in the cookie. */
+function sav_start(string $lang): string
+{
+    $state = b64u(random_bytes(32));
+    $nonce = b64u(random_bytes(24));
+    $verifier = b64u(random_bytes(48));
+    $exp = time() + 600;
+    setcookie(ADMIN_COOKIE . '_sav', admin_sign(['k' => 'sav', 's' => hash('sha256', $state), 'n' => $nonce, 'v' => $verifier, 'l' => $lang, 'exp' => $exp]),
+        ['expires' => $exp, 'path' => '/admin/', 'secure' => admin_is_https(), 'httponly' => true, 'samesite' => 'Lax']);
+    return sav_issuer() . '/authorize?' . http_build_query([
+            'response_type' => 'code', 'client_id' => admin_config()['savaccount_client_id'], 'redirect_uri' => sav_redirect_uri(), 'scope' => 'openid profile email',
+            'state' => $state, 'nonce' => $nonce, 'code_challenge' => b64u(hash('sha256', $verifier, true)), 'code_challenge_method' => 'S256', 'ui_locales' => $lang,
+        ], '', '&', PHP_QUERY_RFC3986);
+}
+
+/** Who came back from SavAccount: [confirmed address|null, in|denied|cancelled|expired|failed, language of the page]. */
+function sav_finish(): array
+{
+    $flow = admin_unsign((string)($_COOKIE[ADMIN_COOKIE . '_sav'] ?? ''));
+    $l = in_array($flow['l'] ?? '', ['it', 'en'], true) ? $flow['l'] : admin_lang();
+    setcookie(ADMIN_COOKIE . '_sav', '', ['expires' => time() - 3600, 'path' => '/admin/', 'secure' => admin_is_https(), 'httponly' => true, 'samesite' => 'Lax']);
+    $state = $_GET['state'] ?? '';
+    if (!$flow || ($flow['k'] ?? '') !== 'sav' || !is_string($state) || !hash_equals((string)$flow['s'], hash('sha256', $state))) return [null, 'expired', $l];
+    if (isset($_GET['error'])) return [null, $_GET['error'] === 'access_denied' ? 'cancelled' : 'failed', $l];
+    if (isset($_GET['iss']) && $_GET['iss'] !== sav_issuer()) return [null, 'failed', $l];
+    $code = $_GET['code'] ?? '';
+    if (!is_string($code) || $code === '' || strlen($code) > 500) return [null, 'failed', $l];
+    $id = (string)admin_config()['savaccount_client_id'];
+    $ch = curl_init(sav_issuer() . '/oauth/token');
+    curl_setopt_array($ch, [
+        CURLOPT_POST => true, CURLOPT_RETURNTRANSFER => true, CURLOPT_CONNECTTIMEOUT => 8, CURLOPT_TIMEOUT => 20, CURLOPT_FOLLOWLOCATION => false,
+        CURLOPT_HTTPHEADER => ['Accept: application/json', 'Content-Type: application/x-www-form-urlencoded'],
+        CURLOPT_POSTFIELDS => http_build_query(['grant_type' => 'authorization_code', 'code' => $code, 'redirect_uri' => sav_redirect_uri(), 'code_verifier' => $flow['v'],
+            'client_id' => $id, 'client_secret' => (string)admin_config()['savaccount_client_secret']], '', '&', PHP_QUERY_RFC3986),
+    ]);
+    $raw = (string)curl_exec($ch);
+    $http = (int)curl_getinfo($ch, CURLINFO_RESPONSE_CODE);
+    $d = json_decode($raw, true);
+    if ($http !== 200 || !is_array($d) || !is_string($d['id_token'] ?? null)) {
+        error_log('[admin] SavAccount: token endpoint answered ' . $http . ' ' . (is_array($d) ? (string)($d['error'] ?? '') : curl_error($ch)));
+        return [null, 'failed', $l];
+    }
+    // the token comes straight from SavAccount over TLS, so its claims are enough (OpenID Connect Core 3.1.3.7)
+    $parts = explode('.', $d['id_token']);
+    $c = count($parts) === 3 ? json_decode(unb64u($parts[1]), true) : null;
+    $aud = is_array($c) ? ($c['aud'] ?? null) : null;
+    $ok = is_array($c) && ($c['iss'] ?? '') === sav_issuer() && ($aud === $id || $aud === [$id]) && (int)($c['exp'] ?? 0) > time() - 60
+        && is_string($c['nonce'] ?? null) && hash_equals((string)$flow['n'], $c['nonce'])
+        && ($c['email_verified'] ?? false) === true && filter_var($c['email'] ?? '', FILTER_VALIDATE_EMAIL);
+    if (!$ok) {
+        error_log('[admin] SavAccount: the ID token is not valid');
+        return [null, 'failed', $l];
+    }
+    $email = mb_strtolower((string)$c['email']);
+    return in_array($email, admin_config()['admins'], true) ? [$email, 'in', $l] : [null, 'denied', $l];
 }

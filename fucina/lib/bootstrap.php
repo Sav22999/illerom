@@ -7,6 +7,7 @@
 declare(strict_types=1);
 
 require_once __DIR__ . '/i18n.php';
+require_once __DIR__ . '/admin-log.php';
 require_once __DIR__ . '/push.php';
 
 const APP_NAME = 'Fucina';
@@ -331,6 +332,7 @@ function require_user(bool $unverifiedOk = false): array
     if (!$u) fail('Session expired: sign in again.', 401, 'unauthenticated');
     if ($u['status'] !== 'active') fail('Your account has been disabled.', 403, 'disabled');
     if (!$unverifiedOk && must_verify($u)) fail('Confirm your email first.', 403, 'email_unverified');
+    admin_log_actor((int)$u['id']); // the log of the administrators, when this is an admin.* route
     return $u;
 }
 

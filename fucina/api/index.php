@@ -200,6 +200,7 @@ identity_setup([
 ]);
 identity_route($r);
 
+admin_log_watch($r); // what the administrators change goes in their log (lib/admin-log.php)
 switch ($r) {
 
     // ======================================================== authentication

@@ -33,7 +33,7 @@ return $games + [
             ['#/questions', 'Domande', 'Questions'], ['#/games', 'Partite', 'Games'], ['#/reports', 'Segnalazioni', 'Reports'], ['#/avatars', 'Avatar', 'Avatars']],
     ],
     'foodtrack' => [
-        'prefix' => 'ft_', 'user' => 'name', 'admin' => ['role', 9], 'roles' => [5 => ['Editor', 'Editor'], 9 => ['Admin', 'Admin'], 10 => ['Master', 'Master']], 'log' => [],
+        'prefix' => 'ft_', 'user' => 'name', 'admin' => ['role', 9], 'roles' => [5 => ['Editor', 'Editor'], 9 => ['Admin', 'Admin'], 10 => ['Master', 'Master']], 'log' => ['admin_log'],
         'panel' => '/foodtrack/admin.html', 'sections' => [['#/overview', 'Panoramica', 'Overview'], ['#/users', 'Utenti', 'Users'],
             ['#/households', 'Case', 'Households'], ['#/catalog', 'Catalogo', 'Catalogue'], ['#/recipes', 'Ricette', 'Recipes']],
     ],
@@ -43,12 +43,12 @@ return $games + [
             ['#/catalog', 'Catalogo', 'Catalogue'], ['#/log', 'Registro', 'Log']],
     ],
     'fucina' => [
-        'prefix' => 'fc_', 'user' => 'username', 'admin' => ['role', 5], 'roles' => [5 => ['Admin', 'Admin'], 10 => ['Master', 'Master']], 'log' => [],
+        'prefix' => 'fc_', 'user' => 'username', 'admin' => ['role', 5], 'roles' => [5 => ['Admin', 'Admin'], 10 => ['Master', 'Master']], 'log' => ['admin_log'],
         'panel' => '/fucina/admin.html', 'sections' => [['#/overview', 'Panoramica', 'Overview'], ['#/users', 'Utenti', 'Users'],
             ['#/courses', 'Corsi', 'Courses'], ['#/games', 'Giochi', 'Games'], ['#/avatars', 'Avatar', 'Avatars'], ['#/certificates', 'Certificati', 'Certificates']],
     ],
     'giftwise' => [
-        'prefix' => 'gw_', 'user' => 'username', 'admin' => ['role', 9], 'roles' => [9 => ['Admin', 'Admin'], 10 => ['Master', 'Master']], 'log' => [],
+        'prefix' => 'gw_', 'user' => 'username', 'admin' => ['role', 9], 'roles' => [9 => ['Admin', 'Admin'], 10 => ['Master', 'Master']], 'log' => ['admin_log'],
         'panel' => '/giftwise/admin.html', 'sections' => [['#/overview', 'Panoramica', 'Overview'], ['#/users', 'Utenti', 'Users']],
     ],
     'mycurriculum' => [
@@ -61,7 +61,7 @@ return $games + [
             ['#/staff/awards', 'Premi', 'Awards'], ['#/staff/certificates', 'Certificati', 'Certificates'], ['#/staff/audit', 'Registro', 'Audit']],
     ],
     'shhanta' => [
-        'prefix' => 'shh_', 'user' => 'name', 'admin' => ['role', 10], 'roles' => [10 => ['Master', 'Master']], 'log' => [],
+        'prefix' => 'shh_', 'user' => 'name', 'admin' => ['role', 10], 'roles' => [10 => ['Master', 'Master']], 'log' => ['admin_log'],
         'panel' => '/shhanta/', 'sections' => [['#/admin', 'Panoramica', 'Overview'], ['#/admin/users', 'Utenti', 'Users'], ['#/admin/groups', 'Gruppi', 'Groups']],
     ],
 ];
