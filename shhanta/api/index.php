@@ -313,6 +313,11 @@ switch ($r) {
         atomic(fn() => draw_group(own_group((int)(body()['id'] ?? 0), $u)));
         send_json(['ok' => true]);
 
+    case 'group.remind': // only who created the group, after the draw: its email again, to one participant
+        $u = writer();
+        atomic(fn() => remind_member(own_group((int)(body()['id'] ?? 0), $u, false), $u, (int)(body()['user'] ?? 0)));
+        send_json(['ok' => true]);
+
     case 'group.undraw': // only who created the group
         $u = writer();
         atomic(fn() => undraw_group(own_group((int)(body()['id'] ?? 0), $u, false)));

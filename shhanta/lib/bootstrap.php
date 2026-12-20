@@ -30,6 +30,7 @@ const MIN_MEMBERS = 3;        // with two people there is no secret
 const MAX_MEMBERS = 100;
 const MAX_GROUPS = 30;        // groups created by one account
 const MAX_BUDGET = 10000;     // euros
+const REMIND_MINUTES = 10;    // between two resends of the email of the draw to the same person
 
 // ---------- Configuration ----------
 

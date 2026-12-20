@@ -128,6 +128,12 @@ function groupPage(root, g, view) {
   const undraw = () => dialog({ title: t('undraw_q'), width: '28rem', body: h('p', t('undraw_text')),
     actions: [{ label: t('keep_draw') }, { label: t('undraw'), danger: true, run: async () => { await act('group.undraw'); toast(t('undrawn')); route(); } }] });
   const kick = (p) => ask(t('remove_q', { name: p.name }), t('remove_text'), t('remove'), async () => { await act('group.kick', { user: p.id }); route(); }, { danger: true });
+  const resend = (p) => ask(t('resend_q', { name: p.name }), t('resend_text', { name: p.name }), t('resend'), async () => { await act('group.remind', { user: p.id }); toast(t('resent', { name: p.name })); });
+  const tool = (p) => {
+    if (p.id === S.user.id || !g.isOwner) return null;
+    if (open) return h('sav-button', { appearance: 'ghost', size: 'sm', square: true, icon: 'x', label: `${t('remove')} ${p.name}`, title: t('remove'), onclick: () => kick(p) });
+    return h('sav-button', { appearance: 'ghost', size: 'sm', square: true, icon: 'mail', label: t('resend_to', { name: p.name }), title: t('resend'), onclick: () => resend(p) });
+  };
 
   put(root,
     h('div.page-head', h('div.row.wrap', title(g.name, 1), state(g)),
@@ -140,9 +146,9 @@ function groupPage(root, g, view) {
         open && g.isOwner ? inviting(g) : null,
         open && g.isOwner ? drawing(g) : null,
         open && !g.isOwner ? h('sav-card', title(t('wait_title'), 2, { subtitle: t('wait_text') })) : null),
-      h('sav-card.people', title(`${t('people')} (${g.count})`),
+      h('sav-card.people', title(`${t('people')} (${g.count})`, 2, !open && g.isOwner && g.people.some((p) => p.id !== S.user.id) ? { subtitle: t('resend_hint') } : {}),
         g.people.length ? h('sav-list', g.people.map((p) => item(p.id === S.user.id ? `${p.name} (${t('you')})` : p.name, { prefix: face(p.name), description: p.owner ? t('organiser') : null,
-          suffix: open && g.isOwner && p.id !== S.user.id ? h('sav-button', { appearance: 'ghost', size: 'sm', square: true, icon: 'x', label: `${t('remove')} ${p.name}`, title: t('remove'), onclick: () => kick(p) }) : null }))) : h('p.muted', t('nobody')),
+          suffix: tool(p) }))) : h('p.muted', t('nobody')),
         open ? h('div.row.wrap.pact', g.isMember ? btn(t('leave'), { size: 'sm', appearance: 'ghost', icon: 'log-out', onclick: () => { leave(); } })
           : btn(t('join_me'), { size: 'sm', icon: 'user-plus', onclick: async () => { await api('group.join', { code: g.code }); route(); } })) : null)));
 }

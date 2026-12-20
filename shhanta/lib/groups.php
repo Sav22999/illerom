@@ -81,10 +81,30 @@ function draw_group(array $g): void
     $st = db()->prepare('UPDATE ' . t('members') . ' SET gives_to = ? WHERE group_id = ? AND user_id = ?');
     foreach ($ids as $i => $uid) $st->execute([$ids[($i + 1) % $n], $g['id'], $uid]);
     q('UPDATE ' . t('groups') . ' SET drawn_at = ? WHERE id = ?', [now_utc(), $g['id']]);
+    foreach ($ids as $uid) send_drawn_mail(user_row($uid), $g);
+}
+
+/** The email of the draw (without the name drawn); $again when the organiser sends it once more. */
+function send_drawn_mail(array $u, array $g, bool $again = false): void
+{
     $extra = ['drawn_body'];
+    if ($again) $extra[] = 'drawn_again';
     if ($g['budget_cents'] !== null) $extra[] = 'budget';
     $extra[] = 'drawn_secret';
-    foreach ($ids as $uid) send_group_mail(user_row($uid), $g, 'drawn', $extra, true);
+    send_group_mail($u, $g, 'drawn', $extra, true);
+}
+
+/** The organiser sends the email of the draw again to one of the participants, who may not have had it. Inside a transaction, with the group locked. */
+function remind_member(array $g, array $u, int $who): void
+{
+    if ($g['drawn_at'] === null) fail('not_drawn', 409);
+    if (!in_array($who, member_ids((int)$g['id']), true)) fail('not_found', 404);
+    $key = $g['id'] . ':' . $who;
+    if (too_many_attempts('remind', 1, REMIND_MINUTES, $key)) fail('remind_wait', 429);
+    if (too_many_attempts('remind_owner', 30, 60, (string)$u['id'])) fail('rate_limited', 429);
+    record_attempt('remind', $key);
+    record_attempt('remind_owner', (string)$u['id']);
+    send_drawn_mail(user_row($who), $g, true);
 }
 
 /** Cancels the draw: every pair is wiped, the group is open again and its people are told. Inside a transaction, with the group locked. */
