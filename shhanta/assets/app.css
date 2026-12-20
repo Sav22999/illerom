@@ -83,14 +83,21 @@ sav-card sav-list-item::part(base) { padding-inline: 0; }
 sav-list-item { overflow-wrap: anywhere; }
 .pact { margin-top: 10px; }
 
-/* the secret: the wrapping of a present, then the name (the picture of a sav-card) */
-.wrapped, .unwrapped { min-height: 230px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; padding: 24px 20px; text-align: center; color: #fff; }
-.wrapped { border: solid var(--gold); border-width: 10px 0; background: repeating-linear-gradient(-45deg, #c4201f 0 22px, #b01a1a 22px 44px); }
+/* the secret: the name (the picture of a sav-card), under the wrapping of a present to scratch off (scratch.js) */
+.unwrapped { min-height: 230px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; padding: 24px 20px; text-align: center; color: #fff; }
 .unwrapped { background: #0c5c3e; animation: open .35s ease-out; }
 .who { font-size: clamp(2rem, 8vw, 3.2rem); font-family: var(--sav-heading-font); line-height: 1.1; letter-spacing: -.01em; color: var(--gold); overflow-wrap: anywhere; max-width: 100%; }
 .secret > sav-button { margin-top: 16px; }
 @keyframes open { from { opacity: 0; transform: scale(.96); } }
 @media (prefers-reduced-motion: reduce) { .unwrapped { animation: none; } }
+.scratch { position: relative; display: grid; user-select: none; -webkit-user-select: none; }
+.scratch.cold > .unwrapped { visibility: hidden; } /* until the parcel is painted over it */
+.scratch > .unwrapped { animation: none; }
+.scratch > canvas { position: absolute; inset: 0; width: 100%; height: 100%; touch-action: none; transition: opacity .45s ease-out, transform .45s ease-out;
+  cursor: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='32' height='32'%3E%3Ccircle cx='16' cy='16' r='13' fill='%23ffd66b' stroke='%23a87a00' stroke-width='2'/%3E%3Ccircle cx='16' cy='16' r='8' fill='none' stroke='%23a87a00' stroke-width='1.5'/%3E%3C/svg%3E") 16 16, pointer; }
+.scratch.rubbing > canvas { cursor: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='32' height='32'%3E%3Cellipse cx='16' cy='16' rx='13' ry='9' fill='%23ffd66b' stroke='%23a87a00' stroke-width='2'/%3E%3C/svg%3E") 16 16, pointer; }
+.scratch.open > canvas { opacity: 0; transform: scale(1.03); pointer-events: none; }
+@media (prefers-reduced-motion: reduce) { .scratch > canvas { transition: none; } }
 
 /* the questions of SavAccount (identity.js): square, like the rest */
 .idl, .idl .idl-b, .idl input { border-radius: 0; }

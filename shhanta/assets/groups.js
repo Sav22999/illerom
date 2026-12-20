@@ -1,6 +1,7 @@
 /** The groups: my groups, one group (invitation, people, draw, the secret name), creating, joining. */
 import { h, put, icon, btn, primary, dialog, ask, empty, toast, go, face, day, money, people, field, title, item, badge } from './ui.js';
 import { t } from './i18n.js';
+import { scratch } from './scratch.js';
 import { S, api, invite, readCode, inviteLink } from './store.js';
 import { route, watch } from './app.js';
 
@@ -165,21 +166,33 @@ function drawing(g) {
     } }))));
 }
 
-/** The name drawn, covered until it is asked for: somebody may be looking at the screen. */
+/** The name drawn, under a parcel to scratch off: somebody may be looking at the screen. */
 function secret(g, view) {
   if (g.givesTo === null) return h('sav-card', title(t('secret_title'), 2, { subtitle: t('secret_none') }));
   const card = h('sav-card.secret');
-  const face_ = (cls, ...kids) => h('div', { slot: 'media', class: cls }, kids);
-  const cover = () => { view.shown = false; put(card, face_('wrapped', h('img', { src: 'icons/favicon.svg', width: 96, height: 96, alt: '' })),
-    title(t('secret_title'), 2, { size: 3, subtitle: t('secret_hint') }), primary(t('secret_show'), { icon: 'gift', block: true, size: 'lg', onclick: () => { reveal(); } })); };
-  function reveal(focus = true) {
-    view.shown = true;
-    const name = face_('unwrapped', h('span', t('give_to')), h('strong.who', g.givesTo), g.budget === null ? null : h('span', `${t('budget')}: ${money(g.budget)}`));
-    name.setAttribute('role', 'status');
-    const hide = btn(t('hide'), { icon: 'eye-off', block: true, size: 'lg', onclick: () => { cover(); } });
-    put(card, name, title(t('secret_title'), 2, { size: 3, subtitle: t('shh') }), hide);
-    if (focus) hide.focus();
+  const name = () => h('div', { class: 'unwrapped', role: 'status' }, h('span', t('give_to')), h('strong.who', g.givesTo), g.budget === null ? null : h('span', `${t('budget')}: ${money(g.budget)}`));
+  const hideBtn = () => btn(t('hide'), { icon: 'eye-off', block: true, size: 'lg', onclick: () => { cover(); } });
+  function cover() {
+    view.shown = false;
+    let byButton = false;
+    const head = title(t('secret_title'), 2, { size: 3, subtitle: t('scratch_hint') });
+    const all = btn(t('reveal_all'), { icon: 'gift', block: true, size: 'lg', onclick: () => { byButton = true; parcel.open(); } });
+    const parcel = scratch(name(), { label: t('scratch_label'), hint: t('scratch_here'), onOpen: () => {
+      view.shown = true;
+      head.setAttribute('subtitle', t('shh'));
+      const hide = hideBtn();
+      all.replaceWith(hide);
+      if (byButton) hide.focus();
+    } });
+    parcel.slot = 'media';
+    put(card, parcel, head, all);
   }
-  if (view.shown) reveal(false); else cover();
+  /** Already scratched, and the page is drawn again (it updates by itself): the name stays in sight. */
+  function reveal() {
+    const n = name();
+    n.slot = 'media';
+    put(card, n, title(t('secret_title'), 2, { size: 3, subtitle: t('shh') }), hideBtn());
+  }
+  if (view.shown) reveal(); else cover();
   return card;
 }

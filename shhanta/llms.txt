@@ -9,6 +9,7 @@ Shhanta is one of the open projects of Illerom (https://www.illerom.eu), by Save
 - An invitation link, with a deadline if you want one
 - Budget per person
 - One single draw: an email tells everyone, without revealing the name
+- The name is under a parcel you scratch off with a finger or the mouse
 - No passwords: a code by email
 
 ## Facts
