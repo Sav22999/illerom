@@ -1,0 +1,19 @@
+# The admin area of Illerom: only index.php (the page) and api.php are for the browser
+Options -Indexes
+DirectoryIndex index.php
+
+<FilesMatch "^(lib\.php|projects\.php|credentials.*\.php|\..*)$">
+  <IfModule mod_authz_core.c>
+    Require all denied
+  </IfModule>
+  <IfModule !mod_authz_core.c>
+    Order allow,deny
+    Deny from all
+  </IfModule>
+</FilesMatch>
+
+<IfModule mod_headers.c>
+  Header set X-Robots-Tag "noindex, nofollow"
+  Header set Cache-Control "no-store"
+  Header set Referrer-Policy "same-origin"
+</IfModule>

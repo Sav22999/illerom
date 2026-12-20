@@ -5,6 +5,8 @@ User-agent: *
 Allow: /
 # the programming interfaces of the apps: nothing to read there
 Disallow: /*/api/
+# the admin area of the site
+Disallow: /admin/
 
 # AI assistants, answer engines and the crawlers that train or ground them: welcome too
 User-agent: GPTBot
@@ -27,6 +29,7 @@ User-agent: CCBot
 User-agent: cohere-ai
 Allow: /
 Disallow: /*/api/
+Disallow: /admin/
 
 Sitemap: https://www.illerom.eu/sitemap.xml
 

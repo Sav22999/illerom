@@ -32,6 +32,7 @@ On the server Apache needs `mod_rewrite` (see `.htaccess`).
 | `assets/projects/`                  | `<slug>.png` (icon) and `<slug>/1.jpg`… (screenshots)                                                                   |
 | `tools/brand.sh`                    | Redraws the icons and the Open Graph banner                                                                             |
 | `include/error.php`, `data/errors.php`, `assets/error.css` | The error pages (400, 403, 404, 500, 503…): `.htaccess` sends every error to `index.php`; inside a project the page has its icon, colour (`accent`) and languages, an API gets JSON, the rest gets the page of the portal |
+| `admin/`                            | **The admin area** of the whole site (`/admin/`): the accounts of every project in one place (numbers, administrators, one search, disable/enable/sign out everywhere, the logs), and shortcuts to the panel of each project for the rest. Who may enter: `admin/credentials.php` (see the sample), with a code by email. `admin/projects.php` says what it knows of each project |
 | `tools/project-files.php`           | Writes `favicon.ico`, `sitemap.xml` and `llms.txt` in the folder of every project, and their `Sitemap:` lines in `robots.txt` |
 | `tools/project-og.sh`               | Draws `<slug>/og-image.png` (the picture of a shared link) for a project that has none of its own                      |
 | `data/typeface.json`, `tools/typeface.py` | Illerom Bars: the letters as bars, and the script that builds `assets/fonts/illerom-bars.ttf` and `.woff`; `/<lang>/typeface/` shows it |
@@ -46,7 +47,8 @@ SavOffice (the folders `sav*`, except `savawards/`, and `savoffice/`, `desktop/`
 
 1. Add its entry in `data/projects.php` (the fields are explained at the top of the file).
 2. Put its icon in `assets/projects/<slug>.png` (192 px) and its screenshots in `assets/projects/<slug>/`.
-3. Run `php tools/project-files.php <slug>` (favicon.ico, sitemap.xml, llms.txt, robots.txt), and `tools/project-og.sh <slug>`
+3. If it has accounts, add it to `admin/projects.php` (its prefix, who is an administrator, its panel).
+4. Run `php tools/project-files.php <slug>` (favicon.ico, sitemap.xml, llms.txt, robots.txt), and `tools/project-og.sh <slug>`
    if it has no picture for shared links. Its errors already get a page of their own, in its `accent` colour.
 
 ## Secrets (git-ignored)
