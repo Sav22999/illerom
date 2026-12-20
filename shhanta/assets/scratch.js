@@ -16,8 +16,12 @@ export function scratch(under, { label, hint, done = 0.45, onOpen } = {}) {
   box.append(under, cv);
 
   let w = 0, ht = 0, dpr = 1, touched = false, opened = false, last = null, pending = false;
+  // The logo has only a viewBox: some browsers (Firefox) would draw it as 300×150 and squash it into the square,
+  // so it is loaded with a size of its own (as a data: URL, the one the CSP allows besides 'self')
   const logo = new Image();
-  logo.src = 'icons/favicon.svg';
+  fetch('icons/favicon.svg').then((r) => r.text()).then((svg) => {
+    logo.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg.replace(/<svg\b(?![^>]*\swidth=)/, '<svg width="256" height="256"'));
+  }).catch(() => {});
 
   function paint() {
     ctx.save();
