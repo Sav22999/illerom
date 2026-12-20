@@ -319,8 +319,20 @@ sav-alert {
     gap: 1.25rem;
 }
 
-.adm-results .count {
-    margin: 1.4rem 0 0;
+.adm-count {
+    margin: 1.1rem 0 1.25rem;
+    min-height: 1.5em;
+}
+
+.adm-results[aria-busy] {
+    opacity: .55;
+    transition: opacity .15s .1s;
+}
+
+.adm-more {
+    display: flex;
+    justify-content: center;
+    padding-top: .5rem;
 }
 
 .adm-person {

@@ -292,44 +292,68 @@
                 usersTab ? h('a.adm-out', {href: usersTab, target: '_blank', rel: 'noopener'}, L('Nel suo pannello ↗', 'In its panel ↗')) : null));
     }
 
+    /** Everybody at once, or who matches what is written, while it is written: a person is an address, with its accounts. */
     async function viewPeople() {
+        const PAGE = 40;
         const out = h('div.adm-results');
+        const count = h('p.count.adm-count', {role: 'status', 'aria-live': 'polite'});
         const q = h('sav-input.find', {label: L('Cerca per email, nome o username', 'Search by email, name or username'), type: 'search', clearable: true, value: lastQuery},
             h('span', {slot: 'prefix'}, svg(ICON_SEARCH)));
-        const go = h('sav-button', {variant: 'primary'}, L('Cerca', 'Search'));
+        let seq = 0, timer = 0;
+        const n = (x, one, many) => `${num(x)} ${x === 1 ? one : many}`;
+
+        function draw(d, people, shown) {
+            const more = h('sav-button', {appearance: 'outline'}, L('Mostra altri', 'Show more'));
+            more.addEventListener('click', () => draw(d, people, shown + PAGE));
+            const t = d.total;
+            count.textContent = !t.accounts ? (lastQuery ? L('Nessun account trovato.', 'No account found.') : L('Ancora nessun account.', 'No accounts yet.'))
+                : (lastQuery ? L('Risultati: ', 'Found ') : '') + L(`${n(t.people, 'persona', 'persone')}, ${n(t.accounts, 'account', 'account')}`, `${n(t.people, 'person', 'people')}, ${n(t.accounts, 'account', 'accounts')}`)
+                + (people.length > shown || d.more ? L(` · ne vedi ${num(Math.min(shown, people.length))}`, ` · ${num(Math.min(shown, people.length))} shown`) : '');
+            out.replaceChildren(
+                d.errors.length ? alertBox(L('Non ho potuto leggere: ', 'Could not read: ') + d.errors.join(', '), 'warning') : '',
+                ...people.slice(0, shown).map(([email, list]) => h('sav-card.adm-person',
+                    h('h2', email, h('span.adm-many', L(n(list.length, 'progetto', 'progetti'), n(list.length, 'project', 'projects')))),
+                    h('ul.adm-accs', list.map(a => accountRow(a, run))))),
+                people.length > shown ? h('p.adm-more', more) : '',
+                people.length <= shown && d.more ? h('p.adm-none', L('Sono i più recenti: scrivi qualcosa per trovare gli altri.', 'These are the most recent: write something to find the others.')) : '');
+        }
+
         async function run() {
+            clearTimeout(timer);
             lastQuery = q.value.trim();
             history.replaceState(null, '', '#people' + (lastQuery ? '/' + encodeURIComponent(lastQuery) : ''));
-            if (lastQuery.length < 2) {
-                out.replaceChildren(h('p.count', L('Scrivi almeno 2 caratteri.', 'Write at least 2 characters.')));
-                return;
-            }
-            out.replaceChildren(spinner());
+            const mine = ++seq;
+            out.setAttribute('aria-busy', 'true');
+            if (!out.childElementCount) out.replaceChildren(spinner());
             try {
                 if (!projects) projects = (await api('overview')).projects;
-                const d = await api('people', null, {q: lastQuery});
+                const d = await api('people', null, lastQuery ? {q: lastQuery} : null);
+                if (mine !== seq) return; // something newer was written meanwhile
                 const byEmail = new Map();
                 for (const a of d.people) {
                     const k = a.email.toLowerCase();
                     byEmail.set(k, [...(byEmail.get(k) || []), a]);
                 }
-                out.replaceChildren(
-                    d.errors.length ? alertBox(L('Non ho potuto cercare in: ', 'Could not search in: ') + d.errors.join(', '), 'warning') : '',
-                    h('p.count', byEmail.size ? L(`${byEmail.size} ${byEmail.size === 1 ? 'persona' : 'persone'}, ${d.people.length} account`, `${byEmail.size} ${byEmail.size === 1 ? 'person' : 'people'}, ${d.people.length} accounts`) : L('Nessun account trovato.', 'No account found.')),
-                    ...[...byEmail].map(([email, list]) => h('sav-card.adm-person',
-                        h('h2', email, h('span.adm-many', L(`${list.length} ${list.length === 1 ? 'progetto' : 'progetti'}`, `${list.length} ${list.length === 1 ? 'project' : 'projects'}`))),
-                        h('ul.adm-accs', list.map(a => accountRow(a, run))))));
+                // the most recent first: last sign-in, or else when the account was made
+                const last = list => list.reduce((m, a) => (a.lastLogin || a.created || '') > m ? (a.lastLogin || a.created || '') : m, '');
+                draw(d, [...byEmail].sort((a, b) => last(b[1]).localeCompare(last(a[1]))), PAGE);
             } catch (e) {
-                if (e.message !== 'signed_out') out.replaceChildren(alertBox(errText(e)));
+                if (mine === seq && e.message !== 'signed_out') out.replaceChildren(alertBox(errText(e)));
             }
+            if (mine === seq) out.removeAttribute('aria-busy');
         }
-        go.addEventListener('click', run);
+
+        q.addEventListener('input', () => {
+            clearTimeout(timer);
+            timer = setTimeout(run, 250);
+        });
         q.addEventListener('keydown', e => e.key === 'Enter' && run());
-        show(head(L('Persone', 'People'), L('Una ricerca negli account di tutti i progetti. Gli amministratori di un progetto si gestiscono dal suo pannello.',
-                'One search in the accounts of every project. The administrators of a project are managed from its own panel.')),
-            body(h('div.adm-search', q, go), out));
-        if (lastQuery) run();
-        setTimeout(() => q.focus(), 50);
+        show(head(L('Persone', 'People'), L('Gli account di tutti i progetti, raccolti per indirizzo email. Gli amministratori di un progetto si gestiscono dal suo pannello.',
+                'The accounts of every project, gathered by email address. The administrators of a project are managed from its own panel.')),
+            body(h('div.adm-search', q), count, out));
+        run();
+        // on a phone the keyboard would hide the list: the field waits to be touched
+        if (matchMedia('(hover: hover)').matches) setTimeout(() => q.focus(), 50);
     }
 
     // ---------------------------------------------------------------- log

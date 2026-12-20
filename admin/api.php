@@ -11,7 +11,7 @@
  *   GET  sav.start                 goes to SavAccount (only when admin/credentials.php has its service)
  *   GET  sav.callback              where SavAccount comes back: signs in an administrator, then back to the page (?sav=…)
  *   GET  overview                  every project: accounts, new and active in 7 days, disabled, unconfirmed, its admins
- *   GET  people   ?q=              accounts of every project whose email, name or username contains q
+ *   GET  people   ?q=&limit=       accounts of every project (whose email, name or username contains q), with the totals
  *   POST account  {project, id, action: disable|enable|signout}   in its own database; also in its log when it has one
  *   GET  log                       what administrators did: here and in the logs of the projects
  */
@@ -266,10 +266,14 @@ switch ($r) {
 
     case 'people':
         need_admin();
-        $q = trim((string)($_GET['q'] ?? ''));
-        if (mb_strlen($q) < 2) out(['ok' => true, 'people' => [], 'errors' => []]);
+        // without q, everybody (the most recent accounts of each project first); with q, who matches. The totals count
+        // every match, also beyond what is sent: people by address, across the projects, and their accounts.
+        $q = mb_substr(trim((string)($_GET['q'] ?? '')), 0, 100);
+        $limit = max(20, min(1000, (int)($_GET['limit'] ?? 200)));
         $like = '%' . str_replace(['\\', '%', '_'], ['\\\\', '\\%', '\\_'], $q) . '%';
-        $rows = $errors = [];
+        $rows = $errors = $emails = [];
+        $accounts = 0;
+        $more = false;
         foreach (projects($registry) as $slug => $p) {
             if (!$p['pdo']) {
                 if ($p['configured']) $errors[] = $slug;
@@ -280,16 +284,24 @@ switch ($r) {
                 $cols = columns($pdo = $p['pdo'], $u);
                 $where = ['email LIKE ?'];
                 foreach (array_unique(['name', $p['user']]) as $c) if (in_array($c, $cols, true)) $where[] = "`$c` LIKE ?";
+                $cond = $q === '' ? '1 = 1' : '(' . implode(' OR ', $where) . ')';
+                $args = $q === '' ? [] : array_fill(0, count($where), $like);
+                $s = $pdo->prepare("SELECT LOWER(email) FROM $u WHERE $cond");
+                $s->execute($args);
+                $all = $s->fetchAll(PDO::FETCH_COLUMN);
+                $accounts += count($all);
+                foreach ($all as $e) $emails[$e] = true;
+                if (count($all) > $limit) $more = true;
                 $seen = columns($pdo, tb($p, 'auth_tokens')) ? ', (SELECT MAX(last_seen_at) FROM ' . tb($p, 'auth_tokens') . " t WHERE t.user_id = $u.id) AS seen" : '';
-                $s = $pdo->prepare("SELECT $u.*$seen FROM $u WHERE " . implode(' OR ', $where) . ' ORDER BY id DESC LIMIT 25');
-                $s->execute(array_fill(0, count($where), $like));
+                $s = $pdo->prepare("SELECT $u.*$seen FROM $u WHERE $cond ORDER BY id DESC LIMIT $limit");
+                $s->execute($args);
                 foreach ($s->fetchAll() as $x) $rows[] = account_row($slug, $p, $x, $lang);
             } catch (Throwable $e) {
                 error_log("[admin] people $slug: " . $e->getMessage());
                 $errors[] = $slug;
             }
         }
-        out(['ok' => true, 'people' => $rows, 'errors' => $errors]);
+        out(['ok' => true, 'people' => $rows, 'total' => ['people' => count($emails), 'accounts' => $accounts], 'more' => $more, 'errors' => $errors]);
 
     case 'account':
         $me = need_admin();
