@@ -113,3 +113,42 @@ main > #faq { padding-bottom: clamp(44px, 7vw, 84px); }
 .log time { margin-left: auto; color: var(--sav-color-text-muted); }
 .log ul { display: grid; gap: 10px; margin: 14px 0 0; padding-left: 1.2em; line-height: 1.5; }
 .log li::marker { color: var(--coral); }
+
+/* ---- the guides: the index beside the text, or before it on a phone */
+.guide { display: grid; gap: 32px 56px; }
+.guide .body { min-width: 0; max-width: 50rem; }
+.guide .body > section { margin-top: 48px; }
+.guide h2 { font-size: 1.7rem; }
+.guide h3 { margin-top: 28px; font-size: 1.15rem; }
+.guide :is(p, ul, ol) { margin: 12px 0 0; line-height: 1.6; }
+.guide .body .sub { margin-top: 14px; }
+.guide :is(ul, ol) { display: grid; gap: 8px; padding-left: 1.3em; }
+.guide li::marker { color: var(--coral); font-weight: 700; }
+.guide code { font-size: .9em; overflow-wrap: anywhere; }
+.guide :is(p, li, td) code { padding: .1em .35em; border-radius: 6px; background: var(--sav-color-surface-2); }
+.guide article { margin-top: 28px; padding-top: 4px; border-top: 1px solid var(--sav-color-border); }
+.guide article h3 { margin-top: 20px; }
+.guide article, .guide section { scroll-margin-top: 84px; }
+.guide sav-code-block, .guide .scroll { display: block; margin-top: 16px; }
+.guide sav-code-block:not(:defined) { overflow-x: auto; }
+.guide .scroll { overflow-x: auto; border: 1px solid var(--sav-color-border); border-radius: 14px; background: var(--sav-color-surface); }
+.guide table { width: 100%; border-collapse: collapse; font-size: .95rem; }
+.guide :is(th, td) { padding: 11px 16px; text-align: left; vertical-align: top; line-height: 1.5; }
+.guide th { font-size: .82rem; color: var(--sav-color-text-muted); }
+.guide td:first-child code { white-space: nowrap; }
+.guide tr + tr td, .guide tbody td { border-top: 1px solid var(--sav-color-border); }
+.call { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 10px; }
+.call b { padding: 2px 9px; border-radius: 8px; font-size: .8rem; letter-spacing: .03em; color: #fff; background: var(--teal); }
+.call b.post { color: #3a2a00; background: var(--yellow); }
+.call span { color: var(--sav-color-text-muted); font-size: .92rem; }
+.toc { display: flex; flex-wrap: wrap; gap: 2px 18px; align-content: start; }
+.toc a { display: inline-flex; align-items: center; min-height: 40px; color: var(--sav-color-text); text-decoration: none; font-weight: 600; font-size: .95rem; }
+.toc a.sub { font-weight: 450; color: var(--sav-color-text-muted); }
+.toc a:hover { text-decoration: underline; text-underline-offset: 4px; }
+@media (max-width: 999.98px) { .toc a.sub { display: none; } }
+@media (min-width: 1000px) {
+  .guide { grid-template-columns: 14rem minmax(0, 1fr); }
+  .toc { position: sticky; top: 88px; max-height: calc(100dvh - 110px); overflow-y: auto; display: grid; gap: 0; }
+  .toc a { min-height: 34px; }
+  .toc a.sub { padding-left: 14px; font-size: .9rem; }
+}

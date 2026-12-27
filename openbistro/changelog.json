@@ -1,5 +1,12 @@
 [
   {
+    "v": "0.5.0", "date": "2026-12-28", "items": [
+      ["An API with keys, to connect a website, a till or other programs: each key does only what the owner of the venue chooses", "Un’API con chiavi, per collegare un sito, una cassa o altri programmi: ogni chiave fa solo quello che sceglie il titolare del locale"],
+      ["Webhooks: OpenBistro tells other programs when an order is sent, a dish is ready, a bill is closed", "Webhook: OpenBistro avvisa gli altri programmi quando una comanda parte, un piatto è pronto, un conto è chiuso"],
+      ["A guide for developers, with every call and examples", "Una guida per sviluppatori, con ogni chiamata e gli esempi (in inglese)"]
+    ]
+  },
+  {
     "v": "0.4.0", "date": "2026-12-28", "items": [
       ["Shared tables, as in a beer garden: every party has its own seats, its own order and its own bill, side by side at the same table", "Tavolate condivise, come nelle birrerie: ogni gruppo ha i suoi posti, la sua comanda e il suo conto, fianco a fianco allo stesso tavolo"],
       ["Move everybody or only some people to another table, with their dishes; join tables and borrow chairs for one evening: when the order is closed, everything is back in its place", "Sposta tutti o solo alcune persone a un altro tavolo, con i loro piatti; unisci tavoli e prendi in prestito sedie per una sera: chiusa la comanda, tutto torna al suo posto"],

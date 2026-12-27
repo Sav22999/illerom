@@ -26,9 +26,15 @@ const API_ERRORS = [
     [429, 'slow_down', 'Too many calls: wait for the seconds in Retry-After. Each key can make 120 calls a minute.'],
 ];
 
+/** What each event means, and the fields of its data. */
 const HOOK_EVENTS = [
-    'order.opened' => 'A table is taken, or a takeaway begins.', 'order.sent' => 'Dishes go to the kitchen or to the bar: with the lines.', 'line.ready' => 'A dish is ready to be served.', 'order.closed' => 'The bill is closed: with the total.',
-    'order.cancelled' => 'An order is cancelled.', 'booking.created' => 'A new booking, from the staff, the public page or the API.', 'booking.changed' => 'A booking changes: details or status.',
+    'order.opened' => ['A table is taken, or a takeaway begins.', ['order', 'number', 'kind', 'table', 'seats', 'people']],
+    'order.sent' => ['Dishes go to the kitchen or to the bar: with the lines.', ['order', 'number', 'table', 'seats', 'lines']],
+    'line.ready' => ['A dish is ready to be served.', ['order', 'number', 'table', 'seats', 'line', 'name', 'qty']],
+    'order.closed' => ['The bill is closed: with the total and the tips.', ['order', 'number', 'table', 'seats', 'people', 'total', 'tips']],
+    'order.cancelled' => ['An order is cancelled.', ['order', 'number', 'table', 'seats']],
+    'booking.created' => ['A new booking, from the staff, the public page or the API.', ['the booking, as in the calls']],
+    'booking.changed' => ['A booking changes: details or status.', ['the booking, as in the calls']],
 ];
 
 function openapi_document(): array

@@ -61,6 +61,14 @@ sav-avatar { --sav-color-neutral: hsl(var(--h, 200) 55% 42%); }
 .sav-theme-dark sav-avatar { --sav-color-neutral: hsl(var(--h, 200) 60% 72%); }
 @media (prefers-color-scheme: dark) { .sav-theme-auto sav-avatar { --sav-color-neutral: hsl(var(--h, 200) 60% 72%); } }
 
+/* several things to tick, one under the other */
+.checks { display: grid; gap: 15px; margin: 0; padding: 0; border: 0; min-width: 0; }
+.checks legend { margin-bottom: 10px; padding: 0; font-weight: 600; font-size: .9rem; }
+/* what something is, line by line */
+.facts { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 8px 16px; margin: 0; }
+.facts dt { color: var(--sav-color-text-muted); }
+.facts dd { margin: 0; overflow-wrap: anywhere; }
+
 /* a dialog without buttons ends with its content */
 sav-dialog.bare::part(body) { padding-bottom: calc(22px + env(safe-area-inset-bottom)); }
 

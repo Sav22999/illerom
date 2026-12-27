@@ -18,8 +18,8 @@ The project is built one phase at a time, each usable by itself:
 | 4     | Screens for kitchen and bar                                                                               | done  |
 | 5     | The bill: cover charge, discounts, taxes, tips, split equally, by person or by dish                       | done  |
 | 5b    | Shared tables, moving people, joining tables, borrowing chairs, finding an order by its dishes            | done  |
-| 6     | API keys (only for the accounts an administrator turns on) and webhooks                                   | next  |
-| 7     | Bookings, and orders from the table                                                                       |       |
+| 6     | API keys (only for the accounts an administrator turns on) and webhooks                                   | done  |
+| 7     | Bookings, and orders from the table                                                                       | next  |
 | 8     | Statistics                                                                                                |       |
 | 9     | Shifts of the staff, by week and by month                                                                 |       |
 
@@ -49,6 +49,7 @@ The project is built one phase at a time, each usable by itself:
 | `app/`, `assets/`         | The app: ES modules without a framework; the texts are in `assets/i18n.js` and `i18n-work.js`   |
 | `api/index.php`           | The API (`?r=<route>`, JSON); `lib/schema.php` creates and updates the tables                  |
 | `lib/rooms.php`, `lib/orders.php`, `lib/seating.php`, `lib/bill.php` | The daily work; amounts are whole numbers, in cents, always worked out by the server |
+| `api/v1/`, `lib/open-api.php`, `developers.php` | The API for other programs, its keys and the webhooks; the guide and `openapi.json` are both made from `lib/open-api-spec.php` |
 | `m/`, `lib/public.php`    | The public menu of each venue, and the sitemap of those that search engines may show           |
 | `privacy.html`, `terms.html` | The Italian text is the legally binding one; the English one is a courtesy copy             |
 | `brand/`, `icons/`        | Logos and icons, drawn by `tools/build-logos.py` and `tools/build-icons.mjs`                    |

@@ -3,6 +3,7 @@ import { h, put, iconBtn, watch, add, btn, primary, ask, dialog, toast, fail, go
 import { t, getLang } from './i18n.js';
 import { S, api, take } from './store.js';
 import { shell, route, sections } from './app.js';
+import * as developers from './developers.js';
 import { DAILY } from './pages.js';
 
 const place = (v) => [kind(v.kind), v.city].filter(Boolean).join(' · ');
@@ -76,14 +77,14 @@ export function create(root) {
 export async function venue(root, id, tab, sub, live) {
   const { venue: v } = await api('venue', null, { id });
   if (!live()) return;
-  const pages = { '': overview, staff, devices, settings, ...DAILY };
+  const pages = { '': overview, staff, devices, settings, api: developers.page, ...DAILY };
   if (!pages[tab] || !sections(v).some(([k]) => k === tab)) throw { code: 'not_found' };
   v.base = '#/v/' + v.id;
   shell(v, tab);
   document.title = `${tab ? t(tab) + ' · ' : ''}${v.name} · OpenBistro`;
   if (v.status === 'suspended') add(root, h('sav-alert', { variant: 'danger', heading: t('suspended') }, t('suspended_text')));
   await pages[tab](root, v, sub, live);
-  if (DAILY[tab] || tab === 'settings') return; // they look after themselves, or somebody is writing in them
+  if (DAILY[tab] || ['settings', 'api'].includes(tab)) return; // they look after themselves, or somebody is writing in them
   let was = JSON.stringify(v);
   watch(root, async () => {
     const { venue: n } = await api('venue', null, { id });

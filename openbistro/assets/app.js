@@ -2,7 +2,7 @@
  * OpenBistro — the app: one page, the routes in the hash.
  *   #/                     my venues (straight to the venue when there is only one)
  *   #/new                  a new venue
- *   #/v/<id>[/tables|kitchen|bill|menu|staff|devices|settings[/<sub>]]
+ *   #/v/<id>[/tables|kitchen|bill|menu|staff|devices|api|settings[/<sub>]]
  *   #/me                   the account
  *   #/admin[/requests|users|venues[/<id>]]   master administrator
  * An invitation opens the page with ?invite=<token>. On a shared device the venue is always the same: the lock screen,
@@ -78,7 +78,7 @@ export const brand = (size = 40) => h('a.brand', { href: '#/', slot: 'logo', 'ar
 export const version = () => h('a', { href: `../changelog.php?lang=${getLang()}`, target: '_blank', title: t('whats_new') }, 'v' + VERSION);
 
 /** The sections of a venue: what this person may open. */
-const SECTIONS = [['', 'home', 'overview'], ['tables', 'armchair', 'tables', 'orders'], ['kitchen', 'chef-hat', 'kitchen', 'kitchen'], ['bill', 'receipt', 'bill', 'bill'], ['menu', 'utensils', 'menu', 'menu.stock'], ['staff', 'users', 'staff'], ['devices', 'tablet', 'devices', 'devices'], ['settings', 'settings', 'settings']];
+const SECTIONS = [['', 'home', 'overview'], ['tables', 'armchair', 'tables', 'orders'], ['kitchen', 'chef-hat', 'kitchen', 'kitchen'], ['bill', 'receipt', 'bill', 'bill'], ['menu', 'utensils', 'menu', 'menu.stock'], ['staff', 'users', 'staff'], ['devices', 'tablet', 'devices', 'devices'], ['api', 'webhook', 'api', 'api'], ['settings', 'settings', 'settings']];
 export const sections = (v) => SECTIONS.filter(([, , , need]) => !need || v.can.includes(need)).map(([k, ic, label]) => (k === 'kitchen' && v.role === 'bar' ? [k, 'wine', t('st_bar')] : [k, ic, t(label)]));
 
 /** The sections beside the page, or under it on a phone. */

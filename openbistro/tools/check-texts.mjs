@@ -20,7 +20,7 @@ for (const [, k] of code.matchAll(/\bt\('([a-z_0-9]+)'\s*[,)]/g)) if (!(k in tex
 const php = ['api/index.php', ...readdirSync(root + 'lib').filter((f) => f.endsWith('.php') && !/ \d/.test(f)).map((f) => 'lib/' + f)].map((f) => readFileSync(root + f, 'utf8')).join('\n');
 const outside = ['key_missing', 'key_invalid', 'scope_missing', 'guest_off', 'book_too_many', 'phone_required', 'slot_taken', 'booking_over']; // only other programs and the public pages meet these
 for (const k of new Set([...php.matchAll(/\bfail\('([a-z_]+)'/g)].map((m) => m[1]))) if (!outside.includes(k) && !('err_' + k in texts[first])) bad.push(`err_${k}: the API answers it, but there is no text`);
-const dynamic = /^(err_|kind_|role_|job_|al_|tag_|st_kitchen|st_bar|st_none|shape_|pay_|line_|ad_find_|ad_(requests|users|venues)$|req_(pending|approved|rejected_s)$)/;
+const dynamic = /^(err_|kind_|role_|job_|al_|tag_|st_kitchen|st_bar|st_none|shape_|pay_|line_|sc_|ev_|ad_find_|ad_(requests|users|venues)$|req_(pending|approved|rejected_s)$)/;
 for (const k of Object.keys(texts[first])) if (!words.has(k) && !dynamic.test(k)) bad.push(`${k}: never used`);
 // the versions: newest first, each with its day and the same things said in both languages
 const log = JSON.parse(readFileSync(root + 'changelog.json', 'utf8'));
