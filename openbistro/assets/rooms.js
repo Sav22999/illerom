@@ -1,5 +1,5 @@
 /** The rooms and their tables, arranged as they are on the floor: tables are dragged, and their size, shape, places and chairs chosen. */
-import { h, put, add, btn, primary, dialog, ask, title, field, select, toast, go, iconBtn, stepper, empty } from './ui.js';
+import { h, put, add, btn, primary, dialog, ask, title, field, select, toast, go, iconBtn, stepper, empty, toggle } from './ui.js';
 import { t } from './i18n.js';
 import { api } from './store.js';
 import { route } from './app.js';
@@ -26,7 +26,7 @@ export function editor(box, v, rooms) {
 
   const draw = () => {
     buttons.clear();
-    put(plan, tables.map((tb) => { const b = tableButton(tb, room, { cls: tb === chosen ? 'chosen' : '', label: t('table_edit_label', { name: tb.name, n: tb.places }), lines: [String(tb.places)], 'aria-pressed': String(tb === chosen) }); grab(b, tb); buttons.set(tb, b); return b; }));
+    put(plan, tables.map((tb) => { const b = tableButton(tb, room, { cls: tb === chosen ? 'chosen' : '', label: t('table_edit_label', { name: tb.name, n: tb.places }), lines: [String(tb.places)], chair: tb.shared ? (n) => ['', String(n)] : null, 'aria-pressed': String(tb === chosen) }); grab(b, tb); buttons.set(tb, b); return b; }));
   };
   const pick = (tb) => { chosen = tb; draw(); drawPanel(); };
 
@@ -74,7 +74,7 @@ export function editor(box, v, rooms) {
     const used = names();
     let k = 1;
     while (used.has(String(k))) k++;
-    const tb = { name: String(k), places: n, chairs: like ? like.chairs : n, shape, angle: like?.angle || 0, w: W, h: H, x: spot[0], y: spot[1] };
+    const tb = { name: String(k), places: n, chairs: like ? like.chairs : n, shared: !!like?.shared, shape, angle: like?.angle || 0, w: W, h: H, x: spot[0], y: spot[1] };
     tables.push(tb);
     touch();
     pick(tb);
@@ -87,15 +87,17 @@ export function editor(box, v, rooms) {
     name.addEventListener('input', () => { tb.name = String(name.value).trim(); touch(); const b = buttons.get(tb)?.querySelector('b'); if (b) b.textContent = tb.name; });
     const shape = select(t('shape'), tb.shape, SHAPES.map((s) => [s, t('shape_' + s)]));
     shape.addEventListener('change', () => { tb.shape = shape.value; refresh(); });
-    const num = (label, key, min, max) => { const f = stepper(label, tb[key], min, max); const set = () => { const n = Number(f.value); if (Number.isInteger(n) && n >= min && n <= max && n !== tb[key]) { tb[key] = n; refresh(); } }; f.addEventListener('input', set); f.addEventListener('change', set); return f; };
-    put(panel, h('div.stack', title(t('table_n', { name: tb.name })), name, h('div.two', num(t('places'), 'places', 1, 99), num(t('chairs'), 'chairs', 0, 60)), shape,
+    const shared = toggle(t('shared_table'), tb.shared, t('shared_help'));
+    shared.addEventListener('change', () => { tb.shared = !!shared.checked; if (tb.shared) { tb.places = Math.min(60, tb.places); tb.chairs = tb.places; } refresh(); drawPanel(); });
+    const num = (label, key, min, max) => { const f = stepper(label, tb[key], min, max); const set = () => { const n = Number(f.value); if (Number.isInteger(n) && n >= min && n <= max && n !== tb[key]) { tb[key] = n; if (tb.shared) tb.chairs = tb.places; refresh(); } }; f.addEventListener('input', set); f.addEventListener('change', set); return f; };
+    put(panel, h('div.stack', title(t('table_n', { name: tb.name })), name, tb.shared ? num(t('places'), 'places', 1, 60) : h('div.two', num(t('places'), 'places', 1, 99), num(t('chairs'), 'chairs', 0, 60)), shape, shared,
       h('div.two', num(t('width'), 'w', 2, Math.min(40, room.w)), num(t('depth'), 'h', 2, Math.min(40, room.h))),
-      h('div.row.wrap', btn(t('rotate'), { icon: 'rotate-cw', onclick: () => { tb.angle = (tb.angle + 45) % 360; refresh(); } }), btn(t('duplicate'), { icon: 'copy', onclick: () => { add1(tb.shape, tb); } }), btn(t('remove'), { icon: 'trash', variant: 'danger', appearance: 'ghost', onclick: () => { remove(tb); } })),
+      h('div.row.wrap', btn(t('rotate'), { icon: 'rotate-cw', onclick: () => { tb.angle = (tb.angle + 45) % 360; refresh(); } }), btn(t('duplicate'), { icon: 'copy', onclick: () => { add1(tb.shape, tb); } }), btn(t('remove'), { icon: 'trash', variant: 'danger', onclick: () => { remove(tb); } })),
       btn(t('add_another'), { icon: 'plus', appearance: 'ghost', onclick: () => { pick(null); } })));
   }
 
   const save = primary(t('save'), { size: 'lg', disabled: true, onclick: async () => {
-    await api('room.layout', { venue: v.id, id: room.id, tables: tables.map(({ id, name, places, chairs, shape, x, y, w, h: d, angle }) => ({ ...(id ? { id } : {}), name, places, chairs, shape, x, y, w, h: d, angle })) });
+    await api('room.layout', { venue: v.id, id: room.id, tables: tables.map(({ id, name, places, chairs, shape, shared, x, y, w, h: d, angle }) => ({ ...(id ? { id } : {}), name, places, chairs, shape, shared, x, y, w, h: d, angle })) });
     changed = false;
     toast(t('saved'));
     route();
@@ -103,7 +105,7 @@ export function editor(box, v, rooms) {
   const tabs = h('sav-chip-group.scroll', { 'aria-label': t('rooms'), value: String(room.id), required: true }, rooms.map((r) => h('sav-chip', { value: r.id, size: 'lg' }, r.name)));
   tabs.addEventListener('change', () => { const to = Number(tabs.value); if (to === room.id) return; const move = () => { last = to; route(); }; if (changed) { tabs.value = String(room.id); ask(t('unsaved_q'), t('unsaved_text'), t('unsaved_go'), () => { move(); }); } else move(); });
   plan.addEventListener('pointerdown', (e) => { if (e.target === plan && chosen) pick(null); });
-  add(box, h('div.row.wrap', rooms.length > 1 ? tabs : null, btn(t('room_edit', { name: room.name }), { icon: 'edit', appearance: 'ghost', onclick: () => { roomBox(v, room); } })),
+  add(box, h('div.row.wrap', rooms.length > 1 ? tabs : null, btn(t('room_edit', { name: room.name }), { icon: 'edit', onclick: () => { roomBox(v, room); } })),
     h('div.arrange', plan, panel), h('div.row.end.bar', btn(t('close'), { size: 'lg', onclick: () => { if (changed) ask(t('unsaved_q'), t('unsaved_text'), t('unsaved_go'), back); else back(); } }), save));
   draw();
   drawPanel();

@@ -9,8 +9,11 @@
  * Staff:     member.save, member.me (the own name and PIN), member.delete, member.invite, member.uninvite, invite (what a link leads to), invite.accept
  * Devices:   device.create, device.code (a new code), device.save, device.delete  (from an account)
  *            device.pair, device.unlock, device.lock, device.ping, device.leave   (on the device itself)
- * Menu:      lib/menu.php
+ * Menu:      lib/menu.php, and the taxes on it: lib/taxes.php
  * Rooms, orders, kitchen and bar, bill: lib/rooms.php, lib/orders.php, lib/bill.php
+ * Bookings, and what customers do from the QR code of a table: lib/bookings.php
+ * Keys and webhooks: lib/open-api.php (the API for other programs is in v1/)
+ * Statistics, shifts: lib/stats.php, lib/shifts.php
  * Admin:     admin.overview, admin.requests, admin.request.decide, admin.users, admin.user, admin.user.save,
  *            admin.user.delete, admin.venues, admin.venue.save, admin.venue.delete     (master administrator)
  *
@@ -134,9 +137,15 @@ identity_setup([
 identity_route($r);
 
 menu_route($r);
+taxes_route($r);
 rooms_route($r);
 orders_route($r);
+seating_route($r);
 bill_route($r);
+bookings_route($r);
+open_api_route($r);
+stats_route($r);
+shifts_route($r);
 
 admin_log_watch($r); // what the administrators change goes in their log (lib/admin-log.php)
 switch ($r) {
@@ -535,13 +544,14 @@ switch ($r) {
         if (!$u) fail('not_found', 404);
         send_json(['ok' => true, 'user' => public_user($u) + ['status' => $u['status'], 'lastLogin' => iso($u['last_login_at'])], 'venues' => my_venues((int)$u['id']), 'onlyOwnerOf' => only_owner_of((int)$u['id'])]);
 
-    case 'admin.user.save': // {id, canCreate?, status?, reason}
+    case 'admin.user.save': // {id, canCreate?, canApi?, status?, reason}
         master();
         only('POST');
         $b = body();
         $u = user_row((int)($b['id'] ?? 0));
         if (!$u) fail('not_found', 404);
         if ((int)$u['role'] >= ROLE_MASTER) fail('master_protected', 422);
+        if (isset($b['canApi'])) q('UPDATE ' . t('users') . ' SET can_api = ? WHERE id = ?', [(int)!empty($b['canApi']), $u['id']]);
         if (isset($b['canCreate'])) q('UPDATE ' . t('users') . ' SET can_create = ? WHERE id = ?', [(int)!empty($b['canCreate']), $u['id']]);
         $status = (string)($b['status'] ?? $u['status']);
         if (!in_array($status, ['active', 'disabled'], true)) fail('bad_request', 422);

@@ -38,9 +38,11 @@ export async function page(box, v, sub, live) {
   const grid = h('div.tickets'), ready = h('section.stack.tight'), count = h('span');
 
   const say = async (ids, status) => { await api('line.status', { venue: v.id, ids, status }); await load(true); };
-  const load = async (force = false) => { const n = await api('kitchen', null, { venue: v.id, rev: force ? '' : d.rev }); if (!n.same) d = n; draw(); };
+  const load = async (force = false) => { const n = await api('kitchen', null, { venue: v.id, rev: force ? '' : d.rev }); if (!n.same) d = n; else if (Date.now() - drawn < 20000) return false; draw(); return !n.same; }; // the minutes go on also when nothing changes
 
+  let drawn = 0;
   function draw() {
+    drawn = Date.now();
     const now = waiting();
     if (sound && [...now].some((id) => !known.has(id))) ring();
     known = now;
@@ -86,7 +88,7 @@ export async function page(box, v, sub, live) {
   drawBell();
   add(box, h('div.page-head', title(t(v.role === 'bar' ? 'st_bar' : 'kitchen'), 1), h('div.row.wrap', which, bell)), h('p.muted', { role: 'status' }, count), grid, ready);
   draw();
-  watch(box, 3, () => load());
+  watch(box, () => load());
   // the screen of a kitchen does not go to sleep
   try { const lock = await navigator.wakeLock?.request('screen'); const id = setInterval(() => { if (box.isConnected) return; lock?.release(); clearInterval(id); }, 5000); } catch { /* not allowed here */ }
 }

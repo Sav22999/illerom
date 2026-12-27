@@ -33,28 +33,35 @@ function lines_of(int $orderId): array
     return q('SELECT * FROM ' . t('order_lines') . ' WHERE order_id = ? ORDER BY course, id', [$orderId])->fetchAll();
 }
 
+/** What an order comes to, from the price of its dishes. */
+function bill_sums(array $o, int $dishes): array
+{
+    $covers = (int)$o['cover'] * (int)$o['people'];
+    $service = (int)round($dishes * (float)$o['service'] / 100);
+    $sum = $dishes + $covers + $service;
+    $discount = $o['discount_kind'] === 'percent' ? (int)round($sum * min(100, (int)$o['discount']) / 100) : ($o['discount_kind'] === 'amount' ? min($sum, (int)$o['discount']) : 0);
+    return ['dishes' => $dishes, 'covers' => $covers, 'service' => $service, 'discount' => $discount, 'total' => $sum - $discount];
+}
+
 /** What an order comes to. Only what was accepted counts: not what a table has asked for and nobody has answered. */
 function order_totals(array $o, array $lines): array
 {
     $dishes = 0;
     foreach ($lines as $l) if (!in_array($l['status'], ['asked', 'cancelled'], true)) $dishes += (int)$l['price'] * (int)$l['qty'];
-    $covers = (int)$o['cover'] * (int)$o['people'];
-    $service = (int)round($dishes * (float)$o['service'] / 100);
-    $sum = $dishes + $covers + $service;
-    $discount = $o['discount_kind'] === 'percent' ? (int)round($sum * min(100, (int)$o['discount']) / 100) : ($o['discount_kind'] === 'amount' ? min($sum, (int)$o['discount']) : 0);
+    $sums = bill_sums($o, $dishes);
     $paid = (int)q('SELECT COALESCE(SUM(amount), 0) FROM ' . t('payments') . ' WHERE order_id = ? AND voided_at IS NULL', [$o['id']])->fetchColumn();
-    return ['dishes' => $dishes, 'covers' => $covers, 'service' => $service, 'discount' => $discount, 'total' => $sum - $discount, 'paid' => $paid, 'rest' => max(0, $sum - $discount - $paid)];
+    return $sums + ['paid' => $paid, 'rest' => max(0, $sums['total'] - $paid)];
 }
 
 function line_out(array $l): array
 {
-    return ['id' => (int)$l['id'], 'item' => $l['item_id'] === null ? null : (int)$l['item_id'], 'name' => $l['name'], 'price' => (int)$l['price'], 'options' => json_decode((string)$l['options'], true) ?: [], 'note' => $l['note'], 'qty' => (int)$l['qty'], 'paid' => (int)$l['paid'],
+    return ['id' => (int)$l['id'], 'item' => $l['item_id'] === null ? null : (int)$l['item_id'], 'name' => $l['name'], 'price' => (int)$l['price'], 'full' => $l['full_price'] === null ? null : (int)$l['full_price'], 'cut' => $l['cut'], 'cutReason' => $l['cut_reason'], 'options' => json_decode((string)$l['options'], true) ?: [], 'note' => $l['note'], 'qty' => (int)$l['qty'], 'paid' => (int)$l['paid'],
         'person' => (int)$l['person'], 'course' => (int)$l['course'], 'station' => $l['station'], 'status' => $l['status'], 'by' => $l['by_name'], 'reason' => $l['reason'], 'created' => iso($l['created_at']), 'sent' => iso($l['sent_at']), 'ready' => iso($l['ready_at'])];
 }
 
 function order_head(array $o): array
 {
-    return ['id' => (int)$o['id'], 'number' => (int)$o['number'], 'kind' => $o['kind'], 'table' => $o['table_id'] === null ? null : (int)$o['table_id'], 'tableName' => $o['table_name'], 'name' => $o['name'], 'phone' => $o['phone'], 'due' => iso($o['due_at']), 'people' => (int)$o['people'],
+    return ['id' => (int)$o['id'], 'number' => (int)$o['number'], 'kind' => $o['kind'], 'table' => $o['table_id'] === null ? null : (int)$o['table_id'], 'tableName' => $o['table_name'], 'seats' => seats_of($o), 'joined' => joined_of($o), 'chairs' => array_map(fn($t, $n) => ['table' => $t, 'n' => $n], array_keys($c = chairs_of($o)), $c), 'name' => $o['name'], 'phone' => $o['phone'], 'due' => iso($o['due_at']), 'people' => (int)$o['people'],
         'note' => $o['note'], 'status' => $o['status'], 'calls' => $o['calls'], 'opened' => iso($o['opened_at']), 'openedBy' => $o['opened_by'], 'closed' => iso($o['closed_at']), 'closedBy' => $o['closed_by']];
 }
 
@@ -78,15 +85,21 @@ function take_table(array $v, ?int $tableId, array $in, string $by): int
     if ($tableId !== null) {
         $table = q('SELECT * FROM ' . t('tables') . ' WHERE id = ? AND venue_id = ? FOR UPDATE', [$tableId, $v['id']])->fetch();
         if (!$table) fail('not_found', 404);
-        $open = q('SELECT id FROM ' . t('orders') . " WHERE table_id = ? AND status = 'open'", [$table['id']])->fetchColumn();
-        if ($open) return (int)$open; // two people opened it together: they share it
+        // at a shared table each party has its own order; elsewhere, two people who open it together share the one order
+        $open = $table['shared'] ? null : order_at((int)$table['id']);
+        if ($open) return (int)$open['id'];
+        if ($table['shared']) {
+            $seats = take_seats($table, $in['seats'] ?? null, (int)($in['people'] ?? 0));
+            $in['people'] = substr_count($seats, ',') + 1;
+        }
     }
     $n = 1 + (int)q('SELECT MAX(number) FROM ' . t('orders') . ' WHERE venue_id = ? AND opened_at >= ?', [$v['id'], start_of_day($v)])->fetchColumn();
-    $row = ['venue_id' => $v['id'], 'number' => $n, 'kind' => $table ? 'table' : 'takeaway', 'table_id' => $table['id'] ?? null, 'table_name' => $table['name'] ?? '', 'name' => $in['name'] ?? '', 'phone' => $in['phone'] ?? '', 'due_at' => $in['due'] ?? null,
-        'people' => $table ? ($in['people'] ?? 0) : 0, 'note' => $in['note'] ?? '', 'cover' => $table ? $v['cover'] : 0, 'service' => $table ? $v['service'] : 0, 'opened_by' => $by, 'opened_at' => now_utc()];
+    [$taxName, $taxRate] = tax_for($v);
+    $row = ['venue_id' => $v['id'], 'tax_name' => $taxName, 'tax_rate' => $taxRate, 'number' => $n, 'kind' => $table ? 'table' : 'takeaway', 'table_id' => $table['id'] ?? null, 'table_name' => $table['name'] ?? '', 'seats' => $seats ?? '', 'name' => $in['name'] ?? '', 'phone' => $in['phone'] ?? '', 'due_at' => $in['due'] ?? null,
+        'people' => $table ? ($in['people'] ?? 0) : 0, 'note' => $in['note'] ?? '', 'cover' => $table ? $v['cover'] : 0, 'service' => $table ? $v['service'] : 0, 'opened_by' => $by, 'opened_at' => now_utc(), 'ref' => $in['ref'] ?? null];
     q('INSERT INTO ' . t('orders') . ' (`' . implode('`, `', array_keys($row)) . '`) VALUES (' . implode(',', array_fill(0, count($row), '?')) . ')', array_values($row));
     $id = (int)db()->lastInsertId();
-    emit((int)$v['id'], 'order.opened', ['order' => $id, 'number' => $n, 'kind' => $row['kind'], 'table' => $row['table_name'] ?: null, 'people' => $row['people']]);
+    emit((int)$v['id'], 'order.opened', ['order' => $id, 'number' => $n, 'kind' => $row['kind'], 'table' => $row['table_name'] ?: null, 'seats' => seats_of($row), 'people' => $row['people']]);
     return $id;
 }
 
@@ -112,14 +125,15 @@ function add_lines(array $v, array $o, array $rows, string $by, string $status, 
     $batch = bin2hex(random_bytes(6));
     foreach ($rows as $x) {
         if (!is_array($x)) fail('bad_request', 422);
-        $i = q('SELECT i.*, c.name AS category, c.station, c.course, c.public AS category_public FROM ' . t('items') . ' i JOIN ' . t('categories') . ' c ON c.id = i.category_id WHERE i.id = ? AND i.venue_id = ?', [(int)($x['item'] ?? 0), $v['id']])->fetch();
+        $i = q('SELECT i.*, c.name AS category, c.station, c.course, c.tax_id AS category_tax, c.public AS category_public FROM ' . t('items') . ' i JOIN ' . t('categories') . ' c ON c.id = i.category_id WHERE i.id = ? AND i.venue_id = ?', [(int)($x['item'] ?? 0), $v['id']])->fetch();
         if (!$i || !$i['active'] || ($publicOnly && (!$i['public'] || !$i['category_public']))) fail('item_gone', 409);
         if (sold_out($i)) fail('item_sold_out', 409);
         [$price, $chosen] = chosen_options($i, rows($x, 'options', 60));
         $qty = between($x, 'qty', 1, 99);
         $course = isset($x['course']) ? between($x, 'course', 1, MAX_COURSES) : (int)$i['course'];
         $st = $status === 'sent' && $i['station'] === 'none' ? 'served' : $status;
-        $row = ['order_id' => $o['id'], 'venue_id' => $v['id'], 'item_id' => $i['id'], 'name' => $i['name'], 'category' => $i['category'], 'price' => $price, 'options' => $chosen ? json_encode($chosen, JSON_UNESCAPED_UNICODE) : null, 'note' => s($x, 'note', 200),
+        [$taxName, $taxRate] = tax_for($v, $i['tax_id'], $i['category_tax']);
+        $row = ['order_id' => $o['id'], 'venue_id' => $v['id'], 'tax_name' => $taxName, 'tax_rate' => $taxRate, 'item_id' => $i['id'], 'name' => $i['name'], 'category' => $i['category'], 'price' => $price, 'options' => $chosen ? json_encode($chosen, JSON_UNESCAPED_UNICODE) : null, 'note' => s($x, 'note', 200),
             'qty' => $qty, 'person' => isset($x['person']) ? between($x, 'person', 0, 99) : 0, 'course' => $course, 'station' => $i['station'], 'status' => $st, 'batch' => $batch, 'by_name' => $by, 'created_at' => now_utc(),
             'sent_at' => in_array($st, ['sent', 'served'], true) ? now_utc() : null, 'served_at' => $st === 'served' ? now_utc() : null];
         q('INSERT INTO ' . t('order_lines') . ' (`' . implode('`, `', array_keys($row)) . '`) VALUES (' . implode(',', array_fill(0, count($row), '?')) . ')', array_values($row));
@@ -163,7 +177,7 @@ function hold_courses(string $batch): void
 function tell_sent(array $v, array $o, string $batch): void
 {
     $l = q('SELECT * FROM ' . t('order_lines') . ' WHERE batch = ? ORDER BY id', [$batch])->fetchAll();
-    emit((int)$v['id'], 'order.sent', ['order' => (int)$o['id'], 'number' => (int)$o['number'], 'table' => $o['table_name'] ?: null, 'lines' => array_map(fn($x) => ['id' => (int)$x['id'], 'name' => $x['name'], 'qty' => (int)$x['qty'], 'price' => (int)$x['price'], 'station' => $x['station'], 'course' => (int)$x['course'], 'status' => $x['status']], $l)]);
+    emit((int)$v['id'], 'order.sent', ['order' => (int)$o['id'], 'number' => (int)$o['number'], 'table' => $o['table_name'] ?: null, 'seats' => seats_of($o), 'lines' => array_map(fn($x) => ['id' => (int)$x['id'], 'name' => $x['name'], 'qty' => (int)$x['qty'], 'price' => (int)$x['price'], 'station' => $x['station'], 'course' => (int)$x['course'], 'status' => $x['status']], $l)]);
 }
 
 function venue_line(int $id, array $v): array
@@ -180,6 +194,14 @@ function drop_if_empty(array $o): void
     if (!q('SELECT 1 FROM ' . t('order_lines') . " WHERE order_id = ? AND status <> 'cancelled' LIMIT 1", [$o['id']])->fetchColumn()) q('UPDATE ' . t('orders') . " SET status = 'cancelled', closed_at = ? WHERE id = ?", [now_utc(), $o['id']]);
 }
 
+/** What was ordered, name by name: to find a table by what it has eaten. */
+function dishes_named(array $lines): array
+{
+    $out = [];
+    foreach ($lines as $l) if ($l['status'] !== 'cancelled') $out[$l['name']] = ($out[$l['name']] ?? 0) + (int)$l['qty'];
+    return array_map(fn($name, $n) => ['name' => (string)$name, 'qty' => $n], array_keys($out), $out);
+}
+
 /** Every open order in one line: for the plan of the rooms and the list of the till. */
 function open_orders(array $v): array
 {
@@ -192,7 +214,7 @@ function open_orders(array $v): array
         $n = array_fill_keys(['asked', 'held', 'sent', 'ready', 'served'], 0);
         foreach ($mine as $l) if ($l['status'] !== 'cancelled') $n[$l['status']] += (int)$l['qty'];
         $t = order_totals($o, $mine);
-        return order_head($o) + ['total' => $t['total'], 'rest' => $t['rest'], 'paid' => $t['paid'], 'count' => $n];
+        return order_head($o) + ['total' => $t['total'], 'rest' => $t['rest'], 'paid' => $t['paid'], 'count' => $n, 'dishes' => dishes_named($mine)];
     }, $orders);
 }
 
@@ -203,7 +225,7 @@ function orders_route(string $r): void
             only('GET');
             [$v] = worker(venue_id(), 'orders', false);
             same_revision($v);
-            send_json(['ok' => true, 'rev' => (string)$v['rev'], 'now' => iso(now_utc()), 'rooms' => rooms_of($v), 'orders' => open_orders($v), 'cover' => (int)$v['cover']] + (function_exists('floor_bookings') ? ['bookings' => floor_bookings($v)] : []));
+            send_json(['ok' => true, 'rev' => (string)$v['rev'], 'now' => iso(now_utc()), 'rooms' => rooms_of($v), 'orders' => open_orders($v), 'bookings' => floor_bookings($v), 'cover' => (int)$v['cover']]);
 
         case 'order':
             only('GET');
@@ -211,54 +233,74 @@ function orders_route(string $r): void
             same_revision($v);
             send_order((int)($_GET['id'] ?? 0), $v);
 
-        case 'order.open': // {venue, table?, people, name, phone, due: HH:MM, note}: without a table it is a takeaway
+        case 'order.open': // {venue, table?, seats: [numbers] (a shared table), join, chairs (as in order.arrange), people, name, phone, due: HH:MM, note, booking}: without a table it is a takeaway
             [$v, $m] = worker(venue_id(), 'orders');
             $b = body();
             $id = atomic(function () use ($v, $m, $b): int {
                 hold_venue((int)$v['id']); // the number of the day
-                $id = take_table($v, isset($b['table']) ? (int)$b['table'] : null, ['people' => isset($b['people']) ? between($b, 'people', 0, 500) : 0, 'name' => s($b, 'name', 60), 'phone' => s($b, 'phone', 40), 'due' => due_time($v, s($b, 'due', 5)), 'note' => s($b, 'note', 300)], $m['name']);
+                $booking = !empty($b['booking']) ? venue_booking((int)$b['booking'], $v) : null;
+                $id = take_table($v, isset($b['table']) ? (int)$b['table'] : null, ['seats' => rows($b, 'seats', MAX_SEATS), 'people' => isset($b['people']) ? between($b, 'people', 0, 500) : 0, 'name' => s($b, 'name', 60), 'phone' => s($b, 'phone', 40), 'due' => due_time($v, s($b, 'due', 5)), 'note' => s($b, 'note', 300)], $m['name']);
+                if (($join = rows($b, 'join', MAX_JOINED)) || !empty($b['chairs'])) arrange_tables($v, open_order($id, $v), $join, rows($b, 'chairs', 20));
+                if ($booking) q('UPDATE ' . t('bookings') . " SET status = 'arrived', order_id = ? WHERE id = ?", [$id, $booking['id']]);
                 touch_venue((int)$v['id']);
                 return $id;
             });
             send_order($id, $v);
 
-        case 'order.save': // {venue, id, people, name, phone, note}
+        case 'order.save': // {venue, id, people, seats, name, phone, note}
             [$v] = worker(venue_id(), 'orders');
             $b = body();
             $o = atomic(function () use ($v, $b): array {
                 $o = open_order((int)($b['id'] ?? 0), $v);
-                q('UPDATE ' . t('orders') . ' SET people = ?, name = ?, phone = ?, note = ? WHERE id = ?', [$o['kind'] === 'table' ? between($b, 'people', 0, 500) : 0, s($b, 'name', 60), s($b, 'phone', 40), s($b, 'note', 300), $o['id']]);
+                $people = $o['kind'] === 'table' ? between($b, 'people', 0, 500) : 0;
+                if ($o['seats'] !== '' && ($want = rows($b, 'seats', MAX_SEATS))) {
+                    $table = q('SELECT * FROM ' . t('tables') . ' WHERE id = ? FOR UPDATE', [(int)$o['table_id']])->fetch();
+                    if (!$table) fail('not_found', 404);
+                    $o['seats'] = take_seats($table, $want, 0, (int)$o['id']);
+                    $people = count(seats_of($o));
+                }
+                q('UPDATE ' . t('orders') . ' SET people = ?, seats = ?, name = ?, phone = ?, note = ? WHERE id = ?', [$people, $o['seats'], s($b, 'name', 60), s($b, 'phone', 40), s($b, 'note', 300), $o['id']]);
                 touch_venue((int)$v['id']);
                 return $o;
             });
             send_order((int)$o['id'], $v);
 
         case 'order.answered': // the waiter went to the table that was calling
-            [$v] = worker(venue_id(), 'orders');
+            [$v, $m] = worker(venue_id(), 'orders');
             $o = open_order((int)(body()['id'] ?? 0), $v);
-            q('UPDATE ' . t('orders') . " SET calls = '' WHERE id = ?", [$o['id']]);
+            q('UPDATE ' . t('orders') . " SET calls = '', opened_by = IF(opened_by = '', ?, opened_by) WHERE id = ?", [$m['name'], $o['id']]);
             touch_venue((int)$v['id']);
             send_order((int)$o['id'], $v);
 
-        case 'order.move': // {venue, id, table}: to a free table, or together with the people already there
+        case 'order.move': // {venue, id, table, merge, seats, with}: to a free table, or together (merge) with the people already there; at a shared table to some seats, or into the order of a party (with)
             [$v] = worker(venue_id(), 'orders');
             $b = body();
             $id = atomic(function () use ($v, $b): int {
                 $o = open_order((int)($b['id'] ?? 0), $v);
                 $table = q('SELECT * FROM ' . t('tables') . ' WHERE id = ? AND venue_id = ? FOR UPDATE', [(int)($b['table'] ?? 0), $v['id']])->fetch();
                 if (!$table) fail('not_found', 404);
-                $there = q('SELECT * FROM ' . t('orders') . " WHERE table_id = ? AND status = 'open' AND id <> ? FOR UPDATE", [$table['id'], $o['id']])->fetch();
+                $with = $table['shared'] ? (int)($b['with'] ?? 0) : 0;
+                $there = !$table['shared'] ? order_at((int)$table['id'], (int)$o['id']) : ($with ? q('SELECT * FROM ' . t('orders') . " WHERE table_id = ? AND status = 'open' AND id <> ? AND id = ? FOR UPDATE", [$table['id'], $o['id'], $with])->fetch() : null);
+                if ($with && !$there) fail('not_found', 404);
                 touch_venue((int)$v['id']);
                 if (!$there) {
-                    q('UPDATE ' . t('orders') . " SET table_id = ?, table_name = ?, kind = 'table' WHERE id = ?", [$table['id'], $table['name'], $o['id']]);
+                    $seats = $table['shared'] ? take_seats($table, rows($b, 'seats', MAX_SEATS), (int)$o['people'], (int)$o['id']) : '';
+                    q('UPDATE ' . t('orders') . " SET table_id = ?, table_name = ?, seats = ?, joined = '', chairs = '', people = IF(? > 0, ?, people), kind = 'table' WHERE id = ?", [$table['id'], $table['name'], $seats, $n = count(seats_of(['seats' => $seats])), $n, $o['id']]);
                     return (int)$o['id'];
                 }
-                if (empty($b['merge'])) fail('table_busy', 409);
+                if (empty($b['merge']) && !$with) fail('table_busy', 409);
                 if ($o['discount_kind'] !== '' && $there['discount_kind'] !== '') fail('merge_discounts', 409);
+                $seats = seats_of($there);
+                if ($with) { // side by side: the seats of both, or as many free ones as there are
+                    $more = (int)$o['table_id'] === (int)$table['id'] ? seats_of($o) : array_slice(array_diff(range(1, (int)$table['places']), array_keys(seats_taken((int)$table['id']))), 0, (int)$o['people']);
+                    $seats = [...$seats, ...$more];
+                    sort($seats);
+                }
+                $seats = implode(',', $seats);
                 // the two become one: the persons of the first come after those already there
                 q('UPDATE ' . t('order_lines') . ' SET order_id = ?, person = IF(person = 0, 0, LEAST(99, person + ?)) WHERE order_id = ?', [$there['id'], $there['people'], $o['id']]);
                 q('UPDATE ' . t('payments') . ' SET order_id = ? WHERE order_id = ?', [$there['id'], $o['id']]);
-                q('UPDATE ' . t('orders') . ' SET people = people + ?, note = LEFT(TRIM(CONCAT(note, \' \', ?)), 300) WHERE id = ?', [$o['people'], $o['note'], $there['id']]);
+                q('UPDATE ' . t('orders') . ' SET people = people + ?, seats = ?, note = LEFT(TRIM(CONCAT(note, \' \', ?)), 300) WHERE id = ?', [$o['people'], $seats, $o['note'], $there['id']]);
                 if ($o['discount_kind'] !== '') q('UPDATE ' . t('orders') . ' SET discount_kind = ?, discount = ?, discount_reason = ? WHERE id = ?', [$o['discount_kind'], $o['discount'], $o['discount_reason'], $there['id']]);
                 q('UPDATE ' . t('orders') . " SET status = 'cancelled', people = 0, closed_at = ? WHERE id = ?", [now_utc(), $o['id']]);
                 return (int)$there['id'];
@@ -274,7 +316,7 @@ function orders_route(string $r): void
                 if (order_totals($o, $lines)['paid'] > 0) fail('order_paid', 409);
                 q('UPDATE ' . t('order_lines') . " SET status = 'cancelled', cancelled_at = ? WHERE order_id = ? AND status <> 'cancelled'", [now_utc(), $o['id']]);
                 q('UPDATE ' . t('orders') . " SET status = 'cancelled', closed_at = ?, closed_by = ?, note = LEFT(TRIM(CONCAT(note, ' ', ?)), 300) WHERE id = ?", [now_utc(), $m['name'], s(body(), 'reason', 120), $o['id']]);
-                emit((int)$v['id'], 'order.cancelled', ['order' => (int)$o['id'], 'number' => (int)$o['number'], 'table' => $o['table_name'] ?: null]);
+                emit((int)$v['id'], 'order.cancelled', ['order' => (int)$o['id'], 'number' => (int)$o['number'], 'table' => $o['table_name'] ?: null, 'seats' => seats_of($o)]);
                 touch_venue((int)$v['id']);
             });
             send_json(['ok' => true]);
@@ -356,11 +398,11 @@ function orders_route(string $r): void
             if (!$ids) fail('bad_request', 422);
             atomic(function () use ($v, $to, $from, $ids): void {
                 $in = implode(',', $ids);
-                $lines = q('SELECT l.*, o.table_name, o.number FROM ' . t('order_lines') . ' l JOIN ' . t('orders') . " o ON o.id = l.order_id WHERE l.venue_id = ? AND l.id IN ($in) AND o.status = 'open' FOR UPDATE", [$v['id']])->fetchAll();
+                $lines = q('SELECT l.*, o.table_name, o.seats, o.number FROM ' . t('order_lines') . ' l JOIN ' . t('orders') . " o ON o.id = l.order_id WHERE l.venue_id = ? AND l.id IN ($in) AND o.status = 'open' FOR UPDATE", [$v['id']])->fetchAll();
                 foreach ($lines as $l) {
                     if (!in_array($l['status'], $from, true)) continue;
                     q('UPDATE ' . t('order_lines') . ' SET status = ?, ready_at = ' . ($to === 'sent' ? 'NULL' : 'COALESCE(ready_at, ?)') . ', served_at = ' . ($to === 'served' ? '?' : 'NULL') . ' WHERE id = ?', [$to, ...($to === 'sent' ? [] : [now_utc()]), ...($to === 'served' ? [now_utc()] : []), $l['id']]);
-                    if ($to === 'ready' && $l['status'] === 'sent') emit((int)$v['id'], 'line.ready', ['order' => (int)$l['order_id'], 'number' => (int)$l['number'], 'table' => $l['table_name'] ?: null, 'line' => (int)$l['id'], 'name' => $l['name'], 'qty' => (int)$l['qty']]);
+                    if ($to === 'ready' && $l['status'] === 'sent') emit((int)$v['id'], 'line.ready', ['order' => (int)$l['order_id'], 'number' => (int)$l['number'], 'table' => $l['table_name'] ?: null, 'seats' => seats_of($l), 'line' => (int)$l['id'], 'name' => $l['name'], 'qty' => (int)$l['qty']]);
                 }
                 touch_venue((int)$v['id']);
             });
@@ -370,13 +412,13 @@ function orders_route(string $r): void
             only('GET');
             [$v] = worker(venue_id(), 'kitchen', false);
             same_revision($v);
-            $lines = q('SELECT l.*, o.number, o.kind, o.table_name, o.name AS customer, o.due_at, o.people, o.note AS order_note, i.allergens, i.allergens_ok FROM ' . t('order_lines') . ' l JOIN ' . t('orders') . ' o ON o.id = l.order_id LEFT JOIN ' . t('items') . " i ON i.id = l.item_id
+            $lines = q('SELECT l.*, o.number, o.kind, o.table_name, o.seats, o.name AS customer, o.due_at, o.people, o.note AS order_note, i.allergens, i.allergens_ok FROM ' . t('order_lines') . ' l JOIN ' . t('orders') . ' o ON o.id = l.order_id LEFT JOIN ' . t('items') . " i ON i.id = l.item_id
                 WHERE l.venue_id = ? AND o.status <> 'cancelled' AND l.station <> 'none' AND ((l.status IN ('held', 'sent', 'ready') AND o.status = 'open') OR (l.status = 'cancelled' AND l.sent_at IS NOT NULL AND l.ready_at IS NULL AND l.cancelled_at > ?)) ORDER BY COALESCE(l.sent_at, l.created_at), l.id",
                 [$v['id'], gmdate('Y-m-d H:i:s', time() - CANCELLED_SHOWN * 60)])->fetchAll();
             $out = [];
             foreach ($lines as $l) {
                 $k = $l['order_id'];
-                $out[$k] ??= ['order' => (int)$l['order_id'], 'number' => (int)$l['number'], 'kind' => $l['kind'], 'tableName' => $l['table_name'], 'name' => $l['customer'], 'due' => iso($l['due_at']), 'people' => (int)$l['people'], 'note' => $l['order_note'], 'lines' => []];
+                $out[$k] ??= ['order' => (int)$l['order_id'], 'number' => (int)$l['number'], 'kind' => $l['kind'], 'tableName' => $l['table_name'], 'seats' => seats_of($l), 'name' => $l['customer'], 'due' => iso($l['due_at']), 'people' => (int)$l['people'], 'note' => $l['order_note'], 'lines' => []];
                 $out[$k]['lines'][] = line_out($l) + ['allergens' => words((string)$l['allergens'])];
             }
             foreach ($out as &$x) usort($x['lines'], fn($a, $b) => [$a['course'], $a['id']] <=> [$b['course'], $b['id']]);

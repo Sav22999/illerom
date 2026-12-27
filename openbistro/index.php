@@ -7,6 +7,7 @@
 declare(strict_types=1);
 
 require __DIR__ . '/lib/site.php';
+require __DIR__ . '/lib/version.php';
 
 $chosen = $_GET['lang'] ?? '';
 $lang = is_string($chosen) && isset(SITE[$chosen]) ? $chosen : (stripos((string)($_SERVER['HTTP_ACCEPT_LANGUAGE'] ?? ''), 'it') === 0 ? 'it' : 'en');
@@ -74,7 +75,7 @@ $tile = static fn(array $x, string $c = ''): string => '<span class="tile c' . $
     <div class="in">
         <a class="brand" href="./<?= $chosen ? "?lang=$lang" : '' ?>" aria-label="OpenBistro"><img src="icons/icon.svg" width="40" height="40" alt=""><span class="wordmark"><i>Open</i><b>Bistro</b></span></a>
         <nav class="nav" aria-label="<?= $t['nav'] ?>"><a href="#features"><?= $t['nav_features'] ?></a><a href="#price"><?= $t['nav_price'] ?></a><a href="#faq"><?= $t['nav_faq'] ?></a></nav>
-        <div class="tools"><a class="lang" href="?lang=<?= $other ?>" hreflang="<?= $other ?>" lang="<?= $other ?>"><?= $t['other'] ?></a><span data-theme="<?= $t['theme'] ?>"></span><?php if (!PREPARING): ?><a class="button small" href="app/"><?= $t['open'] ?></a><?php endif; ?></div>
+        <div class="tools"><nav class="langs" aria-label="<?= $t['language'] ?>"><a href="?lang=en" hreflang="en" lang="en"<?= $lang === 'en' ? ' aria-current="true"' : '' ?>>English</a><a href="?lang=it" hreflang="it" lang="it"<?= $lang === 'it' ? ' aria-current="true"' : '' ?>>Italiano</a></nav><span data-theme="<?= $t['theme'] ?>"></span><?php if (!PREPARING): ?><a class="button small" href="app/"><?= $t['open'] ?></a><?php endif; ?></div>
     </div>
 </header>
 <main id="main">
@@ -152,10 +153,10 @@ $tile = static fn(array $x, string $c = ''): string => '<span class="tile c' . $
 </main>
 <footer class="foot" aria-label="<?= $t['foot'] ?>"><div class="in">
     <a class="credit" href="https://www.saveriomorelli.com/" title="saveriomorelli.com"><img class="on-light" src="../assets/brand/saveriomorelli-credit-<?= $lang ?>.svg" width="152" height="37" alt="<?= $t['by'] ?>" loading="lazy"><img class="on-dark" src="../assets/brand/saveriomorelli-credit-<?= $lang ?>-dark.svg" width="152" height="37" alt="<?= $t['by'] ?>" loading="lazy"></a>
-    <nav class="foot-links"><a href="privacy.html<?= $legal ?>"><?= $t['privacy'] ?></a><a href="terms.html<?= $legal ?>"><?= $t['terms'] ?></a><a href="<?= SOURCE_URL ?>">GitHub</a><a href="brand/openbistro-logos.zip"><?= $t['logos'] ?></a><a href="https://www.illerom.eu/<?= $lang ?>/">Illerom</a></nav>
+    <nav class="foot-links"><a href="changelog.php<?= $lang === 'it' ? '?lang=it' : '' ?>">v<?= app_version() ?></a><a href="privacy.html<?= $legal ?>"><?= $t['privacy'] ?></a><a href="terms.html<?= $legal ?>"><?= $t['terms'] ?></a><a href="<?= SOURCE_URL ?>">GitHub</a><a href="brand/openbistro-logos.zip"><?= $t['logos'] ?></a><a href="https://www.illerom.eu/<?= $lang ?>/">Illerom</a></nav>
     <a class="with" href="https://www.savcomponents.com/"><?= $t['with'] ?> <img class="on-light" src="../assets/brand/savcomponents-lockup.svg" width="135" height="22" alt="SavComponents" loading="lazy"><img class="on-dark" src="../assets/brand/savcomponents-lockup-dark.svg" width="135" height="22" alt="SavComponents" loading="lazy"></a>
 </div></footer>
-<script defer src="<?= $v('../assets/sav/sav.js') ?>"></script>
+<script defer src="<?= $v('../assets/sav/sav.js') ?>" data-flag-base="../assets/sav/flags/1.0.0/"></script>
 <script type="module" src="<?= $v('assets/site.js') ?>"></script>
 </body>
 </html>

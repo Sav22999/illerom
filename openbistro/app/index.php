@@ -9,13 +9,14 @@ header('X-Frame-Options: SAMEORIGIN');
 header('X-Robots-Tag: noindex'); // what there is to find is the presentation, one folder up
 // Nothing is loaded from other sites, except the SavAccount sign-in button and profile picture
 header("Content-Security-Policy: default-src 'self'; script-src 'self' https://www.savaccount.eu; style-src 'self' 'unsafe-inline'; img-src 'self' data: https://www.savaccount.eu; font-src 'self'; connect-src 'self' https://www.savaccount.eu; object-src 'none'; base-uri 'self'; form-action 'self' https://www.savaccount.eu; frame-ancestors 'self'");
+require dirname(__DIR__) . '/lib/version.php';
 $v = static fn(string $f): string => '../' . $f . '?v=' . (@filemtime(dirname(__DIR__) . '/' . $f) ?: 1);
 $it = stripos((string)($_SERVER['HTTP_ACCEPT_LANGUAGE'] ?? 'en'), 'it') === 0;
 $invited = isset($_GET['invite']);
 $title = !$invited ? 'OpenBistro' : ($it ? 'Entra nello staff · OpenBistro' : 'Join the staff · OpenBistro');
-$text = $it ? 'Il gestionale e il menu del tuo ristorante.' : 'Your restaurant manager and menu.';
+$text = $it ? 'Gestisci il tuo ristorante: tavoli, ordini, menu e conti.' : 'Run your restaurant: tables, orders, menu and bills.';
 ?><!doctype html>
-<html lang="<?= $it ? 'it' : 'en' ?>">
+<html lang="<?= $it ? 'it' : 'en' ?>" data-version="<?= app_version() ?>">
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">

@@ -7,8 +7,10 @@
 import { h, put, add, icon, btn, primary, dialog, ask, title, item, badge, empty, field, select, toast, go, money, chips, chosen, iconBtn, searchField, same, stepper, watch, elapsed, clockTime, tile } from './ui.js';
 import { t } from './i18n.js';
 import { api } from './store.js';
-import { floorPlan, tableButton } from './floor.js';
+import { floorPlan, tableButton, seatPicker, seatsText } from './floor.js';
 import { editor } from './rooms.js';
+import { arranger, arrange, chairsNow, moveAll, moveSome, tablesOf } from './moves.js';
+import { cutText, lineDiscount, linePrice } from './discount.js';
 
 const VIEW = 'openbistro-floor'; // map or list, chosen on this device
 const kept = { room: 0 };
@@ -22,7 +24,7 @@ export async function page(box, v, sub, live) {
 }
 
 const people = (n) => (n === 1 ? t('one_person') : t('n_people', { n }));
-export const orderName = (o) => (o.kind === 'table' || o.tableName ? t('table_n', { name: o.tableName }) : o.name || t('takeaway_n', { n: o.number }));
+export const orderName = (o) => (o.kind === 'table' || o.tableName ? t('table_n', { name: o.tableName }) + (o.seats?.length ? ` · ${seatsText(o.seats)}` : '') : o.name || t('takeaway_n', { n: o.number }));
 
 /** What a table needs, the most urgent first: [class, icon, words]. */
 function need(o) {
@@ -36,55 +38,111 @@ function need(o) {
   return ['taken', null, o.count.sent ? t('cooking') : o.count.held ? t('waiting_course') : t('all_served')];
 }
 
+/** How a shared table is doing: the most urgent of its parties decides the colour, and it is taken only when it is full. */
+function needShared(tb, orders) {
+  const all = orders.map(need), taken = orders.reduce((n, o) => n + o.seats.length, 0);
+  const first = all.find(([c]) => c === 'asks') || all.find(([c]) => c === 'ready');
+  return first || [taken >= tb.places ? 'taken' : 'free', null, orders.length ? t(taken >= tb.places ? 'full' : 'seats_free', { n: tb.places - taken }) : t('free')];
+}
+
 function floor(box, v, first) {
   let d = first;
   const canEdit = v.can.includes('rooms.edit') && v.status !== 'suspended';
   const out = h('div.stack.big');
-  let view = localStorage.getItem(VIEW) || 'map';
-  const at = (id) => d.orders.find((o) => o.table === id);
+  let view = localStorage.getItem(VIEW) || 'map', wanted = '';
+  const at = (id) => d.orders.find((o) => o.table === id || o.joined.includes(id));
+  const parties = (id) => d.orders.filter((o) => o.table === id);
+  const state = (tb) => (tb.shared ? needShared(tb, parties(tb.id)) : need(at(tb.id)));
+  const seated = (tb) => new Map(parties(tb.id).flatMap((o) => o.seats.map((n) => [n, o])));
   const booked = (id) => (d.bookings || []).find((b) => b.table === id);
   const draw = () => {
     const room = d.rooms.find((r) => r.id === kept.room) || d.rooms[0];
     const all = d.rooms.flatMap((r) => r.tables);
     const loose = d.orders.filter((o) => !all.some((x) => x.id === o.table));
-    const open = (tb) => { const o = at(tb.id); if (o) go(`${v.base}/tables/${o.id}`); else sit(v, tb, booked(tb.id)); };
-    const describe = (tb) => { const o = at(tb.id), b = booked(tb.id); return `${t('table_n', { name: tb.name })}: ${need(o)[2]}${o ? `, ${people(o.people)}, ${elapsed(o.opened)}` : `, ${t('n_places', { n: tb.places })}${b ? `, ${t('booked_at', { time: clockTime(b.date) })}` : ''}`}`; };
+    const open = (tb) => { if (tb.shared) { share(v, tb, parties(tb.id), (d.bookings || []).filter((b) => b.table === tb.id)); return; } const o = at(tb.id); if (o) go(`${v.base}/tables/${o.id}`); else sit(v, tb, booked(tb.id), d); };
+    const describe = (tb) => { if (tb.shared) return `${t('table_n', { name: tb.name })}, ${t('shared_table')}: ${state(tb)[2]}, ${t('seats_taken', { n: seated(tb).size, of: tb.places })}`; const o = at(tb.id), b = booked(tb.id); return `${t('table_n', { name: tb.name })}: ${need(o)[2]}${o ? `, ${people(o.people)}, ${elapsed(o.opened)}` : `, ${t('n_places', { n: tb.places })}${b ? `, ${t('booked_at', { time: clockTime(b.date) })}` : ''}`}`; };
     const parts = [];
+    if (wanted) { put(out, results(v, d.orders, wanted, (o) => `${v.base}/tables/${o.id}`)); return; }
     if (d.rooms.length > 1 && view === 'map') {
-      const waiting = (r) => r.tables.filter((x) => ['asks', 'ready'].includes(need(at(x.id))[0])).length;
+      const waiting = (r) => r.tables.filter((x) => ['asks', 'ready'].includes(state(x)[0])).length;
       const c = h('sav-chip-group.scroll', { 'aria-label': t('rooms'), value: String(room.id), required: true }, d.rooms.map((r) => h('sav-chip', { value: r.id, size: 'lg' }, r.name, waiting(r) ? [' ', icon('bell-ring'), ' ', String(waiting(r))] : null)));
       c.addEventListener('change', () => { kept.room = Number(c.value); draw(); });
       parts.push(c);
     }
     if (room && view === 'map') {
-      parts.push(floorPlan(room, room.tables.map((tb) => {
-        const o = at(tb.id), b = booked(tb.id), [cls, ic, words] = need(o);
-        return tableButton(tb, room, { cls: !o && b ? 'free booked' : cls, ic, label: describe(tb), title: words, lines: o ? [`${o.people} · ${elapsed(o.opened)}`] : b ? [clockTime(b.date)] : [String(tb.places)], onclick: () => open(tb) });
+      // tables put together: a band from one to the other
+      const joints = d.orders.flatMap((o) => o.joined.map((id) => [room.tables.find((x) => x.id === o.table), room.tables.find((x) => x.id === id)])).filter(([a, b]) => a && b).map(([a, b]) => {
+        const x = a.x + a.w / 2, y = a.y + a.h / 2, dx = b.x + b.w / 2 - x, dy = b.y + b.h / 2 - y;
+        return h('i.joint', { 'aria-hidden': 'true', style: `left:${(x / room.w) * 100}%;top:${(y / room.h) * 100}%;width:${(Math.hypot(dx, dy) / room.w) * 100}%;--turn:${Math.atan2(dy, dx)}rad` });
+      });
+      parts.push(floorPlan(room, joints, room.tables.map((tb) => {
+        const o = at(tb.id), b = booked(tb.id), [cls, ic, words] = state(tb);
+        if (tb.shared) { const on = seated(tb); return tableButton(tb, room, { cls: cls + ' shared', ic, label: describe(tb), title: words, chair: (n) => [on.has(n) ? 'on' : '', ''], lines: [`${on.size}/${tb.places}`], onclick: () => open(tb) }); }
+        if (o && o.table !== tb.id) return tableButton({ ...tb, chairs: chairsNow(tb, d.orders) }, room, { cls, ic: 'combine', label: describe(tb), title: words, lines: [], onclick: () => open(tb) });
+        return tableButton({ ...tb, chairs: chairsNow(tb, d.orders) }, room, { cls: !o && b ? 'free booked' : cls, ic, label: describe(tb), title: words, lines: o ? [`${o.people} · ${elapsed(o.opened)}`] : b ? [clockTime(b.date)] : [String(tb.places)], onclick: () => open(tb) });
       })), h('div.legend.small.muted', [['free', t('free')], ['taken', t('taken')], ['ready', t('ready_to_serve')], ['asks', t('needs_you')]].map(([c, w]) => h('span', h('i.' + c, { 'aria-hidden': 'true' }), w))));
     } else if (room) {
       parts.push(...d.rooms.map((r) => h('section.stack.tight', d.rooms.length > 1 ? title(r.name) : null, h('sav-list', { appearance: 'card' }, r.tables.map((tb) => {
-        const o = at(tb.id), b = booked(tb.id), [cls, ic, words] = need(o);
-        return item(t('table_n', { name: tb.name }), { button: true, onclick: () => open(tb), prefix: tile(ic || 'armchair', { free: 4, taken: 3, ready: 2, asks: 1 }[cls]), description: o ? `${words} · ${people(o.people)} · ${elapsed(o.opened)}` : `${words} · ${t('n_places', { n: tb.places })}${b ? ' · ' + t('booked_at', { time: clockTime(b.date) }) : ''}`, suffix: o ? h('strong', money(o.total, v.currency)) : null });
+        const o = at(tb.id), b = booked(tb.id), [cls, ic, words] = state(tb);
+        if (tb.shared) { const all = parties(tb.id); return item(t('table_n', { name: tb.name }), { button: true, onclick: () => open(tb), prefix: tile(ic || 'users', { free: 4, taken: 3, ready: 2, asks: 1 }[cls]), description: [words, t('seats_taken', { n: seated(tb).size, of: tb.places }), all.length ? t(all.length === 1 ? 'one_party' : 'n_parties', { n: all.length }) : null].filter(Boolean).join(' · '), suffix: all.length ? h('strong', money(all.reduce((s, x) => s + x.total, 0), v.currency)) : null }); }
+        if (o && o.table !== tb.id) return null; // it is in the row of the table it was put together with
+        return item(o ? orderName(o) : t('table_n', { name: tb.name }), { button: true, onclick: () => open(tb), prefix: tile(ic || 'armchair', { free: 4, taken: 3, ready: 2, asks: 1 }[cls]), description: o ? `${words} · ${people(o.people)} · ${elapsed(o.opened)}` : `${words} · ${t('n_places', { n: tb.places })}${b ? ' · ' + t('booked_at', { time: clockTime(b.date) }) : ''}`, suffix: o ? h('strong', money(o.total, v.currency)) : null });
       })))));
     } else parts.push(h('sav-card', empty('armchair', t('no_rooms'), t(canEdit ? 'no_rooms_text' : 'no_rooms_staff'), canEdit ? primary(t('rooms_edit'), { icon: 'edit', size: 'lg', href: `${v.base}/tables/edit` }) : null)));
-    if (loose.length) parts.push(h('section.stack.tight', title(t('takeaways')), h('sav-list', { appearance: 'card' }, loose.map((o) => { const [cls, ic, words] = need(o); return item(orderName(o), { href: `${v.base}/tables/${o.id}`, prefix: tile(ic || 'shopping-bag', { taken: 3, ready: 2, asks: 1 }[cls]), description: [words, o.due ? t('for_time', { time: clockTime(o.due) }) : elapsed(o.opened), o.phone].filter(Boolean).join(' · '), suffix: h('strong', money(o.total, v.currency)) }); }))));
+    if (loose.length) parts.push(h('section.stack.tight', title(t('takeaways')), h('sav-list', { appearance: 'card' }, loose.map((o) => { const [cls, ic, words] = need(o); return item(orderName(o), { href: `${v.base}/tables/${o.id}`, prefix: tile(ic || 'shopping-bag', { taken: 3, ready: 2, asks: 1 }[cls]), description: [words, o.due ? t('for_time', { time: clockTime(o.due) }) : elapsed(o.opened), o.chairs.length ? t('extra_chairs', { n: o.chairs.reduce((s, c) => s + c.n, 0) }) : null, o.phone].filter(Boolean).join(' · '), suffix: h('strong', money(o.total, v.currency)) }); }))));
     put(out, parts);
   };
   const views = h('sav-chip-group', { 'aria-label': t('view'), value: view, required: true }, [['map', t('view_map')], ['list', t('view_list')]].map(([k, w]) => h('sav-chip', { value: k, size: 'lg' }, w)));
   views.addEventListener('change', () => { view = String(views.value); localStorage.setItem(VIEW, view); draw(); });
-  add(box, h('div.page-head', title(t('tables'), 1, { subtitle: d.orders.length ? t('tables_open', { n: d.orders.length, total: money(d.orders.reduce((s, o) => s + o.total, 0), v.currency) }) : t('tables_t') }),
-    h('div.row.wrap', d.rooms.length ? views : null, canEdit ? iconBtn('edit', t('rooms_edit'), () => { go(`${v.base}/tables/edit`); }, { size: 'lg', appearance: 'outline' }) : null, btn(t('takeaway'), { icon: 'shopping-bag', size: 'lg', onclick: () => { takeaway(v); } }))), out);
+  const words = d.orders.length ? t('tables_open', { n: d.orders.length, total: money(d.orders.reduce((s, o) => s + o.total, 0), v.currency) }) : t('tables_t');
+  const search = searchField(t('find_order'), (x) => { wanted = same(x); draw(); });
+  add(box, h('div.page-head', h('div.row.grow', title(t('tables'), 1, { subtitle: words }), canEdit ? iconBtn('edit', t('rooms_edit'), () => { go(`${v.base}/tables/edit`); }, { size: 'lg', appearance: 'outline' }) : null),
+    h('div.row.wrap', d.rooms.length ? views : null, btn(t('takeaway'), { icon: 'shopping-bag', size: 'lg', onclick: () => { takeaway(v); } }))), d.rooms.length || d.orders.length ? search : null, out);
   draw();
-  watch(box, 4, async () => { const n = await api('floor', null, { venue: v.id, rev: d.rev }); if (!n.same) d = n; draw(); });
+  let drawn = Date.now();
+  watch(box, async () => { const n = await api('floor', null, { venue: v.id, rev: d.rev }); if (!n.same) d = n; else if (Date.now() - drawn < 20000) return false; drawn = Date.now(); draw(); return !n.same; }); // the minutes go on also when nothing changes
 }
 
-function sit(v, tb, b) {
+/** The orders that have something of what was written: a dish, the name of a table or of a customer, a note. Also in the list of the till. */
+export function results(v, orders, wanted, href) {
+  const found = orders.map((o) => [o, o.dishes.filter((x) => same(x.name).includes(wanted)), same([orderName(o), o.name, o.phone, o.note].join(' ')).includes(wanted)]).filter(([, dishes, itself]) => dishes.length || itself);
+  if (!found.length) return h('sav-card', empty('search', t('nothing_found'), t('find_order_t')));
+  return h('section.stack.tight', h('p.muted', { role: 'status' }, t(found.length === 1 ? 'one_found' : 'n_found', { n: found.length })), h('sav-list', { appearance: 'card' }, found.map(([o, dishes]) => item(orderName(o), { href: href(o), prefix: tile(o.kind === 'table' || o.tableName ? 'armchair' : 'shopping-bag', o.closed ? 4 : 3),
+    description: [dishes.map((x) => `${x.qty}× ${x.name}`).join(', '), o.kind === 'table' && o.name ? o.name : null, o.closed ? t('number_n', { n: o.number }) : elapsed(o.opened)].filter(Boolean).join(' · '), suffix: h('strong', money(o.total, v.currency)) }))));
+}
+
+function sit(v, tb, b, d) {
   const n = stepper(t('how_many'), b?.people || tb.places, 0, 99);
+  // more people than chairs: other tables, or chairs of others
+  const more = arranger(d, tb), fold = h('sav-details', h('span', { slot: 'summary' }, t('order_arrange')), more);
+  const tight = h('p.small', { role: 'status' });
+  const look = () => { const k = Number(n.value) || 0, c = more.chairs; tight.textContent = k > c ? t(k - c === 1 ? 'one_chair_short' : 'n_chairs_short', { n: k - c }) : ''; tight.hidden = k <= c; if (k > c) fold.open = true; };
+  for (const e of ['input', 'change']) n.addEventListener(e, look);
+  more.addEventListener('change', look);
+  look();
   const note = field(t('table_note'), b?.name || '', { maxlength: 300, placeholder: t('table_note_ph'), autocomplete: 'off' });
-  dialog({ title: t('table_n', { name: tb.name }), width: '26rem', body: h('div.stack', b ? h('sav-alert', t('booked_for', { name: b.name, n: b.people, time: clockTime(b.date) })) : null, n, note), actions: [{ label: t('cancel') }, { label: t('open_table'), primary: true, run: async () => {
-    const { order: o } = await api('order.open', { venue: v.id, table: tb.id, people: Number(n.value) || 0, note: note.value, ...(b ? { booking: b.id } : {}) });
+  dialog({ title: t('table_n', { name: tb.name }), width: '26rem', body: h('div.stack', b ? h('sav-alert', t('booked_for', { name: b.name, n: b.people, time: clockTime(b.date) })) : null, n, tight, fold, note), actions: [{ label: t('cancel') }, { label: t('open_table'), primary: true, run: async () => {
+    const { order: o } = await api('order.open', { venue: v.id, table: tb.id, people: Number(n.value) || 0, note: note.value, ...more.value, ...(b ? { booking: b.id } : {}) });
     go(`${v.base}/tables/${o.id}`);
   } }] });
+}
+
+/** A shared table: who is there already, and the seats for who arrives. */
+function share(v, tb, orders, bookings) {
+  const taken = new Set(orders.flatMap((o) => o.seats));
+  const room = tb.places - taken.size;
+  let booking = null;
+  const seats = h('div'), note = field(t('table_note'), '', { maxlength: 300, placeholder: t('table_note_ph'), autocomplete: 'off' });
+  let picker = room ? seatPicker(tb, taken, 2) : null;
+  const seat = (b) => { booking = b; picker = seatPicker(tb, taken, b.people); note.value = b.name; put(seats, picker); };
+  const box = dialog({ title: t('table_n', { name: tb.name }), width: '32rem', body: h('div.stack.big',
+    orders.length ? h('section.stack.tight', title(t('who_is_here')), h('sav-list', { appearance: 'card' }, orders.map((o) => { const [cls, ic, words] = need(o); return item(seatsText(o.seats), { button: true, onclick: () => { box.hide(); go(`${v.base}/tables/${o.id}`); }, prefix: tile(ic || 'users', { taken: 3, ready: 2, asks: 1 }[cls]), description: `${words} · ${elapsed(o.opened)}`, suffix: h('strong', money(o.total, v.currency)) }); }))) : null,
+    room ? h('section.stack.tight', orders.length ? title(t('who_arrives')) : null, bookings.map((b) => btn(t('seat_booking', { name: b.name, n: b.people, time: clockTime(b.date) }), { icon: 'calendar', block: true, onclick: () => { seat(b); } })), put(seats, picker), note) : h('sav-alert', t('table_full'))),
+  actions: room ? [{ label: t('cancel') }, { label: t('open_table'), primary: true, run: async () => {
+    if (!picker.seats.length) throw { code: 'choose_seats' };
+    const { order: o } = await api('order.open', { venue: v.id, table: tb.id, seats: picker.seats, note: note.value, ...(booking ? { booking: booking.id } : {}) });
+    go(`${v.base}/tables/${o.id}`);
+  } }] : [{ label: t('close') }] });
 }
 
 function takeaway(v) {
@@ -122,8 +180,8 @@ async function order(box, v, id, live) {
 
   function drawHead() {
     const more = h('sav-dropdown', { placement: 'bottom-end', label: t('more'), 'sheet-on-mobile': true }, btn(null, { slot: 'trigger', icon: 'more-horizontal', label: t('more'), size: 'lg' }),
-      [['edit', 'edit', t('order_edit')], ['move', 'move', t('order_move')], ['cancel', 'trash', t('order_cancel')]].map(([value, ic, label]) => h('sav-menu-item', { value }, icon(ic, { slot: 'prefix' }), label)));
-    more.addEventListener('sav-select', (e) => ({ edit: editOrder, move: moveOrder, cancel: cancelOrder })[e.detail.value]());
+      [['edit', 'edit', t('order_edit')], ['move', 'move', t('order_move')], o.kind === 'table' && o.people > 1 ? ['some', 'split', t('order_split')] : null, o.table && !o.seats.length ? ['arrange', 'combine', t('order_arrange')] : null, ['cancel', 'trash', t('order_cancel')]].filter(Boolean).map(([value, ic, label]) => h('sav-menu-item', { value }, icon(ic, { slot: 'prefix' }), label)));
+    more.addEventListener('sav-select', (e) => ({ edit: editOrder, move: () => moveAll(v, o, moved), some: () => moveSome(v, o, moved), arrange: () => arrange(v, o, (d) => { o = d.order; rev = d.rev; drawAll(); }), cancel: cancelOrder })[e.detail.value]());
     const sub = [o.kind === 'table' ? people(o.people) : t('takeaway'), o.due ? t('for_time', { time: clockTime(o.due) }) : elapsed(o.opened), o.phone].filter(Boolean).join(' · ');
     put(head, h('div.row.grow', iconBtn('arrow-left', t('tables'), back, { size: 'lg' }), title(orderName(o), 1, { subtitle: sub })), h('div.row', more, v.can.includes('bill') ? btn(`${t('bill')} · ${money(o.totals.total, v.currency)}`, { icon: 'receipt', size: 'lg', href: `${v.base}/bill/${o.id}` }) : null));
   }
@@ -203,7 +261,7 @@ async function order(box, v, id, live) {
     put(bar, h('span.grow', h('strong', n === 1 ? t('one_to_send') : t('n_to_send', { n })), ' ', h('span.muted', money(draft.reduce((s, x) => s + priceOf(find(x.item) || { price: 0, options: [] }, x.options) * x.qty, 0), v.currency))), primary(t('send'), { icon: 'send', size: 'lg', onclick: send }));
   }
   const detail = (options, note, person, course) => [options.length ? h('small', options.join(' · ')) : null, note ? h('small.note', note) : null, person || course ? h('small.muted', [person ? t('person_n', { n: person }) : '', course ? t('course_n', { n: course }) : ''].filter(Boolean).join(' · ')) : null];
-  const line = (l) => h('div.line-row' + (l.status === 'cancelled' ? '.gone' : ''), h('button.line', { type: 'button', disabled: l.status === 'cancelled', onclick: () => sentBox(l) }, h('b.q', l.qty + '×'), h('span.line-t', h('strong', l.name), detail(l.options.map((x) => x.name), l.note, l.person, 0), h('span.badges', statusBadge(l.status))), h('span.line-p', money(l.price * l.qty, v.currency))),
+  const line = (l) => h('div.line-row' + (l.status === 'cancelled' ? '.gone' : ''), h('button.line', { type: 'button', disabled: l.status === 'cancelled', onclick: () => sentBox(l) }, h('b.q', l.qty + '×'), h('span.line-t', h('strong', l.name), detail(l.options.map((x) => x.name), l.note, l.person, 0), h('span.badges', statusBadge(l.status), l.full === null ? null : badge(cutText(l, v.currency), 'primary'))), h('span.line-p', linePrice(l, v.currency))),
     l.status === 'ready' && v.can.includes('kitchen') ? iconBtn('check', `${t('mark_served')}: ${l.name}`, () => serve([l.id], 'served'), { size: 'lg', appearance: 'outline' }) : null);
   const serve = async (ids, status) => { await api('line.status', { venue: v.id, ids, status }); await reload(); };
   const reload = async () => { const d = await api('order', null, { venue: v.id, id: o.id }); o = d.order; rev = d.rev; drawAll(); };
@@ -227,28 +285,27 @@ async function order(box, v, id, live) {
     const who = persons(l.person), when = courses(l.course);
     const cancel = () => { d.hide(); const why = field(t('why_optional'), '', { maxlength: 120, autocomplete: 'off' }); ask(t('cancel_dish_q', { name: l.name }), t('cancel_dish_text'), t('cancel_dish'), async () => { await call('line.cancel', { id: l.id, reason: why.value }); }, { danger: true, body: h('div.top-gap', why) }); };
     const d = dialog({ title: l.name, body: h('div.stack', h('p.muted.small', [t('line_' + l.status), l.by ? t('by_at', { name: l.by, time: clockTime(l.created) }) : clockTime(l.created), ...l.options.map((x) => x.name)].join(' · ')), h('div.two', qty, who), when, note,
-      h('div.row.wrap', l.status === 'served' && l.station !== 'none' && v.can.includes('kitchen') ? btn(t('not_served'), { icon: 'undo', onclick: async () => { d.hide(); await serve([l.id], 'ready'); } }) : null, btn(t('cancel_dish'), { icon: 'trash', variant: 'danger', appearance: 'ghost', onclick: () => { cancel(); } }))),
+      h('div.row.wrap', l.status === 'served' && l.station !== 'none' && v.can.includes('kitchen') ? btn(t('not_served'), { icon: 'undo', onclick: async () => { d.hide(); await serve([l.id], 'ready'); } }) : null, v.can.includes('bill.edit') && l.qty > l.paid ? btn(t('line_discount'), { icon: 'percent', onclick: () => { d.hide(); lineDiscount(v, l, v.currency, reload); } }) : null, btn(t('cancel_dish'), { icon: 'trash', variant: 'danger', onclick: () => { cancel(); } }))),
     actions: [{ label: t('cancel') }, { label: t('save'), primary: true, run: async () => { await call('line.save', { id: l.id, qty: Number(qty.value) || 1, note: note.value, person: Number(who.value), course: Number(when.value) }); } }] });
   }
 
   // ---- the order as a whole
-  function editOrder() {
+  async function editOrder() {
+    let picker = null;
+    if (o.seats.length) {
+      const f = await api('floor', null, { venue: v.id }), tb = f.rooms.flatMap((r) => r.tables).find((x) => x.id === o.table);
+      if (tb?.shared) picker = seatPicker(tb, new Set(f.orders.filter((x) => x.table === tb.id && x.id !== o.id).flatMap((x) => x.seats)), o.seats);
+    }
     const n = stepper(t('how_many'), o.people, 0, 500), name = field(t('customer'), o.name, { maxlength: 60, autocomplete: 'off' }), phone = field(t('phone_optional'), o.phone, { type: 'tel', maxlength: 40, autocomplete: 'off' });
     const note = h('sav-textarea', { label: t('table_note'), value: o.note, maxlength: 300, rows: 2, help: t('table_note_help') });
-    dialog({ title: orderName(o), body: h('div.stack', o.kind === 'table' ? n : [name, phone], note), actions: [{ label: t('cancel') }, { label: t('save'), primary: true, run: async () => { await call('order.save', { people: Number(n.value) || 0, name: name.value, phone: phone.value, note: note.value }); } }] });
+    dialog({ title: orderName(o), body: h('div.stack', picker || (o.kind === 'table' ? n : [name, phone]), note), actions: [{ label: t('cancel') }, { label: t('save'), primary: true, run: async () => { if (picker && !picker.seats.length) throw { code: 'choose_seats' }; await call('order.save', { people: Number(n.value) || 0, ...(picker ? { seats: picker.seats } : {}), name: name.value, phone: phone.value, note: note.value }); } }] });
   }
-  async function moveOrder() {
-    const f = await api('floor', null, { venue: v.id });
-    const busy = new Set(f.orders.map((x) => x.table));
-    const to = select(t('move_to'), '', f.rooms.flatMap((r) => r.tables.filter((x) => x.id !== o.table).map((x) => [String(x.id), t('table_n', { name: x.name }) + (f.rooms.length > 1 ? ` · ${r.name}` : ''), busy.has(x.id) ? t('move_join') : t('free')])), { searchable: true, required: true, placeholder: t('choose_table') });
-    dialog({ title: t('order_move'), body: h('div.stack', h('p', t('move_text')), to), actions: [{ label: t('cancel') }, { label: t('move'), primary: true, run: async () => {
-      if (!to.value) return false;
-      const d = await api('order.move', { venue: v.id, id: o.id, table: Number(to.value), merge: busy.has(Number(to.value)) });
-      if (d.order.id !== o.id) { const both = [...readDraft(d.order.id), ...draft]; writeDraft(o.id, []); writeDraft(d.order.id, both); }
-      toast(t('moved'));
-      go(`${v.base}/tables/${d.order.id}`);
-    } }] });
-  }
+  /** After people have moved: the order they are in now, with what had been chosen and not sent. */
+  const moved = async (d) => {
+    if (d.order.id !== o.id) { const both = [...readDraft(d.order.id), ...draft]; writeDraft(o.id, []); writeDraft(d.order.id, both); }
+    toast(t('moved'));
+    go(`${v.base}/tables/${d.to || d.order.id}`);
+  };
   const cancelOrder = () => ask(t('order_cancel_q', { name: orderName(o) }), t('order_cancel_text'), t('order_cancel'), async () => { await api('order.cancel', { venue: v.id, id: o.id }); writeDraft(o.id, []); back(); }, { danger: true });
 
   function drawAll() { drawHead(); drawPicker(); drawTicket(); }
@@ -256,5 +313,5 @@ async function order(box, v, id, live) {
   add(box, head, swap, root, bar);
   document.title = `${orderName(o)} · OpenBistro`;
   drawAll();
-  watch(box, 4, async () => { const d = await api('order', null, { venue: v.id, id: o.id, rev }); if (d.same) { drawHead(); return; } if (d.order.status !== 'open') { back(); return; } o = d.order; rev = d.rev; menu = await api('menu', null, { venue: v.id }); drawAll(); });
+  watch(box, async () => { const d = await api('order', null, { venue: v.id, id: o.id, rev }); if (d.same) return false; if (d.order.status !== 'open') { back(); return true; } o = d.order; rev = d.rev; menu = await api('menu', null, { venue: v.id }); drawAll(); return true; });
 }

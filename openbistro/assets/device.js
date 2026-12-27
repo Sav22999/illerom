@@ -5,7 +5,7 @@
 import { h, put, add, icon, btn, primary, dialog, toast, errText, errorBox, loading, notFound, face, hour, job, role, roleTile, tile, title, empty } from './ui.js';
 import { t, getLang } from './i18n.js';
 import { S, api, take, forget } from './store.js';
-import { brand, themeChoice, langChoice, route, sections, frame } from './app.js';
+import { brand, version, themeChoice, langChoice, route, sections, frame } from './app.js';
 import { DAILY } from './pages.js';
 
 let touched = 0; // last time somebody used the page
@@ -31,7 +31,7 @@ export function screen(root, tab = '', sub = '') {
   const on = member && venue.status === 'active';
   const items = on ? sections(v).filter(([k]) => k === '' || DAILY[k]) : [];
   root.classList.toggle('with-side', !!on);
-  put(root, head, on ? frame(member.name, items, '#', tab) : null, page, h('footer.foot', h('div.foot-in', h('span.muted', `${venue.name} · ${S.device.name}`), langChoice(route))));
+  put(root, head, on ? frame(member.name, items, '#', tab) : null, page, h('footer.foot', h('div.foot-in', h('span.muted', `${venue.name} · ${S.device.name} · `, version()), langChoice(route))));
   if (venue.status !== 'active') put(page, empty('lock', t('suspended'), t('suspended_text')));
   else if (member) { if (tab && items.some(([k]) => k === tab)) section(page, v, tab, sub); else work(page, v, member, items); }
   else people(page, venue);

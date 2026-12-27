@@ -65,18 +65,6 @@ function language_name(string $l): string
         'nl' => 'Nederlands', 'no' => 'Norsk', 'pl' => 'Polski', 'pt' => 'Português', 'ro' => 'Română', 'sk' => 'Slovenčina', 'sl' => 'Slovenščina', 'sq' => 'Shqip', 'sv' => 'Svenska', 'tr' => 'Türkçe', 'uk' => 'Українська', 'zh' => '中文'][$l] ?? $l;
 }
 
-/** The stretches of opening of a local day, as moments: a time to that comes before the time from is of the next day. */
-function openings(array $v, DateTimeImmutable $day): array
-{
-    $out = [];
-    foreach (hours_of($v)[(int)$day->format('N') - 1] as [$from, $to]) {
-        $a = $day->setTime((int)substr($from, 0, 2), (int)substr($from, 3));
-        $b = $day->setTime((int)substr($to, 0, 2), (int)substr($to, 3));
-        $out[] = [$a, $b <= $a ? $b->modify('+1 day') : $b];
-    }
-    return $out;
-}
-
 /** [is it open?, until when or from when today (HH:MM) or null]; null when the venue has not written its hours. */
 function open_now(array $v): ?array
 {
@@ -150,7 +138,7 @@ function page_top(string $lang, array $x, array $o): void
 function page_end(string $lang, array $x, string $up): void
 {
     echo '<footer class="end"><p><a class="made" href="' . $up . ($lang === 'it' ? '?lang=it' : '?lang=en') . '"><img src="' . $up . 'icons/icon.svg" width="28" height="28" alt=""><span>' . $x['made'] . ' <b>OpenBistro</b></span></a></p><p><a href="' . $up . 'privacy.html' . ($lang === 'it' ? '' : '#en') . '">' . $x['privacy'] . '</a><span data-theme="' . $x['theme'] . '"></span></p></footer>'
-        . '<script defer src="' . asset('../assets/sav/sav.js', $up) . '"></script><script type="module" src="' . asset('assets/public.js', $up) . '"></script></body></html>';
+        . '<script defer src="' . asset('../assets/sav/sav.js', $up) . '" data-flag-base="' . $up . '../assets/sav/flags/1.0.0/"></script><script type="module" src="' . asset('assets/public.js', $up) . '"></script></body></html>';
 }
 
 /** A page that is not there (or not any more). */

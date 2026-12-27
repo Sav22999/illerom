@@ -19,11 +19,19 @@ function worker(int $venueId, string $need, bool $write = true): array
         if ($d['venue']['status'] !== 'active') fail('venue_suspended', 403);
         if (!in_array($need, DAILY[$d['member']['role']], true)) fail('forbidden', 403);
         if ($post) q('UPDATE ' . t('devices') . ' SET used_at = ? WHERE id = ?', [now_utc(), $d['id']]); // somebody is working on it
+        if (!$post) retry_webhooks();
         return [$d['venue'], $d['member'], $d];
     }
+    if (!$post) retry_webhooks();
     $u = require_user();
     if ($post) require_csrf($u);
     return [...my_venue($venueId, $u, $need, $write), null];
+}
+
+/** The screens ask every few seconds: now and then one of them also sends what a webhook has not taken yet. */
+function retry_webhooks(): void
+{
+    if (function_exists('fastcgi_finish_request') && random_int(1, 60) === 1 && webhooks_waiting()) flush_webhooks_later();
 }
 
 /** The venue of the request: in the body of a POST, in the address otherwise. */
@@ -44,10 +52,10 @@ function same_revision(array $v): void
     if (isset($_GET['rev']) && (string)$v['rev'] === (string)$_GET['rev']) send_json(['ok' => true, 'same' => true]);
 }
 
-/** Somebody told the kitchen, the dining room or another program about it: filled in by lib/open-api.php. */
+/** Something happened that other programs may want to know (EVENTS in lib/open-api.php). */
 function emit(int $venueId, string $event, array $data): void
 {
-    if (function_exists('queue_webhooks')) queue_webhooks($venueId, $event, $data);
+    queue_webhooks($venueId, $event, $data);
 }
 
 /** The venue, held until the end of the transaction. */
@@ -91,4 +99,16 @@ function start_of_day(array $v): string
 function local_moment(array $v, string $day, int $hour, int $minute = 0): string
 {
     return (new DateTimeImmutable($day, new DateTimeZone($v['timezone'])))->setTime($hour, $minute)->setTimezone(new DateTimeZone('UTC'))->format('Y-m-d H:i:s');
+}
+
+/** The stretches of opening of a local day, as moments: a time to that comes before the time from is of the next day. */
+function openings(array $v, DateTimeImmutable $day): array
+{
+    $out = [];
+    foreach (hours_of($v)[(int)$day->format('N') - 1] as [$from, $to]) {
+        $a = $day->setTime((int)substr($from, 0, 2), (int)substr($from, 3));
+        $b = $day->setTime((int)substr($to, 0, 2), (int)substr($to, 3));
+        $out[] = [$a, $b <= $a ? $b->modify('+1 day') : $b];
+    }
+    return $out;
 }

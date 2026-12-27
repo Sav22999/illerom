@@ -22,7 +22,7 @@ const FOREVER = '9999-12-31 00:00:00';
 
 function category_out(array $c): array
 {
-    return ['id' => (int)$c['id'], 'name' => $c['name'], 'description' => $c['description'], 'name2' => $c['name2'], 'description2' => $c['description2'], 'station' => $c['station'], 'course' => (int)$c['course'], 'public' => (bool)$c['public']];
+    return ['id' => (int)$c['id'], 'name' => $c['name'], 'description' => $c['description'], 'name2' => $c['name2'], 'description2' => $c['description2'], 'station' => $c['station'], 'course' => (int)$c['course'], 'tax' => $c['tax_id'] === null ? null : (int)$c['tax_id'], 'public' => (bool)$c['public']];
 }
 
 function words(string $list): array
@@ -39,7 +39,7 @@ function sold_out(array $i): ?string
 
 function item_out(array $i): array
 {
-    return ['id' => (int)$i['id'], 'category' => (int)$i['category_id'], 'name' => $i['name'], 'description' => $i['description'], 'name2' => $i['name2'], 'description2' => $i['description2'], 'price' => (int)$i['price'],
+    return ['id' => (int)$i['id'], 'category' => (int)$i['category_id'], 'name' => $i['name'], 'description' => $i['description'], 'name2' => $i['name2'], 'description2' => $i['description2'], 'price' => (int)$i['price'], 'tax' => $i['tax_id'] === null ? null : (int)$i['tax_id'],
         'image' => image_url($i), 'allergens' => words($i['allergens']), 'allergensOk' => (bool)$i['allergens_ok'], 'tags' => words($i['tags']),
         'options' => json_decode((string)$i['options'], true) ?: [], 'public' => (bool)$i['public'], 'active' => (bool)$i['active'], 'soldOut' => sold_out($i), 'soldOutHide' => (bool)$i['soldout_hide']];
 }
@@ -238,6 +238,14 @@ function next_sort(string $table, array $v): int
 
 // ---------- Routes ----------
 
+/** A dish runs out, or comes back. $what: null (there is), 'today', 'off' (until somebody says so). */
+function set_stock(array $v, array $i, $what, bool $hide): void
+{
+    if (!in_array($what, [null, 'today', 'off'], true)) fail('bad_request', 422);
+    q('UPDATE ' . t('items') . ' SET soldout_until = ?, soldout_hide = ? WHERE id = ?', [$what === null ? null : ($what === 'today' ? end_of_day($v) : FOREVER), $what === null ? 0 : (int)$hide, $i['id']]);
+    touch_venue((int)$v['id']);
+}
+
 function menu_route(string $r): void
 {
     switch ($r) {
@@ -245,7 +253,7 @@ function menu_route(string $r): void
             only('GET');
             [$v, $m] = worker(venue_id(), 'menu.stock', false);
             same_revision($v);
-            send_json(['ok' => true, 'rev' => (string)$v['rev']] + menu_of($v) + ['soldOutHide' => (bool)$v['soldout_hide'], 'lang2' => $v['lang2']] + (can($m['role'], 'menu.edit') ? ['page' => page_out($v)] : []));
+            send_json(['ok' => true, 'rev' => (string)$v['rev']] + menu_of($v) + ['soldOutHide' => (bool)$v['soldout_hide'], 'lang2' => $v['lang2']] + (can($m['role'], 'menu.edit') ? ['page' => page_out($v), 'taxes' => taxes_of($v)] : []));
 
         case 'menu.settings': // {venue, slug, public, index, about, lang, lang2, soldOutHide, hours}
             $u = writer();
@@ -263,21 +271,21 @@ function menu_route(string $r): void
             });
             send_json(['ok' => true, 'page' => page_out(venue_row((int)$v['id']))]);
 
-        case 'category.save': // {venue, id?, name, description, station, course, public}
+        case 'category.save': // {venue, id?, name, description, station, course, tax, public}
             $u = writer();
             $b = body();
             $id = atomic(function () use ($u, $b): int {
                 [$v] = lock_venue(venue_id(), $u, 'menu.edit');
-                $in = ['name' => s($b, 'name', 80), 'description' => s($b, 'description', 300), 'name2' => s($b, 'name2', 80), 'description2' => s($b, 'description2', 300), 'station' => s($b, 'station', 10), 'course' => min(MAX_COURSES, max(1, (int)($b['course'] ?? 1))), 'public' => (int)!empty($b['public'])];
+                $in = ['name' => s($b, 'name', 80), 'description' => s($b, 'description', 300), 'name2' => s($b, 'name2', 80), 'description2' => s($b, 'description2', 300), 'tax_id' => tax_input($b, $v), 'station' => s($b, 'station', 10), 'course' => min(MAX_COURSES, max(1, (int)($b['course'] ?? 1))), 'public' => (int)!empty($b['public'])];
                 if ($in['name'] === '') fail('category_name_required', 422);
                 if (!in_array($in['station'], STATIONS, true)) fail('bad_request', 422);
                 $id = (int)($b['id'] ?? 0);
                 if ($id) {
                     if (!q('SELECT 1 FROM ' . t('categories') . ' WHERE id = ? AND venue_id = ?', [$id, $v['id']])->fetchColumn()) fail('not_found', 404);
-                    q('UPDATE ' . t('categories') . ' SET name = ?, description = ?, name2 = ?, description2 = ?, station = ?, course = ?, public = ? WHERE id = ?', [...array_values($in), $id]);
+                    q('UPDATE ' . t('categories') . ' SET name = ?, description = ?, name2 = ?, description2 = ?, tax_id = ?, station = ?, course = ?, public = ? WHERE id = ?', [...array_values($in), $id]);
                 } else {
                     if ((int)q('SELECT COUNT(*) FROM ' . t('categories') . ' WHERE venue_id = ?', [$v['id']])->fetchColumn() >= MAX_CATEGORIES) fail('too_many', 409);
-                    q('INSERT INTO ' . t('categories') . ' (name, description, name2, description2, station, course, public, venue_id, sort) VALUES (?,?,?,?,?,?,?,?,?)', [...array_values($in), $v['id'], next_sort('categories', $v)]);
+                    q('INSERT INTO ' . t('categories') . ' (name, description, name2, description2, tax_id, station, course, public, venue_id, sort) VALUES (?,?,?,?,?,?,?,?,?,?)', [...array_values($in), $v['id'], next_sort('categories', $v)]);
                     $id = (int)db()->lastInsertId();
                 }
                 touch_venue((int)$v['id']);
@@ -298,13 +306,13 @@ function menu_route(string $r): void
             array_map('drop_image', $gone);
             send_json(['ok' => true]);
 
-        case 'item.save': // {venue, id?, category, name, description, price, allergens, allergensOk, tags, options, public, active}
+        case 'item.save': // {venue, id?, category, name, description, price (tax included), tax, allergens, allergensOk, tags, options, public, active}
             $u = writer();
             $b = body();
             $id = atomic(function () use ($u, $b): int {
                 [$v] = lock_venue(venue_id(), $u, 'menu.edit');
                 $c = venue_category((int)($b['category'] ?? 0), $v);
-                $in = ['category_id' => $c['id'], 'name' => s($b, 'name', 100), 'description' => s($b, 'description', 500), 'name2' => s($b, 'name2', 100), 'description2' => s($b, 'description2', 500), 'price' => amount($b['price'] ?? null), 'allergens' => codes($b, 'allergens', ALLERGENS),
+                $in = ['category_id' => $c['id'], 'name' => s($b, 'name', 100), 'description' => s($b, 'description', 500), 'name2' => s($b, 'name2', 100), 'description2' => s($b, 'description2', 500), 'price' => amount($b['price'] ?? null), 'tax_id' => tax_input($b, $v), 'allergens' => codes($b, 'allergens', ALLERGENS),
                     'allergens_ok' => (int)!empty($b['allergensOk']), 'tags' => codes($b, 'tags', ITEM_TAGS), 'options' => options_input($b), 'public' => (int)!empty($b['public']), 'active' => (int)!empty($b['active'])];
                 if ($in['allergens'] !== '') $in['allergens_ok'] = 1;
                 if ($in['name'] === '') fail('item_name_required', 422);
@@ -348,10 +356,7 @@ function menu_route(string $r): void
             [$v] = worker(venue_id(), 'menu.stock');
             $b = body();
             $i = venue_item((int)($b['id'] ?? 0), $v);
-            $what = $b['soldOut'] ?? null;
-            if (!in_array($what, [null, 'today', 'off'], true)) fail('bad_request', 422);
-            q('UPDATE ' . t('items') . ' SET soldout_until = ?, soldout_hide = ? WHERE id = ?', [$what === null ? null : ($what === 'today' ? end_of_day($v) : FOREVER), $what === null ? 0 : (int)!empty($b['hide']), $i['id']]);
-            touch_venue((int)$v['id']);
+            set_stock($v, $i, $b['soldOut'] ?? null, !empty($b['hide']));
             send_json(['ok' => true, 'item' => item_out(venue_item((int)$i['id'], $v))]);
 
         case 'menu.sort': // {venue, categories: [ids]} or {venue, items: [ids]}

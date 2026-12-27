@@ -1,7 +1,7 @@
 {
   "name": "OpenBistro",
   "short_name": "OpenBistro",
-  "description": "Your restaurant manager and menu.",
+  "description": "Run your restaurant: tables, orders, menu and bills.",
   "id": "./",
   "start_url": "./app/",
   "scope": "./",

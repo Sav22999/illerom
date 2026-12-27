@@ -1,5 +1,6 @@
 /** The public pages of a venue. The menu is already in the page: this adds the filters, the theme, and marks the category on the screen. */
 import { ICONS } from './icons.js';
+import { langChoice } from './lang.js';
 
 const make = (tag, attrs = {}, text = '') => { const n = document.createElement(tag); for (const [k, v] of Object.entries(attrs)) n.setAttribute(k, v); n.textContent = text; return n; };
 await customElements.whenDefined('sav-chip-group');
@@ -11,6 +12,8 @@ if (box) {
   c.addEventListener('change', () => localStorage.setItem('openbistro-theme', c.value));
   box.append(c);
 }
+
+for (const n of document.querySelectorAll('.langs')) langChoice(n);
 
 // ---- the filters: dishes without some allergens, or only of a diet
 const filters = document.querySelector('.filters');

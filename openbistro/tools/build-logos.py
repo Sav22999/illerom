@@ -19,7 +19,7 @@ OUT = ROOT / 'brand'
 CHROME = os.environ.get('CHROME', '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome')
 CORAL, TEAL, CREAM = '#FF6B52', '#1F4B57', '#FFF0DA'
 OPEN_LIGHT = '#C8402A'  # the coral, darker: readable on a light background
-PAYOFF = {'en': 'Your restaurant manager and menu', 'it': 'Il gestionale e il menu del tuo ristorante'}
+PAYOFF = {'en': 'Run your restaurant: tables, orders, menu and bills', 'it': 'Gestisci il tuo ristorante: tavoli, ordini, menu e conti'}
 
 fonts = {}
 def font(weight):
@@ -120,7 +120,7 @@ def og(lang):
     """The picture of a shared link: the lockup and the payoff on the cream, the four tiles large at the side."""
     big = '<g transform="translate(738 113) scale(.789)">' + full.replace('id="r"', 'id="o"').replace('#r)', '#o)') + '</g>'
     n, _ = name(72, 300, 118, OPEN_LIGHT, TEAL)
-    words = {'en': ['Your restaurant manager', 'and menu.'], 'it': ['Il gestionale e il menu', 'del tuo ristorante.']}[lang]
+    words = {'en': ['Run your restaurant: tables,', 'orders, menu and bills.'], 'it': ['Gestisci il tuo ristorante:', 'tavoli, ordini, menu e conti.']}[lang]
     lines = ''.join(f'<path fill="#1B2B30" d="{text(s, 520, 43, 76, 372 + i * 56, -.012)[0]}"/>' for i, s in enumerate(words))
     foot = {'en': 'Free and open source', 'it': 'Gratuito e open source'}[lang]
     lines += f'<path fill="#5A6A6E" d="{text(foot, 520, 27, 76, 540, -.005)[0]}"/>'

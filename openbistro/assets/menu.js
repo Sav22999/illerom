@@ -2,8 +2,9 @@
  * The menu of a venue: the list with what has run out (all the staff), the pages of a dish and of the public menu (who may
  * edit). Used by the app with an account and by the shared devices: `v` is where we are ({id, base, can, currency, …}).
  */
-import { h, put, add, icon, btn, primary, dialog, ask, title, item, badge, empty, field, select, toast, fail, go, money, priceField, chips, chosen, toggle, iconBtn, searchField, same } from './ui.js';
+import { h, put, add, icon, btn, primary, dialog, ask, title, item, badge, empty, field, select, toast, fail, go, money, priceField, chips, chosen, toggle, iconBtn, searchField, same, plain, loc, watch } from './ui.js';
 import { t, getLang, has } from './i18n.js';
+import { code, tag } from './lang.js';
 import { api } from './store.js';
 import { route } from './app.js';
 import { qrSvg } from './qr.js';
@@ -60,6 +61,15 @@ function list(box, v, m, edit) {
   add(box, h('div.stack.tight', searchField(t('find_dish'), (x) => { words = same(x); draw(); }), pick), out,
     edit ? h('div.row.wrap', btn(t('add_category'), { icon: 'plus', onclick: () => { categoryBox(v, m, null); } }), m.categories.length > 1 ? btn(t('categories'), { icon: 'list', onclick: () => { sorter(v, t('categories'), 'categories', m.categories); } }) : null) : null);
   draw();
+  watch(box, async () => {
+    const n = await api('menu', null, { venue: v.id, rev: m.rev });
+    if (n.same) return false;
+    const names = (x) => JSON.stringify(x.categories.map((c) => [c.id, c.name]));
+    if (names(n) !== names(m)) { go(base); return true; } // the page again
+    Object.assign(m, n);
+    draw();
+    return true;
+  });
 }
 
 /** Is it available? One tap for everybody who works. */
@@ -77,6 +87,11 @@ function sorter(v, heading, what, rows) {
   dialog({ title: heading, body: h('div.stack', h('p.muted.small', t('sort_help')), s), actions: [{ label: t('cancel') }, { label: t('save'), primary: true, run: async () => { await api('menu.sort', { venue: v.id, [what]: [...s.querySelectorAll('[data-id]')].map((x) => Number(x.dataset.id)) }); toast(t('saved')); route(); } }] });
 }
 
+const rateName = (r) => (r ? `${r.name} ${new Intl.NumberFormat(loc()).format(r.rate)}%` : t('no_rate'));
+const mainRate = (m) => m.taxes.find((r) => r.main) || null;
+const categoryRate = (m, id) => m.taxes.find((r) => r.id === m.categories.find((c) => String(c.id) === String(id))?.tax) || mainRate(m);
+const taxSelect = (m, value, first) => select(t('tax'), String(value || 0), [['0', first()], ...m.taxes.map((r) => [String(r.id), rateName(r)])]);
+
 function categoryBox(v, m, c) {
   const lang2 = m.page.lang2;
   const f = {
@@ -84,13 +99,14 @@ function categoryBox(v, m, c) {
     name2: field(t('in_lang', { field: t('name'), lang: langIn(lang2 || 'en') }), c?.name2, { maxlength: 80, autocomplete: 'off' }), description2: field(t('in_lang', { field: t('description'), lang: langIn(lang2 || 'en') }), c?.description2, { maxlength: 300 }),
     station: select(t('station'), c?.station || 'kitchen', STATIONS.map((x) => [x, t('st_' + x)])), course: select(t('course'), String(c?.course || 1), [1, 2, 3, 4, 5].map((n) => [String(n), t('course_n', { n })])),
   };
+  const tax = m.taxes.length ? taxSelect(m, c?.tax, () => t('as_venue', { rate: rateName(mainRate(m)) })) : null;
   const pub = toggle(t('on_public'), c?.public !== false, t('on_public_help'));
   const mine = c ? m.items.filter((i) => i.category === c.id) : [];
   const d = dialog({
     title: c ? c.name : t('new_category'), width: '34rem',
-    body: h('div.stack', f.name, f.description, lang2 ? [f.name2, f.description2] : null, h('div.two', f.station, f.course), pub, c ? h('div.row.wrap', mine.length > 1 ? btn(t('sort_dishes'), { icon: 'list', onclick: () => { d.hide(); sorter(v, c.name, 'items', mine); } }) : null,
+    body: h('div.stack', f.name, f.description, lang2 ? [f.name2, f.description2] : null, h('div.two', f.station, f.course), tax, pub, c ? h('div.row.wrap', mine.length > 1 ? btn(t('sort_dishes'), { icon: 'list', onclick: () => { d.hide(); sorter(v, c.name, 'items', mine); } }) : null,
       btn(t('delete_category'), { icon: 'trash', variant: 'danger', appearance: 'ghost', onclick: () => { d.hide(); ask(t('delete_dish_q', { name: c.name }), mine.length ? t('delete_category_text', { n: mine.length }) : t('delete_dish_text'), t('delete_category'), async () => { await api('category.delete', { venue: v.id, id: c.id }); route(); }, { danger: true }); } })) : null),
-    actions: [{ label: t('cancel') }, { label: t(c ? 'save' : 'add'), primary: true, run: async () => { await api('category.save', { venue: v.id, id: c?.id, ...Object.fromEntries(Object.entries(f).map(([k, x]) => [k, x.value])), course: Number(f.course.value), public: !!pub.checked }); toast(t('saved')); route(); } }],
+    actions: [{ label: t('cancel') }, { label: t(c ? 'save' : 'add'), primary: true, run: async () => { await api('category.save', { venue: v.id, id: c?.id, ...Object.fromEntries(Object.entries(f).map(([k, x]) => [k, x.value])), course: Number(f.course.value), tax: tax ? Number(tax.value) || null : c?.tax, public: !!pub.checked }); toast(t('saved')); route(); } }],
   });
 }
 
@@ -115,8 +131,30 @@ function editor(box, v, m, i, from = null, category = 0) {
   const lang2 = m.page.lang2;
   const back = () => go(v.base + '/menu');
   const name = field(t('dish_name'), from ? t('copy_of', { name: x.name }) : x.name, { maxlength: 100, required: true, autocomplete: 'off' });
-  const price = priceField(t('price'), x.price, v.currency, { required: true });
+  const price = priceField(t(m.taxes.length ? 'price_gross' : 'price'), x.price, v.currency, { required: true });
   const cat = select(t('category'), String(x.category || category || m.categories[0].id), m.categories.map((c) => [String(c.id), c.name]));
+  // the tax: the price is always the one the customer pays; written without tax, it is worked out
+  const rates = m.taxes;
+  const tax = rates.length ? taxSelect(m, x.tax, () => t('as_category', { rate: rateName(categoryRate(m, cat.value)) })) : null;
+  const net = rates.length ? priceField(t('price_net'), null, v.currency) : null;
+  const taxSays = h('p.muted.small', { role: 'status' });
+  if (tax) {
+    let from = price; // the one written last stays, the other follows
+    const rate = () => rates.find((r) => String(r.id) === String(tax.value))?.rate ?? categoryRate(m, cat.value)?.rate ?? null;
+    const follow = () => {
+      const k = 1 + (rate() ?? 0) / 100;
+      let gross = null;
+      try {
+        if (String(from.value).trim() !== '') { const n = from.cents; gross = from === price ? n : Math.round(n * k); const other = from === price ? net : price; other.value = plain(from === price ? Math.round(n / k) : gross, v.currency); }
+      } catch { /* being written */ }
+      taxSays.textContent = rate() === null ? t('no_rate_yet') : gross === null ? '' : t('tax_says', { rate: rateName(rates.find((r) => String(r.id) === String(tax.value)) || categoryRate(m, cat.value)), amount: money(gross - Math.round(gross / k), v.currency) });
+    };
+    price.addEventListener('input', () => { from = price; follow(); });
+    net.addEventListener('input', () => { from = net; follow(); });
+    tax.addEventListener('change', follow);
+    cat.addEventListener('change', () => { tax.querySelector('option').textContent = t('as_category', { rate: rateName(categoryRate(m, cat.value)) }); follow(); });
+    follow();
+  }
   const text = (label, value) => h('sav-textarea', { label, value: value || '', maxlength: 500, rows: 2 });
   const description = text(t('description'), x.description);
   description.setAttribute('help', t('description_help'));
@@ -145,7 +183,7 @@ function editor(box, v, m, i, from = null, category = 0) {
   drawPic();
 
   const save = async () => {
-    const { id } = await api('item.save', { venue: v.id, id: i?.id, category: Number(cat.value), name: name.value, price: price.cents, description: description.value, name2: name2?.value ?? x.name2 ?? '', description2: description2?.value ?? x.description2 ?? '', allergens: chosen(al), allergensOk: !!none.checked, tags: chosen(tags), options: groups.read(), public: !!pub.checked, active: !!active.checked });
+    const { id } = await api('item.save', { venue: v.id, id: i?.id, category: Number(cat.value), name: name.value, price: price.cents, tax: tax ? Number(tax.value) || null : x.tax, description: description.value, name2: name2?.value ?? x.name2 ?? '', description2: description2?.value ?? x.description2 ?? '', allergens: chosen(al), allergensOk: !!none.checked, tags: chosen(tags), options: groups.read(), public: !!pub.checked, active: !!active.checked });
     if (photo || (photo === '' && had)) await api('item.image', { venue: v.id, id, image: photo });
     toast(t('saved'));
     back();
@@ -154,12 +192,13 @@ function editor(box, v, m, i, from = null, category = 0) {
   const card = (head, ...kids) => h('sav-card', h('div.stack', head, kids));
   add(box, h('div.form.stack.big', h('div.row', iconBtn('arrow-left', t('back'), back), title(i ? i.name : t('new_dish'), 1)),
     card(null, name, h('div.two', price, cat), description, name2, description2),
+    tax ? card(title(t('taxes'), 2, { subtitle: t('taxes_dish') }), h('div.two', net, tax), taxSays) : null,
     card(title(t('photo')), pic),
     card(title(t('allergens'), 2, { subtitle: t('allergens_help') }), al, none),
     card(title(t('tags')), tags),
     card(title(t('options'), 2, { subtitle: t('options_help') }), groups.box),
     card(title(t('visibility')), pub, active),
-    i ? h('div.row.wrap', btn(t('duplicate'), { icon: 'copy', appearance: 'ghost', onclick: () => { copied = { ...i }; go(v.base + '/menu/new-copy'); } }), btn(t('delete_dish'), { icon: 'trash', variant: 'danger', appearance: 'ghost', onclick: () => { ask(t('delete_dish_q', { name: i.name }), t('delete_dish_text'), t('delete_dish'), async () => { await api('item.delete', { venue: v.id, id: i.id }); toast(t('dish_deleted')); back(); }, { danger: true }); } })) : null,
+    i ? h('div.row.wrap', btn(t('duplicate'), { icon: 'copy', onclick: () => { copied = { ...i }; go(v.base + '/menu/new-copy'); } }), btn(t('delete_dish'), { icon: 'trash', variant: 'danger', onclick: () => { ask(t('delete_dish_q', { name: i.name }), t('delete_dish_text'), t('delete_dish'), async () => { await api('item.delete', { venue: v.id, id: i.id }); toast(t('dish_deleted')); back(); }, { danger: true }); } })) : null,
     h('div.row.end.bar', btn(t('cancel'), { size: 'lg', onclick: back }), primary(t('save'), { size: 'lg', onclick: save }))));
 }
 
@@ -183,7 +222,7 @@ function optionsEditor(start, cur) {
     const sync = () => { g.required.hidden = g.many.value === 'many'; };
     g.many.addEventListener('change', sync);
     sync();
-    g.box = h('fieldset.group', h('div.two', g.name, g.many), g.required, g.list, h('div.row.wrap', btn(t('add_choice'), { icon: 'plus', onclick: () => { choice(g).name.focus(); } }), btn(t('remove_group'), { icon: 'trash', appearance: 'ghost', onclick: () => { drop(g); } })));
+    g.box = h('fieldset.group', h('div.two', g.name, g.many), g.required, g.list, h('div.row.wrap', btn(t('add_choice'), { icon: 'plus', onclick: () => { choice(g).name.focus(); } }), btn(t('remove_group'), { icon: 'trash', onclick: () => { drop(g); } })));
     (o.choices || [{}, {}]).forEach((c) => choice(g, c));
     groups.push(g);
     out.append(g.box);
@@ -218,7 +257,7 @@ export function download(name, blob) {
 export function qrButtons(url, name) {
   const svg = qrSvg(url, { size: 1024 });
   const png = () => new Promise((ok, no) => { const im = new Image(); im.onload = () => { const c = h('canvas', { width: 1024, height: 1024 }); c.getContext('2d').drawImage(im, 0, 0, 1024, 1024); c.toBlob((b) => { download(name + '.png', b); ok(); }, 'image/png'); }; im.onerror = () => no(new Error('svg')); im.src = 'data:image/svg+xml,' + encodeURIComponent(svg); });
-  return [btn(t('qr_png'), { icon: 'download', onclick: png }), btn(t('qr_svg'), { icon: 'printer', appearance: 'ghost', onclick: () => { download(name + '.svg', new Blob([svg], { type: 'image/svg+xml' })); } })];
+  return [btn(t('qr_png'), { icon: 'download', onclick: png }), btn(t('qr_svg'), { icon: 'printer', onclick: () => { download(name + '.svg', new Blob([svg], { type: 'image/svg+xml' })); } })];
 }
 export const qrPicture = (url, alt) => h('img.qr', { src: 'data:image/svg+xml,' + encodeURIComponent(qrSvg(url)), alt, width: 220, height: 220 });
 
@@ -229,13 +268,13 @@ function publicPage(box, v, m) {
   const index = toggle(t('page_index'), p.index, t('page_index_help'));
   const slug = field(t('page_address'), p.suggested, { maxlength: 60, autocomplete: 'off', autocapitalize: 'none', spellcheck: 'false', help: p.slug ? t('page_address_help') : root });
   const about = h('sav-textarea', { label: t('about_venue'), help: t('about_help'), value: p.about, maxlength: 400, rows: 3 });
-  const choices = LANGS.map((l) => [l, langName(l)]).sort((a, b) => a[1].localeCompare(b[1]));
-  const lang = select(t('menu_lang'), p.lang, choices, { searchable: true });
-  const lang2 = select(t('menu_lang2'), p.lang2 || 'none', [['none', t('none_f')], ...choices], { searchable: true, help: t('menu_lang2_help') });
+  const languages = (label, value, o) => h('sav-language-choice', { label, value: tag(value), include: LANGS.map(tag).join(','), 'no-code': true, 'sheet-on-mobile': true, ...o });
+  const lang = languages(t('menu_lang'), p.lang);
+  const lang2 = languages(t('menu_lang2'), p.lang2, { clearable: true, placeholder: t('none_f'), help: t('menu_lang2_help') });
   const out = h('sav-radio-group', { label: t('when_out'), value: p.soldOutHide ? 'hide' : 'grey', help: t('when_out_help') }, h('sav-radio', { value: 'grey' }, t('out_grey')), h('sav-radio', { value: 'hide' }, t('out_hide')));
   const hours = hoursEditor(p.hours);
   const save = async () => {
-    const d = await api('menu.settings', { venue: v.id, public: !!on.checked, index: !!index.checked, slug: slug.value, about: about.value, lang: lang.value, lang2: lang2.value === 'none' ? '' : lang2.value, soldOutHide: out.value === 'hide', hours: hours.read() });
+    const d = await api('menu.settings', { venue: v.id, public: !!on.checked, index: !!index.checked, slug: slug.value, about: about.value, lang: code(lang.value), lang2: code(lang2.value), soldOutHide: out.value === 'hide', hours: hours.read() });
     toast(t(d.page.public && !p.public ? 'page_saved_on' : 'saved'));
     route();
   };

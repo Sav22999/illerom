@@ -20,7 +20,7 @@ const APP_NAME = 'OpenBistro';
 const APP_FOLDER = 'openbistro';
 const AUTH_COOKIE = 'openbistro_auth';
 const CODE_COOKIE = 'openbistro_code';
-const SCHEMA_VERSION = 3;
+const SCHEMA_VERSION = 5;
 const LANGS = ['en', 'it'];
 const ROLE_PERSON = 1;
 const ROLE_MASTER = 10;
@@ -194,6 +194,7 @@ function send_json($data, int $code = 200): void
     header('Content-Type: application/json; charset=utf-8');
     header('Cache-Control: no-store');
     header('X-Content-Type-Options: nosniff');
+    header('OpenBistro-Version: ' . app_version()); // an open page sees that a new one is out
     echo json_encode($data, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
     exit;
 }
@@ -313,6 +314,7 @@ function public_user(array $u): array
         'lang' => $u['ui_lang'],
         'master' => (int)$u['role'] >= ROLE_MASTER,
         'canCreate' => (bool)$u['can_create'] || (int)$u['role'] >= ROLE_MASTER,
+        'canApi' => (bool)$u['can_api'] || (int)$u['role'] >= ROLE_MASTER,
         'savLinked' => !empty($u['sav_sub']),
         'created' => iso($u['created_at']),
     ];
@@ -351,10 +353,17 @@ function record_attempt(string $kind, ?string $key = null): void
     q('INSERT INTO ' . t('attempts') . ' (kind, ip, created_at) VALUES (?,?,?)', [$kind, $key ?? client_ip(), now_utc()]);
 }
 
+require_once __DIR__ . '/version.php';
 require_once __DIR__ . '/mail.php';
 require_once __DIR__ . '/venues.php';
 require_once __DIR__ . '/work.php';
+require_once __DIR__ . '/taxes.php';
 require_once __DIR__ . '/menu.php';
 require_once __DIR__ . '/rooms.php';
 require_once __DIR__ . '/orders.php';
+require_once __DIR__ . '/seating.php';
 require_once __DIR__ . '/bill.php';
+require_once __DIR__ . '/bookings.php';
+require_once __DIR__ . '/open-api.php';
+require_once __DIR__ . '/stats.php';
+require_once __DIR__ . '/shifts.php';

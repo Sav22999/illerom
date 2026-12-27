@@ -40,6 +40,7 @@ export function dialog({ title, body, actions = [], width = '30rem', onclose }) 
   const d = h('sav-dialog', { label: title, style: `--width:min(${width}, calc(100vw - 2rem))`, 'sheet-on-mobile': true });
   const err = h('sav-alert', { variant: 'danger', hidden: true, class: 'dlg-err' });
   d.append(...clean([body]), err);
+  d.classList.toggle('bare', !actions.length);
   for (const a of actions) {
     const b = h('sav-button', { slot: 'footer', variant: a.danger ? 'danger' : a.primary ? 'primary' : 'neutral', appearance: a.primary || a.danger ? 'solid' : 'outline' }, a.label);
     b.addEventListener('click', async () => {
@@ -127,7 +128,9 @@ export const toggle = (label, on, help) => h('sav-switch', { checked: !!on, help
 export const iconBtn = (ic, label, onclick, o = {}) => btn(null, { icon: ic, label, title: label, appearance: 'ghost', onclick, ...o });
 /** A field to look for something, that says what is written while typing. */
 export function searchField(label, run) {
-  const f = h('sav-search', { placeholder: label, 'aria-label': label, live: true, 'min-chars': 1 });
+  const f = h('sav-search.finder', { placeholder: label, 'aria-label': label, live: true, 'min-chars': 1 });
+  // the results are in the page: no list under the field, and one × only
+  customElements.whenDefined('sav-search').then(() => requestAnimationFrame(() => { const i = f.native; if (!i) return; i.type = 'text'; for (const a of ['role', 'aria-autocomplete', 'aria-expanded', 'aria-controls']) i.removeAttribute(a); i.setAttribute('aria-label', label); }));
   const tell = () => run(String(f.value || '').trim().toLowerCase());
   f.addEventListener('sav-search', tell);
   f.addEventListener('input', tell);
@@ -137,16 +140,31 @@ export const same = (a) => a.normalize('NFD').replace(/[\u0300-\u036f]/g, '').to
 
 // ------------------------------------------------------------------ screens that follow what the others do
 
-/** Runs every few seconds while the box is on the page, nobody has a dialog open and the page is in front. */
-export function watch(box, seconds, run) {
-  let busy = false, shown = false;
-  const id = setInterval(async () => {
-    if (!box.isConnected) { if (shown) clearInterval(id); return; }
+/**
+ * Follows what the others do: run() asks whether something is new (nearly always the answer is one line) and returns true if it was.
+ * It goes on while the box is on the page, the page is in front and nobody has a dialog open; at once when the page comes back
+ * to the front. After some minutes in which nothing happens and nobody touches the screen it asks less often.
+ */
+const PACE = 1500, IDLE_PACE = 4000, IDLE_AFTER = 3 * 60000;
+let lastTouch = Date.now();
+for (const e of ['pointerdown', 'keydown']) addEventListener(e, () => { lastTouch = Date.now(); }, { passive: true, capture: true });
+export function watch(box, run, every = PACE) {
+  let timer, busy = false, shown = false, news = Date.now(), over = false;
+  const next = () => { clearTimeout(timer); if (!over) timer = setTimeout(turn, Date.now() - Math.max(news, lastTouch) > IDLE_AFTER ? Math.max(every, IDLE_PACE) : every); };
+  const stop = () => { over = true; clearTimeout(timer); document.removeEventListener('visibilitychange', wake); removeEventListener('online', wake); };
+  async function turn() {
+    if (over || busy) return;
+    if (!box.isConnected) { if (shown) stop(); else next(); return; }
     shown = true;
-    if (busy || document.hidden || document.querySelector('sav-dialog[open]')) return;
+    if (document.hidden) return; // wake() goes on from here
+    if (document.querySelector('sav-dialog[open]')) { next(); return; }
     busy = true;
-    try { await run(); } catch (e) { if (['device_locked', 'device_unknown', 'unauthenticated'].includes(e?.code)) { clearInterval(id); fail(e); } else if (e?.code !== 'network') console.warn(e); } finally { busy = false; }
-  }, seconds * 1000);
+    try { if (await run()) news = Date.now(); } catch (e) { if (['device_locked', 'device_unknown', 'unauthenticated'].includes(e?.code)) { stop(); fail(e); } else if (e?.code !== 'network') console.warn(e); } finally { busy = false; next(); }
+  }
+  const wake = () => { if (!document.hidden) { clearTimeout(timer); turn(); } };
+  document.addEventListener('visibilitychange', wake);
+  addEventListener('online', wake);
+  next();
 }
 export const minutes = (iso, now = Date.now()) => Math.max(0, Math.floor((now - new Date(iso)) / 60000));
 export const elapsed = (iso) => { const m = minutes(iso); return m < 60 ? t('n_min', { n: m }) : t('n_hours', { h: Math.floor(m / 60), m: String(m % 60).padStart(2, '0') }); };

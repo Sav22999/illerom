@@ -15,6 +15,8 @@ const LATER_COLUMNS = [
         'soldout_hide' => "TINYINT UNSIGNED NOT NULL DEFAULT 0 COMMENT 'what is proposed for a dish that runs out: 0 in grey, 1 hidden'",
         'hours' => "TEXT NULL COMMENT 'opening hours, JSON: seven lists of [from, to], Monday first'",
         'cover' => 'INT UNSIGNED NOT NULL DEFAULT 0',
+        'tips' => "TINYINT UNSIGNED NOT NULL DEFAULT 0 COMMENT 'the till also writes down the tips'",
+        'tax_id' => "INT UNSIGNED NULL COMMENT 'the rate of what has none of its own, and of the cover charge'",
         'service' => "DECIMAL(4,1) UNSIGNED NOT NULL DEFAULT 0 COMMENT 'percent'",
         'rev' => "BIGINT UNSIGNED NOT NULL DEFAULT 1 COMMENT 'grows at every change of the daily work: the screens ask for it to know whether to read again'",
         'table_orders' => "TINYINT UNSIGNED NOT NULL DEFAULT 0 COMMENT 'orders from the QR code of the table: 0 off, 1 the staff confirms them, 2 straight to the kitchen'",
@@ -27,6 +29,16 @@ const LATER_COLUMNS = [
     ],
     'members' => ['job' => "VARCHAR(40) NOT NULL DEFAULT '' COMMENT 'what they do in their area: a code of JOBS (lib/venues.php), or a few words'"],
     'devices' => ['keep_open' => "TINYINT UNSIGNED NOT NULL DEFAULT 0 COMMENT 'a screen that stays on (kitchen, bar): it does not lock by itself'"],
+    'tables' => ['shared' => "TINYINT UNSIGNED NOT NULL DEFAULT 0 COMMENT 'a long table where strangers sit side by side: each party has its seats, its order and its bill'"],
+    'categories' => ['tax_id' => "INT UNSIGNED NULL COMMENT 'NULL: the one of the venue'"],
+    'items' => ['tax_id' => "INT UNSIGNED NULL COMMENT 'NULL: the one of the category'"],
+    'order_lines' => ['full_price' => "INT UNSIGNED NULL COMMENT 'the price before a discount on this dish; price is what is paid'", 'cut' => "VARCHAR(8) CHARACTER SET ascii NOT NULL DEFAULT '' COMMENT 'percent, amount or gift'", 'cut_reason' => "VARCHAR(120) NOT NULL DEFAULT ''", 'tax_name' => "VARCHAR(40) NOT NULL DEFAULT ''", 'tax_rate' => "DECIMAL(5,2) UNSIGNED NULL COMMENT 'percent, included in the price, when it was ordered'"],
+    'payments' => ['tip' => "INT UNSIGNED NOT NULL DEFAULT 0 COMMENT 'given on top: never part of the bill nor of the takings'"],
+    'orders' => ['seats' => "VARCHAR(200) CHARACTER SET ascii NOT NULL DEFAULT '' COMMENT 'at a shared table: the numbers of the seats, in order (3,4,5)'",
+        'joined' => "VARCHAR(160) CHARACTER SET ascii NOT NULL DEFAULT '' COMMENT 'other tables put together with this one, while the order is open'",
+        'chairs' => "VARCHAR(255) CHARACTER SET ascii NOT NULL DEFAULT '' COMMENT 'chairs lent by other tables (table:how many)'",
+        'tax_name' => "VARCHAR(40) NOT NULL DEFAULT ''", 'tax_rate' => "DECIMAL(5,2) UNSIGNED NULL COMMENT 'of the cover charge'",
+        'ref' => "VARCHAR(64) CHARACTER SET ascii NULL COMMENT 'the number of the order in the program that sent it'"],
     'users' => ['can_api' => "TINYINT UNSIGNED NOT NULL DEFAULT 0 COMMENT 'may create API keys (an administrator turns it on)'"],
 ];
 
@@ -108,7 +120,7 @@ function work_tables(string $p, string $e): array
             `number` INT UNSIGNED NOT NULL COMMENT 'of the day of work',
             `kind` ENUM('table','takeaway') NOT NULL DEFAULT 'table',
             `table_id` INT UNSIGNED NULL,
-            `table_name` VARCHAR(20) NOT NULL DEFAULT '',
+            `table_name` VARCHAR(80) NOT NULL DEFAULT '',
             `name` VARCHAR(60) NOT NULL DEFAULT '',
             `phone` VARCHAR(40) NOT NULL DEFAULT '',
             `due_at` DATETIME NULL COMMENT 'when a takeaway is collected',
@@ -165,6 +177,86 @@ function work_tables(string $p, string $e): array
             `voided_by` VARCHAR(60) NOT NULL DEFAULT '', `voided_at` DATETIME NULL,
             KEY `ix_order` (`order_id`), KEY `ix_day` (`venue_id`, `created_at`), {$venue('payment')},
             CONSTRAINT `{$p}fk_payment_order` FOREIGN KEY (`order_id`) REFERENCES `{$p}orders` (`id`) ON DELETE CASCADE
+        ) $e",
+
+        "CREATE TABLE IF NOT EXISTS `{$p}bookings` (
+            `id` INT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY,
+            `venue_id` INT UNSIGNED NOT NULL,
+            `at` DATETIME NOT NULL, `minutes` SMALLINT UNSIGNED NOT NULL,
+            `people` SMALLINT UNSIGNED NOT NULL,
+            `name` VARCHAR(60) NOT NULL, `phone` VARCHAR(40) NOT NULL DEFAULT '', `email` VARCHAR(190) NOT NULL DEFAULT '',
+            `note` VARCHAR(300) NOT NULL DEFAULT '',
+            `lang` CHAR(2) NOT NULL DEFAULT 'en',
+            `table_id` INT UNSIGNED NULL,
+            `order_id` BIGINT UNSIGNED NULL,
+            `status` ENUM('asked','confirmed','arrived','noshow','cancelled') NOT NULL,
+            `source` ENUM('staff','web','api') NOT NULL,
+            `token_hash` CHAR(64) CHARACTER SET ascii NULL COMMENT 'of the link with which the customer sees and cancels it',
+            `by_name` VARCHAR(60) NOT NULL DEFAULT '', `created_at` DATETIME NOT NULL,
+            KEY `ix_day` (`venue_id`, `at`), UNIQUE KEY `uq_token` (`token_hash`), {$venue('booking')},
+            CONSTRAINT `{$p}fk_booking_table` FOREIGN KEY (`table_id`) REFERENCES `{$p}tables` (`id`) ON DELETE SET NULL,
+            CONSTRAINT `{$p}fk_booking_order` FOREIGN KEY (`order_id`) REFERENCES `{$p}orders` (`id`) ON DELETE SET NULL
+        ) $e",
+
+        "CREATE TABLE IF NOT EXISTS `{$p}taxes` (
+            `id` INT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY,
+            `venue_id` INT UNSIGNED NOT NULL,
+            `name` VARCHAR(40) NOT NULL, `rate` DECIMAL(5,2) UNSIGNED NOT NULL COMMENT 'percent',
+            `sort` SMALLINT UNSIGNED NOT NULL DEFAULT 0,
+            {$venue('tax')}
+        ) $e",
+
+        // the doors for other programs. A key works while who made it is an owner of the venue and may make keys
+        "CREATE TABLE IF NOT EXISTS `{$p}api_keys` (
+            `id` INT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY,
+            `venue_id` INT UNSIGNED NOT NULL, `user_id` INT UNSIGNED NOT NULL,
+            `name` VARCHAR(60) NOT NULL,
+            `hint` CHAR(6) CHARACTER SET ascii NOT NULL COMMENT 'the first letters, to recognise it',
+            `key_hash` CHAR(64) CHARACTER SET ascii NOT NULL,
+            `scopes` VARCHAR(200) NOT NULL,
+            `created_at` DATETIME NOT NULL, `last_used_at` DATETIME NULL,
+            `minute_at` DATETIME NULL, `minute_n` SMALLINT UNSIGNED NOT NULL DEFAULT 0,
+            UNIQUE KEY `uq_key` (`key_hash`), {$venue('key')},
+            CONSTRAINT `{$p}fk_key_user` FOREIGN KEY (`user_id`) REFERENCES `{$p}users` (`id`) ON DELETE CASCADE
+        ) $e",
+
+        "CREATE TABLE IF NOT EXISTS `{$p}webhooks` (
+            `id` INT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY,
+            `venue_id` INT UNSIGNED NOT NULL, `user_id` INT UNSIGNED NOT NULL,
+            `url` VARCHAR(400) NOT NULL,
+            `events` VARCHAR(300) NOT NULL,
+            `secret` CHAR(40) CHARACTER SET ascii NOT NULL,
+            `active` TINYINT UNSIGNED NOT NULL DEFAULT 1,
+            `fails` SMALLINT UNSIGNED NOT NULL DEFAULT 0 COMMENT 'in a row',
+            `last_status` SMALLINT NULL COMMENT 'the answer of the last delivery; 0: no answer',
+            `last_at` DATETIME NULL, `created_at` DATETIME NOT NULL,
+            {$venue('hook')},
+            CONSTRAINT `{$p}fk_hook_user` FOREIGN KEY (`user_id`) REFERENCES `{$p}users` (`id`) ON DELETE CASCADE
+        ) $e",
+
+        "CREATE TABLE IF NOT EXISTS `{$p}webhook_queue` (
+            `id` BIGINT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY,
+            `webhook_id` INT UNSIGNED NOT NULL,
+            `event` VARCHAR(30) NOT NULL, `body` MEDIUMTEXT NOT NULL,
+            `tries` TINYINT UNSIGNED NOT NULL DEFAULT 0,
+            `next_at` DATETIME NOT NULL, `created_at` DATETIME NOT NULL,
+            KEY `ix_next` (`next_at`),
+            CONSTRAINT `{$p}fk_queue_hook` FOREIGN KEY (`webhook_id`) REFERENCES `{$p}webhooks` (`id`) ON DELETE CASCADE
+        ) $e",
+
+        // hours are of the clock of the venue; an end that comes before the start is of the next day
+        "CREATE TABLE IF NOT EXISTS `{$p}shifts` (
+            `id` INT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY,
+            `venue_id` INT UNSIGNED NOT NULL, `member_id` INT UNSIGNED NOT NULL,
+            `day` DATE NOT NULL,
+            `kind` ENUM('work','off') NOT NULL DEFAULT 'work',
+            `starts` CHAR(5) NOT NULL DEFAULT '', `ends` CHAR(5) NOT NULL DEFAULT '',
+            `pause` SMALLINT UNSIGNED NOT NULL DEFAULT 0 COMMENT 'minutes, not counted',
+            `role` ENUM('owner','manager','waiter','kitchen','bar','cashier') NOT NULL,
+            `note` VARCHAR(120) NOT NULL DEFAULT '',
+            `published` TINYINT UNSIGNED NOT NULL DEFAULT 0 COMMENT 'the staff sees it',
+            KEY `ix_day` (`venue_id`, `day`), KEY `ix_member` (`member_id`, `day`), {$venue('shift')},
+            CONSTRAINT `{$p}fk_shift_member` FOREIGN KEY (`member_id`) REFERENCES `{$p}members` (`id`) ON DELETE CASCADE
         ) $e",
     ];
 }
@@ -311,7 +403,10 @@ function install_schema(PDO $pdo, string $p, int $from): void
         foreach ($columns as $name => $def) if (!in_array($name, $have, true)) $pdo->exec("ALTER TABLE `{$p}{$table}` ADD COLUMN `$name` $def");
     }
     if ($from === 1) $pdo->exec("ALTER TABLE `{$p}members` MODIFY `role` ENUM('owner','manager','waiter','kitchen','bar','cashier') NOT NULL");
+    if ($from > 0 && $from < 5) $pdo->exec("ALTER TABLE `{$p}orders` MODIFY `table_name` VARCHAR(80) NOT NULL DEFAULT ''");
     $keys = $pdo->query("SHOW INDEX FROM `{$p}venues` WHERE Key_name = 'uq_slug'")->fetchAll();
     if (!$keys) $pdo->exec("ALTER TABLE `{$p}venues` ADD UNIQUE KEY `uq_slug` (`slug`)");
+    $keys = $pdo->query("SHOW INDEX FROM `{$p}orders` WHERE Key_name = 'uq_ref'")->fetchAll();
+    if (!$keys) $pdo->exec("ALTER TABLE `{$p}orders` ADD UNIQUE KEY `uq_ref` (`venue_id`, `ref`)");
     $pdo->prepare("INSERT INTO `{$p}meta` (k, v) VALUES ('schema_version', ?) ON DUPLICATE KEY UPDATE v = VALUES(v)")->execute([(string)SCHEMA_VERSION]);
 }

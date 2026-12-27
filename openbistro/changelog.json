@@ -1,0 +1,35 @@
+[
+  {
+    "v": "0.4.0", "date": "2026-12-28", "items": [
+      ["Shared tables, as in a beer garden: every party has its own seats, its own order and its own bill, side by side at the same table", "Tavolate condivise, come nelle birrerie: ogni gruppo ha i suoi posti, la sua comanda e il suo conto, fianco a fianco allo stesso tavolo"],
+      ["Move everybody or only some people to another table, with their dishes; join tables and borrow chairs for one evening: when the order is closed, everything is back in its place", "Sposta tutti o solo alcune persone a un altro tavolo, con i loro piatti; unisci tavoli e prendi in prestito sedie per una sera: chiusa la comanda, tutto torna al suo posto"],
+      ["Find a table or a customer by what they ordered, and the bills of the day too", "Trova un tavolo o un cliente da quello che ha ordinato, anche tra i conti della giornata"],
+      ["A discount on one dish, or a dish on the house, besides the discount on the whole bill", "Lo sconto su un solo piatto, o un piatto offerto, oltre allo sconto su tutto il conto"],
+      ["Orders, tables, kitchen, menu and bills update by themselves within a couple of seconds", "Comande, tavoli, cucina, menu e conti si aggiornano da soli in un paio di secondi"],
+      ["VAT and other taxes on the dishes: write the price with or without tax, the other is worked out; the bill says how much of it is tax", "IVA e altre tasse sui piatti: scrivi il prezzo con o senza tassa, l’altro si calcola da solo; il conto dice quanta parte è tassa"],
+      ["Tips, if the venue wants them: written down next to the payment, apart from the bill and from the takings", "Mance, se il locale le vuole: segnate accanto al pagamento, separate dal conto e dagli incassi"],
+      ["On a phone, the theme and the language are in the sheet of your profile", "Su telefono, tema e lingua sono nel pannello del tuo profilo"],
+      ["OpenBistro has a version and this page; an open screen says when a new one is out", "OpenBistro ha una versione e questa pagina; uno schermo aperto dice quando ne esce una nuova"]
+    ]
+  },
+  {
+    "v": "0.3.0", "date": "2026-12-28", "items": [
+      ["Rooms and tables drawn as they are: shape, size, places and chairs", "Sale e tavoli disegnati come sono: forma, dimensione, posti e sedie"],
+      ["Orders at the table and takeaway, with the price locked when the dish is ordered", "Comande al tavolo e da asporto, con il prezzo bloccato quando si ordina"],
+      ["Screens for the kitchen and for the bar", "Schermi per la cucina e per il bar"],
+      ["The bill, paid whole or split: equal parts, by person, by dish, by amount", "Il conto, pagato intero o diviso: parti uguali, per persona, per piatto, per importo"]
+    ]
+  },
+  {
+    "v": "0.2.0", "date": "2026-12-27", "items": [
+      ["The menu: categories, dishes, variants, photos, allergens, a second language, and what has run out hidden or in grey", "Il menu: categorie, piatti, varianti, foto, allergeni, una seconda lingua, e quello che è finito nascosto o in grigio"],
+      ["Its public page, with opening hours, filters and a QR code", "La sua pagina pubblica, con orari di apertura, filtri e QR code"],
+      ["The bar area, and the job of each person", "L’area bar, e la mansione di ogni persona"]
+    ]
+  },
+  {
+    "v": "0.1.0", "date": "2026-12-27", "items": [
+      ["First version, in preparation: accounts without passwords, venues with their staff and roles, shared tablets with a PIN, administration", "Prima versione, in preparazione: account senza password, locali con staff e ruoli, tablet condivisi con PIN, amministrazione"]
+    ]
+  }
+]

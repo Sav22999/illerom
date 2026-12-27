@@ -8,9 +8,9 @@
  * An invitation opens the page with ?invite=<token>. On a shared device the venue is always the same: the lock screen,
  * then #/tables, #/kitchen… for who unlocked it (device.js).
  */
-import { h, put, icon, go, face, fail, loading, notFound, errorBox } from './ui.js';
+import { h, put, icon, btn, go, face, dialog, item, fail, loading, notFound, errorBox } from './ui.js';
 import { t, getLang, setLang } from './i18n.js';
-import { S, api, take, forget, invite } from './store.js';
+import { S, VERSION, api, take, forget, invite } from './store.js';
 import { ICONS } from './icons.js';
 import * as acc from './account.js';
 import * as venues from './venues.js';
@@ -32,21 +32,28 @@ const theme = () => localStorage.getItem('openbistro-theme') || 'auto';
 const night = matchMedia('(prefers-color-scheme: dark)');
 const savTheme = () => document.querySelector('savaccount-button')?.setAttribute('theme', theme() === 'dark' || (theme() === 'auto' && night.matches) ? 'dark' : 'light');
 night.addEventListener('change', savTheme);
-export function themeChoice() {
-  const c = h('sav-theme-choice', { apply: true, 'icons-only': true, value: theme(), 'sheet-on-mobile': true, label: t('theme') });
-  c.addEventListener('change', () => { localStorage.setItem('openbistro-theme', c.value); savTheme(); });
+/** A small menu, or (wide) three buttons with their names. */
+export function themeChoice(wide = false) {
+  const c = h('sav-theme-choice', { apply: true, ...(wide ? { appearance: 'buttons' } : { 'icons-only': true }), value: theme(), 'sheet-on-mobile': true, label: t('theme') });
+  c.addEventListener('change', () => { localStorage.setItem('openbistro-theme', c.value); savTheme(); for (const x of document.querySelectorAll('sav-theme-choice')) if (x !== c) x.value = c.value; });
   return c;
 }
 const LANGS = { en: 'en-GB', it: 'it-IT' };
 export function langChoice(again = () => { shell(); route(); }) {
   const c = h('sav-language-choice', { include: Object.values(LANGS).join(','), value: LANGS[getLang()], 'native-names': true, 'no-code': true, 'no-search': true, label: t('language'), placement: 'top-start', 'sheet-on-mobile': true });
-  c.addEventListener('change', () => { setLang(c.value.slice(0, 2)); if (S.user) api('auth.lang', {}).catch(() => {}); again(); });
+  c.addEventListener('change', () => { setLang(c.value.slice(0, 2)); c.closest('sav-dialog')?.hide(); if (S.user) api('auth.lang', {}).catch(() => {}); again(); });
   return c;
 }
 
+/** The theme and the language: in the sheet of the account on a phone, and in the page of the account. */
+export const preferences = () => h('div.stack', h('div.stack.tight', h('strong.small', t('theme')), themeChoice(true)), langChoice());
+
 const menuItem = (value, ic, label, o = {}) => h('sav-menu-item', { value, ...o }, icon(ic, { slot: 'prefix' }), label);
+const phone = matchMedia('(max-width: 640px)');
 function account() {
   if (!S.user) return null;
+  const doors = [S.user.name ? ['list', 'store', t('my_venues')] : null, S.user.name ? ['me', 'user', t('my_account')] : null, S.user.name && S.user.master ? ['admin', 'shield', t('admin') + (S.waiting ? ` (${S.waiting})` : '')] : null, ['out', 'log-out', t('sign_out')]].filter(Boolean);
+  const open = (to) => (to === 'out' ? acc.signOut() : go('#/' + to));
   const trig = face(S.user.name || S.user.email, 40);
   trig.removeAttribute('aria-hidden');
   if (S.user.picture) { const im = new Image(); im.onload = () => trig.setAttribute('image', S.user.picture); im.src = S.user.picture; }
@@ -54,13 +61,21 @@ function account() {
   trig.slot = 'trigger';
   const d = h('sav-dropdown', { placement: 'bottom-end', label: S.user.name || S.user.email, 'sheet-on-mobile': true }, trig,
     h('sav-menu-label', S.user.name || S.user.email),
-    S.user.name ? [menuItem('list', 'store', t('my_venues')), menuItem('me', 'user', t('my_account')), S.user.master ? menuItem('admin', 'shield', t('admin') + (S.waiting ? ` (${S.waiting})` : '')) : null, h('sav-divider')] : null,
-    menuItem('out', 'log-out', t('sign_out')));
-  d.addEventListener('sav-select', (e) => (e.detail.value === 'out' ? acc.signOut() : go('#/' + e.detail.value)));
+    doors.map(([k, ic, label]) => [k === 'out' && doors.length > 1 ? h('sav-divider') : null, menuItem(k, ic, label)]));
+  d.addEventListener('sav-select', (e) => open(e.detail.value));
+  // on a phone a sheet, with the theme and the language at its end: the bar and the foot of the page have no room for them
+  trig.addEventListener('click', (e) => {
+    if (!phone.matches) return;
+    e.stopImmediatePropagation();
+    e.preventDefault();
+    const box = dialog({ title: S.user.name || S.user.email, body: h('div.stack.big', h('sav-list', { appearance: 'card' }, doors.map(([k, ic, label]) => item(label, { button: true, prefix: icon(ic), onclick: () => { box.hide(); open(k); } }))), preferences()) });
+  }, true);
   return d;
 }
 
 export const brand = (size = 40) => h('a.brand', { href: '#/', slot: 'logo', 'aria-label': 'OpenBistro' }, h('img', { src: '../icons/icon.svg', width: size, height: size, alt: '' }), h('span.wordmark', h('i', 'Open'), h('b', 'Bistro')));
+
+export const version = () => h('a', { href: `../changelog.php?lang=${getLang()}`, target: '_blank', title: t('whats_new') }, 'v' + VERSION);
 
 /** The sections of a venue: what this person may open. */
 const SECTIONS = [['', 'home', 'overview'], ['tables', 'armchair', 'tables', 'orders'], ['kitchen', 'chef-hat', 'kitchen', 'kitchen'], ['bill', 'receipt', 'bill', 'bill'], ['menu', 'utensils', 'menu', 'menu.stock'], ['staff', 'users', 'staff'], ['devices', 'tablet', 'devices', 'devices'], ['settings', 'settings', 'settings']];
@@ -79,7 +94,7 @@ export function shell(venue = null, tab = '') {
   document.documentElement.lang = getLang();
   root.classList.toggle('with-side', !!venue);
   header.setAttribute('label', t('menu'));
-  put(header, brand(), h('div.hact', { slot: 'actions' }, themeChoice(), account()));
+  put(header, brand(), h('div.hact', { slot: 'actions' }, h('span' + (S.user ? '.wide' : ''), themeChoice()), account()));
   if (venue) {
     frame(venue.name, sections(venue), '#/v/' + venue.id, tab, S.venues.length > 1 || S.user?.canCreate ? h('sav-menu-item', { href: '#/list' }, icon('chevron-left', { slot: 'prefix' }), t('my_venues')) : null);
   } else { put(side); put(bottom); }
@@ -88,8 +103,8 @@ export function shell(venue = null, tab = '') {
   const credit = (dark) => `../../assets/brand/saveriomorelli-credit-${getLang()}${dark ? '-dark' : ''}.svg`;
   put(footer, h('div.foot-in',
     h('a.credit', { href: 'https://www.saveriomorelli.com/', rel: 'noopener', target: '_blank', title: 'saveriomorelli.com' }, h('img.on-light', { src: credit(false), alt: t('made_by') }), h('img.on-dark', { src: credit(true), alt: t('made_by') })),
-    h('nav.foot-links', { 'aria-label': t('about') }, h('a', { href: getLang() === 'it' ? '../?lang=it' : '../?lang=en' }, t('about')), h('a', { href: '../privacy.html' + en }, t('privacy')), h('a', { href: '../terms.html' + en }, t('terms')), h('a', { href: 'https://www.illerom.eu/' }, 'Illerom')),
-    langChoice()));
+    h('nav.foot-links', { 'aria-label': t('about') }, h('a', { href: getLang() === 'it' ? '../?lang=it' : '../?lang=en' }, t('about')), version(), h('a', { href: '../privacy.html' + en }, t('privacy')), h('a', { href: '../terms.html' + en }, t('terms')), h('a', { href: 'https://www.illerom.eu/' }, 'Illerom')),
+    h('span' + (S.user ? '.wide' : ''), langChoice())));
 }
 
 // ------------------------------------------------------------------ routes
@@ -161,9 +176,13 @@ async function boot() {
   addEventListener('hashchange', route);
   shell();
   route();
-  if ('serviceWorker' in navigator && isSecureContext) navigator.serviceWorker.register('../sw.js', { scope: '../' }).catch(() => {});
+  if ('serviceWorker' in navigator && isSecureContext) navigator.serviceWorker.register('../sw.js?v=' + VERSION, { scope: '../' }).catch(() => {});
 }
 customElements.whenDefined('sav-button').then(boot, boot);
 /** A screen that was following the others has been locked, or the session is over: how are things? */
 addEventListener('openbistro-out', async () => { try { const d = await api('auth.me'); forget(); take(d); } catch { return; } if (!S.device) shell(); route(); });
+/** A new version is out while this page is open: a tablet in a kitchen can stay on for days. */
+addEventListener('openbistro-new', () => {
+  document.body.append(h('div.newer', { role: 'status' }, h('span', t('new_version')), btn(t('reload'), { icon: 'refresh', variant: 'primary', appearance: 'solid', onclick: () => { location.reload(); } })));
+}, { once: true });
 addEventListener('unhandledrejection', (e) => { if (e.reason?.code) { fail(e.reason); e.preventDefault(); } });

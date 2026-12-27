@@ -3,7 +3,7 @@
  * OpenBistro — the bill: cover charge, service, discounts, and paying it whole, in equal parts, person by person, dish by dish.
  * It is not a fiscal document: the receipt is still made with the till of the venue.
  *
- * Routes:  bills (open now and closed in a day), bill.settings, bill.discount, bill.pay, bill.void, bill.close, bill.reopen
+ * Routes:  bills (open now and closed in a day), bill.settings, bill.discount, line.discount (one dish, or a gift), bill.pay, bill.void, bill.close, bill.reopen
  *
  * Every amount is worked out here, never taken from the screen: the parts always add up to the total, to the cent.
  */
@@ -14,7 +14,7 @@ const METHODS = ['cash', 'card', 'voucher', 'other'];
 
 function payments_of(int $orderId): array
 {
-    return array_map(fn($p) => ['id' => (int)$p['id'], 'amount' => (int)$p['amount'], 'method' => $p['method'], 'kind' => $p['kind'], 'detail' => json_decode((string)$p['detail'], true) ?: (object)[], 'by' => $p['by_name'], 'date' => iso($p['created_at']), 'voided' => $p['voided_at'] !== null, 'voidedBy' => $p['voided_by']],
+    return array_map(fn($p) => ['id' => (int)$p['id'], 'amount' => (int)$p['amount'], 'tip' => (int)$p['tip'], 'method' => $p['method'], 'kind' => $p['kind'], 'detail' => json_decode((string)$p['detail'], true) ?: (object)[], 'by' => $p['by_name'], 'date' => iso($p['created_at']), 'voided' => $p['voided_at'] !== null, 'voidedBy' => $p['voided_by']],
         q('SELECT * FROM ' . t('payments') . ' WHERE order_id = ? ORDER BY id', [$orderId])->fetchAll());
 }
 
@@ -119,7 +119,7 @@ function close_order(array $v, array $o, string $by, int $total): void
     q('UPDATE ' . t('orders') . " SET status = 'closed', closed_at = ?, closed_by = ?, total = ?, calls = '' WHERE id = ?", [now_utc(), $by, $total, $o['id']]);
     q('UPDATE ' . t('order_lines') . " SET status = 'served', served_at = ? WHERE order_id = ? AND status IN ('held', 'sent', 'ready')", [now_utc(), $o['id']]);
     q('UPDATE ' . t('order_lines') . " SET status = 'cancelled', cancelled_at = ? WHERE order_id = ? AND status = 'asked'", [now_utc(), $o['id']]);
-    emit((int)$v['id'], 'order.closed', ['order' => (int)$o['id'], 'number' => (int)$o['number'], 'table' => $o['table_name'] ?: null, 'people' => (int)$o['people'], 'total' => $total]);
+    emit((int)$v['id'], 'order.closed', ['order' => (int)$o['id'], 'number' => (int)$o['number'], 'table' => $o['table_name'] ?: null, 'seats' => seats_of($o), 'people' => (int)$o['people'], 'total' => $total, 'tips' => (int)q('SELECT COALESCE(SUM(tip), 0) FROM ' . t('payments') . ' WHERE order_id = ? AND voided_at IS NULL', [$o['id']])->fetchColumn()]);
 }
 
 function bill_route(string $r): void
@@ -135,26 +135,28 @@ function bill_route(string $r): void
             $from = $day === '' ? start_of_day($v) : local_moment($v, $day, DAY_ENDS);
             $to = $day === '' ? end_of_day($v) : local_moment($v, date('Y-m-d', strtotime("$day +1 day")), DAY_ENDS);
             $closed = q('SELECT * FROM ' . t('orders') . " WHERE venue_id = ? AND status = 'closed' AND closed_at >= ? AND closed_at < ? ORDER BY closed_at DESC", [$v['id'], $from, $to])->fetchAll();
-            $pay = q('SELECT p.method, SUM(p.amount) AS amount, COUNT(*) AS n FROM ' . t('payments') . ' p JOIN ' . t('orders') . " o ON o.id = p.order_id WHERE p.venue_id = ? AND p.voided_at IS NULL AND o.status <> 'cancelled' AND p.created_at >= ? AND p.created_at < ? GROUP BY p.method", [$v['id'], $from, $to])->fetchAll();
-            send_json(['ok' => true, 'rev' => (string)$v['rev'], 'today' => $today, 'day' => $day ?: $today, 'open' => $day === '' || $day === $today ? open_orders($v) : [], 'closed' => array_map(fn($o) => order_head($o) + ['total' => (int)$o['total']], $closed),
-                'takings' => array_map(fn($p) => ['method' => $p['method'], 'amount' => (int)$p['amount'], 'count' => (int)$p['n']], $pay)]);
+            $eaten = [];
+            foreach (array_chunk(array_column($closed, 'id'), 500) as $ids) foreach (q('SELECT order_id, name, qty, status FROM ' . t('order_lines') . ' WHERE order_id IN (' . implode(',', array_map('intval', $ids)) . ')')->fetchAll() as $l) $eaten[$l['order_id']][] = $l;
+            $pay = q('SELECT p.method, SUM(p.amount) AS amount, SUM(p.tip) AS tips, COUNT(*) AS n FROM ' . t('payments') . ' p JOIN ' . t('orders') . " o ON o.id = p.order_id WHERE p.venue_id = ? AND p.voided_at IS NULL AND o.status <> 'cancelled' AND p.created_at >= ? AND p.created_at < ? GROUP BY p.method", [$v['id'], $from, $to])->fetchAll();
+            send_json(['ok' => true, 'rev' => (string)$v['rev'], 'today' => $today, 'day' => $day ?: $today, 'open' => $day === '' || $day === $today ? open_orders($v) : [], 'closed' => array_map(fn($o) => order_head($o) + ['total' => (int)$o['total'], 'dishes' => dishes_named($eaten[$o['id']] ?? [])], $closed),
+                'takings' => array_map(fn($p) => ['method' => $p['method'], 'amount' => (int)$p['amount'], 'tips' => (int)$p['tips'], 'count' => (int)$p['n']], $pay)]);
 
         case 'bill': // the same as order, for who only looks after the till; also a closed one
             only('GET');
-            [$v] = worker(venue_id(), 'bill', false);
+            [$v, $m] = worker(venue_id(), 'bill', false);
             same_revision($v);
             $o = venue_order((int)($_GET['id'] ?? 0), $v, false);
             $lines = lines_of((int)$o['id']);
             $t = order_totals($o, $lines);
-            send_json(['ok' => true, 'rev' => (string)$v['rev'], 'order' => order_out($o), 'venue' => ['name' => $v['name'], 'address' => $v['address'], 'city' => $v['city'], 'phone' => $v['phone'], 'currency' => $v['currency'], 'lang' => $v['lang']],
+            send_json(['ok' => true, 'rev' => (string)$v['rev'], 'order' => order_out($o), 'taxes' => can($m['role'], 'bill.edit') ? order_taxes($o, $lines) : [], 'venue' => ['name' => $v['name'], 'address' => $v['address'], 'city' => $v['city'], 'phone' => $v['phone'], 'currency' => $v['currency'], 'lang' => $v['lang'], 'tips' => (bool)$v['tips']],
                 'persons' => array_map(fn($n, $a) => ['person' => $n, 'amount' => $a, 'paid' => in_array($n, paid_persons((int)$o['id']), true)], array_keys($p = by_person($o, $lines, $t)), $p)]);
 
-        case 'bill.settings': // {venue, cover, service}: for the orders opened from now on
+        case 'bill.settings': // {venue, cover, service, tips}: for the orders opened from now on
             $u = writer();
             [$v] = my_venue(venue_id(), $u, 'venue.edit');
             $service = body()['service'] ?? 0;
             if (!is_int($service) && !is_float($service) || $service < 0 || $service > 50) fail('service_invalid', 422);
-            q('UPDATE ' . t('venues') . ' SET cover = ?, service = ? WHERE id = ?', [amount(body()['cover'] ?? 0, 10000000), round((float)$service, 1), $v['id']]);
+            q('UPDATE ' . t('venues') . ' SET cover = ?, service = ?, tips = ? WHERE id = ?', [amount(body()['cover'] ?? 0, 10000000), round((float)$service, 1), (int)!empty(body()['tips']), $v['id']]);
             send_json(['ok' => true]);
 
         case 'bill.discount': // {venue, id, kind: '' | percent | amount, value, reason}
@@ -174,7 +176,33 @@ function bill_route(string $r): void
             });
             send_order((int)$o['id'], $v);
 
-        case 'bill.pay': // {venue, id, kind, method, of | persons | lines, covers | amount, expect: the amount on the screen}
+        case 'line.discount': // {venue, id, kind: '' | percent | amount (off each one) | gift, value, qty, reason}: only some of them, and the line becomes two
+            [$v] = worker(venue_id(), 'bill.edit');
+            $b = body();
+            $o = atomic(function () use ($v, $b): array {
+                $l = venue_line((int)($b['id'] ?? 0), $v);
+                $o = open_order((int)$l['order_id'], $v);
+                if (in_array($l['status'], ['asked', 'cancelled'], true)) fail('order_closed', 409);
+                $kind = s($b, 'kind', 10);
+                if (!in_array($kind, ['', 'percent', 'amount', 'gift'], true)) fail('bad_request', 422);
+                $full = (int)($l['full_price'] ?? $l['price']);
+                $value = in_array($kind, ['percent', 'amount'], true) ? amount($b['value'] ?? null) : 0;
+                if ($kind === 'percent' && $value > 100) fail('discount_invalid', 422);
+                if (!$value && $kind !== 'gift') $kind = '';
+                $price = ['' => $full, 'gift' => 0, 'percent' => (int)round($full * (100 - $value) / 100), 'amount' => max(0, $full - $value)][$kind];
+                $left = (int)$l['qty'] - (int)$l['paid'];
+                $n = isset($b['qty']) ? between($b, 'qty', 1, 999) : $left;
+                if ($n < 1 || $n > $left) fail('line_paid', 409);
+                $id = $n === (int)$l['qty'] ? (int)$l['id'] : split_line($l, $n);
+                q('UPDATE ' . t('order_lines') . ' SET price = ?, full_price = ?, cut = ?, cut_reason = ? WHERE id = ?', [$price, $kind === '' ? null : $full, $kind, $kind === '' ? '' : s($b, 'reason', 120), $id]);
+                $t = order_totals($o, lines_of((int)$o['id']));
+                if ($t['paid'] > $t['total']) fail('discount_paid', 409);
+                touch_venue((int)$v['id']);
+                return $o;
+            });
+            send_order((int)$o['id'], $v);
+
+        case 'bill.pay': // {venue, id, kind, method, of | persons | lines, covers | amount, tip, expect: the amount on the screen}
             [$v, $m] = worker(venue_id(), 'bill');
             $b = body();
             $id = (int)($b['id'] ?? 0);
@@ -190,7 +218,9 @@ function bill_route(string $r): void
                 [$a, $detail] = payment_amount($o, $lines, $t, $kind, $b);
                 if (isset($b['expect']) && $b['expect'] !== $a) fail('bill_changed', 409); // somebody has just added a dish: look again before taking the money
                 if ($a < 1) fail('nothing_to_pay', 422);
-                q('INSERT INTO ' . t('payments') . ' (order_id, venue_id, amount, method, kind, detail, by_name, created_at) VALUES (?,?,?,?,?,?,?,?)', [$id, $v['id'], $a, $method, $kind, $detail ? json_encode($detail) : null, $m['name'], now_utc()]);
+                $tip = amount($b['tip'] ?? 0);
+                if ($tip && !(int)$v['tips']) fail('tips_off', 422);
+                q('INSERT INTO ' . t('payments') . ' (order_id, venue_id, amount, tip, method, kind, detail, by_name, created_at) VALUES (?,?,?,?,?,?,?,?,?)', [$id, $v['id'], $a, $tip, $method, $kind, $detail ? json_encode($detail) : null, $m['name'], now_utc()]);
                 foreach ($detail['lines'] ?? [] as $line => $n) q('UPDATE ' . t('order_lines') . ' SET paid = paid + ? WHERE id = ?', [$n, $line]);
                 touch_venue((int)$v['id']);
                 return $a;
@@ -233,8 +263,11 @@ function bill_route(string $r): void
                 $o = venue_order($id, $v);
                 if ($o['status'] !== 'closed') fail('order_closed', 409);
                 if ($o['closed_at'] < gmdate('Y-m-d H:i:s', time() - 2 * 86400)) fail('too_old', 409);
-                $busy = $o['table_id'] !== null && q('SELECT 1 FROM ' . t('orders') . " WHERE table_id = ? AND status = 'open'", [$o['table_id']])->fetchColumn();
-                q('UPDATE ' . t('orders') . " SET status = 'open', closed_at = NULL, closed_by = '', total = NULL, table_id = IF(?, NULL, table_id) WHERE id = ?", [(int)$busy, $id]); // others sit there now: it stays open without a table
+                $shared = $o['table_id'] !== null && q('SELECT shared FROM ' . t('tables') . ' WHERE id = ?', [$o['table_id']])->fetchColumn();
+                $busy = $o['table_id'] !== null && ($o['seats'] !== '' ? !$shared || array_intersect(seats_of($o), array_keys(seats_taken((int)$o['table_id']))) : $shared || order_at((int)$o['table_id']));
+                q('UPDATE ' . t('orders') . " SET status = 'open', closed_at = NULL, closed_by = '', total = NULL, table_id = IF(?, NULL, table_id), chairs = '' WHERE id = ?", [(int)$busy, $id]); // others sit there now: it stays open without a table
+                if ($busy) q('UPDATE ' . t('orders') . " SET joined = '' WHERE id = ?", [$id]);
+                elseif (($o = venue_order($id, $v))['joined'] !== '' && array_filter(joined_of($o), fn($x) => order_at($x, $id) || !q('SELECT 1 FROM ' . t('tables') . ' WHERE id = ?', [$x])->fetchColumn())) q('UPDATE ' . t('orders') . " SET joined = '', table_name = ? WHERE id = ?", [tables_name((int)$o['table_id'], []), $id]);
                 touch_venue((int)$v['id']);
             });
             send_order($id, $v);

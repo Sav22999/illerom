@@ -1,6 +1,6 @@
 # OpenBistro
 
-Your restaurant manager and menu: a web app for restaurants, pizzerias, bars, cafés and pubs, on a computer, a tablet or
+Run your restaurant: tables, orders, menu and bills. A web app for restaurants, pizzerias, bars, cafés and pubs, on a computer, a tablet or
 a phone. Free and open source. **In preparation**: <https://www.illerom.eu/openbistro/> tells what is ready; the app opens
 there when `credentials.php` is on the server and `PREPARING` is false (`lib/site.php`).
 
@@ -16,7 +16,8 @@ The project is built one phase at a time, each usable by itself:
 | 2     | Menu: categories, dishes, variants, photos, allergens, sold out (hidden or in grey), public page, QR code  | done  |
 | 3     | Rooms and tables (size, shape, places, chairs) and orders, with the price locked when the order is taken   | done  |
 | 4     | Screens for kitchen and bar                                                                               | done  |
-| 5     | The bill: cover charge, discounts, split equally, by person or by dish                                    | done  |
+| 5     | The bill: cover charge, discounts, taxes, tips, split equally, by person or by dish                       | done  |
+| 5b    | Shared tables, moving people, joining tables, borrowing chairs, finding an order by its dishes            | done  |
 | 6     | API keys (only for the accounts an administrator turns on) and webhooks                                   | next  |
 | 7     | Bookings, and orders from the table                                                                       |       |
 | 8     | Statistics                                                                                                |       |
@@ -35,6 +36,9 @@ The project is built one phase at a time, each usable by itself:
   stored only as hashes.
 - **Master administrators** (`$master_emails`) see requests, accounts and venues in `app/#/admin`; what they change goes
   into `admin_log`, which the admin area of Illerom reads.
+- **What changes shows at once** on every open screen: each venue has a number (`venues.rev`) that grows with every change,
+  and a screen asks every second and a half whether it is still the same one (`watch` in `assets/ui.js`). An answer is a few
+  bytes when nothing is new; a hidden or idle screen asks less.
 - **Emails** (`lib/mail.php`) go through an outbox table and are tried again when the mail server is busy.
 
 ## Where things are
@@ -44,7 +48,7 @@ The project is built one phase at a time, each usable by itself:
 | `index.php`, `lib/site.php` | The presentation, in English and Italian (`?lang=it`), and its texts                        |
 | `app/`, `assets/`         | The app: ES modules without a framework; the texts are in `assets/i18n.js` and `i18n-work.js`   |
 | `api/index.php`           | The API (`?r=<route>`, JSON); `lib/schema.php` creates and updates the tables                  |
-| `lib/rooms.php`, `lib/orders.php`, `lib/bill.php` | The daily work; amounts are whole numbers, in cents, always worked out by the server |
+| `lib/rooms.php`, `lib/orders.php`, `lib/seating.php`, `lib/bill.php` | The daily work; amounts are whole numbers, in cents, always worked out by the server |
 | `m/`, `lib/public.php`    | The public menu of each venue, and the sitemap of those that search engines may show           |
 | `privacy.html`, `terms.html` | The Italian text is the legally binding one; the English one is a courtesy copy             |
 | `brand/`, `icons/`        | Logos and icons, drawn by `tools/build-logos.py` and `tools/build-icons.mjs`                    |
@@ -64,7 +68,11 @@ codes included, are written to the PHP error log.
     OPENBISTRO_CREDENTIALS=/path/to/test-credentials.php php tools/test-api.php   # its database must end in _test: it is emptied
     node tools/check-texts.mjs                                                    # every text, in every language
 
-After changing the files of the app, raise the version of the cache in `sw.js`.
+## Versions
+
+`changelog.json` is the only place where the version is written: the newest first, each line in English and in Italian. The
+app, its cache (`sw.js`), the API (`OpenBistro-Version`) and `changelog.php` read it from there. Every change that somebody
+notices gets a line; the first number is 0 as long as OpenBistro is in preparation.
 
 ## Credits
 

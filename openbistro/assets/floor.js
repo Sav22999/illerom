@@ -1,5 +1,6 @@
 /** How a room is drawn, for who works in it (tables.js) and for who arranges it (rooms.js): places and sizes are in squares of the floor. */
-import { h, put, icon } from './ui.js';
+import { h, put, icon, stepper } from './ui.js';
+import { t } from './i18n.js';
 
 /** Where the chairs go, all around the table: [x, y] of the middle, in squares from its corner. */
 function chairSpots(tb) {
@@ -18,14 +19,50 @@ function chairSpots(tb) {
 export const place = (el, tb, room) => {
   el.style.cssText = `left:${(tb.x / room.w) * 100}%;top:${(tb.y / room.h) * 100}%;width:${(tb.w / room.w) * 100}%;height:${(tb.h / room.h) * 100}%;--turn:${tb.angle}deg`;
 };
-/** The table as a button: its top, its chairs, and what is written on it. */
-export function tableButton(tb, room, { cls = '', label, lines = [], ic = null, ...o }) {
+/** The table as a button: its top, its chairs, and what is written on it. chair(n): the class and the text of the chair number n. */
+export function tableButton(tb, room, { cls = '', label, lines = [], ic = null, chair = null, ...o }) {
   const b = h('button', { type: 'button', 'aria-label': label, ...o });
   b.className = `tb ${tb.shape} ${cls}${tb.w < 5 ? ' small' : ''}`;
   const u = (x, of) => `${(x / of) * 100}%`;
-  put(b, h('span.tb-body', { 'aria-hidden': 'true' }, chairSpots(tb).map(([x, y]) => h('i', { style: `left:${u(x, tb.w)};top:${u(y, tb.h)};width:${u(0.9, tb.w)};height:${u(0.9, tb.h)}` })), h('span.tb-top')),
+  put(b, h('span.tb-body', { 'aria-hidden': 'true' }, chairSpots(tb).map(([x, y], n) => h('i', { class: chair?.(n + 1)[0] || '', style: `left:${u(x, tb.w)};top:${u(y, tb.h)};width:${u(0.9, tb.w)};height:${u(0.9, tb.h)}` }, chair?.(n + 1)[1] ? h('span', chair(n + 1)[1]) : null)), h('span.tb-top')),
     h('span.tb-text', { 'aria-hidden': 'true' }, ic ? icon(ic) : null, h('b', tb.name), lines.map((x) => h('small', x))));
   place(b, tb, room);
   return b;
 }
 export const floorPlan = (room, ...kids) => h('div.plan', { style: `--cols:${room.w};--rows:${room.h}` }, kids);
+
+// ------------------------------------------------------------------ shared tables: every chair has its number
+
+/** 3–5, 8 */
+export const seatList = (seats) => seats.reduce((out, n) => { const last = out.at(-1); if (last && last[1] === n - 1) last[1] = n; else out.push([n, n]); return out; }, []).map(([a, b]) => (a === b ? a : b === a + 1 ? `${a}, ${b}` : `${a}–${b}`)).join(', ');
+export const seatsText = (seats) => t(seats.length === 1 ? 'one_seat' : 'the_seats', { n: seatList(seats) });
+
+/** n free seats, side by side if there are: as the server does (take_seats in lib/rooms.php). */
+function freeSeats(tb, taken, n) {
+  const free = Array.from({ length: tb.places }, (_, i) => i + 1).filter((x) => !taken.has(x));
+  for (let i = 0; i + n <= free.length; i++) if (free[i + n - 1] - free[i] === n - 1) return free.slice(i, i + n);
+  return free.slice(0, n);
+}
+
+/** Choosing the seats of a party: by number of people, or one by one. .seats is what has been chosen. */
+export function seatPicker(tb, taken, start) {
+  const room = tb.places - taken.size;
+  let mine = new Set(Array.isArray(start) ? start : freeSeats(tb, taken, Math.max(1, Math.min(start, room))));
+  const drawing = h('div.seat-plan', { 'aria-hidden': 'true' }), grid = h('div.seats', { role: 'group', 'aria-label': t('seats') });
+  const many = stepper(t('how_many'), mine.size, 1, room);
+  const tell = () => box.dispatchEvent(new Event('change'));
+  const flip = (n) => { if (taken.has(n)) return; if (!mine.delete(n)) mine.add(n); many.value = mine.size || 1; draw(); tell(); };
+  function draw() {
+    const plan = floorPlan({ w: tb.w + 2, h: tb.h + 2 });
+    const b = tableButton({ ...tb, x: 1, y: 1, angle: 0, chairs: tb.places }, { w: tb.w + 2, h: tb.h + 2 }, { cls: 'free', chair: (n) => [taken.has(n) ? 'off' : mine.has(n) ? 'mine' : '', String(n)], tabindex: '-1' });
+    b.querySelectorAll('i').forEach((el, i) => el.addEventListener('click', () => flip(i + 1)));
+    plan.append(b);
+    put(drawing, plan);
+    put(grid, Array.from({ length: tb.places }, (_, i) => h('button.seat', { type: 'button', disabled: taken.has(i + 1), 'aria-pressed': String(mine.has(i + 1)), 'aria-label': t('one_seat', { n: i + 1 }), onclick: () => { flip(i + 1); grid.children[i].focus(); } }, String(i + 1))));
+  }
+  many.addEventListener('change', () => { const n = Number(many.value); if (Number.isInteger(n) && n > 0 && n !== mine.size) { mine = new Set(freeSeats(tb, taken, Math.min(n, room))); draw(); tell(); } });
+  const box = h('div.stack', many, drawing, grid);
+  Object.defineProperty(box, 'seats', { get: () => [...mine].sort((a, b) => a - b) });
+  draw();
+  return box;
+}

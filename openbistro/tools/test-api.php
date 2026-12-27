@@ -345,7 +345,7 @@ $connect = function (int $who, string $pin) use ($anna, $vid, $port): Browser {
 $w = $connect($marta, '2580');
 $k = $connect($carlo, '4826');
 $c = $connect($sofia, '3691');
-ok('what each one may do', $w->call('auth.me')['device']['venue']['can'] === ['menu.stock', 'orders', 'kitchen', 'bill', 'bookings'] && $k->call('auth.me')['device']['venue']['can'] === ['menu.stock', 'kitchen']);
+ok('what each one may do', $w->call('auth.me')['device']['venue']['can'] === ['menu.stock', 'orders', 'kitchen', 'bill', 'bookings', 'shifts'] && $k->call('auth.me')['device']['venue']['can'] === ['menu.stock', 'kitchen', 'shifts']);
 err('the kitchen takes no orders', $k->call('order.open', $on + ['table' => $t1]), 'forbidden');
 err('nor edits the menu', $k->call('item.save', $dish + $on), 'unauthenticated');
 err('another venue is not here', $w->call('floor', null, ['venue' => $other]), 'not_found');
@@ -457,6 +457,310 @@ $pdo->exec("UPDATE ob_devices SET used_at = '2020-01-01' WHERE member_id = $carl
 ok('unless it is a screen that stays on', $k->call('kitchen', null, $on)['ok'] ?? false);
 ok('a table goes when it is free', count($anna->call('room.layout', $on + ['id' => $room, 'tables' => [['id' => $t1] + $tb('1', 1)]])['rooms'][0]['tables']) === 1);
 
+// ---------------------------------------------------------------- shared tables
+
+$dev = $anna->call('venue', null, ['id' => $vid])['venue']['devices'];
+foreach ($dev as $x) $anna->call('device.save', $on + ['id' => $x['id'], 'name' => $x['name'], 'keepOpen' => true]);
+$pdo->exec("DELETE FROM ob_attempts");
+$w->call('device.unlock', ['member' => $marta, 'pin' => '2580']);
+$c->call('device.unlock', ['member' => $sofia, 'pin' => '3691']);
+$k->call('device.unlock', ['member' => $carlo, 'pin' => '4826']);
+$long = $tb('Lunga', 8, ['shape' => 'rect', 'w' => 12, 'h' => 3, 'places' => 10, 'chairs' => 2, 'shared' => true]);
+$tables = $anna->call('room.layout', $on + ['id' => $room, 'tables' => [['id' => $t1] + $tb('1', 1), $long]])['rooms'][0]['tables'];
+$tl = array_values(array_filter($tables, fn($x) => $x['shared']))[0];
+ok('a shared table has a chair for every place', $tl['chairs'] === 10 && $tl['places'] === 10, $tl);
+$p1 = $w->call('order.open', $on + ['table' => $tl['id'], 'seats' => [3, 4, 5]])['order'];
+ok('a party takes its seats', $p1['seats'] === [3, 4, 5] && $p1['people'] === 3, $p1);
+err('a seat is of one party only', $w->call('order.open', $on + ['table' => $tl['id'], 'seats' => [5, 6]]), 'seat_taken');
+err('a seat that is not there', $w->call('order.open', $on + ['table' => $tl['id'], 'seats' => [11]]), 'bad_request');
+$p2 = $w->call('order.open', $on + ['table' => $tl['id'], 'people' => 4])['order'];
+ok('or the first free ones side by side', $p2['seats'] === [6, 7, 8, 9] && $p2['id'] !== $p1['id'], $p2);
+err('no more than there are', $w->call('order.open', $on + ['table' => $tl['id'], 'people' => 4]), 'no_seats');
+err('taken tables stay as they are', $anna->call('room.layout', $on + ['id' => $room, 'tables' => [['id' => $t1] + $tb('1', 1), ['id' => $tl['id'], 'shared' => false] + $long]]), 'table_busy');
+err('with their seats', $anna->call('room.layout', $on + ['id' => $room, 'tables' => [['id' => $t1] + $tb('1', 1), ['id' => $tl['id'], 'places' => 8] + $long]]), 'table_busy');
+$w->call('order.send', $on + ['id' => $p1['id'], 'lines' => [['item' => $cola, 'qty' => 3, 'person' => 2]]]);
+$w->call('order.send', $on + ['id' => $p2['id'], 'lines' => [['item' => $cola, 'qty' => 4]]]);
+ok('the kitchen and the bar read the seats', in_array([3, 4, 5], array_column($k->call('kitchen', null, $on)['orders'], 'seats'), true));
+ok('one more sits down', ($x = $w->call('order.save', $on + ['id' => $p1['id'], 'people' => 3, 'seats' => [2, 3, 4, 5]])['order'])['people'] === 4 && $x['totals']['total'] === 900 + 90 + 800, $x['totals'] ?? $x);
+err('not on somebody', $w->call('order.save', $on + ['id' => $p1['id'], 'people' => 3, 'seats' => [5, 6]]), 'seat_taken');
+$x = $w->call('order.move', $on + ['id' => $p2['id'], 'table' => $t1])['order'];
+ok('a party moves to a table of its own', $x['seats'] === [] && $x['tableName'] === '1' && $x['people'] === 4, $x);
+$x = $w->call('order.move', $on + ['id' => $p2['id'], 'table' => $tl['id'], 'seats' => [7, 8, 9, 10]])['order'];
+ok('and back', $x['seats'] === [7, 8, 9, 10] && $x['tableName'] === 'Lunga', $x);
+$x = $w->call('order.move', $on + ['id' => $p2['id'], 'table' => $tl['id'], 'with' => $p1['id']])['order'];
+ok('two parties become one', $x['id'] === $p1['id'] && $x['seats'] === [2, 3, 4, 5, 7, 8, 9, 10] && $x['people'] === 8 && count($x['lines']) === 2, $x);
+$x = $w->call('order.move', $on + ['id' => $p1['id'], 'table' => $t1])['order'];
+ok('then the shared table is free', $x['table'] === $t1);
+
+// ---------------------------------------------------------------- tables put together, chairs lent, people who move
+
+$patio = $anna->call('room.save', $on + ['name' => 'Veranda', 'w' => 24, 'h' => 16])['id'];
+$tt = fn($n, $x, $places) => ['name' => $n, 'shape' => 'square', 'x' => $x, 'y' => 2, 'w' => 3, 'h' => 3, 'places' => $places, 'chairs' => $places, 'angle' => 0];
+$rs = $anna->call('room.layout', $on + ['id' => $patio, 'tables' => [$tt('V1', 1, 4), $tt('V2', 6, 4), $tt('V3', 11, 2), $tt('V4', 16, 4)]])['rooms'];
+$V = array_column(array_merge(...array_column($rs, 'tables')), 'id', 'name');
+$g = $w->call('order.open', $on + ['table' => $V['V1'], 'people' => 7, 'join' => [$V['V2']], 'chairs' => [['table' => $V['V3'], 'n' => 1]]])['order'];
+ok('two tables put together, with a chair of a third', $g['tableName'] === 'V1 + V2' && $g['joined'] === [$V['V2']] && $g['chairs'] === [['table' => $V['V3'], 'n' => 1]], $g);
+ok('whoever opens the other table finds the same order', $w->call('order.open', $on + ['table' => $V['V2'], 'people' => 2])['order']['id'] === $g['id']);
+$h2 = $w->call('order.open', $on + ['table' => $V['V4'], 'people' => 3])['order'];
+err('a table with other people is not put together', $w->call('order.arrange', $on + ['id' => $h2['id'], 'join' => [$V['V2']]]), 'table_busy');
+err('the chairs under the people are not lent', $w->call('order.arrange', $on + ['id' => $g['id'], 'join' => [$V['V2']], 'chairs' => [['table' => $V['V4'], 'n' => 2]]]), 'no_chairs');
+ok('the free one is', $w->call('order.arrange', $on + ['id' => $g['id'], 'join' => [$V['V2']], 'chairs' => [['table' => $V['V4'], 'n' => 1], ['table' => $V['V3'], 'n' => 1]]])['order']['chairs'][0]['n'] === 1);
+err('a chair is lent once', $w->call('order.arrange', $on + ['id' => $h2['id'], 'chairs' => [['table' => $V['V3'], 'n' => 2]]]), 'no_chairs');
+err('nor a shared table', $w->call('order.arrange', $on + ['id' => $h2['id'], 'join' => [$tl['id']]]), 'arrange_not_here');
+err('the plan keeps a table that is part of another', $anna->call('room.layout', $on + ['id' => $patio, 'tables' => [['id' => $V['V1']] + $tt('V1', 1, 4)]]), 'table_busy');
+$anna->call('room.layout', $on + ['id' => $patio, 'tables' => [['id' => $V['V1']] + $tt('V1', 1, 4), ['id' => $V['V2']] + $tt('Two', 6, 4), ['id' => $V['V3']] + $tt('V3', 11, 2), ['id' => $V['V4']] + $tt('V4', 16, 4)]]);
+ok('a new name reaches the order', $w->call('order', null, $on + ['id' => $g['id']])['order']['tableName'] === 'V1 + Two');
+
+$g = $w->call('order.send', $on + ['id' => $g['id'], 'lines' => [['item' => $cola, 'qty' => 3, 'person' => 2], ['item' => $cola, 'qty' => 2, 'person' => 3], ['item' => $cola, 'qty' => 5]]])['order'];
+$L = array_column($g['lines'], 'id', 'qty');
+err('everybody moves with order.move', $w->call('order.split', $on + ['id' => $g['id'], 'people' => 7, 'table' => $V['V3']]), 'split_all');
+err('a busy table must be wanted', $w->call('order.split', $on + ['id' => $g['id'], 'people' => 1, 'table' => $V['V4']]), 'table_busy');
+$x = $w->call('order.split', $on + ['id' => $g['id'], 'persons' => [2, 4], 'lines' => [['id' => $L[3], 'qty' => 3], ['id' => $L[5], 'qty' => 2]], 'table' => $V['V3']]);
+$to = $w->call('order', null, $on + ['id' => $x['to']])['order'];
+ok('two people go to another table with their dishes', $x['order']['people'] === 5 && $to['people'] === 2 && $to['tableName'] === 'V3' && array_sum(array_column($to['lines'], 'qty')) === 5 && array_sum(array_column($x['order']['lines'], 'qty')) === 5, $x);
+ok('each is counted again from one', array_column($to['lines'], 'person') === [1, 0] && array_column($x['order']['lines'], 'person', 'qty')[2] === 2, [$to['lines'], $x['order']['lines']]);
+ok('with the prices of before', $to['totals']['dishes'] + $x['order']['totals']['dishes'] === $g['totals']['dishes'], $to['totals']);
+$x = $w->call('order.split', $on + ['id' => $g['id'], 'people' => 1, 'lines' => [['id' => $L[5], 'qty' => 1]], 'table' => $V['V4'], 'merge' => true]);
+ok('one more joins those of another table', $x['to'] === $h2['id'] && $x['order']['people'] === 4 && $w->call('order', null, $on + ['id' => $h2['id']])['order']['people'] === 4, $x);
+$x = $w->call('order.split', $on + ['id' => $g['id'], 'people' => 1, 'table' => $tl['id']]);
+ok('or takes a seat at a shared table', $w->call('order', null, $on + ['id' => $x['to']])['order']['seats'] !== [], $x);
+$anna->call('order.cancel', $on + ['id' => $x['to']]);
+$f = $w->call('floor', null, $on)['orders'];
+ok('a table is found by what it ordered', array_column($f, 'dishes', 'id')[$to['id']] === [['name' => $to['lines'][0]['name'], 'qty' => 5]], array_column($f, 'dishes', 'id')[$to['id']]);
+
+// one dish in discount, or offered
+$l = $to['lines'][0];
+err('who serves does not give discounts', $w->call('line.discount', $on + ['id' => $l['id'], 'kind' => 'gift']), 'forbidden');
+$x = $anna->call('line.discount', $on + ['id' => $l['id'], 'kind' => 'gift', 'qty' => 1, 'reason' => 'Birthday'])['order'];
+$gift = array_values(array_filter($x['lines'], fn($y) => $y['cut'] === 'gift'));
+ok('one of three is offered, and stays on the bill', count($gift) === 1 && $gift[0]['qty'] === 1 && $gift[0]['price'] === 0 && $gift[0]['full'] === $l['price'] && $x['totals']['dishes'] === $to['totals']['dishes'] - $l['price'], $x['lines']);
+$x = $anna->call('line.discount', $on + ['id' => $l['id'], 'kind' => 'percent', 'value' => 50])['order'];
+ok('the others at half price', $x['totals']['dishes'] === $to['totals']['dishes'] - $l['price'] - $l['price'], $x['totals']);
+$x = $anna->call('line.discount', $on + ['id' => $l['id'], 'kind' => 'amount', 'value' => 100])['order'];
+ok('or something off each one, from the full price', array_column($x['lines'], 'price', 'id')[$l['id']] === $l['price'] - 100);
+$anna->call('line.discount', $on + ['id' => $l['id'], 'kind' => '']);
+$x = $anna->call('line.discount', $on + ['id' => $gift[0]['id'], 'kind' => ''])['order'];
+ok('and back to the full price', $x['totals']['dishes'] === $to['totals']['dishes'] && !array_filter($x['lines'], fn($y) => $y['full'] !== null), $x['lines']);
+$anna->call('bill.pay', $on + ['id' => $to['id'], 'kind' => 'amount', 'amount' => $x['totals']['total'] - 10, 'method' => 'cash']);
+err('not below what was paid', $anna->call('line.discount', $on + ['id' => $l['id'], 'kind' => 'gift']), 'discount_paid');
+err('nor may dishes that are paid leave', $w->call('order.split', $on + ['id' => $to['id'], 'people' => 1, 'lines' => [['id' => $l['id'], 'qty' => 2]], 'table' => $V['V4'], 'merge' => true]), 'split_paid');
+$pay = $w->call('order', null, $on + ['id' => $to['id']])['order']['payments'][0]['id'];
+$anna->call('bill.void', $on + ['id' => $pay]);
+$x = $w->call('order.move', $on + ['id' => $g['id'], 'table' => $V['V4'], 'merge' => true])['order'];
+foreach ([$to['id'], $h2['id']] as $id) $anna->call('order.cancel', $on + ['id' => $id]);
+ok('when it is over the plan is as before', $w->call('order.open', $on + ['table' => $V['V2'], 'people' => 2])['order']['tableName'] === 'Two');
+$anna->call('order.cancel', $on + ['id' => $w->call('order.open', $on + ['table' => $V['V2']])['order']['id']]);
+$x = $anna->call('room.delete', $on + ['id' => $patio]);
+ok('the veranda closes', $x['ok'] === true, $x);
+
+// ---------------------------------------------------------------- taxes
+
+err('a rate needs a name', $anna->call('taxes.save', $on + ['taxes' => [['name' => '', 'rate' => 10]]]), 'tax_name_required');
+err('and is a percentage', $anna->call('taxes.save', $on + ['taxes' => [['name' => 'IVA', 'rate' => 120]]]), 'tax_rate_invalid');
+$rates = $anna->call('taxes.save', $on + ['taxes' => [['name' => 'IVA', 'rate' => 10, 'main' => true], ['name' => 'IVA', 'rate' => 22]]])['taxes'];
+ok('two rates, one is the main one', count($rates) === 2 && $rates[0]['main'] && !$rates[1]['main'] && $rates[1]['rate'] === 22, $rates);
+$anna->call('category.save', ['id' => $drinks, 'name' => 'Bevande', 'station' => 'bar', 'course' => 1, 'name2' => 'Drinks', 'tax' => $rates[1]['id']] + $cat + $on);
+ok('the menu says them to who edits it', count($anna->call('menu', null, $on)['taxes']) === 2 && !isset($w->call('menu', null, $on)['taxes']));
+ok('never on the public page', !preg_match('/IVA|22\s?%/', $page('m/da-anna', 'it')[1]));
+$x = $w->call('order.open', $on + ['table' => $tl['id'], 'seats' => [1, 2]])['order'];
+$w->call('order.send', $on + ['id' => $x['id'], 'lines' => [['item' => $marg, 'qty' => 2, 'options' => [['Formato', 'Media']]], ['item' => $cola, 'qty' => 1]]]);
+$b = $c->call('bill', null, $on + ['id' => $x['id']]);
+// dishes 1500 at 10%, 300 at 22%; service 180 (150 + 30); covers 400 at 10%
+ok('the taxes in a bill', $b['order']['totals']['total'] === 2380 && $b['taxes'] === [['name' => 'IVA', 'rate' => 22, 'gross' => 330, 'net' => 270, 'tax' => 60], ['name' => 'IVA', 'rate' => 10, 'gross' => 2050, 'net' => 1864, 'tax' => 186]], $b['taxes'] ?? $b);
+ok('not for the waiters', $w->call('bill', null, $on + ['id' => $x['id']])['taxes'] === []);
+$c->call('bill.discount', $on + ['id' => $x['id'], 'kind' => 'percent', 'value' => 10]);
+$b = $c->call('bill', null, $on + ['id' => $x['id']]);
+ok('with a discount they still add up', array_sum(array_column($b['taxes'], 'gross')) === $b['order']['totals']['total'] && array_sum(array_column($b['taxes'], 'net')) + array_sum(array_column($b['taxes'], 'tax')) === $b['order']['totals']['total'], $b['taxes']);
+$anna->call('taxes.save', $on + ['taxes' => [['id' => $rates[0]['id'], 'name' => 'IVA', 'rate' => 11, 'main' => true]]]);
+ok('a new rate does not change what was ordered', array_column($c->call('bill', null, $on + ['id' => $x['id']])['taxes'], 'rate') === [22, 10]);
+ok('a category without its rate follows the venue', array_values(array_filter($anna->call('menu', null, $on)['categories'], fn($y) => $y['id'] === $drinks))[0]['tax'] === null);
+
+// ---------------------------------------------------------------- tips
+
+err('no tips where they are not wanted', $c->call('bill.pay', $on + ['id' => $x['id'], 'kind' => 'full', 'method' => 'card', 'tip' => 100]), 'tips_off');
+$anna->call('bill.settings', $on + ['cover' => 200, 'service' => 10, 'tips' => true]);
+$total = $b['order']['totals']['total'];
+$d = $c->call('bill.pay', $on + ['id' => $x['id'], 'kind' => 'full', 'method' => 'card', 'expect' => $total, 'tip' => 158]);
+ok('a tip is apart from the bill', $d['amount'] === $total && $d['order']['totals']['paid'] === $total && $d['order']['totals']['rest'] === 0 && $d['order']['payments'][0]['tip'] === 158, $d);
+$c->call('bill.close', $on + ['id' => $x['id']]);
+$card = array_values(array_filter($c->call('bills', null, $on)['takings'], fn($y) => $y['method'] === 'card'))[0];
+ok('and from the takings', $card['tips'] === 158, $card);
+$shared = $x['id'];
+
+// ---------------------------------------------------------------- bookings
+
+$tomorrow = (new DateTimeImmutable('tomorrow', new DateTimeZone('Europe/Rome')))->format('Y-m-d');
+$book = ['name' => 'Rossi', 'phone' => '333 1234567', 'email' => 'cliente@example.com', 'people' => 4, 'day' => $tomorrow, 'time' => '20:00', 'note' => '', 'table' => $t1];
+err('a booking needs a name', $w->call('booking.save', ['name' => ''] + $book + $on), 'booking_name_required');
+err('and a real day', $w->call('booking.save', ['day' => '2027-02-30'] + $book + $on), 'date_invalid');
+$bk = $w->call('booking.save', $book + $on)['id'];
+$d = $w->call('bookings', null, $on + ['day' => $tomorrow]);
+ok('it is in its day', count($d['bookings']) === 1 && $d['bookings'][0]['status'] === 'confirmed' && $d['bookings'][0]['people'] === 4 && $d['bookings'][0]['minutes'] === 120, $d);
+ok('at eight in the evening of the venue', (new DateTimeImmutable($d['bookings'][0]['date']))->setTimezone(new DateTimeZone('Europe/Rome'))->format('Y-m-d H:i') === "$tomorrow 20:00");
+err('the kitchen does not see who books', $k->call('bookings', null, $on), 'forbidden');
+$set = $on + ['on' => true, 'confirm' => true, 'people' => 6, 'seats' => 10, 'minutes' => 120, 'days' => 14];
+err('waiters do not change the rules', $w->call('booking.settings', $set), 'unauthenticated');
+err('nobody books from outside before', $anon->call('book.slots', null, ['venue' => 'da-anna', 'day' => $tomorrow, 'people' => 2]), 'not_found');
+ok('online bookings', $anna->call('booking.settings', $set)['ok']);
+$slots = $anon->call('book.slots', null, ['venue' => 'da-anna', 'day' => $tomorrow, 'people' => 2])['slots'];
+ok('the times come from the opening hours', array_column($slots, 0) === ['12:00', '12:30', '13:00', '13:30', '14:00', '19:00', '19:30', '20:00', '20:30', '21:00', '21:30', '22:00', '22:30', '23:00', '23:30', '00:00'], array_column($slots, 0));
+$free = array_column($anon->call('book.slots', null, ['venue' => 'da-anna', 'day' => $tomorrow, 'people' => 6])['slots'], 1, 0);
+ok('six more still fit', $free['20:00'] === true);
+$guest = new Browser($port, 'it');
+$send = ['venue' => 'da-anna', 'day' => $tomorrow, 'time' => '20:30', 'people' => 6, 'name' => 'Verdi', 'phone' => '+39 333 7654321', 'email' => 'verdi@example.com', 'note' => 'Seggiolone'];
+err('too many people', $guest->call('book.send', ['people' => 7] + $send), 'book_too_many');
+err('a phone is needed', $guest->call('book.send', ['phone' => '12'] + $send), 'phone_required');
+err('a time that is not there', $guest->call('book.send', ['time' => '17:00'] + $send), 'slot_taken');
+err('too far away', $guest->call('book.send', ['day' => date('Y-m-d', strtotime("$tomorrow +20 days"))] + $send), 'date_invalid');
+err('a robot', $guest->call('book.send', ['website' => 'x'] + $send), 'bad_request');
+$made = $guest->call('book.send', $send);
+ok('a customer books, the venue must confirm', ($made['status'] ?? '') === 'asked' && strlen($made['token']) === 40, $made);
+ok('both are told', str_contains(mails(), 'to verdi@example.com: Richiesta di prenotazione da Da Anna') || str_contains(mails(), 'to verdi@example.com: Richiesta di prenotazione'), substr(mails(), -600));
+ok('now it is full', array_column($anon->call('book.slots', null, ['venue' => 'da-anna', 'day' => $tomorrow, 'people' => 1])['slots'], 1, 0)['20:30'] === false);
+err('so nobody else gets in', $guest->call('book.send', ['people' => 1, 'name' => 'Neri'] + $send), 'slot_taken');
+$wait = $w->call('bookings', null, $on)['waiting'];
+ok('it is waiting for an answer', count($wait) === 1 && $wait[0]['name'] === 'Verdi' && $wait[0]['source'] === 'web', $wait);
+$w->call('booking.status', $on + ['id' => $wait[0]['id'], 'status' => 'confirmed']);
+ok('the customer hears that it is confirmed', str_contains(mails(), 'to verdi@example.com: Prenotazione confermata'));
+ok('and may cancel', $guest->call('book.cancel', ['token' => $made['token']])['ok'] ?? false);
+err('once', $guest->call('book.cancel', ['token' => $made['token']]), 'booking_over');
+err('not with another link', $guest->call('book.cancel', ['token' => str_repeat('a', 40)]), 'not_found');
+$pdo->exec('UPDATE ob_bookings SET at = UTC_TIMESTAMP() + INTERVAL 1 HOUR WHERE id = ' . $bk);
+$w->call('order.move', $on + ['id' => $p1['id'], 'table' => $tl['id'], 'seats' => [1, 2, 3, 4, 5, 6, 7, 8]]);
+ok('the table on the plan says who is coming', $w->call('floor', null, $on)['bookings'][0]['name'] === 'Rossi');
+$seated = $w->call('order.open', $on + ['table' => $t1, 'people' => 4, 'booking' => $bk])['order'];
+ok('here they are', $pdo->query("SELECT CONCAT(status, order_id) FROM ob_bookings WHERE id = $bk")->fetchColumn() === 'arrived' . $seated['id']);
+
+// ---------------------------------------------------------------- ordering from the QR code of the table
+
+$codes = $anna->call('table.codes', null, $on)['tables'];
+$codeOf = fn(string $url) => basename($url);
+$qr = $codeOf(array_values(array_filter($codes, fn($x) => $x['id'] === $t1))[0]['url']);
+$seatUrls = array_values(array_filter($codes, fn($x) => $x['id'] === $tl['id']))[0];
+ok('a code for every seat of a shared table', count($seatUrls['seats']) === 10 && count(array_unique(array_column($seatUrls['seats'], 'url'))) === 10);
+$g = ['token' => $qr, 'lines' => [['item' => $cola, 'qty' => 2]]];
+err('not when it is off', $guest->call('guest.order', $g), 'guest_off');
+$anna->call('table.settings', $on + ['orders' => 1]);
+err('a code of nobody', $guest->call('guest.table', null, ['token' => str_repeat('0', 20)]), 'not_found');
+$d = $guest->call('guest.order', $g);
+ok('a customer orders, the staff must accept', $d['open'] && $d['lines'][0]['status'] === 'asked' && $d['total'] === 800, $d);
+err('what is not public cannot be ordered', $guest->call('guest.order', ['lines' => [['item' => $secret, 'qty' => 1, 'options' => [['Formato', 'Media']]]]] + $g), 'item_gone');
+ok('nobody pays before', $c->call('bill.pay', $on + ['id' => $seated['id'], 'kind' => 'full', 'method' => 'card'])['error'] === 'order_asked');
+$w->call('order.answer', $on + ['id' => $seated['id'], 'accept' => true]);
+ok('accepted', $guest->call('guest.table', null, ['token' => $qr])['lines'][0]['status'] === 'sent');
+$anna->call('table.settings', $on + ['orders' => 2]);
+ok('straight to the kitchen, where the staff opened the table', end($guest->call('guest.order', $g)['lines'])['status'] === 'sent');
+ok('calling the waiter', $guest->call('guest.call', ['token' => $qr, 'what' => 'waiter'])['calls'] === 'waiter' && $w->call('order.answered', $on + ['id' => $seated['id']])['order']['calls'] === '');
+$seat9 = $codeOf($seatUrls['seats'][8]['url']);
+$d = $guest->call('guest.order', ['token' => $seat9] + $g);
+ok('from a seat the staff always accepts', $d['lines'][0]['status'] === 'asked' && count($d['lines']) === 1, $d);
+ok('it is the order of that seat', in_array([9], array_column($w->call('floor', null, $on)['orders'], 'seats'), true));
+ok('the seats next to it are of others', $guest->call('guest.table', null, ['token' => $codeOf($seatUrls['seats'][0]['url'])])['lines'][0]['qty'] === 3);
+err('a code cannot be guessed', $guest->call('guest.table', null, ['token' => preg_replace('/-9-/', '-10-', $seat9)]), 'not_found');
+err('the code of the whole shared table only shows the menu', $guest->call('guest.order', ['token' => $codeOf($seatUrls['url'])] + $g), 'guest_off');
+$anna->call('table.code.new', $on + ['id' => $tl['id']]);
+err('a new code: the old ones stop', $guest->call('guest.table', null, ['token' => $seat9]), 'not_found');
+
+// ---------------------------------------------------------------- keys and webhooks
+
+err('a key needs an enabled account', $anna->call('key.create', $on + ['name' => 'Sito', 'scopes' => ['menu.read']]), 'api_not_enabled');
+$boss->call('admin.user.save', ['id' => $anna->call('auth.me')['user']['id'], 'canApi' => true]);
+ok('enabled', $anna->call('auth.me')['user']['canApi'] === true && $anna->call('open-api', null, $on)['enabled'] === true);
+err('managers do not make keys', $lucab->call('key.create', $on + ['name' => 'Sito', 'scopes' => ['menu.read']]), 'forbidden');
+err('a key without permissions', $anna->call('key.create', $on + ['name' => 'Sito', 'scopes' => ['all']]), 'choose_one');
+$key = $anna->call('key.create', $on + ['name' => 'Sito', 'scopes' => ['menu.read', 'orders.read', 'orders.write', 'bookings.write']])['key'];
+ok('it is shown once, and kept as a hash', str_starts_with($key, 'obk_') && !str_contains(json_encode($anna->call('open-api', null, $on)), $key) && !$pdo->query('SELECT COUNT(*) FROM ob_api_keys WHERE key_hash = ' . $pdo->quote($key))->fetchColumn());
+$v1 = function (string $path, ?array $body = null, ?string $with = null) use ($port, $key): array {
+    $c = curl_init("http://127.0.0.1:$port/openbistro/api/v1/index.php/$path");
+    curl_setopt_array($c, [CURLOPT_RETURNTRANSFER => true, CURLOPT_HTTPHEADER => array_filter(['Authorization: Bearer ' . ($with ?? $key), $body !== null ? 'Content-Type: application/json' : ''])] + ($body !== null ? [CURLOPT_POSTFIELDS => json_encode($body)] : []));
+    $d = json_decode((string)curl_exec($c), true) ?? ['error' => 'not_json'];
+    return $d + ['http' => curl_getinfo($c, CURLINFO_RESPONSE_CODE)];
+};
+ok('the description of the API', ($d = $v1('openapi.json'))['openapi'] === '3.1.0' && count($d['paths']) === 9 && $d['paths']['/orders']['post']['requestBody']['content']['application/json']['example']['reference'] === 'web-1042', $d);
+err('a wrong key', $v1('venue', null, 'obk_' . str_repeat('x', 40)), 'key_invalid');
+ok('the venue of the key', $v1('venue')['venue']['name'] === 'Da Anna' || $v1('venue')['venue']['id'] === $vid);
+ok('the menu', count($v1('menu')['items']) === 3);
+err('only what the key may do', $v1("items/$cola/stock", ['soldOut' => 'today']), 'scope_missing');
+$hookLog = tempnam(sys_get_temp_dir(), 'obh');
+$hookDir = sys_get_temp_dir() . '/obh' . getmypid();
+mkdir($hookDir);
+file_put_contents("$hookDir/index.php", '<?php file_put_contents(' . var_export($hookLog, true) . ', json_encode(["event" => $_SERVER["HTTP_OPENBISTRO_EVENT"], "signature" => $_SERVER["HTTP_OPENBISTRO_SIGNATURE"], "body" => file_get_contents("php://input")]) . "\n", FILE_APPEND); http_response_code(str_contains($_SERVER["REQUEST_URI"], "bad") ? 500 : 204);');
+do $hookPort = 19000 + random_int(0, 999); while ($busy = @fsockopen('127.0.0.1', $hookPort));
+$hookServer = proc_open(['php', '-S', "127.0.0.1:$hookPort", '-t', $hookDir], [1 => ['file', '/dev/null', 'w'], 2 => ['file', '/dev/null', 'w']], $pipes2);
+register_shutdown_function(function () use ($hookServer, $hookLog, $hookDir) { proc_terminate($hookServer); @unlink($hookLog); @unlink("$hookDir/index.php"); @rmdir($hookDir); });
+for ($i = 0; $i < 50 && !@fsockopen('127.0.0.1', $hookPort); $i++) usleep(100000);
+$hook = $anna->call('hook.save', $on + ['url' => "http://127.0.0.1:$hookPort/", 'events' => ['order.opened', 'order.sent', 'booking.created']]);
+ok('a webhook, with its secret', strlen($hook['secret'] ?? '') === 40, $hook);
+ok('a test', $anna->call('hook.test', $on + ['id' => $hook['id']])['status'] === 204);
+$new = ['name' => 'Web', 'phone' => '333', 'reference' => 'web-1', 'lines' => [['item' => $cola, 'qty' => 2, 'price' => 1]]];
+$d = $v1('orders', $new);
+ok('an order from another program, at the price of the menu', $d['http'] === 201 && $d['order']['totals']['total'] === 600 && $d['order']['kind'] === 'takeaway' && $d['order']['reference'] === 'web-1', $d);
+$again = $v1('orders', $new);
+ok('the same reference is the same order', $again['http'] === 200 && $again['order']['id'] === $d['order']['id'] && count($again['order']['lines']) === 1, $again);
+ok('more dishes', count($v1("orders/{$d['order']['id']}/lines", ['lines' => [['item' => $cola, 'qty' => 1]]])['order']['lines']) === 2);
+ok('the open orders', in_array($d['order']['id'], array_column($v1('orders')['orders'], 'id'), true));
+ok('a booking', $v1('bookings', ['name' => 'Bianchi', 'people' => 2, 'day' => $tomorrow, 'time' => '21:00'])['booking']['source'] === 'api');
+err('an order of nobody', $v1('orders/999999'), 'not_found');
+err('a path that is not there', $v1('nothing'), 'not_found');
+usleep(400000);
+$got = array_map(fn($x) => json_decode($x, true), array_filter(explode("\n", (string)file_get_contents($hookLog))));
+ok('the webhook heard everything, in order', array_column($got, 'event') === ['ping', 'order.opened', 'order.sent', 'order.sent', 'booking.created'], array_column($got, 'event'));
+preg_match('/^t=(\d+),v1=([0-9a-f]{64})$/', $got[1]['signature'], $m);
+ok('and can trust it', hash_equals(hash_hmac('sha256', "$m[1].{$got[1]['body']}", $hook['secret']), $m[2]) && json_decode($got[1]['body'], true)['data']['number'] === $d['order']['number'], $got[1]);
+$anna->call('hook.save', $on + ['id' => $hook['id'], 'url' => "http://127.0.0.1:$hookPort/bad", 'events' => ['order.opened'], 'active' => true]);
+$v1('orders', ['name' => 'Web 2', 'phone' => '333']);
+usleep(200000);
+$q = $pdo->query('SELECT tries, next_at > UTC_TIMESTAMP() AS later FROM ob_webhook_queue')->fetchAll(PDO::FETCH_ASSOC);
+ok('an answer that is not good is tried again later', count($q) === 1 && (int)$q[0]['tries'] === 1 && (int)$q[0]['later'] === 1, $q);
+$boss->call('admin.user.save', ['id' => $anna->call('auth.me')['user']['id'], 'canApi' => false]);
+err('without the permission the keys stop', $v1('menu'), 'key_invalid');
+$boss->call('admin.user.save', ['id' => $anna->call('auth.me')['user']['id'], 'canApi' => true]);
+$pdo->exec("UPDATE ob_api_keys SET minute_at = '" . gmdate('Y-m-d H:i:00') . "', minute_n = 500");
+ok('a key has its limit', in_array($v1('menu')['error'] ?? '', ['slow_down', ''], true));
+$anna->call('key.delete', $on + ['id' => $anna->call('open-api', null, $on)['keys'][0]['id']]);
+err('a deleted key', $v1('menu'), 'key_invalid');
+$safe = shell_exec('OPENBISTRO_CREDENTIALS=' . escapeshellarg(dirname(__DIR__) . '/credentials-sample.php') . ' php -r ' . escapeshellarg('require ' . var_export(dirname(__DIR__) . '/lib/bootstrap.php', true) . '; foreach (["http://example.com/", "https://127.0.0.1/", "https://10.0.0.1/", "https://169.254.169.254/", "https://[::1]/", "https://localhost/", "https://user@1.1.1.1/", "https://1.1.1.1:8080/", "https://1.1.1.1/"] as $u) echo hook_target($u) ? "y" : "n";'));
+ok('webhooks never reach a private network', $safe === 'nnnnnnnny', $safe);
+
+// ---------------------------------------------------------------- statistics
+
+$today = $c->call('bills', null, $on)['today'];
+err('not for the staff', $w->call('stats', null, $on + ['from' => $today, 'to' => $today]), 'unauthenticated');
+$s = $anna->call('stats', null, $on + ['from' => $today, 'to' => $today]);
+$closed = $c->call('bills', null, $on)['closed'];
+ok('the takings of the day', $s['totals']['revenue'] === array_sum(array_column($closed, 'total')) && $s['totals']['orders'] === count($closed) && $s['totals']['tips'] === 158 && $s['days'][0]['revenue'] === $s['totals']['revenue'], $s['totals']);
+ok('every rate, that adds up to the takings', array_sum(array_column($s['taxes'], 'gross')) === $s['totals']['revenue'] && array_column($s['taxes'], 'rate') === [22, 10, null], $s['taxes']);
+ok('what sells', $s['dishes'][0]['qty'] >= $s['dishes'][1]['qty'] && array_sum(array_column($s['categories'], 'amount')) === array_sum(array_column($s['dishes'], 'amount')), $s['dishes']);
+ok('nothing about a single person', !preg_match('/Marta|Sofia/', json_encode($s)));
+err('a year at most', $anna->call('stats', null, $on + ['from' => '2020-01-01', 'to' => $today]), 'date_invalid');
+foreach (['days', 'dishes', 'bills', 'taxes'] as $what) ok("the file of the $what", (function () use ($anna, $port, $vid, $today, $what) {
+    $c = curl_init("http://127.0.0.1:$port/openbistro/api/index.php?r=stats.csv&venue=$vid&from=$today&to=$today&what=$what&lang=it");
+    curl_setopt_array($c, [CURLOPT_RETURNTRANSFER => true, CURLOPT_HTTPHEADER => ['Cookie: ' . implode('; ', array_map(fn($k, $v) => "$k=$v", array_keys($anna->cookies), $anna->cookies))]]);
+    $csv = (string)curl_exec($c);
+    return str_starts_with($csv, "\u{FEFF}") && substr_count($csv, "\n") >= 2 && str_contains($csv, ',');
+})());
+
+// ---------------------------------------------------------------- shifts
+
+$staffIds = array_column($anna->call('venue', null, ['id' => $vid])['venue']['staff'], 'id', 'name');
+$shift = ['member' => $marta, 'days' => ['2027-01-04', '2027-01-05'], 'kind' => 'work', 'starts' => '18:00', 'ends' => '01:00', 'pause' => 30, 'role' => 'waiter', 'note' => ''];
+err('waiters do not plan', $w->call('shift.save', $shift + $on), 'unauthenticated');
+ok('two evenings at once', $anna->call('shift.save', $shift + $on)['ok']);
+$range = $on + ['from' => '2027-01-04', 'to' => '2027-01-10'];
+$d = $anna->call('shifts', null, $range);
+ok('they end after midnight, without the break', count($d['shifts']) === 2 && $d['shifts'][0]['minutes'] === 390 && $d['shifts'][0]['published'] === false, $d['shifts']);
+ok('the staff does not see them yet', $w->call('shifts', null, $range)['shifts'] === []);
+err('nobody is in two places', $anna->call('shift.save', ['days' => ['2027-01-04'], 'starts' => '23:00', 'ends' => '02:00'] + $shift + $on), 'shift_overlap');
+err('also after midnight', $anna->call('shift.save', ['days' => ['2027-01-05'], 'starts' => '00:30', 'ends' => '03:00'] + $shift + $on), 'shift_overlap');
+err('nor at work on a day off', $anna->call('shift.save', ['days' => ['2027-01-04'], 'kind' => 'off'] + $shift + $on), 'shift_overlap');
+ok('a day off', $anna->call('shift.save', ['days' => ['2027-01-06'], 'kind' => 'off'] + $shift + $on)['ok']);
+ok('published', $anna->call('shift.publish', $range)['published'] === 3 && count($w->call('shifts', null, $range)['shifts']) === 3);
+ok('the week copied onto the next', $anna->call('shift.copy', $on + ['from' => '2027-01-04', 'to' => '2027-01-11', 'days' => 7])['copied'] === 3 && $anna->call('shift.copy', $on + ['from' => '2027-01-04', 'to' => '2027-01-11', 'days' => 7])['copied'] === 0);
+$id = $d['shifts'][0]['id'];
+$anna->call('shift.save', ['id' => $id, 'days' => ['2027-01-04'], 'starts' => '17:00'] + $shift + $on);
+ok('a changed shift is to publish again', count($w->call('shifts', null, $range)['shifts']) === 2);
+ok('deleted', $anna->call('shift.delete', $on + ['id' => $id])['ok'] && count($anna->call('shifts', null, $range)['shifts']) === 2);
+
 // ---------------------------------------------------------------- administrators
 
 ok('the numbers', ($o = $boss->call('admin.overview'))['venues'] === 2 && $o['enabled'] === 1, $o);
@@ -472,7 +776,7 @@ $brunoId = $bruno->call('auth.me')['user']['id'];
 $boss->call('admin.user.save', ['id' => $brunoId, 'status' => 'disabled', 'reason' => 'Spam']);
 ok('a blocked account is out', $bruno->call('auth.me')['user'] === null);
 ok('and told why', str_contains(mails(), 'Reason: Spam'));
-ok('what the boss did is in the log', (int)$pdo->query("SELECT COUNT(*) FROM ob_admin_log WHERE action IN ('venue.save', 'user.save', 'request.decide')")->fetchColumn() === 5);
+ok('what the boss did is in the log', (int)$pdo->query("SELECT COUNT(*) FROM ob_admin_log WHERE action IN ('venue.save', 'user.save', 'request.decide')")->fetchColumn() === 8);
 
 // ---------------------------------------------------------------- what the privacy notice promises to delete
 

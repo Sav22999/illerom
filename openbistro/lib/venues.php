@@ -20,16 +20,16 @@ const JOBS = [
 const CURRENCIES = ['EUR', 'USD', 'GBP', 'CHF', 'AUD', 'BRL', 'CAD', 'CZK', 'DKK', 'HUF', 'JPY', 'MXN', 'NOK', 'PLN', 'RON', 'SEK', 'TRY'];
 /** The daily work: also on a shared device, with the PIN. menu.stock: says what has run out; bill.edit: discounts, cancelled orders, bills opened again. */
 const DAILY = [
-    'owner' => ['menu.stock', 'orders', 'kitchen', 'bill', 'bill.edit', 'bookings'],
-    'manager' => ['menu.stock', 'orders', 'kitchen', 'bill', 'bill.edit', 'bookings'],
-    'waiter' => ['menu.stock', 'orders', 'kitchen', 'bill', 'bookings'],
-    'kitchen' => ['menu.stock', 'kitchen'],
-    'bar' => ['menu.stock', 'orders', 'kitchen', 'bill'],
-    'cashier' => ['menu.stock', 'orders', 'bill', 'bill.edit', 'bookings'],
+    'owner' => ['menu.stock', 'orders', 'kitchen', 'bill', 'bill.edit', 'bookings', 'shifts'],
+    'manager' => ['menu.stock', 'orders', 'kitchen', 'bill', 'bill.edit', 'bookings', 'shifts'],
+    'waiter' => ['menu.stock', 'orders', 'kitchen', 'bill', 'bookings', 'shifts'],
+    'kitchen' => ['menu.stock', 'kitchen', 'shifts'],
+    'bar' => ['menu.stock', 'orders', 'kitchen', 'bill', 'shifts'],
+    'cashier' => ['menu.stock', 'orders', 'bill', 'bill.edit', 'bookings', 'shifts'],
 ];
 const PERMISSIONS = [ // only with an account
-    'owner' => ['venue.edit', 'staff', 'devices', 'menu.edit', 'rooms.edit', 'stats', 'api', 'venue.delete'],
-    'manager' => ['venue.edit', 'staff', 'devices', 'menu.edit', 'rooms.edit', 'stats'],
+    'owner' => ['venue.edit', 'staff', 'devices', 'menu.edit', 'rooms.edit', 'shifts.edit', 'stats', 'api', 'venue.delete'],
+    'manager' => ['venue.edit', 'staff', 'devices', 'menu.edit', 'rooms.edit', 'shifts.edit', 'stats'],
     'waiter' => [], 'kitchen' => [], 'bar' => [], 'cashier' => [],
 ];
 const MAX_VENUES = 20;      // owned by one account
@@ -106,7 +106,7 @@ function venue_out(array $v, array $me): array
 {
     $out = venue_card($v, $me) + ['me' => (int)$me['id'], 'address' => $v['address'], 'phone' => $v['phone'], 'email' => $v['email'], 'website' => $v['website'],
             'currency' => $v['currency'], 'timezone' => $v['timezone'], 'lockMinutes' => (int)$v['lock_minutes'], 'created' => iso($v['created_at']),
-            'cover' => (int)$v['cover'], 'service' => (float)$v['service'],
+            'cover' => (int)$v['cover'], 'service' => (float)$v['service'], 'tips' => (bool)$v['tips'], 'taxes' => can($me['role'], 'venue.edit') ? taxes_of($v) : [],
             'counts' => array_map('intval', q('SELECT (SELECT COUNT(*) FROM ' . t('items') . ' WHERE venue_id = v.id) AS items, (SELECT COUNT(*) FROM ' . t('tables') . ' WHERE venue_id = v.id) AS tables FROM ' . t('venues') . ' v WHERE v.id = ?', [$v['id']])->fetch()), 'menuPublic' => (bool)$v['menu_public']];
     $full = can($me['role'], 'staff');
     $out['staff'] = array_map(fn($m) => member_out($m, $full), q('SELECT m.*, u.email FROM ' . t('members') . ' m LEFT JOIN ' . t('users') . ' u ON u.id = m.user_id WHERE m.venue_id = ?' . ($full ? '' : ' AND m.active = 1')
@@ -289,6 +289,10 @@ function tidy(): void
     q('DELETE FROM ' . t('codes') . ' WHERE expires_at < ?', [now_utc()]);
     q('DELETE FROM ' . t('users') . ' WHERE name IS NULL AND created_at < ?', [$before(2)]); // never finished
     q('UPDATE ' . t('members') . ' SET invite_hash = NULL, invite_email = NULL, invite_expires = NULL WHERE invite_expires < ?', [$before(30)]);
+    // the customers of the venues: who booked, and who collected something, is forgotten a month later (the numbers stay for the statistics)
+    q('UPDATE ' . t('bookings') . " SET name = '', phone = '', email = '', note = '', token_hash = NULL WHERE at < ? AND name <> ''", [$before(30)]);
+    q('UPDATE ' . t('orders') . " SET name = '', phone = '', note = '' WHERE status <> 'open' AND closed_at < ? AND (name <> '' OR phone <> '' OR note <> '')", [$before(30)]);
+    q('DELETE FROM ' . t('shifts') . ' WHERE day < ?', [gmdate('Y-m-d', time() - 400 * 86400)]);
     admin_log_table();
     q('DELETE FROM ' . t('admin_log') . ' WHERE created_at < ?', [$before(365)]);
 }

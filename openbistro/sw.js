@@ -7,7 +7,7 @@
  */
 'use strict';
 
-const CACHE = 'openbistro-3';
+const CACHE = 'openbistro-' + (new URL(location.href).searchParams.get('v') || '0'); // the version of the app: a new one starts with an empty cache
 const SHELL = ['app/', 'manifest.webmanifest', 'icons/icon.svg', 'icons/icon-192.png', 'assets/fonts/inter-latin-wght-normal.woff2'];
 
 self.addEventListener('install', (e) => e.waitUntil(caches.open(CACHE).then((c) => c.addAll(SHELL)).then(() => self.skipWaiting())));

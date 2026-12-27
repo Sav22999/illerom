@@ -11,10 +11,11 @@ declare(strict_types=1);
 const SHAPES = ['square', 'round', 'rect', 'oval', 'counter'];
 const MAX_ROOMS = 20;
 const MAX_TABLES = 300;
+const MAX_SEATS = 60; // of a shared table: every seat has its number
 
 function table_out(array $x): array
 {
-    return ['id' => (int)$x['id'], 'room' => (int)$x['room_id'], 'name' => $x['name'], 'places' => (int)$x['places'], 'chairs' => (int)$x['chairs'], 'shape' => $x['shape'],
+    return ['id' => (int)$x['id'], 'room' => (int)$x['room_id'], 'name' => $x['name'], 'places' => (int)$x['places'], 'chairs' => (int)$x['chairs'], 'shape' => $x['shape'], 'shared' => (bool)$x['shared'],
         'x' => (int)$x['x'], 'y' => (int)$x['y'], 'w' => (int)$x['w'], 'h' => (int)$x['h'], 'angle' => (int)$x['angle']];
 }
 
@@ -40,10 +41,51 @@ function between(array $src, string $key, int $min, int $max): int
     return $x;
 }
 
+function seats_of(array $o): array
+{
+    return $o['seats'] === '' ? [] : array_map('intval', explode(',', $o['seats']));
+}
+
+/** The seats of a shared table that somebody has: [seat => order]. */
+function seats_taken(int $tableId, int $except = 0): array
+{
+    $out = [];
+    foreach (q('SELECT id, seats FROM ' . t('orders') . " WHERE table_id = ? AND status = 'open' AND id <> ? FOR UPDATE", [$tableId, $except])->fetchAll() as $o) foreach (seats_of($o) as $n) $out[$n] = (int)$o['id'];
+    return $out;
+}
+
+/**
+ * The seats for a party at a shared table: those asked for, or $n free ones, next to each other if there are.
+ * As they are written in the order ("3,4,5").
+ */
+function take_seats(array $table, ?array $want, int $n, int $except = 0): string
+{
+    $taken = seats_taken((int)$table['id'], $except);
+    if ($want) {
+        $want = array_values(array_unique($want));
+        foreach ($want as $s) if (!is_int($s) || $s < 1 || $s > (int)$table['places']) fail('bad_request', 422);
+        if (array_intersect_key(array_flip($want), $taken)) fail('seat_taken', 409);
+        sort($want);
+        return implode(',', $want);
+    }
+    $n = max(1, $n);
+    $free = array_values(array_diff(range(1, (int)$table['places']), array_keys($taken)));
+    if (count($free) < $n) fail('no_seats', 409);
+    for ($i = 0; $i + $n <= count($free); $i++) if ($free[$i + $n - 1] - $free[$i] === $n - 1) return implode(',', array_slice($free, $i, $n));
+    return implode(',', array_slice($free, 0, $n));
+}
+
 /** A table where people are sitting is not taken away. */
 function tables_free(array $ids): void
 {
-    if ($ids && q('SELECT 1 FROM ' . t('orders') . " WHERE status = 'open' AND table_id IN (" . implode(',', array_map('intval', $ids)) . ') LIMIT 1')->fetchColumn()) fail('table_busy', 409);
+    foreach ($ids as $id) if (order_at((int)$id)) fail('table_busy', 409);
+}
+
+/** While people sit there, a table does not become shared (or stop being it), and the seats they have do not go away. */
+function seats_stay(int $id, bool $shared, int $places): void
+{
+    foreach (q('SELECT o.seats, t.shared FROM ' . t('orders') . ' o JOIN ' . t('tables') . " t ON t.id = o.table_id WHERE o.table_id = ? AND o.status = 'open'", [$id])->fetchAll() as $o) if ((bool)$o['shared'] !== $shared || max([0, ...seats_of($o)]) > $places) fail('table_busy', 409);
+    if ($shared && order_at($id) && !seats_taken($id)) fail('table_busy', 409); // it is part of a larger table now
 }
 
 function rooms_route(string $r): void
@@ -93,7 +135,7 @@ function rooms_route(string $r): void
             });
             send_json(['ok' => true]);
 
-        case 'room.layout': // {venue, id, tables: [{id?, name, places, chairs, shape, x, y, w, h, angle}]}: the ones left out go away
+        case 'room.layout': // {venue, id, tables: [{id?, name, places, chairs, shape, shared, x, y, w, h, angle}]}: the ones left out go away
             $u = writer();
             $out = atomic(function () use ($u): array {
                 [$v] = lock_venue(venue_id(), $u, 'rooms.edit');
@@ -112,7 +154,10 @@ function rooms_route(string $r): void
                     if (!in_array($x['shape'] ?? '', SHAPES, true)) fail('bad_request', 422);
                     $w = between($x, 'w', 2, min(40, (int)$room['w']));
                     $h = between($x, 'h', 2, min(40, (int)$room['h']));
-                    $rows[] = [(int)($x['id'] ?? 0), [$name, between($x, 'places', 1, 99), between($x, 'chairs', 0, 60), $x['shape'], between($x, 'x', 0, (int)$room['w'] - $w), between($x, 'y', 0, (int)$room['h'] - $h), $w, $h, between($x, 'angle', 0, 359)]];
+                    $shared = !empty($x['shared']);
+                    $places = between($x, 'places', 1, $shared ? MAX_SEATS : 99);
+                    if (!empty($x['id'])) seats_stay((int)$x['id'], $shared, $places);
+                    $rows[] = [(int)($x['id'] ?? 0), [$name, $places, $shared ? $places : between($x, 'chairs', 0, 60), $x['shape'], (int)$shared, between($x, 'x', 0, (int)$room['w'] - $w), between($x, 'y', 0, (int)$room['h'] - $h), $w, $h, between($x, 'angle', 0, 359)]];
                     if (!empty($x['id'])) $keep[] = (int)$x['id'];
                 }
                 if (array_diff($keep, $have)) fail('not_found', 404);
@@ -122,10 +167,11 @@ function rooms_route(string $r): void
                     q('DELETE FROM ' . t('tables') . ' WHERE id IN (' . implode(',', $gone) . ')');
                 }
                 foreach ($rows as [$id, $in]) {
-                    if ($id) q('UPDATE ' . t('tables') . ' SET name = ?, places = ?, chairs = ?, shape = ?, x = ?, y = ?, w = ?, h = ?, angle = ? WHERE id = ?', [...$in, $id]);
-                    else q('INSERT INTO ' . t('tables') . ' (name, places, chairs, shape, x, y, w, h, angle, venue_id, room_id, token) VALUES (?,?,?,?,?,?,?,?,?,?,?,?)', [...$in, $v['id'], $room['id'], bin2hex(random_bytes(10))]);
-                    if ($id) q('UPDATE ' . t('orders') . " SET table_name = ? WHERE table_id = ? AND status = 'open'", [$in[0], $id]);
+                    if ($id) q('UPDATE ' . t('tables') . ' SET name = ?, places = ?, chairs = ?, shape = ?, shared = ?, x = ?, y = ?, w = ?, h = ?, angle = ? WHERE id = ?', [...$in, $id]);
+                    else q('INSERT INTO ' . t('tables') . ' (name, places, chairs, shape, shared, x, y, w, h, angle, venue_id, room_id, token) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)', [...$in, $v['id'], $room['id'], bin2hex(random_bytes(10))]);
                 }
+                // the open orders are called as their tables are
+                foreach (array_filter(array_column($rows, 0)) as $id) foreach (q('SELECT id, table_id, joined FROM ' . t('orders') . " WHERE status = 'open' AND (table_id = ? OR FIND_IN_SET(?, joined))", [$id, $id])->fetchAll() as $o) if ($o['table_id'] !== null) q('UPDATE ' . t('orders') . ' SET table_name = ? WHERE id = ?', [tables_name((int)$o['table_id'], joined_of($o)), $o['id']]);
                 touch_venue((int)$v['id']);
                 return rooms_of($v);
             });

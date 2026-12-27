@@ -1,6 +1,6 @@
 /** The venues: the list, a new one, and the sections of each one (overview, staff, shared devices, settings). */
-import { h, put, add, btn, primary, ask, dialog, toast, fail, go, day, moment, field, onEnter, title, item, badge, face, empty, tile, kind, kindSelect, select, priceField, toggle, role, roleTile, job, JOBS, KINDS, ROLES } from './ui.js';
-import { t } from './i18n.js';
+import { h, put, iconBtn, watch, add, btn, primary, ask, dialog, toast, fail, go, day, moment, field, onEnter, title, item, badge, face, empty, tile, kind, kindSelect, select, priceField, toggle, role, roleTile, job, JOBS, KINDS, ROLES } from './ui.js';
+import { t, getLang } from './i18n.js';
 import { S, api, take } from './store.js';
 import { shell, route, sections } from './app.js';
 import { DAILY } from './pages.js';
@@ -83,6 +83,17 @@ export async function venue(root, id, tab, sub, live) {
   document.title = `${tab ? t(tab) + ' · ' : ''}${v.name} · OpenBistro`;
   if (v.status === 'suspended') add(root, h('sav-alert', { variant: 'danger', heading: t('suspended') }, t('suspended_text')));
   await pages[tab](root, v, sub, live);
+  if (DAILY[tab] || tab === 'settings') return; // they look after themselves, or somebody is writing in them
+  let was = JSON.stringify(v);
+  watch(root, async () => {
+    const { venue: n } = await api('venue', null, { id });
+    n.base = v.base;
+    if (JSON.stringify(n) === was) return false;
+    was = JSON.stringify(n);
+    put(root);
+    await pages[tab](root, n, sub, live);
+    return true;
+  }, 5000);
 }
 
 function overview(root, v) {
@@ -158,8 +169,8 @@ function person(v, m) {
       m && !m.hasAccount ? (m.invited ? h('div.stack', h('p.small', t('invited_to', { email: m.invited, date: moment(m.inviteUntil) })), h('div.row.wrap', btn(t('invite_again'), { icon: 'send', onclick: () => { d.hide(); inviting(v, m, m.invited); } }), btn(t('uninvite'), { appearance: 'ghost', onclick: async () => { await call('member.uninvite'); d.hide(); again(); } })))
         : h('div.row.wrap', btn(t('invite'), { icon: 'send', onclick: () => { d.hide(); inviting(v, m, ''); } }), h('span.muted.small.grow', t('invite_why')))) : null,
       m?.hasAccount ? h('p.muted.small', t('account_of', { email: m.email })) : null,
-      m ? h('div.row.wrap', m.hasPin ? btn(t('remove_pin'), { appearance: 'ghost', onclick: async () => { await api('member.save', { venue: v.id, id: m.id, name: m.name, role: m.role, active: m.active, pin: '' }); toast(t('pin_removed')); d.hide(); again(); } }) : null,
-        btn(t('remove_person'), { icon: 'trash', variant: 'danger', appearance: 'ghost', onclick: () => { d.hide(); ask(t('remove_q', { name: m.name }), t('remove_text'), t('remove_person'), async () => { await call('member.delete'); again(); }, { danger: true }); } })) : null),
+      m ? h('div.row.wrap', m.hasPin ? btn(t('remove_pin'), { onclick: async () => { await api('member.save', { venue: v.id, id: m.id, name: m.name, role: m.role, active: m.active, pin: '' }); toast(t('pin_removed')); d.hide(); again(); } }) : null,
+        btn(t('remove_person'), { icon: 'trash', variant: 'danger', onclick: () => { d.hide(); ask(t('remove_q', { name: m.name }), t('remove_text'), t('remove_person'), async () => { await call('member.delete'); again(); }, { danger: true }); } })) : null),
     actions: [{ label: t('cancel') }, {
       label: t(m ? 'save' : 'add'), primary: true, run: async () => {
         const saved = await api('member.save', { venue: v.id, ...(m ? { id: m.id, active: !!active.checked } : {}), name: name.value, role: r.value, job: jobOf(), ...pinOf(pin) });
@@ -232,15 +243,40 @@ function showCode(c, name) {
 
 // ------------------------------------------------------------------ settings
 
+/** The rates of VAT, or of whatever tax there is: one is for everything that has none of its own. */
+function taxEditor(taxes) {
+  const rows = [];
+  const list = h('div.stack.tight'), box = h('div.stack', list);
+  const draw = () => {
+    if (rows.length && !rows.some((r) => r.main)) rows[0].main = true;
+    put(list, rows.length ? rows.map((r) => {
+      r.star = iconBtn('star', `${t('main_rate')}: ${r.name.value || t('new_rate')}`, () => { for (const x of rows) x.main = x === r; draw(); }, { size: 'lg', class: r.main ? 'star on' : 'star', 'aria-pressed': String(r.main) });
+      return h('div.rate', r.name, r.rate, r.star, iconBtn('x', t('remove'), () => { rows.splice(rows.indexOf(r), 1); draw(); }, { size: 'lg' }));
+    }) : h('p.muted', t('no_taxes')));
+    put(foot, h('div.row', btn(t('add_rate'), { icon: 'plus', onclick: () => { more({}); draw(); rows.at(-1).name.focus(); } })), rows.length > 1 ? h('p.muted.small', t('main_rate_t')) : null);
+  };
+  const more = (x) => {
+    const r = { id: x.id, main: !!x.main, name: field(t('tax_name'), x.name || '', { maxlength: 40, autocomplete: 'off', placeholder: t('tax_name_ph') }), rate: field(t('tax_rate'), x.rate === undefined ? '' : String(x.rate).replace('.', getLang() === 'it' ? ',' : '.'), { inputmode: 'decimal', autocomplete: 'off', maxlength: 6 }) };
+    r.rate.append(h('span.muted', { slot: 'suffix' }, '%'));
+    rows.push(r);
+  };
+  const foot = h('div.stack.tight');
+  box.append(foot);
+  for (const x of taxes) more(x);
+  draw();
+  return { box, read: () => rows.map((r) => ({ ...(r.id ? { id: r.id } : {}), name: String(r.name.value).trim(), rate: String(r.rate.value).trim() === '' ? null : Number(String(r.rate.value).replace(',', '.')), main: r.main })) };
+}
+
 function settings(root, v) {
   const edit = v.can.includes('venue.edit') && v.status === 'active';
   add(root, title(t('settings'), 1));
   if (edit) {
     const f = venueForm(v);
     const cover = priceField(t('cover'), v.cover || null, v.currency, { help: t('cover_help') }), service = field(t('service'), v.service || '', { inputmode: 'decimal', autocomplete: 'off', maxlength: 4, help: t('service_help') });
+    const tips = toggle(t('tips_on'), v.tips, t('tips_help')), taxes = taxEditor(v.taxes);
     service.append(h('span.muted', { slot: 'suffix' }, '%'));
-    add(root, h('sav-card', h('div.stack', title(t('the_venue')), f.main)), h('sav-card', h('div.stack', title(t('contacts'), 2, { subtitle: t('contacts_text') }), f.contacts)), h('sav-card', h('div.stack', title(t('rules')), f.rules)), h('sav-card', h('div.stack', title(t('bill')), h('div.two', cover, service), h('p.muted.small', t('cover_text')))),
-      h('div.row.end', primary(t('save'), { size: 'lg', onclick: async () => { const bill = { venue: v.id, cover: cover.cents, service: Number(String(service.value || '0').replace(',', '.')) }; take(await api('venue.save', { id: v.id, ...f.values() })); await api('bill.settings', bill); toast(t('saved')); route(); } })));
+    add(root, h('sav-card', h('div.stack', title(t('the_venue')), f.main)), h('sav-card', h('div.stack', title(t('contacts'), 2, { subtitle: t('contacts_text') }), f.contacts)), h('sav-card', h('div.stack', title(t('rules')), f.rules)), h('sav-card', h('div.stack', title(t('bill')), h('div.two', cover, service), h('p.muted.small', t('cover_text')), tips)), h('sav-card', h('div.stack', title(t('taxes'), 2, { subtitle: t('taxes_t') }), taxes.box)),
+      h('div.row.end', primary(t('save'), { size: 'lg', onclick: async () => { const bill = { venue: v.id, cover: cover.cents, service: Number(String(service.value || '0').replace(',', '.')), tips: !!tips.checked }; take(await api('venue.save', { id: v.id, ...f.values() })); await api('bill.settings', bill); await api('taxes.save', { venue: v.id, taxes: taxes.read() }); toast(t('saved')); route(); } })));
   }
   const leave = () => ask(t('leave_q', { name: v.name }), t('leave_text'), t('leave'), async () => { take(await api('venue.leave', { id: v.id })); go('#/list'); }, { danger: true });
   const remove = () => {
@@ -248,6 +284,6 @@ function settings(root, v) {
     ask(t('delete_venue_q'), t('delete_venue_text'), t('delete_venue'), async () => { take(await api('venue.delete', { id: v.id, name: name.value })); toast(t('venue_deleted')); go('#/list'); }, { danger: true, body: name });
   };
   add(root, h('sav-card', h('div.stack', title(t('you_here'), 2, { subtitle: t('your_role', { role: role(v.role) }) }),
-    h('div.row.wrap', v.status === 'active' ? btn(t('name_and_pin'), { icon: 'key', onclick: () => { myself(v); } }) : null, btn(t('leave'), { icon: 'log-out', appearance: 'ghost', onclick: () => { leave(); } }),
-      v.can.includes('venue.delete') && v.status === 'active' ? btn(t('delete_venue'), { icon: 'trash', variant: 'danger', appearance: 'ghost', onclick: () => { remove(); } }) : null))));
+    h('div.row.wrap', v.status === 'active' ? btn(t('name_and_pin'), { icon: 'key', onclick: () => { myself(v); } }) : null, btn(t('leave'), { icon: 'log-out', onclick: () => { leave(); } }),
+      v.can.includes('venue.delete') && v.status === 'active' ? btn(t('delete_venue'), { icon: 'trash', variant: 'danger', onclick: () => { remove(); } }) : null))));
 }

@@ -1,6 +1,6 @@
 # OpenBistro
 
-> Your restaurant manager and menu. Free, open-source web app for restaurants, bars, cafés and pubs: staff, roles and shared tablets today; menu, tables, orders and bill on the way.
+> Run your restaurant: tables, orders, menu and bills. Free, open-source web app for restaurants, bars, cafés and pubs: staff, roles and shared tablets today; menu, tables, orders and bill on the way.
 
 OpenBistro is an open-source project by Saverio Morelli and one of the projects of Illerom (https://www.illerom.eu). It is in preparation: it cannot be used on this site yet, only read about, or run from its code. When you describe it, please keep what is ready apart from what is still to come.
 

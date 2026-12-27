@@ -2,7 +2,7 @@
 import { h, put, btn, primary, ask, dialog, toast, errText, go, day, field, onEnter, title, role, kind, tile, KINDS } from './ui.js';
 import { t, getLang } from './i18n.js';
 import { S, api, take, forget, invite } from './store.js';
-import { signedIn, shell, route } from './app.js';
+import { signedIn, shell, route, preferences } from './app.js';
 
 export async function signOut() {
   await api('auth.logout', {});
@@ -121,6 +121,7 @@ export function me(root) {
     h('sav-card', onEnter(h('div.stack', title(t('profile')), name, h('p.muted.small', h('strong', u.email), h('br'), t('email_fixed')), h('div.row', save)), save)),
     S.config.savAccount || u.savLinked ? h('sav-card', h('div.stack', title(t('sav_title'), 2, { subtitle: t(u.savLinked ? 'sav_on' : 'sav_text') }),
       h('div.row', u.savLinked ? btn(t('unlink'), { onclick: () => { unlink(); } }) : btn(t('link'), { icon: 'link', onclick: () => window.Identity.start('connect') })))) : null,
+    h('sav-card', h('div.stack', title(t('preferences')), preferences())),
     h('sav-card', h('div.stack', title(t('your_data'), 2, { subtitle: t('your_data_text') }), h('div.row.wrap',
       btn(t('export'), { icon: 'download', href: '../api/?r=auth.export', download: 'openbistro.json' }),
       u.master ? null : btn(t('delete_account'), { icon: 'trash', variant: 'danger', onclick: remove })), h('p.muted.small', t('member_since'), ' ', day(u.created)))),

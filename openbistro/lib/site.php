@@ -20,10 +20,10 @@ const SITE_ROLES = ['owner' => ['crown', 2], 'manager' => ['briefcase', 3], 'wai
 
 const SITE = [
     'en' => [
-        'title' => 'OpenBistro: your restaurant manager and menu, free and open source',
+        'title' => 'OpenBistro: free, open-source restaurant management app',
         'description' => 'Free, open-source web app for restaurants, bars, cafés and pubs: staff, roles and shared tablets today; menu, tables, orders and bill on the way.',
-        'skip' => 'Skip to content', 'nav' => 'Main', 'theme' => 'Theme', 'nav_features' => 'Features', 'nav_price' => 'Price', 'nav_faq' => 'Questions', 'open' => 'Open the app',
-        'alpha' => 'Alpha', 'h1' => 'Your restaurant manager and menu.',
+        'skip' => 'Skip to content', 'nav' => 'Main', 'theme' => 'Theme', 'nav_features' => 'Features', 'nav_price' => 'Price', 'nav_faq' => 'Questions', 'open' => 'Open the app', 'language' => 'Language', 'developers' => 'Developers',
+        'alpha' => 'Alpha', 'h1' => 'Run your restaurant: tables, orders, menu and bills.',
         'lead' => 'One web app for the dining room, the kitchen and the till. It is free, open source, and made for the tablet you already have.',
         'cta' => 'Open your venue', 'cta2' => 'What it does',
         'hero_note' => 'OpenBistro is in its first phase: venues, staff and shared tablets work today, the rest arrives one step at a time.',
@@ -66,10 +66,10 @@ const SITE = [
         'privacy' => 'Privacy', 'terms' => 'Terms', 'logos' => 'Logos', 'foot' => 'Footer', 'by' => 'Developed by Saverio Morelli', 'with' => 'Made with', 'other' => 'Italiano',
     ],
     'it' => [
-        'title' => 'OpenBistro: il gestionale e il menu del tuo ristorante, gratis e open source',
+        'title' => 'OpenBistro: gestionale gratuito e open source per ristoranti',
         'description' => 'Web app gratuita e open source per ristoranti, bar, caffetterie e pub: oggi staff, ruoli e tablet condivisi; in arrivo menu, tavoli, comande e conto.',
-        'skip' => 'Vai al contenuto', 'nav' => 'Principale', 'theme' => 'Tema', 'nav_features' => 'Funzioni', 'nav_price' => 'Prezzo', 'nav_faq' => 'Domande', 'open' => 'Apri l’app',
-        'alpha' => 'Alpha', 'h1' => 'Il gestionale e il menu del tuo ristorante.',
+        'skip' => 'Vai al contenuto', 'nav' => 'Principale', 'theme' => 'Tema', 'nav_features' => 'Funzioni', 'nav_price' => 'Prezzo', 'nav_faq' => 'Domande', 'open' => 'Apri l’app', 'language' => 'Lingua', 'developers' => 'Sviluppatori',
+        'alpha' => 'Alpha', 'h1' => 'Gestisci il tuo ristorante: tavoli, ordini, menu e conti.',
         'lead' => 'Una sola web app per la sala, la cucina e la cassa. È gratuita, open source e pensata per il tablet che hai già.',
         'cta' => 'Apri il tuo locale', 'cta2' => 'Cosa fa',
         'hero_note' => 'OpenBistro è nella sua prima fase: locali, staff e tablet condivisi funzionano già, il resto arriva un passo alla volta.',

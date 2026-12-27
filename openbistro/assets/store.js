@@ -1,6 +1,9 @@
 /** The state of the app and the calls to the API. */
 import { getLang } from './i18n.js';
 
+/** The version of this page (../changelog.json). */
+export const VERSION = document.documentElement.dataset.version || '';
+
 /** user, venues, request: a signed-in person. device: this browser is a shared device of a venue. */
 export const S = { user: null, venues: [], request: null, waiting: 0, device: null, csrf: '', config: {} };
 
@@ -18,6 +21,8 @@ export async function api(route, body, query = {}) {
   if (body) { opt.headers['Content-Type'] = 'application/json'; opt.body = JSON.stringify(body); if (S.csrf) opt.headers['X-CSRF-Token'] = S.csrf; }
   let r;
   try { r = await fetch('../api/?' + qs, opt); } catch { throw Object.assign(new Error('network'), { code: 'network' }); }
+  const now = r.headers.get('OpenBistro-Version');
+  if (now && VERSION && now !== VERSION) dispatchEvent(new Event('openbistro-new'));
   let d = null;
   try { d = await r.json(); } catch { /* not JSON */ }
   if (!d || d.ok === false) throw Object.assign(new Error(d?.error || 'server'), { code: d?.error || 'server' });

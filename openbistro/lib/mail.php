@@ -106,6 +106,11 @@ const MAIL_TEXT = [
         'disabled_subject' => 'Il tuo account OpenBistro è stato bloccato', 'disabled_title' => 'Account bloccato', 'disabled_body' => 'Un amministratore ha bloccato il tuo account: non puoi più accedere.',
         'enabled_subject' => 'Il tuo account OpenBistro è di nuovo attivo', 'enabled_title' => 'Account riattivato', 'enabled_body' => 'Un amministratore ha riattivato il tuo account: puoi accedere di nuovo.',
         'deleted_subject' => 'Il tuo account OpenBistro è stato eliminato', 'deleted_title' => 'Account eliminato', 'deleted_body' => 'Un amministratore ha eliminato il tuo account e i suoi dati.',
+        'book_asked_subject' => 'Richiesta di prenotazione da {venue}', 'book_asked_title' => 'Richiesta ricevuta', 'book_asked_body' => '{venue} ha ricevuto la tua richiesta: {when}, {people}. Ti scrivono appena la confermano.',
+        'book_confirmed_subject' => 'Prenotazione confermata da {venue}', 'book_confirmed_title' => 'Ti aspettiamo', 'book_confirmed_body' => 'La tua prenotazione da {venue} è confermata: {when}, {people}.',
+        'book_cancelled_subject' => 'Prenotazione annullata da {venue}', 'book_cancelled_title' => 'Prenotazione annullata', 'book_cancelled_body' => '{venue} non può accogliere la tua prenotazione: {when}, {people}.',
+        'book_call' => 'Per qualsiasi cosa: {phone}', 'book_button' => 'Vedi o annulla', 'book_link' => 'Se cambi programma, annullala da qui: libererai il tavolo per altri.',
+        'book_new_subject' => 'Nuova prenotazione: {name}, {when}', 'book_new_title' => 'Nuova prenotazione', 'book_gone_subject' => 'Prenotazione annullata: {name}, {when}', 'book_gone_title' => 'Un cliente ha annullato', 'book_new_body' => '{name}, {people}, {when}. Telefono: {phone}.', 'book_new_note' => 'Nota: {note}', 'book_new_ask' => 'Aspetta la tua conferma.', 'book_new_button' => 'Apri le prenotazioni', 'person' => '1 persona', 'people' => '{n} persone',
         'reason' => 'Motivo: {reason}', 'appeal' => 'Per chiedere spiegazioni o contestare la decisione scrivi da https://www.saveriomorelli.com/contact-me/',
         'roles' => ['owner' => 'Titolare', 'manager' => 'Responsabile', 'waiter' => 'Sala', 'kitchen' => 'Cucina', 'bar' => 'Bar', 'cashier' => 'Cassa'],
     ],
@@ -121,6 +126,11 @@ const MAIL_TEXT = [
         'disabled_subject' => 'Your OpenBistro account has been blocked', 'disabled_title' => 'Account blocked', 'disabled_body' => 'An administrator blocked your account: you can no longer sign in.',
         'enabled_subject' => 'Your OpenBistro account is active again', 'enabled_title' => 'Account active again', 'enabled_body' => 'An administrator reactivated your account: you can sign in again.',
         'deleted_subject' => 'Your OpenBistro account has been deleted', 'deleted_title' => 'Account deleted', 'deleted_body' => 'An administrator deleted your account and its data.',
+        'book_asked_subject' => 'Booking request at {venue}', 'book_asked_title' => 'Request received', 'book_asked_body' => '{venue} has received your request: {when}, {people}. They will write to you as soon as they confirm it.',
+        'book_confirmed_subject' => 'Booking confirmed at {venue}', 'book_confirmed_title' => 'See you there', 'book_confirmed_body' => 'Your booking at {venue} is confirmed: {when}, {people}.',
+        'book_cancelled_subject' => 'Booking cancelled by {venue}', 'book_cancelled_title' => 'Booking cancelled', 'book_cancelled_body' => '{venue} cannot take your booking: {when}, {people}.',
+        'book_call' => 'For anything else: {phone}', 'book_button' => 'See it or cancel it', 'book_link' => 'If your plans change, cancel it from here: the table will be free for others.',
+        'book_new_subject' => 'New booking: {name}, {when}', 'book_new_title' => 'New booking', 'book_gone_subject' => 'Booking cancelled: {name}, {when}', 'book_gone_title' => 'A customer has cancelled', 'book_new_body' => '{name}, {people}, {when}. Phone: {phone}.', 'book_new_note' => 'Note: {note}', 'book_new_ask' => 'It is waiting for your answer.', 'book_new_button' => 'Open the bookings', 'person' => '1 person', 'people' => '{n} people',
         'reason' => 'Reason: {reason}', 'appeal' => 'To ask for an explanation or challenge the decision, write from https://www.saveriomorelli.com/contact-me/',
         'roles' => ['owner' => 'Owner', 'manager' => 'Manager', 'waiter' => 'Floor staff', 'kitchen' => 'Kitchen', 'bar' => 'Bar', 'cashier' => 'Till'],
     ],
@@ -208,6 +218,46 @@ function send_account_mail(array $u, string $kind, string $reason): void
     $T = mail_t((string)$u['ui_lang']);
     send_notice($u, $T[$kind . '_subject'], $T[$kind . '_title'], [fill($T['hello'], ['name' => (string)$u['name']]), $T[$kind . '_body'],
         $reason !== '' ? fill($T['reason'], ['reason' => $reason]) : '', $kind !== 'enabled' ? $T['appeal'] : '']);
+}
+
+/** A moment as people say it: "sabato 9 gennaio, 20:30". */
+function when_text(array $v, string $utc, string $lang): string
+{
+    $at = (new DateTimeImmutable($utc, new DateTimeZone('UTC')))->setTimezone(new DateTimeZone($v['timezone']));
+    $days = ['it' => ['lunedì', 'martedì', 'mercoledì', 'giovedì', 'venerdì', 'sabato', 'domenica'], 'en' => ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday']][$lang];
+    $months = ['it' => ['gennaio', 'febbraio', 'marzo', 'aprile', 'maggio', 'giugno', 'luglio', 'agosto', 'settembre', 'ottobre', 'novembre', 'dicembre'], 'en' => ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December']][$lang];
+    return $days[(int)$at->format('N') - 1] . ' ' . $at->format('j') . ' ' . $months[(int)$at->format('n') - 1] . ', ' . $at->format('H:i');
+}
+
+function booking_words(array $v, array $b, string $lang): array
+{
+    $T = mail_t($lang);
+    return ['venue' => $v['name'], 'name' => $b['name'], 'when' => when_text($v, $b['at'], $lang), 'people' => (int)$b['people'] === 1 ? $T['person'] : fill($T['people'], ['n' => $b['people']]), 'phone' => $b['phone'], 'note' => $b['note']];
+}
+
+/** To the customer, when they left an email: $kind is asked, confirmed or cancelled. The link is only in the first email: the database does not know it. */
+function send_booking_mail(array $v, array $b, string $kind, string $token = ''): void
+{
+    if ($b['email'] === '') return;
+    $lang = $b['lang'];
+    $T = mail_t($lang);
+    $vars = booking_words($v, $b, $lang);
+    $address = implode(', ', array_filter([$v['address'], $v['city']]));
+    send_notice(['email' => $b['email'], 'name' => $b['name'], 'ui_lang' => $lang], fill($T["book_{$kind}_subject"], $vars), $T["book_{$kind}_title"],
+        [fill($T['hello'], $vars), fill($T["book_{$kind}_body"], $vars), $kind !== 'cancelled' ? $address : '', $v['phone'] !== '' ? fill($T['book_call'], ['phone' => $v['phone']]) : '', $token !== '' ? $T['book_link'] : ''],
+        $token !== '' ? app_url() . 'm/' . $v['slug'] . '/book?b=' . $token . '&lang=' . $lang : null, $T['book_button']);
+}
+
+/** To the email of the venue: a new booking from the public page, or one that the customer cancelled. */
+function send_booking_notice(array $v, array $b): void
+{
+    if ($v['email'] === '') return;
+    $lang = in_array($v['lang'], LANGS, true) ? $v['lang'] : 'en';
+    $T = mail_t($lang);
+    $vars = booking_words($v, $b, $lang);
+    $gone = $b['status'] === 'cancelled';
+    send_notice(['email' => $v['email'], 'name' => $v['name'], 'ui_lang' => $lang], fill($T[$gone ? 'book_gone_subject' : 'book_new_subject'], $vars), $T[$gone ? 'book_gone_title' : 'book_new_title'],
+        [fill($T['book_new_body'], $vars), $b['note'] !== '' ? fill($T['book_new_note'], $vars) : '', $b['status'] === 'asked' ? $T['book_new_ask'] : ''], app_url() . 'app/#/v/' . $v['id'] . '/bookings', $T['book_new_button']);
 }
 
 /**
