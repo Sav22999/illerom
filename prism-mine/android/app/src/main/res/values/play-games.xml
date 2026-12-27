@@ -2,5 +2,31 @@
 <!-- Google Play Games: the id of the game and, for each achievement of the page (achievement_ID), the id Google gave it.
      Empty: the app works as before, without Play Games. Written by tools/play-games.py -->
 <resources>
-    <string name="game_services_project_id" translatable="false"></string>
+    <string name="game_services_project_id" translatable="false">482091944616</string>
+    <string name="achievement_win_1" translatable="false">CgkIqJWt94MOEAIQAg</string>
+    <string name="achievement_win_10" translatable="false">CgkIqJWt94MOEAIQFg</string>
+    <string name="achievement_win_50" translatable="false">CgkIqJWt94MOEAIQEA</string>
+    <string name="achievement_win_200" translatable="false">CgkIqJWt94MOEAIQDw</string>
+    <string name="achievement_level_10" translatable="false">CgkIqJWt94MOEAIQCw</string>
+    <string name="achievement_level_50" translatable="false">CgkIqJWt94MOEAIQFw</string>
+    <string name="achievement_level_100" translatable="false">CgkIqJWt94MOEAIQAA</string>
+    <string name="achievement_level_200" translatable="false">CgkIqJWt94MOEAIQGA</string>
+    <string name="achievement_level_300" translatable="false">CgkIqJWt94MOEAIQFA</string>
+    <string name="achievement_stars_30" translatable="false">CgkIqJWt94MOEAIQGQ</string>
+    <string name="achievement_stars_150" translatable="false">CgkIqJWt94MOEAIQCg</string>
+    <string name="achievement_survival_5" translatable="false">CgkIqJWt94MOEAIQDg</string>
+    <string name="achievement_survival_10" translatable="false">CgkIqJWt94MOEAIQFQ</string>
+    <string name="achievement_survival_20" translatable="false">CgkIqJWt94MOEAIQDQ</string>
+    <string name="achievement_flawless_10" translatable="false">CgkIqJWt94MOEAIQCA</string>
+    <string name="achievement_friend_1" translatable="false">CgkIqJWt94MOEAIQEw</string>
+    <string name="achievement_friend_5" translatable="false">CgkIqJWt94MOEAIQAQ</string>
+    <string name="achievement_rival_1" translatable="false">CgkIqJWt94MOEAIQBw</string>
+    <string name="achievement_rival_10" translatable="false">CgkIqJWt94MOEAIQEQ</string>
+    <string name="achievement_rank_4" translatable="false">CgkIqJWt94MOEAIQBg</string>
+    <string name="achievement_rank_7" translatable="false">CgkIqJWt94MOEAIQEg</string>
+    <string name="achievement_rank_9" translatable="false">CgkIqJWt94MOEAIQAw</string>
+    <string name="achievement_daily_1" translatable="false">CgkIqJWt94MOEAIQCQ</string>
+    <string name="achievement_daily_7" translatable="false">CgkIqJWt94MOEAIQBQ</string>
+    <string name="achievement_daily_30" translatable="false">CgkIqJWt94MOEAIQDA</string>
+    <string name="achievement_learn_all" translatable="false">CgkIqJWt94MOEAIQBA</string>
 </resources>
