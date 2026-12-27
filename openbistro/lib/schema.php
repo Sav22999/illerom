@@ -3,6 +3,77 @@
 
 declare(strict_types=1);
 
+/** Columns that came after the first version of a table: added where they are missing. Amounts are in the smallest unit of the currency (cents). */
+const LATER_COLUMNS = [
+    'venues' => [
+        'slug' => "VARCHAR(60) NULL COMMENT 'the address of the public menu'",
+        'about' => "VARCHAR(400) NOT NULL DEFAULT ''",
+        'menu_public' => 'TINYINT UNSIGNED NOT NULL DEFAULT 0',
+        'menu_index' => "TINYINT UNSIGNED NOT NULL DEFAULT 1 COMMENT 'search engines may show the public menu'",
+        'lang' => "CHAR(2) NOT NULL DEFAULT 'en' COMMENT 'the language the menu is written in'",
+        'lang2' => "CHAR(2) NOT NULL DEFAULT '' COMMENT 'the second language of the menu, if any'",
+        'soldout_hide' => "TINYINT UNSIGNED NOT NULL DEFAULT 0 COMMENT 'what is proposed for a dish that runs out: 0 in grey, 1 hidden'",
+        'hours' => "TEXT NULL COMMENT 'opening hours, JSON: seven lists of [from, to], Monday first'",
+        'cover' => 'INT UNSIGNED NOT NULL DEFAULT 0',
+        'service' => "DECIMAL(4,1) UNSIGNED NOT NULL DEFAULT 0 COMMENT 'percent'",
+        'rev' => "BIGINT UNSIGNED NOT NULL DEFAULT 1 COMMENT 'grows at every change of the daily work: the screens ask for it to know whether to read again'",
+        'table_orders' => "TINYINT UNSIGNED NOT NULL DEFAULT 0 COMMENT 'orders from the QR code of the table: 0 off, 1 the staff confirms them, 2 straight to the kitchen'",
+        'book_on' => 'TINYINT UNSIGNED NOT NULL DEFAULT 0',
+        'book_confirm' => "TINYINT UNSIGNED NOT NULL DEFAULT 1 COMMENT '1: the staff confirms each booking'",
+        'book_people' => 'TINYINT UNSIGNED NOT NULL DEFAULT 8',
+        'book_seats' => "SMALLINT UNSIGNED NOT NULL DEFAULT 0 COMMENT 'people who can be booked at the same time (0: no limit)'",
+        'book_minutes' => 'SMALLINT UNSIGNED NOT NULL DEFAULT 120',
+        'book_days' => 'SMALLINT UNSIGNED NOT NULL DEFAULT 30',
+    ],
+    'members' => ['job' => "VARCHAR(40) NOT NULL DEFAULT '' COMMENT 'what they do in their area: a code of JOBS (lib/venues.php), or a few words'"],
+    'users' => ['can_api' => "TINYINT UNSIGNED NOT NULL DEFAULT 0 COMMENT 'may create API keys (an administrator turns it on)'"],
+];
+
+/** The tables of the daily work: the menu, the rooms, the orders, the bill, the bookings and the doors for other programs. */
+function work_tables(string $p, string $e): array
+{
+    $venue = fn(string $n) => "CONSTRAINT `{$p}fk_{$n}_venue` FOREIGN KEY (`venue_id`) REFERENCES `{$p}venues` (`id`) ON DELETE CASCADE";
+    return [
+        "CREATE TABLE IF NOT EXISTS `{$p}categories` (
+            `id` INT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY,
+            `venue_id` INT UNSIGNED NOT NULL,
+            `name` VARCHAR(80) NOT NULL,
+            `description` VARCHAR(300) NOT NULL DEFAULT '',
+            `name2` VARCHAR(80) NOT NULL DEFAULT '' COMMENT 'in the second language of the menu',
+            `description2` VARCHAR(300) NOT NULL DEFAULT '',
+            `station` ENUM('kitchen','bar','none') NOT NULL DEFAULT 'kitchen' COMMENT 'who prepares its dishes',
+            `course` TINYINT UNSIGNED NOT NULL DEFAULT 1 COMMENT 'the course its dishes go out with, unless the order says otherwise',
+            `public` TINYINT UNSIGNED NOT NULL DEFAULT 1,
+            `sort` SMALLINT UNSIGNED NOT NULL DEFAULT 0,
+            KEY `ix_venue` (`venue_id`, `sort`), {$venue('category')}
+        ) $e",
+
+        "CREATE TABLE IF NOT EXISTS `{$p}items` (
+            `id` INT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY,
+            `venue_id` INT UNSIGNED NOT NULL,
+            `category_id` INT UNSIGNED NOT NULL,
+            `name` VARCHAR(100) NOT NULL,
+            `description` VARCHAR(500) NOT NULL DEFAULT '',
+            `name2` VARCHAR(100) NOT NULL DEFAULT '',
+            `description2` VARCHAR(500) NOT NULL DEFAULT '',
+            `price` INT UNSIGNED NOT NULL DEFAULT 0,
+            `image` VARCHAR(80) NULL COMMENT 'a file of storage/<venue>/',
+            `allergens` VARCHAR(160) NOT NULL DEFAULT '' COMMENT 'codes of ALLERGENS (lib/menu.php)',
+            `allergens_ok` TINYINT UNSIGNED NOT NULL DEFAULT 0 COMMENT 'the venue has checked them: with an empty list it means none',
+            `tags` VARCHAR(120) NOT NULL DEFAULT '',
+            `options` TEXT NULL COMMENT 'variants and additions, JSON',
+            `public` TINYINT UNSIGNED NOT NULL DEFAULT 1,
+            `active` TINYINT UNSIGNED NOT NULL DEFAULT 1 COMMENT '0: put aside, neither on the menu nor to order',
+            `soldout_until` DATETIME NULL,
+            `soldout_hide` TINYINT UNSIGNED NOT NULL DEFAULT 0,
+            `sort` SMALLINT UNSIGNED NOT NULL DEFAULT 0,
+            `created_at` DATETIME NOT NULL,
+            KEY `ix_venue` (`venue_id`), KEY `ix_category` (`category_id`, `sort`), {$venue('item')},
+            CONSTRAINT `{$p}fk_item_category` FOREIGN KEY (`category_id`) REFERENCES `{$p}categories` (`id`) ON DELETE CASCADE
+        ) $e",
+    ];
+}
+
 function install_schema(PDO $pdo, string $p, int $from): void
 {
     $e = 'ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci';
@@ -80,7 +151,7 @@ function install_schema(PDO $pdo, string $p, int $from): void
             `venue_id` INT UNSIGNED NOT NULL,
             `user_id` INT UNSIGNED NULL,
             `name` VARCHAR(60) NOT NULL,
-            `role` ENUM('owner','manager','waiter','kitchen','cashier') NOT NULL,
+            `role` ENUM('owner','manager','waiter','kitchen','bar','cashier') NOT NULL,
             `pin_hash` VARCHAR(255) NULL,
             `active` TINYINT UNSIGNED NOT NULL DEFAULT 1,
             `invite_hash` CHAR(64) NULL COMMENT 'SHA-256 of the token of the invitation link',
@@ -139,6 +210,13 @@ function install_schema(PDO $pdo, string $p, int $from): void
             KEY `ix_next` (`next_at`)
         ) $e",
     ];
-    foreach ($tables as $sql) $pdo->exec($sql);
+    foreach ([...$tables, ...work_tables($p, $e)] as $sql) $pdo->exec($sql);
+    foreach (LATER_COLUMNS as $table => $columns) {
+        $have = $pdo->query("SHOW COLUMNS FROM `{$p}{$table}`")->fetchAll(PDO::FETCH_COLUMN);
+        foreach ($columns as $name => $def) if (!in_array($name, $have, true)) $pdo->exec("ALTER TABLE `{$p}{$table}` ADD COLUMN `$name` $def");
+    }
+    if ($from === 1) $pdo->exec("ALTER TABLE `{$p}members` MODIFY `role` ENUM('owner','manager','waiter','kitchen','bar','cashier') NOT NULL");
+    $keys = $pdo->query("SHOW INDEX FROM `{$p}venues` WHERE Key_name = 'uq_slug'")->fetchAll();
+    if (!$keys) $pdo->exec("ALTER TABLE `{$p}venues` ADD UNIQUE KEY `uq_slug` (`slug`)");
     $pdo->prepare("INSERT INTO `{$p}meta` (k, v) VALUES ('schema_version', ?) ON DUPLICATE KEY UPDATE v = VALUES(v)")->execute([(string)SCHEMA_VERSION]);
 }

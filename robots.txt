@@ -48,6 +48,7 @@ Sitemap: https://www.illerom.eu/letterhop/sitemap.xml
 Sitemap: https://www.illerom.eu/jigsaw/sitemap.xml
 Sitemap: https://www.illerom.eu/giftwise/sitemap.xml
 Sitemap: https://www.illerom.eu/openbistro/sitemap.xml
+Sitemap: https://www.illerom.eu/openbistro/m/sitemap.php
 Sitemap: https://www.illerom.eu/shhanta/sitemap.xml
 Sitemap: https://www.illerom.eu/sea-battle/sitemap.xml
 Sitemap: https://www.illerom.eu/faceguess/sitemap.xml

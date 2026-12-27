@@ -9,6 +9,7 @@
  * Staff:     member.save, member.me (the own name and PIN), member.delete, member.invite, member.uninvite, invite (what a link leads to), invite.accept
  * Devices:   device.create, device.code (a new code), device.save, device.delete  (from an account)
  *            device.pair, device.unlock, device.lock, device.ping, device.leave   (on the device itself)
+ * Menu:      lib/menu.php
  * Admin:     admin.overview, admin.requests, admin.request.decide, admin.users, admin.user, admin.user.save,
  *            admin.user.delete, admin.venues, admin.venue.save, admin.venue.delete     (master administrator)
  *
@@ -130,6 +131,8 @@ identity_setup([
     'writer' => fn() => writer(),
 ]);
 identity_route($r);
+
+menu_route($r);
 
 admin_log_watch($r); // what the administrators change goes in their log (lib/admin-log.php)
 switch ($r) {
@@ -266,7 +269,7 @@ switch ($r) {
         $id = atomic(function () use ($u, $in): int {
             q('SELECT id FROM ' . t('users') . ' WHERE id = ? FOR UPDATE', [$u['id']]);
             if ((int)q('SELECT COUNT(*) FROM ' . t('members') . " WHERE user_id = ? AND role = 'owner'", [$u['id']])->fetchColumn() >= MAX_VENUES) fail('too_many_venues', 409);
-            q('INSERT INTO ' . t('venues') . ' (' . implode(', ', array_keys($in)) . ', created_at) VALUES (' . str_repeat('?,', count($in)) . '?)', [...array_values($in), now_utc()]);
+            q('INSERT INTO ' . t('venues') . ' (' . implode(', ', array_keys($in)) . ', lang, created_at) VALUES (' . str_repeat('?,', count($in)) . '?,?)', [...array_values($in), lang(), now_utc()]);
             $id = (int)db()->lastInsertId();
             q('INSERT INTO ' . t('members') . " (venue_id, user_id, name, role, created_at) VALUES (?,?,?,'owner',?)", [$id, $u['id'], $u['name'], now_utc()]);
             return $id;
@@ -285,6 +288,7 @@ switch ($r) {
         [$v] = my_venue((int)(body()['id'] ?? 0), $u, 'venue.delete');
         if (s(body(), 'name', 80) !== $v['name']) fail('name_mismatch', 422); // written again by hand
         q('DELETE FROM ' . t('venues') . ' WHERE id = ?', [$v['id']]);
+        drop_images((int)$v['id']);
         send_json(['ok' => true] + account_state($u));
 
     case 'venue.leave':
@@ -312,15 +316,16 @@ switch ($r) {
             if (!in_array($role, ROLES, true)) fail('bad_request', 422);
             if (!may_manage($me, $role)) fail('forbidden', 403);
             if ($role === 'owner' && (!$old || $old['user_id'] === null)) fail('owner_account', 422);
+            $job = array_key_exists('job', $b) ? clean_job($b, $role) : ($old && $old['role'] === $role ? $old['job'] : '');
             $active = $old ? (int)!empty($b['active']) : 1;
             $pin = $old['pin_hash'] ?? null;
             if (array_key_exists('pin', $b)) $pin = s($b, 'pin', 10) === '' ? null : password_hash(clean_pin(s($b, 'pin', 10)), PASSWORD_DEFAULT);
             if (!$old) {
                 if ((int)q('SELECT COUNT(*) FROM ' . t('members') . ' WHERE venue_id = ?', [$v['id']])->fetchColumn() >= MAX_MEMBERS) fail('too_many_members', 409);
-                q('INSERT INTO ' . t('members') . ' (venue_id, name, role, pin_hash, created_at) VALUES (?,?,?,?,?)', [$v['id'], $name, $role, $pin, now_utc()]);
+                q('INSERT INTO ' . t('members') . ' (venue_id, name, role, job, pin_hash, created_at) VALUES (?,?,?,?,?,?)', [$v['id'], $name, $role, $job, $pin, now_utc()]);
                 return (int)db()->lastInsertId();
             }
-            q('UPDATE ' . t('members') . ' SET name = ?, role = ?, active = ?, pin_hash = ? WHERE id = ?', [$name, $role, $active, $pin, $id]);
+            q('UPDATE ' . t('members') . ' SET name = ?, role = ?, job = ?, active = ?, pin_hash = ? WHERE id = ?', [$name, $role, $job, $active, $pin, $id]);
             if ($pin !== $old['pin_hash'] || $role !== $old['role'] || !$active) lock_devices_of($id);
             need_owner((int)$v['id']);
             return $id;
@@ -581,6 +586,7 @@ switch ($r) {
         if (!$v) fail('not_found', 404);
         if (s(body(), 'name', 80) !== $v['name']) fail('name_mismatch', 422);
         q('DELETE FROM ' . t('venues') . ' WHERE id = ?', [$v['id']]);
+        drop_images((int)$v['id']);
         send_json(['ok' => true]);
 }
 

@@ -7,7 +7,7 @@
  */
 'use strict';
 
-const CACHE = 'openbistro-1';
+const CACHE = 'openbistro-2';
 const SHELL = ['app/', 'manifest.webmanifest', 'icons/icon.svg', 'icons/icon-192.png', 'assets/fonts/inter-latin-wght-normal.woff2'];
 
 self.addEventListener('install', (e) => e.waitUntil(caches.open(CACHE).then((c) => c.addAll(SHELL)).then(() => self.skipWaiting())));

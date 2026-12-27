@@ -20,7 +20,7 @@ const APP_NAME = 'OpenBistro';
 const APP_FOLDER = 'openbistro';
 const AUTH_COOKIE = 'openbistro_auth';
 const CODE_COOKIE = 'openbistro_code';
-const SCHEMA_VERSION = 1;
+const SCHEMA_VERSION = 2;
 const LANGS = ['en', 'it'];
 const ROLE_PERSON = 1;
 const ROLE_MASTER = 10;
@@ -155,12 +155,11 @@ function client_ip(): string
     return substr((string)($_SERVER['REMOTE_ADDR'] ?? '0.0.0.0'), 0, 45);
 }
 
-/** Folder of the project (e.g. "/openbistro/"), also when the request is for api/ or app/. */
+/** Folder of the project (e.g. "/openbistro/"), also when the request is for one of the folders inside it. */
 function app_base_path(): string
 {
     $dir = dirname(str_replace('\\', '/', (string)($_SERVER['SCRIPT_NAME'] ?? '/')));
-    if (in_array(basename($dir), ['api', 'app'], true)) $dir = dirname($dir);
-    $dir = rtrim($dir, '/');
+    $dir = rtrim((string)preg_replace('#/(api/v1|api|app|m|t)$#', '', $dir), '/');
     return $dir === '' ? '/' : $dir . '/';
 }
 
@@ -214,6 +213,15 @@ function body(): array
     $d = json_decode($raw, true);
     if (!is_array($d)) fail('bad_request', 400);
     return $b = $d;
+}
+
+/** A list of the body: only when it is one, and never longer than $max. */
+function rows(array $src, string $key, int $max): array
+{
+    $v = $src[$key] ?? [];
+    if (!is_array($v)) return [];
+    if (count($v) > $max) fail('too_many', 422);
+    return array_values($v);
 }
 
 /** Trimmed string on one line, without control characters, cut at $max characters. */
@@ -342,3 +350,5 @@ function record_attempt(string $kind, ?string $key = null): void
 
 require_once __DIR__ . '/mail.php';
 require_once __DIR__ . '/venues.php';
+require_once __DIR__ . '/work.php';
+require_once __DIR__ . '/menu.php';

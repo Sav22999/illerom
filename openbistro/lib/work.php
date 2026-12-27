@@ -1,0 +1,81 @@
+<?php
+/** OpenBistro — the daily work: who is doing it (an account or a shared device), and how the screens know that something changed. */
+
+declare(strict_types=1);
+
+/**
+ * Who works in a venue: [venue, member, device or null]. An unlocked shared device comes first, because on it nobody is
+ * signed in; it opens only the daily work (DAILY). A POST needs the CSRF token of whichever of the two it is.
+ */
+function worker(int $venueId, string $need, bool $write = true): array
+{
+    $post = $_SERVER['REQUEST_METHOD'] === 'POST';
+    if ($write && !$post) fail('bad_request', 405);
+    $d = current_device();
+    if ($d) {
+        if (!$d['member']) fail('device_locked', 401);
+        if ($post) require_device_csrf($d);
+        if ((int)$d['venue_id'] !== $venueId) fail('not_found', 404);
+        if ($d['venue']['status'] !== 'active') fail('venue_suspended', 403);
+        if (!in_array($need, DAILY[$d['member']['role']], true)) fail('forbidden', 403);
+        return [$d['venue'], $d['member'], $d];
+    }
+    $u = require_user();
+    if ($post) require_csrf($u);
+    return [...my_venue($venueId, $u, $need, $write), null];
+}
+
+/** The venue of the request: in the body of a POST, in the address otherwise. */
+function venue_id(): int
+{
+    return (int)($_SERVER['REQUEST_METHOD'] === 'POST' ? (body()['venue'] ?? 0) : ($_GET['venue'] ?? 0));
+}
+
+/** Something of the daily work has changed: every open screen reads again. */
+function touch_venue(int $id): void
+{
+    q('UPDATE ' . t('venues') . ' SET rev = rev + 1 WHERE id = ?', [$id]);
+}
+
+/** The screens ask every few seconds with the last revision they know: when nothing changed the answer is one line. */
+function same_revision(array $v): void
+{
+    if (isset($_GET['rev']) && (string)$v['rev'] === (string)$_GET['rev']) send_json(['ok' => true, 'same' => true]);
+}
+
+/** The venue, held until the end of the transaction. */
+function hold_venue(int $id): array
+{
+    return q('SELECT * FROM ' . t('venues') . ' WHERE id = ? FOR UPDATE', [$id])->fetch() ?: [];
+}
+
+/** An amount in the smallest unit of the currency: a whole number, never negative. */
+function amount($x, int $max = 99999999): int
+{
+    if (!is_int($x) && !(is_string($x) && ctype_digit($x)) && !(is_float($x) && floor($x) === $x)) fail('price_invalid', 422);
+    $x = (int)$x;
+    if ($x < 0 || $x > $max) fail('price_invalid', 422);
+    return $x;
+}
+
+/** The local time of a venue. The day of work ends at five in the morning, not at midnight. */
+function venue_now(array $v): DateTimeImmutable
+{
+    return new DateTimeImmutable('now', new DateTimeZone($v['timezone']));
+}
+const DAY_ENDS = 5; // hour
+
+/** The moment (UTC) when today's day of work ends. */
+function end_of_day(array $v): string
+{
+    $n = venue_now($v);
+    $end = $n->setTime(DAY_ENDS, 0);
+    if ($end <= $n) $end = $end->modify('+1 day');
+    return $end->setTimezone(new DateTimeZone('UTC'))->format('Y-m-d H:i:s');
+}
+
+/** When it began (UTC). */
+function start_of_day(array $v): string
+{
+    return (new DateTimeImmutable(end_of_day($v), new DateTimeZone('UTC')))->setTimezone(new DateTimeZone($v['timezone']))->modify('-1 day')->setTimezone(new DateTimeZone('UTC'))->format('Y-m-d H:i:s');
+}

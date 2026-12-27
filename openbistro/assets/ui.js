@@ -67,19 +67,22 @@ export const badge = (text, variant = 'neutral') => h('sav-badge', { variant, ap
 export const empty = (ic, heading, text, ...kids) => h('sav-empty-state', { icon: ic, heading, text: text || '' }, ...kids);
 const hue = (n) => [...(n || '')].reduce((a, c) => (a * 31 + c.codePointAt(0)) % 360, 7);
 export const face = (name, size = 36) => h('sav-avatar', { label: name, 'aria-hidden': 'true', style: `--size:${size}px;--h:${hue(name)}` });
-const loc = () => (getLang() === 'it' ? 'it-IT' : 'en-GB');
+export const loc = () => (getLang() === 'it' ? 'it-IT' : 'en-GB');
 export const day = (iso) => (iso ? new Intl.DateTimeFormat(loc(), { day: 'numeric', month: 'long', year: 'numeric' }).format(new Date(iso)) : '');
 export const moment = (iso) => (iso ? new Intl.DateTimeFormat(loc(), { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }).format(new Date(iso)) : '');
 export const hour = () => new Intl.DateTimeFormat(loc(), { hour: '2-digit', minute: '2-digit' }).format(new Date());
 
 /** The icon and the name of a kind of venue, and of a role. */
 export const KINDS = { restaurant: 'utensils', pizzeria: 'pizza', bar: 'martini', cafe: 'coffee', pub: 'beer', streetfood: 'truck', other: 'store' };
-export const ROLES = { owner: 'crown', manager: 'briefcase', waiter: 'concierge-bell', kitchen: 'chef-hat', cashier: 'banknote' };
+export const ROLES = { owner: 'crown', manager: 'briefcase', waiter: 'concierge-bell', kitchen: 'chef-hat', bar: 'wine', cashier: 'banknote' };
 export const kind = (k) => t('kind_' + k);
 export const role = (r) => t('role_' + r);
+/** What somebody does inside their area: known jobs are translated, the others are as they were written. */
+export const JOBS = { waiter: ['headwaiter', 'waiter', 'runner', 'sommelier', 'host'], kitchen: ['chef', 'souschef', 'cook', 'commis', 'pizzaiolo', 'pastry', 'dishwasher'], bar: ['barmanager', 'bartender', 'barista', 'barback'] };
+export const job = (m) => (m.job ? (has('job_' + m.job) ? t('job_' + m.job) : m.job) : role(m.role));
 /** A coloured square with an icon, like the tiles of the logo: 1 coral, 2 yellow, 3 teal, 4 cream. */
 export const tile = (ic, color = 3, big = false) => h('span.tile.c' + color + (big ? '.big' : ''), { 'aria-hidden': 'true' }, icon(ic));
-export const roleTile = (r) => tile(ROLES[r], { owner: 2, manager: 3, waiter: 1, kitchen: 4, cashier: 2 }[r]);
+export const roleTile = (r) => tile(ROLES[r], { owner: 2, manager: 3, waiter: 1, kitchen: 4, bar: 1, cashier: 2 }[r]);
 /** A field that chooses among [value, text, description]. */
 export const select = (label, value, options, o = {}) => h('sav-select', { label, value, 'sheet-on-mobile': true, ...o }, options.map(([v, text, desc]) => h('option', { value: v, 'data-description': desc }, text)));
 export const kindSelect = (value) => select(t('kind'), value, Object.keys(KINDS).map((k) => [k, kind(k)]), { required: true, placeholder: t('kind_ph') });
@@ -94,3 +97,40 @@ export function errorBox(e) {
   if (e?.code === 'network') addEventListener('online', () => location.reload(), { once: true }); // a tablet on the wall gets back by itself
   return empty('alert-triangle', t('err_title'), errText(e), btn(t('retry'), { onclick: () => location.reload() }));
 }
+
+// ------------------------------------------------------------------ amounts: always whole numbers, in cents (or in the smallest unit of the currency)
+
+const digits = (cur) => new Intl.NumberFormat('en', { style: 'currency', currency: cur }).resolvedOptions().maximumFractionDigits;
+export const money = (n, cur) => new Intl.NumberFormat(loc(), { style: 'currency', currency: cur }).format(n / 10 ** digits(cur));
+/** The number as it is written in a field: 12,50 or 12.50. */
+export const plain = (n, cur) => new Intl.NumberFormat(loc(), { useGrouping: false, minimumFractionDigits: digits(cur), maximumFractionDigits: digits(cur) }).format(n / 10 ** digits(cur));
+export function cents(text, cur) {
+  const d = digits(cur);
+  const x = String(text ?? '').replace(/\s/g, '').replace(',', '.');
+  if (!new RegExp(`^\\d{1,7}(\\.\\d{0,${d}})?$`).test(x)) throw Object.assign(new Error('price'), { code: 'price_invalid' });
+  return Math.round(Number(x) * 10 ** d);
+}
+const symbol = (cur) => new Intl.NumberFormat(loc(), { style: 'currency', currency: cur, currencyDisplay: 'narrowSymbol' }).formatToParts(0).find((p) => p.type === 'currency').value;
+/** A field for an amount; .cents reads it. */
+export function priceField(label, n, cur, o = {}) {
+  const f = field(label, n === null || n === undefined ? '' : plain(n, cur), { inputmode: 'decimal', autocomplete: 'off', maxlength: 11, ...o });
+  f.append(h('span.muted', { slot: 'suffix' }, symbol(cur)));
+  Object.defineProperty(f, 'cents', { get: () => (String(f.value).trim() === '' && !o.required ? 0 : cents(f.value, cur)) });
+  return f;
+}
+
+/** Several choices to switch on and off: [value, text]. */
+export const chips = (label, values, options, o = {}) => h('sav-chip-group', { 'aria-label': label, multiple: true, value: values.join(','), ...o }, options.map(([v, text]) => h('sav-chip', { value: v, size: 'lg' }, text)));
+export const chosen = (g) => (Array.isArray(g.value) ? g.value : String(g.value || '').split(',')).filter(Boolean);
+export const toggle = (label, on, help) => h('sav-switch', { checked: !!on, help }, label);
+/** A button of only an icon, with its name for who cannot see it. */
+export const iconBtn = (ic, label, onclick, o = {}) => btn(null, { icon: ic, label, title: label, appearance: 'ghost', onclick, ...o });
+/** A field to look for something, that says what is written while typing. */
+export function searchField(label, run) {
+  const f = h('sav-search', { placeholder: label, 'aria-label': label, live: true, 'min-chars': 1 });
+  const tell = () => run(String(f.value || '').trim().toLowerCase());
+  f.addEventListener('sav-search', tell);
+  f.addEventListener('input', tell);
+  return f;
+}
+export const same = (a) => a.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();

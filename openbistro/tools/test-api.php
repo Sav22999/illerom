@@ -22,10 +22,11 @@ $pdo->exec('SET FOREIGN_KEY_CHECKS = 0');
 foreach ($pdo->query("SHOW TABLES LIKE 'ob\\_%'")->fetchAll(PDO::FETCH_COLUMN) as $x) $pdo->exec("DROP TABLE `$x`");
 $pdo->exec('SET FOREIGN_KEY_CHECKS = 1');
 
-$port = 18000 + random_int(0, 999);
+do $port = 18000 + random_int(0, 999); while ($busy = @fsockopen('127.0.0.1', $port)); // never the server of somebody else
 $log = tempnam(sys_get_temp_dir(), 'ob');
 $server = proc_open(['php', '-d', 'error_log=' . $log, '-d', 'log_errors=1', '-S', "127.0.0.1:$port", '-t', dirname(__DIR__, 2)], [1 => ['file', '/dev/null', 'w'], 2 => ['file', '/dev/null', 'w']], $pipes, null, ['PHP_CLI_SERVER_WORKERS' => '6'] + getenv());
 register_shutdown_function(function () use ($server, $log) {
+    exec('pkill -P ' . (int)proc_get_status($server)['pid']); // its workers do not end with it
     proc_terminate($server);
     @unlink($log);
 });
@@ -208,7 +209,7 @@ ok('connected, also written with a dash', $tab->call('device.pair', ['code' => s
 $d = $tab->call('auth.me');
 ok('it is a device now, the account is out', $d['user'] === null && $d['device']['venue']['name'] === 'Da Anna' && !isset($tab->cookies['openbistro_auth']), $d);
 ok('it lists who has a PIN', array_column($d['device']['staff'], 'name') === ['Carlo', 'Luca', 'Marta'], $d);
-ok('and says no more of them', array_keys($d['device']['staff'][0]) === ['id', 'name', 'role']);
+ok('and says no more of them', array_keys($d['device']['staff'][0]) === ['id', 'name', 'role', 'job']);
 $second = new Browser($port);
 err('the code works once', $second->call('device.pair', ['code' => $code]), 'pair_invalid');
 err('locked: nothing can be done', $tab->call('device.ping', []), 'csrf');
@@ -240,6 +241,82 @@ $code = $anna->call('device.code', ['venue' => $vid, 'id' => $d['id']])['code'];
 ok('a new code', $second->call('device.pair', ['code' => $code])['ok']);
 $anna->call('device.delete', ['venue' => $vid, 'id' => $d['id']]);
 ok('a removed device is nobody', !isset($second->call('auth.me')['device']));
+
+// ---------------------------------------------------------------- the areas and the jobs
+
+ok('a bartender', ($barId = $member($anna, ['name' => 'Bea', 'role' => 'bar', 'job' => 'bartender', 'pin' => '7788'])['id'] ?? 0) > 0);
+$jobOf = fn(int $id) => array_values(array_filter($anna->call('venue', null, ['id' => $vid])['venue']['staff'], fn($m) => $m['id'] === $id))[0]['job'];
+ok('with the job', $jobOf($barId) === 'bartender');
+$member($anna, ['id' => $barId, 'name' => 'Bea', 'role' => 'kitchen', 'job' => 'bartender', 'active' => true]);
+ok('a job of another area is dropped', $jobOf($barId) === '');
+$member($anna, ['id' => $barId, 'name' => 'Bea', 'role' => 'kitchen', 'job' => 'Grill', 'active' => true]);
+ok('a job in their own words', $jobOf($barId) === 'Grill');
+$member($anna, ['id' => $barId, 'name' => 'Bea', 'role' => 'kitchen', 'active' => true]);
+ok('it stays when it is not said again', $jobOf($barId) === 'Grill');
+$anna->call('member.delete', ['venue' => $vid, 'id' => $barId]);
+
+// ---------------------------------------------------------------- the menu
+
+$on = ['venue' => $vid];
+$page = fn(string $path, string $l = 'en') => (function () use ($path, $l) {
+    global $port;
+    $c = curl_init("http://127.0.0.1:$port/openbistro/$path");
+    curl_setopt_array($c, [CURLOPT_RETURNTRANSFER => true, CURLOPT_HTTPHEADER => ["Accept-Language: $l"]]);
+    $html = (string)curl_exec($c);
+    return [curl_getinfo($c, CURLINFO_RESPONSE_CODE), $html];
+})();
+$cat = ['name' => 'Pizze', 'station' => 'kitchen', 'course' => 2, 'public' => true];
+err('a category needs a name', $anna->call('category.save', ['name' => ''] + $cat + $on), 'category_name_required');
+$pizze = $anna->call('category.save', $cat + $on)['id'];
+$drinks = $anna->call('category.save', ['name' => 'Bevande', 'station' => 'bar', 'course' => 1, 'name2' => 'Drinks'] + $cat + $on)['id'];
+$dish = ['category' => $pizze, 'name' => 'Margherita', 'description' => 'Pomodoro, mozzarella', 'price' => 750, 'allergens' => ['milk', 'gluten', 'nonsense'], 'tags' => ['vegetarian'], 'public' => true, 'active' => true,
+    'options' => [['name' => 'Formato', 'required' => true, 'choices' => [['name' => 'Media', 'price' => 0], ['name' => 'Maxi', 'price' => 300]]], ['name' => 'Aggiunte', 'many' => true, 'choices' => [['name' => 'Bufala', 'price' => 200], ['name' => 'Basilico', 'price' => 0]]]]];
+err('a price must be a number', $anna->call('item.save', ['price' => '7,50'] + $dish + $on), 'price_invalid');
+err('nor negative', $anna->call('item.save', ['price' => -1] + $dish + $on), 'price_invalid');
+err('a dish needs its category', $anna->call('item.save', ['category' => 9999] + $dish + $on), 'category_required');
+err('a group without choices', $anna->call('item.save', ['options' => [['name' => 'X', 'choices' => []]]] + $dish + $on), 'option_empty');
+$marg = $anna->call('item.save', $dish + $on)['id'];
+$cola = $anna->call('item.save', ['category' => $drinks, 'name' => 'Cola <b>', 'price' => 300, 'options' => [], 'allergens' => [], 'allergensOk' => false, 'tags' => []] + $dish + $on)['id'];
+$secret = $anna->call('item.save', ['name' => 'Fuori menu', 'public' => false] + $dish + $on)['id'];
+$m = $anna->call('menu', null, $on);
+ok('the menu', count($m['categories']) === 2 && count($m['items']) === 3 && $m['items'][0]['allergens'] === ['gluten', 'milk'] && $m['items'][0]['options'][0]['required'] === true && $m['items'][0]['options'][1]['many'] === true, $m);
+ok('nothing changed since', $anna->call('menu', null, $on + ['rev' => $m['rev']]) === ['ok' => true, 'same' => true]);
+err('others cannot read it', $bruno->call('menu', null, $on), 'not_found');
+ok('Luca, a manager, edits it', $lucab->call('category.save', ['id' => $drinks, 'name' => 'Da bere', 'station' => 'bar', 'course' => 1, 'name2' => 'Drinks'] + $cat + $on)['ok']);
+$anna->call('menu.sort', $on + ['categories' => [$drinks, $pizze]]);
+ok('sorted', $anna->call('menu', null, $on)['categories'][0]['id'] === $drinks);
+
+$web = ['slug' => 'Da Anna!', 'public' => true, 'index' => true, 'about' => 'Cucina di casa', 'lang' => 'it', 'lang2' => 'en', 'soldOutHide' => false, 'hours' => array_fill(0, 7, [['12:00', '15:00'], ['19:00', '01:00']])] + $on;
+ok('no public page before', $page('m/da-anna')[0] === 404);
+err('overlapping hours', $anna->call('menu.settings', ['hours' => array_fill(0, 7, [['12:00', '15:00'], ['14:00', '23:00']])] + $web), 'hours_invalid');
+ok('the menu goes online', str_ends_with($anna->call('menu.settings', $web)['page']['url'], '/openbistro/m/da-anna'));
+[$code, $html] = $page('m/da-anna', 'it');
+ok('anybody can read it', $code === 200 && str_contains($html, 'Margherita') && str_contains($html, "7,50\u{A0}€") && str_contains($html, 'glutine, latte') && str_contains($html, 'chiedi allo staff'), $code);
+ok('without what is for the staff only', !str_contains($html, 'Fuori menu'));
+ok('names are escaped', str_contains($html, 'Cola &lt;b&gt;') && !str_contains($html, 'Cola <b>'));
+ok('in the second language', str_contains($page('m/da-anna?lang=en')[1], '>Drinks<') && str_contains($page('m/da-anna?lang=en')[1], '€7.50'));
+ok('data for search engines', preg_match('#<script type="application/ld\+json">(.+?)</script>#', $html, $j) && json_decode($j[1], true)['hasMenu']['hasMenuSection'][1]['hasMenuItem'][0]['offers']['price'] === '7.50');
+ok('it is in the sitemap', str_contains($page('m/sitemap.php')[1], '/m/da-anna<'));
+ok('sold out for today, in grey', $anna->call('item.stock', $on + ['id' => $marg, 'soldOut' => 'today', 'hide' => false])['item']['soldOut'] === 'today' && str_contains($page('m/da-anna', 'it')[1], 'Esaurito per oggi'));
+$anna->call('item.stock', $on + ['id' => $marg, 'soldOut' => 'today', 'hide' => true]);
+ok('or hidden', !str_contains($page('m/da-anna', 'it')[1], 'Margherita'));
+$pdo->exec("UPDATE ob_items SET soldout_until = '2020-01-01' WHERE id = $marg");
+ok('it comes back by itself', str_contains($page('m/da-anna', 'it')[1], 'Margherita'));
+$anna->call('item.stock', $on + ['id' => $marg, 'soldOut' => null]);
+
+$im = imagecreatetruecolor(1800, 900);
+ob_start();
+imagejpeg($im);
+$jpg = 'data:image/jpeg;base64,' . base64_encode((string)ob_get_clean());
+$shot = $anna->call('item.image', $on + ['id' => $marg, 'image' => $jpg])['image'] ?? '';
+$file = dirname(__DIR__) . '/' . $shot;
+ok('a photo, made smaller', is_file($file) && getimagesize($file)[0] === 1200, $shot);
+err('not a photo', $anna->call('item.image', $on + ['id' => $marg, 'image' => 'data:image/png;base64,' . base64_encode('<?php echo 1;')]), 'image_invalid');
+ok('taken away', $anna->call('item.image', $on + ['id' => $marg, 'image' => ''])['image'] === null && !is_file($file));
+$off = ['public' => false] + $web;
+$anna->call('menu.settings', $off);
+ok('offline again', $page('m/da-anna')[0] === 404);
+$anna->call('menu.settings', $web);
 
 // ---------------------------------------------------------------- administrators
 

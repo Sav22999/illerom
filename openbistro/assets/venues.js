@@ -1,8 +1,9 @@
 /** The venues: the list, a new one, and the sections of each one (overview, staff, shared devices, settings). */
-import { h, put, add, btn, primary, ask, dialog, toast, fail, go, day, moment, field, onEnter, title, item, badge, face, empty, tile, kind, kindSelect, select, role, roleTile, KINDS, ROLES } from './ui.js';
+import { h, put, add, btn, primary, ask, dialog, toast, fail, go, day, moment, field, onEnter, title, item, badge, face, empty, tile, kind, kindSelect, select, role, roleTile, job, JOBS, KINDS, ROLES } from './ui.js';
 import { t } from './i18n.js';
 import { S, api, take } from './store.js';
-import { shell, route } from './app.js';
+import { shell, route, sections } from './app.js';
+import * as menu from './menu.js';
 
 const place = (v) => [kind(v.kind), v.city].filter(Boolean).join(' · ');
 const suspended = (v) => (v.status === 'suspended' ? badge(t('suspended'), 'danger') : null);
@@ -72,15 +73,16 @@ export function create(root) {
 
 // ------------------------------------------------------------------ one venue
 
-export async function venue(root, id, tab, live) {
+export async function venue(root, id, tab, sub, live) {
   const { venue: v } = await api('venue', null, { id });
   if (!live()) return;
-  const pages = { '': overview, staff, devices, settings };
-  if (!pages[tab] || (tab === 'devices' && !v.can.includes('devices'))) throw { code: 'not_found' };
+  const pages = { '': overview, staff, devices, settings, menu: menu.page };
+  if (!pages[tab] || !sections(v).some(([k]) => k === tab)) throw { code: 'not_found' };
+  v.base = '#/v/' + v.id;
   shell(v, tab);
   document.title = `${tab ? t(tab) + ' · ' : ''}${v.name} · OpenBistro`;
   if (v.status === 'suspended') add(root, h('sav-alert', { variant: 'danger', heading: t('suspended') }, t('suspended_text')));
-  pages[tab](root, v);
+  await pages[tab](root, v, sub, live);
 }
 
 function overview(root, v) {
@@ -95,6 +97,8 @@ function overview(root, v) {
       manage ? h('sav-stat', { label: t('devices'), value: v.devices.filter((d) => d.connected).length, icon: 'tablet' }) : null),
     manage ? h('sav-card', h('div.stack', title(t('first_steps'), 2, { subtitle: t('first_steps_text') }), h('sav-list',
       step(!!(v.address && v.phone), 'map-pin', 2, t('st_contacts'), t('st_contacts_t'), base + '/settings'),
+      step(v.counts.items > 0, 'utensils', 1, t('st_menu'), t('st_menu_t'), base + '/menu'),
+      step(v.menuPublic, 'qr-code', 3, t('st_public'), t('st_public_t'), base + '/menu/public'),
       step(active.length > 1, 'user-plus', 1, t('st_staff'), t('st_staff_t'), base + '/staff'),
       step(active.some((m) => m.hasPin), 'key', 4, t('st_pin'), t('st_pin_t'), base + '/staff'),
       step(v.devices.some((d) => d.connected), 'tablet', 3, t('st_device'), t('st_device_t'), base + '/devices'))))
@@ -109,7 +113,7 @@ function staff(root, v) {
   const mine = (m) => m.id === v.me;
   const may = (m) => manage && (v.role === 'owner' || !['owner', 'manager'].includes(m.role));
   const tags = (m) => [mine(m) ? badge(t('you'), 'primary') : null, m.active === false ? badge(t('off'), 'neutral') : null, m.invited ? badge(t('invited'), 'warning') : null];
-  const about = (m) => [role(m.role), m.hasAccount ? t('has_account') : null, m.hasPin ? 'PIN' : null].filter(Boolean).join(' · ');
+  const about = (m) => [role(m.role), m.job ? job(m) : null, m.hasAccount ? t('has_account') : null, m.hasPin ? 'PIN' : null].filter(Boolean).join(' · ');
   const row = (m) => item(m.name, { button: may(m) || mine(m), class: m.active === false ? 'faded' : '', prefix: roleTile(m.role), suffix: tags(m), description: about(m), onclick: may(m) ? () => person(v, m) : mine(m) ? () => myself(v, m) : null });
   add(root, 
     h('div.page-head', title(t('staff'), 1, { subtitle: t('staff_text') }), manage ? primary(t('add_person'), { icon: 'user-plus', size: 'lg', onclick: () => { person(v, null); } }) : null),
@@ -125,6 +129,23 @@ function person(v, m) {
   const roles = Object.keys(ROLES).filter((r) => (v.role === 'owner' ? r !== 'owner' || m?.hasAccount : !['owner', 'manager'].includes(r)));
   const name = field(t('person_name'), m?.name, { maxlength: 60, required: true, autocomplete: 'off' });
   const r = select(t('role'), m?.role || 'waiter', roles.map((x) => [x, role(x), t('role_' + x + '_t')]));
+  // what they do in their area: from a list, or written by hand
+  const known = m?.job && Object.values(JOBS).flat().includes(m.job);
+  const jobs = h('div.stack');
+  let jobOf = () => '';
+  const drawJobs = () => {
+    const list = JOBS[r.value] || [];
+    const own = field(t('job_own'), m?.job && !known ? m.job : '', { maxlength: 40, autocomplete: 'off' });
+    if (!list.length) { put(jobs, own); jobOf = () => own.value; return; }
+    const s = select(t('job'), m?.job ? (known ? (list.includes(m.job) ? m.job : 'none') : 'own') : 'none', [['none', t('job_none')], ...list.map((x) => [x, t('job_' + x)]), ['own', t('job_other')]]);
+    const show = () => { own.hidden = s.value !== 'own'; };
+    s.addEventListener('change', show);
+    show();
+    put(jobs, s, own);
+    jobOf = () => (s.value === 'own' ? own.value : s.value === 'none' ? '' : s.value);
+  };
+  r.addEventListener('change', drawJobs);
+  drawJobs();
   const pin = pinField(m);
   const active = h('sav-switch', { checked: m?.active !== false, help: t('active_help') }, t('active'));
   const email = field(t('invite_email'), '', { type: 'email', inputmode: 'email', autocomplete: 'off', help: t('invite_email_help') });
@@ -132,7 +153,7 @@ function person(v, m) {
   const call = (what, o = {}) => api(what, { venue: v.id, id: m.id, ...o });
   const d = dialog({
     title: m ? m.name : t('add_person'), width: '32rem',
-    body: h('div.stack', name, r, pin, m ? null : email, m ? active : null,
+    body: h('div.stack', name, r, jobs, pin, m ? null : email, m ? active : null,
       m ? h('sav-divider') : null,
       m && !m.hasAccount ? (m.invited ? h('div.stack', h('p.small', t('invited_to', { email: m.invited, date: moment(m.inviteUntil) })), h('div.row.wrap', btn(t('invite_again'), { icon: 'send', onclick: () => { d.hide(); inviting(v, m, m.invited); } }), btn(t('uninvite'), { appearance: 'ghost', onclick: async () => { await call('member.uninvite'); d.hide(); again(); } })))
         : h('div.row.wrap', btn(t('invite'), { icon: 'send', onclick: () => { d.hide(); inviting(v, m, ''); } }), h('span.muted.small.grow', t('invite_why')))) : null,
@@ -141,7 +162,7 @@ function person(v, m) {
         btn(t('remove_person'), { icon: 'trash', variant: 'danger', appearance: 'ghost', onclick: () => { d.hide(); ask(t('remove_q', { name: m.name }), t('remove_text'), t('remove_person'), async () => { await call('member.delete'); again(); }, { danger: true }); } })) : null),
     actions: [{ label: t('cancel') }, {
       label: t(m ? 'save' : 'add'), primary: true, run: async () => {
-        const saved = await api('member.save', { venue: v.id, ...(m ? { id: m.id, active: !!active.checked } : {}), name: name.value, role: r.value, ...pinOf(pin) });
+        const saved = await api('member.save', { venue: v.id, ...(m ? { id: m.id, active: !!active.checked } : {}), name: name.value, role: r.value, job: jobOf(), ...pinOf(pin) });
         const to = m ? '' : String(email.value || '').trim();
         toast(t(m ? 'saved' : 'person_added'));
         again();

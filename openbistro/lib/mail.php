@@ -107,7 +107,7 @@ const MAIL_TEXT = [
         'enabled_subject' => 'Il tuo account OpenBistro è di nuovo attivo', 'enabled_title' => 'Account riattivato', 'enabled_body' => 'Un amministratore ha riattivato il tuo account: puoi accedere di nuovo.',
         'deleted_subject' => 'Il tuo account OpenBistro è stato eliminato', 'deleted_title' => 'Account eliminato', 'deleted_body' => 'Un amministratore ha eliminato il tuo account e i suoi dati.',
         'reason' => 'Motivo: {reason}', 'appeal' => 'Per chiedere spiegazioni o contestare la decisione scrivi da https://www.saveriomorelli.com/contact-me/',
-        'roles' => ['owner' => 'Titolare', 'manager' => 'Responsabile', 'waiter' => 'Sala', 'kitchen' => 'Cucina e bar', 'cashier' => 'Cassa'],
+        'roles' => ['owner' => 'Titolare', 'manager' => 'Responsabile', 'waiter' => 'Sala', 'kitchen' => 'Cucina', 'bar' => 'Bar', 'cashier' => 'Cassa'],
     ],
     'en' => [
         'footer' => 'Automatic email sent by OpenBistro. Please do not reply to this message.', 'hello' => 'Hi {name},',
@@ -122,7 +122,7 @@ const MAIL_TEXT = [
         'enabled_subject' => 'Your OpenBistro account is active again', 'enabled_title' => 'Account active again', 'enabled_body' => 'An administrator reactivated your account: you can sign in again.',
         'deleted_subject' => 'Your OpenBistro account has been deleted', 'deleted_title' => 'Account deleted', 'deleted_body' => 'An administrator deleted your account and its data.',
         'reason' => 'Reason: {reason}', 'appeal' => 'To ask for an explanation or challenge the decision, write from https://www.saveriomorelli.com/contact-me/',
-        'roles' => ['owner' => 'Owner', 'manager' => 'Manager', 'waiter' => 'Floor staff', 'kitchen' => 'Kitchen and bar', 'cashier' => 'Till'],
+        'roles' => ['owner' => 'Owner', 'manager' => 'Manager', 'waiter' => 'Floor staff', 'kitchen' => 'Kitchen', 'bar' => 'Bar', 'cashier' => 'Till'],
     ],
 ];
 function mail_t(string $lang): array

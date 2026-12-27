@@ -10,12 +10,27 @@
 declare(strict_types=1);
 
 const KINDS = ['restaurant', 'pizzeria', 'bar', 'cafe', 'pub', 'streetfood', 'other'];
-const ROLES = ['owner', 'manager', 'waiter', 'kitchen', 'cashier'];
+const ROLES = ['owner', 'manager', 'waiter', 'kitchen', 'bar', 'cashier'];
+/** What somebody does inside their area. It is only said, it gives no permissions: those come from the role. */
+const JOBS = [
+    'waiter' => ['headwaiter', 'waiter', 'runner', 'sommelier', 'host'],
+    'kitchen' => ['chef', 'souschef', 'cook', 'commis', 'pizzaiolo', 'pastry', 'dishwasher'],
+    'bar' => ['barmanager', 'bartender', 'barista', 'barback'],
+];
 const CURRENCIES = ['EUR', 'USD', 'GBP', 'CHF', 'AUD', 'BRL', 'CAD', 'CZK', 'DKK', 'HUF', 'JPY', 'MXN', 'NOK', 'PLN', 'RON', 'SEK', 'TRY'];
-const PERMISSIONS = [ // with an account
-    'owner' => ['venue.edit', 'staff', 'devices', 'venue.delete'],
-    'manager' => ['venue.edit', 'staff', 'devices'],
-    'waiter' => [], 'kitchen' => [], 'cashier' => [],
+/** The daily work: also on a shared device, with the PIN. menu.stock: says what has run out; bill.edit: discounts, cancelled orders, bills opened again. */
+const DAILY = [
+    'owner' => ['menu.stock', 'orders', 'kitchen', 'bill', 'bill.edit', 'bookings'],
+    'manager' => ['menu.stock', 'orders', 'kitchen', 'bill', 'bill.edit', 'bookings'],
+    'waiter' => ['menu.stock', 'orders', 'kitchen', 'bill', 'bookings'],
+    'kitchen' => ['menu.stock', 'kitchen'],
+    'bar' => ['menu.stock', 'orders', 'kitchen', 'bill'],
+    'cashier' => ['menu.stock', 'orders', 'bill', 'bill.edit', 'bookings'],
+];
+const PERMISSIONS = [ // only with an account
+    'owner' => ['venue.edit', 'staff', 'devices', 'menu.edit', 'rooms.edit', 'stats', 'api', 'venue.delete'],
+    'manager' => ['venue.edit', 'staff', 'devices', 'menu.edit', 'rooms.edit', 'stats'],
+    'waiter' => [], 'kitchen' => [], 'bar' => [], 'cashier' => [],
 ];
 const MAX_VENUES = 20;      // owned by one account
 const MAX_MEMBERS = 200;    // in one venue
@@ -30,7 +45,7 @@ const DEVICE_COOKIE = 'openbistro_device';
 
 function can(string $role, string $what): bool
 {
-    return in_array($what, PERMISSIONS[$role] ?? [], true);
+    return in_array($what, PERMISSIONS[$role] ?? [], true) || in_array($what, DAILY[$role] ?? [], true);
 }
 
 function venue_row(int $id): array
@@ -63,7 +78,7 @@ function lock_venue(int $id, array $u, string $need): array
 
 function venue_card(array $v, array $m): array
 {
-    return ['id' => (int)$v['id'], 'name' => $v['name'], 'kind' => $v['kind'], 'city' => $v['city'], 'status' => $v['status'], 'role' => $m['role'], 'can' => PERMISSIONS[$m['role']]];
+    return ['id' => (int)$v['id'], 'name' => $v['name'], 'kind' => $v['kind'], 'city' => $v['city'], 'status' => $v['status'], 'currency' => $v['currency'], 'role' => $m['role'], 'can' => [...DAILY[$m['role']], ...PERMISSIONS[$m['role']]]];
 }
 
 function my_venues(int $uid): array
@@ -74,7 +89,7 @@ function my_venues(int $uid): array
 
 function member_out(array $m, bool $full): array
 {
-    $out = ['id' => (int)$m['id'], 'name' => $m['name'], 'role' => $m['role']];
+    $out = ['id' => (int)$m['id'], 'name' => $m['name'], 'role' => $m['role'], 'job' => $m['job']];
     if (!$full) return $out;
     $invited = $m['invite_hash'] !== null && $m['invite_expires'] > now_utc();
     return $out + ['active' => (bool)$m['active'], 'hasPin' => $m['pin_hash'] !== null, 'hasAccount' => $m['user_id'] !== null, 'email' => $m['email'] ?? null,
@@ -90,10 +105,11 @@ function device_out(array $d): array
 function venue_out(array $v, array $me): array
 {
     $out = venue_card($v, $me) + ['me' => (int)$me['id'], 'address' => $v['address'], 'phone' => $v['phone'], 'email' => $v['email'], 'website' => $v['website'],
-            'currency' => $v['currency'], 'timezone' => $v['timezone'], 'lockMinutes' => (int)$v['lock_minutes'], 'created' => iso($v['created_at'])];
+            'currency' => $v['currency'], 'timezone' => $v['timezone'], 'lockMinutes' => (int)$v['lock_minutes'], 'created' => iso($v['created_at']),
+            'counts' => ['items' => (int)q('SELECT COUNT(*) FROM ' . t('items') . ' WHERE venue_id = ?', [$v['id']])->fetchColumn()], 'menuPublic' => (bool)$v['menu_public']];
     $full = can($me['role'], 'staff');
     $out['staff'] = array_map(fn($m) => member_out($m, $full), q('SELECT m.*, u.email FROM ' . t('members') . ' m LEFT JOIN ' . t('users') . ' u ON u.id = m.user_id WHERE m.venue_id = ?' . ($full ? '' : ' AND m.active = 1')
-        . " ORDER BY m.active DESC, FIELD(m.role, 'owner', 'manager', 'waiter', 'kitchen', 'cashier'), m.name", [$v['id']])->fetchAll());
+        . " ORDER BY m.active DESC, FIELD(m.role, 'owner', 'manager', 'waiter', 'kitchen', 'bar', 'cashier'), m.name", [$v['id']])->fetchAll());
     if (can($me['role'], 'devices')) $out['devices'] = array_map(fn($d) => device_out($d), q('SELECT * FROM ' . t('devices') . ' WHERE venue_id = ? ORDER BY name, id', [$v['id']])->fetchAll());
     return $out;
 }
@@ -138,6 +154,15 @@ function clean_pin(string $pin): string
     if (!preg_match('/^\d{4,6}$/', $pin)) fail('pin_invalid', 422);
     if (preg_match('/^(\d)\1+$/', $pin) || str_contains('0123456789', $pin) || str_contains('9876543210', $pin)) fail('pin_easy', 422);
     return $pin;
+}
+
+/** One of the jobs of the area, or a few words of their own. */
+function clean_job(array $b, string $role): string
+{
+    $j = s($b, 'job', 40);
+    if ($j === '' || in_array($j, JOBS[$role] ?? [], true)) return $j;
+    foreach (JOBS as $list) if (in_array($j, $list, true)) return ''; // of another area: the role has just been changed
+    return $j;
 }
 
 /** What somebody may do to the people of a venue: a manager deals with waiters, kitchen and till only. */
@@ -224,7 +249,7 @@ function device_state(array $d): array
 {
     $v = $d['venue'];
     $m = $d['member'];
-    return ['name' => $d['name'], 'venue' => ['name' => $v['name'], 'kind' => $v['kind'], 'status' => $v['status'], 'lockMinutes' => (int)$v['lock_minutes']],
+    return ['name' => $d['name'], 'venue' => ['id' => (int)$v['id'], 'name' => $v['name'], 'kind' => $v['kind'], 'status' => $v['status'], 'currency' => $v['currency'], 'lockMinutes' => (int)$v['lock_minutes'], 'can' => $m ? DAILY[$m['role']] : []],
         'member' => $m ? member_out($m, false) : null, 'csrf' => $m ? $d['csrf_token'] : null,
         'staff' => $m ? [] : array_map(fn($x) => member_out($x, false), q('SELECT * FROM ' . t('members') . ' WHERE venue_id = ? AND active = 1 AND pin_hash IS NOT NULL ORDER BY name', [$v['id']])->fetchAll())];
 }

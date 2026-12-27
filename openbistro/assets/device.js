@@ -2,7 +2,7 @@
  * This browser is a shared device of a venue: a tablet at the till, one in the kitchen. Everyone taps their name and types
  * the PIN; left alone it locks again. The server decides the same thing by itself (lib/venues.php): here it only shows.
  */
-import { h, put, icon, btn, primary, dialog, toast, errText, face, hour, role, roleTile, title, empty } from './ui.js';
+import { h, put, icon, btn, primary, dialog, toast, errText, face, hour, role, job, roleTile, title, empty } from './ui.js';
 import { t, getLang } from './i18n.js';
 import { S, api, take, forget } from './store.js';
 import { brand, themeChoice, langChoice, route } from './app.js';
@@ -56,7 +56,7 @@ function people(page, venue) {
   const list = S.device.staff;
   scrollTo({ top: 0 });
   put(page, title(venue.name, 1, { subtitle: t('who_are_you') }),
-    list.length ? h('div.people', list.map((m) => h('button.person', { type: 'button', onclick: () => pad(page, m) }, face(m.name, 64), h('strong', m.name), h('span.muted', role(m.role)))))
+    list.length ? h('div.people', list.map((m) => h('button.person', { type: 'button', onclick: () => pad(page, m) }, face(m.name, 64), h('strong', m.name), h('span.muted', job(m)))))
       : h('sav-card', empty('key', t('no_pins_here'), t('no_pins_here_text'), btn(t('retry'), { icon: 'refresh', size: 'lg', onclick: again }))));
 }
 
@@ -87,7 +87,7 @@ function pad(page, m) {
   };
   const key = (k) => h('button.key', { type: 'button', onclick: () => type(k) }, k);
   const back = btn(t('back'), { icon: 'arrow-left', appearance: 'ghost', size: 'lg', onclick: () => { people(page, S.device.venue); } });
-  const box = h('div.pad', { tabindex: '-1' }, h('div.pad-who', face(m.name, 72), title(m.name, 1, { subtitle: role(m.role), align: 'center' })), dots, err,
+  const box = h('div.pad', { tabindex: '-1' }, h('div.pad-who', face(m.name, 72), title(m.name, 1, { subtitle: job(m), align: 'center' })), dots, err,
     h('div.keys', [1, 2, 3, 4, 5, 6, 7, 8, 9].map((n) => key(String(n))), h('button.key.soft', { type: 'button', 'aria-label': t('delete_digit'), onclick: () => type('del') }, icon('delete')), key('0'), ok), back);
   box.addEventListener('keydown', (e) => {
     if (/^\d$/.test(e.key)) type(e.key); else if (e.key === 'Backspace') type('del'); else if (e.key === 'Escape') people(page, S.device.venue); else if (e.key === 'Enter' && !e.target.closest('button,sav-button')) send(); else return;
