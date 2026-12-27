@@ -130,7 +130,7 @@ $levelChips = function ($name, $default) {
             <section class="hero">
                 <div class="hero-art" id="hero-art" aria-hidden="true"></div>
                 <h1 class="logo-title">
-                    <img class="logo-mark" src="icons/favicon.svg" alt="" width="44" height="44">
+                    <img class="logo-mark" src="icons/icon-192.png" alt="" width="44" height="44">
                     <span>Prism Mine</span>
                 </h1>
                 <p class="logo-subtitle" data-i18n="lobby_subtitle">Light a beam into the dark mine. Where it comes out,
@@ -308,7 +308,7 @@ $levelChips = function ($name, $default) {
     <!-- Waiting for the second player -->
     <div id="screen-waiting" class="screen">
         <div class="waiting-container">
-            <div class="brand-mark"><img src="icons/favicon.svg" alt="" width="28" height="28"><span>Prism Mine</span>
+            <div class="brand-mark"><img src="icons/icon-192.png" alt="" width="28" height="28"><span>Prism Mine</span>
             </div>
             <div class="wait-gems lantern" id="waiting-art" aria-hidden="true"></div>
             <h2 id="waiting-title"></h2>
@@ -330,7 +330,7 @@ $levelChips = function ($name, $default) {
     <!-- Game -->
     <div id="screen-game" class="screen">
         <header class="game-header">
-            <a class="game-title" href="./"><img src="icons/favicon.svg" alt="" width="28"
+            <a class="game-title" href="./"><img src="icons/icon-192.png" alt="" width="28"
                                                  height="28"><span>Prism Mine</span></a>
             <div class="game-header-right">
                 <span class="kit-hud" id="kit-hud"></span>

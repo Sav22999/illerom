@@ -143,7 +143,7 @@ $timeChips = function ($name, $default) {
             <section class="hero">
                 <div class="logo-area">
                     <div class="logo-faces" id="logo-faces" aria-hidden="true"></div>
-                    <h1 class="logo-title"><img class="logo-mark" src="icons/favicon.svg" alt="" width="44" height="44"><span>Chess</span>
+                    <h1 class="logo-title"><img class="logo-mark" src="icons/icon-192.png" alt="" width="44" height="44"><span>Chess</span>
                     </h1>
                     <p class="logo-subtitle" data-i18n="lobby_subtitle">Classic chess, with a little help when you want
                         it.</p>
@@ -384,7 +384,7 @@ $timeChips = function ($name, $default) {
     <!-- Waiting -->
     <div id="screen-waiting" class="screen">
         <div class="waiting-container">
-            <div class="brand-mark"><img src="icons/favicon.svg" alt="" width="28" height="28"><span>Chess</span></div>
+            <div class="brand-mark"><img src="icons/icon-192.png" alt="" width="28" height="28"><span>Chess</span></div>
             <div class="wait-square" id="waiting-art" aria-hidden="true"></div>
             <h2 id="waiting-title"></h2>
             <p class="muted" id="waiting-public-desc"></p>
@@ -414,7 +414,7 @@ $timeChips = function ($name, $default) {
     <div id="screen-game" class="screen">
         <header class="game-header">
             <div class="game-header-left">
-                <h2 class="game-title"><img src="icons/favicon.svg" alt="" width="28" height="28"><span>Chess</span>
+                <h2 class="game-title"><img src="icons/icon-192.png" alt="" width="28" height="28"><span>Chess</span>
                 </h2>
                 <div class="turn-indicator" id="turn-indicator"></div>
             </div>
