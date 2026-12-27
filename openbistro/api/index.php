@@ -10,6 +10,7 @@
  * Devices:   device.create, device.code (a new code), device.save, device.delete  (from an account)
  *            device.pair, device.unlock, device.lock, device.ping, device.leave   (on the device itself)
  * Menu:      lib/menu.php
+ * Rooms, orders, kitchen and bar, bill: lib/rooms.php, lib/orders.php, lib/bill.php
  * Admin:     admin.overview, admin.requests, admin.request.decide, admin.users, admin.user, admin.user.save,
  *            admin.user.delete, admin.venues, admin.venue.save, admin.venue.delete     (master administrator)
  *
@@ -133,6 +134,9 @@ identity_setup([
 identity_route($r);
 
 menu_route($r);
+rooms_route($r);
+orders_route($r);
+bill_route($r);
 
 admin_log_watch($r); // what the administrators change goes in their log (lib/admin-log.php)
 switch ($r) {
@@ -423,7 +427,7 @@ switch ($r) {
         $d = venue_device((int)(body()['id'] ?? 0), $v);
         $name = s(body(), 'name', 60);
         if ($name === '') fail('device_name_required', 422);
-        q('UPDATE ' . t('devices') . ' SET name = ? WHERE id = ?', [$name, $d['id']]);
+        q('UPDATE ' . t('devices') . ' SET name = ?, keep_open = ? WHERE id = ?', [$name, (int)!empty(body()['keepOpen']), $d['id']]);
         send_json(['ok' => true]);
 
     case 'device.delete':

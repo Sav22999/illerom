@@ -1,0 +1,186 @@
+/**
+ * The till: the orders still open, those closed in a day with the takings, and the bill of one of them, paid whole or in parts.
+ * The amounts shown before paying are worked out here as the server does (lib/bill.php), which has the last word.
+ *   bill            the list of a day
+ *   bill/<order>    one bill
+ */
+import { h, put, add, icon, btn, primary, dialog, ask, title, item, badge, empty, field, select, toast, go, money, priceField, cents, plain, iconBtn, stepper, watch, elapsed, clockTime, tile, loc } from './ui.js';
+import { t } from './i18n.js';
+import { api } from './store.js';
+import { orderName } from './tables.js';
+
+const METHODS = { cash: 'banknote', card: 'credit-card', voucher: 'ticket', other: 'ellipsis' };
+const kept = { day: '' };
+
+export async function page(box, v, sub, live) {
+  if (sub) return bill(box, v, sub, live);
+  let d = await api('bills', null, { venue: v.id, day: kept.day });
+  if (!live()) return;
+  const cur = v.currency;
+  const out = h('div.stack.big');
+  const pick = h('sav-date-picker', { 'aria-label': t('day'), value: d.day, max: d.today, 'sheet-on-mobile': true });
+  const load = async (day) => { kept.day = day === d.today ? '' : day; d = await api('bills', null, { venue: v.id, day: kept.day }); pick.value = d.day; draw(); };
+  const move = (n) => { const x = new Date(d.day + 'T12:00:00Z'); x.setUTCDate(x.getUTCDate() + n); return load(x.toISOString().slice(0, 10)); };
+  pick.addEventListener('change', () => { if (pick.value && pick.value !== d.day) load(pick.value); });
+  const next = iconBtn('chevron-right', t('day_after'), () => move(1), { size: 'lg' });
+  function draw() {
+    next.disabled = d.day >= d.today;
+    const total = d.takings.reduce((s, x) => s + x.amount, 0);
+    put(out,
+      d.open.length ? h('section.stack.tight', title(t('to_pay')), h('sav-list', { appearance: 'card' }, d.open.map((o) => item(orderName(o), { href: `${v.base}/bill/${o.id}`, prefix: tile(o.calls === 'bill' ? 'bell-ring' : o.kind === 'table' ? 'armchair' : 'shopping-bag', o.calls === 'bill' ? 1 : 3), description: [o.calls === 'bill' ? t('calls_bill') : null, o.kind === 'table' ? (o.people === 1 ? t('one_person') : t('n_people', { n: o.people })) : o.phone, elapsed(o.opened)].filter(Boolean).join(' · '), suffix: [o.paid && o.rest ? badge(t('part_paid'), 'warning') : o.total && !o.rest ? badge(t('paid'), 'success') : null, h('strong', money(o.rest || o.total, cur))] })))) : null,
+      d.takings.length ? h('section.stack.tight', title(t('takings')), h('sav-grid.stats', { min: '10rem' }, h('sav-stat', { label: t('total'), value: money(total, cur), icon: 'receipt', caption: t(d.closed.length === 1 ? 'one_bill' : 'n_bills', { n: d.closed.length }) }), d.takings.map((x) => h('sav-stat', { label: t('pay_' + x.method), value: money(x.amount, cur), icon: METHODS[x.method] })))) : null,
+      h('section.stack.tight', title(t('closed_bills')), d.closed.length ? h('sav-list', { appearance: 'card' }, d.closed.map((o) => item(orderName(o), { href: `${v.base}/bill/${o.id}`, prefix: tile('check', 4), description: [t('number_n', { n: o.number }), clockTime(o.closed), o.closedBy].filter(Boolean).join(' · '), suffix: h('strong', money(o.total, cur)) }))) : h('sav-card', empty('receipt', t('no_bills'), t(d.day === d.today ? 'no_bills_today' : 'no_bills_day')))));
+  }
+  add(box, h('div.page-head', title(t('bill'), 1, { subtitle: t('bill_t') }), h('div.row', iconBtn('chevron-left', t('day_before'), () => move(-1), { size: 'lg' }), pick, next)), out);
+  draw();
+  watch(box, 5, async () => { if (kept.day) return; const n = await api('bills', null, { venue: v.id, rev: d.rev }); if (!n.same) { d = n; draw(); } });
+}
+
+// ------------------------------------------------------------------ one bill
+
+const counts = (l) => !['asked', 'cancelled'].includes(l.status);
+
+async function bill(box, v, id, live) {
+  let d = await api('bill', null, { venue: v.id, id });
+  if (!live()) return;
+  let o = d.order;
+  const cur = v.currency, edit = v.can.includes('bill.edit'), open = () => o.status === 'open';
+  let mode = 'full', method = localStorage.getItem('openbistro-method') || 'card';
+  let of = Math.max(2, o.people || 2), who = new Set(), what = new Map(), covers = 0, some = 0, shares = 0;
+  const load = async () => { d = await api('bill', null, { venue: v.id, id }); o = d.order; draw(); };
+  const call = async (r, body) => { const x = await api(r, { venue: v.id, id: o.id, ...body }); await load(); return x; };
+  const head = h('div.page-head'), left = h('div.stack'), right = h('div.stack'), paper = h('div.receipt');
+
+  /** How much this payment is, as the server works it out. */
+  function amount() {
+    const { rest, total } = o.totals;
+    if (mode === 'full') return rest;
+    if (mode === 'share') return Math.floor((rest + of - 1) / of);
+    if (mode === 'person') { const left = d.persons.filter((p) => !p.paid); return left.every((p) => who.has(p.person)) ? (who.size ? rest : 0) : Math.min(rest, left.filter((p) => who.has(p.person)).reduce((s, p) => s + p.amount, 0)); }
+    if (mode === 'amount') return some;
+    const lines = o.lines.filter(counts);
+    if (![...what.values()].some(Boolean) && !covers) return 0;
+    if (lines.every((l) => l.qty - l.paid - (what.get(l.id) || 0) === 0) && (!o.cover || covers + coversPaid() >= o.people)) return rest;
+    const k = 1 + o.service / 100;
+    const all = lines.reduce((s, l) => s + l.price * l.qty, 0) * k + o.cover * o.people;
+    const sum = lines.reduce((s, l) => s + l.price * (what.get(l.id) || 0), 0) * k + covers * o.cover;
+    return Math.min(rest, all ? Math.floor((sum * total) / all + 0.5) : 0);
+  }
+  const coversPaid = () => o.payments.filter((p) => !p.voided).reduce((s, p) => s + (p.detail.covers || 0), 0);
+
+  function draw() {
+    const T = o.totals, lines = o.lines.filter(counts);
+    document.title = `${t('bill')} · ${orderName(o)} · OpenBistro`;
+    const back = () => go(open() && v.can.includes('orders') ? `${v.base}/tables/${o.id}` : `${v.base}/bill`);
+    put(head, h('div.row.grow', iconBtn('arrow-left', t('back'), back, { size: 'lg' }), title(orderName(o), 1, { subtitle: [t('number_n', { n: o.number }), o.closed ? t('closed_at', { time: clockTime(o.closed), name: o.closedBy }) : elapsed(o.opened)].join(' · ') })),
+      h('div.row', btn(t('print'), { icon: 'printer', size: 'lg', onclick: () => { print(); } }), !open() && edit ? btn(t('reopen'), { icon: 'undo', size: 'lg', onclick: () => { ask(t('reopen_q'), t('reopen_text'), t('reopen'), async () => { await call('bill.reopen', {}); }); } }) : null));
+    const sum = (label, n, cls = '') => h('div.sum-row' + cls, h('span', label), h('span', money(n, cur)));
+    put(left, h('sav-card', h('div.stack',
+      lines.length ? h('div.bill-lines', lines.map((l) => h('div', h('b.q', l.qty + '×'), h('span.line-t', h('span', l.name), l.options.length ? h('small.muted', l.options.map((x) => x.name).join(' · ')) : null, l.person ? h('small.muted', t('person_n', { n: l.person })) : null), l.paid ? badge(l.paid < l.qty ? t('n_paid', { n: l.paid }) : t('paid'), 'success') : null, h('span.line-p', money(l.price * l.qty, cur))))) : h('p.muted', t('bill_empty')),
+      h('div.sums', T.covers ? sum(`${t('cover')} (${o.people} × ${money(o.cover, cur)})`, T.covers) : null, T.service ? sum(`${t('service')} ${o.service}%`, T.service) : null, T.discount ? sum(t('discount') + (o.discountKind === 'percent' ? ` ${o.discount}%` : '') + (o.discountReason ? ` · ${o.discountReason}` : ''), -T.discount) : null, sum(t('total'), T.total, '.big'), T.paid ? [sum(t('already_paid'), -T.paid), sum(t('to_pay_now'), T.rest, '.big')] : null),
+      open() && edit ? h('div.row', btn(t(T.discount ? 'discount_edit' : 'discount_add'), { icon: 'percent', onclick: () => { discount(); } })) : null)),
+    o.payments.length ? h('section.stack.tight', title(t('payments')), h('sav-list', { appearance: 'card' }, o.payments.map((p) => item(money(p.amount, cur), { class: p.voided ? 'faded' : '', prefix: tile(METHODS[p.method], 4), description: [t('pay_' + p.method), clockTime(p.date), p.by, p.voided ? t('voided_by', { name: p.voidedBy }) : null].filter(Boolean).join(' · '), suffix: open() && edit && !p.voided ? iconBtn('undo', t('void'), () => { ask(t('void_q', { amount: money(p.amount, cur) }), t('void_text'), t('void'), async () => { await api('bill.void', { venue: v.id, id: p.id }); await load(); }, { danger: true }); }) : null })))) : null);
+    if (open()) drawPay(); else put(right);
+    drawPaper();
+  }
+
+  function drawPay() {
+    const T = o.totals;
+    if (o.lines.some((l) => l.status === 'asked')) { put(right, h('sav-alert', { variant: 'warning' }, t('err_order_asked'))); return; }
+    if (!T.rest) {
+      put(right, h('sav-card', T.total || o.lines.some(counts) ? empty('circle-check', t('all_paid'), t('all_paid_text'), primary(t('close_table'), { icon: 'check', size: 'lg', onclick: close })) : empty('receipt', t('nothing_to_pay_yet'), t('nothing_to_pay_text'))));
+      return;
+    }
+    const sum = h('strong.pay-sum', { role: 'status' }), extra = h('div.stack'), change = h('div.stack');
+    const take = primary('', { size: 'lg', block: true, icon: 'check', onclick: pay });
+    const tell = () => { let a = 0; try { a = amount(); } catch { /* being written */ } sum.textContent = money(a, cur); take.disabled = a < 1; put(take, t('take_amount', { amount: money(a, cur) })); drawChange(a); };
+    const modes = h('sav-chip-group', { 'aria-label': t('how_split'), value: mode, required: true }, [['full', t('split_full')], ['share', t('split_share')], ['person', t('split_person')], ['dishes', t('split_dishes')], ['amount', t('split_amount')]].map(([k, w]) => h('sav-chip', { value: k, size: 'lg' }, w)));
+    modes.addEventListener('change', () => { mode = String(modes.value); drawExtra(); tell(); });
+    const how = h('sav-chip-group', { 'aria-label': t('method'), value: method, required: true }, Object.keys(METHODS).map((k) => h('sav-chip', { value: k, size: 'lg' }, icon(METHODS[k], { slot: 'prefix' }), t('pay_' + k))));
+    how.addEventListener('change', () => { method = String(how.value); localStorage.setItem('openbistro-method', method); tell(); });
+
+    function drawExtra() {
+      if (mode === 'share') {
+        const n = stepper(t('parts'), of, 1, 99);
+        const set = () => { const x = Number(n.value); if (Number.isInteger(x) && x > 0 && x < 100) { of = x; tell(); } };
+        n.addEventListener('input', set);
+        n.addEventListener('change', set);
+        put(extra, n, h('p.muted.small', t(shares ? 'parts_left' : 'parts_text')));
+      } else if (mode === 'person') {
+        put(extra, h('div.checks', d.persons.map((p) => { const c = h('sav-checkbox.grow', { checked: who.has(p.person) || p.paid, disabled: p.paid }, t('person_n', { n: p.person })); c.addEventListener('change', () => { if (c.checked) who.add(p.person); else who.delete(p.person); tell(); }); return h('div.row', c, p.paid ? badge(t('paid'), 'success') : h('strong', money(p.amount, cur))); })), h('p.muted.small', t('person_text')));
+      } else if (mode === 'dishes') {
+        const steps = (label, max, get, set) => { const val = h('b'), say = () => { val.textContent = `${get()}/${max}`; }; const b = (ic, w, n) => iconBtn(ic, `${w}: ${label}`, () => { set(Math.min(max, Math.max(0, get() + n))); say(); tell(); }, { appearance: 'outline' }); say(); return h('div.count', h('span.grow', label), b('minus', t('less'), -1), val, b('plus', t('one_more'), 1)); };
+        const leftCovers = o.people - coversPaid();
+        put(extra, h('div.counts', o.lines.filter((l) => counts(l) && l.qty > l.paid).map((l) => steps(l.name, l.qty - l.paid, () => what.get(l.id) || 0, (n) => what.set(l.id, n))), o.cover && leftCovers > 0 ? steps(t('cover'), leftCovers, () => covers, (n) => { covers = n; }) : null), T.service || T.discount ? h('p.muted.small', t('dishes_text')) : null);
+      } else if (mode === 'amount') {
+        const f = priceField(t('amount'), some || null, cur, { size: 'lg' });
+        f.addEventListener('input', () => { try { some = Math.min(T.rest, f.cents); } catch { some = 0; } tell(); });
+        put(extra, f);
+      } else put(extra);
+    }
+    let given = '';
+    function drawChange(a) {
+      if (method !== 'cash') { put(change); return; }
+      const say = h('p', { role: 'status' });
+      const reckon = () => { let g = 0; try { g = given ? cents(given, cur) : 0; } catch { /* being written */ } put(say, g ? (g >= a ? [t('change'), ' ', h('strong', money(g - a, cur))] : t('not_enough')) : null); };
+      if (!change.firstChild) {
+        const f = priceField(t('given'), null, cur);
+        f.addEventListener('input', () => { given = String(f.value).trim(); change.tell(); });
+        put(change, f, h('div.change'));
+      }
+      change.tell = () => { reckon(); put(change.querySelector('.change'), say); };
+      change.tell();
+    }
+    async function pay() {
+      const a = amount();
+      const body = { kind: mode, method, expect: a };
+      if (mode === 'share') body.of = of;
+      if (mode === 'person') body.persons = [...who];
+      if (mode === 'dishes') { body.lines = [...what].filter(([, n]) => n).map(([i, qty]) => ({ id: i, qty })); body.covers = covers; }
+      if (mode === 'amount') body.amount = a;
+      try { await api('bill.pay', { venue: v.id, id: o.id, ...body }); } catch (e) { if (e.code === 'bill_changed') await load(); throw e; }
+      toast(t('taken_amount', { amount: money(a, cur) }));
+      if (mode === 'share') { of = Math.max(1, of - 1); shares++; }
+      who = new Set();
+      what = new Map();
+      covers = some = 0;
+      await load();
+    }
+    drawExtra();
+    put(right, h('sav-card', h('div.stack', title(t('take_payment')), modes, extra, h('sav-divider'), how, change, h('div.sum-row.big', h('span', t('to_take')), sum), take)),
+      edit ? h('div.row.end', btn(t('close_unpaid'), { appearance: 'ghost', onclick: () => { ask(t('close_unpaid_q'), t('close_unpaid_text', { amount: money(T.rest, cur) }), t('close_unpaid'), () => close(true), { danger: true }); } })) : null);
+    tell();
+  }
+
+  async function close(unpaid) {
+    await api('bill.close', { venue: v.id, id: o.id, unpaid: unpaid === true });
+    toast(t('table_closed'));
+    go(v.can.includes('orders') ? v.base + '/tables' : v.base + '/bill');
+  }
+
+  function discount() {
+    const kind = select(t('discount'), o.discountKind || 'percent', [['percent', t('disc_percent')], ['amount', t('disc_amount')]]);
+    const value = field(t('value'), o.discountKind === 'amount' ? plain(o.discount, cur) : o.discount || '', { inputmode: 'decimal', autocomplete: 'off', required: true });
+    const why = field(t('why_optional'), o.discountReason, { maxlength: 120, autocomplete: 'off' });
+    dialog({ title: t('discount'), body: h('div.stack', h('div.two', kind, value), why, h('p.muted.small', t('discount_text'))), actions: [o.discountKind ? { label: t('remove'), run: async () => { await call('bill.discount', { kind: '' }); } } : { label: t('cancel') }, { label: t('apply'), primary: true, run: async () => {
+      const n = kind.value === 'amount' ? cents(value.value, cur) : Number(String(value.value).replace('%', '').trim());
+      if (!Number.isInteger(n) || n < 0) throw { code: 'discount_invalid' };
+      await call('bill.discount', { kind: kind.value, value: n, reason: why.value });
+    } }] });
+  }
+
+  /** What comes out of the printer: narrow, black on white. */
+  function drawPaper() {
+    const T = o.totals, s = d.venue;
+    const r = (a, n) => h('div', h('span', a), h('span', money(n, cur)));
+    put(paper, h('h1', s.name), h('p', [s.address, s.city].filter(Boolean).join(', ')), s.phone ? h('p', s.phone) : null, h('hr'), h('p.l', `${orderName(o)} · ${t('number_n', { n: o.number })}`), h('p.l', new Intl.DateTimeFormat(loc(), { dateStyle: 'medium', timeStyle: 'short' }).format(new Date(o.closed || Date.now()))), h('hr'),
+      o.lines.filter(counts).map((l) => [r(`${l.qty} × ${l.name}`, l.price * l.qty), l.options.length ? h('p.l.s', l.options.map((x) => x.name).join(', ')) : null]), h('hr'), T.covers ? r(`${o.people} × ${t('cover')}`, T.covers) : null, T.service ? r(`${t('service')} ${o.service}%`, T.service) : null, T.discount ? r(t('discount'), -T.discount) : null,
+      h('div.t', h('span', t('total')), h('span', money(T.total, cur))), open() && T.paid ? [r(t('already_paid'), -T.paid), r(t('to_pay_now'), T.rest)] : null, h('hr'), h('p', t('not_fiscal')));
+  }
+
+  add(box, head, h('div.till', left, right), paper);
+  draw();
+  if (!o.people && o.kind === 'table') of = 2;
+  const again = async () => { const n = await api('bill', null, { venue: v.id, id, rev: d.rev }); if (!n.same) { d = n; o = n.order; draw(); } };
+  watch(box, 6, again);
+}

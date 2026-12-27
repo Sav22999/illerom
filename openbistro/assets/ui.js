@@ -24,7 +24,7 @@ export const icon = (name, attrs = {}) => h('sav-icon', { name, 'aria-hidden': '
 
 export const errText = (e) => { const k = 'err_' + (e?.code || ''); return has(k) ? t(k) : t('err_server'); };
 export const toast = (msg, variant = 'success') => window.Sav?.toast(msg, { variant, placement: 'bottom-start', duration: 4000 });
-export const fail = (e) => { toast(errText(e), 'danger'); if (!e?.code) console.error(e); };
+export const fail = (e) => { toast(errText(e), 'danger'); if (['device_locked', 'device_unknown', 'unauthenticated'].includes(e?.code)) dispatchEvent(new Event('openbistro-out')); if (!e?.code) console.error(e); };
 
 /** btn('label', {icon, variant, onclick…}): while an async onclick runs the button is busy. */
 export function btn(label, o = {}) {
@@ -134,3 +134,21 @@ export function searchField(label, run) {
   return f;
 }
 export const same = (a) => a.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+
+// ------------------------------------------------------------------ screens that follow what the others do
+
+/** Runs every few seconds while the box is on the page, nobody has a dialog open and the page is in front. */
+export function watch(box, seconds, run) {
+  let busy = false, shown = false;
+  const id = setInterval(async () => {
+    if (!box.isConnected) { if (shown) clearInterval(id); return; }
+    shown = true;
+    if (busy || document.hidden || document.querySelector('sav-dialog[open]')) return;
+    busy = true;
+    try { await run(); } catch (e) { if (['device_locked', 'device_unknown', 'unauthenticated'].includes(e?.code)) { clearInterval(id); fail(e); } else if (e?.code !== 'network') console.warn(e); } finally { busy = false; }
+  }, seconds * 1000);
+}
+export const minutes = (iso, now = Date.now()) => Math.max(0, Math.floor((now - new Date(iso)) / 60000));
+export const elapsed = (iso) => { const m = minutes(iso); return m < 60 ? t('n_min', { n: m }) : t('n_hours', { h: Math.floor(m / 60), m: String(m % 60).padStart(2, '0') }); };
+export const clockTime = (iso) => (iso ? new Intl.DateTimeFormat(loc(), { hour: '2-digit', minute: '2-digit' }).format(new Date(iso)) : '');
+export const stepper = (label, value, min, max, o = {}) => h('sav-number-input', { label, value, min, max, 'decrease-label': t('less'), 'increase-label': t('one_more'), ...o });

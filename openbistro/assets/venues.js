@@ -1,9 +1,9 @@
 /** The venues: the list, a new one, and the sections of each one (overview, staff, shared devices, settings). */
-import { h, put, add, btn, primary, ask, dialog, toast, fail, go, day, moment, field, onEnter, title, item, badge, face, empty, tile, kind, kindSelect, select, role, roleTile, job, JOBS, KINDS, ROLES } from './ui.js';
+import { h, put, add, btn, primary, ask, dialog, toast, fail, go, day, moment, field, onEnter, title, item, badge, face, empty, tile, kind, kindSelect, select, priceField, toggle, role, roleTile, job, JOBS, KINDS, ROLES } from './ui.js';
 import { t } from './i18n.js';
 import { S, api, take } from './store.js';
 import { shell, route, sections } from './app.js';
-import * as menu from './menu.js';
+import { DAILY } from './pages.js';
 
 const place = (v) => [kind(v.kind), v.city].filter(Boolean).join(' · ');
 const suspended = (v) => (v.status === 'suspended' ? badge(t('suspended'), 'danger') : null);
@@ -76,7 +76,7 @@ export function create(root) {
 export async function venue(root, id, tab, sub, live) {
   const { venue: v } = await api('venue', null, { id });
   if (!live()) return;
-  const pages = { '': overview, staff, devices, settings, menu: menu.page };
+  const pages = { '': overview, staff, devices, settings, ...DAILY };
   if (!pages[tab] || !sections(v).some(([k]) => k === tab)) throw { code: 'not_found' };
   v.base = '#/v/' + v.id;
   shell(v, tab);
@@ -90,15 +90,15 @@ function overview(root, v) {
   const manage = v.can.includes('staff');
   const base = '#/v/' + v.id;
   const step = (done, ic, color, text, desc, href) => item(text, { href, class: done ? 'done' : '', description: desc, prefix: tile(done ? 'check' : ic, color), suffix: done ? badge(t('done'), 'success') : null });
-  add(root, 
+  const work = sections(v).filter(([k]) => ['tables', 'kitchen', 'bill', 'menu'].includes(k));
+  add(root,
     h('div.row.head', tile(KINDS[v.kind], 1, true), title(v.name, 1, { subtitle: [place(v), v.address].filter(Boolean).join(' · ') })),
-    h('sav-grid.stats', { columns: manage ? 2 : 1 },
-      h('sav-stat', { label: t('staff'), value: active.length, icon: 'users' }),
-      manage ? h('sav-stat', { label: t('devices'), value: v.devices.filter((d) => d.connected).length, icon: 'tablet' }) : null),
+    v.status === 'active' ? h('nav.doors', { 'aria-label': t('work') }, work.map(([k, ic, label], i) => h('a.door', { href: `${base}/${k}` }, tile(ic, (i % 4) + 1, true), h('strong', label)))) : null,
     manage ? h('sav-card', h('div.stack', title(t('first_steps'), 2, { subtitle: t('first_steps_text') }), h('sav-list',
       step(!!(v.address && v.phone), 'map-pin', 2, t('st_contacts'), t('st_contacts_t'), base + '/settings'),
       step(v.counts.items > 0, 'utensils', 1, t('st_menu'), t('st_menu_t'), base + '/menu'),
       step(v.menuPublic, 'qr-code', 3, t('st_public'), t('st_public_t'), base + '/menu/public'),
+      step(v.counts.tables > 0, 'armchair', 4, t('st_tables'), t('st_tables_t'), base + '/tables/edit'),
       step(active.length > 1, 'user-plus', 1, t('st_staff'), t('st_staff_t'), base + '/staff'),
       step(active.some((m) => m.hasPin), 'key', 4, t('st_pin'), t('st_pin_t'), base + '/staff'),
       step(v.devices.some((d) => d.connected), 'tablet', 3, t('st_device'), t('st_device_t'), base + '/devices'))))
@@ -197,13 +197,14 @@ function devices(root, v) {
   const state = (d) => (d.connected ? badge(t('connected'), 'success') : d.codeExpired ? badge(t('code_old')) : badge(t('waiting_code'), 'warning'));
   const open = (d) => {
     const name = field(t('device_name'), d.name, { maxlength: 60 });
+    const stay = toggle(t('keep_open'), d.keepOpen, t('keep_open_help'));
     const call = (what, o = {}) => api(what, { venue: v.id, id: d.id, ...o });
     const box = dialog({
-      title: d.name, body: h('div.stack', h('p.muted.small', d.connected ? t('device_seen', { date: moment(d.lastSeen) }) : t('device_never')), name, h('div.row.wrap',
+      title: d.name, body: h('div.stack', h('p.muted.small', d.connected ? t('device_seen', { date: moment(d.lastSeen) }) : t('device_never')), name, stay, h('div.row.wrap',
         btn(t('new_code'), { icon: 'refresh', onclick: async () => { const c = await call('device.code'); box.hide(); showCode(c, d.name); } }),
         btn(t('disconnect'), { icon: 'trash', variant: 'danger', appearance: 'ghost', onclick: () => { box.hide(); ask(t('disconnect_q', { name: d.name }), t('disconnect_text'), t('disconnect'), async () => { await call('device.delete'); route(); }, { danger: true }); } })),
       d.connected ? h('p.muted.small', t('new_code_text')) : null),
-      actions: [{ label: t('cancel') }, { label: t('save'), primary: true, run: async () => { await call('device.save', { name: name.value }); toast(t('saved')); route(); } }],
+      actions: [{ label: t('cancel') }, { label: t('save'), primary: true, run: async () => { await call('device.save', { name: name.value, keepOpen: !!stay.checked }); toast(t('saved')); route(); } }],
     });
   };
   add(root, 
@@ -236,8 +237,10 @@ function settings(root, v) {
   add(root, title(t('settings'), 1));
   if (edit) {
     const f = venueForm(v);
-    add(root, h('sav-card', h('div.stack', title(t('the_venue')), f.main)), h('sav-card', h('div.stack', title(t('contacts'), 2, { subtitle: t('contacts_text') }), f.contacts)), h('sav-card', h('div.stack', title(t('rules')), f.rules)),
-      h('div.row.end', primary(t('save'), { size: 'lg', onclick: async () => { take(await api('venue.save', { id: v.id, ...f.values() })); toast(t('saved')); route(); } })));
+    const cover = priceField(t('cover'), v.cover || null, v.currency, { help: t('cover_help') }), service = field(t('service'), v.service || '', { inputmode: 'decimal', autocomplete: 'off', maxlength: 4, help: t('service_help') });
+    service.append(h('span.muted', { slot: 'suffix' }, '%'));
+    add(root, h('sav-card', h('div.stack', title(t('the_venue')), f.main)), h('sav-card', h('div.stack', title(t('contacts'), 2, { subtitle: t('contacts_text') }), f.contacts)), h('sav-card', h('div.stack', title(t('rules')), f.rules)), h('sav-card', h('div.stack', title(t('bill')), h('div.two', cover, service), h('p.muted.small', t('cover_text')))),
+      h('div.row.end', primary(t('save'), { size: 'lg', onclick: async () => { const bill = { venue: v.id, cover: cover.cents, service: Number(String(service.value || '0').replace(',', '.')) }; take(await api('venue.save', { id: v.id, ...f.values() })); await api('bill.settings', bill); toast(t('saved')); route(); } })));
   }
   const leave = () => ask(t('leave_q', { name: v.name }), t('leave_text'), t('leave'), async () => { take(await api('venue.leave', { id: v.id })); go('#/list'); }, { danger: true });
   const remove = () => {

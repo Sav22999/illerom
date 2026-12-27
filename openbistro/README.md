@@ -14,10 +14,10 @@ The project is built one phase at a time, each usable by itself:
 |-------|-----------------------------------------------------------------------------------------------------------|-------|
 | 1     | Accounts, venues, staff with roles, PINs and shared devices, requests to open a venue, administration      | done  |
 | 2     | Menu: categories, dishes, variants, photos, allergens, sold out (hidden or in grey), public page, QR code  | done  |
-| 3     | Rooms and tables (size, shape, places, chairs) and orders, with the price locked when the order is taken   | next  |
-| 4     | Screens for kitchen and bar                                                                               |       |
-| 5     | The bill: cover charge, discounts, split equally, by person or by dish                                    |       |
-| 6     | API keys (only for the accounts an administrator turns on) and webhooks                                   |       |
+| 3     | Rooms and tables (size, shape, places, chairs) and orders, with the price locked when the order is taken   | done  |
+| 4     | Screens for kitchen and bar                                                                               | done  |
+| 5     | The bill: cover charge, discounts, split equally, by person or by dish                                    | done  |
+| 6     | API keys (only for the accounts an administrator turns on) and webhooks                                   | next  |
 | 7     | Bookings, and orders from the table                                                                       |       |
 | 8     | Statistics                                                                                                |       |
 | 9     | Shifts of the staff, by week and by month                                                                 |       |
@@ -44,6 +44,7 @@ The project is built one phase at a time, each usable by itself:
 | `index.php`, `lib/site.php` | The presentation, in English and Italian (`?lang=it`), and its texts                        |
 | `app/`, `assets/`         | The app: ES modules without a framework; the texts are in `assets/i18n.js` and `i18n-work.js`   |
 | `api/index.php`           | The API (`?r=<route>`, JSON); `lib/schema.php` creates and updates the tables                  |
+| `lib/rooms.php`, `lib/orders.php`, `lib/bill.php` | The daily work; amounts are whole numbers, in cents, always worked out by the server |
 | `m/`, `lib/public.php`    | The public menu of each venue, and the sitemap of those that search engines may show           |
 | `privacy.html`, `terms.html` | The Italian text is the legally binding one; the English one is a courtesy copy             |
 | `brand/`, `icons/`        | Logos and icons, drawn by `tools/build-logos.py` and `tools/build-icons.mjs`                    |

@@ -13,7 +13,7 @@ const PUBLIC_TEXTS = [
         'filter_note' => 'The dishes marked “ask the staff” stay on the list: the venue has not declared their allergens yet.', 'nothing' => 'No dish matches these choices.',
         'allergy_note' => 'The venue writes this information. If you have an allergy, always tell the staff before ordering.', 'frozen_note' => 'Made with an ingredient that was frozen.', 'categories' => 'Categories',
         'made' => 'Menu made with', 'privacy' => 'Privacy', 'staff' => 'Staff', 'empty' => 'The menu will be here soon.', 'nf_title' => 'This menu is not here', 'nf_text' => 'The address may have changed, or the venue has taken the page down. Ask the staff.', 'nf_home' => 'What is OpenBistro?',
-        'desc' => 'The menu of {v}: dishes, prices and allergens.', 'choice' => 'choose one',
+        'desc' => 'The menu of {v}: dishes, prices and allergens.', 'choice' => 'choose one', 'cover' => 'Cover charge: {n} per person.', 'service' => 'Service: {n}% of the dishes.',
         'al' => ['gluten' => 'gluten', 'crustaceans' => 'crustaceans', 'eggs' => 'eggs', 'fish' => 'fish', 'peanuts' => 'peanuts', 'soy' => 'soy', 'milk' => 'milk', 'nuts' => 'tree nuts', 'celery' => 'celery', 'mustard' => 'mustard', 'sesame' => 'sesame', 'sulphites' => 'sulphites', 'lupin' => 'lupin', 'molluscs' => 'molluscs'],
         'tag' => ['vegetarian' => 'Vegetarian', 'vegan' => 'Vegan', 'spicy' => 'Spicy', 'frozen' => 'Frozen ingredient', 'homemade' => 'Homemade', 'new' => 'New'],
         'days' => ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'],
@@ -25,7 +25,7 @@ const PUBLIC_TEXTS = [
         'filter_note' => 'I piatti con «chiedi allo staff» restano in elenco: il locale non ha ancora dichiarato i loro allergeni.', 'nothing' => 'Nessun piatto corrisponde a queste scelte.',
         'allergy_note' => 'Queste informazioni le scrive il locale. Se hai un’allergia, dillo sempre allo staff prima di ordinare.', 'frozen_note' => 'Preparato con un ingrediente surgelato.', 'categories' => 'Categorie',
         'made' => 'Menu fatto con', 'privacy' => 'Privacy', 'staff' => 'Staff', 'empty' => 'Il menu arriva presto.', 'nf_title' => 'Questo menu non c’è', 'nf_text' => 'L’indirizzo potrebbe essere cambiato, oppure il locale ha tolto la pagina. Chiedi allo staff.', 'nf_home' => 'Che cos’è OpenBistro?',
-        'desc' => 'Il menu di {v}: piatti, prezzi e allergeni.', 'choice' => 'a scelta',
+        'desc' => 'Il menu di {v}: piatti, prezzi e allergeni.', 'choice' => 'a scelta', 'cover' => 'Coperto: {n} a persona.', 'service' => 'Servizio: {n}% sui piatti.',
         'al' => ['gluten' => 'glutine', 'crustaceans' => 'crostacei', 'eggs' => 'uova', 'fish' => 'pesce', 'peanuts' => 'arachidi', 'soy' => 'soia', 'milk' => 'latte', 'nuts' => 'frutta a guscio', 'celery' => 'sedano', 'mustard' => 'senape', 'sesame' => 'sesamo', 'sulphites' => 'solfiti', 'lupin' => 'lupini', 'molluscs' => 'molluschi'],
         'tag' => ['vegetarian' => 'Vegetariano', 'vegan' => 'Vegano', 'spicy' => 'Piccante', 'frozen' => 'Ingrediente surgelato', 'homemade' => 'Fatto in casa', 'new' => 'Novità'],
         'days' => ['Lunedì', 'Martedì', 'Mercoledì', 'Giovedì', 'Venerdì', 'Sabato', 'Domenica'],
@@ -123,7 +123,8 @@ function menu_html(array $menu, array $v, string $lang, array $x, string $up, st
         }
         $o .= '</ul></section>';
     }
-    return $o;
+    $extra = array_filter([(int)$v['cover'] ? strtr($x['cover'], ['{n}' => money((int)$v['cover'], $v['currency'], $lang)]) : '', (float)$v['service'] ? strtr($x['service'], ['{n}' => rtrim(rtrim(number_format((float)$v['service'], 1, $lang === 'it' ? ',' : '.', ''), '0'), ',.')]) : '']);
+    return $o . ($extra ? '<p class="extra">' . implode(' ', $extra) . '</p>' : '');
 }
 
 /** The headers of a public page, its <head> and its top bar. $o: title, description, index (bool), canonical, up, style (more CSS files), extra (more of the head). */

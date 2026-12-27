@@ -2,39 +2,45 @@
  * This browser is a shared device of a venue: a tablet at the till, one in the kitchen. Everyone taps their name and types
  * the PIN; left alone it locks again. The server decides the same thing by itself (lib/venues.php): here it only shows.
  */
-import { h, put, icon, btn, primary, dialog, toast, errText, face, hour, role, job, roleTile, title, empty } from './ui.js';
+import { h, put, add, icon, btn, primary, dialog, toast, errText, errorBox, loading, notFound, face, hour, job, role, roleTile, tile, title, empty } from './ui.js';
 import { t, getLang } from './i18n.js';
 import { S, api, take, forget } from './store.js';
-import { brand, themeChoice, langChoice, route } from './app.js';
+import { brand, themeChoice, langChoice, route, sections, frame } from './app.js';
+import { DAILY } from './pages.js';
 
 let touched = 0; // last time somebody used the page
 let pinged = 0;
 let timer = 0;
 for (const e of ['pointerdown', 'keydown']) addEventListener(e, () => { touched = Date.now(); }, { passive: true });
 
-const state = (d) => { take(d); route(); };
+let turn = 0;
+const state = (d) => { take(d); if (!S.device?.member) history.replaceState(null, '', '#/'); route(); };
 
-export function screen(root) {
+export function screen(root, tab = '', sub = '') {
   clearInterval(timer);
+  turn++;
   const { venue, member } = S.device;
   document.documentElement.lang = getLang();
   document.title = `${venue.name} · OpenBistro`;
-  root.classList.remove('with-side');
   const clock = h('time.clock');
   const tick = () => { clock.textContent = hour(); };
   tick();
   const page = h('main.main.kiosk', { id: 'main', tabindex: '-1' });
   const head = h('sav-header.top', { sticky: true, breakpoint: 1 }, brand(), h('div.hact', { slot: 'actions' }, clock, themeChoice(), member ? primary(t('lock'), { icon: 'lock', size: 'lg', onclick: lock }) : null));
-  put(root, head, page, h('footer.foot', h('div.foot-in', h('span.muted', `${venue.name} · ${S.device.name}`), langChoice(route))));
+  const v = member ? { ...venue, base: '#', role: member.role } : null;
+  const on = member && venue.status === 'active';
+  const items = on ? sections(v).filter(([k]) => k === '' || DAILY[k]) : [];
+  root.classList.toggle('with-side', !!on);
+  put(root, head, on ? frame(member.name, items, '#', tab) : null, page, h('footer.foot', h('div.foot-in', h('span.muted', `${venue.name} · ${S.device.name}`), langChoice(route))));
   if (venue.status !== 'active') put(page, empty('lock', t('suspended'), t('suspended_text')));
-  else if (member) work(page, venue, member);
+  else if (member) { if (tab && items.some(([k]) => k === tab)) section(page, v, tab, sub); else work(page, v, member, items); }
   else people(page, venue);
 
   touched = pinged = Date.now();
   timer = setInterval(async () => {
     tick();
     if (!S.device?.member) return;
-    if (Date.now() - touched > venue.lockMinutes * 60000) { lock().catch(() => {}); return; }
+    if (!S.device.keepOpen && Date.now() - touched > venue.lockMinutes * 60000) { lock().catch(() => {}); return; }
     if (touched > pinged && Date.now() - pinged > 30000) {
       pinged = Date.now();
       try { await api('device.ping', {}); } catch (e) { if (e.code !== 'network') again(); }
@@ -99,10 +105,27 @@ function pad(page, m) {
   box.focus({ preventScroll: true });
 }
 
-/** Unlocked: the page of the role. The daily work (orders, kitchen, bill) lands here. */
-function work(page, venue, m) {
+/** One of the sections of the daily work, the same pages of an account. */
+async function section(page, v, tab, sub) {
+  const mine = turn, live = () => mine === turn;
+  const box = h('div.page');
+  put(page, loading());
+  try { await DAILY[tab](box, v, sub, live); } catch (e) {
+    if (!live()) return;
+    if (['device_locked', 'device_unknown', 'unauthenticated'].includes(e?.code)) { again(); return; }
+    put(box, e?.code === 'not_found' ? notFound() : errorBox(e));
+    if (!e?.code) console.error(e);
+  }
+  if (!live()) return;
+  put(page, box);
+  scrollTo({ top: 0 });
+}
+
+/** Unlocked: where to go. */
+function work(page, v, m, items) {
   const off = () => dialog({ title: t('leave_device'), body: h('p', t('leave_device_text')), actions: [{ label: t('cancel') }, { label: t('disconnect'), danger: true, run: async () => { await api('device.leave', {}); forget(); toast(t('device_left')); location.hash = '#/'; route(); } }] });
-  put(page, h('div.row.head', roleTile(m.role), title(t('hello', { name: m.name }), 1, { subtitle: role(m.role) })),
-    h('sav-card', h('div.stack', h('p', t('role_' + m.role + '_t')), h('sav-alert', { heading: t('alpha_title') }, t('alpha_text')))),
+  put(page);
+  add(page, h('div.row.head', roleTile(m.role), title(t('hello', { name: m.name }), 1, { subtitle: m.job ? job(m) : role(m.role) })),
+    h('nav.doors', { 'aria-label': t('work') }, items.filter(([k]) => k).map(([k, ic, label], i) => h('a.door', { href: '#/' + k }, tile(ic, (i % 4) + 1, true), h('strong', label)))),
     ['owner', 'manager'].includes(m.role) ? h('div.row', btn(t('leave_device'), { icon: 'tablet', appearance: 'ghost', onclick: () => { off(); } })) : null);
 }

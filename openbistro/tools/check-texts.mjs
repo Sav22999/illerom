@@ -19,7 +19,7 @@ const words = new Set([...code.matchAll(/'([a-z][a-z_0-9]*)'/g)].map((m) => m[1]
 for (const [, k] of code.matchAll(/\bt\('([a-z_0-9]+)'\s*[,)]/g)) if (!(k in texts[first])) bad.push(`${k}: used, but there is no text`);
 const php = ['api/index.php', ...readdirSync(root + 'lib').filter((f) => f.endsWith('.php') && !/ \d/.test(f)).map((f) => 'lib/' + f)].map((f) => readFileSync(root + f, 'utf8')).join('\n');
 for (const [, k] of php.matchAll(/\bfail\('([a-z_]+)'/g)) if (!('err_' + k in texts[first])) bad.push(`err_${k}: the API answers it, but there is no text`);
-const dynamic = /^(err_|kind_|role_|job_|al_|tag_|st_kitchen|st_bar|st_none|ad_find_|ad_(requests|users|venues)$|req_(pending|approved|rejected_s)$)/;
+const dynamic = /^(err_|kind_|role_|job_|al_|tag_|st_kitchen|st_bar|st_none|shape_|pay_|line_|ad_find_|ad_(requests|users|venues)$|req_(pending|approved|rejected_s)$)/;
 for (const k of Object.keys(texts[first])) if (!words.has(k) && !dynamic.test(k)) bad.push(`${k}: never used`);
 console.log(bad.length ? bad.join('\n') : `${Object.keys(texts[first]).length} texts in ${1 + others.length} languages: all fine`);
 process.exit(bad.length ? 1 : 0);

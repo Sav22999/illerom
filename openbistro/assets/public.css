@@ -65,3 +65,4 @@ p { margin: 0; }
 .missing { min-height: 70dvh; display: grid; gap: 16px; align-content: center; justify-items: start; }
 .missing h1 { margin: 0; font-size: clamp(1.7rem, 6vw, 2.4rem); letter-spacing: -.02em; }
 @media print { .cats, .filters, .langs, .end { display: none !important; } .venue { background: none; color: #000; } .about, .links a { color: #000; } .item { break-inside: avoid; } }
+.extra { margin: 22px 0 0; font-weight: 600; }

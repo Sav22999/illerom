@@ -20,7 +20,7 @@ const APP_NAME = 'OpenBistro';
 const APP_FOLDER = 'openbistro';
 const AUTH_COOKIE = 'openbistro_auth';
 const CODE_COOKIE = 'openbistro_code';
-const SCHEMA_VERSION = 2;
+const SCHEMA_VERSION = 3;
 const LANGS = ['en', 'it'];
 const ROLE_PERSON = 1;
 const ROLE_MASTER = 10;
@@ -119,17 +119,20 @@ function q(string $sql, array $args = []): PDOStatement
     return $st;
 }
 
-/** Runs $f in a transaction. fail() inside it rolls back. */
+/** Runs $f in a transaction. fail() inside it rolls back. Two that wait for each other: the one the database stops is run again. */
 function atomic(callable $f)
 {
-    db()->beginTransaction();
-    try {
-        $r = $f();
-        db()->commit();
-        return $r;
-    } catch (Throwable $e) {
-        if (db()->inTransaction()) db()->rollBack();
-        throw $e;
+    for ($try = 1; ; $try++) {
+        db()->beginTransaction();
+        try {
+            $r = $f();
+            db()->commit();
+            return $r;
+        } catch (Throwable $e) {
+            if (db()->inTransaction()) db()->rollBack();
+            if (!($e instanceof PDOException && in_array($e->errorInfo[1] ?? 0, [1213, 1205], true)) || $try === 3) throw $e;
+            usleep(random_int(20000, 80000));
+        }
     }
 }
 
@@ -352,3 +355,6 @@ require_once __DIR__ . '/mail.php';
 require_once __DIR__ . '/venues.php';
 require_once __DIR__ . '/work.php';
 require_once __DIR__ . '/menu.php';
+require_once __DIR__ . '/rooms.php';
+require_once __DIR__ . '/orders.php';
+require_once __DIR__ . '/bill.php';

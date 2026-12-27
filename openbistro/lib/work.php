@@ -18,6 +18,7 @@ function worker(int $venueId, string $need, bool $write = true): array
         if ((int)$d['venue_id'] !== $venueId) fail('not_found', 404);
         if ($d['venue']['status'] !== 'active') fail('venue_suspended', 403);
         if (!in_array($need, DAILY[$d['member']['role']], true)) fail('forbidden', 403);
+        if ($post) q('UPDATE ' . t('devices') . ' SET used_at = ? WHERE id = ?', [now_utc(), $d['id']]); // somebody is working on it
         return [$d['venue'], $d['member'], $d];
     }
     $u = require_user();
@@ -41,6 +42,12 @@ function touch_venue(int $id): void
 function same_revision(array $v): void
 {
     if (isset($_GET['rev']) && (string)$v['rev'] === (string)$_GET['rev']) send_json(['ok' => true, 'same' => true]);
+}
+
+/** Somebody told the kitchen, the dining room or another program about it: filled in by lib/open-api.php. */
+function emit(int $venueId, string $event, array $data): void
+{
+    if (function_exists('queue_webhooks')) queue_webhooks($venueId, $event, $data);
 }
 
 /** The venue, held until the end of the transaction. */
@@ -78,4 +85,10 @@ function end_of_day(array $v): string
 function start_of_day(array $v): string
 {
     return (new DateTimeImmutable(end_of_day($v), new DateTimeZone('UTC')))->setTimezone(new DateTimeZone($v['timezone']))->modify('-1 day')->setTimezone(new DateTimeZone('UTC'))->format('Y-m-d H:i:s');
+}
+
+/** The moment (UTC) of an hour of a local day. */
+function local_moment(array $v, string $day, int $hour, int $minute = 0): string
+{
+    return (new DateTimeImmutable($day, new DateTimeZone($v['timezone'])))->setTime($hour, $minute)->setTimezone(new DateTimeZone('UTC'))->format('Y-m-d H:i:s');
 }

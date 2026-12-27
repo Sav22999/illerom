@@ -2,11 +2,11 @@
  * OpenBistro — the app: one page, the routes in the hash.
  *   #/                     my venues (straight to the venue when there is only one)
  *   #/new                  a new venue
- *   #/v/<id>[/menu|staff|devices|settings[/<sub>]]
+ *   #/v/<id>[/tables|kitchen|bill|menu|staff|devices|settings[/<sub>]]
  *   #/me                   the account
  *   #/admin[/requests|users|venues[/<id>]]   master administrator
- * An invitation opens the page with ?invite=<token>. On a shared device there are no routes: the lock screen, then the
- * page of who unlocked it (device.js).
+ * An invitation opens the page with ?invite=<token>. On a shared device the venue is always the same: the lock screen,
+ * then #/tables, #/kitchen… for who unlocked it (device.js).
  */
 import { h, put, icon, go, face, fail, loading, notFound, errorBox } from './ui.js';
 import { t, getLang, setLang } from './i18n.js';
@@ -63,8 +63,16 @@ function account() {
 export const brand = (size = 40) => h('a.brand', { href: '#/', slot: 'logo', 'aria-label': 'OpenBistro' }, h('img', { src: '../icons/icon.svg', width: size, height: size, alt: '' }), h('span.wordmark', h('i', 'Open'), h('b', 'Bistro')));
 
 /** The sections of a venue: what this person may open. */
-const SECTIONS = [['', 'home', 'overview'], ['menu', 'utensils', 'menu', 'menu.stock'], ['staff', 'users', 'staff'], ['devices', 'tablet', 'devices', 'devices'], ['settings', 'settings', 'settings']];
-export const sections = (v) => SECTIONS.filter(([, , , need]) => !need || v.can.includes(need)).map(([k, ic, label]) => [k, ic, t(label)]);
+const SECTIONS = [['', 'home', 'overview'], ['tables', 'armchair', 'tables', 'orders'], ['kitchen', 'chef-hat', 'kitchen', 'kitchen'], ['bill', 'receipt', 'bill', 'bill'], ['menu', 'utensils', 'menu', 'menu.stock'], ['staff', 'users', 'staff'], ['devices', 'tablet', 'devices', 'devices'], ['settings', 'settings', 'settings']];
+export const sections = (v) => SECTIONS.filter(([, , , need]) => !need || v.can.includes(need)).map(([k, ic, label]) => (k === 'kitchen' && v.role === 'bar' ? [k, 'wine', t('st_bar')] : [k, ic, t(label)]));
+
+/** The sections beside the page, or under it on a phone. */
+export function frame(name, items, base, tab, before = null) {
+  const link = (k) => base + (k ? '/' + k : '');
+  put(side, h('sav-menu', { label: name }, before, h('sav-menu-label', name), items.map(([k, ic, label]) => h('sav-menu-item', { href: link(k), current: k === tab }, icon(ic, { slot: 'prefix' }), label))));
+  put(bottom, h('sav-bottom-nav', { fixed: true, label: name, 'more-label': t('more') }, items.map(([k, ic, label]) => h('sav-bottom-nav-item', { icon: ic, label, href: link(k), current: k === tab }))));
+  return [side, bottom];
+}
 
 export function shell(venue = null, tab = '') {
   current = venue;
@@ -73,13 +81,7 @@ export function shell(venue = null, tab = '') {
   header.setAttribute('label', t('menu'));
   put(header, brand(), h('div.hact', { slot: 'actions' }, themeChoice(), account()));
   if (venue) {
-    const base = '#/v/' + venue.id;
-    const link = (k) => base + (k ? '/' + k : '');
-    put(side, h('sav-menu', { label: venue.name },
-      S.venues.length > 1 || S.user?.canCreate ? h('sav-menu-item', { href: '#/list' }, icon('chevron-left', { slot: 'prefix' }), t('my_venues')) : null,
-      h('sav-menu-label', venue.name),
-      sections(venue).map(([k, ic, label]) => h('sav-menu-item', { href: link(k), current: k === tab }, icon(ic, { slot: 'prefix' }), label))));
-    put(bottom, h('sav-bottom-nav', { fixed: true, label: venue.name, 'more-label': t('more') }, sections(venue).map(([k, ic, label]) => h('sav-bottom-nav-item', { icon: ic, label, href: link(k), current: k === tab }))));
+    frame(venue.name, sections(venue), '#/v/' + venue.id, tab, S.venues.length > 1 || S.user?.canCreate ? h('sav-menu-item', { href: '#/list' }, icon('chevron-left', { slot: 'prefix' }), t('my_venues')) : null);
   } else { put(side); put(bottom); }
   const en = getLang() === 'en' ? '#en' : '';
   // "Developed by Saverio Morelli": the ready files of saveriomorelli.com/logos/, unchanged
@@ -94,10 +96,10 @@ export function shell(venue = null, tab = '') {
 
 let turn = 0;
 export async function route() {
-  if (S.device) return device.screen(root);
+  const [a = '', b = '', c = '', d = ''] = location.hash.replace(/^#\/?/, '').split('/').map(decodeURIComponent);
+  if (S.device) return device.screen(root, a, b);
   if (!main.isConnected) put(root, header, side, main, bottom, footer);
   const mine = ++turn;
-  const [a = '', b = '', c = '', d = ''] = location.hash.replace(/^#\/?/, '').split('/').map(decodeURIComponent);
   const box = h('div.page'); // a page that arrives late never covers the one asked for after it
   document.title = 'OpenBistro';
   if (!(a === 'v' && current && String(current.id) === b)) shell();
@@ -162,4 +164,6 @@ async function boot() {
   if ('serviceWorker' in navigator && isSecureContext) navigator.serviceWorker.register('../sw.js', { scope: '../' }).catch(() => {});
 }
 customElements.whenDefined('sav-button').then(boot, boot);
+/** A screen that was following the others has been locked, or the session is over: how are things? */
+addEventListener('openbistro-out', async () => { try { const d = await api('auth.me'); forget(); take(d); } catch { return; } if (!S.device) shell(); route(); });
 addEventListener('unhandledrejection', (e) => { if (e.reason?.code) { fail(e.reason); e.preventDefault(); } });

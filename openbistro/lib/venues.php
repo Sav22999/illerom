@@ -98,7 +98,7 @@ function member_out(array $m, bool $full): array
 
 function device_out(array $d): array
 {
-    return ['id' => (int)$d['id'], 'name' => $d['name'], 'connected' => $d['token_hash'] !== null, 'codeExpired' => $d['token_hash'] === null && $d['pair_expires'] < now_utc(),
+    return ['id' => (int)$d['id'], 'name' => $d['name'], 'keepOpen' => (bool)$d['keep_open'], 'connected' => $d['token_hash'] !== null, 'codeExpired' => $d['token_hash'] === null && $d['pair_expires'] < now_utc(),
         'lastSeen' => iso($d['last_seen_at']), 'since' => iso($d['created_at'])];
 }
 
@@ -106,7 +106,8 @@ function venue_out(array $v, array $me): array
 {
     $out = venue_card($v, $me) + ['me' => (int)$me['id'], 'address' => $v['address'], 'phone' => $v['phone'], 'email' => $v['email'], 'website' => $v['website'],
             'currency' => $v['currency'], 'timezone' => $v['timezone'], 'lockMinutes' => (int)$v['lock_minutes'], 'created' => iso($v['created_at']),
-            'counts' => ['items' => (int)q('SELECT COUNT(*) FROM ' . t('items') . ' WHERE venue_id = ?', [$v['id']])->fetchColumn()], 'menuPublic' => (bool)$v['menu_public']];
+            'cover' => (int)$v['cover'], 'service' => (float)$v['service'],
+            'counts' => array_map('intval', q('SELECT (SELECT COUNT(*) FROM ' . t('items') . ' WHERE venue_id = v.id) AS items, (SELECT COUNT(*) FROM ' . t('tables') . ' WHERE venue_id = v.id) AS tables FROM ' . t('venues') . ' v WHERE v.id = ?', [$v['id']])->fetch()), 'menuPublic' => (bool)$v['menu_public']];
     $full = can($me['role'], 'staff');
     $out['staff'] = array_map(fn($m) => member_out($m, $full), q('SELECT m.*, u.email FROM ' . t('members') . ' m LEFT JOIN ' . t('users') . ' u ON u.id = m.user_id WHERE m.venue_id = ?' . ($full ? '' : ' AND m.active = 1')
         . " ORDER BY m.active DESC, FIELD(m.role, 'owner', 'manager', 'waiter', 'kitchen', 'bar', 'cashier'), m.name", [$v['id']])->fetchAll());
@@ -236,7 +237,7 @@ function current_device(): ?array
     $row['venue'] = venue_row((int)$row['venue_id']);
     // left alone for too long, or the person is no longer there: locked
     $m = $row['member_id'] !== null ? member_row((int)$row['member_id']) : [];
-    $idle = $row['used_at'] === null || strtotime($row['used_at'] . ' UTC') < time() - 60 * (int)$row['venue']['lock_minutes'];
+    $idle = $row['used_at'] === null || (!$row['keep_open'] && strtotime($row['used_at'] . ' UTC') < time() - 60 * (int)$row['venue']['lock_minutes']);
     if ($row['member_id'] !== null && (!$m || !$m['active'] || $m['pin_hash'] === null || $idle || $row['venue']['status'] !== 'active')) {
         q('UPDATE ' . t('devices') . ' SET member_id = NULL, used_at = NULL WHERE id = ?', [$row['id']]);
         $m = [];
@@ -249,7 +250,7 @@ function device_state(array $d): array
 {
     $v = $d['venue'];
     $m = $d['member'];
-    return ['name' => $d['name'], 'venue' => ['id' => (int)$v['id'], 'name' => $v['name'], 'kind' => $v['kind'], 'status' => $v['status'], 'currency' => $v['currency'], 'lockMinutes' => (int)$v['lock_minutes'], 'can' => $m ? DAILY[$m['role']] : []],
+    return ['name' => $d['name'], 'keepOpen' => (bool)$d['keep_open'], 'venue' => ['id' => (int)$v['id'], 'name' => $v['name'], 'kind' => $v['kind'], 'status' => $v['status'], 'currency' => $v['currency'], 'lockMinutes' => (int)$v['lock_minutes'], 'can' => $m ? DAILY[$m['role']] : []],
         'member' => $m ? member_out($m, false) : null, 'csrf' => $m ? $d['csrf_token'] : null,
         'staff' => $m ? [] : array_map(fn($x) => member_out($x, false), q('SELECT * FROM ' . t('members') . ' WHERE venue_id = ? AND active = 1 AND pin_hash IS NOT NULL ORDER BY name', [$v['id']])->fetchAll())];
 }

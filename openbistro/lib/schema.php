@@ -26,6 +26,7 @@ const LATER_COLUMNS = [
         'book_days' => 'SMALLINT UNSIGNED NOT NULL DEFAULT 30',
     ],
     'members' => ['job' => "VARCHAR(40) NOT NULL DEFAULT '' COMMENT 'what they do in their area: a code of JOBS (lib/venues.php), or a few words'"],
+    'devices' => ['keep_open' => "TINYINT UNSIGNED NOT NULL DEFAULT 0 COMMENT 'a screen that stays on (kitchen, bar): it does not lock by itself'"],
     'users' => ['can_api' => "TINYINT UNSIGNED NOT NULL DEFAULT 0 COMMENT 'may create API keys (an administrator turns it on)'"],
 ];
 
@@ -70,6 +71,100 @@ function work_tables(string $p, string $e): array
             `created_at` DATETIME NOT NULL,
             KEY `ix_venue` (`venue_id`), KEY `ix_category` (`category_id`, `sort`), {$venue('item')},
             CONSTRAINT `{$p}fk_item_category` FOREIGN KEY (`category_id`) REFERENCES `{$p}categories` (`id`) ON DELETE CASCADE
+        ) $e",
+
+        // the plan of the rooms: sizes and places in squares of the floor
+        "CREATE TABLE IF NOT EXISTS `{$p}rooms` (
+            `id` INT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY,
+            `venue_id` INT UNSIGNED NOT NULL,
+            `name` VARCHAR(60) NOT NULL,
+            `w` TINYINT UNSIGNED NOT NULL DEFAULT 24,
+            `h` TINYINT UNSIGNED NOT NULL DEFAULT 16,
+            `sort` SMALLINT UNSIGNED NOT NULL DEFAULT 0,
+            KEY `ix_venue` (`venue_id`, `sort`), {$venue('room')}
+        ) $e",
+
+        "CREATE TABLE IF NOT EXISTS `{$p}tables` (
+            `id` INT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY,
+            `venue_id` INT UNSIGNED NOT NULL,
+            `room_id` INT UNSIGNED NOT NULL,
+            `name` VARCHAR(20) NOT NULL,
+            `places` TINYINT UNSIGNED NOT NULL DEFAULT 4 COMMENT 'people it is laid for',
+            `chairs` TINYINT UNSIGNED NOT NULL DEFAULT 4 COMMENT 'chairs around it, drawn on the plan',
+            `shape` ENUM('square','round','rect','oval','counter') NOT NULL DEFAULT 'square',
+            `x` TINYINT UNSIGNED NOT NULL, `y` TINYINT UNSIGNED NOT NULL,
+            `w` TINYINT UNSIGNED NOT NULL, `h` TINYINT UNSIGNED NOT NULL,
+            `angle` SMALLINT UNSIGNED NOT NULL DEFAULT 0,
+            `token` CHAR(20) CHARACTER SET ascii NOT NULL COMMENT 'the address in its QR code',
+            UNIQUE KEY `uq_token` (`token`), KEY `ix_venue` (`venue_id`), KEY `ix_room` (`room_id`), {$venue('table')},
+            CONSTRAINT `{$p}fk_table_room` FOREIGN KEY (`room_id`) REFERENCES `{$p}rooms` (`id`) ON DELETE CASCADE
+        ) $e",
+
+        // an order is a table (or a takeaway) from when people sit down to when they have paid. Names and prices are copied into it:
+        // changing the menu, a table or the staff never changes what was ordered
+        "CREATE TABLE IF NOT EXISTS `{$p}orders` (
+            `id` BIGINT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY,
+            `venue_id` INT UNSIGNED NOT NULL,
+            `number` INT UNSIGNED NOT NULL COMMENT 'of the day of work',
+            `kind` ENUM('table','takeaway') NOT NULL DEFAULT 'table',
+            `table_id` INT UNSIGNED NULL,
+            `table_name` VARCHAR(20) NOT NULL DEFAULT '',
+            `name` VARCHAR(60) NOT NULL DEFAULT '',
+            `phone` VARCHAR(40) NOT NULL DEFAULT '',
+            `due_at` DATETIME NULL COMMENT 'when a takeaway is collected',
+            `people` SMALLINT UNSIGNED NOT NULL DEFAULT 0,
+            `note` VARCHAR(300) NOT NULL DEFAULT '',
+            `status` ENUM('open','closed','cancelled') NOT NULL DEFAULT 'open',
+            `cover` INT UNSIGNED NOT NULL DEFAULT 0 COMMENT 'for each person',
+            `service` DECIMAL(4,1) UNSIGNED NOT NULL DEFAULT 0 COMMENT 'percent',
+            `discount_kind` ENUM('','percent','amount') NOT NULL DEFAULT '',
+            `discount` INT UNSIGNED NOT NULL DEFAULT 0 COMMENT 'percent, or an amount',
+            `discount_reason` VARCHAR(120) NOT NULL DEFAULT '',
+            `calls` ENUM('','waiter','bill') NOT NULL DEFAULT '' COMMENT 'the table is asking for something',
+            `total` INT UNSIGNED NULL COMMENT 'when it is closed',
+            `opened_by` VARCHAR(60) NOT NULL DEFAULT '', `opened_at` DATETIME NOT NULL,
+            `closed_by` VARCHAR(60) NOT NULL DEFAULT '', `closed_at` DATETIME NULL,
+            KEY `ix_open` (`venue_id`, `status`, `opened_at`), KEY `ix_closed` (`venue_id`, `closed_at`), KEY `ix_table` (`table_id`, `status`), {$venue('order')},
+            CONSTRAINT `{$p}fk_order_table` FOREIGN KEY (`table_id`) REFERENCES `{$p}tables` (`id`) ON DELETE SET NULL
+        ) $e",
+
+        "CREATE TABLE IF NOT EXISTS `{$p}order_lines` (
+            `id` BIGINT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY,
+            `order_id` BIGINT UNSIGNED NOT NULL,
+            `venue_id` INT UNSIGNED NOT NULL,
+            `item_id` INT UNSIGNED NULL,
+            `name` VARCHAR(100) NOT NULL,
+            `category` VARCHAR(80) NOT NULL DEFAULT '',
+            `price` INT UNSIGNED NOT NULL COMMENT 'of one, additions included, when it was ordered',
+            `options` TEXT NULL COMMENT 'what was chosen, JSON',
+            `note` VARCHAR(200) NOT NULL DEFAULT '',
+            `qty` SMALLINT UNSIGNED NOT NULL,
+            `paid` SMALLINT UNSIGNED NOT NULL DEFAULT 0 COMMENT 'how many were paid by themselves',
+            `person` TINYINT UNSIGNED NOT NULL DEFAULT 0 COMMENT '0: for everybody',
+            `course` TINYINT UNSIGNED NOT NULL DEFAULT 1,
+            `station` ENUM('kitchen','bar','none') NOT NULL DEFAULT 'kitchen',
+            `status` ENUM('asked','held','sent','ready','served','cancelled') NOT NULL COMMENT 'asked: from the table, the staff has to say yes; held: waits for its course',
+            `batch` CHAR(12) CHARACTER SET ascii NOT NULL COMMENT 'what was sent together',
+            `by_name` VARCHAR(60) NOT NULL DEFAULT '',
+            `reason` VARCHAR(120) NOT NULL DEFAULT '',
+            `created_at` DATETIME NOT NULL, `sent_at` DATETIME NULL, `ready_at` DATETIME NULL, `served_at` DATETIME NULL, `cancelled_at` DATETIME NULL,
+            KEY `ix_order` (`order_id`), KEY `ix_work` (`venue_id`, `status`, `sent_at`), KEY `ix_batch` (`batch`), {$venue('line')},
+            CONSTRAINT `{$p}fk_line_order` FOREIGN KEY (`order_id`) REFERENCES `{$p}orders` (`id`) ON DELETE CASCADE,
+            CONSTRAINT `{$p}fk_line_item` FOREIGN KEY (`item_id`) REFERENCES `{$p}items` (`id`) ON DELETE SET NULL
+        ) $e",
+
+        "CREATE TABLE IF NOT EXISTS `{$p}payments` (
+            `id` BIGINT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY,
+            `order_id` BIGINT UNSIGNED NOT NULL,
+            `venue_id` INT UNSIGNED NOT NULL,
+            `amount` INT UNSIGNED NOT NULL,
+            `method` ENUM('cash','card','voucher','other') NOT NULL,
+            `kind` ENUM('full','share','person','dishes','amount') NOT NULL,
+            `detail` TEXT NULL COMMENT 'which person, which dishes: JSON',
+            `by_name` VARCHAR(60) NOT NULL DEFAULT '', `created_at` DATETIME NOT NULL,
+            `voided_by` VARCHAR(60) NOT NULL DEFAULT '', `voided_at` DATETIME NULL,
+            KEY `ix_order` (`order_id`), KEY `ix_day` (`venue_id`, `created_at`), {$venue('payment')},
+            CONSTRAINT `{$p}fk_payment_order` FOREIGN KEY (`order_id`) REFERENCES `{$p}orders` (`id`) ON DELETE CASCADE
         ) $e",
     ];
 }
