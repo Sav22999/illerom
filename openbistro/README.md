@@ -1,0 +1,67 @@
+# OpenBistro
+
+Your restaurant manager and menu: a web app for restaurants, pizzerias, bars, cafés and pubs, on a computer, a tablet or
+a phone. Free and open source. **In preparation**: <https://www.illerom.eu/openbistro/> tells what is ready; the app opens
+there when `credentials.php` is on the server and `PREPARING` is false (`lib/site.php`).
+
+PHP 8 and MySQL, with the [SavComponents](https://savcomponents.com) of `../assets/sav/` (Soft style); no build step.
+
+## What there is
+
+The project is built one phase at a time, each usable by itself:
+
+| Phase | What                                                                                                      | State |
+|-------|-----------------------------------------------------------------------------------------------------------|-------|
+| 1     | Accounts, venues, staff with roles, PINs and shared devices, requests to open a venue, administration      | done  |
+| 2     | Menu: categories, dishes, variants, photos, allergens, sold out (hidden or in grey), public page, QR code  | next  |
+| 3     | Rooms and tables (size, shape, places, chairs) and orders, with the price locked when the order is taken   |       |
+| 4     | Screens for kitchen and bar                                                                               |       |
+| 5     | The bill: cover charge, discounts, split equally, by person or by dish                                    |       |
+| 6     | API keys (only for the accounts an administrator turns on) and webhooks                                   |       |
+| 7     | Bookings, and orders from the table                                                                       |       |
+| 8     | Statistics                                                                                                |       |
+
+## How it works
+
+- **Accounts** have no password: a 6-digit code by email, or SavAccount (`../identity/`).
+- **Venues** are separate from each other: everything belongs to one, and every request of the API checks the role of who
+  asks in that venue (`lib/venues.php`). An account opens venues only if an administrator has turned it on.
+- **Roles** in a venue: owner, manager, waiter, kitchen, cashier. Somebody without an account can work with a PIN only.
+- **Shared devices** are paired with a code that works once, for 15 minutes. Whoever picks up the device taps their name
+  and types their PIN; it locks by itself after the minutes chosen by the venue. PINs, codes, sessions and invitations are
+  stored only as hashes.
+- **Master administrators** (`$master_emails`) see requests, accounts and venues in `app/#/admin`; what they change goes
+  into `admin_log`, which the admin area of Illerom reads.
+- **Emails** (`lib/mail.php`) go through an outbox table and are tried again when the mail server is busy.
+
+## Where things are
+
+| Path                      | What                                                                                          |
+|---------------------------|-----------------------------------------------------------------------------------------------|
+| `index.php`, `lib/site.php` | The presentation, in English and Italian (`?lang=it`), and its texts                        |
+| `app/`, `assets/`         | The app: ES modules without a framework; every text is in `assets/i18n.js`                     |
+| `api/index.php`           | The API (`?r=<route>`, JSON); `lib/schema.php` creates and updates the tables                  |
+| `privacy.html`, `terms.html` | The Italian text is the legally binding one; the English one is a courtesy copy             |
+| `brand/`, `icons/`        | Logos and icons, drawn by `tools/build-logos.py` and `tools/build-icons.mjs`                    |
+| `sitemap.xml`, `llms.txt` | Written by `tools/build-seo.php` from the texts of the presentation                            |
+
+## Installing
+
+1. Copy `credentials-sample.php` to `credentials.php` and fill it in (never commit it). The tables are created at the first
+   request.
+2. SavAccount (optional): the sample says which redirect address its service needs.
+
+## Checking
+
+Point `OPENBISTRO_CREDENTIALS` to another credentials file, with `$mail_config = false` and `$debug = true`: the emails,
+codes included, are written to the PHP error log.
+
+    OPENBISTRO_CREDENTIALS=/path/to/test-credentials.php php tools/test-api.php   # its database must end in _test: it is emptied
+    node tools/check-texts.mjs                                                    # every text, in every language
+
+After changing the files of the app, raise the version of the cache in `sw.js`.
+
+## Credits
+
+Icons by [Lucide](https://lucide.dev) (ISC, `assets/LICENSE-lucide.txt`); [Inter](https://rsms.me/inter/) (SIL Open Font
+License, `assets/fonts/`).

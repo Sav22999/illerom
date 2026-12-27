@@ -372,12 +372,14 @@
         transfer_master: L('ha passato il ruolo master a', 'handed the master role to'), status: L('ha cambiato lo stato di', 'changed the status of'),
         void: L('ha annullato una partita di', 'voided a game of'), testers: L('ha preparato gli account di prova', 'set up the test accounts'),
         points: L('ha cambiato i punti di', 'changed the points of'), report: L('ha gestito una segnalazione di', 'handled a report of'),
+        decide: L('ha risposto a', 'answered'),
     };
     const THING = {
         user: '', product: L('un prodotto', 'a product'), category: L('una categoria', 'a category'), recipe: L('una ricetta', 'a recipe'),
         course: L('un corso', 'a course'), lesson: L('una lezione', 'a lesson'), question: L('una domanda', 'a question'), drill: L('un esercizio', 'a drill'),
         game: L('un gioco', 'a game'), item: L('un elemento', 'an item'), avatar: L('un avatar', 'an avatar'), certificate: L('un attestato', 'a certificate'),
         group: L('un gruppo', 'a group'), household: L('una casa', 'a household'),
+        venue: L('un locale', 'a venue'), request: L('una richiesta', 'a request'),
     };
     function actionWords(action) {
         const [a, b] = String(action).split('.');

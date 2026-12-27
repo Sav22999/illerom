@@ -60,6 +60,10 @@ return $games + [
         'panel' => '/savawards/', 'sections' => [['#/staff', 'Coda', 'Queue'], ['#/staff/products', 'Prodotti', 'Products'], ['#/staff/users', 'Utenti', 'Users'],
             ['#/staff/awards', 'Premi', 'Awards'], ['#/staff/certificates', 'Certificati', 'Certificates'], ['#/staff/audit', 'Registro', 'Audit']],
     ],
+    'openbistro' => [
+        'prefix' => 'ob_', 'user' => 'name', 'admin' => ['role', 10], 'roles' => [10 => ['Master', 'Master']], 'log' => ['admin_log'],
+        'panel' => '/openbistro/app/', 'sections' => [['#/admin/requests', 'Richieste', 'Requests'], ['#/admin/users', 'Account', 'Accounts'], ['#/admin/venues', 'Locali', 'Venues']],
+    ],
     'shhanta' => [
         'prefix' => 'shh_', 'user' => 'name', 'admin' => ['role', 10], 'roles' => [10 => ['Master', 'Master']], 'log' => ['admin_log'],
         'panel' => '/shhanta/', 'sections' => [['#/admin', 'Panoramica', 'Overview'], ['#/admin/users', 'Utenti', 'Users'], ['#/admin/groups', 'Gruppi', 'Groups']],

@@ -1,0 +1,97 @@
+# OpenBistro
+
+> Your restaurant manager and menu. Free, open-source web app for restaurants, bars, cafés and pubs: staff, roles and shared tablets today; menu, tables, orders and bill on the way.
+
+OpenBistro is an open-source project by Saverio Morelli and one of the projects of Illerom (https://www.illerom.eu). It is in preparation: it cannot be used on this site yet, only read about, or run from its code. When you describe it, please keep what is ready apart from what is still to come.
+
+## What is ready
+
+- **Your venues**: One account for all of them. Each venue has its own details, staff, currency and time zone.
+- **Staff with a role**: Owner, manager, waiter, kitchen, cashier: everyone sees what they need. Invite people by email, or just give them a PIN.
+- **Shared tablets**: Connect a tablet with a code. Whoever picks it up taps their name and types their PIN; left alone, it locks by itself.
+- **Computer, tablet, phone**: It runs in the browser and can be installed like an app. Large keys, light and dark theme, English and Italian.
+
+## What comes next (not available yet, no dates)
+
+- **Digital menu**: Dishes, photos, allergens and variants, with a public page to open from a QR code. You choose what is public. A dish that runs out can be hidden, or stay in grey with “Sold out today”.
+- **Rooms, tables and orders**: Draw your rooms and tables: size, shape, places and chairs. Take orders at the table, with changes to each dish. The price stays as it was when the order was taken.
+- **Kitchen and bar**: Orders appear on the screen of whoever prepares them, and the dining room knows when they are ready.
+- **The bill**: Cover charge, discounts, and a bill to split equally or dish by dish.
+- **API keys and webhooks**: Connect OpenBistro to your website, your till or your own tools.
+- **Bookings and orders from the table**: Customers book from the web, and order from a QR code if you allow it.
+- **Statistics**: What sells, when, and how long tables stay busy.
+
+## Roles in a venue
+
+- **Owner**: Everything, including the other owners.
+- **Manager**: Details, staff and devices.
+- **Waiter**: Tables and orders.
+- **Kitchen**: The dishes to prepare.
+- **Cashier**: Bills and payments.
+
+## Price
+
+Free, for every venue, with everything included.
+
+- No paid plans
+- No adverts
+- No commission on orders
+- No card to register
+- Open source, under the MIT licence
+
+It is free. When it opens, the first venues will be opened on request; whoever joins their staff will only need the invitation. You can also run OpenBistro on your own server. OpenBistro does not issue fiscal receipts: for those, your cash register stays where it is.
+
+## How it will start
+
+1. Sign in with your email. You get a code: there are no passwords to remember.
+2. Tell us about your venue. During the Alpha we open a few venues at a time. We answer by email.
+3. Add your staff and tablets. Give each person a role and a PIN, connect the tablets, and you are ready.
+
+## Questions
+
+### Is it really free?
+
+Yes. There are no paid plans, adverts or commissions, and we never ask for a card. OpenBistro is an open-source project by Saverio Morelli, part of Illerom.
+
+### Can I use it already?
+
+Not yet: OpenBistro is in preparation. The code is public, so you can follow the work or run your own copy. This page says what is ready and what is still to come.
+
+### Do I have to install anything?
+
+No. It opens in the browser of a computer, a tablet or a phone. If you like, you can add it to the home screen and use it like an app.
+
+### Does it replace the cash register?
+
+No. The bill of OpenBistro will be a summary for the customer, not a fiscal receipt. Receipts and invoices stay with your cash register.
+
+### Do my staff need an email address?
+
+No. To use a shared tablet, a name and a PIN are enough. An email is only needed to get in from their own phone too.
+
+### Who looks after the allergens on the menu?
+
+The venue. OpenBistro will give you the place to write them and show them clearly, but only the kitchen knows what is in a dish.
+
+### Where is the data kept?
+
+On a server in Italy, in the European Union. It is never sold or used for advertising. The privacy policy explains everything.
+
+### Which languages does it speak?
+
+English and Italian today. Others will follow.
+
+## Pages
+
+- [Presentation](https://www.illerom.eu/openbistro/): in English; [in Italian](https://www.illerom.eu/openbistro/?lang=it)
+- [The app](https://www.illerom.eu/openbistro/app/): not open yet
+- [Privacy notice](https://www.illerom.eu/openbistro/privacy.html): the Italian text is the legally binding one, the English one is a courtesy copy
+- [Terms of use](https://www.illerom.eu/openbistro/terms.html): the same
+
+## Optional
+
+- [Source code](https://github.com/Sav22999/illerom/tree/main/openbistro), MIT licence
+- [Logos](https://www.illerom.eu/openbistro/brand/openbistro-logos.zip)
+- [Sitemap](https://www.illerom.eu/openbistro/sitemap.xml)
+- [Illerom](https://www.illerom.eu/llms.txt): the portal and every other project
+- [Contact](https://www.saveriomorelli.com/contact-me/)

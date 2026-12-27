@@ -7,6 +7,8 @@
  *   <slug>/llms.txt       what it is, in Markdown, for language models (https://llmstxt.org)
  * and the lines "Sitemap:" of the projects in robots.txt (between the two lines of markers).
  *
+ * A project that writes some of these files by itself lists them in 'own' (data/projects.php): they are left alone.
+ *
  *   php tools/project-files.php            every project
  *   php tools/project-files.php chess      only these
  *
@@ -71,6 +73,7 @@ function ico(string $src, string $dst, string $small = ''): void
 foreach ($here as $s => $p) {
     if ($only && !in_array($s, $only, true)) continue;
     $dir = ROOT . "/$s/";
+    $write = fn(string $f): bool => !in_array($f, $p['own'] ?? [], true);
     $open = $u . $p['url'];
     $index = is_file($dir . 'index.php') ? $dir . 'index.php' : $dir . 'index.html';
 
@@ -86,7 +89,7 @@ foreach ($here as $s => $p) {
     foreach (["icons/favicon-32.png", "assets/icons/favicon-32.png"] as $c) {
         if (is_file($dir . $c)) $small = $dir . $c;
     }
-    ico($src ?: ROOT . "/assets/projects/$s.png", $dir . 'favicon.ico', $small);
+    if ($write('favicon.ico')) ico($src ?: ROOT . "/assets/projects/$s.png", $dir . 'favicon.ico', $small);
 
     // sitemap.xml: the app and its documents, if they may be indexed
     $pages = [];
@@ -95,7 +98,7 @@ foreach ($here as $s => $p) {
     }
     $xml = '<?xml version="1.0" encoding="UTF-8"?>' . "\n" . '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">' . "\n";
     foreach ($pages as $rel => $day) $xml .= "  <url><loc>$open$rel</loc><lastmod>$day</lastmod></url>\n";
-    file_put_contents($dir . 'sitemap.xml', $xml . "</urlset>\n");
+    if ($write('sitemap.xml')) file_put_contents($dir . 'sitemap.xml', $xml . "</urlset>\n");
 
     // llms.txt: the same words as the page of the project on the portal
     [$tag, $desc, $features] = $p['en'];
@@ -112,7 +115,7 @@ foreach ($here as $s => $p) {
     $md .= "- [Illerom]($u/llms.txt): the portal and every other project\n";
     if ($src = source_url($p, $site)) $md .= "- [Source code]($src)\n";
     $md .= "- [Contact]({$site['contact']})\n";
-    file_put_contents($dir . 'llms.txt', $md);
+    if ($write('llms.txt')) file_put_contents($dir . 'llms.txt', $md);
 
     echo str_pad($s, 14), count($pages), ' pages in the sitemap', $pages ? '' : ' (all noindex)', "\n";
 }

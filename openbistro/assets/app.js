@@ -1,0 +1,164 @@
+/**
+ * OpenBistro — the app: one page, the routes in the hash.
+ *   #/                     my venues (straight to the venue when there is only one)
+ *   #/new                  a new venue
+ *   #/v/<id>[/staff|devices|settings]
+ *   #/me                   the account
+ *   #/admin[/requests|users|venues[/<id>]]   master administrator
+ * An invitation opens the page with ?invite=<token>. On a shared device there are no routes: the lock screen, then the
+ * page of who unlocked it (device.js).
+ */
+import { h, put, icon, go, face, fail, loading, notFound, errorBox } from './ui.js';
+import { t, getLang, setLang } from './i18n.js';
+import { S, api, take, forget, invite } from './store.js';
+import { ICONS } from './icons.js';
+import * as acc from './account.js';
+import * as venues from './venues.js';
+import * as device from './device.js';
+import * as admin from './admin.js';
+
+const root = document.getElementById('app');
+const main = h('main.main', { id: 'main', tabindex: '-1' });
+const header = h('sav-header.top', { sticky: true, breakpoint: 1 });
+const side = h('nav.side');
+const bottom = h('div.bottom');
+const footer = h('footer.foot');
+let current = null; // the venue on the screen
+
+// ------------------------------------------------------------------ theme, language and the frame of every page
+
+const theme = () => localStorage.getItem('openbistro-theme') || 'auto';
+/** The button of SavAccount is told its theme: it cannot know the one chosen here. */
+const night = matchMedia('(prefers-color-scheme: dark)');
+const savTheme = () => document.querySelector('savaccount-button')?.setAttribute('theme', theme() === 'dark' || (theme() === 'auto' && night.matches) ? 'dark' : 'light');
+night.addEventListener('change', savTheme);
+export function themeChoice() {
+  const c = h('sav-theme-choice', { apply: true, 'icons-only': true, value: theme(), 'sheet-on-mobile': true, label: t('theme') });
+  c.addEventListener('change', () => { localStorage.setItem('openbistro-theme', c.value); savTheme(); });
+  return c;
+}
+const LANGS = { en: 'en-GB', it: 'it-IT' };
+export function langChoice(again = () => { shell(); route(); }) {
+  const c = h('sav-language-choice', { include: Object.values(LANGS).join(','), value: LANGS[getLang()], 'native-names': true, 'no-code': true, 'no-search': true, label: t('language'), placement: 'top-start', 'sheet-on-mobile': true });
+  c.addEventListener('change', () => { setLang(c.value.slice(0, 2)); if (S.user) api('auth.lang', {}).catch(() => {}); again(); });
+  return c;
+}
+
+const menuItem = (value, ic, label, o = {}) => h('sav-menu-item', { value, ...o }, icon(ic, { slot: 'prefix' }), label);
+function account() {
+  if (!S.user) return null;
+  const trig = face(S.user.name || S.user.email, 40);
+  trig.removeAttribute('aria-hidden');
+  if (S.user.picture) { const im = new Image(); im.onload = () => trig.setAttribute('image', S.user.picture); im.src = S.user.picture; }
+  trig.setAttribute('button', '');
+  trig.slot = 'trigger';
+  const d = h('sav-dropdown', { placement: 'bottom-end', label: S.user.name || S.user.email, 'sheet-on-mobile': true }, trig,
+    h('sav-menu-label', S.user.name || S.user.email),
+    S.user.name ? [menuItem('list', 'store', t('my_venues')), menuItem('me', 'user', t('my_account')), S.user.master ? menuItem('admin', 'shield', t('admin') + (S.waiting ? ` (${S.waiting})` : '')) : null, h('sav-divider')] : null,
+    menuItem('out', 'log-out', t('sign_out')));
+  d.addEventListener('sav-select', (e) => (e.detail.value === 'out' ? acc.signOut() : go('#/' + e.detail.value)));
+  return d;
+}
+
+export const brand = (size = 40) => h('a.brand', { href: '#/', slot: 'logo', 'aria-label': 'OpenBistro' }, h('img', { src: '../icons/icon.svg', width: size, height: size, alt: '' }), h('span.wordmark', h('i', 'Open'), h('b', 'Bistro')));
+
+/** The sections of a venue: what this person may open. */
+const sections = (v) => [['', 'home', t('overview')], ['staff', 'users', t('staff')], v.can.includes('devices') ? ['devices', 'tablet', t('devices')] : null, ['settings', 'settings', t('settings')]].filter(Boolean);
+
+export function shell(venue = null, tab = '') {
+  current = venue;
+  document.documentElement.lang = getLang();
+  root.classList.toggle('with-side', !!venue);
+  header.setAttribute('label', t('menu'));
+  put(header, brand(), h('div.hact', { slot: 'actions' }, themeChoice(), account()));
+  if (venue) {
+    const base = '#/v/' + venue.id;
+    const link = (k) => base + (k ? '/' + k : '');
+    put(side, h('sav-menu', { label: venue.name },
+      S.venues.length > 1 || S.user?.canCreate ? h('sav-menu-item', { href: '#/list' }, icon('chevron-left', { slot: 'prefix' }), t('my_venues')) : null,
+      h('sav-menu-label', venue.name),
+      sections(venue).map(([k, ic, label]) => h('sav-menu-item', { href: link(k), current: k === tab }, icon(ic, { slot: 'prefix' }), label))));
+    put(bottom, h('sav-bottom-nav', { fixed: true, label: venue.name }, sections(venue).map(([k, ic, label]) => h('sav-bottom-nav-item', { icon: ic, label, href: link(k), current: k === tab }))));
+  } else { put(side); put(bottom); }
+  const en = getLang() === 'en' ? '#en' : '';
+  // "Developed by Saverio Morelli": the ready files of saveriomorelli.com/logos/, unchanged
+  const credit = (dark) => `../../assets/brand/saveriomorelli-credit-${getLang()}${dark ? '-dark' : ''}.svg`;
+  put(footer, h('div.foot-in',
+    h('a.credit', { href: 'https://www.saveriomorelli.com/', rel: 'noopener', target: '_blank', title: 'saveriomorelli.com' }, h('img.on-light', { src: credit(false), alt: t('made_by') }), h('img.on-dark', { src: credit(true), alt: t('made_by') })),
+    h('nav.foot-links', { 'aria-label': t('about') }, h('a', { href: getLang() === 'it' ? '../?lang=it' : '../?lang=en' }, t('about')), h('a', { href: '../privacy.html' + en }, t('privacy')), h('a', { href: '../terms.html' + en }, t('terms')), h('a', { href: 'https://www.illerom.eu/' }, 'Illerom')),
+    langChoice()));
+}
+
+// ------------------------------------------------------------------ routes
+
+let turn = 0;
+export async function route() {
+  if (S.device) return device.screen(root);
+  if (!main.isConnected) put(root, header, side, main, bottom, footer);
+  const mine = ++turn;
+  const [a = '', b = '', c = ''] = location.hash.replace(/^#\/?/, '').split('/').map(decodeURIComponent);
+  const box = h('div.page'); // a page that arrives late never covers the one asked for after it
+  document.title = 'OpenBistro';
+  if (!(a === 'v' && current && String(current.id) === b)) shell();
+  put(main, loading());
+  window.scrollTo({ top: 0 });
+  try {
+    if (S.user && !S.user.name) acc.chooseName(box);
+    else if (!S.user) await acc.welcome(box);
+    else if (invite.get()) await acc.invited(box);
+    else if (a === '' && S.venues.length === 1) { history.replaceState(null, '', '#/v/' + S.venues[0].id); return route(); }
+    else if (a === '' || a === 'list') venues.list(box);
+    else if (a === 'new') venues.create(box);
+    else if (a === 'v') await venues.venue(box, b, c, () => mine === turn);
+    else if (a === 'me') acc.me(box);
+    else if (a === 'admin' && S.user.master) await admin.area(box, b, c);
+    else put(box, notFound());
+  } catch (e) {
+    if (mine !== turn) return;
+    if (e?.code === 'unauthenticated') { forget(); shell(); return route(); }
+    put(box, e?.code === 'not_found' ? notFound() : errorBox(e));
+    if (!e?.code) console.error(e);
+  }
+  if (mine !== turn) return;
+  put(main, box);
+  main.focus({ preventScroll: true });
+}
+
+/** After signing in, writing the name, or anything that changes the account. */
+export function signedIn(d) {
+  take(d);
+  shell();
+  route();
+}
+
+// ------------------------------------------------------------------ start
+
+async function boot() {
+  for (const [k, v] of Object.entries(ICONS)) window.Sav?.registerIcon(k, v);
+  window.Sav?.setMode(theme());
+  const here = new URL(location.href);
+  const token = here.searchParams.get('invite');
+  if (token !== null) {
+    invite.set(/^[a-f0-9]{40}$/.test(token) ? token : 'x');
+    here.searchParams.delete('invite');
+    history.replaceState(null, '', here.pathname + here.search + here.hash);
+  }
+  put(root, header, side, main, bottom, footer);
+  shell();
+  put(main, loading());
+  try {
+    S.config = await api('auth.config');
+    if (S.config.installed) take(await api('auth.me'));
+  } catch (e) {
+    put(main, errorBox(e));
+    return;
+  }
+  if (!S.config.installed) { put(main, errorBox({ code: 'not_installed' })); return; }
+  window.Identity?.setup({ name: 'OpenBistro', api: '../api/index.php', page: 'app', lang: getLang, accent: '#1f4b57', onAccent: '#fff', accept: 'acceptTerms', acceptUrl: () => '../terms.html' + (getLang() === 'en' ? '#en' : '') });
+  addEventListener('hashchange', route);
+  shell();
+  route();
+  if ('serviceWorker' in navigator && isSecureContext) navigator.serviceWorker.register('../sw.js', { scope: '../' }).catch(() => {});
+}
+customElements.whenDefined('sav-button').then(boot, boot);
+addEventListener('unhandledrejection', (e) => { if (e.reason?.code) { fail(e.reason); e.preventDefault(); } });

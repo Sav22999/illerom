@@ -16,6 +16,8 @@
  *   accent     the main colour of the app: its error pages (404, 403, 500…) use it
  *   invite     optional: true = for now only for the accounts the administrators turn on (the pages say so, with the
  *              address to ask for it: $site['contact'])
+ *   own        optional: the files, among favicon.ico, sitemap.xml and llms.txt, that the project writes by itself
+ *              (tools/project-files.php leaves them alone)
  */
 $five = ['en', 'it', 'fr', 'de', 'es'];
 $two = ['en', 'it'];
@@ -150,6 +152,17 @@ return [
         'en' => ['Wish lists that keep the surprise.',
             'Create a list for every occasion. The people who follow you agree on who gives what and talk about it in a chat you never see.',
             ['A list for every occasion', '“I’m getting it”, seen only by the others', 'A chat hidden from the person receiving the gift']],
+    ],
+    'openbistro' => [
+        'name' => 'OpenBistro', 'accent' => '#1F4B57', 'cat' => 'work', 'level' => 1, 'account' => 'required', 'offline' => false, 'play' => '',
+        'url' => '/openbistro/', 'source' => 'openbistro', 'privacy' => 'privacy.html', 'langs' => $two, 'shots' => 3, 'tablet' => 2, 'desk' => 2,
+        'own' => ['favicon.ico', 'sitemap.xml', 'llms.txt'],
+        'it' => ['Il gestionale e il menu del tuo ristorante.',
+            'Per ristoranti, pizzerie, bar, caffetterie e pub: locali, staff con i suoi ruoli, tablet condivisi con un PIN, menu digitale, tavoli, comande e conto. È in preparazione: la pagina racconta cosa è pronto e cosa arriva dopo.',
+            ['Più locali con un solo account, ognuno con il suo staff', 'Cinque ruoli: titolare, responsabile, sala, cucina e cassa', 'Tablet condivisi: ognuno entra con il suo PIN e si bloccano da soli', 'Gratis e open source, senza commissioni']],
+        'en' => ['Your restaurant manager and menu.',
+            'For restaurants, pizzerias, bars, cafés and pubs: venues, staff with their roles, shared tablets with a PIN, a digital menu, tables, orders and the bill. It is in preparation: its page tells what is ready and what comes next.',
+            ['Several venues with one account, each with its own staff', 'Five roles: owner, manager, waiter, kitchen and cashier', 'Shared tablets: everyone gets in with their own PIN, and they lock by themselves', 'Free and open source, with no commission']],
     ],
     'shhanta' => [
         'name' => 'Shhanta', 'accent' => '#0F7A50', 'cat' => 'home', 'level' => 2, 'account' => 'required', 'offline' => false, 'play' => '',

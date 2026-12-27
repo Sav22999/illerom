@@ -1,0 +1,229 @@
+/** The venues: the list, a new one, and the sections of each one (overview, staff, shared devices, settings). */
+import { h, put, add, btn, primary, ask, dialog, toast, fail, go, day, moment, field, onEnter, title, item, badge, face, empty, tile, kind, kindSelect, select, role, roleTile, KINDS, ROLES } from './ui.js';
+import { t } from './i18n.js';
+import { S, api, take } from './store.js';
+import { shell, route } from './app.js';
+
+const place = (v) => [kind(v.kind), v.city].filter(Boolean).join(' · ');
+const suspended = (v) => (v.status === 'suspended' ? badge(t('suspended'), 'danger') : null);
+
+// ------------------------------------------------------------------ my venues
+
+export function list(root) {
+  document.title = t('my_venues') + ' · OpenBistro';
+  const u = S.user;
+  if (!S.venues.length) { put(root, h('div.narrow', u.canCreate ? firstVenue() : requestCard())); return; }
+  put(root, h('div.page-head', title(t('my_venues'), 1), u.canCreate ? primary(t('new_venue'), { icon: 'plus', size: 'lg', href: '#/new' }) : null),
+    h('sav-list', { appearance: 'card' }, S.venues.map((v, i) => item(v.name, { href: '#/v/' + v.id, prefix: tile(KINDS[v.kind], (i % 4) + 1), suffix: [suspended(v), badge(role(v.role))], description: place(v) }))));
+}
+
+const firstVenue = () => h('sav-card', empty('store', t('first_title', { name: S.user.name.split(' ')[0] }), t('first_text'), primary(t('new_venue'), { icon: 'plus', size: 'lg', href: '#/new' })));
+
+/** While OpenBistro is by invitation: who cannot open a venue asks for it here. */
+function requestCard() {
+  const r = S.request;
+  if (r?.status === 'pending') return h('sav-card', empty('clock', t('req_wait_title'), t('req_wait_text', { venue: r.venue }), h('p.muted.small', t('req_sent'), ' ', day(r.created))));
+  const name = field(t('venue_name'), r?.venue || '', { maxlength: 80, required: true });
+  const k = kindSelect(r?.kind || '');
+  const city = field(t('city'), r?.city || '', { maxlength: 80 });
+  const message = h('sav-textarea', { label: t('req_message'), help: t('req_message_help'), maxlength: 600, rows: 3 });
+  const err = h('sav-alert', { variant: 'danger', hidden: true });
+  const send = primary(t('req_send'), { block: true, size: 'lg', onclick: async () => { take(await api('request.send', { venue: name.value, kind: k.value, city: city.value, message: message.value })); toast(t('req_done')); route(); } });
+  return h('div.stack', r?.status === 'rejected' ? h('sav-alert', { variant: 'warning' }, t('req_rejected')) : null,
+    h('sav-card', h('div.stack', title(t('req_title'), 1, { size: 3, subtitle: t('req_text') }), name, k, city, message, err, send)));
+}
+
+// ------------------------------------------------------------------ the form of a venue
+
+const zones = () => { try { return Intl.supportedValuesOf('timeZone'); } catch { return ['Europe/Rome', 'Europe/London', 'Europe/Paris', 'Europe/Berlin', 'Europe/Madrid', 'America/New_York']; } };
+const CURRENCIES = ['EUR', 'USD', 'GBP', 'CHF', 'AUD', 'BRL', 'CAD', 'CZK', 'DKK', 'HUF', 'JPY', 'MXN', 'NOK', 'PLN', 'RON', 'SEK', 'TRY'];
+function venueForm(v = {}) {
+  const here = Intl.DateTimeFormat().resolvedOptions().timeZone || 'Europe/Rome';
+  const zone = v.timezone || here;
+  const f = {
+    name: field(t('venue_name'), v.name, { maxlength: 80, required: true, autocomplete: 'organization' }),
+    kind: kindSelect(v.kind || ''),
+    address: field(t('address'), v.address, { maxlength: 160, autocomplete: 'street-address' }),
+    city: field(t('city'), v.city, { maxlength: 80, autocomplete: 'address-level2' }),
+    phone: field(t('phone'), v.phone, { type: 'tel', inputmode: 'tel', maxlength: 40, autocomplete: 'tel' }),
+    email: field(t('venue_email'), v.email, { type: 'email', inputmode: 'email', maxlength: 190 }),
+    website: field(t('website'), v.website, { type: 'url', inputmode: 'url', maxlength: 190, placeholder: 'https://' }),
+    currency: select(t('currency'), v.currency || 'EUR', CURRENCIES.map((c) => [c, `${c} · ${new Intl.DisplayNames([document.documentElement.lang], { type: 'currency' }).of(c)}`]), { searchable: true }),
+    timezone: select(t('timezone'), zone, [...new Set([zone, ...zones()])].sort().map((z) => [z, z.replaceAll('_', ' ')]), { searchable: true }),
+    lockMinutes: select(t('lock_after'), String(v.lockMinutes || 5), [1, 2, 5, 15, 30, 60].map((n) => [String(n), t(n === 1 ? 'one_minute' : 'n_minutes', { n })]), { help: t('lock_after_help') }),
+  };
+  const two = (...x) => h('div.two', x);
+  return {
+    main: h('div.stack', f.name, two(f.kind, f.city)),
+    contacts: h('div.stack', f.address, two(f.phone, f.email), f.website),
+    rules: h('div.stack', two(f.currency, f.timezone), f.lockMinutes),
+    values: () => ({ ...Object.fromEntries(Object.entries(f).map(([k, x]) => [k, x.value])), lockMinutes: Number(f.lockMinutes.value) }),
+  };
+}
+
+export function create(root) {
+  document.title = t('new_venue') + ' · OpenBistro';
+  if (!S.user.canCreate) { put(root, h('div.narrow', requestCard())); return; }
+  const f = venueForm();
+  put(root, h('div.narrow.stack.big', title(t('new_venue'), 1, { subtitle: t('new_venue_text') }), h('sav-card', h('div.stack', f.main, h('sav-divider'), f.rules)),
+    h('div.row.wrap.end', S.venues.length ? btn(t('cancel'), { size: 'lg', href: '#/list' }) : null,
+      primary(t('create'), { size: 'lg', onclick: async () => { const d = take(await api('venue.create', f.values())); toast(t('venue_created')); go('#/v/' + d.id); } }))));
+}
+
+// ------------------------------------------------------------------ one venue
+
+export async function venue(root, id, tab, live) {
+  const { venue: v } = await api('venue', null, { id });
+  if (!live()) return;
+  const pages = { '': overview, staff, devices, settings };
+  if (!pages[tab] || (tab === 'devices' && !v.can.includes('devices'))) throw { code: 'not_found' };
+  shell(v, tab);
+  document.title = `${tab ? t(tab) + ' · ' : ''}${v.name} · OpenBistro`;
+  if (v.status === 'suspended') add(root, h('sav-alert', { variant: 'danger', heading: t('suspended') }, t('suspended_text')));
+  pages[tab](root, v);
+}
+
+function overview(root, v) {
+  const active = v.staff.filter((m) => m.active !== false);
+  const manage = v.can.includes('staff');
+  const base = '#/v/' + v.id;
+  const step = (done, ic, color, text, desc, href) => item(text, { href, class: done ? 'done' : '', description: desc, prefix: tile(done ? 'check' : ic, color), suffix: done ? badge(t('done'), 'success') : null });
+  add(root, 
+    h('div.row.head', tile(KINDS[v.kind], 1, true), title(v.name, 1, { subtitle: [place(v), v.address].filter(Boolean).join(' · ') })),
+    h('sav-grid.stats', { columns: manage ? 2 : 1 },
+      h('sav-stat', { label: t('staff'), value: active.length, icon: 'users' }),
+      manage ? h('sav-stat', { label: t('devices'), value: v.devices.filter((d) => d.connected).length, icon: 'tablet' }) : null),
+    manage ? h('sav-card', h('div.stack', title(t('first_steps'), 2, { subtitle: t('first_steps_text') }), h('sav-list',
+      step(!!(v.address && v.phone), 'map-pin', 2, t('st_contacts'), t('st_contacts_t'), base + '/settings'),
+      step(active.length > 1, 'user-plus', 1, t('st_staff'), t('st_staff_t'), base + '/staff'),
+      step(active.some((m) => m.hasPin), 'key', 4, t('st_pin'), t('st_pin_t'), base + '/staff'),
+      step(v.devices.some((d) => d.connected), 'tablet', 3, t('st_device'), t('st_device_t'), base + '/devices'))))
+      : h('sav-card', h('div.stack', title(t('your_role', { role: role(v.role) })), h('p', t('role_' + v.role + '_t')))),
+    h('sav-alert', { heading: t('alpha_title') }, t('alpha_text')));
+}
+
+// ------------------------------------------------------------------ staff
+
+function staff(root, v) {
+  const manage = v.can.includes('staff') && v.status === 'active';
+  const mine = (m) => m.id === v.me;
+  const may = (m) => manage && (v.role === 'owner' || !['owner', 'manager'].includes(m.role));
+  const tags = (m) => [mine(m) ? badge(t('you'), 'primary') : null, m.active === false ? badge(t('off'), 'neutral') : null, m.invited ? badge(t('invited'), 'warning') : null];
+  const about = (m) => [role(m.role), m.hasAccount ? t('has_account') : null, m.hasPin ? 'PIN' : null].filter(Boolean).join(' · ');
+  const row = (m) => item(m.name, { button: may(m) || mine(m), class: m.active === false ? 'faded' : '', prefix: roleTile(m.role), suffix: tags(m), description: about(m), onclick: may(m) ? () => person(v, m) : mine(m) ? () => myself(v, m) : null });
+  add(root, 
+    h('div.page-head', title(t('staff'), 1, { subtitle: t('staff_text') }), manage ? primary(t('add_person'), { icon: 'user-plus', size: 'lg', onclick: () => { person(v, null); } }) : null),
+    h('sav-list', { appearance: 'card' }, v.staff.map(row)),
+    h('sav-details', { summary: t('roles_title') }, h('sav-list', Object.keys(ROLES).map((r) => item(role(r), { prefix: roleTile(r), description: t('role_' + r + '_t') })))));
+}
+
+const pinField = (m) => h('sav-password', { label: m?.hasPin ? t('new_pin') : t('pin_optional'), inputmode: 'numeric', autocomplete: 'off', maxlength: 6, 'no-meter': true, help: t('pin_help') + (m?.hasPin ? ' ' + t('pin_help_keep') : '') });
+const pinOf = (f) => (String(f.value || '').trim() ? { pin: String(f.value).trim() } : {});
+
+/** Adding or changing somebody. */
+function person(v, m) {
+  const roles = Object.keys(ROLES).filter((r) => (v.role === 'owner' ? r !== 'owner' || m?.hasAccount : !['owner', 'manager'].includes(r)));
+  const name = field(t('person_name'), m?.name, { maxlength: 60, required: true, autocomplete: 'off' });
+  const r = select(t('role'), m?.role || 'waiter', roles.map((x) => [x, role(x), t('role_' + x + '_t')]));
+  const pin = pinField(m);
+  const active = h('sav-switch', { checked: m?.active !== false, help: t('active_help') }, t('active'));
+  const email = field(t('invite_email'), '', { type: 'email', inputmode: 'email', autocomplete: 'off', help: t('invite_email_help') });
+  const again = () => route();
+  const call = (what, o = {}) => api(what, { venue: v.id, id: m.id, ...o });
+  const d = dialog({
+    title: m ? m.name : t('add_person'), width: '32rem',
+    body: h('div.stack', name, r, pin, m ? null : email, m ? active : null,
+      m ? h('sav-divider') : null,
+      m && !m.hasAccount ? (m.invited ? h('div.stack', h('p.small', t('invited_to', { email: m.invited, date: moment(m.inviteUntil) })), h('div.row.wrap', btn(t('invite_again'), { icon: 'send', onclick: () => { d.hide(); inviting(v, m, m.invited); } }), btn(t('uninvite'), { appearance: 'ghost', onclick: async () => { await call('member.uninvite'); d.hide(); again(); } })))
+        : h('div.row.wrap', btn(t('invite'), { icon: 'send', onclick: () => { d.hide(); inviting(v, m, ''); } }), h('span.muted.small.grow', t('invite_why')))) : null,
+      m?.hasAccount ? h('p.muted.small', t('account_of', { email: m.email })) : null,
+      m ? h('div.row.wrap', m.hasPin ? btn(t('remove_pin'), { appearance: 'ghost', onclick: async () => { await api('member.save', { venue: v.id, id: m.id, name: m.name, role: m.role, active: m.active, pin: '' }); toast(t('pin_removed')); d.hide(); again(); } }) : null,
+        btn(t('remove_person'), { icon: 'trash', variant: 'danger', appearance: 'ghost', onclick: () => { d.hide(); ask(t('remove_q', { name: m.name }), t('remove_text'), t('remove_person'), async () => { await call('member.delete'); again(); }, { danger: true }); } })) : null),
+    actions: [{ label: t('cancel') }, {
+      label: t(m ? 'save' : 'add'), primary: true, run: async () => {
+        const saved = await api('member.save', { venue: v.id, ...(m ? { id: m.id, active: !!active.checked } : {}), name: name.value, role: r.value, ...pinOf(pin) });
+        const to = m ? '' : String(email.value || '').trim();
+        toast(t(m ? 'saved' : 'person_added'));
+        again();
+        if (to) { try { invitedDone(await api('member.invite', { venue: v.id, id: saved.id, email: to }), to); } catch (e) { fail(e); } }
+      },
+    }],
+  });
+}
+
+function inviting(v, m, to) {
+  const email = field(t('email'), to, { type: 'email', inputmode: 'email', autocomplete: 'off', required: true });
+  dialog({ title: t('invite_title', { name: m.name }), body: h('div.stack', h('p', t('invite_text')), email), actions: [{ label: t('cancel') }, { label: t('invite_send'), primary: true, run: async () => { const d = await api('member.invite', { venue: v.id, id: m.id, email: email.value }); route(); invitedDone(d, email.value); } }] });
+}
+const invitedDone = (d, email) => dialog({ title: t('invite_ready'), body: h('div.stack', h('p', d.sent ? t('invite_sent', { email }) : t('invite_not_sent')), h('div.copy', h('code', d.link), h('sav-copy-button', { value: d.link, label: t('copy_link') }))), actions: [{ label: t('close') }] });
+
+/** Everyone looks after their own name and PIN. */
+function myself(v, m) {
+  const me = m || v.staff.find((x) => x.id === v.me);
+  const name = field(t('name_here'), me.name, { maxlength: 60 });
+  const pin = pinField(me);
+  dialog({ title: t('my_profile_here'), body: h('div.stack', name, pin), actions: [{ label: t('cancel') }, { label: t('save'), primary: true, run: async () => { await api('member.me', { venue: v.id, name: name.value, ...pinOf(pin) }); toast(t('saved')); route(); } }] });
+}
+
+// ------------------------------------------------------------------ shared devices
+
+function devices(root, v) {
+  const on = v.status === 'active';
+  const connect = () => {
+    const name = field(t('device_name'), '', { maxlength: 60, placeholder: t('device_name_ph'), required: true });
+    dialog({ title: t('add_device'), body: h('div.stack', h('p', t('add_device_text')), name), actions: [{ label: t('cancel') }, { label: t('go_on'), primary: true, run: async () => { showCode(await api('device.create', { venue: v.id, name: name.value }), name.value); } }] });
+  };
+  const state = (d) => (d.connected ? badge(t('connected'), 'success') : d.codeExpired ? badge(t('code_old')) : badge(t('waiting_code'), 'warning'));
+  const open = (d) => {
+    const name = field(t('device_name'), d.name, { maxlength: 60 });
+    const call = (what, o = {}) => api(what, { venue: v.id, id: d.id, ...o });
+    const box = dialog({
+      title: d.name, body: h('div.stack', h('p.muted.small', d.connected ? t('device_seen', { date: moment(d.lastSeen) }) : t('device_never')), name, h('div.row.wrap',
+        btn(t('new_code'), { icon: 'refresh', onclick: async () => { const c = await call('device.code'); box.hide(); showCode(c, d.name); } }),
+        btn(t('disconnect'), { icon: 'trash', variant: 'danger', appearance: 'ghost', onclick: () => { box.hide(); ask(t('disconnect_q', { name: d.name }), t('disconnect_text'), t('disconnect'), async () => { await call('device.delete'); route(); }, { danger: true }); } })),
+      d.connected ? h('p.muted.small', t('new_code_text')) : null),
+      actions: [{ label: t('cancel') }, { label: t('save'), primary: true, run: async () => { await call('device.save', { name: name.value }); toast(t('saved')); route(); } }],
+    });
+  };
+  add(root, 
+    h('div.page-head', title(t('devices'), 1, { subtitle: t('devices_text') }), on ? primary(t('add_device'), { icon: 'plus', size: 'lg', onclick: () => { connect(); } }) : null),
+    v.devices.length ? h('sav-list', { appearance: 'card' }, v.devices.map((d) => item(d.name, { button: on, onclick: on ? () => open(d) : null, prefix: tile('tablet', 3), suffix: state(d), description: d.connected ? t('device_seen', { date: moment(d.lastSeen) }) : t('device_never') })))
+      : h('sav-card', empty('tablet', t('no_devices'), t('no_devices_text'), on ? btn(t('add_device'), { icon: 'plus', size: 'lg', onclick: () => { connect(); } }) : null)),
+    v.staff.some((m) => m.active && m.hasPin) ? null : h('sav-alert', { variant: 'warning' }, t('no_pins')));
+}
+
+/** The code to type on the tablet: the page asks from time to time whether it has been used. */
+function showCode(c, name) {
+  const here = location.hash;
+  const address = new URL('./', location.href).href.replace(/^https?:\/\/(www\.)?/, '').replace(/\/$/, '');
+  const box = dialog({
+    title: name, body: h('div.stack', h('ol.how', h('li', t('code_1'), ' ', h('strong', address)), h('li', t('code_2', { button: t('pair_open') })), h('li', t('code_3'))),
+      h('p.code', { 'aria-label': [...c.code].join(' ') }, c.code.slice(0, 4), h('span', '-'), c.code.slice(4)), h('p.muted.small', t('code_life', { n: c.minutes }))),
+    actions: [{ label: t('close') }], onclose: () => { clearInterval(timer); if (location.hash === here) route(); },
+  });
+  const id = /^#\/v\/(\d+)/.exec(here)?.[1];
+  const timer = setInterval(async () => {
+    if (document.hidden) return;
+    try { const { venue: v } = await api('venue', null, { id }); if (v.devices.find((d) => d.id === c.id)?.connected) { clearInterval(timer); toast(t('device_ready', { name })); box.hide(); } } catch { /* tried again at the next turn */ }
+  }, 4000);
+}
+
+// ------------------------------------------------------------------ settings
+
+function settings(root, v) {
+  const edit = v.can.includes('venue.edit') && v.status === 'active';
+  add(root, title(t('settings'), 1));
+  if (edit) {
+    const f = venueForm(v);
+    add(root, h('sav-card', h('div.stack', title(t('the_venue')), f.main)), h('sav-card', h('div.stack', title(t('contacts'), 2, { subtitle: t('contacts_text') }), f.contacts)), h('sav-card', h('div.stack', title(t('rules')), f.rules)),
+      h('div.row.end', primary(t('save'), { size: 'lg', onclick: async () => { take(await api('venue.save', { id: v.id, ...f.values() })); toast(t('saved')); route(); } })));
+  }
+  const leave = () => ask(t('leave_q', { name: v.name }), t('leave_text'), t('leave'), async () => { take(await api('venue.leave', { id: v.id })); go('#/list'); }, { danger: true });
+  const remove = () => {
+    const name = field(t('type_name', { name: v.name }), '', { autocomplete: 'off' });
+    ask(t('delete_venue_q'), t('delete_venue_text'), t('delete_venue'), async () => { take(await api('venue.delete', { id: v.id, name: name.value })); toast(t('venue_deleted')); go('#/list'); }, { danger: true, body: name });
+  };
+  add(root, h('sav-card', h('div.stack', title(t('you_here'), 2, { subtitle: t('your_role', { role: role(v.role) }) }),
+    h('div.row.wrap', v.status === 'active' ? btn(t('name_and_pin'), { icon: 'key', onclick: () => { myself(v); } }) : null, btn(t('leave'), { icon: 'log-out', appearance: 'ghost', onclick: () => { leave(); } }),
+      v.can.includes('venue.delete') && v.status === 'active' ? btn(t('delete_venue'), { icon: 'trash', variant: 'danger', appearance: 'ghost', onclick: () => { remove(); } }) : null))));
+}

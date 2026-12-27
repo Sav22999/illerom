@@ -1,0 +1,11 @@
+/* OpenBistro — the privacy notice and the terms, on top of base.css. */
+main { max-width: 46rem; margin: 0 auto; padding: 1.25rem max(1.25rem, env(safe-area-inset-left)) 4rem; line-height: 1.65; }
+.brand { min-height: 48px; margin-bottom: 1.5rem; }
+h1 { font-size: clamp(1.8rem, 5vw, 2.4rem); line-height: 1.12; letter-spacing: -.03em; margin: 0 0 .8rem; }
+h2 { font-size: 1.2rem; letter-spacing: -.01em; margin: 2rem 0 .4rem; }
+p { margin: .6rem 0; }
+ul { padding-left: 1.25rem; }
+li { margin: .4rem 0; }
+.note { padding: .9rem 1.1rem; border-radius: 14px; background: var(--yellow); color: #2b1f00; }
+.note a { color: inherit; }
+.en { margin-top: 3.5rem; padding-top: 2.5rem; border-top: 1px solid var(--sav-color-border); }

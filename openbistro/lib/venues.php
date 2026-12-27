@@ -1,0 +1,268 @@
+<?php
+/**
+ * OpenBistro — venues, their people and their shared devices.
+ *
+ * Two ways in: an account (a person who signed in) or a shared device (a tablet connected to one venue, unlocked by a
+ * member of the staff with the PIN). A device is for daily work only: people, devices and settings always need an
+ * account, because a PIN of a few digits is not enough for them.
+ */
+
+declare(strict_types=1);
+
+const KINDS = ['restaurant', 'pizzeria', 'bar', 'cafe', 'pub', 'streetfood', 'other'];
+const ROLES = ['owner', 'manager', 'waiter', 'kitchen', 'cashier'];
+const CURRENCIES = ['EUR', 'USD', 'GBP', 'CHF', 'AUD', 'BRL', 'CAD', 'CZK', 'DKK', 'HUF', 'JPY', 'MXN', 'NOK', 'PLN', 'RON', 'SEK', 'TRY'];
+const PERMISSIONS = [ // with an account
+    'owner' => ['venue.edit', 'staff', 'devices', 'venue.delete'],
+    'manager' => ['venue.edit', 'staff', 'devices'],
+    'waiter' => [], 'kitchen' => [], 'cashier' => [],
+];
+const MAX_VENUES = 20;      // owned by one account
+const MAX_MEMBERS = 200;    // in one venue
+const MAX_DEVICES = 50;     // in one venue
+const INVITE_DAYS = 7;
+const PAIR_MINUTES = 15;    // life of the code that connects a device
+const DEVICE_DAYS = 365;    // since its last use
+const PIN_TRIES = 5;        // wrong PINs of one person, then a wait
+const PIN_WAIT = 5;         // minutes
+const LOCK_CHOICES = [1, 2, 5, 15, 30, 60];
+const DEVICE_COOKIE = 'openbistro_device';
+
+function can(string $role, string $what): bool
+{
+    return in_array($what, PERMISSIONS[$role] ?? [], true);
+}
+
+function venue_row(int $id): array
+{
+    return q('SELECT * FROM ' . t('venues') . ' WHERE id = ?', [$id])->fetch() ?: [];
+}
+
+function member_row(int $id): array
+{
+    return q('SELECT * FROM ' . t('members') . ' WHERE id = ?', [$id])->fetch() ?: [];
+}
+
+/** The place of an account in a venue: [venue, member]. A venue of somebody else does not exist for them. */
+function my_venue(int $id, array $u, string $need = '', bool $write = true): array
+{
+    $v = venue_row($id);
+    $m = $v ? q('SELECT * FROM ' . t('members') . ' WHERE venue_id = ? AND user_id = ? AND active = 1', [$id, $u['id']])->fetch() : false;
+    if (!$v || !$m) fail('not_found', 404);
+    if ($need !== '' && !can($m['role'], $need)) fail('forbidden', 403);
+    if ($write && $v['status'] !== 'active') fail('venue_suspended', 403);
+    return [$v, $m];
+}
+
+/** The same, holding the venue until the end of the transaction: two changes to its people never cross. */
+function lock_venue(int $id, array $u, string $need): array
+{
+    q('SELECT id FROM ' . t('venues') . ' WHERE id = ? FOR UPDATE', [$id]);
+    return my_venue($id, $u, $need);
+}
+
+function venue_card(array $v, array $m): array
+{
+    return ['id' => (int)$v['id'], 'name' => $v['name'], 'kind' => $v['kind'], 'city' => $v['city'], 'status' => $v['status'], 'role' => $m['role'], 'can' => PERMISSIONS[$m['role']]];
+}
+
+function my_venues(int $uid): array
+{
+    $rows = q('SELECT v.*, m.role FROM ' . t('members') . ' m JOIN ' . t('venues') . ' v ON v.id = m.venue_id WHERE m.user_id = ? AND m.active = 1 ORDER BY v.name, v.id', [$uid])->fetchAll();
+    return array_map(fn($r) => venue_card($r, $r), $rows);
+}
+
+function member_out(array $m, bool $full): array
+{
+    $out = ['id' => (int)$m['id'], 'name' => $m['name'], 'role' => $m['role']];
+    if (!$full) return $out;
+    $invited = $m['invite_hash'] !== null && $m['invite_expires'] > now_utc();
+    return $out + ['active' => (bool)$m['active'], 'hasPin' => $m['pin_hash'] !== null, 'hasAccount' => $m['user_id'] !== null, 'email' => $m['email'] ?? null,
+            'invited' => $invited ? $m['invite_email'] : null, 'inviteUntil' => $invited ? iso($m['invite_expires']) : null, 'since' => iso($m['created_at'])];
+}
+
+function device_out(array $d): array
+{
+    return ['id' => (int)$d['id'], 'name' => $d['name'], 'connected' => $d['token_hash'] !== null, 'codeExpired' => $d['token_hash'] === null && $d['pair_expires'] < now_utc(),
+        'lastSeen' => iso($d['last_seen_at']), 'since' => iso($d['created_at'])];
+}
+
+function venue_out(array $v, array $me): array
+{
+    $out = venue_card($v, $me) + ['me' => (int)$me['id'], 'address' => $v['address'], 'phone' => $v['phone'], 'email' => $v['email'], 'website' => $v['website'],
+            'currency' => $v['currency'], 'timezone' => $v['timezone'], 'lockMinutes' => (int)$v['lock_minutes'], 'created' => iso($v['created_at'])];
+    $full = can($me['role'], 'staff');
+    $out['staff'] = array_map(fn($m) => member_out($m, $full), q('SELECT m.*, u.email FROM ' . t('members') . ' m LEFT JOIN ' . t('users') . ' u ON u.id = m.user_id WHERE m.venue_id = ?' . ($full ? '' : ' AND m.active = 1')
+        . " ORDER BY m.active DESC, FIELD(m.role, 'owner', 'manager', 'waiter', 'kitchen', 'cashier'), m.name", [$v['id']])->fetchAll());
+    if (can($me['role'], 'devices')) $out['devices'] = array_map(fn($d) => device_out($d), q('SELECT * FROM ' . t('devices') . ' WHERE venue_id = ? ORDER BY name, id', [$v['id']])->fetchAll());
+    return $out;
+}
+
+// ---------- What comes from the forms ----------
+
+/** The name of a person: 2–60 characters, as they write it. */
+function clean_name(array $b, string $key = 'name'): string
+{
+    $n = s($b, $key, 60);
+    if (mb_strlen($n) < 2 || !preg_match('/\p{L}/u', $n)) fail('name_required', 422);
+    return $n;
+}
+
+function clean_email(array $b, string $key = 'email', bool $needed = true): string
+{
+    $e = mb_strtolower(s($b, $key, 200));
+    if ($e === '' && !$needed) return '';
+    if (!filter_var($e, FILTER_VALIDATE_EMAIL) || strlen($e) > 190) fail('email_invalid', 422);
+    return $e;
+}
+
+function venue_input(array $b): array
+{
+    $v = ['name' => s($b, 'name', 80), 'kind' => s($b, 'kind', 20), 'address' => s($b, 'address', 160), 'city' => s($b, 'city', 80), 'phone' => s($b, 'phone', 40),
+        'email' => clean_email($b, 'email', false), 'website' => s($b, 'website', 190), 'currency' => s($b, 'currency', 3) ?: 'EUR', 'timezone' => s($b, 'timezone', 64) ?: 'Europe/Rome',
+        'lock_minutes' => (int)($b['lockMinutes'] ?? 5)];
+    if (mb_strlen($v['name']) < 2) fail('venue_name_required', 422);
+    if (!in_array($v['kind'], KINDS, true)) fail('kind_required', 422);
+    if ($v['phone'] !== '' && !preg_match('#^[+\d][\d\s()./-]{4,}$#', $v['phone'])) fail('phone_invalid', 422);
+    if ($v['website'] !== '') {
+        if (!preg_match('#^https?://#i', $v['website'])) $v['website'] = 'https://' . $v['website'];
+        if (!filter_var($v['website'], FILTER_VALIDATE_URL) || !preg_match('#^https?://[^/\s]+\.[^/\s]+#i', $v['website']) || strlen($v['website']) > 190) fail('website_invalid', 422);
+    }
+    if (!in_array($v['currency'], CURRENCIES, true) || !in_array($v['timezone'], timezone_identifiers_list(DateTimeZone::ALL_WITH_BC), true) || !in_array($v['lock_minutes'], LOCK_CHOICES, true)) fail('bad_request', 422);
+    return $v;
+}
+
+/** 4 to 6 digits, not the first ones that anybody would try. */
+function clean_pin(string $pin): string
+{
+    if (!preg_match('/^\d{4,6}$/', $pin)) fail('pin_invalid', 422);
+    if (preg_match('/^(\d)\1+$/', $pin) || str_contains('0123456789', $pin) || str_contains('9876543210', $pin)) fail('pin_easy', 422);
+    return $pin;
+}
+
+/** What somebody may do to the people of a venue: a manager deals with waiters, kitchen and till only. */
+function may_manage(array $me, string $role): bool
+{
+    return $me['role'] === 'owner' || ($me['role'] === 'manager' && !in_array($role, ['owner', 'manager'], true));
+}
+
+/** Never a venue without an owner who can sign in. Called after the change, inside its transaction. */
+function need_owner(int $venueId): void
+{
+    if (!q('SELECT 1 FROM ' . t('members') . " WHERE venue_id = ? AND role = 'owner' AND active = 1 AND user_id IS NOT NULL LIMIT 1", [$venueId])->fetchColumn()) fail('last_owner', 409);
+}
+
+/** Whoever loses the place, the role or the PIN is out of the shared devices at once. */
+function lock_devices_of(int $memberId): void
+{
+    q('UPDATE ' . t('devices') . ' SET member_id = NULL, used_at = NULL WHERE member_id = ?', [$memberId]);
+}
+
+// ---------- Invitations ----------
+
+/** A new link for this member (the one before stops working): the token is only in the link. */
+function new_invite(int $memberId, string $email): string
+{
+    $token = bin2hex(random_bytes(20));
+    q('UPDATE ' . t('members') . ' SET invite_hash = ?, invite_email = ?, invite_expires = ? WHERE id = ?', [hash('sha256', $token), $email, gmdate('Y-m-d H:i:s', time() + INVITE_DAYS * 86400), $memberId]);
+    return $token;
+}
+
+/** The member an invitation is for, with its venue. */
+function invited_member(string $token): array
+{
+    if (too_many_attempts('invite', 60, 15)) fail('rate_limited', 429);
+    $m = preg_match('/^[a-f0-9]{40}$/', $token) ? q('SELECT * FROM ' . t('members') . ' WHERE invite_hash = ? AND invite_expires > ? AND active = 1 AND user_id IS NULL', [hash('sha256', $token), now_utc()])->fetch() : false;
+    $v = $m ? venue_row((int)$m['venue_id']) : [];
+    if (!$m || !$v || $v['status'] !== 'active') {
+        record_attempt('invite');
+        fail('invite_invalid', 404);
+    }
+    return [$m, $v];
+}
+
+// ---------- Shared devices ----------
+
+/** A code easy to read aloud and to type: no 0/O, 1/I/L. */
+function pair_code(): string
+{
+    $abc = '23456789ABCDEFGHJKMNPQRSTUVWXYZ';
+    $c = '';
+    for ($i = 0; $i < 8; $i++) $c .= $abc[random_int(0, strlen($abc) - 1)];
+    return $c;
+}
+
+/** The device this browser is, with its venue; null when it is not one. */
+function current_device(): ?array
+{
+    static $d = false;
+    if ($d !== false) return $d;
+    $token = $_COOKIE[DEVICE_COOKIE] ?? '';
+    if (!is_string($token) || !preg_match('/^[a-f0-9]{64}$/', $token)) return $d = null;
+    $row = q('SELECT * FROM ' . t('devices') . ' WHERE token_hash = ?', [hash('sha256', $token)])->fetch();
+    if (!$row) {
+        put_cookie(DEVICE_COOKIE, '', time() - 3600);
+        return $d = null;
+    }
+    if (strtotime($row['last_seen_at'] . ' UTC') < time() - 3600) { // still used: it lasts longer
+        q('UPDATE ' . t('devices') . ' SET last_seen_at = ? WHERE id = ?', [now_utc(), $row['id']]);
+        put_cookie(DEVICE_COOKIE, $token, time() + DEVICE_DAYS * 86400);
+    }
+    $row['venue'] = venue_row((int)$row['venue_id']);
+    // left alone for too long, or the person is no longer there: locked
+    $m = $row['member_id'] !== null ? member_row((int)$row['member_id']) : [];
+    $idle = $row['used_at'] === null || strtotime($row['used_at'] . ' UTC') < time() - 60 * (int)$row['venue']['lock_minutes'];
+    if ($row['member_id'] !== null && (!$m || !$m['active'] || $m['pin_hash'] === null || $idle || $row['venue']['status'] !== 'active')) {
+        q('UPDATE ' . t('devices') . ' SET member_id = NULL, used_at = NULL WHERE id = ?', [$row['id']]);
+        $m = [];
+    }
+    $row['member'] = $m ?: null;
+    return $d = $row;
+}
+
+function device_state(array $d): array
+{
+    $v = $d['venue'];
+    $m = $d['member'];
+    return ['name' => $d['name'], 'venue' => ['name' => $v['name'], 'kind' => $v['kind'], 'status' => $v['status'], 'lockMinutes' => (int)$v['lock_minutes']],
+        'member' => $m ? member_out($m, false) : null, 'csrf' => $m ? $d['csrf_token'] : null,
+        'staff' => $m ? [] : array_map(fn($x) => member_out($x, false), q('SELECT * FROM ' . t('members') . ' WHERE venue_id = ? AND active = 1 AND pin_hash IS NOT NULL ORDER BY name', [$v['id']])->fetchAll())];
+}
+
+function require_device_csrf(array $d): void
+{
+    $sent = (string)($_SERVER['HTTP_X_CSRF_TOKEN'] ?? '');
+    if (!$d['member'] || $sent === '' || !hash_equals((string)$d['csrf_token'], $sent)) fail('csrf', 403);
+}
+
+// ---------- Accounts ----------
+
+/** The venues where this account is the only owner who can sign in. */
+function only_owner_of(int $uid): array
+{
+    return q('SELECT v.name FROM ' . t('members') . ' m JOIN ' . t('venues') . " v ON v.id = m.venue_id WHERE m.user_id = ? AND m.role = 'owner' AND m.active = 1
+        AND NOT EXISTS (SELECT 1 FROM " . t('members') . " x WHERE x.venue_id = m.venue_id AND x.id <> m.id AND x.role = 'owner' AND x.active = 1 AND x.user_id IS NOT NULL)", [$uid])->fetchAll(PDO::FETCH_COLUMN);
+}
+
+/** An account goes away with its places in the venues. A venue must first be handed over or deleted by its only owner. */
+function delete_account(int $uid): void
+{
+    atomic(function () use ($uid): void {
+        $ids = q('SELECT venue_id FROM ' . t('members') . ' WHERE user_id = ? ORDER BY venue_id', [$uid])->fetchAll(PDO::FETCH_COLUMN);
+        foreach ($ids as $id) q('SELECT id FROM ' . t('venues') . ' WHERE id = ? FOR UPDATE', [$id]);
+        q('DELETE FROM ' . t('members') . ' WHERE user_id = ?', [$uid]);
+        foreach ($ids as $id) need_owner((int)$id);
+        q('DELETE FROM ' . t('users') . ' WHERE id = ?', [$uid]);
+    });
+}
+
+/** What the privacy notice promises to delete by itself: run whenever somebody asks for a sign-in code. */
+function tidy(): void
+{
+    $before = fn(int $days) => gmdate('Y-m-d H:i:s', time() - $days * 86400);
+    q('DELETE FROM ' . t('codes') . ' WHERE expires_at < ?', [now_utc()]);
+    q('DELETE FROM ' . t('users') . ' WHERE name IS NULL AND created_at < ?', [$before(2)]); // never finished
+    q('UPDATE ' . t('members') . ' SET invite_hash = NULL, invite_email = NULL, invite_expires = NULL WHERE invite_expires < ?', [$before(30)]);
+    admin_log_table();
+    q('DELETE FROM ' . t('admin_log') . ' WHERE created_at < ?', [$before(365)]);
+}

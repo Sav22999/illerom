@@ -1,0 +1,108 @@
+/**
+ * This browser is a shared device of a venue: a tablet at the till, one in the kitchen. Everyone taps their name and types
+ * the PIN; left alone it locks again. The server decides the same thing by itself (lib/venues.php): here it only shows.
+ */
+import { h, put, icon, btn, primary, dialog, toast, errText, face, hour, role, roleTile, title, empty } from './ui.js';
+import { t, getLang } from './i18n.js';
+import { S, api, take, forget } from './store.js';
+import { brand, themeChoice, langChoice, route } from './app.js';
+
+let touched = 0; // last time somebody used the page
+let pinged = 0;
+let timer = 0;
+for (const e of ['pointerdown', 'keydown']) addEventListener(e, () => { touched = Date.now(); }, { passive: true });
+
+const state = (d) => { take(d); route(); };
+
+export function screen(root) {
+  clearInterval(timer);
+  const { venue, member } = S.device;
+  document.documentElement.lang = getLang();
+  document.title = `${venue.name} · OpenBistro`;
+  root.classList.remove('with-side');
+  const clock = h('time.clock');
+  const tick = () => { clock.textContent = hour(); };
+  tick();
+  const page = h('main.main.kiosk', { id: 'main', tabindex: '-1' });
+  const head = h('sav-header.top', { sticky: true, breakpoint: 1 }, brand(), h('div.hact', { slot: 'actions' }, clock, themeChoice(), member ? primary(t('lock'), { icon: 'lock', size: 'lg', onclick: lock }) : null));
+  put(root, head, page, h('footer.foot', h('div.foot-in', h('span.muted', `${venue.name} · ${S.device.name}`), langChoice(route))));
+  if (venue.status !== 'active') put(page, empty('lock', t('suspended'), t('suspended_text')));
+  else if (member) work(page, venue, member);
+  else people(page, venue);
+
+  touched = pinged = Date.now();
+  timer = setInterval(async () => {
+    tick();
+    if (!S.device?.member) return;
+    if (Date.now() - touched > venue.lockMinutes * 60000) { lock().catch(() => {}); return; }
+    if (touched > pinged && Date.now() - pinged > 30000) {
+      pinged = Date.now();
+      try { await api('device.ping', {}); } catch (e) { if (e.code !== 'network') again(); }
+    }
+  }, 5000);
+}
+
+/** Asks the server how things are: the device may have been locked, or disconnected, from elsewhere. */
+async function again() {
+  forget();
+  state(await api('auth.me'));
+}
+async function lock() {
+  try { state(await api('device.lock', {})); } catch (e) { if (e.code === 'network') throw e; await again(); }
+}
+
+/** Locked: who are you? */
+function people(page, venue) {
+  const list = S.device.staff;
+  scrollTo({ top: 0 });
+  put(page, title(venue.name, 1, { subtitle: t('who_are_you') }),
+    list.length ? h('div.people', list.map((m) => h('button.person', { type: 'button', onclick: () => pad(page, m) }, face(m.name, 64), h('strong', m.name), h('span.muted', role(m.role)))))
+      : h('sav-card', empty('key', t('no_pins_here'), t('no_pins_here_text'), btn(t('retry'), { icon: 'refresh', size: 'lg', onclick: again }))));
+}
+
+/** The keypad of the PIN: large keys, and the keyboard works too. */
+function pad(page, m) {
+  let pin = '';
+  let busy = false;
+  const dots = h('div.dots', { role: 'status', 'aria-live': 'polite' });
+  const err = h('sav-alert', { variant: 'danger', hidden: true });
+  const ok = h('button.key.ok', { type: 'button', 'aria-label': t('enter'), onclick: () => send() }, icon('arrow-right'));
+  const draw = () => {
+    put(dots, Array.from({ length: Math.max(4, pin.length) }, (_, i) => h('i' + (i < pin.length ? '.on' : ''))));
+    dots.setAttribute('aria-label', t('digits_typed', { n: pin.length }));
+    ok.disabled = pin.length < 4;
+  };
+  const type = (k) => { if (busy) return; err.hidden = true; if (k === 'del') pin = pin.slice(0, -1); else if (pin.length < 6) pin += k; draw(); };
+  const send = async () => {
+    if (busy || pin.length < 4) return;
+    busy = true;
+    try { state(await api('device.unlock', { member: m.id, pin })); } catch (e) {
+      pin = '';
+      busy = false;
+      if (e.code === 'device_unknown' || e.code === 'not_found') { again(); return; }
+      err.textContent = errText(e);
+      err.hidden = false;
+      draw();
+    }
+  };
+  const key = (k) => h('button.key', { type: 'button', onclick: () => type(k) }, k);
+  const back = btn(t('back'), { icon: 'arrow-left', appearance: 'ghost', size: 'lg', onclick: () => { people(page, S.device.venue); } });
+  const box = h('div.pad', { tabindex: '-1' }, h('div.pad-who', face(m.name, 72), title(m.name, 1, { subtitle: role(m.role), align: 'center' })), dots, err,
+    h('div.keys', [1, 2, 3, 4, 5, 6, 7, 8, 9].map((n) => key(String(n))), h('button.key.soft', { type: 'button', 'aria-label': t('delete_digit'), onclick: () => type('del') }, icon('delete')), key('0'), ok), back);
+  box.addEventListener('keydown', (e) => {
+    if (/^\d$/.test(e.key)) type(e.key); else if (e.key === 'Backspace') type('del'); else if (e.key === 'Escape') people(page, S.device.venue); else if (e.key === 'Enter' && !e.target.closest('button,sav-button')) send(); else return;
+    e.preventDefault();
+  });
+  draw();
+  put(page, box);
+  scrollTo({ top: 0 });
+  box.focus({ preventScroll: true });
+}
+
+/** Unlocked: the page of the role. The daily work (orders, kitchen, bill) lands here. */
+function work(page, venue, m) {
+  const off = () => dialog({ title: t('leave_device'), body: h('p', t('leave_device_text')), actions: [{ label: t('cancel') }, { label: t('disconnect'), danger: true, run: async () => { await api('device.leave', {}); forget(); toast(t('device_left')); location.hash = '#/'; route(); } }] });
+  put(page, h('div.row.head', roleTile(m.role), title(t('hello', { name: m.name }), 1, { subtitle: role(m.role) })),
+    h('sav-card', h('div.stack', h('p', t('role_' + m.role + '_t')), h('sav-alert', { heading: t('alpha_title') }, t('alpha_text')))),
+    ['owner', 'manager'].includes(m.role) ? h('div.row', btn(t('leave_device'), { icon: 'tablet', appearance: 'ghost', onclick: () => { off(); } })) : null);
+}

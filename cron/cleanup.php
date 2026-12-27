@@ -3,7 +3,7 @@
  * Daily clean-up: see README.md.
  * Games (Connect Four, Chess, FaceGuess, Sea Battle, Prism Mine): deletes the rooms with no changes and no connected player
  * for ROOM_RETENTION_HOURS; players, chat and cards go with them through the foreign keys.
- * Apps (FoodTrack, Giftwise, Fucina, ThinkHop, Forkville, MyCurriculum, Shhanta): deletes expired sessions and old sign-in attempts
+ * Apps (FoodTrack, Giftwise, Fucina, ThinkHop, Forkville, MyCurriculum, Shhanta, OpenBistro): deletes expired sessions and old sign-in attempts
  * and blanks the IP and browser still stored on sessions from older versions. It never touches the users' own data.
  * (SavOffice has its own clean-up on www.savoffice.eu since 2026-12-15.)
  *
@@ -13,8 +13,9 @@
 
 const ROOM_RETENTION_HOURS = 24;
 const GAMES = ['c4' => 'connect-four', 'chess' => 'chess', 'fg' => 'faceguess', 'sb' => 'sea-battle', 'pm' => 'prism-mine']; // table prefix => project
-const APPS = ['foodtrack' => 'ft_', 'giftwise' => 'gw_', 'fucina' => 'fc_', 'thinkhop' => 'th_', 'forkville' => 'fv_', 'mycurriculum' => 'mc_', 'shhanta' => 'shh_']; // project => default table prefix
-const NO_SESSION_DETAILS = ['thinkhop', 'forkville', 'mycurriculum', 'shhanta']; // these apps never stored the IP and browser on their sessions: no such columns
+const APPS = ['foodtrack' => 'ft_', 'giftwise' => 'gw_', 'fucina' => 'fc_', 'thinkhop' => 'th_', 'forkville' => 'fv_', 'mycurriculum' => 'mc_', 'shhanta' => 'shh_', 'openbistro' => 'ob_']; // project => default table prefix
+const NO_SESSION_DETAILS = ['thinkhop', 'forkville', 'mycurriculum', 'shhanta', 'openbistro']; // these apps never stored the IP and browser on their sessions: no such columns
+const PREPARING = ['openbistro']; // not open yet: without a credentials.php it is skipped, not a failure
 const ATTEMPT_RETENTION_HOURS = 2; // the longest rate limit looks back 60 minutes: older IPs serve no purpose
 
 header('Content-Type: application/json');
@@ -79,6 +80,7 @@ $failed = false;
 // Apps first: db.php below stops the script when the games' database is down
 $expired = [];
 foreach (array_keys(APPS) as $project) {
+    if (in_array($project, PREPARING, true) && !is_file(__DIR__ . "/../$project/credentials.php")) continue;
     try {
         $expired[$project] = cleanApp($project, APPS[$project]);
     } catch (Throwable $e) {
