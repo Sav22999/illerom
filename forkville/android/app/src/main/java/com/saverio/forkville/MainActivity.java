@@ -68,6 +68,7 @@ public class MainActivity extends Activity {
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
+        Achievements.start(this);
         host = getString(R.string.host_name);
         launchUrl = getString(R.string.launch_url);
 
@@ -250,7 +251,6 @@ public class MainActivity extends Activity {
         public void onPermissionRequest(PermissionRequest request) {
             runOnUiThread(request::deny); // Forkville needs no camera or microphone
         }
-
     }
 
     // ------------------------------------------------------------------ Google sign-in
@@ -298,6 +298,22 @@ public class MainActivity extends Activity {
             runOnUiThread(() -> MainActivity.this.googleSignIn(webClientId));
         }
 
+        /** True when Google Play Games is set up in this build. */
+        @JavascriptInterface
+        public boolean playGames() {
+            return onAppPage && Achievements.on(MainActivity.this);
+        }
+
+        /** The achievements reached so far: a JSON list of the ids of the page. */
+        @JavascriptInterface
+        public void achievements(String json) {
+            if (onAppPage) runOnUiThread(() -> Achievements.unlock(MainActivity.this, json));
+        }
+
+        @JavascriptInterface
+        public void showAchievements() {
+            if (onAppPage) runOnUiThread(() -> Achievements.show(MainActivity.this));
+        }
     }
 
     // ------------------------------------------------------------------ lifecycle

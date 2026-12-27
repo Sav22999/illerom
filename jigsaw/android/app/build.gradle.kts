@@ -48,5 +48,6 @@ android {
 }
 
 dependencies {
-    // Standalone WebView game shell
+    // The achievements of Google Play Games (see Achievements.java)
+    implementation("com.google.android.gms:play-services-games-v2:22.1.0")
 }

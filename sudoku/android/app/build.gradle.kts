@@ -19,8 +19,8 @@ android {
         applicationId = "com.saverio.sudoku"
         minSdk = 24
         targetSdk = 36
-        versionCode = 3
-        versionName = "1.1.0"
+        versionCode = 4
+        versionName = "1.2.0"
     }
 
     signingConfigs {
@@ -53,4 +53,6 @@ dependencies {
     implementation("androidx.credentials:credentials:1.5.0")
     implementation("androidx.credentials:credentials-play-services-auth:1.5.0")
     implementation("com.google.android.libraries.identity.googleid:googleid:1.1.1")
+    // The achievements of Google Play Games (see Achievements.java)
+    implementation("com.google.android.gms:play-services-games-v2:22.1.0")
 }

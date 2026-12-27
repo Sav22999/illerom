@@ -1,0 +1,75 @@
+{
+  "_": "Google Play Games. points: of each badge of GameKit (gamekit/badges.js; its names are in gamekit/kit-i18n.js). games: the achievements of the games without GameKit: id, points, drawing [family, grade, emblem, label] and texts [name, how] per language. At most 200 points each and 1000 in all, always multiples of 5. No commas in English and Latin texts: Play Console does not accept them.",
+  "points": {
+    "win_1": 5, "win_10": 10, "win_50": 30, "win_200": 70,
+    "level_10": 10, "level_50": 30, "level_100": 50, "level_200": 80, "level_300": 120,
+    "stars_30": 30, "stars_150": 80, "survival_5": 10, "survival_10": 25, "survival_20": 60, "flawless_10": 30,
+    "friend_1": 5, "friend_5": 20, "rival_1": 10, "rival_10": 40, "rank_4": 15, "rank_7": 40, "rank_9": 80,
+    "daily_1": 5, "daily_7": 25, "daily_30": 70, "learn_all": 25
+  },
+  "games": {
+    "thinkhop": {
+      "palette": ["#5B3FD6", "#E6E0FF"],
+      "emblems": [
+        "<path d=\"M9 18h6M10 22h4M12 2a7 7 0 00-4 12.700c.600.500 1 1.300 1 2.100V17h6v-.200c0-.800.400-1.600 1-2.100A7 7 0 0012 2z\"/>",
+        "<path d=\"M4 21V4M4 5h13l-3 4 3 4H4\"/>",
+        "<path d=\"M12 2l2.500 7H22l-6 4.500 2.300 7.500-6.300-4.700L5.700 21 8 13.500 2 9h7.500z\"/>",
+        "<rect x=\"3\" y=\"5\" width=\"18\" height=\"16\" rx=\"2.500\"/><path d=\"M3 10h18M8 3v4M16 3v4M9 15l2 2 4-4\"/>",
+        "<circle cx=\"12\" cy=\"12\" r=\"9\"/><path d=\"M8 12.500l3 3 5.500-6\"/>",
+        "<circle cx=\"12\" cy=\"12\" r=\"9\"/><path d=\"M15.500 8.500l-2 5-5 2 2-5z\"/>",
+        "<path d=\"M13 2L4 14h7l-1 8 9-12h-7z\"/>",
+        "<path d=\"M7 4h10v5a5 5 0 01-10 0zM12 14v4M8 21h8M17 5h3v2a3 3 0 01-3 3M7 5H4v2a3 3 0 003 3\"/>"
+      ],
+      "achievements": [
+        ["game_1", 5, ["medal", 0, 0, "1"], {"en": ["First thoughts", "Finish a game."], "it": ["Primi pensieri", "Finisci una partita."], "es": ["Primeras ideas", "Termina una partida."], "fr": ["Premières idées", "Termine une partie."], "de": ["Erste Gedanken", "Beende ein Spiel."]}],
+        ["game_25", 25, ["medal", 1, 0, "25"], {"en": ["Warmed up", "Finish 25 games."], "it": ["Mente calda", "Finisci 25 partite."], "es": ["Mente en marcha", "Termina 25 partidas."], "fr": ["Bien échauffé", "Termine 25 parties."], "de": ["Aufgewärmt", "Beende 25 Spiele."]}],
+        ["game_100", 60, ["medal", 2, 0, "100"], {"en": ["Never tired", "Finish 100 games."], "it": ["Instancabile", "Finisci 100 partite."], "es": ["Incansable", "Termina 100 partidas."], "fr": ["Infatigable", "Termine 100 parties."], "de": ["Unermüdlich", "Beende 100 Spiele."]}],
+        ["level_5", 10, ["shield", 0, 1, "5"], {"en": ["On the path", "Pass 5 levels."], "it": ["In cammino", "Supera 5 livelli."], "es": ["En camino", "Supera 5 niveles."], "fr": ["En chemin", "Réussis 5 niveaux."], "de": ["Unterwegs", "Schaffe 5 Level."]}],
+        ["level_25", 25, ["shield", 1, 1, "25"], {"en": ["World traveller", "Pass 25 levels."], "it": ["Giramondo", "Supera 25 livelli."], "es": ["Trotamundos", "Supera 25 niveles."], "fr": ["Globe-trotteur", "Réussis 25 niveaux."], "de": ["Weltenbummler", "Schaffe 25 Level."]}],
+        ["level_100", 60, ["shield", 2, 1, "100"], {"en": ["Ten worlds", "Pass 100 levels."], "it": ["Dieci mondi", "Supera 100 livelli."], "es": ["Diez mundos", "Supera 100 niveles."], "fr": ["Dix mondes", "Réussis 100 niveaux."], "de": ["Zehn Welten", "Schaffe 100 Level."]}],
+        ["level_500", 120, ["shield", 3, 1, "500"], {"en": ["Halfway to the top", "Pass 500 levels."], "it": ["A metà della vetta", "Supera 500 livelli."], "es": ["A medio camino de la cima", "Supera 500 niveles."], "fr": ["À mi-chemin du sommet", "Réussis 500 niveaux."], "de": ["Halb am Gipfel", "Schaffe 500 Level."]}],
+        ["stars_10", 25, ["burst", 1, 2, "10"], {"en": ["Star gazer", "Get three stars in 10 levels."], "it": ["Guarda le stelle", "Ottieni tre stelle in 10 livelli."], "es": ["Mirando las estrellas", "Consigue tres estrellas en 10 niveles."], "fr": ["Tête dans les étoiles", "Obtiens trois étoiles dans 10 niveaux."], "de": ["Sterngucker", "Hole drei Sterne in 10 Leveln."]}],
+        ["stars_50", 70, ["burst", 3, 2, "50"], {"en": ["Constellation", "Get three stars in 50 levels."], "it": ["Costellazione", "Ottieni tre stelle in 50 livelli."], "es": ["Constelación", "Consigue tres estrellas en 50 niveles."], "fr": ["Constellation", "Obtiens trois étoiles dans 50 niveaux."], "de": ["Sternbild", "Hole drei Sterne in 50 Leveln."]}],
+        ["daily_1", 10, ["sun", 0, 3, "1"], {"en": ["Good morning", "Finish a daily challenge."], "it": ["Buongiorno", "Finisci una sfida del giorno."], "es": ["Buenos días", "Termina un reto del día."], "fr": ["Bonjour", "Termine un défi du jour."], "de": ["Guten Morgen", "Beende eine Tagesaufgabe."]}],
+        ["daily_7", 40, ["sun", 2, 3, "7"], {"en": ["A whole week", "Finish the daily challenge 7 days in a row."], "it": ["Una settimana intera", "Finisci la sfida del giorno 7 giorni di fila."], "es": ["Una semana entera", "Termina el reto del día 7 días seguidos."], "fr": ["Une semaine entière", "Termine le défi du jour 7 jours d’affilée."], "de": ["Eine ganze Woche", "Beende die Tagesaufgabe 7 Tage in Folge."]}],
+        ["daily_30", 100, ["sun", 3, 3, "30"], {"en": ["A whole month", "Finish the daily challenge 30 days in a row."], "it": ["Un mese intero", "Finisci la sfida del giorno 30 giorni di fila."], "es": ["Un mes entero", "Termina el reto del día 30 días seguidos."], "fr": ["Un mois entier", "Termine le défi du jour 30 jours d’affilée."], "de": ["Ein ganzer Monat", "Beende die Tagesaufgabe 30 Tage in Folge."]}],
+        ["correct_100", 20, ["gem", 1, 4, "100"], {"en": ["Sharp mind", "Give 100 right answers."], "it": ["Mente acuta", "Dai 100 risposte giuste."], "es": ["Mente aguda", "Da 100 respuestas correctas."], "fr": ["Esprit vif", "Donne 100 bonnes réponses."], "de": ["Scharfer Verstand", "Gib 100 richtige Antworten."]}],
+        ["correct_1000", 80, ["gem", 3, 4, "1000"], {"en": ["A thousand times right", "Give 1000 right answers."], "it": ["Mille volte giusto", "Dai 1000 risposte giuste."], "es": ["Mil veces bien", "Da 1000 respuestas correctas."], "fr": ["Mille fois juste", "Donne 1000 bonnes réponses."], "de": ["Tausendmal richtig", "Gib 1000 richtige Antworten."]}],
+        ["cats_15", 30, ["laurel", 2, 5, ""], {"en": ["Curious about everything", "Solve questions of 15 different kinds."], "it": ["Curiosità senza fine", "Risolvi domande di 15 tipi diversi."], "es": ["Curiosidad sin fin", "Resuelve preguntas de 15 tipos distintos."], "fr": ["Curieux de tout", "Résous des questions de 15 sortes différentes."], "de": ["Neugierig auf alles", "Löse Fragen aus 15 verschiedenen Arten."]}],
+        ["impossible", 50, ["flame", 3, 6, ""], {"en": ["Nothing is impossible", "Score points in the Impossible difficulty."], "it": ["Niente è impossibile", "Fai punti nella difficoltà Impossibile."], "es": ["Nada es imposible", "Consigue puntos en la dificultad Imposible."], "fr": ["Rien d’impossible", "Marque des points en difficulté Impossible."], "de": ["Nichts ist unmöglich", "Hole Punkte im Schwierigkeitsgrad Unmöglich."]}]
+      ]
+    },
+    "forkville": {
+      "palette": ["#C2502A", "#FFE9D6"],
+      "emblems": [
+        "<path d=\"M7 2v7a2.500 2.500 0 01-5 0V2M4.500 2v20M17 2c-3 2-3.500 6-3.500 10H17M17 2v20\" transform=\"translate(2 0)\"/>",
+        "<path d=\"M3 18h18M5 18a7 7 0 0114 0M12 11V8M10.500 8h3M2 21h20\"/>",
+        "<path d=\"M7 14a4 4 0 01-.500-8 5.500 5.500 0 0111 0 4 4 0 01-.500 8v6H7zM7 17h10\"/>",
+        "<path d=\"M12 21v-9M12 12C12 7 8 5 4 5c0 5 3 7 8 7zM12 14c0-4 3-6 8-6 0 4-3 6-8 6z\"/>",
+        "<path d=\"M12 2l2.500 7H22l-6 4.500 2.300 7.500-6.300-4.700L5.700 21 8 13.500 2 9h7.500z\"/>",
+        "<circle cx=\"9\" cy=\"8\" r=\"3.500\"/><path d=\"M2.500 20c0-4 3-6 6.500-6s6.500 2 6.500 6\"/><path d=\"M15.500 4.800a3.500 3.500 0 010 6.400M18 14.500c2.200.800 3.500 2.700 3.500 5.500\"/>",
+        "<path d=\"M5 4h11a3 3 0 013 3v13H8a3 3 0 01-3-3zM5 17a3 3 0 013-3h11M9 8h6\"/>",
+        "<path d=\"M3 21h18M5 21V10h14v11M3 10l2-6h14l2 6zM10 21v-6h4v6\"/>"
+      ],
+      "achievements": [
+        ["served_10", 5, ["medal", 0, 0, "10"], {"en": ["First customers", "Serve 10 customers."], "it": ["Primi clienti", "Servi 10 clienti."]}],
+        ["served_100", 15, ["medal", 1, 0, "100"], {"en": ["Full house", "Serve 100 customers."], "it": ["Tutto esaurito", "Servi 100 clienti."]}],
+        ["served_1000", 50, ["medal", 2, 0, "1000"], {"en": ["Talk of the town", "Serve 1000 customers."], "it": ["Sulla bocca di tutti", "Servi 1000 clienti."]}],
+        ["served_10000", 120, ["medal", 3, 0, "10000"], {"en": ["An institution", "Serve 10000 customers."], "it": ["Un’istituzione", "Servi 10000 clienti."]}],
+        ["level_3", 10, ["shield", 0, 7, "3"], {"en": ["Open for business", "Reach level 3."], "it": ["Si comincia", "Raggiungi il livello 3."]}],
+        ["level_5", 25, ["shield", 1, 7, "5"], {"en": ["Growing up", "Reach level 5."], "it": ["Si cresce", "Raggiungi il livello 5."]}],
+        ["level_10", 50, ["shield", 2, 7, "10"], {"en": ["Restaurateur", "Reach level 10."], "it": ["Ristoratore", "Raggiungi il livello 10."]}],
+        ["level_20", 100, ["shield", 3, 7, "20"], {"en": ["Famous address", "Reach level 20."], "it": ["Indirizzo famoso", "Raggiungi il livello 20."]}],
+        ["level_40", 150, ["laurel", 3, 7, "40"], {"en": ["Legend of Forkville", "Reach level 40."], "it": ["Leggenda di Forkville", "Raggiungi il livello 40."]}],
+        ["recipes_5", 10, ["book", 0, 6, "5"], {"en": ["Home cooking", "Know 5 recipes."], "it": ["Cucina di casa", "Conosci 5 ricette."]}],
+        ["recipes_15", 40, ["book", 2, 6, "15"], {"en": ["A rich menu", "Know 15 recipes."], "it": ["Menù ricco", "Conosci 15 ricette."]}],
+        ["recipes_30", 90, ["book", 3, 6, "30"], {"en": ["Walking cookbook", "Know 30 recipes."], "it": ["Ricettario vivente", "Conosci 30 ricette."]}],
+        ["dish_5", 40, ["flame", 2, 2, "5"], {"en": ["Signature dish", "Bring a recipe to level 5."], "it": ["Piatto forte", "Porta una ricetta al livello 5."]}],
+        ["team_5", 20, ["duo", 1, 5, "5"], {"en": ["A real team", "Have 5 people on your staff."], "it": ["Una vera squadra", "Abbi 5 persone nel personale."]}],
+        ["rating_4", 30, ["burst", 1, 4, "4"], {"en": ["Well reviewed", "Reach a rating of 4 stars."], "it": ["Ben recensito", "Raggiungi una valutazione di 4 stelle."]}],
+        ["rating_5", 80, ["burst", 3, 4, "5"], {"en": ["Five stars", "Reach a rating of 5 stars."], "it": ["Cinque stelle", "Raggiungi una valutazione di 5 stelle."]}],
+        ["garden", 10, ["gem", 0, 3, ""], {"en": ["Green thumb", "Grow something in the garden."], "it": ["Pollice verde", "Coltiva qualcosa nell’orto."]}]
+      ]
+    }
+  }
+}

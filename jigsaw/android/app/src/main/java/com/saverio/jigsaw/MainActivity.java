@@ -15,6 +15,7 @@ import android.view.WindowInsets;
 import android.view.WindowInsetsController;
 import android.view.WindowManager;
 import android.webkit.CookieManager;
+import android.webkit.JavascriptInterface;
 import android.webkit.PermissionRequest;
 import android.webkit.WebChromeClient;
 import android.webkit.WebResourceError;
@@ -37,12 +38,13 @@ public class MainActivity extends Activity {
     private WebView web;
     private String host;
     private String launchUrl;
-    private boolean retriedLoad = false;
+    private int retries = 0;
 
     @SuppressLint("SetJavaScriptEnabled")
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
+        Achievements.start(this);
         host = getString(R.string.host_name);
         launchUrl = getString(R.string.launch_url);
 
@@ -69,6 +71,7 @@ public class MainActivity extends Activity {
         CookieManager.getInstance().setAcceptCookie(true);
         CookieManager.getInstance().setAcceptThirdPartyCookies(web, false);
 
+        web.addJavascriptInterface(new GameKitBridge(), "GameKitAndroid");
         web.setWebViewClient(new AppClient());
         web.setWebChromeClient(new AppChrome());
 
@@ -158,10 +161,10 @@ public class MainActivity extends Activity {
         public void onReceivedError(WebView view, WebResourceRequest request, WebResourceError error) {
             if (!request.isForMainFrame()) return;
             // After a cold start the first load misses the service worker: once it is up the game opens offline too
-            if (!retriedLoad) {
-                retriedLoad = true;
+            if (retries < 3) {
+                retries++;
                 String url = request.getUrl().toString();
-                view.postDelayed(() -> view.loadUrl(url), 400);
+                view.postDelayed(() -> view.loadUrl(url), 400L * retries); // slow phones need more than one try
                 return;
             }
             boolean night = (getResources().getConfiguration().uiMode & Configuration.UI_MODE_NIGHT_MASK) == Configuration.UI_MODE_NIGHT_YES;
@@ -208,5 +211,35 @@ public class MainActivity extends Activity {
     protected void onDestroy() {
         web.destroy();
         super.onDestroy();
+    }
+
+    /** Only the game's own pages may use the bridge. */
+    private boolean onGamePage() {
+        String page = web.getUrl();
+        return page != null && isAppUrl(Uri.parse(page));
+    }
+
+    /** window.GameKitAndroid, used by gamekit/kit.js (its methods run on a background thread). */
+    private class GameKitBridge {
+        /** True when Google Play Games is set up in this build. */
+        @JavascriptInterface
+        public boolean playGames() {
+            return Achievements.on(MainActivity.this);
+        }
+
+        /** The achievements reached so far: a JSON list of the ids of the page. */
+        @JavascriptInterface
+        public void achievements(String json) {
+            runOnUiThread(() -> {
+                if (onGamePage()) Achievements.unlock(MainActivity.this, json);
+            });
+        }
+
+        @JavascriptInterface
+        public void showAchievements() {
+            runOnUiThread(() -> {
+                if (onGamePage()) Achievements.show(MainActivity.this);
+            });
+        }
     }
 }

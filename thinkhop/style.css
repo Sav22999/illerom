@@ -2873,6 +2873,11 @@ body {
     gap: 12px;
 }
 
+/* With the achievements of Google Play Games (Android app): two by two */
+.quick:has(> :nth-child(4)) {
+    grid-template-columns: repeat(2, 1fr);
+}
+
 .quick-link {
     display: flex;
     flex-direction: column;

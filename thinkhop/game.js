@@ -177,6 +177,37 @@
         s.balance = Math.max(0, s.balance + (u && u.pointsAdjust ? u.pointsAdjust : 0) - (A.avatarSpent ? A.avatarSpent() : 0));
         return s;
     };
+    // ---------- Google Play Games: only inside an Android app that has it (see Achievements.java) ----------
+    const playGames = () => {
+        const app = window.ThinkHopAndroid;
+        return !!(app && app.playGames && app.playGames());
+    };
+
+    /** The achievements reached so far, from the finished games. Their names are in tools/play-games.json. */
+    function reached(st) {
+        const stars = Object.values(st.stages), out = [];
+        const at = (n, name, steps) => steps.forEach(x => n >= x && out.push(name + '_' + x));
+        at(st.games, 'game', [1, 25, 100]);
+        at(stars.length, 'level', [5, 25, 100, 500]);
+        at(stars.filter(n => n >= 3).length, 'stars', [10, 50]);
+        at(Math.max(st.streak, A.games().some(g => g.mode === 'daily') ? 1 : 0), 'daily', [1, 7, 30]);
+        at(st.correct, 'correct', [100, 1000]);
+        at(Object.values(st.cats).filter(c => c[0] > 0).length, 'cats', [15]);
+        if (st.best.difficulty_impossible) out.push('impossible');
+        return out;
+    }
+
+    let told = '';
+
+    function tellPlayGames(st) {
+        try {
+            if (!playGames()) return;
+            const ids = JSON.stringify(reached(st));
+            if (ids !== told) window.ThinkHopAndroid.achievements(told = ids);
+        } catch (e) { /* the game comes first */
+        }
+    }
+
     /** Points that can be spent now: the wallet plus what the current game has earned so far. */
     const balance = () => stats().balance + (G ? G.score - G.spent : 0);
 
@@ -845,7 +876,8 @@
                 h('nav.quick', {'aria-label': t('home')},
                     quickLink('trophy', t('board'), S.showBoard),
                     quickLink('user', t('friends'), S.showFriends),
-                    quickLink('chart', t('stats_btn'), showStats))),
+                    quickLink('chart', t('stats_btn'), showStats),
+                    playGames() ? quickLink('star', t('achievements'), () => window.ThinkHopAndroid.showAchievements()) : null)),
             h('footer.footer',
                 // Same credit block as the other games
                 h('div.credit-block',
@@ -865,6 +897,7 @@
                     }, icon('heart'), h('span', t('donate'))),
                     h('button.version-btn', {type: 'button', onclick: showReleases}, `${t('version')} ${VERSION}`)))));
         document.title = 'ThinkHop – Saverio Morelli';
+        tellPlayGames(st);
     }
 
     // ---------- all the levels / worlds ----------

@@ -23,8 +23,8 @@ android {
         applicationId = "com.saverio.thinkhop"
         minSdk = 24
         targetSdk = 36
-        versionCode = 4
-        versionName = "1.1.1"
+        versionCode = 5
+        versionName = "1.2.0"
     }
 
     signingConfigs {
@@ -61,4 +61,6 @@ dependencies {
     // Notifications with the app closed (a WebView cannot receive Web Push)
     implementation(platform("com.google.firebase:firebase-bom:33.7.0"))
     implementation("com.google.firebase:firebase-messaging")
+    // The achievements of Google Play Games (see Achievements.java)
+    implementation("com.google.android.gms:play-services-games-v2:22.1.0")
 }

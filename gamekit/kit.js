@@ -487,7 +487,45 @@ window.GameKit = (function () {
             if (!item[0].isConnected) live.delete(item);
             else item[1]();
         }
+        tellPlayGames();
         if (A.onChange) A.onChange();
+    }
+
+    // ---------------------------------------------------------------- Google Play Games (the Android apps that have it)
+    /** True only inside an app whose Google Play Games is set up: on the web and in the older apps nothing changes. */
+    const playGames = () => {
+        const app = window.GameKitAndroid;
+        return !!(app && app.playGames && app.playGames());
+    };
+
+    /**
+     * The badges reached so far, for the achievements of Google Play Games. The server gives them to who has an account;
+     * without one (or offline) those that can be told from the progress on the device count too, with the same rules as
+     * gk_badges() in server.php.
+     */
+    function reached() {
+        const v = view(), out = new Set(Object.keys(v.badges)), at = (n, name, steps) => steps.forEach(x => n >= x && out.add(name + '_' + x));
+        at(v.wins, 'win', [1, 10, 50, 200]);
+        at(v.maxLevel, 'level', [10, 50, 100, 200, 300]);
+        at(v.stars.split('').filter(x => x === '3').length, 'stars', [30, 150]);
+        at(v.survivalBest, 'survival', [5, 10, 20]);
+        at(v.rank, 'rank', [4, 7, 9]);
+        at(Math.max(v.streak, v.dailyBest, v.dailyDone ? 1 : 0), 'daily', [1, 7, 30]);
+        if (C.lessons && v.lessons.length >= C.lessons) out.add('learn_all');
+        return Art.list(C).filter(id => out.has(id));
+    }
+
+    let told = '';
+
+    function tellPlayGames() {
+        try {
+            if (!playGames()) return;
+            const ids = JSON.stringify(reached());
+            if (ids === told) return;
+            told = ids;
+            window.GameKitAndroid.achievements(ids);
+        } catch (e) { /* the game comes first */
+        }
     }
 
     function follow(el, draw) {
@@ -538,6 +576,7 @@ window.GameKit = (function () {
                 C.lessons && A.learn ? tile('book', t('mode_learn'), t('learn_sub', {n: v.lessons.length, of: C.lessons}), () => A.learn(), {done: v.lessons.length >= C.lessons}) : null,
                 inAcc ? tile('users', t('friends'), t('friends_sub'), () => showProfile('friends')) : null,
                 inAcc ? tile('medal', t('badges'), t('badges_sub', {n: Object.keys(v.badges).length, of: Art.list(C).length}), () => showProfile('badges')) : null,
+                playGames() ? tile('trophy', t('play_games'), t('play_games_sub'), () => window.GameKitAndroid.showAchievements()) : null,
                 // Only the administrators of the game see it (the API checks again on every request)
                 inAcc && user.isAdmin ? tile('gear', t('admin_area'), t('admin_sub'), () => location.assign('admin.php')) : null,
             ];

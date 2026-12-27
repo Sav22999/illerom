@@ -593,9 +593,33 @@ async function startGame() {
     document.addEventListener('visibilitychange', () => document.visibilityState === 'hidden' && sendReport(true));
 }
 
+/** Google Play Games: only inside an Android app that has it (see Achievements.java). */
+const playGames = () => !!nativeApp?.playGames?.();
+let toldPlayGames = '';
+
+/** Tells the app the achievements reached so far. Their names are in tools/play-games.json. */
+function tellPlayGames(st) {
+    if (!playGames()) return;
+    const r = st.restaurant, recipes = Object.values(st.recipes), out = [];
+    const at = (n, name, steps) => steps.forEach(x => n >= x && out.push(name + '_' + x));
+    at(r.served, 'served', [10, 100, 1000, 10000]);
+    at(r.level, 'level', [3, 5, 10, 20, 40]);
+    at(recipes.length, 'recipes', [5, 15, 30]);
+    at(Math.max(0, ...recipes), 'dish', [5]);
+    at(r.staff.length, 'team', [5]);
+    at(r.stars, 'rating', [4, 5]);
+    if (st.garden.length) out.push('garden');
+    const ids = JSON.stringify(out);
+    if (ids !== toldPlayGames) nativeApp.achievements(toldPlayGames = ids);
+}
+
 function applyState(st) {
     const prevLevel = S.game?.restaurant.level;
     S.game = st;
+    try {
+        tellPlayGames(st);
+    } catch (e) { /* the game comes first */
+    }
     S.clockSkew = st.now - Date.now() / 1000;
     S.liveCoins = 0;
     if (S.sim?.r && S.mode === 'home') {
@@ -2009,6 +2033,7 @@ const SHEETS_MORE = {
                 type: 'button',
                 onclick: Identity.methods
             }, Identity.text('methods')) : null,
+            playGames() ? h('button.btn', {type: 'button', onclick: () => nativeApp.showAchievements()}, t('achievements')) : null,
             h('div.row.wrap', h('button.btn', {onclick: logout}, t('logout')), h('a.btn.btn-ghost', {
                     href: 'privacy.html',
                     target: '_blank'

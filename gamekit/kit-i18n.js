@@ -4,6 +4,7 @@ window.GameKitI18n = (function () {
 
     const T = {
         en: {
+            play_games: 'Achievements', play_games_sub: 'On Google Play Games',
             alone_title: 'No players available right now',
             alone_text: 'We keep looking. Meanwhile, invite a friend or share the game to help more people discover it.',
             alone_share: 'Share the game', share_game: '{game}: shall we play together?', link_copied: 'Link copied.',
@@ -76,6 +77,7 @@ window.GameKitI18n = (function () {
             badge_learn_all: 'Top of the class', badge_learn_all_how: 'Finish every lesson.',
         },
         it: {
+            play_games: 'Obiettivi', play_games_sub: 'Su Google Play Giochi',
             alone_title: 'Nessun giocatore disponibile adesso',
             alone_text: 'Continuiamo a cercare. Intanto invita un amico o condividi il gioco per farlo conoscere.',
             alone_share: 'Condividi il gioco', share_game: '{game}: giochiamo insieme?', link_copied: 'Link copiato.',
@@ -148,6 +150,7 @@ window.GameKitI18n = (function () {
             badge_learn_all: 'Primo della classe', badge_learn_all_how: 'Finisci tutte le lezioni.',
         },
         es: {
+            play_games: 'Logros', play_games_sub: 'En Google Play Juegos',
             alone_title: 'Ahora no hay jugadores disponibles',
             alone_text: 'Seguimos buscando. Mientras tanto, invita a un amigo o comparte el juego para darlo a conocer.',
             alone_share: 'Compartir el juego', share_game: '{game}: ¿jugamos juntos?', link_copied: 'Enlace copiado.',
@@ -220,6 +223,7 @@ window.GameKitI18n = (function () {
             badge_learn_all: 'El primero de la clase', badge_learn_all_how: 'Termina todas las lecciones.',
         },
         fr: {
+            play_games: 'Succès', play_games_sub: 'Sur Google Play Jeux',
             alone_title: 'Aucun joueur disponible pour le moment',
             alone_text: 'La recherche continue. En attendant, invitez un ami ou partagez le jeu pour le faire connaître.',
             alone_share: 'Partager le jeu', share_game: '{game} : on joue ensemble ?', link_copied: 'Lien copié.',
@@ -292,6 +296,7 @@ window.GameKitI18n = (function () {
             badge_learn_all: 'Premier de la classe', badge_learn_all_how: 'Termine toutes les leçons.',
         },
         de: {
+            play_games: 'Erfolge', play_games_sub: 'Auf Google Play Spiele',
             alone_title: 'Gerade sind keine Spieler verfügbar',
             alone_text: 'Wir suchen weiter. Lade inzwischen Freunde ein oder teile das Spiel, um es bekannter zu machen.',
             alone_share: 'Spiel teilen', share_game: '{game}: Spielen wir zusammen?', link_copied: 'Link kopiert.',
@@ -364,6 +369,7 @@ window.GameKitI18n = (function () {
             badge_learn_all: 'Klassenbester', badge_learn_all_how: 'Beende alle Lektionen.',
         },
         pt: {
+            play_games: 'Conquistas do Google', play_games_sub: 'No Google Play Games',
             alone_title: 'Nenhum jogador disponível agora',
             alone_text: 'Continuamos à procura. Enquanto isso, convide um amigo ou partilhe o jogo para o dar a conhecer.',
             alone_share: 'Partilhar o jogo', share_game: '{game}: jogamos juntos?', link_copied: 'Link copiado.',
@@ -436,6 +442,7 @@ window.GameKitI18n = (function () {
             badge_learn_all: 'Melhor da turma', badge_learn_all_how: 'Conclua todas as lições.',
         },
         zh: {
+            play_games: '成就', play_games_sub: 'Google Play 游戏',
             alone_title: '目前没有可匹配的玩家',
             alone_text: '我们会继续寻找。您可以先邀请朋友，或分享游戏让更多人知道。',
             alone_share: '分享游戏', share_game: '{game}：一起玩吗？', link_copied: '链接已复制。',
@@ -508,6 +515,7 @@ window.GameKitI18n = (function () {
             badge_learn_all: '优等生', badge_learn_all_how: '完成所有课程。',
         },
         ru: {
+            play_games: 'Достижения', play_games_sub: 'В Google Play Играх',
             alone_title: 'Сейчас нет доступных игроков',
             alone_text: 'Мы продолжаем искать. А пока пригласите друга или поделитесь игрой, чтобы о ней узнали.',
             alone_share: 'Поделиться игрой', share_game: '{game}: сыграем вместе?', link_copied: 'Ссылка скопирована.',
@@ -580,6 +588,7 @@ window.GameKitI18n = (function () {
             badge_learn_all: 'Отличник', badge_learn_all_how: 'Пройди все уроки.',
         },
         ar: {
+            play_games: 'الإنجازات', play_games_sub: 'على ألعاب Google Play',
             alone_title: 'لا يوجد لاعبون متاحون الآن',
             alone_text: 'نواصل البحث. في هذه الأثناء، ادعُ صديقًا أو شارك اللعبة ليعرفها الآخرون.',
             alone_share: 'مشاركة اللعبة', share_game: '{game}: هل نلعب معًا؟', link_copied: 'تم نسخ الرابط.',

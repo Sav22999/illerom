@@ -37,6 +37,9 @@ node_modules/
 # Status cache
 /api/status/.cache.json
 
+# What Play Console imports, made by tools/play-games.py
+/*/android/store/play-games.zip
+
 # Android builds and keys
 android/keystore.properties
 /*/android/keystore.properties

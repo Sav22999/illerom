@@ -2,6 +2,7 @@
 
 const STRINGS = {
     en: {
+        achievements: 'Achievements (Google Play Games)',
         tagline: 'Open your own little restaurant, cook, decorate and visit your friends.',
         play: 'Play',
         signin: 'Sign in',
@@ -517,6 +518,7 @@ const STRINGS = {
         err_csrf: 'Session expired: reload the page.',
     },
     it: {
+        achievements: 'Obiettivi (Google Play Giochi)',
         tagline: 'Apri il tuo ristorantino, cucina, arreda e vai a trovare gli amici.',
         play: 'Gioca',
         signin: 'Accedi',

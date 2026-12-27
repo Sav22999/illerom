@@ -12,6 +12,9 @@
             android:enableOnBackInvokedCallback="true"
             android:theme="@style/Theme.LetterHop">
 
+        <!-- Google Play Games: empty until res/values/play-games.xml has the id of the game -->
+        <meta-data android:name="com.google.android.gms.games.APP_ID" android:value="@string/game_services_project_id"/>
+
         <!-- The LetterHop web app in a full-screen WebView (see MainActivity) -->
         <activity
                 android:name=".MainActivity"

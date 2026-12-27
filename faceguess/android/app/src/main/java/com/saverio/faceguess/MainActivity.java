@@ -60,6 +60,7 @@ public class MainActivity extends Activity {
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
+        Achievements.start(this);
         host = getString(R.string.host_name);
         launchUrl = getString(R.string.launch_url);
 
@@ -330,11 +331,38 @@ public class MainActivity extends Activity {
                 });
     }
 
+    /** Only the game's own pages may use the bridge. */
+    private boolean onGamePage() {
+        String page = web.getUrl();
+        return page != null && isAppUrl(Uri.parse(page));
+    }
+
     /** window.GameKitAndroid, used by gamekit/kit.js (its methods run on a background thread). */
     private class GameKitBridge {
         @JavascriptInterface
         public void googleSignIn(String webClientId) {
             runOnUiThread(() -> MainActivity.this.googleSignIn(webClientId));
+        }
+
+        /** True when Google Play Games is set up in this build. */
+        @JavascriptInterface
+        public boolean playGames() {
+            return Achievements.on(MainActivity.this);
+        }
+
+        /** The achievements reached so far: a JSON list of the ids of the page. */
+        @JavascriptInterface
+        public void achievements(String json) {
+            runOnUiThread(() -> {
+                if (onGamePage()) Achievements.unlock(MainActivity.this, json);
+            });
+        }
+
+        @JavascriptInterface
+        public void showAchievements() {
+            runOnUiThread(() -> {
+                if (onGamePage()) Achievements.show(MainActivity.this);
+            });
         }
     }
 }
