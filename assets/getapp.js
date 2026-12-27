@@ -93,7 +93,7 @@
 #getapp-card header img{width:36px;height:36px;border-radius:var(--ga-icon-radius,9px)}
 #getapp-card header strong{flex:1;font-size:15px;line-height:1.25}
 #getapp-card .ga-row{display:flex;gap:14px;align-items:center}
-#getapp-card .ga-qr{flex:none;width:118px;height:118px;padding:6px;border:var(--ga-qr-border,0);border-radius:var(--ga-qr-radius,12px);background:#fff;box-shadow:0 0 0 1px var(--ga-line,var(--_ga-line))}
+#getapp-card .ga-qr{flex:none;box-sizing:content-box;width:116px;height:116px;padding:1px;border:var(--ga-qr-border,0);border-radius:var(--ga-qr-radius,12px);background:#fff;box-shadow:0 0 0 1px var(--ga-line,var(--_ga-line))}
 #getapp-card .ga-qr img{display:block;width:100%;height:100%;image-rendering:pixelated}
 #getapp-card p{margin:0 0 12px;color:var(--ga-muted,var(--_ga-muted));font-size:13px}
 #getapp-card .ga-cta{width:100%;min-height:40px;font-size:13px;padding:0 12px}
@@ -261,7 +261,7 @@
             el('header', {}, icon ? el('img', {src: icon, alt: ''}) : null, el('strong', {text: fill(title)}),
                 el('button', {class: 'ga-x', type: 'button', 'aria-label': close, title: close, text: '×', on: {click: () => hide(30)}})),
             el('div', {class: 'ga-row'},
-                el('div', {class: 'ga-qr'}, el('img', {src: qr, alt: 'QR code: Google Play – ' + app, width: '106', height: '106'})),
+                el('div', {class: 'ga-qr'}, el('img', {src: qr, alt: 'QR code: Google Play – ' + app, width: '116', height: '116'})),
                 el('div', {}, el('p', {text: text}),
                     el('a', {class: 'ga-cta', href: storeUrl('web_desktop'), target: '_blank', rel: 'noopener', text: open, on: {click: () => hide(90)}})))));
         document.body.append(card);

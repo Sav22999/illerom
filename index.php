@@ -1,6 +1,6 @@
 <?php
 /**
- * The only entry point: /it/, /en/, /<lang>/projects/<slug>/, /<lang>/about/, /<lang>/privacy/, /<lang>/typeface/, /<lang>/logos/, /sitemap.xml, /llms.txt, /llms-full.txt
+ * The only entry point: /it/, /en/, /a/<slug> (to Google Play), /<lang>/projects/<slug>/, /<lang>/about/, /<lang>/privacy/, /<lang>/typeface/, /<lang>/logos/, /sitemap.xml, /llms.txt, /llms-full.txt
  * Locally: php -S localhost:8100 index.php
  */
 define('ROOT', __DIR__);
@@ -34,6 +34,15 @@ if (!$err_code && $path === '/sitemap.xml') {
 if (!$err_code && ($path === '/llms.txt' || $path === '/llms-full.txt')) {
     $full = $path === '/llms-full.txt';
     require ROOT . '/pages/llms.php';
+    return;
+}
+
+// short addresses for the QR codes: /a/<slug> goes to the Android app on Google Play. The codes carry them in capitals,
+// which take less room in a QR code (tools/getapp-qr.py)
+if (!$err_code && preg_match('#^/a/([a-z0-9-]+)/?$#i', $path, $m) && !empty($projects[strtolower($m[1])]['play'])) {
+    header('Cache-Control: no-cache');
+    header('Location: https://play.google.com/store/apps/details?id=' . $projects[strtolower($m[1])]['play']
+        . '&referrer=' . rawurlencode('utm_source=illerom&utm_medium=web_qr'), true, 302);
     return;
 }
 
