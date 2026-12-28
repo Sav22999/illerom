@@ -82,10 +82,24 @@ export const kind = (k) => t('kind_' + k);
 export const role = (r) => t('role_' + r);
 /** What somebody does inside their area: known jobs are translated, the others are as they were written. */
 export const JOBS = { waiter: ['headwaiter', 'waiter', 'runner', 'sommelier', 'host'], kitchen: ['chef', 'souschef', 'cook', 'commis', 'pizzaiolo', 'pastry', 'dishwasher'], bar: ['barmanager', 'bartender', 'barista', 'barback'] };
-export const job = (m) => (m.job ? (has('job_' + m.job) ? t('job_' + m.job) : m.job) : role(m.role));
+export const job = (m) => (m.figure ? m.figure.name : m.job ? (has('job_' + m.job) ? t('job_' + m.job) : m.job) : role(m.role));
 /** A coloured square with an icon, like the tiles of the logo: 1 coral, 2 yellow, 3 teal, 4 cream. */
 export const tile = (ic, color = 3, big = false) => h('span.tile.c' + color + (big ? '.big' : ''), { 'aria-hidden': 'true' }, icon(ic));
 export const roleTile = (r) => tile(ROLES[r], { owner: 2, manager: 3, waiter: 1, kitchen: 4, bar: 1, cashier: 2 }[r]);
+export const linear = (x) => [1, 3, 5].map((i) => parseInt(x.slice(i, i + 2), 16) / 255).map((c) => (c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4));
+/** Black or white, whichever is read better on a colour (#rrggbb). */
+export const ink = (x) => { const [r, g, b] = linear(x), l = 0.2126 * r + 0.7152 * g + 0.0722 * b + 0.05; return 1.05 / l > l / 0.0625 ? '#ffffff' : '#10201f'; };
+/** The figures a venue makes for itself: a name, an icon and a colour over one of the roles. The icons are the FIGURE_ICONS of lib/venues.php. */
+export const FIGURE_ICONS = ['wine', 'martini', 'beer', 'coffee', 'grape', 'pizza', 'soup', 'salad', 'fish', 'beef', 'wheat', 'croissant', 'cake-slice', 'ice-cream-cone', 'flame', 'utensils', 'chef-hat', 'hand-platter', 'concierge-bell', 'door-open',
+  'star', 'crown', 'briefcase', 'banknote', 'key-round', 'shield', 'bike', 'truck', 'car', 'package', 'sparkles', 'washing-machine', 'wrench', 'headset', 'mic', 'camera', 'megaphone', 'languages', 'graduation-cap', 'flower-2', 'leaf', 'heart'];
+export function figureTile(f, big = false) {
+  const x = tile(f.icon, 'x', big);
+  x.style.cssText = `background:${f.color};color:${ink(f.color)}`;
+  return x;
+}
+/** Somebody in a list: the tile and the name of their figure, or of their role. */
+export const memberTile = (m) => (m.figure ? figureTile(m.figure) : roleTile(m.role));
+export const position = (m) => m.figure?.name || role(m.role);
 /** A field that chooses among [value, text, description]. */
 export const select = (label, value, options, o = {}) => h('sav-select', { label, value, 'sheet-on-mobile': true, ...o }, options.map(([v, text, desc]) => h('option', { value: v, 'data-description': desc }, text)));
 export const kindSelect = (value) => select(t('kind'), value, Object.keys(KINDS).map((k) => [k, kind(k)]), { required: true, placeholder: t('kind_ph') });

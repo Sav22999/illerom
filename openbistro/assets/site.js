@@ -21,3 +21,34 @@ if (film) {
   for (const [k, v] of Object.entries({ src: film.getAttribute('src'), poster: film.getAttribute('poster'), ratio: '16:9', muted: '', controls: 'play seek time fullscreen', label: film.getAttribute('aria-label'), 'replay-label': film.dataset.again })) player.setAttribute(k, v);
   film.replaceWith(player);
 }
+
+// a guide: its pictures become those of the device chosen, all together. The choice stays for the other guides
+const devices = document.querySelector('.device'), walk = document.querySelector('.walk');
+if (devices && walk) {
+  const KEY = 'openbistro-help-device', kept = localStorage.getItem(KEY), links = [...devices.querySelectorAll('a')];
+  const pictures = [...walk.querySelectorAll('[data-shots]')].map((img) => {
+    const el = document.createElement('sav-image'), shots = JSON.parse(img.dataset.shots);
+    for (const [k, v] of Object.entries({ alt: img.alt, zoom: '' })) el.setAttribute(k, v);
+    img.replaceWith(el);
+    return [el, shots];
+  });
+  const show = (device) => {
+    // the step in the middle of the window stays there, whatever the height of the pictures: its title where it was, or the same point of its picture
+    const middle = innerHeight / 2, step = [...walk.children].findLast((li) => li.getBoundingClientRect().top < middle), was = step?.getBoundingClientRect();
+    walk.dataset.device = device;
+    for (const [el, shots] of pictures) { const [src, w, h] = shots[device]; el.setAttribute('ratio', `${w}:${h}`); el.setAttribute('src', src); }
+    if (!step) return;
+    const now = step.getBoundingClientRect(), top = was.top >= 0 ? was.top : middle - Math.min(1, (middle - was.top) / was.height) * now.height;
+    scrollBy({ top: now.top - top, behavior: 'instant' });
+  };
+  const known = (x) => links.some((a) => a.dataset.value === x);
+  const ipad = /Macintosh/.test(navigator.userAgent) && navigator.maxTouchPoints > 1; // it says it is a computer
+  const start = new URLSearchParams(location.search).has('device') ? walk.dataset.device : known(kept) ? kept : ipad ? 'tablet' : walk.dataset.device;
+  const group = document.createElement('sav-radio-group');
+  for (const [k, v] of Object.entries({ appearance: 'buttons', 'aria-label': devices.getAttribute('aria-label'), value: start })) group.setAttribute(k, v);
+  group.append(...links.map((a) => { const r = document.createElement('sav-radio'); r.setAttribute('value', a.dataset.value); r.append(...a.childNodes); return r; }));
+  links.forEach((a) => a.remove());
+  devices.append(group);
+  group.addEventListener('change', () => { localStorage.setItem(KEY, group.value); show(group.value); });
+  show(start);
+}

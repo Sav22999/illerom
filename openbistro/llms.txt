@@ -101,18 +101,25 @@ English and Italian today. Others will follow.
 
 ## Guides, step by step and with pictures (add &lang=it for Italian)
 
+- [Open your venue](https://www.illerom.eu/openbistro/help.php?guide=venue): From signing in to the list of what to get ready first.
 - [Add your staff and a tablet](https://www.illerom.eu/openbistro/help.php?guide=staff): Each person gets a role, which decides what they see, and a PIN to use the shared tablets.
+- [Who sees what](https://www.illerom.eu/openbistro/help.php?guide=roles): Six roles, and those you make yourself: each person finds only what they need for their work.
 - [Write the menu](https://www.illerom.eu/openbistro/help.php?guide=menu): Categories, dishes, photos, allergens and variants. You decide what the public sees.
 - [Draw rooms and tables](https://www.illerom.eu/openbistro/help.php?guide=rooms): The map of the app looks like your dining room, so anybody finds a table at a glance.
 - [Open a table and send the order](https://www.illerom.eu/openbistro/help.php?guide=order): From the customers who sit down to the ticket in the kitchen.
+- [Takeaway](https://www.illerom.eu/openbistro/help.php?guide=takeaway): For those who order and come to collect: no table and no cover charge.
+- [Shared tables, seat by seat](https://www.illerom.eu/openbistro/help.php?guide=shared): When people who do not know each other sit at the same long table.
 - [Kitchen and bar](https://www.illerom.eu/openbistro/help.php?guide=kitchen): The tickets arrive by themselves on the screen of whoever prepares them.
 - [Split and close the bill](https://www.illerom.eu/openbistro/help.php?guide=bill): In equal parts, by person, by dish or by amount: the app does the sums.
+- [Correct a mistake](https://www.illerom.eu/openbistro/help.php?guide=fix): A wrong dish, a wrong payment, a bill closed too early: almost everything can be put right.
 - [Move people, join tables, add chairs](https://www.illerom.eu/openbistro/help.php?guide=move): When more friends arrive, or somebody prefers the garden.
 - [Bookings](https://www.illerom.eu/openbistro/help.php?guide=bookings): By phone or from the web, with a table kept free when the time comes.
 - [Menu and orders from the table](https://www.illerom.eu/openbistro/help.php?guide=qr): A code on each table: customers read the menu and, if you want, order from it.
 - [Shifts of the staff](https://www.illerom.eu/openbistro/help.php?guide=shifts): The week of everybody, seen by the staff only when it is ready.
 - [Statistics](https://www.illerom.eu/openbistro/help.php?guide=stats): They come from the bills you close: there is nothing to fill in.
 - [Cover charge, taxes and tips](https://www.illerom.eu/openbistro/help.php?guide=settings): What you set once, and then find on every bill.
+- [Your account](https://www.illerom.eu/openbistro/help.php?guide=account): Theme, language, ways to sign in, and what to do with your data.
+- [Connect your website or another program](https://www.illerom.eu/openbistro/help.php?guide=connect): Keys to read and write from outside, and calls that say what happens.
 
 ## Legal
 

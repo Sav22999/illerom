@@ -189,7 +189,7 @@ function send_code(string $email, string $code, string $lang): void
 function send_invite_mail(string $email, array $venue, array $member, string $by, string $token, string $lang): void
 {
     $T = mail_t($lang);
-    $vars = ['venue' => $venue['name'], 'by' => $by, 'role' => $T['roles'][$member['role']]];
+    $vars = ['venue' => $venue['name'], 'by' => $by, 'role' => figure_of($member)['name'] ?? $T['roles'][$member['role']]];
     send_notice(['email' => $email, 'name' => $member['name'], 'ui_lang' => $lang], fill($T['invite_subject'], $vars), $T['invite_title'],
         [fill($T['hello'], ['name' => $member['name']]), fill($T['invite_body'], $vars), $T['invite_until'], $T['invite_ignore']], app_url() . 'app/?invite=' . $token, $T['invite_button']);
 }

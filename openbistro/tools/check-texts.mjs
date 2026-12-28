@@ -15,14 +15,14 @@ for (const l of others) {
   }
 }
 const source = readFileSync(root + 'assets/i18n-work.js', 'utf8'), once = new Set();
-for (const [, k] of source.matchAll(/\b([a-z][a-z_0-9]*): \['/g)) { if (once.has(k)) bad.push(`${k}: written twice in i18n-work.js`); once.add(k); }
+for (const [, k] of source.matchAll(/\b([a-z][a-z_0-9-]*)'?: \['/g)) { if (once.has(k)) bad.push(`${k}: written twice in i18n-work.js`); once.add(k); }
 const code = readdirSync(root + 'assets').filter((f) => f.endsWith('.js') && !['i18n.js', 'i18n-work.js', 'icons.js'].includes(f)).map((f) => readFileSync(root + 'assets/' + f, 'utf8')).join('\n');
 const words = new Set([...code.matchAll(/'([a-z][a-z_0-9]*)'/g)].map((m) => m[1]));
 for (const [, k] of code.matchAll(/\bt\('([a-z_0-9]+)'\s*[,)]/g)) if (!(k in texts[first])) bad.push(`${k}: used, but there is no text`);
 const php = ['api/index.php', ...readdirSync(root + 'lib').filter((f) => f.endsWith('.php') && !/ \d/.test(f)).map((f) => 'lib/' + f)].map((f) => readFileSync(root + f, 'utf8')).join('\n');
 const outside = ['key_missing', 'key_invalid', 'scope_missing', 'guest_off', 'book_too_many', 'phone_required', 'slot_taken', 'booking_over']; // only other programs and the public pages meet these
 for (const k of new Set([...php.matchAll(/\bfail\('([a-z_]+)'/g)].map((m) => m[1]))) if (!outside.includes(k) && !('err_' + k in texts[first])) bad.push(`err_${k}: the API answers it, but there is no text`);
-const dynamic = /^(err_|kind_|role_|job_|al_|tag_|st_kitchen|st_bar|st_none|shape_|pay_|line_|sc_|ev_|qr_mode_|look_|span_|file_|ad_find_|ad_(requests|users|venues)$|req_(pending|approved|rejected_s)$)/;
+const dynamic = /^(err_|kind_|role_|job_|al_|tag_|st_kitchen|st_bar|st_none|shape_|pay_|line_|sc_|ev_|ic_|qr_mode_|look_|span_|file_|ad_find_|ad_(requests|users|venues)$|req_(pending|approved|rejected_s)$)/;
 for (const k of Object.keys(texts[first])) if (!words.has(k) && !dynamic.test(k)) bad.push(`${k}: never used`);
 // the guides: what they call by name is written on a button or a field of the app, in the same language
 const [helpEn, helpIt] = readFileSync(root + 'lib/help.php', 'utf8').split("\n    'it' => [");

@@ -217,22 +217,32 @@ main > #faq { padding-bottom: clamp(44px, 7vw, 84px); }
 .ask { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 20px 32px; margin-top: 44px; padding: clamp(22px, 3vw, 32px); border-radius: 22px; background: var(--sav-color-surface-2); }
 .ask h2 { font-size: 1.35rem; }
 .ask p { margin-top: 6px; color: var(--sav-color-text-muted); }
-.walk { display: grid; gap: clamp(36px, 6vw, 64px); margin: clamp(32px, 5vw, 48px) 0 0; padding: 0; list-style: none; counter-reset: s; }
-.walk li { display: grid; grid-template-columns: minmax(0, 26rem) minmax(0, 1fr); gap: 20px clamp(28px, 6vw, 80px); align-items: center; counter-increment: s; scroll-margin-top: 90px; }
+.device { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; margin-top: 22px; padding-block: 10px; }
+.device > span { color: var(--sav-color-text-muted); font-weight: 550; }
+.device a { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; color: var(--sav-color-text); font-weight: 550; }
+.device a[aria-current] { font-weight: 700; text-decoration: none; }
+.device .ic { width: 1.15em; height: 1.15em; flex: none; }
+.device sav-radio .ic { margin-inline-end: 7px; vertical-align: -.2em; }
+@media (max-width: 480px) { .device sav-radio .ic { display: none; } }
+@media (min-width: 760px) { .device { position: sticky; top: 68px; z-index: 5; background: color-mix(in srgb, var(--sav-color-bg) 92%, transparent); backdrop-filter: blur(12px); } }
+.walk { display: grid; gap: clamp(36px, 6vw, 64px); margin: clamp(22px, 4vw, 36px) 0 0; overflow-anchor: none; padding: 0; list-style: none; counter-reset: s; }
+.walk li { display: grid; grid-template-columns: minmax(0, 26rem) minmax(0, 1fr); gap: 20px clamp(28px, 6vw, 80px); align-items: center; counter-increment: s; scroll-margin-top: 150px; }
 .walk li > div { display: grid; grid-template-columns: 2.6rem minmax(0, 1fr); gap: 8px 14px; align-items: baseline; }
 .walk li > div::before { content: counter(s); font-size: 2.3rem; line-height: 1; font-weight: 780; letter-spacing: -.04em; color: var(--word-open); }
 .walk h2 { font-size: 1.35rem; }
 .walk p { grid-column: 2; line-height: 1.6; }
-.walk img { display: block; height: auto; border-radius: 22px; border: 1px solid var(--sav-color-border); box-shadow: 0 14px 40px rgb(31 75 87 / .16); }
-.walk .tall { width: min(100%, 300px); }
-.walk .wide { min-width: 0; }
-.walk img.wide { width: 100%; border-radius: 16px; }
+.walk img, .walk sav-image::part(frame) { border-radius: 22px; border: 1px solid var(--sav-color-border); box-shadow: 0 14px 40px rgb(31 75 87 / .16); }
+.walk img { display: block; height: auto; }
+.walk :is(img, sav-image) { width: min(100%, 300px); }
+.walk[data-device="tablet"] :is(img, sav-image) { width: min(100%, 460px); }
+.walk[data-device="computer"] :is(img, sav-image) { width: 100%; }
+.walk[data-device="computer"] img, .walk[data-device="computer"] sav-image::part(frame) { border-radius: 16px; }
 .walk li.plain { grid-template-columns: minmax(0, 40rem); }
-.walk li.wide { grid-template-columns: minmax(0, 1fr); }
-.walk li.wide > div { max-width: 44rem; }
+.walk[data-device="computer"] li { grid-template-columns: minmax(0, 1fr); }
+.walk[data-device="computer"] li > div { max-width: 44rem; }
 .tips { max-width: 48rem; margin-top: clamp(36px, 6vw, 56px); padding: clamp(20px, 3vw, 28px); border-radius: 20px; background: var(--sav-color-surface-2); }
 .tips h2 { font-size: 1.15rem; }
 .tips ul { display: grid; gap: 10px; margin: 12px 0 0; padding-left: 1.2em; line-height: 1.55; }
 .tips li::marker { color: var(--coral); }
 .how .acts { margin-top: 36px; }
-@media (max-width: 760px) { .walk li { grid-template-columns: minmax(0, 1fr); } .walk .tall { margin-inline: auto; } }
+@media (max-width: 760px) { .walk li { grid-template-columns: minmax(0, 1fr); } .walk :is(img, sav-image) { margin-inline: auto; } }

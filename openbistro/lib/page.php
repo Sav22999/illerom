@@ -23,7 +23,7 @@ function page_open(string $lang, string $file, string $title, string $descriptio
     $in = (str_contains($file, '?') ? '&amp;' : '?') . 'lang='; // the same page in a language
     $own = strstr($file, '?') !== false ? strstr($file, '?') . '&amp;' : '?';
     $url = SITE_URL . $file . ($lang === 'it' ? $in . 'it' : '');
-    header('Vary: Accept-Language');
+    header('Vary: Accept-Language', false);
     header('Content-Language: ' . $lang);
     header('X-Content-Type-Options: nosniff');
     header('Referrer-Policy: strict-origin-when-cross-origin');

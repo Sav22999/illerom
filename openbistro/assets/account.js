@@ -113,7 +113,7 @@ async function inviteCard(actions = null) {
     return h('sav-alert', { variant: 'warning', heading: t('inv_bad') }, t('inv_bad_text'), S.user ? h('div.row.top', btn(t('go_on'), { onclick: () => { invite.set(''); go('#/'); } })) : null);
   }
   return h('sav-card', h('div.stack', h('div.row', tile(KINDS[d.kind] || 'store', 1, true), title(d.venue, 1, { size: 3, subtitle: [kind(d.kind), d.city].filter(Boolean).join(' · ') })),
-    h('p', t('inv_text', { name: d.name, role: role(d.role) })), S.user ? null : h('p.muted', t('inv_sign')), d.already ? h('sav-alert', t('err_already_member')) : null, actions?.(d)));
+    h('p', t('inv_text', { name: d.name, role: d.figure || role(d.role) })), S.user ? null : h('p.muted', t('inv_sign')), d.already ? h('sav-alert', t('err_already_member')) : null, actions?.(d)));
 }
 
 export async function invited(root) {

@@ -1,7 +1,8 @@
 <?php
 /**
  * The guides and the questions of help.php, in English and Italian. A step is [title, text, picture]; the pictures are
- * assets/help/<guide>-<picture>-<language>.webp, real screens of the app. What is in <b>…</b> is written on a button or
+ * real screens of the app, one for each device: assets/help/<guide>-<picture>-<language>.webp is the phone, with -t before
+ * .webp the tablet, with -d the computer. What is in <b>…</b> is written on a button or
  * a field of the app: tools/check-texts.mjs looks for it among the texts of the app, so a guide cannot fall behind;
  * {amount} is written there as in the app, and is not shown.
  */
@@ -10,31 +11,49 @@ declare(strict_types=1);
 
 /** The groups, and the guides in each: [icon, colour of the tile]. */
 const HELP = [
-    'start' => ['staff' => ['users', 2], 'menu' => ['utensils', 1], 'rooms' => ['armchair', 3]],
-    'service' => ['order' => ['concierge-bell', 1], 'kitchen' => ['chef-hat', 4], 'bill' => ['receipt', 2], 'move' => ['move', 3]],
+    'start' => ['venue' => ['store', 1], 'staff' => ['users', 2], 'roles' => ['id-card', 4], 'menu' => ['utensils', 1], 'rooms' => ['armchair', 3]],
+    'service' => ['order' => ['concierge-bell', 1], 'takeaway' => ['shopping-bag', 2], 'shared' => ['rectangle-ellipsis', 3], 'kitchen' => ['chef-hat', 4], 'bill' => ['receipt', 2], 'fix' => ['undo', 1], 'move' => ['move', 3]],
     'guests' => ['bookings' => ['calendar-days', 2], 'qr' => ['qr-code', 1]],
-    'office' => ['shifts' => ['calendar-clock', 4], 'stats' => ['chart-column', 3], 'settings' => ['settings', 2]],
+    'office' => ['shifts' => ['calendar-clock', 4], 'stats' => ['chart-column', 3], 'settings' => ['settings', 2], 'account' => ['user', 1], 'connect' => ['webhook', 4]],
 ];
+
+/** The devices the pictures are of: [icon, the end of the name of their files]. */
+const HELP_DEVICES = ['phone' => ['smartphone', ''], 'tablet' => ['tablet', '-t'], 'computer' => ['monitor', '-d']];
 
 const HELP_TEXTS = [
     'en' => [
-        'title' => 'OpenBistro help: guides with pictures and questions', 'description' => 'How to use OpenBistro, step by step and with pictures: staff and tablets, menu, tables, orders, kitchen, bill, bookings, QR codes, shifts and statistics.',
-        'h1' => 'Help', 'sub' => 'Short guides with pictures of the app. Each one takes a couple of minutes.',
+        'title' => 'OpenBistro help: guides with pictures and questions', 'description' => 'How to use OpenBistro, step by step and with pictures for phone, tablet and computer: staff, menu, tables, orders, takeaway, kitchen, bill, bookings, QR codes, shifts and statistics.',
+        'h1' => 'Help', 'sub' => 'Short guides with pictures of the app, on a phone, a tablet or a computer. Each one takes a couple of minutes.',
         'groups' => ['start' => 'Get ready', 'service' => 'During service', 'guests' => 'Your customers', 'office' => 'Behind the scenes'],
-        'steps' => '{n} steps', 'all' => 'All the guides', 'next' => 'Next guide', 'tips' => 'Good to know', 'faq_title' => 'Questions', 'other_q' => 'Looking for price, data or languages? See the <a href="{home}#faq">questions about the project</a>.',
+        'steps' => '{n} steps', 'device' => 'Pictures on', 'devices' => ['phone' => 'Phone', 'tablet' => 'Tablet', 'computer' => 'Computer'], 'all' => 'All the guides', 'next' => 'Next guide', 'tips' => 'Good to know', 'faq_title' => 'Questions', 'other_q' => 'Looking for price, data or languages? See the <a href="{home}#faq">questions about the project</a>.',
         'missing' => 'Did not find it?', 'missing_text' => 'Write to us: the answer may become a guide.', 'write' => 'Write to us', 'demo' => 'OpenBistro in ten seconds', 'again' => 'Watch again', 'demo_text' => 'A table opens, the order goes to the kitchen, the bill is split.',
         'guides' => [
+            'venue' => ['Open your venue', 'From signing in to the list of what to get ready first.', [
+                ['Sign in', 'Write your email and type the code you receive: there is no password to remember. You can also choose <b>Continue with Google</b> or your SavAccount.', 'signin'],
+                ['Ask for your venue', 'While OpenBistro is in testing, venues open on request. Write the name and the city, add a few words if you like, and tap <b>Send the request</b>. The answer comes by email.', 'ask'],
+                ['Create it', 'Once the request is accepted, tap <b>New venue</b>. Check the currency and the time zone: prices and hours depend on them. You can change everything later.', 'new'],
+                ['Follow the list', 'Under <b>Get ready</b> you find what to do first: contacts, menu, tables, staff. Each line leads to its page and gets a tick when it is done.', 'steps'],
+            ], ['With one account you can have more than one venue, and work in those of others.', 'Somebody has invited you to their venue? No request is needed: open the link in the email and choose <b>Join the staff</b>.']],
             'staff' => ['Add your staff and a tablet', 'Each person gets a role, which decides what they see, and a PIN to use the shared tablets.', [
                 ['Add a person', 'Open <b>Staff</b> and tap <b>Add a person</b>. Write their name and choose the role. The job, like head waiter or runner, only helps you recognise who does what.', 'person'],
                 ['Give a PIN, an email, or both', 'With the PIN they use the shared tablets. With the email they receive a personal link and get in from their own phone too.', null],
                 ['Connect a tablet', 'Open <b>Devices</b>, tap <b>Add a device</b> and give it a name. You get a code of 8 characters: on the tablet open the app, choose <b>Connect a shared device</b> and type it.', 'device'],
                 ['Tap your name, type your PIN', 'From now on the tablet shows the names of the staff. Whoever picks it up taps their own and types the PIN; left alone, it locks by itself.', 'lock'],
             ], ['To take a tablet away from a person who leaves, open them in <b>Staff</b> and use <b>Remove from the staff</b>: their PIN stops working at once.', 'After how many minutes a tablet locks is in <b>Settings</b>, under <b>Lock shared devices after</b>.']],
+            'roles' => ['Who sees what', 'Six roles, and those you make yourself: each person finds only what they need for their work.', [
+                ['The six roles', 'At the end of the <b>Staff</b> page open <b>What each role is for</b>. You choose the role when you add a person.', 'list'],
+                ['In the dining room', 'A <b>Waiter</b> has tables, orders, tickets, bills and bookings. A dish that is ready, or a payment already taken, is corrected by the till or by a manager.', 'waiter'],
+                ['In the kitchen and at the bar', 'A person of the <b>Kitchen</b> sees the tickets, the menu to say what has run out, and the shifts. Whoever works at the <b>Bar</b> can also take orders and bills at the counter.', 'cook'],
+                ['At the till', 'A <b>Cashier</b> looks after the bills and may also give discounts, take back a payment and open a closed bill again.', null],
+                ['Who runs the venue', 'A <b>Manager</b> writes menu, rooms, shifts and staff, and sees the statistics. An <b>Owner</b> can also choose managers and other owners, connect other programs and delete the venue.', null],
+                ['A role of your own', 'Do you need a sommelier or a rider? On the <b>Staff</b> page tap <b>New role</b>: name, description, icon and colour are up to you, and with <b>Sees and does the same as</b> you choose which role its permissions come from. You then find it in the list when you add a person.', 'figure'],
+            ], ['To change a role open the person in <b>Staff</b>. There you can also stop their access for a while, without removing them.', 'The job, like chef or sommelier, is only a description: what a person can do depends on the role.']],
             'menu' => ['Write the menu', 'Categories, dishes, photos, allergens and variants. You decide what the public sees.', [
                 ['Add a dish', 'Open <b>Menu</b> and tap <b>Add a dish</b>. The name, the price and the category are enough; the rest can come later.', 'dish'],
                 ['Allergens and variants', 'Touch the allergens the dish contains, or turn on <b>Checked: it contains none</b>. With <b>Add a group</b> you write the choices, like size or cooking, each with its extra price. Under <b>What can be left out</b> you list the ingredients that somebody may not want.', 'options'],
                 ['When a dish runs out', 'Touch the symbol beside the price and choose <b>Sold out for today</b>: tomorrow morning it comes back by itself. On the public menu it stays in grey, or disappears if you prefer.', 'stock'],
                 ['Publish it', 'In <b>Public page</b> turn on <b>Publish the menu</b>. There you find the address, the QR code to print and the opening hours.', 'page'],
+                ['In two languages', 'Still in <b>Public page</b> choose the <b>Second language</b>. Each dish then has a second name and a second description, for guests from abroad.', 'lang'],
                 ['What customers see', 'Dishes, photos, prices and allergens, in the language they choose. No app and no account.', 'guest'],
             ], ['A price you change today does not touch the orders already taken.', 'Whether a category goes to the kitchen, to the bar or to nobody is decided in the category, with the pencil beside its name.']],
             'rooms' => ['Draw rooms and tables', 'The map of the app looks like your dining room, so anybody finds a table at a glance.', [
@@ -52,6 +71,17 @@ const HELP_TEXTS = [
                 ['Send', 'Check the list and tap <b>Send</b>. Kitchen and bar see it at once, each with its own dishes.', 'send'],
                 ['One course at a time', 'The courses after the first can wait: they reach the kitchen when you tap <b>Start it now</b>.', 'course'],
             ], ['For somebody who takes the food away use <b>Takeaway</b>: a name is enough, and an hour if you like.', 'Do you remember the dish and not the table? The search above the map finds tables by what they ordered.']],
+            'takeaway' => ['Takeaway', 'For those who order and come to collect: no table and no cover charge.', [
+                ['Write who it is for', 'In <b>Tables</b> tap <b>Takeaway</b>. A name helps to recognise it; the phone and the hour are optional.', 'new'],
+                ['Choose the dishes and send', 'From here on it is an order like the others: dishes, notes, <b>Send</b>. The ticket carries the name and the time.', 'dishes'],
+                ['Find it again', 'Under the map, in <b>Takeaway and without a table</b>, you see each one with its hour and whether it is ready.', 'list'],
+                ['Hand it over', 'Open it, tap <b>Bill</b>, take the payment and close.', 'bill'],
+            ], ['The statistics count takeaway on its own too.', 'Does the customer decide to stay? On the order touch the three dots, then <b>Change table</b>.']],
+            'shared' => ['Shared tables, seat by seat', 'When people who do not know each other sit at the same long table.', [
+                ['See the free seats', 'On the map a shared table says how many seats are taken, and the chairs in use are coloured.', 'map'],
+                ['Give out the seats', 'Touch the table and set <b>How many people?</b>: the app picks seats side by side. To choose others touch the numbers, then tap <b>Open the table</b>.', 'seats'],
+                ['Each party has its own bill', 'The order carries the numbers of the seats. Dishes, tickets and payment stay apart from those of the others at the table.', 'order'],
+            ], ['To make a table shared turn on <b>Shared table</b> in the editor of the rooms.', 'Two parties at the table know each other? <b>Change table</b> puts one together with the other: one order and one bill.']],
             'kitchen' => ['Kitchen and bar', 'The tickets arrive by themselves on the screen of whoever prepares them.', [
                 ['Read the tickets', 'The oldest is first. Notes and what to leave out are in red, <b>Changed</b> marks a dish that is no longer as it was sent, and the clock says how long the table has been waiting.', 'tickets'],
                 ['Say it is ready', 'Touch a dish when it is ready, or <b>All ready</b> for the whole ticket.', null],
@@ -64,6 +94,13 @@ const HELP_TEXTS = [
                 ['Take the payment', 'Choose cash, card or voucher, add a tip if there is one, and tap <b>Take {amount}</b>. Repeat for each person.', 'pay'],
                 ['Close', 'When everything has been paid, <b>Close the bill</b> frees the table.', 'close'],
             ], ['OpenBistro does not take money and does not print fiscal receipts: it writes down how each one paid.', 'Closed by mistake? Open the bill from the list and use <b>Open again</b>.']],
+            'fix' => ['Correct a mistake', 'A wrong dish, a wrong payment, a bill closed too early: almost everything can be put right.', [
+                ['Change a dish already sent', 'Touch it on the order. Until it is ready you can change quantity, choices and note: the kitchen sees <b>Changed</b> on its ticket.', 'dish'],
+                ['Cancel a dish', 'In the same window choose <b>Cancel the dish</b>. It leaves the bill, and the kitchen is told. You can write why.', 'cancel'],
+                ['Marked as served by mistake', 'Touch the dish and choose <b>Not served yet</b>: it goes back among those to bring.', null],
+                ['A wrong payment', 'On the bill, beside the payment, touch <b>Take back</b>. It stays in the list, marked, and the sum has to be paid again.', 'payment'],
+                ['A bill closed too early', 'In <b>Bill</b> open it from <b>Closed bills</b> and choose <b>Open again</b>. The payments stay as they are.', 'reopen'],
+            ], ['Payments, closed bills and dishes already prepared are corrected by the till, by a manager or by an owner.', 'Did nobody order in the end? On the order touch the three dots, then <b>Cancel the order</b>: the table is free again.']],
             'move' => ['Move people, join tables, add chairs', 'When more friends arrive, or somebody prefers the garden.', [
                 ['Change table', 'On the order touch the three dots, then <b>Change table</b>. Order and bill follow the people.', 'menu'],
                 ['Move only some of them', 'With <b>Move some of the people</b> you choose how many go and which dishes they take with them.', 'some'],
@@ -98,6 +135,17 @@ const HELP_TEXTS = [
                 ['Taxes', 'Write your rates and choose the main one. Each category or dish can have another, and you can type the price with the tax or without.', 'taxes'],
                 ['Tips', 'Turn on <b>Write down the tips</b> if you want to note them when somebody pays. They stay out of the takings.', null],
             ], ['The right rates depend on your country and on what you sell: ask your accountant.']],
+            'account' => ['Your account', 'Theme, language, ways to sign in, and what to do with your data.', [
+                ['Theme and language', 'Touch your initials and open <b>My account</b>. Under <b>Theme and language</b> you choose how you see the app: for the others nothing changes.', 'look'],
+                ['Sign in more quickly', 'Under <b>Ways to sign in</b> link Google or SavAccount. The code by email goes on working.', 'ways'],
+                ['Your data', '<b>Download my data</b> gives you a file with everything OpenBistro knows about you. <b>Delete my account</b> removes it for good; the venues you work in stay.', 'data'],
+            ], ['Are you the only owner of a venue? First delete the venue, or choose another owner: the app tells you which ones.']],
+            'connect' => ['Connect your website or another program', 'Keys to read and write from outside, and calls that say what happens.', [
+                ['Ask to be enabled', 'For now the function is turned on account by account: write to us and say what you would like to connect. Then the owner of the venue finds <b>API and webhooks</b>.', null],
+                ['Create a key', 'Tap <b>New key</b>, write what it is for and choose only what that program needs. Copy it at once: it is shown only that time.', 'key'],
+                ['Be told what happens', 'With <b>New webhook</b> OpenBistro calls an address of yours when an order is sent, a dish is ready or a booking arrives. <b>Try it</b> sends a test call.', 'hook'],
+                ['Give the instructions to who writes the program', 'The <a href="developers.php">page for developers</a> lists every function, with examples.', null],
+            ], ['One key for each program: if one is lost you delete only that, and the others go on working.', 'A key is like a password: never put it in the pages of a website, where anybody can read it.']],
         ],
         'faq' => [
             ['Do I have to refresh the page to see new orders?', 'No. Tables, tickets, bills, bookings and shifts update by themselves on every screen, in a couple of seconds.'],
@@ -112,23 +160,38 @@ const HELP_TEXTS = [
         ],
     ],
     'it' => [
-        'title' => 'Aiuto di OpenBistro: guide con immagini e domande', 'description' => 'Come usare OpenBistro, passo per passo e con le immagini: staff e tablet, menu, tavoli, comande, cucina, conto, prenotazioni, QR code, turni e statistiche.',
-        'h1' => 'Aiuto', 'sub' => 'Guide brevi con le immagini dell’app. Per ognuna bastano un paio di minuti.',
+        'title' => 'Aiuto di OpenBistro: guide con immagini e domande', 'description' => 'Come usare OpenBistro, passo per passo e con le immagini per telefono, tablet e computer: staff, menu, tavoli, comande, asporto, cucina, conto, prenotazioni, QR code, turni e statistiche.',
+        'h1' => 'Aiuto', 'sub' => 'Guide brevi con le immagini dell’app, su telefono, tablet o computer. Per ognuna bastano un paio di minuti.',
         'groups' => ['start' => 'Per cominciare', 'service' => 'Durante il servizio', 'guests' => 'I tuoi clienti', 'office' => 'Dietro le quinte'],
-        'steps' => '{n} passi', 'all' => 'Tutte le guide', 'next' => 'Guida successiva', 'tips' => 'Buono a sapersi', 'faq_title' => 'Domande', 'other_q' => 'Cerchi prezzo, dati o lingue? Guarda le <a href="{home}#faq">domande sul progetto</a>.',
+        'steps' => '{n} passi', 'device' => 'Immagini su', 'devices' => ['phone' => 'Telefono', 'tablet' => 'Tablet', 'computer' => 'Computer'], 'all' => 'Tutte le guide', 'next' => 'Guida successiva', 'tips' => 'Buono a sapersi', 'faq_title' => 'Domande', 'other_q' => 'Cerchi prezzo, dati o lingue? Guarda le <a href="{home}#faq">domande sul progetto</a>.',
         'missing' => 'Non l’hai trovato?', 'missing_text' => 'Scrivici: la risposta può diventare una guida.', 'write' => 'Scrivici', 'demo' => 'OpenBistro in dieci secondi', 'again' => 'Riguarda', 'demo_text' => 'Un tavolo si apre, la comanda va in cucina, il conto si divide.',
         'guides' => [
+            'venue' => ['Apri il tuo locale', 'Dall’accesso all’elenco di quello che conviene preparare subito.', [
+                ['Accedi', 'Scrivi la tua email e il codice che ricevi: non c’è una password da ricordare. Puoi anche scegliere <b>Continua con Google</b> o il tuo SavAccount.', 'signin'],
+                ['Chiedi il tuo locale', 'Finché OpenBistro è in prova, i locali si aprono su richiesta. Scrivi il nome e la città, aggiungi due parole se vuoi e tocca <b>Manda la richiesta</b>. La risposta arriva via email.', 'ask'],
+                ['Crealo', 'Quando la richiesta è accettata, tocca <b>Nuovo locale</b>. Controlla la valuta e il fuso orario: da lì dipendono prezzi e orari. Potrai cambiare tutto anche dopo.', 'new'],
+                ['Segui l’elenco', 'In <b>Per cominciare</b> trovi cosa fare prima: contatti, menu, tavoli, staff. Ogni riga porta alla sua pagina e, quando è fatta, ha la spunta.', 'steps'],
+            ], ['Con un solo account puoi avere più locali, e lavorare in quelli di altri.', 'Ti hanno invitato in un locale? Non serve una richiesta: apri il link nell’email e scegli <b>Entra nello staff</b>.']],
             'staff' => ['Aggiungi lo staff e un tablet', 'Ogni persona ha un ruolo, che decide cosa vede, e un PIN per usare i tablet condivisi.', [
                 ['Aggiungi una persona', 'Apri <b>Staff</b> e tocca <b>Aggiungi una persona</b>. Scrivi il nome e scegli il ruolo. La mansione, come capo sala o runner, serve solo a riconoscere chi fa cosa.', 'person'],
                 ['Dai un PIN, un’email o entrambi', 'Con il PIN usa i tablet condivisi. Con l’email riceve un link personale ed entra anche dal suo telefono.', null],
                 ['Collega un tablet', 'Apri <b>Dispositivi</b>, tocca <b>Aggiungi un dispositivo</b> e dagli un nome. Ricevi un codice di 8 caratteri: sul tablet apri l’app, scegli <b>Collega un dispositivo condiviso</b> e scrivilo.', 'device'],
                 ['Tocca il tuo nome, scrivi il PIN', 'Da ora il tablet mostra i nomi dello staff. Chi lo prende in mano tocca il suo e scrive il PIN; se resta fermo, si blocca da solo.', 'lock'],
             ], ['Se una persona va via, aprila in <b>Staff</b> e usa <b>Togli dallo staff</b>: il suo PIN smette subito di funzionare.', 'Dopo quanti minuti si blocca un tablet lo scegli in <b>Impostazioni</b>, alla voce <b>Blocca i dispositivi condivisi dopo</b>.']],
+            'roles' => ['Chi vede cosa', 'Sei ruoli, più quelli che crei tu: ogni persona trova solo quello che le serve per lavorare.', [
+                ['I sei ruoli', 'In fondo alla pagina <b>Staff</b> apri <b>A cosa serve ogni ruolo</b>. Il ruolo lo scegli quando aggiungi una persona.', 'list'],
+                ['In sala', 'Chi ha il ruolo <b>Sala</b> trova tavoli, comande, cucina, conti e prenotazioni. Un piatto già pronto, o un pagamento già preso, lo corregge la cassa o un responsabile.', 'waiter'],
+                ['In cucina e al bar', 'Chi sta in <b>Cucina</b> vede le comande da preparare, il menu per segnare cosa è finito e i turni. Chi sta al <b>Bar</b> può anche prendere comande e conti al bancone.', 'cook'],
+                ['Alla cassa', 'Chi sta in <b>Cassa</b> segue i conti e può anche fare sconti, annullare un pagamento e riaprire un conto chiuso.', null],
+                ['Chi gestisce il locale', 'Un <b>Responsabile</b> scrive menu, sale, turni e staff, e vede le statistiche. Un <b>Titolare</b> può anche scegliere responsabili e altri titolari, collegare altri programmi ed eliminare il locale.', null],
+                ['Una figura tutta tua', 'Ti serve un sommelier o un rider? Nella pagina <b>Staff</b> tocca <b>Nuova figura</b>: nome, descrizione, icona e colore li scegli tu, e con <b>Vede e fa le stesse cose di</b> decidi da quale ruolo prende i permessi. Poi la trovi nell’elenco quando aggiungi una persona.', 'figure'],
+            ], ['Per cambiare un ruolo apri la persona in <b>Staff</b>. Lì puoi anche sospendere il suo accesso per un po’, senza toglierla.', 'La mansione, come chef o sommelier, è solo una descrizione: cosa può fare una persona dipende dal ruolo.']],
             'menu' => ['Scrivi il menu', 'Categorie, piatti, foto, allergeni e varianti. Decidi tu cosa vede il pubblico.', [
                 ['Aggiungi un piatto', 'Apri <b>Menu</b> e tocca <b>Aggiungi un piatto</b>. Bastano il nome, il prezzo e la categoria; il resto può arrivare dopo.', 'dish'],
                 ['Allergeni e varianti', 'Tocca gli allergeni che il piatto contiene, oppure accendi <b>Controllato: non ne contiene</b>. Con <b>Aggiungi un gruppo</b> scrivi le scelte, come formato o cottura, ognuna con il suo supplemento. In <b>Cosa si può togliere</b> elenchi gli ingredienti che qualcuno può non volere.', 'options'],
                 ['Quando un piatto finisce', 'Tocca il simbolo accanto al prezzo e scegli <b>Esaurito per oggi</b>: domani mattina torna da solo. Nel menu pubblico resta in grigio, oppure sparisce se preferisci.', 'stock'],
                 ['Pubblicalo', 'In <b>Pagina pubblica</b> accendi <b>Pubblica il menu</b>. Lì trovi l’indirizzo, il QR code da stampare e gli orari di apertura.', 'page'],
+                ['In due lingue', 'Sempre in <b>Pagina pubblica</b> scegli la <b>Seconda lingua</b>. Ogni piatto ha così un secondo nome e una seconda descrizione, per chi viene dall’estero.', 'lang'],
                 ['Cosa vedono i clienti', 'Piatti, foto, prezzi e allergeni, nella lingua che scelgono. Senza app e senza account.', 'guest'],
             ], ['Un prezzo cambiato oggi non tocca le comande già prese.', 'Se una categoria va in cucina, al bar o a nessuno lo decidi nella categoria, con la matita accanto al suo nome.']],
             'rooms' => ['Disegna sale e tavoli', 'La mappa dell’app somiglia alla tua sala, così chiunque trova un tavolo a colpo d’occhio.', [
@@ -146,6 +209,17 @@ const HELP_TEXTS = [
                 ['Manda', 'Controlla l’elenco e tocca <b>Manda</b>. Cucina e bar lo vedono subito, ognuno con i suoi piatti.', 'send'],
                 ['Una portata alla volta', 'Le portate dopo la prima possono aspettare: arrivano in cucina quando tocchi <b>Fai partire</b>.', 'course'],
             ], ['Per chi porta via usa <b>Asporto</b>: basta un nome e, se vuoi, un orario.', 'Ricordi il piatto e non il tavolo? La ricerca sopra la mappa trova i tavoli da quello che hanno ordinato.']],
+            'takeaway' => ['Asporto', 'Per chi ordina e passa a ritirare: senza tavolo e senza coperto.', [
+                ['Scrivi per chi è', 'In <b>Tavoli</b> tocca <b>Asporto</b>. Un nome aiuta a riconoscerlo; il telefono e l’orario sono facoltativi.', 'new'],
+                ['Scegli i piatti e manda', 'Da qui in poi è una comanda come le altre: piatti, note, <b>Manda</b>. In cucina si leggono il nome e l’orario.', 'dishes'],
+                ['Ritrovalo', 'Sotto la mappa, in <b>Asporto e senza tavolo</b>, vedi ognuno con il suo orario e se è pronto.', 'list'],
+                ['Consegnalo', 'Aprilo, tocca <b>Conto</b>, incassa e chiudi.', 'bill'],
+            ], ['Le statistiche contano l’asporto anche per conto suo.', 'Il cliente decide di fermarsi? Nella comanda tocca i tre puntini, poi <b>Cambia tavolo</b>.']],
+            'shared' => ['Tavolate condivise, posto per posto', 'Quando persone che non si conoscono siedono allo stesso tavolo lungo.', [
+                ['Guarda i posti liberi', 'Sulla mappa una tavolata condivisa dice quanti posti sono occupati, e le sedie in uso sono colorate.', 'map'],
+                ['Assegna i posti', 'Tocca il tavolo e imposta <b>Quante persone?</b>: l’app sceglie posti vicini. Per cambiarli tocca i numeri, poi <b>Apri il tavolo</b>.', 'seats'],
+                ['Ogni gruppo ha il suo conto', 'La comanda porta i numeri dei posti. Piatti, cucina e pagamento restano separati da quelli degli altri al tavolo.', 'order'],
+            ], ['Per rendere condiviso un tavolo accendi <b>Tavolata condivisa</b> nell’editor delle sale.', 'Due gruppi al tavolo si conoscono? <b>Cambia tavolo</b> unisce uno all’altro: una comanda e un conto soli.']],
             'kitchen' => ['Cucina e bar', 'Le comande arrivano da sole sullo schermo di chi le prepara.', [
                 ['Leggi le comande', 'La più vecchia è la prima. Le note e gli ingredienti da togliere sono in rosso, <b>Modificato</b> segna un piatto che non è più come era stato mandato, e l’orologio dice da quanto aspetta il tavolo.', 'tickets'],
                 ['Segna che è pronto', 'Tocca un piatto quando è pronto, oppure <b>Tutto pronto</b> per tutta la comanda.', null],
@@ -158,6 +232,13 @@ const HELP_TEXTS = [
                 ['Incassa', 'Scegli contanti, carta o buono pasto, aggiungi la mancia se c’è e tocca <b>Incassa {amount}</b>. Ripeti per ogni persona.', 'pay'],
                 ['Chiudi', 'Quando è tutto pagato, <b>Chiudi il conto</b> libera il tavolo.', 'close'],
             ], ['OpenBistro non incassa e non emette scontrini fiscali: segna come ha pagato ognuno.', 'Chiuso per sbaglio? Apri il conto dall’elenco e usa <b>Riapri</b>.']],
+            'fix' => ['Correggi un errore', 'Un piatto sbagliato, un pagamento sbagliato, un conto chiuso troppo presto: quasi tutto si rimette a posto.', [
+                ['Cambia un piatto già mandato', 'Toccalo nella comanda. Finché non è pronto puoi cambiare quantità, scelte e nota: la cucina vede <b>Modificato</b> sulla sua comanda.', 'dish'],
+                ['Annulla un piatto', 'Nella stessa finestra scegli <b>Annulla il piatto</b>. Esce dal conto, e la cucina viene avvisata. Puoi scrivere il perché.', 'cancel'],
+                ['Segnato servito per sbaglio', 'Tocca il piatto e scegli <b>Non ancora servito</b>: torna tra quelli da portare.', null],
+                ['Un pagamento sbagliato', 'Nel conto, accanto al pagamento, tocca <b>Annulla pagamento</b>. Resta nell’elenco, segnato, e la somma torna da pagare.', 'payment'],
+                ['Un conto chiuso troppo presto', 'In <b>Conto</b> aprilo da <b>Conti chiusi</b> e scegli <b>Riapri</b>. I pagamenti restano come sono.', 'reopen'],
+            ], ['Pagamenti, conti chiusi e piatti già preparati li corregge la cassa, un responsabile o un titolare.', 'Alla fine non ha ordinato nessuno? Nella comanda tocca i tre puntini, poi <b>Annulla la comanda</b>: il tavolo torna libero.']],
             'move' => ['Sposta persone, unisci tavoli, aggiungi sedie', 'Quando arrivano altri amici, o qualcuno preferisce il giardino.', [
                 ['Cambia tavolo', 'Nella comanda tocca i tre puntini, poi <b>Cambia tavolo</b>. Comanda e conto seguono le persone.', 'menu'],
                 ['Sposta solo alcuni', 'Con <b>Sposta alcune persone</b> scegli quanti vanno via e quali piatti portano con sé.', 'some'],
@@ -192,6 +273,17 @@ const HELP_TEXTS = [
                 ['Tasse', 'Scrivi le tue aliquote e scegli la principale. Ogni categoria o piatto può averne un’altra, e puoi scrivere il prezzo con la tassa o senza.', 'taxes'],
                 ['Mance', 'Accendi <b>Segna le mance</b> se vuoi annotarle quando qualcuno paga. Restano fuori dall’incasso.', null],
             ], ['Le aliquote giuste dipendono dal paese e da cosa vendi: chiedi al commercialista.']],
+            'account' => ['Il tuo account', 'Tema, lingua, modi di accedere e cosa fare con i tuoi dati.', [
+                ['Tema e lingua', 'Tocca le tue iniziali e apri <b>Il mio account</b>. In <b>Tema e lingua</b> scegli come vedi l’app: per gli altri non cambia nulla.', 'look'],
+                ['Accedi più in fretta', 'In <b>Modi di accedere</b> collega Google o SavAccount. Il codice via email continua a funzionare.', 'ways'],
+                ['I tuoi dati', '<b>Scarica i miei dati</b> ti dà un file con tutto quello che OpenBistro sa di te. <b>Elimina il mio account</b> lo cancella per sempre; i locali in cui lavori restano.', 'data'],
+            ], ['Sei l’unico titolare di un locale? Prima elimina il locale, o scegli un altro titolare: l’app ti dice quali.']],
+            'connect' => ['Collega il tuo sito o un altro programma', 'Chiavi per leggere e scrivere da fuori, e chiamate che dicono cosa succede.', [
+                ['Chiedi di essere abilitato', 'Per ora la funzione si attiva account per account: scrivici e racconta cosa vorresti collegare. Poi il titolare del locale trova <b>API e webhook</b>.', null],
+                ['Crea una chiave', 'Tocca <b>Nuova chiave</b>, scrivi a cosa serve e scegli solo quello di cui quel programma ha bisogno. Copiala subito: si vede solo quella volta.', 'key'],
+                ['Fatti dire cosa succede', 'Con <b>Nuovo webhook</b> OpenBistro chiama un tuo indirizzo quando una comanda parte, un piatto è pronto o arriva una prenotazione. <b>Provalo</b> manda una chiamata di prova.', 'hook'],
+                ['Dai le istruzioni a chi scrive il programma', 'La <a href="developers.php">pagina per sviluppatori</a> elenca tutte le funzioni, con gli esempi.', null],
+            ], ['Una chiave per ogni programma: se una va persa elimini solo quella, e le altre continuano a funzionare.', 'Una chiave è come una password: non metterla mai nelle pagine di un sito, dove chiunque può leggerla.']],
         ],
         'faq' => [
             ['Devo ricaricare la pagina per vedere le nuove comande?', 'No. Tavoli, comande, conti, prenotazioni e turni si aggiornano da soli su ogni schermo, in un paio di secondi.'],
@@ -225,6 +317,27 @@ function help_url(string $guide, string $lang): string
 {
     $q = http_build_query(array_filter(['guide' => $guide, 'lang' => $lang === 'it' ? 'it' : '']), '', '&amp;');
     return 'help.php' . ($q ? "?$q" : '');
+}
+
+/** What the visitor holds, as far as the browser says: the pictures start from there. */
+function help_device(): string
+{
+    $asked = $_GET['device'] ?? '';
+    if (is_string($asked) && isset(HELP_DEVICES[$asked])) return $asked;
+    $ua = (string)($_SERVER['HTTP_USER_AGENT'] ?? '');
+    return preg_match('/iPad|Tablet|Silk|Android(?!.*Mobile)/i', $ua) ? 'tablet' : (preg_match('/Mobi|iPhone/i', $ua) ? 'phone' : 'computer');
+}
+
+/** The files of a picture, device by device: [address, width, height]. The phone is always there, and stands in for who has none. */
+function help_shots(string $name, string $lang): array
+{
+    $out = [];
+    foreach (HELP_DEVICES as $device => [, $end]) {
+        $file = "assets/help/$name-$lang$end.webp";
+        $size = @getimagesize(dirname(__DIR__) . '/' . $file);
+        $out[$device] = $size ? [$file . '?v=' . filemtime(dirname(__DIR__) . '/' . $file), $size[0], $size[1]] : ($out['phone'] ?? null);
+    }
+    return array_filter($out);
 }
 
 /** What search engines are told: the questions, or the steps of a guide. */

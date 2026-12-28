@@ -20,6 +20,16 @@
     <xhtml:link rel="alternate" hreflang="it" href="https://www.illerom.eu/openbistro/help.php?lang=it"/>
     <xhtml:link rel="alternate" hreflang="x-default" href="https://www.illerom.eu/openbistro/help.php"/>
   </url>
+  <url><loc>https://www.illerom.eu/openbistro/help.php?guide=venue</loc><lastmod>2026-12-28</lastmod>
+    <xhtml:link rel="alternate" hreflang="en" href="https://www.illerom.eu/openbistro/help.php?guide=venue"/>
+    <xhtml:link rel="alternate" hreflang="it" href="https://www.illerom.eu/openbistro/help.php?guide=venue&amp;lang=it"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://www.illerom.eu/openbistro/help.php?guide=venue"/>
+  </url>
+  <url><loc>https://www.illerom.eu/openbistro/help.php?guide=venue&amp;lang=it</loc><lastmod>2026-12-28</lastmod>
+    <xhtml:link rel="alternate" hreflang="en" href="https://www.illerom.eu/openbistro/help.php?guide=venue"/>
+    <xhtml:link rel="alternate" hreflang="it" href="https://www.illerom.eu/openbistro/help.php?guide=venue&amp;lang=it"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://www.illerom.eu/openbistro/help.php?guide=venue"/>
+  </url>
   <url><loc>https://www.illerom.eu/openbistro/help.php?guide=staff</loc><lastmod>2026-12-28</lastmod>
     <xhtml:link rel="alternate" hreflang="en" href="https://www.illerom.eu/openbistro/help.php?guide=staff"/>
     <xhtml:link rel="alternate" hreflang="it" href="https://www.illerom.eu/openbistro/help.php?guide=staff&amp;lang=it"/>
@@ -29,6 +39,16 @@
     <xhtml:link rel="alternate" hreflang="en" href="https://www.illerom.eu/openbistro/help.php?guide=staff"/>
     <xhtml:link rel="alternate" hreflang="it" href="https://www.illerom.eu/openbistro/help.php?guide=staff&amp;lang=it"/>
     <xhtml:link rel="alternate" hreflang="x-default" href="https://www.illerom.eu/openbistro/help.php?guide=staff"/>
+  </url>
+  <url><loc>https://www.illerom.eu/openbistro/help.php?guide=roles</loc><lastmod>2026-12-28</lastmod>
+    <xhtml:link rel="alternate" hreflang="en" href="https://www.illerom.eu/openbistro/help.php?guide=roles"/>
+    <xhtml:link rel="alternate" hreflang="it" href="https://www.illerom.eu/openbistro/help.php?guide=roles&amp;lang=it"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://www.illerom.eu/openbistro/help.php?guide=roles"/>
+  </url>
+  <url><loc>https://www.illerom.eu/openbistro/help.php?guide=roles&amp;lang=it</loc><lastmod>2026-12-28</lastmod>
+    <xhtml:link rel="alternate" hreflang="en" href="https://www.illerom.eu/openbistro/help.php?guide=roles"/>
+    <xhtml:link rel="alternate" hreflang="it" href="https://www.illerom.eu/openbistro/help.php?guide=roles&amp;lang=it"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://www.illerom.eu/openbistro/help.php?guide=roles"/>
   </url>
   <url><loc>https://www.illerom.eu/openbistro/help.php?guide=menu</loc><lastmod>2026-12-28</lastmod>
     <xhtml:link rel="alternate" hreflang="en" href="https://www.illerom.eu/openbistro/help.php?guide=menu"/>
@@ -60,6 +80,26 @@
     <xhtml:link rel="alternate" hreflang="it" href="https://www.illerom.eu/openbistro/help.php?guide=order&amp;lang=it"/>
     <xhtml:link rel="alternate" hreflang="x-default" href="https://www.illerom.eu/openbistro/help.php?guide=order"/>
   </url>
+  <url><loc>https://www.illerom.eu/openbistro/help.php?guide=takeaway</loc><lastmod>2026-12-28</lastmod>
+    <xhtml:link rel="alternate" hreflang="en" href="https://www.illerom.eu/openbistro/help.php?guide=takeaway"/>
+    <xhtml:link rel="alternate" hreflang="it" href="https://www.illerom.eu/openbistro/help.php?guide=takeaway&amp;lang=it"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://www.illerom.eu/openbistro/help.php?guide=takeaway"/>
+  </url>
+  <url><loc>https://www.illerom.eu/openbistro/help.php?guide=takeaway&amp;lang=it</loc><lastmod>2026-12-28</lastmod>
+    <xhtml:link rel="alternate" hreflang="en" href="https://www.illerom.eu/openbistro/help.php?guide=takeaway"/>
+    <xhtml:link rel="alternate" hreflang="it" href="https://www.illerom.eu/openbistro/help.php?guide=takeaway&amp;lang=it"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://www.illerom.eu/openbistro/help.php?guide=takeaway"/>
+  </url>
+  <url><loc>https://www.illerom.eu/openbistro/help.php?guide=shared</loc><lastmod>2026-12-28</lastmod>
+    <xhtml:link rel="alternate" hreflang="en" href="https://www.illerom.eu/openbistro/help.php?guide=shared"/>
+    <xhtml:link rel="alternate" hreflang="it" href="https://www.illerom.eu/openbistro/help.php?guide=shared&amp;lang=it"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://www.illerom.eu/openbistro/help.php?guide=shared"/>
+  </url>
+  <url><loc>https://www.illerom.eu/openbistro/help.php?guide=shared&amp;lang=it</loc><lastmod>2026-12-28</lastmod>
+    <xhtml:link rel="alternate" hreflang="en" href="https://www.illerom.eu/openbistro/help.php?guide=shared"/>
+    <xhtml:link rel="alternate" hreflang="it" href="https://www.illerom.eu/openbistro/help.php?guide=shared&amp;lang=it"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://www.illerom.eu/openbistro/help.php?guide=shared"/>
+  </url>
   <url><loc>https://www.illerom.eu/openbistro/help.php?guide=kitchen</loc><lastmod>2026-12-28</lastmod>
     <xhtml:link rel="alternate" hreflang="en" href="https://www.illerom.eu/openbistro/help.php?guide=kitchen"/>
     <xhtml:link rel="alternate" hreflang="it" href="https://www.illerom.eu/openbistro/help.php?guide=kitchen&amp;lang=it"/>
@@ -79,6 +119,16 @@
     <xhtml:link rel="alternate" hreflang="en" href="https://www.illerom.eu/openbistro/help.php?guide=bill"/>
     <xhtml:link rel="alternate" hreflang="it" href="https://www.illerom.eu/openbistro/help.php?guide=bill&amp;lang=it"/>
     <xhtml:link rel="alternate" hreflang="x-default" href="https://www.illerom.eu/openbistro/help.php?guide=bill"/>
+  </url>
+  <url><loc>https://www.illerom.eu/openbistro/help.php?guide=fix</loc><lastmod>2026-12-28</lastmod>
+    <xhtml:link rel="alternate" hreflang="en" href="https://www.illerom.eu/openbistro/help.php?guide=fix"/>
+    <xhtml:link rel="alternate" hreflang="it" href="https://www.illerom.eu/openbistro/help.php?guide=fix&amp;lang=it"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://www.illerom.eu/openbistro/help.php?guide=fix"/>
+  </url>
+  <url><loc>https://www.illerom.eu/openbistro/help.php?guide=fix&amp;lang=it</loc><lastmod>2026-12-28</lastmod>
+    <xhtml:link rel="alternate" hreflang="en" href="https://www.illerom.eu/openbistro/help.php?guide=fix"/>
+    <xhtml:link rel="alternate" hreflang="it" href="https://www.illerom.eu/openbistro/help.php?guide=fix&amp;lang=it"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://www.illerom.eu/openbistro/help.php?guide=fix"/>
   </url>
   <url><loc>https://www.illerom.eu/openbistro/help.php?guide=move</loc><lastmod>2026-12-28</lastmod>
     <xhtml:link rel="alternate" hreflang="en" href="https://www.illerom.eu/openbistro/help.php?guide=move"/>
@@ -139,6 +189,26 @@
     <xhtml:link rel="alternate" hreflang="en" href="https://www.illerom.eu/openbistro/help.php?guide=settings"/>
     <xhtml:link rel="alternate" hreflang="it" href="https://www.illerom.eu/openbistro/help.php?guide=settings&amp;lang=it"/>
     <xhtml:link rel="alternate" hreflang="x-default" href="https://www.illerom.eu/openbistro/help.php?guide=settings"/>
+  </url>
+  <url><loc>https://www.illerom.eu/openbistro/help.php?guide=account</loc><lastmod>2026-12-28</lastmod>
+    <xhtml:link rel="alternate" hreflang="en" href="https://www.illerom.eu/openbistro/help.php?guide=account"/>
+    <xhtml:link rel="alternate" hreflang="it" href="https://www.illerom.eu/openbistro/help.php?guide=account&amp;lang=it"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://www.illerom.eu/openbistro/help.php?guide=account"/>
+  </url>
+  <url><loc>https://www.illerom.eu/openbistro/help.php?guide=account&amp;lang=it</loc><lastmod>2026-12-28</lastmod>
+    <xhtml:link rel="alternate" hreflang="en" href="https://www.illerom.eu/openbistro/help.php?guide=account"/>
+    <xhtml:link rel="alternate" hreflang="it" href="https://www.illerom.eu/openbistro/help.php?guide=account&amp;lang=it"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://www.illerom.eu/openbistro/help.php?guide=account"/>
+  </url>
+  <url><loc>https://www.illerom.eu/openbistro/help.php?guide=connect</loc><lastmod>2026-12-28</lastmod>
+    <xhtml:link rel="alternate" hreflang="en" href="https://www.illerom.eu/openbistro/help.php?guide=connect"/>
+    <xhtml:link rel="alternate" hreflang="it" href="https://www.illerom.eu/openbistro/help.php?guide=connect&amp;lang=it"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://www.illerom.eu/openbistro/help.php?guide=connect"/>
+  </url>
+  <url><loc>https://www.illerom.eu/openbistro/help.php?guide=connect&amp;lang=it</loc><lastmod>2026-12-28</lastmod>
+    <xhtml:link rel="alternate" hreflang="en" href="https://www.illerom.eu/openbistro/help.php?guide=connect"/>
+    <xhtml:link rel="alternate" hreflang="it" href="https://www.illerom.eu/openbistro/help.php?guide=connect&amp;lang=it"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://www.illerom.eu/openbistro/help.php?guide=connect"/>
   </url>
   <url><loc>https://www.illerom.eu/openbistro/changelog.php</loc><lastmod>2026-12-28</lastmod>
     <xhtml:link rel="alternate" hreflang="en" href="https://www.illerom.eu/openbistro/changelog.php"/>

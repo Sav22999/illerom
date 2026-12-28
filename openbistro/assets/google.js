@@ -8,7 +8,7 @@ const LOGO = '<svg viewBox="0 0 48 48" width="18" height="18" aria-hidden="true"
 let script = null;
 /** Loaded once, and only where the button is shown. */
 const load = () => script ||= new Promise((resolve, reject) => {
-  const s = h('script', { src: 'https://accounts.google.com/gsi/client', async: true });
+  const s = h('script', { src: 'https://accounts.google.com/gsi/client?hl=' + getLang(), async: true });
   s.addEventListener('load', () => resolve(window.google));
   s.addEventListener('error', () => { script = null; s.remove(); reject(new Error('google')); });
   document.head.append(s);

@@ -1,5 +1,15 @@
 [
   {
+    "v": "0.15.0", "date": "2026-12-28", "items": [
+      ["Your own roles: a sommelier, a rider or whoever your venue needs, with a name, a description, an icon and a colour. The permissions are those of the role you choose", "Figure personalizzate: un sommelier, un rider o chi serve al tuo locale, con nome, descrizione, icona e colore. I permessi sono quelli del ruolo che scegli"],
+      ["Help: the pictures of the guides can be those of a phone, a tablet or a computer. One choice changes the whole page and stays for the other guides, and a touch enlarges a picture", "Aiuto: le immagini delle guide possono essere quelle di un telefono, di un tablet o di un computer. Una scelta cambia tutta la pagina e resta per le altre guide, e un tocco ingrandisce un’immagine"],
+      ["Seven new guides: opening your venue, who sees what, takeaway, shared tables, correcting a mistake, your account, connecting other programs. And how to write the menu in two languages", "Sette guide nuove: aprire il locale, chi vede cosa, asporto, tavolate condivise, correggere un errore, il tuo account, collegare altri programmi. E come scrivere il menu in due lingue"],
+      ["On a phone used as a shared device the button that locks it is always on the screen", "Su un telefono usato come dispositivo condiviso il pulsante che lo blocca è sempre sullo schermo"],
+      ["The button of Google speaks the language you have chosen", "Il pulsante di Google parla la lingua che hai scelto"],
+      ["Components up to date (SavComponents 1.3.22)", "Componenti aggiornati (SavComponents 1.3.22)"]
+    ]
+  },
+  {
     "v": "0.14.0", "date": "2026-12-28", "items": [
       ["Of several equal dishes also only one can change: another choice, an ingredient left out, its own note. Before sending the order, and after, until the dish is ready", "Tra più piatti uguali se ne può cambiare anche uno solo: un’altra scelta, un ingrediente in meno, la sua nota. Prima di mandare la comanda e dopo, finché il piatto non è pronto"],
       ["In each dish of the menu you say which ingredients can be left out: “No parmesan” is then one tap, also for who orders from the table", "In ogni piatto del menu indichi quali ingredienti si possono togliere: “Senza grana” diventa un tocco, anche per chi ordina dal tavolo"],

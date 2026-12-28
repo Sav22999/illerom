@@ -2,7 +2,7 @@
  * This browser is a shared device of a venue: a tablet at the till, one in the kitchen. Everyone taps their name and types
  * the PIN; left alone it locks again. The server decides the same thing by itself (lib/venues.php): here it only shows.
  */
-import { h, put, add, icon, btn, primary, dialog, toast, errText, errorBox, loading, notFound, face, hour, job, role, roleTile, tile, title, empty, loc, setZone } from './ui.js';
+import { h, put, add, icon, btn, primary, dialog, toast, errText, errorBox, loading, notFound, face, hour, job, memberTile, tile, title, empty, loc, setZone } from './ui.js';
 import { t, getLang } from './i18n.js';
 import { S, api, take, forget } from './store.js';
 import { brand, version, themeChoice, langChoice, route, sections, frame, helpUrl } from './app.js';
@@ -27,12 +27,12 @@ export function screen(root, tab = '', sub = '') {
   const tick = () => { clock.textContent = hour(); };
   tick();
   const page = h('main.main.kiosk', { id: 'main', tabindex: '-1' });
-  const head = h('sav-header.top', { sticky: true, breakpoint: 1 }, brand(), h('div.hact', { slot: 'actions' }, clock, h('span.wide', btn(null, { icon: 'help', label: t('help'), title: t('help'), appearance: 'ghost', href: helpUrl(), target: '_blank' })), themeChoice(), member ? primary(t('lock'), { icon: 'lock', size: 'lg', onclick: lock }) : null));
+  const head = h('sav-header.top', { sticky: true, breakpoint: 1 }, brand(), h('div.hact', { slot: 'actions' }, clock, h('span.wide', btn(null, { icon: 'help', label: t('help'), title: t('help'), appearance: 'ghost', href: helpUrl(), target: '_blank' })), h('span' + (member ? '.wide' : ''), themeChoice()), member ? primary(t('lock'), { icon: 'lock', size: 'lg', onclick: lock }) : null));
   const v = member ? { ...venue, base: '#', role: member.role } : null;
   const on = member && venue.status === 'active';
   const items = on ? sections(v).filter(([k]) => k === '' || DAILY[k]) : [];
   root.classList.toggle('with-side', !!on);
-  put(root, head, on ? frame(member.name, items, '#', tab) : null, page, h('footer.foot', h('div.foot-in', h('span.muted', `${venue.name} · ${S.device.name} · `, version()), langChoice(route))));
+  put(root, head, on ? frame(member.name, items, '#', tab) : null, page, h('footer.foot', h('div.foot-in', h('span.muted', `${venue.name} · ${S.device.name} · `, version()), member ? h('span.slim', themeChoice(true)) : null, langChoice(route)))); // on a phone the theme leaves its place to the button that locks
   if (venue.status !== 'active') put(page, empty('lock', t('suspended'), t('suspended_text')));
   else if (member) { if (tab && items.some(([k]) => k === tab)) section(page, v, tab, sub); else work(page, v, member, items); }
   else people(page, venue);
@@ -126,7 +126,7 @@ async function section(page, v, tab, sub) {
 function work(page, v, m, items) {
   const off = () => dialog({ title: t('leave_device'), body: h('p', t('leave_device_text')), actions: [{ label: t('cancel') }, { label: t('disconnect'), danger: true, run: async () => { await api('device.leave', {}); forget(); toast(t('device_left')); location.hash = '#/'; route(); } }] });
   put(page);
-  add(page, h('div.row.head', roleTile(m.role), title(t('hello', { name: m.name }), 1, { subtitle: m.job ? job(m) : role(m.role) })),
+  add(page, h('div.row.head', memberTile(m), title(t('hello', { name: m.name }), 1, { subtitle: job(m) })),
     h('nav.doors', { 'aria-label': t('work') }, items.filter(([k]) => k).map(([k, ic, label], i) => h('a.door', { href: '#/' + k }, tile(ic, (i % 4) + 1, true), h('strong', label)))),
     ['owner', 'manager'].includes(m.role) ? h('div.row', btn(t('leave_device'), { icon: 'tablet', appearance: 'ghost', onclick: () => { off(); } })) : null);
 }

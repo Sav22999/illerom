@@ -30,6 +30,8 @@ The project is built one phase at a time, each usable by itself:
   asks in that venue (`lib/venues.php`). An account opens venues only if an administrator has turned it on.
 - **Roles** in a venue: owner, manager, waiter, kitchen, bar, cashier. The role decides what one may do; the job inside it
   (head waiter, runner, chef, pizza maker, bartender…) is only said. Somebody without an account can work with a PIN only.
+  A venue can make **figures** of its own (`figure.save`: a sommelier, a rider…) with a name, a description, an icon and a
+  colour: each one is built on a role, and its permissions are those of that role, so nothing else has to know about them.
 - **The public menu** is `m/<address>`, drawn by the server; photos are drawn again, smaller, into `storage/<venue>/`.
 - **Shared devices** are paired with a code that works once, for 15 minutes. Whoever picks up the device taps their name
   and types their PIN; it locks by itself after the minutes chosen by the venue. PINs, codes, sessions and invitations are
@@ -51,7 +53,8 @@ The project is built one phase at a time, each usable by itself:
 | `lib/rooms.php`, `lib/orders.php`, `lib/seating.php`, `lib/bill.php` | The daily work; amounts are whole numbers, in cents, always worked out by the server |
 | `api/v1/`, `lib/open-api.php`, `developers.php` | The API for other programs, its keys and the webhooks; the guide and `openapi.json` are both made from `lib/open-api-spec.php` |
 | `m/`, `lib/public.php`    | The public menu of each venue, and the sitemap of those that search engines may show           |
-| `help.php`, `lib/help.php` | The guides and the questions; their pictures are in `assets/help/`                              |
+| `help.php`, `lib/help.php` | The guides and the questions; their pictures are in `assets/help/` |
+| `assets/help/`            | `<guide>-<step>-<language>.webp` from a phone, `…-t.webp` from a tablet, `…-d.webp` from a computer: the reader chooses |
 | `logos.php`               | The guidelines of the logo                                                                     |
 | `privacy.html`, `terms.html` | The Italian text is the legally binding one; the English one is a courtesy copy             |
 | `brand/`, `icons/`        | Logos and icons, drawn by `tools/build-logos.py` and `tools/build-icons.mjs`                    |

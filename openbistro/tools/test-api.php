@@ -209,7 +209,7 @@ ok('connected, also written with a dash', $tab->call('device.pair', ['code' => s
 $d = $tab->call('auth.me');
 ok('it is a device now, the account is out', $d['user'] === null && $d['device']['venue']['name'] === 'Da Anna' && !isset($tab->cookies['openbistro_auth']), $d);
 ok('it lists who has a PIN', array_column($d['device']['staff'], 'name') === ['Carlo', 'Luca', 'Marta'], $d);
-ok('and says no more of them', array_keys($d['device']['staff'][0]) === ['id', 'name', 'role', 'job']);
+ok('and says no more of them', array_keys($d['device']['staff'][0]) === ['id', 'name', 'role', 'job', 'figure']);
 $second = new Browser($port);
 err('the code works once', $second->call('device.pair', ['code' => $code]), 'pair_invalid');
 err('locked: nothing can be done', $tab->call('device.ping', []), 'csrf');
@@ -253,6 +253,31 @@ $member($anna, ['id' => $barId, 'name' => 'Bea', 'role' => 'kitchen', 'job' => '
 ok('a job in their own words', $jobOf($barId) === 'Grill');
 $member($anna, ['id' => $barId, 'name' => 'Bea', 'role' => 'kitchen', 'active' => true]);
 ok('it stays when it is not said again', $jobOf($barId) === 'Grill');
+// ---- the figures of the venue
+$fig = ['venue' => $vid, 'name' => 'Sommelier', 'description' => 'Wines and pairings', 'icon' => 'wine', 'color' => '#8E2F4F', 'role' => 'waiter'];
+$who = fn(int $id) => array_values(array_filter($anna->call('venue', null, ['id' => $vid])['venue']['staff'], fn($m) => $m['id'] === $id))[0];
+ok('a figure of its own', ($figId = $anna->call('figure.save', $fig)['id'] ?? 0) > 0);
+ok('it is in the venue', $anna->call('venue', null, ['id' => $vid])['venue']['figures'] === [['id' => $figId, 'name' => 'Sommelier', 'description' => 'Wines and pairings', 'icon' => 'wine', 'color' => '#8e2f4f', 'role' => 'waiter']]);
+err('not twice', $anna->call('figure.save', ['name' => 'sommelier'] + $fig), 'figure_twice');
+err('it needs a name', $anna->call('figure.save', ['name' => ' '] + $fig), 'figure_name_required');
+err('a known icon', $anna->call('figure.save', ['name' => 'Rider', 'icon' => 'skull'] + $fig), 'bad_request');
+err('a colour', $anna->call('figure.save', ['name' => 'Rider', 'color' => 'red'] + $fig), 'bad_request');
+err('a manager makes no managers', $lucab->call('figure.save', ['name' => 'Director', 'role' => 'manager'] + $fig), 'forbidden');
+err('never an owner by another name', $anna->call('figure.save', ['name' => 'Boss', 'role' => 'owner'] + $fig), 'bad_request');
+$member($anna, ['id' => $barId, 'name' => 'Bea', 'role' => 'kitchen', 'figure' => $figId, 'job' => 'Grill', 'active' => true]);
+$x = $who($barId);
+ok('who has it takes its role', $x['role'] === 'waiter' && $x['figure']['name'] === 'Sommelier' && $x['job'] === '');
+$member($anna, ['id' => $barId, 'name' => 'Bea B.', 'role' => 'waiter', 'active' => true]);
+ok('it stays when it is not said again', $who($barId)['figure']['id'] === $figId);
+$anna->call('figure.save', ['id' => $figId, 'role' => 'bar'] + $fig);
+ok('the figure moves, and they follow it', $who($barId)['role'] === 'bar');
+err('not the figure of another venue', $member($anna, ['id' => $barId, 'name' => 'Bea', 'role' => 'bar', 'figure' => 999999, 'active' => true]), 'not_found');
+$anna->call('figure.delete', ['venue' => $vid, 'id' => $figId]);
+ok('without the figure they keep the role', $who($barId)['figure'] === null && $who($barId)['role'] === 'bar');
+$figId = $anna->call('figure.save', $fig)['id'];
+$member($anna, ['id' => $barId, 'name' => 'Bea', 'role' => 'cashier', 'figure' => 0, 'active' => true]);
+ok('or go back to a plain role', $who($barId)['figure'] === null && $who($barId)['role'] === 'cashier');
+$anna->call('figure.delete', ['venue' => $vid, 'id' => $figId]);
 $anna->call('member.delete', ['venue' => $vid, 'id' => $barId]);
 
 // ---------------------------------------------------------------- the menu

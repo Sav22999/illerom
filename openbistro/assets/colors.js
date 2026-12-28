@@ -1,17 +1,11 @@
 /** The colours of the states of the tables, and how tables and chairs are drawn: how the choices of the venue are applied, and the card of the settings where they are made. */
-import { h, put, btn, title } from './ui.js';
+import { h, put, btn, title, ink, linear } from './ui.js';
 import { t } from './i18n.js';
 import { floorPlan, tableButton, tablePicture, lookOn, setLook, LOOKS } from './floor.js';
 
 /** Those of OpenBistro; one that has not been changed is not kept, so that it follows the theme. */
 const ORIGINAL = { free: '#ffffff', taken: '#1f4b57', ready: '#ffc94d', asks: '#ff6b52', booked: '#ff6b52' };
 const NAMES = { free: 'free', taken: 'taken', ready: 'ready_to_serve', asks: 'needs_you', booked: 'booked' };
-
-const rgb = (x) => [1, 3, 5].map((i) => parseInt(x.slice(i, i + 2), 16) / 255);
-const linear = (x) => rgb(x).map((c) => (c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4));
-const light = (x) => { const [r, g, b] = linear(x); return 0.2126 * r + 0.7152 * g + 0.0722 * b; };
-/** Black or white, whichever is read better on it. */
-const ink = (x) => (1.05 / (light(x) + 0.05) > (light(x) + 0.05) / 0.0625 ? '#ffffff' : '#10201f');
 
 /** The variables read by app.css; what is not chosen goes back to the original. */
 function vars(colors) {

@@ -30,7 +30,8 @@ const LATER_COLUMNS = [
         'book_days' => 'SMALLINT UNSIGNED NOT NULL DEFAULT 30',
         'book_hold' => "SMALLINT UNSIGNED NOT NULL DEFAULT 30 COMMENT 'minutes before a booking from which its table is no longer free (0: always free)'",
     ],
-    'members' => ['job' => "VARCHAR(40) NOT NULL DEFAULT '' COMMENT 'what they do in their area: a code of JOBS (lib/venues.php), or a few words'"],
+    'members' => ['job' => "VARCHAR(40) NOT NULL DEFAULT '' COMMENT 'what they do in their area: a code of JOBS (lib/venues.php), or a few words'",
+        'figure_id' => "INT UNSIGNED NULL COMMENT 'one of the figures of the venue: it gives the name, the role is always the one of the figure'"],
     'devices' => ['keep_open' => "TINYINT UNSIGNED NOT NULL DEFAULT 0 COMMENT 'a screen that stays on (kitchen, bar): it does not lock by itself'"],
     'tables' => ['shared' => "TINYINT UNSIGNED NOT NULL DEFAULT 0 COMMENT 'a long table where strangers sit side by side: each party has its seats, its order and its bill'"],
     'categories' => ['tax_id' => "INT UNSIGNED NULL COMMENT 'NULL: the one of the venue'"],
@@ -334,6 +335,20 @@ function install_schema(PDO $pdo, string $p, int $from): void
             `lock_minutes` TINYINT UNSIGNED NOT NULL DEFAULT 5 COMMENT 'a shared device asks for the PIN again after this long without being used',
             `created_at` DATETIME NOT NULL,
             KEY `ix_created` (`created_at`)
+        ) $e",
+
+        // the figures a venue makes for itself (a sommelier, a rider…): a name, an icon and a colour over a role, which says what they may do
+        "CREATE TABLE IF NOT EXISTS `{$p}figures` (
+            `id` INT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY,
+            `venue_id` INT UNSIGNED NOT NULL,
+            `name` VARCHAR(40) NOT NULL,
+            `description` VARCHAR(160) NOT NULL DEFAULT '',
+            `icon` VARCHAR(40) NOT NULL COMMENT 'one of FIGURE_ICONS (lib/venues.php)',
+            `color` CHAR(7) NOT NULL,
+            `role` ENUM('manager','waiter','kitchen','bar','cashier') NOT NULL,
+            `created_at` DATETIME NOT NULL,
+            KEY `ix_venue` (`venue_id`),
+            CONSTRAINT `{$p}fk_figure_venue` FOREIGN KEY (`venue_id`) REFERENCES `{$p}venues` (`id`) ON DELETE CASCADE
         ) $e",
 
         // the people of a venue: with an account (user_id), with a PIN for the shared devices, or both

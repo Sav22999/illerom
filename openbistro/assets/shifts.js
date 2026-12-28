@@ -1,5 +1,5 @@
 /** The shifts of the staff: by week, person by person, and by month. Who plans them writes and publishes; the others read what is published. */
-import { h, add, put, icon, btn, primary, iconBtn, ask, dialog, toast, field, item, badge, empty, tile, title, select, stepper, watch, face, job, role, roleTile, loc, fail, ROLES } from './ui.js';
+import { h, add, put, icon, btn, primary, iconBtn, ask, dialog, toast, field, item, badge, empty, tile, title, select, stepper, watch, face, job, role, memberTile, position, loc, fail, ROLES } from './ui.js';
 import { t } from './i18n.js';
 import { api } from './store.js';
 
@@ -29,6 +29,9 @@ export async function page(box, v, sub, live) {
   const again = async () => { d = await load(); draw(); };
   const move = (day) => { kept.day = day; return again(); };
   const person = (id) => d.staff.find((m) => m.id === id);
+  /** Who somebody is during a shift: their figure, unless they work in another area that day. */
+  const as = (x) => { const m = person(x.member); return m?.role === x.role ? m : { role: x.role }; };
+  const color = (x) => (x.kind === 'work' && as(x).figure ? `--c:color-mix(in oklab, ${as(x).figure.color} 82%, var(--sav-color-text))` : null);
   const seen = () => d.shifts.filter((x) => kept.who === 'all' || (kept.who === 'mine' ? x.member === d.me : x.member === Number(kept.who)));
   const drafts = () => d.shifts.filter((x) => !x.published);
 
@@ -74,10 +77,10 @@ export async function page(box, v, sub, live) {
   /** What one shift is, for who only reads. */
   function read(x) {
     const m = person(x.member);
-    dialog({ title: m?.name || '', body: h('div.stack', h('p', h('strong', capital(show(x.day, { weekday: 'long', day: 'numeric', month: 'long' }))), h('br'), x.kind === 'off' ? t('day_off') : [times(x), hours(x.minutes), x.pause ? t('with_pause', { n: x.pause }) : null].filter(Boolean).join(' · ')), x.kind === 'off' ? null : h('p', role(x.role)), x.note ? h('sav-alert', x.note) : null), actions: [{ label: t('close') }] });
+    dialog({ title: m?.name || '', body: h('div.stack', h('p', h('strong', capital(show(x.day, { weekday: 'long', day: 'numeric', month: 'long' }))), h('br'), x.kind === 'off' ? t('day_off') : [times(x), hours(x.minutes), x.pause ? t('with_pause', { n: x.pause }) : null].filter(Boolean).join(' · ')), x.kind === 'off' ? null : h('p', position(as(x))), x.note ? h('sav-alert', x.note) : null), actions: [{ label: t('close') }] });
   }
   const open = (x) => { if (edit) form(x); else read(x); };
-  const mark = (x, name = false) => h('button.sh.r-' + (x.kind === 'off' ? 'off' : x.role), { type: 'button', class: x.published ? '' : 'draft', onclick: () => open(x), 'aria-label': [person(x.member)?.name, show(x.day, { weekday: 'long', day: 'numeric' }), times(x), x.kind === 'off' ? null : role(x.role), x.note, x.published ? null : t('draft')].filter(Boolean).join(', ') },
+  const mark = (x, name = false) => h('button.sh.r-' + (x.kind === 'off' ? 'off' : x.role), { type: 'button', class: x.published ? '' : 'draft', style: color(x), onclick: () => open(x), 'aria-label': [person(x.member)?.name, show(x.day, { weekday: 'long', day: 'numeric' }), times(x), x.kind === 'off' ? null : position(as(x)), x.note, x.published ? null : t('draft')].filter(Boolean).join(', ') },
     name ? h('b', person(x.member)?.name) : null, h('span', x.kind === 'work' && !name && x.role !== person(x.member)?.role ? icon(ROLES[x.role]) : null, times(x)), x.note && !name ? h('small', x.note) : null);
 
   function publish() {
@@ -105,7 +108,7 @@ export async function page(box, v, sub, live) {
     if (narrow.matches) return days.map((day) => {
       const on = list.filter((x) => x.day === day);
       return h('section.stack.tight', { id: 'd' + day }, h('div.row', title(capital(show(day, { weekday: 'long', day: 'numeric', month: 'long' })), 2), day === d.today ? badge(t('today'), 'primary') : null, edit ? iconBtn('plus', t('shift_on', { day: show(day, { weekday: 'long' }) }), () => { form(null, { day }); }, { appearance: 'outline' }) : null),
-        kept.who === 'all' && on.length ? covers(day) : null, on.length ? h('sav-list', { appearance: 'card' }, on.map((x) => item(person(x.member)?.name || '', { button: true, onclick: () => open(x), prefix: x.kind === 'off' ? tile('coffee', 4) : roleTile(x.role), description: [x.kind === 'off' ? null : role(x.role), x.note].filter(Boolean).join(' · ') || null, suffix: [x.published ? null : badge(t('draft'), 'warning'), h('strong.nums', times(x))] })))
+        kept.who === 'all' && on.length ? covers(day) : null, on.length ? h('sav-list', { appearance: 'card' }, on.map((x) => item(person(x.member)?.name || '', { button: true, onclick: () => open(x), prefix: x.kind === 'off' ? tile('coffee', 4) : memberTile(as(x)), description: [x.kind === 'off' ? null : position(as(x)), x.note].filter(Boolean).join(' · ') || null, suffix: [x.published ? null : badge(t('draft'), 'warning'), h('strong.nums', times(x))] })))
           : h('p.muted.small', t('nobody_on')));
     });
     return h('div.scroll-x', h('table.week', h('thead', h('tr', h('th', t('person')), days.map((day) => h('th', { class: day === d.today ? 'today' : '' }, h('span', capital(show(day, { weekday: 'short' }))), ' ', h('b', show(day, { day: 'numeric' })))))),
@@ -123,7 +126,7 @@ export async function page(box, v, sub, live) {
       const on = list.filter((x) => x.day === day), out1 = day.slice(0, 7) !== kept.day.slice(0, 7), work = on.filter((x) => x.kind === 'work');
       const words = on.length ? on.map((x) => `${person(x.member)?.name} ${times(x)}`).join(', ') : t('nobody_on');
       return h('div', { role: 'listitem', class: [out1 ? 'out' : '', day === d.today ? 'today' : ''].join(' ') }, h('button', { type: 'button', 'aria-label': `${show(day, { weekday: 'long', day: 'numeric', month: 'long' })}: ${words}`, onclick: () => toWeek(day) }, h('b', show(day, { day: 'numeric' })),
-        kept.who === 'all' ? (narrow.matches ? (work.length ? h('span.n', String(new Set(work.map((x) => x.member)).size)) : null) : covers(day)) : on.map((x) => h('span.sh.r-' + (x.kind === 'off' ? 'off' : x.role), { class: x.published ? '' : 'draft' }, narrow.matches ? (x.kind === 'off' ? '–' : x.starts) : times(x)))));
+        kept.who === 'all' ? (narrow.matches ? (work.length ? h('span.n', String(new Set(work.map((x) => x.member)).size)) : null) : covers(day)) : on.map((x) => h('span.sh.r-' + (x.kind === 'off' ? 'off' : x.role), { class: x.published ? '' : 'draft', style: color(x) }, narrow.matches ? (x.kind === 'off' ? '–' : x.starts) : times(x)))));
     }));
   }
 

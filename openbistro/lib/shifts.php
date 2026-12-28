@@ -78,7 +78,7 @@ function shifts_route(string $r): void
             $staff = q('SELECT * FROM ' . t('members') . " WHERE venue_id = ? ORDER BY FIELD(role, 'owner', 'manager', 'waiter', 'kitchen', 'bar', 'cashier'), name", [$v['id']])->fetchAll();
             $with = array_flip(array_column($rows, 'member_id'));
             send_json(['ok' => true, 'rev' => (string)$v['rev'], 'from' => $from, 'to' => $to, 'today' => venue_now($v)->format('Y-m-d'), 'me' => (int)$m['id'], 'shifts' => array_map('shift_out', $rows),
-                'staff' => array_map(fn($x) => ['id' => (int)$x['id'], 'name' => $x['name'], 'role' => $x['role'], 'job' => $x['job'], 'active' => (bool)$x['active']], array_values(array_filter($staff, fn($x) => isset($with[$x['id']]) || $x['active'])))]);
+                'staff' => array_map(fn($x) => ['id' => (int)$x['id'], 'name' => $x['name'], 'role' => $x['role'], 'job' => $x['job'], 'figure' => figure_of($x), 'active' => (bool)$x['active']], array_values(array_filter($staff, fn($x) => isset($with[$x['id']]) || $x['active'])))]);
 
         case 'shift.save': // {venue, id?, member, days: [YYYY-MM-DD] (several when it is new), kind, starts, ends, pause, role, note}
             $u = writer();

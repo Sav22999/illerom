@@ -17,6 +17,10 @@ const JOBS = [
     'kitchen' => ['chef', 'souschef', 'cook', 'commis', 'pizzaiolo', 'pastry', 'dishwasher'],
     'bar' => ['barmanager', 'bartender', 'barista', 'barback'],
 ];
+/** The icons for the figures a venue makes for itself. The same list is in assets/ui.js, and all of them are in our files (tools/check-icons.mjs). */
+const FIGURE_ICONS = ['wine', 'martini', 'beer', 'coffee', 'grape', 'pizza', 'soup', 'salad', 'fish', 'beef', 'wheat', 'croissant', 'cake-slice', 'ice-cream-cone', 'flame', 'utensils', 'chef-hat', 'hand-platter', 'concierge-bell', 'door-open',
+    'star', 'crown', 'briefcase', 'banknote', 'key-round', 'shield', 'bike', 'truck', 'car', 'package', 'sparkles', 'washing-machine', 'wrench', 'headset', 'mic', 'camera', 'megaphone', 'languages', 'graduation-cap', 'flower-2', 'leaf', 'heart'];
+const MAX_FIGURES = 30;     // in one venue
 const CURRENCIES = ['EUR', 'USD', 'GBP', 'CHF', 'AUD', 'BRL', 'CAD', 'CZK', 'DKK', 'HUF', 'JPY', 'MXN', 'NOK', 'PLN', 'RON', 'SEK', 'TRY'];
 /** The daily work: also on a shared device, with the PIN. menu.stock: says what has run out; bill.edit: discounts, cancelled orders, bills opened again. */
 const DAILY = [
@@ -78,18 +82,37 @@ function lock_venue(int $id, array $u, string $need): array
 
 function venue_card(array $v, array $m): array
 {
-    return ['id' => (int)$v['id'], 'name' => $v['name'], 'kind' => $v['kind'], 'city' => $v['city'], 'status' => $v['status'], 'currency' => $v['currency'], 'role' => $m['role'], 'can' => [...DAILY[$m['role']], ...PERMISSIONS[$m['role']]]];
+    return ['id' => (int)$v['id'], 'name' => $v['name'], 'kind' => $v['kind'], 'city' => $v['city'], 'status' => $v['status'], 'currency' => $v['currency'], 'role' => $m['role'], 'figure' => figure_of($m), 'can' => [...DAILY[$m['role']], ...PERMISSIONS[$m['role']]]];
 }
 
 function my_venues(int $uid): array
 {
-    $rows = q('SELECT v.*, m.role FROM ' . t('members') . ' m JOIN ' . t('venues') . ' v ON v.id = m.venue_id WHERE m.user_id = ? AND m.active = 1 ORDER BY v.name, v.id', [$uid])->fetchAll();
+    $rows = q('SELECT v.*, m.role, m.figure_id, m.venue_id FROM ' . t('members') . ' m JOIN ' . t('venues') . ' v ON v.id = m.venue_id WHERE m.user_id = ? AND m.active = 1 ORDER BY v.name, v.id', [$uid])->fetchAll();
     return array_map(fn($r) => venue_card($r, $r), $rows);
+}
+
+function figure_out(array $f): array
+{
+    return ['id' => (int)$f['id'], 'name' => $f['name'], 'description' => $f['description'], 'icon' => $f['icon'], 'color' => $f['color'], 'role' => $f['role']];
+}
+
+/** The figures a venue made for itself, by id. */
+function figures_of(int $venueId): array
+{
+    static $known = [];
+    return $known[$venueId] ??= array_column(q('SELECT * FROM ' . t('figures') . ' WHERE venue_id = ? ORDER BY name, id', [$venueId])->fetchAll(), null, 'id');
+}
+
+/** The figure of somebody, when they have one. */
+function figure_of(array $m): ?array
+{
+    $f = empty($m['figure_id']) ? null : figures_of((int)$m['venue_id'])[(int)$m['figure_id']] ?? null;
+    return $f ? figure_out($f) : null;
 }
 
 function member_out(array $m, bool $full): array
 {
-    $out = ['id' => (int)$m['id'], 'name' => $m['name'], 'role' => $m['role'], 'job' => $m['job']];
+    $out = ['id' => (int)$m['id'], 'name' => $m['name'], 'role' => $m['role'], 'job' => $m['job'], 'figure' => figure_of($m)];
     if (!$full) return $out;
     $invited = $m['invite_hash'] !== null && $m['invite_expires'] > now_utc();
     return $out + ['active' => (bool)$m['active'], 'hasPin' => $m['pin_hash'] !== null, 'hasAccount' => $m['user_id'] !== null, 'email' => $m['email'] ?? null,
@@ -111,6 +134,7 @@ function venue_out(array $v, array $me): array
     $full = can($me['role'], 'staff');
     $out['staff'] = array_map(fn($m) => member_out($m, $full), q('SELECT m.*, u.email FROM ' . t('members') . ' m LEFT JOIN ' . t('users') . ' u ON u.id = m.user_id WHERE m.venue_id = ?' . ($full ? '' : ' AND m.active = 1')
         . " ORDER BY m.active DESC, FIELD(m.role, 'owner', 'manager', 'waiter', 'kitchen', 'bar', 'cashier'), m.name", [$v['id']])->fetchAll());
+    if ($full) $out['figures'] = array_map('figure_out', array_values(figures_of((int)$v['id'])));
     if (can($me['role'], 'devices')) $out['devices'] = array_map(fn($d) => device_out($d), q('SELECT * FROM ' . t('devices') . ' WHERE venue_id = ? ORDER BY name, id', [$v['id']])->fetchAll());
     return $out;
 }
@@ -164,6 +188,24 @@ function clean_job(array $b, string $role): string
     if ($j === '' || in_array($j, JOBS[$role] ?? [], true)) return $j;
     foreach (JOBS as $list) if (in_array($j, $list, true)) return ''; // of another area: the role has just been changed
     return $j;
+}
+
+/** A figure as it comes from its form. An owner is an owner: that role has no other names. */
+function figure_input(array $b): array
+{
+    $f = ['name' => s($b, 'name', 40), 'description' => s($b, 'description', 160), 'icon' => s($b, 'icon', 40), 'color' => mb_strtolower(s($b, 'color', 7)), 'role' => s($b, 'role', 20)];
+    if (mb_strlen($f['name']) < 2 || !preg_match('/\p{L}/u', $f['name'])) fail('figure_name_required', 422);
+    if (!in_array($f['icon'], FIGURE_ICONS, true) || !preg_match('/^#[0-9a-f]{6}$/', $f['color']) || !in_array($f['role'], ROLES, true) || $f['role'] === 'owner') fail('bad_request', 422);
+    return $f;
+}
+
+/** One of the figures of a venue, for who may change it. */
+function managed_figure(int $id, array $v, array $me): array
+{
+    $f = q('SELECT * FROM ' . t('figures') . ' WHERE id = ? AND venue_id = ?', [$id, $v['id']])->fetch();
+    if (!$f) fail('not_found', 404);
+    if (!may_manage($me, $f['role'])) fail('forbidden', 403);
+    return $f;
 }
 
 /** What somebody may do to the people of a venue: a manager deals with waiters, kitchen and till only. */

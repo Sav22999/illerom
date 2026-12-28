@@ -7,6 +7,7 @@
  *            Google and SavAccount: ../identity/identity.php
  * Venues:    request.send (asks to open a venue), venue, venue.create, venue.save, venue.delete, venue.leave
  * Staff:     member.save, member.me (the own name and PIN), member.delete, member.invite, member.uninvite, invite (what a link leads to), invite.accept
+ *            figure.save, figure.delete (the figures a venue makes for itself, over one of the roles)
  * Devices:   device.create, device.code (a new code), device.save, device.delete  (from an account)
  *            device.pair, device.unlock, device.lock, device.ping, device.leave   (on the device itself)
  * Menu:      lib/menu.php, and the taxes on it: lib/taxes.php
@@ -241,8 +242,8 @@ switch ($r) {
         send_json(['app' => APP_NAME, 'exported' => gmdate('c'),
             'account' => ['name' => $u['name'], 'email' => $u['email'], 'language' => $u['ui_lang'], 'created' => iso($u['created_at']), 'termsAccepted' => iso($u['terms_at']), 'lastSignIn' => iso($u['last_login_at']), 'savAccount' => !empty($u['sav_sub']), 'google' => !empty($u['google_sub'])],
             'request' => request_out($x ?: null),
-            'venues' => array_map(fn($r) => ['name' => $r['name'], 'role' => $r['role'], 'nameInTheStaff' => $r['staff_name'], 'pin' => $r['pin_hash'] !== null, 'since' => iso($r['joined'])],
-                q('SELECT v.name, m.role, m.name AS staff_name, m.pin_hash, m.created_at AS joined FROM ' . t('members') . ' m JOIN ' . t('venues') . ' v ON v.id = m.venue_id WHERE m.user_id = ? ORDER BY v.name', [$u['id']])->fetchAll()),
+            'venues' => array_map(fn($r) => ['name' => $r['name'], 'role' => $r['role'], 'figure' => figure_of($r)['name'] ?? null, 'nameInTheStaff' => $r['staff_name'], 'pin' => $r['pin_hash'] !== null, 'since' => iso($r['joined'])],
+                q('SELECT v.name, m.role, m.venue_id, m.figure_id, m.name AS staff_name, m.pin_hash, m.created_at AS joined FROM ' . t('members') . ' m JOIN ' . t('venues') . ' v ON v.id = m.venue_id WHERE m.user_id = ? ORDER BY v.name', [$u['id']])->fetchAll()),
         ]);
 
     case 'auth.blockers': // the venues to hand over or delete before the account can go
@@ -323,7 +324,7 @@ switch ($r) {
 
     // ================================================================ staff
 
-    case 'member.save': // {venue, id?, name, role, active, pin: 'digits' | '' (no PIN) | absent (as it is)}
+    case 'member.save': // {venue, id?, name, role, or figure (its role is the one of the figure), active, pin: 'digits' | '' (no PIN) | absent (as it is)}
         $u = writer();
         $b = body();
         $id = atomic(function () use ($u, $b): int {
@@ -332,24 +333,62 @@ switch ($r) {
             $old = $id ? managed_member($id, $v, $me) : null;
             $name = clean_name($b);
             $role = s($b, 'role', 20);
+            $figure = array_key_exists('figure', $b) ? (int)$b['figure'] : ($old && $old['role'] === $role ? (int)$old['figure_id'] : 0);
+            if ($figure) $role = managed_figure($figure, $v, $me)['role'];
             if (!in_array($role, ROLES, true)) fail('bad_request', 422);
             if (!may_manage($me, $role)) fail('forbidden', 403);
             if ($role === 'owner' && (!$old || $old['user_id'] === null)) fail('owner_account', 422);
-            $job = array_key_exists('job', $b) ? clean_job($b, $role) : ($old && $old['role'] === $role ? $old['job'] : '');
+            $job = $figure ? '' : (array_key_exists('job', $b) ? clean_job($b, $role) : ($old && $old['role'] === $role ? $old['job'] : ''));
             $active = $old ? (int)!empty($b['active']) : 1;
             $pin = $old['pin_hash'] ?? null;
             if (array_key_exists('pin', $b)) $pin = s($b, 'pin', 10) === '' ? null : password_hash(clean_pin(s($b, 'pin', 10)), PASSWORD_DEFAULT);
             if (!$old) {
                 if ((int)q('SELECT COUNT(*) FROM ' . t('members') . ' WHERE venue_id = ?', [$v['id']])->fetchColumn() >= MAX_MEMBERS) fail('too_many_members', 409);
-                q('INSERT INTO ' . t('members') . ' (venue_id, name, role, job, pin_hash, created_at) VALUES (?,?,?,?,?,?)', [$v['id'], $name, $role, $job, $pin, now_utc()]);
+                q('INSERT INTO ' . t('members') . ' (venue_id, name, role, job, figure_id, pin_hash, created_at) VALUES (?,?,?,?,?,?,?)', [$v['id'], $name, $role, $job, $figure ?: null, $pin, now_utc()]);
                 return (int)db()->lastInsertId();
             }
-            q('UPDATE ' . t('members') . ' SET name = ?, role = ?, job = ?, active = ?, pin_hash = ? WHERE id = ?', [$name, $role, $job, $active, $pin, $id]);
+            q('UPDATE ' . t('members') . ' SET name = ?, role = ?, job = ?, figure_id = ?, active = ?, pin_hash = ? WHERE id = ?', [$name, $role, $job, $figure ?: null, $active, $pin, $id]);
             if ($pin !== $old['pin_hash'] || $role !== $old['role'] || !$active) lock_devices_of($id);
             need_owner((int)$v['id']);
             return $id;
         });
         send_json(['ok' => true, 'id' => $id]);
+
+    case 'figure.save': // {venue, id?, name, description, icon, color, role}: whoever has the figure follows its role
+        $u = writer();
+        $b = body();
+        $id = atomic(function () use ($u, $b): int {
+            [$v, $me] = lock_venue((int)($b['venue'] ?? 0), $u, 'staff');
+            $id = (int)($b['id'] ?? 0);
+            $old = $id ? managed_figure($id, $v, $me) : null;
+            $f = figure_input($b);
+            if (!may_manage($me, $f['role'])) fail('forbidden', 403);
+            if (q('SELECT 1 FROM ' . t('figures') . ' WHERE venue_id = ? AND name = ? AND id <> ?', [$v['id'], $f['name'], $id])->fetchColumn()) fail('figure_twice', 409);
+            touch_venue((int)$v['id']);
+            if (!$old) {
+                if (count(figures_of((int)$v['id'])) >= MAX_FIGURES) fail('too_many_figures', 409);
+                q('INSERT INTO ' . t('figures') . ' (venue_id, name, description, icon, color, role, created_at) VALUES (?,?,?,?,?,?,?)', [$v['id'], ...array_values($f), now_utc()]);
+                return (int)db()->lastInsertId();
+            }
+            q('UPDATE ' . t('figures') . ' SET name = ?, description = ?, icon = ?, color = ?, role = ? WHERE id = ?', [...array_values($f), $id]);
+            if ($f['role'] !== $old['role']) {
+                foreach (q('SELECT id FROM ' . t('members') . ' WHERE figure_id = ?', [$id])->fetchAll(PDO::FETCH_COLUMN) as $m) lock_devices_of((int)$m);
+                q('UPDATE ' . t('members') . ' SET role = ? WHERE figure_id = ?', [$f['role'], $id]);
+            }
+            return $id;
+        });
+        send_json(['ok' => true, 'id' => $id]);
+
+    case 'figure.delete': // whoever has it stays in the staff, with the role it was over
+        $u = writer();
+        atomic(function () use ($u): void {
+            [$v, $me] = lock_venue((int)(body()['venue'] ?? 0), $u, 'staff');
+            $f = managed_figure((int)(body()['id'] ?? 0), $v, $me);
+            touch_venue((int)$v['id']);
+            q('UPDATE ' . t('members') . ' SET figure_id = NULL WHERE figure_id = ?', [$f['id']]);
+            q('DELETE FROM ' . t('figures') . ' WHERE id = ?', [$f['id']]);
+        });
+        send_json(['ok' => true]);
 
     case 'member.me': // {venue, name, pin}: everyone looks after their own name and PIN
         $u = writer();
@@ -399,7 +438,7 @@ switch ($r) {
         only('GET');
         [$m, $v] = invited_member(s($_GET, 'token', 60));
         $u = current_user();
-        send_json(['ok' => true, 'venue' => $v['name'], 'kind' => $v['kind'], 'city' => $v['city'], 'name' => $m['name'], 'role' => $m['role'],
+        send_json(['ok' => true, 'venue' => $v['name'], 'kind' => $v['kind'], 'city' => $v['city'], 'name' => $m['name'], 'role' => $m['role'], 'figure' => figure_of($m)['name'] ?? null,
             'already' => $u && q('SELECT 1 FROM ' . t('members') . ' WHERE venue_id = ? AND user_id = ?', [$v['id'], $u['id']])->fetchColumn()]);
 
     case 'invite.accept':

@@ -16,25 +16,30 @@ $one = is_string($one) && isset($all[$one]) ? $one : '';
 $link = static fn(string $g = ''): string => help_url($g, $lang);
 $tile = static fn(string $g): string => '<span class="tile c' . $all[$g][1] . '" aria-hidden="true">' . icon_svg($all[$g][0]) . '</span>';
 
-/** A picture of the app: a phone, or a wider screen. */
-$picture = static function (string $name, string $title) use ($lang): string {
-    $file = "assets/help/$name-$lang.webp";
-    [$w, $h] = getimagesize(__DIR__ . '/' . $file) ?: [0, 0];
-    return $w ? '<img class="' . ($w > $h ? 'wide' : 'tall') . '" src="' . $file . '?v=' . filemtime(__DIR__ . '/' . $file) . "\" width=\"$w\" height=\"$h\" alt=\"" . htmlspecialchars($title, ENT_QUOTES) . '" loading="lazy">' : '';
+$device = help_device();
+
+/** A picture of the app on the device of the page; assets/site.js finds those of the others in data-shots. */
+$picture = static function (string $name, string $title) use ($lang, $device): string {
+    $shots = help_shots($name, $lang);
+    if (!$shots) return '';
+    [$src, $w, $h] = $shots[$device];
+    return "<img src=\"$src\" width=\"$w\" height=\"$h\" alt=\"" . htmlspecialchars($title, ENT_QUOTES) . '" loading="lazy" data-shots="' . htmlspecialchars(json_encode($shots, JSON_UNESCAPED_SLASHES), ENT_QUOTES) . '">';
 };
 
 if ($one !== '') {
     [$title, $about, $steps, $tips] = $t['guides'][$one];
     $next = $order[array_search($one, $order, true) + 1] ?? '';
+    header('Vary: User-Agent', false); // the device the pictures start from
     page_open($lang, 'help.php?guide=' . $one, "$title — OpenBistro", $about, data: help_data($one, $lang));
     ?>
 <section class="in how">
     <p><a class="back" href="<?= $link() ?>"><?= icon_svg('chevron-left') . $t['all'] ?></a></p>
     <h1><?= $title ?></h1>
     <p class="sub"><?= $about ?></p>
-    <ol class="walk"><?php foreach ($steps as $i => [$name, $text, $pic]): $img = $pic ? $picture("$one-$pic", $name) : ''; ?>
+    <nav class="device" aria-label="<?= $t['device'] ?>"><span><?= $t['device'] ?></span><?php foreach (HELP_DEVICES as $d => [$icon]): ?><a href="<?= $link($one) ?>&amp;device=<?= $d ?>" data-value="<?= $d ?>" rel="nofollow"<?= $d === $device ? ' aria-current="true"' : '' ?>><?= icon_svg($icon) . $t['devices'][$d] ?></a><?php endforeach; ?></nav>
+    <ol class="walk" data-device="<?= $device ?>"><?php foreach ($steps as $i => [$name, $text, $pic]): $img = $pic ? $picture("$one-$pic", $name) : ''; ?>
 
-        <li id="step-<?= $i + 1 ?>"<?= $img === '' ? ' class="plain"' : (str_contains($img, 'class="wide"') ? ' class="wide"' : '') ?>><div><h2><?= $name ?></h2><p><?= str_replace(' {amount}', '', $text) ?></p></div><?= $img ?></li><?php endforeach; ?>
+        <li id="step-<?= $i + 1 ?>"<?= $img === '' ? ' class="plain"' : '' ?>><div><h2><?= $name ?></h2><p><?= str_replace(' {amount}', '', $text) ?></p></div><?= $img ?></li><?php endforeach; ?>
 
     </ol>
 <?php if ($tips): ?>    <aside class="tips"><h2><?= $t['tips'] ?></h2><ul><?php foreach ($tips as $x): ?><li><?= $x ?></li><?php endforeach; ?></ul></aside>

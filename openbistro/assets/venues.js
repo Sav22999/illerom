@@ -1,5 +1,5 @@
 /** The venues: the list, a new one, and the sections of each one (overview, staff, shared devices, settings). */
-import { h, put, iconBtn, watch, add, btn, primary, ask, dialog, toast, fail, go, day, moment, field, onEnter, title, item, badge, face, empty, tile, kind, kindSelect, select, priceField, toggle, role, roleTile, job, JOBS, KINDS, ROLES } from './ui.js';
+import { h, put, icon, iconBtn, watch, add, btn, primary, ask, dialog, toast, fail, go, day, moment, field, onEnter, title, item, badge, face, empty, tile, kind, kindSelect, select, priceField, toggle, role, roleTile, figureTile, memberTile, position, job, JOBS, KINDS, ROLES, FIGURE_ICONS } from './ui.js';
 import { t, getLang } from './i18n.js';
 import { S, api, take } from './store.js';
 import { shell, route, sections } from './app.js';
@@ -18,7 +18,7 @@ export function list(root) {
   const u = S.user;
   if (!S.venues.length) { put(root, h('div.narrow', u.canCreate ? firstVenue() : requestCard())); return; }
   put(root, h('div.page-head', title(t('my_venues'), 1), u.canCreate ? primary(t('new_venue'), { icon: 'plus', size: 'lg', href: '#/new' }) : null),
-    h('sav-list', { appearance: 'card' }, S.venues.map((v, i) => item(v.name, { href: '#/v/' + v.id, prefix: tile(KINDS[v.kind], (i % 4) + 1), suffix: [suspended(v), badge(role(v.role))], description: place(v) }))));
+    h('sav-list', { appearance: 'card' }, S.venues.map((v, i) => item(v.name, { href: '#/v/' + v.id, prefix: tile(KINDS[v.kind], (i % 4) + 1), suffix: [suspended(v), badge(position(v))], description: place(v) }))));
 }
 
 const firstVenue = () => h('sav-card', empty('store', t('first_title', { name: S.user.name.split(' ')[0] }), t('first_text'), primary(t('new_venue'), { icon: 'plus', size: 'lg', href: '#/new' })));
@@ -116,7 +116,7 @@ function overview(root, v) {
       step(active.length > 1, 'user-plus', 1, t('st_staff'), t('st_staff_t'), base + '/staff'),
       step(active.some((m) => m.hasPin), 'key', 4, t('st_pin'), t('st_pin_t'), base + '/staff'),
       step(v.devices.some((d) => d.connected), 'tablet', 3, t('st_device'), t('st_device_t'), base + '/devices'))))
-      : h('sav-card', h('div.stack', title(t('your_role', { role: role(v.role) })), h('p', t('role_' + v.role + '_t')))),
+      : h('sav-card', h('div.stack', title(t('your_role', { role: position(v) })), h('p', v.figure?.description || t('role_' + v.role + '_t')))),
     h('sav-alert', { heading: t('testing') }, t('testing_t')));
 }
 
@@ -127,27 +127,65 @@ function staff(root, v) {
   const mine = (m) => m.id === v.me;
   const may = (m) => manage && (v.role === 'owner' || !['owner', 'manager'].includes(m.role));
   const tags = (m) => [mine(m) ? badge(t('you'), 'primary') : null, m.active === false ? badge(t('off'), 'neutral') : null, m.invited ? badge(t('invited'), 'warning') : null];
-  const about = (m) => [role(m.role), m.job ? job(m) : null, m.hasAccount ? t('has_account') : null, m.hasPin ? 'PIN' : null].filter(Boolean).join(' · ');
-  const row = (m) => item(m.name, { button: may(m) || mine(m), class: m.active === false ? 'faded' : '', prefix: roleTile(m.role), suffix: tags(m), description: about(m), onclick: may(m) ? () => person(v, m) : mine(m) ? () => myself(v, m) : null });
+  const about = (m) => [position(m), m.job && !m.figure ? job(m) : null, m.hasAccount ? t('has_account') : null, m.hasPin ? 'PIN' : null].filter(Boolean).join(' · ');
+  const row = (m) => item(m.name, { button: may(m) || mine(m), class: m.active === false ? 'faded' : '', prefix: memberTile(m), suffix: tags(m), description: about(m), onclick: may(m) ? () => person(v, m) : mine(m) ? () => myself(v, m) : null });
   add(root, 
     h('div.page-head', title(t('staff'), 1, { subtitle: t('staff_text') }), manage ? primary(t('add_person'), { icon: 'user-plus', size: 'lg', onclick: () => { person(v, null); } }) : null),
     h('sav-list', { appearance: 'card' }, v.staff.map(row)),
+    manage ? figures(v, may) : null,
     h('sav-details', { summary: t('roles_title') }, h('sav-list', Object.keys(ROLES).map((r) => item(role(r), { prefix: roleTile(r), description: t('role_' + r + '_t') })))));
 }
 
 const pinField = (m) => h('sav-password', { label: m?.hasPin ? t('new_pin') : t('pin_optional'), inputmode: 'numeric', autocomplete: 'off', maxlength: 6, 'no-meter': true, help: t('pin_help') + (m?.hasPin ? ' ' + t('pin_help_keep') : '') });
 const pinOf = (f) => (String(f.value || '').trim() ? { pin: String(f.value).trim() } : {});
 
+/** The figures the venue makes for itself: a sommelier, a rider… */
+function figures(v, may) {
+  const row = (f) => { const n = v.staff.filter((m) => m.figure?.id === f.id).length; return item(f.name, { button: may(f), prefix: figureTile(f), description: [f.description, t('like_role', { role: role(f.role) })].filter(Boolean).join(' · '), suffix: n ? badge(t(n === 1 ? 'one_person' : 'n_people', { n })) : null, onclick: may(f) ? () => figure(v, f) : null }); };
+  return h('section.stack', h('div.page-head.sub', title(t('figures'), 2, { subtitle: t('figures_t') }), btn(t('figure_new'), { icon: 'plus', size: 'lg', onclick: () => { figure(v, null); } })),
+    v.figures.length ? h('sav-list', { appearance: 'card' }, v.figures.map(row)) : null);
+}
+
+const FIGURE_COLORS = ['#ff6b52', '#ffc94d', '#1f4b57', '#63aabb', '#7d8f5a', '#8e2f4f', '#7a5aa6', '#8a5a3c'];
+/** Making a figure, or changing one. */
+function figure(v, f) {
+  const now = { icon: f?.icon || 'wine', color: f?.color || FIGURE_COLORS[(v.figures.length + 5) % FIGURE_COLORS.length] };
+  const name = field(t('figure_name'), f?.name, { maxlength: 40, required: true, autocomplete: 'off', placeholder: t('figure_name_ph') });
+  const about = field(t('figure_about'), f?.description, { maxlength: 160, autocomplete: 'off', placeholder: t('figure_about_ph') });
+  const roles = Object.keys(ROLES).filter((r) => r !== 'owner' && (v.role === 'owner' || r !== 'manager'));
+  const like = select(t('figure_like'), f?.role || 'waiter', roles.map((r) => [r, role(r), t('role_' + r + '_t')]), { help: t('figure_like_t') });
+  const color = h('sav-color-picker', { label: t('figure_color'), value: now.color, swatches: FIGURE_COLORS.join(','), required: true, 'sheet-on-mobile': true });
+  const look = h('div.row.figure-look', { 'aria-hidden': 'true' });
+  const draw = () => { put(look, figureTile(now, true), h('div', h('strong', String(name.value || '').trim() || t('figure_name_ph')), h('div.muted.small', String(about.value || '').trim() || t('like_role', { role: role(like.value) })))); };
+  const icons = h('div.icons', { role: 'group', 'aria-label': t('figure_icon') }, FIGURE_ICONS.map((k) => h('button.shape', { type: 'button', 'aria-label': t('ic_' + k), title: t('ic_' + k), 'aria-pressed': String(k === now.icon), onclick: (e) => { now.icon = k; for (const b of icons.children) b.setAttribute('aria-pressed', String(b === e.currentTarget)); draw(); } }, icon(k))));
+  for (const x of [name, about, like, color]) for (const e of ['input', 'change']) x.addEventListener(e, () => { if (/^#[0-9a-f]{6}$/i.test(color.value || '')) now.color = color.value; draw(); });
+  draw();
+  const d = dialog({
+    title: t(f ? 'figure_edit' : 'figure_new'), width: '34rem',
+    body: h('div.stack', look, name, about, like, h('div.stack.tight', h('strong.small', t('figure_icon')), icons), color,
+      f ? h('div.row', btn(t('figure_delete'), { icon: 'trash', variant: 'danger', onclick: () => { d.hide(); ask(t('figure_delete_q', { name: f.name }), t('figure_delete_text', { role: role(f.role) }), t('figure_delete'), async () => { await api('figure.delete', { venue: v.id, id: f.id }); route(); }, { danger: true }); } })) : null),
+    actions: [{ label: t('cancel') }, { label: t(f ? 'save' : 'create'), primary: true, run: async () => {
+      await api('figure.save', { venue: v.id, id: f?.id, name: name.value, description: about.value, role: like.value, ...now });
+      toast(t('saved'));
+      route();
+    } }],
+  });
+}
+
 /** Adding or changing somebody. */
 function person(v, m) {
   const roles = Object.keys(ROLES).filter((r) => (v.role === 'owner' ? r !== 'owner' || m?.hasAccount : !['owner', 'manager'].includes(r)));
+  const own = v.figures.filter((f) => roles.includes(f.role)), chosen = () => own.find((f) => 'f' + f.id === r.value);
   const name = field(t('person_name'), m?.name, { maxlength: 60, required: true, autocomplete: 'off' });
-  const r = select(t('role'), m?.role || 'waiter', roles.map((x) => [x, role(x), t('role_' + x + '_t')]));
+  const r = select(t('role'), m?.figure ? 'f' + m.figure.id : m?.role || 'waiter', roles.map((x) => [x, role(x), t('role_' + x + '_t')]));
+  if (own.length) r.append(h('optgroup', { label: t('figures') }, own.map((f) => h('option', { value: 'f' + f.id, 'data-description': f.description || t('like_role', { role: role(f.role) }) }, f.name))));
   // what they do in their area: from a list, or written by hand
   const known = m?.job && Object.values(JOBS).flat().includes(m.job);
   const jobs = h('div.stack');
   let jobOf = () => '';
   const drawJobs = () => {
+    jobs.hidden = !!chosen();
+    if (chosen()) { put(jobs); jobOf = () => ''; return; } // the figure says it already
     const list = JOBS[r.value] || [];
     const own = field(t('job_own'), m?.job && !known ? m.job : '', { maxlength: 40, autocomplete: 'off' });
     if (!list.length) { put(jobs, own); jobOf = () => own.value; return; }
@@ -176,7 +214,7 @@ function person(v, m) {
         btn(t('remove_person'), { icon: 'trash', variant: 'danger', onclick: () => { d.hide(); ask(t('remove_q', { name: m.name }), t('remove_text'), t('remove_person'), async () => { await call('member.delete'); again(); }, { danger: true }); } })) : null),
     actions: [{ label: t('cancel') }, {
       label: t(m ? 'save' : 'add'), primary: true, run: async () => {
-        const saved = await api('member.save', { venue: v.id, ...(m ? { id: m.id, active: !!active.checked } : {}), name: name.value, role: r.value, job: jobOf(), ...pinOf(pin) });
+        const saved = await api('member.save', { venue: v.id, ...(m ? { id: m.id, active: !!active.checked } : {}), name: name.value, role: chosen()?.role || r.value, figure: chosen()?.id || 0, job: jobOf(), ...pinOf(pin) });
         const to = m ? '' : String(email.value || '').trim();
         toast(t(m ? 'saved' : 'person_added'));
         again();
@@ -286,7 +324,7 @@ function settings(root, v) {
     const name = field(t('type_name', { name: v.name }), '', { autocomplete: 'off' });
     ask(t('delete_venue_q'), t('delete_venue_text'), t('delete_venue'), async () => { take(await api('venue.delete', { id: v.id, name: name.value })); toast(t('venue_deleted')); go('#/list'); }, { danger: true, body: name });
   };
-  add(root, h('sav-card', h('div.stack', title(t('you_here'), 2, { subtitle: t('your_role', { role: role(v.role) }) }),
+  add(root, h('sav-card', h('div.stack', title(t('you_here'), 2, { subtitle: t('your_role', { role: position(v) }) }),
     h('div.row.wrap', v.status === 'active' ? btn(t('name_and_pin'), { icon: 'key', onclick: () => { myself(v); } }) : null, btn(t('leave'), { icon: 'log-out', onclick: () => { leave(); } }),
       v.can.includes('venue.delete') && v.status === 'active' ? btn(t('delete_venue'), { icon: 'trash', variant: 'danger', onclick: () => { remove(); } }) : null))));
 }
