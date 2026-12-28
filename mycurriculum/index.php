@@ -35,7 +35,7 @@ header('Referrer-Policy: strict-origin-when-cross-origin');
     <meta property="og:image" content="https://www.illerom.eu/mycurriculum/icons/og-image.png">
     <meta property="og:type" content="website">
     <!-- SavComponents (Soft style, the default): the controls of the app; app.css gives them the colours of MyCurriculum -->
-    <link rel="stylesheet" href="../assets/sav/sav.css?v=1.3.22">
+    <link rel="stylesheet" href="../assets/sav/sav.css?v=1.3.23">
     <link rel="stylesheet" href="../identity/identity.css?v=2">
     <link rel="stylesheet" href="../assets/brand/credit.css?v=1">
     <link rel="stylesheet" href="assets/app.css?v=8">
@@ -54,7 +54,7 @@ header('Referrer-Policy: strict-origin-when-cross-origin');
 <div id="app">
     <noscript>MyCurriculum needs JavaScript.</noscript>
 </div>
-<script defer src="../assets/sav/sav.js?v=1.3.22"></script>
+<script defer src="../assets/sav/sav.js?v=1.3.23"></script>
 <script defer src="../identity/identity.js?v=3"></script>
 <script type="module" src="assets/app.js?v=9"></script>
 <!-- Android browsers: an invitation to install the app from Google Play (../assets/getapp.js) -->

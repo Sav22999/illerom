@@ -1,5 +1,11 @@
 [
   {
+    "v": "0.16.1", "date": "2026-12-28", "items": [
+      ["The choice of the theme looks and works like the one of the language: the same field, the same arrow and the chosen theme in evidence", "La scelta del tema ha l’aspetto e i modi di quella della lingua: lo stesso campo, la stessa freccia e il tema scelto in evidenza"],
+      ["In the lists the choice made leaves the focus on the field, for who uses the keyboard, and screen readers say the name of the field and then its value (SavComponents 1.3.23)", "Negli elenchi, dopo una scelta, la tastiera resta sul campo, e i lettori di schermo dicono il nome del campo e poi il suo valore (SavComponents 1.3.23)"]
+    ]
+  },
+  {
     "v": "0.16.0", "date": "2026-12-28", "items": [
       ["The PIN is now a choice: on a shared device a touch on your name is enough, and if you set a PIN only you can use it. You set it, change it or remove it yourself, in Settings under Security, also on the device", "Il PIN ora è una scelta: su un dispositivo condiviso basta toccare il proprio nome, e se imposti un PIN può usarlo solo chi lo conosce. Lo imposti, lo cambi e lo togli da te, in Impostazioni alla voce Sicurezza, anche sul dispositivo"],
       ["The venue decides who must have one: nobody, owners and managers (as it is at first) or everybody", "Il locale decide chi deve averlo: nessuno, titolari e responsabili (come all’inizio) oppure tutti"]
