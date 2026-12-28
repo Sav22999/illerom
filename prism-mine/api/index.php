@@ -11,6 +11,7 @@ set_exception_handler(function (Throwable $e) {
 
 require_once __DIR__ . '/db.php';
 require_once __DIR__ . '/engine.php';
+require_once dirname(__DIR__, 2) . '/gamekit/safety.php'; // reports, blocks and the filter of insults
 
 // Duel: both players get the same set of gems and hide them in their own mine (like Sea Battle).
 // On your turn you send one beam into the other mine or try an answer about it;
@@ -32,6 +33,9 @@ const CHAT_BURST = 5;
 const CHAT_HISTORY = 50;
 
 $action = $_GET['action'] ?? $_POST['action'] ?? '';
+if (!is_string($action)) $action = '';
+safety_start($pdo, 'pm_', $action);
+if (safety_route($action)) exit;
 
 $actions = [
     'create_room' => 'createRoom',
@@ -69,7 +73,7 @@ function other($slot)
 function cleanName($raw, $fallback)
 {
     $name = trim(preg_replace('/[\p{Cc}\p{Cf}]+/u', '', (string)$raw) ?? '');
-    return mb_substr($name === '' ? $fallback : $name, 0, 30);
+    return safety_name(mb_substr($name === '' ? $fallback : $name, 0, 30), $fallback);
 }
 
 function generateRoomCode()
@@ -149,6 +153,7 @@ function insertRoomWithHost($name, $timeControl, $level, $isPublic, $lang)
             $roomId = $pdo->lastInsertId();
             $token = bin2hex(random_bytes(32));
             $pdo->prepare("INSERT INTO pm_players (room_id, slot, token, name) VALUES (?, 1, ?, ?)")->execute([$roomId, $token, $name]);
+            safety_sit((int)$pdo->lastInsertId());
             return ['code' => $code, 'token' => $token];
         } catch (PDOException $e) {
             if ($e->getCode() == 23000) continue;
@@ -230,6 +235,7 @@ function addSecondPlayer($roomId, $name)
     global $pdo;
     $token = bin2hex(random_bytes(32));
     $pdo->prepare("INSERT INTO pm_players (room_id, slot, token, name) VALUES (?, 2, ?, ?)")->execute([$roomId, $token, $name]);
+    safety_sit((int)$pdo->lastInsertId());
     startGame($roomId);
     return $token;
 }
@@ -306,18 +312,19 @@ function joinRoom()
     echo json_encode(['success' => true, 'code' => $code, 'token' => $token]);
 }
 
-function findOpenPublicRoom($lang, $excludeRoomId = 0)
+function findOpenPublicRoom($lang, $device, $excludeRoomId = 0)
 {
     global $pdo;
+    [$apart, $apartArgs] = safety_apart($device); // never who blocked, or was blocked
     $stmt = $pdo->prepare("
         SELECT r.id FROM pm_rooms r
         JOIN pm_players host ON host.room_id = r.id AND host.slot = 1
         WHERE r.is_public = 1 AND r.status = 'waiting' AND r.lang = ? AND r.id <> ?
           AND host.is_online = 1 AND host.last_seen > NOW() - INTERVAL " . ONLINE_WINDOW_SECONDS . " SECOND
-          AND NOT EXISTS (SELECT 1 FROM pm_players p2 WHERE p2.room_id = r.id AND p2.slot = 2)
+          AND NOT EXISTS (SELECT 1 FROM pm_players p2 WHERE p2.room_id = r.id AND p2.slot = 2)$apart
         ORDER BY r.id LIMIT 1 FOR UPDATE
     ");
-    $stmt->execute([$lang, $excludeRoomId]);
+    $stmt->execute(array_merge([$lang, $excludeRoomId], $apartArgs));
     $id = $stmt->fetchColumn();
     return $id ? (int)$id : null;
 }
@@ -327,9 +334,14 @@ function findMatch()
     global $pdo;
     $name = cleanName($_POST['name'] ?? '', 'Player');
     $lang = in_array($_POST['lang'] ?? '', LANGS, true) ? $_POST['lang'] : 'en';
+    $device = safety_device();
+    if (safety_silenced_device($device)) {
+        respondError('silenced');
+        return;
+    }
     $pdo->beginTransaction();
     try {
-        $roomId = findOpenPublicRoom($lang);
+        $roomId = findOpenPublicRoom($lang, $device);
         if ($roomId) {
             $token = addSecondPlayer($roomId, $name);
             $pdo->commit();
@@ -355,7 +367,7 @@ function mergeWaitingPublicRoom($player)
     $pdo->beginTransaction();
     try {
         $own = lockRoom($player['room_id']);
-        $targetId = $own && $own['status'] === 'waiting' && $own['is_public'] ? findOpenPublicRoom($player['lang'], (int)$player['room_id']) : null;
+        $targetId = $own && $own['status'] === 'waiting' && $own['is_public'] ? findOpenPublicRoom($player['lang'], safety_device_of((int)$player['id']), (int)$player['room_id']) : null;
         if (!$targetId || $targetId > (int)$player['room_id']) {
             $pdo->rollBack();
             return false;
@@ -492,6 +504,7 @@ function pollState()
     $turn = slotToAct($room);
     $turnLeftMs = clockRunning($room) ? max(0, (int)$room['time_control'] * 1000 - (nowMs() - (int)$room['turn_started_ms'])) : 0;
 
+    $blocked = safety_mutes((int)$player['id']); // the messages of who has been blocked are not delivered
     echo json_encode([
         'status' => $room['status'],
         'code' => $room['code'],
@@ -514,7 +527,8 @@ function pollState()
         'result' => $room['result'],
         'reason' => $room['reason'],
         'players' => $players,
-        'messages' => chatMessages($room['id'], (int)($_GET['since'] ?? 0)),
+        'blocked' => $blocked,
+        'messages' => $blocked ? chatMessages($room['id'], (int)($_GET['since'] ?? 0), (int)$player['slot']) : chatMessages($room['id'], (int)($_GET['since'] ?? 0)),
     ]);
 }
 
@@ -632,7 +646,7 @@ function cleanMessage($raw)
     if (!is_string($raw)) return '';
     $text = preg_replace('/[\p{Cc}\p{Cf}]+/u', ' ', $raw) ?? '';
     $text = trim(preg_replace('/\s+/u', ' ', $text) ?? '');
-    return mb_substr($text, 0, CHAT_MAX_LENGTH);
+    return mb_substr(safety_filter(mb_substr($text, 0, CHAT_MAX_LENGTH)), 0, CHAT_MAX_LENGTH);
 }
 
 function formatMessage($row)
@@ -640,11 +654,11 @@ function formatMessage($row)
     return ['id' => (int)$row['id'], 'slot' => (int)$row['slot'], 'text' => $row['body']];
 }
 
-function chatMessages($roomId, $since)
+function chatMessages($roomId, $since, $only = null)
 {
     global $pdo;
     try {
-        $stmt = $pdo->prepare("SELECT id, slot, body FROM pm_messages WHERE room_id = ? AND id > ? ORDER BY id DESC LIMIT " . CHAT_HISTORY);
+        $stmt = $pdo->prepare("SELECT id, slot, body FROM pm_messages WHERE room_id = ? AND id > ?" . ($only ? ' AND slot = ' . (int)$only : '') . " ORDER BY id DESC LIMIT " . CHAT_HISTORY);
         $stmt->execute([$roomId, max(0, $since)]);
         return array_map('formatMessage', array_reverse($stmt->fetchAll()));
     } catch (PDOException $e) {
@@ -667,6 +681,10 @@ function sendMessage()
     $text = cleanMessage($_POST['text'] ?? '');
     if ($text === '') {
         respondError('empty_message');
+        return;
+    }
+    if (safety_silenced((int)$player['id'])) {
+        respondError('silenced');
         return;
     }
     $stmt = $pdo->prepare("SELECT COUNT(*) FROM pm_messages WHERE room_id = ? AND slot = ? AND created_at > NOW() - INTERVAL 10 SECOND");

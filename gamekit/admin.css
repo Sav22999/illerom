@@ -15,7 +15,7 @@ a { color: var(--accent); }
 .top strong { color: var(--accent); }
 .top .who { margin-left: auto; color: var(--muted); font-size: .9rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .tabs { display: flex; gap: 4px; padding: 10px 20px 0; max-width: 1180px; margin: 0 auto; overflow-x: auto; }
-.tabs button { border: 0; background: none; padding: 10px 14px; border-radius: 10px 10px 0 0; font: inherit; font-weight: 700; color: var(--muted); cursor: pointer; border-bottom: 3px solid transparent; }
+.tabs button { white-space: nowrap; border: 0; background: none; padding: 10px 14px; border-radius: 10px 10px 0 0; font: inherit; font-weight: 700; color: var(--muted); cursor: pointer; border-bottom: 3px solid transparent; }
 .tabs button.sel { color: var(--text); border-bottom-color: var(--accent); }
 .main { max-width: 1180px; margin: 0 auto; padding: 16px 20px 60px; display: grid; gap: 16px; }
 .box { background: var(--surface); border: 1px solid var(--line); border-radius: 14px; padding: 16px; min-width: 0; }
@@ -89,3 +89,5 @@ input:focus, select:focus { outline: none; border-color: var(--accent); }
 td .tag.via-app, td .tag.via-web { margin: 0 6px 0 0; }
 .tag.via-web { color: var(--muted); }
 .sub { display: block; }
+.said { margin: 0 0 12px; padding: 10px 14px; list-style: none; display: grid; gap: 4px; background: var(--soft); border-radius: 10px; max-height: 260px; overflow-y: auto; overflow-wrap: anywhere; }
+.said .them b { color: var(--bad); }

@@ -2,7 +2,7 @@
 /*
  * Daily clean-up: see README.md.
  * Games (Connect Four, Chess, FaceGuess, Sea Battle, Prism Mine): deletes the rooms with no changes and no connected player
- * for ROOM_RETENTION_HOURS; players, chat and cards go with them through the foreign keys.
+ * for ROOM_RETENTION_HOURS; players, chat and cards go with them through the foreign keys. Closed reports and blocks go after a year.
  * Apps (FoodTrack, Giftwise, Fucina, ThinkHop, Forkville, MyCurriculum, Shhanta, OpenBistro): deletes expired sessions and old sign-in attempts
  * and blanks the IP and browser still stored on sessions from older versions. It never touches the users' own data.
  * (SavOffice has its own clean-up on www.savoffice.eu since 2026-12-15.)
@@ -92,6 +92,7 @@ foreach (array_keys(APPS) as $project) {
 
 // The games share one database: any of their connections reaches all the tables
 require __DIR__ . '/../connect-four/api/db.php';
+require_once __DIR__ . '/../gamekit/safety.php';
 
 $age = 'NOW() - INTERVAL ' . ROOM_RETENTION_HOURS . ' HOUR';
 $deleted = [];
@@ -102,6 +103,18 @@ foreach (GAMES as $prefix => $game) {
     } catch (PDOException $e) {
         error_log("Clean-up of $game failed: " . $e->getMessage());
         $deleted[$game] = 'failed: SQLSTATE ' . $e->getCode(); // 42S02 = missing table: run the game's api/setup.php
+        $failed = true;
+    }
+    // Reports, blocks and players silenced (gamekit/safety.php) past their time. The tables are made by the first game played online
+    try {
+        $db = $pdo->prepare("SELECT COUNT(*) FROM information_schema.tables WHERE table_schema = DATABASE() AND table_name = ?");
+        $db->execute(["{$prefix}_safety_reports"]);
+        if ($db->fetchColumn()) {
+            safety_start($pdo, $prefix . '_', 'poll');
+            safety_clean();
+        }
+    } catch (PDOException $e) {
+        error_log("Clean-up of the reports of $game failed: " . $e->getMessage());
         $failed = true;
     }
 }

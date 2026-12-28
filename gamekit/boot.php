@@ -9,12 +9,12 @@ declare(strict_types=1);
 
 require_once __DIR__ . '/rules.php';
 
-const GK_VERSION = '1.0.7';
+const GK_VERSION = '1.1.0';
 
 function gamekit_config(string $dir): array
 {
     $kit = json_decode((string)@file_get_contents($dir . '/kit.json'), true) ?: [];
-    unset($kit['prefix'], $kit['env']);
+    unset($kit['prefix'], $kit['env'], $kit['rooms']);
     return $kit + ['par' => [], 'tips' => [], 'daily' => true, 'lessons' => 0] + [
             'shop' => json_decode((string)file_get_contents(__DIR__ . '/shop.json'), true) ?: [],
             'rules' => ['levels' => GK_LEVELS, 'levelTiers' => GK_LEVEL_TIERS, 'coins' => GK_COINS, 'xp' => GK_XP, 'ranks' => GK_RANKS, 'modePct' => GK_MODE_PCT, 'dailyTiers' => GK_DAILY_TIERS, 'lesson' => GK_LESSON_REWARD],
@@ -34,5 +34,7 @@ function gamekit_scripts(string $dir): void
     $v = GK_VERSION;
     $json = json_encode(gamekit_config($dir), JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT);
     echo "<script>window.GAMEKIT = $json;</script>\n";
-    foreach (['../identity/identity.js?v=3', "../gamekit/kit-i18n.js?v=$v", "../gamekit/badges.js?v=$v", "../gamekit/kit.js?v=$v"] as $src) echo "<script src=\"$src\" defer></script>\n";
+    $files = ['../identity/identity.js?v=3', "../gamekit/kit-i18n.js?v=$v", "../gamekit/badges.js?v=$v", "../gamekit/kit.js?v=$v"];
+    if (!empty(gamekit_config($dir)['chat'])) $files[] = "../gamekit/safety.js?v=$v"; // who plays can write to someone: reports and blocks
+    foreach ($files as $src) echo "<script src=\"$src\" defer></script>\n";
 }

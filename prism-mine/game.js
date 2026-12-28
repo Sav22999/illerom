@@ -41,6 +41,10 @@ const KIT_STUB = {
         }, leave() {
         }, finish: async () => false
     },
+    safety: {
+        device: () => '', sync() {
+        }, silenced: () => showError('network_error')
+    },
 };
 
 const prefs = {sound: true, check: true, paths: true};
@@ -200,6 +204,7 @@ function showToast(msg) {
 }
 
 function showError(code) {
+    if (code === 'silenced') return GameKit.safety.silenced();
     const key = 'err_' + code;
     showToast(t(key) !== key ? t(key) : t('err_generic'));
 }
@@ -261,6 +266,7 @@ async function api(action, data = {}) {
         const form = new FormData();
         form.append('action', action);
         for (const [k, v] of Object.entries(data)) form.append(k, v);
+        form.append('device', K.safety.device()); // keeps apart who has blocked someone (gamekit/safety.js)
         const resp = await fetch(API_URL, {method: 'POST', body: form});
         return await resp.json();
     } catch (e) {
@@ -1610,6 +1616,8 @@ function handlePollUpdate(data) {
         renderRematchStatus();
         startClock();
     }
+    const rival = data.players.find(p => p.slot !== s.mySlot);
+    K.safety.sync({token: s.token, name: rival && rival.name, blocked: data.blocked});
     addChatMessages(data.messages || []);
 }
 
@@ -1895,6 +1903,7 @@ function resetToLobby() {
     clearInterval(pollTimer);
     clearInterval(clockInterval);
     session = null;
+    K.safety.sync(null);
     sessionSet('pm_session', null);
     renderOffline();
     document.querySelectorAll('.modal').forEach(m => m.classList.add('hidden'));

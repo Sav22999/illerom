@@ -1,6 +1,6 @@
 <?php
 $description = 'Prism Mine: a free deduction game. Send beams of light into a dark mine, watch where they come out and in which colour, and work out where the gems are hidden. Solo, daily mine and online duels. No sign-up.';
-$v = '1.9.0.0';
+$v = '1.10.0.0';
 require dirname(__DIR__) . '/gamekit/boot.php';
 $icon = fn($d, $size = 18, $sw = 2.2) => '<svg viewBox="0 0 24 24" width="' . $size . '" height="' . $size . '" fill="none" stroke="currentColor" stroke-width="' . $sw . '" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' . $d . '</svg>';
 $ICON_CLOSE = $icon('<path d="M6 6l12 12M18 6L6 18"/>', 20, 2.4);
@@ -424,7 +424,10 @@ $levelChips = function ($name, $default) {
                         <ol class="log-list" id="log-list"></ol>
                     </div>
                     <section class="chat hidden" id="chat">
-                        <h3 class="side-title" data-i18n="chat_title">Chat</h3>
+                        <div class="chat-head">
+                            <h3 class="side-title" data-i18n="chat_title">Chat</h3>
+                            <span data-gk-safety></span>
+                        </div>
                         <ol class="chat-list" id="chat-list"></ol>
                         <form class="chat-form" id="chat-form" autocomplete="off">
                             <input type="text" id="chat-input" maxlength="200" data-i18n-placeholder="chat_placeholder"

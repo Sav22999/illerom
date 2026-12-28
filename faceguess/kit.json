@@ -2,6 +2,8 @@
   "slug": "faceguess",
   "name": "FaceGuess",
   "prefix": "fg_",
+  "rooms": "fg_",
+  "chat": true,
   "env": "FACEGUESS_CREDENTIALS",
   "accent": "#6C5CE7",
   "daily": false,

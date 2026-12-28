@@ -2,6 +2,8 @@
   "slug": "sea-battle",
   "name": "Sea Battle",
   "prefix": "sb_",
+  "rooms": "sb_",
+  "chat": true,
   "env": "SEABATTLE_CREDENTIALS",
   "accent": "#0E8C83",
   "daily": true,

@@ -1,7 +1,22 @@
-const APP_VERSION = '1.6.0';
+const APP_VERSION = '1.7.0';
 
 // Newest first. Each entry lists notes per language; English is the fallback.
 const RELEASES = [
+    {
+        version: '1.7.0',
+        date: '2026-12-29',
+        notes: {
+            en: ['In online games you can report or block who you play with: you no longer see their messages and random games never pair you again', 'Insults in messages and names are hidden'],
+            it: ['Nelle partite online puoi segnalare o bloccare chi gioca con te: non vedi più i suoi messaggi e le partite casuali non vi abbinano più', 'Gli insulti nei messaggi e nei nomi vengono nascosti'],
+            es: ['En las partidas en línea puedes denunciar o bloquear a quien juega contigo: dejas de ver sus mensajes y las partidas aleatorias no os vuelven a juntar', 'Los insultos en los mensajes y en los nombres se ocultan'],
+            fr: ['Dans les parties en ligne, tu peux signaler ou bloquer la personne avec qui tu joues : tu ne vois plus ses messages et les parties au hasard ne vous réunissent plus', 'Les insultes dans les messages et les noms sont masquées'],
+            de: ['In Online-Spielen kannst du melden oder blockieren, mit wem du spielst: Du siehst keine Nachrichten mehr von dieser Person, und Zufallsspiele bringen euch nicht mehr zusammen', 'Beleidigungen in Nachrichten und Namen werden ausgeblendet'],
+            pt: ['Nas partidas online você pode denunciar ou bloquear quem joga com você: não vê mais as mensagens da pessoa e as partidas aleatórias não juntam mais vocês', 'Os insultos nas mensagens e nos nomes são ocultados'],
+            zh: ['在线对局中可以举报或屏蔽对手：不再看到对方的消息，随机对局也不会再把你们匹配到一起', '消息和名字中的辱骂内容会被隐藏'],
+            ru: ['В онлайн-играх можно пожаловаться на соперника или заблокировать его: его сообщения больше не видны, и случайные игры вас больше не сведут', 'Оскорбления в сообщениях и именах скрываются'],
+            ar: ['في المباريات عبر الإنترنت يمكنك الإبلاغ عن خصمك أو حظره: لن ترى رسائله بعد الآن ولن تجمعكما المباريات العشوائية مجددًا', 'تُخفى الإهانات في الرسائل والأسماء'],
+        },
+    },
     {
         version: '1.6.0',
         date: '2026-12-28',

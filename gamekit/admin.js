@@ -113,7 +113,7 @@
         tab = t;
         tabs.querySelectorAll('button').forEach(b => b.classList.toggle('sel', b.dataset.t === t));
         show(h('p.muted', L('Caricamento…', 'Loading…')));
-        ({overview, players, player, log, tools})[t](arg).catch(e => show(h('p.error', e.message)));
+        ({overview, players, player, reports, log, tools})[t](arg).catch(e => show(h('p.error', e.message)));
     }
 
     const card = (label, value, sub) => h('div.stat', h('span', label), h('strong', value), sub ? h('small', sub) : null);
@@ -253,6 +253,33 @@
                 h('section.box', h('h2', L('Azioni degli admin', 'Admin actions')), d.log.length ? h('ul.list', d.log.map(x => h('li', h('span', `${when(x.created_at)} · ${x.admin || '—'} · ${x.action}`), h('small', x.detail)))) : h('p.muted', '—'))));
     }
 
+    const REASONS = {abuse: L('Insulti o messaggi offensivi', 'Insults or offensive messages'), threat: L('Minacce o odio', 'Threats or hate'), name: L('Nome offensivo', 'Offensive name'), spam: L('Spam o pubblicità', 'Spam or advertising'), other: L('Altro', 'Something else')};
+    const reportsTab = n => {
+        const b = tabs.querySelector('[data-t=reports]');
+        if (b) b.textContent = L('Segnalazioni', 'Reports') + (n ? ` (${n})` : '');
+    };
+
+    /** The players reported in the rooms: what was written, and whether to take the word away from them. */
+    async function reports() {
+        const d = await api('admin.reports');
+        reportsTab(d.open);
+        const close = (x, days, done) => api('admin.report.close', {id: x.id, days}).then(() => (toast(done), go('reports')));
+        const silence = x => {
+            const days = h('select', [[7, L('7 giorni', '7 days')], [30, L('30 giorni', '30 days')], [365, L('Un anno', 'A year')], [-1, L('Per sempre', 'For good')]].map(([v, l]) => h('option', {value: v}, l)));
+            dialog(L(`Togliere la parola a ${x.about}?`, `Silence ${x.about}?`), h('div.form', h('p.muted', L('Non potrà scrivere né cercare avversari casuali da quel dispositivo. Le altre segnalazioni aperte sullo stesso giocatore si chiudono.', 'They cannot write or look for random opponents from that device. The other open reports about the same player are closed.')),
+                h('label.field', h('span', L('Per quanto', 'For how long')), days)), [[L('Togli la parola', 'Silence'), () => close(x, +days.value, L('Fatto.', 'Done.')), true]]);
+        };
+        show(h('p.muted', L('Chi gioca può segnalare l’avversario. Rispondi entro 24 ore: è ciò che chiedono gli store.', 'Players can report who they play with. Answer within 24 hours: the stores ask for it.')),
+            d.reports.length ? d.reports.map(x => h('section.box.report', h('h2', x.about, x.status === 'open' ? h('span.tag.warn', L('da leggere', 'to read')) : h('span.tag', x.status === 'silenced' ? L('parola tolta', 'silenced') : L('chiusa', 'closed')),
+                    x.silent ? h('span.tag.bad', x.until ? L('senza parola fino al ', 'silenced until ') + x.until : L('senza parola per sempre', 'silenced for good')) : null),
+                h('p', h('strong', REASONS[x.reason] || x.reason), x.note ? ' · ' + x.note : ''),
+                h('p.muted', L(`Segnalato da ${x.from} · ${when(x.at)} · stanza ${x.room}`, `Reported by ${x.from} · ${when(x.at)} · room ${x.room}`), x.people > 1 ? L(` · segnalato da ${x.people} giocatori`, ` · reported by ${x.people} players`) : ''),
+                x.messages.length ? h('ul.said', x.messages.map(m => h('li' + (m.mine ? '' : '.them'), h('b', m.mine ? x.from : x.about), ' ', m.text))) : h('p.muted', L('Nessun messaggio scritto nella partita.', 'No messages written in the game.')),
+                h('div.actions', x.status === 'open' ? [h('button.btn.ghost', {type: 'button', onclick: () => close(x, 0, L('Segnalazione chiusa.', 'Report closed.')).catch(e => toast(e.message, true))}, L('Chiudi senza fare nulla', 'Close, nothing to do')),
+                    h('button.btn.danger', {type: 'button', onclick: () => silence(x)}, L('Togli la parola', 'Silence'))] : null,
+                    x.silent ? h('button.btn.ghost', {type: 'button', onclick: () => api('admin.silence.lift', {id: x.id}).then(() => go('reports')).catch(e => toast(e.message, true))}, L('Ridai la parola', 'Give the word back')) : null))) : h('section.box', h('p.muted', L('Nessuna segnalazione.', 'No reports.'))));
+    }
+
     async function log() {
         const d = await api('admin.log');
         show(h('section.box', h('h2', L('Registro delle azioni', 'Log of actions')), d.log.length ? h('div.scroll', h('table', h('tr', [L('Quando', 'When'), 'Admin', L('Azione', 'Action'), L('Giocatore', 'Player'), L('Dettagli', 'Details')].map(x => h('th', x))),
@@ -303,8 +330,10 @@
                 h('a.btn.primary', {href: './'}, L(`Vai a ${GAME}`, `Go to ${GAME}`)))));
             return;
         }
-        tabs.append(...[['overview', L('Panoramica', 'Overview')], ['players', L('Giocatori', 'Players')], ['log', L('Registro', 'Log')], ['tools', L('Strumenti', 'Tools')]].map(([t, l]) => h('button', {type: 'button', 'data-t': t, onclick: () => go(t)}, l)));
+        tabs.append(...[['overview', L('Panoramica', 'Overview')], ['players', L('Giocatori', 'Players')], ...('chat' in document.body.dataset ? [['reports', L('Segnalazioni', 'Reports')]] : []), ['log', L('Registro', 'Log')], ['tools', L('Strumenti', 'Tools')]].map(([t, l]) => h('button', {type: 'button', 'data-t': t, onclick: () => go(t)}, l)));
         root.replaceChildren(header, tabs, main);
-        go('overview');
+        const reported = 'chat' in document.body.dataset;
+        if (reported) api('admin.reports').then(d => reportsTab(d.open)).catch(() => null); // how many are waiting, whatever the page
+        go(reported && location.hash === '#reports' ? 'reports' : 'overview'); // the link of the email opens the reports
     })();
 })();

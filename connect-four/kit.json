@@ -2,6 +2,8 @@
   "slug": "connect-four",
   "name": "Connect Four",
   "prefix": "c4_",
+  "rooms": "c4_",
+  "chat": true,
   "env": "CONNECTFOUR_CREDENTIALS",
   "accent": "#D946EF",
   "daily": true,

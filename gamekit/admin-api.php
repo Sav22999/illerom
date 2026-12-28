@@ -17,6 +17,10 @@
  *   POST admin.result.void {id, uid}       a game that is not believable: it stays, but worth nothing (taken back)
  *   GET  admin.log                         the last actions of the administrators
  *   POST admin.testers {email, username, password}   one account for testing, the same in every game (see below)
+ *   GET  admin.reports                     the players reported in the rooms (safety.php), open ones first, and who is silenced
+ *   POST admin.report.close {id, days}     closes a report: days 0 changes nothing for who was reported, 1-365 silences them
+ *                                          for that long, -1 for good (no messages, no random opponents)
+ *   POST admin.silence.lift {id}           gives the word back to the player of a report
  */
 
 declare(strict_types=1);
@@ -51,6 +55,21 @@ function gk_admin_target(array $b): array
     $row = user_row((int)($b['id'] ?? 0));
     if (!$row) fail('not_found', 404);
     return $row;
+}
+
+/** The database of the rooms (api/db.php), for the reports. False in the games where nobody writes to anyone (kit.json: chat). */
+function gk_rooms(): bool
+{
+    static $ok = null;
+    if ($ok !== null) return $ok;
+    $file = gk('dir') . '/api/db.php';
+    if (!gk('chat') || !is_file($file)) return $ok = false;
+    $pdo = null;
+    require $file;
+    if (!$pdo instanceof PDO) return $ok = false;
+    require_once __DIR__ . '/safety.php';
+    safety_start($pdo, (string)gk('rooms'), 'admin');
+    return $ok = safety_ready();
 }
 
 /** One account as the admin area lists it. */
@@ -311,6 +330,39 @@ function gk_admin_route(string $r): void
                 throw $e;
             }
             gk_admin_log((int)$me['id'], $uid, 'void', ['uid' => $g['uid'], 'mode' => $g['mode'], 'xp' => (int)$g['xp'], 'coins' => (int)$g['coins'], 'note' => s($b, 'note', 200)]);
+            send_json(['ok' => true]);
+
+        case 'admin.reports':
+            gk_admin(false);
+            if (!gk_rooms()) send_json(['ok' => true, 'chat' => false, 'reports' => []]);
+            $rows = safety_q('SELECT r.*, UNIX_TIMESTAMP(r.created_at) AS ts, s.device IS NOT NULL AND (s.`until` IS NULL OR s.`until` > NOW()) AS silent, s.`until`,
+                    (SELECT COUNT(DISTINCT x.reporter) FROM ' . safety_t('safety_reports') . ' x WHERE x.reported = r.reported) AS people
+                FROM ' . safety_t('safety_reports') . ' r LEFT JOIN ' . safety_t('safety_silenced') . " s ON s.device = r.reported ORDER BY r.status = 'open' DESC, r.id DESC LIMIT 100")->fetchAll(PDO::FETCH_ASSOC);
+            send_json(['ok' => true, 'chat' => true, 'open' => (int)safety_q('SELECT COUNT(*) FROM ' . safety_t('safety_reports') . " WHERE status = 'open'")->fetchColumn(),
+                'reports' => array_map(fn($x) => ['id' => (int)$x['id'], 'room' => $x['room'], 'from' => $x['reporter_name'], 'about' => $x['reported_name'], 'reason' => $x['reason'], 'note' => $x['note'],
+                    'messages' => json_decode($x['messages'], true) ?: [], 'status' => $x['status'], 'at' => gmdate('Y-m-d H:i:s', (int)$x['ts']), 'people' => (int)$x['people'],
+                    'silent' => (bool)$x['silent'], 'until' => $x['silent'] ? ($x['until'] ? substr($x['until'], 0, 10) : null) : null], $rows)]);
+
+        case 'admin.report.close':
+        case 'admin.silence.lift':
+            $me = gk_admin(true);
+            $b = body();
+            $row = gk_rooms() ? safety_q('SELECT id, reported, reported_name FROM ' . safety_t('safety_reports') . ' WHERE id = ?', [(int)($b['id'] ?? 0)])->fetch(PDO::FETCH_ASSOC) : false;
+            if (!$row) fail('not_found', 404);
+            if ($r === 'admin.silence.lift') {
+                safety_q('DELETE FROM ' . safety_t('safety_silenced') . ' WHERE device = ?', [$row['reported']]);
+                gk_admin_log((int)$me['id'], null, 'silence_lift', ['report' => (int)$row['id'], 'name' => $row['reported_name']]);
+                send_json(['ok' => true]);
+            }
+            $days = (int)($b['days'] ?? 0);
+            if ($days < -1 || $days > 365) fail('bad_request', 422);
+            if ($days !== 0) {
+                safety_q('REPLACE INTO ' . safety_t('safety_silenced') . ' (device, `until`) VALUES (?, ' . ($days > 0 ? "NOW() + INTERVAL $days DAY" : 'NULL') . ')', [$row['reported']]);
+            }
+            // The other open reports about the same player are answered by the same decision
+            safety_q('UPDATE ' . safety_t('safety_reports') . " SET status = ?, closed_at = NOW() WHERE id = ? OR (? = 1 AND reported = ? AND status = 'open')",
+                [$days === 0 ? 'dismissed' : 'silenced', (int)$row['id'], $days === 0 ? 0 : 1, $row['reported']]);
+            gk_admin_log((int)$me['id'], null, $days === 0 ? 'report_dismiss' : 'report_silence', ['report' => (int)$row['id'], 'name' => $row['reported_name'], 'days' => $days]);
             send_json(['ok' => true]);
 
         case 'admin.testers':

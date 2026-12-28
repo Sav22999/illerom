@@ -67,6 +67,7 @@ function showToast(msg) {
 }
 
 function showError(code) {
+    if (code === 'silenced') return GameKit.safety.silenced();
     showToast(t('err_' + code) !== 'err_' + code ? t('err_' + code) : t('err_generic'));
 }
 
@@ -91,6 +92,7 @@ async function api(action, data = {}) {
         const form = new FormData();
         form.append('action', action);
         for (const [k, v] of Object.entries(data)) form.append(k, v);
+        form.append('device', GameKit.safety.device()); // keeps apart who has blocked someone (gamekit/safety.js)
         const resp = await fetch(API_URL, {method: 'POST', body: form});
         return await resp.json();
     } catch (e) {
@@ -311,6 +313,9 @@ async function poll() {
     gameState.isPublic = data.isPublic;
 
     if (data.status === 'waiting') return;
+    // In person the two players are next to each other: nothing to report
+    const rival = data.mode === 'online' ? playersOf(data).opp : null;
+    K.safety.sync({token, name: rival && rival.name, blocked: data.blocked});
 
     if (gameState.round !== null && data.round !== gameState.round) startNewRound(data.round);
     gameState.round = data.round;
@@ -1214,6 +1219,7 @@ function backToLobby() {
     if (gameState.mode === 'solo') Solo.stop();
     else if (gameState.finishOnline) gameState.finishOnline(); // a room game that has just ended still counts
     else K.online.leave();
+    K.safety.sync(null);
     resetGameUI();
     gameState = freshState();
     applyModeUI();
@@ -1527,6 +1533,12 @@ function init() {
     goToStep(playerName ? 2 : 1);
 
     Solo.init();
+    // The questions are the game: who has been blocked cannot stay in it
+    K.safety.start({
+        onBlock: () => {
+            if (gameState.token) leaveGame();
+        }
+    });
     K.start({
         lang: () => currentLang,
         training: true, // the home has no choice of difficulty: the Training tile of the kit opens the game against the computer

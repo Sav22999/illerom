@@ -2,6 +2,8 @@
   "slug": "prism-mine",
   "name": "Prism Mine",
   "prefix": "pm_",
+  "rooms": "pm_",
+  "chat": true,
   "env": "PRISMMINE_CREDENTIALS",
   "accent": "#F2A93B",
   "daily": true,

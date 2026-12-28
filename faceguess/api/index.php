@@ -11,6 +11,7 @@ set_exception_handler(function (Throwable $e) {
 
 require_once __DIR__ . '/db.php';
 require_once __DIR__ . '/characters.php';
+require_once dirname(__DIR__, 2) . '/gamekit/safety.php'; // reports, blocks and the filter of insults
 
 const BOARD_SIZE = 24;
 const ONLINE_WINDOW_SECONDS = 15;
@@ -18,6 +19,9 @@ const MODES = ['online', 'inperson'];
 const LANGS = ['en', 'it', 'es', 'fr', 'de', 'pt', 'zh', 'ru', 'ar'];
 
 $action = $_GET['action'] ?? $_POST['action'] ?? '';
+if (!is_string($action)) $action = '';
+safety_start($pdo, 'fg_', $action);
+if (safety_route($action)) exit;
 
 switch ($action) {
     case 'create_room':
@@ -69,7 +73,7 @@ function cleanName($raw, $fallback)
 {
     $name = trim((string)$raw);
     if ($name === '') $name = $fallback;
-    return mb_substr($name, 0, 30);
+    return safety_name(mb_substr($name, 0, 30), $fallback);
 }
 
 function generateRoomCode()
@@ -95,6 +99,7 @@ function insertRoomWithHost($name, $mode, $isPublic, $lang)
             $token = bin2hex(random_bytes(32));
             $pdo->prepare("INSERT INTO fg_players (room_id, slot, token, name) VALUES (?, 1, ?, ?)")
                 ->execute([$roomId, $token, $name]);
+            safety_sit((int)$pdo->lastInsertId());
             return ['code' => $code, 'token' => $token];
         } catch (PDOException $e) {
             if ($e->getCode() == 23000) continue;
@@ -110,6 +115,7 @@ function addSecondPlayer($roomId, $name)
     $token = bin2hex(random_bytes(32));
     $pdo->prepare("INSERT INTO fg_players (room_id, slot, token, name) VALUES (?, 2, ?, ?)")
         ->execute([$roomId, $token, $name]);
+    safety_sit((int)$pdo->lastInsertId());
     initializeGame($roomId);
     return $token;
 }
@@ -172,21 +178,22 @@ function joinRoom()
 }
 
 // Oldest public room in the same language whose host is still connected and alone.
-function findOpenPublicRoom($lang, $excludeRoomId = 0)
+function findOpenPublicRoom($lang, $device, $excludeRoomId = 0)
 {
     global $pdo;
+    [$apart, $apartArgs] = safety_apart($device); // never who blocked, or was blocked
     $stmt = $pdo->prepare("
         SELECT r.id
         FROM fg_rooms r
         JOIN fg_players host ON host.room_id = r.id AND host.slot = 1
         WHERE r.is_public = 1 AND r.status = 'waiting' AND r.lang = ? AND r.id <> ?
           AND host.is_online = 1 AND host.last_seen > NOW() - INTERVAL " . ONLINE_WINDOW_SECONDS . " SECOND
-          AND NOT EXISTS (SELECT 1 FROM fg_players p2 WHERE p2.room_id = r.id AND p2.slot = 2)
+          AND NOT EXISTS (SELECT 1 FROM fg_players p2 WHERE p2.room_id = r.id AND p2.slot = 2)$apart
         ORDER BY r.id
         LIMIT 1
         FOR UPDATE
     ");
-    $stmt->execute([$lang, $excludeRoomId]);
+    $stmt->execute(array_merge([$lang, $excludeRoomId], $apartArgs));
     $id = $stmt->fetchColumn();
     return $id ? (int)$id : null;
 }
@@ -197,10 +204,15 @@ function findMatch()
 
     $name = cleanName($_POST['name'] ?? '', 'Player');
     $lang = in_array($_POST['lang'] ?? '', LANGS, true) ? $_POST['lang'] : 'en';
+    $device = safety_device();
+    if (safety_silenced_device($device)) {
+        respondError('silenced');
+        return;
+    }
 
     $pdo->beginTransaction();
     try {
-        $roomId = findOpenPublicRoom($lang);
+        $roomId = findOpenPublicRoom($lang, $device);
         if ($roomId) {
             $token = addSecondPlayer($roomId, $name);
             $pdo->commit();
@@ -233,7 +245,7 @@ function mergeWaitingPublicRoom($player)
         $stmt->execute([$player['room_id']]);
         $stillWaiting = $stmt->fetchColumn() === 'waiting';
 
-        $targetId = $stillWaiting ? findOpenPublicRoom($player['lang'], (int)$player['room_id']) : null;
+        $targetId = $stillWaiting ? findOpenPublicRoom($player['lang'], safety_device_of((int)$player['id']), (int)$player['room_id']) : null;
         if (!$targetId || $targetId > (int)$player['room_id']) {
             $pdo->rollBack();
             return false;
@@ -397,6 +409,7 @@ function pollState()
     }, $stmt->fetchAll());
 
     $response = [
+        'blocked' => safety_mutes((int)$player['id']),
         'status' => $player['room_status'],
         'mode' => $player['mode'],
         'isPublic' => (bool)$player['is_public'],
@@ -496,7 +509,7 @@ function askQuestion()
     global $pdo;
 
     $player = getPlayer($_POST['token'] ?? '');
-    $question = mb_substr(trim($_POST['question'] ?? ''), 0, 255);
+    $question = mb_substr(safety_filter(mb_substr(trim($_POST['question'] ?? ''), 0, 255)), 0, 255);
 
     if (!$player || $question === '' || $player['mode'] !== 'online') {
         respondError('invalid_request');
@@ -516,6 +529,10 @@ function askQuestion()
     }
     if (hasPendingQuestion($player['room_id'])) {
         respondError('question_pending');
+        return;
+    }
+    if (safety_silenced((int)$player['id'])) {
+        respondError('silenced');
         return;
     }
 
