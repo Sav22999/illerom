@@ -34,7 +34,8 @@ The project is built one phase at a time, each usable by itself:
   colour: each one is built on a role, and its permissions are those of that role, so nothing else has to know about them.
 - **The public menu** is `m/<address>`, drawn by the server; photos are drawn again, smaller, into `storage/<venue>/`.
 - **Shared devices** are paired with a code that works once, for 15 minutes. Whoever picks up the device taps their name
-  and types their PIN; it locks by itself after the minutes chosen by the venue. PINs, codes, sessions and invitations are
+  and is in; who has set a PIN types it first. The venue says who must have one (`venues.pin_for`: nobody, owners and
+  managers, which is the usual choice, or everybody). It locks by itself after the minutes chosen by the venue. PINs, codes, sessions and invitations are
   stored only as hashes.
 - **Master administrators** (`$master_emails`) see requests, accounts and venues in `app/#/admin`; what they change goes
   into `admin_log`, which the admin area of Illerom reads.

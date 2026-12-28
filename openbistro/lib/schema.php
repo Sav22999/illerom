@@ -6,6 +6,7 @@ declare(strict_types=1);
 /** Columns that came after the first version of a table: added where they are missing. Amounts are in the smallest unit of the currency (cents). */
 const LATER_COLUMNS = [
     'venues' => [
+        'pin_for' => "VARCHAR(10) CHARACTER SET ascii NOT NULL DEFAULT 'managers' COMMENT 'who must have a PIN on the shared devices: nobody, managers (and owners) or everybody'",
         'slug' => "VARCHAR(60) NULL COMMENT 'the address of the public menu'",
         'about' => "VARCHAR(400) NOT NULL DEFAULT ''",
         'menu_public' => 'TINYINT UNSIGNED NOT NULL DEFAULT 0',

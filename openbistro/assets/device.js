@@ -7,6 +7,7 @@ import { t, getLang } from './i18n.js';
 import { S, api, take, forget } from './store.js';
 import { brand, version, themeChoice, langChoice, route, sections, frame, helpUrl } from './app.js';
 import { DAILY } from './pages.js';
+import { pinDialog } from './pin.js';
 
 let touched = 0; // last time somebody used the page
 let pinged = 0;
@@ -63,8 +64,20 @@ function people(page, venue) {
   const list = S.device.staff;
   scrollTo({ top: 0 });
   put(page, title(venue.name, 1, { subtitle: t('who_are_you') }),
-    list.length ? h('div.people', list.map((m) => h('button.person', { type: 'button', onclick: () => pad(page, m) }, face(m.name, 64), h('strong', m.name), h('span.muted', job(m)))))
-      : h('sav-card', empty('key', t('no_pins_here'), t('no_pins_here_text'), btn(t('retry'), { icon: 'refresh', size: 'lg', onclick: again }))));
+    h('div.people', list.map((m) => h('button.person', { type: 'button', onclick: (e) => enter(page, m, e.currentTarget) }, face(m.name, 64), h('strong', m.name), h('span.muted', job(m)),
+      m.hasPin ? h('span.pin', { role: 'img', 'aria-label': t('with_pin'), title: t('with_pin') }, icon('key')) : null))));
+}
+
+/** Somebody has touched their name: who has a PIN types it, the others are in. */
+async function enter(page, m, button) {
+  if (m.hasPin) { pad(page, m); return; }
+  if (m.pinNeeded) { dialog({ title: t('pin_first'), body: h('p', t('pin_first_text')), actions: [{ label: t('close') }] }); return; }
+  if (button.disabled) return;
+  button.disabled = true;
+  try { state(await api('device.unlock', { member: m.id })); } catch (e) {
+    button.disabled = false;
+    if (['pin_asked', 'pin_needed', 'device_unknown', 'not_found'].includes(e.code)) again(); else toast(errText(e), 'danger');
+  }
 }
 
 /** The keypad of the PIN: large keys, and the keyboard works too. */
@@ -128,5 +141,7 @@ function work(page, v, m, items) {
   put(page);
   add(page, h('div.row.head', memberTile(m), title(t('hello', { name: m.name }), 1, { subtitle: job(m) })),
     h('nav.doors', { 'aria-label': t('work') }, items.filter(([k]) => k).map(([k, ic, label], i) => h('a.door', { href: '#/' + k }, tile(ic, (i % 4) + 1, true), h('strong', label)))),
-    ['owner', 'manager'].includes(m.role) ? h('div.row', btn(t('leave_device'), { icon: 'tablet', appearance: 'ghost', onclick: () => { off(); } })) : null);
+    h('section.stack.tight', { 'aria-label': t('settings') }, title(t('settings'), 2), h('div.row.wrap',
+      btn(t('security'), { icon: 'key', size: 'lg', onclick: () => { pinDialog({ has: m.hasPin, needed: m.pinNeeded, ask: true }, async (x) => state(await api('device.pin', x))); } }),
+      ['owner', 'manager'].includes(m.role) ? btn(t('leave_device'), { icon: 'tablet', size: 'lg', onclick: () => { off(); } }) : null)));
 }

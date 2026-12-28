@@ -9,7 +9,7 @@
  * Staff:     member.save, member.me (the own name and PIN), member.delete, member.invite, member.uninvite, invite (what a link leads to), invite.accept
  *            figure.save, figure.delete (the figures a venue makes for itself, over one of the roles)
  * Devices:   device.create, device.code (a new code), device.save, device.delete  (from an account)
- *            device.pair, device.unlock, device.lock, device.ping, device.leave   (on the device itself)
+ *            device.pair, device.unlock, device.lock, device.ping, device.pin, device.leave   (on the device itself)
  * Menu:      lib/menu.php, and the taxes on it: lib/taxes.php
  * Rooms, orders, kitchen and bar, bill: lib/rooms.php, lib/orders.php, lib/bill.php
  * Bookings, and what customers do from the QR code of a table: lib/bookings.php
@@ -513,13 +513,12 @@ switch ($r) {
         if (!$d) fail('device_unknown', 401);
         if ($d['venue']['status'] !== 'active') fail('venue_suspended', 403);
         $m = member_row((int)(body()['member'] ?? 0));
-        if (!$m || $m['venue_id'] !== $d['venue_id'] || !$m['active'] || $m['pin_hash'] === null) fail('not_found', 404);
-        if (too_many_attempts('pin', PIN_TRIES, PIN_WAIT, 'm' . $m['id']) || too_many_attempts('pin', 30, PIN_WAIT, 'd' . $d['id'])) fail('pin_wait', 429);
-        // counted before it is compared, and forgotten when it is right: many guesses sent together are all counted
-        record_attempt('pin', 'm' . $m['id']);
-        record_attempt('pin', 'd' . $d['id']);
-        if (!password_verify(s(body(), 'pin', 10), $m['pin_hash'])) fail('bad_pin', 422);
-        q('DELETE FROM ' . t('attempts') . " WHERE kind = 'pin' AND ip IN (?, ?)", ['m' . $m['id'], 'd' . $d['id']]);
+        if (!$m || $m['venue_id'] !== $d['venue_id'] || !$m['active']) fail('not_found', 404);
+        $pin = s(body(), 'pin', 10);
+        if ($m['pin_hash'] !== null) {
+            if ($pin === '') fail('pin_asked', 409); // they have given themselves one in the meantime
+            check_pin($m, (int)$d['id'], $pin);
+        } elseif (pin_needed($d['venue'], $m)) fail('pin_needed', 409);
         $csrf = bin2hex(random_bytes(24));
         q('UPDATE ' . t('devices') . ' SET member_id = ?, csrf_token = ?, used_at = ?, last_seen_at = ? WHERE id = ?', [$m['id'], $csrf, now_utc(), now_utc(), $d['id']]);
         send_json(['ok' => true, 'device' => device_state(['member' => $m, 'csrf_token' => $csrf] + $d)]);
@@ -534,7 +533,17 @@ switch ($r) {
         q('UPDATE ' . t('devices') . ' SET member_id = NULL, used_at = NULL WHERE id = ?', [$d['id']]);
         send_json(['ok' => true, 'device' => device_state(['member' => null] + $d)]);
 
-    case 'device.leave': // disconnects this device: an owner or a manager, with the PIN
+    case 'device.pin': // {pin: 'digits' | '' (none), current}: the own PIN of who is using the device, after the one they have now
+        $d = operator();
+        $m = $d['member'];
+        if ($m['pin_hash'] !== null) check_pin($m, (int)$d['id'], s(body(), 'current', 10));
+        $pin = s(body(), 'pin', 10);
+        if ($pin === '' && pin_needed($d['venue'], $m)) fail('pin_needed', 409);
+        q('UPDATE ' . t('members') . ' SET pin_hash = ? WHERE id = ?', [$pin === '' ? null : password_hash(clean_pin($pin), PASSWORD_DEFAULT), $m['id']]);
+        lock_devices_of((int)$m['id'], (int)$d['id']);
+        send_json(['ok' => true, 'device' => device_state(['member' => member_row((int)$m['id'])] + $d)]);
+
+    case 'device.leave': // disconnects this device: an owner or a manager
         $d = operator();
         if (!can($d['member']['role'], 'devices')) fail('forbidden', 403);
         q('DELETE FROM ' . t('devices') . ' WHERE id = ?', [$d['id']]);

@@ -3,8 +3,8 @@
  * OpenBistro — venues, their people and their shared devices.
  *
  * Two ways in: an account (a person who signed in) or a shared device (a tablet connected to one venue, unlocked by a
- * member of the staff with the PIN). A device is for daily work only: people, devices and settings always need an
- * account, because a PIN of a few digits is not enough for them.
+ * member of the staff who touched their name, and typed their PIN if they have one). A device is for daily work only:
+ * people, devices and settings always need an account, because a PIN of a few digits is not enough for them.
  */
 
 declare(strict_types=1);
@@ -22,7 +22,7 @@ const FIGURE_ICONS = ['wine', 'martini', 'beer', 'coffee', 'grape', 'pizza', 'so
     'star', 'crown', 'briefcase', 'banknote', 'key-round', 'shield', 'bike', 'truck', 'car', 'package', 'sparkles', 'washing-machine', 'wrench', 'headset', 'mic', 'camera', 'megaphone', 'languages', 'graduation-cap', 'flower-2', 'leaf', 'heart'];
 const MAX_FIGURES = 30;     // in one venue
 const CURRENCIES = ['EUR', 'USD', 'GBP', 'CHF', 'AUD', 'BRL', 'CAD', 'CZK', 'DKK', 'HUF', 'JPY', 'MXN', 'NOK', 'PLN', 'RON', 'SEK', 'TRY'];
-/** The daily work: also on a shared device, with the PIN. menu.stock: says what has run out; bill.edit: discounts, cancelled orders, bills opened again. */
+/** The daily work: also on a shared device. menu.stock: says what has run out; bill.edit: discounts, cancelled orders, bills opened again. */
 const DAILY = [
     'owner' => ['menu.stock', 'orders', 'kitchen', 'bill', 'bill.edit', 'bookings', 'shifts'],
     'manager' => ['menu.stock', 'orders', 'kitchen', 'bill', 'bill.edit', 'bookings', 'shifts'],
@@ -45,6 +45,7 @@ const DEVICE_DAYS = 365;    // since its last use
 const PIN_TRIES = 5;        // wrong PINs of one person, then a wait
 const PIN_WAIT = 5;         // minutes
 const LOCK_CHOICES = [1, 2, 5, 15, 30, 60];
+const PIN_FOR = ['nobody', 'managers', 'everybody']; // who must have a PIN on the shared devices: for the others it is their choice
 const DEVICE_COOKIE = 'openbistro_device';
 
 function can(string $role, string $what): bool
@@ -128,7 +129,7 @@ function device_out(array $d): array
 function venue_out(array $v, array $me): array
 {
     $out = venue_card($v, $me) + ['me' => (int)$me['id'], 'address' => $v['address'], 'phone' => $v['phone'], 'email' => $v['email'], 'website' => $v['website'],
-            'currency' => $v['currency'], 'timezone' => $v['timezone'], 'lockMinutes' => (int)$v['lock_minutes'], 'created' => iso($v['created_at']),
+            'currency' => $v['currency'], 'timezone' => $v['timezone'], 'lockMinutes' => (int)$v['lock_minutes'], 'pinFor' => $v['pin_for'], 'myPin' => $me['pin_hash'] !== null, 'pinNeeded' => pin_needed($v, $me), 'created' => iso($v['created_at']),
             'cover' => (int)$v['cover'], 'service' => (float)$v['service'], 'tips' => (bool)$v['tips'], 'taxes' => can($me['role'], 'venue.edit') ? taxes_of($v) : [],
             'counts' => array_map('intval', q('SELECT (SELECT COUNT(*) FROM ' . t('items') . ' WHERE venue_id = v.id) AS items, (SELECT COUNT(*) FROM ' . t('tables') . ' WHERE venue_id = v.id) AS tables FROM ' . t('venues') . ' v WHERE v.id = ?', [$v['id']])->fetch()), 'menuPublic' => (bool)$v['menu_public'], 'colors' => colors_of($v), 'look' => look_of($v)];
     $full = can($me['role'], 'staff');
@@ -170,6 +171,10 @@ function venue_input(array $b): array
         if (!filter_var($v['website'], FILTER_VALIDATE_URL) || !preg_match('#^https?://[^/\s]+\.[^/\s]+#i', $v['website']) || strlen($v['website']) > 190) fail('website_invalid', 422);
     }
     if (!in_array($v['currency'], CURRENCIES, true) || !in_array($v['timezone'], timezone_identifiers_list(DateTimeZone::ALL_WITH_BC), true) || !in_array($v['lock_minutes'], LOCK_CHOICES, true)) fail('bad_request', 422);
+    if (array_key_exists('pinFor', $b)) {
+        if (!in_array($b['pinFor'], PIN_FOR, true)) fail('bad_request', 422);
+        $v['pin_for'] = $b['pinFor'];
+    }
     return $v;
 }
 
@@ -220,10 +225,27 @@ function need_owner(int $venueId): void
     if (!q('SELECT 1 FROM ' . t('members') . " WHERE venue_id = ? AND role = 'owner' AND active = 1 AND user_id IS NOT NULL LIMIT 1", [$venueId])->fetchColumn()) fail('last_owner', 409);
 }
 
-/** Whoever loses the place, the role or the PIN is out of the shared devices at once. */
-function lock_devices_of(int $memberId): void
+/** Whoever loses the place, the role or the PIN is out of the shared devices at once (but the one they are using, when they say which). */
+function lock_devices_of(int $memberId, int $but = 0): void
 {
-    q('UPDATE ' . t('devices') . ' SET member_id = NULL, used_at = NULL WHERE member_id = ?', [$memberId]);
+    q('UPDATE ' . t('devices') . ' SET member_id = NULL, used_at = NULL WHERE member_id = ? AND id <> ?', [$memberId, $but]);
+}
+
+/** Whether the venue wants a PIN from this person before they use a shared device. */
+function pin_needed(array $v, array $m): bool
+{
+    return $v['pin_for'] === 'everybody' || ($v['pin_for'] === 'managers' && in_array($m['role'], ['owner', 'manager'], true));
+}
+
+/** A PIN as it is typed, compared with the one of the person; device: where it is typed. */
+function check_pin(array $m, int $device, string $pin): void
+{
+    if (too_many_attempts('pin', PIN_TRIES, PIN_WAIT, 'm' . $m['id']) || too_many_attempts('pin', 30, PIN_WAIT, 'd' . $device)) fail('pin_wait', 429);
+    // counted before it is compared, and forgotten when it is right: many guesses sent together are all counted
+    record_attempt('pin', 'm' . $m['id']);
+    record_attempt('pin', 'd' . $device);
+    if (!password_verify($pin, $m['pin_hash'])) fail('bad_pin', 422);
+    q('DELETE FROM ' . t('attempts') . " WHERE kind = 'pin' AND ip IN (?, ?)", ['m' . $m['id'], 'd' . $device]);
 }
 
 // ---------- Invitations ----------
@@ -280,7 +302,7 @@ function current_device(): ?array
     // left alone for too long, or the person is no longer there: locked
     $m = $row['member_id'] !== null ? member_row((int)$row['member_id']) : [];
     $idle = $row['used_at'] === null || (!$row['keep_open'] && strtotime($row['used_at'] . ' UTC') < time() - 60 * (int)$row['venue']['lock_minutes']);
-    if ($row['member_id'] !== null && (!$m || !$m['active'] || $m['pin_hash'] === null || $idle || $row['venue']['status'] !== 'active')) {
+    if ($row['member_id'] !== null && (!$m || !$m['active'] || ($m['pin_hash'] === null && pin_needed($row['venue'], $m)) || $idle || $row['venue']['status'] !== 'active')) {
         q('UPDATE ' . t('devices') . ' SET member_id = NULL, used_at = NULL WHERE id = ?', [$row['id']]);
         $m = [];
     }
@@ -292,9 +314,10 @@ function device_state(array $d): array
 {
     $v = $d['venue'];
     $m = $d['member'];
+    $person = fn(array $x) => member_out($x, false) + ['hasPin' => $x['pin_hash'] !== null, 'pinNeeded' => pin_needed($v, $x)];
     return ['name' => $d['name'], 'keepOpen' => (bool)$d['keep_open'], 'venue' => ['id' => (int)$v['id'], 'name' => $v['name'], 'kind' => $v['kind'], 'status' => $v['status'], 'currency' => $v['currency'], 'timezone' => $v['timezone'], 'lockMinutes' => (int)$v['lock_minutes'], 'can' => $m ? DAILY[$m['role']] : []],
-        'member' => $m ? member_out($m, false) : null, 'csrf' => $m ? $d['csrf_token'] : null,
-        'staff' => $m ? [] : array_map(fn($x) => member_out($x, false), q('SELECT * FROM ' . t('members') . ' WHERE venue_id = ? AND active = 1 AND pin_hash IS NOT NULL ORDER BY name', [$v['id']])->fetchAll())];
+        'member' => $m ? $person($m) : null, 'csrf' => $m ? $d['csrf_token'] : null,
+        'staff' => $m ? [] : array_map($person, q('SELECT * FROM ' . t('members') . ' WHERE venue_id = ? AND active = 1 ORDER BY name', [$v['id']])->fetchAll())];
 }
 
 function require_device_csrf(array $d): void

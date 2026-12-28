@@ -183,6 +183,9 @@ blockquote { margin: 0; padding: 12px 16px; border-left: 3px solid var(--coral);
 .clock { font-weight: 650; font-variant-numeric: tabular-nums; margin-right: 6px; }
 .people { display: grid; gap: 14px; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); }
 .person { display: grid; justify-items: center; align-content: center; gap: 8px; min-height: 168px; padding: 18px 10px; font: inherit; color: inherit; background: var(--sav-color-surface); border: 1px solid var(--sav-color-border); border-radius: 20px; cursor: pointer; touch-action: manipulation; -webkit-tap-highlight-color: transparent; transition: transform .12s, border-color .12s; overflow-wrap: anywhere; }
+#security { scroll-margin-top: 90px; }
+.person { position: relative; }
+.person .pin { position: absolute; top: 12px; right: 12px; color: var(--sav-color-text-muted); font-size: 18px; line-height: 1; }
 .person strong { max-width: 100%; }
 .person .muted { font-size: .875rem; }
 .person:active, .key:active { transform: scale(.97); }

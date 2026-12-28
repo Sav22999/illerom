@@ -13,7 +13,7 @@ OpenBistro is an open-source project by Saverio Morelli and one of the projects 
 - **Kitchen and bar**: Each one sees its own dishes, the oldest first. When a dish is ready, the dining room knows.
 - **The bill**: Split it equally, by person, by dish or by amount. Cover charge, service, discounts, dishes on the house and tips.
 - **Move, join, add chairs**: Move a party or only some of them, join tables for one evening, borrow a chair from the next table.
-- **Always up to date**: What one person does appears on every screen by itself: computer, tablet and phone. On shared tablets everybody has their own PIN.
+- **Always up to date**: What one person does appears on every screen by itself: computer, tablet and phone. On shared tablets everybody gets in with a touch on their name, with a PIN if they want one.
 
 ### With your customers
 
@@ -23,7 +23,7 @@ OpenBistro is an open-source project by Saverio Morelli and one of the projects 
 
 ### Behind the scenes
 
-- **Staff and roles**: Owner, manager, waiter, kitchen, bar, cashier: everyone sees what they need. An email for each person, or just a PIN.
+- **Staff and roles**: Owner, manager, waiter, kitchen, bar, cashier: everyone sees what they need. An email for each person, or just their name.
 - **Shifts**: The week and the month of everybody, to copy, publish and print.
 - **Statistics**: Takings, best sellers, busiest hours and time at the table, with files for the accountant. No figures on single people.
 - **VAT and other taxes**: A rate for each dish: type the price with the tax or without, the other is worked out.
@@ -55,7 +55,7 @@ While OpenBistro is in testing, you need to ask to open a venue. Whoever joins t
 
 1. Sign in with your email. You get a code: there are no passwords to remember.
 2. Tell us about your venue. While OpenBistro is in testing we open a few venues at a time. We answer by email.
-3. Add your staff and tablets. Give each person a role and a PIN, connect the tablets, and you are ready.
+3. Add your staff and tablets. Give each person a role, and a PIN if you want, connect the tablets, and you are ready.
 
 ## Questions
 
@@ -77,7 +77,7 @@ No. The bill of OpenBistro is a summary for the customer, not a fiscal receipt, 
 
 ### Do my staff need an email address?
 
-No. To use a shared tablet, a name and a PIN are enough. An email is only needed to get in from their own phone too.
+No. To use a shared tablet a name is enough, with a PIN if they want one. An email is only needed to get in from their own phone too.
 
 ### Who looks after the allergens on the menu?
 
@@ -102,7 +102,7 @@ English and Italian today. Others will follow.
 ## Guides, step by step and with pictures (add &lang=it for Italian)
 
 - [Open your venue](https://www.illerom.eu/openbistro/help.php?guide=venue): From signing in to the list of what to get ready first.
-- [Add your staff and a tablet](https://www.illerom.eu/openbistro/help.php?guide=staff): Each person gets a role, which decides what they see, and a PIN to use the shared tablets.
+- [Add your staff and a tablet](https://www.illerom.eu/openbistro/help.php?guide=staff): Each person gets a role, which decides what they see, and uses the shared tablets with their name and, if they want, a PIN.
 - [Who sees what](https://www.illerom.eu/openbistro/help.php?guide=roles): Six roles, and those you make yourself: each person finds only what they need for their work.
 - [Write the menu](https://www.illerom.eu/openbistro/help.php?guide=menu): Categories, dishes, photos, allergens and variants. You decide what the public sees.
 - [Draw rooms and tables](https://www.illerom.eu/openbistro/help.php?guide=rooms): The map of the app looks like your dining room, so anybody finds a table at a glance.

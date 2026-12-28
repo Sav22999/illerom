@@ -7,6 +7,7 @@ import * as developers from './developers.js';
 import * as stats from './stats.js';
 import { lookCard } from './colors.js';
 import { DAILY } from './pages.js';
+import { pinRow } from './pin.js';
 
 const place = (v) => [kind(v.kind), v.city].filter(Boolean).join(' · ');
 const suspended = (v) => (v.status === 'suspended' ? badge(t('suspended'), 'danger') : null);
@@ -60,7 +61,8 @@ function venueForm(v = {}) {
   return {
     main: h('div.stack', f.name, two(f.kind, f.city)),
     contacts: h('div.stack', f.address, two(f.phone, f.email), f.website),
-    rules: h('div.stack', two(f.currency, f.timezone), f.lockMinutes),
+    rules: h('div.stack', two(f.currency, f.timezone)),
+    lock: f.lockMinutes,
     values: () => ({ ...Object.fromEntries(Object.entries(f).map(([k, x]) => [k, x.value])), lockMinutes: Number(f.lockMinutes.value) }),
   };
 }
@@ -69,7 +71,7 @@ export function create(root) {
   document.title = t('new_venue') + ' · OpenBistro';
   if (!S.user.canCreate) { put(root, h('div.narrow', requestCard())); return; }
   const f = venueForm();
-  put(root, h('div.narrow.stack.big', title(t('new_venue'), 1, { subtitle: t('new_venue_text') }), h('sav-card', h('div.stack', f.main, h('sav-divider'), f.rules)),
+  put(root, h('div.narrow.stack.big', title(t('new_venue'), 1, { subtitle: t('new_venue_text') }), h('sav-card', h('div.stack', f.main, h('sav-divider'), f.rules, f.lock)),
     h('div.row.wrap.end', S.venues.length ? btn(t('cancel'), { size: 'lg', href: '#/list' }) : null,
       primary(t('create'), { size: 'lg', onclick: async () => { const d = take(await api('venue.create', f.values())); toast(t('venue_created')); go('#/v/' + d.id); } }))));
 }
@@ -114,7 +116,7 @@ function overview(root, v) {
       step(v.menuPublic, 'qr-code', 3, t('st_public'), t('st_public_t'), base + '/menu/public'),
       step(v.counts.tables > 0, 'armchair', 4, t('st_tables'), t('st_tables_t'), base + '/tables/edit'),
       step(active.length > 1, 'user-plus', 1, t('st_staff'), t('st_staff_t'), base + '/staff'),
-      step(active.some((m) => m.hasPin), 'key', 4, t('st_pin'), t('st_pin_t'), base + '/staff'),
+      step(v.myPin, 'key', 4, t('st_pin'), t('st_pin_t'), base + '/settings/security'),
       step(v.devices.some((d) => d.connected), 'tablet', 3, t('st_device'), t('st_device_t'), base + '/devices'))))
       : h('sav-card', h('div.stack', title(t('your_role', { role: position(v) })), h('p', v.figure?.description || t('role_' + v.role + '_t')))),
     h('sav-alert', { heading: t('testing') }, t('testing_t')));
@@ -230,12 +232,11 @@ function inviting(v, m, to) {
 }
 const invitedDone = (d, email) => dialog({ title: t('invite_ready'), body: h('div.stack', h('p', d.sent ? t('invite_sent', { email }) : t('invite_not_sent')), h('div.copy', h('code', d.link), h('sav-copy-button', { value: d.link, label: t('copy_link') }))), actions: [{ label: t('close') }] });
 
-/** Everyone looks after their own name and PIN. */
-function myself(v, m) {
-  const me = m || v.staff.find((x) => x.id === v.me);
-  const name = field(t('name_here'), me.name, { maxlength: 60 });
-  const pin = pinField(me);
-  dialog({ title: t('my_profile_here'), body: h('div.stack', name, pin), actions: [{ label: t('cancel') }, { label: t('save'), primary: true, run: async () => { await api('member.me', { venue: v.id, name: name.value, ...pinOf(pin) }); toast(t('saved')); route(); } }] });
+/** Everyone looks after their own name; the PIN is in the settings, under Security. */
+const myName = (v) => v.staff.find((x) => x.id === v.me).name;
+function myself(v) {
+  const name = field(t('name_here'), myName(v), { maxlength: 60 });
+  dialog({ title: t('my_profile_here'), body: name, actions: [{ label: t('cancel') }, { label: t('save'), primary: true, run: async () => { await api('member.me', { venue: v.id, name: name.value }); toast(t('saved')); route(); } }] });
 }
 
 // ------------------------------------------------------------------ shared devices
@@ -263,7 +264,7 @@ function devices(root, v) {
     h('div.page-head', title(t('devices'), 1, { subtitle: t('devices_text') }), on ? primary(t('add_device'), { icon: 'plus', size: 'lg', onclick: () => { connect(); } }) : null),
     v.devices.length ? h('sav-list', { appearance: 'card' }, v.devices.map((d) => item(d.name, { button: on, onclick: on ? () => open(d) : null, prefix: tile('tablet', 3), suffix: state(d), description: d.connected ? t('device_seen', { date: moment(d.lastSeen) }) : t('device_never') })))
       : h('sav-card', empty('tablet', t('no_devices'), t('no_devices_text'), on ? btn(t('add_device'), { icon: 'plus', size: 'lg', onclick: () => { connect(); } }) : null)),
-    v.staff.some((m) => m.active && m.hasPin) ? null : h('sav-alert', { variant: 'warning' }, t('no_pins')));
+    h('p.muted.small', t('pins_how')));
 }
 
 /** The code to type on the tablet: the page asks from time to time whether it has been used. */
@@ -308,23 +309,27 @@ function taxEditor(taxes) {
   return { box, read: () => rows.map((r) => ({ ...(r.id ? { id: r.id } : {}), name: String(r.name.value).trim(), rate: String(r.rate.value).trim() === '' ? null : Number(String(r.rate.value).replace(',', '.')), main: r.main })) };
 }
 
-function settings(root, v) {
+function settings(root, v, sub) {
   const edit = v.can.includes('venue.edit') && v.status === 'active';
+  const pin = v.status === 'active' ? pinRow({ has: v.myPin, needed: v.pinNeeded }, (x) => api('member.me', { venue: v.id, name: myName(v), pin: x.pin })) : null;
+  const security = (...x) => h('sav-card', { id: 'security' }, h('div.stack', title(t('security'), 2, { subtitle: t('security_text') }), pin, x));
   add(root, title(t('settings'), 1));
   if (edit) {
     const f = venueForm(v);
     const cover = priceField(t('cover'), v.cover || null, v.currency, { help: t('cover_help') }), service = field(t('service'), v.service || '', { inputmode: 'decimal', autocomplete: 'off', maxlength: 4, help: t('service_help') });
+    const pinFor = select(t('pin_for'), v.pinFor, [['nobody', t('pin_for_nobody')], ['managers', t('pin_for_managers')], ['everybody', t('pin_for_everybody')]], { help: t('pin_for_help') });
     const tips = toggle(t('tips_on'), v.tips, t('tips_help')), taxes = taxEditor(v.taxes), looks = lookCard(v.colors, v.look);
     service.append(h('span.muted', { slot: 'suffix' }, '%'));
-    add(root, h('sav-card', h('div.stack', title(t('the_venue')), f.main)), h('sav-card', h('div.stack', title(t('contacts'), 2, { subtitle: t('contacts_text') }), f.contacts)), h('sav-card', h('div.stack', title(t('rules')), f.rules)), h('sav-card', h('div.stack', title(t('bill')), h('div.two', cover, service), h('p.muted.small', t('cover_text')), tips)), h('sav-card', h('div.stack', title(t('taxes'), 2, { subtitle: t('taxes_t') }), taxes.box)), looks,
-      h('div.row.end', primary(t('save'), { size: 'lg', onclick: async () => { const bill = { venue: v.id, cover: cover.cents, service: Number(String(service.value || '0').replace(',', '.')), tips: !!tips.checked }; take(await api('venue.save', { id: v.id, ...f.values() })); await api('bill.settings', bill); await api('floor.look', { venue: v.id, ...looks.value }); await api('taxes.save', { venue: v.id, taxes: taxes.read() }); toast(t('saved')); route(); } })));
-  }
+    add(root, h('sav-card', h('div.stack', title(t('the_venue')), f.main)), h('sav-card', h('div.stack', title(t('contacts'), 2, { subtitle: t('contacts_text') }), f.contacts)), h('sav-card', h('div.stack', title(t('rules')), f.rules)), security(h('sav-divider'), pinFor, f.lock), h('sav-card', h('div.stack', title(t('bill')), h('div.two', cover, service), h('p.muted.small', t('cover_text')), tips)), h('sav-card', h('div.stack', title(t('taxes'), 2, { subtitle: t('taxes_t') }), taxes.box)), looks,
+      h('div.row.end', primary(t('save'), { size: 'lg', onclick: async () => { const bill = { venue: v.id, cover: cover.cents, service: Number(String(service.value || '0').replace(',', '.')), tips: !!tips.checked }; take(await api('venue.save', { id: v.id, ...f.values(), pinFor: pinFor.value })); await api('bill.settings', bill); await api('floor.look', { venue: v.id, ...looks.value }); await api('taxes.save', { venue: v.id, taxes: taxes.read() }); toast(t('saved')); route(); } })));
+  } else if (pin) add(root, security());
+  if (sub === 'security') setTimeout(() => root.querySelector('#security')?.scrollIntoView({ block: 'start' }), 50); // once the page is there
   const leave = () => ask(t('leave_q', { name: v.name }), t('leave_text'), t('leave'), async () => { take(await api('venue.leave', { id: v.id })); go('#/list'); }, { danger: true });
   const remove = () => {
     const name = field(t('type_name', { name: v.name }), '', { autocomplete: 'off' });
     ask(t('delete_venue_q'), t('delete_venue_text'), t('delete_venue'), async () => { take(await api('venue.delete', { id: v.id, name: name.value })); toast(t('venue_deleted')); go('#/list'); }, { danger: true, body: name });
   };
   add(root, h('sav-card', h('div.stack', title(t('you_here'), 2, { subtitle: t('your_role', { role: position(v) }) }),
-    h('div.row.wrap', v.status === 'active' ? btn(t('name_and_pin'), { icon: 'key', onclick: () => { myself(v); } }) : null, btn(t('leave'), { icon: 'log-out', onclick: () => { leave(); } }),
+    h('div.row.wrap', v.status === 'active' ? btn(t('my_name'), { icon: 'user', onclick: () => { myself(v); } }) : null, btn(t('leave'), { icon: 'log-out', onclick: () => { leave(); } }),
       v.can.includes('venue.delete') && v.status === 'active' ? btn(t('delete_venue'), { icon: 'trash', variant: 'danger', onclick: () => { remove(); } }) : null))));
 }

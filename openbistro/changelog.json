@@ -1,5 +1,11 @@
 [
   {
+    "v": "0.16.0", "date": "2026-12-28", "items": [
+      ["The PIN is now a choice: on a shared device a touch on your name is enough, and if you set a PIN only you can use it. You set it, change it or remove it yourself, in Settings under Security, also on the device", "Il PIN ora è una scelta: su un dispositivo condiviso basta toccare il proprio nome, e se imposti un PIN può usarlo solo chi lo conosce. Lo imposti, lo cambi e lo togli da te, in Impostazioni alla voce Sicurezza, anche sul dispositivo"],
+      ["The venue decides who must have one: nobody, owners and managers (as it is at first) or everybody", "Il locale decide chi deve averlo: nessuno, titolari e responsabili (come all’inizio) oppure tutti"]
+    ]
+  },
+  {
     "v": "0.15.0", "date": "2026-12-28", "items": [
       ["Your own roles: a sommelier, a rider or whoever your venue needs, with a name, a description, an icon and a colour. The permissions are those of the role you choose", "Figure personalizzate: un sommelier, un rider o chi serve al tuo locale, con nome, descrizione, icona e colore. I permessi sono quelli del ruolo che scegli"],
       ["Help: the pictures of the guides can be those of a phone, a tablet or a computer. One choice changes the whole page and stays for the other guides, and a touch enlarges a picture", "Aiuto: le immagini delle guide possono essere quelle di un telefono, di un tablet o di un computer. Una scelta cambia tutta la pagina e resta per le altre guide, e un tocco ingrandisce un’immagine"],
