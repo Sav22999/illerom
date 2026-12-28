@@ -1,5 +1,10 @@
 [
   {
+    "v": "0.11.1", "date": "2026-12-28", "items": [
+      ["The links at the foot of the presentation, Logos among them, open the right pages again", "I link in fondo alla presentazione, Loghi compreso, aprono di nuovo le pagine giuste"]
+    ]
+  },
+  {
     "v": "0.11.0", "date": "2026-12-28", "items": [
       ["OpenBistro is no longer in preparation: it is in testing. Venues open on request, a few at a time", "OpenBistro non è più in preparazione: è in prova. I locali si aprono su richiesta, pochi alla volta"],
       ["The hours on the map, on the orders and on the bills are those of the venue, on every device and from everywhere", "Le ore sulla mappa, sulle comande e sui conti sono quelle del locale, su ogni dispositivo e da ovunque"],

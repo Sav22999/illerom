@@ -137,9 +137,9 @@ $tile = static fn(array $x, string $c = ''): string => '<span class="tile c' . $
 
     <section class="in" id="faq">
         <h2><?= $t['faq_title'] ?></h2>
-        <sav-accordion><?php foreach ($t['faq'] as [$q, $a]): ?>
+        <sav-accordion><?php foreach ($t['faq'] as [$ask, $answer]): ?>
 
-            <sav-details><h3 slot="summary"><?= $q ?></h3><p><?= $a ?></p></sav-details><?php endforeach; ?>
+            <sav-details><h3 slot="summary"><?= $ask ?></h3><p><?= $answer ?></p></sav-details><?php endforeach; ?>
 
         </sav-accordion>
     </section>

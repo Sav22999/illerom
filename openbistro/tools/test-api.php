@@ -821,6 +821,28 @@ ok('with everything of hers', (int)$pdo->query("SELECT (SELECT COUNT(*) FROM ob_
 err('deleting asks for the name', $lucab->call('venue.delete', ['id' => $vid, 'name' => 'da anna']), 'name_mismatch');
 ok('and then everything goes', $lucab->call('venue.delete', ['id' => $vid, 'name' => 'Da Anna'])['venues'] === [] && (int)$pdo->query("SELECT COUNT(*) FROM ob_members WHERE venue_id = $vid")->fetchColumn() === 0);
 err('an unknown action', $anon->call('nothing'), 'not_found');
+// ---------------------------------------------------------------- the pages, and where their links go
+
+$seen = $broken = [];
+$todo = ['?lang=en', '?lang=it'];
+while (($page = array_shift($todo)) !== null) {
+    if (isset($seen[$page])) continue;
+    $c = curl_init("http://127.0.0.1:$port/openbistro/$page");
+    curl_setopt_array($c, [CURLOPT_RETURNTRANSFER => true, CURLOPT_TIMEOUT => 20]);
+    $html = (string)curl_exec($c);
+    $seen[$page] = curl_getinfo($c, CURLINFO_RESPONSE_CODE);
+    if ($seen[$page] !== 200) $broken[] = "$seen[$page] $page";
+    if (!str_contains((string)curl_getinfo($c, CURLINFO_CONTENT_TYPE), 'text/html') || str_starts_with($page, 'app/')) continue;
+    preg_match_all('/(?:href|src|poster)="([^"]*)"/', $html, $m);
+    foreach ($m[1] as $to) {
+        $to = html_entity_decode($to);
+        if (preg_match('~^(https?:|mailto:|data:|#|\.\./)~', $to)) continue; // elsewhere
+        if (preg_match('/[\s<>]/', $to)) $broken[] = "$page -> $to";
+        else $todo[] = preg_replace('~^\./|#.*$~', '', $to);
+    }
+}
+ok('every page opens, and no link is broken', count($seen) > 60 && !$broken, $broken ?: count($seen));
+
 ok('no PHP errors', !preg_match('/PHP (Warning|Notice|Fatal|Deprecated)|OpenBistro API:/', mails(), $m), $m);
 
 echo $bad ? "$bad of $n failed\n" : "All $n checks passed\n";

@@ -130,8 +130,8 @@ const SITE_WRITE = [
         'end_title' => 'Hai un locale?', 'end_text' => 'Raccontaci com’è, e cosa manca allo strumento che usi adesso.'],
 ];
 
-/** The texts of the page in a language: with the door of the app, or with an address to write to. */
-function site_texts(string $lang, bool $open): array
+/** The texts of the presentation in a language: with the door of the app, or with an address to write to. The other pages take the common ones from here. */
+function site_texts(string $lang, bool $open = true): array
 {
     $t = SITE[$lang];
     if ($open) return $t;
