@@ -1,7 +1,22 @@
-const APP_VERSION = '1.5.0';
+const APP_VERSION = '1.6.0';
 
 // Newest first. Each entry lists notes per language; English is the fallback.
 const RELEASES = [
+    {
+        version: '1.6.0',
+        date: '2026-12-28',
+        notes: {
+            en: ['In the Android app: achievements on Google Play Games, to collect in your profile. They are optional: you can play without signing in'],
+            it: ['Nell’app Android: gli obiettivi di Google Play Giochi, da collezionare nel tuo profilo. Sono facoltativi: puoi giocare anche senza accedere'],
+            es: ['En la app de Android: logros en Google Play Juegos, para coleccionar en tu perfil. Son opcionales: puedes jugar sin iniciar sesión'],
+            fr: ['Dans l’app Android : les succès de Google Play Jeux, à collectionner dans ton profil. Ils sont facultatifs : tu peux jouer sans te connecter'],
+            de: ['In der Android-App: Erfolge bei Google Play Spiele, zum Sammeln in deinem Profil. Sie sind freiwillig: Du kannst auch ohne Anmeldung spielen'],
+            pt: ['No app Android: conquistas no Google Play Games, para colecionar no seu perfil. São opcionais: você pode jogar sem fazer login'],
+            zh: ['Android 应用新增 Google Play 游戏成就，可在个人资料中收集。此功能为可选项，不登录也能玩'],
+            ru: ['В приложении для Android: достижения в Google Play Играх, которые собираются в профиле. Это необязательно: играть можно и без входа'],
+            ar: ['في تطبيق أندرويد: إنجازات على ألعاب Google Play لتجمعها في ملفك الشخصي. الأمر اختياري: يمكنك اللعب بدون تسجيل الدخول'],
+        },
+    },
     {
         version: '1.5.0',
         date: '2026-12-15',
