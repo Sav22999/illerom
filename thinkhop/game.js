@@ -817,7 +817,7 @@
         }
 
         // In the app the tip appears only when this version can receive notifications
-        if (!notifyActive && !store.get('tip_dismiss_notify') && (!isAndroidApp() || (S && S.pushSupported()))) {
+        if (!notifyActive && !store.get('tip_dismiss_notify') && (!(isAndroidApp() || window.ILLEROM_APP) || (S && S.pushSupported()))) {
             tips.push(makeHomeTip({
                 id: 'notify',
                 iconName: 'bell',

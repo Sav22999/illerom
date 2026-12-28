@@ -1,0 +1,186 @@
+# The apps for Windows and Linux (native/desktop): built, installed and tested on each system, then released by themselves.
+#
+#   every push that touches them         build + install + test (native/desktop/tools/smoke.mjs) on Windows, Debian, Ubuntu, Fedora
+#   push to main with a new version      the same, then the GitHub release "desktop-<app>-v<version>", public, with every file and
+#   (native/apps.json, "desktop")        latest.yml, which the installed apps read to update themselves. Never "latest": the
+#                                        updater of SavOffice reads releases/latest
+#   by hand (Actions › Run workflow)     the same, for the apps you choose
+#
+# No secrets. The installer for Windows is not signed: that takes a paid certificate.
+name: Desktop release
+
+on:
+  push:
+    branches: ['**']
+    paths: ['native/desktop/**', 'native/apps.json', 'native/facts.mjs', 'native/releases.mjs', '.github/workflows/desktop-release.yml']
+  workflow_dispatch:
+    inputs:
+      apps:
+        description: 'Apps (folder names, comma separated) or "all"'
+        required: true
+        default: all
+
+permissions:
+  contents: read
+
+concurrency:
+  group: desktop-release-${{ github.ref }}
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }} # a release half made is never cut short
+
+jobs:
+  # ------------------------------------------------------------------ which apps, and what each one is
+  plan:
+    runs-on: ubuntu-latest
+    outputs:
+      apps: ${{ steps.list.outputs.apps }}
+      new: ${{ steps.list.outputs.new }}
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with: { node-version: 22 }
+      - id: list
+        env:
+          WANTED: ${{ inputs.apps || 'all' }}
+        run: |
+          apps=$(node native/releases.mjs list desktop "$WANTED")
+          new=$(node native/releases.mjs list desktop "$WANTED" --new)
+          echo "apps=$apps" >> "$GITHUB_OUTPUT"
+          echo "new=$new" >> "$GITHUB_OUTPUT"
+          echo "To release: $(echo "$new" | jq -r 'map("\(.name) \(.version)") | join(", ") | if . == "" then "nothing (no new version in native/apps.json)" else . end')" >> "$GITHUB_STEP_SUMMARY"
+          mkdir -p "$RUNNER_TEMP/apps"
+          for a in $(echo "$apps" | jq -r '.[].slug'); do
+            node native/desktop/tools/prepare.mjs "$a"
+            cp native/desktop/src/app.json "$RUNNER_TEMP/apps/$a.json"
+          done
+      - uses: actions/upload-artifact@v7
+        with: { name: apps, path: '${{ runner.temp }}/apps', if-no-files-found: error }
+
+  # ------------------------------------------------------------------ build
+  windows:
+    needs: plan
+    runs-on: windows-latest
+    strategy:
+      fail-fast: false
+      matrix: { app: '${{ fromJSON(needs.plan.outputs.apps) }}' }
+    defaults: { run: { working-directory: native/desktop, shell: bash } }
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with: { node-version: 22, cache: npm, cache-dependency-path: native/desktop/package-lock.json }
+      - uses: actions/download-artifact@v8
+        with: { name: apps, path: apps }
+      - run: cp "$GITHUB_WORKSPACE/apps/$APP.json" src/app.json
+        env: { APP: '${{ matrix.app.slug }}' }
+      - run: npm ci
+      - run: npx electron-builder --config electron-builder.config.js --win nsis --x64 --publish never
+      - name: Install (silently, as the updater does)
+        shell: pwsh
+        env: { NAME: '${{ matrix.app.name }}', APP: '${{ matrix.app.slug }}' }
+        run: |
+          Start-Process -Wait -FilePath "dist\$env:APP\$env:NAME-Setup-x64.exe" -ArgumentList '/S'
+          $exe = $null
+          for ($i = 0; $i -lt 30 -and !$exe; $i++) {
+            $exe = Get-ChildItem "$env:LOCALAPPDATA\Programs" -Filter "$env:NAME.exe" -Recurse -Depth 2 -ErrorAction SilentlyContinue | Select-Object -First 1 -ExpandProperty FullName
+            if (!$exe) { Start-Sleep 2 }
+          }
+          if (!$exe) { throw "$env:NAME.exe was not installed" }
+          "EXE=$exe" | Out-File -Append -Encoding utf8 $env:GITHUB_ENV
+      - run: node tools/smoke.mjs --exe "$EXE" --out "$GITHUB_WORKSPACE/smoke"
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with: { name: 'test-windows-${{ matrix.app.slug }}', path: smoke }
+      - uses: actions/upload-artifact@v7
+        with:
+          name: files-windows-${{ matrix.app.slug }}
+          path: |
+            native/desktop/dist/${{ matrix.app.slug }}/*.exe
+            native/desktop/dist/${{ matrix.app.slug }}/*.exe.blockmap
+            native/desktop/dist/${{ matrix.app.slug }}/latest.yml
+          if-no-files-found: error
+
+  linux:
+    needs: plan
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix: { app: '${{ fromJSON(needs.plan.outputs.apps) }}' }
+    defaults: { run: { working-directory: native/desktop } }
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with: { node-version: 22, cache: npm, cache-dependency-path: native/desktop/package-lock.json }
+      - uses: actions/download-artifact@v8
+        with: { name: apps, path: apps }
+      - run: cp "$GITHUB_WORKSPACE/apps/$APP.json" src/app.json
+        env: { APP: '${{ matrix.app.slug }}' }
+      - run: sudo apt-get update && sudo apt-get install -y rpm
+      - run: npm ci
+      - run: npx electron-builder --config electron-builder.config.js --linux deb rpm --x64 --publish never
+      - uses: actions/upload-artifact@v7
+        with:
+          name: files-linux-${{ matrix.app.slug }}
+          path: |
+            native/desktop/dist/${{ matrix.app.slug }}/*.deb
+            native/desktop/dist/${{ matrix.app.slug }}/*.rpm
+          if-no-files-found: error
+
+  test-linux:
+    needs: [plan, linux]
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        app: ${{ fromJSON(needs.plan.outputs.apps) }}
+        image: ['debian:bookworm', 'ubuntu:24.04', 'fedora:latest']
+    container: ${{ matrix.image }}
+    defaults: { run: { shell: bash } }
+    env: { APP: '${{ matrix.app.slug }}', NAME: '${{ matrix.app.name }}' }
+    steps:
+      - name: Tools of the container
+        run: |
+          if command -v apt-get >/dev/null; then apt-get update && DEBIAN_FRONTEND=noninteractive apt-get install -y xvfb xauth fonts-dejavu-core ca-certificates dbus-x11 tar gzip
+          else dnf install -y xorg-x11-server-Xvfb dejavu-sans-fonts ca-certificates dbus-x11 tar gzip; fi
+          echo "DISTRO=$(. /etc/os-release && echo "$ID")" >> "$GITHUB_ENV"
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with: { node-version: 22 }
+      - uses: actions/download-artifact@v8
+        with: { name: apps, path: apps }
+      - uses: actions/download-artifact@v8
+        with: { name: 'files-linux-${{ matrix.app.slug }}', path: files }
+      - name: Install the package (as a person would, with its manager)
+        run: |
+          cp "apps/$APP.json" native/desktop/src/app.json
+          if command -v apt-get >/dev/null; then DEBIAN_FRONTEND=noninteractive apt-get install -y "./files/$NAME-x64.deb"
+          else dnf install -y "./files/$NAME-x64.rpm"; fi
+          test -f "/usr/share/applications/illerom-$APP.desktop"
+          ! ldd "/opt/$NAME/illerom-$APP" | grep 'not found'
+      - name: Test
+        run: |
+          Xvfb :99 -screen 0 1440x900x24 & sleep 2
+          DISPLAY=:99 node native/desktop/tools/smoke.mjs --exe "/opt/$NAME/illerom-$APP" --out smoke
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with: { name: 'test-${{ env.DISTRO }}-${{ matrix.app.slug }}', path: smoke }
+
+  # ------------------------------------------------------------------ release (main, a new version, all green)
+  release:
+    needs: [plan, windows, test-linux]
+    if: github.ref == 'refs/heads/main' && needs.plan.outputs.new != '[]'
+    runs-on: ubuntu-latest
+    permissions: { contents: write }
+    strategy:
+      fail-fast: false
+      matrix: { app: '${{ fromJSON(needs.plan.outputs.new) }}' }
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with: { node-version: 22 }
+      - uses: actions/download-artifact@v8
+        with: { pattern: 'files-*-${{ matrix.app.slug }}', path: files, merge-multiple: true }
+      - name: GitHub release
+        env: { GH_TOKEN: '${{ github.token }}', APP: '${{ matrix.app.slug }}', TAG: '${{ matrix.app.tag }}', TITLE: '${{ matrix.app.name }} ${{ matrix.app.version }} · Windows, Linux' }
+        run: |
+          node native/releases.mjs notes desktop "$APP" files > notes.md
+          gh release create "$TAG" files/* --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --latest=false --title "$TITLE" --notes-file notes.md
+          echo "### $TITLE: $TAG" >> "$GITHUB_STEP_SUMMARY"

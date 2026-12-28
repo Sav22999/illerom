@@ -1,0 +1,9 @@
+Fucina è il posto in cui il codice si forgia. Ogni corso è una serie di livelli sempre più difficili: teoria breve, domande ed esercizi di codice con anteprima dal vivo.
+
+• Corsi su web, linguaggi e database: HTML, CSS, JavaScript, Python, Java, SQL, Kotlin, Swift, Rust e altri
+• Sfida del giorno con classifica, e piccoli giochi a livelli
+• Guadagna XP e Scintille, da spendere in suggerimenti
+• Statistiche, traguardi e un certificato da mostrare e stampare per ogni corso (senza valore legale)
+• Il codice che scrivi resta sul tuo dispositivo
+
+Gratis, senza pubblicità e senza tracciamenti. In italiano e in inglese. Realizzato da Saverio Morelli, parte di Illerom, una raccolta di progetti aperti.

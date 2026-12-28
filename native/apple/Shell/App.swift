@@ -1,0 +1,61 @@
+import UIKit
+
+/// Which app of Illerom this is: written by generate.mjs in the settings of its target, read here from Info.plist.
+enum App {
+    static let host = "www.illerom.eu"
+    static let slug = key("IlleromSlug"), name = key("CFBundleDisplayName"), agent = key("IlleromAgent")
+    /// Everything of the app is under this folder of the site.
+    static let folder = "/\(slug)/"
+    static let start = URL(string: "https://\(host)\(key("IlleromStart"))")!
+    /// The camera is used (FoodTrack reads barcodes): WebKit has it switched off for Mac Catalyst.
+    static let camera = key("IlleromCamera") == "YES"
+    static let version = key("CFBundleShortVersionString")
+
+    private static func key(_ k: String) -> String { Bundle.main.object(forInfoDictionaryKey: k) as? String ?? "" }
+
+    /// A page of this app, not the portal or another project.
+    static func owns(_ u: URL) -> Bool { u.scheme == "https" && u.host?.lowercased() == host && (u.path + "/").hasPrefix(folder) }
+}
+
+@main
+final class AppDelegate: UIResponder, UIApplicationDelegate {
+    func application(_ application: UIApplication, didFinishLaunchingWithOptions options: [UIApplication.LaunchOptionsKey: Any]?) -> Bool {
+        Downloads.sweep()
+        return true
+    }
+
+    /// The menus of the Mac, and of a keyboard on iPad: only what makes sense here, and what a browser would have.
+    override func buildMenu(with builder: UIMenuBuilder) {
+        super.buildMenu(with: builder)
+        guard builder.system == .main else { return }
+        for menu in [UIMenu.Identifier.newScene, .openRecent, .document, .toolbar, .format, .help] { builder.remove(menu: menu) }
+        builder.insertChild(UIMenu(title: "", options: .displayInline, children: [
+            UIKeyCommand(title: String(localized: "Back"), action: #selector(PageController.goBack), input: "[", modifierFlags: .command),
+            UIKeyCommand(title: String(localized: "Reload"), action: #selector(PageController.reload), input: "r", modifierFlags: .command),
+        ]), atStartOfMenu: .view)
+    }
+}
+
+final class SceneDelegate: UIResponder, UIWindowSceneDelegate {
+    var window: UIWindow?
+    private let page = PageController()
+
+    func scene(_ scene: UIScene, willConnectTo session: UISceneSession, options: UIScene.ConnectionOptions) {
+        guard let scene = scene as? UIWindowScene else { return }
+        #if targetEnvironment(macCatalyst)
+        scene.titlebar?.titleVisibility = .hidden
+        scene.sizeRestrictions?.minimumSize = CGSize(width: 380, height: 600)
+        #endif
+        let w = UIWindow(windowScene: scene)
+        w.rootViewController = page
+        w.tintColor = UIColor(named: "AccentColor")
+        w.makeKeyAndVisible()
+        window = w
+        page.load(options.userActivities.compactMap(\.webpageURL).first(where: App.owns) ?? App.start)
+    }
+
+    /// A link to the app (an invitation to a game, to a household…), opened from another one.
+    func scene(_ scene: UIScene, continue activity: NSUserActivity) {
+        if let u = activity.webpageURL, App.owns(u) { page.load(u) }
+    }
+}

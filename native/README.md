@@ -1,0 +1,74 @@
+# The apps of Illerom for iPhone, iPad, Mac, Windows and Linux
+
+The projects are web apps: these are the thin native apps around their pages, as `<app>/android` is for Android. Everything a
+person sees comes from the site, so a change to a project reaches every app without a new version.
+
+| Where | What | Apps |
+|---|---|---|
+| `apple/` | One Xcode project, one target per app, one shared shell in Swift: iPhone, iPad and Mac (Mac Catalyst) | 16: ten games, FoodTrack, MyCurriculum, Fucina, Giftwise, OpenBistro, Shhanta |
+| `desktop/` | One shared shell in Electron, one package per app: Windows (`.exe`), Debian and Ubuntu (`.deb`), Fedora (`.rpm`) | MyCurriculum, Fucina, OpenBistro |
+| `<app>/android` | One Android project per app | the same 16 |
+
+`apps.json` says which app is where, and its version there. Names, colours, languages and store texts are not repeated:
+`facts.mjs` reads them from `data/projects.php` and from the Android projects.
+
+## What the apps change in the pages
+
+`apple/Shell/page.js`, `desktop/src/preload.js` and `assets/shell.js` of the newer Android apps run before the scripts of a page:
+
+- **No Google sign-in**: Google refuses it inside an app. Who has an account made with Google signs in with the same email address
+  (password forgotten, a code by email, or SavAccount).
+- `window.ILLEROM_APP` is `'apple'` or `'desktop'`: no donations in the Apple apps (App Store rule 3.1.1), no invitation to turn on
+  notifications that cannot arrive, no invitation to Google Play (`assets/getapp.js`).
+- FoodTrack shows its notices through the notifications of the system on iPhone, iPad and Mac.
+
+Links to other sites open outside the app; signing in with SavAccount stays inside and comes back.
+
+## Apple
+
+```bash
+node native/apple/generate.mjs          # after a change to apps.json, the store texts or an icon (needs Google Chrome, python3 with Pillow, php)
+node native/apple/generate.mjs --no-icons
+```
+
+It writes `Illerom.xcodeproj`, `Apps/<app>/` (icon, colours, languages) and `store/<app>/<language>/` (the texts for App Store
+Connect, from the Google Play ones and `store.json`). Do not edit them by hand. Then open the project in Xcode and choose an app, or:
+
+```bash
+xcodebuild -project native/apple/Illerom.xcodeproj -scheme openbistro -destination 'generic/platform=iOS Simulator' build
+bash native/apple/tools/dmg.sh openbistro OpenBistro /tmp/dmg
+```
+
+### Once, for the App Store
+
+1. Join the Apple Developer Program, write the Team ID as `teamId` in `apps.json` and run the generator: it also writes
+   `.well-known/apple-app-site-association`, which opens the links of a project in its app.
+2. In App Store Connect create a key with the role Admin (Users and Access › Integrations) and store the three secrets listed at
+   the top of `.github/workflows/apple-release.yml`.
+3. In App Store Connect create each app (My Apps › +) with its bundle id (`com.saverio.…`, the same as on Android), for iOS and macOS.
+4. Copy the texts from `store/<app>/`, add the screenshots, answer the privacy questions, and submit.
+
+## Windows and Linux
+
+```bash
+cd native/desktop && npm ci
+node tools/prepare.mjs openbistro       # which app
+npm start                               # try it
+npm run smoke                           # the automatic test
+npx electron-builder --config electron-builder.config.js --win nsis --x64 --publish never
+```
+
+`python3 tools/icons.py` makes the icons again after those of Apple. The Windows app updates itself from the GitHub releases
+(`src/updater.js`); on Linux it says that there is a new version.
+
+## Releases
+
+Raise the version of an app in `apps.json` (and run the Apple generator): when it reaches `main` the workflows do the rest.
+
+| Workflow | On `main`, for each version not yet released |
+|---|---|
+| `desktop-release.yml` | builds, installs and tests on Windows, Debian, Ubuntu and Fedora, then the GitHub release `desktop-<app>-v<version>` |
+| `apple-release.yml` | the GitHub release `mac-<app>-v<version>` with the DMG; with the secrets, the upload to App Store Connect (`appstore-<app>-v<version>`) |
+| `android-release.yml` | started by hand: the signed APK on GitHub and a draft on Google Play |
+
+What is new goes in `apps.json`, next to the version: `"news": { "en": ["…"], "it": ["…"] }`.

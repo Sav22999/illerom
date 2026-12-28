@@ -1,0 +1,1 @@
+board,strategy,row,line,drop,two players,online,multiplayer,offline,classic,family

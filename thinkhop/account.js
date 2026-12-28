@@ -930,7 +930,7 @@
                     type: 'button',
                     onclick: () => window.ThinkHopReports.showMine()
                 }, icon('flag'), h('span', t('reports_mine'))) : null,
-                h('button', {type: 'button', onclick: showDonate}, icon('heart'), h('span', t('donate'))),
+                window.ILLEROM_APP === 'apple' ? null : h('button', {type: 'button', onclick: showDonate}, icon('heart'), h('span', t('donate'))), // Apple allows no donations in the apps
                 user.isAdmin ? h('a.menu-link', {href: 'admin.html'}, icon('shield'), h('span', t('admin_panel'))) : null,
                 h('button', {type: 'button', onclick: () => signOut(m)}, icon('exit'), h('span', t('sign_out'))),
                 h('button.danger', {

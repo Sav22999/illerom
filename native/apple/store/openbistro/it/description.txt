@@ -1,0 +1,35 @@
+OpenBistro gestisce il tuo ristorante, pizzeria, bar, caffetteria o pub da qualsiasi dispositivo: il telefono del cameriere, il tablet al banco, il computer in ufficio.
+
+IN SALA
+• Disegna le sale come sono davvero: forme, posti, sedie, banconi e tavolate condivise
+• Prendi le comande al tavolo, con varianti, note per la cucina e portate che partono quando lo dici tu
+• Sposta un gruppo, unisci i tavoli per una sera, prendi una sedia dal tavolo accanto
+
+IN CUCINA E AL BAR
+• Ognuno vede i suoi piatti, dal più vecchio
+• Quando un piatto è pronto, la sala lo sa
+
+IL CONTO
+• Dividilo in parti uguali, per persona, per piatto o per importo
+• Coperto, servizio, sconti, piatti offerti e mance
+
+CON I CLIENTI
+• Menu digitale con foto, prezzi, i 14 allergeni e due lingue
+• Prenotazioni dal web o per telefono
+• Ordini dal tavolo con un QR code: decidi tu se il personale conferma prima
+
+DIETRO LE QUINTE
+• Ruoli per il personale, dispositivi condivisi in cui si entra toccando il proprio nome, con un PIN per chi lo vuole
+• Turni per settimana e per mese
+• Statistiche: incassi, piatti più venduti e ore di punta, senza dati sulle singole persone
+• Un solo account per più locali
+
+BUONO A SAPERSI
+• OpenBistro è in prova: i locali si aprono su richiesta, pochi alla volta. A chi entra nello staff di un locale basta l'invito
+• Non emette scontrini fiscali: per quelli il registratore di cassa resta dov'è
+• Serve una connessione a internet
+
+GRATIS E OPEN SOURCE
+• Nessun abbonamento, nessuna commissione sugli ordini, nessuna pubblicità
+• In italiano e in inglese, chiaro e scuro
+• Realizzato da Saverio Morelli, parte di Illerom, una raccolta di progetti aperti

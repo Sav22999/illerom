@@ -1,0 +1,22 @@
+{
+  "name": "illerom-desktop",
+  "version": "1.0.0",
+  "description": "The apps of Illerom for Windows and Linux: one shell, one package for each app",
+  "main": "src/main.js",
+  "private": true,
+  "author": "Saverio Morelli",
+  "homepage": "https://www.illerom.eu",
+  "license": "SEE LICENSE IN ../../LICENSE",
+  "scripts": {
+    "prepare-app": "node tools/prepare.mjs",
+    "start": "electron .",
+    "smoke": "node tools/smoke.mjs"
+  },
+  "dependencies": {
+    "electron-updater": "6.8.11"
+  },
+  "devDependencies": {
+    "electron": "45.3.2",
+    "electron-builder": "26.18.0"
+  }
+}

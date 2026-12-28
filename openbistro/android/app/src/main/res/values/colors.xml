@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="ic_launcher_background">#1F4B57</color>
+    <!-- Same background as the web app, so the system bars blend with the page -->
+    <color name="background">#FBF7F0</color>
+</resources>

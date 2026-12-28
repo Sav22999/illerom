@@ -1,0 +1,1 @@
+programmare,html,css,javascript,python,java,sql,swift,kotlin,rust,corso,codice

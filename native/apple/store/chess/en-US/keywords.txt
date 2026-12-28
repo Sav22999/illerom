@@ -1,0 +1,1 @@
+board,strategy,checkmate,puzzle,openings,tactics,online,multiplayer,offline,learn,two players

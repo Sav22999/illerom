@@ -1,0 +1,2 @@
+CFBundleDisplayName = "FoodTrack";
+NSCameraUsageDescription = "The camera reads the barcode of a product, to add it without typing.";

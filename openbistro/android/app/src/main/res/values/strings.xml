@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name" translatable="false">OpenBistro</string>
+    <string name="host_name" translatable="false">www.illerom.eu</string>
+    <string name="launch_url" translatable="false">https://www.illerom.eu/openbistro/app/</string>
+    <string name="offline_title">No connection</string>
+    <string name="offline_text">OpenBistro needs the internet: tables and orders are the same on every device of the venue. Check your connection and try again.</string>
+    <string name="offline_retry">Try again</string>
+    <string name="saved">Saved</string>
+    <string name="not_saved">The file was not saved</string>
+</resources>

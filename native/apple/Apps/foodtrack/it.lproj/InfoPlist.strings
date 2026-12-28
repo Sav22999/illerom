@@ -1,0 +1,2 @@
+CFBundleDisplayName = "FoodTrack";
+NSCameraUsageDescription = "La fotocamera legge il codice a barre di un prodotto, per aggiungerlo senza scrivere.";

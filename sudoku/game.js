@@ -913,7 +913,7 @@
             h('hr'),
             item('gear', t('settings'), showSettings),
             item('book', t('rules_title'), showRules),
-            item('heart', t('donate'), showDonate),
+            window.ILLEROM_APP === 'apple' ? null : item('heart', t('donate'), showDonate), // Apple allows no donations in the apps
             item('home', t('leave'), () => {
                 save();
                 showHome();

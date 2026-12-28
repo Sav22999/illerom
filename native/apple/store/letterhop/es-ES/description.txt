@@ -1,0 +1,38 @@
+Salta de una palabra a otra cambiando una letra cada vez: PATO → PALO → PELO → PESO. Encuentra la cadena más corta y consigue las tres estrellas.
+
+UN JUEGO DE PALABRAS PARA MENTES CURIOSAS
+• Palabras de cinco o seis letras, escaleras de cuatro a ocho pasos
+• Cada puzle tiene un camino más corto hecho de palabras comunes
+• Pistas en dos pasos: primero qué letra cambiar, luego la palabra
+• Al final, tu cadena junto a la más corta
+• Siete idiomas con sus propios diccionarios: español, inglés, italiano, francés, alemán, portugués y ruso
+• Elige el idioma de las palabras en los ajustes: la interfaz sigue en el tuyo
+• Funciona sin conexión después del primer inicio
+
+NIVELES, RETO DEL DÍA Y SUPERVIVENCIA
+• 300 niveles que nunca se repiten, de Muy fácil a Pesadilla, cada uno un poco más difícil que el anterior
+• Hasta tres estrellas por nivel: juega limpio y rápido para conseguirlas todas
+• Reto del día: la misma escalera para todos, con la clasificación de hoy y tus días seguidos
+• Supervivencia: una escalera tras otra, cada vez más difíciles, hasta que caigas
+• Entrenamiento: elige la dificultad que quieras y practica a tu ritmo
+
+EXPERIENCIA, MONEDAS E INSIGNIAS
+• Gana experiencia y monedas en cada partida y sube diez rangos, de Principiante a Legendario
+• Colecciona 25 insignias dibujadas para LetterHop, por victorias, niveles, rachas y mucho más
+• Gasta tus monedas en pistas y en emblemas, colores y marcos para tu imagen de perfil
+
+AMIGOS
+• Añade amigos por nombre de usuario, compara vuestro progreso y mira quién gana entre vosotros
+• Reta a un amigo a una partida con un toque
+
+TU CUENTA, SI LA QUIERES
+• Juega sin registrarte: la experiencia y las monedas se quedan en tu dispositivo
+• Con una cuenta gratuita (correo o SavAccount) se desbloquean los Niveles y tu progreso te sigue en cada dispositivo
+• Todo lo que hayas ganado sin cuenta viene contigo cuando creas una
+• Los demás jugadores solo ven tu nombre de usuario: nunca tu nombre ni tu correo
+
+GRATIS Y RESPETUOSO
+• 100% gratis, sin anuncios, sin rastreadores, sin compras en la aplicación
+• Disponible en español, inglés, italiano, francés, alemán, portugués, chino, ruso y árabe
+• Tema claro y oscuro
+• Creado por Saverio Morelli, parte de Illerom, una colección de proyectos abiertos

@@ -1,0 +1,9 @@
+Fucina is where code is forged. Every course is a series of levels that get harder: short theory, questions, and coding exercises with a live preview.
+
+• Courses on the web, programming languages and databases: HTML, CSS, JavaScript, Python, Java, SQL, Kotlin, Swift, Rust and more
+• Daily challenge with a ranking, and small games with levels of their own
+• Earn XP and Sparks to spend on hints
+• Statistics, badges and a certificate to show and print for every course (it has no legal value)
+• The code you write stays on your device
+
+Free, no ads, no trackers. In English and Italian. Made by Saverio Morelli, part of Illerom, a collection of open projects.

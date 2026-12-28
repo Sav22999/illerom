@@ -3665,7 +3665,8 @@
                     href: 'privacy.html',
                     external: true
                 }),
-                groupRow('heart', t('Donation'), t('Free and open-source project, with no ads: a small donation helps cover server and maintenance costs.'), null, {
+                // Apple allows no donations in the apps
+                window.ILLEROM_APP === 'apple' ? null : groupRow('heart', t('Donation'), t('Free and open-source project, with no ads: a small donation helps cover server and maintenance costs.'), null, {
                     href: DONATE_URL,
                     external: true
                 }),
@@ -4102,7 +4103,7 @@
             ['recipes', t('5 · Cook with what you have'), t('Recipes show which ingredients you already have; add the missing ones to a list or plan your week.')],
             ['share', t('6 · Share your household'), t('Invite family or flatmates from the Profile: you will all see and edit the same spaces and lists.')],
             ['donate', t('Support the project'), t('FoodTrack is a free and open-source project. If you find it useful, consider making a small donation in the Profile to help cover server and maintenance costs.')],
-        ];
+        ].filter(([k]) => k !== 'donate' || window.ILLEROM_APP !== 'apple');
         let i = Math.min(Math.max(0, start || 0), steps.length - 1);
         const stage = h('div.tour-stage');
         // Language choice, available on every slide (the page reloads in the new language and resumes here)

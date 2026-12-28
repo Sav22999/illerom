@@ -1,0 +1,39 @@
+Esconde tu flota y caza la del rival. Juega online con tus amigos, pasa el dispositivo a un amigo o enfréntate a un almirante cada vez más hábil, nivel tras nivel.
+
+LA FLOTA
+• Cinco barcos (5, 4, 3, 3, 2) en un mar de 10×10; los barcos nunca se tocan, ni siquiera por las esquinas
+• Regla opcional: tocado, dispara otra vez
+• Salas online con un código o un oponente aleatorio; las flotas se quedan en el servidor, así nadie puede espiar
+• Dos jugadores en un mismo dispositivo, con una pantalla que oculta cada flota
+• Tiempo por disparo, chat y revancha
+
+APRENDE LA TÁCTICA
+• Aprender: diez lecciones cortas sobre cómo colocar la flota, encontrar la dirección de un barco, el truco del damero, la probabilidad y cómo leer al rival, cada una con una casilla que encontrar
+
+NIVELES, RETO DEL DÍA Y SUPERVIVENCIA
+• 300 niveles que nunca se repiten, de Muy fácil a Pesadilla, cada uno un poco más difícil que el anterior
+• Hasta tres estrellas por nivel: juega limpio y rápido para conseguirlas todas
+• Reto del día: la misma batalla para todos, con la clasificación de hoy y tus días seguidos
+• Supervivencia: una batalla tras otra, cada vez más difíciles, hasta que caigas
+• Entrenamiento: elige la dificultad que quieras y practica a tu ritmo
+
+EXPERIENCIA, MONEDAS E INSIGNIAS
+• Gana experiencia y monedas en cada partida y sube diez rangos, de Principiante a Legendario
+• Colecciona 26 insignias dibujadas para Sea Battle, por victorias, niveles, rachas y mucho más
+• Gasta tus monedas en pistas y en emblemas, colores y marcos para tu imagen de perfil
+
+AMIGOS
+• Añade amigos por nombre de usuario, compara vuestro progreso y mira quién gana entre vosotros
+• Reta a un amigo a una partida con un toque, online o con un código
+
+TU CUENTA, SI LA QUIERES
+• Juega sin registrarte: la experiencia y las monedas se quedan en tu dispositivo
+• Con una cuenta gratuita (correo o SavAccount) se desbloquean los Niveles y tu progreso te sigue en cada dispositivo
+• Todo lo que hayas ganado sin cuenta viene contigo cuando creas una
+• Los demás jugadores solo ven tu nombre de usuario: nunca tu nombre ni tu correo
+
+GRATIS Y RESPETUOSO
+• 100% gratis, sin anuncios, sin rastreadores, sin compras en la aplicación
+• Disponible en español, inglés, italiano, francés, alemán, portugués, chino, ruso y árabe
+• Tema claro y oscuro
+• Creado por Saverio Morelli, parte de Illerom, una colección de proyectos abiertos

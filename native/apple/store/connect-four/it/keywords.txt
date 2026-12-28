@@ -1,0 +1,1 @@
+strategia,fila,linea,gettoni,due giocatori,online,offline,classico,famiglia,tavolo
