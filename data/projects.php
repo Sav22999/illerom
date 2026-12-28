@@ -154,14 +154,14 @@ return [
             ['A list for every occasion', '“I’m getting it”, seen only by the others', 'A chat hidden from the person receiving the gift']],
     ],
     'openbistro' => [
-        'name' => 'OpenBistro', 'accent' => '#1F4B57', 'cat' => 'work', 'level' => 1, 'account' => 'required', 'offline' => false, 'play' => '',
+        'name' => 'OpenBistro', 'accent' => '#1F4B57', 'cat' => 'work', 'level' => 2, 'account' => 'required', 'offline' => false, 'play' => '',
         'url' => '/openbistro/', 'source' => 'openbistro', 'privacy' => 'privacy.html', 'langs' => $two, 'shots' => 3, 'tablet' => 2, 'desk' => 2,
         'own' => ['favicon.ico', 'sitemap.xml', 'llms.txt'],
         'it' => ['Gestisci il tuo ristorante: tavoli, ordini, menu e conti.',
-            'Per ristoranti, pizzerie, bar, caffetterie e pub: tavoli, comande, cucina, conto da dividere, menu digitale, prenotazioni, ordini con il QR code, turni e statistiche. È in preparazione: la pagina racconta cosa fa, con guide passo per passo.',
+            'Per ristoranti, pizzerie, bar, caffetterie e pub: tavoli, comande, cucina, conto da dividere, menu digitale, prenotazioni, ordini con il QR code, turni e statistiche. I locali si aprono su richiesta, pochi alla volta; le guide spiegano tutto passo per passo.',
             ['La mappa delle sale, con tavoli da unire, spostare e dividere', 'Le comande arrivano da sole in cucina e al bar', 'Conto in parti uguali, per persona, per piatto o per importo', 'Menu pubblico con allergeni, prenotazioni e ordini dal tavolo', 'Turni, statistiche e tablet condivisi con un PIN', 'Gratis e open source, senza commissioni']],
         'en' => ['Run your restaurant: tables, orders, menu and bills.',
-            'For restaurants, pizzerias, bars, cafés and pubs: tables, orders, kitchen, a bill to split, a digital menu, bookings, QR code orders, shifts and statistics. It is in preparation: its page tells what it does, with step-by-step guides.',
+            'For restaurants, pizzerias, bars, cafés and pubs: tables, orders, kitchen, a bill to split, a digital menu, bookings, QR code orders, shifts and statistics. Venues open on request, a few at a time; step-by-step guides explain everything.',
             ['The map of the rooms, with tables to join, move and split', 'Orders reach the kitchen and the bar by themselves', 'A bill in equal parts, by person, by dish or by amount', 'A public menu with allergens, bookings and orders from the table', 'Shifts, statistics and shared tablets with a PIN', 'Free and open source, with no commission']],
     ],
     'shhanta' => [

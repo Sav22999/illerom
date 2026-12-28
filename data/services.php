@@ -15,7 +15,7 @@ return [
     'forkville' => ['app' => ['fv_', 'Account e ristoranti', 'Accounts and restaurants']],
     'fucina' => ['app' => ['fc_', 'Account e progressi', 'Accounts and progress']],
     'giftwise' => ['app' => ['gw_', 'Account e liste', 'Accounts and lists']],
-    'openbistro' => is_file(dirname(__DIR__) . '/openbistro/credentials.php') ? ['app' => ['ob_', 'Account e locali', 'Accounts and venues']] : [], // in preparation: only its page until it has a database
+    'openbistro' => is_file(dirname(__DIR__) . '/openbistro/credentials.php') ? ['app' => ['ob_', 'Account e locali', 'Accounts and venues']] : [], // only its page until it has a database
     'shhanta' => ['app' => ['shh_', 'Account e gruppi', 'Accounts and groups']],
     'chess' => ['game' => ['chess_rooms', 'Partite online', 'Online matches']],
     'connect-four' => ['game' => ['c4_rooms', 'Partite online', 'Online matches']],

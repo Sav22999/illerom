@@ -12,7 +12,7 @@ page_open($lang, 'changelog.php', $it ? 'Novità di OpenBistro, versione per ver
 ?>
 <section class="in log">
     <h1><?= $it ? 'Novità' : 'What’s new' ?></h1>
-    <p class="sub"><?= $it ? 'Cosa è cambiato in ogni versione. Finché OpenBistro è in preparazione, il numero comincia con 0.' : 'What changed in each version. While OpenBistro is in preparation, the number begins with 0.' ?></p>
+    <p class="sub"><?= $it ? 'Cosa è cambiato in ogni versione. Finché OpenBistro è in prova, il numero comincia con 0.' : 'What changed in each version. While OpenBistro is in testing, the number begins with 0.' ?></p>
 <?php foreach (changelog() as $i => $c): [$y, $m, $d] = array_map('intval', explode('-', $c['date'])); ?>
     <article id="v<?= $c['v'] ?>">
         <header><h2><?= $c['v'] ?></h2><?php if (!$i): ?><sav-badge variant="success" appearance="soft" pill><?= $it ? 'Attuale' : 'Current' ?></sav-badge><?php endif; ?><time datetime="<?= $c['date'] ?>"><?= $d . ' ' . $months[$m - 1] . ' ' . $y ?></time></header>

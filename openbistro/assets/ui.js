@@ -69,9 +69,11 @@ export const empty = (ic, heading, text, ...kids) => h('sav-empty-state', { icon
 const hue = (n) => [...(n || '')].reduce((a, c) => (a * 31 + c.codePointAt(0)) % 360, 7);
 export const face = (name, size = 36) => h('sav-avatar', { label: name, 'aria-hidden': 'true', style: `--size:${size}px;--h:${hue(name)}` });
 export const loc = () => (getLang() === 'it' ? 'it-IT' : 'en-GB');
-export const day = (iso) => (iso ? new Intl.DateTimeFormat(loc(), { day: 'numeric', month: 'long', year: 'numeric' }).format(new Date(iso)) : '');
-export const moment = (iso) => (iso ? new Intl.DateTimeFormat(loc(), { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }).format(new Date(iso)) : '');
-export const hour = () => new Intl.DateTimeFormat(loc(), { hour: '2-digit', minute: '2-digit' }).format(new Date());
+let zone; // of the venue on the screen: its hours are the same on every device, wherever one looks from
+export const setZone = (z) => { zone = z || undefined; };
+export const day = (iso) => (iso ? new Intl.DateTimeFormat(loc(), { day: 'numeric', month: 'long', year: 'numeric', timeZone: zone }).format(new Date(iso)) : '');
+export const moment = (iso) => (iso ? new Intl.DateTimeFormat(loc(), { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit', timeZone: zone }).format(new Date(iso)) : '');
+export const hour = () => new Intl.DateTimeFormat(loc(), { hour: '2-digit', minute: '2-digit', timeZone: zone }).format(new Date());
 
 /** The icon and the name of a kind of venue, and of a role. */
 export const KINDS = { restaurant: 'utensils', pizzeria: 'pizza', bar: 'martini', cafe: 'coffee', pub: 'beer', streetfood: 'truck', other: 'store' };
@@ -168,5 +170,5 @@ export function watch(box, run, every = PACE) {
 }
 export const minutes = (iso, now = Date.now()) => Math.max(0, Math.floor((now - new Date(iso)) / 60000));
 export const elapsed = (iso) => { const m = minutes(iso); return m < 60 ? t('n_min', { n: m }) : t('n_hours', { h: Math.floor(m / 60), m: String(m % 60).padStart(2, '0') }); };
-export const clockTime = (iso) => (iso ? new Intl.DateTimeFormat(loc(), { hour: '2-digit', minute: '2-digit' }).format(new Date(iso)) : '');
+export const clockTime = (iso) => (iso ? new Intl.DateTimeFormat(loc(), { hour: '2-digit', minute: '2-digit', timeZone: zone }).format(new Date(iso)) : '');
 export const stepper = (label, value, min, max, o = {}) => h('sav-number-input', { label, value, min, max, 'decrease-label': t('less'), 'increase-label': t('one_more'), ...o });

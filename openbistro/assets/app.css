@@ -56,6 +56,10 @@ sav-header.top::part(actions) { margin-left: auto; }
   #app.with-side > .foot { padding-bottom: calc(76px + env(safe-area-inset-bottom)); }
 }
 
+/* the plain buttons, on the dark theme: as easy to read as the text around them */
+.sav-theme-dark sav-button { --sav-color-neutral: #cfdad8; }
+@media (prefers-color-scheme: dark) { .sav-theme-auto sav-button { --sav-color-neutral: #cfdad8; } }
+
 /* the colour of a person: from the name, lighter on the dark theme */
 sav-avatar { --sav-color-neutral: hsl(var(--h, 200) 55% 42%); }
 .sav-theme-dark sav-avatar { --sav-color-neutral: hsl(var(--h, 200) 60% 72%); }
@@ -460,6 +464,9 @@ sav-number-input { min-width: 0; width: 100%; }
 /* a new version is out */
 .newer { position: fixed; z-index: 60; inset: auto 16px calc(16px + env(safe-area-inset-bottom)); display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px 20px; max-width: 460px; margin: 0 auto; padding: 12px 12px 12px 18px; border-radius: 16px; background: var(--sav-color-surface); border: 1px solid var(--sav-color-border); box-shadow: 0 12px 34px rgb(0 0 0 / .2); }
 @media (max-width: 899.98px) { .newer { bottom: calc(80px + env(safe-area-inset-bottom)); } }
+/* never over the buttons that save */
+body:has(.page .bar) .newer { bottom: calc(92px + env(safe-area-inset-bottom)); }
+@media (max-width: 899.98px) { body:has(.page .bar) .newer { bottom: calc(156px + env(safe-area-inset-bottom)); } }
 
 /* tables put together, and prices crossed out */
 .joint { position: absolute; height: max(10px, 1.6cqi); border-radius: 8px; background: var(--teal); transform-origin: 0 50%; transform: translateY(-50%) rotate(var(--turn)); }

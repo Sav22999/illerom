@@ -8,7 +8,7 @@
  * An invitation opens the page with ?invite=<token>. On a shared device the venue is always the same: the lock screen,
  * then #/tables, #/kitchen… for who unlocked it (device.js).
  */
-import { h, put, icon, btn, go, face, dialog, item, fail, loading, notFound, errorBox, loc } from './ui.js';
+import { h, put, icon, btn, go, face, dialog, item, fail, loading, notFound, errorBox, loc, setZone } from './ui.js';
 import { t, getLang, setLang } from './i18n.js';
 import { S, VERSION, api, take, forget, invite } from './store.js';
 import { ICONS } from './icons.js';
@@ -94,6 +94,7 @@ export function frame(name, items, base, tab, before = null) {
 
 export function shell(venue = null, tab = '') {
   current = venue;
+  setZone(venue?.timezone);
   document.documentElement.lang = loc();
   root.classList.toggle('with-side', !!venue);
   header.setAttribute('label', t('menu'));

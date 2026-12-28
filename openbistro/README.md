@@ -1,8 +1,8 @@
 # OpenBistro
 
 Run your restaurant: tables, orders, menu and bills. A web app for restaurants, pizzerias, bars, cafés and pubs, on a computer, a tablet or
-a phone. Free and open source. **In preparation**: <https://www.illerom.eu/openbistro/> tells what it does, with step-by-step guides; the app opens
-there when `credentials.php` is on the server and `PREPARING` is false (`lib/site.php`).
+a phone. Free and open source. **In testing**: <https://www.illerom.eu/openbistro/> tells what it does, with step-by-step guides. The app opens
+there as soon as `credentials.php` is on the server; until then the page gives an address to write to (`app_open()` in `lib/site.php`).
 
 PHP 8 and MySQL, with the [SavComponents](https://savcomponents.com) of `../assets/sav/` (Soft style); no build step.
 
@@ -75,7 +75,7 @@ codes included, are written to the PHP error log.
 
 `changelog.json` is the only place where the version is written: the newest first, each line in English and in Italian. The
 app, its cache (`sw.js`), the API (`OpenBistro-Version`) and `changelog.php` read it from there. Every change that somebody
-notices gets a line; the first number is 0 as long as OpenBistro is in preparation.
+notices gets a line; the first number is 0 as long as OpenBistro is in testing.
 
 ## Credits
 

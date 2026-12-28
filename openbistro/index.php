@@ -12,11 +12,11 @@ require __DIR__ . '/lib/icons.php';
 
 $chosen = $_GET['lang'] ?? '';
 $lang = is_string($chosen) && isset(SITE[$chosen]) ? $chosen : (stripos((string)($_SERVER['HTTP_ACCEPT_LANGUAGE'] ?? ''), 'it') === 0 ? 'it' : 'en');
-$t = site_texts($lang);
+$open = app_open();
+$t = site_texts($lang, $open);
 $url = SITE_URL . ($lang === 'it' ? '?lang=it' : '');
 $other = $lang === 'it' ? 'en' : 'it';
-$cta = PREPARING ? SOURCE_URL : 'app/';
-$end = PREPARING ? 'https://www.saveriomorelli.com/contact-me/' : 'app/';
+$cta = $open ? 'app/' : 'https://www.saveriomorelli.com/contact-me/';
 $legal = $lang === 'en' ? '#en' : '';
 $q = $lang === 'it' ? '?lang=it' : '';
 
@@ -59,7 +59,7 @@ $tile = static fn(array $x, string $c = ''): string => '<span class="tile c' . $
     <link rel="icon" href="favicon.ico" sizes="48x48">
     <link rel="icon" href="icons/favicon.svg" type="image/svg+xml">
     <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
-<?php if (!PREPARING): ?>    <link rel="manifest" href="manifest.webmanifest">
+<?php if ($open): ?>    <link rel="manifest" href="manifest.webmanifest">
 <?php endif; ?>    <script src="<?= $v('assets/theme.js') ?>"></script>
     <link rel="preload" href="assets/fonts/inter-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin>
     <link rel="stylesheet" href="<?= $v('../assets/sav/sav.css') ?>">
@@ -73,13 +73,13 @@ $tile = static fn(array $x, string $c = ''): string => '<span class="tile c' . $
     <div class="in">
         <a class="brand" href="./<?= $chosen ? "?lang=$lang" : '' ?>" aria-label="OpenBistro"><img src="icons/icon.svg" width="40" height="40" alt=""><span class="wordmark"><i>Open</i><b>Bistro</b></span></a>
         <nav class="nav" aria-label="<?= $t['nav'] ?>"><a href="#features"><?= $t['nav_features'] ?></a><a href="#price"><?= $t['nav_price'] ?></a><a href="#faq"><?= $t['nav_faq'] ?></a><a href="help.php<?= $q ?>"><?= $t['help'] ?></a></nav>
-        <div class="tools"><nav class="langs" aria-label="<?= $t['language'] ?>"><a href="?lang=en" hreflang="en" lang="en"<?= $lang === 'en' ? ' aria-current="true"' : '' ?>>English</a><a href="?lang=it" hreflang="it" lang="it"<?= $lang === 'it' ? ' aria-current="true"' : '' ?>>Italiano</a></nav><span data-theme="<?= $t['theme'] ?>"></span><?php if (!PREPARING): ?><a class="button small" href="app/"><?= $t['open'] ?></a><?php endif; ?></div>
+        <div class="tools"><nav class="langs" aria-label="<?= $t['language'] ?>"><a href="?lang=en" hreflang="en" lang="en"<?= $lang === 'en' ? ' aria-current="true"' : '' ?>>English</a><a href="?lang=it" hreflang="it" lang="it"<?= $lang === 'it' ? ' aria-current="true"' : '' ?>>Italiano</a></nav><span data-theme="<?= $t['theme'] ?>"></span><?php if ($open): ?><a class="button small" href="app/"><?= $t['open'] ?></a><?php endif; ?></div>
     </div>
 </header>
 <main id="main">
     <section class="hero in">
         <div class="hero-t">
-            <sav-badge variant="warning" appearance="soft" pill><?= $t['alpha'] ?></sav-badge>
+            <sav-badge variant="warning" appearance="soft" pill><?= $t['stage'] ?></sav-badge>
             <h1><?= $t['h1'] ?></h1>
             <p class="lead"><?= $t['lead'] ?></p>
             <p class="acts"><a class="button" href="<?= $cta ?>"><?= $t['cta'] ?></a><a class="button plain" href="#features"><?= $t['cta2'] ?></a></p>
@@ -144,7 +144,7 @@ $tile = static fn(array $x, string $c = ''): string => '<span class="tile c' . $
         </sav-accordion>
     </section>
 
-    <section class="end"><div class="in"><h2><?= $t['end_title'] ?></h2><p><?= $t['end_text'] ?></p><a class="button yellow" href="<?= $end ?>"><?= $t['end_cta'] ?></a></div></section>
+    <section class="end"><div class="in"><h2><?= $t['end_title'] ?></h2><p><?= $t['end_text'] ?></p><a class="button yellow" href="<?= $cta ?>"><?= $t['cta'] ?></a></div></section>
 </main>
 <footer class="foot" aria-label="<?= $t['foot'] ?>"><div class="in">
     <a class="credit" href="https://www.saveriomorelli.com/" title="saveriomorelli.com"><img class="on-light" src="../assets/brand/saveriomorelli-credit-<?= $lang ?>.svg" width="152" height="37" alt="<?= $t['by'] ?>" loading="lazy"><img class="on-dark" src="../assets/brand/saveriomorelli-credit-<?= $lang ?>-dark.svg" width="152" height="37" alt="<?= $t['by'] ?>" loading="lazy"></a>

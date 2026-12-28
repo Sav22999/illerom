@@ -15,7 +15,7 @@ const ROOM_RETENTION_HOURS = 24;
 const GAMES = ['c4' => 'connect-four', 'chess' => 'chess', 'fg' => 'faceguess', 'sb' => 'sea-battle', 'pm' => 'prism-mine']; // table prefix => project
 const APPS = ['foodtrack' => 'ft_', 'giftwise' => 'gw_', 'fucina' => 'fc_', 'thinkhop' => 'th_', 'forkville' => 'fv_', 'mycurriculum' => 'mc_', 'shhanta' => 'shh_', 'openbistro' => 'ob_']; // project => default table prefix
 const NO_SESSION_DETAILS = ['thinkhop', 'forkville', 'mycurriculum', 'shhanta', 'openbistro']; // these apps never stored the IP and browser on their sessions: no such columns
-const PREPARING = ['openbistro']; // not open yet: without a credentials.php it is skipped, not a failure
+const PREPARING = ['openbistro']; // in testing, its database may still have to come: without a credentials.php it is skipped, not a failure
 const ATTEMPT_RETENTION_HOURS = 2; // the longest rate limit looks back 60 minutes: older IPs serve no purpose
 
 header('Content-Type: application/json');

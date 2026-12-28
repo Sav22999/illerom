@@ -6,11 +6,11 @@ declare(strict_types=1);
 const SITE_URL = 'https://www.illerom.eu/openbistro/';
 const SOURCE_URL = 'https://github.com/Sav22999/illerom/tree/main/openbistro';
 
-/**
- * true while the project is in preparation: the page says so and does not send anybody to the app. Set it to false when
- * credentials.php is on the server, together with 'level' => 2 in ../data/projects.php; then run tools/build-seo.php.
- */
-const PREPARING = true;
+/** The app answers only when credentials.php is on the server: until then the page gives an address to write to, and opens the door by itself afterwards. */
+function app_open(): bool
+{
+    return is_file(getenv('OPENBISTRO_CREDENTIALS') ?: dirname(__DIR__) . '/credentials.php');
+}
 
 /** What it does, in groups as in a day of work: [icon, colour of the tile]. */
 const FEATURES = [
@@ -26,10 +26,10 @@ const SITE = [
         'title' => 'OpenBistro: free, open-source restaurant management app',
         'description' => 'Free, open-source web app for restaurants, bars, cafés and pubs: tables, orders, kitchen, bill, digital menu, bookings, QR code orders, shifts and statistics.',
         'skip' => 'Skip to content', 'nav' => 'Main', 'theme' => 'Theme', 'nav_features' => 'Features', 'nav_price' => 'Price', 'nav_faq' => 'Questions', 'open' => 'Open the app', 'language' => 'Language', 'developers' => 'Developers', 'help' => 'Help',
-        'alpha' => 'Alpha', 'h1' => 'Run your restaurant: tables, orders, menu and bills.',
+        'stage' => 'In testing', 'h1' => 'Run your restaurant: tables, orders, menu and bills.',
         'lead' => 'One web app for the dining room, the kitchen and the till. It is free, open source, and made for the tablet you already have.',
         'cta' => 'Open your venue', 'cta2' => 'What it does',
-        'hero_note' => 'OpenBistro is in its first phase: everything you see works, and something may still change.',
+        'hero_note' => 'OpenBistro is in testing: everything you see works, and something may still change. Venues open on request, a few at a time.',
         'shot_tablet' => 'The map of the dining room on a tablet: free, taken and booked tables, and those that need somebody', 'shot_phone' => 'The order of a table on a phone, one course after the other',
         'kinds_title' => 'For places where people eat and drink', 'kinds' => ['restaurant' => 'Restaurants', 'pizzeria' => 'Pizzerias', 'bar' => 'Bars', 'cafe' => 'Cafés', 'pub' => 'Pubs', 'streetfood' => 'Street food'],
         'now_title' => 'What it does', 'now_text' => 'From the table to the accountant, on every screen of the venue.',
@@ -53,14 +53,14 @@ const SITE = [
         ],
         'roles_title' => 'A role for everyone', 'roles_text' => 'Each venue has its own staff, and one person can have different roles in different venues.',
         'roles' => ['owner' => ['Owner', 'Everything, including the other owners.'], 'manager' => ['Manager', 'Everything but the other owners.'], 'waiter' => ['Waiter', 'Tables and orders.'], 'kitchen' => ['Kitchen', 'The dishes to prepare.'], 'bar' => ['Bar', 'The drinks to prepare.'], 'cashier' => ['Cashier', 'Bills and payments.']],
-        'how_title' => 'How to start', 'how' => [['Sign in with your email', 'You get a code: there are no passwords to remember.'], ['Tell us about your venue', 'During the Alpha we open a few venues at a time. We answer by email.'], ['Add your staff and tablets', 'Give each person a role and a PIN, connect the tablets, and you are ready.']],
+        'how_title' => 'How to start', 'how' => [['Sign in with your email', 'You get a code: there are no passwords to remember.'], ['Tell us about your venue', 'While OpenBistro is in testing we open a few venues at a time. We answer by email.'], ['Add your staff and tablets', 'Give each person a role and a PIN, connect the tablets, and you are ready.']],
         'price_title' => 'Price', 'price' => 'Free', 'price_sub' => 'for every venue, with everything included', 'price_list' => ['No paid plans', 'No adverts', 'No commission on orders', 'No card to register', 'Open source, under the MIT licence'],
-        'price_note' => 'During the Alpha you need to ask to open a venue. Whoever joins the staff of a venue only needs the invitation. You can also run OpenBistro on your own server.',
+        'price_note' => 'While OpenBistro is in testing, you need to ask to open a venue. Whoever joins the staff of a venue only needs the invitation. You can also run OpenBistro on your own server.',
         'price_not' => 'OpenBistro does not issue fiscal receipts: for those, your cash register stays where it is.',
         'open_title' => 'Open, in every sense', 'open_text' => 'The code is on GitHub: you can read it, suggest a change or run your own copy. The data of your account can be downloaded or deleted at any time, by you.', 'source' => 'See the code',
         'faq_title' => 'Questions', 'faq' => [
             ['Is it really free?', 'Yes. There are no paid plans, adverts or commissions, and we never ask for a card. OpenBistro is an open-source project by Saverio Morelli, part of Illerom.'],
-            ['What does Alpha mean?', 'That it is the first phase. Everything you read here works, but it is new: something may change, so do not make it the only tool of a busy evening yet.'],
+            ['Can I use it already?', 'Yes, OpenBistro is in testing: venues open on request, a few at a time. Everything you read here works, but it is new: something may change, so do not make it the only tool of a busy evening yet.'],
             ['Do I have to install anything?', 'No. It opens in the browser of a computer, a tablet or a phone. If you like, you can add it to the home screen and use it like an app.'],
             ['Does it replace the cash register?', 'No. The bill of OpenBistro is a summary for the customer, not a fiscal receipt, and OpenBistro takes no money: it writes down how each one paid. Receipts and invoices stay with your cash register.'],
             ['Do my staff need an email address?', 'No. To use a shared tablet, a name and a PIN are enough. An email is only needed to get in from their own phone too.'],
@@ -75,10 +75,10 @@ const SITE = [
         'title' => 'OpenBistro: gestionale gratuito e open source per ristoranti',
         'description' => 'Web app gratuita e open source per ristoranti, bar, caffetterie e pub: tavoli, comande, cucina, conto, menu digitale, prenotazioni, ordini con QR code, turni e statistiche.',
         'skip' => 'Vai al contenuto', 'nav' => 'Principale', 'theme' => 'Tema', 'nav_features' => 'Funzioni', 'nav_price' => 'Prezzo', 'nav_faq' => 'Domande', 'open' => 'Apri l’app', 'language' => 'Lingua', 'developers' => 'Sviluppatori', 'help' => 'Aiuto',
-        'alpha' => 'Alpha', 'h1' => 'Gestisci il tuo ristorante: tavoli, ordini, menu e conti.',
+        'stage' => 'In prova', 'h1' => 'Gestisci il tuo ristorante: tavoli, ordini, menu e conti.',
         'lead' => 'Una sola web app per la sala, la cucina e la cassa. È gratuita, open source e pensata per il tablet che hai già.',
         'cta' => 'Apri il tuo locale', 'cta2' => 'Cosa fa',
-        'hero_note' => 'OpenBistro è nella sua prima fase: quello che vedi funziona, e qualcosa può ancora cambiare.',
+        'hero_note' => 'OpenBistro è in prova: quello che vedi funziona, e qualcosa può ancora cambiare. I locali si aprono su richiesta, pochi alla volta.',
         'shot_tablet' => 'La mappa della sala su un tablet: tavoli liberi, occupati e prenotati, e quelli che cercano qualcuno', 'shot_phone' => 'La comanda di un tavolo su un telefono, una portata dopo l’altra',
         'kinds_title' => 'Per i posti dove si mangia e si beve', 'kinds' => ['restaurant' => 'Ristoranti', 'pizzeria' => 'Pizzerie', 'bar' => 'Bar', 'cafe' => 'Caffetterie', 'pub' => 'Pub', 'streetfood' => 'Street food'],
         'now_title' => 'Cosa fa', 'now_text' => 'Dal tavolo al commercialista, su ogni schermo del locale.',
@@ -102,14 +102,14 @@ const SITE = [
         ],
         'roles_title' => 'Un ruolo per ognuno', 'roles_text' => 'Ogni locale ha il suo staff, e una persona può avere ruoli diversi in locali diversi.',
         'roles' => ['owner' => ['Titolare', 'Può fare tutto, anche scegliere altri titolari.'], 'manager' => ['Responsabile', 'Tutto, tranne gli altri titolari.'], 'waiter' => ['Sala', 'Tavoli e comande.'], 'kitchen' => ['Cucina', 'I piatti da preparare.'], 'bar' => ['Bar', 'Le bevande da preparare.'], 'cashier' => ['Cassa', 'Conti e pagamenti.']],
-        'how_title' => 'Come si comincia', 'how' => [['Accedi con la tua email', 'Ti arriva un codice: niente password da ricordare.'], ['Raccontaci del tuo locale', 'Durante l’Alpha apriamo pochi locali alla volta. Ti rispondiamo via email.'], ['Aggiungi staff e tablet', 'Dai a ogni persona un ruolo e un PIN, colleghi i tablet e sei a posto.']],
+        'how_title' => 'Come si comincia', 'how' => [['Accedi con la tua email', 'Ti arriva un codice: niente password da ricordare.'], ['Raccontaci del tuo locale', 'Finché OpenBistro è in prova apriamo pochi locali alla volta. Ti rispondiamo via email.'], ['Aggiungi staff e tablet', 'Dai a ogni persona un ruolo e un PIN, colleghi i tablet e sei a posto.']],
         'price_title' => 'Prezzo', 'price' => 'Gratis', 'price_sub' => 'per ogni locale, con tutto incluso', 'price_list' => ['Nessun piano a pagamento', 'Nessuna pubblicità', 'Nessuna commissione sugli ordini', 'Nessuna carta da registrare', 'Open source, con licenza MIT'],
-        'price_note' => 'Durante l’Alpha, per aprire un locale bisogna farne richiesta. A chi entra nello staff di un locale basta l’invito. Puoi anche installare OpenBistro su un tuo server.',
+        'price_note' => 'Finché OpenBistro è in prova, per aprire un locale bisogna farne richiesta. A chi entra nello staff di un locale basta l’invito. Puoi anche installare OpenBistro su un tuo server.',
         'price_not' => 'OpenBistro non emette scontrini fiscali: per quelli, la tua cassa resta dov’è.',
         'open_title' => 'Aperto, in tutti i sensi', 'open_text' => 'Il codice è su GitHub: puoi leggerlo, proporre una modifica o usarne una tua copia. I dati del tuo account li scarichi o li elimini tu, quando vuoi.', 'source' => 'Guarda il codice',
         'faq_title' => 'Domande', 'faq' => [
             ['È davvero gratis?', 'Sì. Non ci sono piani a pagamento, pubblicità o commissioni, e non chiediamo mai una carta. OpenBistro è un progetto open source di Saverio Morelli e fa parte di Illerom.'],
-            ['Cosa vuol dire Alpha?', 'Che è la prima fase. Tutto quello che leggi qui funziona, ma è nuovo: qualcosa può cambiare, quindi per ora non farne l’unico strumento di una serata piena.'],
+            ['Posso già usarlo?', 'Sì, OpenBistro è in prova: i locali si aprono su richiesta, pochi alla volta. Tutto quello che leggi qui funziona, ma è nuovo: qualcosa può cambiare, quindi per ora non farne l’unico strumento di una serata piena.'],
             ['Devo installare qualcosa?', 'No. Si apre nel browser di un computer, di un tablet o di un telefono. Se vuoi, puoi aggiungerlo alla schermata Home e usarlo come un’app.'],
             ['Sostituisce la cassa?', 'No. Il conto di OpenBistro è un riepilogo per il cliente, non uno scontrino fiscale, e OpenBistro non incassa: segna come ha pagato ognuno. Scontrini e fatture restano compito della tua cassa.'],
             ['Lo staff deve avere un’email?', 'No. Per usare un tablet condiviso bastano un nome e un PIN. L’email serve solo per entrare anche dal proprio telefono.'],
@@ -122,33 +122,23 @@ const SITE = [
     ],
 ];
 
-/** What changes in those texts while the project is in preparation. */
-const SITE_PREPARING = [
-    'en' => [
-        'alpha' => 'In preparation', 'cta' => 'See the code', 'hero_note' => 'OpenBistro is in preparation: the parts are all there, and we are trying them one by one. It is not open to venues yet.',
-        'now_text' => 'All of this is ready. It opens to the first venues when the preparation is over.',
-        'how_title' => 'How it will start', 'price_note' => 'It is free. When it opens, the first venues will be opened on request; whoever joins their staff will only need the invitation. You can also run OpenBistro on your own server.',
-        'end_title' => 'Do you run a venue?', 'end_text' => 'Tell us what you need, or what is missing in the tool you use now.', 'end_cta' => 'Write to us',
-        'faq0' => ['Can I use it already?', 'Not yet: OpenBistro is in preparation. The code is public, so you can follow the work or run your own copy, and the guides show every screen.'],
-    ],
-    'it' => [
-        'alpha' => 'In preparazione', 'cta' => 'Guarda il codice', 'hero_note' => 'OpenBistro è in preparazione: le parti ci sono tutte e le stiamo provando una per una. Non è ancora aperto ai locali.',
-        'now_text' => 'Tutto questo è pronto. Si apre ai primi locali quando finisce la preparazione.',
-        'how_title' => 'Come si comincerà', 'price_note' => 'È gratuito. Quando aprirà, i primi locali si apriranno su richiesta; a chi entra nel loro staff basterà l’invito. Puoi anche installare OpenBistro su un tuo server.',
-        'end_title' => 'Hai un locale?', 'end_text' => 'Raccontaci cosa ti serve, o cosa manca allo strumento che usi adesso.', 'end_cta' => 'Scrivici',
-        'faq0' => ['Posso già usarlo?', 'Non ancora: OpenBistro è in preparazione. Il codice è pubblico, quindi puoi seguire i lavori o installarne una copia, e le guide mostrano ogni schermata.'],
-    ],
+/** What changes in those texts as long as the app does not answer: whoever has a venue writes to us. */
+const SITE_WRITE = [
+    'en' => ['cta' => 'Write to us', 'how0' => ['Tell us about your venue', 'While OpenBistro is in testing we open a few venues at a time: write to us, and we answer by email.'], 'how1' => ['Sign in with your email', 'You get a code: there are no passwords to remember.'],
+        'end_title' => 'Do you run a venue?', 'end_text' => 'Tell us about it, and what is missing in the tool you use now.'],
+    'it' => ['cta' => 'Scrivici', 'how0' => ['Raccontaci del tuo locale', 'Finché OpenBistro è in prova apriamo pochi locali alla volta: scrivici, ti rispondiamo via email.'], 'how1' => ['Accedi con la tua email', 'Ti arriva un codice: niente password da ricordare.'],
+        'end_title' => 'Hai un locale?', 'end_text' => 'Raccontaci com’è, e cosa manca allo strumento che usi adesso.'],
 ];
 
-/** The texts of the page in a language, as things stand now. */
-function site_texts(string $lang): array
+/** The texts of the page in a language: with the door of the app, or with an address to write to. */
+function site_texts(string $lang, bool $open): array
 {
     $t = SITE[$lang];
-    if (!PREPARING) return $t + ['end_cta' => $t['cta']];
-    $p = SITE_PREPARING[$lang];
-    $t['faq'][1] = $p['faq0']; // in place of what Alpha means
-    unset($p['faq0']);
-    return array_replace($t, $p);
+    if ($open) return $t;
+    $w = SITE_WRITE[$lang];
+    [$t['how'][0], $t['how'][1]] = [$w['how0'], $w['how1']];
+    unset($w['how0'], $w['how1']);
+    return array_replace($t, $w);
 }
 
 /** What search engines are told, in the words of the page. */
@@ -158,7 +148,7 @@ function site_data(string $lang, array $t): array
     $all = array_map(fn($k) => $t['f'][$k][0], array_merge(...array_values(array_map('array_keys', FEATURES))));
     return ['@context' => 'https://schema.org', '@graph' => [
         ['@type' => ['SoftwareApplication', 'WebApplication'], '@id' => SITE_URL . '#app', 'name' => 'OpenBistro', 'url' => $url, 'description' => $t['description'], 'image' => SITE_URL . ($lang === 'it' ? 'og-image-it.png' : 'og-image.png'),
-            'applicationCategory' => 'BusinessApplication', 'operatingSystem' => 'Web', 'browserRequirements' => 'JavaScript', 'inLanguage' => ['en', 'it'], 'releaseNotes' => $t['alpha'], 'featureList' => $all, 'screenshot' => SITE_URL . "assets/img/tables-$lang.webp",
+            'applicationCategory' => 'BusinessApplication', 'operatingSystem' => 'Web', 'browserRequirements' => 'JavaScript', 'inLanguage' => ['en', 'it'], 'releaseNotes' => $t['stage'], 'featureList' => $all, 'screenshot' => SITE_URL . "assets/img/tables-$lang.webp",
             'isAccessibleForFree' => true, 'offers' => ['@type' => 'Offer', 'price' => '0', 'priceCurrency' => 'EUR'], 'license' => 'https://opensource.org/license/mit',
             'author' => ['@type' => 'Person', 'name' => 'Saverio Morelli', 'url' => 'https://www.saveriomorelli.com/'], 'isPartOf' => ['@type' => 'WebSite', 'name' => 'Illerom', 'url' => 'https://www.illerom.eu/'], 'sameAs' => [SOURCE_URL]],
         ['@type' => 'FAQPage', '@id' => $url . '#faq', 'inLanguage' => $lang, 'mainEntity' => array_map(fn($q) => ['@type' => 'Question', 'name' => $q[0], 'acceptedAnswer' => ['@type' => 'Answer', 'text' => $q[1]]], $t['faq'])],

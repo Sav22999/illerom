@@ -117,7 +117,7 @@ function overview(root, v) {
       step(active.some((m) => m.hasPin), 'key', 4, t('st_pin'), t('st_pin_t'), base + '/staff'),
       step(v.devices.some((d) => d.connected), 'tablet', 3, t('st_device'), t('st_device_t'), base + '/devices'))))
       : h('sav-card', h('div.stack', title(t('your_role', { role: role(v.role) })), h('p', t('role_' + v.role + '_t')))),
-    h('sav-alert', { heading: t('alpha_title') }, t('alpha_text')));
+    h('sav-alert', { heading: t('testing') }, t('testing_t')));
 }
 
 // ------------------------------------------------------------------ staff

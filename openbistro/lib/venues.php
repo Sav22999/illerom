@@ -250,7 +250,7 @@ function device_state(array $d): array
 {
     $v = $d['venue'];
     $m = $d['member'];
-    return ['name' => $d['name'], 'keepOpen' => (bool)$d['keep_open'], 'venue' => ['id' => (int)$v['id'], 'name' => $v['name'], 'kind' => $v['kind'], 'status' => $v['status'], 'currency' => $v['currency'], 'lockMinutes' => (int)$v['lock_minutes'], 'can' => $m ? DAILY[$m['role']] : []],
+    return ['name' => $d['name'], 'keepOpen' => (bool)$d['keep_open'], 'venue' => ['id' => (int)$v['id'], 'name' => $v['name'], 'kind' => $v['kind'], 'status' => $v['status'], 'currency' => $v['currency'], 'timezone' => $v['timezone'], 'lockMinutes' => (int)$v['lock_minutes'], 'can' => $m ? DAILY[$m['role']] : []],
         'member' => $m ? member_out($m, false) : null, 'csrf' => $m ? $d['csrf_token'] : null,
         'staff' => $m ? [] : array_map(fn($x) => member_out($x, false), q('SELECT * FROM ' . t('members') . ' WHERE venue_id = ? AND active = 1 AND pin_hash IS NOT NULL ORDER BY name', [$v['id']])->fetchAll())];
 }

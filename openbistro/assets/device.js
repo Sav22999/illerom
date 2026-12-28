@@ -2,7 +2,7 @@
  * This browser is a shared device of a venue: a tablet at the till, one in the kitchen. Everyone taps their name and types
  * the PIN; left alone it locks again. The server decides the same thing by itself (lib/venues.php): here it only shows.
  */
-import { h, put, add, icon, btn, primary, dialog, toast, errText, errorBox, loading, notFound, face, hour, job, role, roleTile, tile, title, empty, loc } from './ui.js';
+import { h, put, add, icon, btn, primary, dialog, toast, errText, errorBox, loading, notFound, face, hour, job, role, roleTile, tile, title, empty, loc, setZone } from './ui.js';
 import { t, getLang } from './i18n.js';
 import { S, api, take, forget } from './store.js';
 import { brand, version, themeChoice, langChoice, route, sections, frame, helpUrl } from './app.js';
@@ -21,6 +21,7 @@ export function screen(root, tab = '', sub = '') {
   turn++;
   const { venue, member } = S.device;
   document.documentElement.lang = loc();
+  setZone(venue.timezone);
   document.title = `${venue.name} · OpenBistro`;
   const clock = h('time.clock');
   const tick = () => { clock.textContent = hour(); };

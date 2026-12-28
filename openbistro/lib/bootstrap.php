@@ -5,7 +5,7 @@
  * Tables, orders and menu of restaurants, bars and pubs. Every venue is an instance of its own, with its own people.
  *
  * Accounts (users.role):  1 person · 10 master administrator (the addresses in $master_emails of credentials.php)
- *   They have no passwords: a code sent by email, or SavAccount (../identity/). While OpenBistro is in Alpha only the
+ *   They have no passwords: a code sent by email, or SavAccount (../identity/). While OpenBistro is in testing only the
  *   accounts an administrator turns on (users.can_create) may open a venue; the others can ask for it.
  * People of a venue (members.role): owner, manager, waiter, kitchen, cashier: what each one may do is in lib/venues.php.
  *

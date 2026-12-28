@@ -1,5 +1,12 @@
 [
   {
+    "v": "0.11.0", "date": "2026-12-28", "items": [
+      ["OpenBistro is no longer in preparation: it is in testing. Venues open on request, a few at a time", "OpenBistro non è più in preparazione: è in prova. I locali si aprono su richiesta, pochi alla volta"],
+      ["The hours on the map, on the orders and on the bills are those of the venue, on every device and from everywhere", "Le ore sulla mappa, sulle comande e sui conti sono quelle del locale, su ogni dispositivo e da ovunque"],
+      ["On the dark theme the plain buttons are easier to read, and the notice of a new version no longer covers Save", "Con il tema scuro i pulsanti semplici si leggono meglio, e l’avviso di una nuova versione non copre più Salva"]
+    ]
+  },
+  {
     "v": "0.10.0", "date": "2026-12-28", "items": [
       ["Help: twelve step-by-step guides with pictures of the app, and the questions asked most. From the menu of your profile, or from the foot of every page", "Aiuto: dodici guide passo per passo con le immagini dell’app, e le domande più frequenti. Dal menu del tuo profilo, o in fondo a ogni pagina"],
       ["When customers open a table from its QR code, the order asks how many they are, so that the cover charge is right", "Quando i clienti aprono un tavolo dal QR code, la comanda chiede quanti sono, così il coperto è giusto"],

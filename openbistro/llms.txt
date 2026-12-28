@@ -2,7 +2,7 @@
 
 > Run your restaurant: tables, orders, menu and bills. Free, open-source web app for restaurants, bars, cafés and pubs: tables, orders, kitchen, bill, digital menu, bookings, QR code orders, shifts and statistics.
 
-OpenBistro is an open-source project by Saverio Morelli and one of the projects of Illerom (https://www.illerom.eu). It is in preparation: it cannot be used on this site yet, only read about, or run from its code.
+OpenBistro is an open-source project by Saverio Morelli and one of the projects of Illerom (https://www.illerom.eu). It is in testing: it works, something may still change, and venues open on request, a few at a time.
 
 ## What it does
 
@@ -49,12 +49,12 @@ Free, for every venue, with everything included.
 - No card to register
 - Open source, under the MIT licence
 
-It is free. When it opens, the first venues will be opened on request; whoever joins their staff will only need the invitation. You can also run OpenBistro on your own server. OpenBistro does not issue fiscal receipts: for those, your cash register stays where it is.
+While OpenBistro is in testing, you need to ask to open a venue. Whoever joins the staff of a venue only needs the invitation. You can also run OpenBistro on your own server. OpenBistro does not issue fiscal receipts: for those, your cash register stays where it is.
 
-## How it will start
+## How to start
 
 1. Sign in with your email. You get a code: there are no passwords to remember.
-2. Tell us about your venue. During the Alpha we open a few venues at a time. We answer by email.
+2. Tell us about your venue. While OpenBistro is in testing we open a few venues at a time. We answer by email.
 3. Add your staff and tablets. Give each person a role and a PIN, connect the tablets, and you are ready.
 
 ## Questions
@@ -65,7 +65,7 @@ Yes. There are no paid plans, adverts or commissions, and we never ask for a car
 
 ### Can I use it already?
 
-Not yet: OpenBistro is in preparation. The code is public, so you can follow the work or run your own copy, and the guides show every screen.
+Yes, OpenBistro is in testing: venues open on request, a few at a time. Everything you read here works, but it is new: something may change, so do not make it the only tool of a busy evening yet.
 
 ### Do I have to install anything?
 
@@ -94,7 +94,7 @@ English and Italian today. Others will follow.
 ## Pages
 
 - [Presentation](https://www.illerom.eu/openbistro/): in English; [in Italian](https://www.illerom.eu/openbistro/?lang=it)
-- [The app](https://www.illerom.eu/openbistro/app/): not open yet
+- [The app](https://www.illerom.eu/openbistro/app/): it needs an account, and an administrator opens the venues on request
 - [Help](https://www.illerom.eu/openbistro/help.php): the guides and the questions about using it
 - [For developers](https://www.illerom.eu/openbistro/developers.php): the API with its keys, and the webhooks
 - [What is new](https://www.illerom.eu/openbistro/changelog.php): the versions
