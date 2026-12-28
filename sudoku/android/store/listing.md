@@ -85,7 +85,10 @@ FREE AND RESPECTFUL
   with third parties, not used for ads.
 - Data encrypted in transit (HTTPS). Users can delete the account and all its data in the app (Profile → Account → Delete
   account) or from the web address above.
-- No third-party ad networks, analytics or tracking SDKs.
+- Google Play Games Services (achievements, from 1.2.0): its SDK sends diagnostics and usage data to Google on its own. Declared as
+  **App info and performance → Diagnostics** and **App activity → App interactions**, both collected, not optional, purposes
+  **App functionality** and **Analytics**. The rest of what Play Games keeps is in the player's own Play Games profile.
+- No third-party ad networks, and no other analytics or tracking SDKs.
 
 ---
 
