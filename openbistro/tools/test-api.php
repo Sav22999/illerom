@@ -413,7 +413,7 @@ ok('and back to the original', $w->call('floor', null, $on)['colors'] === null);
 $rev = $w->call('floor', null, $on)['rev'];
 ok('the plan is still the same', $w->call('floor', null, $on + ['rev' => $rev])['same'] ?? false);
 $o = $w->call('order.open', $on + ['table' => $t1, 'people' => 3])['order'];
-ok('a table is taken', $o['tableName'] === '1' && $o['people'] === 3 && $o['number'] === 1 && $o['openedBy'] === 'Marta' && $o['totals']['total'] === 600, $o);
+ok('a table is taken', $o['tableName'] === '1' && $o['people'] === 3 && $o['number'] === 1 && $o['code'] === '00-01' && $o['openedBy'] === 'Marta' && $o['totals']['total'] === 600, $o);
 ok('the plan has changed', !isset($w->call('floor', null, $on + ['rev' => $rev])['same']));
 ok('taken twice, it is the same order', $c->call('order.open', $on + ['table' => $t1, 'people' => 9])['order']['id'] === $o['id']);
 $oid = $o['id'];
@@ -463,6 +463,60 @@ ok('or together', $joined['id'] === $oid && $joined['people'] === 5 && array_col
 $take = $w->call('order.open', $on + ['name' => 'Rossi', 'phone' => '333', 'due' => '20:30'])['order'];
 ok('a takeaway has no cover charge', $take['kind'] === 'takeaway' && $take['totals']['total'] === 0 && $take['due'] !== null && $take['number'] === 3, $take);
 ok('an empty one is cancelled', $w->call('order.cancel', $on + ['id' => $take['id']])['ok']);
+
+// the numbers, 00-01 to 99-99 and again, and the public screen that shows them
+(function () use ($anna, $w, $k, $c, $on, $vid, $pdo, $port, $marg, $cola, $take): void {
+    $away = function (string $name = '') use ($w, $on): array { return $w->call('order.open', $on + ['name' => $name])['order']; };
+    $pdo->exec("UPDATE ob_orders SET opened_at = opened_at - INTERVAL 2 DAY WHERE id = {$take['id']}");
+    ok('the numbers go on from one day to the next', ($a = $away())['code'] === '00-04', $a);
+    $pdo->exec("UPDATE ob_venues SET last_number = 98 WHERE id = $vid");
+    ok('00-99, then 01-00, then 01-01', [($b = $away())['code'], ($e = $away())['code'], ($f = $away())['code']] === ['00-99', '01-00', '01-01']);
+    foreach ([$a, $b, $e, $f] as $x) $w->call('order.cancel', $on + ['id' => $x['id']]);
+    $pdo->exec("UPDATE ob_venues SET last_number = 9998 WHERE id = $vid");
+    $last = $away('Verdi');
+    $first = $away();
+    ok('after 99-99 it begins again, and does not take a number still in use', $last['code'] === '99-99' && $last['number'] === 9999 && $first['code'] === '00-02', [$last['code'], $first['code']]);
+    $screenCode = 'abcdefgh';
+    $screen = function (array $more = []) use ($port, &$screenCode): array { return (new Browser($port))->call('screen', null, ['code' => $screenCode] + $more); };
+    err('no screen until it is turned on', $screen(), 'not_found');
+    err('a waiter does not turn it on', $w->call('screen.settings', $on + ['on' => true]), 'unauthenticated');
+    $s = $anna->call('screen.settings', $on + ['on' => true, 'tables' => false])['screen'];
+    $screenCode = basename($s['url']);
+    ok('a short address', $s['on'] && !$s['tables'] && preg_match('/^[a-z2-9]{8}$/', $screenCode) === 1, $s);
+    ok('the app knows it', $w->call('floor', null, $on)['screen'] === $s['url']);
+    ok('nobody is waiting: the orders of the tables are not there', array_slice($screen(), 2) === ['preparing' => [], 'ready' => []], $screen());
+    $two = [];
+    foreach ([$last, $first] as $x) $two[] = $w->call('order.send', $on + ['id' => $x['id'], 'lines' => [['item' => $marg, 'qty' => 1, 'options' => [['Formato', 'Media']]], ['item' => $cola, 'qty' => 1]], 'hold' => true])['order'];
+    ok('a takeaway leaves all together, whatever the courses', array_unique(array_column($two[0]['lines'], 'status')) === ['sent'] && count(array_unique(array_column($two[0]['lines'], 'course'))) === 2, $two[0]);
+    $seen = $screen();
+    ok('sent, they are being prepared, the first one first', $seen['preparing'] === ['99-99', '00-02'] && $seen['ready'] === [], $seen);
+    ok('only numbers', !str_contains(json_encode($seen), 'Verdi') && array_keys($seen) === ['ok', 'rev', 'preparing', 'ready'], $seen);
+    ok('nothing new', $screen(['rev' => $seen['rev']])['same'] ?? false);
+    $k->call('line.status', $on + ['ids' => [$two[1]['lines'][0]['id']], 'status' => 'ready']);
+    ok('not until everything is ready', $screen()['ready'] === []);
+    $k->call('line.status', $on + ['ids' => [$two[1]['lines'][1]['id']], 'status' => 'ready']);
+    ok('ready', $screen()['ready'] === ['00-02'] && $screen()['preparing'] === ['99-99']);
+    $k->call('line.status', $on + ['ids' => array_column($two[1]['lines'], 'id'), 'status' => 'served']);
+    ok('handed over', $screen()['ready'] === [] && $screen()['preparing'] === ['99-99']);
+    $anna->call('screen.settings', $on + ['on' => true, 'tables' => true]);
+    ok('also the tables, when the venue wants them', count(array_merge($screen()['preparing'], $screen()['ready'])) === 2, $screen());
+    $page = function (string $path) use ($port): array {
+        $c = curl_init("http://127.0.0.1:$port/openbistro/$path");
+        curl_setopt($c, CURLOPT_RETURNTRANSFER, true);
+        return [(string)curl_exec($c), curl_getinfo($c, CURLINFO_RESPONSE_CODE)];
+    };
+    [$html, $code] = $page("screen/$screenCode");
+    ok('the page arrives with the numbers', $code === 200 && str_contains($html, '<li>99-99</li>') && str_contains($html, 'noindex') && !str_contains($html, 'Verdi'), $code);
+    $anna->call('screen.settings', $on + ['on' => false, 'tables' => false]);
+    err('turned off', $screen(), 'not_found');
+    ok('its page too', $page("screen/$screenCode")[1] === 404);
+    ok('back on, the address is the same', basename($anna->call('screen.settings', $on + ['on' => true])['screen']['url']) === $screenCode);
+    $anna->call('screen.settings', $on + ['on' => false]);
+    foreach ($two as $x) { foreach ($x['lines'] as $l) { $c->call('line.cancel', $on + ['id' => $l['id']]); $pdo->exec("UPDATE ob_order_lines SET status = 'cancelled' WHERE id = {$l['id']}"); } $w->call('order.cancel', $on + ['id' => $x['id']]); }
+    $pdo->exec('DELETE FROM ob_order_lines WHERE order_id IN (' . implode(',', array_column($two, 'id')) . ')');
+    $pdo->exec('DELETE FROM ob_orders WHERE id IN (' . implode(',', array_column($two, 'id')) . ')');
+    $pdo->exec("UPDATE ob_venues SET last_number = 3 WHERE id = $vid");
+})();
 err('not one with dishes', $w->call('order.cancel', $on + ['id' => $oid]), 'order_not_empty');
 
 // ---------------------------------------------------------------- the bill
@@ -850,7 +904,7 @@ usleep(400000);
 $got = array_map(fn($x) => json_decode($x, true), array_filter(explode("\n", (string)file_get_contents($hookLog))));
 ok('the webhook heard everything, in order', array_column($got, 'event') === ['ping', 'order.opened', 'order.sent', 'order.sent', 'booking.created'], array_column($got, 'event'));
 preg_match('/^t=(\d+),v1=([0-9a-f]{64})$/', $got[1]['signature'], $m);
-ok('and can trust it', hash_equals(hash_hmac('sha256', "$m[1].{$got[1]['body']}", $hook['secret']), $m[2]) && json_decode($got[1]['body'], true)['data']['number'] === $d['order']['number'], $got[1]);
+ok('and can trust it', hash_equals(hash_hmac('sha256', "$m[1].{$got[1]['body']}", $hook['secret']), $m[2]) && json_decode($got[1]['body'], true)['data']['number'] === $d['order']['number'] && json_decode($got[1]['body'], true)['data']['code'] === $d['order']['code'], $got[1]);
 $anna->call('hook.save', $on + ['id' => $hook['id'], 'url' => "http://127.0.0.1:$hookPort/bad", 'events' => ['order.opened'], 'active' => true]);
 $v1('orders', ['name' => 'Web 2', 'phone' => '333']);
 usleep(200000);

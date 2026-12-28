@@ -13,7 +13,7 @@ declare(strict_types=1);
 const HELP = [
     'start' => ['venue' => ['store', 1], 'staff' => ['users', 2], 'roles' => ['id-card', 4], 'menu' => ['utensils', 1], 'rooms' => ['armchair', 3]],
     'service' => ['order' => ['concierge-bell', 1], 'takeaway' => ['shopping-bag', 2], 'shared' => ['rectangle-ellipsis', 3], 'kitchen' => ['chef-hat', 4], 'bill' => ['receipt', 2], 'fix' => ['undo', 1], 'move' => ['move', 3]],
-    'guests' => ['bookings' => ['calendar-days', 2], 'qr' => ['qr-code', 1]],
+    'guests' => ['bookings' => ['calendar-days', 2], 'qr' => ['qr-code', 1], 'screen' => ['monitor', 3]],
     'office' => ['shifts' => ['calendar-clock', 4], 'stats' => ['chart-column', 3], 'settings' => ['settings', 2], 'account' => ['user', 1], 'connect' => ['webhook', 4]],
 ];
 
@@ -22,7 +22,7 @@ const HELP_DEVICES = ['phone' => ['smartphone', ''], 'tablet' => ['tablet', '-t'
 
 const HELP_TEXTS = [
     'en' => [
-        'title' => 'OpenBistro help: guides with pictures and questions', 'description' => 'How to use OpenBistro, step by step and with pictures for phone, tablet and computer: staff, menu, tables, orders, takeaway, kitchen, bill, bookings, QR codes, shifts and statistics.',
+        'title' => 'OpenBistro help: guides with pictures and questions', 'description' => 'How to use OpenBistro, step by step and with pictures for phone, tablet and computer: staff, menu, tables, orders, takeaway, kitchen, bill, bookings, QR codes, screen of the orders, shifts and statistics.',
         'h1' => 'Help', 'sub' => 'Short guides with pictures of the app, on a phone, a tablet or a computer. Each one takes a couple of minutes.',
         'groups' => ['start' => 'Get ready', 'service' => 'During service', 'guests' => 'Your customers', 'office' => 'Behind the scenes'],
         'steps' => '{n} steps', 'device' => 'Pictures on', 'devices' => ['phone' => 'Phone', 'tablet' => 'Tablet', 'computer' => 'Computer'], 'all' => 'All the guides', 'next' => 'Next guide', 'tips' => 'Good to know', 'faq_title' => 'Questions', 'other_q' => 'Looking for price, data or languages? See the <a href="{home}#faq">questions about the project</a>.',
@@ -74,11 +74,11 @@ const HELP_TEXTS = [
                 ['One course at a time', 'The courses after the first can wait: they reach the kitchen when you tap <b>Start it now</b>.', 'course'],
             ], ['For somebody who takes the food away use <b>Takeaway</b>: a name is enough, and an hour if you like.', 'Do you remember the dish and not the table? The search above the map finds tables by what they ordered.']],
             'takeaway' => ['Takeaway', 'For those who order and come to collect: no table and no cover charge.', [
-                ['Write who it is for', 'In <b>Tables</b> tap <b>Takeaway</b>. A name helps to recognise it; the phone and the hour are optional.', 'new'],
-                ['Choose the dishes and send', 'From here on it is an order like the others: dishes, notes, <b>Send</b>. The ticket carries the name and the time.', 'dishes'],
+                ['Write who it is for', 'In <b>Tables</b> tap <b>Takeaway</b>. Name, phone and hour are optional: each order has its number, from <span class="nb">00-01</span> to <span class="nb">99-99</span>, to tell the customer.', 'new'],
+                ['Choose the dishes and send', 'From here on it is an order like the others: dishes, notes, <b>Send</b>. The kitchen gets it all together, with the number, the name and the time.', 'dishes'],
                 ['Find it again', 'Under the map, in <b>Takeaway and without a table</b>, you see each one with its hour and whether it is ready.', 'list'],
-                ['Hand it over', 'Open it, tap <b>Bill</b>, take the payment and close.', 'bill'],
-            ], ['The statistics count takeaway on its own too.', 'Does the customer decide to stay? On the order touch the three dots, then <b>Change table</b>.']],
+                ['Hand it over', 'Open it, tap <b>Bill</b>, take the payment and close. Has the customer paid when ordering? Close it only now: until then it stays in the kitchen.', 'bill'],
+            ], ['With <b>Print</b>, the number is large at the top of the bill.', 'Customers can see by themselves when it is ready: there is a <a href="help.php?guide=screen">screen of the orders</a>.', 'The statistics count takeaway on its own too.', 'Does the customer decide to stay? On the order touch the three dots, then <b>Change table</b>.']],
             'shared' => ['Shared tables, seat by seat', 'When people who do not know each other sit at the same long table.', [
                 ['See the free seats', 'On the map a shared table says how many seats are taken, and the chairs in use are coloured.', 'map'],
                 ['Give out the seats', 'Touch the table and set <b>How many people?</b>: the app picks seats side by side. To choose others touch the numbers, then tap <b>Open the table</b>.', 'seats'],
@@ -122,6 +122,12 @@ const HELP_TEXTS = [
                 ['The customer orders', 'They frame the code, choose the dishes and send. They need no app, name or account.', 'guest'],
                 ['You confirm', 'The table asks for you on the map. Open it, read what they ask for and choose <b>Accept</b>, which sends it to the kitchen, or <b>Decline</b>.', 'confirm'],
             ], ['If the customers open the table, remember to write how many they are: the cover charge depends on it.', 'Has a code ended up in the wrong hands? Open the table in that list and use <b>Change the code</b>.']],
+            'screen' => ['The screen of the orders', 'A television or a tablet where customers see which numbers are being prepared and which are ready.', [
+                ['Turn it on', 'In <b>Tables</b> touch the screen next to the pencil, then turn on <b>Show the screen</b>. Do those who sit down collect at the counter too? Add <b>Also the orders of the tables</b>.', 'on'],
+                ['Open it on the television', 'Type the address you find there in its browser, or choose <b>Open the screen</b> on a computer connected to it. The three buttons at the top are for the sound, light or dark, and full screen: they go away by themselves.', 'tv'],
+                ['Tell customers their number', 'It is in the title of the order, like <span class="nb">00-27</span>, and large at the top of the printed bill of a takeaway.', 'number'],
+                ['The kitchen does the rest', 'With <b>All ready</b> the number goes from “Preparing” to “Now serving”. It goes away when you mark the dishes as <b>Served</b>, or close the bill.', 'ready'],
+            ], ['After <span class="nb">99-99</span> the numbers begin again from <span class="nb">00-01</span> by themselves; they do not begin again every day.', 'On the screen there are only numbers: never names, phones or dishes.', 'Print its QR code: customers can follow the orders from their own phone while they take a walk.']],
             'shifts' => ['Shifts of the staff', 'The week of everybody, seen by the staff only when it is ready.', [
                 ['Add a shift', 'In <b>Shifts</b> tap <b>New shift</b>: person, days and hours. The hours used most are one tap away.', 'new'],
                 ['See the whole week', 'On a wide screen you have a row for each person, on a phone a list for each day. <b>Month</b> shows the whole month.', 'week'],
@@ -154,6 +160,7 @@ const HELP_TEXTS = [
             ['What happens if the connection drops?', 'What you have already sent is safe. The dishes you were choosing stay on your screen, and you can send them when the connection is back. Without a connection the app cannot receive or send orders.'],
             ['Can two people work on the same table?', 'Yes. Each one sees what the other sends.'],
             ['I sent a wrong dish. What now?', 'Touch it on the order and choose <b>Cancel the dish</b>: it leaves the bill and the kitchen is told.'],
+            ['How are the orders numbered?', 'From <span class="nb">00-01</span> to <span class="nb">99-99</span>, then again from <span class="nb">00-01</span>, going on from one day to the next. Tables and takeaways share the same count, so a number is never on two open orders.'],
             ['A waiter forgot the PIN', 'An owner or a manager opens the person in <b>Staff</b> and writes a new one.'],
             ['Can I use it on my phone and on the tablet of the venue?', 'Yes. On your phone you get in with your email, on the shared tablet with a touch on your name.'],
             ['How do I install it like an app?', 'Open it in the browser and choose “Add to home screen” or “Install app” from the browser’s menu.'],
@@ -162,7 +169,7 @@ const HELP_TEXTS = [
         ],
     ],
     'it' => [
-        'title' => 'Aiuto di OpenBistro: guide con immagini e domande', 'description' => 'Come usare OpenBistro, passo per passo e con le immagini per telefono, tablet e computer: staff, menu, tavoli, comande, asporto, cucina, conto, prenotazioni, QR code, turni e statistiche.',
+        'title' => 'Aiuto di OpenBistro: guide con immagini e domande', 'description' => 'Come usare OpenBistro, passo per passo e con le immagini per telefono, tablet e computer: staff, menu, tavoli, comande, asporto, cucina, conto, prenotazioni, QR code, schermo degli ordini, turni e statistiche.',
         'h1' => 'Aiuto', 'sub' => 'Guide brevi con le immagini dell’app, su telefono, tablet o computer. Per ognuna bastano un paio di minuti.',
         'groups' => ['start' => 'Per cominciare', 'service' => 'Durante il servizio', 'guests' => 'I tuoi clienti', 'office' => 'Dietro le quinte'],
         'steps' => '{n} passi', 'device' => 'Immagini su', 'devices' => ['phone' => 'Telefono', 'tablet' => 'Tablet', 'computer' => 'Computer'], 'all' => 'Tutte le guide', 'next' => 'Guida successiva', 'tips' => 'Buono a sapersi', 'faq_title' => 'Domande', 'other_q' => 'Cerchi prezzo, dati o lingue? Guarda le <a href="{home}#faq">domande sul progetto</a>.',
@@ -214,11 +221,11 @@ const HELP_TEXTS = [
                 ['Una portata alla volta', 'Le portate dopo la prima possono aspettare: arrivano in cucina quando tocchi <b>Fai partire</b>.', 'course'],
             ], ['Per chi porta via usa <b>Asporto</b>: basta un nome e, se vuoi, un orario.', 'Ricordi il piatto e non il tavolo? La ricerca sopra la mappa trova i tavoli da quello che hanno ordinato.']],
             'takeaway' => ['Asporto', 'Per chi ordina e passa a ritirare: senza tavolo e senza coperto.', [
-                ['Scrivi per chi è', 'In <b>Tavoli</b> tocca <b>Asporto</b>. Un nome aiuta a riconoscerlo; il telefono e l’orario sono facoltativi.', 'new'],
-                ['Scegli i piatti e manda', 'Da qui in poi è una comanda come le altre: piatti, note, <b>Manda</b>. In cucina si leggono il nome e l’orario.', 'dishes'],
+                ['Scrivi per chi è', 'In <b>Tavoli</b> tocca <b>Asporto</b>. Nome, telefono e orario sono facoltativi: ogni ordine ha il suo numero, da <span class="nb">00-01</span> a <span class="nb">99-99</span>, da dire al cliente.', 'new'],
+                ['Scegli i piatti e manda', 'Da qui in poi è una comanda come le altre: piatti, note, <b>Manda</b>. In cucina arriva tutto insieme, con il numero, il nome e l’orario.', 'dishes'],
                 ['Ritrovalo', 'Sotto la mappa, in <b>Asporto e senza tavolo</b>, vedi ognuno con il suo orario e se è pronto.', 'list'],
-                ['Consegnalo', 'Aprilo, tocca <b>Conto</b>, incassa e chiudi.', 'bill'],
-            ], ['Le statistiche contano l’asporto anche per conto suo.', 'Il cliente decide di fermarsi? Nella comanda tocca i tre puntini, poi <b>Cambia tavolo</b>.']],
+                ['Consegnalo', 'Aprilo, tocca <b>Conto</b>, incassa e chiudi. Il cliente ha pagato quando ha ordinato? Chiudi solo adesso: fino ad allora resta in cucina.', 'bill'],
+            ], ['Con <b>Stampa</b>, il numero è grande in cima al conto.', 'Il cliente può vedere da solo quando è pronto: c’è lo <a href="help.php?guide=screen&amp;lang=it">schermo degli ordini</a>.', 'Le statistiche contano l’asporto anche per conto suo.', 'Il cliente decide di fermarsi? Nella comanda tocca i tre puntini, poi <b>Cambia tavolo</b>.']],
             'shared' => ['Tavolate condivise, posto per posto', 'Quando persone che non si conoscono siedono allo stesso tavolo lungo.', [
                 ['Guarda i posti liberi', 'Sulla mappa una tavolata condivisa dice quanti posti sono occupati, e le sedie in uso sono colorate.', 'map'],
                 ['Assegna i posti', 'Tocca il tavolo e imposta <b>Quante persone?</b>: l’app sceglie posti vicini. Per cambiarli tocca i numeri, poi <b>Apri il tavolo</b>.', 'seats'],
@@ -262,6 +269,12 @@ const HELP_TEXTS = [
                 ['Il cliente ordina', 'Inquadra il codice, sceglie i piatti e manda. Non servono app, nome o account.', 'guest'],
                 ['Tu confermi', 'Il tavolo ti cerca sulla mappa. Aprilo, leggi cosa chiedono e scegli <b>Accetta</b>, che manda tutto in cucina, oppure <b>Rifiuta</b>.', 'confirm'],
             ], ['Se il tavolo l’hanno aperto i clienti, ricordati di scrivere quanti sono: da lì dipende il coperto.', 'Un codice è finito nelle mani sbagliate? Apri il tavolo in quell’elenco e usa <b>Cambia il codice</b>.']],
+            'screen' => ['Lo schermo degli ordini', 'Un televisore o un tablet dove i clienti vedono quali numeri sono in preparazione e quali sono pronti.', [
+                ['Accendilo', 'In <b>Tavoli</b> tocca lo schermo accanto alla matita, poi attiva <b>Mostra lo schermo</b>. Ritira al banco anche chi si siede? Aggiungi <b>Anche gli ordini dei tavoli</b>.', 'on'],
+                ['Aprilo sul televisore', 'Scrivi nel suo browser l’indirizzo che trovi lì, oppure scegli <b>Apri lo schermo</b> su un computer collegato. I tre pulsanti in alto servono per il suono, il chiaro o scuro e lo schermo intero: spariscono da soli.', 'tv'],
+                ['Di’ al cliente il suo numero', 'È nel titolo della comanda, per esempio <span class="nb">00-27</span>, e grande in cima al conto stampato di un asporto.', 'number'],
+                ['Al resto pensa la cucina', 'Con <b>Tutto pronto</b> il numero passa da “In preparazione” a “Stiamo servendo”. Sparisce quando segni i piatti come <b>Servito</b>, o chiudi il conto.', 'ready'],
+            ], ['Dopo <span class="nb">99-99</span> i numeri ricominciano da soli da <span class="nb">00-01</span>; non ricominciano ogni giorno.', 'Sullo schermo ci sono solo numeri: mai nomi, telefoni o piatti.', 'Stampa il suo QR code: i clienti seguono gli ordini dal proprio telefono mentre fanno due passi.']],
             'shifts' => ['Turni dello staff', 'La settimana di tutti, che lo staff vede solo quando è pronta.', [
                 ['Aggiungi un turno', 'In <b>Turni</b> tocca <b>Nuovo turno</b>: persona, giorni e orari. Gli orari più usati sono a un tocco.', 'new'],
                 ['Guarda tutta la settimana', 'Su uno schermo largo hai una riga per persona, su un telefono un elenco per giorno. <b>Mese</b> mostra il mese intero.', 'week'],
@@ -294,6 +307,7 @@ const HELP_TEXTS = [
             ['Cosa succede se cade la connessione?', 'Quello che hai già mandato è al sicuro. I piatti che stavi scegliendo restano sul tuo schermo e li puoi mandare quando la connessione torna. Senza connessione l’app non può ricevere o mandare comande.'],
             ['Due persone possono lavorare sullo stesso tavolo?', 'Sì. Ognuna vede quello che manda l’altra.'],
             ['Ho mandato un piatto sbagliato. E adesso?', 'Toccalo nella comanda e scegli <b>Annulla il piatto</b>: esce dal conto e la cucina viene avvisata.'],
+            ['Come sono numerati gli ordini?', 'Da <span class="nb">00-01</span> a <span class="nb">99-99</span>, poi di nuovo da <span class="nb">00-01</span>, continuando da un giorno all’altro. Tavoli e asporto hanno lo stesso conteggio, quindi due ordini aperti non hanno mai lo stesso numero.'],
             ['Un cameriere ha dimenticato il PIN', 'Un titolare o un responsabile apre la persona in <b>Staff</b> e ne scrive uno nuovo.'],
             ['Posso usarlo sul mio telefono e sul tablet del locale?', 'Sì. Sul tuo telefono entri con l’email, sul tablet condiviso toccando il tuo nome.'],
             ['Come lo installo come un’app?', 'Aprilo nel browser e scegli «Aggiungi alla schermata Home» o «Installa app» dal menu del browser.'],

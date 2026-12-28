@@ -1,0 +1,68 @@
+/* OpenBistro — the public screen of the orders (screen/). Read from across the room: big numbers, nothing else. The numbers are as
+   large as they can be while all of them fit (assets/screen.js); on a phone the page scrolls instead. Old browsers of televisions:
+   no dvh, inset, clamp or gap in rows of flex here. */
+html, body { height: 100%; }
+.screen { display: flex; flex-direction: column; min-height: 100%; background: var(--sav-color-bg); color: var(--sav-color-text); }
+.s-top { display: flex; align-items: center; padding: 1.6vh 2.4vw; min-height: 9vh; }
+.s-top h1 { flex: 1; min-width: 0; margin: 0; font-size: 4.4vh; line-height: 1.15; letter-spacing: -.02em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.s-clock { margin-left: 2vw; font-size: 4.4vh; font-weight: 650; font-variant-numeric: tabular-nums; }
+.s-tools { display: flex; margin-left: 2vw; transition: opacity .3s; }
+.s-tools button { display: grid; place-items: center; width: 48px; height: 48px; margin-left: 6px; border: 1px solid var(--sav-color-border); border-radius: 14px; background: var(--sav-color-surface); color: var(--sav-color-text); font-size: 20px; cursor: pointer; }
+.s-tools button:focus-visible { outline: 3px solid var(--sav-color-primary); outline-offset: 2px; }
+.s-tools .yes, .s-tools [aria-pressed="true"] .no { display: none; }
+.s-tools .no, .s-tools [aria-pressed="true"] .yes { display: flex; }
+.s-tools [aria-pressed="true"] { background: var(--sav-color-primary); color: var(--sav-color-on-primary); border-color: transparent; }
+.idle .s-tools:not(:focus-within) { opacity: 0; }
+.idle { cursor: none; }
+
+.s-cols { flex: 1; display: flex; min-height: 0; padding: 0 2.4vw 2.4vw; }
+.s-col { flex: 1; display: flex; flex-direction: column; min-width: 0; min-height: 0; padding: 2.4vh 1.8vw; border-radius: 28px; background: var(--sav-color-surface); border: 1px solid var(--sav-color-border); }
+.s-col.ready { order: 2; margin-left: 1.6vw; background: var(--teal); border-color: transparent; color: #fff; }
+.s-col h2 { margin: 0; font-size: 5.6vh; line-height: 1.12; letter-spacing: -.02em; }
+.s-col h2 small, .s-sub small { font-size: .62em; font-weight: 500; opacity: .85; white-space: nowrap; }
+.s-sub { margin: .6vh 0 0; font-size: 2.8vh; color: #dbe7e6; }
+.s-room { flex: 1; position: relative; min-height: 0; margin-top: 2vh; }
+.s-room ul { position: absolute; top: 0; right: -.22em; bottom: 0; left: 0; display: flex; flex-wrap: wrap; align-content: flex-start; margin: 0; padding: 0; overflow: hidden; list-style: none; font-size: 9vh; }
+.s-room li { margin: 0 .22em .22em 0; padding: .1em .26em; border-radius: .22em; background: var(--sav-color-surface-2); font-weight: 760; line-height: 1.15; letter-spacing: -.02em; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.ready li { background: rgba(255, 255, 255, .14); }
+.ready li.new { background: var(--yellow); color: #2b1f00; }
+.s-room li.rest { background: none; font-weight: 600; opacity: .8; font-size: .55em; align-self: center; }
+.s-none { margin: 0; font-size: 3.4vh; color: var(--sav-color-text-muted); }
+.ready .s-none { color: #dbe7e6; }
+.s-lost { position: fixed; right: 0; bottom: 0; left: 0; margin: 0; padding: 1.4vh 2.4vw; background: var(--yellow); color: #2b1f00; font-size: 2.6vh; font-weight: 650; text-align: center; }
+.sav-theme-dark .s-col.ready { background: #2b5d6b; }
+@media (prefers-color-scheme: dark) { .sav-theme-auto .s-col.ready { background: #2b5d6b; } }
+@keyframes s-call { 50% { transform: scale(1.09); } }
+@media (prefers-reduced-motion: no-preference) { .ready li.call { animation: s-call .7s ease-in-out 4; } }
+
+/* a television or a tablet standing up: what is ready goes on top */
+@media (max-aspect-ratio: 1/1) {
+  .s-cols { flex-direction: column; }
+  .s-col.ready { order: 0; margin: 0 0 1.4vh; }
+  .s-top h1, .s-clock { font-size: 3.2vh; }
+  .s-col { padding: 1.8vh 3.4vw; }
+  .s-col h2 { font-size: 3.8vh; }
+  .s-sub { font-size: 2.1vh; }
+  .s-none { font-size: 2.4vh; }
+}
+/* the phone of who waits: the page scrolls, and the sizes are those of a page */
+@media (max-width: 600px), (max-height: 480px) {
+  .s-top { padding: 12px 16px; min-height: 64px; }
+  .s-top h1 { font-size: 20px; white-space: normal; }
+  .s-clock, .s-tools [data-do="full"] { display: none; } /* a phone has its own */
+  .s-tools { margin-left: 12px; }
+  .s-cols { padding: 0 16px 20px; }
+  .s-col { flex: none; padding: 18px 16px 14px; border-radius: 22px; }
+  .s-col.ready { margin-bottom: 14px; }
+  .s-col h2 { font-size: 24px; }
+  .s-sub { font-size: 16px; margin-top: 2px; }
+  .s-none { font-size: 17px; padding-bottom: 6px; }
+  .s-room { margin-top: 12px; }
+  .s-room ul { position: static; font-size: 34px; }
+  .s-lost { padding: 12px 16px; font-size: 15px; }
+}
+/* the same, on its side: two columns again */
+@media (max-height: 480px) and (min-aspect-ratio: 1/1) {
+  .s-col { flex: 1; }
+  .s-col.ready { margin: 0 0 0 14px; }
+}

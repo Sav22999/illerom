@@ -67,7 +67,7 @@ export async function page(box, v, sub, live) {
     const state = !sent.length ? (up.length ? 'up' : 'quiet') : m >= LATE[1] ? 'late' : m >= LATE[0] ? 'slow' : 'fresh';
     const courses = [...new Set(lines.map((l) => l.course))];
     return h('article.tk.' + state,
-      h('header', h('h2', orderName(o)), h('span', o.due ? t('for_time', { time: clockTime(o.due) }) : null, since ? h('b', icon('clock'), ' ', elapsed(since)) : up.length ? h('b', t('line_ready')) : null)),
+      h('header', h('h2', orderName(o)), h('span', d.numbers && o.tableName ? o.code : null, o.due ? t('for_time', { time: clockTime(o.due) }) : null, since ? h('b', icon('clock'), ' ', elapsed(since)) : up.length ? h('b', t('line_ready')) : null)),
       o.note ? h('p.tk-note', icon('alert-triangle'), ' ', o.note) : null,
       courses.map((c) => [courses.length > 1 ? h('p.tk-course', t('course_n', { n: c })) : null, lines.filter((l) => l.course === c).map(row)]),
       h('footer', sent.length ? primary(t(sent.length > 1 ? 'all_ready' : 'ready'), { icon: 'check', size: 'lg', block: true, onclick: async () => { await say(sent.map((l) => l.id), 'ready'); toast(t('ready_said', { name: orderName(o) })); } }) : null,

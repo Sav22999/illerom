@@ -2,6 +2,7 @@
  * The dining room: the plan with who is sitting where, the takeaways, and the page of an order, where dishes are chosen and sent.
  *   tables             the plan (or the list)
  *   tables/edit        rooms and tables (rooms.js)
+ *   tables/screen      the public screen of the orders (order-screen.js)
  *   tables/<order>     one order
  */
 import { h, put, add, icon, btn, primary, dialog, ask, title, item, badge, empty, field, select, toast, go, money, iconBtn, searchField, same, stepper, watch, elapsed, clockTime, tile } from './ui.js';
@@ -10,6 +11,7 @@ import { api } from './store.js';
 import { floorPlan, tableButton, seatPicker, seatsText } from './floor.js';
 import { editor } from './rooms.js';
 import { codes } from './codes.js';
+import { orderScreen } from './order-screen.js';
 import { paint } from './colors.js';
 import { arranger, arrange, chairsNow, forced, heldNow, moveAll, moveBooking, moveSome, tablesOf } from './moves.js';
 import { cutText, lineDiscount, linePrice } from './discount.js';
@@ -20,6 +22,7 @@ const kept = { room: 0 };
 
 export async function page(box, v, sub, live) {
   if (sub === 'qr') { if (!v.can.includes('rooms.edit')) throw { code: 'not_found' }; return codes(box, v, live); }
+  if (sub === 'screen') { if (!v.can.includes('venue.edit')) throw { code: 'not_found' }; return orderScreen(box, v); }
   if (sub && sub !== 'edit') return order(box, v, sub, live);
   const d = await api('floor', null, { venue: v.id });
   if (!live()) return;
@@ -29,7 +32,8 @@ export async function page(box, v, sub, live) {
 }
 
 const people = (n) => (n === 0 ? t('people_0') : n === 1 ? t('one_person') : t('n_people', { n }));
-export const orderName = (o) => (o.kind === 'table' || o.tableName ? t('table_n', { name: o.tableName }) + (o.seats?.length ? ` · ${seatsText(o.seats)}` : '') : o.name || t('takeaway_n', { n: o.number }));
+/** A table by its name; a takeaway by its number, the one its customer has been told, and by who it is for. */
+export const orderName = (o) => (o.kind === 'table' || o.tableName ? t('table_n', { name: o.tableName }) + (o.seats?.length ? ` · ${seatsText(o.seats)}` : '') : o.name ? `${o.code} · ${o.name}` : t('takeaway_n', { n: o.code }));
 
 const stateTile = (ic, cls) => { const x = tile(ic, { free: 4, held: 4, taken: 3, ready: 2, asks: 1 }[cls]); x.classList.add('st-' + cls); return x; };
 
@@ -105,7 +109,8 @@ function floor(box, v, first) {
   views.addEventListener('change', () => { view = String(views.value); localStorage.setItem(VIEW, view); draw(); });
   const words = d.orders.length ? t('tables_open', { n: d.orders.length, total: money(d.orders.reduce((s, o) => s + o.total, 0), v.currency) }) : t('tables_t');
   const search = searchField(t('find_order'), (x) => { wanted = same(x); draw(); });
-  add(box, h('div.page-head', h('div.row.grow', title(t('tables'), 1, { subtitle: words }), canEdit ? iconBtn('edit', t('rooms_edit'), () => { go(`${v.base}/tables/edit`); }, { size: 'lg', appearance: 'outline' }) : null),
+  add(box, h('div.page-head', h('div.row.grow', title(t('tables'), 1, { subtitle: words }), canEdit ? iconBtn('edit', t('rooms_edit'), () => { go(`${v.base}/tables/edit`); }, { size: 'lg', appearance: 'outline' }) : null,
+      canEdit ? iconBtn('monitor', t('screen'), () => { go(`${v.base}/tables/screen`); }, { size: 'lg', appearance: 'outline' }) : d.screen ? btn(null, { icon: 'monitor', label: t('screen'), title: t('screen'), href: d.screen, target: '_blank', size: 'lg', appearance: 'outline' }) : null),
     h('div.row.wrap', d.rooms.length ? views : null, btn(t('takeaway'), { icon: 'shopping-bag', size: 'lg', onclick: () => { takeaway(v); } }))), d.rooms.length || d.orders.length ? search : null, out);
   draw();
   let drawn = Date.now();
@@ -114,10 +119,10 @@ function floor(box, v, first) {
 
 /** The orders that have something of what was written: a dish, the name of a table or of a customer, a note. Also in the list of the till. */
 export function results(v, orders, wanted, href) {
-  const found = orders.map((o) => [o, o.dishes.filter((x) => same(x.name).includes(wanted)), same([orderName(o), o.name, o.phone, o.note].join(' ')).includes(wanted)]).filter(([, dishes, itself]) => dishes.length || itself);
+  const found = orders.map((o) => [o, o.dishes.filter((x) => same(x.name).includes(wanted)), same([orderName(o), o.code, o.name, o.phone, o.note].join(' ')).includes(wanted)]).filter(([, dishes, itself]) => dishes.length || itself);
   if (!found.length) return h('sav-card', empty('search', t('nothing_found'), t('find_order_t')));
   return h('section.stack.tight', h('p.muted', { role: 'status' }, t(found.length === 1 ? 'one_found' : 'n_found', { n: found.length })), h('sav-list', { appearance: 'card' }, found.map(([o, dishes]) => item(orderName(o), { href: href(o), prefix: tile(o.kind === 'table' || o.tableName ? 'armchair' : 'shopping-bag', o.closed ? 4 : 3),
-    description: [dishes.map((x) => `${x.qty}× ${x.name}`).join(', '), o.kind === 'table' && o.name ? o.name : null, o.closed ? t('number_n', { n: o.number }) : elapsed(o.opened)].filter(Boolean).join(' · '), suffix: h('strong', money(o.total, v.currency)) }))));
+    description: [dishes.map((x) => `${x.qty}× ${x.name}`).join(', '), o.kind === 'table' && o.name ? o.name : null, o.closed && o.tableName ? t('number_n', { n: o.code }) : null, o.closed ? clockTime(o.closed) : elapsed(o.opened)].filter(Boolean).join(' · '), suffix: h('strong', money(o.total, v.currency)) }))));
 }
 
 /** Somebody sits at a free table. When it is booked, it is said who they are: who booked it, or others, also when the table should wait. */
@@ -207,7 +212,7 @@ async function order(box, v, id, live) {
     const more = h('sav-dropdown', { placement: 'bottom-end', label: t('more'), 'sheet-on-mobile': true }, btn(null, { slot: 'trigger', icon: 'more-horizontal', label: t('more'), size: 'lg' }),
       [['edit', 'edit', t('order_edit')], ['move', 'move', t('order_move')], o.kind === 'table' && o.people > 1 ? ['some', 'split', t('order_split')] : null, o.table && !o.seats.length ? ['arrange', 'combine', t('order_arrange')] : null, ['cancel', 'trash', t('order_cancel')]].filter(Boolean).map(([value, ic, label]) => h('sav-menu-item', { value }, icon(ic, { slot: 'prefix' }), label)));
     more.addEventListener('sav-select', (e) => ({ edit: editOrder, move: () => moveAll(v, o, moved), some: () => moveSome(v, o, moved), arrange: () => arrange(v, o, (d) => { o = d.order; rev = d.rev; drawAll(); }), cancel: cancelOrder })[e.detail.value]());
-    const sub = [o.kind === 'table' ? people(o.people) : t('takeaway'), o.due ? t('for_time', { time: clockTime(o.due) }) : elapsed(o.opened), o.phone].filter(Boolean).join(' · ');
+    const sub = [o.kind === 'table' ? people(o.people) : t('takeaway'), o.tableName ? t('number_n', { n: o.code }) : null, o.due ? t('for_time', { time: clockTime(o.due) }) : elapsed(o.opened), o.phone].filter(Boolean).join(' · ');
     put(head, h('div.row.grow', iconBtn('arrow-left', t('tables'), back, { size: 'lg' }), title(orderName(o), 1, { subtitle: sub })), h('div.row', more, v.can.includes('bill') ? btn(`${t('bill')} · ${money(o.totals.total, v.currency)}`, { icon: 'receipt', size: 'lg', href: `${v.base}/bill/${o.id}` }) : null));
   }
 
@@ -270,7 +275,7 @@ async function order(box, v, id, live) {
     const asked = o.lines.filter((l) => l.status === 'asked');
     if (asked.length) parts.push(h('sav-card.asked', h('div.stack', title(t('asked_title'), 2, { subtitle: t('asked_text') }), h('div.lines', asked.map((l) => line(l))), h('div.row.wrap', primary(t('accept'), { icon: 'check', onclick: () => call('order.answer', { accept: true }) }), btn(t('refuse'), { appearance: 'ghost', onclick: () => { ask(t('refuse_q'), t('refuse_text'), t('refuse'), async () => { await call('order.answer', { accept: false }); }, { danger: true }); } })))));
     if (draft.length) {
-      const several = new Set(draft.filter((x) => catOf(find(x.item) || {})?.station !== 'none').map((x) => x.course)).size > 1;
+      const several = o.tableName && new Set(draft.filter((x) => catOf(find(x.item) || {})?.station !== 'none').map((x) => x.course)).size > 1;
       parts.push(h('sav-card.draft', h('div.stack', title(t('to_send')), h('div.lines', draft.map((x) => { const i = find(x.item); if (!i) return null; return h('button.line', { type: 'button', onclick: () => lineBox(i, x, false) }, h('b.q', x.qty + '×'), h('span.line-t', h('strong', i.name), detail(x, several ? x.course : 0)), h('span.line-p', money(priceOf(i, x.options) * x.qty, v.currency)), icon('edit', { class: 'line-e' })); })), several ? h('p.muted.small', t('hold_text')) : null, draft.some((x) => x.qty > 1) ? h('p.muted.small', t('one_of_them')) : null)));
     }
     const mine = o.lines.filter((l) => l.status !== 'asked');

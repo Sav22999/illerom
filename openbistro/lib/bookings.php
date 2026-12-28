@@ -167,7 +167,7 @@ function guest_table(string $code, bool $lock = false): array
 function guest_out(array $v, ?array $o): array
 {
     $lines = $o ? lines_of((int)$o['id']) : [];
-    return ['ok' => true, 'open' => $o !== null, 'calls' => $o['calls'] ?? '', 'lines' => array_map(fn($l) => ['id' => (int)$l['id'], 'name' => $l['name'], 'options' => array_column(json_decode((string)$l['options'], true) ?: [], 'name'), 'leftOut' => json_decode((string)$l['left_out'], true) ?: [], 'qty' => (int)$l['qty'], 'price' => (int)$l['price'], 'status' => $l['status']],
+    return ['ok' => true, 'open' => $o !== null, 'number' => $o && (int)$v['screen_on'] && (int)$v['screen_tables'] ? order_code((int)$o['number']) : null, 'calls' => $o['calls'] ?? '', 'lines' => array_map(fn($l) => ['id' => (int)$l['id'], 'name' => $l['name'], 'options' => array_column(json_decode((string)$l['options'], true) ?: [], 'name'), 'leftOut' => json_decode((string)$l['left_out'], true) ?: [], 'qty' => (int)$l['qty'], 'price' => (int)$l['price'], 'status' => $l['status']],
         array_values(array_filter($lines, fn($l) => $l['status'] !== 'cancelled' || $l['by_name'] === ''))), 'total' => $o ? order_totals($o, $lines)['total'] : 0];
 }
 
@@ -332,7 +332,7 @@ function bookings_route(string $r): void
                 $o = $o ?: venue_order(take_table($v, (int)$x['id'], ['seats' => $seat ? [$seat] : null, 'force' => true], ''), $v);
                 $batch = add_lines($v, $o, $lines, '', $straight ? 'sent' : 'asked', true);
                 if ($straight) {
-                    hold_courses($batch);
+                    hold_courses($o, $batch);
                     tell_sent($v, $o, $batch);
                 }
                 touch_venue((int)$v['id']);

@@ -15,7 +15,7 @@ function app_open(): bool
 /** What it does, in groups as in a day of work: [icon, colour of the tile]. */
 const FEATURES = [
     'service' => ['rooms' => ['armchair', 1], 'orders' => ['concierge-bell', 2], 'kitchen' => ['chef-hat', 4], 'bill' => ['receipt', 3], 'moves' => ['move', 1], 'live' => ['tablet', 2]],
-    'guests' => ['menu' => ['square-menu', 1], 'bookings' => ['calendar-days', 2], 'qr' => ['qr-code', 3]],
+    'guests' => ['menu' => ['square-menu', 1], 'bookings' => ['calendar-days', 2], 'qr' => ['qr-code', 3], 'screen' => ['monitor', 4]],
     'office' => ['staff' => ['users', 2], 'shifts' => ['calendar-clock', 4], 'stats' => ['chart-column', 3], 'taxes' => ['percent', 1], 'venues' => ['store', 2], 'api' => ['webhook', 3]],
 ];
 const SITE_KINDS = ['restaurant' => 'utensils', 'pizzeria' => 'pizza', 'bar' => 'martini', 'cafe' => 'coffee', 'pub' => 'beer', 'streetfood' => 'truck'];
@@ -44,6 +44,7 @@ const SITE = [
             'menu' => ['Digital menu', 'Photos, prices, the 14 allergens and two languages, on a public page. A dish that runs out is hidden, or stays in grey with “Sold out for today”.'],
             'bookings' => ['Bookings', 'From the web or by phone. In the half hour before, the table keeps itself free; you can open it anyway, or move the booking.'],
             'qr' => ['Orders from the table', 'A QR code on each table: customers read the menu, order and call the waiter. You decide whether the staff confirms first.'],
+            'screen' => ['Takeaway and its screen', 'Every order has an easy number, like 00-27. On a television customers see which ones are being prepared and which are ready to collect.'],
             'staff' => ['Staff and roles', 'Owner, manager, waiter, kitchen, bar, cashier: everyone sees what they need. An email for each person, or just their name.'],
             'shifts' => ['Shifts', 'The week and the month of everybody, to copy, publish and print.'],
             'stats' => ['Statistics', 'Takings, best sellers, busiest hours and time at the table, with files for the accountant. No figures on single people.'],
@@ -93,6 +94,7 @@ const SITE = [
             'menu' => ['Menu digitale', 'Foto, prezzi, i 14 allergeni e due lingue, su una pagina pubblica. Un piatto finito si nasconde, oppure resta in grigio con «Esaurito per oggi».'],
             'bookings' => ['Prenotazioni', 'Dal web o al telefono. Nella mezz’ora prima il tavolo si tiene libero da solo; puoi aprirlo lo stesso, o spostare la prenotazione.'],
             'qr' => ['Ordini dal tavolo', 'Un QR code su ogni tavolo: i clienti leggono il menu, ordinano e chiamano il cameriere. Decidi tu se lo staff conferma prima.'],
+            'screen' => ['Asporto, con il suo schermo', 'Ogni ordine ha un numero facile, come 00-27. Su un televisore i clienti vedono quali sono in preparazione e quali sono pronti da ritirare.'],
             'staff' => ['Staff e ruoli', 'Titolare, responsabile, sala, cucina, bar, cassa: ognuno vede quello che gli serve. Un’email per ogni persona, oppure solo il nome.'],
             'shifts' => ['Turni', 'La settimana e il mese di tutti, da copiare, pubblicare e stampare.'],
             'stats' => ['Statistiche', 'Incassi, piatti più venduti, ore più piene e tempo al tavolo, con i file per il commercialista. Nessun numero sulle singole persone.'],

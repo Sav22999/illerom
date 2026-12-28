@@ -100,6 +100,8 @@ p { margin: 0; }
 .sum { display: flex; justify-content: space-between; gap: 16px; font-size: 1.15rem; font-variant-numeric: tabular-nums; }
 .so-far { display: grid; gap: 14px; padding: 20px; border: 1px solid var(--sav-color-border); border-top: 6px solid var(--yellow); border-radius: 20px; background: var(--sav-color-surface); }
 .so-far h2 { margin: 0; font-size: 1.3rem; letter-spacing: -.02em; }
+.so-far .your-n { margin: 0; }
+.so-far .your-n b { font-size: 1.35rem; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .so-lines { display: grid; }
 .so-lines > div { display: flex; align-items: center; gap: 12px; padding: 11px 0; border-top: 1px solid var(--sav-color-border); }
 .so-lines .grow { flex: 1; min-width: 0; display: grid; overflow-wrap: anywhere; }

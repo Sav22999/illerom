@@ -36,7 +36,7 @@ export async function page(box, v, sub, live) {
     put(out,
       d.open.length ? h('section.stack.tight', title(t('to_pay')), h('sav-list', { appearance: 'card' }, d.open.map((o) => item(orderName(o), { href: `${v.base}/bill/${o.id}`, prefix: tile(o.calls === 'bill' ? 'bell-ring' : o.kind === 'table' ? 'armchair' : 'shopping-bag', o.calls === 'bill' ? 1 : 3), description: [o.calls === 'bill' ? t('calls_bill') : null, o.kind === 'table' ? (o.people === 1 ? t('one_person') : t('n_people', { n: o.people })) : o.phone, elapsed(o.opened)].filter(Boolean).join(' · '), suffix: [o.paid && o.rest ? badge(t('part_paid'), 'warning') : o.total && !o.rest ? badge(t('paid'), 'success') : null, h('strong', money(o.rest || o.total, cur))] })))) : null,
       d.takings.length ? h('section.stack.tight', title(t('takings')), h('sav-grid.stats', { min: '10rem' }, h('sav-stat', { label: t('total'), value: money(total, cur), icon: 'receipt', caption: [t(d.closed.length === 1 ? 'one_bill' : 'n_bills', { n: d.closed.length }), tips(d.takings.reduce((s, x) => s + x.tips, 0))].filter(Boolean).join(' · ') }), d.takings.map((x) => h('sav-stat', { label: t('pay_' + x.method), value: money(x.amount, cur), icon: METHODS[x.method], caption: tips(x.tips) })))) : null,
-      h('section.stack.tight', title(t('closed_bills')), d.closed.length ? h('sav-list', { appearance: 'card' }, d.closed.map((o) => item(orderName(o), { href: `${v.base}/bill/${o.id}`, prefix: tile('check', 4), description: [t('number_n', { n: o.number }), clockTime(o.closed), o.closedBy].filter(Boolean).join(' · '), suffix: h('strong', money(o.total, cur)) }))) : h('sav-card', empty('receipt', t('no_bills'), t(d.day === d.today ? 'no_bills_today' : 'no_bills_day')))));
+      h('section.stack.tight', title(t('closed_bills')), d.closed.length ? h('sav-list', { appearance: 'card' }, d.closed.map((o) => item(orderName(o), { href: `${v.base}/bill/${o.id}`, prefix: tile('check', 4), description: [o.tableName ? t('number_n', { n: o.code }) : null, clockTime(o.closed), o.closedBy].filter(Boolean).join(' · '), suffix: h('strong', money(o.total, cur)) }))) : h('sav-card', empty('receipt', t('no_bills'), t(d.day === d.today ? 'no_bills_today' : 'no_bills_day')))));
   }
   add(box, h('div.page-head', title(t('bill'), 1, { subtitle: t('bill_t') }), h('div.row', iconBtn('chevron-left', t('day_before'), () => move(-1), { size: 'lg' }), pick, next)), search, out);
   draw();
@@ -83,7 +83,7 @@ async function bill(box, v, id, live) {
     const T = o.totals, lines = o.lines.filter(counts);
     document.title = `${t('bill')} · ${orderName(o)} · OpenBistro`;
     const back = () => go(open() && v.can.includes('orders') ? `${v.base}/tables/${o.id}` : `${v.base}/bill`);
-    put(head, h('div.row.grow', iconBtn('arrow-left', t('back'), back, { size: 'lg' }), title(orderName(o), 1, { subtitle: [t('number_n', { n: o.number }), o.closed ? t('closed_at', { time: clockTime(o.closed), name: o.closedBy }) : elapsed(o.opened)].join(' · ') })),
+    put(head, h('div.row.grow', iconBtn('arrow-left', t('back'), back, { size: 'lg' }), title(orderName(o), 1, { subtitle: [o.tableName ? t('number_n', { n: o.code }) : null, o.closed ? t('closed_at', { time: clockTime(o.closed), name: o.closedBy }) : elapsed(o.opened)].filter(Boolean).join(' · ') })),
       h('div.row', btn(t('print'), { icon: 'printer', size: 'lg', onclick: () => { print(); } }), !open() && edit ? btn(t('reopen'), { icon: 'undo', size: 'lg', onclick: () => { ask(t('reopen_q'), t('reopen_text'), t('reopen'), async () => { await call('bill.reopen', {}); }); } }) : null));
     const sum = (label, n, cls = '') => h('div.sum-row' + cls, h('span', label), h('span', money(n, cur)));
     put(left, h('sav-card', h('div.stack',
@@ -100,7 +100,7 @@ async function bill(box, v, id, live) {
     const T = o.totals;
     if (o.lines.some((l) => l.status === 'asked')) { put(right, h('sav-alert', { variant: 'warning' }, t('err_order_asked'))); return; }
     if (!T.rest) {
-      put(right, h('sav-card', T.total || o.lines.some(counts) ? empty('circle-check', t('all_paid'), t('all_paid_text'), primary(t('close_table'), { icon: 'check', size: 'lg', onclick: close })) : empty('receipt', t('nothing_to_pay_yet'), t('nothing_to_pay_text'))));
+      put(right, h('sav-card', T.total || o.lines.some(counts) ? empty('circle-check', t('all_paid'), t(o.tableName ? 'all_paid_text' : 'all_paid_take'), primary(t('close_table'), { icon: 'check', size: 'lg', onclick: close })) : empty('receipt', t('nothing_to_pay_yet'), t('nothing_to_pay_text'))));
       return;
     }
     const ofTip = h('p.muted.small.of-tip');
@@ -197,7 +197,7 @@ async function bill(box, v, id, live) {
   function drawPaper() {
     const T = o.totals, s = d.venue;
     const r = (a, n) => h('div', h('span', a), h('span', money(n, cur)));
-    put(paper, h('h1', s.name), h('p', [s.address, s.city].filter(Boolean).join(', ')), s.phone ? h('p', s.phone) : null, h('hr'), h('p.l', `${orderName(o)} · ${t('number_n', { n: o.number })}`), h('p.l', new Intl.DateTimeFormat(loc(), { dateStyle: 'medium', timeStyle: 'short', timeZone: v.timezone }).format(new Date(o.closed || Date.now()))), h('hr'),
+    put(paper, h('h1', s.name), h('p', [s.address, s.city].filter(Boolean).join(', ')), s.phone ? h('p', s.phone) : null, h('hr'), o.tableName ? h('p.l', `${orderName(o)} · ${t('number_n', { n: o.code })}`) : [h('p.your-n', t('your_number'), h('b', o.code)), o.name ? h('p.l', o.name) : null], h('p.l', new Intl.DateTimeFormat(loc(), { dateStyle: 'medium', timeStyle: 'short', timeZone: v.timezone }).format(new Date(o.closed || Date.now()))), h('hr'),
       o.lines.filter(counts).map((l) => [r(`${l.qty} × ${l.name}`, l.price * l.qty), described(l) ? h('p.l.s', described(l)) : null, l.full === null ? null : h('p.l.s', `${cutText(l, cur)} (${money(l.full * l.qty, cur)})`)]), h('hr'), T.covers ? r(`${o.people} × ${t('cover')}`, T.covers) : null, T.service ? r(`${t('service')} ${o.service}%`, T.service) : null, T.discount ? r(t('discount'), -T.discount) : null,
       h('div.t', h('span', t('total')), h('span', money(T.total, cur))), open() && T.paid ? [r(t('already_paid'), -T.paid), r(t('to_pay_now'), T.rest)] : null, h('hr'), h('p', t('not_fiscal')));
   }

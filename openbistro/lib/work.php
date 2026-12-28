@@ -55,6 +55,7 @@ function same_revision(array $v): void
 /** Something happened that other programs may want to know (EVENTS in lib/open-api.php). */
 function emit(int $venueId, string $event, array $data): void
 {
+    if (isset($data['number'])) $data['code'] = order_code((int)$data['number']);
     queue_webhooks($venueId, $event, $data);
 }
 

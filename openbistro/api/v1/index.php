@@ -86,7 +86,7 @@ switch ($route) {
                 $o = venue_order($id, $v);
                 $ask = !empty($b['confirm']);
                 $batch = add_lines($v, $o, rows($b, 'lines', 100), $k['name'], $ask ? 'asked' : 'sent');
-                if (!$ask && !empty($b['hold'])) hold_courses($batch);
+                if (!$ask && !empty($b['hold'])) hold_courses($o, $batch);
                 if (!$ask) tell_sent($v, $o, $batch);
             }
             touch_venue((int)$v['id']);
@@ -101,7 +101,7 @@ switch ($route) {
             $o = open_order($id, $v);
             $ask = !empty($b['confirm']);
             $batch = add_lines($v, $o, rows($b, 'lines', 100), $k['name'], $ask ? 'asked' : 'sent');
-            if (!$ask && !empty($b['hold'])) hold_courses($batch);
+            if (!$ask && !empty($b['hold'])) hold_courses($o, $batch);
             if (!$ask) tell_sent($v, $o, $batch);
             touch_venue((int)$v['id']);
         });

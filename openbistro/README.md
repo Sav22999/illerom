@@ -33,6 +33,10 @@ The project is built one phase at a time, each usable by itself:
   A venue can make **figures** of its own (`figure.save`: a sommelier, a rider…) with a name, a description, an icon and a
   colour: each one is built on a role, and its permissions are those of that role, so nothing else has to know about them.
 - **The public menu** is `m/<address>`, drawn by the server; photos are drawn again, smaller, into `storage/<venue>/`.
+- **Orders have a number** from 1 to 9999, written in two pairs (`order_code()`: 00-01 … 99-99), then 1 again. The count is the
+  one of the venue (`venues.last_number`), for tables and takeaways together, and goes on from one day to the next.
+- **The screen of the orders** is `screen/<code>`, off until the venue turns it on (`screen.settings`). It gives only numbers:
+  being prepared until every dish is ready, then ready until the dishes are served or the bill is closed (`on_screen()`).
 - **Shared devices** are paired with a code that works once, for 15 minutes. Whoever picks up the device taps their name
   and is in; who has set a PIN types it first. The venue says who must have one (`venues.pin_for`: nobody, owners and
   managers, which is the usual choice, or everybody). It locks by itself after the minutes chosen by the venue. PINs, codes, sessions and invitations are
@@ -54,6 +58,7 @@ The project is built one phase at a time, each usable by itself:
 | `lib/rooms.php`, `lib/orders.php`, `lib/seating.php`, `lib/bill.php` | The daily work; amounts are whole numbers, in cents, always worked out by the server |
 | `api/v1/`, `lib/open-api.php`, `developers.php` | The API for other programs, its keys and the webhooks; the guide and `openapi.json` are both made from `lib/open-api-spec.php` |
 | `m/`, `lib/public.php`    | The public menu of each venue, and the sitemap of those that search engines may show           |
+| `screen/`, `assets/screen.js` | The public screen of the orders, for a television: a plain script, for old browsers          |
 | `help.php`, `lib/help.php` | The guides and the questions; their pictures are in `assets/help/` |
 | `assets/help/`            | `<guide>-<step>-<language>.webp` from a phone, `…-t.webp` from a tablet, `…-d.webp` from a computer: the reader chooses |
 | `logos.php`               | The guidelines of the logo                                                                     |

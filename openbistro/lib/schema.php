@@ -30,6 +30,10 @@ const LATER_COLUMNS = [
         'book_minutes' => 'SMALLINT UNSIGNED NOT NULL DEFAULT 120',
         'book_days' => 'SMALLINT UNSIGNED NOT NULL DEFAULT 30',
         'book_hold' => "SMALLINT UNSIGNED NOT NULL DEFAULT 30 COMMENT 'minutes before a booking from which its table is no longer free (0: always free)'",
+        'last_number' => "SMALLINT UNSIGNED NOT NULL DEFAULT 0 COMMENT 'the number of the last order, 1 to 9999'",
+        'screen_code' => "VARCHAR(12) CHARACTER SET ascii NULL COMMENT 'the address of the public screen of the orders, once it has been turned on'",
+        'screen_on' => 'TINYINT UNSIGNED NOT NULL DEFAULT 0',
+        'screen_tables' => "TINYINT UNSIGNED NOT NULL DEFAULT 0 COMMENT 'the screen also shows the orders of the tables'",
     ],
     'members' => ['job' => "VARCHAR(40) NOT NULL DEFAULT '' COMMENT 'what they do in their area: a code of JOBS (lib/venues.php), or a few words'",
         'figure_id' => "INT UNSIGNED NULL COMMENT 'one of the figures of the venue: it gives the name, the role is always the one of the figure'"],
@@ -123,7 +127,7 @@ function work_tables(string $p, string $e): array
         "CREATE TABLE IF NOT EXISTS `{$p}orders` (
             `id` BIGINT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY,
             `venue_id` INT UNSIGNED NOT NULL,
-            `number` INT UNSIGNED NOT NULL COMMENT 'of the day of work',
+            `number` INT UNSIGNED NOT NULL COMMENT '1 to 9999, then 1 again: written 00-01 to 99-99',
             `kind` ENUM('table','takeaway') NOT NULL DEFAULT 'table',
             `table_id` INT UNSIGNED NULL,
             `table_name` VARCHAR(80) NOT NULL DEFAULT '',
@@ -426,6 +430,10 @@ function install_schema(PDO $pdo, string $p, int $from): void
     if ($from > 0 && $from < 5) $pdo->exec("ALTER TABLE `{$p}orders` MODIFY `table_name` VARCHAR(80) NOT NULL DEFAULT ''");
     $keys = $pdo->query("SHOW INDEX FROM `{$p}venues` WHERE Key_name = 'uq_slug'")->fetchAll();
     if (!$keys) $pdo->exec("ALTER TABLE `{$p}venues` ADD UNIQUE KEY `uq_slug` (`slug`)");
+    // until then the numbers began again every day: the count goes on from the last one of today
+    if ($from > 0 && $from < 12) $pdo->exec("UPDATE `{$p}venues` v SET last_number = LEAST(9999, COALESCE((SELECT MAX(o.number) FROM `{$p}orders` o WHERE o.venue_id = v.id AND o.opened_at > UTC_TIMESTAMP() - INTERVAL 1 DAY), 0)) WHERE last_number = 0");
+    $keys = $pdo->query("SHOW INDEX FROM `{$p}venues` WHERE Key_name = 'uq_screen'")->fetchAll();
+    if (!$keys) $pdo->exec("ALTER TABLE `{$p}venues` ADD UNIQUE KEY `uq_screen` (`screen_code`)");
     $keys = $pdo->query("SHOW INDEX FROM `{$p}orders` WHERE Key_name = 'uq_ref'")->fetchAll();
     if (!$keys) $pdo->exec("ALTER TABLE `{$p}orders` ADD UNIQUE KEY `uq_ref` (`venue_id`, `ref`)");
     $keys = $pdo->query("SHOW INDEX FROM `{$p}users` WHERE Key_name = 'uq_google'")->fetchAll();

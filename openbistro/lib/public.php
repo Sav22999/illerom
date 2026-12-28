@@ -106,7 +106,7 @@ function menu_html(array $menu, array $v, string $lang, array $x, string $up, st
     return $o . ($extra ? '<p class="extra">' . implode(' ', $extra) . '</p>' : '');
 }
 
-/** The headers of a public page, its <head> and its top bar. $o: title, description, index (bool), canonical, up, style (more CSS files), extra (more of the head). */
+/** The headers of a public page, its <head> and its top bar. $o: title, description, index (bool), canonical, up, theme (where the theme chosen on this page is kept, when it is not the one of the app), extra (more of the head). */
 function page_top(string $lang, array $x, array $o): void
 {
     header('Vary: Accept-Language');
@@ -121,7 +121,7 @@ function page_top(string $lang, array $x, array $o): void
     echo '<!doctype html><html lang="' . e($lang) . '"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"><title>' . e($o['title']) . '</title><meta name="description" content="' . e($o['description']) . '">'
         . (empty($o['index']) ? '<meta name="robots" content="noindex">' : '') . '<meta name="theme-color" content="#fbf7f0" media="(prefers-color-scheme: light)"><meta name="theme-color" content="#12201f" media="(prefers-color-scheme: dark)">'
         . '<link rel="icon" href="' . $up . 'favicon.ico" sizes="48x48"><link rel="icon" href="' . $up . 'icons/favicon.svg" type="image/svg+xml"><link rel="apple-touch-icon" href="' . $up . 'icons/apple-touch-icon.png">'
-        . '<script src="' . asset('assets/theme.js', $up) . '"></script><link rel="preload" href="' . $up . 'assets/fonts/inter-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin>'
+        . '<script src="' . asset('assets/theme.js', $up) . '"' . (isset($o['theme']) ? ' data-key="' . $o['theme'] . '"' : '') . '></script><link rel="preload" href="' . $up . 'assets/fonts/inter-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin>'
         . '<link rel="stylesheet" href="' . asset('../assets/sav/sav.css', $up) . '"><link rel="stylesheet" href="' . asset('assets/base.css', $up) . '"><link rel="stylesheet" href="' . asset('assets/public.css', $up) . '">' . ($o['extra'] ?? '') . '</head><body>';
 }
 

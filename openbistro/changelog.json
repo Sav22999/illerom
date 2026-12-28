@@ -1,5 +1,15 @@
 [
   {
+    "v": "0.17.0", "date": "2026-12-28", "items": [
+      ["A screen of the orders for your customers: on a television, a tablet or their phone they see the numbers being prepared and those ready to collect, live. You turn it on in Tables, and it shows only numbers", "Uno schermo degli ordini per i clienti: su un televisore, un tablet o il loro telefono vedono in tempo reale i numeri in preparazione e quelli pronti da ritirare. Si accende da Tavoli e mostra solo numeri"],
+      ["Orders have easier numbers, in two pairs: from 00-01 to 99-99, then again from 00-01. They go on from one day to the next instead of beginning again", "Gli ordini hanno numeri più facili, a due coppie di cifre: da 00-01 a 99-99, poi di nuovo da 00-01. Continuano da un giorno all’altro invece di ricominciare"],
+      ["A takeaway shows its number also when it has a name, in the app, in the kitchen and large at the top of the printed bill", "Un asporto mostra il suo numero anche quando ha un nome: nell’app, in cucina e in grande in cima al conto stampato"],
+      ["The dishes of a takeaway reach the kitchen all together: the courses after the first no longer wait", "I piatti di un asporto arrivano in cucina tutti insieme: le portate dopo la prima non aspettano più"],
+      ["For other programs: next to number there is code, the same number as people read it", "Per gli altri programmi: accanto a number c’è code, lo stesso numero come lo leggono le persone"],
+      ["A new guide, The screen of the orders, and the one on takeaway up to date", "Una guida nuova, Lo schermo degli ordini, e quella sull’asporto aggiornata"]
+    ]
+  },
+  {
     "v": "0.16.1", "date": "2026-12-28", "items": [
       ["The choice of the theme looks and works like the one of the language: the same field, the same arrow and the chosen theme in evidence", "La scelta del tema ha l’aspetto e i modi di quella della lingua: lo stesso campo, la stessa freccia e il tema scelto in evidenza"],
       ["In the lists the choice made leaves the focus on the field, for who uses the keyboard, and screen readers say the name of the field and then its value (SavComponents 1.3.23)", "Negli elenchi, dopo una scelta, la tastiera resta sul campo, e i lettori di schermo dicono il nome del campo e poi il suo valore (SavComponents 1.3.23)"]

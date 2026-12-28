@@ -20,6 +20,7 @@ OpenBistro is an open-source project by Saverio Morelli and one of the projects 
 - **Digital menu**: Photos, prices, the 14 allergens and two languages, on a public page. A dish that runs out is hidden, or stays in grey with “Sold out for today”.
 - **Bookings**: From the web or by phone. In the half hour before, the table keeps itself free; you can open it anyway, or move the booking.
 - **Orders from the table**: A QR code on each table: customers read the menu, order and call the waiter. You decide whether the staff confirms first.
+- **Takeaway and its screen**: Every order has an easy number, like 00-27. On a television customers see which ones are being prepared and which are ready to collect.
 
 ### Behind the scenes
 
@@ -115,6 +116,7 @@ English and Italian today. Others will follow.
 - [Move people, join tables, add chairs](https://www.illerom.eu/openbistro/help.php?guide=move): When more friends arrive, or somebody prefers the garden.
 - [Bookings](https://www.illerom.eu/openbistro/help.php?guide=bookings): By phone or from the web, with a table kept free when the time comes.
 - [Menu and orders from the table](https://www.illerom.eu/openbistro/help.php?guide=qr): A code on each table: customers read the menu and, if you want, order from it.
+- [The screen of the orders](https://www.illerom.eu/openbistro/help.php?guide=screen): A television or a tablet where customers see which numbers are being prepared and which are ready.
 - [Shifts of the staff](https://www.illerom.eu/openbistro/help.php?guide=shifts): The week of everybody, seen by the staff only when it is ready.
 - [Statistics](https://www.illerom.eu/openbistro/help.php?guide=stats): They come from the bills you close: there is nothing to fill in.
 - [Cover charge, taxes and tips](https://www.illerom.eu/openbistro/help.php?guide=settings): What you set once, and then find on every bill.

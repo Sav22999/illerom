@@ -160,6 +160,16 @@
     <xhtml:link rel="alternate" hreflang="it" href="https://www.illerom.eu/openbistro/help.php?guide=qr&amp;lang=it"/>
     <xhtml:link rel="alternate" hreflang="x-default" href="https://www.illerom.eu/openbistro/help.php?guide=qr"/>
   </url>
+  <url><loc>https://www.illerom.eu/openbistro/help.php?guide=screen</loc><lastmod>2026-12-28</lastmod>
+    <xhtml:link rel="alternate" hreflang="en" href="https://www.illerom.eu/openbistro/help.php?guide=screen"/>
+    <xhtml:link rel="alternate" hreflang="it" href="https://www.illerom.eu/openbistro/help.php?guide=screen&amp;lang=it"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://www.illerom.eu/openbistro/help.php?guide=screen"/>
+  </url>
+  <url><loc>https://www.illerom.eu/openbistro/help.php?guide=screen&amp;lang=it</loc><lastmod>2026-12-28</lastmod>
+    <xhtml:link rel="alternate" hreflang="en" href="https://www.illerom.eu/openbistro/help.php?guide=screen"/>
+    <xhtml:link rel="alternate" hreflang="it" href="https://www.illerom.eu/openbistro/help.php?guide=screen&amp;lang=it"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://www.illerom.eu/openbistro/help.php?guide=screen"/>
+  </url>
   <url><loc>https://www.illerom.eu/openbistro/help.php?guide=shifts</loc><lastmod>2026-12-28</lastmod>
     <xhtml:link rel="alternate" hreflang="en" href="https://www.illerom.eu/openbistro/help.php?guide=shifts"/>
     <xhtml:link rel="alternate" hreflang="it" href="https://www.illerom.eu/openbistro/help.php?guide=shifts&amp;lang=it"/>

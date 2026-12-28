@@ -246,3 +246,4 @@ main > #faq { padding-bottom: clamp(44px, 7vw, 84px); }
 .tips li::marker { color: var(--coral); }
 .how .acts { margin-top: 36px; }
 @media (max-width: 760px) { .walk li { grid-template-columns: minmax(0, 1fr); } .walk :is(img, sav-image) { margin-inline: auto; } }
+.nb { white-space: nowrap; }
