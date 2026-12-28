@@ -1,0 +1,21 @@
+{
+  "teamId": "",
+  "apps": {
+    "chess": { "apple": { "version": "1.0.0", "category": "board-games" } },
+    "thinkhop": { "apple": { "version": "1.0.0", "category": "puzzle-games" } },
+    "sudoku": { "apple": { "version": "1.0.0", "category": "puzzle-games" } },
+    "forkville": { "apple": { "version": "1.0.0", "category": "simulation-games" } },
+    "prism-mine": { "apple": { "version": "1.0.0", "category": "puzzle-games" } },
+    "connect-four": { "apple": { "version": "1.0.0", "category": "board-games" } },
+    "letterhop": { "apple": { "version": "1.0.0", "category": "word-games" } },
+    "jigsaw": { "apple": { "version": "1.0.0", "category": "puzzle-games" } },
+    "sea-battle": { "apple": { "version": "1.0.0", "category": "strategy-games" } },
+    "faceguess": { "apple": { "version": "1.0.0", "category": "family-games" } },
+    "foodtrack": { "apple": { "version": "1.0.0", "category": "food-and-drink", "camera": true } },
+    "mycurriculum": { "apple": { "version": "1.0.0", "category": "productivity" }, "desktop": { "version": "1.0.0", "linux": "Office" } },
+    "fucina": { "apple": { "version": "1.0.0", "category": "education" }, "desktop": { "version": "1.0.0", "linux": "Education" } },
+    "giftwise": { "apple": { "version": "1.0.0", "category": "lifestyle" } },
+    "openbistro": { "start": "app/", "apple": { "version": "1.0.0", "category": "business" }, "desktop": { "version": "1.0.0", "linux": "Office", "outside": ["/openbistro/m/", "/openbistro/t/"] } },
+    "shhanta": { "apple": { "version": "1.0.0", "category": "lifestyle" } }
+  }
+}

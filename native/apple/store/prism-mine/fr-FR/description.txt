@@ -1,0 +1,40 @@
+Un puzzle de déduction fait de lumière et de couleur. Lance des rayons dans une mine obscure, regarde où et de quelle couleur ils ressortent, et trouve où se cachent les gemmes.
+
+COMMENT ÇA MARCHE
+• Un rayon va tout droit, rebondit en arrière sur un côté plat et tourne de 90° sur un côté incliné
+• Les couleurs se mélangent comme de la peinture : rouge, jaune et bleu, le blanc les éclaircit ; une gemme transparente renvoie sans colorer, une noire avale la lumière
+• Dix formes de gemmes, des mines de 6×6, 8×8 et 10×10
+• Chaque mine est juste : les rayons mènent toujours à une seule réponse
+• Esquisse tes hypothèses et vérifie-les rayon par rayon avant de répondre
+
+APPRENDS À RAISONNER
+• Apprendre : neuf courtes leçons sur les rebonds, les couleurs, les gemmes transparentes et noires et les premiers rayons les plus malins, chacune avec une petite mine à résoudre
+• Duels en ligne : chaque joueur cache une mine pour l’autre
+
+NIVEAUX, DÉFI DU JOUR ET SURVIE
+• 300 niveaux qui ne se répètent jamais, de Très facile à Cauchemar, chacun un peu plus difficile que le précédent
+• Jusqu’à trois étoiles par niveau : joue proprement et vite pour toutes les gagner
+• Défi du jour : la même mine pour tout le monde, avec le classement du jour et ta série de jours d’affilée
+• Survie : une mine après l’autre, de plus en plus difficiles, jusqu’à la chute
+• Entraînement : choisis la difficulté que tu veux et entraîne-toi à ton rythme
+
+EXPÉRIENCE, PIÈCES ET BADGES
+• Gagne de l’expérience et des pièces à chaque partie, et gravis dix rangs, de Débutant à Légendaire
+• Collectionne 26 badges dessinés pour Prism Mine : victoires, niveaux, séries et plus encore
+• Dépense tes pièces en aides et en emblèmes, couleurs et cadres pour ton image de profil
+
+AMIS
+• Ajoute des amis par nom d’utilisateur, compare vos progressions et vois qui gagne entre vous
+• Défie un ami en une touche, ou affronte-le en duel en ligne
+
+TON COMPTE, SI TU EN VEUX UN
+• Joue sans t’inscrire : l’expérience et les pièces restent sur ton appareil
+• Avec un compte gratuit (e-mail ou SavAccount), les Niveaux se débloquent et ta progression te suit sur chaque appareil
+• Tout ce que tu as gagné sans compte vient avec toi quand tu en crées un
+• Les autres joueurs ne voient que ton nom d’utilisateur : jamais ton nom ni ton e-mail
+
+GRATUIT ET RESPECTUEUX
+• 100% gratuit, sans pub, sans traceurs, sans achats intégrés
+• Disponible en français, anglais, italien, espagnol, allemand, portugais, chinois, russe et arabe
+• Thème clair et sombre
+• Créé par Saverio Morelli, dans le cadre d’Illerom, une collection de projets ouverts

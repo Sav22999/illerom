@@ -1,0 +1,1 @@
+ships,navy,war,board,grid,two players,online,multiplayer,offline,tactics,classic

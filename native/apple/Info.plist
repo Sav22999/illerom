@@ -1,0 +1,47 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<!-- The same for every app: what is of one app only is in the settings of its target (generate.mjs) -->
+<plist version="1.0">
+<dict>
+	<key>CFBundleDisplayName</key>
+	<string>$(ILLEROM_NAME)</string>
+	<key>IlleromSlug</key>
+	<string>$(ILLEROM_SLUG)</string>
+	<key>IlleromStart</key>
+	<string>$(ILLEROM_START)</string>
+	<key>IlleromAgent</key>
+	<string>$(ILLEROM_AGENT)</string>
+	<key>IlleromCamera</key>
+	<string>$(ILLEROM_CAMERA)</string>
+	<!-- the pages may use a service worker (they work offline) only on these domains, and the web view goes nowhere else -->
+	<key>WKAppBoundDomains</key>
+	<array>
+		<string>illerom.eu</string>
+		<string>savaccount.eu</string>
+	</array>
+	<key>ITSAppUsesNonExemptEncryption</key>
+	<false/>
+	<key>UIApplicationSceneManifest</key>
+	<dict>
+		<key>UIApplicationSupportsMultipleScenes</key>
+		<false/>
+		<key>UISceneConfigurations</key>
+		<dict>
+			<key>UIWindowSceneSessionRoleApplication</key>
+			<array>
+				<dict>
+					<key>UISceneConfigurationName</key>
+					<string>Default</string>
+					<key>UISceneDelegateClassName</key>
+					<string>$(PRODUCT_MODULE_NAME).SceneDelegate</string>
+				</dict>
+			</array>
+		</dict>
+	</dict>
+	<key>UILaunchScreen</key>
+	<dict>
+		<key>UIColorName</key>
+		<string>Background</string>
+	</dict>
+</dict>
+</plist>

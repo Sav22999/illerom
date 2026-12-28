@@ -1,0 +1,1 @@
+ristorante,cameriere,cucina,prenotazioni,bar,pub,pizzeria,qr,turni,comanda,sala

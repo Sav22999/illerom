@@ -1,0 +1,220 @@
+{
+  "chess": {
+    "en-US": {
+      "subtitle": "300 levels, lessons, friends",
+      "keywords": "board,strategy,checkmate,puzzle,openings,tactics,online,multiplayer,offline,learn,two players"
+    },
+    "it": {
+      "subtitle": "300 livelli, lezioni e amici",
+      "keywords": "scacchiera,strategia,matto,tattica,online,offline,due giocatori,imparare,computer,partita"
+    }
+  },
+  "thinkhop": {
+    "en-US": {
+      "subtitle": "1,000 logic levels",
+      "keywords": "puzzle,riddles,brain,liars,deduction,maths,sudoku,daily,training,mind,quiz,offline"
+    },
+    "it": {
+      "subtitle": "1.000 livelli di logica",
+      "keywords": "rompicapo,indovinelli,mente,bugiardi,deduzione,matematica,sudoku,allenamento,quiz,offline"
+    },
+    "replace": [
+      [
+        "en-US",
+        "email or Google",
+        "email or SavAccount"
+      ],
+      [
+        "it",
+        "email o Google",
+        "email o SavAccount"
+      ]
+    ]
+  },
+  "sudoku": {
+    "en-US": {
+      "subtitle": "Hints that teach, daily grid",
+      "keywords": "number,puzzle,logic,brain,daily,pencil,notes,offline,classic,easy,hard,training"
+    },
+    "it": {
+      "subtitle": "Aiuti che insegnano la logica",
+      "keywords": "numeri,rompicapo,logica,mente,griglia,note,offline,classico,facile,difficile"
+    }
+  },
+  "forkville": {
+    "en-US": {
+      "subtitle": "Build, cook, grow, visit",
+      "keywords": "cooking,chef,tycoon,simulation,farm,3D,manager,decorate,food,friends,business,waiter"
+    },
+    "it": {
+      "subtitle": "Costruisci, cucina, coltiva",
+      "keywords": "cucina,chef,simulazione,orto,3D,gestione,arredare,cibo,amici,cameriere,locale"
+    }
+  },
+  "prism-mine": {
+    "en-US": {
+      "subtitle": "Find gems by reading light",
+      "keywords": "beam,laser,mirror,deduction,brain,daily,duel,offline,minesweeper,colours,hidden"
+    },
+    "it": {
+      "subtitle": "Trova le gemme con la luce",
+      "keywords": "raggi,laser,specchi,deduzione,mente,duello,offline,colori,nascoste,miniera"
+    }
+  },
+  "connect-four": {
+    "en-US": {
+      "subtitle": "Play friends or the computer",
+      "keywords": "board,strategy,row,line,drop,two players,online,multiplayer,offline,classic,family"
+    },
+    "it": {
+      "subtitle": "Con amici o con il computer",
+      "keywords": "strategia,fila,linea,gettoni,due giocatori,online,offline,classico,famiglia,tavolo"
+    }
+  },
+  "letterhop": {
+    "en-US": {
+      "subtitle": "Change one letter at a time",
+      "keywords": "words,vocabulary,spelling,puzzle,daily,crossword,english,offline,brain,dictionary"
+    },
+    "it": {
+      "subtitle": "Cambia una lettera alla volta",
+      "keywords": "parole,vocabolario,rompicapo,lettere,cruciverba,italiano,offline,mente,dizionario"
+    }
+  },
+  "jigsaw": {
+    "en-US": {
+      "subtitle": "Pieces you can turn freely",
+      "keywords": "pieces,picture,relax,worlds,family,kids,brain,table,offline,calm"
+    },
+    "it": {
+      "subtitle": "Pezzi da ruotare come vuoi",
+      "keywords": "pezzi,immagini,relax,famiglia,bambini,mente,tavolo,offline,incastro"
+    }
+  },
+  "sea-battle": {
+    "en-US": {
+      "subtitle": "Hide your fleet, sink theirs",
+      "keywords": "ships,navy,war,board,grid,two players,online,multiplayer,offline,tactics,classic"
+    },
+    "it": {
+      "subtitle": "Nascondi la flotta, affonda",
+      "keywords": "navi,flotta,guerra,griglia,due giocatori,online,offline,tattica,classico,mare"
+    }
+  },
+  "faceguess": {
+    "en-US": {
+      "subtitle": "New faces every match",
+      "keywords": "guess,who,deduction,questions,two players,online,family,party,board,characters"
+    },
+    "it": {
+      "subtitle": "Facce nuove a ogni partita",
+      "keywords": "indovina,chi,deduzione,domande,due giocatori,online,famiglia,personaggi,tavolo"
+    }
+  },
+  "foodtrack": {
+    "en-US": {
+      "subtitle": "Fridge, pantry and shopping",
+      "keywords": "fridge,pantry,freezer,expiry,shopping list,recipes,meal plan,waste,barcode,household,groceries"
+    },
+    "it": {
+      "subtitle": "Frigo, dispensa e spesa",
+      "keywords": "frigo,dispensa,freezer,scadenza,lista della spesa,ricette,pasti,spreco,barcode,casa"
+    },
+    "replace": [
+      [
+        "en-US",
+        "with email or with your Google account",
+        "with email or SavAccount"
+      ],
+      [
+        "it",
+        "con email o con il tuo account Google",
+        "con email o SavAccount"
+      ]
+    ]
+  },
+  "mycurriculum": {
+    "en-US": {
+      "subtitle": "Your CV in every language",
+      "keywords": "resume,cv,pdf,europass,job,career,template,curriculum,vitae,work,portfolio",
+      "name": "MyCurriculum: CV Maker",
+      "short": "Your CV in every language: templates, PDF and a web page to share.",
+      "full": "Write your CV once and keep a version for every language you need: English, Italian, French, German, Spanish and more, even a language of your own. When you add a language, section titles, dates and the privacy consent translate by themselves: only your own texts are left.\n\n• Eleven templates (Classic, Modern, Minimal, Elegant, Banner, Timeline, Compact, Studio, Monogram, Contrast, Swiss), your colour and twelve typefaces\n• Every language becomes a real PDF, with selectable text, links written out in full and \"Page X of Y\"\n• A public web page with a language menu: it shows only what you choose\n• Import the CV you already have, Europass included, from a PDF: the fields fill themselves, and the file stays on your device\n• Experience, education with EQF level and grade, projects, skills and languages with dots, custom fields\n• Drag sections and entries to reorder them, undo and redo, a history of every change\n• Sign in with email or SavAccount\n\nFree, no ads, no trackers. Made by Saverio Morelli, part of Illerom, a collection of open projects."
+    },
+    "it": {
+      "subtitle": "Il tuo CV in ogni lingua",
+      "keywords": "cv,curriculum,vitae,pdf,europass,lavoro,modelli,carriera,impiego,portfolio",
+      "name": "MyCurriculum: crea il tuo CV",
+      "short": "Il tuo CV in ogni lingua: modelli, PDF e pagina web da condividere.",
+      "full": "Scrivi il curriculum una volta e tienine una versione per ogni lingua che ti serve: italiano, inglese, francese, tedesco, spagnolo e altre ancora, anche una lingua tutta tua. Quando aggiungi una lingua, titoli delle sezioni, date e consenso privacy si traducono da soli: a te restano solo i testi.\n\n• Undici modelli (Classico, Moderno, Minimal, Elegante, Fascia, Timeline, Compatto, Studio, Monogramma, Contrasto, Svizzero), il tuo colore e dodici caratteri\n• Ogni lingua diventa un PDF vero, con il testo selezionabile, i link scritti per intero e «Pagina X di Y»\n• Una pagina web pubblica con il menu delle lingue: mostra solo quello che scegli tu\n• Importa il CV che hai già, anche Europass, da un PDF: i campi si compilano da soli e il file resta sul tuo dispositivo\n• Esperienze, istruzione con livello EQF e voto, progetti, competenze e lingue con i pallini, campi personalizzati\n• Trascina sezioni e voci per riordinarle, annulla e ripeti, cronologia di tutte le modifiche\n• Accesso con email o SavAccount\n\nGratis, senza pubblicità e senza tracciamenti. Realizzato da Saverio Morelli, parte di Illerom, una raccolta di progetti aperti."
+    }
+  },
+  "fucina": {
+    "en-US": {
+      "subtitle": "Courses, drills and games",
+      "keywords": "programming,html,css,javascript,python,java,sql,swift,kotlin,rust,course,coding,developer",
+      "name": "Fucina: Learn to Code",
+      "short": "Learn to code one level at a time, with quizzes, games and certificates.",
+      "full": "Fucina is where code is forged. Every course is a series of levels that get harder: short theory, questions, and coding exercises with a live preview.\n\n• Courses on the web, programming languages and databases: HTML, CSS, JavaScript, Python, Java, SQL, Kotlin, Swift, Rust and more\n• Daily challenge with a ranking, and small games with levels of their own\n• Earn XP and Sparks to spend on hints\n• Statistics, badges and a certificate to show and print for every course (it has no legal value)\n• The code you write stays on your device\n\nFree, no ads, no trackers. In English and Italian. Made by Saverio Morelli, part of Illerom, a collection of open projects."
+    },
+    "it": {
+      "subtitle": "Corsi, esercizi e giochi",
+      "keywords": "programmare,html,css,javascript,python,java,sql,swift,kotlin,rust,corso,codice",
+      "name": "Fucina: impara a programmare",
+      "short": "Impara a programmare un livello alla volta, tra quiz, giochi e certificati.",
+      "full": "Fucina è il posto in cui il codice si forgia. Ogni corso è una serie di livelli sempre più difficili: teoria breve, domande ed esercizi di codice con anteprima dal vivo.\n\n• Corsi su web, linguaggi e database: HTML, CSS, JavaScript, Python, Java, SQL, Kotlin, Swift, Rust e altri\n• Sfida del giorno con classifica, e piccoli giochi a livelli\n• Guadagna XP e Scintille, da spendere in suggerimenti\n• Statistiche, traguardi e un certificato da mostrare e stampare per ogni corso (senza valore legale)\n• Il codice che scrivi resta sul tuo dispositivo\n\nGratis, senza pubblicità e senza tracciamenti. In italiano e in inglese. Realizzato da Saverio Morelli, parte di Illerom, una raccolta di progetti aperti."
+    }
+  },
+  "giftwise": {
+    "en-US": {
+      "subtitle": "Gifts that stay a surprise",
+      "keywords": "present,birthday,christmas,wedding,registry,friends,family,list,baby,anniversary"
+    },
+    "it": {
+      "subtitle": "Regali che restano sorprese",
+      "keywords": "regalo,compleanno,natale,matrimonio,amici,famiglia,lista,nascita,anniversario"
+    },
+    "replace": [
+      [
+        "en-US",
+        "with email or with your Google account",
+        "with email or SavAccount"
+      ],
+      [
+        "it",
+        "con email o con il tuo account Google",
+        "con email o SavAccount"
+      ],
+      [
+        "en-US",
+        "Share a product from any shop or app straight to Giftwise, or paste the link",
+        "Paste the link of a product from any shop"
+      ],
+      [
+        "it",
+        "Condividi un prodotto da qualsiasi negozio o app direttamente su Giftwise, oppure incolla il link",
+        "Incolla il link di un prodotto da qualsiasi negozio"
+      ]
+    ]
+  },
+  "openbistro": {
+    "en-US": {
+      "subtitle": "Tables, orders, menu, bills",
+      "keywords": "waiter,kitchen,pos,booking,bar,pub,cafe,pizzeria,qr,staff,shifts,open source,table"
+    },
+    "it": {
+      "subtitle": "Tavoli, comande, menu, conti",
+      "keywords": "ristorante,cameriere,cucina,prenotazioni,bar,pub,pizzeria,qr,turni,comanda,sala"
+    }
+  },
+  "shhanta": {
+    "en-US": {
+      "subtitle": "Draw the names in secret",
+      "keywords": "santa,christmas,draw,names,friends,family,office,party,budget,present"
+    },
+    "it": {
+      "subtitle": "Estrai i nomi in segreto",
+      "keywords": "santa,natale,estrazione,nomi,amici,famiglia,ufficio,festa,budget,regalo"
+    }
+  }
+}

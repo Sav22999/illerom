@@ -1,0 +1,37 @@
+Hop from one word to another by changing one letter at a time: COLD → CORD → CARD → WARD → WARM. Find the shortest chain and earn all three stars.
+
+A WORD GAME FOR CURIOUS MINDS
+• Words of five or six letters, ladders of four to eight steps
+• Every puzzle has a shortest route made of everyday words
+• Two-step tips: first which letter to change, then the word
+• At the end, see your chain next to the shortest one
+• Seven languages with their own dictionaries: English, Italian, Spanish, French, German, Portuguese and Russian
+• Works offline after the first launch
+
+LEVELS, DAILY CHALLENGE AND SURVIVAL
+• 300 levels that never repeat, from Very easy to Nightmare, each a little harder than the last
+• Up to three stars per level: play clean and fast to earn them all
+• Daily challenge: the same ladder for everyone, with today’s ranking and your streak
+• Survival: one ladder after another, harder and harder, until you fall
+• Training: pick the difficulty you want and practise at your own pace
+
+EXPERIENCE, COINS AND BADGES
+• Earn experience and coins with every game, and climb ten ranks from Beginner to Legendary
+• Collect 25 badges drawn for LetterHop, for wins, levels, streaks and more
+• Spend your coins on tips and on emblems, colours and frames for your profile picture
+
+FRIENDS
+• Add friends by username, compare your progress and see who wins between you
+• Challenge a friend to a game in one tap
+
+YOUR ACCOUNT, IF YOU WANT ONE
+• Play without signing up: experience and coins stay on your device
+• With a free account (email or SavAccount) the Levels unlock and your progress follows you on every device
+• Everything you earned without an account comes with you when you create one
+• Other players only see your username: never your name or your email
+
+FREE AND RESPECTFUL
+• 100% free, no ads, no trackers, no in-app purchases
+• Available in English, Italian, Spanish, French, German, Portuguese, Chinese, Russian and Arabic
+• Light and dark theme
+• Developed by Saverio Morelli, part of Illerom, a collection of open projects

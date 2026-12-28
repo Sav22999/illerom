@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'">
+<title></title>
+<style>
+  :root { color-scheme: light dark; --ink: #1a1c19; --soft: #55605b; }
+  @media (prefers-color-scheme: dark) { :root { --ink: #f2f5f3; --soft: #b9c4bf; } }
+  body { margin: 0; min-height: 100vh; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; text-align: center; font: 16px/1.5 system-ui, sans-serif; color: var(--soft); background: transparent; }
+  h1 { font-size: 22px; margin: 0; color: var(--ink); }
+  p { margin: 0 24px 16px; }
+  button { font: inherit; font-weight: 600; padding: 12px 26px; border: 0; border-radius: 999px; color: #fff; cursor: pointer; }
+</style>
+<h1></h1><p></p><button type="button" autofocus></button>
+<script>
+  const q = new URLSearchParams(location.search), it = q.get('lang') === 'it';
+  const [h, p, b] = ['h1', 'p', 'button'].map((s) => document.querySelector(s));
+  document.documentElement.lang = it ? 'it' : 'en';
+  document.title = h.textContent = it ? 'Nessuna connessione' : 'No connection';
+  p.textContent = it ? 'Controlla la connessione e riprova.' : 'Check the connection and try again.';
+  b.textContent = it ? 'Riprova' : 'Try again';
+  b.style.background = q.get('colour');
+  const again = () => { location.href = q.get('to'); }; // the shell lets only the pages of the app open here (main.js)
+  b.onclick = again;
+  addEventListener('online', again);
+</script>
+</html>

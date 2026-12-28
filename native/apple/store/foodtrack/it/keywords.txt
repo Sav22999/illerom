@@ -1,0 +1,1 @@
+frigo,dispensa,freezer,scadenza,lista della spesa,ricette,pasti,spreco,barcode,casa

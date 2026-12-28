@@ -1,0 +1,1 @@
+waiter,kitchen,pos,booking,bar,pub,cafe,pizzeria,qr,staff,shifts,open source,table
