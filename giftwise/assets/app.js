@@ -1318,7 +1318,8 @@
                     href: CONTACT_URL,
                     external: true
                 }),
-                groupRow('heart', t('Donation'), t('Free and open-source project, with no ads: a small donation helps cover server and maintenance costs.'), null, {
+                // Apple allows no donations in the apps
+                window.ILLEROM_APP === 'apple' ? null : groupRow('heart', t('Donation'), t('Free and open-source project, with no ads: a small donation helps cover server and maintenance costs.'), null, {
                     href: DONATE_URL,
                     external: true
                 }),
@@ -1635,7 +1636,7 @@
             ['claim', t('4 · Claim a gift in secret'), t('On a friend’s list, mark a wish as “Thinking about it” or “I’ll get it”: the other friends see it right away, so nobody buys the same present twice.')],
             ['chat', t('5 · Coordinate in the secret chat'), t('Every list and every wish has a chat visible only to friends: agree on who gets what or split the cost of a group gift. The surprise is 100% safe!')],
             ['donate', t('Support the project'), t('Giftwise is a free and open-source project. If you find it useful, consider making a small donation in the Profile to help cover server and maintenance costs.')],
-        ];
+        ].filter(([k]) => k !== 'donate' || window.ILLEROM_APP !== 'apple');
         let i = Math.min(Math.max(0, start || 0), steps.length - 1);
         const stage = h('div.tour-stage');
         // Language choice, available on every slide (the page reloads in the new language and resumes here)

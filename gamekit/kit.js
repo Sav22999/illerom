@@ -1112,7 +1112,7 @@ window.GameKit = (function () {
             }, t('forgot')) : null),
             others ? h('div.gk-divider', h('span', t('or'))) : null,
             others ? h('div.gk-providers', sav, gslot) : null,
-            others ? h('p.gk-muted.gk-small.gk-center', t('providers_note')) : null]);
+            others ? h('p.gk-muted.gk-small.gk-center', googleOn() ? t('providers_note') : t('providers_note').replace(/ (?:or|o|ou|oder|или|أو|或) Google/, '')) : null]);
         if (gslot) googleButton(gslot, cred => googleSignIn(cred, m), mode === 'login' ? 'continue_with' : 'signup_with');
     }
 

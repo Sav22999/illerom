@@ -7,7 +7,7 @@
  *   - in the browser of an Android phone: a small banner to install the app from Google Play
  *   - on a computer: a card with the QR code of the Google Play page (assets/getapp/<package>.svg, made by
  *     tools/getapp-qr.py) and a button to open it
- *   - nothing in the installed web app, on iPhone/iPad, or on small screens of other systems
+ *   - nothing in the apps for iPhone, iPad, Mac, Windows and Linux (native/), in the installed web app, on iPhone/iPad, or on small screens of other systems
  * Each project can dress them as its own cards and buttons, in its stylesheet (light and dark): --ga-bg, --ga-fg, --ga-muted,
  * --ga-line, --ga-font, --ga-title-font, --ga-radius, --ga-border, --ga-shadow, --ga-dialog-radius, --ga-dialog-shadow, --ga-icon-radius,
  * --ga-cta-bg, --ga-cta-fg, --ga-cta-radius, --ga-cta-border, --ga-cta-shadow, --ga-later-bg, --ga-later-border, --ga-later-shadow…
@@ -21,6 +21,7 @@
     const ua = navigator.userAgent || '';
     const app = me.dataset.app || '', play = me.dataset.play || '', accent = me.dataset.accent || '#2563EB';
     if (!app || !/^[a-z][a-z0-9_]*(\.[a-z0-9_]+)+$/.test(play)) return;
+    if (/App\/(iOS|Desktop) /.test(ua)) return; // the app for iPhone, iPad, Mac, Windows or Linux (native/): it is already here
 
     const inApp = /App\/Android/.test(ua);
     const android = /Android/i.test(ua);
