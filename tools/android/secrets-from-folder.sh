@@ -25,7 +25,7 @@ folder() {
     chess) echo Chess ;; sudoku) echo Sudoku ;; prism-mine) echo "Prism Mine" ;; letterhop) echo LetterHop ;;
     sea-battle) echo "Sea Battle" ;; connect-four) echo "Connect Four" ;; faceguess) echo FaceGuess ;;
     thinkhop) echo ThinkHop ;; foodtrack) echo FoodTrack ;; giftwise) echo Giftwise ;; forkville) echo Forkville ;;
-    fucina) echo Fucina ;; mycurriculum) echo MyCurriculum ;;
+    fucina) echo Fucina ;; mycurriculum) echo MyCurriculum ;; openbistro) echo OpenBistro ;; shhanta) echo Shhanta ;;
     # the apps of SavOffice (savoffice/mobile/android): the name of the app
     sav*) grep -o '<string name="app_name"[^>]*>[^<]*' "savoffice/mobile/android/$1/app/src/main/res/values/strings.xml" 2>/dev/null | sed 's/.*>//' ;;
     *) echo "" ;;
