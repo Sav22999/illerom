@@ -8,7 +8,7 @@
  *    that a new VERSION does not clear;
  *  - pages: network first, offline.html when there is no connection.
  */
-const VERSION = 'mycurriculum-9';
+const VERSION = 'mycurriculum-10';
 const SHELL = ['offline.html', 'manifest.webmanifest', '../assets/sav/sav.css', '../assets/sav/sav.js', '../assets/brand/credit.css', 'assets/app.css', 'assets/cv.css', 'assets/app.js', 'assets/cv.js', 'assets/i18n.js', 'assets/pdf.js',
     'assets/public.js', 'assets/langsync.js', 'assets/spell.js', 'assets/spell-worker.js', 'assets/translate.js', 'icons/favicon.svg', 'icons/icon-192.png', 'fonts/Roboto-Regular.ttf', 'fonts/Roboto-Medium.ttf'];
 

@@ -61,7 +61,7 @@ header('Cache-Control: private, no-store');
     <meta name="theme-color" content="<?= $esc($data['settings']['accent'] ?? '#3D52D5') ?>">
     <link rel="icon" href="icons/favicon.svg" type="image/svg+xml">
     <link rel="icon" href="icons/favicon-32.png" sizes="32x32" type="image/png">
-    <link rel="stylesheet" href="../assets/sav/sav.css?v=1.3.5">
+    <link rel="stylesheet" href="../assets/sav/sav.css?v=1.3.22">
     <link rel="stylesheet" href="assets/app.css?v=7">
     <link rel="stylesheet" href="assets/cv.css?v=3">
 </head>
@@ -71,7 +71,7 @@ header('Cache-Control: private, no-store');
 </div>
 <script type="application/json"
         id="cv-data"><?= json_encode(['cv' => $data, 'lang' => $lang, 'preview' => $preview], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_HEX_TAG | JSON_HEX_AMP) ?></script>
-<script defer src="../assets/sav/sav.js?v=1.3.5"></script>
+<script defer src="../assets/sav/sav.js?v=1.3.22"></script>
 <script type="module" src="assets/public.js?v=5"></script>
 </body>
 </html>
