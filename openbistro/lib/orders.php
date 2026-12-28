@@ -88,6 +88,7 @@ function take_table(array $v, ?int $tableId, array $in, string $by): int
         // at a shared table each party has its own order; elsewhere, two people who open it together share the one order
         $open = $table['shared'] ? null : order_at((int)$table['id']);
         if ($open) return (int)$open['id'];
+        if (empty($in['force'])) not_booked($v, $table, (int)($in['booking'] ?? 0));
         if ($table['shared']) {
             $seats = take_seats($table, $in['seats'] ?? null, (int)($in['people'] ?? 0));
             $in['people'] = substr_count($seats, ',') + 1;
@@ -225,7 +226,7 @@ function orders_route(string $r): void
             only('GET');
             [$v] = worker(venue_id(), 'orders', false);
             same_revision($v);
-            send_json(['ok' => true, 'rev' => (string)$v['rev'], 'now' => iso(now_utc()), 'rooms' => rooms_of($v), 'orders' => open_orders($v), 'bookings' => floor_bookings($v), 'colors' => colors_of($v), 'cover' => (int)$v['cover']]);
+            send_json(['ok' => true, 'rev' => (string)$v['rev'], 'now' => iso(now_utc()), 'rooms' => rooms_of($v), 'orders' => open_orders($v), 'bookings' => floor_bookings($v), 'colors' => colors_of($v), 'look' => look_of($v), 'hold' => (int)$v['book_hold'], 'cover' => (int)$v['cover']]);
 
         case 'order':
             only('GET');
@@ -233,14 +234,14 @@ function orders_route(string $r): void
             same_revision($v);
             send_order((int)($_GET['id'] ?? 0), $v);
 
-        case 'order.open': // {venue, table?, seats: [numbers] (a shared table), join, chairs (as in order.arrange), people, name, phone, due: HH:MM, note, booking}: without a table it is a takeaway
+        case 'order.open': // {venue, table?, seats: [numbers] (a shared table), join, chairs (as in order.arrange), people, name, phone, due: HH:MM, note, booking}: without a table it is a takeaway. force: also when the table is booked for somebody else
             [$v, $m] = worker(venue_id(), 'orders');
             $b = body();
             $id = atomic(function () use ($v, $m, $b): int {
                 hold_venue((int)$v['id']); // the number of the day
                 $booking = !empty($b['booking']) ? venue_booking((int)$b['booking'], $v) : null;
-                $id = take_table($v, isset($b['table']) ? (int)$b['table'] : null, ['seats' => rows($b, 'seats', MAX_SEATS), 'people' => isset($b['people']) ? between($b, 'people', 0, 500) : 0, 'name' => s($b, 'name', 60), 'phone' => s($b, 'phone', 40), 'due' => due_time($v, s($b, 'due', 5)), 'note' => s($b, 'note', 300)], $m['name']);
-                if (($join = rows($b, 'join', MAX_JOINED)) || !empty($b['chairs'])) arrange_tables($v, open_order($id, $v), $join, rows($b, 'chairs', 20));
+                $id = take_table($v, isset($b['table']) ? (int)$b['table'] : null, ['seats' => rows($b, 'seats', MAX_SEATS), 'force' => !empty($b['force']), 'booking' => $booking['id'] ?? 0, 'people' => isset($b['people']) ? between($b, 'people', 0, 500) : 0, 'name' => s($b, 'name', 60), 'phone' => s($b, 'phone', 40), 'due' => due_time($v, s($b, 'due', 5)), 'note' => s($b, 'note', 300)], $m['name']);
+                if (($join = rows($b, 'join', MAX_JOINED)) || !empty($b['chairs'])) arrange_tables($v, open_order($id, $v), $join, rows($b, 'chairs', 20), !empty($b['force']));
                 if ($booking) q('UPDATE ' . t('bookings') . " SET status = 'arrived', order_id = ? WHERE id = ?", [$id, $booking['id']]);
                 touch_venue((int)$v['id']);
                 return $id;
@@ -284,6 +285,7 @@ function orders_route(string $r): void
                 if ($with && !$there) fail('not_found', 404);
                 touch_venue((int)$v['id']);
                 if (!$there) {
+                    if (empty($b['force'])) not_booked($v, $table);
                     $seats = $table['shared'] ? take_seats($table, rows($b, 'seats', MAX_SEATS), (int)$o['people'], (int)$o['id']) : '';
                     q('UPDATE ' . t('orders') . " SET table_id = ?, table_name = ?, seats = ?, joined = '', chairs = '', people = IF(? > 0, ?, people), kind = 'table' WHERE id = ?", [$table['id'], $table['name'], $seats, $n = count(seats_of(['seats' => $seats])), $n, $o['id']]);
                     return (int)$o['id'];

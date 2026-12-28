@@ -60,7 +60,7 @@ function chairs_free(array $table, array $venueOrders, int $except): int
 }
 
 /** Puts together with the table of an order the tables $join, and takes chairs from others: $chairs is [[table, n], …]. Both lists replace the ones of before. */
-function arrange_tables(array $v, array $o, array $join, array $chairs): void
+function arrange_tables(array $v, array $o, array $join, array $chairs, bool $force = false): void
 {
     if ($o['table_id'] === null || $o['seats'] !== '') fail('arrange_not_here', 409);
     $main = q('SELECT * FROM ' . t('tables') . ' WHERE id = ? FOR UPDATE', [$o['table_id']])->fetch();
@@ -71,6 +71,7 @@ function arrange_tables(array $v, array $o, array $join, array $chairs): void
         if (!$x) fail('not_found', 404);
         if ($id === (int)$main['id'] || (int)$x['shared'] || $x['room_id'] !== $main['room_id']) fail('arrange_not_here', 409);
         if (order_at($id, (int)$o['id'])) fail('table_busy', 409);
+        if (!$force && !in_array($id, joined_of($o), true)) not_booked($v, $x);
     }
     $orders = q('SELECT * FROM ' . t('orders') . " WHERE venue_id = ? AND status = 'open' FOR UPDATE", [$v['id']])->fetchAll();
     $lent = [];
@@ -136,7 +137,7 @@ function split_order(array $v, array $b, string $by): int
         q('UPDATE ' . t('orders') . ' SET people = people + ?, seats = ? WHERE id = ?', [$n, implode(',', $seats), $there['id']]);
         $to = (int)$there['id'];
     } else {
-        $to = take_table($v, (int)$table['id'], ['people' => $n, 'seats' => rows($b, 'seats', MAX_SEATS) ?: null], $by);
+        $to = take_table($v, (int)$table['id'], ['people' => $n, 'seats' => rows($b, 'seats', MAX_SEATS) ?: null, 'force' => !empty($b['force'])], $by);
         q('UPDATE ' . t('orders') . ' SET cover = ?, service = ?, tax_name = ?, tax_rate = ? WHERE id = ?', [$o['cover'], $o['service'], $o['tax_name'], $o['tax_rate'], $to]); // as they were when these people sat down
         if ((int)$table['shared'] && (int)q('SELECT people FROM ' . t('orders') . ' WHERE id = ?', [$to])->fetchColumn() !== $n) fail('bad_request', 422);
     }
@@ -175,7 +176,7 @@ function seating_route(string $r): void
         case 'order.arrange': // {venue, id, join: [tables], chairs: [{table, n}]}
             atomic(function () use ($v, $b): void {
                 hold_venue((int)$v['id']);
-                arrange_tables($v, open_order((int)($b['id'] ?? 0), $v), rows($b, 'join', MAX_JOINED), rows($b, 'chairs', 20));
+                arrange_tables($v, open_order((int)($b['id'] ?? 0), $v), rows($b, 'join', MAX_JOINED), rows($b, 'chairs', 20), !empty($b['force']));
                 touch_venue((int)$v['id']);
             });
             send_order((int)$b['id'], $v);

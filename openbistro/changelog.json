@@ -1,5 +1,13 @@
 [
   {
+    "v": "0.9.0", "date": "2026-12-28", "items": [
+      ["A table booked for the next half hour is no longer free: it is striped on the plan, and whoever opens it is asked who sits there. It can be opened anyway", "Un tavolo prenotato per la mezz’ora successiva non è più disponibile: sulla mappa è a strisce, e chi lo apre deve dire chi si siede. Si può aprire lo stesso"],
+      ["The minutes are chosen by the venue, in the settings of the bookings: from never to two hours before", "I minuti li sceglie il locale, nelle impostazioni delle prenotazioni: da mai a due ore prima"],
+      ["A booking moves to another table with two touches, from the plan or from the list of the bookings; tables already booked or taken are shown", "Una prenotazione si sposta su un altro tavolo con due tocchi, dalla mappa o dall’elenco delle prenotazioni; si vede quali tavoli sono già prenotati o occupati"],
+      ["Chairs, tables and corners drawn as you like: solid chairs, circles, thick arcs, lines or none; thin, thick, double or no edge", "Sedie, tavoli e angoli disegnati come vuoi: sedie piene, cerchi, archi spessi, linee o nessuna; bordo sottile, spesso, doppio o assente"]
+    ]
+  },
+  {
     "v": "0.8.0", "date": "2026-12-28", "items": [
       ["Shifts of the staff, by week and by month: who works, when, in which area, with the hours of each one and how many are at work every day", "Turni dello staff, per settimana e per mese: chi lavora, quando, in quale area, con le ore di ognuno e quanti sono al lavoro ogni giorno"],
       ["A shift for several days at once, the hours used most with a touch, and a week copied onto the ones after", "Un turno per più giorni in una volta, gli orari più usati con un tocco, e una settimana copiata su quelle dopo"],

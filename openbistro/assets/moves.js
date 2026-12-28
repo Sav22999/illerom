@@ -2,7 +2,7 @@
  * Moving people about: a whole order or a few people to another table, tables put together for an evening, chairs taken from
  * another table. What can be done is worked out here as the server does (lib/seating.php), which has the last word.
  */
-import { h, put, dialog, title, select, stepper, chips, chosen, btn, iconBtn, money } from './ui.js';
+import { h, put, dialog, title, select, stepper, chips, chosen, btn, iconBtn, money, loc, toast, clockTime } from './ui.js';
 import { t } from './i18n.js';
 import { api } from './store.js';
 import { seatPicker, seatsText } from './floor.js';
@@ -21,6 +21,41 @@ function freeChairs(tb, tables, orders, except) {
   return Math.max(0, tb.chairs - lent - sitting);
 }
 
+/** A booking whose table is no longer free for others: as not_booked() in lib/bookings.php. */
+export const heldNow = (b, hold) => !!b && !!hold && Date.parse(b.date) - Date.now() < hold * 60000;
+const clash = ['table_booked', 'booking_clash'];
+/** Does it; when a table is booked for somebody else it asks, and does it all the same. run(force): the call to the API. */
+export async function forced(run) {
+  try { return await run({}); } catch (e) {
+    if (!clash.includes(e?.code)) throw e;
+    const sure = await new Promise((done) => { let yes = false; dialog({ title: t('force_q'), width: '26rem', body: h('p', t(e.code === 'table_booked' ? 'force_table' : 'force_booking')), actions: [{ label: t('cancel') }, { label: t('force_go'), primary: true, run: () => { yes = true; } }], onclose: () => done(yes) }); });
+    if (!sure) throw e;
+    return run({ force: true });
+  }
+}
+
+/** The tables for a select, the ones that suit best first. from, to: the hours, as numbers; clock(date): how an hour is written. */
+export function tableChoices(rooms, { people, from, to, except, bookings, orders = [], clock }) {
+  const taken = (id) => bookings.find((x) => x.id !== except && x.table === id && ['asked', 'confirmed', 'arrived'].includes(x.status) && Date.parse(x.date) < to && from < Date.parse(x.date) + x.minutes * 60000);
+  const busy = (id) => orders.some((o) => tablesOf(o).includes(id));
+  const rank = (x) => (taken(x.id) && !x.shared ? 1e6 : 0) + (busy(x.id) && !x.shared ? 1e5 : 0) + (x.places < people ? 1e4 : 0) + Math.abs(x.places - people);
+  return rooms.flatMap((r) => r.tables.map((x) => ({ ...x, room: r.name }))).sort((x, y) => rank(x) - rank(y)).map((x) => { const w = taken(x.id); return [String(x.id), t('table_n', { name: x.name }), [x.room, t('n_places', { n: x.places }), w ? t('table_taken_by', { name: w.name, time: clock(w.date) }) : null, busy(x.id) && !x.shared ? t('busy_now') : null].filter(Boolean).join(' · ')]; });
+}
+
+/** A booking to another table. f: {rooms, bookings of that day, orders}. */
+export function moveBooking(v, b, f, done) {
+  const clock = (iso) => new Intl.DateTimeFormat(loc(), { hour: '2-digit', minute: '2-digit', timeZone: v.timezone }).format(new Date(iso)), from = Date.parse(b.date);
+  const all = tableChoices(f.rooms, { people: b.people, from, to: from + b.minutes * 60000, except: b.id, bookings: f.bookings, orders: f.orders, clock }).filter(([id]) => Number(id) !== b.table);
+  const to = select(t('table_field'), '', [...all, ['none', t('table_later')]], { searchable: all.length > 8, required: true, placeholder: t('choose_table') });
+  dialog({ title: t('booking_move'), width: '28rem', body: h('div.stack', h('p', t('booked_for', { name: b.name, n: b.people, time: clock(b.date) })), to), actions: [{ label: t('cancel') }, { label: t('move'), primary: true, run: async () => {
+    if (!to.value) throw { code: 'choose_table' };
+    const table = to.value === 'none' ? null : Number(to.value);
+    await forced((force) => api('booking.move', { venue: v.id, id: b.id, table, ...force }));
+    toast(table ? t('booking_moved', { name: f.rooms.flatMap((r) => r.tables).find((x) => x.id === table).name }) : t('saved'));
+    done();
+  } }] });
+}
+
 /** Tables to put together with one, and chairs to bring to it. .value is what order.open and order.arrange want; .places how many can sit. */
 export function arranger(f, tb, o = null) {
   const tables = f.rooms.flatMap((r) => r.tables);
@@ -28,7 +63,7 @@ export function arranger(f, tb, o = null) {
   const near = (x) => Math.hypot(x.x + x.w / 2 - tb.x - tb.w / 2, x.y + x.h / 2 - tb.y - tb.h / 2);
   const free = room.tables.filter((x) => x.id !== tb.id && !x.shared && !f.orders.some((y) => y.id !== o?.id && tablesOf(y).includes(x.id))).sort((a, b) => near(a) - near(b));
   const lent = new Map((o?.chairs || []).map((c) => [c.table, c.n]));
-  const joined = free.length ? chips(t('join_with'), o ? o.joined.map(String) : [], free.map((x) => [String(x.id), x.name])) : null;
+  const joined = free.length ? chips(t('join_with'), o ? o.joined.map(String) : [], free.map((x) => { const b = f.bookings.find((y) => y.table === x.id); return [String(x.id), heldNow(b, f.hold) ? t('name_booked', { name: x.name, time: clockTime(b.date) }) : x.name]; })) : null;
   const list = h('div.counts'), more = h('div'), says = h('p.muted.small', { role: 'status' });
   const join = () => (joined ? chosen(joined).map(Number) : []);
   const places = () => [tb, ...tables.filter((x) => join().includes(x.id))].reduce((n, x) => n + x.places, 0);
@@ -62,7 +97,8 @@ function destination(f, o, n, { some = false } = {}) {
   const others = (tb) => f.orders.filter((x) => x.id !== o.id && tablesOf(x).includes(tb.id));
   const taken = (tb) => new Set([...others(tb).flatMap((x) => x.seats), ...(some && tb.id === o.table ? o.seats.slice(0, Math.max(1, o.seats.length - n())) : [])]);
   const possible = (tb) => (tb.shared ? tb.id !== o.table || some || others(tb).length : !own.includes(tb.id) || (!some && o.joined.length > 0));
-  const says = (tb) => (tb.shared ? t('seats_free', { n: tb.places - taken(tb).size }) : others(tb).length ? t('move_join') : t('free'));
+  const booking = (tb) => f.bookings.find((x) => x.table === tb.id);
+  const says = (tb) => (tb.shared ? t('seats_free', { n: tb.places - taken(tb).size }) : others(tb).length ? t('move_join') : booking(tb) ? t('booked_at', { time: clockTime(booking(tb).date) }) : t('free'));
   const to = select(t('move_to'), '', f.rooms.flatMap((r) => r.tables.filter(possible).map((x) => [String(x.id), t('table_n', { name: x.name }) + (f.rooms.length > 1 ? ` · ${r.name}` : ''), says(x)])), { searchable: true, required: true, placeholder: t('choose_table') });
   let picker = null, party = null;
   const extra = h('div.stack');
@@ -100,7 +136,7 @@ function destination(f, o, n, { some = false } = {}) {
 export async function moveAll(v, o, done) {
   const f = await api('floor', null, { venue: v.id });
   const to = destination(f, o, () => o.people);
-  dialog({ title: t('order_move'), body: h('div.stack', h('p', t('move_text')), o.joined.length || o.chairs.length ? h('p.muted.small', t('move_apart')) : null, to), actions: [{ label: t('cancel') }, { label: t('move'), primary: true, run: async () => done(await api('order.move', { venue: v.id, id: o.id, ...to.read() })) }] });
+  dialog({ title: t('order_move'), body: h('div.stack', h('p', t('move_text')), o.joined.length || o.chairs.length ? h('p.muted.small', t('move_apart')) : null, to), actions: [{ label: t('cancel') }, { label: t('move'), primary: true, run: async () => { const x = to.read(); done(await forced((force) => api('order.move', { venue: v.id, id: o.id, ...x, ...force }))); } }] });
 }
 
 /** Some of the people, with the dishes they take along. */
@@ -123,7 +159,8 @@ export async function moveSome(v, o, done) {
   draw();
   dialog({ title: t('order_split'), width: '32rem', body: h('div.stack.big', h('div.stack.tight', known ? h('strong', t('who_moves')) : null, who), to, lines.length ? h('section.stack.tight', title(t('dishes_along'), 3), list) : null), actions: [{ label: t('cancel') }, { label: t('move'), primary: true, run: async () => {
     if (!n()) throw { code: 'choose_people' };
-    await done(await api('order.split', { venue: v.id, id: o.id, ...(known ? { persons: persons() } : { people: n() }), lines: [...take].filter(([, k]) => k).map(([id, qty]) => ({ id, qty })), ...to.read() }));
+    const x = to.read();
+    await done(await forced((force) => api('order.split', { venue: v.id, id: o.id, ...(known ? { persons: persons() } : { people: n() }), lines: [...take].filter(([, k]) => k).map(([id, qty]) => ({ id, qty })), ...x, ...force })));
   } }] });
 }
 
@@ -133,5 +170,5 @@ export async function arrange(v, o, done) {
   const tb = f.rooms.flatMap((r) => r.tables).find((x) => x.id === o.table);
   if (!tb) return;
   const box = arranger(f, tb, o);
-  dialog({ title: t('order_arrange'), body: h('div.stack', h('p', t('arrange_text')), box), actions: [{ label: t('cancel') }, { label: t('save'), primary: true, run: async () => done(await api('order.arrange', { venue: v.id, id: o.id, ...box.value })) }] });
+  dialog({ title: t('order_arrange'), body: h('div.stack', h('p', t('arrange_text')), box), actions: [{ label: t('cancel') }, { label: t('save'), primary: true, run: async () => done(await forced((force) => api('order.arrange', { venue: v.id, id: o.id, ...box.value, ...force }))) }] });
 }

@@ -96,10 +96,18 @@ function colors_of(array $v): ?array
     return json_decode((string)$v['colors'], true) ?: null;
 }
 
+/** How chairs and tables can be drawn: the first of each is the usual one, and is not kept. */
+const LOOKS = ['chairs' => ['full', 'round', 'arc', 'line', 'none'], 'tops' => ['thin', 'thick', 'double', 'flat'], 'corners' => ['soft', 'sharp', 'round']];
+
+function look_of(array $v): ?array
+{
+    return json_decode((string)$v['look'], true) ?: null;
+}
+
 function rooms_route(string $r): void
 {
     switch ($r) {
-        case 'floor.colors': // {venue, colors: {free?, taken?, ready?, asks?, booked?} | null}: the states left out keep the original
+        case 'floor.look': // {venue, colors: {free?, taken?, ready?, asks?, booked?} | null, look: {chairs?, tops?, corners?} | null}: what is left out is as in the original
             $u = writer();
             [$v] = my_venue(venue_id(), $u, 'venue.edit');
             $in = body()['colors'] ?? null;
@@ -109,7 +117,12 @@ function rooms_route(string $r): void
                 if (!in_array($k, TABLE_STATES, true) || !is_string($c) || !preg_match('/^#[0-9a-f]{6}$/i', $c)) fail('color_invalid', 422);
                 $out[$k] = strtolower($c);
             }
-            q('UPDATE ' . t('venues') . ' SET colors = ? WHERE id = ?', [$out ? json_encode($out) : '', $v['id']]);
+            $look = [];
+            foreach ((array)(body()['look'] ?? []) as $k => $x) {
+                if (!isset(LOOKS[$k]) || !in_array($x, LOOKS[$k], true)) fail('bad_request', 422);
+                if ($x !== LOOKS[$k][0]) $look[$k] = $x;
+            }
+            q('UPDATE ' . t('venues') . ' SET colors = ?, look = ? WHERE id = ?', [$out ? json_encode($out) : '', $look ? json_encode($look) : '', $v['id']]);
             touch_venue((int)$v['id']);
             send_json(['ok' => true]);
 

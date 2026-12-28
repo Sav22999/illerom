@@ -3,7 +3,7 @@
  * OpenBistro — bookings, and what customers do by themselves: booking from the public page (m/<venue>/book) and ordering
  * from the QR code of their table (t/<code>). Customers have no account.
  *
- * Staff:      bookings (a day, and what waits for an answer), booking.save, booking.status, booking.settings
+ * Staff:      bookings (a day, and what waits for an answer), booking.save, booking.status, booking.move, booking.settings
  *             table.codes (the QR codes), table.code.new, table.settings
  * Customers:  book.slots, book.send, book.cancel;  guest.table, guest.order, guest.call
  */
@@ -13,6 +13,7 @@ declare(strict_types=1);
 const BOOKING_STATUS = ['asked', 'confirmed', 'arrived', 'noshow', 'cancelled'];
 const SLOT_MINUTES = 30;        // between two times that can be booked
 const BOOK_NOTICE = 30;         // minutes: not later than this before coming
+const BOOK_LATE = 45;           // minutes: how long a table waits for who booked it
 const GUEST_LINES = 30;         // dishes in one order from the table
 const GUEST_WAITING = 40;       // dishes of a table that wait for the staff
 
@@ -32,8 +33,15 @@ function booking_out(array $b): array
 /** The bookings of the next hours that have a table: shown on the plan of the rooms. */
 function floor_bookings(array $v): array
 {
-    return array_map(fn($b) => ['id' => (int)$b['id'], 'table' => (int)$b['table_id'], 'name' => $b['name'], 'people' => (int)$b['people'], 'date' => iso($b['at'])],
-        q('SELECT * FROM ' . t('bookings') . " WHERE venue_id = ? AND status = 'confirmed' AND table_id IS NOT NULL AND at > ? AND at < ? ORDER BY at", [$v['id'], gmdate('Y-m-d H:i:s', time() - 2700), gmdate('Y-m-d H:i:s', time() + 3 * 3600)])->fetchAll());
+    return array_map(fn($b) => ['id' => (int)$b['id'], 'table' => (int)$b['table_id'], 'name' => $b['name'], 'people' => (int)$b['people'], 'date' => iso($b['at']), 'minutes' => (int)$b['minutes'], 'status' => $b['status']],
+        q('SELECT * FROM ' . t('bookings') . " WHERE venue_id = ? AND status = 'confirmed' AND table_id IS NOT NULL AND at > ? AND at < ? ORDER BY at", [$v['id'], gmdate('Y-m-d H:i:s', time() - BOOK_LATE * 60), gmdate('Y-m-d H:i:s', time() + 3 * 3600)])->fetchAll());
+}
+
+/** A table that is booked for the next minutes (as many as the venue decides) is no longer free, but for who booked it. */
+function not_booked(array $v, array $table, int $except = 0): void
+{
+    if ((int)$table['shared'] || !(int)$v['book_hold']) return;
+    if (q('SELECT id FROM ' . t('bookings') . " WHERE table_id = ? AND id <> ? AND status = 'confirmed' AND at > ? AND at < ? LIMIT 1", [$table['id'], $except, gmdate('Y-m-d H:i:s', time() - BOOK_LATE * 60), gmdate('Y-m-d H:i:s', time() + $v['book_hold'] * 60)])->fetch()) fail('table_booked', 409);
 }
 
 function a_day(string $day): string
@@ -175,7 +183,7 @@ function bookings_route(string $r): void
             $of = fn(string $where, array $args) => array_map('booking_out', q('SELECT * FROM ' . t('bookings') . " WHERE venue_id = ? AND name <> '' AND $where ORDER BY at, id LIMIT 500", [$v['id'], ...$args])->fetchAll());
             send_json(['ok' => true, 'rev' => (string)$v['rev'], 'day' => $day, 'bookings' => $of('at >= ? AND at < ?', [local_moment($v, $day, DAY_ENDS), local_moment($v, $next, DAY_ENDS)]), 'waiting' => $of("status = 'asked' AND at > ?", [now_utc()]),
                 'tables' => array_map(fn($r) => ['name' => $r['name'], 'tables' => array_map(fn($x) => ['id' => $x['id'], 'name' => $x['name'], 'places' => $x['places'], 'shared' => $x['shared']], $r['tables'])], rooms_of($v)), 'minutes' => (int)$v['book_minutes'],
-                'settings' => ['on' => (bool)$v['book_on'], 'confirm' => (bool)$v['book_confirm'], 'people' => (int)$v['book_people'], 'seats' => (int)$v['book_seats'], 'minutes' => (int)$v['book_minutes'], 'days' => (int)$v['book_days'], 'url' => $v['slug'] ? public_url($v) . '/book' : null]]);
+                'settings' => ['on' => (bool)$v['book_on'], 'confirm' => (bool)$v['book_confirm'], 'people' => (int)$v['book_people'], 'seats' => (int)$v['book_seats'], 'minutes' => (int)$v['book_minutes'], 'days' => (int)$v['book_days'], 'hold' => (int)$v['book_hold'], 'url' => $v['slug'] ? public_url($v) . '/book' : null]]);
 
         case 'booking.save': // {venue, id?, name, phone, email, people, day, time, minutes?, table, note}
             [$v, $m] = worker(venue_id(), 'bookings');
@@ -188,14 +196,34 @@ function bookings_route(string $r): void
             atomic(fn() => set_booking_status($v, venue_booking((int)(body()['id'] ?? 0), $v), s(body(), 'status', 10)));
             send_json(['ok' => true]);
 
-        case 'booking.settings': // {venue, on, confirm, people, seats, minutes, days}
+        case 'booking.move': // {venue, id, table (null: to choose later), force}: to another table, that nobody else has booked for those hours (or with force)
+            [$v] = worker(venue_id(), 'bookings');
+            atomic(function () use ($v): void {
+                hold_venue((int)$v['id']);
+                $in = body();
+                $b = venue_booking((int)($in['id'] ?? 0), $v);
+                if (!in_array($b['status'], ['asked', 'confirmed'], true)) fail('not_found', 404);
+                $table = null;
+                if (!empty($in['table'])) {
+                    $table = q('SELECT * FROM ' . t('tables') . ' WHERE id = ? AND venue_id = ?', [(int)$in['table'], $v['id']])->fetch();
+                    if (!$table) fail('not_found', 404);
+                    if (!(int)$table['shared'] && empty($in['force']) && q('SELECT id FROM ' . t('bookings') . " WHERE table_id = ? AND id <> ? AND status IN ('asked', 'confirmed', 'arrived') AND at < ? + INTERVAL ? MINUTE AND at + INTERVAL minutes MINUTE > ? LIMIT 1", [$table['id'], $b['id'], $b['at'], $b['minutes'], $b['at']])->fetch()) fail('booking_clash', 409);
+                }
+                q('UPDATE ' . t('bookings') . ' SET table_id = ? WHERE id = ?', [$table['id'] ?? null, $b['id']]);
+                booking_event($v, venue_booking((int)$b['id'], $v), 'booking.changed');
+                touch_venue((int)$v['id']);
+            });
+            send_json(['ok' => true]);
+
+        case 'booking.settings': // {venue, on, confirm, people, seats, minutes, days, hold}
             $u = writer();
             [$v] = my_venue(venue_id(), $u, 'venue.edit');
             $b = body();
             if (!empty($b['on']) && !array_filter(hours_of($v))) fail('book_hours', 422);
             if (!empty($b['on']) && !$v['slug']) fail('book_address', 422);
-            q('UPDATE ' . t('venues') . ' SET book_on = ?, book_confirm = ?, book_people = ?, book_seats = ?, book_minutes = ?, book_days = ? WHERE id = ?',
-                [(int)!empty($b['on']), (int)!empty($b['confirm']), between($b, 'people', 1, 100), between($b, 'seats', 0, 5000), between($b, 'minutes', 30, 480), between($b, 'days', 1, 365), $v['id']]);
+            q('UPDATE ' . t('venues') . ' SET book_on = ?, book_confirm = ?, book_people = ?, book_seats = ?, book_minutes = ?, book_days = ?, book_hold = ? WHERE id = ?',
+                [(int)!empty($b['on']), (int)!empty($b['confirm']), between($b, 'people', 1, 100), between($b, 'seats', 0, 5000), between($b, 'minutes', 30, 480), between($b, 'days', 1, 365), isset($b['hold']) ? between($b, 'hold', 0, 180) : (int)$v['book_hold'], $v['id']]);
+            touch_venue((int)$v['id']);
             send_json(['ok' => true]);
 
         case 'table.codes': // the addresses in the QR codes of the tables
@@ -301,7 +329,7 @@ function bookings_route(string $r): void
                 // at a shared table strangers sit side by side: there the staff always has a look
                 $straight = (int)$v['table_orders'] === 2 && !$seat && $o && $o['opened_by'] !== '';
                 hold_venue((int)$v['id']);
-                $o = $o ?: venue_order(take_table($v, (int)$x['id'], ['seats' => $seat ? [$seat] : null], ''), $v);
+                $o = $o ?: venue_order(take_table($v, (int)$x['id'], ['seats' => $seat ? [$seat] : null, 'force' => true], ''), $v);
                 $batch = add_lines($v, $o, $lines, '', $straight ? 'sent' : 'asked', true);
                 if ($straight) {
                     hold_courses($batch);
@@ -324,7 +352,7 @@ function bookings_route(string $r): void
                 if (!in_array($what, ['waiter', 'bill'], true) || ($what === 'bill' && !$o)) fail('bad_request', 422);
                 if (!$o) {
                     hold_venue((int)$v['id']);
-                    $o = venue_order(take_table($v, (int)$x['id'], ['seats' => $seat ? [$seat] : null], ''), $v);
+                    $o = venue_order(take_table($v, (int)$x['id'], ['seats' => $seat ? [$seat] : null, 'force' => true], ''), $v);
                 }
                 q('UPDATE ' . t('orders') . ' SET calls = ? WHERE id = ?', [$what, $o['id']]);
                 touch_venue((int)$v['id']);

@@ -247,22 +247,38 @@ blockquote { margin: 0; padding: 12px 16px; border-left: 3px solid var(--coral);
 .tb { position: absolute; padding: 0; border: 0; background: none; font: inherit; color: var(--sav-color-text); cursor: pointer; touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
 .tb::after { content: ''; position: absolute; inset: min(0px, calc((100% - 44px) / 2)); } /* a finger always finds it */
 .tb-body { position: absolute; inset: 0; transform: rotate(var(--turn, 0deg)); }
-.tb-body i { position: absolute; transform: translate(-50%, -50%); border-radius: 32%; background: var(--sav-color-border-strong); }
+.tb-body i { --chair: var(--sav-color-border-strong); position: absolute; transform: translate(-50%, -50%) rotate(var(--face, 0deg)); border-radius: 32%; background: var(--chair); }
 .tb-top { position: absolute; inset: 0; border-radius: 14%/14%; background: var(--top, var(--sav-color-surface)); border: 2px solid var(--edge, var(--sav-color-border-strong)); }
 .tb.rect .tb-top { border-radius: 12px; }
 .tb.round .tb-top, .tb.oval .tb-top { border-radius: 50%; }
 .tb.counter .tb-top { border-radius: 8px; }
+/* how a venue wants them drawn (LOOKS in floor.js) */
+.chairs-round .tb-body i { border-radius: 50%; }
+.chairs-none .tb:not(.shared) .tb-body i { display: none; }
+:is(.chairs-arc, .chairs-line) .tb-body i { background: none; }
+:is(.chairs-arc, .chairs-line) .tb-body i::before { content: ''; position: absolute; }
+.chairs-arc .tb-body i::before { inset: 6% -10% -26%; border: calc(100cqi / var(--cols) * .3) solid var(--chair); border-radius: 50%; clip-path: inset(0 0 44% 0); }
+.chairs-line .tb-body i::before { inset: 22% 0 42%; border-radius: 99px; background: var(--chair); }
+.tops-thick .tb-top { border-width: max(3px, calc(100cqi / var(--cols) * .26)); }
+.tops-thick .tb.held .tb-top { border-width: max(3px, calc(100cqi / var(--cols) * .2)); }
+.tops-double .tb-top { box-shadow: inset 0 0 0 max(2px, calc(100cqi / var(--cols) * .14)) var(--top, var(--sav-color-surface)), inset 0 0 0 max(3.5px, calc(100cqi / var(--cols) * .2)) var(--edge, var(--sav-color-border-strong)); }
+.tops-flat .tb:not(.booked, .chosen) .tb-top { border-color: transparent; background-clip: border-box; background-origin: border-box; box-shadow: 0 1px 4px rgb(16 32 31 / .22); }
+.corners-sharp .tb:is(.square, .rect, .counter) .tb-top { border-radius: 2px; }
+.corners-round .tb:is(.square, .rect, .counter) .tb-top { border-radius: calc(100cqi / var(--cols) * .95); }
 .tb-text { position: absolute; inset: 0; display: grid; place-content: center; justify-items: center; gap: 1px; line-height: 1.12; text-align: center; color: var(--ink, inherit); pointer-events: none; white-space: nowrap; }
 .tb-text b { font-size: clamp(.8rem, 2.5cqi, 1.35rem); }
 .tb-text small { font-size: clamp(.62rem, 1.5cqi, .85rem); font-weight: 550; }
 .tb-text sav-icon { font-size: clamp(.8rem, 2cqi, 1.2rem); }
-@container (max-width: 520px) { .tb.small:not(.free) .tb-text small { display: none; } }
+@container (max-width: 520px) { .tb.small:not(.free) .tb-text small, .tb.held .tb-text sav-icon { display: none; } }
 .tb.free { --top: var(--c-free, var(--sav-color-surface)); --edge: var(--c-free-edge, var(--sav-color-border-strong)); --ink: var(--c-free-ink, inherit); }
 .tb.taken { --top: var(--c-taken, var(--teal)); --edge: var(--c-taken-edge, var(--teal)); --ink: var(--c-taken-ink, #fff); }
 .tb.ready { --top: var(--c-ready, var(--yellow)); --edge: var(--c-ready-edge, #d9a215); --ink: var(--c-ready-ink, #3a2a00); }
 .tb.asks { --top: var(--c-asks, var(--coral)); --edge: var(--c-asks-edge, #d94b33); --ink: var(--c-asks-ink, #2b0a04); }
 .tb.booked { --edge: var(--c-booked, var(--coral)); }
 .tb.booked .tb-top { border-style: dashed; }
+/* booked for the next minutes: no longer free */
+.tb.held { --stripe: color-mix(in srgb, var(--c-booked, var(--coral)) 22%, transparent); }
+.tb.held .tb-top { background: repeating-linear-gradient(45deg, var(--stripe) 0 5px, transparent 5px 12px), var(--top, var(--sav-color-surface)); border-width: 3px; }
 .sav-theme-dark .tb.taken { --top: var(--c-taken, #367686); --edge: var(--c-taken-edge, #63aabb); }
 @media (prefers-color-scheme: dark) { .sav-theme-auto .tb.taken { --top: var(--c-taken, #367686); --edge: var(--c-taken-edge, #63aabb); } }
 .legend { display: flex; flex-wrap: wrap; gap: 6px 18px; }
@@ -274,7 +290,9 @@ blockquote { margin: 0; padding: 12px 16px; border-left: 3px solid var(--coral);
 @media (prefers-color-scheme: dark) { .sav-theme-auto .legend .taken { background: var(--c-taken, #367686); border-color: var(--c-taken-edge, #63aabb); } }
 .legend .ready { background: var(--c-ready, var(--yellow)); border-color: var(--c-ready-edge, #d9a215); }
 .legend .asks { background: var(--c-asks, var(--coral)); border-color: var(--c-asks-edge, #d94b33); }
-.legend .booked { border: 2px dashed var(--c-booked, var(--coral)); }
+.legend .booked, .legend .held { border: 2px dashed var(--c-booked, var(--coral)); }
+.legend .held { background: repeating-linear-gradient(45deg, color-mix(in srgb, var(--c-booked, var(--coral)) 34%, transparent) 0 3px, transparent 3px 6px), var(--c-free, var(--sav-color-surface)); }
+.tile.st-held { background: repeating-linear-gradient(45deg, color-mix(in srgb, var(--c-booked, var(--coral)) 24%, transparent) 0 4px, transparent 4px 9px), var(--c-free, var(--sav-color-surface)); border: 2px dashed var(--c-booked, var(--coral)); color: var(--c-free-ink, var(--sav-color-text)); }
 .painted .tile.st-free { background: var(--c-free, #ffffff); color: var(--c-free-ink, #10201f); }
 .painted .tile.st-taken { background: var(--c-taken, var(--teal)); color: var(--c-taken-ink, #fff); }
 .painted .tile.st-ready { background: var(--c-ready, var(--yellow)); color: var(--c-ready-ink, #3a2a00); }
@@ -288,11 +306,14 @@ blockquote { margin: 0; padding: 12px 16px; border-left: 3px solid var(--coral);
 .plan.editing .tb.chosen .tb-top { border-width: 3px; box-shadow: 0 6px 18px rgb(0 0 0 / .18); }
 .shapes { display: grid; gap: 10px; grid-template-columns: repeat(auto-fill, minmax(96px, 1fr)); }
 .shape { display: grid; justify-items: center; align-content: center; gap: 10px; min-height: 92px; padding: 10px 4px; font: 550 .85rem/1.2 var(--sav-font); color: inherit; background: var(--sav-color-surface); border: 1px solid var(--sav-color-border); border-radius: 14px; cursor: pointer; touch-action: manipulation; }
-.shape i { display: block; width: 32px; height: 32px; border: 2.5px solid var(--sav-color-primary); border-radius: 7px; }
-.shape i.round { border-radius: 50%; }
-.shape i.rect { width: 50px; }
-.shape i.oval { width: 50px; border-radius: 50%; }
-.shape i.counter { width: 58px; height: 16px; margin: 8px 0; }
+.shape[aria-pressed='true'] { border-color: var(--sav-color-primary); box-shadow: inset 0 0 0 1px var(--sav-color-primary); background: color-mix(in srgb, var(--sav-color-primary) 9%, var(--sav-color-surface)); }
+.plan.mini { display: block; width: 58px; border: 0; border-radius: 0; background: none; }
+.mini .tb { cursor: inherit; }
+.shape > i { display: block; width: 32px; height: 32px; border: 2.5px solid var(--sav-color-primary); border-radius: 7px; }
+.shape > i.round { border-radius: 50%; }
+.shape > i.rect { width: 50px; }
+.shape > i.oval { width: 50px; border-radius: 50%; }
+.shape > i.counter { width: 58px; height: 16px; margin: 8px 0; }
 @media (min-width: 1100px) { .arrange { grid-template-columns: minmax(0, 1fr) 320px; } }
 
 /* an order: the menu and the ticket side by side, or one at a time on a phone */
@@ -398,10 +419,10 @@ sav-number-input { min-width: 0; width: 100%; }
 }
 
 /* shared tables: chairs with a number, and the seats of a party */
-.tb-body i span { position: absolute; inset: 0; display: grid; place-items: center; font: 650 clamp(.55rem, 1.35cqi, .8rem)/1 var(--sav-font); transform: rotate(calc(-1 * var(--turn, 0deg))); color: var(--sav-color-text); }
-.tb-body i.on { background: var(--c-taken, var(--teal)); }
-.sav-theme-dark .tb-body i.on { background: var(--c-taken, #63aabb); }
-@media (prefers-color-scheme: dark) { .sav-theme-auto .tb-body i.on { background: var(--c-taken, #63aabb); } }
+.tb-body i span { position: absolute; inset: 0; display: grid; place-items: center; font: 650 clamp(.55rem, 1.35cqi, .8rem)/1 var(--sav-font); transform: rotate(calc(-1 * var(--turn, 0deg) - var(--face, 0deg))); color: var(--sav-color-text); }
+.tb-body i.on { --chair: var(--c-taken, var(--teal)); }
+.sav-theme-dark .tb-body i.on { --chair: var(--c-taken, #63aabb); }
+@media (prefers-color-scheme: dark) { .sav-theme-auto .tb-body i.on { --chair: var(--c-taken, #63aabb); } }
 .seat-plan .plan { border: 0; background: none; }
 .seat-plan .tb { cursor: default; }
 .seat-plan .tb-text { display: none; }

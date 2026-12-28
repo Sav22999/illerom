@@ -5,7 +5,7 @@ import { S, api, take } from './store.js';
 import { shell, route, sections } from './app.js';
 import * as developers from './developers.js';
 import * as stats from './stats.js';
-import { colorsCard } from './colors.js';
+import { lookCard } from './colors.js';
 import { DAILY } from './pages.js';
 
 const place = (v) => [kind(v.kind), v.city].filter(Boolean).join(' · ');
@@ -276,10 +276,10 @@ function settings(root, v) {
   if (edit) {
     const f = venueForm(v);
     const cover = priceField(t('cover'), v.cover || null, v.currency, { help: t('cover_help') }), service = field(t('service'), v.service || '', { inputmode: 'decimal', autocomplete: 'off', maxlength: 4, help: t('service_help') });
-    const tips = toggle(t('tips_on'), v.tips, t('tips_help')), taxes = taxEditor(v.taxes), colors = colorsCard(v.colors);
+    const tips = toggle(t('tips_on'), v.tips, t('tips_help')), taxes = taxEditor(v.taxes), looks = lookCard(v.colors, v.look);
     service.append(h('span.muted', { slot: 'suffix' }, '%'));
-    add(root, h('sav-card', h('div.stack', title(t('the_venue')), f.main)), h('sav-card', h('div.stack', title(t('contacts'), 2, { subtitle: t('contacts_text') }), f.contacts)), h('sav-card', h('div.stack', title(t('rules')), f.rules)), h('sav-card', h('div.stack', title(t('bill')), h('div.two', cover, service), h('p.muted.small', t('cover_text')), tips)), h('sav-card', h('div.stack', title(t('taxes'), 2, { subtitle: t('taxes_t') }), taxes.box)), colors,
-      h('div.row.end', primary(t('save'), { size: 'lg', onclick: async () => { const bill = { venue: v.id, cover: cover.cents, service: Number(String(service.value || '0').replace(',', '.')), tips: !!tips.checked }; take(await api('venue.save', { id: v.id, ...f.values() })); await api('bill.settings', bill); await api('floor.colors', { venue: v.id, colors: colors.value }); await api('taxes.save', { venue: v.id, taxes: taxes.read() }); toast(t('saved')); route(); } })));
+    add(root, h('sav-card', h('div.stack', title(t('the_venue')), f.main)), h('sav-card', h('div.stack', title(t('contacts'), 2, { subtitle: t('contacts_text') }), f.contacts)), h('sav-card', h('div.stack', title(t('rules')), f.rules)), h('sav-card', h('div.stack', title(t('bill')), h('div.two', cover, service), h('p.muted.small', t('cover_text')), tips)), h('sav-card', h('div.stack', title(t('taxes'), 2, { subtitle: t('taxes_t') }), taxes.box)), looks,
+      h('div.row.end', primary(t('save'), { size: 'lg', onclick: async () => { const bill = { venue: v.id, cover: cover.cents, service: Number(String(service.value || '0').replace(',', '.')), tips: !!tips.checked }; take(await api('venue.save', { id: v.id, ...f.values() })); await api('bill.settings', bill); await api('floor.look', { venue: v.id, ...looks.value }); await api('taxes.save', { venue: v.id, taxes: taxes.read() }); toast(t('saved')); route(); } })));
   }
   const leave = () => ask(t('leave_q', { name: v.name }), t('leave_text'), t('leave'), async () => { take(await api('venue.leave', { id: v.id })); go('#/list'); }, { danger: true });
   const remove = () => {

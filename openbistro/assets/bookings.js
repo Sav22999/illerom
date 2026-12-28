@@ -3,6 +3,7 @@ import { h, add, put, icon, btn, primary, iconBtn, ask, dialog, toast, field, it
 import { t } from './i18n.js';
 import { api } from './store.js';
 import { qrPicture, qrButtons } from './menu.js';
+import { forced, moveBooking, tableChoices } from './moves.js';
 
 const DAY = 86400000;
 /** Days are written YYYY-MM-DD and move by the calendar, whatever the clock does. */
@@ -43,9 +44,7 @@ export async function page(box, v, sub, live) {
     /** The tables, with who has them at that time; those with enough places come first. */
     const draw = () => {
       const was = table.firstChild?.value ?? String(b?.table || 'none'), from = moment(String(day.value), String(time.value)), to = from + Number(minutes.value || 120) * 60000, k = Number(n.value) || 1;
-      const taken = (id) => list.find((x) => x.id !== b?.id && x.table === id && ['asked', 'confirmed', 'arrived'].includes(x.status) && Date.parse(x.date) < to && from < Date.parse(x.date) + x.minutes * 60000);
-      const rank = (x) => (taken(x.id) && !x.shared ? 1e6 : 0) + (x.places < k ? 1e4 : 0) + Math.abs(x.places - k);
-      const all = tables().sort((x, y) => rank(x) - rank(y)).map((x) => { const w = taken(x.id); return [String(x.id), t('table_n', { name: x.name }), [x.room, t('n_places', { n: x.places }), w ? t('table_taken_by', { name: w.name, time: clock(w.date) }) : null].filter(Boolean).join(' · ')]; });
+      const all = tableChoices(d.tables, { people: k, from, to, except: b?.id, bookings: list, clock });
       put(table, select(t('table_field'), was, [['none', t('table_later')], ...all], { searchable: all.length > 8 }));
     };
     const moment = (x, y) => { const guess = Date.parse(`${x}T${y || '00:00'}:00Z`); return guess - (Date.parse(`${dayOf(guess)}T${clockIso(guess)}:00Z`) - guess); };
@@ -72,7 +71,7 @@ export async function page(box, v, sub, live) {
     const where = select(t('table_field'), String(b.table || 'none'), [['none', t('arrived_only'), t('arrived_only_t')], ...tables().filter((x) => !x.shared).sort((x, y) => (x.places < b.people) - (y.places < b.people) || x.places - y.places).map((x) => [String(x.id), t('table_n', { name: x.name }), `${x.room} · ${t('n_places', { n: x.places })}`])], { searchable: tables().length > 8 });
     dialog({ title: t('arrived_q', { name: b.name }), width: '26rem', body: h('div.stack', h('p', t('arrived_t')), where), actions: [{ label: t('cancel') }, { label: t('go_on'), primary: true, run: async () => {
       if (where.value === 'none') { await set(b, 'arrived'); return; }
-      const { order: o } = await api('order.open', { venue: v.id, table: Number(where.value), people: b.people, note: [b.name, b.note].filter(Boolean).join(' · ').slice(0, 300), booking: b.id });
+      const { order: o } = await forced((force) => api('order.open', { venue: v.id, table: Number(where.value), people: b.people, note: [b.name, b.note].filter(Boolean).join(' · ').slice(0, 300), booking: b.id, ...force }));
       go(`${v.base}/tables/${o.id}`);
     } }] });
   }
@@ -90,6 +89,7 @@ export async function page(box, v, sub, live) {
         h('sav-divider'),
         h('div.row.wrap', b.status === 'asked' ? primary(t('accept'), { icon: 'check', onclick: act(() => set(b, 'confirmed')) }) : null, open ? btn(t('they_are_here'), { icon: 'door-open', variant: b.status === 'confirmed' ? 'primary' : 'neutral', appearance: b.status === 'confirmed' ? 'solid' : 'outline', onclick: act(() => arrived(b)) }) : null,
           btn(t('edit'), { icon: 'edit', onclick: act(() => form(b)) }),
+          open ? btn(t('booking_move'), { icon: 'armchair', onclick: act(() => { moveBooking(v, b, { rooms: d.tables, bookings: d.bookings.some((x) => x.id === b.id) ? d.bookings : [] }, again); }) }) : null,
           open ? btn(t('no_show'), { icon: 'user-round', onclick: act(() => set(b, 'noshow')) }) : null,
           open ? btn(t(b.status === 'asked' ? 'decline' : 'booking_cancel'), { icon: 'x', variant: 'danger', onclick: act(() => { ask(t('booking_cancel_q', { name: b.name }), t(b.email ? 'booking_cancel_mail' : 'booking_cancel_call'), t(b.status === 'asked' ? 'decline' : 'booking_cancel'), () => set(b, 'cancelled'), { danger: true }); }) }) : null,
           !open ? btn(t('booking_back'), { icon: 'undo', onclick: act(() => set(b, 'confirmed')) }) : null,
@@ -132,10 +132,12 @@ async function settings(box, v, live) {
   const on = toggle(t('book_on'), s.on, t('book_on_t')), confirm = toggle(t('book_confirm'), s.confirm, t('book_confirm_t'));
   const most = stepper(t('book_people'), s.people, 1, 100, { help: t('book_people_t') }), seats = stepper(t('book_seats'), s.seats, 0, 5000, { help: t('book_seats_t') });
   const minutes = select(t('book_minutes'), String(s.minutes), [...new Set([60, 90, 120, 150, 180, 240, s.minutes])].sort((x, y) => x - y).map((m) => [String(m), stay(m)])), days = select(t('book_days'), String(s.days), [...new Set([7, 14, 30, 60, 90, 180, 365, s.days])].sort((x, y) => x - y).map((n) => [String(n), t('n_days', { n })]));
-  const save = async () => { await api('booking.settings', { venue: v.id, on: !!on.checked, confirm: !!confirm.checked, people: Number(most.value) || 1, seats: Number(seats.value) || 0, minutes: Number(minutes.value), days: Number(days.value) }); toast(t('saved')); back(); };
+  const hold = select(t('book_hold'), String(s.hold), [...new Set([0, 15, 30, 45, 60, 90, 120, s.hold])].sort((x, y) => x - y).map((m) => [String(m), m ? t('hold_before', { time: m < 60 ? t('n_min', { n: m }) : stay(m) }) : t('hold_never')]), { help: t('book_hold_t') });
+  const save = async () => { await api('booking.settings', { venue: v.id, on: !!on.checked, confirm: !!confirm.checked, people: Number(most.value) || 1, seats: Number(seats.value) || 0, minutes: Number(minutes.value), days: Number(days.value), hold: Number(hold.value) }); toast(t('saved')); back(); };
   add(box, h('div.form.stack.big', h('div.row', iconBtn('arrow-left', t('back'), back), title(t('booking_settings'), 1, { subtitle: t('booking_settings_t') })),
     h('sav-card', h('div.stack', on, confirm)),
     s.url ? h('sav-card', h('div.qr-row', qrPicture(s.url, t('book_page')), h('div.stack', title(t('book_page'), 2, { subtitle: t('book_page_t') }), h('div.copy', h('code', s.url), h('sav-copy-button', { value: s.url, label: t('copy_link') })), h('div.row.wrap', s.on ? btn(t('open_page'), { icon: 'external', href: s.url, target: '_blank' }) : null, qrButtons(s.url, 'book'))))) : h('sav-alert', { variant: 'warning' }, t('err_book_address'), h('div.row.top', btn(t('public_page'), { icon: 'qr-code', href: v.base + '/menu/public' }))),
+    h('sav-card', h('div.stack', title(t('tables')), hold)),
     h('sav-card', h('div.stack', title(t('book_limits')), h('div.two', most, seats), h('div.two', minutes, days))),
     h('div.row.end.bar', btn(t('cancel'), { size: 'lg', onclick: back }), primary(t('save'), { size: 'lg', onclick: save }))));
 }

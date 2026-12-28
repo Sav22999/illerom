@@ -11,7 +11,7 @@ import { floorPlan, tableButton, seatPicker, seatsText } from './floor.js';
 import { editor } from './rooms.js';
 import { codes } from './codes.js';
 import { paint } from './colors.js';
-import { arranger, arrange, chairsNow, moveAll, moveSome, tablesOf } from './moves.js';
+import { arranger, arrange, chairsNow, forced, heldNow, moveAll, moveBooking, moveSome, tablesOf } from './moves.js';
 import { cutText, lineDiscount, linePrice } from './discount.js';
 
 const VIEW = 'openbistro-floor'; // map or list, chosen on this device
@@ -22,6 +22,7 @@ export async function page(box, v, sub, live) {
   if (sub && sub !== 'edit') return order(box, v, sub, live);
   const d = await api('floor', null, { venue: v.id });
   if (!live()) return;
+  paint(d.colors, d.look);
   if (sub === 'edit') { if (!v.can.includes('rooms.edit')) throw { code: 'not_found' }; return editor(box, v, d.rooms); }
   floor(box, v, d);
 }
@@ -29,7 +30,7 @@ export async function page(box, v, sub, live) {
 const people = (n) => (n === 1 ? t('one_person') : t('n_people', { n }));
 export const orderName = (o) => (o.kind === 'table' || o.tableName ? t('table_n', { name: o.tableName }) + (o.seats?.length ? ` · ${seatsText(o.seats)}` : '') : o.name || t('takeaway_n', { n: o.number }));
 
-const stateTile = (ic, cls) => { const x = tile(ic, { free: 4, taken: 3, ready: 2, asks: 1 }[cls]); x.classList.add('st-' + cls); return x; };
+const stateTile = (ic, cls) => { const x = tile(ic, { free: 4, held: 4, taken: 3, ready: 2, asks: 1 }[cls]); x.classList.add('st-' + cls); return x; };
 
 /** What a table needs, the most urgent first: [class, icon, words]. */
 function need(o) {
@@ -60,13 +61,14 @@ function floor(box, v, first) {
   const state = (tb) => (tb.shared ? needShared(tb, parties(tb.id)) : need(at(tb.id)));
   const seated = (tb) => new Map(parties(tb.id).flatMap((o) => o.seats.map((n) => [n, o])));
   const booked = (id) => (d.bookings || []).find((b) => b.table === id);
+  const held = (tb) => !tb.shared && heldNow(booked(tb.id), d.hold);
   const draw = () => {
-    paint(d.colors);
+    paint(d.colors, d.look);
     const room = d.rooms.find((r) => r.id === kept.room) || d.rooms[0];
     const all = d.rooms.flatMap((r) => r.tables);
     const loose = d.orders.filter((o) => !all.some((x) => x.id === o.table));
-    const open = (tb) => { if (tb.shared) { share(v, tb, parties(tb.id), (d.bookings || []).filter((b) => b.table === tb.id)); return; } const o = at(tb.id); if (o) go(`${v.base}/tables/${o.id}`); else sit(v, tb, booked(tb.id), d); };
-    const describe = (tb) => { if (tb.shared) return `${t('table_n', { name: tb.name })}, ${t('shared_table')}: ${state(tb)[2]}, ${t('seats_taken', { n: seated(tb).size, of: tb.places })}`; const o = at(tb.id), b = booked(tb.id); return `${t('table_n', { name: tb.name })}: ${need(o)[2]}${o ? `, ${people(o.people)}, ${elapsed(o.opened)}` : `, ${t('n_places', { n: tb.places })}${b ? `, ${t('booked_at', { time: clockTime(b.date) })}` : ''}`}`; };
+    const open = (tb) => { if (tb.shared) { share(v, tb, parties(tb.id), (d.bookings || []).filter((b) => b.table === tb.id)); return; } const o = at(tb.id); if (o) go(`${v.base}/tables/${o.id}`); else sit(v, tb, booked(tb.id), d, async () => { d = await api('floor', null, { venue: v.id }); draw(); }); };
+    const describe = (tb) => { if (tb.shared) return `${t('table_n', { name: tb.name })}, ${t('shared_table')}: ${state(tb)[2]}, ${t('seats_taken', { n: seated(tb).size, of: tb.places })}`; const o = at(tb.id), b = booked(tb.id); return [`${t('table_n', { name: tb.name })}: ${!o && held(tb) ? t('not_free') : need(o)[2]}`, ...(o ? [people(o.people), elapsed(o.opened)] : [t('n_places', { n: tb.places })]), b && (!o || held(tb)) ? t('booked_at', { time: clockTime(b.date) }) : null].filter(Boolean).join(', '); };
     const parts = [];
     if (wanted) { put(out, results(v, d.orders, wanted, (o) => `${v.base}/tables/${o.id}`)); return; }
     if (d.rooms.length > 1 && view === 'map') {
@@ -85,14 +87,14 @@ function floor(box, v, first) {
         const o = at(tb.id), b = booked(tb.id), [cls, ic, words] = state(tb);
         if (tb.shared) { const on = seated(tb); return tableButton(tb, room, { cls: cls + ' shared', ic, label: describe(tb), title: words, chair: (n) => [on.has(n) ? 'on' : '', ''], lines: [`${on.size}/${tb.places}`], onclick: () => open(tb) }); }
         if (o && o.table !== tb.id) return tableButton({ ...tb, chairs: chairsNow(tb, d.orders) }, room, { cls, ic: 'combine', label: describe(tb), title: words, lines: [], onclick: () => open(tb) });
-        return tableButton({ ...tb, chairs: chairsNow(tb, d.orders) }, room, { cls: !o && b ? 'free booked' : cls, ic, label: describe(tb), title: words, lines: o ? [`${o.people} · ${elapsed(o.opened)}`] : b ? [clockTime(b.date)] : [String(tb.places)], onclick: () => open(tb) });
-      })), h('div.legend.small.muted', [['free', t('free')], ['taken', t('taken')], ['ready', t('ready_to_serve')], ['asks', t('needs_you')], room.tables.some((x) => !at(x.id) && booked(x.id)) ? ['booked', t('booked')] : null].filter(Boolean).map(([c, w]) => h('span', h('i.' + c, { 'aria-hidden': 'true' }), w))));
+        return tableButton({ ...tb, chairs: chairsNow(tb, d.orders) }, room, { cls: o ? (held(tb) ? cls + ' booked' : cls) : held(tb) ? 'free booked held' : b ? 'free booked' : cls, ic: !o && held(tb) ? 'calendar-days' : ic, label: describe(tb), title: !o && held(tb) ? t('not_free') : words, lines: o ? [`${o.people} · ${elapsed(o.opened)}`] : b ? [clockTime(b.date)] : [String(tb.places)], onclick: () => open(tb) });
+      })), h('div.legend.small.muted', [['free', t('free')], ['taken', t('taken')], ['ready', t('ready_to_serve')], ['asks', t('needs_you')], room.tables.some((x) => booked(x.id) && (x.shared || (!at(x.id) ? !held(x) : held(x)))) ? ['booked', t('booked')] : null, room.tables.some((x) => !at(x.id) && held(x)) ? ['held', t('not_free')] : null].filter(Boolean).map(([c, w]) => h('span', h('i.' + c, { 'aria-hidden': 'true' }), w))));
     } else if (room) {
       parts.push(...d.rooms.map((r) => h('section.stack.tight', d.rooms.length > 1 ? title(r.name) : null, h('sav-list', { appearance: 'card' }, r.tables.map((tb) => {
         const o = at(tb.id), b = booked(tb.id), [cls, ic, words] = state(tb);
         if (tb.shared) { const all = parties(tb.id); return item(t('table_n', { name: tb.name }), { button: true, onclick: () => open(tb), prefix: stateTile(ic || 'users', cls), description: [words, t('seats_taken', { n: seated(tb).size, of: tb.places }), all.length ? t(all.length === 1 ? 'one_party' : 'n_parties', { n: all.length }) : null].filter(Boolean).join(' · '), suffix: all.length ? h('strong', money(all.reduce((s, x) => s + x.total, 0), v.currency)) : null }); }
         if (o && o.table !== tb.id) return null; // it is in the row of the table it was put together with
-        return item(o ? orderName(o) : t('table_n', { name: tb.name }), { button: true, onclick: () => open(tb), prefix: stateTile(ic || 'armchair', cls), description: o ? `${words} · ${people(o.people)} · ${elapsed(o.opened)}` : `${words} · ${t('n_places', { n: tb.places })}${b ? ' · ' + t('booked_at', { time: clockTime(b.date) }) : ''}`, suffix: o ? h('strong', money(o.total, v.currency)) : null });
+        return item(o ? orderName(o) : t('table_n', { name: tb.name }), { button: true, onclick: () => open(tb), prefix: !o && held(tb) ? stateTile('calendar-days', 'held') : stateTile(ic || 'armchair', cls), description: [!o && held(tb) ? t('not_free') : words, o ? people(o.people) : t('n_places', { n: tb.places }), o ? elapsed(o.opened) : null, b && (!o || held(tb)) ? t('booked_at', { time: clockTime(b.date) }) + (o ? '' : `: ${b.name}`) : null].filter(Boolean).join(' · '), suffix: o ? h('strong', money(o.total, v.currency)) : null });
       })))));
     } else parts.push(h('sav-card', empty('armchair', t('no_rooms'), t(canEdit ? 'no_rooms_text' : 'no_rooms_staff'), canEdit ? primary(t('rooms_edit'), { icon: 'edit', size: 'lg', href: `${v.base}/tables/edit` }) : null)));
     if (loose.length) parts.push(h('section.stack.tight', title(t('takeaways')), h('sav-list', { appearance: 'card' }, loose.map((o) => { const [cls, ic, words] = need(o); return item(orderName(o), { href: `${v.base}/tables/${o.id}`, prefix: stateTile(ic || 'shopping-bag', cls), description: [words, o.due ? t('for_time', { time: clockTime(o.due) }) : elapsed(o.opened), o.chairs.length ? t('extra_chairs', { n: o.chairs.reduce((s, c) => s + c.n, 0) }) : null, o.phone].filter(Boolean).join(' · '), suffix: h('strong', money(o.total, v.currency)) }); }))));
@@ -117,8 +119,13 @@ export function results(v, orders, wanted, href) {
     description: [dishes.map((x) => `${x.qty}× ${x.name}`).join(', '), o.kind === 'table' && o.name ? o.name : null, o.closed ? t('number_n', { n: o.number }) : elapsed(o.opened)].filter(Boolean).join(' · '), suffix: h('strong', money(o.total, v.currency)) }))));
 }
 
-function sit(v, tb, b, d) {
-  const n = stepper(t('how_many'), b?.people || tb.places, 0, 99);
+/** Somebody sits at a free table. When it is booked, it is said who they are: who booked it, or others, also when the table should wait. */
+function sit(v, tb, b, d, again) {
+  const held = heldNow(b, d.hold), late = b && Date.parse(b.date) < Date.now(), can = v.can.includes('bookings') && v.status !== 'suspended';
+  const who = b ? h('sav-chip-group', { 'aria-label': t('who_sits'), required: true, value: held ? 'booking' : 'others' }, h('sav-chip', { value: 'booking', size: 'lg' }, b.name), h('sav-chip', { value: 'others', size: 'lg' }, t('others_sit'))) : null;
+  let sits = held ? 'booking' : 'others';
+  const theirs = () => sits === 'booking';
+  const n = stepper(t('how_many'), theirs() ? b.people : tb.places, 0, 99);
   // more people than chairs: other tables, or chairs of others
   const more = arranger(d, tb), fold = h('sav-details', h('span', { slot: 'summary' }, t('order_arrange')), more);
   const tight = h('p.small', { role: 'status' });
@@ -126,11 +133,23 @@ function sit(v, tb, b, d) {
   for (const e of ['input', 'change']) n.addEventListener(e, look);
   more.addEventListener('change', look);
   look();
-  const note = field(t('table_note'), b?.name || '', { maxlength: 300, placeholder: t('table_note_ph'), autocomplete: 'off' });
-  dialog({ title: t('table_n', { name: tb.name }), width: '26rem', body: h('div.stack', b ? h('sav-alert', t('booked_for', { name: b.name, n: b.people, time: clockTime(b.date) })) : null, n, tight, fold, note), actions: [{ label: t('cancel') }, { label: t('open_table'), primary: true, run: async () => {
-    const { order: o } = await api('order.open', { venue: v.id, table: tb.id, people: Number(n.value) || 0, note: note.value, ...more.value, ...(b ? { booking: b.id } : {}) });
+  const note = field(t('table_note'), theirs() ? b.name : '', { maxlength: 300, placeholder: t('table_note_ph'), autocomplete: 'off' });
+  const stays = h('p.small', { role: 'status' });
+  const act = (run) => () => { box.hide(); return run(); };
+  const box = dialog({ title: t('table_n', { name: tb.name }), width: '28rem', body: h('div.stack',
+    b ? h('sav-alert', { variant: held ? 'warning' : 'info', heading: held ? t('not_free') : null }, t('booked_for', { name: b.name, n: b.people, time: clockTime(b.date) }),
+      can ? h('div.row.wrap.top', btn(t('booking_move'), { icon: 'armchair', size: 'sm', onclick: act(async () => { const { bookings } = await api('bookings', null, { venue: v.id }); moveBooking(v, bookings.find((x) => x.id === b.id) || b, { ...d, bookings }, again); }) }), late ? btn(t('no_show'), { icon: 'user-round', size: 'sm', onclick: act(async () => { await api('booking.status', { venue: v.id, id: b.id, status: 'noshow' }); toast(t('saved')); await again(); }) }) : null) : null) : null,
+    b ? h('div.stack.tight', h('strong.small', t('who_sits')), who, stays) : null, n, tight, fold, note),
+  actions: [{ label: t('cancel') }, { label: t('open_table'), primary: true, run: async () => {
+    const own = theirs() ? { booking: b.id } : held ? { force: true } : {};
+    const { order: o } = await forced((force) => api('order.open', { venue: v.id, table: tb.id, people: Number(n.value) || 0, note: note.value, ...more.value, ...own, ...force }));
     go(`${v.base}/tables/${o.id}`);
   } }] });
+  if (!b) return;
+  const go1 = box.querySelector('sav-button[slot="footer"][variant="primary"]');
+  const turn = () => { stays.textContent = theirs() ? '' : t(held ? 'stays_booked' : 'free_by', { time: clockTime(b.date) }); stays.hidden = theirs(); go1.textContent = t(held && !theirs() ? 'open_anyway' : 'open_table'); };
+  who.addEventListener('change', () => { sits = String(who.value); n.value = theirs() ? b.people : tb.places; if (theirs() ? !note.value : note.value === b.name) note.value = theirs() ? b.name : ''; turn(); look(); });
+  turn();
 }
 
 /** A shared table: who is there already, and the seats for who arrives. */
@@ -143,7 +162,7 @@ function share(v, tb, orders, bookings) {
   const seat = (b) => { booking = b; picker = seatPicker(tb, taken, b.people); note.value = b.name; put(seats, picker); };
   const box = dialog({ title: t('table_n', { name: tb.name }), width: '32rem', body: h('div.stack.big',
     orders.length ? h('section.stack.tight', title(t('who_is_here')), h('sav-list', { appearance: 'card' }, orders.map((o) => { const [cls, ic, words] = need(o); return item(seatsText(o.seats), { button: true, onclick: () => { box.hide(); go(`${v.base}/tables/${o.id}`); }, prefix: stateTile(ic || 'users', cls), description: `${words} · ${elapsed(o.opened)}`, suffix: h('strong', money(o.total, v.currency)) }); }))) : null,
-    room ? h('section.stack.tight', orders.length ? title(t('who_arrives')) : null, bookings.map((b) => btn(t('seat_booking', { name: b.name, n: b.people, time: clockTime(b.date) }), { icon: 'calendar', block: true, onclick: () => { seat(b); } })), put(seats, picker), note) : h('sav-alert', t('table_full'))),
+    room ? h('section.stack.tight', orders.length ? title(t('who_arrives')) : null, bookings.map((b) => btn(t('seat_booking', { name: b.name, n: b.people, time: clockTime(b.date) }), { icon: 'calendar-days', block: true, onclick: () => { seat(b); } })), put(seats, picker), note) : h('sav-alert', t('table_full'))),
   actions: room ? [{ label: t('cancel') }, { label: t('open_table'), primary: true, run: async () => {
     if (!picker.seats.length) throw { code: 'choose_seats' };
     const { order: o } = await api('order.open', { venue: v.id, table: tb.id, seats: picker.seats, note: note.value, ...(booking ? { booking: booking.id } : {}) });
