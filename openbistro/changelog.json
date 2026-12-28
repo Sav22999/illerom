@@ -1,5 +1,13 @@
 [
   {
+    "v": "0.7.0", "date": "2026-12-28", "items": [
+      ["Statistics: takings, covers, bills, what each person spends and how long a table lasts, always against the days before", "Statistiche: incassi, coperti, conti, quanto spende ogni persona e quanto dura un tavolo, sempre a confronto con i giorni prima"],
+      ["Day by day and hour by hour, to know when more hands are needed", "Giorno per giorno e ora per ora, per sapere quando servono più persone"],
+      ["What sells and what does not, by dish and by category", "Cosa si vende e cosa no, per piatto e per categoria"],
+      ["Bills, days, dishes and taxes to download, for a spreadsheet or for the accountant", "Conti, giorni, piatti e tasse da scaricare, per un foglio di calcolo o per il commercialista"]
+    ]
+  },
+  {
     "v": "0.6.0", "date": "2026-12-28", "items": [
       ["Bookings: the day at a glance, those taken by phone too, the table kept, and a warning when two want the same one", "Prenotazioni: la giornata a colpo d’occhio, anche quelle prese al telefono, il tavolo tenuto, e un avviso quando due vogliono lo stesso"],
       ["When the guests arrive, one touch opens their table", "Quando i clienti arrivano, un tocco apre il loro tavolo"],

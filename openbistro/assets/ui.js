@@ -101,7 +101,7 @@ export function errorBox(e) {
 
 // ------------------------------------------------------------------ amounts: always whole numbers, in cents (or in the smallest unit of the currency)
 
-const digits = (cur) => new Intl.NumberFormat('en', { style: 'currency', currency: cur }).resolvedOptions().maximumFractionDigits;
+export const digits = (cur) => new Intl.NumberFormat('en', { style: 'currency', currency: cur }).resolvedOptions().maximumFractionDigits;
 export const money = (n, cur) => new Intl.NumberFormat(loc(), { style: 'currency', currency: cur }).format(n / 10 ** digits(cur));
 /** The number as it is written in a field: 12,50 or 12.50. */
 export const plain = (n, cur) => new Intl.NumberFormat(loc(), { useGrouping: false, minimumFractionDigits: digits(cur), maximumFractionDigits: digits(cur) }).format(n / 10 ** digits(cur));

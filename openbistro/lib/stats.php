@@ -79,6 +79,7 @@ function stats_route(string $r): void
     switch ($r) {
         case 'stats':
             [$v, $from, $to] = stats_span();
+            same_revision($v);
             $zone = new DateTimeZone($v['timezone']);
             $orders = closed_orders($v, $from, $to);
             $n = (int)round((strtotime($to) - strtotime($from)) / 86400) + 1;
@@ -108,7 +109,7 @@ function stats_route(string $r): void
             }
             usort($cats, fn($a, $b) => $b['amount'] <=> $a['amount']);
             $pay = q('SELECT p.method, SUM(p.amount) AS amount, SUM(p.tip) AS tips, COUNT(*) AS n FROM ' . t('payments') . ' p JOIN ' . t('orders') . " o ON o.id = p.order_id WHERE o.venue_id = ? AND o.status = 'closed' AND p.voided_at IS NULL AND o.closed_at >= ? AND o.closed_at < ? GROUP BY p.method ORDER BY amount DESC", [$v['id'], local_moment($v, $from, DAY_ENDS), local_moment($v, date('Y-m-d', strtotime("$to +1 day")), DAY_ENDS)])->fetchAll();
-            send_json(['ok' => true, 'from' => $from, 'to' => $to, 'before' => $before, 'taxes' => taxes_between($v, $orders), 'totals' => totals_of($orders), 'totalsBefore' => totals_of(closed_orders($v, ...$before)), 'days' => array_values($days), 'hours' => $hours, 'dishes' => array_slice($dishes, 0, 200), 'categories' => $cats,
+            send_json(['ok' => true, 'rev' => (string)$v['rev'], 'from' => $from, 'to' => $to, 'before' => $before, 'taxes' => taxes_between($v, $orders), 'totals' => totals_of($orders), 'totalsBefore' => totals_of(closed_orders($v, ...$before)), 'days' => array_values($days), 'hours' => $hours, 'dishes' => array_slice($dishes, 0, 200), 'categories' => $cats,
                 'payments' => array_map(fn($p) => ['method' => $p['method'], 'amount' => (int)$p['amount'], 'tips' => (int)$p['tips'], 'count' => (int)$p['n']], $pay)]);
 
         case 'stats.csv': // for a spreadsheet, or for the accountant

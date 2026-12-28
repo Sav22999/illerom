@@ -20,7 +20,7 @@ The project is built one phase at a time, each usable by itself:
 | 5b    | Shared tables, moving people, joining tables, borrowing chairs, finding an order by its dishes            | done  |
 | 6     | API keys (only for the accounts an administrator turns on) and webhooks                                   | done  |
 | 7     | Bookings, and orders from the table                                                                       | done  |
-| 8     | Statistics                                                                                                |       |
+| 8     | Statistics                                                                                                | done  |
 | 9     | Shifts of the staff, by week and by month                                                                 |       |
 
 ## How it works

@@ -4,6 +4,7 @@ import { t, getLang } from './i18n.js';
 import { S, api, take } from './store.js';
 import { shell, route, sections } from './app.js';
 import * as developers from './developers.js';
+import * as stats from './stats.js';
 import { DAILY } from './pages.js';
 
 const place = (v) => [kind(v.kind), v.city].filter(Boolean).join(' · ');
@@ -77,7 +78,7 @@ export function create(root) {
 export async function venue(root, id, tab, sub, live) {
   const { venue: v } = await api('venue', null, { id });
   if (!live()) return;
-  const pages = { '': overview, staff, devices, settings, api: developers.page, ...DAILY };
+  const pages = { '': overview, staff, devices, settings, api: developers.page, stats: stats.page, ...DAILY };
   if (!pages[tab] || !sections(v).some(([k]) => k === tab)) throw { code: 'not_found' };
   v.base = '#/v/' + v.id;
   shell(v, tab);

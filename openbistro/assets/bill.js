@@ -10,7 +10,7 @@ import { api } from './store.js';
 import { orderName, results } from './tables.js';
 import { cutText, lineDiscount, linePrice } from './discount.js';
 
-const METHODS = { cash: 'banknote', card: 'credit-card', voucher: 'ticket', other: 'ellipsis' };
+export const METHODS = { cash: 'banknote', card: 'credit-card', voucher: 'ticket', other: 'ellipsis' };
 const kept = { day: '' };
 
 export async function page(box, v, sub, live) {
