@@ -1,0 +1,152 @@
+# The apps for iPhone, iPad and Mac (native/apple): built at every change, then released by themselves.
+#
+#   every push that touches them         build of every app for iPhone, iPad and Mac, without signing
+#   push to main with a new version      1. the DMG for Mac, in the public GitHub release "mac-<app>-v<version>" (never "latest":
+#   (native/apps.json, "apple")             the updater of SavOffice reads releases/latest)
+#                                        2. the app for iPhone, iPad and Mac to App Store Connect, tag "appstore-<app>-v<version>";
+#                                           from there it is in TestFlight, and "Submit for review" stays a click of yours
+#   by hand (Actions › Run workflow)     the same, for the apps you choose
+#
+# App Store Connect needs the Apple Developer Program (paid): the Team ID in native/apps.json (then node native/apple/generate.mjs),
+# each app created once in App Store Connect, and three secrets of the repository (Settings › Secrets and variables › Actions):
+#   APPLE_API_KEY_ID, APPLE_API_ISSUER_ID   of a key with the role Admin (App Store Connect › Users and Access › Integrations)
+#   APPLE_API_KEY_BASE64                    its .p8 file in base64 (base64 -i AuthKey_XXXX.p8 | pbcopy)
+# Without them this step is skipped, and the rest works.
+name: Apple release
+
+on:
+  push:
+    branches: ['**']
+    paths: ['native/apple/**', 'native/apps.json', 'native/facts.mjs', 'native/releases.mjs', '.github/workflows/apple-release.yml']
+  workflow_dispatch:
+    inputs:
+      apps:
+        description: 'Apps (folder names, comma separated) or "all"'
+        required: true
+        default: all
+
+permissions:
+  contents: read
+
+concurrency:
+  group: apple-release-${{ github.ref }}
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }} # a release half made is never cut short
+
+jobs:
+  # ------------------------------------------------------------------ which apps
+  plan:
+    runs-on: ubuntu-latest
+    outputs:
+      apps: ${{ steps.list.outputs.apps }}
+      mac: ${{ steps.list.outputs.mac }}
+      appstore: ${{ steps.list.outputs.appstore }}
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with: { node-version: 22 }
+      - name: The Xcode project is the one of native/apps.json
+        run: |
+          node native/apple/generate.mjs --no-icons
+          git diff --exit-code -- native .well-known || { echo "::error::Run node native/apple/generate.mjs and commit what it writes"; exit 1; }
+      - id: list
+        env:
+          WANTED: ${{ inputs.apps || 'all' }}
+          KEY: ${{ secrets.APPLE_API_KEY_BASE64 }}
+        run: |
+          apps=$(node native/releases.mjs list mac "$WANTED")
+          mac=$(node native/releases.mjs list mac "$WANTED" --new)
+          appstore='[]'
+          if [ -z "$KEY" ] || [ -z "$(jq -r .teamId native/apps.json)" ]; then echo "::notice::No key of App Store Connect, or no teamId in native/apps.json: nothing goes to the App Store"
+          else appstore=$(node native/releases.mjs list appstore "$WANTED" --new); fi
+          for o in apps mac appstore; do echo "$o=${!o}" >> "$GITHUB_OUTPUT"; done
+          for o in mac appstore; do echo "- $o: $(echo "${!o}" | jq -r 'map("\(.name) \(.version)") | join(", ") | if . == "" then "nothing new" else . end')" >> "$GITHUB_STEP_SUMMARY"; done
+
+  # ------------------------------------------------------------------ build: iPhone and iPad (simulator), and the DMG for Mac
+  build:
+    needs: plan
+    runs-on: macos-latest
+    timeout-minutes: 120
+    env: { APPS: '${{ needs.plan.outputs.apps }}' }
+    steps:
+      - uses: actions/checkout@v5
+      - run: xcodebuild -version
+      - name: iPhone and iPad
+        run: |
+          for a in $(echo "$APPS" | jq -r '.[].slug'); do
+            echo "::group::$a"
+            xcodebuild -quiet -project native/apple/Illerom.xcodeproj -scheme "$a" -configuration Release -destination 'generic/platform=iOS Simulator' -derivedDataPath "$RUNNER_TEMP/build" CODE_SIGNING_ALLOWED=NO build
+            echo "::endgroup::"
+          done
+      - name: Mac
+        run: |
+          echo "$APPS" | jq -r '.[] | "\(.slug)\t\(.name)"' | while IFS=$'\t' read -r slug name; do
+            BUILD="$RUNNER_TEMP/build" bash native/apple/tools/dmg.sh "$slug" "$name" "dmg/$slug" < /dev/null
+          done
+      - name: One of them opens
+        run: |
+          set -- dmg/*/*.dmg
+          at=$(mktemp -d)
+          hdiutil attach -quiet -nobrowse -mountpoint "$at" "$1"
+          ditto "$at"/*.app "$RUNNER_TEMP/try.app"
+          hdiutil detach -quiet "$at"
+          open -n "$RUNNER_TEMP/try.app"; sleep 15
+          pgrep -f "$RUNNER_TEMP/try.app" || { echo "::error::The app for Mac closed by itself"; exit 1; }
+      - uses: actions/upload-artifact@v7
+        with: { name: dmg, path: dmg, if-no-files-found: error }
+
+  # ------------------------------------------------------------------ release: the DMGs on GitHub (main, a new version)
+  mac:
+    needs: [plan, build]
+    if: github.ref == 'refs/heads/main' && needs.plan.outputs.mac != '[]'
+    runs-on: ubuntu-latest
+    permissions: { contents: write }
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with: { node-version: 22 }
+      - uses: actions/download-artifact@v8
+        with: { name: dmg, path: dmg }
+      - name: GitHub releases
+        env: { GH_TOKEN: '${{ github.token }}', APPS: '${{ needs.plan.outputs.mac }}' }
+        run: |
+          echo "$APPS" | jq -r '.[] | "\(.slug)\t\(.name)\t\(.version)\t\(.tag)"' | while IFS=$'\t' read -r slug name version tag; do
+            node native/releases.mjs notes mac "$slug" "dmg/$slug" > notes.md
+            gh release create "$tag" "dmg/$slug"/*.dmg --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --latest=false --title "$name $version · Mac" --notes-file notes.md < /dev/null
+            echo "- $name $version: $tag" >> "$GITHUB_STEP_SUMMARY"
+          done
+
+  # ------------------------------------------------------------------ release: App Store Connect (main, a new version, the secrets)
+  appstore:
+    needs: [plan, build]
+    if: github.ref == 'refs/heads/main' && needs.plan.outputs.appstore != '[]'
+    runs-on: macos-latest
+    timeout-minutes: 300
+    permissions: { contents: write } # the tags
+    steps:
+      - uses: actions/checkout@v5
+      - name: Upload
+        env:
+          APPS: ${{ needs.plan.outputs.appstore }}
+          APPLE_API_KEY_ID: ${{ secrets.APPLE_API_KEY_ID }}
+          APPLE_API_ISSUER_ID: ${{ secrets.APPLE_API_ISSUER_ID }}
+          KEY: ${{ secrets.APPLE_API_KEY_BASE64 }}
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          export APPLE_API_KEY="$RUNNER_TEMP/AuthKey.p8"
+          (umask 077; echo "$KEY" | base64 -d > "$APPLE_API_KEY")
+          unset KEY
+          bad=0
+          while IFS=$'\t' read -r slug name version tag; do
+            if bash native/apple/tools/appstore.sh "$slug" "$GITHUB_RUN_NUMBER.$GITHUB_RUN_ATTEMPT" < /dev/null; then
+              gh api "repos/$GITHUB_REPOSITORY/git/refs" -f ref="refs/tags/$tag" -f sha="$GITHUB_SHA" > /dev/null
+              echo "- ✅ $name $version: in App Store Connect" >> "$GITHUB_STEP_SUMMARY"
+            else
+              echo "::error::$name: not uploaded (does the app exist in App Store Connect? see the log)"
+              echo "- ❌ $name $version" >> "$GITHUB_STEP_SUMMARY"
+              bad=1
+            fi
+          done < <(echo "$APPS" | jq -r '.[] | "\(.slug)\t\(.name)\t\(.version)\t\(.tag)"')
+          exit $bad
+      - name: Forget the key
+        if: always()
+        run: rm -f "$RUNNER_TEMP/AuthKey.p8"
