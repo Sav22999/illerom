@@ -4,7 +4,7 @@
  *   tables/edit        rooms and tables (rooms.js)
  *   tables/<order>     one order
  */
-import { h, put, add, icon, btn, primary, dialog, ask, title, item, badge, empty, field, select, toast, go, money, chips, chosen, iconBtn, searchField, same, stepper, watch, elapsed, clockTime, tile } from './ui.js';
+import { h, put, add, icon, btn, primary, dialog, ask, title, item, badge, empty, field, select, toast, go, money, iconBtn, searchField, same, stepper, watch, elapsed, clockTime, tile } from './ui.js';
 import { t } from './i18n.js';
 import { api } from './store.js';
 import { floorPlan, tableButton, seatPicker, seatsText } from './floor.js';
@@ -13,6 +13,7 @@ import { codes } from './codes.js';
 import { paint } from './colors.js';
 import { arranger, arrange, chairsNow, forced, heldNow, moveAll, moveBooking, moveSome, tablesOf } from './moves.js';
 import { cutText, lineDiscount, linePrice } from './discount.js';
+import { asOrdered, changesOf, described, dishFields, howMany, priceOf } from './dish.js';
 
 const VIEW = 'openbistro-floor'; // map or list, chosen on this device
 const kept = { room: 0 };
@@ -182,7 +183,6 @@ function takeaway(v) {
 const DRAFT = (id) => 'openbistro-draft-' + id;
 const readDraft = (id) => { try { return JSON.parse(sessionStorage.getItem(DRAFT(id))) || []; } catch { return []; } };
 const writeDraft = (id, x) => { if (x.length) sessionStorage.setItem(DRAFT(id), JSON.stringify(x)); else sessionStorage.removeItem(DRAFT(id)); };
-const priceOf = (i, options) => i.price + options.reduce((s, [g, c]) => s + (i.options.find((x) => x.name === g)?.choices.find((x) => x.name === c)?.price || 0), 0);
 const STATUS = { asked: ['bell-ring', 'warning'], held: ['clock', 'neutral'], sent: ['flame', 'primary'], ready: ['concierge-bell', 'warning'], served: ['check', 'success'], cancelled: ['x', 'danger'] };
 const statusBadge = (s) => h('sav-badge', { variant: STATUS[s][1], appearance: 'soft' }, icon(STATUS[s][0]), ' ', t('line_' + s));
 
@@ -223,38 +223,38 @@ async function order(box, v, id, live) {
 
   /** A dish with nothing to choose is added with one tap; the others ask. */
   function choose(i) {
-    if (i.options.length) { lineBox(i, { item: i.id, qty: 1, options: i.options.filter((g) => !g.many && g.required).map((g) => [g.name, g.choices[0].name]), note: '', person: 0, course: catOf(i).course }, true); return; }
-    const x = draft.find((l) => l.item === i.id && !l.note && !l.person && l.course === catOf(i).course);
-    if (x) x.qty++; else draft.push({ item: i.id, qty: 1, options: [], note: '', person: 0, course: catOf(i).course });
+    const x = { item: i.id, qty: 1, options: i.options.filter((g) => !g.many && g.required).map((g) => [g.name, g.choices[0].name]), leftOut: [], note: '', person: 0, course: catOf(i).course };
+    if (i.options.length) { lineBox(i, x, true); return; }
+    draft.push(x);
     keep();
     navigator.vibrate?.(10);
   }
-  const keep = () => { writeDraft(o.id, draft); drawPicker(); drawTicket(); };
+  /** Equal dishes are one line, where the first of them is. */
+  const alike = (x) => JSON.stringify([x.item, x.options, x.leftOut || [], x.note, x.person, x.course]);
+  const gather = () => { const seen = new Map(); draft = draft.filter((x) => { const k = alike(x), y = seen.get(k); if (y) { y.qty = Math.min(99, y.qty + x.qty); return false; } seen.set(k, x); return true; }); };
+  const keep = () => { gather(); writeDraft(o.id, draft); drawPicker(); drawTicket(); };
 
   const persons = (x) => select(t('for_whom'), String(x || 0), [['0', t('everybody')], ...Array.from({ length: Math.max(o.people, x || 0) }, (_, n) => [String(n + 1), t('person_n', { n: n + 1 })])]);
   const courses = (x) => select(t('course'), String(x), [1, 2, 3, 4, 5].map((n) => [String(n), t('course_n', { n })]));
 
-  /** The choices of a dish that has not been sent. */
+  /** A dish that has not been sent: its choices, what is left out, the note. Of several equal ones, also only some. */
   function lineBox(i, x, fresh) {
-    const groups = i.options.map((g) => {
-      const mine = x.options.filter(([n]) => n === g.name).map(([, c]) => c);
-      const label = (c) => c.name + (c.price ? ` +${money(c.price, v.currency)}` : '');
-      const f = g.many ? chips(g.name, mine, g.choices.map((c) => [c.name, label(c)])) : h('sav-chip-group', { 'aria-label': g.name, value: mine[0] || '', required: g.required }, g.choices.map((c) => h('sav-chip', { value: c.name, size: 'lg' }, label(c))));
-      f.addEventListener('change', tell);
-      return { g, f, read: () => g.choices.filter((c) => (g.many ? chosen(f) : [String(f.value || '')]).includes(c.name)).map((c) => [g.name, c.name]) };
-    });
+    const f = dishFields(i, x, v.currency, () => tell());
+    const some = !fresh && x.qty > 1 ? howMany(x.qty, x.qty, (n) => { qty.hidden = !!n; tell(); }) : null;
     const qty = stepper(t('quantity'), x.qty, 1, 99);
     const note = field(t('kitchen_note'), x.note, { maxlength: 200, placeholder: t('kitchen_note_ph'), autocomplete: 'off' });
     const who = persons(x.person), when = courses(x.course);
     const sum = h('p.sum');
-    const options = () => groups.flatMap((g) => g.read());
-    function tell() { sum.textContent = money(priceOf(i, options()) * (Number(qty.value) || 1), v.currency); }
+    const many = () => some?.only() || Math.max(1, Number(qty.value) || 1);
+    function tell() { sum.textContent = money(priceOf(i, f.options()) * many(), v.currency); }
     qty.addEventListener('input', tell);
     qty.addEventListener('change', tell);
-    dialog({ title: i.name, body: h('div.stack', groups.map(({ g, f }) => h('div.stack.tight', h('strong', g.name), f)), h('div.two', qty, who), when, note, sum),
-      actions: [fresh ? { label: t('cancel') } : { label: t('remove'), run: () => { draft = draft.filter((y) => y !== x); keep(); } }, { label: t(fresh ? 'add' : 'done'), primary: true, run: () => {
-        Object.assign(x, { qty: Math.max(1, Number(qty.value) || 1), options: options(), note: String(note.value).trim(), person: Number(who.value), course: Number(when.value) });
-        if (fresh) draft.push(x);
+    dialog({ title: i.name, body: h('div.stack', some?.box, f.parts, h('div.two', qty, who), when, note, sum),
+      actions: [fresh ? { label: t('cancel') } : { label: t('remove_dish'), run: () => { const n = some?.only(); if (n) x.qty -= n; else draft = draft.filter((y) => y !== x); keep(); } }, { label: t(fresh ? 'add' : 'done'), primary: true, run: () => {
+        const n = some?.only() || 0, now = { qty: many(), options: f.options(), leftOut: f.leftOut(), note: String(note.value).trim(), person: Number(who.value), course: Number(when.value) };
+        if (fresh) draft.push({ ...x, ...now });
+        else if (n) { x.qty -= n; draft.splice(draft.indexOf(x) + 1, 0, { ...x, ...now }); }
+        else Object.assign(x, now);
         keep();
       } }] });
     tell();
@@ -271,7 +271,7 @@ async function order(box, v, id, live) {
     if (asked.length) parts.push(h('sav-card.asked', h('div.stack', title(t('asked_title'), 2, { subtitle: t('asked_text') }), h('div.lines', asked.map((l) => line(l))), h('div.row.wrap', primary(t('accept'), { icon: 'check', onclick: () => call('order.answer', { accept: true }) }), btn(t('refuse'), { appearance: 'ghost', onclick: () => { ask(t('refuse_q'), t('refuse_text'), t('refuse'), async () => { await call('order.answer', { accept: false }); }, { danger: true }); } })))));
     if (draft.length) {
       const several = new Set(draft.filter((x) => catOf(find(x.item) || {})?.station !== 'none').map((x) => x.course)).size > 1;
-      parts.push(h('sav-card.draft', h('div.stack', title(t('to_send')), h('div.lines', draft.map((x) => { const i = find(x.item); if (!i) return null; return h('button.line', { type: 'button', onclick: () => lineBox(i, x, false) }, h('b.q', x.qty + '×'), h('span.line-t', h('strong', i.name), detail(x.options.map(([, c]) => c), x.note, x.person, several ? x.course : 0)), h('span.line-p', money(priceOf(i, x.options) * x.qty, v.currency))); })), several ? h('p.muted.small', t('hold_text')) : null)));
+      parts.push(h('sav-card.draft', h('div.stack', title(t('to_send')), h('div.lines', draft.map((x) => { const i = find(x.item); if (!i) return null; return h('button.line', { type: 'button', onclick: () => lineBox(i, x, false) }, h('b.q', x.qty + '×'), h('span.line-t', h('strong', i.name), detail(x, several ? x.course : 0)), h('span.line-p', money(priceOf(i, x.options) * x.qty, v.currency)), icon('edit', { class: 'line-e' })); })), several ? h('p.muted.small', t('hold_text')) : null, draft.some((x) => x.qty > 1) ? h('p.muted.small', t('one_of_them')) : null)));
     }
     const mine = o.lines.filter((l) => l.status !== 'asked');
     const ready = mine.filter((l) => l.status === 'ready');
@@ -287,14 +287,14 @@ async function order(box, v, id, live) {
     bar.hidden = !n;
     put(bar, h('span.grow', h('strong', n === 1 ? t('one_to_send') : t('n_to_send', { n })), ' ', h('span.muted', money(draft.reduce((s, x) => s + priceOf(find(x.item) || { price: 0, options: [] }, x.options) * x.qty, 0), v.currency))), primary(t('send'), { icon: 'send', size: 'lg', onclick: send }));
   }
-  const detail = (options, note, person, course) => [options.length ? h('small', options.join(' · ')) : null, note ? h('small.note', note) : null, person || course ? h('small.muted', [person ? t('person_n', { n: person }) : '', course ? t('course_n', { n: course }) : ''].filter(Boolean).join(' · ')) : null];
-  const line = (l) => h('div.line-row' + (l.status === 'cancelled' ? '.gone' : ''), h('button.line', { type: 'button', disabled: l.status === 'cancelled', onclick: () => sentBox(l) }, h('b.q', l.qty + '×'), h('span.line-t', h('strong', l.name), detail(l.options.map((x) => x.name), l.note, l.person, 0), h('span.badges', statusBadge(l.status), l.full === null ? null : badge(cutText(l, v.currency), 'primary'))), h('span.line-p', linePrice(l, v.currency))),
+  const detail = (x, course) => [changesOf(x), x.note ? h('small.note', x.note) : null, x.person || course ? h('small.muted', [x.person ? t('person_n', { n: x.person }) : '', course ? t('course_n', { n: course }) : ''].filter(Boolean).join(' · ')) : null];
+  const line = (l) => h('div.line-row' + (l.status === 'cancelled' ? '.gone' : ''), h('button.line', { type: 'button', disabled: l.status === 'cancelled', onclick: () => sentBox(l) }, h('b.q', l.qty + '×'), h('span.line-t', h('strong', l.name), detail(l, 0), h('span.badges', statusBadge(l.status), l.changed ? badge(t('dish_changed'), 'warning') : null, l.full === null ? null : badge(cutText(l, v.currency), 'primary'))), h('span.line-p', linePrice(l, v.currency))),
     l.status === 'ready' && v.can.includes('kitchen') ? iconBtn('check', `${t('mark_served')}: ${l.name}`, () => serve([l.id], 'served'), { size: 'lg', appearance: 'outline' }) : null);
   const serve = async (ids, status) => { await api('line.status', { venue: v.id, ids, status }); await reload(); };
   const reload = async () => { const d = await api('order', null, { venue: v.id, id: o.id }); o = d.order; rev = d.rev; drawAll(); };
 
   async function send() {
-    const lines = draft.map(({ item: i, qty, options, note, person, course }) => ({ item: i, qty, options, note, person, course }));
+    const lines = draft.map(({ item: i, qty, options, leftOut, note, person, course }) => ({ item: i, qty, options, leftOut, note, person, course }));
     try { await call('order.send', { lines, hold: true }); } catch (e) {
       if (['item_sold_out', 'item_gone'].includes(e.code)) { menu = await api('menu', null, { venue: v.id }); drawAll(); }
       throw e;
@@ -305,15 +305,28 @@ async function order(box, v, id, live) {
     toast(t('sent'));
   }
 
-  /** A dish that has already been sent. */
+  /** A dish that has already been sent: until it is ready it can change, also only some of several equal ones. */
   function sentBox(l) {
+    const free = ['asked', 'held', 'sent'].includes(l.status) || l.station === 'none' || v.can.includes('bill.edit');
+    const i = asOrdered(find(l.item), l), left = l.qty - l.paid;
+    const f = free && left ? dishFields(i, l, v.currency, () => tell()) : null;
+    const some = l.qty > 1 && left ? howMany(l.qty, left, (n) => { qty.hidden = !!n; tell(); }) : null;
     const qty = stepper(t('quantity'), l.qty, 1, 99);
-    const note = field(t('kitchen_note'), l.note, { maxlength: 200, autocomplete: 'off' });
+    const note = field(t('kitchen_note'), l.note, { maxlength: 200, placeholder: t('kitchen_note_ph'), autocomplete: 'off' });
     const who = persons(l.person), when = courses(l.course);
+    const sum = f?.parts.some(Boolean) && l.full === null ? h('p.sum') : null;
+    const many = () => some?.only() || Math.max(1, Number(qty.value) || 1);
+    function tell() { if (sum) sum.textContent = money(priceOf(i, f.options()) * many(), v.currency); }
+    qty.addEventListener('input', tell);
+    qty.addEventListener('change', tell);
     const cancel = () => { d.hide(); const why = field(t('why_optional'), '', { maxlength: 120, autocomplete: 'off' }); ask(t('cancel_dish_q', { name: l.name }), t('cancel_dish_text'), t('cancel_dish'), async () => { await call('line.cancel', { id: l.id, reason: why.value }); }, { danger: true, body: h('div.top-gap', why) }); };
-    const d = dialog({ title: l.name, body: h('div.stack', h('p.muted.small', [t('line_' + l.status), l.by ? t('by_at', { name: l.by, time: clockTime(l.created) }) : clockTime(l.created), ...l.options.map((x) => x.name)].join(' · ')), h('div.two', qty, who), when, note,
+    const d = dialog({ title: l.name, body: h('div.stack', h('p.muted.small', [t('line_' + l.status), l.by ? t('by_at', { name: l.by, time: clockTime(l.created) }) : clockTime(l.created), f ? '' : described(l)].filter(Boolean).join(' · ')), some?.box, f?.parts, h('div.two', qty, who), when, note, sum,
       h('div.row.wrap', l.status === 'served' && l.station !== 'none' && v.can.includes('kitchen') ? btn(t('not_served'), { icon: 'undo', onclick: async () => { d.hide(); await serve([l.id], 'ready'); } }) : null, v.can.includes('bill.edit') && l.qty > l.paid ? btn(t('line_discount'), { icon: 'percent', onclick: () => { d.hide(); lineDiscount(v, l, v.currency, reload); } }) : null, btn(t('cancel_dish'), { icon: 'trash', variant: 'danger', onclick: () => { cancel(); } }))),
-    actions: [{ label: t('cancel') }, { label: t('save'), primary: true, run: async () => { await call('line.save', { id: l.id, qty: Number(qty.value) || 1, note: note.value, person: Number(who.value), course: Number(when.value) }); } }] });
+    actions: [{ label: t('cancel') }, { label: t('save'), primary: true, run: async () => {
+      const only = some?.only() || 0;
+      await call('line.save', { id: l.id, qty: Number(qty.value) || 1, note: note.value, person: Number(who.value), course: Number(when.value), ...(only ? { only } : {}), ...(f?.changed() ? { options: f.options(), leftOut: f.leftOut() } : {}) });
+    } }] });
+    tell();
   }
 
   // ---- the order as a whole

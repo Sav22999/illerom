@@ -30,7 +30,22 @@ function open_order(int $id, array $v): array
 
 function lines_of(int $orderId): array
 {
-    return q('SELECT * FROM ' . t('order_lines') . ' WHERE order_id = ? ORDER BY course, id', [$orderId])->fetchAll();
+    $lines = q('SELECT * FROM ' . t('order_lines') . ' WHERE order_id = ? ORDER BY course, id', [$orderId])->fetchAll();
+    $near = twins($lines);
+    usort($lines, fn($a, $b) => [$a['course'], $near[$a['id']], $a['id']] <=> [$b['course'], $near[$b['id']], $b['id']]);
+    return $lines;
+}
+
+/** The same dish, sent together and then changed in part, stays side by side: for each line, the first one of its kind. */
+function twins(array $lines): array
+{
+    $first = $of = [];
+    foreach ($lines as $l) {
+        $k = $l['order_id'] . ' ' . $l['batch'] . ' ' . $l['item_id'] . ' ' . $l['name'];
+        $first[$k] = min($first[$k] ?? PHP_INT_MAX, (int)$l['id']);
+        $of[$l['id']] = $k;
+    }
+    return array_map(fn($k) => $first[$k], $of);
 }
 
 /** What an order comes to, from the price of its dishes. */
@@ -55,8 +70,8 @@ function order_totals(array $o, array $lines): array
 
 function line_out(array $l): array
 {
-    return ['id' => (int)$l['id'], 'item' => $l['item_id'] === null ? null : (int)$l['item_id'], 'name' => $l['name'], 'price' => (int)$l['price'], 'full' => $l['full_price'] === null ? null : (int)$l['full_price'], 'cut' => $l['cut'], 'cutReason' => $l['cut_reason'], 'options' => json_decode((string)$l['options'], true) ?: [], 'note' => $l['note'], 'qty' => (int)$l['qty'], 'paid' => (int)$l['paid'],
-        'person' => (int)$l['person'], 'course' => (int)$l['course'], 'station' => $l['station'], 'status' => $l['status'], 'by' => $l['by_name'], 'reason' => $l['reason'], 'created' => iso($l['created_at']), 'sent' => iso($l['sent_at']), 'ready' => iso($l['ready_at'])];
+    return ['id' => (int)$l['id'], 'item' => $l['item_id'] === null ? null : (int)$l['item_id'], 'name' => $l['name'], 'price' => (int)$l['price'], 'full' => $l['full_price'] === null ? null : (int)$l['full_price'], 'cut' => $l['cut'], 'cutReason' => $l['cut_reason'], 'options' => json_decode((string)$l['options'], true) ?: [], 'leftOut' => json_decode((string)$l['left_out'], true) ?: [], 'note' => $l['note'], 'qty' => (int)$l['qty'], 'paid' => (int)$l['paid'],
+        'person' => (int)$l['person'], 'course' => (int)$l['course'], 'station' => $l['station'], 'status' => $l['status'], 'by' => $l['by_name'], 'reason' => $l['reason'], 'created' => iso($l['created_at']), 'sent' => iso($l['sent_at']), 'ready' => iso($l['ready_at']), 'changed' => iso($l['changed_at'])];
 }
 
 function order_head(array $o): array
@@ -117,7 +132,7 @@ function due_time(array $v, string $hhmm): ?string
 
 /**
  * Adds dishes to an order: the names and the prices are the ones of the menu at this moment, and stay so.
- * $rows: [{item, qty, options: [[group, choice], …], note, course, person}]. Returns the batch.
+ * $rows: [{item, qty, options: [[group, choice], …], leftOut: [ingredient, …], note, course, person}]. Returns the batch.
  */
 function add_lines(array $v, array $o, array $rows, string $by, string $status, bool $publicOnly = false): string
 {
@@ -130,11 +145,12 @@ function add_lines(array $v, array $o, array $rows, string $by, string $status, 
         if (!$i || !$i['active'] || ($publicOnly && (!$i['public'] || !$i['category_public']))) fail('item_gone', 409);
         if (sold_out($i)) fail('item_sold_out', 409);
         [$price, $chosen] = chosen_options($i, rows($x, 'options', 60));
+        $out = left_out($i, rows($x, 'leftOut', 30));
         $qty = between($x, 'qty', 1, 99);
         $course = isset($x['course']) ? between($x, 'course', 1, MAX_COURSES) : (int)$i['course'];
         $st = $status === 'sent' && $i['station'] === 'none' ? 'served' : $status;
         [$taxName, $taxRate] = tax_for($v, $i['tax_id'], $i['category_tax']);
-        $row = ['order_id' => $o['id'], 'venue_id' => $v['id'], 'tax_name' => $taxName, 'tax_rate' => $taxRate, 'item_id' => $i['id'], 'name' => $i['name'], 'category' => $i['category'], 'price' => $price, 'options' => $chosen ? json_encode($chosen, JSON_UNESCAPED_UNICODE) : null, 'note' => s($x, 'note', 200),
+        $row = ['order_id' => $o['id'], 'venue_id' => $v['id'], 'tax_name' => $taxName, 'tax_rate' => $taxRate, 'item_id' => $i['id'], 'name' => $i['name'], 'category' => $i['category'], 'price' => $price, 'options' => $chosen ? json_encode($chosen, JSON_UNESCAPED_UNICODE) : null, 'left_out' => $out ? json_encode($out, JSON_UNESCAPED_UNICODE) : null, 'note' => s($x, 'note', 200),
             'qty' => $qty, 'person' => isset($x['person']) ? between($x, 'person', 0, 99) : 0, 'course' => $course, 'station' => $i['station'], 'status' => $st, 'batch' => $batch, 'by_name' => $by, 'created_at' => now_utc(),
             'sent_at' => in_array($st, ['sent', 'served'], true) ? now_utc() : null, 'served_at' => $st === 'served' ? now_utc() : null];
         q('INSERT INTO ' . t('order_lines') . ' (`' . implode('`, `', array_keys($row)) . '`) VALUES (' . implode(',', array_fill(0, count($row), '?')) . ')', array_values($row));
@@ -168,6 +184,34 @@ function chosen_options(array $i, array $want): array
     return [$price, $out];
 }
 
+/** The ingredients that are not wanted, in the order of the menu: only those that it says can be left out. */
+function left_out(array $i, array $want): array
+{
+    $can = json_decode((string)$i['ingredients'], true) ?: [];
+    if (array_filter($want, fn($x) => !in_array($x, $can, true))) fail('item_gone', 409); // the menu has just changed
+    return array_values(array_intersect($can, $want));
+}
+
+/**
+ * The dish of a line as it can be changed now: the price it had when it was ordered, the menu of today, and what the line
+ * already had, at the price it had, also when it is no longer on the menu.
+ */
+function dish_of(array $l): array
+{
+    $i = $l['item_id'] === null ? null : q('SELECT options, ingredients FROM ' . t('items') . ' WHERE id = ?', [$l['item_id']])->fetch();
+    $menu = json_decode((string)($i['options'] ?? ''), true) ?: [];
+    $price = (int)($l['full_price'] ?? $l['price']);
+    foreach (json_decode((string)$l['options'], true) ?: [] as $had) {
+        $price -= $had['price'];
+        $g = array_search($had['group'], array_column($menu, 'name'), true);
+        if ($g === false) { $menu[] = ['name' => $had['group'], 'many' => true, 'required' => false, 'choices' => []]; $g = array_key_last($menu); }
+        $c = array_search($had['name'], array_column($menu[$g]['choices'], 'name'), true);
+        $menu[$g]['choices'][$c === false ? count($menu[$g]['choices']) : $c] = ['name' => $had['name'], 'price' => $had['price']];
+    }
+    $can = array_values(array_unique([...(json_decode((string)($i['ingredients'] ?? ''), true) ?: []), ...(json_decode((string)$l['left_out'], true) ?: [])]));
+    return ['price' => $price, 'options' => json_encode($menu, JSON_UNESCAPED_UNICODE), 'ingredients' => json_encode($can, JSON_UNESCAPED_UNICODE)];
+}
+
 /** Dishes that wait for their course: only the first course of what is being sent leaves now. */
 function hold_courses(string $batch): void
 {
@@ -175,10 +219,16 @@ function hold_courses(string $batch): void
     q('UPDATE ' . t('order_lines') . " SET status = 'held', sent_at = NULL WHERE batch = ? AND status = 'sent' AND course > ?", [$batch, $first]);
 }
 
+/** What makes a dish different from the one of the menu, for the programs that are told about it. */
+function what_changes(array $l): array
+{
+    return ['options' => array_column(json_decode((string)$l['options'], true) ?: [], 'name'), 'leftOut' => json_decode((string)$l['left_out'], true) ?: [], 'note' => $l['note']];
+}
+
 function tell_sent(array $v, array $o, string $batch): void
 {
     $l = q('SELECT * FROM ' . t('order_lines') . ' WHERE batch = ? ORDER BY id', [$batch])->fetchAll();
-    emit((int)$v['id'], 'order.sent', ['order' => (int)$o['id'], 'number' => (int)$o['number'], 'table' => $o['table_name'] ?: null, 'seats' => seats_of($o), 'lines' => array_map(fn($x) => ['id' => (int)$x['id'], 'name' => $x['name'], 'qty' => (int)$x['qty'], 'price' => (int)$x['price'], 'station' => $x['station'], 'course' => (int)$x['course'], 'status' => $x['status']], $l)]);
+    emit((int)$v['id'], 'order.sent', ['order' => (int)$o['id'], 'number' => (int)$o['number'], 'table' => $o['table_name'] ?: null, 'seats' => seats_of($o), 'lines' => array_map(fn($x) => ['id' => (int)$x['id'], 'name' => $x['name'], 'qty' => (int)$x['qty'], 'price' => (int)$x['price'], 'station' => $x['station'], 'course' => (int)$x['course'], 'status' => $x['status']] + what_changes($x), $l)]);
 }
 
 function venue_line(int $id, array $v): array
@@ -360,17 +410,46 @@ function orders_route(string $r): void
             });
             send_order((int)$o['id'], $v);
 
-        case 'line.save': // {venue, id, qty, note, person, course}
+        case 'line.save': // {venue, id, qty, note, person, course, options?, leftOut?, only?}: only is how many of them change, and they become a line of their own
             [$v, $m] = worker(venue_id(), 'orders');
             $b = body();
             $o = atomic(function () use ($v, $m, $b): array {
                 $l = venue_line((int)($b['id'] ?? 0), $v);
                 $o = open_order((int)$l['order_id'], $v);
                 if ($l['status'] === 'cancelled') fail('order_closed', 409);
-                $qty = between($b, 'qty', 1, 99);
-                if ($qty !== (int)$l['qty'] && !in_array($l['status'], ['asked', 'held', 'sent'], true) && !can($m['role'], 'bill.edit')) fail('line_done', 409);
-                if ($qty < (int)$l['paid']) fail('line_paid', 409);
-                q('UPDATE ' . t('order_lines') . ' SET qty = ?, note = ?, person = ?, course = ? WHERE id = ?', [$qty, s($b, 'note', 200), between($b, 'person', 0, 99), between($b, 'course', 1, MAX_COURSES), $l['id']]);
+                $only = isset($b['only']) ? between($b, 'only', 1, 99) : 0;
+                if ($only >= (int)$l['qty']) $only = 0; // all of them
+                $qty = $only ?: between($b, 'qty', 1, 99);
+                $new = ['note' => s($b, 'note', 200), 'person' => between($b, 'person', 0, 99), 'course' => between($b, 'course', 1, MAX_COURSES)];
+                $dish = dish_of($l);
+                if (isset($b['options'])) {
+                    [$full, $chosen] = chosen_options($dish, rows($b, 'options', 60));
+                    $was = (int)($l['full_price'] ?? $l['price']);
+                    // a discount stays what it was: the same percent, the same amount off, or still a gift
+                    $price = ['' => $full, 'gift' => 0, 'percent' => $was ? (int)round($full * (int)$l['price'] / $was) : $full, 'amount' => max(0, $full - $was + (int)$l['price'])][$l['cut']];
+                    $new += ['options' => $chosen ? json_encode($chosen, JSON_UNESCAPED_UNICODE) : null, 'price' => $price, 'full_price' => $l['cut'] === '' ? null : $full];
+                }
+                if (isset($b['leftOut'])) {
+                    $out = left_out($dish, rows($b, 'leftOut', 30));
+                    $new['left_out'] = $out ? json_encode($out, JSON_UNESCAPED_UNICODE) : null;
+                }
+                $differs = fn(string ...$keys) => (bool)array_filter($keys, fn($k) => array_key_exists($k, $new) && (string)$new[$k] !== (string)$l[$k]);
+                $made = in_array($l['status'], ['ready', 'served'], true) && $l['station'] !== 'none';
+                if ($made && ((!$only && $qty !== (int)$l['qty']) || $differs('options', 'left_out')) && !can($m['role'], 'bill.edit')) fail('line_done', 409);
+                if ($only ? $only > (int)$l['qty'] - (int)$l['paid'] : $qty < (int)$l['paid']) fail('line_paid', 409);
+                if (!$only && (int)$l['paid'] && $differs('price')) fail('line_paid', 409);
+                // the kitchen has already seen it: it has to notice
+                if ($l['status'] === 'sent' && $l['station'] !== 'none' && ($differs('options', 'left_out', 'note') || (!$only && $qty !== (int)$l['qty']))) $new['changed_at'] = now_utc();
+                $id = $only ? split_line($l, $only, $new) : (int)$l['id'];
+                if (!$only) q('UPDATE ' . t('order_lines') . ' SET qty = ?, ' . implode(', ', array_map(fn($k) => "`$k` = ?", array_keys($new))) . ' WHERE id = ?', [$qty, ...array_values($new), $l['id']]);
+                if (isset($new['changed_at'])) {
+                    $x = venue_line($id, $v);
+                    emit((int)$v['id'], 'line.changed', ['order' => (int)$o['id'], 'number' => (int)$o['number'], 'table' => $o['table_name'] ?: null, 'seats' => seats_of($o), 'line' => $id, 'was' => (int)$l['id'], 'name' => $x['name'], 'qty' => (int)$x['qty']] + what_changes($x));
+                }
+                if ($differs('price')) {
+                    $t = order_totals($o, lines_of((int)$o['id']));
+                    if ($t['paid'] > $t['total']) fail('less_than_paid', 409);
+                }
                 touch_venue((int)$v['id']);
                 return $o;
             });
@@ -403,7 +482,7 @@ function orders_route(string $r): void
                 $lines = q('SELECT l.*, o.table_name, o.seats, o.number FROM ' . t('order_lines') . ' l JOIN ' . t('orders') . " o ON o.id = l.order_id WHERE l.venue_id = ? AND l.id IN ($in) AND o.status = 'open' FOR UPDATE", [$v['id']])->fetchAll();
                 foreach ($lines as $l) {
                     if (!in_array($l['status'], $from, true)) continue;
-                    q('UPDATE ' . t('order_lines') . ' SET status = ?, ready_at = ' . ($to === 'sent' ? 'NULL' : 'COALESCE(ready_at, ?)') . ', served_at = ' . ($to === 'served' ? '?' : 'NULL') . ' WHERE id = ?', [$to, ...($to === 'sent' ? [] : [now_utc()]), ...($to === 'served' ? [now_utc()] : []), $l['id']]);
+                    q('UPDATE ' . t('order_lines') . ' SET status = ?, changed_at = NULL, ready_at = ' . ($to === 'sent' ? 'NULL' : 'COALESCE(ready_at, ?)') . ', served_at = ' . ($to === 'served' ? '?' : 'NULL') . ' WHERE id = ?', [$to, ...($to === 'sent' ? [] : [now_utc()]), ...($to === 'served' ? [now_utc()] : []), $l['id']]);
                     if ($to === 'ready' && $l['status'] === 'sent') emit((int)$v['id'], 'line.ready', ['order' => (int)$l['order_id'], 'number' => (int)$l['number'], 'table' => $l['table_name'] ?: null, 'seats' => seats_of($l), 'line' => (int)$l['id'], 'name' => $l['name'], 'qty' => (int)$l['qty']]);
                 }
                 touch_venue((int)$v['id']);
@@ -418,12 +497,13 @@ function orders_route(string $r): void
                 WHERE l.venue_id = ? AND o.status <> 'cancelled' AND l.station <> 'none' AND ((l.status IN ('held', 'sent', 'ready') AND o.status = 'open') OR (l.status = 'cancelled' AND l.sent_at IS NOT NULL AND l.ready_at IS NULL AND l.cancelled_at > ?)) ORDER BY COALESCE(l.sent_at, l.created_at), l.id",
                 [$v['id'], gmdate('Y-m-d H:i:s', time() - CANCELLED_SHOWN * 60)])->fetchAll();
             $out = [];
+            $near = twins($lines);
             foreach ($lines as $l) {
                 $k = $l['order_id'];
                 $out[$k] ??= ['order' => (int)$l['order_id'], 'number' => (int)$l['number'], 'kind' => $l['kind'], 'tableName' => $l['table_name'], 'seats' => seats_of($l), 'name' => $l['customer'], 'due' => iso($l['due_at']), 'people' => (int)$l['people'], 'note' => $l['order_note'], 'lines' => []];
                 $out[$k]['lines'][] = line_out($l) + ['allergens' => words((string)$l['allergens'])];
             }
-            foreach ($out as &$x) usort($x['lines'], fn($a, $b) => [$a['course'], $a['id']] <=> [$b['course'], $b['id']]);
+            foreach ($out as &$x) usort($x['lines'], fn($a, $b) => [$a['course'], $near[$a['id']], $a['id']] <=> [$b['course'], $near[$b['id']], $b['id']]);
             send_json(['ok' => true, 'rev' => (string)$v['rev'], 'now' => iso(now_utc()), 'orders' => array_values($out)]);
     }
 }

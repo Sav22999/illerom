@@ -1,5 +1,14 @@
 [
   {
+    "v": "0.14.0", "date": "2026-12-28", "items": [
+      ["Of several equal dishes also only one can change: another choice, an ingredient left out, its own note. Before sending the order, and after, until the dish is ready", "Tra più piatti uguali se ne può cambiare anche uno solo: un’altra scelta, un ingrediente in meno, la sua nota. Prima di mandare la comanda e dopo, finché il piatto non è pronto"],
+      ["In each dish of the menu you say which ingredients can be left out: “No parmesan” is then one tap, also for who orders from the table", "In ogni piatto del menu indichi quali ingredienti si possono togliere: “Senza grana” diventa un tocco, anche per chi ordina dal tavolo"],
+      ["The kitchen sees what to leave out in red, and “Changed” on a dish modified after it was sent; it is written on the bill too", "La cucina vede in rosso cosa togliere, e “Modificato” su un piatto cambiato dopo l’invio; è scritto anche sul conto"],
+      ["For other programs: ingredients in the menu, leftOut in the lines, and the event line.changed", "Per gli altri programmi: ingredients nel menu, leftOut nelle righe e l’evento line.changed"],
+      ["The film shows the button to watch it again when it ends", "Il video mostra il pulsante per rivederlo quando finisce"]
+    ]
+  },
+  {
     "v": "0.13.0", "date": "2026-12-28", "items": [
       ["Sign in with Google or SavAccount, next to the code by email; both can be linked and unlinked in My account", "Accesso con Google o SavAccount, oltre al codice via email; entrambi si collegano e scollegano da Il mio account"],
       ["The window that creates the account with SavAccount has a button of the right size, and the colours of OpenBistro", "La finestra che crea l’account con SavAccount ha il pulsante della misura giusta e i colori di OpenBistro"]

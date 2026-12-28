@@ -2,10 +2,11 @@
  * The screens of the kitchen and of the bar: one ticket for each order, the oldest first, with how long it has been waiting.
  * A tap on a dish says that it is ready, another tap takes it back; what is ready waits to be served.
  */
-import { h, put, add, icon, btn, primary, title, empty, toast, iconBtn, watch, minutes, elapsed, clockTime } from './ui.js';
+import { h, put, add, icon, btn, primary, title, empty, badge, toast, iconBtn, watch, minutes, elapsed, clockTime } from './ui.js';
 import { t } from './i18n.js';
 import { api } from './store.js';
 import { orderName } from './tables.js';
+import { changesOf } from './dish.js';
 
 const STATION = 'openbistro-station', SOUND = 'openbistro-sound'; // chosen on this screen
 const LATE = [10, 20]; // minutes: yellow, then red
@@ -33,7 +34,7 @@ export async function page(box, v, sub, live) {
   let station = localStorage.getItem(STATION) || (['kitchen', 'bar'].includes(v.role) ? v.role : 'all');
   let sound = localStorage.getItem(SOUND) === '1';
   const mine = (l) => station === 'all' || l.station === station;
-  const waiting = () => new Set(d.orders.flatMap((o) => o.lines.filter((l) => mine(l) && l.status === 'sent').map((l) => l.id)));
+  const waiting = () => new Set(d.orders.flatMap((o) => o.lines.filter((l) => mine(l) && l.status === 'sent').map((l) => l.id + (l.changed || ''))));
   let known = waiting();
   const grid = h('div.tickets'), ready = h('section.stack.tight'), count = h('span');
 
@@ -76,7 +77,7 @@ export async function page(box, v, sub, live) {
   const row = (l) => {
     const can = ['sent', 'ready'].includes(l.status);
     const b = h('button.tk-line.' + l.status, { type: 'button', disabled: !can, 'aria-pressed': can ? String(l.status === 'ready') : null, onclick: async () => { b.disabled = true; try { await say([l.id], l.status === 'sent' ? 'ready' : 'sent'); } finally { b.disabled = false; } } },
-      h('b.q', l.qty + '×'), h('span.line-t', h('strong', l.name), l.options.length ? h('small', l.options.map((x) => x.name).join(' · ')) : null, l.note ? h('small.note', l.note) : null,
+      h('b.q', l.qty + '×'), h('span.line-t', h('strong', l.name), changesOf(l), l.note ? h('small.note', l.note) : null, l.changed ? badge(t('dish_changed'), 'warning') : null,
         l.status === 'held' ? h('small', t('waits_course')) : l.status === 'cancelled' ? h('small', t('line_cancelled')) : station === 'all' && l.station === 'bar' ? h('small.muted', t('st_bar')) : null), l.status === 'ready' ? icon('check') : null);
     return b;
   };

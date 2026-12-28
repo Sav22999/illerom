@@ -6,6 +6,7 @@ import { h, put, dialog, title, select, stepper, chips, chosen, btn, iconBtn, mo
 import { t } from './i18n.js';
 import { api } from './store.js';
 import { seatPicker, seatsText } from './floor.js';
+import { named } from './dish.js';
 
 export const tablesOf = (o) => [o.table, ...o.joined];
 /** The chairs that are at a table now: its own, less the lent ones, and those that came for the people who sit there. */
@@ -152,7 +153,7 @@ export async function moveSome(v, o, done) {
   const draw = () => put(list, lines.map((l) => {
     const val = h('b', `${take.get(l.id) || 0}/${l.qty - l.paid}`);
     const step = (ic, w, d) => iconBtn(ic, `${w}: ${l.name}`, () => { take.set(l.id, Math.min(l.qty - l.paid, Math.max(0, (take.get(l.id) || 0) + d))); draw(); }, { appearance: 'outline' });
-    return h('div.count', h('span.grow', l.name, l.person ? h('small.muted', ' ', t('person_n', { n: l.person })) : null), step('minus', t('less'), -1), val, step('plus', t('one_more'), 1));
+    return h('div.count', h('span.grow', named(l), l.person ? h('small.muted', ' ', t('person_n', { n: l.person })) : null), step('minus', t('less'), -1), val, step('plus', t('one_more'), 1));
   }));
   const to = destination(f, o, n, { some: true });
   who.addEventListener('change', () => { if (known) { for (const l of lines) if (l.person) take.set(l.id, persons().includes(l.person) ? l.qty - l.paid : 0); draw(); } to.again(); });

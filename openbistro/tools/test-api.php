@@ -685,6 +685,49 @@ err('the code of the whole shared table only shows the menu', $guest->call('gues
 $anna->call('table.code.new', $on + ['id' => $tl['id']]);
 err('a new code: the old ones stop', $guest->call('guest.table', null, ['token' => $seat9]), 'not_found');
 
+// ---------------------------------------------------------------- one dish out of several equal ones
+
+err('an ingredient is a word', $anna->call('item.save', ['id' => $marg, 'ingredients' => [['x']]] + $dish + $on), 'bad_request');
+$anna->call('item.save', ['id' => $marg, 'ingredients' => ['Mozzarella', ' Basilico ', '', 'basilico']] + $dish + $on);
+ok('what can be left out, each once', array_values(array_filter($anna->call('menu', null, $on)['items'], fn($i) => $i['id'] === $marg))[0]['ingredients'] === ['Mozzarella', 'Basilico']);
+$one = $w->call('order.open', $on + ['name' => 'Verdi'])['order']['id'];
+$media = [['Formato', 'Media']];
+err('only what the menu says', $w->call('order.send', $on + ['id' => $one, 'lines' => [['item' => $marg, 'qty' => 1, 'options' => $media, 'leftOut' => ['Pomodoro']]]]), 'item_gone');
+$l = $w->call('order.send', $on + ['id' => $one, 'lines' => [['item' => $marg, 'qty' => 2, 'options' => $media], ['item' => $cola, 'qty' => 1, 'course' => 2]]])['order']['lines'];
+ok('two equal ones are one line', count($l) === 2 && $l[0]['qty'] === 2 && $l[0]['leftOut'] === [] && $l[0]['changed'] === null, $l);
+$pair = $l[0];
+$set = fn(Browser $b, array $line, array $more) => $b->call('line.save', $more + ['venue' => $vid, 'id' => $line['id'], 'qty' => $line['qty'], 'note' => $line['note'], 'person' => $line['person'], 'course' => $line['course']]);
+$d = $set($w, $pair, ['only' => 1, 'options' => [['Formato', 'Media'], ['Aggiunte', 'Bufala']], 'leftOut' => ['Basilico'], 'note' => 'ben cotta'])['order'];
+[$plain, $other] = $d['lines'];
+ok('one of them changes, and stays beside the other', count($d['lines']) === 3 && $plain['id'] === $pair['id'] && $plain['qty'] === 1 && $plain['leftOut'] === [] && $plain['note'] === '' && $plain['changed'] === null
+    && $other['qty'] === 1 && $other['leftOut'] === ['Basilico'] && $other['note'] === 'ben cotta' && array_column($other['options'], 'name') === ['Media', 'Bufala'] && $other['price'] === $plain['price'] + 200 && $other['status'] === $plain['status'], $d['lines']);
+$seen = array_values(array_filter($k->call('kitchen', null, $on)['orders'], fn($o) => $o['order'] === $one))[0]['lines'];
+ok('the kitchen sees what changed', $seen[1]['id'] === $other['id'] && $seen[1]['leftOut'] === ['Basilico'] && $seen[1]['changed'] !== null && $seen[0]['changed'] === null, $seen);
+$anna->call('item.save', ['id' => $marg, 'price' => 9900, 'ingredients' => [], 'options' => [['name' => 'Formato', 'required' => true, 'choices' => [['name' => 'Media', 'price' => 100], ['name' => 'Maxi', 'price' => 400]]]]] + $dish + $on);
+$d = $set($w, $other, ['options' => [['Formato', 'Maxi'], ['Aggiunte', 'Bufala']], 'leftOut' => ['Basilico']])['order']['lines'][1];
+ok('the menu has changed: what it had stays, at the price it had', $d['price'] === $plain['price'] + 600 && $d['leftOut'] === ['Basilico'], $d);
+err('what is not there any more is not added', $set($w, $plain, ['options' => [['Formato', 'Media'], ['Aggiunte', 'Bufala']]]), 'item_gone');
+err('a size is still needed', $set($w, $plain, ['options' => []]), 'option_missing');
+$anna->call('item.save', ['id' => $marg, 'ingredients' => ['Mozzarella', 'Basilico']] + $dish + $on);
+$c->call('line.discount', $on + ['id' => $other['id'], 'kind' => 'percent', 'value' => 50]);
+$d = $set($w, $other, ['options' => [['Formato', 'Media']], 'leftOut' => []])['order']['lines'][1];
+ok('a discount stays the same percent', $d['full'] === $plain['price'] && $d['price'] === (int)round($plain['price'] / 2) && $d['cut'] === 'percent', $d);
+$k->call('line.status', $on + ['ids' => [$plain['id'], $other['id']], 'status' => 'ready']);
+$d = $w->call('order', null, $on + ['id' => $one])['order']['lines'];
+ok('once ready it is no longer to be noticed', $d[1]['status'] === 'ready' && $d[1]['changed'] === null, $d);
+err('what is cooked is not changed by the waiter', $set($w, $plain, ['leftOut' => ['Mozzarella']]), 'line_done');
+ok('the till can', $set($c, $plain, ['leftOut' => ['Mozzarella']])['order']['lines'][0]['leftOut'] === ['Mozzarella']);
+ok('more than they are: all of them', count($set($w, $plain, ['only' => 5, 'note' => 'x'])['order']['lines']) === 3);
+$drink = $d[2];
+$d = $set($w, $drink, ['qty' => 3])['order']['lines'][2];
+$c->call('bill.pay', $on + ['id' => $one, 'kind' => 'dishes', 'lines' => [['id' => $drink['id'], 'qty' => 2]], 'method' => 'cash']);
+$d = $w->call('order', null, $on + ['id' => $one])['order']['lines'][2];
+ok('two of three are paid', $d['paid'] === 2 && $d['qty'] === 3, $d);
+err('what is paid does not change', $set($w, $d, ['only' => 2, 'note' => 'senza ghiaccio']), 'line_paid');
+ok('the one that is not, does', array_column($set($w, $d, ['only' => 1, 'note' => 'senza ghiaccio'])['order']['lines'], 'qty') === [1, 1, 2, 1]);
+$d = $guest->call('guest.order', ['token' => $qr, 'lines' => [['item' => $marg, 'qty' => 1, 'options' => $media, 'leftOut' => ['Mozzarella']]]]);
+ok('also a customer, from the table', end($d['lines'])['leftOut'] === ['Mozzarella'], $d);
+
 // ---------------------------------------------------------------- Google
 
 $google = fn(array $who = []) => 'x.' . rtrim(strtr(base64_encode(json_encode($who + ['aud' => 'test-client', 'iss' => 'https://accounts.google.com', 'exp' => (string)(time() + 600), 'email_verified' => 'true'])), '+/', '-_'), '=') . '.x'; // read by tools/test-tokeninfo.php

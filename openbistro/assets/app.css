@@ -33,6 +33,7 @@ sav-button, sav-dropdown, .hact > * { touch-action: manipulation; }
 .way > .g-slot { width: min(260px, 100%); }
 .stack.big { gap: 24px; align-content: start; }
 .two { display: grid; gap: 16px; grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: start; }
+.two:has(> [hidden]) { grid-template-columns: minmax(0, 1fr); }
 /* buttons without an outline: what one sees begins where the text above does */
 .row > sav-button[appearance=ghost]:first-child { margin-inline-start: -18px; }
 .row > sav-button[appearance=ghost][size=sm]:first-child { margin-inline-start: -16px; }
@@ -357,6 +358,8 @@ blockquote { margin: 0; padding: 12px 16px; border-left: 3px solid var(--coral);
 .line-t strong { font-weight: 600; }
 .line-t small { font-size: .84rem; }
 .line-t .note { font-weight: 600; color: var(--sav-color-danger-text, var(--sav-color-danger)); }
+.line-e { align-self: center; color: var(--sav-color-text-muted); }
+small.block { display: block; }
 .line-p { font-weight: 600; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .gone .line { opacity: .6; cursor: default; }
 .gone strong, .gone .line-p { text-decoration: line-through; }

@@ -167,7 +167,7 @@ function guest_table(string $code, bool $lock = false): array
 function guest_out(array $v, ?array $o): array
 {
     $lines = $o ? lines_of((int)$o['id']) : [];
-    return ['ok' => true, 'open' => $o !== null, 'calls' => $o['calls'] ?? '', 'lines' => array_map(fn($l) => ['id' => (int)$l['id'], 'name' => $l['name'], 'options' => array_column(json_decode((string)$l['options'], true) ?: [], 'name'), 'qty' => (int)$l['qty'], 'price' => (int)$l['price'], 'status' => $l['status']],
+    return ['ok' => true, 'open' => $o !== null, 'calls' => $o['calls'] ?? '', 'lines' => array_map(fn($l) => ['id' => (int)$l['id'], 'name' => $l['name'], 'options' => array_column(json_decode((string)$l['options'], true) ?: [], 'name'), 'leftOut' => json_decode((string)$l['left_out'], true) ?: [], 'qty' => (int)$l['qty'], 'price' => (int)$l['price'], 'status' => $l['status']],
         array_values(array_filter($lines, fn($l) => $l['status'] !== 'cancelled' || $l['by_name'] === ''))), 'total' => $o ? order_totals($o, $lines)['total'] : 0];
 }
 
@@ -309,7 +309,7 @@ function bookings_route(string $r): void
             if (!(int)$v['table_orders']) fail('not_found', 404);
             send_json(guest_out($v, $o));
 
-        case 'guest.order': // {token, lines: [{item, qty, options, note}]}
+        case 'guest.order': // {token, lines: [{item, qty, options, leftOut, note}]}
             only('POST');
             $b = body();
             $out = atomic(function () use ($b): array {
@@ -321,7 +321,7 @@ function bookings_route(string $r): void
                 foreach (rows($b, 'lines', GUEST_LINES) as $l) {
                     if (!is_array($l)) fail('bad_request', 422);
                     $n += between($l, 'qty', 1, 20);
-                    $lines[] = array_intersect_key($l, ['item' => 1, 'qty' => 1, 'options' => 1, 'note' => 1]); // the course is the one of the menu
+                    $lines[] = array_intersect_key($l, ['item' => 1, 'qty' => 1, 'options' => 1, 'leftOut' => 1, 'note' => 1]); // the course is the one of the menu
                 }
                 if ($n > GUEST_LINES) fail('too_many', 409);
                 if ($o && (int)q('SELECT COALESCE(SUM(qty), 0) FROM ' . t('order_lines') . " WHERE order_id = ? AND status = 'asked'", [$o['id']])->fetchColumn() + $n > GUEST_WAITING) fail('too_many', 409);

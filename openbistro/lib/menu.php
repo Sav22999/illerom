@@ -41,7 +41,7 @@ function item_out(array $i): array
 {
     return ['id' => (int)$i['id'], 'category' => (int)$i['category_id'], 'name' => $i['name'], 'description' => $i['description'], 'name2' => $i['name2'], 'description2' => $i['description2'], 'price' => (int)$i['price'], 'tax' => $i['tax_id'] === null ? null : (int)$i['tax_id'],
         'image' => image_url($i), 'allergens' => words($i['allergens']), 'allergensOk' => (bool)$i['allergens_ok'], 'tags' => words($i['tags']),
-        'options' => json_decode((string)$i['options'], true) ?: [], 'public' => (bool)$i['public'], 'active' => (bool)$i['active'], 'soldOut' => sold_out($i), 'soldOutHide' => (bool)$i['soldout_hide']];
+        'options' => json_decode((string)$i['options'], true) ?: [], 'ingredients' => json_decode((string)$i['ingredients'], true) ?: [], 'public' => (bool)$i['public'], 'active' => (bool)$i['active'], 'soldOut' => sold_out($i), 'soldOutHide' => (bool)$i['soldout_hide']];
 }
 
 function menu_of(array $v): array
@@ -61,7 +61,7 @@ function public_menu(array $v, bool $second = false): array
         $items = array_values(array_filter($m['items'], fn($i) => $i['category'] === $c['id'] && $i['public'] && $i['active'] && !($i['soldOut'] && $i['soldOutHide'])));
         if (!$items) continue;
         $out[] = ['id' => $c['id'], 'name' => $say($c, 'name'), 'description' => $say($c, 'description'), 'items' => array_map(fn($i) => ['id' => $i['id'], 'name' => $say($i, 'name'), 'description' => $say($i, 'description'), 'price' => $i['price'], 'image' => $i['image'],
-            'allergens' => $i['allergensOk'] ? $i['allergens'] : null, 'tags' => $i['tags'], 'options' => $i['options'], 'soldOut' => $i['soldOut'] !== null], $items)];
+            'allergens' => $i['allergensOk'] ? $i['allergens'] : null, 'tags' => $i['tags'], 'options' => $i['options'], 'ingredients' => $i['ingredients'], 'soldOut' => $i['soldOut'] !== null], $items)];
     }
     return $out;
 }
@@ -222,6 +222,18 @@ function options_input(array $b): ?string
     return $out ? json_encode($out, JSON_UNESCAPED_UNICODE) : null;
 }
 
+/** The ingredients that a customer can ask to leave out. */
+function ingredients_input(array $b): ?string
+{
+    $out = [];
+    foreach (rows($b, 'ingredients', 30) as $x) {
+        if (!is_string($x)) fail('bad_request', 422);
+        $x = s(['x' => $x], 'x', 60);
+        if ($x !== '') $out[mb_strtolower($x)] ??= $x;
+    }
+    return $out ? json_encode(array_values($out), JSON_UNESCAPED_UNICODE) : null;
+}
+
 /** Puts rows in the order given: only those of the venue; the ones left out keep their place at the end. */
 function sort_rows(string $table, array $v, array $ids): void
 {
@@ -306,14 +318,14 @@ function menu_route(string $r): void
             array_map('drop_image', $gone);
             send_json(['ok' => true]);
 
-        case 'item.save': // {venue, id?, category, name, description, price (tax included), tax, allergens, allergensOk, tags, options, public, active}
+        case 'item.save': // {venue, id?, category, name, description, price (tax included), tax, allergens, allergensOk, tags, options, ingredients, public, active}
             $u = writer();
             $b = body();
             $id = atomic(function () use ($u, $b): int {
                 [$v] = lock_venue(venue_id(), $u, 'menu.edit');
                 $c = venue_category((int)($b['category'] ?? 0), $v);
                 $in = ['category_id' => $c['id'], 'name' => s($b, 'name', 100), 'description' => s($b, 'description', 500), 'name2' => s($b, 'name2', 100), 'description2' => s($b, 'description2', 500), 'price' => amount($b['price'] ?? null), 'tax_id' => tax_input($b, $v), 'allergens' => codes($b, 'allergens', ALLERGENS),
-                    'allergens_ok' => (int)!empty($b['allergensOk']), 'tags' => codes($b, 'tags', ITEM_TAGS), 'options' => options_input($b), 'public' => (int)!empty($b['public']), 'active' => (int)!empty($b['active'])];
+                    'allergens_ok' => (int)!empty($b['allergensOk']), 'tags' => codes($b, 'tags', ITEM_TAGS), 'options' => options_input($b), 'ingredients' => ingredients_input($b), 'public' => (int)!empty($b['public']), 'active' => (int)!empty($b['active'])];
                 if ($in['allergens'] !== '') $in['allergens_ok'] = 1;
                 if ($in['name'] === '') fail('item_name_required', 422);
                 $id = (int)($b['id'] ?? 0);

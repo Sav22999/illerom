@@ -43,23 +43,41 @@ function draw() {
   for (const a of document.querySelectorAll('[data-add]')) { const k = cart.filter((l) => l.item === Number(a.dataset.add)).reduce((s, l) => s + l.qty, 0), b = a.firstElementChild; if (b) { b.textContent = k ? `${T.add} (${k})` : T.add; b.setAttribute('aria-label', fill(T.add_one, { d: C.items[a.dataset.add]?.name || '' })); } }
 }
 
-function choose(id) {
-  const i = C.items[id];
-  const groups = i.options.map((g) => { const box = h('sav-chip-group', { 'aria-label': g.name, multiple: g.many, required: g.required && !g.many, value: g.required && !g.many ? g.choices[0]?.name : null }, g.choices.map((c) => h('sav-chip', { value: c.name, size: 'lg' }, c.price ? `${c.name} +${money(c.price)}` : c.name))); return [g, box]; });
+/** “Senza grana”, but “Senza Grana Padano” as it was written. */
+const without = (x) => fill(T.without, { x: /^\p{Lu}\P{Lu}*$/u.test(x) ? x[0].toLowerCase() + x.slice(1) : x });
+const alike = (l) => JSON.stringify([l.item, l.options, l.leftOut || [], l.note]);
+/** Equal dishes are one line, where the first of them is. */
+function gather() { const seen = new Map(); cart = cart.filter((l) => { const k = alike(l), y = seen.get(k); if (y) { y.qty = Math.min(20, y.qty + l.qty); return false; } seen.set(k, l); return true; }); }
+
+/** A dish to add; or one that is already in the order (old), to change it: of several equal ones, also only some. */
+function choose(id, old = null) {
+  const i = C.items[id], can = i.ingredients;
+  const has = (g, c) => (old ? old.options.some(([a, b]) => a === g.name && b === c.name) : g.required && !g.many && c === g.choices[0]);
+  const picks = (label, kids, attrs = {}) => h('sav-chip-group', { 'aria-label': label, ...attrs }, kids);
+  const groups = i.options.map((g) => [g, picks(g.name, g.choices.map((c) => h('sav-chip', { value: c.name, size: 'lg', selected: has(g, c) }, c.price ? `${c.name} +${money(c.price)}` : c.name)), { multiple: g.many, required: g.required && !g.many })]);
   const chosen = () => groups.flatMap(([g, box]) => (Array.isArray(box.value) ? box.value : [box.value]).filter(Boolean).map((x) => [g.name, String(x)]));
-  const qty = h('sav-number-input', { label: T.how_many, value: 1, min: 1, max: 20 });
-  const note = h('sav-input', { label: T.note, maxlength: 200, placeholder: T.note_ph, autocomplete: 'off' });
+  const out = can.length ? picks(T.leave_out, can.map((n) => h('sav-chip', { value: n, size: 'lg', variant: 'danger', selected: !!old?.leftOut?.includes(n) })), { multiple: true }) : null;
+  const leftOut = () => can.filter((n) => out.value.includes(n));
+  const say = () => { for (const c of out?.children || []) { const n = c.getAttribute('value'); c.textContent = c.hasAttribute('selected') ? without(n) : n; } };
+  const which = old?.qty > 1 ? picks(T.which, [h('sav-chip', { value: 'all', size: 'lg' }, fill(T.all_n, { n: old.qty })), h('sav-chip', { value: 'some', size: 'lg' }, old.qty > 2 ? T.only_some : T.only_one)], { value: 'all', required: true }) : null;
+  const many = h('sav-number-input', { label: T.how_many, value: 1, min: 1, max: Math.max(1, (old?.qty || 2) - 1), hidden: true });
+  const only = () => (which?.value === 'some' ? Math.min(old.qty - 1, Math.max(1, Number(many.value) || 1)) : 0);
+  const qty = h('sav-number-input', { label: T.how_many, value: old?.qty || 1, min: 1, max: 20 });
+  const count = () => only() || Math.min(20, Math.max(1, Number(qty.value) || 1));
+  const note = h('sav-input', { label: T.note, maxlength: 200, placeholder: T.note_ph, autocomplete: 'off', value: old?.note || '' });
   const add = button('', { variant: 'primary', appearance: 'solid' }, () => {
-    if (groups.some(([g, box]) => g.required && !chosen().some(([x]) => x === g.name))) { toast(T.e.option_missing, 'warning'); return; }
-    const l = { item: Number(id), qty: Math.min(20, Math.max(1, Number(qty.value) || 1)), options: chosen(), note: String(note.value || '').trim() };
-    const same = cart.find((x) => x.item === l.item && x.note === l.note && JSON.stringify(x.options) === JSON.stringify(l.options));
-    if (same) same.qty = Math.min(20, same.qty + l.qty); else cart.push(l);
+    if (groups.some(([g]) => g.required && !chosen().some(([x]) => x === g.name))) { toast(T.e.option_missing, 'warning'); return; }
+    const l = { item: Number(id), qty: count(), options: chosen(), leftOut: leftOut(), note: String(note.value || '').trim() };
+    if (only()) { old.qty -= l.qty; cart.splice(cart.indexOf(old) + 1, 0, l); } else if (old) Object.assign(old, l); else cart.push(l);
+    gather();
     keep();
     d.hide();
+    if (old) review();
   });
-  const tell = () => { add.textContent = `${T.add} · ${money(priceOf({ item: id, options: chosen() }) * (Number(qty.value) || 1))}`; };
-  for (const x of [qty, ...groups.map(([, box]) => box)]) x.addEventListener('change', () => requestAnimationFrame(tell));
-  const d = dialog(i.name, [groups.map(([g, box]) => h('div', { class: 'stack tight' }, h('strong', { class: 'small' }, g.name, ' ', h('span', { class: 'muted' }, g.many ? T.any : T.choose)), box)), qty, note, h('p', { class: 'muted small' }, T.staff)], [button(T.cancel, {}, () => { d.hide(); }), add]);
+  const tell = () => { say(); qty.hidden = only() > 0; many.hidden = !only() || old.qty === 2; add.textContent = `${old ? T.done : T.add} · ${money(priceOf({ item: id, options: chosen() }) * count())}`; };
+  for (const x of [qty, many, which, out, ...groups.map(([, box]) => box)]) x?.addEventListener('change', () => requestAnimationFrame(tell));
+  const part = (label, hint, box) => h('div', { class: 'stack tight' }, h('strong', { class: 'small' }, label, hint ? ' ' : null, hint ? h('span', { class: 'muted' }, hint) : null), box);
+  const d = dialog(i.name, [which ? part(T.which, '', [which, many]) : null, groups.map(([g, box]) => part(g.name, g.many ? T.any : T.choose, box)), out ? part(T.leave_out, '', out) : null, qty, note, h('p', { class: 'muted small' }, T.staff)].filter(Boolean), [button(T.cancel, {}, () => { d.hide(); if (old) review(); }), add]);
   tell();
   requestAnimationFrame(tell);
 }
@@ -67,8 +85,9 @@ function choose(id) {
 function review() {
   const list = h('div', { class: 'cart' }), sum = h('p', { class: 'sum' }), err = h('sav-alert', { variant: 'danger', hidden: true });
   const lines = () => {
-    list.replaceChildren(...cart.map((l) => h('div', { class: 'cart-line' }, h('div', {}, h('strong', {}, C.items[l.item].name), h('span', { class: 'muted small' }, [l.options.map(([, x]) => x).join(', '), l.note].filter(Boolean).join(' · '))), h('span', { class: 'price' }, money(priceOf(l) * l.qty)),
-      h('div', { class: 'count' }, button('', { icon: 'minus', label: l.qty === 1 ? T.remove : '−1', size: 'md' }, () => { if (l.qty > 1) l.qty--; else cart = cart.filter((x) => x !== l); keep(); if (cart.length) lines(); else d.hide(); }), h('b', {}, String(l.qty)), button('', { icon: 'plus', label: '+1', size: 'md' }, () => { l.qty = Math.min(20, l.qty + 1); keep(); lines(); })))));
+    list.replaceChildren(...cart.map((l) => h('div', { class: 'cart-line' }, h('div', {}, h('strong', {}, C.items[l.item].name), h('span', { class: 'muted small' }, [...l.options.map(([, x]) => x), ...(l.leftOut || []).map(without), l.note].filter(Boolean).join(' · '))), h('span', { class: 'price' }, money(priceOf(l) * l.qty)),
+      h('div', { class: 'count' }, button('', { icon: 'minus', label: l.qty === 1 ? T.remove : '−1', size: 'md' }, () => { if (l.qty > 1) l.qty--; else cart = cart.filter((x) => x !== l); keep(); if (cart.length) lines(); else d.hide(); }), h('b', {}, String(l.qty)), button('', { icon: 'plus', label: '+1', size: 'md' }, () => { l.qty = Math.min(20, l.qty + 1); keep(); lines(); }),
+        button(T.change, { icon: 'edit', size: 'md', class: 'change', 'aria-label': `${T.change}: ${C.items[l.item].name}` }, () => { d.hide(); choose(l.item, l); })))));
     sum.replaceChildren(h('span', {}, T.total), h('strong', {}, money(cart.reduce((s, l) => s + priceOf(l) * l.qty, 0))));
   };
   const send = button(T.send, { variant: 'primary', appearance: 'solid', icon: 'send' }, async () => {
@@ -96,7 +115,7 @@ function state(d) {
   if (now === was) return;
   was = now;
   box.hidden = !d.lines.length;
-  if (d.lines.length) box.replaceChildren(h('h2', {}, T.so_far), h('div', { class: 'so-lines' }, d.lines.map((l) => h('div', { class: l.status }, h('b', {}, `${l.qty}×`), h('span', { class: 'grow' }, l.name, l.options.length ? h('small', { class: 'muted' }, l.options.join(', ')) : null), h('sav-badge', { appearance: 'soft', variant: { asked: 'warning', ready: 'warning', sent: 'primary', served: 'success' }[l.status] || 'neutral' }, T.s[l.status]), h('span', { class: 'price' }, l.status === 'cancelled' ? '—' : money(l.price * l.qty))))), d.total ? h('p', { class: 'sum' }, h('span', {}, T.total), h('strong', {}, money(d.total))) : '', d.lines.some((l) => l.status === 'asked') ? h('p', { class: 'muted small' }, T.not_yet) : '');
+  if (d.lines.length) box.replaceChildren(h('h2', {}, T.so_far), h('div', { class: 'so-lines' }, d.lines.map((l) => h('div', { class: l.status }, h('b', {}, `${l.qty}×`), h('span', { class: 'grow' }, l.name, l.options.length + l.leftOut.length ? h('small', { class: 'muted' }, [...l.options, ...l.leftOut.map(without)].join(', ')) : null), h('sav-badge', { appearance: 'soft', variant: { asked: 'warning', ready: 'warning', sent: 'primary', served: 'success' }[l.status] || 'neutral' }, T.s[l.status]), h('span', { class: 'price' }, l.status === 'cancelled' ? '—' : money(l.price * l.qty))))), d.total ? h('p', { class: 'sum' }, h('span', {}, T.total), h('strong', {}, money(d.total))) : '', d.lines.some((l) => l.status === 'asked') ? h('p', { class: 'muted small' }, T.not_yet) : '');
   const ring = (what, text, icon) => button(text, { icon, disabled: d.calls === what }, async () => { state(await call('guest.call', { token: C.token, what })); toast(what === 'bill' ? T.called_bill : T.called_waiter); });
   calls.hidden = false;
   calls.replaceChildren(ring('waiter', T.waiter, 'bell-ring'), ...(d.open && d.total ? [ring('bill', T.bill, 'receipt')] : []));

@@ -70,6 +70,7 @@ codes included, are written to the PHP error log.
 
     OPENBISTRO_CREDENTIALS=/path/to/test-credentials.php php tools/test-api.php   # its database must end in _test: it is emptied
     node tools/check-texts.mjs                                                    # every text, in every language
+    node tools/check-icons.mjs                                                    # every icon is in our files: none is loaded from another site
 
 ## Versions
 

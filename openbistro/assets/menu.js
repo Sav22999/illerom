@@ -169,6 +169,11 @@ function editor(box, v, m, i, from = null, category = 0) {
   const pub = toggle(t('on_public'), x.public !== false, t('on_public_help'));
   const active = toggle(t('on_sale'), x.active !== false, t('on_sale_help'));
   const groups = optionsEditor(x.options || [], v.currency);
+  const parts = h('sav-chip-input', { label: t('ingredients'), help: t('ingredients_help'), placeholder: t('ingredients_ph'), 'max-terms': 30, value: (x.ingredients || []).join(',') });
+  const fromText = btn(t('from_description'), { icon: 'copy', onclick: () => { parts.value = [...new Set([...parts.terms, ...listed(description.value)])].slice(0, 30); } });
+  const offer = () => { fromText.hidden = !listed(description.value).length; };
+  description.addEventListener('input', offer);
+  offer();
 
   // the photo: undefined = as it is, '' = taken away, data: = a new one
   let photo;
@@ -183,7 +188,7 @@ function editor(box, v, m, i, from = null, category = 0) {
   drawPic();
 
   const save = async () => {
-    const { id } = await api('item.save', { venue: v.id, id: i?.id, category: Number(cat.value), name: name.value, price: price.cents, tax: tax ? Number(tax.value) || null : x.tax, description: description.value, name2: name2?.value ?? x.name2 ?? '', description2: description2?.value ?? x.description2 ?? '', allergens: chosen(al), allergensOk: !!none.checked, tags: chosen(tags), options: groups.read(), public: !!pub.checked, active: !!active.checked });
+    const { id } = await api('item.save', { venue: v.id, id: i?.id, category: Number(cat.value), name: name.value, price: price.cents, tax: tax ? Number(tax.value) || null : x.tax, description: description.value, name2: name2?.value ?? x.name2 ?? '', description2: description2?.value ?? x.description2 ?? '', allergens: chosen(al), allergensOk: !!none.checked, tags: chosen(tags), options: groups.read(), ingredients: parts.terms, public: !!pub.checked, active: !!active.checked });
     if (photo || (photo === '' && had)) await api('item.image', { venue: v.id, id, image: photo });
     toast(t('saved'));
     back();
@@ -197,9 +202,16 @@ function editor(box, v, m, i, from = null, category = 0) {
     card(title(t('allergens'), 2, { subtitle: t('allergens_help') }), al, none),
     card(title(t('tags')), tags),
     card(title(t('options'), 2, { subtitle: t('options_help') }), groups.box),
+    card(title(t('ingredients_t')), parts, h('div.row', fromText)),
     card(title(t('visibility')), pub, active),
     i ? h('div.row.wrap', btn(t('duplicate'), { icon: 'copy', onclick: () => { copied = { ...i }; go(v.base + '/menu/new-copy'); } }), btn(t('delete_dish'), { icon: 'trash', variant: 'danger', onclick: () => { ask(t('delete_dish_q', { name: i.name }), t('delete_dish_text'), t('delete_dish'), async () => { await api('item.delete', { venue: v.id, id: i.id }); toast(t('dish_deleted')); back(); }, { danger: true }); } })) : null,
     h('div.row.end.bar', btn(t('cancel'), { size: 'lg', onclick: back }), primary(t('save'), { size: 'lg', onclick: save }))));
+}
+
+/** The ingredients that a description names, when it is a list: “butter, sage and parmesan”. */
+export function listed(text) {
+  const all = String(text || '').split(/[,;·\n]|\s(?:e|and|con|with)\s/i).map((x) => x.trim().replace(/[.:]+$/, '')).filter((x) => x && x.length <= 40);
+  return all.length > 1 ? all.map((x) => x[0].toUpperCase() + x.slice(1)) : [];
 }
 
 /** Groups of choices: a size (one of them), additions (as many as they like), each with what it adds to the price. */

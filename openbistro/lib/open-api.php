@@ -11,7 +11,7 @@
 declare(strict_types=1);
 
 const SCOPES = ['menu.read', 'menu.write', 'orders.read', 'orders.write', 'bookings.read', 'bookings.write'];
-const EVENTS = ['order.opened', 'order.sent', 'line.ready', 'order.closed', 'order.cancelled', 'booking.created', 'booking.changed'];
+const EVENTS = ['order.opened', 'order.sent', 'line.changed', 'line.ready', 'order.closed', 'order.cancelled', 'booking.created', 'booking.changed'];
 const MAX_KEYS = 10;
 const MAX_HOOKS = 10;
 const API_PER_MINUTE = 120;                     // calls of one key
