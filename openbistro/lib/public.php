@@ -3,6 +3,7 @@
 
 declare(strict_types=1);
 
+require_once __DIR__ . '/icons.php';
 require_once __DIR__ . '/bootstrap.php';
 
 const PUBLIC_TEXTS = [
@@ -74,16 +75,6 @@ function open_now(array $v): ?array
     foreach ($spans as [$a, $b]) if ($a <= $now && $now < $b) return [true, $b->format('H:i')];
     foreach ($spans as [$a]) if ($a > $now) return [false, $a->format('H:i')];
     return [false, null];
-}
-
-function icon_svg(string $name): string
-{
-    static $icons = null;
-    if ($icons === null) {
-        preg_match_all("/^  '([a-z0-9-]+)': '(.+)',$/m", (string)file_get_contents(dirname(__DIR__) . '/assets/icons.js'), $m);
-        $icons = array_combine($m[1], $m[2]);
-    }
-    return '<svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' . ($icons[$name] ?? '') . '</svg>';
 }
 
 /** The address of a file of the project, with its version. $up: the way back to the project folder. */

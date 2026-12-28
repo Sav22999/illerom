@@ -439,6 +439,7 @@ sav-number-input { min-width: 0; width: 100%; }
 
 /* taxes and tips */
 .rate { display: grid; grid-template-columns: minmax(0, 1fr) 7.5rem auto auto; gap: 8px; align-items: end; }
+@media (max-width: 480px) { .rate { grid-template-columns: minmax(0, 1fr) auto auto; } .rate > :first-child { grid-column: 1 / -1; } .rate + .rate { margin-top: 10px; } }
 .star { color: var(--sav-color-text-muted); }
 .star.on { --sav-color-text: #b77f00; color: #b77f00; }
 .sav-theme-dark .star.on { --sav-color-text: var(--yellow); color: var(--yellow); }

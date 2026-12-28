@@ -2,10 +2,10 @@
  * This browser is a shared device of a venue: a tablet at the till, one in the kitchen. Everyone taps their name and types
  * the PIN; left alone it locks again. The server decides the same thing by itself (lib/venues.php): here it only shows.
  */
-import { h, put, add, icon, btn, primary, dialog, toast, errText, errorBox, loading, notFound, face, hour, job, role, roleTile, tile, title, empty } from './ui.js';
+import { h, put, add, icon, btn, primary, dialog, toast, errText, errorBox, loading, notFound, face, hour, job, role, roleTile, tile, title, empty, loc } from './ui.js';
 import { t, getLang } from './i18n.js';
 import { S, api, take, forget } from './store.js';
-import { brand, version, themeChoice, langChoice, route, sections, frame } from './app.js';
+import { brand, version, themeChoice, langChoice, route, sections, frame, helpUrl } from './app.js';
 import { DAILY } from './pages.js';
 
 let touched = 0; // last time somebody used the page
@@ -20,13 +20,13 @@ export function screen(root, tab = '', sub = '') {
   clearInterval(timer);
   turn++;
   const { venue, member } = S.device;
-  document.documentElement.lang = getLang();
+  document.documentElement.lang = loc();
   document.title = `${venue.name} · OpenBistro`;
   const clock = h('time.clock');
   const tick = () => { clock.textContent = hour(); };
   tick();
   const page = h('main.main.kiosk', { id: 'main', tabindex: '-1' });
-  const head = h('sav-header.top', { sticky: true, breakpoint: 1 }, brand(), h('div.hact', { slot: 'actions' }, clock, themeChoice(), member ? primary(t('lock'), { icon: 'lock', size: 'lg', onclick: lock }) : null));
+  const head = h('sav-header.top', { sticky: true, breakpoint: 1 }, brand(), h('div.hact', { slot: 'actions' }, clock, h('span.wide', btn(null, { icon: 'help', label: t('help'), title: t('help'), appearance: 'ghost', href: helpUrl(), target: '_blank' })), themeChoice(), member ? primary(t('lock'), { icon: 'lock', size: 'lg', onclick: lock }) : null));
   const v = member ? { ...venue, base: '#', role: member.role } : null;
   const on = member && venue.status === 'active';
   const items = on ? sections(v).filter(([k]) => k === '' || DAILY[k]) : [];

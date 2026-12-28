@@ -1,5 +1,14 @@
 [
   {
+    "v": "0.10.0", "date": "2026-12-28", "items": [
+      ["Help: twelve step-by-step guides with pictures of the app, and the questions asked most. From the menu of your profile, or from the foot of every page", "Aiuto: dodici guide passo per passo con le immagini dell’app, e le domande più frequenti. Dal menu del tuo profilo, o in fondo a ogni pagina"],
+      ["When customers open a table from its QR code, the order asks how many they are, so that the cover charge is right", "Quando i clienti aprono un tavolo dal QR code, la comanda chiede quanti sono, così il coperto è giusto"],
+      ["The presentation tells everything OpenBistro does, and the logo has its guidelines, with the files to download", "La presentazione racconta tutto quello che fa OpenBistro, e il logo ha le sue linee guida, con i file da scaricare"],
+      ["Privacy and terms: up to date with every function, with Italian and English in two tabs", "Privacy e termini: aggiornati a tutte le funzioni, con italiano e inglese in due schede"],
+      ["In English, days and hours are written in the same way everywhere", "In inglese, giorni e orari sono scritti ovunque allo stesso modo"]
+    ]
+  },
+  {
     "v": "0.9.0", "date": "2026-12-28", "items": [
       ["A table booked for the next half hour is no longer free: it is striped on the plan, and whoever opens it is asked who sits there. It can be opened anyway", "Un tavolo prenotato per la mezz’ora successiva non è più disponibile: sulla mappa è a strisce, e chi lo apre deve dire chi si siede. Si può aprire lo stesso"],
       ["The minutes are chosen by the venue, in the settings of the bookings: from never to two hours before", "I minuti li sceglie il locale, nelle impostazioni delle prenotazioni: da mai a due ore prima"],

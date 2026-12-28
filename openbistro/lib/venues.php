@@ -292,6 +292,7 @@ function tidy(): void
     // the customers of the venues: who booked, and who collected something, is forgotten a month later (the numbers stay for the statistics)
     q('UPDATE ' . t('bookings') . " SET name = '', phone = '', email = '', note = '', token_hash = NULL WHERE at < ? AND name <> ''", [$before(30)]);
     q('UPDATE ' . t('orders') . " SET name = '', phone = '', note = '' WHERE status <> 'open' AND closed_at < ? AND (name <> '' OR phone <> '' OR note <> '')", [$before(30)]);
+    q('UPDATE ' . t('order_lines') . ' l JOIN ' . t('orders') . " o ON o.id = l.order_id SET l.note = '' WHERE l.note <> '' AND o.status <> 'open' AND o.closed_at < ?", [$before(30)]); // an allergy may be written there
     q('DELETE FROM ' . t('shifts') . ' WHERE day < ?', [gmdate('Y-m-d', time() - 400 * 86400)]);
     admin_log_table();
     q('DELETE FROM ' . t('admin_log') . ' WHERE created_at < ?', [$before(365)]);

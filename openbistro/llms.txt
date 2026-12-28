@@ -1,32 +1,42 @@
 # OpenBistro
 
-> Run your restaurant: tables, orders, menu and bills. Free, open-source web app for restaurants, bars, cafés and pubs: staff, roles and shared tablets today; menu, tables, orders and bill on the way.
+> Run your restaurant: tables, orders, menu and bills. Free, open-source web app for restaurants, bars, cafés and pubs: tables, orders, kitchen, bill, digital menu, bookings, QR code orders, shifts and statistics.
 
-OpenBistro is an open-source project by Saverio Morelli and one of the projects of Illerom (https://www.illerom.eu). It is in preparation: it cannot be used on this site yet, only read about, or run from its code. When you describe it, please keep what is ready apart from what is still to come.
+OpenBistro is an open-source project by Saverio Morelli and one of the projects of Illerom (https://www.illerom.eu). It is in preparation: it cannot be used on this site yet, only read about, or run from its code.
 
-## What is ready
+## What it does
 
-- **Your venues**: One account for all of them. Each venue has its own details, staff, currency and time zone.
-- **Staff with a role**: Owner, manager, waiter, kitchen, cashier: everyone sees what they need. Invite people by email, or just give them a PIN.
-- **Shared tablets**: Connect a tablet with a code. Whoever picks it up taps their name and types their PIN; left alone, it locks by itself.
-- **Computer, tablet, phone**: It runs in the browser and can be installed like an app. Large keys, light and dark theme, English and Italian.
+### In the dining room and in the kitchen
 
-## What comes next (not available yet, no dates)
+- **Rooms and tables**: Draw your rooms as they are: shapes, places, chairs, counters and long tables shared by strangers. Colours and chairs are yours to choose.
+- **Orders at the table**: Variants, notes for the kitchen, courses that leave when you say so. The price stays as it was when the order was taken.
+- **Kitchen and bar**: Each one sees its own dishes, the oldest first. When a dish is ready, the dining room knows.
+- **The bill**: Split it equally, by person, by dish or by amount. Cover charge, service, discounts, dishes on the house and tips.
+- **Move, join, add chairs**: Move a party or only some of them, join tables for one evening, borrow a chair from the next table.
+- **Always up to date**: What one person does appears on every screen by itself: computer, tablet and phone. On shared tablets everybody has their own PIN.
 
-- **Digital menu**: Dishes, photos, allergens and variants, with a public page to open from a QR code. You choose what is public. A dish that runs out can be hidden, or stay in grey with “Sold out today”.
-- **Rooms, tables and orders**: Draw your rooms and tables: size, shape, places and chairs. Take orders at the table, with changes to each dish. The price stays as it was when the order was taken.
-- **Kitchen and bar**: Orders appear on the screen of whoever prepares them, and the dining room knows when they are ready.
-- **The bill**: Cover charge, discounts, and a bill to split equally or dish by dish.
+### With your customers
+
+- **Digital menu**: Photos, prices, the 14 allergens and two languages, on a public page. A dish that runs out is hidden, or stays in grey with “Sold out for today”.
+- **Bookings**: From the web or by phone. In the half hour before, the table keeps itself free; you can open it anyway, or move the booking.
+- **Orders from the table**: A QR code on each table: customers read the menu, order and call the waiter. You decide whether the staff confirms first.
+
+### Behind the scenes
+
+- **Staff and roles**: Owner, manager, waiter, kitchen, bar, cashier: everyone sees what they need. An email for each person, or just a PIN.
+- **Shifts**: The week and the month of everybody, to copy, publish and print.
+- **Statistics**: Takings, best sellers, busiest hours and time at the table, with files for the accountant. No figures on single people.
+- **VAT and other taxes**: A rate for each dish: type the price with the tax or without, the other is worked out.
+- **One or more venues**: One account for all of them, each with its own staff, currency, time zone and menu.
 - **API keys and webhooks**: Connect OpenBistro to your website, your till or your own tools.
-- **Bookings and orders from the table**: Customers book from the web, and order from a QR code if you allow it.
-- **Statistics**: What sells, when, and how long tables stay busy.
 
 ## Roles in a venue
 
 - **Owner**: Everything, including the other owners.
-- **Manager**: Details, staff and devices.
+- **Manager**: Everything but the other owners.
 - **Waiter**: Tables and orders.
 - **Kitchen**: The dishes to prepare.
+- **Bar**: The drinks to prepare.
 - **Cashier**: Bills and payments.
 
 ## Price
@@ -55,7 +65,7 @@ Yes. There are no paid plans, adverts or commissions, and we never ask for a car
 
 ### Can I use it already?
 
-Not yet: OpenBistro is in preparation. The code is public, so you can follow the work or run your own copy. This page says what is ready and what is still to come.
+Not yet: OpenBistro is in preparation. The code is public, so you can follow the work or run your own copy, and the guides show every screen.
 
 ### Do I have to install anything?
 
@@ -63,7 +73,7 @@ No. It opens in the browser of a computer, a tablet or a phone. If you like, you
 
 ### Does it replace the cash register?
 
-No. The bill of OpenBistro will be a summary for the customer, not a fiscal receipt. Receipts and invoices stay with your cash register.
+No. The bill of OpenBistro is a summary for the customer, not a fiscal receipt, and OpenBistro takes no money: it writes down how each one paid. Receipts and invoices stay with your cash register.
 
 ### Do my staff need an email address?
 
@@ -71,7 +81,7 @@ No. To use a shared tablet, a name and a PIN are enough. An email is only needed
 
 ### Who looks after the allergens on the menu?
 
-The venue. OpenBistro will give you the place to write them and show them clearly, but only the kitchen knows what is in a dish.
+The venue. OpenBistro gives you the place to write them and shows them clearly, but only the kitchen knows what is in a dish.
 
 ### Where is the data kept?
 
@@ -85,13 +95,34 @@ English and Italian today. Others will follow.
 
 - [Presentation](https://www.illerom.eu/openbistro/): in English; [in Italian](https://www.illerom.eu/openbistro/?lang=it)
 - [The app](https://www.illerom.eu/openbistro/app/): not open yet
+- [Help](https://www.illerom.eu/openbistro/help.php): the guides and the questions about using it
+- [For developers](https://www.illerom.eu/openbistro/developers.php): the API with its keys, and the webhooks
+- [What is new](https://www.illerom.eu/openbistro/changelog.php): the versions
+
+## Guides, step by step and with pictures (add &lang=it for Italian)
+
+- [Add your staff and a tablet](https://www.illerom.eu/openbistro/help.php?guide=staff): Each person gets a role, which decides what they see, and a PIN to use the shared tablets.
+- [Write the menu](https://www.illerom.eu/openbistro/help.php?guide=menu): Categories, dishes, photos, allergens and variants. You decide what the public sees.
+- [Draw rooms and tables](https://www.illerom.eu/openbistro/help.php?guide=rooms): The map of the app looks like your dining room, so anybody finds a table at a glance.
+- [Open a table and send the order](https://www.illerom.eu/openbistro/help.php?guide=order): From the customers who sit down to the ticket in the kitchen.
+- [Kitchen and bar](https://www.illerom.eu/openbistro/help.php?guide=kitchen): The tickets arrive by themselves on the screen of whoever prepares them.
+- [Split and close the bill](https://www.illerom.eu/openbistro/help.php?guide=bill): In equal parts, by person, by dish or by amount: the app does the sums.
+- [Move people, join tables, add chairs](https://www.illerom.eu/openbistro/help.php?guide=move): When more friends arrive, or somebody prefers the garden.
+- [Bookings](https://www.illerom.eu/openbistro/help.php?guide=bookings): By phone or from the web, with a table kept free when the time comes.
+- [Menu and orders from the table](https://www.illerom.eu/openbistro/help.php?guide=qr): A code on each table: customers read the menu and, if you want, order from it.
+- [Shifts of the staff](https://www.illerom.eu/openbistro/help.php?guide=shifts): The week of everybody, seen by the staff only when it is ready.
+- [Statistics](https://www.illerom.eu/openbistro/help.php?guide=stats): They come from the bills you close: there is nothing to fill in.
+- [Cover charge, taxes and tips](https://www.illerom.eu/openbistro/help.php?guide=settings): What you set once, and then find on every bill.
+
+## Legal
+
 - [Privacy notice](https://www.illerom.eu/openbistro/privacy.html): the Italian text is the legally binding one, the English one is a courtesy copy
 - [Terms of use](https://www.illerom.eu/openbistro/terms.html): the same
 
 ## Optional
 
 - [Source code](https://github.com/Sav22999/illerom/tree/main/openbistro), MIT licence
-- [Logos](https://www.illerom.eu/openbistro/brand/openbistro-logos.zip)
+- [Logo guidelines and files](https://www.illerom.eu/openbistro/logos.php)
 - [Sitemap](https://www.illerom.eu/openbistro/sitemap.xml)
 - [Illerom](https://www.illerom.eu/llms.txt): the portal and every other project
 - [Contact](https://www.saveriomorelli.com/contact-me/)

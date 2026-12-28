@@ -24,6 +24,12 @@ const outside = ['key_missing', 'key_invalid', 'scope_missing', 'guest_off', 'bo
 for (const k of new Set([...php.matchAll(/\bfail\('([a-z_]+)'/g)].map((m) => m[1]))) if (!outside.includes(k) && !('err_' + k in texts[first])) bad.push(`err_${k}: the API answers it, but there is no text`);
 const dynamic = /^(err_|kind_|role_|job_|al_|tag_|st_kitchen|st_bar|st_none|shape_|pay_|line_|sc_|ev_|qr_mode_|look_|span_|file_|ad_find_|ad_(requests|users|venues)$|req_(pending|approved|rejected_s)$)/;
 for (const k of Object.keys(texts[first])) if (!words.has(k) && !dynamic.test(k)) bad.push(`${k}: never used`);
+// the guides: what they call by name is written on a button or a field of the app, in the same language
+const [helpEn, helpIt] = readFileSync(root + 'lib/help.php', 'utf8').split("\n    'it' => [");
+for (const [l, s] of [['en', helpEn], ['it', helpIt]]) {
+  const labels = new Set(Object.values(texts[l]));
+  for (const x of new Set([...s.matchAll(/<b>([^<…]+)<\/b>/g)].map((m) => m[1]))) if (!labels.has(x)) bad.push(`help.php (${l}): the app has nothing called “${x}”`);
+}
 // the versions: newest first, each with its day and the same things said in both languages
 const log = JSON.parse(readFileSync(root + 'changelog.json', 'utf8'));
 const num = (v) => v.split('.').reduce((n, x) => n * 1000 + Number(x), 0);

@@ -8,4 +8,8 @@ ul { padding-left: 1.25rem; }
 li { margin: .4rem 0; }
 .note { padding: .9rem 1.1rem; border-radius: 14px; background: var(--yellow); color: #2b1f00; }
 .note a { color: inherit; }
-.en { margin-top: 3.5rem; padding-top: 2.5rem; border-top: 1px solid var(--sav-color-border); }
+/* the two languages, in two tabs; without them one text follows the other */
+.langs { display: block; --sav-tab-padding: 1.75rem 0 0; }
+sav-tab:not(:defined) { display: block; }
+sav-tab:not(:defined) + sav-tab:not(:defined) { margin-top: 3.5rem; padding-top: 2.5rem; border-top: 1px solid var(--sav-color-border); }
+h2[id] { scroll-margin-top: 1rem; }

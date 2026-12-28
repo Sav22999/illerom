@@ -37,7 +37,7 @@ const form = main.querySelector('.book-form');
 if (form) {
   let time = '', asked = 0;
   const people = h('sav-number-input', { label: T.people, value: Math.min(2, C.people), min: 1, max: C.people, size: 'lg', help: form.dataset.more });
-  const day = h('sav-date-picker', { label: T.day, value: C.first, min: C.today, max: C.last, format: 'full', size: 'lg', required: true, 'sheet-on-mobile': true });
+  const day = h('sav-date-picker', { label: T.day, locale: C.lang === 'en' ? 'en-GB' : C.lang, value: C.first, min: C.today, max: C.last, format: 'full', size: 'lg', required: true, 'sheet-on-mobile': true });
   const times = h('div', { class: 'times', role: 'group', 'aria-label': T.time });
   const name = h('sav-input', { label: T.name, required: true, maxlength: 60, autocomplete: 'name', size: 'lg' });
   const phone = h('sav-input', { label: T.phone, required: true, type: 'tel', inputmode: 'tel', maxlength: 40, autocomplete: 'tel', size: 'lg', help: T.phone_t });

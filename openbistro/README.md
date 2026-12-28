@@ -1,7 +1,7 @@
 # OpenBistro
 
 Run your restaurant: tables, orders, menu and bills. A web app for restaurants, pizzerias, bars, cafés and pubs, on a computer, a tablet or
-a phone. Free and open source. **In preparation**: <https://www.illerom.eu/openbistro/> tells what is ready; the app opens
+a phone. Free and open source. **In preparation**: <https://www.illerom.eu/openbistro/> tells what it does, with step-by-step guides; the app opens
 there when `credentials.php` is on the server and `PREPARING` is false (`lib/site.php`).
 
 PHP 8 and MySQL, with the [SavComponents](https://savcomponents.com) of `../assets/sav/` (Soft style); no build step.
@@ -51,6 +51,8 @@ The project is built one phase at a time, each usable by itself:
 | `lib/rooms.php`, `lib/orders.php`, `lib/seating.php`, `lib/bill.php` | The daily work; amounts are whole numbers, in cents, always worked out by the server |
 | `api/v1/`, `lib/open-api.php`, `developers.php` | The API for other programs, its keys and the webhooks; the guide and `openapi.json` are both made from `lib/open-api-spec.php` |
 | `m/`, `lib/public.php`    | The public menu of each venue, and the sitemap of those that search engines may show           |
+| `help.php`, `lib/help.php` | The guides and the questions; their pictures are in `assets/help/`                              |
+| `logos.php`               | The guidelines of the logo                                                                     |
 | `privacy.html`, `terms.html` | The Italian text is the legally binding one; the English one is a courtesy copy             |
 | `brand/`, `icons/`        | Logos and icons, drawn by `tools/build-logos.py` and `tools/build-icons.mjs`                    |
 | `sitemap.xml`, `llms.txt` | Written by `tools/build-seo.php` from the texts of the presentation                            |

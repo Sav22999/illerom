@@ -8,7 +8,7 @@
  * An invitation opens the page with ?invite=<token>. On a shared device the venue is always the same: the lock screen,
  * then #/tables, #/kitchen… for who unlocked it (device.js).
  */
-import { h, put, icon, btn, go, face, dialog, item, fail, loading, notFound, errorBox } from './ui.js';
+import { h, put, icon, btn, go, face, dialog, item, fail, loading, notFound, errorBox, loc } from './ui.js';
 import { t, getLang, setLang } from './i18n.js';
 import { S, VERSION, api, take, forget, invite } from './store.js';
 import { ICONS } from './icons.js';
@@ -52,8 +52,8 @@ const menuItem = (value, ic, label, o = {}) => h('sav-menu-item', { value, ...o 
 const phone = matchMedia('(max-width: 640px)');
 function account() {
   if (!S.user) return null;
-  const doors = [S.user.name ? ['list', 'store', t('my_venues')] : null, S.user.name ? ['me', 'user', t('my_account')] : null, S.user.name && S.user.master ? ['admin', 'shield', t('admin') + (S.waiting ? ` (${S.waiting})` : '')] : null, ['out', 'log-out', t('sign_out')]].filter(Boolean);
-  const open = (to) => (to === 'out' ? acc.signOut() : go('#/' + to));
+  const doors = [S.user.name ? ['list', 'store', t('my_venues')] : null, S.user.name ? ['me', 'user', t('my_account')] : null, S.user.name && S.user.master ? ['admin', 'shield', t('admin') + (S.waiting ? ` (${S.waiting})` : '')] : null, ['help', 'help', t('help')], ['out', 'log-out', t('sign_out')]].filter(Boolean);
+  const open = (to) => (to === 'out' ? acc.signOut() : to === 'help' ? window.open(helpUrl(), '_blank', 'noopener') : go('#/' + to));
   const trig = face(S.user.name || S.user.email, 40);
   trig.removeAttribute('aria-hidden');
   if (S.user.picture) { const im = new Image(); im.onload = () => trig.setAttribute('image', S.user.picture); im.src = S.user.picture; }
@@ -73,6 +73,9 @@ function account() {
   return d;
 }
 
+/** The guides, in another tab: whoever is taking an order does not lose it. */
+export const helpUrl = () => `../help.php?lang=${getLang()}`;
+
 export const brand = (size = 40) => h('a.brand', { href: '#/', slot: 'logo', 'aria-label': 'OpenBistro' }, h('img', { src: '../icons/icon.svg', width: size, height: size, alt: '' }), h('span.wordmark', h('i', 'Open'), h('b', 'Bistro')));
 
 export const version = () => h('a', { href: `../changelog.php?lang=${getLang()}`, target: '_blank', title: t('whats_new') }, 'v' + VERSION);
@@ -91,7 +94,7 @@ export function frame(name, items, base, tab, before = null) {
 
 export function shell(venue = null, tab = '') {
   current = venue;
-  document.documentElement.lang = getLang();
+  document.documentElement.lang = loc();
   root.classList.toggle('with-side', !!venue);
   header.setAttribute('label', t('menu'));
   put(header, brand(), h('div.hact', { slot: 'actions' }, h('span' + (S.user ? '.wide' : ''), themeChoice()), account()));
@@ -103,7 +106,7 @@ export function shell(venue = null, tab = '') {
   const credit = (dark) => `../../assets/brand/saveriomorelli-credit-${getLang()}${dark ? '-dark' : ''}.svg`;
   put(footer, h('div.foot-in',
     h('a.credit', { href: 'https://www.saveriomorelli.com/', rel: 'noopener', target: '_blank', title: 'saveriomorelli.com' }, h('img.on-light', { src: credit(false), alt: t('made_by') }), h('img.on-dark', { src: credit(true), alt: t('made_by') })),
-    h('nav.foot-links', { 'aria-label': t('about') }, h('a', { href: getLang() === 'it' ? '../?lang=it' : '../?lang=en' }, t('about')), version(), h('a', { href: '../privacy.html' + en }, t('privacy')), h('a', { href: '../terms.html' + en }, t('terms')), h('a', { href: 'https://www.illerom.eu/' }, 'Illerom')),
+    h('nav.foot-links', { 'aria-label': t('about') }, h('a', { href: getLang() === 'it' ? '../?lang=it' : '../?lang=en' }, t('about')), h('a', { href: helpUrl(), target: '_blank' }, t('help')), version(), h('a', { href: '../privacy.html' + en }, t('privacy')), h('a', { href: '../terms.html' + en }, t('terms')), h('a', { href: 'https://www.illerom.eu/' }, 'Illerom')),
     h('span' + (S.user ? '.wide' : ''), langChoice())));
 }
 

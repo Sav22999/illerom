@@ -8,6 +8,7 @@ declare(strict_types=1);
 
 require __DIR__ . '/lib/site.php';
 require __DIR__ . '/lib/version.php';
+require __DIR__ . '/lib/icons.php';
 
 $chosen = $_GET['lang'] ?? '';
 $lang = is_string($chosen) && isset(SITE[$chosen]) ? $chosen : (stripos((string)($_SERVER['HTTP_ACCEPT_LANGUAGE'] ?? ''), 'it') === 0 ? 'it' : 'en');
@@ -17,6 +18,7 @@ $other = $lang === 'it' ? 'en' : 'it';
 $cta = PREPARING ? SOURCE_URL : 'app/';
 $end = PREPARING ? 'https://www.saveriomorelli.com/contact-me/' : 'app/';
 $legal = $lang === 'en' ? '#en' : '';
+$q = $lang === 'it' ? '?lang=it' : '';
 
 header('Vary: Accept-Language');
 header('Content-Language: ' . $lang);
@@ -27,11 +29,7 @@ header("Content-Security-Policy: default-src 'self'; script-src 'self'; style-sr
 
 $e = static fn(string $s): string => htmlspecialchars($s, ENT_QUOTES);
 $v = static fn(string $f): string => $f . '?v=' . (@filemtime(__DIR__ . '/' . $f) ?: 1);
-// The icons are drawn here, from the file of the app: the page needs no script to show them
-preg_match_all("/^  '([a-z-]+)': '(.+)',$/m", (string)file_get_contents(__DIR__ . '/assets/icons.js'), $m);
-$icons = array_combine($m[1], $m[2]);
-$icon = static fn(string $n): string => '<svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' . $icons[$n] . '</svg>';
-$tile = static fn(array $x, string $c = ''): string => '<span class="tile c' . $x[1] . $c . '" aria-hidden="true">' . $icon($x[0]) . '</span>';
+$tile = static fn(array $x, string $c = ''): string => '<span class="tile c' . $x[1] . $c . '" aria-hidden="true">' . icon_svg($x[0]) . '</span>';
 ?><!doctype html>
 <html lang="<?= $lang ?>">
 <head>
@@ -74,7 +72,7 @@ $tile = static fn(array $x, string $c = ''): string => '<span class="tile c' . $
 <header class="head">
     <div class="in">
         <a class="brand" href="./<?= $chosen ? "?lang=$lang" : '' ?>" aria-label="OpenBistro"><img src="icons/icon.svg" width="40" height="40" alt=""><span class="wordmark"><i>Open</i><b>Bistro</b></span></a>
-        <nav class="nav" aria-label="<?= $t['nav'] ?>"><a href="#features"><?= $t['nav_features'] ?></a><a href="#price"><?= $t['nav_price'] ?></a><a href="#faq"><?= $t['nav_faq'] ?></a></nav>
+        <nav class="nav" aria-label="<?= $t['nav'] ?>"><a href="#features"><?= $t['nav_features'] ?></a><a href="#price"><?= $t['nav_price'] ?></a><a href="#faq"><?= $t['nav_faq'] ?></a><a href="help.php<?= $q ?>"><?= $t['help'] ?></a></nav>
         <div class="tools"><nav class="langs" aria-label="<?= $t['language'] ?>"><a href="?lang=en" hreflang="en" lang="en"<?= $lang === 'en' ? ' aria-current="true"' : '' ?>>English</a><a href="?lang=it" hreflang="it" lang="it"<?= $lang === 'it' ? ' aria-current="true"' : '' ?>>Italiano</a></nav><span data-theme="<?= $t['theme'] ?>"></span><?php if (!PREPARING): ?><a class="button small" href="app/"><?= $t['open'] ?></a><?php endif; ?></div>
     </div>
 </header>
@@ -88,31 +86,28 @@ $tile = static fn(array $x, string $c = ''): string => '<span class="tile c' . $
             <p class="muted small"><?= $t['hero_note'] ?></p>
         </div>
         <div class="shots">
-            <img class="tablet" src="assets/img/lock-<?= $lang ?>.webp" width="1600" height="1125" alt="<?= $e($t['shot_lock']) ?>" fetchpriority="high">
-            <img class="phone" src="assets/img/staff-<?= $lang ?>.webp" width="780" height="1600" alt="<?= $e($t['shot_staff']) ?>">
+            <img class="tablet" src="assets/img/tables-<?= $lang ?>.webp" width="1600" height="1125" alt="<?= $e($t['shot_tablet']) ?>" fetchpriority="high">
+            <img class="phone" src="assets/img/order-<?= $lang ?>.webp" width="780" height="1600" alt="<?= $e($t['shot_phone']) ?>">
         </div>
     </section>
 
     <section class="kinds" aria-labelledby="k"><div class="in">
         <h2 id="k"><?= $t['kinds_title'] ?></h2>
-        <ul><?php foreach (SITE_KINDS as $k => $ic): ?><li><?= $icon($ic) . $t['kinds'][$k] ?></li><?php endforeach; ?></ul>
+        <ul><?php foreach (SITE_KINDS as $k => $ic): ?><li><?= icon_svg($ic) . $t['kinds'][$k] ?></li><?php endforeach; ?></ul>
     </div></section>
 
     <section class="in" id="features">
         <h2><?= $t['now_title'] ?></h2>
         <p class="sub"><?= $t['now_text'] ?></p>
-        <div class="cards four"><?php foreach (FEATURES_NOW as $k => $x): ?>
+<?php foreach (FEATURES as $group => $list): ?>
+        <h3 class="group"><?= $t['groups'][$group] ?></h3>
+        <div class="cards"><?php foreach ($list as $k => $x): ?>
 
-            <article class="card"><?= $tile($x) ?><h3><?= $t['f'][$k][0] ?></h3><p><?= $t['f'][$k][1] ?></p></article><?php endforeach; ?>
+            <article class="card"><?= $tile($x) ?><h4><?= $t['f'][$k][0] ?></h4><p><?= $t['f'][$k][1] ?></p></article><?php endforeach; ?>
 
         </div>
-        <h2 id="next"><?= $t['next_title'] ?></h2>
-        <p class="sub"><?= $t['next_text'] ?></p>
-        <ol class="road"><?php foreach (FEATURES_NEXT as $k => $x): ?>
-
-            <li><?= $tile($x) ?><div><h3><?= $t['f'][$k][0] ?></h3><p><?= $t['f'][$k][1] ?></p></div></li><?php endforeach; ?>
-
-        </ol>
+<?php endforeach; ?>
+        <p class="acts more"><a class="button plain" href="help.php<?= $q ?>"><?= $t['guides'] ?></a></p>
     </section>
 
     <section class="band"><div class="in">
@@ -130,14 +125,14 @@ $tile = static fn(array $x, string $c = ''): string => '<span class="tile c' . $
         <h2><?= $t['price_title'] ?></h2>
         <div class="price">
             <div class="amount"><strong><?= $t['price'] ?></strong><span><?= $t['price_sub'] ?></span><a class="button" href="<?= $cta ?>"><?= $t['cta'] ?></a></div>
-            <div><ul><?php foreach ($t['price_list'] as $x): ?><li><?= $icon('check') . $x ?></li><?php endforeach; ?></ul>
+            <div><ul><?php foreach ($t['price_list'] as $x): ?><li><?= icon_svg('check') . $x ?></li><?php endforeach; ?></ul>
                 <p><?= $t['price_note'] ?></p><p><?= $t['price_not'] ?></p></div>
         </div>
     </section>
 
     <section class="in open">
         <div><h2><?= $t['open_title'] ?></h2><p class="sub"><?= $t['open_text'] ?></p></div>
-        <a class="button plain" href="<?= SOURCE_URL ?>"><?= $icon('code') . $t['source'] ?></a>
+        <a class="button plain" href="<?= SOURCE_URL ?>"><?= icon_svg('code') . $t['source'] ?></a>
     </section>
 
     <section class="in" id="faq">
@@ -153,7 +148,7 @@ $tile = static fn(array $x, string $c = ''): string => '<span class="tile c' . $
 </main>
 <footer class="foot" aria-label="<?= $t['foot'] ?>"><div class="in">
     <a class="credit" href="https://www.saveriomorelli.com/" title="saveriomorelli.com"><img class="on-light" src="../assets/brand/saveriomorelli-credit-<?= $lang ?>.svg" width="152" height="37" alt="<?= $t['by'] ?>" loading="lazy"><img class="on-dark" src="../assets/brand/saveriomorelli-credit-<?= $lang ?>-dark.svg" width="152" height="37" alt="<?= $t['by'] ?>" loading="lazy"></a>
-    <nav class="foot-links"><a href="changelog.php<?= $lang === 'it' ? '?lang=it' : '' ?>">v<?= app_version() ?></a><a href="privacy.html<?= $legal ?>"><?= $t['privacy'] ?></a><a href="terms.html<?= $legal ?>"><?= $t['terms'] ?></a><a href="<?= SOURCE_URL ?>">GitHub</a><a href="brand/openbistro-logos.zip"><?= $t['logos'] ?></a><a href="https://www.illerom.eu/<?= $lang ?>/">Illerom</a></nav>
+    <nav class="foot-links"><a href="help.php<?= $q ?>"><?= $t['help'] ?></a><a href="changelog.php<?= $q ?>">v<?= app_version() ?></a><a href="developers.php"><?= $t['developers'] ?></a><a href="privacy.html<?= $legal ?>"><?= $t['privacy'] ?></a><a href="terms.html<?= $legal ?>"><?= $t['terms'] ?></a><a href="<?= SOURCE_URL ?>">GitHub</a><a href="logos.php<?= $q ?>"><?= $t['logos'] ?></a><a href="https://www.illerom.eu/<?= $lang ?>/">Illerom</a></nav>
     <a class="with" href="https://www.savcomponents.com/"><?= $t['with'] ?> <img class="on-light" src="../assets/brand/savcomponents-lockup.svg" width="135" height="22" alt="SavComponents" loading="lazy"><img class="on-dark" src="../assets/brand/savcomponents-lockup-dark.svg" width="135" height="22" alt="SavComponents" loading="lazy"></a>
 </div></footer>
 <script defer src="<?= $v('../assets/sav/sav.js') ?>" data-flag-base="../assets/sav/flags/1.0.0/"></script>

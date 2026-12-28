@@ -27,7 +27,7 @@ export async function page(box, v, sub, live) {
   floor(box, v, d);
 }
 
-const people = (n) => (n === 1 ? t('one_person') : t('n_people', { n }));
+const people = (n) => (n === 0 ? t('people_0') : n === 1 ? t('one_person') : t('n_people', { n }));
 export const orderName = (o) => (o.kind === 'table' || o.tableName ? t('table_n', { name: o.tableName }) + (o.seats?.length ? ` · ${seatsText(o.seats)}` : '') : o.name || t('takeaway_n', { n: o.number }));
 
 const stateTile = (ic, cls) => { const x = tile(ic, { free: 4, held: 4, taken: 3, ready: 2, asks: 1 }[cls]); x.classList.add('st-' + cls); return x; };
@@ -264,6 +264,8 @@ async function order(box, v, id, live) {
   function drawTicket() {
     const parts = [];
     if (o.calls) parts.push(h('sav-alert', { variant: 'warning', heading: t(o.calls === 'bill' ? 'calls_bill' : 'calls_waiter') }, btn(t('calls_done'), { icon: 'check', onclick: () => call('order.answered') })));
+    // a table opened by its customers, from the QR code: nobody has said how many they are, and the cover charge needs it
+    if (o.kind === 'table' && o.people === 0 && o.lines.length) parts.push(h('sav-alert', { heading: t('how_many') }, h('div.stack.tight', h('span', t('people_0_t')), h('div.row', btn(t('people_say'), { icon: 'users', onclick: () => { editOrder(); } })))));
     if (o.note) parts.push(h('sav-alert', { heading: t('table_note') }, o.note));
     const asked = o.lines.filter((l) => l.status === 'asked');
     if (asked.length) parts.push(h('sav-card.asked', h('div.stack', title(t('asked_title'), 2, { subtitle: t('asked_text') }), h('div.lines', asked.map((l) => line(l))), h('div.row.wrap', primary(t('accept'), { icon: 'check', onclick: () => call('order.answer', { accept: true }) }), btn(t('refuse'), { appearance: 'ghost', onclick: () => { ask(t('refuse_q'), t('refuse_text'), t('refuse'), async () => { await call('order.answer', { accept: false }); }, { danger: true }); } })))));
