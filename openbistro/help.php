@@ -51,6 +51,8 @@ page_open($lang, 'help.php', $t['title'], $t['description'], data: help_data('',
 <section class="in how">
     <h1><?= $t['h1'] ?></h1>
     <p class="sub"><?= $t['sub'] ?></p>
+    <?= demo_film($lang) ?>
+
 <?php foreach (HELP as $group => $guides): ?>
     <h2 id="<?= $group ?>"><?= $t['groups'][$group] ?></h2>
     <ul class="guides"><?php foreach ($guides as $g => $_): [$title, $about, $steps] = $t['guides'][$g]; ?>

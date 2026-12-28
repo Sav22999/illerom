@@ -9,6 +9,7 @@ declare(strict_types=1);
 require __DIR__ . '/lib/site.php';
 require __DIR__ . '/lib/version.php';
 require __DIR__ . '/lib/icons.php';
+require __DIR__ . '/lib/help.php';
 
 $chosen = $_GET['lang'] ?? '';
 $lang = is_string($chosen) && isset(SITE[$chosen]) ? $chosen : (stripos((string)($_SERVER['HTTP_ACCEPT_LANGUAGE'] ?? ''), 'it') === 0 ? 'it' : 'en');
@@ -65,7 +66,7 @@ $tile = static fn(array $x, string $c = ''): string => '<span class="tile c' . $
     <link rel="stylesheet" href="<?= $v('../assets/sav/sav.css') ?>">
     <link rel="stylesheet" href="<?= $v('assets/base.css') ?>">
     <link rel="stylesheet" href="<?= $v('assets/site.css') ?>">
-    <script type="application/ld+json"><?= json_encode(site_data($lang, $t), JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_HEX_TAG) ?></script>
+    <script type="application/ld+json"><?= json_encode(array_merge_recursive(site_data($lang, $t), ['@graph' => [demo_data($lang)]]), JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_HEX_TAG) ?></script>
 </head>
 <body>
 <a class="skip" href="#main"><?= $t['skip'] ?></a>
@@ -95,6 +96,12 @@ $tile = static fn(array $x, string $c = ''): string => '<span class="tile c' . $
         <h2 id="k"><?= $t['kinds_title'] ?></h2>
         <ul><?php foreach (SITE_KINDS as $k => $ic): ?><li><?= icon_svg($ic) . $t['kinds'][$k] ?></li><?php endforeach; ?></ul>
     </div></section>
+
+    <section class="in" id="demo">
+        <h2><?= HELP_TEXTS[$lang]['demo'] ?></h2>
+        <?= demo_film($lang) ?>
+
+    </section>
 
     <section class="in" id="features">
         <h2><?= $t['now_title'] ?></h2>

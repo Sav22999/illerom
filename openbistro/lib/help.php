@@ -22,7 +22,7 @@ const HELP_TEXTS = [
         'h1' => 'Help', 'sub' => 'Short guides with pictures of the app. Each one takes a couple of minutes.',
         'groups' => ['start' => 'Get ready', 'service' => 'During service', 'guests' => 'Your customers', 'office' => 'Behind the scenes'],
         'steps' => '{n} steps', 'all' => 'All the guides', 'next' => 'Next guide', 'tips' => 'Good to know', 'faq_title' => 'Questions', 'other_q' => 'Looking for price, data or languages? See the <a href="{home}#faq">questions about the project</a>.',
-        'missing' => 'Did not find it?', 'missing_text' => 'Write to us: the answer may become a guide.', 'write' => 'Write to us', 'demo' => 'OpenBistro in ten seconds', 'demo_text' => 'A table opens, the order goes to the kitchen, the bill is split.',
+        'missing' => 'Did not find it?', 'missing_text' => 'Write to us: the answer may become a guide.', 'write' => 'Write to us', 'demo' => 'OpenBistro in ten seconds', 'again' => 'Watch again', 'demo_text' => 'A table opens, the order goes to the kitchen, the bill is split.',
         'guides' => [
             'staff' => ['Add your staff and a tablet', 'Each person gets a role, which decides what they see, and a PIN to use the shared tablets.', [
                 ['Add a person', 'Open <b>Staff</b> and tap <b>Add a person</b>. Write their name and choose the role. The job, like head waiter or runner, only helps you recognise who does what.', 'person'],
@@ -115,7 +115,7 @@ const HELP_TEXTS = [
         'h1' => 'Aiuto', 'sub' => 'Guide brevi con le immagini dell’app. Per ognuna bastano un paio di minuti.',
         'groups' => ['start' => 'Per cominciare', 'service' => 'Durante il servizio', 'guests' => 'I tuoi clienti', 'office' => 'Dietro le quinte'],
         'steps' => '{n} passi', 'all' => 'Tutte le guide', 'next' => 'Guida successiva', 'tips' => 'Buono a sapersi', 'faq_title' => 'Domande', 'other_q' => 'Cerchi prezzo, dati o lingue? Guarda le <a href="{home}#faq">domande sul progetto</a>.',
-        'missing' => 'Non l’hai trovato?', 'missing_text' => 'Scrivici: la risposta può diventare una guida.', 'write' => 'Scrivici', 'demo' => 'OpenBistro in dieci secondi', 'demo_text' => 'Un tavolo si apre, la comanda va in cucina, il conto si divide.',
+        'missing' => 'Non l’hai trovato?', 'missing_text' => 'Scrivici: la risposta può diventare una guida.', 'write' => 'Scrivici', 'demo' => 'OpenBistro in dieci secondi', 'again' => 'Riguarda', 'demo_text' => 'Un tavolo si apre, la comanda va in cucina, il conto si divide.',
         'guides' => [
             'staff' => ['Aggiungi lo staff e un tablet', 'Ogni persona ha un ruolo, che decide cosa vede, e un PIN per usare i tablet condivisi.', [
                 ['Aggiungi una persona', 'Apri <b>Staff</b> e tocca <b>Aggiungi una persona</b>. Scrivi il nome e scegli il ruolo. La mansione, come capo sala o runner, serve solo a riconoscere chi fa cosa.', 'person'],
@@ -204,6 +204,20 @@ const HELP_TEXTS = [
         ],
     ],
 ];
+
+/** The short film of the app: a table opens, the order reaches the kitchen, the bill is split. It has no sound: the words are on the picture and under it. */
+function demo_film(string $lang): string
+{
+    $t = HELP_TEXTS[$lang];
+    $v = static fn(string $f): string => $f . '?v=' . (@filemtime(dirname(__DIR__) . '/' . $f) ?: 1);
+    return '<figure class="film"><video src="' . $v("assets/video/demo-$lang.mp4") . '" poster="' . $v("assets/video/demo-$lang.webp") . '" width="1920" height="1080" controls muted playsinline preload="none" aria-label="' . $t['demo'] . '" data-again="' . $t['again'] . '"></video><figcaption>' . $t['demo_text'] . '</figcaption></figure>';
+}
+
+/** The same, for search engines. */
+function demo_data(string $lang): array
+{
+    return ['@type' => 'VideoObject', 'name' => HELP_TEXTS[$lang]['demo'], 'description' => HELP_TEXTS[$lang]['demo_text'], 'inLanguage' => $lang, 'thumbnailUrl' => SITE_URL . "assets/video/demo-$lang.webp", 'contentUrl' => SITE_URL . "assets/video/demo-$lang.mp4", 'uploadDate' => '2026-12-28T12:00:00+01:00', 'duration' => 'PT11S'];
+}
 
 function help_url(string $guide, string $lang): string
 {

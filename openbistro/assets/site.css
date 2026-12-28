@@ -40,6 +40,9 @@ main > .hero, main > .band, main > .end { padding-block: clamp(44px, 7vw, 84px);
 .shots .tablet { width: 94%; margin-left: 6%; border-radius: clamp(12px, 1.8vw, 22px); box-shadow: 0 0 0 clamp(5px, .8vw, 9px) #17323b, 0 24px 60px rgb(31 75 87 / .22); }
 .shots .phone { position: absolute; left: 0; bottom: 0; width: 27%; border-radius: clamp(10px, 1.6vw, 20px); box-shadow: 0 0 0 clamp(4px, .6vw, 7px) #17323b, 0 18px 40px rgb(31 75 87 / .3); }
 
+.film { max-width: 960px; margin: clamp(20px, 3vw, 30px) 0 0; }
+.film > :first-child { display: block; width: 100%; height: auto; aspect-ratio: 16 / 9; border-radius: 22px; }
+.film figcaption { margin-top: 12px; color: var(--sav-color-text-muted); }
 main > .kinds { padding-block: 0; }
 .kinds .in { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 14px 32px; padding-block: 26px; }
 .kinds { border-block: 1px solid var(--sav-color-border); background: var(--sav-color-surface); }
