@@ -51,11 +51,15 @@ function twins(array $lines): array
 /** What an order comes to, from the price of its dishes. */
 function bill_sums(array $o, int $dishes): array
 {
-    $covers = (int)$o['cover'] * (int)$o['people'];
-    $service = (int)round($dishes * (float)$o['service'] / 100);
-    $sum = $dishes + $covers + $service;
+    $covers = $service = $fees = 0;
+    foreach (charges_of($o, $dishes) as $c) if (!$c['off']) {
+        if ($c['key'] === 'cover') $covers = $c['amount'];
+        elseif ($c['key'] === 'service') $service = $c['amount'];
+        else $fees += $c['amount'];
+    }
+    $sum = $dishes + $covers + $fees + $service;
     $discount = $o['discount_kind'] === 'percent' ? (int)round($sum * min(100, (int)$o['discount']) / 100) : ($o['discount_kind'] === 'amount' ? min($sum, (int)$o['discount']) : 0);
-    return ['dishes' => $dishes, 'covers' => $covers, 'service' => $service, 'discount' => $discount, 'total' => $sum - $discount];
+    return ['dishes' => $dishes, 'covers' => $covers, 'fees' => $fees, 'service' => $service, 'discount' => $discount, 'total' => $sum - $discount];
 }
 
 /** What an order comes to. Only what was accepted counts: not what a table has asked for and nobody has answered. */
@@ -83,8 +87,10 @@ function order_head(array $o): array
 function order_out(array $o): array
 {
     $lines = lines_of((int)$o['id']);
-    return order_head($o) + ['lines' => array_map('line_out', $lines), 'cover' => (int)$o['cover'], 'service' => (float)$o['service'], 'discountKind' => $o['discount_kind'], 'discount' => (int)$o['discount'], 'discountReason' => $o['discount_reason'],
-        'totals' => order_totals($o, $lines), 'payments' => payments_of((int)$o['id'])];
+    $totals = order_totals($o, $lines);
+    $charges = charges_of($o, $totals['dishes']);
+    return order_head($o) + ['lines' => array_map('line_out', $lines), 'cover' => array_sum(array_map(fn($c) => $c['key'] === 'cover' && !$c['off'] ? $c['each'] : 0, $charges)), 'service' => service_rate($o), 'charges' => $charges, 'perPerson' => charged($o, 'person'), 'discountKind' => $o['discount_kind'], 'discount' => (int)$o['discount'], 'discountReason' => $o['discount_reason'],
+        'totals' => $totals, 'payments' => payments_of((int)$o['id'])];
 }
 
 /** After every change: the order as it is now, for the screen that asked. */
@@ -128,7 +134,7 @@ function take_table(array $v, ?int $tableId, array $in, string $by): int
     $n = next_number((int)$v['id']);
     [$taxName, $taxRate] = tax_for($v);
     $row = ['venue_id' => $v['id'], 'tax_name' => $taxName, 'tax_rate' => $taxRate, 'number' => $n, 'kind' => $table ? 'table' : 'takeaway', 'table_id' => $table['id'] ?? null, 'table_name' => $table['name'] ?? '', 'seats' => $seats ?? '', 'name' => $in['name'] ?? '', 'phone' => $in['phone'] ?? '', 'due_at' => $in['due'] ?? null,
-        'people' => $table ? ($in['people'] ?? 0) : 0, 'note' => $in['note'] ?? '', 'cover' => $table ? $v['cover'] : 0, 'service' => $table ? $v['service'] : 0, 'opened_by' => $by, 'opened_at' => now_utc(), 'ref' => $in['ref'] ?? null];
+        'people' => $table ? ($in['people'] ?? 0) : 0, 'note' => $in['note'] ?? '', 'cover' => $table ? $v['cover'] : 0, 'service' => $table ? $v['service'] : 0, 'fees' => $table ? $v['fees'] : null, 'opened_by' => $by, 'opened_at' => now_utc(), 'ref' => $in['ref'] ?? null];
     q('INSERT INTO ' . t('orders') . ' (`' . implode('`, `', array_keys($row)) . '`) VALUES (' . implode(',', array_fill(0, count($row), '?')) . ')', array_values($row));
     $id = (int)db()->lastInsertId();
     emit((int)$v['id'], 'order.opened', ['order' => $id, 'number' => $n, 'kind' => $row['kind'], 'table' => $row['table_name'] ?: null, 'seats' => seats_of($row), 'people' => $row['people']]);
@@ -149,17 +155,20 @@ function due_time(array $v, string $hhmm): ?string
 /**
  * Adds dishes to an order: the names and the prices are the ones of the menu at this moment, and stay so.
  * $rows: [{item, qty, options: [[group, choice], …], leftOut: [ingredient, …], note, course, person}]. Returns the batch.
+ * $anytime: also outside the times of a dish, as the staff can.
  */
-function add_lines(array $v, array $o, array $rows, string $by, string $status, bool $publicOnly = false): string
+function add_lines(array $v, array $o, array $rows, string $by, string $status, bool $publicOnly = false, bool $anytime = true): string
 {
     if (!$rows) fail('nothing_to_send', 422);
     if ((int)q('SELECT COUNT(*) FROM ' . t('order_lines') . ' WHERE order_id = ?', [$o['id']])->fetchColumn() + count($rows) > MAX_LINES) fail('too_many', 409);
     $batch = bin2hex(random_bytes(6));
+    $when = $o['due_at'] === null ? venue_now($v) : (new DateTimeImmutable($o['due_at'], new DateTimeZone('UTC')))->setTimezone(new DateTimeZone($v['timezone'])); // a takeaway is for when it is collected
     foreach ($rows as $x) {
         if (!is_array($x)) fail('bad_request', 422);
-        $i = q('SELECT i.*, c.name AS category, c.station, c.course, c.tax_id AS category_tax, c.public AS category_public FROM ' . t('items') . ' i JOIN ' . t('categories') . ' c ON c.id = i.category_id WHERE i.id = ? AND i.venue_id = ?', [(int)($x['item'] ?? 0), $v['id']])->fetch();
+        $i = q('SELECT i.*, c.name AS category, c.station, c.course, c.tax_id AS category_tax, c.public AS category_public, c.times AS category_times FROM ' . t('items') . ' i JOIN ' . t('categories') . ' c ON c.id = i.category_id WHERE i.id = ? AND i.venue_id = ?', [(int)($x['item'] ?? 0), $v['id']])->fetch();
         if (!$i || !$i['active'] || ($publicOnly && (!$i['public'] || !$i['category_public']))) fail('item_gone', 409);
         if (sold_out($i)) fail('item_sold_out', 409);
+        if (!$anytime && !times_open(times_of($i['times']) ?? times_of($i['category_times']) ?? [], $when)) fail('item_not_now', 409);
         [$price, $chosen] = chosen_options($i, rows($x, 'options', 60));
         $out = left_out($i, rows($x, 'leftOut', 30));
         $qty = between($x, 'qty', 1, 99);

@@ -6,7 +6,8 @@
  *   tables/<order>     one order
  */
 import { h, put, add, icon, btn, primary, dialog, ask, title, item, badge, empty, field, select, toast, go, money, iconBtn, searchField, same, stepper, watch, elapsed, clockTime, tile } from './ui.js';
-import { t } from './i18n.js';
+import { t, getLang } from './i18n.js';
+import { timesOpen, timesText } from './times.js';
 import { api } from './store.js';
 import { floorPlan, tableButton, seatPicker, seatsText } from './floor.js';
 import { editor } from './rooms.js';
@@ -217,15 +218,24 @@ async function order(box, v, id, live) {
   }
 
   // ---- choosing
+  let minute = 0; // some dishes can be ordered only at some times
   function drawPicker() {
+    minute = new Date().getMinutes();
     const on = menu.items.filter((i) => i.active && (words ? same(i.name).includes(words) : !cat || String(i.category) === cat));
     const many = (i) => draft.filter((x) => x.item === i.id).reduce((s, x) => s + x.qty, 0);
-    put(grid, on.length ? on.map((i) => h('button.pick', { type: 'button', disabled: !!i.soldOut, 'aria-label': `${i.name}, ${money(i.price, v.currency)}${i.soldOut ? ', ' + t('sold_out_today') : ''}`, onclick: () => choose(i) }, h('strong', i.name), h('span', i.soldOut ? t(i.soldOut === 'today' ? 'sold_out_today' : 'sold_out_off') : money(i.price, v.currency)), many(i) ? h('b.n', String(many(i))) : null)) : h('p.muted', menu.items.length ? t('nothing_found') : t('no_dishes')));
+    put(grid, on.length ? on.map((i) => h('button.pick', { type: 'button', class: !i.soldOut && notNow(i) ? 'later' : null, disabled: !!i.soldOut, 'aria-label': `${i.name}, ${money(i.price, v.currency)}${i.soldOut ? ', ' + t('sold_out_today') : notNow(i) ? ', ' + t('times_only', { when: timesText(timesFor(i), getLang()) }) : ''}`, onclick: () => pick(i) }, h('strong', i.name), h('span', i.soldOut ? t(i.soldOut === 'today' ? 'sold_out_today' : 'sold_out_off') : money(i.price, v.currency), !i.soldOut && notNow(i) ? h('span.when', icon('clock'), timesText(timesFor(i), getLang())) : null), many(i) ? h('b.n', String(many(i))) : null)) : h('p.muted', menu.items.length ? t('nothing_found') : t('no_dishes')));
   }
   const cats = h('sav-chip-group.scroll', { 'aria-label': t('categories'), value: '' }, h('sav-chip', { value: '', size: 'lg' }, t('all')), menu.categories.map((c) => h('sav-chip', { value: c.id, size: 'lg' }, c.name)));
   cats.addEventListener('change', () => { cat = String(cats.value || ''); drawPicker(); });
   put(picker, searchField(t('find_dish'), (x) => { words = same(x); drawPicker(); }), cats, grid);
 
+  /** Out of its hours a dish can still be added by the staff: once it is in the order, it does not ask again. */
+  const timesFor = (i) => i.times || catOf(i).times;
+  const notNow = (i) => !timesOpen(timesFor(i), v.timezone, o.due ? new Date(o.due) : new Date());
+  function pick(i) {
+    if (!notNow(i) || draft.some((x) => x.item === i.id)) { choose(i); return; }
+    ask(t('not_now_q', { name: i.name }), t('not_now_text', { when: timesText(timesFor(i), getLang()) }), t('add_anyway'), () => { setTimeout(() => choose(i)); });
+  }
   /** A dish with nothing to choose is added with one tap; the others ask. */
   function choose(i) {
     const x = { item: i.id, qty: 1, options: i.options.filter((g) => !g.many && g.required).map((g) => [g.name, g.choices[0].name]), leftOut: [], note: '', person: 0, course: catOf(i).course };
@@ -358,5 +368,5 @@ async function order(box, v, id, live) {
   add(box, head, swap, root, bar);
   document.title = `${orderName(o)} · OpenBistro`;
   drawAll();
-  watch(box, async () => { const d = await api('order', null, { venue: v.id, id: o.id, rev }); if (d.same) return false; if (d.order.status !== 'open') { back(); return true; } o = d.order; rev = d.rev; menu = await api('menu', null, { venue: v.id }); drawAll(); return true; });
+  watch(box, async () => { const d = await api('order', null, { venue: v.id, id: o.id, rev }); if (d.same) { if (new Date().getMinutes() !== minute) drawPicker(); return false; } if (d.order.status !== 'open') { back(); return true; } o = d.order; rev = d.rev; menu = await api('menu', null, { venue: v.id }); drawAll(); return true; });
 }

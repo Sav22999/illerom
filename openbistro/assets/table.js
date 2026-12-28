@@ -1,10 +1,12 @@
 /** The page of a table (t/<code>): the order made by the customers, what has arrived so far, the waiter and the bill. Its texts come with the page. */
+import { timesOpen } from './times.js';
+
 const main = document.getElementById('menu');
 const C = JSON.parse(main.dataset.table), T = C.t;
 const h = (tag, attrs = {}, ...kids) => { const n = document.createElement(tag); for (const [k, v] of Object.entries(attrs)) if (v !== null && v !== false && v !== undefined) n.setAttribute(k, v === true ? '' : v); n.append(...kids.flat(3).filter((x) => x !== null && x !== undefined && x !== false)); return n; };
 await customElements.whenDefined('sav-dialog');
-const fmt = new Intl.NumberFormat(C.locale, { style: 'currency', currency: C.currency }), digits = fmt.resolvedOptions().maximumFractionDigits;
-const money = (n) => fmt.format(n / 10 ** digits);
+const fmt = new Intl.NumberFormat(C.locale, { style: 'currency', currency: C.currency, minimumFractionDigits: C.digits, maximumFractionDigits: C.digits });
+const money = (n) => fmt.format(n / 10 ** C.digits);
 const fill = (s, o) => s.replace(/\{(\w+)\}/g, (_, k) => o[k]);
 
 async function call(route, body, query = {}) {
@@ -42,6 +44,10 @@ function draw() {
   if (n) bar.replaceChildren(h('div', { class: 'page' }, button(`${T.send_n} · ${n} · ${money(cart.reduce((s, l) => s + priceOf(l) * l.qty, 0))}`, { variant: 'primary', appearance: 'solid', block: true, icon: 'shopping-bag' }, () => { review(); })));
   for (const a of document.querySelectorAll('[data-add]')) { const k = cart.filter((l) => l.item === Number(a.dataset.add)).reduce((s, l) => s + l.qty, 0), b = a.firstElementChild; if (b) { b.textContent = k ? `${T.add} (${k})` : T.add; b.setAttribute('aria-label', fill(T.add_one, { d: C.items[a.dataset.add]?.name || '' })); } }
 }
+
+/** Some dishes can be ordered only at some times: outside them the button gives way to two words. The server has the last word. */
+const now = (id) => timesOpen(C.items[id]?.times, C.timezone);
+function hours() { for (const a of document.querySelectorAll('[data-add]')) { const on = now(a.dataset.add); a.closest('.item').classList.toggle('later', !on); a.dataset.off = on ? '' : T.not_now; } }
 
 /** “Senza grana”, but “Senza Grana Padano” as it was written. */
 const without = (x) => fill(T.without, { x: /^\p{Lu}\P{Lu}*$/u.test(x) ? x[0].toLowerCase() + x.slice(1) : x });
@@ -85,7 +91,7 @@ function choose(id, old = null) {
 function review() {
   const list = h('div', { class: 'cart' }), sum = h('p', { class: 'sum' }), err = h('sav-alert', { variant: 'danger', hidden: true });
   const lines = () => {
-    list.replaceChildren(...cart.map((l) => h('div', { class: 'cart-line' }, h('div', {}, h('strong', {}, C.items[l.item].name), h('span', { class: 'muted small' }, [...l.options.map(([, x]) => x), ...(l.leftOut || []).map(without), l.note].filter(Boolean).join(' · '))), h('span', { class: 'price' }, money(priceOf(l) * l.qty)),
+    list.replaceChildren(...cart.map((l) => h('div', { class: 'cart-line' }, h('div', {}, h('strong', {}, C.items[l.item].name), now(l.item) ? null : h('sav-badge', { variant: 'warning', appearance: 'soft' }, T.not_now), h('span', { class: 'muted small' }, [...l.options.map(([, x]) => x), ...(l.leftOut || []).map(without), l.note].filter(Boolean).join(' · '))), h('span', { class: 'price' }, money(priceOf(l) * l.qty)),
       h('div', { class: 'count' }, button('', { icon: 'minus', label: l.qty === 1 ? T.remove : '−1', size: 'md' }, () => { if (l.qty > 1) l.qty--; else cart = cart.filter((x) => x !== l); keep(); if (cart.length) lines(); else d.hide(); }), h('b', {}, String(l.qty)), button('', { icon: 'plus', label: '+1', size: 'md' }, () => { l.qty = Math.min(20, l.qty + 1); keep(); lines(); }),
         button(T.change, { icon: 'edit', size: 'md', class: 'change', 'aria-label': `${T.change}: ${C.items[l.item].name}` }, () => { d.hide(); choose(l.item, l); })))));
     sum.replaceChildren(h('span', {}, T.total), h('strong', {}, money(cart.reduce((s, l) => s + priceOf(l) * l.qty, 0))));
@@ -110,19 +116,28 @@ function review() {
 // ---- what the table has ordered, the waiter, the bill
 const box = document.querySelector('.so-far'), calls = document.querySelector('.calls');
 let was = '';
+/** How the total is made: the dishes, what the venue adds to them, the discount. Here it is only read. */
+function sums(d) {
+  const row = (label, amount, more = null) => h('p', {}, h('span', {}, label, more ? h('small', { class: 'muted' }, ' ' + more) : null), amount === null ? null : h('span', {}, money(amount)));
+  const each = (c) => fill(T.each, { a: money(c.each) });
+  const rows = d.charges.filter((c) => c.amount || c.kind === 'person').map((c) => { const name = (C.second && c.name2) || c.name || T[c.key]; return c.kind === 'percent' ? row(`${name} ${new Intl.NumberFormat(C.locale).format(c.each)}%`, c.amount) : c.kind === 'bill' ? row(name, c.amount) : d.people ? row(name, c.amount, `${d.people} × ${money(c.each)}`) : row(name, null, `${each(c)}: ${T.to_count}`); });
+  if (d.discount) rows.push(row(T.discount, -d.discount));
+  return h('div', { class: 'so-sums' }, rows.length ? [row(T.dishes, d.dishes), rows] : null, h('p', { class: 'sum' }, h('span', {}, T.total), h('strong', {}, money(d.total))));
+}
 function state(d) {
   const now = JSON.stringify(d);
   if (now === was) return;
   was = now;
   box.hidden = !d.lines.length;
-  if (d.lines.length) box.replaceChildren(h('h2', {}, T.so_far), d.number ? h('p', { class: 'your-n' }, T.number, ' ', h('b', {}, d.number)) : '', h('div', { class: 'so-lines' }, d.lines.map((l) => h('div', { class: l.status }, h('b', {}, `${l.qty}×`), h('span', { class: 'grow' }, l.name, l.options.length + l.leftOut.length ? h('small', { class: 'muted' }, [...l.options, ...l.leftOut.map(without)].join(', ')) : null), h('sav-badge', { appearance: 'soft', variant: { asked: 'warning', ready: 'warning', sent: 'primary', served: 'success' }[l.status] || 'neutral' }, T.s[l.status]), h('span', { class: 'price' }, l.status === 'cancelled' ? '—' : money(l.price * l.qty))))), d.total ? h('p', { class: 'sum' }, h('span', {}, T.total), h('strong', {}, money(d.total))) : '', d.lines.some((l) => l.status === 'asked') ? h('p', { class: 'muted small' }, T.not_yet) : '');
+  if (d.lines.length) box.replaceChildren(h('h2', {}, T.so_far), d.number ? h('p', { class: 'your-n' }, T.number, ' ', h('b', {}, d.number)) : '', h('div', { class: 'so-lines' }, d.lines.map((l) => h('div', { class: l.status }, h('b', {}, `${l.qty}×`), h('span', { class: 'grow' }, l.name, l.options.length + l.leftOut.length ? h('small', { class: 'muted' }, [...l.options, ...l.leftOut.map(without)].join(', ')) : null), h('sav-badge', { appearance: 'soft', variant: { asked: 'warning', ready: 'warning', sent: 'primary', served: 'success' }[l.status] || 'neutral' }, T.s[l.status]), h('span', { class: 'price' }, l.status === 'cancelled' ? '—' : money(l.price * l.qty))))), d.total ? sums(d) : '', d.lines.some((l) => l.status === 'asked') ? h('p', { class: 'muted small' }, T.not_yet) : '');
   const ring = (what, text, icon) => button(text, { icon, disabled: d.calls === what }, async () => { state(await call('guest.call', { token: C.token, what })); toast(what === 'bill' ? T.called_bill : T.called_waiter); });
   calls.hidden = false;
   calls.replaceChildren(ring('waiter', T.waiter, 'bell-ring'), ...(d.open && d.total ? [ring('bill', T.bill, 'receipt')] : []));
 }
 for (const a of document.querySelectorAll('[data-add]')) a.append(button(T.add, { size: 'md', icon: 'plus' }, () => { choose(a.dataset.add); }));
 draw();
+hours();
 /** The page follows the kitchen: every few seconds while it is in front. */
-async function look() { if (!document.hidden) { try { state(await call('guest.table', null, { token: C.token })); } catch (e) { if (e?.code === 'not_found') { location.reload(); return; } } } setTimeout(look, 4000); }
+async function look() { hours(); if (!document.hidden) { try { state(await call('guest.table', null, { token: C.token })); } catch (e) { if (e?.code === 'not_found') { location.reload(); return; } } } setTimeout(look, 4000); }
 look();
 document.addEventListener('visibilitychange', () => { if (!document.hidden) call('guest.table', null, { token: C.token }).then(state).catch(() => {}); });

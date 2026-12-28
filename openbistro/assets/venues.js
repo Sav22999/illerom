@@ -1,5 +1,5 @@
 /** The venues: the list, a new one, and the sections of each one (overview, staff, shared devices, settings). */
-import { h, put, icon, iconBtn, watch, add, btn, primary, ask, dialog, toast, fail, go, day, moment, field, onEnter, title, item, badge, face, empty, tile, kind, kindSelect, select, priceField, toggle, role, roleTile, figureTile, memberTile, position, job, JOBS, KINDS, ROLES, FIGURE_ICONS } from './ui.js';
+import { h, put, icon, iconBtn, watch, add, btn, primary, ask, dialog, toast, fail, go, day, moment, field, onEnter, title, item, badge, face, empty, tile, kind, kindSelect, select, priceField, symbol, langIn, toggle, role, roleTile, figureTile, memberTile, position, job, JOBS, KINDS, ROLES, FIGURE_ICONS } from './ui.js';
 import { t, getLang } from './i18n.js';
 import { S, api, take } from './store.js';
 import { shell, route, sections } from './app.js';
@@ -41,7 +41,10 @@ function requestCard() {
 // ------------------------------------------------------------------ the form of a venue
 
 const zones = () => { try { return Intl.supportedValuesOf('timeZone'); } catch { return ['Europe/Rome', 'Europe/London', 'Europe/Paris', 'Europe/Berlin', 'Europe/Madrid', 'America/New_York']; } };
-const CURRENCIES = ['EUR', 'USD', 'GBP', 'CHF', 'AUD', 'BRL', 'CAD', 'CZK', 'DKK', 'HUF', 'JPY', 'MXN', 'NOK', 'PLN', 'RON', 'SEK', 'TRY'];
+const CURRENCIES = ('EUR USD GBP CHF ' // the usual ones first, then in order of code: the same as in lib/venues.php
+  + 'AED AFN ALL AMD AOA ARS AUD AWG AZN BAM BBD BDT BHD BIF BMD BND BOB BRL BSD BTN BWP BYN BZD CAD CDF CLP CNY COP CRC CUP CVE CZK DJF DKK DOP DZD EGP ERN ETB FJD FKP GEL GHS GIP GMD GNF GTQ GYD HKD HNL HTG HUF IDR ILS INR IQD IRR ISK JMD JOD JPY KES KGS KHR KMF KPW KRW KWD KYD KZT LAK LBP LKR LRD LSL LYD MAD MDL MGA MKD MMK MNT MOP MRU MUR MVR MWK MXN MYR MZN NAD NGN NIO NOK NPR NZD OMR PAB PEN PGK PHP PKR PLN PYG QAR RON RSD RUB RWF SAR SBD SCR SDG SEK SGD SHP SLE SOS SRD SSP STN SVC SYP SZL THB TJS TMT TND TOP TRY TTD TWD TZS UAH UGX UYU UZS VES VND VUV WST XAF XCD XCG XOF XPF YER ZAR ZMW ZWG').split(' ');
+/** “EUR · Euro (€)”: also to be found by its symbol. */
+const currencyName = (c) => { const lang = document.documentElement.lang, name = new Intl.DisplayNames([lang], { type: 'currency' }).of(c), sign = symbol(c); return [c, name === c ? '' : name[0].toUpperCase() + name.slice(1) + (sign === c ? '' : ` (${sign})`)].filter(Boolean).join(' · '); };
 function venueForm(v = {}) {
   const here = Intl.DateTimeFormat().resolvedOptions().timeZone || 'Europe/Rome';
   const zone = v.timezone || here;
@@ -53,7 +56,7 @@ function venueForm(v = {}) {
     phone: field(t('phone'), v.phone, { type: 'tel', inputmode: 'tel', maxlength: 40, autocomplete: 'tel' }),
     email: field(t('venue_email'), v.email, { type: 'email', inputmode: 'email', maxlength: 190 }),
     website: field(t('website'), v.website, { type: 'url', inputmode: 'url', maxlength: 190, placeholder: 'https://' }),
-    currency: select(t('currency'), v.currency || 'EUR', CURRENCIES.map((c) => [c, `${c} · ${new Intl.DisplayNames([document.documentElement.lang], { type: 'currency' }).of(c)}`]), { searchable: true }),
+    currency: select(t('currency'), v.currency || 'EUR', CURRENCIES.map((c) => [c, currencyName(c)]), { searchable: true }),
     timezone: select(t('timezone'), zone, [...new Set([zone, ...zones()])].sort().map((z) => [z, z.replaceAll('_', ' ')]), { searchable: true }),
     lockMinutes: select(t('lock_after'), String(v.lockMinutes || 5), [1, 2, 5, 15, 30, 60].map((n) => [String(n), t(n === 1 ? 'one_minute' : 'n_minutes', { n })]), { help: t('lock_after_help') }),
   };
@@ -309,6 +312,20 @@ function taxEditor(taxes) {
   return { box, read: () => rows.map((r) => ({ ...(r.id ? { id: r.id } : {}), name: String(r.name.value).trim(), rate: String(r.rate.value).trim() === '' ? null : Number(String(r.rate.value).replace(',', '.')), main: r.main })) };
 }
 
+/** The fixed charges beside the cover: a name, how much, for each person or once for the bill. */
+function feeEditor(v) {
+  const rows = [], list = h('div.stack.tight'), foot = h('div.row'), box = h('div.stack.tight', list, foot);
+  const draw = () => {
+    put(list, rows.map((r) => h('div.fee', r.name, r.name2, r.amount, r.kind, iconBtn('x', `${t('remove')}: ${r.name.value || t('new_fee')}`, () => { rows.splice(rows.indexOf(r), 1); draw(); }, { size: 'lg' }))));
+    put(foot, rows.length < 8 ? btn(t('add_fee'), { icon: 'plus', onclick: () => { more({}); draw(); rows.at(-1).name.focus(); } }) : null);
+  };
+  const more = (x) => rows.push({ id: x.id, name: field(t('fee_name'), x.name || '', { maxlength: 40, autocomplete: 'off', placeholder: t('fee_name_ph') }), name2: v.lang2 ? field(t('in_lang', { field: t('fee_name'), lang: langIn(v.lang2) }), x.name2 || '', { maxlength: 40, autocomplete: 'off' }) : null, was2: x.name2 || '',
+    amount: priceField(t('amount'), x.amount ?? null, v.currency), kind: select(t('fee_kind'), x.kind || 'person', [['person', t('fee_person')], ['bill', t('fee_bill')]]) });
+  for (const x of v.fees) more(x);
+  draw();
+  return { box, read: () => rows.map((r) => ({ ...(r.id ? { id: r.id } : {}), name: String(r.name.value).trim(), name2: r.name2 ? String(r.name2.value).trim() : r.was2, amount: r.amount.cents, kind: r.kind.value })) };
+}
+
 function settings(root, v, sub) {
   const edit = v.can.includes('venue.edit') && v.status === 'active';
   const pin = v.status === 'active' ? pinRow({ has: v.myPin, needed: v.pinNeeded }, (x) => api('member.me', { venue: v.id, name: myName(v), pin: x.pin })) : null;
@@ -318,11 +335,11 @@ function settings(root, v, sub) {
     const f = venueForm(v);
     const cover = priceField(t('cover'), v.cover || null, v.currency, { help: t('cover_help') }), service = field(t('service'), v.service || '', { inputmode: 'decimal', autocomplete: 'off', maxlength: 4, help: t('service_help') });
     const pinFor = select(t('pin_for'), v.pinFor, [['nobody', t('pin_for_nobody')], ['managers', t('pin_for_managers')], ['everybody', t('pin_for_everybody')]], { help: t('pin_for_help') });
-    const tips = toggle(t('tips_on'), v.tips, t('tips_help')), taxes = taxEditor(v.taxes), looks = lookCard(v.colors, v.look);
+    const tips = toggle(t('tips_on'), v.tips, t('tips_help')), taxes = taxEditor(v.taxes), looks = lookCard(v.colors, v.look), fees = feeEditor(v);
     service.append(h('span.muted', { slot: 'suffix' }, '%'));
-    add(root, h('sav-card', h('div.stack', title(t('the_venue')), f.main)), h('sav-card', h('div.stack', title(t('contacts'), 2, { subtitle: t('contacts_text') }), f.contacts)), h('sav-card', h('div.stack', title(t('rules')), f.rules)), security(h('sav-divider'), pinFor, f.lock), h('sav-card', h('div.stack', title(t('bill')), h('div.two', cover, service), h('p.muted.small', t('cover_text')), tips)), h('sav-card', h('div.stack', title(t('taxes'), 2, { subtitle: t('taxes_t') }), taxes.box)), looks,
+    add(root, h('sav-card', h('div.stack', title(t('the_venue')), f.main)), h('sav-card', h('div.stack', title(t('contacts'), 2, { subtitle: t('contacts_text') }), f.contacts)), h('sav-card', h('div.stack', title(t('rules')), f.rules)), security(h('sav-divider'), pinFor, f.lock), h('sav-card', h('div.stack', title(t('bill')), h('div.two', cover, service), title(t('fees'), 3, { subtitle: t('fees_t') }), fees.box, h('p.muted.small', t('cover_text')), h('sav-divider'), tips)), h('sav-card', h('div.stack', title(t('taxes'), 2, { subtitle: t('taxes_t') }), taxes.box)), looks,
       h('sav-card', h('div.stack', title(t('screen'), 2, { subtitle: t('screen_t') }), h('div.row', btn(t(v.screen.on ? 'screen_change' : 'screen_turn_on'), { icon: 'monitor', href: v.base + '/tables/screen' })))),
-      h('div.row.end', primary(t('save'), { size: 'lg', onclick: async () => { const bill = { venue: v.id, cover: cover.cents, service: Number(String(service.value || '0').replace(',', '.')), tips: !!tips.checked }; take(await api('venue.save', { id: v.id, ...f.values(), pinFor: pinFor.value })); await api('bill.settings', bill); await api('floor.look', { venue: v.id, ...looks.value }); await api('taxes.save', { venue: v.id, taxes: taxes.read() }); toast(t('saved')); route(); } })));
+      h('div.row.end', primary(t('save'), { size: 'lg', onclick: async () => { const bill = { venue: v.id, cover: cover.cents, service: Number(String(service.value || '0').replace(',', '.')), fees: fees.read(), tips: !!tips.checked }; take(await api('venue.save', { id: v.id, ...f.values(), pinFor: pinFor.value })); await api('bill.settings', bill); await api('floor.look', { venue: v.id, ...looks.value }); await api('taxes.save', { venue: v.id, taxes: taxes.read() }); toast(t('saved')); route(); } })));
   } else if (pin) add(root, security());
   if (sub === 'security') setTimeout(() => root.querySelector('#security')?.scrollIntoView({ block: 'start' }), 50); // once the page is there
   const leave = () => ask(t('leave_q', { name: v.name }), t('leave_text'), t('leave'), async () => { take(await api('venue.leave', { id: v.id })); go('#/list'); }, { danger: true });

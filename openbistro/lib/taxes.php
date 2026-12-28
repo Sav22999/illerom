@@ -52,16 +52,16 @@ function tax_key(string $name, $rate): string
 
 /**
  * How the total of an order is divided among the rates: [key => amount with tax]. $dishes: the same, only for the dishes.
- * The service follows the dishes, the cover charge has the rate of the venue, a discount takes from each in proportion.
+ * The service follows the dishes, the cover and the fixed charges have the rate of the venue, a discount takes from each in proportion.
  */
 function tax_parts(array $o, array $dishes): array
 {
     $sums = bill_sums($o, array_sum($dishes));
     $all = $dishes;
     if ($sums['service']) foreach (split($sums['service'], $dishes) as $k => $n) $all[$k] += $n;
-    if ($sums['covers']) {
+    if ($sums['covers'] + $sums['fees']) {
         $k = tax_key($o['tax_name'], $o['tax_rate']);
-        $all[$k] = ($all[$k] ?? 0) + $sums['covers'];
+        $all[$k] = ($all[$k] ?? 0) + $sums['covers'] + $sums['fees'];
     }
     if ($sums['discount']) foreach (split($sums['discount'], $all) as $k => $n) $all[$k] -= $n;
     return $all;

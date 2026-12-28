@@ -138,7 +138,7 @@ function split_order(array $v, array $b, string $by): int
         $to = (int)$there['id'];
     } else {
         $to = take_table($v, (int)$table['id'], ['people' => $n, 'seats' => rows($b, 'seats', MAX_SEATS) ?: null, 'force' => !empty($b['force'])], $by);
-        q('UPDATE ' . t('orders') . ' SET cover = ?, service = ?, tax_name = ?, tax_rate = ? WHERE id = ?', [$o['cover'], $o['service'], $o['tax_name'], $o['tax_rate'], $to]); // as they were when these people sat down
+        q('UPDATE ' . t('orders') . ' SET cover = ?, service = ?, fees = ?, waived = ?, tax_name = ?, tax_rate = ? WHERE id = ?', [$o['cover'], $o['service'], $o['fees'], $o['waived'], $o['tax_name'], $o['tax_rate'], $to]); // as they were when these people sat down
         if ((int)$table['shared'] && (int)q('SELECT people FROM ' . t('orders') . ' WHERE id = ?', [$to])->fetchColumn() !== $n) fail('bad_request', 422);
     }
 

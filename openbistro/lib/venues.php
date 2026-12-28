@@ -21,7 +21,12 @@ const JOBS = [
 const FIGURE_ICONS = ['wine', 'martini', 'beer', 'coffee', 'grape', 'pizza', 'soup', 'salad', 'fish', 'beef', 'wheat', 'croissant', 'cake-slice', 'ice-cream-cone', 'flame', 'utensils', 'chef-hat', 'hand-platter', 'concierge-bell', 'door-open',
     'star', 'crown', 'briefcase', 'banknote', 'key-round', 'shield', 'bike', 'truck', 'car', 'package', 'sparkles', 'washing-machine', 'wrench', 'headset', 'mic', 'camera', 'megaphone', 'languages', 'graduation-cap', 'flower-2', 'leaf', 'heart'];
 const MAX_FIGURES = 30;     // in one venue
-const CURRENCIES = ['EUR', 'USD', 'GBP', 'CHF', 'AUD', 'BRL', 'CAD', 'CZK', 'DKK', 'HUF', 'JPY', 'MXN', 'NOK', 'PLN', 'RON', 'SEK', 'TRY'];
+const CURRENCIES = ['AED', 'AFN', 'ALL', 'AMD', 'AOA', 'ARS', 'AUD', 'AWG', 'AZN', 'BAM', 'BBD', 'BDT', 'BHD', 'BIF', 'BMD', 'BND', 'BOB', 'BRL', 'BSD', 'BTN', 'BWP', 'BYN', 'BZD', 'CAD', 'CDF', 'CHF', 'CLP', 'CNY', 'COP', 'CRC', 'CUP', 'CVE', 'CZK', 'DJF', 'DKK', 'DOP', 'DZD', 'EGP', 'ERN', 'ETB', 'EUR', 'FJD', 'FKP', 'GBP', 'GEL', 'GHS', 'GIP', 'GMD', 'GNF', 'GTQ', 'GYD',
+    'HKD', 'HNL', 'HTG', 'HUF', 'IDR', 'ILS', 'INR', 'IQD', 'IRR', 'ISK', 'JMD', 'JOD', 'JPY', 'KES', 'KGS', 'KHR', 'KMF', 'KPW', 'KRW', 'KWD', 'KYD', 'KZT', 'LAK', 'LBP', 'LKR', 'LRD', 'LSL', 'LYD', 'MAD', 'MDL', 'MGA', 'MKD', 'MMK', 'MNT', 'MOP', 'MRU', 'MUR', 'MVR', 'MWK', 'MXN', 'MYR', 'MZN', 'NAD', 'NGN', 'NIO', 'NOK', 'NPR', 'NZD', 'OMR', 'PAB', 'PEN', 'PGK', 'PHP', 'PKR', 'PLN', 'PYG', 'QAR',
+    'RON', 'RSD', 'RUB', 'RWF', 'SAR', 'SBD', 'SCR', 'SDG', 'SEK', 'SGD', 'SHP', 'SLE', 'SOS', 'SRD', 'SSP', 'STN', 'SVC', 'SYP', 'SZL', 'THB', 'TJS', 'TMT', 'TND', 'TOP', 'TRY', 'TTD', 'TWD', 'TZS', 'UAH', 'UGX', 'USD', 'UYU', 'UZS', 'VES', 'VND', 'VUV', 'WST', 'XAF', 'XCD', 'XCG', 'XOF', 'XPF', 'YER', 'ZAR', 'ZMW', 'ZWG'];
+/** How many decimals prices have where it is not two, as people write them there. The same list is in assets/ui.js: browsers do not agree on it. */
+const CURRENCY_DIGITS = ['AFN' => 0, 'ALL' => 0, 'AMD' => 0, 'BIF' => 0, 'CLP' => 0, 'COP' => 0, 'DJF' => 0, 'GNF' => 0, 'IDR' => 0, 'IQD' => 0, 'IRR' => 0, 'ISK' => 0, 'JPY' => 0, 'KHR' => 0, 'KMF' => 0, 'KPW' => 0, 'KRW' => 0, 'LAK' => 0, 'LBP' => 0, 'MGA' => 0, 'MMK' => 0, 'MNT' => 0, 'PYG' => 0, 'RSD' => 0, 'RWF' => 0, 'SOS' => 0, 'SYP' => 0, 'TZS' => 0, 'UGX' => 0, 'UZS' => 0, 'VND' => 0, 'VUV' => 0, 'XAF' => 0, 'XOF' => 0, 'XPF' => 0, 'YER' => 0,
+    'BHD' => 3, 'JOD' => 3, 'KWD' => 3, 'LYD' => 3, 'OMR' => 3, 'TND' => 3];
 /** The daily work: also on a shared device. menu.stock: says what has run out; bill.edit: discounts, cancelled orders, bills opened again. */
 const DAILY = [
     'owner' => ['menu.stock', 'orders', 'kitchen', 'bill', 'bill.edit', 'bookings', 'shifts'],
@@ -130,7 +135,7 @@ function venue_out(array $v, array $me): array
 {
     $out = venue_card($v, $me) + ['me' => (int)$me['id'], 'address' => $v['address'], 'phone' => $v['phone'], 'email' => $v['email'], 'website' => $v['website'],
             'currency' => $v['currency'], 'timezone' => $v['timezone'], 'lockMinutes' => (int)$v['lock_minutes'], 'pinFor' => $v['pin_for'], 'myPin' => $me['pin_hash'] !== null, 'pinNeeded' => pin_needed($v, $me), 'created' => iso($v['created_at']),
-            'cover' => (int)$v['cover'], 'service' => (float)$v['service'], 'tips' => (bool)$v['tips'], 'taxes' => can($me['role'], 'venue.edit') ? taxes_of($v) : [],
+            'cover' => (int)$v['cover'], 'service' => (float)$v['service'], 'fees' => fees_of($v), 'lang2' => $v['lang2'], 'tips' => (bool)$v['tips'], 'taxes' => can($me['role'], 'venue.edit') ? taxes_of($v) : [],
             'counts' => array_map('intval', q('SELECT (SELECT COUNT(*) FROM ' . t('items') . ' WHERE venue_id = v.id) AS items, (SELECT COUNT(*) FROM ' . t('tables') . ' WHERE venue_id = v.id) AS tables FROM ' . t('venues') . ' v WHERE v.id = ?', [$v['id']])->fetch()), 'menuPublic' => (bool)$v['menu_public'], 'screen' => screen_out($v), 'colors' => colors_of($v), 'look' => look_of($v)];
     $full = can($me['role'], 'staff');
     $out['staff'] = array_map(fn($m) => member_out($m, $full), q('SELECT m.*, u.email FROM ' . t('members') . ' m LEFT JOIN ' . t('users') . ' u ON u.id = m.user_id WHERE m.venue_id = ?' . ($full ? '' : ' AND m.active = 1')

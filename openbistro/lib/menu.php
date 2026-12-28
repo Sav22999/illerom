@@ -19,10 +19,44 @@ const IMAGE_SIDE = 1200;    // px, the longest side of a photo as it is kept
 const IMAGE_BYTES = 8000000;
 const MENU_LANGS = ['bg', 'cs', 'da', 'de', 'el', 'en', 'es', 'et', 'fi', 'fr', 'ga', 'hr', 'hu', 'it', 'ja', 'lt', 'lv', 'mt', 'nl', 'no', 'pl', 'pt', 'ro', 'sk', 'sl', 'sq', 'sv', 'tr', 'uk', 'zh'];
 const FOREVER = '9999-12-31 00:00:00';
+const MAX_TIMES = 6;        // of one dish, or of one category
+
+/** When something can be ordered: [{days: [0 = Monday … 6 = Sunday], from, to}]; [] always; null: a dish follows its category, a category is always there. */
+function times_of(?string $json): ?array
+{
+    return $json === null ? null : (json_decode($json, true) ?: []);
+}
+
+/** Is it a moment when it can be ordered? $at: in the time of the venue. A "to" that comes before the "from" is of the next day. */
+function times_open(array $times, DateTimeImmutable $at): bool
+{
+    $day = (int)$at->format('N') - 1;
+    $now = $at->format('H:i');
+    foreach ($times as $x) {
+        $today = in_array($day, $x['days'], true);
+        if ($x['from'] < $x['to'] ? $today && $now >= $x['from'] && $now < $x['to'] : ($today && $now >= $x['from']) || (in_array(($day + 6) % 7, $x['days'], true) && $now < $x['to'])) return true;
+    }
+    return !$times;
+}
+
+function times_input(array $b): ?string
+{
+    if (($b['times'] ?? null) === null) return null;
+    $out = [];
+    foreach (rows($b, 'times', MAX_TIMES) as $x) {
+        if (!is_array($x)) fail('bad_request', 422);
+        $days = array_values(array_intersect(range(0, 6), array_filter(rows($x, 'days', 7), 'is_int')));
+        if (!$days) fail('times_days', 422);
+        foreach (['from', 'to'] as $k) if (!is_string($x[$k] ?? null) || !preg_match('/^([01]\d|2[0-3]):[0-5]\d$/', $x[$k])) fail('times_invalid', 422);
+        if ($x['from'] === $x['to']) fail('times_invalid', 422);
+        $out[] = ['days' => $days, 'from' => $x['from'], 'to' => $x['to']];
+    }
+    return json_encode($out);
+}
 
 function category_out(array $c): array
 {
-    return ['id' => (int)$c['id'], 'name' => $c['name'], 'description' => $c['description'], 'name2' => $c['name2'], 'description2' => $c['description2'], 'station' => $c['station'], 'course' => (int)$c['course'], 'tax' => $c['tax_id'] === null ? null : (int)$c['tax_id'], 'public' => (bool)$c['public']];
+    return ['id' => (int)$c['id'], 'name' => $c['name'], 'description' => $c['description'], 'name2' => $c['name2'], 'description2' => $c['description2'], 'station' => $c['station'], 'course' => (int)$c['course'], 'tax' => $c['tax_id'] === null ? null : (int)$c['tax_id'], 'public' => (bool)$c['public'], 'times' => times_of($c['times'])];
 }
 
 function words(string $list): array
@@ -41,7 +75,7 @@ function item_out(array $i): array
 {
     return ['id' => (int)$i['id'], 'category' => (int)$i['category_id'], 'name' => $i['name'], 'description' => $i['description'], 'name2' => $i['name2'], 'description2' => $i['description2'], 'price' => (int)$i['price'], 'tax' => $i['tax_id'] === null ? null : (int)$i['tax_id'],
         'image' => image_url($i), 'allergens' => words($i['allergens']), 'allergensOk' => (bool)$i['allergens_ok'], 'tags' => words($i['tags']),
-        'options' => json_decode((string)$i['options'], true) ?: [], 'ingredients' => json_decode((string)$i['ingredients'], true) ?: [], 'public' => (bool)$i['public'], 'active' => (bool)$i['active'], 'soldOut' => sold_out($i), 'soldOutHide' => (bool)$i['soldout_hide']];
+        'options' => json_decode((string)$i['options'], true) ?: [], 'ingredients' => json_decode((string)$i['ingredients'], true) ?: [], 'public' => (bool)$i['public'], 'active' => (bool)$i['active'], 'soldOut' => sold_out($i), 'soldOutHide' => (bool)$i['soldout_hide'], 'times' => times_of($i['times'])];
 }
 
 function menu_of(array $v): array
@@ -60,8 +94,8 @@ function public_menu(array $v, bool $second = false): array
         if (!$c['public']) continue;
         $items = array_values(array_filter($m['items'], fn($i) => $i['category'] === $c['id'] && $i['public'] && $i['active'] && !($i['soldOut'] && $i['soldOutHide'])));
         if (!$items) continue;
-        $out[] = ['id' => $c['id'], 'name' => $say($c, 'name'), 'description' => $say($c, 'description'), 'items' => array_map(fn($i) => ['id' => $i['id'], 'name' => $say($i, 'name'), 'description' => $say($i, 'description'), 'price' => $i['price'], 'image' => $i['image'],
-            'allergens' => $i['allergensOk'] ? $i['allergens'] : null, 'tags' => $i['tags'], 'options' => $i['options'], 'ingredients' => $i['ingredients'], 'soldOut' => $i['soldOut'] !== null], $items)];
+        $out[] = ['id' => $c['id'], 'name' => $say($c, 'name'), 'description' => $say($c, 'description'), 'times' => $c['times'] ?? [], 'items' => array_map(fn($i) => ['id' => $i['id'], 'name' => $say($i, 'name'), 'description' => $say($i, 'description'), 'price' => $i['price'], 'image' => $i['image'],
+            'allergens' => $i['allergensOk'] ? $i['allergens'] : null, 'tags' => $i['tags'], 'options' => $i['options'], 'ingredients' => $i['ingredients'], 'soldOut' => $i['soldOut'] !== null, 'times' => $i['times'] ?? $c['times'] ?? [], 'ownTimes' => $i['times'] !== null && $i['times'] !== $c['times']], $items)];
     }
     return $out;
 }
@@ -283,21 +317,21 @@ function menu_route(string $r): void
             });
             send_json(['ok' => true, 'page' => page_out(venue_row((int)$v['id']))]);
 
-        case 'category.save': // {venue, id?, name, description, station, course, tax, public}
+        case 'category.save': // {venue, id?, name, description, station, course, tax, public, times}
             $u = writer();
             $b = body();
             $id = atomic(function () use ($u, $b): int {
                 [$v] = lock_venue(venue_id(), $u, 'menu.edit');
-                $in = ['name' => s($b, 'name', 80), 'description' => s($b, 'description', 300), 'name2' => s($b, 'name2', 80), 'description2' => s($b, 'description2', 300), 'tax_id' => tax_input($b, $v), 'station' => s($b, 'station', 10), 'course' => min(MAX_COURSES, max(1, (int)($b['course'] ?? 1))), 'public' => (int)!empty($b['public'])];
+                $in = ['name' => s($b, 'name', 80), 'description' => s($b, 'description', 300), 'name2' => s($b, 'name2', 80), 'description2' => s($b, 'description2', 300), 'tax_id' => tax_input($b, $v), 'station' => s($b, 'station', 10), 'course' => min(MAX_COURSES, max(1, (int)($b['course'] ?? 1))), 'public' => (int)!empty($b['public']), 'times' => times_input($b) === '[]' ? null : times_input($b)];
                 if ($in['name'] === '') fail('category_name_required', 422);
                 if (!in_array($in['station'], STATIONS, true)) fail('bad_request', 422);
                 $id = (int)($b['id'] ?? 0);
                 if ($id) {
                     if (!q('SELECT 1 FROM ' . t('categories') . ' WHERE id = ? AND venue_id = ?', [$id, $v['id']])->fetchColumn()) fail('not_found', 404);
-                    q('UPDATE ' . t('categories') . ' SET name = ?, description = ?, name2 = ?, description2 = ?, tax_id = ?, station = ?, course = ?, public = ? WHERE id = ?', [...array_values($in), $id]);
+                    q('UPDATE ' . t('categories') . ' SET name = ?, description = ?, name2 = ?, description2 = ?, tax_id = ?, station = ?, course = ?, public = ?, times = ? WHERE id = ?', [...array_values($in), $id]);
                 } else {
                     if ((int)q('SELECT COUNT(*) FROM ' . t('categories') . ' WHERE venue_id = ?', [$v['id']])->fetchColumn() >= MAX_CATEGORIES) fail('too_many', 409);
-                    q('INSERT INTO ' . t('categories') . ' (name, description, name2, description2, tax_id, station, course, public, venue_id, sort) VALUES (?,?,?,?,?,?,?,?,?,?)', [...array_values($in), $v['id'], next_sort('categories', $v)]);
+                    q('INSERT INTO ' . t('categories') . ' (name, description, name2, description2, tax_id, station, course, public, times, venue_id, sort) VALUES (?,?,?,?,?,?,?,?,?,?,?)', [...array_values($in), $v['id'], next_sort('categories', $v)]);
                     $id = (int)db()->lastInsertId();
                 }
                 touch_venue((int)$v['id']);
@@ -318,14 +352,14 @@ function menu_route(string $r): void
             array_map('drop_image', $gone);
             send_json(['ok' => true]);
 
-        case 'item.save': // {venue, id?, category, name, description, price (tax included), tax, allergens, allergensOk, tags, options, ingredients, public, active}
+        case 'item.save': // {venue, id?, category, name, description, price (tax included), tax, allergens, allergensOk, tags, options, ingredients, public, active, times}
             $u = writer();
             $b = body();
             $id = atomic(function () use ($u, $b): int {
                 [$v] = lock_venue(venue_id(), $u, 'menu.edit');
                 $c = venue_category((int)($b['category'] ?? 0), $v);
                 $in = ['category_id' => $c['id'], 'name' => s($b, 'name', 100), 'description' => s($b, 'description', 500), 'name2' => s($b, 'name2', 100), 'description2' => s($b, 'description2', 500), 'price' => amount($b['price'] ?? null), 'tax_id' => tax_input($b, $v), 'allergens' => codes($b, 'allergens', ALLERGENS),
-                    'allergens_ok' => (int)!empty($b['allergensOk']), 'tags' => codes($b, 'tags', ITEM_TAGS), 'options' => options_input($b), 'ingredients' => ingredients_input($b), 'public' => (int)!empty($b['public']), 'active' => (int)!empty($b['active'])];
+                    'allergens_ok' => (int)!empty($b['allergensOk']), 'tags' => codes($b, 'tags', ITEM_TAGS), 'options' => options_input($b), 'ingredients' => ingredients_input($b), 'public' => (int)!empty($b['public']), 'active' => (int)!empty($b['active']), 'times' => times_input($b)];
                 if ($in['allergens'] !== '') $in['allergens_ok'] = 1;
                 if ($in['name'] === '') fail('item_name_required', 422);
                 $id = (int)($b['id'] ?? 0);

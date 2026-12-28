@@ -117,7 +117,7 @@ function stats_route(string $r): void
             $what = (string)($_GET['what'] ?? 'days');
             if (!in_array($what, ['days', 'dishes', 'bills', 'taxes'], true)) fail('bad_request', 422);
             $it = lang() === 'it' || ($_GET['lang'] ?? '') === 'it';
-            $d = $v['currency'] === 'JPY' ? 0 : 2;
+            $d = CURRENCY_DIGITS[$v['currency']] ?? 2;
             $num = fn($n) => number_format((int)$n / 10 ** $d, $d, $it ? ',' : '.', '');
             header('Content-Type: text/csv; charset=utf-8');
             header('Cache-Control: no-store');

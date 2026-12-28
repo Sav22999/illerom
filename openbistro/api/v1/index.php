@@ -46,7 +46,7 @@ switch ($route) {
     case 'GET venue':
         [, $v] = api_key('');
         send_json(['ok' => true, 'venue' => ['id' => (int)$v['id'], 'name' => $v['name'], 'kind' => $v['kind'], 'address' => $v['address'], 'city' => $v['city'], 'phone' => $v['phone'], 'website' => $v['website'], 'currency' => $v['currency'], 'timezone' => $v['timezone'], 'language' => $v['lang'],
-            'cover' => (int)$v['cover'], 'service' => (float)$v['service'], 'hours' => hours_of($v), 'menuUrl' => (int)$v['menu_public'] ? public_url($v) : null]]);
+            'cover' => (int)$v['cover'], 'service' => (float)$v['service'], 'fees' => fees_of($v), 'hours' => hours_of($v), 'menuUrl' => (int)$v['menu_public'] ? public_url($v) : null]]);
 
     case 'GET menu':
         [, $v] = api_key('menu.read');
@@ -73,7 +73,7 @@ switch ($route) {
         [, $v] = api_key('orders.read');
         send_json(['ok' => true, 'order' => $full($id, $v)]);
 
-    case 'POST orders': // {table?, seats?, people, name, phone, due, note, reference, lines, hold, confirm}
+    case 'POST orders': // {table?, seats?, people, name, phone, due, note, reference, lines, hold, confirm, force}
         [$k, $v] = api_key('orders.write');
         $b = body();
         $made = atomic(function () use ($v, $k, $b, $ref): array {
@@ -85,7 +85,7 @@ switch ($route) {
             if (rows($b, 'lines', 100)) {
                 $o = venue_order($id, $v);
                 $ask = !empty($b['confirm']);
-                $batch = add_lines($v, $o, rows($b, 'lines', 100), $k['name'], $ask ? 'asked' : 'sent');
+                $batch = add_lines($v, $o, rows($b, 'lines', 100), $k['name'], $ask ? 'asked' : 'sent', false, !empty($b['force']));
                 if (!$ask && !empty($b['hold'])) hold_courses($o, $batch);
                 if (!$ask) tell_sent($v, $o, $batch);
             }
@@ -94,13 +94,13 @@ switch ($route) {
         });
         send_json(['ok' => true, 'order' => $full($made[0], $v)], $made[1] ? 201 : 200);
 
-    case 'POST orders/{id}/lines': // {lines, hold, confirm}
+    case 'POST orders/{id}/lines': // {lines, hold, confirm, force}
         [$k, $v] = api_key('orders.write');
         $b = body();
         atomic(function () use ($v, $k, $b, $id): void {
             $o = open_order($id, $v);
             $ask = !empty($b['confirm']);
-            $batch = add_lines($v, $o, rows($b, 'lines', 100), $k['name'], $ask ? 'asked' : 'sent');
+            $batch = add_lines($v, $o, rows($b, 'lines', 100), $k['name'], $ask ? 'asked' : 'sent', false, !empty($b['force']));
             if (!$ask && !empty($b['hold'])) hold_courses($o, $batch);
             if (!$ask) tell_sent($v, $o, $batch);
             touch_venue((int)$v['id']);

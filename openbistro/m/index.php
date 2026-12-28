@@ -29,7 +29,7 @@ $photos = array_filter(array_merge(...array_map(fn($c) => array_column($c['items
 $image = $photos ? app_url() . reset($photos) : app_url() . 'og-image.png';
 
 $types = ['restaurant' => 'Restaurant', 'pizzeria' => 'Restaurant', 'bar' => 'BarOrPub', 'cafe' => 'CafeOrCoffeeShop', 'pub' => 'BarOrPub', 'streetfood' => 'FastFoodRestaurant'];
-$d = in_array($v['currency'], NO_DECIMALS, true) ? 0 : 2;
+$d = CURRENCY_DIGITS[$v['currency']] ?? 2;
 $week = [];
 foreach (hours_of($v) as $n => $spans) foreach ($spans as [$a, $b]) $week[] = ['@type' => 'OpeningHoursSpecification', 'dayOfWeek' => 'https://schema.org/' . PUBLIC_TEXTS['en']['days'][$n], 'opens' => $a, 'closes' => $b];
 $data = array_filter(['@context' => 'https://schema.org', '@type' => $types[$v['kind']] ?? 'FoodEstablishment', 'name' => $v['name'], 'description' => $v['about'], 'url' => $url, 'telephone' => $v['phone'], 'sameAs' => $v['website'], 'currenciesAccepted' => $v['currency'],

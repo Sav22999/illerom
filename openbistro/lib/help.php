@@ -54,10 +54,11 @@ const HELP_TEXTS = [
                 ['Add a dish', 'Open <b>Menu</b> and tap <b>Add a dish</b>. The name, the price and the category are enough; the rest can come later.', 'dish'],
                 ['Allergens and variants', 'Touch the allergens the dish contains, or turn on <b>Checked: it contains none</b>. With <b>Add a group</b> you write the choices, like size or cooking, each with its extra price. Under <b>What can be left out</b> you list the ingredients that somebody may not want.', 'options'],
                 ['When a dish runs out', 'Touch the symbol beside the price and choose <b>Sold out for today</b>: tomorrow morning it comes back by itself. On the public menu it stays in grey, or disappears if you prefer.', 'stock'],
+                ['Only at lunch, only at the weekend', 'Pizza at lunch only, drinks all day? With the pencil beside a category find <b>When it can be ordered</b>, choose <b>Only at some times</b>, then days and hours. It is also in each dish, for one that is different from its category.', 'times'],
                 ['Publish it', 'In <b>Public page</b> turn on <b>Publish the menu</b>. There you find the address, the QR code to print and the opening hours.', 'page'],
                 ['In two languages', 'Still in <b>Public page</b> choose the <b>Second language</b>. Each dish then has a second name and a second description, for guests from abroad.', 'lang'],
                 ['What customers see', 'Dishes, photos, prices and allergens, in the language they choose. No app and no account.', 'guest'],
-            ], ['A price you change today does not touch the orders already taken.', 'Whether a category goes to the kitchen, to the bar or to nobody is decided in the category, with the pencil beside its name.']],
+            ], ['A price you change today does not touch the orders already taken.', 'The times bind those who order by themselves from the table. The staff sees a notice, and can add the dish anyway.', 'Whether a category goes to the kitchen, to the bar or to nobody is decided in the category, with the pencil beside its name.']],
             'rooms' => ['Draw rooms and tables', 'The map of the app looks like your dining room, so anybody finds a table at a glance.', [
                 ['Open the editor', 'In <b>Tables</b> touch the pencil at the top. Every room has its own map: add one with <b>Add a room</b>.', 'editor'],
                 ['Add and drag', 'Choose a shape under the map and drag the table where it really is. With <b>Rotate</b> you turn it, with <b>Duplicate</b> you make another one like it.', null],
@@ -68,7 +69,7 @@ const HELP_TEXTS = [
             'order' => ['Open a table and send the order', 'From the customers who sit down to the ticket in the kitchen.', [
                 ['Tap a free table', 'In <b>Tables</b> white means free. The legend under the map explains the other colours.', 'map'],
                 ['How many are they?', 'Set the people and tap <b>Open the table</b>. A note, like an allergy, stays in sight on the order.', 'open'],
-                ['Choose the dishes', 'Under <b>Add dishes</b> one tap adds a dish. If it has variants, or you want to write a note for the kitchen, a window asks for them.', 'dishes'],
+                ['Choose the dishes', 'Under <b>Add dishes</b> one tap adds a dish. If it has variants, or you want to write a note for the kitchen, a window asks for them. A dish with a clock is out of its times: tap it and choose <b>Add it anyway</b> if the kitchen agrees.', 'dishes'],
                 ['Two the same, but one different', 'Tap the dish in the list, choose <b>Only one</b> and touch what is not wanted under <b>Leave something out</b>. A choice or a note can be for one only too. The same goes for a dish already sent, until it is ready.', 'one'],
                 ['Send', 'Check the list and tap <b>Send</b>. Kitchen and bar see it at once, each with its own dishes.', 'send'],
                 ['One course at a time', 'The courses after the first can wait: they reach the kitchen when you tap <b>Start it now</b>.', 'course'],
@@ -91,11 +92,12 @@ const HELP_TEXTS = [
             ], ['With <b>Kitchen</b> and <b>Bar</b> at the top each screen shows only its own dishes, and the bell turns the sound on.', 'Touched by mistake? Touch it again and the dish goes back.']],
             'bill' => ['Split and close the bill', 'In equal parts, by person, by dish or by amount: the app does the sums.', [
                 ['Open the bill', 'From the table tap <b>Bill</b>. You find the dishes, the cover charge and the total, ready to print too.', 'open'],
+                ['Take the cover charge off', 'It is not always needed. Touch the cross beside the cover charge, the service or another fixed charge: it leaves this bill only, and the arrow puts it back.', 'charge'],
                 ['A discount, or a dish on the house', 'Beside each dish the percent sign takes something off or offers it. <b>Add a discount</b> works on the whole bill.', 'discount'],
                 ['Choose how to split it', '<b>All</b>, <b>Equal parts</b>, <b>By person</b>, <b>By dish</b> or <b>An amount</b>. In equal parts the last one is exactly what is left, to the cent.', 'split'],
                 ['Take the payment', 'Choose cash, card or voucher, add a tip if there is one, and tap <b>Take {amount}</b>. Repeat for each person.', 'pay'],
                 ['Close', 'When everything has been paid, <b>Close the bill</b> frees the table.', 'close'],
-            ], ['OpenBistro does not take money and does not print fiscal receipts: it writes down how each one paid.', 'Closed by mistake? Open the bill from the list and use <b>Open again</b>.']],
+            ], ['OpenBistro does not take money and does not print fiscal receipts: it writes down how each one paid.', 'The till, managers and owners give discounts and take charges off. Waiters and customers see them, and cannot change them.', 'Closed by mistake? Open the bill from the list and use <b>Open again</b>.']],
             'fix' => ['Correct a mistake', 'A wrong dish, a wrong payment, a bill closed too early: almost everything can be put right.', [
                 ['Change a dish already sent', 'Touch it on the order. Until it is ready you can change quantity, choices and note: the kitchen sees <b>Changed</b> on its ticket.', 'dish'],
                 ['Cancel a dish', 'In the same window choose <b>Cancel the dish</b>. It leaves the bill, and the kitchen is told. You can write why.', 'cancel'],
@@ -119,9 +121,9 @@ const HELP_TEXTS = [
             'qr' => ['Menu and orders from the table', 'A code on each table: customers read the menu and, if you want, order from it.', [
                 ['Choose what customers can do', 'In <b>Tables</b>, touch the pencil and open <b>QR codes of the tables</b>. To begin, <b>Order, and the staff confirms</b> is the calmest choice.', 'mode'],
                 ['Print the codes', '<b>Print them all</b> prepares the sheet to cut out. Each code belongs to its table, and at a shared table to its seat.', null],
-                ['The customer orders', 'They frame the code, choose the dishes and send. They need no app, name or account.', 'guest'],
+                ['The customer orders', 'They frame the code, choose the dishes and send. They need no app, name or account. On the same page they follow their dishes and see the bill row by row, with the cover charge.', 'guest'],
                 ['You confirm', 'The table asks for you on the map. Open it, read what they ask for and choose <b>Accept</b>, which sends it to the kitchen, or <b>Decline</b>.', 'confirm'],
-            ], ['If the customers open the table, remember to write how many they are: the cover charge depends on it.', 'Has a code ended up in the wrong hands? Open the table in that list and use <b>Change the code</b>.']],
+            ], ['If the customers open the table, remember to write how many they are: until then the cover charge is not in their total, and the page tells them.', 'Has a code ended up in the wrong hands? Open the table in that list and use <b>Change the code</b>.']],
             'screen' => ['The screen of the orders', 'A television or a tablet where customers see which numbers are being prepared and which are ready.', [
                 ['Turn it on', 'In <b>Tables</b> touch the screen next to the pencil, then turn on <b>Show the screen</b>. Do those who sit down collect at the counter too? Add <b>Also the orders of the tables</b>.', 'on'],
                 ['Open it on the television', 'Type the address you find there in its browser, or choose <b>Open the screen</b> on a computer connected to it. The three buttons at the top are for the sound, light or dark, and full screen: they go away by themselves.', 'tv'],
@@ -140,9 +142,10 @@ const HELP_TEXTS = [
             ], ['There are no figures on single members of the staff, on purpose.']],
             'settings' => ['Cover charge, taxes and tips', 'What you set once, and then find on every bill.', [
                 ['Cover charge and service', 'In <b>Settings</b> write the cover charge for each person and, if you have one, the service as a percentage.', 'cover'],
+                ['Other fixed charges', 'Bread, live music, the terrace: with <b>Add a charge</b> give it a name and an amount, for each person or once for the whole bill. Up to eight.', 'fees'],
                 ['Taxes', 'Write your rates and choose the main one. Each category or dish can have another, and you can type the price with the tax or without.', 'taxes'],
                 ['Tips', 'Turn on <b>Write down the tips</b> if you want to note them when somebody pays. They stay out of the takings.', null],
-            ], ['The right rates depend on your country and on what you sell: ask your accountant.']],
+            ], ['All these charges are written on the public menu, and are for tables only: a takeaway pays none of them. A table keeps those of when it sat down.', 'The right rates, and whether you may ask for a cover charge, depend on where you are: ask your accountant.', 'The currency is in <b>Settings</b> too, under <b>Preferences</b>: there are all those in use in the world.']],
             'account' => ['Your account', 'Theme, language, ways to sign in, and what to do with your data.', [
                 ['Theme and language', 'Touch your initials and open <b>My account</b>. Under <b>Theme and language</b> you choose how you see the app: for the others nothing changes.', 'look'],
                 ['Sign in more quickly', 'Under <b>Ways to sign in</b> link Google or SavAccount. The code by email goes on working.', 'ways'],
@@ -161,6 +164,8 @@ const HELP_TEXTS = [
             ['Can two people work on the same table?', 'Yes. Each one sees what the other sends.'],
             ['I sent a wrong dish. What now?', 'Touch it on the order and choose <b>Cancel the dish</b>: it leaves the bill and the kitchen is told.'],
             ['How are the orders numbered?', 'From <span class="nb">00-01</span> to <span class="nb">99-99</span>, then again from <span class="nb">00-01</span>, going on from one day to the next. Tables and takeaways share the same count, so a number is never on two open orders.'],
+            ['Can I change the currency?', 'Yes. Each venue has its own, in <b>Settings</b>: euros, dollars, pounds, yen and every other in use, each with its decimals. The amounts are not converted: choose it before you write the prices.'],
+            ['Can customers take the cover charge off by themselves?', 'No. On the page of the table they read it, with every other charge. Only the till, a manager or an owner can take it off a bill.'],
             ['A waiter forgot the PIN', 'An owner or a manager opens the person in <b>Staff</b> and writes a new one.'],
             ['Can I use it on my phone and on the tablet of the venue?', 'Yes. On your phone you get in with your email, on the shared tablet with a touch on your name.'],
             ['How do I install it like an app?', 'Open it in the browser and choose “Add to home screen” or “Install app” from the browser’s menu.'],
@@ -201,10 +206,11 @@ const HELP_TEXTS = [
                 ['Aggiungi un piatto', 'Apri <b>Menu</b> e tocca <b>Aggiungi un piatto</b>. Bastano il nome, il prezzo e la categoria; il resto può arrivare dopo.', 'dish'],
                 ['Allergeni e varianti', 'Tocca gli allergeni che il piatto contiene, oppure accendi <b>Controllato: non ne contiene</b>. Con <b>Aggiungi un gruppo</b> scrivi le scelte, come formato o cottura, ognuna con il suo supplemento. In <b>Cosa si può togliere</b> elenchi gli ingredienti che qualcuno può non volere.', 'options'],
                 ['Quando un piatto finisce', 'Tocca il simbolo accanto al prezzo e scegli <b>Esaurito per oggi</b>: domani mattina torna da solo. Nel menu pubblico resta in grigio, oppure sparisce se preferisci.', 'stock'],
+                ['Solo a pranzo, solo nel fine settimana', 'La pizza solo a pranzo, le bevande sempre? Con la matita accanto a una categoria trovi <b>Quando si può ordinare</b>: scegli <b>Solo in certi orari</b>, poi giorni e ore. C’è anche in ogni piatto, per quello diverso dalla sua categoria.', 'times'],
                 ['Pubblicalo', 'In <b>Pagina pubblica</b> accendi <b>Pubblica il menu</b>. Lì trovi l’indirizzo, il QR code da stampare e gli orari di apertura.', 'page'],
                 ['In due lingue', 'Sempre in <b>Pagina pubblica</b> scegli la <b>Seconda lingua</b>. Ogni piatto ha così un secondo nome e una seconda descrizione, per chi viene dall’estero.', 'lang'],
                 ['Cosa vedono i clienti', 'Piatti, foto, prezzi e allergeni, nella lingua che scelgono. Senza app e senza account.', 'guest'],
-            ], ['Un prezzo cambiato oggi non tocca le comande già prese.', 'Se una categoria va in cucina, al bar o a nessuno lo decidi nella categoria, con la matita accanto al suo nome.']],
+            ], ['Un prezzo cambiato oggi non tocca le comande già prese.', 'Gli orari valgono per chi ordina da solo dal tavolo. Lo staff vede un avviso, e può aggiungere il piatto lo stesso.', 'Se una categoria va in cucina, al bar o a nessuno lo decidi nella categoria, con la matita accanto al suo nome.']],
             'rooms' => ['Disegna sale e tavoli', 'La mappa dell’app somiglia alla tua sala, così chiunque trova un tavolo a colpo d’occhio.', [
                 ['Apri l’editor', 'In <b>Tavoli</b> tocca la matita in alto. Ogni sala ha la sua mappa: ne aggiungi una con <b>Aggiungi una sala</b>.', 'editor'],
                 ['Aggiungi e trascina', 'Scegli una forma sotto la mappa e trascina il tavolo dov’è davvero. Con <b>Ruota</b> lo giri, con <b>Duplica</b> ne fai un altro uguale.', null],
@@ -215,7 +221,7 @@ const HELP_TEXTS = [
             'order' => ['Apri un tavolo e manda la comanda', 'Dai clienti che si siedono al foglio in cucina.', [
                 ['Tocca un tavolo libero', 'In <b>Tavoli</b> il bianco vuol dire libero. La legenda sotto la mappa spiega gli altri colori.', 'map'],
                 ['Quanti sono?', 'Imposta le persone e tocca <b>Apri il tavolo</b>. Una nota, come un’allergia, resta in vista sulla comanda.', 'open'],
-                ['Scegli i piatti', 'In <b>Aggiungi piatti</b> un tocco aggiunge un piatto. Se ha delle varianti, o vuoi scrivere una nota per la cucina, te le chiede una finestra.', 'dishes'],
+                ['Scegli i piatti', 'In <b>Aggiungi piatti</b> un tocco aggiunge un piatto. Se ha delle varianti, o vuoi scrivere una nota per la cucina, te le chiede una finestra. Un piatto con l’orologio è fuori orario: toccalo e scegli <b>Aggiungi lo stesso</b>, se la cucina è d’accordo.', 'dishes'],
                 ['Due uguali, ma uno diverso', 'Tocca il piatto nell’elenco, scegli <b>Solo uno</b> e tocca quello che non va messo in <b>Togli un ingrediente</b>. Anche una scelta o una nota può valere per uno solo. Vale pure per un piatto già mandato, finché non è pronto.', 'one'],
                 ['Manda', 'Controlla l’elenco e tocca <b>Manda</b>. Cucina e bar lo vedono subito, ognuno con i suoi piatti.', 'send'],
                 ['Una portata alla volta', 'Le portate dopo la prima possono aspettare: arrivano in cucina quando tocchi <b>Fai partire</b>.', 'course'],
@@ -238,11 +244,12 @@ const HELP_TEXTS = [
             ], ['Con <b>Cucina</b> e <b>Bar</b> in alto ogni schermo mostra solo i suoi piatti, e la campanella accende il suono.', 'Toccato per sbaglio? Toccalo di nuovo e il piatto torna indietro.']],
             'bill' => ['Dividi e chiudi il conto', 'In parti uguali, per persona, per piatto o per importo: i calcoli li fa l’app.', [
                 ['Apri il conto', 'Dal tavolo tocca <b>Conto</b>. Trovi i piatti, il coperto e il totale, anche da stampare.', 'open'],
+                ['Togli il coperto', 'Non sempre serve. Tocca la croce accanto al coperto, al servizio o a un’altra quota fissa: esce solo da questo conto, e la freccia lo rimette.', 'charge'],
                 ['Uno sconto, o un piatto offerto', 'Accanto a ogni piatto il segno di percentuale toglie qualcosa o lo offre. <b>Aggiungi uno sconto</b> vale per tutto il conto.', 'discount'],
                 ['Scegli come dividerlo', '<b>Tutto</b>, <b>Parti uguali</b>, <b>Per persona</b>, <b>Per piatto</b> o <b>Un importo</b>. In parti uguali l’ultima è esattamente ciò che resta, al centesimo.', 'split'],
                 ['Incassa', 'Scegli contanti, carta o buono pasto, aggiungi la mancia se c’è e tocca <b>Incassa {amount}</b>. Ripeti per ogni persona.', 'pay'],
                 ['Chiudi', 'Quando è tutto pagato, <b>Chiudi il conto</b> libera il tavolo.', 'close'],
-            ], ['OpenBistro non incassa e non emette scontrini fiscali: segna come ha pagato ognuno.', 'Chiuso per sbaglio? Apri il conto dall’elenco e usa <b>Riapri</b>.']],
+            ], ['OpenBistro non incassa e non emette scontrini fiscali: segna come ha pagato ognuno.', 'Sconti e quote li toccano la cassa, i responsabili e i titolari. Chi serve ai tavoli e i clienti li vedono, ma non possono cambiarli.', 'Chiuso per sbaglio? Apri il conto dall’elenco e usa <b>Riapri</b>.']],
             'fix' => ['Correggi un errore', 'Un piatto sbagliato, un pagamento sbagliato, un conto chiuso troppo presto: quasi tutto si rimette a posto.', [
                 ['Cambia un piatto già mandato', 'Toccalo nella comanda. Finché non è pronto puoi cambiare quantità, scelte e nota: la cucina vede <b>Modificato</b> sulla sua comanda.', 'dish'],
                 ['Annulla un piatto', 'Nella stessa finestra scegli <b>Annulla il piatto</b>. Esce dal conto, e la cucina viene avvisata. Puoi scrivere il perché.', 'cancel'],
@@ -266,9 +273,9 @@ const HELP_TEXTS = [
             'qr' => ['Menu e ordini dal tavolo', 'Un codice su ogni tavolo: i clienti leggono il menu e, se vuoi, ordinano da lì.', [
                 ['Scegli cosa possono fare i clienti', 'In <b>Tavoli</b> tocca la matita e apri <b>QR code dei tavoli</b>. Per cominciare, <b>Ordinare, con la conferma dello staff</b> è la scelta più tranquilla.', 'mode'],
                 ['Stampa i codici', '<b>Stampali tutti</b> prepara il foglio da ritagliare. Ogni codice è del suo tavolo e, in una tavolata condivisa, del suo posto.', null],
-                ['Il cliente ordina', 'Inquadra il codice, sceglie i piatti e manda. Non servono app, nome o account.', 'guest'],
+                ['Il cliente ordina', 'Inquadra il codice, sceglie i piatti e manda. Non servono app, nome o account. Nella stessa pagina segue i suoi piatti e vede il conto voce per voce, coperto compreso.', 'guest'],
                 ['Tu confermi', 'Il tavolo ti cerca sulla mappa. Aprilo, leggi cosa chiedono e scegli <b>Accetta</b>, che manda tutto in cucina, oppure <b>Rifiuta</b>.', 'confirm'],
-            ], ['Se il tavolo l’hanno aperto i clienti, ricordati di scrivere quanti sono: da lì dipende il coperto.', 'Un codice è finito nelle mani sbagliate? Apri il tavolo in quell’elenco e usa <b>Cambia il codice</b>.']],
+            ], ['Se il tavolo l’hanno aperto i clienti, ricordati di scrivere quanti sono: fino ad allora il coperto non è nel loro totale, e la pagina glielo dice.', 'Un codice è finito nelle mani sbagliate? Apri il tavolo in quell’elenco e usa <b>Cambia il codice</b>.']],
             'screen' => ['Lo schermo degli ordini', 'Un televisore o un tablet dove i clienti vedono quali numeri sono in preparazione e quali sono pronti.', [
                 ['Accendilo', 'In <b>Tavoli</b> tocca lo schermo accanto alla matita, poi attiva <b>Mostra lo schermo</b>. Ritira al banco anche chi si siede? Aggiungi <b>Anche gli ordini dei tavoli</b>.', 'on'],
                 ['Aprilo sul televisore', 'Scrivi nel suo browser l’indirizzo che trovi lì, oppure scegli <b>Apri lo schermo</b> su un computer collegato. I tre pulsanti in alto servono per il suono, il chiaro o scuro e lo schermo intero: spariscono da soli.', 'tv'],
@@ -287,9 +294,10 @@ const HELP_TEXTS = [
             ], ['Non ci sono numeri sulle singole persone dello staff, per scelta.']],
             'settings' => ['Coperto, tasse e mance', 'Quello che imposti una volta, e poi trovi su ogni conto.', [
                 ['Coperto e servizio', 'In <b>Impostazioni</b> scrivi il coperto a persona e, se lo applichi, il servizio in percentuale.', 'cover'],
+                ['Altre quote fisse', 'Pane, musica dal vivo, terrazza: con <b>Aggiungi una quota</b> dai un nome e un importo, a persona o una volta per tutto il conto. Fino a otto.', 'fees'],
                 ['Tasse', 'Scrivi le tue aliquote e scegli la principale. Ogni categoria o piatto può averne un’altra, e puoi scrivere il prezzo con la tassa o senza.', 'taxes'],
                 ['Mance', 'Accendi <b>Segna le mance</b> se vuoi annotarle quando qualcuno paga. Restano fuori dall’incasso.', null],
-            ], ['Le aliquote giuste dipendono dal paese e da cosa vendi: chiedi al commercialista.']],
+            ], ['Tutte queste voci sono scritte nel menu pubblico e valgono solo ai tavoli: un asporto non ne paga nessuna. Un tavolo tiene quelle di quando si è seduto.', 'Le aliquote giuste, e se puoi chiedere il coperto, dipendono da dove sei: chiedi al commercialista.', 'Anche la valuta è in <b>Impostazioni</b>, alla voce <b>Preferenze</b>: ci sono tutte quelle in uso nel mondo.']],
             'account' => ['Il tuo account', 'Tema, lingua, modi di accedere e cosa fare con i tuoi dati.', [
                 ['Tema e lingua', 'Tocca le tue iniziali e apri <b>Il mio account</b>. In <b>Tema e lingua</b> scegli come vedi l’app: per gli altri non cambia nulla.', 'look'],
                 ['Accedi più in fretta', 'In <b>Modi di accedere</b> collega Google o SavAccount. Il codice via email continua a funzionare.', 'ways'],
@@ -308,6 +316,8 @@ const HELP_TEXTS = [
             ['Due persone possono lavorare sullo stesso tavolo?', 'Sì. Ognuna vede quello che manda l’altra.'],
             ['Ho mandato un piatto sbagliato. E adesso?', 'Toccalo nella comanda e scegli <b>Annulla il piatto</b>: esce dal conto e la cucina viene avvisata.'],
             ['Come sono numerati gli ordini?', 'Da <span class="nb">00-01</span> a <span class="nb">99-99</span>, poi di nuovo da <span class="nb">00-01</span>, continuando da un giorno all’altro. Tavoli e asporto hanno lo stesso conteggio, quindi due ordini aperti non hanno mai lo stesso numero.'],
+            ['Posso cambiare la valuta?', 'Sì. Ogni locale ha la sua, in <b>Impostazioni</b>: euro, dollari, sterline, yen e tutte le altre in uso, ognuna con i suoi decimali. Gli importi non vengono convertiti: sceglila prima di scrivere i prezzi.'],
+            ['I clienti possono togliersi il coperto da soli?', 'No. Nella pagina del tavolo lo leggono, insieme alle altre quote. Solo la cassa, un responsabile o un titolare può toglierlo da un conto.'],
             ['Un cameriere ha dimenticato il PIN', 'Un titolare o un responsabile apre la persona in <b>Staff</b> e ne scrive uno nuovo.'],
             ['Posso usarlo sul mio telefono e sul tablet del locale?', 'Sì. Sul tuo telefono entri con l’email, sul tablet condiviso toccando il tuo nome.'],
             ['Come lo installo come un’app?', 'Aprilo nel browser e scegli «Aggiungi alla schermata Home» o «Installa app» dal menu del browser.'],

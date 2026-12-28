@@ -36,14 +36,15 @@ function split(int $amount, array $weights): array
     return $out;
 }
 
-/** What each person owes: their dishes, an equal part of those for everybody, their cover charge, and their share of service and discount. */
+/** What each person owes: their dishes, an equal part of those for everybody, their cover and the other charges for each person, and their share of service and discount. */
 function by_person(array $o, array $lines, array $t): array
 {
     $n = max(1, (int)$o['people']);
     foreach ($lines as $l) if ($l['status'] !== 'cancelled' && $l['status'] !== 'asked') $n = max($n, (int)$l['person']);
     $w = [];
-    for ($k = 1; $k <= $n; $k++) $w[$k] = $k <= (int)$o['people'] ? (int)$o['cover'] * $n : 0;
-    $k = 1 + (float)$o['service'] / 100; // the service is on the dishes only
+    for ($k = 1; $k <= $n; $k++) $w[$k] = $k <= (int)$o['people'] ? charged($o, 'person') * $n : 0;
+    foreach (array_keys($w) as $p) $w[$p] += charged($o, 'bill'); // what is once for the bill is shared by everybody
+    $k = 1 + service_rate($o) / 100; // the service is on the dishes only
     foreach ($lines as $l) {
         if (in_array($l['status'], ['asked', 'cancelled'], true)) continue;
         $x = (int)$l['price'] * (int)$l['qty'] * $k;
@@ -97,13 +98,14 @@ function payment_amount(array $o, array $lines, array $t, string $kind, array $b
             $coversPaid = 0;
             foreach (payments_of((int)$o['id']) as $p) if (!$p['voided']) $coversPaid += (int)(((array)$p['detail'])['covers'] ?? 0);
             if ($covers > (int)$o['people'] - $coversPaid) fail('line_paid', 409);
-            $k = 1 + (float)$o['service'] / 100;
-            $sum = $sum * $k + $covers * (int)$o['cover'];
-            $all = $all * $k + (int)$o['cover'] * (int)$o['people'];
+            $k = 1 + service_rate($o) / 100;
+            $each = charged($o, 'person'); // a cover here is everything that is for each person
+            $sum = $sum * $k + $covers * $each;
+            $all = $all * $k + $each * (int)$o['people'];
             if (!$what && !$covers) fail('nothing_to_pay', 422);
             foreach ($lines as $l) if (!in_array($l['status'], ['asked', 'cancelled'], true)) $left += (int)$l['qty'] - (int)$l['paid'] - ($what[(int)$l['id']] ?? 0);
-            $everything = !$left && ($covers + $coversPaid >= (int)$o['people'] || !(int)$o['cover']);
-            // service and discount are shared in proportion
+            $everything = !$left && ($covers + $coversPaid >= (int)$o['people'] || !$each);
+            // the service, the discount and what is once for the bill are shared in proportion
             return [$everything ? $rest : min($rest, $all > 0 ? (int)floor($sum * $t['total'] / $all + 0.5) : 0), ['lines' => $what, 'covers' => $covers]];
         case 'amount':
             $a = amount($b['amount'] ?? null);
@@ -151,12 +153,13 @@ function bill_route(string $r): void
             send_json(['ok' => true, 'rev' => (string)$v['rev'], 'order' => order_out($o), 'taxes' => can($m['role'], 'bill.edit') ? order_taxes($o, $lines) : [], 'venue' => ['name' => $v['name'], 'address' => $v['address'], 'city' => $v['city'], 'phone' => $v['phone'], 'currency' => $v['currency'], 'lang' => $v['lang'], 'tips' => (bool)$v['tips']],
                 'persons' => array_map(fn($n, $a) => ['person' => $n, 'amount' => $a, 'paid' => in_array($n, paid_persons((int)$o['id']), true)], array_keys($p = by_person($o, $lines, $t)), $p)]);
 
-        case 'bill.settings': // {venue, cover, service, tips}: for the orders opened from now on
+        case 'bill.settings': // {venue, cover, service, fees: [{id?, name, name2, kind: person | bill, amount}], tips}: for the orders opened from now on
             $u = writer();
             [$v] = my_venue(venue_id(), $u, 'venue.edit');
             $service = body()['service'] ?? 0;
             if (!is_int($service) && !is_float($service) || $service < 0 || $service > 50) fail('service_invalid', 422);
-            q('UPDATE ' . t('venues') . ' SET cover = ?, service = ?, tips = ? WHERE id = ?', [amount(body()['cover'] ?? 0, 10000000), round((float)$service, 1), (int)!empty(body()['tips']), $v['id']]);
+            $fees = array_key_exists('fees', body()) ? fees_input(body(), $v) : $v['fees'];
+            q('UPDATE ' . t('venues') . ' SET cover = ?, service = ?, fees = ?, tips = ? WHERE id = ?', [amount(body()['cover'] ?? 0, 10000000), round((float)$service, 1), $fees, (int)!empty(body()['tips']), $v['id']]);
             send_json(['ok' => true]);
 
         case 'bill.discount': // {venue, id, kind: '' | percent | amount, value, reason}

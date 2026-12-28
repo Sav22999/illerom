@@ -14,7 +14,7 @@ const PUBLIC_TEXTS = [
         'filter_note' => 'The dishes marked “ask the staff” stay on the list: the venue has not declared their allergens yet.', 'nothing' => 'No dish matches these choices.',
         'allergy_note' => 'The venue writes this information. If you have an allergy, always tell the staff before ordering.', 'frozen_note' => 'Made with an ingredient that was frozen.', 'categories' => 'Categories',
         'made' => 'Made with', 'privacy' => 'Privacy', 'staff' => 'Staff', 'empty' => 'The menu will be here soon.', 'nf_title' => 'This menu is not here', 'nf_text' => 'The address may have changed, or the venue has taken the page down. Ask the staff.', 'nf_home' => 'What is OpenBistro?',
-        'desc' => 'The menu of {v}: dishes, prices and allergens.', 'choice' => 'choose one', 'book' => 'Book a table', 'cover' => 'Cover charge: {n} per person.', 'service' => 'Service: {n}% of the dishes.',
+        'desc' => 'The menu of {v}: dishes, prices and allergens.', 'choice' => 'choose one', 'book' => 'Book a table', 'cover' => 'Cover charge: {n} per person.', 'fee_person' => '{f}: {n} per person.', 'fee_bill' => '{f}: {n} for the whole bill.', 'when' => 'Can be ordered', 'always' => 'at any time', 'service' => 'Service: {n}% of the dishes.',
         'al' => ['gluten' => 'gluten', 'crustaceans' => 'crustaceans', 'eggs' => 'eggs', 'fish' => 'fish', 'peanuts' => 'peanuts', 'soy' => 'soy', 'milk' => 'milk', 'nuts' => 'tree nuts', 'celery' => 'celery', 'mustard' => 'mustard', 'sesame' => 'sesame', 'sulphites' => 'sulphites', 'lupin' => 'lupin', 'molluscs' => 'molluscs'],
         'tag' => ['vegetarian' => 'Vegetarian', 'vegan' => 'Vegan', 'spicy' => 'Spicy', 'frozen' => 'Frozen ingredient', 'homemade' => 'Homemade', 'new' => 'New'],
         'days' => ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'],
@@ -26,19 +26,18 @@ const PUBLIC_TEXTS = [
         'filter_note' => 'I piatti con «chiedi allo staff» restano in elenco: il locale non ha ancora dichiarato i loro allergeni.', 'nothing' => 'Nessun piatto corrisponde a queste scelte.',
         'allergy_note' => 'Queste informazioni le scrive il locale. Se hai un’allergia, dillo sempre allo staff prima di ordinare.', 'frozen_note' => 'Preparato con un ingrediente surgelato.', 'categories' => 'Categorie',
         'made' => 'Fatto con', 'privacy' => 'Privacy', 'staff' => 'Staff', 'empty' => 'Il menu arriva presto.', 'nf_title' => 'Questo menu non c’è', 'nf_text' => 'L’indirizzo potrebbe essere cambiato, oppure il locale ha tolto la pagina. Chiedi allo staff.', 'nf_home' => 'Che cos’è OpenBistro?',
-        'desc' => 'Il menu di {v}: piatti, prezzi e allergeni.', 'choice' => 'a scelta', 'book' => 'Prenota un tavolo', 'cover' => 'Coperto: {n} a persona.', 'service' => 'Servizio: {n}% sui piatti.',
+        'desc' => 'Il menu di {v}: piatti, prezzi e allergeni.', 'choice' => 'a scelta', 'book' => 'Prenota un tavolo', 'cover' => 'Coperto: {n} a persona.', 'fee_person' => '{f}: {n} a persona.', 'fee_bill' => '{f}: {n} per tutto il conto.', 'when' => 'Si ordina', 'always' => 'a ogni ora', 'service' => 'Servizio: {n}% sui piatti.',
         'al' => ['gluten' => 'glutine', 'crustaceans' => 'crostacei', 'eggs' => 'uova', 'fish' => 'pesce', 'peanuts' => 'arachidi', 'soy' => 'soia', 'milk' => 'latte', 'nuts' => 'frutta a guscio', 'celery' => 'sedano', 'mustard' => 'senape', 'sesame' => 'sesamo', 'sulphites' => 'solfiti', 'lupin' => 'lupini', 'molluscs' => 'molluschi'],
         'tag' => ['vegetarian' => 'Vegetariano', 'vegan' => 'Vegano', 'spicy' => 'Piccante', 'frozen' => 'Ingrediente surgelato', 'homemade' => 'Fatto in casa', 'new' => 'Novità'],
         'days' => ['Lunedì', 'Martedì', 'Mercoledì', 'Giovedì', 'Venerdì', 'Sabato', 'Domenica'],
     ],
 ];
-const NO_DECIMALS = ['JPY'];
-const SYMBOLS = ['EUR' => '€', 'USD' => '$', 'GBP' => '£', 'AUD' => 'A$', 'BRL' => 'R$', 'CAD' => 'CA$', 'JPY' => '¥', 'MXN' => 'MX$', 'PLN' => 'zł', 'CZK' => 'Kč', 'HUF' => 'Ft', 'TRY' => '₺', 'RON' => 'lei'];
+const SYMBOLS = ['EUR' => '€', 'USD' => '$', 'GBP' => '£', 'AUD' => 'A$', 'BRL' => 'R$', 'CAD' => 'CA$', 'JPY' => '¥', 'MXN' => 'MX$', 'PLN' => 'zł', 'CZK' => 'Kč', 'HUF' => 'Ft', 'TRY' => '₺', 'RON' => 'lei', 'INR' => '₹', 'KRW' => '₩', 'ILS' => '₪', 'UAH' => '₴', 'VND' => '₫', 'PHP' => '₱', 'THB' => '฿', 'NZD' => 'NZ$', 'HKD' => 'HK$', 'CNY' => 'CN¥'];
 
 /** An amount as it is written in a language: €12.50, 12,50 €. */
 function money(int $n, string $cur, string $lang): string
 {
-    $d = in_array($cur, NO_DECIMALS, true) ? 0 : 2;
+    $d = CURRENCY_DIGITS[$cur] ?? 2;
     $sym = SYMBOLS[$cur] ?? $cur;
     if ($lang === 'en') return $sym . (mb_strlen($sym) > 2 ? "\u{A0}" : '') . number_format($n / 10 ** $d, $d, '.', ',');
     return number_format($n / 10 ** $d, $d, ',', '.') . "\u{A0}" . $sym;
@@ -83,17 +82,30 @@ function asset(string $f, string $up): string
     return $up . $f . '?v=' . (@filemtime(dirname(__DIR__) . '/' . $f) ?: 1);
 }
 
+/** When a dish can be ordered, to be read: "12:00–15:00", or "Mon–Fri 12:00–15:00 · Sat, Sun 19:00–23:00". */
+function times_text(array $times, array $x): string
+{
+    $short = array_map(fn($d) => mb_substr($d, 0, 3), $x['days']);
+    return implode(' · ', array_map(function ($s) use ($short) {
+        $runs = [];
+        foreach ($s['days'] as $d) if ($runs && end($runs)[1] === $d - 1) $runs[array_key_last($runs)][1] = $d; else $runs[] = [$d, $d];
+        $days = count($s['days']) === 7 ? '' : implode(', ', array_map(fn($r) => $short[$r[0]] . ($r[1] === $r[0] ? '' : ($r[1] === $r[0] + 1 ? ', ' : '–') . $short[$r[1]]), $runs)) . "\u{A0}";
+        return $days . $s['from'] . '–' . $s['to'];
+    }, $times));
+}
+
 /** The dishes, category by category. $order: with a button to order each one (the page of a table). */
 function menu_html(array $menu, array $v, string $lang, array $x, string $up, string $dishLang, bool $order = false): string
 {
     $o = '';
     $l = $dishLang === $lang ? '' : ' lang="' . e($dishLang) . '"';
     foreach ($menu as $c) {
-        $o .= '<section class="cat" id="c' . $c['id'] . '" aria-labelledby="h' . $c['id'] . '"><h2 id="h' . $c['id'] . '"' . $l . '>' . e($c['name']) . '</h2>' . ($c['description'] !== '' ? '<p class="muted"' . $l . '>' . e($c['description']) . '</p>' : '') . '<ul class="items">';
+        $o .= '<section class="cat" id="c' . $c['id'] . '" aria-labelledby="h' . $c['id'] . '"><h2 id="h' . $c['id'] . '"' . $l . '>' . e($c['name']) . '</h2>' . ($c['description'] !== '' ? '<p class="muted"' . $l . '>' . e($c['description']) . '</p>' : '') . ($c['times'] ? '<p class="when">' . icon_svg('clock') . '<span>' . $x['when'] . ' ' . e(times_text($c['times'], $x)) . '</span></p>' : '') . '<ul class="items">';
         foreach ($c['items'] as $i) {
             $o .= '<li class="item' . ($i['soldOut'] ? ' out' : '') . '" data-id="' . $i['id'] . '" data-al="' . ($i['allergens'] === null ? '?' : implode(' ', $i['allergens'])) . '" data-tags="' . implode(' ', $i['tags']) . '">';
             $o .= '<div class="it"><h3' . $l . '>' . e($i['name']) . '</h3>';
             if ($i['soldOut']) $o .= '<p class="gone">' . $x['sold_out'] . '</p>';
+            elseif ($i['ownTimes']) $o .= '<p class="when">' . icon_svg('clock') . '<span>' . $x['when'] . ' ' . ($i['times'] ? e(times_text($i['times'], $x)) : $x['always']) . '</span></p>';
             if ($i['description'] !== '') $o .= '<p' . $l . '>' . e($i['description']) . '</p>';
             foreach ($i['options'] as $g) $o .= '<p class="opt"' . $l . '><b>' . e($g['name']) . ($g['many'] ? '' : ' (<span lang="' . $lang . '">' . $x['choice'] . '</span>)') . ':</b> ' . implode(' · ', array_map(fn($c) => e($c['name']) . ($c['price'] ? ' <span class="plus">+' . money($c['price'], $v['currency'], $lang) . '</span>' : ''), $g['choices'])) . '</p>';
             if ($i['tags']) $o .= '<p class="tags">' . implode('', array_map(fn($t) => '<span class="tag ' . $t . '">' . $x['tag'][$t] . '</span>', $i['tags'])) . '</p>';
@@ -102,7 +114,8 @@ function menu_html(array $menu, array $v, string $lang, array $x, string $up, st
         }
         $o .= '</ul></section>';
     }
-    $extra = array_filter([(int)$v['cover'] ? strtr($x['cover'], ['{n}' => money((int)$v['cover'], $v['currency'], $lang)]) : '', (float)$v['service'] ? strtr($x['service'], ['{n}' => rtrim(rtrim(number_format((float)$v['service'], 1, $lang === 'it' ? ',' : '.', ''), '0'), ',.')]) : '']);
+    $second = $dishLang === $v['lang2'];
+    $extra = array_filter([(int)$v['cover'] ? strtr($x['cover'], ['{n}' => money((int)$v['cover'], $v['currency'], $lang)]) : '', ...array_map(fn($f) => strtr($x['fee_' . $f['kind']], ['{f}' => e($second && $f['name2'] !== '' ? $f['name2'] : $f['name']), '{n}' => money($f['amount'], $v['currency'], $lang)]), fees_of($v)), (float)$v['service'] ? strtr($x['service'], ['{n}' => rtrim(rtrim(number_format((float)$v['service'], 1, $lang === 'it' ? ',' : '.', ''), '0'), ',.')]) : '']);
     return $o . ($extra ? '<p class="extra">' . implode(' ', $extra) . '</p>' : '');
 }
 

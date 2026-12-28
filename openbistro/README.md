@@ -16,7 +16,7 @@ The project is built one phase at a time, each usable by itself:
 | 2     | Menu: categories, dishes, variants, photos, allergens, sold out (hidden or in grey), public page, QR code  | done  |
 | 3     | Rooms and tables (size, shape, places, chairs) and orders, with the price locked when the order is taken   | done  |
 | 4     | Screens for kitchen and bar                                                                               | done  |
-| 5     | The bill: cover charge, discounts, taxes, tips, split equally, by person or by dish                       | done  |
+| 5     | The bill: cover and other fixed charges, discounts, taxes, tips, split equally, by person or by dish      | done  |
 | 5b    | Shared tables, moving people, joining tables, borrowing chairs, finding an order by its dishes            | done  |
 | 6     | API keys (only for the accounts an administrator turns on) and webhooks                                   | done  |
 | 7     | Bookings, and orders from the table                                                                       | done  |
@@ -37,6 +37,13 @@ The project is built one phase at a time, each usable by itself:
   one of the venue (`venues.last_number`), for tables and takeaways together, and goes on from one day to the next.
 - **The screen of the orders** is `screen/<code>`, off until the venue turns it on (`screen.settings`). It gives only numbers:
   being prepared until every dish is ready, then ready until the dishes are served or the bill is closed (`on_screen()`).
+- **Charges** (`lib/charges.php`) are the cover, the service and up to eight more with a name, for each person or once per bill
+  (`venues.fees`). An order keeps a copy of those of when the table sat down; `bill.charge` takes one off that bill or puts it
+  back (`orders.waived`), only for who has `bill.edit`. The page of the table shows them and changes nothing.
+- **A dish can be ordered at some times only** (`times` of the dish or of its category, on the clock of the venue): whoever
+  orders from the table is bound, the API too unless it sends `force`, the staff only gets a notice. The rule is written twice,
+  in `times_open()` of `lib/menu.php` and in `assets/times.js`, and the two must stay the same.
+- **Currencies**: `CURRENCIES` in `lib/venues.php`, with the decimals of those that do not have two (`CURRENCY_DIGITS`).
 - **Shared devices** are paired with a code that works once, for 15 minutes. Whoever picks up the device taps their name
   and is in; who has set a PIN types it first. The venue says who must have one (`venues.pin_for`: nobody, owners and
   managers, which is the usual choice, or everybody). It locks by itself after the minutes chosen by the venue. PINs, codes, sessions and invitations are
@@ -55,7 +62,7 @@ The project is built one phase at a time, each usable by itself:
 | `index.php`, `lib/site.php` | The presentation, in English and Italian (`?lang=it`), and its texts                        |
 | `app/`, `assets/`         | The app: ES modules without a framework; the texts are in `assets/i18n.js` and `i18n-work.js`   |
 | `api/index.php`           | The API (`?r=<route>`, JSON); `lib/schema.php` creates and updates the tables                  |
-| `lib/rooms.php`, `lib/orders.php`, `lib/seating.php`, `lib/bill.php` | The daily work; amounts are whole numbers, in cents, always worked out by the server |
+| `lib/rooms.php`, `lib/orders.php`, `lib/seating.php`, `lib/charges.php`, `lib/bill.php` | The daily work; amounts are whole numbers, in cents, always worked out by the server |
 | `api/v1/`, `lib/open-api.php`, `developers.php` | The API for other programs, its keys and the webhooks; the guide and `openapi.json` are both made from `lib/open-api-spec.php` |
 | `m/`, `lib/public.php`    | The public menu of each venue, and the sitemap of those that search engines may show           |
 | `screen/`, `assets/screen.js` | The public screen of the orders, for a television: a plain script, for old browsers          |

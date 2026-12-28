@@ -428,7 +428,7 @@ $pz = array_values(array_filter($o['lines'], fn($l) => $l['name'] === 'Margherit
 $dr = array_values(array_filter($o['lines'], fn($l) => $l['name'] !== 'Margherita'))[0];
 ok('the price is the one of the menu, with what was added', $pz['price'] === 1250 && $pz['note'] === 'ben cotta' && $dr['price'] === 300, $o);
 ok('the pizzas wait for their course', $pz['status'] === 'held' && $dr['status'] === 'sent' && $pz['course'] === 2 && $dr['station'] === 'bar');
-ok('the total: 25 + 9 + covers 6 + service 3.40', $o['totals'] === ['dishes' => 3400, 'covers' => 600, 'service' => 340, 'discount' => 0, 'total' => 4340, 'paid' => 0, 'rest' => 4340], $o['totals']);
+ok('the total: 25 + 9 + covers 6 + service 3.40', $o['totals'] === ['dishes' => 3400, 'covers' => 600, 'fees' => 0, 'service' => 340, 'discount' => 0, 'total' => 4340, 'paid' => 0, 'rest' => 4340], $o['totals']);
 $anna->call('item.save', ['id' => $marg, 'price' => 9900] + $dish + $on);
 ok('a new price does not touch what was ordered', $w->call('order', null, $on + ['id' => $oid])['order']['totals']['total'] === 4340);
 $anna->call('item.save', ['id' => $marg] + $dish + $on);
@@ -903,6 +903,106 @@ err('a path that is not there', $v1('nothing'), 'not_found');
 usleep(400000);
 $got = array_map(fn($x) => json_decode($x, true), array_filter(explode("\n", (string)file_get_contents($hookLog))));
 ok('the webhook heard everything, in order', array_column($got, 'event') === ['ping', 'order.opened', 'order.sent', 'order.sent', 'booking.created'], array_column($got, 'event'));
+
+// ---------------------------------------------------------------- fixed charges, a charge taken off, dishes at some times only, other currencies
+
+(function () use ($anna, $lucab, $w, $c, $guest, $on, $vid, $v1, $page, $pdo, $dish, $cat, $pizze, $drinks, $marg, $cola, $codeOf): void {
+    $before = (function () use ($anna, $vid) { $v = $anna->call('venue', null, ['id' => $vid])['venue']; return ['cover' => $v['cover'], 'service' => $v['service'], 'tips' => $v['tips']]; })();
+    $room = $anna->call('room.save', $on + ['name' => 'Dehors', 'w' => 24, 'h' => 16])['id'];
+    $rooms = $anna->call('room.layout', $on + ['id' => $room, 'tables' => array_map(fn($n) => ['name' => "D$n", 'places' => 4, 'chairs' => 4, 'shape' => 'square', 'x' => 6 * $n - 5, 'y' => 2, 'w' => 4, 'h' => 4, 'angle' => 0], [1, 2, 3])])['rooms'];
+    [$d1, $d2, $d3] = array_column(array_values(array_filter($rooms, fn($r) => $r['id'] === $room))[0]['tables'], 'id');
+    $fees = fn(array $list) => $anna->call('bill.settings', $on + ['cover' => 200, 'service' => 10, 'tips' => true, 'fees' => $list]);
+    err('a fixed charge has a name', $fees([['name' => ' ', 'kind' => 'person', 'amount' => 100]]), 'fee_name_required');
+    err('and an amount', $fees([['name' => 'Pane', 'kind' => 'person', 'amount' => 0]]), 'fee_amount_required');
+    err('and is for a person or for the bill', $fees([['name' => 'Pane', 'kind' => 'dish', 'amount' => 100]]), 'bad_request');
+    ok('two fixed charges', $fees([['name' => 'Pane', 'name2' => 'Bread', 'kind' => 'person', 'amount' => 100], ['name' => 'Musica <b>', 'kind' => 'bill', 'amount' => 500]])['ok']);
+    $have = $anna->call('venue', null, ['id' => $vid])['venue']['fees'];
+    ok('each with its number', array_column($have, 'id') === [1, 2] && $have[0]['name2'] === 'Bread', $have);
+    $anna->call('bill.settings', $on + ['cover' => 200, 'service' => 10, 'tips' => true]);
+    ok('who does not know them leaves them there', count($v1('venue')['venue']['fees']) === 2);
+    [, $html] = $page('m/da-anna', 'it');
+    ok('they are on the public menu, as the law wants', str_contains($html, "Coperto: 2,00\u{A0}€ a persona.") && str_contains($html, "Pane: 1,00\u{A0}€ a persona.") && str_contains($html, "Musica &lt;b&gt;: 5,00\u{A0}€ per tutto il conto."), substr($html, -1500));
+    ok('also in the second language', str_contains($page('m/da-anna?lang=en', 'en')[1], 'Bread: €1.00 per person.'));
+
+    $id = $w->call('order.open', $on + ['table' => $d1, 'people' => 3])['order']['id'];
+    $o = $w->call('order.send', $on + ['id' => $id, 'lines' => [['item' => $cola, 'qty' => 4, 'person' => 0], ['item' => $cola, 'qty' => 1, 'person' => 1]]])['order'];
+    ok('the total: 15 + covers 6 + bread 3 + music 5 + service 1.50', $o['totals']['total'] === 3050 && $o['totals']['fees'] === 800 && $o['perPerson'] === 300 && array_column($o['charges'], 'amount', 'key') === ['cover' => 600, 'f1' => 300, 'f2' => 500, 'service' => 150], $o['totals']);
+    $anna->call('bill.settings', $on + ['cover' => 0, 'service' => 0, 'tips' => true, 'fees' => []]);
+    $b = $c->call('bill', null, $on + ['id' => $id]);
+    ok('a table keeps the charges of when it sat down', $b['order']['totals']['total'] === 3050 && $anna->call('venue', null, ['id' => $vid])['venue']['fees'] === []);
+    ok('the parts of the people add up', array_sum(array_column($b['persons'], 'amount')) === 3050 && array_column($b['persons'], 'amount') === [1237, 907, 906], $b['persons']);
+    ok('the taxes too', array_sum(array_column($b['taxes'], 'gross')) === 3050, $b['taxes']);
+    $charge = function (Browser $who, string $key, bool $off) use ($on, &$id): array { return $who->call('bill.charge', $on + ['id' => $id, 'key' => $key, 'off' => $off]); };
+    err('a waiter does not take the cover off', $charge($w, 'cover', true), 'forbidden');
+    err('nor a customer', $charge($guest, 'cover', true), 'unauthenticated');
+    err('one that is not there', $charge($c, 'f9', true), 'not_found');
+    $o = $charge($c, 'cover', true)['order'];
+    ok('the till does', $o['totals']['total'] === 2450 && $o['totals']['covers'] === 0 && $o['cover'] === 0 && $o['perPerson'] === 100 && $o['charges'][0]['off'], $o['totals']);
+    $o = $charge($c, 'service', true)['order'];
+    ok('and the service', $o['totals']['total'] === 2300 && (float)$o['service'] === 0.0, $o['totals']);
+    $b = $c->call('bill', null, $on + ['id' => $id]);
+    ok('everything still adds up', array_sum(array_column($b['persons'], 'amount')) === 2300 && array_sum(array_column($b['taxes'], 'gross')) === 2300, $b['persons']);
+    ok('put back', $charge($c, 'cover', false)['order']['totals']['total'] === 2900 && $charge($c, 'service', false)['order']['totals']['total'] === 3050);
+    $charge($c, 'f2', true);
+    $n = $w->call('order.split', $on + ['id' => $id, 'table' => $d2, 'people' => 1, 'persons' => [1], 'lines' => array_values(array_map(fn($l) => ['id' => $l['id'], 'qty' => 1], array_filter($b['order']['lines'], fn($l) => $l['person'] === 1)))]);
+    $new = array_values(array_filter($w->call('floor', null, $on)['orders'], fn($x) => $x['table'] === $d2))[0] ?? null;
+    ok('who moves to another table keeps the charges, and what was taken off', $new && $new['total'] === 300 + 200 + 100 + 30, $new ?? $n);
+    $two = $c->call('bill.pay', $on + ['id' => $id, 'kind' => 'dishes', 'method' => 'cash', 'lines' => [['id' => $b['order']['lines'][0]['id'], 'qty' => 2]], 'covers' => 1]);
+    ok('two colas and one cover, with the bread: 6 + 0.60 + 3', $two['amount'] === 960, $two['amount'] ?? $two);
+    $c->call('bill.pay', $on + ['id' => $id, 'kind' => 'full', 'method' => 'cash']);
+    err('what is paid is not taken off', $charge($c, 'cover', true), 'charge_paid');
+    $c->call('bill.close', $on + ['id' => $id]);
+    err('nor from a closed bill', $charge($c, 'cover', true), 'order_closed');
+
+    // the customers read what is added to their dishes
+    $fees([['name' => 'Pane', 'name2' => 'Bread', 'kind' => 'person', 'amount' => 100], ['name' => 'Musica', 'kind' => 'bill', 'amount' => 500]]);
+    $qr = $codeOf(array_values(array_filter($anna->call('table.codes', null, $on)['tables'], fn($x) => $x['id'] === $d3))[0]['url']);
+    $id = $w->call('order.open', $on + ['table' => $d3, 'people' => 2])['order']['id'];
+    $d = $guest->call('guest.order', ['token' => $qr, 'lines' => [['item' => $cola, 'qty' => 1]]]);
+    ok('the page of the table says them one by one', $d['people'] === 2 && $d['dishes'] === 300 && array_column($d['charges'], 'amount', 'key') === ['cover' => 400, 'f1' => 200, 'f2' => 500, 'service' => 30] && $d['total'] === 1430 && !isset($d['charges'][0]['off']), $d);
+    $charge($c, 'cover', true);
+    $d = $guest->call('guest.table', null, ['token' => $qr]);
+    ok('without what was taken off', $d['total'] === 1030 && !in_array('cover', array_column($d['charges'], 'key'), true), $d);
+
+    // a dish at some times only
+    $now = new DateTimeImmutable('now', new DateTimeZone('Europe/Rome'));
+    $all = range(0, 6);
+    $shut = [['days' => $all, 'from' => $now->modify('+2 hours')->format('H:i'), 'to' => $now->modify('+3 hours')->format('H:i')]];
+    $open = [['days' => $all, 'from' => $now->modify('-1 hour')->format('H:i'), 'to' => $now->modify('+1 hour')->format('H:i')]];
+    $save = fn(?array $times) => $anna->call('item.save', ['id' => $marg, 'times' => $times] + $dish + $on);
+    $ofAll = fn(?array $times) => $anna->call('category.save', ['id' => $pizze, 'times' => $times] + $cat + $on);
+    err('a time without days', $save([['days' => [], 'from' => '12:00', 'to' => '15:00']]), 'times_days');
+    err('a time that is not one', $save([['days' => $all, 'from' => '12:00', 'to' => '25:00']]), 'times_invalid');
+    err('nothing between from and to', $save([['days' => $all, 'from' => '12:00', 'to' => '12:00']]), 'times_invalid');
+    $ask = fn(array $more = []) => $guest->call('guest.order', ['token' => $qr, 'lines' => [['item' => $marg, 'qty' => 1, 'options' => [['Formato', 'Media']]]]]);
+    $ofAll($shut);
+    err('not at this time, says its category', $ask(), 'item_not_now');
+    ok('the page says when', str_contains($page('m/da-anna', 'it')[1], 'Si ordina ' . $shut[0]['from'] . '–' . $shut[0]['to']));
+    ok('the waiter can', isset($w->call('order.send', $on + ['id' => $id, 'lines' => [['item' => $marg, 'qty' => 1, 'options' => [['Formato', 'Media']]]]])['order']));
+    $save([]);
+    ok('a dish that is always there, in a category that is not', isset($ask()['lines']), $ask());
+    ok('and it is written', str_contains($page('m/da-anna', 'it')[1], 'Si ordina a ogni ora'));
+    $ofAll(null);
+    $save($shut);
+    err('a dish with its own times', $ask(), 'item_not_now');
+    $save($open);
+    ok('at its time', isset($ask()['lines']));
+    $menu = $w->call('menu', null, $on);
+    ok('the app knows them', array_column($menu['items'], 'times', 'id')[$marg] === $open && array_column($menu['categories'], 'times', 'id')[$pizze] === null && array_column($menu['items'], 'times', 'id')[$cola] === null, $menu['items']);
+    $save($shut);
+    $line = [['item' => $marg, 'qty' => 1, 'options' => [['Formato', 'Media']]]];
+    err('another program neither', $v1('orders', ['name' => 'Web', 'lines' => $line]), 'item_not_now');
+    ok('unless it says so', $v1('orders', ['name' => 'Web', 'lines' => $line, 'force' => true])['http'] === 201);
+    ok('a takeaway is for when it is collected', $v1('orders', ['name' => 'Web', 'due' => $now->modify('+150 minutes')->format('H:i'), 'lines' => $line])['http'] === 201);
+    $save(null);
+
+    // the other currencies
+    $venue = $anna->call('venue', null, ['id' => $vid])['venue'];
+    $currency = fn(string $x) => $anna->call('venue.save', ['id' => $vid, 'currency' => $x] + $venue);
+    foreach (['JPY' => "¥300", 'KWD' => "KWD\u{A0}0.300", 'INR' => '₹3.00', 'EUR' => '€3.00'] as $x => $says) ok("prices in $x", ($currency($x)['ok'] ?? false) && str_contains($page('m/da-anna?lang=en', 'en')[1], $says));
+    foreach ($w->call('floor', null, $on)['orders'] as $x) if (in_array($x['table'], [$d1, $d2, $d3], true) || $x['name'] === 'Web') $c->call('bill.close', $on + ['id' => $x['id'], 'unpaid' => true]);
+    $anna->call('bill.settings', $on + $before + ['fees' => []]);
+})();
 preg_match('/^t=(\d+),v1=([0-9a-f]{64})$/', $got[1]['signature'], $m);
 ok('and can trust it', hash_equals(hash_hmac('sha256', "$m[1].{$got[1]['body']}", $hook['secret']), $m[2]) && json_decode($got[1]['body'], true)['data']['number'] === $d['order']['number'] && json_decode($got[1]['body'], true)['data']['code'] === $d['order']['code'], $got[1]);
 $anna->call('hook.save', $on + ['id' => $hook['id'], 'url' => "http://127.0.0.1:$hookPort/bad", 'events' => ['order.opened'], 'active' => true]);
@@ -927,7 +1027,7 @@ err('not for the staff', $w->call('stats', null, $on + ['from' => $today, 'to' =
 $s = $anna->call('stats', null, $on + ['from' => $today, 'to' => $today]);
 $closed = $c->call('bills', null, $on)['closed'];
 ok('the takings of the day', $s['totals']['revenue'] === array_sum(array_column($closed, 'total')) && $s['totals']['orders'] === count($closed) && $s['totals']['tips'] === 158 && $s['days'][0]['revenue'] === $s['totals']['revenue'], $s['totals']);
-ok('every rate, that adds up to the takings', array_sum(array_column($s['taxes'], 'gross')) === $s['totals']['revenue'] && array_column($s['taxes'], 'rate') === [22, 10, null], $s['taxes']);
+ok('every rate, that adds up to the takings', array_sum(array_column($s['taxes'], 'gross')) === $s['totals']['revenue'] && array_column($s['taxes'], 'rate') === [22, 11, 10, null], $s['taxes']);
 ok('what sells', $s['dishes'][0]['qty'] >= $s['dishes'][1]['qty'] && array_sum(array_column($s['categories'], 'amount')) === array_sum(array_column($s['dishes'], 'amount')), $s['dishes']);
 ok('nothing about a single person', !preg_match('/Marta|Sofia/', json_encode($s)));
 err('a year at most', $anna->call('stats', null, $on + ['from' => '2020-01-01', 'to' => $today]), 'date_invalid');

@@ -1,5 +1,16 @@
 [
   {
+    "v": "0.18.0", "date": "2026-12-28", "items": [
+      ["Besides the cover charge and the service you can add other fixed charges with a name, like bread or live music: for each person or once per bill. They are on the bill, on the public menu and in the taxes", "Oltre a coperto e servizio puoi aggiungere altre quote fisse con un nome, come il pane o la musica dal vivo: a persona o una volta per conto. Sono nel conto, nel menu pubblico e nelle tasse"],
+      ["The till can take the cover charge, the service or another charge off a single bill, and put it back. Customers and waiters cannot", "La cassa può togliere da un singolo conto il coperto, il servizio o un’altra quota, e rimetterli. Clienti e camerieri non possono"],
+      ["On the page of the table customers see how the total is made, row by row: dishes, cover charge, other charges and discount", "Nella pagina del tavolo i clienti vedono com’è fatto il totale, voce per voce: piatti, coperto, altre quote e sconto"],
+      ["Dishes and categories can have their times: drinks all day, pizza only at lunch. Those who order from the table must keep to them; the staff sees a notice and can add the dish anyway", "Piatti e categorie possono avere i loro orari: le bevande sempre, la pizza solo a pranzo. Chi ordina dal tavolo deve rispettarli; lo staff vede un avviso e può aggiungere il piatto lo stesso"],
+      ["All the currencies in use in the world, 154 and no longer 17, each with its decimals", "Tutte le valute in uso nel mondo, 154 e non più 17, ognuna con i suoi decimali"],
+      ["For other programs: fees, charges and times. An order with a dish out of its times is refused, unless it says force", "Per gli altri programmi: fees, charges e times. Un ordine con un piatto fuori orario viene rifiutato, a meno che non dica force"],
+      ["The guides on menu, orders, bill, QR codes and settings up to date, with new pictures", "Aggiornate le guide su menu, comande, conto, QR code e impostazioni, con immagini nuove"]
+    ]
+  },
+  {
     "v": "0.17.0", "date": "2026-12-28", "items": [
       ["A screen of the orders for your customers: on a television, a tablet or their phone they see the numbers being prepared and those ready to collect, live. You turn it on in Tables, and it shows only numbers", "Uno schermo degli ordini per i clienti: su un televisore, un tablet o il loro telefono vedono in tempo reale i numeri in preparazione e quelli pronti da ritirare. Si accende da Tavoli e mostra solo numeri"],
       ["Orders have easier numbers, in two pairs: from 00-01 to 99-99, then again from 00-01. They go on from one day to the next instead of beginning again", "Gli ordini hanno numeri più facili, a due coppie di cifre: da 00-01 a 99-99, poi di nuovo da 00-01. Continuano da un giorno all’altro invece di ricominciare"],

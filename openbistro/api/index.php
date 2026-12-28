@@ -143,6 +143,7 @@ rooms_route($r);
 orders_route($r);
 seating_route($r);
 bill_route($r);
+charges_route($r);
 bookings_route($r);
 open_api_route($r);
 stats_route($r);

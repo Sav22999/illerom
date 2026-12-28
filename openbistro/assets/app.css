@@ -351,6 +351,10 @@ blockquote { margin: 0; padding: 12px 16px; border-left: 3px solid var(--coral);
 .pick { position: relative; display: grid; align-content: space-between; gap: 10px; min-height: 84px; padding: 12px; font: inherit; color: inherit; text-align: left; background: var(--sav-color-surface); border: 1px solid var(--sav-color-border); border-radius: 15px; cursor: pointer; touch-action: manipulation; -webkit-tap-highlight-color: transparent; overflow-wrap: anywhere; }
 .pick strong { font-weight: 600; line-height: 1.25; }
 .pick span { font-size: .875rem; color: var(--sav-color-text-muted); font-variant-numeric: tabular-nums; }
+.pick .when { display: flex; align-items: center; gap: 5px; margin-top: 4px; font-size: .8rem; font-weight: 600; }
+.pick .when sav-icon, .pick .when svg { flex: none; width: 14px; height: 14px; font-size: 14px; }
+.pick.later { border-style: dashed; }
+.pick.later strong { color: var(--sav-color-text-muted); }
 .pick:active { transform: scale(.97); }
 .pick:disabled { opacity: .55; cursor: default; }
 @media (hover: hover) { .pick:not(:disabled):hover { border-color: var(--sav-color-primary); } }
@@ -412,6 +416,10 @@ small.block { display: block; }
 .sums { display: grid; gap: 8px; padding-top: 14px; border-top: 1px solid var(--sav-color-border); }
 .sum-row { display: flex; justify-content: space-between; gap: 14px; font-variant-numeric: tabular-nums; }
 .sum-row > :last-child { white-space: nowrap; }
+.sum-row.charge { align-items: center; }
+.sum-row.charge > .grow { margin-right: auto; min-width: 0; overflow-wrap: anywhere; }
+.sum-row.charge > sav-button { margin: -8px -8px -8px -6px; }
+.sum-row.off { color: var(--sav-color-text-muted); }
 .sum-row.big { font-size: 1.2rem; font-weight: 700; }
 .pay-sum { font-size: 1.6rem; line-height: 1.1; }
 .checks, .counts { display: grid; gap: 6px; }
@@ -423,7 +431,7 @@ sav-number-input { min-width: 0; width: 100%; }
 @media print {
   @page { margin: 6mm; }
   body, #app { display: block !important; background: #fff !important; }
-  #app > :not(.main), .page > :not(.receipt):not(.sheet):not(.rota), .main > :not(.page) { display: none !important; }
+  #app > :not(.main), .page > :not(.receipt):not(.sheet):not(.rota), .main > :not(.page), .sav-toast-stack, sav-toast-stack { display: none !important; }
   .main { padding: 0 !important; max-width: none; }
   .page { display: block; }
   .receipt { display: block; max-width: 76mm; margin: 0 auto; font: 11pt/1.4 var(--sav-font); color: #000; }
@@ -470,6 +478,11 @@ sav-number-input { min-width: 0; width: 100%; }
 .seat:focus-visible { outline: 3px solid var(--sav-color-focus); outline-offset: 2px; }
 
 /* taxes and tips */
+.fee { display: grid; grid-template-columns: repeat(auto-fit, minmax(9rem, 1fr)); gap: 8px; align-items: end; position: relative; padding-right: 52px; }
+.fee > sav-button { position: absolute; right: 0; bottom: 0; }
+@media (max-width: 640px) { .fee { grid-template-columns: minmax(0, 7rem) 1fr; padding-right: 0; } .fee > :first-child { grid-column: 1 / -1; margin-right: 52px; } .fee > :nth-child(2):not(:nth-last-child(3)) { grid-column: 1 / -1; } .fee > sav-button { top: 24px; bottom: auto; } }
+@media (max-width: 370px) { .fee { grid-template-columns: 1fr; } }
+.fee + .fee { margin-top: 6px; padding-top: 14px; border-top: 1px solid var(--sav-color-border); }
 .rate { display: grid; grid-template-columns: minmax(0, 1fr) 7.5rem auto auto; gap: 8px; align-items: end; }
 @media (max-width: 480px) { .rate { grid-template-columns: minmax(0, 1fr) auto auto; } .rate > :first-child { grid-column: 1 / -1; } .rate + .rate { margin-top: 10px; } }
 .star { color: var(--sav-color-text-muted); }

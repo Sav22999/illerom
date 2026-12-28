@@ -2,7 +2,8 @@
  * The menu of a venue: the list with what has run out (all the staff), the pages of a dish and of the public menu (who may
  * edit). Used by the app with an account and by the shared devices: `v` is where we are ({id, base, can, currency, …}).
  */
-import { h, put, add, icon, btn, primary, dialog, ask, title, item, badge, empty, field, select, toast, fail, go, money, priceField, chips, chosen, toggle, iconBtn, searchField, same, plain, loc, watch } from './ui.js';
+import { h, put, add, icon, btn, primary, dialog, ask, title, item, badge, empty, field, select, toast, fail, go, money, priceField, chips, chosen, toggle, iconBtn, searchField, same, plain, loc, watch, langIn } from './ui.js';
+import { timesText } from './times.js';
 import { t, getLang, has } from './i18n.js';
 import { code, tag } from './lang.js';
 import { api } from './store.js';
@@ -13,7 +14,6 @@ export const ALLERGENS = ['gluten', 'crustaceans', 'eggs', 'fish', 'peanuts', 's
 const TAGS = ['vegetarian', 'vegan', 'spicy', 'frozen', 'homemade', 'new'];
 const STATIONS = ['kitchen', 'bar', 'none'];
 const LANGS = ['bg', 'cs', 'da', 'de', 'el', 'en', 'es', 'et', 'fi', 'fr', 'ga', 'hr', 'hu', 'it', 'ja', 'lt', 'lv', 'mt', 'nl', 'no', 'pl', 'pt', 'ro', 'sk', 'sl', 'sq', 'sv', 'tr', 'uk', 'zh'];
-const langIn = (l) => new Intl.DisplayNames([getLang()], { type: 'language' }).of(l); // inside a sentence
 const langName = (l) => { const x = new Intl.DisplayNames([getLang()], { type: 'language' }).of(l); return x[0].toUpperCase() + x.slice(1); };
 export const count = (n) => (n === 1 ? t('one_dish') : t('n_dishes', { n }));
 export const thumb = (i) => (i.image ? h('img.thumb', { src: '../' + i.image, alt: '', loading: 'lazy', width: 56, height: 56 }) : h('span.thumb.none', { 'aria-hidden': 'true' }, icon('utensils')));
@@ -42,13 +42,13 @@ function list(box, v, m, edit) {
   const row = (i) => h('div.dish' + (i.soldOut || !i.active ? '.faded' : ''),
     h('button.dish-main', { type: 'button', onclick: () => (edit ? go(`${base}/${i.id}`) : stock(v, i, m, draw)) }, thumb(i),
       h('span.dish-t', h('strong', i.name), i.description ? h('span.muted.small.clamp', i.description) : null,
-        h('span.badges', stockBadge(i), !i.active ? badge(t('not_on_sale')) : !i.public || !m.categories.find((c) => c.id === i.category).public ? badge(t('staff_only')) : null)),
+        h('span.badges', stockBadge(i), i.times && !alike(i.times, m.categories.find((c) => c.id === i.category).times) ? badge([icon('clock'), ' ', i.times.length ? timesText(i.times, getLang()) : t('times_always')]) : null, !i.active ? badge(t('not_on_sale')) : !i.public || !m.categories.find((c) => c.id === i.category).public ? badge(t('staff_only')) : null)),
       h('span.dish-p', money(i.price, v.currency))),
     i.active ? btn(null, { icon: i.soldOut ? 'undo' : 'ban', label: t('stock_button', { name: i.name }), title: t('stock_of'), appearance: 'ghost', size: 'lg', onclick: () => { stock(v, i, m, draw); } }) : null);
   const draw = () => {
     const shown = m.categories.filter((c) => !cat || String(c.id) === cat).map((c) => [c, m.items.filter((i) => i.category === c.id && (!words || same(i.name + ' ' + i.description).includes(words)))]).filter(([, x]) => x.length || !words);
     put(out, shown.length ? shown.map(([c, dishes]) => h('section.stack.tight', { 'aria-label': c.name },
-      h('div.row', h('sav-heading', { level: 2, size: 4, subtitle: [c.description, c.public ? '' : t('staff_only')].filter(Boolean).join(' · ') || null }, c.name),
+      h('div.row', h('sav-heading', { level: 2, size: 4, subtitle: [c.description, c.times ? t('times_only', { when: timesText(c.times, getLang()) }) : '', c.public ? '' : t('staff_only')].filter(Boolean).join(' · ') || null }, c.name),
         edit ? [iconBtn('edit', `${t('category')}: ${c.name}`, () => { categoryBox(v, m, c); }), iconBtn('plus', `${t('add_dish')}: ${c.name}`, () => { go(`${base}/new-${c.id}`); })] : null),
       dishes.length ? h('div.dishes', dishes.map(row)) : h('p.muted.small', t('no_dishes_here')))) : h('p.muted', t('nothing_found')));
   };
@@ -92,6 +92,28 @@ const mainRate = (m) => m.taxes.find((r) => r.main) || null;
 const categoryRate = (m, id) => m.taxes.find((r) => r.id === m.categories.find((c) => String(c.id) === String(id))?.tax) || mainRate(m);
 const taxSelect = (m, value, first) => select(t('tax'), String(value || 0), [['0', first()], ...m.taxes.map((r) => [String(r.id), rateName(r)])]);
 
+const alike = (a, b) => JSON.stringify(a || []) === JSON.stringify(b || []);
+
+/** When a dish, or everything in a category, can be ordered. A dish can also follow its category: then it says what that means. */
+function timesEditor(value, ofCategory = null) {
+  const spans = (value || []).map((x) => ({ ...x, days: [...x.days] }));
+  const what = select(t(ofCategory ? 'times' : 'times_t'), value?.length ? 'some' : ofCategory && !value ? 'category' : 'always', [ofCategory ? ['category', t('times_category')] : null, ['always', t('times_always')], ['some', t('times_some')]].filter(Boolean));
+  const list = h('div.stack'), help = h('p.muted.small');
+  const days = Array.from({ length: 7 }, (_, n) => [String(n), new Intl.DateTimeFormat(getLang(), { weekday: 'short', timeZone: 'UTC' }).format(new Date(Date.UTC(2024, 0, 1 + n)))]);
+  const time = (label, s, k) => { const f = h('sav-time-picker', { label, value: s[k], step: 15, 'sheet-on-mobile': true }); f.addEventListener('change', () => { s[k] = f.value; }); return f; };
+  const draw = () => {
+    if (what.value === 'some' && !spans.length) spans.push({ days: [0, 1, 2, 3, 4, 5, 6], from: '12:00', to: '15:00' });
+    list.hidden = what.value !== 'some';
+    put(list, spans.map((s, n) => { const on = chips(t('days'), s.days.map(String), days); on.addEventListener('change', () => { s.days = chosen(on).map(Number).sort(); }); return h('fieldset.group', on, h('div.span', time(t('from'), s, 'from'), time(t('to'), s, 'to'), spans.length > 1 ? iconBtn('x', t('remove'), () => { spans.splice(n, 1); draw(); }) : null)); }),
+      spans.length < 6 ? h('div.row', btn(t('add_hours'), { icon: 'plus', onclick: () => { spans.push({ days: [...spans.at(-1).days], from: '19:00', to: '23:00' }); draw(); } })) : null);
+    const c = what.value === 'category' ? ofCategory() : null;
+    help.textContent = c ? (c.times ? t('times_only', { when: timesText(c.times, getLang()) }) : t('times_category_always')) : t(what.value === 'some' ? 'times_help' : 'times_always_t');
+  };
+  what.addEventListener('change', draw);
+  draw();
+  return { box: h('div.stack.tight', what, help, list), draw, read: () => ({ category: null, always: [], some: spans })[what.value] };
+}
+
 function categoryBox(v, m, c) {
   const lang2 = m.page.lang2;
   const f = {
@@ -101,12 +123,12 @@ function categoryBox(v, m, c) {
   };
   const tax = m.taxes.length ? taxSelect(m, c?.tax, () => t('as_venue', { rate: rateName(mainRate(m)) })) : null;
   const pub = toggle(t('on_public'), c?.public !== false, t('on_public_help'));
-  const mine = c ? m.items.filter((i) => i.category === c.id) : [];
+  const mine = c ? m.items.filter((i) => i.category === c.id) : [], times = timesEditor(c?.times);
   const d = dialog({
     title: c ? c.name : t('new_category'), width: '34rem',
-    body: h('div.stack', f.name, f.description, lang2 ? [f.name2, f.description2] : null, h('div.two', f.station, f.course), tax, pub, c ? h('div.row.wrap', mine.length > 1 ? btn(t('sort_dishes'), { icon: 'list', onclick: () => { d.hide(); sorter(v, c.name, 'items', mine); } }) : null,
+    body: h('div.stack', f.name, f.description, lang2 ? [f.name2, f.description2] : null, h('div.two', f.station, f.course), tax, pub, times.box, c ? h('div.row.wrap', mine.length > 1 ? btn(t('sort_dishes'), { icon: 'list', onclick: () => { d.hide(); sorter(v, c.name, 'items', mine); } }) : null,
       btn(t('delete_category'), { icon: 'trash', variant: 'danger', appearance: 'ghost', onclick: () => { d.hide(); ask(t('delete_dish_q', { name: c.name }), mine.length ? t('delete_category_text', { n: mine.length }) : t('delete_dish_text'), t('delete_category'), async () => { await api('category.delete', { venue: v.id, id: c.id }); route(); }, { danger: true }); } })) : null),
-    actions: [{ label: t('cancel') }, { label: t(c ? 'save' : 'add'), primary: true, run: async () => { await api('category.save', { venue: v.id, id: c?.id, ...Object.fromEntries(Object.entries(f).map(([k, x]) => [k, x.value])), course: Number(f.course.value), tax: tax ? Number(tax.value) || null : c?.tax, public: !!pub.checked }); toast(t('saved')); route(); } }],
+    actions: [{ label: t('cancel') }, { label: t(c ? 'save' : 'add'), primary: true, run: async () => { await api('category.save', { venue: v.id, id: c?.id, ...Object.fromEntries(Object.entries(f).map(([k, x]) => [k, x.value])), course: Number(f.course.value), tax: tax ? Number(tax.value) || null : c?.tax, public: !!pub.checked, times: times.read() }); toast(t('saved')); route(); } }],
   });
 }
 
@@ -167,6 +189,8 @@ function editor(box, v, m, i, from = null, category = 0) {
   sync();
   const tags = chips(t('tags'), x.tags || [], TAGS.map((a) => [a, t('tag_' + a)]));
   const pub = toggle(t('on_public'), x.public !== false, t('on_public_help'));
+  const times = timesEditor(x.times, () => m.categories.find((c) => String(c.id) === String(cat.value)));
+  cat.addEventListener('change', times.draw);
   const active = toggle(t('on_sale'), x.active !== false, t('on_sale_help'));
   const groups = optionsEditor(x.options || [], v.currency);
   const parts = h('sav-chip-input', { label: t('ingredients'), help: t('ingredients_help'), placeholder: t('ingredients_ph'), 'max-terms': 30, value: (x.ingredients || []).join(',') });
@@ -188,7 +212,7 @@ function editor(box, v, m, i, from = null, category = 0) {
   drawPic();
 
   const save = async () => {
-    const { id } = await api('item.save', { venue: v.id, id: i?.id, category: Number(cat.value), name: name.value, price: price.cents, tax: tax ? Number(tax.value) || null : x.tax, description: description.value, name2: name2?.value ?? x.name2 ?? '', description2: description2?.value ?? x.description2 ?? '', allergens: chosen(al), allergensOk: !!none.checked, tags: chosen(tags), options: groups.read(), ingredients: parts.terms, public: !!pub.checked, active: !!active.checked });
+    const { id } = await api('item.save', { venue: v.id, id: i?.id, category: Number(cat.value), name: name.value, price: price.cents, tax: tax ? Number(tax.value) || null : x.tax, description: description.value, name2: name2?.value ?? x.name2 ?? '', description2: description2?.value ?? x.description2 ?? '', allergens: chosen(al), allergensOk: !!none.checked, tags: chosen(tags), options: groups.read(), ingredients: parts.terms, public: !!pub.checked, active: !!active.checked, times: times.read() });
     if (photo || (photo === '' && had)) await api('item.image', { venue: v.id, id, image: photo });
     toast(t('saved'));
     back();
@@ -203,6 +227,7 @@ function editor(box, v, m, i, from = null, category = 0) {
     card(title(t('tags')), tags),
     card(title(t('options'), 2, { subtitle: t('options_help') }), groups.box),
     card(title(t('ingredients_t')), parts, h('div.row', fromText)),
+    card(title(t('times_t')), times.box),
     card(title(t('visibility')), pub, active),
     i ? h('div.row.wrap', btn(t('duplicate'), { icon: 'copy', onclick: () => { copied = { ...i }; go(v.base + '/menu/new-copy'); } }), btn(t('delete_dish'), { icon: 'trash', variant: 'danger', onclick: () => { ask(t('delete_dish_q', { name: i.name }), t('delete_dish_text'), t('delete_dish'), async () => { await api('item.delete', { venue: v.id, id: i.id }); toast(t('dish_deleted')); back(); }, { danger: true }); } })) : null,
     h('div.row.end.bar', btn(t('cancel'), { size: 'lg', onclick: back }), primary(t('save'), { size: 'lg', onclick: save }))));

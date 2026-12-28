@@ -117,8 +117,10 @@ export function errorBox(e) {
 
 // ------------------------------------------------------------------ amounts: always whole numbers, in cents (or in the smallest unit of the currency)
 
-export const digits = (cur) => new Intl.NumberFormat('en', { style: 'currency', currency: cur }).resolvedOptions().maximumFractionDigits;
-export const money = (n, cur) => new Intl.NumberFormat(loc(), { style: 'currency', currency: cur }).format(n / 10 ** digits(cur));
+/** The currencies whose prices do not have two decimals: the same list is in lib/venues.php (CURRENCY_DIGITS), because browsers do not agree on it. */
+const NO_DECIMALS = 'AFN ALL AMD BIF CLP COP DJF GNF IDR IQD IRR ISK JPY KHR KMF KPW KRW LAK LBP MGA MMK MNT PYG RSD RWF SOS SYP TZS UGX UZS VND VUV XAF XOF XPF YER'.split(' '), THREE_DECIMALS = 'BHD JOD KWD LYD OMR TND'.split(' ');
+export const digits = (cur) => (NO_DECIMALS.includes(cur) ? 0 : THREE_DECIMALS.includes(cur) ? 3 : 2);
+export const money = (n, cur) => new Intl.NumberFormat(loc(), { style: 'currency', currency: cur, minimumFractionDigits: digits(cur), maximumFractionDigits: digits(cur) }).format(n / 10 ** digits(cur));
 /** The number as it is written in a field: 12,50 or 12.50. */
 export const plain = (n, cur) => new Intl.NumberFormat(loc(), { useGrouping: false, minimumFractionDigits: digits(cur), maximumFractionDigits: digits(cur) }).format(n / 10 ** digits(cur));
 export function cents(text, cur) {
@@ -127,7 +129,7 @@ export function cents(text, cur) {
   if (!new RegExp(`^\\d{1,7}(\\.\\d{0,${d}})?$`).test(x)) throw Object.assign(new Error('price'), { code: 'price_invalid' });
   return Math.round(Number(x) * 10 ** d);
 }
-const symbol = (cur) => new Intl.NumberFormat(loc(), { style: 'currency', currency: cur, currencyDisplay: 'narrowSymbol' }).formatToParts(0).find((p) => p.type === 'currency').value;
+export const symbol = (cur) => new Intl.NumberFormat(loc(), { style: 'currency', currency: cur, currencyDisplay: 'narrowSymbol' }).formatToParts(0).find((p) => p.type === 'currency').value;
 /** A field for an amount; .cents reads it. */
 export function priceField(label, n, cur, o = {}) {
   const f = field(label, n === null || n === undefined ? '' : plain(n, cur), { inputmode: 'decimal', autocomplete: 'off', maxlength: 11, ...o });
@@ -139,6 +141,8 @@ export function priceField(label, n, cur, o = {}) {
 /** Several choices to switch on and off: [value, text]. */
 export const chips = (label, values, options, o = {}) => h('sav-chip-group', { 'aria-label': label, multiple: true, value: values.join(','), ...o }, options.map(([v, text]) => h('sav-chip', { value: v, size: 'lg' }, text)));
 export const chosen = (g) => (Array.isArray(g.value) ? g.value : String(g.value || '').split(',')).filter(Boolean);
+/** The name of a language, inside a sentence. */
+export const langIn = (l) => new Intl.DisplayNames([getLang()], { type: 'language' }).of(l);
 export const toggle = (label, on, help) => h('sav-switch', { checked: !!on, help }, label);
 /** A button of only an icon, with its name for who cannot see it. */
 export const iconBtn = (ic, label, onclick, o = {}) => btn(null, { icon: ic, label, title: label, appearance: 'ghost', onclick, ...o });
