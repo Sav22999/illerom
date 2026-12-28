@@ -12,7 +12,8 @@
 #   APPLE_API_KEY_ID, APPLE_API_ISSUER_ID   of a key with the role Admin (App Store Connect › Users and Access › Integrations)
 #   APPLE_API_KEY_BASE64                    its .p8 file in base64 (base64 -i AuthKey_XXXX.p8 | pbcopy)
 # Without them this step is skipped, and the rest works. With two more the DMGs are signed and checked by Apple (notarized with the
-# key above), and macOS opens them without a notice; then "macNotarized" in native/apps.json is true, for the pages of the site:
+# key above), and macOS opens them without a notice. "macNotarized" in native/apps.json says that all of them are: then a DMG that
+# is not is never released here, and native/apple/tools/release-mac.sh releases it from the Mac that has the certificate:
 #   APPLE_DEVELOPER_ID_P12_BASE64, APPLE_DEVELOPER_ID_P12_PASSWORD   the certificate "Developer ID Application", from Keychain Access
 name: Apple release
 
@@ -131,11 +132,18 @@ jobs:
       - name: GitHub releases
         env: { GH_TOKEN: '${{ github.token }}', APPS: '${{ needs.plan.outputs.mac }}' }
         run: |
-          echo "$APPS" | jq -r '.[] | "\(.slug)\t\(.name)\t\(.version)\t\(.tag)"' | while IFS=$'\t' read -r slug name version tag; do
+          bad=0
+          while IFS=$'\t' read -r slug name version tag; do
+            if [ "$(jq .macNotarized native/apps.json)" = true ] && [ ! -f "dmg/$slug/notarized" ]; then
+              echo "::error::$name $version is not checked by Apple (no secrets for it): release it from the Mac, native/apple/tools/release-mac.sh $slug"
+              bad=1
+              continue
+            fi
             node native/releases.mjs notes mac "$slug" "dmg/$slug" > notes.md
             gh release create "$tag" "dmg/$slug"/*.dmg --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --latest=false --title "$name $version · Mac" --notes-file notes.md < /dev/null
             echo "- $name $version: $tag" >> "$GITHUB_STEP_SUMMARY"
-          done
+          done < <(echo "$APPS" | jq -r '.[] | "\(.slug)\t\(.name)\t\(.version)\t\(.tag)"')
+          exit $bad
 
   # ------------------------------------------------------------------ release: App Store Connect (main, a new version, the secrets)
   appstore:

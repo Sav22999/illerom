@@ -52,8 +52,14 @@ bash native/apple/tools/dmg.sh openbistro OpenBistro /tmp/dmg
 
 `tools/dmg.sh` signs with the certificate "Developer ID Application" of the keychain, when there is one. To have Apple check
 (notarize) the app too: `NOTARY_PROFILE=<name> bash native/apple/tools/dmg.sh …`, with the access saved once by
-`xcrun notarytool store-credentials <name>`; on GitHub, the two secrets of the certificate listed in the workflow. When every
-published DMG is notarized, `"macNotarized": true` in `apps.json` takes the notice away from the pages of the projects.
+`xcrun notarytool store-credentials <name>`; on GitHub, the two secrets of the certificate listed in the workflow.
+`"macNotarized": true` in `apps.json` says that every published DMG is notarized: the pages of the projects show no notice for
+the Mac, and the workflow releases no DMG that is not. Until GitHub has those secrets, a new version for Mac is released from
+the Mac with the certificate, after the push to `main`:
+
+```bash
+NOTARY_PROFILE=illerom bash native/apple/tools/release-mac.sh
+```
 
 ## Windows and Linux
 
