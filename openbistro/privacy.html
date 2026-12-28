@@ -31,7 +31,7 @@
     </ul>
     <h2>Quali dati usiamo</h2>
     <ul>
-        <li><strong>Account</strong>: email, nome, lingua, ruolo, permesso di aprire locali, date di iscrizione, di accettazione dei termini e di ultimo accesso. Non ci sono password. Se usi SavAccount, anche il suo identificativo e l’indirizzo della tua immagine del profilo.</li>
+        <li><strong>Account</strong>: email, nome, lingua, ruolo, permesso di aprire locali, date di iscrizione, di accettazione dei termini e di ultimo accesso. Non ci sono password. Se accedi con Google o SavAccount, anche il relativo identificativo e, per SavAccount, l’indirizzo della tua immagine del profilo.</li>
         <li><strong>Richiesta di aprire un locale</strong>: nome, tipo e città del locale, il messaggio che scrivi e la risposta.</li>
         <li><strong>Locali</strong>: nome, tipo, indirizzo, città, telefono, email, sito, valuta, fuso orario, orari di apertura e preferenze; il menu con foto, prezzi, allergeni e imposte; sale e tavoli.</li>
         <li><strong>Staff di un locale</strong>: nome, ruolo, mansione, se la persona è attiva, l’account collegato e, finché un invito è in attesa, l’email a cui è stato mandato. Del PIN conserviamo solo un’impronta (hash): non possiamo leggerlo.</li>
@@ -58,8 +58,9 @@
         <li>Chi apre il QR code di un tavolo vede il menu e quello che è stato ordinato a quel tavolo, senza nomi né note.</li>
         <li>Se il locale collega altri programmi, con una chiave API o un webhook, questi ricevono i dati che il locale ha scelto, comprese le prenotazioni. Di quei programmi risponde il locale.</li>
     </ul>
-    <h2>Email e SavAccount</h2>
+    <h2>Email, Google e SavAccount</h2>
     <p>Mandiamo email solo per il servizio: i codici di accesso, gli inviti nello staff, le richieste e le risposte, le decisioni sul tuo account e, a chi prenota lasciando l’email, conferma o annullamento della prenotazione. Se accedi con SavAccount riceviamo nome, email confermata, un identificativo e l’immagine del profilo; il suo pulsante e l’immagine si caricano da <a href="https://www.savaccount.eu">savaccount.eu</a> (anch’esso di Saverio Morelli), che riceve il tuo indirizzo IP.</p>
+    <p>Se accedi con Google riceviamo nome, email confermata e un identificativo, mai la password. Il suo pulsante si carica da Google nella pagina di accesso e, se non l’hai ancora collegato, in «Il mio account»: aprendole, Google riceve il tuo indirizzo IP e i dati tecnici del browser, può usare i propri cookie e li tratta secondo la <a href="https://policies.google.com/privacy?hl=it">sua informativa</a>. Per accedere puoi sempre usare il codice via email.</p>
     <h2>Basi giuridiche</h2>
     <p>Fornire il servizio richiesto (art. 6.1.b), proteggerlo da abusi e tenere traccia degli interventi degli amministratori (legittimo interesse, art. 6.1.f). Per i dati dello staff e dei clienti la base giuridica è quella scelta dal locale: di solito il rapporto di lavoro per lo staff, la prenotazione o l’ordine per i clienti.</p>
     <p>Una nota può contenere un’allergia, cioè un dato sulla salute (art. 9 GDPR). Il locale scrive solo quello che serve per preparare il piatto, su richiesta del cliente e senza aggiungere altro.</p>
@@ -78,8 +79,8 @@
     <ul>
         <li><strong>Da dove arrivano i dati</strong>: da te oppure dal locale: per lo staff, quando ti aggiunge o ti invita; per i clienti, quando scrive una prenotazione presa al telefono.</li>
         <li><strong>Fornitori</strong>: il fornitore dell’hosting, Aruba S.p.A. (Italia), agisce come responsabile del trattamento (art. 28 GDPR); gli altri soggetti eventualmente coinvolti sono indicati sopra. I dati non vengono venduti né usati per pubblicità.</li>
-        <li><strong>Trasferimenti fuori dall’UE</strong>: i dati restano nell’Unione europea.</li>
-        <li><strong>Obbligo di fornire i dati</strong>: email e nome sono necessari per avere un account; contatti del locale, PIN e SavAccount sono facoltativi.</li>
+        <li><strong>Trasferimenti fuori dall’UE</strong>: i dati restano nell’Unione europea. Fa eccezione il pulsante di accesso di Google: Google LLC (Stati Uniti) può ricevere i dati indicati sopra; il trasferimento si basa sulla decisione di adeguatezza della Commissione europea del 10 luglio 2023 (EU-US Data Privacy Framework).</li>
+        <li><strong>Obbligo di fornire i dati</strong>: email e nome sono necessari per avere un account; contatti del locale, PIN, Google e SavAccount sono facoltativi.</li>
         <li><strong>Decisioni automatizzate</strong>: nessuna decisione basata unicamente su un trattamento automatizzato, profilazione compresa (art. 22 GDPR).</li>
         <li><strong>Consenso</strong>: dove un trattamento si basa sul tuo consenso, puoi revocarlo in qualsiasi momento, senza effetti su quanto fatto prima.</li>
         <li><strong>Età</strong>: per creare un account servono almeno 14 anni (art. 8 GDPR e art. 2-quinquies del Codice privacy, D.Lgs. 196/2003); per aprire un locale servono 18 anni.</li>
@@ -100,7 +101,7 @@
         </ul>
         <h2>What data we use</h2>
         <ul>
-            <li><strong>Account</strong>: email, name, language, role, permission to open venues, the dates you signed up, accepted the terms and last signed in. There are no passwords. If you use SavAccount, its identifier and the address of your profile picture too.</li>
+            <li><strong>Account</strong>: email, name, language, role, permission to open venues, the dates you signed up, accepted the terms and last signed in. There are no passwords. If you sign in with Google or SavAccount, their identifier too and, for SavAccount, the address of your profile picture.</li>
             <li><strong>Request to open a venue</strong>: name, kind and city of the venue, the message you write and the answer.</li>
             <li><strong>Venues</strong>: name, kind, address, city, phone, email, website, currency, time zone, opening hours and preferences; the menu with photos, prices, allergens and taxes; rooms and tables.</li>
             <li><strong>Staff of a venue</strong>: name, role, job, whether the person is active, the linked account and, while an invitation is waiting, the email it was sent to. We keep only a hash of the PIN: we cannot read it.</li>
@@ -127,8 +128,9 @@
             <li>Whoever opens the QR code of a table sees the menu and what has been ordered at that table, without names or notes.</li>
             <li>If the venue connects other programs, with an API key or a webhook, they receive the data the venue has chosen, bookings included. The venue answers for those programs.</li>
         </ul>
-        <h2>Emails and SavAccount</h2>
+        <h2>Emails, Google and SavAccount</h2>
         <p>We send emails only for the service: sign-in codes, invitations to the staff, requests and answers, decisions about your account and, to whoever books and leaves an email, the confirmation or cancellation of the booking. Signing in with SavAccount gives us your name, confirmed email, an identifier and the profile picture; its button and the picture load from savaccount.eu (also by Saverio Morelli), which receives your IP address.</p>
+        <p>Signing in with Google gives us your name, confirmed email and an identifier, never the password. Its button loads from Google on the sign-in page and, if you have not linked it yet, in “My account”: when you open them, Google receives your IP address and the technical data of the browser, may use its own cookies and handles them under <a href="https://policies.google.com/privacy?hl=en">its privacy policy</a>. You can always sign in with the code by email instead.</p>
         <h2>Legal bases</h2>
         <p>Providing the service you ask for (art. 6.1.b), protecting it from abuse and keeping track of what administrators do (legitimate interest, art. 6.1.f). For the data of staff and customers the legal basis is the one chosen by the venue: usually the employment relationship for the staff, the booking or the order for the customers.</p>
         <p>A note may contain an allergy, which is data about health (art. 9 GDPR). The venue writes only what is needed to prepare the dish, when the customer asks for it, and nothing more.</p>
@@ -147,8 +149,8 @@
         <ul>
             <li><strong>Where the data comes from</strong>: from you or from the venue: for the staff, when it adds or invites you; for the customers, when it writes down a booking taken by phone.</li>
             <li><strong>Providers</strong>: the hosting provider, Aruba S.p.A. (Italy), acts as processor (art. 28 GDPR); any other party involved is listed above. The data is never sold or used for advertising.</li>
-            <li><strong>Transfers outside the EU</strong>: the data stays in the European Union.</li>
-            <li><strong>Whether you must give the data</strong>: the email and the name are needed to have an account; the contacts of the venue, the PIN and SavAccount are optional.</li>
+            <li><strong>Transfers outside the EU</strong>: the data stays in the European Union. The exception is the sign-in button of Google: Google LLC (United States) may receive the data listed above; the transfer relies on the European Commission’s adequacy decision of 10 July 2023 (EU-US Data Privacy Framework).</li>
+            <li><strong>Whether you must give the data</strong>: the email and the name are needed to have an account; the contacts of the venue, the PIN, Google and SavAccount are optional.</li>
             <li><strong>Automated decisions</strong>: no decision based solely on automated processing, profiling included (art. 22 GDPR).</li>
             <li><strong>Consent</strong>: where processing relies on your consent, you can withdraw it at any time, without affecting what was done before.</li>
             <li><strong>Age</strong>: you must be at least 14 to create an account (art. 8 GDPR and art. 2-quinquies of the Italian Privacy Code, Legislative Decree 196/2003), and 18 to open a venue.</li>

@@ -71,7 +71,7 @@ async function oneUser(root, id) {
   keys.addEventListener('change', async () => { try { await save({ canApi: keys.checked }); toast(t('saved')); } catch (e) { keys.checked = !keys.checked; fail(e); } });
   put(root, h('sav-breadcrumb', h('sav-breadcrumb-item', { href: '#/admin/users' }, t('ad_users')), h('sav-breadcrumb-item', { current: true }, nameOf(u))),
     h('div.row.wrap', face(u.name || u.email, 56), title(nameOf(u), 1, { subtitle: u.email }), tags(u)),
-    h('sav-card', h('div.stack', title(t('profile')), h('p.muted.small', t('member_since'), ' ', day(u.created), ' · ', t('ad_last'), ' ', day(u.lastLogin), u.savLinked ? ' · SavAccount' : ''), u.master ? null : [may, keys],
+    h('sav-card', h('div.stack', title(t('profile')), h('p.muted.small', t('member_since'), ' ', day(u.created), ' · ', t('ad_last'), ' ', day(u.lastLogin), u.googleLinked ? ' · Google' : '', u.savLinked ? ' · SavAccount' : ''), u.master ? null : [may, keys],
       u.master ? h('p.muted', t('ad_master_text')) : h('div.row.wrap', u.status === 'active' ? btn(t('ad_block'), { icon: 'lock', onclick: () => { block(); } }) : btn(t('ad_unblock'), { icon: 'unlock', onclick: () => { unblock(); } }), btn(t('ad_delete'), { icon: 'trash', variant: 'danger', onclick: () => { remove(); } })))),
     h('sav-card', h('div.stack', title(t('ad_venues')), venues.length ? h('sav-list', venues.map((v) => item(v.name, { prefix: tile(KINDS[v.kind], 3), suffix: badge(role(v.role)), description: [kind(v.kind), v.city].filter(Boolean).join(' · ') }))) : h('p.muted', t('ad_no_venues')))));
 }

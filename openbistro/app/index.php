@@ -7,8 +7,8 @@ header('X-Content-Type-Options: nosniff');
 header('Referrer-Policy: strict-origin-when-cross-origin');
 header('X-Frame-Options: SAMEORIGIN');
 header('X-Robots-Tag: noindex'); // what there is to find is the presentation, one folder up
-// Nothing is loaded from other sites, except the SavAccount sign-in button and profile picture
-header("Content-Security-Policy: default-src 'self'; script-src 'self' https://www.savaccount.eu; style-src 'self' 'unsafe-inline'; img-src 'self' data: https://www.savaccount.eu; font-src 'self'; connect-src 'self' https://www.savaccount.eu; object-src 'none'; base-uri 'self'; form-action 'self' https://www.savaccount.eu; frame-ancestors 'self'");
+// Nothing is loaded from other sites, except the sign-in buttons of Google and SavAccount and the profile picture of the latter
+header("Content-Security-Policy: default-src 'self'; script-src 'self' https://www.savaccount.eu https://accounts.google.com/gsi/client; style-src 'self' 'unsafe-inline' https://accounts.google.com/gsi/style; frame-src 'self' https://accounts.google.com/gsi/; img-src 'self' data: https://www.savaccount.eu; font-src 'self'; connect-src 'self' https://www.savaccount.eu https://accounts.google.com/gsi/; object-src 'none'; base-uri 'self'; form-action 'self' https://www.savaccount.eu; frame-ancestors 'self'");
 require dirname(__DIR__) . '/lib/version.php';
 $v = static fn(string $f): string => '../' . $f . '?v=' . (@filemtime(dirname(__DIR__) . '/' . $f) ?: 1);
 $it = stripos((string)($_SERVER['HTTP_ACCEPT_LANGUAGE'] ?? 'en'), 'it') === 0;

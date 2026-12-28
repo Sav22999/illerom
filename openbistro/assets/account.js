@@ -1,8 +1,9 @@
-/** Accounts: the code by email or SavAccount (no passwords), the name, the invitations, the account page. */
+/** Accounts: the code by email, Google or SavAccount (no passwords), the name, the invitations, the account page. */
 import { h, put, btn, primary, ask, dialog, toast, errText, go, day, field, onEnter, title, role, kind, tile, KINDS } from './ui.js';
 import { t, getLang } from './i18n.js';
 import { S, api, take, forget, invite } from './store.js';
 import { signedIn, shell, route, preferences } from './app.js';
+import { googleButton } from './google.js';
 
 export async function signOut() {
   await api('auth.logout', {});
@@ -34,10 +35,24 @@ function signIn(invited) {
     const email = field(t('email'), value, { type: 'email', autocomplete: 'email', inputmode: 'email', required: true, size: 'lg' });
     const send = primary(t('send_code'), { block: true, size: 'lg' });
     send.addEventListener('click', () => guard(send, err, async () => askCode((await api('auth.code', { email: String(email.value).trim() })).email)));
-    const sav = window.Identity?.button(S.config.savAccount);
+    const others = [googleButton((credential) => { withGoogle(credential); }), window.Identity?.button(S.config.savAccount)].filter(Boolean);
     put(box, title(t('start_title'), invited ? 2 : 1, { size: 3, subtitle: t('start_text') }),
       S.config.mailReady ? onEnter(h('div.stack', email, err, send), send) : h('sav-alert', { variant: 'warning' }, t('mail_off')),
-      sav ? [h('sav-divider', t('or')), sav] : null);
+      others.length ? [h('sav-divider', t('or')), h('div.others', others)] : null, wrong);
+  };
+
+  // an account that is there signs in; a new one says its name and accepts the terms first, an email that is already here is proved (identity.js)
+  const wrong = alertBox();
+  const withGoogle = async (credential, more = {}) => {
+    wrong.hidden = true;
+    try {
+      await api('auth.google', { credential, ...more });
+      signedIn(await api('auth.me'));
+    } catch (e) {
+      if (e.code === 'needs_signup') put(box, nameForm(e.data.name || '', (d) => withGoogle(credential, d), { email: e.data.email, level: invited ? 2 : 1 }));
+      else if (more.name !== undefined) throw e; // the form shows it
+      else if (!window.Identity?.handle(e)) { wrong.textContent = errText(e); wrong.hidden = false; }
+    }
   };
 
   const askCode = (email) => {
@@ -74,15 +89,19 @@ function pairDialog() {
 
 const legal = (page, text) => h('a', { href: `../${page}.html${getLang() === 'en' ? '#en' : ''}`, target: '_blank' }, text);
 
-/** The last step of a new account. */
-export function chooseName(root) {
+/** The last step of a new account: send({ name, acceptTerms }). */
+function nameForm(value, send, { email = '', level = 1 } = {}) {
   const err = alertBox();
-  const name = field(t('your_name'), '', { maxlength: 60, autocomplete: 'name', help: t('your_name_help'), required: true, size: 'lg' });
+  const name = field(t('your_name'), value, { maxlength: 60, autocomplete: 'name', help: t('your_name_help'), required: true, size: 'lg' });
   const terms = h('sav-checkbox', t('accept_a'), ' ', legal('terms', t('terms_low')), ' ', t('accept_b') + (t('accept_b').endsWith('’') ? '' : ' '), legal('privacy', t('privacy_low')));
   const ok = primary(t('done'), { block: true, size: 'lg' });
-  ok.addEventListener('click', () => guard(ok, err, async () => signedIn(await api('auth.name', { name: name.value, acceptTerms: !!terms.checked }))));
+  ok.addEventListener('click', () => guard(ok, err, () => send({ name: name.value, acceptTerms: !!terms.checked })));
   if (invite.get()) api('invite', null, { token: invite.get() }).then((d) => { if (!name.value) name.value = d.name; }, () => {}); // as the venue wrote it
-  put(root, h('div.narrow', h('sav-card', onEnter(h('div.stack', title(t('name_title'), 1, { size: 3, subtitle: t('name_text') }), name, terms, err, ok), ok))));
+  return onEnter(h('div.stack', title(t('name_title'), level, { size: 3, subtitle: t('name_text') }), email ? h('p.muted.small', h('strong', email)) : null, name, terms, err, ok), ok);
+}
+
+export function chooseName(root) {
+  put(root, h('div.narrow', h('sav-card', nameForm('', async (d) => signedIn(await api('auth.name', d))))));
 }
 
 // ------------------------------------------------------------------ invitations to the staff of a venue
@@ -110,7 +129,17 @@ export function me(root) {
   document.title = t('my_account') + ' · OpenBistro';
   const name = field(t('your_name'), u.name, { maxlength: 60, autocomplete: 'name', help: t('your_name_help') });
   const save = primary(t('save'), { onclick: async () => { take(await api('auth.name', { name: name.value })); shell(); toast(t('saved')); } });
-  const unlink = () => ask(t('unlink_q'), t('unlink_text'), t('unlink'), async () => { await api('auth.methods.unlink', { provider: 'savaccount' }); S.user = { ...S.user, savLinked: false, picture: null }; shell(); route(); }, { danger: true });
+  const linked = (d) => { S.user = { ...S.user, savLinked: d.savaccount, googleLinked: d.google, ...(d.savaccount ? {} : { picture: null }) }; shell(); route(); };
+  const unlink = (provider, name) => ask(t('unlink_q', { name }), t('unlink_text'), t('unlink'), async () => linked(await api('auth.methods.unlink', { provider })), { danger: true });
+  const wrong = alertBox();
+  /** One way of signing in: its state and what can be done. */
+  const way = (provider, name, on, act) => h('div.way', h('div', h('strong', name), h('div.muted.small', t(on ? 'linked' : 'not_linked'))), on ? btn(t('unlink'), { onclick: () => { unlink(provider, name); } }) : act);
+  const google = u.googleLinked ? null : googleButton(async (credential) => {
+    wrong.hidden = true;
+    try { linked(await api('auth.methods.link', { provider: 'google', credential })); toast(t('linked')); } catch (e) { wrong.textContent = errText(e); wrong.hidden = false; }
+  });
+  const ways = [google || u.googleLinked ? way('google', 'Google', u.googleLinked, google) : null,
+    S.config.savAccount || u.savLinked ? way('savaccount', 'SavAccount', u.savLinked, btn(t('link'), { icon: 'link', onclick: () => window.Identity.start('connect') })) : null].filter(Boolean);
   const remove = async () => {
     const { venues } = await api('auth.blockers');
     if (venues.length) { dialog({ title: t('delete_account'), body: h('div.stack', h('p', t('blockers')), h('ul', venues.map((v) => h('li', h('strong', v))))), actions: [{ label: t('close') }] }); return; }
@@ -119,8 +148,7 @@ export function me(root) {
   put(root, h('div.narrow.stack.big',
     title(t('my_account'), 1),
     h('sav-card', onEnter(h('div.stack', title(t('profile')), name, h('p.muted.small', h('strong', u.email), h('br'), t('email_fixed')), h('div.row', save)), save)),
-    S.config.savAccount || u.savLinked ? h('sav-card', h('div.stack', title(t('sav_title'), 2, { subtitle: t(u.savLinked ? 'sav_on' : 'sav_text') }),
-      h('div.row', u.savLinked ? btn(t('unlink'), { onclick: () => { unlink(); } }) : btn(t('link'), { icon: 'link', onclick: () => window.Identity.start('connect') })))) : null,
+    ways.length ? h('sav-card', h('div.stack', title(t('ways'), 2, { subtitle: t('ways_text') }), ways, wrong)) : null,
     h('sav-card', h('div.stack', title(t('preferences')), preferences())),
     h('sav-card', h('div.stack', title(t('your_data'), 2, { subtitle: t('your_data_text') }), h('div.row.wrap',
       btn(t('export'), { icon: 'download', href: '../api/?r=auth.export', download: 'openbistro.json' }),

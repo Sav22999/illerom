@@ -42,7 +42,7 @@ const LATER_COLUMNS = [
         'chairs' => "VARCHAR(255) CHARACTER SET ascii NOT NULL DEFAULT '' COMMENT 'chairs lent by other tables (table:how many)'",
         'tax_name' => "VARCHAR(40) NOT NULL DEFAULT ''", 'tax_rate' => "DECIMAL(5,2) UNSIGNED NULL COMMENT 'of the cover charge'",
         'ref' => "VARCHAR(64) CHARACTER SET ascii NULL COMMENT 'the number of the order in the program that sent it'"],
-    'users' => ['can_api' => "TINYINT UNSIGNED NOT NULL DEFAULT 0 COMMENT 'may create API keys (an administrator turns it on)'"],
+    'users' => ['can_api' => "TINYINT UNSIGNED NOT NULL DEFAULT 0 COMMENT 'may create API keys (an administrator turns it on)'", 'google_sub' => 'VARCHAR(64) CHARACTER SET ascii COLLATE ascii_bin NULL'],
 ];
 
 /** The tables of the daily work: the menu, the rooms, the orders, the bill, the bookings and the doors for other programs. */
@@ -411,5 +411,7 @@ function install_schema(PDO $pdo, string $p, int $from): void
     if (!$keys) $pdo->exec("ALTER TABLE `{$p}venues` ADD UNIQUE KEY `uq_slug` (`slug`)");
     $keys = $pdo->query("SHOW INDEX FROM `{$p}orders` WHERE Key_name = 'uq_ref'")->fetchAll();
     if (!$keys) $pdo->exec("ALTER TABLE `{$p}orders` ADD UNIQUE KEY `uq_ref` (`venue_id`, `ref`)");
+    $keys = $pdo->query("SHOW INDEX FROM `{$p}users` WHERE Key_name = 'uq_google'")->fetchAll();
+    if (!$keys) $pdo->exec("ALTER TABLE `{$p}users` ADD UNIQUE KEY `uq_google` (`google_sub`)");
     $pdo->prepare("INSERT INTO `{$p}meta` (k, v) VALUES ('schema_version', ?) ON DUPLICATE KEY UPDATE v = VALUES(v)")->execute([(string)SCHEMA_VERSION]);
 }

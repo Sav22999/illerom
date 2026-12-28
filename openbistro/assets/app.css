@@ -18,6 +18,19 @@ sav-button, sav-dropdown, .hact > * { touch-action: manipulation; }
 .top-gap, .row.top { margin-top: 12px; }
 .stack { display: grid; gap: 16px; grid-template-columns: minmax(0, 1fr); }
 .stack > sav-divider { margin: 0; --spacing: 0; }
+
+/* the windows of the shared sign-in (../identity/) in the colours of OpenBistro */
+.idl, .idl.idl-dark { --idl-accent: var(--sav-color-primary); --idl-on-accent: var(--sav-color-on-primary); --b: var(--sav-color-surface); --f: var(--sav-color-text); --s: var(--sav-color-text-muted); --l: var(--sav-color-border); --h: var(--sav-color-surface-2); }
+.idl:focus-visible { outline: none; }
+
+/* the other ways of signing in: the button of Google keeps the place of its frame while it loads */
+.others { display: grid; gap: 12px; }
+.others > .idl-savbtn { margin-block: 0; }
+.g-slot { position: relative; display: grid; justify-items: center; width: 100%; min-height: 40px; color-scheme: light; }
+.g-hold { display: inline-flex; align-items: center; justify-content: center; gap: 10px; width: 100%; max-width: 400px; height: 40px; border: 1px solid #dadce0; border-radius: 4px; background: #fff; color: #3c4043; font: 500 14px/1 Inter, Arial, sans-serif; opacity: .65; }
+.g-host:not(.ready) { position: absolute; inset: 0; opacity: 0; pointer-events: none; }
+.way { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px 20px; }
+.way > .g-slot { width: min(260px, 100%); }
 .stack.big { gap: 24px; align-content: start; }
 .two { display: grid; gap: 16px; grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: start; }
 /* buttons without an outline: what one sees begins where the text above does */
@@ -35,7 +48,7 @@ sav-header.top::part(actions) { margin-left: auto; }
 @media (max-width: 640px) { .wide { display: none; } }
 .hact { display: flex; align-items: center; gap: 6px; }
 .hact sav-avatar { cursor: pointer; margin-left: 6px; }
-.main { width: 100%; max-width: var(--max); margin: 0 auto; padding: clamp(20px, 4vw, 40px) var(--pad) 56px; outline: none; }
+#app > .main { width: 100%; max-width: var(--max); margin: 0 auto; padding: clamp(20px, 4vw, 40px) var(--pad) 56px; outline: none; }
 .page { display: grid; gap: 24px; grid-template-columns: minmax(0, 1fr); }
 .loading { display: grid; place-items: center; min-height: 40vh; }
 .page-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 14px; }

@@ -4,7 +4,7 @@
  *
  * Accounts:  auth.config, auth.me, auth.code (asks for a code), auth.verify (the code: signs in or signs up), auth.name
  *            (the name, with the terms the first time), auth.lang, auth.logout, auth.export, auth.blockers, auth.delete
- *            and SavAccount: ../identity/identity.php
+ *            Google and SavAccount: ../identity/identity.php
  * Venues:    request.send (asks to open a venue), venue, venue.create, venue.save, venue.delete, venue.leave
  * Staff:     member.save, member.me (the own name and PIN), member.delete, member.invite, member.uninvite, invite (what a link leads to), invite.accept
  * Devices:   device.create, device.code (a new code), device.save, device.delete  (from an account)
@@ -121,7 +121,7 @@ function account_state(array $u): array
         + ((int)$u['role'] >= ROLE_MASTER ? ['waiting' => (int)q('SELECT COUNT(*) FROM ' . t('requests') . " WHERE status = 'pending'")->fetchColumn()] : []);
 }
 
-// ---------- SavAccount: signing in and joining an account that already exists ----------
+// ---------- Google and SavAccount: signing in and joining an account that already exists ----------
 
 require dirname(__DIR__, 2) . '/identity/identity.php';
 
@@ -131,7 +131,7 @@ identity_setup([
         fail($code, $http);
     },
     'accepted' => fn(array $b) => !empty($b['acceptTerms']),
-    'create' => fn(array $who, array $b) => new_user(mb_substr($who['name'] !== '' ? $who['name'] : explode('@', $who['email'])[0], 0, 60), $who['email']),
+    'create' => fn(array $who, array $b) => new_user(isset($b['name']) ? clean_name($b) : mb_substr($who['name'] !== '' ? $who['name'] : explode('@', $who['email'])[0], 0, 60), $who['email']),
     'writer' => fn() => writer(),
 ]);
 identity_route($r);
@@ -153,7 +153,7 @@ switch ($r) {
     // ================================================================ accounts
 
     case 'auth.config':
-        send_json(['ok' => true, 'installed' => true, 'savAccount' => sav_enabled(), 'mailReady' => mail_settings() !== null || (bool)config_value('debug', false)]);
+        send_json(['ok' => true, 'installed' => true, 'googleClientId' => (string)config_value('google_client_id', ''), 'savAccount' => sav_enabled(), 'mailReady' => mail_settings() !== null || (bool)config_value('debug', false)]);
 
     case 'auth.me':
         only('GET');
@@ -162,7 +162,7 @@ switch ($r) {
         if ($d) send_json(['ok' => true, 'user' => null, 'device' => device_state($d)]);
         $u = current_user();
         if (!$u || $u['status'] !== 'active') send_json(['ok' => true, 'user' => null]);
-        ident_schema(); // the columns of SavAccount, the first time
+        ident_schema(); // the columns of Google and SavAccount, the first time
         send_json(['ok' => true, 'csrf' => $u['csrf_token']] + account_state($u));
 
     case 'auth.code':
@@ -209,6 +209,12 @@ switch ($r) {
         $csrf = create_auth_session($uid);
         send_json(['ok' => true, 'csrf' => $csrf] + account_state(['id' => $uid]));
 
+    case 'auth.google': // a new account answers needs_signup until the terms are accepted; an email with an account has to be proved first
+        only('POST');
+        if (too_many_attempts('google', 40, 15)) fail('rate_limited', 429);
+        record_attempt('google');
+        ident_sign_in('google', verify_google_token(s(body(), 'credential', 4100)), body());
+
     case 'auth.name':
         $u = writer(true);
         $name = clean_name(body());
@@ -233,7 +239,7 @@ switch ($r) {
         header('Content-Disposition: attachment; filename="openbistro.json"');
         $x = q('SELECT * FROM ' . t('requests') . ' WHERE user_id = ?', [$u['id']])->fetch();
         send_json(['app' => APP_NAME, 'exported' => gmdate('c'),
-            'account' => ['name' => $u['name'], 'email' => $u['email'], 'language' => $u['ui_lang'], 'created' => iso($u['created_at']), 'termsAccepted' => iso($u['terms_at']), 'lastSignIn' => iso($u['last_login_at']), 'savAccount' => !empty($u['sav_sub'])],
+            'account' => ['name' => $u['name'], 'email' => $u['email'], 'language' => $u['ui_lang'], 'created' => iso($u['created_at']), 'termsAccepted' => iso($u['terms_at']), 'lastSignIn' => iso($u['last_login_at']), 'savAccount' => !empty($u['sav_sub']), 'google' => !empty($u['google_sub'])],
             'request' => request_out($x ?: null),
             'venues' => array_map(fn($r) => ['name' => $r['name'], 'role' => $r['role'], 'nameInTheStaff' => $r['staff_name'], 'pin' => $r['pin_hash'] !== null, 'since' => iso($r['joined'])],
                 q('SELECT v.name, m.role, m.name AS staff_name, m.pin_hash, m.created_at AS joined FROM ' . t('members') . ' m JOIN ' . t('venues') . ' v ON v.id = m.venue_id WHERE m.user_id = ? ORDER BY v.name', [$u['id']])->fetchAll()),

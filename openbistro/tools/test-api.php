@@ -5,7 +5,7 @@
  *   OPENBISTRO_CREDENTIALS=/path/to/test-credentials.php php tools/test-api.php
  *
  * The file is a credentials.php with $debug = true, $mail_config = false, a database whose name ends in "_test" and
- * $master_emails = ['boss@example.com']. The sign-in codes and the links are read from the emails in the log of the server.
+ * $master_emails = ['boss@example.com'] and $google_client_id = 'test-client'. The sign-in codes and the links are read from the emails in the log of the server.
  */
 
 declare(strict_types=1);
@@ -24,7 +24,7 @@ $pdo->exec('SET FOREIGN_KEY_CHECKS = 1');
 
 do $port = 18000 + random_int(0, 999); while ($busy = @fsockopen('127.0.0.1', $port)); // never the server of somebody else
 $log = tempnam(sys_get_temp_dir(), 'ob');
-$server = proc_open(['php', '-d', 'error_log=' . $log, '-d', 'log_errors=1', '-S', "127.0.0.1:$port", '-t', dirname(__DIR__, 2)], [1 => ['file', '/dev/null', 'w'], 2 => ['file', '/dev/null', 'w']], $pipes, null, ['PHP_CLI_SERVER_WORKERS' => '6'] + getenv());
+$server = proc_open(['php', '-d', 'error_log=' . $log, '-d', 'log_errors=1', '-S', "127.0.0.1:$port", '-t', dirname(__DIR__, 2)], [1 => ['file', '/dev/null', 'w'], 2 => ['file', '/dev/null', 'w']], $pipes, null, ['PHP_CLI_SERVER_WORKERS' => '6', 'GOOGLE_TOKENINFO' => "http://127.0.0.1:$port/openbistro/tools/test-tokeninfo.php"] + getenv());
 register_shutdown_function(function () use ($server, $log) {
     exec('pkill -P ' . (int)proc_get_status($server)['pid']); // its workers do not end with it
     proc_terminate($server);
@@ -684,6 +684,33 @@ err('a code cannot be guessed', $guest->call('guest.table', null, ['token' => pr
 err('the code of the whole shared table only shows the menu', $guest->call('guest.order', ['token' => $codeOf($seatUrls['url'])] + $g), 'guest_off');
 $anna->call('table.code.new', $on + ['id' => $tl['id']]);
 err('a new code: the old ones stop', $guest->call('guest.table', null, ['token' => $seat9]), 'not_found');
+
+// ---------------------------------------------------------------- Google
+
+$google = fn(array $who = []) => 'x.' . rtrim(strtr(base64_encode(json_encode($who + ['aud' => 'test-client', 'iss' => 'https://accounts.google.com', 'exp' => (string)(time() + 600), 'email_verified' => 'true'])), '+/', '-_'), '=') . '.x'; // read by tools/test-tokeninfo.php
+$gina = new Browser($port);
+$who = $google(['sub' => 'g-1', 'email' => 'gina@example.com', 'name' => 'Gina G']);
+$d = $gina->call('auth.google', ['credential' => $who]);
+ok('a new account has to accept the terms first', $d['error'] === 'needs_signup' && $d['name'] === 'Gina G' && $d['email'] === 'gina@example.com', $d);
+ok('and does not exist until then', !$pdo->query("SELECT COUNT(*) FROM ob_users WHERE email = 'gina@example.com'")->fetchColumn());
+err('a name is needed', $gina->call('auth.google', ['credential' => $who, 'name' => ' ', 'acceptTerms' => true]), 'name_required');
+ok('it signs up', $gina->call('auth.google', ['credential' => $who, 'name' => 'Gina', 'acceptTerms' => true])['ok'] === true);
+$d = $gina->call('auth.me');
+ok('and is in, with its name', $d['user']['name'] === 'Gina' && $d['user']['googleLinked'] === true && $d['user']['savLinked'] === false, $d);
+$again = new Browser($port);
+ok('the next time it is in at once', ($again->call('auth.google', ['credential' => $who])['ok'] ?? null) === true && $again->call('auth.me')['user']['name'] === 'Gina');
+foreach (['of another program' => ['aud' => 'other'], 'of another issuer' => ['iss' => 'https://example.com'], 'expired' => ['exp' => (string)(time() - 5)]] as $what => $wrong)
+    err("a token $what", (new Browser($port))->call('auth.google', ['credential' => $google($wrong + ['sub' => 'g-1', 'email' => 'gina@example.com'])]), 'google_token');
+err('something that is not a token', (new Browser($port))->call('auth.google', ['credential' => 'hello']), 'google_token');
+err('an email that Google has not confirmed', (new Browser($port))->call('auth.google', ['credential' => $google(['sub' => 'g-9', 'email' => 'gina@example.com', 'email_verified' => 'false'])]), 'google_email');
+err('another Google account with the same email', (new Browser($port))->call('auth.google', ['credential' => $google(['sub' => 'g-2', 'email' => 'gina@example.com'])]), 'identity_other');
+$thief = new Browser($port);
+$d = $thief->call('auth.google', ['credential' => $google(['sub' => 'g-3', 'email' => 'anna@example.com', 'name' => 'Anna'])]);
+ok('an email that has an account is never joined in silence', $d['error'] === 'link_needed' && $thief->call('auth.me')['user'] === null, $d);
+err('nor linked twice', $anna->call('auth.methods.link', ['provider' => 'google', 'credential' => $who]), 'identity_taken');
+ok('it is linked from the account', $anna->call('auth.methods.link', ['provider' => 'google', 'credential' => $google(['sub' => 'g-3', 'email' => 'other@example.com'])])['google'] === true);
+ok('and signs in, also with another email', ($thief->call('auth.google', ['credential' => $google(['sub' => 'g-3', 'email' => 'other@example.com'])])['ok'] ?? null) === true && $thief->call('auth.me')['user']['email'] === 'anna@example.com');
+ok('it is unlinked', $anna->call('auth.methods.unlink', ['provider' => 'google'])['google'] === false);
 
 // ---------------------------------------------------------------- keys and webhooks
 

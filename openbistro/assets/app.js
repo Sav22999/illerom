@@ -12,6 +12,7 @@ import { h, put, icon, btn, go, face, dialog, item, fail, loading, notFound, err
 import { t, getLang, setLang } from './i18n.js';
 import { S, VERSION, api, take, forget, invite } from './store.js';
 import { ICONS } from './icons.js';
+import { mountGoogle } from './google.js';
 import * as acc from './account.js';
 import * as venues from './venues.js';
 import * as device from './device.js';
@@ -176,7 +177,7 @@ async function boot() {
     return;
   }
   if (!S.config.installed) { put(main, errorBox({ code: 'not_installed' })); return; }
-  window.Identity?.setup({ name: 'OpenBistro', api: '../api/index.php', page: 'app', lang: getLang, accent: '#1f4b57', onAccent: '#fff', accept: 'acceptTerms', acceptUrl: () => '../terms.html' + (getLang() === 'en' ? '#en' : '') });
+  window.Identity?.setup({ name: 'OpenBistro', api: '../api/index.php', page: 'app', lang: getLang, accept: 'acceptTerms', google: (slot, done) => S.config.googleClientId && mountGoogle(slot, done), acceptUrl: () => '../terms.html' + (getLang() === 'en' ? '#en' : '') });
   addEventListener('hashchange', route);
   shell();
   route();

@@ -25,7 +25,7 @@ The project is built one phase at a time, each usable by itself:
 
 ## How it works
 
-- **Accounts** have no password: a 6-digit code by email, or SavAccount (`../identity/`).
+- **Accounts** have no password: a 6-digit code by email, Google or SavAccount (`../identity/`).
 - **Venues** are separate from each other: everything belongs to one, and every request of the API checks the role of who
   asks in that venue (`lib/venues.php`). An account opens venues only if an administrator has turned it on.
 - **Roles** in a venue: owner, manager, waiter, kitchen, bar, cashier. The role decides what one may do; the job inside it
@@ -61,7 +61,7 @@ The project is built one phase at a time, each usable by itself:
 
 1. Copy `credentials-sample.php` to `credentials.php` and fill it in (never commit it). The tables are created at the first
    request.
-2. SavAccount (optional): the sample says which redirect address its service needs.
+2. Google and SavAccount (optional): the sample says what each one needs.
 
 ## Checking
 

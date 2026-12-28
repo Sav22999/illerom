@@ -15,6 +15,10 @@ $table_prefix = 'ob_';
 // Who becomes master administrator (every venue, every account) when they sign in
 $master_emails = [''];
 
+// Sign in with Google (optional; empty = button hidden): the OAuth client ID of a web application, with
+// https://www.illerom.eu among its authorised JavaScript origins (the projects of Illerom share the same one)
+$google_client_id = '';
+
 // Sign in with SavAccount (optional; empty = button hidden): a confidential service created on savaccount.eu, "Manage
 // services", with
 //   redirect address  https://www.illerom.eu/openbistro/api/?r=auth.sav.callback

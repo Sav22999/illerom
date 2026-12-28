@@ -5,7 +5,7 @@
  * Tables, orders and menu of restaurants, bars and pubs. Every venue is an instance of its own, with its own people.
  *
  * Accounts (users.role):  1 person · 10 master administrator (the addresses in $master_emails of credentials.php)
- *   They have no passwords: a code sent by email, or SavAccount (../identity/). While OpenBistro is in testing only the
+ *   They have no passwords: a code sent by email, Google or SavAccount (../identity/). While OpenBistro is in testing only the
  *   accounts an administrator turns on (users.can_create) may open a venue; the others can ask for it.
  * People of a venue (members.role): owner, manager, waiter, kitchen, cashier: what each one may do is in lib/venues.php.
  *
@@ -20,7 +20,7 @@ const APP_NAME = 'OpenBistro';
 const APP_FOLDER = 'openbistro';
 const AUTH_COOKIE = 'openbistro_auth';
 const CODE_COOKIE = 'openbistro_code';
-const SCHEMA_VERSION = 7;
+const SCHEMA_VERSION = 8;
 const LANGS = ['en', 'it'];
 const ROLE_PERSON = 1;
 const ROLE_MASTER = 10;
@@ -46,7 +46,7 @@ function credentials(): ?array
     $table_prefix = 'ob_';
     $debug = false;
     $mail_config = null;
-    $savaccount_client_id = $savaccount_client_secret = '';
+    $google_client_id = $savaccount_client_id = $savaccount_client_secret = '';
     $master_emails = [];
     require $file;
     if (!$localhost_db || !$username_db || !$database_name) return $cfg = null;
@@ -57,7 +57,7 @@ function credentials(): ?array
         'name' => (string)$database_name,
         'prefix' => (string)($table_prefix ?: 'ob_'),
         'debug' => (bool)$debug,
-        'google_client_id' => '', // no Google here (identity.php reads it)
+        'google_client_id' => trim((string)$google_client_id),
         'savaccount_client_id' => trim((string)$savaccount_client_id),
         'savaccount_client_secret' => trim((string)$savaccount_client_secret),
         'mail' => $mail_config === false ? false : (is_array($mail_config) ? $mail_config : null),
@@ -316,8 +316,27 @@ function public_user(array $u): array
         'canCreate' => (bool)$u['can_create'] || (int)$u['role'] >= ROLE_MASTER,
         'canApi' => (bool)$u['can_api'] || (int)$u['role'] >= ROLE_MASTER,
         'savLinked' => !empty($u['sav_sub']),
+        'googleLinked' => !empty($u['google_sub']),
         'created' => iso($u['created_at']),
     ];
+}
+
+// ---------- Google ----------
+
+/** Who holds this ID token: the endpoint of Google checks its signature, here the audience, the issuer, the expiry and the email. */
+function verify_google_token(string $credential): array
+{
+    $client = (string)config_value('google_client_id', '');
+    if ($client === '') fail('google_token', 400);
+    if (strlen($credential) > 4096 || !preg_match('/^[\w-]+\.[\w-]+\.[\w-]+$/', $credential)) fail('google_token', 422);
+    $c = curl_init((getenv('GOOGLE_TOKENINFO') ?: 'https://oauth2.googleapis.com/tokeninfo') . '?id_token=' . rawurlencode($credential)); // another address in the local tests only
+    curl_setopt_array($c, [CURLOPT_RETURNTRANSFER => true, CURLOPT_TIMEOUT => 8, CURLOPT_CONNECTTIMEOUT => 5]);
+    $raw = curl_exec($c);
+    $d = (int)curl_getinfo($c, CURLINFO_RESPONSE_CODE) === 200 ? json_decode((string)$raw, true) : null;
+    if (!is_array($d) || empty($d['sub']) || !hash_equals($client, (string)($d['aud'] ?? ''))
+        || !in_array($d['iss'] ?? '', ['accounts.google.com', 'https://accounts.google.com'], true) || (int)($d['exp'] ?? 0) < time()) fail('google_token', 401);
+    if (empty($d['email']) || !in_array($d['email_verified'] ?? '', ['true', true, 1, '1'], true)) fail('google_email', 401);
+    return ['sub' => substr((string)$d['sub'], 0, 64), 'email' => mb_strtolower((string)$d['email']), 'name' => mb_substr(trim((string)($d['name'] ?? '')), 0, 60)];
 }
 
 /** $noName: the few calls of an account that has not said its name yet. */

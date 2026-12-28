@@ -25,7 +25,7 @@ export async function api(route, body, query = {}) {
   if (now && VERSION && now !== VERSION) dispatchEvent(new Event('openbistro-new'));
   let d = null;
   try { d = await r.json(); } catch { /* not JSON */ }
-  if (!d || d.ok === false) throw Object.assign(new Error(d?.error || 'server'), { code: d?.error || 'server' });
+  if (!d || d.ok === false) throw Object.assign(new Error(d?.error || 'server'), { code: d?.error || 'server', data: d });
   return d;
 }
 

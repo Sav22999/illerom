@@ -1,5 +1,11 @@
 [
   {
+    "v": "0.13.0", "date": "2026-12-28", "items": [
+      ["Sign in with Google or SavAccount, next to the code by email; both can be linked and unlinked in My account", "Accesso con Google o SavAccount, oltre al codice via email; entrambi si collegano e scollegano da Il mio account"],
+      ["The window that creates the account with SavAccount has a button of the right size, and the colours of OpenBistro", "La finestra che crea l’account con SavAccount ha il pulsante della misura giusta e i colori di OpenBistro"]
+    ]
+  },
+  {
     "v": "0.12.0", "date": "2026-12-28", "items": [
       ["A film of eleven seconds, in the presentation and in the help: a table opens, the order reaches the kitchen by itself, the bill is split", "Un video di undici secondi, nella presentazione e in Aiuto: un tavolo si apre, la comanda arriva da sola in cucina, il conto si divide"],
       ["The app is open: venues are created on request", "L’app è aperta: i locali si creano su richiesta"]
