@@ -2,7 +2,7 @@
   "teamId": "JS634X6NCZ",
   "macNotarized": true,
   "apps": {
-    "chess": { "apple": { "version": "1.0.0", "category": "board-games" } },
+    "chess": { "apple": { "version": "1.0.0", "category": "board-games", "macStoreName": { "en": "Illerom Chess", "it": "Scacchi Illerom" } } },
     "thinkhop": { "apple": { "version": "1.0.0", "category": "puzzle-games" } },
     "sudoku": { "apple": { "version": "1.0.0", "category": "puzzle-games" } },
     "forkville": { "apple": { "version": "1.0.0", "category": "simulation-games" } },

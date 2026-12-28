@@ -1,1 +1,1 @@
-guess,who,deduction,questions,two players,online,family,party,board,characters
+guess,mystery,deduction,questions,two players,online,family,party,board,portraits

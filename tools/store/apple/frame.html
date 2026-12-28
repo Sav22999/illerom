@@ -1,0 +1,122 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Pictures for the App Store</title>
+<!--
+  The pictures of the apps for the App Store, drawn by compose.mjs: render({device, name, look, title, sub, img, lang}).
+  Title and line on top, in the type and the colours of the app; below, the page inside an iPhone, an iPad or a window of the Mac.
+  Sizes in points of the picture: iPhone 1320 x 2868, iPad 2064 x 2752, Mac 2880 x 1800. The fonts are those of each app;
+  Chinese, Arabic and Cyrillic fall back to the ones of the Mac that draws the pictures.
+-->
+<style>
+  @font-face { font-family: Fredoka; src: url(../../../letterhop/fonts/fredoka-latin.woff2) format('woff2'); font-weight: 300 700; }
+  @font-face { font-family: Fredoka; src: url(../../../letterhop/fonts/fredoka-latin-ext.woff2) format('woff2'); font-weight: 300 700; unicode-range: U+0100-024F, U+1E00-1EFF; }
+  @font-face { font-family: Nunito; src: url(../../../sudoku/fonts/nunito-latin.woff2) format('woff2'); font-weight: 400 900; }
+  @font-face { font-family: Nunito; src: url(../../../sudoku/fonts/nunito-latin-ext.woff2) format('woff2'); font-weight: 400 900; unicode-range: U+0100-024F, U+1E00-1EFF; }
+  @font-face { font-family: Inter; src: url(../../../thinkhop/fonts/inter-latin-wght-normal.woff2) format('woff2'); font-weight: 100 900; }
+  @font-face { font-family: Inter; src: url(../../../thinkhop/fonts/inter-latin-ext-wght-normal.woff2) format('woff2'); font-weight: 100 900; unicode-range: U+0100-024F, U+1E00-1EFF; }
+  @font-face { font-family: Bricolage; src: url(../../../shhanta/assets/fonts/bricolage-grotesque-latin.woff2) format('woff2'); font-weight: 600 800; }
+  @font-face { font-family: Poppins; src: url(../../../mycurriculum/fonts/poppins/bold.ttf); font-weight: 700; }
+  @font-face { font-family: Roboto; src: url(../../../mycurriculum/fonts/Roboto-Medium.ttf); font-weight: 500 700; }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; background: #fff; }
+  #c { --other: "PingFang SC", "SF Arabic Rounded", "Geeza Pro", "Helvetica Neue", sans-serif; position: relative; overflow: hidden; background: linear-gradient(180deg, var(--bg1), var(--bg2)); }
+  #c.dots::before { content: ""; position: absolute; inset: 0; background-image: radial-gradient(circle, var(--soft) 4px, transparent 4.5px); background-size: 58px 58px;
+                    -webkit-mask-image: linear-gradient(#000, transparent 90%); mask-image: linear-gradient(#000, transparent 90%); }
+  .glow { position: absolute; border-radius: 50%; background: var(--glow); filter: blur(70px); opacity: .7; }
+  .head { position: absolute; z-index: 2; text-align: center; left: 0; right: 0; }
+  .title { margin: 0 auto; font-family: var(--type), var(--other); font-weight: var(--weight); line-height: 1.04; letter-spacing: var(--track); color: var(--title); text-wrap: balance; }
+  .title mark { background: none; color: var(--mark); }
+  .sub { margin: 0 auto; font-family: var(--text), var(--other); font-weight: 600; line-height: 1.3; color: var(--sub); text-wrap: balance; }
+  :lang(zh) .title, :lang(ar) .title, :lang(ru) .title { font-weight: 800; letter-spacing: 0; }
+  :lang(ar) .title { line-height: 1.25; }
+  .device { position: absolute; left: 50%; z-index: 1; }
+  .screen { position: relative; overflow: hidden; background: var(--bar); }
+  .screen > img { display: block; width: 100%; }
+  .status { position: relative; display: flex; align-items: center; justify-content: space-between; direction: ltr; color: var(--ink); font-family: -apple-system, "SF Pro Text", "Helvetica Neue", sans-serif; font-weight: 600; }
+  .status svg { display: block; fill: currentColor; }
+  .home { position: absolute; left: 50%; transform: translateX(-50%); border-radius: 99px; background: var(--ink); }
+
+  /* iPhone: 440 x 956 points, drawn at 2.3 */
+  .iphone { width: 1320px; height: 2868px; }
+  .iphone .head { top: 128px; padding: 0 84px; }
+  .iphone .title { font-size: 116px; }
+  .iphone .sub { margin-top: 30px; font-size: 47px; max-width: 1080px; }
+  .iphone .device { top: 576px; width: 1056px; margin-left: -528px; padding: 22px; border-radius: 166px; background: #0b0b0d; box-shadow: 0 0 0 5px #6d6f75, 0 0 0 8px #2b2c30, 0 60px 110px rgb(0 0 0 / .32); }
+  .iphone .screen { border-radius: 144px; height: 2199px; }
+  .iphone .status { height: 143px; padding: 12px 80px 0 112px; font-size: 39px; }
+  .iphone .status svg { height: 31px; }
+  .iphone .island { position: absolute; left: 50%; top: 30px; width: 288px; height: 85px; margin-left: -144px; border-radius: 43px; background: #000; }
+  .iphone .home { bottom: 18px; width: 340px; height: 12px; }
+
+  /* iPad: 1032 x 1376 points */
+  .ipad { width: 2064px; height: 2752px; }
+  .ipad .head { top: 116px; padding: 0 150px; }
+  .ipad .title { font-size: 128px; }
+  .ipad .sub { margin-top: 30px; font-size: 54px; max-width: 1640px; }
+  .ipad .device { top: 540px; width: 1600px; margin-left: -800px; padding: 38px; border-radius: 92px; background: #0b0b0d; box-shadow: 0 0 0 5px #6d6f75, 0 0 0 8px #2b2c30, 0 60px 120px rgb(0 0 0 / .28); }
+  .ipad .screen { border-radius: 56px; height: 2032px; }
+  .ipad .status { height: 47px; padding: 0 44px; font-size: 25px; }
+  .ipad .status svg { height: 21px; }
+  .ipad .home { bottom: 14px; width: 470px; height: 9px; }
+
+  /* Mac: a window of 1280 x 800 points */
+  .mac { width: 2880px; height: 1800px; }
+  .mac .head { top: 88px; padding: 0 200px; }
+  .mac .title { font-size: 116px; }
+  .mac .sub { margin-top: 22px; font-size: 48px; max-width: 2100px; }
+  .mac .device { top: 396px; width: 2125px; margin-left: -1062px; border-radius: 30px; overflow: hidden; box-shadow: 0 0 0 2px rgb(0 0 0 / .16), 0 50px 120px rgb(0 0 0 / .34); }
+  .mac .status { height: 47px; padding: 0 20px; justify-content: flex-start; gap: 15px; font-size: 24px; }
+  .mac .status i { width: 23px; height: 23px; border-radius: 50%; }
+  .mac .status b { position: absolute; left: 0; right: 0; text-align: center; font-weight: 600; opacity: .82; }
+  .mac .screen { height: 1328px; }
+</style>
+</head>
+<body>
+<div id="c"></div>
+<script>
+  const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
+  /** *word* or [word] is the part of the title in the second colour, as in the pictures for Google Play. */
+  const rich = (s) => esc(s).replace(/\n/g, ' ').replace(/\*([^*]+)\*|\[([^\]]+)\]/g, (_, a, b) => `<mark>${a || b}</mark>`);
+  const SIGNAL = '<svg viewBox="0 0 78 32"><rect x="0" y="20" width="6" height="12" rx="2"/><rect x="9" y="14" width="6" height="18" rx="2"/><rect x="18" y="7" width="6" height="25" rx="2"/><rect x="27" y="0" width="6" height="32" rx="2"/><path d="M59 6c6 0 11 2 15 6l3-3a26 26 0 0 0-36 0l3 3c4-4 9-6 15-6zm0 9c4 0 7 1 9 4l3-3a17 17 0 0 0-24 0l3 3c2-3 5-4 9-4zm0 8c-2 0-3 1-5 2l5 6 5-6c-2-1-3-2-5-2z"/></svg>';
+  const BATTERY = '<svg viewBox="0 0 66 32"><rect x="1.5" y="1.5" width="56" height="29" rx="9" fill="none" stroke="currentColor" stroke-width="3" opacity=".45"/><rect x="6" y="6" width="47" height="20" rx="5.5"/><path d="M61 11c3 1 4 3 4 5s-1 4-4 5z" opacity=".5"/></svg>';
+  const right = `<span style="display:flex;gap:.32em">${SIGNAL}${BATTERY}</span>`;
+  const status = {
+    iphone: () => `<div class="status"><span>9:41</span><div class="island"></div>${right}</div>`,
+    ipad: () => `<div class="status"><span>9:41</span>${right}</div>`,
+    mac: (o) => `<div class="status"><i style="background:#ff5f57"></i><i style="background:#febc2e"></i><i style="background:#28c840"></i><b>${esc(o.name)}</b></div>`,
+  };
+  window.render = async (o) => {
+    const c = document.getElementById('c');
+    c.removeAttribute('style');
+    const page = new Image(), dot = document.createElement('canvas').getContext('2d');
+    page.src = o.img;
+    await page.decode();
+    dot.canvas.width = dot.canvas.height = 1;
+    dot.drawImage(page, page.width >> 1, 2, 1, 1, 0, 0, 1, 1); // the bar with the clock and the one of the window go on with the colour of the page
+    const [r, g, b] = dot.getImageData(0, 0, 1, 1).data;
+    o.bar = `rgb(${r} ${g} ${b})`;
+    o.ink = r * .3 + g * .59 + b * .11 > 120 ? '#16181d' : '#fff';
+    for (const [k, v] of Object.entries({ bar: o.bar, ink: o.ink, ...o.look })) c.style.setProperty('--' + k, v);
+    c.className = o.device + (o.look.dots ? ' dots' : '');
+    c.lang = o.lang;
+    c.dir = o.lang === 'ar' ? 'rtl' : 'ltr';
+    const [w, h] = { iphone: [1320, 2868], ipad: [2064, 2752], mac: [2880, 1800] }[o.device];
+    c.innerHTML = [[-.12, -.06, .7], [.62, .3, .62], [-.2, .62, .6]].map(([x, y, s]) => `<div class="glow" style="left:${x * w}px;top:${y * h}px;width:${s * w}px;height:${s * w}px"></div>`).join('')
+      + `<div class="head"><h1 class="title">${rich(o.title)}</h1><p class="sub">${esc(o.sub)}</p></div>
+         <div class="device"><div class="screen">${status[o.device](o)}<img src="${o.img}" alt="">${o.device === 'mac' ? '' : '<div class="home"></div>'}</div></div>`;
+    await Promise.all([...document.fonts].map((f) => f.load().catch(() => {})));
+    await Promise.all([...c.querySelectorAll('img')].map((i) => i.decode()));
+    // a long title or line gets smaller until head and device do not touch
+    const title = c.querySelector('.title'), sub = c.querySelector('.sub'), top = c.querySelector('.device').offsetTop, head = c.querySelector('.head');
+    for (let k = 1; head.offsetTop + head.offsetHeight > top - (o.device === 'iphone' ? 56 : 44) && k > .6; k -= .03) {
+      title.style.fontSize = sub.style.fontSize = '';
+      for (const e of [title, sub]) e.style.fontSize = parseFloat(getComputedStyle(e).fontSize) * k + 'px';
+    }
+    await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
+    return head.offsetTop + head.offsetHeight <= top - 20;
+  };
+</script>
+</body>
+</html>

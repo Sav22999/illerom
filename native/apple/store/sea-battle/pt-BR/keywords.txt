@@ -1,0 +1,1 @@
+navios,frota,guerra,tabuleiro,grade,dois jogadores,online,offline,tática,clássico,mar

@@ -1,0 +1,1 @@
+chiffres,nombres,puzzle,logique,cerveau,quotidien,notes,hors ligne,facile,difficile,grille

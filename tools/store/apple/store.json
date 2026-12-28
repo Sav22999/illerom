@@ -1,0 +1,402 @@
+{
+ "chess": {
+  "name": "Illerom Chess",
+  "look": {
+   "type": "Fredoka",
+   "text": "Nunito",
+   "weight": 700,
+   "track": "-.01em",
+   "bg1": "#F1FAF4",
+   "bg2": "#CDEBD8",
+   "soft": "rgb(30 158 94 / .16)",
+   "glow": "#BFE6CF",
+   "title": "#0F5A35",
+   "mark": "#14774A",
+   "sub": "#3F5A4B",
+   "dots": true
+  },
+  "skip": [
+   "4-summary"
+  ]
+ },
+ "sudoku": {
+  "name": "Sudoku",
+  "look": {
+   "type": "Fredoka",
+   "text": "Nunito",
+   "weight": 700,
+   "track": "-.01em",
+   "bg1": "#F2F6FF",
+   "bg2": "#CFDDFB",
+   "soft": "rgb(37 99 235 / .14)",
+   "glow": "#C3D6FB",
+   "title": "#163A8F",
+   "mark": "#1D4ED8",
+   "sub": "#3E4C6B",
+   "dots": true
+  }
+ },
+ "prism-mine": {
+  "name": "Prism Mine",
+  "look": {
+   "type": "Fredoka",
+   "text": "Nunito",
+   "weight": 700,
+   "track": "-.01em",
+   "bg1": "#FFF7EA",
+   "bg2": "#FBE1B6",
+   "soft": "rgb(194 120 20 / .15)",
+   "glow": "#F8D9A4",
+   "title": "#7A3F06",
+   "mark": "#B4660C",
+   "sub": "#6B5236",
+   "dots": true
+  }
+ },
+ "letterhop": {
+  "name": "LetterHop",
+  "look": {
+   "type": "Fredoka",
+   "text": "Nunito",
+   "weight": 700,
+   "track": "-.01em",
+   "bg1": "#FFF4EC",
+   "bg2": "#FCD9C2",
+   "soft": "rgb(232 89 12 / .14)",
+   "glow": "#FBCFB1",
+   "title": "#8A2E00",
+   "mark": "#C2410C",
+   "sub": "#6B4A39",
+   "dots": true
+  }
+ },
+ "sea-battle": {
+  "name": "Sea Battle",
+  "look": {
+   "type": "Fredoka",
+   "text": "Nunito",
+   "weight": 700,
+   "track": "-.01em",
+   "bg1": "#EEF9F8",
+   "bg2": "#C6E9E5",
+   "soft": "rgb(14 140 131 / .15)",
+   "glow": "#B6E2DD",
+   "title": "#0B4F4A",
+   "mark": "#0E7A72",
+   "sub": "#3C5856",
+   "dots": true
+  }
+ },
+ "connect-four": {
+  "name": "Connect Four",
+  "look": {
+   "type": "Fredoka",
+   "text": "Nunito",
+   "weight": 700,
+   "track": "-.01em",
+   "bg1": "#FDF2FE",
+   "bg2": "#F3D3F8",
+   "soft": "rgb(217 70 239 / .14)",
+   "glow": "#EFC4F6",
+   "title": "#6B1A7A",
+   "mark": "#A21CAF",
+   "sub": "#5B4361",
+   "dots": true
+  }
+ },
+ "faceguess": {
+  "name": "FaceGuess",
+  "look": {
+   "type": "Fredoka",
+   "text": "Nunito",
+   "weight": 700,
+   "track": "-.01em",
+   "bg1": "#F4F2FF",
+   "bg2": "#DCD6FC",
+   "soft": "rgb(108 92 231 / .15)",
+   "glow": "#D2CAFB",
+   "title": "#33278C",
+   "mark": "#5B4BD6",
+   "sub": "#4B4670",
+   "dots": true
+  }
+ },
+ "jigsaw": {
+  "name": "Jigsaw",
+  "look": {
+   "type": "Fredoka",
+   "text": "Nunito",
+   "weight": 700,
+   "track": "-.01em",
+   "bg1": "#F1FAF6",
+   "bg2": "#C4EBD9",
+   "soft": "rgb(5 150 105 / .15)",
+   "glow": "#B9E8D3",
+   "title": "#064E3B",
+   "mark": "#047857",
+   "sub": "#3E5A4E",
+   "dots": true
+  },
+  "shots": [
+   {
+    "raw": "1-home",
+    "title": "Puzzles for every mood",
+    "sub": "Themed worlds, a daily challenge, Survival and friends."
+   },
+   {
+    "raw": "3-play",
+    "title": "Mixed pieces, any way up",
+    "sub": "Turn them, tidy them up, start from the edges, take a peek at the picture."
+   },
+   {
+    "raw": "2-levels",
+    "title": "World after world",
+    "sub": "Every level has more pieces than the last, and three stars to win."
+   }
+  ]
+ },
+ "thinkhop": {
+  "name": "ThinkHop",
+  "look": {
+   "type": "Inter",
+   "text": "Inter",
+   "weight": 850,
+   "track": "-.038em",
+   "bg1": "#FFF9EC",
+   "bg2": "#E9E2FF",
+   "soft": "rgb(91 63 214 / .13)",
+   "glow": "#FFE9A8",
+   "title": "#221F3A",
+   "mark": "#5B3FD6",
+   "sub": "#5A5675",
+   "dots": true
+  }
+ },
+ "forkville": {
+  "name": "Forkville",
+  "look": {
+   "type": "ui-rounded",
+   "text": "ui-rounded",
+   "weight": 800,
+   "track": "-.015em",
+   "bg1": "#FFF6E9",
+   "bg2": "#F6CFA6",
+   "soft": "transparent",
+   "glow": "#FFE7C2",
+   "title": "#3B2418",
+   "mark": "#D9653B",
+   "sub": "#8A5A3E"
+  }
+ },
+ "foodtrack": {
+  "name": "FoodTrack",
+  "look": {
+   "type": "Inter",
+   "text": "Inter",
+   "weight": 850,
+   "track": "-.038em",
+   "bg1": "#F5F7F4",
+   "bg2": "#CFEBCB",
+   "soft": "transparent",
+   "glow": "#DCF0DA",
+   "title": "#0A3A10",
+   "mark": "#2E7D32",
+   "sub": "#4A5747"
+  }
+ },
+ "giftwise": {
+  "name": "Giftwise",
+  "look": {
+   "type": "Inter",
+   "text": "Inter",
+   "weight": 850,
+   "track": "-.038em",
+   "bg1": "#FBF6F7",
+   "bg2": "#F8D3DF",
+   "soft": "transparent",
+   "glow": "#FADBE4",
+   "title": "#3E0A20",
+   "mark": "#B4235A",
+   "sub": "#7A4B5E"
+  }
+ },
+ "fucina": {
+  "name": "Fucina",
+  "look": {
+   "type": "Fredoka",
+   "text": "Nunito",
+   "weight": 700,
+   "track": "-.01em",
+   "bg1": "#2B2876",
+   "bg2": "#11103A",
+   "soft": "rgb(255 197 61 / .10)",
+   "glow": "#4A3FA8",
+   "title": "#FFF4CD",
+   "mark": "#FFB13D",
+   "sub": "#D9D5FF",
+   "dots": true
+  }
+ },
+ "mycurriculum": {
+  "name": "MyCurriculum",
+  "look": {
+   "type": "Poppins",
+   "text": "Roboto",
+   "weight": 700,
+   "track": "-.02em",
+   "bg1": "#5A6EF0",
+   "bg2": "#2A3799",
+   "soft": "transparent",
+   "glow": "#7C8DF7",
+   "title": "#FFFFFF",
+   "mark": "#FFCD8C",
+   "sub": "#DCE2FF"
+  }
+ },
+ "openbistro": {
+  "name": "OpenBistro",
+  "look": {
+   "type": "Inter",
+   "text": "Inter",
+   "weight": 850,
+   "track": "-.038em",
+   "bg1": "#FFF7EA",
+   "bg2": "#FFD9B8",
+   "soft": "transparent",
+   "glow": "#FFE3A6",
+   "title": "#1F4B57",
+   "mark": "#C8402A",
+   "sub": "#4F6167"
+  },
+  "shots": [
+   {
+    "raw": "1-tables",
+    "title": {
+     "en": "Your dining room *at a glance*",
+     "it": "La sala *a colpo d’occhio*"
+    },
+    "sub": {
+     "en": "Who is waiting, what is ready to serve, which tables are booked.",
+     "it": "Chi aspetta, cosa è pronto da servire, quali tavoli sono prenotati."
+    }
+   },
+   {
+    "raw": "2-order",
+    "title": {
+     "en": "Orders *without paper*",
+     "it": "Comande *senza carta*"
+    },
+    "sub": {
+     "en": "Course by course, person by person, with notes for the kitchen.",
+     "it": "Portata per portata, persona per persona, con le note per la cucina."
+    }
+   },
+   {
+    "raw": "3-kitchen",
+    "title": {
+     "en": "The kitchen *knows at once*",
+     "it": "La cucina *lo sa subito*"
+    },
+    "sub": {
+     "en": "Every dish to prepare, and how long the table has been waiting.",
+     "it": "Ogni piatto da preparare, e da quanto aspetta il tavolo."
+    }
+   },
+   {
+    "raw": "4-menu",
+    "title": {
+     "en": "A menu *always up to date*",
+     "it": "Un menu *sempre aggiornato*"
+    },
+    "sub": {
+     "en": "Change it here: guests read it from the QR code on the table.",
+     "it": "Lo cambi qui: i clienti lo leggono dal codice QR sul tavolo."
+    }
+   },
+   {
+    "raw": "5-stats",
+    "title": {
+     "en": "See *how it is going*",
+     "it": "Guarda *come sta andando*"
+    },
+    "sub": {
+     "en": "Takings, covers and time at the table, compared with the days before.",
+     "it": "Incassi, coperti e tempo al tavolo, a confronto con i giorni prima."
+    }
+   },
+   {
+    "raw": "6-shifts",
+    "title": {
+     "en": "Shifts, *all in order*",
+     "it": "I turni, *in ordine*"
+    },
+    "sub": {
+     "en": "Who works when, for the week or the month.",
+     "it": "Chi lavora e quando, nella settimana o nel mese."
+    }
+   }
+  ]
+ },
+ "shhanta": {
+  "name": "Shhanta",
+  "look": {
+   "type": "Bricolage",
+   "text": "Bricolage",
+   "weight": 800,
+   "track": "-.03em",
+   "bg1": "#F3F7F4",
+   "bg2": "#BFE3CF",
+   "soft": "transparent",
+   "glow": "#FFE9A8",
+   "title": "#14241C",
+   "mark": "#C4201F",
+   "sub": "#3F5449"
+  },
+  "shots": [
+   {
+    "raw": "2-drawn",
+    "title": {
+     "en": "Secret Santa, *shh!*",
+     "it": "Il Secret Santa, *shh!*"
+    },
+    "sub": {
+     "en": "Scratch the parcel to find out who you are giving to.",
+     "it": "Gratta il pacchetto e scopri a chi fai il regalo."
+    }
+   },
+   {
+    "raw": "3-open",
+    "title": {
+     "en": "Invite everyone *with a link*",
+     "it": "Inviti tutti *con un link*"
+    },
+    "sub": {
+     "en": "Then draw the names: not even the organiser knows the rest.",
+     "it": "Poi estrai i nomi: nemmeno chi organizza sa il resto."
+    }
+   },
+   {
+    "raw": "1-groups",
+    "title": {
+     "en": "Family, friends, *the office*",
+     "it": "Famiglia, amici, *ufficio*"
+    },
+    "sub": {
+     "en": "One group for each, all in one place.",
+     "it": "Un gruppo per ognuno, tutti in un posto solo."
+    }
+   },
+   {
+    "raw": "4-new",
+    "title": {
+     "en": "Ready *in a minute*",
+     "it": "Pronto *in un minuto*"
+    },
+    "sub": {
+     "en": "A name, a budget if you want one, and a deadline to join.",
+     "it": "Un nome, un budget se lo vuoi e una scadenza per unirsi."
+    }
+   }
+  ]
+ }
+}

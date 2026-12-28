@@ -5,8 +5,39 @@
       "keywords": "board,strategy,checkmate,puzzle,openings,tactics,online,multiplayer,offline,learn,two players"
     },
     "it": {
+      "name": "Scacchi: gioca anche offline",
       "subtitle": "300 livelli, lezioni e amici",
       "keywords": "scacchiera,strategia,matto,tattica,online,offline,due giocatori,imparare,computer,partita"
+    },
+    "de-DE": {
+      "subtitle": "300 Level, Lektionen, Freunde",
+      "keywords": "brett,strategie,schachmatt,taktik,eröffnung,online,offline,zwei spieler,lernen,computer,partie"
+    },
+    "es-ES": {
+      "name": "Ajedrez: juega sin conexión",
+      "subtitle": "300 niveles, lecciones, amigos",
+      "keywords": "tablero,estrategia,jaque mate,táctica,aperturas,online,offline,dos jugadores,partida,problemas"
+    },
+    "fr-FR": {
+      "subtitle": "300 niveaux, leçons, amis",
+      "keywords": "échiquier,stratégie,mat,tactique,ouvertures,en ligne,hors ligne,deux joueurs,partie,problèmes"
+    },
+    "pt-BR": {
+      "subtitle": "300 níveis, lições e amigos",
+      "keywords": "tabuleiro,estratégia,xeque-mate,tática,aberturas,online,offline,dois jogadores,partida,computador"
+    },
+    "ru": {
+      "name": "Шахматы: играй без интернета",
+      "subtitle": "300 уровней, уроки, друзья",
+      "keywords": "доска,стратегия,мат,тактика,дебют,онлайн,офлайн,на двоих,компьютер,партия,задачи"
+    },
+    "zh-Hans": {
+      "subtitle": "300 关、课程、好友对战",
+      "keywords": "棋盘,策略,将死,战术,开局,在线,离线,双人,电脑,残局,棋类,益智"
+    },
+    "ar-SA": {
+      "subtitle": "300 مستوى ودروس وأصدقاء",
+      "keywords": "رقعة,استراتيجية,كش ملك,تكتيك,افتتاحيات,أونلاين,بدون نت,لاعبان,حاسوب,ألغاز"
     }
   },
   "thinkhop": {
@@ -34,11 +65,47 @@
   "sudoku": {
     "en-US": {
       "subtitle": "Hints that teach, daily grid",
-      "keywords": "number,puzzle,logic,brain,daily,pencil,notes,offline,classic,easy,hard,training"
+      "keywords": "number,puzzle,logic,brain,daily,pencil,notes,offline,classic,easy,hard,training",
+      "name": "Sudoku: 300 Levels & Lessons"
     },
     "it": {
+      "name": "Sudoku: 300 livelli e lezioni",
       "subtitle": "Aiuti che insegnano la logica",
       "keywords": "numeri,rompicapo,logica,mente,griglia,note,offline,classico,facile,difficile"
+    },
+    "de-DE": {
+      "name": "Sudoku: 300 Level & Lektionen",
+      "subtitle": "Tipps, die Logik erklären",
+      "keywords": "zahlen,rätsel,logik,gehirn,täglich,notizen,offline,klassisch,leicht,schwer,training"
+    },
+    "es-ES": {
+      "name": "Sudoku: 300 niveles y clases",
+      "subtitle": "Pistas que enseñan lógica",
+      "keywords": "números,rompecabezas,lógica,mente,diario,notas,offline,clásico,fácil,difícil,cuadrícula"
+    },
+    "fr-FR": {
+      "name": "Sudoku : 300 niveaux et leçons",
+      "subtitle": "Des indices qui expliquent",
+      "keywords": "chiffres,nombres,puzzle,logique,cerveau,quotidien,notes,hors ligne,facile,difficile,grille"
+    },
+    "pt-BR": {
+      "name": "Sudoku: 300 níveis e lições",
+      "subtitle": "Dicas que ensinam a lógica",
+      "keywords": "números,quebra-cabeça,lógica,mente,diário,notas,offline,clássico,fácil,difícil,grade"
+    },
+    "ru": {
+      "subtitle": "Подсказки, которые учат",
+      "keywords": "числа,цифры,головоломка,логика,мозг,ежедневно,заметки,офлайн,легкий,сложный,сетка"
+    },
+    "zh-Hans": {
+      "name": "数独：300关与课程",
+      "subtitle": "会讲原因的提示，每日一题",
+      "keywords": "数字,谜题,逻辑,益智,大脑,每日,笔记,离线,经典,简单,困难,九宫格"
+    },
+    "ar-SA": {
+      "name": "سودوكو: 300 مستوى ودروس",
+      "subtitle": "تلميحات تعلّمك المنطق",
+      "keywords": "أرقام,ألغاز,منطق,عقل,يومي,ملاحظات,بدون نت,كلاسيكي,سهل,صعب,شبكة"
     }
   },
   "forkville": {
@@ -59,6 +126,34 @@
     "it": {
       "subtitle": "Trova le gemme con la luce",
       "keywords": "raggi,laser,specchi,deduzione,mente,duello,offline,colori,nascoste,miniera"
+    },
+    "de-DE": {
+      "subtitle": "Finde Edelsteine mit Licht",
+      "keywords": "strahl,laser,spiegel,deduktion,gehirn,täglich,duell,offline,farben,versteckt,edelstein"
+    },
+    "es-ES": {
+      "subtitle": "Halla las gemas con la luz",
+      "keywords": "rayo,láser,espejo,deducción,mente,diario,duelo,offline,colores,ocultas,mina"
+    },
+    "fr-FR": {
+      "subtitle": "Trouve les gemmes à la lumière",
+      "keywords": "rayon,laser,miroir,déduction,cerveau,quotidien,duel,hors ligne,couleurs,cachées,mine"
+    },
+    "pt-BR": {
+      "subtitle": "Ache as gemas pela luz",
+      "keywords": "raio,laser,espelho,dedução,mente,diário,duelo,offline,cores,escondidas,mina"
+    },
+    "ru": {
+      "subtitle": "Найди самоцветы по лучам",
+      "keywords": "луч,лазер,зеркало,дедукция,логика,мозг,ежедневно,дуэль,офлайн,цвета,шахта"
+    },
+    "zh-Hans": {
+      "subtitle": "用光束找出隐藏的宝石",
+      "keywords": "激光,镜子,推理,逻辑,益智,每日,对战,离线,颜色,矿洞,谜题"
+    },
+    "ar-SA": {
+      "subtitle": "اعثر على الجواهر بالضوء",
+      "keywords": "شعاع,ليزر,مرآة,استنتاج,عقل,يومي,مبارزة,بدون نت,ألوان,مخفية,منجم"
     }
   },
   "connect-four": {
@@ -69,6 +164,34 @@
     "it": {
       "subtitle": "Con amici o con il computer",
       "keywords": "strategia,fila,linea,gettoni,due giocatori,online,offline,classico,famiglia,tavolo"
+    },
+    "de-DE": {
+      "subtitle": "Gegen Freunde oder Computer",
+      "keywords": "brett,reihe,linie,spielsteine,zwei spieler,online,offline,klassisch,familie,taktik"
+    },
+    "es-ES": {
+      "subtitle": "Con amigos o el ordenador",
+      "keywords": "tablero,estrategia,fila,fichas,dos jugadores,online,offline,clásico,familia,mesa"
+    },
+    "fr-FR": {
+      "subtitle": "Entre amis ou contre l’ordi",
+      "keywords": "plateau,stratégie,ligne,jetons,deux joueurs,en ligne,hors ligne,classique,famille,société"
+    },
+    "pt-BR": {
+      "subtitle": "Com amigos ou o computador",
+      "keywords": "tabuleiro,estratégia,fila,fichas,dois jogadores,online,offline,clássico,família,mesa"
+    },
+    "ru": {
+      "subtitle": "С друзьями или компьютером",
+      "keywords": "доска,стратегия,линия,фишки,на двоих,онлайн,офлайн,классика,семья,настольная"
+    },
+    "zh-Hans": {
+      "subtitle": "与好友或电脑对战",
+      "keywords": "棋盘,策略,连线,落子,双人,在线,离线,经典,家庭,桌游,益智"
+    },
+    "ar-SA": {
+      "subtitle": "مع الأصدقاء أو الحاسوب",
+      "keywords": "رقعة,استراتيجية,خط,أقراص,لاعبان,أونلاين,بدون نت,كلاسيكي,عائلة,طاولة"
     }
   },
   "letterhop": {
@@ -79,6 +202,34 @@
     "it": {
       "subtitle": "Cambia una lettera alla volta",
       "keywords": "parole,vocabolario,rompicapo,lettere,cruciverba,italiano,offline,mente,dizionario"
+    },
+    "de-DE": {
+      "subtitle": "Ändere immer einen Buchstaben",
+      "keywords": "wörter,wortschatz,rätsel,rechtschreibung,täglich,kreuzwort,offline,gehirn,wörterbuch"
+    },
+    "es-ES": {
+      "subtitle": "Cambia una letra cada vez",
+      "keywords": "palabras,vocabulario,ortografía,rompecabezas,diario,crucigrama,offline,mente,diccionario"
+    },
+    "fr-FR": {
+      "subtitle": "Change une lettre à la fois",
+      "keywords": "vocabulaire,orthographe,puzzle,lettres,quotidien,mots croisés,hors ligne,cerveau,dictionnaire"
+    },
+    "pt-BR": {
+      "subtitle": "Troque uma letra de cada vez",
+      "keywords": "vocabulário,ortografia,quebra-cabeça,letras,diário,cruzadas,offline,mente,dicionário"
+    },
+    "ru": {
+      "subtitle": "Меняй по одной букве",
+      "keywords": "слово,буквы,словарь,орфография,головоломка,ежедневно,кроссворд,офлайн,мозг"
+    },
+    "zh-Hans": {
+      "subtitle": "每次只改一个字母",
+      "keywords": "词汇,拼写,字母,英语,谜题,每日,填字,离线,益智,词典"
+    },
+    "ar-SA": {
+      "subtitle": "غيّر حرفًا واحدًا كل مرة",
+      "keywords": "مفردات,إملاء,حروف,ألغاز,يومي,كلمات متقاطعة,بدون نت,عقل,قاموس"
     }
   },
   "jigsaw": {
@@ -99,16 +250,72 @@
     "it": {
       "subtitle": "Nascondi la flotta, affonda",
       "keywords": "navi,flotta,guerra,griglia,due giocatori,online,offline,tattica,classico,mare"
+    },
+    "de-DE": {
+      "subtitle": "Versteck und versenk Flotten",
+      "keywords": "schiffe,marine,krieg,brett,gitter,zwei spieler,online,offline,taktik,klassisch,flotte"
+    },
+    "es-ES": {
+      "subtitle": "Esconde tu flota y ataca",
+      "keywords": "barcos,flota,guerra,tablero,cuadrícula,dos jugadores,online,offline,táctica,clásico,mar"
+    },
+    "fr-FR": {
+      "subtitle": "Cache ta flotte, coule l’autre",
+      "keywords": "bateaux,navires,marine,guerre,grille,deux joueurs,en ligne,hors ligne,tactique,classique,mer"
+    },
+    "pt-BR": {
+      "subtitle": "Esconda a frota e ataque",
+      "keywords": "navios,frota,guerra,tabuleiro,grade,dois jogadores,online,offline,tática,clássico,mar"
+    },
+    "ru": {
+      "subtitle": "Спрячь флот, потопи чужой",
+      "keywords": "корабли,флот,война,доска,сетка,на двоих,онлайн,офлайн,тактика,классика,море"
+    },
+    "zh-Hans": {
+      "subtitle": "藏好舰队，击沉对手",
+      "keywords": "军舰,舰队,战争,棋盘,网格,双人,在线,离线,战术,经典,海洋"
+    },
+    "ar-SA": {
+      "subtitle": "أخفِ أسطولك وأغرق أسطولهم",
+      "keywords": "سفن,أسطول,حرب,رقعة,شبكة,لاعبان,أونلاين,بدون نت,تكتيك,كلاسيكي,بحر"
     }
   },
   "faceguess": {
     "en-US": {
       "subtitle": "New faces every match",
-      "keywords": "guess,who,deduction,questions,two players,online,family,party,board,characters"
+      "keywords": "guess,mystery,deduction,questions,two players,online,family,party,board,portraits"
     },
     "it": {
       "subtitle": "Facce nuove a ogni partita",
-      "keywords": "indovina,chi,deduzione,domande,due giocatori,online,famiglia,personaggi,tavolo"
+      "keywords": "mistero,deduzione,domande,due giocatori,online,famiglia,personaggi,tavolo,ritratti"
+    },
+    "de-DE": {
+      "subtitle": "Neue Gesichter in jeder Runde",
+      "keywords": "raten,deduktion,fragen,zwei spieler,online,familie,party,brett,figuren,rätsel"
+    },
+    "es-ES": {
+      "subtitle": "Caras nuevas en cada partida",
+      "keywords": "adivinar,deducción,preguntas,dos jugadores,online,familia,fiesta,tablero,personajes"
+    },
+    "fr-FR": {
+      "subtitle": "Des visages toujours nouveaux",
+      "keywords": "deviner,déduction,questions,deux joueurs,en ligne,famille,soirée,plateau,personnages"
+    },
+    "pt-BR": {
+      "subtitle": "Rostos novos a cada partida",
+      "keywords": "adivinhar,dedução,perguntas,dois jogadores,online,família,festa,tabuleiro,personagens"
+    },
+    "ru": {
+      "subtitle": "Новые лица в каждой игре",
+      "keywords": "угадывать,дедукция,вопросы,на двоих,онлайн,семья,вечеринка,настольная,персонажи"
+    },
+    "zh-Hans": {
+      "subtitle": "每局都有新面孔",
+      "keywords": "推理,提问,双人,在线,家庭,聚会,桌游,角色,益智,猜谜"
+    },
+    "ar-SA": {
+      "subtitle": "وجوه جديدة في كل مباراة",
+      "keywords": "تخمين,استنتاج,أسئلة,لاعبان,أونلاين,عائلة,حفلة,رقعة,شخصيات"
     }
   },
   "foodtrack": {

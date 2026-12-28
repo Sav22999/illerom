@@ -1,0 +1,1 @@
+échiquier,stratégie,mat,tactique,ouvertures,en ligne,hors ligne,deux joueurs,partie,problèmes

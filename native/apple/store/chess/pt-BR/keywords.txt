@@ -1,0 +1,1 @@
+tabuleiro,estratégia,xeque-mate,tática,aberturas,online,offline,dois jogadores,partida,computador
