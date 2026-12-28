@@ -1,0 +1,1 @@
+tablero,estrategia,fila,fichas,dos jugadores,online,offline,clásico,familia,mesa

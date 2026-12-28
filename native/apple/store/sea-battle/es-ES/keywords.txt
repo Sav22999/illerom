@@ -1,0 +1,1 @@
+barcos,flota,guerra,tablero,cuadrícula,dos jugadores,online,offline,táctica,clásico,mar

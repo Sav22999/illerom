@@ -43,10 +43,16 @@ bash native/apple/tools/dmg.sh openbistro OpenBistro /tmp/dmg
 
 1. Done: the Team ID is `teamId` in `apps.json`. With it the generator also writes `.well-known/apple-app-site-association`,
    which opens the links of a project in its app.
-2. In App Store Connect create a key with the role Admin (Users and Access › Integrations) and store the three secrets listed at
-   the top of `.github/workflows/apple-release.yml`.
-3. In App Store Connect create each app (My Apps › +) with its bundle id (`com.saverio.…`, the same as on Android), for iOS and macOS.
-4. Copy the texts from `store/<app>/`, add the screenshots, answer the privacy questions, and submit.
+2. Done: a key of App Store Connect with the role Admin (Users and Access › Integrations), and the three secrets listed at the top of
+   `.github/workflows/apple-release.yml`.
+3. Done for the 16 apps: the record in App Store Connect (My Apps › +) with the bundle id (`com.saverio.…`, the same as on Android),
+   for iOS and macOS. A new app needs its own: Apple lets nobody create it from here.
+4. The texts come from `store/<app>/`, the pictures from `tools/store/apple/` (capture, compose, upload: see `tools/store/README.md`).
+5. The age rating, the privacy answers, the contact and the access for the review are given in App Store Connect; then the version is
+   submitted by hand, also after an automatic upload.
+
+The Mac App Store refuses an app with the name of one of macOS (Chess): `apple.macStoreName` in `apps.json`, by language, is the name
+the app has there, and only there.
 
 ### The DMGs for Mac without a notice
 

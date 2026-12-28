@@ -1,0 +1,1 @@
+schiffe,marine,krieg,brett,gitter,zwei spieler,online,offline,taktik,klassisch,flotte

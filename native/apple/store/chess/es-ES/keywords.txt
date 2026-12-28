@@ -1,0 +1,1 @@
+tablero,estrategia,jaque mate,táctica,aperturas,online,offline,dos jugadores,partida,problemas
