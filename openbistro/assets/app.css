@@ -214,21 +214,28 @@ blockquote { margin: 0; padding: 12px 16px; border-left: 3px solid var(--coral);
 .tb-text small { font-size: clamp(.62rem, 1.5cqi, .85rem); font-weight: 550; }
 .tb-text sav-icon { font-size: clamp(.8rem, 2cqi, 1.2rem); }
 @container (max-width: 520px) { .tb.small:not(.free) .tb-text small { display: none; } }
-.tb.taken { --top: var(--teal); --edge: var(--teal); --ink: #fff; }
-.tb.ready { --top: var(--yellow); --edge: #d9a215; --ink: #3a2a00; }
-.tb.asks { --top: var(--coral); --edge: #d94b33; --ink: #2b0a04; }
-.tb.booked { --edge: var(--coral); }
+.tb.free { --top: var(--c-free, var(--sav-color-surface)); --edge: var(--c-free-edge, var(--sav-color-border-strong)); --ink: var(--c-free-ink, inherit); }
+.tb.taken { --top: var(--c-taken, var(--teal)); --edge: var(--c-taken-edge, var(--teal)); --ink: var(--c-taken-ink, #fff); }
+.tb.ready { --top: var(--c-ready, var(--yellow)); --edge: var(--c-ready-edge, #d9a215); --ink: var(--c-ready-ink, #3a2a00); }
+.tb.asks { --top: var(--c-asks, var(--coral)); --edge: var(--c-asks-edge, #d94b33); --ink: var(--c-asks-ink, #2b0a04); }
+.tb.booked { --edge: var(--c-booked, var(--coral)); }
 .tb.booked .tb-top { border-style: dashed; }
-.sav-theme-dark .tb.taken { --top: #367686; --edge: #63aabb; }
-@media (prefers-color-scheme: dark) { .sav-theme-auto .tb.taken { --top: #367686; --edge: #63aabb; } }
+.sav-theme-dark .tb.taken { --top: var(--c-taken, #367686); --edge: var(--c-taken-edge, #63aabb); }
+@media (prefers-color-scheme: dark) { .sav-theme-auto .tb.taken { --top: var(--c-taken, #367686); --edge: var(--c-taken-edge, #63aabb); } }
 .legend { display: flex; flex-wrap: wrap; gap: 6px 18px; }
 .legend span { display: inline-flex; align-items: center; gap: 7px; }
 .legend i { width: 14px; height: 14px; border-radius: 5px; border: 2px solid var(--sav-color-border-strong); background: var(--sav-color-surface); }
-.legend .taken { background: var(--teal); border-color: var(--teal); }
-.sav-theme-dark .legend .taken { background: #367686; border-color: #63aabb; }
-@media (prefers-color-scheme: dark) { .sav-theme-auto .legend .taken { background: #367686; border-color: #63aabb; } }
-.legend .ready { background: var(--yellow); border-color: #d9a215; }
-.legend .asks { background: var(--coral); border-color: #d94b33; }
+.legend .free { background: var(--c-free, var(--sav-color-surface)); border-color: var(--c-free-edge, var(--sav-color-border-strong)); }
+.legend .taken { background: var(--c-taken, var(--teal)); border-color: var(--c-taken-edge, var(--teal)); }
+.sav-theme-dark .legend .taken { background: var(--c-taken, #367686); border-color: var(--c-taken-edge, #63aabb); }
+@media (prefers-color-scheme: dark) { .sav-theme-auto .legend .taken { background: var(--c-taken, #367686); border-color: var(--c-taken-edge, #63aabb); } }
+.legend .ready { background: var(--c-ready, var(--yellow)); border-color: var(--c-ready-edge, #d9a215); }
+.legend .asks { background: var(--c-asks, var(--coral)); border-color: var(--c-asks-edge, #d94b33); }
+.legend .booked { border: 2px dashed var(--c-booked, var(--coral)); }
+.painted .tile.st-free { background: var(--c-free, #ffffff); color: var(--c-free-ink, #10201f); }
+.painted .tile.st-taken { background: var(--c-taken, var(--teal)); color: var(--c-taken-ink, #fff); }
+.painted .tile.st-ready { background: var(--c-ready, var(--yellow)); color: var(--c-ready-ink, #3a2a00); }
+.painted .tile.st-asks { background: var(--c-asks, var(--coral)); color: var(--c-asks-ink, #2b0a04); }
 
 /* arranging the tables */
 .arrange { display: grid; gap: 20px; align-items: start; }
@@ -341,9 +348,9 @@ sav-number-input { min-width: 0; width: 100%; }
 
 /* shared tables: chairs with a number, and the seats of a party */
 .tb-body i span { position: absolute; inset: 0; display: grid; place-items: center; font: 650 clamp(.55rem, 1.35cqi, .8rem)/1 var(--sav-font); transform: rotate(calc(-1 * var(--turn, 0deg))); color: var(--sav-color-text); }
-.tb-body i.on { background: var(--teal); }
-.sav-theme-dark .tb-body i.on { background: #63aabb; }
-@media (prefers-color-scheme: dark) { .sav-theme-auto .tb-body i.on { background: #63aabb; } }
+.tb-body i.on { background: var(--c-taken, var(--teal)); }
+.sav-theme-dark .tb-body i.on { background: var(--c-taken, #63aabb); }
+@media (prefers-color-scheme: dark) { .sav-theme-auto .tb-body i.on { background: var(--c-taken, #63aabb); } }
 .seat-plan .plan { border: 0; background: none; }
 .seat-plan .tb { cursor: default; }
 .seat-plan .tb-text { display: none; }

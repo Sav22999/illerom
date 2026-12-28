@@ -1,5 +1,10 @@
 [
   {
+    "v": "0.7.1", "date": "2026-12-28", "items": [
+      ["Choose the colours of the tables (free, taken, ready to serve, needing you, booked) in the settings of the venue; OpenBistro says when two of them look alike", "Scegli i colori dei tavoli (liberi, occupati, pronti da servire, che hanno bisogno di te, prenotati) nelle impostazioni del locale; OpenBistro avvisa se due si confondono"]
+    ]
+  },
+  {
     "v": "0.7.0", "date": "2026-12-28", "items": [
       ["Statistics: takings, covers, bills, what each person spends and how long a table lasts, always against the days before", "Statistiche: incassi, coperti, conti, quanto spende ogni persona e quanto dura un tavolo, sempre a confronto con i giorni prima"],
       ["Day by day and hour by hour, to know when more hands are needed", "Giorno per giorno e ora per ora, per sapere quando servono più persone"],

@@ -20,6 +20,7 @@ const LATER_COLUMNS = [
         'service' => "DECIMAL(4,1) UNSIGNED NOT NULL DEFAULT 0 COMMENT 'percent'",
         'rev' => "BIGINT UNSIGNED NOT NULL DEFAULT 1 COMMENT 'grows at every change of the daily work: the screens ask for it to know whether to read again'",
         'table_orders' => "TINYINT UNSIGNED NOT NULL DEFAULT 0 COMMENT 'orders from the QR code of the table: 0 off, 1 the staff confirms them, 2 straight to the kitchen'",
+        'colors' => "VARCHAR(200) CHARACTER SET ascii NOT NULL DEFAULT '' COMMENT 'the colours of the states of the tables that the venue has changed, JSON'",
         'book_on' => 'TINYINT UNSIGNED NOT NULL DEFAULT 0',
         'book_confirm' => "TINYINT UNSIGNED NOT NULL DEFAULT 1 COMMENT '1: the staff confirms each booking'",
         'book_people' => 'TINYINT UNSIGNED NOT NULL DEFAULT 8',

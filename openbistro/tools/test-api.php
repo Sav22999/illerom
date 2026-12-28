@@ -350,6 +350,13 @@ err('the kitchen takes no orders', $k->call('order.open', $on + ['table' => $t1]
 err('nor edits the menu', $k->call('item.save', $dish + $on), 'unauthenticated');
 err('another venue is not here', $w->call('floor', null, ['venue' => $other]), 'not_found');
 ok('the kitchen says what has run out', $k->call('item.stock', $on + ['id' => $cola, 'soldOut' => 'today'])['item']['soldOut'] === 'today');
+ok('the colours of the tables', $anna->call('floor.colors', $on + ['colors' => ['taken' => '#112233', 'free' => '#EEEEEE']])['ok']);
+ok('are for everybody', $w->call('floor', null, $on)['colors'] === ['taken' => '#112233', 'free' => '#eeeeee']);
+err('only colours', $anna->call('floor.colors', $on + ['colors' => ['taken' => 'red']]), 'color_invalid');
+err('only of these states', $anna->call('floor.colors', $on + ['colors' => ['x' => '#112233']]), 'color_invalid');
+err('waiters do not change them', $w->call('floor.colors', $on + ['colors' => null]), 'unauthenticated');
+$anna->call('floor.colors', $on + ['colors' => null]);
+ok('and back to the original', $w->call('floor', null, $on)['colors'] === null);
 $rev = $w->call('floor', null, $on)['rev'];
 ok('the plan is still the same', $w->call('floor', null, $on + ['rev' => $rev])['same'] ?? false);
 $o = $w->call('order.open', $on + ['table' => $t1, 'people' => 3])['order'];

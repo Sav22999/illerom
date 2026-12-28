@@ -10,6 +10,7 @@ import { api } from './store.js';
 import { floorPlan, tableButton, seatPicker, seatsText } from './floor.js';
 import { editor } from './rooms.js';
 import { codes } from './codes.js';
+import { paint } from './colors.js';
 import { arranger, arrange, chairsNow, moveAll, moveSome, tablesOf } from './moves.js';
 import { cutText, lineDiscount, linePrice } from './discount.js';
 
@@ -27,6 +28,8 @@ export async function page(box, v, sub, live) {
 
 const people = (n) => (n === 1 ? t('one_person') : t('n_people', { n }));
 export const orderName = (o) => (o.kind === 'table' || o.tableName ? t('table_n', { name: o.tableName }) + (o.seats?.length ? ` · ${seatsText(o.seats)}` : '') : o.name || t('takeaway_n', { n: o.number }));
+
+const stateTile = (ic, cls) => { const x = tile(ic, { free: 4, taken: 3, ready: 2, asks: 1 }[cls]); x.classList.add('st-' + cls); return x; };
 
 /** What a table needs, the most urgent first: [class, icon, words]. */
 function need(o) {
@@ -58,6 +61,7 @@ function floor(box, v, first) {
   const seated = (tb) => new Map(parties(tb.id).flatMap((o) => o.seats.map((n) => [n, o])));
   const booked = (id) => (d.bookings || []).find((b) => b.table === id);
   const draw = () => {
+    paint(d.colors);
     const room = d.rooms.find((r) => r.id === kept.room) || d.rooms[0];
     const all = d.rooms.flatMap((r) => r.tables);
     const loose = d.orders.filter((o) => !all.some((x) => x.id === o.table));
@@ -82,16 +86,16 @@ function floor(box, v, first) {
         if (tb.shared) { const on = seated(tb); return tableButton(tb, room, { cls: cls + ' shared', ic, label: describe(tb), title: words, chair: (n) => [on.has(n) ? 'on' : '', ''], lines: [`${on.size}/${tb.places}`], onclick: () => open(tb) }); }
         if (o && o.table !== tb.id) return tableButton({ ...tb, chairs: chairsNow(tb, d.orders) }, room, { cls, ic: 'combine', label: describe(tb), title: words, lines: [], onclick: () => open(tb) });
         return tableButton({ ...tb, chairs: chairsNow(tb, d.orders) }, room, { cls: !o && b ? 'free booked' : cls, ic, label: describe(tb), title: words, lines: o ? [`${o.people} · ${elapsed(o.opened)}`] : b ? [clockTime(b.date)] : [String(tb.places)], onclick: () => open(tb) });
-      })), h('div.legend.small.muted', [['free', t('free')], ['taken', t('taken')], ['ready', t('ready_to_serve')], ['asks', t('needs_you')]].map(([c, w]) => h('span', h('i.' + c, { 'aria-hidden': 'true' }), w))));
+      })), h('div.legend.small.muted', [['free', t('free')], ['taken', t('taken')], ['ready', t('ready_to_serve')], ['asks', t('needs_you')], room.tables.some((x) => !at(x.id) && booked(x.id)) ? ['booked', t('booked')] : null].filter(Boolean).map(([c, w]) => h('span', h('i.' + c, { 'aria-hidden': 'true' }), w))));
     } else if (room) {
       parts.push(...d.rooms.map((r) => h('section.stack.tight', d.rooms.length > 1 ? title(r.name) : null, h('sav-list', { appearance: 'card' }, r.tables.map((tb) => {
         const o = at(tb.id), b = booked(tb.id), [cls, ic, words] = state(tb);
-        if (tb.shared) { const all = parties(tb.id); return item(t('table_n', { name: tb.name }), { button: true, onclick: () => open(tb), prefix: tile(ic || 'users', { free: 4, taken: 3, ready: 2, asks: 1 }[cls]), description: [words, t('seats_taken', { n: seated(tb).size, of: tb.places }), all.length ? t(all.length === 1 ? 'one_party' : 'n_parties', { n: all.length }) : null].filter(Boolean).join(' · '), suffix: all.length ? h('strong', money(all.reduce((s, x) => s + x.total, 0), v.currency)) : null }); }
+        if (tb.shared) { const all = parties(tb.id); return item(t('table_n', { name: tb.name }), { button: true, onclick: () => open(tb), prefix: stateTile(ic || 'users', cls), description: [words, t('seats_taken', { n: seated(tb).size, of: tb.places }), all.length ? t(all.length === 1 ? 'one_party' : 'n_parties', { n: all.length }) : null].filter(Boolean).join(' · '), suffix: all.length ? h('strong', money(all.reduce((s, x) => s + x.total, 0), v.currency)) : null }); }
         if (o && o.table !== tb.id) return null; // it is in the row of the table it was put together with
-        return item(o ? orderName(o) : t('table_n', { name: tb.name }), { button: true, onclick: () => open(tb), prefix: tile(ic || 'armchair', { free: 4, taken: 3, ready: 2, asks: 1 }[cls]), description: o ? `${words} · ${people(o.people)} · ${elapsed(o.opened)}` : `${words} · ${t('n_places', { n: tb.places })}${b ? ' · ' + t('booked_at', { time: clockTime(b.date) }) : ''}`, suffix: o ? h('strong', money(o.total, v.currency)) : null });
+        return item(o ? orderName(o) : t('table_n', { name: tb.name }), { button: true, onclick: () => open(tb), prefix: stateTile(ic || 'armchair', cls), description: o ? `${words} · ${people(o.people)} · ${elapsed(o.opened)}` : `${words} · ${t('n_places', { n: tb.places })}${b ? ' · ' + t('booked_at', { time: clockTime(b.date) }) : ''}`, suffix: o ? h('strong', money(o.total, v.currency)) : null });
       })))));
     } else parts.push(h('sav-card', empty('armchair', t('no_rooms'), t(canEdit ? 'no_rooms_text' : 'no_rooms_staff'), canEdit ? primary(t('rooms_edit'), { icon: 'edit', size: 'lg', href: `${v.base}/tables/edit` }) : null)));
-    if (loose.length) parts.push(h('section.stack.tight', title(t('takeaways')), h('sav-list', { appearance: 'card' }, loose.map((o) => { const [cls, ic, words] = need(o); return item(orderName(o), { href: `${v.base}/tables/${o.id}`, prefix: tile(ic || 'shopping-bag', { taken: 3, ready: 2, asks: 1 }[cls]), description: [words, o.due ? t('for_time', { time: clockTime(o.due) }) : elapsed(o.opened), o.chairs.length ? t('extra_chairs', { n: o.chairs.reduce((s, c) => s + c.n, 0) }) : null, o.phone].filter(Boolean).join(' · '), suffix: h('strong', money(o.total, v.currency)) }); }))));
+    if (loose.length) parts.push(h('section.stack.tight', title(t('takeaways')), h('sav-list', { appearance: 'card' }, loose.map((o) => { const [cls, ic, words] = need(o); return item(orderName(o), { href: `${v.base}/tables/${o.id}`, prefix: stateTile(ic || 'shopping-bag', cls), description: [words, o.due ? t('for_time', { time: clockTime(o.due) }) : elapsed(o.opened), o.chairs.length ? t('extra_chairs', { n: o.chairs.reduce((s, c) => s + c.n, 0) }) : null, o.phone].filter(Boolean).join(' · '), suffix: h('strong', money(o.total, v.currency)) }); }))));
     put(out, parts);
   };
   const views = h('sav-chip-group', { 'aria-label': t('view'), value: view, required: true }, [['map', t('view_map')], ['list', t('view_list')]].map(([k, w]) => h('sav-chip', { value: k, size: 'lg' }, w)));
@@ -138,7 +142,7 @@ function share(v, tb, orders, bookings) {
   let picker = room ? seatPicker(tb, taken, 2) : null;
   const seat = (b) => { booking = b; picker = seatPicker(tb, taken, b.people); note.value = b.name; put(seats, picker); };
   const box = dialog({ title: t('table_n', { name: tb.name }), width: '32rem', body: h('div.stack.big',
-    orders.length ? h('section.stack.tight', title(t('who_is_here')), h('sav-list', { appearance: 'card' }, orders.map((o) => { const [cls, ic, words] = need(o); return item(seatsText(o.seats), { button: true, onclick: () => { box.hide(); go(`${v.base}/tables/${o.id}`); }, prefix: tile(ic || 'users', { taken: 3, ready: 2, asks: 1 }[cls]), description: `${words} · ${elapsed(o.opened)}`, suffix: h('strong', money(o.total, v.currency)) }); }))) : null,
+    orders.length ? h('section.stack.tight', title(t('who_is_here')), h('sav-list', { appearance: 'card' }, orders.map((o) => { const [cls, ic, words] = need(o); return item(seatsText(o.seats), { button: true, onclick: () => { box.hide(); go(`${v.base}/tables/${o.id}`); }, prefix: stateTile(ic || 'users', cls), description: `${words} · ${elapsed(o.opened)}`, suffix: h('strong', money(o.total, v.currency)) }); }))) : null,
     room ? h('section.stack.tight', orders.length ? title(t('who_arrives')) : null, bookings.map((b) => btn(t('seat_booking', { name: b.name, n: b.people, time: clockTime(b.date) }), { icon: 'calendar', block: true, onclick: () => { seat(b); } })), put(seats, picker), note) : h('sav-alert', t('table_full'))),
   actions: room ? [{ label: t('cancel') }, { label: t('open_table'), primary: true, run: async () => {
     if (!picker.seats.length) throw { code: 'choose_seats' };

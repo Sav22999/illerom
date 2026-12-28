@@ -225,7 +225,7 @@ function orders_route(string $r): void
             only('GET');
             [$v] = worker(venue_id(), 'orders', false);
             same_revision($v);
-            send_json(['ok' => true, 'rev' => (string)$v['rev'], 'now' => iso(now_utc()), 'rooms' => rooms_of($v), 'orders' => open_orders($v), 'bookings' => floor_bookings($v), 'cover' => (int)$v['cover']]);
+            send_json(['ok' => true, 'rev' => (string)$v['rev'], 'now' => iso(now_utc()), 'rooms' => rooms_of($v), 'orders' => open_orders($v), 'bookings' => floor_bookings($v), 'colors' => colors_of($v), 'cover' => (int)$v['cover']]);
 
         case 'order':
             only('GET');

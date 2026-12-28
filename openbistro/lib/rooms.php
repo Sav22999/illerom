@@ -88,9 +88,31 @@ function seats_stay(int $id, bool $shared, int $places): void
     if ($shared && order_at($id) && !seats_taken($id)) fail('table_busy', 409); // it is part of a larger table now
 }
 
+const TABLE_STATES = ['free', 'taken', 'ready', 'asks', 'booked'];
+
+/** The colours that the venue has changed: {state: "#rrggbb"}, or null. */
+function colors_of(array $v): ?array
+{
+    return json_decode((string)$v['colors'], true) ?: null;
+}
+
 function rooms_route(string $r): void
 {
     switch ($r) {
+        case 'floor.colors': // {venue, colors: {free?, taken?, ready?, asks?, booked?} | null}: the states left out keep the original
+            $u = writer();
+            [$v] = my_venue(venue_id(), $u, 'venue.edit');
+            $in = body()['colors'] ?? null;
+            if ($in !== null && !is_array($in)) fail('bad_request', 422);
+            $out = [];
+            foreach ($in ?? [] as $k => $c) {
+                if (!in_array($k, TABLE_STATES, true) || !is_string($c) || !preg_match('/^#[0-9a-f]{6}$/i', $c)) fail('color_invalid', 422);
+                $out[$k] = strtolower($c);
+            }
+            q('UPDATE ' . t('venues') . ' SET colors = ? WHERE id = ?', [$out ? json_encode($out) : '', $v['id']]);
+            touch_venue((int)$v['id']);
+            send_json(['ok' => true]);
+
         case 'room.save': // {venue, id?, name, w, h}
             $u = writer();
             $id = atomic(function () use ($u): int {
