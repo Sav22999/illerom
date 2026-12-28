@@ -41,12 +41,19 @@ bash native/apple/tools/dmg.sh openbistro OpenBistro /tmp/dmg
 
 ### Once, for the App Store
 
-1. Join the Apple Developer Program, write the Team ID as `teamId` in `apps.json` and run the generator: it also writes
-   `.well-known/apple-app-site-association`, which opens the links of a project in its app.
+1. Done: the Team ID is `teamId` in `apps.json`. With it the generator also writes `.well-known/apple-app-site-association`,
+   which opens the links of a project in its app.
 2. In App Store Connect create a key with the role Admin (Users and Access › Integrations) and store the three secrets listed at
    the top of `.github/workflows/apple-release.yml`.
 3. In App Store Connect create each app (My Apps › +) with its bundle id (`com.saverio.…`, the same as on Android), for iOS and macOS.
 4. Copy the texts from `store/<app>/`, add the screenshots, answer the privacy questions, and submit.
+
+### The DMGs for Mac without a notice
+
+`tools/dmg.sh` signs with the certificate "Developer ID Application" of the keychain, when there is one. To have Apple check
+(notarize) the app too: `NOTARY_PROFILE=<name> bash native/apple/tools/dmg.sh …`, with the access saved once by
+`xcrun notarytool store-credentials <name>`; on GitHub, the two secrets of the certificate listed in the workflow. When every
+published DMG is notarized, `"macNotarized": true` in `apps.json` takes the notice away from the pages of the projects.
 
 ## Windows and Linux
 
@@ -70,5 +77,8 @@ Raise the version of an app in `apps.json` (and run the Apple generator): when i
 | `desktop-release.yml` | builds, installs and tests on Windows, Debian, Ubuntu and Fedora, then the GitHub release `desktop-<app>-v<version>` |
 | `apple-release.yml` | the GitHub release `mac-<app>-v<version>` with the DMG; with the secrets, the upload to App Store Connect (`appstore-<app>-v<version>`) |
 | `android-release.yml` | started by hand: the signed APK on GitHub and a draft on Google Play |
+
+The page of each project on Illerom (`pages/project.php`) links the files of the versions in `apps.json`: after a push with a new
+version those links work once the release is out, in about a quarter of an hour.
 
 What is new goes in `apps.json`, next to the version: `"news": { "en": ["…"], "it": ["…"] }`.

@@ -34,13 +34,13 @@ if (what === 'list') {
   console.log(JSON.stringify(chosen.filter((a) => !tags.has(a.tag))));
 } else {
   const { slug, name } = chosen[0], a = apps.find((x) => x.slug === slug), out = [];
-  const news = a[KINDS[kind]].news || {};
+  const news = a[KINDS[kind]].news || {}, known = !!folder && fs.existsSync(path.join(folder, 'notarized')); // apple/tools/dmg.sh
   for (const [l, first, head, how] of [
     ['en', `First version of ${name} for ${kind === 'mac' ? 'Mac' : 'Windows and Linux'}.`, 'Install', kind === 'mac'
-      ? ['Open the .dmg and drag the app to Applications. For Macs with Apple silicon or Intel, macOS 14 or newer.', 'The app is not registered with Apple: the first time macOS stops it. Open **System Settings › Privacy & Security** and choose **Open Anyway**.']
+      ? ['Open the .dmg and drag the app to Applications. For Macs with Apple silicon or Intel, macOS 14 or newer.', ...known ? ['Signed, and checked by Apple.'] : ['The app is not registered with Apple: the first time macOS stops it. Open **System Settings › Privacy & Security** and choose **Open Anyway**.']]
       : [`**Windows 10 and 11**: open \`${name}-Setup-x64.exe\`. It is not signed: if Windows shows a notice, choose **More info › Run anyway**. Then it updates by itself.`, `**Debian, Ubuntu**: \`sudo apt install ./${name}-x64.deb\``, `**Fedora**: \`sudo dnf install ./${name}-x64.rpm\``]],
     ['it', `Prima versione di ${name} per ${kind === 'mac' ? 'Mac' : 'Windows e Linux'}.`, 'Installazione', kind === 'mac'
-      ? ['Apri il .dmg e trascina l’app in Applicazioni. Per Mac con chip Apple o Intel, da macOS 14 in poi.', 'L’app non è registrata presso Apple: la prima volta macOS la blocca. Apri **Impostazioni di Sistema › Privacy e sicurezza** e scegli **Apri comunque**.']
+      ? ['Apri il .dmg e trascina l’app in Applicazioni. Per Mac con chip Apple o Intel, da macOS 14 in poi.', ...known ? ['Firmata, e controllata da Apple.'] : ['L’app non è registrata presso Apple: la prima volta macOS la blocca. Apri **Impostazioni di Sistema › Privacy e sicurezza** e scegli **Apri comunque**.']]
       : [`**Windows 10 e 11**: apri \`${name}-Setup-x64.exe\`. Non è firmato: se Windows mostra un avviso, scegli **Ulteriori informazioni › Esegui comunque**. Poi si aggiorna da sola.`, `**Debian, Ubuntu**: \`sudo apt install ./${name}-x64.deb\``, `**Fedora**: \`sudo dnf install ./${name}-x64.rpm\``]],
   ]) out.push(`${a.about[l]?.[0] || ''}\n`, ...[news[l] || first].flat().map((x) => `- ${x}`), `\n### ${head}\n`, ...how.map((x) => `- ${x}`), '');
   if (folder) {

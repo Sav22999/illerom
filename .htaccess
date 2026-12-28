@@ -1,5 +1,10 @@
 DirectoryIndex index.php index.html
 
+# The links of the projects that open in their apps on iPhone, iPad and Mac (native/apple/generate.mjs): Apple wants JSON
+<Files "apple-app-site-association">
+  ForceType application/json
+</Files>
+
 # Nothing to see in hidden files, data, notes and credentials (each project has its own rules too)
 <FilesMatch "^\.|^credentials([-.].*)?\.php$|^maintenance-sample\.json$|\.(sql|sql\.gz|enc|part|log|bak|old|swp|ini|env|md|jks|keystore|properties|gradle|kts)$|~$">
   <IfModule mod_authz_core.c>

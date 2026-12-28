@@ -1,5 +1,6 @@
 {
-  "teamId": "",
+  "teamId": "JS634X6NCZ",
+  "macNotarized": false,
   "apps": {
     "chess": { "apple": { "version": "1.0.0", "category": "board-games" } },
     "thinkhop": { "apple": { "version": "1.0.0", "category": "puzzle-games" } },

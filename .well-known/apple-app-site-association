@@ -1,0 +1,230 @@
+{
+  "applinks": {
+    "details": [
+      {
+        "appIDs": [
+          "JS634X6NCZ.com.saverio.chess"
+        ],
+        "components": [
+          {
+            "/": "/chess/api/*",
+            "exclude": true
+          },
+          {
+            "/": "/chess/*"
+          }
+        ]
+      },
+      {
+        "appIDs": [
+          "JS634X6NCZ.com.saverio.thinkhop"
+        ],
+        "components": [
+          {
+            "/": "/thinkhop/api/*",
+            "exclude": true
+          },
+          {
+            "/": "/thinkhop/*"
+          }
+        ]
+      },
+      {
+        "appIDs": [
+          "JS634X6NCZ.com.saverio.sudoku"
+        ],
+        "components": [
+          {
+            "/": "/sudoku/api/*",
+            "exclude": true
+          },
+          {
+            "/": "/sudoku/*"
+          }
+        ]
+      },
+      {
+        "appIDs": [
+          "JS634X6NCZ.com.saverio.forkville"
+        ],
+        "components": [
+          {
+            "/": "/forkville/api/*",
+            "exclude": true
+          },
+          {
+            "/": "/forkville/*"
+          }
+        ]
+      },
+      {
+        "appIDs": [
+          "JS634X6NCZ.com.saverio.prismmine"
+        ],
+        "components": [
+          {
+            "/": "/prism-mine/api/*",
+            "exclude": true
+          },
+          {
+            "/": "/prism-mine/*"
+          }
+        ]
+      },
+      {
+        "appIDs": [
+          "JS634X6NCZ.com.saverio.connectfour"
+        ],
+        "components": [
+          {
+            "/": "/connect-four/api/*",
+            "exclude": true
+          },
+          {
+            "/": "/connect-four/*"
+          }
+        ]
+      },
+      {
+        "appIDs": [
+          "JS634X6NCZ.com.saverio.letterhop"
+        ],
+        "components": [
+          {
+            "/": "/letterhop/api/*",
+            "exclude": true
+          },
+          {
+            "/": "/letterhop/*"
+          }
+        ]
+      },
+      {
+        "appIDs": [
+          "JS634X6NCZ.com.saverio.jigsaw"
+        ],
+        "components": [
+          {
+            "/": "/jigsaw/api/*",
+            "exclude": true
+          },
+          {
+            "/": "/jigsaw/*"
+          }
+        ]
+      },
+      {
+        "appIDs": [
+          "JS634X6NCZ.com.saverio.seabattle"
+        ],
+        "components": [
+          {
+            "/": "/sea-battle/api/*",
+            "exclude": true
+          },
+          {
+            "/": "/sea-battle/*"
+          }
+        ]
+      },
+      {
+        "appIDs": [
+          "JS634X6NCZ.com.saverio.faceguess"
+        ],
+        "components": [
+          {
+            "/": "/faceguess/api/*",
+            "exclude": true
+          },
+          {
+            "/": "/faceguess/*"
+          }
+        ]
+      },
+      {
+        "appIDs": [
+          "JS634X6NCZ.com.saverio.foodtrack"
+        ],
+        "components": [
+          {
+            "/": "/foodtrack/api/*",
+            "exclude": true
+          },
+          {
+            "/": "/foodtrack/*"
+          }
+        ]
+      },
+      {
+        "appIDs": [
+          "JS634X6NCZ.com.saverio.mycurriculum"
+        ],
+        "components": [
+          {
+            "/": "/mycurriculum/api/*",
+            "exclude": true
+          },
+          {
+            "/": "/mycurriculum/*"
+          }
+        ]
+      },
+      {
+        "appIDs": [
+          "JS634X6NCZ.com.saverio.fucina"
+        ],
+        "components": [
+          {
+            "/": "/fucina/api/*",
+            "exclude": true
+          },
+          {
+            "/": "/fucina/*"
+          }
+        ]
+      },
+      {
+        "appIDs": [
+          "JS634X6NCZ.com.saverio.giftwise"
+        ],
+        "components": [
+          {
+            "/": "/giftwise/api/*",
+            "exclude": true
+          },
+          {
+            "/": "/giftwise/*"
+          }
+        ]
+      },
+      {
+        "appIDs": [
+          "JS634X6NCZ.com.saverio.openbistro"
+        ],
+        "components": [
+          {
+            "/": "/openbistro/api/*",
+            "exclude": true
+          },
+          {
+            "/": "/openbistro/*"
+          }
+        ]
+      },
+      {
+        "appIDs": [
+          "JS634X6NCZ.com.saverio.shhanta"
+        ],
+        "components": [
+          {
+            "/": "/shhanta/api/*",
+            "exclude": true
+          },
+          {
+            "/": "/shhanta/*"
+          }
+        ]
+      }
+    ]
+  }
+}

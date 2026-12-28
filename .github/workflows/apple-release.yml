@@ -11,7 +11,9 @@
 # each app created once in App Store Connect, and three secrets of the repository (Settings › Secrets and variables › Actions):
 #   APPLE_API_KEY_ID, APPLE_API_ISSUER_ID   of a key with the role Admin (App Store Connect › Users and Access › Integrations)
 #   APPLE_API_KEY_BASE64                    its .p8 file in base64 (base64 -i AuthKey_XXXX.p8 | pbcopy)
-# Without them this step is skipped, and the rest works.
+# Without them this step is skipped, and the rest works. With two more the DMGs are signed and checked by Apple (notarized with the
+# key above), and macOS opens them without a notice; then "macNotarized" in native/apps.json is true, for the pages of the site:
+#   APPLE_DEVELOPER_ID_P12_BASE64, APPLE_DEVELOPER_ID_P12_PASSWORD   the certificate "Developer ID Application", from Keychain Access
 name: Apple release
 
 on:
@@ -77,11 +79,31 @@ jobs:
             xcodebuild -quiet -project native/apple/Illerom.xcodeproj -scheme "$a" -configuration Release -destination 'generic/platform=iOS Simulator' -derivedDataPath "$RUNNER_TEMP/build" CODE_SIGNING_ALLOWED=NO build
             echo "::endgroup::"
           done
+      - name: The certificate of the apps for Mac
+        if: github.ref == 'refs/heads/main' && needs.plan.outputs.mac != '[]'
+        env: { P12: '${{ secrets.APPLE_DEVELOPER_ID_P12_BASE64 }}', P12_PASSWORD: '${{ secrets.APPLE_DEVELOPER_ID_P12_PASSWORD }}', KEY: '${{ secrets.APPLE_API_KEY_BASE64 }}' }
+        run: |
+          if [ -z "$P12" ] || [ -z "$KEY" ]; then echo "::notice::No Developer ID certificate, or no key of App Store Connect: the DMGs are signed ad hoc"; exit 0; fi
+          umask 077
+          chain="$RUNNER_TEMP/apps.keychain-db"; pass=$(openssl rand -hex 24)
+          echo "$P12" | base64 -d > "$RUNNER_TEMP/id.p12"
+          echo "$KEY" | base64 -d > "$RUNNER_TEMP/AuthKey.p8"
+          security create-keychain -p "$pass" "$chain"
+          security set-keychain-settings -lut 21600 "$chain"
+          security unlock-keychain -p "$pass" "$chain"
+          security import "$RUNNER_TEMP/id.p12" -k "$chain" -P "$P12_PASSWORD" -T /usr/bin/codesign
+          security set-key-partition-list -S apple-tool:,apple:,codesign: -s -k "$pass" "$chain" > /dev/null
+          security list-keychains -d user -s "$chain" $(security list-keychains -d user | tr -d '"')
+          rm "$RUNNER_TEMP/id.p12"
       - name: Mac
+        env: { NEW: '${{ needs.plan.outputs.mac }}', APPLE_API_KEY_ID: '${{ secrets.APPLE_API_KEY_ID }}', APPLE_API_ISSUER_ID: '${{ secrets.APPLE_API_ISSUER_ID }}' }
         run: |
           echo "$APPS" | jq -r '.[] | "\(.slug)\t\(.name)"' | while IFS=$'\t' read -r slug name; do
-            BUILD="$RUNNER_TEMP/build" bash native/apple/tools/dmg.sh "$slug" "$name" "dmg/$slug" < /dev/null
+            key= # only what is about to be released goes to Apple
+            if [ -f "$RUNNER_TEMP/AuthKey.p8" ] && echo "$NEW" | jq -e --arg s "$slug" 'any(.slug == $s)' > /dev/null; then key="$RUNNER_TEMP/AuthKey.p8"; fi
+            APPLE_API_KEY="$key" BUILD="$RUNNER_TEMP/build" bash native/apple/tools/dmg.sh "$slug" "$name" "dmg/$slug" < /dev/null
           done
+          rm -f "$RUNNER_TEMP/AuthKey.p8"
       - name: One of them opens
         run: |
           set -- dmg/*/*.dmg
