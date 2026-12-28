@@ -783,6 +783,20 @@ sav-card:not(:defined) {
     margin-top: .6rem;
 }
 
+/* the apps for computers of a project */
+#computer {
+    scroll-margin-top: 6rem;
+}
+
+.files {
+    margin: 0 0 1rem;
+}
+
+.files ~ .note {
+    max-width: 40em;
+    margin-top: .4rem;
+}
+
 .pbody {
     display: grid;
     grid-template-columns: minmax(0, 1fr) minmax(17rem, 23rem);
@@ -1603,6 +1617,15 @@ a, button {
     }
 
     .phero .actions sav-button:first-child, .phero .actions sav-button:nth-child(2):last-child {
+        grid-column: 1 / -1;
+    }
+
+    /* from a phone the files for computers are further down, not at the top */
+    .phero .actions .to-files {
+        display: none;
+    }
+
+    .phero .actions sav-button:nth-child(2):has(+ .to-files) {
         grid-column: 1 / -1;
     }
 

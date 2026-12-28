@@ -31,12 +31,13 @@ if ($page === 'home') {
     $app = ['@type' => $game ? ['VideoGame', 'WebApplication'] : 'WebApplication', '@id' => $url . '#app', 'name' => $p['name'], 'headline' => $p[$lang][0],
         'description' => $p[$lang][1], 'featureList' => $p[$lang][2], 'inLanguage' => $p['langs'], 'isAccessibleForFree' => true,
         'applicationCategory' => $game ? 'GameApplication' : ($p['cat'] === 'learn' ? 'EducationalApplication' : ($p['cat'] === 'home' ? 'LifestyleApplication' : 'BusinessApplication')),
-        'operatingSystem' => $p['play'] ? 'Web, Android' : 'Web', 'author' => ['@id' => $person['@id']], 'publisher' => ['@id' => $person['@id']],
+        'operatingSystem' => implode(', ', systems($slug, $p)), 'author' => ['@id' => $person['@id']], 'publisher' => ['@id' => $person['@id']],
         'offers' => ['@type' => 'Offer', 'price' => '0', 'priceCurrency' => 'EUR'], 'mainEntityOfPage' => $url];
     if ($p['url'] !== '') $app['url'] = $abs($p['url']);
     if (is_file(ROOT . "/assets/projects/$slug.png")) $app['image'] = $site['url'] . "/assets/projects/$slug.png";
     if (($n = (int)($p['desk'] ?? 0)) > 0) $app['screenshot'] = array_map(fn($j) => $site['url'] . "/assets/projects/$slug/d$j.jpg", range(1, $n));
     if ($src = source_url($p, $site)) $app['sameAs'] = [$src];
+    if ($files = computer_apps($slug, $p)) $app['downloadUrl'] = array_values($files);
     if ($p['play']) $app['installUrl'] = 'https://play.google.com/store/apps/details?id=' . $p['play'];
     $graph[] = $app;
     $graph[] = $crumb([['Illerom', $site['url'] . $base], [$p['name'], $url]]);

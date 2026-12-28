@@ -25,6 +25,32 @@ function app_url(string $slug, array $p): string
     return $p['url'];
 }
 
+/**
+ * The apps of a project for computers, to download from GitHub: ['mac' => …, 'windows' => …, 'deb' => …, 'rpm' => …], only
+ * those that exist. The versions are those of native/apps.json, which the workflows release; so are the names of the files.
+ */
+function computer_apps(string $slug, array $p): array
+{
+    $a = native_config()['apps'][$slug] ?? [];
+    $to = fn(string $kind, string $file) => 'https://github.com/Sav22999/illerom/releases/download/' . $kind . "-$slug-v" . $a[$kind === 'mac' ? 'apple' : 'desktop']['version'] . '/' . $file;
+    $name = str_replace(' ', '', $p['name']);
+    return (isset($a['apple']) ? ['mac' => $to('mac', "$name.dmg")] : [])
+        + (isset($a['desktop']) ? ['windows' => $to('desktop', "$name-Setup-x64.exe"), 'deb' => $to('desktop', "$name-x64.deb"), 'rpm' => $to('desktop', "$name-x64.rpm")] : []);
+}
+
+/** The systems a project runs on: Web, Android, Mac, Windows, Linux. */
+function systems(string $slug, array $p, string $web = 'Web'): array
+{
+    $c = computer_apps($slug, $p);
+    return array_keys(array_filter([$web => true, 'Android' => $p['play'] !== '', 'Mac' => isset($c['mac']), 'Windows' => isset($c['windows']), 'Linux' => isset($c['deb'])]));
+}
+
+function native_config(): array
+{
+    static $c = null;
+    return $c ??= json_decode((string)@file_get_contents(ROOT . '/native/apps.json'), true) ?: [];
+}
+
 function source_url(array $p, array $site): string
 {
     if ($p['source'] === '') return '';
@@ -129,6 +155,7 @@ function project_facts(string $slug, array $p, array $t, array $site): array
         'Works offline' => $p['offline'] ? 'yes' : 'no',
         'Languages' => implode(', ', array_map(fn($l) => $t['lang_names'][$l] ?? $l, $p['langs'])),
         'Android' => $p['play'] ? 'https://play.google.com/store/apps/details?id=' . $p['play'] : 'no',
+        'For computers' => implode(', ', array_map(fn($k, $u) => ['mac' => 'Mac', 'windows' => 'Windows', 'deb' => 'Debian and Ubuntu', 'rpm' => 'Fedora'][$k] . ' ' . $u, array_keys($c = $p['url'] ? computer_apps($slug, $p) : []), $c)),
         'Price' => 'free, no adverts',
         'Open it' => $open ?: 'not yet',
         'Page' => $site['url'] . "/en/projects/$slug/",

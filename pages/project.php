@@ -4,6 +4,7 @@ $url = app_url($slug, $p);
 $src = source_url($p, $site);
 $open = $p['cat'] === 'games' ? $t['play'] : $t['open'];
 $hasIcon = is_file(ROOT . "/assets/projects/$slug.png");
+$files = $url !== '' ? computer_apps($slug, $p) : [];
 $privacy = $p['privacy'] && $url ? $url . $p['privacy'] : '';
 // same category first, then the others
 $rel = array_filter($projects, fn($x, $k) => $k !== $slug && $x['cat'] === $p['cat'] && $x['url'] !== '', ARRAY_FILTER_USE_BOTH)
@@ -38,6 +39,9 @@ $rel = array_filter($projects, fn($x, $k) => $k !== $slug && $x['cat'] === $p['c
                             if ($src): ?>
                                 <sav-button size="lg" appearance="outline" href="<?= e($src) ?>"><span
                                             slot="prefix"><?= icon('code') ?></span><?= e($t['source']) ?></sav-button>
+                            <?php endif;
+                            if ($files): ?>
+                                <sav-button class="to-files" size="lg" appearance="outline" icon="download" href="#computer"><?= e($t['dl_go']) ?></sav-button>
                             <?php endif; ?>
                         </div>
                         <noscript><p><a href="<?= e($url) ?>"><?= e($open) ?></a><?php if ($src): ?> · <a
@@ -60,7 +64,22 @@ $rel = array_filter($projects, fn($x, $k) => $k !== $slug && $x['cat'] === $p['c
                         <li><?= e($f) ?></li>
                     <?php endforeach; ?>
                 </ul>
-            <?php endif; ?>
+            <?php endif;
+            if ($files): ?>
+                <h2 id="computer"><?= e($t['dl_title']) ?></h2>
+                <div class="actions files">
+                    <?php foreach ($files as $k => $file): ?>
+                        <sav-button appearance="outline" icon="download" href="<?= e($file) ?>"><?= e($t['dl_os'][$k]) ?></sav-button>
+                    <?php endforeach; ?>
+                </div>
+                <noscript><p><?php foreach ($files as $k => $file): ?><a href="<?= e($file) ?>"><?= e($t['dl_os'][$k]) ?></a> <?php endforeach; ?></p></noscript>
+                <p class="note"><?= e(isset($files['windows']) ? $t['dl_need_all'] : $t['dl_need_mac']) ?></p>
+                <?php $first = array_intersect_key($t['dl_first_on'], $files);
+                if (!empty(native_config()['macNotarized'])) unset($first['mac']);
+                if ($first): ?>
+                    <p class="note"><?= e($t['dl_first'] . ' ' . implode(' ', $first)) ?></p>
+                <?php endif;
+            endif; ?>
         </div>
         <aside class="facts" aria-label="<?= e($t['card']) ?>">
             <h2><?= e($t['card']) ?></h2>
@@ -76,7 +95,7 @@ $rel = array_filter($projects, fn($x, $k) => $k !== $slug && $x['cat'] === $p['c
                 <?php if ($url !== ''): ?>
                     <div>
                         <dt><?= e($t['r_where']) ?></dt>
-                        <dd><?= e($t['web'] . ($p['play'] ? ', Android' : '')) ?></dd>
+                        <dd><?= e(implode(', ', systems($slug, $p, $t['web']))) ?></dd>
                     </div>
                     <div>
                         <dt><?= e($t['r_account']) ?></dt>
