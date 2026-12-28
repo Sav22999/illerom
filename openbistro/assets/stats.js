@@ -22,7 +22,7 @@ export async function page(box, v, sub, live) {
   let d = await load();
   if (!live()) return;
   const show = (day, o) => new Intl.DateTimeFormat(loc(), { timeZone: 'UTC', ...o }).format(new Date(day));
-  const range = (a, b) => new Intl.DateTimeFormat(loc(), { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' }).formatRange(new Date(a), new Date(b));
+  const range = (a, b) => new Intl.DateTimeFormat(loc(), { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' }).formatRange(new Date(a), new Date(b)).replace(/\b0(\d)\b/g, '$1');
   const out = h('div.stack.big'), head = h('div.page-head'), about = h('p.muted', { role: 'status' });
   const again = async () => { d = await load(); draw(); };
 

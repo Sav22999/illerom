@@ -69,6 +69,7 @@ function shifts_route(string $r): void
         case 'shifts':
             only('GET');
             [$v, $m] = worker(venue_id(), 'shifts', false);
+            same_revision($v);
             $from = a_day((string)($_GET['from'] ?? ''));
             $to = a_day((string)($_GET['to'] ?? ''));
             if ($to < $from || (strtotime($to) - strtotime($from)) / 86400 > SHIFT_SPAN) fail('date_invalid', 422);
@@ -76,7 +77,7 @@ function shifts_route(string $r): void
             $rows = q('SELECT * FROM ' . t('shifts') . ' WHERE venue_id = ? AND day BETWEEN ? AND ?' . ($edit ? '' : ' AND published = 1') . ' ORDER BY day, starts, id', [$v['id'], $from, $to])->fetchAll();
             $staff = q('SELECT * FROM ' . t('members') . " WHERE venue_id = ? ORDER BY FIELD(role, 'owner', 'manager', 'waiter', 'kitchen', 'bar', 'cashier'), name", [$v['id']])->fetchAll();
             $with = array_flip(array_column($rows, 'member_id'));
-            send_json(['ok' => true, 'from' => $from, 'to' => $to, 'today' => venue_now($v)->format('Y-m-d'), 'me' => (int)$m['id'], 'shifts' => array_map('shift_out', $rows),
+            send_json(['ok' => true, 'rev' => (string)$v['rev'], 'from' => $from, 'to' => $to, 'today' => venue_now($v)->format('Y-m-d'), 'me' => (int)$m['id'], 'shifts' => array_map('shift_out', $rows),
                 'staff' => array_map(fn($x) => ['id' => (int)$x['id'], 'name' => $x['name'], 'role' => $x['role'], 'job' => $x['job'], 'active' => (bool)$x['active']], array_values(array_filter($staff, fn($x) => isset($with[$x['id']]) || $x['active'])))]);
 
         case 'shift.save': // {venue, id?, member, days: [YYYY-MM-DD] (several when it is new), kind, starts, ends, pause, role, note}
@@ -105,6 +106,7 @@ function shifts_route(string $r): void
                     // changed after it was published: the staff sees it again when it is published again
                     else q('UPDATE ' . t('shifts') . ' SET member_id = ?, day = ?, kind = ?, starts = ?, ends = ?, pause = ?, role = ?, note = ?, published = 0 WHERE id = ?', [$x['member_id'], $x['day'], $x['kind'], $x['starts'], $x['ends'], $x['pause'], $x['role'], $x['note'], $old['id']]);
                 }
+                touch_venue((int)$v['id']);
             });
             send_json(['ok' => true]);
 
@@ -112,6 +114,7 @@ function shifts_route(string $r): void
             $u = writer();
             [$v] = my_venue(venue_id(), $u, 'shifts.edit');
             q('DELETE FROM ' . t('shifts') . ' WHERE id = ?', [venue_shift((int)(body()['id'] ?? 0), $v)['id']]);
+            touch_venue((int)$v['id']);
             send_json(['ok' => true]);
 
         case 'shift.copy': // {venue, from, to, days}: the days from $from onto those from $to; what is already there stays
@@ -130,6 +133,7 @@ function shifts_route(string $r): void
                     add_shift($x);
                     $n++;
                 }
+                if ($n) touch_venue((int)$v['id']);
                 return $n;
             });
             send_json(['ok' => true, 'copied' => $n]);
@@ -138,6 +142,7 @@ function shifts_route(string $r): void
             $u = writer();
             [$v] = my_venue(venue_id(), $u, 'shifts.edit');
             $n = q('UPDATE ' . t('shifts') . ' SET published = 1 WHERE venue_id = ? AND day BETWEEN ? AND ? AND published = 0', [$v['id'], a_day(s(body(), 'from', 10)), a_day(s(body(), 'to', 10))])->rowCount();
+            if ($n) touch_venue((int)$v['id']);
             send_json(['ok' => true, 'published' => $n]);
     }
 }

@@ -4,5 +4,6 @@ import * as tables from './tables.js';
 import * as kitchen from './kitchen.js';
 import * as bill from './bill.js';
 import * as bookings from './bookings.js';
+import * as shifts from './shifts.js';
 
-export const DAILY = { tables: tables.page, kitchen: kitchen.page, bill: bill.page, bookings: bookings.page, menu: menu.page };
+export const DAILY = { tables: tables.page, kitchen: kitchen.page, bill: bill.page, bookings: bookings.page, shifts: shifts.page, menu: menu.page };

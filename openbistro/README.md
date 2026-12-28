@@ -21,7 +21,7 @@ The project is built one phase at a time, each usable by itself:
 | 6     | API keys (only for the accounts an administrator turns on) and webhooks                                   | done  |
 | 7     | Bookings, and orders from the table                                                                       | done  |
 | 8     | Statistics                                                                                                | done  |
-| 9     | Shifts of the staff, by week and by month                                                                 |       |
+| 9     | Shifts of the staff, by week and by month                                                                 | done  |
 
 ## How it works
 

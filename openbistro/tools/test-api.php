@@ -765,6 +765,8 @@ ok('published', $anna->call('shift.publish', $range)['published'] === 3 && count
 ok('the week copied onto the next', $anna->call('shift.copy', $on + ['from' => '2027-01-04', 'to' => '2027-01-11', 'days' => 7])['copied'] === 3 && $anna->call('shift.copy', $on + ['from' => '2027-01-04', 'to' => '2027-01-11', 'days' => 7])['copied'] === 0);
 $id = $d['shifts'][0]['id'];
 $anna->call('shift.save', ['id' => $id, 'days' => ['2027-01-04'], 'starts' => '17:00'] + $shift + $on);
+$rev = $w->call('shifts', null, $range)['rev'];
+ok('nothing new since', $w->call('shifts', null, $range + ['rev' => $rev])['same'] ?? false);
 ok('a changed shift is to publish again', count($w->call('shifts', null, $range)['shifts']) === 2);
 ok('deleted', $anna->call('shift.delete', $on + ['id' => $id])['ok'] && count($anna->call('shifts', null, $range)['shifts']) === 2);
 

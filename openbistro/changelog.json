@@ -1,5 +1,13 @@
 [
   {
+    "v": "0.8.0", "date": "2026-12-28", "items": [
+      ["Shifts of the staff, by week and by month: who works, when, in which area, with the hours of each one and how many are at work every day", "Turni dello staff, per settimana e per mese: chi lavora, quando, in quale area, con le ore di ognuno e quanti sono al lavoro ogni giorno"],
+      ["A shift for several days at once, the hours used most with a touch, and a week copied onto the ones after", "Un turno per più giorni in una volta, gli orari più usati con un tocco, e una settimana copiata su quelle dopo"],
+      ["They stay a draft until you publish them: then everybody finds them on their phone and on the tablet of the venue", "Restano una bozza finché non li pubblichi: poi ognuno li trova sul suo telefono e sul tablet del locale"],
+      ["The week printed on one sheet, to hang on the wall", "La settimana stampata su un foglio, da appendere"]
+    ]
+  },
+  {
     "v": "0.7.1", "date": "2026-12-28", "items": [
       ["Choose the colours of the tables (free, taken, ready to serve, needing you, booked) in the settings of the venue; OpenBistro says when two of them look alike", "Scegli i colori dei tavoli (liberi, occupati, pronti da servire, che hanno bisogno di te, prenotati) nelle impostazioni del locale; OpenBistro avvisa se due si confondono"]
     ]
