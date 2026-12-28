@@ -14,11 +14,12 @@ Shhanta is one of the open projects of Illerom (https://www.illerom.eu), by Save
 
 ## Facts
 
-- Status: In testing (It already works, but it may still change a lot.)
+- Status: Stable (It does what it promises and changes little.)
 - Account: Needed to use it
 - Works offline: no
 - Languages: English, Italian
 - Android: no
+- For computers: Mac https://github.com/Sav22999/illerom/releases/download/mac-shhanta-v1.0.0/Shhanta.dmg
 - Price: free, no adverts
 - Open it: https://www.illerom.eu/shhanta/
 - Page: https://www.illerom.eu/en/projects/shhanta/

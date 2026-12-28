@@ -165,7 +165,7 @@ return [
             ['The map of the rooms, with tables to join, move and split', 'Orders reach the kitchen and the bar by themselves', 'A bill in equal parts, by person, by dish or by amount', 'A public menu with allergens, bookings and orders from the table', 'Shifts, statistics and shared tablets with a PIN', 'Free and open source, with no commission']],
     ],
     'shhanta' => [
-        'name' => 'Shhanta', 'accent' => '#0F7A50', 'cat' => 'home', 'level' => 2, 'account' => 'required', 'offline' => false, 'play' => '',
+        'name' => 'Shhanta', 'accent' => '#0F7A50', 'cat' => 'home', 'level' => 3, 'account' => 'required', 'offline' => false, 'play' => '',
         'url' => '/shhanta/', 'source' => 'shhanta', 'privacy' => 'privacy.html', 'langs' => $two, 'shots' => 0,
         'it' => ['Il Secret Santa, senza bigliettini.',
             'Crea un gruppo, manda il link agli amici ed estrai i nomi. Ognuno scopre solo a chi deve fare il regalo, e nemmeno chi organizza sa il resto.',
