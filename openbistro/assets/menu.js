@@ -97,7 +97,7 @@ function categoryBox(v, m, c) {
   const f = {
     name: field(t('cat_name'), c?.name, { maxlength: 80, required: true, autocomplete: 'off' }), description: field(t('description'), c?.description, { maxlength: 300 }),
     name2: field(t('in_lang', { field: t('name'), lang: langIn(lang2 || 'en') }), c?.name2, { maxlength: 80, autocomplete: 'off' }), description2: field(t('in_lang', { field: t('description'), lang: langIn(lang2 || 'en') }), c?.description2, { maxlength: 300 }),
-    station: select(t('station'), c?.station || 'kitchen', STATIONS.map((x) => [x, t('st_' + x)])), course: select(t('course'), String(c?.course || 1), [1, 2, 3, 4, 5].map((n) => [String(n), t('course_n', { n })])),
+    station: select(t('prepared_by'), c?.station || 'kitchen', STATIONS.map((x) => [x, t('st_' + x)])), course: select(t('course'), String(c?.course || 1), [1, 2, 3, 4, 5].map((n) => [String(n), t('course_n', { n })])),
   };
   const tax = m.taxes.length ? taxSelect(m, c?.tax, () => t('as_venue', { rate: rateName(mainRate(m)) })) : null;
   const pub = toggle(t('on_public'), c?.public !== false, t('on_public_help'));

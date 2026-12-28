@@ -78,7 +78,7 @@ async function oneUser(root, id) {
 
 // ------------------------------------------------------------------ venues
 
-const venueRow = (v) => item(v.name, { button: true, prefix: tile(KINDS[v.kind], 3), suffix: v.status === 'suspended' ? badge(t('suspended'), 'danger') : null, description: [v.city, v.owners, t('n_people', { n: v.staff }), day(v.created)].filter(Boolean).join(' · '), onclick: () => oneVenue(v) });
+const venueRow = (v) => item(v.name, { button: true, prefix: tile(KINDS[v.kind], 3), suffix: v.status === 'suspended' ? badge(t('suspended'), 'danger') : null, description: [v.city, v.owners, t('n_staff', { n: v.staff }), day(v.created)].filter(Boolean).join(' · '), onclick: () => oneVenue(v) });
 
 function oneVenue(v) {
   const on = v.status === 'active';

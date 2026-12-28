@@ -3,5 +3,6 @@ import * as menu from './menu.js';
 import * as tables from './tables.js';
 import * as kitchen from './kitchen.js';
 import * as bill from './bill.js';
+import * as bookings from './bookings.js';
 
-export const DAILY = { tables: tables.page, kitchen: kitchen.page, bill: bill.page, menu: menu.page };
+export const DAILY = { tables: tables.page, kitchen: kitchen.page, bill: bill.page, bookings: bookings.page, menu: menu.page };

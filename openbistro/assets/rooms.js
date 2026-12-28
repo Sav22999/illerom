@@ -12,7 +12,7 @@ let last = 0; // the room being arranged
 export function editor(box, v, rooms) {
   const back = () => go(v.base + '/tables');
   const room = rooms.find((r) => r.id === last) || rooms[0];
-  add(box, h('div.page-head', h('div.row.grow', iconBtn('arrow-left', t('back'), back), title(t('rooms_edit'), 1, { subtitle: t('rooms_edit_t') })), btn(t('add_room'), { icon: 'plus', size: 'lg', onclick: () => { roomBox(v, null); } })));
+  add(box, h('div.page-head', h('div.row.grow', iconBtn('arrow-left', t('back'), back), title(t('rooms_edit'), 1, { subtitle: t('rooms_edit_t') })), h('div.row.wrap', rooms.length ? btn(t('qr_tables'), { icon: 'qr-code', size: 'lg', href: v.base + '/tables/qr' }) : null, btn(t('add_room'), { icon: 'plus', size: 'lg', onclick: () => { roomBox(v, null); } }))));
   if (!room) { add(box, h('sav-card', empty('armchair', t('no_rooms'), t('no_rooms_text'), primary(t('add_room'), { icon: 'plus', size: 'lg', onclick: () => { roomBox(v, null); } })))); return; }
   last = room.id;
   const tables = room.tables.map((x) => ({ ...x }));

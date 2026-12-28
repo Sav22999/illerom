@@ -102,7 +102,7 @@ function overview(root, v) {
   const manage = v.can.includes('staff');
   const base = '#/v/' + v.id;
   const step = (done, ic, color, text, desc, href) => item(text, { href, class: done ? 'done' : '', description: desc, prefix: tile(done ? 'check' : ic, color), suffix: done ? badge(t('done'), 'success') : null });
-  const work = sections(v).filter(([k]) => ['tables', 'kitchen', 'bill', 'menu'].includes(k));
+  const work = sections(v).filter(([k]) => ['tables', 'kitchen', 'bill', 'bookings', 'menu'].includes(k));
   add(root,
     h('div.row.head', tile(KINDS[v.kind], 1, true), title(v.name, 1, { subtitle: [place(v), v.address].filter(Boolean).join(' · ') })),
     v.status === 'active' ? h('nav.doors', { 'aria-label': t('work') }, work.map(([k, ic, label], i) => h('a.door', { href: `${base}/${k}` }, tile(ic, (i % 4) + 1, true), h('strong', label)))) : null,

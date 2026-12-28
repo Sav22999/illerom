@@ -6,6 +6,11 @@ declare(strict_types=1);
 require dirname(__DIR__) . '/lib/public.php';
 
 $path = page_path('m');
+if (preg_match('~^([^/]+)/book$~', $path, $m)) {
+    $slug = $m[1];
+    require __DIR__ . '/book.php';
+    exit;
+}
 $up = str_repeat('../', 1 + substr_count($path, '/'));
 $v = public_venue($path);
 if (!$v) page_missing($up);
@@ -42,7 +47,8 @@ page_top($lang, $x, ['title' => $title, 'description' => $text, 'index' => (bool
 <header class="venue"><div class="page">
     <nav class="langs" aria-label="<?= $x['lang'] ?>"><?php foreach (page_langs($v) as $l): ?><a href="?lang=<?= $l ?>" hreflang="<?= $l ?>" lang="<?= $l ?>"<?= $l === $lang ? ' aria-current="true"' : '' ?>><?= language_name($l) ?></a><?php endforeach; ?></nav>
     <?= venue_head($v, $lang, $x, $dishLang) ?>
-
+<?php if ($v['book_on']): ?>    <p><a class="button book" href="<?= e($v['slug']) ?>/book?lang=<?= $ui ?>"><?= icon_svg('calendar-days') . $x['book'] ?></a></p>
+<?php endif; ?>
 </div></header>
 <?php if (count($menu) > 1): ?><nav class="cats" aria-label="<?= $x['categories'] ?>"><div class="page"><?php foreach ($menu as $c): ?><a href="#c<?= $c['id'] ?>"<?= $dishLang === $lang ? '' : " lang=\"$dishLang\"" ?>><?= e($c['name']) ?></a><?php endforeach; ?></div></nav>
 <?php endif; ?><main id="menu" class="page">

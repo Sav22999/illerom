@@ -9,6 +9,7 @@ import { t } from './i18n.js';
 import { api } from './store.js';
 import { floorPlan, tableButton, seatPicker, seatsText } from './floor.js';
 import { editor } from './rooms.js';
+import { codes } from './codes.js';
 import { arranger, arrange, chairsNow, moveAll, moveSome, tablesOf } from './moves.js';
 import { cutText, lineDiscount, linePrice } from './discount.js';
 
@@ -16,6 +17,7 @@ const VIEW = 'openbistro-floor'; // map or list, chosen on this device
 const kept = { room: 0 };
 
 export async function page(box, v, sub, live) {
+  if (sub === 'qr') { if (!v.can.includes('rooms.edit')) throw { code: 'not_found' }; return codes(box, v, live); }
   if (sub && sub !== 'edit') return order(box, v, sub, live);
   const d = await api('floor', null, { venue: v.id });
   if (!live()) return;

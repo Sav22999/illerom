@@ -12,8 +12,8 @@ const PUBLIC_TEXTS = [
         'sold_out' => 'Sold out for today', 'allergens' => 'Allergens', 'none' => 'none', 'ask' => 'ask the staff', 'filter' => 'Allergies and diet', 'without' => 'Hide the dishes with', 'only' => 'Show only',
         'filter_note' => 'The dishes marked “ask the staff” stay on the list: the venue has not declared their allergens yet.', 'nothing' => 'No dish matches these choices.',
         'allergy_note' => 'The venue writes this information. If you have an allergy, always tell the staff before ordering.', 'frozen_note' => 'Made with an ingredient that was frozen.', 'categories' => 'Categories',
-        'made' => 'Menu made with', 'privacy' => 'Privacy', 'staff' => 'Staff', 'empty' => 'The menu will be here soon.', 'nf_title' => 'This menu is not here', 'nf_text' => 'The address may have changed, or the venue has taken the page down. Ask the staff.', 'nf_home' => 'What is OpenBistro?',
-        'desc' => 'The menu of {v}: dishes, prices and allergens.', 'choice' => 'choose one', 'cover' => 'Cover charge: {n} per person.', 'service' => 'Service: {n}% of the dishes.',
+        'made' => 'Made with', 'privacy' => 'Privacy', 'staff' => 'Staff', 'empty' => 'The menu will be here soon.', 'nf_title' => 'This menu is not here', 'nf_text' => 'The address may have changed, or the venue has taken the page down. Ask the staff.', 'nf_home' => 'What is OpenBistro?',
+        'desc' => 'The menu of {v}: dishes, prices and allergens.', 'choice' => 'choose one', 'book' => 'Book a table', 'cover' => 'Cover charge: {n} per person.', 'service' => 'Service: {n}% of the dishes.',
         'al' => ['gluten' => 'gluten', 'crustaceans' => 'crustaceans', 'eggs' => 'eggs', 'fish' => 'fish', 'peanuts' => 'peanuts', 'soy' => 'soy', 'milk' => 'milk', 'nuts' => 'tree nuts', 'celery' => 'celery', 'mustard' => 'mustard', 'sesame' => 'sesame', 'sulphites' => 'sulphites', 'lupin' => 'lupin', 'molluscs' => 'molluscs'],
         'tag' => ['vegetarian' => 'Vegetarian', 'vegan' => 'Vegan', 'spicy' => 'Spicy', 'frozen' => 'Frozen ingredient', 'homemade' => 'Homemade', 'new' => 'New'],
         'days' => ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'],
@@ -24,8 +24,8 @@ const PUBLIC_TEXTS = [
         'sold_out' => 'Esaurito per oggi', 'allergens' => 'Allergeni', 'none' => 'nessuno', 'ask' => 'chiedi allo staff', 'filter' => 'Allergie e dieta', 'without' => 'Nascondi i piatti con', 'only' => 'Mostra solo',
         'filter_note' => 'I piatti con «chiedi allo staff» restano in elenco: il locale non ha ancora dichiarato i loro allergeni.', 'nothing' => 'Nessun piatto corrisponde a queste scelte.',
         'allergy_note' => 'Queste informazioni le scrive il locale. Se hai un’allergia, dillo sempre allo staff prima di ordinare.', 'frozen_note' => 'Preparato con un ingrediente surgelato.', 'categories' => 'Categorie',
-        'made' => 'Menu fatto con', 'privacy' => 'Privacy', 'staff' => 'Staff', 'empty' => 'Il menu arriva presto.', 'nf_title' => 'Questo menu non c’è', 'nf_text' => 'L’indirizzo potrebbe essere cambiato, oppure il locale ha tolto la pagina. Chiedi allo staff.', 'nf_home' => 'Che cos’è OpenBistro?',
-        'desc' => 'Il menu di {v}: piatti, prezzi e allergeni.', 'choice' => 'a scelta', 'cover' => 'Coperto: {n} a persona.', 'service' => 'Servizio: {n}% sui piatti.',
+        'made' => 'Fatto con', 'privacy' => 'Privacy', 'staff' => 'Staff', 'empty' => 'Il menu arriva presto.', 'nf_title' => 'Questo menu non c’è', 'nf_text' => 'L’indirizzo potrebbe essere cambiato, oppure il locale ha tolto la pagina. Chiedi allo staff.', 'nf_home' => 'Che cos’è OpenBistro?',
+        'desc' => 'Il menu di {v}: piatti, prezzi e allergeni.', 'choice' => 'a scelta', 'book' => 'Prenota un tavolo', 'cover' => 'Coperto: {n} a persona.', 'service' => 'Servizio: {n}% sui piatti.',
         'al' => ['gluten' => 'glutine', 'crustaceans' => 'crostacei', 'eggs' => 'uova', 'fish' => 'pesce', 'peanuts' => 'arachidi', 'soy' => 'soia', 'milk' => 'latte', 'nuts' => 'frutta a guscio', 'celery' => 'sedano', 'mustard' => 'senape', 'sesame' => 'sesamo', 'sulphites' => 'solfiti', 'lupin' => 'lupini', 'molluscs' => 'molluschi'],
         'tag' => ['vegetarian' => 'Vegetariano', 'vegan' => 'Vegano', 'spicy' => 'Piccante', 'frozen' => 'Ingrediente surgelato', 'homemade' => 'Fatto in casa', 'new' => 'Novità'],
         'days' => ['Lunedì', 'Martedì', 'Mercoledì', 'Giovedì', 'Venerdì', 'Sabato', 'Domenica'],
@@ -134,11 +134,11 @@ function page_top(string $lang, array $x, array $o): void
         . '<link rel="stylesheet" href="' . asset('../assets/sav/sav.css', $up) . '"><link rel="stylesheet" href="' . asset('assets/base.css', $up) . '"><link rel="stylesheet" href="' . asset('assets/public.css', $up) . '">' . ($o['extra'] ?? '') . '</head><body>';
 }
 
-/** The end of a public page: who made it, the choice of the theme, the scripts. */
-function page_end(string $lang, array $x, string $up): void
+/** The end of a public page: who made it, the choice of the theme, the scripts ($more: those of this page alone). */
+function page_end(string $lang, array $x, string $up, array $more = []): void
 {
     echo '<footer class="end"><p><a class="made" href="' . $up . ($lang === 'it' ? '?lang=it' : '?lang=en') . '"><img src="' . $up . 'icons/icon.svg" width="28" height="28" alt=""><span>' . $x['made'] . ' <b>OpenBistro</b></span></a></p><p><a href="' . $up . 'privacy.html' . ($lang === 'it' ? '' : '#en') . '">' . $x['privacy'] . '</a><span data-theme="' . $x['theme'] . '"></span></p></footer>'
-        . '<script defer src="' . asset('../assets/sav/sav.js', $up) . '" data-flag-base="' . $up . '../assets/sav/flags/1.0.0/"></script><script type="module" src="' . asset('assets/public.js', $up) . '"></script></body></html>';
+        . '<script defer src="' . asset('../assets/sav/sav.js', $up) . '" data-flag-base="' . $up . '../assets/sav/flags/1.0.0/"></script><script type="module" src="' . asset('assets/public.js', $up) . '"></script>' . implode('', array_map(fn($f) => '<script type="module" src="' . asset($f, $up) . '"></script>', $more)) . '</body></html>';
 }
 
 /** A page that is not there (or not any more). */

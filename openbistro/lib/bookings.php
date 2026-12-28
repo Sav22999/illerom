@@ -169,6 +169,7 @@ function bookings_route(string $r): void
         case 'bookings': // ?day=YYYY-MM-DD: its bookings, and those of the coming days that wait for an answer
             only('GET');
             [$v] = worker(venue_id(), 'bookings', false);
+            same_revision($v);
             $day = a_day((string)($_GET['day'] ?? '') ?: (new DateTimeImmutable(start_of_day($v), new DateTimeZone('UTC')))->setTimezone(new DateTimeZone($v['timezone']))->format('Y-m-d'));
             $next = date('Y-m-d', strtotime("$day +1 day"));
             $of = fn(string $where, array $args) => array_map('booking_out', q('SELECT * FROM ' . t('bookings') . " WHERE venue_id = ? AND name <> '' AND $where ORDER BY at, id LIMIT 500", [$v['id'], ...$args])->fetchAll());

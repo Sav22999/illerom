@@ -6,7 +6,7 @@ import { api } from './store.js';
 /** Several choices, each with a line that explains it; .chosen is the list. */
 function checks(label, known, on, prefix) {
   const boxes = known.map((k) => { const name = prefix + k.replace('.', '_'); return h('sav-checkbox', { value: k, checked: on.includes(k), help: has(name + '_t') ? t(name + '_t') : null }, t(name)); });
-  const box = h('fieldset.checks', h('legend', label), boxes);
+  const box = h('fieldset.ticks', h('legend', label), boxes);
   Object.defineProperty(box, 'chosen', { get: () => boxes.filter((b) => b.checked).map((b) => b.getAttribute('value')) });
   return box;
 }

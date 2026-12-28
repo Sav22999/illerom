@@ -1,5 +1,14 @@
 [
   {
+    "v": "0.6.0", "date": "2026-12-28", "items": [
+      ["Bookings: the day at a glance, those taken by phone too, the table kept, and a warning when two want the same one", "Prenotazioni: la giornata a colpo d’occhio, anche quelle prese al telefono, il tavolo tenuto, e un avviso quando due vogliono lo stesso"],
+      ["When the guests arrive, one touch opens their table", "Quando i clienti arrivano, un tocco apre il loro tavolo"],
+      ["A public page to book, with the free times taken from the opening hours; customers cancel by themselves from the link they receive", "Una pagina pubblica per prenotare, con gli orari liberi presi da quelli di apertura; il cliente annulla da solo dal link che riceve"],
+      ["A QR code for every table, ready to print: customers read the menu and, if the venue wants, order, call the waiter and ask for the bill", "Un QR code per ogni tavolo, pronto da stampare: i clienti leggono il menu e, se il locale vuole, ordinano, chiamano il cameriere e chiedono il conto"],
+      ["At a shared table every seat has its own code, and its own bill", "A una tavolata ogni posto ha il suo codice, e il suo conto"]
+    ]
+  },
+  {
     "v": "0.5.0", "date": "2026-12-28", "items": [
       ["An API with keys, to connect a website, a till or other programs: each key does only what the owner of the venue chooses", "Un’API con chiavi, per collegare un sito, una cassa o altri programmi: ogni chiave fa solo quello che sceglie il titolare del locale"],
       ["Webhooks: OpenBistro tells other programs when an order is sent, a dish is ready, a bill is closed", "Webhook: OpenBistro avvisa gli altri programmi quando una comanda parte, un piatto è pronto, un conto è chiuso"],
