@@ -43,6 +43,7 @@ export function dialog({ title, body, actions = [], width = '30rem', onclose }) 
   let main = null;
   d.append(...clean([body]), err);
   for (const a of actions) {
+    if (INSTALLED && !a.primary && !a.danger) continue; // closing is the ×, a swipe down or a step back: one button, the one that does something
     const b = h('sav-button', { slot: 'footer', variant: a.danger ? 'danger' : a.primary ? 'primary' : 'neutral', appearance: a.primary || a.danger ? 'solid' : 'outline' }, a.label);
     b.addEventListener('click', async () => {
       if (b.loading) return;
@@ -79,6 +80,8 @@ const hue = (n) => [...(n || '')].reduce((a, c) => (a * 31 + c.codePointAt(0)) %
 export const face = (name, size = 36) => h('sav-avatar', { label: name, 'aria-hidden': 'true', style: `--size:${size}px;--sav-color-neutral:hsl(${hue(name)} 55% 42%)` });
 const loc = () => (getLang() === 'it' ? 'it-IT' : 'en-GB');
 export const day = (iso) => (iso ? new Intl.DateTimeFormat(loc(), { day: 'numeric', month: INSTALLED ? 'short' : 'long', year: 'numeric' }).format(new Date(iso)) : '');
+/** How many days from today to that day (0: today, below 0: gone by), whatever the hour. */
+export const daysTo = (iso) => { const [a, b] = [new Date(iso), new Date()].map((d) => Date.UTC(d.getFullYear(), d.getMonth(), d.getDate())); return Math.round((a - b) / 864e5); };
 export const money = (v) => new Intl.NumberFormat(loc(), { style: 'currency', currency: 'EUR', minimumFractionDigits: v % 1 ? 2 : 0, maximumFractionDigits: 2 }).format(v);
 export const people = (n) => (n === 1 ? t('one_person') : t('n_people', { n }));
 

@@ -45,7 +45,7 @@ sav-header .brand { padding: 0; }
 .hact { display: flex; align-items: center; gap: 4px; }
 sav-header.top::part(actions) { margin-left: auto; }
 .hact sav-avatar { cursor: pointer; margin-left: 6px; }
-main.main { flex: 1; width: 100%; max-width: var(--max); margin: 0 auto; padding: clamp(24px, 4vw, 44px) var(--pad) 64px; outline: none; }
+main.main { flex: 1; width: 100%; max-width: var(--max); margin: 0 auto; padding: clamp(24px, 4vw, 44px) var(--pad) 64px; outline: none; overflow-x: clip; } /* the leaning back of a long card (many people) sticks out of a phone */
 .page { display: grid; gap: 24px; grid-template-columns: minmax(0, 1fr); }
 .loading { display: grid; place-items: center; min-height: 40vh; }
 .page-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 14px; }
@@ -178,22 +178,135 @@ html[data-installed] .acts { position: sticky; bottom: -16px; margin: auto calc(
 html[data-installed] .acts > * { flex: 1 1 0; }
 html[data-installed] .acts > *::part(base) { width: 100%; white-space: nowrap; }
 
+/* what comes next (next.js): the card at the top of my groups, green, or the paper of a parcel when there is one to open */
+.wrapped { background: repeating-linear-gradient(-45deg, #c4201f 0 22px, #b01a1a 22px 44px); border-block: 10px solid var(--gold); }
+.first { position: relative; display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 14px 12px; align-items: center; padding: 16px 16px 18px; color: #fff; background: #0c6040; isolation: isolate;
+  --sav-color-primary: var(--gold); --sav-color-on-primary: #3b2a00; }
+.first.wrapped { background: repeating-linear-gradient(-45deg, #c4201f 0 22px, #b01a1a 22px 44px); }
+.first::before { content: ''; position: absolute; inset: 0; z-index: -2; background: color-mix(in oklab, var(--gold) 65%, transparent); transform: rotate(-1.1deg); }
+.first::after { content: ''; position: absolute; inset: 0; z-index: -1; background: inherit; }
+.first-t { display: grid; gap: 4px; min-width: 0; overflow-wrap: anywhere; }
+.first-g { font-size: .875rem; font-weight: 700; color: var(--gold); overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.first h2 { margin: 0; font: 800 1.5rem/1.12 var(--sav-heading-font); letter-spacing: -.01em; }
+.first p { font-size: .9375rem; line-height: 1.35; }
+.first > sav-button { grid-column: 1 / -1; }
+.first.wrapped::after { inset: -10px 0; border-block: 10px solid var(--gold); }
+.calm { display: flex; align-items: center; gap: 10px; padding: 4px; color: var(--sav-color-text-muted); }
+.calm sav-icon { color: var(--sav-color-primary); font-size: 1.4rem; flex: none; }
+.xmas { display: inline-block; padding: .3rem .65rem; margin-right: 6px; background: var(--gold); color: #3b2a00; font-weight: 700; font-size: .8125rem; white-space: nowrap; transform: rotate(-1.5deg); }
+
+/* my groups: a card each, with its own paper */
+.gcards { display: grid; gap: 14px; grid-template-columns: repeat(auto-fill, minmax(min(100%, 320px), 1fr)); }
+.gcard { display: block; color: inherit; text-decoration: none; }
+.gcard:focus-visible { outline: 2px solid var(--sav-color-primary); outline-offset: 3px; }
+.gcard sav-card { height: 100%; --sav-card-padding: 14px; }
+.gc-a { display: flex; align-items: center; gap: 14px; }
+.gc-t { flex: 1; min-width: 0; display: grid; gap: 1px; overflow-wrap: anywhere; }
+.gc-t strong { font-size: 1.0625rem; line-height: 1.25; }
+.parcel-i { flex: none; width: 38px; height: 38px; margin: 3px; transform: rotate(-6deg); background: linear-gradient(90deg, transparent 40%, var(--ribbon) 40% 60%, transparent 60%), linear-gradient(transparent 40%, var(--ribbon) 40% 60%, transparent 60%), var(--paper); box-shadow: 3px 3px 0 color-mix(in srgb, var(--paper) 28%, transparent); }
+.gc-b { display: flex; align-items: center; justify-content: space-between; gap: 10px; min-height: 30px; margin: 12px 0; }
+.gc-b sav-badge { font-size: 1.0625rem; }
+.faces { display: inline-flex; align-items: center; min-width: 0; }
+.faces > * { flex: none; }
+.faces > * + * { margin-left: calc(var(--face) * -.16); }
+.faces sav-skeleton { width: var(--face); height: var(--face); }
+.faces .more { margin-left: 8px; font-size: .8125rem; font-weight: 700; color: var(--sav-color-text-muted); }
+.sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.sub { margin: 8px 0 -4px; font: 800 1.0625rem/1.2 var(--sav-heading-font); }
+/* no group yet: the three steps */
+.start { margin: auto; width: 100%; max-width: 400px; display: grid; gap: 18px; justify-items: center; }
+.start h2 { margin: 0; font: 800 1.6rem/1.15 var(--sav-heading-font); text-align: center; }
+.start-s { list-style: none; margin: 0; padding: 0; display: grid; gap: 18px; width: 100%; }
+.start-s li { display: flex; gap: 16px; align-items: flex-start; }
+.start-s li > div { flex: 1; min-width: 0; }
+
+/* the steps of a group; .plain: a line at the bottom of its card */
+.path { list-style: none; margin: 0; padding: 0; display: flex; }
+.path li { position: relative; flex: 1 1 0; min-width: 0; display: grid; justify-items: center; gap: 8px; font-size: .8125rem; font-weight: 600; color: var(--sav-color-text-muted); }
+.path:not(.plain) li + li::before { content: ''; position: absolute; top: 18px; left: calc(-50% + 26px); right: calc(50% + 26px); border-top: 3px dotted var(--sav-color-border); }
+.path:not(.plain) li + :is(.done, .now)::before { border-top: 3px solid var(--sav-color-primary); }
+.path .now { color: var(--sav-color-text); }
+.path-i { display: grid; place-items: center; width: 38px; height: 38px; flex: none; background: var(--sav-color-surface-2); color: var(--sav-color-text-muted); transform: rotate(-6deg); font-size: 1.15rem; }
+.path-i sav-icon { transform: rotate(6deg); }
+.path .done .path-i { background: color-mix(in oklab, var(--sav-color-primary) 18%, var(--sav-color-surface)); color: var(--sav-color-primary); }
+.path .now .path-i { background: var(--red); color: #fff; }
+.start-s .path-i { color: #fff; background: var(--red); }
+.start-s li:nth-child(2) .path-i { background: #0f7a50; }
+.start-s li:nth-child(3) .path-i { background: var(--gold); color: #3b2a00; }
+.path.plain { gap: 4px; margin: 0 -14px -14px; }
+.path.plain li { height: 5px; background: var(--sav-color-surface-2); }
+.path.plain .done { background: var(--sav-color-primary); }
+.path.plain .now { background: var(--red); }
+
+/* a group: where it is and what comes next */
+.now-t { display: grid; gap: 6px; margin-top: 20px; text-align: center; text-wrap: balance; }
+.now-t h2 { margin: 0; font: 800 1.45rem/1.15 var(--sav-heading-font); letter-spacing: -.01em; }
+.now-f { display: grid; place-items: center; width: 100%; min-height: 48px; margin-top: 12px; padding: 4px; border: 0; background: none; color: inherit; font: inherit; }
+.gift { display: grid; justify-items: center; align-content: center; gap: 12px; width: 100%; min-height: 190px; margin-top: 20px; padding: 14px; border-inline: 0; color: #fff; font: 800 1.35rem/1.1 var(--sav-heading-font); text-shadow: 0 2px 0 rgb(0 0 0 / .25); cursor: pointer; transition: transform .15s; }
+.gift:active { transform: scale(.98); }
+.val { max-width: 11rem; text-align: right; color: var(--sav-color-text-muted); overflow-wrap: anywhere; }
+.code-s { font: 700 1rem/1.4 ui-monospace, Menlo, monospace; letter-spacing: .04em; color: var(--sav-color-primary); }
+.ticket { position: relative; display: grid; justify-items: center; gap: 6px; padding: 22px 16px 18px; text-align: center; overflow-wrap: anywhere; background: var(--sav-color-surface-2); border: 2px dashed var(--sav-color-primary); }
+.ticket strong { font: 800 clamp(1.5rem, 8.4vw, 2.1rem)/1.2 ui-monospace, Menlo, monospace; letter-spacing: .04em; color: var(--sav-color-primary); }
+.quick { display: grid; gap: 10px; grid-template-columns: minmax(0, 1fr); }
+.brief { font-weight: 600; text-wrap: balance; }
+.answer { width: 100%; }
+html[data-installed] .answer { flex-direction: column; align-items: stretch; margin-top: 6px; }
+html[data-installed] .answer > *::part(base) { width: 100%; }
+
+/* the name drawn, on the whole screen (surprise.js): the same at night and by day */
+.surprise { position: fixed; inset: 0; width: 100%; height: 100%; max-width: none; max-height: none; margin: 0; padding: 8px 20px calc(20px + env(safe-area-inset-bottom)); border: 0; outline: 0; overflow: hidden auto; color: #fff; background: linear-gradient(#0a3b2a, #11694a 48%, #0a3b2a);
+  --sav-color-primary: var(--gold); --sav-color-on-primary: #3b2a00; --sav-color-text: #fff; --sav-color-bg: #0c4a34; --sav-color-surface: #0f5c3f; --sav-color-surface-2: #15714e; --sav-color-border-strong: rgb(255 255 255 / .35); --side: min(84vw, 50dvh, 460px); }
+.surprise[open] { display: grid; grid-template-rows: auto minmax(0, 1fr) auto; gap: 16px; animation: night .22s ease-out; }
+.surprise::backdrop { background: #0a3b2a; }
+.surprise sav-button[variant="neutral"] { --sav-color-neutral: #fff; }
+.surprise > :not(.snow) { position: relative; }
+.surprise header { display: flex; align-items: flex-start; gap: 12px; }
+.surprise header > div { flex: 1; min-width: 0; display: grid; gap: 2px; padding-top: 6px; }
+.surprise h2 { margin: 0; font: 800 1.7rem/1.1 var(--sav-heading-font); letter-spacing: -.01em; }
+.surprise-x { flex: none; display: grid; place-items: center; width: 44px; height: 44px; margin-right: -8px; border: 0; background: none; color: #fff; font-size: 1.5rem; }
+.surprise-x:active { background: rgb(255 255 255 / .15); }
+.surprise-p { place-self: center; width: var(--side); height: var(--side); margin-top: 26px; }
+.surprise .scratch { height: 100%; box-shadow: 0 18px 50px rgb(0 0 0 / .4); transform: rotate(-1.5deg); }
+.surprise .unwrapped { min-height: 0; background: #fff8ec; color: #51665b; font-size: 1.0625rem; }
+.surprise .who { color: #c4201f; font-size: clamp(1rem, calc((var(--side) - 44px) / (var(--n) * .6)), 3.6rem); } /* --n: how many letters, to stay on one line */
+.bow { position: absolute; left: 50%; bottom: calc(100% - 10px); width: 104px; height: 56px; margin-left: -52px; pointer-events: none; transition: transform .5s ease-in, opacity .5s; background: center / contain no-repeat url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 104 56'%3E%3Cg fill='%234cc48c' stroke='%230a3b2a' stroke-width='3' stroke-linejoin='round'%3E%3Cpath d='M52 50C24 50 6 40 6 22 6 4 24 2 34 12c8 8 14 22 18 38zM52 50c28 0 46-10 46-28C98 4 80 2 70 12c-8 8-14 22-18 38z'/%3E%3Cpath d='M42 38h20v16H42z' fill='%230f7a50'/%3E%3C/g%3E%3C/svg%3E"); }
+.found .bow { transform: translateY(-60px) rotate(18deg); opacity: 0; }
+.surprise-b { display: grid; gap: 16px; width: 100%; max-width: 420px; margin-inline: auto; text-align: center; }
+.surprise-s { font-size: 1.0625rem; text-wrap: balance; }
+.found .surprise-s { font: 800 1.35rem/1.2 var(--sav-heading-font); }
+.burst { position: absolute; inset: 50% auto auto 50%; pointer-events: none; }
+.burst i { position: absolute; }
+.snow { position: absolute; inset: 0; overflow: hidden; pointer-events: none; }
+.snow i { position: absolute; left: var(--x); top: 0; width: var(--s); height: var(--s); background: rgb(255 255 255 / .16); animation: snow var(--d) linear var(--w) infinite; }
+@keyframes night { from { opacity: 0; } }
+@keyframes snow { from { transform: translateY(-20px) rotate(0); } to { transform: translateY(100dvh) rotate(200deg); } }
+@keyframes drop { from { transform: translateY(-70vh) rotate(-14deg); } 55% { transform: none; } 68% { transform: translateY(-16px) rotate(4deg); } 80% { transform: rotate(-3deg); } 90% { transform: rotate(1.5deg); } }
+@keyframes arrive { from { transform: scale(.8) rotate(-5deg); opacity: 0; } }
+.surprise-p { animation: arrive .35s cubic-bezier(.2, .8, .3, 1.25); }
+.surprise-p.fresh { animation: drop 1s ease-out; }
+@media (prefers-reduced-motion: reduce) { .surprise[open], .surprise-p, .surprise-p.fresh, .snow i { animation: none; } .snow i { top: var(--y); } .bow, .gift { transition: none; } }
+
 /* a group */
 html[data-installed] .facts { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-html[data-installed] .two::part(nav) { display: flex; margin-bottom: 12px; }
+html[data-installed] .two::part(rail) { display: block; position: sticky; top: -12px; z-index: 5; margin: -12px calc(-1 * var(--pad)) 0; padding: 12px var(--pad); background: var(--sav-color-bg); }
+html[data-installed] .two::part(nav) { display: flex; margin: 0; }
 html[data-installed] .two::part(tab) { flex: 1 1 0; justify-content: center; }
-html[data-installed] .cols > .stack > sav-card sav-button, html[data-installed] .two sav-card .row > sav-button { flex: 1 1 0; }
 html[data-installed] .row > sav-button::part(base), html[data-installed] sav-copy-button::part(button) { width: 100%; }
 html[data-installed] .two sav-tab { --sav-tab-padding: 0; }
-.code { padding: .45rem .8rem; border: var(--sav-border-width) dashed var(--sav-color-primary); font: 700 1.15rem/1.4 ui-monospace, Menlo, monospace; letter-spacing: .06em; }
-html[data-installed] .inviting .code { flex: 1 1 100%; text-align: center; }
-html[data-installed] .inviting .row > :not(.code) { flex: 1 1 0; }
-html[data-installed] .unwrapped { min-height: 210px; }
+html[data-installed] sav-dialog sav-switch { display: block; }
+html[data-installed] sav-dialog sav-switch ~ .small { margin-top: -14px; max-width: 80%; }
+html[data-installed] sav-dialog .stack > sav-switch ~ .small { margin-top: -26px; }
+html[data-installed] sav-dialog sav-switch::part(base) { width: 100%; min-height: 44px; flex-direction: row-reverse; justify-content: space-between; }
+
+html[data-installed] sav-dialog > sav-button { flex: 1; }
+html[data-installed] sav-dialog > sav-button::part(base) { width: 100%; }
 
 sav-dialog > p + sav-textarea { margin-top: 14px; }
 
 /* the account */
 .whoami { flex: 1; min-width: 0; display: grid; overflow-wrap: anywhere; }
+.whoami + sav-button { flex: none; width: 44px; }
 html[data-installed] .about .steps { grid-template-columns: minmax(0, 1fr); padding-top: 0; border: 0; }
 html[data-installed] .about .credits { display: grid; justify-items: center; }
 html[data-installed] .about sav-list-item::part(base) { min-height: 48px; }
@@ -212,12 +325,16 @@ html[data-installed] sav-dialog::part(close-button) { min-width: 44px; min-heigh
 /* dialogs over the keyboard, messages over the sections */
 html[data-installed][data-keyboard] sav-dialog::part(panel) { max-height: calc(var(--vv-h, 100dvh) - 12px); margin-bottom: calc(100dvh - var(--vv-top, 0px) - var(--vv-h, 100dvh)); }
 html[data-installed] sav-toast-stack { inset: auto 12px calc(var(--bar) + 12px + env(safe-area-inset-bottom)) !important; width: auto !important; max-width: 420px; margin-inline: auto; }
+html[data-installed]:has(.acts) sav-toast-stack { bottom: calc(var(--bar) + 84px + env(safe-area-inset-bottom)) !important; } /* over what one can do in the page, too */
 html[data-installed]:has(.gate) sav-toast-stack { bottom: calc(16px + env(safe-area-inset-bottom)) !important; }
 
 /* a tablet: the group beside its people */
 @media (min-width: 700px) {
   html[data-installed] .cols { grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr); gap: 20px; }
   html[data-installed] .page > .facts { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  .first { grid-template-columns: minmax(0, 1fr) auto auto; padding: 22px 24px; column-gap: 24px; }
+  .first > sav-button { grid-area: 1 / 2; min-width: 220px; }
+  .gift { min-height: 240px; }
   html[data-installed] .acts { justify-content: center; }
   html[data-installed] .acts > * { flex: 0 1 260px; }
 }
@@ -230,6 +347,7 @@ html[data-installed]:has(.gate) sav-toast-stack { bottom: calc(16px + env(safe-a
   html[data-installed] #app:not(.gate) main.main { padding-bottom: calc(16px + env(safe-area-inset-bottom)); }
   html[data-installed] .acts { bottom: calc(-16px - env(safe-area-inset-bottom)); margin-bottom: calc(-16px - env(safe-area-inset-bottom)); padding-bottom: calc(14px + env(safe-area-inset-bottom)); }
   html[data-installed] sav-toast-stack { bottom: calc(16px + env(safe-area-inset-bottom)) !important; }
+  html[data-installed]:has(.acts) sav-toast-stack { bottom: calc(84px + env(safe-area-inset-bottom)) !important; }
 }
 @media (min-width: 900px) and (min-height: 480.1px) { html[data-installed] { --pad: 28px; } }
 /* a phone lying down: the name beside the form */
@@ -239,4 +357,17 @@ html[data-installed]:has(.gate) sav-toast-stack { bottom: calc(16px + env(safe-a
   html[data-installed] .enter > .sign { grid-area: 1 / 2 / 3 / 3; }
   html[data-installed] .inner .enter > .sign { grid-area: auto / 1 / auto / 3; max-width: 420px; margin: auto; }
   html[data-installed] sav-header.top { --height: 2.9rem; }
+  .surprise[open] { grid-template: auto minmax(0, 1fr) / auto minmax(0, 1fr); column-gap: 36px; --side: min(74dvh, 42vw); }
+  .surprise-p { grid-area: 1 / 1 / 3 / 2; margin-top: 30px; }
+  .surprise-b { align-self: center; }
+  .bow { width: 78px; height: 42px; margin-left: -39px; }
+  .first { padding: 10px 18px; }
+  .first h2 { font-size: 1.25rem; }
+  .first > img { width: 60px; height: 60px; }
+  .gift { min-height: 140px; }
+  .gift img { width: 64px; height: 64px; }
+  .start { max-width: 640px; grid-template-columns: auto 1fr; column-gap: 32px; }
+  .start > img { align-self: end; }
+  .start h2 { grid-area: 2 / 1; align-self: start; max-width: 9rem; }
+  .start-s { grid-area: 1 / 2 / 3 / 3; gap: 10px; }
 }

@@ -143,6 +143,7 @@ export async function route() {
   if (INSTALLED) main.scrollTop = top;
   main.focus({ preventScroll: true });
   later();
+  box.ready?.(); // what the page opens over itself, now that it can be seen
 }
 
 // ------------------------------------------------------------------ keeping the page up to date
