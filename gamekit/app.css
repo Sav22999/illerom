@@ -159,7 +159,6 @@ button.gk-set.donate-btn:active { background: var(--gk-soft); }
 .gk-set-theme .gk-seg { flex: 1 1 190px; margin: 0; }
 .gk-set-theme .gk-set-tx { flex: 1 1 60px; }
 .gk-set-theme .gk-seg button { min-height: 36px; padding: 0 6px; font-size: .86rem; }
-.gk-credit { margin: 4px 0 6px; text-align: center; }
 
 /* ---------- inner screens: the title and the way back stay, what is under them scrolls */
 .gk-box.gk-full { display: flex; flex-direction: column; overflow: hidden; }

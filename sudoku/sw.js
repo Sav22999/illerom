@@ -5,7 +5,7 @@
  */
 'use strict';
 
-const CACHE = 'sudoku-15';
+const CACHE = 'sudoku-16';
 const FILES = ['./', 'engine.js', 'game.js', 'i18n.js', 'releases.js', 'style.css', 'learn.js', 'widget.js', '../gamekit/kit.js', '../gamekit/kit-i18n.js', '../gamekit/badges.js', '../gamekit/kit.css', '../gamekit/app.js', '../gamekit/app.css', '../assets/installed.js', '../identity/identity.js', '../identity/identity.css', 'manifest.webmanifest', 'icons/favicon.svg', 'icons/icon-192.png', 'fonts/nunito-latin.woff2', 'fonts/nunito-latin-ext.woff2'];
 
 self.addEventListener('install', event => {
