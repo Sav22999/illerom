@@ -826,12 +826,12 @@ button.list-row, a.list-row {
 }
 
 @media (prefers-color-scheme: dark) {
-    :root:not([data-theme="light"]) .banner.danger .btn-filled, :root:not([data-theme="light"]) .banner.warn .btn-filled {
+    :root:not([data-theme="light"]) .btn-danger, :root:not([data-theme="light"]) .banner.danger .btn-filled, :root:not([data-theme="light"]) .banner.warn .btn-filled {
         color: #1A1C19;
     }
 }
 
-:root[data-theme="dark"] .banner.danger .btn-filled, :root[data-theme="dark"] .banner.warn .btn-filled {
+:root[data-theme="dark"] .btn-danger, :root[data-theme="dark"] .banner.danger .btn-filled, :root[data-theme="dark"] .banner.warn .btn-filled {
     color: #1A1C19;
 }
 
@@ -1603,8 +1603,8 @@ button.list-row, a.list-row {
 }
 
 #toast.error {
-    background: var(--danger);
-    color: #fff;
+    background: var(--danger-container);
+    color: var(--on-danger-container);
 }
 
 #toast button {

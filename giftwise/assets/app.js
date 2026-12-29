@@ -10,7 +10,7 @@
 (function () {
     'use strict';
 
-    const VERSION = '1.3.0';
+    const VERSION = '1.4.0';
     const {
         h,
         icon,
@@ -39,6 +39,7 @@
         following: [],
         followers: [],
         requests: {incoming: [], outgoing: []},
+        blocked: [],
         myLists: [],
         friendLists: [],
         views: {},
@@ -64,8 +65,8 @@
     // ===================================================== small helpers
 
     function applyState(d) {
-        for (const k of ['user', 'following', 'followers', 'requests', 'myLists', 'friendLists']) if (d[k] !== undefined) S[k] = d[k];
-        S.signature = JSON.stringify([S.following, S.followers, S.requests, S.myLists, S.friendLists.map(l => [l.id, l.updatedAt, l.takenCount, l.consideringCount, l.commentCount, l.itemCount])]);
+        for (const k of ['user', 'following', 'followers', 'requests', 'blocked', 'myLists', 'friendLists']) if (d[k] !== undefined) S[k] = d[k];
+        S.signature = JSON.stringify([S.following, S.followers, S.requests, S.blocked, S.myLists, S.friendLists.map(l => [l.id, l.updatedAt, l.takenCount, l.consideringCount, l.commentCount, l.itemCount])]);
     }
 
     async function act(route, body, button) {
@@ -848,7 +849,13 @@
         })));
         body.push(sectionTitle(t('Chat with the other friends'), v.comments.filter(c => c.itemId === null).length || null));
         body.push(chatBox(id, null, v));
-        return {tab: 'gifts', title: l.title, back: 'gifts', body};
+        return {
+            tab: 'gifts', title: l.title, back: 'gifts', body,
+            actions: [moreBtn([
+                {icon: 'person', label: t('{name}’s profile', {name: l.owner.name.split(' ')[0]}), onclick: () => go('user/' + l.owner.id)},
+                {icon: 'flag', label: t('Report or block'), onclick: () => openReport(l.owner, null, () => go('gifts'))}
+            ], l.title)]
+        };
     }
 
     /** "Free" / "Anna is thinking about it" / "Taken by Bruno" (with "you" when it is me). */
@@ -856,7 +863,7 @@
         const me = S.user.id;
         const taken = it.claims.filter(c => c.status === 'taken'),
             consid = it.claims.filter(c => c.status === 'considering');
-        const who = list => list.map(c => c.userId === me ? t('you') : c.name.split(' ')[0]).join(', ');
+        const who = list => list.map(c => c.userId === me ? t('you') : c.userId ? c.name.split(' ')[0] : t('someone')).join(', '); // no id: kept apart by a block
         if (taken.length) return chip(taken.some(c => c.userId === me) && taken.length === 1 ? t('You are getting it') : t('Taken by {who}', {who: who(taken)}), 'taken', 'check');
         if (consid.length) return chip(consid.some(c => c.userId === me) && consid.length === 1 ? t('You are thinking about it') : t('Thinking about it: {who}', {who: who(consid)}), 'warn', 'think');
         return chip(t('Still free'), 'neutral');
@@ -938,7 +945,13 @@
                             if (d.list) S.views[listId] = d;
                             refresh();
                         }
-                    }, t('Delete')) : null))));
+                    }, t('Delete')) : h('button.msg-del', {
+                        type: 'button', title: t('Report or block'), onclick: () => openReport({id: c.userId, name: c.name}, c, () => {
+                            delete S.views[listId]; // without the messages of who has just been blocked
+                            if (after) UI.closeAllSheets();
+                            render(true);
+                        })
+                    }, t('Report'))))));
         }
         const box = textarea({
             rows: 1,
@@ -1152,6 +1165,73 @@
         };
     }
 
+    // ===================================================== REPORT AND BLOCK (../lib/safety.php)
+
+    const REASONS = {
+        abuse: 'Insults or offensive messages',
+        threat: 'Threats or hate',
+        name: 'Offensive name',
+        spam: 'Spam or advertising',
+        other: 'Something else'
+    };
+
+    /** Reports a person, or one message of theirs (comment), and blocks them if asked. onBlocked: what to do then. */
+    function openReport(p, comment, onBlocked) {
+        const first = p.name.split(' ')[0];
+        const also = h('input', {type: 'checkbox', checked: true});
+        const note = textarea({rows: 2, maxlength: 300});
+        const run = async (button, route, data, block, done) => {
+            try {
+                applyState(await busy(button, () => Api.post(route, data)));
+            } catch (e) {
+                return; // busy() has already said it
+            }
+            s.close();
+            toast(done);
+            if (block) {
+                delete people[p.id];
+                searchResults = searchResults && searchResults.filter(x => x.id !== p.id);
+                setTimeout(() => onBlocked ? onBlocked() : render(true), 230);
+            } else render(true);
+        };
+        const send = btn(t('Send report'), {
+            icon: 'send', onclick: () => {
+                const r = form.querySelector('[name=reason]:checked');
+                if (!r) return toast(t('Choose what happened.'), 'error');
+                run(send, 'report', {userId: p.id, commentId: comment ? comment.id : null, reason: r.value, note: note.value, block: also.checked}, also.checked,
+                    also.checked ? t('Report sent and {name} blocked', {name: first}) : t('Report sent. Thank you.'));
+            }
+        });
+        const only = btn(t('Just block'), {
+            kind: 'text', icon: 'block', onclick: () => run(only, 'block', {userId: p.id}, true, t('{name} is blocked', {name: first}))
+        });
+        const form = h('div.report-form',
+            comment ? h('blockquote.report-quote', comment.body) : null,
+            h('div.label', t('What happened?')),
+            h('div.report-reasons', {role: 'radiogroup', 'aria-label': t('What happened?')}, Object.entries(REASONS).map(([k, label]) =>
+                h('label.check', h('input', {type: 'radio', name: 'reason', value: k}), h('span', t(label))))),
+            field(t('Details (optional)'), note),
+            h('label.check', also, h('span', h('strong', t('Block {name} too', {name: first})), h('small.muted', t('You will no longer find, follow or read each other.')))),
+            h('p.small.muted', comment ? t('The report includes this message. {name} is not told.', {name: first}) : t('{name} is not told.', {name: first})));
+        const s = sheet({title: t('Report or block {name}', {name: first}), body: [form], actions: [only, send], cls: 'tall', autofocus: false});
+    }
+
+    function openBlocked() {
+        const box = h('div');
+        const paint = () => box.replaceChildren(h('p.sheet-text', t('You and the people you block can no longer find, follow or read each other.')),
+            S.blocked.length ? h('div.group', S.blocked.map(p => h('div.list-row', avatar(p.name), h('div.body', h('p.title', p.name), h('div.sub', at(p))),
+                btn(t('Unblock'), {
+                    kind: 'tonal', cls: 'btn-sm', onclick: async e => {
+                        applyState(await busy(e.currentTarget, () => Api.post('unblock', {userId: p.id})));
+                        paint();
+                        render(true);
+                        toast(t('{name} is no longer blocked', {name: p.name.split(' ')[0]}));
+                    }
+                })))) : h('p.helper', t('You haven’t blocked anyone.')));
+        paint();
+        sheet({title: t('Blocked people'), body: [box], autofocus: false});
+    }
+
     const people = {};
 
     function viewPerson(id) {
@@ -1203,8 +1283,8 @@
         } else {
             body.push(h('div.locked', icon('lock'), h('p', p.following === 'pending' ? t('Waiting for {name} to accept your request.', {name: first}) : t('Follow {name} to see their wish lists.', {name: first}))));
         }
-        const menu = [];
-        if (p.followsMe === 'accepted') menu.push({
+        const menu = [{icon: 'flag', label: t('Report or block'), onclick: () => openReport(p, null, () => go('friends'))}];
+        if (p.followsMe === 'accepted') menu.unshift({
             icon: 'delete', label: t('Remove from your followers'), danger: true, onclick: async () => {
                 if (await confirm(t('Remove {name} from your followers?', {name: p.name}), t('{name} will no longer see your wish lists (they are not notified).', {name: first}), t('Remove'), true)) {
                     await act('follower.remove', {userId: id});
@@ -1217,7 +1297,7 @@
             title: p.name,
             back: 'friends',
             body,
-            actions: menu.length ? [moreBtn(menu, p.name)] : []
+            actions: [moreBtn(menu, p.name)]
         };
     }
 
@@ -1273,6 +1353,7 @@
                 groupRow('edit', t('Name and email'), u.name + ' · ' + u.email, openProfileForm),
                 groupRow('history', t('Activity history'), t('View recent actions and undo mistakes'), () => go('history')),
                 groupRow('lock', t('Who can follow you'), u.followPolicy === 'open' ? t('Everyone, without asking') : t('Only people you approve'), openPrivacy),
+                groupRow('block', t('Blocked people'), S.blocked.length ? plural(S.blocked.length, 'person', 'people') : t('Nobody'), openBlocked),
                 groupRow('lock', u.hasPassword ? t('Change password') : t('Set a password'), u.hasPassword ? null : t('Sign in also without Google'), openPasswordForm),
                 window.Identity ? groupRow('link', Identity.text('methods'), [u.googleLinked ? 'Google' : '', u.savLinked ? 'SavAccount' : ''].filter(Boolean).join(', ') || null, Identity.methods) : null,
                 groupRow('personAdd', t('Your invite link'), t('Whoever opens it and you will follow each other'), () => shareOrCopy(t('Join me on Giftwise: let’s make gift giving easy!'), inviteUrl()))),

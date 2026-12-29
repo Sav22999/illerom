@@ -9,7 +9,8 @@
   silenced for some time gets the word back when that time is over (`gamekit/safety.php`).
 - **FoodTrack, Giftwise, Fucina, ThinkHop, Forkville, MyCurriculum, Shhanta and OpenBistro:** Cleans up expired
   sessions and login attempts older than 2 hours (IP addresses are only used for rate limiting over the past 60 minutes)
-  and strips IP/browser data left on sessions from earlier versions. It never alters lists, items, wishes, stats,
+  and strips IP/browser data left on sessions from earlier versions. In Giftwise it also deletes the reports closed more
+  than 12 months ago. It never alters lists, items, wishes, stats,
   progress, or other user data.
 
 The same scripts on saveriomorelli.com (`projects/cron/`) forward here what concerns these projects, so jobs scheduled

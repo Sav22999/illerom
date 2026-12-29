@@ -11,7 +11,7 @@ require_once __DIR__ . '/admin-log.php';
 
 const APP_NAME = 'Giftwise';
 const AUTH_COOKIE = 'giftwise_auth';
-const SCHEMA_VERSION = 6;
+const SCHEMA_VERSION = 7;
 
 const ROLE_USER = 1;     // uses the app
 const ROLE_ADMIN = 9;    // administrator: admin portal (numbers and accounts, never the content of lists, claims or chats)

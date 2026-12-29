@@ -5,14 +5,15 @@
  * Public:   auth.config, auth.me, auth.register, auth.login, auth.google, auth.logout, invite.info
  * Account:  state, auth.profile, auth.password, auth.delete
  * People:   user.search, user.get, username.check, follow, unfollow, follow.accept, follow.decline, follower.remove,
- *           invite.accept, account.username, account.privacy
+ *           invite.accept, account.username, account.privacy, block, unblock, report (lib/safety.php)
  *           (you see the lists of the people you follow; following needs their approval unless they accept everyone)
  * Lists:    list.save, list.delete, list.archive, item.save, item.delete, link.preview
  * Friends' lists (secret coordination): list.view, claim.set, comment.add, comment.delete
  * Admin portal (admin.html), administrators (9) and the master admin (10): admin.overview, admin.users,
  *           admin.user.update|reset_password|signout|delete; the master also appoints administrators and
- *           hands over the role with admin.user.transfer_master. Only numbers and accounts: the portal never reads
- *           lists, wishes, claims or chats.
+ *           hands over the role with admin.user.transfer_master. Reports: admin.reports, admin.report.close.
+ *           Only numbers and accounts: the portal never reads lists, wishes, claims or chats, apart from the single
+ *           message somebody reported.
  *
  * THE RULE: claims and comments are about a list the user does NOT own (only followers of the owner see it). The owner never receives them:
  * state/list.view build the owner's data without them, and claim/comment actions refuse the owner.
@@ -23,6 +24,7 @@ declare(strict_types=1);
 
 require __DIR__ . '/../lib/bootstrap.php';
 require __DIR__ . '/../lib/mail.php';
+require __DIR__ . '/../lib/safety.php';
 
 header('X-Robots-Tag: noindex');
 set_exception_handler(function (Throwable $e) {
@@ -298,7 +300,7 @@ function state_payload(array $u): array
             $st2 = db()->prepare('SELECT i.list_id, COUNT(*) n FROM ' . t('claims') . ' c JOIN ' . t('items') . " i ON i.id = c.item_id WHERE i.list_id IN ($lin) AND c.user_id = ? GROUP BY i.list_id");
             $st2->execute([$me]);
             foreach ($st2 as $x) $mineC[(int)$x['list_id']] = (int)$x['n'];
-            foreach (db()->query('SELECT list_id, COUNT(*) n, MAX(created_at) last FROM ' . t('comments') . " WHERE list_id IN ($lin) GROUP BY list_id") as $x) $comments[(int)$x['list_id']] = ['n' => (int)$x['n'], 'last' => $x['last']];
+            foreach (db()->query('SELECT list_id, COUNT(*) n, MAX(created_at) last FROM ' . t('comments') . " cm WHERE list_id IN ($lin)" . apart_sql($me, 'cm.user_id') . ' GROUP BY list_id') as $x) $comments[(int)$x['list_id']] = ['n' => (int)$x['n'], 'last' => $x['last']];
         }
         foreach ($rows as $l) {
             $id = (int)$l['id'];
@@ -309,7 +311,7 @@ function state_payload(array $u): array
                 ];
         }
     }
-    return ['user' => public_user(user_row($me)), 'following' => $following, 'followers' => $followers, 'requests' => ['incoming' => $incoming, 'outgoing' => $outgoing], 'myLists' => $myLists, 'friendLists' => $friendLists];
+    return ['user' => public_user(user_row($me)), 'following' => $following, 'followers' => $followers, 'requests' => ['incoming' => $incoming, 'outgoing' => $outgoing], 'blocked' => blocked_people($me), 'myLists' => $myLists, 'friendLists' => $friendLists];
 }
 
 /** A friend's list with items, claims and the friends' conversation. */
@@ -320,11 +322,13 @@ function friend_view(array $l, int $me): array
     $claims = [];
     if ($items) {
         $iin = implode(',', array_map(fn($i) => (int)$i['id'], $items));
-        foreach (db()->query('SELECT c.item_id, c.user_id, c.status, c.updated_at, u.name FROM ' . t('claims') . ' c JOIN ' . t('users') . " u ON u.id = c.user_id WHERE c.item_id IN ($iin) ORDER BY c.updated_at") as $c) {
-            $claims[(int)$c['item_id']][] = ['userId' => (int)$c['user_id'], 'name' => $c['name'], 'status' => $c['status'], 'at' => $c['updated_at']];
+        // Who is kept apart from me by a block still counts, without a name: nobody must buy the same gift
+        $seen = '(1 = 1' . apart_sql($me, 'c.user_id') . ')';
+        foreach (db()->query("SELECT c.item_id, c.user_id, c.status, c.updated_at, u.name, $seen AS seen FROM " . t('claims') . ' c JOIN ' . t('users') . " u ON u.id = c.user_id WHERE c.item_id IN ($iin) ORDER BY c.updated_at") as $c) {
+            $claims[(int)$c['item_id']][] = ['userId' => $c['seen'] ? (int)$c['user_id'] : 0, 'name' => $c['seen'] ? $c['name'] : tr('Someone'), 'status' => $c['status'], 'at' => $c['updated_at']];
         }
     }
-    $st = db()->prepare('SELECT c.id, c.item_id, c.user_id, c.body, c.created_at, u.name FROM ' . t('comments') . ' c JOIN ' . t('users') . ' u ON u.id = c.user_id WHERE c.list_id = ? ORDER BY c.created_at, c.id');
+    $st = db()->prepare('SELECT c.id, c.item_id, c.user_id, c.body, c.created_at, u.name FROM ' . t('comments') . ' c JOIN ' . t('users') . ' u ON u.id = c.user_id WHERE c.list_id = ?' . apart_sql($me, 'c.user_id') . ' ORDER BY c.created_at, c.id');
     $st->execute([$lid]);
     $comments = array_map(fn($c) => ['id' => (int)$c['id'], 'itemId' => $c['item_id'] !== null ? (int)$c['item_id'] : null, 'userId' => (int)$c['user_id'], 'name' => $c['name'], 'body' => $c['body'], 'at' => $c['created_at']], $st->fetchAll());
     $owner = user_row((int)$l['owner_id']);
@@ -360,7 +364,7 @@ function apply_invite(int $uid, string $code): void
     $st = db()->prepare('SELECT id FROM ' . t('users') . " WHERE invite_code = ? AND status = 'active'");
     $st->execute([$code]);
     $inviter = (int)$st->fetchColumn();
-    if ($inviter && $inviter !== $uid) {
+    if ($inviter && $inviter !== $uid && !kept_apart($uid, $inviter)) {
         $was = follows($uid, $inviter) && follows($inviter, $uid);
         set_follow($uid, $inviter, 'accepted');
         set_follow($inviter, $uid, 'accepted');
@@ -587,6 +591,7 @@ switch ($r) {
         if (!$inviter) fail('This invite link is not valid.', 404, 'bad_code');
         if ((int)$inviter['id'] === $u['id']) fail('This is your own invite link: share it with your friends.', 422, 'own_code');
         $iid = (int)$inviter['id'];
+        if (kept_apart($u['id'], $iid)) fail('This invite link is not valid.', 404, 'bad_code');
         $was = follows($u['id'], $iid) && follows($iid, $u['id']);
         set_follow($u['id'], $iid, 'accepted');
         // The app asks first ("Follow X and let X see your lists?") and sends confirm: that yes is the approval.
@@ -619,12 +624,12 @@ switch ($r) {
         $q = trim((string)($_GET['q'] ?? ''));
         $out = [];
         if (filter_var($q, FILTER_VALIDATE_EMAIL)) {
-            $st = db()->prepare('SELECT * FROM ' . t('users') . " WHERE email = ? AND status = 'active' AND id <> ?");
+            $st = db()->prepare('SELECT * FROM ' . t('users') . " us WHERE email = ? AND status = 'active' AND id <> ?" . apart_sql($u['id'], 'us.id'));
             $st->execute([mb_strtolower($q), $u['id']]);
         } else {
             $n = strtolower(ltrim($q, '@'));
             if (!preg_match('/^[a-z0-9._]{2,20}$/', $n)) send_json(['ok' => true, 'results' => []]);
-            $st = db()->prepare('SELECT * FROM ' . t('users') . " WHERE username LIKE ? AND status = 'active' AND id <> ? ORDER BY (username = ?) DESC, CHAR_LENGTH(username), username LIMIT 10");
+            $st = db()->prepare('SELECT * FROM ' . t('users') . " us WHERE username LIKE ? AND status = 'active' AND id <> ?" . apart_sql($u['id'], 'us.id') . ' ORDER BY (username = ?) DESC, CHAR_LENGTH(username), username LIMIT 10');
             $st->execute([addcslashes($n, '%_\\') . '%', $u['id'], $n]);
         }
         foreach ($st->fetchAll() as $row) $out[] = person_out($row, $u['id']);
@@ -634,7 +639,7 @@ switch ($r) {
         only('GET');
         $u = require_user();
         $row = user_row((int)($_GET['id'] ?? 0));
-        if (!$row || $row['status'] !== 'active') fail('User not found.', 404, 'not_found');
+        if (!$row || $row['status'] !== 'active' || kept_apart($u['id'], (int)$row['id'])) fail('User not found.', 404, 'not_found');
         send_json(['ok' => true, 'person' => person_out($row, $u['id']) + ['followPolicy' => $row['follow_policy']]]);
 
     case 'follow':
@@ -643,7 +648,7 @@ switch ($r) {
         record_attempt('follow');
         $oid = (int)(body()['userId'] ?? 0);
         $other = user_row($oid);
-        if (!$other || $other['status'] !== 'active') fail('User not found.', 404, 'not_found');
+        if (!$other || $other['status'] !== 'active' || kept_apart($u['id'], $oid)) fail('User not found.', 404, 'not_found');
         if ($oid === $u['id']) fail('You cannot follow yourself.', 422, 'self');
         $f = follow_row($u['id'], $oid);
         if ($f && $f['status'] === 'accepted') fail('You already follow this person.', 409, 'already');
@@ -672,6 +677,40 @@ switch ($r) {
         // Refuse a request, or remove someone from my followers (they no longer see my lists)
         $u = writer();
         drop_follow((int)(body()['userId'] ?? 0), $u['id']);
+        send_json(['ok' => true] + state_payload($u));
+
+    case 'block':
+        $u = writer();
+        $oid = (int)(body()['userId'] ?? 0);
+        if ($oid === $u['id'] || !user_row($oid)) fail('User not found.', 404, 'not_found');
+        block_person($u['id'], $oid);
+        send_json(['ok' => true] + state_payload($u));
+
+    case 'unblock':
+        // They can find each other again; following starts from the beginning
+        $u = writer();
+        unblock_person($u['id'], (int)(body()['userId'] ?? 0));
+        send_json(['ok' => true] + state_payload($u));
+
+    case 'report':
+        // A person, or one of their messages on a list I can see; with "block" they are blocked too
+        $u = writer();
+        $b = body();
+        $reason = (string)($b['reason'] ?? '');
+        if (!in_array($reason, REPORT_REASONS, true)) fail('Choose what happened.', 422, 'validation');
+        $note = s($b, 'note', 300, false, 'Details');
+        $comment = null;
+        if (int_or_null($b['commentId'] ?? null) !== null) {
+            $st = db()->prepare('SELECT * FROM ' . t('comments') . ' WHERE id = ?');
+            $st->execute([(int)$b['commentId']]);
+            $comment = $st->fetch() ?: null;
+            if (!$comment || kept_apart($u['id'], (int)$comment['user_id'])) fail('Message not found.', 404, 'not_found');
+            friend_list((int)$comment['list_id'], $u['id']); // stops here when I cannot see that list
+        }
+        $about = user_row($comment ? (int)$comment['user_id'] : (int)($b['userId'] ?? 0));
+        if (!$about || (int)$about['id'] === $u['id'] || kept_apart($u['id'], (int)$about['id'])) fail('User not found.', 404, 'not_found');
+        report_person($u['id'], $about, $comment, $reason, $note);
+        if (!empty($b['block'])) block_person($u['id'], (int)$about['id']);
         send_json(['ok' => true] + state_payload($u));
 
     case 'account.username':
@@ -847,7 +886,7 @@ switch ($r) {
             $st->execute([$iid, $l['id']]);
             if (!$st->fetchColumn()) fail('This wish has been removed from the list.', 404, 'not_found');
         }
-        $text = s($b, 'body', 1000, true, 'Message');
+        $text = mb_substr(safety_filter(s($b, 'body', 1000, true, 'Message')), 0, 1000); // insults become ***
         if (too_many_attempts('comment', 60, 5)) fail('Too many messages: wait a moment.', 429, 'rate_limited');
         record_attempt('comment');
         db()->prepare('INSERT INTO ' . t('comments') . ' (list_id, item_id, user_id, body, created_at) VALUES (?,?,?,?,?)')->execute([$l['id'], $iid, $u['id'], $text, now_utc()]);
@@ -1051,9 +1090,21 @@ switch ($r) {
             'claims' => $c('SELECT COUNT(*) FROM ' . t('claims')),
             'claimsTaken' => $c('SELECT COUNT(*) FROM ' . t('claims') . " WHERE status = 'taken'"),
             'comments' => $c('SELECT COUNT(*) FROM ' . t('comments')),
+            'reportsOpen' => open_reports(),
         ], 'signups' => $signups,
             'occasions' => array_map(fn($k, $n) => ['occasion' => $k, 'n' => $n], array_keys($occ), array_values($occ)),
         ]);
+
+    case 'admin.reports':
+        only('GET');
+        $me = require_user(false, ROLE_ADMIN);
+        send_json(['ok' => true, 'open' => open_reports(), 'reports' => reports_out($me)]);
+
+    case 'admin.report.close':
+        // status: dismissed (nothing to do) | removed (the message is deleted) | disabled (the account cannot sign in any more)
+        $me = writer(false, ROLE_ADMIN);
+        close_report($me, (int)(body()['id'] ?? 0), (string)(body()['status'] ?? ''));
+        send_json(['ok' => true, 'open' => open_reports()]);
 
     case 'admin.users':
         only('GET');
