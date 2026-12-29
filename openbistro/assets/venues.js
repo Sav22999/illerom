@@ -11,6 +11,7 @@ import { pinRow } from './pin.js';
 import { hoursCard, hoursPage, hasHours } from './hours.js';
 import { slipTop, slipEnd } from './bill.js';
 import { installed, up } from './native.js';
+import { today } from './now.js';
 
 const place = (v) => [kind(v.kind), v.city].filter(Boolean).join(' · ');
 const suspended = (v) => (v.status === 'suspended' ? badge(t('suspended'), 'danger') : null);
@@ -133,12 +134,16 @@ function overview(root, v) {
     return h('sav-list', { appearance: 'card' }, item(t('first_steps'), { button: true, prefix: tile('sparkles', 2), description: t('steps_done', { n, of: all.children.length }), onclick: () => { dialog({ title: t('first_steps'), body: steps() }); } }));
   };
   const work = sections(v).filter(([k]) => ['tables', 'kitchen', 'bill', 'bookings', 'menu', 'shifts'].includes(k));
+  const doors = v.status === 'active' ? h('nav.doors', { 'aria-label': t('work') }, work.map(([k, ic, label], i) => h('a.door', { href: `${base}/${k}` }, tile(ic, (i % 4) + 1, true), h('strong', label)))) : null;
+  // installed, once there is something to run, it is the day that one finds here (now.js)
+  const day = installed && doors && (v.counts.tables > 0 || v.counts.items > 0) ? today(v, doors) : null;
   add(root,
     h('div.row.head.tt', tile(KINDS[v.kind], 1, true), title(v.name, 1, { subtitle: [place(v), v.address].filter(Boolean).join(' · ') })),
-    v.status === 'active' ? h('nav.doors', { 'aria-label': t('work') }, work.map(([k, ic, label], i) => h('a.door', { href: `${base}/${k}` }, tile(ic, (i % 4) + 1, true), h('strong', label)))) : null,
+    day || doors,
     manage ? (installed ? start() : h('sav-card', h('div.stack', title(t('first_steps'), 2, { subtitle: t('first_steps_text') }), steps())))
       : h('sav-card', h('div.stack', title(t('your_role', { role: position(v) })), h('p', v.figure?.description || t('role_' + v.role + '_t')))),
     installed ? null : h('sav-alert', { heading: t('testing') }, t('testing_t')));
+  return day?.ready;
 }
 
 // ------------------------------------------------------------------ staff
@@ -367,7 +372,8 @@ function settings(root, v, sub) {
     const name = field(t('type_name', { name: v.name }), '', { autocomplete: 'off' });
     ask(t('delete_venue_q'), t('delete_venue_text'), t('delete_venue'), async () => { take(await api('venue.delete', { id: v.id, name: name.value })); toast(t('venue_deleted')); go('#/list'); }, { danger: true, body: name });
   };
-  const here = h('sav-card', h('div.stack', title(t('you_here'), 2, { subtitle: t('your_role', { role: position(v) }) }),
+  const mine = [v.status === 'active' ? ['user', t('my_name'), () => { myself(v); }] : null, ['log-out', t('leave'), () => { leave(); }], v.can.includes('venue.delete') && v.status === 'active' ? ['trash', t('delete_venue'), () => { remove(); }, 'risk'] : null].filter(Boolean);
+  const here = installed ? h('section.stack.tight', title(t('you_here'), 2, { subtitle: t('your_role', { role: position(v) }) }), h('sav-list', { appearance: 'card' }, mine.map(([ic, label, onclick, cls]) => item(label, { button: true, class: cls || '', prefix: icon(ic), onclick })))) : h('sav-card', h('div.stack', title(t('you_here'), 2, { subtitle: t('your_role', { role: position(v) }) }),
     h('div.row.wrap', v.status === 'active' ? btn(t('my_name'), { icon: 'user', onclick: () => { myself(v); } }) : null, btn(t('leave'), { icon: 'log-out', onclick: () => { leave(); } }),
       v.can.includes('venue.delete') && v.status === 'active' ? btn(t('delete_venue'), { icon: 'trash', variant: 'danger', onclick: () => { remove(); } }) : null)));
   if (!edit || !installed) add(root, h('div.tt', title(t('settings'), 1)));

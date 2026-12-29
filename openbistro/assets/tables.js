@@ -14,7 +14,7 @@ import { editor } from './rooms.js';
 import { codes } from './codes.js';
 import { orderScreen } from './order-screen.js';
 import { paint } from './colors.js';
-import { installed } from './native.js';
+import { installed, slim, swipe } from './native.js';
 import { arranger, arrange, chairsNow, forced, heldNow, moveAll, moveBooking, moveSome, tablesOf } from './moves.js';
 import { cutText, lineDiscount, linePrice } from './discount.js';
 import { asOrdered, changesOf, described, dishFields, howMany, priceOf } from './dish.js';
@@ -37,10 +37,10 @@ const people = (n) => (n === 0 ? t('people_0') : n === 1 ? t('one_person') : t('
 /** A table by its name; a takeaway by its number, the one its customer has been told, and by who it is for. */
 export const orderName = (o) => (o.kind === 'table' || o.tableName ? t('table_n', { name: o.tableName }) + (o.seats?.length ? ` · ${seatsText(o.seats)}` : '') : o.name ? `${o.code} · ${o.name}` : t('takeaway_n', { n: o.code }));
 
-const stateTile = (ic, cls) => { const x = tile(ic, { free: 4, held: 4, taken: 3, ready: 2, asks: 1 }[cls]); x.classList.add('st-' + cls); return x; };
+export const stateTile = (ic, cls) => { const x = tile(ic, { free: 4, held: 4, taken: 3, ready: 2, asks: 1 }[cls]); x.classList.add('st-' + cls); return x; };
 
 /** What a table needs, the most urgent first: [class, icon, words]. */
-function need(o) {
+export function need(o) {
   if (!o) return ['free', null, t('free')];
   if (o.count.asked) return ['asks', 'bell-ring', t('asked_n', { n: o.count.asked })];
   if (o.calls === 'bill') return ['asks', 'receipt', t('calls_bill')];
@@ -103,6 +103,17 @@ function floor(box, v, first) {
         if (o && o.table !== tb.id) return tableButton({ ...tb, chairs: chairsNow(tb, d.orders) }, room, { cls, ic: 'combine', label: describe(tb), title: words, lines: [], onclick: () => open(tb) });
         return tableButton({ ...tb, chairs: chairsNow(tb, d.orders) }, room, { cls: o ? (held(tb) ? cls + ' booked' : cls) : held(tb) ? 'free booked held' : b ? 'free booked' : cls, ic: !o && held(tb) ? 'calendar-days' : ic, label: describe(tb), title: !o && held(tb) ? t('not_free') : words, lines: o ? [`${o.people} · ${elapsed(o.opened)}`] : b ? [clockTime(b.date)] : [String(tb.places)], onclick: () => open(tb) });
       })), h('div.legend.small.muted', [['free', t('free')], ['taken', t('taken')], ['ready', t('ready_to_serve')], ['asks', t('needs_you')], room.tables.some((x) => booked(x.id) && (x.shared || (!at(x.id) ? !held(x) : held(x)))) ? ['booked', t('booked')] : null, room.tables.some((x) => !at(x.id) && held(x)) ? ['held', t('not_free')] : null].filter(Boolean).map(([c, w]) => h('span', h('i.' + c, { 'aria-hidden': 'true' }), w))));
+    } else if (room && installed) {
+      // on a phone and a tablet the list is a wall of tables: the colour says the state, as on the plan
+      parts.push(...d.rooms.map((r) => h('section.stack.tight', d.rooms.length > 1 ? title(r.name) : null, h('div.wall', r.tables.map((tb) => {
+        const o = at(tb.id), b = booked(tb.id), [cls, ic, words] = state(tb), wait = !o && held(tb);
+        if (!tb.shared && o && o.table !== tb.id) return null; // it is in the one it was put together with
+        const all = tb.shared ? parties(tb.id) : [], name = tb.shared ? tb.name : o?.tableName || tb.name;
+        return h('button.wt.' + (wait ? 'free.held' : cls), { type: 'button', 'aria-label': describe(tb), onclick: () => open(tb) },
+          h('span.wt-n', h('b', name), wait ? icon('calendar-days') : ic ? icon(ic) : null), h('span.wt-w', wait ? t('not_free') : words),
+          h('small', tb.shared ? t('seats_taken', { n: seated(tb).size, of: tb.places }) : o ? `${o.people ? o.people + ' · ' : ''}${elapsed(o.opened)}` : b ? clockTime(b.date) : t('n_places', { n: tb.places })),
+          o && !tb.shared && o.total ? h('strong', money(o.total, v.currency)) : all.length ? h('strong', money(all.reduce((s, x) => s + x.total, 0), v.currency)) : null);
+      })))));
     } else if (room) {
       parts.push(...d.rooms.map((r) => h('section.stack.tight', d.rooms.length > 1 ? title(r.name) : null, h('sav-list', { appearance: 'card' }, r.tables.map((tb) => {
         const o = at(tb.id), b = booked(tb.id), [cls, ic, words] = state(tb);
@@ -116,11 +127,18 @@ function floor(box, v, first) {
   };
   const views = tabs(t('view'), view, [['map', t('view_map')], ['list', t('view_list')]], out, (x) => { view = x; localStorage.setItem(VIEW, view); draw(); });
   const words = d.orders.length ? t('tables_open', { n: d.orders.length, total: money(d.orders.reduce((s, o) => s + o.total, 0), v.currency) }) : t('tables_t');
-  const away = btn(t('takeaway'), { icon: 'shopping-bag', size: 'lg', class: 'fab', onclick: () => { takeaway(v); } });
+  const away = (installed ? primary : btn)(t('takeaway'), { icon: 'shopping-bag', size: 'lg', class: 'fab', onclick: () => { takeaway(v); } });
   const search = searchField(t('find_order'), (x) => { wanted = same(x); draw(); });
-  add(box, h('div.page-head', h('div.row.grow.tt', title(t('tables'), 1, { subtitle: words }), canEdit ? iconBtn('edit', t('rooms_edit'), () => { go(`${v.base}/tables/edit`); }, { size: 'lg', appearance: 'outline' }) : null,
-      canEdit ? iconBtn('monitor', t('screen'), () => { go(`${v.base}/tables/screen`); }, { size: 'lg', appearance: 'outline' }) : d.screen ? btn(null, { icon: 'monitor', label: t('screen'), title: t('screen'), href: d.screen, target: '_blank', size: 'lg', appearance: 'outline' }) : null),
-    installed ? away : h('div.row.wrap', d.rooms.length ? views : null, away)), installed ? h('div.tools', d.rooms.length ? views : null, d.rooms.length || d.orders.length ? search : null, roomTabs) : [d.rooms.length || d.orders.length ? search : null, roomTabs], out);
+  // a phone: the field to look for something opens from its icon, and what is done now and then is behind three dots
+  const small = slim(), some = d.rooms.length || d.orders.length;
+  const find = small && some ? iconBtn('search', t('find_order'), () => { search.hidden = !search.hidden; if (search.hidden) { search.value = ''; wanted = ''; draw(); } else requestAnimationFrame(() => search.focus()); }, { size: 'lg' }) : null;
+  const rare = small && canEdit ? h('sav-dropdown', { placement: 'bottom-end', label: t('more'), 'sheet-on-mobile': true }, btn(null, { slot: 'trigger', icon: 'more-horizontal', label: t('more'), size: 'lg', appearance: 'ghost' }), [['edit', 'edit', t('rooms_edit')], ['screen', 'monitor', t('screen')]].map(([value, ic, label]) => h('sav-menu-item', { value }, icon(ic, { slot: 'prefix' }), label))) : null;
+  rare?.addEventListener('sav-select', (e) => { go(`${v.base}/tables/${e.detail.value}`); });
+  search.hidden = small;
+  swipe(out, (dir) => { const i = d.rooms.findIndex((r) => r.id === (kept.room || d.rooms[0]?.id)) + dir; if (view !== 'map' || wanted || !d.rooms[i]) return false; kept.room = d.rooms[i].id; shown = ''; draw(); return true; });
+  add(box, h('div.page-head', h('div.row.grow.tt', title(t('tables'), 1, { subtitle: words }), find, small ? rare : canEdit ? iconBtn('edit', t('rooms_edit'), () => { go(`${v.base}/tables/edit`); }, { size: 'lg', appearance: 'outline' }) : null,
+      small ? null : canEdit ? iconBtn('monitor', t('screen'), () => { go(`${v.base}/tables/screen`); }, { size: 'lg', appearance: 'outline' }) : d.screen ? btn(null, { icon: 'monitor', label: t('screen'), title: t('screen'), href: d.screen, target: '_blank', size: 'lg', appearance: 'outline' }) : null),
+    installed ? away : h('div.row.wrap', d.rooms.length ? views : null, away)), installed ? h('div.tools', d.rooms.length ? views : null, some ? search : null, roomTabs) : [d.rooms.length || d.orders.length ? search : null, roomTabs], out);
   draw();
   let drawn = Date.now();
   watch(box, async () => { const n = await api('floor', null, { venue: v.id, rev: d.rev }); if (!n.same) d = n; else if (Date.now() - drawn < 20000) return false; drawn = Date.now(); draw(); return !n.same; }); // the minutes go on also when nothing changes
@@ -185,7 +203,7 @@ function share(v, tb, orders, bookings) {
   } }] : [{ label: t('close') }] });
 }
 
-function takeaway(v) {
+export function takeaway(v) {
   const name = field(t('customer'), '', { maxlength: 60, autocomplete: 'off' }), phone = field(t('phone_optional'), '', { type: 'tel', inputmode: 'tel', maxlength: 40, autocomplete: 'off' });
   const due = h('sav-time-picker', { label: t('due_time'), step: 5, clearable: true, 'sheet-on-mobile': true });
   dialog({ title: t('takeaway'), width: '26rem', body: h('div.stack', name, phone, due), actions: [{ label: t('cancel') }, { label: t('go_on'), primary: true, run: async () => { const { order: o } = await api('order.open', { venue: v.id, name: name.value, phone: phone.value, due: due.value || '' }); go(`${v.base}/tables/${o.id}`); } }] });
@@ -225,6 +243,8 @@ async function order(box, v, id, live) {
     const sub = [o.kind === 'table' ? people(o.people) : t('takeaway'), o.tableName ? t('number_n', { n: o.code }) : null, o.due ? t('for_time', { time: clockTime(o.due) }) : elapsed(o.opened), o.phone].filter(Boolean).join(' · ');
     put(head, h('div.row.grow.tt', arrow(back, { size: 'lg' }), title(orderName(o), 1, { subtitle: sub }), installed ? more : null), h('div.row.to-bill', installed ? null : more, toBill()));
   }
+
+  swipe(root, (dir) => { const x = dir > 0 ? 'add' : 'ticket'; if (root.dataset.view === x || !swap.offsetParent) return false; show(x); return true; });
 
   // ---- choosing
   let minute = 0; // some dishes can be ordered only at some times

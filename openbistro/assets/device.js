@@ -8,7 +8,8 @@ import { S, api, take, forget } from './store.js';
 import { brand, version, themeChoice, langChoice, route, sections, frame, helpUrl, info, place } from './app.js';
 import { DAILY } from './pages.js';
 import { pinDialog } from './pin.js';
-import { installed, over, settle, follow, restart } from './native.js';
+import { installed, over, settle, follow, restart, appear } from './native.js';
+import { pulse, today } from './now.js';
 
 let touched = 0; // last time somebody used the page
 let pinged = 0;
@@ -38,6 +39,7 @@ export function screen(root, tab = '', sub = '') {
   const items = on ? sections(v).filter(([k]) => k === '' || DAILY[k]) : [];
   root.classList.toggle('with-side', !!on);
   const about = () => info(`${venue.name} · ${S.device.name}`, route);
+  pulse(on ? v : null);
   if (installed) {
     const [side, bottom] = on ? frame(member.name, items, '#', tab, place(venue.name)) : [];
     if (side) add(side, h('button.rail-i.lock', { type: 'button', onclick: () => { lock().catch(fail); } }, icon('lock'), h('span', t('lock'))));
@@ -146,15 +148,16 @@ async function section(page, v, tab, sub) {
   }
   if (!live()) return;
   put(page, box);
-  if (installed) { settle(); follow(box); } else scrollTo({ top: 0 });
+  if (installed) { appear(box); settle(); follow(box); } else scrollTo({ top: 0 });
 }
 
 /** Unlocked: where to go. */
 function work(page, v, m, items, about) {
   const off = () => dialog({ title: t('leave_device'), body: h('p', t('leave_device_text')), actions: [{ label: t('cancel') }, { label: t('disconnect'), danger: true, run: async () => { await api('device.leave', {}); forget(); toast(t('device_left')); location.hash = '#/'; route(); } }] });
+  const doors = h('nav.doors', { 'aria-label': t('work') }, items.filter(([k]) => k).map(([k, ic, label], i) => h('a.door', { href: '#/' + k }, tile(ic, (i % 4) + 1, true), h('strong', label))));
   put(page);
   add(page, h('div.row.head.tt', memberTile(m), title(t('hello', { name: m.name }), 1, { subtitle: job(m) })),
-    h('nav.doors', { 'aria-label': t('work') }, items.filter(([k]) => k).map(([k, ic, label], i) => h('a.door', { href: '#/' + k }, tile(ic, (i % 4) + 1, true), h('strong', label)))),
+    installed && items.length > 1 ? today(v, doors) : doors,
     h('section.stack.tight', { 'aria-label': t('settings') }, title(t('settings'), 2), h('div.row.wrap',
       btn(t('security'), { icon: 'key', size: 'lg', onclick: () => { pinDialog({ has: m.hasPin, needed: m.pinNeeded, ask: true }, async (x) => state(await api('device.pin', x))); } }),
       ['owner', 'manager'].includes(m.role) ? btn(t('leave_device'), { icon: 'tablet', size: 'lg', onclick: () => { off(); } }) : null,

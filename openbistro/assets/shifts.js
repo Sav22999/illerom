@@ -2,7 +2,7 @@
 import { h, act, add, put, icon, btn, primary, iconBtn, ask, dialog, toast, field, item, badge, empty, tile, title, select, stepper, watch, face, job, role, memberTile, position, loc, fail, ROLES, tabs, oneOf } from './ui.js';
 import { t } from './i18n.js';
 import { api } from './store.js';
-import { installed, slim } from './native.js';
+import { installed, slim, swipe } from './native.js';
 
 const DAY = 86400000;
 const shift = (day, n) => new Date(Date.parse(day) + n * DAY).toISOString().slice(0, 10);
@@ -141,12 +141,12 @@ export async function page(box, v, sub, live) {
   }
 
   const small = (ic, label, run) => (installed ? act(label, { icon: ic, onclick: run }) : narrow.matches ? iconBtn(ic, label, run, { appearance: 'outline' }) : btn(label, { icon: ic, onclick: run }));
+  const jump = (k) => move(kept.view === 'week' ? shift(kept.day, 7 * k) : k < 0 ? shift(kept.day.slice(0, 8) + '01', -1).slice(0, 8) + '01' : shift(kept.day.slice(0, 8) + '01', 32).slice(0, 8) + '01');
   function draw() {
     const [from, to] = span(), n = drafts().length, now = kept.view === 'week' ? monday(d.today) === from : d.today.slice(0, 7) === kept.day.slice(0, 7);
     put(head, h('div.row.grow.tt', title(t('shifts'), 1, { subtitle: capital(kept.view === 'week' ? range(from, to, slim() ? 'short' : 'long') : show(kept.day, { month: 'long', year: 'numeric' })) })), edit ? primary(t('shift_new'), { icon: 'plus', size: 'lg', class: 'fab', onclick: () => { form(null, installed && narrow.matches && kept.view === 'week' ? { day: kept.day } : {}); } }) : null);
     const pick = h('sav-date-picker', { 'aria-label': t('go_to_day'), value: kept.day, format: narrow.matches ? 'medium' : 'full', 'sheet-on-mobile': true });
     pick.addEventListener('change', () => { if (pick.value && pick.value !== kept.day) move(String(pick.value)).catch(fail); });
-    const jump = (k) => move(kept.view === 'week' ? shift(kept.day, 7 * k) : k < 0 ? shift(kept.day.slice(0, 8) + '01', -1).slice(0, 8) + '01' : shift(kept.day.slice(0, 8) + '01', 32).slice(0, 8) + '01');
     put(bar, iconBtn('chevron-left', t(kept.view === 'week' ? 'week_before' : 'month_before'), () => jump(-1), { appearance: 'outline' }), pick, iconBtn('chevron-right', t(kept.view === 'week' ? 'week_after' : 'month_after'), () => jump(1), { appearance: 'outline' }), now ? null : btn(t('today'), { onclick: () => move(d.today) }));
     const views = tabs(t('view'), kept.view, [['week', t('week')], ['month', t('month')]], out, (x) => { kept.view = x; again().catch(fail); });
     const who = select(null, String(kept.who), [['all', t('everybody')], d.staff.some((m) => m.id === d.me) ? ['mine', t('only_mine')] : null, ...d.staff.filter((m) => m.id !== d.me).map((m) => [String(m.id), m.name, job(m)])].filter(Boolean), { 'aria-label': t('who'), class: 'who-pick' });
@@ -161,6 +161,7 @@ export async function page(box, v, sub, live) {
   }
   add(box, head, installed ? h('div.tools', bar, tools) : [bar, tools], out, paper);
   draw();
+  swipe(out, (dir) => (narrow.matches && kept.view === 'week' ? move(shift(kept.day, dir)) : jump(dir))); // on a phone a week is one day at a time
   const turned = () => { if (box.isConnected) draw(); else narrow.removeEventListener('change', turned); };
   narrow.addEventListener('change', turned);
   watch(box, async () => { const x = await load({ rev: d.rev }); if (x.same) return false; d = x; draw(); return true; }, 5000);

@@ -31,7 +31,7 @@ html[data-installed] .scroll::part(base) { flex-wrap: nowrap; overflow-x: auto; 
 html[data-installed] .scroll sav-chip { flex: none; }
 /* the tables: the whole room in the screen, and words that can be read */
 html[data-installed] .tools { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
-html[data-installed] .tools > sav-search { flex: 1 1 9rem; min-width: 0; }
+html[data-installed] .tools > sav-search { flex: 1 1 17rem; min-width: 0; }
 html[data-installed] .floor > .plan { width: min(100%, max(300px, (100dvh - var(--over)) * var(--cols) / var(--rows))); margin-inline: auto; --over: 250px; }
 html[data-installed] .tb-text small { font-size: max(11px, 1.5cqi); }
 @container (max-width: 900px) { html[data-installed] .tb.small:not(.free) .tb-text small { display: none; } } /* the time is wider than the table */
@@ -217,3 +217,87 @@ html[data-installed]:has(.page .bar:not([hidden], .pay)) sav-toast-stack { --up:
   html[data-installed]:has(.fab) .newer { bottom: calc(var(--under) + 72px); }
   html[data-installed][data-keyboard] sav-toast-stack { --up: 0px; bottom: 12px; }
 }
+
+/* the overview: how the day is going, who is waiting, who arrives (now.js) */
+html[data-installed] .now { display: grid; gap: 18px; grid-template-columns: minmax(0, 1fr); align-items: start; }
+html[data-installed] :is(.now-a, .now-b) { display: grid; gap: 18px; grid-template-columns: minmax(0, 1fr); align-content: start; }
+html[data-installed] :is(.now, .now-a, .now-b) > [hidden] { display: none; }
+html[data-installed] .now[hidden] { display: none; }
+html[data-installed] .figs { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); border: 1px solid var(--sav-color-border); border-radius: 18px; background: var(--sav-color-surface); overflow: hidden; }
+html[data-installed] .figs:empty { display: none; }
+html[data-installed] .fig { display: grid; align-content: center; justify-items: start; gap: 2px; min-height: 86px; padding: 12px 8px 12px 14px; color: inherit; text-decoration: none; touch-action: manipulation; }
+html[data-installed] .fig + .fig { border-left: 1px solid var(--sav-color-border); }
+html[data-installed] .fig:active { background: var(--sav-color-surface-2); }
+html[data-installed] .fig strong { font-size: clamp(1.15rem, 5.2vw, 1.6rem); line-height: 1.15; letter-spacing: -.01em; font-variant-numeric: tabular-nums; white-space: nowrap; }
+html[data-installed] .fig span { font-size: .84rem; line-height: 1.2; }
+html[data-installed] .fig small { font-size: .78rem; color: var(--sav-color-text-muted); }
+html[data-installed] .calm { display: flex; align-items: center; gap: 10px; min-height: 52px; padding: 0 14px; border-radius: 16px; background: var(--sav-color-surface-2); color: var(--sav-color-text-muted); }
+html[data-installed] .calm sav-icon { flex: none; font-size: 1.3rem; color: var(--sav-color-success); }
+html[data-installed] .quick { display: flex; flex-wrap: wrap; gap: 10px; }
+html[data-installed] .quick > sav-button { flex: 1 1 auto; }
+html[data-installed] .quick > sav-button::part(base) { padding-inline: 10px; }
+@media (max-width: 599.98px) {
+  html[data-installed] .now .doors { gap: 10px; grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  html[data-installed] .now .door { min-height: 88px; padding: 10px 4px; gap: 7px; border-radius: 16px; font-size: .86rem; }
+  html[data-installed] .now .door .tile { width: 38px; height: 38px; border-radius: 11px; font-size: 1.2rem; }
+}
+@media (min-width: 600px) {
+  html[data-installed] .now .doors { display: none; } /* they are all in the rail */
+  html[data-installed] .fig { min-height: 104px; padding-inline: 20px 12px; }
+  html[data-installed] .fig strong { font-size: 1.9rem; }
+  html[data-installed] .fig :is(span, small) { font-size: .93rem; }
+}
+@media (min-width: 760px) {
+  html[data-installed] .now { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 22px 24px; }
+  html[data-installed] .figs, html[data-installed] .now-a:has(> [hidden]) + .now-b { grid-column: 1 / -1; }
+}
+
+/* how many things wait in a section */
+html[data-installed] .count { display: grid; place-items: center; min-width: 20px; height: 20px; padding: 0 5px; border-radius: 10px; background: var(--coral); color: #2b0a04; font-size: .75rem; font-weight: 700; line-height: 1; font-variant-numeric: tabular-nums; }
+html[data-installed] .rail-i { position: relative; }
+html[data-installed] .rail-i > .count { position: absolute; top: 5px; left: calc(50% + 6px); }
+@media (min-width: 1000px) { html[data-installed] .rail-i > .count { position: static; margin-inline-start: auto; } }
+
+/* the sections that are not in the bar */
+html[data-installed] .more { display: grid; gap: 10px; grid-template-columns: repeat(3, minmax(0, 1fr)); }
+html[data-installed] .more-i { position: relative; display: grid; justify-items: center; align-content: center; gap: 9px; min-height: 92px; padding: 10px 4px; border-radius: 16px; background: var(--sav-color-surface-2); color: inherit; font: 550 .86rem/1.2 var(--sav-font); text-align: center; text-decoration: none; overflow-wrap: anywhere; touch-action: manipulation; }
+html[data-installed] .more-i sav-icon { font-size: 1.5rem; color: var(--sav-color-primary); }
+html[data-installed] .more-i[aria-current] { background: color-mix(in srgb, var(--sav-color-primary) 14%, var(--sav-color-surface)); font-weight: 650; }
+html[data-installed] .more-i:active { transform: scale(.97); }
+html[data-installed] .more-i > .count { position: absolute; top: 10px; left: calc(50% + 12px); }
+
+/* the list of the tables: a wall of them, in the colours of the plan */
+html[data-installed] .wall { display: grid; gap: 10px; grid-template-columns: repeat(auto-fill, minmax(106px, 1fr)); }
+html[data-installed] .wt { --top: var(--c-free, var(--sav-color-surface)); --edge: var(--c-free-edge, var(--sav-color-border)); --ink: var(--c-free-ink, var(--sav-color-text)); display: grid; align-content: start; gap: 3px; min-height: 104px; padding: 11px 11px 10px; border: 1.5px solid var(--edge); border-radius: 16px; background: var(--top); color: var(--ink); font: inherit; text-align: left; cursor: pointer; touch-action: manipulation; overflow: hidden; }
+html[data-installed] .wt.taken { --top: var(--c-taken, var(--teal)); --edge: var(--c-taken-edge, var(--teal)); --ink: var(--c-taken-ink, #fff); }
+html[data-installed] .wt.ready { --top: var(--c-ready, var(--yellow)); --edge: var(--c-ready-edge, #d9a215); --ink: var(--c-ready-ink, #3a2a00); }
+html[data-installed] .wt.asks { --top: var(--c-asks, var(--coral)); --edge: var(--c-asks-edge, #d94b33); --ink: var(--c-asks-ink, #2b0a04); }
+html[data-installed] .sav-theme-dark .wt.taken, html[data-installed].sav-theme-dark .wt.taken { --top: var(--c-taken, #367686); --edge: var(--c-taken-edge, #63aabb); }
+@media (prefers-color-scheme: dark) { html[data-installed].sav-theme-auto .wt.taken, html[data-installed] .sav-theme-auto .wt.taken { --top: var(--c-taken, #367686); --edge: var(--c-taken-edge, #63aabb); } }
+html[data-installed] .wt.held { border: 2px dashed var(--c-booked, var(--coral)); }
+html[data-installed] .wt:active { transform: scale(.97); }
+html[data-installed] .wt:focus-visible { outline: 3px solid var(--sav-color-focus); outline-offset: 2px; }
+html[data-installed] .wt-n { display: flex; align-items: center; justify-content: space-between; gap: 6px; min-height: 26px; }
+html[data-installed] .wt-n b { font-size: 1.3rem; line-height: 1.1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+html[data-installed] .wt-n sav-icon { flex: none; font-size: 1.15rem; }
+html[data-installed] .wt-w { font-size: .82rem; font-weight: 600; line-height: 1.2; }
+html[data-installed] .wt small { font-size: .78rem; font-variant-numeric: tabular-nums; }
+html[data-installed] .wt strong { align-self: end; font-size: .88rem; font-variant-numeric: tabular-nums; }
+@media (min-width: 600px) { html[data-installed] .wall { grid-template-columns: repeat(auto-fill, minmax(136px, 1fr)); gap: 12px; } }
+
+/* the main button: only its icon while one goes down the page */
+@media (max-width: 599.98px) {
+  html[data-installed] .fab::part(label) { max-width: 16rem; overflow: hidden; white-space: nowrap; transition: max-width .22s ease, opacity .16s ease; }
+  html[data-installed] .fab::part(base) { transition: gap .22s ease, padding .22s ease; }
+  html[data-installed][data-down] .fab::part(label) { max-width: 0; opacity: 0; }
+  html[data-installed][data-down] .fab::part(base) { gap: 0; padding-inline: 17px; }
+}
+@media (prefers-reduced-motion: reduce) { html[data-installed] .fab::part(label), html[data-installed] .fab::part(base) { transition: none; } }
+
+html[data-installed] .risk { --sav-color-text: var(--sav-color-danger-text, var(--sav-color-danger)); }
+
+/* no connection */
+html[data-installed] .offline { position: fixed; z-index: 21; top: calc(var(--top) + var(--bar-h) + 4px); left: 50%; transform: translateX(-50%); display: flex; align-items: center; gap: 8px; width: max-content; max-width: calc(100vw - 24px); padding: 8px 14px; border-radius: 99px; background: var(--yellow); color: #3a2a00; font-size: .84rem; font-weight: 600; box-shadow: 0 4px 14px rgb(16 32 31 / .2); }
+html[data-installed] .offline[hidden] { display: none; }
+html[data-installed]:has(.offline:not([hidden])) #main { padding-top: 44px; }
+@media (max-width: 599.98px) { html[data-installed] .tools > sav-search { order: 9; flex: 1 0 100%; } }

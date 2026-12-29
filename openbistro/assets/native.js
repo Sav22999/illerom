@@ -116,6 +116,27 @@ export const up = (x) => leave(() => { if (at) travel(trail[at - 1], true); else
 /** Where this screen starts from: at its top, or where it had been left. */
 export const settle = () => { trail[at] = location.hash || '#/'; scrollTo({ top: places.get(at) || 0 }); moving = false; };
 
+/** A screen comes in without a jump. */
+const calm = matchMedia('(prefers-reduced-motion: reduce)');
+export const appear = (box) => { if (installed && !calm.matches) box.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 140, easing: 'ease-out' }); };
+
+/** Something under the finger goes sideways by itself, or is being written in. */
+const sideways = (path, box) => { for (const n of path) { if (n === box) return false; if (!(n instanceof Element)) continue; if (n.matches('input, textarea, sav-number-input') || (n.scrollWidth > n.clientWidth + 4 && /auto|scroll/.test(getComputedStyle(n).overflowX))) return true; } return false; };
+/** A finger across the box: run(1) for what comes next, run(-1) for what was before; false when there is nothing there. The edges of the screen are for "back". */
+export function swipe(box, run) {
+  if (!installed) return;
+  let from = null;
+  box.addEventListener('touchstart', (e) => { const p = e.touches[0]; from = e.touches.length === 1 && p.clientX > 28 && p.clientX < innerWidth - 28 && !sideways(e.composedPath(), box) ? { x: p.clientX, y: p.clientY, at: Date.now() } : null; }, { passive: true });
+  box.addEventListener('touchend', async (e) => {
+    const p = e.changedTouches[0], x = from ? p.clientX - from.x : 0, y = from ? p.clientY - from.y : 0;
+    if (!from || Date.now() - from.at > 700 || Math.abs(x) < 56 || Math.abs(x) < 2 * Math.abs(y)) return;
+    from = null;
+    const dir = x < 0 ? 1 : -1;
+    if ((await run(dir)) === false || calm.matches) return;
+    box.animate([{ opacity: 0, transform: `translateX(${dir * 28}px)` }, { opacity: 1, transform: 'none' }], { duration: 170, easing: 'ease-out' });
+  }, { passive: true });
+}
+
 /** Our own pages of text stay in the app, with a way back (inapp.js): in a browser they open beside it. */
 const OURS = /\/openbistro\/((help|changelog|developers)\.php|(privacy|terms)\.html)/;
 export const page = (url) => { if (!installed) window.open(url, '_blank', 'noopener'); else if (history.state?.guard) location.replace(url); else location.href = url; };
@@ -129,6 +150,9 @@ if (installed) {
   addEventListener('popstate', popped);
   addEventListener('hashchange', () => { if (!history.state) moved(); });
   addEventListener('scroll', () => { if (!moving) places.set(at, scrollY); }, { passive: true });
+  // while one goes down a page its main button is only an icon (.fab): what is under it can be read
+  let was = 0;
+  addEventListener('scroll', () => { const y = Math.max(0, scrollY); if (Math.abs(y - was) < 12) return; document.documentElement.toggleAttribute('data-down', y > was && y > 40); was = y; }, { passive: true });
 
   // the keyboard of Android makes the page shorter: what is being written stays in sight, not under the bar of the buttons
   let tall = innerHeight;
@@ -165,6 +189,6 @@ if (installed) {
     if (to.pathname !== location.pathname || !to.hash.startsWith('#/')) return;
     e.preventDefault();
     if (to.hash === location.hash && !guard) { scrollTo({ top: 0, behavior: 'smooth' }); return; } // the section one is in: at its top
-    leave(() => travel(to.hash, !!a.closest('.rail') || !!a.getRootNode().host?.closest?.('sav-bottom-nav')));
+    leave(() => travel(to.hash, !!a.closest('.rail, .more') || !!a.getRootNode().host?.closest?.('sav-bottom-nav')));
   });
 }

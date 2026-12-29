@@ -1,6 +1,6 @@
 /** Helpers of the interface: every control is a SavComponent (Soft style). */
 import { has, t, getLang } from './i18n.js';
-import { installed, leave, travel } from './native.js';
+import { installed, leave, slim, travel } from './native.js';
 
 /** h('div.row', {onclick}, children…) */
 export function h(sel, ...kids) {
@@ -36,8 +36,12 @@ export function btn(label, o = {}) {
 }
 export const primary = (label, o = {}) => btn(label, { variant: 'primary', appearance: 'solid', ...o });
 
-/** dialog({title, body, actions: [{label, primary, danger, run}], width}); run returning false keeps it open, an error is shown inside. */
-export function dialog({ title, body, actions = [], width = '30rem', onclose }) {
+/**
+ * dialog({title, body, actions: [{label, primary, danger, run}], width}); run returning false keeps it open, an error is shown inside.
+ * On a phone the app has no button that only closes a sheet, but in a question (sure): there are the ×, a finger down and "back".
+ */
+export function dialog({ title, body, actions = [], width = '30rem', onclose, sure = false }) {
+  if (slim() && !sure) actions = actions.filter((a) => a.run || a.primary || a.danger);
   const d = h('sav-dialog', { label: title, style: `--width:min(${width}, calc(100vw - 2rem))`, 'sheet-on-mobile': true });
   const err = h('sav-alert', { variant: 'danger', hidden: true, class: 'dlg-err' });
   d.append(...clean([body]), err);
@@ -63,7 +67,7 @@ export function dialog({ title, body, actions = [], width = '30rem', onclose }) 
   return d;
 }
 /** A question with its action: errors stay in the dialog. */
-export const ask = (title, text, label, run, { danger = false, body = null } = {}) => dialog({ title, width: '28rem', body: [h('p', text), body], actions: [{ label: t('cancel') }, { label, danger, primary: !danger, run }] });
+export const ask = (title, text, label, run, { danger = false, body = null } = {}) => dialog({ title, width: '28rem', body: [h('p', text), body], sure: true, actions: [{ label: t('cancel') }, { label, danger, primary: !danger, run }] });
 
 /** A real heading with the look of the style. */
 export const title = (text, level = 2, o = {}) => h('sav-heading', { level, size: level === 1 ? 2 : 4, ...o }, text);
