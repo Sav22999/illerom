@@ -355,6 +355,11 @@ switch ($r) {
 
     // ======================================================== state
 
+    case 'widget': // what the widget of the apps shows (lib/widget.php)
+        only('GET');
+        require __DIR__ . '/../lib/widget.php';
+        send_widget(require_user());
+
     case 'state':
         $u = reader();
         send_json(['ok' => true] + state_payload($u));

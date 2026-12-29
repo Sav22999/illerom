@@ -29,6 +29,15 @@ BUONO A SAPERSI
 • Non emette scontrini fiscali: per quelli il registratore di cassa resta dov'è
 • Serve una connessione a internet
 
+WIDGET
+• Prenotazioni: Chi deve ancora arrivare oggi, con persone e tavolo.
+• Tavoli: Chi chiama, che cosa è pronto e che cosa è libero: tocca un tavolo per aprirlo.
+• Cucina: I piatti da preparare, da chi aspetta da più tempo.
+• Asporto: Gli ordini da consegnare, e quali sono pronti.
+• Incasso di oggi: Incasso e coperti, accanto allo stesso giorno della settimana scorsa. Solo per titolari e responsabili.
+• I miei turni: I tuoi prossimi turni, appena sono pubblicati.
+• Scorciatoie: Dritto ai tavoli, alla cucina, al conto: quello che il tuo ruolo può aprire.
+
 GRATIS E OPEN SOURCE
 • Nessun abbonamento, nessuna commissione sugli ordini, nessuna pubblicità
 • In italiano e in inglese, chiaro e scuro

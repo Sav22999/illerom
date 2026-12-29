@@ -5,3 +5,8 @@
 "The file could not be saved" = "The file could not be saved";
 "Back" = "Back";
 "Reload" = "Reload";
+"Widget name" = "Your CV";
+"Widget description" = "How complete your CV is, and what to add next.";
+"Widget first" = "Open the app and sign in.";
+"Widget example" = "Languages||To add|warn\nPhoto||To add|";
+"Widget number" = "80%|complete";

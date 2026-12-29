@@ -5,3 +5,8 @@
 "The file could not be saved" = "无法保存文件";
 "Back" = "返回";
 "Reload" = "重新载入";
+"Widget name" = "今日单词";
+"Widget description" = "你的字母、每日游戏和连续天数。";
+"Widget first" = "打开应用即可开始。";
+"Widget example" = "";
+"Widget number" = "";

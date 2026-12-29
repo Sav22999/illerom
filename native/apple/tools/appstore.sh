@@ -29,7 +29,7 @@ for where in 'platform=iOS' 'platform=macOS,variant=Mac Catalyst'; do
   case "${ONLY:-}" in mac) [ -n "$mac" ] || continue ;; ios) [ -z "$mac" ] || continue ;; esac
   # The Mac App Store refuses the name of an app of macOS (Chess): there the app has the name of "macStoreName" in native/apps.json.
   name=(); taken=$([ -z "$mac" ] || jq -c ".apps[\"$slug\"].apple.macStoreName // empty" "$here/../apps.json")
-  [ -z "$taken" ] || name=("PRODUCT_NAME=$(jq -r .en <<< "$taken")" "ILLEROM_NAME=$(jq -r .en <<< "$taken")")
+  [ -z "$taken" ] || name=("ILLEROM_FILE=$(jq -r .en <<< "$taken")" "ILLEROM_NAME=$(jq -r .en <<< "$taken")")
   rm -rf "$work/app.xcarchive"
   # Not signed by Xcode here, which would want a development profile, and so a registered device; the signature of the App Store
   # comes with the export, and takes the entitlements from the one put by hand.
@@ -42,8 +42,12 @@ for where in 'platform=iOS' 'platform=macOS,variant=Mac Catalyst'; do
       plutil -replace CFBundleDisplayName -string "$(jq -r --arg l "$l" '.[$l] // .en' <<< "$taken")" "$f"
     done
   fi
-  links=$slug; [ -z "$mac" ] || links=Mac
-  codesign --force --sign - --entitlements "$here/Links/$links.entitlements" "$work/app.xcarchive/Products/Applications"/*.app
+  links=$slug widget=Widget-$slug
+  [ -z "$mac" ] || links=Mac-$slug widget=MacWidget-$slug
+  app=$(echo "$work/app.xcarchive/Products/Applications"/*.app)
+  # the widget is inside the app, and is signed before it
+  codesign --force --sign - --entitlements "$here/Links/$widget.entitlements" "$app"${mac:+/Contents}/PlugIns/*.appex
+  codesign --force --sign - --entitlements "$here/Links/$links.entitlements" "$app"
   xcodebuild -quiet -exportArchive -archivePath "$work/app.xcarchive" -exportOptionsPlist "$work/export.plist" -exportPath "${KEEP:-$work}/${where##*=}" "${key[@]}"
   [ -n "${KEEP:-}" ] || echo "$slug: build $number uploaded ($where)"
 done

@@ -300,6 +300,11 @@ switch ($r) {
 
     // ---------- the CV ----------
 
+    case 'widget': // what the widget of the apps shows (lib/widget.php)
+        only('GET');
+        require __DIR__ . '/../lib/widget.php';
+        send_widget(require_user());
+
     case 'cv.get':
         only('GET');
         $u = require_user();

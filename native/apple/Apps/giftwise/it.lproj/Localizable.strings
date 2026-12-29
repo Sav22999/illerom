@@ -5,3 +5,8 @@
 "The file could not be saved" = "Non è stato possibile salvare il file";
 "Back" = "Indietro";
 "Reload" = "Ricarica";
+"Widget name" = "In arrivo";
+"Widget description" = "Il conto alla rovescia per la prossima ricorrenza delle persone che segui.";
+"Widget first" = "Apri l’app e accedi.";
+"Widget example" = "Compleanno|Anna|Tra 3 giorni|warn\nMatrimonio|Sofia|Tra 12 giorni|\nNatale|Luca|Tra 40 giorni|";
+"Widget number" = "3|giorni";

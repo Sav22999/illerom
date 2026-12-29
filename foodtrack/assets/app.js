@@ -93,6 +93,7 @@
     const listById = id => S.lists.find(l => l.id === id) || null;
     const recipeById = id => S.recipes.find(r => r.id === id) || null;
     const noticeDays = () => store.get('noticeDays', 3);
+    window.IlleromWidget = () => ({notice: noticeDays()}); // the apps ask it, for their widget (lib/widget.php)
 
     /** Name of an item/list item: the catalog name in the user's language when it was not renamed. */
     function itemName(x) {
@@ -458,7 +459,9 @@
             search: viewSearch,
             profile: viewProfile,
             join: viewJoin,
-            history: viewHistory
+            history: viewHistory,
+            scan: () => viewShortcut(openScanner),
+            add: () => viewShortcut(openProductSearch)
         };
         const v = (views[r.name] || viewSpaces)(r.id);
         if (!v) return;
@@ -3755,6 +3758,15 @@
         render();
     }
 
+    /** The shortcuts of the widgets: a sheet over the spaces. */
+    function viewShortcut(open) {
+        history.replaceState(history.state, '', '#/spaces'); // no hashchange, which would close the sheet
+        setTimeout(() => {
+            render();
+            open({});
+        });
+    }
+
     function viewJoin(code) {
         code = String(code || '').toUpperCase();
         setTimeout(async () => {
@@ -4412,8 +4424,11 @@
     window.addEventListener('hashchange', () => {
         trackDepth();
         if (!UI.sheetsOpen()) render(); else {
+            const wanted = location.hash; // a link or a widget, while a sheet is open: closing it goes back in the history
             UI.closeAllSheets();
-            setTimeout(render, 130);
+            setTimeout(() => {
+                if (location.hash === wanted) render(); else location.hash = wanted;
+            }, 130);
         }
     });
     document.addEventListener('visibilitychange', () => {

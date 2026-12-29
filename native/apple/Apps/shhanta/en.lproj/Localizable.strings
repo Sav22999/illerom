@@ -5,3 +5,8 @@
 "The file could not be saved" = "The file could not be saved";
 "Back" = "Back";
 "Reload" = "Reload";
+"Widget name" = "The exchange";
+"Widget description" = "How your group is doing: who has joined, the draw and what is still to do.";
+"Widget first" = "Open the app and sign in.";
+"Widget example" = "Office|5 of 8 joined|To draw|warn\nFamily|Everyone is in|Drawn|ok";
+"Widget number" = "";

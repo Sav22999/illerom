@@ -5,3 +5,8 @@
 "The file could not be saved" = "No se ha podido guardar el archivo";
 "Back" = "Atrás";
 "Reload" = "Recargar";
+"Widget name" = "Tu puzle";
+"Widget description" = "El puzle que estás haciendo, con las piezas ya colocadas.";
+"Widget first" = "Abre la app para empezar.";
+"Widget example" = "";
+"Widget number" = "";

@@ -5,3 +5,8 @@
 "The file could not be saved" = "Non è stato possibile salvare il file";
 "Back" = "Indietro";
 "Reload" = "Ricarica";
+"Widget name" = "Il tuo ristorante";
+"Widget description" = "Come va il tuo ristorante, e cosa ti aspetta.";
+"Widget first" = "Apri l’app e accedi.";
+"Widget example" = "Regalo del giorno||Pronto|ok\nOrto|3 da raccogliere|Pronto|ok";
+"Widget number" = "4|livello";

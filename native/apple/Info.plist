@@ -11,6 +11,10 @@
 	<string>$(ILLEROM_START)</string>
 	<key>IlleromAgent</key>
 	<string>$(ILLEROM_AGENT)</string>
+	<key>IlleromGroup</key>
+	<string>$(ILLEROM_GROUP)</string>
+	<key>IlleromWidget</key>
+	<string>$(ILLEROM_WIDGET)</string>
 	<key>IlleromCamera</key>
 	<string>$(ILLEROM_CAMERA)</string>
 	<!-- the pages may use a service worker (they work offline) only on these domains, and the web view goes nowhere else -->

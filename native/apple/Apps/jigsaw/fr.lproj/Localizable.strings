@@ -5,3 +5,8 @@
 "The file could not be saved" = "Impossible d’enregistrer le fichier";
 "Back" = "Retour";
 "Reload" = "Recharger";
+"Widget name" = "Ton puzzle";
+"Widget description" = "Le puzzle en cours, avec les pièces déjà en place.";
+"Widget first" = "Ouvre l’app pour commencer.";
+"Widget example" = "";
+"Widget number" = "";

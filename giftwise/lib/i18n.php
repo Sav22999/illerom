@@ -33,6 +33,12 @@ function tr(string $en, array $vars = []): string
 function translations_it(): array
 {
     return [
+        // the widget of the apps (widget.php)
+        'Coming up' => 'In arrivo',
+        'today' => 'oggi',
+        'day' => 'giorno',
+        'days' => 'giorni',
+        'No occasions coming up.' => 'Nessuna ricorrenza in arrivo.',
         'Create your Giftwise account' => 'Crea il tuo account Giftwise',
         'Enter your name.' => 'Inserisci il tuo nome.',
         'Giftwise is not installed yet: open install-db.php.' => 'Giftwise non è ancora installato: apri install-db.php.',

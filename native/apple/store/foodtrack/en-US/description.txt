@@ -30,6 +30,13 @@ SHARE WITH YOUR HOUSEHOLD
 • Everyone sees and updates the same spaces, lists and meal plan, always in sync
 • Create several households (home, holiday home, office…)
 
+WIDGETS
+• Expiring soon: What is about to expire at home, the nearest first.
+• Home spaces: Fridge, freezer, pantry: tap one to open it.
+• Shopping: What is still to buy, from all your lists.
+• Meals: What you planned to eat, from today on.
+• Shortcuts: Scan a barcode, add a product, open the shopping list.
+
 AND ALSO
 • Sign in with email or SavAccount
 • Light and dark theme

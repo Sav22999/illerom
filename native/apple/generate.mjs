@@ -5,14 +5,15 @@
  *   node native/apple/generate.mjs --no-icons without drawing the icons again (they need Google Chrome)
  * It writes Illerom.xcodeproj, Apps/<slug>/ (pictures, colours, texts), store/<slug>/ (the texts of the App Store) and, with
  * the "teamId" of ../apps.json, what opens the links of the site in the apps: Links/<slug>.entitlements and
- * /.well-known/apple-app-site-association.
+ * /.well-known/apple-app-site-association. A second target for each app is its widget (Widget/, Shared/; ../widgets.json).
  */
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { createHash } from 'node:crypto';
 import { execFileSync } from 'node:child_process';
-import { apps, config, HERE as NATIVE, ROOT, LPROJ } from '../facts.mjs';
+import { apps, words as WORDS, config, HERE as NATIVE, ROOT, LPROJ } from '../facts.mjs';
+import { icons } from '../icons.mjs';
 
 const HERE = path.join(NATIVE, 'apple'), only = apps.filter((a) => a.apple);
 const team = config.teamId || '';
@@ -40,7 +41,7 @@ const T = {
   ar: ['لا يوجد اتصال', 'تحقق من الاتصال وحاول مرة أخرى.', 'إعادة المحاولة', 'إلغاء', 'تعذّر حفظ الملف', 'رجوع', 'إعادة التحميل'],
 };
 const CAMERA = { en: 'The camera reads the barcode of a product, to add it without typing.', it: 'La fotocamera legge il codice a barre di un prodotto, per aggiungerlo senza scrivere.' };
-const q = (s) => `"${String(s).replace(/\\/g, '\\\\').replace(/"/g, '\\"')}"`;
+const q = (s) => `"${String(s).replace(/\\/g, '\\\\').replace(/"/g, '\\"').replace(/\n/g, '\\n')}"`;
 
 // ------------------------------------------------------------------ icons
 /** The drawing of the icon without its rounded corners: the system cuts them. Icons/<slug>.png for who has no such drawing. */
@@ -77,10 +78,23 @@ for (const a of only) {
   json('AppIcon.appiconset', { images: [{ filename: 'icon.png', idiom: 'universal', platform: 'ios', size: '1024x1024' }] });
   json('Logo.imageset', { images: [{ idiom: 'universal' , filename: 'logo.png' }] });
   json('Background.colorset', { colors: [{ idiom: 'universal', color: colour(a.light) }, { idiom: 'universal', color: colour(a.dark), appearances: DARK }] });
+  if (fs.existsSync(path.join(assets, 'Example.imageset/example.png'))) { // of a game: a picture that its widget.js drew, for the gallery
+    json('Example.imageset', { images: [{ idiom: 'universal', filename: 'example.png' }] });
+    made.add(path.join(assets, 'Example.imageset/example.png'));
+  }
+  if (a.widget.icons.length) for (const [n, svg] of Object.entries(await icons(ROOT, a.slug, a.widget.icons))) { // of the tiles
+    write(path.join(assets, `Icon-${n}.imageset/icon.svg`), svg);
+    json(`Icon-${n}.imageset`, { images: [{ idiom: 'universal', filename: 'icon.svg' }], properties: { 'preserves-vector-representation': true, 'template-rendering-intent': 'template' } });
+  }
   json('AccentColor.colorset', { colors: [{ idiom: 'universal', color: colour(a.accent) }] });
   for (const f of ['AppIcon.appiconset/icon.png', 'Logo.imageset/logo.png']) made.add(path.join(assets, f)); // draw()
   for (const l of a.langs) {
-    write(path.join(dir, `${l}.lproj`, 'Localizable.strings'), T.en.map((k, i) => `${q(k)} = ${q((T[l] || T.en)[i])};`).join('\n') + '\n');
+    const words = T.en.map((k, i) => [k, (T[l] || T.en)[i]]);
+    const say = (o) => o?.[l] || o?.en || '';
+    words.push(['Widget name', say(a.widget.name)], ['Widget description', say(a.widget.about)], ['Widget first', say(WORDS[a.widget.from === 'site' ? 'signin' : 'begin'])],
+      ['Widget example', say(a.widget.example)], ['Widget number', say(a.widget.number)]);
+    for (const w of a.widget.more) for (const [k, v] of [['name', w.name], ['description', w.about], ['example', w.example], ['number', w.number]]) words.push([`Widget ${k} ${w.kind}`, say(v)]);
+    write(path.join(dir, `${l}.lproj`, 'Localizable.strings'), words.map(([k, v]) => `${q(k)} = ${q(v)};`).join('\n') + '\n');
     const info = [`CFBundleDisplayName = ${q(a.names[l] || a.name)};`];
     if (a.apple.camera) info.push(`NSCameraUsageDescription = ${q(CAMERA[l] || CAMERA.en)};`);
     write(path.join(dir, `${l}.lproj`, 'InfoPlist.strings'), info.join('\n') + '\n');
@@ -98,34 +112,64 @@ function entitlements(inside) {
 }
 const SANDBOX = ['app-sandbox', 'network.client', 'files.user-selected.read-write', 'print'].map((k) => `	<key>com.apple.security.${k}</key><true/>`).join('\n');
 write(path.join(HERE, 'Mac.entitlements'), entitlements(SANDBOX));
-if (team) write(path.join(HERE, 'Links/Mac.entitlements'), entitlements(SANDBOX + '\n	<key>com.apple.developer.associated-domains</key><array><string>applinks:www.illerom.eu</string></array>'));
+const links = '	<key>com.apple.developer.associated-domains</key><array><string>applinks:www.illerom.eu</string></array>';
+// The app and its widget (Shared/Session.swift): on the Mac a folder for the two, whose name begins with the team and so needs
+// nothing from Apple; on iPhone and iPad the widget reads the keychain of the app, which needs no permission of its own.
+const group = (a) => `${team}.${bundle(a)}`;
+if (team) for (const a of only) {
+  const w = (name, inside) => write(path.join(HERE, 'Links', `${name}-${a.slug}.entitlements`), entitlements(inside));
+  const both = `	<key>com.apple.security.application-groups</key><array><string>${group(a)}</string></array>`;
+  w('Mac', `${SANDBOX}\n${links}\n${both}`); // the Mac App Store
+  w('Dmg', `${SANDBOX}\n${both}`);
+  w('Widget', `	<key>keychain-access-groups</key><array><string>${group(a)}</string></array>`);
+  w('MacWidget', `${['app-sandbox', 'network.client'].map((k) => `	<key>com.apple.security.${k}</key><true/>`).join('\n')}\n${both}`);
+}
 
 // ------------------------------------------------------------------ the project
 const id = (...k) => createHash('sha256').update(k.join('/')).digest('hex').slice(0, 24).toUpperCase();
 const target = (a) => a.names.en || a.name.replace(/[^A-Za-z0-9]/g, '');
 const set = (o) => `{${Object.entries(o).map(([k, v]) => `${/^\w+$/.test(k) ? k : q(k)} = ${/^[\w.]+$/.test(v) ? v : q(v)}; `).join('')}}`;
 const out = [], obj = (key, body) => out.push(`		${key} = ${body};`);
-const SHELL = id('shell'), PLIST = id('plist'), PRODUCTS = id('products'), MAIN = id('main'), APPS = id('apps'), PROJECT = id('project');
+const SHELL = id('shell'), PLIST = id('plist'), PRODUCTS = id('products'), MAIN = id('main'), APPS = id('apps'), PROJECT = id('project'), SHARED = id('shared'), WIDGETS = id('widgets'), WIDGETPLIST = id('widgets', 'plist');
 const configs = (key, both, more) => {
   for (const n of ['Debug', 'Release']) obj(id(key, n), `{isa = XCBuildConfiguration; buildSettings = ${set({ ...both, ...more[n] })}; name = ${n}; }`);
   obj(id(key, 'list'), `{isa = XCConfigurationList; buildConfigurations = (${id(key, 'Debug')}, ${id(key, 'Release')}); defaultConfigurationIsVisible = 0; defaultConfigurationName = Release; }`);
 };
 obj(SHELL, '{isa = PBXFileSystemSynchronizedRootGroup; path = Shell; sourceTree = "<group>"; }');
 obj(PLIST, '{isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; }');
+obj(SHARED, '{isa = PBXFileSystemSynchronizedRootGroup; path = Shared; sourceTree = "<group>"; }');
+obj(WIDGETS, '{isa = PBXFileSystemSynchronizedRootGroup; path = Widget; sourceTree = "<group>"; }');
+obj(WIDGETPLIST, '{isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = Widget.plist; sourceTree = "<group>"; }');
 obj(APPS, `{isa = PBXGroup; children = (${only.map((a) => id(a.slug, 'folder')).join(', ')}); path = Apps; sourceTree = "<group>"; }`);
-obj(PRODUCTS, `{isa = PBXGroup; children = (${only.map((a) => id(a.slug, 'product')).join(', ')}); name = Products; sourceTree = "<group>"; }`);
-obj(MAIN, `{isa = PBXGroup; children = (${[SHELL, APPS, PLIST, PRODUCTS].join(', ')}); sourceTree = "<group>"; }`);
+obj(PRODUCTS, `{isa = PBXGroup; children = (${only.flatMap((a) => ['product', 'widget-product'].map((x) => id(a.slug, x))).join(', ')}); name = Products; sourceTree = "<group>"; }`);
+obj(MAIN, `{isa = PBXGroup; children = (${[SHELL, SHARED, WIDGETS, APPS, PLIST, WIDGETPLIST, PRODUCTS].join(', ')}); sourceTree = "<group>"; }`);
 for (const a of only) {
   const t = target(a), k = (x) => id(a.slug, x);
   obj(k('product'), `{isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = ${q(t + '.app')}; sourceTree = BUILT_PRODUCTS_DIR; }`);
   obj(k('folder'), `{isa = PBXFileSystemSynchronizedRootGroup; path = ${q(a.slug)}; sourceTree = "<group>"; }`);
   for (const p of ['Sources', 'Frameworks', 'Resources']) obj(k(p), `{isa = PBX${p}BuildPhase; buildActionMask = 2147483647; files = (); runOnlyForDeploymentPostprocessing = 0; }`);
-  obj(k('target'), `{isa = PBXNativeTarget; buildConfigurationList = ${k('list')}; buildPhases = (${['Sources', 'Frameworks', 'Resources'].map(k).join(', ')}); buildRules = (); dependencies = (); fileSystemSynchronizedGroups = (${SHELL}, ${k('folder')}); name = ${q(t)}; productName = ${q(t)}; productReference = ${k('product')}; productType = "com.apple.product-type.application"; }`);
+  obj(k('target'), `{isa = PBXNativeTarget; buildConfigurationList = ${k('list')}; buildPhases = (${['Sources', 'Frameworks', 'Resources', 'embed'].map(k).join(', ')}); buildRules = (); dependencies = (${k('depends')}); fileSystemSynchronizedGroups = (${[SHELL, k('folder'), SHARED].join(', ')}); name = ${q(t)}; productName = ${q(t)}; productReference = ${k('product')}; productType = "com.apple.product-type.application"; }`);
+  const facts = {
+    ILLEROM_SLUG: a.slug, ILLEROM_NAME: a.name, ILLEROM_START: a.start, ILLEROM_AGENT: `${t}App`, ILLEROM_GROUP: group(a), ILLEROM_WIDGET: a.widget.from,
+    MARKETING_VERSION: a.apple.version,
+  };
   configs(a.slug, {
-    ILLEROM_SLUG: a.slug, ILLEROM_NAME: a.name, ILLEROM_START: a.start, ILLEROM_AGENT: `${t}App`, ILLEROM_CAMERA: a.apple.camera ? 'YES' : 'NO',
-    PRODUCT_BUNDLE_IDENTIFIER: bundle(a), PRODUCT_NAME: '$(TARGET_NAME)', MARKETING_VERSION: a.apple.version, INFOPLIST_KEY_LSApplicationCategoryType: `public.app-category.${a.apple.category}`,
+    ...facts, ILLEROM_CAMERA: a.apple.camera ? 'YES' : 'NO', ILLEROM_FILE: t, PRODUCT_NAME: '$(ILLEROM_FILE)', PRODUCT_BUNDLE_IDENTIFIER: bundle(a), INFOPLIST_KEY_LSApplicationCategoryType: `public.app-category.${a.apple.category}`,
     ...(a.apple.camera ? { INFOPLIST_KEY_NSCameraUsageDescription: CAMERA.en } : {}),
-    ...(team ? { CODE_SIGN_ENTITLEMENTS: `Links/${a.slug}.entitlements` } : {}), 'CODE_SIGN_ENTITLEMENTS[sdk=macosx*]': team ? 'Links/Mac.entitlements' : 'Mac.entitlements',
+    ...(team ? { CODE_SIGN_ENTITLEMENTS: `Links/${a.slug}.entitlements` } : {}), 'CODE_SIGN_ENTITLEMENTS[sdk=macosx*]': team ? `Links/Mac-${a.slug}.entitlements` : 'Mac.entitlements',
+  }, {});
+  const x = `${t}Widget`, e = (n) => k(`widget-${n}`);
+  obj(e('product'), `{isa = PBXFileReference; explicitFileType = "wrapper.app-extension"; includeInIndex = 0; path = ${q(`${x}.appex`)}; sourceTree = BUILT_PRODUCTS_DIR; }`);
+  for (const p of ['Sources', 'Frameworks', 'Resources']) obj(e(p), `{isa = PBX${p}BuildPhase; buildActionMask = 2147483647; files = (); runOnlyForDeploymentPostprocessing = 0; }`);
+  obj(e('target'), `{isa = PBXNativeTarget; buildConfigurationList = ${id(a.slug, 'widget', 'list')}; buildPhases = (${['Sources', 'Frameworks', 'Resources'].map(e).join(', ')}); buildRules = (); dependencies = (); fileSystemSynchronizedGroups = (${WIDGETS}, ${SHARED}, ${k('folder')}); name = ${q(x)}; productName = ${q(x)}; productReference = ${e('product')}; productType = "com.apple.product-type.app-extension"; }`);
+  obj(e('inside'), `{isa = PBXBuildFile; fileRef = ${e('product')}; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; }`);
+  obj(k('embed'), `{isa = PBXCopyFilesBuildPhase; buildActionMask = 2147483647; dstPath = ""; dstSubfolderSpec = 13; files = (${e('inside')}); name = "Embed Foundation Extensions"; runOnlyForDeploymentPostprocessing = 0; }`);
+  obj(e('proxy'), `{isa = PBXContainerItemProxy; containerPortal = ${PROJECT}; proxyType = 1; remoteGlobalIDString = ${e('target')}; remoteInfo = ${q(x)}; }`);
+  obj(k('depends'), `{isa = PBXTargetDependency; target = ${e('target')}; targetProxy = ${e('proxy')}; }`);
+  configs(`${a.slug}/widget`, {
+    ...facts, ILLEROM_LOOK: a.widget.look, ILLEROM_PAINT: Object.entries(a.widget.paint).map(([k, v]) => `${k}:${v.join('/')}`).join(' '), ILLEROM_SYMBOL: a.widget.symbol, ...(a.widget.more.length ? { ILLEROM_MORE: a.widget.more.map((w) => [w.kind, w.look, w.symbol].join(':')).join(' '), SWIFT_ACTIVE_COMPILATION_CONDITIONS: ['$(inherited)', ...a.widget.more.map((_, i) => `WIDGET_${i + 2}`)].join(' ') } : {}), PRODUCT_NAME: '$(TARGET_NAME)', PRODUCT_BUNDLE_IDENTIFIER: `${bundle(a)}.widget`, INFOPLIST_FILE: 'Widget.plist', SKIP_INSTALL: 'YES', APPLICATION_EXTENSION_API_ONLY: 'YES', ASSETCATALOG_COMPILER_APPICON_NAME: '',
+    LD_RUNPATH_SEARCH_PATHS: '$(inherited) @executable_path/Frameworks @executable_path/../../Frameworks', 'LD_RUNPATH_SEARCH_PATHS[sdk=macosx*]': '$(inherited) @executable_path/../Frameworks @executable_path/../../../../Frameworks',
+    ...(team ? { CODE_SIGN_ENTITLEMENTS: `Links/Widget-${a.slug}.entitlements`, 'CODE_SIGN_ENTITLEMENTS[sdk=macosx*]': `Links/MacWidget-${a.slug}.entitlements` } : {}),
   }, {});
   const ref = `<BuildableReference BuildableIdentifier="primary" BlueprintIdentifier="${k('target')}" BuildableName="${t}.app" BlueprintName="${t}" ReferencedContainer="container:Illerom.xcodeproj"/>`;
   write(path.join(HERE, 'Illerom.xcodeproj/xcshareddata/xcschemes', `${a.slug}.xcscheme`), `<?xml version="1.0" encoding="UTF-8"?>
@@ -149,20 +193,28 @@ configs('project', {
   Release: { DEBUG_INFORMATION_FORMAT: 'dwarf-with-dsym', SWIFT_COMPILATION_MODE: 'wholemodule', VALIDATE_PRODUCT: 'YES' },
 });
 const regions = [...new Set(only.flatMap((a) => a.langs))];
-obj(PROJECT, `{isa = PBXProject; attributes = {BuildIndependentTargetsInParallel = 1; LastUpgradeCheck = 2700; }; buildConfigurationList = ${id('project', 'list')}; developmentRegion = en; hasScannedForEncodings = 0; knownRegions = (${regions.map(q).join(', ')}, Base); mainGroup = ${MAIN}; preferredProjectObjectVersion = 77; productRefGroup = ${PRODUCTS}; projectDirPath = ""; projectRoot = ""; targets = (${only.map((a) => id(a.slug, 'target')).join(', ')}); }`);
+obj(PROJECT, `{isa = PBXProject; attributes = {BuildIndependentTargetsInParallel = 1; LastUpgradeCheck = 2700; }; buildConfigurationList = ${id('project', 'list')}; developmentRegion = en; hasScannedForEncodings = 0; knownRegions = (${regions.map(q).join(', ')}, Base); mainGroup = ${MAIN}; preferredProjectObjectVersion = 77; productRefGroup = ${PRODUCTS}; projectDirPath = ""; projectRoot = ""; targets = (${only.flatMap((a) => ['target', 'widget-target'].map((x) => id(a.slug, x))).join(', ')}); }`);
 write(path.join(HERE, 'Illerom.xcodeproj/project.pbxproj'), `// !$*UTF8*$!\n// Written by generate.mjs: do not edit by hand.\n{\n	archiveVersion = 1;\n	classes = {};\n	objectVersion = 77;\n	objects = {\n${out.join('\n')}\n	};\n	rootObject = ${PROJECT};\n}\n`);
 
 // ------------------------------------------------------------------ the texts of the App Store
 const texts = JSON.parse(fs.readFileSync(path.join(HERE, 'store.json'), 'utf8'));
 /** "email, Google or SavAccount", in every language: there is no Google here (Shell/page.js). */
 const noGoogle = (s) => s.replace(/(?:,|、| أو) ?Google(?= *(?:or|o|ou|oder|или|或|أو) *SavAccount)/g, '');
+/** The widgets, before the last list of the description: the first with what it shows, the others with their name too. */
+const HEADING = { en: ['WIDGET', 'WIDGETS'], it: ['WIDGET', 'WIDGET'], fr: ['WIDGET', 'WIDGETS'], de: ['WIDGET', 'WIDGETS'], es: ['WIDGET', 'WIDGETS'], 'pt-BR': ['WIDGET', 'WIDGETS'], 'zh-Hans': ['小组件', '小组件'], ru: ['ВИДЖЕТ', 'ВИДЖЕТЫ'], ar: ['الأداة', 'الأدوات'] };
+const widgets = (text, w, l) => {
+  const k = w.about[l] ? l : l.split('-')[0], blocks = text.split('\n\n'), at = blocks.findLastIndex((b) => b.includes('\n• '));
+  if (at < 0 || !w.about[k]) throw new Error(`no place for the widgets in the description in ${l}`);
+  const all = w.more.length ? [w, ...w.more].map((x) => `• ${x.name[k]}${k === 'zh-Hans' ? '：' : ': '}${x.about[k]}`) : [`• ${w.about[k]}`];
+  return blocks.toSpliced(at, 0, [HEADING[k][w.more.length ? 1 : 0], ...all].join('\n')).join('\n\n');
+};
 const LIMIT = { name: 30, subtitle: 30, keywords: 100, promotional_text: 170, description: 4000 };
 for (const a of only) {
   const own = texts[a.slug] || {}, langs = new Set([...Object.keys(a.store), ...Object.keys(own).filter((k) => k !== 'replace')]);
   for (const l of langs) {
     const from = a.store[l] || {}, mine = own[l] || {};
     const clean = (s) => (own.replace || []).filter((r) => r[0] === l).reduce((t, [, a1, b1]) => { if (!t.includes(a1)) throw new Error(`${a.slug} ${l}: "${a1}" is not in the text any more (store.json)`); return t.replace(a1, b1); }, noGoogle(s || ''));
-    const files = { name: mine.name || from.name, subtitle: mine.subtitle, keywords: mine.keywords, promotional_text: mine.short || from.short, description: clean(mine.full || from.full) };
+    const files = { name: mine.name || from.name, subtitle: mine.subtitle, keywords: mine.keywords, promotional_text: mine.short || from.short, description: widgets(clean(mine.full || from.full), a.widget, l) };
     for (const [k, v] of Object.entries(files)) {
       if (!v) { if (k === 'name' || k === 'description') throw new Error(`${a.slug} ${l}: no ${k}`); continue; }
       if ([...v].length > LIMIT[k]) throw new Error(`${a.slug} ${l}: ${k} is ${[...v].length} characters, at most ${LIMIT[k]}`);

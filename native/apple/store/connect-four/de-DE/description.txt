@@ -29,6 +29,9 @@ DEIN KONTO, WENN DU EINS WILLST
 • Alles, was du ohne Konto verdient hast, kommt mit, wenn du eins erstellst
 • Andere Spieler sehen nur deinen Benutzernamen: nie deinen Namen oder deine E-Mail-Adresse
 
+WIDGET
+• Die Steine deiner Partie und die Tagesaufgabe.
+
 KOSTENLOS UND RESPEKTVOLL
 • 100% kostenlos, ohne Werbung, ohne Tracker, ohne In-App-Käufe
 • Verfügbar auf Deutsch, Englisch, Italienisch, Spanisch, Französisch, Portugiesisch, Chinesisch, Russisch und Arabisch

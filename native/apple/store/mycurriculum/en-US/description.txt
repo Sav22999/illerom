@@ -1,5 +1,8 @@
 Write your CV once and keep a version for every language you need: English, Italian, French, German, Spanish and more, even a language of your own. When you add a language, section titles, dates and the privacy consent translate by themselves: only your own texts are left.
 
+WIDGET
+• How complete your CV is, and what to add next.
+
 • Eleven templates (Classic, Modern, Minimal, Elegant, Banner, Timeline, Compact, Studio, Monogram, Contrast, Swiss), your colour and twelve typefaces
 • Every language becomes a real PDF, with selectable text, links written out in full and "Page X of Y"
 • A public web page with a language menu: it shows only what you choose

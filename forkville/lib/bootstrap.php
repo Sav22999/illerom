@@ -221,12 +221,13 @@ function current_user(): ?array
     $st->execute([hash('sha256', $token)]);
     $u = $st->fetch();
     if (!$u) return $cached = null;
-    if (strtotime($u['token_seen'] . ' UTC') < time() - 300) {
+    $visit = ($_GET['r'] ?? '') !== 'widget'; // a widget that updates by itself (lib/widget.php) is not somebody using the app
+    if ($visit && strtotime($u['token_seen'] . ' UTC') < time() - 300) {
         db()->prepare('UPDATE ' . t('auth_tokens') . ' SET last_seen_at = ? WHERE token_hash = ?')->execute([now_utc(), $u['token_hash']]);
     }
     unset($u['token_hash'], $u['token_seen']);
     $u['id'] = (int)$u['id'];
-    if (function_exists('ident_seen')) ident_seen($u); // app or website, and language (../identity/)
+    if ($visit && function_exists('ident_seen')) ident_seen($u); // app or website, and language (../identity/)
     // Accounts listed in $admin_emails (credentials.php) are administrators once their address is confirmed
     if ((int)$u['role'] < ROLE_ADMIN && !empty($u['email_verified_at']) && in_array(mb_strtolower((string)$u['email']), (array)config_value('admin_emails', []), true)) {
         db()->prepare('UPDATE ' . t('users') . ' SET role = ? WHERE id = ?')->execute([ROLE_ADMIN, $u['id']]);

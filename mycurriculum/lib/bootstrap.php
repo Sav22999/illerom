@@ -215,7 +215,8 @@ function current_user(): ?array
     $st->execute([hash('sha256', $token)]);
     $u = $st->fetch();
     if (!$u) return $cached = null;
-    if (strtotime($u['token_seen'] . ' UTC') < time() - 300) {
+    // a widget that updates by itself (lib/widget.php) is not somebody using the app
+    if (($_GET['r'] ?? '') !== 'widget' && strtotime($u['token_seen'] . ' UTC') < time() - 300) {
         db()->prepare('UPDATE ' . t('auth_tokens') . ' SET last_seen_at = ? WHERE token_hash = ?')->execute([now_utc(), $u['token_hash']]);
     }
     unset($u['token_hash'], $u['token_seen']);

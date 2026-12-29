@@ -2,9 +2,10 @@
 # Releases from this Mac the versions of apps.json not yet released: signed, checked by Apple, then the GitHub releases
 # "mac-<app>-v<version>". For as long as GitHub does not have the certificate (.github/workflows/apple-release.yml):
 #   NOTARY_PROFILE=illerom bash native/apple/tools/release-mac.sh [apps]     after the push to main
+# While the Mac is locked the saved access cannot be read: then with the key of App Store Connect, as in dmg.sh.
 set -euo pipefail
 cd "$(dirname "$0")/../../.."
-: "${NOTARY_PROFILE:?the access saved with xcrun notarytool store-credentials}"
+[ -n "${NOTARY_PROFILE:-}${APPLE_API_KEY:-}" ] || { echo "NOTARY_PROFILE, or the key of App Store Connect: see dmg.sh" >&2; exit 1; }
 git fetch -q origin main
 [ "$(git rev-parse HEAD)" = "$(git rev-parse origin/main)" ] && git diff --quiet HEAD || { echo "Only from main as it is on GitHub, without other changes" >&2; exit 1; }
 work=$(mktemp -d)

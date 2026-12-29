@@ -14,6 +14,7 @@ final class PageController: UIViewController {
     private var lost: URL?
     private var tries = 0
     private var light: Bool?
+    private var widget: WidgetLink?
 
     private static let bridge: String = {
         guard let url = Bundle.main.url(forResource: "page", withExtension: "js"), let s = try? String(contentsOf: url, encoding: .utf8) else { fatalError("page.js") }
@@ -38,6 +39,7 @@ final class PageController: UIViewController {
         #if DEBUG
         web.isInspectable = true
         #endif
+        widget = WidgetLink(web)
     }
     required init?(coder: NSCoder) { fatalError() }
 

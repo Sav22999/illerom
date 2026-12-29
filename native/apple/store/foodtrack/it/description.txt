@@ -30,6 +30,13 @@ CONDIVIDI CON CHI VIVE CON TE
 • Tutti vedono e aggiornano gli stessi spazi, liste e piano, sempre sincronizzati
 • Crea più case (casa, casa al mare, ufficio…)
 
+WIDGET
+• In scadenza: Quello che sta per scadere in casa, dal più vicino.
+• Spazi di casa: Frigo, freezer, dispensa: tocca uno spazio per aprirlo.
+• Spesa: Quello che manca ancora da comprare, da tutte le liste.
+• Pasti: Quello che hai in programma di mangiare, da oggi in poi.
+• Scorciatoie: Scansiona un codice, aggiungi un prodotto, apri la spesa.
+
 E INOLTRE
 • Accesso con email o SavAccount
 • Tema chiaro e scuro

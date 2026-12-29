@@ -33,6 +33,15 @@ function tr(string $en, array $vars = []): string
 function translations_it(): array
 {
     return [
+        // the widget of the apps (widget.php)
+        'Daily challenge' => 'Sfida del giorno',
+        '{a} out of {b}' => '{a} su {b}',
+        'Five questions from all the courses' => 'Cinque domande da tutti i corsi',
+        'Done' => 'Fatta',
+        'To do' => 'Da fare',
+        'Level {a} of {b}' => 'Livello {a} di {b}',
+        'day in a row' => 'giorno di fila',
+        'days in a row' => 'giorni di fila',
         'This username is already taken.' => 'Questo username è già preso.',
         'Use 3 to 20 letters, numbers, dots or underscores.' => 'Usa da 3 a 20 lettere, numeri, punti o trattini bassi.',
         'User not found.' => 'Utente non trovato.',

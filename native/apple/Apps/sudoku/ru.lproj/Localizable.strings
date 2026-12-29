@@ -5,3 +5,8 @@
 "The file could not be saved" = "Не удалось сохранить файл";
 "Back" = "Назад";
 "Reload" = "Обновить";
+"Widget name" = "Твоё поле";
+"Widget description" = "Поле, которое ты решаешь, и поле дня.";
+"Widget first" = "Открой приложение, чтобы начать.";
+"Widget example" = "";
+"Widget number" = "";

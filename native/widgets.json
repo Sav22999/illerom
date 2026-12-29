@@ -1,0 +1,382 @@
+{
+  "//": "The widget of each app, for native/apple and native/android. from: \"site\" (GET api/index.php?r=widget) or \"page\" (<app>/widget.js), see widgets/README.md. look: what is peculiar to it, in Face.swift. symbol: of the Lock Screen (SF Symbols). paint: [light, dark]: the background from top to bottom, what stands out, and the words; paint.mjs works out the rest and makes sure that all of it can be read. name, about: in the gallery. example: rows of the gallery for who has nothing yet (title|under|label|tone), number: its number (value|text).",
+  "words": {
+    "signin": {
+      "en": "Open the app and sign in.",
+      "it": "Apri l’app e accedi.",
+      "fr": "Ouvre l’app et connecte-toi.",
+      "de": "Öffne die App und melde dich an.",
+      "es": "Abre la app e inicia sesión.",
+      "pt-BR": "Abra o app e entre.",
+      "zh-Hans": "打开应用并登录。",
+      "ru": "Открой приложение и войди.",
+      "ar": "افتح التطبيق وسجّل الدخول."
+    },
+    "begin": {
+      "en": "Open the app to begin.",
+      "it": "Apri l’app per cominciare.",
+      "fr": "Ouvre l’app pour commencer.",
+      "de": "Öffne die App, um loszulegen.",
+      "es": "Abre la app para empezar.",
+      "pt-BR": "Abra o app para começar.",
+      "zh-Hans": "打开应用即可开始。",
+      "ru": "Открой приложение, чтобы начать.",
+      "ar": "افتح التطبيق للبدء."
+    },
+    "offline": { "en": "No connection", "it": "Nessuna connessione", "fr": "Pas de connexion", "de": "Keine Verbindung", "es": "Sin conexión", "pt-BR": "Sem conexão", "zh-Hans": "无网络连接", "ru": "Нет соединения", "ar": "لا يوجد اتصال" }
+  },
+  "paint": { "danger": ["#BA1A1A", "#FFB4AB"], "warn": ["#8A5A00", "#FFD98A"], "ok": ["#2E7D32", "#A6E9B4"] },
+  "apps": {
+    "chess": {
+      "from": "page",
+      "look": "",
+      "symbol": "checkerboard.rectangle",
+      "paint": { "top": ["#176A40", "#0F4029"], "bottom": ["#0F5233", "#081F15"], "accent": ["#F3D27A", "#F3D27A"], "text": ["#FFFFFF", "#FFFFFF"] },
+      "name": { "en": "Your game", "it": "La tua partita", "fr": "Ta partie", "de": "Deine Partie", "es": "Tu partida", "pt-BR": "Sua partida", "zh-Hans": "你的对局", "ru": "Твоя партия", "ar": "مباراتك" },
+      "about": {
+        "en": "The board of your game, and the daily challenge.",
+        "it": "La scacchiera della tua partita, e la sfida del giorno.",
+        "fr": "L’échiquier de ta partie, et le défi du jour.",
+        "de": "Das Brett deiner Partie und die Tagesaufgabe.",
+        "es": "El tablero de tu partida y el reto del día.",
+        "pt-BR": "O tabuleiro da sua partida e o desafio do dia.",
+        "zh-Hans": "你的对局棋盘和每日挑战。",
+        "ru": "Доска твоей партии и задание дня.",
+        "ar": "رقعة مباراتك وتحدي اليوم."
+      }
+    },
+    "connect-four": {
+      "from": "page",
+      "look": "",
+      "symbol": "circle.grid.3x3.fill",
+      "paint": { "top": ["#7C2BD9", "#35105F"], "bottom": ["#3B1273", "#12061A"], "accent": ["#FFD23F", "#FFD23F"], "text": ["#FFFFFF", "#FFFFFF"] },
+      "name": { "en": "Your game", "it": "La tua partita", "fr": "Ta partie", "de": "Deine Partie", "es": "Tu partida", "pt-BR": "Sua partida", "zh-Hans": "你的对局", "ru": "Твоя партия", "ar": "مباراتك" },
+      "about": {
+        "en": "The discs of your game, and the daily challenge.",
+        "it": "Le pedine della tua partita, e la sfida del giorno.",
+        "fr": "Les jetons de ta partie, et le défi du jour.",
+        "de": "Die Steine deiner Partie und die Tagesaufgabe.",
+        "es": "Las fichas de tu partida y el reto del día.",
+        "pt-BR": "As fichas da sua partida e o desafio do dia.",
+        "zh-Hans": "你的对局棋子和每日挑战。",
+        "ru": "Фишки твоей партии и задание дня.",
+        "ar": "أقراص مباراتك وتحدي اليوم."
+      }
+    },
+    "sea-battle": {
+      "from": "page",
+      "look": "",
+      "symbol": "scope",
+      "paint": { "top": ["#0F3F5C", "#0B2C42"], "bottom": ["#06182A", "#04101D"], "accent": ["#2DD4BF", "#2DD4BF"], "text": ["#FFFFFF", "#FFFFFF"] },
+      "name": { "en": "The battle", "it": "La battaglia", "fr": "La bataille", "de": "Die Schlacht", "es": "La batalla", "pt-BR": "A batalha", "zh-Hans": "战况", "ru": "Сражение", "ar": "المعركة" },
+      "about": {
+        "en": "Your shots on the enemy sea, and the daily challenge.",
+        "it": "I tuoi colpi sul mare nemico, e la sfida del giorno.",
+        "fr": "Tes tirs sur la mer ennemie, et le défi du jour.",
+        "de": "Deine Schüsse auf das feindliche Meer und die Tagesaufgabe.",
+        "es": "Tus disparos en el mar enemigo y el reto del día.",
+        "pt-BR": "Seus tiros no mar inimigo e o desafio do dia.",
+        "zh-Hans": "你在敌方海域的射击和每日挑战。",
+        "ru": "Твои выстрелы по морю противника и задание дня.",
+        "ar": "طلقاتك في بحر العدو وتحدي اليوم."
+      }
+    },
+    "prism-mine": {
+      "from": "page",
+      "look": "",
+      "symbol": "diamond.fill",
+      "paint": { "top": ["#3F2D1D", "#2C1F14"], "bottom": ["#1D130C", "#120B07"], "accent": ["#F2A93B", "#F2A93B"], "text": ["#FFFFFF", "#FFFFFF"] },
+      "name": { "en": "The mine", "it": "La miniera", "fr": "La mine", "de": "Die Mine", "es": "La mina", "pt-BR": "A mina", "zh-Hans": "矿井", "ru": "Шахта", "ar": "المنجم" },
+      "about": {
+        "en": "Where you are in the mine, and the daily challenge.",
+        "it": "A che punto sei nella miniera, e la sfida del giorno.",
+        "fr": "Où tu en es dans la mine, et le défi du jour.",
+        "de": "Wie weit du in der Mine bist, und die Tagesaufgabe.",
+        "es": "Hasta dónde has llegado en la mina y el reto del día.",
+        "pt-BR": "Até onde você chegou na mina e o desafio do dia.",
+        "zh-Hans": "你在矿井中的进度和每日挑战。",
+        "ru": "Где ты в шахте, и задание дня.",
+        "ar": "موقعك في المنجم وتحدي اليوم."
+      }
+    },
+    "faceguess": {
+      "from": "page",
+      "look": "",
+      "symbol": "person.fill.questionmark",
+      "paint": { "top": ["#5F4FDB", "#2C2468"], "bottom": ["#4333B5", "#0F0F1A"], "accent": ["#FFC83D", "#FFC83D"], "text": ["#FFFFFF", "#FFFFFF"] },
+      "name": { "en": "Who is it?", "it": "Chi è?", "fr": "Qui est-ce ?", "de": "Wer ist es?", "es": "¿Quién es?", "pt-BR": "Quem é?", "zh-Hans": "猜猜是谁？", "ru": "Кто это?", "ar": "من هو؟" },
+      "about": {
+        "en": "The faces of your game, and the ways to play.",
+        "it": "I volti della tua partita, e i modi di giocare.",
+        "fr": "Les visages de ta partie, et les façons de jouer.",
+        "de": "Die Gesichter deiner Partie und die Spielarten.",
+        "es": "Las caras de tu partida, y las formas de jugar.",
+        "pt-BR": "Os rostos da sua partida, e os modos de jogar.",
+        "zh-Hans": "你这局游戏的面孔，以及各种玩法。",
+        "ru": "Лица твоей партии и режимы игры.",
+        "ar": "وجوه مباراتك وطرق اللعب."
+      }
+    },
+    "sudoku": {
+      "from": "page",
+      "look": "",
+      "symbol": "square.grid.3x3.fill",
+      "paint": { "top": ["#F7F9FE", "#15203A"], "bottom": ["#DDE7FB", "#0B1120"], "accent": ["#2563EB", "#8AB4FF"], "text": ["#0F172A", "#E5ECF8"], "muted": ["#5B6478", "#94A3B8"] },
+      "name": { "en": "Your grid", "it": "La tua griglia", "fr": "Ta grille", "de": "Dein Gitter", "es": "Tu cuadrícula", "pt-BR": "Sua grade", "zh-Hans": "你的棋盘", "ru": "Твоё поле", "ar": "شبكتك" },
+      "about": {
+        "en": "The grid you are solving, and the daily one.",
+        "it": "La griglia che stai risolvendo, e quella del giorno.",
+        "fr": "La grille en cours, et celle du jour.",
+        "de": "Das Gitter, an dem du sitzt, und das des Tages.",
+        "es": "La cuadrícula que resuelves y la del día.",
+        "pt-BR": "A grade que você está resolvendo e a do dia.",
+        "zh-Hans": "你正在解的数独和每日数独。",
+        "ru": "Поле, которое ты решаешь, и поле дня.",
+        "ar": "الشبكة التي تحلها وشبكة اليوم."
+      }
+    },
+    "letterhop": {
+      "from": "page",
+      "look": "",
+      "symbol": "textformat.abc",
+      "paint": { "top": ["#AE390A", "#57240A"], "bottom": ["#8F2E08", "#1E1009"], "accent": ["#FFE0A8", "#FFE0A8"], "text": ["#FFFFFF", "#FFFFFF"] },
+      "name": {
+        "en": "Words of the day",
+        "it": "Le parole di oggi",
+        "fr": "Les mots du jour",
+        "de": "Wörter des Tages",
+        "es": "Las palabras de hoy",
+        "pt-BR": "As palavras do dia",
+        "zh-Hans": "今日单词",
+        "ru": "Слова дня",
+        "ar": "كلمات اليوم"
+      },
+      "about": {
+        "en": "Your letters, the daily game and your days in a row.",
+        "it": "Le tue lettere, la partita del giorno e i giorni di fila.",
+        "fr": "Tes lettres, la partie du jour et tes jours d’affilée.",
+        "de": "Deine Buchstaben, das Spiel des Tages und deine Tage in Folge.",
+        "es": "Tus letras, la partida del día y tus días seguidos.",
+        "pt-BR": "Suas letras, o jogo do dia e seus dias seguidos.",
+        "zh-Hans": "你的字母、每日游戏和连续天数。",
+        "ru": "Твои буквы, игра дня и дни подряд.",
+        "ar": "حروفك ولعبة اليوم وأيامك المتتالية."
+      }
+    },
+    "jigsaw": {
+      "from": "page",
+      "look": "",
+      "symbol": "puzzlepiece.fill",
+      "paint": { "top": ["#076C4E", "#0C3B2E"], "bottom": ["#065F46", "#08150F"], "accent": ["#FDE68A", "#FDE68A"], "text": ["#FFFFFF", "#FFFFFF"] },
+      "name": { "en": "Your puzzle", "it": "Il tuo puzzle", "fr": "Ton puzzle", "de": "Dein Puzzle", "es": "Tu puzle" },
+      "about": {
+        "en": "The puzzle you are doing, with the pieces already in place.",
+        "it": "Il puzzle che stai facendo, con i pezzi già al loro posto.",
+        "fr": "Le puzzle en cours, avec les pièces déjà en place.",
+        "de": "Das Puzzle, an dem du sitzt, mit den Teilen am richtigen Platz.",
+        "es": "El puzle que estás haciendo, con las piezas ya colocadas."
+      }
+    },
+    "thinkhop": {
+      "from": "page",
+      "look": "",
+      "symbol": "lightbulb.fill",
+      "paint": { "top": ["#6448DE", "#2E2168"], "bottom": ["#432AA8", "#141127"], "accent": ["#FFD54A", "#FFD54A"], "text": ["#FFFFFF", "#FFFFFF"] },
+      "name": { "en": "Keep hopping", "it": "Il prossimo salto", "fr": "Le prochain saut", "de": "Der nächste Sprung", "es": "El próximo salto" },
+      "about": {
+        "en": "The next level, the daily riddle and your days in a row.",
+        "it": "Il prossimo livello, l’enigma del giorno e i giorni di fila.",
+        "fr": "Le prochain niveau, l’énigme du jour et tes jours d’affilée.",
+        "de": "Das nächste Level, das Rätsel des Tages und deine Tage in Folge.",
+        "es": "El próximo nivel, el enigma del día y tus días seguidos."
+      }
+    },
+    "foodtrack": {
+      "from": "site",
+      "look": "shelf",
+      "symbol": "refrigerator.fill",
+      "paint": {
+        "top": ["#FBFDFA", "#1A2519"],
+        "bottom": ["#E2EFE1", "#0F120F"],
+        "accent": ["#2F7D32", "#8FD694"],
+        "text": ["#1A1C19", "#E1E4DD"],
+        "muted": ["#5C6459", "#A9B2A5"],
+        "accentSoft": ["#C8EBC5", "#1D5221"],
+        "warnSoft": ["#FFE7AE", "#5C4200"],
+        "dangerSoft": ["#FFDAD6", "#93000A"]
+      },
+      "name": { "en": "Expiring soon", "it": "In scadenza" },
+      "about": { "en": "What is about to expire at home, the nearest first.", "it": "Quello che sta per scadere in casa, dal più vicino." },
+      "example": { "en": "Milk|Fridge|Today|warn\nSpinach|Fridge|Tomorrow|warn\nYoghurt|Fridge|In 4 days|", "it": "Latte|Frigo|Oggi|warn\nSpinaci|Frigo|Domani|warn\nYogurt|Frigo|Tra 4 giorni|" },
+      "more": [
+        {
+          "kind": "spaces",
+          "look": "grid",
+          "symbol": "square.grid.2x2.fill",
+          "name": { "en": "Home spaces", "it": "Spazi di casa" },
+          "about": { "en": "Fridge, freezer, pantry: tap one to open it.", "it": "Frigo, freezer, dispensa: tocca uno spazio per aprirlo." },
+          "example": {
+            "en": "Fridge|10 products|2 expiring|warn|fridge\nFreezer|4 products|||freezer\nPantry|12 products|||pantry\nCellar|6 products|||cellar",
+            "it": "Frigo|10 prodotti|2 in scadenza|warn|fridge\nFreezer|4 prodotti|||freezer\nDispensa|12 prodotti|||pantry\nCantina|6 prodotti|||cellar"
+          }
+        },
+        {
+          "kind": "shopping",
+          "look": "shelf",
+          "symbol": "cart.fill",
+          "name": { "en": "Shopping", "it": "Spesa" },
+          "about": { "en": "What is still to buy, from all your lists.", "it": "Quello che manca ancora da comprare, da tutte le liste." },
+          "example": { "en": "Bread|Weekly shop|1 pcs|\nMilk|Weekly shop|2 l|\nLemons|Weekly shop|3 pcs|", "it": "Pane|Spesa della settimana|1 pz|\nLatte|Spesa della settimana|2 l|\nLimoni|Spesa della settimana|3 pz|" },
+          "number": { "en": "3|to buy", "it": "3|da comprare" }
+        },
+        {
+          "kind": "meals",
+          "look": "",
+          "symbol": "fork.knife",
+          "name": { "en": "Meals", "it": "Pasti" },
+          "about": { "en": "What you planned to eat, from today on.", "it": "Quello che hai in programma di mangiare, da oggi in poi." },
+          "example": { "en": "Greek salad|Lunch|Today|ok\nPasta with tomato sauce|Dinner|Today|ok\nVegetable soup|Dinner|Tomorrow|", "it": "Insalata greca|Pranzo|Oggi|ok\nPasta al pomodoro|Cena|Oggi|ok\nZuppa di verdure|Cena|Domani|" }
+        },
+        {
+          "kind": "actions",
+          "look": "grid",
+          "symbol": "barcode.viewfinder",
+          "name": { "en": "Shortcuts", "it": "Scorciatoie" },
+          "about": { "en": "Scan a barcode, add a product, open the shopping list.", "it": "Scansiona un codice, aggiungi un prodotto, apri la spesa." },
+          "example": {
+            "en": "Scan||||scan\nAdd||||add\nShopping||||list\nRecipes||||restaurant\nSearch||||search\nPlan||||calendar",
+            "it": "Scansiona||||scan\nAggiungi||||add\nSpesa||||list\nRicette||||restaurant\nCerca||||search\nPiano||||calendar"
+          }
+        }
+      ],
+      "icons": ["scan", "add", "list", "restaurant", "search", "calendar"]
+    },
+    "giftwise": {
+      "from": "site",
+      "look": "countdown",
+      "symbol": "gift.fill",
+      "paint": { "top": ["#C2255C", "#6A1539"], "bottom": ["#8C1843", "#2A0A18"], "accent": ["#FFE3A3", "#FFE3A3"], "text": ["#FFFFFF", "#FFFFFF"] },
+      "name": { "en": "Coming up", "it": "In arrivo" },
+      "about": { "en": "The countdown to the next occasion of the people you follow.", "it": "Il conto alla rovescia per la prossima ricorrenza delle persone che segui." },
+      "example": { "en": "Birthday|Anna|In 3 days|warn\nWedding|Sofia|In 12 days|\nChristmas|Luca|In 40 days|", "it": "Compleanno|Anna|Tra 3 giorni|warn\nMatrimonio|Sofia|Tra 12 giorni|\nNatale|Luca|Tra 40 giorni|" },
+      "number": { "en": "3|days to go", "it": "3|giorni" }
+    },
+    "openbistro": {
+      "from": "site",
+      "look": "agenda",
+      "symbol": "fork.knife",
+      "paint": { "top": ["#FDF9F2", "#1D3331"], "bottom": ["#F3E8D4", "#12201F"], "accent": ["#1F4B57", "#F2C14E"], "text": ["#1B2B30", "#F2EDE3"], "muted": ["#5A6A6E", "#AEBCBA"] },
+      "name": { "en": "Bookings", "it": "Prenotazioni" },
+      "about": { "en": "Who is still to come today, with people and table.", "it": "Chi deve ancora arrivare oggi, con persone e tavolo." },
+      "example": {
+        "en": "Rossi|4 guests · Table 2|19:30|\nBianchi|2 guests · Table 5|20:00|\nMoretti|6 guests · To confirm|20:30|warn",
+        "it": "Rossi|4 persone · Tavolo 2|19:30|\nBianchi|2 persone · Tavolo 5|20:00|\nMoretti|6 persone · Da confermare|20:30|warn"
+      },
+      "more": [
+        {
+          "kind": "tables",
+          "look": "floor",
+          "symbol": "table.furniture.fill",
+          "name": { "en": "Tables", "it": "Tavoli" },
+          "about": { "en": "Who is calling, what is ready and what is free: tap a table to open it.", "it": "Chi chiama, che cosa è pronto e che cosa è libero: tocca un tavolo per aprirlo." },
+          "example": {
+            "en": "7|Bill||danger\n4|Ready||ok\n9|20:30||warn\n2|Taken||accent\n5|Taken||accent\n8|Taken||accent\n1|Free||\n3|Free||\n6|Free||\n10|Free||\n11|Free||\n12|Free||",
+            "it": "7|Conto||danger\n4|Pronto||ok\n9|20:30||warn\n2|In uso||accent\n5|In uso||accent\n8|In uso||accent\n1|Libero||\n3|Libero||\n6|Libero||\n10|Libero||\n11|Libero||\n12|Libero||"
+          },
+          "number": { "en": "6|free", "it": "6|liberi" }
+        },
+        {
+          "kind": "kitchen",
+          "look": "agenda",
+          "symbol": "frying.pan.fill",
+          "name": { "en": "Kitchen", "it": "Cucina" },
+          "about": { "en": "The dishes to make, who has been waiting longest first.", "it": "I piatti da preparare, da chi aspetta da più tempo." },
+          "example": {
+            "en": "Table 5|2× Margherita, 1× Tiramisù|19:32|danger\nTable 2|1× Sea bass, 1× Salad|19:41|warn\nFerrari|3× Margherita|19:50|",
+            "it": "Tavolo 5|2× Margherita, 1× Tiramisù|19:32|danger\nTavolo 2|1× Branzino, 1× Insalata|19:41|warn\nFerrari|3× Margherita|19:50|"
+          },
+          "number": { "en": "8|to make", "it": "8|da preparare" }
+        },
+        {
+          "kind": "takeaway",
+          "look": "agenda",
+          "symbol": "takeoutbag.and.cup.and.straw.fill",
+          "name": { "en": "Takeaway", "it": "Asporto" },
+          "about": { "en": "The orders to hand over, and which are ready.", "it": "Gli ordini da consegnare, e quali sono pronti." },
+          "example": {
+            "en": "Ferrari|00-06 · Ready|19:45|ok\nRicci|00-07 · 3 dishes to make|20:00|\nConti|00-09 · To confirm|20:15|warn",
+            "it": "Ferrari|00-06 · Pronto|19:45|ok\nRicci|00-07 · 3 piatti da fare|20:00|\nConti|00-09 · Da confermare|20:15|warn"
+          }
+        },
+        {
+          "kind": "today",
+          "look": "",
+          "symbol": "chart.bar.fill",
+          "name": { "en": "Takings of today", "it": "Incasso di oggi" },
+          "about": { "en": "Takings and covers, beside the same day of last week. Only for owners and managers.", "it": "Incasso e coperti, accanto allo stesso giorno della settimana scorsa. Solo per titolari e responsabili." },
+          "example": { "en": "Covers||64|\nBills closed||23|\nStill open||5 · €184.00|\nLast Friday, by now||€1,120.00|ok", "it": "Coperti||64|\nConti chiusi||23|\nAncora aperti||5 · 184,00 €|\nVenerdì scorso a quest’ora||1.120,00 €|ok" },
+          "number": { "en": "€1,264.50|taken today", "it": "1.264,50 €|incassati oggi" }
+        },
+        {
+          "kind": "shifts",
+          "look": "",
+          "symbol": "calendar.badge.clock",
+          "name": { "en": "My shifts", "it": "I miei turni" },
+          "about": { "en": "Your next shifts, once they are published.", "it": "I tuoi prossimi turni, appena sono pubblicati." },
+          "example": { "en": "18:00 – 23:30|Friday 8|Today|ok\n18:00 – 23:30|Saturday 9|Tomorrow|\nDay off|Sunday 10|In 2 days|", "it": "18:00 – 23:30|Venerdì 8|Oggi|ok\n18:00 – 23:30|Sabato 9|Domani|\nRiposo|Domenica 10|Tra 2 giorni|" }
+        },
+        {
+          "kind": "actions",
+          "look": "grid",
+          "symbol": "square.grid.2x2.fill",
+          "name": { "en": "Shortcuts", "it": "Scorciatoie" },
+          "about": { "en": "Straight to the tables, the kitchen, the bill: what your role can open.", "it": "Dritto ai tavoli, alla cucina, al conto: quello che il tuo ruolo può aprire." },
+          "example": {
+            "en": "Tables||||armchair\nKitchen||||chef-hat\nBill||||receipt\nBookings||||calendar-days\nMenu||||utensils\nShifts||||calendar-clock",
+            "it": "Tavoli||||armchair\nCucina||||chef-hat\nConto||||receipt\nPrenotazioni||||calendar-days\nMenu||||utensils\nTurni||||calendar-clock"
+          }
+        }
+      ],
+      "icons": ["armchair", "chef-hat", "wine", "receipt", "calendar-days", "utensils", "calendar-clock", "chart-column"]
+    },
+    "fucina": {
+      "from": "site",
+      "look": "streak",
+      "symbol": "flame.fill",
+      "paint": { "top": ["#24216B", "#1B1950"], "bottom": ["#0E0D2E", "#0B0A24"], "accent": ["#FFB020", "#FFB020"], "text": ["#FFFFFF", "#FFFFFF"] },
+      "name": { "en": "Days in a row", "it": "Giorni di fila" },
+      "about": { "en": "Your streak, the last seven days, the daily challenge and the next course.", "it": "La tua serie, gli ultimi sette giorni, la sfida del giorno e il prossimo corso." },
+      "example": { "en": "Daily challenge|Five questions|To do|warn\nPython|Level 5 of 9||", "it": "Sfida del giorno|Cinque domande|Da fare|warn\nPython|Livello 5 di 9||" },
+      "number": { "en": "7|days in a row", "it": "7|giorni di fila" }
+    },
+    "shhanta": {
+      "from": "site",
+      "look": "snow",
+      "symbol": "gift.fill",
+      "paint": { "top": ["#0D6E48", "#0D4630"], "bottom": ["#0A5638", "#0C1712"], "accent": ["#FFD166", "#FFD166"], "text": ["#FFFFFF", "#FFFFFF"] },
+      "name": { "en": "The exchange", "it": "Lo scambio" },
+      "about": { "en": "How your group is doing: who has joined, the draw and what is still to do.", "it": "A che punto è il tuo gruppo: chi è entrato, l’estrazione e cosa resta da fare." },
+      "example": { "en": "Office|5 of 8 joined|To draw|warn\nFamily|Everyone is in|Drawn|ok", "it": "Ufficio|5 su 8 dentro|Da estrarre|warn\nFamiglia|Ci sono tutti|Estratto|ok" }
+    },
+    "mycurriculum": {
+      "from": "site",
+      "look": "paper",
+      "symbol": "doc.text.fill",
+      "paint": { "top": ["#FFFFFF", "#20263C"], "bottom": ["#ECEAF6", "#14161F"], "accent": ["#3D52D5", "#A5B1FF"], "text": ["#1B1F3B", "#ECEDF5"], "muted": ["#5E6480", "#A3A8C0"] },
+      "name": { "en": "Your CV", "it": "Il tuo CV" },
+      "about": { "en": "How complete your CV is, and what to add next.", "it": "Quanto è completo il tuo CV, e cosa aggiungere." },
+      "example": { "en": "Languages||To add|warn\nPhoto||To add|", "it": "Lingue||Da aggiungere|warn\nFoto||Da aggiungere|" },
+      "number": { "en": "80%|complete", "it": "80%|completo" }
+    },
+    "forkville": {
+      "from": "site",
+      "look": "tiles",
+      "symbol": "storefront.fill",
+      "paint": { "top": ["#AC4322", "#5E2411"], "bottom": ["#8F3216", "#210F08"], "accent": ["#FFDF9E", "#FFDF9E"], "text": ["#FFFFFF", "#FFFFFF"] },
+      "name": { "en": "Your restaurant", "it": "Il tuo ristorante" },
+      "about": { "en": "How your restaurant is doing, and what is waiting for you.", "it": "Come va il tuo ristorante, e cosa ti aspetta." },
+      "example": { "en": "Daily gift||Ready|ok\nGarden|3 to pick|Ready|ok", "it": "Regalo del giorno||Pronto|ok\nOrto|3 da raccogliere|Pronto|ok" },
+      "number": { "en": "4|level", "it": "4|livello" }
+    }
+  }
+}

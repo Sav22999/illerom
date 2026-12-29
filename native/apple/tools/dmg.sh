@@ -23,7 +23,15 @@ app=$(xcodebuild -project "$here/Illerom.xcodeproj" -scheme "$slug" -configurati
 stage=$(mktemp -d)
 ditto "$app" "$stage/$name.app"
 ln -s /Applications "$stage/Applications"
-[ -z "$identity" ] || codesign --force --options runtime --timestamp --entitlements "$here/Mac.entitlements" --sign "$identity" "$stage/$name.app"
+# The widget shares a folder with the app, which macOS gives to the two of the same team only: without the certificate there is none.
+inside="$stage/$name.app/Contents/PlugIns"
+if [ -n "$identity" ]; then
+  codesign --force --options runtime --timestamp --entitlements "$here/Links/MacWidget-$slug.entitlements" --sign "$identity" "$inside"/*.appex
+  codesign --force --options runtime --timestamp --entitlements "$here/Links/Dmg-$slug.entitlements" --sign "$identity" "$stage/$name.app"
+else
+  rm -r "$inside"
+  codesign --force --entitlements "$here/Mac.entitlements" --sign - "$stage/$name.app"
+fi
 codesign --verify --deep --strict "$stage/$name.app"
 lipo -archs "$stage/$name.app/Contents/MacOS/"* | grep -q 'x86_64.*arm64\|arm64.*x86_64' || { echo "$name: not for both kinds of Mac" >&2; exit 1; }
 dmg="$out/$(echo "$name" | tr -d ' ').dmg"

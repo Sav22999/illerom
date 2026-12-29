@@ -5,3 +5,8 @@
 "The file could not be saved" = "Die Datei konnte nicht gesichert werden";
 "Back" = "Zurück";
 "Reload" = "Neu laden";
+"Widget name" = "Deine Partie";
+"Widget description" = "Das Brett deiner Partie und die Tagesaufgabe.";
+"Widget first" = "Öffne die App, um loszulegen.";
+"Widget example" = "";
+"Widget number" = "";

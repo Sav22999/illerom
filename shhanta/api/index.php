@@ -221,6 +221,10 @@ switch ($r) {
 
     // ================================================================ groups
 
+    case 'widget': // what the widget of the apps shows (lib/widget.php)
+        require __DIR__ . '/../lib/widget.php';
+        send_widget(reader());
+
     case 'groups':
         $u = reader();
         $rows = q('SELECT g.* FROM ' . t('groups') . ' g LEFT JOIN ' . t('members') . ' m ON m.group_id = g.id AND m.user_id = ? WHERE g.owner_id = ? OR m.user_id IS NOT NULL ORDER BY g.created_at DESC, g.id DESC', [$u['id'], $u['id']])->fetchAll();

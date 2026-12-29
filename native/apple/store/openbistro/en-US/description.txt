@@ -29,6 +29,15 @@ GOOD TO KNOW
 • It does not issue fiscal receipts: for those, your cash register stays where it is
 • It needs an internet connection
 
+WIDGETS
+• Bookings: Who is still to come today, with people and table.
+• Tables: Who is calling, what is ready and what is free: tap a table to open it.
+• Kitchen: The dishes to make, who has been waiting longest first.
+• Takeaway: The orders to hand over, and which are ready.
+• Takings of today: Takings and covers, beside the same day of last week. Only for owners and managers.
+• My shifts: Your next shifts, once they are published.
+• Shortcuts: Straight to the tables, the kitchen, the bill: what your role can open.
+
 FREE AND OPEN SOURCE
 • No subscription, no commission on orders, no ads
 • In English and Italian, in light and dark
