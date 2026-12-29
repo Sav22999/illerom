@@ -1,5 +1,8 @@
 Fucina è il posto in cui il codice si forgia. Ogni corso è una serie di livelli sempre più difficili: teoria breve, domande ed esercizi di codice con anteprima dal vivo.
 
+WIDGET
+• La tua serie, gli ultimi sette giorni, la sfida del giorno e il prossimo corso.
+
 • Corsi su web, linguaggi e database: HTML, CSS, JavaScript, Python, Java, SQL, Kotlin, Swift, Rust e altri
 • Sfida del giorno con classifica, e piccoli giochi a livelli
 • Guadagna XP e Scintille, da spendere in suggerimenti

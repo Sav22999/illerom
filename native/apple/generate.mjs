@@ -200,13 +200,21 @@ write(path.join(HERE, 'Illerom.xcodeproj/project.pbxproj'), `// !$*UTF8*$!\n// W
 const texts = JSON.parse(fs.readFileSync(path.join(HERE, 'store.json'), 'utf8'));
 /** "email, Google or SavAccount", in every language: there is no Google here (Shell/page.js). */
 const noGoogle = (s) => s.replace(/(?:,|、| أو) ?Google(?= *(?:or|o|ou|oder|или|或|أو) *SavAccount)/g, '');
+/** The widgets, before the last list of the description: the first with what it shows, the others with their name too. */
+const HEADING = { en: ['WIDGET', 'WIDGETS'], it: ['WIDGET', 'WIDGET'], fr: ['WIDGET', 'WIDGETS'], de: ['WIDGET', 'WIDGETS'], es: ['WIDGET', 'WIDGETS'], 'pt-BR': ['WIDGET', 'WIDGETS'], 'zh-Hans': ['小组件', '小组件'], ru: ['ВИДЖЕТ', 'ВИДЖЕТЫ'], ar: ['الأداة', 'الأدوات'] };
+const widgets = (text, w, l) => {
+  const k = w.about[l] ? l : l.split('-')[0], blocks = text.split('\n\n'), at = blocks.findLastIndex((b) => b.includes('\n• '));
+  if (at < 0 || !w.about[k]) throw new Error(`no place for the widgets in the description in ${l}`);
+  const all = w.more.length ? [w, ...w.more].map((x) => `• ${x.name[k]}${k === 'zh-Hans' ? '：' : ': '}${x.about[k]}`) : [`• ${w.about[k]}`];
+  return blocks.toSpliced(at, 0, [HEADING[k][w.more.length ? 1 : 0], ...all].join('\n')).join('\n\n');
+};
 const LIMIT = { name: 30, subtitle: 30, keywords: 100, promotional_text: 170, description: 4000 };
 for (const a of only) {
   const own = texts[a.slug] || {}, langs = new Set([...Object.keys(a.store), ...Object.keys(own).filter((k) => k !== 'replace')]);
   for (const l of langs) {
     const from = a.store[l] || {}, mine = own[l] || {};
     const clean = (s) => (own.replace || []).filter((r) => r[0] === l).reduce((t, [, a1, b1]) => { if (!t.includes(a1)) throw new Error(`${a.slug} ${l}: "${a1}" is not in the text any more (store.json)`); return t.replace(a1, b1); }, noGoogle(s || ''));
-    const files = { name: mine.name || from.name, subtitle: mine.subtitle, keywords: mine.keywords, promotional_text: mine.short || from.short, description: clean(mine.full || from.full) };
+    const files = { name: mine.name || from.name, subtitle: mine.subtitle, keywords: mine.keywords, promotional_text: mine.short || from.short, description: widgets(clean(mine.full || from.full), a.widget, l) };
     for (const [k, v] of Object.entries(files)) {
       if (!v) { if (k === 'name' || k === 'description') throw new Error(`${a.slug} ${l}: no ${k}`); continue; }
       if ([...v].length > LIMIT[k]) throw new Error(`${a.slug} ${l}: ${k} is ${[...v].length} characters, at most ${LIMIT[k]}`);

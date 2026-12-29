@@ -1,5 +1,8 @@
 Fucina is where code is forged. Every course is a series of levels that get harder: short theory, questions, and coding exercises with a live preview.
 
+WIDGET
+• Your streak, the last seven days, the daily challenge and the next course.
+
 • Courses on the web, programming languages and databases: HTML, CSS, JavaScript, Python, Java, SQL, Kotlin, Swift, Rust and more
 • Daily challenge with a ranking, and small games with levels of their own
 • Earn XP and Sparks to spend on hints

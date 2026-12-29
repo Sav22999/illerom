@@ -1,5 +1,8 @@
 Scrivi il curriculum una volta e tienine una versione per ogni lingua che ti serve: italiano, inglese, francese, tedesco, spagnolo e altre ancora, anche una lingua tutta tua. Quando aggiungi una lingua, titoli delle sezioni, date e consenso privacy si traducono da soli: a te restano solo i testi.
 
+WIDGET
+• Quanto è completo il tuo CV, e cosa aggiungere.
+
 • Undici modelli (Classico, Moderno, Minimal, Elegante, Fascia, Timeline, Compatto, Studio, Monogramma, Contrasto, Svizzero), il tuo colore e dodici caratteri
 • Ogni lingua diventa un PDF vero, con il testo selezionabile, i link scritti per intero e «Pagina X di Y»
 • Una pagina web pubblica con il menu delle lingue: mostra solo quello che scegli tu

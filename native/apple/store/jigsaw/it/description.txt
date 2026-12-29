@@ -22,6 +22,9 @@ ALTRI MODI DI GIOCARE
 • Sopravvivenza: un puzzle dopo l'altro contro il tempo
 • Esperienza, gradi, monete, badge e amici
 
+WIDGET
+• Il puzzle che stai facendo, con i pezzi già al loro posto.
+
 FATTO PER ESSERE LEGGERO
 • Le immagini sono disegnate sul dispositivo: niente da scaricare
 • Funziona offline dopo il primo avvio

@@ -9,7 +9,7 @@
       "es": "Abre la app e inicia sesión.",
       "pt-BR": "Abra o app e entre.",
       "zh-Hans": "打开应用并登录。",
-      "ru": "Откройте приложение и войдите.",
+      "ru": "Открой приложение и войди.",
       "ar": "افتح التطبيق وسجّل الدخول."
     },
     "begin": {
@@ -20,7 +20,7 @@
       "es": "Abre la app para empezar.",
       "pt-BR": "Abra o app para começar.",
       "zh-Hans": "打开应用即可开始。",
-      "ru": "Откройте приложение, чтобы начать.",
+      "ru": "Открой приложение, чтобы начать.",
       "ar": "افتح التطبيق للبدء."
     },
     "offline": { "en": "No connection", "it": "Nessuna connessione", "fr": "Pas de connexion", "de": "Keine Verbindung", "es": "Sin conexión", "pt-BR": "Sem conexão", "zh-Hans": "无网络连接", "ru": "Нет соединения", "ar": "لا يوجد اتصال" }
@@ -32,7 +32,7 @@
       "look": "",
       "symbol": "checkerboard.rectangle",
       "paint": { "top": ["#176A40", "#0F4029"], "bottom": ["#0F5233", "#081F15"], "accent": ["#F3D27A", "#F3D27A"], "text": ["#FFFFFF", "#FFFFFF"] },
-      "name": { "en": "Your game", "it": "La tua partita", "fr": "Ta partie", "de": "Deine Partie", "es": "Tu partida", "pt-BR": "Sua partida", "zh-Hans": "你的对局", "ru": "Ваша партия", "ar": "مباراتك" },
+      "name": { "en": "Your game", "it": "La tua partita", "fr": "Ta partie", "de": "Deine Partie", "es": "Tu partida", "pt-BR": "Sua partida", "zh-Hans": "你的对局", "ru": "Твоя партия", "ar": "مباراتك" },
       "about": {
         "en": "The board of your game, and the daily challenge.",
         "it": "La scacchiera della tua partita, e la sfida del giorno.",
@@ -41,7 +41,7 @@
         "es": "El tablero de tu partida y el reto del día.",
         "pt-BR": "O tabuleiro da sua partida e o desafio do dia.",
         "zh-Hans": "你的对局棋盘和每日挑战。",
-        "ru": "Доска вашей партии и задание дня.",
+        "ru": "Доска твоей партии и задание дня.",
         "ar": "رقعة مباراتك وتحدي اليوم."
       }
     },
@@ -50,7 +50,7 @@
       "look": "",
       "symbol": "circle.grid.3x3.fill",
       "paint": { "top": ["#7C2BD9", "#35105F"], "bottom": ["#3B1273", "#12061A"], "accent": ["#FFD23F", "#FFD23F"], "text": ["#FFFFFF", "#FFFFFF"] },
-      "name": { "en": "Your game", "it": "La tua partita", "fr": "Ta partie", "de": "Deine Partie", "es": "Tu partida", "pt-BR": "Sua partida", "zh-Hans": "你的对局", "ru": "Ваша партия", "ar": "مباراتك" },
+      "name": { "en": "Your game", "it": "La tua partita", "fr": "Ta partie", "de": "Deine Partie", "es": "Tu partida", "pt-BR": "Sua partida", "zh-Hans": "你的对局", "ru": "Твоя партия", "ar": "مباراتك" },
       "about": {
         "en": "The discs of your game, and the daily challenge.",
         "it": "Le pedine della tua partita, e la sfida del giorno.",
@@ -59,7 +59,7 @@
         "es": "Las fichas de tu partida y el reto del día.",
         "pt-BR": "As fichas da sua partida e o desafio do dia.",
         "zh-Hans": "你的对局棋子和每日挑战。",
-        "ru": "Фишки вашей партии и задание дня.",
+        "ru": "Фишки твоей партии и задание дня.",
         "ar": "أقراص مباراتك وتحدي اليوم."
       }
     },
@@ -77,7 +77,7 @@
         "es": "Tus disparos en el mar enemigo y el reto del día.",
         "pt-BR": "Seus tiros no mar inimigo e o desafio do dia.",
         "zh-Hans": "你在敌方海域的射击和每日挑战。",
-        "ru": "Ваши выстрелы по морю противника и задание дня.",
+        "ru": "Твои выстрелы по морю противника и задание дня.",
         "ar": "طلقاتك في بحر العدو وتحدي اليوم."
       }
     },
@@ -95,7 +95,7 @@
         "es": "Hasta dónde has llegado en la mina y el reto del día.",
         "pt-BR": "Até onde você chegou na mina e o desafio do dia.",
         "zh-Hans": "你在矿井中的进度和每日挑战。",
-        "ru": "Где вы в шахте, и задание дня.",
+        "ru": "Где ты в шахте, и задание дня.",
         "ar": "موقعك في المنجم وتحدي اليوم."
       }
     },
@@ -113,7 +113,7 @@
         "es": "Las caras de tu partida, y las formas de jugar.",
         "pt-BR": "Os rostos da sua partida, e os modos de jogar.",
         "zh-Hans": "你这局游戏的面孔，以及各种玩法。",
-        "ru": "Лица вашей партии и режимы игры.",
+        "ru": "Лица твоей партии и режимы игры.",
         "ar": "وجوه مباراتك وطرق اللعب."
       }
     },
@@ -122,7 +122,7 @@
       "look": "",
       "symbol": "square.grid.3x3.fill",
       "paint": { "top": ["#F7F9FE", "#15203A"], "bottom": ["#DDE7FB", "#0B1120"], "accent": ["#2563EB", "#8AB4FF"], "text": ["#0F172A", "#E5ECF8"], "muted": ["#5B6478", "#94A3B8"] },
-      "name": { "en": "Your grid", "it": "La tua griglia", "fr": "Ta grille", "de": "Dein Gitter", "es": "Tu cuadrícula", "pt-BR": "Sua grade", "zh-Hans": "你的棋盘", "ru": "Ваше поле", "ar": "شبكتك" },
+      "name": { "en": "Your grid", "it": "La tua griglia", "fr": "Ta grille", "de": "Dein Gitter", "es": "Tu cuadrícula", "pt-BR": "Sua grade", "zh-Hans": "你的棋盘", "ru": "Твоё поле", "ar": "شبكتك" },
       "about": {
         "en": "The grid you are solving, and the daily one.",
         "it": "La griglia che stai risolvendo, e quella del giorno.",
@@ -131,7 +131,7 @@
         "es": "La cuadrícula que resuelves y la del día.",
         "pt-BR": "A grade que você está resolvendo e a do dia.",
         "zh-Hans": "你正在解的数独和每日数独。",
-        "ru": "Поле, которое вы решаете, и поле дня.",
+        "ru": "Поле, которое ты решаешь, и поле дня.",
         "ar": "الشبكة التي تحلها وشبكة اليوم."
       }
     },
@@ -159,7 +159,7 @@
         "es": "Tus letras, la partida del día y tus días seguidos.",
         "pt-BR": "Suas letras, o jogo do dia e seus dias seguidos.",
         "zh-Hans": "你的字母、每日游戏和连续天数。",
-        "ru": "Ваши буквы, игра дня и дни подряд.",
+        "ru": "Твои буквы, игра дня и дни подряд.",
         "ar": "حروفك ولعبة اليوم وأيامك المتتالية."
       }
     },
