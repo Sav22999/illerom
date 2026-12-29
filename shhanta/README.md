@@ -15,6 +15,10 @@ Online at <https://www.illerom.eu/shhanta/>.
   contain the name that was drawn.
 - **Master administrator** (`$master_emails`): manages every account and every group, without seeing the pairs.
 
+- **Installed** on a phone or a tablet (`html[data-installed]`, `../assets/installed.js`) it has the frame of an app: a bar at the
+  top, the sections at the bottom or beside, one centred screen to sign in, language, theme and credits in the account
+  (`frame()` in `assets/app.js`), and a history where a step back closes what is open first (`assets/nav.js`).
+
 PHP and MySQL, with the [SavComponents](https://savcomponents.com) of `../assets/sav/` (Tilt style); no build step.
 
 ## Installing

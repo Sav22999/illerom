@@ -32,6 +32,7 @@ if ($invited) header('X-Robots-Tag: noindex');
     <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
     <link rel="manifest" href="manifest.webmanifest">
     <link rel="alternate" type="text/markdown" href="llms.txt" title="Shhanta for language models">
+    <script src="../assets/installed.js?v=1"></script>
     <link rel="stylesheet" href="<?= $v('../assets/sav/sav.css') ?>">
     <link rel="stylesheet" href="<?= $v('../identity/identity.css') ?>">
     <link rel="stylesheet" href="<?= $v('assets/app.css') ?>">

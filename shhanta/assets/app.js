@@ -4,9 +4,15 @@
  *   #/g/<id>      a group
  *   #/me          the account
  *   #/admin[/users|groups[/<id>]]   master administrator
+ *   #/me/data, #/me/info   its inner screens, when installed
  * An invitation opens the page with ?j=<code>: the code is kept until the person has joined or said no.
+ *
+ * Installed on a phone or a tablet, the frame is the one of an app (frame()): a bar at the top that says where one is, the
+ * sections at the bottom (beside, on a wide screen), and only the page between them scrolls. In a browser it is a site:
+ * header and footer.
  */
 import { h, put, icon, go, face, fail, toast, loading, notFound, errorBox } from './ui.js';
+import { INSTALLED, start, arrive, goBack, covered, settle } from './nav.js';
 import { t, getLang, setLang } from './i18n.js';
 import { S, api, invite, readCode } from './store.js';
 import * as acc from './account.js';
@@ -17,6 +23,7 @@ const root = document.getElementById('app');
 const main = h('main.main', { id: 'main', tabindex: '-1' });
 const header = h('sav-header.top', { sticky: true, breakpoint: 560 });
 const footer = h('footer.foot');
+const bar = h('sav-bottom-nav.bar');
 
 // ------------------------------------------------------------------ theme, language and the frame of every page
 
@@ -25,14 +32,14 @@ const theme = () => localStorage.getItem('shhanta-theme') || 'auto';
 const night = matchMedia('(prefers-color-scheme: dark)');
 const savTheme = () => document.querySelector('savaccount-button')?.setAttribute('theme', theme() === 'dark' || (theme() === 'auto' && night.matches) ? 'dark' : 'light');
 night.addEventListener('change', savTheme);
-function themeChoice() {
-  const c = h('sav-theme-choice', { apply: true, 'icons-only': true, size: 'sm', value: theme(), 'sheet-on-mobile': true, class: 'on-top' });
+export function themeChoice() {
+  const c = h('sav-theme-choice', { apply: true, 'icons-only': !INSTALLED, size: INSTALLED ? 'md' : 'sm', value: theme(), 'sheet-on-mobile': true, class: 'on-top' });
   c.addEventListener('change', () => { localStorage.setItem('shhanta-theme', c.value); savTheme(); });
   return c;
 }
 const LANGS = { it: 'it-IT', en: 'en-GB' };
-function langChoice() {
-  const c = h('sav-language-choice', { include: Object.values(LANGS).join(','), value: LANGS[getLang()], 'native-names': true, 'no-code': true, 'no-search': true, size: 'sm', 'aria-label': t('language'), label: t('language'), placement: 'top-start', 'sheet-on-mobile': true });
+export function langChoice() {
+  const c = h('sav-language-choice', { include: Object.values(LANGS).join(','), value: LANGS[getLang()], 'native-names': true, 'no-code': true, 'no-search': true, size: INSTALLED ? 'md' : 'sm', 'aria-label': t('language'), label: INSTALLED ? null : t('language'), placement: INSTALLED ? 'bottom-end' : 'top-start', 'sheet-on-mobile': true });
   c.addEventListener('change', () => { setLang(c.value.slice(0, 2)); if (S.user) api('auth.lang', {}).catch(() => {}); shell(); route(); });
   return c;
 }
@@ -56,18 +63,49 @@ const brand = (size) => h('a.brand', { href: '#/', slot: 'logo' }, h('img', { sr
 export function shell() {
   document.documentElement.lang = getLang();
   header.setAttribute('label', t('menu'));
+  if (INSTALLED) { bar.setAttribute('label', t('menu')); return; } // frame(), with every page
   put(header, brand(38), h('div.hact', { slot: 'actions' }, themeChoice(), account()));
+  put(footer, h('div.foot-in', credits(),
+    h('nav.foot-links', h('a', { href: 'privacy.html' + (getLang() === 'en' ? '#en' : '') }, t('privacy')), h('a', { href: 'terms.html' + (getLang() === 'en' ? '#en' : '') }, t('terms')), h('a', { href: 'https://www.illerom.eu/' }, 'Illerom')), langChoice()));
+}
+export function credits() {
   // "Developed by Saverio Morelli": the ready files of saveriomorelli.com/logos/ (stacked: the one for a footer), unchanged
   const credit = (dark) => `../assets/brand/saveriomorelli-credit-${getLang()}${dark ? '-dark' : ''}.svg`;
-  put(footer, h('div.foot-in',
-    h('div', h('a.credit', { href: 'https://www.saveriomorelli.com/', rel: 'noopener', target: '_blank', title: 'saveriomorelli.com' },
+  return h('div.credits', h('a.credit', { href: 'https://www.saveriomorelli.com/', rel: 'noopener', target: '_blank', title: 'saveriomorelli.com' },
       h('img.on-light', { src: credit(false), alt: t('made_by') }), h('img.on-dark', { src: credit(true), alt: t('made_by') })),
       h('sav-label', { appearance: 'plain', variant: 'neutral', case: 'normal' }, icon('sparkles', { slot: 'prefix' }), t('with_ai')),
       // the ready files of savcomponents.com/logos, unchanged
       h('a.with', { href: 'https://www.savcomponents.com/', rel: 'noopener', target: '_blank' }, t('made_with'),
-        h('img.on-light', { src: '../assets/brand/savcomponents-lockup.svg', alt: 'SavComponents' }), h('img.on-dark', { src: '../assets/brand/savcomponents-lockup-dark.svg', alt: 'SavComponents' }))),
-    h('nav.foot-links', h('a', { href: 'privacy.html' + (getLang() === 'en' ? '#en' : '') }, t('privacy')), h('a', { href: 'terms.html' + (getLang() === 'en' ? '#en' : '') }, t('terms')), h('a', { href: 'https://www.illerom.eu/' }, 'Illerom')), langChoice()));
+        h('img.on-light', { src: '../assets/brand/savcomponents-lockup.svg', alt: 'SavComponents' }), h('img.on-dark', { src: '../assets/brand/savcomponents-lockup-dark.svg', alt: 'SavComponents' })));
 }
+
+// ------------------------------------------------------------------ the frame of the installed app
+
+let shown = null;
+/**
+ * What is around a page, as the page asks for it in its .bar: {title, menu (at the end of the bar), back (a way back: true, or
+ * what to do), section (the one marked at the bottom), gate (a screen of its own, without sections: before signing in)}.
+ */
+export function frame(box = shown) {
+  if (!INSTALLED) return;
+  shown = box;
+  settle();
+  const { title, menu, back, section, gate } = box.bar || {};
+  root.classList.toggle('gate', !!gate);
+  header.hidden = !!gate && !back;
+  put(header, h('div.where', { slot: 'logo' },
+    back ? h('sav-button.back', { appearance: 'ghost', square: true, icon: 'arrow-left', label: t('back'), onclick: back === true ? goBack : back }) : h('img', { src: 'icons/favicon.svg', width: 32, height: 32, alt: '' }),
+    title ? h('h1', title) : gate ? null : h('strong', 'Shhanta')),
+  menu ? h('div.hact', { slot: 'actions' }, menu) : null);
+  bar.hidden = !!gate;
+  const tab = (value, ic, label) => h('sav-bottom-nav-item', { value, icon: ic, label, current: section === value });
+  put(bar, tab('#/', 'gift', t('groups')), tab('#/me', 'user', t('account')), S.user?.master ? tab('#/admin', 'shield', t('admin_short')) : null);
+}
+bar.addEventListener('sav-select', (e) => {
+  const to = e.detail.value;
+  if (location.hash === to || (to === '#/' && !location.hash)) { main.scrollTo({ top: 0, behavior: 'smooth' }); return; }
+  if (to === '#/me' && location.hash.startsWith('#/me/')) goBack(); else go(to);
+});
 
 // ------------------------------------------------------------------ routes
 
@@ -77,16 +115,20 @@ export async function route() {
   watch(null);
   const [a = '', b = '', c = ''] = location.hash.replace(/^#\/?/, '').split('/').map(decodeURIComponent);
   const box = h('div.page'); // a page that arrives late never covers the one asked for after it
+  const inner = b !== '' || !['', 'me', 'admin'].includes(a);
+  box.bar = { section: a === 'me' || a === 'admin' ? '#/' + a : '#/', back: inner };
   document.title = 'Shhanta · Secret Santa';
-  put(main, loading());
-  window.scrollTo({ top: 0 });
+  const top = arrive();
+  // installed, the page before stays until this one is ready; the wait is shown only when there is one
+  const wait = INSTALLED ? setTimeout(() => { if (mine === turn) put(main, loading()); }, 350) : 0;
+  if (!INSTALLED) { put(main, loading()); window.scrollTo({ top: 0 }); }
   try {
     if (S.user && !S.user.name) acc.chooseName(box);
     else if (!S.user) await acc.welcome(box, a !== '' ? location.hash : '');
     else if (invite.get()) await groups.invited(box);
     else if (a === '') await groups.home(box);
     else if (a === 'g') await groups.group(box, b);
-    else if (a === 'me') acc.me(box);
+    else if (a === 'me') acc.me(box, b);
     else if (a === 'admin' && S.user.master) await admin.area(box, b, c);
     else put(box, notFound());
   } catch (e) {
@@ -94,8 +136,11 @@ export async function route() {
     put(box, e?.code === 'not_found' ? notFound() : errorBox(e));
     if (!e?.code) console.error(e);
   }
+  clearTimeout(wait);
   if (mine !== turn) return;
   put(main, box);
+  frame(box);
+  if (INSTALLED) main.scrollTop = top;
   main.focus({ preventScroll: true });
   later();
 }
@@ -122,7 +167,7 @@ function later() {
 async function check() {
   const f = watcher, mine = turn;
   if (!f || busy || document.hidden) return;
-  if (document.querySelector('sav-dialog')) { later(); return; }
+  if (document.querySelector('sav-dialog') || covered()) { later(); return; }
   busy = true;
   try {
     await f(() => mine === turn && watcher === f);
@@ -164,7 +209,8 @@ async function boot() {
     here.searchParams.delete('j');
     history.replaceState(null, '', here.pathname + here.search + here.hash);
   }
-  put(root, header, main, footer);
+  put(root, header, main, INSTALLED ? bar : footer);
+  if (INSTALLED) { header.hidden = bar.hidden = true; root.classList.add('gate'); } // until the first page says what it needs
   put(main, loading());
   try {
     S.config = await api('auth.config');
@@ -177,6 +223,7 @@ async function boot() {
   shell();
   if (!S.config.installed) { put(main, errorBox({ code: 'not_installed' })); return; }
   window.Identity?.setup({ name: 'Shhanta', lang: getLang, shape: 'tilted', accent: '#0f7a50', onAccent: '#fff', accept: 'acceptTerms', acceptUrl: () => 'terms.html' + (getLang() === 'en' ? '#en' : ''), username: { it: t('username_help'), en: t('username_help') } });
+  start(main, S.user?.name && !['', '#', '#/'].includes(location.hash));
   addEventListener('hashchange', route);
   route();
 }
