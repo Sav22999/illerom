@@ -10,7 +10,7 @@
 (function () {
     'use strict';
 
-    const VERSION = '1.4.0';
+    const VERSION = '1.5.0';
     const {
         h,
         icon,
@@ -32,6 +32,8 @@
     } = UI;
     const t = (s, v) => I18N.t(s, v);
     const root = document.getElementById('app');
+    const APP = UI.installed; // on a phone or a tablet: 'ios', 'android' or 'pwa'
+
     const S = {
         user: null,
         loaded: false,
@@ -197,7 +199,7 @@
             await navigator.clipboard.writeText(url);
             toast(t('Link copied'));
         } catch (e) {
-            prompt(t('Copy the link'), url);
+            sheet({title: t('Copy the link'), body: [h('p.sheet-text', {'data-select': ''}, url)], actions: [btn(t('Close'), {kind: 'text', onclick: UI.closeTop})]});
         }
     }
 
@@ -224,13 +226,18 @@
     }
 
     let curDepth = -1;
+    let comingBack = false;
+    const scrolledAt = new Map(); // depth: how far down that screen was, to find it again when coming back
+    history.scrollRestoration = 'manual';
 
     function trackDepth() {
         const st = history.state;
         if (st && typeof st.gwDepth === 'number') {
+            comingBack = st.gwDepth < curDepth;
             curDepth = st.gwDepth;
             return;
         }
+        comingBack = false;
         curDepth = curDepth < 0 ? 0 : curDepth + 1;
         history.replaceState({gwDepth: curDepth}, '');
     }
@@ -258,7 +265,10 @@
             render(true);
         }
     });
-    const NAV_OF = {list: 'lists', gift: 'gifts', user: 'friends', invite: 'friends', history: 'history'};
+    const NAV_OF = {
+        list: 'lists', gift: 'gifts', user: 'friends', invite: 'friends', history: 'history',
+        account: 'profile', privacy: 'profile', preferences: 'profile', about: 'profile'
+    };
 
     let lastKey = '';
 
@@ -280,7 +290,11 @@
             user: viewPerson,
             profile: viewProfile,
             invite: viewInvite,
-            history: viewHistory
+            history: viewHistory,
+            account: viewAccount,
+            privacy: viewPrivacy,
+            preferences: viewPreferences,
+            about: viewAbout
         };
         const v = (views[r.name] || viewLists)(r.id);
         if (!v) return;
@@ -295,7 +309,7 @@
                     alt: ''
                 }), 'Giftwise'), h('h1', v.title)),
                 v.actions || [],
-                langPill(),
+                APP ? null : langPill(), // installed, the language is in the preferences
                 h('button.avatar-btn', {
                     type: 'button',
                     title: t('Profile'),
@@ -304,6 +318,7 @@
                 }, avatar(S.user.name, null, S.user.picture)));
         const nav = v.nav !== false;
         const main = h('main.view' + (!nav ? '.no-nav' : '') + (nav && !v.fab ? '.no-fab' : '') + (v.cls ? '.' + v.cls : ''), v.body);
+        if (APP && lastKey && key !== lastKey) main.classList.add(comingBack ? 'from-left' : 'from-right');
         const content = h('div.content', bar, main);
         if (nav) content.appendChild(bottomNav(v.tab));
         if (v.fab) {
@@ -315,18 +330,37 @@
         }
         root.replaceChildren(sideNav(NAV_OF[r.name] || r.name), content);
         document.title = v.title + ' · Giftwise';
-        if (keepScroll && key === lastKey) window.scrollTo(0, y); else window.scrollTo(0, 0);
-        document.body.classList.toggle('scrolled', window.scrollY > 4);
+        window.scrollTo(0, keepScroll && key === lastKey ? y : comingBack && scrolledAt.get(curDepth) || 0);
+        comingBack = false;
+        onScroll();
         lastKey = key;
         if (v.after) v.after();
     }
 
-    window.addEventListener('scroll', () => document.body.classList.toggle('scrolled', window.scrollY > 4), {passive: true});
+    let lastY = 0;
+
+    function onScroll() {
+        const y = window.scrollY;
+        document.body.classList.toggle('scrolled', y > 4);
+        scrolledAt.set(curDepth, y);
+        // Installed: going down the main action becomes only its icon, and covers less of the list
+        if (APP && (y < 40 || Math.abs(y - lastY) > 6)) {
+            document.body.classList.toggle('fab-small', y >= 40 && y > lastY);
+            lastY = y;
+        }
+    }
+
+    window.addEventListener('scroll', onScroll, {passive: true});
 
     function bottomNav(active) {
         const tab = (name, label, ic, badge) => h('a' + (active === name ? '.active' : ''), {
                 href: '#/' + name,
-                'aria-current': active === name ? 'page' : null
+                'aria-current': active === name ? 'page' : null,
+                onclick: e => {
+                    if (route().name !== name) return;
+                    e.preventDefault(); // already there: up to the top
+                    window.scrollTo({top: 0, behavior: 'smooth'});
+                }
             },
             h('span.pill', icon(ic), badge ? h('span.dot', String(badge)) : null), label);
         return h('nav.bottomnav', {'aria-label': t('Sections')}, tab('lists', t('My lists'), 'list'), tab('gifts', t('Friends’ lists'), 'gift'), tab('friends', t('Friends'), 'group', S.requests.incoming.length));
@@ -622,7 +656,7 @@
                     h('div.wd-meta', it.price != null ? h('p.price.big', UI.money(it.price, it.currency)) : null,
                         it.priority ? chip(t('Most wanted'), 'warn', 'star') : null, it.quantity > 1 ? chip(t('Quantity: {n}', {n: it.quantity}), 'neutral') : null,
                         it.url ? h('p.small.muted', domain(it.url)) : null)),
-                it.notes ? h('p.wd-notes', it.notes) : null,
+                it.notes ? h('p.wd-notes', {'data-select': ''}, it.notes) : null,
                 it.url ? h('a.btn.btn-tonal.btn-block', {
                     href: it.url,
                     target: '_blank',
@@ -751,7 +785,7 @@
                 h('div.url-actions', fetchBtn),
                 prev,
                 field(t('What would you like?'), title),
-                h('div.field-row', field(t('Price (optional)'), price), field(t('Currency'), currency, {cls: 'narrow'}), field(t('Quantity'), qty, {cls: 'narrow'})),
+                h('div.field-row', field(t('Price'), price), field(t('Currency'), currency, {cls: 'narrow'}), field(t('Quantity'), qty, {cls: 'narrow'})),
                 prioSeg,
                 field(t('Notes for your friends'), notes, {hint: t('Size, colour, model… anything that helps')}),
                 field(t('Picture (link to an image)'), image),
@@ -762,7 +796,7 @@
         });
         paintPrev();
         if (shared && extractUrl(url.value)) fetchPreview(false);
-        else if (!isEdit) setTimeout(() => url.focus(), 260);
+        else if (!isEdit && !matchMedia('(pointer: coarse)').matches) setTimeout(() => url.focus(), 260);
     }
 
     // ===================================================== FRIENDS' LISTS (the secret part)
@@ -889,7 +923,7 @@
                     h('div.wd-meta', it.price != null ? h('p.price.big', UI.money(it.price, it.currency)) : null,
                         it.priority ? chip(t('Most wanted'), 'warn', 'star') : null, it.quantity > 1 ? chip(t('Quantity: {n}', {n: it.quantity}), 'neutral') : null,
                         it.url ? h('p.small.muted', domain(it.url)) : null)),
-                it.notes ? h('p.wd-notes', '“' + it.notes + '”') : null,
+                it.notes ? h('p.wd-notes', {'data-select': ''}, '“' + it.notes + '”') : null,
                 it.url ? h('a.btn.btn-tonal.btn-block', {
                     href: it.url,
                     target: '_blank',
@@ -938,7 +972,7 @@
         for (const c of msgs) {
             const mine = c.userId === S.user.id;
             list.appendChild(h('div.msg' + (mine ? '.mine' : ''), !mine ? avatar(c.name, 'sm') : null,
-                h('div.bubble', !mine ? h('strong', c.name.split(' ')[0]) : null, h('p', c.body), h('small', UI.ago(c.at),
+                h('div.bubble', !mine ? h('strong', c.name.split(' ')[0]) : null, h('p', {'data-select': ''}, c.body), h('small', UI.ago(c.at),
                     mine ? h('button.msg-del', {
                         type: 'button', title: t('Delete'), onclick: async () => {
                             const d = await Api.post('comment.delete', {id: c.id});
@@ -956,6 +990,8 @@
         const box = textarea({
             rows: 1,
             maxlength: 1000,
+            enterkeyhint: 'send',
+            autocapitalize: 'sentences',
             placeholder: t('Write to the other friends…'),
             'aria-label': t('Message')
         });
@@ -1146,9 +1182,10 @@
                 }
             }), at(p) + ' · ' + t('Request sent {when}', {when: UI.ago(p.at)})))));
         }
-        body.push(h('div.card.invite-card',
+        // Installed, the button at the bottom already invites: the card is for who has nobody yet
+        if (!APP || !(S.following.length + S.followers.length)) body.push(h('div.card.invite-card',
             h('div.ic-top', tile('icon', 'share', 'lg'), h('div', h('strong', t('Invite your friends')), h('p', t('Not on Giftwise yet? Send them your link: when they open it you will follow each other (they can sign up in a few seconds).')))),
-            h('div.code-line', h('code', inviteUrl().replace(/^https?:\/\//, ''))),
+            APP ? null : h('div.code-line', h('code', inviteUrl().replace(/^https?:\/\//, ''))),
             h('div.btn-row', btn(t('Share invite link'), {
                 icon: 'share',
                 onclick: () => shareOrCopy(t('Join me on Giftwise: let’s make gift giving easy!'), inviteUrl())
@@ -1339,85 +1376,156 @@
         }, t('Developed by') + ' Saverio Morelli'));
     }
 
-    function viewProfile() {
+    /** Who is signed in, at the top of the profile. */
+    function whoCard() {
         const u = S.user;
-        const theme = store.get('theme', 'auto');
-        const body = [
-            h('div.card', listRow({
-                big: true, lead: avatar(u.name, 'lg'), title: u.name, sub: '@' + (u.username || '') + ' · ' + u.email,
-                meta: [chip(plural(S.followers.length, 'follower', 'followers'), 'neutral', 'group'), chip(t('{n} following', {n: S.following.length}), 'neutral'), u.googleLinked ? chip('Google', 'neutral', 'link') : null]
-            })),
-            sectionTitle(t('Account')),
-            h('div.group',
-                groupRow('person', t('Username'), '@' + (u.username || '—'), openUsernameForm),
-                groupRow('edit', t('Name and email'), u.name + ' · ' + u.email, openProfileForm),
-                groupRow('history', t('Activity history'), t('View recent actions and undo mistakes'), () => go('history')),
-                groupRow('lock', t('Who can follow you'), u.followPolicy === 'open' ? t('Everyone, without asking') : t('Only people you approve'), openPrivacy),
-                groupRow('block', t('Blocked people'), S.blocked.length ? plural(S.blocked.length, 'person', 'people') : t('Nobody'), openBlocked),
-                groupRow('lock', u.hasPassword ? t('Change password') : t('Set a password'), u.hasPassword ? null : t('Sign in also without Google'), openPasswordForm),
-                window.Identity ? groupRow('link', Identity.text('methods'), [u.googleLinked ? 'Google' : '', u.savLinked ? 'SavAccount' : ''].filter(Boolean).join(', ') || null, Identity.methods) : null,
-                groupRow('personAdd', t('Your invite link'), t('Whoever opens it and you will follow each other'), () => shareOrCopy(t('Join me on Giftwise: let’s make gift giving easy!'), inviteUrl()))),
-            sectionTitle(t('Preferences')),
-            h('div.group',
-                groupRow('globe', t('Language'), (I18N.langs.find(l => l[0] === I18N.lang) || [, ''])[1], () => actionSheet(I18N.langs.map(([k, label]) => ({
-                    icon: 'globe',
-                    label,
-                    selected: k === I18N.lang,
-                    onclick: () => I18N.set(k)
-                })), t('Language'))),
-                groupRow('theme', t('Theme'), {
-                    auto: t('Automatic'),
-                    light: t('Light'),
-                    dark: t('Dark')
-                }[theme], () => actionSheet([['auto', t('Automatic (like the system)')], ['light', t('Light')], ['dark', t('Dark')]].map(([k, label]) => ({
-                    icon: 'theme',
-                    label,
-                    selected: k === theme,
-                    onclick: () => {
-                        store.set('theme', k);
-                        UI.applyTheme();
-                        render(true);
-                    }
-                })), t('Theme'))),
-                groupRow('school', t('App tutorial'), t('A quick tour of how Giftwise works'), () => openTutorial()),
-                groupRow('bulb', t('Show tips again'), null, () => {
-                    ['hide.nofriends', 'hide.surprise'].forEach(k => store.set(k, false));
-                    render(true);
-                    toast(t('Tips restored'));
-                })),
-            sectionTitle(t('Other')),
-            h('div.group',
-                u.isAdmin ? groupRow('shield', t('Admin portal'), t('Numbers and accounts'), null, {
-                    href: 'admin.html',
-                    external: true
-                }) : null,
-                groupRow('info', t('Privacy and info'), 'Giftwise ' + VERSION, null, {
-                    href: 'privacy.html',
-                    external: true
-                }),
-                groupRow('chat', t('Contact us'), t('Suggestions or problems'), null, {
-                    href: CONTACT_URL,
-                    external: true
-                }),
-                // Apple allows no donations in the apps
-                window.ILLEROM_APP === 'apple' ? null : groupRow('heart', t('Donation'), t('Free and open-source project, with no ads: a small donation helps cover server and maintenance costs.'), null, {
-                    href: DONATE_URL,
-                    external: true
-                }),
-                groupRow('logout', t('Sign out'), null, async () => {
-                    try {
-                        await Api.post('auth.logout', {});
-                    } catch (e) { /* ignore */
-                    }
-                    S.user = null;
-                    S.loaded = false;
-                    render();
-                }),
-                groupRow('delete', t('Delete my account'), t('Lists, wishes and friendships are deleted'), openDeleteAccount, {danger: true})),
+        return h('div.card', listRow({
+            big: true, lead: avatar(u.name, 'lg'), title: u.name, sub: '@' + (u.username || '') + ' · ' + u.email,
+            meta: [chip(plural(S.followers.length, 'follower', 'followers'), 'neutral', 'group'), chip(t('{n} following', {n: S.following.length}), 'neutral'), u.googleLinked ? chip('Google', 'neutral', 'link') : null]
+        }));
+    }
+
+    function nameRows() {
+        const u = S.user;
+        return [
+            groupRow('person', t('Username'), '@' + (u.username || '—'), openUsernameForm),
+            groupRow('edit', t('Name and email'), u.name + ' · ' + u.email, openProfileForm),
         ];
-        body.push(devCredit());
+    }
+
+    function followRows() {
+        const u = S.user;
+        return [
+            groupRow('lock', t('Who can follow you'), u.followPolicy === 'open' ? t('Everyone, without asking') : t('Only people you approve'), openPrivacy),
+            groupRow('block', t('Blocked people'), S.blocked.length ? plural(S.blocked.length, 'person', 'people') : t('Nobody'), openBlocked),
+        ];
+    }
+
+    function signInRows() {
+        const u = S.user;
+        return [
+            groupRow('lock', u.hasPassword ? t('Change password') : t('Set a password'), u.hasPassword ? null : t('Sign in also without Google'), openPasswordForm),
+            window.Identity ? groupRow('link', Identity.text('methods'), [u.googleLinked ? 'Google' : '', u.savLinked ? 'SavAccount' : ''].filter(Boolean).join(', ') || null, Identity.methods) : null,
+        ];
+    }
+
+    function preferenceRows() {
+        const theme = store.get('theme', 'auto');
+        return [
+            groupRow('globe', t('Language'), (I18N.langs.find(l => l[0] === I18N.lang) || [, ''])[1], () => actionSheet(I18N.langs.map(([k, label]) => ({
+                icon: 'globe',
+                label,
+                selected: k === I18N.lang,
+                onclick: () => I18N.set(k)
+            })), t('Language'))),
+            groupRow('theme', t('Theme'), {
+                auto: t('Automatic'),
+                light: t('Light'),
+                dark: t('Dark')
+            }[theme], () => actionSheet([['auto', t('Automatic (like the system)')], ['light', t('Light')], ['dark', t('Dark')]].map(([k, label]) => ({
+                icon: 'theme',
+                label,
+                selected: k === theme,
+                onclick: () => {
+                    store.set('theme', k);
+                    UI.applyTheme();
+                    render(true);
+                }
+            })), t('Theme'))),
+        ];
+    }
+
+    function helpRows() {
+        return [
+            groupRow('school', t('App tutorial'), t('A quick tour of how Giftwise works'), () => openTutorial()),
+            groupRow('bulb', t('Show tips again'), null, () => {
+                ['hide.nofriends', 'hide.surprise'].forEach(k => store.set(k, false));
+                render(true);
+                toast(t('Tips restored'));
+            })
+        ];
+    }
+
+    function infoRows() {
+        const u = S.user;
+        return [
+            u.isAdmin ? groupRow('shield', t('Admin portal'), t('Numbers and accounts'), null, {
+                href: 'admin.html',
+                external: true
+            }) : null,
+            groupRow('info', t('Privacy and info'), 'Giftwise ' + VERSION, null, {
+                href: 'privacy.html',
+                external: !APP // installed, it opens in a sheet (UI.pageSheet)
+            }),
+            groupRow('chat', t('Contact us'), t('Suggestions or problems'), null, {
+                href: CONTACT_URL,
+                external: true
+            }),
+            // Apple allows no donations in the apps
+            window.ILLEROM_APP === 'apple' ? null : groupRow('heart', t('Donation'), t('Free and open-source project, with no ads: a small donation helps cover server and maintenance costs.'), null, {
+                href: DONATE_URL,
+                external: true
+            }),
+        ];
+    }
+
+    const historyRow = () => groupRow('history', t('Activity history'), APP ? null : t('View recent actions and undo mistakes'), () => go('history'));
+    const inviteRow = () => groupRow('personAdd', t('Your invite link'), t('Whoever opens it and you will follow each other'), () => shareOrCopy(t('Join me on Giftwise: let’s make gift giving easy!'), inviteUrl()));
+    const signOutRow = () => groupRow('logout', t('Sign out'), null, async () => {
+        try {
+            await Api.post('auth.logout', {});
+        } catch (e) { /* ignore */
+        }
+        S.user = null;
+        S.loaded = false;
+        render();
+    });
+    const deleteRow = () => groupRow('delete', t('Delete my account'), t('Lists, wishes and friendships are deleted'), openDeleteAccount, {danger: true});
+
+    function viewProfile() {
+        if (APP) return profileMenu();
+        const body = [
+            whoCard(),
+            sectionTitle(t('Account')),
+            h('div.group', nameRows(), historyRow(), followRows(), signInRows(), inviteRow()),
+            sectionTitle(t('Preferences')),
+            h('div.group', preferenceRows(), helpRows()),
+            sectionTitle(t('Other')),
+            h('div.group', infoRows(), signOutRow(), deleteRow()),
+            devCredit(),
+        ];
         return {tab: null, title: t('Profile'), back: 'lists', body, cls: 'narrow'};
     }
+
+    // Installed, the profile fits in one screen: each of its parts is a screen of its own, as in the settings of the system
+    function profileMenu() {
+        const u = S.user;
+        const lang = (I18N.langs.find(l => l[0] === I18N.lang) || [, ''])[1];
+        const theme = {auto: t('Automatic theme'), light: t('Light theme'), dark: t('Dark theme')}[store.get('theme', 'auto')];
+        return {
+            tab: null, title: t('Profile'), back: 'lists', cls: 'narrow', body: [
+                whoCard(),
+                h('div.spacer'),
+                h('div.group',
+                    groupRow('person', t('Account'), t('Name, password, sign-in methods'), () => go('account')),
+                    groupRow('lock', t('Followers and blocked people'), u.followPolicy === 'open' ? t('Everyone, without asking') : t('Only people you approve'), () => go('privacy')),
+                    inviteRow()),
+                h('div.spacer'),
+                h('div.group',
+                    historyRow(),
+                    groupRow('theme', t('Preferences'), `${lang} · ${theme}`, () => go('preferences')),
+                    groupRow('info', t('Help and info'), 'Giftwise ' + VERSION, () => go('about'))),
+                h('div.spacer'),
+                h('div.group', signOutRow()),
+            ]
+        };
+    }
+
+    const innerView = (title, body) => ({tab: null, title, back: 'profile', body, cls: 'narrow'});
+    const viewAccount = () => innerView(t('Account'), [h('div.group', nameRows(), signInRows()), h('div.spacer'), h('div.group', deleteRow())]);
+    const viewPrivacy = () => innerView(t('Followers and blocked people'), [h('div.group', followRows())]);
+    const viewPreferences = () => innerView(t('Preferences'), [h('div.group', preferenceRows())]);
+    const viewAbout = () => innerView(t('Help and info'), [h('div.group', helpRows()), h('div.spacer'), h('div.group', infoRows()), devCredit()]);
 
     // ===================================================== ACTIVITY HISTORY
 
@@ -1732,7 +1840,8 @@
                         sessionStorage.setItem('gw.tourResume', String(i));
                     } catch (e) { /* no storage */
                     }
-                    I18N.set(k);
+                    leave(); // out of its place in the history before the page loads again
+                    setTimeout(() => I18N.set(k), 80);
                 }
             }, icon('globe'), label)));
         const dots = h('div.tour-dots');
@@ -1766,6 +1875,17 @@
         }
 
         function finish() {
+            leave();
+            closed();
+        }
+
+        // The back gesture goes back one step, from the first one it closes
+        const leave = UI.layer(() => {
+            if (i) go(i - 1); else return false;
+            return true;
+        }, closed);
+
+        function closed() {
             document.removeEventListener('keydown', key);
             ovl.classList.remove('open');
             setTimeout(() => ovl.remove(), 200);
@@ -1812,7 +1932,7 @@
      */
     function checkEmail(address) {
         store.set('authMode', 'login');
-        renderAuth('login');
+        authScreen('login');
         const s = sheet({
             title: t('Confirm your email'),
             body: [h('p.sheet-text', t('We sent a link to {email}: open it to activate your account and sign in. It may take a minute, check spam too. If you already have an account with this address, just sign in.', {email: address}))],
@@ -1820,22 +1940,53 @@
         });
     }
 
+    // Installed: signing in is one screen, creating an account and a forgotten password are the next ones, with the way back
+    let leaveNext = null, typedEmail = '';
+
+    function authScreen(mode) {
+        const leave = leaveNext;
+        if (mode === 'login') leaveNext = null;
+        else if (!leave) leaveNext = UI.layer(() => false, () => {
+            leaveNext = null;
+            renderAuth('login');
+        });
+        renderAuth(mode);
+        if (mode === 'login' && leave) leave();
+    }
+
+    function renderForgot() {
+        root.replaceChildren(h('div.auth.next', iconBtn('back', t('Back'), () => authScreen('login'), 'on-auth'),
+            h('div.auth-top', tile('icon', 'lock', 'xl'), h('h1', t('Forgot your password?'))),
+            h('div.auth-body.center', h('p', forgotText()), h('div.spacer'), h('a.btn.btn-filled.btn-block', {
+                href: CONTACT_URL,
+                target: '_blank',
+                rel: 'noopener'
+            }, h('span', t('Open the contact form'))))));
+    }
+
+    const forgotText = () => t('Write to us through the contact form, from the email address of your account: we will help you get back in.');
+
     function renderAuth(mode) {
         const pending = pendingInvite();
-        mode = mode || (pending ? 'register' : store.get('authMode', 'login'));
+        mode = mode || (pending ? 'register' : APP ? 'login' : store.get('authMode', 'login'));
+        if (mode === 'forgot') return renderForgot();
         const err = h('div.err-box', {hidden: true});
         const showErr = m => {
             UI.clear(err);
             err.append(icon('error'), h('span', m));
             err.hidden = false;
         };
-        const email = input({type: 'email', autocomplete: 'email', inputmode: 'email', maxlength: 190});
-        const pw = input({type: 'password', autocomplete: mode === 'login' ? 'current-password' : 'new-password'});
-        const name = input({autocomplete: 'name', maxlength: 80});
+        const email = input({
+            type: 'email', autocomplete: 'email', inputmode: 'email', autocapitalize: 'none', enterkeyhint: 'next', maxlength: 190,
+            value: typedEmail, oninput: () => typedEmail = email.value
+        });
+        const pw = input({type: 'password', autocomplete: mode === 'login' ? 'current-password' : 'new-password', enterkeyhint: 'go'});
+        const name = input({autocomplete: 'name', autocapitalize: 'words', enterkeyhint: 'next', maxlength: 80});
         const uname = input({
             autocomplete: 'username',
             maxlength: 20,
             autocapitalize: 'none',
+            enterkeyhint: 'next',
             spellcheck: 'false',
             placeholder: ' ',
             class: 'input'
@@ -1926,9 +2077,10 @@
             err, h('div.spacer'), submit,
             mode === 'login' ? h('div.center', {style: {marginTop: '6px'}}, btn(t('Forgot your password?'), {
                 kind: 'text', onclick: () => {
+                    if (APP) return authScreen('forgot');
                     const s = sheet({
                         title: t('Forgot password'),
-                        body: [h('p.sheet-text', t('Write to us through the contact form, from the email address of your account: we will help you get back in.')), h('div.btn-row', h('a.btn.btn-tonal', {
+                        body: [h('p.sheet-text', forgotText()), h('div.btn-row', h('a.btn.btn-tonal', {
                             href: CONTACT_URL,
                             target: '_blank',
                             rel: 'noopener'
@@ -1937,7 +2089,18 @@
                     });
                 }
             })) : null);
-        root.replaceChildren(h('div.auth', langPill('.on-auth'),
+        const ways = S.config.googleClientId || sav ? h('div.auth-ways', S.config.googleClientId ? gslot : null, sav, h('div.divider-text', t('or with your email'))) : null;
+        if (APP && mode === 'register') root.replaceChildren(h('div.auth.next', iconBtn('back', t('Back'), () => authScreen('login'), 'on-auth'),
+            h('div.auth-top', h('h1', t('Create account'))),
+            h('div.auth-body', invited, ways, form)));
+        else if (APP) root.replaceChildren(h('div.auth', langPill('.on-auth'),
+            h('div.auth-top', h('div.logo', h('img', {
+                src: 'assets/icons/icon-192.png',
+                alt: ''
+            })), h('h1', 'Giftwise'), h('p', t('The right gift, without spoiling the surprise'))),
+            h('div.auth-body', invited, ways, form),
+            h('div.auth-switch', h('span', t('No account yet?')), btn(t('Create account'), {kind: 'tonal', onclick: () => authScreen('register')}))));
+        else root.replaceChildren(h('div.auth', langPill('.on-auth'),
             h('div.auth-top', h('div.logo', h('img', {
                 src: 'assets/icons/icon-192.png',
                 alt: ''
@@ -1947,8 +2110,7 @@
                     store.set('authMode', v);
                     renderAuth(v);
                 }),
-                S.config.googleClientId ? gslot : null, sav,
-                S.config.googleClientId || sav ? h('div.divider-text', t('or with your email')) : null,
+                ways && [...ways.childNodes],
                 form, features('mob-only'))));
         document.title = 'Giftwise';
         if (S.config.googleClientId) UI.googleButton(gslot, S.config.googleClientId, cred => googleSignIn(cred, pending), mode === 'login' ? 'continue_with' : 'signup_with');
@@ -2000,6 +2162,12 @@
     }
 
     function afterLogin(pending) {
+        if (leaveNext) { // from "Create account": out of its place in the history first
+            leaveNext();
+            leaveNext = null;
+            setTimeout(() => afterLogin(pending), 120);
+            return;
+        }
         if (pending) location.hash = '#/friends'; // the invite has been applied by the server
         start();
     }

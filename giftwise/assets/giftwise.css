@@ -927,3 +927,69 @@
 body.no-scroll #getapp-bar, body.no-scroll #getapp-card {
     display: none;
 }
+
+/* The title says where we are: the name of the app is already on the home screen */
+html[data-installed] .appbar .brand {
+    display: none;
+}
+
+html[data-installed] .person-row .btn-sm, html[data-installed] .btn.btn-sm {
+    height: 40px;
+}
+
+html[data-installed] .bottomnav .dot, .bubble small {
+    font-size: .7rem;
+}
+
+/* Small words in the bubble, but a finger needs room around them */
+html[data-installed] .msg-del {
+    padding: 13px 8px;
+    margin: -13px -8px;
+}
+
+html[data-installed] .bubble {
+    overflow: visible;
+}
+
+/* The @ comes with the text: in the empty field it was written over the label */
+.uname-field:has(.input:placeholder-shown:not(:focus)) .at {
+    visibility: hidden;
+}
+
+html[data-installed][data-keyboard] .auth .hint:not(.ok, .bad) {
+    display: none;
+}
+
+/* No picture: its place does not push the choice and the chat out of the screen */
+html[data-installed] .sheet .thumb.xl.noimg {
+    height: 112px;
+}
+
+html[data-installed] .appbar:not(.small) {
+    align-items: center;
+}
+
+@media (min-width: 700px) {
+    html[data-installed] .sheet.tall {
+        height: auto;
+    }
+}
+
+@media (max-height: 500px) {
+    html[data-installed] .sheet .thumb.xl {
+        height: 120px;
+    }
+}
+
+/* Phones: the names of the occasions whole, not cut */
+@media (max-width: 599px) {
+    .occ-picker button {
+        padding-inline: 1px;
+        font-size: .7rem;
+        letter-spacing: -.02em;
+    }
+}
+
+p.helper + .invite-card {
+    margin-top: 12px;
+}

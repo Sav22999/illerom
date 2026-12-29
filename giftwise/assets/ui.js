@@ -391,6 +391,31 @@
 
     // ---------- Bottom sheets (with Android back button support) ----------
 
+    /** ios | android | pwa on a phone or a tablet, '' in a browser and on computers (../assets/installed.js). */
+    const INSTALLED = document.documentElement.dataset.installed || '';
+
+    // An iPhone, and a web app on the home screen, lay the keyboard over the page: the sheets and the sign-in follow the part
+    // that stays visible (--vv-top and --vv-h in app.css), so that the field being written and the main button can be seen.
+    if (INSTALLED && window.visualViewport) {
+        const vv = window.visualViewport, style = document.documentElement.style;
+        let last = vv.height;
+        const follow = () => {
+            const covered = innerHeight - vv.height > 80;
+            if (covered) {
+                style.setProperty('--vv-top', vv.offsetTop + 'px');
+                style.setProperty('--vv-h', vv.height + 'px');
+            } else {
+                style.removeProperty('--vv-top');
+                style.removeProperty('--vv-h');
+            }
+            const el = document.activeElement;
+            if (vv.height < last && el && el.closest('.sheet-body, .auth, main')) requestAnimationFrame(() => el.scrollIntoView({block: 'nearest'}));
+            last = vv.height;
+        };
+        vv.addEventListener('resize', follow);
+        vv.addEventListener('scroll', follow);
+    }
+
     const stack = [];
     let ignorePop = 0;
     let lastPointer = null;
@@ -432,21 +457,28 @@
         stack.push(entry);
         history.pushState({ftSheet: stack.length}, '');
 
-        // Swipe down on the handle to close
+        // Swipe down on the handle, or on the title, to close
         let startY = null;
-        handle.addEventListener('pointerdown', e => {
-            startY = e.clientY;
-            handle.setPointerCapture(e.pointerId);
-        });
-        handle.addEventListener('pointermove', e => {
-            if (startY !== null) panel.style.transform = `translateY(${Math.max(0, e.clientY - startY)}px)`;
-        });
-        handle.addEventListener('pointerup', e => {
-            const d = e.clientY - (startY || 0);
-            startY = null;
-            panel.style.transform = '';
-            if (d > 80) close();
-        });
+        if (!opts.persistent) for (const grip of [handle, panel.querySelector('.sheet-title')].filter(Boolean)) {
+            grip.addEventListener('pointerdown', e => {
+                if (e.pointerType === 'mouse' && grip !== handle) return;
+                startY = e.clientY;
+                grip.setPointerCapture(e.pointerId);
+                panel.style.transition = 'none';
+            });
+            grip.addEventListener('pointermove', e => {
+                if (startY !== null) panel.style.transform = `translateY(${Math.max(0, e.clientY - startY)}px)`;
+            });
+            const drop = e => {
+                if (startY === null) return;
+                const d = e.type === 'pointerup' ? e.clientY - startY : 0;
+                startY = null;
+                panel.style.transition = panel.style.transform = '';
+                if (d > 80) close();
+            };
+            grip.addEventListener('pointerup', drop);
+            grip.addEventListener('pointercancel', drop);
+        }
 
         function doClose(fromHistory) {
             if (closed) return;
@@ -475,6 +507,40 @@
         return {close, panel, body: panel.querySelector('.sheet-body')};
     }
 
+    /**
+     * Something of its own over the page (the tutorial): the back gesture goes to it first. onBack() gives true if it stays
+     * open; onclose is called when something else closes it. Gives back the function to call when it closes by itself.
+     */
+    function layer(onBack, onclose) {
+        const push = () => history.pushState({ftSheet: stack.length}, '');
+        const leave = () => {
+            const i = stack.indexOf(entry);
+            if (i < 0) return false;
+            stack.splice(i, 1);
+            return true;
+        };
+        const back = () => {
+            ignorePop++;
+            history.back();
+        };
+        const entry = {
+            persistent: true,
+            close: () => {
+                if (!leave()) return;
+                back();
+                onclose();
+            },
+            fromHistory: () => {
+                if (onBack()) push(); else if (leave()) onclose();
+            }
+        };
+        stack.push(entry);
+        push();
+        return () => {
+            if (leave()) back();
+        };
+    }
+
     window.addEventListener('popstate', e => {
         if (ignorePop > 0) {
             ignorePop--;
@@ -493,6 +559,35 @@
             e.preventDefault();
             closeTop();
         }
+    });
+
+    /** A page of the app (the privacy notice) in a sheet: an installed app sends nobody to a browser to read its own pages. */
+    function pageSheet(title, url) {
+        const box = h('div.doc', {'data-select': ''}, h('div.loader'));
+        sheet({title, body: [box], cls: 'tall', autofocus: false, actions: [btn(t('Close'), {kind: 'text', onclick: closeTop})]});
+        fetch(url).then(r => r.ok ? r.text() : Promise.reject(new Error())).then(html => {
+            const main = new DOMParser().parseFromString(html, 'text/html').querySelector('main');
+            main.querySelectorAll('script, style').forEach(x => x.remove());
+            main.querySelectorAll('a[href]').forEach(a => {
+                const to = a.getAttribute('href');
+                if (to[0] === '#') a.addEventListener('click', e => {
+                    e.preventDefault(); // the address after # is the section of the app
+                    const there = box.querySelector('#' + CSS.escape(to.slice(1)));
+                    if (there) there.scrollIntoView();
+                });
+                else Object.assign(a, {href: new URL(to, new URL(url, document.baseURI)).href, target: '_blank', rel: 'noopener'});
+            });
+            box.replaceChildren(...main.childNodes);
+            const copy = box.querySelector('#' + CSS.escape(document.documentElement.lang));
+            if (copy) copy.scrollIntoView();
+        }).catch(() => box.replaceChildren(h('p', t('Something went wrong.'))));
+    }
+
+    if (INSTALLED) document.addEventListener('click', e => {
+        const a = e.target.closest && e.target.closest('a[href="privacy.html"]');
+        if (!a || a.closest('dialog')) return;
+        e.preventDefault();
+        pageSheet(t('Privacy'), 'privacy.html');
     });
 
     function closeTop() {
@@ -718,7 +813,10 @@
         input,
         textarea,
         select,
+        installed: INSTALLED,
         sheet,
+        layer,
+        pageSheet,
         actionSheet,
         confirm,
         closeTop,
