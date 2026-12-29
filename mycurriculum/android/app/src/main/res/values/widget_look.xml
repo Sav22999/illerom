@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Written by native/android/generate.mjs: do not edit by hand. -->
+<resources>
+    <dimen name="widget_radius">22dp</dimen>
+    <color name="widget_top">#FFFFFF</color>
+    <color name="widget_bottom">#ECEAF6</color>
+    <style name="WidgetDay">
+        <item name="android:visibility">visible</item>
+    </style>
+    <style name="WidgetNight">
+        <item name="android:visibility">gone</item>
+    </style>
+</resources>

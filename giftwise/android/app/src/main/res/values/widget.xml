@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Written by native/android/generate.mjs: do not edit by hand. -->
+<resources>
+    <string name="widget_name">Coming up</string>
+    <string name="widget_about">The countdown to the next occasion of the people you follow.</string>
+    <string name="widget_first">Open the app and sign in.</string>
+    <string name="widget_offline">No connection</string>
+</resources>

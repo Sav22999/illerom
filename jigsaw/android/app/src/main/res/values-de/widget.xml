@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Written by native/android/generate.mjs: do not edit by hand. -->
+<resources>
+    <string name="widget_name">Dein Puzzle</string>
+    <string name="widget_about">Das Puzzle, an dem du sitzt, mit den Teilen am richtigen Platz.</string>
+    <string name="widget_first">Öffne die App, um loszulegen.</string>
+</resources>

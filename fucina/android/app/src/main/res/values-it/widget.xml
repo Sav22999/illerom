@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Written by native/android/generate.mjs: do not edit by hand. -->
+<resources>
+    <string name="widget_name">Giorni di fila</string>
+    <string name="widget_about">La tua serie, gli ultimi sette giorni, la sfida del giorno e il prossimo corso.</string>
+    <string name="widget_first">Apri l’app e accedi.</string>
+    <string name="widget_offline">Nessuna connessione</string>
+</resources>

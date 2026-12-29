@@ -60,6 +60,7 @@ public class MainActivity extends Activity {
     private static final String OLD_PREFIX = "/projects/thinkhop/";
 
     private WebView web;
+    private WidgetLink widget; // what the widgets of the home screen need (written by native/android/generate.mjs)
     private String host;
     private String launchUrl;
     private volatile boolean onAppPage = false;   // the bridge answers only on ThinkHop pages
@@ -93,6 +94,7 @@ public class MainActivity extends Activity {
         CookieManager.getInstance().setAcceptThirdPartyCookies(web, false);
 
         web.addJavascriptInterface(new Bridge(), "ThinkHopAndroid");
+        widget = new WidgetLink(this, web, this::isAppUrl);
         web.setWebViewClient(new AppClient());
         web.setWebChromeClient(new AppChrome());
 
@@ -352,6 +354,7 @@ public class MainActivity extends Activity {
         super.onPause();
         Push.appVisible = false;
         CookieManager.getInstance().flush();
+        widget.leaving();
         web.onPause();
     }
 

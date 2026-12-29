@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Written by native/android/generate.mjs: do not edit by hand. -->
+<resources>
+    <string name="widget_name">Il tuo ristorante</string>
+    <string name="widget_about">Come va il tuo ristorante, e cosa ti aspetta.</string>
+    <string name="widget_first">Apri l’app e accedi.</string>
+    <string name="widget_offline">Nessuna connessione</string>
+</resources>

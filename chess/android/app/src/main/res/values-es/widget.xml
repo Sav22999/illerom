@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Written by native/android/generate.mjs: do not edit by hand. -->
+<resources>
+    <string name="widget_name">Tu partida</string>
+    <string name="widget_about">El tablero de tu partida y el reto del día.</string>
+    <string name="widget_first">Abre la app para empezar.</string>
+</resources>

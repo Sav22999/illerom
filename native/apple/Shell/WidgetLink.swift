@@ -54,13 +54,15 @@ final class WidgetLink: NSObject, WKHTTPCookieStoreObserver {
             App.host.hasSuffix($0.domain.trimmingPrefix(".")) && ($0.path + "/").hasPrefix(App.folder)
         }
         if mine.isEmpty { return nil }
-        let said = await ask(web, "{ lang: document.documentElement.lang, hash: location.hash, ...(window.IlleromWidget?.() ?? {}) }")
-        var query = (said.flatMap { try? JSONSerialization.jsonObject(with: Data($0.utf8)) } as? [String: Any] ?? [:]).mapValues { "\($0)" }
-        let lang = query.removeValue(forKey: "lang") ?? "en"
+        // a page still loading does not know its language yet: then what it said the last time stays
+        let said = await ask(web, "(document.readyState === 'complete' ? { lang: document.documentElement.lang, hash: location.hash, ...(window.IlleromWidget?.() ?? {}) } : null)")
+        let now = (said.flatMap { try? JSONSerialization.jsonObject(with: Data($0.utf8)) } as? [String: Any])?.mapValues { "\($0)" }, old = Session.read()
+        var query = now ?? old?.query ?? [:]
+        let lang = query.removeValue(forKey: "lang") ?? old?.lang ?? "en"
         return Session(cookie: mine.map { "\($0.name)=\($0.value)" }.sorted().joined(separator: "; "), lang: lang, query: query)
     }
 
     private func ask(_ web: WKWebView, _ js: String) async -> String? {
-        try? await web.callAsyncJavaScript("return JSON.stringify(await \(js.hasPrefix("{") ? "(\(js))" : js))", contentWorld: .page) as? String
+        try? await web.callAsyncJavaScript("return JSON.stringify(await \(js))", contentWorld: .page) as? String
     }
 }

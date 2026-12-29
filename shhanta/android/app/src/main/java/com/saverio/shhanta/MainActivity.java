@@ -58,6 +58,7 @@ public class MainActivity extends Activity {
     private static final String PATH_PREFIX = "/shhanta/";
 
     private WebView web;
+    private WidgetLink widget; // what the widgets of the home screen need (written by native/android/generate.mjs)
     private String host;
     private String launchUrl;
     private String shell;                         // shell.js, where the WebView is too old to run it by itself
@@ -97,6 +98,7 @@ public class MainActivity extends Activity {
         } else {
             shell = js;
         }
+        widget = new WidgetLink(this, web, this::isAppUrl);
         web.setWebViewClient(new AppClient());
         web.setWebChromeClient(new AppChrome());
         web.setDownloadListener((url, agent, disposition, mime, length) -> {
@@ -333,6 +335,7 @@ public class MainActivity extends Activity {
     protected void onPause() {
         super.onPause();
         CookieManager.getInstance().flush();
+        widget.leaving();
         web.onPause();
     }
 

@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Written by native/android/generate.mjs: do not edit by hand. -->
+<resources>
+    <string name="widget_name">In scadenza</string>
+    <string name="widget_about">Quello che sta per scadere in casa, dal più vicino.</string>
+    <string name="widget_name_spaces">Spazi di casa</string>
+    <string name="widget_about_spaces">Frigo, freezer, dispensa: tocca uno spazio per aprirlo.</string>
+    <string name="widget_name_shopping">Spesa</string>
+    <string name="widget_about_shopping">Quello che manca ancora da comprare, da tutte le liste.</string>
+    <string name="widget_name_meals">Pasti</string>
+    <string name="widget_about_meals">Quello che hai in programma di mangiare, da oggi in poi.</string>
+    <string name="widget_name_actions">Scorciatoie</string>
+    <string name="widget_about_actions">Scansiona un codice, aggiungi un prodotto, apri la spesa.</string>
+    <string name="widget_first">Apri l’app e accedi.</string>
+    <string name="widget_offline">Nessuna connessione</string>
+</resources>

@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Written by native/android/generate.mjs: do not edit by hand. -->
+<resources>
+    <string name="widget_name">A batalha</string>
+    <string name="widget_about">Seus tiros no mar inimigo e o desafio do dia.</string>
+    <string name="widget_first">Abra o app para começar.</string>
+</resources>

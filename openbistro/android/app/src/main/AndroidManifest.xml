@@ -35,5 +35,85 @@
                 <data android:scheme="https" android:host="@string/host_name" android:pathPrefix="/openbistro/app/"/>
             </intent-filter>
         </activity>
+
+        <!-- widgets, written by native/android/generate.mjs -->
+        <receiver
+                android:name=".Widget"
+                android:exported="false"
+                android:label="@string/widget_name">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE"/>
+            </intent-filter>
+            <meta-data
+                    android:name="android.appwidget.provider"
+                    android:resource="@xml/widget"/>
+        </receiver>
+        <receiver
+                android:name=".Widget$Tables"
+                android:exported="false"
+                android:label="@string/widget_name_tables">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE"/>
+            </intent-filter>
+            <meta-data
+                    android:name="android.appwidget.provider"
+                    android:resource="@xml/widget_tables"/>
+        </receiver>
+        <receiver
+                android:name=".Widget$Kitchen"
+                android:exported="false"
+                android:label="@string/widget_name_kitchen">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE"/>
+            </intent-filter>
+            <meta-data
+                    android:name="android.appwidget.provider"
+                    android:resource="@xml/widget_kitchen"/>
+        </receiver>
+        <receiver
+                android:name=".Widget$Takeaway"
+                android:exported="false"
+                android:label="@string/widget_name_takeaway">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE"/>
+            </intent-filter>
+            <meta-data
+                    android:name="android.appwidget.provider"
+                    android:resource="@xml/widget_takeaway"/>
+        </receiver>
+        <receiver
+                android:name=".Widget$Today"
+                android:exported="false"
+                android:label="@string/widget_name_today">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE"/>
+            </intent-filter>
+            <meta-data
+                    android:name="android.appwidget.provider"
+                    android:resource="@xml/widget_today"/>
+        </receiver>
+        <receiver
+                android:name=".Widget$Shifts"
+                android:exported="false"
+                android:label="@string/widget_name_shifts">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE"/>
+            </intent-filter>
+            <meta-data
+                    android:name="android.appwidget.provider"
+                    android:resource="@xml/widget_shifts"/>
+        </receiver>
+        <receiver
+                android:name=".Widget$Actions"
+                android:exported="false"
+                android:label="@string/widget_name_actions">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE"/>
+            </intent-filter>
+            <meta-data
+                    android:name="android.appwidget.provider"
+                    android:resource="@xml/widget_actions"/>
+        </receiver>
+        <!-- /widgets -->
     </application>
 </manifest>

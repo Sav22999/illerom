@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Written by native/android/generate.mjs: do not edit by hand. -->
+<resources>
+    <string name="widget_name">Expiring soon</string>
+    <string name="widget_about">What is about to expire at home, the nearest first.</string>
+    <string name="widget_name_spaces">Home spaces</string>
+    <string name="widget_about_spaces">Fridge, freezer, pantry: tap one to open it.</string>
+    <string name="widget_name_shopping">Shopping</string>
+    <string name="widget_about_shopping">What is still to buy, from all your lists.</string>
+    <string name="widget_name_meals">Meals</string>
+    <string name="widget_about_meals">What you planned to eat, from today on.</string>
+    <string name="widget_name_actions">Shortcuts</string>
+    <string name="widget_about_actions">Scan a barcode, add a product, open the shopping list.</string>
+    <string name="widget_first">Open the app and sign in.</string>
+    <string name="widget_offline">No connection</string>
+</resources>

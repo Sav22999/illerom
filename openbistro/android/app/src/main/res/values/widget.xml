@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Written by native/android/generate.mjs: do not edit by hand. -->
+<resources>
+    <string name="widget_name">Bookings</string>
+    <string name="widget_about">Who is still to come today, with people and table.</string>
+    <string name="widget_name_tables">Tables</string>
+    <string name="widget_about_tables">Who is calling, what is ready and what is free: tap a table to open it.</string>
+    <string name="widget_name_kitchen">Kitchen</string>
+    <string name="widget_about_kitchen">The dishes to make, who has been waiting longest first.</string>
+    <string name="widget_name_takeaway">Takeaway</string>
+    <string name="widget_about_takeaway">The orders to hand over, and which are ready.</string>
+    <string name="widget_name_today">Takings of today</string>
+    <string name="widget_about_today">Takings and covers, beside the same day of last week. Only for owners and managers.</string>
+    <string name="widget_name_shifts">My shifts</string>
+    <string name="widget_about_shifts">Your next shifts, once they are published.</string>
+    <string name="widget_name_actions">Shortcuts</string>
+    <string name="widget_about_actions">Straight to the tables, the kitchen, the bill: what your role can open.</string>
+    <string name="widget_first">Open the app and sign in.</string>
+    <string name="widget_offline">No connection</string>
+</resources>

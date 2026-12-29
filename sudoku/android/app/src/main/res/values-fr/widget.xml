@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Written by native/android/generate.mjs: do not edit by hand. -->
+<resources>
+    <string name="widget_name">Ta grille</string>
+    <string name="widget_about">La grille en cours, et celle du jour.</string>
+    <string name="widget_first">Ouvre l’app pour commencer.</string>
+</resources>
