@@ -93,6 +93,7 @@
     const listById = id => S.lists.find(l => l.id === id) || null;
     const recipeById = id => S.recipes.find(r => r.id === id) || null;
     const noticeDays = () => store.get('noticeDays', 3);
+    window.IlleromWidget = () => ({notice: noticeDays()}); // the apps ask it, for their widget (lib/widget.php)
 
     /** Name of an item/list item: the catalog name in the user's language when it was not renamed. */
     function itemName(x) {
@@ -458,7 +459,9 @@
             search: viewSearch,
             profile: viewProfile,
             join: viewJoin,
-            history: viewHistory
+            history: viewHistory,
+            scan: () => viewShortcut(openScanner),
+            add: () => viewShortcut(openProductSearch)
         };
         const v = (views[r.name] || viewSpaces)(r.id);
         if (!v) return;
@@ -3753,6 +3756,12 @@
         S.loaded = false;
         location.hash = '#/spaces';
         render();
+    }
+
+    /** The shortcuts of the widgets: a sheet over the spaces. */
+    function viewShortcut(open) {
+        location.replace('#/spaces');
+        setTimeout(() => open({}), 300);
     }
 
     function viewJoin(code) {

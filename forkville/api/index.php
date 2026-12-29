@@ -361,6 +361,11 @@ switch ($r) {
 
     // ---------- the game ----------
 
+    case 'widget': // what the widget of the apps shows (lib/widget.php)
+        only('GET');
+        require __DIR__ . '/../lib/widget.php';
+        send_widget(require_user());
+
     case 'game.catalog':
         only('GET');
         header('Cache-Control: public, max-age=300');

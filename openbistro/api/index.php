@@ -145,6 +145,7 @@ seating_route($r);
 bill_route($r);
 charges_route($r);
 bookings_route($r);
+if ($r === 'widget') require __DIR__ . '/../lib/widget.php'; // the widget of the apps: the bookings of today
 open_api_route($r);
 stats_route($r);
 shifts_route($r);

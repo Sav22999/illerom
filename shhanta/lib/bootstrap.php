@@ -270,7 +270,8 @@ function current_user(): ?array
     $u = q('SELECT u.*, a.csrf_token, a.last_seen_at AS token_seen FROM ' . t('auth_tokens') . ' a
         JOIN ' . t('users') . ' u ON u.id = a.user_id WHERE a.token_hash = ? AND a.expires_at > UTC_TIMESTAMP()', [hash('sha256', $token)])->fetch();
     if (!$u) return $cached = null;
-    if (strtotime($u['token_seen'] . ' UTC') < time() - 3600) { // still used: it lasts longer
+    $visit = ($_GET['r'] ?? '') !== 'widget'; // a widget that updates by itself (lib/widget.php) is not somebody using the app
+    if ($visit && strtotime($u['token_seen'] . ' UTC') < time() - 3600) { // still used: it lasts longer
         $expires = time() + SESSION_DAYS * 86400;
         q('UPDATE ' . t('auth_tokens') . ' SET last_seen_at = ?, expires_at = ? WHERE token_hash = ?', [now_utc(), gmdate('Y-m-d H:i:s', $expires), hash('sha256', $token)]);
         put_cookie(AUTH_COOKIE, $token, $expires);
