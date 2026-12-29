@@ -1153,7 +1153,7 @@ input[type="text"]:focus {
 .chat-form input {
     min-height: 42px;
     padding: 8px 12px;
-    font-size: 15px;
+    font-size: 16px; /* under 16px the iPhone enlarges the page when the field gets the focus */
 }
 
 .chat-send {
