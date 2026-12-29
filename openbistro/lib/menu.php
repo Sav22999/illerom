@@ -128,7 +128,7 @@ function public_url(array $v): string
 function page_out(array $v): array
 {
     return ['slug' => $v['slug'], 'url' => $v['slug'] ? public_url($v) : null, 'suggested' => $v['slug'] ?: free_slug(slug($v['name']), (int)$v['id']), 'public' => (bool)$v['menu_public'], 'index' => (bool)$v['menu_index'], 'about' => $v['about'], 'lang' => $v['lang'], 'lang2' => $v['lang2'],
-        'soldOutHide' => (bool)$v['soldout_hide'], 'hours' => hours_of($v)];
+        'soldOutHide' => (bool)$v['soldout_hide'], 'hours' => hours_of($v), 'special' => specials_of($v)];
 }
 
 /** Seven lists of ["HH:MM", "HH:MM"], Monday first. A time to that comes before the time from is of the next day. */
@@ -142,22 +142,66 @@ function hours_input(array $b): string
 {
     $days = rows($b, 'hours', 7);
     if (count($days) !== 7) fail('bad_request', 422);
-    $out = [];
-    foreach ($days as $spans) {
-        if (!is_array($spans) || count($spans) > 3) fail('hours_invalid', 422);
-        $day = [];
-        foreach ($spans as $x) {
-            if (!is_array($x) || count($x) !== 2) fail('hours_invalid', 422);
-            [$from, $to] = array_values($x);
-            foreach ([$from, $to] as $h) if (!is_string($h) || !preg_match('/^([01]\d|2[0-3]):[0-5]\d$/', $h)) fail('hours_invalid', 422);
-            if ($from === $to) fail('hours_invalid', 422);
-            $day[] = [$from, $to];
-        }
-        usort($day, fn($a, $b) => strcmp($a[0], $b[0]));
-        for ($i = 1; $i < count($day); $i++) if ($day[$i][0] < $day[$i - 1][1] || $day[$i - 1][1] < $day[$i - 1][0]) fail('hours_invalid', 422);
-        $out[] = $day;
+    return json_encode(array_map('spans_input', $days));
+}
+
+/** The opening hours of one day: up to three stretches that do not overlap. */
+function spans_input(mixed $spans): array
+{
+    if (!is_array($spans) || count($spans) > 3) fail('hours_invalid', 422);
+    $day = [];
+    foreach ($spans as $x) {
+        if (!is_array($x) || count($x) !== 2) fail('hours_invalid', 422);
+        [$from, $to] = array_values($x);
+        foreach ([$from, $to] as $h) if (!is_string($h) || !preg_match('/^([01]\d|2[0-3]):[0-5]\d$/', $h)) fail('hours_invalid', 422);
+        if ($from === $to) fail('hours_invalid', 422);
+        $day[] = [$from, $to];
     }
-    return json_encode($out);
+    usort($day, fn($a, $b) => strcmp($a[0], $b[0]));
+    for ($i = 1; $i < count($day); $i++) if ($day[$i][0] < $day[$i - 1][1] || $day[$i - 1][1] < $day[$i - 1][0]) fail('hours_invalid', 422);
+    return $day;
+}
+
+const SPECIAL_MAX = 60;
+
+/** A special opening or closing, among the others: no day has two. $was is the first day of the one that changes. */
+function save_special(array $v, array $b, string $was): array
+{
+    $from = a_day(s($b, 'from', 10));
+    $to = a_day(s($b, 'to', 10) ?: $from);
+    $today = venue_now($v);
+    if ($to < $from || $to < $today->format('Y-m-d') || $to > $today->modify('+2 years')->format('Y-m-d')) fail('special_dates', 422);
+    $hours = empty($b['closed']) ? spans_input($b['hours'] ?? null) : [];
+    if (empty($b['closed']) && !$hours) fail('hours_invalid', 422);
+    $all = drop_special($v, $was);
+    foreach ($all as $x) if ($x['from'] <= $to && $from <= $x['to']) fail('special_overlap', 409);
+    if (count($all) >= SPECIAL_MAX) fail('special_many', 422);
+    $all[] = ['from' => $from, 'to' => $to, 'hours' => $hours, 'note' => s($b, 'note', 80)];
+    usort($all, fn($a, $b) => strcmp($a['from'], $b['from']));
+    return $all;
+}
+
+/** The others, without the one that starts on $was ('' takes none away). */
+function drop_special(array $v, string $was): array
+{
+    $all = specials_of($v);
+    $left = array_values(array_filter($all, fn($x) => $x['from'] !== $was));
+    if ($was !== '' && count($left) === count($all)) fail('not_found', 404);
+    return $left;
+}
+
+/** The bookings to come from $from to $to that are outside the opening hours: nobody cancels them alone. */
+function bookings_outside(array $v, string $from, string $to): array
+{
+    $out = [];
+    $zone = new DateTimeZone($v['timezone']);
+    foreach (q('SELECT at FROM ' . t('bookings') . " WHERE venue_id = ? AND status IN ('asked', 'confirmed') AND at > ? AND at >= ? AND at < ? ORDER BY at", [$v['id'], now_utc(), local_moment($v, $from, DAY_ENDS), local_moment($v, date('Y-m-d', strtotime("$to +1 day")), DAY_ENDS)])->fetchAll(PDO::FETCH_COLUMN) as $at) {
+        $here = (new DateTimeImmutable($at, new DateTimeZone('UTC')))->setTimezone($zone);
+        $day = $here->modify('-' . DAY_ENDS . ' hours'); // after midnight it is still the evening before
+        foreach (openings($v, $day) as [$a, $b]) if ($a <= $here && $here < $b) continue 2;
+        $out[] = $day->format('Y-m-d');
+    }
+    return $out;
 }
 
 // ---------- Photos ----------
@@ -316,6 +360,21 @@ function menu_route(string $r): void
                 q('UPDATE ' . t('venues') . ' SET slug = ?, menu_public = ?, menu_index = ?, about = ?, lang = ?, lang2 = ?, soldout_hide = ?, hours = ?, rev = rev + 1 WHERE id = ?', [$slug, (int)!empty($b['public']), (int)!empty($b['index']), s($b, 'about', 400), $lang, $lang2, (int)!empty($b['soldOutHide']), $hours, $v['id']]);
             });
             send_json(['ok' => true, 'page' => page_out(venue_row((int)$v['id']))]);
+
+        case 'special.save': // {venue, was? (the first day of the one that changes), from, to, closed, hours: [[from, to]], note}
+        case 'special.delete': // {venue, was}
+            $u = writer();
+            $b = body();
+            $out = atomic(function () use ($r, $u, $b): array {
+                [$v] = lock_venue(venue_id(), $u, 'menu.edit');
+                $was = s($b, 'was', 10);
+                if ($r === 'special.delete' && $was === '') fail('not_found', 404);
+                $all = $r === 'special.save' ? save_special($v, $b, $was) : drop_special($v, $was);
+                q('UPDATE ' . t('venues') . ' SET special = ?, rev = rev + 1 WHERE id = ?', [$all ? json_encode($all, JSON_UNESCAPED_UNICODE) : null, $v['id']]);
+                $v = venue_row((int)$v['id']);
+                return ['special' => specials_of($v), 'outside' => $r === 'special.save' ? bookings_outside($v, s($b, 'from', 10), s($b, 'to', 10) ?: s($b, 'from', 10)) : []];
+            });
+            send_json(['ok' => true] + $out);
 
         case 'category.save': // {venue, id?, name, description, station, course, tax, public, times}
             $u = writer();

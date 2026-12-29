@@ -47,7 +47,7 @@ export function dialog({ title, body, actions = [], width = '30rem', onclose }) 
       if (b.loading) return;
       b.loading = true;
       err.hidden = true;
-      try { if ((await a.run?.()) !== false) d.hide(); } catch (e) { err.textContent = errText(e); err.hidden = false; } finally { b.loading = false; }
+      try { if ((await a.run?.()) !== false) d.hide(); } catch (e) { err.textContent = errText(e); err.hidden = false; requestAnimationFrame(() => err.scrollIntoView({ block: 'nearest', behavior: 'smooth' })); } finally { b.loading = false; }
     });
     d.append(b);
   }
@@ -141,6 +141,27 @@ export function priceField(label, n, cur, o = {}) {
 /** Several choices to switch on and off: [value, text]. */
 export const chips = (label, values, options, o = {}) => h('sav-chip-group', { 'aria-label': label, multiple: true, value: values.join(','), ...o }, options.map(([v, text]) => h('sav-chip', { value: v, size: 'lg' }, text)));
 export const chosen = (g) => (Array.isArray(g.value) ? g.value : String(g.value || '').split(',')).filter(Boolean);
+/**
+ * The tabs of a page that has more than one view, always one of them open: [value, name, icon after the name]. Chips are for what can be
+ * filtered, and for the answers of a form. What they show is `panel`, wherever it is in the page; .value is the open one, and it can be set.
+ */
+export function tabs(label, value, views, panel, run) {
+  const box = h('sav-tabs.views', { appearance: 'segmented', 'icon-placement': 'after' }, views.map(([v, name, ic]) => h('sav-tab', { name: String(v), label: name, icon: ic, active: String(v) === String(value) })));
+  let now = String(value);
+  const part = (q) => box.shadowRoot?.querySelector(q);
+  const wire = () => {
+    part('[role=tablist]')?.setAttribute('aria-label', label);
+    for (const b of box.shadowRoot?.querySelectorAll('[role=tab]') || []) if ('ariaControlsElements' in b) b.ariaControlsElements = [panel];
+    const nav = part('.nav'), on = part('[aria-selected=true]');
+    if (nav && on) nav.scrollLeft = Math.max(Math.min(nav.scrollLeft, on.offsetLeft - 24), on.offsetLeft + on.offsetWidth + 24 - nav.clientWidth); // the open one is always in sight
+  };
+  panel.setAttribute('role', 'tabpanel');
+  panel.setAttribute('aria-label', label);
+  Object.defineProperty(box, 'value', { get: () => now, set: (x) => { now = String(x); box.select?.(box.tabs.find((y) => y.getAttribute('name') === now), false); wire(); } });
+  box.addEventListener('sav-tab-show', (e) => { if (e.target !== box || e.detail.name === now) return; now = e.detail.name; wire(); run(now); });
+  requestAnimationFrame(wire);
+  return box;
+}
 /** The name of a language, inside a sentence. */
 export const langIn = (l) => new Intl.DisplayNames([getLang()], { type: 'language' }).of(l);
 export const toggle = (label, on, help) => h('sav-switch', { checked: !!on, help }, label);

@@ -60,6 +60,7 @@ p { margin: 0; }
 .week { margin: 0; display: grid; }
 .week > div { display: flex; justify-content: space-between; gap: 16px; padding: 10px 14px; border-radius: 12px; }
 .week .today { background: var(--sav-color-surface-2); font-weight: 650; }
+.week small { display: block; margin-top: 2px; color: var(--sav-color-text-muted); }
 .week dd { margin: 0; text-align: right; font-variant-numeric: tabular-nums; }
 .end { border-top: 1px solid var(--sav-color-border); padding: 14px var(--pad) calc(14px + env(safe-area-inset-bottom)); }
 .end p { max-width: calc(820px - 2 * var(--pad)); margin: 0 auto; display: flex; align-items: center; justify-content: space-between; gap: 16px; }

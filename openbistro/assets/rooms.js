@@ -1,5 +1,5 @@
 /** The rooms and their tables, arranged as they are on the floor: tables are dragged, and their size, shape, places and chairs chosen. */
-import { h, put, add, btn, primary, dialog, ask, title, field, select, toast, go, iconBtn, stepper, empty, toggle } from './ui.js';
+import { h, put, add, btn, primary, dialog, ask, title, field, select, toast, go, iconBtn, stepper, empty, toggle, tabs } from './ui.js';
 import { t } from './i18n.js';
 import { api } from './store.js';
 import { route } from './app.js';
@@ -102,11 +102,11 @@ export function editor(box, v, rooms) {
     toast(t('saved'));
     route();
   } });
-  const tabs = h('sav-chip-group.scroll', { 'aria-label': t('rooms'), value: String(room.id), required: true }, rooms.map((r) => h('sav-chip', { value: r.id, size: 'lg' }, r.name)));
-  tabs.addEventListener('change', () => { const to = Number(tabs.value); if (to === room.id) return; const move = () => { last = to; route(); }; if (changed) { tabs.value = String(room.id); ask(t('unsaved_q'), t('unsaved_text'), t('unsaved_go'), () => { move(); }); } else move(); });
+  const arrange = h('div.arrange', plan, panel);
+  const views = tabs(t('rooms'), room.id, rooms.map((r) => [r.id, r.name]), arrange, (x) => { const move = () => { last = Number(x); route(); }; if (changed) { views.value = room.id; ask(t('unsaved_q'), t('unsaved_text'), t('unsaved_go'), () => { move(); }); } else move(); });
   plan.addEventListener('pointerdown', (e) => { if (e.target === plan && chosen) pick(null); });
-  add(box, h('div.row.wrap', rooms.length > 1 ? tabs : null, btn(t('room_edit', { name: room.name }), { icon: 'edit', onclick: () => { roomBox(v, room); } })),
-    h('div.arrange', plan, panel), h('div.row.end.bar', btn(t('close'), { size: 'lg', onclick: () => { if (changed) ask(t('unsaved_q'), t('unsaved_text'), t('unsaved_go'), back); else back(); } }), save));
+  add(box, h('div.row.wrap', rooms.length > 1 ? views : null, btn(t('room_edit', { name: room.name }), { icon: 'edit', onclick: () => { roomBox(v, room); } })),
+    arrange, h('div.row.end.bar', btn(t('close'), { size: 'lg', onclick: () => { if (changed) ask(t('unsaved_q'), t('unsaved_text'), t('unsaved_go'), back); else back(); } }), save));
   draw();
   drawPanel();
 }

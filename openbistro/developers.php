@@ -65,7 +65,7 @@ page_open('en', 'developers.php', 'API and webhooks · OpenBistro for developers
         <h2>Webhooks</h2>
         <p>Instead of asking again and again, let OpenBistro call you: a <code>POST</code> with JSON to an HTTPS address of yours, moments after something happens.</p>
         <div class="scroll"><table><thead><tr><th>Event</th><th>When, and what is in <code>data</code></th></tr></thead><tbody><?php foreach (HOOK_EVENTS as $k => $x): ?><tr><td><code><?= $k ?></code></td><td><?= $e($x[0]) ?><br><?= implode(' ', array_map(fn($c) => str_contains($c, ' ') ? "$c." : "<code>$c</code>", $x[1])) ?></td></tr><?php endforeach; ?></tbody></table></div>
-        <p><code>seats</code> are the places of a shared table, <code>null</code> elsewhere; <code>table</code> is <code>null</code> for a takeaway. <code>number</code> goes from 1 to 9999 and then begins again; <code>code</code> is the same number as customers read it.</p>
+        <p><code>seats</code> are the places of a shared table, <code>null</code> elsewhere; <code>table</code> is <code>null</code> for a takeaway. <code>number</code> begins again after the last one, which is 9999 or more, as the venue has chosen; <code>code</code> is the same number as customers read it.</p>
         <sav-code-block language="json" label="What arrives" no-line-numbers wrap><pre>{
   "event": "order.closed",
   "venue": 7,

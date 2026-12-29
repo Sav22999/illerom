@@ -326,6 +326,9 @@ function feeEditor(v) {
   return { box, read: () => rows.map((r) => ({ ...(r.id ? { id: r.id } : {}), name: String(r.name.value).trim(), name2: r.name2 ? String(r.name2.value).trim() : r.was2, amount: r.amount.cents, kind: r.kind.value })) };
 }
 
+/** How the numbers of the orders can be written, as in lib/orders.php: the digits of each group. */
+const SHAPES = ['2-2', '4', '5', '3-3', '2-2-2'];
+
 function settings(root, v, sub) {
   const edit = v.can.includes('venue.edit') && v.status === 'active';
   const pin = v.status === 'active' ? pinRow({ has: v.myPin, needed: v.pinNeeded }, (x) => api('member.me', { venue: v.id, name: myName(v), pin: x.pin })) : null;
@@ -335,11 +338,14 @@ function settings(root, v, sub) {
     const f = venueForm(v);
     const cover = priceField(t('cover'), v.cover || null, v.currency, { help: t('cover_help') }), service = field(t('service'), v.service || '', { inputmode: 'decimal', autocomplete: 'off', maxlength: 4, help: t('service_help') });
     const pinFor = select(t('pin_for'), v.pinFor, [['nobody', t('pin_for_nobody')], ['managers', t('pin_for_managers')], ['everybody', t('pin_for_everybody')]], { help: t('pin_for_help') });
+    const written = (n, x) => x.split('-').reduce(([s, out], k) => [s.slice(Number(k)), [...out, s.slice(0, Number(k))]], [String(n).padStart(x.split('-').reduce((a, k) => a + Number(k), 0), '0'), []])[1].join('-');
+    const shape = select(t('number_shape'), v.numberShape, SHAPES.map((x) => [x, written(27, x), t('from_to', { a: written(1, x), b: x.replace(/\d/g, (k) => '9'.repeat(k)) })]), { help: t('number_shape_t') });
     const tips = toggle(t('tips_on'), v.tips, t('tips_help')), taxes = taxEditor(v.taxes), looks = lookCard(v.colors, v.look), fees = feeEditor(v);
     service.append(h('span.muted', { slot: 'suffix' }, '%'));
     add(root, h('sav-card', h('div.stack', title(t('the_venue')), f.main)), h('sav-card', h('div.stack', title(t('contacts'), 2, { subtitle: t('contacts_text') }), f.contacts)), h('sav-card', h('div.stack', title(t('rules')), f.rules)), security(h('sav-divider'), pinFor, f.lock), h('sav-card', h('div.stack', title(t('bill')), h('div.two', cover, service), title(t('fees'), 3, { subtitle: t('fees_t') }), fees.box, h('p.muted.small', t('cover_text')), h('sav-divider'), tips)), h('sav-card', h('div.stack', title(t('taxes'), 2, { subtitle: t('taxes_t') }), taxes.box)), looks,
+      h('sav-card', h('div.stack', title(t('numbers'), 2, { subtitle: t('numbers_t') }), shape)),
       h('sav-card', h('div.stack', title(t('screen'), 2, { subtitle: t('screen_t') }), h('div.row', btn(t(v.screen.on ? 'screen_change' : 'screen_turn_on'), { icon: 'monitor', href: v.base + '/tables/screen' })))),
-      h('div.row.end', primary(t('save'), { size: 'lg', onclick: async () => { const bill = { venue: v.id, cover: cover.cents, service: Number(String(service.value || '0').replace(',', '.')), fees: fees.read(), tips: !!tips.checked }; take(await api('venue.save', { id: v.id, ...f.values(), pinFor: pinFor.value })); await api('bill.settings', bill); await api('floor.look', { venue: v.id, ...looks.value }); await api('taxes.save', { venue: v.id, taxes: taxes.read() }); toast(t('saved')); route(); } })));
+      h('div.row.end', primary(t('save'), { size: 'lg', onclick: async () => { const bill = { venue: v.id, cover: cover.cents, service: Number(String(service.value || '0').replace(',', '.')), fees: fees.read(), tips: !!tips.checked }; take(await api('venue.save', { id: v.id, ...f.values(), pinFor: pinFor.value, numberShape: shape.value })); await api('bill.settings', bill); await api('floor.look', { venue: v.id, ...looks.value }); await api('taxes.save', { venue: v.id, taxes: taxes.read() }); toast(t('saved')); route(); } })));
   } else if (pin) add(root, security());
   if (sub === 'security') setTimeout(() => root.querySelector('#security')?.scrollIntoView({ block: 'start' }), 50); // once the page is there
   const leave = () => ask(t('leave_q', { name: v.name }), t('leave_text'), t('leave'), async () => { take(await api('venue.leave', { id: v.id })); go('#/list'); }, { danger: true });

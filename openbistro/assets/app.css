@@ -163,12 +163,12 @@ sav-dialog.bare::part(body) { padding-bottom: calc(22px + env(safe-area-inset-bo
 
 /* lists */
 sav-list-item { overflow-wrap: anywhere; }
-sav-card sav-list-item::part(base) { padding-inline: 0; }
+sav-card sav-list:not([appearance="card"]) sav-list-item::part(base) { padding-inline: 0; }
 .faded .tile, .done .tile { opacity: .55; }
 blockquote { margin: 0; padding: 12px 16px; border-left: 3px solid var(--coral); background: var(--sav-color-surface-2); border-radius: 0 10px 10px 0; white-space: pre-line; overflow-wrap: anywhere; }
 .stats { --mobile-columns: 2; }
 .pane { padding-top: 18px; }
-.dlg-err { margin-top: 14px; }
+.dlg-err { margin-top: 14px; scroll-margin: 16px; }
 .copy { display: flex; align-items: center; gap: 8px; padding: 6px 6px 6px 14px; background: var(--sav-color-surface-2); border-radius: 12px; }
 .copy code { flex: 1; min-width: 0; overflow-wrap: anywhere; font-size: .82rem; }
 
@@ -238,6 +238,13 @@ blockquote { margin: 0; padding: 12px 16px; border-left: 3px solid var(--coral);
 .thumb { flex: none; width: 56px; height: 56px; border-radius: 13px; object-fit: cover; background: var(--sav-color-surface-2); }
 .thumb.none { display: grid; place-items: center; font-size: 1.3rem; color: var(--sav-color-text-muted); }
 .scroll { --wrap: nowrap; max-width: 100%; }
+/* the views of a page: as tall as the buttons beside them. What they show is elsewhere in the page, but for the administrators */
+.views { --sav-control-md: 3rem; min-width: 0; max-width: 100%; }
+.views::part(tab) { font-size: 1rem; }
+@media (max-width: 480px) { .views::part(tab) { padding-inline: .72rem; font-size: .96rem; } sav-card .views::part(tab) { padding-inline: .45rem; font-size: .9rem; } }
+.views:not(:has(.pane))::part(panels) { display: none; }
+.swap::part(nav) { display: flex; }
+.swap::part(tab) { flex: 1; justify-content: center; }
 .photo { display: block; width: 100%; max-width: 420px; max-height: 320px; object-fit: cover; border-radius: 16px; }
 .group { display: grid; gap: 14px; margin: 0; padding: 16px; border: 1px solid var(--sav-color-border); border-radius: 16px; min-width: 0; }
 .choice { display: grid; grid-template-columns: minmax(0, 1fr) 8.5rem auto; gap: 10px; align-items: end; }
@@ -380,7 +387,6 @@ small.block { display: block; }
 .sum { text-align: right; font-size: 1.1rem; }
 .bar.send { display: flex; align-items: center; gap: 14px; }
 .bar.send[hidden] { display: none; }
-.swap { --gap: 8px; }
 @media (max-width: 759.98px), (min-width: 900px) and (max-width: 1039.98px) { .order[data-view=add] > .ticket, .order[data-view=ticket] > .picker { display: none; } }
 @media (min-width: 760px) and (max-width: 899.98px), (min-width: 1040px) {
   .order { grid-template-columns: minmax(0, 1.2fr) minmax(320px, 1fr); }

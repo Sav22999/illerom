@@ -50,11 +50,11 @@ if (form) {
   async function load() {
     const mine = ++asked;
     if (!times.children.length) times.replaceChildren(h('p', { class: 'muted' }, T.loading));
-    let slots;
-    try { ({ slots } = await call('book.slots', null, { venue: C.venue, day: String(day.value || C.first), people: Number(people.value) || 1 })); } catch (e) { if (mine === asked) times.replaceChildren(h('p', { class: 'note' }, words(e))); return; }
+    let slots, closed, why;
+    try { ({ slots, closed, note: why } = await call('book.slots', null, { venue: C.venue, day: String(day.value || C.first), people: Number(people.value) || 1 })); } catch (e) { if (mine === asked) times.replaceChildren(h('p', { class: 'note' }, words(e))); return; }
     if (mine !== asked) return;
     if (!slots.some(([x, free]) => free && x === time)) time = '';
-    if (!slots.some(([, free]) => free)) { times.replaceChildren(h('p', { class: 'note' }, T.no_times)); return; }
+    if (!slots.some(([, free]) => free)) { times.replaceChildren(h('p', { class: 'note' }, closed ? (why ? T.shut_note.replace('{n}', () => why) : T.shut) : T.no_times)); return; }
     const g = h('sav-chip-group', { 'aria-label': T.time, value: time }, slots.map(([x, free]) => h('sav-chip', { value: x, size: 'lg', disabled: !free, title: free ? null : T.full }, x)));
     g.addEventListener('change', () => { time = String(g.value || ''); });
     times.replaceChildren(h('strong', { class: 'small' }, T.time), g);

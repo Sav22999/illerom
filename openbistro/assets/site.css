@@ -42,6 +42,8 @@ main > .hero, main > .band, main > .end { padding-block: clamp(44px, 7vw, 84px);
 
 .film { max-width: 960px; margin: clamp(20px, 3vw, 30px) 0 0; }
 .film > :first-child { display: block; width: 100%; height: auto; aspect-ratio: 16 / 9; border-radius: 22px; }
+.film[data-shape="tall"] { max-width: 320px; margin-inline: auto; }
+.film[data-shape="tall"] > :first-child { aspect-ratio: 9 / 16; }
 .film figcaption { margin-top: 12px; color: var(--sav-color-text-muted); }
 main > .kinds { padding-block: 0; }
 .kinds .in { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 14px 32px; padding-block: 26px; }
@@ -205,6 +207,14 @@ main > #faq { padding-bottom: clamp(44px, 7vw, 84px); }
 .how .back:hover { text-decoration: underline; text-underline-offset: 5px; }
 .how p > a:not(.button, .back), .how :is(sav-details, .tips) a { color: var(--sav-color-primary); }
 .how > h2 { margin-top: clamp(34px, 5vw, 52px); font-size: 1.5rem; }
+.news { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 17rem), 1fr)); gap: 0 28px; margin: 14px 0 0; padding: 0; list-style: none; }
+.news a { display: flex; align-items: baseline; justify-content: space-between; gap: 14px; height: 100%; padding: 13px 2px; border-bottom: 1px solid var(--sav-color-border); color: var(--sav-color-text); text-decoration: none; }
+.news a:hover strong { text-decoration: underline; text-underline-offset: 4px; }
+.news a:focus-visible { outline: 3px solid var(--sav-color-focus); outline-offset: 2px; border-radius: 6px; }
+.news strong { font-weight: 600; line-height: 1.4; }
+.news small { flex: none; font-variant-numeric: tabular-nums; color: var(--sav-color-text-muted); }
+.how .news-all { margin-top: 8px; }
+.news-all a { display: inline-flex; align-items: center; min-height: 44px; }
 .guides { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 21rem), 1fr)); gap: 14px; margin: 18px 0 0; padding: 0; list-style: none; }
 .guides a { display: flex; gap: 16px; height: 100%; padding: 20px; border: 1px solid var(--sav-color-border); border-radius: 18px; color: var(--sav-color-text); background: var(--sav-color-surface); text-decoration: none; transition: border-color .15s; }
 @media (hover: hover) { .guides a:hover { border-color: var(--sav-color-primary); } .guides a:hover strong { text-decoration: underline; text-underline-offset: 4px; } }
@@ -231,6 +241,8 @@ main > #faq { padding-bottom: clamp(44px, 7vw, 84px); }
 .walk li > div::before { content: counter(s); font-size: 2.3rem; line-height: 1; font-weight: 780; letter-spacing: -.04em; color: var(--word-open); }
 .walk h2 { font-size: 1.35rem; }
 .walk p { grid-column: 2; line-height: 1.6; }
+.walk .watch { grid-column: 2; justify-self: start; display: inline-flex; align-items: center; gap: 8px; min-height: 44px; color: var(--sav-color-primary); font-weight: 600; text-underline-offset: 4px; }
+.walk .watch .ic { width: 1.05em; height: 1.05em; }
 .walk img, .walk sav-image::part(frame) { border-radius: 22px; border: 1px solid var(--sav-color-border); box-shadow: 0 14px 40px rgb(31 75 87 / .16); }
 .walk img { display: block; height: auto; }
 .walk :is(img, sav-image) { width: min(100%, 300px); }

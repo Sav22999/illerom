@@ -25,7 +25,7 @@ export async function area(root, tab, id) {
     put(list, d[tab].length ? h('sav-list', { appearance: 'card' }, d[tab].map(rows)) : h('sav-card', empty(tab === 'requests' ? 'inbox' : 'search', t(tab === 'requests' ? 'ad_no_requests' : 'ad_none'), '')), pager);
   };
   find?.addEventListener('sav-search', () => load().catch(fail));
-  const tabs = h('sav-tabs', { label: t('admin') }, Object.entries(TABS).map(([name, icon]) => h('sav-tab', { name, icon, label: t('ad_' + name) + (name === 'requests' && o.waiting ? ` (${o.waiting})` : ''), active: tab === name }, tab === name ? h('div.stack.pane', find, list) : null)));
+  const tabs = h('sav-tabs.views', { appearance: 'segmented' }, Object.entries(TABS).map(([name, icon]) => h('sav-tab', { name, icon, label: t('ad_' + name) + (name === 'requests' && o.waiting ? ` (${o.waiting})` : ''), active: tab === name }, tab === name ? h('div.stack.pane', find, list) : null)));
   tabs.addEventListener('sav-tab-show', (e) => { if (e.detail.name !== tab) go('#/admin/' + e.detail.name); });
   const stat = (label, value, icon, caption) => h('sav-stat', { label, value, icon, caption });
   put(root, title(t('admin'), 1),

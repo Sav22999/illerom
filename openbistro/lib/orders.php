@@ -80,7 +80,7 @@ function line_out(array $l): array
 
 function order_head(array $o): array
 {
-    return ['id' => (int)$o['id'], 'number' => (int)$o['number'], 'code' => order_code((int)$o['number']), 'kind' => $o['kind'], 'table' => $o['table_id'] === null ? null : (int)$o['table_id'], 'tableName' => $o['table_name'], 'seats' => seats_of($o), 'joined' => joined_of($o), 'chairs' => array_map(fn($t, $n) => ['table' => $t, 'n' => $n], array_keys($c = chairs_of($o)), $c), 'name' => $o['name'], 'phone' => $o['phone'], 'due' => iso($o['due_at']), 'people' => (int)$o['people'],
+    return ['id' => (int)$o['id'], 'number' => (int)$o['number'], 'code' => order_code($o), 'kind' => $o['kind'], 'table' => $o['table_id'] === null ? null : (int)$o['table_id'], 'tableName' => $o['table_name'], 'seats' => seats_of($o), 'joined' => joined_of($o), 'chairs' => array_map(fn($t, $n) => ['table' => $t, 'n' => $n], array_keys($c = chairs_of($o)), $c), 'name' => $o['name'], 'phone' => $o['phone'], 'due' => iso($o['due_at']), 'people' => (int)$o['people'],
         'note' => $o['note'], 'status' => $o['status'], 'calls' => $o['calls'], 'opened' => iso($o['opened_at']), 'openedBy' => $o['opened_by'], 'closed' => iso($o['closed_at']), 'closedBy' => $o['closed_by']];
 }
 
@@ -99,20 +99,46 @@ function send_order(int $id, array $v, array $more = []): void
     send_json(['ok' => true, 'rev' => (string)venue_row((int)$v['id'])['rev'], 'order' => order_out(venue_order($id, $v, false))] + $more);
 }
 
-/** The number of a new order: it goes on from one day to the next, and after 9999 it begins again. One that is still open keeps its own. */
-function next_number(int $venueId): int
+/** How the numbers of the orders are written: the digits of each group. The venue chooses one; the first is the usual one. */
+const NUMBER_SHAPES = ['2-2', '4', '5', '3-3', '2-2-2'];
+
+/** The last number of a shape: 9999 for 99-99. */
+function last_of(string $shape): int
+{
+    return 10 ** array_sum(explode('-', $shape)) - 1;
+}
+
+/**
+ * The number of a new order: it goes on from one day to the next, and after the last one of its shape it begins again from 1. One that
+ * is on an open order is skipped, however that one is written: two orders in the venue never have the same.
+ */
+function next_number(array $v): int
 {
     do {
-        q('UPDATE ' . t('venues') . ' SET last_number = LAST_INSERT_ID(last_number % 9999 + 1) WHERE id = ?', [$venueId]);
+        q('UPDATE ' . t('venues') . ' SET last_number = LAST_INSERT_ID(IF(last_number >= ?, 1, last_number + 1)) WHERE id = ?', [last_of($v['number_shape']), $v['id']]);
         $n = (int)q('SELECT LAST_INSERT_ID()')->fetchColumn();
-    } while (q('SELECT 1 FROM ' . t('orders') . " WHERE venue_id = ? AND status = 'open' AND number = ? LIMIT 1", [$venueId, $n])->fetchColumn());
+    } while (number_in_use((int)$v['id'], $n));
     return $n;
 }
 
-/** The number as people read it, in two pairs: 00-01, 00-02 … 99-99. */
-function order_code(int $n): string
+function number_in_use(int $venueId, int $n, int $except = 0): bool
 {
-    return sprintf('%02d-%02d', intdiv($n, 100) % 100, $n % 100);
+    return (bool)q('SELECT 1 FROM ' . t('orders') . " WHERE venue_id = ? AND status = 'open' AND number = ? AND id <> ? LIMIT 1", [$venueId, $n, $except])->fetchColumn();
+}
+
+/** A number in a shape: 27 is 00-27, 0027, 00027, 000-027 or 00-00-27. */
+function number_code(int $n, string $shape): string
+{
+    $digits = str_pad((string)$n, array_sum(explode('-', $shape)), '0', STR_PAD_LEFT);
+    $out = [];
+    foreach (explode('-', $shape) as $k) { $out[] = substr($digits, 0, (int)$k); $digits = substr($digits, (int)$k); }
+    return implode('-', $out);
+}
+
+/** The number of an order as people read it. It is written when the order is opened: changing the shape does not change what customers have in their hands. */
+function order_code(array $o): string
+{
+    return $o['code'] !== '' ? $o['code'] : number_code((int)$o['number'], '2-2');
 }
 
 /** The open order of a table, or a new one. */
@@ -131,9 +157,9 @@ function take_table(array $v, ?int $tableId, array $in, string $by): int
             $in['people'] = substr_count($seats, ',') + 1;
         }
     }
-    $n = next_number((int)$v['id']);
+    $n = next_number($v);
     [$taxName, $taxRate] = tax_for($v);
-    $row = ['venue_id' => $v['id'], 'tax_name' => $taxName, 'tax_rate' => $taxRate, 'number' => $n, 'kind' => $table ? 'table' : 'takeaway', 'table_id' => $table['id'] ?? null, 'table_name' => $table['name'] ?? '', 'seats' => $seats ?? '', 'name' => $in['name'] ?? '', 'phone' => $in['phone'] ?? '', 'due_at' => $in['due'] ?? null,
+    $row = ['venue_id' => $v['id'], 'tax_name' => $taxName, 'tax_rate' => $taxRate, 'number' => $n, 'code' => number_code($n, $v['number_shape']), 'kind' => $table ? 'table' : 'takeaway', 'table_id' => $table['id'] ?? null, 'table_name' => $table['name'] ?? '', 'seats' => $seats ?? '', 'name' => $in['name'] ?? '', 'phone' => $in['phone'] ?? '', 'due_at' => $in['due'] ?? null,
         'people' => $table ? ($in['people'] ?? 0) : 0, 'note' => $in['note'] ?? '', 'cover' => $table ? $v['cover'] : 0, 'service' => $table ? $v['service'] : 0, 'fees' => $table ? $v['fees'] : null, 'opened_by' => $by, 'opened_at' => now_utc(), 'ref' => $in['ref'] ?? null];
     q('INSERT INTO ' . t('orders') . ' (`' . implode('`, `', array_keys($row)) . '`) VALUES (' . implode(',', array_fill(0, count($row), '?')) . ')', array_values($row));
     $id = (int)db()->lastInsertId();
@@ -325,11 +351,11 @@ function screen_out(array $v): array
 /** The numbers to show: being prepared until every dish is ready, then ready until the order is handed over. Those that wait longest come first; of the ready ones, the last called. */
 function on_screen(array $v): array
 {
-    $rows = q('SELECT o.number, SUM(l.status = \'ready\') AS ready, SUM(l.status IN (\'held\', \'sent\')) AS todo, MIN(COALESCE(l.sent_at, l.created_at)) AS since, MAX(l.ready_at) AS called FROM ' . t('orders') . ' o JOIN ' . t('order_lines') . " l ON l.order_id = o.id
-        WHERE o.venue_id = ? AND o.status = 'open' AND l.station <> 'none' AND l.status IN ('held', 'sent', 'ready')" . ((int)$v['screen_tables'] ? '' : " AND o.table_name = ''") . ' GROUP BY o.id, o.number ORDER BY since, o.id', [$v['id']])->fetchAll();
+    $rows = q('SELECT o.number, o.code, SUM(l.status = \'ready\') AS ready, SUM(l.status IN (\'held\', \'sent\')) AS todo, MIN(COALESCE(l.sent_at, l.created_at)) AS since, MAX(l.ready_at) AS called FROM ' . t('orders') . ' o JOIN ' . t('order_lines') . " l ON l.order_id = o.id
+        WHERE o.venue_id = ? AND o.status = 'open' AND l.station <> 'none' AND l.status IN ('held', 'sent', 'ready')" . ((int)$v['screen_tables'] ? '' : " AND o.table_name = ''") . ' GROUP BY o.id, o.number, o.code ORDER BY since, o.id', [$v['id']])->fetchAll();
     $ready = array_values(array_filter($rows, fn($r) => !(int)$r['todo']));
     usort($ready, fn($a, $b) => $b['called'] <=> $a['called']);
-    $codes = fn(array $list) => array_map(fn($r) => order_code((int)$r['number']), $list);
+    $codes = fn(array $list) => array_map(fn($r) => order_code($r), $list);
     return ['preparing' => $codes(array_values(array_filter($rows, fn($r) => (int)$r['todo']))), 'ready' => $codes($ready)];
 }
 
@@ -557,14 +583,14 @@ function orders_route(string $r): void
             only('GET');
             [$v] = worker(venue_id(), 'kitchen', false);
             same_revision($v);
-            $lines = q('SELECT l.*, o.number, o.kind, o.table_name, o.seats, o.name AS customer, o.due_at, o.people, o.note AS order_note, i.allergens, i.allergens_ok FROM ' . t('order_lines') . ' l JOIN ' . t('orders') . ' o ON o.id = l.order_id LEFT JOIN ' . t('items') . " i ON i.id = l.item_id
+            $lines = q('SELECT l.*, o.number, o.code, o.kind, o.table_name, o.seats, o.name AS customer, o.due_at, o.people, o.note AS order_note, i.allergens, i.allergens_ok FROM ' . t('order_lines') . ' l JOIN ' . t('orders') . ' o ON o.id = l.order_id LEFT JOIN ' . t('items') . " i ON i.id = l.item_id
                 WHERE l.venue_id = ? AND o.status <> 'cancelled' AND l.station <> 'none' AND ((l.status IN ('held', 'sent', 'ready') AND o.status = 'open') OR (l.status = 'cancelled' AND l.sent_at IS NOT NULL AND l.ready_at IS NULL AND l.cancelled_at > ?)) ORDER BY COALESCE(l.sent_at, l.created_at), l.id",
                 [$v['id'], gmdate('Y-m-d H:i:s', time() - CANCELLED_SHOWN * 60)])->fetchAll();
             $out = [];
             $near = twins($lines);
             foreach ($lines as $l) {
                 $k = $l['order_id'];
-                $out[$k] ??= ['order' => (int)$l['order_id'], 'number' => (int)$l['number'], 'code' => order_code((int)$l['number']), 'kind' => $l['kind'], 'tableName' => $l['table_name'], 'seats' => seats_of($l), 'name' => $l['customer'], 'due' => iso($l['due_at']), 'people' => (int)$l['people'], 'note' => $l['order_note'], 'lines' => []];
+                $out[$k] ??= ['order' => (int)$l['order_id'], 'number' => (int)$l['number'], 'code' => order_code($l), 'kind' => $l['kind'], 'tableName' => $l['table_name'], 'seats' => seats_of($l), 'name' => $l['customer'], 'due' => iso($l['due_at']), 'people' => (int)$l['people'], 'note' => $l['order_note'], 'lines' => []];
                 $out[$k]['lines'][] = line_out($l) + ['allergens' => words((string)$l['allergens'])];
             }
             foreach ($out as &$x) usort($x['lines'], fn($a, $b) => [$a['course'], $near[$a['id']], $a['id']] <=> [$b['course'], $near[$b['id']], $b['id']]);

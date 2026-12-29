@@ -3,6 +3,7 @@ import { h, add, put, icon, btn, primary, iconBtn, ask, dialog, toast, field, it
 import { t } from './i18n.js';
 import { api } from './store.js';
 import { qrPicture, qrButtons } from './menu.js';
+import { specialCard, dayNote } from './special.js';
 import { forced, moveBooking, tableChoices } from './moves.js';
 
 const DAY = 86400000;
@@ -15,6 +16,7 @@ const kept = { day: '' };
 
 export async function page(box, v, sub, live) {
   if (sub === 'settings') return settings(box, v, live);
+  if (/^\d{4}-\d\d-\d\d$/.test(sub || '')) { kept.today = (await api('bookings', null, { venue: v.id })).day; kept.day = sub === kept.today ? '' : sub; go(v.base + '/bookings'); return; }
   let d = await api('bookings', null, { venue: v.id, ...(kept.day ? { day: kept.day } : {}) });
   if (!live()) return;
   const today = kept.today = kept.day ? kept.today : d.day;
@@ -39,7 +41,9 @@ export async function page(box, v, sub, live) {
     const phone = field(t('phone'), b?.phone, { type: 'tel', inputmode: 'tel', maxlength: 40, autocomplete: 'off' });
     const email = field(t('email_optional'), b?.email, { type: 'email', inputmode: 'email', maxlength: 190, autocomplete: 'off', help: t('booking_email_t') });
     const minutes = select(t('booking_stay'), String(b?.minutes || d.minutes), [...new Set([60, 90, 120, 150, 180, 240, b?.minutes || d.minutes])].sort((x, y) => x - y).map((m) => [String(m), stay(m)]));
-    const table = h('div');
+    const table = h('div'), shut = h('sav-alert', { variant: 'warning', hidden: true });
+    const about = (x) => { const w = dayNote(x); shut.textContent = w || ''; shut.hidden = !w; };
+    about(d);
     let list = d.day === String(day.value || d.day) ? d.bookings : [];
     /** The tables, with who has them at that time; those with enough places come first. */
     const draw = () => {
@@ -48,12 +52,12 @@ export async function page(box, v, sub, live) {
       put(table, select(t('table_field'), was, [['none', t('table_later')], ...all], { searchable: all.length > 8 }));
     };
     const moment = (x, y) => { const guess = Date.parse(`${x}T${y || '00:00'}:00Z`); return guess - (Date.parse(`${dayOf(guess)}T${clockIso(guess)}:00Z`) - guess); };
-    day.addEventListener('change', async () => { const x = String(day.value); list = x === d.day ? d.bookings : (await api('bookings', null, { venue: v.id, day: x })).bookings; draw(); });
+    day.addEventListener('change', async () => { const x = String(day.value); const y = x === d.day ? d : await api('bookings', null, { venue: v.id, day: x }); if (String(day.value) !== x) return; list = y.bookings; about(y); draw(); });
     for (const f of [n, time, minutes]) f.addEventListener('change', draw);
     draw();
     const note = field(t('table_note'), b?.note, { maxlength: 300, placeholder: t('table_note_ph'), autocomplete: 'off' });
     dialog({
-      title: t(b ? 'booking_edit' : 'booking_new'), width: '34rem', body: h('div.stack', name, h('div.two', n, minutes), h('div.two', day, time), table, h('div.two', phone, email), note),
+      title: t(b ? 'booking_edit' : 'booking_new'), width: '34rem', body: h('div.stack', name, h('div.two', n, minutes), h('div.two', day, time), shut, table, h('div.two', phone, email), note),
       actions: [{ label: t('cancel') }, { label: t('save'), primary: true, run: async () => {
         const x = String(day.value), at = table.firstChild.value;
         await api('booking.save', { venue: v.id, id: b?.id, name: name.value, people: Number(n.value) || 1, day: x, time: String(time.value), minutes: Number(minutes.value), table: at === 'none' ? null : Number(at), phone: phone.value, email: email.value, note: note.value });
@@ -114,7 +118,8 @@ export async function page(box, v, sub, live) {
     const others = d.waiting.filter((b) => !d.bookings.some((x) => x.id === b.id));
     const coming = d.bookings.filter((b) => ['asked', 'confirmed'].includes(b.status)), here = d.bookings.filter((b) => b.status === 'arrived'), gone = d.bookings.filter((b) => ['cancelled', 'noshow'].includes(b.status));
     const part = (name, list, day) => (list.length ? h('section.stack.tight', name ? title(name) : null, h('sav-list', { appearance: 'card' }, list.map((b) => row(b, day)))) : null);
-    put(out, part(t('waiting_answer'), others, true),
+    const word = dayNote(d);
+    put(out, word ? h('sav-alert', { variant: d.special?.hours.length ? 'info' : 'warning' }, h('div.row.wrap', h('span.grow', word), d.special && edit ? btn(t('edit'), { icon: 'edit', size: 'sm', href: v.base + '/bookings/settings' }) : null)) : null, part(t('waiting_answer'), others, true),
       coming.length ? part(here.length || gone.length || others.length ? t('coming') : null, coming) : h('sav-card', empty('calendar-days', t(here.length ? 'nobody_else' : 'no_bookings'), d.settings.on || !edit ? t('no_bookings_t') : t('no_bookings_web'), d.settings.on || !edit ? null : btn(t('booking_settings'), { icon: 'settings', href: v.base + '/bookings/settings' }))),
       part(t('arrived_n'), here), part(t('not_coming'), gone));
   }
@@ -126,12 +131,12 @@ const stay = (m) => (m % 60 ? t('h_min', { h: Math.floor(m / 60), m: m % 60 }) :
 
 async function settings(box, v, live) {
   if (!v.can.includes('venue.edit')) throw { code: 'not_found' };
-  const { settings: s } = await api('bookings', null, { venue: v.id });
+  const { settings: s, specials } = await api('bookings', null, { venue: v.id });
   if (!live()) return;
   const back = () => go(v.base + '/bookings');
   const on = toggle(t('book_on'), s.on, t('book_on_t')), confirm = toggle(t('book_confirm'), s.confirm, t('book_confirm_t'));
   const most = stepper(t('book_people'), s.people, 1, 100, { help: t('book_people_t') }), seats = stepper(t('book_seats'), s.seats, 0, 5000, { help: t('book_seats_t') });
-  const minutes = select(t('book_minutes'), String(s.minutes), [...new Set([60, 90, 120, 150, 180, 240, s.minutes])].sort((x, y) => x - y).map((m) => [String(m), stay(m)])), days = select(t('book_days'), String(s.days), [...new Set([7, 14, 30, 60, 90, 180, 365, s.days])].sort((x, y) => x - y).map((n) => [String(n), t('n_days', { n })]));
+  const minutes = select(t('book_minutes'), String(s.minutes), [...new Set([60, 90, 120, 150, 180, 240, s.minutes])].sort((x, y) => x - y).map((m) => [String(m), stay(m)])), days = select(t('book_days'), String(s.days), [...new Set([7, 14, 21, 30, s.days])].sort((x, y) => x - y).map((n) => [String(n), t('n_days', { n })]), { help: t('book_days_t') });
   const hold = select(t('book_hold'), String(s.hold), [...new Set([0, 15, 30, 45, 60, 90, 120, s.hold])].sort((x, y) => x - y).map((m) => [String(m), m ? t('hold_before', { time: m < 60 ? t('n_min', { n: m }) : stay(m) }) : t('hold_never')]), { help: t('book_hold_t') });
   const save = async () => { await api('booking.settings', { venue: v.id, on: !!on.checked, confirm: !!confirm.checked, people: Number(most.value) || 1, seats: Number(seats.value) || 0, minutes: Number(minutes.value), days: Number(days.value), hold: Number(hold.value) }); toast(t('saved')); back(); };
   add(box, h('div.form.stack.big', h('div.row', iconBtn('arrow-left', t('back'), back), title(t('booking_settings'), 1, { subtitle: t('booking_settings_t') })),
@@ -139,5 +144,6 @@ async function settings(box, v, live) {
     s.url ? h('sav-card', h('div.qr-row', qrPicture(s.url, t('book_page')), h('div.stack', title(t('book_page'), 2, { subtitle: t('book_page_t') }), h('div.copy', h('code', s.url), h('sav-copy-button', { value: s.url, label: t('copy_link') })), h('div.row.wrap', s.on ? btn(t('open_page'), { icon: 'external', href: s.url, target: '_blank' }) : null, qrButtons(s.url, 'book'))))) : h('sav-alert', { variant: 'warning' }, t('err_book_address'), h('div.row.top', btn(t('public_page'), { icon: 'qr-code', href: v.base + '/menu/public' }))),
     h('sav-card', h('div.stack', title(t('tables')), hold)),
     h('sav-card', h('div.stack', title(t('book_limits')), h('div.two', most, seats), h('div.two', minutes, days))),
+    specialCard(v, specials),
     h('div.row.end.bar', btn(t('cancel'), { size: 'lg', onclick: back }), primary(t('save'), { size: 'lg', onclick: save }))));
 }

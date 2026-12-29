@@ -269,6 +269,10 @@ function bill_route(string $r): void
                 $shared = $o['table_id'] !== null && q('SELECT shared FROM ' . t('tables') . ' WHERE id = ?', [$o['table_id']])->fetchColumn();
                 $busy = $o['table_id'] !== null && ($o['seats'] !== '' ? !$shared || array_intersect(seats_of($o), array_keys(seats_taken((int)$o['table_id']))) : $shared || order_at((int)$o['table_id']));
                 q('UPDATE ' . t('orders') . " SET status = 'open', closed_at = NULL, closed_by = '', total = NULL, table_id = IF(?, NULL, table_id), chairs = '' WHERE id = ?", [(int)$busy, $id]); // others sit there now: it stays open without a table
+                if (number_in_use((int)$v['id'], (int)$o['number'], $id)) { // its number is on another order by now
+                    $n = next_number($v);
+                    q('UPDATE ' . t('orders') . ' SET number = ?, code = ? WHERE id = ?', [$n, number_code($n, $v['number_shape']), $id]);
+                }
                 if ($busy) q('UPDATE ' . t('orders') . " SET joined = '' WHERE id = ?", [$id]);
                 elseif (($o = venue_order($id, $v))['joined'] !== '' && array_filter(joined_of($o), fn($x) => order_at($x, $id) || !q('SELECT 1 FROM ' . t('tables') . ' WHERE id = ?', [$x])->fetchColumn())) q('UPDATE ' . t('orders') . " SET joined = '', table_name = ? WHERE id = ?", [tables_name((int)$o['table_id'], []), $id]);
                 touch_venue((int)$v['id']);

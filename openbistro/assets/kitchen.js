@@ -2,7 +2,7 @@
  * The screens of the kitchen and of the bar: one ticket for each order, the oldest first, with how long it has been waiting.
  * A tap on a dish says that it is ready, another tap takes it back; what is ready waits to be served.
  */
-import { h, put, add, icon, btn, primary, title, empty, badge, toast, iconBtn, watch, minutes, elapsed, clockTime } from './ui.js';
+import { h, put, add, icon, btn, primary, title, empty, badge, toast, iconBtn, watch, minutes, elapsed, clockTime, tabs } from './ui.js';
 import { t } from './i18n.js';
 import { api } from './store.js';
 import { orderName } from './tables.js';
@@ -82,8 +82,7 @@ export async function page(box, v, sub, live) {
     return b;
   };
 
-  const which = h('sav-chip-group', { 'aria-label': t('station'), value: station, required: true }, [['all', t('st_all')], ['kitchen', t('st_kitchen')], ['bar', t('st_bar')]].map(([k, w]) => h('sav-chip', { value: k, size: 'lg' }, w)));
-  which.addEventListener('change', () => { station = String(which.value); localStorage.setItem(STATION, station); known = waiting(); draw(); });
+  const which = tabs(t('station'), station, [['all', t('st_all')], ['kitchen', t('st_kitchen')], ['bar', t('st_bar')]], grid, (x) => { station = x; localStorage.setItem(STATION, station); known = waiting(); draw(); });
   const bell = iconBtn('volume-off', t('sound_off'), () => { sound = !sound; localStorage.setItem(SOUND, sound ? '1' : '0'); if (sound) ring(); drawBell(); }, { size: 'lg', appearance: 'outline' });
   const drawBell = () => { bell.setAttribute('icon', sound ? 'volume-2' : 'volume-off'); const w = t(sound ? 'sound_on' : 'sound_off'); bell.setAttribute('label', w); bell.title = w; };
   drawBell();

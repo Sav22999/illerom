@@ -32,7 +32,7 @@ html, body { height: 100%; }
 .s-lost { position: fixed; right: 0; bottom: 0; left: 0; margin: 0; padding: 1.4vh 2.4vw; background: var(--yellow); color: #2b1f00; font-size: 2.6vh; font-weight: 650; text-align: center; }
 .sav-theme-dark .s-col.ready { background: #2b5d6b; }
 @media (prefers-color-scheme: dark) { .sav-theme-auto .s-col.ready { background: #2b5d6b; } }
-@keyframes s-call { 50% { transform: scale(1.09); } }
+@keyframes s-call { 50% { transform: scale(.9); background: #fff; } } /* smaller, not larger: the list cuts what goes out of it */
 @media (prefers-reduced-motion: no-preference) { .ready li.call { animation: s-call .7s ease-in-out 4; } }
 
 /* a television or a tablet standing up: what is ready goes on top */

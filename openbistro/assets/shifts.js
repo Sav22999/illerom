@@ -1,5 +1,5 @@
 /** The shifts of the staff: by week, person by person, and by month. Who plans them writes and publishes; the others read what is published. */
-import { h, add, put, icon, btn, primary, iconBtn, ask, dialog, toast, field, item, badge, empty, tile, title, select, stepper, watch, face, job, role, memberTile, position, loc, fail, ROLES } from './ui.js';
+import { h, add, put, icon, btn, primary, iconBtn, ask, dialog, toast, field, item, badge, empty, tile, title, select, stepper, watch, face, job, role, memberTile, position, loc, fail, ROLES, tabs } from './ui.js';
 import { t } from './i18n.js';
 import { api } from './store.js';
 
@@ -145,8 +145,7 @@ export async function page(box, v, sub, live) {
     pick.addEventListener('change', () => { if (pick.value && pick.value !== kept.day) move(String(pick.value)).catch(fail); });
     const jump = (k) => move(kept.view === 'week' ? shift(kept.day, 7 * k) : k < 0 ? shift(kept.day.slice(0, 8) + '01', -1).slice(0, 8) + '01' : shift(kept.day.slice(0, 8) + '01', 32).slice(0, 8) + '01');
     put(bar, iconBtn('chevron-left', t(kept.view === 'week' ? 'week_before' : 'month_before'), () => jump(-1), { appearance: 'outline' }), pick, iconBtn('chevron-right', t(kept.view === 'week' ? 'week_after' : 'month_after'), () => jump(1), { appearance: 'outline' }), now ? null : btn(t('today'), { onclick: () => move(d.today) }));
-    const views = h('sav-chip-group', { 'aria-label': t('view'), value: kept.view, required: true }, h('sav-chip', { value: 'week', size: 'lg' }, t('week')), h('sav-chip', { value: 'month', size: 'lg' }, t('month')));
-    views.addEventListener('change', () => { kept.view = String(views.value); again().catch(fail); });
+    const views = tabs(t('view'), kept.view, [['week', t('week')], ['month', t('month')]], out, (x) => { kept.view = x; again().catch(fail); });
     const who = select(null, String(kept.who), [['all', t('everybody')], d.staff.some((m) => m.id === d.me) ? ['mine', t('only_mine')] : null, ...d.staff.filter((m) => m.id !== d.me).map((m) => [String(m.id), m.name, job(m)])].filter(Boolean), { 'aria-label': t('who'), class: 'who-pick' });
     who.addEventListener('change', () => { kept.who = who.value; draw(); });
     put(tools, views, who, kept.view === 'week' ? h('div.row', edit ? small('copy', t('copy_week'), copy) : null, small('printer', t('print'), () => { print(); })) : null);

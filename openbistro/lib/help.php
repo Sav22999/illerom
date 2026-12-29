@@ -11,10 +11,10 @@ declare(strict_types=1);
 
 /** The groups, and the guides in each: [icon, colour of the tile]. */
 const HELP = [
-    'start' => ['venue' => ['store', 1], 'staff' => ['users', 2], 'roles' => ['id-card', 4], 'menu' => ['utensils', 1], 'rooms' => ['armchair', 3]],
+    'start' => ['venue' => ['store', 1], 'staff' => ['users', 2], 'roles' => ['id-card', 4], 'menu' => ['utensils', 1], 'times' => ['clock', 2], 'rooms' => ['armchair', 3]],
     'service' => ['order' => ['concierge-bell', 1], 'takeaway' => ['shopping-bag', 2], 'shared' => ['rectangle-ellipsis', 3], 'kitchen' => ['chef-hat', 4], 'bill' => ['receipt', 2], 'fix' => ['undo', 1], 'move' => ['move', 3]],
     'guests' => ['bookings' => ['calendar-days', 2], 'qr' => ['qr-code', 1], 'screen' => ['monitor', 3]],
-    'office' => ['shifts' => ['calendar-clock', 4], 'stats' => ['chart-column', 3], 'settings' => ['settings', 2], 'account' => ['user', 1], 'connect' => ['webhook', 4]],
+    'office' => ['shifts' => ['calendar-clock', 4], 'stats' => ['chart-column', 3], 'cover' => ['hand-coins', 1], 'settings' => ['settings', 2], 'account' => ['user', 3], 'connect' => ['webhook', 4]],
 ];
 
 /** The devices the pictures are of: [icon, the end of the name of their files]. */
@@ -27,6 +27,9 @@ const HELP_TEXTS = [
         'groups' => ['start' => 'Get ready', 'service' => 'During service', 'guests' => 'Your customers', 'office' => 'Behind the scenes'],
         'steps' => '{n} steps', 'device' => 'Pictures on', 'devices' => ['phone' => 'Phone', 'tablet' => 'Tablet', 'computer' => 'Computer'], 'all' => 'All the guides', 'next' => 'Next guide', 'tips' => 'Good to know', 'faq_title' => 'Questions', 'other_q' => 'Looking for price, data or languages? See the <a href="{home}#faq">questions about the project</a>.',
         'missing' => 'Did not find it?', 'missing_text' => 'Write to us: the answer may become a guide.', 'write' => 'Write to us', 'demo' => 'OpenBistro in ten seconds', 'again' => 'Watch again', 'demo_text' => 'A table opens, the order goes to the kitchen, the bill is split.',
+        'news_title' => 'What’s new', 'news_all' => 'Every version', 'with_film' => '{n} steps and a video', 'film_of' => 'Video: {title}', 'in_film' => 'Watch this step', 'film_text' => 'There is no sound: the words are in the picture.',
+        // what the last versions brought, newest first: [version, guide, step, title], and the step is 0 for the whole guide
+        'news' => [['0.19.0', 'bookings', 6, 'Special openings and closings'], ['0.19.0', 'settings', 4, 'Choose how the order numbers are written'], ['0.19.0', 'bill', 5, 'The printed bill says how they paid'], ['0.18.0', 'times', 0, 'Dishes only at some times'], ['0.18.0', 'cover', 0, 'Cover charge, service and other fixed amounts'], ['0.18.0', 'bill', 2, 'Take the cover charge off a bill'], ['0.18.0', 'settings', 3, 'The currency of your venue'], ['0.17.0', 'screen', 0, 'A public screen of the orders']],
         'guides' => [
             'venue' => ['Open your venue', 'From signing in to the list of what to get ready first.', [
                 ['Sign in', 'Write your email and type the code you receive: there is no password to remember. You can also choose <b>Continue with Google</b> or your SavAccount.', 'signin'],
@@ -54,11 +57,16 @@ const HELP_TEXTS = [
                 ['Add a dish', 'Open <b>Menu</b> and tap <b>Add a dish</b>. The name, the price and the category are enough; the rest can come later.', 'dish'],
                 ['Allergens and variants', 'Touch the allergens the dish contains, or turn on <b>Checked: it contains none</b>. With <b>Add a group</b> you write the choices, like size or cooking, each with its extra price. Under <b>What can be left out</b> you list the ingredients that somebody may not want.', 'options'],
                 ['When a dish runs out', 'Touch the symbol beside the price and choose <b>Sold out for today</b>: tomorrow morning it comes back by itself. On the public menu it stays in grey, or disappears if you prefer.', 'stock'],
-                ['Only at lunch, only at the weekend', 'Pizza at lunch only, drinks all day? With the pencil beside a category find <b>When it can be ordered</b>, choose <b>Only at some times</b>, then days and hours. It is also in each dish, for one that is different from its category.', 'times'],
                 ['Publish it', 'In <b>Public page</b> turn on <b>Publish the menu</b>. There you find the address, the QR code to print and the opening hours.', 'page'],
                 ['In two languages', 'Still in <b>Public page</b> choose the <b>Second language</b>. Each dish then has a second name and a second description, for guests from abroad.', 'lang'],
                 ['What customers see', 'Dishes, photos, prices and allergens, in the language they choose. No app and no account.', 'guest'],
-            ], ['A price you change today does not touch the orders already taken.', 'The times bind those who order by themselves from the table. The staff sees a notice, and can add the dish anyway.', 'Whether a category goes to the kitchen, to the bar or to nobody is decided in the category, with the pencil beside its name.']],
+            ], ['A price you change today does not touch the orders already taken.', 'Pizza at lunch only, drinks all day? See <a href="help.php?guide=times">how to give a dish its times</a>.', 'Whether a category goes to the kitchen, to the bar or to nobody is decided in the category, with the pencil beside its name.']],
+            'times' => ['Dishes only at some times', 'Pizza at lunch, drinks all day: customers keep to the times, the staff can make an exception.', [
+                ['The times of a category', 'In <b>Menu</b> touch the pencil beside a category. Under <b>When it can be ordered</b> choose <b>Only at some times</b>, then days and hours. Lunch and dinner? Add two times.', 'category'],
+                ['A dish that is different', 'Each dish has the same choice. At first it says <b>As its category</b>: change it to <b>Only at some times</b>, or to <b>At any time</b>, and it goes its own way.', 'dish'],
+                ['What customers see', 'The menu says when a dish can be ordered. Those who order from the table find “Not now” in place of the button, until its time comes.', 'guest'],
+                ['The staff can make an exception', 'On the order the dish has a clock with its times, and it can be touched all the same. The app asks first: hear the kitchen, then choose <b>Add it anyway</b>.', 'force'],
+            ], ['If the end comes before the start, the time goes on after midnight: from 22:00 to 02:00, for example.', 'The clock is that of the venue, whatever the phone of the customer says.', 'What has already been ordered stays: the times count only when a dish is added.']],
             'rooms' => ['Draw rooms and tables', 'The map of the app looks like your dining room, so anybody finds a table at a glance.', [
                 ['Open the editor', 'In <b>Tables</b> touch the pencil at the top. Every room has its own map: add one with <b>Add a room</b>.', 'editor'],
                 ['Add and drag', 'Choose a shape under the map and drag the table where it really is. With <b>Rotate</b> you turn it, with <b>Duplicate</b> you make another one like it.', null],
@@ -75,7 +83,7 @@ const HELP_TEXTS = [
                 ['One course at a time', 'The courses after the first can wait: they reach the kitchen when you tap <b>Start it now</b>.', 'course'],
             ], ['For somebody who takes the food away use <b>Takeaway</b>: a name is enough, and an hour if you like.', 'Do you remember the dish and not the table? The search above the map finds tables by what they ordered.']],
             'takeaway' => ['Takeaway', 'For those who order and come to collect: no table and no cover charge.', [
-                ['Write who it is for', 'In <b>Tables</b> tap <b>Takeaway</b>. Name, phone and hour are optional: each order has its number, from <span class="nb">00-01</span> to <span class="nb">99-99</span>, to tell the customer.', 'new'],
+                ['Write who it is for', 'In <b>Tables</b> tap <b>Takeaway</b>. Name, phone and hour are optional: each order has its number, like <span class="nb">00-27</span>, to tell the customer.', 'new'],
                 ['Choose the dishes and send', 'From here on it is an order like the others: dishes, notes, <b>Send</b>. The kitchen gets it all together, with the number, the name and the time.', 'dishes'],
                 ['Find it again', 'Under the map, in <b>Takeaway and without a table</b>, you see each one with its hour and whether it is ready.', 'list'],
                 ['Hand it over', 'Open it, tap <b>Bill</b>, take the payment and close. Has the customer paid when ordering? Close it only now: until then it stays in the kitchen.', 'bill'],
@@ -95,7 +103,7 @@ const HELP_TEXTS = [
                 ['Take the cover charge off', 'It is not always needed. Touch the cross beside the cover charge, the service or another fixed charge: it leaves this bill only, and the arrow puts it back.', 'charge'],
                 ['A discount, or a dish on the house', 'Beside each dish the percent sign takes something off or offers it. <b>Add a discount</b> works on the whole bill.', 'discount'],
                 ['Choose how to split it', '<b>All</b>, <b>Equal parts</b>, <b>By person</b>, <b>By dish</b> or <b>An amount</b>. In equal parts the last one is exactly what is left, to the cent.', 'split'],
-                ['Take the payment', 'Choose cash, card or voucher, add a tip if there is one, and tap <b>Take {amount}</b>. Repeat for each person.', 'pay'],
+                ['Take the payment', 'Choose cash, card or voucher, add a tip if there is one, and tap <b>Take {amount}</b>. Repeat for each person. With <b>Print</b> the bill says how each one paid.', 'pay'],
                 ['Close', 'When everything has been paid, <b>Close the bill</b> frees the table.', 'close'],
             ], ['OpenBistro does not take money and does not print fiscal receipts: it writes down how each one paid.', 'The till, managers and owners give discounts and take charges off. Waiters and customers see them, and cannot change them.', 'Closed by mistake? Open the bill from the list and use <b>Open again</b>.']],
             'fix' => ['Correct a mistake', 'A wrong dish, a wrong payment, a bill closed too early: almost everything can be put right.', [
@@ -116,20 +124,22 @@ const HELP_TEXTS = [
                 ['The table keeps itself free', 'In the half hour before, the table is striped on the map and is <b>Not available</b>. The minutes can be changed in the settings of the bookings.', 'held'],
                 ['Do you need it anyway?', 'Touch the table, choose <b>Other people</b> and then <b>Open it anyway</b>. Or use <b>Move the booking</b> and give them another table.', 'force'],
                 ['When they arrive', 'Touch the table or the booking and choose <b>They are here</b>: the table opens with their name.', 'here'],
-                ['Let customers book by themselves', 'In the settings of the bookings turn on <b>Take bookings from the web</b>. Share the page, or print its QR code.', 'web'],
-            ], ['The hours customers can choose come from your opening hours.', 'Name and contacts are deleted about thirty days after the booking.']],
+                ['Let customers book by themselves', 'In the settings of the bookings turn on <b>Take bookings from the web</b>. Share the page, or print its QR code. They can choose a day in the next thirty.', 'web'],
+                ['Holidays and special evenings', 'In the same settings, or in the <b>Public page</b> of the menu, tap <b>Add a closing</b> or <b>Add an opening</b>. On those days these hours take the place of the usual ones, and the reason is on the menu too.', 'special'],
+            ], ['The hours customers can choose come from your opening hours.', 'A date further away than thirty days? You can write it down yourself, for whenever you like.', 'You close on a day that already has bookings? The app tells you at once: they are not cancelled by themselves.', 'Name and contacts are deleted about thirty days after the booking.']],
             'qr' => ['Menu and orders from the table', 'A code on each table: customers read the menu and, if you want, order from it.', [
                 ['Choose what customers can do', 'In <b>Tables</b>, touch the pencil and open <b>QR codes of the tables</b>. To begin, <b>Order, and the staff confirms</b> is the calmest choice.', 'mode'],
                 ['Print the codes', '<b>Print them all</b> prepares the sheet to cut out. Each code belongs to its table, and at a shared table to its seat.', null],
                 ['The customer orders', 'They frame the code, choose the dishes and send. They need no app, name or account. On the same page they follow their dishes and see the bill row by row, with the cover charge.', 'guest'],
                 ['You confirm', 'The table asks for you on the map. Open it, read what they ask for and choose <b>Accept</b>, which sends it to the kitchen, or <b>Decline</b>.', 'confirm'],
+                ['They call you, or ask for the bill', 'On the same page there are “Call the waiter” and “Ask for the bill”. The table turns red on your map and says <b>Is calling you</b> or <b>Asks for the bill</b>: open it and touch <b>I am on it</b>.', 'call'],
             ], ['If the customers open the table, remember to write how many they are: until then the cover charge is not in their total, and the page tells them.', 'Has a code ended up in the wrong hands? Open the table in that list and use <b>Change the code</b>.']],
             'screen' => ['The screen of the orders', 'A television or a tablet where customers see which numbers are being prepared and which are ready.', [
                 ['Turn it on', 'In <b>Tables</b> touch the screen next to the pencil, then turn on <b>Show the screen</b>. Do those who sit down collect at the counter too? Add <b>Also the orders of the tables</b>.', 'on'],
                 ['Open it on the television', 'Type the address you find there in its browser, or choose <b>Open the screen</b> on a computer connected to it. The three buttons at the top are for the sound, light or dark, and full screen: they go away by themselves.', 'tv'],
                 ['Tell customers their number', 'It is in the title of the order, like <span class="nb">00-27</span>, and large at the top of the printed bill of a takeaway.', 'number'],
                 ['The kitchen does the rest', 'With <b>All ready</b> the number goes from “Preparing” to “Now serving”. It goes away when you mark the dishes as <b>Served</b>, or close the bill.', 'ready'],
-            ], ['After <span class="nb">99-99</span> the numbers begin again from <span class="nb">00-01</span> by themselves; they do not begin again every day.', 'On the screen there are only numbers: never names, phones or dishes.', 'Print its QR code: customers can follow the orders from their own phone while they take a walk.']],
+            ], ['After <span class="nb">99-99</span> the numbers begin again from <span class="nb">00-01</span> by themselves, skipping those still in use; they do not begin again every day. Would you like them longer? <a href="help.php?guide=settings">Here is how</a>.', 'On the screen there are only numbers: never names, phones or dishes.', 'Print its QR code: customers can follow the orders from their own phone while they take a walk.']],
             'shifts' => ['Shifts of the staff', 'The week of everybody, seen by the staff only when it is ready.', [
                 ['Add a shift', 'In <b>Shifts</b> tap <b>New shift</b>: person, days and hours. The hours used most are one tap away.', 'new'],
                 ['See the whole week', 'On a wide screen you have a row for each person, on a phone a list for each day. <b>Month</b> shows the whole month.', 'week'],
@@ -140,12 +150,19 @@ const HELP_TEXTS = [
                 ['What sells, and when', 'Best and worst sellers, takings by day, the busiest hours and how long tables stay taken.', 'dishes'],
                 ['For your accountant', '<b>Download</b> prepares a file for a spreadsheet: bills, days, dishes, or taxes by rate.', 'files'],
             ], ['There are no figures on single members of the staff, on purpose.']],
-            'settings' => ['Cover charge, taxes and tips', 'What you set once, and then find on every bill.', [
-                ['Cover charge and service', 'In <b>Settings</b> write the cover charge for each person and, if you have one, the service as a percentage.', 'cover'],
+            'cover' => ['Cover charge and fixed charges', 'What each table pays beside the dishes, and how to leave it out when it is not needed.', [
+                ['Cover charge and service', 'In <b>Settings</b> write the cover charge for each person and, if you have one, the service as a percentage. Each table that opens has them by itself.', 'set'],
                 ['Other fixed charges', 'Bread, live music, the terrace: with <b>Add a charge</b> give it a name and an amount, for each person or once for the whole bill. Up to eight.', 'fees'],
+                ['Take one off a bill', 'On the <b>Bill</b> of a table touch the cross beside the charge: it leaves this bill only. The arrow that takes its place puts it back.', 'off'],
+                ['What customers see', 'On the page of the table they read how the total is made, row by row. They cannot take anything off.', 'guest'],
+                ['When customers open the table', 'With the QR code nobody has said how many they are yet. The order tells you: touch <b>Write it</b>, so the cover charge is right.', 'people'],
+            ], ['These charges are written on the public menu, and are for tables only: a takeaway pays none of them.', 'A table keeps the charges of when it sat down, even if you change them later.', 'The till, managers and owners take them off; a waiter sees them, and cannot change them.', 'Whether you may ask for a cover charge depends on where you are: ask your accountant.']],
+            'settings' => ['Taxes, tips, currency and numbers', 'What you set once, and then find on every order and every bill.', [
                 ['Taxes', 'Write your rates and choose the main one. Each category or dish can have another, and you can type the price with the tax or without.', 'taxes'],
                 ['Tips', 'Turn on <b>Write down the tips</b> if you want to note them when somebody pays. They stay out of the takings.', null],
-            ], ['All these charges are written on the public menu, and are for tables only: a takeaway pays none of them. A table keeps those of when it sat down.', 'The right rates, and whether you may ask for a cover charge, depend on where you are: ask your accountant.', 'The currency is in <b>Settings</b> too, under <b>Preferences</b>: there are all those in use in the world.']],
+                ['Currency', 'It is in <b>Settings</b>, under <b>Preferences</b>. There are all those in use in the world, each with its decimals. The prices are not converted: choose it before you write the menu.', 'currency'],
+                ['Numbers of the orders', 'Also in <b>Settings</b>, under <b>Numbers of the orders</b>, choose <b>How they are written</b>: in pairs like <span class="nb">00-27</span>, all together, or longer. The orders already open keep their number.', 'numbers'],
+            ], ['The right rates depend on where you are: ask your accountant.', 'The cover charge and the other fixed charges have <a href="help.php?guide=cover">a guide of their own</a>.']],
             'account' => ['Your account', 'Theme, language, ways to sign in, and what to do with your data.', [
                 ['Theme and language', 'Touch your initials and open <b>My account</b>. Under <b>Theme and language</b> you choose how you see the app: for the others nothing changes.', 'look'],
                 ['Sign in more quickly', 'Under <b>Ways to sign in</b> link Google or SavAccount. The code by email goes on working.', 'ways'],
@@ -163,7 +180,7 @@ const HELP_TEXTS = [
             ['What happens if the connection drops?', 'What you have already sent is safe. The dishes you were choosing stay on your screen, and you can send them when the connection is back. Without a connection the app cannot receive or send orders.'],
             ['Can two people work on the same table?', 'Yes. Each one sees what the other sends.'],
             ['I sent a wrong dish. What now?', 'Touch it on the order and choose <b>Cancel the dish</b>: it leaves the bill and the kitchen is told.'],
-            ['How are the orders numbered?', 'From <span class="nb">00-01</span> to <span class="nb">99-99</span>, then again from <span class="nb">00-01</span>, going on from one day to the next. Tables and takeaways share the same count, so a number is never on two open orders.'],
+            ['How are the orders numbered?', 'From <span class="nb">00-01</span> to <span class="nb">99-99</span>, then again from <span class="nb">00-01</span>, going on from one day to the next. Tables and takeaways share the same count, and a number still in use is skipped: it is never on two open orders. In the <a href="help.php?guide=settings">settings</a> you can choose longer numbers, or without the dash.'],
             ['Can I change the currency?', 'Yes. Each venue has its own, in <b>Settings</b>: euros, dollars, pounds, yen and every other in use, each with its decimals. The amounts are not converted: choose it before you write the prices.'],
             ['Can customers take the cover charge off by themselves?', 'No. On the page of the table they read it, with every other charge. Only the till, a manager or an owner can take it off a bill.'],
             ['A waiter forgot the PIN', 'An owner or a manager opens the person in <b>Staff</b> and writes a new one.'],
@@ -179,6 +196,8 @@ const HELP_TEXTS = [
         'groups' => ['start' => 'Per cominciare', 'service' => 'Durante il servizio', 'guests' => 'I tuoi clienti', 'office' => 'Dietro le quinte'],
         'steps' => '{n} passi', 'device' => 'Immagini su', 'devices' => ['phone' => 'Telefono', 'tablet' => 'Tablet', 'computer' => 'Computer'], 'all' => 'Tutte le guide', 'next' => 'Guida successiva', 'tips' => 'Buono a sapersi', 'faq_title' => 'Domande', 'other_q' => 'Cerchi prezzo, dati o lingue? Guarda le <a href="{home}#faq">domande sul progetto</a>.',
         'missing' => 'Non l’hai trovato?', 'missing_text' => 'Scrivici: la risposta può diventare una guida.', 'write' => 'Scrivici', 'demo' => 'OpenBistro in dieci secondi', 'again' => 'Riguarda', 'demo_text' => 'Un tavolo si apre, la comanda va in cucina, il conto si divide.',
+        'news_title' => 'Novità', 'news_all' => 'Tutte le versioni', 'with_film' => '{n} passi e un video', 'film_of' => 'Video: {title}', 'in_film' => 'Guarda questo passo', 'film_text' => 'Non c’è audio: le parole sono nell’immagine.',
+        'news' => [['0.19.0', 'bookings', 6, 'Aperture e chiusure straordinarie'], ['0.19.0', 'settings', 4, 'Scegli come sono scritti i numeri degli ordini'], ['0.19.0', 'bill', 5, 'Il conto stampato dice come hanno pagato'], ['0.18.0', 'times', 0, 'Piatti solo in certi orari'], ['0.18.0', 'cover', 0, 'Coperto, servizio e altre quote fisse'], ['0.18.0', 'bill', 2, 'Togliere il coperto da un conto'], ['0.18.0', 'settings', 3, 'La valuta del locale'], ['0.17.0', 'screen', 0, 'Uno schermo pubblico degli ordini']],
         'guides' => [
             'venue' => ['Apri il tuo locale', 'Dall’accesso all’elenco di quello che conviene preparare subito.', [
                 ['Accedi', 'Scrivi la tua email e il codice che ricevi: non c’è una password da ricordare. Puoi anche scegliere <b>Continua con Google</b> o il tuo SavAccount.', 'signin'],
@@ -206,11 +225,16 @@ const HELP_TEXTS = [
                 ['Aggiungi un piatto', 'Apri <b>Menu</b> e tocca <b>Aggiungi un piatto</b>. Bastano il nome, il prezzo e la categoria; il resto può arrivare dopo.', 'dish'],
                 ['Allergeni e varianti', 'Tocca gli allergeni che il piatto contiene, oppure accendi <b>Controllato: non ne contiene</b>. Con <b>Aggiungi un gruppo</b> scrivi le scelte, come formato o cottura, ognuna con il suo supplemento. In <b>Cosa si può togliere</b> elenchi gli ingredienti che qualcuno può non volere.', 'options'],
                 ['Quando un piatto finisce', 'Tocca il simbolo accanto al prezzo e scegli <b>Esaurito per oggi</b>: domani mattina torna da solo. Nel menu pubblico resta in grigio, oppure sparisce se preferisci.', 'stock'],
-                ['Solo a pranzo, solo nel fine settimana', 'La pizza solo a pranzo, le bevande sempre? Con la matita accanto a una categoria trovi <b>Quando si può ordinare</b>: scegli <b>Solo in certi orari</b>, poi giorni e ore. C’è anche in ogni piatto, per quello diverso dalla sua categoria.', 'times'],
                 ['Pubblicalo', 'In <b>Pagina pubblica</b> accendi <b>Pubblica il menu</b>. Lì trovi l’indirizzo, il QR code da stampare e gli orari di apertura.', 'page'],
                 ['In due lingue', 'Sempre in <b>Pagina pubblica</b> scegli la <b>Seconda lingua</b>. Ogni piatto ha così un secondo nome e una seconda descrizione, per chi viene dall’estero.', 'lang'],
                 ['Cosa vedono i clienti', 'Piatti, foto, prezzi e allergeni, nella lingua che scelgono. Senza app e senza account.', 'guest'],
-            ], ['Un prezzo cambiato oggi non tocca le comande già prese.', 'Gli orari valgono per chi ordina da solo dal tavolo. Lo staff vede un avviso, e può aggiungere il piatto lo stesso.', 'Se una categoria va in cucina, al bar o a nessuno lo decidi nella categoria, con la matita accanto al suo nome.']],
+            ], ['Un prezzo cambiato oggi non tocca le comande già prese.', 'La pizza solo a pranzo, le bevande sempre? Guarda <a href="help.php?guide=times&amp;lang=it">come dare i suoi orari a un piatto</a>.', 'Se una categoria va in cucina, al bar o a nessuno lo decidi nella categoria, con la matita accanto al suo nome.']],
+            'times' => ['Piatti solo in certi orari', 'La pizza a pranzo, le bevande sempre: i clienti seguono gli orari, lo staff può fare un’eccezione.', [
+                ['Gli orari di una categoria', 'In <b>Menu</b> tocca la matita accanto a una categoria. In <b>Quando si può ordinare</b> scegli <b>Solo in certi orari</b>, poi giorni e ore. Pranzo e cena? Aggiungi due orari.', 'category'],
+                ['Un piatto diverso dagli altri', 'Ogni piatto ha la stessa scelta. All’inizio dice <b>Come la categoria</b>: cambiala in <b>Solo in certi orari</b>, o in <b>A ogni ora</b>, e fa storia a sé.', 'dish'],
+                ['Cosa vedono i clienti', 'Il menu dice quando si può ordinare un piatto. Chi ordina dal tavolo trova “Non ora” al posto del pulsante, finché non arriva il momento.', 'guest'],
+                ['Lo staff può fare un’eccezione', 'Nella comanda il piatto ha un orologio con i suoi orari, ma si può toccare lo stesso. L’app prima te lo chiede: senti la cucina, poi scegli <b>Aggiungi lo stesso</b>.', 'force'],
+            ], ['Se la fine viene prima dell’inizio, l’orario continua dopo mezzanotte: per esempio dalle 22:00 alle 02:00.', 'L’ora è quella del locale, qualunque cosa dica il telefono del cliente.', 'Quello che è già stato ordinato resta: gli orari contano solo quando si aggiunge un piatto.']],
             'rooms' => ['Disegna sale e tavoli', 'La mappa dell’app somiglia alla tua sala, così chiunque trova un tavolo a colpo d’occhio.', [
                 ['Apri l’editor', 'In <b>Tavoli</b> tocca la matita in alto. Ogni sala ha la sua mappa: ne aggiungi una con <b>Aggiungi una sala</b>.', 'editor'],
                 ['Aggiungi e trascina', 'Scegli una forma sotto la mappa e trascina il tavolo dov’è davvero. Con <b>Ruota</b> lo giri, con <b>Duplica</b> ne fai un altro uguale.', null],
@@ -227,7 +251,7 @@ const HELP_TEXTS = [
                 ['Una portata alla volta', 'Le portate dopo la prima possono aspettare: arrivano in cucina quando tocchi <b>Fai partire</b>.', 'course'],
             ], ['Per chi porta via usa <b>Asporto</b>: basta un nome e, se vuoi, un orario.', 'Ricordi il piatto e non il tavolo? La ricerca sopra la mappa trova i tavoli da quello che hanno ordinato.']],
             'takeaway' => ['Asporto', 'Per chi ordina e passa a ritirare: senza tavolo e senza coperto.', [
-                ['Scrivi per chi è', 'In <b>Tavoli</b> tocca <b>Asporto</b>. Nome, telefono e orario sono facoltativi: ogni ordine ha il suo numero, da <span class="nb">00-01</span> a <span class="nb">99-99</span>, da dire al cliente.', 'new'],
+                ['Scrivi per chi è', 'In <b>Tavoli</b> tocca <b>Asporto</b>. Nome, telefono e orario sono facoltativi: ogni ordine ha il suo numero, come <span class="nb">00-27</span>, da dire al cliente.', 'new'],
                 ['Scegli i piatti e manda', 'Da qui in poi è una comanda come le altre: piatti, note, <b>Manda</b>. In cucina arriva tutto insieme, con il numero, il nome e l’orario.', 'dishes'],
                 ['Ritrovalo', 'Sotto la mappa, in <b>Asporto e senza tavolo</b>, vedi ognuno con il suo orario e se è pronto.', 'list'],
                 ['Consegnalo', 'Aprilo, tocca <b>Conto</b>, incassa e chiudi. Il cliente ha pagato quando ha ordinato? Chiudi solo adesso: fino ad allora resta in cucina.', 'bill'],
@@ -247,7 +271,7 @@ const HELP_TEXTS = [
                 ['Togli il coperto', 'Non sempre serve. Tocca la croce accanto al coperto, al servizio o a un’altra quota fissa: esce solo da questo conto, e la freccia lo rimette.', 'charge'],
                 ['Uno sconto, o un piatto offerto', 'Accanto a ogni piatto il segno di percentuale toglie qualcosa o lo offre. <b>Aggiungi uno sconto</b> vale per tutto il conto.', 'discount'],
                 ['Scegli come dividerlo', '<b>Tutto</b>, <b>Parti uguali</b>, <b>Per persona</b>, <b>Per piatto</b> o <b>Un importo</b>. In parti uguali l’ultima è esattamente ciò che resta, al centesimo.', 'split'],
-                ['Incassa', 'Scegli contanti, carta o buono pasto, aggiungi la mancia se c’è e tocca <b>Incassa {amount}</b>. Ripeti per ogni persona.', 'pay'],
+                ['Incassa', 'Scegli contanti, carta o buono pasto, aggiungi la mancia se c’è e tocca <b>Incassa {amount}</b>. Ripeti per ogni persona. Con <b>Stampa</b> il conto dice come ha pagato ognuno.', 'pay'],
                 ['Chiudi', 'Quando è tutto pagato, <b>Chiudi il conto</b> libera il tavolo.', 'close'],
             ], ['OpenBistro non incassa e non emette scontrini fiscali: segna come ha pagato ognuno.', 'Sconti e quote li toccano la cassa, i responsabili e i titolari. Chi serve ai tavoli e i clienti li vedono, ma non possono cambiarli.', 'Chiuso per sbaglio? Apri il conto dall’elenco e usa <b>Riapri</b>.']],
             'fix' => ['Correggi un errore', 'Un piatto sbagliato, un pagamento sbagliato, un conto chiuso troppo presto: quasi tutto si rimette a posto.', [
@@ -268,20 +292,22 @@ const HELP_TEXTS = [
                 ['Il tavolo si tiene libero da solo', 'Nella mezz’ora prima il tavolo è a strisce sulla mappa e risulta <b>Non disponibile</b>. I minuti si cambiano nelle impostazioni delle prenotazioni.', 'held'],
                 ['Ti serve lo stesso?', 'Tocca il tavolo, scegli <b>Altre persone</b> e poi <b>Aprilo lo stesso</b>. Oppure usa <b>Sposta la prenotazione</b> e dai loro un altro tavolo.', 'force'],
                 ['Quando arrivano', 'Tocca il tavolo o la prenotazione e scegli <b>Sono arrivati</b>: il tavolo si apre con il loro nome.', 'here'],
-                ['Fai prenotare i clienti da soli', 'Nelle impostazioni delle prenotazioni accendi <b>Accetta prenotazioni dal web</b>. Condividi la pagina, o stampa il suo QR code.', 'web'],
-            ], ['Gli orari che i clienti possono scegliere vengono dai tuoi orari di apertura.', 'Nome e contatti vengono cancellati circa trenta giorni dopo la prenotazione.']],
+                ['Fai prenotare i clienti da soli', 'Nelle impostazioni delle prenotazioni accendi <b>Accetta prenotazioni dal web</b>. Condividi la pagina, o stampa il suo QR code. Possono scegliere un giorno entro i prossimi trenta.', 'web'],
+                ['Ferie e serate speciali', 'Nelle stesse impostazioni, o nella <b>Pagina pubblica</b> del menu, tocca <b>Aggiungi una chiusura</b> o <b>Aggiungi un’apertura</b>. In quei giorni valgono questi orari al posto dei soliti, e il motivo si legge anche sul menu.', 'special'],
+            ], ['Gli orari che i clienti possono scegliere vengono dai tuoi orari di apertura.', 'Una data oltre i trenta giorni? La puoi segnare tu, per quando vuoi.', 'Chiudi in un giorno che ha già prenotazioni? L’app te lo dice subito: non si annullano da sole.', 'Nome e contatti vengono cancellati circa trenta giorni dopo la prenotazione.']],
             'qr' => ['Menu e ordini dal tavolo', 'Un codice su ogni tavolo: i clienti leggono il menu e, se vuoi, ordinano da lì.', [
                 ['Scegli cosa possono fare i clienti', 'In <b>Tavoli</b> tocca la matita e apri <b>QR code dei tavoli</b>. Per cominciare, <b>Ordinare, con la conferma dello staff</b> è la scelta più tranquilla.', 'mode'],
                 ['Stampa i codici', '<b>Stampali tutti</b> prepara il foglio da ritagliare. Ogni codice è del suo tavolo e, in una tavolata condivisa, del suo posto.', null],
                 ['Il cliente ordina', 'Inquadra il codice, sceglie i piatti e manda. Non servono app, nome o account. Nella stessa pagina segue i suoi piatti e vede il conto voce per voce, coperto compreso.', 'guest'],
                 ['Tu confermi', 'Il tavolo ti cerca sulla mappa. Aprilo, leggi cosa chiedono e scegli <b>Accetta</b>, che manda tutto in cucina, oppure <b>Rifiuta</b>.', 'confirm'],
+                ['Ti chiamano, o chiedono il conto', 'Nella stessa pagina ci sono “Chiama il cameriere” e “Chiedi il conto”. Sulla tua mappa il tavolo diventa rosso e dice <b>Ti sta chiamando</b> o <b>Chiede il conto</b>: aprilo e tocca <b>Ci penso io</b>.', 'call'],
             ], ['Se il tavolo l’hanno aperto i clienti, ricordati di scrivere quanti sono: fino ad allora il coperto non è nel loro totale, e la pagina glielo dice.', 'Un codice è finito nelle mani sbagliate? Apri il tavolo in quell’elenco e usa <b>Cambia il codice</b>.']],
             'screen' => ['Lo schermo degli ordini', 'Un televisore o un tablet dove i clienti vedono quali numeri sono in preparazione e quali sono pronti.', [
                 ['Accendilo', 'In <b>Tavoli</b> tocca lo schermo accanto alla matita, poi attiva <b>Mostra lo schermo</b>. Ritira al banco anche chi si siede? Aggiungi <b>Anche gli ordini dei tavoli</b>.', 'on'],
                 ['Aprilo sul televisore', 'Scrivi nel suo browser l’indirizzo che trovi lì, oppure scegli <b>Apri lo schermo</b> su un computer collegato. I tre pulsanti in alto servono per il suono, il chiaro o scuro e lo schermo intero: spariscono da soli.', 'tv'],
                 ['Di’ al cliente il suo numero', 'È nel titolo della comanda, per esempio <span class="nb">00-27</span>, e grande in cima al conto stampato di un asporto.', 'number'],
                 ['Al resto pensa la cucina', 'Con <b>Tutto pronto</b> il numero passa da “In preparazione” a “Stiamo servendo”. Sparisce quando segni i piatti come <b>Servito</b>, o chiudi il conto.', 'ready'],
-            ], ['Dopo <span class="nb">99-99</span> i numeri ricominciano da soli da <span class="nb">00-01</span>; non ricominciano ogni giorno.', 'Sullo schermo ci sono solo numeri: mai nomi, telefoni o piatti.', 'Stampa il suo QR code: i clienti seguono gli ordini dal proprio telefono mentre fanno due passi.']],
+            ], ['Dopo <span class="nb">99-99</span> i numeri ricominciano da soli da <span class="nb">00-01</span>, saltando quelli ancora in uso; non ricominciano ogni giorno. Li vuoi più lunghi? <a href="help.php?guide=settings&amp;lang=it">Ecco come</a>.', 'Sullo schermo ci sono solo numeri: mai nomi, telefoni o piatti.', 'Stampa il suo QR code: i clienti seguono gli ordini dal proprio telefono mentre fanno due passi.']],
             'shifts' => ['Turni dello staff', 'La settimana di tutti, che lo staff vede solo quando è pronta.', [
                 ['Aggiungi un turno', 'In <b>Turni</b> tocca <b>Nuovo turno</b>: persona, giorni e orari. Gli orari più usati sono a un tocco.', 'new'],
                 ['Guarda tutta la settimana', 'Su uno schermo largo hai una riga per persona, su un telefono un elenco per giorno. <b>Mese</b> mostra il mese intero.', 'week'],
@@ -292,12 +318,19 @@ const HELP_TEXTS = [
                 ['Cosa si vende, e quando', 'I piatti più e meno venduti, gli incassi per giorno, le ore più piene e quanto restano occupati i tavoli.', 'dishes'],
                 ['Per il commercialista', '<b>Scarica</b> prepara un file per un foglio di calcolo: conti, giorni, piatti, oppure tasse per aliquota.', 'files'],
             ], ['Non ci sono numeri sulle singole persone dello staff, per scelta.']],
-            'settings' => ['Coperto, tasse e mance', 'Quello che imposti una volta, e poi trovi su ogni conto.', [
-                ['Coperto e servizio', 'In <b>Impostazioni</b> scrivi il coperto a persona e, se lo applichi, il servizio in percentuale.', 'cover'],
+            'cover' => ['Coperto e quote fisse', 'Quello che ogni tavolo paga oltre ai piatti, e come toglierlo quando non serve.', [
+                ['Coperto e servizio', 'In <b>Impostazioni</b> scrivi il coperto a persona e, se lo applichi, il servizio in percentuale. Ogni tavolo che si apre li ha già.', 'set'],
                 ['Altre quote fisse', 'Pane, musica dal vivo, terrazza: con <b>Aggiungi una quota</b> dai un nome e un importo, a persona o una volta per tutto il conto. Fino a otto.', 'fees'],
+                ['Togline una da un conto', 'Nel <b>Conto</b> di un tavolo tocca la crocetta accanto alla quota: esce solo da questo conto. La freccia che prende il suo posto la rimette.', 'off'],
+                ['Cosa vedono i clienti', 'Nella pagina del tavolo leggono com’è fatto il totale, voce per voce. Non possono togliere niente.', 'guest'],
+                ['Quando il tavolo lo aprono i clienti', 'Con il QR code nessuno ha ancora detto quanti sono. Te lo ricorda la comanda: tocca <b>Scrivilo</b>, così il coperto è giusto.', 'people'],
+            ], ['Queste voci sono scritte nel menu pubblico e valgono solo ai tavoli: un asporto non ne paga nessuna.', 'Un tavolo tiene le quote di quando si è seduto, anche se dopo le cambi.', 'Le tolgono la cassa, i responsabili e i titolari; un cameriere le vede, ma non può cambiarle.', 'Se puoi chiedere il coperto dipende da dove sei: chiedi al commercialista.']],
+            'settings' => ['Tasse, mance, valuta e numeri', 'Quello che imposti una volta, e poi trovi su ogni ordine e ogni conto.', [
                 ['Tasse', 'Scrivi le tue aliquote e scegli la principale. Ogni categoria o piatto può averne un’altra, e puoi scrivere il prezzo con la tassa o senza.', 'taxes'],
                 ['Mance', 'Accendi <b>Segna le mance</b> se vuoi annotarle quando qualcuno paga. Restano fuori dall’incasso.', null],
-            ], ['Tutte queste voci sono scritte nel menu pubblico e valgono solo ai tavoli: un asporto non ne paga nessuna. Un tavolo tiene quelle di quando si è seduto.', 'Le aliquote giuste, e se puoi chiedere il coperto, dipendono da dove sei: chiedi al commercialista.', 'Anche la valuta è in <b>Impostazioni</b>, alla voce <b>Preferenze</b>: ci sono tutte quelle in uso nel mondo.']],
+                ['Valuta', 'È in <b>Impostazioni</b>, alla voce <b>Preferenze</b>. Ci sono tutte quelle in uso nel mondo, ognuna con i suoi decimali. I prezzi non vengono convertiti: sceglila prima di scrivere il menu.', 'currency'],
+                ['Numeri degli ordini', 'Sempre in <b>Impostazioni</b>, alla voce <b>Numeri degli ordini</b>, scegli <b>Come sono scritti</b>: a coppie come <span class="nb">00-27</span>, tutti uniti, o più lunghi. Gli ordini già aperti tengono il loro numero.', 'numbers'],
+            ], ['Le aliquote giuste dipendono da dove sei: chiedi al commercialista.', 'Il coperto e le altre quote fisse hanno <a href="help.php?guide=cover&amp;lang=it">una guida tutta loro</a>.']],
             'account' => ['Il tuo account', 'Tema, lingua, modi di accedere e cosa fare con i tuoi dati.', [
                 ['Tema e lingua', 'Tocca le tue iniziali e apri <b>Il mio account</b>. In <b>Tema e lingua</b> scegli come vedi l’app: per gli altri non cambia nulla.', 'look'],
                 ['Accedi più in fretta', 'In <b>Modi di accedere</b> collega Google o SavAccount. Il codice via email continua a funzionare.', 'ways'],
@@ -315,7 +348,7 @@ const HELP_TEXTS = [
             ['Cosa succede se cade la connessione?', 'Quello che hai già mandato è al sicuro. I piatti che stavi scegliendo restano sul tuo schermo e li puoi mandare quando la connessione torna. Senza connessione l’app non può ricevere o mandare comande.'],
             ['Due persone possono lavorare sullo stesso tavolo?', 'Sì. Ognuna vede quello che manda l’altra.'],
             ['Ho mandato un piatto sbagliato. E adesso?', 'Toccalo nella comanda e scegli <b>Annulla il piatto</b>: esce dal conto e la cucina viene avvisata.'],
-            ['Come sono numerati gli ordini?', 'Da <span class="nb">00-01</span> a <span class="nb">99-99</span>, poi di nuovo da <span class="nb">00-01</span>, continuando da un giorno all’altro. Tavoli e asporto hanno lo stesso conteggio, quindi due ordini aperti non hanno mai lo stesso numero.'],
+            ['Come sono numerati gli ordini?', 'Da <span class="nb">00-01</span> a <span class="nb">99-99</span>, poi di nuovo da <span class="nb">00-01</span>, continuando da un giorno all’altro. Tavoli e asporto hanno lo stesso conteggio, e un numero ancora in uso viene saltato: due ordini aperti non hanno mai lo stesso. Nelle <a href="help.php?guide=settings&amp;lang=it">impostazioni</a> puoi scegliere numeri più lunghi, o senza trattino.'],
             ['Posso cambiare la valuta?', 'Sì. Ogni locale ha la sua, in <b>Impostazioni</b>: euro, dollari, sterline, yen e tutte le altre in uso, ognuna con i suoi decimali. Gli importi non vengono convertiti: sceglila prima di scrivere i prezzi.'],
             ['I clienti possono togliersi il coperto da soli?', 'No. Nella pagina del tavolo lo leggono, insieme alle altre quote. Solo la cassa, un responsabile o un titolare può toglierlo da un conto.'],
             ['Un cameriere ha dimenticato il PIN', 'Un titolare o un responsabile apre la persona in <b>Staff</b> e ne scrive uno nuovo.'],
@@ -333,6 +366,24 @@ function demo_film(string $lang): string
     $t = HELP_TEXTS[$lang];
     $v = static fn(string $f): string => $f . '?v=' . (@filemtime(dirname(__DIR__) . '/' . $f) ?: 1);
     return '<figure class="film"><video src="' . $v("assets/video/demo-$lang.mp4") . '" poster="' . $v("assets/video/demo-$lang.webp") . '" width="1920" height="1080" controls muted playsinline preload="none" aria-label="' . $t['demo'] . '" data-again="' . $t['again'] . '"></video><figcaption>' . $t['demo_text'] . '</figcaption></figure>';
+}
+
+/**
+ * The film of a guide on each device: [address, poster, width, height, seconds, when each step begins]. The tablet has the one of the
+ * computer. They are recorded from the real app, and lib/films.php says how long they are; not every guide has one.
+ */
+function help_film(string $guide, string $lang): array
+{
+    static $films = null;
+    $films ??= require __DIR__ . '/films.php';
+    $out = [];
+    foreach (HELP_DEVICES as $device => $_) {
+        $name = "$guide-$lang" . ($device === 'phone' ? '' : '-d');
+        if (!isset($films[$name])) return [];
+        $v = static fn(string $f): string => "assets/video/$f?v=" . (@filemtime(dirname(__DIR__) . "/assets/video/$f") ?: 1);
+        $out[$device] = [$v("$name.mp4"), $v("$name.webp"), ...($device === 'phone' ? [810, 1440] : [1600, 900]), ...$films[$name]];
+    }
+    return $out;
 }
 
 /** The same, for search engines. */
@@ -376,6 +427,8 @@ function help_data(string $guide, string $lang): array
     if ($guide === '') return ['@context' => 'https://schema.org', '@type' => 'FAQPage', 'inLanguage' => $lang, 'mainEntity' => array_map(fn($q) => ['@type' => 'Question', 'name' => $q[0], 'acceptedAnswer' => ['@type' => 'Answer', 'text' => $plain($q[1])]], $t['faq'])];
     [$title, $about, $steps] = $t['guides'][$guide];
     $url = SITE_URL . html_entity_decode(help_url($guide, $lang));
-    return ['@context' => 'https://schema.org', '@type' => 'HowTo', 'name' => $title, 'description' => $about, 'inLanguage' => $lang, 'step' => array_map(fn($i) => ['@type' => 'HowToStep', 'position' => $i + 1, 'name' => $steps[$i][0], 'text' => $plain($steps[$i][1]), 'url' => "$url#step-" . ($i + 1)]
+    $film = help_film($guide, $lang)['computer'] ?? null;
+    $video = $film ? ['video' => ['@type' => 'VideoObject', 'name' => $title, 'description' => $about, 'inLanguage' => $lang, 'thumbnailUrl' => SITE_URL . "assets/video/$guide-$lang-d.webp", 'contentUrl' => SITE_URL . "assets/video/$guide-$lang-d.mp4", 'uploadDate' => '2026-12-29T12:00:00+01:00', 'duration' => 'PT' . round($film[4]) . 'S']] : [];
+    return ['@context' => 'https://schema.org', '@type' => 'HowTo', 'name' => $title, 'description' => $about, 'inLanguage' => $lang] + $video + ['step' => array_map(fn($i) => ['@type' => 'HowToStep', 'position' => $i + 1, 'name' => $steps[$i][0], 'text' => $plain($steps[$i][1]), 'url' => "$url#step-" . ($i + 1)]
         + ($steps[$i][2] ? ['image' => SITE_URL . "assets/help/$guide-{$steps[$i][2]}-$lang.webp"] : []), array_keys($steps))];
 }

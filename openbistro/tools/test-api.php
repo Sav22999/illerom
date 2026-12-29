@@ -476,6 +476,28 @@ ok('an empty one is cancelled', $w->call('order.cancel', $on + ['id' => $take['i
     $last = $away('Verdi');
     $first = $away();
     ok('after 99-99 it begins again, and does not take a number still in use', $last['code'] === '99-99' && $last['number'] === 9999 && $first['code'] === '00-02', [$last['code'], $first['code']]);
+    // other shapes: what is open keeps its number as it was written, and nobody gets it again
+    $was = $pdo->query("SELECT * FROM ob_venues WHERE id = $vid")->fetch(PDO::FETCH_ASSOC);
+    $venue = ['id' => $vid, 'name' => $was['name'], 'kind' => $was['kind'], 'address' => $was['address'], 'city' => $was['city'], 'phone' => $was['phone'], 'email' => $was['email'], 'website' => $was['website'], 'currency' => $was['currency'], 'timezone' => $was['timezone'], 'lockMinutes' => (int)$was['lock_minutes']];
+    err('a shape that is not one', $anna->call('venue.save', $venue + ['numberShape' => '9']), 'bad_request');
+    $made = [];
+    foreach ([['4', 9998, '9999', '0004'], ['5', 9999, '10000', '10001'], ['5', 99998, '99999', '00005'], ['3-3', 99999, '100-000', '100-001'], ['3-3', 999998, '999-999', '000-006'], ['2-2-2', 27, '00-00-28', '00-00-29'], ['2-2', 123456, '00-07', '00-08']] as [$shape, $from, $a, $b]) {
+        $anna->call('venue.save', $venue + ['numberShape' => $shape]);
+        if ($shape === '4') foreach (['99-99', '00-02'] as $i => $x) ok("the one that is open is still $x", $w->call('order', null, $on + ['id' => [$last, $first][$i]['id']])['order']['code'] === $x);
+        $pdo->exec("UPDATE ob_venues SET last_number = $from WHERE id = $vid");
+        $two = [$away(), $away()];
+        array_push($made, ...$two);
+        if ($shape === '4') { ok('9999 is taken: from 9998 it goes on to the first free one', array_column($two, 'number') === [3, 4] && $two[0]['code'] === '0003', array_column($two, 'code')); continue; }
+        ok("numbers written $shape", array_column($two, 'code') === [$a, $b], array_column($two, 'code'));
+    }
+    ok('no number is on two open orders', count(array_unique($n = array_column($w->call('floor', null, $on)['orders'], 'number'))) === count($n), $n);
+    // a closed bill that is opened again when its number has gone to somebody else
+    $pdo->exec("UPDATE ob_orders SET status = 'closed', closed_at = UTC_TIMESTAMP(), total = 0 WHERE id = {$made[0]['id']}");
+    $pdo->exec("UPDATE ob_venues SET last_number = 2 WHERE id = $vid");
+    ok('a number that nobody has any more can come back', ($again = $away())['number'] === 3 && $again['code'] === '00-03', $again['code']);
+    $back = $c->call('bill.reopen', $on + ['id' => $made[0]['id']])['order'];
+    ok('and who had it before gets a new one, if the bill is opened again', $back['number'] === 9 && $back['code'] === '00-09', $back['code']);
+    foreach ([...$made, $again] as $x) $w->call('order.cancel', $on + ['id' => $x['id']]);
     $screenCode = 'abcdefgh';
     $screen = function (array $more = []) use ($port, &$screenCode): array { return (new Browser($port))->call('screen', null, ['code' => $screenCode] + $more); };
     err('no screen until it is turned on', $screen(), 'not_found');
@@ -732,6 +754,48 @@ ok('a customer books, the venue must confirm', ($made['status'] ?? '') === 'aske
 ok('both are told', str_contains(mails(), 'to verdi@example.com: Richiesta di prenotazione da Da Anna') || str_contains(mails(), 'to verdi@example.com: Richiesta di prenotazione'), substr(mails(), -600));
 ok('now it is full', array_column($anon->call('book.slots', null, ['venue' => 'da-anna', 'day' => $tomorrow, 'people' => 1])['slots'], 1, 0)['20:30'] === false);
 err('so nobody else gets in', $guest->call('book.send', ['people' => 1, 'name' => 'Neri'] + $send), 'slot_taken');
+(function () use ($anna, $w, $k, $anon, $on, $set, $tomorrow, $port, $pdo, $vid): void {
+    $slots = fn(string $day, int $n = 1) => $anon->call('book.slots', null, ['venue' => 'da-anna', 'day' => $day, 'people' => $n]);
+    $day = fn(int $n) => date('Y-m-d', strtotime("$tomorrow +$n days"));
+    err('not more than 30 days ahead', $anna->call('booking.settings', ['days' => 31] + $set), 'bad_request');
+    ok('30 is fine', $anna->call('booking.settings', ['days' => 30] + $set)['ok']);
+    ok('the thirtieth day is there', $slots($day(29))['ok'] ?? false);
+    err('the one after is not', $slots($day(30)), 'date_invalid');
+    $pdo->exec("UPDATE ob_venues SET book_days = 365 WHERE id = $vid");
+    err('not even where a longer time was chosen before', $slots($day(30)), 'date_invalid');
+    ok('and the settings say 30', $w->call('bookings', null, $on)['settings']['days'] === 30);
+    ok('the staff can write any day', ($far = $w->call('booking.save', $on + ['name' => 'Lontani', 'people' => 2, 'day' => $day(200), 'time' => '20:00'])['id'] ?? 0) > 0);
+    $w->call('booking.status', $on + ['id' => $far, 'status' => 'cancelled']);
+    $anna->call('booking.settings', $set);
+
+    err('a waiter does not close the venue', $w->call('special.save', $on + ['from' => $day(2), 'closed' => true]), 'unauthenticated');
+    $shut = $anna->call('special.save', $on + ['from' => $day(2), 'to' => $day(4), 'closed' => true, 'note' => 'Ferie']);
+    ok('a closing', $shut['special'] === [['from' => $day(2), 'to' => $day(4), 'hours' => [], 'note' => 'Ferie']] && $shut['outside'] === [], $shut);
+    ok('nobody books in those days', array_map(fn($n) => [$slots($day($n))['closed'], $slots($day($n))['slots'] === [], $slots($day($n))['note']], [1, 2, 4, 5]) === [[false, false, ''], [true, true, 'Ferie'], [true, true, 'Ferie'], [false, false, '']]);
+    err('not two for the same day', $anna->call('special.save', $on + ['from' => $day(4), 'closed' => false, 'hours' => [['18:00', '20:00']]]), 'special_overlap');
+    err('an opening needs its hours', $anna->call('special.save', $on + ['from' => $day(6), 'closed' => false, 'hours' => []]), 'hours_invalid');
+    err('the end before the start', $anna->call('special.save', $on + ['from' => $day(6), 'to' => $day(5), 'closed' => true]), 'special_dates');
+    err('a day that is over', $anna->call('special.save', $on + ['from' => $day(-9), 'to' => $day(-8), 'closed' => true]), 'special_dates');
+    err('a day that is not one', $anna->call('special.save', $on + ['from' => '2027-02-30', 'closed' => true]), 'date_invalid');
+    $open = $anna->call('special.save', $on + ['from' => $day(6), 'closed' => false, 'hours' => [['18:00', '20:00']], 'note' => 'Aperitivo']);
+    ok('an opening with its own hours', array_column($slots($day(6))['slots'], 0) === ['18:00', '18:30', '19:00'], $slots($day(6)));
+    ok('in order', array_column($open['special'], 'from') === [$day(2), $day(6)]);
+    // the evening of tomorrow has the booking of Rossi and the one of Verdi, at 20:00 and 20:30
+    $late = $anna->call('special.save', $on + ['from' => $tomorrow, 'closed' => false, 'hours' => [['12:00', '15:00']]]);
+    ok('it says who had already booked outside those hours', $late['outside'] === [$tomorrow, $tomorrow], $late);
+    ok('the staff sees it on that day', ($d = $w->call('bookings', null, $on + ['day' => $tomorrow]))['special']['hours'] === [['12:00', '15:00']] && $d['shut'] === false && count($d['specials']) === 3, $d);
+    ok('and still writes bookings there', ($x = $w->call('booking.save', $on + ['name' => 'Amici', 'people' => 2, 'day' => $day(3), 'time' => '20:00'])['id'] ?? 0) > 0);
+    $w->call('booking.status', $on + ['id' => $x, 'status' => 'cancelled']);
+    $moved = $anna->call('special.save', $on + ['was' => $day(2), 'from' => $day(3), 'to' => $day(4), 'closed' => true, 'note' => '<b>Ferie</b>']);
+    ok('changed', array_column($moved['special'], 'from') === [$tomorrow, $day(3), $day(6)] && $slots($day(2))['closed'] === false, $moved);
+    err('one that is not there', $anna->call('special.delete', $on + ['was' => $day(2)]), 'not_found');
+    $c = curl_init("http://127.0.0.1:$port/openbistro/m/da-anna?lang=en");
+    curl_setopt($c, CURLOPT_RETURNTRANSFER, true);
+    $html = (string)curl_exec($c);
+    ok('they are on the page of the menu', str_contains($html, 'Special openings and closings') && str_contains($html, '&lt;b&gt;Ferie&lt;/b&gt;') && !str_contains($html, '<b>Ferie</b>') && str_contains($html, '18:00–20:00') && str_contains($html, '"specialOpeningHoursSpecification":[{'), substr($html, -1500));
+    foreach ([$tomorrow, $day(3), $day(6)] as $x) $gone = $anna->call('special.delete', $on + ['was' => $x]);
+    ok('removed', $gone['special'] === [] && $slots($day(3))['closed'] === false);
+})();
 $wait = $w->call('bookings', null, $on)['waiting'];
 ok('it is waiting for an answer', count($wait) === 1 && $wait[0]['name'] === 'Verdi' && $wait[0]['source'] === 'web', $wait);
 $w->call('booking.status', $on + ['id' => $wait[0]['id'], 'status' => 'confirmed']);

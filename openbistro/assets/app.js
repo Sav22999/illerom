@@ -178,7 +178,10 @@ async function boot() {
   }
   if (!S.config.installed) { put(main, errorBox({ code: 'not_installed' })); return; }
   window.Identity?.setup({ name: 'OpenBistro', api: '../api/index.php', page: 'app', lang: getLang, accept: 'acceptTerms', google: (slot, done) => S.config.googleClientId && mountGoogle(slot, done), acceptUrl: () => '../terms.html' + (getLang() === 'en' ? '#en' : '') });
-  addEventListener('hashchange', route);
+  addEventListener('hashchange', (e) => {
+    if (e.newURL !== e.oldURL) document.querySelectorAll('sav-dialog').forEach((d) => d.hide()); // "back" on a phone: no window stays over another page
+    route();
+  });
   shell();
   route();
   if ('serviceWorker' in navigator && isSecureContext) navigator.serviceWorker.register('../sw.js?v=' + VERSION, { scope: '../' }).catch(() => {});

@@ -15,6 +15,7 @@ const LATER_COLUMNS = [
         'lang2' => "CHAR(2) NOT NULL DEFAULT '' COMMENT 'the second language of the menu, if any'",
         'soldout_hide' => "TINYINT UNSIGNED NOT NULL DEFAULT 0 COMMENT 'what is proposed for a dish that runs out: 0 in grey, 1 hidden'",
         'hours' => "TEXT NULL COMMENT 'opening hours, JSON: seven lists of [from, to], Monday first'",
+        'special' => "TEXT NULL COMMENT 'special openings and closings, JSON: [{from, to, hours, note}], with no hours it is closed'",
         'cover' => 'INT UNSIGNED NOT NULL DEFAULT 0',
         'fees' => "TEXT NULL COMMENT 'fixed charges beside the cover, JSON (lib/charges.php)'",
         'tips' => "TINYINT UNSIGNED NOT NULL DEFAULT 0 COMMENT 'the till also writes down the tips'",
@@ -31,7 +32,8 @@ const LATER_COLUMNS = [
         'book_minutes' => 'SMALLINT UNSIGNED NOT NULL DEFAULT 120',
         'book_days' => 'SMALLINT UNSIGNED NOT NULL DEFAULT 30',
         'book_hold' => "SMALLINT UNSIGNED NOT NULL DEFAULT 30 COMMENT 'minutes before a booking from which its table is no longer free (0: always free)'",
-        'last_number' => "SMALLINT UNSIGNED NOT NULL DEFAULT 0 COMMENT 'the number of the last order, 1 to 9999'",
+        'last_number' => "INT UNSIGNED NOT NULL DEFAULT 0 COMMENT 'the number of the last order'",
+        'number_shape' => "VARCHAR(8) CHARACTER SET ascii NOT NULL DEFAULT '2-2' COMMENT 'how the numbers of the orders are written: one of NUMBER_SHAPES (lib/orders.php)'",
         'screen_code' => "VARCHAR(12) CHARACTER SET ascii NULL COMMENT 'the address of the public screen of the orders, once it has been turned on'",
         'screen_on' => 'TINYINT UNSIGNED NOT NULL DEFAULT 0',
         'screen_tables' => "TINYINT UNSIGNED NOT NULL DEFAULT 0 COMMENT 'the screen also shows the orders of the tables'",
@@ -50,6 +52,7 @@ const LATER_COLUMNS = [
         'chairs' => "VARCHAR(255) CHARACTER SET ascii NOT NULL DEFAULT '' COMMENT 'chairs lent by other tables (table:how many)'",
         'tax_name' => "VARCHAR(40) NOT NULL DEFAULT ''", 'tax_rate' => "DECIMAL(5,2) UNSIGNED NULL COMMENT 'of the cover and of the fixed charges'",
         'fees' => "TEXT NULL COMMENT 'the fixed charges of the venue when it was opened, JSON'", 'waived' => "VARCHAR(80) CHARACTER SET ascii NOT NULL DEFAULT '' COMMENT 'charges taken off this bill: cover, service, f1, f2'",
+        'code' => "VARCHAR(9) CHARACTER SET ascii NOT NULL DEFAULT '' COMMENT 'the number as it was written when the order was opened; empty: 00-01'",
         'ref' => "VARCHAR(64) CHARACTER SET ascii NULL COMMENT 'the number of the order in the program that sent it'"],
     'users' => ['can_api' => "TINYINT UNSIGNED NOT NULL DEFAULT 0 COMMENT 'may create API keys (an administrator turns it on)'", 'google_sub' => 'VARCHAR(64) CHARACTER SET ascii COLLATE ascii_bin NULL'],
 ];
@@ -129,7 +132,7 @@ function work_tables(string $p, string $e): array
         "CREATE TABLE IF NOT EXISTS `{$p}orders` (
             `id` BIGINT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY,
             `venue_id` INT UNSIGNED NOT NULL,
-            `number` INT UNSIGNED NOT NULL COMMENT '1 to 9999, then 1 again: written 00-01 to 99-99',
+            `number` INT UNSIGNED NOT NULL COMMENT 'from 1 to the last one of the shape, then 1 again',
             `kind` ENUM('table','takeaway') NOT NULL DEFAULT 'table',
             `table_id` INT UNSIGNED NULL,
             `table_name` VARCHAR(80) NOT NULL DEFAULT '',
@@ -434,6 +437,7 @@ function install_schema(PDO $pdo, string $p, int $from): void
     if (!$keys) $pdo->exec("ALTER TABLE `{$p}venues` ADD UNIQUE KEY `uq_slug` (`slug`)");
     // until then the numbers began again every day: the count goes on from the last one of today
     if ($from > 0 && $from < 12) $pdo->exec("UPDATE `{$p}venues` v SET last_number = LEAST(9999, COALESCE((SELECT MAX(o.number) FROM `{$p}orders` o WHERE o.venue_id = v.id AND o.opened_at > UTC_TIMESTAMP() - INTERVAL 1 DAY), 0)) WHERE last_number = 0");
+    if ($from > 0 && $from < 14) $pdo->exec("ALTER TABLE `{$p}venues` MODIFY `last_number` INT UNSIGNED NOT NULL DEFAULT 0 COMMENT 'the number of the last order'"); // it stopped at 65535
     $keys = $pdo->query("SHOW INDEX FROM `{$p}venues` WHERE Key_name = 'uq_screen'")->fetchAll();
     if (!$keys) $pdo->exec("ALTER TABLE `{$p}venues` ADD UNIQUE KEY `uq_screen` (`screen_code`)");
     $keys = $pdo->query("SHOW INDEX FROM `{$p}orders` WHERE Key_name = 'uq_ref'")->fetchAll();

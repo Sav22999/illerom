@@ -199,13 +199,13 @@ async function bill(box, v, id, live) {
     } }] });
   }
 
-  /** What comes out of the printer: narrow, black on white. */
+  /** What comes out of the printer: narrow, black on white. Once something is paid it says how, one row for each payment. */
   function drawPaper() {
     const T = o.totals, s = d.venue;
     const r = (a, n) => h('div', h('span', a), h('span', money(n, cur)));
     put(paper, h('h1', s.name), h('p', [s.address, s.city].filter(Boolean).join(', ')), s.phone ? h('p', s.phone) : null, h('hr'), o.tableName ? h('p.l', `${orderName(o)} · ${t('number_n', { n: o.code })}`) : [h('p.your-n', t('your_number'), h('b', o.code)), o.name ? h('p.l', o.name) : null], h('p.l', new Intl.DateTimeFormat(loc(), { dateStyle: 'medium', timeStyle: 'short', timeZone: v.timezone }).format(new Date(o.closed || Date.now()))), h('hr'),
       o.lines.filter(counts).map((l) => [r(`${l.qty} × ${l.name}`, l.price * l.qty), described(l) ? h('p.l.s', described(l)) : null, l.full === null ? null : h('p.l.s', `${cutText(l, cur)} (${money(l.full * l.qty, cur)})`)]), h('hr'), o.charges.filter((c) => !c.off && c.amount).map((c) => r(c.kind === 'person' ? `${o.people} × ${chargeName(c)}` : c.kind === 'percent' ? `${chargeName(c)} ${number(c.each)}%` : chargeName(c), c.amount)), T.discount ? r(t('discount'), -T.discount) : null,
-      h('div.t', h('span', t('total')), h('span', money(T.total, cur))), open() && T.paid ? [r(t('already_paid'), -T.paid), r(t('to_pay_now'), T.rest)] : null, h('hr'), h('p', t('not_fiscal')));
+      h('div.t', h('span', t('total')), h('span', money(T.total, cur))), o.payments.filter((p) => !p.voided).map((p) => r(t('slip_' + (METHODS[p.method] ? p.method : 'other')), p.amount)), open() && T.paid && T.rest ? r(t('to_pay_now'), T.rest) : null, h('hr'), h('p', t('not_fiscal')));
   }
 
   add(box, head, h('div.till', left, right), paper);

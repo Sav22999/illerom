@@ -46,7 +46,7 @@ switch ($route) {
     case 'GET venue':
         [, $v] = api_key('');
         send_json(['ok' => true, 'venue' => ['id' => (int)$v['id'], 'name' => $v['name'], 'kind' => $v['kind'], 'address' => $v['address'], 'city' => $v['city'], 'phone' => $v['phone'], 'website' => $v['website'], 'currency' => $v['currency'], 'timezone' => $v['timezone'], 'language' => $v['lang'],
-            'cover' => (int)$v['cover'], 'service' => (float)$v['service'], 'fees' => fees_of($v), 'hours' => hours_of($v), 'menuUrl' => (int)$v['menu_public'] ? public_url($v) : null]]);
+            'cover' => (int)$v['cover'], 'service' => (float)$v['service'], 'fees' => fees_of($v), 'hours' => hours_of($v), 'special' => specials_of($v), 'menuUrl' => (int)$v['menu_public'] ? public_url($v) : null]]);
 
     case 'GET menu':
         [, $v] = api_key('menu.read');

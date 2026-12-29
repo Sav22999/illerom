@@ -32,8 +32,12 @@ $types = ['restaurant' => 'Restaurant', 'pizzeria' => 'Restaurant', 'bar' => 'Ba
 $d = CURRENCY_DIGITS[$v['currency']] ?? 2;
 $week = [];
 foreach (hours_of($v) as $n => $spans) foreach ($spans as [$a, $b]) $week[] = ['@type' => 'OpeningHoursSpecification', 'dayOfWeek' => 'https://schema.org/' . PUBLIC_TEXTS['en']['days'][$n], 'opens' => $a, 'closes' => $b];
+// the special days of the next two months; closed is written as opening and closing at midnight
+$soon = array_values(array_filter(specials_of($v), fn($s) => $s['from'] <= venue_now($v)->modify('+60 days')->format('Y-m-d') && $s['to'] >= venue_now($v)->format('Y-m-d')));
+$special = [];
+foreach ($soon as $s) foreach ($s['hours'] ?: [['00:00', '00:00']] as [$a, $b]) $special[] = ['@type' => 'OpeningHoursSpecification', 'validFrom' => $s['from'], 'validThrough' => $s['to'], 'opens' => $a, 'closes' => $b];
 $data = array_filter(['@context' => 'https://schema.org', '@type' => $types[$v['kind']] ?? 'FoodEstablishment', 'name' => $v['name'], 'description' => $v['about'], 'url' => $url, 'telephone' => $v['phone'], 'sameAs' => $v['website'], 'currenciesAccepted' => $v['currency'],
-    'address' => $v['address'] !== '' || $v['city'] !== '' ? array_filter(['@type' => 'PostalAddress', 'streetAddress' => $v['address'], 'addressLocality' => $v['city']]) : null, 'openingHoursSpecification' => $week,
+    'address' => $v['address'] !== '' || $v['city'] !== '' ? array_filter(['@type' => 'PostalAddress', 'streetAddress' => $v['address'], 'addressLocality' => $v['city']]) : null, 'openingHoursSpecification' => $week, 'specialOpeningHoursSpecification' => $special,
     'hasMenu' => ['@type' => 'Menu', 'url' => $here, 'inLanguage' => $dishLang, 'hasMenuSection' => array_map(fn($c) => ['@type' => 'MenuSection', 'name' => $c['name'], 'hasMenuItem' => array_map(fn($i) => array_filter(['@type' => 'MenuItem', 'name' => $i['name'], 'description' => $i['description'],
         'image' => $i['image'] ? app_url() . $i['image'] : null, 'suitableForDiet' => in_array('vegan', $i['tags'], true) ? 'https://schema.org/VeganDiet' : (in_array('vegetarian', $i['tags'], true) ? 'https://schema.org/VegetarianDiet' : null),
         'offers' => ['@type' => 'Offer', 'price' => number_format($i['price'] / 10 ** $d, $d, '.', ''), 'priceCurrency' => $v['currency'], 'availability' => 'https://schema.org/' . ($i['soldOut'] ? 'OutOfStock' : 'InStock')]]), $c['items'])], $menu)]]);
@@ -66,6 +70,9 @@ page_top($lang, $x, ['title' => $title, 'description' => $text, 'index' => (bool
 <?php endif;
 if ($week): $today = (int)venue_now($v)->format('N') - 1; ?>
     <section class="cat"><h2><?= $x['hours'] ?></h2><dl class="week"><?php foreach (hours_of($v) as $n => $spans): ?><div<?= $n === $today ? ' class="today"' : '' ?>><dt><?= $x['days'][$n] ?></dt><dd><?= $spans ? implode(', ', array_map(fn($s) => $s[0] . '–' . $s[1], $spans)) : $x['closed'] ?></dd></div><?php endforeach; ?></dl></section>
+<?php endif;
+if ($soon): ?>
+    <section class="cat"><h2><?= $x['special'] ?></h2><dl class="week special"><?php foreach ($soon as $s): ?><div><dt><?= special_days($s, $x) . ($s['note'] !== '' ? '<small>' . e($s['note']) . '</small>' : '') ?></dt><dd><?= $s['hours'] ? implode(', ', array_map(fn($p) => $p[0] . '–' . $p[1], $s['hours'])) : $x['closed'] ?></dd></div><?php endforeach; ?></dl></section>
 <?php endif; ?>
 </main>
 <?php

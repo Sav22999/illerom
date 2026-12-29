@@ -6,6 +6,7 @@ import { h, put, add, icon, btn, primary, dialog, ask, title, item, badge, empty
 import { timesText } from './times.js';
 import { t, getLang, has } from './i18n.js';
 import { code, tag } from './lang.js';
+import { specialCard } from './special.js';
 import { api } from './store.js';
 import { route } from './app.js';
 import { qrSvg } from './qr.js';
@@ -323,5 +324,6 @@ function publicPage(box, v, m) {
     h('sav-card', h('div.stack', title(t('langs')), h('div.two', lang, lang2))),
     h('sav-card', h('div.stack', out)),
     h('sav-card', h('div.stack', title(t('hours'), 2, { subtitle: t('hours_help') }), hours.box)),
+    specialCard(v, p.special),
     h('div.row.end.bar', btn(t('cancel'), { size: 'lg', onclick: back }), primary(t('save'), { size: 'lg', onclick: save }))));
 }

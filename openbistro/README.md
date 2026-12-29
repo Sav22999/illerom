@@ -33,8 +33,13 @@ The project is built one phase at a time, each usable by itself:
   A venue can make **figures** of its own (`figure.save`: a sommelier, a rider…) with a name, a description, an icon and a
   colour: each one is built on a role, and its permissions are those of that role, so nothing else has to know about them.
 - **The public menu** is `m/<address>`, drawn by the server; photos are drawn again, smaller, into `storage/<venue>/`.
-- **Orders have a number** from 1 to 9999, written in two pairs (`order_code()`: 00-01 … 99-99), then 1 again. The count is the
-  one of the venue (`venues.last_number`), for tables and takeaways together, and goes on from one day to the next.
+- **Orders have a number**, written in the shape the venue has chosen (`NUMBER_SHAPES`; the usual one is 00-01 … 99-99), and
+  after the last one of the shape it is 1 again. The count is the one of the venue (`venues.last_number`), for tables and
+  takeaways together, and goes on from one day to the next. A number on an open order is skipped, whatever its shape; what
+  customers have in their hands does not change (`orders.code` keeps the number as it was written).
+- **Days that are not like the others** are in `venues.special`: from, to, and the hours, none when it is closed. `hours_on()`
+  in `lib/work.php` is the only place that puts them together with the usual hours.
+- **Customers book at most 30 days ahead** (`BOOK_DAYS`); the staff any day.
 - **The screen of the orders** is `screen/<code>`, off until the venue turns it on (`screen.settings`). It gives only numbers:
   being prepared until every dish is ready, then ready until the dishes are served or the bill is closed (`on_screen()`).
 - **Charges** (`lib/charges.php`) are the cover, the service and up to eight more with a name, for each person or once per bill
@@ -68,6 +73,7 @@ The project is built one phase at a time, each usable by itself:
 | `screen/`, `assets/screen.js` | The public screen of the orders, for a television: a plain script, for old browsers          |
 | `help.php`, `lib/help.php` | The guides and the questions; their pictures are in `assets/help/` |
 | `assets/help/`            | `<guide>-<step>-<language>.webp` from a phone, `…-t.webp` from a tablet, `…-d.webp` from a computer: the reader chooses |
+| `assets/video/`           | The films: `<guide>-<language>.mp4` from a phone, `…-d.mp4` from a wide screen, each with its first picture; how long they are and where each step begins is in `lib/films.php` |
 | `logos.php`               | The guidelines of the logo                                                                     |
 | `privacy.html`, `terms.html` | The Italian text is the legally binding one; the English one is a courtesy copy             |
 | `brand/`, `icons/`        | Logos and icons, drawn by `tools/build-logos.py` and `tools/build-icons.mjs`                    |

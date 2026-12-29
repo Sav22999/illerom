@@ -5,7 +5,7 @@
  *   tables/screen      the public screen of the orders (order-screen.js)
  *   tables/<order>     one order
  */
-import { h, put, add, icon, btn, primary, dialog, ask, title, item, badge, empty, field, select, toast, go, money, iconBtn, searchField, same, stepper, watch, elapsed, clockTime, tile } from './ui.js';
+import { h, put, add, icon, btn, primary, dialog, ask, title, item, badge, empty, field, select, toast, go, money, iconBtn, searchField, same, stepper, watch, elapsed, clockTime, tile, tabs } from './ui.js';
 import { t, getLang } from './i18n.js';
 import { timesOpen, timesText } from './times.js';
 import { api } from './store.js';
@@ -60,7 +60,7 @@ function needShared(tb, orders) {
 function floor(box, v, first) {
   let d = first;
   const canEdit = v.can.includes('rooms.edit') && v.status !== 'suspended';
-  const out = h('div.stack.big');
+  const out = h('div.stack.big'), roomTabs = h('div', { hidden: true });
   let view = localStorage.getItem(VIEW) || 'map', wanted = '';
   const at = (id) => d.orders.find((o) => o.table === id || o.joined.includes(id));
   const parties = (id) => d.orders.filter((o) => o.table === id);
@@ -68,6 +68,18 @@ function floor(box, v, first) {
   const seated = (tb) => new Map(parties(tb.id).flatMap((o) => o.seats.map((n) => [n, o])));
   const booked = (id) => (d.bookings || []).find((b) => b.table === id);
   const held = (tb) => !tb.shared && heldNow(booked(tb.id), d.hold);
+  /** The rooms are drawn again only when their names, or how many tables wait there, are not the same: a finger or the keyboard stay where they are. */
+  let shown = '';
+  const drawRooms = (room) => {
+    roomTabs.hidden = !!wanted || view !== 'map' || d.rooms.length < 2;
+    const waiting = (r) => r.tables.filter((x) => ['asks', 'ready'].includes(state(x)[0])).length;
+    const list = d.rooms.map((r) => [r.id, waiting(r) ? `${r.name} · ${waiting(r)}` : r.name, waiting(r) ? 'bell-ring' : null]);
+    if (shown === JSON.stringify(list)) return;
+    shown = JSON.stringify(list);
+    const inside = roomTabs.contains(document.activeElement);
+    put(roomTabs, room ? tabs(t('rooms'), room.id, list, out, (x) => { kept.room = Number(x); draw(); }) : null);
+    if (inside) requestAnimationFrame(() => roomTabs.firstChild?.shadowRoot?.querySelector('[aria-selected=true]')?.focus());
+  };
   const draw = () => {
     paint(d.colors, d.look);
     const room = d.rooms.find((r) => r.id === kept.room) || d.rooms[0];
@@ -76,13 +88,8 @@ function floor(box, v, first) {
     const open = (tb) => { if (tb.shared) { share(v, tb, parties(tb.id), (d.bookings || []).filter((b) => b.table === tb.id)); return; } const o = at(tb.id); if (o) go(`${v.base}/tables/${o.id}`); else sit(v, tb, booked(tb.id), d, async () => { d = await api('floor', null, { venue: v.id }); draw(); }); };
     const describe = (tb) => { if (tb.shared) return `${t('table_n', { name: tb.name })}, ${t('shared_table')}: ${state(tb)[2]}, ${t('seats_taken', { n: seated(tb).size, of: tb.places })}`; const o = at(tb.id), b = booked(tb.id); return [`${t('table_n', { name: tb.name })}: ${!o && held(tb) ? t('not_free') : need(o)[2]}`, ...(o ? [people(o.people), elapsed(o.opened)] : [t('n_places', { n: tb.places })]), b && (!o || held(tb)) ? t('booked_at', { time: clockTime(b.date) }) : null].filter(Boolean).join(', '); };
     const parts = [];
+    drawRooms(room);
     if (wanted) { put(out, results(v, d.orders, wanted, (o) => `${v.base}/tables/${o.id}`)); return; }
-    if (d.rooms.length > 1 && view === 'map') {
-      const waiting = (r) => r.tables.filter((x) => ['asks', 'ready'].includes(state(x)[0])).length;
-      const c = h('sav-chip-group.scroll', { 'aria-label': t('rooms'), value: String(room.id), required: true }, d.rooms.map((r) => h('sav-chip', { value: r.id, size: 'lg' }, r.name, waiting(r) ? [' ', icon('bell-ring'), ' ', String(waiting(r))] : null)));
-      c.addEventListener('change', () => { kept.room = Number(c.value); draw(); });
-      parts.push(c);
-    }
     if (room && view === 'map') {
       // tables put together: a band from one to the other
       const joints = d.orders.flatMap((o) => o.joined.map((id) => [room.tables.find((x) => x.id === o.table), room.tables.find((x) => x.id === id)])).filter(([a, b]) => a && b).map(([a, b]) => {
@@ -106,13 +113,12 @@ function floor(box, v, first) {
     if (loose.length) parts.push(h('section.stack.tight', title(t('takeaways')), h('sav-list', { appearance: 'card' }, loose.map((o) => { const [cls, ic, words] = need(o); return item(orderName(o), { href: `${v.base}/tables/${o.id}`, prefix: stateTile(ic || 'shopping-bag', cls), description: [words, o.due ? t('for_time', { time: clockTime(o.due) }) : elapsed(o.opened), o.chairs.length ? t('extra_chairs', { n: o.chairs.reduce((s, c) => s + c.n, 0) }) : null, o.phone].filter(Boolean).join(' · '), suffix: h('strong', money(o.total, v.currency)) }); }))));
     put(out, parts);
   };
-  const views = h('sav-chip-group', { 'aria-label': t('view'), value: view, required: true }, [['map', t('view_map')], ['list', t('view_list')]].map(([k, w]) => h('sav-chip', { value: k, size: 'lg' }, w)));
-  views.addEventListener('change', () => { view = String(views.value); localStorage.setItem(VIEW, view); draw(); });
+  const views = tabs(t('view'), view, [['map', t('view_map')], ['list', t('view_list')]], out, (x) => { view = x; localStorage.setItem(VIEW, view); draw(); });
   const words = d.orders.length ? t('tables_open', { n: d.orders.length, total: money(d.orders.reduce((s, o) => s + o.total, 0), v.currency) }) : t('tables_t');
   const search = searchField(t('find_order'), (x) => { wanted = same(x); draw(); });
   add(box, h('div.page-head', h('div.row.grow', title(t('tables'), 1, { subtitle: words }), canEdit ? iconBtn('edit', t('rooms_edit'), () => { go(`${v.base}/tables/edit`); }, { size: 'lg', appearance: 'outline' }) : null,
       canEdit ? iconBtn('monitor', t('screen'), () => { go(`${v.base}/tables/screen`); }, { size: 'lg', appearance: 'outline' }) : d.screen ? btn(null, { icon: 'monitor', label: t('screen'), title: t('screen'), href: d.screen, target: '_blank', size: 'lg', appearance: 'outline' }) : null),
-    h('div.row.wrap', d.rooms.length ? views : null, btn(t('takeaway'), { icon: 'shopping-bag', size: 'lg', onclick: () => { takeaway(v); } }))), d.rooms.length || d.orders.length ? search : null, out);
+    h('div.row.wrap', d.rooms.length ? views : null, btn(t('takeaway'), { icon: 'shopping-bag', size: 'lg', onclick: () => { takeaway(v); } }))), d.rooms.length || d.orders.length ? search : null, roomTabs, out);
   draw();
   let drawn = Date.now();
   watch(box, async () => { const n = await api('floor', null, { venue: v.id, rev: d.rev }); if (!n.same) d = n; else if (Date.now() - drawn < 20000) return false; drawn = Date.now(); draw(); return !n.same; }); // the minutes go on also when nothing changes
@@ -205,9 +211,9 @@ async function order(box, v, id, live) {
 
   const head = h('div.page-head'), picker = h('div.picker.stack'), grid = h('div.dishes-grid'), ticket = h('div.ticket.stack'), bar = h('div.bar.send');
   const root = h('div.order', { 'data-view': o.lines.length ? 'ticket' : 'add' });
-  const swap = h('sav-chip-group.swap', { 'aria-label': t('view'), value: root.dataset.view, required: true }, h('sav-chip', { value: 'ticket', size: 'lg' }, t('the_order')), h('sav-chip', { value: 'add', size: 'lg' }, t('add_dishes')));
+  const swap = tabs(t('view'), root.dataset.view, [['ticket', t('the_order')], ['add', t('add_dishes')]], root, (x) => { root.dataset.view = x; });
+  swap.classList.add('swap');
   const show = (x) => { root.dataset.view = x; swap.value = x; };
-  swap.addEventListener('change', () => { root.dataset.view = String(swap.value); });
 
   function drawHead() {
     const more = h('sav-dropdown', { placement: 'bottom-end', label: t('more'), 'sheet-on-mobile': true }, btn(null, { slot: 'trigger', icon: 'more-horizontal', label: t('more'), size: 'lg' }),

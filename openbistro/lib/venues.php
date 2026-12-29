@@ -134,7 +134,7 @@ function device_out(array $d): array
 function venue_out(array $v, array $me): array
 {
     $out = venue_card($v, $me) + ['me' => (int)$me['id'], 'address' => $v['address'], 'phone' => $v['phone'], 'email' => $v['email'], 'website' => $v['website'],
-            'currency' => $v['currency'], 'timezone' => $v['timezone'], 'lockMinutes' => (int)$v['lock_minutes'], 'pinFor' => $v['pin_for'], 'myPin' => $me['pin_hash'] !== null, 'pinNeeded' => pin_needed($v, $me), 'created' => iso($v['created_at']),
+            'currency' => $v['currency'], 'timezone' => $v['timezone'], 'lockMinutes' => (int)$v['lock_minutes'], 'pinFor' => $v['pin_for'], 'numberShape' => $v['number_shape'], 'myPin' => $me['pin_hash'] !== null, 'pinNeeded' => pin_needed($v, $me), 'created' => iso($v['created_at']),
             'cover' => (int)$v['cover'], 'service' => (float)$v['service'], 'fees' => fees_of($v), 'lang2' => $v['lang2'], 'tips' => (bool)$v['tips'], 'taxes' => can($me['role'], 'venue.edit') ? taxes_of($v) : [],
             'counts' => array_map('intval', q('SELECT (SELECT COUNT(*) FROM ' . t('items') . ' WHERE venue_id = v.id) AS items, (SELECT COUNT(*) FROM ' . t('tables') . ' WHERE venue_id = v.id) AS tables FROM ' . t('venues') . ' v WHERE v.id = ?', [$v['id']])->fetch()), 'menuPublic' => (bool)$v['menu_public'], 'screen' => screen_out($v), 'colors' => colors_of($v), 'look' => look_of($v)];
     $full = can($me['role'], 'staff');
@@ -179,6 +179,10 @@ function venue_input(array $b): array
     if (array_key_exists('pinFor', $b)) {
         if (!in_array($b['pinFor'], PIN_FOR, true)) fail('bad_request', 422);
         $v['pin_for'] = $b['pinFor'];
+    }
+    if (array_key_exists('numberShape', $b)) {
+        if (!in_array($b['numberShape'], NUMBER_SHAPES, true)) fail('bad_request', 422);
+        $v['number_shape'] = $b['numberShape'];
     }
     return $v;
 }

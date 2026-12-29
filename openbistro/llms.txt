@@ -106,6 +106,7 @@ English and Italian today. Others will follow.
 - [Add your staff and a tablet](https://www.illerom.eu/openbistro/help.php?guide=staff): Each person gets a role, which decides what they see, and uses the shared tablets with their name and, if they want, a PIN.
 - [Who sees what](https://www.illerom.eu/openbistro/help.php?guide=roles): Six roles, and those you make yourself: each person finds only what they need for their work.
 - [Write the menu](https://www.illerom.eu/openbistro/help.php?guide=menu): Categories, dishes, photos, allergens and variants. You decide what the public sees.
+- [Dishes only at some times](https://www.illerom.eu/openbistro/help.php?guide=times): Pizza at lunch, drinks all day: customers keep to the times, the staff can make an exception.
 - [Draw rooms and tables](https://www.illerom.eu/openbistro/help.php?guide=rooms): The map of the app looks like your dining room, so anybody finds a table at a glance.
 - [Open a table and send the order](https://www.illerom.eu/openbistro/help.php?guide=order): From the customers who sit down to the ticket in the kitchen.
 - [Takeaway](https://www.illerom.eu/openbistro/help.php?guide=takeaway): For those who order and come to collect: no table and no cover charge.
@@ -119,7 +120,8 @@ English and Italian today. Others will follow.
 - [The screen of the orders](https://www.illerom.eu/openbistro/help.php?guide=screen): A television or a tablet where customers see which numbers are being prepared and which are ready.
 - [Shifts of the staff](https://www.illerom.eu/openbistro/help.php?guide=shifts): The week of everybody, seen by the staff only when it is ready.
 - [Statistics](https://www.illerom.eu/openbistro/help.php?guide=stats): They come from the bills you close: there is nothing to fill in.
-- [Cover charge, taxes and tips](https://www.illerom.eu/openbistro/help.php?guide=settings): What you set once, and then find on every bill.
+- [Cover charge and fixed charges](https://www.illerom.eu/openbistro/help.php?guide=cover): What each table pays beside the dishes, and how to leave it out when it is not needed.
+- [Taxes, tips, currency and numbers](https://www.illerom.eu/openbistro/help.php?guide=settings): What you set once, and then find on every order and every bill.
 - [Your account](https://www.illerom.eu/openbistro/help.php?guide=account): Theme, language, ways to sign in, and what to do with your data.
 - [Connect your website or another program](https://www.illerom.eu/openbistro/help.php?guide=connect): Keys to read and write from outside, and calls that say what happens.
 

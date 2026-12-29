@@ -17,6 +17,7 @@ $link = static fn(string $g = ''): string => help_url($g, $lang);
 $tile = static fn(string $g): string => '<span class="tile c' . $all[$g][1] . '" aria-hidden="true">' . icon_svg($all[$g][0]) . '</span>';
 
 $device = help_device();
+$q = static fn(string $s): string => htmlspecialchars($s, ENT_QUOTES);
 
 /** A picture of the app on the device of the page; assets/site.js finds those of the others in data-shots. */
 $picture = static function (string $name, string $title) use ($lang, $device): string {
@@ -28,6 +29,7 @@ $picture = static function (string $name, string $title) use ($lang, $device): s
 
 if ($one !== '') {
     [$title, $about, $steps, $tips] = $t['guides'][$one];
+    $films = help_film($one, $lang);
     $next = $order[array_search($one, $order, true) + 1] ?? '';
     header('Vary: User-Agent', false); // the device the pictures start from
     page_open($lang, 'help.php?guide=' . $one, "$title — OpenBistro", $about, data: help_data($one, $lang));
@@ -37,9 +39,10 @@ if ($one !== '') {
     <h1><?= $title ?></h1>
     <p class="sub"><?= $about ?></p>
     <nav class="device" aria-label="<?= $t['device'] ?>"><span><?= $t['device'] ?></span><?php foreach (HELP_DEVICES as $d => [$icon]): ?><a href="<?= $link($one) ?>&amp;device=<?= $d ?>" data-value="<?= $d ?>" rel="nofollow"<?= $d === $device ? ' aria-current="true"' : '' ?>><?= icon_svg($icon) . $t['devices'][$d] ?></a><?php endforeach; ?></nav>
-    <ol class="walk" data-device="<?= $device ?>"><?php foreach ($steps as $i => [$name, $text, $pic]): $img = $pic ? $picture("$one-$pic", $name) : ''; ?>
+<?php if ($films): [$src, $poster, $w, $h] = $films[$device]; ?>    <figure class="film" id="film" data-shape="<?= $w > $h ? 'wide' : 'tall' ?>"><video src="<?= $src ?>" poster="<?= $poster ?>" width="<?= $w ?>" height="<?= $h ?>" controls muted playsinline preload="none" aria-label="<?= $q(str_replace('{title}', $title, $t['film_of'])) ?>" data-again="<?= $t['again'] ?>" data-films="<?= $q(json_encode(array_map(fn($f) => ['src' => $f[0], 'poster' => $f[1], 'ratio' => $f[2] > $f[3] ? '16:9' : '9:16', 'at' => $f[5]], $films), JSON_UNESCAPED_SLASHES)) ?>"></video><figcaption><?= $t['film_text'] ?></figcaption></figure>
+<?php endif; ?>    <ol class="walk" data-device="<?= $device ?>"><?php foreach ($steps as $i => [$name, $text, $pic]): $img = $pic ? $picture("$one-$pic", $name) : ''; ?>
 
-        <li id="step-<?= $i + 1 ?>"<?= $img === '' ? ' class="plain"' : '' ?>><div><h2><?= $name ?></h2><p><?= str_replace(' {amount}', '', $text) ?></p></div><?= $img ?></li><?php endforeach; ?>
+        <li id="step-<?= $i + 1 ?>"<?= $img === '' ? ' class="plain"' : '' ?>><div><h2><?= $name ?></h2><p><?= str_replace(' {amount}', '', $text) ?></p><?php if (isset($films[$device][5][$i + 1])): ?><a class="watch" href="#film" data-step="<?= $i + 1 ?>"><?= icon_svg('play') . $t['in_film'] ?></a><?php endif; ?></div><?= $img ?></li><?php endforeach; ?>
 
     </ol>
 <?php if ($tips): ?>    <aside class="tips"><h2><?= $t['tips'] ?></h2><ul><?php foreach ($tips as $x): ?><li><?= $x ?></li><?php endforeach; ?></ul></aside>
@@ -58,11 +61,18 @@ page_open($lang, 'help.php', $t['title'], $t['description'], data: help_data('',
     <p class="sub"><?= $t['sub'] ?></p>
     <?= demo_film($lang) ?>
 
+    <h2 id="news"><?= $t['news_title'] ?></h2>
+    <ul class="news"><?php foreach ($t['news'] as [$version, $g, $step, $title]): ?>
+
+        <li><a href="<?= $link($g) . ($step ? "#step-$step" : '') ?>"><strong><?= $title ?></strong><small><?= $version ?></small></a></li><?php endforeach; ?>
+
+    </ul>
+    <p class="news-all"><a href="changelog.php<?= $lang === 'it' ? '?lang=it' : '' ?>"><?= $t['news_all'] ?></a></p>
 <?php foreach (HELP as $group => $guides): ?>
     <h2 id="<?= $group ?>"><?= $t['groups'][$group] ?></h2>
     <ul class="guides"><?php foreach ($guides as $g => $_): [$title, $about, $steps] = $t['guides'][$g]; ?>
 
-        <li><a href="<?= $link($g) ?>"><?= $tile($g) ?><span><strong><?= $title ?></strong><span><?= $about ?></span><small><?= str_replace('{n}', (string)count($steps), $t['steps']) ?></small></span></a></li><?php endforeach; ?>
+        <li><a href="<?= $link($g) ?>"><?= $tile($g) ?><span><strong><?= $title ?></strong><span><?= $about ?></span><small><?= str_replace('{n}', (string)count($steps), $t[help_film($g, $lang) ? 'with_film' : 'steps']) ?></small></span></a></li><?php endforeach; ?>
 
     </ul>
 <?php endforeach; ?>

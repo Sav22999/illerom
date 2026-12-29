@@ -15,12 +15,17 @@ if (langs) {
 }
 
 // the film: the player of SavComponents in place of the one of the browser, which stays for who has no scripts
-const film = document.querySelector('.film video');
-if (film) {
-  const player = document.createElement('sav-video');
-  for (const [k, v] of Object.entries({ src: film.getAttribute('src'), poster: film.getAttribute('poster'), ratio: '16:9', muted: '', controls: 'play seek time fullscreen', label: film.getAttribute('aria-label'), 'replay-label': film.dataset.again })) player.setAttribute(k, v);
-  film.replaceWith(player);
-}
+const film = document.querySelector('.film video'), films = film?.dataset.films && JSON.parse(film.dataset.films);
+let player = film;
+const play = (f) => {
+  if (player.getAttribute('src') === f.src && player !== film) return;
+  const n = document.createElement('sav-video');
+  for (const [k, v] of Object.entries({ src: f.src, poster: f.poster, ratio: f.ratio, muted: '', controls: 'play seek time fullscreen', label: film.getAttribute('aria-label'), 'replay-label': film.dataset.again })) n.setAttribute(k, v);
+  player.parentElement.dataset.shape = f.ratio === '9:16' ? 'tall' : 'wide';
+  player.replaceWith(n);
+  player = n;
+};
+if (film && !films) play({ src: film.getAttribute('src'), poster: film.getAttribute('poster'), ratio: '16:9' });
 
 // a guide: its pictures become those of the device chosen, all together. The choice stays for the other guides
 const devices = document.querySelector('.device'), walk = document.querySelector('.walk');
@@ -37,6 +42,7 @@ if (devices && walk) {
     const middle = innerHeight / 2, step = [...walk.children].findLast((li) => li.getBoundingClientRect().top < middle), was = step?.getBoundingClientRect();
     walk.dataset.device = device;
     for (const [el, shots] of pictures) { const [src, w, h] = shots[device]; el.setAttribute('ratio', `${w}:${h}`); el.setAttribute('src', src); }
+    if (films) play(films[device]);
     if (!step) return;
     const now = step.getBoundingClientRect(), top = was.top >= 0 ? was.top : middle - Math.min(1, (middle - was.top) / was.height) * now.height;
     scrollBy({ top: now.top - top, behavior: 'instant' });
@@ -51,4 +57,15 @@ if (devices && walk) {
   devices.append(group);
   group.addEventListener('change', () => { localStorage.setItem(KEY, group.value); show(group.value); });
   show(start);
+  // a step of the guide, in the film
+  walk.addEventListener('click', (e) => {
+    const link = e.target.closest('.watch');
+    if (!link || !films) return;
+    e.preventDefault();
+    const video = player.video, at = films[walk.dataset.device].at[link.dataset.step] || 0;
+    const go = () => { video.currentTime = at; };
+    if (video.readyState) go(); else video.addEventListener('loadedmetadata', go, { once: true });
+    player.play();
+    player.scrollIntoView({ block: 'center', behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth' });
+  });
 }

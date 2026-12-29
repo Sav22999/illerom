@@ -55,7 +55,7 @@ function same_revision(array $v): void
 /** Something happened that other programs may want to know (EVENTS in lib/open-api.php). */
 function emit(int $venueId, string $event, array $data): void
 {
-    if (isset($data['number'])) $data['code'] = order_code((int)$data['number']);
+    if (isset($data['number'])) $data['code'] = order_code(q('SELECT number, code FROM ' . t('orders') . ' WHERE id = ?', [$data['order']])->fetch());
     queue_webhooks($venueId, $event, $data);
 }
 
@@ -102,11 +102,32 @@ function local_moment(array $v, string $day, int $hour, int $minute = 0): string
     return (new DateTimeImmutable($day, new DateTimeZone($v['timezone'])))->setTime($hour, $minute)->setTimezone(new DateTimeZone('UTC'))->format('Y-m-d H:i:s');
 }
 
+/** The days that are not like the others, in order: [{from, to, hours, note}]. With no hours the venue is closed. Those that are over are left out. */
+function specials_of(array $v): array
+{
+    $all = json_decode((string)$v['special'], true);
+    $since = venue_now($v)->modify('-1 day')->format('Y-m-d'); // an evening may end after midnight
+    return is_array($all) ? array_values(array_filter($all, fn($s) => $s['to'] >= $since)) : [];
+}
+
+/** The special opening or closing of a day (YYYY-MM-DD), if there is one. */
+function special_on(array $v, string $day): ?array
+{
+    foreach (specials_of($v) as $s) if ($s['from'] <= $day && $day <= $s['to']) return $s;
+    return null;
+}
+
+/** The opening hours of a day: the special ones, else those of the week. */
+function hours_on(array $v, string $day): array
+{
+    return special_on($v, $day)['hours'] ?? hours_of($v)[(int)date('N', strtotime($day)) - 1];
+}
+
 /** The stretches of opening of a local day, as moments: a time to that comes before the time from is of the next day. */
 function openings(array $v, DateTimeImmutable $day): array
 {
     $out = [];
-    foreach (hours_of($v)[(int)$day->format('N') - 1] as [$from, $to]) {
+    foreach (hours_on($v, $day->format('Y-m-d')) as [$from, $to]) {
         $a = $day->setTime((int)substr($from, 0, 2), (int)substr($from, 3));
         $b = $day->setTime((int)substr($to, 0, 2), (int)substr($to, 3));
         $out[] = [$a, $b <= $a ? $b->modify('+1 day') : $b];

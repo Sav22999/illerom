@@ -1,5 +1,5 @@
 /** The numbers of a venue: takings, covers, what sells and when, against the same number of days before. Never about a person of the staff. */
-import { h, add, put, btn, dialog, title, tile, empty, select, watch, money, digits, loc, fail } from './ui.js';
+import { h, add, put, btn, dialog, title, tile, empty, select, watch, money, digits, loc, fail, tabs } from './ui.js';
 import { t } from './i18n.js';
 import { api } from './store.js';
 import { taxTable, METHODS } from './bill.js';
@@ -67,15 +67,14 @@ export async function page(box, v, sub, live) {
   const card = (name, sub, ...kids) => h('sav-card', h('div.stack', title(name, 2, { subtitle: sub || null }), kids));
 
   function dishes() {
-    const by = h('sav-chip-group', { 'aria-label': t('order_by'), value: kept.sort, required: true }, [['qty', t('by_qty')], ['amount', t('by_amount')], ['least', t('by_least')]].map(([k, w]) => h('sav-chip', { value: k, size: 'lg' }, w)));
     const list = h('div.stack');
+    const by = tabs(t('order_by'), kept.sort, [['qty', t('by_qty')], ['amount', t('by_amount')], ['least', t('by_least')]], list, (x) => { kept.sort = x; fill(); });
     const fill = () => {
       const k = kept.sort === 'amount' ? 'amount' : 'qty', all = [...d.dishes].sort((a, b) => (kept.sort === 'least' ? a[k] - b[k] : b[k] - a[k]));
       const rows = kept.all ? all : all.slice(0, 10);
       put(list, ranked(rows.map((x) => ({ name: x.name, note: x.category, value: k === 'amount' ? cash(x.amount) : number(x.qty) + '×', more: k === 'amount' ? number(x.qty) + '×' : cash(x.amount), size: x[k] }))),
         all.length > 10 ? h('div.row', btn(t(kept.all ? 'see_less' : 'see_all', { n: all.length }), { onclick: () => { kept.all = !kept.all; fill(); } })) : null);
     };
-    by.addEventListener('change', () => { kept.sort = String(by.value); fill(); });
     fill();
     return card(t('stats_dishes'), t('stats_dishes_t'), by, list);
   }
@@ -85,12 +84,11 @@ export async function page(box, v, sub, live) {
     put(head, h('div.row.grow', title(t('stats'), 1)), btn(t('stats_files'), { icon: 'download', size: 'lg', onclick: files }));
     about.textContent = t(n === 1 ? 'compared_day' : 'compared', { range: range(d.from, d.to), before: range(...d.before), n });
     if (!T.orders) { put(out, h('sav-card', empty('chart-column', t('no_stats'), t('no_stats_t')))); return; }
-    const metric = h('sav-chip-group', { 'aria-label': t('show_what'), value: kept.metric, required: true }, Object.keys(NAMES).map((k) => h('sav-chip', { value: k, size: 'lg' }, t(NAMES[k]))));
     const charts = h('div.charts');
+    const metric = tabs(t('show_what'), kept.metric, Object.keys(NAMES).map((k) => [k, t(NAMES[k])]), charts, (x) => { kept.metric = x; plots(); });
     const plots = () => { const rows = steps(kept.metric); put(charts, n > 1 ? card(t('day_by_day'), null, plot(rows, t('day_by_day')), h('sav-details', h('span', { slot: 'summary' }, t('see_numbers')), h('div.scroll-x', h('table.table', h('thead', h('tr', h('th', t('day')), h('th.num', t('takings')), h('th.num', t('covers')), h('th.num', t('bills')))),
       h('tbody', d.days.filter((x) => x.orders).map((x) => h('tr', h('td', show(x.day, { weekday: 'short', day: 'numeric', month: 'short' })), h('td.num', cash(x.revenue)), h('td.num', number(x.people)), h('td.num', number(x.orders))))))))) : null,
       card(t('by_hour'), t('by_hour_t'), plot(d.hours.map((x) => [String(x.hour).padStart(2, '0'), x[kept.metric]]), t('by_hour')))); };
-    metric.addEventListener('change', () => { kept.metric = String(metric.value); plots(); });
     plots();
     const paid = d.payments.reduce((s, x) => s + x.amount, 0) || 1, sold = d.categories.reduce((s, x) => s + x.amount, 0) || 1, part = (x, all) => new Intl.NumberFormat(loc(), { style: 'percent', maximumFractionDigits: 0 }).format(x / all);
     put(out, h('sav-grid.stats.numbers', { min: innerWidth <= 640 ? '8.8rem' : '10.5rem' }, stat(t('takings'), 'revenue', cash(T.revenue), 'banknote'), stat(t('covers'), 'people', number(T.people), 'users'), stat(t('bills'), 'orders', number(T.orders), 'receipt'),

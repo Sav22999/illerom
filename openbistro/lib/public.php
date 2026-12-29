@@ -9,7 +9,7 @@ require_once __DIR__ . '/bootstrap.php';
 const PUBLIC_TEXTS = [
     'en' => [
         'menu' => 'Menu', 'skip' => 'Skip to the menu', 'lang' => 'Language', 'theme' => 'Theme', 'call' => 'Call', 'site' => 'Website', 'map' => 'See on the map',
-        'open_now' => 'Open now, until {t}', 'closed_now' => 'Closed now', 'opens' => 'Closed now, opens at {t}', 'hours' => 'Opening hours', 'closed' => 'Closed',
+        'open_now' => 'Open now, until {t}', 'closed_now' => 'Closed now', 'opens' => 'Closed now, opens at {t}', 'hours' => 'Opening hours', 'closed' => 'Closed', 'closed_today' => 'Closed today', 'special' => 'Special openings and closings', 'months' => ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'],
         'sold_out' => 'Sold out for today', 'allergens' => 'Allergens', 'none' => 'none', 'ask' => 'ask the staff', 'filter' => 'Allergies and diet', 'without' => 'Hide the dishes with', 'only' => 'Show only',
         'filter_note' => 'The dishes marked “ask the staff” stay on the list: the venue has not declared their allergens yet.', 'nothing' => 'No dish matches these choices.',
         'allergy_note' => 'The venue writes this information. If you have an allergy, always tell the staff before ordering.', 'frozen_note' => 'Made with an ingredient that was frozen.', 'categories' => 'Categories',
@@ -21,7 +21,7 @@ const PUBLIC_TEXTS = [
     ],
     'it' => [
         'menu' => 'Menu', 'skip' => 'Vai al menu', 'lang' => 'Lingua', 'theme' => 'Tema', 'call' => 'Chiama', 'site' => 'Sito web', 'map' => 'Vedi sulla mappa',
-        'open_now' => 'Aperto ora, fino alle {t}', 'closed_now' => 'Ora è chiuso', 'opens' => 'Ora è chiuso, apre alle {t}', 'hours' => 'Orari di apertura', 'closed' => 'Chiuso',
+        'open_now' => 'Aperto ora, fino alle {t}', 'closed_now' => 'Ora è chiuso', 'opens' => 'Ora è chiuso, apre alle {t}', 'hours' => 'Orari di apertura', 'closed' => 'Chiuso', 'closed_today' => 'Oggi chiuso', 'special' => 'Aperture e chiusure straordinarie', 'months' => ['gennaio', 'febbraio', 'marzo', 'aprile', 'maggio', 'giugno', 'luglio', 'agosto', 'settembre', 'ottobre', 'novembre', 'dicembre'],
         'sold_out' => 'Esaurito per oggi', 'allergens' => 'Allergeni', 'none' => 'nessuno', 'ask' => 'chiedi allo staff', 'filter' => 'Allergie e dieta', 'without' => 'Nascondi i piatti con', 'only' => 'Mostra solo',
         'filter_note' => 'I piatti con «chiedi allo staff» restano in elenco: il locale non ha ancora dichiarato i loro allergeni.', 'nothing' => 'Nessun piatto corrisponde a queste scelte.',
         'allergy_note' => 'Queste informazioni le scrive il locale. Se hai un’allergia, dillo sempre allo staff prima di ordinare.', 'frozen_note' => 'Preparato con un ingrediente surgelato.', 'categories' => 'Categorie',
@@ -68,12 +68,20 @@ function language_name(string $l): string
 /** [is it open?, until when or from when today (HH:MM) or null]; null when the venue has not written its hours. */
 function open_now(array $v): ?array
 {
-    if (!array_filter(hours_of($v))) return null;
     $now = venue_now($v);
+    if (!array_filter(hours_of($v)) && !special_on($v, $now->format('Y-m-d'))) return null;
     $spans = [...openings($v, $now->modify('-1 day')), ...openings($v, $now)];
     foreach ($spans as [$a, $b]) if ($a <= $now && $now < $b) return [true, $b->format('H:i')];
     foreach ($spans as [$a]) if ($a > $now) return [false, $a->format('H:i')];
     return [false, null];
+}
+
+/** The day or the days of a special opening, to be read: "24 December", "24–26 December", "28 December – 6 January". */
+function special_days(array $s, array $x): string
+{
+    [$a, $b] = array_map(fn($d) => [(int)substr($d, 8), $x['months'][(int)substr($d, 5, 2) - 1]], [$s['from'], $s['to']]);
+    if ($s['from'] === $s['to']) return "$a[0]\u{A0}$a[1]";
+    return substr($s['from'], 0, 7) === substr($s['to'], 0, 7) ? "$a[0]–$b[0]\u{A0}$b[1]" : "$a[0]\u{A0}$a[1] – $b[0]\u{A0}$b[1]";
 }
 
 /** The address of a file of the project, with its version. $up: the way back to the project folder. */
@@ -179,7 +187,9 @@ function venue_head(array $v, string $lang, array $x, string $dishLang): string
     $where = implode(', ', array_filter([$v['address'], $v['city']]));
     $o = '<span class="tile big c1" aria-hidden="true">' . icon_svg($kindIcon) . '</span><h1>' . e($v['name']) . '</h1>';
     if ($v['about'] !== '') $o .= '<p class="about"' . ($dishLang === $lang ? '' : ' lang="' . e($dishLang) . '"') . '>' . e($v['about']) . '</p>';
-    if ($s = open_now($v)) $o .= '<p class="state ' . ($s[0] ? 'on' : 'off') . '">' . strtr($x[$s[0] ? 'open_now' : ($s[1] ? 'opens' : 'closed_now')], ['{t}' => (string)$s[1]]) . '</p>';
+    $today = special_on($v, venue_now($v)->format('Y-m-d'));
+    if (($s = open_now($v)) && !$s[0] && $today && !$today['hours']) $o .= '<p class="state off">' . $x['closed_today'] . ($today['note'] !== '' ? ': ' . e($today['note']) : '') . '</p>';
+    elseif ($s) $o .= '<p class="state ' . ($s[0] ? 'on' : 'off') . '">' . strtr($x[$s[0] ? 'open_now' : ($s[1] ? 'opens' : 'closed_now')], ['{t}' => (string)$s[1]]) . '</p>';
     $links = [];
     if ($where !== '') $links[] = '<a href="https://www.openstreetmap.org/search?query=' . rawurlencode($v['name'] . ', ' . $where) . '" rel="noopener" target="_blank" title="' . $x['map'] . '">' . icon_svg('map-pin') . e($where) . '</a>';
     if ($v['phone']) $links[] = '<a href="tel:' . e((string)preg_replace('/[^\d+]/', '', $v['phone'])) . '" title="' . $x['call'] . '">' . icon_svg('phone') . e($v['phone']) . '</a>';
