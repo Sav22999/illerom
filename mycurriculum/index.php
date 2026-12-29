@@ -38,7 +38,7 @@ header('Referrer-Policy: strict-origin-when-cross-origin');
     <link rel="stylesheet" href="../assets/sav/sav.css?v=1.3.23">
     <link rel="stylesheet" href="../identity/identity.css?v=2">
     <link rel="stylesheet" href="../assets/brand/credit.css?v=1">
-    <link rel="stylesheet" href="assets/app.css?v=8">
+    <link rel="stylesheet" href="assets/app.css?v=9">
     <link rel="stylesheet" href="assets/cv.css?v=3">
     <link rel="canonical" href="https://www.illerom.eu/mycurriculum/">
     <meta property="og:site_name" content="Illerom">

@@ -62,7 +62,7 @@ header('Cache-Control: private, no-store');
     <link rel="icon" href="icons/favicon.svg" type="image/svg+xml">
     <link rel="icon" href="icons/favicon-32.png" sizes="32x32" type="image/png">
     <link rel="stylesheet" href="../assets/sav/sav.css?v=1.3.23">
-    <link rel="stylesheet" href="assets/app.css?v=7">
+    <link rel="stylesheet" href="assets/app.css?v=9">
     <link rel="stylesheet" href="assets/cv.css?v=3">
 </head>
 <body>

@@ -3577,7 +3577,7 @@
                     toast(t('Household created'));
                 })),
                 hh.members.length > 1 || S.households.length > 1 ? groupRow('logout', t('Leave this household'), isOwner ? t('Ownership will pass to another member') : null, async () => {
-                    if (await confirm(t('Leave the household?'), t('You will no longer see the spaces, products and lists of “{home}”.', {home: hh.name}) + (hh.members.length === 1 ? ' Sei l’unico membro: la casa e tutti i suoi dati verranno eliminati.' : ''), t('Sign out'), true)) {
+                    if (await confirm(t('Leave the household?'), t('You will no longer see the spaces, products and lists of “{home}”.', {home: hh.name}) + (hh.members.length === 1 ? ' ' + t('You are the only member: the household and all its data will be deleted.') : ''), t('Leave'), true)) {
                         await act('household.leave', {});
                         toast(t('You left the household'));
                     }

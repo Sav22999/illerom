@@ -715,6 +715,8 @@
             "You have been invited!": "Sei stato invitato!",
             "You have {what}. Find out how to use them before throwing them away!": "Hai {what}. Scopri come usarli prima di buttarli!",
             "You left the household": "Sei uscito dalla casa",
+            "You are the only member: the household and all its data will be deleted.": "Sei l’unico membro: la casa e tutti i suoi dati verranno eliminati.",
+            "Leave": "Esci",
             "You will no longer see the spaces, products and lists of “{home}”.": "Non vedrai più spazi, prodotti e liste di «{home}».",
             "You will only be able to sign in with email and password.": "Potrai accedere solo con email e password.",
             "Your account will be deleted permanently. Households where you are the only member will be deleted with all their data; in shared ones ownership will pass to another member.": "Il tuo account verrà eliminato definitivamente. Le case in cui sei l’unico membro verranno eliminate con tutti i loro dati; in quelle condivise la proprietà passerà a un altro membro.",

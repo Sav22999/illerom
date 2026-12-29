@@ -72,3 +72,9 @@ a { color: var(--sav-color-primary); }
 .one-of sav-radio::part(base) { width: 100%; min-height: 48px; padding: 8px 2px; text-align: center; white-space: normal; font-size: inherit; line-height: 1.15; }
 .one-of sav-radio::part(label) { display: grid; justify-items: center; gap: 6px; }
 .one-of sav-icon { font-size: 1.25rem; }
+
+/* iPhone: when a field smaller than 16px takes the focus, the system enlarges the whole page and leaves it wider than the
+   screen. Only there (-webkit-touch-callout exists only on iOS) every field is at least 16px. */
+@supports (-webkit-touch-callout: none) {
+  sav-input, sav-textarea, sav-select, sav-number-input, sav-password, sav-search, sav-date-picker, sav-time-picker, sav-color-picker { --sav-font-size-md: 16px; }
+}

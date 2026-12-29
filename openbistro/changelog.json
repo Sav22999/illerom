@@ -1,5 +1,10 @@
 [
   {
+    "v": "0.23.1", "date": "2026-12-29", "items": [
+      ["On iPhone the page no longer gets larger, and wider than the screen, when you tap a field", "Su iPhone la pagina non si ingrandisce più quando tocchi un campo, e non resta più larga dello schermo"]
+    ]
+  },
+  {
     "v": "0.23.0", "date": "2026-12-29", "items": [
       ["For the administrators: a single account can have a limit of venues of its own, higher, lower or none. You find it on the page of the account, beside how many venues it owns today", "Per gli amministratori: un singolo account può avere un limite di locali tutto suo, più alto, più basso o nessuno. Lo trovi nella pagina dell’account, insieme a quanti locali ha oggi"]
     ]
