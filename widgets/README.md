@@ -9,7 +9,21 @@ the site, so it can be corrected without a new version of the apps.
 - **A game without an account**: `<game>/widget.js`, a module that the app runs in its page each time it is left. It reads what
   the game keeps on the device and never changes it. The widget shows the last answer.
 
-`"widget"` in `native/apps.json` says which of the two it is (`from`), and the colours.
+`native/widgets.json` says, for each app, which of the two it is (`from`), the colours, the look and the words of the gallery.
+
+## More than one
+
+FoodTrack and OpenBistro have several: `more` in `native/widgets.json`, each with its `kind`, which the widget sends as
+`&kind=tables`. The first one has none. Every kind is a function in `<app>/lib/widget.php`; in OpenBistro each needs the permission
+of the page that it stands for, and answers with a sentence to who does not have it.
+
+| App | Kinds |
+|---|---|
+| FoodTrack | (expiring), `spaces`, `shopping`, `meals`, `actions` |
+| OpenBistro | (bookings), `tables`, `kitchen`, `takeaway`, `today`, `shifts`, `actions` |
+
+The looks are in `native/apple/Widget/Face.swift`: a list, or `agenda` (the hour first), `shelf`, `streak`, `countdown`, `paper`,
+`grid` (tiles with an icon), `floor` (the tables of a room).
 
 ## The answer
 
@@ -24,7 +38,8 @@ the site, so it can be corrected without a new version of the apps.
     week: [1,1,0,1,1,1,0],         // the last seven days, today at the end: 1 done
     progress: 0.45,                // from 0 to 1
     picture: "board",              // one of "pictures"
-    items: [{ title, sub, label, tone, go }],      // at most 8, the first is the one that matters most. "label" at most 14 characters
+    items: [{ title, sub, label, tone, icon, go }],   // at most 8 (more for a grid), the first is the one that matters most. "label" at most
+                                                   // 14 characters. "icon": one of "icons" in native/widgets.json, for the tiles
     empty: "Nothing expires soon.",                // instead of the items, when there is none
     go: "#/spaces"                 // where a tap leads: "#…" or "?…" after the first address of the app, or empty
   }],
@@ -32,7 +47,9 @@ the site, so it can be corrected without a new version of the apps.
 }
 ```
 
-Only `from` and `title` are needed. Tones: `danger`, `warn`, `ok`, or empty. A frame for each moment when something changes: a
+Only `from` and `title` are needed. Tones: `danger`, `warn`, `ok`, `accent`, or empty. What goes out of date in minutes (the tables, the
+kitchen) is shown until `$until`, then the widget says to open the app: iOS decides when a widget may ask again, about every
+15–20 minutes at best. A frame for each moment when something changes: a
 daily challenge comes back at midnight, a streak is lost. Two frames in a row are never the same. The last answer is shown also
 days later, without a connection: frames for the coming seven days, where something changes with the days.
 

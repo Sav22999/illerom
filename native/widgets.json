@@ -106,15 +106,15 @@
       "paint": { "top": ["#5F4FDB", "#2C2468"], "bottom": ["#4333B5", "#0F0F1A"], "accent": ["#FFC83D", "#FFC83D"], "text": ["#FFFFFF", "#FFFFFF"] },
       "name": { "en": "Who is it?", "it": "Chi è?", "fr": "Qui est-ce ?", "de": "Wer ist es?", "es": "¿Quién es?", "pt-BR": "Quem é?", "zh-Hans": "猜猜是谁？", "ru": "Кто это?", "ar": "من هو؟" },
       "about": {
-        "en": "The faces of the game, and the daily challenge.",
-        "it": "I volti del gioco, e la sfida del giorno.",
-        "fr": "Les visages du jeu, et le défi du jour.",
-        "de": "Die Gesichter des Spiels und die Tagesaufgabe.",
-        "es": "Las caras del juego y el reto del día.",
-        "pt-BR": "Os rostos do jogo e o desafio do dia.",
-        "zh-Hans": "游戏中的面孔和每日挑战。",
-        "ru": "Лица игры и задание дня.",
-        "ar": "وجوه اللعبة وتحدي اليوم."
+        "en": "The faces of your game, and the ways to play.",
+        "it": "I volti della tua partita, e i modi di giocare.",
+        "fr": "Les visages de ta partie, et les façons de jouer.",
+        "de": "Die Gesichter deiner Partie und die Spielarten.",
+        "es": "Las caras de tu partida, y las formas de jugar.",
+        "pt-BR": "Os rostos da sua partida, e os modos de jogar.",
+        "zh-Hans": "你这局游戏的面孔，以及各种玩法。",
+        "ru": "Лица вашей партии и режимы игры.",
+        "ar": "وجوه مباراتك وطرق اللعب."
       }
     },
     "sudoku": {

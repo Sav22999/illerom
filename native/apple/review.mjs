@@ -44,10 +44,10 @@ const APPS = {
   openbistro: {
     first: signIn('code'),
     why: 'It lets a small restaurant, bar or pub run its service without expensive software. The problem: orders on paper get lost between the dining room, the kitchen and the till. For owners and staff of any venue: it is a public, free and open-source service, not made for one company.',
-    use: 'After signing in, tap New venue and give it a name (if the app shows "Open your venue" instead, send that short request and we turn the account on at once: while the app is in testing, new venues are approved by us). In the venue: Menu, add a dish; Tables, open a table, add dishes and send the order; Kitchen, mark them ready; back to the table, open the bill, split it and close it. Bookings, shifts and statistics are in the navigation of the venue. Staff: invite people by email and give each a role. DELETE THE ACCOUNT: picture or initials at the top right, then in the account page Your data > Delete my account.',
+    use: 'After signing in, tap New venue and give it a name (if the app shows "Open your venue" instead, please send that short request and we turn the account on during the review: while the app is in testing, new venues are approved by us). In the venue: Menu, add a dish; Tables, open a table, add dishes and send the order; Kitchen, mark them ready; back to the table, open the bill, split it and close it. Bookings, shifts and statistics are in the navigation of the venue. Staff: invite people by email and give each a role. DELETE THE ACCOUNT: picture or initials at the top right, then in the account page Your data > Delete my account.',
     services: 'None.',
     langs: TWO, regions: 'Each venue chooses its currency and its time zone.',
-    rules: 'The app takes no payments and issues no fiscal receipts: it only works out the bill, and the venue keeps its own cash register. The venue is responsible for the allergens it writes in its menu. The icons are Lucide (ISC licence).',
+    rules: 'The app takes no payments and issues no fiscal receipts: it only works out the bill, and the venue keeps its own cash register. The venue is responsible for the allergens it writes in its menu.',
   },
   fucina: {
     first: signIn('password'),
@@ -55,7 +55,7 @@ const APPS = {
     use: 'Choose a course on the first page and open level 1: a short theory, then questions and coding exercises with a preview. The daily challenge and the small games are on the first page. Finishing the levels gives XP and Sparks, which open hints. DELETE THE ACCOUNT: Profile > Account > Delete account.',
     services: 'None. The courses are written by us; what they say about AI products is teaching material, and the app calls none of them.',
     langs: TWO,
-    rules: 'Not a regulated field: the certificate of a course says that it has no legal value. The logos of the technologies are free ones, used to name the subject of a course.',
+    rules: 'Not a regulated field: the certificate of a course says that it has no legal value. The names and the free logos of the technologies only say what a course is about.',
     sale: 'Sparks are only earned by studying and cannot be bought.',
   },
   shhanta: {

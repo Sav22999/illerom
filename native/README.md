@@ -12,6 +12,10 @@ person sees comes from the site, so a change to a project reaches every app with
 `apps.json` says which app is where, and its version there. Names, colours, languages and store texts are not repeated:
 `facts.mjs` reads them from `data/projects.php` and from the Android projects.
 
+`widgets.json` holds the widgets of the apps: what they show is in [`../widgets/README.md`](../widgets/README.md). `paint.mjs` works out
+their colours, light and dark, and stops when a text cannot be read on its background (4.5:1); `icons.mjs` takes the icons of the
+tiles from the apps themselves.
+
 ## What the apps change in the pages
 
 `apple/Shell/page.js`, `desktop/src/preload.js` and `assets/shell.js` of the newer Android apps run before the scripts of a page:
@@ -25,6 +29,12 @@ person sees comes from the site, so a change to a project reaches every app with
 Links to other sites open outside the app; signing in with SavAccount stays inside and comes back.
 
 ## Apple
+
+`Shell/` is the app, `Widget/` its widget, `Shared/` what the first leaves to the second: the session of the person in the keychain
+(iPhone, iPad) or in the folder of the two (Mac), or the last answer of `widget.js`. `Shell/WidgetLink.swift` writes it each time the
+app is left. A widget that a game has never opened shows `Example.imageset`, a picture that its `widget.js` drew.
+
+What App Review is told about each app is in `apple/review.mjs`: read it again when an app changes, then copy it in App Store Connect.
 
 ```bash
 node native/apple/generate.mjs          # after a change to apps.json, the store texts or an icon (needs Google Chrome, python3 with Pillow, php)

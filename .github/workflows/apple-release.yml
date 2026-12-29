@@ -20,7 +20,7 @@ name: Apple release
 on:
   push:
     branches: ['**']
-    paths: ['native/apple/**', 'native/apps.json', 'native/facts.mjs', 'native/releases.mjs', '.github/workflows/apple-release.yml']
+    paths: ['native/apple/**', 'native/*.json', 'native/*.mjs', '.github/workflows/apple-release.yml']
   workflow_dispatch:
     inputs:
       apps:
