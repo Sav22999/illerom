@@ -155,7 +155,7 @@ img {
 }
 
 /* The wordmark: "My" in Poppins, indigo, and "Curriculum" in the CV serif, underlined in amber (as tools/make_icons.py) */
-.brand span {
+.brand span, .wordmark {
     display: inline-flex;
     align-items: baseline;
     gap: .06em;
@@ -163,14 +163,14 @@ img {
     line-height: 1;
 }
 
-.brand b {
+.brand b, .wordmark b {
     font-family: "Brand Sans", var(--ui);
     font-weight: 700;
     color: var(--primary);
     letter-spacing: -.01em;
 }
 
-.brand u {
+.brand u, .wordmark u {
     font-family: var(--display);
     font-weight: 700;
     color: var(--ink);
@@ -2054,13 +2054,25 @@ sav-dialog.modal {
 
 .spell-actions {
     display: flex;
+    flex-wrap: wrap;
     gap: 6px;
     border-top: 1px solid var(--line);
     padding-top: 8px;
 }
 
-.spell-actions sav-button {
-    flex: 1;
+.spell-act {
+    flex: 1 1 auto;
+    min-height: 34px;
+    padding: 0 10px;
+    border: 0;
+    border-radius: 8px;
+    background: none;
+    font-weight: 600;
+    cursor: pointer;
+}
+
+.spell-act:hover {
+    background: var(--surface-2);
 }
 
 .dict-list {

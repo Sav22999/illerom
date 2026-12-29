@@ -47,6 +47,7 @@ import {
 } from './langsync.js';
 import {attachSpell, nextSpell, redrawSpell, setSpellEnabled, setupSpell, spellCount, spellEnabled} from './spell.js';
 import {downloadSize, registry, translateTexts} from './translate.js';
+import {IN_APP, layer, pinch, SPLIT, WIDE} from './shell.js';
 
 const S = {
     config: {},
@@ -64,6 +65,11 @@ const S = {
     draft: null,     // the temporary copy {name, createdAt, settings, profile, content}, or null
     trFrom: new Set(), // languages the translation models can translate from (and to)
     trTo: new Set(),
+    // the installed app (see "the app on a phone or a tablet")
+    screen: '',          // the open part of the contents: the data-anchor of its card, or '' for their list
+    unfolded: new Set(), // there the entries start closed: the ones that were opened
+    look: 'template',    // what the design section shows: 'template' (with the colour) or 'font'
+    zoom: 1,             // of the preview
 };
 const app = document.getElementById('app');
 const BASE = new URL('./', location.href).href.replace(/[?#].*$/, '');
@@ -221,6 +227,10 @@ const ICON = {
     mail: '<rect x="3" y="5" width="18" height="14" rx="2"/><path d="m3 7 9 6 9-6"/>',
     logout: '<path d="M15 4h4a1 1 0 0 1 1 1v14a1 1 0 0 1-1 1h-4M10 17l-5-5 5-5M5 12h11"/>',
     chev: '<path d="m6 9 6 6 6-6"/>',
+    chevRight: '<path d="m9 6 6 6-6 6"/>',
+    back: '<path d="m15 5-7 7 7 7"/>',
+    more: '<path d="M12 5h.01M12 12h.01M12 19h.01"/>',
+    key: '<circle cx="8" cy="15" r="4"/><path d="m11 12 8-8M16 7l3 3M13.500 9.500l2 2"/>',
     check: '<path d="m5 12 5 5 9-10"/>',
     lang: '<path d="M4 5h9M8.5 3v2M6 5c1 4 4 7 7 8M11 5c-1 4-4 7-7 8M13 21l4-9 4 9M14.5 18h5"/>',
     shared: '<path d="M4 8h14l-3.5-3.5M20 16H6l3.5 3.5"/>',
@@ -283,6 +293,7 @@ function langPicker(langs, selected, onPick, label = (l) => [flag(l), langLabel(
  * On a narrow screen the preview takes the place of the form, so it always starts hidden there.
  */
 function wantsPreview() {
+    if (IN_APP) return WIDE.matches;
     if (matchMedia('(max-width: 960px)').matches) return false;
     try {
         return localStorage.getItem('mc_preview') === '1';
@@ -387,7 +398,8 @@ function modal(title, body, actions = [], onClose = null) {
     document.body.append(dlg);
     requestAnimationFrame(() => {
         dlg.show();
-        setTimeout(() => body.querySelector?.('sav-input, input:not([type=checkbox]):not([type=file]), sav-select, select, textarea')?.focus(), 60);
+        // with a finger the keyboard opens when a field is touched, not with the window
+        if (!IN_APP) setTimeout(() => body.querySelector?.('sav-input, input:not([type=checkbox]):not([type=file]), sav-select, select, textarea')?.focus(), 60);
     });
     return close;
 }
@@ -464,6 +476,7 @@ if (window.Identity) Identity.setup({
 
 async function boot() {
     document.documentElement.lang = getLang();
+    put(app, h('div.center-card', h('span.spinner')));
     try {
         S.config = await api('auth.config');
     } catch (e) {
@@ -502,8 +515,10 @@ function brand() {
     return h('a.brand', {href: './'}, h('img', {
         src: 'icons/favicon.svg',
         alt: ''
-    }), h('span', h('b', 'My'), h('u', 'Curriculum')));
+    }), wordmark());
 }
+
+const wordmark = (tag = 'span') => h(tag + '.wordmark', h('b', 'My'), h('u', 'Curriculum'));
 
 function credit() {
     return h('footer.site-foot', h('a', {href: 'privacy.html'}, t('privacy')), ' · ',
@@ -517,6 +532,7 @@ function credit() {
 // ---------------------------------------------------------------- landing and accounts
 
 function landing(mode = 'signin') {
+    if (IN_APP) return authScreen(mode);
     const feat = (ico, title, body) => h('div.feature', h('div.feature-ico', svg(ico)), h('div', h('b', title), h('span', body)));
     const hero = h('section.hero',
         h('h1', {html: getLang() === 'it' ? 'Il tuo curriculum, <em>in ogni lingua</em> che parli' : 'Your CV, <em>in every language</em> you speak'}),
@@ -526,6 +542,24 @@ function landing(mode = 'signin') {
         h('header.landing-top', brand(), langSwitch(() => landing(mode))),
         h('main.landing-main', hero, authCard(mode)),
         credit()));
+}
+
+/** Signed out, in the installed app: the name and the form, in one screen. A new account is a second one, with a way back. */
+let dropSignup = null;
+
+function authScreen(mode) {
+    if (mode === 'signup') dropSignup ||= layer(() => {
+        dropSignup = null;
+        authScreen('signin');
+    });
+    else {
+        dropSignup?.();
+        dropSignup = null;
+    }
+    app.className = '';
+    put(app, h('div.auth-screen', {'data-mode': mode},
+        h('header.auth-top', mode === 'signup' && iconBtn('back', t('back'), () => landing('signin')), h('span.spacer'), langSwitch(() => landing(mode))),
+        h('main.auth-in', h('img.auth-ico', {src: 'icons/icon-192.png', alt: ''}), wordmark('h1'), h('p.auth-line', t('tagline')), authCard(mode))));
 }
 
 function authCard(mode) {
@@ -786,22 +820,27 @@ function googleFinish(credential, suggest) {
 function signedIn(d) {
     S.user = d.user;
     S.csrf = d.csrf || S.csrf;
-    history.replaceState(null, '', location.pathname);
+    history.replaceState(history.state, '', location.pathname);
+    dropSignup?.();
+    dropSignup = null;
     route();
 }
 
-function centerCard(ico, title, ...body) {
-    put(app, h('div', h('header.landing-top', brand(), langSwitch(route)), h('div.center-card', h('div.big-ico', svg(ico)), h('h1', {style: 'font-size:26px;margin:0 0 10px'}, title), ...body)), credit());
+/** again: draws the same screen in the other language. */
+function centerCard(again, ico, title, ...body) {
+    app.className = '';
+    put(app, h(IN_APP ? 'div.auth-screen' : 'div', h('header.' + (IN_APP ? 'auth-top' : 'landing-top'), IN_APP ? h('span.spacer') : brand(), langSwitch(again)),
+        h('div.center-card', h('div.big-ico', svg(ico)), h('h1', {style: 'font-size:26px;margin:0 0 10px'}, title), ...body)), !IN_APP && credit());
 }
 
 function checkEmailScreen(email) {
-    centerCard('mail', t('check_email_title'), h('p', t('check_email_body', {email})), !S.config.mailReady && h('p.note.bad', t('verify_nomail')),
+    centerCard(() => checkEmailScreen(email), 'mail', t('check_email_title'), h('p', t('check_email_body', {email})), !S.config.mailReady && h('p.note.bad', t('verify_nomail')),
         h('p', h('button.btn', {type: 'button', onclick: () => landing('signin')}, t('signin'))));
 }
 
 function verifyScreen() {
     const msg = h('p.msg');
-    centerCard('mail', t('verify_title'),
+    centerCard(verifyScreen, 'mail', t('verify_title'),
         h('p', {html: t('verify_body', {email: S.user.email.replace(/[<>&"]/g, '')})}),
         !S.config.mailReady && h('p.note.bad', t('verify_nomail')),
         h('p.row', {style: 'justify-content:center'},
@@ -833,7 +872,16 @@ function verifyLinkScreen(token) {
             }
         }
     }, t('verify_link_btn'));
-    centerCard('check', t('verify_link_title'), h('p', t('verify_link_body')), h('p', btn), msg);
+    centerCard(() => verifyLinkScreen(token), 'check', t('verify_link_title'), h('p', t('verify_link_body')), h('p', btn), msg);
+}
+
+function signedOut() {
+    S.user = null;
+    S.cv = null;
+    S.csrf = '';
+    for (const drop of [S.dropScreen, S.dropTab]) drop?.();
+    Object.assign(S, {tab: 'content', screen: '', dropScreen: null, dropTab: null});
+    landing();
 }
 
 async function logout() {
@@ -842,10 +890,7 @@ async function logout() {
         await api('auth.logout', {});
     } catch (e) { /* signed out anyway */
     }
-    S.user = null;
-    S.cv = null;
-    S.csrf = '';
-    landing();
+    signedOut();
 }
 
 // ---------------------------------------------------------------- editor
@@ -860,7 +905,7 @@ async function openEditor() {
             S.user = null;
             return landing();
         }
-        return put(app, h('div.center-card', h('p', errText(e)), h('button.btn', {onclick: openEditor}, 'Retry')));
+        return put(app, h('div.center-card', h('p', errText(e)), h('button.btn', {onclick: openEditor}, t('retry'))));
     }
     S.draft = S.cv.draft || null;
     delete S.cv.draft;
@@ -943,6 +988,7 @@ function upgradeProjects(cv) {
 const R = {}; // the parts of the editor that get redrawn
 
 function drawEditor() {
+    if (IN_APP) return drawShell();
     R.save = h('span.save-state', h('i'), h('em', ''));
     R.langbar = h('div.langbar');
     R.panel = h('div.panel');
@@ -993,6 +1039,7 @@ function accountMenu() {
 }
 
 function drawLangbar() {
+    if (IN_APP) return put(R.langbar, appLangMenu());
     const langs = S.cv.settings.langs;
     put(R.langbar,
         h('span.langbar-label.hide-sm', t('cv_lang')),
@@ -1038,15 +1085,20 @@ function langChips(langs) {
         if (e.target !== group) return;
         // the open language stays selected: a second press on it does not switch it off
         if (!group.value) return (group.value = S.lang);
-        if (group.value === S.lang) return;
-        S.lang = group.value;
-        endBurst();
-        drawLangbar();
-        drawPanel();
-        drawPreview();
-        redrawSpell();
+        openLang(group.value);
     });
     return group;
+}
+
+/** The version of the CV to write in. */
+function openLang(l) {
+    if (l === S.lang) return;
+    S.lang = l;
+    endBurst();
+    drawLangbar();
+    drawPanel();
+    drawPreview();
+    redrawSpell();
 }
 
 /* the language of a CV and the tag of sav-language-choice: a CV language is the first part of the tag (pt-BR → pt); the
@@ -1151,6 +1203,311 @@ function removeLanguage(l) {
     });
 }
 
+// ---------------------------------------------------------------- the app on a phone or a tablet
+
+/**
+ * Installed, the editor is an app of five sections (contents, look, preview, sharing, account) in a bar at the bottom, or on the
+ * left when the screen is low or wide. The contents are a list of the parts of the CV, each one opens in a screen of its own;
+ * on tablets in portrait the list stays beside it, on wider screens the preview does (app.css lays them out).
+ * The cards are the ones of the site: here only one of them is shown at a time.
+ */
+const TABS = [['content', 'file'], ['design', 'layout'], ['preview', 'eye'], ['share', 'shareArrow'], ['account', 'user']];
+
+const appBtn = (name, label, onclick, cls = '') => h('button.app-btn' + cls, {type: 'button', 'aria-label': label, onclick}, svg(name));
+
+function drawShell() {
+    R.save = h('span.save-state', h('i'), h('em', ''));
+    R.langbar = h('div.app-lang');
+    R.panel = h('div.panel');
+    R.preview = h('div.preview');
+    R.editor = h('div.editor', R.panel, R.preview);
+    R.undoBtn = appBtn('undo', t('undo'), undo);
+    R.redoBtn = appBtn('redo', t('redo'), redo);
+    R.backBtn = appBtn('back', t('back'), closeScreen, '.app-back');
+    R.title = h('h1');
+    R.pdfBtn = h('button.btn.btn-primary.app-pdf', {type: 'button', 'aria-label': t('pdf'), onclick: () => makePdf(S.lang)}, svg('download'), 'PDF');
+    R.nav = h('nav.app-nav', TABS.map(([k, ico]) => h('button', {type: 'button', 'data-tab': k, onclick: () => openTab(k)}, svg(ico), h('span', t(k === 'account' ? 'account' : 'tab_' + k)))));
+    put(app, h('header.app-bar', R.backBtn, h('div.app-title', R.title, R.save), R.langbar, R.pdfBtn, R.undoBtn, R.redoBtn, moreMenu()),
+        S.mode === 'draft' && draftBar(), R.editor, R.nav);
+    app.className = 'shell' + (S.mode === 'draft' ? ' in-draft' : '');
+    pinch(R.preview, () => S.zoom, (z) => {
+        S.zoom = z;
+        R.sizePaper?.();
+    });
+    setSaveState(S.saveState);
+    drawHistoryButtons();
+    drawLangbar();
+    drawPanel();
+    drawPreview();
+}
+
+/** Goes to a section. The contents are the home: back from the other sections goes there. */
+function openTab(tab) {
+    if (tab === S.tab) {
+        if (tab === 'content' && S.screen && !SPLIT.matches) return closeScreen();
+        return (R.panel.querySelector('.app-list') || R.panel).scrollTo({top: 0, behavior: 'smooth'});
+    }
+    if (tab === 'content') {
+        S.dropTab?.();
+        S.dropTab = null;
+    } else S.dropTab ||= layer(() => {
+        S.dropTab = null;
+        showTab('content');
+    });
+    showTab(tab);
+}
+
+function showTab(tab) {
+    S.tab = tab;
+    S.preview = WIDE.matches || tab === 'preview';
+    S.zoom = 1;
+    drawPanel();
+    if (tab !== 'content') R.panel.scrollTop = 0;
+    drawPreview();
+}
+
+/** Opens a part of the contents (the data-anchor of its card). */
+function openScreen(anchor) {
+    if (!S.screen) S.dropScreen = layer(() => {
+        S.dropScreen = null;
+        S.screen = '';
+        showScreen();
+    });
+    S.screen = anchor;
+    // an only entry has nothing to be chosen from: it is open already
+    const s = S.cv.content[S.lang].sections.find((x) => 'sec-' + x.id === anchor);
+    if (s?.items.length === 1 && ['timeline', 'list'].includes(s.type) && !S.unfolded.has('item:' + objKey(s.items[0]))) {
+        R.panel.querySelector(`[data-sec="${s.id}"] .item-fold`)?.click();
+    }
+    showScreen();
+    const detail = R.panel.querySelector('.app-detail');
+    if (!detail) return;
+    detail.scrollTop = 0;
+    detail.classList.add('enter');
+    detail.addEventListener('animationend', (e) => e.target === detail && detail.classList.remove('enter'));
+}
+
+function closeScreen() {
+    S.dropScreen?.();
+    S.dropScreen = null;
+    S.screen = '';
+    showScreen();
+}
+
+/** Shows the open part, or the list; with the two side by side a part is always open. */
+function showScreen() {
+    if (S.tab !== 'content') return drawAppBar();
+    const c = S.cv.content[S.lang];
+    if (S.screen.startsWith('sec-') && !c.sections.some((s) => 'sec-' + s.id === S.screen)) return closeScreen(); // deleted, or not in this language
+    if (S.screen === 'words' && !S.cv.settings.customLangs?.[S.lang]) return closeScreen();
+    const open = S.screen || (SPLIT.matches ? 'profile' : '');
+    R.panel.toggleAttribute('data-open', !!S.screen);
+    R.panel.querySelectorAll('.app-detail [data-anchor]').forEach((x) => x.classList.toggle('is-open', x.dataset.anchor === open));
+    drawAppList();
+    drawAppBar();
+}
+
+function drawAppBar() {
+    const inner = S.tab === 'content' && !!S.screen;
+    R.backBtn.hidden = !inner || SPLIT.matches;
+    R.title.textContent = inner && !SPLIT.matches ? partName(S.screen) : t(S.tab === 'account' ? 'account' : 'tab_' + S.tab);
+    app.dataset.tab = S.tab;
+    app.toggleAttribute('data-inner', inner);
+    for (const b of R.nav.children) b.toggleAttribute('aria-current', b.dataset.tab === S.tab);
+}
+
+function partName(anchor) {
+    if (anchor === 'sync') return t('app_check');
+    if (anchor === 'words') return t('custom_words');
+    const s = S.cv.content[S.lang].sections.find((x) => 'sec-' + x.id === anchor);
+    return s ? secName(s) : t(anchor);
+}
+
+/** drawPanel() of the installed app: where one was in the list and in the open part is kept. */
+function drawAppPanel() {
+    const parts = ['.app-list', '.app-detail'];
+    const at = parts.map((x) => R.panel.querySelector(x)?.scrollTop || 0);
+    const scroll = R.panel.scrollTop;
+    const body = h('div.panel-body');
+    if (S.tab === 'content') {
+        contentTab(body);
+        R.list = h('nav.app-list', {'aria-label': t('outline')});
+        body.className = 'app-detail';
+        put(R.panel, R.list, body);
+        showScreen();
+        parts.forEach((x, i) => (R.panel.querySelector(x).scrollTop = at[i]));
+        return;
+    }
+    if (S.tab === 'design') designTab(body);
+    else if (S.tab === 'share') shareTab(body);
+    else if (S.tab === 'account') accountTab(body);
+    R.panel.removeAttribute('data-open');
+    put(R.panel, body);
+    if (S.tab === 'design' && S.look === 'template') drawThumbs();
+    R.panel.scrollTop = scroll;
+    drawAppBar();
+}
+
+/** The parts of the CV, one row each: what there is in it, what is hidden, how much is to be checked. */
+function drawAppList() {
+    if (!R.list?.isConnected || R.list.querySelector('.dragging')) return;
+    const c = S.cv.content[S.lang];
+    const p = S.cv.profile;
+    const open = S.screen || (SPLIT.matches ? 'profile' : '');
+    const notes = (anchor) => R.panel.querySelector(`.app-detail [data-anchor="${anchor}"]`)?.querySelectorAll('.sync-note').length || 0;
+    const row = (anchor, ico, title, sub, extra = null) => {
+        const n = notes(anchor);
+        return h('button.app-row' + (anchor === open ? '.on' : ''), {type: 'button', 'data-to': anchor, 'aria-current': anchor === open ? 'true' : null, onclick: () => openScreen(anchor)},
+            ico, h('span.app-row-text', h('b', title), sub && h('small', sub)), extra, n ? h('span.chip-badge', String(n)) : null, svg('chevRight'));
+    };
+    const sections = sortable(h('div.sort-list', c.sections.map((s) => h('div.app-sort' + (s.show === false ? '.is-hidden' : ''), {'data-sort': ''}, dragHandle(),
+        row('sec-' + s.id, null, secName(s), s.type === 'text' ? '' : t(s.items.length === 1 ? 'app_items_1' : 'app_items_n', {n: s.items.length}), s.show === false && svg('eyeOff'))))), 'parts', (from, to) => {
+        const s = c.sections[from];
+        moveTo(c.sections, from, to);
+        changed(true, t('h_move_section', {s: secName(s)}));
+    });
+    const scroll = R.list.scrollTop;
+    put(R.list,
+        h('div.app-group', row('profile', S.cv.photo ? h('img.app-face', {src: S.cv.photo, alt: ''}) : h('span.app-face', svg('user')), t('profile'), [p.firstName, p.lastName].filter(Boolean).join(' ') || t('empty_name')),
+            row('summary', null, t('summary'), String(c.summary || '').trim().slice(0, 90) || t('summary_hint'))),
+        h('h2', t('sections')),
+        h('div.app-group', sections, h('button.app-row.app-add', {type: 'button', onclick: addSectionDialog}, svg('plus'), h('span.app-row-text', h('b', t('add_section'))))),
+        h('div.app-group', row('footer', null, t('footer'), String(c.footer || '').trim().slice(0, 90)),
+            S.cv.settings.customLangs?.[S.lang] && row('words', null, t('custom_words')),
+            row('sync', null, t('app_check'), checkState() || ' ')));
+    R.list.scrollTop = scroll;
+}
+
+/** In a line: is this language up to date with the others, are there words to look at. */
+function checkState() {
+    const c = S.cv.content[S.lang];
+    const langs = S.cv.settings.langs;
+    const toDo = Object.keys(outdated(c)).length + Object.keys(review(c)).length + langs.filter((l) => l !== S.lang).reduce((n, l) => n + missingIn(S.cv, l, S.lang).length, 0);
+    const wrong = dictCode(S.lang) && spellEnabled() ? spellCount() : 0;
+    return [langs.length > 1 && (toDo ? t(toDo === 1 ? 'app_todo_1' : 'app_todo_n', {n: toDo}) : t('app_aligned')), wrong && t(wrong === 1 ? 'sp_count_1' : 'sp_count_n', {n: wrong})].filter(Boolean).join(' · ');
+}
+
+function addSectionDialog() {
+    const close = modal(t('add_section'), sectionKinds(() => close()));
+}
+
+/** The language of the CV one writes in: its flag in the bar, the others in the menu, with the ways to add and remove one. */
+function appLangMenu() {
+    const langs = S.cv.settings.langs;
+    const at = (el, slot) => {
+        el?.setAttribute('slot', slot);
+        return el;
+    };
+    const name = langLabel(S.cv, S.lang);
+    const others = langs.some((l) => l !== S.lang && langBadge(l)); // the others have something to update
+    const dd = h('sav-dropdown', {placement: 'bottom-end', label: t('cv_lang'), 'sheet-on-mobile': true},
+        h('sav-button' + (others ? '.has-news' : ''), {slot: 'trigger', variant: 'neutral', appearance: 'outline', caret: true, label: t('cv_lang') + ': ' + name}, flag(S.lang), h('span.app-lang-name', name)),
+        langs.map((l) => h('sav-menu-item', {value: l, current: l === S.lang}, at(flag(l), 'prefix'), langLabel(S.cv, l), at(langBadge(l) || (l === S.lang ? svg('check') : null), 'suffix'))),
+        h('sav-divider'),
+        langs.length < CV_LANGS.length && h('sav-menu-item', {value: '+'}, at(svg('plus'), 'prefix'), t('add_lang')),
+        langs.length > 1 && h('sav-menu-item', {value: '-', variant: 'danger'}, at(svg('trash'), 'prefix'), t('remove_lang') + ' (' + name + ')'));
+    dd.addEventListener('sav-select', (e) => {
+        const v = e.detail.value;
+        // once the menu is closed: it is drawn again with the language
+        setTimeout(() => (v === '+' ? addLanguage() : v === '-' ? removeLanguage(S.lang) : openLang(v)), 200);
+    });
+    return dd;
+}
+
+/** What is needed now and then: the history, the copy for one application, the PDF in and out. */
+function moreMenu() {
+    const item = (value, ico, label) => {
+        const i = svg(ico);
+        i.setAttribute('slot', 'prefix');
+        return h('sav-menu-item', {value}, i, label);
+    };
+    const dd = h('sav-dropdown', {placement: 'bottom-end', label: t('app_more'), 'sheet-on-mobile': true},
+        h('button.app-btn', {type: 'button', slot: 'trigger', 'aria-label': t('app_more')}, svg('more')),
+        item('pdf', 'download', t('pdf') + ' (' + langLabel(S.cv, S.lang) + ')'),
+        item('import', 'upload', t('import_pdf')),
+        S.mode === 'cv' && item('draft', 'draft', t('draft_btn')),
+        item('history', 'clock', t('history')));
+    const run = {pdf: () => makePdf(S.lang), import: importDialog, draft: draftDialog, history: historyDialog};
+    dd.addEventListener('sav-show', () => (dd.querySelector('[value=pdf]').lastChild.textContent = t('pdf') + ' (' + langLabel(S.cv, S.lang) + ')'));
+    dd.addEventListener('sav-select', (e) => setTimeout(run[e.detail.value], 200));
+    return dd;
+}
+
+/** The account, and what an app has in its settings: its language, the privacy policy, who made it. */
+function accountTab(body) {
+    const u = S.user;
+    const row = (ico, title, run, cls = '', sub = '') => h('button.app-row' + cls, {type: 'button', onclick: run}, svg(ico), h('span.app-row-text', h('b', title), sub && h('small', sub)), svg('chevRight'));
+    body.append(
+        h('div.app-who', S.cv.photo ? h('img.app-face', {src: S.cv.photo, alt: ''}) : h('span.app-face', svg('user')), h('div', h('b', u.name), h('span', {'data-select': ''}, u.email))),
+        h('div.app-group',
+            window.Identity ? row('link', Identity.text('methods'), Identity.methods) : null,
+            row('key', u.hasPassword ? t('acc_password') : t('acc_set_password'), passwordDialog)),
+        h('div.app-group', h('div.app-row', svg('globe'), h('span.app-row-text', h('b', t('app_lang'))), langSwitch(drawEditor))),
+        h('div.app-group', row('logout', t('logout'), logout), row('trash', t('acc_delete'), deleteAccount, '.app-del')),
+        h('div.app-group', row('file', t('privacy'), privacyDialog)),
+        h('p.app-made', h('a.sm-credit', {href: 'https://www.saveriomorelli.com/', target: '_blank', rel: 'noopener'}, t('made_by') + ' Saverio Morelli')));
+}
+
+function passwordDialog() {
+    const msg = h('p.msg');
+    const cur = h('input', {type: 'password', autocomplete: 'current-password'});
+    const nw = h('input', {type: 'password', autocomplete: 'new-password', minlength: 8});
+    modal(S.user.hasPassword ? t('acc_password') : t('acc_set_password'), h('div.stack', S.user.hasPassword && h('label.field', h('span', t('acc_current')), cur), h('label.field', h('span', t('acc_new')), nw), msg), [
+        {label: t('cancel')},
+        {
+            label: t('save'), primary: true, run: async (close) => {
+                try {
+                    S.user = (await api('auth.password', {current: cur.value, password: nw.value})).user;
+                    close();
+                    toast(t('saved'));
+                    drawPanel();
+                } catch (e) {
+                    msg.textContent = errText(e);
+                }
+            }
+        },
+    ]);
+}
+
+/** privacy.html over the app, instead of a page that takes its place. */
+async function privacyDialog() {
+    try {
+        const page = new DOMParser().parseFromString(await (await fetch('privacy.html')).text(), 'text/html');
+        const doc = page.querySelector('main');
+        doc.querySelector('a[href="./"]')?.closest('p').remove();
+        doc.querySelector('h1')?.remove();
+        doc.className = 'app-doc';
+        doc.dataset.select = '';
+        doc.querySelectorAll('a[href^="http"]').forEach((a) => Object.assign(a, {target: '_blank', rel: 'noopener'}));
+        doc.addEventListener('click', (e) => {
+            const to = e.target.closest('a[href^="#"]');
+            if (!to) return;
+            e.preventDefault();
+            doc.querySelector(to.getAttribute('href'))?.scrollIntoView();
+        });
+        modal(t('privacy'), doc);
+        if (getLang() !== 'it') setTimeout(() => doc.querySelector('#en')?.scrollIntoView(), 350);
+    } catch (e) {
+        toast(t('err_network'), {bad: true});
+    }
+}
+
+if (IN_APP) {
+    addEventListener('click', (e) => {
+        if (!e.target.closest?.('a[href="privacy.html"]')) return;
+        e.preventDefault();
+        privacyDialog();
+    });
+    // turned, or resized beside another app
+    for (const m of [WIDE, SPLIT]) m.addEventListener('change', () => {
+        if (!S.cv || !R.nav?.isConnected) return;
+        if (WIDE.matches && S.tab === 'preview') openTab('content');
+        S.preview = WIDE.matches || S.tab === 'preview';
+        showScreen();
+        drawPreview();
+    });
+}
+
 // ---------------------------------------------------------------- languages kept together
 
 /** The CV itself, also while its temporary copy is being edited (the personal dictionary lives there). */
@@ -1225,7 +1582,7 @@ function statusCard() {
         S.cv.settings.sync = keep.checked;
         changed(false, t(keep.checked ? 'h_sync_on' : 'h_sync_off'), '', {noSync: true});
     });
-    R.sync = h('section.card.sync-card',
+    R.sync = h('section.card.sync-card' + (IN_APP && S.screen === 'sync' ? '.is-open' : ''), {'data-anchor': 'sync'},
         langs.length > 1 && h('div.card-head', h('h3', svg('lang'), t('sync_title')), h('label.switch', {title: t('sync_keep_hint')}, keep, h('span', t('sync_keep')))),
         langs.length > 1 && h('p.note.sync-hint', t('sync_keep_hint')),
         h('div.sync-rows', rows));
@@ -1282,6 +1639,7 @@ function syncNote(key) {
 function refreshSync() {
     if (R.langbar) drawLangbar();
     if (S.tab !== 'content' || !R.sync?.isConnected) return;
+    if (IN_APP) setTimeout(drawAppList); // the names and the numbers beside the parts, once the notes are right
     const c = S.cv.content[S.lang];
     const o = outdated(c);
     const r = review(c);
@@ -1301,6 +1659,8 @@ function refreshSync() {
 
 /** Opens the collapsed cards that hold an element. */
 function reveal(el) {
+    const part = IN_APP && el.closest('.app-detail [data-anchor]');
+    if (part && !part.classList.contains('is-open')) openScreen(part.dataset.anchor);
     for (let card = el.closest('.collapsed'), n = 0; card && n < 10; card = el.closest('.collapsed'), n++) {
         const btn = card.querySelector('[data-fold]');
         if (btn) btn.click();
@@ -1313,7 +1673,10 @@ function nextNote(kind) {
     const all = [...R.panel.querySelectorAll('.sync-note.is-' + kind)];
     if (!all.length) return;
     const top = R.panel.getBoundingClientRect().top + 120;
-    const el = all.find((x) => !x.classList.contains('flash') && x.getBoundingClientRect().top > top) || all[0];
+    // in the app only one part is on the screen: from its last note one goes to the next part that has some
+    const el = IN_APP ? all[(all.indexOf(R.lastNote) + 1) % all.length]
+        : all.find((x) => !x.classList.contains('flash') && x.getBoundingClientRect().top > top) || all[0];
+    R.lastNote = el;
     reveal(el);
     requestAnimationFrame(() => {
         el.scrollIntoView({block: 'center', behavior: 'smooth'});
@@ -1501,6 +1864,8 @@ function spellRow() {
 }
 
 function drawSpellStatus() {
+    const line = IN_APP && R.list?.querySelector('[data-to=sync] small');
+    if (line) line.textContent = checkState() || ' ';
     if (!R.spellText?.isConnected) return;
     const code = dictCode(S.lang);
     const n = spellCount();
@@ -1654,6 +2019,7 @@ function record(label, key) {
     if (!S.cv || H.pos < 0) return;
     const snap = snapshot();
     if (H.steps[H.pos].snap === snap) return;
+    R.undoToast?.remove(); // it would undo this step, not the one it speaks of
     const now = Date.now();
     if (key && key === H.lastKey && now - H.lastAt < 2000 && H.pos === H.steps.length - 1 && H.pos > 0) {
         Object.assign(H.steps[H.pos], {snap, at: now}); // still typing in the same field: one step
@@ -1688,6 +2054,17 @@ function goToStep(pos) {
     schedulePreview();
     drawHistoryButtons();
     redrawSpell();
+}
+
+/** The history in a window of its own (the installed app): a tap goes back, or forward, to a step. */
+function historyDialog() {
+    const fmt = new Intl.DateTimeFormat(getLang(), {hour: '2-digit', minute: '2-digit'});
+    const close = modal(t('history'), h('div.app-group', H.steps.map((step, i) => h('button.app-row' + (i === H.pos ? '.on' : i > H.pos ? '.ahead' : ''), {
+        type: 'button', 'aria-current': i === H.pos ? 'step' : null, onclick: () => {
+            close();
+            goToStep(i);
+        }
+    }, h('time', fmt.format(step.at)), h('span.app-row-text', h('b', step.label)), i === H.pos ? h('em', t('history_now')) : null)).reverse()));
 }
 
 const undo = () => goToStep(H.pos - 1);
@@ -1764,6 +2141,14 @@ function dragHandle() {
     return h('button.drag', {type: 'button', title: t('drag'), 'aria-label': t('drag') + ' (↑ ↓)'}, svg('grip'));
 }
 
+/** What scrolls under a list: the panel, one of its two parts in the installed app, the window on a phone. */
+function scrollerOf(list) {
+    for (const el of [list.closest('.app-list, .app-detail'), R.panel]) {
+        if (el && el.scrollHeight > el.clientHeight && getComputedStyle(el).overflowY !== 'visible') return el;
+    }
+    return document.scrollingElement;
+}
+
 /** Animates the rows that change place (FLIP): fn moves the DOM, the rows glide to their new spot. */
 function flip(list, fn) {
     const els = [...list.children];
@@ -1814,7 +2199,7 @@ function sortable(list, key, onMove) {
         if (list.classList.contains('fold-on-drag')) {
             const before = row.getBoundingClientRect().top;
             list.classList.add('folded');
-            const scroller0 = R.panel.scrollHeight > R.panel.clientHeight ? R.panel : document.scrollingElement;
+            const scroller0 = scrollerOf(list);
             scroller0.scrollTop += row.getBoundingClientRect().top - before; // keep the grabbed card under the pointer
         }
         const rect = row.getBoundingClientRect();
@@ -1834,8 +2219,8 @@ function sortable(list, key, onMove) {
             handle.setPointerCapture(e.pointerId); // keeps the moves coming even when the pointer leaves the handle
         } catch (err) { /* synthetic events have no capturable pointer */
         }
-        const panelScrolls = R.panel.scrollHeight > R.panel.clientHeight && getComputedStyle(R.panel).overflowY !== 'visible';
-        const scroller = panelScrolls ? R.panel : document.scrollingElement;
+        const scroller = scrollerOf(list);
+        const panelScrolls = scroller !== document.scrollingElement;
         let y = e.clientY;
         let raf = 0;
         // the row follows the pointer and the slot moves at every pointer move...
@@ -1856,7 +2241,7 @@ function sortable(list, key, onMove) {
         };
         // ...and, at every frame, the panel (or the window on a phone) scrolls when the pointer is near its edges
         const tick = () => {
-            const box = panelScrolls ? R.panel.getBoundingClientRect() : {top: 0, bottom: innerHeight};
+            const box = panelScrolls ? scroller.getBoundingClientRect() : {top: 0, bottom: innerHeight};
             const edge = 70;
             const before = scroller.scrollTop;
             if (y < box.top + edge) scroller.scrollTop -= Math.ceil((box.top + edge - y) / 6);
@@ -1964,7 +2349,7 @@ async function save() {
                 }
             });
         }
-        if (e.message === 'csrf' || e.message === 'unauthenticated') return toast(errText(e), {bad: true});
+        if (e.message === 'csrf' || e.message === 'unauthenticated') return toast(errText(e), {bad: true, ms: 60000, action: {label: t('reload'), run: () => location.reload()}});
         if (e.message !== 'network' && e.message !== 'server') toast(errText(e), {bad: true});
         clearTimeout(saveTimer);
         saveTimer = setTimeout(save, 5000);
@@ -2002,7 +2387,7 @@ function schedulePreview() {
     requestAnimationFrame(() => {
         previewQueued = false;
         drawPreview();
-        if (S.tab === 'design') drawThumbs();
+        if (S.tab === 'design' && S.look === 'template') drawThumbs();
     });
 }
 
@@ -2065,13 +2450,17 @@ function drawPreview() {
     const paper = h('div.paper-scale', {html: renderCV(model(), 'paper')});
     const wrap = h('div.paper-wrap', paper);
     put(R.preview, wrap);
+    let height = 0;
     const fit = () => {
-        const avail = R.preview.clientWidth - 48;
-        const scale = Math.min(1.1, Math.max(0.3, avail / 794));
         paper.style.transform = '';
         fixContactSeparators(paper);
         paginate(paper.firstElementChild, S.cv.settings.template);
-        const height = paper.firstElementChild.offsetHeight;
+        height = paper.firstElementChild.offsetHeight;
+        size();
+    };
+    const size = R.sizePaper = () => {
+        const avail = R.preview.clientWidth - (IN_APP ? 24 : 48);
+        const scale = Math.min(1.1, Math.max(0.3, avail / 794)) * S.zoom;
         paper.style.transform = `scale(${scale})`;
         wrap.style.width = 794 * scale + 'px';
         wrap.style.height = height * scale + 'px';
@@ -2083,12 +2472,13 @@ function drawPreview() {
     document.fonts?.ready.then(fit);
 }
 
-window.addEventListener('resize', () => R.preview && drawPreview());
+window.addEventListener('resize', () => R.preview && S.cv && drawPreview());
 
 // ---------------------------------------------------------------- the form
 
 function drawPanel() {
     if (!R.panel) return;
+    if (IN_APP) return drawAppPanel();
     const scroll = R.panel.scrollTop;
     // the three parts of the panel: segmented tabs (their panels stay empty: the body below is drawn for the open one)
     const tabs = h('sav-tabs.tabs', {appearance: 'segmented', active: S.tab}, [['content', t('tab_content')], ['design', t('tab_design')], ['share', t('tab_share')]].map(([k, label]) => h('sav-tab', {name: k, label, active: S.tab === k})));
@@ -2119,7 +2509,10 @@ function textField(label, obj, key, opts = {}) {
         maxlength: opts.max,
         rows: opts.rows,
         list: opts.list,
-        autocomplete: 'off'
+        // the details of the person: the phone knows them already
+        autocomplete: (IN_APP && opts.fill) || 'off',
+        autocapitalize: opts.caps,
+        enterkeyhint: opts.area ? undefined : 'done'
     });
     el.addEventListener('input', () => {
         obj[key] = el.value;
@@ -2249,19 +2642,20 @@ function contentTab(body) {
         h('div.card-head', h('h3', t('profile'))),
         photoRow,
         h('div.grid2',
-            textField(t('first_name'), p, 'firstName', {max: 60, spell: false}),
-            textField(t('last_name'), p, 'lastName', {max: 60, spell: false}),
+            textField(t('first_name'), p, 'firstName', {max: 60, spell: false, fill: 'given-name', caps: 'words'}),
+            textField(t('last_name'), p, 'lastName', {max: 60, spell: false, fill: 'family-name', caps: 'words'}),
             textField(t('headline'), c, 'headline', {max: 120}),
             textField(t('location'), c, 'location', {max: 120, extra: showSwitch(show, 'location', t('location'))}),
-            textField(t('email'), p, 'email', {type: 'email', max: 190, extra: showSwitch(show, 'email', t('email'))}),
-            textField(t('phone'), p, 'phone', {type: 'tel', max: 40, extra: showSwitch(show, 'phone', t('phone'))}),
+            textField(t('email'), p, 'email', {type: 'email', max: 190, fill: 'email', extra: showSwitch(show, 'email', t('email'))}),
+            textField(t('phone'), p, 'phone', {type: 'tel', max: 40, fill: 'tel', extra: showSwitch(show, 'phone', t('phone'))}),
             textField(t('website'), p, 'website', {
                 type: 'url',
                 max: 300,
+                fill: 'url',
                 placeholder: 'https://',
                 extra: showSwitch(show, 'website', t('website'))
             }),
-            textField(t('birth'), p, 'birthDate', {type: 'date', extra: showSwitch(show, 'birth', t('birth'))})),
+            textField(t('birth'), p, 'birthDate', {type: 'date', fill: 'bday', extra: showSwitch(show, 'birth', t('birth'))})),
         syncNote('headline'), syncNote('location'),
         h('div.field', {style: 'margin-top:14px'}, h('span', t('links')), linksBox),
         h('div.field', {style: 'margin-top:14px'}, h('span', t('custom_fields')), h('small', t('custom_fields_hint')), fieldsBox),
@@ -2281,27 +2675,8 @@ function contentTab(body) {
         changed(true, t('h_move_section', {s: secName(s)}));
     }));
 
-    body.append(h('section.card', {'data-anchor': 'add'}, h('div.card-head', h('h3', t('add_section'))),
-        h('div.add-sec', Object.keys(SECTION_KINDS).map((k) => h('button.btn.btn-sm', {
-            type: 'button', onclick: () => {
-                const sec = {
-                    id: uid(),
-                    type: SECTION_KINDS[k].type,
-                    kind: k,
-                    title: SECTION_KINDS[k][S.lang] || SECTION_KINDS[k].en,
-                    show: true,
-                    text: '',
-                    items: []
-                };
-                if (sec.type !== 'text') sec.items.push(newItem(sec.type));
-                c.sections.push(sec);
-                changed(true, t('h_add_section', {s: secName(sec)}));
-                requestAnimationFrame(() => R.panel.querySelector(`[data-sec="${sec.id}"]`)?.scrollIntoView({
-                    behavior: 'smooth',
-                    block: 'center'
-                }));
-            }
-        }, svg('plus'), t('k_' + k))))));
+    // in the app the kinds are in a window of their own (addSectionDialog)
+    if (!IN_APP) body.append(h('section.card', {'data-anchor': 'add'}, h('div.card-head', h('h3', t('add_section'))), sectionKinds()));
 
     const footer = textField(t('footer'), c, 'footer', {
         area: true,
@@ -2321,10 +2696,37 @@ function contentTab(body) {
     const customLang = S.cv.settings.customLangs?.[S.lang];
     if (customLang) body.append(customWordsCard(customLang));
 
-    if (S.cv.settings.langs.length > 1) body.append(h('div', h('button.btn.btn-sm.btn-ghost.btn-danger', {
+    if (S.cv.settings.langs.length > 1 && !IN_APP) body.append(h('div', h('button.btn.btn-sm.btn-ghost.btn-danger', {
         type: 'button',
         onclick: () => removeLanguage(S.lang)
     }, svg('trash'), t('remove_lang') + ' (' + langLabel(S.cv, S.lang) + ')')));
+}
+
+/** A button for each kind of section one can add; before() runs first (a window that closes). */
+function sectionKinds(before = null) {
+    const c = S.cv.content[S.lang];
+    return h('div.add-sec', Object.keys(SECTION_KINDS).map((k) => h('button.btn.btn-sm', {
+        type: 'button', onclick: () => {
+            const sec = {
+                id: uid(),
+                type: SECTION_KINDS[k].type,
+                kind: k,
+                title: SECTION_KINDS[k][S.lang] || SECTION_KINDS[k].en,
+                show: true,
+                text: '',
+                items: []
+            };
+            if (sec.type !== 'text') sec.items.push(newItem(sec.type));
+            c.sections.push(sec);
+            before?.();
+            changed(true, t('h_add_section', {s: secName(sec)}));
+            if (IN_APP) return openScreen('sec-' + sec.id);
+            requestAnimationFrame(() => R.panel.querySelector(`[data-sec="${sec.id}"]`)?.scrollIntoView({
+                behavior: 'smooth',
+                block: 'center'
+            }));
+        }
+    }, svg('plus'), t('k_' + k))));
 }
 
 /**
@@ -2481,16 +2883,26 @@ function sectionCard(c, s, idx) {
     });
     fold.setAttribute('aria-expanded', S.collapsed.has(colKey) ? 'false' : 'true');
     fold.setAttribute('aria-label', name);
-    card.append(h('div.card-head', dragHandle(), h('div', {style: 'flex:1;min-width:0'}, titleIn), eye, fold,
-        moveButtons(c.sections, idx, () => t('h_move_section', {s: name}), 'sections'),
-        iconBtn('trash', t('delete'), () => confirmBox(name + ' — ' + t('delete') + '?', t('delete'), () => {
-            c.sections.splice(idx, 1);
-            changed(true, t('h_del_section', {s: name}));
-        }))));
-    fold.dataset.fold = '';
-    attachSpell(titleIn, S.lang);
+    const remove = () => confirmBox(t('del_confirm', {s: name}), t('delete'), () => {
+        c.sections.splice(idx, 1);
+        changed(true, t('h_del_section', {s: name}));
+    });
+    const move = moveButtons(c.sections, idx, () => t('h_move_section', {s: name}), 'sections');
     const body = h('div.sec-body', syncNote('s:' + s.id));
-    card.append(body);
+    if (IN_APP) {
+        // a screen of its own, with room: the title as a field, what concerns the whole section at the end
+        const shown = h('input', {type: 'checkbox', checked: s.show !== false, onchange: () => {
+            s.show = shown.checked;
+            changed(true, t('h_toggle_section', {s: name}));
+        }});
+        card.classList.remove('collapsed');
+        card.append(h('div.field.sec-name', h('span', t('section_title'), h('label.switch', shown, h('span', t('show_on_cv')))), titleIn), body,
+            h('div.app-tools', move, h('span.spacer'), h('button.btn.btn-sm.btn-ghost.app-del', {type: 'button', onclick: remove}, svg('trash'), t('del_section'))));
+    } else {
+        card.append(h('div.card-head', dragHandle(), h('div', {style: 'flex:1;min-width:0'}, titleIn), eye, fold, move, iconBtn('trash', t('delete'), remove)), body);
+        fold.dataset.fold = '';
+    }
+    attachSpell(titleIn, S.lang);
     if (s.type === 'text') {
         body.append(textField(name, s, 'text', {area: true, rows: 4, max: 4000, noLabel: true}));
         return card;
@@ -2556,7 +2968,9 @@ function sectionCard(c, s, idx) {
     });
     body.append(items, h('div', {style: 'margin-top:10px'}, h('button.btn.btn-sm', {
         type: 'button', onclick: () => {
-            s.items.push(newItem(s.type));
+            const it = newItem(s.type);
+            s.items.push(it);
+            S.unfolded.add('item:' + objKey(it));
             changed(true, t('h_add_item', {s: name}));
             requestAnimationFrame(() => {
                 const rows = R.panel.querySelectorAll(`[data-sec="${s.id}"] .items > [data-sort]`);
@@ -2618,25 +3032,35 @@ function itemCard(s, it, i) {
     const label = () => (s.type === 'timeline' ? [it.title, it.org].filter(Boolean).join(' · ') : it.title) || '…';
     const lab = h('b', label());
     const note = syncNote('i:' + it.id);
-    const card = h('div.item' + (S.collapsed.has(key) ? '.collapsed' : '') + (it.show === false ? '.is-hidden' : '') + (note ? '.has-note' : ''), {'data-sort': ''});
+    // in the app the entries are closed and open with a tap; on the site they are all open
+    const folded = () => (IN_APP ? !S.unfolded.has(key) : S.collapsed.has(key));
+    const card = h('div.item' + (folded() ? '.collapsed' : '') + (it.show === false ? '.is-hidden' : '') + (note ? '.has-note' : ''), {'data-sort': ''});
     const toggle = () => {
-        S.collapsed.has(key) ? S.collapsed.delete(key) : S.collapsed.add(key);
-        card.classList.toggle('collapsed');
-        put(fold, svg(card.classList.contains('collapsed') ? 'unfold' : 'fold'));
-        if (!card.classList.contains('collapsed')) requestAnimationFrame(redrawSpell);
+        const set = IN_APP ? S.unfolded : S.collapsed;
+        set.has(key) ? set.delete(key) : set.add(key);
+        card.classList.toggle('collapsed', folded());
+        if (!IN_APP) put(fold, svg(folded() ? 'unfold' : 'fold'));
+        fold.setAttribute('aria-expanded', folded() ? 'false' : 'true');
+        if (!folded()) requestAnimationFrame(redrawSpell);
     };
-    const fold = iconBtn(S.collapsed.has(key) ? 'unfold' : 'fold', t('fold'), toggle);
+    const fold = iconBtn(IN_APP ? 'chev' : folded() ? 'unfold' : 'fold', t('fold'), toggle, '.item-fold');
     fold.dataset.fold = '';
+    fold.setAttribute('aria-expanded', folded() ? 'false' : 'true');
     lab.addEventListener('click', toggle);
     // one entry can be hidden from the CV and kept in the editor (as a whole section can)
     const eye = iconBtn(it.show !== false ? 'eye' : 'eyeOff', it.show !== false ? t('show_on_cv') : t('item_hidden'), () => {
         it.show = it.show === false;
         changed(true, t('h_toggle_item', {s: label()}));
     });
-    card.append(h('div.item-head', dragHandle(), fold, lab, eye, moveButtons(s.items, i, () => t('h_move_item', {s: name}), 'items:' + s.id), iconBtn('trash', t('delete'), () => {
+    const move = moveButtons(s.items, i, () => t('h_move_item', {s: name}), 'items:' + s.id);
+    const remove = () => {
         s.items.splice(i, 1);
         changed(true, t('h_del_item', {s: name}));
-    })));
+        // an entry is many fields: on a phone, where a finger lands on the wrong button, it can come back at once
+        if (IN_APP) R.undoToast = toast(t('h_del_item', {s: name}), {action: {label: t('undo'), run: undo}});
+    };
+    card.append(IN_APP ? h('div.item-head', dragHandle(), lab, note && h('span.chip-badge', '1'), it.show === false && svg('eyeOff'), fold)
+        : h('div.item-head', dragHandle(), fold, lab, eye, move, iconBtn('trash', t('delete'), remove)));
     if (note) card.append(note);
     const relabel = () => (lab.textContent = label());
     const f = (lbl, k, opts = {}) => textField(lbl, it, k, {...opts, histLabel: name, histKey: key});
@@ -2684,6 +3108,7 @@ function itemCard(s, it, i) {
             })),
             f(t('t_text'), 'text', {area: true, rows: 2, max: 2000}));
     }
+    if (IN_APP) card.append(h('div.app-tools', eye, move, h('span.spacer'), h('button.btn.btn-sm.btn-ghost.app-del', {type: 'button', onclick: remove}, svg('trash'), t('delete'))));
     return card;
 }
 
@@ -2748,7 +3173,7 @@ function removePhoto() {
 function designTab(body) {
     const st = S.cv.settings;
     R.thumbs = {};
-    body.append(h('section.card', h('div.card-head', h('h3', t('design_template'))),
+    const templates = h('section.card', h('div.card-head', h('h3', t('design_template'))),
         h('div.tpl-grid', TEMPLATES.map((tp) => {
             const thumb = h('div.tpl-thumb');
             R.thumbs[tp] = thumb;
@@ -2758,7 +3183,7 @@ function designTab(body) {
                     changed(true, t('h_template', {x: t('tpl_' + tp)}));
                 }
             }, thumb, t('tpl_' + tp));
-        }))));
+        })));
     const custom = h('input', {
         type: 'color', value: st.accent, 'aria-label': t('design_color'), oninput: (e) => {
             st.accent = e.target.value.toUpperCase();
@@ -2766,13 +3191,13 @@ function designTab(body) {
             body.querySelectorAll('.swatch').forEach((s) => s.classList.toggle('on', s.dataset.c === st.accent));
         }
     });
-    body.append(h('section.card', h('div.card-head', h('h3', t('design_color'))),
+    const colours = h('section.card', h('div.card-head', h('h3', t('design_color'))),
         h('div.swatches', ACCENTS.map((c) => h('button.swatch' + (c === st.accent ? '.on' : ''), {
             type: 'button', 'data-c': c, style: `background:${c}`, 'aria-label': c, onclick: () => {
                 st.accent = c;
                 changed(true, t('h_color'));
             }
-        })), h('label.swatch.swatch-custom' + (ACCENTS.includes(st.accent) ? '' : '.on'), {title: t('design_color')}, custom))));
+        })), h('label.swatch.swatch-custom' + (ACCENTS.includes(st.accent) ? '' : '.on'), {title: t('design_color')}, custom)));
     // typefaces in two groups; each name is written in its own typeface (the browser loads only the regular weight here)
     const fontGroup = (kind, title) => h('div.font-group', h('h4', title), h('div.font-grid', {
             role: 'radiogroup',
@@ -2788,8 +3213,17 @@ function designTab(body) {
                 changed(true, t('h_font') + ': ' + f.name);
             },
         }, h('span.font-sample', 'Aa'), h('span.font-name', f.name)))));
-    body.append(h('section.card', h('div.card-head', h('h3', t('design_font'))), fontGroup('sans', t('font_sans')), fontGroup('serif', t('font_serif'))));
-    body.append(pdfOptionsCard());
+    const fonts = h('section.card', h('div.card-head', h('h3', t('design_font'))), fontGroup('sans', t('font_sans')), fontGroup('serif', t('font_serif')));
+    if (!IN_APP) return body.append(templates, colours, fonts, pdfOptionsCard());
+    // in the app one thing at a time; the options of the PDF are with the PDF, in the sharing section
+    const seg = h('sav-tabs.app-seg', {appearance: 'segmented', active: S.look}, [['template', t('design_template')], ['font', t('design_font')]].map(([k, label]) => h('sav-tab', {name: k, label, active: S.look === k})));
+    seg.addEventListener('sav-tab-show', (e) => {
+        if (e.target !== seg || e.detail.name === S.look) return;
+        S.look = e.detail.name;
+        drawPanel();
+        R.panel.scrollTop = 0;
+    });
+    body.append(...[seg, ...(S.look === 'font' ? [fonts] : [colours, templates])]);
 }
 
 /** PDF options: "Page X of Y" in the footer (on by default). */
@@ -2801,8 +3235,8 @@ function pdfOptionsCard() {
             changed(false, t('h_page_numbers'));
         }
     });
-    return h('section.card', h('div.card-head', h('h3', t('design_pdf'))),
-        h('label.check', input, h('span', t('page_numbers'))), h('p.note', {style: 'margin-top:6px'}, t('page_numbers_hint')));
+    const option = [h('label.check', input, h('span', t('page_numbers'))), h('p.note', {style: 'margin-top:6px'}, t('page_numbers_hint'))];
+    return IN_APP ? h('div.pdf-option', option) : h('section.card', h('div.card-head', h('h3', t('design_pdf'))), option);
 }
 
 const thumbSizer = 'ResizeObserver' in window ? new ResizeObserver((entries) => {
@@ -2832,10 +3266,19 @@ function shareTab(body) {
     const st = S.cv.settings;
     if (S.mode === 'draft') {
         body.append(h('section.card', h('div.card-head', h('h3', t('pdf'))), h('p.note', {style: 'margin-bottom:12px'}, t('draft_no_share')),
-            h('div.pdf-list', st.langs.map((l) => h('button.btn', {type: 'button', onclick: () => makePdf(l)}, svg('download'), flag(l), langLabel(S.cv, l))))));
+            h('div.pdf-list', st.langs.map((l) => h('button.btn', {type: 'button', onclick: () => makePdf(l)}, svg('download'), flag(l), langLabel(S.cv, l)))), IN_APP && pdfOptionsCard()));
         return;
     }
     const url = publicUrl();
+    const copy = async () => {
+        try {
+            await navigator.clipboard.writeText(url);
+            toast(t('share_copied'));
+        } catch (e) {
+            modal(t('share_copy'), h('p', {'data-select': ''}, url)); // not allowed: to be copied by hand
+        }
+    };
+    const send = () => shareLink(url, [S.cv.profile.firstName, S.cv.profile.lastName].filter(Boolean).join(' ') + ' — CV');
     const pub = h('input', {type: 'checkbox', checked: st.public});
     pub.addEventListener('change', () => {
         st.public = pub.checked;
@@ -2844,17 +3287,15 @@ function shareTab(body) {
     body.append(h('section.card',
         h('div.card-head', h('h3', t('share_public')), h('label.switch', pub, h('span', st.public ? 'ON' : 'OFF'))),
         h('p.note', st.public ? t('share_public_on') : t('share_public_off')),
-        h('div.share-url', {style: 'margin:10px 0'}, h('code', url),
-            iconBtn('copy', t('share_copy'), async () => {
-                try {
-                    await navigator.clipboard.writeText(url);
-                    toast(t('share_copied'));
-                } catch (e) {
-                    prompt('', url);
-                }
-            }),
-            canShare() && iconBtn('shareArrow', t('share_share'), () => shareLink(url, [S.cv.profile.firstName, S.cv.profile.lastName].filter(Boolean).join(' ') + ' — CV')),
-            h('a.btn.btn-ghost.btn-icon', {
+        IN_APP ? [
+            h('p.share-url', h('code', {'data-select': ''}, url.replace(/^https?:\/\//, ''))),
+            h('div.share-acts', canShare() && h('button.btn.btn-primary', {type: 'button', onclick: send}, svg('shareArrow'), t('share_share')),
+                h('button.btn', {type: 'button', onclick: copy}, svg('copy'), t('share_copy')),
+                h('button.btn', {href: url, target: '_blank', rel: 'noopener'}, svg('eye'), t('share_open')))
+        ] : h('div.share-url', {style: 'margin:10px 0'}, h('code', url),
+            iconBtn('copy', t('share_copy'), copy),
+            canShare() && iconBtn('shareArrow', t('share_share'), send),
+            h('button.btn.btn-ghost.btn-icon', {
                 href: url,
                 target: '_blank',
                 rel: 'noopener',
@@ -2870,9 +3311,9 @@ function shareTab(body) {
         h('div.pdf-list', st.langs.map((l) => h('button.btn', {
             type: 'button',
             onclick: () => makePdf(l)
-        }, svg('download'), flag(l), langLabel(S.cv, l))))));
+        }, svg('download'), flag(l), langLabel(S.cv, l)))), IN_APP && pdfOptionsCard()));
 
-    body.append(accountCard());
+    if (!IN_APP) body.append(accountCard());
 }
 
 /**
@@ -2997,9 +3438,7 @@ function deleteAccount() {
                     await api('auth.delete', {password: pw.value});
                     close();
                     dirty = false;
-                    S.user = null;
-                    S.cv = null;
-                    landing();
+                    signedOut();
                 } catch (e) {
                     msg.textContent = errText(e);
                 }

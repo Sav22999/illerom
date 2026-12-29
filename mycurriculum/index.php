@@ -35,11 +35,13 @@ header('Referrer-Policy: strict-origin-when-cross-origin');
     <meta property="og:image" content="https://www.illerom.eu/mycurriculum/icons/og-image.png">
     <meta property="og:type" content="website">
     <!-- SavComponents (Soft style, the default): the controls of the app; app.css gives them the colours of MyCurriculum -->
+    <script src="../assets/installed.js?v=1"></script>
     <link rel="stylesheet" href="../assets/sav/sav.css?v=1.3.23">
-    <link rel="stylesheet" href="../identity/identity.css?v=2">
+    <link rel="stylesheet" href="../identity/identity.css?v=3">
     <link rel="stylesheet" href="../assets/brand/credit.css?v=1">
-    <link rel="stylesheet" href="assets/app.css?v=9">
+    <link rel="stylesheet" href="assets/app.css?v=10">
     <link rel="stylesheet" href="assets/cv.css?v=3">
+    <link rel="stylesheet" href="assets/installed.css?v=1">
     <link rel="canonical" href="https://www.illerom.eu/mycurriculum/">
     <meta property="og:site_name" content="Illerom">
     <meta property="og:url" content="https://www.illerom.eu/mycurriculum/">
@@ -55,8 +57,8 @@ header('Referrer-Policy: strict-origin-when-cross-origin');
     <noscript>MyCurriculum needs JavaScript.</noscript>
 </div>
 <script defer src="../assets/sav/sav.js?v=1.3.23"></script>
-<script defer src="../identity/identity.js?v=3"></script>
-<script type="module" src="assets/app.js?v=9"></script>
+<script defer src="../identity/identity.js?v=4"></script>
+<script type="module" src="assets/app.js?v=10"></script>
 <!-- Android browsers: an invitation to install the app from Google Play (../assets/getapp.js) -->
 <script src="../assets/getapp.js?v=3" data-app="MyCurriculum" data-play="com.saverio.mycurriculum" data-accent="#3D52D5" defer></script>
 </body>

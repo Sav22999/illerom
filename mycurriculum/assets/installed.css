@@ -1,0 +1,982 @@
+/* MyCurriculum installed on a phone or a tablet: five sections in a bar, the contents as a list of parts that open one by one,
+   the preview in a section of its own or, on wide screens, beside the form (app.js, "the app on a phone or a tablet").
+   Everything is under html[data-installed] (../../assets/installed.js) or under classes that only the installed app draws. */
+
+html[data-installed] {
+    /* what a finger needs: every control of SavComponents grows with these */
+    --sav-control-sm: 2.5rem;
+    --sav-control-md: 2.875rem;
+    --app-nav: 58px;
+    --app-edge: 16px;
+}
+
+html[data-installed] body {
+    height: 100dvh;
+    min-height: 0;
+    overflow: hidden;
+}
+
+html[data-installed] #app {
+    height: var(--app-h, 100dvh); /* --app-h: what the keyboard of iOS leaves (shell.js) */
+    overflow: hidden;
+}
+
+html[data-installed] .center-card {
+    margin-top: 30vh;
+}
+
+/* ---------- Signed out: one screen */
+.auth-screen {
+    display: flex;
+    flex-direction: column;
+    height: 100%;
+    overflow-y: auto;
+    padding: 0 max(var(--app-edge), env(safe-area-inset-right)) env(safe-area-inset-bottom) max(var(--app-edge), env(safe-area-inset-left));
+}
+
+.auth-top {
+    display: flex;
+    align-items: center;
+    min-height: 60px;
+    flex: none;
+}
+
+.auth-top .spacer {
+    flex: 1;
+}
+
+.auth-in, .auth-screen .center-card {
+    width: 100%;
+    max-width: 400px;
+    margin: auto;
+    padding: 0 0 48px;
+    text-align: center;
+}
+
+.auth-ico {
+    width: 76px;
+    height: 76px;
+    border-radius: 18px;
+    display: block;
+    margin: 0 auto 14px;
+}
+
+.auth-in .wordmark {
+    margin: 0;
+    font-size: 30px;
+    line-height: 1.1;
+}
+
+.auth-line {
+    margin: 8px 0 20px;
+    color: var(--soft);
+}
+
+.auth-in .auth-card {
+    --sav-card-padding: 0;
+    max-width: none;
+    text-align: left;
+}
+
+.auth-in .auth-card::part(base) {
+    background: none;
+    border: 0;
+    box-shadow: none;
+}
+
+.auth-in .auth-card > .note, .auth-screen[data-mode=signin] .auth-card > h2,
+.auth-screen[data-mode=signup] :is(.auth-ico, .wordmark, .auth-line) {
+    display: none;
+}
+
+.auth-screen[data-mode=signup] .auth-card h2 {
+    font: 700 26px/1.2 var(--display);
+    margin-bottom: 12px;
+}
+
+.auth-in .auth-card .msg:empty {
+    display: none;
+}
+
+.auth-in .auth-switch {
+    margin-top: 10px;
+}
+
+/* the keyboard is open: the field and the button matter, not the name */
+[data-keyboard] .auth-screen :is(.auth-ico, .auth-line, .auth-top) {
+    display: none;
+}
+
+[data-keyboard] .auth-in {
+    padding: 14px 0;
+}
+
+[data-keyboard] .auth-in .wordmark {
+    margin-bottom: 14px;
+}
+
+/* ---------- The frame: bar, section, bar of the sections */
+.shell {
+    display: grid;
+    grid-template: auto auto minmax(0, 1fr) auto / minmax(0, 1fr);
+}
+
+.app-bar {
+    grid-row: 1;
+    display: flex;
+    align-items: center;
+    gap: 2px;
+    min-height: 56px;
+    padding: 0 max(8px, env(safe-area-inset-right)) 0 max(var(--app-edge), env(safe-area-inset-left));
+    border-bottom: 1px solid var(--line);
+}
+
+.app-bar:has(.app-back:not([hidden])) {
+    padding-left: max(4px, env(safe-area-inset-left));
+}
+
+.app-title {
+    flex: 1;
+    min-width: 0;
+}
+
+.app-title h1 {
+    margin: 0;
+    font-size: 19px;
+    line-height: 1.25;
+    letter-spacing: -.01em;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.app-title .save-state {
+    display: flex;
+    font-size: 12px;
+    line-height: 1.2;
+}
+
+.app-title .save-state em {
+    display: inline;
+    font-style: normal;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.app-btn {
+    flex: none;
+    width: 44px;
+    height: 44px;
+    display: grid;
+    place-items: center;
+    padding: 0;
+    border: 0;
+    border-radius: 12px;
+    background: none;
+    color: var(--ink);
+}
+
+.app-btn .ico {
+    width: 22px;
+    height: 22px;
+}
+
+.app-btn:active {
+    background: var(--surface-2);
+}
+
+.app-btn:disabled {
+    opacity: .3;
+}
+
+.app-bar .app-btn[slot=trigger] .ico {
+    stroke-width: 3;
+}
+
+.app-lang, .app-pdf {
+    flex: none;
+    margin-right: 4px;
+}
+
+.app-lang .flag {
+    width: 22px;
+    height: 16px;
+}
+
+.app-lang-name {
+    margin-left: .45rem;
+    max-width: 9rem;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.app-lang sav-button {
+    --sav-control-md: 40px;
+    position: relative;
+}
+
+.app-lang .has-news::after {
+    content: "";
+    position: absolute;
+    top: -3px;
+    right: -3px;
+    width: 11px;
+    height: 11px;
+    border-radius: 50%;
+    background: var(--accent);
+    border: 2px solid var(--bg);
+}
+
+/* only what the section needs: the PDF beside the preview, no language in the account */
+.shell:not([data-tab=preview]) .app-pdf,
+.shell:is([data-tab=preview], [data-tab=account]) .app-bar > .app-btn:not(.app-back),
+.shell:is([data-tab=share], [data-tab=account]) .app-lang,
+.shell[data-tab=account] .app-bar > sav-dropdown,
+.shell[data-tab=account] .save-state {
+    display: none;
+}
+
+@media (max-width: 480px) {
+    .shell[data-inner] .app-bar > sav-dropdown {
+        display: none; /* one step back, in the list */
+    }
+
+    .shell[data-inner] .app-title h1 {
+        font-size: 17px;
+    }
+}
+
+.shell .draft-bar {
+    grid-row: 2;
+    padding: 4px var(--app-edge);
+}
+
+.shell .editor {
+    grid-row: 3;
+    height: auto;
+    min-height: 0;
+    display: block;
+}
+
+.app-nav {
+    grid-row: 4;
+    display: flex;
+    justify-content: center;
+    padding: 0 max(4px, env(safe-area-inset-right)) max(0px, calc(env(safe-area-inset-bottom) - 10px)) max(4px, env(safe-area-inset-left));
+    background: var(--surface);
+    border-top: 1px solid var(--line);
+}
+
+.app-nav button {
+    flex: 1 1 0;
+    max-width: 130px;
+    min-width: 0;
+    height: var(--app-nav);
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 3px;
+    padding: 0;
+    border: 0;
+    background: none;
+    color: var(--soft);
+    font-size: 11.5px;
+    font-weight: 600;
+}
+
+.app-nav .ico {
+    width: 24px;
+    height: 24px;
+}
+
+.app-nav button[aria-current] {
+    color: var(--primary);
+}
+
+.app-nav button:active .ico {
+    transform: scale(.88);
+}
+
+[data-keyboard] .shell :is(.app-nav, .draft-bar) {
+    display: none;
+}
+
+/* ---------- The sections scroll, the bars do not */
+.shell .panel, .shell .preview {
+    height: 100%;
+    min-height: 0;
+    overflow: hidden auto;
+    overscroll-behavior: contain;
+    border: 0;
+}
+
+.shell .preview {
+    display: none;
+    padding: 12px;
+    overflow: auto;
+}
+
+/* a sheet of paper to look at: its links are for who gets it */
+.shell .preview a {
+    pointer-events: none;
+}
+
+.shell[data-tab=preview] .panel {
+    display: none;
+}
+
+.shell[data-tab=preview] .preview {
+    display: block;
+}
+
+.shell .panel-body {
+    max-width: 720px;
+    margin: 0 auto;
+    padding: 14px var(--app-edge) 28px;
+}
+
+/* the list of the parts and the open part, one over the other: the one behind keeps its place (display: none would lose it) */
+.shell .panel:has(> .app-list) {
+    position: relative;
+    overflow: hidden;
+}
+
+.app-list, .app-detail {
+    position: absolute;
+    inset: 0;
+    overflow: hidden auto;
+    overscroll-behavior: contain;
+    padding: 14px var(--app-edge) 28px;
+}
+
+.panel[data-open] > .app-list, .panel:not([data-open]) > .app-detail {
+    visibility: hidden;
+}
+
+.app-detail [data-anchor]:not(.is-open) {
+    display: none;
+}
+
+.app-detail.enter {
+    animation: app-enter .2s ease-out;
+}
+
+@keyframes app-enter {
+    from {
+        transform: translateX(28px);
+        opacity: 0;
+    }
+}
+
+/* ---------- Rows */
+.app-list h2 {
+    margin: 18px 4px 8px;
+    font-size: 13px;
+    font-weight: 700;
+    color: var(--soft);
+}
+
+.app-group {
+    border: 1px solid var(--line);
+    border-radius: var(--radius);
+    background: var(--surface);
+    overflow: hidden;
+}
+
+.app-group + .app-group {
+    margin-top: 14px;
+}
+
+.panel-body > .app-group + .app-group {
+    margin-top: 0;
+}
+
+.app-row {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    width: 100%;
+    min-height: 56px;
+    padding: 7px 14px;
+    border: 0;
+    background: none;
+    text-align: left;
+    color: var(--ink);
+}
+
+.app-group > .app-row + .app-row, .app-sort + .app-sort, .app-sort + .drop-slot, .app-group > .sort-list + .app-row {
+    border-top: 1px solid var(--line);
+}
+
+.app-row > .ico {
+    width: 20px;
+    height: 20px;
+    color: var(--soft);
+}
+
+.app-row > .ico:last-child {
+    width: 18px;
+    height: 18px;
+    opacity: .7;
+}
+
+button.app-row:active {
+    background: var(--surface-2);
+}
+
+.app-row-text {
+    flex: 1;
+    min-width: 0;
+}
+
+.app-row-text b, .app-row-text small {
+    display: block;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.app-row-text b {
+    font-size: 15.5px;
+    font-weight: 600;
+}
+
+.app-row-text small {
+    font-size: 13px;
+    color: var(--soft);
+}
+
+.app-row em {
+    font-style: normal;
+    font-size: 12.5px;
+    font-weight: 700;
+    color: var(--primary);
+}
+
+.app-row time {
+    color: var(--soft);
+    font-size: 13px;
+    font-variant-numeric: tabular-nums;
+}
+
+.app-row.ahead {
+    opacity: .55;
+}
+
+.app-sort {
+    display: flex;
+    background: var(--surface);
+}
+
+.app-sort .app-row {
+    flex: 1;
+    min-width: 0;
+    padding-left: 0;
+}
+
+.app-sort .drag {
+    width: 46px;
+    height: auto;
+    border-radius: 0;
+}
+
+.app-sort.is-hidden .app-row-text {
+    opacity: .55;
+}
+
+.app-add, .app-add > .ico {
+    color: var(--primary) !important;
+}
+
+.app-add {
+    padding-left: 13px;
+}
+
+.app-face {
+    width: 40px;
+    height: 40px;
+    flex: none;
+    border-radius: 50%;
+    object-fit: cover;
+    display: grid;
+    place-items: center;
+    background: var(--primary-soft);
+    color: var(--primary);
+}
+
+/* ---------- An open part */
+.app-detail, .shell .panel-body {
+    container-type: inline-size;
+}
+
+@container (max-width: 460px) {
+    .grid2 {
+        grid-template-columns: 1fr;
+    }
+}
+
+.app-detail > .card:not(.sync-card) > .card-head:not(:has(sav-button)), .app-detail .card-head h3 {
+    display: none; /* its name is in the bar */
+}
+
+
+.sec-name {
+    margin-bottom: 14px;
+}
+
+.shell .sec-title {
+    height: var(--sav-control-md) !important;
+}
+
+.app-tools {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    margin-top: 4px;
+    padding-top: 6px;
+    border-top: 1px solid var(--line);
+}
+
+.sec-card > .app-tools {
+    margin-top: 18px;
+}
+
+.app-tools .spacer {
+    flex: 1;
+}
+
+.app-del {
+    --sav-color-text: var(--danger);
+    color: var(--danger);
+}
+
+.app-del.app-row, .app-del.app-row > .ico {
+    color: var(--danger);
+}
+
+.shell .drag {
+    width: 40px;
+    height: 44px;
+}
+
+.shell .item {
+    padding: 0 12px 12px;
+}
+
+.shell .item.collapsed {
+    padding-bottom: 0;
+}
+
+.shell .item-head {
+    margin: 0 -10px;
+    min-height: 52px;
+}
+
+.shell .item-head b {
+    align-self: stretch;
+    display: block;
+    line-height: 52px;
+    font-size: 14.5px;
+    color: var(--ink);
+}
+
+.shell .item-head > .ico {
+    color: var(--soft);
+}
+
+.item:not(.has-note) > .item-head .chip-badge {
+    display: none; /* looked at while the entry was open */
+}
+
+.item-fold .ico {
+    transition: transform .18s;
+}
+
+.item:not(.collapsed) > .item-head .item-fold .ico {
+    transform: rotate(180deg);
+}
+
+.shell .tag-row, .shell .tag-row.lang-row {
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    gap: 6px;
+    padding: 8px 0;
+    border-bottom: 1px solid var(--line);
+    border-radius: 0;
+}
+
+.shell .tag-row > :nth-child(2) {
+    grid-area: 1 / 2;
+}
+
+.shell .tag-row > sav-button {
+    grid-area: 1 / 3;
+}
+
+.shell .tag-row > .level {
+    grid-area: 2 / 2;
+}
+
+.shell .lang-row > :nth-child(3) {
+    grid-area: 2 / 2;
+}
+
+.shell .lang-row > .level {
+    grid-area: 3 / 2;
+}
+
+/* the dots stay small, the finger has more around them */
+.shell .level {
+    gap: 0;
+    margin-left: -9px;
+}
+
+.shell .level button {
+    width: 42px;
+    height: 40px;
+    border: 10px solid transparent;
+    border-width: 9px 10px;
+    border-radius: 50%;
+    background-clip: padding-box;
+}
+
+.shell .level button:not(.on) {
+    box-shadow: inset 0 0 0 1px var(--sav-color-border-strong);
+    background: none;
+    border: 0;
+    width: 22px;
+    height: 22px;
+    margin: 9px 10px;
+}
+
+.shell .items, .shell .sections {
+    gap: 8px;
+}
+
+.shell .kv-row {
+    align-items: start;
+    padding-bottom: 10px;
+    border-bottom: 1px solid var(--line);
+    border-radius: 0;
+}
+
+.shell .kv-inputs {
+    grid-template-columns: 1fr;
+}
+
+.shell .kv-row > .switch {
+    margin-top: 12px;
+}
+
+.shell .kv-row > .drag {
+    margin-top: 1px;
+}
+
+.shell .field > span:not(.spell-wrap) {
+    min-height: 30px;
+}
+
+/* ---------- Look, sharing, account */
+sav-tabs.app-seg {
+    --sav-tab-padding: 0;
+    display: block;
+}
+
+sav-tabs.app-seg::part(nav) {
+    display: flex;
+}
+
+sav-tabs.app-seg::part(tab) {
+    flex: 1;
+    justify-content: center;
+}
+
+sav-tabs.app-seg::part(panel) {
+    display: none;
+}
+
+.shell .tpl-grid {
+    grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+    gap: 10px;
+}
+
+.shell .swatch {
+    width: 42px;
+    height: 42px;
+}
+
+.shell .font-grid {
+    grid-template-columns: repeat(auto-fill, minmax(140px, 1fr));
+}
+
+.shell .share-url {
+    margin: 10px 0;
+}
+
+.share-acts {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 8px;
+    margin-bottom: 18px;
+}
+
+.share-acts > .btn-primary {
+    grid-column: 1 / -1;
+}
+
+.shell .msg:empty {
+    display: none;
+}
+
+.pdf-option {
+    margin-top: 16px;
+}
+
+.shell .pub-langs-row {
+    grid-template-columns: 1fr 78px 78px;
+    padding: 0 12px;
+    min-height: 48px;
+}
+
+.shell .pub-langs input {
+    width: 24px;
+    height: 24px;
+    margin: 10px;
+}
+
+.app-who {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    padding: 6px 4px;
+}
+
+.app-who .app-face {
+    width: 60px;
+    height: 60px;
+}
+
+.app-who b, .app-who span[data-select] {
+    display: block;
+    overflow-wrap: anywhere;
+}
+
+.app-who b {
+    font-size: 18px;
+}
+
+.app-who span[data-select] {
+    color: var(--soft);
+    font-size: 14px;
+}
+
+.app-made {
+    margin: 10px 0 0;
+    text-align: center;
+}
+
+/* ---------- Windows, messages */
+.app-doc {
+    font-size: 15px;
+    line-height: 1.6;
+}
+
+.app-doc h2 {
+    font-size: 1.05rem;
+    margin: 22px 0 4px;
+}
+
+.app-doc table {
+    display: block;
+    overflow-x: auto;
+}
+
+html[data-installed] sav-toast-stack[placement="bottom-center"] {
+    bottom: calc(var(--app-nav) + env(safe-area-inset-bottom) + 10px);
+}
+
+html[data-installed][data-keyboard] sav-toast-stack[placement="bottom-center"] {
+    bottom: 10px;
+}
+
+html[data-installed] .add-sec {
+    grid-template-columns: 1fr;
+}
+
+html[data-installed] .dict-word {
+    height: 42px;
+}
+
+html[data-installed] .dict-word button {
+    width: 38px;
+    height: 38px;
+}
+
+html[data-installed] .spell-choice, html[data-installed] .spell-act {
+    min-height: 42px;
+}
+
+/* ---------- Phones: the flag is enough in the bar */
+@media (max-width: 480px) {
+    .app-lang-name {
+        display: none;
+    }
+}
+
+@media (min-width: 560px) {
+    html[data-installed] .add-sec {
+        grid-template-columns: 1fr 1fr;
+    }
+}
+
+/* ---------- Tablets in portrait, phones in landscape: the list stays beside the open part */
+@media (min-width: 700px) and (max-width: 999.98px) {
+    .shell .panel > :is(.app-list, .app-detail) {
+        visibility: visible;
+    }
+
+    .app-list {
+        right: auto;
+        width: 36%;
+        border-right: 1px solid var(--line);
+    }
+
+    .app-detail {
+        left: 36%;
+    }
+
+    .app-list .app-row.on {
+        background: var(--primary-soft);
+    }
+
+    .app-list .app-row.on .app-face {
+        background: var(--surface);
+    }
+
+    .app-list .app-row:not(.app-add) > .ico:last-child {
+        display: none;
+    }
+
+    .app-detail .card-head h3 {
+        display: block;
+    }
+
+    .app-detail > .card > .card-head {
+        display: flex !important;
+        justify-content: flex-start;
+    }
+
+    .app-detail.enter {
+        animation: none;
+    }
+}
+
+/* ---------- Tablets in landscape: sections on the left, the form, the preview */
+@media (min-width: 1000px) {
+    .shell .editor {
+        display: grid;
+        grid-template-columns: minmax(380px, 38%) minmax(0, 1fr);
+    }
+
+    .shell .preview {
+        display: block;
+        border-left: 1px solid var(--line);
+        padding: 16px 12px;
+    }
+
+    .app-nav [data-tab=preview] {
+        display: none;
+    }
+
+    .shell:not([data-tab=account]) .app-pdf {
+        display: inline-flex;
+    }
+
+    .shell .tpl-grid {
+        grid-template-columns: 1fr 1fr;
+    }
+}
+
+@media (min-width: 1000px), (max-height: 480px) {
+    .shell {
+        grid-template-columns: auto minmax(0, 1fr);
+    }
+
+    .shell > * {
+        grid-column: 2;
+    }
+
+    .app-nav {
+        grid-area: 1 / 1 / 5 / 2;
+        flex-direction: column;
+        justify-content: flex-start;
+        gap: 6px;
+        width: calc(80px + env(safe-area-inset-left));
+        padding: 8px 4px 8px max(4px, env(safe-area-inset-left));
+        background: none;
+        border-top: 0;
+        border-right: 1px solid var(--line);
+    }
+
+    .app-nav button {
+        flex: 0 1 60px;
+        max-width: none;
+    }
+
+    html[data-installed] sav-toast-stack[placement="bottom-center"] {
+        bottom: calc(env(safe-area-inset-bottom) + 10px);
+    }
+}
+
+@media (max-height: 480px) {
+    .app-bar {
+        min-height: 48px;
+    }
+
+    /* little height, much width: the fields two by two */
+    .auth-in {
+        max-width: 620px;
+    }
+
+    .auth-in form {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        align-items: start;
+    }
+
+    .auth-in form > :is(.check, .msg, [type=submit]) {
+        grid-column: 1 / -1;
+    }
+
+    .auth-in {
+        padding-bottom: 14px;
+    }
+
+    .auth-ico, .auth-line {
+        display: none;
+    }
+
+    .auth-in .wordmark {
+        margin-bottom: 12px;
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .app-detail.enter {
+        animation: none;
+    }
+}
+
+@media (hover: none) {
+    html[data-installed] textarea {
+        resize: none;
+    }
+}
+
+/* the quiet buttons are read outdoors too */
+@media (prefers-color-scheme: dark) {
+    html[data-installed] {
+        --sav-color-neutral: #C3C8DC;
+    }
+}

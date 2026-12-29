@@ -12,6 +12,9 @@ web page (`?user=NAME`). An existing CV can be imported from a PDF.
   `vendor/hunspell/` (hunspell-wasm 0.3.0, Hunspell compiled to WebAssembly, LGPL/GPL/MPL) and the Hunspell
   dictionaries of LibreOffice in `dict/<code>/` (it, en-gb, en-us, fr, de, es, pt, nl, pl, ro, sv; licence and source
   in each folder). No external service: everything runs in the browser, also in the installed and Android app.
+- Installed on a phone or a tablet (`html[data-installed]`, `../assets/installed.js`) the editor is laid out as an app: five sections in
+  a bar, the contents as a list of parts that open one by one, the preview beside them on wide screens. `assets/shell.js` has the back
+  gesture and the zoom of the preview, `assets/installed.css` the layout, "the app on a phone or a tablet" in `assets/app.js` the screens.
 - Typefaces in `fonts/` (the same TTF files in the web page and in the PDF; list in `FONTS`, `assets/cv.js`): Roboto and
   PT Serif (ids `sans` and `serif`), plus Inter, Open Sans, Source Sans 3, Montserrat, Poppins, Lora, Merriweather,
   EB Garamond, Libre Baskerville and Playfair Display in `fonts/<id>/` (static instances from @expo-google-fonts, SIL

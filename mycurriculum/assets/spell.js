@@ -299,16 +299,17 @@ function openMenu(el, i) {
     const actions = document.createElement('div');
     actions.className = 'spell-actions';
     actions.append(
-        btn(t('sp_ignore'), 'btn btn-sm btn-ghost', () => {
+        btn(t('sp_ignore'), 'spell-act', () => {
             ignored.add(issue.w.toLowerCase());
             closeMenu();
             redrawSpell();
         }),
-        btn(t('sp_add'), 'btn btn-sm btn-ghost', () => {
+        btn(t('sp_add'), 'spell-act', () => {
             cfg.onAdd(issue.w);
             closeMenu();
             redrawSpell();
-        }));
+        }),
+        btn(t('sync_next'), 'spell-act', nextSpell));
     menu.append(head, sug, actions);
     document.body.append(menu);
     const r = (mark || el).getBoundingClientRect();
