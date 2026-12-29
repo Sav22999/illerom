@@ -1,8 +1,9 @@
 /** The rooms and their tables, arranged as they are on the floor: tables are dragged, and their size, shape, places and chairs chosen. */
-import { h, put, add, btn, primary, dialog, ask, title, field, select, toast, go, iconBtn, stepper, empty, toggle, tabs } from './ui.js';
+import { h, act, arrow, pageHead, put, add, btn, primary, dialog, ask, title, field, select, toast, go, stepper, empty, toggle, tabs } from './ui.js';
 import { t } from './i18n.js';
 import { api } from './store.js';
 import { route } from './app.js';
+import { writing } from './native.js';
 import { floorPlan, tableButton, place } from './floor.js';
 
 const SHAPES = ['square', 'round', 'rect', 'oval', 'counter'];
@@ -12,7 +13,7 @@ let last = 0; // the room being arranged
 export function editor(box, v, rooms) {
   const back = () => go(v.base + '/tables');
   const room = rooms.find((r) => r.id === last) || rooms[0];
-  add(box, h('div.page-head', h('div.row.grow', iconBtn('arrow-left', t('back'), back), title(t('rooms_edit'), 1, { subtitle: t('rooms_edit_t') })), h('div.row.wrap', rooms.length ? btn(t('qr_tables'), { icon: 'qr-code', size: 'lg', href: v.base + '/tables/qr' }) : null, btn(t('add_room'), { icon: 'plus', size: 'lg', onclick: () => { roomBox(v, null); } }))));
+  add(box, pageHead(h('div.row.grow.tt', arrow(back), title(t('rooms_edit'), 1, { subtitle: t('rooms_edit_t'), class: 'say' })), [rooms.length ? act(t('qr_tables'), { icon: 'qr-code', href: v.base + '/tables/qr' }) : null, act(t('add_room'), { icon: 'plus', onclick: () => { roomBox(v, null); } })]));
   if (!room) { add(box, h('sav-card', empty('armchair', t('no_rooms'), t('no_rooms_text'), primary(t('add_room'), { icon: 'plus', size: 'lg', onclick: () => { roomBox(v, null); } })))); return; }
   last = room.id;
   const tables = room.tables.map((x) => ({ ...x }));
@@ -22,7 +23,7 @@ export function editor(box, v, rooms) {
   const panel = h('sav-card.panel');
   const buttons = new Map();
   const names = () => new Set([...rooms.filter((r) => r !== room).flatMap((r) => r.tables), ...tables].map((x) => x.name.toLowerCase()));
-  const touch = () => { changed = true; save.disabled = false; };
+  const touch = () => { changed = true; writing(); save.disabled = false; };
 
   const draw = () => {
     buttons.clear();

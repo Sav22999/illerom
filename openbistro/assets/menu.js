@@ -2,7 +2,7 @@
  * The menu of a venue: the list with what has run out (all the staff), the pages of a dish and of the public menu (who may
  * edit). Used by the app with an account and by the shared devices: `v` is where we are ({id, base, can, currency, …}).
  */
-import { h, put, add, icon, btn, primary, dialog, ask, title, item, badge, empty, field, select, toast, fail, go, money, priceField, chips, chosen, toggle, iconBtn, searchField, same, plain, loc, watch, langIn } from './ui.js';
+import { h, act, arrow, pageHead, put, add, icon, btn, primary, dialog, ask, title, item, badge, empty, field, select, toast, fail, go, instead, money, priceField, chips, chosen, toggle, iconBtn, searchField, same, plain, loc, watch, langIn } from './ui.js';
 import { timesText } from './times.js';
 import { t, getLang, has } from './i18n.js';
 import { code, tag } from './lang.js';
@@ -10,6 +10,7 @@ import { hoursCard } from './hours.js';
 import { api } from './store.js';
 import { route } from './app.js';
 import { qrSvg } from './qr.js';
+import { installed } from './native.js';
 
 export const ALLERGENS = ['gluten', 'crustaceans', 'eggs', 'fish', 'peanuts', 'soy', 'milk', 'nuts', 'celery', 'mustard', 'sesame', 'sulphites', 'lupin', 'molluscs'];
 const TAGS = ['vegetarian', 'vegan', 'spicy', 'frozen', 'homemade', 'new'];
@@ -54,8 +55,8 @@ function list(box, v, m, edit) {
       dishes.length ? h('div.dishes', dishes.map(row)) : h('p.muted.small', t('no_dishes_here')))) : h('p.muted', t('nothing_found')));
   };
   const online = m.page?.public;
-  add(box, h('div.page-head', title(t('menu'), 1, { subtitle: edit ? t(online ? 'menu_public_t' : 'menu_private_t') : t('menu_t') }),
-    edit ? h('div.row.wrap', btn(t('public_page'), { icon: 'qr-code', size: 'lg', href: `${base}/public` }), m.categories.length ? primary(t('add_dish'), { icon: 'plus', size: 'lg', href: `${base}/new` }) : null) : null));
+  add(box, pageHead(h('div.tt', title(t('menu'), 1, { subtitle: edit ? t(online ? 'menu_public_t' : 'menu_private_t') : t('menu_t'), class: 'say' })),
+    edit ? act(t('public_page'), { icon: 'qr-code', href: `${base}/public` }) : null, edit && m.categories.length ? primary(t('add_dish'), { icon: 'plus', size: 'lg', class: 'fab', href: `${base}/new` }) : null));
   if (!m.categories.length) { add(box, h('sav-card', empty('utensils', t('no_dishes'), t(edit ? 'no_dishes_text' : 'no_dishes_staff'), edit ? primary(t('add_category'), { icon: 'plus', size: 'lg', onclick: () => { categoryBox(v, m, null); } }) : null))); return; }
   const pick = h('sav-chip-group.scroll', { 'aria-label': t('categories'), value: '' }, h('sav-chip', { value: '', size: 'lg' }, t('all')), m.categories.map((c) => h('sav-chip', { value: c.id, size: 'lg' }, c.name)));
   pick.addEventListener('change', () => { cat = String(pick.value || ''); draw(); });
@@ -149,7 +150,7 @@ async function shrink(file) {
 }
 
 function editor(box, v, m, i, from = null, category = 0) {
-  if (!m.categories.length) { go(v.base + '/menu'); return; }
+  if (!m.categories.length) { instead(v.base + '/menu'); return; }
   const x = i || from || {};
   const lang2 = m.page.lang2;
   const back = () => go(v.base + '/menu');
@@ -205,7 +206,7 @@ function editor(box, v, m, i, from = null, category = 0) {
   const pic = h('div.stack.tight');
   const drawPic = () => {
     const src = photo !== undefined ? photo : i?.image ? '../' + i.image : '';
-    const drop = h('sav-dropzone', { accept: 'image/jpeg,image/png,image/webp', label: t('photo_drop'), help: t('photo_help') });
+    const drop = h('sav-dropzone', { accept: 'image/jpeg,image/png,image/webp', label: t(installed ? 'photo_pick' : 'photo_drop'), help: t('photo_help') });
     drop.addEventListener('change', async () => { const f = drop.files?.[0]; if (!f) return; try { photo = await shrink(f); drawPic(); } catch (e) { fail(e); drawPic(); } });
     put(pic, src ? [h('img.photo', { src, alt: t('photo') }), h('div.row', btn(t('photo_remove'), { icon: 'trash', appearance: 'ghost', onclick: () => { photo = i?.image ? '' : undefined; if (i?.image) i.image = null; drawPic(); } }))] : drop);
   };
@@ -220,7 +221,7 @@ function editor(box, v, m, i, from = null, category = 0) {
   };
   document.title = `${i ? i.name : t('new_dish')} · OpenBistro`;
   const card = (head, ...kids) => h('sav-card', h('div.stack', head, kids));
-  add(box, h('div.form.stack.big', h('div.row', iconBtn('arrow-left', t('back'), back), title(i ? i.name : t('new_dish'), 1)),
+  add(box, h('div.form.stack.big', h('div.row.tt', arrow(back), title(i ? i.name : t('new_dish'), 1)),
     card(null, name, h('div.two', price, cat), description, name2, description2),
     tax ? card(title(t('taxes'), 2, { subtitle: t('taxes_dish') }), h('div.two', net, tax), taxSays) : null,
     card(title(t('photo')), pic),
@@ -305,9 +306,9 @@ function publicPage(box, v, m) {
     route();
   };
   const back = () => go(v.base + '/menu');
-  add(box, h('div.form.stack.big', h('div.row', iconBtn('arrow-left', t('back'), back), title(t('public_page'), 1, { subtitle: t('page_text') })),
+  add(box, h('div.form.stack.big', h('div.row.tt', arrow(back), title(t('public_page'), 1, { subtitle: t('page_text'), class: 'say' })),
     h('sav-card', h('div.stack', on, index, slug, about)),
-    p.slug ? h('sav-card', h('div.qr-row', qrPicture(p.url, t('qr_title')), h('div.stack', title(t('qr_title'), 2, { subtitle: t('qr_text') }), h('div.copy', h('code', p.url), h('sav-copy-button', { value: p.url, label: t('copy_link') })),
+    p.slug ? h('sav-card', h('div.qr-row', qrPicture(p.url, t('qr_title')), h('div.stack', title(t('qr_title'), 2, { subtitle: t('qr_text') }), h('div.copy', h('code', { 'data-select': '' }, p.url), h('sav-copy-button', { value: p.url, label: t('copy_link') })),
       h('div.row.wrap', p.public ? btn(t('open_page'), { icon: 'external', href: p.url, target: '_blank' }) : null, qrButtons(p.url, p.slug)), p.public ? null : h('p.muted.small', t('page_off_note'))))) : null,
     h('sav-card', h('div.stack', title(t('langs')), h('div.two', lang, lang2))),
     h('sav-card', h('div.stack', out)),

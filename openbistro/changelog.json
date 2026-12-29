@@ -1,5 +1,17 @@
 [
   {
+    "v": "0.24.0", "date": "2026-12-29", "items": [
+      ["The installed app now looks and works like an app, on phones and tablets: the title stays at the top, only the content scrolls, and the main button is under your thumb. In a browser nothing changes", "L’app installata ora si presenta e si usa come un’app, su telefono e tablet: il titolo resta in alto, scorre solo il contenuto e il pulsante principale è sotto il pollice. Nel browser non cambia nulla"],
+      ["On a tablet the sections are always in sight on the left, also on a shared device, where Lock is there too", "Sul tablet le sezioni sono sempre visibili a sinistra, anche su un dispositivo condiviso, dove trovi anche Blocca"],
+      ["Back closes the window or the menu that is open first, then goes to the previous screen, where you had left it. If you have written something, it asks before losing it", "Indietro chiude prima la finestra o il menu aperto, poi torna alla schermata precedente, nel punto in cui l’avevi lasciata. Se hai scritto qualcosa, chiede prima di perderlo"],
+      ["Signing in takes a single screen, with nothing to scroll", "L’accesso sta in una sola schermata, senza niente da scorrere"],
+      ["Settings are divided by topic, and on a phone Statistics are in four parts: Summary, When, Dishes and Payments", "Le impostazioni sono divise per argomento e, sul telefono, le statistiche in quattro parti: Riepilogo, Quando, Piatti e Pagamenti"],
+      ["Help, What’s new, theme and language are in About OpenBistro, that opens from your picture. Help and the other pages open inside the app, with an arrow to go back", "Aiuto, Novità, tema e lingua sono in Informazioni, che si apre dalla tua immagine. L’aiuto e le altre pagine si aprono dentro l’app, con una freccia per tornare indietro"],
+      ["When the keyboard opens, the field you are writing in stays in sight. Notices no longer cover the buttons at the bottom", "Quando si apre la tastiera, il campo in cui scrivi resta visibile. Gli avvisi non coprono più i pulsanti in basso"],
+      ["A shared device that locks closes the windows left open, and starts again from the list of names", "Un dispositivo condiviso che si blocca chiude le finestre rimaste aperte e riparte dall’elenco dei nomi"]
+    ]
+  },
+  {
     "v": "0.23.1", "date": "2026-12-29", "items": [
       ["On iPhone the page no longer gets larger, and wider than the screen, when you tap a field", "Su iPhone la pagina non si ingrandisce più quando tocchi un campo, e non resta più larga dello schermo"]
     ]

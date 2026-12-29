@@ -1,7 +1,8 @@
 /** The opening hours of a venue: one page for the week and the special days, and a card with what they are for the pages that need them. */
-import { h, add, put, btn, primary, iconBtn, toast, title, toggle, go } from './ui.js';
+import { h, arrow, add, put, btn, primary, iconBtn, toast, title, toggle, go } from './ui.js';
 import { t, getLang } from './i18n.js';
 import { api } from './store.js';
+import { writing } from './native.js';
 import { specialCard, spansText, days as when, warnOutside } from './special.js';
 
 /** Monday is 0. As inside a sentence ("martedì"), and as at its start. */
@@ -78,13 +79,14 @@ export function hoursPage(box, v) {
   const to = from, week = weekEditor(v);
   from = null;
   const back = to ? () => go(to) : null;
-  add(box, h('div.form.stack.big', h('div.row', back ? iconBtn('arrow-left', t('back'), back) : null, title(t('hours'), 1, { subtitle: t('hours_t') })),
+  add(box, h('div.form.stack.big', h('div.row.tt', back ? arrow(back) : null, title(t('hours'), 1, { subtitle: t('hours_t'), class: 'say' })),
     h('sav-card', h('div.stack', title(t('hours_week'), 2, { subtitle: t('hours_help') }), week.box)),
     specialCard(v, v.special),
     h('div.row.end.bar', back ? btn(t('cancel'), { size: 'lg', onclick: back }) : null, primary(t('save'), { size: 'lg', onclick: async () => {
       const hours = week.read();
       if (!hours) return;
       const d = await api('hours.save', { venue: v.id, hours });
+      writing(false);
       toast(t('hours_saved'));
       if (d.outside.length) warnOutside(v, d.outside); else back?.(); // who had already booked is told by the staff
     } }))));

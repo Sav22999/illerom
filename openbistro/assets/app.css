@@ -54,7 +54,7 @@ sav-header.top::part(actions) { margin-left: auto; }
 .page { display: grid; gap: 24px; grid-template-columns: minmax(0, 1fr); }
 .loading { display: grid; place-items: center; min-height: 40vh; }
 .page-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 14px; }
-.page-head > sav-heading { flex: 1 1 16rem; }
+.page-head > :is(sav-heading, .tt) { flex: 1 1 16rem; min-width: 0; }
 .page-head > .row.grow { flex: 1 1 13rem; }
 .foot { border-top: 1px solid var(--sav-color-border); }
 .foot-in { max-width: var(--max); margin: 0 auto; padding: 18px var(--pad) calc(18px + env(safe-area-inset-bottom)); display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px 28px; }

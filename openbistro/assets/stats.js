@@ -1,8 +1,9 @@
 /** The numbers of a venue: takings, covers, what sells and when, against the same number of days before. Never about a person of the staff. */
-import { h, add, put, btn, dialog, title, tile, empty, select, watch, money, digits, loc, fail, tabs } from './ui.js';
+import { h, act, add, pageHead, put, btn, dialog, title, tile, empty, select, watch, money, digits, loc, fail, tabs } from './ui.js';
 import { t } from './i18n.js';
 import { api } from './store.js';
 import { taxTable, METHODS } from './bill.js';
+import { installed, slim } from './native.js';
 
 const DAY = 86400000;
 const shift = (day, n) => new Date(Date.parse(day) + n * DAY).toISOString().slice(0, 10);
@@ -12,7 +13,9 @@ const SPANS = {
   today: (d) => [d, d], yesterday: (d) => [shift(d, -1), shift(d, -1)], week: (d) => [shift(d, -6), d], month: (d) => [shift(d, -29), d],
   this_month: (d) => [d.slice(0, 8) + '01', d], last_month: (d) => { const end = shift(d.slice(0, 8) + '01', -1); return [end.slice(0, 8) + '01', end]; }, year: (d) => [shift(d, -364), d],
 };
-const kept = { span: 'week', from: '', to: '', metric: 'revenue', sort: 'qty', all: false };
+const kept = { span: 'week', from: '', to: '', metric: 'revenue', sort: 'qty', all: false, part: 'sum' };
+/** Installed on a phone, the page is in parts: one at a time. */
+const PARTS = [['sum', 'sum_up', 'chart-column'], ['when', 'when', 'clock'], ['dishes', 'stats_dishes', 'utensils'], ['pay', 'paying', 'banknote']];
 
 export async function page(box, v, sub, live) {
   const cur = v.currency, today = () => workDay(v.timezone);
@@ -23,8 +26,11 @@ export async function page(box, v, sub, live) {
   if (!live()) return;
   const show = (day, o) => new Intl.DateTimeFormat(loc(), { timeZone: 'UTC', ...o }).format(new Date(day));
   const range = (a, b) => new Intl.DateTimeFormat(loc(), { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' }).formatRange(new Date(a), new Date(b)).replace(/\b0(\d)\b/g, '$1');
-  const out = h('div.stack.big'), head = h('div.page-head'), about = h('p.muted', { role: 'status' });
+  let head = h('div.page-head');
+  const out = h('div.stack.big'), about = h('p.muted', { role: 'status' });
   const again = async () => { d = await load(); draw(); };
+  const parts = slim() ? tabs(t('view'), kept.part, PARTS.map(([k, name, ic]) => [k, t(name), ic]), out, (x) => { kept.part = x; draw(); }) : null;
+  parts?.classList.add('four', 'turned');
 
   const spans = h('sav-chip-group.scroll', { 'aria-label': t('period'), value: kept.span, required: true }, [...Object.keys(SPANS), 'choose'].map((k) => h('sav-chip', { value: k, size: 'lg' }, t('span_' + k))));
   spans.addEventListener('change', () => { const k = String(spans.value); if (k === 'choose') { choose(); return; } kept.span = k; again().catch(fail); });
@@ -81,7 +87,8 @@ export async function page(box, v, sub, live) {
 
   function draw() {
     const T = d.totals, n = d.days.length;
-    put(head, h('div.row.grow', title(t('stats'), 1)), btn(t('stats_files'), { icon: 'download', size: 'lg', onclick: files }));
+    head.replaceWith(head = pageHead(h('div.row.grow.tt', title(t('stats'), 1, { subtitle: parts ? range(d.from, d.to) : null })), act(t('stats_files'), { icon: 'download', onclick: files })));
+    about.hidden = !!parts && kept.part !== 'sum';
     about.textContent = t(n === 1 ? 'compared_day' : 'compared', { range: range(d.from, d.to), before: range(...d.before), n });
     if (!T.orders) { put(out, h('sav-card', empty('chart-column', t('no_stats'), t('no_stats_t')))); return; }
     const charts = h('div.charts');
@@ -91,15 +98,16 @@ export async function page(box, v, sub, live) {
       card(t('by_hour'), t('by_hour_t'), plot(d.hours.map((x) => [String(x.hour).padStart(2, '0'), x[kept.metric]]), t('by_hour')))); };
     plots();
     const paid = d.payments.reduce((s, x) => s + x.amount, 0) || 1, sold = d.categories.reduce((s, x) => s + x.amount, 0) || 1, part = (x, all) => new Intl.NumberFormat(loc(), { style: 'percent', maximumFractionDigits: 0 }).format(x / all);
-    put(out, h('sav-grid.stats.numbers', { min: innerWidth <= 640 ? '8.8rem' : '10.5rem' }, stat(t('takings'), 'revenue', cash(T.revenue), 'banknote'), stat(t('covers'), 'people', number(T.people), 'users'), stat(t('bills'), 'orders', number(T.orders), 'receipt'),
+    const all = [['sum', h('sav-grid.stats.numbers', { min: innerWidth <= 640 ? '8.8rem' : '10.5rem' }, stat(t('takings'), 'revenue', cash(T.revenue), 'banknote'), stat(t('covers'), 'people', number(T.people), 'users'), stat(t('bills'), 'orders', number(T.orders), 'receipt'),
         T.perPerson === null ? null : stat(t('per_person'), 'perPerson', cash(T.perPerson), 'user-round'), T.minutes === null ? null : stat(t('at_the_table'), 'minutes', t('n_min', { n: number(T.minutes) }), 'timer', { plain: true }),
-        T.takeaway ? stat(t('takeaway_part'), 'takeaway', cash(T.takeaway), 'shopping-bag') : null, T.tips ? stat(t('tips_total'), 'tips', cash(T.tips), 'hand-coins', { plain: true, caption: t('tips_apart') }) : null),
-      h('section.stack', h('div.row.wrap', title(t('when')), metric), charts),
-      h('div.halves', dishes(), h('div.stack.big', card(t('categories'), null, ranked(d.categories.map((x) => ({ name: x.name, value: cash(x.amount), more: part(x.amount, sold), size: x.amount })))),
-        d.payments.length ? card(t('how_paid'), null, ranked(d.payments.map((x) => ({ name: t(METHODS[x.method] ? 'pay_' + x.method : 'pay_other'), value: cash(x.amount), more: part(x.amount, paid), size: x.amount })))) : null)),
-      d.taxes.some((x) => x.rate !== null) ? card(t('taxes'), t('stats_taxes_t'), taxTable(d.taxes, cur)) : null);
+        T.takeaway ? stat(t('takeaway_part'), 'takeaway', cash(T.takeaway), 'shopping-bag') : null, T.tips ? stat(t('tips_total'), 'tips', cash(T.tips), 'hand-coins', { plain: true, caption: t('tips_apart') }) : null)],
+      ['when', h('section.stack', h('div.row.wrap', title(t('when')), metric), charts)]];
+    const kinds = card(t('categories'), null, ranked(d.categories.map((x) => ({ name: x.name, value: cash(x.amount), more: part(x.amount, sold), size: x.amount })))), ways = d.payments.length ? card(t('how_paid'), null, ranked(d.payments.map((x) => ({ name: t(METHODS[x.method] ? 'pay_' + x.method : 'pay_other'), value: cash(x.amount), more: part(x.amount, paid), size: x.amount })))) : null, taxes = d.taxes.some((x) => x.rate !== null) ? card(t('taxes'), t('stats_taxes_t'), taxTable(d.taxes, cur)) : null;
+    if (parts) put(out, all.find(([k]) => k === kept.part)?.[1] || (kept.part === 'pay' ? [ways, taxes] : [dishes(), kinds]));
+    else put(out, all.map(([, x]) => x), h('div.halves', dishes(), h('div.stack.big', kinds, ways)), taxes);
   }
-  add(box, head, spans, about, out);
+  add(box, head, spans, parts, about, out);
   draw();
+  if (installed) requestAnimationFrame(() => spans.querySelector('[selected]')?.scrollIntoView({ inline: 'center', block: 'nearest' })); // the one chosen can be past the edge
   watch(box, async () => { if (d.to < today()) return false; const [from, to] = span(); const x = await api('stats', null, { venue: v.id, from, to, ...(from === d.from && to === d.to ? { rev: d.rev } : {}) }); if (x.same) return false; const changed = JSON.stringify({ ...x, rev: 0 }) !== JSON.stringify({ ...d, rev: 0 }); d = x; if (changed) draw(); return changed; }, 5000);
 }

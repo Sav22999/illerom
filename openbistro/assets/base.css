@@ -78,3 +78,13 @@ a { color: var(--sav-color-primary); }
 @supports (-webkit-touch-callout: none) {
   sav-input, sav-textarea, sav-select, sav-number-input, sav-password, sav-search, sav-date-picker, sav-time-picker, sav-color-picker { --sav-font-size-md: 16px; }
 }
+
+/* a page of text inside the installed app (inapp.js) */
+.inapp { position: sticky; top: 0; z-index: 20; display: flex; align-items: center; gap: 4px; min-height: 56px; padding: 0 max(16px, env(safe-area-inset-right)) 0 max(6px, env(safe-area-inset-left)); background: var(--sav-color-bg); }
+.inapp button { display: grid; place-items: center; width: 48px; height: 48px; border: 0; border-radius: 14px; background: none; color: inherit; }
+.inapp button:active { background: var(--sav-color-surface-2); }
+.inapp b { overflow: hidden; font-size: 1.2rem; letter-spacing: -.02em; text-overflow: ellipsis; white-space: nowrap; }
+html[data-installed] .inapp ~ :is(.head, .foot), html[data-installed] .inapp ~ main :is(.brand, .twice, .how > p:has(> .back), .to-site) { display: none; }
+html[data-installed] .inapp ~ main { padding-top: 6px; padding-bottom: calc(24px + env(safe-area-inset-bottom)); }
+html[data-installed] .inapp ~ main > section { padding-top: 8px; }
+html[data-installed] .inapp ~ main h1 { font-size: 1.6rem; }

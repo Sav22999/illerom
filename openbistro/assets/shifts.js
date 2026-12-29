@@ -1,7 +1,8 @@
 /** The shifts of the staff: by week, person by person, and by month. Who plans them writes and publishes; the others read what is published. */
-import { h, add, put, icon, btn, primary, iconBtn, ask, dialog, toast, field, item, badge, empty, tile, title, select, stepper, watch, face, job, role, memberTile, position, loc, fail, ROLES, tabs, oneOf } from './ui.js';
+import { h, act, add, put, icon, btn, primary, iconBtn, ask, dialog, toast, field, item, badge, empty, tile, title, select, stepper, watch, face, job, role, memberTile, position, loc, fail, ROLES, tabs, oneOf } from './ui.js';
 import { t } from './i18n.js';
 import { api } from './store.js';
+import { installed, slim } from './native.js';
 
 const DAY = 86400000;
 const shift = (day, n) => new Date(Date.parse(day) + n * DAY).toISOString().slice(0, 10);
@@ -9,7 +10,7 @@ const weekday = (day) => (new Date(day).getUTCDay() + 6) % 7; // 0: Monday
 const monday = (day) => shift(day, -weekday(day));
 const show = (day, o) => new Intl.DateTimeFormat(loc(), { timeZone: 'UTC', ...o }).format(new Date(day));
 const capital = (x) => x[0].toLocaleUpperCase(loc()) + x.slice(1);
-const range = (a, b) => new Intl.DateTimeFormat(loc(), { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' }).formatRange(new Date(a), new Date(b)).replace(/\b0(\d)\b/g, '$1'); // “04–10 gennaio” is how some browsers write it
+const range = (a, b, month = 'long') => new Intl.DateTimeFormat(loc(), { day: 'numeric', month, year: 'numeric', timeZone: 'UTC' }).formatRange(new Date(a), new Date(b)).replace(/\b0(\d)\b/g, '$1'); // “04–10 gennaio” is how some browsers write it
 const hours = (m) => (m % 60 ? t('h_min', { h: Math.floor(m / 60), m: m % 60 }) : t('n_h', { n: m / 60 }));
 const times = (x) => (x.kind === 'off' ? t('day_off') : `${x.starts}–${x.ends}`);
 const narrow = matchMedia('(max-width: 760px)');
@@ -105,12 +106,14 @@ export async function page(box, v, sub, live) {
 
   function week() {
     const days = Array.from({ length: 7 }, (_, i) => shift(d.from, i)), list = seen(), people = rows();
-    if (narrow.matches) return days.map((day) => {
+    // installed on a phone, one day at a time: the others are one tap away, not one screen below
+    const strip = installed && narrow.matches ? h('div.strip', { role: 'group', 'aria-label': t('days') }, days.map((day) => h('button', { type: 'button', class: day === d.today ? 'today' : '', 'aria-pressed': String(day === kept.day), 'aria-label': show(day, { weekday: 'long', day: 'numeric', month: 'long' }), onclick: () => { kept.day = day; draw(); } }, h('small', capital(show(day, { weekday: 'short' }))), h('b', show(day, { day: 'numeric' })), h('i', { class: list.some((x) => x.day === day) ? 'on' : '' })))) : null;
+    if (narrow.matches) return [strip, ...days.filter((day) => !strip || day === kept.day).map((day) => {
       const on = list.filter((x) => x.day === day);
-      return h('section.stack.tight', { id: 'd' + day }, h('div.row', title(capital(show(day, { weekday: 'long', day: 'numeric', month: 'long' })), 2), day === d.today ? badge(t('today'), 'primary') : null, edit ? iconBtn('plus', t('shift_on', { day: show(day, { weekday: 'long' }) }), () => { form(null, { day }); }, { appearance: 'outline' }) : null),
+      return h('section.stack.tight', { id: 'd' + day }, h('div.row', title(capital(show(day, { weekday: 'long', day: 'numeric', month: 'long' })), 2), day === d.today ? badge(t('today'), 'primary') : null, edit && !strip ? iconBtn('plus', t('shift_on', { day: show(day, { weekday: 'long' }) }), () => { form(null, { day }); }, { appearance: 'outline' }) : null),
         kept.who === 'all' && on.length ? covers(day) : null, on.length ? h('sav-list', { appearance: 'card' }, on.map((x) => item(person(x.member)?.name || '', { button: true, onclick: () => open(x), prefix: x.kind === 'off' ? tile('coffee', 4) : memberTile(as(x)), description: [x.kind === 'off' ? null : position(as(x)), x.note].filter(Boolean).join(' · ') || null, suffix: [x.published ? null : badge(t('draft'), 'warning'), h('strong.nums', times(x))] })))
-          : h('p.muted.small', t('nobody_on')));
-    });
+          : strip ? h('sav-card', empty('calendar-clock', t('nobody_on'), '')) : h('p.muted.small', t('nobody_on')));
+    })];
     return h('div.scroll-x', h('table.week', h('thead', h('tr', h('th', t('person')), days.map((day) => h('th', { class: day === d.today ? 'today' : '' }, h('span', capital(show(day, { weekday: 'short' }))), ' ', h('b', show(day, { day: 'numeric' })))))),
       h('tbody', people.map((m) => h('tr', h('th', { scope: 'row' }, h('span.who', face(m.name, 34), h('span', h('b', m.name), h('small.muted', edit || m.id === d.me ? hours(planned(m.id)) : job(m))))), days.map((day) => {
         const on = list.filter((x) => x.member === m.id && x.day === day);
@@ -137,10 +140,10 @@ export async function page(box, v, sub, live) {
     put(paper, h('h1', v.name), h('p', range(d.from, d.to)), h('table', h('thead', h('tr', h('th'), days.map((day) => h('th', capital(show(day, { weekday: 'short', day: 'numeric', month: 'short' })))))), h('tbody', rows().map((m) => h('tr', h('th', m.name), days.map((day) => h('td', seen().filter((x) => x.member === m.id && x.day === day).map((x) => h('div', times(x), x.note ? h('small', x.note) : null)))))))));
   }
 
-  const small = (ic, label, run) => (narrow.matches ? iconBtn(ic, label, run, { appearance: 'outline' }) : btn(label, { icon: ic, onclick: run }));
+  const small = (ic, label, run) => (installed ? act(label, { icon: ic, onclick: run }) : narrow.matches ? iconBtn(ic, label, run, { appearance: 'outline' }) : btn(label, { icon: ic, onclick: run }));
   function draw() {
     const [from, to] = span(), n = drafts().length, now = kept.view === 'week' ? monday(d.today) === from : d.today.slice(0, 7) === kept.day.slice(0, 7);
-    put(head, h('div.row.grow', title(t('shifts'), 1, { subtitle: capital(kept.view === 'week' ? range(from, to) : show(kept.day, { month: 'long', year: 'numeric' })) })), edit ? primary(t('shift_new'), { icon: 'plus', size: 'lg', onclick: () => { form(); } }) : null);
+    put(head, h('div.row.grow.tt', title(t('shifts'), 1, { subtitle: capital(kept.view === 'week' ? range(from, to, slim() ? 'short' : 'long') : show(kept.day, { month: 'long', year: 'numeric' })) })), edit ? primary(t('shift_new'), { icon: 'plus', size: 'lg', class: 'fab', onclick: () => { form(null, installed && narrow.matches && kept.view === 'week' ? { day: kept.day } : {}); } }) : null);
     const pick = h('sav-date-picker', { 'aria-label': t('go_to_day'), value: kept.day, format: narrow.matches ? 'medium' : 'full', 'sheet-on-mobile': true });
     pick.addEventListener('change', () => { if (pick.value && pick.value !== kept.day) move(String(pick.value)).catch(fail); });
     const jump = (k) => move(kept.view === 'week' ? shift(kept.day, 7 * k) : k < 0 ? shift(kept.day.slice(0, 8) + '01', -1).slice(0, 8) + '01' : shift(kept.day.slice(0, 8) + '01', 32).slice(0, 8) + '01');
@@ -148,13 +151,15 @@ export async function page(box, v, sub, live) {
     const views = tabs(t('view'), kept.view, [['week', t('week')], ['month', t('month')]], out, (x) => { kept.view = x; again().catch(fail); });
     const who = select(null, String(kept.who), [['all', t('everybody')], d.staff.some((m) => m.id === d.me) ? ['mine', t('only_mine')] : null, ...d.staff.filter((m) => m.id !== d.me).map((m) => [String(m.id), m.name, job(m)])].filter(Boolean), { 'aria-label': t('who'), class: 'who-pick' });
     who.addEventListener('change', () => { kept.who = who.value; draw(); });
-    put(tools, views, who, kept.view === 'week' ? h('div.row', edit ? small('copy', t('copy_week'), copy) : null, small('printer', t('print'), () => { print(); })) : null);
+    const acts = kept.view === 'week' ? [edit ? small('copy', t('copy_week'), copy) : null, small('printer', t('print'), () => { print(); })] : null;
+    if (installed) add(head.firstChild, acts);
+    put(tools, views, who, installed || !acts ? null : h('div.row', acts));
     const none = !seen().length;
     put(out, edit && n ? h('sav-alert', { variant: 'warning', heading: t(n === 1 ? 'one_draft' : 'n_drafts', { n }) }, h('div.row.wrap', h('span.grow', t('drafts_t')), primary(t('publish'), { icon: 'send', onclick: publish }))) : null,
       none && !edit ? h('sav-card', empty('calendar-clock', t('no_shifts'), t('no_shifts_t'))) : kept.view === 'week' ? week() : month());
     drawPaper();
   }
-  add(box, head, bar, tools, out, paper);
+  add(box, head, installed ? h('div.tools', bar, tools) : [bar, tools], out, paper);
   draw();
   const turned = () => { if (box.isConnected) draw(); else narrow.removeEventListener('change', turned); };
   narrow.addEventListener('change', turned);

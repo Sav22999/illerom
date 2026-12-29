@@ -22,6 +22,7 @@ function page_open(string $lang, string $file, string $title, string $descriptio
     $q = $lang === 'it' ? '?lang=it' : '';
     $in = (str_contains($file, '?') ? '&amp;' : '?') . 'lang='; // the same page in a language
     $own = strstr($file, '?') !== false ? strstr($file, '?') . '&amp;' : '?';
+    $name = ['help' => $t['help'], 'changelog' => $lang === 'it' ? 'Novità' : 'What’s new', 'developers' => $t['developers'], 'logos' => $t['logos']][strtok($file, '.')] ?? 'OpenBistro'; // in the bar of the installed app
     $url = SITE_URL . $file . ($lang === 'it' ? $in . 'it' : '');
     header('Vary: Accept-Language', false);
     header('Content-Language: ' . $lang);
@@ -53,6 +54,7 @@ function page_open(string $lang, string $file, string $title, string $descriptio
     <link rel="icon" href="favicon.ico" sizes="48x48">
     <link rel="icon" href="icons/favicon.svg" type="image/svg+xml">
     <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+    <script src="<?= $v('../assets/installed.js') ?>"></script>
     <script src="<?= $v('assets/theme.js') ?>"></script>
     <link rel="stylesheet" href="<?= $v('../assets/sav/sav.css') ?>">
     <link rel="stylesheet" href="<?= $v('assets/base.css') ?>">
@@ -60,6 +62,7 @@ function page_open(string $lang, string $file, string $title, string $descriptio
 <?php if ($data): ?>    <script type="application/ld+json"><?= json_encode($data, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_HEX_TAG) ?></script>
 <?php endif; ?></head>
 <body>
+<script src="<?= $v('assets/inapp.js') ?>" data-<?= $lang ?>="<?= $e($name) ?>"></script>
 <a class="skip" href="#main"><?= $t['skip'] ?></a>
 <header class="head">
     <div class="in">

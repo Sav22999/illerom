@@ -7,6 +7,7 @@ import { t } from './i18n.js';
 import { api } from './store.js';
 import { orderName } from './tables.js';
 import { changesOf } from './dish.js';
+import { installed } from './native.js';
 
 const STATION = 'openbistro-station', SOUND = 'openbistro-sound'; // chosen on this screen
 const LATE = [10, 20]; // minutes: yellow, then red
@@ -36,6 +37,7 @@ export async function page(box, v, sub, live) {
   const mine = (l) => station === 'all' || l.station === station;
   const waiting = () => new Set(d.orders.flatMap((o) => o.lines.filter((l) => mine(l) && l.status === 'sent').map((l) => l.id + (l.changed || ''))));
   let known = waiting();
+  const name = title(t(v.role === 'bar' ? 'st_bar' : 'kitchen'), 1);
   const grid = h('div.tickets'), ready = h('section.stack.tight'), count = h('span');
 
   const say = async (ids, status) => { await api('line.status', { venue: v.id, ids, status }); await load(true); };
@@ -56,6 +58,7 @@ export async function page(box, v, sub, live) {
     const start = ([, ls]) => ls.filter((l) => l.status === 'sent').map((l) => l.sent).sort()[0] || '9';
     todo.sort((a, b) => (start(a) < start(b) ? -1 : 1));
     put(count, now.size ? t(now.size === 1 ? 'one_to_make' : 'n_to_make', { n: now.size }) : t('nothing_to_make'));
+    if (installed) name.setAttribute('subtitle', count.textContent);
     put(grid, todo.length ? todo.map(([o, ls]) => ticket(o, ls)) : h('sav-card.wide', empty('chef-hat', t('kitchen_empty'), t('kitchen_empty_text'))));
     put(ready, done.length ? [title(t('ready_to_serve')), h('div.tickets', done.map(([o, ls]) => ticket(o, ls)))] : null);
   }
@@ -86,7 +89,8 @@ export async function page(box, v, sub, live) {
   const bell = iconBtn('volume-off', t('sound_off'), () => { sound = !sound; localStorage.setItem(SOUND, sound ? '1' : '0'); if (sound) ring(); drawBell(); }, { size: 'lg', appearance: 'outline' });
   const drawBell = () => { bell.setAttribute('icon', sound ? 'volume-2' : 'volume-off'); const w = t(sound ? 'sound_on' : 'sound_off'); bell.setAttribute('label', w); bell.title = w; };
   drawBell();
-  add(box, h('div.page-head', title(t(v.role === 'bar' ? 'st_bar' : 'kitchen'), 1), h('div.row.wrap', which, bell)), h('p.muted', { role: 'status' }, count), grid, ready);
+  if (installed) add(box, h('div.page-head', h('div.tt', name, bell), which), h('p.sr', { role: 'status' }, count), grid, ready);
+  else add(box, h('div.page-head', h('div.tt', name), h('div.row.wrap', which, bell)), h('p.muted', { role: 'status' }, count), grid, ready);
   draw();
   watch(box, () => load());
   // the screen of a kitchen does not go to sleep

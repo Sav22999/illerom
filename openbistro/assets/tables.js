@@ -5,7 +5,7 @@
  *   tables/screen      the public screen of the orders (order-screen.js)
  *   tables/<order>     one order
  */
-import { h, put, add, icon, btn, primary, dialog, ask, title, item, badge, empty, field, select, toast, go, money, iconBtn, searchField, same, stepper, watch, elapsed, clockTime, tile, tabs, oneOf } from './ui.js';
+import { h, arrow, put, add, icon, btn, primary, dialog, ask, title, item, badge, empty, field, select, toast, go, instead, money, iconBtn, searchField, same, stepper, watch, elapsed, clockTime, tile, tabs, oneOf } from './ui.js';
 import { t, getLang } from './i18n.js';
 import { timesOpen, timesText } from './times.js';
 import { api } from './store.js';
@@ -14,6 +14,7 @@ import { editor } from './rooms.js';
 import { codes } from './codes.js';
 import { orderScreen } from './order-screen.js';
 import { paint } from './colors.js';
+import { installed } from './native.js';
 import { arranger, arrange, chairsNow, forced, heldNow, moveAll, moveBooking, moveSome, tablesOf } from './moves.js';
 import { cutText, lineDiscount, linePrice } from './discount.js';
 import { asOrdered, changesOf, described, dishFields, howMany, priceOf } from './dish.js';
@@ -60,7 +61,7 @@ function needShared(tb, orders) {
 function floor(box, v, first) {
   let d = first;
   const canEdit = v.can.includes('rooms.edit') && v.status !== 'suspended';
-  const out = h('div.stack.big'), roomTabs = h('div', { hidden: true });
+  const out = h('div.stack.big.floor'), roomTabs = h('div', { hidden: true });
   let view = localStorage.getItem(VIEW) || 'map', wanted = '';
   const at = (id) => d.orders.find((o) => o.table === id || o.joined.includes(id));
   const parties = (id) => d.orders.filter((o) => o.table === id);
@@ -115,10 +116,11 @@ function floor(box, v, first) {
   };
   const views = tabs(t('view'), view, [['map', t('view_map')], ['list', t('view_list')]], out, (x) => { view = x; localStorage.setItem(VIEW, view); draw(); });
   const words = d.orders.length ? t('tables_open', { n: d.orders.length, total: money(d.orders.reduce((s, o) => s + o.total, 0), v.currency) }) : t('tables_t');
+  const away = btn(t('takeaway'), { icon: 'shopping-bag', size: 'lg', class: 'fab', onclick: () => { takeaway(v); } });
   const search = searchField(t('find_order'), (x) => { wanted = same(x); draw(); });
-  add(box, h('div.page-head', h('div.row.grow', title(t('tables'), 1, { subtitle: words }), canEdit ? iconBtn('edit', t('rooms_edit'), () => { go(`${v.base}/tables/edit`); }, { size: 'lg', appearance: 'outline' }) : null,
+  add(box, h('div.page-head', h('div.row.grow.tt', title(t('tables'), 1, { subtitle: words }), canEdit ? iconBtn('edit', t('rooms_edit'), () => { go(`${v.base}/tables/edit`); }, { size: 'lg', appearance: 'outline' }) : null,
       canEdit ? iconBtn('monitor', t('screen'), () => { go(`${v.base}/tables/screen`); }, { size: 'lg', appearance: 'outline' }) : d.screen ? btn(null, { icon: 'monitor', label: t('screen'), title: t('screen'), href: d.screen, target: '_blank', size: 'lg', appearance: 'outline' }) : null),
-    h('div.row.wrap', d.rooms.length ? views : null, btn(t('takeaway'), { icon: 'shopping-bag', size: 'lg', onclick: () => { takeaway(v); } }))), d.rooms.length || d.orders.length ? search : null, roomTabs, out);
+    installed ? away : h('div.row.wrap', d.rooms.length ? views : null, away)), installed ? h('div.tools', d.rooms.length ? views : null, d.rooms.length || d.orders.length ? search : null, roomTabs) : [d.rooms.length || d.orders.length ? search : null, roomTabs], out);
   draw();
   let drawn = Date.now();
   watch(box, async () => { const n = await api('floor', null, { venue: v.id, rev: d.rev }); if (!n.same) d = n; else if (Date.now() - drawn < 20000) return false; drawn = Date.now(); draw(); return !n.same; }); // the minutes go on also when nothing changes
@@ -201,7 +203,7 @@ const statusBadge = (s) => h('sav-badge', { variant: STATUS[s][1], appearance: '
 async function order(box, v, id, live) {
   let [{ order: o, rev }, menu] = await Promise.all([api('order', null, { venue: v.id, id }), api('menu', null, { venue: v.id })]);
   if (!live()) return;
-  if (o.status !== 'open') { if (v.can.includes('bill')) go(`${v.base}/bill/${o.id}`); else go(v.base + '/tables'); return; }
+  if (o.status !== 'open') { instead(v.can.includes('bill') ? `${v.base}/bill/${o.id}` : v.base + '/tables'); return; }
   let draft = readDraft(o.id);
   let cat = '', words = '';
   const back = () => go(v.base + '/tables');
@@ -215,12 +217,13 @@ async function order(box, v, id, live) {
   swap.classList.add('swap');
   const show = (x) => { root.dataset.view = x; swap.value = x; };
 
+  const toBill = () => (v.can.includes('bill') ? btn(`${t('bill')} · ${money(o.totals.total, v.currency)}`, { icon: 'receipt', size: 'lg', href: `${v.base}/bill/${o.id}` }) : null);
   function drawHead() {
     const more = h('sav-dropdown', { placement: 'bottom-end', label: t('more'), 'sheet-on-mobile': true }, btn(null, { slot: 'trigger', icon: 'more-horizontal', label: t('more'), size: 'lg' }),
       [['edit', 'edit', t('order_edit')], ['move', 'move', t('order_move')], o.kind === 'table' && o.people > 1 ? ['some', 'split', t('order_split')] : null, o.table && !o.seats.length ? ['arrange', 'combine', t('order_arrange')] : null, ['cancel', 'trash', t('order_cancel')]].filter(Boolean).map(([value, ic, label]) => h('sav-menu-item', { value }, icon(ic, { slot: 'prefix' }), label)));
     more.addEventListener('sav-select', (e) => ({ edit: editOrder, move: () => moveAll(v, o, moved), some: () => moveSome(v, o, moved), arrange: () => arrange(v, o, (d) => { o = d.order; rev = d.rev; drawAll(); }), cancel: cancelOrder })[e.detail.value]());
     const sub = [o.kind === 'table' ? people(o.people) : t('takeaway'), o.tableName ? t('number_n', { n: o.code }) : null, o.due ? t('for_time', { time: clockTime(o.due) }) : elapsed(o.opened), o.phone].filter(Boolean).join(' · ');
-    put(head, h('div.row.grow', iconBtn('arrow-left', t('tables'), back, { size: 'lg' }), title(orderName(o), 1, { subtitle: sub })), h('div.row', more, v.can.includes('bill') ? btn(`${t('bill')} · ${money(o.totals.total, v.currency)}`, { icon: 'receipt', size: 'lg', href: `${v.base}/bill/${o.id}` }) : null));
+    put(head, h('div.row.grow.tt', arrow(back, { size: 'lg' }), title(orderName(o), 1, { subtitle: sub }), installed ? more : null), h('div.row.to-bill', installed ? null : more, toBill()));
   }
 
   // ---- choosing
@@ -305,8 +308,9 @@ async function order(box, v, id, live) {
     else if (mine.length) parts.push(h('p.sum', t('total'), ' ', h('strong', money(o.totals.total, v.currency))));
     put(ticket, parts);
     const n = draft.reduce((s, x) => s + x.qty, 0);
-    bar.hidden = !n;
-    put(bar, h('span.grow', h('strong', n === 1 ? t('one_to_send') : t('n_to_send', { n })), ' ', h('span.muted', money(draft.reduce((s, x) => s + priceOf(find(x.item) || { price: 0, options: [] }, x.options) * x.qty, 0), v.currency))), primary(t('send'), { icon: 'send', size: 'lg', onclick: send }));
+    bar.hidden = !n && !(installed && v.can.includes('bill'));
+    bar.classList.toggle('pay', !n); // on a phone the bill takes the place of what is to be sent
+    put(bar, !n ? toBill() : h('span.grow', h('strong', n === 1 ? t('one_to_send') : t('n_to_send', { n })), ' ', h('span.muted', money(draft.reduce((s, x) => s + priceOf(find(x.item) || { price: 0, options: [] }, x.options) * x.qty, 0), v.currency))), n ? primary(t('send'), { icon: 'send', size: 'lg', onclick: send }) : null);
   }
   const detail = (x, course) => [changesOf(x), x.note ? h('small.note', x.note) : null, x.person || course ? h('small.muted', [x.person ? t('person_n', { n: x.person }) : '', course ? t('course_n', { n: course }) : ''].filter(Boolean).join(' · ')) : null];
   const line = (l) => h('div.line-row' + (l.status === 'cancelled' ? '.gone' : ''), h('button.line', { type: 'button', disabled: l.status === 'cancelled', onclick: () => sentBox(l) }, h('b.q', l.qty + '×'), h('span.line-t', h('strong', l.name), detail(l, 0), h('span.badges', statusBadge(l.status), l.changed ? badge(t('dish_changed'), 'warning') : null, l.full === null ? null : badge(cutText(l, v.currency), 'primary'))), h('span.line-p', linePrice(l, v.currency))),

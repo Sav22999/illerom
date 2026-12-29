@@ -35,11 +35,13 @@ $text = $it ? 'Gestisci il tuo ristorante: tavoli, ordini, menu e conti.' : 'Run
     <link rel="icon" href="../icons/favicon.svg" type="image/svg+xml">
     <link rel="apple-touch-icon" href="../icons/apple-touch-icon.png">
     <link rel="manifest" href="../manifest.webmanifest">
+    <script src="../../assets/installed.js?v=1"></script>
     <script src="<?= $v('assets/theme.js') ?>"></script>
     <link rel="stylesheet" href="<?= $v('../assets/sav/sav.css') ?>">
     <link rel="stylesheet" href="<?= $v('../identity/identity.css') ?>">
     <link rel="stylesheet" href="<?= $v('assets/base.css') ?>">
     <link rel="stylesheet" href="<?= $v('assets/app.css') ?>">
+    <link rel="stylesheet" href="<?= $v('assets/installed.css') ?>">
 </head>
 <body>
 <a class="skip" href="#main"><?= $it ? 'Vai al contenuto' : 'Skip to content' ?></a>

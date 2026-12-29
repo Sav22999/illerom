@@ -1,5 +1,6 @@
 /** Helpers of the interface: every control is a SavComponent (Soft style). */
 import { has, t, getLang } from './i18n.js';
+import { installed, leave, travel } from './native.js';
 
 /** h('div.row', {onclick}, children…) */
 export function h(sel, ...kids) {
@@ -52,6 +53,11 @@ export function dialog({ title, body, actions = [], width = '30rem', onclose }) 
     d.append(b);
   }
   document.body.append(d);
+  if (installed) { // what has been typed is not lost to a tap outside, or to "back"
+    let typed = false;
+    d.addEventListener('input', (e) => { if (['sav-input', 'sav-textarea'].includes(e.target.localName)) typed = true; });
+    d.addEventListener('sav-request-close', (e) => { if (e.target !== d || !typed || !actions.length || ['close-button', 'button'].includes(e.detail.source)) return; e.preventDefault(); ask(t('unsaved_q'), t('unsaved_any'), t('unsaved_go'), () => { d.hide(); }, { danger: true }); });
+  }
   d.addEventListener('sav-after-hide', (e) => { if (e.target !== d) return; d.remove(); onclose?.(); });
   customElements.whenDefined('sav-dialog').then(() => d.show());
   return d;
@@ -104,7 +110,15 @@ export const position = (m) => m.figure?.name || role(m.role);
 export const select = (label, value, options, o = {}) => h('sav-select', { label, value, 'sheet-on-mobile': true, ...o }, options.map(([v, text, desc]) => h('option', { value: v, 'data-description': desc }, text)));
 export const kindSelect = (value) => select(t('kind'), value, Object.keys(KINDS).map((k) => [k, kind(k)]), { required: true, placeholder: t('kind_ph') });
 
-export const go = (x) => { if (location.hash === x) dispatchEvent(new HashChangeEvent('hashchange')); else location.hash = x; };
+export const go = (x) => { if (location.hash === x) dispatchEvent(new HashChangeEvent('hashchange')); else travel(x); };
+/** The top of a page: the row of the title, what can be done there, and the main action. Installed, what can be done is in the row of the title, only as icons on a phone. */
+export const pageHead = (row, acts, main = null) => h('div.page-head', installed ? [add(row, acts), main] : [row, h('div.row.wrap', acts, main)]);
+export const act = (label, o) => btn(h('span.txt', label), { label, title: label, size: 'lg', ...o });
+/** Another screen in the place of this one: "back" does not go through it again. */
+export const instead = (x) => { history.replaceState(history.state, '', x); dispatchEvent(new HashChangeEvent('hashchange')); };
+/** The arrow of a screen: to the one it belongs to. arrow() is its button. */
+export const goBack = (x) => leave(() => travel(x, true));
+export const arrow = (x, o = {}) => iconBtn('arrow-left', t('back'), () => { if (typeof x === 'function') leave(x); else goBack(x); }, { class: 'arrow', ...o });
 export const field = (label, value, o = {}) => h('sav-input', { label, value: value ?? '', ...o });
 /** Enter in a field of the box presses the button. */
 export const onEnter = (box, b) => { box.addEventListener('keydown', (e) => { if (e.key === 'Enter' && e.target.localName === 'sav-input') b.click(); }); return box; };

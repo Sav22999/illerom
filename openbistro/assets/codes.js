@@ -1,5 +1,5 @@
 /** The QR codes of the tables: what they allow, one by one, and the sheet to print. */
-import { h, add, put, btn, primary, iconBtn, ask, dialog, toast, item, empty, tile, title, go } from './ui.js';
+import { h, arrow, add, put, btn, primary, ask, dialog, toast, item, empty, tile, title } from './ui.js';
 import { t } from './i18n.js';
 import { api } from './store.js';
 import { qrPicture, qrButtons } from './menu.js';
@@ -25,7 +25,7 @@ export async function codes(box, v, live) {
   function one(x) {
     const w = dialog({
       title: t('table_n', { name: x.name }), width: '34rem', body: h('div.stack',
-        x.seats?.length ? h('p', t('qr_seats_t')) : [h('div.center', qrPicture(x.url, t('table_n', { name: x.name }))), h('div.copy', h('code', x.url), h('sav-copy-button', { value: x.url, label: t('copy_link') }))],
+        x.seats?.length ? h('p', t('qr_seats_t')) : [h('div.center', qrPicture(x.url, t('table_n', { name: x.name }))), h('div.copy', h('code', { 'data-select': '' }, x.url), h('sav-copy-button', { value: x.url, label: t('copy_link') }))],
         h('div.row.wrap', btn(t('print'), { icon: 'printer', onclick: () => { paper(all().filter((y) => y.name === x.name)); } }), x.seats?.length ? null : [btn(t('open_page'), { icon: 'external', href: x.url, target: '_blank' }), qrButtons(x.url, 'table-' + x.name)[0]],
           btn(t('qr_new'), { icon: 'refresh', onclick: () => { w.hide(); ask(t('qr_new_q', { name: x.name }), t('qr_new_t'), t('qr_new'), async () => { await api('table.code.new', { venue: v.id, id: x.id }); d = await api('table.codes', null, { venue: v.id }); draw(); toast(t('qr_new_done')); }, { danger: true }); } }))),
       actions: [{ label: t('close') }],
@@ -36,7 +36,7 @@ export async function codes(box, v, live) {
     put(out, d.tables.length ? rooms.map((r) => h('section.stack.tight', title(r), h('sav-list', { appearance: 'card' }, d.tables.filter((x) => x.room === r).map((x) => item(t('table_n', { name: x.name }), { button: true, prefix: tile('qr-code', 4), description: x.seats?.length ? t('qr_seats', { n: x.seats.length }) : null, onclick: () => one(x) })))))
       : h('sav-card', empty('armchair', t('no_rooms'), t('no_rooms_text'), primary(t('rooms_edit'), { icon: 'edit', size: 'lg', href: `${v.base}/tables/edit` }))));
   }
-  add(box, h('div.page-head', h('div.row.grow', iconBtn('arrow-left', t('back'), () => go(v.base + '/tables')), title(t('qr_tables'), 1, { subtitle: t('qr_tables_t') })), d.tables.length ? primary(t('qr_print'), { icon: 'printer', size: 'lg', onclick: () => { paper(all()); } }) : null),
+  add(box, h('div.page-head', h('div.row.grow.tt', arrow(v.base + '/tables'), title(t('qr_tables'), 1, { subtitle: t('qr_tables_t'), class: 'say' })), d.tables.length ? primary(t('qr_print'), { icon: 'printer', size: 'lg', class: 'fab', onclick: () => { paper(all()); } }) : null),
     d.menuPublic || d.mode ? null : h('sav-alert', { variant: 'warning' }, t('qr_menu_off'), h('div.row.top', btn(t('public_page'), { icon: 'settings', href: v.base + '/menu/public' }))),
     h('sav-card', mode), out, sheet);
   draw();

@@ -4,7 +4,7 @@
  *   bill            the list of a day
  *   bill/<order>    one bill
  */
-import { h, put, add, icon, btn, primary, dialog, ask, title, item, badge, empty, field, select, toast, go, money, priceField, cents, plain, iconBtn, stepper, watch, elapsed, clockTime, tile, loc, searchField, same, oneOf } from './ui.js';
+import { h, act, arrow, pageHead, put, add, icon, btn, primary, dialog, ask, title, item, badge, empty, field, select, toast, go, money, priceField, cents, plain, iconBtn, stepper, watch, elapsed, clockTime, tile, loc, searchField, same, oneOf } from './ui.js';
 import { t, getLang } from './i18n.js';
 import { api } from './store.js';
 import { orderName, results } from './tables.js';
@@ -41,7 +41,7 @@ export async function page(box, v, sub, live) {
       d.takings.length ? h('section.stack.tight', title(t('takings')), h('sav-grid.stats', { min: '10rem' }, h('sav-stat', { label: t('total'), value: money(total, cur), icon: 'receipt', caption: [t(d.closed.length === 1 ? 'one_bill' : 'n_bills', { n: d.closed.length }), tips(d.takings.reduce((s, x) => s + x.tips, 0))].filter(Boolean).join(' · ') }), d.takings.map((x) => h('sav-stat', { label: t('pay_' + x.method), value: money(x.amount, cur), icon: METHODS[x.method], caption: tips(x.tips) })))) : null,
       h('section.stack.tight', title(t('closed_bills')), d.closed.length ? h('sav-list', { appearance: 'card' }, d.closed.map((o) => item(orderName(o), { href: `${v.base}/bill/${o.id}`, prefix: tile('check', 4), description: [o.tableName ? t('number_n', { n: o.code }) : null, clockTime(o.closed), o.closedBy].filter(Boolean).join(' · '), suffix: h('strong', money(o.total, cur)) }))) : h('sav-card', empty('receipt', t('no_bills'), t(d.day === d.today ? 'no_bills_today' : 'no_bills_day')))));
   }
-  add(box, h('div.page-head', title(t('bill'), 1, { subtitle: t('bill_t') }), h('div.row', iconBtn('chevron-left', t('day_before'), () => move(-1), { size: 'lg' }), pick, next)), search, out);
+  add(box, h('div.page-head', h('div.tt', title(t('bill'), 1, { subtitle: t('bill_t'), class: 'say' })), h('div.row.days', iconBtn('chevron-left', t('day_before'), () => move(-1), { size: 'lg' }), pick, next)), search, out);
   draw();
   watch(box, async () => { if (kept.day) return false; const n = await api('bills', null, { venue: v.id, rev: d.rev }); if (n.same) return false; d = n; draw(); return true; });
 }
@@ -63,7 +63,8 @@ async function bill(box, v, id, live) {
   let of = Math.max(2, o.people || 2), who = new Set(), what = new Map(), covers = 0, some = 0, shares = 0, tip = 0;
   const load = async () => { d = await api('bill', null, { venue: v.id, id }); o = d.order; draw(); };
   const call = async (r, body) => { const x = await api(r, { venue: v.id, id: o.id, ...body }); await load(); return x; };
-  const head = h('div.page-head'), left = h('div.stack'), right = h('div.stack'), paper = h('div.receipt');
+  let head = h('div.page-head');
+  const left = h('div.stack'), right = h('div.stack'), paper = h('div.receipt');
 
   /** How much this payment is, as the server works it out. */
   function amount() {
@@ -90,8 +91,8 @@ async function bill(box, v, id, live) {
     const T = o.totals, lines = o.lines.filter(counts);
     document.title = `${t('bill')} · ${orderName(o)} · OpenBistro`;
     const back = () => go(open() && v.can.includes('orders') ? `${v.base}/tables/${o.id}` : `${v.base}/bill`);
-    put(head, h('div.row.grow', iconBtn('arrow-left', t('back'), back, { size: 'lg' }), title(orderName(o), 1, { subtitle: [o.tableName ? t('number_n', { n: o.code }) : null, o.closed ? t('closed_at', { time: clockTime(o.closed), name: o.closedBy }) : elapsed(o.opened)].filter(Boolean).join(' · ') })),
-      h('div.row.wrap', btn(t('print'), { icon: 'printer', size: 'lg', onclick: () => { print(); } }), lines.length ? btn(t('mail_bill'), { icon: 'mail', size: 'lg', onclick: () => { mail(); } }) : null, !open() && edit ? btn(t('reopen'), { icon: 'undo', size: 'lg', onclick: () => { ask(t('reopen_q'), t('reopen_text'), t('reopen'), async () => { await call('bill.reopen', {}); }); } }) : null));
+    head.replaceWith(head = pageHead(h('div.row.grow.tt', arrow(back, { size: 'lg' }), title(orderName(o), 1, { subtitle: [o.tableName ? t('number_n', { n: o.code }) : null, o.closed ? t('closed_at', { time: clockTime(o.closed), name: o.closedBy }) : elapsed(o.opened)].filter(Boolean).join(' · ') })),
+      [act(t('print'), { icon: 'printer', onclick: () => { print(); } }), lines.length ? act(t('mail_bill'), { icon: 'mail', onclick: () => { mail(); } }) : null, !open() && edit ? act(t('reopen'), { icon: 'undo', onclick: () => { ask(t('reopen_q'), t('reopen_text'), t('reopen'), async () => { await call('bill.reopen', {}); }); } }) : null]));
     const sum = (label, n, cls = '') => h('div.sum-row' + cls, h('span', label), h('span', money(n, cur)));
     // the cover, the fixed charges and the service: who runs the till can take one off this bill, and put it back
     const charge = (c) => h('div.sum-row.charge' + (c.off ? '.off' : ''), h('span.grow', c.off ? [h('s', chargeName(c)), ' ', badge(t('taken_off'))] : chargeText(c)), c.off ? null : h('span', money(c.amount, cur)),

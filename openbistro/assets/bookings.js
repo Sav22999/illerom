@@ -1,5 +1,5 @@
 /** The bookings: who comes on a day, what waits for an answer, and the settings of the public page to book. */
-import { h, add, put, icon, btn, primary, iconBtn, ask, dialog, toast, field, item, badge, empty, tile, title, toggle, select, stepper, watch, go, loc, fail } from './ui.js';
+import { h, arrow, add, put, icon, btn, primary, iconBtn, ask, dialog, toast, field, item, badge, empty, tile, title, toggle, select, stepper, watch, go, loc, fail } from './ui.js';
 import { t } from './i18n.js';
 import { api } from './store.js';
 import { qrPicture, qrButtons } from './menu.js';
@@ -112,8 +112,8 @@ export async function page(box, v, sub, live) {
 
   function draw() {
     const good = d.bookings.filter((b) => ['asked', 'confirmed', 'arrived'].includes(b.status)), n = good.reduce((s, b) => s + b.people, 0);
-    put(head, h('div.row.grow', title(t('bookings'), 1, { subtitle: good.length ? `${d.day === today ? t('today') : weekday(d.day)} · ${t(good.length === 1 ? 'one_booking' : 'n_bookings', { n: good.length, people: people(n) })}` : d.day === today ? t('bookings_t') : weekday(d.day) }), edit ? iconBtn('settings', t('booking_settings'), () => { go(v.base + '/bookings/settings'); }, { size: 'lg', appearance: 'outline' }) : null),
-      primary(t('booking_new'), { icon: 'plus', size: 'lg', onclick: () => { form(); } }));
+    put(head, h('div.row.grow.tt', title(t('bookings'), 1, { subtitle: good.length ? `${d.day === today ? t('today') : weekday(d.day)} · ${t(good.length === 1 ? 'one_booking' : 'n_bookings', { n: good.length, people: people(n) })}` : d.day === today ? t('bookings_t') : weekday(d.day) }), edit ? iconBtn('settings', t('booking_settings'), () => { go(v.base + '/bookings/settings'); }, { size: 'lg', appearance: 'outline' }) : null),
+      primary(t('booking_new'), { icon: 'plus', size: 'lg', class: 'fab', onclick: () => { form(); } }));
     const pick = h('sav-date-picker', { 'aria-label': t('day'), value: d.day, format: matchMedia('(max-width: 640px)').matches ? 'medium' : 'full', 'sheet-on-mobile': true });
     pick.addEventListener('change', () => { if (pick.value && pick.value !== d.day) load(String(pick.value)).catch(fail); });
     put(days, iconBtn('chevron-left', t('day_before'), () => load(shift(d.day, -1)), { appearance: 'outline' }), pick, iconBtn('chevron-right', t('day_after'), () => load(shift(d.day, 1)), { appearance: 'outline' }), d.day !== today ? btn(t('today'), { onclick: () => load(today) }) : null);
@@ -142,10 +142,10 @@ async function settings(box, v, live) {
   const minutes = select(t('book_minutes'), String(s.minutes), [...new Set([60, 90, 120, 150, 180, 240, s.minutes])].sort((x, y) => x - y).map((m) => [String(m), stay(m)])), days = select(t('book_days'), String(s.days), [...new Set([7, 14, 21, 30, s.days])].sort((x, y) => x - y).map((n) => [String(n), t('n_days', { n })]), { help: t('book_days_t') });
   const hold = select(t('book_hold'), String(s.hold), [...new Set([0, 15, 30, 45, 60, 90, 120, s.hold])].sort((x, y) => x - y).map((m) => [String(m), m ? t('hold_before', { time: m < 60 ? t('n_min', { n: m }) : stay(m) }) : t('hold_never')]), { help: t('book_hold_t') });
   const save = async () => { await api('booking.settings', { venue: v.id, on: !!on.checked, confirm: !!confirm.checked, people: Number(most.value) || 1, seats: Number(seats.value) || 0, minutes: Number(minutes.value), days: Number(days.value), hold: Number(hold.value) }); if (on.checked && !s.on) { toast(t('book_now_on')); route(); } else { toast(t('saved')); back(); } };
-  add(box, h('div.form.stack.big', h('div.row', iconBtn('arrow-left', t('back'), back), title(t('booking_settings'), 1, { subtitle: t('booking_settings_t') })),
+  add(box, h('div.form.stack.big', h('div.row.tt', arrow(back), title(t('booking_settings'), 1, { subtitle: t('booking_settings_t'), class: 'say' })),
     ready ? null : h('sav-alert', { variant: 'warning', heading: t('book_first') }, t('book_first_t'), h('div.row.top', primary(t('hours_set'), { icon: 'door-open', onclick: () => { toHours(v); } }))),
     h('sav-card', h('div.stack', on, confirm)),
-    s.on && ready && s.url ? h('sav-card', h('div.qr-row', qrPicture(s.url, t('book_page')), h('div.stack', title(t('book_page'), 2, { subtitle: t('book_page_t') }), h('div.copy', h('code', s.url), h('sav-copy-button', { value: s.url, label: t('copy_link') })), h('div.row.wrap', btn(t('open_page'), { icon: 'external', href: s.url, target: '_blank' }), qrButtons(s.url, 'book'))))) : ready ? h('sav-card', h('div.stack.tight', title(t('book_page')), h('p.muted', t('book_page_off')))) : null,
+    s.on && ready && s.url ? h('sav-card', h('div.qr-row', qrPicture(s.url, t('book_page')), h('div.stack', title(t('book_page'), 2, { subtitle: t('book_page_t') }), h('div.copy', h('code', { 'data-select': '' }, s.url), h('sav-copy-button', { value: s.url, label: t('copy_link') })), h('div.row.wrap', btn(t('open_page'), { icon: 'external', href: s.url, target: '_blank' }), qrButtons(s.url, 'book'))))) : ready ? h('sav-card', h('div.stack.tight', title(t('book_page')), h('p.muted', t('book_page_off')))) : null,
     ready ? hoursCard(v, t('book_on_t')) : null,
     h('sav-card', h('div.stack', title(t('tables')), hold)),
     h('sav-card', h('div.stack', title(t('book_limits')), h('div.two', most, seats), h('div.two', minutes, days))),

@@ -57,7 +57,7 @@ if ($one !== '') {
 page_open($lang, 'help.php', $t['title'], $t['description'], data: help_data('', $lang));
 ?>
 <section class="in how">
-    <h1><?= $t['h1'] ?></h1>
+    <h1 class="twice"><?= $t['h1'] ?></h1>
     <p class="sub"><?= $t['sub'] ?></p>
     <?= demo_film($lang) ?>
 
@@ -83,7 +83,7 @@ page_open($lang, 'help.php', $t['title'], $t['description'], data: help_data('',
             <sav-details><h3 slot="summary"><?= $ask ?></h3><p><?= $answer ?></p></sav-details><?php endforeach; ?>
 
         </sav-accordion>
-        <p class="sub"><?= str_replace('{home}', $home, $t['other_q']) ?></p>
+        <p class="sub to-site"><?= str_replace('{home}', $home, $t['other_q']) ?></p>
     </div>
     <div class="ask"><div><h2><?= $t['missing'] ?></h2><p><?= $t['missing_text'] ?></p></div><a class="button plain" href="https://www.saveriomorelli.com/contact-me/"><?= $t['write'] ?></a></div>
 </section>

@@ -1,8 +1,9 @@
 /** Accounts: the code by email, Google or SavAccount (no passwords), the name, the invitations, the account page. */
-import { h, put, btn, primary, ask, dialog, toast, errText, go, day, field, onEnter, title, role, kind, tile, KINDS } from './ui.js';
+import { h, put, btn, arrow, primary, ask, dialog, toast, errText, go, day, field, onEnter, title, role, kind, tile, KINDS } from './ui.js';
 import { t, getLang } from './i18n.js';
 import { S, api, take, forget, invite } from './store.js';
 import { signedIn, shell, route, preferences } from './app.js';
+import { installed, up } from './native.js';
 import { googleButton } from './google.js';
 
 export async function signOut() {
@@ -23,8 +24,11 @@ const alertBox = () => h('sav-alert', { variant: 'danger', hidden: true });
 
 export async function welcome(root) {
   const card = invite.get() ? await inviteCard() : null;
-  put(root, h('div.narrow.stack.big', card, signIn(!!card), card ? null : btn(t('pair_open'), { icon: 'tablet', appearance: 'ghost', block: true, onclick: () => { pairDialog(); } })));
+  put(root, gate(card, signIn(!!card), card ? null : btn(t('pair_open'), { icon: 'tablet', appearance: 'ghost', block: true, onclick: () => { pairDialog(); } })));
 }
+
+/** What is there before the app. Installed, it is one screen: the name of the app and what there is to do, in the middle. */
+const gate = (...x) => h('div.narrow.stack.big' + (installed ? '.gate' : ''), installed ? h('div.gate-app', h('img', { src: '../icons/icon.svg', width: 72, height: 72, alt: '' }), h('span.wordmark', h('i', 'Open'), h('b', 'Bistro')), h('p.muted', t('in_a_line'))) : null, x);
 
 function signIn(invited) {
   const box = h('div.stack');
@@ -70,7 +74,7 @@ function signIn(invited) {
       tick();
     };
     put(box, title(t('code_title'), invited ? 2 : 1, { size: 3, subtitle: t('code_text', { email }) }), otp, err, enter,
-      h('div.row.wrap', again, btn(t('other_email'), { appearance: 'ghost', onclick: () => askEmail(email) })));
+      h('div.row.wrap' + (installed ? '.center' : ''), again, btn(t('other_email'), { appearance: 'ghost', onclick: () => askEmail(email) })));
     wait();
     setTimeout(() => otp.focus(), 50);
   };
@@ -82,7 +86,7 @@ function signIn(invited) {
 /** This browser becomes a shared device of a venue: with the code its owner or a manager has on the screen. */
 function pairDialog() {
   const code = h('sav-otp', { length: 8, separator: 4, type: 'alphanumeric', label: t('pair_code'), required: true });
-  dialog({ title: t('pair_title'), body: h('div.stack', h('p', t('pair_text')), code),
+  dialog({ title: t('pair_title'), body: h('div.stack', h('p', t(installed ? 'pair_text_app' : 'pair_text')), code),
     actions: [{ label: t('cancel') }, { label: t('pair_do'), primary: true, run: async () => { await api('device.pair', { code: code.value }); take(await api('auth.me')); route(); } }] });
   setTimeout(() => code.focus(), 300);
 }
@@ -101,7 +105,8 @@ function nameForm(value, send, { email = '', level = 1 } = {}) {
 }
 
 export function chooseName(root) {
-  put(root, h('div.narrow', h('sav-card', nameForm('', async (d) => signedIn(await api('auth.name', d))))));
+  const form = h('sav-card', nameForm('', async (d) => signedIn(await api('auth.name', d))));
+  put(root, installed ? gate(form) : h('div.narrow', form));
 }
 
 // ------------------------------------------------------------------ invitations to the staff of a venue
@@ -119,7 +124,8 @@ async function inviteCard(actions = null) {
 export async function invited(root) {
   const drop = btn(t('not_now'), { size: 'lg', onclick: () => { invite.set(''); go('#/'); } });
   const accept = primary(t('inv_accept'), { size: 'lg', onclick: async () => { const d = take(await api('invite.accept', { token: invite.get() })); invite.set(''); toast(t('inv_done')); go('#/v/' + d.id); } });
-  put(root, h('div.narrow', await inviteCard((d) => h('div.row.wrap', d.already ? null : accept, drop))));
+  const card = await inviteCard((d) => h('div.row.wrap', d.already ? null : accept, drop));
+  put(root, installed ? gate(card) : h('div.narrow', card));
 }
 
 // ------------------------------------------------------------------ the account
@@ -146,12 +152,12 @@ export function me(root) {
     ask(t('delete_account_q'), t('delete_account_text'), t('delete_account'), async () => { await api('auth.delete', {}); forget(); shell(); go('#/'); toast(t('account_deleted')); }, { danger: true });
   };
   put(root, h('div.narrow.stack.big',
-    title(t('my_account'), 1),
+    h('div.tt', installed ? arrow(() => up('#/')) : null, title(t('my_account'), 1)),
     h('sav-card', onEnter(h('div.stack', title(t('profile')), name, h('p.muted.small', h('strong', u.email), h('br'), t('email_fixed')), h('div.row', save)), save)),
     ways.length ? h('sav-card', h('div.stack', title(t('ways'), 2, { subtitle: t('ways_text') }), ways, wrong)) : null,
     h('sav-card', h('div.stack', title(t('preferences')), preferences())),
     h('sav-card', h('div.stack', title(t('your_data'), 2, { subtitle: t('your_data_text') }), h('div.row.wrap',
       btn(t('export'), { icon: 'download', href: '../api/?r=auth.export', download: 'openbistro.json' }),
       u.master ? null : btn(t('delete_account'), { icon: 'trash', variant: 'danger', onclick: remove })), h('p.muted.small', t('member_since'), ' ', day(u.created)))),
-    h('div.row', btn(t('sign_out'), { icon: 'log-out', appearance: 'ghost', onclick: signOut }))));
+    installed ? null : h('div.row', btn(t('sign_out'), { icon: 'log-out', appearance: 'ghost', onclick: signOut }))));
 }

@@ -2,12 +2,13 @@
  * This browser is a shared device of a venue: a tablet at the till, one in the kitchen. Everyone taps their name and types
  * the PIN; left alone it locks again. The server decides the same thing by itself (lib/venues.php): here it only shows.
  */
-import { h, put, add, icon, btn, primary, dialog, toast, errText, errorBox, loading, notFound, face, hour, job, memberTile, tile, title, empty, loc, setZone } from './ui.js';
+import { h, arrow, put, add, icon, iconBtn, fail, btn, primary, dialog, toast, errText, errorBox, loading, notFound, face, hour, job, memberTile, tile, title, empty, loc, setZone } from './ui.js';
 import { t, getLang } from './i18n.js';
 import { S, api, take, forget } from './store.js';
-import { brand, version, themeChoice, langChoice, route, sections, frame, helpUrl } from './app.js';
+import { brand, version, themeChoice, langChoice, route, sections, frame, helpUrl, info, place } from './app.js';
 import { DAILY } from './pages.js';
 import { pinDialog } from './pin.js';
+import { installed, over, settle, follow, restart } from './native.js';
 
 let touched = 0; // last time somebody used the page
 let pinged = 0;
@@ -15,12 +16,15 @@ let timer = 0;
 for (const e of ['pointerdown', 'keydown']) addEventListener(e, () => { touched = Date.now(); }, { passive: true });
 
 let turn = 0;
-const state = (d) => { take(d); if (!S.device?.member) history.replaceState(null, '', '#/'); route(); };
+const state = (d) => { take(d); if (!S.device?.member) restart(); route(); };
+let shut = () => {}; // the keypad is no longer there
 
 export function screen(root, tab = '', sub = '') {
   clearInterval(timer);
   turn++;
+  shut();
   const { venue, member } = S.device;
+  if (!member) document.querySelectorAll('sav-dialog').forEach((d) => d.hide()); // it has been locked with a window open: that is not for who comes next
   document.documentElement.lang = loc();
   setZone(venue.timezone);
   document.title = `${venue.name} · OpenBistro`;
@@ -33,9 +37,14 @@ export function screen(root, tab = '', sub = '') {
   const on = member && venue.status === 'active';
   const items = on ? sections(v).filter(([k]) => k === '' || DAILY[k]) : [];
   root.classList.toggle('with-side', !!on);
-  put(root, head, on ? frame(member.name, items, '#', tab) : null, page, h('footer.foot', h('div.foot-in', h('span.muted', `${venue.name} · ${S.device.name} · `, version()), member ? h('span.slim', themeChoice(true)) : null, langChoice(route)))); // on a phone the theme leaves its place to the button that locks
+  const about = () => info(`${venue.name} · ${S.device.name}`, route);
+  if (installed) {
+    const [side, bottom] = on ? frame(member.name, items, '#', tab, place(venue.name)) : [];
+    if (side) add(side, h('button.rail-i.lock', { type: 'button', onclick: () => { lock().catch(fail); } }, icon('lock'), h('span', t('lock'))));
+    put(root, side, page, bottom, h('div.corner', member ? primary(null, { icon: 'lock', label: t('lock'), title: t('lock'), onclick: lock }) : [clock, iconBtn('info', t('info'), about, { size: 'lg' })]));
+  } else put(root, head, on ? frame(member.name, items, '#', tab) : null, page, h('footer.foot', h('div.foot-in', h('span.muted', `${venue.name} · ${S.device.name} · `, version()), member ? h('span.slim', themeChoice(true)) : null, langChoice(route)))); // on a phone the theme leaves its place to the button that locks
   if (venue.status !== 'active') put(page, empty('lock', t('suspended'), t('suspended_text')));
-  else if (member) { if (tab && items.some(([k]) => k === tab)) section(page, v, tab, sub); else work(page, v, member, items); }
+  else if (member) { if (tab && items.some(([k]) => k === tab)) section(page, v, tab, sub); else work(page, v, member, items, about); }
   else people(page, venue);
 
   touched = pinged = Date.now();
@@ -62,8 +71,9 @@ async function lock() {
 /** Locked: who are you? */
 function people(page, venue) {
   const list = S.device.staff;
+  shut();
   scrollTo({ top: 0 });
-  put(page, title(venue.name, 1, { subtitle: t('who_are_you') }),
+  put(page, h('div.tt', title(venue.name, 1, { subtitle: t('who_are_you') })),
     h('div.people', list.map((m) => h('button.person', { type: 'button', onclick: (e) => enter(page, m, e.currentTarget) }, face(m.name, 64), h('strong', m.name), h('span.muted', job(m)),
       m.hasPin ? h('span.pin', { role: 'img', 'aria-label': t('with_pin'), title: t('with_pin') }, icon('key')) : null))));
 }
@@ -106,15 +116,18 @@ function pad(page, m) {
     }
   };
   const key = (k) => h('button.key', { type: 'button', onclick: () => type(k) }, k);
-  const back = btn(t('back'), { icon: 'arrow-left', appearance: 'ghost', size: 'lg', onclick: () => { people(page, S.device.venue); } });
+  const away = () => { people(page, S.device.venue); };
+  const back = installed ? null : btn(t('back'), { icon: 'arrow-left', appearance: 'ghost', size: 'lg', onclick: away });
   const box = h('div.pad', { tabindex: '-1' }, h('div.pad-who', face(m.name, 72), title(m.name, 1, { subtitle: job(m), align: 'center' })), dots, err,
     h('div.keys', [1, 2, 3, 4, 5, 6, 7, 8, 9].map((n) => key(String(n))), h('button.key.soft', { type: 'button', 'aria-label': t('delete_digit'), onclick: () => type('del') }, icon('delete')), key('0'), ok), back);
   box.addEventListener('keydown', (e) => {
-    if (/^\d$/.test(e.key)) type(e.key); else if (e.key === 'Backspace') type('del'); else if (e.key === 'Escape') people(page, S.device.venue); else if (e.key === 'Enter' && !e.target.closest('button,sav-button')) send(); else return;
+    if (/^\d$/.test(e.key)) type(e.key); else if (e.key === 'Backspace') type('del'); else if (e.key === 'Escape') away(); else if (e.key === 'Enter' && !e.target.closest('button,sav-button')) send(); else return;
     e.preventDefault();
   });
   draw();
-  put(page, box);
+  put(page, installed ? h('div.tt', arrow(away)) : null, box);
+  const done = over(away);
+  shut = () => { shut = () => {}; done(); };
   scrollTo({ top: 0 });
   box.focus({ preventScroll: true });
 }
@@ -123,7 +136,8 @@ function pad(page, m) {
 async function section(page, v, tab, sub) {
   const mine = turn, live = () => mine === turn;
   const box = h('div.page');
-  put(page, loading());
+  const wait = () => { if (live() && !box.isConnected) put(page, loading()); };
+  if (installed) setTimeout(wait, 350); else wait();
   try { await DAILY[tab](box, v, sub, live); } catch (e) {
     if (!live()) return;
     if (['device_locked', 'device_unknown', 'unauthenticated'].includes(e?.code)) { again(); return; }
@@ -132,16 +146,18 @@ async function section(page, v, tab, sub) {
   }
   if (!live()) return;
   put(page, box);
-  scrollTo({ top: 0 });
+  if (installed) { settle(); follow(box); } else scrollTo({ top: 0 });
 }
 
 /** Unlocked: where to go. */
-function work(page, v, m, items) {
+function work(page, v, m, items, about) {
   const off = () => dialog({ title: t('leave_device'), body: h('p', t('leave_device_text')), actions: [{ label: t('cancel') }, { label: t('disconnect'), danger: true, run: async () => { await api('device.leave', {}); forget(); toast(t('device_left')); location.hash = '#/'; route(); } }] });
   put(page);
-  add(page, h('div.row.head', memberTile(m), title(t('hello', { name: m.name }), 1, { subtitle: job(m) })),
+  add(page, h('div.row.head.tt', memberTile(m), title(t('hello', { name: m.name }), 1, { subtitle: job(m) })),
     h('nav.doors', { 'aria-label': t('work') }, items.filter(([k]) => k).map(([k, ic, label], i) => h('a.door', { href: '#/' + k }, tile(ic, (i % 4) + 1, true), h('strong', label)))),
     h('section.stack.tight', { 'aria-label': t('settings') }, title(t('settings'), 2), h('div.row.wrap',
       btn(t('security'), { icon: 'key', size: 'lg', onclick: () => { pinDialog({ has: m.hasPin, needed: m.pinNeeded, ask: true }, async (x) => state(await api('device.pin', x))); } }),
-      ['owner', 'manager'].includes(m.role) ? btn(t('leave_device'), { icon: 'tablet', size: 'lg', onclick: () => { off(); } }) : null)));
+      ['owner', 'manager'].includes(m.role) ? btn(t('leave_device'), { icon: 'tablet', size: 'lg', onclick: () => { off(); } }) : null,
+      installed ? btn(t('info'), { icon: 'info', size: 'lg', onclick: () => { about(); } }) : null)));
+  if (installed) settle();
 }

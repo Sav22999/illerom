@@ -10,7 +10,7 @@ function checks(label, known, on, prefix) {
   Object.defineProperty(box, 'chosen', { get: () => boxes.filter((b) => b.checked).map((b) => b.getAttribute('value')) });
   return box;
 }
-const copy = (value, label) => h('div.copy', h('code', value), h('sav-copy-button', { value, label }));
+const copy = (value, label) => h('div.copy', h('code', { 'data-select': '' }, value), h('sav-copy-button', { value, label }));
 
 export async function page(box, v) {
   let d = await api('open-api', null, { venue: v.id });
@@ -67,7 +67,7 @@ export async function page(box, v) {
           : h('sav-card', empty('webhook', t('hooks_none'), t('hooks_none_t')))),
       h('sav-card', h('div.stack', title(t('api_where'), 2, { subtitle: t('api_where_t') }), copy(d.base, t('copy_link')), h('div.row', btn(t('api_docs'), { icon: 'code', href: d.docs, target: '_blank' })))));
   }
-  add(box, h('div.page-head', title(t('api'), 1, { subtitle: t('api_t') })), out);
+  add(box, h('div.page-head', h('div.tt', title(t('api'), 1, { subtitle: t('api_t'), class: 'say' }))), out);
   draw();
   let was = JSON.stringify(d);
   watch(box, async () => { const n = await api('open-api', null, { venue: v.id }); if (JSON.stringify(n) === was) return false; was = JSON.stringify(n); d = n; draw(); return true; }, 5000);

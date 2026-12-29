@@ -1,8 +1,9 @@
 /** The master administrator: who may open a venue, the requests to open one, every account, every venue. */
-import { h, put, icon, oneOf, stepper, btn, ask, dialog, toast, empty, go, face, day, field, loading, fail, title, item, badge, tile, kind, role, KINDS } from './ui.js';
+import { h, arrow, put, icon, oneOf, stepper, btn, ask, dialog, toast, empty, go, face, day, field, loading, fail, title, item, badge, tile, kind, role, KINDS } from './ui.js';
 import { t } from './i18n.js';
 import { S, api, take } from './store.js';
 import { shell, route } from './app.js';
+import { installed, up } from './native.js';
 
 const TABS = { requests: 'inbox', users: 'user', venues: 'store', rules: 'settings' };
 const RULES = ['all', 'ask', 'picked', 'none']; // the same as OPEN_RULES in lib/bootstrap.php
@@ -31,7 +32,7 @@ export async function area(root, tab, id) {
   tabs.addEventListener('sav-tab-show', (e) => { if (e.detail.name !== tab) go('#/admin/' + e.detail.name); });
   const stat = (label, value, icon, caption) => h('sav-stat', { label, value, icon, caption });
   const accounts = stat(t('ad_users'), o.users, 'user', t('ad_enabled_n', { n: o.enabled }));
-  put(root, title(t('admin'), 1),
+  put(root, h('div.tt', installed ? arrow(() => up('#/')) : null, title(t('admin'), 1)),
     h('sav-grid.stats', { columns: 4 }, accounts, stat(t('ad_venues'), o.venues, 'store', o.suspended ? t('ad_suspended_n', { n: o.suspended }) : null), stat(t('staff'), o.staff, 'users'), stat(t('devices'), o.devices, 'tablet')),
     o.mailWaiting ? h('sav-alert', { variant: 'warning' }, t('ad_mail', { n: o.mailWaiting })) : null, tabs);
   await load();
@@ -109,8 +110,8 @@ async function oneUser(root, id) {
   const most = h('div.stack.tight', h('strong.small', { 'aria-hidden': 'true' }, t('ad_limit')), which, h('p.muted.small', t('ad_opens_t', { rule: all || t('ad_no_limit') }), ' ', t('ad_owns_now', { n: owned })), own);
   const keys = h('sav-switch', { checked: u.canApi, help: t('ad_may_api_help') }, t('ad_may_api'));
   keys.addEventListener('change', async () => { try { await save({ canApi: keys.checked }); toast(t('saved')); } catch (e) { keys.checked = !keys.checked; fail(e); } });
-  put(root, h('sav-breadcrumb', h('sav-breadcrumb-item', { href: '#/admin/users' }, t('ad_users')), h('sav-breadcrumb-item', { current: true }, nameOf(u))),
-    h('div.row.wrap', face(u.name || u.email, 56), title(nameOf(u), 1, { subtitle: u.email }), tags(u)),
+  put(root, installed ? null : h('sav-breadcrumb', h('sav-breadcrumb-item', { href: '#/admin/users' }, t('ad_users')), h('sav-breadcrumb-item', { current: true }, nameOf(u))),
+    h('div.row.wrap.tt', installed ? arrow('#/admin/users') : null, face(u.name || u.email, installed ? 40 : 56), title(nameOf(u), 1, { subtitle: u.email }), tags(u)),
     h('sav-card', h('div.stack', title(t('profile')), h('p.muted.small', t('member_since'), ' ', day(u.created), ' · ', t('ad_last'), ' ', day(u.lastLogin), u.googleLinked ? ' · Google' : '', u.savLinked ? ' · SavAccount' : ''), u.master ? null : [opens, most, keys],
       u.master ? h('p.muted', t('ad_master_text')) : h('div.row.wrap', u.status === 'active' ? btn(t('ad_block'), { icon: 'lock', onclick: () => { block(); } }) : btn(t('ad_unblock'), { icon: 'unlock', onclick: () => { unblock(); } }), btn(t('ad_delete'), { icon: 'trash', variant: 'danger', onclick: () => { remove(); } })))),
     h('sav-card', h('div.stack', title(t('ad_venues')), venues.length ? h('sav-list', venues.map((v) => item(v.name, { prefix: tile(KINDS[v.kind], 3), suffix: badge(role(v.role)), description: [kind(v.kind), v.city].filter(Boolean).join(' · ') }))) : h('p.muted', t('ad_no_venues')))));

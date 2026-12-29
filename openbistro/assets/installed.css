@@ -1,0 +1,219 @@
+/* OpenBistro installed on a phone or a tablet (../../assets/installed.js, native.js): an app and not a page. In a browser nothing here is used.
+     a phone held upright   the title in a bar at the top that stays, the sections in the bar at the bottom, the main action over it (.fab)
+     600 px and more        the sections in a rail beside the page; from 1000 px with their names beside the icons
+   .tt is the row of the title of a screen: the arrow, the title, the actions that are icons. */
+html[data-installed] { --bar-h: 56px; --nav-h: 66px; --rail: 0px; --top: env(safe-area-inset-top, 0px); --end: env(safe-area-inset-bottom, 0px); --gap: 16px; --under: calc(var(--nav-h) + var(--end)); }
+html[data-installed] sav-dropdown { --sav-menu-item-padding: .8rem; } /* rows for a finger on a tablet too */
+html[data-installed] #app { display: block; }
+html[data-installed] #app > :is(.top, .foot) { display: none; }
+html[data-installed] #app > .main { max-width: none; min-height: calc(100dvh - var(--under)); padding: 0 calc(var(--gap) + env(safe-area-inset-right, 0px)) calc(var(--gap) + 8px) calc(var(--gap) + env(safe-area-inset-left, 0px)); }
+html[data-installed] .page { gap: 18px; }
+html[data-installed] .loading { min-height: 70dvh; }
+html[data-installed] :is(.door, .dish-main, .line, .item, .tk-line:not(:disabled)):active { background-color: var(--sav-color-surface-2); }
+
+/* the title of the screen */
+html[data-installed] .tt { display: flex; align-items: center; gap: 4px; min-width: 0; }
+html[data-installed] .tt > sav-heading { flex: 1; min-width: 0; }
+html[data-installed] .tt > sav-button { flex: none; }
+html[data-installed] .tt > .arrow { margin-inline-start: -12px; }
+html[data-installed] .tt > sav-heading::part(base) { font-size: 1.5rem; line-height: 1.2; }
+html[data-installed] .tt > sav-heading::part(subtitle) { font-size: .93rem; line-height: 1.35; margin-top: 2px; }
+html[data-installed] .corner { position: fixed; z-index: 22; top: var(--top); right: calc(var(--gap) - 4px + env(safe-area-inset-right, 0px)); display: flex; align-items: center; height: var(--bar-h); }
+html[data-installed] .corner sav-avatar { padding: 4px; cursor: pointer; }
+html[data-installed] #app.with-side > .main { padding-left: calc(var(--rail) + var(--gap)); }
+html[data-installed] .tt > .tile.big { width: 48px; height: 48px; margin-inline-end: 10px; border-radius: 14px; font-size: 1.45rem; }
+html[data-installed] .bar { position: fixed; z-index: 16; inset: auto 0 0 var(--rail); padding: 10px calc(var(--gap) + env(safe-area-inset-right, 0px)) calc(10px + var(--end)) var(--gap); }
+html[data-installed] .bar:not(.send) > sav-button:not(:last-child) { display: none; } /* the arrow does the same */
+html[data-installed] #app > .main:has(.bar:not([hidden], .pay)) { padding-bottom: calc(var(--end) + 96px); }
+/* one line of choices that goes on past the edge */
+html[data-installed] .scroll { max-width: none; margin-inline: calc(-1 * var(--gap)); }
+html[data-installed] .scroll::part(base) { flex-wrap: nowrap; overflow-x: auto; overscroll-behavior-x: contain; scrollbar-width: none; padding: 2px var(--gap); }
+html[data-installed] .scroll sav-chip { flex: none; }
+/* the tables: the whole room in the screen, and words that can be read */
+html[data-installed] .tools { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+html[data-installed] .tools > sav-search { flex: 1 1 9rem; min-width: 0; }
+html[data-installed] .floor > .plan { width: min(100%, max(300px, (100dvh - var(--over)) * var(--cols) / var(--rows))); margin-inline: auto; --over: 250px; }
+html[data-installed] .tb-text small { font-size: max(11px, 1.5cqi); }
+@container (max-width: 900px) { html[data-installed] .tb.small:not(.free) .tb-text small { display: none; } } /* the time is wider than the table */
+html[data-installed] .newer { z-index: 910; }
+
+html[data-installed] .page > .form { max-width: none; }
+html[data-installed] .page > .form > :not(.tt, .bar) { width: 100%; max-width: 760px; margin-inline: auto; }
+html[data-installed] .tools > .day-bar { flex: 1 1 19rem; }
+
+/* the rail */
+html[data-installed] #app > .side { display: none; }
+html[data-installed] .rail-i { display: flex; align-items: center; color: var(--sav-color-text-muted); text-decoration: none; touch-action: manipulation; border: 0; background: none; font: 550 .72rem/1.15 var(--sav-font); cursor: pointer; }
+html[data-installed] .rail-i > sav-icon { flex: none; font-size: 1.4rem; }
+html[data-installed] .rail-i[aria-current] { color: var(--sav-color-primary); background: color-mix(in srgb, var(--sav-color-primary) 12%, transparent); font-weight: 650; }
+html[data-installed] .rail-i:active { background: var(--sav-color-surface-2); }
+@media (min-width: 600px) {
+  html[data-installed] { --under: var(--end); --gap: 24px; }
+  html[data-installed] .with-side { --rail: calc(98px + env(safe-area-inset-left, 0px)); }
+  html[data-installed] #app.with-side > :is(.bottom, .corner) { display: none; }
+  html[data-installed] .doors { gap: 18px; grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  html[data-installed] .door { min-height: clamp(128px, 24dvh, 220px); font-size: 1.1rem; }
+  html[data-installed] #app.with-side > .side { position: fixed; z-index: 30; inset: 0 auto 0 0; display: flex; flex-direction: column; width: var(--rail); padding: calc(var(--top) + 8px) 6px calc(var(--end) + 6px) calc(6px + env(safe-area-inset-left, 0px)); border-right: 1px solid var(--sav-color-border); background: var(--sav-color-surface); }
+  html[data-installed] .rail { flex: 1; min-height: 0; display: flex; flex-direction: column; gap: 1px; margin-block: 6px; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: none; }
+  html[data-installed] .rail-i { flex: none; flex-direction: column; justify-content: center; gap: 4px; width: 100%; min-height: 58px; padding: 6px 2px; border-radius: 14px; text-align: center; overflow-wrap: anywhere; }
+  html[data-installed] .corner { top: calc(var(--top) + 10px); }
+  html[data-installed] .rail-i.place > span { display: none; }
+  html[data-installed] .rail-i.place > img { width: 40px; height: 40px; }
+  html[data-installed] .rail-i.who > span { display: none; }
+  html[data-installed] #app > .main { padding-top: calc(var(--top) + 18px); }
+  html[data-installed] #app:not(.with-side) .page :is(.page-head, .tt) { padding-inline-end: calc(var(--gap) + 60px); }
+  /* the title and the tools of a page stay at its top */
+  html[data-installed] .page > .page-head, html[data-installed] .page > :is(.form, .narrow) > .tt, html[data-installed] .page > .tt { position: sticky; z-index: 14; top: 0; margin: calc(-1 * var(--top) - 18px) calc(-1 * var(--gap)) -8px; padding: calc(var(--top) + 14px) var(--gap) 10px; background: var(--sav-color-bg); }
+}
+@media (max-width: 999.98px) {
+  html[data-installed] .tt > sav-heading.say::part(subtitle), html[data-installed] .page-head:has(> .fab) .txt { display: none; }
+}
+@media (min-width: 1000px) {
+  html[data-installed] .with-side { --rail: calc(232px + env(safe-area-inset-left, 0px)); }
+  html[data-installed] { --gap: 28px; }
+  html[data-installed] #app.with-side > .side { padding-inline: calc(10px + env(safe-area-inset-left, 0px)) 10px; }
+  html[data-installed] .rail-i { flex-direction: row; justify-content: flex-start; gap: 13px; min-height: 44px; padding: 6px 13px; border-radius: 12px; font-size: .97rem; text-align: left; }
+  html[data-installed] .rail-i.place { min-height: 54px; padding-inline: 7px; font-size: 1.02rem; font-weight: 650; color: var(--sav-color-text); line-height: 1.2; }
+  html[data-installed] .rail-i:is(.place, .who) > span { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
+  html[data-installed] .rail-i.who { padding-inline: 8px; }
+}
+/* a phone on its side: every line counts */
+@media (min-width: 600px) and (max-height: 500px) {
+  html[data-installed] { --gap: 18px; }
+  html[data-installed] .rail-i { min-height: 50px; }
+  html[data-installed] .tt > sav-heading::part(base) { font-size: 1.2rem; }
+  html[data-installed] .tt .txt { display: none; }
+  html[data-installed] .corner { top: calc(var(--top) + 4px); }
+  html[data-installed] .page > .page-head, html[data-installed] .page > :is(.form, .narrow) > .tt, html[data-installed] .page > .tt { padding-block: calc(var(--top) + 8px) 8px; }
+}
+
+/* a phone held upright */
+@media (max-width: 599.98px) {
+  html[data-installed] #app > .main { padding-top: calc(var(--top) + var(--bar-h) + 10px); }
+  html[data-installed] #app.with-side > .main { min-height: 100dvh; padding-bottom: calc(var(--under) + 20px); }
+  html[data-installed] .main:has(.fab) { padding-bottom: calc(var(--under) + 88px) !important; }
+  html[data-installed] .main::before { content: ''; position: fixed; z-index: 19; inset: 0 0 auto; height: calc(var(--top) + var(--bar-h)); background: var(--sav-color-bg); }
+  html[data-installed] .tt { position: fixed; z-index: 20; inset: var(--top) 0 auto; height: var(--bar-h); padding: 0 16px; }
+  html[data-installed] .tt > .arrow { margin-inline-start: -10px; }
+  html[data-installed] #app:has(> .corner) .tt:not(:has(> .arrow)) { padding-inline-end: 68px; }
+  html[data-installed] #app:has(.tt > .arrow) > .corner { display: none; }
+  html[data-installed] .tt > sav-heading::part(base) { font-size: 1.25rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  html[data-installed] .tt > sav-heading::part(subtitle) { margin-top: 0; font-size: .8rem; line-height: 1.25; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  html[data-installed] .tt > .tile.big { width: 38px; height: 38px; border-radius: 11px; font-size: 1.2rem; }
+  html[data-installed] .tt > sav-button { --sav-control-lg: 44px; }
+  html[data-installed] .tt > sav-button, html[data-installed] .tt > sav-dropdown > sav-button { --_bd: transparent; --_bd-h: transparent; }
+  html[data-installed] .tt .txt { display: none; }
+  html[data-installed] .bar:not(.send) > sav-button { flex: 1; }
+  html[data-installed] .page-head { gap: 10px; }
+  html[data-installed] .days { flex: 1; gap: 8px; }
+  html[data-installed] .days > sav-date-picker { flex: 1; min-width: 0; }
+  html[data-installed] .door { min-height: 122px; }
+  html[data-installed] .page-head:not(.sub):not(:has(> :not(.tt, .fab))) { display: contents; }
+  html[data-installed] .fab { position: fixed; z-index: 18; right: 16px; bottom: calc(var(--under) + 14px); }
+  html[data-installed] .fab::part(base) { border-radius: 18px; box-shadow: 0 6px 20px rgb(16 32 31 / .28); }
+  html[data-installed][data-keyboard] :is(.fab, .bottom) { display: none !important; }
+  /* a form has its own bar at the bottom */
+  html[data-installed] #app:has(.tt > .arrow):has(.page .bar) > .bottom { display: none; }
+  html[data-installed] .with-side .bar { bottom: var(--under); padding-bottom: 10px; }
+  html[data-installed] #app.with-side > .main:has(.bar:not([hidden])) { padding-bottom: calc(var(--under) + 88px); }
+  html[data-installed] #app:has(.tt > .arrow) .bar { bottom: 0; padding-bottom: calc(10px + var(--end)); }
+  html[data-installed][data-keyboard] .with-side .bar { bottom: 0; padding-bottom: 10px; }
+}
+
+/* what the foot of the site says, in a window */
+html[data-installed] .info-app { display: grid; justify-items: center; gap: 8px; }
+html[data-installed] .info .foot { display: grid; justify-items: center; border: 0; }
+
+/* an order: on a phone the bill is at the bottom, where the dishes to send will be; on a tablet the ticket stays while the menu scrolls */
+html[data-installed] .bar.pay > sav-button { flex: 1; }
+@media (min-width: 600px) { html[data-installed] .bar.pay { display: none; } }
+@media (max-width: 599.98px) {
+  html[data-installed] .to-bill { display: none; }
+  html[data-installed] .page-head:has(> .to-bill) { display: contents; }
+  html[data-installed] .swap { position: sticky; z-index: 15; top: calc(var(--top) + var(--bar-h)); margin: -10px calc(-1 * var(--gap)) -6px; padding: 6px var(--gap) 8px; background: var(--sav-color-bg); max-width: none; }
+  html[data-installed] .order { --stick: calc(var(--top) + var(--bar-h) + 62px); }
+}
+html[data-installed] .picker > .scroll { position: sticky; z-index: 13; top: var(--stick, calc(var(--top) + 74px)); padding-block: 6px; background: var(--sav-color-bg); }
+@media (min-width: 760px) and (max-width: 899.98px), (min-width: 1040px) {
+  html[data-installed] .order > .picker > .scroll { margin-inline-end: 0; }
+  html[data-installed] .order > .ticket { position: sticky; top: calc(var(--top) + 78px); max-height: calc(100dvh - var(--top) - 78px); overflow-y: auto; overscroll-behavior: contain; scrollbar-width: none; margin-inline-end: calc(-1 * var(--gap)); padding: 0 var(--gap) 24px 2px; }
+  html[data-installed] .main:has(.bar.send:not([hidden], .pay)) .order > .ticket { max-height: calc(100dvh - var(--top) - var(--end) - 158px); }
+}
+
+/* the shifts on a phone: the days of the week, one of them open */
+html[data-installed] .strip { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 4px; }
+html[data-installed] .strip button { display: grid; justify-items: center; align-content: center; gap: 3px; min-height: 64px; padding: 6px 0; border: 0; border-radius: 14px; background: none; color: inherit; font: inherit; touch-action: manipulation; }
+html[data-installed] .strip small { font-size: .75rem; color: var(--sav-color-text-muted); }
+html[data-installed] .strip b { font-size: 1.1rem; line-height: 1.1; }
+html[data-installed] .strip i { width: 5px; height: 5px; border-radius: 50%; }
+html[data-installed] .strip i.on { background: var(--coral); }
+html[data-installed] .strip .today b { color: var(--word-open); }
+html[data-installed] .strip [aria-pressed=true] { background: var(--sav-color-primary); color: var(--sav-color-on-primary); }
+html[data-installed] .strip [aria-pressed=true] :is(small, b) { color: inherit; }
+html[data-installed] .plus { min-height: 44px; }
+html[data-installed] .four.turned::part(tab) { flex-direction: column-reverse; }
+
+/* the settings: a list and one of them, side by side on a wide tablet */
+html[data-installed] .parts { display: grid; gap: 24px; align-items: start; }
+html[data-installed] .part .one > sav-card > .stack > sav-heading:first-child:not([subtitle]) { display: none; }
+html[data-installed] .part .one > sav-card > .stack > sav-heading:first-child::part(base) { display: none; }
+html[data-installed] .part .one > sav-card > .stack > sav-heading:first-child::part(subtitle) { margin-top: 0; }
+@media (max-width: 999.98px) {
+  html[data-installed] .parts.open > .part-list, html[data-installed] .parts:not(.open) > .part, html[data-installed] .page:has(> .of-part) > .of-list { display: none; }
+}
+@media (min-width: 1000px) {
+  html[data-installed] .parts { grid-template-columns: 300px minmax(0, 1fr); }
+  html[data-installed] .part-list { position: sticky; top: calc(var(--top) + 76px); }
+  html[data-installed] .part-list .on { --sav-color-text: var(--sav-color-primary); background: color-mix(in srgb, var(--sav-color-primary) 10%, transparent); font-weight: 650; }
+  html[data-installed] .of-part { display: none; }
+}
+
+/* before the app: one screen, in its middle */
+html[data-installed] #app > .main:has(.gate) { display: grid; min-height: 100dvh; padding-block: calc(var(--top) + 24px) calc(var(--end) + 20px); }
+html[data-installed] .page:has(> .gate) { align-content: center; }
+html[data-installed] .gate { max-width: 420px; gap: 20px; }
+html[data-installed] .gate-app { display: grid; justify-items: center; gap: 10px; text-align: center; }
+html[data-installed] .gate-app .wordmark { font-size: 2rem; }
+html[data-installed][data-keyboard] .gate-app :is(img, p) { display: none; }
+@media (max-width: 599.98px) {
+  html[data-installed] .gate > .sign::part(base) { padding: 0; border: 0; background: none; box-shadow: none; }
+  html[data-installed] .main:has(.gate)::before { display: none; }
+}
+@media (max-height: 700px) { html[data-installed] .gate-app > img { width: 52px; height: 52px; } html[data-installed] .gate-app .wordmark { font-size: 1.6rem; } html[data-installed] .gate { gap: 14px; } }
+
+html[data-installed] .gate .row.center { justify-content: center; }
+@media (min-width: 600px) and (max-height: 500px) {
+  html[data-installed] .gate { display: grid; grid-template-columns: minmax(0, .8fr) minmax(0, 1.2fr); align-items: center; gap: 12px 28px; max-width: 700px; }
+  html[data-installed] .gate-app { grid-row: 1 / span 3; }
+  html[data-installed] .gate > :not(.gate-app) { grid-column: 2; }
+  html[data-installed] #app > .main:has(.gate) { padding-block: calc(var(--top) + 10px) calc(var(--end) + 10px); }
+}
+
+/* a shared device */
+html[data-installed] .kiosk { gap: 20px; }
+html[data-installed] .kiosk > .tt.head { gap: 14px; }
+html[data-installed] .corner .clock { margin-inline-end: 10px; font-size: 1.1rem; }
+html[data-installed] .kiosk > .pad { align-self: center; }
+html[data-installed] .rail-i.lock { color: var(--sav-color-on-primary); background: var(--sav-color-primary); }
+@media (min-width: 600px) { html[data-installed] .people { grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); } }
+
+/* the windows: a browser lets their words be selected */
+html[data-installed] sav-dialog::part(panel) { -webkit-user-select: none; user-select: none; }
+html[data-installed] sav-dialog::part(close-button) { padding: 12px; margin: -10px -12px -10px 0; }
+@media (max-width: 640px) {
+  html[data-installed] sav-dialog::part(footer) { flex-direction: row; flex-wrap: wrap; }
+  html[data-installed] sav-dialog > sav-button[slot="footer"] { flex: 1 1 8rem; }
+}
+
+/* the short notices: over the bars at the bottom, never on them */
+html[data-installed] sav-toast-stack { --up: 0px; inset: auto auto calc(var(--under) + var(--up) + 14px) calc(var(--gap) + env(safe-area-inset-left, 0px)); }
+html[data-installed]:has(.side .rail) sav-toast-stack { left: calc(98px + var(--gap) + env(safe-area-inset-left, 0px)); }
+html[data-installed]:has(.page .bar:not([hidden], .pay)) sav-toast-stack { --up: 72px; }
+@media (min-width: 1000px) { html[data-installed]:has(.side .rail) sav-toast-stack { left: calc(232px + var(--gap) + env(safe-area-inset-left, 0px)); } }
+@media (max-width: 599.98px) {
+  html[data-installed] sav-toast-stack, html[data-installed]:has(.side .rail) sav-toast-stack { left: 12px; right: 12px; width: auto; }
+  html[data-installed]:has(.tt > .arrow):has(.page .bar) sav-toast-stack { --up: 8px; }
+  html[data-installed]:has(.fab) sav-toast-stack { --up: 60px; }
+  html[data-installed]:has(.fab) .newer { bottom: calc(var(--under) + 72px); }
+  html[data-installed][data-keyboard] sav-toast-stack { --up: 0px; bottom: 12px; }
+}

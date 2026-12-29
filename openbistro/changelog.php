@@ -11,7 +11,7 @@ $months = $it ? ['gennaio', 'febbraio', 'marzo', 'aprile', 'maggio', 'giugno', '
 page_open($lang, 'changelog.php', $it ? 'Novità di OpenBistro, versione per versione' : 'What’s new in OpenBistro, version by version', $it ? 'Cosa è cambiato in ogni versione di OpenBistro, il gestionale gratuito e open source per ristoranti.' : 'What changed in each version of OpenBistro, the free and open-source restaurant manager.');
 ?>
 <section class="in log">
-    <h1><?= $it ? 'Novità' : 'What’s new' ?></h1>
+    <h1 class="twice"><?= $it ? 'Novità' : 'What’s new' ?></h1>
     <p class="sub"><?= $it ? 'Cosa è cambiato in ogni versione. Finché OpenBistro è in prova, il numero comincia con 0.' : 'What changed in each version. While OpenBistro is in testing, the number begins with 0.' ?></p>
 <?php foreach (changelog() as $i => $c): [$y, $m, $d] = array_map('intval', explode('-', $c['date'])); ?>
     <article id="v<?= $c['v'] ?>">
