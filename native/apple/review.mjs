@@ -135,13 +135,13 @@ const APPS = {
   thinkhop: {
     first: GAME,
     why: 'Puzzles of logic in small bites: liars, scales, codes, sequences. For teenagers and adults who like to think, without ads and without signing up, also without a connection.',
-    use: `Tap Play to start from level 1 (five questions each) or choose a difficulty. "?" explains the method, and after each question the app says why the answer is right. The daily challenge has ten questions, the same for everyone. After the first launch it works offline too. ${DELETE_GAME}`,
+    use: `Tap Play to start from level 1 (five questions each) or choose a difficulty. "?" explains the method, and after each question the app says why the answer is right. The daily challenge has ten questions, the same for everyone. After the first launch it works offline too. With the optional account: your picture at the top right > Delete my account.`,
     langs: FIVE, rules: 'Not a regulated field. The questions and the drawings are ours.', sale: 'Points are only earned by playing and cannot be bought.',
   },
 };
 
 /** film: what is true about the recording that Apple asks for on iPhone and iPad (point 1). */
-export function review(slug, platform = 'ios', film = 'We add the recording made on a physical iPhone to the conversation of this submission in App Store Connect.') {
+export function review(slug, platform = 'ios', film = 'The recording made on a physical iPhone is not attached yet: we will add it to the conversation of this submission in App Store Connect.') {
   const a = APPS[slug], widgets = platform === 'ios' ? 'the Home Screen and the Lock Screen' : 'the desktop and Notification Centre';
   return [
     a.first,
@@ -149,7 +149,7 @@ export function review(slug, platform = 'ios', film = 'We add the recording made
     `2. PURPOSE. ${a.why}`,
     `3. HOW TO USE IT. ${a.use} WIDGET: after opening the app once, add its widget to ${widgets}.`,
     `4. EXTERNAL SERVICES. ${OUR} ${a.services && a.services !== 'None.' ? a.services + ' ' : ''}${NONE}`,
-    `5. REGIONS. ${SAME(a.langs)}${a.regions ? ' ' + a.regions : ''}`,
+    `5. REGIONAL DIFFERENCES. ${SAME(a.langs)}${a.regions ? ' ' + a.regions : ''}`,
     `6. REGULATED FIELDS AND MATERIAL OF OTHERS. ${a.rules}`,
     `7. PURCHASES. ${FREE}${a.sale ? ' ' + a.sale : ''}`,
   ].filter(Boolean).join('\n\n');
