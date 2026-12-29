@@ -2715,3 +2715,29 @@ Object.assign(STRINGS.it, {
     continue_google: 'Continua con Google',
     google_unavailable: 'L’accesso con Google ora non è disponibile.'
 });
+
+// The app on a phone, and the questions that were windows of the browser
+Object.assign(STRINGS.en, {
+    dock_more: 'More',
+    more_friends: 'Visits, gifts and requests',
+    more_board: 'This week and of all time',
+    more_ledger: 'What came in and what went out',
+    more_todo: 'What the restaurant still needs',
+    build_leave: 'The changes to the room are not saved.',
+    build_leave_yes: 'Leave without saving',
+    retry: 'Try again',
+    elsewhere_body_app: 'You opened the game on another device. To avoid conflicts only one plays at a time: this one is paused.',
+    delete_confirm_nopw: 'This deletes your restaurant and everything in it, forever.'
+});
+Object.assign(STRINGS.it, {
+    dock_more: 'Altro',
+    more_friends: 'Visite, regali e richieste',
+    more_board: 'Della settimana e di sempre',
+    more_ledger: 'Quanto è entrato e quanto è uscito',
+    more_todo: 'Che cosa manca ancora al ristorante',
+    build_leave: 'Le modifiche alla sala non sono salvate.',
+    build_leave_yes: 'Esci senza salvare',
+    retry: 'Riprova',
+    elsewhere_body_app: 'Hai aperto il gioco su un altro dispositivo. Per evitare conflitti ne gioca uno solo alla volta: questo è in pausa.',
+    delete_confirm_nopw: 'Elimina per sempre il tuo ristorante e tutto ciò che contiene.'
+});

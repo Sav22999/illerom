@@ -4156,3 +4156,972 @@ body.building .camctl .cam {
     --ga-later-bg: var(--surface);
     --ga-later-border: 2px solid var(--line);
 }
+
+@media (max-width: 640px) {
+    .clock {
+        bottom: calc(max(10px, env(safe-area-inset-bottom)) + 74px); /* over the bar at the bottom, wherever that is */
+    }
+
+    /* the role on a line of its own: beside it the name had no room */
+    .person-head {
+        flex-wrap: wrap;
+    }
+
+    .person-head .role-select {
+        flex: 1 0 100%;
+    }
+}
+
+/* ==========================================================================================
+ * Installed on a phone or a tablet (../../assets/installed.js): a game, not the page of one.
+ * The site in a browser never gets here.
+ * ========================================================================================== */
+html[data-installed] {
+    --top: max(10px, env(safe-area-inset-top));
+    --low: max(10px, env(safe-area-inset-bottom));
+    --side-l: max(10px, env(safe-area-inset-left));
+    --side-r: max(10px, env(safe-area-inset-right));
+}
+
+html[data-installed], html[data-installed] body {
+    height: 100%;
+    background: var(--bg);
+}
+
+html[data-installed] ::-webkit-scrollbar {
+    display: none;
+}
+
+/* ---- as big as a finger */
+html[data-installed] .btn-small, html[data-installed] .role-select, html[data-installed] .tab, html[data-installed] .seg button,
+html[data-installed] .hours-mode, html[data-installed] .hours-sel, html[data-installed] .ichip:is(button), html[data-installed] .status-opt,
+html[data-installed] .chip:is(button), html[data-installed] .lang-switch button, html[data-installed] .sortby select {
+    min-height: 42px;
+}
+
+html[data-installed] .role-select, html[data-installed] .hours-sel, html[data-installed] .sortby select {
+    height: 42px;
+    font-size: 16px;
+}
+
+html[data-installed] .hours-mode {
+    font-size: 13px;
+}
+
+html[data-installed] .icon-btn {
+    width: 44px;
+    height: 44px;
+    flex: none;
+}
+
+html[data-installed] .lang-switch button {
+    min-width: 56px;
+}
+
+html[data-installed] .tier, html[data-installed] .free, html[data-installed] .shopitem small {
+    font-size: 11px;
+}
+
+html[data-installed] .brand button.xp {
+    position: relative;
+}
+
+html[data-installed] .brand button.xp::after {
+    content: '';
+    position: absolute;
+    inset: -26px -10px -10px -52px; /* the whole card opens the levels */
+}
+
+/* switches, not the boxes of a form */
+html[data-installed] :is(.sheet .check, .repeat) input[type=checkbox] {
+    -webkit-appearance: none;
+    appearance: none;
+    flex: none;
+    position: relative;
+    width: 48px;
+    height: 28px;
+    margin: 0;
+    border: 2px solid var(--ink);
+    border-radius: 999px;
+    background: var(--surface-2);
+    transition: background .15s;
+}
+
+html[data-installed] :is(.sheet .check, .repeat) input[type=checkbox]::after {
+    content: '';
+    position: absolute;
+    top: 2px;
+    left: 2px;
+    width: 18px;
+    height: 18px;
+    border: 1px solid var(--ink);
+    border-radius: 50%;
+    background: #fff;
+    transition: transform .15s;
+}
+
+html[data-installed] :is(.sheet .check, .repeat) input[type=checkbox]:checked {
+    background: var(--olive);
+}
+
+html[data-installed] :is(.sheet .check, .repeat) input[type=checkbox]:checked::after {
+    transform: translateX(20px);
+}
+
+html[data-installed] .sheet .check {
+    min-height: 44px;
+    flex: 1 1 auto;
+}
+
+html[data-installed] input[type=range] {
+    accent-color: var(--primary);
+    height: 44px;
+    padding: 0;
+    flex: 1;
+}
+
+/* ---- before the game: one screen, as tall as the device */
+html[data-installed] .auth {
+    min-height: 100dvh;
+    box-sizing: border-box;
+    justify-content: center;
+    gap: 14px;
+    padding: calc(env(safe-area-inset-top) + 16px) 16px calc(env(safe-area-inset-bottom) + 76px);
+    background-size: 340px 74px, auto, auto;
+    background-position: bottom env(safe-area-inset-bottom) center, 0 0, 0 0;
+}
+
+html[data-installed] .auth > .lang-switch {
+    top: calc(env(safe-area-inset-top) + 8px);
+    right: max(12px, env(safe-area-inset-right));
+}
+
+html[data-installed] .auth-hero h1 {
+    margin: 4px 0 2px;
+    font-size: 34px;
+    line-height: 1.1;
+}
+
+html[data-installed] .auth-hero .logo-big svg {
+    width: 68px;
+    height: 68px;
+}
+
+html[data-installed] .auth-hero .logo-big {
+    line-height: 0;
+}
+
+html[data-installed] .auth-hero .tagline {
+    font-size: 14px;
+    line-height: 1.3;
+}
+
+html[data-installed] .auth-card {
+    box-sizing: border-box;
+    padding: 14px 16px 16px;
+    gap: 10px;
+}
+
+html[data-installed] .auth-card .auth-form {
+    gap: 10px;
+}
+
+html[data-installed] .auth-card .btn-wide {
+    min-height: 48px;
+}
+
+html[data-installed] .auth-card .field {
+    gap: 3px;
+}
+
+html[data-installed] .auth-card .form-error:empty {
+    display: none;
+}
+
+/* the name and the username side by side; what is asked of each is said while it is written */
+html[data-installed] .auth.signup .auth-form {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+}
+
+html[data-installed] .auth.signup .auth-form > :nth-child(n + 3) {
+    grid-column: 1 / -1;
+}
+
+html[data-installed] .auth.signup .auth-form .field {
+    min-width: 0;
+    align-content: start;
+}
+
+html[data-installed] .auth.signup .field small {
+    display: none;
+}
+
+html[data-installed] .auth.signup .field:focus-within small {
+    display: block;
+}
+
+html[data-installed] .auth.signup .field:nth-child(2):focus-within small {
+    position: absolute;
+    z-index: 2;
+    margin-top: 74px;
+    margin-left: -50%;
+    right: 34px;
+    left: 34px;
+    margin-left: 0;
+    padding: 8px 12px;
+    border-radius: 12px;
+    background: var(--ink);
+    color: #FFF6E9;
+}
+
+@media (max-width: 640px) and (max-height: 700px) {
+    html[data-installed] .auth.signup .auth-hero .logo-big {
+        display: none;
+    }
+
+    html[data-installed] .auth.signup {
+        padding-bottom: calc(env(safe-area-inset-bottom) + 20px);
+        background-size: 0 0, auto, auto;
+    }
+}
+
+html[data-installed][data-keyboard] .auth {
+    justify-content: flex-start;
+    padding-bottom: 12px;
+    background-size: 0 0, auto, auto;
+}
+
+html[data-installed][data-keyboard] .auth-hero :is(.logo-big, .tagline) {
+    display: none;
+}
+
+html[data-installed][data-keyboard] .auth-hero h1 {
+    font-size: 24px;
+}
+
+@media (min-width: 641px) and (max-height: 520px), (min-width: 960px) {
+    html[data-installed] .auth:has(.auth-hero) {
+        flex-direction: row;
+        gap: 6vw;
+        padding-left: max(24px, env(safe-area-inset-left));
+        padding-right: max(24px, env(safe-area-inset-right));
+    }
+
+    html[data-installed] .auth-hero {
+        flex: 0 1 380px;
+    }
+}
+
+@media (min-width: 641px) and (max-height: 520px) {
+    html[data-installed] .auth {
+        padding-bottom: calc(env(safe-area-inset-bottom) + 14px);
+        background-size: 0 0, auto, auto;
+    }
+
+    html[data-installed] .auth > .lang-switch {
+        right: auto;
+        left: max(12px, env(safe-area-inset-left));
+    }
+
+    /* two by two, so that creating an account is one screen too */
+    html[data-installed] .auth.signup .auth-form > .field {
+        grid-column: auto;
+    }
+}
+
+@media (min-width: 641px) and (min-height: 700px) {
+    html[data-installed] .auth {
+        padding-bottom: calc(env(safe-area-inset-bottom) + 130px);
+        background-size: 600px 130px, auto, auto;
+    }
+
+    html[data-installed] .auth-hero .logo-big svg {
+        width: 120px;
+        height: 120px;
+    }
+
+    html[data-installed] .auth-hero h1 {
+        font-size: 52px;
+    }
+
+    html[data-installed] .auth-hero .tagline {
+        font-size: 17px;
+    }
+
+    html[data-installed] .auth-card {
+        max-width: 440px;
+        padding: 22px;
+        gap: 14px;
+    }
+}
+
+/* ---- the game: its buttons inside the safe areas */
+html[data-installed] .topbar {
+    top: var(--top);
+    left: var(--side-l);
+    right: var(--side-r);
+}
+
+html[data-installed] .status {
+    left: var(--side-l);
+}
+
+html[data-installed] .camctl {
+    right: var(--side-r);
+}
+
+html[data-installed] .speed {
+    width: 42px;
+    height: 40px;
+}
+
+html[data-installed] .speed svg {
+    width: 18px;
+    height: 18px;
+}
+
+html[data-installed] .clock-time {
+    min-height: 40px;
+}
+
+html[data-installed] .pill {
+    height: 42px;
+}
+
+html[data-installed] .iconpill {
+    width: 42px;
+}
+
+html[data-installed] #toasts {
+    top: calc(env(safe-area-inset-top) + 72px);
+}
+
+html[data-installed] .dock {
+    bottom: var(--low);
+}
+
+html[data-installed] .dockbtn {
+    font-size: 12px;
+    transition: none;
+}
+
+html[data-installed] .dockbtn .ic svg {
+    width: 26px;
+    height: 26px;
+}
+
+html[data-installed] .dockbtn:active {
+    background: var(--surface-2);
+}
+
+html[data-installed] .app-dock {
+    width: min(calc(100vw - 20px), 520px);
+    box-sizing: border-box;
+    overflow: visible;
+}
+
+html[data-installed] .app-dock .dockbtn {
+    flex: 1 1 0;
+    min-width: 0;
+    min-height: 52px;
+    padding: 5px 0;
+    font-size: 11.5px;
+}
+
+/* ---- the panels */
+.grab {
+    display: none;
+}
+
+.sheet-shade {
+    display: none;
+}
+
+.sheet header:has(.sheet-back) {
+    padding-left: 6px;
+    gap: 4px;
+}
+
+.sheet header:has(.sheet-back) h2 {
+    flex: 1;
+}
+
+.more-list {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+}
+
+.more-row {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    min-height: 60px;
+    padding: 8px 14px;
+    border: 2px solid var(--line);
+    border-radius: 16px;
+    background: var(--surface);
+    color: inherit;
+    font: inherit;
+    text-align: left;
+}
+
+.more-row:active {
+    background: var(--surface-2);
+}
+
+.more-row > .more-text {
+    flex: 1;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+}
+
+.more-row > :first-child svg {
+    width: 26px;
+    height: 26px;
+    color: var(--primary-dark);
+}
+
+.more-row > .ic:last-child svg {
+    width: 20px;
+    height: 20px;
+    color: var(--muted);
+}
+
+.more-row small {
+    font-size: 13px;
+}
+
+.more-badge {
+    min-width: 24px;
+    padding: 2px 7px;
+    box-sizing: border-box;
+    border-radius: 999px;
+    background: var(--berry);
+    color: #fff;
+    font: 800 13px/1.4 inherit;
+    font-style: normal;
+    text-align: center;
+}
+
+html[data-installed] .sheet {
+    box-sizing: border-box;
+}
+
+html[data-installed] .sheet header {
+    padding-right: max(10px, env(safe-area-inset-right));
+}
+
+html[data-installed] .sheet-body {
+    flex: 1;
+    overscroll-behavior: contain;
+    touch-action: pan-y;
+    padding-right: max(16px, env(safe-area-inset-right));
+}
+
+html[data-installed] .sheet h2, html[data-installed] .modal h2 {
+    font-size: 20px;
+    line-height: 1.2;
+}
+
+html[data-installed] .modal-top {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    position: sticky;
+    top: 0;
+    z-index: 3;
+    background: var(--bg);
+}
+
+html[data-installed] .modal {
+    box-sizing: border-box;
+    padding-top: 0;
+    overscroll-behavior: contain;
+}
+
+html[data-installed] .modal-top {
+    padding: 14px 0 6px;
+}
+
+html[data-installed] .ask {
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+}
+
+html[data-installed] .ask p {
+    margin: 0;
+}
+
+.ask {
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+}
+
+.ask p {
+    margin: 0;
+}
+
+html[data-installed] .modal .row .btn {
+    min-height: 46px;
+}
+
+.doc-frame {
+    display: block;
+    width: 100%;
+    height: 72dvh;
+    border: 0;
+    border-radius: 14px;
+    background: var(--bg);
+}
+
+html[data-installed] .doc-modal {
+    max-width: 720px;
+}
+
+@media (max-width: 640px) {
+    html[data-installed] .sheet {
+        height: calc(100dvh - env(safe-area-inset-top) - 64px);
+        z-index: 7;
+    }
+
+    html[data-installed] .sheet header {
+        padding-top: 4px;
+        touch-action: none;
+    }
+
+    html[data-installed] .grab {
+        display: block;
+        flex: none;
+        height: 18px;
+        touch-action: none;
+    }
+
+    html[data-installed] .grab::before {
+        content: '';
+        display: block;
+        width: 42px;
+        height: 5px;
+        margin: 8px auto 0;
+        border-radius: 9px;
+        background: var(--line);
+    }
+
+    html[data-installed] .sheet-shade {
+        display: block;
+        position: absolute;
+        inset: 0;
+        z-index: 6;
+        background: rgba(59, 36, 24, .45);
+        animation: shade .2s ease;
+    }
+
+    @keyframes shade {
+        from {
+            opacity: 0;
+        }
+    }
+
+    /* windows come from the bottom, their buttons under the thumb */
+    html[data-installed] .modal-bg {
+        padding: 0;
+        place-items: end stretch;
+    }
+
+    html[data-installed] .modal {
+        max-width: none;
+        max-height: calc(100dvh - env(safe-area-inset-top) - 24px);
+        border-width: 2px 0 0;
+        border-radius: 22px 22px 0 0;
+        box-shadow: none;
+        padding: 0 16px calc(env(safe-area-inset-bottom) + 18px);
+        animation: rise .22s ease;
+    }
+
+    @keyframes rise {
+        from {
+            transform: translateY(40%);
+            opacity: 0;
+        }
+    }
+
+    html[data-installed] .modal-top {
+        flex-wrap: wrap;
+        padding: 0 0 4px;
+        touch-action: none;
+    }
+
+    html[data-installed] .modal-top .grab {
+        flex: 1 0 100%;
+    }
+
+    html[data-installed] .modal-top h2 {
+        flex: 1;
+    }
+
+    html[data-installed] .topbar .pills {
+        max-width: 240px;
+        row-gap: 12px;
+    }
+
+    /* the coins are alone beside the name card: the stars, when they would fit too, end up over the name */
+    html[data-installed] .topbar .pills > .coins {
+        margin-left: 130px;
+    }
+
+    html[data-installed] .brand .lvl {
+        font-size: 11.5px;
+    }
+
+    html[data-installed] .clock {
+        bottom: calc(var(--low) + 82px);
+    }
+
+    html[data-installed] .camctl {
+        bottom: calc(var(--low) + 142px);
+        gap: 6px;
+    }
+
+    html[data-installed] .camctl .cam, html[data-installed] .floorpick .cam {
+        width: 42px;
+        height: 42px;
+    }
+
+    html[data-installed] .infocard {
+        bottom: calc(var(--low) + 142px);
+        width: calc(100vw - 84px);
+        box-sizing: border-box;
+    }
+
+    html[data-installed] .build-tools small {
+        display: none;
+    }
+}
+
+html[data-installed] body.building .camctl .cam {
+    width: 42px;
+    height: 42px;
+}
+
+html[data-installed] .buildpanel {
+    padding-bottom: var(--low);
+}
+
+html[data-installed] .shop {
+    scrollbar-width: none;
+    touch-action: pan-x;
+}
+
+html[data-installed] .tabs.scroll {
+    touch-action: pan-x;
+}
+
+/* ---- a phone on its side */
+@media (min-width: 641px) and (max-height: 520px) {
+    html[data-installed] .camctl {
+        top: auto;
+        bottom: var(--low);
+        transform: none;
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 6px;
+    }
+
+    html[data-installed] .camctl .cam {
+        width: 42px;
+        height: 42px;
+    }
+
+    html[data-installed] .clock {
+        top: calc(var(--top) + 54px);
+        right: var(--side-r);
+        left: auto;
+        transform: none;
+    }
+
+    html[data-installed] .clock :is(.clock-date, .busy) {
+        display: none;
+    }
+
+    html[data-installed] .app-dock {
+        left: var(--side-l);
+        transform: none;
+        width: min(440px, calc(100vw - 150px));
+    }
+
+    html[data-installed] .status {
+        top: calc(var(--top) + 60px);
+    }
+
+    html[data-installed] .status-menu {
+        max-height: calc(100dvh - 130px);
+        overflow-y: auto;
+        touch-action: pan-y;
+    }
+
+    html[data-installed] .infocard {
+        left: var(--side-l);
+        bottom: calc(var(--low) + 76px);
+    }
+
+    /* a panel is open: the room has only its half, the buttons wait */
+    html[data-installed] .sheet-open :is(.dock, .clock, .camctl, .status, .floorpick, .pills) {
+        display: none;
+    }
+
+    html[data-installed] .sheet header {
+        padding-top: 8px;
+        padding-bottom: 6px;
+    }
+
+    /* the shop stands on the right, and the room is seen beside it */
+    html[data-installed] .buildpanel {
+        left: auto;
+        top: 0;
+        width: min(400px, 52vw);
+        box-sizing: border-box;
+        border-top: 0;
+        border-left: 2px solid var(--ink);
+        padding-top: max(8px, env(safe-area-inset-top));
+        padding-right: var(--side-r);
+    }
+
+    html[data-installed] .buildpanel .shop {
+        flex: 1;
+        min-height: 0;
+        flex-wrap: wrap;
+        align-content: flex-start;
+        overflow: hidden auto;
+        touch-action: pan-y;
+    }
+
+    html[data-installed] .buildpanel .shopitem {
+        flex: 1 0 96px;
+    }
+
+    html[data-installed] .build-tools small {
+        display: none;
+    }
+
+    html[data-installed] .build-head {
+        flex: none;
+        flex-wrap: wrap;
+    }
+
+    html[data-installed] .build-foot {
+        flex: none;
+        gap: 6px;
+    }
+
+    html[data-installed] .build-foot .btn:not(.btn-small) {
+        flex: 1 1 40%;
+    }
+
+    html[data-installed] body.building .camctl {
+        top: auto;
+        bottom: var(--low);
+        right: calc(var(--panel-w, 0px) + 10px);
+    }
+
+    html[data-installed] body.building .topbar {
+        right: calc(var(--panel-w, 0px) + 10px);
+    }
+
+    html[data-installed] body.building :is(.clock, .brand) {
+        display: none;
+    }
+
+    html[data-installed] body.building .selbar {
+        left: calc((100vw - var(--panel-w, 0px)) / 2);
+        bottom: var(--low);
+    }
+}
+
+/* ---- tablets: beside an open panel only what fits */
+@media (min-width: 641px) and (max-width: 1080px) {
+    html[data-installed] .sheet-open :is(.dock, .clock, .pills) {
+        display: none;
+    }
+}
+
+@media (min-width: 641px) and (min-height: 521px) {
+    html[data-installed] .dockbtn {
+        min-width: 72px;
+        font-size: 13px;
+    }
+
+    html[data-installed] .status {
+        top: calc(var(--top) + 68px);
+    }
+
+    html[data-installed] .camctl .cam {
+        width: 46px;
+        height: 46px;
+    }
+
+    html[data-installed] .shopitem {
+        width: 124px;
+        font-size: 13px;
+    }
+
+    html[data-installed] .modal {
+        max-width: 480px;
+    }
+
+    html[data-installed] .doc-modal {
+        max-width: 720px;
+    }
+}
+
+html[data-installed] :is(.dist-row, .ledger-day, .ledger-row, .limit) small {
+    font-size: 11px;
+}
+
+html[data-installed] .look small, html[data-installed] .look-opt small {
+    font-size: 11px;
+}
+
+html[data-installed] .rate {
+    flex-wrap: wrap;
+    justify-content: center;
+}
+
+html[data-installed] .star {
+    display: grid;
+    place-items: center;
+    width: 44px;
+    height: 44px;
+}
+
+html[data-installed] .visitbar {
+    bottom: var(--low);
+    gap: 8px 12px;
+}
+
+html[data-installed] .tipbar {
+    flex-wrap: wrap;
+    justify-content: center;
+}
+
+/* the piece just chosen: its card stands over the shop, and leaves Save and Cancel free */
+html[data-installed] .selhint {
+    display: none; /* it speaks of keys and of the right button of a mouse */
+}
+
+@media (max-width: 640px) {
+    html[data-installed] .selbar {
+        left: 8px;
+        right: 8px;
+        bottom: calc(var(--low) + 108px);
+        height: calc(var(--panel-h, 0px) - var(--low) - 116px);
+        transform: none;
+    }
+
+    html[data-installed] .rate > span:first-child, html[data-installed] .tipbar > span:first-child {
+        flex: 1 0 100%;
+        justify-content: center;
+        text-align: center;
+    }
+
+    html[data-installed] .camctl:has(~ .visitbar) {
+        bottom: calc(var(--low) + 272px);
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+    }
+
+    html[data-installed] .clock:has(~ .visitbar) {
+        top: calc(var(--top) + 64px);
+        bottom: auto;
+        left: var(--side-l);
+        transform: none;
+    }
+}
+
+@media (min-width: 641px) and (min-height: 521px) {
+    html[data-installed] .selbar {
+        bottom: calc(var(--panel-h, 0px) + 10px);
+    }
+}
+
+/* on a phone the card is as wide as the shop: big buttons in rows */
+@media (max-width: 640px), (min-width: 641px) and (max-height: 520px) {
+    html[data-installed] .selcard {
+        box-sizing: border-box;
+        height: 100%;
+        align-content: center;
+        justify-content: center;
+        gap: 10px;
+        box-shadow: none;
+        white-space: normal;
+    }
+
+    html[data-installed] .selcard > b {
+        flex: 1 0 100%;
+        text-align: center;
+        font-size: 17px;
+    }
+
+    html[data-installed] .selcard > .btn {
+        flex: 1 0 28%;
+        min-height: 46px;
+    }
+}
+
+@media (min-width: 641px) and (max-height: 520px) {
+    html[data-installed] body.building .selbar {
+        left: auto;
+        right: var(--side-r);
+        top: max(8px, env(safe-area-inset-top));
+        bottom: calc(var(--low) + 98px);
+        width: calc(var(--panel-w, 0px) - var(--side-r) - 12px);
+        transform: none;
+    }
+
+    html[data-installed] body.building .pill.stars {
+        display: none;
+    }
+
+    html[data-installed] .camctl:has(~ .visitbar) {
+        bottom: calc(var(--low) + 128px);
+        grid-template-columns: repeat(4, 1fr);
+    }
+
+    html[data-installed] .clock:has(~ .visitbar) {
+        right: auto;
+        left: var(--side-l);
+    }
+}
+
+/* the keyboard is open: what stands over the room waits */
+html[data-installed][data-keyboard] :is(.dock, .clock, .camctl, .floorpick, .infocard) {
+    display: none;
+}
+
+html[data-installed][data-keyboard] .doc-frame {
+    height: 40dvh;
+}
+
+html[data-installed] .crop-back {
+    align-self: flex-start;
+    margin-left: -12px;
+}
+
+html[data-installed] .elsewhere .modal {
+    padding-top: 20px;
+}
+
+@media (max-width: 640px) {
+    html[data-installed] .elsewhere {
+        padding: 0;
+        place-items: end stretch;
+    }
+
+    html[data-installed] .elsewhere .modal {
+        max-width: none;
+    }
+}

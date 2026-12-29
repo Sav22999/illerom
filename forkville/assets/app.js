@@ -85,7 +85,7 @@ function elsewhere() {
     } catch (e) { /* stopping anyway */
     }
     document.querySelector('.modal-bg')?.remove();
-    const el = h('div.elsewhere', h('div.modal', h('h2', t('elsewhere_title')), h('p', t('elsewhere_body')),
+    const el = h('div.elsewhere', h('div.modal', h('h2', t('elsewhere_title')), h('p', t(APP ? 'elsewhere_body_app' : 'elsewhere_body')),
         h('button.btn.btn-primary', {style: 'width:100%', onclick: () => location.reload()}, t('play_here'))));
     document.body.append(el);
 }
@@ -121,6 +121,11 @@ class ApiError extends Error {
         this.data = data;
     }
 }
+
+/** Installed on a phone or a tablet (../../assets/installed.js): screens of an app, not of a site. */
+const APP = !!document.documentElement.dataset.installed;
+/** A phone on its side: the panels stand on the right, the build one too. */
+const lowScreen = () => window.innerHeight <= 520 && window.innerWidth > 640;
 
 function toast(msg, kind = '') {
     const el = h('div.toast' + (kind ? '.' + kind : ''), msg);
@@ -183,7 +188,7 @@ async function boot() {
     try {
         S.config = await api('auth.config');
     } catch (e) {
-        return put(app, h('div.splash', h('div.logo-big', {html: LOGO}), h('p', errText(e.code))));
+        return put(app, h('div.splash', h('div.logo-big', {html: LOGO}), h('p', errText(e.code)), h('button.btn', {onclick: () => location.reload()}, t('retry'))));
     }
     if (!S.config.installed) return put(app, h('div.splash', h('div.logo-big', {html: LOGO}), h('p', errText('not_installed'))));
     if (verify && /^[a-f0-9]{64}$/.test(verify)) return verifyLinkScreen(verify);
@@ -208,19 +213,24 @@ function authScreen(mode) {
         required: true, ...extra
     }));
     const form = h('form.auth-form', {novalidate: true},
-        mode === 'signup' && field('name', t('name'), 'text', {autocomplete: 'name', maxlength: 80}),
+        mode === 'signup' && field('name', t('name'), 'text', {autocomplete: 'name', autocapitalize: 'words', enterkeyhint: 'next', maxlength: 80}),
         mode === 'signup' && h('label.field', h('span', t('username')), h('input', {
             name: 'username',
             required: true,
             autocomplete: 'username',
+            autocapitalize: 'off',
+            autocorrect: 'off',
+            spellcheck: 'false',
+            enterkeyhint: 'next',
             maxlength: 20,
             pattern: '[A-Za-z0-9_]{3,20}'
         }), h('small', t('username_hint'))),
-        field('email', t('email'), 'email', {autocomplete: 'email'}),
+        field('email', t('email'), 'email', {autocomplete: 'email', autocapitalize: 'off', enterkeyhint: 'next'}),
         h('label.field', h('span', t('password')), h('input', {
             name: 'password',
             type: 'password',
             required: true,
+            enterkeyhint: 'go',
             autocomplete: mode === 'signup' ? 'new-password' : 'current-password'
         }), mode === 'signup' && h('small', t('password_hint'))),
         mode === 'signup' && h('label.check', h('input', {
@@ -254,7 +264,7 @@ function authScreen(mode) {
     });
     const google = h('div.google-slot');
     const sav = window.Identity ? Identity.button(S.config.savAccount) : null;
-    put(app, h('main.auth',
+    put(app, h('main.auth' + (mode === 'signup' ? '.signup' : ''),
         langSwitch(() => authScreen(mode)),
         h('div.auth-hero', h('div.logo-big', {html: LOGO}), h('h1', 'Forkville'), h('p.tagline', t('tagline'))),
         h('div.auth-card',
@@ -267,7 +277,7 @@ function authScreen(mode) {
                     onclick: () => authScreen('signin')
                 }, t('signin'))),
             google, sav, S.config.googleClientId || sav ? h('div.or', h('span', t('or'))) : null, form),
-        credit()));
+        APP ? null : credit())); // in the app it is in the account
     if (S.config.googleClientId) mountGoogle(google);
 }
 
@@ -298,18 +308,50 @@ window.ForkvilleNative = {
  */
 window.onAndroidBack = function () {
     if (document.querySelector('.modal-bg')) return closeModal(), true;
+    if (S.pie) return closePie(), true;
     if (S.statusMenu) return toggleStatusMenu(false), true;
     if (S.wallMenu) return (S.wallMenu = false), renderHud(), true;
-    if (S.sheet) return closeSheet(), true;
+    if (S.sheet) return sheetBack(), true;
     if (S.mode === 'build') {
         if (S.editor?.placing) S.editor.cancelPlacing();
         else if (S.editor?.selected) S.editor.select(null);
+        else if (S.editor?.dirty()) ask(t('build_leave'), t('build_leave_yes')).then(yes => yes && exitBuild());
         else exitBuild();
         return true;
     }
     if (S.mode === 'visit') return goHome(), true;
     return false;
 };
+
+/**
+ * On iPhone, iPad and the home screen there is no bridge: while something is open the history has one entry more, so that
+ * the back gesture closes it (as above) instead of leaving the game.
+ */
+const back = {on: APP && !nativeApp, held: false, skip: 0, timer: 0};
+const somethingOpen = () => !!(document.querySelector('.modal-bg') || S.pie || S.statusMenu || S.wallMenu || S.sheet || S.mode === 'build' || S.mode === 'visit');
+
+function syncBack() {
+    if (!back.on) return;
+    clearTimeout(back.timer); // one panel often closes to open another: looked at when it is over
+    back.timer = setTimeout(() => {
+        const open = somethingOpen();
+        if (open === back.held) return;
+        back.held = open;
+        if (open) history.pushState({forkville: 1}, '');
+        else {
+            back.skip++;
+            history.back();
+        }
+    }, 60);
+}
+
+window.addEventListener('popstate', () => {
+    if (!back.on) return;
+    if (back.skip) return back.skip--;
+    back.held = false;
+    window.onAndroidBack();
+    syncBack();
+});
 
 let gisPromise = null;
 
@@ -458,7 +500,7 @@ function checkEmailScreen(email) {
         h('h1', t('verify_title')), h('p', {html: t('verify_body', {email: escapeHtml(email)})}),
         !S.config.mailReady && h('p.note.bad', t('verify_nomail')),
         h('p.note', t('verify_signin_hint')),
-        h('button.btn.btn-primary.btn-wide', {onclick: () => authScreen('signin')}, t('signin'))), credit()));
+        h('button.btn.btn-primary.btn-wide', {onclick: () => authScreen('signin')}, t('signin'))), APP ? null : credit()));
 }
 
 const MAIL_ART = '<svg viewBox="0 0 120 90"><rect x="8" y="14" width="104" height="68" rx="10" fill="#FFF3E0" stroke="#3B2418" stroke-width="4"/><path d="M12 20l48 34 48-34" fill="none" stroke="#D9653B" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/><circle cx="100" cy="18" r="13" fill="#7A8B3A"/><path d="M94 18l4 4 8-8" stroke="#fff" stroke-width="3.5" fill="none" stroke-linecap="round"/></svg>';
@@ -493,7 +535,7 @@ function verifyScreen() {
             },
         }, t('verify_check')),
         resend, msg,
-        h('button.btn.btn-ghost', {onclick: logout}, t('logout'))), credit()));
+        h('button.btn.btn-ghost', {onclick: logout}, t('logout'))), APP ? null : credit()));
 }
 
 function verifyLinkScreen(token) {
@@ -891,11 +933,13 @@ function openPie(e, actions) {
     pie.append(h('button.pie-close', {onclick: closePie, title: t('close')}, icon('x')));
     box.append(pie);
     S.pie = pie;
+    syncBack();
 }
 
 function closePie() {
     S.pie?.remove();
     S.pie = null;
+    syncBack();
 }
 
 // ---------------------------------------------------------------- HUD
@@ -919,6 +963,9 @@ const ICONS = {
     minus: '<path d="M5 12h14"/>',
     center: '<circle cx="12" cy="12" r="3"/><path d="M12 2v4M12 18v4M2 12h4M18 12h4"/>',
     x: '<path d="M6 6l12 12M18 6L6 18"/>',
+    more: '<circle cx="5" cy="12" r="1.6"/><circle cx="12" cy="12" r="1.6"/><circle cx="19" cy="12" r="1.6"/>',
+    back: '<path d="M19 12H5M11 6l-6 6 6 6"/>',
+    next: '<path d="M9 6l6 6-6 6"/>',
     home: '<path d="M3 11l9-8 9 8M5 10v10h14V10"/>',
     star: '<path d="M12 3l2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.9 1-6.1L3.2 9.5l6.1-.9z"/>',
     expand: '<path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5M9 12h6M12 9v6"/>',
@@ -973,6 +1020,7 @@ function renderHud() {
     renderInfo();
     if (S.mode === 'build') renderBuild();
     updateInsets(); // the panel is already in the page, so its height is known now
+    syncBack();
 }
 
 function renderTop() {
@@ -1002,11 +1050,12 @@ function renderTop() {
                 title: t('reputation'),
                 onclick: () => S.mode === 'visit' ? visitReviews() : openSheet('reviews')
             }, starsEl(S.mode === 'visit' ? S.visit.restaurant.stars : r.stars, 5), h('small', (S.mode === 'visit' ? S.visit.restaurant : r).rating != null ? (S.mode === 'visit' ? S.visit.restaurant : r).rating.toFixed(1) : t('not_rated'))),
-            S.mode !== 'visit' && h('button.pill.iconpill', {
+            // in the app gifts are under "More", and the language in the account: here only what is new
+            S.mode !== 'visit' && (!APP || S.game.inbox > 0) && h('button.pill.iconpill', {
                 title: t('inbox'),
                 onclick: () => openSheet('friends', {tab: 'inbox'})
             }, icon('gift'), S.game.inbox ? h('b.badge', String(S.game.inbox)) : null),
-            h('button.pill.langpill', {
+            !APP && h('button.pill.langpill', {
                 title: t('language'),
                 'aria-label': t('language') + ': ' + getLang().toUpperCase(),
                 onclick: () => switchLang(getLang() === 'it' ? 'en' : 'it')
@@ -1062,6 +1111,7 @@ function toggleStatusMenu(force) {
     S.statusMenu = force ?? !S.statusMenu;
     S.statusKey = null;
     renderStatus();
+    syncBack();
 }
 
 /** Changes the restaurant's status (on the server, in the room and on the door sign). auto: set by the opening hours. */
@@ -1295,6 +1345,10 @@ function fixProblem(p) {
 
 function dock() {
     const b = (key, ic, fn) => h('button.dockbtn', {onclick: fn}, icon(ic), h('span', t('dock_' + key)));
+    // Eight buttons are too many for a phone: the last three, and what is only behind the pills, under "More"
+    if (APP && Math.min(window.innerWidth, window.innerHeight) <= 640) return h('nav.dock.app-dock',
+        b('build', 'build', () => enterBuild()), b('menu', 'menu', () => openSheet('menu')), b('garden', 'garden', () => openSheet('garden')),
+        b('market', 'market', () => openSheet('market')), b('staff', 'staff', () => openSheet('staff')), b('more', 'more', () => openSheet('more')));
     return h('nav.dock',
         b('build', 'build', () => enterBuild()), b('menu', 'menu', () => openSheet('menu')), b('garden', 'garden', () => openSheet('garden')),
         b('market', 'market', () => openSheet('market')), b('staff', 'staff', () => openSheet('staff')), b('friends', 'friends', () => openSheet('friends')),
@@ -1307,10 +1361,18 @@ function openSheet(kind, opts = {}) {
     closeSheet();
     const body = h('div.sheet-body');
     const title = h('h2');
-    const el = h('section.sheet', h('header', title, h('button.icon-btn', {
+    const el = h('section.sheet', h('header', opts.from ? h('button.icon-btn.sheet-back', {
+        onclick: sheetBack,
+        title: t('back')
+    }, icon('back')) : null, title, h('button.icon-btn', {
         onclick: closeSheet,
         title: t('close')
     }, icon('x'))), body);
+    if (APP) {
+        el.prepend(h('div.grab'));
+        pullDown(el, el.querySelectorAll('.grab, header'), closeSheet);
+        document.querySelector('.game').append(h('div.sheet-shade', {onclick: closeSheet})); // a tap beside it closes it
+    }
     document.querySelector('.game').append(el); // outside #hud: redrawing the HUD keeps the panel
     S.sheet = {
         kind,
@@ -1322,15 +1384,54 @@ function openSheet(kind, opts = {}) {
     updateInsets();
     S.sheet.render();
     requestAnimationFrame(() => el.classList.add('in'));
+    syncBack();
 }
 
 function closeSheet() {
     if (!S.sheet) return;
     const el = S.sheet.el;
     el.classList.remove('in');
+    document.querySelectorAll('.sheet-shade').forEach(x => x.remove());
     setTimeout(() => el.remove(), 200);
     S.sheet = null;
     updateInsets();
+    syncBack();
+}
+
+/** One step back in a panel: from the crops to the garden, from a section of "More" to it, or out of the panel. */
+function sheetBack() {
+    const {opts} = S.sheet;
+    if (opts.plot != null) {
+        opts.plot = null;
+        S.sheet.render();
+    } else if (opts.from) openSheet(opts.from);
+    else closeSheet();
+}
+
+/** A panel that came from the bottom goes back there when it is pulled down by its top. */
+function pullDown(el, handles, close) {
+    let from = null;
+    const end = (e) => {
+        if (from === null) return;
+        const far = e.clientY - from > 70;
+        from = null;
+        el.style.transition = el.style.transform = '';
+        if (far && e.type === 'pointerup') close();
+    };
+    for (const x of handles) {
+        x.addEventListener('pointerdown', (e) => {
+            if (e.target.closest('button') || window.innerWidth > 640) return;
+            from = e.clientY;
+            x.setPointerCapture(e.pointerId);
+        });
+        x.addEventListener('pointermove', (e) => {
+            if (from === null) return;
+            el.style.transition = 'none';
+            el.style.transform = `translateY(${Math.max(0, e.clientY - from)}px)`;
+        });
+        x.addEventListener('pointerup', end);
+        x.addEventListener('pointercancel', end);
+    }
 }
 
 /** Keep the room in the part of the screen not covered by a panel. */
@@ -1339,15 +1440,18 @@ function updateInsets() {
     const narrow = window.innerWidth <= 640;
     const panel = document.getElementById('buildpanel');
     let right = 0, bottom = 0;
+    const side = APP && !!panel && lowScreen(); // the build panel stands on the right
     if (S.sheet) narrow ? (bottom = window.innerHeight * 0.82) : (right = Math.min(420, window.innerWidth));
-    if (panel) bottom = Math.max(bottom, panel.offsetHeight);
+    if (panel && side) right = Math.max(right, panel.offsetWidth);
+    else if (panel) bottom = Math.max(bottom, panel.offsetHeight);
     document.body.classList.toggle('sheet-open', !!S.sheet && !narrow);
     // On a phone the sheet rises from the bottom: the status chips would sit on its title
     document.body.classList.toggle('sheet-up', !!S.sheet && narrow);
     // On a phone the camera and floor buttons sit in a row just above the build panel
     document.body.classList.toggle('building', !!panel);
     if (panel && !panel._ro && window.ResizeObserver) (panel._ro = new ResizeObserver(() => updateInsets())).observe(panel);
-    document.documentElement.style.setProperty('--panel-h', (panel ? panel.offsetHeight : 0) + 'px');
+    document.documentElement.style.setProperty('--panel-h', (panel && !side ? panel.offsetHeight : 0) + 'px');
+    document.documentElement.style.setProperty('--panel-w', (side ? panel.offsetWidth : 0) + 'px');
     S.world.setInsets(right, narrow && S.sheet ? 0 : bottom);
 }
 
@@ -1521,7 +1625,7 @@ const SHEETS = {
                         })
                     }, t('promote'), ' · ', coin(next)),
                     h('button.btn.btn-small', {onclick: () => openLook(s)}, t('look_title')),
-                    h('button.btn.btn-small.btn-ghost', {onclick: () => confirm(t('fire_confirm', {n: s.name})) && act('game.fire', {id: s.id}, {live: true})}, t('fire'))));
+                    h('button.btn.btn-small.btn-ghost', {onclick: async () => await ask(t('fire_confirm', {n: s.name}), t('fire')) && act('game.fire', {id: s.id}, {live: true})}, t('fire'))));
         });
         put(body,
             h('p.muted', t('staff_intro')),
@@ -1945,6 +2049,22 @@ function visitReviews() {
 }
 
 const SHEETS_MORE = {
+    /** The app on a phone: what does not fit in the dock. */
+    more(body, title) {
+        title.textContent = t('dock_more');
+        const r = S.game.restaurant;
+        const row = (kind, pic, label, sub, badge) => h('button.more-row', {onclick: () => openSheet(kind, {from: 'more'})},
+            pic === 'todo' ? ic('ui', 'todo') : icon(pic), h('span.more-text', h('b', label), sub && h('small.muted', sub)), badge ? h('i.more-badge', String(badge)) : null, icon('next'));
+        put(body, h('div.more-list',
+            row('friends', 'friends', t('friends_title'), t('more_friends'), S.game.inbox),
+            row('reviews', 'star', t('reviews_title'), r.rating != null ? r.rating.toFixed(1) + ' / 5' : t('not_rated')),
+            row('board', 'board', t('board_title'), t('more_board')),
+            row('levels', 'up', t('levels_title'), t('level_title', {n: r.level, t: levelTitle(r.level)})),
+            row('ledger', 'coin', t('ledger_title'), t('more_ledger')),
+            row('todo', 'todo', t('todo_title'), t('more_todo'), todoCount()),
+            row('account', 'user', t('account_title'), '@' + S.user.username)));
+    },
+
     friends(body, title, opts) {
         title.textContent = t('friends_title');
         const tab = opts.tab || 'list';
@@ -1973,7 +2093,7 @@ const SHEETS_MORE = {
     account(body, title) {
         title.textContent = t('account_title');
         const r = S.game.restaurant;
-        const nameInput = h('input', {value: r.name, maxlength: 40});
+        const nameInput = h('input', {value: r.name, maxlength: 40, autocapitalize: 'words', autocomplete: 'off', enterkeyhint: 'done'});
         const pwForm = h('form.auth-form',
             S.user.hasPassword && h('label.field', h('span', t('current_password')), h('input', {
                 type: 'password',
@@ -1983,6 +2103,7 @@ const SHEETS_MORE = {
             h('label.field', h('span', t('new_password')), h('input', {
                 type: 'password',
                 name: 'password',
+                enterkeyhint: 'done',
                 autocomplete: 'new-password'
             })),
             h('button.btn', {type: 'submit'}, t('change_password')));
@@ -1994,16 +2115,22 @@ const SHEETS_MORE = {
                 S.user = d.user;
                 toast(t('saved_ok'), 'good');
                 pwForm.reset();
+                if (APP) closeModal();
             } catch (ex) {
                 fail(ex);
             }
         });
+        const language = h('div.field', h('span', t('language')), h('div.lang-switch', ['it', 'en'].map(l => h('button' + (getLang() === l ? '.on' : ''), {
+            type: 'button',
+            onclick: () => switchLang(l)
+        }, l.toUpperCase()))));
         put(body,
             h('div.acct', h('b', '@' + S.user.username), h('span.muted', S.user.email)),
             S.user.isAdmin && h('a.btn.btn-wide', {
                 href: 'admin.html',
                 target: '_blank'
             }, ic('ui', 'gear'), t('admin_panel')),
+            APP ? language : null, // the only place for it in the app
             soundSettings(),
             qualitySettings(),
             h('div.field', h('span', t('kind_title')), h('div.kinds', Object.entries(S.catalog.kinds).map(([k, v]) => {
@@ -2015,7 +2142,7 @@ const SHEETS_MORE = {
                     })),
                     cur ? h('span.tag-now', t('kind_current')) : locked ? h('small', t('locked_level', {n: v.level}))
                         : h('button.btn.btn-small', {
-                            onclick: () => confirm(t('kind_title') + ': ' + t('kind_' + k) + '?') && act('game.kind', {kind: k}, {
+                            onclick: async () => await ask(t('kind_title') + ': ' + t('kind_' + k) + '?', t('kind_switch', {c: v.cost}), {calm: true}) && act('game.kind', {kind: k}, {
                                 live: true,
                                 done: () => toast(t('kind_' + k), 'good')
                             })
@@ -2024,11 +2151,8 @@ const SHEETS_MORE = {
             h('label.field', h('span', t('restaurant_name')), h('div.row', nameInput, h('button.btn', {
                 onclick: () => act('game.rename', {name: nameInput.value}, {done: () => S.world.setSign(S.game.restaurant.name)}),
             }, t('save')))),
-            h('div.field', h('span', t('language')), h('div.lang-switch', ['it', 'en'].map(l => h('button' + (getLang() === l ? '.on' : ''), {
-                type: 'button',
-                onclick: () => switchLang(l)
-            }, l.toUpperCase())))),
-            pwForm,
+            APP ? null : language,
+            APP ? h('button.btn', {type: 'button', onclick: () => modal(t('change_password'), pwForm)}, t('change_password')) : pwForm,
             window.Identity ? h('button.btn', {
                 type: 'button',
                 onclick: Identity.methods
@@ -2060,7 +2184,7 @@ function pantry() {
 
 function cropPicker(body, plot) {
     const lvl = S.game.restaurant.level;
-    put(body, h('button.btn.btn-ghost', {onclick: () => ((S.sheet.opts.plot = null), S.sheet.render())}, '← ' + t('back')), h('h3', t('choose_crop')),
+    put(body, h('button.btn.btn-ghost.crop-back', {onclick: () => ((S.sheet.opts.plot = null), S.sheet.render())}, '← ' + t('back')), h('h3', t('choose_crop')),
         h('div.list', Object.entries(S.catalog.crops).filter(([, c]) => c.enabled !== false).map(([k, c]) => h('div.dish' + (c.level > lvl ? '.locked' : ''),
             h('div.dish-icon', {html: svgIcon('ing', k)}), h('div.dish-main', h('b', n(k)), h('div.dish-meta', c.level > lvl ? t('locked_level', {n: c.level}) : t('seed', {
                 c: c.cost,
@@ -2076,7 +2200,17 @@ function cropPicker(body, plot) {
 }
 
 async function renderFriends(el) {
-    const search = h('input', {placeholder: t('search_ph'), maxlength: 20, autocomplete: 'off'});
+    const search = h('input', {
+        placeholder: t('search_ph'),
+        'aria-label': t('search_ph'),
+        type: 'search',
+        maxlength: 20,
+        autocomplete: 'off',
+        autocapitalize: 'off',
+        autocorrect: 'off',
+        spellcheck: 'false',
+        enterkeyhint: 'search'
+    });
     const results = h('div.list');
     const listEl = h('div', h('p.muted', t('loading')));
     let timer;
@@ -2110,7 +2244,7 @@ async function renderFriends(el) {
                     }, f.gifted ? t('gifted') : t('gift')),
                     h('button.btn.btn-small.btn-ghost', {
                         title: t('remove'),
-                        onclick: () => confirm(t('remove_confirm', {u: f.username})) && api('social.remove', {username: f.username}).then(draw).catch(fail)
+                        onclick: async () => await ask(t('remove_confirm', {u: f.username}), t('remove')) && api('social.remove', {username: f.username}).then(draw).catch(fail)
                     }, icon('x')))))) : h('p.muted', t('no_friends')));
     };
     api('social.friends', {}).then(draw).catch(fail);
@@ -2146,7 +2280,7 @@ async function renderInbox(el) {
 }
 
 async function deleteAccount() {
-    const pw = S.user.hasPassword ? prompt(t('delete_confirm')) : (confirm(t('delete_confirm')) ? '' : null);
+    const pw = await ask(t(S.user.hasPassword ? 'delete_confirm' : 'delete_confirm_nopw'), t('delete_account'), {password: S.user.hasPassword});
     if (pw === null) return;
     try {
         await api('auth.delete', {password: pw});
@@ -2644,11 +2778,62 @@ function renderSelection(it) {
 
 // ---------------------------------------------------------------- modals
 
-function modal(title, content, cls = '') {
-    document.querySelector('.modal-bg')?.remove();
-    const el = h('div.modal-bg', {onclick: (e) => e.target === el && closeModal()}, h('div.modal' + (cls ? '.' + cls : ''), h('h2', title), content));
+function modal(title, content, cls = '', onclose = null) {
+    const old = document.querySelector('.modal-bg');
+    old?.remove();
+    old?.gone?.();
+    const box = h('div.modal' + (cls ? '.' + cls : ''), h('h2', title), content);
+    const el = h('div.modal-bg', {onclick: (e) => e.target === el && closeModal()}, box);
+    if (APP) {
+        const top = h('div.modal-top', h('div.grab'), box.firstChild, h('button.icon-btn', {onclick: closeModal, title: t('close')}, icon('x')));
+        box.prepend(top);
+        pullDown(box, [top], closeModal);
+    }
+    el.gone = onclose;
     document.body.append(el);
+    syncBack();
 }
+
+/** A question in a window of the game: the password when it asks for one, true for yes, null for no. */
+function ask(text, yes, {password = false, calm = false} = {}) {
+    return new Promise((resolve) => {
+        const field = password && h('input', {type: 'password', autocomplete: 'current-password', enterkeyhint: 'done', 'aria-label': t('password')});
+        const answer = (v) => {
+            resolve(v); // before closing, which says no
+            closeModal();
+        };
+        modal(yes, h('form.ask', {
+                onsubmit: (e) => {
+                    e.preventDefault();
+                    if (!field || field.value) answer(field ? field.value : true);
+                }
+            }, h('p', text), field && h('label.field', h('span', t('password')), field),
+            h('div.row', h('button.btn', {type: 'button', onclick: closeModal}, t('cancel')),
+                h('button.btn' + (calm ? '.btn-primary' : '.btn-danger'), {type: 'submit', style: 'flex:1'}, yes))), 'ask-modal', () => resolve(null));
+    });
+}
+
+/** In the app the privacy page opens over the game: what was being written stays, and there is a way back. */
+function openPrivacy() {
+    const page = h('iframe.doc-frame', {src: 'privacy.html' + (getLang() === 'it' ? '' : '#en'), title: t('privacy')});
+    page.addEventListener('load', () => {
+        const doc = page.contentDocument;
+        if (!doc) return;
+        doc.querySelector('.back-home')?.remove(); // it would open the game in here
+        doc.querySelectorAll('a[href]').forEach(a => {
+            const to = a.getAttribute('href');
+            if (to[0] !== '#') a.target = '_blank';
+            else a.onclick = (e) => (e.preventDefault(), doc.querySelector(to)?.scrollIntoView()); // no step more for the back gesture
+        });
+    });
+    modal(t('privacy'), page, 'doc-modal');
+}
+
+if (APP) document.addEventListener('click', (e) => {
+    if (!e.target.closest?.('a[href="privacy.html"]')) return;
+    e.preventDefault();
+    openPrivacy();
+});
 
 const G_LOGO = '<svg viewBox="0 0 48 48" width="20" height="20" aria-hidden="true"><path fill="#EA4335" d="M24 9.5c3.5 0 6.6 1.2 9.1 3.6l6.8-6.8C35.8 2.4 30.3 0 24 0 14.6 0 6.6 5.4 2.6 13.3l7.9 6.1C12.4 13.7 17.7 9.5 24 9.5z"/><path fill="#4285F4" d="M46.1 24.5c0-1.6-.1-3.1-.4-4.5H24v9h12.4c-.5 2.9-2.2 5.3-4.6 6.9l7.4 5.8c4.3-4 6.9-9.9 6.9-17.2z"/><path fill="#FBBC05" d="M10.5 28.6c-.5-1.4-.8-2.9-.8-4.6s.3-3.2.8-4.6l-7.9-6.1C1 16.6 0 20.2 0 24s1 7.4 2.6 10.7l7.9-6.1z"/><path fill="#34A853" d="M24 48c6.5 0 11.9-2.1 15.9-5.8l-7.4-5.8c-2.1 1.4-4.8 2.3-8.5 2.3-6.3 0-11.6-4.2-13.5-10l-7.9 6.1C6.6 42.6 14.6 48 24 48z"/></svg>';
 
@@ -2661,7 +2846,10 @@ function queueModal(show) {
 }
 
 function closeModal() {
-    document.querySelector('.modal-bg')?.remove();
+    const el = document.querySelector('.modal-bg');
+    el?.remove();
+    el?.gone?.();
+    syncBack();
     if (modalQueue.length) setTimeout(() => !document.querySelector('.modal-bg') && modalQueue.shift()?.(), 250);
 }
 
