@@ -56,7 +56,8 @@ const LATER_COLUMNS = [
         'code' => "VARCHAR(9) CHARACTER SET ascii NOT NULL DEFAULT '' COMMENT 'the number as it was written when the order was opened; empty: 00-01'",
         'ref' => "VARCHAR(64) CHARACTER SET ascii NULL COMMENT 'the number of the order in the program that sent it'"],
     'outbox' => ['from_name' => "VARCHAR(110) NOT NULL DEFAULT ''", 'reply_to' => "VARCHAR(190) NOT NULL DEFAULT ''", 'file_name' => "VARCHAR(80) NOT NULL DEFAULT ''", 'file' => "MEDIUMBLOB NULL COMMENT 'a bill as a PDF'"],
-    'users' => ['can_api' => "TINYINT UNSIGNED NOT NULL DEFAULT 0 COMMENT 'may create API keys (an administrator turns it on)'", 'google_sub' => 'VARCHAR(64) CHARACTER SET ascii COLLATE ascii_bin NULL'],
+    'users' => ['can_api' => "TINYINT UNSIGNED NOT NULL DEFAULT 0 COMMENT 'may create API keys (an administrator turns it on)'", 'google_sub' => 'VARCHAR(64) CHARACTER SET ascii COLLATE ascii_bin NULL',
+        'max_venues' => "SMALLINT UNSIGNED NULL COMMENT 'how many venues this account may own, 0 for no limit; NULL: as everybody (max_venues in meta)'"],
 ];
 
 /** The tables of the daily work: the menu, the rooms, the orders, the bill, the bookings and the doors for other programs. */
