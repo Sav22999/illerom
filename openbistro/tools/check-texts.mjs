@@ -30,6 +30,9 @@ for (const [l, s] of [['en', helpEn], ['it', helpIt]]) {
   const labels = new Set(Object.values(texts[l]));
   for (const x of new Set([...s.matchAll(/<b>([^<…]+)<\/b>/g)].map((m) => m[1]))) if (!labels.has(x)) bad.push(`help.php (${l}): the app has nothing called “${x}”`);
 }
+// the bill sent by email is written by PHP: the same words as the one that is printed
+const [slipEn, slipIt] = /const SLIP_TEXT = \[([\s\S]*?)\n\];/.exec(readFileSync(root + 'lib/slip.php', 'utf8'))[1].split("\n    'it' => [");
+for (const [l, s] of [['en', slipEn], ['it', slipIt]]) for (const [, k, x] of s.matchAll(/'([a-z_]+)' => '([^']*)'/g)) if (texts[l][k] !== x) bad.push(`slip.php (${l}): ${k} is not “${texts[l][k]}”`);
 // the versions: newest first, each with its day and the same things said in both languages
 const log = JSON.parse(readFileSync(root + 'changelog.json', 'utf8'));
 const num = (v) => v.split('.').reduce((n, x) => n * 1000 + Number(x), 0);

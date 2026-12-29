@@ -11,14 +11,14 @@ OpenBistro is an open-source project by Saverio Morelli and one of the projects 
 - **Rooms and tables**: Draw your rooms as they are: shapes, places, chairs, counters and long tables shared by strangers. Colours and chairs are yours to choose.
 - **Orders at the table**: Variants, notes for the kitchen, courses that leave when you say so. The price stays as it was when the order was taken.
 - **Kitchen and bar**: Each one sees its own dishes, the oldest first. When a dish is ready, the dining room knows.
-- **The bill**: Split it equally, by person, by dish or by amount. Cover charge, service and other fixed charges, discounts, dishes on the house and tips.
+- **The bill**: Split it equally, by person, by dish or by amount. Cover charge, service and other fixed charges, discounts, dishes on the house and tips. A copy for the customer, on paper or by email as a PDF.
 - **Move, join, add chairs**: Move a party or only some of them, join tables for one evening, borrow a chair from the next table.
 - **Always up to date**: What one person does appears on every screen by itself: computer, tablet and phone. On shared tablets everybody gets in with a touch on their name, with a PIN if they want one.
 
 ### With your customers
 
 - **Digital menu**: Photos, prices, the 14 allergens and two languages, on a public page. A dish that runs out is hidden, or stays in grey with “Sold out for today”; another can be for lunch only.
-- **Bookings**: From the web or by phone. In the half hour before, the table keeps itself free; you can open it anyway, or move the booking.
+- **Bookings**: From the web, inside your opening hours, or by phone. In the half hour before, the table keeps itself free; you can open it anyway, or move the booking.
 - **Orders from the table**: A QR code on each table: customers read the menu, order and call the waiter. You decide whether the staff confirms first.
 - **Takeaway and its screen**: Every order has an easy number, like 00-27. On a television customers see which ones are being prepared and which are ready to collect.
 
@@ -105,6 +105,7 @@ English and Italian today. Others will follow.
 - [Open your venue](https://www.illerom.eu/openbistro/help.php?guide=venue): From signing in to the list of what to get ready first.
 - [Add your staff and a tablet](https://www.illerom.eu/openbistro/help.php?guide=staff): Each person gets a role, which decides what they see, and uses the shared tablets with their name and, if they want, a PIN.
 - [Who sees what](https://www.illerom.eu/openbistro/help.php?guide=roles): Six roles, and those you make yourself: each person finds only what they need for their work.
+- [Opening hours](https://www.illerom.eu/openbistro/help.php?guide=hours): When you are open, week by week, and the days that are not like the others.
 - [Write the menu](https://www.illerom.eu/openbistro/help.php?guide=menu): Categories, dishes, photos, allergens and variants. You decide what the public sees.
 - [Dishes only at some times](https://www.illerom.eu/openbistro/help.php?guide=times): Pizza at lunch, drinks all day: customers keep to the times, the staff can make an exception.
 - [Draw rooms and tables](https://www.illerom.eu/openbistro/help.php?guide=rooms): The map of the app looks like your dining room, so anybody finds a table at a glance.
@@ -121,7 +122,7 @@ English and Italian today. Others will follow.
 - [Shifts of the staff](https://www.illerom.eu/openbistro/help.php?guide=shifts): The week of everybody, seen by the staff only when it is ready.
 - [Statistics](https://www.illerom.eu/openbistro/help.php?guide=stats): They come from the bills you close: there is nothing to fill in.
 - [Cover charge and fixed charges](https://www.illerom.eu/openbistro/help.php?guide=cover): What each table pays beside the dishes, and how to leave it out when it is not needed.
-- [Taxes, tips, currency and numbers](https://www.illerom.eu/openbistro/help.php?guide=settings): What you set once, and then find on every order and every bill.
+- [Taxes, currency, numbers and printed bill](https://www.illerom.eu/openbistro/help.php?guide=settings): What you set once, and then find on every order and every bill.
 - [Your account](https://www.illerom.eu/openbistro/help.php?guide=account): Theme, language, ways to sign in, and what to do with your data.
 - [Connect your website or another program](https://www.illerom.eu/openbistro/help.php?guide=connect): Keys to read and write from outside, and calls that say what happens.
 

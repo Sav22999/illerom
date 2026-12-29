@@ -22,7 +22,7 @@
     <sav-tabs class="langs" appearance="segmented">
     <sav-tab name="it" label="Italiano" active><section lang="it" id="it">
     <h1>Informativa sulla privacy</h1>
-    <p>OpenBistro è una web app per gestire ristoranti, bar e altri locali, ed è un progetto di Saverio Morelli. Questa è l’informativa sul trattamento dei dati personali ai sensi del Regolamento (UE) 2016/679 (GDPR). Ultimo aggiornamento: 28 dicembre 2026.</p>
+    <p>OpenBistro è una web app per gestire ristoranti, bar e altri locali, ed è un progetto di Saverio Morelli. Questa è l’informativa sul trattamento dei dati personali ai sensi del Regolamento (UE) 2016/679 (GDPR). Ultimo aggiornamento: 29 dicembre 2026.</p>
     <p class="note"><strong>Valore legale: solo il testo in italiano.</strong> La <a href="#en">versione in inglese</a> è una copia di cortesia, senza valore legale: in caso di differenze o dubbi prevale sempre l’italiano.</p>
     <h2>Chi tratta i dati</h2>
     <ul>
@@ -38,11 +38,12 @@
         <li><strong>Turni</strong>: giorno, orari, pausa, area e una nota del locale. Un giorno di riposo è segnato solo come tale: il motivo di un’assenza non si chiede e non va scritto.</li>
         <li><strong>Comande e conti</strong>: tavolo, piatti, modifiche e note, orari, prezzi, sconti, pagamenti (metodo e importo, mai i dati di una carta) e mance, con il nome di chi dello staff ha fatto l’operazione. Per l’asporto, il nome e il telefono che il cliente lascia.</li>
         <li><strong>Prenotazioni</strong>: nome, giorno, ora, numero di persone e, se indicati, telefono, email e una nota.</li>
+        <li><strong>Conto inviato per email</strong>: l’indirizzo che il cliente dà al locale per ricevere il conto. Serve solo per quell’invio e non lo conserviamo.</li>
         <li><strong>Ordini dal tavolo con il QR code</strong>: quello che si ordina, collegato al tavolo. Non chiediamo nome, email né account.</li>
         <li><strong>Collegamenti con altri programmi</strong>: nome, permessi e ultimo uso delle chiavi API, di cui conserviamo solo un’impronta; indirizzo, eventi scelti ed esito degli ultimi invii dei webhook.</li>
         <li><strong>Dispositivi condivisi</strong>: nome del dispositivo, chi lo sta usando e quando è stato usato l’ultima volta.</li>
         <li><strong>Codici di accesso</strong>: valgono 15 minuti e ne conserviamo solo un’impronta.</li>
-        <li><strong>Email in uscita</strong>: il testo resta da noi solo finché il messaggio non è partito, al massimo due giorni.</li>
+        <li><strong>Email in uscita</strong>: indirizzo, testo e allegati restano da noi solo finché il messaggio non è partito, al massimo due giorni.</li>
         <li><strong>Sicurezza</strong>: l’indirizzo IP, un’impronta dell’email e i PIN sbagliati (non quali), per limitare i tentativi ripetuti. Servono per 24 ore e si cancellano da soli ai tentativi successivi.</li>
         <li><strong>Registro degli amministratori</strong>: cosa hanno modificato gli amministratori di OpenBistro, su quale account o locale e quando, per dodici mesi.</li>
         <li><strong>Nel tuo browser</strong>: un cookie tecnico di sessione (fino a 90 giorni dall’ultima visita) o, sui dispositivi condivisi, uno che riconosce il dispositivo (fino a un anno dall’ultimo uso); cookie tecnici temporanei durante l’accesso; nella memoria locale lingua, tema, preferenze di visualizzazione, l’invito che stai aprendo e i piatti scelti e non ancora inviati; una copia delle pagine dell’app, senza dati personali, per aprirla più in fretta.</li>
@@ -59,7 +60,7 @@
         <li>Se il locale collega altri programmi, con una chiave API o un webhook, questi ricevono i dati che il locale ha scelto, comprese le prenotazioni. Di quei programmi risponde il locale.</li>
     </ul>
     <h2>Email, Google e SavAccount</h2>
-    <p>Mandiamo email solo per il servizio: i codici di accesso, gli inviti nello staff, le richieste e le risposte, le decisioni sul tuo account e, a chi prenota lasciando l’email, conferma o annullamento della prenotazione. Se accedi con SavAccount riceviamo nome, email confermata, un identificativo e l’immagine del profilo; il suo pulsante e l’immagine si caricano da <a href="https://www.savaccount.eu">savaccount.eu</a> (anch’esso di Saverio Morelli), che riceve il tuo indirizzo IP.</p>
+    <p>Mandiamo email solo per il servizio: i codici di accesso, gli inviti nello staff, le richieste e le risposte, le decisioni sul tuo account e, a chi prenota lasciando l’email, conferma o annullamento della prenotazione; a chi lo chiede al locale, il conto in PDF. Se accedi con SavAccount riceviamo nome, email confermata, un identificativo e l’immagine del profilo; il suo pulsante e l’immagine si caricano da <a href="https://www.savaccount.eu">savaccount.eu</a> (anch’esso di Saverio Morelli), che riceve il tuo indirizzo IP.</p>
     <p>Se accedi con Google riceviamo nome, email confermata e un identificativo, mai la password. Il suo pulsante si carica da Google nella pagina di accesso e, se non l’hai ancora collegato, in «Il mio account»: aprendole, Google riceve il tuo indirizzo IP e i dati tecnici del browser, può usare i propri cookie e li tratta secondo la <a href="https://policies.google.com/privacy?hl=it">sua informativa</a>. Per accedere puoi sempre usare il codice via email.</p>
     <h2>Basi giuridiche</h2>
     <p>Fornire il servizio richiesto (art. 6.1.b), proteggerlo da abusi e tenere traccia degli interventi degli amministratori (legittimo interesse, art. 6.1.f). Per i dati dello staff e dei clienti la base giuridica è quella scelta dal locale: di solito il rapporto di lavoro per lo staff, la prenotazione o l’ordine per i clienti.</p>
@@ -93,7 +94,7 @@
     <sav-tab name="en" label="English"><section lang="en" id="en">
         <h1>Privacy notice (courtesy copy)</h1>
         <p class="note"><strong>Courtesy copy.</strong> Only the <a href="#it">Italian text</a> is legally binding; this English version has no legal value and, if the two differ, the Italian text always prevails.</p>
-        <p>OpenBistro is a web app to run restaurants, bars and other venues, and is a project by Saverio Morelli. This is the notice on the processing of personal data under Regulation (EU) 2016/679 (GDPR). Last updated: 28 December 2026.</p>
+        <p>OpenBistro is a web app to run restaurants, bars and other venues, and is a project by Saverio Morelli. This is the notice on the processing of personal data under Regulation (EU) 2016/679 (GDPR). Last updated: 29 December 2026.</p>
         <h2>Who processes the data</h2>
         <ul>
             <li><strong>For accounts, requests and the running of the service</strong> the controller is Saverio Morelli — <a href="https://www.saveriomorelli.com">www.saveriomorelli.com</a>, <a href="https://www.saveriomorelli.com/contact-me/email/">contact form</a>.</li>
@@ -108,11 +109,12 @@
             <li><strong>Shifts</strong>: day, hours, break, area and a note of the venue. A day off is marked only as such: the reason why somebody is away is not asked and must not be written.</li>
             <li><strong>Orders and bills</strong>: table, dishes, changes and notes, times, prices, discounts, payments (method and amount, never the details of a card) and tips, with the name of the member of staff who did each thing. For takeaway, the name and phone number the customer leaves.</li>
             <li><strong>Bookings</strong>: name, day, time, number of people and, if given, phone, email and a note.</li>
+            <li><strong>A bill sent by email</strong>: the address that the customer gives to the venue to receive the bill. It is only used to send it, and we do not keep it.</li>
             <li><strong>Orders from the table with the QR code</strong>: what is ordered, linked to the table. We ask for no name, email or account.</li>
             <li><strong>Links with other programs</strong>: name, permissions and last use of the API keys, of which we keep only a hash; address, chosen events and result of the last deliveries of the webhooks.</li>
             <li><strong>Shared devices</strong>: name of the device, who is using it and when it was last used.</li>
             <li><strong>Sign-in codes</strong>: they work for 15 minutes and we keep only a hash of them.</li>
-            <li><strong>Outgoing emails</strong>: we keep the text only until the message has left, two days at most.</li>
+            <li><strong>Outgoing emails</strong>: we keep address, text and attachments only until the message has left, two days at most.</li>
             <li><strong>Security</strong>: the IP address, a hash of the email and the wrong PINs (not which ones), to limit repeated attempts. They are needed for 24 hours and are deleted at the next attempts.</li>
             <li><strong>Log of the administrators</strong>: what the administrators of OpenBistro changed, on which account or venue and when, for twelve months.</li>
             <li><strong>In your browser</strong>: a technical session cookie (up to 90 days from your last visit) or, on shared devices, one that recognises the device (up to a year from its last use); temporary technical cookies while you sign in; in local storage, the language, the theme, how you like to see the pages, the invitation you are opening and the dishes chosen and not sent yet; a copy of the pages of the app, without personal data, to open it faster.</li>
@@ -129,7 +131,7 @@
             <li>If the venue connects other programs, with an API key or a webhook, they receive the data the venue has chosen, bookings included. The venue answers for those programs.</li>
         </ul>
         <h2>Emails, Google and SavAccount</h2>
-        <p>We send emails only for the service: sign-in codes, invitations to the staff, requests and answers, decisions about your account and, to whoever books and leaves an email, the confirmation or cancellation of the booking. Signing in with SavAccount gives us your name, confirmed email, an identifier and the profile picture; its button and the picture load from savaccount.eu (also by Saverio Morelli), which receives your IP address.</p>
+        <p>We send emails only for the service: sign-in codes, invitations to the staff, requests and answers, decisions about your account and, to whoever books and leaves an email, the confirmation or cancellation of the booking; to whoever asks the venue for it, the bill as a PDF. Signing in with SavAccount gives us your name, confirmed email, an identifier and the profile picture; its button and the picture load from savaccount.eu (also by Saverio Morelli), which receives your IP address.</p>
         <p>Signing in with Google gives us your name, confirmed email and an identifier, never the password. Its button loads from Google on the sign-in page and, if you have not linked it yet, in “My account”: when you open them, Google receives your IP address and the technical data of the browser, may use its own cookies and handles them under <a href="https://policies.google.com/privacy?hl=en">its privacy policy</a>. You can always sign in with the code by email instead.</p>
         <h2>Legal bases</h2>
         <p>Providing the service you ask for (art. 6.1.b), protecting it from abuse and keeping track of what administrators do (legitimate interest, art. 6.1.f). For the data of staff and customers the legal basis is the one chosen by the venue: usually the employment relationship for the staff, the booking or the order for the customers.</p>

@@ -3,8 +3,10 @@ import { h, add, put, icon, btn, primary, iconBtn, ask, dialog, toast, field, it
 import { t } from './i18n.js';
 import { api } from './store.js';
 import { qrPicture, qrButtons } from './menu.js';
-import { specialCard, dayNote } from './special.js';
+import { dayNote } from './special.js';
+import { hoursCard, hasHours, toHours } from './hours.js';
 import { forced, moveBooking, tableChoices } from './moves.js';
+import { route } from './app.js';
 
 const DAY = 86400000;
 /** Days are written YYYY-MM-DD and move by the calendar, whatever the clock does. */
@@ -91,7 +93,7 @@ export async function page(box, v, sub, live) {
         b.phone || b.email ? h('div.row.wrap', b.phone ? btn(b.phone, { icon: 'phone', href: 'tel:' + b.phone.replace(/[^\d+]/g, '') }) : null, b.email ? btn(b.email, { icon: 'mail', href: 'mailto:' + b.email }) : null) : null,
         h('p.muted.small', t(b.source === 'web' ? 'by_web' : b.source === 'api' ? 'by_api' : 'by_staff', { name: b.by || '—' })),
         h('sav-divider'),
-        h('div.row.wrap', b.status === 'asked' ? primary(t('accept'), { icon: 'check', onclick: act(() => set(b, 'confirmed')) }) : null, open ? btn(t('they_are_here'), { icon: 'door-open', variant: b.status === 'confirmed' ? 'primary' : 'neutral', appearance: b.status === 'confirmed' ? 'solid' : 'outline', onclick: act(() => arrived(b)) }) : null,
+        h('div.row.wrap', b.status === 'asked' ? primary(t('accept'), { icon: 'check', onclick: act(() => set(b, 'confirmed')) }) : null, open ? btn(t('they_are_here'), { icon: 'user-check', variant: b.status === 'confirmed' ? 'primary' : 'neutral', appearance: b.status === 'confirmed' ? 'solid' : 'outline', onclick: act(() => arrived(b)) }) : null,
           btn(t('edit'), { icon: 'edit', onclick: act(() => form(b)) }),
           open ? btn(t('booking_move'), { icon: 'armchair', onclick: act(() => { moveBooking(v, b, { rooms: d.tables, bookings: d.bookings.some((x) => x.id === b.id) ? d.bookings : [] }, again); }) }) : null,
           open ? btn(t('no_show'), { icon: 'user-round', onclick: act(() => set(b, 'noshow')) }) : null,
@@ -119,7 +121,7 @@ export async function page(box, v, sub, live) {
     const coming = d.bookings.filter((b) => ['asked', 'confirmed'].includes(b.status)), here = d.bookings.filter((b) => b.status === 'arrived'), gone = d.bookings.filter((b) => ['cancelled', 'noshow'].includes(b.status));
     const part = (name, list, day) => (list.length ? h('section.stack.tight', name ? title(name) : null, h('sav-list', { appearance: 'card' }, list.map((b) => row(b, day)))) : null);
     const word = dayNote(d);
-    put(out, word ? h('sav-alert', { variant: d.special?.hours.length ? 'info' : 'warning' }, h('div.row.wrap', h('span.grow', word), d.special && edit ? btn(t('edit'), { icon: 'edit', size: 'sm', href: v.base + '/bookings/settings' }) : null)) : null, part(t('waiting_answer'), others, true),
+    put(out, word ? h('sav-alert', { variant: d.special?.hours.length ? 'info' : 'warning' }, h('div.row.wrap', h('span.grow', word), d.special && edit ? btn(t('edit'), { icon: 'edit', size: 'sm', onclick: () => { toHours(v); } }) : null)) : null, part(t('waiting_answer'), others, true),
       coming.length ? part(here.length || gone.length || others.length ? t('coming') : null, coming) : h('sav-card', empty('calendar-days', t(here.length ? 'nobody_else' : 'no_bookings'), d.settings.on || !edit ? t('no_bookings_t') : t('no_bookings_web'), d.settings.on || !edit ? null : btn(t('booking_settings'), { icon: 'settings', href: v.base + '/bookings/settings' }))),
       part(t('arrived_n'), here), part(t('not_coming'), gone));
   }
@@ -131,19 +133,21 @@ const stay = (m) => (m % 60 ? t('h_min', { h: Math.floor(m / 60), m: m % 60 }) :
 
 async function settings(box, v, live) {
   if (!v.can.includes('venue.edit')) throw { code: 'not_found' };
-  const { settings: s, specials } = await api('bookings', null, { venue: v.id });
+  const { settings: s } = await api('bookings', null, { venue: v.id });
   if (!live()) return;
-  const back = () => go(v.base + '/bookings');
+  const back = () => go(v.base + '/bookings'), ready = hasHours(v);
   const on = toggle(t('book_on'), s.on, t('book_on_t')), confirm = toggle(t('book_confirm'), s.confirm, t('book_confirm_t'));
+  on.disabled = !ready && !s.on; // first the hours: without them there is no time to choose
   const most = stepper(t('book_people'), s.people, 1, 100, { help: t('book_people_t') }), seats = stepper(t('book_seats'), s.seats, 0, 5000, { help: t('book_seats_t') });
   const minutes = select(t('book_minutes'), String(s.minutes), [...new Set([60, 90, 120, 150, 180, 240, s.minutes])].sort((x, y) => x - y).map((m) => [String(m), stay(m)])), days = select(t('book_days'), String(s.days), [...new Set([7, 14, 21, 30, s.days])].sort((x, y) => x - y).map((n) => [String(n), t('n_days', { n })]), { help: t('book_days_t') });
   const hold = select(t('book_hold'), String(s.hold), [...new Set([0, 15, 30, 45, 60, 90, 120, s.hold])].sort((x, y) => x - y).map((m) => [String(m), m ? t('hold_before', { time: m < 60 ? t('n_min', { n: m }) : stay(m) }) : t('hold_never')]), { help: t('book_hold_t') });
-  const save = async () => { await api('booking.settings', { venue: v.id, on: !!on.checked, confirm: !!confirm.checked, people: Number(most.value) || 1, seats: Number(seats.value) || 0, minutes: Number(minutes.value), days: Number(days.value), hold: Number(hold.value) }); toast(t('saved')); back(); };
+  const save = async () => { await api('booking.settings', { venue: v.id, on: !!on.checked, confirm: !!confirm.checked, people: Number(most.value) || 1, seats: Number(seats.value) || 0, minutes: Number(minutes.value), days: Number(days.value), hold: Number(hold.value) }); if (on.checked && !s.on) { toast(t('book_now_on')); route(); } else { toast(t('saved')); back(); } };
   add(box, h('div.form.stack.big', h('div.row', iconBtn('arrow-left', t('back'), back), title(t('booking_settings'), 1, { subtitle: t('booking_settings_t') })),
+    ready ? null : h('sav-alert', { variant: 'warning', heading: t('book_first') }, t('book_first_t'), h('div.row.top', primary(t('hours_set'), { icon: 'door-open', onclick: () => { toHours(v); } }))),
     h('sav-card', h('div.stack', on, confirm)),
-    s.url ? h('sav-card', h('div.qr-row', qrPicture(s.url, t('book_page')), h('div.stack', title(t('book_page'), 2, { subtitle: t('book_page_t') }), h('div.copy', h('code', s.url), h('sav-copy-button', { value: s.url, label: t('copy_link') })), h('div.row.wrap', s.on ? btn(t('open_page'), { icon: 'external', href: s.url, target: '_blank' }) : null, qrButtons(s.url, 'book'))))) : h('sav-alert', { variant: 'warning' }, t('err_book_address'), h('div.row.top', btn(t('public_page'), { icon: 'qr-code', href: v.base + '/menu/public' }))),
+    s.on && ready && s.url ? h('sav-card', h('div.qr-row', qrPicture(s.url, t('book_page')), h('div.stack', title(t('book_page'), 2, { subtitle: t('book_page_t') }), h('div.copy', h('code', s.url), h('sav-copy-button', { value: s.url, label: t('copy_link') })), h('div.row.wrap', btn(t('open_page'), { icon: 'external', href: s.url, target: '_blank' }), qrButtons(s.url, 'book'))))) : ready ? h('sav-card', h('div.stack.tight', title(t('book_page')), h('p.muted', t('book_page_off')))) : null,
+    ready ? hoursCard(v, t('book_on_t')) : null,
     h('sav-card', h('div.stack', title(t('tables')), hold)),
     h('sav-card', h('div.stack', title(t('book_limits')), h('div.two', most, seats), h('div.two', minutes, days))),
-    specialCard(v, specials),
     h('div.row.end.bar', btn(t('cancel'), { size: 'lg', onclick: back }), primary(t('save'), { size: 'lg', onclick: save }))));
 }

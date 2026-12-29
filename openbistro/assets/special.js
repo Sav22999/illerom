@@ -1,17 +1,23 @@
-/** The special openings and closings of a venue: a holiday, a feast day, one more evening. Saved one by one, from the public page and from the settings of the bookings. */
+/** The special openings and closings of a venue: a holiday, a feast day, one more evening. Saved one by one, in the page of the opening hours. */
 import { h, put, btn, primary, iconBtn, ask, dialog, toast, field, item, tile, title, go, loc } from './ui.js';
 import { t } from './i18n.js';
 import { api } from './store.js';
 
 const long = (day, o = {}) => new Intl.DateTimeFormat(loc(), { day: 'numeric', month: 'long', timeZone: 'UTC', ...o }).format(new Date(day));
 /** "Thursday 24 December 2026", "24–26 December 2026" or "30 December 2026 – 1 January 2027". */
-const days = ({ from: a, to: b }) => (a === b ? long(a, { weekday: 'long', year: 'numeric' })
+export const days = ({ from: a, to: b }) => (a === b ? long(a, { weekday: 'long', year: 'numeric' })
   : `${a.slice(0, 7) === b.slice(0, 7) ? `${Number(a.slice(8))}–` : `${long(a, a.slice(0, 4) === b.slice(0, 4) ? {} : { year: 'numeric' })} – `}${long(b, { year: 'numeric' })}`);
 const capital = (s) => s[0].toLocaleUpperCase(loc()) + s.slice(1);
 export const spansText = (hours) => hours.map(([a, b]) => `${a}–${b}`).join(', ');
 
 /** What a day says about its hours: closed, or open at other times. null when it is a day like the others. */
 export const dayNote = (d) => (d.special ? [d.special.hours.length ? t('special_hours', { hours: spansText(d.special.hours) }) : t('special_shut_day'), d.special.note].filter(Boolean).join(' · ') : d.shut ? t('usually_shut') : null);
+
+/** After a change of the hours: who had already booked outside the new ones is not told by itself. outside: their days. */
+export function warnOutside(v, outside) {
+  dialog({ title: t(outside.length === 1 ? 'outside_one' : 'outside_n', { n: outside.length }), width: '26rem', body: h('div.stack', h('p', t('outside_t')), h('p', h('strong', [...new Set(outside)].slice(0, 6).map((x) => long(x)).join(', ')))),
+    actions: [{ label: t('close') }, v.can.includes('bookings') ? { label: t('outside_see'), primary: true, run: () => { go(`${v.base}/bookings/${outside[0]}`); } } : null].filter(Boolean) });
+}
 
 /** The card with the list. list: those of the venue, as the API gives them. */
 export function specialCard(v, list) {
@@ -38,15 +44,9 @@ export function specialCard(v, list) {
         list = r.special;
         drawList();
         toast(t('saved'));
-        if (r.outside.length) warn(r.outside);
+        if (r.outside.length) warnOutside(v, r.outside);
       } }],
     });
-  }
-
-  /** Who had already booked is not told by itself. */
-  function warn(outside) {
-    dialog({ title: t(outside.length === 1 ? 'outside_one' : 'outside_n', { n: outside.length }), width: '26rem', body: h('div.stack', h('p', t('outside_t')), h('p', h('strong', [...new Set(outside)].slice(0, 6).map((x) => long(x)).join(', ')))),
-      actions: [{ label: t('close') }, v.can.includes('bookings') ? { label: t('outside_see'), primary: true, run: () => { go(`${v.base}/bookings/${outside[0]}`); } } : null].filter(Boolean) });
   }
 
   function drawList() {

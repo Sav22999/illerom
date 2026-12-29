@@ -62,3 +62,13 @@ a { color: var(--sav-color-primary); }
 .foot-links { display: flex; flex-wrap: wrap; gap: 0 20px; font-size: .93rem; }
 .foot-links a { color: var(--sav-color-text-muted); text-decoration: none; padding: 10px 0; }
 .foot-links a:hover { color: var(--sav-color-primary); text-decoration: underline; }
+
+/* one answer among a few: a bar as wide as the page, the icon over its name. A part is as wide as the others, or as its longest word */
+.one-of { display: block; min-width: 0; container-type: inline-size; }
+.one-of::part(base) { display: flex; overflow: visible; }
+.one-of sav-radio { flex: 1 1 0; min-width: min-content; font-size: .95rem; }
+@container (max-width: 380px) { .one-of sav-radio { font-size: .82rem; letter-spacing: -.01em; } }
+@container (max-width: 270px) { .one-of sav-radio { font-size: .75rem; letter-spacing: -.02em; } }
+.one-of sav-radio::part(base) { width: 100%; min-height: 48px; padding: 8px 2px; text-align: center; white-space: normal; font-size: inherit; line-height: 1.15; }
+.one-of sav-radio::part(label) { display: grid; justify-items: center; gap: 6px; }
+.one-of sav-icon { font-size: 1.25rem; }

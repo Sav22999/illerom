@@ -65,7 +65,7 @@ function choose(id, old = null) {
   const out = can.length ? picks(T.leave_out, can.map((n) => h('sav-chip', { value: n, size: 'lg', variant: 'danger', selected: !!old?.leftOut?.includes(n) })), { multiple: true }) : null;
   const leftOut = () => can.filter((n) => out.value.includes(n));
   const say = () => { for (const c of out?.children || []) { const n = c.getAttribute('value'); c.textContent = c.hasAttribute('selected') ? without(n) : n; } };
-  const which = old?.qty > 1 ? picks(T.which, [h('sav-chip', { value: 'all', size: 'lg' }, fill(T.all_n, { n: old.qty })), h('sav-chip', { value: 'some', size: 'lg' }, old.qty > 2 ? T.only_some : T.only_one)], { value: 'all', required: true }) : null;
+  const which = old?.qty > 1 ? h('sav-radio-group', { class: 'one-of', appearance: 'buttons', 'aria-label': T.which, value: 'all' }, h('sav-radio', { value: 'all' }, h('span', {}, fill(T.all_n, { n: old.qty }))), h('sav-radio', { value: 'some' }, h('span', {}, old.qty > 2 ? T.only_some : T.only_one))) : null;
   const many = h('sav-number-input', { label: T.how_many, value: 1, min: 1, max: Math.max(1, (old?.qty || 2) - 1), hidden: true });
   const only = () => (which?.value === 'some' ? Math.min(old.qty - 1, Math.max(1, Number(many.value) || 1)) : 0);
   const qty = h('sav-number-input', { label: T.how_many, value: old?.qty || 1, min: 1, max: 20 });
@@ -121,7 +121,7 @@ function sums(d) {
   const row = (label, amount, more = null) => h('p', {}, h('span', {}, label, more ? h('small', { class: 'muted' }, ' ' + more) : null), amount === null ? null : h('span', {}, money(amount)));
   const each = (c) => fill(T.each, { a: money(c.each) });
   const rows = d.charges.filter((c) => c.amount || c.kind === 'person').map((c) => { const name = (C.second && c.name2) || c.name || T[c.key]; return c.kind === 'percent' ? row(`${name} ${new Intl.NumberFormat(C.locale).format(c.each)}%`, c.amount) : c.kind === 'bill' ? row(name, c.amount) : d.people ? row(name, c.amount, `${d.people} × ${money(c.each)}`) : row(name, null, `${each(c)}: ${T.to_count}`); });
-  if (d.discount) rows.push(row(T.discount, -d.discount));
+  if (d.discount) rows.push(row(T.subtotal, d.total + d.discount), row(d.percent ? [T.discount, h('small', { class: 'muted under' }, fill(T.discount_pc, { n: d.percent }))] : T.discount, -d.discount));
   return h('div', { class: 'so-sums' }, rows.length ? [row(T.dishes, d.dishes), rows] : null, h('p', { class: 'sum' }, h('span', {}, T.total), h('strong', {}, money(d.total))));
 }
 function state(d) {

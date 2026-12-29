@@ -27,15 +27,16 @@ function mail_settings(): ?array
     return $cfg;
 }
 
-function queue_mail(string $to, string $name, string $subject, string $html, string $text, int $minutes = 2880): void
+/** $more: from_name (instead of the usual one), reply_to, file (the bytes of a PDF) and file_name. */
+function queue_mail(string $to, string $name, string $subject, string $html, string $text, int $minutes = 2880, array $more = []): void
 {
     if (!filter_var($to, FILTER_VALIDATE_EMAIL)) return;
     if (!mail_settings()) {
         if (config_value('debug', false)) error_log("OpenBistro mail (not sent, no SMTP) to $to: $subject\n$text");
         return;
     }
-    q('INSERT INTO ' . t('outbox') . ' (to_email, to_name, subject, html, text, next_at, expires_at) VALUES (?,?,?,?,?,?,?)',
-        [$to, mb_substr($name, 0, 80), mb_substr($subject, 0, 250), $html, $text, now_utc(), gmdate('Y-m-d H:i:s', time() + $minutes * 60)]);
+    q('INSERT INTO ' . t('outbox') . ' (to_email, to_name, subject, html, text, next_at, expires_at, from_name, reply_to, file_name, file) VALUES (?,?,?,?,?,?,?,?,?,?,?)',
+        [$to, mb_substr($name, 0, 80), mb_substr($subject, 0, 250), $html, $text, now_utc(), gmdate('Y-m-d H:i:s', time() + $minutes * 60), mb_substr($more['from_name'] ?? '', 0, 110), $more['reply_to'] ?? '', $more['file_name'] ?? '', $more['file'] ?? null]);
     flush_outbox_later();
 }
 
@@ -74,7 +75,7 @@ function flush_outbox(): void
             // what expires first goes first: a sign-in code does not wait for the other emails
             $rows = q('SELECT * FROM ' . t('outbox') . ' WHERE next_at <= ? ORDER BY expires_at, id LIMIT 10', [now_utc()])->fetchAll();
             if (!$rows) break;
-            $messages = array_map(fn($r) => ['to' => $r['to_email'], 'name' => $r['to_name'], 'subject' => $r['subject'], 'html' => $r['html'], 'text' => $r['text']], $rows);
+            $messages = array_map(fn($r) => ['to' => $r['to_email'], 'name' => $r['to_name'], 'subject' => $r['subject'], 'html' => $r['html'], 'text' => $r['text'], 'from_name' => $r['from_name'], 'reply_to' => $r['reply_to'], 'file_name' => $r['file_name'], 'file' => $r['file']], $rows);
             $stop = false;
             smtp_send_all(mail_settings(), $messages, function (int $i, array $r) use ($rows, &$stop): void {
                 $row = $rows[$i];
@@ -111,6 +112,8 @@ const MAIL_TEXT = [
         'book_cancelled_subject' => 'Prenotazione annullata da {venue}', 'book_cancelled_title' => 'Prenotazione annullata', 'book_cancelled_body' => '{venue} non può accogliere la tua prenotazione: {when}, {people}.',
         'book_call' => 'Per qualsiasi cosa: {phone}', 'book_button' => 'Vedi o annulla', 'book_link' => 'Se cambi programma, annullala da qui: libererai il tavolo per altri.',
         'book_new_subject' => 'Nuova prenotazione: {name}, {when}', 'book_new_title' => 'Nuova prenotazione', 'book_gone_subject' => 'Prenotazione annullata: {name}, {when}', 'book_gone_title' => 'Un cliente ha annullato', 'book_new_body' => '{name}, {people}, {when}. Telefono: {phone}.', 'book_new_note' => 'Nota: {note}', 'book_new_ask' => 'Aspetta la tua conferma.', 'book_new_button' => 'Apri le prenotazioni', 'person' => '1 persona', 'people' => '{n} persone',
+        'slip_subject' => 'Il tuo conto da {venue}', 'slip_title' => 'Grazie della visita', 'slip_body' => 'Ecco il tuo conto da {venue}, {when}. Lo trovi completo in allegato, in PDF.', 'slip_total' => 'Totale', 'slip_number' => 'N. {number}', 'slip_file' => 'Il documento allegato non è fiscale.',
+        'slip_foot' => 'Email mandata da {venue} con OpenBistro, all’indirizzo che è stato dato al locale. Serve solo per questo invio: non lo conserviamo.', 'slip_answer' => 'Se rispondi, scrivi a {email}.', 'slip_no_answer' => 'Non rispondere a questo messaggio.',
         'reason' => 'Motivo: {reason}', 'appeal' => 'Per chiedere spiegazioni o contestare la decisione scrivi da https://www.saveriomorelli.com/contact-me/',
         'roles' => ['owner' => 'Titolare', 'manager' => 'Responsabile', 'waiter' => 'Sala', 'kitchen' => 'Cucina', 'bar' => 'Bar', 'cashier' => 'Cassa'],
     ],
@@ -131,6 +134,8 @@ const MAIL_TEXT = [
         'book_cancelled_subject' => 'Booking cancelled by {venue}', 'book_cancelled_title' => 'Booking cancelled', 'book_cancelled_body' => '{venue} cannot take your booking: {when}, {people}.',
         'book_call' => 'For anything else: {phone}', 'book_button' => 'See it or cancel it', 'book_link' => 'If your plans change, cancel it from here: the table will be free for others.',
         'book_new_subject' => 'New booking: {name}, {when}', 'book_new_title' => 'New booking', 'book_gone_subject' => 'Booking cancelled: {name}, {when}', 'book_gone_title' => 'A customer has cancelled', 'book_new_body' => '{name}, {people}, {when}. Phone: {phone}.', 'book_new_note' => 'Note: {note}', 'book_new_ask' => 'It is waiting for your answer.', 'book_new_button' => 'Open the bookings', 'person' => '1 person', 'people' => '{n} people',
+        'slip_subject' => 'Your bill from {venue}', 'slip_title' => 'Thank you for your visit', 'slip_body' => 'Here is your bill from {venue}, {when}. You find it in full in the attached PDF.', 'slip_total' => 'Total', 'slip_number' => 'No. {number}', 'slip_file' => 'The attached document is not a fiscal one.',
+        'slip_foot' => 'Email sent by {venue} with OpenBistro, to the address given to the venue. It is only used to send this: we do not keep it.', 'slip_answer' => 'If you reply, you write to {email}.', 'slip_no_answer' => 'Please do not reply to this message.',
         'reason' => 'Reason: {reason}', 'appeal' => 'To ask for an explanation or challenge the decision, write from https://www.saveriomorelli.com/contact-me/',
         'roles' => ['owner' => 'Owner', 'manager' => 'Manager', 'waiter' => 'Floor staff', 'kitchen' => 'Kitchen', 'bar' => 'Bar', 'cashier' => 'Till'],
     ],
@@ -147,19 +152,19 @@ function fill(string $s, array $vars): string
     return strtr($s, $map); // in one pass: a name like "{code}" is never filled in again
 }
 
-/** Also used by ../identity/identity.php. */
-function mail_layout(string $lang, string $title, array $blocks): string
+/** Also used by ../identity/identity.php. An email that speaks for a venue has its name ($venue) in place of ours, and its own words at the end. */
+function mail_layout(string $lang, string $title, array $blocks, string $venue = '', string $foot = ''): string
 {
     return '<!DOCTYPE html><html lang="' . e($lang) . '"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>' . e($title) . '</title></head>'
         . '<body style="margin:0;padding:0;background:#FBF6EC;font-family:-apple-system,BlinkMacSystemFont,\'Segoe UI\',Roboto,Helvetica,Arial,sans-serif;color:#1B2B30">'
         . '<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#FBF6EC"><tr><td align="center" style="padding:32px 16px">'
         . '<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:560px">'
-        . '<tr><td style="padding:0 4px 18px"><img src="' . e(app_url()) . 'icons/icon-192.png" width="44" height="44" alt="" style="vertical-align:middle"> '
-        . '<span style="font-size:20px;font-weight:800;vertical-align:middle;letter-spacing:-.02em">OpenBistro</span></td></tr>'
+        . ($venue !== '' ? '<tr><td style="padding:0 4px 18px;font-size:21px;font-weight:800;line-height:1.25;letter-spacing:-.02em">' . e($venue) . '</td></tr>' : '<tr><td style="padding:0 4px 18px"><img src="' . e(app_url()) . 'icons/icon-192.png" width="44" height="44" alt="" style="vertical-align:middle"> '
+        . '<span style="font-size:20px;font-weight:800;vertical-align:middle;letter-spacing:-.02em">OpenBistro</span></td></tr>')
         . '<tr><td style="background:#ffffff;padding:28px 28px 26px;border:1px solid #EADFCB;border-radius:14px;font-size:15px;line-height:1.55">'
         . '<h1 style="margin:0 0 16px;font-size:22px;line-height:1.25;letter-spacing:-.02em">' . e($title) . '</h1>'
         . implode('', $blocks)
-        . '</td></tr><tr><td style="padding:16px 4px 0;font-size:12px;color:#5D6B6F">' . e(mail_t($lang)['footer']) . '</td></tr>'
+        . '</td></tr><tr><td style="padding:16px 4px 0;font-size:12px;color:#5D6B6F">' . e($foot !== '' ? $foot : mail_t($lang)['footer']) . '</td></tr>'
         . '</table></td></tr></table></body></html>';
 }
 
@@ -262,7 +267,7 @@ function send_booking_notice(array $v, array $b): void
 
 /**
  * Sends the messages over one SMTP connection. Each message: to, name, subject, html, text and optionally headers
- * (extra header lines). Returns one ['ok' => bool, 'temp' => bool, 'error' => string] per message, in the same order.
+ * (extra header lines), from_name, reply_to, file and file_name (a PDF). Returns one ['ok' => bool, 'temp' => bool, 'error' => string] per message, in the same order.
  *
  * temp = the server said "not now" (a 4xx reply: too many messages, greylisting, mailbox busy) or the connection
  * failed: the message should be tried again later. A temporary error stops the batch at once (the server is throttling
@@ -281,7 +286,7 @@ function smtp_send_all(?array $cfg, array $messages, ?callable $after = null, in
             if (!$first && $pauseMs > 0) usleep($pauseMs * 1000);
             $first = false;
             try {
-                $c->send($m['to'], $m['name'] ?? '', $m['subject'], $m['html'], $m['text'], $m['headers'] ?? []);
+                $c->send($m['to'], $m['name'] ?? '', $m['subject'], $m['html'], $m['text'], $m['headers'] ?? [], $m);
                 $out[$i] = ['ok' => true, 'temp' => false, 'error' => ''];
             } catch (Throwable $e) {
                 $temp = smtp_error_is_temporary($e->getMessage());
@@ -362,7 +367,7 @@ final class ObSmtp
         $this->expect($ok, $what);
     }
 
-    public function send(string $to, string $name, string $subject, string $html, string $text, array $extra = []): void
+    public function send(string $to, string $name, string $subject, string $html, string $text, array $extra = [], array $more = []): void
     {
         $from = (string)$this->c['from_email'];
         $this->cmd('MAIL FROM:<' . $from . '>', 250);
@@ -372,19 +377,27 @@ final class ObSmtp
         $domain = substr(strrchr($from, '@') ?: '@localhost', 1);
         $h = [
             'Date: ' . date('r'),
-            'From: ' . self::addr($from, (string)($this->c['from_name'] ?? APP_NAME)),
+            'From: ' . self::addr($from, (string)(($more['from_name'] ?? '') ?: ($this->c['from_name'] ?? APP_NAME))),
             'To: ' . self::addr($to, $name),
             'Subject: =?UTF-8?B?' . base64_encode($subject) . '?=',
             'Message-ID: <' . bin2hex(random_bytes(16)) . '@' . $domain . '>',
             'MIME-Version: 1.0',
         ];
-        if (!empty($this->c['reply_to']) && filter_var($this->c['reply_to'], FILTER_VALIDATE_EMAIL)) $h[] = 'Reply-To: ' . self::addr((string)$this->c['reply_to']);
+        $answer = (string)(($more['reply_to'] ?? '') ?: ($this->c['reply_to'] ?? ''));
+        if (filter_var($answer, FILTER_VALIDATE_EMAIL)) $h[] = 'Reply-To: ' . self::addr($answer);
         foreach ($extra as $line) $h[] = str_replace(["\r", "\n"], '', (string)$line);
-        $h[] = 'Content-Type: multipart/alternative; boundary="' . $b . '"';
+        $file = (string)($more['file'] ?? '');
+        $h[] = $file === '' ? 'Content-Type: multipart/alternative; boundary="' . $b . '"' : 'Content-Type: multipart/mixed; boundary="' . $b . '-m"';
         $part = fn(string $type, string $body) => '--' . $b . "\r\nContent-Type: " . $type . "; charset=UTF-8\r\nContent-Transfer-Encoding: base64\r\n\r\n"
             . rtrim(chunk_split(base64_encode($body), 76, "\r\n")) . "\r\n";
         // Base64 lines never start with a dot: no dot-stuffing needed
-        $this->cmd(implode("\r\n", $h) . "\r\n\r\n" . $part('text/plain', $text) . $part('text/html', $html) . '--' . $b . "--\r\n.", 250, 'message refused');
+        $body = $part('text/plain', $text) . $part('text/html', $html) . '--' . $b . "--\r\n";
+        if ($file !== '') {
+            $name = preg_replace('/[^A-Za-z0-9._-]+/', '-', (string)($more['file_name'] ?? '')) ?: 'file.pdf';
+            $body = '--' . $b . "-m\r\nContent-Type: multipart/alternative; boundary=\"" . $b . "\"\r\n\r\n" . $body . '--' . $b . "-m\r\nContent-Type: application/pdf; name=\"" . $name . "\"\r\nContent-Disposition: attachment; filename=\"" . $name . "\"\r\nContent-Transfer-Encoding: base64\r\n\r\n"
+                . chunk_split(base64_encode($file), 76, "\r\n") . '--' . $b . "-m--\r\n";
+        }
+        $this->cmd(implode("\r\n", $h) . "\r\n\r\n" . $body . '.', 250, 'message refused');
     }
 
     private static function addr(string $email, string $name = ''): string

@@ -128,7 +128,7 @@ function public_url(array $v): string
 function page_out(array $v): array
 {
     return ['slug' => $v['slug'], 'url' => $v['slug'] ? public_url($v) : null, 'suggested' => $v['slug'] ?: free_slug(slug($v['name']), (int)$v['id']), 'public' => (bool)$v['menu_public'], 'index' => (bool)$v['menu_index'], 'about' => $v['about'], 'lang' => $v['lang'], 'lang2' => $v['lang2'],
-        'soldOutHide' => (bool)$v['soldout_hide'], 'hours' => hours_of($v), 'special' => specials_of($v)];
+        'soldOutHide' => (bool)$v['soldout_hide']];
 }
 
 /** Seven lists of ["HH:MM", "HH:MM"], Monday first. A time to that comes before the time from is of the next day. */
@@ -136,6 +136,12 @@ function hours_of(array $v): array
 {
     $h = json_decode((string)$v['hours'], true);
     return is_array($h) && count($h) === 7 ? $h : array_fill(0, 7, []);
+}
+
+/** Has the venue written when it is open? Without it nobody can choose a time to book. */
+function has_hours(array $v): bool
+{
+    return array_filter(hours_of($v)) || array_filter(array_column(specials_of($v), 'hours'));
 }
 
 function hours_input(array $b): string
@@ -345,21 +351,31 @@ function menu_route(string $r): void
             same_revision($v);
             send_json(['ok' => true, 'rev' => (string)$v['rev']] + menu_of($v) + ['soldOutHide' => (bool)$v['soldout_hide'], 'lang2' => $v['lang2']] + (can($m['role'], 'menu.edit') ? ['page' => page_out($v), 'taxes' => taxes_of($v)] : []));
 
-        case 'menu.settings': // {venue, slug, public, index, about, lang, lang2, soldOutHide, hours}
+        case 'menu.settings': // {venue, slug, public, index, about, lang, lang2, soldOutHide}
             $u = writer();
             [$v] = my_venue(venue_id(), $u, 'menu.edit');
             $b = body();
             $slug = slug(s($b, 'slug', 80)) ?: slug($v['name']);
             if (strlen($slug) < 3) fail('slug_short', 422);
-            $hours = hours_input($b);
             $lang = s($b, 'lang', 2);
             $lang2 = s($b, 'lang2', 2);
             if (!in_array($lang, MENU_LANGS, true) || ($lang2 !== '' && (!in_array($lang2, MENU_LANGS, true) || $lang2 === $lang))) fail('bad_request', 422);
-            atomic(function () use ($v, $b, $slug, $hours, $lang, $lang2): void {
+            atomic(function () use ($v, $b, $slug, $lang, $lang2): void {
                 if (q('SELECT 1 FROM ' . t('venues') . ' WHERE slug = ? AND id <> ? FOR UPDATE', [$slug, $v['id']])->fetchColumn()) fail('slug_taken', 409);
-                q('UPDATE ' . t('venues') . ' SET slug = ?, menu_public = ?, menu_index = ?, about = ?, lang = ?, lang2 = ?, soldout_hide = ?, hours = ?, rev = rev + 1 WHERE id = ?', [$slug, (int)!empty($b['public']), (int)!empty($b['index']), s($b, 'about', 400), $lang, $lang2, (int)!empty($b['soldOutHide']), $hours, $v['id']]);
+                q('UPDATE ' . t('venues') . ' SET slug = ?, menu_public = ?, menu_index = ?, about = ?, lang = ?, lang2 = ?, soldout_hide = ?, rev = rev + 1 WHERE id = ?', [$slug, (int)!empty($b['public']), (int)!empty($b['index']), s($b, 'about', 400), $lang, $lang2, (int)!empty($b['soldOutHide']), $v['id']]);
             });
             send_json(['ok' => true, 'page' => page_out(venue_row((int)$v['id']))]);
+
+        case 'hours.save': // {venue, hours: seven lists of [from, to], Monday first}
+            $u = writer();
+            $hours = hours_input(body());
+            $v = atomic(function () use ($u, $hours): array {
+                [$v] = lock_venue(venue_id(), $u, 'venue.edit');
+                q('UPDATE ' . t('venues') . ' SET hours = ?, rev = rev + 1 WHERE id = ?', [$hours, $v['id']]);
+                return venue_row((int)$v['id']);
+            });
+            $today = venue_now($v);
+            send_json(['ok' => true, 'hours' => hours_of($v), 'outside' => bookings_outside($v, $today->format('Y-m-d'), $today->modify('+1 year')->format('Y-m-d'))]);
 
         case 'special.save': // {venue, was? (the first day of the one that changes), from, to, closed, hours: [[from, to]], note}
         case 'special.delete': // {venue, was}
