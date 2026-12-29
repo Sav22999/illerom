@@ -1,9 +1,0 @@
-<FilesMatch "^(db|engine)\.php$">
-    Order allow,deny
-    Deny from all
-</FilesMatch>
-
-# Not a page: keep it out of search results
-<IfModule mod_headers.c>
-    Header set X-Robots-Tag "noindex, nofollow"
-</IfModule>

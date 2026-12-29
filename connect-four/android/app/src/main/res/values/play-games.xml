@@ -1,6 +1,0 @@
-<?xml version="1.0" encoding="utf-8"?>
-<!-- Google Play Games: the id of the game and, for each achievement of the page (achievement_ID), the id Google gave it.
-     Empty: the app works as before, without Play Games. Written by tools/play-games.py -->
-<resources>
-    <string name="game_services_project_id" translatable="false"></string>
-</resources>

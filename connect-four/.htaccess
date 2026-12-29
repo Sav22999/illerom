@@ -1,8 +1,22 @@
-Options -Indexes
+# DiscHop was here until 29 December 2026: it lives in ../dischop/ (see "The old address" in its README.md)
+RewriteEngine On
+RewriteBase /connect-four/
 
-AddType application/manifest+json .webmanifest
+# without the final slash too (the server would add it leaving https)
+RewriteOptions AllowNoSlash
+RewriteCond %{REQUEST_URI} ^/connect-four$
+RewriteRule ^ https://%{HTTP_HOST}/dischop/ [R=301,L]
 
-<FilesMatch "^db\.php$">
-    Order allow,deny
-    Deny from all
-</FilesMatch>
+# The new app comes here only on the way back from SavAccount
+RewriteCond %{HTTP_USER_AGENT} DiscHopApp
+RewriteRule ^ index.php [L]
+
+# The apps installed before open only pages of this folder: they get the game here, and so does whatever a page asks for by
+# itself (a page left open, the service worker of the Android app, which does not say its name)
+RewriteCond %{REQUEST_METHOD} !^(GET|HEAD)$ [OR]
+RewriteCond %{HTTP_USER_AGENT} "ConnectFourApp|; wv\)" [OR]
+RewriteCond %{HTTP:Sec-Fetch-Mode} !^(navigate)?$
+RewriteRule ^(.*)$ /dischop/$1 [L]
+
+# Everyone else goes to the new address
+RewriteRule ^ index.php [L]

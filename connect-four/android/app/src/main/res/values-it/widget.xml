@@ -1,7 +1,0 @@
-<?xml version="1.0" encoding="utf-8"?>
-<!-- Written by native/android/generate.mjs: do not edit by hand. -->
-<resources>
-    <string name="widget_name">La tua partita</string>
-    <string name="widget_about">Le pedine della tua partita, e la sfida del giorno.</string>
-    <string name="widget_first">Apri l’app per cominciare.</string>
-</resources>
