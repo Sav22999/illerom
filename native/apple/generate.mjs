@@ -105,7 +105,7 @@ if (!process.argv.includes('--no-icons')) draw(only);
 // ------------------------------------------------------------------ links of the site that open in the apps
 if (team) {
   for (const a of only) write(path.join(HERE, 'Links', `${a.slug}.entitlements`), entitlements(`	<key>com.apple.developer.associated-domains</key><array><string>applinks:www.illerom.eu</string></array>`));
-  write(path.join(ROOT, '.well-known/apple-app-site-association'), JSON.stringify({ applinks: { details: only.map((a) => ({ appIDs: [`${team}.${bundle(a)}`], components: [{ '/': `/${a.slug}/api/*`, exclude: true }, { '/': `/${a.slug}/*` }] })) } }, null, 2) + '\n');
+  write(path.join(ROOT, '.well-known/apple-app-site-association'), JSON.stringify({ applinks: { details: only.map((a) => ({ appIDs: [`${team}.${bundle(a)}`], components: [a.slug, a.apple.was].filter(Boolean).flatMap((s) => [{ '/': `/${s}/api/*`, exclude: true }, { '/': `/${s}/*` }]) })) } }, null, 2) + '\n');
 }
 function entitlements(inside) {
   return `<?xml version="1.0" encoding="UTF-8"?>\n<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">\n<plist version="1.0">\n<dict>\n${inside}\n</dict>\n</plist>\n`;
@@ -154,7 +154,7 @@ for (const a of only) {
     MARKETING_VERSION: a.apple.version,
   };
   configs(a.slug, {
-    ...facts, ILLEROM_CAMERA: a.apple.camera ? 'YES' : 'NO', ILLEROM_FILE: t, PRODUCT_NAME: '$(ILLEROM_FILE)', PRODUCT_BUNDLE_IDENTIFIER: bundle(a), INFOPLIST_KEY_LSApplicationCategoryType: `public.app-category.${a.apple.category}`,
+    ...facts, ...(a.apple.was ? { ILLEROM_WAS: a.apple.was } : {}), ILLEROM_CAMERA: a.apple.camera ? 'YES' : 'NO', ILLEROM_FILE: t, PRODUCT_NAME: '$(ILLEROM_FILE)', PRODUCT_BUNDLE_IDENTIFIER: bundle(a), INFOPLIST_KEY_LSApplicationCategoryType: `public.app-category.${a.apple.category}`,
     ...(a.apple.camera ? { INFOPLIST_KEY_NSCameraUsageDescription: CAMERA.en } : {}),
     ...(team ? { CODE_SIGN_ENTITLEMENTS: `Links/${a.slug}.entitlements` } : {}), 'CODE_SIGN_ENTITLEMENTS[sdk=macosx*]': team ? `Links/Mac-${a.slug}.entitlements` : 'Mac.entitlements',
   }, {});

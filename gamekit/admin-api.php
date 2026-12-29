@@ -86,7 +86,7 @@ function gk_admin_row(array $x): array
 }
 
 /** The games that use GameKit: their folders, next to gamekit/. */
-const GK_GAMES = ['chess', 'sudoku', 'prism-mine', 'letterhop', 'sea-battle', 'connect-four', 'faceguess', 'jigsaw'];
+const GK_GAMES = ['chess', 'sudoku', 'prism-mine', 'letterhop', 'sea-battle', 'dischop', 'faceguess', 'jigsaw'];
 
 /**
  * Where a game keeps its accounts: [host, database, prefix] read from its credentials (the file named by its environment

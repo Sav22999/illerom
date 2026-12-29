@@ -3,7 +3,7 @@
 #   by hand only (Actions › Android release › Run workflow), with the apps to build: "chess,sudoku" or "all"
 #
 # The keys never enter the repository. Each app reads four secrets of the repository (Settings › Secrets and variables ›
-# Actions), named after its folder in capitals with "_" for "-" (connect-four → CONNECT_FOUR):
+# Actions), named after its folder in capitals with "_" for "-" (prism-mine → PRISM_MINE; dischop has those of its old name, CONNECT_FOUR):
 #   <APP>_KEYSTORE_BASE64    the .jks file in base64 (base64 -i chess-upload.jks | pbcopy)
 #   <APP>_KEYSTORE_PASSWORD  the password of the .jks
 #   <APP>_KEY_ALIAS          the alias of the upload key
@@ -26,7 +26,7 @@ on:
       apps:
         description: 'Apps to build (folder names, comma separated) or "all"'
         required: true
-        default: chess,sudoku,prism-mine,letterhop,sea-battle,connect-four,faceguess
+        default: chess,sudoku,prism-mine,letterhop,sea-battle,dischop,faceguess
       play:
         description: 'Google Play Console: upload the .aab as a DRAFT release on this track (nothing is sent for review)'
         type: choice
@@ -89,7 +89,7 @@ jobs:
         run: |
           v=$(grep -o 'gradle-[0-9.]*-bin' gradle/wrapper/gradle-wrapper.properties | sed 's/gradle-//; s/-bin//')
           echo "version=$v" >> "$GITHUB_OUTPUT"
-          echo "secret=$(echo '${{ matrix.app }}' | tr 'a-z-' 'A-Z_')" >> "$GITHUB_OUTPUT"
+          echo "secret=$(echo '${{ matrix.app }}' | sed 's/^dischop$/connect-four/' | tr 'a-z-' 'A-Z_')" >> "$GITHUB_OUTPUT"
 
       - uses: gradle/actions/setup-gradle@v5
         with:

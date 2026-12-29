@@ -17,6 +17,8 @@ require ROOT . '/include/services.php';
 $site = require ROOT . '/data/site.php';
 $projects = require ROOT . '/data/projects.php';
 $strings = require ROOT . '/data/strings.php';
+// projects that changed name: their old addresses still work (the QR codes already printed, too)
+$renamed = ['connect-four' => 'dischop'];
 
 // errors: Apache sends each one here (ErrorDocument in .htaccess), and the rewrite sends here a file that is not there in
 // the folder of a project. A project or an API is answered there; for the rest $err_code says what the portal shows
@@ -39,9 +41,11 @@ if (!$err_code && ($path === '/llms.txt' || $path === '/llms-full.txt')) {
 
 // short addresses for the QR codes: /a/<slug> goes to the Android app on Google Play. The codes carry them in capitals,
 // which take less room in a QR code (tools/getapp-qr.py)
-if (!$err_code && preg_match('#^/a/([a-z0-9-]+)/?$#i', $path, $m) && !empty($projects[strtolower($m[1])]['play'])) {
+$a = preg_match('#^/a/([a-z0-9-]+)/?$#i', $path, $m) ? strtolower($m[1]) : '';
+$a = $renamed[$a] ?? $a;
+if (!$err_code && !empty($projects[$a]['play'])) {
     header('Cache-Control: no-cache');
-    header('Location: https://play.google.com/store/apps/details?id=' . $projects[strtolower($m[1])]['play']
+    header('Location: https://play.google.com/store/apps/details?id=' . $projects[$a]['play']
         . '&referrer=' . rawurlencode('utm_source=illerom&utm_medium=web_qr'), true, 302);
     return;
 }
@@ -67,6 +71,10 @@ if (!$err_code && preg_match('#^/((?:projects/[a-z0-9-]+|about|privacy|terms|sta
 // without the final slash, or the list of projects (which is the home page)
 if (!$err_code && preg_match('#^/(it|en)((?:/projects/[a-z0-9-]+|/about|/privacy|/terms|/status|/typeface|/logos)?)$#', $path, $m)) {
     header('Location: /' . $m[1] . $m[2] . '/', true, 301);
+    return;
+}
+if (!$err_code && preg_match('#^/(it|en)/projects/([a-z0-9-]+)/$#', $path, $m) && isset($renamed[$m[2]])) {
+    header('Location: /' . $m[1] . '/projects/' . $renamed[$m[2]] . '/', true, 301);
     return;
 }
 // SavOffice and its apps have a site of their own

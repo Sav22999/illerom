@@ -60,7 +60,7 @@ for Google Play (`android/`).
   English too (the XP for passing is paid once per course). If score is 100%, the title displays “Certificate of
   completion with honours”; otherwise “Certificate of completion”. The score is displayed in points out of 10.
 - **Games**: nine level-based mini-games focused on code: *Who is the tag?*, *Tagdoku* (4×4, 9×9, 16×16), *Four in a
-  row* (Connect Four mechanics with questions: correct answers drop a green disc, incorrect answers drop a red disc),
+  row* (four-in-a-row mechanics with questions: correct answers drop a green disc, incorrect answers drop a red disc),
   *CSS Chessboard* (from 3×3 up to 10×10), *Line hop* (drag-and-drop lines), *Right shade* (CSS colours), *Selector
   duel* (specificity), *Flex lab*, and *What does it print?* (JavaScript output). Games award bonus Sparks up to a daily
   cap.

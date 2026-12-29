@@ -1,0 +1,14 @@
+{
+  "slug": "connect-four",
+  "was": "connect-four",
+  "name": "DiscHop",
+  "prefix": "c4_",
+  "rooms": "c4_",
+  "chat": true,
+  "env": "DISCHOP_CREDENTIALS",
+  "accent": "#D946EF",
+  "daily": true,
+  "lessons": 0,
+  "par": [180, 210, 240, 300, 360, 420, 480],
+  "tips": {"hint": 9, "undo": 4}
+}

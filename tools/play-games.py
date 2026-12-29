@@ -17,7 +17,7 @@ from PIL import Image
 
 ROOT = Path(__file__).resolve().parent.parent
 CHROME = os.environ.get('CHROME', '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome')
-KIT = ['chess', 'connect-four', 'faceguess', 'jigsaw', 'letterhop', 'prism-mine', 'sea-battle', 'sudoku']
+KIT = ['chess', 'dischop', 'faceguess', 'jigsaw', 'letterhop', 'prism-mine', 'sea-battle', 'sudoku']
 DATA = json.loads((ROOT / 'tools/play-games.json').read_text(encoding='utf-8'))
 LOCALES = {'it': 'it-IT', 'es': 'es-ES', 'fr': 'fr-FR', 'de': 'de-DE', 'pt': 'pt-BR', 'zh': 'zh-CN', 'ru': 'ru-RU', 'ar': 'ar'}
 SIZE = 512

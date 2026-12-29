@@ -407,7 +407,9 @@ function sav_enabled(): bool
 
 function sav_redirect_uri(): string
 {
-    return app_url() . 'api/?r=auth.sav.callback';
+    $url = app_url();
+    if (ident('sav_folder')) $url = preg_replace('#^(https?://[^/]+)/.*$#', '$1', $url) . ident('sav_folder');
+    return $url . 'api/?r=auth.sav.callback';
 }
 
 function ident_b64u(string $s): string

@@ -1,0 +1,38 @@
+# DiscHop
+
+> Four in a row, in the colours you like. The classic four-in-a-row: with a friend and a code, with a random opponent, on the same device or against the computer.
+
+DiscHop is one of the open projects of Illerom (https://www.illerom.eu), by Saverio Morelli: free, without adverts or third-party tracking.
+
+## What it does
+
+- 300 levels against the computer, a daily game and Survival
+- Rooms with a code, random opponents and chat
+- Friends, badges and rankings; an account only if you want one
+
+## Facts
+
+- Status: Stable (It does what it promises and changes little.)
+- Account: Optional
+- Works offline: yes
+- Languages: English, Italian, French, German, Spanish
+- Android: https://play.google.com/store/apps/details?id=com.saverio.connectfour
+- For computers: Mac https://github.com/Sav22999/illerom/releases/download/mac-dischop-v1.2.0/DiscHop.dmg
+- Price: free, no adverts
+- Open it: https://www.illerom.eu/dischop/
+- Page: https://www.illerom.eu/en/projects/dischop/
+- Source code: https://github.com/Sav22999/illerom/tree/main/dischop
+- Privacy: https://www.illerom.eu/dischop/privacy.html
+
+## Pages
+
+- [DiscHop](https://www.illerom.eu/dischop/): the app itself
+- [About DiscHop](https://www.illerom.eu/en/projects/dischop/): its page on Illerom, with screenshots (Italian: https://www.illerom.eu/it/projects/dischop/)
+- [Privacy](https://www.illerom.eu/dischop/privacy.html)
+
+## Optional
+
+- [Sitemap](https://www.illerom.eu/dischop/sitemap.xml)
+- [Illerom](https://www.illerom.eu/llms.txt): the portal and every other project
+- [Source code](https://github.com/Sav22999/illerom/tree/main/dischop)
+- [Contact](https://www.saveriomorelli.com/contact-me/)

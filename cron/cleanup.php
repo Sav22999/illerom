@@ -1,7 +1,7 @@
 <?php
 /*
  * Daily clean-up: see README.md.
- * Games (Connect Four, Chess, FaceGuess, Sea Battle, Prism Mine): deletes the rooms with no changes and no connected player
+ * Games (DiscHop, Chess, FaceGuess, Sea Battle, Prism Mine): deletes the rooms with no changes and no connected player
  * for ROOM_RETENTION_HOURS; players, chat and cards go with them through the foreign keys. Closed reports and blocks go after a year.
  * Apps (FoodTrack, Giftwise, Fucina, ThinkHop, Forkville, MyCurriculum, Shhanta, OpenBistro): deletes expired sessions and old sign-in attempts
  * and blanks the IP and browser still stored on sessions from older versions. It never touches the users' own data.
@@ -12,7 +12,7 @@
  */
 
 const ROOM_RETENTION_HOURS = 24;
-const GAMES = ['c4' => 'connect-four', 'chess' => 'chess', 'fg' => 'faceguess', 'sb' => 'sea-battle', 'pm' => 'prism-mine']; // table prefix => project
+const GAMES = ['c4' => 'dischop', 'chess' => 'chess', 'fg' => 'faceguess', 'sb' => 'sea-battle', 'pm' => 'prism-mine']; // table prefix => project
 const APPS = ['foodtrack' => 'ft_', 'giftwise' => 'gw_', 'fucina' => 'fc_', 'thinkhop' => 'th_', 'forkville' => 'fv_', 'mycurriculum' => 'mc_', 'shhanta' => 'shh_', 'openbistro' => 'ob_']; // project => default table prefix
 const NO_SESSION_DETAILS = ['thinkhop', 'forkville', 'mycurriculum', 'shhanta', 'openbistro']; // these apps never stored the IP and browser on their sessions: no such columns
 const PREPARING = ['openbistro']; // in testing, its database may still have to come: without a credentials.php it is skipped, not a failure
@@ -99,7 +99,7 @@ foreach (array_keys(APPS) as $project) {
 }
 
 // The games share one database: any of their connections reaches all the tables
-require __DIR__ . '/../connect-four/api/db.php';
+require __DIR__ . '/../dischop/api/db.php';
 require_once __DIR__ . '/../gamekit/safety.php';
 
 $age = 'NOW() - INTERVAL ' . ROOM_RETENTION_HOURS . ' HOUR';

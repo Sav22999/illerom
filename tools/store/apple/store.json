@@ -87,8 +87,8 @@
    "dots": true
   }
  },
- "connect-four": {
-  "name": "Connect Four",
+ "dischop": {
+  "name": "DiscHop",
   "look": {
    "type": "Fredoka",
    "text": "Nunito",

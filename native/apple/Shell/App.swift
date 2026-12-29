@@ -6,6 +6,8 @@ enum App {
     static let slug = key("IlleromSlug"), name = key("CFBundleDisplayName"), agent = key("IlleromAgent")
     /// Everything of the app is under this folder of the site.
     static let folder = "/\(slug)/"
+    /// The folder it had before it changed name, when it did: its links and the return from SavAccount pass there, and the site sends them here.
+    private static let was = key("IlleromWas")
     static let start = URL(string: "https://\(host)\(key("IlleromStart"))")!
     /// The camera is used (FoodTrack reads barcodes): WebKit has it switched off for Mac Catalyst.
     static let camera = key("IlleromCamera") == "YES"
@@ -14,7 +16,7 @@ enum App {
     private static func key(_ k: String) -> String { Bundle.main.object(forInfoDictionaryKey: k) as? String ?? "" }
 
     /// A page of this app, not the portal or another project.
-    static func owns(_ u: URL) -> Bool { u.scheme == "https" && u.host?.lowercased() == host && (u.path + "/").hasPrefix(folder) }
+    static func owns(_ u: URL) -> Bool { u.scheme == "https" && u.host?.lowercased() == host && ((u.path + "/").hasPrefix(folder) || !was.isEmpty && (u.path + "/").hasPrefix("/\(was)/")) }
 }
 
 @main

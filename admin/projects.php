@@ -24,7 +24,7 @@ $game = fn(string $slug): array => [
 ];
 
 $games = [];
-foreach (['chess', 'sudoku', 'prism-mine', 'connect-four', 'letterhop', 'jigsaw', 'sea-battle', 'faceguess'] as $s) $games[$s] = $game($s);
+foreach (['chess', 'sudoku', 'prism-mine', 'dischop', 'letterhop', 'jigsaw', 'sea-battle', 'faceguess'] as $s) $games[$s] = $game($s);
 
 return $games + [
     'thinkhop' => [

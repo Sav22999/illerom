@@ -86,11 +86,11 @@ const APPS = {
     use: `On the first page choose the computer, two players on this device, or online. Learn has twelve lessons; the daily challenge is the same for everyone. ${ONLINE()} ${CHAT('Next to the chat')} ${DELETE_GAME}`,
     langs: NINE, rules: 'Not a regulated field. Chess is in the public domain; the board and the pieces are drawn by us.', sale: COINS,
   },
-  'connect-four': {
+  dischop: {
     first: GAME,
     why: 'The classic game of four in a row for families and friends, without ads and without signing up: against a computer that gets better, on one device, or online.',
     use: `On the first page choose the computer, two players on this device, or online, then tap a column to drop a disc. The daily challenge is the same for everyone. ${ONLINE()} ${CHAT('Next to the chat')} ${DELETE_GAME}`,
-    langs: NINE, rules: 'Not a regulated field. The code and the drawings are ours; the app is not connected with any maker of board games.', sale: COINS,
+    langs: NINE, rules: 'Not a regulated field. The code and the drawings are ours; the app is not connected with any maker of board games. DiscHop is its new name since version 1.2.0.', sale: COINS,
   },
   'sea-battle': {
     first: GAME,

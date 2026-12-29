@@ -2,7 +2,7 @@
 # A new upload key for an Android app whose old one is lost (or its password is), for the reset request in Play Console
 # (Test e rilascia › Integrità dell'app › Firma dell'app › Chiave di caricamento › Richiedi reimpostazione).
 #   tools/android/new-upload-key.sh "<folder of the app's keys>" <file name>     e.g.
-#   tools/android/new-upload-key.sh ~/…/Keys/"Connect Four" connectfour
+#   tools/android/new-upload-key.sh ~/…/Keys/"Prism Mine" prismmine
 # It asks for the new password (typed twice, never shown), then in that folder:
 #   - moves the old <name>.jks and <name>.txt to <name>-old-<date>.jks/.txt (nothing is deleted)
 #   - creates <name>.jks (PKCS12, RSA 4096, alias "upload", valid 30 years: Play wants it past 2033)

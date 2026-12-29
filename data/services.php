@@ -18,7 +18,7 @@ return [
     'openbistro' => is_file(dirname(__DIR__) . '/openbistro/credentials.php') ? ['app' => ['ob_', 'Account e locali', 'Accounts and venues']] : [], // only its page until it has a database
     'shhanta' => ['app' => ['shh_', 'Account e gruppi', 'Accounts and groups']],
     'chess' => ['game' => ['chess_rooms', 'Partite online', 'Online matches']],
-    'connect-four' => ['game' => ['c4_rooms', 'Partite online', 'Online matches']],
+    'dischop' => ['game' => ['c4_rooms', 'Partite online', 'Online matches']],
     'faceguess' => ['game' => ['fg_rooms', 'Partite online', 'Online matches']],
     'sea-battle' => ['game' => ['sb_rooms', 'Partite online', 'Online matches']],
     'prism-mine' => ['game' => ['pm_rooms', 'Duelli online', 'Online duels']],

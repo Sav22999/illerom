@@ -113,11 +113,11 @@ return [
             'From HTML, CSS and JavaScript to Python, Java, SQL, Kotlin, Swift and Rust: levels that get harder, quick drills and small games. The Sparks you earn unlock certificates.',
             ['Courses on the web, languages and databases', 'A daily challenge with a ranking', 'The code you write stays in your browser']],
     ],
-    'connect-four' => [
-        'name' => 'Connect Four', 'accent' => '#D946EF', 'cat' => 'games', 'level' => 3, 'account' => 'optional', 'offline' => true, 'play' => 'com.saverio.connectfour',
-        'url' => '/connect-four/', 'source' => 'connect-four', 'privacy' => 'privacy.html', 'langs' => $five, 'shots' => 5, 'tablet' => 3, 'desk' => 3,
+    'dischop' => [
+        'name' => 'DiscHop', 'accent' => '#D946EF', 'cat' => 'games', 'level' => 3, 'account' => 'optional', 'offline' => true, 'play' => 'com.saverio.connectfour',
+        'url' => '/dischop/', 'source' => 'dischop', 'privacy' => 'privacy.html', 'langs' => $five, 'shots' => 5, 'tablet' => 3, 'desk' => 3,
         'it' => ['Quattro in fila, con i colori che vuoi.',
-            'Il classico Forza Quattro: con un amico tramite codice, con un avversario a caso, sullo stesso dispositivo o contro il computer.',
+            'Il classico gioco dei quattro in fila: con un amico tramite codice, con un avversario a caso, sullo stesso dispositivo o contro il computer.',
             ['300 livelli contro il computer, partita del giorno e Sopravvivenza', 'Stanze con codice, avversari a caso e chat', 'Amici, badge e classifiche; account solo se lo vuoi']],
         'en' => ['Four in a row, in the colours you like.',
             'The classic four-in-a-row: with a friend and a code, with a random opponent, on the same device or against the computer.',

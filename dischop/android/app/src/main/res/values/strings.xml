@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">DiscHop</string>
+    <string name="host_name" translatable="false">www.illerom.eu</string>
+    <string name="launch_url" translatable="false">https://www.illerom.eu/dischop/</string>
+    <string name="offline_title">No connection</string>
+    <string name="offline_text">DiscHop needs internet for online multiplayer matches. Check your network and try
+        again.
+    </string>
+    <string name="offline_retry">Try again</string>
+</resources>

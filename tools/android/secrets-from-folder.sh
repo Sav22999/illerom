@@ -23,7 +23,7 @@ WHERE=(--repo "$REPO")
 folder() {
   case "$1" in
     chess) echo Chess ;; sudoku) echo Sudoku ;; prism-mine) echo "Prism Mine" ;; letterhop) echo LetterHop ;;
-    sea-battle) echo "Sea Battle" ;; connect-four) echo "Connect Four" ;; faceguess) echo FaceGuess ;;
+    sea-battle) echo "Sea Battle" ;; dischop) echo "Connect Four" ;; faceguess) echo FaceGuess ;;
     thinkhop) echo ThinkHop ;; foodtrack) echo FoodTrack ;; giftwise) echo Giftwise ;; forkville) echo Forkville ;;
     fucina) echo Fucina ;; mycurriculum) echo MyCurriculum ;; openbistro) echo OpenBistro ;; shhanta) echo Shhanta ;;
     # the apps of SavOffice (savoffice/mobile/android): the name of the app
@@ -34,7 +34,7 @@ folder() {
 # value after "<label>:" in the .txt (first match, spaces around trimmed)
 field() { awk -v k="$2" 'BEGIN{IGNORECASE=1} { i=index($0,":"); if (i && tolower(substr($0,1,i-1))==k) { v=substr($0,i+1); gsub(/^[ \t]+|[ \t\r]+$/,"",v); print v; exit } }' "$1"; }
 
-[ $# -gt 0 ] || set -- chess sudoku prism-mine letterhop sea-battle connect-four faceguess
+[ $# -gt 0 ] || set -- chess sudoku prism-mine letterhop sea-battle dischop faceguess
 ok=0
 for app in "$@"; do
   sub=$(folder "$app")
@@ -52,7 +52,7 @@ for app in "$@"; do
   if ! KS_PASS=$store keytool -list -keystore "$jks" -storepass:env KS_PASS -alias "$alias" > /dev/null 2>&1; then
     echo "✗ $app: keytool refuses the password or the alias of $(basename "$jks")"; continue
   fi
-  P=$(echo "$app" | tr 'a-z-' 'A-Z_')
+  P=$(echo "$app" | sed 's/^dischop$/connect-four/' | tr 'a-z-' 'A-Z_') # the secrets have the name the game had before
   base64 -i "$jks" | gh secret set "${P}_KEYSTORE_BASE64" "${WHERE[@]}"
   printf %s "$store" | gh secret set "${P}_KEYSTORE_PASSWORD" "${WHERE[@]}"
   printf %s "$alias" | gh secret set "${P}_KEY_ALIAS" "${WHERE[@]}"

@@ -2,7 +2,7 @@
 
 `cleanup.php` performs two tasks:
 
-- **Games:** Deletes rooms for Connect Four, Chess, FaceGuess, Sea Battle and Prism Mine that have had no changes and no
+- **Games:** Deletes rooms for DiscHop, Chess, FaceGuess, Sea Battle and Prism Mine that have had no changes and no
   connected players for 24 hours, along with players, chat messages, and cards. Run once a day, data remains for at
   most ~48 hours since last activity: this matches the retention stated in privacy policies and store listings.
   Reports of players that an administrator has closed, and blocks between players, go after 12 months; a player who was
@@ -39,7 +39,7 @@ reminders to all pending players.
 ## Responses
 
 - `200` with cleanup summary, for example:
-  `{"ok": true, "deleted_rooms": {"connect-four": 3, "chess": 0, "faceguess": 1, "sea-battle": 0, "prism-mine": 0}, "deleted_expired": {"foodtrack": {"sessions_anonymised": 0, "sessions": 2, "attempts": 14}, "giftwise": {"sessions_anonymised": 0, "sessions": 0, "attempts": 5}, "fucina": {"sessions_anonymised": 0, "sessions": 1, "attempts": 2}, "thinkhop": {"sessions_anonymised": 0, "sessions": 0, "attempts": 1}}}`
+  `{"ok": true, "deleted_rooms": {"dischop": 3, "chess": 0, "faceguess": 1, "sea-battle": 0, "prism-mine": 0}, "deleted_expired": {"foodtrack": {"sessions_anonymised": 0, "sessions": 2, "attempts": 14}, "giftwise": {"sessions_anonymised": 0, "sessions": 0, "attempts": 5}, "fucina": {"sessions_anonymised": 0, "sessions": 1, "attempts": 2}, "thinkhop": {"sessions_anonymised": 0, "sessions": 0, "attempts": 1}}}`
 - `403` Invalid or missing key
 - `503` Missing `credentials.php` or key is too short
 - `500` Cleanup of at least one game or app failed (code in response, details in PHP error log) or database did not

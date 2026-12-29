@@ -7,6 +7,7 @@
 import { createHash, createPrivateKey, sign } from 'node:crypto';
 import fs from 'node:fs';
 import { join } from 'node:path';
+import { app } from '../../../native/facts.mjs';
 
 const [OUT, ...only] = process.argv.slice(2), { APPLE_API_KEY_ID: kid, APPLE_API_ISSUER_ID: iss, APPLE_API_KEY } = process.env;
 if (!OUT || !kid || !iss || !APPLE_API_KEY) { console.error('Usage: APPLE_API_KEY_ID=… APPLE_API_ISSUER_ID=… APPLE_API_KEY=<path> node tools/store/apple/upload.mjs <out dir> [app …]'); process.exit(1); }
@@ -31,9 +32,10 @@ const LOC = { en: 'en-GB', it: 'it', es: 'es-ES', de: 'de-DE', fr: 'fr-FR', pt: 
 const KIND = { iphone: ['IOS', 'APP_IPHONE_67'], ipad: ['IOS', 'APP_IPAD_PRO_3GEN_129'], mac: ['MAC_OS', 'APP_DESKTOP'] };
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms)), md5 = (b) => createHash('md5').update(b).digest('hex');
 const again = async (f) => { for (let k = 0; ; k++) try { return await f(); } catch (e) { if (k > 3 || (e.status && e.status < 500 && e.status !== 429 && e.status !== 409)) throw e; if (e.status === 409 && k > 1) throw e; await sleep(3000 * (k + 1)); } };
+const idOf = (slug) => app(slug)?.id || 'com.saverio.' + slug.replace(/-/g, ''); // DiscHop has the id of its old name
 const apps = (await api('GET', '/v1/apps?limit=50&fields[apps]=bundleId')).data; let bad = 0, sent = 0, same = 0;
 for (const slug of only.length ? only : fs.readdirSync(OUT)) {
-  const app = apps.find((a) => a.attributes.bundleId === 'com.saverio.' + slug.replace(/-/g, '')).id, versions = (await api('GET', `/v1/apps/${app}/appStoreVersions`)).data;
+  const its = apps.find((a) => a.attributes.bundleId === idOf(slug)).id, versions = (await api('GET', `/v1/apps/${its}/appStoreVersions`)).data;
   for (const lang of fs.readdirSync(join(OUT, slug))) for (const device of fs.readdirSync(join(OUT, slug, lang))) {
     const [platform, type] = KIND[device], dir = join(OUT, slug, lang, device), v = versions.find((x) => x.attributes.platform === platform), files = fs.readdirSync(dir).filter((f) => f.endsWith('.jpg')).sort().slice(0, 10);
     try {

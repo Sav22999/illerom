@@ -29,8 +29,8 @@
     if (prefix) {
         to = '/' + d.app + '/';
         try {
-            var u = new URL(String(d.to || ''), location.origin);
-            if (u.origin === location.origin && u.pathname.indexOf(to) === 0) to = u.pathname + u.search + u.hash;
+            var u = new URL(String(d.to || ''), location.origin), now = d.app === 'connect-four' ? '/dischop/' : to; // it changed name
+            if (u.origin === location.origin && (u.pathname.indexOf(to) === 0 || u.pathname.indexOf(now) === 0)) to = u.pathname + u.search + u.hash;
         } catch (e) {
         }
         try {

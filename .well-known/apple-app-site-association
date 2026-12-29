@@ -77,6 +77,13 @@
         ],
         "components": [
           {
+            "/": "/dischop/api/*",
+            "exclude": true
+          },
+          {
+            "/": "/dischop/*"
+          },
+          {
             "/": "/connect-four/api/*",
             "exclude": true
           },

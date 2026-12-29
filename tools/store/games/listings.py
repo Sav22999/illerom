@@ -38,7 +38,7 @@ FREE AND RESPECTFUL
 • 100% free, no ads, no trackers, no in-app purchases
 • Available in English, Italian, Spanish, French, German, Portuguese, Chinese, Russian and Arabic
 • Light and dark theme
-• Made by Saverio Morelli, part of Illerom, a collection of open projects
+• Developed by Saverio Morelli, part of Illerom, a collection of open projects
 """
 
 COMMON_IT = """
@@ -68,7 +68,7 @@ GRATIS E RISPETTOSO
 • 100% gratis, senza pubblicità, senza tracciamenti, senza acquisti in-app
 • Disponibile in italiano, inglese, spagnolo, francese, tedesco, portoghese, cinese, russo e arabo
 • Tema chiaro e scuro
-• Realizzato da Saverio Morelli, parte di Illerom, una raccolta di progetti aperti
+• Sviluppato da Saverio Morelli, parte di Illerom, una raccolta di progetti aperti
 """
 
 G = {
@@ -211,8 +211,8 @@ IMPARA LA TATTICA
         online_extra=', online or with a code', online_extra_it=', online o con un codice',
         category='Game → Board (alternative: Strategy)', tags='Naval battle, Board game, Strategy, 2 player, Offline game',
         order=['Command your fleet', 'Learn the tactics', '300 battles', 'Earn your stars', 'Play your way', 'Who made it']),
-    'connect-four': dict(
-        name='Connect Four', title='Connect Four: 4 in a Row', title_it='Forza Quattro: allinea 4',
+    'dischop': dict(
+        name='DiscHop', title='DiscHop: Four in a Row', title_it='DiscHop: quattro in fila',
         short='Four in a row vs computer or friends: 300 levels, daily game, online. No ads.',
         short_it='Allinea quattro contro computer o amici: 300 livelli, sfida del giorno, online.',
         intro='Drop your discs and line up four in a row before your opponent does: online with friends, on one device, or against a computer that thinks further every level.',
@@ -315,6 +315,7 @@ Store assets:
 ### Data safety (Play Console → App content → Data safety)
 
 - Without an account nothing personal is collected{'' if slug in ('sudoku', 'letterhop') else ', apart from the nickname and chat of online games, deleted within 48 hours'}.
+- Games finished without an account only add to anonymous totals of the day (mode, outcome, length, app or website): nothing that identifies a user or device is kept.
 - With the optional account: **Personal info → Email address, Name, User IDs** (the public username, and the identifier of
   Google or SavAccount when used to sign in); **App activity → In-app actions / Other user-generated content** (finished
   games, progress, badges, friends, coins spent). Purpose: **App functionality** and **Account management**. Not shared

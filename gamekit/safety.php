@@ -1,6 +1,6 @@
 <?php
 /**
- * GameKit — reporting and blocking in the rooms of the games where two people write to each other (Chess, Connect Four,
+ * GameKit — reporting and blocking in the rooms of the games where two people write to each other (Chess, DiscHop,
  * Sea Battle, Prism Mine: the chat; FaceGuess: the questions). It works on the database of the rooms (api/db.php), not on
  * the one of the accounts: rooms need no account, so a player is known by a random code kept on the device, of which only
  * the hash is stored.

@@ -1,6 +1,6 @@
 <?php
 /**
- * GameKit — accounts and progress of the games (Chess, Sudoku, Prism Mine, LetterHop, Sea Battle, Connect Four,
+ * GameKit — accounts and progress of the games (Chess, Sudoku, Prism Mine, LetterHop, Sea Battle, DiscHop,
  * FaceGuess, Jigsaw). One copy of the code, but every game keeps its own accounts: its own tables (prefix of kit.json), its
  * own cookie and, if wanted, its own database.
  *
@@ -40,7 +40,7 @@ function gk(string $key, $default = null)
     return $GLOBALS['gamekit'][$key] ?? $default;
 }
 
-/** kit.json of the game: slug, name, prefix, env, par, tips, daily, lessons. */
+/** kit.json of the game: slug (the id its data is saved under, not always its folder), name, prefix, env, par, tips, daily, lessons; was: the folder it had before. */
 function gk_load(string $dir): array
 {
     $kit = json_decode((string)@file_get_contents($dir . '/kit.json'), true);
@@ -134,9 +134,11 @@ function client_ip(): string
     return substr((string)($_SERVER['REMOTE_ADDR'] ?? '0.0.0.0'), 0, 45);
 }
 
-/** Folder of the game (e.g. "/sudoku/"), used as the cookie path. */
+/** Folder of the game (e.g. "/sudoku/"), used as the cookie path. A game that was renamed still answers at its old folder to the apps installed before. */
 function app_base_path(): string
 {
+    $was = '/' . gk('was', '') . '/';
+    if ($was !== '//' && str_starts_with((string)($_SERVER['REQUEST_URI'] ?? ''), $was)) return $was;
     $dir = dirname(str_replace('\\', '/', (string)($_SERVER['SCRIPT_NAME'] ?? '/')));
     if (basename($dir) === 'api') $dir = dirname($dir);
     $dir = rtrim($dir, '/');
@@ -910,6 +912,8 @@ function gamekit_run(string $dir): void
         'create' => fn(array $who, array $b) => new_user($who['name'] ?: explode('@', $who['email'])[0], clean_username($b), $who['email'], ''),
         'writer' => fn() => writer(),
         'langs' => GK_LANGS,
+        // SavAccount answers only at the address it knows: the one of before, which passes it on
+        'sav_folder' => gk('was') ? '/' . gk('was') . '/' : null,
     ]);
     identity_route($r);
     if (strpos($r, 'admin.') === 0) gk_admin_route($r);

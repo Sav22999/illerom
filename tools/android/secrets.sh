@@ -15,7 +15,7 @@ REPO=$(gh repo view --json nameWithOwner -q .nameWithOwner)
 last_jks="" last_alias="" last_store="" last_key=""
 for app in "$@"; do
   [ -f "$app/android/app/build.gradle.kts" ] || { echo "· $app: not an Android app folder, skipped"; continue; }
-  P=$(echo "$app" | tr 'a-z-' 'A-Z_')
+  P=$(echo "$app" | sed 's/^dischop$/connect-four/' | tr 'a-z-' 'A-Z_') # the secrets have the name the game had before
   echo
   echo "== $app  (secrets ${P}_…)"
   if [ -n "$last_jks" ]; then

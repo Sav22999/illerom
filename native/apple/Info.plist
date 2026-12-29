@@ -7,6 +7,8 @@
 	<string>$(ILLEROM_NAME)</string>
 	<key>IlleromSlug</key>
 	<string>$(ILLEROM_SLUG)</string>
+	<key>IlleromWas</key>
+	<string>$(ILLEROM_WAS)</string>
 	<key>IlleromStart</key>
 	<string>$(ILLEROM_START)</string>
 	<key>IlleromAgent</key>

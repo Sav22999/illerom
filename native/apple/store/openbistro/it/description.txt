@@ -25,7 +25,7 @@ DIETRO LE QUINTE
 • Un solo account per più locali
 
 BUONO A SAPERSI
-• OpenBistro è in prova: i locali si aprono su richiesta, pochi alla volta. A chi entra nello staff di un locale basta l'invito
+• OpenBistro è in prova: per aprire un locale potresti dover fare una richiesta. A chi entra nello staff di un locale basta l'invito
 • Non emette scontrini fiscali: per quelli il registratore di cassa resta dov'è
 • Serve una connessione a internet
 

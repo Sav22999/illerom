@@ -116,7 +116,7 @@
         {
             v: '1.16.1',
             date: '2026-11-08',
-            it: ['Laboratorio flex non blocca più il browser', 'Quattro di fila diventa un forza quattro con le domande: risposta giusta, cade il tuo gettone verde; risposta sbagliata, il computer mette un gettone rosso. Nessun altro gettone'],
+            it: ['Laboratorio flex non blocca più il browser', 'Quattro di fila diventa un quattro in fila con le domande: risposta giusta, cade il tuo gettone verde; risposta sbagliata, il computer mette un gettone rosso. Nessun altro gettone'],
             en: ['Flex lab no longer freezes the browser', 'Four in a line becomes four in a row with questions: a right answer drops your green disc, a wrong one lets the computer drop a red disc. No other discs']
         },
         {

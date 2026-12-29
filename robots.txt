@@ -43,7 +43,7 @@ Sitemap: https://www.illerom.eu/forkville/sitemap.xml
 Sitemap: https://www.illerom.eu/prism-mine/sitemap.xml
 Sitemap: https://www.illerom.eu/savawards/sitemap.xml
 Sitemap: https://www.illerom.eu/fucina/sitemap.xml
-Sitemap: https://www.illerom.eu/connect-four/sitemap.xml
+Sitemap: https://www.illerom.eu/dischop/sitemap.xml
 Sitemap: https://www.illerom.eu/letterhop/sitemap.xml
 Sitemap: https://www.illerom.eu/jigsaw/sitemap.xml
 Sitemap: https://www.illerom.eu/giftwise/sitemap.xml

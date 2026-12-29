@@ -14,7 +14,7 @@ const GK_VERSION = '1.1.1';
 function gamekit_config(string $dir): array
 {
     $kit = json_decode((string)@file_get_contents($dir . '/kit.json'), true) ?: [];
-    unset($kit['prefix'], $kit['env'], $kit['rooms']);
+    unset($kit['prefix'], $kit['env'], $kit['rooms'], $kit['was']);
     return $kit + ['par' => [], 'tips' => [], 'daily' => true, 'lessons' => 0] + [
             'shop' => json_decode((string)file_get_contents(__DIR__ . '/shop.json'), true) ?: [],
             'rules' => ['levels' => GK_LEVELS, 'levelTiers' => GK_LEVEL_TIERS, 'coins' => GK_COINS, 'xp' => GK_XP, 'ranks' => GK_RANKS, 'modePct' => GK_MODE_PCT, 'dailyTiers' => GK_DAILY_TIERS, 'lesson' => GK_LESSON_REWARD],
