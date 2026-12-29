@@ -2,9 +2,15 @@
 (function () {
     'use strict';
 
-    const VERSION = '1.28.0';
+    const VERSION = '1.29.0';
     /** What changed, newest first: add an entry at every release, and keep VERSION equal to the first one. */
     const RELEASES = [
+        {
+            v: '1.29.0',
+            date: '2026-12-29',
+            it: ['Nell’app per telefono e tablet ogni schermata ora sta al suo posto: accesso e registrazione tutti centrati, home in una schermata, pulsanti sempre a portata di pollice', 'Nell’app i corsi si aprono per categoria o per linguaggio, e Progressi riunisce statistiche, traguardi e certificati', 'Tornando indietro ritrovi il punto in cui eri; se esci a metà di un livello, di un esame o di una partita, prima te lo chiediamo', 'Negli esercizi, sotto il codice trovi i segni che sulla tastiera sono nascosti', 'La Palestra si apre subito, e le righe lunghe da riordinare non escono più dallo schermo', 'Password dimenticata: il link al modulo di contatto funziona di nuovo'],
+            en: ['In the app for phones and tablets every screen now has its place: sign-in and sign-up all centred, the home in one screen, buttons always within reach of your thumb', 'In the app courses open by category or by language, and Progress brings stats, badges and certificates together', 'Going back takes you to where you were; if you leave in the middle of a level, an exam or a game, we ask first', 'In the exercises, the signs hidden in the keyboard are under the code', 'The Gym opens at once, and long lines to sort no longer stick out of the screen', 'Forgot your password: the link to the contact form works again']
+        },
         {
             v: '1.28.0',
             date: '2026-11-25',
@@ -260,8 +266,10 @@
     const LOGO = 'assets/icons/icon-192.png?v=2';
     const AUTHOR_URL = 'https://www.saveriomorelli.com/';
     const DONATE_URL = 'https://www.saveriomorelli.com/donate/';
-    const CONTACT_URL = '../../contact-me/';
+    const CONTACT_URL = 'https://www.saveriomorelli.com/contact-me/email/';
     const DESK = matchMedia('(min-width: 960px)');
+    /** Installed on a phone or a tablet (../assets/installed.js): the screens of an app instead of the pages of a site. */
+    const APP = !!document.documentElement.dataset.installed;
 
     const S = {
         user: null,
@@ -458,6 +466,8 @@
     };
     const isNew = c => !!NEW_COURSES[c.id] && new Date().toLocaleDateString('sv') <= NEW_COURSES[c.id]; // 'sv' writes the local day as YYYY-MM-DD
     const CATEGORIES = [['frontend', 'Frontend'], ['backend', 'Backend'], ['mobile', 'Mobile'], ['data', 'Data'], ['systems', 'Systems'], ['desktop', 'Desktop'], ['ai', 'AI'], ['devops', 'DevOps'], ['security', 'Security'], ['productivity', 'Productivity'], ['design', 'Design']];
+
+    const CATEGORY_ICONS = {frontend: 'web', backend: 'code', mobile: 'phone', data: 'storage', systems: 'chip', desktop: 'monitor', ai: 'sparkles', devops: 'swap', security: 'shield', productivity: 'grid', design: 'palette'};
 
     // ---------------------------------------------------------------- small components
 
@@ -795,9 +805,105 @@
         document.querySelectorAll('.grade').forEach(x => x.replaceWith(gradeChip()));
     }
 
+    /**
+     * The addresses one came through, like the history of the browser (each entry knows its place in it): a way back goes
+     * back there instead of adding a page, and what is finished is not a place to come back to.
+     */
+    const here = () => location.hash || '#/home';
+    let trail = [];
+    let held = null; // see hold()
+
+    /** After a change of address: true when it was a step in the history. */
+    function track() {
+        const at = history.state && history.state.fcAt;
+        const known = Number.isInteger(at);
+        const place = known ? at : trail.replacing ? trail.length - 1 : trail.length;
+        trail = trail.slice(0, place);
+        trail[place] = here();
+        if (!known) history.replaceState({fcAt: place}, '');
+        return known;
+    }
+
+    track();
+
+    function swap(to) {
+        if (to === here()) return;
+        trail.replacing = true;
+        location.replace(to);
+    }
+
     const go = path => {
-        location.hash = '#/' + path;
+        const to = '#/' + path;
+        const leave = () => {
+            if (trail[trail.length - 2] === to) history.back();
+            else if (FULL_SCREEN.includes(route().name)) swap(to);
+            else location.hash = to;
+        };
+        if (!held) return leave();
+        held.done = leave;
+        history.back(); // first the entry of hold(), see popstate
     };
+
+    /** The arrow of the inner screens: in the app the screen one came from, on the site the one above. */
+    function goBack(up) {
+        if (askToLeave(up)) return;
+        if (APP && !held && trail.length > 1) history.back();
+        else go(up);
+    }
+
+    /** The bar at the bottom of the app: from any section the way back is the home, and the section on show goes back to its top. */
+    function goTab(name) {
+        const to = '#/' + name;
+        if (to === here()) return window.scrollTo({top: 0, behavior: 'smooth'});
+        if (name === 'home' && trail.length > 1 && trail[0] === to) return history.go(1 - trail.length);
+        if (trail.length > 1) swap(to);
+        else location.hash = to;
+    }
+
+    /**
+     * In the app, something started and not finished (a lesson, an exam, a game): the way back asks before losing it.
+     * An entry with the same address takes the back gesture; release() once it is finished.
+     */
+    function hold(up, title, text) {
+        if (!APP) return;
+        if (held) return void Object.assign(held, {up, title, text, over: false}); // played again
+        held = {up, title, text};
+        history.pushState({fcHold: true}, '');
+    }
+
+    function release() {
+        if (held) held.over = true;
+    }
+
+    /** True when the question has been asked: a yes goes on to that screen. */
+    function askToLeave(path) {
+        if (!held || held.over) return false;
+        const now = held;
+        confirm(now.title, now.text, t('Leave')).then(ok => {
+            if (!ok || held !== now) return;
+            now.over = true;
+            setTimeout(() => go(path), 260); // once the sheet has given its history entry back
+        });
+        return true;
+    }
+
+    window.addEventListener('popstate', () => {
+        if (!held) return;
+        const now = held;
+        if (now.done || now.over) {
+            held = null;
+            return now.done ? now.done() : go(now.up);
+        }
+        history.pushState({fcHold: true}, '');
+        askToLeave(now.up);
+    });
+    document.addEventListener('click', e => { // the side bar of the tablets
+        const a = held && e.target.closest && e.target.closest('a[href^="#/"]');
+        if (!a) return;
+        e.preventDefault();
+        const path = a.getAttribute('href').slice(2);
+        if (!askToLeave(path)) go(path);
+    }, true);
 
     /** What a server response has earned: XP, a new rank and badges. */
     function celebrate(d) {
@@ -831,9 +937,24 @@
     function bottomNav(active) {
         const tab = (name, label, ic) => h('a' + (active === name ? '.active' : ''), {
             href: '#/' + name,
-            'aria-current': active === name ? 'page' : null
+            'aria-current': active === name ? 'page' : null,
+            onclick: APP ? e => {
+                e.preventDefault();
+                goTab(name);
+            } : null
         }, h('span.pill', icon(ic)), label);
+        // An app has five sections at most: certificates are with the statistics (see progressTabs)
+        if (APP) {
+            if (active === 'certificates') active = 'stats';
+            return h('nav.bottomnav', {'aria-label': t('Sections')}, tab('home', t('Home'), 'home'), tab('path', t('Courses'), 'book'), tab('games', t('Games'), 'game'), tab('board', t('Ranking'), 'trophy'), tab('stats', t('Progress'), 'stats'));
+        }
         return h('nav.bottomnav', {'aria-label': t('Sections')}, tab('home', t('Home'), 'home'), tab('path', t('Courses'), 'book'), tab('games', t('Games'), 'game'), tab('board', t('Ranking'), 'trophy'), tab('certificates', t('Certificates'), 'cert'), tab('stats', t('Stats'), 'stats'));
+    }
+
+    /** In the app with the bar at the bottom: statistics and certificates, two halves of one section. */
+    function progressTabs(at) {
+        if (!APP || DESK.matches) return null;
+        return seg([['stats', t('Stats')], ['certificates', t('Certificates')]], at, v => swap('#/' + v));
     }
 
     function sideNav(active) {
@@ -863,7 +984,8 @@
         gym: 'home',
         game: 'games',
         play: 'games',
-        friends: 'board'
+        friends: 'board',
+        badges: 'stats'
     };
     const FULL_SCREEN = ['lesson', 'exam', 'daily', 'gym', 'play'];
 
@@ -930,6 +1052,7 @@
             play: viewPlay,
             certificates: viewCertificates,
             stats: viewStats,
+            badges: viewBadges,
             profile: viewProfile
         };
         let v;
@@ -941,8 +1064,8 @@
         clearTimeout(waiting);
         if (route().name !== r.name) return; // the user has moved on while this was loading
         const bar = v.back
-            ? h('header.appbar.small', iconBtn('back', t('Back'), () => go(v.back)), h('div.titles', h('h1', v.title)), S.state ? gradeChip() : null, S.state ? sparksChip() : null, v.actions || [])
-            : h('header.appbar', h('div.titles', h('h1', v.title)), gradeChip(), sparksChip(), v.actions || [], langPill(),
+            ? h('header.appbar.small', iconBtn('back', t('Back'), () => goBack(v.back)), h('div.titles', h('h1', v.title)), S.state && !(APP && v.nav === false) ? gradeChip() : null, S.state ? sparksChip() : null, v.actions || [])
+            : h('header.appbar', h('div.titles', h('h1', v.title)), gradeChip(), sparksChip(), v.actions || [], APP ? null : langPill(), // in the app the language is in the profile
                 h('button.avatar-btn', {
                     type: 'button',
                     'aria-label': t('Profile and settings'),
@@ -954,9 +1077,18 @@
         if (nav) content.appendChild(bottomNav(v.tab));
         root.replaceChildren(sideNav(v.tab), content);
         document.title = (v.title ? v.title + ' · ' : '') + 'Fucina';
-        window.scrollTo(0, 0);
-        if (v.after) setTimeout(v.after, 60);
+        // Back from an inner screen the list is where it was left
+        const again = returned && spots.get(here());
+        returned = false;
+        drawn = here();
+        window.scrollTo(0, again || 0);
+        if (v.after && !again) setTimeout(v.after, 60);
     }
+
+    let drawn = ''; // the address on show
+    let returned = false; // it is a step back
+    const spots = new Map(); // how far each address was scrolled
+    if ('scrollRestoration' in history) history.scrollRestoration = 'manual';
 
     async function refresh() {
         applyState(await Api.get('state'));
@@ -1048,7 +1180,8 @@
                         a: n.done + 1,
                         b: n.lessons
                     }) : t('Ready for the exam')), h('span.cta-go', icon('play')))) : null,
-                startedRow(n && n.id),
+                // In the app the first screen is all there is: courses and results have their own sections
+                APP ? null : startedRow(n && n.id),
                 newCoursesRow(),
                 h('h2.section-title', t('Today')),
                 h('div.quick',
@@ -1062,8 +1195,8 @@
                         a: S.state.board.place,
                         b: S.state.board.participants
                     }) : t('Do the daily challenge to enter'))),
-                h('h2.section-title', t('Your results')),
-                h('div.tiles',
+                APP ? null : h('h2.section-title', t('Your results')),
+                APP ? null : h('div.tiles',
                     statTile('book', S.state.totals.lessons, t('Levels done')), statTile('star', S.state.totals.stars, t('Stars')),
                     statTile('cert', S.state.totals.certificates, t('Certificates')), statTile('trophy', S.state.badges.filter(b => b.earnedAt).length, t('Badges'))),
             ]
@@ -1084,7 +1217,8 @@
      * All the courses, grouped by language in the order of the path. A search (title, description, language) and a
      * category (frontend, backend…) narrow the list; only the list is redrawn while typing, so the field keeps its focus.
      */
-    function viewPath() {
+    function viewPath(part) {
+        if (APP) return part ? viewPathPart(part) : viewPathHub();
         const list = h('div.path-groups');
         const count = h('p.muted.small.path-count', {role: 'status'});
         const search = UI.input({
@@ -1182,6 +1316,69 @@
         };
     }
 
+    const plain = s => String(s || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+
+    /** In the app the courses are not one page with all of them: the ones in progress, a search, then a tile for each category or language. */
+    function viewPathHub() {
+        S.path.at = 'path';
+        const st = S.state;
+        const box = h('div');
+        const search = UI.input({
+            type: 'search',
+            class: 'path-search',
+            value: S.path.q,
+            placeholder: t('Search a course or a language'),
+            'aria-label': t('Search a course or a language'),
+            enterkeyhint: 'search',
+            autocapitalize: 'off',
+            autocorrect: 'off',
+            spellcheck: false
+        });
+        const doneOf = list => list.filter(c => c.lessons && c.done === c.lessons || c.examScore).length;
+        const tileOf = (href, face, name, list, cls) => h('a.path-tile' + (cls || ''), {href}, face, h('strong', name),
+            h('span.muted.small', doneOf(list) ? `${doneOf(list)}/${list.length}` : String(list.length)));
+
+        function draw() {
+            const words = plain(S.path.q).split(/\s+/).filter(Boolean);
+            if (words.length) {
+                const found = st.courses.filter(c => words.every(w => plain([c.title, c.short, c.desc, c.level, c.family, familyName(c.family)].join(' ')).includes(w)));
+                return box.replaceChildren(found.length ? h('div.course-list.compact', found.map(courseCard)) : empty(t('No course found'), t('Try another word or another category.')));
+            }
+            const by = S.path.by || 'cat';
+            const cats = CATEGORIES.map(([id, label]) => [id, label, st.courses.filter(c => (c.categories || []).includes(id))]).filter(x => x[2].length);
+            const fams = [...new Set(st.courses.map(c => c.family))].map(f => [f, st.courses.filter(c => c.family === f)]);
+            box.replaceChildren(...[startedRow()].flat().filter(Boolean),
+                h('div.path-by', seg([['cat', t('Categories')], ['fam', t('Languages')]], by, v => {
+                    S.path.by = v;
+                    draw();
+                })),
+                h('div.path-tiles', by === 'cat' ? cats.map(([id, label, list]) => tileOf('#/path/' + id, h('span.quick-ic', icon(CATEGORY_ICONS[id])), t(label), list))
+                    : fams.map(([f, list]) => tileOf('#/path/lang-' + f, famBadge(list[0]), familyName(f), list, '.fam-' + f))));
+        }
+
+        search.addEventListener('input', () => {
+            S.path.q = search.value;
+            draw();
+        });
+        draw();
+        return {title: t('Courses'), tab: 'path', body: [h('label.path-search-box', icon('search'), search), box]};
+    }
+
+    /** The courses of a category or of a language. */
+    function viewPathPart(part) {
+        S.path.at = 'path/' + part;
+        const lang = part.startsWith('lang-') ? part.slice(5) : null;
+        const list = S.state.courses.filter(c => lang ? c.family === lang : (c.categories || []).includes(part));
+        const cat = CATEGORIES.find(([id]) => id === part);
+        const groups = [...new Set(list.map(c => c.family))];
+        return {
+            title: lang ? familyName(lang) : cat ? t(cat[1]) : t('Courses'), back: 'path', tab: 'path',
+            body: lang ? h('div.course-list.compact', list.map(courseCard))
+                : groups.map(f => h('section.path-group.fam-' + f, h('header.path-head', h('i.path-dot'), h('strong', familyName(f))),
+                    h('div.course-list.compact', list.filter(c => c.family === f).map(courseCard))))
+        };
+    }
+
     function courseCard(c) {
         const after = c.locked ? S.state.courses.find(x => x.id === c.after) : null;
         const inner = [famBadge(c), h('div.grow', h('strong', c.title), h('p.muted', c.desc),
@@ -1266,7 +1463,7 @@
                 const spot = document.querySelector('.node.current') || [...document.querySelectorAll('.node.cleared')].pop();
                 if (spot) spot.scrollIntoView({block: 'center'});
             },
-            title: c.title, back: 'path', tab: 'path', body: [
+            title: c.title, back: S.path.at || 'path', tab: 'path', body: [
                 h('p.lead', c.desc),
                 c.locked ? banner('warn', 'lock', t('This course is still locked'), t('Finish the previous course, or pass the final exam below to skip ahead.')) : null,
                 DESK.matches ? [courseStats(c), levelList(c, firstOpen)] : levelMap(c, firstOpen),
@@ -1404,6 +1601,7 @@
 
         const next = () => {
             step++;
+            hold('course/' + c.id, t('Leave the level?'), t('You will start it again from the beginning.'));
             show();
         };
 
@@ -1451,6 +1649,7 @@
                     if (!d.correct) buttons[i].classList.add('wrong');
                     feedback.replaceChildren(h('aside.result.' + (d.correct ? 'ok' : 'ko'), mascot(d.correct ? 'happy' : 'sad'), h('div.grow', h('strong', d.correct ? t('Correct!') : t('Not quite')), h('p', rich(d.why)))));
                     actions.replaceChildren(btn(t('Continue'), {icon: 'right', onclick: next}));
+                    if (APP) feedback.scrollIntoView({block: 'nearest', behavior: 'smooth'});
                 } catch (e) {
                     toast(e.message, 'error');
                     buttons.forEach(b => b.disabled = false);
@@ -1466,6 +1665,7 @@
             const ta = h('textarea.editor', {
                 spellcheck: false,
                 autocapitalize: 'off',
+                autocorrect: 'off',
                 autocomplete: 'off',
                 value: task.start,
                 'aria-label': t('Your code')
@@ -1484,6 +1684,30 @@
                 ta.setRangeText('  ', ta.selectionStart, ta.selectionEnd, 'end');
                 ta.dispatchEvent(new Event('input'));
             });
+            /** In the app: the signs of the code over the keyboard, where they are three taps away, and on a phone code and preview in turns. */
+            function appBench() {
+                const signs = {html: '<>/="', css: '{}:;#.-', scss: '{}:;$&#.', sass: ':$&#.-', tailwind: '<>/="-:[]'}[task.lang] || '(){}[]=;:"\'<>._+*';
+                const keys = h('div.code-keys', {role: 'toolbar', 'aria-label': t('Signs')}, ['⇥', ...signs].map(k => h('button', {
+                    type: 'button',
+                    'aria-label': k === '⇥' ? t('Indent') : k,
+                    onpointerdown: e => e.preventDefault(), // the field keeps the keyboard open
+                    onclick: () => {
+                        ta.focus({preventScroll: true});
+                        ta.setRangeText(k === '⇥' ? '  ' : k, ta.selectionStart, ta.selectionEnd, 'end');
+                        ta.dispatchEvent(new Event('input'));
+                    }
+                }, k)));
+                const bench = h('div.workbench.app-bench' + (live ? '' : '.single'), h('div.pane.code-pane', h('span.pane-label', icon('code'), t('Code')), ta, keys),
+                    frame ? h('div.pane.view-pane', h('span.pane-label', icon('eye'), t('Preview')), frame) : null);
+                if (!frame) return bench;
+                const show = v => {
+                    bench.dataset.on = v;
+                    if (v === 'view') ta.blur();
+                };
+                show('code');
+                return h('div', h('div.bench-tabs', seg([['code', t('Code')], ['view', t('Preview')]], 'code', show)), bench);
+            }
+
             const refreshFrame = () => new Promise(resolve => {
                 if (!frame) return resolve();
                 frame.addEventListener('load', () => resolve(), {once: true});
@@ -1517,7 +1741,10 @@
                     taskDone = true;
                     actions.replaceChildren(btn(t('Continue'), {icon: 'right', onclick: next}));
                     toast(t('Exercise solved!'), 'ok');
-                } else toast(t('Not yet: check the list.'), 'error');
+                } else {
+                    toast(t('Not yet: check the list.'), 'error');
+                    if (APP) list.scrollIntoView({block: 'center', behavior: 'smooth'});
+                }
             }
 
             const hintBtn = btn(t('Hint · {n}', {n: S.state.costs.task}), {
@@ -1537,12 +1764,13 @@
             setTimeout(refreshFrame);
             return h('section.task', h('h2', t('Now you try')), h('p', rich(task.prompt)),
                 task.lang === 'css' ? h('details.page-src', h('summary', t('The page your CSS applies to')), codeBlock(task.html, 'html')) : null,
-                h('div.workbench' + (live ? '' : '.single'), h('div.pane', h('span.pane-label', icon('code'), t('Code')), ta),
+                APP ? appBench() : h('div.workbench' + (live ? '' : '.single'), h('div.pane', h('span.pane-label', icon('code'), t('Code')), ta),
                     frame ? h('div.pane', h('span.pane-label', icon('eye'), t('Preview')), frame) : null), list, hintBox, actions);
         }
 
         async function finish() {
             stage.replaceChildren(h('div.loader'));
+            release();
             try {
                 const d = await Api.post('lesson.complete', {
                     course: c.id,
@@ -1688,10 +1916,11 @@
     async function viewExam(courseId) {
         const c = S.state.courses.find(x => x.id === courseId);
         const stage = h('div.stage');
-        const bar = h('i');
+        const bar = h('i', {style: {width: 0}});
         const slot = h('div.clock-slot');
 
         function intro() {
+            bar.style.width = 0;
             if ((c.examLangScore ?? c.examScore) >= 100) {
                 stage.replaceChildren(h('section.done', mascot('wow', 'lg'), h('h2', c.title), h('p', t('Passed with full marks: there is nothing left to improve.')), h('div.step-actions', btn(t('Back to the course'), {onclick: () => go('course/' + courseId)}))));
                 return;
@@ -1702,6 +1931,7 @@
                         const d = await busy(e.currentTarget, () => Api.post('exam.start', {course: courseId})).catch(err => toast(err.message, 'error'));
                         if (!d) return;
                         let finish = () => null;
+                        hold('course/' + courseId, t('Leave the exam?'), t('The answers given so far are lost.'));
                         const time = d.seconds ? clock(d.seconds, true, () => {
                             toast(t('Time is up!'), 'error');
                             finish();
@@ -1718,6 +1948,7 @@
 
         async function submit(exam, answers) {
             stage.replaceChildren(h('div.loader'));
+            release();
             try {
                 const d = await Api.post('exam.submit', {exam, answers});
                 applyState(d);
@@ -1775,8 +2006,10 @@
             const d = await Api.get('daily.get');
             const time = clock(d.elapsed || 0, false);
             slot.replaceChildren(time);
+            stage.addEventListener('click', () => hold('home', t('Leave the challenge?'), t('The answers given so far are lost, and the clock keeps running.')), {once: true});
             askAll(stage, bar, d.questions, q => q.key, async answers => {
                 time.stop();
+                setTimeout(release);
                 slot.replaceChildren();
                 stage.replaceChildren(h('div.loader'));
                 try {
@@ -1884,6 +2117,7 @@
         const started = Date.now();
         let finished = false;
         const hintBtn = btn(t('Help · {n}', {n: S.state.costs.game}), {kind: 'tonal', icon: 'bulb'});
+        stage.addEventListener('click', () => finished || hold('game/' + id, t('Leave the game?'), t('This level will start again from the beginning.')), {once: true});
         Games[id]({
             root: stage, level, levels: d.game.levels, items: d.items, questions: d.questions, t, rich,
             /** Registers what the help button does; it is paid first. extra(): more fields for hint.buy (the question on screen). */
@@ -1904,6 +2138,7 @@
             async finish(result) {
                 if (finished) return;
                 finished = true;
+                release();
                 try {
                     const r = await Api.post('game.finish', {
                         game: id,
@@ -1968,7 +2203,7 @@
         };
         const daily = type === 'daily';
         return {
-            title: t('Ranking'), tab: 'board', body: [
+            title: t('Ranking'), tab: 'board', actions: APP ? [iconBtn('group', t('Friends'), () => go('friends'))] : null, body: [
                 h('section.board-head', mascot(d.me && d.me.place === 1 ? 'wow' : 'happy'), h('div.grow', h('strong', daily ? t('Daily challenge') : t('Today’s forge')), h('p', d.participants === 1 ? t('1 participant') : t('{n} participants', {n: d.participants})), h('p.small', t('Closes in {h} h {m} min', {
                     h: hours,
                     m: minutes
@@ -1980,7 +2215,7 @@
                 d.rows.length ? h('ol.board', d.rows.map(row)) : empty(t('Nobody yet today'), daily ? t('Do the daily challenge and take the lead.') : t('Finish a level, a drill or a game and take the lead.'), daily && !S.state.daily ? btn(t('Daily challenge'), {onclick: () => go('daily')}) : null),
                 d.me && d.me.place > 20 ? h('ol.board', {start: d.me.place}, row(d.me)) : null,
                 !d.onBoard ? banner('info', 'info', t('You are not in the ranking'), t('You can join again from your profile.')) : null,
-                h('a.btn.btn-tonal.btn-block', {href: '#/friends'}, icon('group'), h('span', t('Find and manage friends'))),
+                APP && scope !== 'friends' ? null : h('a.btn.btn-tonal.btn-block', {href: '#/friends'}, icon('group'), h('span', t('Find and manage friends'))),
                 daily && scope === 'all' && d.yesterday.length ? [h('h2.section-title', t('Yesterday’s podium')), h('ol.board', d.yesterday.map(y => h('li.board-row', h('b.place.p' + y.place, String(y.place)), avatar(y.name, 'sm', y.avatar), h('span.grow', y.name), h('strong.won', icon('spark'), '+' + y.points))))] : null,
             ]
         };
@@ -2009,6 +2244,8 @@
             autocomplete: 'off',
             autocapitalize: 'off',
             spellcheck: false,
+            autocorrect: 'off',
+            enterkeyhint: 'search',
             maxlength: 20,
             'aria-label': t('Search by username')
         });
@@ -2096,19 +2333,51 @@
         return h('div.week', days.map(d => h('div.wk', {title: `${byDay[d] || 0} XP`}, h('span', String(byDay[d] || '')), h('i', {style: {height: Math.round((byDay[d] || 0) * 100 / max) + '%'}}), h('small', UI.parseDate(d).toLocaleDateString(I18N.locale, {weekday: 'narrow'})))));
     }
 
+    const badgeCard = b => h('div.badge' + (b.earnedAt ? '.on' : ''), {title: b.desc}, tile('icon', b.icon), h('strong', b.title), h('span', b.desc));
+
+    /** In the app the badges, more than a hundred, have their own screen. */
+    function viewBadges() {
+        const all = S.state.badges, won = all.filter(b => b.earnedAt).sort((a, b) => b.earnedAt.localeCompare(a.earnedAt)), todo = all.filter(b => !b.earnedAt);
+        const box = h('div.badges');
+        const draw = () => box.replaceChildren(...(S.badges === 'todo' ? todo : won).map(badgeCard));
+        if (!S.badges) S.badges = won.length ? 'won' : 'todo';
+        draw();
+        return {
+            title: t('Badges'), back: 'stats', tab: 'stats', body: [
+                seg([['won', t('Earned') + ' · ' + won.length], ['todo', t('To earn') + ' · ' + todo.length]], S.badges, v => {
+                    S.badges = v;
+                    draw();
+                }),
+                S.state.costs.badge ? h('p.muted.small', t('Every new badge gives +{n} XP and Sparks.', {n: S.state.costs.badge})) : null,
+                box,
+            ]
+        };
+    }
+
+    /** In the app: the latest badges, and the way to all of them. */
+    function badgesPreview() {
+        const won = S.state.badges.filter(b => b.earnedAt).sort((a, b) => b.earnedAt.localeCompare(a.earnedAt));
+        return h('a.card.pad.badge-strip', {href: '#/badges'}, h('div.grow', h('strong', t('Badges')), h('span.muted', ` · ${won.length}/${S.state.badges.length}`),
+            h('div.badge-row', (won.length ? won : S.state.badges).slice(0, 5).map(b => h('span' + (b.earnedAt ? '.on' : ''), tile('icon', b.icon))))), icon('right'));
+    }
+
     function viewStats() {
         const st = S.state;
         const n = st.totals;
         return {
-            title: t('Stats'), tab: 'stats', body: [
+            title: APP && !DESK.matches ? t('Progress') : t('Stats'), tab: 'stats', body: [
+                progressTabs('stats'),
                 rankCard(),
+                APP ? badgesPreview() : null,
                 gradeLadder(),
-                h('div.tiles', statTile('fire', st.user.bestStreak, t('Best streak')), statTile('spark', st.user.points, t('Sparks')), statTile('code', n.tasks, t('Exercises')), statTile('bolt', n.drills, t('Drills')), statTile('game', n.games, t('Games played')), statTile('calendar', n.daily, t('Daily challenges')), statTile('trophy', n.wins, t('Wins'))),
+                h('div.tiles', statTile('fire', st.user.bestStreak, t('Best streak')), APP ? null : statTile('spark', st.user.points, t('Sparks')), statTile('code', n.tasks, t('Exercises')), statTile('bolt', n.drills, t('Drills')), statTile('game', n.games, t('Games played')), statTile('calendar', n.daily, t('Daily challenges')), statTile('trophy', n.wins, t('Wins'))),
                 h('h2.section-title', t('This week')), h('div.card.pad', weekBars()),
                 h('h2.section-title', t('Activity')), h('div.card.pad', calendar()),
-                h('h2.section-title', t('Badges') + ` · ${st.badges.filter(b => b.earnedAt).length}/${st.badges.length}`),
-                S.state.costs.badge ? h('p.muted', t('Every new badge gives +{n} XP and Sparks.', {n: S.state.costs.badge})) : null,
-                h('div.badges', [...st.badges].sort((a, b) => !!b.earnedAt - !!a.earnedAt).map(b => h('div.badge' + (b.earnedAt ? '.on' : ''), {title: b.desc}, tile('icon', b.icon), h('strong', b.title), h('span', b.desc)))),
+                ...(APP ? [] : [
+                    h('h2.section-title', t('Badges') + ` · ${st.badges.filter(b => b.earnedAt).length}/${st.badges.length}`),
+                    S.state.costs.badge ? h('p.muted', t('Every new badge gives +{n} XP and Sparks.', {n: S.state.costs.badge})) : null,
+                    h('div.badges', [...st.badges].sort((a, b) => !!b.earnedAt - !!a.earnedAt).map(badgeCard)),
+                ]),
             ]
         };
     }
@@ -2124,7 +2393,8 @@
         // Certified in another language only: the exam can be taken in this one too
         const other = st.courses.filter(c => !c.certificate && !(c.examLangScore > 0) && certsOf(c).length);
         return {
-            title: t('Certificates'), tab: 'certificates', body: [
+            title: APP && !DESK.matches ? t('Progress') : t('Certificates'), tab: 'certificates', body: [
+                progressTabs('certificates'),
                 h('p.lead', t('Finish a course and pass its final exam to unlock its certificate with Sparks.')),
                 ready.length ? [
                     h('h2.section-title', t('Ready to unlock')),
@@ -2163,13 +2433,12 @@
     }
 
     function certRow(c) {
-        return h('div.cert-row', tile('icon', 'cert'), h('div.grow', h('strong', c.title), h('p.muted', `${c.certificate.score}% · ${t('in {l}', {l: langName(c.certificate.lang)})} · ${UI.fmtDate(c.certificate.issuedAt.slice(0, 10))} · ${c.certificate.name}`)),
-            h('a.icon-btn', {
+        return h('a.cert-row', {
                 href: certUrl(c.certificate.code),
                 target: '_blank',
                 rel: 'noopener',
-                'aria-label': t('Open the certificate')
-            }, icon('right')));
+                title: t('Open the certificate')
+            }, tile('icon', 'cert'), h('div.grow', h('strong', c.title), h('p.muted', `${c.certificate.score}% · ${t('in {l}', {l: langName(c.certificate.lang)})} · ${UI.fmtDate(c.certificate.issuedAt.slice(0, 10))} · ${c.certificate.name}`)), icon('right'));
     }
 
     // ---------------------------------------------------------------- profile picture
@@ -2288,7 +2557,7 @@
                     'aria-label': t('Change profile picture'),
                     onclick: openAvatarShop
                 }, avatar(u.name, 'lg', myAvatar()), h('i', icon('edit'))), h('div.grow', h('strong', u.name), h('p.muted', '@' + u.username), h('p.muted', u.email))),
-                rankCard(),
+                APP ? null : rankCard(),
                 h('h2.section-title', t('Preferences')),
                 seg(I18N.langs, I18N.lang, I18N.set),
                 seg([['auto', t('Automatic')], ['light', t('Light')], ['dark', t('Dark')]], UI.store.get('theme', 'auto'), v => {
@@ -2307,7 +2576,7 @@
                 h('h2.section-title', t('Account')),
                 h('div.group', row('image', t('Profile picture'), openAvatarShop), row('person', t('Change username'), () => renderUsername(true)), row('group', t('Friends'), () => go('friends')), row('bell', t('Notifications'), notificationSettings), row('edit', t('Name'), editProfile), row('lock', u.hasPassword ? t('Change password') : t('Set a password'), editPassword), window.Identity ? row('link', Identity.text('methods'), Identity.methods) : null,
                     u.role >= 5 ? h('a.setting', {href: 'admin.html'}, icon('shield'), h('span', t('Admin portal')), icon('right')) : null,
-                    h('a.setting', {href: 'privacy.html'}, icon('info'), h('span', t('Privacy')), icon('right')),
+                    h('a.setting', {href: 'privacy.html', onclick: APP ? openPrivacy : null}, icon('info'), h('span', t('Privacy')), icon('right')),
                     row('logout', t('Sign out'), async () => {
                         await Api.post('auth.logout', {}).catch(() => null);
                         S.user = null;
@@ -2406,7 +2675,7 @@
             }
             return;
         }
-        if (await Notification.requestPermission() !== 'granted') throw new Error(t('Permission denied: you can turn them on in the browser settings.'));
+        if (await Notification.requestPermission() !== 'granted') throw new Error(APP ? t('Permission denied: you can turn them on in the settings of the device.') : t('Permission denied: you can turn them on in the browser settings.'));
         const {publicKey} = await Api.get('push.key');
         if (!publicKey) throw new Error(t('Notifications are not available on this device.'));
         if (!sub) sub = await reg.pushManager.subscribe({
@@ -2555,7 +2824,7 @@
                             paint();
                         }
                     }, icon('bell'), h('span', h('strong', t('On this device')), h('small', sub ? t('On') : t('Off'))), h('i.switch' + (sub ? '.on' : ''))))
-                    : banner('info', 'info', t('Not available here'), t('This browser cannot receive notifications. On iPhone, add Fucina to the home screen first.')),
+                    : banner('info', 'info', t('Not available here'), APP ? t('Notifications do not reach this device yet: your choices are valid on the others.') : t('This browser cannot receive notifications. On iPhone, add Fucina to the home screen first.')),
                 h('h2.section-title', t('Notify me about')),
                 h('div.group', items),
                 tzBox,
@@ -2564,6 +2833,27 @@
         }
 
         paint();
+    }
+
+    /** In the app the policy opens over the screen: what was being written there stays. */
+    function openPrivacy(e) {
+        e.preventDefault();
+        const page = h('iframe.doc-frame', {src: 'privacy.html' + (I18N.lang === 'it' ? '' : '#en'), title: t('Privacy')});
+        page.addEventListener('load', () => {
+            const doc = page.contentDocument;
+            if (!doc) return;
+            const bar = doc.querySelector('.appbar');
+            if (bar) bar.remove(); // its arrow would open the app in here
+            doc.querySelectorAll('a[href]').forEach(a => {
+                const to = a.getAttribute('href');
+                if (to[0] !== '#') a.target = '_blank';
+                else a.onclick = ev => (ev.preventDefault(), doc.querySelector(to)?.scrollIntoView()); // no step more for the back gesture
+            });
+        });
+        const s = sheet({
+            title: t('Privacy'), cls: 'tall', body: [page],
+            actions: [btn(t('Close'), {onclick: () => s.close()})]
+        });
     }
 
     function releaseNotes() {
@@ -2656,10 +2946,11 @@
 
     function renderAuth(mode) {
         mode = mode || UI.store.get('authMode', 'register');
+        document.documentElement.classList.toggle('auth-new', mode === 'register'); // the longer form has less room for the rest
         const err = h('div.err-box', {hidden: true});
-        const name = UI.input({autocomplete: 'name', maxlength: 80});
-        const email = UI.input({type: 'email', autocomplete: 'email', inputmode: 'email'});
-        const pw = UI.input({type: 'password', autocomplete: mode === 'login' ? 'current-password' : 'new-password'});
+        const name = UI.input({autocomplete: 'name', autocapitalize: 'words', enterkeyhint: 'next', maxlength: 80});
+        const email = UI.input({type: 'email', autocomplete: 'email', inputmode: 'email', autocapitalize: 'off', enterkeyhint: 'next'});
+        const pw = UI.input({type: 'password', autocomplete: mode === 'login' ? 'current-password' : 'new-password', enterkeyhint: 'go'});
         const privacy = h('input', {type: 'checkbox'});
         const gslot = h('div.google-slot');
         const sav = window.Identity ? Identity.button(S.config.savAccount) : null;
@@ -2690,7 +2981,8 @@
             mode === 'register' ? h('label.check', privacy, h('span', t('I have read and accept the '), h('a', {
                 href: 'privacy.html',
                 target: '_blank',
-                rel: 'noopener'
+                rel: 'noopener',
+                onclick: APP ? openPrivacy : null
             }, t('privacy policy')))) : null,
             err, h('div.spacer'), submit,
             mode === 'login' ? h('div.center', {style: {marginTop: '6px'}}, btn(t('Forgot your password?'), {
@@ -2715,7 +3007,7 @@
             h('div.auth-top', h('div.auth-brand', h('img', {
                 src: LOGO,
                 alt: ''
-            }), h('h1', 'Fucina')), h('p', t('Where the code is forged')), mascot('happy', 'auth-pet'), features('desk-only')),
+            }), h('h1', 'Fucina')), h('p', t('Where the code is forged')), mascot('happy', 'auth-pet'), APP ? null : features('desk-only')),
             h('div.auth-body',
                 seg([['login', t('Sign in')], ['register', t('Create account')]], mode, v => {
                     UI.store.set('authMode', v);
@@ -2730,7 +3022,7 @@
                         h('span', t('Verify a certificate'))
                     )
                 ),
-                features('mob-only'))));
+                APP ? null : features('mob-only'))));
         document.title = 'Fucina';
         if (S.config.googleClientId) UI.googleButton(gslot, S.config.googleClientId, googleSignIn, mode === 'login' ? 'continue_with' : 'signup_with');
     }
@@ -2761,7 +3053,8 @@
                 body: [h('p.sheet-text', e.data.email), h('label.check', privacy, h('span', t('I have read and accept the '), h('a', {
                     href: 'privacy.html',
                     target: '_blank',
-                    rel: 'noopener'
+                    rel: 'noopener',
+                    onclick: APP ? openPrivacy : null
                 }, t('privacy policy'))))],
                 actions: [btn(t('Cancel'), {kind: 'text', onclick: () => s.close()}), ok]
             });
@@ -2897,9 +3190,15 @@
     });
     window.addEventListener('hashchange', () => {
         if (UI.sheetsOpen()) UI.closeAllSheets();
+        returned = track();
+        held = null;
         render();
     });
-    DESK.addEventListener('change', () => S.loaded && render());
+    window.addEventListener('scroll', () => {
+        if (drawn === here()) spots.set(drawn, window.scrollY);
+    }, {passive: true});
+    // A tablet that is turned: the sections change layout, a lesson or a game under way must not start again
+    DESK.addEventListener('change', () => S.loaded && !FULL_SCREEN.includes(route().name) && render());
     matchMedia('(prefers-color-scheme: dark)').addEventListener('change', UI.applyTheme);
 
     UI.applyTheme();

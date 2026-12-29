@@ -521,10 +521,17 @@ switch ($r) {
         $uid = (int)$u['id'];
         $done = drill_rows($uid);
         $pool = [];
-        foreach (course_ids() as $courseId) {
-            $c = course_raw($courseId);
+        $progress = lesson_rows($uid);
+        // The rule of lesson_open(), with the summary asked once: lesson by lesson, over all the courses, it took seconds
+        foreach (courses_summary($uid) as $sum) {
+            if ($sum['locked']) continue;
+            $c = course_raw($sum['id']);
+            $mine = $progress[$sum['id']] ?? [];
+            $reached = false; // the first lesson not done has been met: only the ones done are open after it
             foreach ($c['lessons'] as $l) {
-                if (!$l['drills'] || !lesson_open($uid, $c, $l['id'])) continue;
+                $open = $sum['examScore'] > 0 || isset($mine[$l['id']]) || !$reached;
+                if (!isset($mine[$l['id']])) $reached = true;
+                if (!$open || !$l['drills']) continue;
                 foreach ($l['drills'] as $d) $pool[] = drill_out($d, $done) + ['from' => pick($l['title']), 'family' => $c['family']];
             }
         }

@@ -75,7 +75,9 @@ $link = 'certificate.php?c=' . rawurlencode($code);
 <html lang="<?= hh(lang()) ?>">
 <head>
     <meta charset="utf-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+    <meta name="theme-color" content="#12113A">
+    <script src="../assets/installed.js?v=1"></script>
     <meta name="robots" content="noindex">
     <title><?= $cert ? hh($T['title'] . ' · Fucina') : hh($T['none']) ?></title>
     <link href="assets/icons/favicon.svg?v=2" rel="icon" type="image/svg+xml">
@@ -133,6 +135,56 @@ $link = 'certificate.php?c=' . rawurlencode($code);
             color: #F4F2FF;
         }
 
+        /* installed: the page is a screen of the app, with its way back */
+        .app-back {
+            display: none;
+        }
+
+        html[data-installed] .app-back.on {
+            position: fixed;
+            z-index: 2;
+            top: calc(env(safe-area-inset-top) + 8px);
+            left: max(8px, env(safe-area-inset-left));
+            display: grid;
+            place-items: center;
+            width: 46px;
+            height: 46px;
+            padding: 0;
+            border: 0;
+            border-radius: 50%;
+            background: #2A2768;
+            color: #F4F2FF;
+        }
+
+        .app-back svg {
+            width: 24px;
+            height: 24px;
+            fill: currentColor;
+        }
+
+        html[data-installed] body {
+            min-height: 100dvh;
+            padding: calc(env(safe-area-inset-top) + 62px) max(16px, env(safe-area-inset-right)) calc(env(safe-area-inset-bottom) + 24px) max(16px, env(safe-area-inset-left));
+        }
+
+        /* the certificate and its buttons in one screen, on tablets too */
+        html[data-installed] .sheet {
+            max-width: max(460px, calc((100dvh - 230px) * 1.414));
+            width: 100%;
+        }
+
+        html[data-installed] .tools {
+            width: min(100%, 420px);
+        }
+
+        html[data-installed] .tools > * {
+            flex: 1 1 40%;
+            display: grid;
+            place-items: center;
+            min-height: 48px;
+            text-align: center;
+        }
+
         .missing {
             text-align: center;
         }
@@ -151,13 +203,22 @@ $link = 'certificate.php?c=' . rawurlencode($code);
                 box-shadow: none;
             }
 
-            .tools {
+            .tools, html[data-installed] .app-back.on {
                 display: none;
+            }
+
+            html[data-installed] body {
+                padding: 0;
+                min-height: 0;
             }
         }
     </style>
 </head>
 <body>
+<button class="app-back" type="button" aria-label="<?= hh($it ? 'Indietro' : 'Back') ?>" onclick="history.back()">
+    <svg viewBox="0 0 24 24"><path d="M20 11H7.83l5.59-5.59L12 4l-8 8 8 8 1.41-1.41L7.83 13H20v-2z"/></svg>
+</button>
+<script>document.querySelector('.app-back').classList.toggle('on', history.length > 1);</script>
 <?php if (!$cert || !$canDraw): ?>
     <div class="missing">
         <h1><?= hh($cert ? $T['title'] : $T['none']) ?></h1>

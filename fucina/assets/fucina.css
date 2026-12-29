@@ -5532,3 +5532,1142 @@ select.ctl {
     --ga-later-shadow: 0 3px 0 var(--card-edge);
     --ga-stars: var(--gold);
 }
+
+/* ---------- Narrow cards: the button goes under the words instead of squeezing them ---------- */
+.exam-card > .grow {
+    flex: 1 1 200px;
+}
+
+.cert-row {
+    flex-wrap: wrap;
+}
+
+.cert-row > .grow {
+    flex: 1 1 170px;
+}
+
+/* a long line of code made the list, and the page with it, wider than the screen: its arrows were out of it */
+.sort-list {
+    grid-template-columns: minmax(0, 1fr);
+}
+
+a.cert-row {
+    color: inherit;
+    text-decoration: none;
+}
+
+a.cert-row > .ic {
+    flex: none;
+    fill: var(--muted);
+}
+
+a.btn {
+    text-decoration: none;
+}
+
+/* ==========================================================================================
+ * Installed on a phone or a tablet (../../assets/installed.js): the screens of an app.
+ * The site in a browser never gets here.
+ * ========================================================================================== */
+html[data-installed] {
+    scrollbar-width: none;
+}
+
+html[data-installed] ::-webkit-scrollbar {
+    display: none;
+}
+
+html[data-installed] .appbar {
+    align-items: center;
+    padding: calc(env(safe-area-inset-top) + 8px) max(12px, env(safe-area-inset-right)) 8px max(16px, env(safe-area-inset-left));
+    min-height: 60px;
+    box-sizing: border-box;
+    gap: 8px;
+}
+
+html[data-installed] .appbar h1 {
+    margin: 0;
+}
+
+html[data-installed] .appbar.small {
+    padding-left: max(4px, env(safe-area-inset-left));
+}
+
+html[data-installed] .appbar .avatar {
+    margin: 0 3px;
+}
+
+html[data-installed] .appbar .avatar-btn {
+    min-width: 44px;
+    min-height: 44px;
+    display: grid;
+    place-items: center;
+}
+
+html[data-installed] main.view {
+    padding: 8px max(16px, env(safe-area-inset-right)) calc(var(--nav-h) + 24px + env(safe-area-inset-bottom)) max(16px, env(safe-area-inset-left));
+}
+
+html[data-installed] .icon-btn {
+    min-width: 44px;
+    min-height: 44px;
+}
+
+html[data-installed] .chip-btn, html[data-installed] .slot, html[data-installed] .btn, html[data-installed] .seg button {
+    min-height: 42px;
+}
+
+/* what only explains the page of a site */
+html[data-installed] .view > .lead:first-child:not(:only-child) {
+    display: none;
+}
+
+html[data-installed] .appbar.small + .view > .lead:first-child:not(:only-child) {
+    display: block;
+    margin: 0 0 14px;
+}
+
+html[data-installed] .started-row {
+    scrollbar-width: none;
+}
+
+/* ---- the bar at the bottom */
+html[data-installed] .bottomnav {
+    max-width: none;
+    padding: 6px max(6px, env(safe-area-inset-right)) calc(6px + env(safe-area-inset-bottom)) max(6px, env(safe-area-inset-left));
+}
+
+html[data-installed] .bottomnav a {
+    font-size: 12px;
+    gap: 2px;
+    max-width: 150px;
+}
+
+html[data-installed] .bottomnav a .pill {
+    width: 56px;
+    transition: none;
+}
+
+html[data-installed] .bottomnav a:active .pill {
+    background: var(--surface-2);
+}
+
+html[data-installed][data-keyboard] .bottomnav {
+    display: none;
+}
+
+html[data-installed] #toast {
+    bottom: calc(var(--nav-h) + 16px + env(safe-area-inset-bottom));
+}
+
+/* ---- a lesson, an exam, a game: the whole screen, its buttons at the bottom within reach of the thumb */
+html[data-installed] .content:has(> .no-nav) {
+    min-height: 100vh;
+    min-height: 100dvh;
+}
+
+html[data-installed] main.view.no-nav {
+    display: flex;
+    flex-direction: column;
+    padding-bottom: 0;
+}
+
+html[data-installed] main.view.no-nav:not(:has(.step-actions)) {
+    padding-bottom: calc(16px + env(safe-area-inset-bottom));
+}
+
+html[data-installed] .no-nav > * {
+    width: 100%;
+    box-sizing: border-box;
+}
+
+html[data-installed] .no-nav > .stage, html[data-installed] .no-nav > .stage > :only-child {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    width: 100%;
+    min-width: 0;
+}
+
+html[data-installed] .no-nav > .bar.top {
+    flex: none;
+    position: sticky;
+    top: calc(env(safe-area-inset-top) + 62px);
+    z-index: 5;
+    outline: 6px solid var(--bg);
+}
+
+html[data-installed] .no-nav .step-actions {
+    position: sticky;
+    bottom: 0;
+    z-index: 6;
+    margin: auto 0 0;
+    padding: 12px 0 calc(14px + env(safe-area-inset-bottom));
+    background: var(--bg);
+    align-items: center;
+}
+
+html[data-installed] .no-nav .stage .step-actions ~ .step-actions {
+    margin-top: 0;
+}
+
+html[data-installed] .no-nav .stage .done .step-actions {
+    position: static;
+    margin: 16px 0 0;
+    padding: 0;
+}
+
+html[data-installed] .no-nav .stage .done:only-child {
+    justify-content: center;
+}
+
+html[data-installed][data-keyboard] .no-nav .step-actions {
+    position: static;
+}
+
+/* its messages at the top: at the bottom they covered the list they speak of */
+html[data-installed] body:has(.no-nav) #toast {
+    top: calc(env(safe-area-inset-top) + 74px);
+    bottom: auto;
+}
+
+html[data-installed] .theory > *, html[data-installed] .task > * {
+    min-width: 0;
+    max-width: 100%;
+}
+
+html[data-installed] .editor {
+    font-size: 16px;
+    resize: none;
+}
+
+/* the exercise: the signs of the code under the field, and code and preview in turns */
+.code-keys {
+    display: flex;
+    gap: 6px;
+    overflow-x: auto;
+    scrollbar-width: none;
+    overscroll-behavior-x: contain;
+}
+
+.code-keys button {
+    flex: 1 0 42px;
+    height: 42px;
+    padding: 0;
+    border: 2px solid var(--card-border);
+    border-radius: var(--r-sm);
+    background: var(--surface);
+    color: var(--text);
+    font: 700 1.05rem var(--mono);
+}
+
+.code-keys button:active {
+    background: var(--primary-container);
+}
+
+.app-bench .code-pane {
+    grid-template-rows: auto 1fr auto;
+}
+
+.path-by, .bench-tabs {
+    margin-bottom: 10px;
+}
+
+@media (min-width: 720px) {
+    .bench-tabs {
+        display: none;
+    }
+}
+
+@media (max-width: 719px) {
+    .app-bench:not(.single) {
+        grid-template: 1fr / 1fr;
+    }
+
+    .app-bench:not(.single) > .pane {
+        grid-area: 1 / 1;
+    }
+
+    .app-bench:not(.single) .pane-label {
+        display: none;
+    }
+
+    /* not display: none, the page of the preview is measured by the checks while it is behind */
+    .app-bench[data-on="code"] .view-pane, .app-bench[data-on="view"] .code-pane {
+        visibility: hidden;
+    }
+
+    .app-bench .editor {
+        min-height: 190px;
+    }
+
+    html[data-installed] .no-nav .step-actions {
+        flex-wrap: nowrap;
+        gap: 6px;
+    }
+
+    html[data-installed] .no-nav .step-actions .btn-text {
+        flex: none;
+        padding: 0 9px;
+    }
+
+    html[data-installed] .no-nav .step-actions .btn-filled {
+        flex: 1 1 auto;
+        min-width: 0;
+    }
+
+    html[data-installed] .no-nav .done .step-actions {
+        align-self: stretch;
+        flex-wrap: wrap;
+        gap: 10px;
+    }
+
+    html[data-installed] .no-nav .done .step-actions .btn {
+        flex: 1 1 40%;
+    }
+
+    html[data-installed] .pet-say {
+        margin-bottom: 12px;
+    }
+
+    html[data-installed] .pet-say p {
+        font-size: .88rem;
+    }
+
+    html[data-installed] .pet-say + .rank ~ .section-title {
+        margin: 16px 0 8px;
+    }
+
+    html[data-installed] main.view:has(> .pet-say) {
+        padding-bottom: calc(var(--nav-h) + 8px + env(safe-area-inset-bottom));
+    }
+
+    /* ---- the home and the numbers, in one screen */
+    html[data-installed] .medal {
+        width: 66px;
+        height: 66px;
+        border-radius: 21px;
+    }
+
+    html[data-installed] .medal b {
+        font-size: 1.95rem;
+    }
+
+    html[data-installed] .rank {
+        padding: 12px 14px;
+        margin-bottom: 14px;
+    }
+
+    html[data-installed] .rank strong {
+        font-size: 1.25rem;
+    }
+
+    html[data-installed] .cta {
+        padding: 14px 18px;
+    }
+
+    html[data-installed] .cta strong {
+        font-size: 1.4rem;
+    }
+
+    html[data-installed] .section-title {
+        margin: 20px 0 10px;
+    }
+
+    html[data-installed] .quick {
+        grid-template-columns: 1fr 1fr;
+        gap: 10px;
+    }
+
+    html[data-installed] .quick-card {
+        padding: 12px 14px;
+    }
+
+    /* the picture beside its name, the words under them */
+    html[data-installed] .quick > .quick-card {
+        display: grid;
+        grid-template-columns: auto 1fr;
+        align-items: center;
+        align-content: start;
+        column-gap: 9px;
+        row-gap: 5px;
+        padding: 11px 12px;
+    }
+
+    html[data-installed] .quick .quick-ic {
+        width: 36px;
+        height: 36px;
+        margin: 0;
+        border-radius: 12px;
+    }
+
+    html[data-installed] .quick .quick-ic .ic {
+        width: 22px;
+        height: 22px;
+    }
+
+    html[data-installed] .quick > .quick-card > span:not(.quick-ic) {
+        grid-column: 1 / -1;
+    }
+
+    html[data-installed] .quick > .quick-card .quick-mark {
+        top: auto;
+        bottom: 8px;
+        right: 10px;
+    }
+
+    html[data-installed] .quick-card strong {
+        font-size: 1.02rem;
+        line-height: 1.2;
+    }
+
+    html[data-installed] .quick-card > span:not(.quick-ic) {
+        font-size: .8rem;
+        line-height: 1.3;
+    }
+
+    html[data-installed] .view > .tiles:not(.course-stats) {
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+        gap: 8px;
+    }
+
+    html[data-installed] .stat {
+        padding: 10px;
+    }
+
+    html[data-installed] .stat strong {
+        font-size: 1.35rem;
+    }
+
+    html[data-installed] .stat span {
+        font-size: .76rem;
+        line-height: 1.25;
+    }
+}
+
+/* ---- the courses: tiles, then compact lists */
+.path-tiles {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(104px, 1fr));
+    gap: 10px;
+}
+
+.path-tile {
+    display: grid;
+    justify-items: center;
+    align-content: start;
+    gap: 2px;
+    padding: 12px 6px 10px;
+    border: 2px solid var(--card-border);
+    border-radius: var(--r-lg);
+    background: var(--surface);
+    box-shadow: 0 4px 0 var(--card-edge);
+    color: inherit;
+    text-align: center;
+    text-decoration: none;
+}
+
+.path-tile:active {
+    transform: translateY(4px);
+    box-shadow: 0 0 0 transparent;
+}
+
+.path-tile strong {
+    max-width: 100%;
+    font: 600 .92rem/1.2 var(--display);
+    overflow-wrap: anywhere;
+}
+
+.path-tile .quick-ic {
+    background: var(--primary-container);
+}
+
+.path-tile .quick-ic .ic {
+    fill: var(--primary);
+}
+
+.path-tile .fam {
+    width: 44px;
+    height: 44px;
+    margin-bottom: 8px;
+}
+
+.path-tile .fam .logo {
+    width: 24px;
+    height: 24px;
+}
+
+html[data-installed] .path-search-box {
+    margin-bottom: 14px;
+}
+
+@media (max-width: 719px) {
+    html[data-installed] .started-row {
+        grid-auto-columns: minmax(200px, 224px);
+        margin: 0 -16px 6px;
+        padding: 2px 16px 8px;
+        scroll-padding: 0 16px;
+    }
+
+    html[data-installed] .started:not(.new-course) {
+        display: grid;
+        grid-template-columns: auto 1fr;
+        align-items: center;
+        column-gap: 10px;
+        row-gap: 6px;
+        padding: 10px 12px;
+    }
+
+    html[data-installed] .started:not(.new-course) .fam {
+        grid-row: span 2;
+        width: 44px;
+        height: 44px;
+    }
+
+    html[data-installed] .started:not(.new-course) .muted {
+        grid-column: 2;
+        grid-row: 2;
+        font-size: .8rem;
+    }
+
+    html[data-installed] .started:not(.new-course) .bar {
+        grid-column: 1 / -1;
+        grid-row: 3;
+    }
+
+    html[data-installed] .path-tiles {
+        gap: 8px;
+    }
+
+    html[data-installed] .path-tile {
+        padding: 9px 4px 8px;
+    }
+
+    html[data-installed] .path-tile .quick-ic {
+        width: 38px;
+        height: 38px;
+        margin-bottom: 4px;
+    }
+
+    /* all the games in one screen: what each one is, is written where its levels are */
+    html[data-installed] .game-list {
+        grid-template-columns: 1fr 1fr;
+        gap: 10px;
+    }
+
+    html[data-installed] .game-list .game-card {
+        flex-direction: column;
+        gap: 8px;
+        padding: 12px;
+    }
+
+    html[data-installed] .game-list .game-card .tile {
+        width: 40px;
+        height: 40px;
+    }
+
+    html[data-installed] .game-list .game-card strong {
+        display: block;
+        margin-bottom: 7px;
+        font-size: 1.02rem;
+        line-height: 1.2;
+    }
+
+    html[data-installed] .game-list .game-card p {
+        display: none;
+    }
+
+    html[data-installed] .quick-card.wide {
+        display: grid;
+        grid-template-columns: auto 1fr;
+        column-gap: 12px;
+        align-items: center;
+        padding: 10px 12px;
+        margin-bottom: 12px;
+    }
+
+    html[data-installed] .quick-card.wide .quick-ic {
+        grid-row: span 2;
+        width: 40px;
+        height: 40px;
+        margin: 0;
+    }
+
+    html[data-installed] .quick-card.wide strong {
+        align-self: end;
+    }
+
+    html[data-installed] .quick-card.wide > span:not(.quick-ic) {
+        align-self: start;
+    }
+
+    html[data-installed] .game-sparks {
+        padding: 9px 12px;
+        margin-bottom: 10px;
+    }
+}
+
+.course-list.compact {
+    gap: 12px;
+}
+
+.course-list.compact .course {
+    align-items: center;
+    gap: 12px;
+    padding: 12px 14px;
+    border-radius: var(--r-lg);
+    box-shadow: 0 4px 0 var(--fam-edge);
+}
+
+.course-list.compact .fam {
+    width: 46px;
+    height: 46px;
+}
+
+.course-list.compact .course strong {
+    font-size: 1.05rem;
+    line-height: 1.2;
+}
+
+.course-list.compact .course > .grow > p:not(.lock-note) {
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 1;
+    overflow: hidden;
+    margin: 1px 0 6px;
+    font-size: .82rem;
+}
+
+.course-list.compact .lock-note {
+    margin: 0;
+    font-size: .8rem;
+}
+
+.course-list.compact .meta {
+    margin-top: 6px;
+}
+
+/* ---- badges */
+.badge-strip {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    margin-bottom: 14px;
+    color: inherit;
+    text-decoration: none;
+}
+
+.badge-strip strong {
+    font: 600 1.05rem var(--display);
+}
+
+.badge-row {
+    display: flex;
+    gap: 8px;
+    margin-top: 8px;
+}
+
+.badge-row > span:not(.on) .tile {
+    background: var(--surface-3);
+    color: var(--muted);
+}
+
+.badge-row > .on .tile {
+    background: var(--sun);
+    color: #1B1B4B;
+}
+
+html[data-installed] .badges {
+    margin-top: 12px;
+}
+
+@media (max-width: 719px) {
+    html[data-installed] .badges {
+        grid-template-columns: 1fr 1fr;
+    }
+}
+
+html[data-installed] .ladder summary {
+    margin: -14px;
+    padding: 14px;
+    list-style: none;
+}
+
+html[data-installed] .ladder summary::-webkit-details-marker {
+    display: none;
+}
+
+html[data-installed] .ladder summary::after {
+    content: '';
+    float: right;
+    width: 9px;
+    height: 9px;
+    margin: 5px 4px 0 0;
+    border: solid var(--muted);
+    border-width: 0 2.5px 2.5px 0;
+    transform: rotate(45deg);
+}
+
+html[data-installed] .ladder[open] summary::after {
+    margin-top: 10px;
+    transform: rotate(-135deg);
+}
+
+/* ---- games: as much of a level as possible in one screen */
+@media (max-width: 719px) {
+    html[data-installed] .tag-cards:has(> :nth-child(10)) {
+        grid-template-columns: repeat(4, minmax(0, 1fr));
+        gap: 6px;
+        margin-bottom: 10px;
+    }
+
+    html[data-installed] .tag-cards:has(> :nth-child(10)) .tag-card {
+        padding: 11px 2px;
+        font-size: .8rem;
+    }
+
+    html[data-installed] .game-card {
+        padding: 14px;
+    }
+
+    html[data-installed] .qa .chip-btn {
+        padding: 6px 10px;
+        font: 700 .84rem/1.2 var(--body);
+    }
+}
+
+/* ---- documents over the screen */
+.doc-frame {
+    display: block;
+    width: 100%;
+    height: 100%;
+    border: 0;
+    border-radius: var(--r-md);
+}
+
+html[data-installed] .sheet.tall .sheet-body {
+    display: flex;
+    flex-direction: column;
+}
+
+html[data-installed] .sheet-body {
+    overscroll-behavior: contain;
+}
+
+html[data-installed] .sheet-handle {
+    padding: 12px 60px 14px;
+}
+
+/* ---- before signing in: one screen, as tall as the device */
+html[data-installed] .auth {
+    min-height: 100vh;
+    min-height: 100dvh;
+    box-sizing: border-box;
+    justify-content: center;
+    padding: calc(env(safe-area-inset-top) + 20px) 0 calc(env(safe-area-inset-bottom) + 16px);
+}
+
+html[data-installed] .auth-top {
+    padding: 0 24px 6px;
+    background: none;
+    color: var(--text);
+    border: 0;
+}
+
+html[data-installed] .auth-top :is(h1, p) {
+    color: var(--text);
+}
+
+html[data-installed] .auth-top h1 {
+    font-size: 2.1rem;
+}
+
+html[data-installed] .auth-pet {
+    width: 74px;
+    margin: 10px auto 0;
+}
+
+html[data-installed] .auth-body {
+    flex: none;
+    padding: 12px 24px 0;
+    max-width: 440px;
+    box-sizing: border-box;
+}
+
+html[data-installed] .auth-body .field {
+    margin-bottom: 10px;
+}
+
+html[data-installed] .auth-body .btn {
+    min-height: 48px;
+}
+
+html[data-installed] .auth-verify {
+    margin-top: 10px;
+    padding-top: 0;
+    border-top: 0;
+}
+
+html[data-installed] .auth-verify-btn {
+    background: none;
+    border-color: transparent;
+    box-shadow: none;
+}
+
+/* the keyboard is open, or the screen is low: the form has the room */
+html[data-installed][data-keyboard] .auth {
+    justify-content: flex-start;
+    padding-top: calc(env(safe-area-inset-top) + 14px);
+}
+
+html[data-installed][data-keyboard] :is(.auth-pet, .auth-verify, .auth-top p) {
+    display: none;
+}
+
+html[data-installed][data-keyboard] .auth-brand img {
+    width: 36px;
+    height: 36px;
+    border-radius: 9px;
+}
+
+html[data-installed][data-keyboard] .auth-top h1 {
+    font-size: 1.4rem;
+}
+
+@media (max-height: 760px) and (max-width: 959px) {
+    html[data-installed] .auth-pet {
+        display: none;
+    }
+}
+
+@media (min-width: 600px) and (max-height: 520px) {
+    html[data-installed] .auth {
+        flex-direction: row;
+        align-items: center;
+        padding-top: calc(env(safe-area-inset-top) + 10px);
+        padding-bottom: calc(env(safe-area-inset-bottom) + 4px);
+    }
+
+    html[data-installed] .auth-top {
+        flex: 1;
+    }
+
+    html[data-installed] .auth-body {
+        flex: 1.3;
+        margin: 0;
+        padding-top: 0;
+    }
+
+    html[data-installed] .auth-verify {
+        margin-top: 0;
+    }
+
+    /* two by two, so that creating an account is one screen too */
+    html[data-installed] .auth-body form:has(.field:nth-of-type(3)) {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        align-items: center;
+        gap: 8px 10px;
+    }
+
+    html[data-installed] .auth-body form:has(.field:nth-of-type(3)) > :is(.field, .check, .spacer) {
+        margin: 0;
+    }
+
+    html[data-installed] .auth-body form:has(.field:nth-of-type(3)) > .spacer {
+        display: none;
+    }
+
+    html[data-installed] .auth-body form:has(.field:nth-of-type(3)) > :not(.field, .check) {
+        grid-column: 1 / -1;
+    }
+
+    html[data-installed] .auth-body form:has(.field:nth-of-type(3)) .check {
+        font-size: .86rem;
+    }
+}
+
+/* ---- tablets */
+@media (min-width: 720px) {
+    html[data-installed] body {
+        background: var(--bg);
+    }
+
+    html[data-installed] #app {
+        max-width: none;
+        border: 0;
+    }
+
+    html[data-installed] .started-row {
+        grid-auto-columns: minmax(230px, 270px);
+    }
+}
+
+@media (min-width: 720px) and (max-width: 959px) {
+    html[data-installed] main.view, html[data-installed] .appbar {
+        padding-left: max(28px, env(safe-area-inset-left));
+        padding-right: max(28px, env(safe-area-inset-right));
+    }
+
+    html[data-installed] .appbar.small {
+        padding-left: 16px;
+    }
+
+    html[data-installed] .path-tiles {
+        grid-template-columns: repeat(auto-fill, minmax(136px, 1fr));
+    }
+}
+
+@media (min-width: 960px) {
+    html[data-installed] .appbar :is(.grade, .avatar-btn) {
+        display: none; /* they are in the side bar */
+    }
+
+    html[data-installed] .appbar {
+        padding: calc(env(safe-area-inset-top) + 18px) 32px 12px;
+        min-height: 76px;
+    }
+
+    html[data-installed] .appbar.small {
+        padding-left: 20px;
+    }
+
+    html[data-installed] main.view {
+        padding: 6px 32px calc(32px + env(safe-area-inset-bottom));
+    }
+
+    html[data-installed] .no-nav > .bar.top {
+        top: calc(env(safe-area-inset-top) + 82px);
+    }
+
+    html[data-installed] .path-tiles {
+        grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+    }
+
+    html[data-installed] .auth {
+        flex-direction: row;
+        align-items: center;
+    }
+
+    html[data-installed] .auth-top {
+        flex: 1;
+        align-items: center;
+        text-align: center;
+        min-height: 0;
+    }
+
+    html[data-installed] .auth-top h1 {
+        font-size: 3rem;
+    }
+
+    html[data-installed] .auth-brand img {
+        width: 84px;
+        height: 84px;
+        border-radius: 20px;
+    }
+
+    html[data-installed] .auth-pet {
+        width: 120px;
+        margin: 22px auto 0;
+    }
+
+    html[data-installed] .auth-body {
+        flex: 1;
+        margin: 0;
+        max-width: 480px;
+        padding-right: 7vw;
+    }
+}
+
+html[data-installed] .notify-tag {
+    font-size: 11px;
+}
+
+html[data-installed] .version-btn {
+    min-height: 44px;
+    text-decoration: none;
+}
+
+.week small {
+    font-size: 11px;
+}
+
+html[data-installed] .view > .quick-card.wide {
+    display: grid;
+    grid-template-columns: auto 1fr;
+    column-gap: 12px;
+    align-items: center;
+}
+
+html[data-installed] .quick-card.wide .quick-ic {
+    grid-row: span 2;
+    margin: 0;
+}
+
+/* ---- a phone on its side: the bars leave the height to what is between them */
+@media (max-height: 520px) {
+    html[data-installed] {
+        --nav-h: 48px;
+    }
+
+    html[data-installed] .appbar {
+        min-height: 48px;
+        padding-top: calc(env(safe-area-inset-top) + 2px);
+        padding-bottom: 2px;
+    }
+
+    html[data-installed] .bottomnav {
+        padding-top: 2px;
+        padding-bottom: calc(2px + env(safe-area-inset-bottom));
+    }
+
+    html[data-installed] .bottomnav a {
+        flex-direction: row;
+        justify-content: center;
+        gap: 6px;
+        min-height: 44px;
+    }
+
+    html[data-installed] .bottomnav a .pill {
+        width: 44px;
+    }
+
+    html[data-installed] .no-nav > .bar.top {
+        top: calc(env(safe-area-inset-top) + 50px);
+    }
+
+    html[data-installed] .no-nav .step-actions {
+        padding: 6px 0 calc(8px + env(safe-area-inset-bottom));
+    }
+
+    html[data-installed] .no-nav .done {
+        padding: 0;
+    }
+
+    html[data-installed] .no-nav .done .mascot {
+        width: 64px;
+    }
+
+    html[data-installed] .auth .lang-pill {
+        left: max(14px, env(safe-area-inset-left));
+        right: auto;
+    }
+}
+
+@media (min-width: 720px) and (min-height: 900px) and (max-width: 959px) {
+    html[data-installed] .auth-pet {
+        width: 110px;
+    }
+
+    html[data-installed] .auth-top h1 {
+        font-size: 2.6rem;
+    }
+
+    html[data-installed] .auth-body {
+        max-width: 480px;
+    }
+}
+
+/* the answer to a question is read whole, over the buttons that stay at the bottom */
+html[data-installed] .feedback {
+    scroll-margin-bottom: calc(100px + env(safe-area-inset-bottom));
+}
+
+/* ---- the games and the questions use the room of a tablet */
+@media (min-width: 720px) and (min-height: 700px) {
+    html[data-installed] .no-nav > .stage {
+        padding-top: 2vh;
+        font-size: 1.08rem;
+    }
+
+    html[data-installed] .no-nav :is(.quiz, .drill) h2 {
+        font-size: 1.6rem;
+    }
+
+    html[data-installed] .no-nav .options {
+        gap: 14px;
+    }
+
+    html[data-installed] .no-nav .option {
+        padding: 17px 18px;
+        font-size: 1.1rem;
+    }
+
+    html[data-installed] .no-nav :is(.four, .chess:not(.n3, .n5), .doku.n9, .doku.n16) {
+        width: min(100%, 640px, calc(100dvh - 340px));
+    }
+
+    html[data-installed] .no-nav .chess.n5, html[data-installed] .no-nav .doku:not(.n9, .n16) {
+        width: min(100%, 480px, calc(100dvh - 340px));
+    }
+
+    html[data-installed] .no-nav .chess.n3 {
+        width: min(100%, 320px);
+    }
+
+    html[data-installed] .no-nav .doku.n9 .dk {
+        font-size: 1.1rem;
+    }
+
+    html[data-installed] .no-nav :is(.qr, .qr-why, .flex-stage, .flex-css, .flex-controls) {
+        width: min(100%, 640px);
+    }
+
+    html[data-installed] .no-nav .chip-btn {
+        min-width: 48px;
+        min-height: 48px;
+        font-size: 1rem;
+    }
+
+    html[data-installed] .no-nav .tag-cards {
+        grid-template-columns: repeat(auto-fill, minmax(108px, 1fr));
+        gap: 10px;
+    }
+
+    html[data-installed] .no-nav .tag-card {
+        padding: 18px 4px;
+        font-size: 1rem;
+    }
+}
+
+/* the signs of a Tagdoku: rows of five, each as wide as a finger */
+@media (max-width: 719px) {
+    html[data-installed] .no-nav .doku-pad {
+        display: grid;
+        grid-template-columns: repeat(5, 1fr);
+        gap: 8px;
+    }
+
+    html[data-installed] .no-nav .doku-pad .chip-btn {
+        min-height: 46px;
+        padding: 0;
+    }
+}
+
+html[data-installed] :is(.sort-item, .bug-line) code {
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+}
+
+html[data-installed] .sort-item .icon-btn {
+    width: 44px;
+    height: 44px;
+}
+
+@media (max-width: 719px) {
+    html[data-installed] .drill-head {
+        flex-wrap: nowrap;
+    }
+
+    html[data-installed] .drill-head > * {
+        flex: none;
+    }
+
+    html[data-installed] .drill-head .drill-from {
+        flex: 1 1 0;
+        min-width: 0;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+    }
+}

@@ -59,7 +59,9 @@ $date = $cert ? (new DateTimeImmutable($cert['issued_at'], new DateTimeZone('UTC
 <html lang="<?= hh(lang()) ?>">
 <head>
     <meta charset="utf-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+    <meta name="theme-color" content="#12113A">
+    <script src="../assets/installed.js?v=1"></script>
     <meta name="robots" content="noindex">
     <title><?= hh($T['title']) ?> · Fucina</title>
     <link href="assets/icons/favicon.svg?v=2" rel="icon" type="image/svg+xml">
@@ -202,6 +204,47 @@ $date = $cert ? (new DateTimeImmutable($cert['issued_at'], new DateTimeZone('UTC
             overflow-wrap: anywhere;
         }
 
+        /* installed: the page is a screen of the app, with its way back */
+        .app-back {
+            display: none;
+        }
+
+        html[data-installed] .app-back.on {
+            position: fixed;
+            z-index: 2;
+            top: calc(env(safe-area-inset-top) + 8px);
+            left: max(8px, env(safe-area-inset-left));
+            display: grid;
+            place-items: center;
+            width: 46px;
+            height: 46px;
+            padding: 0;
+            border: 0;
+            border-radius: 50%;
+            background: #2A2768;
+            color: #F4F2FF;
+        }
+
+        .app-back svg {
+            width: 24px;
+            height: 24px;
+            fill: currentColor;
+        }
+
+        html[data-installed] body {
+            min-height: 100dvh;
+            padding: calc(env(safe-area-inset-top) + 62px) max(16px, env(safe-area-inset-right)) calc(env(safe-area-inset-bottom) + 24px) max(16px, env(safe-area-inset-left));
+        }
+
+        html[data-installed] .brand {
+            pointer-events: none;
+        }
+
+        html[data-installed] form .btn {
+            width: 100%;
+            min-height: 48px;
+        }
+
         .small {
             margin: 10px 0 0;
             font-size: .82rem;
@@ -210,6 +253,10 @@ $date = $cert ? (new DateTimeImmutable($cert['issued_at'], new DateTimeZone('UTC
     </style>
 </head>
 <body>
+<button class="app-back" type="button" aria-label="<?= hh($it ? 'Indietro' : 'Back') ?>" onclick="history.back()">
+    <svg viewBox="0 0 24 24"><path d="M20 11H7.83l5.59-5.59L12 4l-8 8 8 8 1.41-1.41L7.83 13H20v-2z"/></svg>
+</button>
+<script>document.querySelector('.app-back').classList.toggle('on', history.length > 1);</script>
 <main>
     <a class="brand" href="./"><img src="assets/icons/favicon.svg?v=2" alt="">Fucina</a>
     <h1><?= hh($T['title']) ?></h1>
@@ -217,7 +264,7 @@ $date = $cert ? (new DateTimeImmutable($cert['issued_at'], new DateTimeZone('UTC
     <form method="get" action="verify.php">
         <label for="c"><?= hh($T['number']) ?></label>
         <input id="c" name="c" value="<?= hh($code) ?>" maxlength="20" autocomplete="off" autocapitalize="characters"
-               spellcheck="false" required>
+               autocorrect="off" spellcheck="false" enterkeyhint="go" required>
         <button class="btn" type="submit"><?= hh($T['check']) ?></button>
     </form>
     <?php if ($state === 'valid'): ?>
