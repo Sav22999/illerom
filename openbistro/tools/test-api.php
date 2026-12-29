@@ -336,9 +336,8 @@ ok('Luca, a manager, edits it', $lucab->call('category.save', ['id' => $drinks, 
 $anna->call('menu.sort', $on + ['categories' => [$drinks, $pizze]]);
 ok('sorted', $anna->call('menu', null, $on)['categories'][0]['id'] === $drinks);
 
-$web = ['slug' => 'Da Anna!', 'public' => true, 'index' => true, 'about' => 'Cucina di casa', 'lang' => 'it', 'lang2' => 'en', 'soldOutHide' => false, 'hours' => array_fill(0, 7, [['12:00', '15:00'], ['19:00', '01:00']])] + $on;
+$web = ['slug' => 'Da Anna!', 'public' => true, 'index' => true, 'about' => 'Cucina di casa', 'lang' => 'it', 'lang2' => 'en', 'soldOutHide' => false] + $on;
 ok('no public page before', $page('m/da-anna')[0] === 404);
-err('overlapping hours', $anna->call('menu.settings', ['hours' => array_fill(0, 7, [['12:00', '15:00'], ['14:00', '23:00']])] + $web), 'hours_invalid');
 ok('the menu goes online', str_ends_with($anna->call('menu.settings', $web)['page']['url'], '/openbistro/m/da-anna'));
 [$code, $html] = $page('m/da-anna', 'it');
 ok('anybody can read it', $code === 200 && str_contains($html, 'Margherita') && str_contains($html, "7,50\u{A0}€") && str_contains($html, 'glutine, latte') && str_contains($html, 'chiedi allo staff'), $code);
@@ -379,6 +378,10 @@ ok('three tables', count($rooms[0]['tables']) === 3 && $rooms[0]['tables'][1]['s
 [$t1, $t2, $t3] = array_column($rooms[0]['tables'], 'id');
 err('the kitchen does not move tables', $lucab->call('room.save', ['venue' => $other, 'name' => 'X', 'w' => 24, 'h' => 16]), 'not_found');
 ok('the cover charge and the service', $anna->call('bill.settings', $on + ['cover' => 200, 'service' => 10])['ok']);
+ok('the printed bill begins with address and phone', ($slip = $anna->call('venue', null, ['id' => $on['venue']])['venue']['slip'])['show'] === ['address', 'phone'] && $slip['vat'] === '', $slip);
+$slip = $anna->call('slip.save', $on + ['company' => ' Rossi <b> S.r.l. ', 'vat' => '01234567890', 'more' => "C.F. RSSNNA80A01F257X\r\n\n  Tel. 2 \na\nb\nc\nd\ne\nf\ng", 'foot' => 'Grazie!', 'mail' => str_repeat('è', 300), 'show' => ['website', 'phone', 'x', ['y']]])['slip'];
+ok('or what the venue writes, eight lines at most', $slip === ['company' => 'Rossi <b> S.r.l.', 'vat' => '01234567890', 'more' => "C.F. RSSNNA80A01F257X\nTel. 2\na\nb\nc\nd\ne\nf", 'foot' => 'Grazie!', 'mail' => str_repeat('è', 300), 'show' => ['phone', 'website']], $slip);
+err('strangers do not write it', $bruno->call('slip.save', $on), 'not_found');
 
 // ---------------------------------------------------------------- the orders, from a shared device
 
@@ -717,6 +720,16 @@ err('no tips where they are not wanted', $c->call('bill.pay', $on + ['id' => $x[
 $anna->call('bill.settings', $on + ['cover' => 200, 'service' => 10, 'tips' => true]);
 $total = $b['order']['totals']['total'];
 $d = $c->call('bill.pay', $on + ['id' => $x['id'], 'kind' => 'full', 'method' => 'card', 'expect' => $total, 'tip' => 158]);
+$mail = fn(Browser $who, array $more = []) => $who->call('bill.mail', $more + $on + ['id' => $x['id'], 'email' => 'guest@example.com', 'lang' => 'it']);
+ok('the bill goes by email', $mail($c)['email'] === 'guest@example.com' && preg_match('/to guest@example\.com: Il tuo conto da /', mails()) === 1);
+ok('in English too', $mail($c, ['email' => ' Guest2@Example.com ', 'lang' => 'en'])['ok'] && preg_match('/to guest2@example\.com: Your bill from /i', mails()) === 1);
+err('to an address that exists', $mail($c, ['email' => 'nobody']), 'email_invalid');
+err('only one', $mail($c, ['email' => "a@example.com, b@example.com"]), 'email_invalid');
+err('with no line of its own', $mail($c, ['email' => "a@example.com\r\nBcc: b@example.com"]), 'email_invalid');
+err('strangers do not send it', $mail($bruno), 'not_found');
+err('nor for a bill of others', $mail($c, ['id' => 99999999]), 'not_found');
+for ($i = 0; $i < 4; $i++) $mail($c);
+err('not again and again', $mail($c), 'slow_down');
 ok('a tip is apart from the bill', $d['amount'] === $total && $d['order']['totals']['paid'] === $total && $d['order']['totals']['rest'] === 0 && $d['order']['payments'][0]['tip'] === 158, $d);
 $c->call('bill.close', $on + ['id' => $x['id']]);
 $card = array_values(array_filter($c->call('bills', null, $on)['takings'], fn($y) => $y['method'] === 'card'))[0];
@@ -736,6 +749,14 @@ ok('at eight in the evening of the venue', (new DateTimeImmutable($d['bookings']
 err('the kitchen does not see who books', $k->call('bookings', null, $on), 'forbidden');
 $set = $on + ['on' => true, 'confirm' => true, 'people' => 6, 'seats' => 10, 'minutes' => 120, 'days' => 14];
 err('waiters do not change the rules', $w->call('booking.settings', $set), 'unauthenticated');
+$week = array_fill(0, 7, [['12:00', '15:00'], ['19:00', '01:00']]);
+err('no online bookings without opening hours', $anna->call('booking.settings', $set), 'book_hours');
+err('overlapping hours', $anna->call('hours.save', $on + ['hours' => array_fill(0, 7, [['12:00', '15:00'], ['14:00', '23:00']])]), 'hours_invalid');
+err('a week has seven days', $anna->call('hours.save', $on + ['hours' => [[['12:00', '15:00']]]]), 'bad_request');
+err('waiters do not change the hours', $w->call('hours.save', $on + ['hours' => $week]), 'unauthenticated');
+err('nor do strangers', $bruno->call('hours.save', $on + ['hours' => $week]), 'not_found');
+ok('the opening hours', $anna->call('hours.save', $on + ['hours' => $week])['hours'] === $week && $anna->call('venue', null, ['id' => $on['venue']])['venue']['hours'] === $week);
+ok('the page to book says that it is off', ($p = $page('m/da-anna/book', 'it'))[0] === 404 && str_contains($p[1], 'Per ora da qui non si prenota') && !str_contains($p[1], 'Questo menu non c'), $p[0]);
 err('nobody books from outside before', $anon->call('book.slots', null, ['venue' => 'da-anna', 'day' => $tomorrow, 'people' => 2]), 'not_found');
 ok('online bookings', $anna->call('booking.settings', $set)['ok']);
 $slots = $anon->call('book.slots', null, ['venue' => 'da-anna', 'day' => $tomorrow, 'people' => 2])['slots'];
@@ -783,7 +804,7 @@ err('so nobody else gets in', $guest->call('book.send', ['people' => 1, 'name' =
     // the evening of tomorrow has the booking of Rossi and the one of Verdi, at 20:00 and 20:30
     $late = $anna->call('special.save', $on + ['from' => $tomorrow, 'closed' => false, 'hours' => [['12:00', '15:00']]]);
     ok('it says who had already booked outside those hours', $late['outside'] === [$tomorrow, $tomorrow], $late);
-    ok('the staff sees it on that day', ($d = $w->call('bookings', null, $on + ['day' => $tomorrow]))['special']['hours'] === [['12:00', '15:00']] && $d['shut'] === false && count($d['specials']) === 3, $d);
+    ok('the staff sees it on that day', ($d = $w->call('bookings', null, $on + ['day' => $tomorrow]))['special']['hours'] === [['12:00', '15:00']] && $d['shut'] === false && count($anna->call('venue', null, ['id' => $on['venue']])['venue']['special']) === 3, $d);
     ok('and still writes bookings there', ($x = $w->call('booking.save', $on + ['name' => 'Amici', 'people' => 2, 'day' => $day(3), 'time' => '20:00'])['id'] ?? 0) > 0);
     $w->call('booking.status', $on + ['id' => $x, 'status' => 'cancelled']);
     $moved = $anna->call('special.save', $on + ['was' => $day(2), 'from' => $day(3), 'to' => $day(4), 'closed' => true, 'note' => '<b>Ferie</b>']);

@@ -5,7 +5,7 @@
  *   tables/screen      the public screen of the orders (order-screen.js)
  *   tables/<order>     one order
  */
-import { h, put, add, icon, btn, primary, dialog, ask, title, item, badge, empty, field, select, toast, go, money, iconBtn, searchField, same, stepper, watch, elapsed, clockTime, tile, tabs } from './ui.js';
+import { h, put, add, icon, btn, primary, dialog, ask, title, item, badge, empty, field, select, toast, go, money, iconBtn, searchField, same, stepper, watch, elapsed, clockTime, tile, tabs, oneOf } from './ui.js';
 import { t, getLang } from './i18n.js';
 import { timesOpen, timesText } from './times.js';
 import { api } from './store.js';
@@ -135,7 +135,7 @@ export function results(v, orders, wanted, href) {
 /** Somebody sits at a free table. When it is booked, it is said who they are: who booked it, or others, also when the table should wait. */
 function sit(v, tb, b, d, again) {
   const held = heldNow(b, d.hold), late = b && Date.parse(b.date) < Date.now(), can = v.can.includes('bookings') && v.status !== 'suspended';
-  const who = b ? h('sav-chip-group', { 'aria-label': t('who_sits'), required: true, value: held ? 'booking' : 'others' }, h('sav-chip', { value: 'booking', size: 'lg' }, b.name), h('sav-chip', { value: 'others', size: 'lg' }, t('others_sit'))) : null;
+  const who = b ? oneOf(t('who_sits'), held ? 'booking' : 'others', [['booking', b.name], ['others', t('others_sit')]]) : null;
   let sits = held ? 'booking' : 'others';
   const theirs = () => sits === 'booking';
   const n = stepper(t('how_many'), theirs() ? b.people : tb.places, 0, 99);

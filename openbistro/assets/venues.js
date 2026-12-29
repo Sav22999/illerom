@@ -1,5 +1,5 @@
 /** The venues: the list, a new one, and the sections of each one (overview, staff, shared devices, settings). */
-import { h, put, icon, iconBtn, watch, add, btn, primary, ask, dialog, toast, fail, go, day, moment, field, onEnter, title, item, badge, face, empty, tile, kind, kindSelect, select, priceField, symbol, langIn, toggle, role, roleTile, figureTile, memberTile, position, job, JOBS, KINDS, ROLES, FIGURE_ICONS } from './ui.js';
+import { h, put, icon, iconBtn, watch, add, btn, primary, ask, dialog, toast, fail, go, day, moment, field, onEnter, title, item, badge, face, empty, tile, kind, kindSelect, select, priceField, symbol, langIn, toggle, role, roleTile, figureTile, memberTile, position, job, JOBS, KINDS, ROLES, FIGURE_ICONS, chips, chosen } from './ui.js';
 import { t, getLang } from './i18n.js';
 import { S, api, take } from './store.js';
 import { shell, route, sections } from './app.js';
@@ -8,6 +8,8 @@ import * as stats from './stats.js';
 import { lookCard } from './colors.js';
 import { DAILY } from './pages.js';
 import { pinRow } from './pin.js';
+import { hoursCard, hoursPage, hasHours } from './hours.js';
+import { slipTop, slipEnd } from './bill.js';
 
 const place = (v) => [kind(v.kind), v.city].filter(Boolean).join(' · ');
 const suspended = (v) => (v.status === 'suspended' ? badge(t('suspended'), 'danger') : null);
@@ -84,14 +86,14 @@ export function create(root) {
 export async function venue(root, id, tab, sub, live) {
   const { venue: v } = await api('venue', null, { id });
   if (!live()) return;
-  const pages = { '': overview, staff, devices, settings, api: developers.page, stats: stats.page, ...DAILY };
+  const pages = { '': overview, staff, devices, settings, hours: hoursPage, api: developers.page, stats: stats.page, ...DAILY };
   if (!pages[tab] || !sections(v).some(([k]) => k === tab)) throw { code: 'not_found' };
   v.base = '#/v/' + v.id;
   shell(v, tab);
   document.title = `${tab ? t(tab) + ' · ' : ''}${v.name} · OpenBistro`;
   if (v.status === 'suspended') add(root, h('sav-alert', { variant: 'danger', heading: t('suspended') }, t('suspended_text')));
   await pages[tab](root, v, sub, live);
-  if (DAILY[tab] || ['settings', 'api'].includes(tab)) return; // they look after themselves, or somebody is writing in them
+  if (DAILY[tab] || ['settings', 'api', 'hours'].includes(tab)) return; // they look after themselves, or somebody is writing in them
   let was = JSON.stringify(v);
   watch(root, async () => {
     const { venue: n } = await api('venue', null, { id });
@@ -115,6 +117,7 @@ function overview(root, v) {
     v.status === 'active' ? h('nav.doors', { 'aria-label': t('work') }, work.map(([k, ic, label], i) => h('a.door', { href: `${base}/${k}` }, tile(ic, (i % 4) + 1, true), h('strong', label)))) : null,
     manage ? h('sav-card', h('div.stack', title(t('first_steps'), 2, { subtitle: t('first_steps_text') }), h('sav-list',
       step(!!(v.address && v.phone), 'map-pin', 2, t('st_contacts'), t('st_contacts_t'), base + '/settings'),
+      step(hasHours(v), 'door-open', 3, t('st_hours'), t('hours_t'), base + '/hours'),
       step(v.counts.items > 0, 'utensils', 1, t('st_menu'), t('st_menu_t'), base + '/menu'),
       step(v.menuPublic, 'qr-code', 3, t('st_public'), t('st_public_t'), base + '/menu/public'),
       step(v.counts.tables > 0, 'armchair', 4, t('st_tables'), t('st_tables_t'), base + '/tables/edit'),
@@ -329,6 +332,19 @@ function feeEditor(v) {
 /** How the numbers of the orders can be written, as in lib/orders.php: the digits of each group. */
 const SHAPES = ['2-2', '4', '5', '3-3', '2-2-2'];
 
+/** What the printed bill says about the venue, as it will be read. contacts(): those in the form, also before they are saved. */
+function slipEditor(v, contacts) {
+  const x = v.slip, long = (label, value, o) => h('sav-textarea', { label, value, rows: 2, maxlength: 330, ...o });
+  const company = field(t('company'), x.company, { maxlength: 120, autocomplete: 'organization', placeholder: t('company_ph') }), vat = field(t('vat_number'), x.vat, { maxlength: 40, autocomplete: 'off' });
+  const show = chips(t('slip_show'), x.show, [['address', t('address')], ['phone', t('phone')], ['email', t('show_email')], ['website', t('website')]]);
+  const more = long(t('slip_more'), x.more, { help: t('slip_more_t') }), foot = long(t('slip_foot'), x.foot, { placeholder: t('slip_foot_ph') }), mail = long(t('slip_mail'), x.mail, { help: t('slip_mail_t'), placeholder: t('slip_mail_ph') });
+  const read = () => ({ company: String(company.value || '').trim(), vat: String(vat.value || '').trim(), more: String(more.value || ''), foot: String(foot.value || ''), mail: String(mail.value || ''), show: chosen(show) });
+  const look = h('div.slip', { role: 'img', 'aria-label': t('slip_look') });
+  const draw = () => { const s = { ...contacts(), slip: read() }; put(look, slipTop(s), h('hr'), h('p', '· · ·'), h('hr'), slipEnd(s)); };
+  for (const f of [company, vat, more, foot, show]) for (const e of ['input', 'change']) f.addEventListener(e, draw);
+  return { draw, read, card: h('sav-card', h('div.stack', title(t('slip'), 2, { subtitle: t('slip_t') }), h('div.slip-row', h('div.stack', h('div.two', company, vat), h('div.stack.tight', h('strong.small', t('slip_show')), show, h('span.muted.small', t('slip_show_t'))), more, foot, mail), h('div.stack.tight', h('strong.small', t('slip_look')), look)))) };
+}
+
 function settings(root, v, sub) {
   const edit = v.can.includes('venue.edit') && v.status === 'active';
   const pin = v.status === 'active' ? pinRow({ has: v.myPin, needed: v.pinNeeded }, (x) => api('member.me', { venue: v.id, name: myName(v), pin: x.pin })) : null;
@@ -340,12 +356,14 @@ function settings(root, v, sub) {
     const pinFor = select(t('pin_for'), v.pinFor, [['nobody', t('pin_for_nobody')], ['managers', t('pin_for_managers')], ['everybody', t('pin_for_everybody')]], { help: t('pin_for_help') });
     const written = (n, x) => x.split('-').reduce(([s, out], k) => [s.slice(Number(k)), [...out, s.slice(0, Number(k))]], [String(n).padStart(x.split('-').reduce((a, k) => a + Number(k), 0), '0'), []])[1].join('-');
     const shape = select(t('number_shape'), v.numberShape, SHAPES.map((x) => [x, written(27, x), t('from_to', { a: written(1, x), b: x.replace(/\d/g, (k) => '9'.repeat(k)) })]), { help: t('number_shape_t') });
-    const tips = toggle(t('tips_on'), v.tips, t('tips_help')), taxes = taxEditor(v.taxes), looks = lookCard(v.colors, v.look), fees = feeEditor(v);
+    const tips = toggle(t('tips_on'), v.tips, t('tips_help')), taxes = taxEditor(v.taxes), looks = lookCard(v.colors, v.look), fees = feeEditor(v), slip = slipEditor(v, f.values);
+    requestAnimationFrame(slip.draw); // once the fields are there
+    for (const x of [f.main, f.contacts]) for (const e of ['input', 'change']) x.addEventListener(e, slip.draw);
     service.append(h('span.muted', { slot: 'suffix' }, '%'));
-    add(root, h('sav-card', h('div.stack', title(t('the_venue')), f.main)), h('sav-card', h('div.stack', title(t('contacts'), 2, { subtitle: t('contacts_text') }), f.contacts)), h('sav-card', h('div.stack', title(t('rules')), f.rules)), security(h('sav-divider'), pinFor, f.lock), h('sav-card', h('div.stack', title(t('bill')), h('div.two', cover, service), title(t('fees'), 3, { subtitle: t('fees_t') }), fees.box, h('p.muted.small', t('cover_text')), h('sav-divider'), tips)), h('sav-card', h('div.stack', title(t('taxes'), 2, { subtitle: t('taxes_t') }), taxes.box)), looks,
+    add(root, h('sav-card', h('div.stack', title(t('the_venue')), f.main)), hoursCard(v, t('hours_t')), h('sav-card', h('div.stack', title(t('contacts'), 2, { subtitle: t('contacts_text') }), f.contacts)), h('sav-card', h('div.stack', title(t('rules')), f.rules)), security(h('sav-divider'), pinFor, f.lock), h('sav-card', h('div.stack', title(t('bill')), h('div.two', cover, service), title(t('fees'), 3, { subtitle: t('fees_t') }), fees.box, h('p.muted.small', t('cover_text')), h('sav-divider'), tips)), slip.card, h('sav-card', h('div.stack', title(t('taxes'), 2, { subtitle: t('taxes_t') }), taxes.box)), looks,
       h('sav-card', h('div.stack', title(t('numbers'), 2, { subtitle: t('numbers_t') }), shape)),
       h('sav-card', h('div.stack', title(t('screen'), 2, { subtitle: t('screen_t') }), h('div.row', btn(t(v.screen.on ? 'screen_change' : 'screen_turn_on'), { icon: 'monitor', href: v.base + '/tables/screen' })))),
-      h('div.row.end', primary(t('save'), { size: 'lg', onclick: async () => { const bill = { venue: v.id, cover: cover.cents, service: Number(String(service.value || '0').replace(',', '.')), fees: fees.read(), tips: !!tips.checked }; take(await api('venue.save', { id: v.id, ...f.values(), pinFor: pinFor.value, numberShape: shape.value })); await api('bill.settings', bill); await api('floor.look', { venue: v.id, ...looks.value }); await api('taxes.save', { venue: v.id, taxes: taxes.read() }); toast(t('saved')); route(); } })));
+      h('div.row.end', primary(t('save'), { size: 'lg', onclick: async () => { const bill = { venue: v.id, cover: cover.cents, service: Number(String(service.value || '0').replace(',', '.')), fees: fees.read(), tips: !!tips.checked }; take(await api('venue.save', { id: v.id, ...f.values(), pinFor: pinFor.value, numberShape: shape.value })); await api('bill.settings', bill); await api('slip.save', { venue: v.id, ...slip.read() }); await api('floor.look', { venue: v.id, ...looks.value }); await api('taxes.save', { venue: v.id, taxes: taxes.read() }); toast(t('saved')); route(); } })));
   } else if (pin) add(root, security());
   if (sub === 'security') setTimeout(() => root.querySelector('#security')?.scrollIntoView({ block: 'start' }), 50); // once the page is there
   const leave = () => ask(t('leave_q', { name: v.name }), t('leave_text'), t('leave'), async () => { take(await api('venue.leave', { id: v.id })); go('#/list'); }, { danger: true });

@@ -142,6 +142,11 @@ export function priceField(label, n, cur, o = {}) {
 export const chips = (label, values, options, o = {}) => h('sav-chip-group', { 'aria-label': label, multiple: true, value: values.join(','), ...o }, options.map(([v, text]) => h('sav-chip', { value: v, size: 'lg' }, text)));
 export const chosen = (g) => (Array.isArray(g.value) ? g.value : String(g.value || '').split(',')).filter(Boolean);
 /**
+ * One answer among a few that are always the same, one of them always chosen: a bar as wide as the page, like the tabs. options: [value, text, icon].
+ * Chips stay for more answers together, for filters, and for lists that the venue writes (sizes, times), which can be long.
+ */
+export const oneOf = (label, value, options) => h('sav-radio-group.one-of', { appearance: 'buttons', 'aria-label': label, value }, options.map(([v, text, ic]) => h('sav-radio', { value: v }, ic ? icon(ic) : null, h('span', text))));
+/**
  * The tabs of a page that has more than one view, always one of them open: [value, name, icon after the name]. Chips are for what can be
  * filtered, and for the answers of a form. What they show is `panel`, wherever it is in the page; .value is the open one, and it can be set.
  */

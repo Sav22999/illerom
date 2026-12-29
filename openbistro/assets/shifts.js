@@ -1,5 +1,5 @@
 /** The shifts of the staff: by week, person by person, and by month. Who plans them writes and publishes; the others read what is published. */
-import { h, add, put, icon, btn, primary, iconBtn, ask, dialog, toast, field, item, badge, empty, tile, title, select, stepper, watch, face, job, role, memberTile, position, loc, fail, ROLES, tabs } from './ui.js';
+import { h, add, put, icon, btn, primary, iconBtn, ask, dialog, toast, field, item, badge, empty, tile, title, select, stepper, watch, face, job, role, memberTile, position, loc, fail, ROLES, tabs, oneOf } from './ui.js';
 import { t } from './i18n.js';
 import { api } from './store.js';
 
@@ -41,7 +41,7 @@ export async function page(box, v, sub, live) {
     const who = select(t('person'), String(x?.member || start.member || ''), people.map((m) => [String(m.id), m.name, job(m)]), { required: true, placeholder: t('choose_person'), searchable: people.length > 8 });
     const days = x ? h('sav-date-picker', { label: t('day'), value: x.day, required: true, format: 'full', 'sheet-on-mobile': true })
       : h('sav-chip-group', { 'aria-label': t('days'), multiple: true, value: start.day || '' }, week.map((y) => h('sav-chip', { value: y, size: 'lg' }, show(y, { weekday: 'short', day: 'numeric' }))));
-    const kind = h('sav-chip-group', { 'aria-label': t('works_or_not'), required: true, value: x?.kind || 'work' }, h('sav-chip', { value: 'work', size: 'lg' }, t('works')), h('sav-chip', { value: 'off', size: 'lg' }, t('day_off')));
+    const kind = oneOf(t('works_or_not'), x?.kind || 'work', [['work', t('works')], ['off', t('day_off')]]);
     const clock = (label, value) => h('sav-time-picker', { label, value, step: 15, required: true, 'sheet-on-mobile': true });
     const starts = clock(t('from'), x?.starts || '18:00'), ends = clock(t('to'), x?.ends || '23:30');
     const pause = select(t('pause'), String(x?.pause ?? 0), [...new Set([0, 15, 30, 45, 60, 90, 120, x?.pause || 0])].sort((a, b) => a - b).map((n) => [String(n), n ? t('n_min', { n }) : t('no_pause')]));

@@ -6,7 +6,7 @@ import { h, put, add, icon, btn, primary, dialog, ask, title, item, badge, empty
 import { timesText } from './times.js';
 import { t, getLang, has } from './i18n.js';
 import { code, tag } from './lang.js';
-import { specialCard } from './special.js';
+import { hoursCard } from './hours.js';
 import { api } from './store.js';
 import { route } from './app.js';
 import { qrSvg } from './qr.js';
@@ -275,17 +275,6 @@ function optionsEditor(start, cur) {
 
 // ------------------------------------------------------------------ the public page
 
-const dayName = (n) => { const s = new Intl.DateTimeFormat(getLang(), { weekday: 'long', timeZone: 'UTC' }).format(new Date(Date.UTC(2024, 0, 1 + n))); return s[0].toUpperCase() + s.slice(1); };
-function hoursEditor(hours) {
-  const days = hours.map((x) => x.map((s) => [...s]));
-  const box = h('div.hours');
-  const time = (label, s, k) => { const f = h('sav-time-picker', { label, value: s[k], step: 15, 'sheet-on-mobile': true }); f.addEventListener('change', () => { s[k] = f.value; }); return f; };
-  const draw = () => put(box, days.map((d, n) => h('div.day', h('strong', dayName(n)), h('div.stack.tight', d.length ? d.map((s, k) => h('div.span', time(t('from'), s, 0), time(t('to'), s, 1), iconBtn('x', t('remove'), () => { d.splice(k, 1); draw(); }))) : h('span.muted', t('closed_day')),
-    h('div.row.wrap', d.length < 3 ? btn(t('add_hours'), { icon: 'plus', size: 'sm', appearance: 'ghost', onclick: () => { d.push(d.length ? ['19:00', '23:00'] : ['12:00', '15:00']); draw(); } }) : null, n && !d.length && days[n - 1].length ? btn(t('copy_hours'), { icon: 'copy', size: 'sm', appearance: 'ghost', onclick: () => { days[n] = days[n - 1].map((s) => [...s]); draw(); } }) : null)))));
-  draw();
-  return { box, read: () => days };
-}
-
 /** Saves a text or a picture made here. */
 export function download(name, blob) {
   const a = h('a', { href: URL.createObjectURL(blob), download: name });
@@ -310,9 +299,8 @@ function publicPage(box, v, m) {
   const lang = languages(t('menu_lang'), p.lang);
   const lang2 = languages(t('menu_lang2'), p.lang2, { clearable: true, placeholder: t('none_f'), help: t('menu_lang2_help') });
   const out = h('sav-radio-group', { label: t('when_out'), value: p.soldOutHide ? 'hide' : 'grey', help: t('when_out_help') }, h('sav-radio', { value: 'grey' }, t('out_grey')), h('sav-radio', { value: 'hide' }, t('out_hide')));
-  const hours = hoursEditor(p.hours);
   const save = async () => {
-    const d = await api('menu.settings', { venue: v.id, public: !!on.checked, index: !!index.checked, slug: slug.value, about: about.value, lang: code(lang.value), lang2: code(lang2.value), soldOutHide: out.value === 'hide', hours: hours.read() });
+    const d = await api('menu.settings', { venue: v.id, public: !!on.checked, index: !!index.checked, slug: slug.value, about: about.value, lang: code(lang.value), lang2: code(lang2.value), soldOutHide: out.value === 'hide' });
     toast(t(d.page.public && !p.public ? 'page_saved_on' : 'saved'));
     route();
   };
@@ -323,7 +311,6 @@ function publicPage(box, v, m) {
       h('div.row.wrap', p.public ? btn(t('open_page'), { icon: 'external', href: p.url, target: '_blank' }) : null, qrButtons(p.url, p.slug)), p.public ? null : h('p.muted.small', t('page_off_note'))))) : null,
     h('sav-card', h('div.stack', title(t('langs')), h('div.two', lang, lang2))),
     h('sav-card', h('div.stack', out)),
-    h('sav-card', h('div.stack', title(t('hours'), 2, { subtitle: t('hours_help') }), hours.box)),
-    specialCard(v, p.special),
+    hoursCard(v, t('hours_menu_t')),
     h('div.row.end.bar', btn(t('cancel'), { size: 'lg', onclick: back }), primary(t('save'), { size: 'lg', onclick: save }))));
 }

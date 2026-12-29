@@ -4,13 +4,16 @@
  *   bill            the list of a day
  *   bill/<order>    one bill
  */
-import { h, put, add, icon, btn, primary, dialog, ask, title, item, badge, empty, field, select, toast, go, money, priceField, cents, plain, iconBtn, stepper, watch, elapsed, clockTime, tile, loc, searchField, same } from './ui.js';
-import { t } from './i18n.js';
+import { h, put, add, icon, btn, primary, dialog, ask, title, item, badge, empty, field, select, toast, go, money, priceField, cents, plain, iconBtn, stepper, watch, elapsed, clockTime, tile, loc, searchField, same, oneOf } from './ui.js';
+import { t, getLang } from './i18n.js';
 import { api } from './store.js';
 import { orderName, results } from './tables.js';
 import { cutText, lineDiscount, linePrice } from './discount.js';
 import { described, named } from './dish.js';
 
+/** What the printed bill says about the venue: at its top, and at its end. s: {name, address, city, phone, email, website, slip}. */
+export const slipTop = ({ slip: x, ...s }) => [h('p.n', s.name), [x.company, ...[['address', [s.address, s.city].filter(Boolean).join(', ')], ['phone', s.phone], ['email', s.email], ['website', String(s.website || '').replace(/^https?:\/\/|\/$/g, '')]].filter(([k]) => x.show.includes(k)).map(([, a]) => a), x.vat ? t('vat_n', { n: x.vat }) : '', ...x.more.split('\n')].filter(Boolean).map((a) => h('p', a))];
+export const slipEnd = ({ slip: x }) => [x.foot.split('\n').filter(Boolean).map((a) => h('p', a)), h('p', t('not_fiscal'))];
 export const METHODS = { cash: 'banknote', card: 'credit-card', voucher: 'ticket', other: 'ellipsis' };
 const kept = { day: '' };
 
@@ -82,19 +85,20 @@ async function bill(box, v, id, live) {
   const chargeText = (c) => chargeName(c) + (c.kind === 'person' ? ` (${o.people}\u00a0×\u00a0${money(c.each, cur).replace(/ /g, '\u00a0')})` : c.kind === 'percent' ? ` ${number(c.each)}%` : '');
   const coversPaid = () => o.payments.filter((p) => !p.voided).reduce((s, p) => s + (p.detail.covers || 0), 0);
 
+  const percentOff = () => (o.discountKind === 'percent' ? t('discount_pc', { n: o.discount }) : '');
   function draw() {
     const T = o.totals, lines = o.lines.filter(counts);
     document.title = `${t('bill')} · ${orderName(o)} · OpenBistro`;
     const back = () => go(open() && v.can.includes('orders') ? `${v.base}/tables/${o.id}` : `${v.base}/bill`);
     put(head, h('div.row.grow', iconBtn('arrow-left', t('back'), back, { size: 'lg' }), title(orderName(o), 1, { subtitle: [o.tableName ? t('number_n', { n: o.code }) : null, o.closed ? t('closed_at', { time: clockTime(o.closed), name: o.closedBy }) : elapsed(o.opened)].filter(Boolean).join(' · ') })),
-      h('div.row', btn(t('print'), { icon: 'printer', size: 'lg', onclick: () => { print(); } }), !open() && edit ? btn(t('reopen'), { icon: 'undo', size: 'lg', onclick: () => { ask(t('reopen_q'), t('reopen_text'), t('reopen'), async () => { await call('bill.reopen', {}); }); } }) : null));
+      h('div.row.wrap', btn(t('print'), { icon: 'printer', size: 'lg', onclick: () => { print(); } }), lines.length ? btn(t('mail_bill'), { icon: 'mail', size: 'lg', onclick: () => { mail(); } }) : null, !open() && edit ? btn(t('reopen'), { icon: 'undo', size: 'lg', onclick: () => { ask(t('reopen_q'), t('reopen_text'), t('reopen'), async () => { await call('bill.reopen', {}); }); } }) : null));
     const sum = (label, n, cls = '') => h('div.sum-row' + cls, h('span', label), h('span', money(n, cur)));
     // the cover, the fixed charges and the service: who runs the till can take one off this bill, and put it back
     const charge = (c) => h('div.sum-row.charge' + (c.off ? '.off' : ''), h('span.grow', c.off ? [h('s', chargeName(c)), ' ', badge(t('taken_off'))] : chargeText(c)), c.off ? null : h('span', money(c.amount, cur)),
       open() && edit ? iconBtn(c.off ? 'undo' : 'x', t(c.off ? 'charge_back' : 'charge_off', { name: chargeName(c) }), async () => { await call('bill.charge', { key: c.key, off: !c.off }); toast(t(c.off ? 'charge_is_back' : 'charge_is_off', { name: chargeName(c) })); }) : null);
     put(left, h('sav-card', h('div.stack',
       lines.length ? h('div.bill-lines', lines.map((l) => h('div', h('b.q', l.qty + '×'), h('span.line-t', h('span', l.name), described(l) ? h('small.muted', described(l)) : null, l.person ? h('small.muted', t('person_n', { n: l.person })) : null, l.full === null ? null : badge(cutText(l, cur), 'primary')), l.paid ? badge(l.paid < l.qty ? t('n_paid', { n: l.paid }) : t('paid'), 'success') : null, h('span.line-p', linePrice(l, cur)), open() && edit && l.qty > l.paid ? iconBtn('percent', `${t('line_discount')}: ${l.name}`, () => { lineDiscount(v, l, cur, load); }) : null))) : h('p.muted', t('bill_empty')),
-      h('div.sums', o.charges.map(charge), T.discount ? sum(t('discount') + (o.discountKind === 'percent' ? ` ${o.discount}%` : '') + (o.discountReason ? ` · ${o.discountReason}` : ''), -T.discount) : null, sum(t('total'), T.total, '.big'), T.paid ? [sum(t('already_paid'), -T.paid), sum(t('to_pay_now'), T.rest, '.big')] : null),
+      h('div.sums', o.charges.map(charge), T.discount ? [sum(t('subtotal'), T.total + T.discount), sum([t('discount'), percentOff() || o.discountReason ? h('small.muted', [percentOff(), o.discountReason].filter(Boolean).join(' · ')) : null], -T.discount, '.cut')] : null, sum(t('total'), T.total, '.big'), T.paid ? [sum(t('already_paid'), -T.paid), sum(t('to_pay_now'), T.rest, '.big')] : null),
       d.taxes.some((x) => x.rate !== null) ? h('sav-details', { class: 'taxes' }, h('span', { slot: 'summary' }, t('taxes_in', { amount: money(d.taxes.reduce((s, x) => s + (x.tax || 0), 0), cur) })), taxTable(d.taxes, cur)) : null,
       open() && edit ? h('div.row', btn(t(T.discount ? 'discount_edit' : 'discount_add'), { icon: 'percent', onclick: () => { discount(); } })) : null)),
     o.payments.length ? h('section.stack.tight', title(t('payments')), h('sav-list', { appearance: 'card' }, o.payments.map((p) => item(money(p.amount, cur), { class: p.voided ? 'faded' : '', prefix: tile(METHODS[p.method], 4), description: [t('pay_' + p.method), p.tip ? t('and_tips', { amount: money(p.tip, cur) }) : null, clockTime(p.date), p.by, p.voided ? t('voided_by', { name: p.voidedBy }) : null].filter(Boolean).join(' · '), suffix: open() && edit && !p.voided ? iconBtn('undo', t('void'), () => { ask(t('void_q', { amount: money(p.amount, cur) }), t('void_text'), t('void'), async () => { await api('bill.void', { venue: v.id, id: p.id }); await load(); }, { danger: true }); }) : null })))) : null);
@@ -113,9 +117,9 @@ async function bill(box, v, id, live) {
     const sum = h('strong.pay-sum', { role: 'status' }), extra = h('div.stack'), change = h('div.stack');
     const take = primary('', { size: 'lg', block: true, icon: 'check', onclick: pay });
     const tell = () => { let a = 0; try { a = amount(); } catch { /* being written */ } const all = a ? a + tip : 0; sum.textContent = money(all, cur); take.disabled = a < 1; put(take, t('take_amount', { amount: money(all, cur) })); put(ofTip, a && tip ? t('of_tip', { bill: money(a, cur), tip: money(tip, cur) }) : null); drawChange(all); };
-    const modes = h('sav-chip-group', { 'aria-label': t('how_split'), value: mode, required: true }, [['full', t('split_full')], ['share', t('split_share')], ['person', t('split_person')], ['dishes', t('split_dishes')], ['amount', t('split_amount')]].map(([k, w]) => h('sav-chip', { value: k, size: 'lg' }, w)));
+    const modes = oneOf(t('how_split'), mode, [['full', t('split_full'), 'receipt'], ['share', t('split_share'), 'divide'], ['person', t('split_person'), 'user'], ['dishes', t('split_dishes'), 'utensils'], ['amount', t('split_amount'), 'coins']]);
     modes.addEventListener('change', () => { mode = String(modes.value); drawExtra(); tell(); });
-    const how = h('sav-chip-group', { 'aria-label': t('method'), value: method, required: true }, Object.keys(METHODS).map((k) => h('sav-chip', { value: k, size: 'lg' }, icon(METHODS[k], { slot: 'prefix' }), t('pay_' + k))));
+    const how = oneOf(t('method'), method, Object.keys(METHODS).map((k) => [k, t('pay_' + k), METHODS[k]]));
     how.addEventListener('change', () => { method = String(how.value); localStorage.setItem('openbistro-method', method); tell(); });
 
     function drawExtra() {
@@ -199,13 +203,23 @@ async function bill(box, v, id, live) {
     } }] });
   }
 
+  /** The same bill as a PDF, to the address that the customer gives: it is not kept. */
+  function mail() {
+    const to = field(t('mail_to'), d.email, { type: 'email', inputmode: 'email', autocomplete: 'off', maxlength: 190, required: true, placeholder: t('mail_to_ph') });
+    const words = oneOf(t('mail_lang'), getLang(), [['en', 'English'], ['it', 'Italiano']]);
+    dialog({ title: t('mail_bill'), body: h('div.stack', h('p.muted', t('mail_text', { venue: d.venue.name })), to, h('div.stack.tight', h('strong.small', t('mail_lang')), words), h('p.muted.small', t('mail_kept'))), actions: [{ label: t('cancel') }, { label: t('mail_send'), primary: true, run: async () => {
+      const r = await api('bill.mail', { venue: v.id, id, email: String(to.value || '').trim(), lang: words.value });
+      toast(t('mail_gone', { email: r.email }));
+    } }] });
+  }
+
   /** What comes out of the printer: narrow, black on white. Once something is paid it says how, one row for each payment. */
   function drawPaper() {
     const T = o.totals, s = d.venue;
     const r = (a, n) => h('div', h('span', a), h('span', money(n, cur)));
-    put(paper, h('h1', s.name), h('p', [s.address, s.city].filter(Boolean).join(', ')), s.phone ? h('p', s.phone) : null, h('hr'), o.tableName ? h('p.l', `${orderName(o)} · ${t('number_n', { n: o.code })}`) : [h('p.your-n', t('your_number'), h('b', o.code)), o.name ? h('p.l', o.name) : null], h('p.l', new Intl.DateTimeFormat(loc(), { dateStyle: 'medium', timeStyle: 'short', timeZone: v.timezone }).format(new Date(o.closed || Date.now()))), h('hr'),
-      o.lines.filter(counts).map((l) => [r(`${l.qty} × ${l.name}`, l.price * l.qty), described(l) ? h('p.l.s', described(l)) : null, l.full === null ? null : h('p.l.s', `${cutText(l, cur)} (${money(l.full * l.qty, cur)})`)]), h('hr'), o.charges.filter((c) => !c.off && c.amount).map((c) => r(c.kind === 'person' ? `${o.people} × ${chargeName(c)}` : c.kind === 'percent' ? `${chargeName(c)} ${number(c.each)}%` : chargeName(c), c.amount)), T.discount ? r(t('discount'), -T.discount) : null,
-      h('div.t', h('span', t('total')), h('span', money(T.total, cur))), o.payments.filter((p) => !p.voided).map((p) => r(t('slip_' + (METHODS[p.method] ? p.method : 'other')), p.amount)), open() && T.paid && T.rest ? r(t('to_pay_now'), T.rest) : null, h('hr'), h('p', t('not_fiscal')));
+    put(paper, slipTop(s), h('hr'), o.tableName ? h('p.l', `${orderName(o)} · ${t('number_n', { n: o.code })}`) : [h('p.your-n', t('your_number'), h('b', o.code)), o.name ? h('p.l', o.name) : null], h('p.l', new Intl.DateTimeFormat(loc(), { dateStyle: 'medium', timeStyle: 'short', timeZone: v.timezone }).format(new Date(o.closed || Date.now()))), h('hr'),
+      o.lines.filter(counts).map((l) => [r(`${l.qty} × ${l.name}`, l.price * l.qty), described(l) ? h('p.l.s', described(l)) : null, l.full === null ? null : h('p.l.s', `${cutText(l, cur)} (${money(l.full * l.qty, cur)})`)]), h('hr'), o.charges.filter((c) => !c.off && c.amount).map((c) => r(c.kind === 'person' ? `${o.people} × ${chargeName(c)}` : c.kind === 'percent' ? `${chargeName(c)} ${number(c.each)}%` : chargeName(c), c.amount)), T.discount ? [r(t('subtotal'), T.total + T.discount), r(t('discount'), -T.discount), percentOff() ? h('p.l.s', percentOff()) : null] : null,
+      h('div.t', h('span', t('total')), h('span', money(T.total, cur))), o.payments.filter((p) => !p.voided).map((p) => r(t('slip_' + (METHODS[p.method] ? p.method : 'other')), p.amount)), open() && T.paid && T.rest ? r(t('to_pay_now'), T.rest) : null, h('hr'), slipEnd(s));
   }
 
   add(box, head, h('div.till', left, right), paper);

@@ -113,6 +113,7 @@ p { margin: 0; }
 .so-sums p { display: flex; justify-content: space-between; gap: 16px; margin: 0; }
 .so-sums p > :nth-child(2) { white-space: nowrap; }
 .so-sums .sum { margin-top: 5px; }
+.so-sums .under { display: block; }
 .so-lines > div { display: flex; align-items: center; gap: 12px; padding: 11px 0; border-top: 1px solid var(--sav-color-border); }
 .so-lines .grow { flex: 1; min-width: 0; display: grid; overflow-wrap: anywhere; }
 .so-lines .price { font-size: 1rem; }

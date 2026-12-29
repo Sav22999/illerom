@@ -1,5 +1,16 @@
 [
   {
+    "v": "0.20.0", "date": "2026-12-29", "items": [
+      ["Opening hours have a page of their own in the menu of the venue: the week, with up to three times a day and a button to copy a day to all the others, and the special openings and closings", "Gli orari di apertura hanno una pagina tutta loro nel menu del locale: la settimana, con fino a tre orari al giorno e un pulsante per copiare un giorno su tutti gli altri, e le aperture e chiusure straordinarie"],
+      ["Bookings from the web say what is missing: without opening hours the app takes you there first. As long as they are off, the page to book says so and shows the phone number, instead of “not found”", "Le prenotazioni dal web dicono cosa manca: senza orari di apertura l’app ti porta prima lì. Finché sono spente, la pagina per prenotare lo spiega e mostra il telefono, invece di dire che non esiste"],
+      ["The bill can be sent by email: write the address of the customer and they receive a message from the venue, in English or Italian, with the bill as a PDF. If they reply, they write to the venue. The address is not kept", "Il conto si può inviare per email: scrivi l’indirizzo del cliente, che riceve un messaggio dal locale, in italiano o in inglese, con il conto in PDF. Se risponde, scrive al locale. L’indirizzo non viene conservato"],
+      ["You decide what the bill says about you: company name, VAT number, which contacts, other details at the top and a few words at the end, with a preview in the settings", "Decidi tu cosa dice il conto del locale: ragione sociale, partita IVA, quali contatti, altri dati in cima e due parole in fondo, con l’anteprima nelle impostazioni"],
+      ["With a discount, the bill shows the subtotal before it and, if it is a percentage, how much. On the screen, on paper, in the PDF and on the page of the table", "Con uno sconto, il conto mostra prima il subtotale e, se è in percentuale, di quanto. Sullo schermo, sulla carta, nel PDF e nella pagina del tavolo"],
+      ["A bar instead of chips where there is only one answer: how to split the bill, how they pay, how many dishes to change, who sits down, shift or day off", "Una barra al posto dei chip dove la risposta è una sola: come dividere il conto, come pagano, quanti piatti cambiare, chi si siede, turno o riposo"],
+      ["In the help: guides to the opening hours, to the printed bill and to the email, with new pictures and videos", "Nell’aiuto: le guide agli orari di apertura, al conto stampato e all’email, con immagini e video nuovi"]
+    ]
+  },
+  {
     "v": "0.19.0", "date": "2026-12-29", "items": [
       ["Special openings and closings: holidays, a feast day, one more evening. On those days their hours take the place of the usual ones, also for bookings from the web, and customers read them on the menu. If somebody had already booked, the app tells you", "Aperture e chiusure straordinarie: ferie, festività, una sera in più. In quei giorni valgono i loro orari al posto dei soliti, anche per le prenotazioni dal web, e i clienti li leggono nel menu. Se qualcuno aveva già prenotato, l’app te lo dice"],
       ["Customers can book by themselves for the next 30 days at most. The staff can write down a booking for any date", "I clienti possono prenotare da soli al massimo per i 30 giorni successivi. Lo staff può segnare una prenotazione per qualsiasi data"],

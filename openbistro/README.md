@@ -37,6 +37,8 @@ The project is built one phase at a time, each usable by itself:
   after the last one of the shape it is 1 again. The count is the one of the venue (`venues.last_number`), for tables and
   takeaways together, and goes on from one day to the next. A number on an open order is skipped, whatever its shape; what
   customers have in their hands does not change (`orders.code` keeps the number as it was written).
+- **Opening hours** have a page of their own in the venue (`assets/hours.js`, `hours.save`), with the week and the special days.
+  Without them customers cannot book from the web (`takes_bookings()` in `lib/bookings.php`), and their page says so.
 - **Days that are not like the others** are in `venues.special`: from, to, and the hours, none when it is closed. `hours_on()`
   in `lib/work.php` is the only place that puts them together with the usual hours.
 - **Customers book at most 30 days ahead** (`BOOK_DAYS`); the staff any day.
@@ -45,6 +47,11 @@ The project is built one phase at a time, each usable by itself:
 - **Charges** (`lib/charges.php`) are the cover, the service and up to eight more with a name, for each person or once per bill
   (`venues.fees`). An order keeps a copy of those of when the table sat down; `bill.charge` takes one off that bill or puts it
   back (`orders.waived`), only for who has `bill.edit`. The page of the table shows them and changes nothing.
+- **The bill for the customer** is not a fiscal document. It is written twice with the same words: for the printer by `assets/bill.js`,
+  and as a PDF for the email by `lib/slip.php`, with the small writer of `lib/pdf.php` and the letters of Roboto that are needed.
+  What it says about the venue is in `venues.slip`. The address it is sent to stays only in the outbox, until the email has left.
+- **One answer among a few** is a bar (`oneOf` in `assets/ui.js`); chips are for more answers together, for filters, and for lists
+  that the venue writes.
 - **A dish can be ordered at some times only** (`times` of the dish or of its category, on the clock of the venue): whoever
   orders from the table is bound, the API too unless it sends `force`, the staff only gets a notice. The rule is written twice,
   in `times_open()` of `lib/menu.php` and in `assets/times.js`, and the two must stay the same.

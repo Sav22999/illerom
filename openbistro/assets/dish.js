@@ -1,5 +1,5 @@
 /** One dish of an order: its choices, what is left out, and how many of several equal ones change. */
-import { h, btn, chips, chosen, money, stepper } from './ui.js';
+import { h, btn, chips, chosen, money, stepper, oneOf } from './ui.js';
 import { t } from './i18n.js';
 
 /** What was chosen and what is left out, in words. A line that has not been sent has [group, choice]; one that has been has its prices too. */
@@ -56,7 +56,7 @@ export function dishFields(i, x, cur, tell) {
 
 /** Of several equal dishes, how many change: all of them (0), one, or some. */
 export function howMany(n, left, tell) {
-  const which = h('sav-chip-group', { 'aria-label': t('which_change'), value: 'all', required: true }, h('sav-chip', { value: 'all', size: 'lg' }, t('all_n', { n })), h('sav-chip', { value: 'some', size: 'lg' }, t(n > 2 ? 'only_some' : 'only_one')));
+  const which = oneOf(t('which_change'), 'all', [['all', t('all_n', { n })], ['some', t(n > 2 ? 'only_some' : 'only_one')]]);
   const many = stepper(t('how_many_change'), 1, 1, Math.min(left, n - 1));
   const only = () => (which.value === 'some' ? Math.min(left, n - 1, Math.max(1, Number(many.value) || 1)) : 0);
   const sync = () => { many.hidden = n === 2 || which.value !== 'some'; tell(only()); };

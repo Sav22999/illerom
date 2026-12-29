@@ -74,6 +74,12 @@ function book_slots(array $v, string $day, int $people): array
     return array_values($out);
 }
 
+/** Can customers book by themselves now? Not without opening hours: there would be no time to choose. */
+function takes_bookings(array $v): bool
+{
+    return (int)$v['book_on'] && has_hours($v);
+}
+
 /** The venue that takes bookings from its public page. */
 function booking_venue(string $slug): array
 {
@@ -178,7 +184,7 @@ function guest_out(array $v, ?array $o): array
     // what is added to the dishes, to be read only: who runs the till can take it off (bill.charge)
     $charges = $o ? array_values(array_filter(charges_of($o, $t['dishes']), fn($c) => !$c['off'])) : [];
     return ['ok' => true, 'open' => $o !== null, 'number' => $o && (int)$v['screen_on'] && (int)$v['screen_tables'] ? order_code($o) : null, 'calls' => $o['calls'] ?? '', 'lines' => array_map(fn($l) => ['id' => (int)$l['id'], 'name' => $l['name'], 'options' => array_column(json_decode((string)$l['options'], true) ?: [], 'name'), 'leftOut' => json_decode((string)$l['left_out'], true) ?: [], 'qty' => (int)$l['qty'], 'price' => (int)$l['price'], 'status' => $l['status']],
-        array_values(array_filter($lines, fn($l) => $l['status'] !== 'cancelled' || $l['by_name'] === ''))), 'people' => (int)($o['people'] ?? 0), 'dishes' => $t['dishes'] ?? 0, 'charges' => array_map(fn($c) => array_diff_key($c, ['off' => 1]), $charges), 'discount' => $t['discount'] ?? 0, 'total' => $t['total'] ?? 0];
+        array_values(array_filter($lines, fn($l) => $l['status'] !== 'cancelled' || $l['by_name'] === ''))), 'people' => (int)($o['people'] ?? 0), 'dishes' => $t['dishes'] ?? 0, 'charges' => array_map(fn($c) => array_diff_key($c, ['off' => 1]), $charges), 'discount' => $t['discount'] ?? 0, 'percent' => $o && $o['discount_kind'] === 'percent' ? (int)$o['discount'] : 0, 'total' => $t['total'] ?? 0];
 }
 
 function bookings_route(string $r): void
@@ -191,7 +197,7 @@ function bookings_route(string $r): void
             $day = a_day((string)($_GET['day'] ?? '') ?: (new DateTimeImmutable(start_of_day($v), new DateTimeZone('UTC')))->setTimezone(new DateTimeZone($v['timezone']))->format('Y-m-d'));
             $next = date('Y-m-d', strtotime("$day +1 day"));
             $of = fn(string $where, array $args) => array_map('booking_out', q('SELECT * FROM ' . t('bookings') . " WHERE venue_id = ? AND name <> '' AND $where ORDER BY at, id LIMIT 500", [$v['id'], ...$args])->fetchAll());
-            send_json(['ok' => true, 'rev' => (string)$v['rev'], 'day' => $day, 'special' => special_on($v, $day), 'shut' => array_filter(hours_of($v)) && !hours_on($v, $day), 'specials' => specials_of($v), 'bookings' => $of('at >= ? AND at < ?', [local_moment($v, $day, DAY_ENDS), local_moment($v, $next, DAY_ENDS)]), 'waiting' => $of("status = 'asked' AND at > ?", [now_utc()]),
+            send_json(['ok' => true, 'rev' => (string)$v['rev'], 'day' => $day, 'special' => special_on($v, $day), 'shut' => array_filter(hours_of($v)) && !hours_on($v, $day), 'bookings' => $of('at >= ? AND at < ?', [local_moment($v, $day, DAY_ENDS), local_moment($v, $next, DAY_ENDS)]), 'waiting' => $of("status = 'asked' AND at > ?", [now_utc()]),
                 'tables' => array_map(fn($r) => ['name' => $r['name'], 'tables' => array_map(fn($x) => ['id' => $x['id'], 'name' => $x['name'], 'places' => $x['places'], 'shared' => $x['shared']], $r['tables'])], rooms_of($v)), 'minutes' => (int)$v['book_minutes'],
                 'settings' => ['on' => (bool)$v['book_on'], 'confirm' => (bool)$v['book_confirm'], 'people' => (int)$v['book_people'], 'seats' => (int)$v['book_seats'], 'minutes' => (int)$v['book_minutes'], 'days' => book_ahead($v), 'hold' => (int)$v['book_hold'], 'url' => $v['slug'] ? public_url($v) . '/book' : null]]);
 
@@ -229,10 +235,9 @@ function bookings_route(string $r): void
             $u = writer();
             [$v] = my_venue(venue_id(), $u, 'venue.edit');
             $b = body();
-            if (!empty($b['on']) && !array_filter(hours_of($v))) fail('book_hours', 422);
-            if (!empty($b['on']) && !$v['slug']) fail('book_address', 422);
-            q('UPDATE ' . t('venues') . ' SET book_on = ?, book_confirm = ?, book_people = ?, book_seats = ?, book_minutes = ?, book_days = ?, book_hold = ? WHERE id = ?',
-                [(int)!empty($b['on']), (int)!empty($b['confirm']), between($b, 'people', 1, 100), between($b, 'seats', 0, 5000), between($b, 'minutes', 30, 480), between($b, 'days', 1, BOOK_DAYS), isset($b['hold']) ? between($b, 'hold', 0, 180) : (int)$v['book_hold'], $v['id']]);
+            if (!empty($b['on']) && !has_hours($v)) fail('book_hours', 422);
+            q('UPDATE ' . t('venues') . ' SET slug = ?, book_on = ?, book_confirm = ?, book_people = ?, book_seats = ?, book_minutes = ?, book_days = ?, book_hold = ? WHERE id = ?',
+                [$v['slug'] ?: (!empty($b['on']) ? free_slug(slug($v['name']), (int)$v['id']) : null), (int)!empty($b['on']), (int)!empty($b['confirm']), between($b, 'people', 1, 100), between($b, 'seats', 0, 5000), between($b, 'minutes', 30, 480), between($b, 'days', 1, BOOK_DAYS), isset($b['hold']) ? between($b, 'hold', 0, 180) : (int)$v['book_hold'], $v['id']]);
             touch_venue((int)$v['id']);
             send_json(['ok' => true]);
 

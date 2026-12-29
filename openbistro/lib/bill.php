@@ -150,7 +150,7 @@ function bill_route(string $r): void
             $o = venue_order((int)($_GET['id'] ?? 0), $v, false);
             $lines = lines_of((int)$o['id']);
             $t = order_totals($o, $lines);
-            send_json(['ok' => true, 'rev' => (string)$v['rev'], 'order' => order_out($o), 'taxes' => can($m['role'], 'bill.edit') ? order_taxes($o, $lines) : [], 'venue' => ['name' => $v['name'], 'address' => $v['address'], 'city' => $v['city'], 'phone' => $v['phone'], 'currency' => $v['currency'], 'lang' => $v['lang'], 'tips' => (bool)$v['tips']],
+            send_json(['ok' => true, 'rev' => (string)$v['rev'], 'order' => order_out($o), 'taxes' => can($m['role'], 'bill.edit') ? order_taxes($o, $lines) : [], 'email' => can($m['role'], 'bookings') ? (string)q('SELECT email FROM ' . t('bookings') . " WHERE order_id = ? AND email <> '' LIMIT 1", [$o['id']])->fetchColumn() : '', 'venue' => ['name' => $v['name'], 'address' => $v['address'], 'city' => $v['city'], 'phone' => $v['phone'], 'email' => $v['email'], 'website' => $v['website'], 'slip' => slip_of($v), 'currency' => $v['currency'], 'lang' => $v['lang'], 'tips' => (bool)$v['tips']],
                 'persons' => array_map(fn($n, $a) => ['person' => $n, 'amount' => $a, 'paid' => in_array($n, paid_persons((int)$o['id']), true)], array_keys($p = by_person($o, $lines, $t)), $p)]);
 
         case 'bill.settings': // {venue, cover, service, fees: [{id?, name, name2, kind: person | bill, amount}], tips}: for the orders opened from now on

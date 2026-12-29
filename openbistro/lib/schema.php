@@ -18,6 +18,7 @@ const LATER_COLUMNS = [
         'special' => "TEXT NULL COMMENT 'special openings and closings, JSON: [{from, to, hours, note}], with no hours it is closed'",
         'cover' => 'INT UNSIGNED NOT NULL DEFAULT 0',
         'fees' => "TEXT NULL COMMENT 'fixed charges beside the cover, JSON (lib/charges.php)'",
+        'slip' => "TEXT NULL COMMENT 'what the printed bill says about the venue, JSON (slip_of in lib/bill.php)'",
         'tips' => "TINYINT UNSIGNED NOT NULL DEFAULT 0 COMMENT 'the till also writes down the tips'",
         'tax_id' => "INT UNSIGNED NULL COMMENT 'the rate of what has none of its own, and of the cover charge'",
         'service' => "DECIMAL(4,1) UNSIGNED NOT NULL DEFAULT 0 COMMENT 'percent'",
@@ -54,6 +55,7 @@ const LATER_COLUMNS = [
         'fees' => "TEXT NULL COMMENT 'the fixed charges of the venue when it was opened, JSON'", 'waived' => "VARCHAR(80) CHARACTER SET ascii NOT NULL DEFAULT '' COMMENT 'charges taken off this bill: cover, service, f1, f2'",
         'code' => "VARCHAR(9) CHARACTER SET ascii NOT NULL DEFAULT '' COMMENT 'the number as it was written when the order was opened; empty: 00-01'",
         'ref' => "VARCHAR(64) CHARACTER SET ascii NULL COMMENT 'the number of the order in the program that sent it'"],
+    'outbox' => ['from_name' => "VARCHAR(110) NOT NULL DEFAULT ''", 'reply_to' => "VARCHAR(190) NOT NULL DEFAULT ''", 'file_name' => "VARCHAR(80) NOT NULL DEFAULT ''", 'file' => "MEDIUMBLOB NULL COMMENT 'a bill as a PDF'"],
     'users' => ['can_api' => "TINYINT UNSIGNED NOT NULL DEFAULT 0 COMMENT 'may create API keys (an administrator turns it on)'", 'google_sub' => 'VARCHAR(64) CHARACTER SET ascii COLLATE ascii_bin NULL'],
 ];
 
