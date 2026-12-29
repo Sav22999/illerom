@@ -2,9 +2,15 @@
 (function () {
     'use strict';
 
-    const VERSION = '1.29.0';
+    const VERSION = '1.29.1';
     /** What changed, newest first: add an entry at every release, and keep VERSION equal to the first one. */
     const RELEASES = [
+        {
+            v: '1.29.1',
+            date: '2026-12-29',
+            it: ['Nell’app accesso e registrazione stanno in una schermata anche sui telefoni piccoli e con il telefono in orizzontale'],
+            en: ['In the app sign-in and sign-up fit on one screen on small phones too, and with the phone held sideways']
+        },
         {
             v: '1.29.0',
             date: '2026-12-29',
