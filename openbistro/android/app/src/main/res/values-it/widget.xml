@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Written by native/android/generate.mjs: do not edit by hand. -->
+<resources>
+    <string name="widget_name">Prenotazioni</string>
+    <string name="widget_about">Chi deve ancora arrivare oggi, con persone e tavolo.</string>
+    <string name="widget_name_tables">Tavoli</string>
+    <string name="widget_about_tables">Chi chiama, che cosa è pronto e che cosa è libero: tocca un tavolo per aprirlo.</string>
+    <string name="widget_name_kitchen">Cucina</string>
+    <string name="widget_about_kitchen">I piatti da preparare, da chi aspetta da più tempo.</string>
+    <string name="widget_name_takeaway">Asporto</string>
+    <string name="widget_about_takeaway">Gli ordini da consegnare, e quali sono pronti.</string>
+    <string name="widget_name_today">Incasso di oggi</string>
+    <string name="widget_about_today">Incasso e coperti, accanto allo stesso giorno della settimana scorsa. Solo per titolari e responsabili.</string>
+    <string name="widget_name_shifts">I miei turni</string>
+    <string name="widget_about_shifts">I tuoi prossimi turni, appena sono pubblicati.</string>
+    <string name="widget_name_actions">Scorciatoie</string>
+    <string name="widget_about_actions">Dritto ai tavoli, alla cucina, al conto: quello che il tuo ruolo può aprire.</string>
+    <string name="widget_first">Apri l’app e accedi.</string>
+    <string name="widget_offline">Nessuna connessione</string>
+</resources>

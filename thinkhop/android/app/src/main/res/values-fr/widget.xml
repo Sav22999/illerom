@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Written by native/android/generate.mjs: do not edit by hand. -->
+<resources>
+    <string name="widget_name">Le prochain saut</string>
+    <string name="widget_about">Le prochain niveau, l’énigme du jour et tes jours d’affilée.</string>
+    <string name="widget_first">Ouvre l’app pour commencer.</string>
+</resources>

@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Written by native/android/generate.mjs: do not edit by hand. -->
+<resources>
+    <string name="widget_name">مباراتك</string>
+    <string name="widget_about">رقعة مباراتك وتحدي اليوم.</string>
+    <string name="widget_first">افتح التطبيق للبدء.</string>
+</resources>

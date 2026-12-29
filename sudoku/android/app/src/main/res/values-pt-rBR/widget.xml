@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Written by native/android/generate.mjs: do not edit by hand. -->
+<resources>
+    <string name="widget_name">Sua grade</string>
+    <string name="widget_about">A grade que você está resolvendo e a do dia.</string>
+    <string name="widget_first">Abra o app para começar.</string>
+</resources>

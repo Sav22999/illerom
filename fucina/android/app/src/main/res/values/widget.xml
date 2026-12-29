@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Written by native/android/generate.mjs: do not edit by hand. -->
+<resources>
+    <string name="widget_name">Days in a row</string>
+    <string name="widget_about">Your streak, the last seven days, the daily challenge and the next course.</string>
+    <string name="widget_first">Open the app and sign in.</string>
+    <string name="widget_offline">No connection</string>
+</resources>

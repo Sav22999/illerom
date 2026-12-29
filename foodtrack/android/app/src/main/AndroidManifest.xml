@@ -67,5 +67,63 @@
                 <action android:name="com.google.firebase.MESSAGING_EVENT"/>
             </intent-filter>
         </service>
+
+        <!-- widgets, written by native/android/generate.mjs -->
+        <receiver
+                android:name=".Widget"
+                android:exported="false"
+                android:label="@string/widget_name">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE"/>
+            </intent-filter>
+            <meta-data
+                    android:name="android.appwidget.provider"
+                    android:resource="@xml/widget"/>
+        </receiver>
+        <receiver
+                android:name=".Widget$Spaces"
+                android:exported="false"
+                android:label="@string/widget_name_spaces">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE"/>
+            </intent-filter>
+            <meta-data
+                    android:name="android.appwidget.provider"
+                    android:resource="@xml/widget_spaces"/>
+        </receiver>
+        <receiver
+                android:name=".Widget$Shopping"
+                android:exported="false"
+                android:label="@string/widget_name_shopping">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE"/>
+            </intent-filter>
+            <meta-data
+                    android:name="android.appwidget.provider"
+                    android:resource="@xml/widget_shopping"/>
+        </receiver>
+        <receiver
+                android:name=".Widget$Meals"
+                android:exported="false"
+                android:label="@string/widget_name_meals">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE"/>
+            </intent-filter>
+            <meta-data
+                    android:name="android.appwidget.provider"
+                    android:resource="@xml/widget_meals"/>
+        </receiver>
+        <receiver
+                android:name=".Widget$Actions"
+                android:exported="false"
+                android:label="@string/widget_name_actions">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE"/>
+            </intent-filter>
+            <meta-data
+                    android:name="android.appwidget.provider"
+                    android:resource="@xml/widget_actions"/>
+        </receiver>
+        <!-- /widgets -->
     </application>
 </manifest>

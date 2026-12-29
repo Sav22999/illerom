@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Written by native/android/generate.mjs: do not edit by hand. -->
+<resources>
+    <string name="widget_name">Your game</string>
+    <string name="widget_about">The board of your game, and the daily challenge.</string>
+    <string name="widget_first">Open the app to begin.</string>
+    <string name="widget_offline" translatable="false">No connection</string>
+</resources>

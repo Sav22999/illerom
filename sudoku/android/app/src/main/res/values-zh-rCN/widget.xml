@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Written by native/android/generate.mjs: do not edit by hand. -->
+<resources>
+    <string name="widget_name">你的棋盘</string>
+    <string name="widget_about">你正在解的数独和每日数独。</string>
+    <string name="widget_first">打开应用即可开始。</string>
+</resources>

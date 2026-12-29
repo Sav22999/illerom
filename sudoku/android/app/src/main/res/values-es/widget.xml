@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Written by native/android/generate.mjs: do not edit by hand. -->
+<resources>
+    <string name="widget_name">Tu cuadrícula</string>
+    <string name="widget_about">La cuadrícula que resuelves y la del día.</string>
+    <string name="widget_first">Abre la app para empezar.</string>
+</resources>

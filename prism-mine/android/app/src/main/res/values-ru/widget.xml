@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Written by native/android/generate.mjs: do not edit by hand. -->
+<resources>
+    <string name="widget_name">Шахта</string>
+    <string name="widget_about">Где ты в шахте, и задание дня.</string>
+    <string name="widget_first">Открой приложение, чтобы начать.</string>
+</resources>

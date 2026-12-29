@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Written by native/android/generate.mjs: do not edit by hand. -->
+<resources>
+    <string name="widget_name">La mina</string>
+    <string name="widget_about">Hasta dónde has llegado en la mina y el reto del día.</string>
+    <string name="widget_first">Abre la app para empezar.</string>
+</resources>

@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Written by native/android/generate.mjs: do not edit by hand. -->
+<resources>
+    <string name="widget_name">Le parole di oggi</string>
+    <string name="widget_about">Le tue lettere, la partita del giorno e i giorni di fila.</string>
+    <string name="widget_first">Apri l’app per cominciare.</string>
+</resources>

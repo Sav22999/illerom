@@ -44,5 +44,19 @@
                       android:pathPrefix="/projects/mycurriculum/"/>
             </intent-filter>
         </activity>
+
+        <!-- widgets, written by native/android/generate.mjs -->
+        <receiver
+                android:name=".Widget"
+                android:exported="false"
+                android:label="@string/widget_name">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE"/>
+            </intent-filter>
+            <meta-data
+                    android:name="android.appwidget.provider"
+                    android:resource="@xml/widget"/>
+        </receiver>
+        <!-- /widgets -->
     </application>
 </manifest>
