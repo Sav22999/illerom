@@ -8,13 +8,15 @@ person sees comes from the site, so a change to a project reaches every app with
 | `apple/` | One Xcode project, one target per app, one shared shell in Swift: iPhone, iPad and Mac (Mac Catalyst) | 16: ten games, FoodTrack, MyCurriculum, Fucina, Giftwise, OpenBistro, Shhanta |
 | `desktop/` | One shared shell in Electron, one package per app: Windows (`.exe`), Debian and Ubuntu (`.deb`), Fedora (`.rpm`) | MyCurriculum, Fucina, OpenBistro |
 | `<app>/android` | One Android project per app | the same 16 |
+| `android/` | The widgets of those Android projects, which `generate.mjs` writes into each of them | the same 16 |
 
 `apps.json` says which app is where, and its version there. Names, colours, languages and store texts are not repeated:
 `facts.mjs` reads them from `data/projects.php` and from the Android projects.
 
 `widgets.json` holds the widgets of the apps: what they show is in [`../widgets/README.md`](../widgets/README.md). `paint.mjs` works out
 their colours, light and dark, and stops when a text cannot be read on its background (4.5:1); `icons.mjs` takes the icons of the
-tiles from the apps themselves.
+tiles from the apps themselves. After a change to any of these: `node native/apple/generate.mjs --no-icons` and
+`node native/android/generate.mjs`.
 
 ## What the apps change in the pages
 

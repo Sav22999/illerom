@@ -22,7 +22,7 @@ of the page that it stands for, and answers with a sentence to who does not have
 | FoodTrack | (expiring), `spaces`, `shopping`, `meals`, `actions` |
 | OpenBistro | (bookings), `tables`, `kitchen`, `takeaway`, `today`, `shifts`, `actions` |
 
-The looks are in `native/apple/Widget/Face.swift`: a list, or `agenda` (the hour first), `shelf`, `streak`, `countdown`, `paper`,
+The looks are in `native/apple/Widget/Face.swift` and `native/android/Widget/WidgetFace.java`, which must stay alike: a list, or `agenda` (the hour first), `shelf`, `streak`, `countdown`, `paper`,
 `grid` (tiles with an icon), `floor` (the tables of a room).
 
 ## The answer
