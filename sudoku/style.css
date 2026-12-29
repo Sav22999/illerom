@@ -710,6 +710,51 @@ svg.i {
     color: var(--on-primary-soft);
 }
 
+/* On a phone the label of the game (round, level, difficulty) goes under the name: beside it, it ended up under the pause button */
+@media (max-width: 560px) {
+    .game-bar .title {
+        display: grid;
+        grid-template-columns: auto minmax(0, 1fr);
+        column-gap: 10px;
+        row-gap: 1px;
+        container-type: inline-size;
+    }
+
+    .game-bar .title img {
+        grid-row: 1 / 3;
+    }
+
+    .game-bar .title strong {
+        line-height: 1.15;
+    }
+
+    .game-bar .title .badge {
+        justify-self: start;
+        max-width: 100%;
+        padding: 0;
+        background: none;
+        line-height: 1.25;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+    }
+
+    /* Coins and a long language on a small phone: the words count more than the icon */
+    @container (max-width: 170px) {
+        .game-bar .title img {
+            display: none;
+        }
+
+        .game-bar .title :is(strong, .badge) {
+            grid-column: 1 / 3;
+        }
+
+        .game-bar .title .badge {
+            font-size: .7rem;
+        }
+    }
+}
+
 .stats {
     display: flex;
     gap: 18px;
