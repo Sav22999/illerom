@@ -243,6 +243,8 @@ blockquote { margin: 0; padding: 12px 16px; border-left: 3px solid var(--coral);
 .views::part(tab) { font-size: 1rem; }
 @media (max-width: 480px) { .views::part(tab) { padding-inline: .72rem; font-size: .96rem; } sav-card .views::part(tab) { padding-inline: .45rem; font-size: .9rem; } }
 .views:not(:has(.pane))::part(panels) { display: none; }
+/* four views on a phone: the icon over the name, so that they are all in sight */
+@media (max-width: 480px) { .four { --sav-control-md: 3.9rem; } .four::part(nav) { display: flex; } .four::part(tab) { flex: 1 1 auto; flex-direction: column; justify-content: center; gap: 4px; padding-inline: 2px; font-size: .82rem; } }
 .swap::part(nav) { display: flex; }
 .swap::part(tab) { flex: 1; justify-content: center; }
 .photo { display: block; width: 100%; max-width: 420px; max-height: 320px; object-fit: cover; border-radius: 16px; }

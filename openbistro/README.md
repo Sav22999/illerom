@@ -27,7 +27,9 @@ The project is built one phase at a time, each usable by itself:
 
 - **Accounts** have no password: a 6-digit code by email, Google or SavAccount (`../identity/`).
 - **Venues** are separate from each other: everything belongs to one, and every request of the API checks the role of who
-  asks in that venue (`lib/venues.php`). An account opens venues only if an administrator has turned it on.
+  asks in that venue (`lib/venues.php`). Who may open a venue is a rule chosen by the administrators, in `app/#/admin/rules`:
+  everybody, on approval (as it is at first), only the accounts they turn on, nobody (`open_rule` in the `meta` table). A single
+  account can be an exception, both ways (`users.can_create`).
 - **Roles** in a venue: owner, manager, waiter, kitchen, bar, cashier. The role decides what one may do; the job inside it
   (head waiter, runner, chef, pizza maker, bartender…) is only said. Somebody without an account can work with a PIN only.
   A venue can make **figures** of its own (`figure.save`: a sommelier, a rider…) with a name, a description, an icon and a
@@ -60,7 +62,7 @@ The project is built one phase at a time, each usable by itself:
   and is in; who has set a PIN types it first. The venue says who must have one (`venues.pin_for`: nobody, owners and
   managers, which is the usual choice, or everybody). It locks by itself after the minutes chosen by the venue. PINs, codes, sessions and invitations are
   stored only as hashes.
-- **Master administrators** (`$master_emails`) see requests, accounts and venues in `app/#/admin`; what they change goes
+- **Master administrators** (`$master_emails`) see requests, accounts, venues and rules in `app/#/admin`; what they change goes
   into `admin_log`, which the admin area of Illerom reads.
 - **What changes shows at once** on every open screen: each venue has a number (`venues.rev`) that grows with every change,
   and a screen asks every second and a half whether it is still the same one (`watch` in `assets/ui.js`). An answer is a few

@@ -1,10 +1,11 @@
-/** The master administrator: the requests to open a venue, every account, every venue. */
-import { h, put, btn, ask, dialog, toast, empty, go, face, day, field, loading, fail, title, item, badge, tile, kind, role, KINDS } from './ui.js';
+/** The master administrator: who may open a venue, the requests to open one, every account, every venue. */
+import { h, put, icon, oneOf, btn, ask, dialog, toast, empty, go, face, day, field, loading, fail, title, item, badge, tile, kind, role, KINDS } from './ui.js';
 import { t } from './i18n.js';
 import { S, api, take } from './store.js';
 import { shell, route } from './app.js';
 
-const TABS = { requests: 'inbox', users: 'user', venues: 'store' };
+const TABS = { requests: 'inbox', users: 'user', venues: 'store', rules: 'settings' };
+const RULES = ['all', 'ask', 'picked', 'none']; // the same as OPEN_RULES in lib/bootstrap.php
 
 export async function area(root, tab, id) {
   tab = TABS[tab] ? tab : 'requests';
@@ -13,25 +14,39 @@ export async function area(root, tab, id) {
   const o = await api('admin.overview');
   if (S.waiting !== o.waiting) { S.waiting = o.waiting; shell(); }
   const list = h('div.stack', loading());
-  const find = tab === 'requests' ? null : h('sav-search', { label: t('ad_find_' + tab), live: true, 'no-filter': true });
+  const find = ['requests', 'rules'].includes(tab) ? null : h('sav-search', { label: t('ad_find_' + tab), live: true, 'no-filter': true });
   const rows = { requests: requestRow, users: userRow, venues: venueRow }[tab];
   let turn = 0;
   const load = async (page = 1) => {
+    if (tab === 'rules') return rules(list, o, () => accounts.setAttribute('caption', t('ad_enabled_n', { n: o.enabled })));
     const mine = ++turn;
     const d = await api('admin.' + tab, null, { q: String(find?.value || '').trim(), page });
     if (mine !== turn) return;
     const pager = d.pages > 1 ? h('sav-pagination', { page: d.page, pages: d.pages, align: 'center' }) : null;
     pager?.addEventListener('change', (e) => load(e.detail.page).catch(fail));
-    put(list, d[tab].length ? h('sav-list', { appearance: 'card' }, d[tab].map(rows)) : h('sav-card', empty(tab === 'requests' ? 'inbox' : 'search', t(tab === 'requests' ? 'ad_no_requests' : 'ad_none'), '')), pager);
+    put(list, tab === 'requests' ? h('sav-list', { appearance: 'card' }, item(t('ad_rule_now', { rule: t('rule_' + o.rule) }), { href: '#/admin/rules', prefix: icon('settings') })) : null, d[tab].length ? h('sav-list', { appearance: 'card' }, d[tab].map(rows)) : h('sav-card', empty(tab === 'requests' ? 'inbox' : 'search', t(tab === 'requests' ? 'ad_no_requests' : 'ad_none'), '')), pager);
   };
   find?.addEventListener('sav-search', () => load().catch(fail));
-  const tabs = h('sav-tabs.views', { appearance: 'segmented' }, Object.entries(TABS).map(([name, icon]) => h('sav-tab', { name, icon, label: t('ad_' + name) + (name === 'requests' && o.waiting ? ` (${o.waiting})` : ''), active: tab === name }, tab === name ? h('div.stack.pane', find, list) : null)));
+  const tabs = h('sav-tabs.views.four', { appearance: 'segmented' }, Object.entries(TABS).map(([name, icon]) => h('sav-tab', { name, icon, label: t('ad_' + name) + (name === 'requests' && o.waiting ? ` (${o.waiting})` : ''), active: tab === name }, tab === name ? h('div.stack.pane', find, list) : null)));
   tabs.addEventListener('sav-tab-show', (e) => { if (e.detail.name !== tab) go('#/admin/' + e.detail.name); });
   const stat = (label, value, icon, caption) => h('sav-stat', { label, value, icon, caption });
+  const accounts = stat(t('ad_users'), o.users, 'user', t('ad_enabled_n', { n: o.enabled }));
   put(root, title(t('admin'), 1),
-    h('sav-grid.stats', { columns: 4 }, stat(t('ad_users'), o.users, 'user', t('ad_enabled_n', { n: o.enabled })), stat(t('ad_venues'), o.venues, 'store', o.suspended ? t('ad_suspended_n', { n: o.suspended }) : null), stat(t('staff'), o.staff, 'users'), stat(t('devices'), o.devices, 'tablet')),
+    h('sav-grid.stats', { columns: 4 }, accounts, stat(t('ad_venues'), o.venues, 'store', o.suspended ? t('ad_suspended_n', { n: o.suspended }) : null), stat(t('staff'), o.staff, 'users'), stat(t('devices'), o.devices, 'tablet')),
     o.mailWaiting ? h('sav-alert', { variant: 'warning' }, t('ad_mail', { n: o.mailWaiting })) : null, tabs);
   await load();
+}
+
+// ------------------------------------------------------------------ rules
+
+/** Who may open a venue. $o: the overview, which knows the rule of now and how many requests wait; changed() when it is not the same any more. */
+function rules(box, o, changed) {
+  const rule = h('sav-radio-group', { label: t('ad_rule'), value: o.rule, appearance: 'cards', style: '--sav-choice-min:min(max(17rem,34%),100%)' }, RULES.map((r) => h('sav-radio', { value: r }, t('rule_' + r), h('span', { slot: 'description' }, t(`rule_${r}_t`)))));
+  const left = h('div');
+  const say = () => put(left, o.waiting && o.rule !== 'ask' ? h('sav-alert', { variant: 'warning' }, t(`ad_rule_${o.rule}_w`, { n: o.waiting }), h('div.row.top', btn(t('ad_see_requests'), { icon: 'inbox', href: '#/admin/requests' }))) : null);
+  rule.addEventListener('change', async () => { try { o.rule = (await api('admin.rule.save', { rule: rule.value })).rule; toast(t('saved')); Object.assign(o, await api('admin.overview')); say(); changed(); } catch (e) { rule.value = o.rule; fail(e); } });
+  put(box, h('sav-card', h('div.stack', rule, left, h('p.muted.small', t('ad_rule_note', { n: o.maxVenues })))));
+  say();
 }
 
 // ------------------------------------------------------------------ requests
@@ -51,7 +66,7 @@ function decide(r) {
 // ------------------------------------------------------------------ accounts
 
 const nameOf = (u) => u.name || t('ad_noname');
-const tags = (u) => [u.master ? badge(t('ad_admin'), 'primary') : u.canCreate ? badge(t('ad_enabled'), 'success') : null, u.status === 'disabled' ? badge(t('ad_blocked'), 'danger') : null].filter(Boolean);
+const tags = (u) => [u.master ? badge(t('ad_admin'), 'primary') : u.opens === 'yes' ? badge(t('ad_enabled'), 'success') : u.opens === 'no' ? badge(t('ad_not_enabled'), 'neutral') : null, u.status === 'disabled' ? badge(t('ad_blocked'), 'danger') : null].filter(Boolean);
 const userRow = (u) => item(nameOf(u), { href: '#/admin/users/' + u.id, prefix: face(u.name || u.email, 40), suffix: tags(u), description: `${u.email} · ${t('ad_in_venues', { n: u.venues })}` });
 
 async function oneUser(root, id) {
@@ -65,13 +80,14 @@ async function oneUser(root, id) {
     const why = reason();
     ask(t('ad_delete_q', { name: nameOf(u) }), t('ad_delete_text'), t('ad_delete'), async () => { await api('admin.user.delete', { id: u.id, reason: why.value }); toast(t('ad_deleted')); go('#/admin/users'); }, { danger: true, body: why });
   };
-  const may = h('sav-switch', { checked: u.canCreate, help: t('ad_may_open_help') }, t('ad_may_open'));
-  may.addEventListener('change', async () => { try { await save({ canCreate: may.checked }); toast(t('saved')); } catch (e) { may.checked = !may.checked; fail(e); } });
+  const may = oneOf(t('ad_may_open'), u.opens, ['rule', 'yes', 'no'].map((x) => [x, t('ad_opens_' + x)]));
+  may.addEventListener('change', async () => { try { await save({ opens: may.value }); u.opens = may.value; toast(t('saved')); } catch (e) { may.value = u.opens; fail(e); } });
+  const opens = h('div.stack.tight', h('strong.small', { 'aria-hidden': 'true' }, t('ad_may_open')), may, h('p.muted.small', u.openRule === 'none' ? t('ad_opens_none') : t('ad_opens_t', { rule: t('rule_' + u.openRule) })));
   const keys = h('sav-switch', { checked: u.canApi, help: t('ad_may_api_help') }, t('ad_may_api'));
   keys.addEventListener('change', async () => { try { await save({ canApi: keys.checked }); toast(t('saved')); } catch (e) { keys.checked = !keys.checked; fail(e); } });
   put(root, h('sav-breadcrumb', h('sav-breadcrumb-item', { href: '#/admin/users' }, t('ad_users')), h('sav-breadcrumb-item', { current: true }, nameOf(u))),
     h('div.row.wrap', face(u.name || u.email, 56), title(nameOf(u), 1, { subtitle: u.email }), tags(u)),
-    h('sav-card', h('div.stack', title(t('profile')), h('p.muted.small', t('member_since'), ' ', day(u.created), ' · ', t('ad_last'), ' ', day(u.lastLogin), u.googleLinked ? ' · Google' : '', u.savLinked ? ' · SavAccount' : ''), u.master ? null : [may, keys],
+    h('sav-card', h('div.stack', title(t('profile')), h('p.muted.small', t('member_since'), ' ', day(u.created), ' · ', t('ad_last'), ' ', day(u.lastLogin), u.googleLinked ? ' · Google' : '', u.savLinked ? ' · SavAccount' : ''), u.master ? null : [opens, keys],
       u.master ? h('p.muted', t('ad_master_text')) : h('div.row.wrap', u.status === 'active' ? btn(t('ad_block'), { icon: 'lock', onclick: () => { block(); } }) : btn(t('ad_unblock'), { icon: 'unlock', onclick: () => { unblock(); } }), btn(t('ad_delete'), { icon: 'trash', variant: 'danger', onclick: () => { remove(); } })))),
     h('sav-card', h('div.stack', title(t('ad_venues')), venues.length ? h('sav-list', venues.map((v) => item(v.name, { prefix: tile(KINDS[v.kind], 3), suffix: badge(role(v.role)), description: [kind(v.kind), v.city].filter(Boolean).join(' · ') }))) : h('p.muted', t('ad_no_venues')))));
 }

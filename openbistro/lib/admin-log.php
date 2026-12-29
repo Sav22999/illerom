@@ -35,7 +35,7 @@ function admin_log_watch(string $route): void
     $body = is_array($body) ? $body : $_POST;
     // what it was about: ids and names only, never the content
     $detail = [];
-    foreach (['id', 'user_id', 'userId', 'email', 'username', 'name', 'title', 'slug', 'role', 'status', 'household_id'] as $k) {
+    foreach (['id', 'user_id', 'userId', 'email', 'username', 'name', 'title', 'slug', 'role', 'status', 'rule', 'opens', 'household_id'] as $k) {
         if (isset($body[$k]) && is_scalar($body[$k]) && (string)$body[$k] !== '') $detail[$k] = mb_substr((string)$body[$k], 0, 80);
     }
     // an account: who it was, read before the route runs (it may delete it)

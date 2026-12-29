@@ -5,8 +5,8 @@
  * Tables, orders and menu of restaurants, bars and pubs. Every venue is an instance of its own, with its own people.
  *
  * Accounts (users.role):  1 person · 10 master administrator (the addresses in $master_emails of credentials.php)
- *   They have no passwords: a code sent by email, Google or SavAccount (../identity/). While OpenBistro is in testing only the
- *   accounts an administrator turns on (users.can_create) may open a venue; the others can ask for it.
+ *   They have no passwords: a code sent by email, Google or SavAccount (../identity/). Who may open a venue is a rule the
+ *   administrators choose (open_rule) and, for a single account, users.can_create.
  * People of a venue (members.role): owner, manager, waiter, kitchen, cashier: what each one may do is in lib/venues.php.
  *
  * Errors are sent as codes: the app translates them (err_* in assets/i18n.js).
@@ -304,6 +304,35 @@ function user_row(int $id): array
     return q('SELECT * FROM ' . t('users') . ' WHERE id = ?', [$id])->fetch() ?: [];
 }
 
+/** Who may open a venue: everybody, whoever is accepted after asking, only the accounts turned on by hand, nobody. */
+const OPEN_RULES = ['all', 'ask', 'picked', 'none'];
+/** What an administrator decides for one account (users.can_create): as the rule says, yes, never. */
+const OPEN_OWN = ['rule', 'yes', 'no'];
+
+/** The rule of now. On request, as long as nobody has chosen. */
+function open_rule(): string
+{
+    static $rule = null;
+    if ($rule === null) {
+        $v = q('SELECT v FROM ' . t('meta') . " WHERE k = 'open_rule'")->fetchColumn();
+        $rule = in_array($v, OPEN_RULES, true) ? $v : 'ask';
+    }
+    return $rule;
+}
+
+/** While nobody may, not even the accounts turned on by hand may: only the administrators. */
+function may_open(array $u): bool
+{
+    if ((int)$u['role'] >= ROLE_MASTER) return true;
+    $own = OPEN_OWN[(int)$u['can_create']] ?? 'rule';
+    return $own !== 'no' && open_rule() !== 'none' && ($own === 'yes' || open_rule() === 'all');
+}
+
+function may_ask(array $u): bool
+{
+    return (int)$u['role'] < ROLE_MASTER && (int)$u['can_create'] === 0 && open_rule() === 'ask';
+}
+
 function public_user(array $u): array
 {
     return [
@@ -313,7 +342,9 @@ function public_user(array $u): array
         'picture' => function_exists('ident_picture') ? ident_picture($u) : null,
         'lang' => $u['ui_lang'],
         'master' => (int)$u['role'] >= ROLE_MASTER,
-        'canCreate' => (bool)$u['can_create'] || (int)$u['role'] >= ROLE_MASTER,
+        'canCreate' => may_open($u),
+        'canAsk' => may_ask($u),
+        'openRule' => open_rule(),
         'canApi' => (bool)$u['can_api'] || (int)$u['role'] >= ROLE_MASTER,
         'savLinked' => !empty($u['sav_sub']),
         'googleLinked' => !empty($u['google_sub']),

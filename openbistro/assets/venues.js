@@ -26,10 +26,11 @@ export function list(root) {
 
 const firstVenue = () => h('sav-card', empty('store', t('first_title', { name: S.user.name.split(' ')[0] }), t('first_text'), primary(t('new_venue'), { icon: 'plus', size: 'lg', href: '#/new' })));
 
-/** While OpenBistro is by invitation: who cannot open a venue asks for it here. */
+/** Who cannot open a venue asks for it here, as long as the administrators take requests; otherwise it says why not. */
 function requestCard() {
-  const r = S.request;
+  const r = S.request, u = S.user;
   if (r?.status === 'pending') return h('sav-card', empty('clock', t('req_wait_title'), t('req_wait_text', { venue: r.venue }), h('p.muted.small', t('req_sent'), ' ', day(r.created))));
+  if (!u.canAsk) { const why = u.openRule === 'none' ? 'no_open' : 'no_mine'; return h('sav-card', empty('store', t(why + '_title'), t(why + '_text'), h('p.muted.small', t('no_open_staff')))); }
   const name = field(t('venue_name'), r?.venue || '', { maxlength: 80, required: true });
   const k = kindSelect(r?.kind || '');
   const city = field(t('city'), r?.city || '', { maxlength: 80 });

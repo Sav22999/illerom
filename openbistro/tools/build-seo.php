@@ -44,16 +44,16 @@ foreach (['developers.php', 'privacy.html', 'terms.html'] as $f) $xml .= '  <url
 file_put_contents("$dir/sitemap.xml", $xml . "</urlset>\n");
 
 // ---------- llms.txt ----------
-$t = site_texts('en', true);
+$t = site_texts('en', true, 'any');
 $list = fn(array $keys) => implode('', array_map(fn($k) => "- **{$t['f'][$k][0]}**: {$t['f'][$k][1]}\n", $keys));
 $md = "# OpenBistro\n\n> {$t['h1']} {$t['description']}\n\n"
-    . "OpenBistro is an open-source project by Saverio Morelli and one of the projects of Illerom (https://www.illerom.eu). " . 'It is in testing: it works, something may still change, and venues open on request, a few at a time.' . "\n\n"
+    . "OpenBistro is an open-source project by Saverio Morelli and one of the projects of Illerom (https://www.illerom.eu). " . 'It is in testing: it works, and something may still change.' . "\n\n"
     . "## {$t['now_title']}\n\n" . implode("\n", array_map(fn($g) => "### {$t['groups'][$g]}\n\n" . $list(array_keys(FEATURES[$g])), array_keys(FEATURES)))
     . "\n## Roles in a venue\n\n" . implode('', array_map(fn($r) => "- **$r[0]**: $r[1]\n", $t['roles']))
     . "\n## Price\n\n{$t['price']}, {$t['price_sub']}.\n\n" . implode('', array_map(fn($x) => "- $x\n", $t['price_list'])) . "\n{$t['price_note']} {$t['price_not']}\n"
     . "\n## {$t['how_title']}\n\n" . implode('', array_map(fn($i) => ($i + 1) . ". {$t['how'][$i][0]}. {$t['how'][$i][1]}\n", array_keys($t['how'])))
     . "\n## Questions\n\n" . implode("\n", array_map(fn($q) => "### $q[0]\n\n$q[1]\n", $t['faq']))
-    . "\n## Pages\n\n- [Presentation](" . SITE_URL . "): in English; [in Italian](" . SITE_URL . "?lang=it)\n- [The app](" . SITE_URL . "app/): " . 'it needs an account, and an administrator opens the venues on request' . "\n- [Help](" . SITE_URL . "help.php): the guides and the questions about using it\n- [For developers](" . SITE_URL . "developers.php): the API with its keys, and the webhooks\n- [What is new](" . SITE_URL . "changelog.php): the versions\n"
+    . "\n## Pages\n\n- [Presentation](" . SITE_URL . "): in English; [in Italian](" . SITE_URL . "?lang=it)\n- [The app](" . SITE_URL . "app/): " . 'it needs an account, and the administrators decide who can open a venue' . "\n- [Help](" . SITE_URL . "help.php): the guides and the questions about using it\n- [For developers](" . SITE_URL . "developers.php): the API with its keys, and the webhooks\n- [What is new](" . SITE_URL . "changelog.php): the versions\n"
     . "\n## Guides, step by step and with pictures (add &lang=it for Italian)\n\n" . implode('', array_map(fn($g) => '- [' . HELP_TEXTS['en']['guides'][$g][0] . '](' . SITE_URL . "help.php?guide=$g): " . HELP_TEXTS['en']['guides'][$g][1] . "\n", $guides))
     . "\n## Legal\n\n" . '- [Privacy notice](' . SITE_URL . 'privacy.html): the Italian text is the legally binding one, the English one is a courtesy copy' . "\n"
     . '- [Terms of use](' . SITE_URL . "terms.html): the same\n"

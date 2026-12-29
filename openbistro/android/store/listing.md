@@ -44,7 +44,7 @@ BEHIND THE SCENES
 • One account for more than one venue
 
 GOOD TO KNOW
-• OpenBistro is in testing: venues open on request, a few at a time. Whoever joins the staff of a venue only needs the invitation
+• OpenBistro is in testing: to open a venue you may have to ask first. Whoever joins the staff of a venue only needs the invitation
 • It does not issue fiscal receipts: for those, your cash register stays where it is
 • It needs an internet connection
 
@@ -96,7 +96,7 @@ DIETRO LE QUINTE
 • Un solo account per più locali
 
 BUONO A SAPERSI
-• OpenBistro è in prova: i locali si aprono su richiesta, pochi alla volta. A chi entra nello staff di un locale basta l'invito
+• OpenBistro è in prova: per aprire un locale potresti dover fare una richiesta. A chi entra nello staff di un locale basta l'invito
 • Non emette scontrini fiscali: per quelli il registratore di cassa resta dov'è
 • Serve una connessione a internet
 

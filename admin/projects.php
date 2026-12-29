@@ -62,7 +62,7 @@ return $games + [
     ],
     'openbistro' => [
         'prefix' => 'ob_', 'user' => 'name', 'admin' => ['role', 10], 'roles' => [10 => ['Master', 'Master']], 'log' => ['admin_log'],
-        'panel' => '/openbistro/app/', 'sections' => [['#/admin/requests', 'Richieste', 'Requests'], ['#/admin/users', 'Account', 'Accounts'], ['#/admin/venues', 'Locali', 'Venues']],
+        'panel' => '/openbistro/app/', 'sections' => [['#/admin/requests', 'Richieste', 'Requests'], ['#/admin/users', 'Account', 'Accounts'], ['#/admin/venues', 'Locali', 'Venues'], ['#/admin/rules', 'Regole', 'Rules']],
     ],
     'shhanta' => [
         'prefix' => 'shh_', 'user' => 'name', 'admin' => ['role', 10], 'roles' => [10 => ['Master', 'Master']], 'log' => ['admin_log'],

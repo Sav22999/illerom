@@ -15,7 +15,7 @@
  * Bookings, and what customers do from the QR code of a table: lib/bookings.php
  * Keys and webhooks: lib/open-api.php (the API for other programs is in v1/)
  * Statistics, shifts: lib/stats.php, lib/shifts.php
- * Admin:     admin.overview, admin.requests, admin.request.decide, admin.users, admin.user, admin.user.save,
+ * Admin:     admin.overview, admin.rule.save, admin.requests, admin.request.decide, admin.users, admin.user, admin.user.save,
  *            admin.user.delete, admin.venues, admin.venue.save, admin.venue.delete     (master administrator)
  *
  * Every POST of a signed-in account, or of an unlocked device, needs the X-CSRF-Token header.
@@ -264,7 +264,8 @@ switch ($r) {
 
     case 'request.send':
         $u = writer();
-        if (public_user($u)['canCreate']) fail('bad_request', 409);
+        if (may_open($u)) fail('bad_request', 409);
+        if (!may_ask($u)) fail('requests_off', 409);
         $b = body();
         $name = s($b, 'venue', 80);
         if (mb_strlen($name) < 2) fail('venue_name_required', 422);
@@ -287,7 +288,7 @@ switch ($r) {
 
     case 'venue.create':
         $u = writer();
-        if (!public_user($u)['canCreate']) fail('create_off', 403);
+        if (!may_open($u)) fail('create_off', 403);
         $in = venue_input(body());
         $id = atomic(function () use ($u, $in): int {
             q('SELECT id FROM ' . t('users') . ' WHERE id = ? FOR UPDATE', [$u['id']]);
@@ -295,6 +296,7 @@ switch ($r) {
             q('INSERT INTO ' . t('venues') . ' (' . implode(', ', array_keys($in)) . ', lang, created_at) VALUES (' . str_repeat('?,', count($in)) . '?,?)', [...array_values($in), lang(), now_utc()]);
             $id = (int)db()->lastInsertId();
             q('INSERT INTO ' . t('members') . " (venue_id, user_id, name, role, created_at) VALUES (?,?,?,'owner',?)", [$id, $u['id'], $u['name'], now_utc()]);
+            q('UPDATE ' . t('requests') . " SET status = 'approved', decided_at = ? WHERE user_id = ? AND status = 'pending'", [now_utc(), $u['id']]); // no longer waiting for an answer
             return $id;
         });
         send_json(['ok' => true, 'id' => $id] + account_state($u));
@@ -558,10 +560,20 @@ switch ($r) {
     case 'admin.overview':
         master();
         $n = fn(string $sql) => (int)q($sql)->fetchColumn();
-        send_json(['ok' => true, 'users' => $n('SELECT COUNT(*) FROM ' . t('users')), 'enabled' => $n('SELECT COUNT(*) FROM ' . t('users') . ' WHERE can_create = 1'),
+        $may = ['all' => 'can_create <> 2', 'none' => '0'][open_rule()] ?? 'can_create = 1';
+        send_json(['ok' => true, 'rule' => open_rule(), 'maxVenues' => MAX_VENUES, 'users' => $n('SELECT COUNT(*) FROM ' . t('users')),
+            'enabled' => $n('SELECT COUNT(*) FROM ' . t('users') . " WHERE $may AND status = 'active' AND role < " . ROLE_MASTER),
             'venues' => $n('SELECT COUNT(*) FROM ' . t('venues')), 'suspended' => $n('SELECT COUNT(*) FROM ' . t('venues') . " WHERE status = 'suspended'"),
             'staff' => $n('SELECT COUNT(*) FROM ' . t('members')), 'devices' => $n('SELECT COUNT(*) FROM ' . t('devices') . ' WHERE token_hash IS NOT NULL'),
             'waiting' => $n('SELECT COUNT(*) FROM ' . t('requests') . " WHERE status = 'pending'"), 'mailWaiting' => $n('SELECT COUNT(*) FROM ' . t('outbox') . ' WHERE tries > 0')]);
+
+    case 'admin.rule.save': // {rule}: who may open a venue. The venues already open stay
+        master();
+        only('POST');
+        $rule = (string)(body()['rule'] ?? '');
+        if (!in_array($rule, OPEN_RULES, true)) fail('bad_request', 422);
+        q('INSERT INTO ' . t('meta') . " (k, v) VALUES ('open_rule', ?) ON DUPLICATE KEY UPDATE v = VALUES(v)", [$rule]);
+        send_json(['ok' => true, 'rule' => $rule]);
 
     case 'admin.requests':
         master();
@@ -575,6 +587,7 @@ switch ($r) {
         only('POST');
         $status = (string)(body()['status'] ?? '');
         if (!in_array($status, ['approved', 'rejected'], true)) fail('bad_request', 422);
+        if ($status === 'approved' && open_rule() === 'none') fail('nobody_opens', 409); // the email would promise what is not possible
         atomic(function () use ($status): void {
             $x = q('SELECT * FROM ' . t('requests') . ' WHERE id = ? FOR UPDATE', [(int)(body()['id'] ?? 0)])->fetch();
             if (!$x) fail('not_found', 404);
@@ -593,15 +606,15 @@ switch ($r) {
         $total = (int)q('SELECT COUNT(*) FROM ' . t('users') . " u WHERE $where", $args)->fetchColumn();
         [$page, $pages, $from] = page_of($total, 30);
         $rows = q('SELECT u.*, (SELECT COUNT(*) FROM ' . t('members') . ' m WHERE m.user_id = u.id) AS n_venues FROM ' . t('users') . " u WHERE $where ORDER BY u.created_at DESC, u.id DESC LIMIT 30 OFFSET $from", $args)->fetchAll();
-        send_json(['ok' => true, 'total' => $total, 'page' => $page, 'pages' => $pages, 'users' => array_map(fn($u) => public_user($u) + ['status' => $u['status'], 'venues' => (int)$u['n_venues'], 'lastLogin' => iso($u['last_login_at'])], $rows)]);
+        send_json(['ok' => true, 'total' => $total, 'page' => $page, 'pages' => $pages, 'users' => array_map(fn($u) => public_user($u) + ['opens' => OPEN_OWN[(int)$u['can_create']] ?? 'rule', 'status' => $u['status'], 'venues' => (int)$u['n_venues'], 'lastLogin' => iso($u['last_login_at'])], $rows)]);
 
     case 'admin.user':
         master();
         $u = user_row((int)($_GET['id'] ?? 0));
         if (!$u) fail('not_found', 404);
-        send_json(['ok' => true, 'user' => public_user($u) + ['status' => $u['status'], 'lastLogin' => iso($u['last_login_at'])], 'venues' => my_venues((int)$u['id']), 'onlyOwnerOf' => only_owner_of((int)$u['id'])]);
+        send_json(['ok' => true, 'user' => public_user($u) + ['opens' => OPEN_OWN[(int)$u['can_create']] ?? 'rule', 'status' => $u['status'], 'lastLogin' => iso($u['last_login_at'])], 'venues' => my_venues((int)$u['id']), 'onlyOwnerOf' => only_owner_of((int)$u['id'])]);
 
-    case 'admin.user.save': // {id, canCreate?, canApi?, status?, reason}
+    case 'admin.user.save': // {id, opens: rule|yes|no, canApi?, status?, reason}
         master();
         only('POST');
         $b = body();
@@ -609,7 +622,10 @@ switch ($r) {
         if (!$u) fail('not_found', 404);
         if ((int)$u['role'] >= ROLE_MASTER) fail('master_protected', 422);
         if (isset($b['canApi'])) q('UPDATE ' . t('users') . ' SET can_api = ? WHERE id = ?', [(int)!empty($b['canApi']), $u['id']]);
-        if (isset($b['canCreate'])) q('UPDATE ' . t('users') . ' SET can_create = ? WHERE id = ?', [(int)!empty($b['canCreate']), $u['id']]);
+        if (isset($b['opens'])) {
+            if (!in_array($b['opens'], OPEN_OWN, true)) fail('bad_request', 422);
+            q('UPDATE ' . t('users') . ' SET can_create = ? WHERE id = ?', [array_search($b['opens'], OPEN_OWN, true), $u['id']]);
+        }
         $status = (string)($b['status'] ?? $u['status']);
         if (!in_array($status, ['active', 'disabled'], true)) fail('bad_request', 422);
         if ($status !== $u['status']) atomic(function () use ($u, $status, $b): void {

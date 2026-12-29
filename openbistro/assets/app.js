@@ -4,7 +4,7 @@
  *   #/new                  a new venue
  *   #/v/<id>[/tables|kitchen|bill|bookings|menu|hours|shifts|stats|staff|devices|api|settings[/<sub>]]
  *   #/me                   the account
- *   #/admin[/requests|users|venues[/<id>]]   master administrator
+ *   #/admin[/requests|users|venues|rules[/<id>]]   master administrator
  * An invitation opens the page with ?invite=<token>. On a shared device the venue is always the same: the lock screen,
  * then #/tables, #/kitchen… for who unlocked it (device.js).
  */

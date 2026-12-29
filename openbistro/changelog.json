@@ -1,5 +1,12 @@
 [
   {
+    "v": "0.21.0", "date": "2026-12-29", "items": [
+      ["For the administrators: a new page, Rules, to choose who can open a venue. Everybody, on approval as until now, only the accounts you choose, or nobody. The venues already open stay", "Per gli amministratori: una pagina nuova, Regole, per scegliere chi può aprire un locale. Tutti, su approvazione come finora, solo gli account che scegli tu, oppure nessuno. I locali già aperti restano"],
+      ["A single account can be an exception, both ways: it can always open venues, or never, whatever the rule says", "Un singolo account può fare eccezione, nei due sensi: può sempre aprire locali, o mai, qualunque sia la regola"],
+      ["The app, the presentation and the terms of use follow the rule: whoever cannot open a venue reads why, instead of finding a request that nobody would answer", "L’app, la presentazione e i termini d’uso seguono la regola: chi non può aprire un locale legge il perché, invece di trovare una richiesta a cui nessuno risponderebbe"]
+    ]
+  },
+  {
     "v": "0.20.0", "date": "2026-12-29", "items": [
       ["Opening hours have a page of their own in the menu of the venue: the week, with up to three times a day and a button to copy a day to all the others, and the special openings and closings", "Gli orari di apertura hanno una pagina tutta loro nel menu del locale: la settimana, con fino a tre orari al giorno e un pulsante per copiare un giorno su tutti gli altri, e le aperture e chiusure straordinarie"],
       ["Bookings from the web say what is missing: without opening hours the app takes you there first. As long as they are off, the page to book says so and shows the phone number, instead of “not found”", "Le prenotazioni dal web dicono cosa manca: senza orari di apertura l’app ti porta prima lì. Finché sono spente, la pagina per prenotare lo spiega e mostra il telefono, invece di dire che non esiste"],

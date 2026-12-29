@@ -144,6 +144,51 @@ $bruno->call('request.send', ['venue' => 'Pub', 'kind' => 'pub']);
 $boss->call('admin.request.decide', ['id' => $boss->call('admin.requests')['requests'][0]['id'], 'status' => 'rejected', 'note' => 'Next month']);
 err('a refused request waits a month', $bruno->call('request.send', ['venue' => 'Pub', 'kind' => 'pub']), 'request_wait');
 
+// who may open a venue: the rule for everybody, and the exceptions for one account
+$rule = fn(string $r) => $boss->call('admin.rule.save', ['rule' => $r]);
+$opens = fn(Browser $who, string $o) => $boss->call('admin.user.save', ['id' => $who->call('auth.me')['user']['id'], 'opens' => $o]);
+$may = function (Browser $b): string { $u = $b->call('auth.me')['user']; return ($u['canCreate'] ? 'opens' : 'no') . ($u['canAsk'] ? ' asks' : ''); };
+$home = fn() => (string)file_get_contents("http://127.0.0.1:$port/openbistro/?lang=it");
+ok('on approval, as long as nobody chooses', $boss->call('admin.overview')['rule'] === 'ask' && $may($anna) === 'opens' && $may($bruno) === 'no asks');
+ok('the presentation says so', str_contains($home(), 'I locali si aprono su richiesta'));
+err('only the boss chooses', $anna->call('admin.rule.save', ['rule' => 'all']), 'forbidden');
+err('a rule that is not there', $rule('friends'), 'bad_request');
+$dora = sign_in('dora@example.com', 'Dora');
+$dora->call('request.send', ['venue' => 'Da Dora', 'kind' => 'bar']);
+$waits = $boss->call('admin.requests')['requests'][0]['id'];
+ok('everybody', $rule('all')['rule'] === 'all' && $may($bruno) === 'opens' && $may($dora) === 'opens');
+ok('and the presentation too', str_contains($home(), 'Chiunque può aprire un locale') && !str_contains($home(), 'su richiesta'));
+ok('all but the boss are counted', $boss->call('admin.overview')['enabled'] === 3, $boss->call('admin.overview'));
+$opens($bruno, 'no');
+ok('but not who has been left out', $may($bruno) === 'no' && $boss->call('admin.user', null, ['id' => $bruno->call('auth.me')['user']['id']])['user']['opens'] === 'no');
+err('who cannot open one', $bruno->call('venue.create', $trattoria), 'create_off');
+err('nor ask for it', $bruno->call('request.send', ['venue' => 'Pub', 'kind' => 'pub']), 'requests_off');
+$bar = $dora->call('venue.create', ['name' => 'Da Dora', 'kind' => 'bar'] + $trattoria)['id'];
+ok('who had asked opens it and no longer waits', $bar > 0 && $dora->call('auth.me')['request']['status'] === 'approved' && $boss->call('admin.overview')['waiting'] === 0);
+$rule('picked');
+ok('only the accounts turned on', $may($anna) === 'opens' && $may($dora) === 'no' && $may($bruno) === 'no');
+err('no requests either', $dora->call('request.send', ['venue' => 'Due', 'kind' => 'bar']), 'requests_off');
+ok('one is turned on', $opens($dora, 'yes')['ok'] && $may($dora) === 'opens');
+err('an exception that is not there', $opens($dora, 'maybe'), 'bad_request');
+$rule('ask');
+$opens($dora, 'rule');
+$dora->call('request.send', ['venue' => 'Due', 'kind' => 'bar']);
+$waits = $boss->call('admin.requests')['requests'][0]['id'];
+$rule('none');
+ok('nobody, only the boss', $may($anna) === 'no' && $may($dora) === 'no' && $may($boss) === 'opens' && $boss->call('admin.overview')['enabled'] === 0);
+err('not even who was turned on', $anna->call('venue.create', $trattoria), 'create_off');
+err('no request is accepted meanwhile', $boss->call('admin.request.decide', ['id' => $waits, 'status' => 'approved']), 'nobody_opens');
+ok('but it can be declined', $boss->call('admin.request.decide', ['id' => $waits, 'status' => 'rejected'])['ok'] ?? false);
+ok('the venues already open stay', $dora->call('venue', null, ['id' => $bar])['venue']['status'] === 'active');
+ok('the presentation says it is closed', str_contains($home(), 'non si possono aprire nuovi locali'));
+$rule('ask');
+$opens($bruno, 'rule');
+ok('as before', $may($anna) === 'opens' && $may($bruno) === 'no asks');
+ok('the rule is in the log', (int)$pdo->query("SELECT COUNT(*) FROM ob_admin_log WHERE action = 'rule.save' AND detail LIKE '%picked%'")->fetchColumn() === 1);
+$dora->call('venue.delete', ['id' => $bar, 'name' => 'Da Dora']);
+$pdo->exec("DELETE FROM ob_users WHERE email = 'dora@example.com'"); // the numbers further on are of the others
+$pdo->exec("DELETE FROM ob_admin_log WHERE action = 'rule.save' OR action = 'user.save' OR detail LIKE '%\"id\":\"$waits\"%'");
+
 // ---------------------------------------------------------------- venues
 
 foreach ([['name' => ''], ['kind' => 'spaceship'], ['phone' => 'abc'], ['website' => 'not a site'], ['email' => 'x'], ['currency' => 'XXX'], ['timezone' => 'Mars/Base'], ['lockMinutes' => 3]] as $wrong) {

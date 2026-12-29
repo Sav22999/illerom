@@ -14,7 +14,7 @@ require __DIR__ . '/lib/help.php';
 $chosen = $_GET['lang'] ?? '';
 $lang = is_string($chosen) && isset(SITE[$chosen]) ? $chosen : (stripos((string)($_SERVER['HTTP_ACCEPT_LANGUAGE'] ?? ''), 'it') === 0 ? 'it' : 'en');
 $open = app_open();
-$t = site_texts($lang, $open);
+$t = site_texts($lang, $open, site_rule());
 $url = SITE_URL . ($lang === 'it' ? '?lang=it' : '');
 $other = $lang === 'it' ? 'en' : 'it';
 $cta = $open ? 'app/' : 'https://www.saveriomorelli.com/contact-me/';

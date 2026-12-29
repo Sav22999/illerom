@@ -33,8 +33,8 @@ const HELP_TEXTS = [
         'guides' => [
             'venue' => ['Open your venue', 'From signing in to the list of what to get ready first.', [
                 ['Sign in', 'Write your email and type the code you receive: there is no password to remember. You can also choose <b>Continue with Google</b> or your SavAccount.', 'signin'],
-                ['Ask for your venue', 'While OpenBistro is in testing, venues open on request. Write the name and the city, add a few words if you like, and tap <b>Send the request</b>. The answer comes by email.', 'ask'],
-                ['Create it', 'Once the request is accepted, tap <b>New venue</b>. Check the currency and the time zone: prices and hours depend on them. You can change everything later.', 'new'],
+                ['Ask for your venue, if you need to', 'If you see <b>New venue</b>, skip this step. If you find this form instead, venues open on request: write the name and the city, add a few words if you like, and tap <b>Send the request</b>. The answer comes by email.', 'ask'],
+                ['Create it', 'Tap <b>New venue</b>; if you had to ask, you find it once the request is accepted. Check the currency and the time zone: prices and hours depend on them. You can change everything later.', 'new'],
                 ['Follow the list', 'Under <b>Get ready</b> you find what to do first: contacts, opening hours, menu, tables, staff. Each line leads to its page and gets a tick when it is done.', 'steps'],
             ], ['With one account you can have more than one venue, and work in those of others.', 'Somebody has invited you to their venue? No request is needed: open the link in the email and choose <b>Join the staff</b>.']],
             'staff' => ['Add your staff and a tablet', 'Each person gets a role, which decides what they see, and uses the shared tablets with their name and, if they want, a PIN.', [
@@ -209,8 +209,8 @@ const HELP_TEXTS = [
         'guides' => [
             'venue' => ['Apri il tuo locale', 'Dall’accesso all’elenco di quello che conviene preparare subito.', [
                 ['Accedi', 'Scrivi la tua email e il codice che ricevi: non c’è una password da ricordare. Puoi anche scegliere <b>Continua con Google</b> o il tuo SavAccount.', 'signin'],
-                ['Chiedi il tuo locale', 'Finché OpenBistro è in prova, i locali si aprono su richiesta. Scrivi il nome e la città, aggiungi due parole se vuoi e tocca <b>Manda la richiesta</b>. La risposta arriva via email.', 'ask'],
-                ['Crealo', 'Quando la richiesta è accettata, tocca <b>Nuovo locale</b>. Controlla la valuta e il fuso orario: da lì dipendono prezzi e orari. Potrai cambiare tutto anche dopo.', 'new'],
+                ['Chiedi il tuo locale, se serve', 'Se vedi <b>Nuovo locale</b>, salta questo passo. Se invece trovi questo modulo, i locali si aprono su richiesta: scrivi il nome e la città, aggiungi due parole se vuoi e tocca <b>Manda la richiesta</b>. La risposta arriva via email.', 'ask'],
+                ['Crealo', 'Tocca <b>Nuovo locale</b>; se hai dovuto chiedere, lo trovi quando la richiesta è accettata. Controlla la valuta e il fuso orario: da lì dipendono prezzi e orari. Potrai cambiare tutto anche dopo.', 'new'],
                 ['Segui l’elenco', 'In <b>Per cominciare</b> trovi cosa fare prima: contatti, orari di apertura, menu, tavoli, staff. Ogni riga porta alla sua pagina e, quando è fatta, ha la spunta.', 'steps'],
             ], ['Con un solo account puoi avere più locali, e lavorare in quelli di altri.', 'Ti hanno invitato in un locale? Non serve una richiesta: apri il link nell’email e scegli <b>Entra nello staff</b>.']],
             'staff' => ['Aggiungi lo staff e un tablet', 'Ogni persona ha un ruolo, che decide cosa vede, e usa i tablet condivisi con il suo nome e, se vuole, un PIN.', [

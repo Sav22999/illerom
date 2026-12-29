@@ -293,7 +293,7 @@ function install_schema(PDO $pdo, string $p, int $from): void
             `email_verified_at` DATETIME NULL,
             `terms_at` DATETIME NULL,
             `role` TINYINT UNSIGNED NOT NULL DEFAULT 1,
-            `can_create` TINYINT UNSIGNED NOT NULL DEFAULT 0 COMMENT 'may open a venue (an administrator turns it on)',
+            `can_create` TINYINT UNSIGNED NOT NULL DEFAULT 0 COMMENT 'may open a venue: 0 as the rule for everybody says (open_rule in meta), 1 yes, 2 never',
             `status` ENUM('active','disabled') NOT NULL DEFAULT 'active',
             `ui_lang` CHAR(2) NOT NULL DEFAULT 'en',
             `created_at` DATETIME NOT NULL,
