@@ -112,7 +112,8 @@ function schema_statements(string $p): array
         "CREATE TABLE IF NOT EXISTS `{$p}games` (
             `user_id` INT UNSIGNED NOT NULL,
             `uid` CHAR(16) NOT NULL,
-            `mode` ENUM('level','survival','daily') NOT NULL,
+            `mode` ENUM('level','survival','daily','difficulty') NOT NULL,
+            `diff_key` VARCHAR(16) NULL,
             `stage` SMALLINT UNSIGNED NOT NULL DEFAULT 0,
             `stars` TINYINT UNSIGNED NOT NULL DEFAULT 0,
             `score` INT UNSIGNED NOT NULL,
@@ -269,6 +270,8 @@ function install_schema(PDO $pdo, string $prefix): void
     if (!has_column($pdo, $prefix . 'users', 'notify_hours')) $pdo->exec("ALTER TABLE `{$prefix}users` ADD COLUMN `notify_hours` VARCHAR(200) NULL AFTER `notify_off`");
     // Version 13: a link that confirms the email carries the name and password of the sign-up that asked for it
     if (!has_column($pdo, $prefix . 'email_tokens', 'password_hash')) $pdo->exec("ALTER TABLE `{$prefix}email_tokens` ADD COLUMN `name` VARCHAR(80) NULL AFTER `user_id`, ADD COLUMN `password_hash` VARCHAR(255) NULL AFTER `name`");
+    // Version 14: the games by difficulty, which the server did not keep
+    if (!has_column($pdo, $prefix . 'games', 'diff_key')) $pdo->exec("ALTER TABLE `{$prefix}games` MODIFY `mode` ENUM('level','survival','daily','difficulty') NOT NULL, ADD COLUMN `diff_key` VARCHAR(16) NULL AFTER `mode`");
     $st = $pdo->prepare("INSERT INTO `{$prefix}meta` (k, v) VALUES ('schema_version', ?) ON DUPLICATE KEY UPDATE v = VALUES(v)");
     $st->execute([(string)SCHEMA_VERSION]);
 }

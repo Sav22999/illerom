@@ -207,8 +207,10 @@ CREATE TABLE IF NOT EXISTS `th_games`
 (
     'level',
     'survival',
-    'daily'
+    'daily',
+    'difficulty'
 ) NOT NULL,
+    `diff_key` VARCHAR(16) NULL,
     `stage` SMALLINT UNSIGNED NOT NULL DEFAULT 0,
     `stars` TINYINT UNSIGNED NOT NULL DEFAULT 0,
     `score` INT UNSIGNED NOT NULL,
@@ -703,6 +705,6 @@ IGNORE INTO `th_avatar_items` (id, kind, price, sort) VALUES
 ('prism', 'background', 65000, 120);
 
 INSERT INTO `th_meta` (k, v)
-VALUES ('schema_version', '13') ON DUPLICATE KEY
+VALUES ('schema_version', '14') ON DUPLICATE KEY
 UPDATE v =
 VALUES (v);

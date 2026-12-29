@@ -467,7 +467,7 @@
             hard: 'Hint cost (hard)',
             expert: 'Hint cost (expert)'
         };
-        const modeName = x => x.mode === 'level' ? gt('level_n', {n: x.stage}) : t(x.mode === 'daily' ? 'Daily' : 'Survival');
+        const modeName = x => x.mode === 'level' ? gt('level_n', {n: x.stage}) : t({daily: 'Daily', difficulty: 'Difficulty'}[x.mode] || 'Survival');
         view.replaceChildren(
             h('div.admin-cols',
                 card(t('Types of question'), h('p.muted', t('Adjust probability (0.0 – 1.0) compared to other exercises of the same difficulty. Switch off a type to exclude it completely.')),
@@ -778,7 +778,7 @@
         const p = d.player, s = d.stats;
         const badge = (on, yes, no) => h('span.tag' + (on ? '.on' : ''), t(on ? yes : no));
         const share = s.total > 0 ? Math.round(s.correct / s.total * 100) + '%' : '–';
-        const modeName = x => x.mode === 'level' ? gt('level_n', {n: x.stage}) : t(x.mode === 'daily' ? 'Daily' : 'Survival');
+        const modeName = x => x.mode === 'level' ? gt('level_n', {n: x.stage}) : t({daily: 'Daily', difficulty: 'Difficulty'}[x.mode] || 'Survival');
         const self = p.id === me;
         const balance = h('input.ctl', {
             type: 'number',

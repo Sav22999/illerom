@@ -459,6 +459,7 @@
     const Av = window.ThinkHopAvatars;
     const {store, h, toast, modal, skeleton, icon} = window.ThinkHopUI;
     const t = I.t;
+    const IN_APP = !!(window.ThinkHopShell && window.ThinkHopShell.IN_APP); // installed on a phone or a tablet
     const time = s => Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0');
     const face = (code, name) => Av ? Av.render(code, name, 'sm') : h('span.avatar.sm', (name || '?').slice(0, 1).toUpperCase());
 
@@ -478,8 +479,8 @@
         return true;
     }
 
-    function showBoard() {
-        if (!A.enabled()) return ready('');
+    /** The ranking of today: in a window, or installed in its tab (`empty` draws what to do when nobody has played yet). */
+    function boardView(empty) {
         const list = h('div.people');
         let scope = 'all';
         const tabs = h('div.seg', [['all', 'board_all'], ['friends', 'board_friends']].map(([k, label]) => h('button' + (k === scope ? '.sel' : ''), {
@@ -493,7 +494,7 @@
 
         async function load() {
             if (scope === 'friends' && !A.user()) {
-                list.replaceChildren(h('p.muted', t('friends_sign_in')));
+                list.replaceChildren(empty ? empty(t('friends_sign_in'), 'signin') : h('p.muted', t('friends_sign_in')));
                 return;
             }
             const mine = ++asked;
@@ -507,16 +508,20 @@
                         n: r.correct,
                         m: r.total,
                         t: time(r.seconds)
-                    })))) : [h('p.muted', t('board_empty'))]));
+                    })))) : [empty ? empty(t('board_empty'), 'daily') : h('p.muted', t('board_empty'))]));
             } catch (e) {
-                if (mine === asked) list.replaceChildren(h('p.muted', e.message));
+                if (mine === asked) list.replaceChildren(empty ? empty(e.message, 'retry', load) : h('p.muted', e.message));
             }
         }
 
-        const m = modal([h('h3', t('board_title')), tabs, list,
-            A.user() ? (A.user().ranking ? null : h('p.muted', t('ranking_hidden'))) : h('p.muted', t('board_sign_in')),
-            h('div.actions', h('button.btn.btn-primary', {type: 'button', onclick: () => m.close()}, t('close')))]);
         load();
+        return [tabs, list, A.user() ? (A.user().ranking ? null : h('p.muted', t('ranking_hidden'))) : h('p.muted', t('board_sign_in'))];
+    }
+
+    function showBoard() {
+        if (!A.enabled()) return ready('');
+        const m = modal([h('h3', t('board_title')), boardView(),
+            h('div.actions', h('button.btn.btn-primary', {type: 'button', onclick: () => m.close()}, t('close')))]);
     }
 
     function showFriends() {
@@ -571,7 +576,7 @@
             wait = setTimeout(() => find().catch(e => toast(e.message, 'bad')), 250);
         });
         const m = modal([h('h3', t('friends_title')), search, found, mine,
-            h('div.actions', h('button.btn.btn-primary', {type: 'button', onclick: () => m.close()}, t('close')))]);
+            IN_APP ? null : h('div.actions', h('button.btn.btn-primary', {type: 'button', onclick: () => m.close()}, t('close')))], {page: true});
         mine.replaceChildren(skeleton('rows', 3));
         refresh().catch(e => mine.replaceChildren(h('p.muted', e.message)));
     }
@@ -648,7 +653,7 @@
     async function showNotifications() {
         const body = h('div', skeleton('rows', 5));
         const m = modal([h('h3', t('notify_title')), h('p.muted', t('notify_text')), body,
-            h('div.actions', h('button.btn.btn-primary', {type: 'button', onclick: () => m.close()}, t('close')))]);
+            IN_APP ? null : h('div.actions', h('button.btn.btn-primary', {type: 'button', onclick: () => m.close()}, t('close')))], {page: true});
         let settings;
         try {
             settings = await A.api('notify.get', {});
@@ -674,7 +679,7 @@
             device = !!(reg && permission() === 'granted' && await reg.pushManager.getSubscription());
         }
         store.set('notify_device', device);
-        const note = h('p.muted.notify-note', {hidden: supported && permission() !== 'denied'}, t(!supported ? 'notify_unsupported' : native ? 'notify_blocked_app' : 'notify_blocked'));
+        const note = h('p.muted.notify-note', {hidden: supported && permission() !== 'denied'}, t(!supported ? 'notify_unsupported' : native || IN_APP ? 'notify_blocked_app' : 'notify_blocked'));
         const master = switchButton(device, t('notify_device'), async on => {
             try {
                 if (!on) {
@@ -785,5 +790,5 @@
         });
     }
 
-    window.ThinkHopSocial = {showBoard, showFriends, showNotifications, pushSupported, refreshDevice};
+    window.ThinkHopSocial = {showBoard, boardView, showFriends, showNotifications, pushSupported, refreshDevice};
 })();

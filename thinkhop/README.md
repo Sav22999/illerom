@@ -139,6 +139,7 @@ thinkhop/
 ├── riddles-more.js additional verbal & deduction riddles
 ├── puzzles.js      logic puzzles (scales, cups, locks, mirrors, gears, etc.)
 ├── game.js, ui.js, account.js, i18n.js, releases.js, style.css
+├── shell.js, tabs.js, installed.css   only when installed on a phone or a tablet: back gesture, bar with the sections, layout
 ├── admin.html, admin.js, admin.css
 ├── api/index.php   JSON API
 ├── lib/            bootstrap (sessions, auth, push, mail) and schema

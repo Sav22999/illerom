@@ -9,6 +9,7 @@
     const {store, h, icon, toast, modal, confirmBox} = window.ThinkHopUI;
     const t = window.ThinkHopI18n.t;
     const lang = window.ThinkHopI18n.getLang;
+    const IN_APP = !!(window.ThinkHopShell && window.ThinkHopShell.IN_APP); // installed on a phone or a tablet
     const CONTACT_URL = 'https://www.saveriomorelli.com/contact-me/email/';
 
     let csrf = null;
@@ -254,7 +255,7 @@
             }
         }, t('sign_out'));
         gate = modal([h('div.intro', h('div.verify-icon', icon('mail')), h('h3', t('verify_title')),
-            h('p', t('verify_text', {email: user.email}))), status, h('div.verify-actions', check, resend, out)], {persistent: true});
+            h('p', t('verify_text', {email: user.email}))), status, h('div.verify-actions', check, resend, out)], {persistent: true, page: 'auth'});
     }
 
     function closeGate() {
@@ -273,7 +274,7 @@
 
     /** The link of the email: a button confirms it, so that mail scanners opening links change nothing. */
     function confirmEmail(token) {
-        history.replaceState(null, '', location.pathname + location.hash);
+        history.replaceState(history.state, '', location.pathname + location.hash);
         return new Promise(resolve => {
             const err = h('p.form-error', {role: 'alert', hidden: true});
             const ok = h('button.btn.btn-primary.btn-block', {
@@ -294,7 +295,7 @@
                 h('div.verify-actions', ok, h('button.btn.btn-ghost.btn-block', {
                     type: 'button',
                     onclick: () => m.close()
-                }, t('cancel')))], {onclose: resolve});
+                }, t('cancel')))], {onclose: resolve, page: 'auth'});
         });
     }
 
@@ -503,11 +504,12 @@
                     store.set('authMode', 'login');
                     showSignIn('login');
                 }
-            }, t('sign_in')))]);
+            }, t('sign_in')))], {page: 'auth'});
     }
 
-    function showSignIn(mode) {
-        mode = mode || store.get('authMode', 'login');
+    /** `under`: installed, the sign-in screen that opened the one for a new account; it comes back when this one closes. */
+    function showSignIn(mode, under) {
+        mode = mode || (IN_APP ? 'login' : store.get('authMode', 'login'));
         const name = input('text', '', 'name');
         const username = usernameInput();
         const email = input('email', '', 'email');
@@ -517,9 +519,14 @@
         const gslot = h('div.google-slot');
         const sav = window.Identity ? window.Identity.button(config.savAccount) : null;
         const submit = h('button.btn.btn-primary.btn-block', {type: 'submit'}, t(mode === 'login' ? 'sign_in' : 'sign_up'));
+        const done = () => {
+            m.close();
+            if (under) under.close();
+        };
         const m = modal([
-            h('h3', t('account')), h('p.muted', t('account_pitch')),
-            h('div.seg.auth-seg', {role: 'tablist'}, [['login', 'sign_in'], ['register', 'sign_up']].map(([k, label]) => h('button' + (k === mode ? '.sel' : ''), {
+            IN_APP ? h('div.auth-brand', h('img', {src: 'icons/favicon.svg', alt: ''}), h('strong', mode === 'login' ? 'ThinkHop' : t('create_title')), h('p', t('app_pitch')))
+                : [h('h3', t('account')), h('p.muted', t('account_pitch'))],
+            IN_APP ? null : h('div.seg.auth-seg', {role: 'tablist'}, [['login', 'sign_in'], ['register', 'sign_up']].map(([k, label]) => h('button' + (k === mode ? '.sel' : ''), {
                 type: 'button', role: 'tab', 'aria-selected': String(k === mode), onclick: () => {
                     if (k === mode) return;
                     store.set('authMode', k);
@@ -532,6 +539,9 @@
                     novalidate: true, onsubmit: async e => {
                         e.preventDefault();
                         err.hidden = true;
+                        // Nothing to ask the server yet, which would say that the password is wrong
+                        const missing = (mode === 'login' ? [email, pw] : [name, username, email, pw]).find(f => !f.value.trim());
+                        if (missing) return missing.focus();
                         try {
                             const d = await busy(submit, () => mode === 'login'
                                 ? api('auth.login', {email: email.value, password: pw.value})
@@ -543,7 +553,7 @@
                                     password: pw.value,
                                     acceptPrivacy: privacy.box.checked
                                 }));
-                            m.close();
+                            done();
                             if (d.checkEmail) return showCheckEmail(email.value.trim());
                             await afterSignIn(d);
                         } catch (ex) {
@@ -562,8 +572,11 @@
                     type: 'button',
                     onclick: showForgot
                 }, t('forgot')) : null),
-        ]);
-        if (config.googleClientId) googleButton(gslot, cred => googleSignIn(cred, m), mode === 'login' ? 'continue_with' : 'signup_with');
+            IN_APP ? h('p.auth-switch', t(mode === 'login' ? 'app_no_account' : 'app_have_account'), h('button', {
+                type: 'button', onclick: () => (under ? m.close() : showSignIn(mode === 'login' ? 'register' : 'login', m))
+            }, t(mode === 'login' ? 'sign_up' : 'sign_in'))) : null,
+        ], {page: 'auth'});
+        if (config.googleClientId) googleButton(gslot, cred => googleSignIn(cred, {close: done}), mode === 'login' ? 'continue_with' : 'signup_with');
     }
 
     async function googleSignIn(credential, parent) {
@@ -885,12 +898,30 @@
                     }
                 }, t('cancel')),
                 save),
-        ]);
+        ], {page: true});
         m.box.classList.add('av-modal');
         draw();
     }
 
+    /** Installed, the picture, the friends and the settings of the game are in the tab "Account" (game.js): here is the account itself. */
+    function showAccount() {
+        const row = (name, label, open, kind) => h('button' + (kind || ''), {type: 'button', onclick: open}, icon(name), h('span', label), icon('next'));
+        const m = modal([h('h3', t('app_account')),
+            h('p.muted.account-who', {'data-select': ''}, [user.username ? '@' + user.username : '', user.email].filter(Boolean).join(' · ')),
+            h('div.menu-list.app-group',
+                row('pen', t('profile_edit'), () => showProfileForm(m)),
+                row('user', t(user.username ? 'username_change' : 'username_title'), () => showUsernameForm(m)),
+                row('key', t(user.hasPassword ? 'password_change' : 'password_set'), () => showPasswordForm(m)),
+                window.Identity ? row('shield', window.Identity.text('methods'), window.Identity.methods) : null,
+                rankingToggle()),
+            h('p.app-hint', t('ranking_hint')),
+            h('div.menu-list.app-group',
+                h('button', {type: 'button', onclick: () => signOut(m)}, icon('exit'), h('span', t('sign_out'))),
+                h('button.danger', {type: 'button', onclick: () => showDelete(m)}, icon('trash'), h('span', t('delete_account'))))], {page: true});
+    }
+
     function showProfile() {
+        if (IN_APP) return showAccount();
         const Av = window.ThinkHopAvatars;
         const pic = Av ? Av.render(myAvatar(), user.name, 'lg') : h('span.avatar', (user.name || '?').slice(0, 1).toUpperCase());
         const m = modal([
@@ -949,6 +980,7 @@
         avatar: myAvatar,
         avatarSpent,
         openAvatarShop,
+        balance: walletBalance,
         open: () => (user ? (user.mustVerify ? showVerifyGate() : showProfile()) : (config.accounts ? showSignIn() : showAccountsOff())),
         askUsername: done => showUsernameForm(null, done),
         showDonate,

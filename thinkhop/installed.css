@@ -1,0 +1,1865 @@
+/*
+ * ThinkHop installed on a phone or a tablet (html[data-installed], ../assets/installed.js): tabs, inner screens and a
+ * question that fits. In a browser nothing here applies. The screens are drawn by tabs.js and game.js.
+ */
+html[data-installed] {
+    --head: 58px;
+    --bar: 60px;
+    --low: env(safe-area-inset-bottom, 0px);
+    --left: env(safe-area-inset-left, 0px);
+    --right: env(safe-area-inset-right, 0px);
+    --tall: var(--app-h, 100dvh);
+    --pad: 16px;
+}
+
+html[data-installed], html[data-installed] body {
+    height: 100%;
+    overflow: hidden;
+}
+
+/* ---------- the frame: title, content, tabs ---------- */
+html[data-installed] .shell {
+    display: grid;
+    grid-template: "head" auto "body" minmax(0, 1fr) "bar" auto / minmax(0, 1fr);
+    height: var(--tall);
+}
+
+.tab-head {
+    grid-area: head;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    min-height: var(--head);
+    padding: 6px calc(var(--pad) + var(--right)) 6px calc(var(--pad) + var(--left));
+}
+
+.tab-head .mini {
+    width: 36px;
+    height: 36px;
+}
+
+.tab-head h1 {
+    flex: 1;
+    min-width: 0;
+    margin: 0;
+    overflow: hidden;
+    font-size: 1.5rem;
+    font-weight: 800;
+    letter-spacing: -.02em;
+    line-height: 1.2;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.tab-head .score-pill {
+    min-height: 40px;
+    padding: 0 14px;
+    cursor: pointer;
+}
+
+.tab-head .btn.small {
+    min-height: 42px;
+}
+
+.tab-head .bell {
+    position: relative;
+}
+
+.tab-head .bell::after {
+    content: '';
+    position: absolute;
+    top: 9px;
+    right: 10px;
+    width: 9px;
+    height: 9px;
+    border: 2px solid var(--bg);
+    border-radius: 50%;
+    background: var(--wrong);
+}
+
+.tab-body {
+    grid-area: body;
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+    min-height: 0;
+    padding: 6px calc(var(--pad) + 4px + var(--right)) 18px calc(var(--pad) + var(--left)); /* 4px: the hard shadows */
+    overflow: hidden auto;
+    overscroll-behavior: contain;
+    scrollbar-width: none;
+}
+
+.tab-body > * {
+    flex: none;
+}
+
+.tab-bar {
+    grid-area: bar;
+    display: flex;
+    padding: 0 calc(6px + var(--right)) var(--low) calc(6px + var(--left));
+    border-top: 2px solid var(--line);
+    background: var(--surface);
+}
+
+/* the longer names take the room that the shorter ones leave */
+.tab-bar button {
+    flex: 1 1 auto;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 2px;
+    min-width: 0;
+    height: var(--bar);
+    padding: 0 2px;
+    border: 0;
+    background: none;
+    color: var(--muted);
+    font-size: .72rem;
+    font-weight: 700;
+    cursor: pointer;
+}
+
+.tab-bar button span {
+    max-width: 100%;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.tab-bar svg.i {
+    box-sizing: content-box;
+    width: 22px;
+    height: 22px;
+    padding: 3px 14px;
+    border: 2px solid transparent;
+    border-radius: 10px;
+}
+
+.tab-bar .on {
+    color: var(--text);
+}
+
+.tab-bar .on svg.i {
+    border-color: var(--line);
+    background: var(--accent);
+    color: var(--on-accent);
+}
+
+html[data-installed][data-keyboard] .tab-bar {
+    display: none;
+}
+
+/* ---------- cards and lists ---------- */
+html[data-installed] .panel, .app-card {
+    padding: 14px;
+}
+
+.app-card {
+    border: 2px solid var(--line);
+    border-radius: var(--r);
+    background: var(--surface);
+    box-shadow: var(--shadow);
+}
+
+.app-card h2 {
+    margin: 0 0 10px;
+    font-size: 1.02rem;
+    font-weight: 800;
+}
+
+.menu-list.app-group {
+    margin: 0;
+    overflow: hidden;
+    border: 2px solid var(--line);
+    border-radius: var(--r);
+    background: var(--surface);
+    box-shadow: var(--shadow);
+}
+
+.app-group > * + * {
+    border-top: 1px solid color-mix(in srgb, var(--line) 22%, transparent) !important;
+}
+
+.app-group > button, .app-group > .menu-link, .app-setting {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    min-height: 50px;
+    padding: 6px 14px;
+    border-radius: 0;
+    font-weight: 700;
+}
+
+.app-group > * > span {
+    flex: 1;
+    min-width: 0;
+}
+
+.app-group > * > svg.i {
+    color: var(--muted);
+}
+
+.app-group > * > svg.i:last-child:not(:first-child) {
+    width: 16px;
+    height: 16px;
+}
+
+.app-group .menu-state {
+    margin: 0;
+    font-size: .9rem;
+}
+
+.app-setting .seg {
+    flex: none;
+    padding: 3px;
+    border-radius: 12px;
+}
+
+.app-setting .seg button {
+    min-height: 38px;
+    padding: 0 10px;
+    font-size: .8rem;
+}
+
+.app-hint {
+    margin: -4px 4px 0;
+    color: var(--muted);
+    font-size: .85rem;
+}
+
+.app-empty {
+    display: flex;
+    flex: 1 0 auto !important;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 14px;
+    min-height: 260px;
+    text-align: center;
+}
+
+.app-empty p {
+    max-width: 300px;
+    margin: 0;
+    font-weight: 600;
+}
+
+/* ---------- play ---------- */
+.tab-home {
+    gap: 14px;
+    justify-content: space-evenly;
+}
+
+.play-now, .play-more {
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+}
+
+html[data-installed] .home-guide, html[data-installed] .resume-wrap {
+    margin: 0;
+}
+
+html[data-installed] .resume-card {
+    padding: 10px 56px 10px 12px;
+}
+
+html[data-installed] .resume-discard {
+    width: 44px;
+    height: 44px;
+}
+
+.level-now {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+}
+
+.level-top {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+}
+
+.level-top > div {
+    flex: 1;
+    min-width: 0;
+}
+
+.level-top strong {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 4px 10px;
+    font-size: 1.2rem;
+    font-weight: 800;
+    line-height: 1.2;
+}
+
+.level-top .muted {
+    color: var(--muted);
+    font-size: .82rem;
+}
+
+.steps {
+    display: flex;
+    gap: 5px;
+}
+
+.steps i {
+    flex: 1;
+    height: 10px;
+    border: 2px solid var(--line);
+    border-radius: 4px;
+    background: var(--surface-3);
+}
+
+.steps .on {
+    background: var(--primary);
+}
+
+.steps .now {
+    background: var(--accent);
+}
+
+html[data-installed] .modes {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 14px;
+}
+
+html[data-installed] .modes :is(.daily, .survival) {
+    justify-content: flex-start;
+    gap: 8px;
+    padding: 12px;
+}
+
+html[data-installed] .modes .daily-text span {
+    display: block;
+    font-size: .8rem;
+    line-height: 1.35;
+}
+
+html[data-installed] .modes .tag.hot {
+    top: 12px;
+    right: 12px;
+}
+
+html[data-installed] .diff-panel-head {
+    margin-bottom: 10px;
+}
+
+html[data-installed] .diff-panel-head .muted {
+    display: none;
+}
+
+html[data-installed] .diff-modes-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+html[data-installed] .diff-card {
+    min-height: 58px;
+    padding: 8px 10px;
+}
+
+html[data-installed] .diff-card :is(.diff-play, .diff-best) {
+    display: none;
+}
+
+html[data-installed] .diff-card-body {
+    min-width: 0;
+}
+
+html[data-installed] .diff-card-body strong {
+    line-height: 1.15;
+    overflow-wrap: anywhere;
+    hyphens: auto;
+}
+
+html[data-installed] .diff-card-desc {
+    line-height: 1.2;
+    white-space: normal;
+}
+
+/* ---------- worlds ---------- */
+.world-card {
+    touch-action: pan-y;
+}
+
+.world-card.from-right {
+    animation: from-right .2s ease-out;
+}
+
+.world-card.from-left {
+    animation: from-left .2s ease-out;
+}
+
+@keyframes from-right {
+    from {
+        transform: translateX(40px);
+        opacity: 0;
+    }
+}
+
+@keyframes from-left {
+    from {
+        transform: translateX(-40px);
+        opacity: 0;
+    }
+}
+
+.world-top {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    margin-bottom: 14px;
+}
+
+.world-top > div {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 6px;
+    min-width: 0;
+}
+
+.world-top .icon-btn {
+    width: 44px;
+    height: 44px;
+    margin: 0 -6px;
+}
+
+.world-top .mascot.big {
+    width: 84px;
+    height: 84px;
+}
+
+.world-top h2 {
+    margin: 0;
+    font-size: 1.35rem;
+    font-weight: 800;
+    line-height: 1.15;
+}
+
+.world-stars {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    color: var(--muted);
+    font-size: .86rem;
+    font-weight: 800;
+}
+
+.world-stars svg.i {
+    width: 16px;
+    height: 16px;
+    color: #F59E0B;
+    fill: currentColor;
+    stroke: none;
+}
+
+html[data-installed] .icon-btn:disabled {
+    opacity: .25;
+}
+
+.world-tier {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin: -6px -6px 8px;
+}
+
+.world-tier .icon-btn {
+    width: 44px;
+    height: 44px;
+}
+
+.world-tiles {
+    display: grid;
+    grid-template-columns: repeat(6, 1fr);
+    gap: 8px;
+}
+
+.world-tile {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 5px;
+    min-width: 0;
+    height: 46px;
+    padding: 0;
+    border: 2px solid var(--line);
+    border-radius: 10px;
+    background: var(--surface);
+    cursor: pointer;
+}
+
+.world-tile b {
+    font-weight: 800;
+    line-height: 1;
+}
+
+.world-tile i {
+    width: 60%;
+    height: 5px;
+    border-radius: 9px;
+    background: linear-gradient(90deg, #F59E0B calc(var(--done) * 100%), var(--surface-3) 0);
+}
+
+.world-tile.locked {
+    border-style: dashed;
+    background: var(--surface-2);
+    color: var(--muted);
+}
+
+.world-tile.locked i {
+    display: none;
+}
+
+.world-tile.on {
+    background: var(--accent);
+    color: var(--on-accent);
+    box-shadow: 2px 2px 0 var(--ink);
+}
+
+.world-tile.on i {
+    background: linear-gradient(90deg, var(--on-accent) calc(var(--done) * 100%), rgba(27, 22, 64, .22) 0);
+}
+
+/* ---------- statistics, ranking, account ---------- */
+.stats-main {
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+}
+
+html[data-installed] .tab-stats .stat-grid {
+    grid-template-columns: repeat(6, 1fr);
+    gap: 10px;
+}
+
+.tab-stats .stat {
+    grid-column: span 2 !important;
+    padding: 10px;
+    background: var(--surface);
+}
+
+.tab-stats .stat:nth-child(-n+2) {
+    grid-column: span 3 !important;
+}
+
+.tab-stats .stat b {
+    color: var(--text);
+}
+
+.tab-stats .stat span {
+    display: block;
+    line-height: 1.25;
+}
+
+.tab-stats .best-list div {
+    padding: 6px 0;
+}
+
+.tab-stats .cats-card {
+    display: none;
+}
+
+.tab-board {
+    gap: 0;
+}
+
+.board-title {
+    margin: 0 0 10px;
+    font-size: 1.02rem;
+    font-weight: 800;
+}
+
+.tab-board .seg button {
+    min-height: 40px;
+}
+
+.tab-board .people:has(.app-empty) {
+    flex: 1 0 auto;
+}
+
+.tab-board > p.muted {
+    margin: 14px 0 0;
+    color: var(--muted);
+    font-size: .88rem;
+    text-align: center;
+}
+
+.who-card {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 12px 16px;
+}
+
+.who-card > div {
+    flex: 1;
+    min-width: 0;
+}
+
+.who-card strong {
+    display: block;
+    font-size: 1.15rem;
+    font-weight: 800;
+    line-height: 1.25;
+}
+
+.who-card .muted, .account-who {
+    color: var(--muted);
+}
+
+/* ---------- windows: sheets on phones, inner screens ---------- */
+html[data-installed] .modal {
+    height: var(--tall);
+    bottom: auto;
+}
+
+html[data-installed] .modal .box {
+    max-height: calc(var(--tall) - 32px);
+    overscroll-behavior: contain;
+    scrollbar-width: none;
+}
+
+html[data-installed] .modal .btn.small, html[data-installed] .modal .icon-btn {
+    min-height: 44px;
+}
+
+@media (max-width: 560px) {
+    html[data-installed] .modal:not(.page) .box {
+        max-height: calc(var(--tall) * .92);
+        padding: 10px 18px calc(18px + var(--low));
+        border-width: 2px 0 0;
+        box-shadow: none;
+        transition: transform .18s ease-out;
+        animation: sheet .22s ease-out;
+    }
+
+    html[data-installed][data-keyboard] .modal:not(.page) .box {
+        padding-bottom: 18px;
+    }
+
+    html[data-installed] .modal:not(.page) .box::before {
+        content: '';
+        display: block;
+        flex: none;
+        width: 40px;
+        height: 5px;
+        margin: 0 auto 14px;
+        border-radius: 9px;
+        background: var(--surface-3);
+    }
+
+    html[data-installed] .modal:not(.page) .actions:not(.win-actions) > .btn {
+        flex: 1;
+        padding: 0 12px;
+    }
+
+    html[data-installed] .modal:not(.page) .actions:not(.win-actions) > .btn-ghost {
+        flex: 0 1 auto;
+    }
+}
+
+@keyframes sheet {
+    from {
+        transform: translateY(60%);
+    }
+}
+
+html[data-installed] .modal.page {
+    padding: 0;
+    background: var(--bg);
+    animation: none;
+}
+
+html[data-installed] .modal.page .box {
+    display: grid;
+    grid-template-rows: auto minmax(0, 1fr);
+    grid-template-columns: minmax(0, 1fr);
+    gap: 0;
+    max-width: none;
+    height: 100%;
+    max-height: none;
+    padding: 0;
+    overflow: hidden;
+    border: 0;
+    border-radius: 0;
+    background: inherit;
+    background-image: inherit;
+    box-shadow: none;
+    animation: page .2s ease-out;
+}
+
+@keyframes page {
+    from {
+        transform: translateX(28px);
+        opacity: 0;
+    }
+}
+
+.page-bar {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    min-height: var(--head);
+    padding: 6px calc(var(--pad) + var(--right)) 6px calc(6px + var(--left));
+}
+
+.page-bar .icon-btn {
+    flex: none;
+    width: 46px;
+    height: 46px;
+}
+
+html[data-installed] .modal .page-bar h3 {
+    flex: 1;
+    min-width: 0;
+    margin: 0;
+    overflow: hidden;
+    line-height: 1.2;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.page-bar h3 > svg.i {
+    display: none;
+}
+
+.page-body {
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+    width: 100%;
+    max-width: 660px;
+    min-height: 0;
+    margin: 0 auto;
+    padding: 6px calc(var(--pad) + 4px + var(--right)) calc(20px + var(--low)) calc(var(--pad) + var(--left));
+    overflow: hidden auto;
+    overscroll-behavior: contain;
+    scrollbar-width: none;
+}
+
+.page-body > * {
+    flex: none;
+}
+
+html[data-installed] .page-body p.muted, html[data-installed] .page-body > .actions, .page-body > .people, .page-body > input[type=search] {
+    margin: 0;
+}
+
+.page-body .report-list {
+    max-height: none;
+    overflow: visible;
+}
+
+.page-body .release h4:first-child {
+    margin-top: 0;
+}
+
+.page-body .credit-block {
+    align-items: center;
+    margin-top: auto;
+    padding-top: 10px;
+}
+
+.app-doc {
+    line-height: 1.6;
+}
+
+.app-doc h2 {
+    margin: 24px 0 6px;
+    font-size: 1.1rem;
+}
+
+.app-doc .legal-note {
+    padding: 10px 14px;
+    border: 2px solid var(--line);
+    border-radius: 10px;
+    background: var(--surface);
+}
+
+.app-doc .courtesy {
+    margin-top: 40px;
+    padding-top: 8px;
+    border-top: 2px solid var(--line);
+}
+
+/* the pictures of the profile: what is chosen and the button stay, the pictures scroll */
+html[data-installed] .av-modal .page-body {
+    gap: 12px;
+    max-width: 820px;
+    padding-bottom: calc(14px + var(--low));
+    overflow: hidden;
+}
+
+html[data-installed] .av-grid {
+    flex: 1 1 0;
+    grid-template-columns: repeat(auto-fill, minmax(100px, 1fr));
+    align-content: start;
+    min-height: 0;
+    max-height: none;
+    margin: 0 -4px;
+    scrollbar-width: none;
+}
+
+html[data-installed] .av-modal .seg button {
+    min-height: 40px;
+}
+
+.av-modal .page-body > .muted.small {
+    text-align: center;
+    font-size: .85rem;
+}
+
+.av-modal .page-body > .actions .btn-ghost {
+    display: none; /* going back is the arrow */
+}
+
+.av-modal .page-body > .actions .btn {
+    flex: 1;
+}
+
+/* ---------- signing in: one screen, everything in the middle ---------- */
+.auth-brand {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 2px;
+    text-align: center;
+}
+
+.auth-brand img {
+    width: 76px;
+    height: 76px;
+    margin-bottom: 8px;
+}
+
+.auth-brand strong {
+    font-size: 1.7rem;
+    font-weight: 800;
+    letter-spacing: -.02em;
+    line-height: 1.2;
+}
+
+.auth-brand p {
+    margin: 0;
+    color: var(--muted);
+}
+
+.modal.auth .page-bar {
+    padding-right: calc(6px + var(--right));
+}
+
+html[data-installed] .modal.auth .page-body {
+    max-width: 420px;
+    gap: 12px;
+    padding: 0 20px calc(var(--head) + var(--low));
+}
+
+/* the first and the last push the rest to the middle, and give way when it is taller than the screen */
+.modal.auth .page-body > :first-child {
+    margin-top: auto !important;
+}
+
+.modal.auth .page-body > :last-child {
+    margin-bottom: auto !important;
+}
+
+html[data-installed][data-keyboard] .modal.auth .page-body {
+    padding-bottom: 14px;
+}
+
+html[data-installed][data-keyboard] .modal.auth .auth-brand :is(img, p) {
+    display: none;
+}
+
+html[data-installed] .modal .field input:not(.ctl) {
+    height: 48px;
+    border-width: 2px;
+    font-size: 16px;
+}
+
+html[data-installed] .modal.auth .divider {
+    margin: 0;
+}
+
+html[data-installed] .check {
+    align-items: flex-start;
+    gap: 10px;
+    padding: 6px 0;
+}
+
+html[data-installed] .check input {
+    flex: none;
+    width: 24px;
+    height: 24px;
+    margin: 0;
+    accent-color: var(--primary);
+}
+
+.auth-switch {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 4px;
+    margin: 0;
+    color: var(--muted);
+}
+
+.auth-switch button {
+    min-height: 44px;
+    padding: 0 6px;
+    border: 0;
+    background: none;
+    color: var(--primary);
+    font-weight: 800;
+    text-decoration: underline;
+    cursor: pointer;
+}
+
+/* ---------- the question ---------- */
+html[data-installed] .game {
+    display: grid;
+    grid-template: "bar" auto "time" auto "ask" minmax(0, 1fr) "dock" auto / minmax(0, 1fr);
+    max-width: none;
+    height: var(--tall);
+    min-height: 0;
+    margin: 0;
+    padding: 0;
+}
+
+html[data-installed] .game-bar {
+    grid-area: bar;
+    min-height: 54px;
+    padding: 4px calc(var(--pad) + var(--right)) 2px calc(6px + var(--left));
+}
+
+html[data-installed] .game-bar .icon-btn {
+    width: 46px;
+    height: 46px;
+}
+
+.game-time {
+    grid-area: time;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    width: 100%;
+    max-width: 760px;
+    margin: 0 auto;
+    padding: 0 calc(var(--pad) + var(--right)) 6px calc(var(--pad) + var(--left));
+}
+
+.game-time .progress {
+    margin: 2px 0 0;
+}
+
+html[data-installed] .question {
+    grid-area: ask;
+    display: flex;
+    flex-direction: column;
+    min-height: 0;
+    padding: 0;
+    overflow: hidden auto;
+    overscroll-behavior: contain;
+    scrollbar-width: none;
+}
+
+.question-in {
+    display: flex;
+    flex: none;
+    flex-direction: column;
+    gap: 14px;
+    width: 100%;
+    max-width: 760px;
+    margin: auto;
+    padding: 6px calc(var(--pad) + 4px + var(--right)) 18px calc(var(--pad) + var(--left));
+}
+
+.question-in > .guide {
+    margin: 0;
+}
+
+/* a long question: the mascot is already beside the clock, its tip takes one line less */
+.question.tight .question-in {
+    gap: 11px;
+}
+
+.question.tight .question-in > .guide:not(.small) .mascot {
+    display: none;
+}
+
+.question.tight .guide:not(.small) .bubble {
+    padding: 5px 11px;
+    font-size: .86rem;
+}
+
+.question.tight .guide:not(.small) .bubble b {
+    display: inline;
+    margin-right: 6px;
+    font-size: inherit;
+}
+
+/* there is more to read under the edge */
+html[data-installed] .more {
+    position: relative;
+    z-index: 1;
+    grid-area: ask;
+    align-self: end;
+    height: 34px;
+    background: linear-gradient(transparent, var(--bg));
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity .15s;
+}
+
+html[data-installed] .more.on {
+    opacity: 1;
+}
+
+.more::after {
+    content: '';
+    position: absolute;
+    left: 50%;
+    bottom: 8px;
+    width: 11px;
+    height: 11px;
+    border: solid var(--primary);
+    border-width: 0 3px 3px 0;
+    transform: translateX(-50%) rotate(45deg);
+}
+
+html[data-installed] .dock {
+    grid-area: dock;
+    width: 100%;
+    padding: 10px calc(var(--pad) + 4px + var(--right)) calc(14px + var(--low)) calc(var(--pad) + var(--left));
+    border: 0;
+    border-top: 2px solid var(--line);
+    border-radius: 0;
+    background: var(--surface);
+    box-shadow: none;
+}
+
+html[data-installed] .dock.good {
+    background: var(--ok-bg);
+}
+
+html[data-installed] .dock.bad {
+    background: var(--wrong-bg);
+}
+
+.dock > * {
+    max-width: 724px;
+    margin-inline: auto;
+}
+
+.game-tools, .dock-next {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+}
+
+.game-tools {
+    margin-bottom: 12px;
+}
+
+.dock.low .game-tools {
+    margin-bottom: 0;
+}
+
+.game-tools .hint-btn {
+    flex: 1;
+    min-width: 0;
+    height: 44px;
+    padding: 0 8px;
+    font-size: .93rem;
+    white-space: nowrap;
+}
+
+html[data-installed] .dock :is(.report-btn, .help-btn) {
+    flex: none;
+    width: 44px;
+    height: 44px;
+    margin: 0;
+    font-size: 1.15rem;
+}
+
+html[data-installed] .dock .report-btn svg {
+    width: 19px;
+    height: 19px;
+}
+
+.dock.feedback h2 {
+    margin-bottom: 10px;
+}
+
+.dock-next .btn {
+    flex: 1;
+}
+
+html[data-installed] .options {
+    gap: 10px;
+}
+
+html[data-installed] .options.pair {
+    grid-template-columns: 1fr 1fr;
+}
+
+html[data-installed] .options.pair .option:last-child:nth-child(odd) {
+    grid-column: 1 / -1;
+}
+
+html[data-installed] .options.lamps-opts .option {
+    min-height: 48px;
+    padding: 5px 12px;
+}
+
+html[data-installed] .options.long:not(.pics) .option {
+    min-height: 48px;
+    padding: 6px 12px;
+    font-size: 1rem;
+    line-height: 1.3;
+}
+
+.question-in > .options {
+    scroll-margin-top: 10px;
+}
+
+/* what was written smaller than it can be read on a phone */
+html[data-installed] :is(.chair-num, .origami-blank-lbl, .bulb-cell small, .lamp-step small) {
+    font-size: 11px;
+}
+
+html[data-installed] .mobiles-diagram text[font-size="10"] {
+    font-size: 12px;
+}
+
+html[data-installed] .switch {
+    width: 72px;
+    height: 40px;
+}
+
+html[data-installed] .switch::after {
+    width: 28px;
+    height: 28px;
+}
+
+html[data-installed] .switch.on::after {
+    left: calc(100% - 31px);
+}
+
+html[data-installed] .notify-tag {
+    font-size: 11px;
+}
+
+html[data-installed] .notify-select {
+    min-height: 44px;
+    font-size: 16px;
+}
+
+html[data-installed] .switch::before {
+    font-size: 11px;
+}
+
+/* ---------- messages ---------- */
+html[data-installed] body:has(.shell):not(:has(.modal)) .toast {
+    top: auto;
+    bottom: calc(var(--bar) + var(--low) + 14px);
+}
+
+/* under the time left, which is what the hurried one is looking at */
+html[data-installed] body:has(.game) .toast {
+    top: calc(116px + env(safe-area-inset-top));
+    bottom: auto;
+}
+
+/* ---------- phones ---------- */
+@media (max-height: 860px) and (orientation: portrait) {
+    /* the game left halfway takes the place of the greeting */
+    .tab-home .play-now:has(.resume-wrap) .home-guide {
+        display: none;
+    }
+}
+
+@media (max-width: 639px) {
+    .tab-home, .play-now, .play-more, html[data-installed] .modes {
+        gap: 12px;
+    }
+
+    html[data-installed] .diff-card {
+        gap: 7px;
+        padding-inline: 9px;
+    }
+
+    html[data-installed] .diff-card-body strong {
+        font-size: .82rem;
+        letter-spacing: -.02em;
+    }
+
+    .tab-home .panel {
+        padding: 12px;
+    }
+
+    html[data-installed] .home-guide .mascot {
+        width: 46px;
+        height: 46px;
+    }
+
+    .modal.auth:has(.check) .auth-brand img {
+        width: 52px;
+        height: 52px;
+        margin-bottom: 4px;
+    }
+
+    .modal.auth:has(.check) .auth-brand strong {
+        font-size: 1.4rem;
+    }
+}
+
+@media (min-height: 701px) and (max-width: 639px) {
+    .world-top .mascot.big {
+        width: 100px;
+        height: 100px;
+    }
+
+    .world-tile {
+        height: 54px;
+    }
+
+    .tab-map {
+        gap: 20px;
+    }
+}
+
+@media (max-height: 700px) and (orientation: portrait) {
+    .tab-home, .play-now, .play-more, html[data-installed] .modes {
+        gap: 10px;
+    }
+
+    .level-top .mascot {
+        width: 44px;
+        height: 44px;
+    }
+
+    .tab-home .home-guide {
+        display: none;
+    }
+
+    .auth-brand img {
+        width: 56px;
+        height: 56px;
+    }
+
+    .modal.auth:has(.check) .auth-brand :is(img, p) {
+        display: none;
+    }
+}
+
+/* little height: the two games are one line each */
+@media (max-height: 700px) {
+    html[data-installed] .modes :is(.daily, .survival) {
+        flex-direction: row;
+        align-items: center;
+        gap: 7px;
+        min-height: 54px;
+        padding: 6px 9px;
+    }
+
+    html[data-installed] .modes :is(.daily-icon, .survival-icon) {
+        width: 32px;
+        height: 32px;
+        border-radius: 9px;
+    }
+
+    html[data-installed] .modes .daily-text strong {
+        font-size: .84rem;
+        line-height: 1.2;
+    }
+
+    html[data-installed] .modes .daily-text span {
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+    }
+
+    .modes :is(.survival, .daily:not(:disabled, .in-progress)) .daily-text span {
+        display: none !important;
+    }
+
+    /* a badge of the icon: the words need the rest */
+    html[data-installed] .modes .tag.hot {
+        top: -11px;
+        right: auto;
+        left: -5px;
+    }
+
+    html[data-installed] .diff-card-body strong {
+        font-size: .8rem;
+        letter-spacing: -.02em;
+    }
+
+    .tab-bar button {
+        font-size: .69rem;
+        letter-spacing: -.02em;
+    }
+}
+
+/* ---------- tablets in portrait ---------- */
+@media (min-width: 640px) {
+    html[data-installed] {
+        --pad: 28px;
+    }
+
+    .tab-head h1 {
+        font-size: 1.8rem;
+    }
+
+    .tab-body > * {
+        width: 100%;
+        max-width: 760px;
+        margin-inline: auto;
+    }
+
+    .tab-head {
+        width: 100%;
+        max-width: calc(760px + 2 * var(--pad));
+        margin-inline: auto;
+    }
+
+    .question-in {
+        gap: 20px;
+    }
+
+    html[data-installed] .prompt {
+        font-size: 1.5rem;
+    }
+
+    .question .facts {
+        font-size: 1.1rem;
+    }
+
+    html[data-installed] .options:not(.pics) .option {
+        min-height: 64px;
+    }
+
+    .world-tiles {
+        grid-template-columns: repeat(9, 1fr);
+    }
+
+    .world-tile {
+        height: 58px;
+    }
+
+    .world-top .mascot.big {
+        width: 120px;
+        height: 120px;
+    }
+
+    .world-top h2 {
+        font-size: 1.8rem;
+    }
+
+    .tab-stats .cats-card {
+        display: block;
+    }
+
+    .tab-stats .cats-row {
+        display: none;
+    }
+
+    .cats-card .cat-list, .page-body .cat-list {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 10px 28px;
+    }
+
+    .cats-card .cat-row + .cat-row {
+        margin: 0;
+    }
+}
+
+@media (min-width: 640px) and (min-height: 700px) {
+    .tab-home, .play-now, .play-more, html[data-installed] .modes, html[data-installed] .diff-modes-grid {
+        gap: 20px;
+    }
+
+    html[data-installed] .panel {
+        padding: 22px;
+    }
+
+    html[data-installed] .modes :is(.daily, .survival) {
+        padding: 20px;
+    }
+
+    html[data-installed] .modes .daily-text span {
+        font-size: .92rem;
+    }
+
+    html[data-installed] .diff-card {
+        min-height: 78px;
+        padding: 12px 16px;
+    }
+
+    html[data-installed] .diff-card .diff-best {
+        display: block;
+    }
+
+    html[data-installed] .diff-card-desc {
+        font-size: .84rem;
+    }
+
+    .app-group > button, .app-group > .menu-link, .app-setting {
+        min-height: 58px;
+    }
+}
+
+/* ---------- in landscape: the tabs at the side, things in two columns ---------- */
+@media (min-width: 640px) and (orientation: landscape) {
+    html[data-installed] .shell {
+        grid-template: "bar head" auto "bar body" minmax(0, 1fr) / auto minmax(0, 1fr);
+    }
+
+    .tab-bar {
+        flex-direction: column;
+        justify-content: center;
+        gap: 4px;
+        width: calc(92px + var(--left));
+        padding: 8px 0 calc(8px + var(--low)) var(--left);
+        border-top: 0;
+        border-right: 2px solid var(--line);
+    }
+
+    .tab-bar button {
+        flex: 0 1 70px;
+        width: 100%;
+        height: auto;
+        min-height: 0;
+    }
+
+    .tab-head, .tab-body > * {
+        max-width: none;
+    }
+
+    .tab-body {
+        --left: 0px;
+        padding-bottom: calc(18px + var(--low));
+    }
+
+    .tab-head {
+        --left: 0px;
+    }
+
+    .tab-home, .tab-map, .tab-stats, .tab-account {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+        gap: 14px 24px;
+        align-content: safe center;
+        align-items: center;
+    }
+
+    .tab-stats, .tab-map {
+        align-items: start;
+    }
+
+    .tab-map .world-tiles {
+        grid-template-columns: repeat(6, 1fr);
+    }
+
+    .tab-account {
+        align-items: start;
+        grid-auto-rows: max-content;
+    }
+
+    /* the picture and what to choose on the left, the pictures on the right */
+    html[data-installed] .av-modal .page-body {
+        display: grid;
+        grid-template: "a grid" auto "b grid" auto "c grid" auto "d grid" minmax(0, 1fr) "e grid" auto / minmax(0, 330px) minmax(0, 1fr);
+        gap: 12px 24px;
+        max-width: 1100px;
+    }
+
+    html[data-installed] .av-grid {
+        grid-area: grid;
+    }
+
+    .av-modal .page-body > .actions {
+        grid-area: e;
+    }
+
+    .av-modal .page-body > .muted.small {
+        grid-area: d;
+        align-self: end;
+    }
+
+    .av-modal .page-body > .av-buy {
+        grid-area: c;
+    }
+
+    .tab-account > .who-card {
+        grid-column: 1 / -1;
+    }
+
+    .tab-account > :last-child {
+        grid-column: 2;
+    }
+
+    .tab-account > :nth-child(2) {
+        grid-row: 2 / span 2;
+    }
+
+    .tab-stats:has(.app-empty) {
+        display: flex;
+    }
+
+    html[data-installed] body:has(.shell):not(:has(.modal)) .toast {
+        bottom: calc(18px + var(--low));
+    }
+
+    html[data-installed] body:has(.game) .toast {
+        top: calc(94px + env(safe-area-inset-top));
+    }
+
+    /* the question and, beside it, its answers */
+    html[data-installed] .game {
+        grid-template: "bar bar" auto "time time" auto "ask dock" minmax(0, 1fr) / minmax(0, 1.15fr) minmax(0, 1fr);
+    }
+
+    .game-time {
+        flex-direction: row;
+        align-items: center;
+        gap: 18px;
+        max-width: none;
+    }
+
+    .game-time > * {
+        flex: 1;
+    }
+
+    .question-in {
+        padding-bottom: calc(18px + var(--low));
+    }
+
+    html[data-installed] .dock {
+        display: flex;
+        flex-direction: column;
+        overflow: hidden auto;
+        padding-left: 20px;
+        border: 0;
+        border-left: 2px solid var(--line);
+        border-top: 2px solid var(--line);
+        scrollbar-width: none;
+    }
+
+    .dock > * {
+        flex: none;
+        width: 100%;
+    }
+
+    .dock.feedback > :first-child, .dock > :first-child {
+        margin-top: auto;
+    }
+
+    /* half a screen of red would be too much */
+    html[data-installed] .dock.good {
+        background: color-mix(in srgb, var(--ok-bg) 35%, var(--surface));
+    }
+
+    html[data-installed] .dock.bad {
+        background: color-mix(in srgb, var(--wrong-bg) 35%, var(--surface));
+    }
+
+    .dock.good h2 {
+        color: var(--ok);
+    }
+
+    .dock.bad h2 {
+        color: var(--wrong);
+    }
+
+    .dock > :last-child {
+        margin-bottom: auto;
+    }
+
+    /* under a long explanation the button stays in sight */
+    .dock-next {
+        position: sticky;
+        bottom: 0;
+        background: inherit;
+    }
+
+    .dock .dock-next::before {
+        content: '';
+        position: absolute;
+        z-index: -1;
+        inset: -8px -10px calc(-14px - var(--low));
+        background: inherit;
+    }
+
+    .dock .options.long:not(.pair) .option {
+        min-height: 54px;
+    }
+}
+
+/* ---------- phones in landscape ---------- */
+@media (max-height: 480px) and (orientation: landscape) {
+    html[data-installed] {
+        --head: 48px;
+        --pad: 18px;
+    }
+
+    .tab-head h1 {
+        font-size: 1.25rem;
+    }
+
+    .tab-head .mini {
+        width: 30px;
+        height: 30px;
+    }
+
+    .tab-bar {
+        width: calc(76px + var(--left));
+        padding-top: 4px;
+        gap: 0;
+    }
+
+    .tab-bar button {
+        flex: 1 1 0;
+    }
+
+    .tab-bar svg.i {
+        padding: 2px 10px;
+    }
+
+    .tab-stats .cats-card, .app-setting > svg.i {
+        display: none;
+    }
+
+    .tab-stats .cats-row {
+        display: block;
+    }
+
+    .tab-home {
+        grid-template-columns: minmax(0, 1fr) minmax(0, 1.25fr);
+    }
+
+    html[data-installed] .tab-home .play {
+        padding: 0 10px;
+        font-size: 1rem;
+    }
+
+    html[data-installed] .modes {
+        gap: 10px;
+    }
+
+    html[data-installed] .modes :is(.daily, .survival) {
+        min-height: 48px;
+    }
+
+    /* the result: the buttons beside it, not under the edge */
+    html[data-installed] .modal .box:has(.win-box) {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) auto;
+        align-items: center;
+        gap: 20px;
+        max-width: 640px;
+        padding: 14px 20px;
+    }
+
+    html[data-installed] .modal .win-actions {
+        flex-direction: column;
+        align-items: stretch;
+        margin: 0;
+    }
+
+    .win-box .mascot.big {
+        width: 62px;
+        height: 62px;
+    }
+
+    .win-box .stars svg.i {
+        width: 28px !important;
+        height: 28px !important;
+    }
+
+    .win-box .score b {
+        font-size: 2rem;
+    }
+
+    .win-box .result-line {
+        margin: 4px auto;
+    }
+
+    html[data-installed] .diff-panel-head {
+        margin-bottom: 6px;
+    }
+
+    html[data-installed] .diff-card {
+        min-height: 50px;
+        padding: 4px 8px;
+        gap: 6px;
+    }
+
+    html[data-installed] .diff-card-body strong {
+        font-size: .82rem;
+    }
+
+    .stats-main {
+        display: contents;
+    }
+
+    .stats-main .app-card {
+        grid-column: 2;
+        grid-row: 1 / span 3;
+    }
+
+    .app-empty {
+        gap: 8px;
+        min-height: 0;
+    }
+
+    .app-empty .mascot.big {
+        width: 60px;
+        height: 60px;
+    }
+
+    .app-empty p {
+        max-width: none;
+    }
+
+    .av-preview {
+        padding: 6px 12px;
+    }
+
+    .av-preview .avatar.xl {
+        width: 56px;
+        height: 56px;
+    }
+
+    .tab-home .home-guide {
+        display: none;
+    }
+
+    html[data-installed] .prompt {
+        font-size: 1.15rem;
+    }
+
+    .question-in {
+        gap: 12px;
+    }
+
+    .question .facts {
+        font-size: 1rem;
+    }
+
+    html[data-installed] .options:not(.pics) .option {
+        min-height: 48px;
+    }
+
+    .game-tools .hint-btn {
+        font-size: .82rem;
+        line-height: 1.15;
+        white-space: normal;
+    }
+
+    .world-top .mascot.big {
+        width: 60px;
+        height: 60px;
+    }
+
+    .world-top h2 {
+        font-size: 1.2rem;
+    }
+
+    .world-tile {
+        height: 44px;
+    }
+
+    html[data-installed] .stage {
+        aspect-ratio: auto;
+        height: 56px;
+    }
+
+    /* the mark on the left, the fields on the right */
+    html[data-installed] .modal.auth .page-body {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) minmax(0, 1.9fr);
+        align-content: safe center;
+        gap: 8px 26px;
+        max-width: none;
+        padding: 0 calc(24px + var(--right)) calc(14px + var(--low)) calc(24px + var(--left));
+    }
+
+    html[data-installed] .modal.auth .page-body > :is(*, :first-child, :last-child) {
+        grid-column: 2;
+        margin-block: 0 !important;
+    }
+
+    html[data-installed] .modal.auth .page-body > :is(.auth-brand, .intro) {
+        grid-column: 1;
+        grid-row: 1 / span 3;
+        align-self: center;
+    }
+
+    html[data-installed] .modal.auth .form {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+
+    .modal.auth .form > :not(.field) {
+        grid-column: 1 / -1;
+    }
+
+    html[data-installed] .modal.auth .field input {
+        height: 44px;
+    }
+
+    .auth-brand strong {
+        font-size: 1.35rem;
+    }
+
+    html[data-installed][data-keyboard] .modal.auth .page-bar {
+        display: none;
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .world-card, html[data-installed] .modal .box {
+        animation: none !important;
+    }
+}
+
+/* ---------- the explanation and the player of its animation ---------- */
+html[data-installed] .why-stepflow-head {
+    min-height: 44px;
+}
+
+html[data-installed] .anim-btn {
+    width: 44px;
+    height: 44px;
+}
+
+/* the names of the four groups of pictures, each with the room that it needs */
+html[data-installed] .av-modal .seg button {
+    flex: 1 1 auto;
+    padding: 0 6px;
+}
+
+/* the line of a replay stays thin, what the finger can take of it does not */
+html[data-installed] .anim-range {
+    height: 40px;
+    background-position: center;
+    background-repeat: no-repeat;
+    background-size: 100% 6px;
+}
+
+html[data-installed] .anim-range::-webkit-slider-thumb {
+    width: 22px;
+    height: 22px;
+}

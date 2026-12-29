@@ -234,7 +234,8 @@
     async function showMine() {
         const body = h('div.report-list', h('p.muted', t('loading')));
         const m = modal([h('h3', icon('flag'), ' ', t('reports_mine')), body,
-            h('div.actions', h('button.btn.btn-primary', {type: 'button', onclick: () => m.close()}, t('close')))]);
+            window.ThinkHopShell && window.ThinkHopShell.IN_APP ? null
+                : h('div.actions', h('button.btn.btn-primary', {type: 'button', onclick: () => m.close()}, t('close')))], {page: true});
         try {
             const d = await A.api('reports.mine');
             if (!d.reports.length) return body.replaceChildren(h('p.muted', t('reports_none')));

@@ -46,6 +46,9 @@ function writer(bool $unverifiedOk = false): array
     return $u;
 }
 
+/** The games by difficulty: the keys of DIFFICULTY_MODES in engine.js. */
+const DIFFICULTIES = ['beginner', 'intermediate', 'hero', 'impossible'];
+
 /** Why a question can be reported, and how an administrator can close a report: only 'resolved' gives the reward. */
 const REPORT_REASONS = ['wrong_answer', 'unclear', 'graphics', 'translation', 'other'];
 const REPORT_CLOSINGS = ['resolved', 'not_error', 'duplicate', 'cannot_reproduce', 'wont_fix'];
@@ -160,7 +163,9 @@ function clean_game(array $g): ?array
     $mode = (string)($g['mode'] ?? '');
     $day = (string)($g['day'] ?? '');
     if (!preg_match('/^[a-z0-9]{16}$/', $uid)) return null;
-    if (!in_array($mode, ['level', 'survival', 'daily'], true)) return null;
+    if (!in_array($mode, ['level', 'survival', 'daily', 'difficulty'], true)) return null;
+    $diff = $mode === 'difficulty' ? (string)($g['diffKey'] ?? '') : null;
+    if ($diff !== null && !in_array($diff, DIFFICULTIES, true)) return null;
     if (!preg_match('/^\d{4}-\d{2}-\d{2}$/', $day) || !checkdate((int)substr($day, 5, 2), (int)substr($day, 8, 2), (int)substr($day, 0, 4))) return null;
     if (strtotime($day . ' UTC') > time() + 2 * 86400) return null;
     $total = (int)($g['total'] ?? 0);
@@ -177,7 +182,7 @@ function clean_game(array $g): ?array
         $cats[$k] = [max(0, min(1000, (int)($v[0] ?? 0))), max(0, min(1000, (int)($v[1] ?? 0)))];
     }
     return [
-        'uid' => $uid, 'mode' => $mode,
+        'uid' => $uid, 'mode' => $mode, 'diff' => $diff,
         'stage' => $mode === 'level' ? max(1, min(MAX_STAGE, (int)($g['stage'] ?? 1))) : 0,
         'stars' => max(0, min(3, (int)($g['stars'] ?? 0))),
         'score' => max(0, min(1000000, (int)($g['score'] ?? 0))),
@@ -191,10 +196,10 @@ function clean_game(array $g): ?array
 /** Every finished game of the user, in the same shape the device keeps them. */
 function user_games(int $uid): array
 {
-    $st = db()->prepare('SELECT uid, mode, stage, stars, score, spent, correct, total, seconds, cats, day FROM ' . t('games') . ' WHERE user_id = ? ORDER BY played_at, uid');
+    $st = db()->prepare('SELECT uid, mode, diff_key, stage, stars, score, spent, correct, total, seconds, cats, day FROM ' . t('games') . ' WHERE user_id = ? ORDER BY played_at, uid');
     $st->execute([$uid]);
     return array_map(fn($g) => [
-        'uid' => $g['uid'], 'mode' => $g['mode'], 'stage' => (int)$g['stage'], 'stars' => (int)$g['stars'], 'score' => (int)$g['score'], 'spent' => (int)$g['spent'], 'correct' => (int)$g['correct'],
+        'uid' => $g['uid'], 'mode' => $g['mode'], 'diffKey' => $g['diff_key'], 'stage' => (int)$g['stage'], 'stars' => (int)$g['stars'], 'score' => (int)$g['score'], 'spent' => (int)$g['spent'], 'correct' => (int)$g['correct'],
         'total' => (int)$g['total'], 'seconds' => (int)$g['seconds'], 'cats' => json_decode($g['cats'], true) ?: new stdClass(), 'day' => $g['day'],
     ], $st->fetchAll());
 }
@@ -693,7 +698,7 @@ switch ($r) {
         // The device sends the games the server has not seen yet and gets back all of them
         $u = writer();
         $b = body();
-        $ins = db()->prepare('INSERT IGNORE INTO ' . t('games') . ' (user_id, uid, mode, stage, stars, score, spent, correct, total, seconds, cats, day, played_at) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)');
+        $ins = db()->prepare('INSERT IGNORE INTO ' . t('games') . ' (user_id, uid, mode, diff_key, stage, stars, score, spent, correct, total, seconds, cats, day, played_at) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?)');
         $added = [];
         // At most POINTS_PER_DAY a UTC day: past it, the games are still kept, with only the points left for the day.
         // The user row is locked, so two syncs at once can't both use the same room.
@@ -709,7 +714,7 @@ switch ($r) {
                 $c = is_array($g) ? clean_game($g) : null;
                 if (!$c) continue;
                 $c['score'] = min($c['score'], $room);
-                $ins->execute([$u['id'], $c['uid'], $c['mode'], $c['stage'], $c['stars'], $c['score'], $c['spent'], $c['correct'], $c['total'], $c['seconds'], $c['cats'], $c['day'], now_utc()]);
+                $ins->execute([$u['id'], $c['uid'], $c['mode'], $c['diff'], $c['stage'], $c['stars'], $c['score'], $c['spent'], $c['correct'], $c['total'], $c['seconds'], $c['cats'], $c['day'], now_utc()]);
                 if ($ins->rowCount()) {
                     $room -= $c['score'];
                     $added[] = $c;

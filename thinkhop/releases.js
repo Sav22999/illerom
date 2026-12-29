@@ -1,6 +1,52 @@
 /* ThinkHop — release notes (newest first). Each note is translated in the five languages. */
 window.ThinkHopReleases = [
     {
+        version: '1.9.0',
+        date: '2026-12-29',
+        notes: {
+            en: [
+                'The app for phones and tablets is new: Play, Worlds, Ranking, Statistics and Account are always at hand in the bar, and every screen fits yours',
+                'During a game the answers are under your thumb, and beside the question when the device is on its side',
+                'Going back closes what is open, one step at a time, and never leaves a game by mistake: you find it again where you left it',
+                'Worlds are browsed one at a time, with a swipe',
+                'When a game ends, the mascots no longer speak of levels if it was not one',
+                'With an account, the games by difficulty are kept too: their points and records no longer disappear',
+            ],
+            it: [
+                'L’app per telefoni e tablet è nuova: Gioca, Mondi, Classifica, Statistiche e Account sempre a portata nella barra, e ogni schermata sta nella tua',
+                'Durante la partita le risposte sono sotto il pollice, e accanto alla domanda quando il dispositivo è girato',
+                'Tornando indietro si chiude ciò che è aperto, un passo alla volta, senza perdere la partita: la ritrovi dove l’avevi lasciata',
+                'I mondi si sfogliano uno alla volta, con uno swipe',
+                'A fine partita le mascotte non parlano più di livelli se non lo era',
+                'Con un account ora si conservano anche le partite per difficoltà: punti e record non spariscono più',
+            ],
+            es: [
+                'La app para móviles y tabletas es nueva: Jugar, Mundos, Clasificación, Estadísticas y Cuenta siempre a mano en la barra, y cada pantalla cabe en la tuya',
+                'Durante la partida las respuestas están bajo el pulgar, y junto a la pregunta cuando giras el dispositivo',
+                'Al volver atrás se cierra lo que está abierto, paso a paso, sin perder la partida: la encuentras donde la dejaste',
+                'Los mundos se recorren uno a uno, deslizando el dedo',
+                'Al terminar una partida, las mascotas ya no hablan de niveles si no lo era',
+                'Con una cuenta ahora se guardan también las partidas por dificultad: sus puntos y récords ya no desaparecen',
+            ],
+            fr: [
+                'L’app pour téléphones et tablettes est nouvelle : Jouer, Mondes, Classement, Statistiques et Compte toujours à portée dans la barre, et chaque écran tient dans le tien',
+                'Pendant la partie, les réponses sont sous le pouce, et à côté de la question quand l’appareil est tourné',
+                'Revenir en arrière ferme ce qui est ouvert, une étape à la fois, sans perdre la partie : tu la retrouves où tu l’avais laissée',
+                'Les mondes se parcourent un par un, d’un glissement du doigt',
+                'À la fin d’une partie, les mascottes ne parlent plus de niveaux si ce n’en était pas un',
+                'Avec un compte, les parties par difficulté sont gardées aussi : leurs points et records ne disparaissent plus',
+            ],
+            de: [
+                'Die App für Handys und Tablets ist neu: Spielen, Welten, Rangliste, Statistik und Konto immer griffbereit in der Leiste, und jede Ansicht passt auf deinen Bildschirm',
+                'Im Spiel liegen die Antworten unter dem Daumen und neben der Frage, wenn das Gerät gedreht ist',
+                'Zurück schließt Schritt für Schritt, was offen ist, ohne dass das Spiel verloren geht: Du findest es dort wieder, wo du aufgehört hast',
+                'Die Welten blätterst du einzeln durch, mit einem Wischen',
+                'Am Ende eines Spiels reden die Maskottchen nicht mehr von Leveln, wenn es keines war',
+                'Mit einem Konto bleiben jetzt auch die Spiele nach Schwierigkeit erhalten: Punkte und Rekorde verschwinden nicht mehr',
+            ],
+        },
+    },
+    {
         version: '1.7.0',
         date: '2026-11-09',
         notes: {

@@ -93,6 +93,8 @@
         image: '<rect x="3" y="3" width="18" height="18" rx="3"/><circle cx="8.5" cy="8.5" r="1.5"/><path d="M21 15l-5-5L5 21"/>',
         save: '<path d="M19 21H5a2 2 0 01-2-2V5a2 2 0 012-2h11l5 5v11a2 2 0 01-2 2z"/><path d="M17 21v-8H7v8M7 3v5h8"/>',
         chevron: '<path d="M6 9l6 6 6-6"/>',
+        users: '<path d="M17 21v-2a4 4 0 00-4-4H5a4 4 0 00-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 00-3-3.900M16 3.100a4 4 0 010 7.800"/>',
+        info: '<circle cx="12" cy="12" r="10"/><path d="M12 16v-5M12 8h0"/>',
     };
 
     const icon = name => {
@@ -116,10 +118,30 @@
         }, 2600);
     }
 
+    const Shell = window.ThinkHopShell || {}; // not in the admin panel
+
+    /** Installed: a window with a title of its own becomes an inner screen, with the way back beside the title. */
+    function pageOf(content, back) {
+        const list = [content].flat(Infinity).filter(Boolean);
+        const title = list.find(n => n.localName === 'h3');
+        const t = window.ThinkHopI18n.t;
+        return [h('header.page-bar', back ? h('button.icon-btn', {
+            type: 'button',
+            'aria-label': t('app_back'),
+            onclick: back
+        }, icon('back')) : null, title), h('div.page-body', list.filter(n => n !== title))];
+    }
+
+    /**
+     * opts: persistent (only its buttons close it), onclose, onback (persistent, installed: what going back does),
+     * page (installed: an inner screen instead of a window; 'auth' for the ones of the sign-in)
+     */
     function modal(content, opts) {
         opts = opts || {};
-        const box = h('div.box', {role: 'dialog', 'aria-modal': 'true'}, content);
-        const m = h('div.modal', {
+        const page = Shell.IN_APP && opts.page;
+        const box = h('div.box', {role: 'dialog', 'aria-modal': 'true'},
+            page ? pageOf(content, opts.persistent ? null : () => close()) : content);
+        const m = h('div.modal' + (page ? '.page' + (page === true ? '' : '.' + page) : ''), {
             onclick: e => {
                 if (e.target === m && !opts.persistent) close();
             }
@@ -129,10 +151,19 @@
             if (e.key === 'Escape' && !opts.persistent) close();
         };
         document.addEventListener('keydown', key, true);
+        const gone = Shell.IN_APP && (!opts.persistent || opts.onback) ? Shell.layer(() => {
+            if (opts.onback) {
+                opts.onclose = null;
+                opts.onback();
+            }
+            close();
+        }) : null;
+        if (Shell.IN_APP && !page && !opts.persistent) Shell.pull(box, () => close());
 
         function close() {
             document.removeEventListener('keydown', key, true);
             m.remove();
+            if (gone) gone();
             if (opts.onclose) opts.onclose();
         }
 

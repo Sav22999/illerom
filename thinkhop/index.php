@@ -1,6 +1,6 @@
 <?php
 $description = 'ThinkHop – the free logic game: liars, treasure chests, mini sudoku, absurd reasoning, traps and riddles. 100 worlds, 1,000 levels, play by difficulty, a daily ranking, five languages, works offline.';
-$v = '1.8.53.2';
+$v = '1.9.0';
 ?>
 <!DOCTYPE html>
 <html lang="en">
@@ -55,9 +55,11 @@ $v = '1.8.53.2';
     <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
     <link rel="manifest" href="manifest.webmanifest">
     <link rel="alternate" type="text/markdown" href="llms.txt" title="ThinkHop for language models">
-    <link rel="stylesheet" href="../identity/identity.css?v=2">
+    <script src="../assets/installed.js?v=1"></script>
+    <link rel="stylesheet" href="../identity/identity.css?v=3">
     <link rel="stylesheet" href="../assets/brand/credit.css?v=1">
     <link rel="stylesheet" href="style.css?v=<?= $v ?>">
+    <link rel="stylesheet" href="installed.css?v=<?= $v ?>">
     <script>try {
             var t = JSON.parse(localStorage.getItem('thinkhop.theme'));
             if (t === 'light' || t === 'dark') document.documentElement.setAttribute('data-theme', t)
@@ -85,8 +87,9 @@ $v = '1.8.53.2';
 <script src="puzzles.js?v=<?= $v ?>" defer></script>
 <script src="twemoji.js?v=<?= $v ?>" defer></script>
 <script src="avatars.js?v=<?= $v ?>" defer></script>
+<script src="shell.js?v=<?= $v ?>" defer></script>
 <script src="ui.js?v=<?= $v ?>" defer></script>
-<script src="../identity/identity.js?v=3" defer></script>
+<script src="../identity/identity.js?v=4" defer></script>
 <script src="account.js?v=<?= $v ?>" defer></script>
 <script src="social.js?v=<?= $v ?>" defer></script>
 <script src="mascots.js?v=<?= $v ?>" defer></script>
@@ -94,6 +97,7 @@ $v = '1.8.53.2';
 <script src="help.js?v=<?= $v ?>" defer></script>
 <script src="reports.js?v=<?= $v ?>" defer></script>
 <script src="views.js?v=<?= $v ?>" defer></script>
+<script src="tabs.js?v=<?= $v ?>" defer></script>
 <script src="game.js?v=<?= $v ?>" defer></script>
 <!-- Android browsers: an invitation to install the app from Google Play (../assets/getapp.js) -->
 <script src="../assets/getapp.js?v=3" data-app="ThinkHop" data-play="com.saverio.thinkhop" data-accent="#5B3FD6" defer></script>

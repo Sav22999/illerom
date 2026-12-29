@@ -12,6 +12,8 @@
     const app = document.getElementById('app');
     const VERSION = (window.ThinkHopReleases && window.ThinkHopReleases[0].version) || '1.0.0';
     const NAME = 'ThinkHop';
+    const Shell = window.ThinkHopShell;
+    const IN_APP = Shell.IN_APP; // installed on a phone or a tablet: tabs.js draws the first screens
     const RIDDLES = Object.fromEntries((window.ThinkHopRiddles || []).map(r => [r.id, r]));
 
     const fmtTime = s => {
@@ -94,6 +96,14 @@
 
     const worldHost = world => M.IDS[world % M.IDS.length];
 
+    /** Installed, a game is a layer over its tab: going back leaves it, saved. */
+    let gameLayer = null;
+
+    function closeLayer() {
+        if (gameLayer) gameLayer();
+        gameLayer = null;
+    }
+
     /** A new world opens with its mascot: the clock starts only after this. */
     function worldIntro(stage, go) {
         const world = Math.floor((stage - 1) / E.WORLD);
@@ -105,7 +115,14 @@
             h('div.actions', h('button.btn.btn-primary.btn-block', {
                 type: 'button',
                 onclick: () => m.close()
-            }, t('start'), icon('arrow')))], {persistent: true, onclose: go});
+            }, t('start'), icon('arrow')))], {
+            persistent: true, onclose: go, onback: () => {
+                // Not begun: there is no game to go on with, and the world is still to be met
+                store.del('saved');
+                store.set('worlds', seenWorlds);
+                showHome();
+            }
+        });
     }
 
     const elapsed = () => G.clock + (performance.now() - startedAt) / 1000;
@@ -141,6 +158,7 @@
                 }
             }
             const el = app.querySelector('.clock');
+            if (!el && IN_APP) return stopClock(); // the game is no longer on the screen
             if (el) {
                 el.textContent = String(left);
                 el.classList.toggle('low', left <= 10);
@@ -276,7 +294,8 @@
             }, optionText(q, o));
         }));
         const right = G.answered && G.picked === q.answer;
-        app.replaceChildren(h('div.game',
+        if (IN_APP) drawInApp(q, mode, counter, lives, options, right);
+        else app.replaceChildren(h('div.game',
             h('header.game-bar',
                 h('button.icon-btn', {
                     type: 'button',
@@ -332,7 +351,69 @@
             stopClock();
         }
         window.scrollTo(0, 0);
-        if (G.answered) app.querySelector('.feedback .btn').focus({preventScroll: true});
+        if (G.answered) app.querySelector('.feedback .btn-primary').focus({preventScroll: true});
+    }
+
+    /**
+     * The question of the installed game: the bar and the clock stay at the top and the answers at the bottom, under the
+     * thumb, or at the side in landscape; only what is between them scrolls.
+     */
+    function drawInApp(q, mode, counter, lives, options, right) {
+        if (!gameLayer) gameLayer = Shell.layer(() => {
+            gameLayer = null;
+            leave();
+        });
+        const side = Shell.SIDE.matches;
+        const buttons = [...options.children];
+        // Yes, no, a name: two on a row leave more room to the question
+        if (options.matches('.long') && buttons.every(b => b.textContent.length < 18)) options.classList.add('pair');
+        const round = (kind, label, pic, open) => h('button.icon-btn.' + kind, {type: 'button', 'aria-label': label, onclick: open}, pic);
+        const tools = G.answered ? null : h('div.game-tools',
+            h('button.btn.btn-soft.hint-btn', {
+                type: 'button', disabled: G.removed.length > 0 || undefined, onclick: useHint
+            }, icon('bulb'), t('hint_cost', {n: E.hintCost(G)})),
+            A.enabled() && window.ThinkHopReports ? round('report-btn', t('report_btn'), icon('flag'), () => reportQuestion(q)) : null,
+            round('help-btn', t('how_to_play'), '?', () => showHelp(q)));
+        const why = G.answered ? [reaction(q, right), (window.ThinkHopSolution && window.ThinkHopSolution.render(q, right)) || whyLines(q)] : null;
+        const question = h('main.question',
+            h('div.question-in',
+                h('div.tags', h('span.tag', t('cat_' + q.cat)), h('span.tag.level-' + q.level, t(q.level)),
+                    G.streak > 1 ? h('span.tag.hot', icon('flame'), String(G.streak)) : null),
+                G.answered ? null : questionGuide(q),
+                h('h1.prompt', promptText(q)),
+                questionBody(q),
+                G.answered ? options : null,
+                side ? null : why));
+        const dock = h('div.dock' + (G.answered ? '.feedback' + (right ? '.good' : '.bad') : ''), G.answered ? {role: 'status'} : null,
+            G.answered ? [
+                h('h2', icon(right ? 'tick' : 'close'), G.picked < 0 ? t('time_up') : t(right ? 'right' : 'wrong'), right ? h('span.gain', t('plus_points', {n: G.gained})) : null),
+                side ? h('div.why', why) : null,
+                h('div.dock-next', A.enabled() && window.ThinkHopReports ? round('report-btn', t('report_btn'), icon('flag'), () => reportQuestion(q)) : null,
+                    h('button.btn.btn-primary.btn-block', {type: 'button', onclick: advance}, E.isOver(G) ? t('see_result') : t('next'), icon('arrow')))]
+                : [tools, options]);
+        app.replaceChildren(h('div.game',
+            h('header.game-bar',
+                h('button.icon-btn', {type: 'button', 'aria-label': t('app_back'), onclick: leave}, icon('back')),
+                h('div.title', h('strong', mode), h('span', counter)),
+                lives,
+                h('div.score-pill', {'aria-label': t('balance')}, icon('star'), h('b', fmtNumber(balance())))),
+            h('div.game-time',
+                G.mode === 'survival' ? null : h('div.progress', {'aria-hidden': 'true'}, h('i', {style: `width:${(G.index + (G.answered ? 1 : 0)) / G.questions.length * 100}%`})),
+                G.answered ? null : h('div.timer', h('span.timer-face', face(M.hostOf(q.cat), 'think')), h('div.speed', {'aria-hidden': 'true'}, h('i', {style: `animation-duration:${q.limit}s;animation-delay:-${G.clock}s`})), h('span.clock', {role: 'timer'}))),
+            question, dock));
+        // Answers as tall as half the screen (rows of pictures) come after the question, in the part that scrolls
+        if (!side && !G.answered && dock.offsetHeight > app.firstChild.offsetHeight * .44) {
+            question.firstChild.append(options);
+            dock.classList.add('low');
+        }
+        const below = () => question.scrollHeight - question.scrollTop - question.clientHeight > 12;
+        if (below()) question.classList.add('tight');
+        const more = h('i.more', {'aria-hidden': 'true'});
+        const look = () => more.classList.toggle('on', below());
+        app.firstChild.append(more);
+        question.addEventListener('scroll', look, {passive: true});
+        if (G.answered) options.scrollIntoView({block: 'start'});
+        look();
     }
 
     function choose(i) {
@@ -341,6 +422,7 @@
         E.answer(G, i, elapsed());
         save();
         renderGame();
+        if (IN_APP) return;
         const box = app.querySelector('.feedback');
         if (box) box.scrollIntoView({block: 'nearest', behavior: 'smooth'});
     }
@@ -408,6 +490,7 @@
     function leave() {
         save();
         stopClock();
+        closeLayer();
         showHome();
     }
 
@@ -422,13 +505,18 @@
         G = null;
         store.del('saved');
         if (done.mode === 'daily') store.del('daily_saved');
+        closeLayer();
         showHome();
         const title = done.mode === 'level'
             ? t(passed ? 'level_passed' : 'level_failed', {n: done.stage})
             : (done.mode === 'difficulty' ? t('over_difficulty') : t('over_' + done.mode));
         const needed = Math.ceil(done.questions.length / 2);
         const last = done.stage >= E.STAGES;
-        const host = M.IDS[(done.stage + done.correct) % M.IDS.length];
+        // Outside the worlds there is no level to pass: the mascot is happy with half of the answers right, and the two
+        // that speak of a level leave the word to the others
+        const good = done.mode === 'level' ? passed : done.correct * 2 >= g.total;
+        const hosts = done.mode === 'level' || !good ? M.IDS : M.IDS.filter(id => id !== 'punto' && id !== 'sillo');
+        const host = hosts[(done.stage + done.correct) % hosts.length];
         const again = (label, stage, primary) => h('button.btn' + (primary ? '.btn-primary' : '.btn-soft'), {
             type: 'button', onclick: () => {
                 m.close();
@@ -437,7 +525,7 @@
         }, label);
         const m = modal([
             h('div.win-box',
-                face(host, passed ? 'happy' : 'sad', '.big' + (passed ? '.hop' : '')),
+                face(host, good ? 'happy' : 'sad', '.big' + (good ? '.hop' : '')),
                 h('h3', title),
                 h('div.stars', {
                     role: 'img',
@@ -445,7 +533,7 @@
                 }, [0, 1, 2].map(i => h('span' + (i < g.stars ? '.on' : ''), icon('star')))),
                 h('div.score', h('b', '+' + fmtNumber(done.score)), h('span', t('stat_points'))),
                 done.mode !== 'level' && done.score > before && before > 0 ? h('p.record', '🏆 ' + t('new_record')) : null,
-                h('p.bubble.result-line', M.say(host, passed ? 'pass' : 'fail')),
+                h('p.bubble.result-line', M.say(host, good ? 'pass' : 'fail')),
                 h('p.muted', t('result_right', {n: done.correct, m: g.total})),
                 passed ? h('p.muted', [t('result_streak', {n: done.bestStreak}), t('result_time', {t: fmtTime(done.seconds)})].join(' · ')) : h('p.muted', t('level_failed_text', {n: needed})),
                 done.mode === 'level' && passed && last ? h('p.muted', t('all_done')) : null),
@@ -495,7 +583,7 @@
                     m.close();
                     showHome();
                 }
-            }, h('span', label), k === I.getLang() ? icon('tick') : null)))]);
+            }, h('span', {lang: k}, label), k === I.getLang() ? icon('tick') : null)))]);
     }
 
     function accountButton() {
@@ -567,7 +655,8 @@
 
         let subtext = t('mode_daily_text');
         if (done && played) {
-            subtext = t('mode_daily_done', {n: fmtNumber(played.score)});
+            // Installed, the tile is a small one: the points are enough
+            subtext = IN_APP ? t('total_points', {n: fmtNumber(played.score)}) : t('mode_daily_done', {n: fmtNumber(played.score)});
         } else if (inProgress && activeDaily) {
             subtext = t('mode_daily_in_progress', {
                 n: activeDaily.index + 1,
@@ -587,7 +676,7 @@
                 disabled: done || undefined,
                 onclick: action,
             },
-            h('span.daily-icon', icon(inProgress ? 'play' : 'calendar')),
+            h('span.daily-icon', icon(inProgress ? 'play' : done && IN_APP ? 'check' : 'calendar')),
             h('span.daily-text', h('strong', t('mode_daily')), h('span', subtext)),
             st.streak ? h('span.tag.hot', icon('flame'), String(st.streak)) : null);
     }
@@ -833,15 +922,21 @@
         return h('div.home-tips', tips);
     }
 
-    const quickLink = (name, label, open) => h('button.quick-link', {
-        type: 'button',
-        onclick: open
-    }, icon(name), h('span', label));
+    const survivalCard = st => h('button.survival', {type: 'button', onclick: () => start('survival')},
+        h('span.survival-icon', icon('heart')),
+        h('span.daily-text', h('strong', t('mode_survival')), h('span', st.best.survival ? t('best', {n: fmtNumber(st.best.survival)}) : t('mode_survival_text'))));
 
-    function showHome() {
-        screen = 'home';
-        G = null;
-        const st = stats();
+    // Same credit block as the other games
+    const credits = () => h('div.credit-block',
+        h('a.sm-credit', {
+            href: 'https://www.saveriomorelli.com/',
+            target: '_blank',
+            rel: 'noopener'
+        }, h('span', t('credit_by')), ' Saverio Morelli'),
+        h('span.credit-ai', {html: '<svg viewBox="0 0 24 24" width="12" height="12" fill="currentColor" aria-hidden="true"><path d="M12 2.5l2.2 6.6 6.8 2.4-6.8 2.4L12 20.5l-2.2-6.6L3 11.5l6.8-2.4z"/></svg>'}, h('span', t('credit_ai'))));
+
+    /** The game left halfway, if it can still be continued. */
+    function savedGame() {
         const today = E.dayText();
         let saved = store.get('saved');
         if (saved && (saved.v !== 2 || (saved.mode === 'daily' && saved.day !== today))) {
@@ -849,9 +944,40 @@
             saved = null;
         }
         const dailySaved = store.get('daily_saved');
-        if (dailySaved && dailySaved.day !== today) {
-            store.del('daily_saved');
-        }
+        if (dailySaved && dailySaved.day !== today) store.del('daily_saved');
+        return saved;
+    }
+
+    const tabs = IN_APP ? window.ThinkHopTabs({
+        stats, start, face, worldHost, fmtNumber, dailyCard, survivalCard, difficultyCard, themeTabs, showLanguages, showReleases, playGames, credits,
+        version: VERSION,
+        opened: name => {
+            screen = name;
+            G = null;
+            document.title = NAME;
+            if (name === 'home') tellPlayGames(stats());
+        },
+        greeting: homeGreeting,
+        resume: () => {
+            const saved = savedGame();
+            return saved ? resumeCard(saved) : null;
+        },
+        notify: onNotifyAction,
+        canNotify: () => S.pushSupported() && !areNotificationsActive(),
+    }) : null;
+
+    const quickLink = (name, label, open) => h('button.quick-link', {
+        type: 'button',
+        onclick: open
+    }, icon(name), h('span', label));
+
+    /** The first screen; installed, the tab that was in front. */
+    function showHome() {
+        if (IN_APP) return tabs.again();
+        screen = 'home';
+        G = null;
+        const st = stats();
+        const saved = savedGame();
         app.replaceChildren(h('div.home',
             h('div.topbar', themeTabs(), accountButton(), langButton(), h('button.icon-btn.theme-cycle', {
                 type: 'button', title: t('theme'), 'aria-label': t('theme'), onclick: cycleTheme,
@@ -869,24 +995,14 @@
                 h('section.panel', levelCard(st)),
                 difficultyCard(st),
                 h('div.modes',
-                    dailyCard(st),
-                    h('button.survival', {type: 'button', onclick: () => start('survival')},
-                        h('span.survival-icon', icon('heart')),
-                        h('span.daily-text', h('strong', t('mode_survival')), h('span', st.best.survival ? t('best', {n: fmtNumber(st.best.survival)}) : t('mode_survival_text'))))),
+                    dailyCard(st), survivalCard(st)),
                 h('nav.quick', {'aria-label': t('home')},
                     quickLink('trophy', t('board'), S.showBoard),
                     quickLink('user', t('friends'), S.showFriends),
                     quickLink('chart', t('stats_btn'), showStats),
                     playGames() ? quickLink('star', t('achievements'), () => window.ThinkHopAndroid.showAchievements()) : null)),
             h('footer.footer',
-                // Same credit block as the other games
-                h('div.credit-block',
-                    h('a.sm-credit', {
-                        href: 'https://www.saveriomorelli.com/',
-                        target: '_blank',
-                        rel: 'noopener'
-                    }, h('span', t('credit_by')), ' Saverio Morelli'),
-                    h('span.credit-ai', {html: '<svg viewBox="0 0 24 24" width="12" height="12" fill="currentColor" aria-hidden="true"><path d="M12 2.5l2.2 6.6 6.8 2.4-6.8 2.4L12 20.5l-2.2-6.6L3 11.5l6.8-2.4z"/></svg>'}, h('span', t('credit_ai')))),
+                credits(),
                 h('div.footer-actions',
                     h('a.version-btn.privacy-link', {href: 'privacy.html'}, 'Privacy'),
                     h('a.version-btn.privacy-link', {href: 'admin.html'}, t('admin_link')),
@@ -971,7 +1087,7 @@
         const L = I.getLang();
         modal([h('h3', t('release_notes')), h('div.release', (window.ThinkHopReleases || []).map(r => [h('h4', `${r.version} · ${new Date(r.date).toLocaleDateString(L, {
             year: 'numeric', month: 'short', day: 'numeric',
-        })}`), h('ul', (r.notes[L] || r.notes.en).map(n => h('li', n)))]))]);
+        })}`), h('ul', (r.notes[L] || r.notes.en).map(n => h('li', n)))]))], {page: true});
     }
 
     // ---------- keyboard ----------
@@ -985,6 +1101,11 @@
 
     // Android back key (see MainActivity): true means the page used it
     window.onAndroidBack = function () {
+        if (IN_APP) {
+            if (!Shell.depth()) return false;
+            history.back(); // each layer is a step of the history (shell.js)
+            return true;
+        }
         const open = document.querySelectorAll('.modal');
         if (open.length) {
             open[open.length - 1].dispatchEvent(new MouseEvent('click'));
@@ -1001,6 +1122,12 @@
         return false;
     };
 
+    // turned: the answers go beside the question, or back under it
+    if (IN_APP) Shell.SIDE.addEventListener('change', () => {
+        if (screen !== 'game' || !G) return;
+        save();
+        renderGame();
+    });
     matchMedia('(prefers-color-scheme: dark)').addEventListener('change', applyTheme);
     window.addEventListener('beforeunload', save);
     window.addEventListener('pagehide', save);
@@ -1009,7 +1136,7 @@
     let reportsChecked = false;
     let deviceChecked = false;
     A.start(() => {
-        if (screen === 'home') showHome();
+        if (IN_APP ? screen !== 'game' : screen === 'home') showHome();
         if (!deviceChecked && A.user() && S && S.refreshDevice) {
             deviceChecked = true;
             S.refreshDevice();
