@@ -3760,8 +3760,11 @@
 
     /** The shortcuts of the widgets: a sheet over the spaces. */
     function viewShortcut(open) {
-        location.replace('#/spaces');
-        setTimeout(() => open({}), 300);
+        history.replaceState(history.state, '', '#/spaces'); // no hashchange, which would close the sheet
+        setTimeout(() => {
+            render();
+            open({});
+        });
     }
 
     function viewJoin(code) {
@@ -4421,8 +4424,11 @@
     window.addEventListener('hashchange', () => {
         trackDepth();
         if (!UI.sheetsOpen()) render(); else {
+            const wanted = location.hash; // a link or a widget, while a sheet is open: closing it goes back in the history
             UI.closeAllSheets();
-            setTimeout(render, 130);
+            setTimeout(() => {
+                if (location.hash === wanted) render(); else location.hash = wanted;
+            }, 130);
         }
     });
     document.addEventListener('visibilitychange', () => {
