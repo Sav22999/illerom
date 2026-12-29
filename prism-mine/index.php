@@ -1,6 +1,6 @@
 <?php
 $description = 'Prism Mine: a free deduction game. Send beams of light into a dark mine, watch where they come out and in which colour, and work out where the gems are hidden. Solo, daily mine and online duels. No sign-up.';
-$v = '1.10.0.2';
+$v = '1.11.0.0';
 require dirname(__DIR__) . '/gamekit/boot.php';
 $icon = fn($d, $size = 18, $sw = 2.2) => '<svg viewBox="0 0 24 24" width="' . $size . '" height="' . $size . '" fill="none" stroke="currentColor" stroke-width="' . $sw . '" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' . $d . '</svg>';
 $ICON_CLOSE = $icon('<path d="M6 6l12 12M18 6L6 18"/>', 20, 2.4);
@@ -75,6 +75,7 @@ $levelChips = function ($name, $default) {
     </script>
     <meta name="theme-color" content="#15100D">
     <meta name="color-scheme" content="dark light">
+    <script src="../assets/installed.js?v=1"></script>
     <script src="theme.js?v=<?= $v ?>"></script>
     <meta name="apple-mobile-web-app-capable" content="yes">
     <meta name="mobile-web-app-capable" content="yes">
@@ -430,7 +431,7 @@ $levelChips = function ($name, $default) {
                         </div>
                         <ol class="chat-list" id="chat-list"></ol>
                         <form class="chat-form" id="chat-form" autocomplete="off">
-                            <input type="text" id="chat-input" maxlength="200" data-i18n-placeholder="chat_placeholder"
+                            <input type="text" id="chat-input" maxlength="200" enterkeyhint="send" data-i18n-placeholder="chat_placeholder"
                                    placeholder="Write a message…">
                             <button type="submit" class="chat-send"
                                     data-i18n-title="chat_send"><?= $icon($ICON_SEND, 16, 2) ?></button>

@@ -1,6 +1,21 @@
 /* LetterHop — release notes (newest first). Each note lists its languages; English is the fallback. */
 window.LetterHopReleases = [
     {
+        version: '1.4.0',
+        date: '2026-12-29',
+        notes: {
+            en: ['The app for phones and tablets has a new home: everything on one screen, with the sections in a bar at the bottom', 'During a game everything fits on the screen without scrolling, also with the device held sideways'],
+            it: ['L’app per telefoni e tablet ha una nuova home: tutto in una schermata, con le sezioni in una barra in basso', 'Durante la partita tutto sta nello schermo senza scorrere, anche con il dispositivo in orizzontale'],
+            es: ['La app para móviles y tabletas tiene un inicio nuevo: todo en una pantalla, con las secciones en una barra abajo', 'Durante la partida todo cabe en la pantalla sin desplazarse, también con el dispositivo en horizontal'],
+            fr: ['L’app pour téléphones et tablettes a un nouvel accueil : tout sur un seul écran, avec les sections dans une barre en bas', 'Pendant la partie, tout tient à l’écran sans défiler, même avec l’appareil à l’horizontale'],
+            de: ['Die App für Handys und Tablets hat einen neuen Startbildschirm: alles auf einen Blick, mit den Bereichen in einer Leiste unten', 'Während des Spiels passt alles ohne Scrollen auf den Bildschirm, auch im Querformat'],
+            pt: ['O app para celulares e tablets tem um novo início: tudo em uma única tela, com as seções em uma barra embaixo', 'Durante a partida tudo cabe na tela sem rolar, também com o aparelho na horizontal'],
+            zh: ['手机和平板应用有了全新的首页：所有内容都在一个屏幕上，各个版块位于底部栏', '游戏过程中所有内容都能完整显示在屏幕上，无需滚动，横屏时也一样'],
+            ru: ['В приложении для телефонов и планшетов новый главный экран: всё на одном экране, а разделы — на панели внизу', 'Во время игры всё помещается на экране без прокрутки, в том числе когда устройство повёрнуто горизонтально'],
+            ar: ['لتطبيق الهواتف والأجهزة اللوحية صفحة رئيسية جديدة: كل شيء في شاشة واحدة، والأقسام في شريط بالأسفل', 'أثناء اللعب يظهر كل شيء على الشاشة دون تمرير، حتى عند وضع الجهاز أفقيًا'],
+        },
+    },
+    {
         version: '1.3.0',
         date: '2026-12-28',
         app: 'android',

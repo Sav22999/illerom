@@ -1,7 +1,22 @@
-const APP_VERSION = '1.10.0';
+const APP_VERSION = '1.11.0';
 
 // Newest first. Each entry lists its notes per language; English is the fallback.
 const RELEASES = [
+    {
+        version: '1.11.0',
+        date: '2026-12-29',
+        notes: {
+            en: ['The app for phones and tablets has a new home: everything on one screen, with the sections in a bar at the bottom', 'During a game everything fits on the screen without scrolling, also with the device held sideways', 'Leaving a Survival run asks first, so it is not lost by mistake'],
+            it: ['L’app per telefoni e tablet ha una nuova home: tutto in una schermata, con le sezioni in una barra in basso', 'Durante la partita tutto sta nello schermo senza scorrere, anche con il dispositivo in orizzontale', 'Prima di uscire da una serie di Sopravvivenza ti viene chiesta conferma, così non la perdi per sbaglio'],
+            es: ['La app para móviles y tabletas tiene un inicio nuevo: todo en una pantalla, con las secciones en una barra abajo', 'Durante la partida todo cabe en la pantalla sin desplazarse, también con el dispositivo en horizontal', 'Antes de salir de una racha de Supervivencia se te pide confirmación, para no perderla por error'],
+            fr: ['L’app pour téléphones et tablettes a un nouvel accueil : tout sur un seul écran, avec les sections dans une barre en bas', 'Pendant la partie, tout tient à l’écran sans défiler, même avec l’appareil à l’horizontale', 'Avant de quitter une série de Survie, une confirmation est demandée, pour ne pas la perdre par erreur'],
+            de: ['Die App für Handys und Tablets hat einen neuen Startbildschirm: alles auf einen Blick, mit den Bereichen in einer Leiste unten', 'Während des Spiels passt alles ohne Scrollen auf den Bildschirm, auch im Querformat', 'Bevor du eine Überleben-Serie verlässt, wirst du gefragt, damit sie nicht aus Versehen verloren geht'],
+            pt: ['O app para celulares e tablets tem um novo início: tudo em uma única tela, com as seções em uma barra embaixo', 'Durante a partida tudo cabe na tela sem rolar, também com o aparelho na horizontal', 'Antes de sair de uma série de Sobrevivência, o jogo pede confirmação, para você não perdê-la sem querer'],
+            zh: ['手机和平板应用有了全新的首页：所有内容都在一个屏幕上，各个版块位于底部栏', '游戏过程中所有内容都能完整显示在屏幕上，无需滚动，横屏时也一样', '退出生存模式前会先询问，避免误操作丢失进度'],
+            ru: ['В приложении для телефонов и планшетов новый главный экран: всё на одном экране, а разделы — на панели внизу', 'Во время игры всё помещается на экране без прокрутки, в том числе когда устройство повёрнуто горизонтально', 'Перед выходом из серии «Выживание» игра спрашивает подтверждение, чтобы не потерять её случайно'],
+            ar: ['لتطبيق الهواتف والأجهزة اللوحية صفحة رئيسية جديدة: كل شيء في شاشة واحدة، والأقسام في شريط بالأسفل', 'أثناء اللعب يظهر كل شيء على الشاشة دون تمرير، حتى عند وضع الجهاز أفقيًا', 'قبل مغادرة سلسلة البقاء تطلب اللعبة التأكيد حتى لا تضيع بالخطأ'],
+        },
+    },
     {
         version: '1.10.0',
         date: '2026-12-29',

@@ -1,6 +1,6 @@
 <?php
 $description = 'Jigsaw – free jigsaw puzzles in themed worlds: mixed pieces you can turn any way you like, from 12 to 154 pieces. Pictures drawn on your device, works offline. No sign-up needed.';
-$v = '1.2.0';
+$v = '1.3.0';
 require dirname(__DIR__) . '/gamekit/boot.php';
 ?>
 <!DOCTYPE html>
@@ -58,6 +58,7 @@ require dirname(__DIR__) . '/gamekit/boot.php';
     <link rel="manifest" href="manifest.webmanifest">
     <link rel="alternate" type="text/markdown" href="llms.txt" title="Jigsaw for language models">
     <?php gamekit_head(); ?>
+    <script src="../assets/installed.js?v=1"></script>
     <link rel="stylesheet" href="../assets/brand/credit.css?v=1">
     <link rel="stylesheet" href="style.css?v=<?= $v ?>">
     <script>try {

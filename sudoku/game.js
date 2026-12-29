@@ -114,7 +114,8 @@
 
     function modal(content, opts) {
         opts = opts || {};
-        const box = h('div.box', {role: 'dialog', 'aria-modal': 'true'}, content);
+        const box = h('div.box', {role: 'dialog', 'aria-modal': 'true'},
+            K.app.on && !opts.persistent ? h('button.box-x', {type: 'button', 'aria-label': K.ui.t('close'), onclick: () => close()}, icon('close')) : null, content);
         const m = h('div.modal', {
             onclick: e => {
                 if (e.target === m && !opts.persistent) close();
@@ -536,11 +537,52 @@
         return first.map((d, i) => h('b', {style: '--i:' + [0, 5, 2, 7, 3, 8, 4, 1, 6][i]}, [0, 1, 2, 3].map(k => h('i', String((d - 1 + k * 2) % 9 + 1)))));
     }
 
-    function showHome() {
-        screen = 'home';
-        stopTimer();
-        K.restore(null); // a game left half-way is kept with its session, and comes back with it
+    /** The home of the installed game (../gamekit/app.js): what is of Sudoku in it. */
+    function appHome() {
+        return K.app.home({
+            name: () => 'Sudoku',
+            art: h('div.art-grid', [[5], [3], [4, '.mine'], [6], [7, '.mine'], [2], [1], [9, '.now'], [8]].map(([n, cls]) => h('b' + (cls || ''), String(n)))),
+            saved: () => {
+                const g = loadSaved();
+                return g && {title: savedLabel(g), sub: fmtTime(g.elapsed), open: () => resume(g), discard: discardGame};
+            },
+            play: () => [['target', t('training_title'), K.ui.t('training_short'), () => {
+                const m = modal(h('div', training(loadSaved(), () => m.close())));
+            }]],
+            howto: showHowto, rules: showRules, news: showReleases, version: 'v' + VERSION, donate: showDonate,
+            theme: {
+                get: () => store.get('theme', 'auto'), set: k => {
+                    store.set('theme', k);
+                    applyTheme();
+                }
+            },
+            language: {name: () => I.LANGS[I.getLang()], open: showLanguages},
+            settings: () => [['gear', t('settings'), null, showSettings]],
+            inner: () => !!window.SudokuLearn && window.SudokuLearn.isOpen(),
+        });
+    }
+
+    /** How to play, in a sheet of the installed game (on the site it is on the home). */
+    function showHowto() {
+        const m = modal([h('h3', t('howto_title')), h('div.howto', h('ol', [1, 2, 3].map(n => h('li', h('span.n', String(n)), h('div', h('strong', t('howto' + n + '_t')), h('p', t('howto' + n))))))),
+            h('button.btn.btn-soft.btn-block', {
+                type: 'button', onclick: () => {
+                    m.close();
+                    showRules();
+                }
+            }, icon('book'), t('rules_title'))]);
+    }
+
+    /** A new game takes the place of the one left half-way: it asks first, wherever it is started from. False: keep that one. */
+    async function dropAsking() {
         const saved = loadSaved();
+        if (saved && !await confirmBox(t('confirm_new'), t('confirm_new_text'), t('start'))) return false;
+        dropSaved(saved);
+        return true;
+    }
+
+    /** The four classic difficulties and the button that starts a game; before: what to do first (closing the sheet they are in). */
+    function training(saved, before) {
         const stats = store.get('stats', {});
         let level = store.get('level', 'medium');
         const levels = h('div.levels', {role: 'radiogroup'});
@@ -559,6 +601,23 @@
                 h('small', st ? `${t('best')} ${st.best != null ? fmtTime(st.best) : t('none_yet')} · ${t('played')} ${st.solved}` : `${t('best')} ${t('none_yet')}`));
             levels.appendChild(b);
         });
+        return [h('h2', t('training_title')), h('p.panel-sub', t('training_sub')), levels,
+            h('button.btn.btn-primary.btn-block', {
+                type: 'button', onclick: async () => {
+                    if (!await dropAsking()) return;
+                    if (before) before();
+                    startGame(level);
+                }
+            }, icon('play'), saved ? t('new_game') : t('play'))];
+    }
+
+    function showHome() {
+        screen = 'home';
+        stopTimer();
+        K.restore(null); // a game left half-way is kept with its session, and comes back with it
+        document.title = 'Sudoku – Saverio Morelli';
+        if (K.app.on) return app.replaceChildren(appHome());
+        const saved = loadSaved();
         app.replaceChildren(h('div.home',
             h('div.topbar', themeTabs(), langButton(), h('button.icon-btn.theme-cycle', {
                 type: 'button',
@@ -584,14 +643,7 @@
                             'aria-label': t('discard_title'),
                             onclick: discardGame
                         }, icon('close'))) : null,
-                    h('h2', t('training_title')), h('p.panel-sub', t('training_sub')), levels,
-                    h('button.btn.btn-primary.btn-block', {
-                        type: 'button', onclick: async () => {
-                            if (saved && !await confirmBox(t('confirm_new'), t('confirm_new_text'), t('start'))) return;
-                            dropSaved(saved);
-                            startGame(level);
-                        }
-                    }, icon('play'), saved ? t('new_game') : t('play'))),
+                    training(saved)),
                 h('section.panel.howto', h('h2', t('howto_title')),
                     h('ol', [1, 2, 3].map(n => h('li', h('span.n', String(n)), h('div', h('strong', t('howto' + n + '_t')), h('p', t('howto' + n)))))),
                     h('div.links', h('button.btn.btn-soft', {
@@ -615,7 +667,6 @@
                         title: t('donate_title')
                     }, icon('heart'), h('span', t('donate'))),
                     h('button.version-btn', {type: 'button', onclick: showReleases}, `${t('version')} ${VERSION}`)))));
-        document.title = 'Sudoku – Saverio Morelli';
     }
 
     const savedLabel = g => (!g.kit || g.kit.classic ? t(g.level) : g.kit.mode === 'level' ? `${t('level_word')} ${g.kit.level}` : K.tierName(g.kit.tier));
@@ -929,6 +980,7 @@
                     saveSettings();
                     sw.classList.toggle('on', settings[key]);
                     e.currentTarget.setAttribute('aria-checked', String(settings[key]));
+                    if (screen !== 'game') return; // opened from the home of the installed game
                     if (key === 'timer') renderGame(); else paint();
                 }
             }, h('span', label), sw);
@@ -942,8 +994,8 @@
             }
         }, t('theme_' + k))));
         modal([h('h3', t('settings')), row('conflicts', t('set_conflicts')), row('same', t('set_same')), row('autoclear', t('set_autoclear')), row('timer', t('set_timer')),
-            h('div.setting', {style: 'display:block'}, h('div', {style: 'margin-bottom:8px'}, t('theme')), seg),
-            h('div.setting', {onclick: showLanguages}, h('span', t('language')), h('span', {style: 'color:var(--muted)'}, I.LANGS[I.getLang()]))]);
+            screen !== 'game' && K.app.on ? null : h('div.setting', {style: 'display:block'}, h('div', {style: 'margin-bottom:8px'}, t('theme')), seg), // in the profile of the installed game they are already there
+            screen !== 'game' && K.app.on ? null : h('div.setting', {onclick: showLanguages}, h('span', t('language')), h('span', {style: 'color:var(--muted)'}, I.LANGS[I.getLang()]))]);
     }
 
     // ---------- keyboard ----------
@@ -1004,7 +1056,7 @@
      */
     window.onAndroidBack = () => {
         if (K.back()) return true;
-        if (window.SudokuLearn && window.SudokuLearn.isOpen()) return window.SudokuLearn.close(), true;
+        if (window.SudokuLearn && window.SudokuLearn.isOpen()) return window.SudokuLearn.back(), true;
         if (document.querySelector('.modal')) {
             document.dispatchEvent(new KeyboardEvent('keydown', {key: 'Escape', bubbles: true}));
             return true;
@@ -1014,7 +1066,7 @@
             showHome();
             return true;
         }
-        return false;
+        return K.app.back();
     };
 
     matchMedia('(prefers-color-scheme: dark)').addEventListener('change', applyTheme);
@@ -1024,8 +1076,8 @@
     K.start({
         lang: I.getLang,
         training: false, // the home already has the four classic difficulties
-        play: kit => {
-            dropSaved(loadSaved());
+        play: async kit => {
+            if (!await dropAsking()) return K.restore(null);
             startGame('kit', kit);
         },
         home: showHome,

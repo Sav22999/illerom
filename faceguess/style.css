@@ -3880,3 +3880,37 @@ input[type="text"]:focus {
 /* ---------- waiting for an opponent: a face that changes one feature at a time */
 .wait-face { width: 128px; height: 128px; margin: 0 auto 24px; border-radius: 28px; overflow: hidden; background: var(--bg-card); box-shadow: 0 0 0 3px var(--accent), 0 10px 28px rgba(0, 0, 0, .2); }
 .wait-face svg { display: block; width: 100%; height: 100%; }
+
+/* ---------- The installed game: names big enough to read; on a phone held sideways the faces take the whole height and the questions stand beside them */
+html[data-installed] .game-board.compact .card-name { font-size: 11px; }
+
+@media (orientation: landscape) and (max-height: 560px) and (min-width: 560px) {
+    html[data-installed] #screen-game.active { display: grid; grid-template: auto minmax(0, 1fr) / minmax(0, 1fr) minmax(280px, 42%); height: 100dvh; min-height: 0; overflow: hidden; }
+    html[data-installed] .game-body { display: contents; }
+    html[data-installed] .board-container { grid-area: 1 / 1 / 3 / 2; padding: calc(8px + var(--safe-top)) 10px calc(8px + var(--safe-bottom)); }
+    html[data-installed] .game-header { grid-area: 1 / 2; padding: calc(4px + var(--safe-top)) 8px 4px 0; background: none; border: 0; }
+    html[data-installed] :is(.game-title, .solo-badge, .turn-indicator) { display: none; }
+    html[data-installed] .my-card-label { display: none; }
+    html[data-installed] .solo-actions .btn { padding-inline: 12px; font-size: 15px; white-space: nowrap; }
+    html[data-installed] .action-bar { grid-area: 2 / 2; min-height: 0; overflow-y: auto; display: flex; padding: 8px 12px calc(8px + var(--safe-bottom)) 0; background: none; border: 0; box-shadow: none; }
+    html[data-installed] .action-bar-inner { width: 100%; max-width: none; margin: auto 0; }
+    html[data-installed] .ask-row { flex-wrap: wrap; }
+    html[data-installed] .ask-field { flex: 1 1 calc(100% - 70px); }
+    html[data-installed] #btn-guess { flex: 1 1 100%; }
+    /* choosing who it is: the sentence takes the place of the question, so that every face stays in sight */
+    html[data-installed] .guess-banner { position: fixed; top: auto; bottom: calc(50dvh - 60px); inset-inline-end: 12px; width: calc(42% - 24px); min-width: 256px; margin: 0; }
+    html[data-installed] .board-container:has(.guess-banner:not(.hidden)) ~ .action-bar { visibility: hidden; }
+    html[data-installed] #mycard-overlay .modal-avatar { width: 104px; height: 104px; }
+    html[data-installed] #mycard-overlay .muted { margin: 6px 0 12px; }
+    /* little is left over the keyboard: the question only */
+    html[data-installed][data-keyboard] #screen-game :is(.board-container, .game-header, .log-wrap, .ask-label) { display: none; }
+    html[data-installed][data-keyboard] #screen-game .action-bar { grid-area: 1 / 1 / 3 / 3; align-items: flex-start; padding: calc(8px + var(--safe-top)) 16px 8px; }
+    html[data-installed][data-keyboard] #screen-game .action-bar-inner { margin: 0; }
+    html[data-installed][data-keyboard] .ask-row { flex-wrap: nowrap; }
+    html[data-installed][data-keyboard] #btn-guess { flex: none; }
+}
+
+/* On a phone the sentence over the question says whose turn it is: the top bar has no room to repeat it */
+@media (max-width: 480px) {
+    html[data-installed] #screen-game:not(.mode-solo) .turn-indicator { display: none; }
+}

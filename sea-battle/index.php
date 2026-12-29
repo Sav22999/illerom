@@ -1,6 +1,6 @@
 <?php
 $description = 'Free online Sea Battle (Battaglia Navale): place your fleet and sink your opponent\'s. Play a friend with a room code, a random opponent, on the same device or against the computer. No sign-up.';
-$v = '1.7.0.2';
+$v = '1.8.0.0';
 require dirname(__DIR__) . '/gamekit/boot.php';
 $icon = fn($d, $size = 18, $sw = 2.2) => '<svg viewBox="0 0 24 24" width="' . $size . '" height="' . $size . '" fill="none" stroke="currentColor" stroke-width="' . $sw . '" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' . $d . '</svg>';
 $ICON_CLOSE = $icon('<path d="M6 6l12 12M18 6L6 18"/>', 20, 2.4);
@@ -78,6 +78,7 @@ $bonusSwitch = fn($id) => '<label class="option-row compact"><span><span data-i1
     </script>
     <meta name="theme-color" content="#06182A">
     <meta name="color-scheme" content="dark light">
+    <script src="../assets/installed.js?v=1"></script>
     <script src="theme.js?v=<?= $v ?>"></script>
     <meta name="apple-mobile-web-app-capable" content="yes">
     <meta name="mobile-web-app-capable" content="yes">
@@ -480,7 +481,7 @@ $bonusSwitch = fn($id) => '<label class="option-row compact"><span><span data-i1
                         </div>
                         <ol class="chat-list" id="chat-list"></ol>
                         <form class="chat-form" id="chat-form" autocomplete="off">
-                            <input type="text" id="chat-input" maxlength="200" data-i18n-placeholder="chat_placeholder"
+                            <input type="text" id="chat-input" maxlength="200" enterkeyhint="send" data-i18n-placeholder="chat_placeholder"
                                    placeholder="Write a message…">
                             <button type="submit" class="chat-send"
                                     data-i18n-title="chat_send"><?= $icon('<path d="M22 2L11 13M22 2l-7 20-4-9-9-4z"/>', 16, 2) ?></button>

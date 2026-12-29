@@ -2083,7 +2083,7 @@ button.cell:disabled {
         margin-bottom: 14px;
     }
 
-    .howto-list {
+    #howto-list { /* the one on the home: its copy in the sheet is what a phone shows */
         display: none;
     }
 
@@ -2469,4 +2469,82 @@ button.cell:disabled {
 [dir="rtl"] .lrn-back,
 [dir="rtl"] :is(#btn-continue, #btn-ready) svg {
     transform: scaleX(-1);
+}
+
+/* The home of the installed game (../gamekit/app.css): the radar is bigger than the drawings of the other games */
+.gk-art { --gk-art-size: .72; }
+html[data-installed] .modal > .modal-content > .modal-close { margin-bottom: -42px; } /* the gap between the parts of a dialog, too */
+
+/* ---------- The installed game on a phone: the sea takes the room that is left, nothing scrolls */
+@media (max-width: 820px), (orientation: landscape) and (max-height: 560px) and (min-width: 560px) {
+    html[data-installed] { --lab: 13px; }
+    html[data-installed] .scoreboard { padding-block: 4px; gap: 4px 10px; }
+    html[data-installed] .grid-label { font-size: 11px; }
+    html[data-installed] .placement .board-title { display: none; } /* the bar above says it already */
+    html[data-installed] :is(.placement, .battle):not(.hidden) { display: flex; flex-direction: column; align-items: stretch; gap: 10px; overflow: hidden; padding: 0 0 8px; }
+    html[data-installed] .placement:not(.hidden) { padding-bottom: max(8px, env(safe-area-inset-bottom)); }
+    html[data-installed] .placement-board { flex: 1 1 0; min-height: 0; display: flex; flex-direction: column; }
+    html[data-installed] .board-hint { text-align: center; }
+    html[data-installed] .placement .grid-wrap { flex: 1 1 0; min-height: 0; max-width: none; container-type: size; display: grid; place-items: center; }
+    html[data-installed] :is(.placement, .battle) .sea-grid { width: min(100cqw, 100cqh); }
+    html[data-installed] .placement-side { flex: none; }
+    /* One row of ships, as long as they are */
+    html[data-installed] .dock { order: 0; display: flex; flex-direction: row; gap: 5px; }
+    html[data-installed] .dock li { flex: 1 1 auto; }
+    html[data-installed] .dock-ship { display: grid; grid-template-columns: auto; place-content: center; min-height: 44px; padding: 6px; }
+    html[data-installed] .dock-ship > :not(.dock-hull) { display: none; }
+    /* The board of the turn is the big one; the other is a strip under it */
+    html[data-installed] .battle .board-card { flex: 1 1 0; min-height: 0; padding: 8px; gap: 6px; }
+    html[data-installed] .battle .board-card .grid-wrap { flex: 1 1 0; min-height: 0; max-width: none; margin: 0; container-type: size; display: grid; place-items: center; }
+    html[data-installed] .battle:not(.defending) .board-card.own, html[data-installed] .battle.defending .board-card.enemy { order: 2; flex: none; height: 138px; flex-direction: row; align-items: center; }
+    html[data-installed] .battle:not(.defending) .own .board-head, html[data-installed] .battle.defending .enemy .board-head { flex: 1; flex-direction: column; align-items: flex-start; justify-content: center; padding-inline-start: 6px; }
+    html[data-installed] .battle:not(.defending) .own .grid-wrap, html[data-installed] .battle.defending .enemy .grid-wrap { flex: 0 0 120px; align-self: stretch; }
+    html[data-installed] .battle:not(.defending) .own .sea-grid, html[data-installed] .battle.defending .enemy .sea-grid { --lab: 0px; }
+    html[data-installed] .battle:not(.defending) .own .grid-label, html[data-installed] .battle.defending .enemy .grid-label { font-size: 0; }
+}
+
+@media (max-height: 700px) and (orientation: portrait) {
+    html[data-installed] #screen-game:has(.placement:not(.hidden)) .captain { display: none; }
+    html[data-installed] .placement-side { gap: 8px; }
+    html[data-installed] .captain-sub { display: none; }
+    html[data-installed] .battle:not(.defending) .board-card.own, html[data-installed] .battle.defending .board-card.enemy { height: 104px; }
+    html[data-installed] .battle:not(.defending) .own .grid-wrap, html[data-installed] .battle.defending .enemy .grid-wrap { flex-basis: 88px; }
+}
+
+/* Held sideways, the rest stands beside it */
+@media (orientation: landscape) and (max-height: 560px) and (min-width: 560px) {
+    html[data-installed] #screen-game.active { display: grid; grid-template: auto auto minmax(0, 1fr) auto / auto minmax(0, 1fr); column-gap: 12px; padding-inline-start: 8px; }
+    html[data-installed] :is(.game-body, .placement:not(.hidden), .battle:not(.hidden)) { display: contents; }
+    html[data-installed] .placement-board, html[data-installed] .battle:not(.defending) .board-card.enemy, html[data-installed] .battle.defending .board-card.own { grid-area: 1 / 1 / 5 / 2; width: calc(100dvh - env(safe-area-inset-top) - env(safe-area-inset-bottom)); margin-bottom: env(safe-area-inset-bottom); padding: 6px 0; background: none; border: 0; box-shadow: none; }
+    html[data-installed] .battle:not(.defending) .enemy .board-head, html[data-installed] .battle.defending .own .board-head { display: none; }
+    html[data-installed] .board-hint { display: none; }
+    html[data-installed] .game-header { grid-area: 1 / 2; padding: 4px 8px 4px 0; background: none; border: 0; }
+    html[data-installed] .game-title { display: none; }
+    html[data-installed] .game-header-right { margin-inline-start: auto; }
+    html[data-installed] .scoreboard { grid-area: 2 / 2; padding: 0 12px 0 0; }
+    html[data-installed] .placement-side { grid-area: 3 / 2 / 5 / 3; min-height: 0; justify-content: center; padding: 0 12px env(safe-area-inset-bottom) 0; }
+    html[data-installed] .battle:not(.defending) .board-card.own, html[data-installed] .battle.defending .board-card.enemy { grid-area: 3 / 2; align-self: center; margin-inline-end: 12px; }
+    html[data-installed] .game-actions { grid-area: 4 / 2; border: 0; padding: 6px 12px max(8px, env(safe-area-inset-bottom)) 0; }
+}
+
+/* Tablets: no logbook while the ships are being placed, so the sea is bigger */
+@media (min-width: 821px) and (min-height: 561px) {
+    html[data-installed] #screen-game:has(.placement:not(.hidden)) .side-panel { display: none; }
+    html[data-installed] .game-body:has(.placement:not(.hidden)) { grid-template-columns: 1fr; }
+    html[data-installed] .placement { grid-template-columns: minmax(0, calc(100dvh - 230px)) minmax(240px, 300px); }
+    html[data-installed] .placement .grid-wrap { max-width: none; }
+}
+
+/* The panel with the chat: with the keyboard open the messages come first */
+@media (max-width: 1100px) {
+    html[data-installed][data-keyboard] .side-panel.open { height: calc(100dvh - 58px); }
+    html[data-installed][data-keyboard] .side-panel.open:has(.chat:not(.hidden)) .log-list { display: none; }
+    html[data-installed][data-keyboard] .side-panel.open:has(.chat:not(.hidden)) .log-wrap { flex: none; }
+}
+
+/* On a phone held sideways the drawer uses the width: the log and the chat side by side */
+@media (orientation: landscape) and (max-height: 560px) and (min-width: 560px) {
+    html[data-installed]:not([data-keyboard]) .side-panel.open { height: calc(100dvh - 40px); }
+    html[data-installed]:not([data-keyboard]) .side-panel.open:has(.chat:not(.hidden)) .side-inner { display: grid; grid-template: minmax(0, 1fr) / 1fr 1fr; gap: 20px; }
+    html[data-installed]:not([data-keyboard]) .side-panel.open:has(.chat:not(.hidden)) .side-inner > * { min-height: 0; max-height: none; height: 100%; margin: 0; padding: 0; border: 0; }
 }

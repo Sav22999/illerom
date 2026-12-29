@@ -1,0 +1,413 @@
+/*
+ * GameKit — the look of the home of the installed games (app.js) and of its inner screens. Only for html[data-installed]:
+ * in a browser none of these elements is there. The colours are those of the game, as in kit.css; a game can also give
+ * --gk-title (the typeface of its titles) and --gk-go, --gk-go-2, --gk-on-go (the big button).
+ */
+html[data-installed] { --gk-bar-h: 58px; --gk-under: max(6px, calc(env(safe-area-inset-bottom) - 4px)); }
+html[data-installed] body { overflow-x: hidden; }
+html[data-installed] #screen-lobby { padding: 0; }
+html[data-installed] #screen-lobby > :not(.gk-app) { display: none !important; }
+
+.gk-app.gk-panel { position: fixed; inset: 0; z-index: 3; display: grid; grid-template: minmax(0, 1fr) auto / minmax(0, 1fr); gap: 0; margin: 0; padding: 0; border: 0; background: none; box-shadow: none; text-align: start; }
+.gk-app *, .gk-app *::before, .gk-app *::after { box-sizing: border-box; }
+.gk-pages { position: relative; min-height: 0; padding-top: env(safe-area-inset-top); }
+.gk-page { display: none; }
+.gk-page.on { display: flex; flex-direction: column; height: 100%; animation: gk-fade .16s; }
+.gk-scroll { flex: 1; min-height: 0; overflow: hidden auto; overscroll-behavior: contain; -webkit-overflow-scrolling: touch; padding: 0 16px 16px; scrollbar-width: none; }
+.gk-scroll::-webkit-scrollbar { display: none; }
+.gk-top { display: flex; align-items: center; gap: 6px; flex: none; min-height: 54px; padding: 6px 16px; }
+.gk-page > .gk-top h2 { width: 100%; max-width: 620px; margin: 0 auto; }
+.gk-top h2 { margin: 0; font-family: var(--gk-title, inherit); font-size: 1.5rem; font-weight: 800; line-height: 1.2; }
+
+/* ---------- the bar of the sections: at the bottom, or on the side when the screen lies on its long side */
+.gk-bar { display: flex; padding: 5px 6px var(--gk-under); border-top: 1px solid var(--gk-line); background: var(--gk-surface); }
+.gk-bar button { flex: 1; display: grid; justify-items: center; align-content: center; gap: 2px; min-width: 0; min-height: calc(var(--gk-bar-h) - 10px); padding: 0; border: 0; background: none; color: var(--gk-muted); font: inherit; font-size: 11.5px; font-weight: 800; line-height: 1.2; cursor: pointer; }
+.gk-bar button > span:last-child { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.gk-bar-ic { display: grid; place-items: center; width: 56px; height: 28px; border-radius: 99px; transition: background .15s, transform .1s; }
+.gk-bar-ic .gk-i { width: 23px; height: 23px; }
+.gk-bar button.on { color: var(--gk-text); }
+.gk-bar button.on .gk-bar-ic { background: color-mix(in srgb, var(--gk-accent) 20%, var(--gk-surface)); color: color-mix(in srgb, var(--gk-accent) 78%, var(--gk-text)); }
+.gk-bar button:active .gk-bar-ic { transform: scale(.9); }
+html[data-keyboard] .gk-bar { display: none; }
+
+/* ---------- play */
+.gk-page[data-page="play"] .gk-scroll { padding-bottom: 12px; }
+.gk-play { display: flex; flex-direction: column; gap: 12px; width: 100%; max-width: 620px; min-height: 100%; margin: 0 auto; }
+.gk-who { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 60px; padding-top: 8px; }
+.gk-who-me { display: flex; align-items: center; gap: 10px; flex: 1; min-width: 0; min-height: 48px; padding: 0; border: 0; background: none; color: inherit; font: inherit; text-align: start; cursor: pointer; }
+.gk-who-me:active { opacity: .7; }
+.gk-who-tx { display: grid; gap: 4px; flex: 1; min-width: 0; max-width: 260px; }
+.gk-who-tx > strong { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 1rem; line-height: 1.2; }
+.gk-who .gk-xp-bar { height: 7px; background: color-mix(in srgb, var(--gk-text) 12%, transparent); }
+.gk-purse { display: inline-flex; align-items: center; gap: 6px; flex: none; min-height: 40px; padding: 0 14px; border: 1px solid var(--gk-line); border-radius: 99px; background: var(--gk-surface); color: var(--gk-gold); font: inherit; font-weight: 800; font-variant-numeric: tabular-nums; }
+button.gk-purse { cursor: pointer; }
+button.gk-purse:active { transform: scale(.96); }
+.gk-who .gk-sm { min-height: 40px; padding: 0 16px; border-radius: 99px; }
+/* what is left of the height goes to the character of the game: its drawing grows with it, and goes when there is no room */
+.gk-brand { container: gk-brand / size; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px; flex: 1 1 0; min-height: 56px; text-align: center; }
+.gk-art { direction: ltr; --gk-k: 0; display: grid; place-items: center; zoom: calc(var(--gk-k) * var(--gk-art-size, 1)); }
+.gk-art > * { display: flex !important; margin: 0 !important; }
+@container gk-brand (max-height: 119px) { .gk-art { display: none; } }
+@container gk-brand (min-height: 120px) { .gk-art { --gk-k: .8; } }
+@container gk-brand (min-height: 150px) { .gk-art { --gk-k: 1; } }
+@container gk-brand (min-height: 180px) { .gk-art { --gk-k: 1.3; } }
+@container gk-brand (min-height: 220px) and (min-width: 260px) { .gk-art { --gk-k: 1.6; } }
+@container gk-brand (min-height: 330px) and (min-width: 400px) { .gk-art { --gk-k: 2.4; } }
+.gk-art:empty { display: none; }
+.gk-name { margin: 0; font-family: var(--gk-title, inherit); font-size: clamp(1.7rem, 8vw, 2.3rem); font-weight: 900; line-height: 1.1; letter-spacing: -.01em; color: var(--gk-text); }
+.gk-invites:empty { display: none; }
+.gk-hero { display: flex; gap: 10px; }
+.gk-go { display: flex; align-items: center; gap: 14px; flex: 1; min-width: 0; min-height: 92px; padding: 14px 16px 14px 20px; border: 0; border-radius: 24px; background: linear-gradient(140deg, var(--gk-go, color-mix(in srgb, var(--gk-accent) 88%, #000)), var(--gk-go-2, color-mix(in srgb, var(--gk-accent) 66%, #000))); box-shadow: 0 10px 24px color-mix(in srgb, var(--gk-accent) 30%, transparent); color: var(--gk-on-go, #fff); font: inherit; text-align: start; cursor: pointer; transition: transform .08s; }
+.gk-go:active { transform: scale(.98); }
+.gk-go-tx { display: grid; gap: 1px; flex: 1; min-width: 0; }
+.gk-go-tx small { font-size: .84rem; font-weight: 700; opacity: .9; }
+.gk-go-tx strong { overflow-wrap: anywhere; font-family: var(--gk-title, inherit); font-size: 1.5rem; font-weight: 900; line-height: 1.15; }
+.gk-go-tx > span { font-size: .9rem; font-weight: 700; opacity: .92; }
+.gk-go-ic { display: grid; place-items: center; flex: none; width: 54px; height: 54px; border-radius: 50%; background: var(--gk-on-go, #fff); color: var(--gk-go, color-mix(in srgb, var(--gk-accent) 80%, #000)); }
+.gk-go-ic .gk-i { width: 24px; height: 24px; fill: currentColor; transform: translateX(2px); }
+.gk-go-thumb { flex: none; overflow: hidden; border-radius: 12px; line-height: 0; }
+.gk-side { display: grid; place-items: center; align-content: center; gap: 4px; flex: none; width: 74px; border: 1px solid var(--gk-line); border-radius: 24px; background: var(--gk-surface); color: var(--gk-text); font: inherit; font-size: .78rem; font-weight: 800; cursor: pointer; }
+.gk-side .gk-i { width: 24px; height: 24px; color: color-mix(in srgb, var(--gk-accent) 80%, var(--gk-text)); }
+.gk-side:active { transform: scale(.96); }
+.gk-ways { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+.gk-app .gk-tile { flex-direction: column; align-items: flex-start; justify-content: space-between; gap: 8px; min-height: 88px; padding: 11px 12px 10px; border-radius: 20px; }
+.gk-app .gk-tile:last-child:nth-child(odd), .gk-body > .gk-tile { flex-direction: row; align-items: center; justify-content: flex-start; gap: 12px; grid-column: 1 / -1; min-height: 60px; }
+.gk-app .gk-tile-ic { width: 36px; height: 36px; }
+.gk-app .gk-tile-ic .gk-i { width: 21px; height: 21px; }
+.gk-app .gk-tile-tx { width: 100%; }
+.gk-app .gk-tile-tx strong { font-size: .97rem; line-height: 1.15; overflow-wrap: break-word; }
+.gk-app .gk-tile-tx small { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.gk-app .gk-tile-lock { top: 9px; right: 9px; }
+[dir="rtl"] .gk-app .gk-tile-lock { right: auto; left: 9px; }
+[dir="rtl"] .gk-go-ic .gk-i, [dir="rtl"] .gk-set-go, [dir="rtl"] .gk-back .gk-i { transform: scaleX(-1); }
+
+/* ---------- online, friends, badges */
+.gk-body, .gk-online { width: 100%; max-width: 620px; margin: 0 auto; }
+.gk-page[data-page="friends"] .gk-body, .gk-page[data-page="badges"] .gk-body { min-height: 100%; display: flex; flex-direction: column; }
+.gk-empty { display: grid; justify-items: center; align-content: center; gap: 12px; flex: 1; width: 100%; max-width: 340px; margin: 0 auto; padding-bottom: 32px; text-align: center; }
+.gk-empty p { margin: 0 0 6px; color: var(--gk-muted); line-height: 1.45; }
+.gk-empty .gk-btn { width: 100%; }
+.gk-body h4 { margin: 18px 0 8px; font-size: .95rem; }
+.gk-body p { line-height: 1.45; }
+.gk-progress { display: grid; gap: 8px; margin-bottom: 16px; }
+.gk-progress .gk-xp-bar { flex: none; }
+.gk-pitch { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 14px; padding: 12px 14px; border: 1px solid var(--gk-line); border-radius: 20px; background: var(--gk-surface); }
+.gk-pitch p { margin: 0; font-size: .92rem; }
+.gk-pitch .gk-btn { flex: none; padding: 0 14px; }
+.gk-body > .gk-tile { width: 100%; margin-bottom: 14px; }
+.gk-app .gk-rows li { background: var(--gk-surface); }
+.gk-app .gk-rows li.gk-mine { background: color-mix(in srgb, var(--gk-accent) 18%, var(--gk-surface)); }
+.gk-app .gk-sm, .gk-full .gk-sm { min-height: 40px; min-width: 40px; }
+
+.gk-rows small { text-wrap: pretty; }
+
+/* the forms of the games in the Online section and in the sheets: the frame around them is already there */
+.gk-online .mode-tabs, .gk-online #step-mode > .step-hint { display: none !important; }
+.gk-online .lobby-step { width: 100%; max-width: none; margin: 0; padding: 0; animation: none; }
+.gk-online #step-name.active { display: flex; flex-direction: column; justify-content: center; min-height: calc(100dvh - 54px - 2 * var(--gk-bar-h) - env(safe-area-inset-top) - env(safe-area-inset-bottom)); max-width: 380px; margin: 0 auto; }
+html[data-keyboard] .gk-online #step-name.active { min-height: 0; }
+.gk-online #step-mode { padding-bottom: 4px; }
+.gk-in .gk-online .greeting { display: none; }
+.gk-online .greeting { flex-direction: row; align-items: center; justify-content: space-between; margin: 0 0 8px; }
+.gk-online .greeting h2, .gk-online .greeting h3 { margin: 0; font-size: 1.1rem; text-align: start; }
+.gk-online .greeting .link-btn { min-height: 40px; }
+.gk-online .mode-panel { display: block; animation: none; }
+.gk-online .mode-options { gap: 10px; }
+.gk-online .mode-card { gap: 10px; padding: 14px; box-shadow: none; }
+.gk-online #card-join { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; align-content: start; } /* the code and its button on one line */
+.gk-online #card-join .mode-head { grid-column: 1 / -1; }
+.gk-online #card-join .mode-body { grid-column: 2 / -1; }
+.gk-online #card-join .code-input { grid-column: 1 / 3; width: 100%; min-width: 0; height: 48px; padding: 0 4px; margin: 0; letter-spacing: .2em; }
+.gk-online #card-join .btn { grid-column: 3; width: auto; min-height: 48px; margin: 0; padding: 0 14px; font-size: 14.5px; }
+.gk-app .chips, .gk-box .chips { gap: 6px; }
+.gk-app .chip > span, .gk-box .chip > span { padding-inline: 8px; white-space: nowrap; font-size: 13.5px; }
+.gk-box .mode-panel.gk-open { display: block; animation: none; }
+.gk-box .mode-panel.gk-open :is(.mode-head, .mode-body) { padding-inline-end: 40px; } /* the button that closes */
+.gk-box .mode-panel.gk-open .mode-head .mode-body { padding: 0; }
+.gk-box .mode-panel.gk-open .mode-card { width: 100%; max-width: none; margin: 0; padding: 0; border: 0; background: none; box-shadow: none; }
+
+/* ---------- the profile and the settings */
+.gk-cols { display: grid; gap: 18px; }
+.gk-cols > div { display: grid; gap: 18px; align-content: start; min-width: 0; }
+.gk-card { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 14px; padding: 14px; border: 1px solid var(--gk-line); border-radius: 24px; background: var(--gk-surface); }
+.gk-card-av { padding: 0; border: 0; border-radius: 50%; background: none; cursor: pointer; }
+.gk-card .gk-me-main { flex: 1; min-width: 0; }
+.gk-nums { display: flex; justify-content: space-between; gap: 8px; flex: 1 0 100%; padding-top: 12px; border-top: 1px solid var(--gk-line); }
+.gk-nums span { display: inline-flex; align-items: center; gap: 6px; font-weight: 800; font-variant-numeric: tabular-nums; }
+.gk-nums .gk-i { width: 18px; height: 18px; color: color-mix(in srgb, var(--gk-accent) 75%, var(--gk-text)); }
+.gk-card-guest { display: grid; gap: 10px; }
+.gk-card-guest > strong { font-size: 1.1rem; }
+.gk-card-guest p { margin: 0; line-height: 1.45; }
+.gk-two { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.gk-two .gk-btn { padding: 0 8px; }
+.gk-group h3 { margin: 0 0 6px 14px; color: var(--gk-muted); font-size: .86rem; font-weight: 800; }
+.gk-group-box { overflow: hidden; border: 1px solid var(--gk-line); border-radius: 20px; background: var(--gk-surface); }
+.gk-set { position: relative; display: flex; align-items: center; gap: 12px; width: 100%; min-height: 52px; padding: 6px 14px; border: 0; background: none; color: var(--gk-text); font: inherit; font-weight: 700; text-align: start; }
+button.gk-set { cursor: pointer; }
+button.gk-set:active { background: var(--gk-soft); }
+.gk-set + .gk-set::before { content: ''; position: absolute; top: 0; inset-inline: 58px 0; height: 1px; background: var(--gk-line); }
+.gk-set-ic { display: grid; place-items: center; flex: none; width: 32px; height: 32px; border-radius: 10px; background: color-mix(in srgb, var(--gk-accent) 15%, var(--gk-surface)); color: color-mix(in srgb, var(--gk-accent) 80%, var(--gk-text)); }
+.gk-set-ic .gk-i { width: 19px; height: 19px; }
+.gk-set-tx { flex: 1; min-width: 0; }
+.gk-set-v { display: inline-flex; align-items: center; flex: none; color: var(--gk-muted); font-weight: 600; }
+.gk-set-v .gk-coins { font-weight: 800; }
+.gk-set-go { width: 17px; height: 17px; color: var(--gk-muted); }
+.gk-set.donate-btn { height: auto; border-radius: 0; background: none; box-shadow: none; color: var(--gk-text); font: inherit; font-weight: 700; } /* some games give this class a look of its own */
+button.gk-set.donate-btn:active { background: var(--gk-soft); }
+.gk-set.donate-btn .gk-i:not(.gk-set-go) { width: 19px; height: 19px; color: inherit; fill: none; }
+.gk-set-theme { flex-wrap: wrap; }
+.gk-set-theme .gk-seg { flex: 1 1 190px; margin: 0; }
+.gk-set-theme .gk-set-tx { flex: 1 1 60px; }
+.gk-set-theme .gk-seg button { min-height: 36px; padding: 0 6px; font-size: .86rem; }
+.gk-credit { margin: 4px 0 6px; text-align: center; }
+
+/* ---------- inner screens: the title and the way back stay, what is under them scrolls */
+.gk-box.gk-full { display: flex; flex-direction: column; overflow: hidden; }
+html[data-installed] .gk-box.gk-full { padding: 0; }
+.gk-box .gk-top { padding: 6px 8px; border-bottom: 1px solid color-mix(in srgb, var(--gk-line) 60%, transparent); }
+.gk-box .gk-top h2 { flex: 1; font-size: 1.2rem; }
+.gk-box .gk-top .gk-x { position: static; flex: none; width: 44px; height: 44px; background: none; color: var(--gk-text); }
+.gk-box .gk-top .gk-x .gk-i { width: 26px; height: 26px; }
+[dir="rtl"] .gk-box .gk-top .gk-x .gk-i { transform: scaleX(-1); }
+.gk-box.gk-full > .gk-scroll { padding: 14px 16px calc(20px + env(safe-area-inset-bottom)); }
+.gk-full .gk-lvg > header { top: -14px; }
+.gk-full .gk-row { min-height: 50px; }
+.gk-doc { line-height: 1.55; overflow-wrap: anywhere; }
+.gk-doc h1 { font-size: 1.3rem; } .gk-doc h2 { margin: 22px 0 6px; font-size: 1.08rem; } .gk-doc h3 { font-size: 1rem; }
+.gk-doc ul { padding-inline-start: 20px; } .gk-doc li { margin-bottom: 6px; } .gk-doc a { color: var(--gk-accent); font-weight: 700; text-decoration: none; }
+.gk-doc .legal-note { padding: 10px 14px; border-inline-start: 3px solid var(--gk-accent); }
+.gk-doc .courtesy { margin-top: 32px; padding-top: 16px; border-top: 1px solid var(--gk-line); }
+
+/* sheets */
+html[data-installed] .gk-modal { overscroll-behavior: contain; }
+html[data-installed] .gk-box { overscroll-behavior: contain; scrollbar-width: none; }
+html[data-installed] .gk-box::-webkit-scrollbar { display: none; }
+html[data-installed] .gk-x { width: 40px; height: 40px; }
+html[data-installed] .gk-seg button { min-height: 40px; }
+
+/* the end of a game: what to do next stays in sight, however long the summary is */
+html[data-installed] .gk-sum > .gk-stack:last-child { position: sticky; bottom: calc(-22px); z-index: 2; margin: 10px 0 -22px; padding: 8px 0 22px; background: var(--gk-surface); }
+html[data-installed] .gk-sum > .gk-stack:empty { display: none; }
+
+/* signing in: one screen, the form in its middle */
+.gk-auth-brand { display: grid; justify-items: center; gap: 4px; margin-bottom: 4px; text-align: center; }
+.gk-auth-brand img { width: 60px; height: 60px; border-radius: 16px; }
+.gk-box .gk-auth-brand h3 { margin: 6px 0 0; font-family: var(--gk-title, inherit); font-size: 1.5rem; }
+.gk-auth-brand p { margin: 0; max-width: 34ch; color: var(--gk-muted); font-size: .92rem; line-height: 1.4; }
+.gk-still, .gk-still .gk-box { animation: none; }
+html[data-installed] .gk-auth .gk-form { gap: 10px; margin-top: 0; }
+html[data-installed] .gk-auth .gk-seg { margin: 4px 0 12px; }
+html[data-installed] .gk-auth .gk-divider { margin-top: 12px; }
+html[data-installed] .gk-auth .gk-field small { font-size: .78rem; line-height: 1.3; }
+html[data-installed] .gk-x.gk-prev { inset-inline: 12px auto; }
+html[data-installed] .gk-x.gk-prev .gk-i { width: 24px; height: 24px; }
+[dir="rtl"] .gk-x.gk-prev .gk-i { transform: scaleX(-1); }
+html[data-installed] .gk-auth .gk-field { gap: 4px; }
+html[data-keyboard] :is(.gk-auth-brand, .gk-auth .gk-seg) { display: none; }
+html[data-installed] .gk-auth .gk-field input { background: var(--gk-surface); }
+
+/* messages stay over the bar */
+html[data-gk-home] :is(.gk-toast, .toast) { bottom: calc(var(--gk-bar-h) + var(--gk-under) + 14px) !important; }
+
+@media (max-width: 560px) {
+    html[data-installed] .gk-box:not(.gk-full)::after { content: ''; position: absolute; top: 7px; left: 50%; width: 38px; height: 4px; margin-left: -19px; border-radius: 9px; background: var(--gk-line); } /* it can be pulled down */
+    html[data-installed] .gk-box:not(.gk-full) { padding-top: 24px; }
+    html[data-installed] .gk-box.gk-full { height: 100dvh; max-height: 100dvh; padding-top: env(safe-area-inset-top); }
+    html[data-installed] .gk-box.gk-sum { padding-bottom: 0; }
+    html[data-installed] .gk-sum > .gk-stack:last-child { bottom: 0; margin-bottom: 0; padding-bottom: calc(14px + env(safe-area-inset-bottom)); }
+    html[data-installed] .gk-sum .gk-result-ic { width: 54px; height: 54px; }
+    html[data-installed] .gk-sum .gk-result-ic .gk-i { width: 27px; height: 27px; }
+    .gk-go:has(.gk-go-thumb) { gap: 10px; padding-inline: 14px 12px; }
+    .gk-go:has(.gk-go-thumb) strong { font-size: 1.2rem; }
+    .gk-go:has(.gk-go-thumb) .gk-go-ic { width: 42px; height: 42px; }
+    html[data-installed] .gk-box.gk-full .gk-x { top: auto; }
+    html[data-installed] .gk-box.gk-auth { display: grid; align-content: safe center; height: 100dvh; max-height: 100dvh; border-radius: 0; padding: calc(16px + env(safe-area-inset-top)) 20px calc(16px + env(safe-area-inset-bottom)); }
+    html[data-installed] .gk-box.gk-auth::after { display: none; }
+    html[data-installed] .gk-box.gk-auth .gk-x { top: calc(8px + env(safe-area-inset-top)); }
+    html[data-keyboard] .gk-box.gk-auth { align-content: start; padding-top: calc(52px + env(safe-area-inset-top)); }
+    .gk-auth:has(.gk-check) .gk-auth-brand img { width: 48px; height: 48px; border-radius: 13px; }
+    .gk-auth:has(.gk-check):has(.gk-providers) .gk-auth-brand { grid-auto-flow: column; justify-content: center; align-items: center; gap: 12px; }
+    .gk-auth:has(.gk-check):has(.gk-providers) .gk-auth-brand h3 { margin: 0; }
+    .gk-auth:has(.gk-check):has(.gk-providers) .gk-auth-brand p { display: none; }
+}
+
+/* small phones */
+@media (max-width: 560px) and (max-height: 700px) {
+    .gk-who { min-height: 52px; padding-top: 4px; }
+    .gk-play { gap: 10px; }
+    .gk-go { min-height: 80px; }
+    .gk-app .gk-tile { gap: 6px; min-height: 80px; padding: 8px 10px; }
+    .gk-app .gk-tile:last-child:nth-child(odd) { min-height: 52px; }
+    .gk-app .gk-tile-ic { width: 32px; height: 32px; }
+    .gk-name { font-size: 1.6rem; }
+    .gk-auth-brand img { width: 44px; height: 44px; }
+    .gk-auth-brand p { display: none; }
+}
+
+/* tablets */
+@media (min-width: 700px) and (min-height: 600px) {
+    html[data-installed] { --gk-bar-h: 66px; }
+    .gk-bar { justify-content: center; }
+    .gk-bar button { flex: 0 1 132px; font-size: 13px; }
+    .gk-top { min-height: 70px; padding: 14px 24px 8px; }
+    .gk-top h2 { font-size: 1.9rem; }
+    .gk-scroll { padding-inline: 24px; }
+    .gk-play, .gk-online, .gk-body, .gk-page > .gk-top h2 { max-width: 700px; }
+    .gk-play { gap: 16px; padding-bottom: 12px; }
+    .gk-who { min-height: 76px; }
+    .gk-name { font-size: 3rem; }
+    .gk-go { min-height: 124px; padding: 20px 24px 20px 28px; border-radius: 30px; }
+    .gk-go-tx small, .gk-go-tx > span { font-size: 1.05rem; }
+    .gk-go-tx strong { font-size: 2.1rem; }
+    .gk-go-ic { width: 72px; height: 72px; }
+    .gk-go-ic .gk-i { width: 32px; height: 32px; }
+    .gk-side { width: 104px; border-radius: 30px; font-size: .95rem; }
+    .gk-ways { gap: 14px; }
+    .gk-app .gk-tile, .gk-app .gk-tile:last-child:nth-child(odd) { flex-direction: row; align-items: center; justify-content: flex-start; gap: 14px; min-height: 92px; padding: 14px 18px; border-radius: 24px; }
+    .gk-app .gk-tile-ic { width: 52px; height: 52px; border-radius: 16px; }
+    .gk-app .gk-tile-ic .gk-i { width: 27px; height: 27px; }
+    .gk-app .gk-tile-tx strong { font-size: 1.1rem; }
+    .gk-app .gk-tile-tx small { font-size: .92rem; }
+    html[data-installed] .gk-box.gk-full { height: min(860px, calc(100dvh - 48px)); max-height: none; }
+    .gk-badges { grid-template-columns: repeat(auto-fill, minmax(124px, 1fr)); }
+}
+
+/* on its long side: the bar at the side, the home in two columns */
+@media (orientation: landscape) and (min-width: 640px) {
+    html[data-installed] { --gk-bar-w: 84px; }
+    .gk-app.gk-panel { grid-template: minmax(0, 1fr) / auto minmax(0, 1fr); padding-inline: env(safe-area-inset-left) env(safe-area-inset-right); }
+    .gk-pages { grid-area: 1 / 2; }
+    .gk-bar { grid-area: 1 / 1; flex-direction: column; justify-content: center; gap: 2px; width: var(--gk-bar-w); padding: 6px 4px max(6px, env(safe-area-inset-bottom)); border-top: 0; border-inline-end: 1px solid var(--gk-line); }
+    .gk-bar button { flex: 0 1 60px; min-height: 0; }
+    html[data-keyboard] .gk-bar { display: flex; }
+    html[data-gk-home] :is(.gk-toast, .toast) { bottom: calc(20px + env(safe-area-inset-bottom)) !important; }
+    .gk-play { display: grid; grid-template: "who invite" auto "brand hero" auto "brand ways" 1fr / minmax(0, 5fr) minmax(0, 7fr); gap: 10px 22px; max-width: 1080px; }
+    .gk-who { grid-area: who; } .gk-invites { grid-area: invite; align-self: center; } .gk-brand { grid-area: brand; } .gk-hero { grid-area: hero; } .gk-ways { grid-area: ways; align-content: start; }
+    .gk-online, .gk-body, .gk-page > .gk-top h2 { max-width: 1000px; }
+    .gk-cols { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+    .gk-scroll { padding-bottom: max(12px, env(safe-area-inset-bottom)); }
+    .gk-online #step-name.active { min-height: calc(100dvh - 80px); }
+}
+@media (orientation: landscape) and (min-width: 700px) and (min-height: 600px) {
+    html[data-installed] { --gk-bar-w: 108px; }
+    .gk-bar { gap: 8px; }
+    .gk-bar button { flex: 0 0 68px; }
+    .gk-play { grid-template: "who who" auto ". ." 1fr "brand hero" auto "brand invite" auto "brand ways" auto "x x" 1.4fr / minmax(0, 5fr) minmax(0, 6fr); gap: 14px 36px; max-width: 1080px; }
+    .gk-invites:empty { display: block; }
+}
+/* phones on their side: little height */
+@media (orientation: landscape) and (max-height: 500px) and (min-width: 560px) {
+    .gk-top { min-height: 46px; padding-block: 4px; }
+    .gk-top h2 { font-size: 1.2rem; }
+    .gk-who { min-height: 50px; padding-top: 6px; }
+    .gk-hero { padding-top: 6px; }
+    .gk-who .gk-xp > span { display: none; } /* the numbers are in the profile */
+    .gk-play { grid-template: "who hero" auto "invite hero" auto "brand ways" auto / minmax(0, 5fr) minmax(0, 8fr); align-content: center; gap: 8px 18px; }
+    .gk-brand { min-height: 184px; }
+    .gk-go { min-height: 72px; border-radius: 20px; }
+    .gk-go-ic { width: 46px; height: 46px; }
+    .gk-app .gk-tile, .gk-app .gk-tile:last-child:nth-child(odd) { flex-direction: row; align-items: center; justify-content: flex-start; gap: 10px; min-height: 56px; padding: 8px 12px; }
+    .gk-ways { gap: 8px; }
+    .gk-name { font-size: 1.6rem; }
+    html[data-installed] .gk-modal { padding: 0 max(16px, env(safe-area-inset-left)); }
+    html[data-installed] .gk-box { max-height: 100dvh; border-radius: 22px 22px 0 0; align-self: end; }
+    html[data-installed] .gk-box.gk-full { width: 100vw; max-width: none; height: 100dvh; margin-inline: -16px; border-radius: 0; }
+    /* the end of a game: the summary on one side, what to do next on the other */
+    html[data-installed] .gk-box.gk-sum { display: grid; grid-template-columns: minmax(0, 1fr) 250px; gap: 0 24px; align-items: center; width: 100%; max-width: 690px; padding: 14px 20px calc(10px + env(safe-area-inset-bottom)); }
+    .gk-sum > .gk-result { grid-row: 1 / 3; }
+    .gk-sum .gk-result-ic { display: none; }
+    html[data-installed] .gk-sum > .gk-stack:last-child { margin: 0; padding: 0; bottom: 0; }
+    /* signing in: who asks on one side, the fields on the other */
+    html[data-installed] .gk-box.gk-auth { display: grid; grid-template-columns: 2fr 3fr; gap: 4px 28px; align-content: safe center; width: 100vw; max-width: none; height: 100dvh; margin-inline: -16px; padding: 12px 28px calc(12px + env(safe-area-inset-bottom)); border-radius: 0; }
+    .gk-auth > * { grid-column: 1; }
+    .gk-auth > .gk-form { grid-area: 1 / 2 / 9 / 3; align-self: center; grid-template-columns: 1fr 1fr; padding-inline-end: 28px; }
+    .gk-auth > .gk-form > * { grid-column: 1 / -1; }
+    .gk-auth:has(.gk-check) > .gk-form > .gk-field { grid-column: auto; align-content: start; }
+    .gk-auth:has(.gk-providers) .gk-auth-brand p { display: none; }
+    .gk-auth .gk-auth-brand img { width: 46px; height: 46px; }
+    html[data-keyboard] .gk-auth > :not(.gk-form, .gk-x) { display: none; }
+    html[data-keyboard] .gk-box.gk-auth { grid-template-columns: 1fr; align-content: start; }
+    html[data-keyboard] .gk-auth > .gk-form { grid-area: 1 / 1; }
+}
+
+/* ---------- the lessons of the games (learn.js) have a page of their own: the bar and the buttons stay, the rest scrolls if it must */
+html[data-installed] :is(.lrn, .learn) { display: flex; flex-direction: column; overflow: hidden; }
+html[data-installed] :is(.lrn-bar, .learn-bar) { position: static; flex: none; gap: 4px; width: 100%; max-width: none; min-height: 54px; padding: calc(5px + env(safe-area-inset-top)) 8px 5px; }
+html[data-installed] .lrn-back { display: flex; align-items: center; justify-content: center; width: 44px; height: 44px; min-width: 0; min-height: 0; padding: 0; font-size: 0; background: none; border: 0; box-shadow: none; }
+html[data-installed] .lrn-back::before { content: ''; width: 11px; height: 11px; margin-left: 5px; border: solid currentColor; border-width: 0 0 2.4px 2.4px; border-radius: 1px; transform: rotate(45deg); }
+html[data-installed] .learn-bar .icon-btn { width: 44px; height: 44px; }
+html[data-installed] :is(.lrn-title, .learn-title) { font-size: 1.2rem; }
+html[data-installed] :is(.lrn-body, .learn-body) { flex: 1; min-height: 0; width: 100%; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: none; padding-bottom: calc(14px + env(safe-area-inset-bottom)); }
+html[data-installed] :is(.lrn-body, .learn-body)::-webkit-scrollbar { display: none; }
+html[data-installed] :is(.lrn-body, .learn-body):has(> .lrn-nav, > .learn-nav) { display: flex; flex-direction: column; }
+html[data-installed] :is(.lrn-body, .learn-body):has(> .lrn-nav, > .learn-nav) > * { flex: none; width: 100%; }
+html[data-installed] :is(.lrn-nav, .learn-nav) { position: sticky; bottom: 0; z-index: 4; margin-top: auto; }
+@media (min-width: 700px) and (min-height: 600px) {
+    html[data-installed] :is(.lrn-body, .learn-body) { max-width: 760px; padding-inline: 24px; }
+    html[data-installed] :is(.lrn-list, .learn-list) { grid-template-columns: 1fr 1fr; gap: 12px; }
+    html[data-installed] :is(.lrn-board, .lrn-sea, .lrn-stage, .learn-board) { max-width: min(600px, 100dvh - 400px); }
+    html[data-installed] :is(.lrn-text, .learn-text) { font-size: 1.2rem; }
+}
+@media (orientation: landscape) and (max-height: 560px) and (min-width: 560px) {
+    html[data-installed] :is(.lrn-body, .learn-body) { max-width: none; padding: 0 20px calc(8px + env(safe-area-inset-bottom)); }
+    html[data-installed] :is(.lrn-list, .learn-list) { grid-template-columns: 1fr 1fr; }
+    /* a lesson: the board stays on the left, the texts and the buttons on the right */
+    html[data-installed] :is(.lrn-body, .learn-body):has(> .lrn-nav, > .learn-nav) { --lrn-side: calc(100dvh - 66px - env(safe-area-inset-bottom)); padding-inline-start: calc(20px + env(safe-area-inset-left) + var(--lrn-side) + 24px); }
+    html[data-installed] :is(.lrn-body, .learn-body):has(> .lrn-nav, > .learn-nav) > :is(.lrn-board, .lrn-sea, .lrn-stage, .learn-board, div:not([class])) { position: absolute; top: 54px; inset-inline-start: calc(20px + env(safe-area-inset-left)); width: var(--lrn-side); max-width: none; margin: 0; }
+    html[data-installed] .learn-body .learn-board:not(.learn-band) { height: var(--lrn-side); }
+    html[data-installed] :is(.lrn-dots, .learn-dots) { margin-top: auto; }
+    html[data-installed] :is(.lrn-nav, .learn-nav) { max-width: none; margin-bottom: auto; margin-top: 4px; }
+    html[data-installed] :is(.lrn-text, .learn-text) { min-height: 0; margin-bottom: 8px; }
+    html[data-installed] :is(.lrn-tools, .learn-pad) { margin-bottom: 4px; }
+}
+
+/* ---------- the dialogs of the games themselves: on a phone they are sheets, their title and the way out stay in sight */
+html[data-installed] .modal { overscroll-behavior: contain; }
+html[data-installed] .modal > :is(.modal-content, .box) { overscroll-behavior: contain; scrollbar-width: none; padding-top: 26px; } /* what stays sticks under the padding: hence the -26px */
+html[data-installed] .modal > :is(.modal-content, .box)::-webkit-scrollbar { display: none; }
+html[data-installed] .modal > * > :is(.modal-close, .zoom-close, .box-x) { position: sticky; inset: -18px auto auto; z-index: 4; display: grid; place-items: center; flex: none; width: 40px; height: 40px; margin: -10px -10px -30px auto; padding: 0; border: 0; border-radius: 50%; background: var(--surface-2, var(--surface)); color: inherit; opacity: 1; cursor: pointer; }
+html[data-installed] .modal > * > .box-x svg { width: 18px; height: 18px; }
+html[data-installed] .modal > * > :is(.modal-close, .zoom-close, .box-x) ~ h3:first-of-type { position: sticky; top: -26px; z-index: 3; margin: -10px -6px 0; padding: 12px 44px 10px 6px; background: var(--gk-sheet, var(--surface)); }
+[dir="rtl"][data-installed] .modal > * > :is(.modal-close, .zoom-close, .box-x) ~ h3:first-of-type { padding-inline: 6px 44px; }
+html[data-installed] .lang-options > *, html[data-installed] .menu-list > * { min-height: 48px; }
+
+@media (max-width: 560px) {
+    html[data-installed] .modal:has(> .modal-content) { place-items: end center; align-items: end; padding: 0; }
+    html[data-installed] .modal > .modal-content { width: 100%; max-width: none; max-height: calc(100dvh - 28px - env(safe-area-inset-top)); border-radius: 24px 24px 0 0; border-inline: 0; border-bottom: 0; padding: 26px 18px calc(18px + env(safe-area-inset-bottom)); animation: gk-sheet .22s ease; }
+    html[data-installed] .modal > .modal-content::before, html[data-installed] .modal > .box::before { content: ''; display: block; flex: none; width: 38px; height: 4px; margin: -17px auto 13px; border-radius: 9px; background: color-mix(in srgb, currentColor 25%, transparent); }
+}
+@keyframes gk-sheet { from { transform: translateY(40px); opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { html[data-installed] .modal > .modal-content { animation: none; } }
+
+/* ---------- a phone held sideways */
+@media (orientation: landscape) and (max-height: 560px) and (min-width: 560px) {
+    /* little is left over the keyboard: the field being written, without the bar and the titles */
+    html[data-installed][data-keyboard] .gk-bar { display: none; }
+    html[data-installed][data-keyboard] .gk-page > .gk-top { display: none; }
+    html[data-installed][data-keyboard] .gk-online #step-name.active { flex-flow: row wrap; align-items: center; gap: 0 10px; max-width: 620px; min-height: 0; padding-top: 10px; }
+    html[data-installed][data-keyboard] .gk-online #step-name > :is(h2, h3, p) { display: none; }
+    html[data-installed][data-keyboard] .gk-online #step-name > input { flex: 1; width: auto; min-width: 0; margin: 0; }
+    html[data-installed][data-keyboard] .gk-online #step-name > .btn { flex: none; width: auto; margin: 0; }
+    /* the room that waits for a friend: who is awaited on the left, the code and what to do with it on the right */
+    html[data-installed] #screen-waiting.active .waiting-container { display: grid; grid-template: auto auto auto / 1fr 1fr; align-content: center; align-items: center; justify-items: center; gap: 6px 28px; width: 100%; max-width: 720px; padding-block: 8px; }
+    html[data-installed] #screen-waiting .brand-mark { display: none; }
+    html[data-installed] #screen-waiting :is(#waiting-art, .radar) { grid-area: 1 / 1; margin: 0; }
+    html[data-installed] #waiting-title { grid-area: 2 / 1; margin: 0; }
+    html[data-installed] #waiting-public-desc { grid-area: 3 / 1; margin: 0; align-self: start; }
+    html[data-installed] #waiting-private { grid-area: 1 / 2 / 3 / 3; align-self: end; margin: 0; }
+    html[data-installed] #screen-waiting .waiting-actions { grid-area: 3 / 2; align-self: start; margin: 0; }
+    html[data-installed] #screen-waiting .gk-alone { grid-column: 1 / -1; margin: 8px 0 0; }
+    html[data-installed] #screen-waiting .waiting-container:has(.gk-alone) :is(#waiting-art, .radar) { display: none; }
+    html[data-installed] #screen-waiting .waiting-container:has(#waiting-private.hidden) .waiting-actions { grid-area: 1 / 2 / 4 / 3; align-self: center; }
+}
+
+/* ---------- the chat of a game on a phone held sideways: with the keyboard open only the last messages and the field have room */
+@media (orientation: landscape) and (max-height: 560px) and (min-width: 560px) {
+    html[data-installed][data-keyboard] #screen-game .side-panel:has(.chat:not(.hidden)) { position: fixed; inset: 0; z-index: 90; width: 100%; height: 100dvh; max-height: none; padding: 0; transform: none; border: 0; border-radius: 0; background: var(--bg); }
+    html[data-installed][data-keyboard] #screen-game .side-inner { display: flex; flex-direction: column; width: 100%; height: 100%; max-width: none; margin: 0; padding: calc(4px + env(safe-area-inset-top)) calc(12px + env(safe-area-inset-right)) 6px calc(12px + env(safe-area-inset-left)); }
+    html[data-installed][data-keyboard] #screen-game .side-inner > :not(.chat) { display: none; }
+    html[data-installed][data-keyboard] #screen-game .chat:not(.hidden) { position: static; display: flex; flex-direction: column; flex: 1; width: 100%; height: auto; min-height: 0; max-height: none; margin: 0; padding: 0; transform: none; border: 0; box-shadow: none; background: none; }
+    html[data-installed][data-keyboard] #screen-game .chat > :not(.chat-list, .chat-form) { display: none; }
+    html[data-installed][data-keyboard] #screen-game .chat-list { flex: 1 1 0; min-height: 0; max-height: none; }
+    html[data-installed][data-keyboard] #screen-game .chat-form { flex: none; margin: 4px 0 0; padding: 0; }
+}

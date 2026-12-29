@@ -944,6 +944,7 @@ function setupOnlineSession(code, token, slot, isPublic) {
         $('waiting-private').classList.remove('hidden');
         $('display-code').textContent = code;
     }
+    $('btn-share-link').classList.toggle('hidden', !!isPublic); // the code is for a friend, not for whoever turns up
 
     showScreen('waiting');
     if (K) waitingArt();
@@ -1452,7 +1453,8 @@ function resetToLobby() {
 
 function requestLeave() {
     if (!session) return;
-    const started = session.status === 'playing' && (session.mode === 'online' || session.moves.length > 0);
+    const run = !!session.kit && session.kit.mode === 'survival' && session.kit.round > 0; // leaving ends the run, also before the first move
+    const started = session.status === 'playing' && (session.mode === 'online' || run || session.moves.length > 0);
     if (started) openConfirm(t('confirm_leave_title'), t('confirm_leave_text'), t('leave'), leaveGame);
     else leaveGame();
 }
@@ -1486,7 +1488,7 @@ window.onAndroidBack = function () {
         requestLeave();
         return true;
     }
-    return false;
+    return K.app.back();
 };
 
 // Hint & Undo
@@ -1845,7 +1847,21 @@ document.addEventListener('DOMContentLoaded', () => {
 // ==================== GAMEKIT ====================
 let kitPanel = null;
 
+/** The home of the installed game (../gamekit/app.js): what is of this game in it. */
+function showApp() {
+    const kt = K.ui.t;
+    K.app.lobby({
+        art: $('logo-faces'),
+        play: () => [
+            ['robot', t('tab_ai'), kt('training_short'), () => K.app.panel('ai')],
+            ['device', t('tab_local'), kt('two_players'), () => K.app.panel('local')],
+        ],
+        settings: () => [['palette', t('appearance'), null, () => document.querySelector('#screen-lobby [data-open-style]').click()]],
+    });
+}
+
 function mountKitPanel() {
+    if (K.app.on) return showApp();
     const fresh = K.panel(); // drawn again in the new language
     if (kitPanel) kitPanel.replaceWith(fresh);
     else document.querySelector('.lobby-panel').prepend(fresh);
@@ -1994,6 +2010,7 @@ function renderLogoFaces() {
 window.onLanguageChanged = function (lang) {
     $('random-desc').textContent = t('random_desc', {language: languageName()});
     if (kitPanel) mountKitPanel();
+    if (window.GameKit && K.app.on && $('gk-app')) showApp();
     if (playerName) {
         const greeting = $('greeting-text');
         if (greeting) greeting.textContent = t('greeting', {name: playerName});

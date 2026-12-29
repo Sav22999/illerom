@@ -4,6 +4,7 @@
 
     const T = {
         en: {
+            free_short: 'Pick the theme and the pieces',
             // The same words as in the other games
             close: 'Close', cancel: 'Cancel', settings: 'Settings', leave: 'Back to menu', pause: 'Pause', resume: 'Resume', paused: 'Paused', theme: 'Theme', theme_auto: 'Automatic', theme_light: 'Light',
             theme_dark: 'Dark', language: 'Language', version: 'Version', release_notes: 'Release notes', donate: 'Donate', donate_title: 'Support the project', donate_modal_title: 'Support the project',
@@ -60,6 +61,7 @@
             survival_text: 'One puzzle after another, each with more pieces and less time for each piece. The run ends when the time of a round is over.',
         },
         it: {
+            free_short: 'Scegli tu tema e pezzi',
             // The same words as in the other games
             close: 'Chiudi', cancel: 'Annulla', settings: 'Impostazioni', leave: 'Torna al menu', pause: 'Pausa', resume: 'Riprendi', paused: 'In pausa', theme: 'Tema', theme_auto: 'Automatico',
             theme_light: 'Chiaro', theme_dark: 'Scuro', language: 'Lingua', version: 'Versione', release_notes: 'Note di rilascio', donate: 'Donazione', donate_title: 'Sostieni il progetto',
@@ -117,6 +119,7 @@
             survival_text: 'Un puzzle dopo l’altro, ognuno con più pezzi e meno tempo per ogni pezzo. La serie finisce quando scade il tempo di un round.',
         },
         es: {
+            free_short: 'Tú eliges tema y piezas',
             // The same words as in the other games
             close: 'Cerrar', cancel: 'Cancelar', settings: 'Ajustes', leave: 'Volver al menú', pause: 'Pausa', resume: 'Reanudar', paused: 'En pausa', theme: 'Tema', theme_auto: 'Automático',
             theme_light: 'Claro', theme_dark: 'Oscuro', language: 'Idioma', version: 'Versión', release_notes: 'Notas de la versión', donate: 'Donación', donate_title: 'Apoya el proyecto',
@@ -174,6 +177,7 @@
             survival_text: 'Un rompecabezas tras otro, cada uno con más piezas y menos tiempo por pieza. La racha termina cuando se acaba el tiempo de una ronda.',
         },
         fr: {
+            free_short: 'À toi le thème et les pièces',
             // The same words as in the other games
             close: 'Fermer', cancel: 'Annuler', settings: 'Réglages', leave: 'Retour au menu', pause: 'Pause', resume: 'Reprendre', paused: 'En pause', theme: 'Thème', theme_auto: 'Automatique',
             theme_light: 'Clair', theme_dark: 'Sombre', language: 'Langue', version: 'Version', release_notes: 'Notes de version', donate: 'Faire un don', donate_title: 'Soutenir le projet',
@@ -232,6 +236,7 @@
             survival_text: 'Un puzzle après l’autre, chacun avec plus de pièces et moins de temps par pièce. La série se termine quand le temps d’une manche est écoulé.',
         },
         de: {
+            free_short: 'Motiv und Teile wählst du',
             // The same words as in the other games
             close: 'Schließen', cancel: 'Abbrechen', settings: 'Einstellungen', leave: 'Zurück zum Menü', pause: 'Pause', resume: 'Weiter', paused: 'Pausiert', theme: 'Design', theme_auto: 'Automatisch',
             theme_light: 'Hell', theme_dark: 'Dunkel', language: 'Sprache', version: 'Version', release_notes: 'Versionshinweise', donate: 'Spenden', donate_title: 'Projekt unterstützen',

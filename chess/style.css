@@ -4195,3 +4195,24 @@ body.chat-open .chat-backdrop {
 .wait-square.dark { background: var(--sq-dark); }
 .wait-square .pc { width: 88px; height: 88px; animation: wait-piece .4s cubic-bezier(.3, 1.4, .5, 1); }
 @keyframes wait-piece { from { transform: translateY(-14px) scale(.7); opacity: 0; } }
+
+/* ---------- The installed game: no words too small to read; on a phone held sideways the board takes the whole height and the rest stands beside it */
+html[data-installed] .action-btn { font-size: 11px; }
+
+@media (orientation: landscape) and (max-height: 560px) and (min-width: 560px) {
+    html[data-installed] #screen-game.active { --board-size: calc(100dvh - 12px - var(--safe-top) - var(--safe-bottom)) !important; display: grid; grid-template: auto auto minmax(0, 1fr) auto / auto minmax(0, 1fr); column-gap: 12px; padding-inline-start: 8px; }
+    html[data-installed] :is(.game-body, .board-area, .board-column) { display: contents; }
+    html[data-installed] .board-wrap { grid-area: 1 / 1 / 5 / 2; align-self: center; margin-top: var(--safe-top); margin-bottom: var(--safe-bottom); box-shadow: none; }
+    html[data-installed] .game-header { grid-area: 1 / 2; padding: calc(4px + var(--safe-top)) 8px 4px 0; background: none; border: 0; }
+    html[data-installed] #bar-top { grid-area: 2 / 2; }
+    html[data-installed] #bar-bottom { grid-area: 4 / 2; margin-bottom: calc(6px + var(--safe-bottom)); }
+    html[data-installed] :is(#bar-top, #bar-bottom) { padding-inline-end: 12px; }
+    html[data-installed] .side-panel { grid-area: 3 / 2; min-height: 0; padding: 6px 12px 6px 0; background: none; border: 0; display: flex; }
+    html[data-installed] .side-inner { max-width: none; width: 100%; min-height: 0; margin: 0; }
+    html[data-installed] .tip-card { flex: 0 1 auto; min-height: 0; overflow-y: auto; }
+    html[data-installed] .moves-wrap { margin-top: auto; }
+    html[data-installed] .game-actions { flex: none; }
+    html[data-installed] .banner { position: absolute; z-index: 5; top: calc(6px + var(--safe-top)); inset-inline-start: 8px; width: var(--board-size); }
+    html[data-installed] :is(.game-title, .mode-badge) { display: none; }
+    html[data-installed] .action-btn { padding-inline: 2px; font-size: 10.5px; letter-spacing: -.03em; }
+}

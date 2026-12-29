@@ -1,6 +1,6 @@
 <?php
 $description = 'Free online four in a row: play a friend with a room code, a random opponent, on the same device or against the computer. Customise disc colors, clock and chat. No sign-up.';
-$v = '1.6.0.0';
+$v = '1.7.0.0';
 require dirname(__DIR__) . '/gamekit/boot.php';
 $icon = fn($d, $size = 18, $sw = 2.2) => '<svg viewBox="0 0 24 24" width="' . $size . '" height="' . $size . '" fill="none" stroke="currentColor" stroke-width="' . $sw . '" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' . $d . '</svg>';
 $ICON_CLOSE = $icon('<path d="M6 6l12 12M18 6L6 18"/>', 20, 2.4);
@@ -31,6 +31,7 @@ $timeChips = function ($name, $default) {
 <html lang="en">
 <head>
     <meta charset="UTF-8">
+    <script src="../assets/installed.js?v=1"></script>
     <script>
         // The address of before (../connect-four/): only the apps installed then stay there. A browser gets here with what was
         // saved for working offline, which goes away: then the server sends it to the new address, still signed in
@@ -516,7 +517,7 @@ $timeChips = function ($name, $default) {
                         </div>
                         <ol class="chat-list" id="chat-list"></ol>
                         <form class="chat-form" id="chat-form" autocomplete="off">
-                            <input type="text" id="chat-input" maxlength="200" data-i18n-placeholder="chat_placeholder"
+                            <input type="text" id="chat-input" maxlength="200" enterkeyhint="send" data-i18n-placeholder="chat_placeholder"
                                    placeholder="Write a message…">
                             <button type="submit" class="chat-send"
                                     data-i18n-title="chat_send"><?= $icon('<path d="M22 2L11 13M22 2l-7 20-4-9-9-4z"/>', 16, 2) ?></button>

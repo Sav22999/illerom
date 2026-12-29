@@ -19,6 +19,7 @@ window.GameKit = (function () {
     const I18N = window.GameKitI18n;
     const Art = window.GameKitBadges;
     let A = {lang: () => 'en'}; // what the game gave to start()
+    const app = () => window.GameKitApp || {on: false, back: () => false, changed() {}}; // the home of the installed games (app.js), written after this file
     const lang = () => String(A.lang()).slice(0, 2);
     const t = (k, v) => I18N.t(lang(), k + (v && v.n === 1 && I18N.has(lang(), k + '_one') ? '_one' : ''), v); // "1 day", not "1 days"
 
@@ -104,6 +105,17 @@ window.GameKit = (function () {
         key: '<circle cx="8" cy="15" r="4"/><path d="M11 12l9-9M17 6l3 3M14 9l2 2"/>',
         // Reporting or blocking a player: a shield, as the flag is the one who resigns
         shield: '<path d="M12 3l8 3v6c0 5-3.400 8-8 9-4.600-1-8-4-8-9V6z"/><path d="M12 8v4.500M12 16h.01"/>',
+        // The sections and the settings of the installed games (app.js): the same pictures the games have for the same things
+        globe: '<circle cx="12" cy="12" r="10"/><path d="M2 12h20M12 2a15 15 0 010 20M12 2a15 15 0 000 20"/>',
+        theme: '<circle cx="12" cy="12" r="9"/><path d="M12 3a9 9 0 010 18z" fill="currentColor" stroke="none"/>',
+        help: '<circle cx="12" cy="12" r="10"/><path d="M9.1 9a3 3 0 015.8 1c0 2-3 3-3 3M12 17h.01"/>',
+        info: '<circle cx="12" cy="12" r="10"/><path d="M12 8v4M12 16h.01"/>',
+        next: '<path d="M9 18l6-6-6-6"/>',
+        device: '<rect x="5" y="2" width="14" height="20" rx="2"/><path d="M12 18h.01"/>',
+        robot: '<rect x="4" y="8" width="16" height="12" rx="3"/><path d="M12 8V4M9 14h.01M15 14h.01M2 13v3M22 13v3"/><circle cx="12" cy="3" r="1"/>',
+        palette: '<circle cx="13.5" cy="6.5" r="1.3"/><circle cx="17.5" cy="10.5" r="1.3"/><circle cx="8.5" cy="7.5" r="1.3"/><circle cx="6.5" cy="12.5" r="1.3"/><path d="M12 2C6.5 2 2 6.5 2 12s4.5 10 10 10c.9 0 1.600-.7 1.600-1.700 0-.4-.2-.8-.4-1.100-.3-.3-.4-.7-.4-1.100 0-.9.8-1.700 1.700-1.700H16c3.100 0 5.600-2.500 5.600-5.600C21.600 6 17.300 2 12 2z"/>',
+        piece: '<path d="M4 7h4.5a2.200 2.200 0 114 0H17v4.500a2.200 2.200 0 110 4V20H4z"/>',
+        gem: '<path d="M6 3h12l4 6-10 12L2 9z"/><path d="M2 9h20M12 21L8 9l4-6 4 6z"/>',
         heart: '<path d="M20.800 4.600a5.500 5.500 0 00-7.800 0L12 5.700l-1.100-1.100a5.500 5.500 0 00-7.800 7.800L12 21.200l8.800-8.800a5.500 5.500 0 000-7.800z"/>',
     };
     const icon = (name, cls) => {
@@ -127,17 +139,29 @@ window.GameKit = (function () {
         }, 2600);
     }
 
-    /** A dialog: {close, box}. opts: persistent (no Escape, no click outside), wide, full (a whole page on phones), onclose. */
+    /**
+     * A dialog: {close, box}. opts: persistent (no Escape, no click outside), wide, full (a whole page on phones), onclose,
+     * back (what the back of the system does in a persistent one). In the installed games a full one is an inner screen: its
+     * title and the way back stay at the top (title), and only what is under them scrolls.
+     */
     function modal(content, opts) {
         opts = opts || {};
-        const box = h('div.gk-box' + (opts.wide ? '.gk-wide' : '') + (opts.full ? '.gk-full' : ''), {role: 'dialog', 'aria-modal': 'true'},
-            opts.persistent ? null : h('button.gk-x', {type: 'button', 'aria-label': t('close'), onclick: () => close()}, icon('close')), content);
+        const screen = opts.full && app().on, prev = app().on && opts.previous; // previous: the screen this one was opened from
+        const x = opts.persistent ? null : h('button.gk-x' + (prev ? '.gk-prev' : ''), {
+            type: 'button', 'aria-label': t(screen || prev ? 'back' : 'close'), onclick: () => {
+                close();
+                if (prev) prev();
+            }
+        }, icon(screen || prev ? 'back' : 'close'));
+        const box = h('div.gk-box' + (opts.wide ? '.gk-wide' : '') + (opts.full ? '.gk-full' : '') + (opts.cls || ''), {role: 'dialog', 'aria-modal': 'true'},
+            screen ? [h('header.gk-top', x, h('h2', opts.title || '')), h('div.gk-scroll', content)] : [x, content]);
         const m = h('div.gk-modal', {
             onclick: e => {
                 if (e.target === m && !opts.persistent) close();
             }
         }, box);
         if (C.accent) m.style.setProperty('--gk-accent', C.accent);
+        m.gkBack = opts.back;
         const key = e => {
             if (e.key === 'Escape' && !opts.persistent && m === document.body.querySelector('.gk-modal:last-of-type')) {
                 e.stopPropagation();
@@ -148,7 +172,8 @@ window.GameKit = (function () {
         document.body.appendChild(m);
         document.addEventListener('keydown', key, true);
         const first = box.querySelector('input, button:not(.gk-x)');
-        if (first && !opts.nofocus) first.focus({preventScroll: true});
+        // In the installed games the keyboard opens when a field is tapped, not over a dialog nobody has read yet
+        if (first && !opts.nofocus && !(app().on && first.matches('input'))) first.focus({preventScroll: true});
         let open = true;
 
         function close() {
@@ -491,6 +516,7 @@ window.GameKit = (function () {
         }
         tellPlayGames();
         if (A.onChange) A.onChange();
+        if (app().on) app().changed();
     }
 
     // ---------------------------------------------------------------- Google Play Games (the Android apps that have it)
@@ -820,7 +846,7 @@ window.GameKit = (function () {
             rankUp ? h('p.gk-rankup', icon('bolt'), t('rank_up', {rank: rankName(r)})) : null,
             !signedIn() && config.accounts ? h('button.gk-btn.gk-soft.gk-block', {type: 'button', onclick: close(() => showSignIn('register'))}, icon('user'), t('summary_guest')) : null),
             extra, actions], {
-            persistent: true, nofocus: true, onclose: () => {
+            cls: '.gk-sum', persistent: true, nofocus: true, back: () => m.close(), onclose: () => {
                 if (next) next(); else if (A.home) A.home();
                 out.done.then(showFreshBadges);
             }
@@ -848,10 +874,10 @@ window.GameKit = (function () {
             }
             return h('section.gk-lvg.gk-t' + tier, h('header', tierChip(tier), h('span.gk-muted', `${first}–${last}`)), h('div.gk-lvs', cells));
         });
-        const m = modal([h('h3', t('mode_levels')),
+        const m = modal([app().on ? null : h('h3', t('mode_levels')),
             h('p.gk-muted', t('levels_progress', {n: v.maxLevel, of: R.levels, stars: total, max: R.levels * 3})),
             h('div.gk-xp-bar', h('i', {style: {width: Math.round(v.maxLevel * 100 / R.levels) + '%'}})),
-            h('div.gk-levels', groups)], {wide: true, full: true, nofocus: true});
+            h('div.gk-levels', groups)], {wide: true, full: true, nofocus: true, title: t('mode_levels')});
         const now = m.box.querySelector('.gk-now') || m.box.querySelector('.gk-lv.gk-done:last-of-type');
         if (now) requestAnimationFrame(() => now.scrollIntoView({block: 'center'}));
     }
@@ -939,7 +965,7 @@ window.GameKit = (function () {
         },
         async hello() {
             const s = S;
-            if (!s || s.mode !== 'online' || !signedIn()) return null;
+            if (!s || s.mode !== 'online' || !signedIn() || !csrf) return null; // reloaded during a game: start() asks again
             try {
                 const d = await api('room.hello', {room: s.room});
                 if (d.players.length && S === s) {
@@ -985,16 +1011,29 @@ window.GameKit = (function () {
     const field = (label, input, hint) => h('label.gk-field', h('span', label), input, hint ? h('small.gk-muted', hint) : null);
     const input = (type, value, auto, more) => h('input', Object.assign({type, value: value || '', autocomplete: auto, autocapitalize: 'none', spellcheck: 'false'}, more || {}));
     const usernameInput = v => input('text', v, 'username', {maxlength: 20, pattern: '[A-Za-z0-9_]{3,20}'});
+    /** In the installed games the notice opens in an inner screen, over the form being filled in. */
+    const privacyHere = e => {
+        if (!app().on) return;
+        e.preventDefault();
+        app().privacy();
+    };
     const privacyCheck = () => {
         const box = h('input', {type: 'checkbox'});
-        return {box, el: h('label.gk-check', box, h('span', t('privacy_a'), h('a', {href: 'privacy.html', target: '_blank', rel: 'noopener'}, t('privacy_b'))))};
+        return {box, el: h('label.gk-check', box, h('span', t('privacy_a'), h('a', {href: 'privacy.html', target: '_blank', rel: 'noopener', onclick: privacyHere}, t('privacy_b'))))};
     };
 
     function form(submitLabel, fields, onsubmit, more) {
         const err = h('p.gk-error', {role: 'alert', hidden: true});
         const submit = h('button.gk-btn.gk-primary.gk-block', {type: 'submit'}, submitLabel);
         const f = h('form.gk-form', {
-            novalidate: true, onsubmit: async e => {
+            // The key of the keyboard goes to the next empty field, the last one sends
+            novalidate: true, onkeydown: e => {
+                if (!app().on || e.key !== 'Enter' || e.isComposing || !e.target.matches('.gk-field input')) return;
+                const next = [...f.querySelectorAll('.gk-field input')].find(i => !i.value && i !== e.target);
+                if (!next) return;
+                e.preventDefault();
+                next.focus();
+            }, onsubmit: async e => {
                 e.preventDefault();
                 err.hidden = true;
                 try {
@@ -1005,8 +1044,15 @@ window.GameKit = (function () {
                 }
             }
         }, fields, err, submit, more);
+        const all = [...f.querySelectorAll('.gk-field input')];
+        all.forEach((i, k) => i.setAttribute('enterkeyhint', k < all.length - 1 ? 'next' : 'go'));
         return f;
     }
+
+    /** Signing in, registering, a forgotten password: a dialog on the site, one whole screen in the installed games. */
+    const authModal = (title, text, content, opts) => app().on
+        ? modal([h('div.gk-auth-brand', h('img', {src: 'icons/icon-192.png', alt: '', width: 60, height: 60}), h('h3', title), text ? h('p', text) : null), content], Object.assign({}, opts, {cls: '.gk-auth' + (opts && opts.cls || '')}))
+        : modal([h('h3', title), text ? h('p.gk-muted', text) : null, content]);
 
     const G_LOGO = '<svg viewBox="0 0 48 48" width="20" height="20" aria-hidden="true"><path fill="#EA4335" d="M24 9.5c3.5 0 6.6 1.2 9.1 3.6l6.8-6.8C35.8 2.4 30.3 0 24 0 14.6 0 6.6 5.4 2.6 13.3l7.9 6.1C12.4 13.7 17.7 9.5 24 9.5z"/><path fill="#4285F4" d="M46.1 24.5c0-1.6-.1-3.1-.4-4.5H24v9h12.4c-.5 2.9-2.2 5.3-4.6 6.9l7.4 5.8c4.3-4 6.9-9.900 6.9-17.200z"/><path fill="#FBBC05" d="M10.5 28.6c-.5-1.4-.8-2.9-.8-4.6s.3-3.2.8-4.6l-7.9-6.1C1 16.6 0 20.2 0 24s1 7.4 2.6 10.7l7.9-6.1z"/><path fill="#34A853" d="M24 48c6.5 0 11.9-2.1 15.9-5.8l-7.4-5.8c-2.1 1.4-4.8 2.3-8.5 2.3-6.3 0-11.6-4.2-13.5-10l-7.9 6.1C6.6 42.6 14.6 48 24 48z"/></svg>';
     const inApp = /App\/Android/.test(navigator.userAgent);
@@ -1080,23 +1126,23 @@ window.GameKit = (function () {
         pollInvites();
     }
 
-    function showSignIn(mode, why) {
+    function showSignIn(mode, why, address, still) {
         mode = mode === 'register' || mode === 'login' ? mode : store.get('authMode', 'register');
         if (!config.accounts) return toast(t('accounts_off'), 'bad');
-        const name = input('text', '', 'name', {autocapitalize: 'words'}), username = usernameInput(), email = input('email', '', 'email'), pw = input('password', '', mode === 'login' ? 'current-password' : 'new-password');
+        const name = input('text', '', 'name', {autocapitalize: 'words'}), username = usernameInput(), email = input('email', address, 'email'), pw = input('password', '', mode === 'login' ? 'current-password' : 'new-password');
         const privacy = privacyCheck();
         const gslot = googleOn() ? h('div.gk-gslot') : null;
         const sav = window.Identity ? window.Identity.button(config.savAccount) : null;
         const v = view();
         // As in SavOffice: email and password first, then "or" and the other ways (SavAccount, Google)
         const others = gslot || sav;
-        const m = modal([h('h3', t('account')), h('p.gk-muted', why || (v.xp && mode === 'register' ? t('account_pitch_have', {xp: num(v.xp), coins: num(v.coins)}) : t('account_pitch'))),
+        const m = authModal(app().on ? C.name : t('account'), why || (v.xp && mode === 'register' ? t('account_pitch_have', {xp: num(v.xp), coins: num(v.coins)}) : t('account_pitch')), [
             h('div.gk-seg', {role: 'tablist'}, [['register', 'sign_up'], ['login', 'sign_in']].map(([k, label]) => h('button' + (k === mode ? '.sel' : ''), {
                 type: 'button', role: 'tab', 'aria-selected': String(k === mode), onclick: () => {
                     if (k === mode) return;
                     store.set('authMode', k);
                     m.close();
-                    showSignIn(k, why);
+                    showSignIn(k, why, email.value, true);
                 }
             }, t(label)))),
             form(t(mode === 'login' ? 'sign_in' : 'sign_up'), [
@@ -1119,7 +1165,7 @@ window.GameKit = (function () {
             }, t('forgot')) : null),
             others ? h('div.gk-divider', h('span', t('or'))) : null,
             others ? h('div.gk-providers', sav, gslot) : null,
-            others ? h('p.gk-muted.gk-small.gk-center', googleOn() ? t('providers_note') : t('providers_note').replace(/ (?:or|o|ou|oder|или|أو|或) Google/, '')) : null]);
+            others ? h('p.gk-muted.gk-small.gk-center', googleOn() ? t('providers_note') : t('providers_note').replace(/ (?:or|o|ou|oder|или|أو|或) Google/, '')) : null], {cls: still ? '.gk-still' : ''});
         if (gslot) googleButton(gslot, cred => googleSignIn(cred, m), mode === 'login' ? 'continue_with' : 'signup_with');
     }
 
@@ -1133,7 +1179,7 @@ window.GameKit = (function () {
             if (e.code !== 'needs_signup') return toast(e.message, 'bad');
             // A new account: the username and the privacy notice come first
             const privacy = privacyCheck(), username = usernameInput();
-            const s = modal([h('h3', t('create_title')), h('p.gk-muted', [e.data.name, e.data.email].filter(Boolean).join(' · ')),
+            const s = authModal(t('create_title'), [e.data.name, e.data.email].filter(Boolean).join(' · '), [
                 form(t('sign_up'), [field(t('username'), username, t('username_hint')), privacy.el], async () => {
                     if (!privacy.box.checked) throw new Error(t('err_privacy_required'));
                     const d = await api('auth.google', {credential, acceptPrivacy: true, username: username.value});
@@ -1188,11 +1234,11 @@ window.GameKit = (function () {
 
     function showForgot(address) {
         const email = input('email', address, 'email');
-        const m = modal([h('h3', t('forgot_title')), h('p.gk-muted', t('forgot_text')), form(t('forgot_send'), [field(t('email'), email)], async () => {
+        const m = authModal(t('forgot_title'), t('forgot_text'), [form(t('forgot_send'), [field(t('email'), email)], async () => {
             await api('auth.forgot', {email: email.value, lang: lang()});
             m.close();
             modal([h('div.gk-result', h('div.gk-result-ic.gk-ok', icon('mail')), h('h3', t('forgot_title')), h('p.gk-muted', t('forgot_sent', {email: email.value.trim()})))]);
-        })]);
+        })], {previous: () => showSignIn('login', null, email.value)});
     }
 
     /** The links of the emails: ?verify=… confirms the address, ?reset=… asks for a new password. Both ask with a button. */
@@ -1220,7 +1266,7 @@ window.GameKit = (function () {
             return;
         }
         const pw = input('password', '', 'new-password');
-        const m = modal([h('h3', t('reset_title')), h('p.gk-muted', t('reset_text')), form(t('save'), [field(t('password_new'), pw, t('password_hint'))], async () => {
+        const m = authModal(t('reset_title'), t('reset_text'), [form(t('save'), [field(t('password_new'), pw, t('password_hint'))], async () => {
             const d = await api('auth.reset', {token: reset, password: pw.value});
             m.close();
             await afterSignIn(d);
@@ -1230,6 +1276,7 @@ window.GameKit = (function () {
     // ---------------------------------------------------------------- the profile: badges, history, friends, shop, account
     function showProfile(tab) {
         if (!signedIn()) return showSignIn();
+        if (app().on) return app().profile(tab);
         tab = typeof tab === 'string' ? tab : 'badges';
         const body = h('div.gk-tabbody');
         const tabs = h('div.gk-seg.gk-tabs', {role: 'tablist'});
@@ -1380,7 +1427,7 @@ window.GameKit = (function () {
                 }
             })]);
         };
-        put(body, user.isAdmin ? h('a.gk-btn.gk-soft.gk-block.gk-admin', {href: 'admin.php'}, icon('gear'), t('admin_area')) : null, h('dl.gk-facts-list', h('dt', t('name')), h('dd', user.name), h('dt', t('username')), h('dd', user.username || '—'), h('dt', t('email')), h('dd', user.email)),
+        put(body, user.isAdmin && !app().on ? h('a.gk-btn.gk-soft.gk-block.gk-admin', {href: 'admin.php'}, icon('gear'), t('admin_area')) : null, h('dl.gk-facts-list', h('dt', t('name')), h('dd', user.name), h('dt', t('username')), h('dd', user.username || '—'), h('dt', t('email')), h('dd', user.email)),
             h('div.gk-menu',
                 row('user', t('name_change'), () => {
                     const name = input('text', user.name, 'name', {autocapitalize: 'words'});
@@ -1412,8 +1459,9 @@ window.GameKit = (function () {
                         forgetDevice();
                         toast(t('deleted'), 'ok');
                     });
+                    [...document.querySelectorAll('.gk-form [type=submit]')].pop().classList.replace('gk-primary', 'gk-danger');
                 }, true)),
-            h('p.gk-muted.gk-small', h('a', {href: 'privacy.html', target: '_blank', rel: 'noopener'}, 'Privacy')));
+            app().on ? null : h('p.gk-muted.gk-small', h('a', {href: 'privacy.html', target: '_blank', rel: 'noopener'}, 'Privacy')));
     }
 
     // ---------------------------------------------------------------- start
@@ -1428,6 +1476,7 @@ window.GameKit = (function () {
      *   survivalText()  how one loses in Survival, in the words of the game (optional)
      *   levels()        opens the game's own list of the Levels, in place of the kit's (optional: Jigsaw groups them in worlds);
      *                   levelsName() is then what the game calls them
+     *   (the home of the installed games is given to GameKit.app: see app.js)
      *   createRoom()    opens a room against someone and resolves with its code; joinRoom(code); rematch(); onOpponent(player)
      * and tells it what happens with finish(), abandon(), tip(), online.enter()/finish()/leave(), lessonDone().
      * finish({outcome, seconds, hints, mistakes, extra}): extra is an element of the game shown in the summary.
@@ -1456,6 +1505,7 @@ window.GameKit = (function () {
         }
         changed();
         arrive();
+        if (S && S.mode === 'online' && !S.opp) online.hello();
         if (signedIn()) {
             if (log().length || spends().length) await sync();
             showFreshBadges();
@@ -1545,14 +1595,16 @@ window.GameKit = (function () {
     }
 
     /**
-     * The back button of Android (or Escape of a game): closes the last dialog of the kit. True when the kit had one open
-     * (a dialog that must be answered, such as the summary of a game, stays and the press is used up).
+     * The back button of Android (or Escape of a game): closes the last dialog of the kit; from the summary of a game it goes
+     * to the home. True when the kit had one open (one that must be answered stays, and the press is used up).
      */
     function back() {
+        const over = document.querySelector('dialog[open]'); // the ways of signing in (../identity/)
+        if (over) return over.close(), true;
         const all = document.querySelectorAll('.gk-modal');
         if (!all.length) return false;
-        const x = all[all.length - 1].querySelector('.gk-x');
-        if (x) x.click();
+        const top = all[all.length - 1], x = top.querySelector('.gk-x');
+        if (x) x.click(); else if (top.gkBack) top.gkBack();
         return true;
     }
 
@@ -1574,6 +1626,15 @@ window.GameKit = (function () {
         },
         signedIn, user: () => user, view, tierName, rankName, levelTier, showSignIn, showProfile, showLevels, showDaily, toast,
         accounts: () => !!config.accounts, searching, loop,
-        ui: {h, put, icon, modal, busy, t, lang, store}, // for the other files of the kit (safety.js)
+        ui: {h, put, icon, modal, confirmBox, busy, t, lang, store}, // for the other files of the kit (safety.js)
+        /** For the home of the installed games (app.js), which draws the same things in another way. */
+        parts: {
+            h, put, icon, modal, t, C, R, view, signedIn, user: () => user, config: () => config, avatarEl, xpBar, inviteBar, levelTier, dailyTier, today, tierName, rankName, num,
+            playLevel, showDaily, showSurvival, showTraining, showSignIn, showVerifyGate, drawBadges, drawHistory, drawFriends, drawShop, drawAccount, playGames,
+            levelsName: () => (A.levelsName ? A.levelsName() : t('mode_levels')), openLevels: () => (A.levels ? A.levels() : showLevels()), training: () => A.training !== false, learn: () => A.learn || null,
+        },
+        get app() {
+            return app();
+        },
     };
 })();

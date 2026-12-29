@@ -5,8 +5,8 @@
  */
 'use strict';
 
-const CACHE = 'jigsaw-8';
-const FILES = ['./', 'art.js', 'engine.js', 'game.js', 'i18n.js', 'releases.js', 'style.css', 'widget.js', '../gamekit/kit.js', '../gamekit/kit-i18n.js', '../gamekit/badges.js', '../gamekit/kit.css', '../identity/identity.js', '../identity/identity.css', 'manifest.webmanifest', 'icons/favicon.svg', 'icons/icon-192.png', 'fonts/fredoka-latin.woff2', 'fonts/fredoka-latin-ext.woff2', 'fonts/nunito-latin.woff2', 'fonts/nunito-latin-ext.woff2'];
+const CACHE = 'jigsaw-9';
+const FILES = ['./', 'art.js', 'engine.js', 'game.js', 'i18n.js', 'releases.js', 'style.css', 'widget.js', '../gamekit/kit.js', '../gamekit/kit-i18n.js', '../gamekit/badges.js', '../gamekit/kit.css', '../gamekit/app.js', '../gamekit/app.css', '../assets/installed.js', '../identity/identity.js', '../identity/identity.css', 'manifest.webmanifest', 'icons/favicon.svg', 'icons/icon-192.png', 'fonts/fredoka-latin.woff2', 'fonts/fredoka-latin-ext.woff2', 'fonts/nunito-latin.woff2', 'fonts/nunito-latin-ext.woff2'];
 
 self.addEventListener('install', event => {
     event.waitUntil(caches.open(CACHE).then(cache => cache.addAll(FILES)).then(() => self.skipWaiting()));

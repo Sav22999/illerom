@@ -1486,6 +1486,7 @@ function setupOnlineSession(code, token, slot, isPublic) {
         $('waiting-private').classList.remove('hidden');
         $('display-code').textContent = code;
     }
+    $('btn-share-link').classList.toggle('hidden', !!isPublic); // the code is for a friend, not for whoever turns up
     showScreen('waiting');
     waitingArt();
     if (K) K.searching(isPublic ? token : null);
@@ -1918,6 +1919,8 @@ function requestLeave() {
     if (!s) return;
     if (s.mode === 'online' && (s.status === 'playing' || s.status === 'placing')) openConfirm(t('confirm_leave_title'), t('confirm_leave_text'), t('leave'), leaveGame);
     else if (s.kit && s.kit.mode === 'survival' && s.status === 'playing') openConfirm(t('survival_leave_title'), t('survival_leave_text'), t('leave'), leaveGame);
+    // The daily one is kept for later (saveLocalGame); the others are not
+    else if (s.mode === 'solo' && s.status === 'playing' && (s.probes.length || s.draft.placed.some(Boolean))) openConfirm(t('solo_leave_title'), t('solo_leave_text'), t('leave'), leaveGame);
     else leaveGame();
 }
 
@@ -1949,7 +1952,7 @@ function closePanel() {
 
 window.onAndroidBack = function () {
     if (K && K.back()) return true; // a dialog of GameKit first
-    if (PrismLearn.isOpen()) return PrismLearn.close(), true;
+    if (PrismLearn.isOpen()) return PrismLearn.back(), true;
     if (closeTopModal()) return true;
     if ($('side-panel').classList.contains('open')) {
         closePanel();
@@ -1963,7 +1966,7 @@ window.onAndroidBack = function () {
         requestLeave();
         return true;
     }
-    return false;
+    return !!K && !!K.app && K.app.back();
 };
 
 // ==================== SHEETS ====================
@@ -2142,7 +2145,7 @@ window.onLanguageChanged = function () {
     $('app-version').textContent = 'v' + APP_VERSION;
     renderDailyStatus();
     renderLevelNote();
-    if (K) $('kit-panel').replaceChildren(K.panel()); // the panel of GameKit in the new language
+    if (K) mountKit(); // the panel of GameKit in the new language
     if (session) {
         $('mode-badge').textContent = gameLabel(session);
         if (session.mode === 'example') showExampleStep(session.exampleStep);
@@ -2151,12 +2154,32 @@ window.onLanguageChanged = function () {
     if (!$('rules-overlay').classList.contains('hidden')) renderRulesModal();
 };
 
+/** The home of the installed game (../gamekit/app.js): what is of this game in it. */
+function showApp() {
+    const kt = K.ui.t;
+    K.app.lobby({
+        art: $('hero-art'),
+        play: () => [
+            ['gem', t('solo_title'), kt('training_short'), () => K.app.panel('solo')],
+            ['play', t('example_title'), null, startExample],
+        ],
+        settings: () => [['gear', t('settings_title'), null, () => document.querySelector('#screen-lobby [data-open-settings]').click()]],
+        inner: () => PrismLearn.isOpen(),
+    });
+}
+
+/** The panel of GameKit: who is playing, Levels, Mine of the day, Survival. */
+function mountKit() {
+    if (K.app && K.app.on) showApp();
+    else $('kit-panel').replaceChildren(K.panel());
+}
+
 // ==================== BOOT ====================
 document.addEventListener('DOMContentLoaded', () => {
     K = window.GameKit || KIT_STUB;
     const returning = storageGet('pm_lang') !== null; // saved by every visit: read before setLanguage
     setLanguage(getInitialLang());
-    $('kit-panel').replaceChildren(K.panel()); // who is playing, Levels, Mine of the day, Survival
+    mountKit();
     $('kit-hud').appendChild(K.hud()); // the coins, on the game screen
     try {
         Object.assign(prefs, JSON.parse(storageGet('pm_prefs') || '{}'));

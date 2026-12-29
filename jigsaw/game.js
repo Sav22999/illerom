@@ -115,7 +115,8 @@
 
     function modal(content, opts) {
         opts = opts || {};
-        const box = h('div.box', {role: 'dialog', 'aria-modal': 'true'}, content);
+        const box = h('div.box', {role: 'dialog', 'aria-modal': 'true'},
+            K.app.on && !opts.persistent ? h('button.box-x', {type: 'button', 'aria-label': K.ui.t('close'), onclick: () => close()}, icon('close')) : null, content);
         const m = h('div.modal', {
             onclick: e => {
                 if (e.target === m && !opts.persistent) close();
@@ -895,14 +896,23 @@
     const accountsOff = () => asked && !K.accounts();
     const worldsNote = () => (K.signedIn() ? 'worlds_sub' : accountsOff() ? 'worlds_off' : 'worlds_guest');
 
+    let worldsPage = null; // in the installed game the worlds are an inner screen of the home
+
     function showWorlds() {
         if (screen !== 'home') showHome();
+        if (K.app.on) {
+            worldsPage = K.ui.modal(h('div', h('p.panel-sub', t(worldsNote())), h('div#worlds-box', worldsGrid())), {full: true, wide: true, nofocus: true, title: t('worlds'), onclose: () => {
+                worldsPage = null;
+            }});
+            return;
+        }
         const el = document.getElementById('worlds');
         if (el) el.scrollIntoView({behavior: 'smooth', block: 'start'});
     }
 
     /** The levels of a world: the pictures already made, the next one to make, the others still closed. */
     function showWorld(w) {
+        if (worldsPage) worldsPage.close();
         screen = 'world';
         stopTimer();
         G = T = null;
@@ -922,7 +932,7 @@
         }
         const done = Math.max(0, Math.min(PER, v.maxLevel - first));
         app.replaceChildren(h('div.world-page', {style: `--w:${WORLDS[w].color}`},
-            h('header.game-bar', h('button.icon-btn', {type: 'button', title: t('leave'), 'aria-label': t('leave'), onclick: showHome}, icon('back')),
+            h('header.game-bar', h('button.icon-btn', {type: 'button', title: t('leave'), 'aria-label': t('leave'), onclick: leaveWorld}, icon('back')),
                 h('div.title', h('img', {src: 'icons/favicon.svg', alt: ''}), h('strong', worldName(w))), K.hud()),
             h('p.world-sub', t('world_progress', {n: done, of: PER, stars: starsOf(v, first, first + PER), max: PER * 3})),
             h('div.bar', h('i', {style: `width:${Math.round(done * 100 / PER)}%`})),
@@ -933,14 +943,53 @@
         if (now) requestAnimationFrame(() => now.scrollIntoView({block: 'center'}));
     }
 
-    function showHome() {
-        screen = 'home';
-        stopTimer();
-        G = T = null; // what was being played is saved (or thrown away) by now: closing the page must not save it again
-        drag = two = null;
-        ptrs.clear();
-        K.restore(null); // a game left half-way is kept with its session, and comes back with it
-        const saved = loadSaved(), stats = store.get('stats', {solved: 0}), free = Object.assign({world: -1, size: 20, turn: 1}, store.get('free', {}));
+    /** The home of the installed game (../gamekit/app.js): what is of Jigsaw in it. */
+    function appHome() {
+        return K.app.home({
+            name: () => NAME,
+            art: h('div.art-pictures', [2, 0, 4].map(w => worldThumb(w, 128, 128))),
+            saved: () => {
+                const g = loadSaved();
+                return g && {title: gameLabel(g), sub: fmtTime(g.elapsed), thumb: thumbOf(g.world, g.seed, g.diff, g.scene, 60, Math.round(60 * g.rows / g.cols)), open: () => resume(g), discard: discardGame};
+            },
+            play: () => [['piece', t('free_title'), t('free_short'), () => {
+                const free = freeGame(loadSaved(), () => m.close()), m = modal(h('div', free));
+                showChosen(m.box);
+            }]],
+            howto: showHowto, rules: showRules, news: showReleases, version: 'v' + VERSION, donate: showDonate,
+            theme: {
+                get: () => store.get('theme', 'auto'), set: k => {
+                    store.set('theme', k);
+                    applyTheme();
+                }
+            },
+            language: {name: () => I.LANGS[I.getLang()], open: showLanguages},
+            settings: () => [['gear', t('settings'), null, showSettings]],
+        });
+    }
+
+    /** How to play, in a sheet of the installed game (on the site it is on the home). */
+    function showHowto() {
+        const m = modal([h('h3', t('howto_title')), h('div.howto', h('ol', [1, 2, 3, 4].map(n => h('li', h('span.n', String(n)), h('div', h('strong', t('howto' + n + '_t')), h('p', t('howto' + n))))))),
+            h('button.btn.btn-soft.btn-block', {
+                type: 'button', onclick: () => {
+                    m.close();
+                    showRules();
+                }
+            }, icon('book'), t('rules_title'))]);
+    }
+
+    /** A new game takes the place of the one left half-way: it asks first, wherever it is started from. False: keep that one. */
+    async function dropAsking() {
+        const saved = loadSaved();
+        if (saved && !await confirmBox(t('confirm_new'), t('confirm_new_text'), t('start'))) return false;
+        dropSaved(saved);
+        return true;
+    }
+
+    /** The choices of a free game and the button that starts it; before: what to do first (closing the sheet they are in). */
+    function freeGame(saved, before) {
+        const free = Object.assign({world: -1, size: 20, turn: 1}, store.get('free', {}));
         const keep = () => store.set('free', free);
         const seg = (label, options, get, set, cls) => {
             const el = h('div.seg' + (cls || ''), {role: 'radiogroup', 'aria-label': label}, options.map(([value, text]) => h('button' + (value === get() ? '.sel' : ''), {
@@ -965,6 +1014,42 @@
                 });
             }
         }, w < 0 ? h('span.theme-any', icon('shuffle')) : worldThumb(w, 96, 72), h('span', w < 0 ? t('theme_any') : worldName(w)))));
+        return [h('h2', t('free_title')), h('p.panel-sub', t('free_sub')),
+            h('h3', t('theme_pick')), themes,
+            h('h3', t('size')), seg(t('size'), E.SIZES.map(n => {
+                const g = E.gridOf(n);
+                return [n, String(g.cols * g.rows)];
+            }), () => free.size, v => {
+                free.size = v;
+            }, '.seg-sizes'),
+            h('h3', t('turning')), seg(t('turning'), [[0, t('turn_0')], [1, t('turn_1')], [2, t('turn_2')]], () => free.turn, v => {
+                free.turn = v;
+            }),
+            h('button.btn.btn-primary.btn-block.play', {
+                type: 'button', onclick: async () => {
+                    if (!await dropAsking()) return;
+                    if (before) before();
+                    startFree();
+                }
+            }, icon('play'), saved ? t('new_game') : t('play'))];
+    }
+
+    /** The chosen theme is in sight, wherever it is in the strip. */
+    function showChosen(el) {
+        const themes = el.querySelector('.themes'), chosen = themes && themes.querySelector('.sel');
+        if (chosen) themes.scrollLeft = chosen.offsetLeft - themes.offsetLeft - (themes.clientWidth - chosen.offsetWidth) / 2;
+    }
+
+    function showHome() {
+        screen = 'home';
+        stopTimer();
+        G = T = null; // what was being played is saved (or thrown away) by now: closing the page must not save it again
+        drag = two = null;
+        ptrs.clear();
+        K.restore(null); // a game left half-way is kept with its session, and comes back with it
+        document.title = 'Jigsaw – Saverio Morelli';
+        if (K.app.on) return app.replaceChildren(appHome());
+        const saved = loadSaved(), stats = store.get('stats', {solved: 0});
         const worldsBox = h('div#worlds-box', worldsGrid());
         app.replaceChildren(h('div.home',
             h('div.topbar', themeTabs(), langButton(), h('button.icon-btn.theme-cycle', {type: 'button', title: t('theme'), 'aria-label': t('theme'), onclick: cycleTheme}, icon('moon'))),
@@ -978,24 +1063,7 @@
             h('section.panel#worlds', h('h2', t('worlds')), h('p.panel-sub', t(worldsNote())), worldsBox),
             h('div.home-grid',
                 h('section.panel',
-                    h('h2', t('free_title')), h('p.panel-sub', t('free_sub')),
-                    h('h3', t('theme_pick')), themes,
-                    h('h3', t('size')), seg(t('size'), E.SIZES.map(n => {
-                        const g = E.gridOf(n);
-                        return [n, String(g.cols * g.rows)];
-                    }), () => free.size, v => {
-                        free.size = v;
-                    }, '.seg-sizes'),
-                    h('h3', t('turning')), seg(t('turning'), [[0, t('turn_0')], [1, t('turn_1')], [2, t('turn_2')]], () => free.turn, v => {
-                        free.turn = v;
-                    }),
-                    h('button.btn.btn-primary.btn-block.play', {
-                        type: 'button', onclick: async () => {
-                            if (saved && !await confirmBox(t('confirm_new'), t('confirm_new_text'), t('start'))) return;
-                            dropSaved(saved);
-                            startFree();
-                        }
-                    }, icon('play'), saved ? t('new_game') : t('play'))),
+                    freeGame(saved)),
                 h('section.panel.howto', h('h2', t('howto_title')),
                     h('ol', [1, 2, 3, 4].map(n => h('li', h('span.n', String(n)), h('div', h('strong', t('howto' + n + '_t')), h('p', t('howto' + n)))))),
                     h('div.links', h('button.btn.btn-soft', {type: 'button', onclick: showRules}, icon('book'), t('rules_title'))))),
@@ -1008,10 +1076,7 @@
                     h('a.version-btn.privacy-link', {href: 'privacy.html'}, 'Privacy'),
                     h('button.donate-btn', {type: 'button', onclick: showDonate, title: t('donate_title')}, icon('heart'), h('span', t('donate'))),
                     h('button.version-btn', {type: 'button', onclick: showReleases}, `${t('version')} ${VERSION}`)))));
-        document.title = 'Jigsaw – Saverio Morelli';
-        // The chosen theme is in sight, wherever it is in the strip
-        const chosen = themes.querySelector('.sel');
-        if (chosen) themes.scrollLeft = chosen.offsetLeft - themes.offsetLeft - (themes.clientWidth - chosen.offsetWidth) / 2;
+        showChosen(app);
     }
 
     /** The account or the progress changed: the worlds of the home are drawn again. */
@@ -1021,6 +1086,12 @@
         box.replaceChildren(worldsGrid());
         const sub = box.parentElement.querySelector('.panel-sub');
         if (sub) sub.textContent = t(worldsNote());
+    }
+
+    /** Back from a world to where it was opened from. */
+    function leaveWorld() {
+        showHome();
+        if (K.app.on) showWorlds();
     }
 
     function langButton() {
@@ -1161,8 +1232,8 @@
                 if (!old && settings.timer) bar.insertBefore(h('b.time#time', fmtTime(G.elapsed)), document.getElementById('pause-btn'));
             }),
             'vibrate' in navigator ? row('vibrate', t('set_vibrate')) : null,
-            h('div.setting', {style: 'display:block'}, h('div', {style: 'margin-bottom:8px'}, t('theme')), seg),
-            h('div.setting', {onclick: showLanguages}, h('span', t('language')), h('span', {style: 'color:var(--muted)'}, I.LANGS[I.getLang()]))]);
+            screen !== 'game' && K.app.on ? null : h('div.setting', {style: 'display:block'}, h('div', {style: 'margin-bottom:8px'}, t('theme')), seg), // in the profile of the installed game they are already there
+            screen !== 'game' && K.app.on ? null : h('div.setting', {onclick: showLanguages}, h('span', t('language')), h('span', {style: 'color:var(--muted)'}, I.LANGS[I.getLang()]))]);
     }
 
     // Android back key (if the game is ever wrapped in an app): true means the page used it
@@ -1174,8 +1245,8 @@
             return true;
         }
         if (screen === 'game') return leave(), true;
-        if (screen === 'world') return showHome(), true;
-        return false;
+        if (screen === 'world') return leaveWorld(), true;
+        return K.app.back();
     };
 
     matchMedia('(prefers-color-scheme: dark)').addEventListener('change', applyTheme);
@@ -1186,8 +1257,8 @@
     K.start({
         lang: I.getLang,
         training: false, // the home has its own free game: theme, pieces, turning
-        play: kit => {
-            dropSaved(loadSaved());
+        play: async kit => {
+            if (!await dropAsking()) return K.restore(null);
             // "Play again" after a free game: another one with the same choices
             if (kit.mode === 'training') return startFree();
             startGame(kit);

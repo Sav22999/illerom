@@ -439,6 +439,7 @@ const SeaLearn = (() => {
     let page = null;
 
     function list() {
+        page.at = null;
         const done = K() ? K().view().lessons : [];
         page.title.textContent = tx('title');
         page.body.replaceChildren(h('p.lrn-intro', tx('intro')), h('ol.lrn-list', LESSONS.map((x, k) => h('li', h('button.lrn-item' + (done.includes(k + 1) ? '.done' : ''), {type: 'button', onclick: () => lesson(k)},
@@ -449,6 +450,7 @@ const SeaLearn = (() => {
 
     function lesson(k, step) {
         step = step || 0;
+        page.at = k;
         const x = LESSONS[k], [title, steps, task, why] = L(x.id);
         page.title.textContent = title;
         page.el.scrollTop = 0;
@@ -513,7 +515,7 @@ const SeaLearn = (() => {
         const title = h('h2.lrn-title');
         const body = h('div.lrn-body');
         const el = h('div.lrn', {role: 'dialog', 'aria-modal': 'true'},
-            h('header.lrn-bar', h('button.btn.btn-ghost.lrn-back', {type: 'button', 'aria-label': tx('close'), title: tx('close'), onclick: close}, '‹'), title), body);
+            h('header.lrn-bar', h('button.btn.btn-ghost.lrn-back', {type: 'button', 'aria-label': tx('close'), title: tx('close'), onclick: () => (document.documentElement.dataset.installed ? back() : close())}, '‹'), title), body);
         const key = e => {
             if (e.key === 'Escape') {
                 e.stopPropagation();
@@ -526,7 +528,10 @@ const SeaLearn = (() => {
         list();
     }
 
-    return {open, close, isOpen: () => !!page, LESSONS, T};
+    /** The back gesture of the installed game: from a lesson to the list, from the list to the home. */
+    const back = () => (page && page.at !== null ? list() : close());
+
+    return {open, close, back, isOpen: () => !!page, LESSONS, T};
 })();
 
 if (typeof module !== 'undefined') module.exports = SeaLearn;

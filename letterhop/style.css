@@ -1667,3 +1667,46 @@ svg.i {
 [dir="rtl"] .switch {
     transform: scaleX(-1);
 }
+
+/* The home of the installed game (../gamekit/app.css): the example of the rules is the drawing over the name */
+html[data-installed] { --gk-title: 'Fredoka', 'Nunito', sans-serif; }
+.gk-art { --gk-art-size: .8; }
+.gk-art > .example { flex-direction: column; }
+
+/* ---------- The installed game: no words too small to read; on a phone held sideways the ladder takes the whole height and the letters stand beside it */
+html[data-installed] .tool .pill { font-size: 11px; white-space: nowrap; }
+html[data-installed] .side > .tools { grid-template-columns: 1fr auto; }
+html[data-installed] .side > .tools .tool { padding: 0 12px; }
+
+@media (orientation: landscape) and (max-height: 560px) and (min-width: 560px) {
+    html[data-installed] .game { display: grid; grid-template: auto auto minmax(0, 1fr) / minmax(0, 1fr) minmax(330px, 48%); column-gap: 14px; max-width: none; padding: 6px 12px calc(8px + env(safe-area-inset-bottom)) 8px; }
+    html[data-installed] .board { --tile-size: clamp(30px, min(calc((52vw - 100px - (var(--n) - 1) * 5px) / var(--n)), calc((100dvh - 44px) / var(--rows) - 6px)), 54px); grid-area: 1 / 1 / 4 / 2; }
+    html[data-installed] .game-bar { grid-area: 1 / 2; }
+    html[data-installed] .game-bar .title { flex-direction: column; align-items: flex-start; gap: 0; }
+    html[data-installed] .game-bar .title img { display: none; }
+    html[data-installed] .game-bar .title strong { line-height: 1.15; }
+    html[data-installed] .game-bar .title .badge { padding: 0; background: none; line-height: 1.25; white-space: nowrap; }
+    html[data-installed] .stats { grid-area: 2 / 2; }
+    html[data-installed] .side { grid-area: 3 / 2; justify-content: center; }
+}
+
+/* Tablets: bigger tiles and letters; held sideways, side by side as on a phone */
+@media (min-width: 700px) and (min-height: 561px) {
+    html[data-installed] .game { max-width: 720px; padding-bottom: calc(24px + env(safe-area-inset-bottom)); }
+    html[data-installed] .board { --tile-size: clamp(30px, min(calc((min(100vw, 720px) - 110px - (var(--n) - 1) * 8px) / var(--n)), calc((100dvh - 470px) / var(--rows) - 10px)), 88px); }
+    html[data-installed] :is(.board, .ladder, .tiles) { gap: 8px; }
+    html[data-installed] .side { gap: 12px; }
+    html[data-installed] .keyboard { gap: 8px; }
+    html[data-installed] .key-row { gap: 6px; }
+    html[data-installed] .key { max-width: 62px; height: 60px; font-size: 1.35rem; }
+    html[data-installed] .key.wide { max-width: 94px; }
+    html[data-installed] .side > .tools .tool { height: 52px; font-size: 1rem; }
+}
+
+@media (min-width: 900px) and (min-height: 561px) and (orientation: landscape) {
+    html[data-installed] .game { display: grid; grid-template: auto auto minmax(0, 1fr) / minmax(0, 1fr) minmax(0, 1fr); column-gap: 32px; max-width: 1240px; }
+    html[data-installed] .board { --tile-size: clamp(30px, min(calc((min(50vw, 600px) - 110px - (var(--n) - 1) * 8px) / var(--n)), calc((100dvh - 90px) / var(--rows) - 10px)), 88px); grid-area: 1 / 1 / 4 / 2; }
+    html[data-installed] .game-bar { grid-area: 1 / 2; }
+    html[data-installed] .stats { grid-area: 2 / 2; }
+    html[data-installed] .side { grid-area: 3 / 2; justify-content: center; }
+}

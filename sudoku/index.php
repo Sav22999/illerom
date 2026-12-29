@@ -1,6 +1,6 @@
 <?php
 $description = 'Sudoku – the classic number puzzle, free in the browser. Four difficulty levels, pencil notes, tips that explain the next move, cell check. No sign-up.';
-$v = '2.4.0.2';
+$v = '2.5.0.0';
 require dirname(__DIR__) . '/gamekit/boot.php';
 ?>
 <!DOCTYPE html>
@@ -56,6 +56,7 @@ require dirname(__DIR__) . '/gamekit/boot.php';
     <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
     <link rel="manifest" href="manifest.webmanifest">
     <link rel="alternate" type="text/markdown" href="llms.txt" title="Sudoku for language models">
+    <script src="../assets/installed.js?v=1"></script>
     <link rel="preload" href="fonts/nunito-latin.woff2" as="font" type="font/woff2" crossorigin>
     <?php gamekit_head(); ?>
     <link rel="stylesheet" href="../assets/brand/credit.css?v=1">

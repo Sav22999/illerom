@@ -266,8 +266,8 @@ function goToStep(step) {
     $('dot-2').classList.toggle('active', step === 2);
     $('btn-step-1').disabled = step !== 2;
     $('btn-step-1').title = step === 2 ? t('change_name') : '';
-    if (step === 1) $('player-name').focus();
-    else $('greeting-text').textContent = t('greeting', {name: playerName});
+    if (step === 1 && !K.app.on) $('player-name').focus(); // installed, the keyboard waits for a tap
+    else if (step === 2) $('greeting-text').textContent = t('greeting', {name: playerName});
 }
 
 function selectTab(tab) {
@@ -381,7 +381,7 @@ function startLocal() {
     const opponent = $('local-opponent').value.trim().slice(0, 30) || t('player_two');
     storageSet('chess_opponent', opponent);
     session = newSession('local', {
-        players: [{name: playerName, color: 'w', points2: 0, me: true}, {name: opponent, color: 'b', points2: 0}],
+        players: [{name: playerName || t('player_default'), color: 'w', points2: 0, me: true}, {name: opponent, color: 'b', points2: 0}],
         timeMs: radioValue('time-local') * 60000,
     });
     enterGame();
@@ -391,7 +391,7 @@ function startAi() {
     let color = radioValue('ai-color');
     const level = radioValue('ai-level');
     session = newSession('ai', {
-        players: [{name: playerName, color: 'w', points2: 0, me: true}, {
+        players: [{name: playerName || t('player_default'), color: 'w', points2: 0, me: true}, {
             name: t('computer'),
             color: 'b',
             points2: 0,
@@ -424,7 +424,7 @@ function playKit(ks) {
     const setup = ChessAI.setup(ks, K.rng);
     const me = setup.color;
     session = newSession('ai', {
-        players: [{name: playerName, color: me, points2: 0, me: true}, {name: t('computer'), color: other(me), points2: 0, computer: true}],
+        players: [{name: playerName || t('player_default'), color: me, points2: 0, me: true}, {name: t('computer'), color: other(me), points2: 0, computer: true}],
         myColor: me,
         level: 'kit',
         timeMs: 0,
@@ -1702,7 +1702,8 @@ async function leaveGame() {
 
 function confirmLeave() {
     const s = session;
-    const inProgress = !s.over && s.chess.history.length > 0;
+    const run = !!s.kit && s.kit.mode === 'survival' && s.kit.round > 0; // leaving ends the run, also before the first move
+    const inProgress = !s.over && (run || s.chess.history.length > 0);
     if (isOnline() && s.server && s.server.status === 'playing') {
         openConfirm(t('leave_title'), t('leave_online_text'), t('leave'), leaveGame);
     } else if (!isOnline() && inProgress) {
@@ -1847,7 +1848,7 @@ function renderReleaseNotes() {
 // --- Setup ---
 function onLanguageChange() {
     // The kit's panel draws its texts once: a new one in the new language
-    if (K) $('kit-panel').replaceChildren(K.panel());
+    if (K && !K.app.on) $('kit-panel').replaceChildren(K.panel());
     if (isOnline()) renderChat();
     if (playerName) $('greeting-text').textContent = t('greeting', {name: playerName});
     $('random-desc').textContent = t('random_desc', {language: t('lang_' + currentLang)});
@@ -1869,6 +1870,21 @@ function onLanguageChange() {
         if (session.over && !$('gameover-overlay').classList.contains('hidden')) showGameOver();
     }
     if (session && $('screen-waiting').classList.contains('active')) showWaiting();
+    if (K && K.app.on) showApp();
+}
+
+/** The home of the installed game (../gamekit/app.js): what is of chess in it. */
+function showApp() {
+    const kt = K.ui.t;
+    K.app.lobby({
+        art: $('logo-faces'),
+        play: () => [
+            ['robot', t('tab_ai'), kt('training_short'), () => K.app.panel('ai')],
+            ['device', t('tab_local'), kt('two_players'), () => K.app.panel('local')],
+        ],
+        settings: () => [['palette', t('appearance'), null, () => document.querySelector('#screen-lobby [data-open-style]').click()]],
+        inner: () => ChessLearn.isOpen(),
+    });
 }
 
 function init() {
@@ -2038,6 +2054,7 @@ function init() {
     onLanguageChange();
     goToStep(playerName ? 2 : 1);
     if (urlCode) selectTab('online');
+    if (K.app.on) showApp();
 
     // An online game survives a page reload in the same tab.
     const savedToken = sessionGet('chess_token');
@@ -2088,11 +2105,12 @@ function startKit() {
 /** The Android app's back button (when it asks the page first): the kit's dialogs, then the game's. True when used. */
 window.onAndroidBack = () => {
     if (K && K.back()) return true;
-    if (ChessLearn.isOpen()) return ChessLearn.close(), true;
+    if (ChessLearn.isOpen()) return ChessLearn.back(), true;
     const open = document.querySelectorAll('.modal:not(.hidden)');
     if (document.body.classList.contains('chat-open')) closeChat();
-    else if (open.length) open.forEach(m => showModal(m.id, false));
-    else return false;
+    else if (open.length) showModal(open[open.length - 1].id, false);
+    else if (session) confirmLeave();
+    else return K.app.back();
     return true;
 };
 

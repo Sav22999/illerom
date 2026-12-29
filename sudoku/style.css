@@ -1590,3 +1590,47 @@ svg.i {
 [dir="rtl"] .switch {
     transform: scaleX(-1);
 }
+
+/* The home of the installed game (../gamekit/app.css): a block of the grid over the name */
+.art-grid { display: grid !important; grid-template-columns: repeat(3, 34px); gap: 2px; padding: 3px; border-radius: 14px; background: var(--line-strong); box-shadow: 0 12px 28px color-mix(in srgb, var(--primary) 22%, transparent); }
+.art-grid b { display: grid; place-items: center; height: 34px; background: var(--surface); color: var(--given); font-size: 20px; font-weight: 800; line-height: 1; }
+.art-grid b:first-child { border-radius: 11px 0 0; } .art-grid b:nth-child(3) { border-radius: 0 11px 0 0; } .art-grid b:nth-child(7) { border-radius: 0 0 0 11px; } .art-grid b:last-child { border-radius: 0 0 11px; }
+.art-grid .mine { color: var(--entered); }
+.art-grid .now { background: var(--primary); color: var(--bg); }
+
+/* ---------- The installed game: keys as big as the phone allows, no words too small to read */
+html[data-installed] .tool .pill, html[data-installed] .key small { font-size: 11px; }
+
+@media (max-width: 860px) and (orientation: portrait) {
+    html[data-installed] .game { height: 100dvh; min-height: 0; padding-bottom: calc(12px + env(safe-area-inset-bottom)); }
+    html[data-installed] .game-main { flex: 1; min-height: 0; grid-template-rows: auto minmax(0, 1fr); }
+    html[data-installed] .board-wrap { max-width: min(100%, 100dvh - 280px); }
+    html[data-installed] .side { height: 100%; justify-content: space-evenly; }
+    html[data-installed] .pad { gap: 4px; flex: 0 1 84px; min-height: 48px; }
+    html[data-installed] .pad .key { aspect-ratio: auto; border-radius: 11px; }
+}
+
+/* Held sideways: the board takes the whole height, the rest stands beside it */
+@media (orientation: landscape) and (max-height: 560px) and (min-width: 560px) {
+    html[data-installed] .game { display: grid; grid-template: auto auto minmax(0, 1fr) / auto minmax(0, 1fr); column-gap: 14px; max-width: none; height: 100dvh; min-height: 0; padding: 6px 12px calc(6px + env(safe-area-inset-bottom)) 8px; }
+    html[data-installed] .game-main { display: contents; }
+    html[data-installed] .board-wrap { grid-area: 1 / 1 / 4 / 2; align-self: center; width: calc(100dvh - 12px - env(safe-area-inset-bottom)); max-width: none; }
+    html[data-installed] .game-bar { grid-area: 1 / 2; padding: 0; }
+    html[data-installed] .game-bar .title { flex-direction: column; align-items: flex-start; gap: 0; }
+    html[data-installed] .game-bar .title img { display: none; }
+    html[data-installed] .game-bar .title strong { line-height: 1.15; }
+    html[data-installed] .game-bar .title .badge { padding: 0; background: none; line-height: 1.25; white-space: nowrap; }
+    html[data-installed] .stats { grid-area: 2 / 2; margin: 2px 0 6px; }
+    html[data-installed] .side { grid-area: 3 / 2; min-height: 0; padding-top: 6px; }
+    html[data-installed] .tools { grid-template-columns: repeat(6, 1fr); gap: 4px; }
+    html[data-installed] .tools .tool { font-size: 11px; }
+    html[data-installed] .board { height: 100%; grid-template-rows: repeat(9, minmax(0, 1fr)); }
+    html[data-installed] .cell { font-size: 6.5dvh; min-height: 0; }
+    html[data-installed] .pad { flex: 1; min-height: 0; grid-template: repeat(3, minmax(0, 1fr)) / repeat(3, 1fr); }
+    html[data-installed] .pad .key { aspect-ratio: auto; flex-direction: row; gap: 8px; }
+}
+
+@media (min-width: 861px) and (min-height: 561px) {
+    html[data-installed] .board-wrap { max-width: min(760px, 100dvh - 130px); }
+    html[data-installed] .game { max-width: 1140px; }
+}

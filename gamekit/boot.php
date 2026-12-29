@@ -9,7 +9,7 @@ declare(strict_types=1);
 
 require_once __DIR__ . '/rules.php';
 
-const GK_VERSION = '1.1.1';
+const GK_VERSION = '1.3.0';
 
 function gamekit_config(string $dir): array
 {
@@ -25,7 +25,7 @@ function gamekit_config(string $dir): array
 function gamekit_head(): void
 {
     $v = GK_VERSION;
-    echo "<link rel=\"stylesheet\" href=\"../identity/identity.css?v=2\">\n    <link rel=\"stylesheet\" href=\"../gamekit/kit.css?v=$v\">\n";
+    echo "<link rel=\"stylesheet\" href=\"../identity/identity.css?v=3\">\n    <link rel=\"stylesheet\" href=\"../gamekit/kit.css?v=$v\">\n    <link rel=\"stylesheet\" href=\"../gamekit/app.css?v=$v\">\n";
 }
 
 /** Before the scripts of the game: the settings and the scripts of the kit. */
@@ -34,7 +34,7 @@ function gamekit_scripts(string $dir): void
     $v = GK_VERSION;
     $json = json_encode(gamekit_config($dir), JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT);
     echo "<script>window.GAMEKIT = $json;</script>\n";
-    $files = ['../identity/identity.js?v=3', "../gamekit/kit-i18n.js?v=$v", "../gamekit/badges.js?v=$v", "../gamekit/kit.js?v=$v"];
+    $files = ['../identity/identity.js?v=4', "../gamekit/kit-i18n.js?v=$v", "../gamekit/badges.js?v=$v", "../gamekit/kit.js?v=$v", "../gamekit/app.js?v=$v"]; // app.js: the home of the installed games
     if (!empty(gamekit_config($dir)['chat'])) $files[] = "../gamekit/safety.js?v=$v"; // who plays can write to someone: reports and blocks
     foreach ($files as $src) echo "<script src=\"$src\" defer></script>\n";
 }

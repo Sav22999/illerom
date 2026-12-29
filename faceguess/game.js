@@ -139,10 +139,10 @@ function goToStep(step) {
     $('btn-step-1').disabled = step !== 2;
     $('btn-step-1').title = step === 2 ? t('change_name') : '';
     if (step === 1) {
-        $('player-name').focus();
+        if (!K.app.on) $('player-name').focus(); // installed, the keyboard waits for a tap
     } else {
         $('greeting-text').textContent = t('greeting', {name: playerName});
-        if ($('room-code').value) $('room-code').focus();
+        if ($('room-code').value && !K.app.on) $('room-code').focus();
     }
 }
 
@@ -534,7 +534,7 @@ function fitBoard() {
     if (!count || !container.clientWidth) return;
 
     const style = getComputedStyle(container);
-    const banners = [...container.children].filter(el => el !== board && !el.classList.contains('hidden'))
+    const banners = [...container.children].filter(el => el !== board && !el.classList.contains('hidden') && getComputedStyle(el).position !== 'fixed')
         .reduce((h, el) => h + el.offsetHeight + 12, 0);
     const width = container.clientWidth - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight);
     const height = container.clientHeight - parseFloat(style.paddingTop) - parseFloat(style.paddingBottom) - banners;
@@ -876,12 +876,18 @@ async function confirmFinalGuess() {
     poll();
 }
 
+/** Asks in a dialog of the game: the question of the text is its title, what follows is under it. Gives true or false. */
+function ask(text, ok) {
+    const [, question, rest] = text.match(/^(.*?[?？؟])\s*(.*)$/s) || [null, text, ''];
+    return K.ui.confirmBox(question, rest, ok, true);
+}
+
 async function concedeLastChance() {
     if (gameState.mode === 'solo') {
-        if (confirm(t('concede_confirm', {name: t('cpu_name')}))) Solo.concede();
+        if (await ask(t('concede_confirm', {name: t('cpu_name')}), t('concede')) && gameState.mode === 'solo') Solo.concede();
         return;
     }
-    if (!confirm(t('concede_confirm', {name: opponentName()}))) return;
+    if (!await ask(t('concede_confirm', {name: opponentName()}), t('concede')) || !gameState.token) return;
     const result = await api('concede', {token: gameState.token});
     if (result.error) return showError(result.error);
     poll();
@@ -1236,7 +1242,8 @@ async function leaveGame() {
 
 /** GameKit: the panel (account, Levels, Survival, Training) on the home, the coins in the top bar of the game; drawn again in a new language. */
 function mountKit() {
-    $('kit-panel').replaceChildren(K.panel());
+    if (K.app.on) K.app.lobby({art: document.querySelector('.gk-app .logo-faces, .hero .logo-faces')}); // the home of the installed game (../gamekit/app.js)
+    else $('kit-panel').replaceChildren(K.panel());
     $('kit-hud').replaceChildren(K.hud());
 }
 
@@ -1301,7 +1308,7 @@ window.onAndroidBack = function () {
         leaveGame();
         return true;
     }
-    return false;
+    return K.app.back();
 };
 
 // --- Setup ---
@@ -1475,12 +1482,12 @@ function init() {
     $('btn-copy-code').addEventListener('click', () => copyText(gameState.code, t('copied')));
     $('btn-share-link').addEventListener('click', () => copyText(inviteLink(), t('link_copied')));
     $('btn-leave-waiting').addEventListener('click', leaveGame);
-    $('btn-leave-game').addEventListener('click', () => {
+    $('btn-leave-game').addEventListener('click', async () => {
         if (gameState.mode === 'solo') {
-            if (!Solo.active() || confirm(t('solo_leave_confirm'))) Solo.abandon();
+            if ((!Solo.active() || await ask(t('solo_leave_confirm'), t('leave'))) && gameState.mode === 'solo') Solo.abandon();
             return;
         }
-        if (gameState.status !== 'playing' || confirm(t('leave_confirm'))) leaveGame();
+        if ((gameState.status !== 'playing' || await ask(t('leave_confirm'), t('leave'))) && gameState.token) leaveGame();
     });
 
     $('ask-section').addEventListener('submit', (e) => {

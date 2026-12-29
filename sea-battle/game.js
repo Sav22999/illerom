@@ -1057,6 +1057,7 @@ function setupOnlineSession(code, token, slot, isPublic) {
         $('waiting-private').classList.remove('hidden');
         $('display-code').textContent = code;
     }
+    $('btn-share-link').classList.toggle('hidden', !!isPublic); // the code is for a friend, not for whoever turns up
     showScreen('waiting');
     if (K) K.searching(isPublic ? token : null);
     startPolling();
@@ -1414,8 +1415,10 @@ function resetToLobby() {
 
 function requestLeave() {
     if (!session) return;
-    const started = session.status === 'playing' || (session.mode === 'online' && session.status === 'placing');
-    if (started) openConfirm(t('confirm_leave_title'), t('confirm_leave_text'), t('leave'), leaveGame);
+    // A run of Survival ends when it is left, also while the ships of its next battle are being placed
+    const run = !!session.kit && session.kit.mode === 'survival' && session.kit.round > 0 && session.status !== 'finished';
+    const started = session.status === 'playing' || run || (session.mode === 'online' && session.status === 'placing');
+    if (started) openConfirm(t('confirm_leave_title'), t(run ? 'leave_run_text' : session.mode === 'online' ? 'confirm_leave_text' : 'leave_local_text'), t('leave'), leaveGame);
     else leaveGame();
 }
 
@@ -1452,7 +1455,7 @@ function closePanel() {
 // Android back key: true means the page used it
 window.onAndroidBack = function () {
     if (K.back()) return true; // a dialog of GameKit (summary, sign-in, profile…)
-    if (SeaLearn.isOpen()) return SeaLearn.close(), true;
+    if (SeaLearn.isOpen()) return SeaLearn.back(), true;
     if (closeTopModal()) return true;
     if ($('side-panel').classList.contains('open')) {
         closePanel();
@@ -1466,7 +1469,7 @@ window.onAndroidBack = function () {
         requestLeave();
         return true;
     }
-    return false;
+    return K.app.back();
 };
 
 // --- Chat ---
@@ -1561,8 +1564,23 @@ function setLobbyStep(step) {
 
 // GameKit: its panel in the lobby (who is playing, Levels, Daily challenge, Survival…) and the coins in the game bar.
 // Drawn again when the language changes (the old ones, out of the page, are dropped by the kit).
+/** The home of the installed game (../gamekit/app.js): what is of this game in it. */
+function showApp() {
+    const kt = K.ui.t;
+    K.app.lobby({
+        art: document.querySelector('.gk-app .radar, .hero .radar'),
+        play: () => [
+            ['robot', t('tab_ai'), kt('training_short'), () => K.app.panel('ai')],
+            ['device', t('tab_local'), kt('two_players'), () => K.app.panel('local')],
+        ],
+        settings: () => [['gear', t('settings_title'), null, () => document.querySelector('#screen-lobby [data-open-settings]').click()]],
+        inner: () => SeaLearn.isOpen(),
+    });
+}
+
 function mountKit() {
-    $('kit-panel').replaceChildren(K.panel());
+    if (K.app.on) showApp();
+    else $('kit-panel').replaceChildren(K.panel());
     $('kit-hud').replaceChildren(K.hud());
 }
 
@@ -1571,7 +1589,9 @@ function mountKit() {
 function kitHome() {
     const s = session;
     if (s && s.mode === 'online') {
-        if (s.status === 'finished') showModal('gameover-overlay', true);
+        // Installed, the button that says home goes there, as in the other games
+        if (document.documentElement.dataset.installed) leaveGame();
+        else if (s.status === 'finished') showModal('gameover-overlay', true);
         return;
     }
     resetToLobby();
@@ -1832,6 +1852,7 @@ document.addEventListener('DOMContentLoaded', () => {
     if (new URLSearchParams(location.search).get('play') === 'ai') {
         document.querySelector('.mode-tab[data-tab="ai"]').click();
         if (playerName) startAIGame();
+        else if (K.app.on) setTimeout(() => K.app.panel('ai')); // once the home is there
     }
 
     K.start({

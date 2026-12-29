@@ -261,6 +261,7 @@ window.SudokuLearn = (function () {
     }
 
     function list() {
+        page.at = null;
         const done = K.view().lessons;
         page.body.replaceChildren(h('p.learn-intro', tx('intro')), h('ol.learn-list', lessons().map(([title], k) => h('li', h('button.learn-item' + (done.includes(k + 1) ? '.done' : ''), {
             type: 'button', onclick: () => lesson(k)
@@ -270,6 +271,7 @@ window.SudokuLearn = (function () {
 
     function lesson(k, step) {
         step = step || 0;
+        page.at = k;
         const [title, texts] = lessons()[k];
         const b = BOARDS[k](k + 1);
         const exercise = step >= texts.length;
@@ -321,7 +323,7 @@ window.SudokuLearn = (function () {
         const title = h('h2.learn-title');
         const body = h('div.learn-body');
         const el = h('div.learn', {role: 'dialog', 'aria-modal': 'true'}, h('header.learn-bar',
-            h('button.icon-btn', {type: 'button', 'aria-label': tx('close'), title: tx('close'), onclick: close}, icon('back')), title), body);
+            h('button.icon-btn', {type: 'button', 'aria-label': tx('close'), title: tx('close'), onclick: () => (document.documentElement.dataset.installed ? back() : close())}, icon('back')), title), body);
         const key = e => {
             if (e.key === 'Escape') {
                 e.stopPropagation();
@@ -334,5 +336,8 @@ window.SudokuLearn = (function () {
         list();
     }
 
-    return {open, close, isOpen: () => !!page, count: () => BOARDS.length};
+    /** The back gesture of the installed game: from a lesson to the list, from the list to the home. */
+    const back = () => (page && page.at !== null ? list() : close());
+
+    return {open, close, back, isOpen: () => !!page, count: () => BOARDS.length};
 })();

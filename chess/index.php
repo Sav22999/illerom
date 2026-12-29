@@ -1,6 +1,6 @@
 <?php
 $description = 'Free online chess: play a friend with a room code, a random opponent, on the same device or against the computer. Tips for every piece, clock and chat. No sign-up.';
-$v = 39;
+$v = 40;
 require dirname(__DIR__) . '/gamekit/boot.php';
 $icon = fn($d, $size = 18, $sw = 2.2) => '<svg viewBox="0 0 24 24" width="' . $size . '" height="' . $size . '" fill="none" stroke="currentColor" stroke-width="' . $sw . '" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' . $d . '</svg>';
 $ICON_CLOSE = $icon('<path d="M6 6l12 12M18 6L6 18"/>', 20, 2.4);
@@ -93,6 +93,7 @@ $timeChips = function ($name, $default) {
     </script>
     <meta name="theme-color" content="#0C110E">
     <meta name="color-scheme" content="dark light">
+    <script src="../assets/installed.js?v=1"></script>
     <script src="theme.js?v=<?= $v ?>"></script>
     <meta name="apple-mobile-web-app-capable" content="yes">
     <meta name="mobile-web-app-capable" content="yes">

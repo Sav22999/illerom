@@ -1,6 +1,17 @@
 /* Jigsaw — release notes (newest first). Each note is translated in the five languages. */
 window.JigsawReleases = [
     {
+        version: '1.3.0',
+        date: '2026-12-29',
+        notes: {
+            en: ['The app for phones and tablets has a new home: everything on one screen, with the sections in a bar at the bottom', 'During a game everything fits on the screen without scrolling, also with the device held sideways'],
+            it: ['L’app per telefoni e tablet ha una nuova home: tutto in una schermata, con le sezioni in una barra in basso', 'Durante la partita tutto sta nello schermo senza scorrere, anche con il dispositivo in orizzontale'],
+            es: ['La app para móviles y tabletas tiene un inicio nuevo: todo en una pantalla, con las secciones en una barra abajo', 'Durante la partida todo cabe en la pantalla sin desplazarse, también con el dispositivo en horizontal'],
+            fr: ['L’app pour téléphones et tablettes a un nouvel accueil : tout sur un seul écran, avec les sections dans une barre en bas', 'Pendant la partie, tout tient à l’écran sans défiler, même avec l’appareil à l’horizontale'],
+            de: ['Die App für Handys und Tablets hat einen neuen Startbildschirm: alles auf einen Blick, mit den Bereichen in einer Leiste unten', 'Während des Spiels passt alles ohne Scrollen auf den Bildschirm, auch im Querformat'],
+        },
+    },
+    {
         version: '1.2.0',
         date: '2026-12-03',
         notes: {

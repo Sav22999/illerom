@@ -1,6 +1,6 @@
 <?php
 $description = 'FaceGuess – a face-guessing game with brand-new characters every match. Play with a friend online or against the computer: 300 levels, Survival and Training. No sign-up needed.';
-$v = '1.10.0.1';
+$v = '1.11.0.0';
 require dirname(__DIR__) . '/gamekit/boot.php';
 ?>
 <!DOCTYPE html>
@@ -68,6 +68,7 @@ require dirname(__DIR__) . '/gamekit/boot.php';
     </script>
     <meta name="theme-color" content="#0F0F1A">
     <meta name="color-scheme" content="dark light">
+    <script src="../assets/installed.js?v=1"></script>
     <script src="theme.js?v=<?= $v ?>"></script>
     <meta name="apple-mobile-web-app-capable" content="yes">
     <meta name="mobile-web-app-capable" content="yes">

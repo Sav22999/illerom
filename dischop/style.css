@@ -3244,3 +3244,48 @@ h1, h2, h3, .step-title, .btn, .action-btn, .mode-tab, .chip, .turn-indicator,
 .wait-board .won { animation: wait-drop .34s cubic-bezier(.5, 0, .8, .6), wait-won .5s ease-in-out .34s 2 alternate; box-shadow: 0 0 0 3px #fff; }
 @keyframes wait-drop { from { transform: translateY(var(--from, -40px)); } }
 @keyframes wait-won { to { transform: scale(1.14); } }
+
+/* The home of the installed game (../gamekit/app.css) with the typeface of its titles */
+html[data-installed] { --gk-title: var(--font-display); }
+.modal { --gk-sheet: var(--bg-card); } /* its cards let the background through: the title of a sheet cannot */
+
+/* ---------- The installed game, on a phone held sideways: the board takes the whole height and the rest stands beside it */
+@media (orientation: landscape) and (max-height: 560px) and (min-width: 560px) {
+    html[data-installed] #screen-game.active { display: grid; grid-template: auto auto minmax(0, 1fr) auto / auto minmax(0, 1fr); column-gap: 14px; padding-inline-start: 10px; height: 100dvh; min-height: 0; overflow: hidden; }
+    html[data-installed] :is(.game-body, .board-area, .board-column) { display: contents; }
+    html[data-installed] .board-wrap { grid-area: 1 / 1 / 5 / 2; align-self: center; width: calc((100dvh - 52px - var(--safe-top) - var(--safe-bottom)) * 7 / 6); margin: calc(34px + var(--safe-top)) 0 calc(6px + var(--safe-bottom)); }
+    html[data-installed] .game-header { grid-area: 1 / 2; padding: calc(4px + var(--safe-top)) 8px 4px 0; background: none; border: 0; }
+    html[data-installed] :is(.game-title, .mode-badge) { display: none; }
+    html[data-installed] #bar-top { grid-area: 2 / 2; width: auto; margin-inline-end: 12px; }
+    html[data-installed] #bar-bottom { grid-area: 4 / 2; width: auto; margin: 0 0 calc(8px + var(--safe-bottom)); margin-inline-end: 12px; }
+    html[data-installed] .side-panel:not(.open) { position: static; grid-area: 3 / 2; height: auto; min-height: 0; transform: none; transition: none; padding: 0; background: none; border: 0; box-shadow: none; display: grid; align-items: center; }
+    html[data-installed] .side-panel:not(.open) .side-inner { height: auto; padding: 0 12px 0 0; overflow: visible; }
+    html[data-installed] .side-panel:not(.open) :is(.moves-wrap, .chat) { display: none; }
+    html[data-installed] .side-panel:not(.open) .game-actions { display: grid; grid-template-columns: 1fr 1fr; height: auto; margin: 0; padding: 0; }
+    html[data-installed] .side-panel.open { inset-inline-start: auto; inset-inline-end: 0; width: min(420px, 60%); height: 100dvh; border-radius: 0; }
+    html[data-installed] .banner { position: absolute; z-index: 5; top: calc(6px + var(--safe-top)); inset-inline-start: 10px; }
+}
+
+/* Whose turn it is shows on the bars of the players, too */
+@media (orientation: landscape) and (max-height: 560px) and (min-width: 560px) and (max-width: 800px) {
+    html[data-installed] .turn-indicator { display: none; }
+}
+
+/* Tablets: a board as big as the screen allows */
+@media (min-width: 700px) and (min-height: 561px) {
+    html[data-installed] .board-column { max-width: min(760px, calc((100dvh - 330px) * 7 / 6)); }
+}
+
+@media (min-width: 861px) and (min-height: 561px) {
+    html[data-installed] .board-column { max-width: min(760px, calc((100dvh - 300px) * 7 / 6)); }
+}
+
+/* The panel of the moves and the chat: with the keyboard open, only the messages and the field */
+@media (max-width: 559px), (max-width: 860px) and (min-height: 561px) {
+    html[data-installed] .side-panel.open { height: min(72dvh, 560px); }
+    html[data-installed] .side-panel.open .chat-list { flex: 1 1 0; min-height: 40px; }
+    html[data-installed] .side-panel.open:has(.chat:not(.hidden)) .moves-wrap { flex: 0 1 auto; max-height: 110px; }
+    html[data-installed][data-keyboard] .side-panel.open { height: calc(100dvh - 58px); }
+    html[data-installed][data-keyboard] .side-panel.open :is(.game-actions, .moves-wrap) { display: none; }
+    html[data-installed][data-keyboard] .side-panel.open .side-inner { padding-top: 10px; }
+}
