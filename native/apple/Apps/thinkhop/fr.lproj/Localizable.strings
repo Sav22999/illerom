@@ -5,3 +5,8 @@
 "The file could not be saved" = "Impossible d’enregistrer le fichier";
 "Back" = "Retour";
 "Reload" = "Recharger";
+"Widget name" = "Le prochain saut";
+"Widget description" = "Le prochain niveau, l’énigme du jour et tes jours d’affilée.";
+"Widget first" = "Ouvre l’app pour commencer.";
+"Widget example" = "";
+"Widget number" = "";

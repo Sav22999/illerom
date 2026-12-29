@@ -5,3 +5,8 @@
 "The file could not be saved" = "Die Datei konnte nicht gesichert werden";
 "Back" = "Zurück";
 "Reload" = "Neu laden";
+"Widget name" = "Die Mine";
+"Widget description" = "Wie weit du in der Mine bist, und die Tagesaufgabe.";
+"Widget first" = "Öffne die App, um loszulegen.";
+"Widget example" = "";
+"Widget number" = "";

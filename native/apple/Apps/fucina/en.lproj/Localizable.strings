@@ -5,3 +5,8 @@
 "The file could not be saved" = "The file could not be saved";
 "Back" = "Back";
 "Reload" = "Reload";
+"Widget name" = "Days in a row";
+"Widget description" = "Your streak, the last seven days, the daily challenge and the next course.";
+"Widget first" = "Open the app and sign in.";
+"Widget example" = "Daily challenge|Five questions|To do|warn\nPython|Level 5 of 9||";
+"Widget number" = "7|days in a row";

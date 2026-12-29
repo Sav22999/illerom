@@ -5,3 +5,8 @@
 "The file could not be saved" = "The file could not be saved";
 "Back" = "Back";
 "Reload" = "Reload";
+"Widget name" = "Coming up";
+"Widget description" = "The countdown to the next occasion of the people you follow.";
+"Widget first" = "Open the app and sign in.";
+"Widget example" = "Birthday|Anna|In 3 days|warn\nWedding|Sofia|In 12 days|\nChristmas|Luca|In 40 days|";
+"Widget number" = "3|days to go";

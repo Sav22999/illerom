@@ -5,3 +5,8 @@
 "The file could not be saved" = "Non è stato possibile salvare il file";
 "Back" = "Indietro";
 "Reload" = "Ricarica";
+"Widget name" = "Lo scambio";
+"Widget description" = "A che punto è il tuo gruppo: chi è entrato, l’estrazione e cosa resta da fare.";
+"Widget first" = "Apri l’app e accedi.";
+"Widget example" = "Ufficio|5 su 8 dentro|Da estrarre|warn\nFamiglia|Ci sono tutti|Estratto|ok";
+"Widget number" = "";

@@ -5,3 +5,8 @@
 "The file could not be saved" = "The file could not be saved";
 "Back" = "Back";
 "Reload" = "Reload";
+"Widget name" = "Your puzzle";
+"Widget description" = "The puzzle you are doing, with the pieces already in place.";
+"Widget first" = "Open the app to begin.";
+"Widget example" = "";
+"Widget number" = "";
