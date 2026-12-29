@@ -3,6 +3,7 @@ window.SudokuReleases = [
     {
         version: '2.4.0',
         date: '2026-12-28',
+        app: 'android',
         notes: {
             en: ['In the Android app: achievements on Google Play Games, to collect in your profile. They are optional: you can play without signing in'],
             it: ['Nell’app Android: gli obiettivi di Google Play Giochi, da collezionare nel tuo profilo. Sono facoltativi: puoi giocare anche senza accedere'],

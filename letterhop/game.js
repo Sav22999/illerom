@@ -714,7 +714,7 @@
 
     function showReleases() {
         const L = I.getLang();
-        modal([h('h3', t('release_notes')), h('div.release', (window.LetterHopReleases || []).map(r => [h('h4', `${r.version} · ${new Date(r.date).toLocaleDateString(L, {
+        modal([h('h3', t('release_notes')), h('div.release', K.news(window.LetterHopReleases || []).map(r => [h('h4', `${r.version} · ${new Date(r.date).toLocaleDateString(L, {
             year: 'numeric',
             month: 'short',
             day: 'numeric'

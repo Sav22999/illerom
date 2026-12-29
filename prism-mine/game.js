@@ -28,7 +28,7 @@ let audioCtx = null;
 let K = null;
 const KIT_STUB = {
     start() {
-    }, panel: () => document.createElement('span'), hud: () => document.createElement('span'), finish: () => false,
+    }, news: list => list, panel: () => document.createElement('span'), hud: () => document.createElement('span'), finish: () => false,
     abandon() {
     }, restore() {
     }, searching() {
@@ -2010,7 +2010,7 @@ function showNews(returning) {
 }
 
 function renderReleasesModal() {
-    $('release-list').innerHTML = RELEASES.map(rel => {
+    $('release-list').innerHTML = K.news(RELEASES).map(rel => {
         const notes = (rel.notes[currentLang] || rel.notes.en || []).map(n => `<li>${n}</li>`).join('');
         return `<div class="release"><strong>v${rel.version}</strong><ul>${notes}</ul></div>`;
     }).join('');

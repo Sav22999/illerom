@@ -1834,7 +1834,7 @@ function setPieceStyle(name) {
 }
 
 function renderReleaseNotes() {
-    $('release-list').innerHTML = RELEASES.map((r, i) => {
+    $('release-list').innerHTML = (K ? K.news(RELEASES) : RELEASES).map((r, i) => {
         const notes = r.notes[currentLang] || r.notes.en;
         const tag = i === 0 ? `<span class="release-tag">${escapeHtml(t('latest'))}</span>` : '';
         return `<section class="release${i === 0 ? ' current' : ''}">

@@ -1556,8 +1556,17 @@ window.GameKit = (function () {
         return true;
     }
 
+    /**
+     * The release notes for who reads them here: those of one kind of app (app: 'android' or 'apple') are not shown inside the
+     * other, whose store wants no word about it. On the web they are all there.
+     */
+    const news = list => {
+        const here = window.ILLEROM_APP === 'apple' ? 'apple' : window.GameKitAndroid ? 'android' : '';
+        return list.filter(r => !r.app || !here || r.app === here);
+    };
+
     return {
-        start, panel, hud, finish, back, abandon, tip, tipCost, lessonDone, online, challenge, seeded, rng, hash,
+        start, panel, hud, finish, back, news, abandon, tip, tipCost, lessonDone, online, challenge, seeded, rng, hash,
         session: () => (S ? Object.assign({}, S) : null),
         /** A game kept by the game itself is being resumed: its session comes back with it. */
         restore(s) {

@@ -1508,7 +1508,7 @@ function renderHowToModal() {
 }
 
 function renderReleasesModal() {
-    $('release-list').innerHTML = RELEASES.map(rel => {
+    $('release-list').innerHTML = K.news(RELEASES).map(rel => {
         const notes = (rel.notes[currentLang] || rel.notes.en || []).map(n => `<li>${n}</li>`).join('');
         return `<div class="release"><strong>v${rel.version}</strong><ul>${notes}</ul></div>`;
     }).join('');
