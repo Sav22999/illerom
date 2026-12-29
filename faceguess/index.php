@@ -1,6 +1,6 @@
 <?php
 $description = 'FaceGuess – a face-guessing game with brand-new characters every match. Play with a friend online or against the computer: 300 levels, Survival and Training. No sign-up needed.';
-$v = '1.10.0.0';
+$v = '1.10.0.1';
 require dirname(__DIR__) . '/gamekit/boot.php';
 ?>
 <!DOCTYPE html>
@@ -908,6 +908,6 @@ require dirname(__DIR__) . '/gamekit/boot.php';
 <script src="solo.js?v=<?= $v ?>" defer></script>
 <script src="game.js?v=<?= $v ?>" defer></script>
 <script src="../assets/getapp.js?v=4" data-app="FaceGuess" data-play="com.saverio.faceguess" data-accent="#5B4BD6" defer></script>
-<script src="../assets/games.js?v=3" data-current="faceguess" data-home="#screen-lobby.active" defer></script>
+<script src="../assets/games.js?v=4" data-current="faceguess" data-home="#screen-lobby.active" defer></script>
 </body>
 </html>

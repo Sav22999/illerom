@@ -13,7 +13,7 @@ Installable web app (PWA) and Android app for Google Play. Listed among website 
   missing operator, sequences, fruit algebra, numerical & pictorial odd-one-out, order of arrival, weird sums, pure
   nonsense, riddles, shape progressions, letters, mini sudoku X, grid compass walk, lamps & toggles, secret codes,
   absurd logic, angels & devils, chest riddles, who owns what, calendar logic, tricky traps, balance scales, shell game
-  (cups), mastermind lock cracking, detective cases, alchemy transformations, table seating arrangements, mirror
+  (cups), code lock cracking, detective cases, alchemy transformations, table seating arrangements, mirror
   symmetries & flips, gear rotations, laser reflections, 3D cube nets, connected pipes & fluid levels, kinetic balance
   mobiles, and origami paper-folding hole punch.
 - **Animated step-by-step "?" guide** (`help.js`): every question includes a `?` button that pauses the timer and

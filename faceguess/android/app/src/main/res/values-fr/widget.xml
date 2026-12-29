@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- Written by native/android/generate.mjs: do not edit by hand. -->
 <resources>
-    <string name="widget_name">Qui est-ce ?</string>
+    <string name="widget_name">Devine le visage</string>
     <string name="widget_about">Les visages de ta partie, et les façons de jouer.</string>
     <string name="widget_first">Ouvre l’app pour commencer.</string>
 </resources>

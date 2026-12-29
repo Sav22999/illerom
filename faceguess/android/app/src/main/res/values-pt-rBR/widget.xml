@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- Written by native/android/generate.mjs: do not edit by hand. -->
 <resources>
-    <string name="widget_name">Quem é?</string>
+    <string name="widget_name">Quem está aí?</string>
     <string name="widget_about">Os rostos da sua partida, e os modos de jogar.</string>
     <string name="widget_first">Abra o app para começar.</string>
 </resources>

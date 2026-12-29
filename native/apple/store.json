@@ -1,42 +1,39 @@
 {
   "chess": {
     "en-US": {
-      "subtitle": "300 levels, lessons, friends",
+      "subtitle": "Play offline or with friends",
       "keywords": "board,strategy,checkmate,puzzle,openings,tactics,online,multiplayer,offline,learn,two players"
     },
     "it": {
-      "name": "Scacchi: gioca anche offline",
-      "subtitle": "300 livelli, lezioni e amici",
+      "subtitle": "Gioca offline o con gli amici",
       "keywords": "scacchiera,strategia,matto,tattica,online,offline,due giocatori,imparare,computer,partita"
     },
     "de-DE": {
-      "subtitle": "300 Level, Lektionen, Freunde",
+      "subtitle": "Offline oder mit Freunden",
       "keywords": "brett,strategie,schachmatt,taktik,eröffnung,online,offline,zwei spieler,lernen,computer,partie"
     },
     "es-ES": {
-      "name": "Ajedrez: juega sin conexión",
-      "subtitle": "300 niveles, lecciones, amigos",
+      "subtitle": "Sin conexión o con amigos",
       "keywords": "tablero,estrategia,jaque mate,táctica,aperturas,online,offline,dos jugadores,partida,problemas"
     },
     "fr-FR": {
-      "subtitle": "300 niveaux, leçons, amis",
+      "subtitle": "Hors ligne ou entre amis",
       "keywords": "échiquier,stratégie,mat,tactique,ouvertures,en ligne,hors ligne,deux joueurs,partie,problèmes"
     },
     "pt-BR": {
-      "subtitle": "300 níveis, lições e amigos",
+      "subtitle": "Offline ou com amigos",
       "keywords": "tabuleiro,estratégia,xeque-mate,tática,aberturas,online,offline,dois jogadores,partida,computador"
     },
     "ru": {
-      "name": "Шахматы: играй без интернета",
-      "subtitle": "300 уровней, уроки, друзья",
+      "subtitle": "Без интернета или с друзьями",
       "keywords": "доска,стратегия,мат,тактика,дебют,онлайн,офлайн,на двоих,компьютер,партия,задачи"
     },
     "zh-Hans": {
-      "subtitle": "300 关、课程、好友对战",
+      "subtitle": "离线对弈，或与好友对战",
       "keywords": "棋盘,策略,将死,战术,开局,在线,离线,双人,电脑,残局,棋类,益智"
     },
     "ar-SA": {
-      "subtitle": "300 مستوى ودروس وأصدقاء",
+      "subtitle": "بدون إنترنت أو مع الأصدقاء",
       "keywords": "رقعة,استراتيجية,كش ملك,تكتيك,افتتاحيات,أونلاين,بدون نت,لاعبان,حاسوب,ألغاز"
     }
   },
@@ -121,7 +118,7 @@
   "prism-mine": {
     "en-US": {
       "subtitle": "Find gems by reading light",
-      "keywords": "beam,laser,mirror,deduction,brain,daily,duel,offline,minesweeper,colours,hidden"
+      "keywords": "beam,laser,mirror,deduction,brain,daily,duel,offline,crystal,colours,hidden"
     },
     "it": {
       "subtitle": "Trova le gemme con la luce",

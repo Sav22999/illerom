@@ -77,6 +77,6 @@ require dirname(__DIR__) . '/gamekit/boot.php';
 <script src="art.js?v=<?= $v ?>" defer></script>
 <script src="engine.js?v=<?= $v ?>" defer></script>
 <script src="game.js?v=<?= $v ?>" defer></script>
-<script src="../assets/games.js?v=3" data-current="jigsaw" data-home=".home" defer></script>
+<script src="../assets/games.js?v=4" data-current="jigsaw" data-home=".home" defer></script>
 </body>
 </html>

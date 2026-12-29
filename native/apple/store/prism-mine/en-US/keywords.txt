@@ -1,1 +1,1 @@
-beam,laser,mirror,deduction,brain,daily,duel,offline,minesweeper,colours,hidden
+beam,laser,mirror,deduction,brain,daily,duel,offline,crystal,colours,hidden

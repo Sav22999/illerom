@@ -1,1 +1,1 @@
-Ajedrez: juega sin conexión
+Ajedrez: 300 niveles y clases

@@ -104,7 +104,7 @@
       "look": "",
       "symbol": "person.fill.questionmark",
       "paint": { "top": ["#5F4FDB", "#2C2468"], "bottom": ["#4333B5", "#0F0F1A"], "accent": ["#FFC83D", "#FFC83D"], "text": ["#FFFFFF", "#FFFFFF"] },
-      "name": { "en": "Who is it?", "it": "Chi è?", "fr": "Qui est-ce ?", "de": "Wer ist es?", "es": "¿Quién es?", "pt-BR": "Quem é?", "zh-Hans": "猜猜是谁？", "ru": "Кто это?", "ar": "من هو؟" },
+      "name": { "en": "Who is it?", "it": "Chi è?", "fr": "Devine le visage", "de": "Wer steckt dahinter?", "es": "¿Quién se esconde?", "pt-BR": "Quem está aí?", "zh-Hans": "这是谁？", "ru": "Кто это?", "ar": "من هو؟" },
       "about": {
         "en": "The faces of your game, and the ways to play.",
         "it": "I volti della tua partita, e i modi di giocare.",

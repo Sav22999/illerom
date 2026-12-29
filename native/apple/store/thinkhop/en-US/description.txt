@@ -7,7 +7,7 @@ Who is lying? Which chest holds the treasure? ThinkHop is a game of logic puzzle
 
 34 KINDS OF PUZZLE
 • Liars and truth-tellers, treasure chests, detective cases
-• Mini sudoku, secret codes, Mastermind locks, balance scales
+• Mini sudoku, secret codes, locks to crack, balance scales
 • Sequences, missing signs, fruit algebra, odd one out
 • Gears, lasers, mirrors, pipes, cube nets and paper folding
 • Riddles, traps and pure nonsense: invented words, real reasoning

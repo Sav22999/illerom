@@ -671,6 +671,6 @@ $timeChips = function ($name, $default) {
 <script src="learn.js?v=<?= $v ?>"></script>
 <script src="game.js?v=<?= $v ?>"></script>
 <script src="../assets/getapp.js?v=4" data-app="Chess" data-play="com.saverio.chess" data-accent="#14774A" defer></script>
-<script src="../assets/games.js?v=3" data-current="chess" data-home="#screen-lobby.active" defer></script>
+<script src="../assets/games.js?v=4" data-current="chess" data-home="#screen-lobby.active" defer></script>
 </body>
 </html>

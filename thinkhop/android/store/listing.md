@@ -28,7 +28,7 @@ Who is lying? Which chest holds the treasure? ThinkHop is a game of logic puzzle
 
 34 KINDS OF PUZZLE
 • Liars and truth-tellers, treasure chests, detective cases
-• Mini sudoku, secret codes, Mastermind locks, balance scales
+• Mini sudoku, secret codes, locks to crack, balance scales
 • Sequences, missing signs, fruit algebra, odd one out
 • Gears, lasers, mirrors, pipes, cube nets and paper folding
 • Riddles, traps and pure nonsense: invented words, real reasoning
@@ -75,7 +75,7 @@ Chi sta mentendo? In quale forziere c'è il tesoro? ThinkHop è un gioco di romp
 
 34 TIPI DI ROMPICAPO
 • Bugiardi e sinceri, forzieri del tesoro, casi da detective
-• Mini sudoku, codici segreti, lucchetti Mastermind, bilance
+• Mini sudoku, codici segreti, lucchetti da aprire, bilance
 • Sequenze, segni mancanti, algebra della frutta, intrusi
 • Ingranaggi, laser, specchi, tubi, sviluppi del cubo e carta piegata
 • Indovinelli, tranelli e puro nonsense: parole inventate, ragionamento vero

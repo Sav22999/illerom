@@ -13,11 +13,11 @@ const KEPT = 2 * 36e5, KEPT_ONLINE = 10 * 60e3;
 const W = {
     en: {who: 'Who is it?', left: 'Faces left', foe: 'Opponent’s turn', won: 'Games won'},
     it: {who: 'Chi è?', left: 'Volti rimasti', foe: 'Turno dell’avversario', won: 'Partite vinte'},
-    es: {who: '¿Quién es?', left: 'Caras que quedan', foe: 'Turno del rival', won: 'Partidas ganadas'},
-    fr: {who: 'Qui est-ce ?', left: 'Visages restants', foe: 'Tour de l’adversaire', won: 'Parties gagnées'},
-    de: {who: 'Wer ist es?', left: 'Übrige Gesichter', foe: 'Gegner ist dran', won: 'Gewonnene Spiele'},
-    pt: {who: 'Quem é?', left: 'Rostos restantes', foe: 'Vez do adversário', won: 'Partidas vencidas'},
-    zh: {who: '猜猜是谁？', left: '剩余人物', foe: '轮到对手', won: '获胜局数'},
+    es: {who: '¿Quién se esconde?', left: 'Caras que quedan', foe: 'Turno del rival', won: 'Partidas ganadas'},
+    fr: {who: 'Devine le visage', left: 'Visages restants', foe: 'Tour de l’adversaire', won: 'Parties gagnées'},
+    de: {who: 'Wer steckt dahinter?', left: 'Übrige Gesichter', foe: 'Gegner ist dran', won: 'Gewonnene Spiele'},
+    pt: {who: 'Quem está aí?', left: 'Rostos restantes', foe: 'Vez do adversário', won: 'Partidas vencidas'},
+    zh: {who: '这是谁？', left: '剩余人物', foe: '轮到对手', won: '获胜局数'},
     ru: {who: 'Кто это?', left: 'Осталось лиц', foe: 'Ход соперника', won: 'Победы'},
     ar: {who: 'من هو؟', left: 'الوجوه المتبقية', foe: 'دور الخصم', won: 'المباريات الفائزة'},
 };

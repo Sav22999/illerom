@@ -73,7 +73,7 @@ GRATIS E RISPETTOSO
 
 G = {
     'chess': dict(
-        name='Chess', title='Chess: Play & Learn Offline', title_it='Scacchi: gioca e impara',
+        name='Chess', title='Chess: 300 Levels & Lessons', title_it='Scacchi: 300 livelli e lezioni',
         short='Chess vs computer or friends: 300 levels, daily game, lessons, badges. No ads.',
         short_it='Scacchi con computer o amici: 300 livelli, sfida del giorno, lezioni, gratis.',
         intro='Play real chess the way you like: online with friends, face to face on one device, or against a computer that grows with you. Then learn the ideas that win games, one move at a time.',

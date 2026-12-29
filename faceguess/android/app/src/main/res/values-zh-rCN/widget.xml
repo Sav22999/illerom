@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- Written by native/android/generate.mjs: do not edit by hand. -->
 <resources>
-    <string name="widget_name">猜猜是谁？</string>
+    <string name="widget_name">这是谁？</string>
     <string name="widget_about">你这局游戏的面孔，以及各种玩法。</string>
     <string name="widget_first">打开应用即可开始。</string>
 </resources>

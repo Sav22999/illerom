@@ -25,7 +25,7 @@
         ['letterhop', 'LetterHop', {en: 'Word ladder', it: 'Scala di parole', es: 'Escalera de palabras', fr: 'Échelle de mots', de: 'Wortleiter'}],
         ['sea-battle', 'Sea Battle', {en: 'Naval battle', it: 'Battaglia navale', es: 'Batalla naval', fr: 'Bataille navale', de: 'Schiffe versenken'}],
         ['dischop', 'DiscHop', {en: 'Four in a row', it: 'Quattro in fila', es: 'Cuatro en raya', fr: 'Quatre à la suite', de: 'Vier in einer Reihe'}],
-        ['faceguess', 'FaceGuess', {en: 'Guess who', it: 'Indovina chi', es: 'Adivina quién', fr: 'Devine qui', de: 'Wer ist es'}],
+        ['faceguess', 'FaceGuess', {en: 'Mystery faces', it: 'Volti misteriosi', es: 'Caras misteriosas', fr: 'Visages mystère', de: 'Geheime Gesichter'}],
         ['forkville', 'Forkville', {en: 'Cooking town', it: 'Città in cucina', es: 'Ciudad en la cocina', fr: 'Ville en cuisine', de: 'Kochstadt'}],
         ['jigsaw', 'Jigsaw', {en: 'Jigsaw puzzles', it: 'Puzzle', es: 'Rompecabezas', fr: 'Puzzles', de: 'Puzzles'}],
     ];

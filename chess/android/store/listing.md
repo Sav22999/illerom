@@ -13,12 +13,12 @@ Store assets:
 
 ## en-GB
 
-**App name** (max 30): `Chess: Play & Learn Offline`
+**App name** (max 30): `Chess: 300 Levels & Lessons`
 
 **Short description** (max 80):
 `Chess vs computer or friends: 300 levels, daily game, lessons, badges. No ads.`
 
-**Full description** (max 4000, 2362 used):
+**Full description** (max 4000, 2367 used):
 
 ```
 Play real chess the way you like: online with friends, face to face on one device, or against a computer that grows with you. Then learn the ideas that win games, one move at a time.
@@ -96,7 +96,7 @@ FREE AND RESPECTFUL
 
 ## it-IT (traduzione)
 
-**Nome dell'app**: `Scacchi: gioca e impara`
+**Nome dell'app**: `Scacchi: 300 livelli e lezioni`
 
 **Descrizione breve**:
 `Scacchi con computer o amici: 300 livelli, sfida del giorno, lezioni, gratis.`
@@ -152,7 +152,7 @@ GRATIS E RISPETTOSO
 
 Pictures: `es-ES/phone-1.png` … `phone-6.png`, `es-ES/feature-graphic-1024x500.png`
 
-**App name**: `Ajedrez: juega y aprende`
+**App name**: `Ajedrez: 300 niveles y clases`
 
 **Short description**:
 `Ajedrez contra el ordenador o amigos: 300 niveles, reto del día, lecciones.`
@@ -208,7 +208,7 @@ GRATIS Y RESPETUOSO
 
 Pictures: `de-DE/phone-1.png` … `phone-6.png`, `de-DE/feature-graphic-1024x500.png`
 
-**App name**: `Schach: spielen und lernen`
+**App name**: `Schach: 300 Level & Lektionen`
 
 **Short description**:
 `Schach gegen den Computer oder Freunde: 300 Level, Tagesaufgabe, Lektionen.`
@@ -264,7 +264,7 @@ KOSTENLOS UND RESPEKTVOLL
 
 Pictures: `fr-FR/phone-1.png` … `phone-6.png`, `fr-FR/feature-graphic-1024x500.png`
 
-**App name**: `Échecs : joue et apprends`
+**App name**: `Échecs : 300 niveaux et leçons`
 
 **Short description**:
 `Échecs contre l’ordinateur ou des amis : 300 niveaux, défi du jour, leçons.`
@@ -320,7 +320,7 @@ GRATUIT ET RESPECTUEUX
 
 Pictures: `pt-BR/phone-1.png` … `phone-6.png`, `pt-BR/feature-graphic-1024x500.png`
 
-**App name**: `Xadrez: jogue e aprenda`
+**App name**: `Xadrez: 300 níveis e lições`
 
 **Short description**:
 `Xadrez contra computador ou amigos: 300 níveis, desafio diário, lições. Grátis.`
@@ -376,7 +376,7 @@ GRÁTIS E RESPEITOSO
 
 Pictures: `zh-CN/phone-1.png` … `phone-6.png`, `zh-CN/feature-graphic-1024x500.png`
 
-**App name**: `国际象棋：对弈与学习`
+**App name**: `国际象棋：300 关与课程`
 
 **Short description**:
 `和电脑或朋友下国际象棋：300 个关卡、每日挑战、课程、徽章，无广告。`
@@ -432,7 +432,7 @@ Pictures: `zh-CN/phone-1.png` … `phone-6.png`, `zh-CN/feature-graphic-1024x500
 
 Pictures: `ru-RU/phone-1.png` … `phone-6.png`, `ru-RU/feature-graphic-1024x500.png`
 
-**App name**: `Шахматы: играй и учись`
+**App name**: `Шахматы: 300 уровней и уроки`
 
 **Short description**:
 `Шахматы с компьютером и друзьями: 300 уровней, задача дня, уроки. Без рекламы.`
@@ -488,7 +488,7 @@ Pictures: `ru-RU/phone-1.png` … `phone-6.png`, `ru-RU/feature-graphic-1024x500
 
 Pictures: `ar/phone-1.png` … `phone-6.png`, `ar/feature-graphic-1024x500.png`
 
-**App name**: `الشطرنج: العب وتعلّم`
+**App name**: `الشطرنج: 300 مستوى ودروس`
 
 **Short description**:
 `شطرنج ضد الحاسوب أو الأصدقاء: 300 مستوى، تحدٍّ يومي، دروس وأوسمة. بلا إعلانات.`
