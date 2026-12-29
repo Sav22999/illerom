@@ -24,7 +24,7 @@
         norm
     } = UI;
 
-    const VERSION = '1.6.0';
+    const VERSION = '1.7.0';
     const MAX_SERVINGS = 50;
     const RECIPES_STEP = 24;
     /** Recipes already on screen, so that a redraw keeps the list as long as it was. */
@@ -44,6 +44,8 @@
         ['name-desc', t('Name: Z to A')],
     ];
     const DISCLAIMER = t('Indicative information based on common practice: it does not replace your judgement and FoodTrack does not guarantee that the product is safe to eat.');
+
+    const APP = UI.installed; // on a phone or a tablet: 'ios', 'android' or 'pwa'
 
     const S = {
         user: null,
@@ -408,14 +410,19 @@
 
     let lastRouteKey = '';
     let curDepth = -1;
+    let comingBack = false;
+    const scrolledAt = new Map(); // depth: how far down that screen was, to find it again when coming back
+    history.scrollRestoration = 'manual';
 
     /** Remembers how deep we are in the app history, so "back" never leaves the app. */
     function trackDepth() {
         const st = history.state;
         if (st && typeof st.ftDepth === 'number') {
+            comingBack = st.ftDepth < curDepth;
             curDepth = st.ftDepth;
             return;
         }
+        comingBack = false;
         curDepth = curDepth < 0 ? 0 : curDepth + 1;
         history.replaceState({ftDepth: curDepth}, '');
     }
@@ -460,13 +467,17 @@
             profile: viewProfile,
             join: viewJoin,
             history: viewHistory,
+            household: viewHousehold,
+            preferences: viewPreferences,
+            account: viewAccount,
+            about: viewAbout,
             scan: () => viewShortcut(openScanner),
             add: () => viewShortcut(openProductSearch)
         };
         const v = (views[r.name] || viewSpaces)(r.id);
         if (!v) return;
         // On desktop, screens listed in the side navigation are top-level: no back arrow
-        const showBack = v.back && !(DESK.matches && ['profile', 'plan', 'search'].includes(r.name));
+        const showBack = v.back && !(DESK.matches && ['profile', 'plan', 'search'].includes(r.name)) && !(APP && r.name === 'plan');
         const bar = showBack
             ? h('header.appbar.small', iconBtn('back', t('Back'), () => {
                 if (curDepth > 0) history.back(); else location.replace('#/' + v.back);
@@ -475,9 +486,9 @@
                 h('div.titles', h('div.brand', h('img', {
                     src: 'assets/icons/icon-color.png',
                     alt: ''
-                }), 'FoodTrack', householdChip()), h('h1', v.title)),
+                }), APP ? null : 'FoodTrack', householdChip()), h('h1', v.title)),
                 v.actions || [],
-                langPill(),
+                APP ? null : langPill(), // installed, the language is in the preferences
                 pictured(h('button.avatar', {
                     type: 'button',
                     title: t('Profile'),
@@ -486,6 +497,7 @@
                 }, initials(S.user.name))));
         const nav = v.nav !== false;
         const main = h('main.view' + (!nav ? '.no-nav' : '') + (nav && !v.fab ? '.no-fab' : '') + (v.cls ? '.' + v.cls : ''), v.body);
+        if (APP && lastRouteKey && key !== lastRouteKey) main.classList.add(comingBack ? 'from-left' : 'from-right');
         const content = h('div.content', bar, main);
         const nodes = [sideNav(NAV_OF[r.name] || r.name), content];
         if (nav) content.appendChild(bottomNav(v.tab));
@@ -499,14 +511,24 @@
         }
         root.replaceChildren(...nodes);
         document.title = v.title + ' · FoodTrack';
-        if (keepScroll && key === lastRouteKey) window.scrollTo(0, y); else window.scrollTo(0, 0);
+        window.scrollTo(0, keepScroll && key === lastRouteKey ? y : comingBack && scrolledAt.get(curDepth) || 0);
+        comingBack = false;
         onScroll();
         lastRouteKey = key;
         if (v.after) v.after();
     }
 
+    let lastY = 0;
+
     function onScroll() {
-        document.body.classList.toggle('scrolled', window.scrollY > 4);
+        const y = window.scrollY;
+        document.body.classList.toggle('scrolled', y > 4);
+        scrolledAt.set(curDepth, y);
+        // Installed: going down the main action becomes only its icon, and covers less of the list
+        if (APP && (y < 40 || Math.abs(y - lastY) > 6)) {
+            document.body.classList.toggle('fab-small', y >= 40 && y > lastY);
+            lastY = y;
+        }
     }
 
     window.addEventListener('scroll', onScroll, {passive: true});
@@ -523,7 +545,10 @@
     }
 
     /** Which side-navigation entry is highlighted for each route. */
-    const NAV_OF = {list: 'lists', space: 'spaces', recipe: 'recipes', join: 'profile', history: 'history'};
+    const NAV_OF = {
+        list: 'lists', space: 'spaces', recipe: 'recipes', join: 'profile', history: 'history',
+        household: 'profile', preferences: 'profile', account: 'profile', about: 'profile'
+    };
     /** Wide screens (desktop, landscape tablets): side navigation, grids, dialogs instead of bottom sheets. */
     const DESK = matchMedia('(min-width: 960px)');
     DESK.addEventListener('change', () => {
@@ -580,8 +605,14 @@
     function bottomNav(active) {
         const tab = (name, label, ic) => h('a' + (active === name ? '.active' : ''), {
             href: '#/' + name,
-            'aria-current': active === name ? 'page' : null
+            'aria-current': active === name ? 'page' : null,
+            onclick: e => {
+                if (route().name !== name) return;
+                e.preventDefault(); // already there: up to the top
+                window.scrollTo({top: 0, behavior: 'smooth'});
+            }
         }, h('span.pill', icon(ic)), label);
+        if (APP) return h('nav.bottomnav', {'aria-label': t('Sections')}, tab('spaces', t('Spaces'), 'spaces'), tab('lists', t('Lists'), 'list'), tab('recipes', t('Recipes'), 'restaurant'), tab('plan', t('Meals'), 'calendar'));
         return h('nav.bottomnav', {'aria-label': t('Sections')}, tab('lists', t('Lists'), 'list'), tab('spaces', t('Spaces'), 'spaces'), tab('recipes', t('Recipes'), 'restaurant'));
     }
 
@@ -602,7 +633,13 @@
         const body = [];
         const exp = expiredItems(), soon = expiringItems();
         const sig = a => a.map(i => i.id).sort().join(',');
-        if (exp.length && store.get('hide.expired', '') !== sig(exp)) {
+        const alert = (kind, tone, ic, items, label) => items.length && store.get('hide.' + kind, '') !== sig(items)
+            ? h('button.alert.' + tone, {type: 'button', onclick: () => openExpirySheet(kind, sig(items))}, icon(ic), h('span', label), icon('right')) : null;
+        const alerts = APP ? [
+            alert('expired', 'danger', 'error', exp, exp.length === 1 ? t('1 expired') : t('{n} expired', {n: exp.length})),
+            alert('expiring', 'warn', 'warning', soon, t('{n} expiring', {n: soon.length}))].filter(Boolean) : [];
+        if (alerts.length) body.push(h('div.alerts', alerts));
+        if (!APP && exp.length && store.get('hide.expired', '') !== sig(exp)) {
             body.push(banner('danger', 'error', plural(exp.length, 'expired product', 'expired products'),
                 t('Some products can still be eaten for a short time after they expire. Find out which ones.'),
                 [btn(t('Hide'), {
@@ -612,7 +649,7 @@
                     }
                 }), btn(t('Learn more'), {onclick: () => openExpirySheet('expired')})]));
         }
-        if (soon.length && store.get('hide.expiring', '') !== sig(soon)) {
+        if (!APP && soon.length && store.get('hide.expiring', '') !== sig(soon)) {
             body.push(banner('warn', 'warning', plural(soon.length, 'expiring product', 'expiring products'),
                 t('Don’t let them expire: find out how to use them in great recipes!'),
                 [btn(t('Hide'), {
@@ -648,7 +685,8 @@
         };
     }
 
-    function openExpirySheet(kind) {
+    /** signature: of the products it is about, when the sheet is also where the alert can be hidden (installed app). */
+    function openExpirySheet(kind, signature) {
         const items = kind === 'expired' ? expiredItems() : expiringItems();
         const text = kind === 'expired'
             ? t('If they say “best before”, check the products yourself: they may still be fine if there is no mould and no change in colour, smell or taste.')
@@ -665,7 +703,13 @@
                     trail: icon('right')
                 }, () => openItemDetail(i));
             }))],
-            actions: [cancelBtn(), btn(t('Discover recipes'), {
+            actions: [signature ? btn(t('Hide'), {
+                kind: 'text', onclick: () => {
+                    store.set('hide.' + kind, signature);
+                    s.close();
+                    render(true);
+                }
+            }) : cancelBtn(), btn(t('Discover recipes'), {
                 icon: 'restaurant', onclick: () => {
                     recipeFilters = {
                         fav: false,
@@ -855,7 +899,7 @@
             d(t('Quantity'), UI.fmtQty(i.quantity, i.unit) || '—'),
             d(t('Space'), sp && sp.name), d(t('Category'), cat && cat.name), d(t('Brand'), i.brand), d(t('Barcode'), i.barcode),
             d(t('Added'), (i.createdBy ? i.createdBy + ', ' : '') + UI.fmtDateTime(i.createdAt).split(' ')[0])));
-        if (i.notes) body.push(h('div.details', h('div.d', h('span', t('Notes')), h('span', i.notes))));
+        if (i.notes) body.push(h('div.details', h('div.d', h('span', t('Notes')), h('span', {'data-select': ''}, i.notes))));
         body.push(h('div.btn-row', {style: {marginTop: '10px'}},
             btn(t('Find recipes with this product'), {
                 kind: 'tonal', icon: 'restaurant',
@@ -943,6 +987,17 @@
             icon: 'add',
             onclick: () => choose({name: q.value.trim()})
         });
+        const scan = () => {
+            s.close();
+            setTimeout(() => openScanner(ctx), 240);
+        };
+        const catPick = select([{value: '', label: t('All')}].concat(S.catalog.categories.map(c => ({value: c.id, label: c.name}))), '', {
+            onchange: () => {
+                catSel = catPick.value ? Number(catPick.value) : null;
+                shown = 60;
+                refresh();
+            }
+        });
 
         function choose(prefill) {
             s.close();
@@ -1011,14 +1066,14 @@
         });
         const s = sheet({
             title: t('Add a product'),
-            body: [searchbar(q), h('div.btn-row', createBtn, ctx.listId ? null : btn(t('Scan'), {
-                kind: 'outline',
-                icon: 'scan',
-                onclick: () => {
-                    s.close();
-                    setTimeout(() => openScanner(ctx), 240);
-                }
-            })), catChips, results],
+            // Installed: a list to choose from instead of a row to scroll sideways, and the button always in sight
+            body: APP ? [searchbar(q, ctx.listId ? null : iconBtn('scan', t('Scan'), scan)), field(t('Category'), catPick), results]
+                : [searchbar(q), h('div.btn-row', createBtn, ctx.listId ? null : btn(t('Scan'), {
+                    kind: 'outline',
+                    icon: 'scan',
+                    onclick: scan
+                })), catChips, results],
+            actions: APP ? [cancelBtn(), createBtn] : null,
         });
         refresh();
     }
@@ -1988,7 +2043,7 @@
         function noCamera(msg, detail) {
             cam.hidden = true;
             UI.clear(status);
-            status.append(msg, detail ? h('small.scan-detail', detail) : '');
+            status.append(msg, detail && !APP ? h('small.scan-detail', detail) : ''); // the reason in the words of the browser is of no use in an app
             UI.clear(retryBox);
             retryBox.hidden = false;
             retryBox.appendChild(btn(t('Try again'), {
@@ -2283,8 +2338,8 @@
                 state = (await navigator.permissions.query({name: 'camera'})).state;
             } catch (x) { /* not supported */
             }
-            if (state === 'denied') return [t('Camera permission denied: allow it in the browser settings, or type the code manually.'), detail];
-            return [t('The camera is blocked by the system: check that the browser is allowed to use the camera in the phone settings (Settings → Apps → browser → Permissions), then try again.'), detail];
+            if (state === 'denied') return [APP ? t('Camera permission denied: allow it in the device settings, or type the code manually.') : t('Camera permission denied: allow it in the browser settings, or type the code manually.'), detail];
+            return [APP ? t('Camera permission denied: allow it in the device settings, or type the code manually.') : t('The camera is blocked by the system: check that the browser is allowed to use the camera in the phone settings (Settings → Apps → browser → Permissions), then try again.'), detail];
         }
         if (name === 'NotReadableError' || name === 'AbortError' || name === 'TrackStartError') return [t('The camera is in use by another app or could not start: close the other apps using it and try again.'), detail];
         if (name === 'NotFoundError' || name === 'OverconstrainedError' || name === 'DevicesNotFoundError') return [t('No camera found on this device: type the code manually.'), detail];
@@ -2685,13 +2740,48 @@
         const q = input({
             type: 'search',
             value: recipeQuery,
-            placeholder: t('Search by name, ingredient or country'),
+            placeholder: t('Name, ingredient or country'),
             enterkeyhint: 'search',
             'aria-label': t('Search recipe')
         });
         const results = h('div');
-        const chips = h('div.chips.scroll');
-        const inHomePills = h('div.chips.scroll');
+        const chips = h('div.chips' + (APP ? '' : '.scroll'));
+        const inHomePills = h('div.chips' + (APP ? '' : '.scroll'));
+        // Installed: the filters are in a sheet, instead of two rows to scroll sideways
+        const chosen = h('div.chips.chosen');
+        const filterBtn = iconBtn('filter', t('Filters'), openFilters, 'tonal');
+        const showBtn = btn(' ', {onclick: UI.closeTop});
+
+        function openFilters() {
+            sheet({
+                title: t('Filters'),
+                body: [chips, inHomePills.hidden ? null : h('div.label', t('With what you have at home')), inHomePills],
+                onclose: () => render(true),
+                actions: [btn(t('Remove filters'), {
+                    kind: 'text', onclick: () => {
+                        for (const k of Object.keys(recipeFilters)) recipeFilters[k] = false;
+                        recipeIngredients.clear();
+                        recipesShown = RECIPES_STEP;
+                        paint();
+                    }
+                }), showBtn]
+            });
+        }
+
+        function paintChosen(found) {
+            const on = Object.keys(labels).filter(k => recipeFilters[k]).map(k => [labels[k], () => recipeFilters[k] = false])
+                .concat([...recipeIngredients].map(k => [(S.items.map(itemName).find(n => norm(n) === k) || k), () => recipeIngredients.delete(k)]));
+            chosen.hidden = !on.length;
+            chosen.replaceChildren(...on.map(([label, remove]) => h('button.chip.sel', {
+                type: 'button', 'aria-label': t('Remove “{name}”', {name: label}), onclick: () => {
+                    remove();
+                    recipesShown = RECIPES_STEP;
+                    paint();
+                }
+            }, label, icon('close'))));
+            filterBtn.classList.toggle('on', !!on.length);
+            showBtn.querySelector('span').textContent = t('Show {what}', {what: plural(found, 'recipe', 'recipes')});
+        }
         const labels = {
             fav: t('Favourites'),
             inHome: t('With products at home'),
@@ -2749,6 +2839,7 @@
             }
             paintInHomePills();
             const list = S.recipes.filter(recipeMatches);
+            paintChosen(list.length);
             const filtering = recipeQuery || recipeIngredients.size > 0 || Object.values(recipeFilters).some(Boolean);
             if (!list.length) {
                 results.appendChild(empty('icon', 'restaurant', t('No recipes found'), t('Try another ingredient or remove some filters.')));
@@ -2785,7 +2876,7 @@
         paint();
         return {
             tab: 'recipes', title: t('Recipes'),
-            body: [
+            body: APP ? [h('div.search-line', searchbar(q), filterBtn), chosen, results] : [ // the weekly plan is in the bar at the bottom
                 searchbar(q), chips, inHomePills,
                 h('div', {style: {marginTop: '12px'}}, cardRow({
                     lead: tile('icon', 'calendar'),
@@ -2865,7 +2956,7 @@
             h('div.d', h('span', t('Cooking')), h('span', r.cookMinutes != null ? r.cookMinutes + ' min' : t('None'))),
             r.cookNotes ? h('div.d', h('span', t('Notes')), h('span', r.cookNotes)) : null));
         body.push(sectionTitle(t('Method'), r.steps.length));
-        body.push(h('div.group', r.steps.map((t, i) => h('div.step', h('span.num', String(i + 1)), h('p', t)))));
+        body.push(h('div.group', r.steps.map((t, i) => h('div.step', h('span.num', String(i + 1)), h('p', {'data-select': ''}, t)))));
         const layout = [h('div.recipe-layout', h('div.col-a', colA), h('div.col-b', body))];
         return {
             tab: 'recipes', title: r.name, back: 'recipes', body: layout, actions: [favBtn(r)],
@@ -2938,7 +3029,7 @@
         })));
         if (!weekRecipes.length) body.push(h('p.helper', {style: {textAlign: 'right'}}, t('Add recipes to the plan to build the week’s shopping list automatically.')));
         return {
-            tab: 'recipes',
+            tab: APP ? 'plan' : 'recipes',
             title: t('Weekly plan'),
             back: 'recipes',
             body,
@@ -3051,7 +3142,7 @@
         };
         const q = input({
             type: 'search',
-            placeholder: t('Search by name, ingredient or country'),
+            placeholder: t('Name, ingredient or country'),
             enterkeyhint: 'search',
             'aria-label': t('Search recipe')
         });
@@ -3382,7 +3473,7 @@
             title: t('Invite to the household'),
             body: [
                 h('p.sheet-text', t('Whoever joins “{home}” will see and edit spaces, products, shopping lists and meal plan. Share the code or the link.', {home: S.household.name})),
-                h('div.code-box', S.household.inviteCode),
+                h('div.code-box', {'data-select': ''}, S.household.inviteCode),
                 isOwner ? h('div.btn-row', {style: {justifyContent: 'center'}}, btn(t('Generate a new code'), {
                     kind: 'text',
                     icon: 'swap',
@@ -3477,7 +3568,7 @@
             } catch (e) { /* not allowed */
             }
             store.set('notify', p === 'granted');
-            if (p !== 'granted') toast(t('Permission denied: you can turn them on in the browser settings.'), 'error');
+            if (p !== 'granted') toast(APP ? t('Permission denied: you can turn them on in the device settings.') : t('Permission denied: you can turn them on in the browser settings.'), 'error');
             else {
                 store.set('notifiedOn', '');
                 notifyExpiry();
@@ -3508,7 +3599,9 @@
                     paint();
                     syncBackgroundNotifications();
                 }, sw(notifyOn(key))))),
-                hasCollaborators() ? h('p.helper', t('With the app open you see what the others do right away. With the app closed it arrives as a notification, in the browser and in the Android app.'))
+                hasCollaborators() ? h('p.helper', APP === 'ios' ? t('With the app open you see what the others do right away.')
+                    : APP ? t('With the app open you see what the others do right away. With the app closed it arrives as a notification.')
+                        : t('With the app open you see what the others do right away. With the app closed it arrives as a notification, in the browser and in the Android app.'))
                     : h('p.helper', t('When you share a household, you can also choose what to hear about the other members.')));
         }
 
@@ -3521,23 +3614,23 @@
         });
     }
 
-    function viewProfile() {
-        const hh = S.household;
-        const isOwner = hh.role === 'owner';
-        const theme = store.get('theme', 'auto');
-        const notif = store.get('notify', false) && UI.app.notificationsSupported() && UI.app.notificationPermission() === 'granted';
+    /** Who is signed in, at the top of the profile. */
+    function whoCard() {
         const u = S.user;
+        return h('div.card', listRow({
+            big: true,
+            lead: h('span.avatar.lg', initials(u.name)),
+            title: u.name,
+            sub: u.email,
+            meta: [u.isEditor ? chip(u.roleLabel, 'ok', 'shield') : null, u.googleLinked ? chip('Google', 'neutral', 'link') : null]
+        }));
+    }
 
-        const body = [
-            h('div.card', listRow({
-                big: true,
-                lead: h('span.avatar.lg', initials(u.name)),
-                title: u.name,
-                sub: u.email,
-                meta: [u.isEditor ? chip(u.roleLabel, 'ok', 'shield') : null, u.googleLinked ? chip('Google', 'neutral', 'link') : null]
-            })),
-
-            sectionTitle(t('Shared household')),
+    /** The household and its members, then joining, creating and leaving one. */
+    function householdGroups() {
+        const hh = S.household, u = S.user;
+        const isOwner = hh.role === 'owner';
+        return [
             h('div.group',
                 groupRow(hh.members.length > 1 ? 'group' : 'home', hh.name, `${plural(hh.members.length, 'member', 'members')} · ${isOwner ? t('you are the owner') : t('you are a member')}`, null, {
                     trail: isOwner ? h('div.trail', iconBtn('edit', t('Rename household'), () => promptSheet(t('Rename household'), t('Name'), hh.name, t('Save'), name => act('household.rename', {name})))) : null,
@@ -3592,97 +3685,156 @@
                     }
                 }, {danger: true}) : null,
             ),
-
-            h('div.spacer'),
-            h('div.group',
-                groupRow('history', t('Household activity history'), t('View actions and undo accidental changes'), () => go('history'))
-            ),
-
-            sectionTitle(t('Preferences')),
-            h('div.group',
-                groupRow('globe', t('Language'), (I18N.langs.find(l => l[0] === I18N.lang) || [, ''])[1], () => actionSheet(I18N.langs.map(([k, label]) => ({
-                    icon: 'globe',
-                    label,
-                    selected: k === I18N.lang,
-                    onclick: () => I18N.set(k)
-                })), t('Language'))),
-                groupRow('theme', t('Theme'), {
-                    auto: t('Automatic'),
-                    light: t('Light'),
-                    dark: t('Dark')
-                }[theme], () => actionSheet([['auto', t('Automatic (like the system)')], ['light', t('Light')], ['dark', t('Dark')]].map(([k, label]) => ({
-                    icon: 'theme',
-                    label,
-                    selected: k === theme,
-                    onclick: () => {
-                        store.set('theme', k);
-                        UI.applyTheme();
-                        render(true);
-                    }
-                })), t('Theme'))),
-                groupRow('restaurant', t('Default servings'), store.get('servings', 0) ? plural(store.get('servings', 0), 'serving', 'servings') : t('As in the recipe'), () => actionSheet([0, 1, 2, 3, 4, 5, 6, 8].map(n => ({
-                    icon: n ? 'group' : 'restaurant',
-                    label: n ? plural(n, 'serving', 'servings') : t('As in the recipe'),
-                    selected: n === store.get('servings', 0),
-                    onclick: () => {
-                        store.set('servings', n);
-                        recipeServings.clear();
-                        render(true);
-                    }
-                })), t('Default servings'))),
-                unitRow(t('Weight units'), 'units.weight', ['g', 'kg'], '1,5 kg · 500 g'),
-                unitRow(t('Volume units'), 'units.volume', ['ml', 'cl', 'dl', 'l'], '1,5 l · 500 ml'),
-                groupRow('warning', t('“Expiring soon” alert'), t('{what} before expiry', {what: plural(noticeDays(), 'day', 'days')}), () => actionSheet([1, 2, 3, 5, 7].map(n => ({
-                    icon: 'timer',
-                    label: t('{what} before', {what: plural(n, 'day', 'days')}),
-                    selected: n === noticeDays(),
-                    onclick: () => {
-                        store.set('noticeDays', n);
-                        render(true);
-                    }
-                })), t('Remind me'))),
-                UI.app.notificationsSupported() ? groupRow('bell', t('Notifications'), notif ? t('On for this device') : t('Off'), openNotificationSettings) : null,
-                groupRow('school', t('App tutorial'), t('A quick tour of how FoodTrack works'), () => openTutorial()),
-                groupRow('bulb', t('Show tips again'), null, () => {
-                    ['tip.cart', 'tip.spaces'].forEach(k => store.set(k, false));
-                    store.set('hide.expired', '');
-                    store.set('hide.expiring', '');
-                    toast(t('Tips and alerts restored'));
-                }),
-            ),
-
-            sectionTitle(t('Account and security')),
-            h('div.group',
-                groupRow('edit', t('Edit name'), null, () => promptSheet(t('Edit name'), t('Full name'), u.name, t('Save'), async name => {
-                    const d = await Api.post('auth.profile', {name});
-                    S.user = d.user;
-                    render(true);
-                })),
-                groupRow('lock', u.hasPassword ? t('Change password') : t('Set a password'), u.hasPassword ? null : t('To sign in with email and password too'), openChangePassword),
-                window.Identity ? groupRow('link', Identity.text('methods'), [u.googleLinked ? 'Google' : '', u.savLinked ? 'SavAccount' : ''].filter(Boolean).join(', ') || null, Identity.methods) : null,
-                u.isEditor ? groupRow('shield', t('Admin portal'), u.isAdmin ? t('Recipes, products, categories and users') : t('Recipes and products'), null, {
-                    href: 'admin.html',
-                    external: true
-                }) : null,
-                groupRow('info', t('Privacy and info'), 'FoodTrack ' + VERSION, null, {
-                    href: 'privacy.html',
-                    external: true
-                }),
-                // Apple allows no donations in the apps
-                window.ILLEROM_APP === 'apple' ? null : groupRow('heart', t('Donation'), t('Free and open-source project, with no ads: a small donation helps cover server and maintenance costs.'), null, {
-                    href: DONATE_URL,
-                    external: true
-                }),
-            ),
-            h('div.spacer'),
-            h('div.group',
-                groupRow('logout', t('Sign out'), null, logout),
-                groupRow('delete', t('Delete my account'), t('Permanently delete account and data'), deleteAccount, {danger: true}),
-            ),
         ];
-        body.push(devCredit());
+    }
+
+    function preferenceRows() {
+        const theme = store.get('theme', 'auto');
+        return [
+            groupRow('globe', t('Language'), (I18N.langs.find(l => l[0] === I18N.lang) || [, ''])[1], () => actionSheet(I18N.langs.map(([k, label]) => ({
+                icon: 'globe',
+                label,
+                selected: k === I18N.lang,
+                onclick: () => I18N.set(k)
+            })), t('Language'))),
+            groupRow('theme', t('Theme'), {
+                auto: t('Automatic'),
+                light: t('Light'),
+                dark: t('Dark')
+            }[theme], () => actionSheet([['auto', t('Automatic (like the system)')], ['light', t('Light')], ['dark', t('Dark')]].map(([k, label]) => ({
+                icon: 'theme',
+                label,
+                selected: k === theme,
+                onclick: () => {
+                    store.set('theme', k);
+                    UI.applyTheme();
+                    render(true);
+                }
+            })), t('Theme'))),
+            groupRow('restaurant', t('Default servings'), store.get('servings', 0) ? plural(store.get('servings', 0), 'serving', 'servings') : t('As in the recipe'), () => actionSheet([0, 1, 2, 3, 4, 5, 6, 8].map(n => ({
+                icon: n ? 'group' : 'restaurant',
+                label: n ? plural(n, 'serving', 'servings') : t('As in the recipe'),
+                selected: n === store.get('servings', 0),
+                onclick: () => {
+                    store.set('servings', n);
+                    recipeServings.clear();
+                    render(true);
+                }
+            })), t('Default servings'))),
+            unitRow(t('Weight units'), 'units.weight', ['g', 'kg'], '1,5 kg · 500 g'),
+            unitRow(t('Volume units'), 'units.volume', ['ml', 'cl', 'dl', 'l'], '1,5 l · 500 ml'),
+            groupRow('warning', t('“Expiring soon” alert'), t('{what} before expiry', {what: plural(noticeDays(), 'day', 'days')}), () => actionSheet([1, 2, 3, 5, 7].map(n => ({
+                icon: 'timer',
+                label: t('{what} before', {what: plural(n, 'day', 'days')}),
+                selected: n === noticeDays(),
+                onclick: () => {
+                    store.set('noticeDays', n);
+                    render(true);
+                }
+            })), t('Remind me'))),
+        ];
+    }
+
+    function notificationsRow() {
+        const notif = store.get('notify', false) && UI.app.notificationsSupported() && UI.app.notificationPermission() === 'granted';
+        return UI.app.notificationsSupported() ? groupRow('bell', t('Notifications'), notif ? t('On for this device') : t('Off'), openNotificationSettings) : null;
+    }
+
+    function helpRows() {
+        return [
+            groupRow('school', t('App tutorial'), t('A quick tour of how FoodTrack works'), () => openTutorial()),
+            groupRow('bulb', t('Show tips again'), null, () => {
+                ['tip.cart', 'tip.spaces'].forEach(k => store.set(k, false));
+                store.set('hide.expired', '');
+                store.set('hide.expiring', '');
+                toast(t('Tips and alerts restored'));
+            }),
+        ];
+    }
+
+    function accountRows() {
+        const u = S.user;
+        return [
+            groupRow('edit', t('Edit name'), null, () => promptSheet(t('Edit name'), t('Full name'), u.name, t('Save'), async name => {
+                const d = await Api.post('auth.profile', {name});
+                S.user = d.user;
+                render(true);
+            })),
+            groupRow('lock', u.hasPassword ? t('Change password') : t('Set a password'), u.hasPassword ? null : t('To sign in with email and password too'), openChangePassword),
+            window.Identity ? groupRow('link', Identity.text('methods'), [u.googleLinked ? 'Google' : '', u.savLinked ? 'SavAccount' : ''].filter(Boolean).join(', ') || null, Identity.methods) : null,
+        ];
+    }
+
+    function infoRows() {
+        const u = S.user;
+        return [
+            u.isEditor ? groupRow('shield', t('Admin portal'), u.isAdmin ? t('Recipes, products, categories and users') : t('Recipes and products'), null, {
+                href: 'admin.html',
+                external: true
+            }) : null,
+            groupRow('info', t('Privacy and info'), 'FoodTrack ' + VERSION, null, {
+                href: 'privacy.html',
+                external: !APP // installed, it opens in a sheet (UI.pageSheet)
+            }),
+            // Apple allows no donations in the apps
+            window.ILLEROM_APP === 'apple' ? null : groupRow('heart', t('Donation'), t('Free and open-source project, with no ads: a small donation helps cover server and maintenance costs.'), null, {
+                href: DONATE_URL,
+                external: true
+            }),
+        ];
+    }
+
+    const historyRow = () => groupRow('history', t('Household activity history'), APP ? null : t('View actions and undo accidental changes'), () => go('history'));
+    const deleteRow = () => groupRow('delete', t('Delete my account'), t('Permanently delete account and data'), deleteAccount, {danger: true});
+
+    function viewProfile() {
+        if (APP) return profileMenu();
+        const body = [
+            whoCard(),
+            sectionTitle(t('Shared household')),
+            householdGroups(),
+            h('div.spacer'),
+            h('div.group', historyRow()),
+            sectionTitle(t('Preferences')),
+            h('div.group', preferenceRows(), notificationsRow(), helpRows()),
+            sectionTitle(t('Account and security')),
+            h('div.group', accountRows(), infoRows()),
+            h('div.spacer'),
+            h('div.group', groupRow('logout', t('Sign out'), null, logout), deleteRow()),
+            devCredit(),
+        ];
         return {tab: null, title: t('Profile'), back: 'spaces', body, cls: 'narrow'};
     }
+
+    // Installed, the profile fits in one screen: each of its parts is a screen of its own, as in the settings of the system
+    function profileMenu() {
+        const hh = S.household;
+        const lang = (I18N.langs.find(l => l[0] === I18N.lang) || [, ''])[1];
+        const theme = {auto: t('Automatic theme'), light: t('Light theme'), dark: t('Dark theme')}[store.get('theme', 'auto')];
+        return {
+            tab: null, title: t('Profile'), back: 'spaces', cls: 'narrow', body: [
+                whoCard(),
+                h('div.spacer'),
+                h('div.group',
+                    groupRow(hh.members.length > 1 ? 'group' : 'home', t('Shared household'), `${hh.name} · ${plural(hh.members.length, 'member', 'members')}`, () => go('household')),
+                    historyRow()),
+                h('div.spacer'),
+                h('div.group',
+                    groupRow('theme', t('Preferences'), `${lang} · ${theme}`, () => go('preferences')),
+                    notificationsRow(),
+                    groupRow('lock', t('Account and security'), t('Name, password, sign-in methods'), () => go('account')),
+                    groupRow('info', t('Help and info'), 'FoodTrack ' + VERSION, () => go('about'))),
+                h('div.spacer'),
+                h('div.group', groupRow('logout', t('Sign out'), null, logout)),
+            ]
+        };
+    }
+
+    const innerView = (title, body) => ({tab: null, title, back: 'profile', body, cls: 'narrow'});
+    const viewHousehold = () => innerView(t('Shared household'), householdGroups());
+    const viewPreferences = () => innerView(t('Preferences'), [h('div.group', preferenceRows())]);
+    const viewAccount = () => innerView(t('Account and security'), [h('div.group', accountRows()), h('div.spacer'), h('div.group', deleteRow())]);
+    const viewAbout = () => innerView(t('Help and info'), [h('div.group', helpRows()), h('div.spacer'), h('div.group', infoRows()), devCredit()]);
 
     function openChangePassword(forced) {
         forced = forced === true;
@@ -3851,6 +4003,12 @@
     // ===================================================== AUTH
 
     function afterLogin(pending, viaGoogle) {
+        if (leaveNext) { // from "Create account": out of its place in the history first
+            leaveNext();
+            leaveNext = null;
+            setTimeout(() => afterLogin(pending, viaGoogle), 120);
+            return;
+        }
         if (pending && !viaGoogle) location.hash = '#/join/' + pending;
         else if (pending) location.hash = '#/spaces';
         start();
@@ -3870,7 +4028,7 @@
      */
     function checkEmail(address, linkSent) {
         store.set('authMode', 'login');
-        renderAuth('login');
+        authScreen('login');
         const s = sheet({
             title: linkSent ? t('Confirm your email') : t('Sign in'),
             body: [h('p.sheet-text', linkSent
@@ -3880,24 +4038,65 @@
         });
     }
 
+    // Installed: signing in is one screen, creating an account and a forgotten password are the next ones, with the way back
+    let leaveNext = null, typedEmail = '';
+
+    function authScreen(mode) {
+        const leave = leaveNext;
+        if (mode === 'login') leaveNext = null;
+        else if (!leave) leaveNext = UI.layer(() => false, () => {
+            leaveNext = null;
+            renderAuth('login');
+        });
+        renderAuth(mode);
+        if (mode === 'login' && leave) leave();
+    }
+
+    function renderForgot() {
+        root.replaceChildren(h('div.auth.next', iconBtn('back', t('Back'), () => authScreen('login'), 'on-auth'),
+            h('div.auth-top', tile('icon', 'lock', 'xl'), h('h1', t('Forgot your password?'))),
+            h('div.auth-body.center', h('p', forgotText()), h('div.spacer'), h('a.btn.btn-filled.btn-block', {
+                href: CONTACT_URL,
+                target: '_blank',
+                rel: 'noopener'
+            }, h('span', t('Open the contact form'))))));
+    }
+
+    const forgotText = () => t('Write to us through the contact form, from the email address of your account: an administrator will send you a temporary password, to be changed at the first sign-in.')
+        + (S.config.googleClientId ? ' ' + t('If it is a Google account email, you can also sign in with “Continue with Google”.') : '');
+
     function renderAuth(mode) {
         const pending = (location.hash.match(/^#\/(?:join|unisciti)\/([A-Za-z0-9]+)/) || [])[1] || '';
-        mode = mode || (pending ? 'register' : store.get('authMode', 'login'));
+        mode = mode || (pending ? 'register' : APP ? 'login' : store.get('authMode', 'login'));
+        if (mode === 'forgot') return renderForgot();
         const err = h('div.err-box', {hidden: true});
         const showErr = m => {
             UI.clear(err);
             err.append(icon('error'), h('span', m));
             err.hidden = false;
         };
-        const email = input({type: 'email', autocomplete: 'email', inputmode: 'email', maxlength: 190});
-        const pw = input({type: 'password', autocomplete: mode === 'login' ? 'current-password' : 'new-password'});
-        const name = input({autocomplete: 'name', maxlength: 80});
+        const email = input({
+            type: 'email', autocomplete: 'email', inputmode: 'email', autocapitalize: 'none', enterkeyhint: 'next', maxlength: 190,
+            value: typedEmail, oninput: () => typedEmail = email.value
+        });
+        const pw = input({type: 'password', autocomplete: mode === 'login' ? 'current-password' : 'new-password', enterkeyhint: 'go'});
+        const name = input({autocomplete: 'name', autocapitalize: 'words', enterkeyhint: 'next', maxlength: 80});
         const code = input({value: pending, maxlength: 12, autocapitalize: 'characters'});
         const privacy = h('input', {type: 'checkbox'});
         const gslot = h('div.google-slot');
         const sav = window.Identity ? Identity.button(S.config.savAccount) : null;
 
         const submit = btn(mode === 'login' ? t('Sign in') : t('Create account'), {type: 'submit', cls: 'btn-block'});
+        let codeField = field(t('Invite code (optional)'), code, {hint: t('If someone invited you to their household')});
+        if (APP && !pending) {
+            const whole = codeField;
+            codeField = btn(t('I have an invite code'), {
+                kind: 'text', icon: 'group', onclick: e => {
+                    e.currentTarget.replaceWith(whole);
+                    code.focus();
+                }
+            });
+        }
         const form = h('form', {
                 novalidate: true, onsubmit: async e => {
                     e.preventDefault();
@@ -3923,7 +4122,7 @@
             mode === 'register' ? field(t('Name'), name) : null,
             field('Email', email),
             field(mode === 'login' ? 'Password' : t('Password (min. 8 characters)'), pw),
-            mode === 'register' ? field(t('Invite code (optional)'), code, {hint: t('If someone invited you to their household')}) : null,
+            mode === 'register' ? codeField : null,
             mode === 'register' ? h('label.check', privacy, h('span', t('I have read and accept the '), h('a', {
                 href: 'privacy.html',
                 target: '_blank',
@@ -3932,9 +4131,10 @@
             err, h('div.spacer'), submit,
             mode === 'login' ? h('div.center', {style: {marginTop: '6px'}}, btn(t('Forgot your password?'), {
                 kind: 'text', onclick: () => {
+                    if (APP) return authScreen('forgot');
                     const s = sheet({
                         title: t('Forgot password'),
-                        body: [h('p.sheet-text', t('Write to us through the contact form, from the email address of your account: an administrator will send you a temporary password, to be changed at the first sign-in.'), S.config.googleClientId ? ' ' + t('If it is a Google account email, you can also sign in with “Continue with Google”.') : ''), h('div.btn-row', h('a.btn.btn-tonal', {
+                        body: [h('p.sheet-text', forgotText()), h('div.btn-row', h('a.btn.btn-tonal', {
                             href: CONTACT_URL,
                             target: '_blank',
                             rel: 'noopener'
@@ -3945,19 +4145,30 @@
             })) : null,
         );
 
-        root.replaceChildren(h('div.auth', langPill('.on-auth'),
+        const ways = S.config.googleClientId || sav ? h('div.auth-ways', S.config.googleClientId ? gslot : null, sav, h('div.divider-text', t('or with your email'))) : null;
+        const invited = pending ? banner('info', 'group', t('You have been invited!'), t('Create an account (or sign in) to join the shared household.')) : null;
+        if (APP && mode === 'register') root.replaceChildren(h('div.auth.next', iconBtn('back', t('Back'), () => authScreen('login'), 'on-auth'),
+            h('div.auth-top', h('h1', t('Create account'))),
+            h('div.auth-body', invited, ways, form)));
+        else if (APP) root.replaceChildren(h('div.auth', langPill('.on-auth'),
+            h('div.auth-top', h('div.logo', h('img', {
+                src: 'assets/icons/icon-color.png',
+                alt: ''
+            })), h('h1', 'FoodTrack'), h('p', t('The food at home, under control'))),
+            h('div.auth-body', invited, ways, form),
+            h('div.auth-switch', h('span', t('No account yet?')), btn(t('Create account'), {kind: 'tonal', onclick: () => authScreen('register')}))));
+        else root.replaceChildren(h('div.auth', langPill('.on-auth'),
             h('div.auth-top', h('div.logo', h('img', {
                 src: 'assets/icons/icon-color.png',
                 alt: ''
             })), h('h1', 'FoodTrack'), h('p', t('The food at home, under control')), features('desk-only')),
             h('div.auth-body',
-                pending ? banner('info', 'group', t('You have been invited!'), t('Create an account (or sign in) to join the shared household.')) : null,
+                invited,
                 seg([['login', t('Sign in')], ['register', t('Create account')]], mode, v => {
                     store.set('authMode', v);
                     renderAuth(v);
                 }),
-                S.config.googleClientId ? gslot : null, sav,
-                S.config.googleClientId || sav ? h('div.divider-text', t('or with your email')) : null,
+                ways && [...ways.childNodes],
                 form,
                 features('mob-only'))));
         document.title = 'FoodTrack';
@@ -4130,7 +4341,8 @@
                         sessionStorage.setItem('ft.tourResume', String(i));
                     } catch (e) { /* no storage */
                     }
-                    I18N.set(k);
+                    leave(); // out of its place in the history before the page loads again
+                    setTimeout(() => I18N.set(k), 80);
                 }
             }, icon('globe'), label)));
         const dots = h('div.tour-dots');
@@ -4164,11 +4376,22 @@
         }
 
         function finish() {
+            leave();
+            closed();
+        }
+
+        function closed() {
             document.removeEventListener('keydown', key);
             ovl.classList.remove('open');
             setTimeout(() => ovl.remove(), 200);
             if (onDone) onDone();
         }
+
+        // The back gesture goes back one step, from the first one it closes
+        const leave = UI.layer(() => {
+            if (i) go(i - 1); else return false;
+            return true;
+        }, closed);
 
         const key = e => {
             if (e.key === 'ArrowRight') go(i + 1); else if (e.key === 'ArrowLeft') go(i - 1); else if (e.key === 'Escape') finish();
