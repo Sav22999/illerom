@@ -20,7 +20,7 @@ const APP_NAME = 'OpenBistro';
 const APP_FOLDER = 'openbistro';
 const AUTH_COOKIE = 'openbistro_auth';
 const CODE_COOKIE = 'openbistro_code';
-const SCHEMA_VERSION = 15;
+const SCHEMA_VERSION = 16;
 const LANGS = ['en', 'it'];
 const ROLE_PERSON = 1;
 const ROLE_MASTER = 10;
@@ -328,7 +328,7 @@ function may_open(array $u): bool
     return $own !== 'no' && open_rule() !== 'none' && ($own === 'yes' || open_rule() === 'all');
 }
 
-/** How many venues an account may own, chosen by the administrators; 0: no limit. */
+/** How many venues each account may own, chosen by the administrators; 0: no limit. */
 function max_venues(): int
 {
     static $n = null;
@@ -339,10 +339,18 @@ function max_venues(): int
     return $n;
 }
 
-/** The limit of this account: 0 for the administrators, who have none. */
+/** The limit of this account: its own (users.max_venues) or the one of everybody; 0 for the administrators, who have none. */
 function venues_limit(array $u): int
 {
-    return (int)$u['role'] >= ROLE_MASTER ? 0 : max_venues();
+    if ((int)$u['role'] >= ROLE_MASTER) return 0;
+    return isset($u['max_venues']) ? (int)$u['max_venues'] : max_venues();
+}
+
+/** A limit as it is sent by the page of the administrators. */
+function clean_limit($n): int
+{
+    if (!is_int($n) || $n < 0 || $n > 1000) fail('bad_request', 422);
+    return $n;
 }
 
 function may_ask(array $u): bool

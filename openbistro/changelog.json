@@ -1,5 +1,10 @@
 [
   {
+    "v": "0.23.0", "date": "2026-12-29", "items": [
+      ["For the administrators: a single account can have a limit of venues of its own, higher, lower or none. You find it on the page of the account, beside how many venues it owns today", "Per gli amministratori: un singolo account può avere un limite di locali tutto suo, più alto, più basso o nessuno. Lo trovi nella pagina dell’account, insieme a quanti locali ha oggi"]
+    ]
+  },
+  {
     "v": "0.22.0", "date": "2026-12-29", "items": [
       ["For the administrators: in Rules you also choose how many venues each account can own, or no limit at all. It was fixed at 20, and stays so until you change it. Whoever already has more keeps them", "Per gli amministratori: in Regole scegli anche di quanti locali può essere titolare ogni account, o nessun limite. Prima erano sempre 20, e restano 20 finché non lo cambi. Chi ne ha già di più li tiene"],
       ["Whoever has reached the limit is told at once, and no longer after filling in the form of a new venue", "Chi ha raggiunto il limite lo legge subito, e non più dopo aver compilato il modulo di un nuovo locale"]

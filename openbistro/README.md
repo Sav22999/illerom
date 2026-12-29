@@ -30,7 +30,8 @@ The project is built one phase at a time, each usable by itself:
   asks in that venue (`lib/venues.php`). Who may open a venue is a rule chosen by the administrators, in `app/#/admin/rules`:
   everybody, on approval (as it is at first), only the accounts they turn on, nobody (`open_rule` in the `meta` table). A single
   account can be an exception, both ways (`users.can_create`). There they also choose how many venues an account may own
-  (`max_venues`, 20 at first, 0 for no limit); administrators have none.
+  (`max_venues` in `meta`, 20 at first, 0 for no limit), and a single account can have a number of its own (`users.max_venues`);
+  administrators have no limit.
 - **Roles** in a venue: owner, manager, waiter, kitchen, bar, cashier. The role decides what one may do; the job inside it
   (head waiter, runner, chef, pizza maker, bartender…) is only said. Somebody without an account can work with a PIN only.
   A venue can make **figures** of its own (`figure.save`: a sommelier, a rider…) with a name, a description, an icon and a

@@ -574,7 +574,7 @@ switch ($r) {
         $b = body();
         $set = [];
         if (isset($b['rule'])) $set['open_rule'] = in_array($b['rule'], OPEN_RULES, true) ? $b['rule'] : fail('bad_request', 422);
-        if (isset($b['maxVenues'])) $set['max_venues'] = is_int($b['maxVenues']) && $b['maxVenues'] >= 0 && $b['maxVenues'] <= 1000 ? (string)$b['maxVenues'] : fail('bad_request', 422);
+        if (isset($b['maxVenues'])) $set['max_venues'] = (string)clean_limit($b['maxVenues']);
         if (!$set) fail('bad_request', 422);
         foreach ($set as $k => $v) q('INSERT INTO ' . t('meta') . ' (k, v) VALUES (?, ?) ON DUPLICATE KEY UPDATE v = VALUES(v)', [$k, $v]);
         send_json(['ok' => true]);
@@ -616,9 +616,9 @@ switch ($r) {
         master();
         $u = user_row((int)($_GET['id'] ?? 0));
         if (!$u) fail('not_found', 404);
-        send_json(['ok' => true, 'user' => public_user($u) + ['opens' => OPEN_OWN[(int)$u['can_create']] ?? 'rule', 'status' => $u['status'], 'lastLogin' => iso($u['last_login_at'])], 'venues' => my_venues((int)$u['id']), 'onlyOwnerOf' => only_owner_of((int)$u['id'])]);
+        send_json(['ok' => true, 'user' => public_user($u) + ['opens' => OPEN_OWN[(int)$u['can_create']] ?? 'rule', 'status' => $u['status'], 'lastLogin' => iso($u['last_login_at']), 'ownLimit' => isset($u['max_venues']) ? (int)$u['max_venues'] : null], 'limit' => max_venues(), 'venues' => my_venues((int)$u['id']), 'onlyOwnerOf' => only_owner_of((int)$u['id'])]);
 
-    case 'admin.user.save': // {id, opens: rule|yes|no, canApi?, status?, reason}
+    case 'admin.user.save': // {id, opens?: rule|yes|no, maxVenues?: a number (0: no limit) or null (as everybody), canApi?, status?, reason}
         master();
         only('POST');
         $b = body();
@@ -630,6 +630,7 @@ switch ($r) {
             if (!in_array($b['opens'], OPEN_OWN, true)) fail('bad_request', 422);
             q('UPDATE ' . t('users') . ' SET can_create = ? WHERE id = ?', [array_search($b['opens'], OPEN_OWN, true), $u['id']]);
         }
+        if (array_key_exists('maxVenues', $b)) q('UPDATE ' . t('users') . ' SET max_venues = ? WHERE id = ?', [$b['maxVenues'] === null ? null : clean_limit($b['maxVenues']), $u['id']]);
         $status = (string)($b['status'] ?? $u['status']);
         if (!in_array($status, ['active', 'disabled'], true)) fail('bad_request', 422);
         if ($status !== $u['status']) atomic(function () use ($u, $status, $b): void {

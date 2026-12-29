@@ -45,12 +45,23 @@ function rules(box, o, changed) {
   const left = h('div');
   const say = () => put(left, o.waiting && o.rule !== 'ask' ? h('sav-alert', { variant: 'warning' }, t(`ad_rule_${o.rule}_w`, { n: o.waiting }), h('div.row.top', btn(t('ad_see_requests'), { icon: 'inbox', href: '#/admin/requests' }))) : null);
   rule.addEventListener('change', async () => { try { await api('admin.rule.save', { rule: rule.value }); toast(t('saved')); Object.assign(o, await api('admin.overview')); say(); changed(); } catch (e) { rule.value = o.rule; fail(e); } });
-  // the number is saved a moment after the last touch, also when the page has changed meanwhile
-  const most = stepper(t('ad_most'), o.maxVenues, 0, 1000, { help: t('ad_most_t'), style: 'max-width:30rem' });
-  let later;
-  most.addEventListener('change', () => { clearTimeout(later); later = setTimeout(async () => { if ((most.value ?? '') === '') most.value = o.maxVenues; const n = Number(most.value); if (!Number.isInteger(n) || n === o.maxVenues) return; try { await api('admin.rule.save', { maxVenues: n }); o.maxVenues = n; toast(t('saved')); } catch (e) { most.value = o.maxVenues; fail(e); } }, 600); });
+  const most = limit(t('ad_most'), t('ad_most_t'), o.maxVenues, async (n) => { await api('admin.rule.save', { maxVenues: n }); o.maxVenues = n; });
   put(box, h('div.stack', h('sav-card', h('div.stack', rule, left, h('p.muted.small', t('ad_rule_note')))), h('sav-card', most)));
   say();
+}
+
+/** A number of venues, saved by save(n) a moment after the last touch, also when the page has changed meanwhile. */
+function limit(label, help, now, save) {
+  const f = stepper(label, now, 0, 1000, { help, style: 'max-width:30rem' });
+  let later;
+  f.addEventListener('change', () => { clearTimeout(later); later = setTimeout(async () => {
+    if ((f.value ?? '') === '') f.value = now;
+    const n = Number(f.value);
+    if (!Number.isInteger(n) || n === now) return;
+    try { await save(n); now = n; toast(t('saved')); } catch (e) { f.value = now; fail(e); }
+  }, 600); });
+  f.stop = () => clearTimeout(later);
+  return f;
 }
 
 // ------------------------------------------------------------------ requests
@@ -74,7 +85,7 @@ const tags = (u) => [u.master ? badge(t('ad_admin'), 'primary') : u.opens === 'y
 const userRow = (u) => item(nameOf(u), { href: '#/admin/users/' + u.id, prefix: face(u.name || u.email, 40), suffix: tags(u), description: `${u.email} · ${t('ad_in_venues', { n: u.venues })}` });
 
 async function oneUser(root, id) {
-  const { user: u, venues, onlyOwnerOf } = await api('admin.user', null, { id });
+  const { user: u, limit: all, venues, onlyOwnerOf } = await api('admin.user', null, { id });
   const reason = () => h('sav-textarea', { label: t('ad_reason'), maxlength: 300, rows: 2 });
   const save = (o) => api('admin.user.save', { id: u.id, ...o });
   const block = () => { const why = reason(); ask(t('ad_block_q', { name: nameOf(u) }), t('ad_block_text'), t('ad_block'), async () => { await save({ status: 'disabled', reason: why.value }); route(); }, { danger: true, body: why }); };
@@ -87,11 +98,20 @@ async function oneUser(root, id) {
   const may = oneOf(t('ad_may_open'), u.opens, ['rule', 'yes', 'no'].map((x) => [x, t('ad_opens_' + x)]));
   may.addEventListener('change', async () => { try { await save({ opens: may.value }); u.opens = may.value; toast(t('saved')); } catch (e) { may.value = u.opens; fail(e); } });
   const opens = h('div.stack.tight', h('strong.small', { 'aria-hidden': 'true' }, t('ad_may_open')), may, h('p.muted.small', u.openRule === 'none' ? t('ad_opens_none') : t('ad_opens_t', { rule: t('rule_' + u.openRule) })));
+  // as many venues as everybody, or a number of its own
+  const which = oneOf(t('ad_limit'), u.ownLimit === null ? 'rule' : 'own', ['rule', 'own'].map((x) => [x, t('ad_limit_' + x)]));
+  const own = h('div');
+  let number;
+  const show = () => { number?.stop(); number = u.ownLimit === null ? null : limit(t('ad_limit_n'), t('ad_limit_zero'), u.ownLimit, async (n) => { await save({ maxVenues: n }); u.ownLimit = n; }); put(own, number); own.hidden = !number; };
+  which.addEventListener('change', async () => { number?.stop(); const n = which.value === 'own' ? all : null; try { await save({ maxVenues: n }); u.ownLimit = n; toast(t('saved')); } catch (e) { which.value = u.ownLimit === null ? 'rule' : 'own'; fail(e); } show(); });
+  show();
+  const owned = venues.filter((v) => v.role === 'owner').length;
+  const most = h('div.stack.tight', h('strong.small', { 'aria-hidden': 'true' }, t('ad_limit')), which, h('p.muted.small', t('ad_opens_t', { rule: all || t('ad_no_limit') }), ' ', t('ad_owns_now', { n: owned })), own);
   const keys = h('sav-switch', { checked: u.canApi, help: t('ad_may_api_help') }, t('ad_may_api'));
   keys.addEventListener('change', async () => { try { await save({ canApi: keys.checked }); toast(t('saved')); } catch (e) { keys.checked = !keys.checked; fail(e); } });
   put(root, h('sav-breadcrumb', h('sav-breadcrumb-item', { href: '#/admin/users' }, t('ad_users')), h('sav-breadcrumb-item', { current: true }, nameOf(u))),
     h('div.row.wrap', face(u.name || u.email, 56), title(nameOf(u), 1, { subtitle: u.email }), tags(u)),
-    h('sav-card', h('div.stack', title(t('profile')), h('p.muted.small', t('member_since'), ' ', day(u.created), ' · ', t('ad_last'), ' ', day(u.lastLogin), u.googleLinked ? ' · Google' : '', u.savLinked ? ' · SavAccount' : ''), u.master ? null : [opens, keys],
+    h('sav-card', h('div.stack', title(t('profile')), h('p.muted.small', t('member_since'), ' ', day(u.created), ' · ', t('ad_last'), ' ', day(u.lastLogin), u.googleLinked ? ' · Google' : '', u.savLinked ? ' · SavAccount' : ''), u.master ? null : [opens, most, keys],
       u.master ? h('p.muted', t('ad_master_text')) : h('div.row.wrap', u.status === 'active' ? btn(t('ad_block'), { icon: 'lock', onclick: () => { block(); } }) : btn(t('ad_unblock'), { icon: 'unlock', onclick: () => { unblock(); } }), btn(t('ad_delete'), { icon: 'trash', variant: 'danger', onclick: () => { remove(); } })))),
     h('sav-card', h('div.stack', title(t('ad_venues')), venues.length ? h('sav-list', venues.map((v) => item(v.name, { prefix: tile(KINDS[v.kind], 3), suffix: badge(role(v.role)), description: [kind(v.kind), v.city].filter(Boolean).join(' · ') }))) : h('p.muted', t('ad_no_venues')))));
 }
