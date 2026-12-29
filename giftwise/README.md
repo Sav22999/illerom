@@ -45,13 +45,28 @@ management portal, with the same layout as FoodTrack's: sidebar on desktop, top 
   active account.
 - **Overview**: aggregated numbers only (accounts, active users, lists, wishes, follows, gift plans, chat messages,
   sign-ups per month, lists per occasion). The portal never shows the content of lists, wishes, claims or chats: the
-  admin routes in `api/index.php` do not read them.
+  admin routes in `api/index.php` do not read them, apart from the single messages somebody reported.
+- **Reports**: the people and the messages reported by the users, the ones to read first. An administrator closes a
+  report with nothing to do, deletes the message or disables the account. The administrators get an email for each new
+  report (without what was written).
 - **Users**: search and filters (role, email not confirmed, disabled); edit the name, disable an account (it is signed
   out at once), reset the password (a temporary one, shown once, that the person must change at the next sign-in: this
   is how the "Forgot your password?" requests through the contact form are handled), sign out of all devices, delete
   the account. Administrators manage users; only the master admin appoints or removes administrators and can hand over
   the master role (confirmed with their password). The master admin cannot delete their own account before handing the
   role over.
+
+## Reports and Blocked People
+
+`lib/safety.php`. "Report or block" is in the menu of a person, in the menu of a friend's list and under every message
+of someone else in a chat.
+
+- **Block**: the two stop following each other and can no longer find each other (search, profile, invite link). On the
+  list of a friend they share they no longer read each other's messages; a gift taken by the other one still shows as
+  taken, without a name. The person blocked is not told. The list is in Profile → Account → Blocked people.
+- **Report**: a reason, an optional note and, for a message, a copy of it, which outlives the message. 20 a day at most.
+  Closed reports are deleted after a year.
+- **Insults** in the chat are covered with the filter of the games (`../gamekit/safety.php`, `../gamekit/insults.php`).
 
 ## Database Updates
 
@@ -60,7 +75,7 @@ Version
 2: public usernames for all existing accounts (generated from names, editable) and legacy friendships convert into
 mutual
 follows. Version 6: roles for the admin portal (`users.role`, the oldest active account becomes the master admin) and
-temporary passwords (`users.must_change_password`).
+temporary passwords (`users.must_change_password`). Version 7: `reports` and `blocks`.
 
 ## Structure
 

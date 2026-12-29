@@ -1,6 +1,6 @@
 <?php
 $description = 'FaceGuess – a face-guessing game with brand-new characters every match. Play with a friend online or against the computer: 300 levels, Survival and Training. No sign-up needed.';
-$v = '1.8.1.5';
+$v = '1.10.0.0';
 require dirname(__DIR__) . '/gamekit/boot.php';
 ?>
 <!DOCTYPE html>
@@ -396,6 +396,7 @@ require dirname(__DIR__) . '/gamekit/boot.php';
             <div class="game-header-right">
                 <div class="players-status" id="players-status"></div>
                 <span class="kit-hud" id="kit-hud"></span>
+                <span data-gk-safety></span>
                 <button type="button" class="my-card-btn" id="btn-my-card" data-i18n-title="your_character">
                     <span class="my-card-thumb" id="my-card-thumb"></span>
                     <span class="my-card-label" data-i18n="you_are">You are</span>

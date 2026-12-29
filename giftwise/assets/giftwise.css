@@ -892,3 +892,38 @@
     --ga-later-border: 1px solid var(--outline);
     --ga-stars: var(--brand);
 }
+
+/* Report or block a person */
+.report-quote {
+    margin: 0 0 6px;
+    padding: 10px 14px;
+    border-radius: 14px;
+    background: var(--surface-2);
+    font-size: .92rem;
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+    max-height: 120px;
+    overflow-y: auto;
+}
+
+.report-reasons {
+    margin-bottom: 14px;
+}
+
+.report-reasons .check {
+    padding: 8px 2px;
+}
+
+.report-form .check small {
+    display: block;
+    font-weight: 400;
+}
+
+.msg:not(.mine) .msg-del {
+    opacity: .85;
+}
+
+/* The invitation to install the app (../../assets/getapp.js) must not cover the buttons of a window */
+body.no-scroll #getapp-bar, body.no-scroll #getapp-card {
+    display: none;
+}

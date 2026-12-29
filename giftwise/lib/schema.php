@@ -145,6 +145,36 @@ function schema_statements(string $p): array
             CONSTRAINT `fk_{$p}cm_item` FOREIGN KEY (`item_id`) REFERENCES `{$p}items` (`id`) ON DELETE CASCADE,
             CONSTRAINT `fk_{$p}cm_user` FOREIGN KEY (`user_id`) REFERENCES `{$p}users` (`id`) ON DELETE CASCADE
         ) $e",
+        // Who does not want to have to do with whom (lib/safety.php)
+        "CREATE TABLE IF NOT EXISTS `{$p}blocks` (
+            `blocker_id` INT UNSIGNED NOT NULL,
+            `blocked_id` INT UNSIGNED NOT NULL,
+            `created_at` DATETIME NOT NULL,
+            PRIMARY KEY (`blocker_id`, `blocked_id`),
+            KEY `ix_blocked` (`blocked_id`),
+            CONSTRAINT `fk_{$p}bk_er` FOREIGN KEY (`blocker_id`) REFERENCES `{$p}users` (`id`) ON DELETE CASCADE,
+            CONSTRAINT `fk_{$p}bk_ed` FOREIGN KEY (`blocked_id`) REFERENCES `{$p}users` (`id`) ON DELETE CASCADE
+        ) $e",
+        // People and messages reported to the administrators. The message is copied: the report outlives it
+        "CREATE TABLE IF NOT EXISTS `{$p}reports` (
+            `id` INT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY,
+            `reporter_id` INT UNSIGNED NULL,
+            `reported_id` INT UNSIGNED NULL,
+            `reported_name` VARCHAR(80) NOT NULL,
+            `reported_username` VARCHAR(20) NOT NULL DEFAULT '',
+            `comment_id` INT UNSIGNED NULL,
+            `comment_body` VARCHAR(1000) NULL,
+            `reason` VARCHAR(10) NOT NULL,
+            `note` VARCHAR(300) NOT NULL DEFAULT '',
+            `status` ENUM('open','dismissed','removed','disabled') NOT NULL DEFAULT 'open',
+            `created_at` DATETIME NOT NULL,
+            `closed_at` DATETIME NULL,
+            KEY `ix_status` (`status`, `id`),
+            KEY `ix_reporter` (`reporter_id`, `created_at`),
+            KEY `ix_reported` (`reported_id`),
+            CONSTRAINT `fk_{$p}rp_er` FOREIGN KEY (`reporter_id`) REFERENCES `{$p}users` (`id`) ON DELETE SET NULL,
+            CONSTRAINT `fk_{$p}rp_ed` FOREIGN KEY (`reported_id`) REFERENCES `{$p}users` (`id`) ON DELETE SET NULL
+        ) $e",
         // User activity history (wish added, edited, deleted, list created, edited, archived, deleted, claim set) with undo support
         "CREATE TABLE IF NOT EXISTS `{$p}history` (
             `id` INT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY,
@@ -170,6 +200,7 @@ function schema_statements(string $p): array
  *  v4: confirmed email addresses (users.email_verified_at, email_tokens)
  *  v5: name and password of the registration in each sign-up link (email_tokens.name, email_tokens.password_hash)
  *  v6: admin portal: users.role (the oldest active account becomes the master admin) and users.must_change_password
+ *  v7: reports and blocked people (new tables only: reports, blocks)
  */
 function migrate_schema(PDO $pdo, string $p, int $from): void
 {

@@ -178,6 +178,9 @@ const MAIL_TEXT = [
         'see_request' => 'Vedi la richiesta',
         'subject_joined' => 'Tu e {name} ora vi seguite su Giftwise',
         'joined' => '{name} ha aperto il tuo link d’invito: ora vi seguite a vicenda e potete vedere le vostre liste dei desideri.',
+        'subject_report' => 'Nuova segnalazione in Giftwise',
+        'report' => 'Una persona ha segnalato qualcuno (segnalazione n. {n}). Leggila nel portale di amministrazione e decidi che cosa fare: conviene farlo entro 24 ore.',
+        'see_reports' => 'Apri le segnalazioni',
         'footer' => 'Email automatica inviata da Giftwise. Non rispondere a questo messaggio.',
     ],
     'en' => [
@@ -198,6 +201,9 @@ const MAIL_TEXT = [
         'see_request' => 'See the request',
         'subject_joined' => 'You and {name} now follow each other on Giftwise',
         'joined' => '{name} opened your invite link: you now follow each other and can see each other’s wish lists.',
+        'subject_report' => 'New report in Giftwise',
+        'report' => 'Someone reported a person (report no. {n}). Read it in the admin portal and decide what to do, if possible within 24 hours.',
+        'see_reports' => 'Open the reports',
         'footer' => 'Automatic email sent by Giftwise. Please do not reply to this message.',
     ],
 ];

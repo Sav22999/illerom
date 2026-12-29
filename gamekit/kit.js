@@ -102,6 +102,8 @@ window.GameKit = (function () {
         trophy: '<path d="M8 21h8M12 17v4M7 4h10v5a5 5 0 01-10 0z"/><path d="M17 5h3v2a3 3 0 01-3 3M7 5H4v2a3 3 0 003 3"/>',
         bag: '<path d="M5 8h14l-1 13H6z"/><path d="M9 8V6a3 3 0 016 0v2"/>',
         key: '<circle cx="8" cy="15" r="4"/><path d="M11 12l9-9M17 6l3 3M14 9l2 2"/>',
+        // Reporting or blocking a player: a shield, as the flag is the one who resigns
+        shield: '<path d="M12 3l8 3v6c0 5-3.400 8-8 9-4.600-1-8-4-8-9V6z"/><path d="M12 8v4.500M12 16h.01"/>',
         heart: '<path d="M20.800 4.600a5.500 5.500 0 00-7.800 0L12 5.700l-1.100-1.100a5.500 5.500 0 00-7.800 7.800L12 21.200l8.800-8.800a5.500 5.500 0 000-7.800z"/>',
     };
     const icon = (name, cls) => {
@@ -949,6 +951,11 @@ window.GameKit = (function () {
             return s.opp;
         },
         opponent: () => (S && S.mode === 'online' ? S.opp : null),
+        /** The opponent has been blocked (safety.js): they are no longer a friend, so they cannot invite the player either. */
+        async unfriend(username) {
+            if (signedIn()) await api('friends.remove', {username}).catch(() => {
+            });
+        },
         /** The room has been left without a result. */
         leave() {
             if (S && S.mode === 'online') S = null;
@@ -1549,8 +1556,17 @@ window.GameKit = (function () {
         return true;
     }
 
+    /**
+     * The release notes for who reads them here: those of one kind of app (app: 'android' or 'apple') are not shown inside the
+     * other, whose store wants no word about it. On the web they are all there.
+     */
+    const news = list => {
+        const here = window.ILLEROM_APP === 'apple' ? 'apple' : window.GameKitAndroid ? 'android' : '';
+        return list.filter(r => !r.app || !here || r.app === here);
+    };
+
     return {
-        start, panel, hud, finish, back, abandon, tip, tipCost, lessonDone, online, challenge, seeded, rng, hash,
+        start, panel, hud, finish, back, news, abandon, tip, tipCost, lessonDone, online, challenge, seeded, rng, hash,
         session: () => (S ? Object.assign({}, S) : null),
         /** A game kept by the game itself is being resumed: its session comes back with it. */
         restore(s) {
@@ -1558,5 +1574,6 @@ window.GameKit = (function () {
         },
         signedIn, user: () => user, view, tierName, rankName, levelTier, showSignIn, showProfile, showLevels, showDaily, toast,
         accounts: () => !!config.accounts, searching, loop,
+        ui: {h, put, icon, modal, busy, t, lang, store}, // for the other files of the kit (safety.js)
     };
 })();

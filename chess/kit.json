@@ -2,6 +2,8 @@
   "slug": "chess",
   "name": "Chess",
   "prefix": "chess_",
+  "rooms": "chess_",
+  "chat": true,
   "env": "CHESS_CREDENTIALS",
   "accent": "#1E9E5E",
   "daily": true,

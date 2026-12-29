@@ -1,6 +1,6 @@
 <?php
 $description = 'Free online chess: play a friend with a room code, a random opponent, on the same device or against the computer. Tips for every piece, clock and chat. No sign-up.';
-$v = 37;
+$v = 39;
 require dirname(__DIR__) . '/gamekit/boot.php';
 $icon = fn($d, $size = 18, $sw = 2.2) => '<svg viewBox="0 0 24 24" width="' . $size . '" height="' . $size . '" fill="none" stroke="currentColor" stroke-width="' . $sw . '" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' . $d . '</svg>';
 $ICON_CLOSE = $icon('<path d="M6 6l12 12M18 6L6 18"/>', 20, 2.4);
@@ -455,6 +455,7 @@ $timeChips = function ($name, $default) {
                     <section class="chat hidden" id="chat" aria-labelledby="chat-title">
                         <div class="chat-head">
                             <h3 class="side-title chat-title" id="chat-title" data-i18n="chat_title">Chat</h3>
+                            <span data-gk-safety></span>
                             <button type="button" class="btn-icon chat-close" id="btn-chat-close"
                                     data-i18n-title="close"><?= $ICON_CLOSE ?></button>
                         </div>

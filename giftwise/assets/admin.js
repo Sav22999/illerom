@@ -1,6 +1,7 @@
 /* Giftwise — admin portal (administrators and the master admin only). Same layout as the FoodTrack portal:
  * sidebar on desktop, top bar and bottom navigation on phones.
- * Only numbers and accounts: the API never gives the portal lists, wishes, claims or chats. */
+ * Only numbers and accounts: the API never gives the portal lists, wishes, claims or chats, apart from the single
+ * messages somebody reported. */
 (function () {
     'use strict';
 
@@ -15,6 +16,7 @@
     const TABS = [
         ['overview', 'Overview', 'dashboard'],
         ['users', 'Users', 'person'],
+        ['reports', 'Reports', 'flag'],
     ];
     const OCCASIONS = {
         birthday: 'Birthday', christmas: 'Christmas', wedding: 'Wedding', baby: 'Baby', graduation: 'Graduation',
@@ -283,7 +285,7 @@
 
     async function render() {
         shell(adminSkeleton());
-        const views = {overview: vOverview, users: vUsers};
+        const views = {overview: vOverview, users: vUsers, reports: vReports};
         try {
             shell(await (views[tabName()] || vOverview)());
         } catch (e) {
@@ -298,6 +300,7 @@
         const d = await Api.get('admin.overview');
         const s = d.stats;
         counts.users = s.users;
+        counts.reports = s.reportsOpen || null;
         const kpi = (ic, n, l, sub) => h('div.kpi', tile('icon', ic), h('div', h('div.n', String(n)), h('div.l', l), sub ? h('div.s', sub) : null));
         const bars = rows => {
             const max = Math.max(1, ...rows.map(r => Number(r.n)));
@@ -309,7 +312,7 @@
             return new Date(Date.UTC(y, mo - 1, 1)).toLocaleDateString(I18N.locale, {month: 'short', year: 'numeric', timeZone: 'UTC'});
         };
         return h('div',
-            pageHead(t('Overview'), t('Aggregated numbers only: the portal never shows lists, wishes, gift plans or chats.')),
+            pageHead(t('Overview'), t('Aggregated numbers only: the portal never shows lists, wishes, gift plans or chats, apart from the messages somebody reported.')),
             h('div.kpis',
                 kpi('person', s.users, t('Registered users'), t('+{n} in the last 7 days', {n: s.usersNew7}) + ' · ' + t('+{n} in 30 days', {n: s.usersNew30})),
                 kpi('timer', s.usersActive30, t('Active users (30 days)')),
@@ -319,7 +322,8 @@
                 kpi('gift', s.items, t('Wishes')),
                 kpi('group', s.follows, t('Follows'), s.followsPending ? t('{n} waiting for approval', {n: s.followsPending}) : null),
                 kpi('check', s.claims, t('Gift plans'), t('{n} “I’ll get this”', {n: s.claimsTaken})),
-                kpi('chat', s.comments, t('Chat messages'))),
+                kpi('chat', s.comments, t('Chat messages')),
+                kpi('flag', s.reportsOpen, t('Reports to read'))),
             h('div.panels',
                 h('div.panel', h('h3', t('New accounts per month')), bars(d.signups.map(r => ({name: month(r.month), n: r.n})))),
                 h('div.panel', h('h3', t('Lists by occasion')), bars(d.occasions.map(r => ({name: t(OCCASIONS[r.occasion] || 'Other'), n: r.n}))))));
@@ -442,6 +446,53 @@
         ].filter(Boolean);
         if (!items.length) return h('span.muted.small', u.isMe ? t('you') : '—');
         return menuBtn(items);
+    }
+
+    // ================================================================ reports (../lib/safety.php)
+
+    const REASONS = {
+        abuse: 'Insults or offensive messages', threat: 'Threats or hate', name: 'Offensive name', spam: 'Spam or advertising', other: 'Something else',
+    };
+    const REPORT_CHIP = {
+        open: ['To read', 'warn'], dismissed: ['Nothing to do', 'neutral'], removed: ['Message deleted', 'ok'], disabled: ['Account disabled', 'danger'],
+    };
+
+    async function vReports() {
+        const d = await Api.get('admin.reports');
+        counts.reports = d.open || null;
+        const close = async (r, status) => {
+            try {
+                await Api.post('admin.report.close', {id: r.id, status});
+                toast(t('Report closed'));
+            } catch (e) {
+                toast(e.message, 'error');
+            }
+            render();
+        };
+        return h('div',
+            pageHead(t('Reports'), t('People and messages reported by the users. The person reported is not told. Closed reports are deleted after a year.')),
+            d.reports.length ? h('div.reports', d.reports.map(r => h('article.panel.report' + (r.status === 'open' ? '.open' : ''),
+                h('header', h('span.avatar', initials(r.about.name)), h('div.grow',
+                        h('div.title', r.about.name),
+                        h('div.sub', [r.about.username && '@' + r.about.username, r.about.gone && t('the account no longer exists'), r.about.nameNow && t('now called {name}', {name: r.about.nameNow})].filter(Boolean).join(' · '))),
+                    chip(t(REPORT_CHIP[r.status][0]), REPORT_CHIP[r.status][1])),
+                h('p.why', t(REASONS[r.reason] || 'Something else')),
+                r.comment ? h('div', h('div.label', t('Message')), h('blockquote', r.comment)) : null,
+                r.note ? h('div', h('div.label', t('Note')), h('p.note', r.note)) : null,
+                h('p.sub', t('Reported by {name}', {name: r.by ? r.by.name + (r.by.username ? ' (@' + r.by.username + ')' : '') : t('someone who left Giftwise')}) + ' · ' + UI.fmtDateTime(r.createdAt)
+                    + (r.others ? ' · ' + (r.others === 1 ? t('1 other report about this person') : t('{n} other reports about this person', {n: r.others})) : '')),
+                r.status === 'open' ? h('footer',
+                    btn(t('Nothing to do'), {kind: 'text', onclick: () => close(r, 'dismissed')}),
+                    r.commentThere ? btn(t('Delete message'), {
+                        kind: 'tonal', icon: 'delete', onclick: async () => {
+                            if (await confirmDlg(t('Delete the message?'), t('Nobody will read it any more in the chat. A copy stays in this report.'), t('Delete'), true)) close(r, 'removed');
+                        }
+                    }) : null,
+                    r.canDisable ? btn(t('Disable account'), {
+                        kind: 'danger', icon: 'block', onclick: async () => {
+                            if (await confirmDlg(t('Disable the account?'), t('{name} will be signed out of every device and can no longer sign in. You can enable the account again from Users.', {name: r.about.name}), t('Disable account'), true)) close(r, 'disabled');
+                        }
+                    }) : null) : null))) : h('div.panel', h('p.muted', t('No reports.'))));
     }
 
     function showPassword(pw, who) {

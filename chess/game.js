@@ -70,6 +70,7 @@ function showToast(msg) {
 }
 
 function showError(code) {
+    if (code === 'silenced') return GameKit.safety.silenced();
     showToast(t('err_' + code) !== 'err_' + code ? t('err_' + code) : t('err_generic'));
 }
 
@@ -125,6 +126,7 @@ async function api(action, data = {}) {
         const form = new FormData();
         form.append('action', action);
         for (const [k, v] of Object.entries(data)) form.append(k, v);
+        form.append('device', GameKit.safety.device()); // keeps apart who has blocked someone (gamekit/safety.js)
         const resp = await fetch(API_URL, {method: 'POST', body: form});
         return await resp.json();
     } catch (e) {
@@ -548,6 +550,8 @@ function syncOnline(data) {
     s.myColor = data.myColor;
     s.drawOffer = data.drawOffer;
     s.players = data.players.map(p => ({...p, me: p.slot === data.mySlot}));
+    const rival = s.players.find(p => !p.me);
+    K.safety.sync({token: s.token, name: rival && rival.name, blocked: data.blocked});
 
     if (data.status === 'waiting') {
         if (!$('screen-waiting').classList.contains('active')) showWaiting();
@@ -1671,6 +1675,7 @@ function backToLobby() {
     // GameKit: a game against the computer left half-way (a Survival run ends there), a room left without a result
     if (session && session.mode === 'ai' && session.kit && !session.over) K.abandon();
     if (isOnline()) K.online.leave();
+    K.safety.sync(null);
     lastClassic = null;
     stopPolling();
     document.body.classList.remove('chat-open');
@@ -1829,7 +1834,7 @@ function setPieceStyle(name) {
 }
 
 function renderReleaseNotes() {
-    $('release-list').innerHTML = RELEASES.map((r, i) => {
+    $('release-list').innerHTML = (K ? K.news(RELEASES) : RELEASES).map((r, i) => {
         const notes = r.notes[currentLang] || r.notes.en;
         const tag = i === 0 ? `<span class="release-tag">${escapeHtml(t('latest'))}</span>` : '';
         return `<section class="release${i === 0 ? ' current' : ''}">

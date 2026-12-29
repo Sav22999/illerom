@@ -31,7 +31,7 @@ function gamekit_admin(string $dir): void
     <link rel="icon" href="icons/favicon.svg" type="image/svg+xml">
     <link rel="stylesheet" href="../gamekit/admin.css?v=<?= $v ?>">
 </head>
-<body data-game="<?= $name ?>" data-accent="<?= $accent ?>">
+<body data-game="<?= $name ?>" data-accent="<?= $accent ?>"<?= empty($kit['chat']) ? '' : ' data-chat' ?>>
 <div id="admin"><noscript><?= $it ? 'L’area admin ha bisogno di JavaScript.' : 'The admin area needs JavaScript.' ?></noscript></div>
 <script src="../gamekit/admin.js?v=<?= $v ?>" defer></script>
 </body>

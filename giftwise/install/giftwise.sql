@@ -140,6 +140,36 @@ CREATE TABLE IF NOT EXISTS `gw_comments` (
   CONSTRAINT `fk_gw_cm_user` FOREIGN KEY (`user_id`) REFERENCES `gw_users` (`id`) ON DELETE CASCADE
   ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
+CREATE TABLE IF NOT EXISTS `gw_blocks` (
+  `blocker_id` INT UNSIGNED NOT NULL,
+  `blocked_id` INT UNSIGNED NOT NULL,
+  `created_at` DATETIME NOT NULL,
+  PRIMARY KEY (`blocker_id`, `blocked_id`),
+  KEY `ix_blocked` (`blocked_id`),
+  CONSTRAINT `fk_gw_bk_er` FOREIGN KEY (`blocker_id`) REFERENCES `gw_users` (`id`) ON DELETE CASCADE,
+  CONSTRAINT `fk_gw_bk_ed` FOREIGN KEY (`blocked_id`) REFERENCES `gw_users` (`id`) ON DELETE CASCADE
+  ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS `gw_reports` (
+  `id` INT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY,
+  `reporter_id` INT UNSIGNED NULL,
+  `reported_id` INT UNSIGNED NULL,
+  `reported_name` VARCHAR(80) NOT NULL,
+  `reported_username` VARCHAR(20) NOT NULL DEFAULT '',
+  `comment_id` INT UNSIGNED NULL,
+  `comment_body` VARCHAR(1000) NULL,
+  `reason` VARCHAR(10) NOT NULL,
+  `note` VARCHAR(300) NOT NULL DEFAULT '',
+  `status` ENUM('open','dismissed','removed','disabled') NOT NULL DEFAULT 'open',
+  `created_at` DATETIME NOT NULL,
+  `closed_at` DATETIME NULL,
+  KEY `ix_status` (`status`, `id`),
+  KEY `ix_reporter` (`reporter_id`, `created_at`),
+  KEY `ix_reported` (`reported_id`),
+  CONSTRAINT `fk_gw_rp_er` FOREIGN KEY (`reporter_id`) REFERENCES `gw_users` (`id`) ON DELETE SET NULL,
+  CONSTRAINT `fk_gw_rp_ed` FOREIGN KEY (`reported_id`) REFERENCES `gw_users` (`id`) ON DELETE SET NULL
+  ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
 CREATE TABLE IF NOT EXISTS `gw_history` (
   `id` INT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY,
   `user_id` INT UNSIGNED NOT NULL,
@@ -155,4 +185,4 @@ CREATE TABLE IF NOT EXISTS `gw_history` (
   CONSTRAINT `fk_gw_hist_user` FOREIGN KEY (`user_id`) REFERENCES `gw_users` (`id`) ON DELETE CASCADE
   ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
-INSERT INTO `gw_meta` (k, v) VALUES ('schema_version', '6') ON DUPLICATE KEY UPDATE v = VALUES(v);
+INSERT INTO `gw_meta` (k, v) VALUES ('schema_version', '7') ON DUPLICATE KEY UPDATE v = VALUES(v);
