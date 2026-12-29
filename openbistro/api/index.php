@@ -292,7 +292,8 @@ switch ($r) {
         $in = venue_input(body());
         $id = atomic(function () use ($u, $in): int {
             q('SELECT id FROM ' . t('users') . ' WHERE id = ? FOR UPDATE', [$u['id']]);
-            if ((int)q('SELECT COUNT(*) FROM ' . t('members') . " WHERE user_id = ? AND role = 'owner'", [$u['id']])->fetchColumn() >= MAX_VENUES) fail('too_many_venues', 409);
+            $most = venues_limit($u);
+            if ($most && (int)q('SELECT COUNT(*) FROM ' . t('members') . " WHERE user_id = ? AND role = 'owner'", [$u['id']])->fetchColumn() >= $most) fail('too_many_venues', 409);
             q('INSERT INTO ' . t('venues') . ' (' . implode(', ', array_keys($in)) . ', lang, created_at) VALUES (' . str_repeat('?,', count($in)) . '?,?)', [...array_values($in), lang(), now_utc()]);
             $id = (int)db()->lastInsertId();
             q('INSERT INTO ' . t('members') . " (venue_id, user_id, name, role, created_at) VALUES (?,?,?,'owner',?)", [$id, $u['id'], $u['name'], now_utc()]);
@@ -561,19 +562,22 @@ switch ($r) {
         master();
         $n = fn(string $sql) => (int)q($sql)->fetchColumn();
         $may = ['all' => 'can_create <> 2', 'none' => '0'][open_rule()] ?? 'can_create = 1';
-        send_json(['ok' => true, 'rule' => open_rule(), 'maxVenues' => MAX_VENUES, 'users' => $n('SELECT COUNT(*) FROM ' . t('users')),
+        send_json(['ok' => true, 'rule' => open_rule(), 'maxVenues' => max_venues(), 'users' => $n('SELECT COUNT(*) FROM ' . t('users')),
             'enabled' => $n('SELECT COUNT(*) FROM ' . t('users') . " WHERE $may AND status = 'active' AND role < " . ROLE_MASTER),
             'venues' => $n('SELECT COUNT(*) FROM ' . t('venues')), 'suspended' => $n('SELECT COUNT(*) FROM ' . t('venues') . " WHERE status = 'suspended'"),
             'staff' => $n('SELECT COUNT(*) FROM ' . t('members')), 'devices' => $n('SELECT COUNT(*) FROM ' . t('devices') . ' WHERE token_hash IS NOT NULL'),
             'waiting' => $n('SELECT COUNT(*) FROM ' . t('requests') . " WHERE status = 'pending'"), 'mailWaiting' => $n('SELECT COUNT(*) FROM ' . t('outbox') . ' WHERE tries > 0')]);
 
-    case 'admin.rule.save': // {rule}: who may open a venue. The venues already open stay
+    case 'admin.rule.save': // {rule?: who may open a venue, maxVenues?: how many each account may own, 0 for no limit}. The venues already open stay
         master();
         only('POST');
-        $rule = (string)(body()['rule'] ?? '');
-        if (!in_array($rule, OPEN_RULES, true)) fail('bad_request', 422);
-        q('INSERT INTO ' . t('meta') . " (k, v) VALUES ('open_rule', ?) ON DUPLICATE KEY UPDATE v = VALUES(v)", [$rule]);
-        send_json(['ok' => true, 'rule' => $rule]);
+        $b = body();
+        $set = [];
+        if (isset($b['rule'])) $set['open_rule'] = in_array($b['rule'], OPEN_RULES, true) ? $b['rule'] : fail('bad_request', 422);
+        if (isset($b['maxVenues'])) $set['max_venues'] = is_int($b['maxVenues']) && $b['maxVenues'] >= 0 && $b['maxVenues'] <= 1000 ? (string)$b['maxVenues'] : fail('bad_request', 422);
+        if (!$set) fail('bad_request', 422);
+        foreach ($set as $k => $v) q('INSERT INTO ' . t('meta') . ' (k, v) VALUES (?, ?) ON DUPLICATE KEY UPDATE v = VALUES(v)', [$k, $v]);
+        send_json(['ok' => true]);
 
     case 'admin.requests':
         master();

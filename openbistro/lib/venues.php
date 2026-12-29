@@ -41,7 +41,7 @@ const PERMISSIONS = [ // only with an account
     'manager' => ['venue.edit', 'staff', 'devices', 'menu.edit', 'rooms.edit', 'shifts.edit', 'stats'],
     'waiter' => [], 'kitchen' => [], 'bar' => [], 'cashier' => [],
 ];
-const MAX_VENUES = 20;      // owned by one account
+const MAX_VENUES = 20;      // owned by one account, as long as the administrators do not choose another number (max_venues)
 const MAX_MEMBERS = 200;    // in one venue
 const MAX_DEVICES = 50;     // in one venue
 const INVITE_DAYS = 7;

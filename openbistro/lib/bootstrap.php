@@ -328,6 +328,23 @@ function may_open(array $u): bool
     return $own !== 'no' && open_rule() !== 'none' && ($own === 'yes' || open_rule() === 'all');
 }
 
+/** How many venues an account may own, chosen by the administrators; 0: no limit. */
+function max_venues(): int
+{
+    static $n = null;
+    if ($n === null) {
+        $v = q('SELECT v FROM ' . t('meta') . " WHERE k = 'max_venues'")->fetchColumn();
+        $n = $v === false ? MAX_VENUES : max(0, (int)$v);
+    }
+    return $n;
+}
+
+/** The limit of this account: 0 for the administrators, who have none. */
+function venues_limit(array $u): int
+{
+    return (int)$u['role'] >= ROLE_MASTER ? 0 : max_venues();
+}
+
 function may_ask(array $u): bool
 {
     return (int)$u['role'] < ROLE_MASTER && (int)$u['can_create'] === 0 && open_rule() === 'ask';
@@ -345,6 +362,7 @@ function public_user(array $u): array
         'canCreate' => may_open($u),
         'canAsk' => may_ask($u),
         'openRule' => open_rule(),
+        'maxVenues' => venues_limit($u),
         'canApi' => (bool)$u['can_api'] || (int)$u['role'] >= ROLE_MASTER,
         'savLinked' => !empty($u['sav_sub']),
         'googleLinked' => !empty($u['google_sub']),

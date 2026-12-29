@@ -20,9 +20,12 @@ export function list(root) {
   document.title = t('my_venues') + ' · OpenBistro';
   const u = S.user;
   if (!S.venues.length) { put(root, h('div.narrow', u.canCreate ? firstVenue() : requestCard())); return; }
-  put(root, h('div.page-head', title(t('my_venues'), 1), u.canCreate ? primary(t('new_venue'), { icon: 'plus', size: 'lg', href: '#/new' }) : null),
-    h('sav-list', { appearance: 'card' }, S.venues.map((v, i) => item(v.name, { href: '#/v/' + v.id, prefix: tile(KINDS[v.kind], (i % 4) + 1), suffix: [suspended(v), badge(position(v))], description: place(v) }))));
+  put(root, h('div.page-head', title(t('my_venues'), 1), u.canCreate && !full() ? primary(t('new_venue'), { icon: 'plus', size: 'lg', href: '#/new' }) : null),
+    h('sav-list', { appearance: 'card' }, S.venues.map((v, i) => item(v.name, { href: '#/v/' + v.id, prefix: tile(KINDS[v.kind], (i % 4) + 1), suffix: [suspended(v), badge(position(v))], description: place(v) }))), u.canCreate && full() ? h('p.muted.small', t('full_text', { n: u.maxVenues })) : null);
 }
+
+/** Whether this account already owns as many venues as it may. */
+const full = () => S.user.maxVenues > 0 && S.venues.filter((v) => v.role === 'owner').length >= S.user.maxVenues;
 
 const firstVenue = () => h('sav-card', empty('store', t('first_title', { name: S.user.name.split(' ')[0] }), t('first_text'), primary(t('new_venue'), { icon: 'plus', size: 'lg', href: '#/new' })));
 
@@ -76,6 +79,7 @@ function venueForm(v = {}) {
 export function create(root) {
   document.title = t('new_venue') + ' · OpenBistro';
   if (!S.user.canCreate) { put(root, h('div.narrow', requestCard())); return; }
+  if (full()) { put(root, h('div.narrow', h('sav-card', empty('store', t('full_title'), t('full_text', { n: S.user.maxVenues }), btn(t('my_venues'), { icon: 'arrow-left', href: '#/list' }))))); return; }
   const f = venueForm();
   put(root, h('div.narrow.stack.big', title(t('new_venue'), 1, { subtitle: t('new_venue_text') }), h('sav-card', h('div.stack', f.main, h('sav-divider'), f.rules, f.lock)),
     h('div.row.wrap.end', S.venues.length ? btn(t('cancel'), { size: 'lg', href: '#/list' }) : null,

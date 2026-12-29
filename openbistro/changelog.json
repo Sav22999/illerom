@@ -1,5 +1,11 @@
 [
   {
+    "v": "0.22.0", "date": "2026-12-29", "items": [
+      ["For the administrators: in Rules you also choose how many venues each account can own, or no limit at all. It was fixed at 20, and stays so until you change it. Whoever already has more keeps them", "Per gli amministratori: in Regole scegli anche di quanti locali può essere titolare ogni account, o nessun limite. Prima erano sempre 20, e restano 20 finché non lo cambi. Chi ne ha già di più li tiene"],
+      ["Whoever has reached the limit is told at once, and no longer after filling in the form of a new venue", "Chi ha raggiunto il limite lo legge subito, e non più dopo aver compilato il modulo di un nuovo locale"]
+    ]
+  },
+  {
     "v": "0.21.0", "date": "2026-12-29", "items": [
       ["For the administrators: a new page, Rules, to choose who can open a venue. Everybody, on approval as until now, only the accounts you choose, or nobody. The venues already open stay", "Per gli amministratori: una pagina nuova, Regole, per scegliere chi può aprire un locale. Tutti, su approvazione come finora, solo gli account che scegli tu, oppure nessuno. I locali già aperti restano"],
       ["A single account can be an exception, both ways: it can always open venues, or never, whatever the rule says", "Un singolo account può fare eccezione, nei due sensi: può sempre aprire locali, o mai, qualunque sia la regola"],

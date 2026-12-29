@@ -1,5 +1,5 @@
 /** The master administrator: who may open a venue, the requests to open one, every account, every venue. */
-import { h, put, icon, oneOf, btn, ask, dialog, toast, empty, go, face, day, field, loading, fail, title, item, badge, tile, kind, role, KINDS } from './ui.js';
+import { h, put, icon, oneOf, stepper, btn, ask, dialog, toast, empty, go, face, day, field, loading, fail, title, item, badge, tile, kind, role, KINDS } from './ui.js';
 import { t } from './i18n.js';
 import { S, api, take } from './store.js';
 import { shell, route } from './app.js';
@@ -39,13 +39,17 @@ export async function area(root, tab, id) {
 
 // ------------------------------------------------------------------ rules
 
-/** Who may open a venue. $o: the overview, which knows the rule of now and how many requests wait; changed() when it is not the same any more. */
+/** Who may open a venue, and how many. $o: the overview, which knows the rules of now and how many requests wait; changed() when they are not the same any more. */
 function rules(box, o, changed) {
   const rule = h('sav-radio-group', { label: t('ad_rule'), value: o.rule, appearance: 'cards', style: '--sav-choice-min:min(max(17rem,34%),100%)' }, RULES.map((r) => h('sav-radio', { value: r }, t('rule_' + r), h('span', { slot: 'description' }, t(`rule_${r}_t`)))));
   const left = h('div');
   const say = () => put(left, o.waiting && o.rule !== 'ask' ? h('sav-alert', { variant: 'warning' }, t(`ad_rule_${o.rule}_w`, { n: o.waiting }), h('div.row.top', btn(t('ad_see_requests'), { icon: 'inbox', href: '#/admin/requests' }))) : null);
-  rule.addEventListener('change', async () => { try { o.rule = (await api('admin.rule.save', { rule: rule.value })).rule; toast(t('saved')); Object.assign(o, await api('admin.overview')); say(); changed(); } catch (e) { rule.value = o.rule; fail(e); } });
-  put(box, h('sav-card', h('div.stack', rule, left, h('p.muted.small', t('ad_rule_note', { n: o.maxVenues })))));
+  rule.addEventListener('change', async () => { try { await api('admin.rule.save', { rule: rule.value }); toast(t('saved')); Object.assign(o, await api('admin.overview')); say(); changed(); } catch (e) { rule.value = o.rule; fail(e); } });
+  // the number is saved a moment after the last touch, also when the page has changed meanwhile
+  const most = stepper(t('ad_most'), o.maxVenues, 0, 1000, { help: t('ad_most_t'), style: 'max-width:30rem' });
+  let later;
+  most.addEventListener('change', () => { clearTimeout(later); later = setTimeout(async () => { if ((most.value ?? '') === '') most.value = o.maxVenues; const n = Number(most.value); if (!Number.isInteger(n) || n === o.maxVenues) return; try { await api('admin.rule.save', { maxVenues: n }); o.maxVenues = n; toast(t('saved')); } catch (e) { most.value = o.maxVenues; fail(e); } }, 600); });
+  put(box, h('div.stack', h('sav-card', h('div.stack', rule, left, h('p.muted.small', t('ad_rule_note')))), h('sav-card', most)));
   say();
 }
 
