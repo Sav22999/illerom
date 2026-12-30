@@ -16,7 +16,8 @@ person sees comes from the site, so a change to a project reaches every app with
 `widgets.json` holds the widgets of the apps: what they show is in [`../widgets/README.md`](../widgets/README.md). `paint.mjs` works out
 their colours, light and dark, and stops when a text cannot be read on its background (4.5:1); `icons.mjs` takes the icons of the
 tiles from the apps themselves. After a change to any of these: `node native/apple/generate.mjs --no-icons` and
-`node native/android/generate.mjs`.
+`node native/android/generate.mjs`. What is new in each version of the Android apps is in `native/android/releases.json`
+(by app and `versionName`): `tools/android/play_upload.py` puts it before the news of the site.
 
 ## What the apps change in the pages
 

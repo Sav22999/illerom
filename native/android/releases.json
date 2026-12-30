@@ -1,0 +1,206 @@
+{
+  "chess": [
+    {
+      "version": "1.3.0",
+      "date": "2026-12-30",
+      "notes": {
+        "en": [
+          "New widget for the home screen: the board of your game and the daily challenge"
+        ],
+        "it": [
+          "Nuovo widget per la schermata Home: la scacchiera della tua partita e la sfida del giorno"
+        ]
+      }
+    }
+  ],
+  "dischop": [
+    {
+      "version": "1.4.0",
+      "date": "2026-12-30",
+      "notes": {
+        "en": [
+          "New widget for the home screen: the discs of your game and the daily challenge"
+        ],
+        "it": [
+          "Nuovo widget per la schermata Home: le pedine della tua partita e la sfida del giorno"
+        ]
+      }
+    }
+  ],
+  "faceguess": [
+    {
+      "version": "1.3.0",
+      "date": "2026-12-30",
+      "notes": {
+        "en": [
+          "New widget for the home screen: the faces of your game and the ways to play"
+        ],
+        "it": [
+          "Nuovo widget per la schermata Home: i volti della tua partita e i modi di giocare"
+        ]
+      }
+    }
+  ],
+  "foodtrack": [
+    {
+      "version": "1.4.0",
+      "date": "2026-12-30",
+      "notes": {
+        "en": [
+          "Five new widgets for the home screen: what is about to expire, the spaces of your home, the shopping list, the meals you planned and the shortcuts to scan or add a product",
+          "On phones and tablets the sections are always at hand in a bar at the bottom, and windows open from below",
+          "The back gesture closes what is open, one step at a time"
+        ],
+        "it": [
+          "Cinque nuovi widget per la schermata Home: quello che sta per scadere, gli spazi di casa, la spesa, i pasti in programma e le scorciatoie per scansionare o aggiungere un prodotto",
+          "Su telefoni e tablet le sezioni sono sempre a portata in una barra in basso, e le finestre si aprono dal basso",
+          "Il gesto indietro chiude ciò che è aperto, un passo alla volta"
+        ]
+      }
+    }
+  ],
+  "forkville": [
+    {
+      "version": "1.2.0",
+      "date": "2026-12-30",
+      "notes": {
+        "en": [
+          "New widget for the home screen: how your restaurant is doing and what is waiting for you",
+          "On phones and tablets signing in fits on one screen, and windows open from below",
+          "The back gesture closes what is open, one step at a time"
+        ],
+        "it": [
+          "Nuovo widget per la schermata Home: come va il tuo ristorante e cosa ti aspetta",
+          "Su telefoni e tablet l’accesso sta in una schermata, e le finestre si aprono dal basso",
+          "Il gesto indietro chiude ciò che è aperto, un passo alla volta"
+        ]
+      }
+    }
+  ],
+  "fucina": [
+    {
+      "version": "1.2.0",
+      "date": "2026-12-30",
+      "notes": {
+        "en": [
+          "New widget for the home screen: your streak, the last seven days, the daily challenge and the next course",
+          "On phones and tablets signing in fits on one screen, and windows open from below",
+          "The back gesture closes what is open, one step at a time"
+        ],
+        "it": [
+          "Nuovo widget per la schermata Home: la tua serie, gli ultimi sette giorni, la sfida del giorno e il prossimo corso",
+          "Su telefoni e tablet l’accesso sta in una schermata, e le finestre si aprono dal basso",
+          "Il gesto indietro chiude ciò che è aperto, un passo alla volta"
+        ]
+      }
+    }
+  ],
+  "giftwise": [
+    {
+      "version": "1.1.0",
+      "date": "2026-12-30",
+      "notes": {
+        "en": [
+          "New widget for the home screen: the countdown to the next occasion of the people you follow",
+          "On phones and tablets the sections are always at hand in a bar at the bottom, and windows open from below",
+          "The back gesture closes what is open, one step at a time",
+          "You can report or block a person"
+        ],
+        "it": [
+          "Nuovo widget per la schermata Home: il conto alla rovescia per la prossima ricorrenza delle persone che segui",
+          "Su telefoni e tablet le sezioni sono sempre a portata in una barra in basso, e le finestre si aprono dal basso",
+          "Il gesto indietro chiude ciò che è aperto, un passo alla volta",
+          "Puoi segnalare o bloccare una persona"
+        ]
+      }
+    }
+  ],
+  "letterhop": [
+    {
+      "version": "1.3.0",
+      "date": "2026-12-30",
+      "notes": {
+        "en": [
+          "New widget for the home screen: your letters, the daily game and your days in a row"
+        ],
+        "it": [
+          "Nuovo widget per la schermata Home: le tue lettere, la partita del giorno e i giorni di fila"
+        ]
+      }
+    }
+  ],
+  "mycurriculum": [
+    {
+      "version": "1.1.0",
+      "date": "2026-12-30",
+      "notes": {
+        "en": [
+          "New widget for the home screen: how complete your CV is and what to add next",
+          "On phones and tablets the sections are always at hand in a bar at the bottom, and windows open from below",
+          "The back gesture closes what is open, one step at a time"
+        ],
+        "it": [
+          "Nuovo widget per la schermata Home: quanto è completo il tuo CV e cosa aggiungere",
+          "Su telefoni e tablet le sezioni sono sempre a portata in una barra in basso, e le finestre si aprono dal basso",
+          "Il gesto indietro chiude ciò che è aperto, un passo alla volta"
+        ]
+      }
+    }
+  ],
+  "prism-mine": [
+    {
+      "version": "1.3.0",
+      "date": "2026-12-30",
+      "notes": {
+        "en": [
+          "New widget for the home screen: where you are in the mine and the daily challenge"
+        ],
+        "it": [
+          "Nuovo widget per la schermata Home: a che punto sei nella miniera e la sfida del giorno"
+        ]
+      }
+    }
+  ],
+  "sea-battle": [
+    {
+      "version": "1.3.0",
+      "date": "2026-12-30",
+      "notes": {
+        "en": [
+          "New widget for the home screen: your shots on the enemy sea and the daily challenge"
+        ],
+        "it": [
+          "Nuovo widget per la schermata Home: i tuoi colpi sul mare nemico e la sfida del giorno"
+        ]
+      }
+    }
+  ],
+  "sudoku": [
+    {
+      "version": "1.3.0",
+      "date": "2026-12-30",
+      "notes": {
+        "en": [
+          "New widget for the home screen: the grid you are solving and the daily one"
+        ],
+        "it": [
+          "Nuovo widget per la schermata Home: la griglia che stai risolvendo e quella del giorno"
+        ]
+      }
+    }
+  ],
+  "thinkhop": [
+    {
+      "version": "1.3.0",
+      "date": "2026-12-30",
+      "notes": {
+        "en": [
+          "New widget for the home screen: the next level, the daily riddle and your days in a row"
+        ],
+        "it": [
+          "Nuovo widget per la schermata Home: il prossimo livello, l’enigma del giorno e i giorni di fila"
+        ]
+      }
+    }
+  ]
+}

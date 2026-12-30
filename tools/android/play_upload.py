@@ -8,6 +8,8 @@ The package name comes from <app>/android/app/build.gradle.kts (for the apps of 
 savoffice/mobile/android/<app>/app/build.gradle.kts), the release notes (en-GB, it-IT) from the newest entry of
 <app>/releases.js (SavOffice: savoffice/mobile/android/releases.js, the same for the whole suite), cut to the 500
 characters Play allows.
+What only the Android app has (its widget, for instance) is in native/android/releases.json, by app and versionName: those
+lines come first, then the ones of <app>/releases.js.
     python3 tools/android/play_upload.py <app folder> --notes      prints the notes only (no upload, no key needed)
     python3 tools/android/play_upload.py <app folder> --markdown   the full notes in Markdown, for the GitHub release
 """
@@ -44,7 +46,30 @@ def version_code(app):
     return int(re.search(r'versionCode\s*=\s*(\d+)', s).group(1))
 
 
+def version_name(app):
+    s = open(os.path.join(project(app), 'app', 'build.gradle.kts'), encoding='utf-8').read()
+    return re.search(r'versionName\s*=\s*"([^"]+)"', s).group(1)
+
+
+def native_notes(app):
+    """What native/android/releases.json says of the version being released ({en: [...], it: [...]}): {} when it has none."""
+    path = os.path.join(ROOT, 'native', 'android', 'releases.json')
+    if not os.path.exists(path):
+        return {}
+    entries = json.load(open(path, encoding='utf-8')).get(app, [])
+    return next((e['notes'] for e in entries if e['version'] == version_name(app)), {})
+
+
 def newest(app):
+    """What is new in the app: its own lines first, then the newest entry of its site; None when there is nothing."""
+    own, web = native_notes(app), newest_web(app)
+    if not own:
+        return web
+    site = (web or {}).get('notes', {})
+    return {'version': version_name(app), 'notes': {k: own.get(k, []) + (site.get(k) or []) for k in ('en', 'it')}}
+
+
+def newest_web(app):
     """The newest entry of <app>/releases.js ({version, notes: {en: [...], it: [...]}}), or None."""
     path = os.path.join(ROOT, app, 'releases.js')
     if project(app).startswith(SAVOFFICE):
