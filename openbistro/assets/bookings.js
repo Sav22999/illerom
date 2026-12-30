@@ -1,5 +1,5 @@
 /** The bookings: who comes on a day, what waits for an answer, and the settings of the public page to book. */
-import { h, arrow, add, put, icon, btn, primary, iconBtn, ask, dialog, toast, field, item, badge, empty, tile, title, toggle, select, stepper, watch, go, loc, fail } from './ui.js';
+import { h, arrow, add, put, icon, btn, primary, iconBtn, ask, dialog, toast, field, item, badge, empty, tile, title, toggle, select, stepper, watch, go, instead, loc, fail } from './ui.js';
 import { t } from './i18n.js';
 import { api } from './store.js';
 import { qrPicture, qrButtons } from './menu.js';
@@ -7,6 +7,7 @@ import { dayNote } from './special.js';
 import { hoursCard, hasHours, toHours } from './hours.js';
 import { forced, moveBooking, tableChoices } from './moves.js';
 import { route } from './app.js';
+import { swipe } from './native.js';
 
 const DAY = 86400000;
 /** Days are written YYYY-MM-DD and move by the calendar, whatever the clock does. */
@@ -14,11 +15,12 @@ const shift = (day, n) => new Date(Date.parse(day) + n * DAY).toISOString().slic
 const people = (n) => (n === 1 ? t('one_person') : t('n_people', { n }));
 const longDay = (day) => new Intl.DateTimeFormat(loc(), { weekday: 'long', day: 'numeric', month: 'long', timeZone: 'UTC' }).format(new Date(day));
 const weekday = (day) => { const w = new Intl.DateTimeFormat(loc(), { weekday: 'long', timeZone: 'UTC' }).format(new Date(day)); return w[0].toLocaleUpperCase(loc()) + w.slice(1); };
-const kept = { day: '' };
+const kept = { day: '', form: false };
 
 export async function page(box, v, sub, live) {
   if (sub === 'settings') return settings(box, v, live);
   if (/^\d{4}-\d\d-\d\d$/.test(sub || '')) { kept.today = (await api('bookings', null, { venue: v.id })).day; kept.day = sub === kept.today ? '' : sub; go(v.base + '/bookings'); return; }
+  if (sub === 'new') { kept.form = true; instead(v.base + '/bookings'); return; } // from the overview: the form over the day
   let d = await api('bookings', null, { venue: v.id, ...(kept.day ? { day: kept.day } : {}) });
   if (!live()) return;
   const today = kept.today = kept.day ? kept.today : d.day;
@@ -127,6 +129,8 @@ export async function page(box, v, sub, live) {
   }
   add(box, head, days, out);
   draw();
+  swipe(out, (dir) => load(shift(d.day, dir)));
+  if (kept.form) { kept.form = false; setTimeout(form); }
   watch(box, async () => { const n = await api('bookings', null, { venue: v.id, day: d.day, rev: d.rev }); if (n.same) return false; d = n; draw(); return true; });
 }
 const stay = (m) => (m % 60 ? t('h_min', { h: Math.floor(m / 60), m: m % 60 }) : t(m === 60 ? 'one_hour' : 'n_hours_only', { n: m / 60 }));

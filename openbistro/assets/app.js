@@ -17,7 +17,8 @@ import * as acc from './account.js';
 import * as venues from './venues.js';
 import * as device from './device.js';
 import * as admin from './admin.js';
-import { installed, page, leave, follow, settle } from './native.js';
+import { installed, page, leave, follow, settle, appear } from './native.js';
+import { pulse } from './now.js';
 
 const root = document.getElementById('app');
 const main = h('main.main', { id: 'main', tabindex: '-1' });
@@ -112,16 +113,23 @@ export const sections = (v) => SECTIONS.filter(([, , , need]) => !need || v.can.
 /** Installed: whose the sections of the rail are, and the way to the other venues. */
 export const place = (name, href) => h((href ? 'a' : 'div') + '.rail-i.place', { href, title: href ? t('my_venues') : null }, h('img', { src: '../icons/icon.svg', width: 40, height: 40, alt: '' }), h('span', name));
 
+/** Installed: the sections that do not fit in the bar, all in sight in a sheet. */
+function others(list) {
+  dialog({ title: t('more'), body: h('nav.more', { 'aria-label': t('more') }, list.map((x) => h('a.more-i', { href: x.getAttribute('href'), 'aria-current': x.hasAttribute('current') ? 'page' : null }, icon(x.getAttribute('icon')), h('span', x.getAttribute('label')), x.getAttribute('badge') ? h('b.count', x.getAttribute('badge')) : null))) });
+}
+
 /** The sections beside the page, or under it on a phone. */
 export function frame(name, items, base, tab, before = null) {
   const link = (k) => base + (k ? '/' + k : '');
   if (installed) {
     const was = side.querySelector('.rail')?.scrollTop || 0;
-    const rail = h('nav.rail', { 'aria-label': name }, items.map(([k, ic, label]) => h('a.rail-i', { href: link(k), 'aria-current': k === tab ? 'page' : null }, icon(ic), h('span', label))));
+    const rail = h('nav.rail', { 'aria-label': name }, items.map(([k, ic, label]) => h('a.rail-i', { href: link(k), 'data-k': k, 'aria-current': k === tab ? 'page' : null }, icon(ic), h('span', label))));
     put(side, before, rail);
     requestAnimationFrame(() => { rail.scrollTop = was; rail.querySelector('[aria-current]')?.scrollIntoView({ block: 'nearest' }); }); // on a phone on its side they do not all fit
   } else put(side, h('sav-menu', { label: name }, before, h('sav-menu-label', name), items.map(([k, ic, label]) => h('sav-menu-item', { href: link(k), current: k === tab }, icon(ic, { slot: 'prefix' }), label))));
-  put(bottom, h('sav-bottom-nav', { fixed: true, label: name, 'more-label': t('more') }, items.map(([k, ic, label]) => h('sav-bottom-nav-item', { icon: ic, label, href: link(k), current: k === tab }))));
+  const nav = h('sav-bottom-nav', { fixed: true, label: name, 'more-label': t('more') }, items.map(([k, ic, label]) => h('sav-bottom-nav-item', { icon: ic, label, href: link(k), 'data-k': installed ? k : null, current: k === tab })));
+  if (installed) nav.openMore = () => { others(nav.overflow); };
+  put(bottom, nav);
   return [side, bottom];
 }
 
@@ -138,7 +146,7 @@ export function shell(venue = null, tab = '') {
     frame(venue.name, sections(venue), '#/v/' + venue.id, tab, installed ? place(venue.name, more ? '#/list' : null) : more ? h('sav-menu-item', { href: '#/list' }, icon('chevron-left', { slot: 'prefix' }), t('my_venues')) : null);
     if (installed) { const me = account(); add(side, h('button.rail-i.who', { type: 'button', 'aria-label': S.user.name, onclick: (e) => { if (e.target !== me) me.click(); } }, me, h('span', S.user.name))); }
   } else { put(side); put(bottom); }
-  if (installed) return;
+  if (installed) { pulse(venue); return; }
   put(footer, h('div.foot-in',
     credit(),
     h('nav.foot-links', { 'aria-label': t('about') }, h('a', { href: getLang() === 'it' ? '../?lang=it' : '../?lang=en' }, t('about')), h('a', { href: helpUrl(), target: '_blank' }, t('help')), version(), h('a', { href: text('privacy') }, t('privacy')), h('a', { href: text('terms') }, t('terms')), h('a', { href: 'https://www.illerom.eu/' }, 'Illerom')),
@@ -178,7 +186,7 @@ export async function route() {
   }
   if (mine !== turn) return;
   put(main, box);
-  if (installed) { settle(); follow(box); }
+  if (installed) { appear(box); settle(); follow(box); }
   main.focus({ preventScroll: true });
 }
 
@@ -228,4 +236,9 @@ addEventListener('openbistro-out', async () => { try { const d = await api('auth
 addEventListener('openbistro-new', () => {
   document.body.append(h('div.newer', { role: 'status' }, h('span', t('new_version')), btn(t('reload'), { icon: 'refresh', variant: 'primary', appearance: 'solid', onclick: () => { location.reload(); } })));
 }, { once: true });
+if (installed) { // without a connection what is on the screen may no longer be true
+  const off = h('div.offline', { role: 'status', hidden: navigator.onLine }, icon('alert-triangle'), t('offline'));
+  document.body.append(off);
+  for (const e of ['online', 'offline']) addEventListener(e, () => { off.lastChild.textContent = t('offline'); off.hidden = navigator.onLine; });
+}
 addEventListener('unhandledrejection', (e) => { if (e.reason?.code) { fail(e.reason); e.preventDefault(); } });

@@ -4424,9 +4424,61 @@ html[data-installed][data-keyboard] .auth-hero h1 {
         left: max(12px, env(safe-area-inset-left));
     }
 
-    /* two by two, so that creating an account is one screen too */
-    html[data-installed] .auth.signup .auth-form > .field {
+    /* two by two, so that it is one screen for who creates an account too */
+    html[data-installed] .auth .auth-form {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        align-items: center;
+    }
+
+    html[data-installed] .auth .auth-form > :is(.field, .check, .check ~ .btn) {
         grid-column: auto;
+    }
+
+    html[data-installed] .auth .auth-form > :not(.field, .check, .check ~ .btn) {
+        grid-column: 1 / -1;
+    }
+
+    html[data-installed] .auth-card {
+        gap: 9px;
+        padding-block: 11px;
+    }
+
+    html[data-installed] .auth-card .or {
+        display: none;
+    }
+
+    html[data-installed] .auth-card .idl-savbtn {
+        margin-top: 0;
+        max-width: none;
+    }
+
+    /* Google and SavAccount side by side */
+    html[data-installed] .auth-card:has(> .google-slot:not(:empty) + .idl-savbtn) {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        align-items: center;
+    }
+
+    html[data-installed] .auth-card:has(> .google-slot:not(:empty) + .idl-savbtn) > :not(.google-slot, .idl-savbtn) {
+        grid-column: 1 / -1;
+    }
+
+    html[data-installed] .auth-card > .google-slot {
+        min-width: 0;
+    }
+
+    html[data-installed] .auth-card > .google-slot:not(:empty) + .idl-savbtn .idl-sav {
+        padding: 2px 8px;
+        gap: 6px;
+        font-size: .8rem;
+        line-height: 1.15;
+        text-align: start;
+    }
+
+    html[data-installed] .auth-card .tabs .tab {
+        min-height: 38px;
+        padding-block: 6px;
     }
 }
 

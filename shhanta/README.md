@@ -17,7 +17,10 @@ Online at <https://www.illerom.eu/shhanta/>.
 
 - **Installed** on a phone or a tablet (`html[data-installed]`, `../assets/installed.js`) it has the frame of an app: a bar at the
   top, the sections at the bottom or beside, one centred screen to sign in, language, theme and credits in the account
-  (`frame()` in `assets/app.js`), and a history where a step back closes what is open first (`assets/nav.js`).
+  (`frame()` in `assets/app.js`), and a history where a step back closes what is open first (`assets/nav.js`). My groups
+  begin with the first thing to do, a group with its three steps (`assets/next.js`), and the name drawn has a screen of its
+  own, a parcel to scratch off (`assets/surprise.js`): nothing of it is left on the page of the group, and the device
+  remembers only that the parcel was opened, never the name.
 
 PHP and MySQL, with the [SavComponents](https://savcomponents.com) of `../assets/sav/` (Tilt style); no build step.
 

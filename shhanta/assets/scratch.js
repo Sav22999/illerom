@@ -7,7 +7,8 @@ const BAND = 10;      // the gold bands at the top and the bottom, as on .wrappe
 const STRIPE = 22;    // as the stripes of .wrapped
 const SAMPLE = 6;     // one pixel in SAMPLE×SAMPLE is enough to know how much is gone
 
-export function scratch(under, { label, hint, done = 0.45, onOpen } = {}) {
+/** big: a parcel as large as the screen lets it be, with a larger picture and a wider finger. */
+export function scratch(under, { label, hint, done = 0.45, big = false, onOpen } = {}) {
   const box = h('div.scratch.cold'); // .cold: the name stays hidden until the parcel is painted over it
   const cv = h('canvas', { role: 'img', 'aria-label': label });
   const ctx = cv.getContext('2d', { willReadFrequently: true });
@@ -39,10 +40,10 @@ export function scratch(under, { label, hint, done = 0.45, onOpen } = {}) {
     const step = STRIPE * 2 * Math.SQRT2;
     ctx.lineWidth = STRIPE;
     for (let x = -ht; x < w + ht; x += step) { ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x + ht, ht); ctx.stroke(); }
-    const size = Math.min(84, ht * 0.38);
+    const size = Math.min(big ? 150 : 84, ht * 0.38);
     const y = ht / 2 - size / 2 - 16;
     if (logo.complete && logo.naturalWidth) ctx.drawImage(logo, (w - size) / 2, y, size, size);
-    ctx.font = `800 ${Math.round(Math.min(22, w / 14))}px 'Bricolage Grotesque', system-ui, sans-serif`;
+    ctx.font = `800 ${Math.round(Math.min(big ? 30 : 22, w / 14))}px 'Bricolage Grotesque', system-ui, sans-serif`;
     ctx.textAlign = 'center';
     ctx.textBaseline = 'top';
     ctx.fillStyle = '#fff';
@@ -54,8 +55,7 @@ export function scratch(under, { label, hint, done = 0.45, onOpen } = {}) {
   }
 
   function fit() {
-    const r = box.getBoundingClientRect();
-    const nw = Math.round(r.width), nh = Math.round(r.height), nd = Math.min(window.devicePixelRatio || 1, 2);
+    const nw = box.offsetWidth, nh = box.offsetHeight, nd = Math.min(window.devicePixelRatio || 1, 2);
     if (!nw || !nh || (nw === w && nh === ht && nd === dpr)) return;
     let old = null;
     if (touched) { old = document.createElement('canvas'); old.width = cv.width; old.height = cv.height; old.getContext('2d').drawImage(cv, 0, 0); }
@@ -70,8 +70,8 @@ export function scratch(under, { label, hint, done = 0.45, onOpen } = {}) {
   logo.onload = repaint;
   document.fonts?.load("800 20px 'Bricolage Grotesque'").then(repaint, () => {});
 
-  const brush = () => Math.max(28, Math.min(48, w * 0.09));
-  const at = (e) => { const r = cv.getBoundingClientRect(); return [(e.clientX - r.left) * dpr, (e.clientY - r.top) * dpr]; };
+  const brush = () => (big ? 54 : Math.max(28, Math.min(48, w * 0.09)));
+  const at = (e) => { const r = cv.getBoundingClientRect(); return [(e.clientX - r.left) * cv.width / r.width, (e.clientY - r.top) * cv.height / r.height]; }; // also while the box leans or grows
   function rub(p) {
     ctx.save();
     ctx.globalCompositeOperation = 'destination-out';

@@ -147,7 +147,7 @@ function settings(root, part, { name, rename, unlink, remove }) {
   const edit = () => dialog({ title: t('username'), width: '28rem', body: name, actions: [{ label: t('cancel') }, { label: t('save'), primary: true, run: async () => { await rename(); route(); } }] });
   put(root, h('div.narrow.stack',
     h('sav-card', h('div.row', face(u.name, 52), h('div.whoami', h('strong', u.name), h('span.muted.small', { 'data-select': true }, u.email)),
-      btn(t('edit'), { icon: 'edit', size: 'sm', onclick: () => { edit(); } }))),
+      h('sav-button', { appearance: 'ghost', square: true, icon: 'edit', label: `${t('edit')}: ${t('username')}`, onclick: () => { edit(); } }))),
     h('sav-list', { appearance: 'card' },
       S.config.savAccount || u.savLinked ? row('link', t('sav_title'), { description: t(u.savLinked ? 'sav_on' : 'sav_text'),
         suffix: u.savLinked ? btn(t('unlink'), { size: 'sm', onclick: () => { unlink(); } }) : btn(t('link'), { size: 'sm', onclick: () => window.Identity.start('connect') }) }) : null,

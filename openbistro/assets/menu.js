@@ -18,7 +18,8 @@ const STATIONS = ['kitchen', 'bar', 'none'];
 const LANGS = ['bg', 'cs', 'da', 'de', 'el', 'en', 'es', 'et', 'fi', 'fr', 'ga', 'hr', 'hu', 'it', 'ja', 'lt', 'lv', 'mt', 'nl', 'no', 'pl', 'pt', 'ro', 'sk', 'sl', 'sq', 'sv', 'tr', 'uk', 'zh'];
 const langName = (l) => { const x = new Intl.DisplayNames([getLang()], { type: 'language' }).of(l); return x[0].toUpperCase() + x.slice(1); };
 export const count = (n) => (n === 1 ? t('one_dish') : t('n_dishes', { n }));
-export const thumb = (i) => (i.image ? h('img.thumb', { src: '../' + i.image, alt: '', loading: 'lazy', width: 56, height: 56 }) : h('span.thumb.none', { 'aria-hidden': 'true' }, icon('utensils')));
+const noPhoto = () => h('span.thumb.none', { 'aria-hidden': 'true' }, icon('utensils'));
+export const thumb = (i) => (i.image ? h('img.thumb', { src: '../' + i.image, alt: '', loading: 'lazy', width: 56, height: 56, onerror: (e) => e.target.replaceWith(noPhoto()) }) : noPhoto());
 export const stockBadge = (i) => (i.soldOut ? badge(t(i.soldOut === 'today' ? 'sold_out_today' : 'sold_out_off'), 'danger') : null);
 let copied = null; // the dish being duplicated
 

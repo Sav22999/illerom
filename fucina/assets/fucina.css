@@ -6334,9 +6334,57 @@ html[data-installed][data-keyboard] .auth-top h1 {
     font-size: 1.4rem;
 }
 
+/* a phone with Google and SavAccount above the fields: a little less air, so that creating an account is one screen */
+@media (max-height: 860px) and (max-width: 599px) {
+    html[data-installed] .auth-pet {
+        width: 52px;
+        margin-top: 6px;
+    }
+
+    html[data-installed] .auth-body .field .input {
+        height: 50px;
+        min-height: 0;
+    }
+
+    html[data-installed] .auth-body .seg {
+        margin-block: 6px;
+    }
+
+    html[data-installed] .auth-body .divider-text {
+        margin-top: 10px;
+    }
+
+    html[data-installed] .auth-verify,
+    html[data-installed] .auth-verify-btn {
+        margin-block: 0;
+    }
+}
+
 @media (max-height: 760px) and (max-width: 959px) {
     html[data-installed] .auth-pet {
         display: none;
+    }
+}
+
+@media (max-height: 700px) and (max-width: 599px) {
+    html[data-installed] .auth {
+        padding-top: calc(env(safe-area-inset-top) + 12px);
+        padding-bottom: calc(env(safe-area-inset-bottom) + 6px);
+    }
+
+    html[data-installed] .auth-brand img {
+        width: 40px;
+        height: 40px;
+        border-radius: 10px;
+    }
+
+    html[data-installed] .auth-top p {
+        display: none;
+    }
+
+    html[data-installed] .auth-body .check {
+        padding-block: 4px;
+        font-size: .86rem;
     }
 }
 
@@ -6358,31 +6406,71 @@ html[data-installed][data-keyboard] .auth-top h1 {
         padding-top: 0;
     }
 
-    html[data-installed] .auth-verify {
-        margin-top: 0;
+    /* held sideways the certificates are one turn of the phone away: what is needed to go in is one screen */
+    html[data-installed] .auth-body :is(.auth-verify, .divider-text) {
+        display: none;
     }
 
-    /* two by two, so that creating an account is one screen too */
-    html[data-installed] .auth-body form:has(.field:nth-of-type(3)) {
+    html[data-installed] .auth-body .seg {
+        margin: 0 0 8px;
+    }
+
+    html[data-installed] .auth-body .idl-savbtn {
+        margin: 0 auto 10px;
+        max-width: none;
+    }
+
+    /* Google and SavAccount side by side */
+    html[data-installed] .auth-body:has(> .google-slot + .idl-savbtn) {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        align-items: center;
+        column-gap: 10px;
+    }
+
+    html[data-installed] .auth-body:has(> .google-slot + .idl-savbtn) > :not(.google-slot, .idl-savbtn) {
+        grid-column: 1 / -1;
+    }
+
+    html[data-installed] .auth-body > .google-slot {
+        min-width: 0;
+        margin: 0 0 10px;
+    }
+
+    html[data-installed] .auth-body > .google-slot + .idl-savbtn .idl-sav {
+        padding: 2px 8px;
+        gap: 6px;
+        font-size: .8rem;
+        line-height: 1.15;
+        text-align: start;
+    }
+
+    html[data-installed] .auth-body .field .input {
+        height: 48px;
+        min-height: 0;
+    }
+
+    /* two by two, so that it is one screen for who creates an account too */
+    html[data-installed] .auth-body > form {
         display: grid;
         grid-template-columns: 1fr 1fr;
         align-items: center;
         gap: 8px 10px;
     }
 
-    html[data-installed] .auth-body form:has(.field:nth-of-type(3)) > :is(.field, .check, .spacer) {
+    html[data-installed] .auth-body > form > :is(.field, .check, .spacer) {
         margin: 0;
     }
 
-    html[data-installed] .auth-body form:has(.field:nth-of-type(3)) > .spacer {
+    html[data-installed] .auth-body > form > .spacer {
         display: none;
     }
 
-    html[data-installed] .auth-body form:has(.field:nth-of-type(3)) > :not(.field, .check) {
+    html[data-installed] .auth-body > form > :not(.field, .check) {
         grid-column: 1 / -1;
     }
 
-    html[data-installed] .auth-body form:has(.field:nth-of-type(3)) .check {
+    html[data-installed] .auth-body > form .check {
         font-size: .86rem;
     }
 }

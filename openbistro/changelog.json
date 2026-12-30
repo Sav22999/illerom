@@ -1,5 +1,15 @@
 [
   {
+    "v": "0.25.0", "date": "2026-12-29", "items": [
+      ["In the installed app the overview is where the day starts: open tables, takings, bookings, who is waiting for you and who arrives next", "Nell’app installata la panoramica è il punto di partenza della giornata: tavoli aperti, incasso, prenotazioni, chi ti aspetta e chi arriva dopo"],
+      ["The sections say how many things wait: tables that call or are ready to serve, bookings to confirm", "Le sezioni dicono quante cose aspettano: tavoli che chiamano o da servire, prenotazioni da confermare"],
+      ["The list of the tables is a wall of tiles in the colours of the plan, and the search opens from its icon", "L’elenco dei tavoli è una parete di riquadri con i colori della mappa, e la ricerca si apre dalla sua icona"],
+      ["Swipe to go to the next room, to the next day, or from the order to the dishes to add", "Scorri con il dito per passare alla sala accanto, al giorno dopo, o dalla comanda ai piatti da aggiungere"],
+      ["On a phone the amount to take stays at the bottom of the bill until you reach its button; More shows all the sections at once", "Sul telefono l’importo da incassare resta in fondo al conto finché non arrivi al suo pulsante; Altro mostra tutte le sezioni insieme"],
+      ["The app says when there is no connection", "L’app avvisa quando manca la connessione"]
+    ]
+  },
+  {
     "v": "0.24.0", "date": "2026-12-29", "items": [
       ["The installed app now looks and works like an app, on phones and tablets: the title stays at the top, only the content scrolls, and the main button is under your thumb. In a browser nothing changes", "L’app installata ora si presenta e si usa come un’app, su telefono e tablet: il titolo resta in alto, scorre solo il contenuto e il pulsante principale è sotto il pollice. Nel browser non cambia nulla"],
       ["On a tablet the sections are always in sight on the left, also on a shared device, where Lock is there too", "Sul tablet le sezioni sono sempre visibili a sinistra, anche su un dispositivo condiviso, dove trovi anche Blocca"],

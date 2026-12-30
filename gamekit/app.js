@@ -185,8 +185,8 @@ window.GameKitApp = (function () {
                 me.isAdmin ? row('gear', t('admin_area'), null, () => location.assign('admin.php')) : null) : null),
         h('div', group(t('settings'), row('globe', t('language'), S.language.name(), S.language.open), theme, (S.settings ? S.settings() : []).map(x => row(...x))),
             group(t('help'), row('help', t('howto'), null, S.howto), row('book', t('rules'), null, S.rules)),
-            group(t('about'), row('info', t('whats_new'), S.version, S.news), row('shield', 'Privacy', null, () => privacy()), S.donate ? row('heart', t('donate'), null, S.donate, '.donate-btn') : null),
-            h('p.gk-credit', h('a.sm-credit', {href: 'https://www.saveriomorelli.com/', target: '_blank', rel: 'noopener'}, 'Saverio Morelli')))));
+            group(t('about'), row('info', t('whats_new'), S.version, S.news), row('shield', 'Privacy', null, () => privacy()), S.donate ? row('heart', t('donate'), null, S.donate, '.donate-btn') : null,
+                row('user', t('made_by'), 'Saverio Morelli', () => window.open('https://www.saveriomorelli.com/', '_blank', 'noopener'))))));
     }
 
     // ---------------------------------------------------------------- the inner screens

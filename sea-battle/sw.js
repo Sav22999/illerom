@@ -5,7 +5,7 @@
  */
 'use strict';
 
-const CACHE = 'sb-20';
+const CACHE = 'sb-21';
 const FILES = ['./', 'theme.js', 'style.css', 'i18n.js', 'engine.js', 'ai.js', 'rules.js', 'releases.js', 'learn.js', 'game.js', 'widget.js', '../gamekit/kit.js', '../gamekit/kit-i18n.js', '../gamekit/badges.js', '../gamekit/safety.js', '../gamekit/kit.css', '../gamekit/app.js', '../gamekit/app.css', '../assets/installed.js', '../identity/identity.js', '../identity/identity.css', 'manifest.webmanifest', 'icons/favicon.svg', 'icons/icon-192.png', 'fonts/inter-latin-wght-normal.woff2', 'fonts/inter-latin-ext-wght-normal.woff2'];
 
 self.addEventListener('install', event => {

@@ -10,6 +10,7 @@ import { api } from './store.js';
 import { orderName, results } from './tables.js';
 import { cutText, lineDiscount, linePrice } from './discount.js';
 import { described, named } from './dish.js';
+import { slim, swipe } from './native.js';
 
 /** What the printed bill says about the venue: at its top, and at its end. s: {name, address, city, phone, email, website, slip}. */
 export const slipTop = ({ slip: x, ...s }) => [h('p.n', s.name), [x.company, ...[['address', [s.address, s.city].filter(Boolean).join(', ')], ['phone', s.phone], ['email', s.email], ['website', String(s.website || '').replace(/^https?:\/\/|\/$/g, '')]].filter(([k]) => x.show.includes(k)).map(([, a]) => a), x.vat ? t('vat_n', { n: x.vat }) : '', ...x.more.split('\n')].filter(Boolean).map((a) => h('p', a))];
@@ -41,6 +42,7 @@ export async function page(box, v, sub, live) {
       d.takings.length ? h('section.stack.tight', title(t('takings')), h('sav-grid.stats', { min: '10rem' }, h('sav-stat', { label: t('total'), value: money(total, cur), icon: 'receipt', caption: [t(d.closed.length === 1 ? 'one_bill' : 'n_bills', { n: d.closed.length }), tips(d.takings.reduce((s, x) => s + x.tips, 0))].filter(Boolean).join(' · ') }), d.takings.map((x) => h('sav-stat', { label: t('pay_' + x.method), value: money(x.amount, cur), icon: METHODS[x.method], caption: tips(x.tips) })))) : null,
       h('section.stack.tight', title(t('closed_bills')), d.closed.length ? h('sav-list', { appearance: 'card' }, d.closed.map((o) => item(orderName(o), { href: `${v.base}/bill/${o.id}`, prefix: tile('check', 4), description: [o.tableName ? t('number_n', { n: o.code }) : null, clockTime(o.closed), o.closedBy].filter(Boolean).join(' · '), suffix: h('strong', money(o.total, cur)) }))) : h('sav-card', empty('receipt', t('no_bills'), t(d.day === d.today ? 'no_bills_today' : 'no_bills_day')))));
   }
+  swipe(out, (dir) => (dir > 0 && d.day >= d.today ? false : move(dir)));
   add(box, h('div.page-head', h('div.tt', title(t('bill'), 1, { subtitle: t('bill_t'), class: 'say' })), h('div.row.days', iconBtn('chevron-left', t('day_before'), () => move(-1), { size: 'lg' }), pick, next)), search, out);
   draw();
   watch(box, async () => { if (kept.day) return false; const n = await api('bills', null, { venue: v.id, rev: d.rev }); if (n.same) return false; d = n; draw(); return true; });
@@ -65,6 +67,20 @@ async function bill(box, v, id, live) {
   const call = async (r, body) => { const x = await api(r, { venue: v.id, id: o.id, ...body }); await load(); return x; };
   let head = h('div.page-head');
   const left = h('div.stack'), right = h('div.stack'), paper = h('div.receipt');
+
+  /** A phone: what is to be done with the bill stays under the thumb until its button is in sight. */
+  const dock = h('div.bar.send', { hidden: true });
+  let spy = null;
+  function docked(button, label) {
+    spy?.disconnect();
+    dock.hidden = true;
+    if (!slim() || !button) return () => {};
+    const b = primary(label, { size: 'lg', class: 'grow', icon: 'arrow-down', onclick: () => { button.scrollIntoView({ block: 'center', behavior: 'smooth' }); } });
+    put(dock, b);
+    spy = new IntersectionObserver(([x]) => { dock.hidden = x.isIntersecting || !box.isConnected; }, { rootMargin: '0px 0px -40px' });
+    spy.observe(button);
+    return (text) => { put(b, text); };
+  }
 
   /** How much this payment is, as the server works it out. */
   function amount() {
@@ -103,21 +119,24 @@ async function bill(box, v, id, live) {
       d.taxes.some((x) => x.rate !== null) ? h('sav-details', { class: 'taxes' }, h('span', { slot: 'summary' }, t('taxes_in', { amount: money(d.taxes.reduce((s, x) => s + (x.tax || 0), 0), cur) })), taxTable(d.taxes, cur)) : null,
       open() && edit ? h('div.row', btn(t(T.discount ? 'discount_edit' : 'discount_add'), { icon: 'percent', onclick: () => { discount(); } })) : null)),
     o.payments.length ? h('section.stack.tight', title(t('payments')), h('sav-list', { appearance: 'card' }, o.payments.map((p) => item(money(p.amount, cur), { class: p.voided ? 'faded' : '', prefix: tile(METHODS[p.method], 4), description: [t('pay_' + p.method), p.tip ? t('and_tips', { amount: money(p.tip, cur) }) : null, clockTime(p.date), p.by, p.voided ? t('voided_by', { name: p.voidedBy }) : null].filter(Boolean).join(' · '), suffix: open() && edit && !p.voided ? iconBtn('undo', t('void'), () => { ask(t('void_q', { amount: money(p.amount, cur) }), t('void_text'), t('void'), async () => { await api('bill.void', { venue: v.id, id: p.id }); await load(); }, { danger: true }); }) : null })))) : null);
-    if (open()) drawPay(); else put(right);
+    if (open()) drawPay(); else { docked(null); put(right); }
     drawPaper();
   }
 
   function drawPay() {
     const T = o.totals;
-    if (o.lines.some((l) => l.status === 'asked')) { put(right, h('sav-alert', { variant: 'warning' }, t('err_order_asked'))); return; }
+    if (o.lines.some((l) => l.status === 'asked')) { docked(null); put(right, h('sav-alert', { variant: 'warning' }, t('err_order_asked'))); return; }
     if (!T.rest) {
-      put(right, h('sav-card', T.total || o.lines.some(counts) ? empty('circle-check', t('all_paid'), t(o.tableName ? 'all_paid_text' : 'all_paid_take'), primary(t('close_table'), { icon: 'check', size: 'lg', onclick: close })) : empty('receipt', t('nothing_to_pay_yet'), t('nothing_to_pay_text'))));
+      const done = T.total || o.lines.some(counts) ? primary(t('close_table'), { icon: 'check', size: 'lg', onclick: close }) : null;
+      docked(done, t('close_table'));
+      put(right, h('sav-card', done ? empty('circle-check', t('all_paid'), t(o.tableName ? 'all_paid_text' : 'all_paid_take'), done) : empty('receipt', t('nothing_to_pay_yet'), t('nothing_to_pay_text'))));
       return;
     }
     const ofTip = h('p.muted.small.of-tip');
     const sum = h('strong.pay-sum', { role: 'status' }), extra = h('div.stack'), change = h('div.stack');
     const take = primary('', { size: 'lg', block: true, icon: 'check', onclick: pay });
-    const tell = () => { let a = 0; try { a = amount(); } catch { /* being written */ } const all = a ? a + tip : 0; sum.textContent = money(all, cur); take.disabled = a < 1; put(take, t('take_amount', { amount: money(all, cur) })); put(ofTip, a && tip ? t('of_tip', { bill: money(a, cur), tip: money(tip, cur) }) : null); drawChange(all); };
+    const tellDock = docked(take, '');
+    const tell = () => { let a = 0; try { a = amount(); } catch { /* being written */ } const all = a ? a + tip : 0; sum.textContent = money(all, cur); take.disabled = a < 1; put(take, t('take_amount', { amount: money(all, cur) })); tellDock(t('take_amount', { amount: money(all, cur) })); put(ofTip, a && tip ? t('of_tip', { bill: money(a, cur), tip: money(tip, cur) }) : null); drawChange(all); };
     const modes = oneOf(t('how_split'), mode, [['full', t('split_full'), 'receipt'], ['share', t('split_share'), 'divide'], ['person', t('split_person'), 'user'], ['dishes', t('split_dishes'), 'utensils'], ['amount', t('split_amount'), 'coins']]);
     modes.addEventListener('change', () => { mode = String(modes.value); drawExtra(); tell(); });
     const how = oneOf(t('method'), method, Object.keys(METHODS).map((k) => [k, t('pay_' + k), METHODS[k]]));
@@ -223,7 +242,7 @@ async function bill(box, v, id, live) {
       h('div.t', h('span', t('total')), h('span', money(T.total, cur))), o.payments.filter((p) => !p.voided).map((p) => r(t('slip_' + (METHODS[p.method] ? p.method : 'other')), p.amount)), open() && T.paid && T.rest ? r(t('to_pay_now'), T.rest) : null, h('hr'), slipEnd(s));
   }
 
-  add(box, head, h('div.till', left, right), paper);
+  add(box, head, h('div.till', left, right), dock, paper);
   draw();
   if (!o.people && o.kind === 'table') of = 2;
   const again = async () => { const n = await api('bill', null, { venue: v.id, id, rev: d.rev }); if (n.same) return false; d = n; o = n.order; draw(); return true; };
