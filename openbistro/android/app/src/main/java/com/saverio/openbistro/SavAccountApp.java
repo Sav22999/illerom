@@ -7,11 +7,24 @@ import android.content.ActivityNotFoundException;
 import android.content.Intent;
 import android.content.pm.PackageInfo;
 import android.content.pm.PackageManager;
+import android.content.res.ColorStateList;
+import android.graphics.Color;
+import android.graphics.Outline;
+import android.graphics.drawable.ColorDrawable;
+import android.graphics.drawable.Drawable;
 import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
 import android.os.SystemClock;
+import android.view.Gravity;
+import android.view.View;
+import android.view.ViewGroup;
+import android.view.ViewOutlineProvider;
 import android.webkit.WebView;
+import android.widget.ImageView;
+import android.widget.LinearLayout;
+import android.widget.ProgressBar;
+import android.widget.TextView;
 
 import org.json.JSONObject;
 
@@ -38,6 +51,10 @@ final class SavAccountApp {
     private String page;
     /** The app gave no answer: until then who tries again finds the page in here, as without the app. */
     private long inside;
+    /** "Signing in…", over the page: the sign-in left behind would look, on the way back, as if nothing had happened. */
+    private View cover;
+    /** For how long the page has asked for nothing more, and how much it had asked for. */
+    private int quiet, seen;
 
     SavAccountApp(Activity activity, WebView web, Predicate<Uri> ours, Bundle state) {
         this.activity = activity;
@@ -80,6 +97,7 @@ final class SavAccountApp {
             return false;
         }
         page = u.toString();
+        cover();
         return true;
     }
 
@@ -88,13 +106,20 @@ final class SavAccountApp {
         if (request != REQUEST) return false;
         String asked = page;
         page = null;
-        if (asked == null) return true;
+        if (asked == null) {
+            uncover();
+            return true;
+        }
         Uri before = Uri.parse(asked), u = result == Activity.RESULT_OK && data != null ? data.getData() : null;
         if (u != null) {
             String back = before.getQueryParameter("redirect_uri");
-            if (ours.test(u) && u.toString().startsWith(back + (back.contains("?") ? "&" : "?")) && before.getQueryParameter("state").equals(u.getQueryParameter("state"))) load(u.toString(), 80);
+            if (ours.test(u) && u.toString().startsWith(back + (back.contains("?") ? "&" : "?")) && before.getQueryParameter("state").equals(u.getQueryParameter("state"))) {
+                cover();
+                load(u.toString(), 80);
+            } else uncover();
             return true;
         }
+        uncover();
         inside = SystemClock.elapsedRealtime() + 120_000; // cancelled there: who wants to go on finds the page in here
         if (data != null && data.getBooleanExtra("refused", false)) web.loadUrl(asked);
         return true;
@@ -106,8 +131,89 @@ final class SavAccountApp {
     private void load(String url, int tries) {
         web.postDelayed(() -> {
             if (web.getProgress() < 100 && tries > 0) load(url, tries - 1);
-            else web.evaluateJavascript("Promise.race([fetch(location.pathname, { method: 'HEAD', cache: 'no-store' }), new Promise(function (ok) { setTimeout(ok, 4000); })])"
+            else {
+                web.evaluateJavascript("window.leaving = true; Promise.race([fetch(location.pathname, { method: 'HEAD', cache: 'no-store' }), new Promise(function (ok) { setTimeout(ok, 4000); })])"
                     + ".catch(function () {}).then(function () { location.href = " + JSONObject.quote(url) + "; }), 0", null);
+                quiet = 0;
+                seen = -1;
+                arriving(150);
+            }
         }, 100);
+    }
+
+    /** The page that comes back asks who is signed in: the cover goes when it has everything it asked for. */
+    private static final String SETTLED = "(function () {"
+            + "if (window.leaving) return -1;"
+            + "if (!window.signingIn) { var ask = window.fetch, now = window.signingIn = { asking: 0 };"
+            + "window.fetch = function () { now.asking++; return ask.apply(this, arguments).finally(function () { now.asking--; }); }; }"
+            + "return document.readyState === 'complete' && !window.signingIn.asking ? performance.getEntriesByType('resource').length : -1;"
+            + "})()";
+
+    /** Asked by the clock: an answer that the change of page has lost never comes. */
+    private void arriving(int tries) {
+        if (cover == null) return;
+        if (tries == 0 || quiet == 4) {
+            uncover();
+            return;
+        }
+        web.evaluateJavascript(SETTLED, v -> {
+            int now = -1;
+            try {
+                now = Integer.parseInt(v);
+            } catch (NumberFormatException e) { /* between a page and the other */ }
+            quiet = now >= 0 && now == seen ? quiet + 1 : 0;
+            seen = now;
+        });
+        web.postDelayed(() -> arriving(tries - 1), 100);
+    }
+
+    private void cover() {
+        if (cover != null || !(web.getParent() instanceof ViewGroup)) return;
+        ViewGroup over = (ViewGroup) web.getParent();
+        Drawable behind = over.getBackground();
+        int paper = behind instanceof ColorDrawable ? ((ColorDrawable) behind).getColor() : Color.WHITE; // of the theme of the page
+        int ink = 0.299 * Color.red(paper) + 0.587 * Color.green(paper) + 0.114 * Color.blue(paper) < 128 ? 0xFFC9CDD6 : 0xFF565C6B;
+        float dp = activity.getResources().getDisplayMetrics().density;
+
+        ImageView icon = new ImageView(activity);
+        icon.setImageResource(R.drawable.widget_logo);
+        icon.setClipToOutline(true);
+        icon.setOutlineProvider(new ViewOutlineProvider() {
+            @Override
+            public void getOutline(View v, Outline o) {
+                o.setRoundRect(0, 0, v.getWidth(), v.getHeight(), 20 * dp);
+            }
+        });
+        ProgressBar wheel = new ProgressBar(activity);
+        wheel.setIndeterminateTintList(ColorStateList.valueOf(ink));
+        TextView words = new TextView(activity);
+        words.setText(R.string.savaccount_signing);
+        words.setTextSize(17);
+        words.setTextColor(ink);
+        words.setGravity(Gravity.CENTER);
+
+        LinearLayout box = new LinearLayout(activity);
+        box.setOrientation(LinearLayout.VERTICAL);
+        box.setGravity(Gravity.CENTER);
+        box.setBackgroundColor(paper);
+        box.setClickable(true); // nothing to touch under it
+        box.addView(icon, new LinearLayout.LayoutParams((int) (88 * dp), (int) (88 * dp)));
+        LinearLayout.LayoutParams p = new LinearLayout.LayoutParams((int) (32 * dp), (int) (32 * dp));
+        p.setMargins(0, (int) (28 * dp), 0, (int) (16 * dp));
+        box.addView(wheel, p);
+        box.addView(words, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+        over.addView(box, new ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+        web.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS);
+        cover = box;
+    }
+
+    private void uncover() {
+        View old = cover;
+        if (old == null) return;
+        cover = null;
+        web.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_AUTO);
+        old.animate().alpha(0).setDuration(200).withEndAction(() -> {
+            if (old.getParent() instanceof ViewGroup) ((ViewGroup) old.getParent()).removeView(old);
+        });
     }
 }

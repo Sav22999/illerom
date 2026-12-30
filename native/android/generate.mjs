@@ -4,7 +4,8 @@
  *   node native/android/generate.mjs
  * It writes in each <app>/android the classes of Widget/ in the package of the app (Widget*.java), all the resources whose name
  * begins with "widget", and a few lines in AndroidManifest.xml and MainActivity.java. A second run changes nothing.
- * It also writes SavAccountApp.java, the sign-in through the SavAccount app (SavAccount/, with the certificates of that app).
+ * It also writes SavAccountApp.java, the sign-in through the SavAccount app (SavAccount/, with the certificates of that app),
+ * and savaccount.xml, what one reads on the way back from it.
  * The pictures of the gallery (drawable-…/widget_preview….webp) are drawn by the apps themselves: draw.mjs makes them again.
  */
 import fs from 'node:fs';
@@ -29,6 +30,8 @@ const add = (s, where, what, name) => { if (s.includes(what)) return s; if (s.sp
 const SHA256 = /^((?:[0-9A-F]{2}:){31}[0-9A-F]{2})\s*(?:#.*)?$/;
 const certificates = fs.readFileSync(path.join(HERE, 'SavAccount/certificates.txt'), 'utf8').split('\n').filter((l) => l.trim() && !l.startsWith('#')).map((l) => { const m = SHA256.exec(l.trim()); if (!m) throw new Error(`certificates.txt: ${l}`); return m[1]; });
 const SAVACCOUNT = fs.readFileSync(path.join(HERE, 'SavAccount/SavAccountApp.java'), 'utf8').replace('\nCERTIFICATES\n', () => `\n${certificates.map((c) => `            ${java(c)},`).join('\n')}\n`);
+/** On the way back from the SavAccount app, in the languages of each app (the same words of native/apple/generate.mjs). */
+const SIGNING = { en: 'Signing in…', it: 'Accesso in corso…', es: 'Iniciando sesión…', fr: 'Connexion en cours…', de: 'Anmeldung läuft…', 'pt-BR': 'Entrando…', 'zh-Hans': '正在登录…', ru: 'Выполняется вход…', ar: 'جارٍ تسجيل الدخول…' };
 
 for (const a of apps) {
   const app = path.join(ROOT, a.slug, 'android/app/src/main'), res = path.join(app, 'res'), w = a.widget, site = w.from === 'site';
@@ -98,6 +101,7 @@ ${colours.join('\n')}
     words.push(['widget_first', say(WORDS[site ? 'signin' : 'begin'], l)]);
     if (site || l === 'en') words.push(['widget_offline', say(WORDS.offline, l)]);
     const only = (k) => (k === 'widget_offline' && !site ? ' translatable="false"' : ''); // the class wants it, a game never says it
+    write(path.join(res, folder(l), 'savaccount.xml'), `${XML}${MADE}\n<resources>\n    <string name="savaccount_signing">${text(SIGNING[l])}</string>\n</resources>\n`);
     write(path.join(res, folder(l), 'widget.xml'), `${XML}${MADE}\n<resources>\n${words.map(([k, v]) => `    <string name="${k}"${only(k)}>${text(v)}</string>`).join('\n')}\n</resources>\n`);
   }
   // the pictures of the widget are two, and the phone shows the one of its theme also while the app sleeps
