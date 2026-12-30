@@ -41,6 +41,7 @@ final class AppDelegate: UIResponder, UIApplicationDelegate {
 final class SceneDelegate: UIResponder, UIWindowSceneDelegate {
     var window: UIWindow?
     private let page = PageController()
+    private var answered = false
 
     func scene(_ scene: UIScene, willConnectTo session: UISceneSession, options: UIScene.ConnectionOptions) {
         guard let scene = scene as? UIWindowScene else { return }
@@ -53,13 +54,22 @@ final class SceneDelegate: UIResponder, UIWindowSceneDelegate {
         w.tintColor = UIColor(named: "AccentColor")
         w.makeKeyAndVisible()
         window = w
-        page.load(page.savAccount.answer(options.urlContexts) ?? (options.userActivities.compactMap(\.webpageURL) + options.urlContexts.map(\.url)).first(where: App.owns) ?? App.start)
+        if let u = page.savAccount.answer(options.urlContexts) { return page.finish(u) }
+        page.load((options.userActivities.compactMap(\.webpageURL) + options.urlContexts.map(\.url)).first(where: App.owns) ?? App.start)
     }
 
     /// The answer of the SavAccount app; or a tap on the widget, with the app already open. The first address is where it already is.
     func scene(_ scene: UIScene, openURLContexts contexts: Set<UIOpenURLContext>) {
-        if let u = page.savAccount.answer(contexts) { page.load(u) } else if let u = contexts.map(\.url).first(where: App.owns), u != App.start { page.load(u) }
+        if let u = page.savAccount.answer(contexts) { answered = true; page.finish(u) } else if let u = contexts.map(\.url).first(where: App.owns), u != App.start { page.load(u) }
     }
+
+    /// Back from the SavAccount app, whose answer comes about now, if it comes.
+    func sceneDidBecomeActive(_ scene: UIScene) {
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) { [self] in
+            if !answered { page.stay() }
+        }
+    }
+    func sceneDidEnterBackground(_ scene: UIScene) { answered = false }
 
     /// A link to the app (an invitation to a game, to a household…), opened from another one.
     func scene(_ scene: UIScene, continue activity: NSUserActivity) {

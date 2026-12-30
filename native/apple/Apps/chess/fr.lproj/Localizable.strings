@@ -5,6 +5,7 @@
 "The file could not be saved" = "Impossible d’enregistrer le fichier";
 "Back" = "Retour";
 "Reload" = "Recharger";
+"Signing in…" = "Connexion en cours…";
 "Widget name" = "Ta partie";
 "Widget description" = "L’échiquier de ta partie, et le défi du jour.";
 "Widget first" = "Ouvre l’app pour commencer.";

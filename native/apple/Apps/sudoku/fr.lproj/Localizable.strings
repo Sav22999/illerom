@@ -5,6 +5,7 @@
 "The file could not be saved" = "Impossible d’enregistrer le fichier";
 "Back" = "Retour";
 "Reload" = "Recharger";
+"Signing in…" = "Connexion en cours…";
 "Widget name" = "Ta grille";
 "Widget description" = "La grille en cours, et celle du jour.";
 "Widget first" = "Ouvre l’app pour commencer.";

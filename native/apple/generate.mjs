@@ -30,15 +30,15 @@ const bundle = (a) => a.id || `com.saverio.${a.slug.replace(/-/g, '')}`;
 
 // ------------------------------------------------------------------ texts of the shell
 const T = {
-  en: ['No connection', 'Check the connection and try again.', 'Try again', 'Cancel', 'The file could not be saved', 'Back', 'Reload'],
-  it: ['Nessuna connessione', 'Controlla la connessione e riprova.', 'Riprova', 'Annulla', 'Non è stato possibile salvare il file', 'Indietro', 'Ricarica'],
-  es: ['Sin conexión', 'Comprueba la conexión e inténtalo de nuevo.', 'Reintentar', 'Cancelar', 'No se ha podido guardar el archivo', 'Atrás', 'Recargar'],
-  fr: ['Pas de connexion', 'Vérifie la connexion et réessaie.', 'Réessayer', 'Annuler', 'Impossible d’enregistrer le fichier', 'Retour', 'Recharger'],
-  de: ['Keine Verbindung', 'Prüfe die Verbindung und versuche es erneut.', 'Erneut versuchen', 'Abbrechen', 'Die Datei konnte nicht gesichert werden', 'Zurück', 'Neu laden'],
-  'pt-BR': ['Sem conexão', 'Verifique a conexão e tente de novo.', 'Tentar de novo', 'Cancelar', 'Não foi possível salvar o arquivo', 'Voltar', 'Recarregar'],
-  'zh-Hans': ['无网络连接', '请检查网络连接后重试。', '重试', '取消', '无法保存文件', '返回', '重新载入'],
-  ru: ['Нет подключения', 'Проверьте подключение и попробуйте снова.', 'Повторить', 'Отмена', 'Не удалось сохранить файл', 'Назад', 'Обновить'],
-  ar: ['لا يوجد اتصال', 'تحقق من الاتصال وحاول مرة أخرى.', 'إعادة المحاولة', 'إلغاء', 'تعذّر حفظ الملف', 'رجوع', 'إعادة التحميل'],
+  en: ['No connection', 'Check the connection and try again.', 'Try again', 'Cancel', 'The file could not be saved', 'Back', 'Reload', 'Signing in…'],
+  it: ['Nessuna connessione', 'Controlla la connessione e riprova.', 'Riprova', 'Annulla', 'Non è stato possibile salvare il file', 'Indietro', 'Ricarica', 'Accesso in corso…'],
+  es: ['Sin conexión', 'Comprueba la conexión e inténtalo de nuevo.', 'Reintentar', 'Cancelar', 'No se ha podido guardar el archivo', 'Atrás', 'Recargar', 'Iniciando sesión…'],
+  fr: ['Pas de connexion', 'Vérifie la connexion et réessaie.', 'Réessayer', 'Annuler', 'Impossible d’enregistrer le fichier', 'Retour', 'Recharger', 'Connexion en cours…'],
+  de: ['Keine Verbindung', 'Prüfe die Verbindung und versuche es erneut.', 'Erneut versuchen', 'Abbrechen', 'Die Datei konnte nicht gesichert werden', 'Zurück', 'Neu laden', 'Anmeldung läuft…'],
+  'pt-BR': ['Sem conexão', 'Verifique a conexão e tente de novo.', 'Tentar de novo', 'Cancelar', 'Não foi possível salvar o arquivo', 'Voltar', 'Recarregar', 'Entrando…'],
+  'zh-Hans': ['无网络连接', '请检查网络连接后重试。', '重试', '取消', '无法保存文件', '返回', '重新载入', '正在登录…'],
+  ru: ['Нет подключения', 'Проверьте подключение и попробуйте снова.', 'Повторить', 'Отмена', 'Не удалось сохранить файл', 'Назад', 'Обновить', 'Выполняется вход…'],
+  ar: ['لا يوجد اتصال', 'تحقق من الاتصال وحاول مرة أخرى.', 'إعادة المحاولة', 'إلغاء', 'تعذّر حفظ الملف', 'رجوع', 'إعادة التحميل', 'جارٍ تسجيل الدخول…'],
 };
 const CAMERA = { en: 'The camera reads the barcode of a product, to add it without typing.', it: 'La fotocamera legge il codice a barre di un prodotto, per aggiungerlo senza scrivere.' };
 const q = (s) => `"${String(s).replace(/\\/g, '\\\\').replace(/"/g, '\\"').replace(/\n/g, '\\n')}"`;

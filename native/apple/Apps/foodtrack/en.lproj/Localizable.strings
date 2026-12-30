@@ -5,6 +5,7 @@
 "The file could not be saved" = "The file could not be saved";
 "Back" = "Back";
 "Reload" = "Reload";
+"Signing in…" = "Signing in…";
 "Widget name" = "Expiring soon";
 "Widget description" = "What is about to expire at home, the nearest first.";
 "Widget first" = "Open the app and sign in.";

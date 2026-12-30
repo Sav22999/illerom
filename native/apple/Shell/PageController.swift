@@ -16,6 +16,8 @@ final class PageController: UIViewController {
     private var light: Bool?
     private var widget: WidgetLink?
     let savAccount = SavAccount()
+    /// From the way to the SavAccount app until the page it sends back is ready: the sign-in left behind would look as if nothing had happened.
+    private var signing = false
 
     private static let bridge: String = {
         guard let url = Bundle.main.url(forResource: "page", withExtension: "js"), let s = try? String(contentsOf: url, encoding: .utf8) else { fatalError("page.js") }
@@ -68,7 +70,7 @@ final class PageController: UIViewController {
         setNeedsStatusBarAppearanceUpdate()
     }
 
-    override var preferredStatusBarStyle: UIStatusBarStyle { cover != nil ? .default : light.map { $0 ? .lightContent : .darkContent } ?? .default }
+    override var preferredStatusBarStyle: UIStatusBarStyle { cover != nil && !signing ? .default : light.map { $0 ? .lightContent : .darkContent } ?? .default }
 
     func load(_ url: URL) {
         lost = nil
@@ -96,7 +98,9 @@ final class PageController: UIViewController {
     private func route(_ u: URL) -> Bool {
         if App.owns(u) { return false }
         if Self.signIn(u) { // from a page of SavAccount to another one there is nothing to ask
-            return web.url.map(Self.signIn) != true && savAccount.takes(u) { [weak self] in self?.web.load(URLRequest(url: u)) }
+            guard web.url.map(Self.signIn) != true, savAccount.takes(u, otherwise: { [weak self] in self?.stay(); self?.web.load(URLRequest(url: u)) }) else { return false }
+            waitForSignIn()
+            return true
         }
         browse(u)
         return true
@@ -109,6 +113,50 @@ final class PageController: UIViewController {
         case "https", "http": top.present(SFSafariViewController(url: u), animated: true)
         case "mailto", "tel", "sms", "facetime", "maps": UIApplication.shared.open(u)
         default: break
+        }
+    }
+
+    // MARK: signing in in the SavAccount app
+
+    private func waitForSignIn() {
+        signing = true
+        let c = Loading(String(localized: "Signing in…"))
+        if let light { c.overrideUserInterfaceStyle = light ? .dark : .light } // of the theme of the page
+        showCover(c)
+    }
+
+    /// Back with the answer.
+    func finish(_ u: URL) {
+        waitForSignIn()
+        load(u)
+    }
+
+    /// Back without an answer: cancelled there, or the app was only opened again. The page is still where it was.
+    func stay() {
+        guard signing else { return }
+        signing = false
+        showCover(nil)
+    }
+
+    /// The page is arriving, and asks who is signed in: the cover goes when it has everything it asked for.
+    private func arriving() {
+        let settled = """
+            (() => {
+              if (!window.signingIn) {
+                const ask = window.fetch, now = window.signingIn = { asking: 0 };
+                window.fetch = function () { now.asking++; return ask.apply(this, arguments).finally(() => now.asking--); };
+              }
+              return document.readyState === 'complete' && !window.signingIn.asking ? performance.getEntriesByType('resource').length : -1;
+            })()
+            """
+        Task {
+            var quiet = 0, seen = -1
+            for _ in 0..<100 where signing && quiet < 4 {
+                let n = (try? await web.evaluateJavaScript(settled)) as? Int ?? -1
+                (quiet, seen) = (n >= 0 && n == seen ? quiet + 1 : 0, n)
+                try? await Task.sleep(for: .milliseconds(100))
+            }
+            stay()
         }
     }
 
@@ -133,7 +181,7 @@ final class PageController: UIViewController {
         let e = error as NSError
         // stopped by a new page, by a download or by a link opened elsewhere: nothing went wrong
         if (e.domain == NSURLErrorDomain && e.code == NSURLErrorCancelled) || (e.domain == "WebKitErrorDomain" && e.code == 102) {
-            if web.url != nil { showCover(nil) }
+            if web.url != nil, !signing { showCover(nil) }
             return
         }
         lost = e.userInfo[NSURLErrorFailingURLErrorKey] as? URL ?? web.url
@@ -150,6 +198,7 @@ final class PageController: UIViewController {
         c.button = .borderedProminent()
         c.button.title = String(localized: "Try again")
         c.buttonProperties.primaryAction = UIAction { [weak self] _ in self?.again() }
+        signing = false
         showCover(UIContentUnavailableView(configuration: c))
     }
 
@@ -253,7 +302,11 @@ extension PageController: WKNavigationDelegate, WKDownloadDelegate {
     func webView(_ w: WKWebView, navigationAction: WKNavigationAction, didBecome download: WKDownload) { download.delegate = self }
     func webView(_ w: WKWebView, navigationResponse: WKNavigationResponse, didBecome download: WKDownload) { download.delegate = self }
 
-    func webView(_ w: WKWebView, didFinish navigation: WKNavigation!) { tries = 0; showCover(nil) }
+    func webView(_ w: WKWebView, didFinish navigation: WKNavigation!) {
+        tries = 0
+        if !signing { showCover(nil) }
+    }
+    func webView(_ w: WKWebView, didCommit navigation: WKNavigation!) { if signing { arriving() } }
     func webView(_ w: WKWebView, didFail navigation: WKNavigation!, withError error: Error) { failed(error) }
     func webView(_ w: WKWebView, didFailProvisionalNavigation navigation: WKNavigation!, withError error: Error) { failed(error) }
     func webViewWebContentProcessDidTerminate(_ w: WKWebView) { w.reload() }
@@ -341,7 +394,7 @@ private final class Popup: NSObject, WKNavigationDelegate {
 
 /// While the app opens: its icon.
 private final class Loading: UIView {
-    init() {
+    init(_ text: String? = nil) {
         super.init(frame: .zero)
         let icon = UIImageView(image: UIImage(named: "Logo")), wheel = UIActivityIndicatorView(style: .medium)
         icon.layer.cornerRadius = 20
@@ -349,13 +402,22 @@ private final class Loading: UIView {
         icon.clipsToBounds = true
         wheel.startAnimating()
         let s = UIStackView(arrangedSubviews: [icon, wheel])
+        if let text {
+            let l = UILabel()
+            l.text = text
+            l.font = .preferredFont(forTextStyle: .body)
+            l.adjustsFontForContentSizeCategory = true
+            l.textColor = .secondaryLabel
+            s.addArrangedSubview(l)
+        }
         s.axis = .vertical
+        s.alignment = .center
         s.spacing = 24
         s.translatesAutoresizingMaskIntoConstraints = false
         addSubview(s)
         NSLayoutConstraint.activate([icon.widthAnchor.constraint(equalToConstant: 88), icon.heightAnchor.constraint(equalToConstant: 88), s.centerXAnchor.constraint(equalTo: centerXAnchor), s.centerYAnchor.constraint(equalTo: centerYAnchor)])
         isAccessibilityElement = true
-        accessibilityLabel = App.name
+        accessibilityLabel = text ?? App.name
     }
     required init?(coder: NSCoder) { fatalError() }
 }
