@@ -4,6 +4,7 @@
  *   node native/android/generate.mjs
  * It writes in each <app>/android the classes of Widget/ in the package of the app (Widget*.java), all the resources whose name
  * begins with "widget", and a few lines in AndroidManifest.xml and MainActivity.java. A second run changes nothing.
+ * It also writes SavAccountApp.java, the sign-in through the SavAccount app (SavAccount/, with the certificates of that app).
  * The pictures of the gallery (drawable-…/widget_preview….webp) are drawn by the apps themselves: draw.mjs makes them again.
  */
 import fs from 'node:fs';
@@ -24,6 +25,10 @@ const text = (s) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/(['"
 const java = (s) => JSON.stringify(s);
 /** Puts some lines where they are missing, once. */
 const add = (s, where, what, name) => { if (s.includes(what)) return s; if (s.split(where).length !== 2) throw new Error(`${name}: not exactly one "${where.trim()}"`); return s.replace(where, () => what + where); };
+
+const SHA256 = /^((?:[0-9A-F]{2}:){31}[0-9A-F]{2})\s*(?:#.*)?$/;
+const certificates = fs.readFileSync(path.join(HERE, 'SavAccount/certificates.txt'), 'utf8').split('\n').filter((l) => l.trim() && !l.startsWith('#')).map((l) => { const m = SHA256.exec(l.trim()); if (!m) throw new Error(`certificates.txt: ${l}`); return m[1]; });
+const SAVACCOUNT = fs.readFileSync(path.join(HERE, 'SavAccount/SavAccountApp.java'), 'utf8').replace('\nCERTIFICATES\n', () => `\n${certificates.map((c) => `            ${java(c)},`).join('\n')}\n`);
 
 for (const a of apps) {
   const app = path.join(ROOT, a.slug, 'android/app/src/main'), res = path.join(app, 'res'), w = a.widget, site = w.from === 'site';
@@ -83,6 +88,8 @@ ${colours.join('\n')}
     const s = fs.readFileSync(path.join(HERE, 'Widget', f), 'utf8').replace('package PACKAGE;', `package ${a.id};\n\n// Written by native/android/generate.mjs from native/android/Widget/${f}: do not edit by hand.`);
     write(path.join(folderOf, f), s.replace('KINDS}', () => `${w.more.map((k) => `\n    public static class ${big(k.kind)} extends Widget {}`).join('')}${w.more.length ? '\n' : ''}}`));
   }
+
+  write(path.join(folderOf, 'SavAccountApp.java'), SAVACCOUNT.replace('package PACKAGE;', `package ${a.id};\n\n// Written by native/android/generate.mjs from native/android/SavAccount/: do not edit by hand.`));
 
   // ---------------------------------------------------------------- resources
   const say = (o, l) => o?.[l] || o?.en || '';

@@ -53,12 +53,12 @@ final class SceneDelegate: UIResponder, UIWindowSceneDelegate {
         w.tintColor = UIColor(named: "AccentColor")
         w.makeKeyAndVisible()
         window = w
-        page.load((options.userActivities.compactMap(\.webpageURL) + options.urlContexts.map(\.url)).first(where: App.owns) ?? App.start)
+        page.load(page.savAccount.answer(options.urlContexts) ?? (options.userActivities.compactMap(\.webpageURL) + options.urlContexts.map(\.url)).first(where: App.owns) ?? App.start)
     }
 
-    /// A tap on the widget, with the app already open. The first address is where it already is.
+    /// The answer of the SavAccount app; or a tap on the widget, with the app already open. The first address is where it already is.
     func scene(_ scene: UIScene, openURLContexts contexts: Set<UIOpenURLContext>) {
-        if let u = contexts.map(\.url).first(where: App.owns), u != App.start { page.load(u) }
+        if let u = page.savAccount.answer(contexts) { page.load(u) } else if let u = contexts.map(\.url).first(where: App.owns), u != App.start { page.load(u) }
     }
 
     /// A link to the app (an invitation to a game, to a household…), opened from another one.

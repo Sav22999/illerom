@@ -63,6 +63,7 @@ public class MainActivity extends Activity {
 
     private WebView web;
     private WidgetLink widget; // what the widgets of the home screen need (written by native/android/generate.mjs)
+    private SavAccountApp savAccount; // the sign-in in the SavAccount app, when it is installed (as above)
     private String host;
     private String launchUrl;
     private volatile boolean onAppPage = false;   // the bridge answers only on Fucina pages
@@ -97,6 +98,7 @@ public class MainActivity extends Activity {
 
         web.addJavascriptInterface(new Bridge(), "FucinaAndroid");
         widget = new WidgetLink(this, web, this::isAppUrl);
+        savAccount = new SavAccountApp(this, web, this::isAppUrl, savedInstanceState);
         web.setWebViewClient(new AppClient());
         web.setWebChromeClient(new AppChrome());
 
@@ -216,7 +218,7 @@ public class MainActivity extends Activity {
         public boolean shouldOverrideUrlLoading(WebView view, WebResourceRequest request) {
             Uri u = moved(request.getUrl());
             if (isMovePage(u)) return false;
-            if (isSavAccount(u)) return false; // sign-in with SavAccount goes there and comes back
+            if (isSavAccount(u)) return savAccount.takes(u); // sign-in with SavAccount goes there, or to its app, and comes back
             if (isAppUrl(u)) {
                 String from = view.getUrl();
                 if (from != null && isMovePage(Uri.parse(from))) getSharedPreferences("illerom", MODE_PRIVATE).edit().putBoolean("moved", true).apply();
@@ -270,6 +272,7 @@ public class MainActivity extends Activity {
     @Override
     protected void onActivityResult(int requestCode, int resultCode, Intent data) {
         super.onActivityResult(requestCode, resultCode, data);
+        if (savAccount.answered(requestCode, resultCode, data)) return;
         if (requestCode == REQ_FILE && fileCallback != null) {
             fileCallback.onReceiveValue(WebChromeClient.FileChooserParams.parseResult(resultCode, data));
             fileCallback = null;
@@ -350,6 +353,7 @@ public class MainActivity extends Activity {
     @Override
     protected void onSaveInstanceState(Bundle outState) {
         super.onSaveInstanceState(outState);
+        savAccount.save(outState);
         web.saveState(outState);
     }
 

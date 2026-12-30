@@ -37,6 +37,7 @@ public class MainActivity extends Activity {
 
     private WebView web;
     private WidgetLink widget; // what the widgets of the home screen need (written by native/android/generate.mjs)
+    private SavAccountApp savAccount; // the sign-in in the SavAccount app, when it is installed (as above)
     private String host;
     private String launchUrl;
     private int retries = 0;
@@ -74,6 +75,8 @@ public class MainActivity extends Activity {
 
         web.addJavascriptInterface(new GameKitBridge(), "GameKitAndroid");
         widget = new WidgetLink(this, web, this::isAppUrl);
+        savAccount = new SavAccountApp(this, web, this::isAppUrl, savedInstanceState);
+        if (savAccount.usable()) s.setUserAgentString(s.getUserAgentString() + " SavAccount"); // the page offers it (identity/identity.js)
         web.setWebViewClient(new AppClient());
         web.setWebChromeClient(new AppChrome());
 
@@ -150,11 +153,12 @@ public class MainActivity extends Activity {
     }
 
     private class AppClient extends WebViewClient {
-        /** The game stays here; everything else (the author's site, donations, SavAccount) opens in the browser. */
+        /** The game stays here, and so does the sign-in when there is the SavAccount app; everything else (the author's site, donations) opens in the browser. */
         @Override
         public boolean shouldOverrideUrlLoading(WebView view, WebResourceRequest request) {
             Uri u = request.getUrl();
             if (isAppUrl(u)) return false;
+            if (savAccount.usable() && "https".equals(u.getScheme()) && "www.savaccount.eu".equalsIgnoreCase(u.getHost())) return savAccount.takes(u);
             openExternal(u);
             return true;
         }
@@ -191,8 +195,15 @@ public class MainActivity extends Activity {
     }
 
     @Override
+    protected void onActivityResult(int requestCode, int resultCode, Intent data) {
+        super.onActivityResult(requestCode, resultCode, data);
+        savAccount.answered(requestCode, resultCode, data);
+    }
+
+    @Override
     protected void onSaveInstanceState(Bundle outState) {
         super.onSaveInstanceState(outState);
+        savAccount.save(outState);
         web.saveState(outState);
     }
 

@@ -15,6 +15,7 @@ final class PageController: UIViewController {
     private var tries = 0
     private var light: Bool?
     private var widget: WidgetLink?
+    let savAccount = SavAccount()
 
     private static let bridge: String = {
         guard let url = Bundle.main.url(forResource: "page", withExtension: "js"), let s = try? String(contentsOf: url, encoding: .utf8) else { fatalError("page.js") }
@@ -91,9 +92,12 @@ final class PageController: UIViewController {
     /// Signing in with SavAccount goes to its page and comes back.
     private static func signIn(_ u: URL) -> Bool { u.scheme == "https" && (u.host?.lowercased() == "savaccount.eu" || u.host?.lowercased().hasSuffix(".savaccount.eu") == true) }
 
-    /// True when the link was taken out of the app: another site, an email, a phone number.
+    /// True when the link was taken out of the app: the SavAccount app, another site, an email, a phone number.
     private func route(_ u: URL) -> Bool {
-        if App.owns(u) || Self.signIn(u) { return false }
+        if App.owns(u) { return false }
+        if Self.signIn(u) { // from a page of SavAccount to another one there is nothing to ask
+            return web.url.map(Self.signIn) != true && savAccount.takes(u) { [weak self] in self?.web.load(URLRequest(url: u)) }
+        }
         browse(u)
         return true
     }
@@ -233,7 +237,7 @@ extension PageController: WKNavigationDelegate, WKDownloadDelegate {
             // a new window: over the app, so that what one was doing stays there. An empty one waits for its address (createWebViewWith)
             if u.absoluteString.isEmpty || u.scheme == "about" { return decisionHandler(.allow) }
             if u.scheme == "blob" { return decisionHandler(.download) }
-            if Self.signIn(u) { web.load(URLRequest(url: u)) } else { browse(u) }
+            if Self.signIn(u) { follow(u) } else { browse(u) }
             return decisionHandler(.cancel)
         }
         if !frame.isMainFrame || u.scheme == "about" { return decisionHandler(.allow) }

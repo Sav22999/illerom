@@ -1,0 +1,5 @@
+# The certificates that the SavAccount app (com.saverio.savaccount) can be signed with, one SHA-256 a line (they are public).
+# An app here opens it only when it has one of them: after a change, node native/android/generate.mjs and a new version of the apps.
+# Google Play signs with a certificate of its own, known after the first upload: Play Console, com.saverio.savaccount,
+# App integrity, App signing, "App signing key certificate", SHA-256. TO ADD on the line below when there is one.
+3A:A6:78:AE:A5:D3:01:07:59:21:76:FF:DF:F1:44:AD:6A:AD:D0:AD:DA:21:CD:36:88:DD:AC:1D:A1:7E:E5:84  # upload key: the APK outside Google Play

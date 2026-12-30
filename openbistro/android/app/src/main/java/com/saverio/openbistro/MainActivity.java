@@ -62,6 +62,7 @@ public class MainActivity extends Activity {
 
     private WebView web;
     private WidgetLink widget; // what the widgets of the home screen need (written by native/android/generate.mjs)
+    private SavAccountApp savAccount; // the sign-in in the SavAccount app, when it is installed (as above)
     private String host;
     private String launchUrl;
     private String shell;                         // shell.js, where the WebView is too old to run it by itself
@@ -102,6 +103,7 @@ public class MainActivity extends Activity {
             shell = js;
         }
         widget = new WidgetLink(this, web, this::isAppUrl);
+        savAccount = new SavAccountApp(this, web, this::isAppUrl, savedInstanceState);
         web.setWebViewClient(new AppClient());
         web.setWebChromeClient(new AppChrome());
         web.setDownloadListener((url, agent, disposition, mime, length) -> {
@@ -208,7 +210,8 @@ public class MainActivity extends Activity {
         @Override
         public boolean shouldOverrideUrlLoading(WebView view, WebResourceRequest request) {
             Uri u = request.getUrl();
-            if (isSavAccount(u) || isAppUrl(u)) return false; // sign-in with SavAccount goes there and comes back
+            if (isAppUrl(u)) return false;
+            if (isSavAccount(u)) return savAccount.takes(u); // sign-in with SavAccount goes there, or to its app, and comes back
             openExternal(u);
             return true;
         }
@@ -258,6 +261,7 @@ public class MainActivity extends Activity {
     @Override
     protected void onActivityResult(int requestCode, int resultCode, Intent data) {
         super.onActivityResult(requestCode, resultCode, data);
+        if (savAccount.answered(requestCode, resultCode, data)) return;
         if (requestCode == REQ_FILE && fileCallback != null) {
             fileCallback.onReceiveValue(WebChromeClient.FileChooserParams.parseResult(resultCode, data));
             fileCallback = null;
@@ -333,6 +337,7 @@ public class MainActivity extends Activity {
     @Override
     protected void onSaveInstanceState(Bundle outState) {
         super.onSaveInstanceState(outState);
+        savAccount.save(outState);
         web.saveState(outState);
     }
 
