@@ -97,8 +97,14 @@ final class PageController: UIViewController {
     /// True when the link was taken out of the app: the SavAccount app, another site, an email, a phone number.
     private func route(_ u: URL) -> Bool {
         if App.owns(u) { return false }
+        let page = web.backForwardList.currentItem?.url // web.url may already be the address that is opening
+        if let asked = SavAccount.button(u, on: page) {
+            let inHere = { [weak self] in self?.stay(); _ = self?.web.load(URLRequest(url: asked)) }
+            if savAccount.takes(asked, now: true, otherwise: inHere) { waitForSignIn() } else { inHere() }
+            return true
+        }
         if Self.signIn(u) { // from a page of SavAccount to another one there is nothing to ask
-            guard web.url.map(Self.signIn) != true, savAccount.takes(u, otherwise: { [weak self] in self?.stay(); self?.web.load(URLRequest(url: u)) }) else { return false }
+            guard page.map(Self.signIn) != true, savAccount.takes(u, otherwise: { [weak self] in self?.stay(); self?.web.load(URLRequest(url: u)) }) else { return false }
             waitForSignIn()
             return true
         }
@@ -306,7 +312,10 @@ extension PageController: WKNavigationDelegate, WKDownloadDelegate {
         tries = 0
         if !signing { showCover(nil) }
     }
-    func webView(_ w: WKWebView, didCommit navigation: WKNavigation!) { if signing { arriving() } }
+    func webView(_ w: WKWebView, didCommit navigation: WKNavigation!) {
+        if signing { arriving() }
+        if SavAccount.isPage(w.url), SavAccount.installed { w.evaluateJavaScript("document.documentElement.dataset.savaccountInstalled = ''; 0") }
+    }
     func webView(_ w: WKWebView, didFail navigation: WKNavigation!, withError error: Error) { failed(error) }
     func webView(_ w: WKWebView, didFailProvisionalNavigation navigation: WKNavigation!, withError error: Error) { failed(error) }
     func webViewWebContentProcessDidTerminate(_ w: WKWebView) { w.reload() }
