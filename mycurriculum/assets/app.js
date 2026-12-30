@@ -477,10 +477,14 @@ if (window.Identity) Identity.setup({
 async function boot() {
     document.documentElement.lang = getLang();
     put(app, h('div.center-card', h('span.spinner')));
+    const noAnswer = (e) => {
+        put(app, h('div.center-card', h('p', errText(e)), h('sav-button', {onclick: () => location.reload()}, t('retry'))));
+        addEventListener('online', () => location.reload(), {once: true});
+    };
     try {
         S.config = await api('auth.config');
     } catch (e) {
-        S.config = {installed: false};
+        return noAnswer(e);
     }
     if (S.config.installed === false) return put(app, h('div.center-card', h('p', t('err_not_installed'))));
     const verify = new URLSearchParams(location.search).get('verify');
@@ -488,8 +492,8 @@ async function boot() {
         const d = await api('auth.me');
         S.user = d.user;
         S.csrf = d.csrf || '';
-    } catch (e) {
-        S.user = null;
+    } catch (e) { // no answer doesn't mean signed out
+        return noAnswer(e);
     }
     if (verify && /^[a-f0-9]{64}$/.test(verify)) return verifyLinkScreen(verify);
     route();

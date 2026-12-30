@@ -185,15 +185,22 @@ async function boot() {
     setLang(getLang());
     put(app, h('div.splash', h('div.logo-big', {html: LOGO}), h('p', t('loading'))));
     const verify = new URLSearchParams(location.search).get('verify');
+    const noAnswer = (e) => {
+        put(app, h('div.splash', h('div.logo-big', {html: LOGO}), h('p', errText(e.code)), h('button.btn', {onclick: () => location.reload()}, t('retry'))));
+        addEventListener('online', () => location.reload(), {once: true});
+    };
     try {
         S.config = await api('auth.config');
     } catch (e) {
-        return put(app, h('div.splash', h('div.logo-big', {html: LOGO}), h('p', errText(e.code)), h('button.btn', {onclick: () => location.reload()}, t('retry'))));
+        return noAnswer(e);
     }
     if (!S.config.installed) return put(app, h('div.splash', h('div.logo-big', {html: LOGO}), h('p', errText('not_installed'))));
     if (verify && /^[a-f0-9]{64}$/.test(verify)) return verifyLinkScreen(verify);
-    const me = await api('auth.me').catch(() => ({user: null}));
-    S.user = me.user;
+    try {
+        S.user = (await api('auth.me')).user;
+    } catch (e) { // no answer doesn't mean signed out
+        return noAnswer(e);
+    }
     route();
 }
 

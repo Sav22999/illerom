@@ -31,6 +31,9 @@ tiles from the apps themselves. After a change to any of these: `node native/app
 
 Links to other sites open outside the app; signing in with SavAccount stays inside and comes back.
 
+On Android a sign-in is written on the phone as soon as it is made (`android/SignIn/KeepSignIn.java`, in all the apps): a web view
+does it half a minute later, and an app closed before that would open again signed out.
+
 ## Apple
 
 `Shell/` is the app, `Widget/` its widget, `Shared/` what the first leaves to the second: the session of the person in the keychain

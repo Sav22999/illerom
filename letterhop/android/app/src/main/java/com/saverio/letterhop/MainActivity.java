@@ -88,6 +88,7 @@ public class MainActivity extends Activity {
         web.addJavascriptInterface(new GameKitBridge(), "GameKitAndroid");
         widget = new WidgetLink(this, web, this::isAppUrl);
         savAccount = new SavAccountApp(this, web, this::isAppUrl, savedInstanceState);
+        new KeepSignIn(web, launchUrl);
         web.setWebViewClient(new AppClient());
         web.setWebChromeClient(new AppChrome());
 

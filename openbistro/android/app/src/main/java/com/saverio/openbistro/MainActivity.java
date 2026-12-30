@@ -104,6 +104,7 @@ public class MainActivity extends Activity {
         }
         widget = new WidgetLink(this, web, this::isAppUrl);
         savAccount = new SavAccountApp(this, web, this::isAppUrl, savedInstanceState);
+        new KeepSignIn(web, launchUrl);
         web.setWebViewClient(new AppClient());
         web.setWebChromeClient(new AppChrome());
         web.setDownloadListener((url, agent, disposition, mime, length) -> {

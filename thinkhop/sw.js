@@ -5,7 +5,7 @@
  */
 'use strict';
 
-const CACHE = 'thinkhop-85';
+const CACHE = 'thinkhop-86';
 const FILES = ['./', 'engine.js', 'puzzles.js', 'twemoji.js', 'avatars.js', 'riddles.js', 'riddles-more.js', 'views.js', 'reports.js', 'game.js', 'ui.js', 'account.js', 'social.js', 'mascots.js', 'solution.js', 'help.js', 'widget.js', 'i18n.js', 'i18n-puzzles.js', 'releases.js', 'style.css', 'shell.js', 'tabs.js', 'installed.css', '../assets/installed.js', '../identity/identity.css', '../identity/identity.js', 'privacy.html', 'manifest.webmanifest', 'icons/favicon.svg', 'icons/icon-192.png', '../assets/brand/credit.css', 'fonts/inter-latin-wght-normal.woff2', 'fonts/inter-latin-ext-wght-normal.woff2'];
 
 self.addEventListener('install', event => {

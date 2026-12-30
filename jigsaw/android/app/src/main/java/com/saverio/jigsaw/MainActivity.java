@@ -77,6 +77,7 @@ public class MainActivity extends Activity {
         widget = new WidgetLink(this, web, this::isAppUrl);
         savAccount = new SavAccountApp(this, web, this::isAppUrl, savedInstanceState);
         if (savAccount.usable()) s.setUserAgentString(s.getUserAgentString() + " SavAccount"); // the page offers it (identity/identity.js)
+        new KeepSignIn(web, launchUrl);
         web.setWebViewClient(new AppClient());
         web.setWebChromeClient(new AppChrome());
 

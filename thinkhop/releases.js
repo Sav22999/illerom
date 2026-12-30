@@ -1,6 +1,17 @@
 /* ThinkHop — release notes (newest first). Each note is translated in the five languages. */
 window.ThinkHopReleases = [
     {
+        version: '1.9.1',
+        date: '2026-12-30',
+        notes: {
+            en: ['Opened without a connection, the game still knows your account and keeps your games for when you are back online'],
+            it: ['Aperto senza connessione, il gioco riconosce comunque il tuo account e tiene le partite per quando torni online'],
+            es: ['Abierto sin conexión, el juego sigue reconociendo tu cuenta y guarda tus partidas para cuando vuelvas a estar en línea'],
+            fr: ['Ouvert sans connexion, le jeu reconnaît quand même ton compte et garde tes parties pour ton retour en ligne'],
+            de: ['Auch ohne Verbindung geöffnet, erkennt das Spiel dein Konto und behält deine Spiele, bis du wieder online bist'],
+        },
+    },
+    {
         version: '1.9.0',
         date: '2026-12-29',
         notes: {

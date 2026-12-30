@@ -1,6 +1,6 @@
 <?php
 $description = 'ThinkHop – the free logic game: liars, treasure chests, mini sudoku, absurd reasoning, traps and riddles. 100 worlds, 1,000 levels, play by difficulty, a daily ranking, five languages, works offline.';
-$v = '1.9.0';
+$v = '1.9.1';
 ?>
 <!DOCTYPE html>
 <html lang="en">

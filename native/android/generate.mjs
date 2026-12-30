@@ -1,11 +1,11 @@
 /*
  * The widgets of the apps for Android, the same as those for iPhone, iPad and Mac. Run it after a change to ../widgets.json,
- * to Widget/ or to an icon of the tiles:
+ * to Widget/, SavAccount/ or SignIn/, or to an icon of the tiles:
  *   node native/android/generate.mjs
  * It writes in each <app>/android the classes of Widget/ in the package of the app (Widget*.java), all the resources whose name
  * begins with "widget", and a few lines in AndroidManifest.xml and MainActivity.java. A second run changes nothing.
  * It also writes SavAccountApp.java, the sign-in through the SavAccount app (SavAccount/, with the certificates of that app),
- * and savaccount.xml, what one reads on the way back from it.
+ * and savaccount.xml, what one reads on the way back from it; and KeepSignIn.java (SignIn/), which keeps a sign-in just made.
  * The pictures of the gallery (drawable-…/widget_preview….webp) are drawn by the apps themselves: draw.mjs makes them again.
  */
 import fs from 'node:fs';
@@ -30,6 +30,7 @@ const add = (s, where, what, name) => { if (s.includes(what)) return s; if (s.sp
 const SHA256 = /^((?:[0-9A-F]{2}:){31}[0-9A-F]{2})\s*(?:#.*)?$/;
 const certificates = fs.readFileSync(path.join(HERE, 'SavAccount/certificates.txt'), 'utf8').split('\n').filter((l) => l.trim() && !l.startsWith('#')).map((l) => { const m = SHA256.exec(l.trim()); if (!m) throw new Error(`certificates.txt: ${l}`); return m[1]; });
 const SAVACCOUNT = fs.readFileSync(path.join(HERE, 'SavAccount/SavAccountApp.java'), 'utf8').replace('\nCERTIFICATES\n', () => `\n${certificates.map((c) => `            ${java(c)},`).join('\n')}\n`);
+const KEEP = fs.readFileSync(path.join(HERE, 'SignIn/KeepSignIn.java'), 'utf8');
 /** On the way back from the SavAccount app, in the languages of each app (the same words of native/apple/generate.mjs). */
 const SIGNING = { en: 'Signing in…', it: 'Accesso in corso…', es: 'Iniciando sesión…', fr: 'Connexion en cours…', de: 'Anmeldung läuft…', 'pt-BR': 'Entrando…', 'zh-Hans': '正在登录…', ru: 'Выполняется вход…', ar: 'جارٍ تسجيل الدخول…' };
 
@@ -93,6 +94,7 @@ ${colours.join('\n')}
   }
 
   write(path.join(folderOf, 'SavAccountApp.java'), SAVACCOUNT.replace('package PACKAGE;', `package ${a.id};\n\n// Written by native/android/generate.mjs from native/android/SavAccount/: do not edit by hand.`));
+  write(path.join(folderOf, 'KeepSignIn.java'), KEEP.replace('package PACKAGE;', `package ${a.id};\n\n// Written by native/android/generate.mjs from native/android/SignIn/: do not edit by hand.`));
 
   // ---------------------------------------------------------------- resources
   const say = (o, l) => o?.[l] || o?.en || '';
@@ -139,6 +141,7 @@ ${colours.join('\n')}
   write(manifest, m.replace(/ *<\/application>/, (s) => START + receivers + END + s));
   shell = add(shell, '    private String host;\n', '    private WidgetLink widget; // what the widgets of the home screen need (written by native/android/generate.mjs)\n', main);
   shell = add(shell, '        web.setWebViewClient(new AppClient());\n', '        widget = new WidgetLink(this, web, this::isAppUrl);\n', main);
+  shell = add(shell, '        web.setWebViewClient(new AppClient());\n', '        new KeepSignIn(web, launchUrl);\n', main);
   write(main, add(shell, '        web.onPause();\n', '        widget.leaving();\n', main));
 
   // ---------------------------------------------------------------- what is not made any more

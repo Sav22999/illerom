@@ -38,6 +38,7 @@
         };
         if (body !== undefined) {
             headers['Content-Type'] = 'application/json';
+            if (user && !csrf) await api('auth.me'); // opened without a connection (see start)
             if (csrf) headers['X-CSRF-Token'] = csrf;
             init.body = JSON.stringify(body);
         }
@@ -77,6 +78,7 @@
                 const send = games().filter(g => waiting.includes(g.uid));
                 const d = await api('sync', {games: send});
                 if (d.user) user = d.user;
+                keepUser();
                 // Games finished while the request was running are still only here
                 const late = store.get('pending', []).filter(u => !waiting.includes(u));
                 const known = new Set(d.games.map(g => g.uid));
@@ -100,6 +102,12 @@
     function signedOut() {
         user = null;
         csrf = null;
+        keepUser();
+    }
+
+    /** Who is signed in, for a start without a connection: without an answer from the server one is not signed out. */
+    function keepUser() {
+        if (user && !user.mustVerify) store.set('user', user); else store.del('user');
     }
 
     /** Sign-out and deletion leave nothing of the account on the device. */
@@ -161,9 +169,12 @@
                 if (token) await confirmEmail(token);
                 const me = await api('auth.me');
                 user = me.user;
+                keepUser();
                 if (user && !user.mustVerify) await sync();
             }
-        } catch (e) { /* offline or no server: the game does not need it */
+        } catch (e) { // offline or no server: the game does not need it, and who was signed in still is
+            user = user || store.get('user', null);
+            if (user) addEventListener('online', () => sync().then(() => onChange()), {once: true});
         }
         onChange();
         if (user && user.mustVerify) return showVerifyGate();

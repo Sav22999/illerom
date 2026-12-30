@@ -1,6 +1,18 @@
 {
   "chess": [
     {
+      "version": "1.3.1",
+      "date": "2026-12-30",
+      "notes": {
+        "en": [
+          "You stay signed in also when you close the app straight after signing in"
+        ],
+        "it": [
+          "Resti connesso anche se chiudi l’app subito dopo l’accesso"
+        ]
+      }
+    },
+    {
       "version": "1.3.0",
       "date": "2026-12-30",
       "notes": {
@@ -14,6 +26,18 @@
     }
   ],
   "dischop": [
+    {
+      "version": "1.4.1",
+      "date": "2026-12-30",
+      "notes": {
+        "en": [
+          "You stay signed in also when you close the app straight after signing in"
+        ],
+        "it": [
+          "Resti connesso anche se chiudi l’app subito dopo l’accesso"
+        ]
+      }
+    },
     {
       "version": "1.4.0",
       "date": "2026-12-30",
@@ -29,6 +53,18 @@
   ],
   "faceguess": [
     {
+      "version": "1.3.1",
+      "date": "2026-12-30",
+      "notes": {
+        "en": [
+          "You stay signed in also when you close the app straight after signing in"
+        ],
+        "it": [
+          "Resti connesso anche se chiudi l’app subito dopo l’accesso"
+        ]
+      }
+    },
+    {
       "version": "1.3.0",
       "date": "2026-12-30",
       "notes": {
@@ -42,6 +78,18 @@
     }
   ],
   "foodtrack": [
+    {
+      "version": "1.4.1",
+      "date": "2026-12-30",
+      "notes": {
+        "en": [
+          "You stay signed in also when you close the app straight after signing in"
+        ],
+        "it": [
+          "Resti connesso anche se chiudi l’app subito dopo l’accesso"
+        ]
+      }
+    },
     {
       "version": "1.4.0",
       "date": "2026-12-30",
@@ -61,6 +109,20 @@
   ],
   "forkville": [
     {
+      "version": "1.2.1",
+      "date": "2026-12-30",
+      "notes": {
+        "en": [
+          "You stay signed in also when you close the app straight after signing in",
+          "Without a connection the app says so and starts again by itself when it is back, instead of looking signed out"
+        ],
+        "it": [
+          "Resti connesso anche se chiudi l’app subito dopo l’accesso",
+          "Senza connessione l’app lo dice e riparte da sola quando torna, invece di sembrare uscita dall’account"
+        ]
+      }
+    },
+    {
       "version": "1.2.0",
       "date": "2026-12-30",
       "notes": {
@@ -79,6 +141,18 @@
   ],
   "fucina": [
     {
+      "version": "1.2.1",
+      "date": "2026-12-30",
+      "notes": {
+        "en": [
+          "You stay signed in also when you close the app straight after signing in"
+        ],
+        "it": [
+          "Resti connesso anche se chiudi l’app subito dopo l’accesso"
+        ]
+      }
+    },
+    {
       "version": "1.2.0",
       "date": "2026-12-30",
       "notes": {
@@ -96,6 +170,18 @@
     }
   ],
   "giftwise": [
+    {
+      "version": "1.1.1",
+      "date": "2026-12-30",
+      "notes": {
+        "en": [
+          "You stay signed in also when you close the app straight after signing in"
+        ],
+        "it": [
+          "Resti connesso anche se chiudi l’app subito dopo l’accesso"
+        ]
+      }
+    },
     {
       "version": "1.1.0",
       "date": "2026-12-30",
@@ -117,6 +203,18 @@
   ],
   "letterhop": [
     {
+      "version": "1.3.1",
+      "date": "2026-12-30",
+      "notes": {
+        "en": [
+          "You stay signed in also when you close the app straight after signing in"
+        ],
+        "it": [
+          "Resti connesso anche se chiudi l’app subito dopo l’accesso"
+        ]
+      }
+    },
+    {
       "version": "1.3.0",
       "date": "2026-12-30",
       "notes": {
@@ -130,6 +228,20 @@
     }
   ],
   "mycurriculum": [
+    {
+      "version": "1.1.1",
+      "date": "2026-12-30",
+      "notes": {
+        "en": [
+          "You stay signed in also when you close the app straight after signing in",
+          "Without a connection the app says so and starts again by itself when it is back, instead of looking signed out"
+        ],
+        "it": [
+          "Resti connesso anche se chiudi l’app subito dopo l’accesso",
+          "Senza connessione l’app lo dice e riparte da sola quando torna, invece di sembrare uscita dall’account"
+        ]
+      }
+    },
     {
       "version": "1.1.0",
       "date": "2026-12-30",
@@ -149,6 +261,18 @@
   ],
   "prism-mine": [
     {
+      "version": "1.3.1",
+      "date": "2026-12-30",
+      "notes": {
+        "en": [
+          "You stay signed in also when you close the app straight after signing in"
+        ],
+        "it": [
+          "Resti connesso anche se chiudi l’app subito dopo l’accesso"
+        ]
+      }
+    },
+    {
       "version": "1.3.0",
       "date": "2026-12-30",
       "notes": {
@@ -162,6 +286,18 @@
     }
   ],
   "sea-battle": [
+    {
+      "version": "1.3.1",
+      "date": "2026-12-30",
+      "notes": {
+        "en": [
+          "You stay signed in also when you close the app straight after signing in"
+        ],
+        "it": [
+          "Resti connesso anche se chiudi l’app subito dopo l’accesso"
+        ]
+      }
+    },
     {
       "version": "1.3.0",
       "date": "2026-12-30",
@@ -177,6 +313,18 @@
   ],
   "sudoku": [
     {
+      "version": "1.3.1",
+      "date": "2026-12-30",
+      "notes": {
+        "en": [
+          "You stay signed in also when you close the app straight after signing in"
+        ],
+        "it": [
+          "Resti connesso anche se chiudi l’app subito dopo l’accesso"
+        ]
+      }
+    },
+    {
       "version": "1.3.0",
       "date": "2026-12-30",
       "notes": {
@@ -190,6 +338,18 @@
     }
   ],
   "thinkhop": [
+    {
+      "version": "1.3.1",
+      "date": "2026-12-30",
+      "notes": {
+        "en": [
+          "You stay signed in also when you close the app straight after signing in"
+        ],
+        "it": [
+          "Resti connesso anche se chiudi l’app subito dopo l’accesso"
+        ]
+      }
+    },
     {
       "version": "1.3.0",
       "date": "2026-12-30",
