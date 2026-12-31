@@ -3864,8 +3864,14 @@ body.chat-open .chat-backdrop {
     }
 
     .action-btn {
+        flex: 1 1 auto; /* as wide as its word: seven equal ones cut the long words, as in Russian */
+        min-width: min-content;
         font-size: 10.5px;
-        padding: 7px 4px;
+        padding: 7px 1px;
+    }
+
+    .action-btn:lang(ru) {
+        letter-spacing: -0.04em;
     }
 }
 

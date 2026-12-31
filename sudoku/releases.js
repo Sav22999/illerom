@@ -1,6 +1,21 @@
 /* Sudoku — release notes (newest first). Each note is translated in the nine languages (older ones in five). */
 window.SudokuReleases = [
     {
+        version: '2.5.1',
+        date: '2026-12-31',
+        notes: {
+            en: ['On narrow phones the words of the buttons fit inside them in every language'],
+            it: ['Sui telefoni stretti le parole dei pulsanti ci stanno per intero in tutte le lingue'],
+            es: ['En los móviles estrechos, las palabras de los botones caben enteras en todos los idiomas'],
+            fr: ['Sur les téléphones étroits, les mots des boutons tiennent en entier dans toutes les langues'],
+            de: ['Auf schmalen Handys passen die Wörter in allen Sprachen ganz in die Schaltflächen'],
+            pt: ['Em celulares estreitos, as palavras dos botões cabem por inteiro em todos os idiomas'],
+            zh: ['在较窄的手机上，各种语言的按钮文字都能完整显示'],
+            ru: ['На узких телефонах слова на кнопках помещаются целиком на всех языках'],
+            ar: ['على الهواتف الضيقة تظهر كلمات الأزرار كاملة بكل اللغات'],
+        },
+    },
+    {
         version: '2.5.0',
         date: '2026-12-29',
         notes: {

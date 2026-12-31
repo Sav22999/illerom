@@ -1598,6 +1598,17 @@ svg.i {
 .art-grid .mine { color: var(--entered); }
 .art-grid .now { background: var(--primary); color: var(--bg); }
 
+/* Languages whose words are too long for six in a row on a phone: two rows, the icon beside the word */
+@media (max-width: 860px) and (orientation: portrait) {
+    .tools:lang(ru) { grid-template-columns: repeat(3, minmax(0, 1fr)); row-gap: 11px; }
+    .tools:lang(ru) .tool { flex-direction: row; justify-content: center; gap: 6px; min-height: 46px; padding: 8px 6px; line-height: 1.15; text-align: start; }
+    .tools:lang(ru) .tool svg.i { flex: none; width: 20px; height: 20px; }
+}
+
+@media (max-width: 374px) {
+    .tools { gap: 3px; } /* room for the longest word of the row */
+}
+
 /* ---------- The installed game: keys as big as the phone allows, no words too small to read */
 html[data-installed] .tool .pill, html[data-installed] .key small { font-size: 11px; }
 

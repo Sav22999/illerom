@@ -5177,3 +5177,6 @@ html[data-installed] .elsewhere .modal {
         max-width: none;
     }
 }
+
+/* The new level, in the installed game: the way out in its corner, not across the title */
+html[data-installed] .levelup-modal .modal-top { align-self: stretch; position: static; background: none; }

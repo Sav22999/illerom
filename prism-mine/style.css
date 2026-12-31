@@ -2854,7 +2854,9 @@ html[data-installed] .modal > .modal-content > .modal-close { margin-bottom: -42
     html[data-installed] .draft-bar { flex: none; gap: 8px; }
     html[data-installed] .draft-tools { gap: 6px; }
     html[data-installed] .place-countdown { text-align: center; }
+    html[data-installed] .draft-tools { grid-template-columns: auto auto minmax(0, 1fr); }
     html[data-installed] .draft-tools .btn { padding-inline: 8px; font-size: 13.5px; white-space: nowrap; }
+    html[data-installed] .draft-tools #btn-answer { line-height: 1.15; white-space: normal; text-wrap: balance; } /* two lines where the words are long, as in Russian */
 }
 
 @media (max-height: 860px) {

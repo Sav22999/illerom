@@ -1419,6 +1419,14 @@ button.cell:disabled {
     font-size: 14px;
 }
 
+@media (max-width: 374px) {
+    .placement-tools { gap: 6px; }
+
+    .placement-tools .btn {
+        padding-inline: 6px;
+    }
+}
+
 .place-timer {
     font-size: 13px;
     text-align: center;
