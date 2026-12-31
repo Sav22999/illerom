@@ -2,6 +2,7 @@
  * Captures of the apps in the three sizes of the App Store, as the app for Apple shows them:
  *   node tools/store/apple/capture.mjs <base url> <raw dir> <shots.json> [--devices=iphone,ipad,mac] [--only=<app>[/<lang>[/<name>]]]
  * Writes <raw dir>/<app>/<lang>/<device>/<name>.png, only the page: the clock, the island and the window are drawn by compose.mjs.
+ * --devices=android: the same shots as the app for Android shows them, in <raw dir>/<app>/<lang>/<name>.png, for ../games/compose.mjs and ../apps/compose.mjs.
  * Each shot: {app, lang, name, path, login: {email, password}, cookies: {name: value}, storage: {key: value}, setup: "js run in the page", wait, after (ms),
  * devices: {mac: {setup: …}} (what changes on one device)}.
  * The base url is a local copy with sample data, never the real site: the shots sign in.
@@ -14,6 +15,7 @@ import { browser, sleep } from './chrome.mjs';
 export const DEVICES = {
   iphone: { width: 440, height: 894, scale: 3, touch: true, insets: { top: 0, bottom: 34, left: 0, right: 0 }, ua: 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_6 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko)' },
   ipad: { width: 1032, height: 1344, scale: 2, touch: true, insets: { top: 0, bottom: 20, left: 0, right: 0 }, ua: 'Mozilla/5.0 (iPad; CPU OS 18_6 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko)' },
+  android: { width: 412, height: 915, scale: 2.625, touch: true, insets: { top: 0, bottom: 0, left: 0, right: 0 }, ua: 'Mozilla/5.0 (Linux; Android 15; Pixel 9) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/140.0.0.0 Mobile Safari/537.36' },
   mac: { width: 1280, height: 772, scale: 2, touch: false, insets: { top: 0, bottom: 0, left: 0, right: 0 }, ua: 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko)' },
 };
 const opt = (name) => process.argv.find((a) => a.startsWith(`--${name}=`))?.slice(name.length + 3);
@@ -22,10 +24,14 @@ if (!LIST) { console.error('Usage: node tools/store/apple/capture.mjs <base url>
 const only = opt('only')?.split('/') || [], devices = (opt('devices') || 'iphone,ipad,mac').split(',');
 const SHELL = readFileSync(new URL('../../../native/apple/Shell/page.js', import.meta.url), 'utf8').replace("'https://www.illerom.eu'", 'location.origin');
 const AT_ONCE = +(process.env.AT_ONCE || 5);
+const folder = (sh, device) => join(OUT, sh.app, sh.lang, device === 'android' ? '' : device);
+/** What an app adds to the user agent, as its MainActivity.java: prism-mine → PrismMineApp/Android. */
+const NAMES = { dischop: 'DiscHop', faceguess: 'FaceGuess', foodtrack: 'FoodTrack', letterhop: 'LetterHop', mycurriculum: 'MyCurriculum', openbistro: 'OpenBistro', thinkhop: 'ThinkHop' };
+const appName = (slug) => (NAMES[slug] || slug.replace(/(^|-)(.)/g, (m, d, c) => c.toUpperCase())) + 'App/Android SavAccount';
 
 /** A Chrome of its own for every shot: nothing of a page, an account or a setting reaches the next one. */
 async function shoot(shot, device) {
-  const d = DEVICES[device], sh = { ...shot, ...(shot.devices?.[device] || {}) }, dir = join(OUT, sh.app, sh.lang, device);
+  const d = DEVICES[device], sh = { ...shot, ...(shot.devices?.[device] || {}) }, dir = folder(sh, device);
   const { send, quit } = await browser();
   try {
     const { targetId } = await send('Target.createTarget', { url: 'about:blank' });
@@ -42,10 +48,10 @@ async function shoot(shot, device) {
     if (d.touch) await s('Emulation.setTouchEmulationEnabled', { enabled: true, maxTouchPoints: 5 });
     await s('Emulation.setSafeAreaInsetsOverride', { insets: d.insets }).catch(() => {});
     await s('Emulation.setFocusEmulationEnabled', { enabled: true });
-    await s('Emulation.setUserAgentOverride', { userAgent: `${d.ua} Safari/605.1.15 IlleromApp/iOS 1.0.0`, acceptLanguage: sh.lang });
+    await s('Emulation.setUserAgentOverride', { userAgent: device === 'android' ? `${d.ua} ${appName(sh.app)}` : `${d.ua} Safari/605.1.15 IlleromApp/iOS 1.0.0`, acceptLanguage: sh.lang });
     await s('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-color-scheme', value: sh.dark ? 'dark' : 'light' }] });
     // what the app gives to every page (no donations, no Google…): the same script, with nobody to answer behind it
-    await s('Page.addScriptToEvaluateOnNewDocument', { source: `{ const APP = { slug: '${sh.app}', notifications: 'granted' };
+    if (device !== 'android') await s('Page.addScriptToEvaluateOnNewDocument', { source: `{ const APP = { slug: '${sh.app}', notifications: 'granted' };
       window.webkit = { messageHandlers: { illerom: { postMessage: async () => null } } };
       ${SHELL} }` });
     const origin = `${BASE}/${sh.app}/`;
@@ -74,7 +80,7 @@ async function shoot(shot, device) {
 }
 
 const work = JSON.parse(readFileSync(LIST, 'utf8')).filter((s) => (!only[0] || s.app === only[0]) && (!only[1] || s.lang === only[1]) && (!only[2] || s.name === only[2]))
-  .flatMap((s) => devices.map((d) => [s, d])).filter(([s, d]) => process.env.AGAIN || !existsSync(join(OUT, s.app, s.lang, d, s.name + '.png')));
+  .flatMap((s) => devices.map((d) => [s, d])).filter(([s, d]) => process.env.AGAIN || !existsSync(join(folder(s, d), s.name + '.png')));
 let bad = 0;
 await Promise.all(Array.from({ length: AT_ONCE }, async () => {
   for (let j; (j = work.shift());) {
